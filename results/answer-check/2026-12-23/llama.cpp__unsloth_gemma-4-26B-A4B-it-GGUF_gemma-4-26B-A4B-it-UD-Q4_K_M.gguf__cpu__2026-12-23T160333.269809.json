@@ -1,0 +1,42 @@
+{
+ "ref": "unsloth/gemma-4-26B-A4B-it-GGUF/gemma-4-26B-A4B-it-UD-Q4_K_M.gguf",
+ "runtime": "llama.cpp",
+ "sha256": "f2c28b3dc4776931ac6f879e11f203dec637ea0f14267a86ec8f6165f63f293f",
+ "on": "Linux x86_64",
+ "backend": "cpu",
+ "date": "2026-12-23",
+ "time": "160333.269809",
+ "token_limit": 1024,
+ "engine": "llama.cpp version: 1.2.0-dev (build 13368, commit 7b923e60a)",
+ "answers": [
+  {
+   "question": "What is the capital of France? Answer in one short sentence.",
+   "expects": "\\bparis\\b",
+   "text": "The capital of France is Paris.",
+   "hit_the_limit": false,
+   "right": true
+  },
+  {
+   "question": "What is 12 plus 30? Answer with the number only.",
+   "expects": "42",
+   "text": "42",
+   "hit_the_limit": false,
+   "right": true
+  },
+  {
+   "question": "What day comes after Monday? Answer with one word.",
+   "expects": "\\btuesday\\b",
+   "text": "Tuesday",
+   "hit_the_limit": false,
+   "right": true
+  },
+  {
+   "question": "What is the chemical formula of water? Answer with the formula only.",
+   "expects": "\\bh(2|₂)o\\b",
+   "text": "H2O",
+   "hit_the_limit": false,
+   "right": true
+  }
+ ],
+ "result": "pass"
+}

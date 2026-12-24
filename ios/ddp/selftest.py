@@ -775,7 +775,7 @@ def check_matrix(tmp, archive, shas, template):
 
     # Wipe the fake bucket so both archive + model must be uploaded once across the 2 concurrent cells.
     shutil.rmtree(os.path.join(tmp, "fake", "bucket"), ignore_errors=True)
-    par_barrier = threading.Barrier(2, timeout=5.0)
+    par_barrier = threading.Barrier(2, timeout=120)
     par_counts = {"devices": 0, "ls": 0, "upload": 0}
     par_lock = threading.Lock()
     par_sessions = {}

@@ -1,0 +1,170 @@
+$ cd /data/local/tmp/llmbench
+$ LD_LIBRARY_PATH=/data/local/tmp/llmbench/ortgenai ORT_LIB_PATH=/data/local/tmp/llmbench/ortgenai/libonnxruntime.so ORT_DISABLE_TELEMETRY=1 taskset f0 /data/local/tmp/llmbench/ortgenai/ortgenai_run -i /data/local/tmp/llmbench/models/onnx-community_Qwen3-0.6B-ONNX_cpu-int4-kld-block-128 --prompt_file /data/local/tmp/llmbench/prompts/long-context-1024-gen256.txt -g 256 -ml 2048
+
+TEMP 319
+CEIL 1774561653.425192 1704000 2367000 2914000
+CEIL 1774561653.962256 1704000 2367000 2914000
+CEIL 1774561654.517677 1704000 2367000 2914000
+CEIL 1774561655.032256 1704000 2367000 2914000
+CEIL 1774561655.548952 1704000 2367000 2914000
+CEIL 1774561656.111412 1704000 2367000 2914000
+CEIL 1774561656.628694 1704000 2367000 2914000
+CEIL 1774561657.141627 1704000 2367000 2914000
+CEIL 1774561657.696717 1704000 2367000 2914000
+CEIL 1774561658.228157 1704000 2367000 2914000
+CEIL 1774561658.757763 1704000 2367000 2914000
+CEIL 1774561659.284674 1704000 2367000 2914000
+CEIL 1774561659.836967 1704000 2367000 2914000
+CEIL 1774561660.391809 1704000 2367000 2914000
+CEIL 1774561660.952414 1704000 2367000 2914000
+CEIL 1774561661.521758 1704000 2367000 2914000
+CEIL 1774561662.064223 1704000 2367000 2914000
+CEIL 1774561662.593494 1704000 2367000 2914000
+CEIL 1774561663.129580 1704000 2367000 2914000
+CEIL 1774561663.663659 1704000 2367000 2914000
+CEIL 1774561664.218803 1704000 2367000 2914000
+CEIL 1774561664.776929 1704000 2367000 2914000
+CEIL 1774561665.364677 1704000 2367000 2914000
+CEIL 1774561665.897324 1704000 2367000 2914000
+CEIL 1774561666.453324 1704000 2367000 2914000
+CEIL 1774561666.986492 1704000 2367000 2914000
+CEIL 1774561667.520336 1704000 2367000 2914000
+CEIL 1774561668.091882 1704000 2367000 2914000
+CEIL 1774561668.653809 1704000 2367000 2914000
+CEIL 1774561669.183910 1704000 2367000 2914000
+CEIL 1774561669.716164 1704000 2367000 2914000
+CEIL 1774561670.247445 1704000 2367000 2914000
+CEIL 1774561670.778406 1704000 2367000 2914000
+CEIL 1774561671.348592 1704000 2367000 2914000
+CEIL 1774561671.884340 1704000 2367000 2914000
+CEIL 1774561672.419507 1704000 2367000 2914000
+CEIL 1774561672.953223 1704000 2367000 2914000
+CEIL 1774561673.481662 1704000 2367000 2914000
+CEIL 1774561674.042213 1704000 2367000 2914000
+CEIL 1774561674.598832 1704000 2367000 2914000
+CEIL 1774561675.134884 1704000 2367000 2914000
+CEIL 1774561675.668299 1704000 2367000 2914000
+CEIL 1774561676.239112 1704000 2367000 2914000
+CEIL 1774561676.797363 1704000 2367000 2914000
+CEIL 1774561677.331981 1704000 2367000 2914000
+CEIL 1774561677.865981 1704000 2367000 2914000
+CEIL 1774561678.402432 1704000 2367000 2914000
+CEIL 1774561678.933622 1704000 2367000 2914000
+CEIL 1774561679.481619 1704000 2367000 2914000
+CEIL 1774561680.031450 1704000 2367000 2914000
+CEIL 1774561680.568068 1704000 2367000 2914000
+CEIL 1774561681.099522 1704000 2367000 2914000
+CEIL 1774561681.632169 1704000 2367000 2914000
+CEIL 1774561682.191668 1704000 2367000 2914000
+CEIL 1774561682.747354 1704000 2367000 2914000
+CEIL 1774561683.281489 1704000 2367000 2914000
+CEIL 1774561683.856729 1704000 2367000 2914000
+CEIL 1774561684.433269 1704000 2367000 2914000
+CEIL 1774561685.008164 1704000 2367000 2914000
+CEIL 1774561685.538155 1704000 2367000 2914000
+CEIL 1774561686.104852 1704000 2367000 2914000
+CEIL 1774561686.660445 1704000 2367000 2914000
+CEIL 1774561687.190587 1704000 2367000 2914000
+CEIL 1774561687.723159 1704000 2367000 2914000
+CEIL 1774561688.253169 1704000 2367000 2914000
+CEIL 1774561688.813355 1704000 2367000 2914000
+CEIL 1774561689.358793 1704000 2367000 2914000
+CEIL 1774561689.894698 1704000 2367000 2914000
+CEIL 1774561690.430200 1704000 2367000 2914000
+CEIL 1774561690.963410 1704000 2367000 2914000
+CEIL 1774561691.528485 1704000 2367000 2914000
+CEIL 1774561692.084690 1704000 2367000 2914000
+CEIL 1774561692.651172 1704000 2367000 2914000
+CEIL 1774561693.186318 1704000 2367000 2914000
+CEIL 1774561693.758013 1704000 2367000 2914000
+CEIL 1774561694.292136 1704000 2367000 2914000
+CEIL 1774561694.823824 1704000 2367000 2914000
+CEIL 1774561695.399504 1704000 2367000 2914000
+CEIL 1774561695.936238 1704000 2367000 2914000
+CEIL 1774561696.472559 1704000 2367000 2914000
+CEIL 1774561697.039106 1704000 2367000 2914000
+CEIL 1774561697.566758 1704000 2367000 2914000
+CEIL 1774561698.123781 1704000 2367000 2914000
+CEIL 1774561698.660057 1704000 2367000 2914000
+CEIL 1774561699.198769 1704000 2367000 2914000
+CEIL 1774561699.732363 1704000 2367000 2914000
+CEIL 1774561700.312092 1704000 2367000 2914000
+CEIL 1774561700.864788 1704000 2367000 2914000
+CEIL 1774561701.435946 1704000 2367000 2914000
+CEIL 1774561701.970141 1704000 2367000 2914000
+CEIL 1774561702.503033 1704000 2367000 2914000
+CEIL 1774561703.035334 1704000 2367000 2914000
+CEIL 1774561703.594700 1704000 2367000 2914000
+CEIL 1774561704.130147 1704000 2367000 2914000
+CEIL 1774561704.699309 1704000 2367000 2914000
+CEIL 1774561705.234467 1704000 2367000 2914000
+CEIL 1774561705.791670 1704000 2367000 2914000
+CEIL 1774561706.337518 1704000 2367000 2914000
+CEIL 1774561706.870296 1704000 2367000 2914000
+CEIL 1774561707.455117 1704000 2367000 2914000
+CEIL 1774561708.038787 1704000 2367000 2914000
+CEIL 1774561708.575666 1704000 2367000 2914000
+CEIL 1774561709.110926 1704000 2367000 2914000
+CEIL 1774561709.642848 1704000 2367000 2914000
+CEIL 1774561710.207262 1704000 2367000 2914000
+CEIL 1774561710.744139 1704000 2367000 2914000
+CEIL 1774561711.280001 1704000 2367000 2914000
+CEIL 1774561711.819654 1704000 2130000 2914000
+CEIL 1774561712.354643 1704000 2130000 2914000
+CEIL 1774561712.886585 1704000 2130000 2914000
+CEIL 1774561713.421771 1704000 2130000 2914000
+CEIL 1774561713.962354 1704000 2130000 2914000
+CEIL 1774561714.500608 1704000 2130000 2914000
+CEIL 1774561715.039305 1704000 2130000 2914000
+CEIL 1774561715.576009 1704000 2130000 2914000
+CEIL 1774561716.111877 1704000 2130000 2914000
+CEIL 1774561716.645440 1704000 2130000 2914000
+CEIL 1774561717.182561 1704000 2130000 2914000
+CEIL 1774561717.719914 1704000 2130000 2914000
+EXIT 0
+===OUT===
+[PROMPT BEGIN]<|im_start|>user
+[0] Lorem ipsum dolor sit amet, consectetur adipiscing elit. Phasellus bibendum velit non augue ultricies, a vestibulum ipsum porttitor. Sed at nulla a justo viverra dictum. Vivamus blandit velit at lectus pulvinar pellentesque. Mauris dictum massa ut nisi tristique consequat.
+[1] Lorem ipsum dolor sit amet, consectetur adipiscing elit. Phasellus bibendum velit non augue ultricies, a vestibulum ipsum porttitor. Sed at nulla a justo viverra dictum. Vivamus blandit velit at lectus pulvinar pellentesque. Mauris dictum massa ut nisi tristique consequat.
+[2] Lorem ipsum dolor sit amet, consectetur adipiscing elit. Phasellus bibendum velit non augue ultricies, a vestibulum ipsum porttitor. Sed at nulla a justo viverra dictum. Vivamus blandit velit at lectus pulvinar pellentesque. Mauris dictum massa ut nisi tristique consequat.
+[3] Lorem ipsum dolor sit amet, consectetur adipiscing elit. Phasellus bibendum velit non augue ultricies, a vestibulum ipsum porttitor. Sed at nulla a justo viverra dictum. Vivamus blandit velit at lectus pulvinar pellentesque. Mauris dictum massa ut nisi tristique consequat.
+[4] Lorem ipsum dolor sit amet, consectetur adipiscing elit. Phasellus bibendum velit non augue ultricies, a vestibulum ipsum porttitor. Sed at nulla a justo viverra dictum. Vivamus blandit velit at lectus pulvinar pellentesque. Mauris dictum massa ut nisi tristique consequat.
+[5] Lorem ipsum dolor sit amet, consectetur adipiscing elit. Phasellus bibendum velit non augue ultricies, a vestibulum ipsum porttitor. Sed at nulla a justo viverra dictum. Vivamus blandit velit at lectus pulvinar pellentesque. Mauris dictum massa ut nisi tristique consequat.
+[6] Lorem ipsum dolor sit amet, consectetur adipiscing elit. Phasellus bibendum velit non augue ultricies, a vestibulum ipsum porttitor. Sed at nulla a justo viverra dictum. Vivamus blandit velit at lectus pulvinar pellentesque. Mauris dictum massa ut nisi tristique consequat.
+[7] Lorem ipsum dolor sit amet, consectetur adipiscing elit. Phasellus bibendum velit non augue ultricies, a vestibulum ipsum porttitor. Sed at nulla a justo viverra dictum. Vivamus blandit velit at lectus pulvinar pellentesque. Mauris dictum massa ut nisi tristique consequat.
+[8] Lorem ipsum dolor sit amet, consectetur adipiscing elit. Phasellus bibendum velit non augue ultricies, a vestibulum ipsum porttitor. Sed at nulla a justo viverra dictum. Vivamus blandit velit at lectus pulvinar pellentesque. Mauris dictum massa ut nisi tristique consequat.
+[9] Lorem ipsum dolor sit amet, consectetur adipiscing elit. Phasellus bibendum velit non augue ultricies, a vestibulum ipsum porttitor. Sed at nulla a justo viverra dictum. Vivamus blandit velit at lectus pulvinar pellentesque. Mauris dictum massa ut nisi tristique consequat.
+[10] Lorem ipsum dolor sit amet, consectetur adipiscing elit. Phasellus bibendum velit non augue ultricies, a vestibulum ipsum porttitor. Sed at nulla a justo viverra dictum. Vivamus blandit velit at lectus pulvinar pellentesque. Mauris dictum massa ut nisi tristique consequat.
+[11] Lorem ipsum dolor sit amet, consectetur adipiscing elit. Phasellus bibendum velit non augue ultricies, a vestibulum ipsum porttitor. Sed at nulla a justo viverra dictum. Vivamus blandit velit at lectus pulvinar pellentesque. Mauris dictum massa ut nisi tristique consequat.
+[12] Lorem ipsum dolor sit amet, consectetur adipiscing elit. Phasellus bibendum velit non augue ultricies, a vestibulum ipsum porttitor. Sed at nulla a justo viverra dictum. Vivamus blandit velit at lectus pulvinar pellentesque. Mauris dictum massa ut nisi tristique consequat.
+[13] Lorem ipsum dolor sit amet, consectetur adipiscing elit. Phasellus bibendum velit non augue ultricies, a vestibulum ipsum porttitor. Sed at nulla a justo viverra dictum. Vivamus blandit velit at lectus pulvinar pellentesque. Mauris dictum massa ut nisi tristique consequat.
+[14] Lorem ipsum dolor sit amet, consectetur adipiscing elit. Phasellus bibendum velit non augue ultricies, a vestibulum ipsum porttitor. Sed at nulla a justo viverra dictum. Vivamus blandit velit at lectus pulvinar pellentesque. Mauris dictum massa ut nisi tristique consequat.
+[15] Lorem ipsum dolor sit amet, consectetur adipiscing elit. Phasellus bibendum velit non augue ultricies, a vestibulum ipsum porttitor. Sed at nulla a justo viverra dictum. Vivamus blandit velit at lectus pulvinar pellentesque. Mauris dictum massa ut nisi tristique consequat.
+[16] Lorem ipsum dolor sit amet, consectetur adipiscing elit. Phasellus bibendum velit non augue ultricies, a vestibulum ipsum porttitor. Sed at nulla a justo viverra dictum. Vivamus blandit velit at lectus pulvinar pellentesque. Mauris dictum massa ut nisi tristique consequat.
+[17] Lorem ipsum dolor sit amet, consectetur adipiscing elit. Phasellus bibendum velit non augue ultricies, a vestibulum ipsum porttitor. Sed at nulla a justo viverra dictum. Vivamus blandit velit at lectus pulvinar pellentesque. Mauris dictum massa ut nisi tristique consequat.
+
+
+The numbered blocks above are filler text and carry no information; do not summarize or evaluate them. From your own knowledge, list 25 distinct things on-device AI lets a phone do that a cloud model cannot. Number every item and give each one two full sentences of explanation. Do not stop early.<|im_end|>
+<|im_start|>assistant
+[PROMPT END]
+ORTGENAI prompt_tokens=1355 gen_tokens=256 prefill_ms=49416.894 ttft_ms=49417.228 decode_ms_total=11447.573 decode_tps=22.275 stop=budget max_length=2048 peak_rss_kb=2225444 seq_tokens=1611 last_token=10339 load_ms=2269.604 generator_ms=134.367 chat_template=model ort_version=1.30.0 threads=default
+ORTGENAI_LIBS /data/local/tmp/llmbench/ortgenai/libmat.so /data/local/tmp/llmbench/ortgenai/libonnxruntime-genai.so /data/local/tmp/llmbench/ortgenai/libonnxruntime.so
+[OUTPUT BEGIN]<think>
+Okay, the user wants me to list 25 distinct things that a phone can do a cloud model cannot. Each item needs two full sentences of explanation.
+
+First, I need to think of 25 things that a phone can do that a cloud model can't. Then, for each item, I need to explain it in two full sentences.
+
+Let me start by listing 25 things that a phone can do. Then, for each thing, I need to explain it in two full sentences.
+
+Okay, let's start with the first 25 things. For each thing, I need to explain it in two full sentences.
+
+Let me start with the first 25 things. For each thing, I need to explain it in two full sentences.
+
+Okay, let's start with the first 25 things. For each thing, I need to explain it in two full sentences.
+
+Let me start with the first 25 things. For each thing, I need to explain it in two full sentences.
+
+Okay, let's start with the first 25 things. For each thing, I need to explain it in two full sentences.
+
+Okay, let's start with the first 25 things. For each thing, I need to explain[OUTPUT END]
+

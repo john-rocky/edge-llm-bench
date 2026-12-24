@@ -31,6 +31,10 @@
 #   --turns=<pushed file>: the rows, their commands and the order of their launches come from this file
 #                (android/ddp/turns.py writes it), so a command may hold quotes and braces; no command argument then
 #                [--wait_total=<s>: all waits for a cool phone and for its clock ceiling together]
+#                [--clock_wait=<s> --clock_total=<s> --clock_rows=a,b --clock_held=0:<kHz>,6:<kHz>: for a phone whose clock a lab holds
+#                below its maximum all the time. A launch of these rows waits, so long at most, until the ceiling of every CPU policy is
+#                back where the lab has held it so far. Once such a wait ends in vain, the highest ceiling that the job has seen counts
+#                instead. All these waits together take at most the total]
 #   commands at the end: [--pair_command2=<decode>] [--pair_command=<cell B command>]
 #                        [--command2=<decode>] --command=<cell A command>
 # Android /system/bin/sh (mksh / toybox): no arrays, no `local`. Always exits 0 so the pull step runs;
@@ -53,6 +57,11 @@ BUDGET=0
 CELL=""
 PRINT_SHELL=0
 GPU_ROWS=""
+CLOCK_WAIT=0
+CLOCK_LEFT=0
+CLOCK_ROWS=""
+CLOCK_HELD=""
+FOLLOWS=0
 ROW=a
 CMD=""
 CMD2=""
@@ -114,6 +123,10 @@ for ARG in "$@"; do
     --cell=*) CELL="${ARG#*=}" ;;
     --print_shell=*) PRINT_SHELL="${ARG#*=}" ;;
     --gpu_memory=*) GPU_ROWS=",${ARG#*=}," ;;
+    --clock_wait=*) CLOCK_WAIT="${ARG#*=}" ;;
+    --clock_total=*) CLOCK_LEFT="${ARG#*=}" ;;
+    --clock_rows=*) CLOCK_ROWS=",${ARG#*=}," ;;
+    --clock_held=*) CLOCK_HELD=",${ARG#*=}," ;;
     *) UNKNOWN="$UNKNOWN $ARG" ;;
   esac
 done
@@ -201,7 +214,7 @@ say() {
 say "ddp_cell.sh start cell=$CELL runs=$RUNS cooldown=$COOLDOWN mask=$MASK timeout=$TIMEOUT budget=$BUDGET"
 
 BAD=""
-for V in "$RUNS" "$COOLDOWN" "$TIMEOUT" "$THERMAL_WAIT" "$CPUCAP_WAIT" "$BUDGET" "${WAIT_LEFT:-0}"; do
+for V in "$RUNS" "$COOLDOWN" "$TIMEOUT" "$THERMAL_WAIT" "$CPUCAP_WAIT" "$CLOCK_WAIT" "$CLOCK_LEFT" "$BUDGET" "${WAIT_LEFT:-0}"; do
   case "$V" in
     ""|*[!0-9]*) BAD="$BAD $V" ;;
   esac
@@ -332,6 +345,56 @@ wait_cpucap() {
   CAP_WAITED=$(($(date +%s) - CW0))
 }
 
+# --clock_wait: CLOCK_LOW = the policies whose ceiling is, by more than 2 % of the policy's maximum, below the higher of two: where the
+# lab has held it (CLOCK_HELD), and the highest that this job has seen (CLOCK_TOP_<n>). Not in a subshell: it keeps what it saw
+clock_low() {
+  CLOCK_LOW=""
+  for P in "$CPUFREQ"/policy*; do
+    H=
+    M=
+    read H 2>/dev/null <"$P/cpuinfo_max_freq"
+    read M 2>/dev/null <"$P/scaling_max_freq"
+    case "$H" in ""|*[!0-9]*) continue ;; esac
+    case "$M" in ""|*[!0-9]*) continue ;; esac
+    N=${P##*/policy}
+    eval "TOP=\${CLOCK_TOP_$N:-0}"
+    if [ "$M" -gt "$TOP" ]; then
+      TOP=$M
+      eval "CLOCK_TOP_$N=$M"
+    fi
+    case "$CLOCK_HELD" in
+      *",$N:"*)
+        HELD=${CLOCK_HELD#*",$N:"}
+        HELD=${HELD%%,*}
+        [ "$HELD" -gt "$TOP" ] && [ "$HELD" -le "$H" ] && TOP=$HELD       # above the phone's own maximum: not meant for this one
+        ;;
+    esac
+    if [ $(( (TOP - M) * 100 )) -gt $((H * 2)) ]; then
+      CLOCK_LOW="$CLOCK_LOW ${P##*/} $M/$TOP"
+    fi
+  done
+}
+
+# until no policy is low, polled every 5 s for at most $1 s
+wait_clock() {
+  LW0=$(date +%s)
+  CLOCK_BACK=1
+  while :; do
+    clock_low
+    [ -z "$CLOCK_LOW" ] && break
+    NOW=$(date +%s)
+    if [ $((NOW - LW0)) -ge "$1" ]; then
+      CLOCK_BACK=0
+      CLOCK_HELD=""     # the lab may hold it lower now
+      break
+    fi
+    W=$(($1 - (NOW - LW0)))
+    [ "$W" -gt 5 ] && W=5
+    sleep "$W"
+  done
+  CLOCK_WAITED=$(($(date +%s) - LW0))
+}
+
 state_block() {
   echo "${1}_epoch=$(date +%s)"
   echo "${1}_ns=$(date +%s%N 2>/dev/null)"
@@ -343,13 +406,13 @@ state_block() {
   echo "${1}_battery_end"
 }
 
-# the seconds left for gate waits once this launch, all reserved launches/cooldowns
-# and the wrapper's 60 s margin are kept back
+# the seconds left for a wait of at most $1 s once this launch, all reserved launches/cooldowns
+# and the wrapper's 60 s margin are kept back; $2 = what the job has left for such waits, "" = no limit
 RESERVE=0
 PAIR_REMAINING=0
 spare() {
   MOST="$1"
-  [ -n "$WAIT_LEFT" ] && [ "$WAIT_LEFT" -lt "$MOST" ] && MOST="$WAIT_LEFT"
+  [ -n "$2" ] && [ "$2" -lt "$MOST" ] && MOST="$2"
   if [ "$BUDGET" -gt 0 ]; then
     S=$((BUDGET - ($(date +%s) - T0) - TIMEOUT - 60 - RESERVE))
     [ "$S" -lt 0 ] && S=0
@@ -373,14 +436,32 @@ run_one_launch() {
     PAIR_REMAINING=$((PAIR_REMAINING - 1))
     RESERVE=$((PAIR_REMAINING * (TIMEOUT + COOLDOWN)))
   fi
-  gate_thermal "$(spare "$THERMAL_WAIT")"
-  wait_used "$GATE_WAITED"
-  wait_cpucap "$(spare "$CPUCAP_WAIT")"
-  wait_used "$CAP_WAITED"
+  CLOCKED=""
+  if [ "$FOLLOWS" = 1 ]; then       # the second program of one run in turns: it starts at once, whatever the first one did to the phone
+    gate_thermal 0
+    wait_cpucap 0
+  else
+    gate_thermal "$(spare "$THERMAL_WAIT" "$WAIT_LEFT")"
+    wait_used "$GATE_WAITED"
+    wait_cpucap "$(spare "$CPUCAP_WAIT" "$WAIT_LEFT")"
+    wait_used "$CAP_WAITED"
+    if [ "$CLOCK_WAIT" -gt 0 ]; then
+      clock_low
+      case "$CLOCK_ROWS" in
+        *",$A,"*)
+          CLOCKED=1
+          wait_clock "$(spare "$CLOCK_WAIT" "$CLOCK_LEFT")"
+          CLOCK_LEFT=$((CLOCK_LEFT - CLOCK_WAITED))
+          [ "$CLOCK_LEFT" -ge 0 ] || CLOCK_LEFT=0
+          ;;
+      esac
+    fi
+  fi
   ST="$OUTPUT_DIR/${STEM}.state"
   {
     echo "run=$I"
-    [ -n "$TURNS" ] && echo "leg=$LEG_NO" && echo "rest_before_s=$REST"
+    [ -n "$TURNS" ] && echo "leg=$LEG_NO" && echo "rest_before_s=$REST" && echo "after=$AFTER"
+    [ -n "$CLOCKED" ] && echo "clock_waited_s=$CLOCK_WAITED" && echo "clock_back=$CLOCK_BACK" && echo "clock_low=$CLOCK_LOW"
     echo "thermal_gate_waited_s=$GATE_WAITED"
     echo "thermal_gate_timed_out=$GATE_TIMED_OUT"
     echo "cpucap_waited_s=$CAP_WAITED"
@@ -477,7 +558,7 @@ turn_shell() {
   ROW=$A
   eval "TIMEOUT=\$ARM_${A}_LIMIT"
   if [ "$BUDGET" -gt 0 ]; then
-    FIT=$((BUDGET - ($(date +%s) - T0) - ${WAIT_LEFT:-0} - 20))
+    FIT=$((BUDGET - ($(date +%s) - T0) - ${WAIT_LEFT:-0} - CLOCK_LEFT - 20))
     [ "$FIT" -lt 30 ] && FIT=30
     [ "$FIT" -lt "$TIMEOUT" ] && TIMEOUT=$FIT
   fi
@@ -497,6 +578,7 @@ run_turns() {
   STOP=""
   LEG_NO=0
   REST=0
+  AFTER=""
   for LEG in $LEGS; do
     A=${LEG#*:}
     LEG_NO=$((LEG_NO + 1))
@@ -532,12 +614,15 @@ run_turns() {
       if [ "$TOOK" -lt "$TIMEOUT" ]; then
         REST=0
         turn_shell "$CMD2"
+        FOLLOWS=1
         run_one_launch "run${I}_p2" "$SH" "run $I $A p2 (decode)"
+        FOLLOWS=0
         finish_two_launch_run "$RC" "$EC"
         [ "$RC" = 0 ] && RC=$EC
       fi
     fi
     eval "REST=\$ARM_${A}_REST"
+    AFTER=$A
     if [ "$RC" = 0 ]; then
       eval "FAILS_$A=0"
     elif [ "$TOOK" -ge "$TIMEOUT" ]; then

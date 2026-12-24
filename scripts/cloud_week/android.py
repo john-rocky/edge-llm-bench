@@ -152,6 +152,7 @@ def parts_of(p, device):
                       **({"second": True} if release.is_second(rows[0]) else {}),
                       "minutes": round(job["estimate"]["jobSeconds"] / 60, 1),
                       "most_minutes": round(job["executionTimeout"] / 60, 1),
+                      **({"wait_minutes": round(job["estimate"]["clockWaitSeconds"] / 60, 1)} if "clockWaitSeconds" in job["estimate"] else {}),
                       "request": one["request"], "session": run_ddp.stored_plan(one)})
     return parts
 
@@ -233,7 +234,7 @@ def why_not(cell, part, result, records, ddp):
     out = [build_summary.why_no_number(os.path.join(os.path.dirname(ddp), "app-path-android", name), r) for name, r in mine.items()
            if (r.get("metrics") or {}).get("decodeTokensPerSecond") or (r.get("metrics") or {}).get("promptTokensPerSecond")]
     if out:
-        return session.no_run_counts(out)
+        return session.no_run_counts(out) or session.why_no_cell([(os.path.join(os.path.dirname(ddp), "app-path-android", name), r) for name, r in mine.items()])
     if result["state"] != "complete" and not mine:
         return result["reason"]
     side = chr(ord("a") + part["session"]["jobs"][0].get("cells", [cell]).index(cell))

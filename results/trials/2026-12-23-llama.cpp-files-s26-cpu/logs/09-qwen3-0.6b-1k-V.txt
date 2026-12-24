@@ -1,0 +1,82 @@
+$ cd /data/local/tmp/llmbench
+$ cd /data/local/tmp/llmbench/engines/b13368-snapdragon/lib && LD_LIBRARY_PATH=/data/local/tmp/llmbench/engines/b13368-snapdragon/lib ADSP_LIBRARY_PATH=/data/local/tmp/llmbench/engines/b13368-snapdragon/lib /data/local/tmp/llmbench/engines/b13368-snapdragon/bin/llama-cli -m /data/local/tmp/llmbench/models/unsloth_Qwen3-0.6B-GGUF_Qwen3-0.6B-Q4_K_M.gguf -t 4 -c 2048 -f /data/local/tmp/llmbench/prompts/long-context-1024-gen256.txt -n 256 --temp 0 --top-p 1 -st -ngl 0 --device none -ub 60
+
+Failed to write while dumping service battery: Broken pipe
+TEMP 316
+CEIL 1798026834.939326 3628800 4742400
+CEIL 1798026835.445241 3628800 4742400
+CEIL 1798026835.950971 3628800 4262400
+CEIL 1798026836.455191 3628800 3974400
+CEIL 1798026836.959284 3628800 3859200
+CEIL 1798026837.463633 3628800 4070400
+CEIL 1798026837.967851 3628800 4070400
+CEIL 1798026838.472110 3513600 4070400
+CEIL 1798026838.976471 3513600 3974400
+CEIL 1798026839.481259 3513600 3648000
+CEIL 1798026839.986101 3513600 4185600
+CEIL 1798026840.490848 3513600 4070400
+CEIL 1798026840.995534 3187200 3398400
+CEIL 1798026841.500671 3187200 3398400
+CEIL 1798026842.005707 3187200 3398400
+CEIL 1798026842.510828 3187200 3398400
+CEIL 1798026843.016814 2899200 2880000
+CEIL 1798026843.522949 2899200 2880000
+CEIL 1798026844.029221 2899200 2880000
+CEIL 1798026844.536227 2899200 2880000
+CEIL 1798026845.042700 2496000 2438400
+CEIL 1798026845.549726 2496000 2438400
+CEIL 1798026846.056831 2496000 2438400
+CEIL 1798026846.563588 2496000 2438400
+CEIL 1798026847.070238 2496000 2438400
+CEIL 1798026847.576816 2496000 2438400
+CEIL 1798026848.083209 2496000 2438400
+CEIL 1798026848.590072 2496000 2438400
+EXIT 0
+===OUT===
+
+
+Loading model... |-\|/-\ 
+
+▄▄ ▄▄
+██ ██
+██ ██  ▀▀█▄ ███▄███▄  ▀▀█▄    ▄████ ████▄ ████▄
+██ ██ ▄█▀██ ██ ██ ██ ▄█▀██    ██    ██ ██ ██ ██
+██ ██ ▀█▄██ ██ ██ ██ ▀█▄██ ██ ▀████ ████▀ ████▀
+                                    ██    ██
+                                    ▀▀    ▀▀
+
+build      : b13368-7b923e60a
+model      : /data/local/tmp/llmbench/models/unsloth_Qwen3-0.6B-GGUF_Qwen3-0.6B-Q4_K_M.gguf
+ftype      : Q4_K - Medium
+modalities : text
+
+available commands:
+  /exit or Ctrl+C     stop or exit
+  /regen              regenerate the last response
+  /clear              clear the chat history
+  /read <file>        add a text file
+  /glob <pattern>     add text files using globbing pattern
+
+
+
+> [0] Lorem ipsum dolor sit amet, consectetur adipiscing elit. Phasellus bibendum velit non augue ultricies, a vestibulum ipsum porttitor. Sed at nulla a justo viverra dictum. Vivamus blandit velit at lectus pulvinar pellentesque. Mauris dictum massa ut nisi tristique consequat.
+[1] Lorem ipsum dolor sit amet, consectetur adipiscing elit. Phasellus bibendum velit non augue ultricies, a vestibulum ipsum porttitor. Sed at nulla a justo viverra dictum. Vivamus blandit velit at lectus pulvinar pellent ... (truncated)
+
+[Start thinking]
+
+Okay, I need to list 25 distinct things that a phone's on-device AI can do compared to a cloud model. Each item should have two full sentences. Let me start by thinking about common features of both AI models.
+
+First, on-device AI can handle local data processing. For example, if the phone has a camera, it can process images locally without relying on cloud services. That's a good point. Then, maybe handling real-time data processing. Like, if the phone has sensors, it can analyze data on the device.
+
+Another thing could be managing local storage. The phone can store data locally, which is more secure. Also, maybe handling user data without cloud integration. For instance, if the phone has a database, it can store user preferences without cloud access.
+
+I should make sure each item is distinct. Let me think of different areas: camera, sensors, local storage, user data, real-time processing, security, etc. Each needs two sentences. Let me check if I'm covering all aspects. Also, ensure that the explanations are clear and not too technical. Avoid any mention of cloud models. Alright, I think I have 25 items. Let me list them out now.
+[End thinking]
+
+1. **Local Data Processing
+
+[ Prompt: 208.9 t/s | Generation: 37.7 t/s ]
+
+
+Exiting...
+

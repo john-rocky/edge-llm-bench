@@ -77,7 +77,6 @@ takes by itself. One table holds it: `THINKING` in `android/bench/run_cell.py`.
 | Qwen3.5 4B 3D Coder | thinks | off | its `.litertlm` files always write the empty thought, whatever is said |
 | Ornith 1.5 9B | thinks | on | the `.litertlm` file's template is closed to thinking |
 | Qwen3.8 27B | thinks, after a system turn "Reasoning effort is set to xhigh. ..." | nothing | every other runtime then sends the same text; the `.litertlm` files leave the system turn out |
-| Qwen4 35B-A3B | thinks, after a system turn "Reasoning effort is set to high." | nothing | every runtime then sends the same text (swift-jinja 3.3 or newer reads the GGUF's template) |
 
 Records from before this rule keep their setting (`conditions.thinking`) and their count: Qwen3.5 of every size ran with
 thinking off from 2026-12-19, MLX with nothing said until 2026-12-23. MiniCPM5 ran with
@@ -306,11 +305,10 @@ that passed every timing check.
   for. The prompt speed of the same run is not touched. One token less than the budget is the whole budget:
   ExecuTorch and ONNX Runtime do not count the token the prompt gives. The llama-cli runs on Android and Windows
   record no token count, so nobody can tell their short replies.
-- **A reply that went past the limit its record names** (`parameters.maxTokens`) keeps its speed too, with "the reply was longer
-  than the task allows (492 of 128 tokens)" beside it, in no order by the same rule. These are short chats of LiteRT-LM on the Mac
-  and iPhone from before 9 November 2026, when the engine itself got the limit. Its Android program ignored the limit up to
-  v0.19.0. Those records do not carry the words, and beside a reply of 128 tokens their speed is in no order either: the
-  number of tokens is not the same.
+- **A reply that went past its limit** keeps its speed too, with "the reply was longer than the task allows (492 of 128 tokens)"
+  beside it, in no order by the same rule. The limit is the record's own, else the task's. These are short chats of LiteRT-LM: on
+  the Mac and iPhone from before 9 November 2026, when the engine itself got the limit, and on Android up to v0.19.0, whose
+  program ignored it.
 - Whether a reply repeats itself or names the subject takes the whole reply: the first 200 characters of a reply
   that repeats itself look healthy. A record that keeps only the beginning is flagged `reply-not-kept-whole`. The
   run counts, and nobody can say of it that it does not repeat itself. Where the screen of the first 200 characters missed
@@ -718,7 +716,7 @@ between them.
   with its first text by more than 5 % as well. In December 2026 the first two limits refused none of 111 stored numbers of the
   benchmark and none of 559 of the long texts. A prompt that an engine keeps from an earlier run and does not read again truly takes that little time: no clock shows it.
   `./bench compare` on Linux and Windows times each call or request itself (`conditions.runSeconds`), and its benchmark is held to that
-  time in the same way.
+  time in the same way. A request to llama.cpp's local server may take 0.05 s longer than the engine's own times; a call of LiteRT-LM's package has no such cost.
 - The effect of a state is known in one case (`FIRST_TO_FULL`): LiteRT-LM on an Android GPU, a first pass beside an engine
   that had made a full one. In 238 sittings of the 1K and 2K text tasks its second pass was 0.68 to 1.23 times the first on
   the reply and 0.88 to 2.17 times on the prompt. Its first pass is read as that span, and an order has to hold for all of

@@ -1,14 +1,12 @@
 """The commands that look into one change: both versions again on a phone of the reader's own, which commits lie between them, and where the
 time or the memory went. A command names a stored record or a line of a list that is there, so it runs as it is printed."""
-import json
 import os
 import re
 import shlex
 
+from engine_bisect_lib import digest_falls
 import records
 from names import own_build, version_name
-
-DEVICES, SCHEDULE = (os.path.join(records.ROOT, *path) for path in (("android", "ddp", "devices.json"), ("ops", "dashboard-v1", "schedule.json")))
 
 FOLDER = "Put the results folder of this page in place of <results>: the one with raw/ in it."
 
@@ -99,14 +97,5 @@ def words(line):
 
 
 def route(device):
-    """adb:<key> for a phone that hangs on the reader's computer, ddp:<id> for a model only the lab has here, None for a phone in neither list."""
-    pool = re.search(r"\(DDP ([^)]*)\)$", device)
-    if pool:
-        key = (load(DEVICES).get(pool[1]) or {}).get("scheduleKey")
-        return f"adb:{key}" if key else f"ddp:{pool[1]}"
-    return next((f"adb:{key}" for key, dev in load(SCHEDULE)["devices"].items() if dev.get("identifier") == device), None)
-
-
-def load(path):
-    with open(path, encoding="utf-8") as fh:
-        return json.load(fh)
+    """The phone of the number: a search looks for the fall where it was measured. None for a phone in neither list."""
+    return digest_falls.route_of(device) or None

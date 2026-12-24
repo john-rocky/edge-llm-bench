@@ -15,8 +15,10 @@
 5. the printout, --own's exit codes, and the committed file: everything off, no path in it, the own file ignored by git.
 """
 import argparse
+import concurrent.futures
 import json
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -98,6 +100,8 @@ class World:
         self.env = {k: v for k, v in os.environ.items() if not k.startswith(("GIT_", "BENCH_", "DASHBOARD_POST_"))}
         self.env.update(HOME=self.home, CLOUD_LOG=self.cloud, FAKE_RED_LOG=self.at("red.txt"), STUB_MARKER=self.published,
                         PATH=os.pathsep.join([self.at("bin"), "/usr/bin", "/bin", "/usr/sbin", "/sbin"]))
+        # a clone's programs are compiled at their first start and kept, also where the caller asks for no bytecode
+        self.env.pop("PYTHONDONTWRITEBYTECODE", None)
         self.make_public(tree)
         self.make_page()
 
@@ -226,11 +230,7 @@ ALL_ON = {"push_bench": True, "push_page": True, "publish": True, "page_repo": "
           "ddp_weekly": True, "ddp_max_sessions": 2}
 
 
-def main():
-    ap = argparse.ArgumentParser()
-    ap.add_argument("--tree", default=HERE)
-    tree = os.path.abspath(ap.parse_args().tree)
-    w = World(tree)
+def check_clones(w, tree):
     job_ledger = ("logs", "dashboard-job", "ledger.tsv")
 
     print("--- 1. a fresh clone sends nothing out, publishes nothing, spends nothing")
@@ -297,25 +297,7 @@ def main():
            and code2 == 0 and NO_FILE in row.get("note", "").split("; "),
            f"the {name}: nothing went out (exits {code}, {code2}; reached: {', '.join(seen) or 'nothing'}; {row.get('note')})")
 
-    print("--- 4. an own file at fault turns everything off and says so")
-    whole = json.dumps(ALL_ON)
-    for n, (what, text, why) in enumerate((
-            ("broken JSON", whole[:-9], "is not valid ("), ("an empty file", "", "is not valid ("), ("a list", "[true]", "not a JSON object"),
-            ("an unknown key", json.dumps(dict(ALL_ON, push_benhc=True)), "unknown key push_benhc"),
-            ("the word \"true\"", json.dumps(dict(ALL_ON, publish="true")), "publish is \"true\""),
-            ("a 1", json.dumps(dict(ALL_ON, push_page=1)), "push_page is 1"),
-            ("a cap that is no number", json.dumps(dict(ALL_ON, ddp_max_sessions=True)), "ddp_max_sessions is true"),
-            ("a page repo that is no path", json.dumps(dict(ALL_ON, page_repo=True)), "page_repo is true"))):
-        write(os.path.join(mine, REL), text)
-        before = w.outside()
-        code, out = w.bench(mine, *RUN, "--suffix", f"fault{n}")
-        code2, out2, row = measured(w, mine, f"-fault{n}")
-        seen, lines = changed(before, w.outside()), [ln for ln in w.bench(mine, "autopilot", "--switches")[1].splitlines() if "is not valid" in ln]
-        ok(not seen and code == 2 and code2 == 0 and len(lines) == 1 and why in lines[0] and lines[0].endswith("everything is off")
-           and f"not sent out: {lines[0]}" in row.get("note", ""),
-           f"{what}: exits {code}, {code2}; reached: {', '.join(seen) or 'nothing'}; {lines}; {row.get('note')}")
-
-    print("--- 5. the printout and the committed file")
+    print("--- 4. the printout and the committed file")
     code, out = w.bench(w.at("second"), "autopilot", "--switches")
     ok(code == 0 and out.count("  off   switch.json") == 7 and "page_repo         none  set by no file" in out
        and out.rstrip().endswith("this checkout has no switch.local.json"), f"a fresh clone's switches, each with its file ({tail(out, 9)})")
@@ -339,11 +321,58 @@ def main():
        f"the committed switch.json: everything off, no path ({committed})")
     ok(subprocess.run(["git", "check-ignore", "-q", REL], cwd=w.at("second"), env=w.env).returncode == 0, f"git ignores {REL}")
 
+
+def check_faults(w, tree, start):
+    print("--- 5. an own file at fault turns everything off and says so")
+    mine, whole = w.clone("fresh"), json.dumps(ALL_ON)
+    for n, (what, text, why) in list(enumerate((
+            ("broken JSON", whole[:-9], "is not valid ("), ("an empty file", "", "is not valid ("), ("a list", "[true]", "not a JSON object"),
+            ("an unknown key", json.dumps(dict(ALL_ON, push_benhc=True)), "unknown key push_benhc"),
+            ("the word \"true\"", json.dumps(dict(ALL_ON, publish="true")), "publish is \"true\""),
+            ("a 1", json.dumps(dict(ALL_ON, push_page=1)), "push_page is 1"),
+            ("a cap that is no number", json.dumps(dict(ALL_ON, ddp_max_sessions=True)), "ddp_max_sessions is true"),
+            ("a page repo that is no path", json.dumps(dict(ALL_ON, page_repo=True)), "page_repo is true"))))[start::2]:
+        write(os.path.join(mine, REL), text)
+        before = w.outside()
+        code, out = w.bench(mine, *RUN, "--suffix", f"fault{n}")
+        code2, out2, row = measured(w, mine, f"-fault{n}")
+        seen, lines = changed(before, w.outside()), [ln for ln in w.bench(mine, "autopilot", "--switches")[1].splitlines() if "is not valid" in ln]
+        ok(not seen and code == 2 and code2 == 0 and len(lines) == 1 and why in lines[0] and lines[0].endswith("everything is off")
+           and f"not sent out: {lines[0]}" in row.get("note", ""),
+           f"{what}: exits {code}, {code2}; reached: {', '.join(seen) or 'nothing'}; {lines}; {row.get('note')}")
+
+
+PARTS = {"clones": check_clones, "faults 1": lambda w, tree: check_faults(w, tree, 0), "faults 2": lambda w, tree: check_faults(w, tree, 1)}
+
+
+def run_part(name, tree):
+    p = subprocess.run([sys.executable, os.path.abspath(__file__), "--tree", tree, "--part", name],
+                       stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
+    return p.returncode, p.stdout
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--tree", default=HERE)
+    ap.add_argument("--part", choices=PARTS)
+    args = ap.parse_args()
+    tree = os.path.abspath(args.tree)
+    if not args.part:   # each part has a public repository, a page and a cloud of its own, so they run side by side
+        checks, red = 0, []
+        with concurrent.futures.ThreadPoolExecutor(len(PARTS)) as pool:
+            for name, (rc, said) in zip(PARTS, pool.map(lambda part: run_part(part, tree), PARTS)):
+                print(said, end="", flush=True)
+                checks += len(re.findall(r"^  (?:ok  |FAIL) ", said, re.M))
+                red += [name] if rc or not said.endswith(" checks)\n") else []
+        print(f"\nfailed: {', '.join(red)}" if red else f"\nswitches selftest OK ({checks} checks)")
+        return 1 if red else 0
+    w = World(tree)
+    PARTS[args.part](w, tree)
     if _fails:
         print(f"\n{len(_fails)} of {_checks[0]} checks failed; temp dir kept: {w.tmp}")
         return 1
     shutil.rmtree(w.tmp)
-    print(f"\nswitches selftest OK ({_checks[0]} checks)")
+    print(f"part OK ({_checks[0]} checks)")
     return 0
 
 

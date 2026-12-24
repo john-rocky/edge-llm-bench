@@ -1,0 +1,44 @@
+launch	started_jst	setting	model	task	counted	passes	prompt_tok_s	reply_tok_s	whole_s	log	records
+1	22:04:30	A	Qwen3 0.6B	native-benchmark-1024x256	no	3	11622.6	385.3	0.752	logs/01-qwen3-0.6b-1024x256-A.txt	logs/01-qwen3-0.6b-1024x256-A-records.txt
+2	22:04:54	D	Qwen3 0.6B	native-benchmark-1024x256	no	3	10811.7	390.8	0.750	logs/02-qwen3-0.6b-1024x256-D.txt	logs/02-qwen3-0.6b-1024x256-D-records.txt
+3	22:05:19	A	Qwen3 0.6B	native-benchmark-1024x256	yes	3	11398.3	377.9	0.767	logs/03-qwen3-0.6b-1024x256-A.txt	logs/03-qwen3-0.6b-1024x256-A-records.txt
+4	22:05:43	B	Qwen3 0.6B	native-benchmark-1024x256	yes	3	10965.4	384.2	0.760	logs/04-qwen3-0.6b-1024x256-B.txt	logs/04-qwen3-0.6b-1024x256-B-records.txt
+5	22:06:08	C	Qwen3 0.6B	native-benchmark-1024x256	yes	3	10625.4	445.7	0.671	logs/05-qwen3-0.6b-1024x256-C.txt	logs/05-qwen3-0.6b-1024x256-C-records.txt
+6	22:06:33	E	Qwen3 0.6B	native-benchmark-1024x256	yes	3	10754.4	435.7	0.683	logs/06-qwen3-0.6b-1024x256-E.txt	logs/06-qwen3-0.6b-1024x256-E-records.txt
+7	22:06:58	D	Qwen3 0.6B	native-benchmark-1024x256	yes	3	10834.3	399.6	0.735	logs/07-qwen3-0.6b-1024x256-D.txt	logs/07-qwen3-0.6b-1024x256-D-records.txt
+8	22:07:22	D	Qwen3 0.6B	native-benchmark-1024x256	yes	3	10817.6	401.8	0.732	logs/08-qwen3-0.6b-1024x256-D.txt	logs/08-qwen3-0.6b-1024x256-D-records.txt
+9	22:07:47	E	Qwen3 0.6B	native-benchmark-1024x256	yes	3	10668.0	463.2	0.649	logs/09-qwen3-0.6b-1024x256-E.txt	logs/09-qwen3-0.6b-1024x256-E-records.txt
+10	22:08:11	C	Qwen3 0.6B	native-benchmark-1024x256	yes	3	10569.1	430.1	0.692	logs/10-qwen3-0.6b-1024x256-C.txt	logs/10-qwen3-0.6b-1024x256-C-records.txt
+11	22:08:36	B	Qwen3 0.6B	native-benchmark-1024x256	yes	3	11075.7	386.3	0.755	logs/11-qwen3-0.6b-1024x256-B.txt	logs/11-qwen3-0.6b-1024x256-B-records.txt
+12	22:09:00	A	Qwen3 0.6B	native-benchmark-1024x256	yes	3	11620.6	385.1	0.753	logs/12-qwen3-0.6b-1024x256-A.txt	logs/12-qwen3-0.6b-1024x256-A-records.txt
+13	22:09:24	A	Qwen3 1.7B	native-benchmark-1024x256	no	3	4324.8	174.9	1.701	logs/13-qwen3-1.7b-1024x256-A.txt	logs/13-qwen3-1.7b-1024x256-A-records.txt
+14	22:09:52	D	Qwen3 1.7B	native-benchmark-1024x256	no	3	4300.1	188.9	1.593	logs/14-qwen3-1.7b-1024x256-D.txt	logs/14-qwen3-1.7b-1024x256-D-records.txt
+15	22:10:22	A	Qwen3 1.7B	native-benchmark-1024x256	yes	3	4341.1	177.5	1.678	logs/15-qwen3-1.7b-1024x256-A.txt	logs/15-qwen3-1.7b-1024x256-A-records.txt
+16	22:10:50	B	Qwen3 1.7B	native-benchmark-1024x256	yes	3	4279.8	176.0	1.694	logs/16-qwen3-1.7b-1024x256-B.txt	logs/16-qwen3-1.7b-1024x256-B-records.txt
+17	22:11:18	C	Qwen3 1.7B	native-benchmark-1024x256	yes	3	4255.2	191.8	1.575	logs/17-qwen3-1.7b-1024x256-C.txt	logs/17-qwen3-1.7b-1024x256-C-records.txt
+18	22:11:47	D	Qwen3 1.7B	native-benchmark-1024x256	yes	3	4312.7	190.2	1.584	logs/18-qwen3-1.7b-1024x256-D.txt	logs/18-qwen3-1.7b-1024x256-D-records.txt
+19	22:12:15	D	Qwen3 1.7B	native-benchmark-1024x256	yes	3	4313.6	189.3	1.590	logs/19-qwen3-1.7b-1024x256-D.txt	logs/19-qwen3-1.7b-1024x256-D-records.txt
+20	22:12:43	C	Qwen3 1.7B	native-benchmark-1024x256	yes	3	4166.3	190.4	1.590	logs/20-qwen3-1.7b-1024x256-C.txt	logs/20-qwen3-1.7b-1024x256-C-records.txt
+21	22:13:11	B	Qwen3 1.7B	native-benchmark-1024x256	yes	3	4276.1	173.4	1.716	logs/21-qwen3-1.7b-1024x256-B.txt	logs/21-qwen3-1.7b-1024x256-B-records.txt
+22	22:13:41	A	Qwen3 1.7B	native-benchmark-1024x256	yes	3	4329.2	175.3	1.697	logs/22-qwen3-1.7b-1024x256-A.txt	logs/22-qwen3-1.7b-1024x256-A-records.txt
+23	22:14:09	A	Gemma 4 E2B	native-benchmark-1024x256	no	3	9334.0	165.6	1.656	logs/23-gemma-4-e2b-1024x256-A.txt	logs/23-gemma-4-e2b-1024x256-A-records.txt
+24	22:14:39	A	Gemma 4 E2B	native-benchmark-1024x256	yes	3	9319.8	162.3	1.687	logs/24-gemma-4-e2b-1024x256-A.txt	logs/24-gemma-4-e2b-1024x256-A-records.txt
+25	22:15:07	F	Gemma 4 E2B	native-benchmark-1024x256	yes	3	9330.5	181.3	1.521	logs/25-gemma-4-e2b-1024x256-F.txt	logs/25-gemma-4-e2b-1024x256-F-records.txt
+26	22:15:35	C	Gemma 4 E2B	native-benchmark-1024x256	yes	3	8634.4	161.3	1.706	logs/26-gemma-4-e2b-1024x256-C.txt	logs/26-gemma-4-e2b-1024x256-C-records.txt
+27	22:16:06	E	Gemma 4 E2B	native-benchmark-1024x256	yes	3	8604.7	170.3	1.622	logs/27-gemma-4-e2b-1024x256-E.txt	logs/27-gemma-4-e2b-1024x256-E-records.txt
+28	22:16:36	E	Gemma 4 E2B	native-benchmark-1024x256	yes	3	8576.2	177.8	1.559	logs/28-gemma-4-e2b-1024x256-E.txt	logs/28-gemma-4-e2b-1024x256-E-records.txt
+29	22:17:05	C	Gemma 4 E2B	native-benchmark-1024x256	yes	3	8763.6	162.6	1.691	logs/29-gemma-4-e2b-1024x256-C.txt	logs/29-gemma-4-e2b-1024x256-C-records.txt
+30	22:17:34	F	Gemma 4 E2B	native-benchmark-1024x256	yes	3	9340.6	179.9	1.533	logs/30-gemma-4-e2b-1024x256-F.txt	logs/30-gemma-4-e2b-1024x256-F-records.txt
+31	22:18:02	A	Gemma 4 E2B	native-benchmark-1024x256	yes	3	9287.2	165.0	1.662	logs/31-gemma-4-e2b-1024x256-A.txt	logs/31-gemma-4-e2b-1024x256-A-records.txt
+32	22:18:29	A	Qwen3 0.6B	long-context-1024-gen256	yes	3	10034.7	370.2	0.827	logs/32-qwen3-0.6b-1k-A.txt	logs/32-qwen3-0.6b-1k-A-records.txt
+33	22:18:54	C	Qwen3 0.6B	long-context-1024-gen256	yes	3	10264.6	418.8	0.743	logs/33-qwen3-0.6b-1k-C.txt	logs/33-qwen3-0.6b-1k-C-records.txt
+34	22:19:19	D	Qwen3 0.6B	long-context-1024-gen256	yes	3	8706.2	392.9	0.807	logs/34-qwen3-0.6b-1k-D.txt	logs/34-qwen3-0.6b-1k-D-records.txt
+35	22:19:44	D	Qwen3 0.6B	long-context-1024-gen256	yes	3	8664.8	394.7	0.805	logs/35-qwen3-0.6b-1k-D.txt	logs/35-qwen3-0.6b-1k-D-records.txt
+36	22:20:09	C	Qwen3 0.6B	long-context-1024-gen256	yes	3	10418.2	415.8	0.746	logs/36-qwen3-0.6b-1k-C.txt	logs/36-qwen3-0.6b-1k-C-records.txt
+37	22:20:34	A	Qwen3 0.6B	long-context-1024-gen256	yes	3	10191.7	358.9	0.846	logs/37-qwen3-0.6b-1k-A.txt	logs/37-qwen3-0.6b-1k-A-records.txt
+38	22:20:59	A	Qwen3 1.7B	long-context-1024-gen256	yes	3	4058.2	171.1	1.830	logs/38-qwen3-1.7b-1k-A.txt	logs/38-qwen3-1.7b-1k-A-records.txt
+39	22:21:28	C	Qwen3 1.7B	long-context-1024-gen256	yes	3	4180.4	184.0	1.715	logs/39-qwen3-1.7b-1k-C.txt	logs/39-qwen3-1.7b-1k-C-records.txt
+40	22:21:58	D	Qwen3 1.7B	long-context-1024-gen256	yes	3	3647.6	186.6	1.744	logs/40-qwen3-1.7b-1k-D.txt	logs/40-qwen3-1.7b-1k-D-records.txt
+41	22:22:27	D	Qwen3 1.7B	long-context-1024-gen256	yes	3	3630.8	185.2	1.755	logs/41-qwen3-1.7b-1k-D.txt	logs/41-qwen3-1.7b-1k-D-records.txt
+42	22:22:55	C	Qwen3 1.7B	long-context-1024-gen256	yes	3	4196.8	190.1	1.670	logs/42-qwen3-1.7b-1k-C.txt	logs/42-qwen3-1.7b-1k-C-records.txt
+43	22:23:24	A	Qwen3 1.7B	long-context-1024-gen256	yes	3	4061.4	170.9	1.831	logs/43-qwen3-1.7b-1k-A.txt	logs/43-qwen3-1.7b-1k-A-records.txt

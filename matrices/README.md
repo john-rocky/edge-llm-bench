@@ -77,8 +77,8 @@ which configurations the published runs used.
   (Gemma 4 E2B/E4B, Qwen3 0.6B/1.7B/4B) across LiteRT-LM / MLX / llama.cpp on
   every platform, plus (v2, 2026-09-08) the Core AI arm on iPhone and Mac —
   own side-loaded exports, the Gemma 4 rows `exclude=` with their reason —
-  with Qwen3.5-0.8B and LFM3-1.7B on all three platforms and Qwen3.8-27B,
-  Gemma 4 26B-A4B and Qwen4-35B-A3B on Mac since 2026-12-19. See
+  with Qwen3.5-0.8B and LFM3-1.7B on all three platforms and Qwen3.8-27B
+  and Gemma 4 26B-A4B on Mac since 2026-12-19. See
   `docs/dashboard-cells-v1.md`. Re-measured on a schedule by the recurring
   job (`docs/dashboard-recurring-job-v1.md`, `./bench dashboard-job`).
 - `asr-rtf-v1.cells` — the ASR real-time-factor cells (Moonshine tiny, Whisper
@@ -89,7 +89,7 @@ which configurations the published runs used.
   or time limits. The job can rotate pushed copies between files.
 - `dashboard-text-v1-ios-{t,b,a}.cells` and `dashboard-text-v1-mac-{t,u,b,a}.cells` split the iPhone 18 Pro and M4 Max
   sets into one session per file. On each platform, part t covers the 2026-12-19
-  additions (the Mac's three large models: part u). Every split starts with the parent set's session anchor and keeps
+  additions (the Mac's two large models: part u). Every split starts with the parent set's session anchor and keeps
   the parent's rows byte-identical and in order.
 - `vl-response-v1.cells` — the vision-language response-time cells (SmolVLM2-500M,
   LFM2.5-VL-450M / 1.6B int4 fixB, InternVL3-1B, Qwen2-VL-2B, Gemma 4 E2B ×

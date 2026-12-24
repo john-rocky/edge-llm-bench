@@ -38,6 +38,8 @@ MARKED = None   # the runtime whose columns and lines stand out (--subject); Non
 REPOSITORY = "https://github.com/john-rocky/edge-llm-bench"
 MEMORY_PAGE = REPOSITORY + "/blob/main/methodology/memory.md#peak-memory"   # what each program's memory number counts
 WORDS_PAGE = REPOSITORY + "/blob/main/docs/what-the-numbers-mean.md"
+BUILD_WORDS = "more than three times as fast"       # what a reason says of llama.cpp's Snapdragon build (render_leaderboard._build_question)
+BUILD_PAGE = REPOSITORY + "/tree/main/results/trials/2026-12-23-llama.cpp-files-s26-cpu"        # the runs behind it
 LISTED = {}     # sitting -> the lines of the lists it ran (records.Folder.commands), for a point's file=
 
 
@@ -585,7 +587,8 @@ def small_cell(row, rt, metric, versions, ranks, notes, last):
     when = [version_name(point["engine"])] if point["engine"] != versions.get(rt) else []
     several = len({x["current"]["captured"] for x in row["cells"].values()}) > 1
     when += [day(point["captured"], short=True)] if several or not versions or point["sitting"] not in last else []
-    small = [", ".join(when), runs_apart(point, metric), low_words(point), *own_bits(row, line), library(line)] + ([point["reply_note"]] if metric == "decode_tps" else [])
+    small = [", ".join(when), runs_apart(point, metric), low_words(point), *own_bits(row, line), library(line)] \
+        + (S.number_notes(point) if metric == "decode_tps" else [judge.file_words(point["rows"])])
     small += [load_note(point)] if metric in S.SPEEDS else []
     out = (f'<td class="{ranks[rt]}">' if rt in ranks else "<td>") + number(metric, value) + notes.no_order(row, rt, metric) + notes.faster_form(point, metric) \
         + cap_mark(point) + rank_word(ranks.get(rt)) + "".join(f"<small>{esc(t)}</small>" for t in small if t)
@@ -955,7 +958,8 @@ def cell(data, row, rt, metric, versions, notes, ranks):
     classes = ["old"] if old else []
     gpu = f'<small class="gpu">{esc(gpu_words(row, line))}</small>' if metric == "mem_peak_mb" and row["processor"] == "GPU" else ""
     if value is None:
-        return " ".join(classes + ["soft"]), "—" + notes.mark(sentence(S.why_empty(point, metric))) + gpu
+        why = point["not_again"] if point["decode_tps"] is None else ""       # nothing of the row is shown: the reason alone
+        return " ".join(classes + ["soft"]), "—" + notes.mark(sentence(why or S.why_empty(point, metric))) + gpu
     inner = (f'<a href="#{row["id"]}">{number(metric, value)}</a>' + (notes.no_order(row, rt, metric) if metric in S.SPEEDS else "") + notes.faster_form(point, metric)
              + rank_word(ranks.get(rt)))
     classes += [ranks[rt]] if rt in ranks else []
@@ -964,6 +968,8 @@ def cell(data, row, rt, metric, versions, notes, ranks):
         small.append(esc(apart))
     if metric in judge.SPEEDS and low_words(point):
         small.append(esc(low_words(point)))
+    if metric in judge.SPEEDS and metric != "decode_tps":       # there reply_note has these words
+        small += filter(None, [esc(judge.file_words(point["rows"]))])
     if metric == "decode_tps":
         if point["engine"] != versions.get(rt):
             small.append(esc(version_name(point["engine"])))
@@ -972,7 +978,7 @@ def cell(data, row, rt, metric, versions, notes, ranks):
         if cap_mark(point):
             small.append(cap_mark(point).strip())
         small += filter(None, [esc(load_note(point))])
-        small += filter(None, [esc(point["reply_note"])])
+        small += filter(None, map(esc, S.number_notes(point)))
         small += [esc(text) for text in (*own_bits(row, line), library(line)) if text]
         small += filter(None, [share_of_bandwidth(point, notes)])
     return " ".join(classes), inner + gpu + "".join(f"<small>{s}</small>" for s in small)
@@ -1277,6 +1283,11 @@ def change_lines(mark):
 
 # ---------------------------------------------------------------- how each number was made
 
+def linked(said):
+    """A reason as it stands on the page: what it says of another build links to the runs."""
+    return esc(said).replace(BUILD_WORDS, f'<a href="{BUILD_PAGE}">{BUILD_WORDS}</a>')
+
+
 def reasons_block(row):
     """Every reason why two numbers of this row have no order, for each speed once."""
     out = []
@@ -1288,7 +1299,7 @@ def reasons_block(row):
                 whys.setdefault(why, []).append(METRIC[metric][0].lower())
         said = "; for ".join(f"{listing(metrics)}: {why}" for why, metrics in whys.items())
         if said:
-            out.append(f"<p>{esc(row['against'])} and {esc(rt)} are not ranked for {esc(said)}.</p>")
+            out.append(f"<p>{esc(row['against'])} and {esc(rt)} are not ranked for {linked(said)}.</p>")
     return "".join(out)
 
 
@@ -1317,6 +1328,7 @@ def run_block(data, rt, line, older=False):
         facts.append(esc(S.cap_text(p)))
     if cores := S.load_beside(p):
         facts.append(f"Other programs kept up to {cores:.1f} processor cores busy beside these runs.")
+    facts += map(esc, S.start_texts(p))
     if p["status"] != "measured":
         facts.append(esc(sentence("no number: " + S.why_empty(p, "decode_tps"))))
     out.append(f"<p>{' '.join(facts)}</p>")

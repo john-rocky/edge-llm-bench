@@ -459,6 +459,7 @@ def main(argv=None):
     ap.add_argument("--cells", metavar="DIR")
     args = ap.parse_args(argv)
 
+    import bench_common
     import news
     import records
     import standings
@@ -466,7 +467,8 @@ def main(argv=None):
     from validate_cells import load_schedule_devices
     results = os.path.abspath(args.results or os.path.join(records.ROOT, "results"))
     if not os.path.isdir(os.path.join(results, "raw")):
-        print(f"bench: {results} has no raw/ folder.", file=sys.stderr)
+        why = bench_common.left_out_here(os.path.join(results, "raw"), root=records.ROOT) or f"{results} has no raw/ folder"
+        print(f"bench: {why}.", file=sys.stderr)
         return 2
     data = news.compute(records.read(results))
     pairs = pairs_of(data["tables"], standings, judge, listed_lines(records, data["folder"]))

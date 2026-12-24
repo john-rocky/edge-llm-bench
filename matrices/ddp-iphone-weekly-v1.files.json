@@ -83,7 +83,7 @@
   "LFM3-1.7B_int8_ekv2048.litertlm": {
    "bytes": 1801601024,
    "sha256": "1e8f4f1436196d410a0fc2bc267c76cd4ca0cec1911e7b2ae16808a4899ff14c",
-   "revision": "16aa359477b209fd123c21094604c9b880524b8b"
+   "revision": "338c7bc410631ca76b3e4d9f07fc005316c037e9"
   }
  },
  "LiquidAI/LFM3-1.7B-GGUF": {
@@ -97,47 +97,47 @@
   "LICENSE": {
    "bytes": 10574,
    "sha256": "4d28ca14dedc0b3d0fcc2b3339f0e79931faa33874f3d24f522183a8fc70068c",
-   "revision": "4d6d94c9c2c2f249f1f740f4f08e071b0dbfe099"
+   "revision": "a796259df26f811fd81532417a069dff105a47bd"
   },
   "chat_template.jinja": {
-   "bytes": 12143,
-   "sha256": "306497f109439afcfa248f4ef5800601de24942e2981d632ae63fc5c070ceb12",
-   "revision": "4d6d94c9c2c2f249f1f740f4f08e071b0dbfe099"
+   "bytes": 12477,
+   "sha256": "31b100ed996c59f5534900acd5ad3372b0176e57e8ed59d16c35bee4d6286219",
+   "revision": "a796259df26f811fd81532417a069dff105a47bd"
   },
   "config.json": {
    "bytes": 2423,
    "sha256": "4ef95e289e7105a09bf010b3ceaa015d3f01163104c039a4e7948739d5b9035b",
-   "revision": "4d6d94c9c2c2f249f1f740f4f08e071b0dbfe099"
+   "revision": "a796259df26f811fd81532417a069dff105a47bd"
   },
   "generation_config.json": {
    "bytes": 328,
    "sha256": "0095ba7158e938b1e2d3082d412f00d8be85e42cbbd7608b63866f7a081cf270",
-   "revision": "4d6d94c9c2c2f249f1f740f4f08e071b0dbfe099"
+   "revision": "a796259df26f811fd81532417a069dff105a47bd"
   },
   "model.safetensors": {
    "bytes": 1837290805,
    "sha256": "2b06cea98d75527c248a0b04383f7cf0a1c72fb4ed7b45096618fc4e59d015ad",
-   "revision": "4d6d94c9c2c2f249f1f740f4f08e071b0dbfe099"
+   "revision": "a796259df26f811fd81532417a069dff105a47bd"
   },
   "model.safetensors.index.json": {
    "bytes": 50701,
    "sha256": "0f4f85710fd22ffb8a1977520a734cb7dc7e1f7858a0f91d9c8b56e6d36b78cc",
-   "revision": "4d6d94c9c2c2f249f1f740f4f08e071b0dbfe099"
+   "revision": "a796259df26f811fd81532417a069dff105a47bd"
   },
   "special_tokens_map.json": {
    "bytes": 92,
    "sha256": "7946f864cbfb62a1b041bda937244210a1a87f4a6cab3a48b791131b2cd57f88",
-   "revision": "4d6d94c9c2c2f249f1f740f4f08e071b0dbfe099"
+   "revision": "a796259df26f811fd81532417a069dff105a47bd"
   },
   "tokenizer.json": {
    "bytes": 17908634,
    "sha256": "41927bd314d17d7d7fadb44e10cd0919f7b71528d7741596d8cbd15c6945ec44",
-   "revision": "4d6d94c9c2c2f249f1f740f4f08e071b0dbfe099"
+   "revision": "a796259df26f811fd81532417a069dff105a47bd"
   },
   "tokenizer_config.json": {
    "bytes": 1859,
    "sha256": "b77214b9f12be74b9e5e1dab35d7dace077a31be969314bf38866fd6c8163853",
-   "revision": "4d6d94c9c2c2f249f1f740f4f08e071b0dbfe099"
+   "revision": "a796259df26f811fd81532417a069dff105a47bd"
   }
  },
  "litert-community/Qwen3-0.6B": {

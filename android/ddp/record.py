@@ -7,7 +7,9 @@ android/bench/run_cell.py main's extended record (run_cell 1405-1563), plus:
                   the unit's ro.build.fingerprint / serialSha256 / ro.product.device, the job's
                   executionTimeout, the execution's resultType, the run's index in the cell;
                   paired cells additionally carry pair (label) and pairSide (a or b), rows in turns turns
-                  (label), turnsRow (a, b, c ...) and turnsLeg (the launch's place in the job); a pair in turns has all five
+                  (label), turnsRow (a, b, c ...), turnsLeg (the launch's place in the job) and afterRow (the row that ran right
+                  before it); a pair in turns has pair and pairSide too. On a phone whose clock a lab holds down, a launch on the CPU
+                  has clockWaitSeconds and clockBack: how long it waited for the clock, and whether that was back
   conditions.engineCache  what the engine's caches did in the run, read from its raw log (D13):
                   xnnpackWeightCache built / loaded / absent, gpuCache loaded / not-loaded / absent
   device.ddp      catalog id, fingerprint, serialSha256 (scripts/build_summary.py: the device column)
@@ -45,6 +47,7 @@ import gpu_memory  # noqa: E402
 import parsers  # noqa: E402
 import run_cell  # noqa: E402
 import scrub  # noqa: E402
+import turns  # noqa: E402
 from device_probe import THERMAL_NAMES  # noqa: E402
 
 HARNESS = "android/ddp/run_ddp.py"
@@ -84,6 +87,10 @@ def parse_provenance(text):
         if sep and name in PROPS:
             props[name] = value.strip()
     return {"props": props, "args": args, "sha": shas}
+
+
+# two programs of one run with less than AT_ONCE_S seconds between them are one launch (one_start)
+AT_ONCE_S, SECOND_LOWER = 5, 15
 
 
 def parse_state(text):
@@ -229,6 +236,29 @@ def engine_cache(console, backend, log_name):
     return {"xnnpackWeightCache": xnnpack, "gpuCache": gpu}, missing
 
 
+def one_start(run, launches):
+    """(run_cell.two_launch_run's reads, flags) for two programs of one run that follow each other at once, as the prompt and the reply do
+    inside one program: the clock, the heat and the waits at the start are those of the first. What the second one found stays in
+    conditions.launches; a flag says when its clock ceiling stood more than SECOND_LOWER percent below the first one's."""
+    first, second = (launch["cpuCond"].get("cpuMaxFreqMHz", {}) for launch in launches)
+    freq = {name: {**value, **({"start": first[name]["start"]} if "start" in first.get(name, {}) else {})}
+            for name, value in run["cpuCond"].get("cpuMaxFreqMHz", {}).items()}
+    mine = run_cell.cpu_set(run["cpuCond"].get("cpusAllowedList") or "")
+    lower = max((round(100 * (1 - second[name]["start"] / value["start"]), 1) for name, value in first.items()
+                 if value.get("start") and second.get(name, {}).get("start")
+                 and (not mine or not value.get("cpus") or run_cell.cpu_set(value["cpus"]) & mine)), default=0)
+    flags = [f"second-program-clock-{lower:.0f}-percent-lower"] if lower > SECOND_LOWER else []
+    return {**run, "thermal": launches[0]["thermal"], "startCapped": launches[0]["startCapped"],
+            "cpuCond": {**run["cpuCond"], **({"cpuMaxFreqMHz": freq} if freq else {})}}, flags
+
+
+def ran_before(gate):
+    """What the wrapper says of the time right before a launch in turns: the row that ran then, and the wait for the clock of a phone that
+    a lab holds down (--clock_wait): how long, and whether every ceiling was back."""
+    return {**({"afterRow": gate["after"] or None} if "after" in gate else {}),
+            **({"clockWaitSeconds": int(gate["clock_waited_s"]), "clockBack": gate.get("clock_back") == "1"} if gate.get("clock_waited_s") else {})}
+
+
 def record_uuid(meta, run, iteration=None):
     """D13: a record's id (with its iteration) or its launch's launchID (without), a uuid5 of
     edge-llm-bench/ddp/<session>/<job>/<execution>/run<i>[/iter<k>]; an execution the report names
@@ -337,10 +367,10 @@ def records_for_execution(job, exec_dir, out_dir, meta):
             prompt_text = fh.read()
     # D10: every job starts on a clean unit; as on the attached-phone route, every run until the first
     # clean exit is (or may be finishing) the cache build (litert-lm, or llama.cpp GPU side build)
-    cache_built = not (runtime == "litert-lm" or (engine_dir and job["backend"] == "gpu" and binname != "llama-bench"))
+    cache_built = not turns.first_builds(job)
     for i in range(1, job["runs"] + 1):
         run_missing = list(missing)
-        launches = []
+        launches, second_flags = [], []
         if two_launch:
             p1_log = os.path.join(ddp_out, f"run{i}_p1.log")
             p2_log = os.path.join(ddp_out, f"run{i}_p2.log")
@@ -367,7 +397,7 @@ def records_for_execution(job, exec_dir, out_dir, meta):
                     "phase": phase, "command": phase_cmd, "pauseBefore": 0.0,
                     "startCapped": p_st["gate"].get("cpucap_timed_out") == "1",
                     "gateTimedOut": p_st["gate"].get("thermal_gate_timed_out") == "1",
-                    "leg": p_st["gate"].get("leg"), "rest": p_st["gate"].get("rest_before_s"),
+                    "leg": p_st["gate"].get("leg"), "rest": p_st["gate"].get("rest_before_s"), "gate": p_st["gate"],
                     "thermal": (p_raw, p_thermal_name), "endThermal": (p_end_status, p_end_name),
                     "battery": p_batt, "endBattery": p_end_batt, "screen": p_scr,
                     "started": p_start, "ended": p_end, "elapsed": p_elapsed,
@@ -389,6 +419,9 @@ def records_for_execution(job, exec_dir, out_dir, meta):
             run_launches = [dict(l, started=(l["started"] if l["started"] is not None else t_start),
                                  elapsed=(l["elapsed"] if l["elapsed"] is not None else 0.0)) for l in launches]
             run = run_cell.two_launch_run(run_launches)
+            at_once = have_times and run_launches[1]["pauseBefore"] < AT_ONCE_S
+            if at_once:
+                run, second_flags = one_start(run, run_launches)
             console, exit_code, rss_mb = run["console"], run["exitCode"], run["rssMB"]
             elapsed = round(run["elapsed"], 1) if have_times else None
             if elapsed is None:
@@ -401,8 +434,8 @@ def records_for_execution(job, exec_dir, out_dir, meta):
             scr = launches[0]["screen"]
             cpu_cond, cpu_capped = run["cpuCond"], run["cpuCapped"]
             start_capped = run["startCapped"]
-            gate_timed_out = any(l["gateTimedOut"] for l in launches)
-            leg, rested = launches[0]["leg"], launches[0]["rest"]
+            gate_timed_out = any(l["gateTimedOut"] for l in (launches[:1] if at_once else launches))
+            leg, rested, gate = launches[0]["leg"], launches[0]["rest"], launches[0]["gate"]
             log_path = os.path.join(ddp_out, f"run{i}.log")
         else:
             log_path = os.path.join(ddp_out, f"run{i}.log")
@@ -439,8 +472,9 @@ def records_for_execution(job, exec_dir, out_dir, meta):
             cpu_cond, cpu_capped = run_cell.cpu_conditions(console, job["mask"])
             start_capped = st["gate"].get("cpucap_timed_out") == "1"
             gate_timed_out = st["gate"].get("thermal_gate_timed_out") == "1"
-            leg, rested = st["gate"].get("leg"), st["gate"].get("rest_before_s")
-        cpu_flags = (["cpu-capped"] if cpu_capped else []) + (["cpu-capped-at-start"] if start_capped else [])
+            leg, rested, gate = st["gate"].get("leg"), st["gate"].get("rest_before_s"), st["gate"]
+        cpu_flags = (["cpu-capped"] if cpu_capped else []) + (["cpu-capped-at-start"] if start_capped else []) + second_flags + (
+            ["clock-not-back-at-start"] if gate.get("clock_back") == "0" else [])
         cache = None
         if runtime == "litert-lm":
             cache, cache_missing = engine_cache(console, job["backend"], f"run{i}.log")
@@ -722,7 +756,7 @@ def records_for_execution(job, exec_dir, out_dir, meta):
             rec["conditions"]["ddp"].update(pair=meta["pairLabel"], pairSide=meta["side"])
         elif meta.get("turnsLabel"):
             rec["conditions"]["ddp"].update(turns=meta["turnsLabel"], turnsRow=meta["side"], turnsLeg=leg,
-                                            restBeforeSeconds=int(rested) if rested else None, **meta["pairInTurns"])
+                                            restBeforeSeconds=int(rested) if rested else None, **ran_before(gate), **meta["pairInTurns"])
         if run_missing:
             rec["provenance"]["ddpMissing"] = run_missing
         samples = iteration_metrics if paired else [metrics]

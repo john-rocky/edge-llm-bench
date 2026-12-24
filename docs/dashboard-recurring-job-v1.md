@@ -464,7 +464,8 @@ writes under one token a second after a long input), then ExecuTorch, then ONNX 
 Pixel 8a, whose free space it would take from other runs), then what the phone ran before, and on the S26 last the per-model NPU and Adreno lists of the same task (`-npu1k-<model>`). The iPhone
 18 Pro takes it, for the files the tracked list does not carry, as one more part (`native`, before `k`). By the estimates
 in `schedule.json` each phone needs a start of its own every night (§12, §13); one shared start does not hold these weeks.
-When a night is lost, that week leaves out the runs at the end of the phone's order. Until a log holds the length of one of these
+When a night is lost, that week leaves out the runs at the end of the phone's order. While a newer model file runs beside the older
+one, a week may leave out one list too, for want of time or room; it comes the week after. Until a log holds the length of one of these
 runs, the job takes its entry's `expected_hours` for it (`scripts/hold_eta.py`), so that it starts none that
 would end past `release_by`. The hours are those of the pinned rows: the lines of a newer release are counted on top (§13),
 so nobody writes them into the schedule.
@@ -711,7 +712,7 @@ began after the probe still marks that session `admitted: false`.
 | firing | device not ready (absent, locked, no app, storage floor unmet, doctor FAIL) | `auto`: passed over for the firing, the other pending devices run; exit 5 only when nothing ran. An explicit device: exit 5, no retry | ledger line only | plug in / unlock / free storage; the next firing takes it, or run by hand |
 | week | a cell SHORT in 3 consecutive weekly passes with the same failure | nothing automatic | the three campaigns | convert the row to `exclude=<slug>` in the cells file (the reason is the datum) |
 | week | a cell ⚠ (flagged retry kept) in 2 consecutive passes | nothing automatic | — | a targeted retake — anchor + that cell as its own campaign in a cooler window: `--cells` with a file of the form the retake sitting generates (`logs/dashboard-job/retake-<date>-<device>.cells`: the platform's rows of `matrices/anchors.cells`, then the cell's row byte for byte) and `--suffix retake-<slug>` |
-| week | a red point of the dashboard page's regression rule (below −5 % against the cell's previous point, `scripts/regression_watch.py`) in the sitting just committed, the cell's newest | the post step queues a retake; the device's next sitting runs it first, as its own sitting over a generated cells file (`auto` takes the device for it at the next firing, its weekly set done or not); the retake's post judges it against the red point's previous point: red stays on another engine build → a bisect request and an issue draft (`docs/dashboard-autopilot-v1.md` §8) | the retake sitting's campaigns, `logs/dashboard-job/retakes.json`, `bisect-requests.json`, `regression-<date>-<slug>.md` | run a bisect request and post a draft; read a retake that stays red on the same build |
+| week | a red point of the dashboard page's regression rule (below −5 % against the cell's previous point, `scripts/regression_watch.py`) in the sitting just committed, the cell's newest | the post step queues a retake; the device's next sitting runs it first, as its own sitting over a generated cells file (`auto` takes the device for it at the next firing, its weekly set done or not); the ledger's note says what `./bench digest` says of the number and that it is measured again; the retake's post holds it against the red point's previous point: the drop is there again on another engine build → a bisect request and an issue draft (`docs/dashboard-autopilot-v1.md` §8) | the retake sitting's campaigns, `logs/dashboard-job/retakes.json`, `bisect-requests.json`, `regression-<date>-<slug>.md` | run a bisect request and post a draft; read a retake that stays red on the same build |
 | pin bump | `release-watch` shows drift | nothing automatic | — | bump + rebuild, then `./bench regress` per device (§2) |
 | cells change | a recipe or model changes (e.g. another Qwen3 file, or new models such as Qwen3.5 / LFM2.5) | the changed rows are new cells; their first admitted session is their value | — | edit the cells file; the table shows the recipe per row |
 
@@ -791,10 +792,10 @@ before. Nothing is pushed while the switch is off.
 
 The dashboard renderer (`scripts/render_dashboard.py`) is the display
 surface's skeleton: the cells file is its authority (a cell with no rows
-renders "not yet measured", an `exclude=` cell renders its reason), rows
+says why it is empty, as far as the lists say it, an `exclude=` cell renders its reason), rows
 keep cells-file order and columns are alphabetical (nothing is ranked),
 the recipe sits next to every number, cold and warm are named per platform,
-and a cell older than `stale_days` (10) carries "stale" so a missed slot is
+and a cell older than `stale_days` (10) says "last measured N days ago", so a missed slot is
 visible in the table. Its numbers come from `arm_row` only.
 
 ## 7. Enabling the scheduler
@@ -870,7 +871,7 @@ What v2 changed, and why it fits the job without special-casing:
 - A missing bundle is a `SKIPPED` line (Mac) or a load failure (iPhone),
   never a refused sitting: admission is judged on the MLX anchor, so the
   arm cannot block a week. Stage
-  the folder, or the row stays "not yet measured".
+  the folder, or the row stays empty.
 - The bandwidth-utilization column in the rendered table normalizes each
   cell by its artifact's bytes and the device's cited ceiling, so an
   own-export arm is read next to published-artifact arms with the recipe

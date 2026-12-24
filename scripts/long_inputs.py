@@ -14,7 +14,7 @@ comparisons: numbers of two sittings are not set side by side. For an input of N
 
 The text of N K is the longest one that fits the context with its chat template and 256 tokens more (TEXT_TOKENS):
 long-context-8192 / 16384 / 32768-gen256, and at 4K long-context-3072-gen256, since long-context-4096-gen256 needs 4,207.
-A LiteRT-LM file that is too short for a row, or that nobody read yet (FILES), keeps the row, excluded, with the reason:
+A LiteRT-LM file that is too short for a row, or that nobody read yet (models/context-lengths.json), keeps the row, excluded, with the reason:
 these lists never stop the weekly tables from being written.
 What counts: methodology/fairness-rules.md, long-context-rule. When it runs: docs/dashboard-recurring-job-v1.md.
 """
@@ -26,6 +26,8 @@ import json
 import re
 import sys
 from pathlib import Path
+
+import newer_files
 
 ROOT = Path(__file__).resolve().parents[1]
 MODELS = (("qwen3.5-0.8b", "w8"), ("qwen3-1.7b", "w4"))     # (id in models/tracked-models.json, its same-bits set)
@@ -44,9 +46,10 @@ TEXT_TOKENS = {"long-context-3072-gen256": 3015, "long-context-8192-gen256": 784
                "long-context-16384-gen256": 15731, "long-context-32768-gen256": 30623}
 OUTPUT = 256
 # a LiteRT-LM file's content -> (the tokens its cache holds, the bytes one token takes in it as the file states them,
-# the lengths its prefill signatures take), read from the file: scripts/litertlm_context.py
-FILES = {"63f10ec01fcc6b8fbe36612658593ae99c2b369cada6558f6e18b28ca01824c4": (32770, 24576, (128, 1024)),
-         "2a72330b504a6596d53a2c00923c57173b10f1b83e6a541213ffec08d1fc5de8": (32770, 229376, (128, 1024))}
+# the lengths its prefill signatures take), read from the file: scripts/litertlm_context.py. The daily scripts/newest_files.py
+# adds a newer file of these models
+FILES_FILE = ROOT / "models" / "context-lengths.json"
+FILES = {sha: (held, per_token, tuple(prefill)) for sha, (held, per_token, prefill) in json.loads(FILES_FILE.read_text()).items()}
 PINS = ROOT / "android" / "engine-pins.json"
 # the build of a release that a phone's GPU rows run, as the pin table names it. llama.cpp's is its maker's file for Snapdragon
 # phones, and its CPU rows run it too (own_build)
@@ -75,7 +78,9 @@ def gpu_build(runtime: str) -> tuple[str, bool]:
 
 def arms(m: dict, s: str, platform: str, ml) -> list[tuple[str, str, dict]]:
     """[(runtime, backend, file)] of a model on a platform, LiteRT-LM first; a file is None where none passed the answer
-    check."""
+    check. A phone runs what its weekly table runs: while a newer file waits for its answers, the older one."""
+    if platform == "android":
+        m = newer_files.in_turns(m, ml.usable_in(m))[0]
     wanted = ([("litert-lm", "gpu"), ("llama.cpp", "gpu"), ("litert-lm", "cpu"), ("llama.cpp", "cpu")] if platform == "android"
               else [("litert-lm", "gpu"), ("llama.cpp", ""), ("mlx-swift", "")])
     return [(runtime, backend, ml.pick(m, s, runtime, backend if runtime == "litert-lm" else "gpu", platform))
@@ -86,6 +91,18 @@ def own_build(runtime: str, backend: str) -> bool:
     """Whether a phone's row names a build (gpu_build): every GPU row, and llama.cpp's CPU rows, which run_cell.py keeps on the
     CPU (SNAPDRAGON_CPU_FLAGS)."""
     return backend == "gpu" or runtime == "llama.cpp"
+
+
+def unread(d: dict, ml) -> list[dict]:
+    """The LiteRT-LM files of these lists whose length nobody has read."""
+    by_id = {m["id"]: m for m in d["models"]}
+    files = [f for i, s in MODELS if i in by_id for platform in ("android", "mac") for runtime, _, f in arms(by_id[i], s, platform, ml)
+             if runtime == "litert-lm" and f and f["sha256"] not in FILES]
+    return list({f["sha256"]: f for f in files}.values())
+
+
+def write_files() -> None:
+    FILES_FILE.write_text(json.dumps({sha: [held, per_token, list(prefill)] for sha, (held, per_token, prefill) in sorted(FILES.items())}, indent=1) + "\n")
 
 
 def left_out(runtime: str, backend: str, n: Length) -> str:
@@ -109,6 +126,7 @@ def why_not(runtime: str, backend: str, f: dict, platform: str, task: str) -> st
 def rows(m: dict, s: str, platform: str, n: Length, ml, no_sitting: bool = False) -> list[str]:
     """A model's rows of one length: the answers, then the speeds. `no_sitting`: the speeds alone, excluded (left_out)."""
     out, found = [], arms(m, s, platform, ml)
+    two = {x for p in m.get("beside", []) for x in (ml.ref_of(p["old"]), p["new"])}     # the Hub has another content under a name of these
     unchecked = sorted({runtime for runtime, _, f in found if f is None})
     if unchecked:
         return [f"# no rows, no file that passed the answer check: {', '.join(unchecked)}"]
@@ -126,6 +144,8 @@ def rows(m: dict, s: str, platform: str, n: Length, ml, no_sitting: bool = False
                 if not native:
                     o.append("runs=1")
                 o.append(f"file={f['file']}")
+                if ml.ref_of(f) in two:
+                    o.append(f"revision={f['revision']}")
                 if not (native and runtime == "llama.cpp"):     # llama-bench sizes its own context
                     o.append(f"context-tokens={n.context}")
                 if not why:
@@ -145,9 +165,9 @@ def memory(models: list, platform: str, n: Length, ml) -> list[str]:
     """Header lines: what the cache takes, per model."""
     out = []
     for m, s in models:
-        f = ml.pick(m, s, "litert-lm", "gpu", platform)
+        f = arms(m, s, platform, ml)[0][2]
         if f is None or f["sha256"] not in FILES:
-            out.append(f"#   {m['name']} {s}: not read (scripts/litertlm_context.py, then FILES in scripts/long_inputs.py)")
+            out.append(f"#   {m['name']} {s}: not read (scripts/litertlm_context.py, then models/context-lengths.json)")
             continue
         held, per_token, prefill = FILES[f["sha256"]]
         out.append(f"#   {m['name']} {s}: {n.context * per_token / 2**20:,.0f} MiB; the file holds "

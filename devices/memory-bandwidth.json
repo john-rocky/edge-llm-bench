@@ -1,6 +1,20 @@
 {
   "_doc": "Memory-bandwidth ceilings per device, keyed by the record's device.modelIdentifier (the join key of results/summary/device-runs.csv). Read by scripts/bench_common.py bandwidth_ceiling() for the dashboard/leaderboard 'bw util' column: decode tok/s x weight bytes / ceiling. A ceiling is only ever a vendor figure or a derivation from a vendor-stated clock; where neither exists the value is null and the column renders n/a — never a guessed number. `basis`: vendor = the vendor prints GB/s; derived-from-vendor-spec = GB/s computed from the vendor's stated data rate and the platform's standard bus width; estimate = a third-party data rate (vendor publishes none); unknown = nothing citable. Re-check `source` when a device page changes; `checked` is the date the citation was read. A device with two memories: `arms` are the arms that use the first one, `own_memory` is the other one with its own `arms`, and an arm in neither list has no ceiling. `read_test` is what a program of ours read from the memory; it stands beside the ceiling and is never divided by.",
   "devices": {
+    "iPhone17,1 (DDP iphone16pro-18-3)": {
+      "display": "iPhone 16 Pro (A18 Pro, 8 GB, DDP iphone16pro-18-3)",
+      "gbps": 60.0,
+      "basis": "estimate",
+      "source": "Apple publishes no figure in GB/s for A-series chips; its announcement says of the A18 Pro 'A 17 percent increase in total system memory bandwidth' (apple.com/newsroom/2024/09/apple-debuts-iphone-16-pro-and-iphone-16-pro-max). Derived from LPDDR5X-7500 on a 64-bit interface: 7500 MT/s x 64 bit / 8 = 60.0 GB/s. The data rate and the width are third-party (lowendmac.com, 'Apple Silicon - A18 Pro chip specs': 'Memory Bus Width: 64-Bit', 'Memory Type: LPDDR5X-7500', '~Bandwidth: 60 GB/s'). Neither is vendor-confirmed. Apple's 17 percent over the A17 Pro agrees: 51.2 GB/s for that chip (lowendmac.com, 'Apple A17 Pro Tech Specs', also third-party) x 1.17 = 59.9. Treat utilization on this device as indicative.",
+      "checked": "2026-12-24"
+    },
+    "Pixel 9 (DDP tokay-35)": {
+      "display": "Pixel 9 (Tensor G4, 12 GB, DDP tokay-35)",
+      "gbps": 68.3,
+      "basis": "estimate",
+      "source": "No vendor figure read. Derived from LPDDR5X-8533 on a 64-bit interface: 8533 MT/s x 64 bit / 8 = 68.3 GB/s. The memory part is third-party and was read on the sister phone with the same Tensor G4: iFixit, 'Google Pixel 9 Pro XL Chip ID' (ifixit.com/Guide/Google+Pixel+9+Pro+XL+Chip+ID/176196, 2024-08-29) names a Micron MT62F2G64D8ZA-023 (64 bits wide) under the processor; Micron's LPDDR5X data sheet gives the speed grade -023 as 8533 Mb/s per pin. Wikipedia's table of Google Tensor gives 4 x 16 bits, 4266 MHz and 68.2 GB/s for the Tensor G4; a spec database (cpu-monkey.com) gives the same chip LPDDR5-6400, 51.2 GB/s. Not known: the memory part fitted in the Pixel 9 itself and the rate the phone runs it at; treat utilization on this device as indicative.",
+      "checked": "2026-12-24"
+    },
     "Mac16,9": {
       "display": "Mac Studio (M4 Max, 16-core CPU / 40-core GPU, 128 GB)",
       "cpu_cores": 16,

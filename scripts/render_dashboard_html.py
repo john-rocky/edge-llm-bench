@@ -40,8 +40,9 @@ import subprocess
 import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from render_dashboard import (CAP_LINE, MEM_NOTE, SUMMARY_CSV, cache_mark, cap_mark,  # noqa: E402
-                              cap_marked_text, ctx_key, FORM_LEGEND, form_mark, form_notes, grid_sections, left_out_mark, load_admission, pass_mark,
+from reasons import reason_text  # noqa: E402
+from render_dashboard import (ONCE_HEAD, ONCE_NOTE, grid_text, measured_once, on_grid, aside_mark, CAP_LINE, MEM_NOTE, SUMMARY_CSV, cache_mark, cap_mark,  # noqa: E402
+                              cap_marked_text, ctx_key, FORM_LEGEND, form_mark, form_notes, grid_sections, left_out_mark, last_measured, load_admission, pass_mark,
                               rel, rising_mark, same_file, size_words)
 from bench_common import KNOWN_WRONG, KNOWN_WRONG_HEAD, bandwidth_beside  # noqa: E402
 import fastest_forms  # noqa: E402
@@ -262,9 +263,11 @@ table.cov td.n, table.cov th.n { text-align: right; padding-right: 22px; font-va
 def grid_entry(c, dmax):
     """(tooltip, inner HTML) of one cell in a grid slot; dmax = the grid's largest decode."""
     if c["status"] in ("excluded", "text-fail", "cpu-capped", "run-ended") or c["status"] == "no-decode" and c.get("reason"):
-        why = f"no valid run: {c['reason']}" if c["status"] in ("cpu-capped", "run-ended") else c["reason"]
+        why = f"no valid run: {c['reason']}" if c["status"] in ("cpu-capped", "run-ended") else reason_text(c["reason"]) if c["status"] == "excluded" else c["reason"]
         return "", f"<span class=\"gap\">—<span class=\"why\">{esc(why)}</span></span>"
     if c["status"] != "measured":
+        if c["status"] == "missing" and c.get("reason"):
+            return "", f"<span class=\"gap\">—<span class=\"why\">{esc(reason_text(c['reason']))}</span></span>"
         return "", "<span class=\"gap\">not yet measured</span>"
     pct = max(1.5, 100.0 * (c["decode_tps"] or 0) / dmax)
     meta_bits = [short_quant(c["quant"]), short_engine(c["engine"]), c["captured"]]
@@ -275,7 +278,7 @@ def grid_entry(c, dmax):
            f"prefill {fmt(c['prefill_tps'])} tok/s · TTFT {fmt(c['ttft_ms'], 0)} ms{ttft_note(c.get('ttft_left_out'))} · "
            f"mem {fmt(c['mem_mb'], 0)} MB · peak {fmt(c['mem_peak_mb'], 0)} MB · "
            + (f"ctx {c['context_tokens']} · " if c["context_tokens"] else "")
-           + "".join(f"{mark} · " for mark in (cap_mark(c), cache_mark(c), rising_mark(c), left_out_mark(c), pass_mark(c)) if mark)
+           + "".join(f"{mark} · " for mark in (cap_mark(c), cache_mark(c), rising_mark(c), left_out_mark(c), aside_mark(c), pass_mark(c)) if mark)
            + os.path.basename(c["campaign"]))
     parts = [f"<div class=\"num\">{fmt(c['decode_tps'])}<span class=\"unit\">tok/s</span></div>",
              f"<div class=\"bar\"><span style=\"width:{pct:.1f}%\"></span></div>",
@@ -293,6 +296,8 @@ def grid_entry(c, dmax):
         flags.append(f"<span class=\"flag warn\">{esc(cache_mark(c)[2:])}</span>")
     if left_out_mark(c):
         flags.append(f"<span class=\"flag\">{esc(left_out_mark(c))}</span>")
+    if aside_mark(c):
+        flags.append(f"<span class=\"flag\">{esc(aside_mark(c))}</span>")
     if pass_mark(c):
         flags.append(f"<span class=\"flag\">{esc(pass_mark(c))}</span>")
     if note_beside(c.get("reply_note") or "", c["state_mark"]):
@@ -302,7 +307,7 @@ def grid_entry(c, dmax):
     if form_mark(c):
         flags.append(f"<span class=\"flag\">{esc(c['faster_form_mark'])} a faster public form is known</span>")
     if c["stale"]:
-        flags.append("<span class=\"flag stale\">stale</span>")
+        flags.append(f"<span class=\"flag stale\">{last_measured(c)}</span>")
     if flags:
         parts.append(f"<div class=\"flags\">{''.join(flags)}</div>")
     return tip, "".join(parts)
@@ -319,7 +324,7 @@ def render(cells, bandwidth, generated, stale_days, history, open_details, head,
         c.setdefault("run_ended", "")  # and one from before the run-ended-rule this
         c.setdefault("state_mark", "")  # and one from before the same-state-rule this
     by_dev = {}
-    for c in cells:
+    for c in on_grid(cells):
         by_dev.setdefault((c["platform"], c["device"], c["device_display"]), []).append(c)
     sessions = {}
     for h in history:
@@ -337,7 +342,7 @@ def render(cells, bandwidth, generated, stale_days, history, open_details, head,
     L.append(f"<style>{CSS}</style></head><body><main>")
     L.append(f"<h1>Local LLM engines on real devices — dashboard v1 (text, {esc(', '.join(tasks))})</h1>")
     n_meas = sum(1 for c in cells if c["status"] == "measured")
-    n_cells = sum(1 for c in cells if c["status"] != "missing" or any(
+    n_cells = sum(1 for c in on_grid(cells) if c["status"] != "missing" or any(
         x["status"] == "measured" for x in by_dev[(c["platform"], c["device"], c["device_display"])]))
     L.append(f"<p class=\"sub\">Rendered {esc(generated[:16].replace('T', ' '))} from the harness's summary layer"
              f"{' at commit ' + esc(head) if head else ''} · {n_meas} measured cells"
@@ -355,7 +360,7 @@ def render(cells, bandwidth, generated, stale_days, history, open_details, head,
              "alphabetical and rows are light → heavy, one row per KV allocation where the cells pin one; nothing is ranked. "
              "Runtimes compare only within one device, one task and one model.</p>")
     L.append(f"<p><b>Flags</b>: ▲ spread = the session's runs spread more than {SPREAD_FLAG:.0f}% around the median "
-             f"(information, not a verdict; Android cold runs legitimately spread wider) · stale = older than {stale_days} days "
+             f"(information, not a verdict; Android cold runs legitimately spread wider) · last measured N days ago = the session of the number is more than {stale_days} days old "
              "· bw = decode tok/s × bytes read per token ÷ the device's memory-bandwidth ceiling (an estimate, cited per device) "
              "· not counted = every run that could have given the number failed the text check (an empty "
              "or broken reply, a prompt that never reached the model, or a kept beginning that never mentions what was asked), so none "
@@ -397,7 +402,7 @@ def render(cells, bandwidth, generated, stale_days, history, open_details, head,
     shown = [k for k in devs if any(c["status"] in ("measured", "excluded", "text-fail", "cpu-capped", "run-ended")
                                     for c in by_dev[k])]
     L.append("<table class=\"cov\"><thead><tr><th>device</th><th>regime</th><th class=\"n\">cells measured</th>"
-             "<th class=\"n\">stale</th><th>captures</th><th>runtimes in the grid</th></tr></thead><tbody>")
+             f"<th class=\"n\">older than {stale_days} days</th><th>captures</th><th>runtimes in the grid</th></tr></thead><tbody>")
     for key in shown:
         plat, ident, display = key
         dc = by_dev[key]
@@ -417,7 +422,8 @@ def render(cells, bandwidth, generated, stale_days, history, open_details, head,
         text_failed = [c for c in dc if c["status"] == "text-fail"]
         cpu_capped = [c for c in dc if c["status"] == "cpu-capped"]
         run_ended = [c for c in dc if c["status"] == "run-ended"]
-        missing = [c for c in dc if c["status"] == "missing"]
+        missing = [c for c in dc if c["status"] == "missing" and not c.get("reason")]
+        noted = [c for c in dc if c["status"] == "missing" and c.get("reason")]
         regime = dc[0]["regime"]
         dates = sorted({c["captured"] for c in measured if c["captured"]})
         engines = sorted({e for c in measured for e in (c["engine"] or "").split(" / ") if e})
@@ -436,6 +442,8 @@ def render(cells, bandwidth, generated, stale_days, history, open_details, head,
             cov += f", {len(run_ended)} had no valid run (every run ended badly)"
         if missing:
             cov += f", {len(missing)} not yet measured"
+        if noted:
+            cov += f", {len(noted)} not measured, with the reason"
         rng = f"captures {dates[0]} … {dates[-1]}" if dates else "no captures"
         L.append(f"<p class=\"devmeta\"><span class=\"id\">{esc(ident)}</span> · {esc(plat)} · headline regime <b>{esc(regime)}</b>"
                  f" · {esc(cov)} · {esc(rng)}")
@@ -502,10 +510,10 @@ def render(cells, bandwidth, generated, stale_days, history, open_details, head,
                         f"<td class=\"n\">{fmt(c['ttft_ms'], 0)}{esc(ttft_note(c.get('ttft_left_out')))}{form_mark(c, 'ttft_ms') if c['ttft_ms'] else ''}</td><td class=\"n\">{fmt(c['mem_mb'], 0)}</td>"
                         f"<td class=\"n\">{fmt(c['mem_peak_mb'], 0)}</td>"
                         f"<td class=\"n\">{esc(bwc)}</td><td>{esc(c['thermal_initial'])}</td>"
-                        f"<td>{esc(c['captured'])}{' (stale)' if c['stale'] else ''}</td>"
+                        f"<td>{esc(c['captured'])}{f' ({last_measured(c)})' if c['stale'] else ''}</td>"
                         f"<td><code>{esc(os.path.basename(c['campaign']))}</code></td><td class=\"n\">{ns}</td></tr>")
                 else:
-                    why = c["reason"] if c["status"] == "excluded" else "not yet measured"
+                    why = reason_text(c["reason"]) if c["reason"] else "not yet measured"
                     L.append(lead + f"<td colspan=\"14\" class=\"gap\">— {esc(why)}</td><td class=\"n\">{ns}</td></tr>")
             L.append("</tbody></table>")
             L.append(f"<p class=\"devmeta\">{esc(MEM_NOTE)} ctx = the cell's context-tokens= (its rows are the runs "
@@ -519,6 +527,17 @@ def render(cells, bandwidth, generated, stale_days, history, open_details, head,
 
     if found := fastest_forms.listed(form_notes(cells)):
         L.append(f"<p>{marked(found[0])}</p><ul>" + "".join(f"<li>{marked(line.removeprefix('- '))}</li>" for line in found[2:-1]) + "</ul>")
+    once = measured_once(cells)
+    if once:
+        L.append(f"<section class=\"device\"><h2>{esc(ONCE_HEAD)}</h2><p class=\"devmeta\">{esc(ONCE_NOTE)}</p>")
+        L.append("<table class=\"detail\"><thead><tr><th>phone</th><th>model</th><th>task</th><th>runtime</th>"
+                 "<th>decode tok/s</th><th>engine</th><th>date</th></tr></thead><tbody>")
+        for c in once:
+            row = (c["device_display"], c["model"], c["task"], with_place(c["platform"], c["arm"]), grid_text(c),
+                   c["engine"] or "—", c["captured"] or "—")
+            L.append("<tr>" + "".join(f"<td>{esc(v)}</td>" for v in row) + "</tr>")
+        L.append("</tbody></table></section>")
+
     L.append("<footer>")
     L.append("<p>Source: results/summary/device-runs.csv (one row per run; every run has its stored log and JSON record under "
              "results/raw/&lt;campaign&gt;/). Dates are the record's UTC date. Machine-readable copies of this page: .dashboard/dashboard-v1.csv / .json (latest session per cell) "

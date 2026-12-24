@@ -1,0 +1,41 @@
+launch	started_jst	runtime	model	round	threads	prompt_tok_s	reply_tok_s	in_turn	log
+1	20:47:34	llama.cpp	Qwen3 0.6B	1	own number	1212.9		yes	logs/01-qwen3-0.6b-llama.cpp-prompt-own.txt
+2	20:49:05	llama.cpp	Qwen3 0.6B	1	own number		79.3	yes	logs/02-qwen3-0.6b-llama.cpp-reply-own.txt
+3	20:52:21	LiteRT-LM	Qwen3 0.6B	1	6	217.7	34.2	yes	logs/03-qwen3-0.6b-litert-lm-t6.txt
+4	20:53:41	llama.cpp	Qwen3 0.6B	1	12	1047.7		yes	logs/04-qwen3-0.6b-llama.cpp-prompt-t12.txt
+5	20:54:04	llama.cpp	Qwen3 0.6B	1	8		75.1	yes	logs/05-qwen3-0.6b-llama.cpp-reply-t8.txt
+6	20:54:40	LiteRT-LM	Qwen3 0.6B	1	8	259.3	30.2	yes	logs/06-qwen3-0.6b-litert-lm-t8.txt
+7	20:56:02	llama.cpp	Qwen3 0.6B	1	8	893.6		yes	logs/07-qwen3-0.6b-llama.cpp-prompt-t8.txt
+8	20:56:27	llama.cpp	Qwen3 0.6B	1	6		68.8	yes	logs/08-qwen3-0.6b-llama.cpp-reply-t6.txt
+9	20:57:05	LiteRT-LM	Qwen3 0.6B	1	12	306.9	26.9	yes	logs/09-qwen3-0.6b-litert-lm-t12.txt
+10	20:59:59	LiteRT-LM	Qwen3 0.6B	2	12	305.5	26.4	yes	logs/10-qwen3-0.6b-litert-lm-t12.txt
+11	21:02:02	llama.cpp	Qwen3 0.6B	2	6		68.1	yes	logs/11-qwen3-0.6b-llama.cpp-reply-t6.txt
+12	21:02:40	llama.cpp	Qwen3 0.6B	2	8	883.1		yes	logs/12-qwen3-0.6b-llama.cpp-prompt-t8.txt
+13	21:05:07	llama.cpp	Qwen3 0.6B	2	8		75.3	yes	logs/13-qwen3-0.6b-llama.cpp-reply-t8.txt
+14	21:05:43	llama.cpp	Qwen3 0.6B	2	12	1042.0		yes	logs/14-qwen3-0.6b-llama.cpp-prompt-t12.txt
+15	21:06:06	LiteRT-LM	Qwen3 0.6B	2	6	217.7	33.7	yes	logs/15-qwen3-0.6b-litert-lm-t6.txt
+16	21:07:26	llama.cpp	Qwen3 0.6B	2	own number		76.8	yes	logs/16-qwen3-0.6b-llama.cpp-reply-own.txt
+17	21:08:02	llama.cpp	Qwen3 0.6B	2	own number	1224.0		yes	logs/17-qwen3-0.6b-llama.cpp-prompt-own.txt
+18	21:09:55	LiteRT-LM	Qwen3 0.6B	2	own number	178.2	29.8	yes	logs/18-qwen3-0.6b-litert-lm-own.txt
+19	21:13:02	llama.cpp	Gemma 4 E2B	1	own number	1107.8		yes	logs/19-gemma-4-e2b-llama.cpp-prompt-own.txt
+20	21:13:27	llama.cpp	Gemma 4 E2B	1	own number		35.9	yes	logs/20-gemma-4-e2b-llama.cpp-reply-own.txt
+21	21:15:41	LiteRT-LM	Gemma 4 E2B	1	6	487.0	28.8	yes	logs/21-gemma-4-e2b-litert-lm-t6.txt
+22	21:17:24	llama.cpp	Gemma 4 E2B	1	8		33.9	yes	logs/22-gemma-4-e2b-llama.cpp-reply-t8.txt
+23	21:18:21	LiteRT-LM	Gemma 4 E2B	1	8	573.5	23.6	yes	logs/23-gemma-4-e2b-litert-lm-t8.txt
+24	21:19:43	llama.cpp	Gemma 4 E2B	1	8	823.0		yes	logs/24-gemma-4-e2b-llama.cpp-prompt-t8.txt
+25	21:21:17	LiteRT-LM	Gemma 4 E2B	1	12	664.2	17.5	yes	logs/25-gemma-4-e2b-litert-lm-t12.txt
+26	21:25:48	llama.cpp	Gemma 4 E2B	2	6		30.6	yes	logs/26-gemma-4-e2b-llama.cpp-reply-t6.txt
+27	21:26:50	llama.cpp	Gemma 4 E2B	2	8	818.6		yes	logs/27-gemma-4-e2b-llama.cpp-prompt-t8.txt
+28	21:28:39	LiteRT-LM	Gemma 4 E2B	2	8	572.3	23.4	yes	logs/28-gemma-4-e2b-litert-lm-t8.txt
+29	21:30:01	llama.cpp	Gemma 4 E2B	2	8		34.0	yes	logs/29-gemma-4-e2b-llama.cpp-reply-t8.txt
+30	21:30:58	llama.cpp	Gemma 4 E2B	2	12	961.4		yes	logs/30-gemma-4-e2b-llama.cpp-prompt-t12.txt
+31	21:31:24	LiteRT-LM	Gemma 4 E2B	2	6	486.2	28.3	yes	logs/31-gemma-4-e2b-litert-lm-t6.txt
+32	21:32:43	llama.cpp	Gemma 4 E2B	2	own number		35.2	yes	logs/32-gemma-4-e2b-llama.cpp-reply-own.txt
+33	21:33:39	llama.cpp	Gemma 4 E2B	2	own number	1079.5		yes	logs/33-gemma-4-e2b-llama.cpp-prompt-own.txt
+34	21:38:36	LiteRT-LM	Qwen3 0.6B	1	own number	176.8	29.5	no	logs/34-qwen3-0.6b-litert-lm-own.txt
+35	21:40:09	LiteRT-LM	Qwen3 0.6B	2	8	259.4	30.0	no	logs/35-qwen3-0.6b-litert-lm-t8.txt
+36	21:41:31	LiteRT-LM	Gemma 4 E2B	1	own number	388.9	34.8	no	logs/36-gemma-4-e2b-litert-lm-own.txt
+37	21:42:39	llama.cpp	Gemma 4 E2B	1	12	972.4		no	logs/37-gemma-4-e2b-llama.cpp-prompt-t12.txt
+38	21:43:04	llama.cpp	Gemma 4 E2B	1	6		30.6	no	logs/38-gemma-4-e2b-llama.cpp-reply-t6.txt
+39	21:45:46	LiteRT-LM	Gemma 4 E2B	2	own number	388.2	34.9	no	logs/39-gemma-4-e2b-litert-lm-own.txt
+40	21:46:54	LiteRT-LM	Gemma 4 E2B	2	12	673.2	18.3	no	logs/40-gemma-4-e2b-litert-lm-t12.txt

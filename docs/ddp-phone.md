@@ -14,9 +14,12 @@
   done
   ```
 - Check: `./bench doctor --platform ddp` (gcloud and its sign-in, `huggingface_hub`, the engine files) and `./android/ddp/selftest.py` (no network, nothing billed; 17 s).
-- Run, billed to your project. With the files above it is 20 jobs in 3 sessions on `akita-35`, and the dry run plans about 240
-  device minutes; with llama.cpp's build in place too (step 6) it is 29 jobs and about 340 minutes. (8 jobs took 37 min on
-  2026-10-15, when the file held fewer rows.) Add `--dry-run` to see your numbers first: `./bench matrix matrices/dashboard-text-v1.cells --ddp akita-35 --project <your project> --bucket gs://<your bucket>`
+- Dry run, nothing billed: `./bench matrix matrices/dashboard-text-v1.cells --ddp akita-35 --dry-run --project <your project> --bucket gs://<your bucket>`.
+  Its line that starts with `{"summary"` says how many jobs and sessions the run has and, as `deviceMinutes`, how many minutes of phone
+  time by its estimate. You pay Google's price for each minute ([docs/cloud-week.md](cloud-week.md#what-it-costs)). On 2026-12-24 it
+  planned 261.5 minutes, 20 jobs in 3 sessions, with the files above, and 376.1 minutes, 29 jobs in 4 sessions, with llama.cpp's
+  build in place too (step 6): about 22 and 31 dollars at 0.083 a minute.
+- Run, billed to your project: the same command without `--dry-run`.
 - A first check of one job and two runs: the same command on `matrices/ddp-first-run.cells` (7 min from the command to the records on 2026-10-16).
 - Read: the records in `results/raw/<date>-ddp-akita-35-android/app-path-android/*.json`; in `results/summary/device-runs.csv` their device is `Pixel 8a (DDP akita-35)`.
 - More: "Step by step" below (the dry run, the cost, what this route does not carry).
@@ -133,9 +136,9 @@ its CPU clock caps (each record names its unit by build fingerprint and a hash o
 and carries its thermal and cap readings and flags).
 
 **7. Cost.** Device Run bills device time to the project you pass. The dry
-run prints an estimate; the session report (`ddp/session-<n>.json`) gives the
-real start and end of every job and execution; the price is in your project's
-billing.
+run prints an estimate, `deviceMinutes`; the session report (`ddp/session-<n>.json`) gives the
+real start and end of every job and execution. The price of a minute is in
+[docs/cloud-week.md](cloud-week.md#what-it-costs), what you paid in your project's billing.
 
 **8. More.** What is pushed, run and recorded, and how a DDP row differs from
 an attached phone's: [`docs/ddp-integration.md`](ddp-integration.md),

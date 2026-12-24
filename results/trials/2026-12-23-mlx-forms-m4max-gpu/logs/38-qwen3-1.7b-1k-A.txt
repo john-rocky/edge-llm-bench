@@ -1,0 +1,435 @@
+# load average before the launch: 14.01
+$ .build/dd-mac/Build/Products/Release/yardstick run --model-id Qwen/Qwen3-1.7B-MLX-8bit --context-tokens 2048 --runs 4 --output records/record_38_q17_text_A.jsonl --task long-context-1024-gen256 --runtime mlx-swift
+yardstick: run 1/4 task=long-context-1024-gen256 runtime=mlx-swift model=Qwen/Qwen3-1.7B-MLX-8bit
+YARDSTICK_WARN context_tokens_forced=2048 below_estimate=2554
+{
+  "conditions" : {
+    "passState" : "first pass",
+    "promptVersion" : "noref-2026-10-19"
+  },
+  "device" : {
+    "batteryLevel" : -1,
+    "batteryState" : "unknown",
+    "buildConfiguration" : "Release",
+    "initialThermalState" : "nominal",
+    "isLowPowerModeEnabled" : false,
+    "modelIdentifier" : "Mac16,9",
+    "physicalMemoryMB" : 131072,
+    "processorCount" : 16,
+    "systemName" : "macOS",
+    "systemVersion" : "Version 27.0 (Build 26A428)"
+  },
+  "engineVersion" : "ca661dc6885f8603e911746838b60d312439a368",
+  "id" : "987552A8-E759-4555-B1E5-463C7D6F8E23",
+  "metrics" : {
+    "batteryDeltaPercent" : 0,
+    "coldRun" : true,
+    "contextTokensConfigured" : 2048,
+    "decodeRateRollingWindow" : [
+
+    ],
+    "decodeTokensPerSecond" : 169.83097580837193,
+    "decodeTokensPerSecondWallClock" : 169.1913770806886,
+    "finalThermalState" : "nominal",
+    "firstTokenLatencyMS" : 440,
+    "generatedTokenCount" : 256,
+    "harnessStamp" : "2026-07-30-protocol-r4",
+    "initialThermalState" : "nominal",
+    "interTokenLatencyP50MS" : 5.882024765014648,
+    "interTokenLatencyP95MS" : 6.338000297546387,
+    "interTokenLatencyP99MS" : 6.950020790100098,
+    "loadTimeSeconds" : 0.6573259830474854,
+    "memoryAccountingBasis" : "apple-vm-wrapped-pages-v1",
+    "memoryAfterGenerationMB" : 2630.5496215820312,
+    "memoryAfterLoadMB" : 1779.0488891601562,
+    "memoryAtTotalPeak" : {
+      "externalMB" : 43.265625,
+      "graphicsCompressedMB" : 0,
+      "graphicsMB" : 2645.53125,
+      "graphicsNoFootprintMB" : 0,
+      "hostAttributedMB" : 2775.2839736938477,
+      "hostResidentMB" : 1885.59375,
+      "mappedWeightsMB" : 0,
+      "metalAllocatedMB" : 2412.265625,
+      "neuralCompressedMB" : 0,
+      "neuralMB" : 0,
+      "neuralNoFootprintMB" : 0,
+      "overlapExternalMB" : 0,
+      "overlapFootprintMB" : 0.140625,
+      "overlapMB" : 0.140625,
+      "totalMB" : 2819.2839736938477,
+      "wrappedGPUOnlyMB" : 0.734375,
+      "wrappedLocatedMB" : 4.421875,
+      "wrappedResidentMB" : 0.875
+    },
+    "memoryBaselineMB" : 5.938163757324219,
+    "memoryFinalResidentMB" : 1888.015625,
+    "memoryMedianExternalMB" : 43.828125,
+    "memoryMedianMB" : 2620.5808715820312,
+    "memoryMedianResidentMB" : 1887.796875,
+    "memoryMedianTotalMB" : 2665.1433715820312,
+    "memoryOverlapFailedQueries" : 0,
+    "memoryOverlapQueries" : 2,
+    "memoryOverlapQueryMS" : 5.400209,
+    "memoryPeakDuringDecodeMB" : 2775.2839736938477,
+    "memoryPeakExternalMB" : 43.828125,
+    "memoryPeakResidentMB" : 1888.015625,
+    "memoryPeakTotalMB" : 2819.2839736938477,
+    "peakThermalState" : "nominal",
+    "promptTokenCount" : 1355,
+    "promptTokensPerSecond" : 3124.2865746175717,
+    "promptTokensPerSecondWallClock" : 3080.9039616627274,
+    "stopReason" : "length",
+    "streamedChunkCount" : 256,
+    "totalGenerationTimeSeconds" : 1.9515929222106934
+  },
+  "model" : {
+    "displayName" : "Qwen\/Qwen3-1.7B-MLX-8bit",
+    "hfFilePatterns" : [
+      "*"
+    ],
+    "hfRepoId" : "Qwen\/Qwen3-1.7B-MLX-8bit",
+    "id" : "Qwen\/Qwen3-1.7B-MLX-8bit",
+    "primaryFile" : "",
+    "quantization" : "?"
+  },
+  "modelRevision" : "95400cbada1bef81d2c4fb6f9d2b10aa27f1f1a0",
+  "outputSample" : "<think>\nOkay, the user wants me to list 25 distinct things that on-device AI can do that a cloud model can't. They also want each item explained with two full sentences. Let me start by recalling what on-device AI entails. It's processing data locally on the device, like a smartphone or tablet, rather than sending it to the cloud.\n\nFirst, I need to think of specific capabilities. Maybe real-time processing is a key point. For example, a phone can process video streaming in real-time without delays, which a cloud model might not be able to do because of latency. Then there's local data storage, so the phone can store data without needing cloud access, which is important for privacy.\n\nAnother thing is privacy. On-device AI can process data locally, so user data isn't sent to the cloud, which is a big plus for privacy. Also, battery life could be an advantage since processing on the device doesn't consume as much power as cloud processing.\n\nI should also think about context-awareness. The device can use context from the environment, like the time of day or location, to make decisions. Cloud models might not have that context available locally.\n\nEdge computing is another aspect. On-device AI can handle tasks that require immediate responses,",
+  "parameters" : {
+    "maxTokens" : 256,
+    "temperature" : 0,
+    "topP" : 1
+  },
+  "runtime" : "mlx-swift",
+  "schemaVersion" : 1,
+  "task" : "long-context-1024-gen256",
+  "timestamp" : "2026-12-23T13:21:02Z"
+}
+yardstick: appended to records/record_38_q17_text_A.jsonl
+yardstick: run=1 cold=1 TTFT=440ms decode=169.83tok/s peakMB=2775
+yardstick: run 2/4 task=long-context-1024-gen256 runtime=mlx-swift model=Qwen/Qwen3-1.7B-MLX-8bit
+[MLX] load starting: Qwen/Qwen3-1.7B-MLX-8bit
+[HubBridge] download id=Qwen/Qwen3-1.7B-MLX-8bit rev=main patterns=["*.safetensors", "*.json", "*.jinja"]
+[MLX] download progress: 0% (0/1788802289 bytes)
+[MLX] download progress: 0% (0/1788802289 bytes)
+[MLX] download progress: 100% (1788802289/1788802289 bytes)
+[HubBridge] downloaded to hub/models--Qwen--Qwen3-1.7B-MLX-8bit/snapshots/95400cbada1bef81d2c4fb6f9d2b10aa27f1f1a0
+[MLX] load complete in 0.66s
+[MLX] model class MLXLLM.Qwen3Model
+YARDSTICK_WARN context_tokens_forced=2048 below_estimate=2554
+{
+  "conditions" : {
+    "passState" : "after a full pass",
+    "promptVersion" : "noref-2026-10-19"
+  },
+  "device" : {
+    "batteryLevel" : -1,
+    "batteryState" : "unknown",
+    "buildConfiguration" : "Release",
+    "initialThermalState" : "nominal",
+    "isLowPowerModeEnabled" : false,
+    "modelIdentifier" : "Mac16,9",
+    "physicalMemoryMB" : 131072,
+    "processorCount" : 16,
+    "systemName" : "macOS",
+    "systemVersion" : "Version 27.0 (Build 26A428)"
+  },
+  "engineVersion" : "ca661dc6885f8603e911746838b60d312439a368",
+  "id" : "17A9C945-AF6E-4CD0-B385-07560F01A0FA",
+  "metrics" : {
+    "batteryDeltaPercent" : 0,
+    "coldRun" : false,
+    "contextTokensConfigured" : 2048,
+    "decodeRateRollingWindow" : [
+
+    ],
+    "decodeTokensPerSecond" : 171.86848419406152,
+    "decodeTokensPerSecondWallClock" : 171.20850949324614,
+    "finalThermalState" : "nominal",
+    "firstTokenLatencyMS" : 336,
+    "generatedTokenCount" : 256,
+    "harnessStamp" : "2026-07-30-protocol-r4",
+    "initialThermalState" : "nominal",
+    "interTokenLatencyP50MS" : 5.815982818603516,
+    "interTokenLatencyP95MS" : 6.16610050201416,
+    "interTokenLatencyP99MS" : 6.748080253601074,
+    "memoryAccountingBasis" : "apple-vm-wrapped-pages-v1",
+    "memoryAfterGenerationMB" : 2627.6121215820312,
+    "memoryAfterLoadMB" : 2630.6433715820312,
+    "memoryAtTotalPeak" : {
+      "externalMB" : 43.84375,
+      "graphicsCompressedMB" : 0,
+      "graphicsMB" : 2633.46875,
+      "graphicsNoFootprintMB" : 0,
+      "hostAttributedMB" : 2764.3621215820312,
+      "hostResidentMB" : 1888.265625,
+      "mappedWeightsMB" : 0,
+      "metalAllocatedMB" : 2394.828125,
+      "neuralCompressedMB" : 0,
+      "neuralMB" : 0,
+      "neuralNoFootprintMB" : 0,
+      "overlapExternalMB" : 0,
+      "overlapFootprintMB" : 0.140625,
+      "overlapMB" : 0.140625,
+      "totalMB" : 2808.9402465820312,
+      "wrappedGPUOnlyMB" : 0.734375,
+      "wrappedLocatedMB" : 4.421875,
+      "wrappedResidentMB" : 0.875
+    },
+    "memoryBaselineMB" : 2630.6433715820312,
+    "memoryFinalResidentMB" : 1888.71875,
+    "memoryMedianExternalMB" : 43.84375,
+    "memoryMedianMB" : 2627.5574340820312,
+    "memoryMedianResidentMB" : 1888.578125,
+    "memoryMedianTotalMB" : 2672.1355590820312,
+    "memoryOverlapFailedQueries" : 0,
+    "memoryOverlapQueries" : 1,
+    "memoryOverlapQueryMS" : 3.635208,
+    "memoryPeakDuringDecodeMB" : 2764.3621215820312,
+    "memoryPeakExternalMB" : 43.84375,
+    "memoryPeakResidentMB" : 1888.71875,
+    "memoryPeakTotalMB" : 2808.9402465820312,
+    "peakThermalState" : "nominal",
+    "promptTokenCount" : 1355,
+    "promptTokensPerSecond" : 4058.173976563298,
+    "promptTokensPerSecondWallClock" : 4029.4275561454406,
+    "stopReason" : "length",
+    "streamedChunkCount" : 256,
+    "totalGenerationTimeSeconds" : 1.8300869464874268
+  },
+  "model" : {
+    "displayName" : "Qwen\/Qwen3-1.7B-MLX-8bit",
+    "hfFilePatterns" : [
+      "*"
+    ],
+    "hfRepoId" : "Qwen\/Qwen3-1.7B-MLX-8bit",
+    "id" : "Qwen\/Qwen3-1.7B-MLX-8bit",
+    "primaryFile" : "",
+    "quantization" : "?"
+  },
+  "modelRevision" : "95400cbada1bef81d2c4fb6f9d2b10aa27f1f1a0",
+  "outputSample" : "<think>\nOkay, the user wants me to list 25 distinct things that on-device AI can do that a cloud model can't. They also want each item explained with two full sentences. Let me start by recalling what on-device AI entails. It's processing data locally on the device, like a smartphone or tablet, rather than sending it to the cloud.\n\nFirst, I need to think of specific capabilities. Maybe real-time processing is a key point. For example, a phone can process video streaming in real-time without delays, which a cloud model might not be able to do because of latency. Then there's local data storage, so the phone can store data without needing cloud access, which is important for privacy.\n\nAnother thing is privacy. On-device AI can process data locally, so user data isn't sent to the cloud, which is a big plus for privacy. Also, battery life could be an advantage since processing on the device doesn't consume as much power as cloud processing.\n\nI should also think about context-awareness. The device can use context from the environment, like the time of day or location, to make decisions. Cloud models might not have that context available locally.\n\nEdge computing is another aspect. On-device AI can handle tasks that require immediate responses,",
+  "parameters" : {
+    "maxTokens" : 256,
+    "temperature" : 0,
+    "topP" : 1
+  },
+  "runtime" : "mlx-swift",
+  "schemaVersion" : 1,
+  "task" : "long-context-1024-gen256",
+  "timestamp" : "2026-12-23T13:21:04Z"
+}
+yardstick: appended to records/record_38_q17_text_A.jsonl
+yardstick: run=2 cold=0 TTFT=336ms decode=171.87tok/s peakMB=2764
+yardstick: run 3/4 task=long-context-1024-gen256 runtime=mlx-swift model=Qwen/Qwen3-1.7B-MLX-8bit
+YARDSTICK_WARN context_tokens_forced=2048 below_estimate=2554
+{
+  "conditions" : {
+    "passState" : "after a full pass",
+    "promptVersion" : "noref-2026-10-19"
+  },
+  "device" : {
+    "batteryLevel" : -1,
+    "batteryState" : "unknown",
+    "buildConfiguration" : "Release",
+    "initialThermalState" : "nominal",
+    "isLowPowerModeEnabled" : false,
+    "modelIdentifier" : "Mac16,9",
+    "physicalMemoryMB" : 131072,
+    "processorCount" : 16,
+    "systemName" : "macOS",
+    "systemVersion" : "Version 27.0 (Build 26A428)"
+  },
+  "engineVersion" : "ca661dc6885f8603e911746838b60d312439a368",
+  "id" : "8B4F10F1-C1B6-40E2-8E6B-7449139D49CD",
+  "metrics" : {
+    "batteryDeltaPercent" : 0,
+    "coldRun" : false,
+    "contextTokensConfigured" : 2048,
+    "decodeRateRollingWindow" : [
+
+    ],
+    "decodeTokensPerSecond" : 171.12241605176342,
+    "decodeTokensPerSecondWallClock" : 170.44246539530258,
+    "finalThermalState" : "nominal",
+    "firstTokenLatencyMS" : 337,
+    "generatedTokenCount" : 256,
+    "harnessStamp" : "2026-07-30-protocol-r4",
+    "initialThermalState" : "nominal",
+    "interTokenLatencyP50MS" : 5.8640241622924805,
+    "interTokenLatencyP95MS" : 6.150960922241211,
+    "interTokenLatencyP99MS" : 6.593942642211914,
+    "memoryAccountingBasis" : "apple-vm-wrapped-pages-v1",
+    "memoryAfterGenerationMB" : 2625.2371215820312,
+    "memoryAfterLoadMB" : 2627.6121215820312,
+    "memoryAtTotalPeak" : {
+      "externalMB" : 43.84375,
+      "graphicsCompressedMB" : 0,
+      "graphicsMB" : 2594.8125,
+      "graphicsNoFootprintMB" : 0.03125,
+      "hostAttributedMB" : 2725.9402465820312,
+      "hostResidentMB" : 1888.53125,
+      "mappedWeightsMB" : 0,
+      "metalAllocatedMB" : 2412.515625,
+      "neuralCompressedMB" : 0,
+      "neuralMB" : 0,
+      "neuralNoFootprintMB" : 0,
+      "overlapExternalMB" : 0,
+      "overlapFootprintMB" : 0.140625,
+      "overlapMB" : 0.140625,
+      "totalMB" : 2770.5183715820312,
+      "wrappedGPUOnlyMB" : 0.734375,
+      "wrappedLocatedMB" : 4.421875,
+      "wrappedResidentMB" : 0.875
+    },
+    "memoryBaselineMB" : 2627.6121215820312,
+    "memoryFinalResidentMB" : 1888.65625,
+    "memoryMedianExternalMB" : 43.859375,
+    "memoryMedianMB" : 2618.7527465820312,
+    "memoryMedianResidentMB" : 1888.65625,
+    "memoryMedianTotalMB" : 2663.3464965820312,
+    "memoryOverlapFailedQueries" : 0,
+    "memoryOverlapQueries" : 1,
+    "memoryOverlapQueryMS" : 3.855542,
+    "memoryPeakDuringDecodeMB" : 2725.9402465820312,
+    "memoryPeakExternalMB" : 43.859375,
+    "memoryPeakResidentMB" : 1888.734375,
+    "memoryPeakTotalMB" : 2770.5183715820312,
+    "peakThermalState" : "nominal",
+    "promptTokenCount" : 1355,
+    "promptTokensPerSecond" : 4048.1349586801584,
+    "promptTokensPerSecondWallClock" : 4021.129815626582,
+    "stopReason" : "length",
+    "streamedChunkCount" : 256,
+    "totalGenerationTimeSeconds" : 1.8377100229263306
+  },
+  "model" : {
+    "displayName" : "Qwen\/Qwen3-1.7B-MLX-8bit",
+    "hfFilePatterns" : [
+      "*"
+    ],
+    "hfRepoId" : "Qwen\/Qwen3-1.7B-MLX-8bit",
+    "id" : "Qwen\/Qwen3-1.7B-MLX-8bit",
+    "primaryFile" : "",
+    "quantization" : "?"
+  },
+  "modelRevision" : "95400cbada1bef81d2c4fb6f9d2b10aa27f1f1a0",
+  "outputSample" : "<think>\nOkay, the user wants me to list 25 distinct things that on-device AI can do that a cloud model can't. They also want each item explained with two full sentences. Let me start by recalling what on-device AI entails. It's processing data locally on the device, like a smartphone or tablet, rather than sending it to the cloud.\n\nFirst, I need to think of specific capabilities. Maybe real-time processing is a key point. For example, a phone can process video streaming in real-time without delays, which a cloud model might not be able to do because of latency. Then there's local data storage, so the phone can store data without needing cloud access, which is important for privacy.\n\nAnother thing is privacy. On-device AI can process data locally, so user data isn't sent to the cloud, which is a big plus for privacy. Also, battery life could be an advantage since processing on the device doesn't consume as much power as cloud processing.\n\nI should also think about context-awareness. The device can use context from the environment, like the time of day or location, to make decisions. Cloud models might not have that context available locally.\n\nEdge computing is another aspect. On-device AI can handle tasks that require immediate responses,",
+  "parameters" : {
+    "maxTokens" : 256,
+    "temperature" : 0,
+    "topP" : 1
+  },
+  "runtime" : "mlx-swift",
+  "schemaVersion" : 1,
+  "task" : "long-context-1024-gen256",
+  "timestamp" : "2026-12-23T13:21:06Z"
+}
+yardstick: appended to records/record_38_q17_text_A.jsonl
+yardstick: run=3 cold=0 TTFT=337ms decode=171.12tok/s peakMB=2725
+yardstick: run 4/4 task=long-context-1024-gen256 runtime=mlx-swift model=Qwen/Qwen3-1.7B-MLX-8bit
+YARDSTICK_WARN context_tokens_forced=2048 below_estimate=2554
+{
+  "conditions" : {
+    "passState" : "after a full pass",
+    "promptVersion" : "noref-2026-10-19"
+  },
+  "device" : {
+    "batteryLevel" : -1,
+    "batteryState" : "unknown",
+    "buildConfiguration" : "Release",
+    "initialThermalState" : "nominal",
+    "isLowPowerModeEnabled" : false,
+    "modelIdentifier" : "Mac16,9",
+    "physicalMemoryMB" : 131072,
+    "processorCount" : 16,
+    "systemName" : "macOS",
+    "systemVersion" : "Version 27.0 (Build 26A428)"
+  },
+  "engineVersion" : "ca661dc6885f8603e911746838b60d312439a368",
+  "id" : "F7F5D26C-27E2-4298-9650-02CD5D4116E9",
+  "metrics" : {
+    "batteryDeltaPercent" : 0,
+    "coldRun" : false,
+    "contextTokensConfigured" : 2048,
+    "decodeRateRollingWindow" : [
+
+    ],
+    "decodeTokensPerSecond" : 167.63646613862014,
+    "decodeTokensPerSecondWallClock" : 166.9908262954134,
+    "finalThermalState" : "nominal",
+    "firstTokenLatencyMS" : 335,
+    "generatedTokenCount" : 256,
+    "harnessStamp" : "2026-07-30-protocol-r4",
+    "initialThermalState" : "nominal",
+    "interTokenLatencyP50MS" : 5.8269500732421875,
+    "interTokenLatencyP95MS" : 7.601022720336914,
+    "interTokenLatencyP99MS" : 9.54902172088623,
+    "memoryAccountingBasis" : "apple-vm-wrapped-pages-v1",
+    "memoryAfterGenerationMB" : 2627.3933715820312,
+    "memoryAfterLoadMB" : 2625.2683715820312,
+    "memoryAtTotalPeak" : {
+      "externalMB" : 43.859375,
+      "graphicsCompressedMB" : 0,
+      "graphicsMB" : 2577.0625,
+      "graphicsNoFootprintMB" : 0.09375,
+      "hostAttributedMB" : 2708.1589965820312,
+      "hostResidentMB" : 1888.515625,
+      "mappedWeightsMB" : 0,
+      "metalAllocatedMB" : 2394.828125,
+      "neuralCompressedMB" : 0,
+      "neuralMB" : 0,
+      "neuralNoFootprintMB" : 0,
+      "overlapExternalMB" : 0,
+      "overlapFootprintMB" : 0.140625,
+      "overlapMB" : 0.140625,
+      "totalMB" : 2752.7527465820312,
+      "wrappedGPUOnlyMB" : 0.734375,
+      "wrappedLocatedMB" : 4.421875,
+      "wrappedResidentMB" : 0.875
+    },
+    "memoryBaselineMB" : 2625.2683715820312,
+    "memoryFinalResidentMB" : 1888.78125,
+    "memoryMedianExternalMB" : 43.859375,
+    "memoryMedianMB" : 2620.8308715820312,
+    "memoryMedianResidentMB" : 1888.75,
+    "memoryMedianTotalMB" : 2665.4246215820312,
+    "memoryOverlapFailedQueries" : 0,
+    "memoryOverlapQueries" : 1,
+    "memoryOverlapQueryMS" : 3.278375,
+    "memoryPeakDuringDecodeMB" : 2708.1589965820312,
+    "memoryPeakExternalMB" : 43.859375,
+    "memoryPeakResidentMB" : 1888.78125,
+    "memoryPeakTotalMB" : 2752.7527465820312,
+    "peakThermalState" : "nominal",
+    "promptTokenCount" : 1355,
+    "promptTokensPerSecond" : 4069.302825458266,
+    "promptTokensPerSecondWallClock" : 4040.4105757814887,
+    "stopReason" : "length",
+    "streamedChunkCount" : 256,
+    "totalGenerationTimeSeconds" : 1.8668559789657593
+  },
+  "model" : {
+    "displayName" : "Qwen\/Qwen3-1.7B-MLX-8bit",
+    "hfFilePatterns" : [
+      "*"
+    ],
+    "hfRepoId" : "Qwen\/Qwen3-1.7B-MLX-8bit",
+    "id" : "Qwen\/Qwen3-1.7B-MLX-8bit",
+    "primaryFile" : "",
+    "quantization" : "?"
+  },
+  "modelRevision" : "95400cbada1bef81d2c4fb6f9d2b10aa27f1f1a0",
+  "outputSample" : "<think>\nOkay, the user wants me to list 25 distinct things that on-device AI can do that a cloud model can't. They also want each item explained with two full sentences. Let me start by recalling what on-device AI entails. It's processing data locally on the device, like a smartphone or tablet, rather than sending it to the cloud.\n\nFirst, I need to think of specific capabilities. Maybe real-time processing is a key point. For example, a phone can process video streaming in real-time without delays, which a cloud model might not be able to do because of latency. Then there's local data storage, so the phone can store data without needing cloud access, which is important for privacy.\n\nAnother thing is privacy. On-device AI can process data locally, so user data isn't sent to the cloud, which is a big plus for privacy. Also, battery life could be an advantage since processing on the device doesn't consume as much power as cloud processing.\n\nI should also think about context-awareness. The device can use context from the environment, like the time of day or location, to make decisions. Cloud models might not have that context available locally.\n\nEdge computing is another aspect. On-device AI can handle tasks that require immediate responses,",
+  "parameters" : {
+    "maxTokens" : 256,
+    "temperature" : 0,
+    "topP" : 1
+  },
+  "runtime" : "mlx-swift",
+  "schemaVersion" : 1,
+  "task" : "long-context-1024-gen256",
+  "timestamp" : "2026-12-23T13:21:08Z"
+}
+yardstick: appended to records/record_38_q17_text_A.jsonl
+yardstick: run=4 cold=0 TTFT=335ms decode=167.64tok/s peakMB=2708

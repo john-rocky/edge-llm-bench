@@ -6,6 +6,11 @@ reverse order (A B C, C B A, A B C), so a phone that gets warmer does not always
 cooldown= is the rest after its launch: a short launch needs a short one. The two launches of a llama-bench run follow
 each other at once, as the prompt and the reply do inside one LiteRT-LM launch.
 
+A lab holds the clock of some phones below its maximum all the time ("clockHeld" in devices.json), and there a launch on the
+CPU lowers it further. Two launches that start at different clocks cannot be compared. So on such a phone a launch on the GPU
+stands between two launches on the CPU where the rows have enough of them (held_legs), and every launch on the CPU waits until the clock
+is back where the lab holds it (CLOCK_WAIT). It is never at the phone's own maximum there.
+
 The unit reads the launches from a pushed file, turns.sh (ddp_cell.sh --turns=). So a command may hold any character:
 the platform's argument list cannot carry quotes or braces. A row without a label whose command has such characters
 goes the same way, as a job of one row (android/ddp/run_ddp.py plan()).
@@ -23,6 +28,10 @@ LETTERS = string.ascii_lowercase
 # seconds a whole job may wait for a cool phone and for its clock ceiling, all launches together: a lab phone that
 # never leaves "warm" was waited for before every launch, 70 minutes in one job (2026-12-20)
 WAIT_TOTAL = 120
+# on a phone with "clockHeld" a launch on the CPU also waits for the clock: at most CLOCK_WAIT s, and all launches of a job
+# together CLOCK_WAIT_EACH s for each of them. In the stored runs of the Galaxy S26, 48 launches came two minutes or more after one
+# that had lowered the clock, and had it read at their start: 47 found it back. Shorter rests are not among them
+CLOCK_WAIT, CLOCK_WAIT_EACH = 120, 45
 # one launch may take this many times its estimate (within the two bounds, s) before it is stopped as hung
 LIMIT_FACTOR, LIMIT_MIN, LIMIT_MAX = 4, 180, 1200
 # billed time beside the launches: the wrapper's reads, and per GB the unpacking and the hashing of what was pushed (the
@@ -56,15 +65,79 @@ def groups(cells):
     return out
 
 
-def legs(runs):
-    """The launches in order, [(round, row index)]; runs = each row's number of runs. A row with fewer runs joins in a
-    later round: the first launch of a row with one more builds its engine's file cache and does not count (record.py),
-    so the launches that count stand side by side."""
-    out, rounds = [], max(runs)
-    for r in range(1, rounds + 1):
-        rows = [i for i, n in enumerate(runs) if n > rounds - r]
-        out += [(r, i) for i in (rows if r % 2 else reversed(rows))]
+def first_builds(cell):
+    """Does the first launch of this row build its engine's file cache? Then it does not count (record.py)."""
+    runtime = cell.get("runtime", "litert-lm")
+    return runtime == "litert-lm" or bool(runtime != "executorch" and cell.get("engineBuild") and cell["backend"] == "gpu"
+                                          and cell.get("binname") != "llama-bench")
+
+
+def legs(runs, idle=()):
+    """The launches in order, [(round, row index)]; runs = each row's number of runs, idle = which rows have a first launch that
+    does not count (first_builds). Those launches are the first round. The others follow in rounds, every second round of the
+    job in the reverse order. A row with more launches than the others runs on alone at the end, so the launches that count stand
+    side by side from the first one on: with the odd one in front, no two of them would (A | A B | B A)."""
+    first = [i for i, builds in enumerate(idle) if builds]
+    left = [n - (i in first) for i, n in enumerate(runs)]
+    rounds = [first] * bool(first) + [[i for i, n in enumerate(left) if n > done] for done in range(max(left))]
+    return [(r, i) for r, rows in enumerate(rounds, 1) for i in (rows if r % 2 else reversed(rows))]
+
+
+def on_cpu(cell):
+    return cell["backend"] not in ("gpu", "npu", "vulkan", "qnn")
+
+
+def held_legs(cells):
+    """legs() for a phone whose clock a lab holds down, from the planned rows: one task after the other, so that what is compared runs
+    close together. The rounds (held_rounds) are numbered through the job."""
+    tasks, out, number = {}, [], 0
+    for i, cell in enumerate(cells):
+        tasks.setdefault(cell["task"], []).append(i)
+    for rows in tasks.values():
+        for number, block in enumerate(held_rounds(cells, rows), number + 1):
+            out += [(number, i) for i in block]
     return out
+
+
+def rounds_of(cells, rows):
+    """legs() of these rows alone -> (the launches that do not count, [the rounds after them]), as lists of row indices."""
+    idle = [first_builds(cells[i]) for i in rows]
+    order = legs([cells[i]["runs"] for i in rows], idle)
+    rounds = [[rows[i] for r, i in order if r == n] for n in range(1, order[-1][0] + 1)]
+    return (rounds[0], rounds[1:]) if any(idle) else ([], rounds)
+
+
+def held_rounds(cells, rows):
+    """The launches of one task, [[row index]]. Before each launch on the CPU stands a launch on the GPU, so the clock has the time of
+    that launch and the rests around it to come back. Within a round of the rows on the CPU these are launches of one runtime with
+    one model, so all of the round had the same before them; from round to round the runtimes take turns. Where the rows on the GPU
+    have too few launches for a round, its launches follow each other. The launches that do not count come first, and those on the
+    GPU that no round needs come last."""
+    cpu, gpu = [i for i in rows if on_cpu(cells[i])], {}
+    if not cpu:
+        first, rounds = rounds_of(cells, rows)
+        return [first, *rounds] if first else rounds
+    for i in rows:
+        if i not in cpu:
+            gpu.setdefault((cells[i]["arm"], cells[i]["modelId"]), []).append(i)
+    (first, rounds), idle, stock = rounds_of(cells, cpu), {}, {}
+    for kind, some in gpu.items():
+        idle[kind], more = rounds_of(cells, some)
+        stock[kind] = idle[kind] + [i for block in more for i in block]
+    left, before = {kind: len(launches) for kind, launches in stock.items()}, []
+    for block in rounds:        # the runtime before the launches of each round: another one than last time if it has enough left
+        able = [kind for kind in stock if left[kind] >= len(block)]
+        before.append(max([kind for kind in able if [kind] != before[-1:]] or able, key=left.get, default=None))
+        if before[-1]:
+            left[before[-1]] -= len(block)
+    feed = {}
+    for kind, launches in stock.items():
+        skip = min(len(idle[kind]), left[kind])     # a launch that does not count is used only when the others are too few
+        first += launches[:skip]
+        feed[kind] = iter(launches[skip:])
+    out = [first, *([x for i in block for x in ([next(feed[kind]), i] if kind else [i])] for block, kind in zip(rounds, before)),
+           [i for launches in feed.values() for i in launches]]
+    return [block for block in out if block]
 
 
 def token_counts(task):

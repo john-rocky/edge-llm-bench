@@ -3,6 +3,7 @@
 No device, no network. python3 scripts/test_check_against.py"""
 import contextlib
 import csv
+import functools
 import glob
 import hashlib
 import html
@@ -34,6 +35,23 @@ OLD, NEW = ("results/raw/2026-12-20-dashboard-v1-s26-t-android", "results/raw/20
 LAB = "results/raw/2026-12-23-dashboard-v1-s26-ddp-m1q-36-android"
 NATIVE = "results/raw/2026-12-23-dashboard-v1-s26-native-t-android"   # llama-bench on the phone, two launches a run
 ALONE = "none known. Not known: device unit (neither side)"   # every condition a sheet can give is the same
+
+
+_read_file, _held = ca.read_file, {}
+
+
+def read_once(path, m):
+    """ca.read_file, which reads the repository's own table (14 MB) once for all tests. Each call gets rows of its own."""
+    if os.path.realpath(path) != os.path.realpath(RUNS):
+        return _read_file(path, m)
+    how = tuple(m.get(k) for k in ("skip_lines", "delimiter", "rows"))
+    if how not in _held:
+        _held[how] = _read_file(path, m)
+    records, header, *rest = _held[how]
+    return ([dict(r) for r in records], list(header), *rest)
+
+
+ca.read_file = read_once
 
 
 class Case(unittest.TestCase):
@@ -84,9 +102,18 @@ class Case(unittest.TestCase):
         return code, out.getvalue(), rows
 
 
-def sitting(campaign):
+@functools.cache
+def runs_of():
+    """{campaign: its rows of the repository's table}"""
+    out = {}
     with open(RUNS, encoding="utf-8", newline="") as fh:
-        return [r for r in csv.DictReader(fh) if r["campaign"] == campaign]
+        for r in csv.DictReader(fh):
+            out.setdefault(r["campaign"], []).append(r)
+    return out
+
+
+def sitting(campaign):
+    return [dict(r) for r in runs_of()[campaign]]
 
 
 SHEET = ("Device,Model,Runtime,Version,Accelerator,Prompt tokens,Output tokens,Run,Threads,File,Bits,Decode (tok/s),Prefill (tok/s),"
@@ -341,6 +368,15 @@ class PublicSittings(Case):
             self.assertEqual("prompt speed" in [r["number"] for r in rows], not left, text)
             self.assertIn("decode", [r["number"] for r in rows])
             self.assertEqual("prompt speed left out: until 2026-12-05" in text, left, text)
+
+    def test_a_file_made_for_the_gpu_stands_beside_our_number(self):
+        run = next(r for r in sitting(NEW) if r["runtime"] == "litert-lm-cpu" and r["task"] == "short-chat" and arm_row([r])["n"])
+        for file, said in (("LFM3-1.7B_mixed_int4_gpu_ekv2048.litertlm", True), ("LFM3-1.7B_mixed_int4_ekv2048.litertlm", False)):
+            ours = dict(run, model_file=file)
+            theirs = self.table("theirs.csv", [dict(ours, source="x.jsonl", timestamp="2026-12-20T00:00:00Z")])
+            _, text, rows = self.bench(theirs, "--ours", self.table("ours.csv", [ours]))
+            self.assertIn("decode", [r["number"] for r in rows], text)
+            self.assertEqual("ran with the file made for the GPU" in text, said, text)
 
     def test_what_a_reply_says_of_our_number_stands_beside_it(self):
         run = next(r for r in sitting(NEW) if r["runtime"] == "litert-lm-cpu" and r["task"] == "short-chat" and arm_row([r])["n"])
@@ -1463,13 +1499,78 @@ class Closeness(Case):
         self.assertIsNone(self.said((1, 2), (3, 4), threads=4))         # these rows are compared
         code, text, _ = self.pair(line() + line(model="LFM3 1.7B"), line(threads=8) + line(model="LFM3 1.7B"))
         self.assertEqual(code, 0, text)
-        self.assertNotIn("no proof of agreement", text)
+        self.assertNotIn("Not compared, and no proof of agreement", text)
 
     def test_the_tolerance_does_not_move_it(self):
         sheets = self.file("t.csv", SHEET + line()), "--ours", self.file("o.csv", SHEET + line(threads=8, decode=21.4, prefill=101))
-        lines = [[x for x in self.bench(*sheets, *more)[1].splitlines() if "no proof of agreement" in x] for more in ((), ("--tolerance", "20"))]
+        lines = [[x for x in self.bench(*sheets, *more)[1].splitlines() if x.startswith("Not compared, and no proof")] for more in ((), ("--tolerance", "20"))]
         self.assertEqual(lines[0], lines[1])
         self.assertIn("1 of 2 speeds lies within 5 % of theirs, all within 7 %.", lines[0][0])
+
+
+class AtTheEnd(Case):
+    """The line at the end: how many rows agree. It counts by the rule of "agree" and "close" and judges nothing new."""
+    MODELS = ("Qwen3 0.6B", "Qwen3 1.7B", "Qwen3 4B", "LFM3 1.7B")
+    RULE = "each number is within 5 % of theirs, or theirs lies inside the spread of our own repeated runs."
+    NONE = "each has a number that is not within 5 % of theirs, and the spread of our own repeated runs does not explain it."
+    CANNOT = "This comparison cannot tell: no row has all conditions in common. What differs or is not known: "
+
+    def end(self, theirs, ours, *more):
+        _, text, _ = self.pair(theirs, ours, *more)
+        found = [x for x in text.splitlines() if x.startswith(("Do the two sides agree? ", "This comparison cannot tell"))]
+        self.assertLessEqual(len(found), 1, text)
+        if found:  # the last line but the one that says the exit code in words
+            self.assertEqual([x for x in text.splitlines() if x][-2], found[0], text)
+        return found[0].replace("Do the two sides agree? ", "") if found else None, text
+
+    def rows(self, *speeds, **more):
+        return "".join(line(model=m, decode=s, **more) for m, s in zip(self.MODELS, speeds))
+
+    def test_the_line(self):
+        ours = self.rows(20, 20, 20, 20)
+        for theirs, want in ((self.rows(20, 20.5, 19.5, 20), f"4 of 4 compared rows do: {self.RULE}"),
+                             (self.rows(20, 30, 19.5, 20), f"3 of 4 compared rows do: {self.RULE} The other row is listed first above."),
+                             (self.rows(20, 30, 40, 30), f"1 of 4 compared rows does: {self.RULE} The other 3 rows are listed first above."),
+                             (self.rows(30, 30), f"None of 2 compared rows does: {self.NONE}"),
+                             (self.rows(20), f"1 of 1 compared row does: {self.RULE}"),
+                             (self.rows(20, 20, 30, threads=8), f"{self.CANNOT}threads (3). In 2 of 3 rows {self.RULE} That is no proof of agreement."),
+                             (self.rows(30, threads=8, version=""), f"{self.CANNOT}threads (1), version (1)."),
+                             (self.rows(20, 30) + line(model="Qwen3 4B", decode=20, threads=8) + line(model="LFM3 1.7B", decode=40, threads=8),
+                              f"1 of 2 compared rows does: {self.RULE} The other row is listed first above. Of 2 rows with a condition that differs or is not known, 1 lies as near. "
+                              "That is no proof of agreement."),
+                             (self.rows(20) + line(model="Qwen3 4B", decode=40, threads=8),
+                              f"1 of 1 compared row does: {self.RULE} Of 1 row with a condition that differs or is not known, none lies as near.")):
+            said, text = self.end(theirs, ours)
+            self.assertEqual(said, want, text)
+        self.assertIsNone(self.end(self.rows(20), line(device="Pixel 9"))[0])          # no number on both sides
+        self.assertIn("each number is within 60 % of theirs", self.end(self.rows(30), ours, "--tolerance", "60")[0])
+        self.assertIn("each number is within its limit of theirs (decode 60 %, prompt speed 5 %, first token 5 %, memory 5 %), or", self.end(self.rows(30), ours, "--tolerance", "decode=60")[0])
+
+    def test_our_own_spread_counts(self):
+        """Theirs is 7.5 % away, and one of our own runs was there too. One number outside is enough for a row to be outside."""
+        for days, want in (((20, 21.5, 20), "1 of 1 compared row does"), ((20, 20, 20), "None of 1 compared row does")):
+            said, text = self.end(line(decode=21.5), "".join(line(decode=x, date=f"2026-12-0{i}") for i, x in enumerate(days, 1)))
+            self.assertTrue(said.startswith(want), text)
+        self.assertTrue(self.end(line(prefill=100), line(prefill=150))[0].startswith("None of 1 compared row does"))
+        # runs of ours that lie too far apart explain nothing, also when theirs lies between them
+        said, text = self.end(line(decode=27), "".join(line(decode=x, date=f"2026-12-0{i}") for i, x in enumerate((10, 30, 20), 1)))
+        self.assertEqual(said, f"None of 1 compared row does: {self.NONE}", text)
+        self.assertIn("our own repeated runs lie 100 % apart: measure ours again", text)
+
+    def test_the_rows_outside_stand_first(self):
+        """In the report and on its page, also among the rows that were not compared. The csv keeps the order of their file."""
+        first = lambda text, words: sorted(self.MODELS, key=lambda m: text.index(m, text.index(words)))[0]
+        for change, words in (({}, "DIFFER"), ({"threads": 8}, "NOT COMPARED")):
+            theirs, ours = self.rows(20, 20, 40, 20, **change), self.rows(20, 20, 20, 20)
+            _, text, rows = self.pair(theirs, ours)
+            self.assertEqual(first(text, words), "Qwen3 4B")
+            self.assertEqual([r["model"] for r in rows if r["number"] == "decode"], list(self.MODELS))
+            page = os.path.join(self.dir, "p.html")
+            self.pair(theirs, ours, "--html", page)
+            self.assertEqual(first(open(page, encoding="utf-8").read(), "<tbody>"), "Qwen3 4B")
+            self.assertIn("This comparison cannot tell" if change else "Do the two sides agree? ", open(page, encoding="utf-8").read())
+        said, text = self.end(self.rows(20, 20, 40, 20), self.rows(20, 20, 20, 20), "--table")   # it judges nothing, and keeps the order of their file
+        self.assertEqual((said, first(text, "THE SAME CONDITIONS")), (None, "Qwen3 0.6B"))
 
 
 # started by a git hook, the tests would write into its repository; and their commits have names of their own
@@ -1752,6 +1853,141 @@ class SaidOnce(FakeHub):
         code, text, _ = self.pair(row, line(), "--set", "version=0.21.0", "--their-version", "0.21.0")
         self.assertEqual(code, 2)
         self.assertIn("--their-version and --set version= say the same thing; give one of them", text)
+
+    def test_the_runtime_cell_stops_an_option(self):
+        """A sheet that compares two releases writes them behind the runtime's name. An option must not make them one."""
+        gpu, ours = dict(version="", accelerator="", threads=""), line(accelerator="GPU", threads="")
+        option = ("--their-version", "v0.21.0")
+        code, text, rows = self.pair(line(runtime="LiteRT-LM v0.20.0 GPU", **gpu), ours, *option)
+        self.assertEqual((code, rows), (2, []), text)
+        self.assertIn("names version v0.20.0 in 'LiteRT-LM v0.20.0 GPU', and that is not --their-version v0.21.0: the option is not taken for such a row. "
+                      "Write the right one in a column of its own", text)
+        text = self.pair(line(runtime="LiteRT-LM old GPU", **gpu), ours, *option, "--their-threads", "4")[1]
+        self.assertIn("has 'old' in 'LiteRT-LM old GPU', and this program does not know what that changes: --their-version, --their-threads are not taken for such a row. "
+                      "Write the version and the threads, each in a column of its own", text)
+        sheet = "".join(line(runtime=f"LiteRT-LM {cell}", **gpu) for cell in ("v0.20.0 GPU", "GPU (median of 5)", "v0.21.0 GPU"))
+        _, text, rows = self.pair(sheet, ours, *option)
+        self.assertEqual({r["result"] for r in rows}, {"agree", "not read"}, text)
+        self.assertRegex(text, r"^3 rows of theirs: 1 beside ours, .*, 2 not read\.", "only the rows with another release or an unclear number are left out")
+        self.assertEqual(self.pair(line(runtime="LiteRT-LM v0.20.0 GPU", **gpu), ours, "--set", "version=0.21.0")[2][0]["result"], "agree")
+
+    def test_the_runtime_cell_never_makes_a_row_agree(self):
+        """Without the option every one of these rows is not compared, however plain its cell is. With it, only a plain cell is."""
+        gpu = dict(accelerator="", threads="")
+        for field, option, value, mine, stopped, plain in (
+                ("version", "--their-version", "v0.21.0", line(version="v0.21.0", accelerator="GPU", threads=""),
+                 ("GPU v0.20.0", "GPU 0.20.0", "GPU r0.20", "GPU v.0.20.0", "GPU rev0.20.0", "GPU v020", "GPU 0_20_0", "GPU 20", "GPU (nightly)", "v0.20.0 / v0.21.0 GPU", "GPU before v0.21.0",
+                  "GPU < v0.21.0", "GPU >= v0.21.0", "GPU ~0.21.0", "GPU (not v0.21.0)", "GPU v0.21.0 + our patch", "GPU v0.21.0 x2", "GPU v0.21.0-ish", "GPU (December build)", "GPU v0.21.0 (\u65e7)",
+                  "beta GPU", "old GPU", "self-built GPU", "GPU with our patch"),
+                 ("GPU", "GPU v0.21.0", "0.21.0 GPU", "GPU version 0.21.0", "v0.21.0 GPU (Adreno 840)", "v0.21.0 GPU (Android 16)", "GPU v0.21.0 int4", "GPU (Snapdragon 8 Elite)", "GPU 7",
+                  "GPU (Kotlin API)", "GPU v0.21.0 (5 runs)")),
+                ("threads", "--their-threads", "4", line(threads=4),
+                 ("CPU -t 8", "CPU 8 threads", "CPU T8", "CPU threads.8", "CPU (up to 4 threads)", "CPU 4+4 threads", "CPU 2x4 threads", "CPU >4 threads", "CPU (not 4 threads)",
+                  "CPU (all but 4 threads)", "CPU 4-8 threads", "CPU 4 threads per core", "CPU single-threaded", "CPU (all threads)", "CPU octa-core"),
+                 ("CPU", "CPU -t 4", "CPU 4 threads", "CPU with 4 threads", "CPU threads=4", "CPU (5 runs)")),
+                ("context", "--their-context", "2048", line(context=2048),
+                 ("CPU -c 4096", "CPU ctx=4096", "CPU 4k context", "CPU (up to 2048 context)", "CPU (more than 2048 context)"), ("CPU", "CPU ctx=2048", "CPU 2048 context")),
+                ("run", "--their-run", "first", line(run="first"),
+                 ("CPU (warm)", "CPU (run 2 of 3)", "CPU (2nd run)", "CPU steady state", "CPU (first run discarded)", "CPU (excl. first run)", "CPU w/o first run", "CPU (first run thrown away)",
+                  "CPU (first run = warm-up)", "CPU (first 2 runs)", "CPU (mean of first 5 runs)", "CPU (best of first 3)", "CPU (runs 1 to 5)", "CPU (no cold start)", "CPU after run 1",
+                  "CPU R2", "CPU run.2", "CPU (cached)", "CPU (5 runs)", "CPU (median of 5 runs)"),
+                 ("CPU", "CPU (cold)", "CPU cold start", "CPU first run", "CPU first launch", "CPU run 1", "CPU (run 1 of 3)")),
+                ("run", "--their-run", "later", line(run="later"),
+                 ("CPU (cold)", "CPU run 1", "CPU (no warm-up)", "CPU (not warm)", "CPU (warm runs excluded)", "CPU (second run discarded)", "CPU before the second run"),
+                 ("CPU", "CPU (warm)", "CPU (run 2 of 3)", "CPU second run", "CPU steady state"))):
+            for cell in stopped + plain:
+                theirs = line(runtime="LiteRT-LM " + cell, **{**(gpu if field == "version" else dict(accelerator="")), field: ""})
+                _, text, rows = self.pair(theirs, mine)
+                self.assertEqual({r["result"] for r in rows}, {"not compared"}, (cell, text))
+                code, text, rows = self.pair(theirs, mine, option, value)
+                self.assertEqual({r["result"] for r in rows}, set() if cell in stopped else {"agree"}, (cell, option, text))
+                if cell in stopped:
+                    self.assertEqual(code, 2, (cell, text))
+                    self.assertIn("in a column of its own", text)
+
+    def test_the_runtime_cell_against_the_columns(self):
+        """The cell and the column of one row name two things: one of them is wrong. Words are no matter here, for the column says it."""
+        gpu, vulkan = dict(accelerator="GPU", threads=""), dict(runtime="llama.cpp Vulkan", accelerator="", threads="")
+        for name, columns, mine, stopped, fine in (
+                ("LiteRT-LM", dict(gpu, version="v0.21.0"), dict(gpu, version="v0.21.0"),
+                 ("v0.20.0", "0.20.0-rc1", "0.20.0.dev1", "0.20.x", "nightly", "beta", "78ab1ed22", "v0.21.0-rc1", "v0.21.0 patched", "v0.20.0 v0.21.0", "v.0.20.0", "rev0.20.0", "0_20_0", "20"),
+                 ("v0.21.0", "0.21", "(median of 5)", "(8 cores)", "(Galaxy S26)", "(2026-12-20)", "Qwen3-0.6B", "1024/256", "(our phone)")),
+                ("llama.cpp Vulkan", dict(vulkan, version="b13642"), dict(vulkan, version="b13642"),
+                 ("b13368", "13368", "build 13368", "b.13368", "rev13368", "b13642-1", "b13642 patched"), ("b13642", "13642", "build 13642", "1024/256", "(2026-12-20)")),
+                ("LiteRT-LM CPU", dict(accelerator="", threads=4), dict(threads=4), ("8 threads", "-t 8", "4 or 8 threads"), ("4 threads", "(up to 4 threads)", "-t 4", "4+4 threads", "(4 big + 4 small)")),
+                ("LiteRT-LM CPU", dict(accelerator="", context=2048), dict(context=2048), ("ctx=4096", "-c 4096"), ("ctx=2048", "context 2048")),
+                ("LiteRT-LM CPU", dict(accelerator="", run="first"), dict(run="first"), ("(warm)", "run 2", "(first run discarded)", "(excl. first run)", "(first run = warm-up)"),
+                 ("(cold)", "run 1", "(no warm-up)")),
+                ("LiteRT-LM CPU", dict(accelerator="", run="later"), dict(run="later"), ("(cold)", "run 1", "(no warm-up)", "(not warm)"),
+                 ("(warm)", "run 2", "(first run discarded)", "(warm; first run excluded)", "after warm-up"))):
+            for cell in stopped + fine:
+                code, text, rows = self.pair(line(**{**columns, "runtime": f"{name} {cell}"}), line(**mine))
+                self.assertEqual({r["result"] for r in rows}, set() if cell in stopped else {"agree"}, (name, cell, text))
+                if cell in stopped:
+                    self.assertEqual(code, 2, (cell, text))
+                    self.assertIn("the column for it says ", text)
+
+    def test_which_run_the_words_speak_of(self):
+        for run, cells in (("first", ("first run", "cold", "cold start", "run 1", "1st launch", "no warm-up", "not warm", "without warm start", "before warm-up", "before the second run", "cold, not warm",
+                                      "first run, no warm-up", "first run, not warm", "first run, without MTP", "cold, no thinking", "warm runs excluded", "second run discarded", "excl. later runs", "first included")),
+                           ("later", ("warm", "2nd run", "run 2", "steady state", "after warm-up", "warm-up excluded", "not the first run", "after the first run", "after run 1", "first run discarded",
+                                      "first run excluded", "first run not counted", "first run was dropped", "first of 5 runs removed", "excl. first run", "excl first", "w/o first run", "minus first run",
+                                      "all but first", "skipping the first run", "no cold start", "cold start excluded", "warm, first run discarded", "warm, not the first run", "warm, not cold", "second run, not the first", "not a cold start", "not measured cold", "run 1 dropped", "later run")),
+                           (None, ("first run = warm-up", "cold and warm", "runs 1 and 2, first and second run"))):
+            for cell in cells:
+                self.assertEqual(ca._runs_in(cell), {run} if run else {"first", "later"}, cell)
+                for column in ("first", "later"):  # against a column that says it
+                    _, text, rows = self.pair(line(runtime=f"LiteRT-LM CPU ({cell.replace(',', ';')})", accelerator="", run=column), line(run=column))
+                    self.assertEqual({r["result"] for r in rows}, {"agree"} if run == column else set(), (cell, column, text))
+
+    def test_the_two_names_of_our_own_with_threads(self):
+        theirs = line(runtime="litert-lm-cpu-threads8", accelerator="", threads="")
+        self.assertEqual(self.pair(theirs, line(threads=8))[2][0]["result"], "agree")
+        self.assertEqual(self.pair(theirs, line(), "--their-threads", "4")[2][0]["result"], "not compared")
+        self.assertEqual(self.pair(line(runtime="our litert-lm-cpu-threads8", accelerator="", threads=""), line(threads=8))[2][0]["result"], "not compared")
+
+    def test_what_stands_in_the_runtime_cell(self):
+        """Each number in it is placed, or named as one that nobody can place."""
+        for cell, want in (("LiteRT-LM_v0.20.0 GPU", {"version": ("v0.20.0",)}), ("LiteRT-LM 0.20.0rc1 GPU", {"version": ("0.20.0rc1",)}),
+                           ("LiteRT-LM 0.20.0.dev20261130 GPU", {"version": ("0.20.0.dev20261130",)}), ("LiteRT-LM GPU ver.0.20.0", {"version": ("0.20.0",)}),
+                           ("LiteRT-LM GPU v0.20.0.", {"version": ("v0.20.0",)}), ("LiteRT-LM GPU (0.20.x)", {"version": ("0.20.x",)}),
+                           ("LiteRT-LM OpenCL 0.20.0", {"version": ("0.20.0",)}), ("LiteRT-LM v0.21.0-pregpu GPU", {"version": ("v0.21.0-pregpu",)}),
+                           ("LiteRT-LM v0.21.0 / 0.21.0 GPU", {"version": ("0.21.0",)}), ("LiteRT-LM v0.21.0 GPU, driver 512.819.2", {"version": ("v0.21.0",)}),
+                           ("ExecuTorch QNN 1.5.1", {"version": ("1.5.1",)}), ("ExecuTorch Vulkan 1.5.1", {"version": ("1.5.1",)}),
+                           ("ExecuTorch Android 1.5.1 CPU", {"version": ("1.5.1",)}), ("ONNX Runtime CUDA 1.30.0", {"version": ("1.30.0",)}),
+                           ("MLX Metal 3.31.4", {"version": ("3.31.4",)}), ("llama.cpp build 13368 CPU", {"version": ("b13368",)}),
+                           ("llama.cpp Vulkan 13368", {"version": ("b13368",)}), ("llama.cpp HTP 13368", {"version": ("b13368",)}),
+                           ("llama.cpp b13368-snapdragon OpenCL", {"version": ("b13368-snapdragon",)}), ("llama.cpp (a1b2c3d4) CPU 4t", {"version": ("a1b2c3d4",), "threads": ("4",)}),
+                           ("LiteRT-LM CPU -t 8 -c 4096", {"threads": ("8",), "context": ("4096",)}), ("LiteRT-LM CPU, threads: 8", {"threads": ("8",)}),
+                           ("LiteRT-LM CPU, 4 threads, run 2 of 3", {"threads": ("4",), "run": ("later",)}), ("LiteRT-LM CPU, warm, first run discarded", {"run": ("later",)}),
+                           ("LiteRT-LM CPU, cold and warm", {"run": ("first", "later")})):
+            found, _, left, _ = ca._in_the_runtime_cell(cell)
+            self.assertEqual((found, left), (want, ()), cell)
+        for beside in ("(Adreno 840)", "(Adreno (TM) 830)", "Snapdragon 8 Elite Gen 5", "(Mali-G715)", "Android 16", "iOS 26.1", "macOS 27.0.1", "Ubuntu 24.04", "(OpenCL 3.0)",
+                       "(OpenGL ES 3.2)", "Vulkan 1.3", "QNN 2.31", "driver 512.819", "int4", "4-bit", "8da4w", "arm64-v8a", "x86_64", "0"):
+            self.assertEqual(ca._in_the_runtime_cell(f"LiteRT-LM GPU {beside}"), ({}, {"version": (), "run": ()}, (), ()), beside)
+        for cell, may_be, left, words in (("litert_lm_main GPU", {}, (), ()), ("LiteRT-LM CPU (8 cores)", {}, ("8",), ("cores",)), ("LiteRT-LM GPU 1024/256", {}, ("1024", "256"), ()),
+                                          ("LiteRT-LM 7 GPU", {}, ("7",), ()), ("LiteRT-LM GPU, runs 2-5", {}, ("2-5",), ()), ("LiteRT-LM GPU, 5 runs", {"run": ("5 runs",)}, (), ()),
+                                          ("ExecuTorch Vulkan 1.4", {"version": ("Vulkan 1.4",)}, (), ())):
+            self.assertEqual(ca._in_the_runtime_cell(cell), ({}, {"version": (), "run": (), **may_be}, left, words), cell)
+        self.assertEqual(ca._in_the_runtime_cell("Another Engine 2 beta GPU"), ({}, {}, (), ()), "its whole cell is its name, so it never meets a row of ours")
+
+    def test_a_number_nobody_can_place(self):
+        """An option would say what it is without a word. The row is left out then, and only then."""
+        gpu = dict(version="", accelerator="", threads="")
+        for cell, runtime, number_ in (("LiteRT-LM 7 GPU", "LiteRT-LM", "7"), ("ExecuTorch Vulkan 1.4", "ExecuTorch (Vulkan)", "Vulkan 1.4")):
+            mine = line(runtime=runtime, accelerator="GPU", threads="")
+            code, text, rows = self.pair(line(runtime=cell, **gpu), mine, "--their-version", "0.21.0")
+            self.assertEqual((code, rows), (2, []), text)
+            self.assertIn(f"has {number_!r} in {cell!r}, and this program does not know what that changes: --their-version is not taken for such a row. Write the version in a column of its own", text)
+            self.assertIn("Not known: version", self.pair(line(runtime=cell, **gpu), mine)[1])
+            self.assertEqual(self.pair(line(runtime=cell, **gpu), mine, "--set", "version=0.21.0")[2][0]["result"], "agree")
+
+    def test_no_warm_up_is_no_later_run(self):
+        """In a column for the run too. And no words are a first or a later run here that were none before."""
+        for run in ("no warm-up", "not warm", "without warm start", "first run = warm-up", "first run discarded", "excl. first run", "w/o first run", "first run removed"):
+            for mine in ("first", "later"):
+                self.assertEqual(self.pair(line(run=run), line(run=mine))[0], 2, (run, mine))
 
     def test_each_option_is_named_where_it_helps(self):
         alone = line(version="", run="", context="")

@@ -49,6 +49,8 @@ from parsers import (RE_LLAMA_BRACKET, RE_LLAMA_LOG, RE_ORTGENAI_OUTPUT, litert_
 import run_flags  # noqa: E402
 from run_flags import BROKEN, LANGUAGE, NO_ANSWER, NO_PROMPT, OFF_TASK, REPEATS, UNCHECKED  # noqa: E402
 
+# The runs of one row print one reply as a rule, and each question to a reply reads all of it: the answers are kept.
+once_a_reply = functools.lru_cache(maxsize=4096)
 SCAN_MAX_BYTES = 20_000_000     # content scans skip larger files
 SAMPLE, KEPT = 200, 4000        # the characters outputSample keeps: most runners' cut, and the app's longest reply
 TASKS = ("short-chat", "long-context-")     # the tasks whose reply is one text to one question
@@ -59,6 +61,7 @@ SAID_AGAIN, PASSAGE = 0.25, 20      # the share of a reply's words, and the fewe
 RE_WORD = re.compile(r"[^\W\d_]+")
 RE_TAG = re.compile(r"<[^<>\s]*>")      # </think>, <pad>, <|im_end|>
 RE_PORTUGUESE = re.compile(r"\b(?:não|você|uma|em|são|é|inteligência)\b", re.I)      # no Spanish word among them
+RE_CHINESE = re.compile("[\u4e00-\u9fff]")
 RE_GLUED = re.compile(r"([A-Za-z]{2,40}?)\1{7,}")
 # a reply that starts by saying that the model cannot do what was asked
 RE_REFUSES = re.compile(r"\W*(?:I(?:'m|\u2019m| am) (?:sorry|unable)|I (?:cannot|can't|can\u2019t|can not)|as an? (?:\w+ )?language model)\b", re.I)
@@ -106,6 +109,7 @@ def said_again(words):
     return low
 
 
+@once_a_reply
 def repeats(reply):
     """Whether a reply goes round in circles: the module's lines, or one word again and again ("1. [Item 1] 2. [Item 2]")."""
     words = [word.lower() for word in RE_WORD.findall(reply)][:-1]       # the last one may be cut
@@ -113,10 +117,11 @@ def repeats(reply):
             or said_again(words) >= max(PASSAGE, SAID_AGAIN * len(words)))
 
 
+@once_a_reply
 def latin(reply):
     """Whether a reply is written in the prompt's letters, most of it."""
-    letters = [ch for ch in reply if ch.isalpha()]
-    return 2 * sum(map(str.isascii, letters)) > len(letters)
+    letters = "".join(filter(str.isalpha, reply))
+    return 2 * len(letters.encode("ascii", "ignore")) > len(letters)
 
 
 READ_BY_HAND = {"I'm an AI language model, and I'm here to help you. How can I assist you today?": NO_ANSWER}
@@ -124,12 +129,16 @@ READ_BY_HAND = {"I'm an AI language model, and I'm here to help you. How can I a
 
 def language(reply):
     """The flag of a reply in one of the two other languages in which models have answered the English prompts, as a list ([] = none)."""
-    letters = [ch for ch in reply if ch.isalpha()]
-    words = {"Chinese": 2 * sum("\u4e00" <= ch <= "\u9fff" for ch in letters) > len(letters),
-             "Portuguese": len(RE_PORTUGUESE.findall(reply)) > 3}
-    return [flag for flag, name in LANGUAGE.items() if words[name]]
+    return [flag for flag, name in LANGUAGE.items() if name in _languages(reply)]
 
 
+@once_a_reply
+def _languages(reply):
+    letters = "".join(filter(str.isalpha, reply))
+    return (*["Chinese"] * (2 * len(RE_CHINESE.findall(letters)) > len(letters)), *["Portuguese"] * (len(RE_PORTUGUESE.findall(reply)) > 3))
+
+
+@once_a_reply
 def broken(reply):
     """Whether a reply is empty or broken characters only: no word beside its tags, one sign again and again, or most of it one
     piece of a word again and again with nothing between ("[nodeelehandlinghandlinghandling")."""
@@ -138,6 +147,7 @@ def broken(reply):
     return not RE_WORD.search(reply) or len(set("".join(reply.split()))) == 1 or 2 * glued > len(reply)
 
 
+@once_a_reply
 def fragment(reply):
     """Whether a whole reply is one string without a space, as ".setVertical-align-center": no sentence, so no answer. Asked of
     the prompt's letters only, since Chinese and Japanese have no spaces."""
@@ -167,6 +177,7 @@ def no_prompt(rec):
     return tokens is not None and words is not None and tokens <= words
 
 
+@once_a_reply
 def off_task(reply, whole=True):
     """Whether a reply names nothing of what was asked (parsers.text_integrity's subject). Asked only of a reply in the prompt's
     letters, since the subject is looked for in English, and of a beginning only where the model refuses: any other model can
@@ -174,22 +185,28 @@ def off_task(reply, whole=True):
     return latin(reply) and not text_integrity(reply)["taskTerms"] and bool(whole or RE_REFUSES.match(RE_TAG.sub(" ", reply)))
 
 
-def stopped(rec):
-    """(generated tokens, token budget) of a run whose reply ended before its budget, else None. One token less is the
-    whole budget: ExecuTorch and ONNX Runtime do not count the token the prompt gives. The budget is the record's own, else
-    the task's; a record without a token count (llama-cli prints none) says nothing."""
+def counted(rec):
+    """(generated tokens, token budget) of a run. The budget is the record's own, else the task's; a record without a token
+    count (llama-cli prints none) says nothing: None."""
     made = (rec.get("metrics") or {}).get("generatedTokenCount")
     budget = ((rec.get("parameters") or {}).get("maxTokens") or (rec.get("conditions") or {}).get("outputTokenBudget")
               or task_budgets().get(rec.get("task")))
-    return (made, budget) if made and budget and made < budget - 1 else None
+    return (made, budget) if made and budget else None
+
+
+def stopped(rec):
+    """counted() of a run whose reply ended before its budget, else None. One token less is the whole budget: ExecuTorch and
+    ONNX Runtime do not count the token the prompt gives."""
+    found = counted(rec)
+    return found if found and found[0] < found[1] - 1 else None
 
 
 def over(rec):
-    """(generated tokens, token budget) of a run whose reply went past the budget its record names, else None. LiteRT-LM in the
-    Mac and iPhone app could write on past it until the engine itself got the budget (2026-11-09), and its counters then describe
-    the longer reply. One token more is the whole budget, as one less is (stopped)."""
-    made, budget = (rec.get("metrics") or {}).get("generatedTokenCount"), (rec.get("parameters") or {}).get("maxTokens")
-    return (made, budget) if made and budget and made > budget + 1 else None
+    """counted() of a run whose reply went past its budget, else None. LiteRT-LM could write on past it: in the Mac and iPhone app
+    until the engine itself got the budget (2026-11-09), in its Android program up to v0.19.0. Its counters then describe the
+    longer reply. One token more is the whole budget, as one less is (stopped)."""
+    found = counted(rec)
+    return found if found and found[0] > found[1] + 1 else None
 
 
 def cut_sample(sample):

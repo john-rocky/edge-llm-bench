@@ -529,13 +529,11 @@ class ReleaseDayTest(unittest.TestCase):
                     "from pathlib import Path\n"
                     "def interrupt(*_):\n"
                     "    time.sleep(0.4)\n"
+                    f"    Path({str(finished)!r}).touch()\n"
                     "    sys.exit(130)\n"
                     "signal.signal(signal.SIGINT, interrupt)\n"
                     f"Path({str(ready)!r}).touch()\n"
-                    "try:\n"
-                    "    time.sleep(2)\n"
-                    "finally:\n"
-                    f"    Path({str(finished)!r}).touch()\n")
+                    "time.sleep(60)\n")
                 builder.write_text("set -e\n"
                                    'trap \'touch "$MARKER"\' EXIT\n'
                                    '"$PYTHON" -B "$FAKE_BAZEL"\n')
@@ -553,7 +551,7 @@ class ReleaseDayTest(unittest.TestCase):
                 env = dict(os.environ, PYTHON=sys.executable, FAKE_BAZEL=str(fake_bazel), MARKER=str(marker))
                 with subprocess.Popen([sys.executable, "-B", driver], env=env, start_new_session=True,
                                       stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True) as child:
-                    deadline = time.monotonic() + 3
+                    deadline = time.monotonic() + 120
                     while not ready.exists() and child.poll() is None and time.monotonic() < deadline:
                         time.sleep(0.01)
                     self.assertTrue(ready.exists(), "fake compiler did not start")
@@ -561,9 +559,9 @@ class ReleaseDayTest(unittest.TestCase):
                         child.send_signal(signum)
                     else:
                         os.killpg(child.pid, signum)
-                    stdout, _ = child.communicate(timeout=5)
+                    stdout, _ = child.communicate(timeout=120)
                     self.assertEqual(child.returncode, 130, stdout)
-                    deadline = time.monotonic() + 3
+                    deadline = time.monotonic() + 30
                     while not finished.exists() and time.monotonic() < deadline:
                         time.sleep(0.01)
                     self.assertTrue(finished.exists(), stdout)

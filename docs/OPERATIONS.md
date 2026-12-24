@@ -15,6 +15,7 @@ working-rule slug table); this file is only *how to run the machine*.
 ./bench profile <row> [--beside <version>]  # where its time goes: one HTML page (docs/profiling-subcommand-design.md)
 ./bench page                 # the newest numbers, their history, what changed: .dashboard/history/index.html
 ./bench digest --print       # what changed, in at most five lines; exit 0 = no change is certain, 10 = a number changed (no error)
+./bench where <model> <device> [runtime]    # of one row: its records, when it is measured next, how to measure it now
 ```
 
 `doctor` exists so a run never dies mid-capture on a missing tool, binary, or
@@ -34,13 +35,16 @@ summary and `LEADERBOARD.md` as they are.
 - What `./bench regress` says goes to `.dashboard/regress/<campaign>/` (digest.txt + changes.json), which git
   ignores: the records hold it, and the `digest` command that regress prints says it again at any time.
   `--report` keeps it in `results/regression-reports/<campaign>/` instead. The three reports of August 2026
-  there have an older form and flatten into `results/summary/history.csv`.
+  there have an older form. `results/summary/history.csv` holds their numbers and not their verdicts: the rule
+  behind those is gone.
 
 ## Runbook: an engine shipped a release (worked example: LiteRT-LM v0.16.0)
 
-1. `./bench release-watch` — confirms the drift (v0.15.0 pinned, v0.16.0 out). It follows every runtime that has rows, at the
-   places where its next release appears (GitHub releases, PyPI, Maven); a new engine arm gets its line in `WATCHED`
+1. `./bench release-watch` — confirms the drift (v0.15.0 pinned, v0.16.0 out). It follows every runtime of the text models' tables and
+   lists, at the places where its next release appears (GitHub releases, PyPI, Maven); a new engine arm gets its line in `WATCHED`
    (`scripts/release_watch.py`). For Core AI it also names the commits on main that touch the export of our model files.
+   `python3 scripts/check_again.py` says which lines of `methodology/fastest-forms.tsv` a release, a file or a changed guide of a
+   maker puts back to "check again", and how many nobody has looked at for more than 7 days.
 2. Bump the pin where the arm is acquired:
    - iOS/Mac: `LITERTLM_TAG` in `ios/BenchmarkApp/scripts/bootstrap.sh`, then
      rebuild the app (`bootstrap.sh` + the xcodebuild command in `CLAUDE.md`)

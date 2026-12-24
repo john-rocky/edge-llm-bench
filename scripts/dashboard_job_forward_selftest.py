@@ -59,6 +59,9 @@ def build(where):
     assert rc == 0, out
 
 
+LAST = 900      # seconds: what has not come by then does not come; a busy computer takes minutes for what a quiet one does in seconds
+
+
 def measured(where, name):
     """A sitting's run, a quality report and a verdict NAME, and the files built from all that lies there, as ./bench matrix leaves them."""
     put(where / f"results/raw/{name}/app-path-android/run1.json", json.dumps(dict(RUN, id=name, task=f"chat-{name}")))
@@ -133,7 +136,7 @@ class World:
 
     def fire(self, *args, **env):
         p = self.start(*args, **env)
-        return p.communicate(timeout=120)[0], p.returncode
+        return p.communicate(timeout=LAST)[0], p.returncode
 
     @property
     def head(self):
@@ -174,14 +177,14 @@ def main():
         # the firings that launchd starts in one minute
         tip = w.push("NEWER CODE")
         firings = [w.start() for _ in range(4)]
-        outs = [p.communicate(timeout=120)[0] for p in firings]
+        outs = [p.communicate(timeout=LAST)[0] for p in firings]
         assert w.head == tip and all(o.count("NEWER CODE") == 1 for o in outs), outs
         assert not w.ledger() and not list((w.top / "logs/dashboard-job").glob(".job.lock.entering.*"))
         case("four firings of one minute do not hold each other back")
         for step in (["--evening-send"], ["--once", "--no-retake"]):
             tip = w.push(f"CODE FOR {step[0]}")
             firings = [w.launch("auto", "--only", phone, *step) for phone in ("s26", "pixel8a", "pixel11pro", "iphone18pro")]
-            outs = [p.communicate(timeout=120)[0] for p in firings]
+            outs = [p.communicate(timeout=LAST)[0] for p in firings]
             assert w.head == tip and all(o.count(f"CODE FOR {step[0]}") == 1 for o in outs), outs
             assert not any("stayed behind" in row["reason"] for row in w.ledger()), w.ledger()
         assert sorted((row["device"], row["verdict"]) for row in w.ledger()) == [
@@ -194,7 +197,7 @@ def main():
         slow = subprocess.Popen([sys.executable, str(late), "dashboard-job", *EVENING], cwd=w.top, env=w.env, stdin=subprocess.DEVNULL,
                                 stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
         out, rc = w.fire()
-        slow_out = slow.communicate(timeout=120)[0]
+        slow_out = slow.communicate(timeout=LAST)[0]
         assert w.head == tip and "CODE FOR A SLOW START" in out and "CODE FOR A SLOW START" in slow_out and not any(
             "stayed behind" in row["reason"] for row in w.ledger()), (out, slow_out, w.ledger())
         case("nor when the ./bench of one is there long before its job is")
@@ -203,14 +206,20 @@ def main():
         tip, lines = w.push("CODE BEHIND A LOCK"), len(w.ledger())
         locked = w.top / ".git/refs/remotes/origin/main.lock"
         put(locked, "")
-        waits = w.start()
-        end = time.monotonic() + 60
-        while not (w.top / ".git/FETCH_HEAD").exists() or not (w.top / ".git/FETCH_HEAD").read_text():
-            assert time.monotonic() < end
+        trace = temp / "fetches"
+
+        def gave_up():
+            """A fetch has met the lock and ended with an error."""
+            events = [json.loads(ln) for ln in trace.read_text().split("\n")[:-1]] if trace.exists() else []
+            fetches = {e["sid"] for e in events if e["event"] == "cmd_name" and e["name"] == "fetch"}
+            return any(e["event"] == "exit" and e["code"] and e["sid"] in fetches for e in events)
+        waits = w.start(GIT_TRACE2_EVENT=str(trace))
+        end = time.monotonic() + LAST
+        while not gave_up():
+            assert time.monotonic() < end and waits.poll() is None
             time.sleep(0.05)
-        time.sleep(1)
         locked.unlink()
-        assert "CODE BEHIND A LOCK" in waits.communicate(timeout=120)[0] and w.head == tip and len(w.ledger()) == lines
+        assert "CODE BEHIND A LOCK" in waits.communicate(timeout=LAST)[0] and w.head == tip and len(w.ledger()) == lines
         case("a fetch that met another one is tried again")
         at, tip = w.head, w.push("CODE BEHIND A DEAD LOCK")
         put(locked, "")
@@ -237,7 +246,7 @@ def main():
             waits = w.start()
             time.sleep(12)
             assert waits.poll() is None and w.head == at
-        assert "CODE FOR A TURN" in waits.communicate(timeout=120)[0] and w.head == tip
+        assert "CODE FOR A TURN" in waits.communicate(timeout=LAST)[0] and w.head == tip
         case("a firing waits for its turn while another one is at its beginning")
 
         # nor under a post, which commits in the same checkout
@@ -248,7 +257,7 @@ def main():
         time.sleep(dashboard_job.ENTERING_S + 6)
         assert waits.poll() is None and w.head == at
         lock.close()
-        assert "CODE BESIDE A POST" in waits.communicate(timeout=120)[0] and w.head == tip
+        assert "CODE BESIDE A POST" in waits.communicate(timeout=LAST)[0] and w.head == tip
         case("a firing moves nothing while a post works in the checkout")
 
         # and the firings that wait are no sitting to the post: it brings the checkout to main itself
@@ -263,7 +272,7 @@ def main():
             return True
 
         def there(ready):
-            end = time.monotonic() + 60
+            end = time.monotonic() + LAST
             while not ready():
                 assert time.monotonic() < end
                 time.sleep(0.05)
@@ -282,16 +291,17 @@ def main():
         assert w.head == tip and held == [False] and all(p.poll() is None for p in firings), note
         assert free(".move.lock")          # though what the hook left running lives on
         lock.close()
-        outs = [p.communicate(timeout=120)[0] for p in firings]
+        outs = [p.communicate(timeout=LAST)[0] for p in firings]
         assert all(o.count("CODE THE POST BRINGS") == 1 for o in outs) and len(w.ledger()) == lines and not entries(), outs
         case("four firings that wait for a post do not keep it from bringing the checkout to main, and begin on that")
         # one that is through with its beginning would start its sitting in the middle of somebody's move
         with open(w.top / "logs/dashboard-job/.move.lock", "a") as moving:
             fcntl.flock(moving, fcntl.LOCK_EX)
             waits = w.start()
-            time.sleep(8)
+            there(lambda: len(entries()) == 1)
+            time.sleep(7)
             assert waits.poll() is None and len(entries()) == 1 and not free(entries()[0].name)
-        out = waits.communicate(timeout=120)[0]
+        out = waits.communicate(timeout=LAST)[0]
         assert waits.returncode == 0 and "evening send s26" in out and not entries() and free(".move.lock"), out
         case("a firing leaves its beginning only when nobody is moving the checkout")
         # the entry of a firing that died, whose pid is a sitting's by now
@@ -464,14 +474,14 @@ def main():
             firing = w.launch("auto", "--only", "s26", *args, **env)
             if end:
                 script, pids = str(w.top / "scripts/dashboard_job.py"), []
-                limit = time.monotonic() + 100
+                limit = time.monotonic() + LAST
                 while not pids:
                     assert time.monotonic() < limit and firing.poll() is None
                     time.sleep(0.2)
                     pids = [int(ln.split()[0]) for ln in run("ps", "-Ao", "pid=,args=", cwd=w.top)[1].splitlines() if script in ln and "/bench " not in ln]
                 time.sleep(1)
                 end(pids[0], firing)
-            out, _ = firing.communicate(timeout=120)
+            out, _ = firing.communicate(timeout=LAST)
             rows = w.ledger()[lines:]
             assert len(rows) == 1 and (rows[0]["device"], rows[0]["verdict"], rows[0]["exit"]) == ("s26", "DIED", str(code)), (rows, out)
             at = git(w.top, "rev-parse", "--short=8", "HEAD")
@@ -493,8 +503,8 @@ def main():
         job = w.top / "scripts/dashboard_job.py"
         job.write_text(job.read_text(encoding="utf-8").replace(MARK, MARK + '    time.sleep(float(os.environ.get("TEST_SLEEP", 0)))\n'), encoding="utf-8")
         git(w.top, "commit", "-qam", "Slow")
-        died("--once", words="(signal 9): no error was printed", code=-9, end=lambda pid, _: os.kill(pid, signal.SIGKILL), TEST_SLEEP="60")
-        died("--once", words="(signal 15): no error was printed", code=-15, end=lambda _, firing: os.killpg(firing.pid, signal.SIGTERM), TEST_SLEEP="60")
+        died("--once", words="(signal 9): no error was printed", code=-9, end=lambda pid, _: os.kill(pid, signal.SIGKILL), TEST_SLEEP="600")
+        died("--once", words="(signal 15): no error was printed", code=-15, end=lambda _, firing: os.killpg(firing.pid, signal.SIGTERM), TEST_SLEEP="600")
         git(w.top, "reset", "-q", "--hard", whole)
         case("a firing that does not start, or is killed, gets its line from ./bench: the error, its arguments, the commit")
 
@@ -599,7 +609,7 @@ def main():
                                   env=dict(os.environ, GIT_EDITOR="sleep 300 #"), stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
                                   stderr=subprocess.DEVNULL, start_new_session=True)
         lock, note = w.top / ".git/index.lock", w.top / ".git/bench-fast-forward.json"
-        end = time.monotonic() + 60
+        end = time.monotonic() + LAST
         while not lock.exists():
             assert time.monotonic() < end and theirs.poll() is None
             time.sleep(0.05)
@@ -638,10 +648,14 @@ def main():
         git(w.other, "add", "ops/slow.txt", "matrices/new.cells")
         tip = w.push("CODE BEHIND A CUT")
 
+        go = temp / "go"
+
         def cut(everything, until="matrices/new.cells"):
-            git(w.top, "config", "filter.slow.smudge", "sleep 12; cat")
+            """git writes UNTIL into the checkout and stands before the next file until `go` is there."""
+            go.unlink(missing_ok=True)
+            git(w.top, "config", "filter.slow.smudge", f"while [ -e '{w.top / until}' ] && [ ! -e '{go}' ]; do sleep 0.1; done; cat")
             firing = w.start(new_session=True)
-            end = time.monotonic() + 100
+            end = time.monotonic() + LAST
             while not (w.top / until).exists():
                 assert time.monotonic() < end and firing.poll() is None
                 time.sleep(0.05)
@@ -711,7 +725,12 @@ def main():
         tip = w.push("CODE BEHIND A SIGNAL")
         cut(everything=False, until="matrices/newer.cells")
         assert not free(".move.lock") and w.head != tip
-        out, rc = w.fire()
+        firing = w.start()
+        there(entries)
+        time.sleep(3)
+        assert firing.poll() is None and w.head != tip
+        go.touch()
+        out, rc = firing.communicate(timeout=LAST)[0], firing.returncode
         assert rc == 0 and w.head == tip and whole() and "CODE BEHIND A SIGNAL" in out and len(w.ledger()) == lines, out
         case("a signal that ends the firing does not end git, which writes the rest, and the next firing begins after that")
         # a run after a cut has built the summary again

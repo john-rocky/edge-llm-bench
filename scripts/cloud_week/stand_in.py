@@ -62,12 +62,12 @@ def week(scratch, results):
 
 def mark(results):
     """The page and the short text say it themselves: somebody may get one of them without the lines that were printed."""
-    page, text = results / "page/index.html", results / "page/digest.txt"
+    page = results / "page/index.html"
     if page.is_file():
         html = re.sub(r"<title>[^<]*</title>", f"<title>{MADE_UP.capitalize()}</title>", page.read_text(encoding="utf-8"), count=1)
         html, found = re.subn(r"<body[^>]*>", lambda tag: tag[0] + BANNER, html, count=1)
         page.write_text(html if found else BANNER + html, encoding="utf-8")
-    if text.is_file():
+    for text in (*results.glob("page/digest.txt"), *results.glob("raw/*/digest.txt")):      # ./bench digest --run shows the second
         said = re.sub(r" ?https://storage\.cloud\.google\.com/made-up-bucket/\S+", "", text.read_text(encoding="utf-8"))  # leads nowhere
         text.write_text(f"{MADE_UP.capitalize()}: nothing here was measured.\n{said}", encoding="utf-8")
 
@@ -86,13 +86,17 @@ def main():
         os.environ.pop(name, None)
     os.environ.update(NO_PROXY="127.0.0.1", no_proxy="127.0.0.1")
     results = new_folder()
-    (results / "MADE-UP.txt").write_text(f"Everything in this folder is made up by ./bench cloud-week --first --stand-in: {MADE_UP}.\n"
-                                         "Nothing here was measured. Delete the folder when you have seen it.\n")
-    scratch = Path(os.path.realpath(tempfile.mkdtemp(prefix=f"{NAME}-")))
-    print(f"cloud-week: {MADE_UP}: Google's services, the Hub, the phone and the model files are stand-ins on this computer. "
-          "No account, no phone, no network, nothing billed.", flush=True)
-    fake = process = code = None
+    fake = process = code = scratch = None
     try:
+        (results / "MADE-UP.txt").write_text(f"Everything in this folder is made up by ./bench cloud-week --first --stand-in: {MADE_UP}.\n"
+                                             "Nothing here was measured. Delete the folder when you have seen it.\n")
+        scratch = Path(os.path.realpath(tempfile.mkdtemp(prefix=f"{NAME}-")))
+        # What a part of the run makes for itself lies below this folder too: a part that a stop ends at once does not clean up.
+        (scratch / "tmp").mkdir()
+        os.environ["TMPDIR"] = str(scratch / "tmp")
+        tempfile.tempdir = None
+        print(f"cloud-week: {MADE_UP}: Google's services, the Hub, the phone and the model files are stand-ins on this computer. "
+              "No account, no phone, no network, nothing billed.", flush=True)
         fake = week(scratch, results)
         process = fake.start(scratch / settings.FILE, "--first", cwd=os.getcwd(), FAKE_OWN_LIST="1")
         for line in process.stdout:
@@ -110,7 +114,8 @@ def main():
                 time.sleep(0.1)
             fake.server.shutdown()
             fake.server.server_close()
-        shutil.rmtree(scratch, ignore_errors=True)
+        if scratch:
+            shutil.rmtree(scratch, ignore_errors=True)
     if code is None:        # stopped by hand: half a run is of no use to anybody
         shutil.rmtree(results, ignore_errors=True)
         print(f"cloud-week: {MADE_UP}: stopped, and nothing of it is left", flush=True)

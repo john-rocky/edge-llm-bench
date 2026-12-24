@@ -9,7 +9,7 @@
     ./bench track --list                     # the models of the week with their places, those that left it, and the versions
     ./bench track LFM3-1.7B --stop "why"     # it leaves every weekly run; its results stay
     ./bench track LFM3-1.7B --again          # a stopped model comes back
-    ./bench track --own-list on              # in your own clone: your weeks measure your list, not the newest of the bench's main
+    ./bench track --own-list off             # your weeks measure the newest list of the bench's main, not the one of your checkout
 
 For each model: find its repo and the files of every runtime on the Hub, read their bits and the licence
 (scripts/model_list.py add), ask one file per runtime the four questions of scripts/answer_check.py, put the model into
@@ -527,25 +527,25 @@ def week_settings(path: Path) -> dict:
 
 def whose_list(path: Path) -> str:
     """The sentence on what a cloud week and a Mac's week do with the list of this checkout."""
-    if week_settings(path).get(NEWEST) is False:
-        return f"{path} has \"{NEWEST}\": false: a cloud week and a Mac's week started with it measure the list of this checkout."
-    return (f"A cloud week and a Mac's week read the newest list from the main of {MAIN}, also when they start in a clone or a fork of your "
-            "own: there they do not see this change. To have them measure your own list: ./bench track --own-list on")
+    if not week_settings(path).get(NEWEST):
+        return "A cloud week and a Mac's week that start here measure the list of this checkout."
+    return (f"{path} has \"{NEWEST}\": true: a cloud week and a Mac's week started with it read the newest list from the main of {MAIN}, so in a "
+            "clone or a fork of your own they do not see this change. To have them measure your own list: ./bench track --own-list on")
 
 
 def own_list(path: Path, on: bool) -> int:
     """Write or take out the one setting, and leave every other character of the file as it is."""
     given = week_settings(path)
     again = "" if path == Path(SETTINGS) else f" --settings {path}"
-    if (given.get(NEWEST) is False) == on:
+    if bool(given.get(NEWEST)) != on:
         print(f"{path}: nothing to change. {whose_list(path)}")
         return 0
     want = {k: v for k, v in given.items() if k != NEWEST}
     text = path.read_text(encoding="utf-8") if path.exists() else "{}\n"
     text = re.sub(rf'\s*"{NEWEST}"\s*:\s*(true|false)\s*,|,?\s*"{NEWEST}"\s*:\s*(true|false)', "", text, count=1)
-    if on:
-        text = text.replace("{", f'{{\n  "{NEWEST}": false' + ("," if want else "\n"), 1)
-        want[NEWEST] = False
+    if not on:
+        text = text.replace("{", f'{{\n  "{NEWEST}": true' + ("," if want else "\n"), 1)
+        want[NEWEST] = True
     try:
         same = json.loads(text) == want
     except ValueError:
@@ -613,7 +613,7 @@ def main(argv=None) -> int:
     ap.add_argument("--list", action="store_true", help="show the models of the week, those that left it, and the versions")
     ap.add_argument("--stop", metavar="WHY", help="take the model out of every weekly run, for this reason; its results stay")
     ap.add_argument("--again", action="store_true", help="follow a stopped model again")
-    ap.add_argument("--own-list", choices=("on", "off"), help="whether a cloud week and a Mac's week measure the list of this checkout")
+    ap.add_argument("--own-list", choices=("on", "off"), help="whether a cloud week and a Mac's week measure the list of this checkout, as they do without the setting")
     ap.add_argument("--settings", type=Path, default=Path(SETTINGS), help=f"their settings file (default: {SETTINGS} here)")
     a = ap.parse_args(argv)
     others = [f"--{k.replace('_', '-')}" for k in ("place", "licence_read", "no_answers", "fetch", "again") if getattr(a, k)]

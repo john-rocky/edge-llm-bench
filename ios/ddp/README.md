@@ -24,18 +24,18 @@ python3 ios/ddp/published_app.py v0.21.0 --out app.zip \
 - **Several launches on one phone.** Each `--launch` is one start of an app, in this order, also of different runtimes. The
   service installs the first app, copies the job's files into its folder and then installs the app of each launch over the
   one before it. All apps have one bundle id, so the folder stays: a model file is copied once and every launch finds it.
-- **The words of a launch.** An app that knows `YARDSTICK_DDP_ARGS` (`SourcesDDP/DDPLaunch.swift`) takes them from the test
-  manifest. The apps released before it read `Documents/yardstick_args.json` only. For these the archive holds a copy of
-  the app per launch, each with another file name of the same length in it, and the command prints the files (`args_files`)
-  that the job has to push into `Documents/`.
-- **What comes back.** The records of all launches. The console, the exit code and the wait for a cool phone come back for
-  every launch of an app that knows `YARDSTICK_DDP_LAUNCH`, and for the last launch only of an older one. The platform
+- **The words of a launch** are in the test manifest (`YARDSTICK_DDP_ARGS`, `SourcesDDP/DDPLaunch.swift`), and all launches
+  of an engine run one copy of its app. The lab installs only the files that do not look like those of the app before. So a
+  copy of the app for each launch is not safe: the one before can stay and do its work once more. An app that takes no words
+  from the manifest is refused; the release `ios-yardstick-20261219-724fee63` has such apps.
+- **What comes back.** The records, the console, the exit code and the wait for a cool phone of every launch. The platform
   reports one test for the whole job, so the records say which launches ran. llama.cpp's app ends with an abort in its own
   clean-up (`ggml_metal_rsets_free`), after its last run and with all its records written.
 - **Memory.** The phones' own logs give an app 3,376 MB on an iPhone 16 Pro and on an iPhone 18 Pro (2026-12-23). The
   archive of 2026-10-16, signed with the two memory entitlements, got the same.
-- **No order on 1,024 / 256 yet.** LiteRT-LM's benchmark loads a new engine for every run, while llama.cpp and MLX go on
-  with the one they have; so the numbers of this task stand side by side, and no runtime is named as faster.
+- **The same start for all three on 1,024 / 256.** Every app loads its model once and then makes all its runs. LiteRT-LM's
+  app opens a new conversation for each run, and its records say so (`+litert-one-engine`). A row's number comes from the
+  runs after the first, so each of them starts after a full pass.
 
 `./bench cloud-week` runs these archives every week: `scripts/cloud_week/iphone.py`, with the rows of
 `matrices/ddp-iphone-weekly-v1.cells`. All rows with one `turns=` label are one job on one phone.

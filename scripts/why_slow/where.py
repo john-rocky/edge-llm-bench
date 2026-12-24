@@ -126,9 +126,10 @@ def one_line(place, platform):
     return f"echo {shlex.quote(text)} > /tmp/row.cells && ./bench matrix /tmp/row.cells --platform {'iphone' if platform == 'ios' else platform}"
 
 
-def steps(record, stored):
+def steps(record, stored, kept=None):
     """[(words, finished command or "")], what comes after the profile: a new file beside this row's, where the row stands, when it is
-    measured next and how it is measured now."""
+    measured next and how it is measured now. kept: the folder of the run, for its page. The page is kept, so it has nothing that another
+    day or another list of matrices/ would change, and names the command that says the rest for today."""
     runtime, backend, _ = rows_mod.arm(record["runtime"])
     processor = (backend or ("gpu" if record["device"].get("systemName") == "macOS" else "cpu")).upper()
     processor = {"XNNPACK": "CPU", "VULKAN": "GPU", "WEBGPU": "GPU", "QNN": "NPU"}.get(processor, processor)
@@ -144,9 +145,15 @@ def steps(record, stored):
                       compare_again(plan, runtime)]
     if stored.get("campaign"):
         out.append((f"This row on the page of ./bench page: {rows_mod.device_name(rows_mod.table_device(record))}, {processor}, "
-                    f"{rows_mod.logical_model(record['model']['id'])}, {record['task']}. Last measured {last}.", ""))
+                    f"{rows_mod.logical_model(record['model']['id'])}, {record['task']}. "
+                    + (f"Its number here was measured on {stored['date']}." if kept else f"Last measured {last}."), ""))
     else:
         out.append(("This run is in no table of this repository.", ""))
+    if kept:
+        folder = rows_mod.shown(kept)
+        folder = "path/to/the/folder/of/this/page" if os.path.isabs(folder) else folder       # a page names no folder of its maker's computer
+        return out + [("Whether the schedule measures it again, by which day, and how to measure it now: the last line of this command says it for today:",
+                       f"./bench profile --page {shlex.quote(folder)}")]
     lists, hand = scheduled(record, last) if last else [], by_hand(record)
     if lists:
         turns = {}

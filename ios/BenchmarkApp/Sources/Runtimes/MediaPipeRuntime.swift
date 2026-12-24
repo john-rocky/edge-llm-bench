@@ -43,6 +43,27 @@ enum LiteRTPrebuiltAccelerator {
     }
 }
 
+/// Lets the Mac's log say which library does the arithmetic on the CPU.
+///
+/// LiteRT-LM names it, with the operations it takes of each graph ("Replacing 1921 out of 2091 node(s) with delegate
+/// (YNNPackDelegate) ..."), at its most talkative log level only. A release build on a Mac starts at the level above it
+/// (LiteRT `tflite/minimal_logging_default.cc`), one on Android at that level. The engine hands its graphs out while it opens a model,
+/// so the level is lowered for that time only: nothing more than before is printed once a prompt runs.
+/// `scripts/litertlm_cpu_mac.py` reads the lines into the record. The iPhone's app is left as it is: LiteRT-LM never chooses YNNPACK there.
+enum LiteRTGraphLog {
+    static func lower() { set(0) }    // kLiteRtLmLogSeverityVerbose
+    static func restore() { set(2) }  // kLiteRtLmLogSeverityInfo
+
+    /// `litert_lm_set_min_log_level` of the C interface, which the Swift package does not offer. Looked up by name, so that a
+    /// framework without it still runs. Its result (a status since v0.19.0, nothing before) is not read.
+    private static func set(_ level: Int32) {
+        #if os(macOS)
+        guard let symbol = dlsym(UnsafeMutableRawPointer(bitPattern: -2), "litert_lm_set_min_log_level") else { return }  // RTLD_DEFAULT
+        unsafeBitCast(symbol, to: (@convention(c) (Int32) -> Void).self)(level)
+        #endif
+    }
+}
+
 extension BenchmarkInfo {
     /// The prefill turn at `index` (token count, tokens per second), nil when the engine reported
     /// fewer turns. From LiteRT-LM v0.19.0 one message can run more than one prefill turn (the
@@ -261,6 +282,8 @@ public actor MediaPipeRuntime: LLMRuntime {
             // embedded prebuilt dylib (no-op with the released framework, see the type doc).
             LiteRTPrebuiltAccelerator.prepare()
             let engine = Engine(engineConfig: config)
+            if backend == .cpu { LiteRTGraphLog.lower() }
+            defer { if backend == .cpu { LiteRTGraphLog.restore() } }
             let called = SteadyClock.seconds()
             try await engine.initialize()
             engineOpening = EngineOpening(called: called, returned: SteadyClock.seconds())
@@ -393,6 +416,8 @@ public actor MediaPipeRuntime: LLMRuntime {
             maxNumTokens: maxNumTokens,
             cacheDir: cacheDirectory
         ))
+        if backend == .cpu { LiteRTGraphLog.lower() }
+        defer { if backend == .cpu { LiteRTGraphLog.restore() } }
         let called = SteadyClock.seconds()
         try await engine.initializeForBenchmark(prefillTokens: prefillTokens, decodeTokens: decodeTokens)
         nativeOpening = EngineOpening(called: called, returned: SteadyClock.seconds())

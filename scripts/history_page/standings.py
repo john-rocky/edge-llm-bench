@@ -64,7 +64,7 @@ def make_point(sitting, engine, rows, later=False):
         # a heading gives the lengths the programs reported, so a reply counted afterwards stays out of it
         "tokens": sorted({(r["prompt_tokens"], "" if reply_counted([r]) else r["gen_tokens"]) for r in rows}),
         "capped": (a["cpu_capped_counted_n"], a["cpu_capped_counted_max_drop"], a["cpu_capped_counted_static"]),
-        "reply_note": judge.headline_reply(first["platform"], first["task"], a), "clock_early": bool(a["prompt_clock_early_n"]), "vs_prev": dict.fromkeys(METRICS), "rows": rows, "a": a}
+        "reply_note": judge.headline_reply(first["platform"], first["task"], a), "not_again": judge.not_again(rows, a), "clock_early": bool(a["prompt_clock_early_n"]), "vs_prev": dict.fromkeys(METRICS), "rows": rows, "a": a}
     point["all_runs"] = _runs(rows, regime, later)
     point["runs"] = [run for run in point["all_runs"] if run["decode_tps"]]
     point["gpu_mem"] = gpu_memory(point["all_runs"])
@@ -86,6 +86,11 @@ def gpu_inside(row):
     the launch stayed in longest, so it is a part of that total: the peak, as a rule in the load, can be far above it."""
     outside, steady = judge.fnum(row["gpu_mem_not_resident_mb"]), row.get("_gpu_steady_mb")
     return None if outside is None or not steady else min(1, max(0, 1 - outside / steady))
+
+
+def number_notes(p):
+    """What stands beside the reply speed of a newest number: what its replies say of it, and why its row is not measured again."""
+    return [p["reply_note"], p["not_again"]]
 
 
 def later_answers(p):
@@ -243,21 +248,27 @@ def mark_newest(lines, last):
 
 # ---------------------------------------------------------------- the last run
 
+def _began(folder, name):
+    """The day on which a session began, "" where its SESSION.json does not say it."""
+    day = str(folder.sessions.get(name, {}).get("started") or "")[:10]
+    return day if re.fullmatch(r"\d{4}-\d{2}-\d{2}", day) else ""
+
+
 def last_run(folder, lines, run=()):
     """-> (sittings of the last run, its first day, its last day). The last run is the one that began last: all sittings with
     its number in SESSION.json, or every sitting of its week where it has none. The number says nothing about the order: a
     run that a new release started has a name, not the next number. run: the folders that are it, where the caller knows them."""
     if run:
-        days = [r["timestamp"][:10] for r in folder.rows if r["campaign"] in run] or [datetime.date.today().isoformat()]
+        days = ([r["timestamp"][:10] for r in folder.rows if r["campaign"] in run] or [day for name in run if (day := _began(folder, name))]
+                or [datetime.date.today().isoformat()])
         return set(run), min(days), max(days)
     days = {}
     for line in lines:
         for p in line["points"]:
             days[p["sitting"]] = max(days.get(p["sitting"], ""), p["captured"])
-    for name, session in folder.sessions.items():
-        started = str(session.get("started") or "")[:10]
-        if name not in days and re.fullmatch(r"\d{4}-\d{2}-\d{2}", started):
-            days[name] = started
+    for name in folder.sessions:
+        if name not in days and _began(folder, name):
+            days[name] = _began(folder, name)
     if not days:
         return set(), None, None
     newest = max(days, key=lambda n: (str(folder.sessions.get(n, {}).get("started") or days[n]), n))
@@ -556,6 +567,21 @@ def loads_apart(old, new):
         return ""
     more = max(cores)
     return f"other programs kept {more:.1f} processor cores busy beside the {'older' if more == cores[0] else 'newer'} number"
+
+
+SECOND_LOWER = re.compile(r"second-program-clock-(\d+)-percent-lower")
+
+
+def start_texts(point):
+    """What stands beside a number on a phone's CPU whose counted runs began on a lower clock than they should, in sentences."""
+    counted = {run["record"] for run in point["runs"]}
+    flags = [(r.get("run_flags") or "").split(",") for r in point["rows"] if r["_record"] in counted]
+    of = f"{len(flags)} counted run{'s' * (len(flags) != 1)}"
+    late = sum("clock-not-back-at-start" in names for names in flags)
+    lower = [int(found[1]) for names in flags for name in names if (found := SECOND_LOWER.fullmatch(name))]
+    return [*([f"Before {late} of {of} the phone was still too warm for its usual CPU clock when the wait of up to two minutes ended."] if late else []),
+            *([f"One program times the prompt, and a second one right after it the reply: in {len(lower)} of {of} the second began with the "
+               f"CPU clock up to {max(lower)} % lower."] if lower else [])]
 
 
 def cap_text(point):

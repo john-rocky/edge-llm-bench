@@ -27,6 +27,7 @@ import sys
 import tarfile
 import tempfile
 import time
+import types
 import urllib.error
 import urllib.request
 from contextlib import redirect_stdout
@@ -35,7 +36,9 @@ from unittest.mock import patch
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 import engine_bisect as eb  # noqa: E402
-from engine_bisect_lib import builds, judge, launches, report, routes, sources, walk  # noqa: E402
+from engine_bisect_lib import builds, digest_falls, judge, launches, report, routes, sources, walk  # noqa: E402
+from cloud_week import settings as cloud_settings  # noqa: E402
+import run_ddp  # noqa: E402
 
 FAILED, PASSED = [], [0]
 ROW = "android litert-lm test/Model-1B long-context-1024-gen256 backend=cpu file=model.litertlm context-tokens=2048"
@@ -824,7 +827,16 @@ def test_routes(root):
     ddp.project, ddp.bucket = "p-one", "gs://p-one-files"
     with patch.object(ddp.d, "run_session", run_session), patch.object(ddp.d, "ensure_uploaded", lambda *a: uploads.append(1)):
         first = halts(lambda: ddp.sessions("q", engines, judge.turns(["v1", "own-x"], 1), False, 0, out))
+        ddp.max_dollars = 0.01      # what is started is paid for: taking it up costs nothing more
         second = halts(lambda: ddp.sessions("q", engines, judge.turns(["v1", "own-x"], 1), False, 0, out))
+        after = halts(lambda: ddp.sessions("the next one", engines, judge.turns(["v1", "own-x"], 1), False, 0, os.path.join(root, "walk", "sessions", "09")))
+    whole = ddp.worst({"executionTimeout": 6 * 11 + routes.START_S + 600})
+    following = ddp.worst({"executionTimeout": ddp.longest(6, ddp.leg(os.path.join(root, "walk", "sessions", "09")))})  # by the launches of the first
+    check("ddp: a session of which no report tells the minutes counts with the most it can cost, and one that passes the limit is not started",
+          after and after.key == "dollars" and f"{whole:.2f} dollars spent, and the next session can take it to {whole + following:.2f}, past the limit of 0.01 " in after.words
+          and after.words.endswith("The next question is: the next one")
+          and not os.path.exists(os.path.join(root, "walk", "sessions", "09")), str(after and after.words))
+    ddp.max_dollars = routes.MAX_DOLLARS
     check("ddp: a started session is taken up again, never paid for twice", first and not second and started == [None, "projects/p-one/operations/7"]
           and len(uploads) == 1, str(started))
     kept = "".join(open(os.path.join(out, "ddp", f), encoding="utf-8").read() for f in ("request-1.json", "operation-create-1.json"))
@@ -886,11 +898,8 @@ def test_routes(root):
     # the attached phone: adb played by the shell, the phone by a folder
     fake = os.path.join(root, "adb-bin")
     os.makedirs(fake)
-    # slow = the next question for the progress is not answered in time; deaf = the next question what runs neither; silent = the phone answers nothing
     script(os.path.join(fake, "adb"), f"""#!/bin/bash
 cd {root}; shift 2
-[ -e silent ] && exec sleep 60
-case "$*" in *progress.txt*) [ -e slow ] && rm slow && exec sleep 60 ;; *"ps -A"*) [ -e deaf ] && rm deaf && exec sleep 60 ;; esac
 case "$1" in shell) shift; exec sh -c "$*" ;; push) cp "$2" "$3" ;; pull) cp -r "$2" "$3" ;; esac
 """)
     saved = routes.DEVICE_ROOT, routes.DEVICE_OUT, time.sleep, dict(os.environ)
@@ -950,7 +959,19 @@ def test_phone_goes_back(root, adb, sets, order):
     """The attached phone is given back only when nothing of the session runs on it any more."""
     on_phone, silent = os.path.join(root, "phone") + os.sep, os.path.join(root, "silent")
     token, progress, sleep = os.path.join(routes.DEVICE_OUT, "token"), os.path.join(routes.DEVICE_OUT, "progress.txt"), time.sleep
-    adb.row.cool = 2            # the rest after a launch: the time in which nobody sees an engine on the phone
+    answered = subprocess.run
+
+    def ask_phone(argv, **kw):
+        """A question that the phone leaves open is over at once, as after its whole time; every other one gets its answer, however
+        busy this computer is. slow = the next question for the progress is left open; deaf = the next one what runs; silent = all."""
+        if argv[0] == "adb":
+            assert 0 < kw["timeout"] <= 1800, argv
+            for name, what in (("silent", ""), ("slow", "progress.txt"), ("deaf", "ps -A")):
+                if what in argv[-1] and os.path.exists(os.path.join(root, name)):
+                    if name != "silent":
+                        os.remove(os.path.join(root, name))
+                    raise subprocess.TimeoutExpired(argv, kw["timeout"])
+        return answered(argv, **kw)
 
     def working():
         said = subprocess.run(["ps", "-A", "-o", "pid,args"], capture_output=True, text=True).stdout
@@ -962,6 +983,8 @@ def test_phone_goes_back(root, adb, sets, order):
     def session(name, on_sleep=None, keep=False, **patches):
         """-> (what came of it, what ran on the phone when it went back, what was printed)."""
         seen, said = [], io.StringIO()
+        # the rest after a launch: the time in which nobody sees an engine on the phone. Long where the session is ended in it.
+        adb.row.cool = 30 if on_sleep else 2
         FakeJob.holds.clear()
         FakeJob.at_release = staticmethod(lambda: seen.append(working()))
 
@@ -969,13 +992,14 @@ def test_phone_goes_back(root, adb, sets, order):
             if on_sleep and seconds >= 1:       # subprocess sleeps too, for parts of a second, while it waits for adb
                 on_sleep()
             sleep(seconds)
-        with patch.object(time, "sleep", nap), patch.multiple(routes, ANSWER_S=3, **patches), redirect_stdout(said):
+        with patch.object(time, "sleep", nap), patch.object(subprocess, "run", ask_phone), \
+                patch.multiple(routes, **{"START_S": routes.START_S, **patches}), redirect_stdout(said):
             try:
                 got = adb.sessions("q", sets, order, False, 0, os.path.join(root, name))
             except (KeyboardInterrupt, SystemExit, walk.Halt, subprocess.TimeoutExpired) as exc:
                 got = exc
         FakeJob.at_release = staticmethod(lambda: None)
-        for _ in range(50):     # nothing is carried into the next case
+        for _ in range(600):    # nothing is carried into the next case
             for x in working():
                 subprocess.run(["kill", "-9", x.split()[0]], stderr=subprocess.DEVNULL)
             if not working():
@@ -1042,7 +1066,7 @@ def test_phone_goes_back(root, adb, sets, order):
                             stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     script(os.path.join(root, "deaf"), "")      # and the first question whether one runs gets no answer: that is not a no
     got, seen, said = session("adb-orphan")
-    check("adb: the script of a search that was killed is stopped before its files are deleted", whole(got) and left.wait(timeout=5) != 0 and "stopping" in said
+    check("adb: the script of a search that was killed is stopped before its files are deleted", whole(got) and left.wait(timeout=60) != 0 and "stopping" in said
           and not os.path.exists(os.path.join(root, "deaf")), f"{got!r} {said}")
 
     ask = adb.adb
@@ -1059,7 +1083,7 @@ def test_phone_goes_back(root, adb, sets, order):
         with patch.object(adb, "adb", ctrl_c_then):
             got, seen, said = session(f"adb-orphan-{number}")
         check(f"adb: Ctrl-C {when}: it is stopped all the same, then the phone goes back", isinstance(got, KeyboardInterrupt)
-              and seen == [[]] and left.wait(timeout=5) != 0, f"{got!r} {seen} {said}")
+              and seen == [[]] and left.wait(timeout=60) != 0, f"{got!r} {seen} {said}")
 
     # a session of this search waits on the phone, and the cable is loose at the first question of the next start
     def without(word, calls):
@@ -1420,6 +1444,117 @@ def test_command(world, root):
     code, out = run(found, phone=Phone(world, slow))
     check("... beside others: its place is after the new ones and before the open ones", code == 2 and "2. Model 1B, long, decode, Phone X CPU, v1.0.0 -> v1.3.0: "
           "21.0 % slower" in out and "3. Model 1B, long, prefill, Phone X CPU, v1.0.0 -> v1.3.0: 23.0 % lower, not decided yet" in out, f"{code} {out}")
+    changes([fall("prefill_tps", -24.0, cell={"list": "t.cells", "line": 9, "row": ROW + " pair=two-files beside=v1.3.0"})])
+    code, out = run(found, "--dry-run", "--campaign", "k", phone=routes.Nothing("ddp:m1q-36"))
+    check("a row of a pair is searched alone", code == 0 and "file=model.litertlm" in out and "pair=" not in out and "beside=" not in out, out[:400])
+    changes([fall("prefill_tps", -24.0)])
+    asked, kept_cat = [], run_ddp.gcloud
+    with open(found, encoding="utf-8") as fh:
+        there = fh.read()
+
+    def cat(argv, check=True):
+        asked.append(argv)
+        if "gone" in argv[-1]:
+            raise SystemExit("gcloud storage cat: exit 1: not there")
+        return types.SimpleNamespace(stdout=there, returncode=0)
+    run_ddp.gcloud = cat
+    try:
+        code, out = run("gs://a-bucket/page/0007.json:1", "--dry-run", "--campaign", "k", phone=routes.Nothing("ddp:m1q-36"))
+        check("a changes.json in a bucket: read there, the file of that run", code == 0 and "t.cells:9" in out
+              and asked == [["storage", "cat", "gs://a-bucket/page/0007.json"]], f"{code} {asked} {out[-300:]}")
+        code, out = run("gs://a-bucket/page/gone.json:1", "--dry-run", phone=routes.Nothing("ddp:m1q-36"))
+        check("... that cannot be read: one sentence with the reason", code == 2 and "gone.json cannot be read" in out and "not there" in out, f"{code} {out}")
+    finally:
+        run_ddp.gcloud = kept_cat
+    lab_row = FakeRow("/m.litertlm", "/p.txt")
+    lab_row.job["estimate"].update(elapsedSeconds=80, basis="made up")
+    lab = routes.Ddp("m1q-36", case(), lab_row, root)
+    minutes = round((10 * (80 + lab_row.cool + 10) + 300) / 60)
+    price = cloud_settings.price_of({"dollars_per_minute": None}, time.time())
+    worst = (10 * (80 + lab_row.cool + 10) + routes.START_S + 600) / 60 + 3     # its launches and 25 minutes, then the service ends it; 3 for the files
+    first = (f"billed to your Cloud project: a session of two builds takes about {minutes} minutes of the phone, about {minutes * price:.2f} dollars at Google's list price of "
+             f"{price:g} dollars a minute, and never more than {worst * price:.2f}")
+    said = []
+
+    def started(*_a, **_k):
+        said.append("a billed session")
+        raise walk.Halt("route", "stopped by the test")
+    lab.sessions = started
+    code, out = run(found, "--campaign", "money", "--max-sessions", "4", phone=lab)
+    enough = int((20 - worst * price) / (minutes * price)) + 1
+    check("a called change, a cloud phone: the first lines name the price and the limit, before the first session", said == ["a billed session"]
+          and out.splitlines()[0].endswith(f"] {first}") and out.splitlines()[1].partition("] ")[2] == "the search stops before it costs more than 20 dollars "
+          f"(--max-dollars), about {enough} sessions like this one", out[:700])
+    posts, bills = [], {}
+
+    class Billed(routes.Ddp):
+        """The real route up to the service: every session is billed until its time limit and the files are through, the launches are made up."""
+        def sessions(self, *a):
+            self.asked = a
+            return super().sessions(*a)
+
+        def session_of(self, out):
+            return Phone(world, slow).sessions(*self.asked)
+
+    def to_the_limit(s, folder, args, operation=None):
+        seconds = s["jobs"][0]["executionTimeout"] + 180
+        posts.append(folder)
+        bills[folder] = seconds / 60 * price
+        run_ddp.write_json(os.path.join(folder, "ddp", "operation-create-1.json"), {"name": "operations/1"})
+        run_ddp.write_json(os.path.join(folder, "ddp", "session-1.json"), {"sessionReport": {"jobReports": [{"billingReport": {"physicalDeviceDuration": f"{seconds}s"}}]}})
+    kept_ddp = {n: getattr(run_ddp, n) for n in ("run_session", "ensure_uploaded")}
+    run_ddp.run_session, run_ddp.ensure_uploaded = to_the_limit, lambda *a: None
+    kept_files, routes.engine_files = routes.engine_files, lambda arm, bin_dir: ("", {builds.TOOL: "x"})
+    try:
+        for limit, ends in ((20, 5), (40, 5), (500, 0)):
+            before = len(posts)
+            billed_row = FakeRow("/m.litertlm", "/p.txt")
+            billed_row.job["estimate"].update(elapsedSeconds=80, basis="made up")
+            code, out = run(found, "--campaign", "dear", "--max-sessions", "40", "--max-builds", "40", *(("--max-dollars", str(limit)) if limit != 20 else ()),
+                            phone=Billed("m1q-36", case(), billed_row, root, project="p", bucket="gs://b", max_dollars=float(limit)))
+            spent = sum(bills.values())
+            check(f"a search whose sessions all run to their time limit stays under {limit} dollars" + (", and stops with what it has cost" if ends else " and finds the commit"),
+                  code == ends and len(posts) > before and spent <= limit and len(posts) == len(bills)
+                  and (not ends or re.search(rf"stopped: {spent:.2f} dollars spent, and the next session can take it to (\d+\.\d\d), past the limit of {limit} \(--max-dollars\)\. "
+                                    "Nothing more is started\\. A person decides ", out) and not re.search(r"--max-dollars \d", out)
+                       and "BISECT_DONE status=stopped exit=5" in out), f"{code} {spent:.2f} {len(posts)} {out[-500:]}")
+        code, out = run(found, "--campaign", "dear-plan", "--dry-run", phone=Billed("m1q-36", case(), billed_row, root, project="p", bucket="gs://b", max_dollars=5.0))
+        forecast = next((i for i, x in enumerate(out.splitlines()) if "expected: " in x), None)
+        check("a forecast above the limit in dollars: the limit stands beside it, and no higher one", forecast is not None
+              and "that can pass the limit of 5 dollars (--max-dollars)" in out.splitlines()[forecast + 1] and not re.search(r"--max-dollars \d", out), out[-900:])
+    finally:
+        routes.engine_files = kept_files
+        for name, what in kept_ddp.items():
+            setattr(run_ddp, name, what)
+    small = routes.Ddp("m1q-36", case(), lab_row, root, max_dollars=1.0)
+    lines = []
+    report.money(small, argparse.Namespace(turns=2), lines.append)
+    check("a limit below one session: said at the start", lines[1] == "no session starts: the limit of 1 dollars (--max-dollars) is below that", str(lines))
+    with redirect_stdout(io.StringIO()) as said_:
+        code = eb.main(["--good", "a", "--bad", "b", "--cells", "c", "--row", "1", "--verdict", "text:contains=x", "--route", "ddp:m1q-36", "--max-dollars", "5"])
+    check("a search for a changed answer has no limit in dollars: said, not passed over", code == 2 and "--max-sessions" in said_.getvalue(), said_.getvalue())
+    for wrong in ("0", "-3", "nan", "inf", "1e400"):
+        with redirect_stdout(io.StringIO()):
+            code, out = run(found, "--max-dollars", wrong, "--dry-run", phone=routes.Nothing("ddp:m1q-36"))
+        check(f"--max-dollars {wrong}: refused", code == 2 and "--max-dollars" in out, out[:200])
+    lab_row.job["push"] = []
+    code, out = run(found, "--campaign", "money", "--dry-run", phone=lab)
+    check("... and --dry-run shows the same lines", len(said) == 1 and out.splitlines()[0] == first and " dollars)" in out, out[-900:])
+    code, out = run(found, "--campaign", "free", "--max-sessions", "1", phone=Phone(world, slow, files=True))
+    check("a phone that nobody bills: no price", "dollars" not in out and "billed to" not in out, out[:400])
+    ten = [{"label": a} for a in ("v1.0.0", "v1.3.0")]
+    for cool, elapsed, want in ((5, 12, 11), (30, 20, 15), (45, 20, 18), (300, 20, 60)):
+        lab_row.cool, lab_row.job["estimate"]["elapsedSeconds"] = cool, elapsed
+        real = lab.plan(ten, judge.turns(["v1.0.0", "v1.3.0"], 2), False, "t", {a["label"]: ("", {}) for a in ten})
+        check(f"the minutes that the text of a digest names, rests of {cool} s: the ones of the first session", digest_falls.minutes(f"{ROW} cooldown={cool}") == want
+              and abs(real["minutes"] - want) <= 1 and real["launches"] == digest_falls.LAUNCHES, f"{real['minutes']} {digest_falls.minutes(f'{ROW} cooldown={cool}')}")
+    check("a row that names no rest: the walk's own", digest_falls.minutes("android litert-lm m t backend=cpu") == digest_falls.minutes(f"x cooldown={routes.COOL_S}"))
+    check("the phone of a number: its route, none for a phone that no list of phones names", [digest_falls.route_of(d) for d in (
+        "SM-S942U1 (DDP m1q-36)", "SM-S942Q", "X (DDP nobody-1)", "iPhone19,2", "")] == ["ddp:m1q-36", "adb:s26", "", "", ""])
+    home = os.path.expanduser("~")
+    check("a path as a person types it: from the checkout, from the home folder, else whole", [digest_falls.typed(p) for p in (
+        os.path.join(eb.ROOT, "results", "a.json"), os.path.join(os.path.dirname(home), os.path.basename(home), "no such", "a.json"), "/no-such/a.json")]
+        == ["results/a.json", "~/'no such/a.json'", "/no-such/a.json"], str(digest_falls.typed(os.path.join(home, "no such", "a.json"))))
     changes([], [fall("prefill_tps", -24.0)])
     code, out = run(found, "--dry-run", "--campaign", "k", phone=routes.Nothing("ddp:m1q-36"))
     check("--dry-run of an open change: the whole plan, and that it needs a decision or --go", code == 0 and "expected: " in out and "or with --go" in out, f"{code} {out[-400:]}")

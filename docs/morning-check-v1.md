@@ -33,6 +33,10 @@ Below, always in this order:
    why, and what comes next.
 5. **Who moves next**: a person, with the one command to type next; or the next firing, by itself.
 
+After the counts comes one line on the fastest public form of each runtime (`methodology/fastest-forms.tsv`,
+`scripts/check_fastest_forms.py`): how many numbers are not in it, and what is red. On Mondays the whole list stands there, each
+line with the trial that decides it.
+
 A line for a person ends with `Type:` and one whole command, its folder included, to be copied as it is. Where the part that
 stopped names no such command, the line says `no command: look at <file>`. `Then:` says what follows on it.
 

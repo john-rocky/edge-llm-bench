@@ -78,7 +78,8 @@ def optional(name):
         return None
 
 
-gap_fill, held_rows, release_road, switches, plist_maker = (optional(n) for n in ("gap_fill", "held_rows", "release_road", "switches", "dashboard_plists"))
+gap_fill, held_rows, release_road, switches, plist_maker, check_fastest_forms = (
+    optional(n) for n in ("gap_fill", "held_rows", "release_road", "switches", "dashboard_plists", "check_fastest_forms"))
 
 MORNING = os.path.join(job.LOG_DIR, "morning")
 UNREAD = {}         # what the check wanted to read and could not, and why: {file, or the name of the source: words}. One finding each
@@ -2933,7 +2934,10 @@ def render(facts, calls, state, now, untold=""):
                 + [f"by itself: {x}" for x in facts["next"]], "Nobody.")
     out += ["", "| device | this week | |", "|---|---|---|"]
     out += [f"| {k} | {v} | {w.replace('|', '/')} |" for k, v, w in sorted(facts["verdicts"], key=lambda x: order.get(x[1], 9))]
-    return "\n".join(out + part("Counts", [f"{k}: {v}" for k, v in facts["counts"]], "")) + "\n"
+    out += part("Counts", [f"{k}: {v}" for k, v in facts["counts"]], "")
+    if facts.get("forms"):
+        out += part("The fastest public form of each runtime", facts["forms"], "")
+    return "\n".join(out) + "\n"
 
 
 def told_before():
@@ -3020,6 +3024,8 @@ def main(argv=None):
             facts["stopped"].insert(0, f"this check itself was slow: {time.monotonic() - t0:.0f} s; after {SLOW_S} s it was at {slow[0]} (over {BUDGET_S} s there is no sheet)")
         if before and now - before > datetime.timedelta(hours=MISSED_H):
             facts["stopped"].insert(0, f"this check itself made no report between {before:%m-%d %H:%M} and now; this one covers the time since")
+        if check_fastest_forms:
+            facts["forms"] = check_fastest_forms.report(ROOT, whole=now.weekday() == 0)     # the list once a week, on Monday
         calls, state = to_call(facts["findings"], told_before(), now)
         text = render(facts, calls, state, now)
         if args.print_only:

@@ -186,6 +186,26 @@ def comparison_campaign_of(f, cache):
     return campaign
 
 
+def session_rejected_of(f, cache):
+    """Why the runs of the session that record file f belongs to do not count: the reason in its SESSION.json where that says
+    "admitted": false, else None. cache: device_row's `screens`, so each folder is read once."""
+    directory = os.path.dirname(os.path.abspath(f))
+    key = ("SESSION.json", directory)
+    if key not in cache:
+        path = os.path.join(directory, "SESSION.json")
+        if os.path.isfile(path):
+            try:
+                with open(path, encoding="utf-8") as fh:
+                    session = json.load(fh)
+                cache[key] = None if session.get("admitted", True) else " ".join(
+                    str(session.get("reason") or session.get("verdict") or "no reason given").split())
+            except (OSError, ValueError, AttributeError):
+                cache[key] = None
+        else:
+            cache[key] = None if os.path.dirname(directory) in (directory, ROOT) else session_rejected_of(directory, cache)
+    return cache[key]
+
+
 def text_screen_of(f, cache, raw_dirs=None):
     """The text_screen.json of the campaign dir a record file lies in, or None (a flat file, no
     sidecar, one that does not parse or names another schema); read once per dir."""
@@ -475,7 +495,7 @@ DEVICE_FIELDS = [
     "first_step_ms", "first_step_warm_ms", "first_step_max_ms", "ttft_left_out", "counted_pass", "launch_pass", "launch_index",
     "pass_state", "ttft_clock", "beside_cores", "cpu_mask", "cpu_threads",
     "gpu_mem_counter", "gpu_mem_peak_mb", "gpu_mem_not_resident_mb", "cpu_library", "prompt_tokens_from", "gen_tokens_from",
-    "start_to_first_word_ms", "source_record",
+    "start_to_first_word_ms", "session_rejected", "source_record",
 ]
 
 
@@ -688,7 +708,7 @@ def first_step_of(f, d):
         # a launch with one record holds the warm-up and the measured iteration, and the record is the last one's
         at = (d.get("conditions") or {}).get("iterationIndex") or len(steps)
         if not 0 < at <= len(steps):
-            return m.get("firstStepMS"), None, None
+            return m.get("firstStepMS"), None, m.get("firstStepAtMostMS")
         return steps[at - 1], steps[max(at, 2) - 1] if len(steps) > 1 else None, None
     if m.get("firstStepAtMostMS"):
         return None, None, m["firstStepAtMostMS"]
@@ -971,6 +991,9 @@ def device_row(f, d, screens, campaign=None, raw_dirs=None):
         "gen_tokens_from": reply_from,
         # from the start of the engine's program to the first word of its first pass, by the wall clock
         "start_to_first_word_ms": m.get("startToFirstWordMS"),
+        # why the whole session does not count (SESSION.json "admitted": false), empty where it does: a clone without the raw
+        # records has no other word on it
+        "session_rejected": session_rejected_of(f, screens),
     }
 
 
@@ -1043,10 +1066,14 @@ def build_device(raw_dirs=None, out_dir=None):
     return path, len(rows)
 
 
+# The word of history.csv in place of those in the reports. The rule that gave them no longer exists, and today's (./bench digest) compares a
+# version only with runs made before it, of which results/raw holds none for these pairs.
+NOT_DECIDED = "not decided by today's rule"
+
+
 def build_history(out_dir=None):
-    """Flatten results/regression-reports/*/verdicts.json into history.csv —
-    the per-cell verdict series behind release-over-release tracking. The
-    committed verdicts.json files are the canon; this is derived."""
+    """Flatten results/regression-reports/*/verdicts.json into history.csv: both numbers of each pair of versions and the difference between
+    them. The committed verdicts.json files are the canon; this is derived. Their verdicts are not repeated here (NOT_DECIDED)."""
     target_out = OUT if out_dir is None else out_dir
     os.makedirs(target_out, exist_ok=True)
     rows = []
@@ -1060,7 +1087,7 @@ def build_history(out_dir=None):
         for v in d.get("verdicts", []):
             anchor = v.get("anchor") or {}
             rows.append({
-                "report": report, "mode": v.get("mode"), "verdict": v.get("verdict"),
+                "report": report, "mode": v.get("mode"), "verdict": NOT_DECIDED,
                 "cell": v.get("cell"), "metric": v.get("metric"),
                 "base_median": v.get("base_median"), "cand_median": v.get("cand_median"),
                 "raw_delta_pct": v.get("raw_delta_pct"),
@@ -1109,8 +1136,9 @@ def main(argv=None):
             f"time with `python3 scripts/build_summary.py`.\n\n"
             f"- `quality.csv` — {qn} GSM8K report rows (all historical schema variants normalized)\n"
             f"- `device-runs.csv` — {dn} per-run device records (speed / memory / energy cells)\n"
-            f"- `history.csv` — {hn} regression verdicts flattened from "
-            "`results/regression-reports/*/verdicts.json`\n\n"
+            f"- `history.csv` — {hn} pairs of numbers of an older and a newer version, flattened from\n"
+            "  `results/regression-reports/*/verdicts.json`. No verdict: the rule that gave them is gone, and today's\n"
+            "  compares a version only with runs made before it, of which `results/raw` holds none for these pairs\n\n"
             + table +
             "Engine version is absent from pre-v1 rows (see the gap audit). Builds from\n"
             "2026-08-13 onward stamp `engineVersion`/`engineArtifact` into every device row\n"
@@ -1197,7 +1225,7 @@ def main(argv=None):
             "`reply-repeats-itself`, `reply-off-task` and `reply-not-an-answer` (a person read it): the run counts, every table says\n"
             "so beside its number, and no order is\n"
             "read from it. `reply-stopped-58-of-256`: the reply ended before its token budget; the same holds for its decode\n"
-            "speed, and for that of `reply-over-492-of-128`, a reply past the `maxTokens` of its record. `reply-in-chinese` and `reply-in-portuguese`: a coherent reply to an English question, said beside the number, which\n"
+            "speed, and for that of `reply-over-492-of-128`, a reply past its token budget. `reply-in-chinese` and `reply-in-portuguese`: a coherent reply to an English question, said beside the number, which\n"
             "keeps its order. `reply-not-kept-whole`: the record keeps only the beginning of the reply (the first 200 characters, most\n"
             "often), so nobody can check it.\n\n"
             "`bench_pass` / `prefill_tps_mean` / `decode_tps_mean` (after `run_flags`, 2026-12-23) are filled on\n"
@@ -1212,6 +1240,9 @@ def main(argv=None):
             "Android runner writes it, the Mac's for some engines. Files replaced under the same name are told apart by it.\n"
             "`model_disk_mb` (2026-12-23) is the size of the model file in megabytes where the record has it (`model.onDiskSizeMB`), often\n"
             "rounded. An order reads it for a file that `models/artifact-bytes.json` does not name: one of 12 GB or more heats the machine.\n\n"
+            "`session_rejected` (2026-12-23) is why the whole session of a run does not count: the reason in its SESSION.json where that says\n"
+            "`\"admitted\": false`, empty for every session that counts. A clone without\n"
+            "`results/raw` knows it only from here.\n\n"
             "`counted_pass` and `launch_pass` (2026-12-23) are filled on a text launch that does its task several times: the\n"
             "launch's last pass, and the pass of this row. The first pass is the cold number. Of four or five passes the launch's\n"
             "number is the middle one of passes 2 to 4, for the prompt speed, the reply speed and the first token each; every other\n"

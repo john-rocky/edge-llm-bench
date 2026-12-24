@@ -59,6 +59,12 @@ jobs:
       - name: model list selftest (no network, no model)
         if: ${{ !cancelled() }}
         run: python scripts/model_list_selftest.py
+      - name: a new model file gets its answer check and its rows without a person (a made-up Hub answer, no network)
+        if: ${{ !cancelled() }}
+        run: python scripts/test_newest_files.py
+      - name: the public files that no list takes, each with its reason (made-up Hub; no network)
+        if: ${{ !cancelled() }}
+        run: python scripts/test_left_out.py
       - name: no list of a phone holds a model file above the largest one that phone loads
         if: ${{ !cancelled() }}
         run: python scripts/test_phone_limits.py
@@ -173,7 +179,10 @@ jobs:
       - name: no stored Windows row changes its number without a new record
         if: ${{ !cancelled() }}
         run: python scripts/test_windows_rows_stay.py
-      - name: a number whose runtime has a faster public form says so on every page, until it ran in that form
+      - name: a cell without a number has the same reason on every page, in plain words
+        if: ${{ !cancelled() }}
+        run: python scripts/test_empty_cells.py
+      - name: a number whose runtime has a faster public form says so on every page and in bench compare, until it ran in that form
         if: ${{ !cancelled() }}
         run: python scripts/test_faster_form.py
       - name: two numbers get one answer in the leaderboard, on the dashboard, on bench page and in the report of bench compare (the newest stored records)
@@ -206,6 +215,9 @@ jobs:
       - name: comparison with another set of numbers (sets of runs of this repository against each other, small files made by the test; no network)
         if: ${{ !cancelled() }}
         run: python scripts/test_check_against.py
+      - name: "the fastest public form of each runtime: every runtime of the lists has a line, no new record runs an older or slower form without a reason"
+        if: ${{ !cancelled() }}
+        run: python scripts/test_fastest_forms.py
       - name: a first look at a new release on lab phones, from the day it is out to its second set of runs (stand-ins for the lab and the bucket; no account, no network)
         if: ${{ !cancelled() }}
         run: python scripts/cloud_week/test_first_look.py
@@ -439,9 +451,15 @@ jobs:
         with:
           python-version: "3.11"
       # the tests of .github/tests.tsv, written by scripts/every_test_runs.py --write
+      - name: rows in turns on a lab's phone (stand-in phone tools; no device, no network)
+        if: ${{ !cancelled() }}
+        run: python android/ddp/test_turns.py
       - name: bench setup, the choice of the Mac program and the clone without raw records (stand-in archives, program and adb; no network)
         if: ${{ !cancelled() }}
         run: python scripts/test_bench_setup.py
+      - name: where a row stands and when it is measured next (a made-up schedule, lists and records; no device, no network)
+        if: ${{ !cancelled() }}
+        run: python scripts/test_where.py
       - name: bench compare from the choice of files to the report (stand-in engines)
         if: ${{ !cancelled() }}
         run: python scripts/test_compare.py
@@ -457,6 +475,9 @@ jobs:
       - name: the engines' own programs on Linux (stand-ins)
         if: ${{ !cancelled() }}
         run: python scripts/test_linux_cpu.py
+      - name: setup and compare on a Windows PC (stand-in archives, engines and reads of the PC; no network)
+        if: ${{ !cancelled() }}
+        run: python scripts/test_windows_pc.py
       - name: "the Windows matrix: plan, command lines and records (no PC)"
         if: ${{ !cancelled() }}
         run: python scripts/run_windows_matrix_selftest.py
@@ -588,6 +609,9 @@ jobs:
       - name: which runtimes have a newer release, and where it is looked for (made-up answers; no network)
         if: ${{ !cancelled() }}
         run: python scripts/test_release_watch.py
+      - name: which lines of the table of fastest forms have to be checked again (made-up releases and pages; no network)
+        if: ${{ !cancelled() }}
+        run: python scripts/test_check_again.py
       - name: how a firing of the weekly job begins, on the newest main (its own small checkout and origin; no phone, no network)
         if: ${{ !cancelled() }}
         run: python scripts/dashboard_job_forward_selftest.py

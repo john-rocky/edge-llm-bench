@@ -553,7 +553,11 @@ def validate_file(path, catalog=None, require_anchor=False, schedule_path=DEFAUL
                         errors.append(f"{where}: beside={opts['beside']} is not an mlx-lm release in "
                                       f"ops/beside-pins.json (registered: {', '.join(sorted(registered)) or 'none'})")
             elif "revision" in opts:
-                errors.append(f"{where}: revision= is for onnxruntime-genai, mlx-lm or Mac LiteRT-LM NPU cells only")
+                if plat != "android" or rt not in ("litert-lm", "llama.cpp"):
+                    errors.append(f"{where}: revision= is for onnxruntime-genai, mlx-lm, Mac LiteRT-LM NPU and Android LiteRT-LM "
+                                  "or llama.cpp cells only")
+                elif not opts.get("file") or not HF_REVISION.match(opts["revision"]):
+                    errors.append(f"{where}: revision= on Android needs file= and a 40-hex HF commit")
             if rt == "core-ai":
                 # The stock arm (docs/coreai-arm-v1.md): Apple's own exports on the stock path stamp
                 # core-ai-ane (CoreAIRuntime.recordRuntimeLabel), so backend=ane names the arm and

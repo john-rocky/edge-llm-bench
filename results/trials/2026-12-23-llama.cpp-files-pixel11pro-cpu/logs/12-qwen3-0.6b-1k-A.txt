@@ -1,0 +1,97 @@
+$ cd /data/local/tmp/llmbench
+$ grep Cpus_allowed_list /proc/self/status; LD_LIBRARY_PATH=. ./llama-cli -m /data/local/tmp/llmbench/trial/Qwen3-0.6B-Q4_0.gguf -t 4 -c 2048 -f /data/local/tmp/llmbench/prompts/long-context-1024-gen256.txt -n 256 --temp 0 --top-p 1 -st
+
+TEMP 343
+CEIL 1798032403.625064 2649000 3379000 4109000
+CEIL 1798032404.178595 2649000 3379000 4109000
+CEIL 1798032404.706291 2649000 3379000 4109000
+CEIL 1798032405.215808 2649000 3379000 4109000
+CEIL 1798032405.723110 2649000 3379000 4109000
+CEIL 1798032406.228970 2649000 3379000 4109000
+CEIL 1798032406.735055 2649000 3379000 4109000
+CEIL 1798032407.269394 2649000 3379000 4109000
+CEIL 1798032407.799153 2649000 3379000 4109000
+CEIL 1798032408.331234 2649000 3379000 4109000
+CEIL 1798032408.859887 2649000 3379000 4109000
+CEIL 1798032409.388973 2649000 3379000 4109000
+CEIL 1798032409.917503 2649000 3379000 4109000
+CEIL 1798032410.445815 2649000 3379000 4109000
+CEIL 1798032410.976961 2649000 3379000 4109000
+CEIL 1798032411.506716 2649000 3379000 4109000
+CEIL 1798032412.036550 2649000 3379000 4109000
+CEIL 1798032412.564917 2649000 3379000 4109000
+CEIL 1798032413.093499 2649000 3379000 4109000
+CEIL 1798032413.622263 2649000 3379000 4109000
+CEIL 1798032414.153729 2649000 3379000 4109000
+CEIL 1798032414.682043 2649000 3379000 4109000
+CEIL 1798032415.213124 2649000 3379000 4109000
+CEIL 1798032415.720528 2649000 3379000 4109000
+CEIL 1798032416.226828 2649000 3379000 4109000
+CEIL 1798032416.754421 2649000 3379000 4109000
+CEIL 1798032417.284520 2649000 3379000 4109000
+CEIL 1798032417.813187 2649000 3379000 4109000
+CEIL 1798032418.343069 2649000 3379000 4109000
+CEIL 1798032418.878529 2649000 3379000 4109000
+CEIL 1798032419.409228 2649000 3379000 4109000
+CEIL 1798032419.940258 2649000 3379000 4109000
+CEIL 1798032420.474600 2649000 3379000 4109000
+CEIL 1798032421.003891 2649000 3379000 4109000
+CEIL 1798032421.532202 2649000 3379000 4109000
+CEIL 1798032422.061946 2649000 3379000 4109000
+CEIL 1798032422.590543 2649000 3379000 4109000
+CEIL 1798032423.101686 2649000 3379000 4109000
+CEIL 1798032423.637144 2649000 3379000 4109000
+CEIL 1798032424.171594 2649000 3379000 4109000
+CEIL 1798032424.704849 2649000 3379000 4109000
+CEIL 1798032425.242994 2649000 3379000 4109000
+CEIL 1798032425.773438 2649000 3379000 4109000
+CEIL 1798032426.301992 2649000 3379000 4109000
+CEIL 1798032426.833670 2649000 3379000 4109000
+CEIL 1798032427.363349 2649000 3379000 4109000
+CEIL 1798032427.888674 2649000 3379000 4109000
+CEIL 1798032428.423348 2649000 3379000 4109000
+EXIT 0
+===OUT===
+Cpus_allowed_list:	0-6
+
+
+Loading model... |-\|/-\|/-\ 
+
+▄▄ ▄▄
+██ ██
+██ ██  ▀▀█▄ ███▄███▄  ▀▀█▄    ▄████ ████▄ ████▄
+██ ██ ▄█▀██ ██ ██ ██ ▄█▀██    ██    ██ ██ ██ ██
+██ ██ ▀█▄██ ██ ██ ██ ▀█▄██ ██ ▀████ ████▀ ████▀
+                                    ██    ██
+                                    ▀▀    ▀▀
+
+build      : b13368-7b923e60a
+model      : /data/local/tmp/llmbench/trial/Qwen3-0.6B-Q4_0.gguf
+ftype      : Q4_0
+modalities : text
+
+available commands:
+  /exit or Ctrl+C     stop or exit
+  /regen              regenerate the last response
+  /clear              clear the chat history
+  /read <file>        add a text file
+  /glob <pattern>     add text files using globbing pattern
+
+
+
+> [0] Lorem ipsum dolor sit amet, consectetur adipiscing elit. Phasellus bibendum velit non augue ultricies, a vestibulum ipsum porttitor. Sed at nulla a justo viverra dictum. Vivamus blandit velit at lectus pulvinar pellentesque. Mauris dictum massa ut nisi tristique consequat.
+[1] Lorem ipsum dolor sit amet, consectetur adipiscing elit. Phasellus bibendum velit non augue ultricies, a vestibulum ipsum porttitor. Sed at nulla a justo viverra dictum. Vivamus blandit velit at lectus pulvinar pellent ... (truncated)
+
+[Start thinking]
+
+Okay, so the user provided a list of 17 numbered blocks that are all filler text and don't have any information. They want me to list 25 distinct things that on-device AI can do that a cloud model can't, numbered and each with two full sentences of explanation. And I have to not stop early.
+
+First, I need to make sure I understand what on-device AI does. On-device AI refers to AI models that run locally on a device, not on a cloud. So, the key here is to think of different applications that on-device AI can handle that a cloud model can't. The challenge is to come up with 25 distinct things, each with two sentences, and not stop until all are listed.
+
+Let me start by brainstorming possible on-device AI applications. For example, image recognition on a phone. That's a classic one. On-device AI can process images locally, so maybe that's one. Then, maybe natural language processing (NLP) on a phone. That's another. Then, maybe video processing. That's another. Then, maybe voice recognition. That's another. Then, maybe data analysis on a phone. That's another. Then, maybe augmented reality (AR) on a phone
+
+[ Prompt: 79.1 t/s | Generation: 39.1 t/s ]
+
+
+Exiting...
+

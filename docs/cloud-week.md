@@ -33,7 +33,7 @@ export BENCH_CLOUD_PROJECT=<Cloud project> BENCH_CLOUD_BUCKET=<bucket>
 ./bench cloud-week --first
 ```
 
-This measures one model, Qwen3.5 0.8B, on one Galaxy S26: about 10 phone minutes and 0.81 dollars, 1.83 dollars at most. The clone takes about 65 MB of disk space; the raw records of our own measurements, about 1 GB, stay out. The dry run downloads the engine programs, 0.8 GB unpacked. The first run sends them and 1.6 GB of model files through your computer into the bucket. On a slow line that takes longer than the measurement. Later runs find them there.
+This measures one model, Qwen3.5 0.8B, on one Galaxy S26: about 10 phone minutes and 0.81 dollars, 2.24 dollars at most. The clone takes about 65 MB of disk space; the raw records of our own measurements, about 1 GB, stay out. The dry run downloads the engine programs, 0.8 GB unpacked. The first run sends them and 1.6 GB of model files through your computer into the bucket. On a slow line that takes longer than the measurement. Later runs find them there.
 
 For an iPhone, add `--device iphone16pro-18-3`: Qwen3 1.7B in LiteRT-LM, llama.cpp and MLX (Swift package) on an iPhone 16 Pro, about 14 phone minutes and 1.18 dollars, 2.41 dollars at most, with 3.0 GB of model files.
 
@@ -75,7 +75,7 @@ In a public repository GitHub switches a schedule off after 60 days without acti
 
 **If your company does not allow a workflow of another owner,** copy [cloud-week.yml](../.github/workflows/cloud-week.yml) too and call the copy; the lines for it are in weekly-phones.yml. The copy still uses two actions, one of GitHub and one of Google.
 
-**A daily run beside the weekly one** needs a second settings file with its own `name`. The name keeps runs, money and page apart: the limits of both files add up. Take [cloud-daily.json](examples/cloud-daily.json): the measurements of the first result, each day, about 6 dollars a week and 8 at most. From April 2027, at 0.20 dollars a minute, that is 14 and 17 dollars a week: set `dollars_per_week` to 17 then. Both runs belong in the one file weekly-phones.yml, because the sign-in lets only that file in; the lines for it are there. To stop a daily run, add `--settings cloud-daily.json` to `./bench cloud-week --stop`.
+**A daily run beside the weekly one** needs a second settings file with its own `name`. The name keeps runs, money and page apart: the limits of both files add up. Take [cloud-daily.json](examples/cloud-daily.json): the measurements of the first result, each day, about 6 dollars a week and 8 at most. On warm phones the waits can use the limit up before the seven days are over; the days that are left then measure nothing and end with exit code 3. From April 2027, at 0.20 dollars a minute, that is 14 and 18 dollars a week: set `dollars_per_week` to 18 then. Both runs belong in the one file weekly-phones.yml, because the sign-in lets only that file in; the lines for it are there. To stop a daily run, add `--settings cloud-daily.json` to `./bench cloud-week --stop`.
 
 **Without GitHub,** let any scheduler start the command once a day. As a line of a crontab:
 
@@ -93,17 +93,19 @@ On the three phones your first week costs what every week costs, about 32 dollar
 
 | | Phone minutes | Dollars |
 |---|---|---|
-| A week on a Galaxy S26, an iPhone 16 Pro and a Pixel 9 | 380 | 31.55 |
+| A week on a Galaxy S26, an iPhone 16 Pro and a Pixel 9 | 381 | 31.61 |
 | The iPhone alone | 103 | 8.54 |
-| The three phones, with a new LiteRT-LM release beside the old one | 624 | 51.83 |
+| The three phones, with a new LiteRT-LM release beside the old one | 624 | 51.82 |
 | The iPhone alone, with it | 144 | 11.94 |
-| The three phones, with ExecuTorch too (`"executorch": true`) | 391 | 32.49 |
+| The three phones, with ExecuTorch too (`"executorch": true`) | 392 | 32.54 |
 
 These are the estimates of `./bench cloud-week --dry-run`, at 0.083 dollars a minute. That is Google's price during the public preview. [From April 2027 Google names 0.20](https://cloud.google.com/products/developer-device-platform), and from 1 April on the command counts with that. The limit stays and pays for fewer models: for the same rows, `dollars_per_week` has to be about 84 then, and about 133 in a week with a new release. The text of `tell` says so once in March and once in April.
 
 Two of the five models, Qwen3.5 0.8B and LFM3 1.7B, have a second job. It runs on the first Android phone alone, with a smaller published file for each runtime, between 4 and 8 bits. The files differ in their bits, so these numbers say how fast each runtime is with its own file, not which runtime is faster. For LFM3 1.7B it also compares two LiteRT-LM files on the GPU, an older and a newer one, in turns.
 
 In a week with a new version, each row that both versions run on an Android phone's CPU starts once more than usual, in both versions: a phone sometimes lowers its CPU clock between two starts, and such a pair does not count.
+
+The lab holds the CPU clock of the Galaxy S26 below its maximum, and a run on the CPU can lower it further for a minute or two. So each run on its CPU first waits until the clock is back, for two minutes at most. On cool phones this takes no time. On warm ones it can add up to 58 minutes and 4.78 dollars to a week, more in a week with a new release: `--dry-run` says how much. The limit counts these minutes too, so in a week on warm phones the last jobs of the list can fall out: `--dry-run` names them, and the run itself then ends with exit code 3.
 
 `dollars_per_week` is the limit: 35 dollars, and 55 in a week with a new release. A new release is measured beside the old one for two weeks, because a fall that the first week cannot decide is decided in the second. Each of these weeks costs about 20 dollars more on the three phones. Then the new release runs alone, and a week costs what it did before. On a computer without the results of these weeks, `--dry-run` shows a week with both. A job is sent only if the most it can cost still fits. If the money is short, the second jobs are left out first, then new versions, then models, each from the end of the list. [A build of your own](#settings) is never left out while its model is measured. `--dry-run` names what is left out. This order follows the estimates: when the phones are slower than estimated, the last model can be left out although a new version was measured before it. The limit binds this program only; nothing in Google Cloud stops the bill.
 
@@ -123,9 +125,13 @@ In a cloud week, ExecuTorch has not run yet with Qwen3 1.7B, nor on any phone bu
 
 ## Whose code runs with your sign-in
 
-The workflow runs the code of this repository at the commit whose sha you wrote. A later change here does not reach you until you write another sha. The last line of each run says how old your version is.
+The workflow runs the code of this repository at the commit whose sha you wrote. The list of models is that commit's too, and so is the cost limit if your settings name none. A later change here does not reach you until you write another sha. The last line of each run says how old your version is.
 
-Each run reads two things from the newest state of this repository: the list of models, and the index of the engine programs we publish, with the size and sha256 of every file. GitHub can still hand out the older index up to five minutes after a change, so a week that begins in these minutes does not measure a release that has just come out. The programs run on the phone, not on the machine that holds your sign-in. `"new_models": false` and `"new_releases": false` turn this off. Set the first one when you [put a model into the list](model-list.md) of your own clone: without it the public list counts, and a line of the run says so. If your version cannot read the newest list or index, or they cannot be fetched, a run goes by those of its own version. It says so every time, in the last line and through `tell`, and its exit code is 1.
+Each run reads one thing from the newest state of this repository: the index of the engine programs we publish, with the size and sha256 of every file. This is how it finds a new release. GitHub can still hand out the older index up to five minutes after a change, so a week that begins in these minutes does not measure a release that has just come out. The programs run on the phone, not on the machine that holds your sign-in. A week with a new release may cost more, up to the second amount of `dollars_per_week`, unless your settings name one number for both. `"new_releases": false` turns this off.
+
+With `"new_models": true` a run also takes the newest list of models from here, so a model that we add is measured without another sha. Your limit stays the one of your settings or of your commit: when the list has grown, the last jobs of a week may no longer fit, and the run ends with exit code 3. Do not set it when you [put a model into the list](model-list.md) of your own clone: the public list then counts, and a line of the run says so.
+
+If your version cannot read the newest index or list, or it cannot be fetched, a run goes by the one of its own version. It says so every time, in the last line and through `tell`, and its exit code is 1.
 
 We build LiteRT-LM for Android from the tag of its release. A new release is measured in the first week that begins after our build is out. With `first_look` it does not wait for that week. A new llama.cpp is measured on the Android phones, beside the old one, in the first week after we have checked it and named it in the index; its files come from its maker. On the iPhone, llama.cpp and MLX (Swift package) are inside our app, so their versions change only when we release a new app.
 
@@ -140,7 +146,7 @@ A file `cloud-week.json` changes the defaults. It lies where you start the comma
 | `dollars_per_week` | `{"normal": 35, "release": 55}` | or one number |
 | `dollars_per_minute` | `0.083`, from April 2027 `0.2` | Google's price for a phone; write your own if you pay another one |
 | `days_between_runs` | `7` | the next run may begin this many days after the last one began, less 12 hours. A start before that measures nothing and costs nothing, unless the last run gave no number at all |
-| `name` | `"week"` | small letters and digits; also the folder in the bucket. A second settings file needs its own |
+| `name` | `"week"` | small letters and digits; also the folder in the bucket. A second settings file needs its own; one for your Mac alone needs its own `results` instead |
 | `models` | `5` | how many models of our list, from its top |
 | `lists` | | your own lists of measurements, `{"android": "my.cells", "iphone": "other.cells"}`, in the form of ours for [Android](../matrices/ddp-weekly-v1.cells) and for the [iPhone](../matrices/ddp-iphone-weekly-v1.cells) |
 | `gpu_memory` | `false` | `true`: the records of the GPU rows on Android phones also hold the GPU memory of the engine's process ([how it is read](../methodology/android.md)). What the reads cost a run's speed has not been measured yet, so it is off |
@@ -190,13 +196,17 @@ They are in `cloud-week-results/` beside your settings, and in the bucket under 
 
 No speed in these results uses speculative decoding, where a small helper model guesses the next tokens and the large model checks them. Some Gemma 4 files bring such a helper for LiteRT-LM (MTP). It is off by default, and we leave it off.
 
-`./bench page` writes `index.html`, and `./bench digest` writes `digest.txt` and `changes.json`. Every run calls both; with `--results <folder>` you can call them for any results folder. `digest` ends with exit code 0 when no change is certain, 10 when a number changed (no error), and 2 when it cannot read the folder. Two versions with fewer than three runs a side are "cannot tell" there (`cannot_tell` in `changes.json`): neither changed nor unchanged.
+`./bench page` writes `index.html`, and `./bench digest` writes `digest.txt` and `changes.json`. Every run calls both; with `--results <folder>` you can call them for any results folder. `digest` ends with exit code 0 when no change is certain, 10 when a number changed (no error), and 2 when it cannot read the folder. Two versions with fewer than three runs a side are "cannot tell" there (`cannot_tell` in `changes.json`): neither changed nor unchanged. With `--run` and the name of a folder in `raw/`, `digest` says what that run said when it was made, also after later runs.
 
-The three files in `page/` are those of the newest run. The bucket also keeps those of every run, as `page/0001.html`, `page/0001.txt` and `page/0001.json`. A record that comes back damaged is named and does not count; the other records of the phone do.
+Under a line that says "Slower" stands a command: it searches for the release, the library or the commit behind the fall ([guide](engine-bisect-guide.md)). As printed, it shows the plan and the price and bills nothing.
+
+The three files in `page/` are those of the newest run. The bucket also keeps those of every run, as `page/0001.html`, `page/0001.txt` and `page/0001.json`. Where a run makes its page again at a later start, that one is `page/0001-2.html`, and so on. A record that comes back damaged is named and does not count; the other records of the phone do.
 
 What a run adds is mostly the phones' own logs: `automation/sessions/` in the bucket, and the folders `ddp` and `ddp-raw` of each run on your computer. Nothing reads them after the run has ended, so you can delete them then. `automation/inputs/` holds the models and the engine programs; what is missing there is copied again. Keep all of `edge-llm-bench/week/`: every run reads the records of all runs before it. Old ones count too: the last run of the version before, and repeated runs of one version, which show how much a number moves by itself.
 
 On GitHub the log hides the name of your bucket. Open `https://storage.cloud.google.com/<bucket>/edge-llm-bench/week/page/index.html` in a browser that is signed in with an account that may read the bucket.
+
+`scripts/session_check.py` is not made for these folders. It checks the runs that this repository stores, and answers HOLD to any other.
 
 `./bench check-against mine.csv` says whether a table of your own numbers agrees with the numbers stored in this repository ([how](check-against.md)).
 
@@ -204,17 +214,14 @@ On GitHub the log hides the name of your bucket. Open `https://storage.cloud.goo
 
 | Exit code | |
 |---|---|
-| 0 | complete, or nothing was due. If the last line says "less than was asked", the run did without something, for example without a release of which only one of two builds is published; you need not do anything |
-| 1 | a part is missing, for example the page or the number of a row; or the run did without something that you can put right, for example it could not read the newest list of models; or it is not finished, and the next start goes on with it; or the command of `hook` or `tell` failed; the text of `tell` is sent again by the next start. The last line says which |
+| 0 | complete, or nothing was due. If the last line says "less than was asked", the run did without something, for example the iPhone ran an older LiteRT-LM because no app with the new one is published; you need not do anything |
+| 1 | a part is missing, for example the page or the number of a row; or the run did without something that you can put right, for example it could not read the newest index of engine programs; or a new LiteRT-LM release was not measured, because only one of its two Android builds is published; or it is not finished, and the next start goes on with it; or the command of `hook` or `tell` failed; the text of `tell` is sent again by the next start. The last line says which |
 | 2 | a setting, the sign-in, the bucket or a right is wrong, or the results folder lies on a disk that is not connected; nothing was billed |
 | 3 | the limit cut the list |
 | 4 | no number at all; it is tried again after six hours, twice at most |
 
 ## Known on this version
 
-- On an Android phone a row counts as one with a number as soon as one of its runs printed a speed. If no run of it counts, for example because the replies have fewer tokens than asked for, the last line still says "complete", the exit code is 0 and `tell` gets no text. The page and `digest.txt` name the row; the page says why.
-- On an iPhone the long row of llama.cpp or MLX can stay without a number when the row before it is the short chat of the same runtime: the phone then ran the short chat a second time. This has happened on a real iPhone. The page names the row and the last line its job, both with the reason: "the phone ran the row before it a second time instead". `digest.txt` says so too.
-- On an iPhone, with 1,024 tokens in and 256 out, the page names no faster runtime between LiteRT-LM and another one: in the published app LiteRT-LM loads the model anew before every run, and the others do not.
 - Not every part of this has run on real phones yet:
   - Has run: one model at a time on a cloud Galaxy S26.
   - Has run: the five models of the week on a cloud iPhone 16 Pro, in 92 minutes, with a number for 29 of 32 rows.

@@ -1,0 +1,63 @@
+$ cd /data/local/tmp/llmbench
+$ LD_LIBRARY_PATH=. ./llama-cli -m /data/local/tmp/llmbench/models/unsloth_gemma-4-E2B-it-GGUF_gemma-4-E2B-it-Q4_K_M.gguf -t 4 -c 4096 -f /data/local/tmp/llmbench/prompts/short-chat.txt -n 128 --temp 0 --top-p 1 -st --chat-template-kwargs '{"enable_thinking":false}'
+
+Failed to write while dumping service battery: Broken pipe
+TEMP 323
+CEIL 1798027918.274843 3628800 4742400
+CEIL 1798027918.784506 3628800 4742400
+CEIL 1798027919.299961 3628800 4742400
+CEIL 1798027919.806030 3628800 4742400
+CEIL 1798027920.310139 3628800 4646400
+CEIL 1798027920.815796 3628800 4396800
+CEIL 1798027921.321734 3628800 4396800
+CEIL 1798027921.827065 3628800 3974400
+CEIL 1798027922.336978 3628800 3974400
+CEIL 1798027922.842828 3628800 4070400
+CEIL 1798027923.348776 3628800 3974400
+CEIL 1798027923.854606 3302400 3648000
+CEIL 1798027924.360081 3302400 3648000
+EXIT 0
+===OUT===
+
+
+Loading model... |-\|/-\|/-\|/-\ 
+
+▄▄ ▄▄
+██ ██
+██ ██  ▀▀█▄ ███▄███▄  ▀▀█▄    ▄████ ████▄ ████▄
+██ ██ ▄█▀██ ██ ██ ██ ▄█▀██    ██    ██ ██ ██ ██
+██ ██ ▀█▄██ ██ ██ ██ ▀█▄██ ██ ▀████ ████▀ ████▀
+                                    ██    ██
+                                    ▀▀    ▀▀
+
+build      : b13368-7b923e60a
+model      : /data/local/tmp/llmbench/models/unsloth_gemma-4-E2B-it-GGUF_gemma-4-E2B-it-Q4_K_M.gguf
+ftype      : Q4_K - Medium
+modalities : text
+
+available commands:
+  /exit or Ctrl+C     stop or exit
+  /regen              regenerate the last response
+  /clear              clear the chat history
+  /read <file>        add a text file
+  /glob <pattern>     add text files using globbing pattern
+
+
+
+> Explain what on-device AI means in simple terms.
+Imagine you have a really smart assistant, like a personal helper, but instead of sending all your information to a giant computer in the cloud (like a big server on the internet), **the smart assistant lives right on your device**—your phone, your laptop, or your smart speaker.
+
+**That's what "on-device AI" means.**
+
+Here’s a breakdown using simple analogies:
+
+### The Traditional Way (Cloud AI)
+
+* **Analogy:** Calling a professional consultant.
+* **How it works:** You ask a complex question (e.g., "Analyze this huge video and tell me the
+
+[ Prompt: 139.8 t/s | Generation: 28.9 t/s ]
+
+
+Exiting...
+

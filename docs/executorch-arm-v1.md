@@ -375,7 +375,7 @@ The three models take about 4.2 GB of app storage (`.pte` 469 + 1,204 + 2,469 MB
 
 ### Install (a person, Xcode)
 
-1. Open `ios/BenchmarkApp/BenchmarkApp-executorch.xcodeproj` (after `scripts/bootstrap.sh` has filled `Vendored/`).
+1. Open `ios/BenchmarkApp/BenchmarkApp-executorch.xcodeproj` (after `ios/BenchmarkApp/scripts/bootstrap.sh` has filled `Vendored/`).
 2. Target `BenchmarkApp`, Signing & Capabilities: the team, and the bundle id `com.example.CoreMLLLMChat` (the bench App ID).
 3. The two increased-memory entitlements (`BenchmarkApp.entitlements`: increased-memory-limit, extended-virtual-addressing) must be granted by the profile.
 4. Scheme `BenchmarkApp`, Run, Build Configuration `Release` (records state it as `device.buildConfiguration`); run it on the bench iPhone, which replaces the Core AI build.

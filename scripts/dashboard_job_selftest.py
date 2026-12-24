@@ -7569,7 +7569,11 @@ class WeekBench(NightBench):
         super().__init__(tmp, dj, name)
         with open(os.path.join(ROOT, "scripts", "testdata", "phone-week.json"), encoding="utf-8") as fh:
             data = json.load(fh)
-        self.sizes, self.key, self.red = {FakePhone.MODELS + n: v for n, v in data["sizes"].items()}, key, None
+        # a file that came into the list by itself has its size there
+        sys.path.insert(0, os.path.join(ROOT, "scripts"))
+        import model_list
+        listed = {ref.replace("/", "_"): v for ref, v in model_list.row_sizes(model_list.load()).items()}
+        self.sizes, self.key, self.red = {FakePhone.MODELS + n: v for n, v in {**listed, **data["sizes"]}.items()}, key, None
         with open(os.path.join(ROOT, "ops", "dashboard-v1", "schedule.json"), encoding="utf-8") as fh:
             schedule = json.load(fh)
         block = schedule.pop("for_now", None)
@@ -8746,6 +8750,8 @@ def whole_weeks(tmp, dj, share=0, shares=1):
     # a newer llama.cpp stands in the repository's own lists while it runs beside the pinned one: a row of each phone with them
     # as they are. The S26's tightest room is among them: a line there may keep a run out for good
     real = (ROOT, {key: {"lines": llama_lines(dj, key)} for key in ("pixel8a", "s26", "pixel11pro")}, "-newer-llama.cpp")
+    with open(os.path.join(ROOT, "models", "tracked-models.json"), encoding="utf-8") as fh:
+        newer_file = any(m.get("beside") for m in json.load(fh)["models"])
     rows = [(row, None) for row in pinned] + [(row, beside) for row in pinned if row[3] is None and row[4] is None] + [
         (row, real) for row in pinned[1:5] if real[1][row[0]]["lines"]]
     for (key, free, never, retake, lost), released in rows[share::shares]:
@@ -8771,9 +8777,10 @@ def whole_weeks(tmp, dj, share=0, shares=1):
                   + f"; least free {w.low:.1f} GB (floor {floor:.1f})")
         lefts = [set(left) - set(never) for _, left in got]
         # the every_week lists come each week that loses no night, every other run at least once in the three. Without a
-        # newer release the Pixels' weeks hold every run from the second on (in the first, few of the files are on the phone yet)
+        # newer release or a newer model file beside the older one, the Pixels' weeks hold every run from the second on (in the
+        # first, few of the files are on the phone yet)
         weekly = {e["tag"] for e in w.dev["extra_cells"] if e.get("every_week")} | {dj.run_tag(h["cells"], {}) for h in w.dev["split"]}
-        full = key != "s26" and lost is None and not never and not released
+        full = key != "s26" and lost is None and not never and not released and not newer_file
         ok(all(len(set(ran)) == len(ran) for ran, _ in got) and w.low >= floor
            and not any(lacked and not may_send(a) for runs in w.took.values() for a, _, lacked in runs)
            and not set.intersection(*lefts) and all(set(never) <= set(left) for _, left in got)

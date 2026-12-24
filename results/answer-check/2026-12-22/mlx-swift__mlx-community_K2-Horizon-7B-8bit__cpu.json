@@ -8,5 +8,5 @@
  "time": "051952.453332",
  "token_limit": 1024,
  "error": "ValueError: The model at ~/runs/lit-answer/dl/mlx-community/K2-Horizon-7B-8bit requires importing and running a custom module ('k2_horizon.py') to build its architecture. This is disabled by default. Pass trust_remote_code=True if you trust this model.",
- "result": "fail"
+ "result": "not loaded"
 }

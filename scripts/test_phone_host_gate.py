@@ -27,6 +27,8 @@ import sys
 import time
 
 assert sys.argv[-2:] == ["--", "true"]
+with open(os.environ["WAIT_EVENTS"] + ".asked", "a") as asked:
+    asked.write("asked\\n")
 lock = Path(os.environ["QUIET_LOCK"])
 assert lock.is_file()
 assert not list(lock.parent.glob(lock.name + ".transfers/[0-9]*"))
@@ -40,6 +42,7 @@ if window:
     assert "--lane" in sys.argv and os.environ.get("QUIET_CLASS") == "bench"
     if not os.environ.get("QUIET_LANE"):
         time.sleep(window["wait_s"])
+        Path(os.environ["WAIT_EVENTS"] + ".waited").touch()
     sys.exit(window.get("rc", 0))
 """
 
@@ -111,6 +114,11 @@ class PhoneHostGateTest(unittest.TestCase):
     def window(self, value):
         self.lock.write_text(json.dumps(value))
 
+    def asked(self):
+        """How often the wait tool was started."""
+        path = self.root / "events.asked"
+        return len(path.read_text().splitlines()) if path.exists() else 0
+
     def test_waiting_window_delays_step(self):
         self.window({"state": "waiting", "rank": 3, "wait_s": 0.2})
         start = time.monotonic()
@@ -119,18 +127,23 @@ class PhoneHostGateTest(unittest.TestCase):
             self.assertTrue(self.events.is_file())
 
     def test_clear_window_does_not_poll(self):
-        start = time.monotonic()
-        with gate.host_stage("render"):
-            self.assertLess(time.monotonic() - start, 2)
+        """One question and no pause of the gate's own, here and in the helper process it starts (wait_as_bench)."""
+        with patch.object(gate.time, "sleep") as nap:
+            with gate.host_stage("render"):
+                self.assertEqual(self.asked(), 1)
+            self.assertEqual(gate.wait_as_bench(str(self.tool), "", "render"), 0)
+        self.assertEqual(self.asked(), 2)
+        nap.assert_not_called()
         self.assertIsNone(json.loads(self.events.read_text())["window"])
 
     def test_known_small_step_never_waits(self):
         self.window({"state": "open", "rank": 1, "wait_s": 5})
-        start = time.monotonic()
-        for size in (0, 48, gate.MIN_TRANSFER - 1):
-            with gate.host_stage("push short-chat.txt", size):
-                pass
-        self.assertLess(time.monotonic() - start, 2)
+        with patch.object(gate.time, "sleep") as nap:
+            for size in (0, 48, gate.MIN_TRANSFER - 1):
+                with gate.host_stage("push short-chat.txt", size):
+                    pass
+        nap.assert_not_called()
+        self.assertEqual(self.asked(), 0)
         self.assertFalse(self.events.exists())
         self.assertFalse(self.marks.exists())
 
@@ -204,13 +217,17 @@ class PhoneHostGateTest(unittest.TestCase):
                 self.assertNotIn("--legs", argv)
 
     def test_release_deadline_ends_wait_and_stage_runs(self):
-        self.window({"state": "waiting", "rank": 2, "wait_s": 5})
-        with patch.dict(os.environ, {gate.RELEASE_BY: str(time.time() + 1)}):
-            start = time.monotonic()
-            with gate.host_stage("model push", gate.MIN_TRANSFER):
-                self.assertTrue((self.marks / str(os.getpid())).is_file())
-            self.assertLess(time.monotonic() - start, 2)
-        self.assertFalse(list(self.marks.iterdir()))
+        for seconds in (1, 5, 25, 60):      # a busy computer may need longer than the first ones until the wait has begun
+            self.log.seek(0)
+            self.log.truncate()
+            self.window({"state": "waiting", "rank": 2, "wait_s": seconds + 20})
+            with patch.dict(os.environ, {gate.RELEASE_BY: str(time.time() + seconds)}):
+                with gate.host_stage("model push", gate.MIN_TRANSFER):
+                    self.assertTrue((self.marks / str(os.getpid())).is_file())
+            self.assertFalse(list(self.marks.iterdir()))
+            if self.events.exists() and self.events.read_text():
+                break
+        self.assertFalse((self.root / "events.waited").exists(), "the wait went on after the deadline")
         self.assertIn("--max-wait", json.loads(self.events.read_text())["argv"])
         self.assertEqual(self.log.getvalue().count("release_by ended wait"), 1)
 
@@ -373,9 +390,8 @@ class PhoneHostGateTest(unittest.TestCase):
 
     def test_iphone_pull_of_unknown_size_does_not_wait_unless_it_is_long(self):
         self.window({"state": "open", "rank": 1, "wait_s": 5})
-        start = time.monotonic()
         self.assertEqual(self.pull("unknown", FAKE_LISTING_FAILS="1"), 2)
-        self.assertLess(time.monotonic() - start, 5)
+        self.assertEqual(self.asked(), 0)
         self.assertFalse(self.events.exists())
         self.window({"state": "waiting", "rank": 2, "wait_s": 0})
         self.pull("slow", FAKE_LISTING_FAILS="1", FAKE_COPY_SLOW="1")

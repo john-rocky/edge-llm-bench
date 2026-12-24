@@ -464,18 +464,23 @@ def analyse(row, sides, launches, unit):
     return result
 
 
-def build(out):
+def made(out):
+    """(result, {file name: its text}) of a run's folder: always the same from the same files, on any day."""
     row, sides, launches, unit = load(out)
     result = analyse(row, sides, launches, unit)
     for side in result["sides"]:
         side.pop("commands", None)
     result["launches"] = [{k: leg.get(k) for k in ("name", "kind", "side", "phase", "tokens", "command", "exit", "speeds", "capped", "why")}
                           for leg in launches]
-    with open(os.path.join(out, "profile.json"), "w", encoding="utf-8") as fh:
-        json.dump(result, fh, indent=1)
-        fh.write("\n")
+    data = json.dumps(result, indent=1) + "\n"
     import where
-    result["next"] = where.steps(row["record"], row["stored"])      # of today's lists: on the page, not among the run's data
-    with open(os.path.join(out, "profile.html"), "w", encoding="utf-8") as fh:
-        fh.write(render(result))
+    result["next"] = where.steps(row["record"], row["stored"], kept=out)      # on the page, not among the run's data
+    return result, {"profile.json": data, "profile.html": render(result)}
+
+
+def build(out):
+    result, texts = made(out)
+    for name, text in texts.items():
+        with open(os.path.join(out, name), "w", encoding="utf-8") as fh:
+            fh.write(text)
     return result

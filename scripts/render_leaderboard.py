@@ -47,9 +47,10 @@ import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from bench_common import (COUNTED_PASSES, DEVICE_DISPLAY, LATER_GAIN, RISE_LIMIT, artifact_entry, atomic_write,  # noqa: E402
-                          bandwidth_utilization, corrected_quant, fmt_bw, launch_rows, logical_model, other_pass,
+                          bandwidth_utilization, corrected_quant, file_is, fmt_bw, launch_rows, logical_model, other_pass,
                           KNOWN_WRONG, KNOWN_WRONG_HEAD)
 from regression_rule import SPREAD_FLAG as SPREAD_FLAG  # noqa: E402
+from reasons import reason_text  # noqa: E402
 import fastest_forms  # noqa: E402
 from fastest_forms import one_model as _one_model  # noqa: E402
 import measured_files  # noqa: E402
@@ -216,9 +217,37 @@ def headline_state(plat, task, a):
 
 def headline_reply(plat, task, a, what="beside"):
     """What the replies behind the number a cell headlines say of it: "told", why it is in no order (run_flags.told_words),
-    "stopped" (run_flags.stopped_words), "noted" (run_flags.noted_words), or all as every table shows them "beside" it."""
+    "stopped" (run_flags.stopped_words), "noted" (_noted), or all as every table shows them "beside" it."""
     side = "warm" if _reads_warm(plat, task, a) else "cold"
     return beside_words(a, side) if what == "beside" else a[f"{side}_{what}"]
+
+
+# LiteRT-LM files that the page of their model names for the GPU (litert-community on Hugging Face, read on 2026-12-24), and that have
+# stored runs on a CPU. On a phone's CPU the replies of three of them went round in circles (MiniCPM-V-4.7-1B, MiniCPM-OCR-1.0,
+# LFM3-Omni-2B). Where the file for the CPU ran in the same session, they were slower or faster than it, by model and by phone.
+FOR_THE_GPU = (
+    "LFM3-1.7B_mixed_int4_gpu_ekv2048.litertlm", "LFM3-Omni-2B_int8_gpu.litertlm", "LFM3-VL-2B_int4_gpu_composite_v0210.litertlm",
+    "MiniCPM-OCR-1.0-VL_int8_gpu_composite_v0200.litertlm", "MiniCPM-V-4.7-1B-VL_int8_gpu_composite_v0200.litertlm",
+    "Qwen3.5-4B-3D-Coder_mixed_int4_ekv16384_gpu_composite_v0200.litertlm",
+    "Qwen3.5-4B-3D-Coder_mixed_int4_ekv32768_gpu_composite_v0200.litertlm",
+    "Xiaomi-OCR-0_int8_gpu_composite_litert-lm-0.20.1.litertlm", "granite-4.0-h-350m_int8_gpu.litertlm",
+    "G9v3-3B_int4_gpu_composite_v0200.litertlm", "Qwen3.5-2B_int8_fp16_gpu_composite_v0200.litertlm",
+    "Qwen3.5-4B_mixed_int4_fp16_gpu_composite_v0200.litertlm", "granite-4.2-3b_int4_gpu_composite_v0200.litertlm")
+# "gpu" in the name too, and yet no wrong file on a CPU: the page names it for both, or it is an export of our own without a page
+FOR_BOTH = ("Hy-MT3-1.8B_int8_gpu_composite_v0200.litertlm", "Qwen3-0.6B_dynamic_wi4b32_afp32.gpucomposites-e2.litertlm")
+
+
+def file_words(rows):
+    """What stands beside a number of LiteRT-LM on a CPU that ran a file made for the GPU (FOR_THE_GPU); "" = nothing. It is
+    tied to the runs, so it goes away with the first number from another file. The number keeps its order."""
+    wrong = [r for r in rows if r["runtime"].startswith("litert-lm-cpu") and file_is(r.get("model_file"), FOR_THE_GPU)]
+    some = f"{len(wrong)} of {len(rows)} runs " if len(wrong) < len(rows) else ""
+    return f"{some}ran with the file made for the GPU" if wrong else ""
+
+
+def _noted(rows):
+    """Words beside a number that take no order away: the language of its replies, and its file."""
+    return "; ".join(filter(None, (run_flags.noted_words(rows), file_words(rows))))
 
 
 def beside_words(a, side):
@@ -955,8 +984,9 @@ def _second_clock(task, records):
     (prompt_clock.latest_first_text), never the prompt once more besides. The older program's LiteRT-LM call also made its engine, so nothing can be read from its time. No second clock in the record
     = nothing is said."""
     unfit, first = collections.defaultdict(list), []
-    for m, runtime, timed in ((d.get("metrics") or {}, d.get("runtime") or "", (d.get("conditions") or {}).get("runSeconds"))
-                              for d in _records({"records": records})):
+    for d in _records({"records": records}):
+        m, runtime, timed = d.get("metrics") or {}, d.get("runtime") or "", (d.get("conditions") or {}).get("runSeconds")
+        request = timed and (d.get("provenance") or {}).get("instrument") == "llama-server"      # a call inside the process takes no time of its own
         counts = [m.get(k) for k in ("promptTokenCount", "promptTokensPerSecond", "generatedTokenCount", "decodeTokensPerSecond")]
         if not all(counts) or counts[0] < prompt_clock.FEWEST_TOKENS:
             continue
@@ -964,9 +994,10 @@ def _second_clock(task, records):
         if task.startswith(PROTOCOL_TASK_PREFIX):
             older = runtime.startswith("litert-lm") and prompt_clock.ONE_ENGINE not in (m.get("harnessStamp") or "")
             if whole := timed or not older and m.get("wallSeconds"):
-                rest = abs(whole - prompt - reply)
+                rest = whole - prompt - reply
+                room = prompt_clock.REQUEST_ROOM if request and rest > 0 else prompt_clock.CLOCK_ROOM
                 for metric, own in (("prefill_tps", prompt), ("ttft_ms", prompt), ("decode_tps", reply)):
-                    unfit[metric].append(rest > own / 10 + prompt_clock.CLOCK_ROOM)
+                    unfit[metric].append(abs(rest) > own / 10 + room)
         elif m.get("promptTokensPerSecondWallClock"):
             first.append((counts[0], counts[0] / m["promptTokensPerSecondWallClock"]))
             unfit["prefill_tps"].append(first[-1][1] > prompt_clock.latest_first_text(prompt, counts[3]))
@@ -1720,6 +1751,14 @@ def note_beside(words, mark=""):
     return f" ({words})" if words else ""
 
 
+def not_again(rows, a):
+    """Why the dashboard's list no longer measures the row of a number on its device, in words, "" where it does. The number (arm_row result
+    `a` of these rows) stays, with these words beside it; no order reads them."""
+    from render_dashboard import left_out    # here: render_dashboard imports this module
+    whys = {left_out(r) for r in rows if a["model_file"] in ("", r.get("model_file") or "")}
+    return reason_text(whys.pop()) if len(whys) == 1 and all(whys) else ""
+
+
 def ttft_note(why):
     """Behind an empty time to first token: why it is empty (arm_row "ttft_left_out")."""
     return f" ({why})" if why else ""
@@ -1924,7 +1963,7 @@ def arm_row(rows, include_cpu_capped=False, later=False):
         "cpu_threads": sorted({r.get("cpu_threads") or "" for r in p_runs}),
         "empty_context": any(r.get("platform") in ("android", "windows") and r["runtime"].startswith("llama.cpp")
                              and (r.get("task") or "").startswith(PROTOCOL_TASK_PREFIX)
-                             and "+llama-bench-d" not in (r.get("harness_stamp") or "") for r in p_runs),
+                             and not re.search(r"\+llama-(bench-d|server)", r.get("harness_stamp") or "") for r in p_runs),
         "contexts": sorted({r.get("context_tokens") or "" for r in p_runs}),
         "older_way": any(map(_older_way, p_runs)),
         "names_its_state": any(r.get("pass_state") for r in p_runs),
@@ -1939,7 +1978,7 @@ def arm_row(rows, include_cpu_capped=False, later=False):
         # what the replies behind the two say of them: why they are in no order, and an end before the token budget
         **{f"{side}_{what}": words([r for r in meas if r["cold_run"] == flag and fnum(r["decode_tps"])])
            for side, flag in (("warm", "False"), ("cold", "True"))
-           for what, words in (("told", run_flags.told_words), ("noted", run_flags.noted_words), ("stopped", run_flags.stopped_words))},
+           for what, words in (("told", run_flags.told_words), ("noted", _noted), ("stopped", run_flags.stopped_words))},
         # and of the program behind the one that the row headlines (OUR_BUILDS_LACK)
         **{f"{side}_build": _build_lacks(p_runs[0].get("platform"), p_runs[0]["runtime"], programs)[0] if value and (p_regime or ("warm" if wmed else "cold")) == side else ""
            for side, value in (("warm", wmed), ("cold", cmed))},
@@ -2183,6 +2222,12 @@ def _headline(r, a):
     return a["warm" if _reads_warm(r.get("platform") or "", r.get("task") or "", a) else "cold_median"]
 
 
+def has_number(rows, include_cpu_capped=False):
+    """Does a table show a number for these runs of one cell, a reply speed or a prompt speed alone?"""
+    a = cell_row(rows, include_cpu_capped)
+    return _headline(rows[0], a) is not None or a["prefill"] is not None
+
+
 def why_not_counted(r, include_cpu_capped=False):
     """Why the summary row r pools into no number, in words, or "" when it pools: arm_row, asked for this run alone."""
     a = arm_row([r], include_cpu_capped=include_cpu_capped)
@@ -2381,7 +2426,7 @@ def generate():
                         f"| {with_place(plat, rt)} | `{mid}` | {a['quant']} | {a['engine']} | {warm_txt} | "
                         f"{cold_txt} | {bw} | {fmt(a['prefill'])}{at.get('prefill_tps', '')} | "
                         f"{fmt(a['ttft'])}{ttft_note(a['ttft_left_out'])}{at.get('ttft_ms', '')} | "
-                        f"{fmt(a['mem'])} | {qtxt} | {a['date']}{left_out_note(a)} |")
+                        f"{fmt(a['mem'])} | {qtxt} | {a['date']}{note_beside(not_again(arms[rt, mid], a))}{left_out_note(a)} |")
                 lines.append("")
             if single:
                 lines.append("<details><summary>single-arm cells (no cross-runtime comparison)</summary>")
@@ -2404,7 +2449,8 @@ def generate():
                         at = forms.mark(form_of(plat, rt, a), runtime_name(rt)) if headline else ""
                         lines.append(f"| {model} | {with_place(plat, rt)} | `{mid}` | {a['quant']} | {a['engine']} | "
                                      f"{warm_txt}{note_beside(beside_words(a, 'warm'))}{at if plat != 'android' else ''} | {fmt(a['cold_median'])}"
-                                     f"{note_beside(beside_words(a, 'cold'))}{at if plat == 'android' else ''} | {a['date']}{left_out_note(a)} |")
+                                     f"{note_beside(beside_words(a, 'cold'))}{at if plat == 'android' else ''} | {a['date']}"
+                                     f"{note_beside(not_again(rows, a))}{left_out_note(a)} |")
                 lines.append("")
                 lines.append("</details>")
                 lines.append("")
@@ -2412,7 +2458,7 @@ def generate():
             lines.append("**Structural exclusions** (failed-runs-stay — the row exists, the reason is the datum):")
             lines.append("")
             for rt, mid, task, reason in sorted(excl[plat]):
-                lines.append(f"- `{rt} {mid} {task}` — {reason}")
+                lines.append(f"- `{rt} {mid} {task}` — {reason_text(reason)}")
             lines.append("")
     lines += forms.lines()
     if said := fastest_forms.count_words(states):

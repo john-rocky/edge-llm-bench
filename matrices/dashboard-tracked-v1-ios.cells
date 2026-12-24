@@ -42,9 +42,9 @@ ios llama.cpp ggml-org/Qwen3.5-0.8B-GGUF/Qwen3.5-0.8B-Q8_0 native-benchmark-1024
 ios mlx-swift mlx-community/Qwen3.5-0.8B-8bit native-benchmark-1024x256 runs=4 context-tokens=2048
 
 # --- LFM3-1.7B w8 ---
-#   litert-community/LFM3-1.7B-LiteRT/LFM3-1.7B_int8_ekv2048.litertlm revision 16aa359477b2 content 1e8f4f143619
+#   litert-community/LFM3-1.7B-LiteRT/LFM3-1.7B_int8_ekv2048.litertlm revision 338c7bc41063 content 1e8f4f143619
 #   LiquidAI/LFM3-1.7B-GGUF/LFM3-1.7B-Q8_0.gguf revision cd0c74c575b5 content 8f6b24182258
-#   LiquidAI/LFM3-1.7B-MLX-8bit revision 4d6d94c9c2c2 content 679317a593cb
+#   LiquidAI/LFM3-1.7B-MLX-8bit revision a796259df26f content eaf8d22e4280
 ios litert-lm litert-community/LFM3-1.7B-LiteRT/LFM3-1.7B_int8_ekv2048 long-context-1024-gen256 runs=4 context-tokens=2048
 ios llama.cpp LiquidAI/LFM3-1.7B-GGUF/LFM3-1.7B-Q8_0 long-context-1024-gen256 runs=4 context-tokens=2048
 ios mlx-swift LiquidAI/LFM3-1.7B-MLX-8bit long-context-1024-gen256 runs=4 context-tokens=2048
@@ -94,5 +94,3 @@ ios mlx-swift Qwen/Qwen3-4B-MLX-4bit native-benchmark-1024x256 runs=4 cooldown=3
 # --- Qwen3.8 27B w4: no rows, iphone18pro: the largest file is 16.1 GB, over this device's 5.0 GB
 
 # --- Qwen3.8 27B w4h8: no rows, iphone18pro: the largest file is 18.1 GB, over this device's 5.0 GB
-
-# --- Qwen4 35B A3B: no complete set. w4 no file: litert-lm, llama.cpp; w8 no file: litert-lm; w4e8 no file: litert-lm, llama.cpp, mlx-swift; w4h8 no file: litert-lm, llama.cpp, mlx-swift

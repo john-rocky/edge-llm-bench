@@ -5,23 +5,41 @@ night. Nothing is built: the benchmark program and the model files are downloade
 
 ## Switch it on and off
 
-You need a Mac with Apple silicon and macOS 27 or newer.
+You need a Mac with Apple silicon and macOS 27 or newer, and a clone of this repository. The [README](../README.md) begins
+with the lines for it, from `git clone` to `./bench setup`. Type every command of this page in the folder of the clone.
 
-```bash
-cp cloud-week.example.json cloud-week.json      # then set "devices": ["this-mac"]
-./bench cloud-week --install-schedule           # on
-./bench cloud-week --remove-schedule            # off
+Write a file `cloud-week.json` there. For your Mac alone, this is all of it:
+
+```json
+{"devices": ["this-mac"]}
 ```
 
-With only `"this-mac"` in `devices`, the week needs no cloud project and costs nothing. `--install-schedule` prints the
-one file it writes, the time it starts, and the command that shows the last run. It asks nothing and needs no
-administrator. If a system of your own already starts your Macs, you do not need this schedule: take the published
-programs (`releases/index.json`) and the list (`matrices/mac-weekly-v1.cells`), and start them your way.
+```bash
+./bench cloud-week                              # one week now, at any hour
+./bench cloud-week --install-schedule           # every week, at night
+./bench cloud-week --remove-schedule            # no more
+```
+
+With only `"this-mac"` in `devices`, the week needs no cloud project and costs nothing.
+
+**A week by hand** begins at any hour and lasts as long as a night has, six hours if you change nothing. When it was
+stopped or its hours are over, the same command goes on with the models that are left. When the week is complete, the
+next one may begin six and a half days after its start. Until then the command says "nothing due" and measures nothing.
+
+**Every week, at night:** `--install-schedule` prints the one file it writes, the time it starts, and the command that
+shows the last run. It asks nothing and needs no administrator. If a system of your own already starts your Macs, you do
+not need this schedule: take the published programs (`releases/index.json`) and the list
+(`matrices/mac-weekly-v1.cells`), and start them your way.
 
 The Mac must be on, plugged in and logged in at that time. A Mac that sleeps at night can wake itself:
 `sudo pmset repeat wakeorpoweron MTWRFSU 00:55:00`. A Mac holds one repeating wake-up, so this replaces one of your own
 (`pmset -g sched` shows it). On its battery a Mac is neither kept awake nor measured. Do not keep the checkout in Desktop,
 Documents or Downloads: macOS keeps programs that start by themselves out of these folders.
+
+**Over ssh.** The schedule needs somebody logged in at the Mac's own screen. Where nobody is, `--install-schedule` ends
+with "macOS did not take the launch agent" and puts nothing in. Start each week by hand there, inside `screen`, which
+comes with macOS: `screen -S week` opens a window, and there you type `./bench cloud-week`. Without `screen` (or `nohup`)
+a run ends when its connection closes. Press Control-A, then D, before you leave, and come back with `screen -r week`.
 
 `--remove-schedule` takes out the nightly start and nothing else. It prints what is left, each with its command: the
 wake-up (`sudo pmset repeat cancel`, which also cancels one of your own), up to 200 GB of model files, the benchmark
@@ -36,7 +54,11 @@ day:
 ```
 
 To stop a run that is going on: `kill $(cat ~/.cache/edge-llm-bench/week/running)`. The engine ends too, and the models
-that were finished keep their results.
+that were finished keep their results. `./bench cloud-week` goes on with the others.
+
+To compare the runtimes on one model now, without a week: `./bench compare Qwen/Qwen3-0.6B --set w4 --fetch`, then the same line
+without `--fetch` ([docs/compare.md](compare.md)). Each `--set` has model files of its own, so `--set w8` needs its own `--fetch`
+first.
 
 ## What your Mac measures
 
@@ -48,10 +70,6 @@ model is added to this repository ([docs/model-list.md](model-list.md)). A job h
 3. a short question, about 20 tokens in and up to 128 out.
 
 Each is one warm-up run and three counted runs, and the runtimes take turns.
-
-The page puts two runtimes in order only where both were timed in the same state. In task 1 the Mac program of
-19 December 2026 (LiteRT-LM v0.21.0) loads the model again for every run of LiteRT-LM, and the other runtimes keep it
-loaded. So the page shows the numbers of task 1 and gives no order between LiteRT-LM and the others.
 
 Your Mac starts at the top and leaves out what does not fit:
 
@@ -154,13 +172,43 @@ In `cloud-week.json`. What you leave out keeps the value shown here.
                        "drop_cpu_cores": 0, "drop_gpu_percent": 5, "drop_swapped_mb": 100, "strict": 0}}
 ```
 
-`"drop_cpu_cores": 0` means one core in eight, at least one. For a list of your own, write
-`"lists": {"this-mac": "my.cells"}`.
+`"drop_cpu_cores": 0` means one core in eight, at least one.
 `python3 scripts/cloud_week/quiet_mac.py` shows what the run would wait for now.
+
+### A list of your own
+
+Name it in `cloud-week.json`. The file lies beside it:
+
+```json
+{"devices": ["this-mac"], "lists": {"this-mac": "my.cells"}}
+```
+
+This `my.cells` compares three files of one model on a real text:
+
+```
+mac mlx-swift mlx-community/Qwen3-0.6B-4bit short-chat anchor=1 runs=3
+mac litert-lm litert-community/Qwen3-0.6B/dynamic_wi4b32_afp32 long-context-1024-gen256 runs=4 context-tokens=2048
+mac llama.cpp ggml-org/Qwen3-0.6B-GGUF/Qwen3-0.6B-Q4_0 long-context-1024-gen256 runs=4 context-tokens=2048
+mac mlx-swift Qwen/Qwen3-0.6B-MLX-4bit long-context-1024-gen256 runs=4 context-tokens=2048
+```
+
+The first row, with `anchor=1`, is the same small model in every session, so that you can see whether the Mac was as fast as
+usual. Each other row is one launch: `mac`, the runtime, the file, the task, and options. `runs=4` is one warm-up run and three
+counted runs, `context-tokens` is the room for text and answer, and `cooldown=60` before a launch waits 60 seconds instead of 30.
+
+- The simplest way is to copy rows from `matrices/mac-weekly-v1.cells`: the first one, and those under the headings of your
+  models. A row names a file as that list does.
+- Only files of this repository's model list can be measured ([docs/model-list.md](model-list.md) says how one gets in). A
+  row with another file is left out: "this checkout does not know the file".
+- Write each row once. A second one that is the same stops the week before it begins: "duplicate cell".
+
+`./bench cloud-week --dry-run` shows what your list would run. After a complete week your list waits too ("nothing due").
+To measure it at once, name another folder in the setting `results`.
 
 ## The results
 
-`<results>/raw/<date>-cloud-week-this-mac-mac/`:
+`<results>` is the folder `cloud-week-results` beside `cloud-week.json`, or the one that the setting `results` names. Each night
+has a folder `<results>/raw/<date>-cloud-week-this-mac-mac/`:
 
 | File | What it holds |
 |---|---|

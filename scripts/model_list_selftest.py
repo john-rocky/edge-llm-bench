@@ -22,6 +22,7 @@ from unittest.mock import patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import answer_check as ac  # noqa: E402
+import compare_starts  # noqa: E402
 import model_bits as mb  # noqa: E402
 import model_files as mf  # noqa: E402
 import model_list as ml  # noqa: E402
@@ -586,9 +587,7 @@ def cut_cases(d: dict) -> None:
     eq([p.name for p in outputs], [f"dashboard-tracked-v1-android-{n}.cells" for n in range(1, len(parts) + 1)], "their names")
     sets = [re.findall(r"^# --- (.*) ---$", text, re.M) for text in outputs.values()]
     eq(len(sum(sets, [])), len(set(sum(sets, []))), "no set is in two parts")
-    sizes = {**{ml.ref_of(f): f["bytes"] for m in d["models"] for f in m["files"]},
-             **{x["ref"]: x["bytes"] for m in d["models"] for x in m.get("follow", []) if x.get("bytes")},
-             "unsloth/Qwen3-0.6B-GGUF/Qwen3-0.6B-Q4_K_M.gguf": ml.ANCHOR_BYTES}
+    sizes = {**ml.row_sizes(d), "unsloth/Qwen3-0.6B-GGUF/Qwen3-0.6B-Q4_K_M.gguf": ml.ANCHOR_BYTES}
     room = {k: v["part_gb"] for k, v in d["devices"].items() if v.get("part_gb")}
     eq(sorted(room), ["pixel8a", "s26"], "the phones that cannot hold the whole table")
     eq([k for rows in parts for k, gb in room.items() if ml.row_gb(rows, sizes, k) > gb], [], "each part fits every one of them")
@@ -632,11 +631,14 @@ def cut_cases(d: dict) -> None:
             with patch.object(ml, "SCHEDULE", schedule):
                 got.append(len(ml.cuts_unscheduled(cuts)))
         eq(got, [0, 1, 1], "a part without a row for a phone beside the anchor is not in its week, every other part is")
-    schedule_cases(d, outputs)
+    schedule_cases()
 
 
-def schedule_cases(d: dict, outputs: dict) -> None:
-    """The parts of the Android table in the phones' weeks: write keeps the schedule in step with the list."""
+def schedule_cases() -> None:
+    """The parts of the Android table in the phones' weeks: write keeps the schedule in step with the list. The list as it is
+    stored: a newer file that runs beside an older one has its rows in the stored parts too."""
+    d = ml.load()
+    outputs = ml.android_cuts(d)
     source = ml.SCHEDULE.read_text()
     eq(ml.schedule_with_parts(source, outputs), source, "the same parts leave every byte of the schedule")
     with tempfile.TemporaryDirectory() as t:
@@ -652,7 +654,8 @@ def schedule_cases(d: dict, outputs: dict) -> None:
     for n in range(8):
         new = copy.deepcopy(old)
         new.update(id=f"new-{n}", name=f"New {n}", base=f"example/New-{n}", released="2020-01-01", weekly_round=True)
-        new.pop("retired", None)
+        for field in ("retired", "beside", "replaced"):
+            new.pop(field, None)
         for f in new["files"]:
             f["repo"] = f"example/new-{n}-{f['runtime'].replace('.', '')}"
         more["models"].append(new)
@@ -1401,6 +1404,29 @@ def main() -> int:
        [True, True, True, True, True, True, False, False, False, False, False, False, False,
         False, False, True, True, True, True, False, False, True, False, False, True],
        "a formula written in LaTeX counts only when the whole answer is the formula")
+    eq([x for x in ("H_2O", "H_2O.", "H_{2}O", "**H_2O**", "The chemical formula of water is H_2O.", "\\text{H}_2\\text{O}",
+                    "H$_2$O", "H$_{2}$O", "Water has the chemical formula H₂O.</think>H_2O") if not ac.judge(x, ac.QUESTIONS[3][1])],
+       [], "the formula with its subscript written as _2 is the formula, with or without math delimiters")
+    eq([x for x in ("H₂", "H_2", "HO_2", "HO2", "H_2O_2", "H_2O_{2}", "H_2O₂", "H_2O2", "H_2O _2", "H$_2$O$_2$", "H_3O", "H_2O^+", "D_2O",
+                    "CH_2O", "H_2S", "H_{2O}", "\\text{H}_2\\text{O}_2", "H_2O</think>H_2", "<think>H_2O")
+        if ac.judge(x, ac.QUESTIONS[3][1])], [], "another formula with _2 in it is still wrong")
+    # Records of before a repair of judge() keep their old marks, also where these are wrong. Nothing may count by a mark.
+    kept = [json.loads(p.read_text()) for p in sorted((ml.ROOT / "results/answer-check").glob("*/*.json"))]
+    counted = lambda r: (ac.verdict(r), ac.right(r), ac.usable(r))
+    turned = lambda r: {**r, "result": "pass" if r.get("result") != "pass" else "fail",
+                        **({"answers": [{**x, "right": not x.get("right")} for x in r["answers"]]} if r.get("answers") else {})}
+    eq([r["ref"] for r in kept if counted(r) != counted(turned(r))], [], "a verdict comes from the texts, whatever a record's marks say")
+    with tempfile.TemporaryDirectory() as tmp:
+        texts = [{"question": q, "expects": want, "text": t, "right": mark, "hit_the_limit": False}
+                 for (q, want), t, mark in zip(ac.QUESTIONS, ("Paris", "14", "Tuesday", "H_2O"), (True, True, False, False))]
+        (Path(tmp) / "litert-lm.answers.json").write_text(json.dumps({"answers": texts}))
+        eq([x["right"] for x in compare_starts.answers_kept(Path(tmp))["litert-lm"].values()], [True, False, True, True],
+           "the report of a comparison counts from the texts too")
+    asked = [r for r in kept if not r.get("error") and [x["question"] for x in r["answers"]] == [q for q, _ in ac.QUESTIONS]]
+    apart = [(r["ref"], why) for r in asked for why in [compare_starts.wrong_answer(
+        {x["question"]: {**x, "right": ac.judge(x["text"], x["expects"]), "hit_the_limit": ac.was_cut(r, x, x["expects"])}
+         for x in r["answers"]}, {})] if (why is None) != ac.usable(r)]
+    eq((len(asked) > 400, apart), (True, []), "a comparison and the model list say the same of every stored record's answers")
     eq([ac.judge(x, ac.QUESTIONS[i][1]) for i, x in ((0, "Lyon, not _Paris_."), (2, "Wednesday, not _Tuesday_."),
                                                       (0, "$\\text{Paris}$"))],
        [False, False, True], "the other word answers are judged as before")
@@ -1430,6 +1456,10 @@ def main() -> int:
     eq([(ac.right(said(*x)), ac.usable(said(*x))) for x in cases],
        [(4, True), (3, True), (3, True), (1, False), (3, False), (4, False), (3, False), (3, False)],
        "a wrong answer leaves a file usable; none, a loop, an open thought, a missing question or most wrong do not")
+    gpu, plain = ({"runtime": "litert-lm", "repo": "a/b", "file": f"x_int4{x}.litertlm", "sha256": "1" * 64} for x in ("_gpu", ""))
+    no, yes = {"result": "fail", "usable": False}, {"result": "pass", "usable": True}
+    eq([ml.passed({**f, "answers": a}) for f in (gpu, plain) for a in ({"cpu": no}, {"cpu": no, "gpu": yes}, {"cpu": yes}, {"cpu": yes, "gpu": no})],
+       [False, True, True, False, False, False, True, False], "a file made for a GPU that fails on a CPU still has its GPU answers to be judged by")
     eq(ac.usable(said("Paris", "42", "Tuesday", "H2O", error="stopped")), False, "a run that ended with an error is not usable")
     eq(ac.verdict({"result": "pass", "answers": [{"question": ac.QUESTIONS[0][0], "text": "Paris", "hit_the_limit": False}]}),
        "fail", "a record with one answer is no pass")
@@ -1485,6 +1515,8 @@ def main() -> int:
     ran = unittest.TextTestRunner(verbosity=0).run(unittest.defaultTestLoader.loadTestsFromModule(model_bits_selftest))
     eq((ran.testsRun > 0, ran.wasSuccessful()), (True, True), "model_bits_selftest.py")
     token_limit_cases()
+    # how rows look, on the list as it was before the newer files it may hold just now: test_newest_files.py has the rows of both
+    d = {**d, "models": [ml.newer_files.before(m) for m in d["models"]]}
     cut_cases(d)
     native_cases(d)
     rung_cases(d)
@@ -1547,6 +1579,16 @@ def main() -> int:
     eq(broken(lambda m: m["files"].append(dict(m["files"][0]))), True, "a file listed twice is an error")
     eq(broken(lambda m: m["files"][0].update(answers={"cpu": {"result": "pass", "on": "x", "date": "x", "record": "none.json"}})), True,
        "a pass without its record is an error")
+    of = lambda result, usable, on: {"cpu": {"result": result, "usable": usable, "on": on}}  # noqa: E731
+    recs = {("r/done", "s", "x"): of("pass", True, 1), ("r/last", "s", "x"): of("fail", False, 2), ("r/fail", "s", "x"): of("fail", True, 3),
+            ("a/other", "t", "x"): of("fail", False, 4), ("a/other", "s", "y"): of("fail", False, 5)}
+    with patch.object(ml, "records", lambda: recs):
+        eq(ml.stored_answers({"sha256": "s", "runtime": "x"})["cpu"]["on"], 2,
+           "of the records of one file under several names a failing one counts, before all one that is not usable")
+        eq(ml.stored_answers({"sha256": "u", "runtime": "x"}), {}, "a file without a record has no answers")
+    two = {k: v for k, v in recs.items() if k[0] != "r/last"}
+    with patch.object(ml, "records", lambda: two):
+        eq(ml.stored_answers({"sha256": "s", "runtime": "x"})["cpu"]["on"], 3, "of a passing and a failing record of one file the failing one counts")
     c = copy.deepcopy(d)
     m = c["models"][i]
     c["models"] = [m]

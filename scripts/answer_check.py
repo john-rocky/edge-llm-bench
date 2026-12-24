@@ -158,7 +158,10 @@ def ask_mlx(path: Path, a) -> tuple[str, list[dict]]:
 # the LaTeX spellings of the water formula that count as the formula itself (spaces removed; one subscript form each)
 LATEX_WATER = {f"{w}" for h, o in (("H", "O"), ("\\text{H}", "\\text{O}"), ("\\mathrm{H}", "\\mathrm{O}"),
                                    ("\\rm{H}", "\\rm{O}")) for w in (f"{h}_2{o}", f"{h}_{{2}}{o}")} \
-    | {f"{c}{{{w}}}" for c in ("\\text", "\\mathrm", "\\rm") for w in ("H_2O", "H_{2}O", "H2O")}
+    | {f"{c}{{{w}}}" for c in ("\\text", "\\mathrm", "\\rm") for w in ("H_2O", "H_{2}O", "H2O")} \
+    | {"H$_2$O", "H$_{2}$O"}
+# the formula with the LaTeX subscript but without math delimiters, as Qwen3.5-0.8B writes it; not the start of H_2O_2
+PLAIN_WATER = re.compile(r"\bH_(?:2|\{2\})O\b(?!\s*[_^])")
 
 
 def unmarked(text: str) -> str:
@@ -173,7 +176,7 @@ def judge(text: str, want: str) -> bool:
     answer = re.split(THOUGHT_END, text)[-1]
     if re.search(r"<(?:[A-Za-z0-9_]+\|)?think>", answer):
         return False
-    if want == QUESTIONS[3][1] and ("$" in answer or "\\(" in answer or "\\[" in answer):
+    if want == QUESTIONS[3][1]:
         # the formula written in LaTeX ($\text{H}_2\text{O}$): one pair of math delimiters, then one \boxed{} come off,
         # then spaces are dropped, and what is left must be one of the usual spellings of the formula, exactly
         s = answer.strip().rstrip(".").strip()
@@ -186,6 +189,8 @@ def judge(text: str, want: str) -> bool:
             s = s[len("\\boxed{"):-1]
         if s.replace(" ", "") in LATEX_WATER:
             return True
+        if not re.search(r"\$|\\\(|\\\[", answer):  # H_2O outside LaTeX is read like H2O, in a sentence too
+            answer = PLAIN_WATER.sub("H2O", answer)
     if not want.isdigit():
         return bool(re.search(want, answer, re.I))
     # a number: the answer ends with it, names no number but it and those of the question, and puts no sign on it
@@ -247,6 +252,13 @@ def wrong(record: dict) -> dict[str, tuple[str, str]]:
     return out
 
 
+def unreadable(record: dict, answer: dict, want: str) -> bool:
+    """Is what follows the thought no answer to read: cut by the limit, empty, a thought that never closed, or a loop?"""
+    said = re.split(THOUGHT_END, unmarked(answer.get("text") or ""))[-1]
+    return bool(was_cut(record, answer, want) or not said.strip() or re.search(r"<(?:[A-Za-z0-9_]+\|)?think>", said)
+                or cell_gate.degenerate(said, LOOP_RATIO))
+
+
 def usable(record: dict) -> bool:
     """A file whose answers can be read: every question was asked and got an answer that ends, holds no loop and is not empty,
     and at least half are right (a file that breaks its weights answers none). A small model's wrong answer is a fact about
@@ -254,12 +266,7 @@ def usable(record: dict) -> bool:
     got = record.get("answers") or []
     if record.get("error") or [x.get("question") for x in got] != [q for q, _ in QUESTIONS]:
         return False
-    for x, (_, want) in zip(got, QUESTIONS):
-        answer = re.split(THOUGHT_END, unmarked(x.get("text") or ""))[-1]
-        if (was_cut(record, x, want) or not answer.strip() or re.search(r"<(?:[A-Za-z0-9_]+\|)?think>", answer)
-                or cell_gate.degenerate(answer, LOOP_RATIO)):
-            return False
-    return 2 * right(record) >= len(QUESTIONS)
+    return not any(unreadable(record, x, want) for x, (_, want) in zip(got, QUESTIONS)) and 2 * right(record) >= len(QUESTIONS)
 
 
 def main() -> int:
@@ -294,12 +301,14 @@ def main() -> int:
     except Exception as e:  # a file that does not load is a result, kept like any other
         record["error"] = f"{type(e).__name__}: {e}"[:2000]
     record["result"] = verdict(record)
+    import model_list    # it reads this module
+    record.update(model_list.not_judged(record))
     a.out.mkdir(parents=True, exist_ok=True)
     name = re.sub(r"[^A-Za-z0-9._-]+", "_", f"{a.runtime}__{a.ref}__{a.backend}") + f"__{record['date']}T{record['time']}.json"
     with open(a.out / name, "x", encoding="utf-8") as out:  # a record is never replaced: the list points at it
         out.write(json.dumps(record, indent=1, ensure_ascii=False) + "\n")
     print(f"{record['result']} {a.ref} " + (record.get("error") or " | ".join(
-        x["text"].strip().replace("\n", " ")[:60] for x in record["answers"])))
+        x["text"].strip().replace("\n", " ")[:60] for x in record["answers"])) + (f" ({record['note']})" if "note" in record else ""))
     return record["result"] != "pass"
 
 

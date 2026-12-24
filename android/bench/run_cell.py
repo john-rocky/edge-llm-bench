@@ -600,7 +600,7 @@ def measured_model(model_id, name, revision, window):
                          f"neither downloaded nor sent ({found.why})")
     if found.path is None:
         at = revision or found.want["revision"]
-        download_model_file(model_id, name, found.want and found.want["bytes"], revision=at,
+        download_model_file(model_id, measured_files.hub_name(name, revision), found.want and found.want["bytes"], revision=at,
                             **({"force_download": True} if found.state == measured_files.CUT else {}))
         found = measured_files.find(model_id, name, revision)
         if found.path is None:

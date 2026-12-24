@@ -1,20 +1,26 @@
-"""A newer file of a model in the weekly run is measured beside the older one before it takes its place.
+"""A newer file of a model that the Android phones run is measured beside the older one before it takes its place.
 
-`beside` of a model holds {"old": the older file's whole entry, "new": the newer one's ref, "since": the day it was seen}.
+`beside` of a model holds {"old": the older file's whole entry, "new": the newer one's ref, "since": the day it was seen}, and "night": the day of
+the newest comparison on an attached phone, once there is one.
 The two are found when the list reads the Hub again (model_list.add): the same name with other content, or a new name in the
 same repository with the same bits. From then on:
 
   the newer file has no usable answer yet     the week goes on with the older one alone
-  it has                                      the cloud Android phones' week runs both, in turns, in the model's one job
-  both have three counted runs from one job   the older one leaves (`replaced` names a file that is still on the Hub)
+  it has                                      the cloud Android phones' week runs both, in turns, in the model's one job, and the
+                                              attached phones' tables have a row of the older one after that of the newer one (their
+                                              weekly table for one pair at a time)
+  both have three counted runs from one job   the older one leaves (`replaced` names a file that is still on the Hub): from a job of
+                                              the cloud phones and a night of an attached one, where both kinds run the pair; two weeks
+                                              after the answers one kind is enough
   the same, and the newer one reads lower     both stay until a person takes the newer one (`newer --take REF`) or a later
                                               job says otherwise
   no room for both on a phone                 the newer one runs alone, and the older one leaves
 
-Only the forced task (native-benchmark-1024x256) runs with both. docs/model-list.md, "A newer file of a model".
+Only the forced task (native-benchmark-1024x256) runs with both, or the first task of a file that has no forced row. docs/model-list.md, "A newer file of a model".
 """
 from __future__ import annotations
 
+import datetime
 import json
 import re
 import statistics
@@ -24,6 +30,8 @@ import build_summary
 import changed
 import lab_pairs
 
+CLOUD, NIGHT = "the cloud phones", "an attached phone"
+WAIT_DAYS = 14  # so long after its answers a newer file waits for the second kind of phone
 COUNTED = 3  # runs of each side, the one that writes the engine's cache files left out
 # words of a file name that say what a file is for, or how long its context is: a file that differs in one of them is
 # another kind of file and takes nobody's place
@@ -105,6 +113,15 @@ def place(m: dict) -> dict[str, str]:
     return {ref: old.split("/", 2)[2] for ref, old in first.items()}
 
 
+def before(m: dict) -> dict:
+    """The model as it was before the newer files that are still measured came, for tests that say how rows look without them."""
+    files = m["files"]
+    for p in m.get("beside", []):
+        old = ref_of(p["old"])
+        files = [p["old"] if ref_of(f) == old else f for f in files if ref_of(f) == old or ref_of(f) != p["new"]]
+    return {**{k: v for k, v in m.items() if k != "beside"}, "files": files}
+
+
 def in_turns(m: dict, usable) -> tuple[dict, dict[str, dict]]:
     """(the model with the files the week runs, {ref of a newer file: the older one that runs beside it}).
     usable(file) says whether its answers let it into a row."""
@@ -135,7 +152,8 @@ def counts(path: Path, r: dict, task: str) -> bool:
 
 def measured(p: dict, new: dict, raw: Path, task: str) -> tuple[list[dict], list[str]]:
     """(the newest comparison of a pair on each phone, what the last job without one lacks). A comparison is one job in which
-    each file has COUNTED runs that count, on every processor on which either has any: {folder, phone, speeds: [(processor,
+    each file has COUNTED runs that count, on every processor on which either has any; for an attached phone the job is a night's
+    folder, and the tasks are those in which the older file ran: {folder, phone, place, speeds: [(processor,
     "prompt speed" or "decode", the older file, the newer one)]}, a file as scripts/changed.py takes a side: {median, low, high, n}."""
     shas, found, lacks = {p["old"]["sha256"]: 0, new["sha256"]: 1}, {}, []
     for folder in sorted(raw.glob("20*-android")):
@@ -152,13 +170,17 @@ def measured(p: dict, new: dict, raw: Path, task: str) -> tuple[list[dict], list
                 continue
             side = shas.get((r.get("model") or {}).get("sha256"))
             ddp = (r.get("conditions") or {}).get("ddp") or {}
-            if side is not None and ddp.get("turns") and r.get("task") == task:
-                job = jobs.setdefault((ddp.get("deviceId"), ddp.get("sessionId"), ddp.get("jobId"), ddp.get("executionId")), {})
+            if side is not None and (ddp.get("turns") and r.get("task") == task if ddp else r.get("task")):
+                about = r.get("device") or {}
+                job = jobs.setdefault((ddp.get("deviceId"), CLOUD, ddp.get("sessionId"), ddp.get("jobId"), ddp.get("executionId")) if ddp else
+                                      (about.get("modelIdentifier"), NIGHT, about.get("serialSha256"), r["task"]), {})
                 # a newer engine build may run beside the pinned one in the same job: its runs are counted for themselves
                 runs = job.setdefault(r.get("runtime"), {}).setdefault(r.get("engineVersion"), ([], []))
-                if counts(path, r, task):
+                if counts(path, r, r["task"]):
                     runs[side].append(r["metrics"])
-        for (phone, *_), job in jobs.items():
+        for (phone, place_, *_), job in jobs.items():
+            if place_ == NIGHT and not any(old for builds in job.values() for old, _ in builds.values()):
+                continue    # a task the older file had no row for
             best = {arm: max(builds.values(), key=lambda runs: min(map(len, runs))) for arm, builds in job.items()}
             best = {arm: runs for arm, runs in best.items() if any(runs)}  # neither file runs there: nothing to wait for
             short = [f"{changed.processor('android', arm)}: {len(runs[1])} of the newer file, {len(runs[0])} of the older one"
@@ -166,11 +188,17 @@ def measured(p: dict, new: dict, raw: Path, task: str) -> tuple[list[dict], list
             if short or not best:
                 lacks = [f"{folder.name}, counted runs on the {x}" for x in short]
                 continue
-            found[phone] = {"folder": folder.name, "phone": phone, "speeds": [
+            found[phone] = {"folder": folder.name, "phone": phone, "place": place_, "speeds": [
                 (changed.processor("android", arm), name, *(spread([x[key] for x in runs[side]]) for side in (0, 1)))
                 for arm, runs in sorted(best.items())
                 for name, key in (("prompt speed", "promptTokensPerSecond"), ("decode", "decodeTokensPerSecond"))]}
     return list(found.values()), lacks
+
+
+def waited(new: dict, p: dict, today: str) -> bool:
+    """The newer file has had its answers for so long that a comparison on one kind of phone is enough."""
+    day = max([a["date"] for a in new["answers"].values() if a.get("date")] or [p["since"]])
+    return (datetime.date.fromisoformat(today) - datetime.date.fromisoformat(max(day, p["since"]))).days >= WAIT_DAYS
 
 
 def spread(values: list[float]) -> dict:
@@ -195,7 +223,7 @@ def errors(m: dict, known: dict) -> list[str]:
     out, refs = [], {ref_of(f) for f in m["files"]}
     for p in m.get("beside", []):
         old = p.get("old") or {}
-        if set(p) != {"old", "new", "since"} or not re.fullmatch(r"\d{4}-\d\d-\d\d", str(p["since"])) \
+        if set(p) - {"night"} != {"old", "new", "since"} or not re.fullmatch(r"\d{4}-\d\d-\d\d", str(p["since"])) \
                 or not {"runtime", "repo", "file", "revision", "sha256", "bytes", "shards", "set", "answers"} <= set(old):
             out.append("beside needs old (a file's whole entry), new (a ref) and since (a day)")
         elif p["new"] not in refs:

@@ -81,11 +81,11 @@ def repos_of(author: str) -> list[str]:
     return [m["id"] for m in model_bits.hub_pages(f"models?author={author}&limit=1000&expand[]=sha")]
 
 
-def listing(repo: str) -> dict[str, dict]:
+def listing(repo: str, hub_files=None) -> dict[str, dict]:
     """The files of a repo; none when it is closed to us. A repo that answers 404 stops the reading: a person removes a
     repo that is gone for good from the list."""
     try:
-        return model_bits.hub_files(repo)[1]
+        return (hub_files or model_bits.hub_files)(repo)[1]
     except urllib.error.HTTPError as e:
         if e.code in (401, 403):
             return {}
@@ -179,9 +179,11 @@ def named_mlx(repo: str, base: str) -> bool:
         and own_name("mlx-swift", repo, base)
 
 
-def candidates(base: str, litert_repos=(), mlx_repos=()) -> dict[str, list[tuple[str, str]]]:
+def candidates(base: str, litert_repos=(), mlx_repos=(), hub_files=None) -> dict[str, list[tuple[str, str]]]:
     """{runtime: [(repo, file)]}; the file is '' for an MLX folder. `litert_repos`: repos known to hold this model
-    under another name. `mlx_repos`: MLX repos of other accounts a person read; the name rule holds for them too."""
+    under another name. `mlx_repos`: MLX repos of other accounts a person read; the name rule holds for them too.
+    `hub_files`: reads one repo's listing, for a caller that keeps the listings of its run."""
+    files_of = functools.partial(listing, hub_files=hub_files) if hub_files else listing
     org, name = base.split("/")
     found: dict[str, list[tuple[str, str]]] = {r: [] for r in RUNTIMES + EXTRA_RUNTIMES}
     short = short_name(base)
@@ -190,15 +192,15 @@ def candidates(base: str, litert_repos=(), mlx_repos=()) -> dict[str, list[tuple
     named = [r for a in LITERT_ORGS for r in repos_of(a) if own_name("litert-lm", r, base)
              and (short == name or r in by_name(a))]
     for repo in dict.fromkeys((*named, *litert_repos)):
-        found["litert-lm"] += [(repo, f) for f in litert_files(listing(repo))]
+        found["litert-lm"] += [(repo, f) for f in litert_files(files_of(repo))]
     for author in dict.fromkeys((org, *GGUF_ORGS)):
         for repo in by_name(author):
             if not own_name("llama.cpp", repo, base) or "gguf" not in repo.lower():
                 continue
-            found["llama.cpp"] += [(repo, f) for f in sorted(listing(repo)) if gguf_name(f, base)]
+            found["llama.cpp"] += [(repo, f) for f in sorted(files_of(repo)) if gguf_name(f, base)]
     # the GGUF files made for this bench when no public one matched (docs/model-list.md): one folder per model, named
     # as the base's own name
-    found["llama.cpp"] += [(MADE_REPO, f) for f in sorted(listing(MADE_REPO)) if made_file(f, base)]
+    found["llama.cpp"] += [(MADE_REPO, f) for f in sorted(files_of(MADE_REPO)) if made_file(f, base)]
     for author in dict.fromkeys((org, "mlx-community")):
         for repo in by_name(author):
             if MLX_NAME.search(repo) and own_name("mlx-swift", repo, base):
@@ -209,11 +211,11 @@ def candidates(base: str, litert_repos=(), mlx_repos=()) -> dict[str, list[tuple
     found["mlx-swift"] += [(r, "") for r in made if made_mlx(r, base)]
     for repo in dict.fromkeys([*made, *search("", f"{name}-ExecuTorch", base)]):
         if own_name("executorch", repo, base):
-            found["executorch"] += [(repo, f) for f in sorted(listing(repo)) if f.endswith(".pte")]
+            found["executorch"] += [(repo, f) for f in sorted(files_of(repo)) if f.endswith(".pte")]
     for repo in made:
         if own_name("core-ai", repo, base):
             # The tracked file is the bundle folder, not the asset or its manifest.
-            folders = [n.split("/")[0] for n in listing(repo) if re.fullmatch(r"[^/]+/metadata\.json", n)]
+            folders = [n.split("/")[0] for n in files_of(repo) if re.fullmatch(r"[^/]+/metadata\.json", n)]
             if len(folders) == 1:
                 found["core-ai"].append((repo, folders[0]))
     return found

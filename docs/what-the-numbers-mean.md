@@ -32,6 +32,17 @@ is better. `LEADERBOARD.md` and `DASHBOARD.md` are not in the repository: `pytho
   limit. Without any of those it shows the middle of the launches that built the caches, but only if no other launch failed.
   If one did, the cell has no number and says why. If every launch failed, it has none either. Where it shows one of these two
   numbers, a note says which, and the number stands in no order.
+- A cell without any number says why, in the same words in every table; the words stand in `scripts/reasons.py`. A row that
+  is no longer measured on a device (`exclude-on=` in `matrices/dashboard-text-v1.cells`) keeps its last number in
+  LEADERBOARD.md and on the page of `./bench page`, with the reason beside it; DASHBOARD.md shows the reason alone. A note in
+  DASHBOARD.md names a newer run whose records were set aside.
+- "ran with the file made for the GPU" beside a number of LiteRT-LM on a CPU: the page of the model names that file for the
+  GPU (`FOR_THE_GPU` in `scripts/render_leaderboard.py`). The speed is measured and keeps its order, but it is not what the
+  model does on that CPU with the right file. LFM3 1.7B ran with both files in one session (2026-12-21 and 12-22, 1K text; two
+  sessions on the Galaxy S26). In the first pass of a launch, which the tables show, it read the prompt with the GPU's file 4 %
+  faster on a Pixel 11 Pro, 31 % slower on a Pixel 8a, and 6 % faster and 11 % slower on the S26. In the second pass it was 10 to
+  28 % slower on all three. It replied 1 to 6 % slower on the Pixels and 6 to 9 % faster on the S26. Other models differ in both
+  directions. The words go away with the first run of another file.
 - `llama-bench` repeats within one launch: one repetition counts, the first that had a whole pass before it (the first for
   the prompt, the second for the reply).
 
@@ -57,5 +68,5 @@ chat gets no order. All conditions:
 
 `⇡` beside a number: the runtime has a faster public form (another build, model file or setting that somebody measured, or that
 its maker names), and this number was not measured in it. A note names the form and, where that is known, how much faster it was where it was measured.
-`./bench page` has a numbered note for it. A
+`./bench page` has a numbered note for it, `./bench compare` a sentence. The forms are listed in `methodology/fastest-forms.tsv`. A
 number without the mark is not proven to be the fastest one: a form that nobody has measured gives no mark.

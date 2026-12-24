@@ -318,8 +318,7 @@ class Rule(unittest.TestCase):
             return stored_reply.flags("/none/r.json", record(
                 task=task, metrics={"generatedTokenCount": made, "promptTokenCount": 20}, decodedText=GOOD, parameters=parameters))
         self.assertEqual([over(n, maxTokens=128) for n in (492, 129, 128)], [["reply-over-492-of-128"], [], []])
-        # only the budget the record names: many phone runs of older LiteRT-LM name none
-        self.assertEqual(over(492), [])
+        self.assertEqual(over(492), ["reply-over-492-of-128"])      # the task's budget: older Android records name none
         self.assertEqual(over(4576, "endurance-chat-2m", maxTokens=256), [])      # there it is the budget of each turn
 
 
@@ -678,7 +677,7 @@ class StoredRecords(unittest.TestCase):
               "reply-not-checked": 8,
               "reply-not-kept-whole": 920,
               "reply-off-task": 6,
-              "reply-over": 2,
+              "reply-over": 299,
               "reply-repeats-itself": 11,
               "reply-stopped": 51,
               "reply-without-its-prompt": 11}
@@ -688,14 +687,19 @@ class StoredRecords(unittest.TestCase):
             sources = {r["source"] for r in csv.DictReader(fh)
                        if r["task"].startswith(stored_reply.TASKS) and r["campaign"].split("/")[-1][:10] <= "2026-12-15"
                        and zlib.crc32(r["source"].encode()) % 6 == 0}
-        found = collections.Counter()
+        found, replies = collections.Counter(), set()
         for source in sources:
             path = os.path.join(build_summary.ROOT, source)
             with open(path, encoding="utf-8") as fh:
                 records = [json.loads(line) for line in fh if line.strip()] if path.endswith(".jsonl") else [json.load(fh)]
             for rec in records:
                 found.update(re.sub(r"-\d+-of-\d+$", "", flag) for flag in stored_reply.flags(path, rec))
+                replies.add(stored_reply.stored(path, rec)[1] or "")
         self.assertEqual(dict(found), self.COUNTS)
+        for reply in replies:       # letter by letter, as the two rules say it
+            letters = [ch for ch in reply if ch.isalpha()]
+            self.assertEqual(stored_reply.latin(reply), 2 * sum(ch.isascii() for ch in letters) > len(letters), reply)
+            self.assertEqual("reply-in-chinese" in stored_reply.language(reply), 2 * sum("\u4e00" <= ch <= "\u9fff" for ch in letters) > len(letters), reply)
 
 
 if __name__ == "__main__":

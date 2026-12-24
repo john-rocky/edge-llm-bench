@@ -1,7 +1,7 @@
 # Dashboard text-only model set, v1 (prepared 2026-09-05).
 # Model set: Gemma 4
 # E2B/E4B + Qwen3 0.6B/1.7B/4B, text-only first. The 2026-12-19 additions
-# are in part t (the Mac's three large models in part u). Qwen3.5 2B/4B and LFM2.5 placeholders remain disabled below.
+# are in part t (the Mac's two large models in part u). Qwen3.5 2B/4B and LFM2.5 placeholders remain disabled below.
 # See docs/dashboard-cells-v1.md for the model files and platform coverage.
 #
 # Original set: one short-chat cell per (model, arm) on each platform. The arms are
@@ -136,15 +136,12 @@ android litert-lm litert-community/gemma-4-E4B-it-litert-lm long-context-1024-ge
 android litert-lm litert-community/gemma-4-E4B-it-litert-lm long-context-1024-gen256 backend=gpu engine-build=v0.21.0-pregpu cooldown=300 file=gemma-4-E4B-it.litertlm context-tokens=2048 exclude-on=pixel8a:pixel8a-8gb-4b-class-does-not-fit-swap-thrash;pixel11pro:file-over-this-device-limit-models-tracked-models-json
 android llama.cpp unsloth/gemma-4-E4B-it-GGUF long-context-1024-gen256 cooldown=300 file=gemma-4-E4B-it-Q4_K_M.gguf context-tokens=2048 exclude-on=pixel8a:pixel8a-8gb-4b-class-does-not-fit-swap-thrash;pixel11pro,s26:file-over-this-device-limit-models-tracked-models-json
 
-# No Android rows for the three large models. The selected files are
-# Qwen3.8-27B 15,169,077,248 bytes, Gemma 4 26B-A4B 16,906,960,896 bytes,
-# Qwen4-35B-A3B 29,401,530,368 bytes (LiteRT-LM files, 2026-12-19).
-# All exceed MemTotal on Galaxy S26 (11,389,756 kB) and Pixel 8a (7,754,700 kB).
+# No Android rows for the two large models. The selected files are
+# Qwen3.8-27B 15,169,077,248 bytes and Gemma 4 26B-A4B 16,906,960,896 bytes (LiteRT-LM files, 2026-12-19).
+# Both exceed MemTotal on Galaxy S26 (11,389,756 kB) and Pixel 8a (7,754,700 kB).
 # Pixel 11 Pro MemTotal is 16,030,520 kB × 1,024 = 16,415,252,480 bytes. The smallest file,
 # Qwen3.8-27B, leaves 1,246,175,232 bytes for the OS and runtime together. The OS needs
 # part of this RAM. This is a capacity estimate.
-# Qwen4-35B-A3B reads its per-layer embedding table from storage on demand, so its file size is not its RAM need; its
-# model card gives 16.9 GiB (this file) and 10.0 GiB (the 2-bit file) on the GPU, and names Macs and NVIDIA GPUs only.
 
 # =========================== iPhone ============================
 # litert = Metal GPU (the runtime default); mlx = Metal; llama.cpp = the
@@ -242,11 +239,8 @@ ios mlx-swift mlx-community/gemma-4-e4b-it-qat-OptiQ-4bit long-context-1024-gen2
 ios mlx-swift mlx-community/gemma-4-e4b-it-4bit long-context-1024-gen256 cooldown=300
 ios llama.cpp unsloth/gemma-4-E4B-it-GGUF/Q4_K_M long-context-1024-gen256 cooldown=300 context-tokens=2048
 
-# No iOS rows for the three large models. Each selected LiteRT-LM file exceeds the iPhone 18 Pro's RAM (11,555 MB in its records).
-# Qwen3.8-27B 15,169,077,248 bytes, Gemma 4 26B-A4B 16,906,960,896 bytes,
-# Qwen4-35B-A3B 29,401,530,368 bytes (LiteRT-LM files, 2026-12-19).
-# Qwen4-35B-A3B reads its per-layer embedding table from storage on demand, so its file size is not its RAM need; its
-# model card gives 16.9 GiB (this file) and 10.0 GiB (the 2-bit file) on the GPU, and names Macs and NVIDIA GPUs only.
+# No iOS rows for the two large models. Each selected LiteRT-LM file exceeds the iPhone 18 Pro's RAM (11,555 MB in its records).
+# Qwen3.8-27B 15,169,077,248 bytes, Gemma 4 26B-A4B 16,906,960,896 bytes (LiteRT-LM files, 2026-12-19).
 
 # --- ONNX Runtime GenAI (arm onnxruntime-genai-cpu; weekly since 2026-10-09, with the iPhone 18
 # Pro's pinned app build of that day, which carries the adapter — docs/dashboard-recurring-job-v1.md §3): the
@@ -394,14 +388,6 @@ mac llama.cpp unsloth/gemma-4-26B-A4B-it-GGUF/UD-Q4_K_M short-chat cooldown=60
 mac mlx-swift mlx-community/gemma-4-26b-a4b-it-4bit long-context-1024-gen256 cooldown=60
 mac litert-lm litert-community/gemma-4-26B-A4B-it-litert-lm long-context-1024-gen256 cooldown=60 context-tokens=2048
 mac llama.cpp unsloth/gemma-4-26B-A4B-it-GGUF/UD-Q4_K_M long-context-1024-gen256 cooldown=60 context-tokens=2048
-
-# --- Qwen4-35B-A3B ---
-mac mlx-swift mlx-community/Qwen4-35B-A3B-4bit short-chat cooldown=60 exclude=pinned-mlx-swift-lm-has-no-qwen4
-mac litert-lm litert-community/Qwen4-35B-A3B short-chat cooldown=60 exclude=not-measured-by-this-list
-mac llama.cpp ggml-org/Qwen4-35B-A3B-GGUF/Q4_K_M short-chat cooldown=60 exclude=not-measured-by-this-list
-mac mlx-swift mlx-community/Qwen4-35B-A3B-4bit long-context-1024-gen256 cooldown=60 exclude=pinned-mlx-swift-lm-has-no-qwen4
-mac litert-lm litert-community/Qwen4-35B-A3B long-context-1024-gen256 cooldown=60 context-tokens=2048 exclude=not-measured-by-this-list
-mac llama.cpp ggml-org/Qwen4-35B-A3B-GGUF/Q4_K_M long-context-1024-gen256 cooldown=60 context-tokens=2048 exclude=not-measured-by-this-list
 
 # --- ONNX Runtime GenAI (arm onnxruntime-genai-{cpu,webgpu}; weekly since 2026-10-09): the
 # published onnx-community Qwen3 folders at the engine default (docs/ortgenai-arm-v1.md; recipes in

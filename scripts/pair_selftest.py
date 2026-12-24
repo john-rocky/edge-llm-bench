@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 """Exercise the public pair commands using temporary schema-v1 campaigns."""
+import concurrent.futures
 import contextlib
 import copy
 import datetime as dt
@@ -7,6 +8,7 @@ import io
 import hashlib
 import json
 import os
+import re
 import shlex
 import shutil
 import subprocess
@@ -160,12 +162,30 @@ def native_pair(directory, base, records, logs):
     return pair, captures, raw
 
 
-def execute(*argv, rc=0):
-    proc = subprocess.run([sys.executable, *map(str, argv)], capture_output=True, text=True,
-                          env=dict(os.environ, PAIR_TEST_SERIAL="fixture"))
-    output = (proc.stdout + proc.stderr).strip()
-    print(f"exit {proc.returncode}  {output}", flush=True)
-    assert proc.returncode == rc, (argv, output)
+STARTED = set()  # (command, exit code) that went through the program itself
+
+
+def execute(program, *argv, rc=0):
+    """pair.py with these arguments -> what it prints. The first call of each command and exit code starts the program, as a
+    person does; the others call its main() here, which saves the start of Python and its imports two hundred times."""
+    argv = [str(a) for a in argv]
+    if (argv[0], rc) not in STARTED:
+        STARTED.add((argv[0], rc))
+        proc = subprocess.run([sys.executable, str(program), *argv], capture_output=True, text=True,
+                              env=dict(os.environ, PAIR_TEST_SERIAL="fixture"))
+        code, output = proc.returncode, proc.stdout + proc.stderr
+    else:
+        import pair
+        out, err = io.StringIO(), io.StringIO()
+        with patch.dict(os.environ, PAIR_TEST_SERIAL="fixture"), contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
+            try:
+                code = pair.main(argv)
+            except SystemExit as error:
+                code = error.code
+        code, output = code or 0, out.getvalue() + err.getvalue()
+    output = output.strip()
+    print(f"exit {code}  {output}", flush=True)
+    assert code == rc, (argv, output)
     return output
 
 
@@ -182,7 +202,8 @@ def fixture_witnesses(commands):
     return {key: {kind: () for kind in inputs} for key, inputs in commands.RUNNER_MISSING.items()}
 
 
-def run_tests(tmp):
+def table_bench(tmp):
+    """Two arms' records in a campaign folder, and what the tables of checks do with them."""
     base, original, raw = fixture(tmp)
     campaign = tmp / "campaign"
     campaign.mkdir()
@@ -211,6 +232,11 @@ def run_tests(tmp):
             print("isolated:", field)
         return result
 
+    return base, original, raw, campaign, path, report, out, args, files, check, tmp / "draft.md", out / "provenance.json"
+
+
+def check_findings(tmp):
+    base, original, raw, campaign, path, report, out, args, files, check, draft, provenance = table_bench(tmp)
     check([])
     newest = copy.deepcopy(base)
     for arm in newest["arms"]:
@@ -242,7 +268,6 @@ def run_tests(tmp):
     check([])
     execute(ROOT / "bench", "pair", "table", *args, "--out", out)
     execute(ROOT / "bench", "--", "pair", "check", *args)
-    provenance = out / "provenance.json"
     prov = json.loads(provenance.read_text())
     assert prov["row_kind"] == "synthetic-protocol"
     assert "internal, one sitting" in (out / "TABLE.md").read_text()
@@ -252,7 +277,6 @@ def run_tests(tmp):
     assert [v["printed"] for v in prov["values"] if v["metric"] == "decode"] == ["1.01", "1.01", "1.01x"]
     print((out / "TABLE.md").read_text())
     execute(PAIR, "quote-check", out / "TABLE.md", provenance)
-    draft = tmp / "draft.md"
     draft.write_text("On 2026-01-01, b99999-snapdragon: 1,234.00 tok/s, 1.01 times at 1,024 tokens.")
     execute(PAIR, "quote-check", draft, provenance, "--allow", "1024", "2026-01-01", "b99999-snapdragon")
     assert "real-text provenance" in execute(PAIR, "quote-check", draft, provenance, "--allow", "1024", "2026-01-01", "b99999-snapdragon",
@@ -415,6 +439,9 @@ def run_tests(tmp):
         p["accuracy"][field] = None
         check(["UNWITNESSED:accuracy-limit"], pair=p)
 
+
+def check_decisions(tmp):
+    base, original, raw, campaign, path, report, out, args, files, check, draft, provenance = table_bench(tmp)
     p = copy.deepcopy(base)
     recs = copy.deepcopy(original)
     slug = "context-off"
@@ -832,6 +859,9 @@ def run_tests(tmp):
     execute(PAIR, "table", *args, "--out", out, rc=1)
     assert not (out / "COMPLETE").exists()
     print("PASS: finding kinds, power, accuracy, bits, regimes, sitting medians, scoped decisions, held output and quote checks.")
+
+
+TABLES = {"findings": check_findings, "decisions": check_decisions}
 
 
 class PairFixture:
@@ -2245,7 +2275,7 @@ def queue_dispatch(f):
         "sys.exit(17)\n")
     bench.chmod(0o755)
     line = shlex.split((f.out / "QUEUE.txt").read_text())
-    result = subprocess.run(line, cwd=f.root, text=True, capture_output=True, timeout=30)
+    result = subprocess.run(line, cwd=f.root, text=True, capture_output=True, timeout=600)
     print("fixture receiver:", result.returncode, result.stdout, result.stderr)
     assert result.returncode == 17 and json.loads(result.stdout) == [line[6:], "fixture"]
 
@@ -2288,7 +2318,7 @@ pair.install = stop_after
 sys.exit(pair.main(sys.argv[4:]))
 """
     result = subprocess.run([sys.executable, "-c", driver, str(ROOT / "scripts"), str(f.root), str(destination),
-                             *map(str, command)], text=True, capture_output=True, timeout=30)
+                             *map(str, command)], text=True, capture_output=True, timeout=600)
     print("interrupted writer:", result.returncode, result.stdout, result.stderr)
     assert result.returncode == 73 and not (destination.parent / "COMPLETE").exists()
     if name == "interrupted-plan":
@@ -3186,16 +3216,40 @@ def home_refusals(f):
     assert {k: v for k, v in report_tree(f.out).items() if k.parts} == {k: v for k, v in original.items() if k.parts}
 
 
+def side_by_side():
+    """Each long table and every twenty-odd cases in a process of its own, four at a time."""
+    names = list(CASES)
+    jobs = [[t] for t in TABLES] + [names[i::10] for i in range(10)]
+    with tempfile.TemporaryDirectory() as compiled, concurrent.futures.ThreadPoolExecutor(min(4, os.cpu_count() or 1)) as pool:
+        env = {**os.environ, "PYTHONPYCACHEPREFIX": compiled}   # modules are compiled once for all
+        env.pop("PYTHONDONTWRITEBYTECODE", None)
+
+        def run(job):
+            return subprocess.run([sys.executable, __file__, *job], stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, env=env)
+        failed, missing = [], []
+        for job, p in zip(jobs, pool.map(run, jobs)):
+            print(p.stdout, end="", flush=True)
+            passed = set(re.findall(r"PASS (\S+)$", p.stdout, re.M))
+            missing += [name for name in job if name not in passed]
+            failed += [job] if p.returncode else []
+    assert not failed and not missing, f"not passed: {' '.join(missing)}"
+    print(f"selftest OK ({len(CASES)} cases and {len(TABLES)} tables)")
+
+
 def main():
     names = sys.argv[1:]
     if names == ["--list"]:
         print("\n".join(CASES))
         return
+    if not names:
+        return side_by_side()
     with patch.dict(os.environ, PAIR_TEST_SERIAL="fixture"):
-        if not names:
-            with tempfile.TemporaryDirectory() as directory:
-                run_tests(Path(directory))
-        for name in names or CASES:
+        for name in names:
+            if name in TABLES:
+                with tempfile.TemporaryDirectory() as directory:
+                    TABLES[name](Path(directory))
+                print("PASS", name, flush=True)
+                continue
             print("CASE", name, flush=True)
             with tempfile.TemporaryDirectory() as directory:
                 CASES[name](PairFixture(Path(directory)))

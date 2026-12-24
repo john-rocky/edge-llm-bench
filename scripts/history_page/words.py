@@ -247,7 +247,7 @@ SHORTER = {   # its reasons in plain words; one that is not here is shown as it 
     "the number of threads was not recorded": "the number of threads was not recorded",
     "the processor's clock at the start was not recorded": "the CPU clock at the start was not recorded",
     "the processor's clock was already lowered at the start": "the phone had lowered its CPU clock before the start",
-    "the lab phone did not hold the processor's clock alike": "the CPU clock was not the same for both",
+    "the lab phone did not hold the processor's clock alike": "the CPU clock at the start was not the same in all runs",
     "the model files are not known to have the same bits": "the files are not known to have the same bits",
     "the model files have different bits": "the files have different bits"}
 
@@ -268,7 +268,9 @@ def why_no_order(reasons, one, other, own_files=True):
     for why, mine, theirs in reasons:
         if mine in STATES or theirs in STATES:
             why = f"{one} timed on {STATES.get(mine, mine)}, {other} on {STATES.get(theirs, theirs)}"
-        parts.append(shorter(why))
+        clocks = [re.fullmatch(r"clock held at (\d+) to (\d+) %", words) for words in (mine, theirs)]
+        parts.append(shorter(why) + (" ({} began at {} % of the maximum, {} at {} %)".format(*(
+            x for name, found in zip((one, other), clocks) for x in (name, " to ".join(dict.fromkeys(found.groups()))))) if own_files and all(clocks) else ""))
     if own_files and reasons and HIGHER in reasons[0]:
         parts.append(f"each with its own file, {one if reasons[0][1] == HIGHER else other} has the higher number")
     return "; ".join(parts)

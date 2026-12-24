@@ -172,6 +172,54 @@ class ArmRow(unittest.TestCase):
         self.assertEqual(a["cold_median"], 30.5)
 
 
+class FileMadeForTheGpu(unittest.TestCase):
+    """A number of LiteRT-LM on a CPU says so where the page of its model names the file for the GPU (render_leaderboard.FOR_THE_GPU)."""
+    WRONG, RIGHT = (f"litert-community_LFM3-1.7B-LiteRT_LFM3-1.7B_mixed_int4_{x}ekv2048.litertlm" for x in ("gpu_", ""))
+    SAID = "ran with the file made for the GPU"
+
+    def rows(self, file, runtime="litert-lm-cpu"):
+        return [dict(r, model_file=file) for r in session([30.0] * 3, [31.0] * 3, ["PASS"] * 3, runtime=runtime)]
+
+    def test_the_words_stand_beside_the_number(self):
+        both = "litert-community_Hy-MT3-1.8B_Hy-MT3-1.8B_int8_gpu_composite_v0200.litertlm"
+        for file, runtime, said in ((self.WRONG, "litert-lm-cpu", self.SAID), ("LFM3-1.7B_mixed_int4_gpu_ekv2048.litertlm", "litert-lm-cpu", self.SAID),
+                                    (self.WRONG, "litert-lm-cpu-xnnpack", self.SAID), (self.WRONG, "litert-lm-gpu", ""),
+                                    (self.RIGHT, "litert-lm-cpu", ""), (both, "litert-lm-cpu", ""), ("", "litert-lm-cpu", "")):
+            with self.subTest(file=file, runtime=runtime):
+                a = arm_row(self.rows(file, runtime))
+                self.assertEqual([render_leaderboard.beside_words(a, side) for side in ("cold", "warm")], [said] * 2)
+
+    def test_some_of_the_runs(self):
+        self.assertEqual(render_leaderboard.file_words(self.rows(self.WRONG)[:2] + self.rows(self.RIGHT)[:1]), "2 of 3 runs " + self.SAID)
+
+    def test_the_number_keeps_its_order(self):
+        """The words are no reason against an order: with them and without them the same is said of the number."""
+        wrong, right = (arm_row(self.rows(file)) for file in (self.WRONG, self.RIGHT))
+        for a in (wrong, right):
+            self.assertEqual((a["cold_told"], a["cold_stopped"], a["cold_median"]), ("", "", 30.0))
+            self.assertEqual(render_leaderboard.held_back("android", "long-context-1024-gen256", ("litert-lm-cpu", a), "decode_tps"), [])
+
+    def test_every_stored_file_is_known(self):
+        """A file with "gpu" in its name behind a CPU run is in one of the two lists: whoever adds one reads the model's page first."""
+        lists = render_leaderboard.FOR_THE_GPU + render_leaderboard.FOR_BOTH
+        with open(os.path.join(build_summary.ROOT, "results", "summary", "device-runs.csv"), newline="", encoding="utf-8") as fh:
+            stored = {os.path.basename(r["model_file"]) for r in csv.DictReader(fh) if r["runtime"].startswith("litert-lm-cpu")}
+        self.assertEqual({f for f in stored if "gpu" in f.lower() and not bench_common.file_is(f, lists)}, set())
+        self.assertEqual({f for f in lists if not any(bench_common.file_is(s, [f]) for s in stored)}, set(), "in the list without a stored run")
+
+    def test_no_list_runs_such_a_file_on_a_cpu(self):
+        """But the two lists of 2026-09-11 that ran one file at both places on purpose."""
+        found = set()
+        for path in pathlib.Path(build_summary.ROOT, "matrices").glob("*.cells"):
+            for line in path.read_text(encoding="utf-8").splitlines():
+                words = line.split()
+                if words[1:2] == ["litert-lm"] and "backend=cpu" in words:
+                    file = next((w[5:] for w in words if w.startswith("file=")), words[2].split("/")[-1] + ".litertlm")
+                    if any(name.endswith(os.path.basename(file)) for name in render_leaderboard.FOR_THE_GPU):
+                        found.add(path.name)
+        self.assertEqual(found, {"catalog-x13-gpu-vs-cpu-s26.cells", "catalog-x13-gpu-vs-cpu-pixel8a.cells"})
+
+
 class ModelsWithoutARow(unittest.TestCase):
     def test_one_line_names_every_listed_model_that_has_no_row(self):
         import model_list
@@ -182,6 +230,17 @@ class ModelsWithoutARow(unittest.TestCase):
             self.assertEqual(render_dashboard.no_row_line([{"model_id": "org/shown/Q4_K_M"}]),
                              "No row on this page for 1 of the 2 models in models/tracked-models.json: Absent")
             self.assertIsNone(render_dashboard.no_row_line([{"model_id": "org/shown"}, {"model_id": "org/absent"}]))
+
+    def test_a_model_that_leaves_the_model_list_leaves_the_rows_too(self):
+        import model_list
+        listed = model_list.load()
+        self.assertEqual(model_list.coverage(listed), [])
+        cells = render_dashboard.DEFAULT_CELLS
+        with open(os.path.join(render_dashboard.ROOT, cells)) as fh:
+            ids = {line.split()[2] for line in fh if line.strip() and not line.startswith("#")}
+        left = next(m for m in listed["models"] if any(model_list.covers(m, model_id) for model_id in ids))
+        listed["models"].remove(left)
+        self.assertIn(os.path.basename(cells), " ".join(model_list.coverage(listed)))
 
 
 class LeaderboardColumns(unittest.TestCase):
@@ -268,6 +327,16 @@ class LeaderboardColumns(unittest.TestCase):
 
 
 class SummaryColumn(unittest.TestCase):
+    def test_a_session_that_does_not_count_says_why(self):
+        with tempfile.TemporaryDirectory() as root:
+            for name, text in (("no", '{"admitted": false, "reason": "too  slow"}'), ("silent", '{"admitted": false}'), ("yes", '{"admitted": true}'), ("broken", "{")):
+                os.makedirs(os.path.join(root, name, "app-path-android"))
+                with open(os.path.join(root, name, "SESSION.json"), "w", encoding="utf-8") as fh:
+                    fh.write(text)
+            got = {name: build_summary.session_rejected_of(os.path.join(root, name, "app-path-android", "run.json"), {})
+                   for name in ("no", "silent", "yes", "broken", "absent")}
+        self.assertEqual(got, {"no": "too slow", "silent": "no reason given", "yes": None, "broken": None, "absent": None})
+
     def test_text_check_column_three_values(self):
         records = {
             "pass.json": {"textCheck": {"status": "PASS", "flags": []}},
@@ -305,7 +374,7 @@ class SummaryColumn(unittest.TestCase):
         self.assertEqual(header, FIELDS + CPU_FIELDS + BACKEND_FIELDS + DROP_FIELDS + MEMORY_FIELDS + CAP_START_FIELDS
                          + ["run_flags"] + BENCH_FIELDS + ["model_sha256", "model_disk_mb"] + FIRST_STEP_FIELDS
                          + PASS_FIELDS + STATE_FIELDS + BESIDE_FIELDS + SETUP_FIELDS + GPU_MEMORY_FIELDS
-                         + LIBRARY_FIELDS + LENGTH_FIELDS + WORD_FIELDS + ["source_record"])
+                         + LIBRARY_FIELDS + LENGTH_FIELDS + WORD_FIELDS + ["session_rejected", "source_record"])
         by_name = {os.path.basename(r["source"]): r["text_check"] for r in got}
         self.assertEqual(by_name, {"pass.json": "PASS",
                                    "fail.json": "FAIL:text-empty-or-degenerate",
@@ -369,6 +438,11 @@ class Dashboard(unittest.TestCase):
             history = render_dashboard_html.history_rows(jcells)
             page = render_dashboard_html.render(jcells, {}, "2026-10-06T00:00:00", 10, history, False, "")
         return {(c["arm"], c["model_id"]): c for c in out}, md, history, page
+
+    def test_a_model_outside_the_lists_makes_no_cell(self):
+        out, *shown = self.render(extra_rows=session([7.5, 7.5, 7.5], [7.5, 7.5, 7.5], ["PASS"] * 3, model_id="org/unlisted"))
+        self.assertEqual({model_id for _, model_id in out}, {"org/model", "org/gguf", "org/other"})
+        self.assertNotIn("unlisted", str(shown))
 
     def test_status_text_fail_and_the_partial_cell(self):
         out, md, history, page = self.render()
@@ -932,6 +1006,22 @@ class Dashboard(unittest.TestCase):
                      "not-long-context-1024-gen256", "", None):
             with self.subTest(task=task):
                 self.assertFalse(render_leaderboard.shallow_cap(dict(capped, task=task)))
+
+    def test_an_old_number_says_how_many_days_ago_it_was_measured(self):
+        captured = datetime.date.fromisoformat(self.render()[0][("llama.cpp", "org/gguf")]["captured"])
+        for days, words in ((10, None), (11, "last measured 11 days ago")):
+            with self.subTest(days=days), patch.object(sys.modules[__name__], "TODAY", captured + datetime.timedelta(days=days)):
+                out, md, _, page = self.render()
+                self.assertEqual(out[("llama.cpp", "org/gguf")]["age_days"], days)
+                for text in (md, page):
+                    self.assertEqual(f"({words})" in text, bool(words))         # beside the day in the detail table
+                self.assertEqual(f" · {words}" in md, bool(words))              # in the grid
+                self.assertEqual(f'<span class="flag stale">{words}</span>' in page, bool(words))
+                self.assertNotRegex(md, r"· stale|\(stale\)")
+                self.assertNotRegex(page, r">stale<|\(stale\)")
+        said = render_dashboard.last_measured
+        self.assertEqual([said({"stale": True, "age_days": 1}), said({"stale": False, "age_days": 1})], ["last measured 1 day ago", ""])
+        self.assertEqual(said({"stale": True, "captured": "2026-10-06"}), "last measured on 2026-10-06")    # a file from before age_days
 
     def test_csv_carries_the_status_and_the_column(self):
         out, md, _, _ = self.render()
@@ -2597,13 +2687,17 @@ class WindowsSshWait(unittest.TestCase):
 
     def test_ssh_stream_closes_a_session_that_sends_nothing(self):
         import windows_ssh_executor as ex
-        popen, procs = self.local("printf 'WAITING x\\n'; exec sleep 30")
-        got = []
-        with self.assertRaises(RuntimeError) as cm:
-            for line in ex.ssh_stream("c", idle_seconds=0.5, popen=popen):
-                got.append(line)
+        popen, procs = self.local("printf 'WAITING x\\n'; exec sleep 100")
+        for idle in (0.5, 5, 50):       # on a busy computer the first line itself may take longer than the first of them
+            got = []
+            with self.assertRaises(RuntimeError) as cm:
+                for line in ex.ssh_stream("c", idle_seconds=idle, popen=popen):
+                    got.append(line)
+            self.assertIsNotNone(procs[-1].poll())
+            if got:
+                break
         self.assertEqual(got, ["WAITING x"])
-        self.assertIn("nothing came for 0.5 s", str(cm.exception))
+        self.assertIn(f"nothing came for {idle} s", str(cm.exception))
         self.assertIsNotNone(procs[0].poll())
 
 
@@ -3002,6 +3096,23 @@ class FileInAFolder(unittest.TestCase):
         files = ["Qwen3.8-27B/Qwen3.8-27B-Q4_0-head.gguf"]
         self.assertTrue(bench_common._artifact_matches("Qwen3.8-27B-Q4_0-head.gguf", "org/repo", files))
         self.assertFalse(bench_common._artifact_matches("model.onnx", "org/repo", ["cpu-int4/model.onnx"]))
+
+
+class OldReportsTest(unittest.TestCase):
+    def test_history_csv_repeats_no_verdict_of_a_rule_that_is_gone(self):
+        """It holds both numbers of a pair as the report has them."""
+        with tempfile.TemporaryDirectory() as folder:
+            report = pathlib.Path(folder, "results", "regression-reports", "2026-08-01-made-up")
+            report.mkdir(parents=True)
+            (report / "verdicts.json").write_text(json.dumps({"baseline": "engine:v1.0.0", "candidate": "engine:v1.1.0", "verdicts": [
+                {"mode": "device", "verdict": word, "cell": "a phone", "metric": "decode_tps", "base_median": 100, "cand_median": 120, "raw_delta_pct": 20.0}
+                for word in ("IMPROVED", "OK", "INFO-ONLY", "UNRELIABLE")]}))
+            with patch.object(build_summary, "ROOT", folder):
+                path, count = build_summary.build_history(out_dir=folder)
+            with open(path, newline="") as fh:
+                rows = list(csv.DictReader(fh))
+        self.assertEqual((count, {row["verdict"] for row in rows}), (4, {build_summary.NOT_DECIDED}))
+        self.assertEqual({(row["base_median"], row["cand_median"], row["raw_delta_pct"]) for row in rows}, {("100", "120", "20.0")})
 
 
 if __name__ == "__main__":

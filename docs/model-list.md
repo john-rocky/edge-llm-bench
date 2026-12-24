@@ -77,8 +77,9 @@ embedding at 6 bits and some layers at 5, and an MLX "4bit" folder can hold modu
 | `weekly_ids` | model ids the weekly tables use that are not in a tracked file's repo |
 | `weekly_round` | which table the rows go to: true, the weekly one, which the schedule runs; false, `matrices/dashboard-tracked-onchange-v1-<platform>.cells`, which no schedule runs: a person starts it when a model enters the list or a runtime's version changes (the command is in its first lines). `add` leaves a new model there, `./bench track NAME` puts it into the weekly round |
 | `native_rows` | `["android"]`: the weekly Android table also runs this model's complete sets on `native-benchmark-1024x256` (each runtime's own benchmark, 1,024 tokens in and 256 out, forced), in the weekly round or not, and also for a set whose other rows are in `rows_in`. LiteRT-LM runs it warm (`regime=warm`: the record is the second iteration of one process), on the CPU and the GPU; llama.cpp by `llama-bench` on the CPU. The Mac and iPhone tables have this task for every model |
-| `beside` | newer files of the weekly run that are measured beside the older ones (written by `newer`, `add` and `intake`): `old`, the older file's whole entry with its commit, `new`, the ref of the newer one, and `since`. See [A newer file of a model](#a-newer-file-of-a-model) |
+| `beside` | newer files of the weekly run that are measured beside the older ones (written by `newer`, `add` and `intake`): `old`, the older file's whole entry with its commit, `new`, the ref of the newer one, `since`, and `night`, the day of the newest comparison on an attached phone. See [A newer file of a model](#a-newer-file-of-a-model) |
 | `replaced` | `{older ref: newer ref}`, for an older file that is still on the Hub under its own name: it stands behind the others of its set |
+| `first_run` | LiteRT-LM files made for a Mac's GPU that have no speed from a Mac yet (written by `newest_files.py`): `ref`, `since`, `new` for one that came to the Hub that day, `renewed` for one whose content changed under its name, `rows`, the day its rows came, and `late`, the day it gave up its place without a speed. The Mac's weekly table has rows for three such files at once, new ones first, once they passed the answer check |
 | `retired` | the date and the reason a model left the rounds; it gets no rows, and its entry and results stay |
 | `cloud_sets` | the set of this model that only the cloud phones' week runs: the project's own phones have no time left for its rows in their week |
 | `rows_in` | the hand-written table that already holds this model's same-bits rows; none are generated |
@@ -91,7 +92,7 @@ A set's rows go into `matrices/dashboard-tracked-v1-<platform>.cells` (`weekly_r
 `matrices/dashboard-tracked-onchange-v1-<platform>.cells` (false) when all of these hold:
 
 1. every runtime has a file at the same bits;
-2. every runtime has a file whose answers can be used, on every backend it was asked on: each of the four questions got an answer that ends, is not empty and does not loop, and at least two are right. The list says how many are right (`right`); a file with all four right is taken first (an Android table runs two of the three runtimes, and waits for all three);
+2. every runtime has a file whose answers can be used, on every backend it was asked on: each of the four questions got an answer that ends, is not empty and does not loop, and at least two are right. A file made for a GPU by its name may fail on a CPU: then only its answers on a GPU count. The list says how many are right (`right`); a file with all four right is taken first (an Android table runs two of the three runtimes, and waits for all three);
 3. the licence was read, or is a declared Apache-2.0 or MIT;
 4. the device holds the largest file the table runs (`devices` gives each limit and where it comes from). An Android
    row excludes a device that does not; a Mac or iPhone table, whose rows take no such exclusion, has no row then.
@@ -164,8 +165,8 @@ out of the first five.
 
 ### A newer file of a model
 
-`python3 scripts/model_list.py newer` asks the Hub about every file the cloud Android phones' week runs and writes what it finds
-into the next list. `--dry-run` prints the changes and the rows, and writes nothing. A newer file is
+`python3 scripts/model_list.py newer` asks the Hub about every file the Android phones run (the cloud phones' week, the generated
+tables of the attached ones and the files a model follows) and writes what it finds into the next list. `--dry-run` prints the changes and the rows, and writes nothing. A newer file is
 
 - the same name with other content (another sha256; a commit that leaves the file as it is changes nothing), or
 - a new name in the same repository whose bits put it in the same set. A name that differs in a word for another kind of file
@@ -189,9 +190,71 @@ cache. A job never has more than 26 rows.
 two files never part: `newer --raw cloud-week-results/raw`. While a pair is not finished, `newer` says which processor lacks
 which runs in the last job.
 
+The attached phones' tables (`dashboard-tracked-*-android*`) get the same pair: the older file's row stands right after the newer
+one's, in the forced task, or in the first task of a file without a forced row, and each row of either file names its commit
+(`revision=`). The parts of the table are cut as if the older file were not there, and a phone whose part then has no room for it
+(`devices.<phone>.part_gb`) is left out of its rows (`exclude-on`). Their weekly
+table has one such pair at a time, for a week of nights has no hours for more: the pair that no night has compared goes first. Three
+counted runs of both files in one night are the comparison there. Where both kinds of phone run a pair, the older file leaves after a comparison
+on each, or on one of them from two weeks after the answer check. A file that a model follows is followed to its new name.
+Tables written by hand keep the names they have.
+
 So after a new file: `newer`, the answer check of the file, `answer` with its record, the next weekly run, and `newer` again.
-The tables of the other devices change to a file of the same name as soon as it passes the answer check, and to a file with a new
+[One command](#every-day-without-a-person) does all of it.
+The tables of the Mac and the iPhone change to a file of the same name as soon as it passes the answer check, and to a file with a new
 name when the older one leaves.
+
+### Every day, without a person
+
+`python3 scripts/newest_files.py` is `newer` with the answer check, made for a daily job. It compares sha256, never names.
+
+| What happened | What it does | Its line |
+|---|---|---|
+| a file is new | starts the file's answer check, here or in a queue | `found: ...` |
+| the check passed | writes the rows of both files | `passed: ...` |
+| the check failed | leaves the older file alone in the rows | `did not pass: ...`, with the record a person looks at |
+| a file made for a GPU did not pass on a CPU | no row; its record and its entry say that this judges nothing | `not judged: ...`, with the command for a computer with the GPU |
+| a queued check gave no record for 3 days | | `no answer: ...` |
+| a file for a Mac's GPU has rows for two weeks and no speed | gives its place to the next file | `no speed: ...` |
+| Hugging Face did not answer | nothing; the next start asks again | says so, and ends with 1 |
+
+A file made for a GPU by its name (`_gpu_composite_v0200` or `_v0200` of the pinned LiteRT-LM, or `gpu` without a version) counts too, new or in the list for
+long, when no Mac table runs it and it has no speed from a Mac. It gets rows in the Mac's week alone (`first_run`) and leaves them with
+its first speed. One start asks three such files at most, new and small ones first. When such a file gets new content under its old name, the Mac's
+rows wait until the new content passed the answer check, and only a run after that day counts as its speed.
+A file that a model follows on the Mac (`follow`) is told and asked too, but its rows do not wait: they run what Hugging Face has under the name.
+No CPU row and no phone takes it: a name does not say that a phone loads the file. Where the phones run
+an older file of the same kind as the model's own (`own` in `week`), its line says so, and a person gives the new one that place. The check asks on a CPU; when that
+fails, the line gives the command for a computer with the GPU.
+
+A file of another program (GGUF, MLX) that no phone runs keeps its entry when its content changes, until `add` reads it anew: without an
+answer check of the new content its set would lose its rows. One start makes about 900 requests, and Hugging Face takes 500 in five
+minutes from one address: a start takes about ten minutes, and says so while it waits.
+
+**What no list takes.** Each start also keeps the public files of the listed models that stand in no list, in
+`newest-files-left-out.json`: `ref`, `sha256`, `day` (its last commit), `runtime`, `base` and `reason` (made for one chip, another
+quantization, too large, ONNX, a repository without the model's name ...). The first reading is one line, later files get one line a
+repository: `left out: ...`. It reads the accounts named in `scripts/left_out.py`, no other account, and says what it did not get to. A
+program reads the result with `newest_files.left_out()`, which asks no Hub.
+
+The lines are printed and added to `newest-files-news.txt`, each once: `newest-files.json` holds what earlier starts did. The
+command commits nothing. `git status` shows what a person or a job has to commit: the lists and, in `results/answer-check`, the records.
+It ends with 0 when all steps worked, also when a file did not pass.
+
+Without a setting the check runs where the command runs: it downloads the file, asks four questions and deletes it. A check that has not
+ended after 40 minutes is stopped, the command says so and ends with 1: a large file needs another computer (below), or a start by hand. It needs
+`litert-lm-api` from PyPI (or `llama-server`, for a GGUF) in the version of `environment.lock.json`, and says so before the download when it
+is not there. To run it on another machine, put two commands into `ops/local-paths.json` (this machine's own file):
+
+```json
+{
+  "answer_queue": "ssh bench-box 'cd edge-llm-bench && git pull -q && nohup {command} > {name}.log 2>&1 &'",
+  "answer_collect": "rsync -a bench-box:edge-llm-bench/results/answer-check/ {folder}/"
+}
+```
+
+`{command}` is the check, to run in a clone of this repository there; a queue of your own can also use `{name}`, `{memory_gb}` and `{disk_gb}`.
+The first command must end by itself: the answer is fetched by the second one at a later start.
 
 ## Adding a model
 One command takes a model from its name to its rows in every weekly list:
@@ -220,17 +283,18 @@ prints what never ran: run it after adding a model of more than about 2 GB. Then
 `./bench track NAME --fetch` once on the computer the phones hang on: at night the job downloads nothing.
 `--dry-run` shows all of this and writes nothing.
 
-In a clone or a fork of your own, one more step. A cloud week and a Mac's week read the newest list from this repository's
-main, wherever they start, so they leave out a model that only your list has. The first line makes them measure your list, the
-second takes that back:
+A cloud week and a Mac's week measure the list of the checkout they start in, so in a clone or a fork of your own nothing
+more is needed. Models that are added here reach your weeks when you update your clone. A [workflow](cloud-week.md) measures
+the list at the commit it names: write the name of your own repository and the full sha of one of its commits there.
 
-    ./bench track --own-list on
+The first line makes these weeks read the newest list from this repository's main instead. They then leave out a model that
+only your list has. The second line takes that back:
+
     ./bench track --own-list off
+    ./bench track --own-list on
 
-It writes `"new_models": false` into `cloud-week.json` (`--settings FILE` for another file), so run it after you have made
-that file: a copy of the example made later takes the setting away again. From then on, models that are added
-here reach your weeks when you update your clone. A [workflow](cloud-week.md) measures the list at the commit it names: write
-the sha of a commit of your own repository there.
+`off` writes `"new_models": true` into `cloud-week.json` (`--settings FILE` for another file), so run it after you have made
+that file: a copy of the example made later takes the setting away again.
 
     ./bench track --list                    # the models of the week with their places, those that left it, the versions
     ./bench track LFM3-1.7B --stop "why"    # out of every weekly run
@@ -311,4 +375,5 @@ A made file enters the list like any other, through `add` and the answer check.
 The long-input lists (`matrices/dashboard-longinput-v1-*.cells`, once a month: `docs/dashboard-recurring-job-v1.md`, "Lists
 that run once a month") are generated with these tables, for the two models and sets named in `scripts/long_inputs.py`,
 from the same files. When a table changes to another LiteRT-LM file, its rows here are excluded until that file's context
-length is in `long_inputs.FILES`; `python3 scripts/litertlm_context.py <repo/file>` reads it without a full download.
+length is in `models/context-lengths.json`; `python3 scripts/litertlm_context.py <repo/file>` reads it without a full download, and
+`newest_files.py` adds the length of a newer file by itself.

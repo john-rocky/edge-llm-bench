@@ -1,11 +1,13 @@
 """The short text for a chat (at most five lines) and changes.json, the same content for a program.
 
-Only changed.py says "slower" or "faster" of two versions. Every other number is "lower" or "higher", with what is missing."""
+Only changed.py says "slower" or "faster", of two versions that ran side by side. Every other number is "lower" or "higher", also one
+that fell from run to run with the same version, with what is missing."""
 import collections
 
 import cpu_library
 import standings as S
 import steps
+from engine_bisect_lib import digest_falls
 from changed import MIN_RUNS
 from names import device_name, model_name, own_build, runtime_of, same_version, shown_model, version_key, version_name
 from news import CALLED, FIRST_ANSWERS, before_run, list_row, newest, versions_here
@@ -18,8 +20,9 @@ LINES = 5
 FEW = 2   # so many cases at most are told with their numbers, more are counted
 
 
-def text(data, link=""):
-    """At most five lines. What changed comes first, then where the runtimes stand; one line when nothing changed, no version is new and
+def text(data, link="", at=""):
+    """at = changes.json as a person types its address: with it, the command that searches for the change stands under what is called slower.
+    At most five lines. What changed comes first, then where the runtimes stand; one line when nothing changed, no version is new and
     no build of one's own has something to say."""
     if not data["lines"]:
         lost = [m for m in data["missing"] if not m["never"] and not m["cut"]]
@@ -29,9 +32,11 @@ def text(data, link=""):
     archives = archives_line(data, said)        # the others stand in the line of their build
     files, heard = file_line(data), any(c["tell"] for c in found["files"])
     own, archives = own + [files] * heard, _joined(archives, "" if heard else files)
-    released = [c for c in found["new"] if not c["line"]["own"]]
+    released, step = [c for c in found["new"] if not c["line"]["own"]], step_line(data, at) if at else ""
     if not released and not found["versions"]:
-        first = list(filter(None, (confirmed_line(data), failed_line(data, True), " ".join(own))))
+        sure, failed = confirmed_line(data), failed_line(data, True)
+        sure, failed = (_joined(sure, failed), "") if step else (sure, failed)
+        first = list(filter(None, (sure, step, failed, " ".join(own))))
         quiet = _joined(quiet_line(data), archives)
         return "\n".join(filter(None, (*first, quiet, link))) + "\n" if first else _with_link(quiet, link) + "\n"
     worse, better = ([c for c in released if (c["pct"] < 0) is side] for side in (True, False))
@@ -41,7 +46,7 @@ def text(data, link=""):
     standing = _joined(f"{opening(data)}. {headline(data)}", "" if released else sentence(_joined(*state(data))))
 
     def lines():
-        news = [changes_[0], open_ if waits else "", back, *changes_[1:], *own]
+        news = [changes_[0], step, open_ if waits else "", back, *changes_[1:], *own]
         return list(filter(None, [*news, standing, "" if waits else open_, *rest, link]))
     if len(lines()) > LINES:        # what is open for another reason than a second night is counted only: the page has it
         open_ = _joined(open_line(data, short=True), few_line(data, short=True), first_line(data, short=True), still_line(data, short=True))
@@ -53,6 +58,8 @@ def text(data, link=""):
             rest[first:] = [" ".join(filter(None, rest[first:]))]
     if len(lines()) > LINES:
         open_, back, own = _joined(open_, back, *own), "", []
+    if len(lines()) > LINES:        # the command keeps a line of its own, to be copied
+        standing, rest = _joined(standing, *rest), []
     return "\n".join(lines()) + "\n"
 
 
@@ -314,25 +321,36 @@ def _faster_count(rows):
 def _judged(row, metric, others):
     """What the judge says of the row's reference and these runtimes, where it does not stand one way to them all: 'no clear difference',
     'not ranked: ...', 'LiteRT-LM is ahead of llama.cpp; ExecuTorch not ranked: ...'."""
-    first, points, ways, unranked = row["against"], S.settled(row), collections.defaultdict(list), collections.defaultdict(list)
-    for rt in others:
-        way, why = S.stands(row, rt, metric)
-        if way:
-            ways[way].append(rt)
-        elif why:
-            unranked[why_no_order(why[:1], first, rt, own_files=False)].append(rt)
-    if unranked and not ways:       # the others may have an order among themselves
+    first, points, held = row["against"], S.settled(row), {rt: S.stands(row, rt, metric) for rt in others}
+    ways, unranked = {way for way, _ in held.values()}, _unranked(first, held)
+    if unranked and ways == {None}:       # the others may have an order among themselves
         head = max(others, key=lambda rt: points[rt][metric])
-        behind = [rt for rt in others if rt != head and S.order(points[head], points[rt], metric)[0] == "ahead"]
-        if behind:
-            return f"{first} not ranked: {next(iter(unranked))}; {head} is ahead of {listing(behind)}"
+        among = {rt: S.order(points[head], points[rt], metric) for rt in others if rt != head}
+        if "ahead" in {way for way, _ in among.values()}:
+            return f"{first} not ranked: {next(iter(unranked))}; {_stood(head, among)}"
         if len(unranked) == 1:
             return f"not ranked: {next(iter(unranked))}"
-    if ways["level"] == others:
-        return NO_DIFFERENCE if others else ""
-    stood = " and ".join(f"{word} {listing(ways[way])}" for way, word in WAYS.items() if ways[way])
-    return "; ".join(filter(None, (f"{first} is {stood}" if stood else "", f"{NO_DIFFERENCE} to {listing(ways['level'])}" if ways["level"] else "",
-                                   *(f"{listing(names)} not ranked: {why}" for why, names in unranked.items()))))
+    return (NO_DIFFERENCE if others else "") if ways <= {"level"} else _stood(first, held)
+
+
+def _stood(one, held):
+    """held: {runtime: standings.order of `one` against it}. A word for each of them: 'LiteRT-LM is ahead of llama.cpp; no clear difference to MLX;
+    ExecuTorch not ranked: ...'."""
+    names = {way: [rt for rt, (found, _) in held.items() if found == way] for way in (*WAYS, "level")}
+    stood = " and ".join(f"{word} {listing(names[way])}" for way, word in WAYS.items() if names[way])
+    return "; ".join(filter(None, (f"{one} is {stood}" if stood else "", f"{NO_DIFFERENCE} to {listing(names['level'])}" if names["level"] else "",
+                                   *(f"{listing(rts)} not ranked: {why}" for why, rts in _unranked(one, held).items()))))
+
+
+def _unranked(one, held):
+    """{the first reason against an order with `one`, in short words: [the runtimes that it holds for]}: said once, also where it names both sides."""
+    alike, out = collections.defaultdict(list), collections.defaultdict(list)
+    for rt, (way, why) in held.items():
+        if why and not way:
+            alike[(why[0][0], *("" if side == S.HIGHER else side for side in why[0][1:]))].append(rt)
+    for why, names in alike.items():
+        out[why_no_order([why], one, listing(names), own_files=False)] += names
+    return out
 
 
 NO_DIFFERENCE = "no clear difference"
@@ -374,13 +392,15 @@ def weight(data, c):
             c["row"]["task"] == S.HEAD_TASK, abs(c["pct"]))
 
 
-def next_steps(data):
-    """For the terminal, never in the text for a chat: the commands that look into the first change for the worse that has any."""
+def next_steps(data, at):
+    """For the terminal, never in the text for a chat: the commands that look into the first change for the worse that has any. The search
+    for the commit behind a change stands once: under "Slower" where the text has it. at: as in text(), "" = this text has none."""
     if not data["lines"]:
         return ""
     found, first = data["changes"], lambda items: sorted((c for c in items if c["pct"] < 0), key=lambda c: weight(data, c), reverse=True)
+    above = called_slower(data) if at and step_line(data, at) else None
     for c in (*first(found["new"]), *first(told(data)), *first(found["open"])):
-        if commands := steps.commands(data, c):
+        if commands := [(why, command) for why, command in steps.commands(data, c) if c is not above or not command.startswith("./bench bisect ")]:
             row, task = c["row"], task_name(c["row"]["task"])
             what = (f"{c['runtime']}, {(row['model'] + ' ' + row['label']).strip()}, {device(data, row['device'])}, {row['processor']}{', ' + task if task else ''}: "
                     f"{METRIC[c['metric']][0].lower()}")
@@ -389,13 +409,30 @@ def next_steps(data):
     return ""
 
 
+def called_slower(data, still=False):
+    """The change that the text calls slower: the new one that change_line names, else the one that a second night confirms, else, with
+    still, the one that an earlier run told already. None where it calls none so."""
+    found = data["changes"]
+    worse = [c for c in found["new"] if c["pct"] < 0 and not c["line"]["own"]]
+    told_ = [c for c in found["still"] if not c["tell"]] if still else []
+    ones = [max(worse, key=lambda c: weight(data, c))] if worse else []
+    ones += [_largest(data, items) for items in (confirmed(data), told_) if items]
+    return next((c for c in ones if c["beside"] and c["verdict"] in CALLED and c["metric"] != "mem_peak_mb"), None)
+
+
+def step_line(data, at, still=False):
+    """The ./bench bisect command for that change, "" where the tool cannot search it."""
+    c = called_slower(data, still)
+    return digest_falls.line(changes(data), _cell(data, c), at) if c else ""
+
+
 def change_line(data, items, word):
     """The largest change of one kind with the old and the new number: the subject's own changes before those of the others, versions
     measured side by side before others, speed before memory, enough runs before few, and the head task first."""
     if not items:
         return ""
     c = max(items, key=lambda c: weight(data, c))
-    kinds = {"worse": ("Slower" if c["beside"] or c["same"] else "Lower", "More memory"), "better": ("Faster" if c["beside"] else "Higher", "Less memory")}
+    kinds = {"worse": ("Slower" if c["beside"] else "Lower", "More memory"), "better": ("Faster" if c["beside"] else "Higher", "Less memory")}
     more = others(items, [c])
     days_ = numbers([x for x in more if not x["beside"] and not x["same"]]) if c["beside"] or c["same"] else 0
     return (f"{kinds[word][c['metric'] == 'mem_peak_mb']}: {change_sentence(data, c, fell_again(c))}"
@@ -448,7 +485,7 @@ def change_sentence(data, c, then_=""):
     where = _row_where(data, row, label)
     before, now = number(metric, c["prev_value"]), number(metric, c["value"])
     if c["same"] and c["verdict"] in CALLED:
-        what = change_words(metric, c["prev_value"], c["value"])
+        what = change_words(metric, c["prev_value"], c["value"], beside=False)
         return (f"{c['runtime']}{'' if own else ' ' + new} {name.lower()} {where}: {before} on {day(c['prev']['captured'], short=True)}, {now} {unit} "
                 f"now, {what} with the same {'build' if own else 'version'} in {c['times']} runs in a row{load_words(c['prev'], c['point'])}.{then_}")
     if not sure:
@@ -548,7 +585,7 @@ def was_words(c):
         if holds_first(c):
             return f"{fall} is confirmed for the first answer after the start only"
         return f"of {fall} {abs(now):.0f} % is left" if (now > 0) == (pct > 0) and round(abs(now)) else f"{fall} did not come back"
-    said = change_words(c["metric"], c["back"]["prev_value"], c["back"]["value"], beside=(c["beside"] or c["same"]) and c["back"]["called"])
+    said = change_words(c["metric"], c["back"]["prev_value"], c["back"]["value"], beside=c["beside"] and c["back"]["called"])
     where = f" in {ANSWERS[c['back']['answer']]}" if c["back"]["answer"] and c["back"]["answer"] != c["answer"] else ""
     return f"on {day(c['back']['day'], short=True)} it {'needed' if c['metric'] == 'mem_peak_mb' else 'was'} {said}{where}"
 
@@ -563,7 +600,7 @@ def back_line(data):
                                  abs(natural_change(c["back"]["prev_value"], c["back"]["value"]))))
     name, unit, row, own = speed_name(c), METRIC[c["metric"]][1], c["row"], c["line"]["own"]
     new = "the own build" if own else version_name(c["point"]["engine"])
-    up, called = c["back"]["value"] > c["back"]["prev_value"], (c["beside"] or c["same"]) and c["back"]["called"]
+    up, called = c["back"]["value"] > c["back"]["prev_value"], c["beside"] and c["back"]["called"]
     head = ("more memory" if up else "less memory") if c["metric"] == "mem_peak_mb" else ("faster" if up else "slower") if called else "higher" if up else "lower"
     task = f" ({task_name(row['task'])})" if task_name(row["task"]) else ""
     before, now = number(c["metric"], c["prev_value"]), number(c["metric"], c["value"])
@@ -628,7 +665,7 @@ def _still_line(data, items, short):
     if short:
         return f"Still worse, as an earlier run said: {plural(numbers(items), 'number')} ({by_runtime(data, items)})."
     c = _largest(data, items)
-    head, more = "more memory" if c["metric"] == "mem_peak_mb" else "slower" if c["beside"] or c["same"] else "lower", others(items, [c])
+    head, more = "more memory" if c["metric"] == "mem_peak_mb" else "slower" if c["beside"] else "lower", others(items, [c])
     return (f"Still {head}: {change_sentence(data, c)}"
             + (f" {plural(numbers(more), 'more number')} {'is' if numbers(more) == 1 else 'are'} still worse ({by_runtime(data, more)})." if more else ""))
 
@@ -954,7 +991,7 @@ def _cell(data, c):
                 "sitting": point["sitting"], "runs": runs, **({"file": point["file"], "sha256": point["of"]} if "of" in point else {})}
     apart = "on different days" if c["prev"]["captured"] != c["point"]["captured"] else "on one day, not side by side"
     words = ("more memory", "less memory") if c["metric"] == "mem_peak_mb" else (
-        ("slower", "faster") if (c["beside"] or c["same"]) and c["verdict"] in CALLED else ("lower", "higher"))
+        ("slower", "faster") if c["beside"] and c["verdict"] in CALLED else ("lower", "higher"))
     return {**_where(data, c["row"]), "runtime": c["runtime"], "metric": c["metric"], "direction": words[c["pct"] > 0],
             "worse": c["worse"], "before": side(c["prev"], c["runs"][0]), "now": side(c["point"], c["runs"][1]),
             "change_pct": round((c["value"] / c["prev_value"] - 1) * 100, 1),

@@ -24,7 +24,7 @@ see "Core AI arm (v2)" below; validated by `scripts/validate_cells.py`).
 
 ## Weekly additions (2026-12-19)
 
-Part `t` runs first in each split (the Mac's three large models are part `u`). Each model has `short-chat` and `long-context-1024-gen256` rows.
+Part `t` runs first in each split (the Mac's two large models are part `u`). Each model has `short-chat` and `long-context-1024-gen256` rows.
 The long task sets `context-tokens=2048` on LiteRT-LM and llama.cpp. Android GPU rows use
 `v0.21.0-pregpu`. Mac and iPhone use the default LiteRT-LM GPU backend.
 
@@ -34,16 +34,13 @@ The long task sets `context-tokens=2048` on LiteRT-LM and llama.cpp. Android GPU
 | LFM3-1.7B | `litert-community/LFM3-1.7B-LiteRT` GPU `LFM3-1.7B_mixed_int4_gpu_ekv2048.litertlm`, on the Mac `LFM3-1.7B_int4_gpu_ekv2048.litertlm`, Android CPU `LFM3-1.7B_mixed_int4_ekv2048.litertlm` | `LiquidAI/LFM3-1.7B-GGUF` · `LFM3-1.7B-Q4_K_M.gguf` | `LiquidAI/LFM3-1.7B-MLX-4bit` |
 | Qwen3.8-27B | `litert-community/Qwen3.8-27B/wi4b32_32k` | `unsloth/Qwen3.8-27B-GGUF` · `Qwen3.8-27B-UD-Q4_K_M.gguf` | `mlx-community/Qwen3.8-27B-4bit` |
 | Gemma 4 26B-A4B | `litert-community/gemma-4-26B-A4B-it-litert-lm` · `gemma-4-26B-A4B-it.litertlm` | `unsloth/gemma-4-26B-A4B-it-GGUF` · `gemma-4-26B-A4B-it-UD-Q4_K_M.gguf` | `mlx-community/gemma-4-26b-a4b-it-4bit` |
-| Qwen4-35B-A3B | `litert-community/Qwen4-35B-A3B` · `qwen4-35b-a3b.litertlm` | `ggml-org/Qwen4-35B-A3B-GGUF` · three `Q4_K_M` shards, `primaryFile` is `Qwen4-35B-A3B-Q4_K_M-00001-of-00003.gguf` | `mlx-community/Qwen4-35B-A3B-4bit` · `exclude=pinned-mlx-swift-lm-has-no-qwen4` |
 
-The last three models have Mac rows only, with a 60 s cooldown. Their LiteRT-LM files
-contain 15,169,077,248, 16,906,960,896 and 29,401,530,368 bytes respectively. Each exceeds
+The last two models have Mac rows only, with a 60 s cooldown. Their LiteRT-LM files
+contain 15,169,077,248 and 16,906,960,896 bytes respectively. Each exceeds
 the iPhone 18 Pro RAM (11,555 MB) and the MemTotal of the Galaxy S26 (11,389,756 kB) and Pixel 8a (7,754,700 kB).
 On the Pixel 11 Pro (16,030,520 kB, or 16,415,252,480 bytes), even the smallest file,
 Qwen3.8-27B, leaves only 1,246,175,232 bytes for the OS and runtime. These omissions
-are based on memory capacity. Qwen4-35B-A3B reads its per-layer embedding table from storage on demand;
-its model card gives 16.9 GiB (this file) and 10.0 GiB (the 2-bit file) on the GPU, and names Macs and
-NVIDIA GPUs only.
+are based on memory capacity.
 
 ## Original model set
 
@@ -369,8 +366,9 @@ text lines too, for the models that the phone names in `gpu_lines`. Only the lla
 their settings are downloaded and entered; a phone whose file the release does not have is left out of the line
 (`exclude-on=<phone>:release-without-this-phones-file`), and the others run it. A line that a phone has no time for in its week has
 `exclude-on=<phone>:no-time-in-the-week` there. Records of a beside line never enter the pinned row, its medians, the session's
-anchor or the regression alert (`render_dashboard.is_beside_capture`). When the pin moves to the release, `scripts/pin_bump.py`
-takes its beside lines out; the records stay.
+anchor or the regression alert (`render_dashboard.is_beside_capture`). When LiteRT-LM's pin moves to the
+release, `scripts/pin_bump.py` takes its beside lines out. For the other runtimes nothing does that: take them out in the commit
+that moves the pin. The records stay.
 
 ## Core AI arm (v3, 2026-10-08): the stock arm
 
@@ -444,7 +442,7 @@ sitting for both), not the weekly file yet. Pins, recipes, definitions, staging 
   or `BENCH_COREAI_MODELS_DIR` — a local directory outside iCloud Drive, since
   evicted files fail to open headlessly (docs/OPERATIONS.md, Known limits); phone: the app's
   `Documents/CoreAIModels/<folder>/`), the staging recipe is below. A bundle
-  that is not staged renders "not yet measured" (the Mac runner logs
+  that is not staged stays an empty place with its reason (the Mac runner logs
   `SKIPPED … reason=coreai-bundle-not-staged`), never a number.
 - The Gemma 4 rows stay in the file as
   `exclude=ple-bundle-needs-engine-patch`. The reason is the
@@ -1160,6 +1158,9 @@ The file was written again on 23 December 2026: sha256
 `89b441f8526cae115a3df25929ccb29bd290229160554e116ff5347411adc7f0`, the same
 size. Its five sections are the same bytes as those of the measured file; the
 header holds another time and id, so the sha256 of the whole file differs.
+The stored numbers were measured with the first file, which is no longer kept.
+The file written again has not been run on a phone yet; the list names it for the
+next run.
 The sha256 of each section, as `python3 scripts/measured_files.py sections
 <file>` prints it:
 

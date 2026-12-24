@@ -427,8 +427,16 @@ message, as before, or stays uncommitted.
 
 ## 8. Stage 3a: the regression response
 
-`scripts/regression_watch.py` computes dashboard drop verdicts from the bench records. The watch
-and the dashboard page builder share `scripts/regression_rule.py`.
+`scripts/regression_watch.py` finds the numbers on the dashboard that lie more than 5% below the one before, says
+what `./bench digest` says of each of them, and has them measured again. Two rules have two purposes:
+
+- `scripts/regression_rule.py`, shared with the dashboard page builder, finds the drops. It says which points the
+  page marks red and which numbers are measured again. It is a sign, and no verdict on a version.
+- What a person reads about a drop, in the printed lines, the tables and the ledger's notes, is what `./bench digest`
+  says over the same records (`scripts/history_page/drops.py`): `slower`, `lower` or `more memory` only where the
+  digest says so, else `not decided yet`, `no change`, `not compared` or `no verdict`, with the reason. It reads every
+  record under `results/raw`, which takes about a minute. If it cannot, the drops have no verdict, the output says
+  why, and the retakes are queued all the same.
 
 ```bash
 python3 scripts/regression_watch.py [--summary <device-runs.csv>] [--compare <page>/dist/regression.json]
@@ -451,21 +459,19 @@ sittings; a point that names no file is compared as before). Decode also
 requires the same regime. The percentage uses `diff_pct`. The page's series definitions live in
 `ops/autopilot/regression-watch.json`.
 
-**The drop verdicts.** A drop beyond 5% is a red regression when the engine build changed and
-the drop strictly exceeds ordinary spread. A change in the engine label or known artifact set
-establishes a build change. Equal labels with no artifacts on either side count as the same
-build. If only one side has a known artifact and the labels match, the build change is unknown.
-Spread uses absolute percentages from finite same-build comparisons. Leave out every comparison
-touching either sitting under review, including comparisons from other cells. Use at least four
-samples from the cell, or pool comparisons from cells with the same device, backend and task.
-With four to nine samples, use the second largest so one outlier cannot set the spread. With ten
-or more, use nearest-rank P90. With fewer than four even in the pool, spread is unknown.
+**The rule that finds the drops.** A drop beyond 5% is red on the page (`regression` in the JSON) when the engine
+build changed and the drop strictly exceeds ordinary spread. A change in the engine label or known artifact set
+establishes a build change. Equal labels with no artifacts on either side count as the same build. If only one side
+has a known artifact and the labels match, the build change is unknown. Spread uses absolute percentages from finite
+same-build comparisons. Leave out every comparison touching either sitting under review, including comparisons from
+other cells. Use at least four samples from the cell, or pool comparisons from cells with the same device, backend and
+task. With four to nine samples, use the second largest so one outlier cannot set the spread. With ten or more, use
+nearest-rank P90. With fewer than four even in the pool, spread is unknown.
 
-Every drop beyond 5% receives one verdict. A drop at or below known spread is **within spread**.
-A drop above spread on a changed build is a **regression**. On the same build, a drop above
-spread or with unknown spread is **same build**. The remaining drops are **unjudged** because
-spread or build identity is unknown. On the checked-in records, the old rule marked all 100
-drops red. The current rule reports these verdicts.
+Every drop beyond 5% falls into one of four classes of this rule. A drop at or below known spread is **within
+spread**. A drop above spread on a changed build is a **regression**. On the same build, a drop above spread or with
+unknown spread is **same build**. The remaining drops are **unjudged** because spread or build identity is unknown. On
+the checked-in records, the old rule marked all 100 drops red. The current rule sorts them like this.
 
 | Metric | Regression | Within spread | Same build | Unjudged |
 |---|---:|---:|---:|---:|
@@ -481,15 +487,28 @@ exit 1. The bench response runs independently of the comparison. The post record
 its ledger and requires equality for the page commit, push and publication. The bench commit and
 push proceed under the usual switch.
 
-**A drop that queues a retake.** After the page build (`red_step()` in `dashboard_post.py`), the commit's
-tree's own `regression_watch.py --respond <the sitting's dirs>` looks for drops beyond 5% on a changed
-or unknown build. The display verdict does not affect eligibility. `--device` scopes both the
-display and the response. An eligible drop that is its cell's newest sitting (the number the page shows now) and
-that no retake already covers (the same cell and previous point) becomes one pending entry in
-`logs/dashboard-job/retakes.json`: the device key, the cells row byte for byte (the line of the
-cells file the red sitting ran, its `SESSION.json` `cells`, else the page definition's file), the
-queued metrics with their percentage, value, spread, verdict, previous campaign and engines,
-`created` and `status: pending`. Retake sittings are judged for a bisect request.
+**A drop that queues a retake.** After the page build (`red_step()` in `dashboard_post.py`), the commit's tree's own
+`regression_watch.py --respond <the sitting's dirs>` looks for drops beyond 5% on a changed or unknown build. Neither
+the rule's class nor the digest's verdict affects eligibility, and the note says both in one piece: `decode -7.00 % vs
+<campaign> (not decided yet: the runs of the two versions overlap): measured again in the device's next session
+(retake <id> queued)`. A drop on the same build queues a retake only where that number had fallen before, the fall was
+past the usual spread and queued a retake, and one shown session of the same version has stood within 5% of the number
+from before that first fall since then. Its note adds the day of the recovery (`it had recovered on 9 Sep`). A number
+that stays low, comes back half way or falls for the first time on the same build queues nothing. `--device` scopes
+both the display and the response. An eligible drop that is its cell's newest sitting (the number the page shows now)
+and that no retake already covers (the same cell and previous point) becomes one pending entry in
+`logs/dashboard-job/retakes.json`: the device key, the cells row byte for byte (the line of the cells file the red
+sitting ran, its `SESSION.json` `cells`, else the page definition's file), the queued metrics with their percentage,
+value, spread, verdict, previous campaign and engines, `created` and `status: pending`. Retake sittings are judged for
+a bisect request.
+
+**A drop between two model files.** It says nothing about the version, so its retake is a pair: the row, and right after it
+the same row with `engine-build=<older> beside=<older>`, both on the new file. The two are judged by `./bench digest` and on
+the history page, as measured side by side; a row with `beside=` is in no series of the dashboard page, and the note says so.
+The retake's note then gives that verdict. It runs for the CPU and GPU rows of an Android phone whose older build is in
+`android/engine-pins.json`; if that build is not in `android/bin/` of the computer that measures, the row runs alone. In every
+other case the note says why there is no pair and, on a phone, which command a person can start:
+`./bench bisect <list>:<line> --good <older> --bad <newer> --metric <decode|prefill> --route adb:<device>`.
 
 **The retake sitting (`dashboard_job.py`).** Before a device's weekly set, its pending retakes run
 as one sitting of their own: `logs/dashboard-job/retake-<date>-<device>.cells` = the platform's rows
@@ -547,7 +566,8 @@ Mac the command does not work yet, and the NPU side build has no route.
 The wiring is in place and printed by a dry run; it has not run on a phone yet (2026-12-23).
 
 **In the morning.** The ledger note of the night's post: `red: page and bench agree (<n> red
-points)`, with `, <k> more with another model file, not called red` where a drop stands between two
+points, <m> of them worse by ./bench digest)`, with
+`, <k> more with another model file, not called red` where a drop stands between two
 model files, or `red: mismatch …`, then one phrase per eligible drop in the sitting (`retake <id> queued`,
 `not its cell's newest sitting`, `retake <id> (pending) covers it`), per retake verdict (`retake
 <id>: red-stays (decode -7.10 % vs <campaign>)`) and per request (`bisect request <id>: v0.16.0 ->

@@ -5,6 +5,7 @@ builds on one unit, in turns, with the row's own command, model file and prompt.
 import argparse
 import copy
 import datetime
+import glob
 import itertools
 import json
 import os
@@ -12,6 +13,7 @@ import re
 import shlex
 import signal
 import subprocess
+import sys
 import threading
 import time
 
@@ -24,6 +26,9 @@ DEVICE_ROOT, DEVICE_OUT = "/data/local/tmp/llmbench/turns", "/data/local/tmp/llm
 FILES_PER_JOB = 50
 START_S = 900       # on top of the launches: pushes, sha256 of the model, the pull
 COOL_S = 45
+SPARE_S = 600       # and a session gets this much more before the service ends it
+AROUND_MIN = 3      # pushing and pulling files, beside a job's own time limit (cloud_week/cloud.py, MARGIN_MIN)
+MAX_DOLLARS = 20.0  # what a search on a cloud phone may cost when nobody says more
 CAPWAIT_S = 120     # an attached phone: the wait before a launch for its clock ceilings
 ANSWER_S = 120      # an attached phone answers a question within this time
 
@@ -222,6 +227,16 @@ class Phone:
         return got
 
 
+def cloud_money():
+    """(what a minute of a cloud phone costs now, the function that reads from a report how many were billed): the cloud week holds both."""
+    folder = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "cloud_week")
+    if folder not in sys.path:
+        sys.path.append(folder)
+    import cloud
+    import settings
+    return settings.price_of({"dollars_per_minute": None}, time.time()), cloud.billed_minutes
+
+
 def ended_in_error(ddp):
     """Whether the service ended the session of this folder in an error: it measured nothing and never will."""
     try:
@@ -236,10 +251,11 @@ class Ddp(Phone):
     """One job on one unit of the cloud phone pool, through android/ddp/run_ddp.py's own upload, session and pull."""
     billed = True
 
-    def __init__(self, device, case, row, bin_dir, project=None, bucket=None, endpoint=None, session_timeout=10800):
+    def __init__(self, device, case, row, bin_dir, project=None, bucket=None, endpoint=None, session_timeout=10800, max_dollars=MAX_DOLLARS):
         import run_ddp
         self.d, self.device, self.case, self.row, self.bin_dir = run_ddp, device, case, row, bin_dir
         self.name, self.project, self.bucket = f"ddp:{device}", project, bucket
+        self.max_dollars, (self.price, self.billed_minutes) = max_dollars, cloud_money()
         self.endpoint, self.limit = endpoint or "https://devicerun.googleapis.com/v1alpha", session_timeout
 
     def rounds(self, builds_, asked, out):
@@ -247,6 +263,44 @@ class Ddp(Phone):
         each = self.leg(out) + self.row.entry["cpucapWait"]
         fit = int(((self.d.JOB_TIMEOUT_CAP - START_S) / each - builds_) // (2 * builds_))
         return min(asked, max(fit, 2))
+
+    def longest(self, launches_, leg):
+        """Seconds after which the service ends a session of so many launches, whatever hangs there."""
+        return min(self.d.JOB_TIMEOUT_CAP, launches_ * (leg + self.row.entry["cpucapWait"]) + START_S + SPARE_S)
+
+    def worst(self, job):
+        """Dollars: the most that a session of this one job can cost."""
+        return (job["executionTimeout"] / 60 + AROUND_MIN) * self.price
+
+    def spent(self, out):
+        """Dollars of this search's sessions, those that ended in an error too: the minutes that the platform billed. Where no report tells
+        them, a session counts with the most it could cost."""
+        def read(*path):
+            try:
+                with open(os.path.join(*path), encoding="utf-8") as fh:
+                    return json.load(fh)
+            except (OSError, ValueError):
+                return {}
+        total = 0.0
+        for made in glob.glob(os.path.join(glob.escape(os.path.dirname(out)), "*", "ddp*", "operation-create-1.json")):
+            folder = os.path.dirname(made)
+            minutes = self.billed_minutes(read(folder, "session-1.json").get("sessionReport") or {})
+            try:
+                action = read(folder, "request-1.json")["sessionConfig"]["jobConfigs"][0]["action"]["androidNativeBinary"]
+                limit = int(action["executionTimeout"].rstrip("s"))
+            except (KeyError, IndexError, ValueError):
+                limit = self.d.JOB_TIMEOUT_CAP
+            total += minutes * self.price or self.worst({"executionTimeout": limit})
+        return total
+
+    def afford(self, job, question, out):
+        """Before a session is started: it must fit under the limit even if it runs until the service ends it. The words name no higher
+        limit: how much a search may cost is not for this tool to propose."""
+        spent, most = self.spent(out), self.worst(job)
+        if spent + most > self.max_dollars + 1e-9:
+            raise Halt("dollars", f"{spent:.2f} dollars spent, and the next session can take it to {spent + most:.2f}, past the limit of {self.max_dollars:g} "
+                                  "(--max-dollars). Nothing more is started. A person decides whether this search may cost more; with the limit they "
+                                  f"set, the same command goes on from here. The next question is: {question}")
 
     def item(self, path, sha, device, kind, folder):
         name = os.path.basename(path)
@@ -267,7 +321,7 @@ class Ddp(Phone):
         legs, argv = unit_args(self.row, order, fresh, self.row.entry["cpucapWait"], leg)
         seconds = len(legs) * (leg + self.row.entry["cpucapWait"]) + START_S
         job = {"index": 1, "displayName": self.d.display_name(name), "deviceId": self.device, "wrapper": wrapper, "push": push, "args": argv,
-               "executionTimeout": min(self.d.JOB_TIMEOUT_CAP, seconds + 600),
+               "executionTimeout": self.longest(len(legs), leg),
                "labels": {"harness": "edge-llm-bench", "campaign": self.d.label_value(name)}}
         if seconds > self.d.JOB_TIMEOUT_CAP:
             raise Halt("route", f"{len(legs)} launches take about {seconds // 60} minutes, a job may take {self.d.JOB_TIMEOUT_CAP // 60}")
@@ -295,6 +349,7 @@ class Ddp(Phone):
                 with open(started, encoding="utf-8") as fh:
                     operation = json.load(fh)["name"].replace(d.PROJECT_PLACEHOLDER, args.project)  # stored without its name
             else:
+                self.afford(p["jobs"][0], question, out)
                 os.makedirs(ddp, exist_ok=True)
                 d.store(os.path.join(ddp, "request-1.json"), s["request"], args)
                 d.write_json(os.path.join(ddp, "builds.json"), {a["label"]: {k: a.get(k) for k in ("commit", "spec", "clang", "ndk")} for a in arms})

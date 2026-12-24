@@ -92,7 +92,8 @@ as in the first request of all, counts as a long one.
 
 `--upstream` supplies optional version tags for llama.cpp, ExecuTorch, MLX Swift
 and MLX Swift LM. `./bench release-watch --json FILE` writes that file from
-GitHub (it needs `gh`): each runtime's newest named release, and for llama.cpp
+GitHub (it needs `gh`), PyPI and Maven: each runtime's newest named release, also
+of the runtimes that the trigger does not read, and for llama.cpp
 the build `b<number>` on the commit of its named release `vX.Y.Z`, once that
 build's page has its archives. A runtime whose server did not answer is missing
 in the file and named under `not_read`, never kept from an earlier run; the
@@ -226,9 +227,9 @@ one go on.
 Lines that a person put onto main are followed like the road's own, and are never taken out by themselves: the ledger line
 says so when they should go, with the command.
 
-The Windows PC and the Linux machine get a round each, when the switch names them and the release's program is on
-record in `windows/engine-pins.json` or `ops/linux-engines.json`, or `scripts/release_programs.py` has its facts: then the
-facts and the lines go onto main in one commit. A program that comes days later brings its lines then; nothing waits for it.
+The Windows PC gets a round of its own when the switch names it and the release's program is on record in
+`windows/engine-pins.json`. A program that comes days later brings its lines then; nothing waits for it. The Linux machine gets
+no round yet: the road looks for its programs in `ops/linux-engines.json`, and this repository has no such file.
 `drop RELEASE` takes the lines of all rounds out, with `--platform mac` those of one platform alone.
 When it could not push (`push_bench` off, hours without a push) it says `NOT taken out` and ends with 1: type it again.
 A round that has nothing to run is prepared again only after main changed outside `results/`.

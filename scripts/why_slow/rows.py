@@ -269,8 +269,25 @@ def read_record(row):
 def _stored(runs, rows):
     """stored() of these runs, with the day of the newest run of their configuration: the reader may have named an older one. The day is
     this computer's, as the weeks of the schedule are; the records have UTC."""
-    newest = max(r["timestamp"] for r in rows if _config(r) == _config(runs[0]))
-    return dict(stored(runs), newest=datetime.datetime.fromisoformat(newest.replace("Z", "+00:00")).astimezone().date().isoformat())
+    return dict(stored(runs), newest=_newest(runs[0], rows))
+
+
+def _newest(run, rows):
+    newest = max(r["timestamp"] for r in rows if _config(r) == _config(run))
+    return datetime.datetime.fromisoformat(newest.replace("Z", "+00:00")).astimezone().date().isoformat()
+
+
+def of_today(record, stored_):
+    """The speeds that a run keeps of its row (row.json), with the day of the row's newest run in today's table: a page is made again long
+    after its run. Unchanged where the table is not here or has no such row."""
+    try:
+        rows = load()
+    except CannotProfile:
+        return stored_
+    mine = [r for r in rows if r["source"] == stored_.get("source")]
+    if len({_config(r) for r in mine}) > 1:           # a .jsonl of many rows
+        mine = [r for r in mine if name_of(r) == name_of_record(record)]
+    return dict(stored_, newest=_newest(mine[0], rows)) if mine else stored_
 
 
 def stored(runs):

@@ -45,6 +45,18 @@ def no_run_counts(reasons):
     return "" if "" in reasons else f"it printed a speed that does not count: {'; '.join(dict.fromkeys(reasons))}"
 
 
+def why_no_cell(runs):
+    """"" when the page shows a number for a row of which a run counts by itself, else why it does not. runs = [(file, record)]. The page
+    leaves such a row empty where only the launch that also built the engine's file cache is left and another one failed
+    (render_leaderboard.cell_row)."""
+    rows = [build_summary.as_csv_row(row) for path, record in runs if (row := build_summary.device_row(str(path), record, {}, campaign="one"))]
+    if judge.has_number(rows, judge.on_lab_phone(rows[0])):
+        return ""
+    if all(r["first_ever"] == "True" for r in rows if r["decode_tps"] or r["prefill_tps"]):
+        return "only the launch that builds the engine's file cache printed a speed, and another one failed"
+    return "it printed a speed in no launch that was whole"
+
+
 def write(folder, doc):
     path = os.path.join(folder, "SESSION.json")
     with open(path + ".part", "w") as fh:

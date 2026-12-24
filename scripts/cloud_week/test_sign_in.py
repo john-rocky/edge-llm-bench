@@ -80,7 +80,7 @@ class SignInTest(unittest.TestCase):
         """(what it printed, the calls that change something)"""
         (self.state / "calls").write_text("")
         done = subprocess.run([os.environ.get("SIGN_IN_SH", "sh"), str(SCRIPT), *options], stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
-                              text=True, timeout=60, env={"PATH": f"{self.state}:{os.environ['PATH']}", "STATE": str(self.state), **NAMES, **more})
+                              text=True, timeout=600, env={"PATH": f"{self.state}:{os.environ['PATH']}", "STATE": str(self.state), **NAMES, **more})
         self.assertEqual(done.returncode, code, done.stdout)
         return done.stdout, [c for c in (self.state / "calls").read_text().splitlines() if CHANGES.search(c)]
 

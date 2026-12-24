@@ -56,14 +56,38 @@ what would run. Exit: 0 the page is complete, 1 something is missing in it (the 
 driver is on the phone.
 
 **From a slow number to its reason, and on to the next number.** Where LiteRT-LM is behind, the report of
-[`./bench compare`](compare.md) has the finished `./bench profile` line above its last lines. The profile ends with three lines, on the page
-under "What comes next": the command that runs a changed model file beside the row's own on the same machine, where the row
-stands on the page of `./bench page` or in its comparison, and by which day its next run is planned or how to measure it now.
+[`./bench compare`](compare.md) has the finished `./bench profile` line above its last lines. The profile ends with three lines: the
+command that runs a changed model file beside the row's own on the same machine, where the row stands on the page of
+`./bench page` or in its comparison, and by which day its next run is planned or how to measure it now. Its page has them under
+"What comes next". The page is kept, so there the third one is the command that says it for today: `./bench profile --page <folder>`.
 
 **`--beside` says where two sides spend their time, not which is faster.** Its parts come from one sampled launch a side. A
 sentence on speed comes only from the launches without a profiler, and only where the rule of every table here allows an order
 (`render_leaderboard.py`, `methodology/fairness-rules.md` same-state-rule). One launch a side never does; `--controls 2` (a
 phone's CPU) or `--controls 3` (its GPU) runs more of them in turns.
+
+## The row behind a number: `./bench where`
+
+```
+./bench where Qwen3-0.6B "Pixel 8a" litert-lm-cpu
+```
+
+It answers from this checkout alone, in under two seconds: no network, no phone, nothing is measured. The words name the model,
+the device, the runtime, CPU or GPU, the task or the file, in any order; a record file works too. For each row that fits:
+
+| line | what it says |
+|---|---|
+| Number | the speed as the page shows it, from how many runs, the day and the version, or why there is none |
+| Records | the first record file behind it, and how many lie beside it. `Others`: in how many other sessions the row was measured |
+| Page | section, table, line and column on the page that `./bench page` writes |
+| Next | when the schedule measures the row again, with the list and the line that hold it (`ops/dashboard-v1/schedule.json`, `matrices/*.cells`). A row that no schedule runs says so: a person starts it |
+| Now | the command that measures this one row |
+| Why slow | the `./bench profile` line for the same row |
+
+The numbers come from `results/summary/device-runs.csv`; after a run of your own, `python3 scripts/build_summary.py` brings it up to
+date. A row that a list names and nobody has measured yet is found as well. Words that fit no row are answered with the nearest names.
+`Next` is the plan: a night that is lost moves a row back. What each night did stands in `./bench night-report`, on the computer
+that measures.
 
 ## What runs
 

@@ -21,6 +21,8 @@ import re
 
 import changed
 from names import RUNTIMES, file_label, file_name, listed_file, model_name, own_build, runtime_of, same_version, version_key, version_name
+import set_aside  # noqa: E402
+from reasons import reason_text  # noqa: E402
 from records import PLATFORMS, SPEED_TASK, beside_of, file_of, list_lines, platform_of, read_json, row_of
 import prompt_clock
 import run_flags
@@ -38,6 +40,17 @@ CALLED = ("slower", "faster")                            # verdicts that are a c
 def compute(folder, subject=None, next_session="", run=()):
     """The whole content of the page and of the short text. subject: the runtime they are about; None = no side taken.
     next_session: the day or the time of the next one, "" when none is planned. run: the folders of the last run, where they are given."""
+    lines, last, first_day, last_day = judged_lines(folder, run)
+    mark_newest(lines, last)
+    tables = build_rows(lines, last, subject)
+    return {"folder": folder, "lines": lines, "tables": tables, "last": last, "first_day": first_day, "last_day": last_day,
+            "changes": changes(tables, last, subject), "missing": missing(folder, lines, last), "absent": absent(folder, last), "less": less(folder, last),
+            "failed_runs": failed_runs(folder, lines, last, subject),
+            "subject": subject, "next_session": next_session}
+
+
+def judged_lines(folder, run=()):
+    """-> (the lines of these records with what is said of each of their numbers, the folders of the last run, its first day, its last day)"""
     lines = build_lines(folder)
     last, first_day, last_day = last_run(folder, lines, run)
     for line in lines:
@@ -45,12 +58,22 @@ def compute(folder, subject=None, next_session="", run=()):
     if any(line["older"] for line in lines):       # apart, because the usual spread is counted over the lines that are given
         compare([line["older"] or line for line in lines], last)
     compare(lines, last)
-    mark_newest(lines, last)
-    tables = build_rows(lines, last, subject)
-    return {"folder": folder, "lines": lines, "tables": tables, "last": last, "first_day": first_day, "last_day": last_day,
-            "changes": changes(tables, last, subject), "missing": missing(folder, lines, last), "absent": absent(folder, last), "less": less(folder, last),
-            "failed_runs": failed_runs(folder, lines, last, subject),
-            "subject": subject, "next_session": next_session}
+    return lines, last, first_day, last_day
+
+
+def verdict_on(line, point, metric, older):
+    """What the page and the short text say of one number of a line, where another tool compares it with one of the version `older`: a step
+    for the number that stands for the line, the mark of the chart for one before it. None where they do not compare the two."""
+    if not _compared(line, metric):
+        return {"verdict": "unlike", "why": [prompt_clock.TOO_FEW], "never": True}
+    held = line["older"]        # the version that the last run measured, where a newer one is on record: it has steps of its own
+    if held and (held["current"]["sitting"], held["current"]["engine"]) == (point["sitting"], point["engine"]):
+        line, point = held, held["current"]
+    if point is not line["current"]:
+        return point.get("mark", {}).get(metric)
+    if same_version(older, point["engine"]):
+        return line["again"].get(metric)
+    return next((step for step in line["steps"][metric] if same_version(step["prev_engine"], older)), next(iter(line["steps"][metric]), None))
 
 
 def newest(versions):
@@ -86,12 +109,19 @@ def older_version(folder, run, subject, baseline):
 DEVICES = {"mac": "Mac", "ios": "iPhone", "android": "Android phone"}
 
 
+def up_to(folder, run):
+    """The records as they stood when the folders `run` were measured: out go the later ones, whose numbers would take the place of these."""
+    end = (max((r["timestamp"] for r in folder.rows if r["campaign"] in run), default="")
+           or max((str(folder.sessions.get(name, {}).get("started") or "") for name in run), default=""))       # it left no record
+    folder.rows = [r for r in folder.rows if r["campaign"] in run or not end or r["timestamp"] <= end]
+
+
 def as_it_stood(folder, run, subject, old, cells=""):
-    """The records as they stood when the folders `run` were measured, for a text about them against the version `old`. Out go the later
-    runs, whose number would take the place of this one's, and what `subject` measured in versions between `old` and the newest one that
-    `run` has of that device: the rule compares a version with the one directly before it. Where that is `old` nothing goes, so the
-    answer is the one that ./bench digest gives. cells: the list that was measured, so that a row without a record is seen."""
-    end = max((r["timestamp"] for r in folder.rows if r["campaign"] in run), default="")
+    """The records up to the folders `run` (up_to), for a text about them against the version `old`. Out goes also what `subject` measured
+    in versions between `old` and the newest one that `run` has of that device: the rule compares a version with the one directly before
+    it. Where that is `old` nothing goes, so the answer is the one that ./bench digest gives. cells: the list that was measured, so that a
+    row without a record is seen."""
+    up_to(folder, run)
     now = versions_here(folder, run, subject)
     new = {device: newest(versions) for device, versions in now.items()}
 
@@ -99,7 +129,7 @@ def as_it_stood(folder, run, subject, old, cells=""):
         key = version_key(r["engine_version"])
         return (key and version_key(old) and new.get(r["device"]) and r["engine_version"] not in now[r["device"]]
                 and version_key(old) < key < version_key(new[r["device"]]) and runtime_of(r["platform"], r["runtime"])[0] == subject)
-    folder.rows = [r for r in folder.rows if r["campaign"] in run or not (end and r["timestamp"] > end or between(r))]
+    folder.rows = [r for r in folder.rows if r["campaign"] in run or not between(r)]
     here = {r["campaign"] for r in folder.rows}
     for name in run if cells else ():
         platform = name.rsplit("-", 1)[-1]
@@ -150,8 +180,10 @@ def _compared(line, metric):
 def _mark(line, point, metric, vp):
     """What the chart says of a point: its vs_prev, with the verdict that the tables would give the two."""
     old = next((p for p in line["points"] if p["campaign"] == vp["prev_campaign"]), None)
-    verdict = change_verdict(vp) if _compared(line, metric) else "small"
-    return dict(vp, verdict=_between_days(line, old, point, metric, verdict)[0] if old and verdict in CALLED else verdict)
+    verdict, why = change_verdict(vp) if _compared(line, metric) else "small", []
+    if old and verdict in CALLED:
+        verdict, why = _between_days(line, old, point, metric, verdict)
+    return dict(vp, verdict=verdict, why=why)
 
 
 def _place(line):
@@ -723,7 +755,8 @@ def changes(tables, last, subject=None):
                     continue
                 for metric in JUDGED if own else SPEEDS:   # another runtime's memory is no news for the subject
                     fall = line["again"].get(metric) if own else None      # a fall of another runtime's speed is none for the worse
-                    before = [p for p in own_sessions(line, metric) if p is not current] if own and not line["own"] and metric in line["again"] else []
+                    held = own and not line["own"] and metric in line["again"] and regression_value(current, metric)     # None: its runs do not count
+                    before = [p for p in own_sessions(line, metric) if p is not current] if held else []
                     short = None if fall or not before else _too_few(max(before, key=lambda p: len(_runs(p, metric))), current, metric, FALL_RUNS, beside=False, same=True)
                     again = bool(before) and not short
                     if short:
@@ -850,14 +883,6 @@ def _days(a, b):
 
 # ---------------------------------------------------------------- what has no number
 
-REASONS = {   # the reasons a sitting writes as one word, in plain words; any other one is shown as it is written
-    "runtime-not-wired-on-ddp": "this runtime was not started on the cloud phone",
-    "side-build-not-wired-on-ddp": "this build was not started on the cloud phone",
-    "warm-regime-not-supported": "this row needs a second run in one process, which the runtime cannot do here",
-    "model-file-not-staged": "the model file was not on the machine",
-    "inputs-not-staged": "the model file was not on the machine",
-    "app-killed-at-model-load-sigkill": "the system stopped the app while it loaded the model",
-}
 QUIET_REASONS = ("no-session-anchor-on-ddp",)   # a row that only checks the device, not a result
 # rows that a device can never run: the page has them with the reason, and the short text does not repeat them every week
 NEVER = ("llama.cpp's GPU build runs on Adreno GPUs only, this phone has none", "llama.cpp opencl needs an adreno gpu")
@@ -867,11 +892,6 @@ def less(folder, last):
     """What the last run says it did not do although it was asked to, in whole sentences: "less" of its SESSION.json files, each once."""
     said = [folder.sessions.get(sitting, {}).get("less") for sitting in sorted(last)]
     return list(dict.fromkeys(str(words) for some in said if isinstance(some, list) for words in some if words))
-
-
-def reason_text(reason):
-    reason = re.sub(r"\s*\(.*\)$", "", reason.strip())
-    return REASONS.get(reason) or (reason.replace("-", " ").replace("_", " ") if " " not in reason else reason)
 
 
 def _device_of(folder, sitting):
@@ -950,7 +970,7 @@ def missing(folder, lines, last):
         if f["sitting"] in last:
             lost.append((f["sitting"], f["arm"], f["model_id"], f["file"], f["task"], f["why"], f["beside"], "FAILURES.txt"))
     for s in folder.skipped:
-        if s["sitting"] in last and s["reason"] not in QUIET_REASONS:
+        if s["sitting"] in last and s["reason"] not in QUIET_REASONS and not _left_the_list(folder, s["sitting"], s["model_id"]):
             lost.append((s["sitting"], s["arm"], s["model_id"], s["file"], s["task"], reason_text(s["reason"] or "no reason given"), s["beside"], "SKIPPED.txt"))
     quiet = {(s["sitting"], s["arm"], s["model_id"], s["task"]) for s in folder.skipped if s["reason"] in QUIET_REASONS}
     for sitting in sorted(last):
@@ -1120,6 +1140,13 @@ def _without_number(folder, sitting, arm, model_id, task, beside, stopped, numbe
     return [(version, release) for version, release in asked if not any(repairs(p, version) for p in numbers)]
 
 
+def _left_the_list(folder, sitting, model_id):
+    """Is a model of a sitting in no row of its list any more? A row that the sitting skipped then has no place that waits for a number.
+    A sitting with a copy of its own list is judged by that one, and one without any list by nothing."""
+    rows = folder.commands.get(sitting)
+    return bool(rows) and sitting not in folder.copied and all(c["model_id"] != model_id for c in rows)
+
+
 def _vanished(folder, sitting):
     """The rows without a record in a sitting that had to run them: by its own list where that is known for certain, else by the
     sitting before it with the same list on the same device. None where the list is not the sitting's own copy and as many rows
@@ -1183,12 +1210,6 @@ def list_of(session):
 
 
 def _set_aside(folder, sitting):
-    """[(arm, model id, task, version, why)] of the records that lie in a folder of their own inside a sitting, where build_summary
-    reads no number from: runs with a flag, a round that was cut short."""
-    out = []
-    for path in sorted(glob.glob(os.path.join(glob.escape(os.path.join(folder.raw, sitting)), "*", "*.json"))):
-        place, record = os.path.basename(os.path.dirname(path)), read_json(path)
-        if not place.startswith("app-path") and place != "device-jsonl" and isinstance(record, dict) and isinstance(record.get("model"), dict):
-            out.append((record.get("runtime"), record["model"].get("id"), record.get("task"), str(record.get("engineVersion") or ""),
-                        f"its runs were set aside in the folder {place}"))
-    return out
+    """[(arm, model id, task, version, why)] of the records that a sitting has set aside (set_aside.records)."""
+    return [(arm, model_id, task, version, f"its runs were set aside in the folder {place}")
+            for arm, model_id, task, version, place, _ in set_aside.records(folder.raw, sitting)]

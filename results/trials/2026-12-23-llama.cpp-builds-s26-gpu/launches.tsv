@@ -1,0 +1,31 @@
+launch	ended_jst	setting	model	task	prompt_tok_s	reply_tok_s	whole_s	battery_c	lowest_clock_limit_pct	log
+1	18:15:21	A	Qwen3 1.7B	a look, not counted				25.4	100	logs/01-qwen3-1.7b-look-A.txt
+2	18:16:49	C	Qwen3 1.7B	a look, not counted				26.3	95	logs/02-qwen3-1.7b-look-C.txt
+3	18:18:07	A	Qwen3 1.7B	long-context-1024-gen256	645.9	27.3	11.48	28.9	98	logs/03-qwen3-1.7b-1k-A.txt
+4	18:19:23	C	Qwen3 1.7B	long-context-1024-gen256	1191.9	27.4	10.48	29.9	100	logs/04-qwen3-1.7b-1k-C.txt
+5	18:20:39	C	Qwen3 1.7B	long-context-1024-gen256	1214.7	27.3	10.49	30.3	93	logs/05-qwen3-1.7b-1k-C.txt
+6	18:21:58	A	Qwen3 1.7B	long-context-1024-gen256	643.6	27.4	11.45	30.5	72	logs/06-qwen3-1.7b-1k-A.txt
+7	18:23:09	A	Qwen3 1.7B	short-chat	175.6	41.1	3.22	31.4	100	logs/07-qwen3-1.7b-chat-A.txt
+8	18:24:17	C	Qwen3 1.7B	short-chat	401.7	40.7	3.19	30.9	100	logs/08-qwen3-1.7b-chat-C.txt
+9	18:25:25	C	Qwen3 1.7B	short-chat	401.4	40.7	3.19	30.4	100	logs/09-qwen3-1.7b-chat-C.txt
+10	18:26:36	A	Qwen3 1.7B	short-chat	180.6	41.4	3.20	30.1	100	logs/10-qwen3-1.7b-chat-A.txt
+11	18:27:52	A	Gemma 4 E2B	a look, not counted				30.1	72	logs/11-gemma-4-e2b-look-A.txt
+12	18:29:04	C	Gemma 4 E2B	a look, not counted				31.2	93	logs/12-gemma-4-e2b-look-C.txt
+13	18:30:29	A	Gemma 4 E2B	long-context-1024-gen256	318.2	20.7	15.90	31.1	47	logs/13-gemma-4-e2b-1k-A.txt
+14	18:31:45	C	Gemma 4 E2B	long-context-1024-gen256	1676.2	28.6	9.62	33.7	72	logs/14-gemma-4-e2b-1k-C.txt
+15	18:33:01	C	Gemma 4 E2B	long-context-1024-gen256	1675.6	28.9	9.53	33.5	61	logs/15-gemma-4-e2b-1k-C.txt
+16	18:34:27	A	Gemma 4 E2B	long-context-1024-gen256	316.0	18.5	17.39	33.8	37	logs/16-gemma-4-e2b-1k-A.txt
+17	18:35:40	A	Gemma 4 E2B	short-chat	70.5	28.2	4.82	34.9	66	logs/17-gemma-4-e2b-chat-A.txt
+18	18:36:50	C	Gemma 4 E2B	short-chat	230.5	32.6	4.01	34.8	88	logs/18-gemma-4-e2b-chat-C.txt
+19	18:38:00	C	Gemma 4 E2B	short-chat	258.4	32.5	4.02	34.1	81	logs/19-gemma-4-e2b-chat-C.txt
+20	18:39:14	A	Gemma 4 E2B	short-chat	73.0	28.3	4.80	33.9	61	logs/20-gemma-4-e2b-chat-A.txt
+21	18:40:35	A	Qwen3 4B	a look, not counted				34.1	77	logs/21-qwen3-4b-look-A.txt
+22	18:41:50	C	Qwen3 4B	a look, not counted				34.3	79	logs/22-qwen3-4b-look-C.txt
+23	18:43:24	A	Qwen3 4B	long-context-1024-gen256	253.8	14.9	22.52	34.4	88	logs/23-qwen3-4b-1k-A.txt
+24	18:44:48	C	Qwen3 4B	long-context-1024-gen256	489.4	19.7	15.76	36.4	93	logs/24-qwen3-4b-1k-C.txt
+25	18:46:12	C	Qwen3 4B	long-context-1024-gen256	488.2	19.6	15.84	37.0	84	logs/25-qwen3-4b-1k-C.txt
+26	18:47:47	A	Qwen3 4B	long-context-1024-gen256	249.8	14.3	23.33	37.8	72	logs/26-qwen3-4b-1k-A.txt
+27	18:49:05	A	Qwen3 4B	short-chat	99.6	20.7	6.37	37.9	98	logs/27-qwen3-4b-chat-A.txt
+28	18:50:19	C	Qwen3 4B	short-chat	218.1	21.6	6.01	37.6	100	logs/28-qwen3-4b-chat-C.txt
+29	18:51:33	C	Qwen3 4B	short-chat	194.8	21.6	6.02	36.9	100	logs/29-qwen3-4b-chat-C.txt
+30	18:52:51	A	Qwen3 4B	short-chat	96.3	20.6	6.41	36.6	61	logs/30-qwen3-4b-chat-A.txt

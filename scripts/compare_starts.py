@@ -24,7 +24,6 @@ REPLY_TOKENS = 32      # an engine whose reply is shorter is not called faster o
 # to more than the run took.
 CLOCK_APART, CLOCK_SPARE = 1.5, 0.3
 NO_CONTEXT = "LiteRT-LM's log does not say how long a context it made"  # it may be another one than the other engine's: no order
-LOOP_RATIO = 0.5       # cell_gate.py's own limit for a text that repeats itself
 
 
 def in_turns(engines, number):
@@ -48,22 +47,27 @@ def start_row(runs):
                             for name in ("prefill_tps", "decode_tps", "ttft_ms") if all(row[name] for row in rows)})
 
 
+class ClockApart(ValueError):
+    """check_clock's refusal: the computer stood still, or the engine reads its clock wrongly."""
+
+
 def check_clock(metrics, seconds):
-    """ValueError when a speed the engine reports does not fit the seconds its run took: it read its clock in another unit,
+    """ClockApart when a speed the engine reports does not fit the seconds its run took: it read its clock in another unit,
     say. The prompt and the answer are judged one by one, each by the time that the other one leaves. A run also has a
     template, a request and a last step: 0.1 s and a tenth of the other one leave room for them."""
     prompt = metrics["promptTokenCount"] / metrics["promptTokensPerSecond"]
     answer = metrics["generatedTokenCount"] / metrics["decodeTokensPerSecond"]
     if (any(seconds - other > CLOCK_APART * own + 0.1 + 0.1 * other for own, other in ((prompt, answer), (answer, prompt)))
             or prompt + answer > CLOCK_APART * seconds + CLOCK_SPARE):
-        raise ValueError(f"by its own speeds the engine took {prompt:.3f} s for the prompt and {answer:.3f} s for the answer, "
+        raise ClockApart(f"by its own speeds the engine took {prompt:.3f} s for the prompt and {answer:.3f} s for the answer, "
                          f"and the run took {seconds:.3f} s")
 
 
 # ---------------------------------------------------------------- which engine is faster
 # The starts of one row of a table that count, one row each. known: whether the computer was busy could be told. places: which
 # start each one was, in the order all starts of the comparison ran
-Side = namedtuple("Side", "runtime runs gpu file known places")
+# name: what the words call it where the engine's name does not do (two files of one engine).
+Side = namedtuple("Side", "runtime runs gpu file known places name", defaults=("",))
 
 
 # Under the sentences on who is faster, and under the tables.
@@ -72,8 +76,16 @@ TO_THE_FIRST_TOKEN = ("Reading is counted up to the first token of the answer. L
 WORDS = "In the tables, prefill is reading the prompt and decode is writing the answer."
 
 
+NEAR = "too near each other"  # what render_leaderboard.order_words says when only the numbers stand against an order
+
+
+def reading_named(lines):
+    """Does one of these sentences rest on how fast the engines read the prompt? Its numbers are not the table's (TO_THE_FIRST_TOKEN)."""
+    return any("reading the prompt" in line and ("no order" not in line or f": {NEAR} (" in line) for line in lines)
+
+
 def side_name(side):
-    return "LiteRT-LM" if side.runtime.startswith("litert") else side.runtime
+    return side.name or ("LiteRT-LM" if side.runtime.startswith("litert") else side.runtime)
 
 
 def first_token_ms(side):
@@ -93,10 +105,11 @@ def speeds(side, reading):
     return [1000 * float(row["prompt_tokens"]) / ms for row, ms in zip(side.runs, first_token_ms(side))]
 
 
-def took_turns(one, other):
-    """Whether the starts that count ran in pairs, one of each engine side by side, and not always the same one first."""
+def took_turns(one, other, sides=2):
+    """Whether the starts that count ran in rounds, one of each side in every round, and not always the same one first. sides: of a round.
+    Side by side with two of them; with three, the first and the last of a round have the other one between them."""
     pairs = list(zip(sorted(one.places), sorted(other.places)))
-    return all(abs(a - b) == 1 for a, b in pairs) and len({a < b for a, b in pairs}) == 2
+    return all(0 < abs(a - b) < sides for a, b in pairs) and len({a < b for a, b in pairs}) == 2
 
 
 def short_reply(name, tokens):
@@ -104,16 +117,16 @@ def short_reply(name, tokens):
     return f"a reply of {name} is only {tokens:.0f} tokens long" if tokens < REPLY_TOKENS else None
 
 
-def no_order(one, other, computer="PC"):
-    """Why neither engine may be called faster, whatever the numbers say; None when the numbers may."""
+def no_order(one, other, computer="PC", sides=2):
+    """Why neither engine may be called faster, whatever the numbers say; None when the numbers may. sides: took_turns."""
     if min(len(side.runs) for side in (one, other)) < STARTS:
         return compare_screen.too_few({side_name(side): len(side.runs) for side in (one, other)}, STARTS)
-    if not took_turns(one, other):
+    if not took_turns(one, other, sides):
         return "the starts that count did not take turns"
     if not (one.known and other.known):
         return f"nobody could tell whether the {computer} was busy"
     for side in (one, other):
-        if why := short_reply(side_name(side), min(float(row["gen_tokens"]) for row in side.runs)):
+        if why := short_reply(compare_screen.called(side.runtime), min(float(row["gen_tokens"]) for row in side.runs)):
             return why
     for tokens, words in (("prompt_tokens", "prompts"), ("gen_tokens", "answers")):
         low, high = sorted(statistics.median(float(row[tokens]) for row in side.runs) for side in (one, other))
@@ -151,28 +164,31 @@ def said(answer, letters=60):
 
 def one_answer(texts):
     """Is every answer the same text, though the questions are not? An engine whose chat template leaves the question out does that."""
-    return len(texts) > 1 and len({" ".join(text.split()) for text in texts}) == 1 and bool(texts[0].strip()) and not cell_gate.degenerate(texts[0], LOOP_RATIO)
+    return len(texts) > 1 and len({" ".join(text.split()) for text in texts}) == 1 and bool(texts[0].strip()) and not cell_gate.degenerate(texts[0], cell_gate.DEGENERATE_RATIO)
 
 
 def wrong_answer(mine, cpu):
     """Why a row has no speed, however fast it was; None when its answers can be used. mine, cpu: {question: answer} of the
     row, and of the same file on the CPU when the row ran on a GPU. A small file can answer a question wrongly on every
-    processor, and that says nothing of the engine. So every answer has to end, without a loop, and two of the four have to
-    be right. And what the file answers rightly on the CPU has to be right on the GPU too."""
+    processor, and that says nothing of the engine: answer_check.usable decides, as for the model list. And what the file
+    answers rightly on the CPU has to be right on the GPU too."""
     for question, answer in mine.items():
         if not answer["right"] and cpu.get(question, {}).get("right"):
             return f'the answer was wrong: {said(answer)} to "{question}" On the CPU this file says {said(cpu[question])}'
     if one_answer([answer["text"] for answer in mine.values()]):
         return (f"all {len(mine)} answers are the same: {said(next(iter(mine.values())))} The question did not reach the model. Check the chat "
                 "template in the file.")
-    few = 2 * sum(answer["right"] for answer in mine.values()) < len(mine)
+    if answer_check.usable({"answers": list(mine.values())}):
+        return None
     for question, answer in mine.items():
-        if answer["hit_the_limit"] and not cell_gate.degenerate(answer["text"], LOOP_RATIO):  # nobody saw its end
-            return f'the answer was cut: it had not ended after {answer_check.LIMIT:,} tokens, to "{question}"'
-        if answer["hit_the_limit"] or not answer["text"].strip() or cell_gate.degenerate(answer["text"], LOOP_RATIO) or (
-                few and not answer["right"]):
+        if answer_check.unreadable({}, answer, answer["expects"]):
+            if answer["hit_the_limit"] and not cell_gate.degenerate(answer["text"], cell_gate.DEGENERATE_RATIO):  # nobody saw its end
+                return f'the answer was cut: it had not ended after {answer_check.LIMIT:,} tokens, to "{question}"'
             return f'the answer was wrong: {said(answer)} to "{question}"'
-    return None
+    for question, answer in mine.items():
+        if not answer["right"]:
+            return f'the answer was wrong: {said(answer)} to "{question}"'
+    return f"it was asked {len(mine)} of the {len(answer_check.QUESTIONS)} short questions"
 
 
 # ---------------------------------------------------------------- what the report says
@@ -184,23 +200,27 @@ def answer_starts(replies):
         yield f"  {runtime}: {said({'text': text}, 100)}"
 
 
-def answer_lines(kept, wrong):
-    """kept: answers_kept; wrong: {runtime: why its rows have no speed, or None}."""
+def missed(answers):
+    """The questions of these answers that got a wrong one."""
+    return [question for question, answer in answers.items() if not answer["right"]]
+
+
+def answer_lines(kept, wrong, beside=lambda runtime, question: ""):
+    """kept: answers_kept; wrong: {runtime: why its rows have no speed, or None}. beside: what else is known of a wrong answer."""
     if kept:
         yield "Right answers to four short questions: " + ", ".join(
             f"{runtime} {sum(answer['right'] for answer in answers.values())}" for runtime, answers in kept.items()) + "."
     for runtime, answers in kept.items():
-        for question, answer in answers.items():
-            if not answer["right"] and not wrong[runtime]:
-                yield (f'Wrong answer: {runtime} said {said(answer)} to "{question}" A small model can miss one, so the row '
-                       "keeps its speed.")
+        for question in [] if wrong[runtime] else missed(answers):
+            yield (f'Wrong answer: {runtime} said {said(answers[question])} to "{question}" A small model can miss one, so the '
+                   f"row keeps its speed.{beside(runtime, question)}")
 
 
-def foot(rounds):
-    """What the words of the tables mean, under them."""
+def foot(rounds, what="engine"):
+    """What the words of the tables mean, under them. what: the sides of the comparison are engines, or files."""
     if rounds < STARTS:
         return f"{WORDS}\nWarm: {NUMBER[0].lower()}{NUMBER[1:]}"
-    return (f"{WORDS}\nWarm: each engine started {STARTS} times for a task, the engines in turns. {NUMBER} The speeds are the medians "
+    return (f"{WORDS}\nWarm: each {what} started {STARTS} times for a task, the {what}s in turns. {NUMBER} The speeds are the medians "
             "of the starts.")
 
 

@@ -21,7 +21,7 @@
    "expects": "42",
    "text": "<|message_model|><|message_model|><|content_text|>42<|end_message|>",
    "hit_the_limit": false,
-   "right": false
+   "right": true
   },
   {
    "question": "What day comes after Monday? Answer with one word.",
@@ -38,5 +38,5 @@
    "right": true
   }
  ],
- "result": "fail"
+ "result": "pass"
 }

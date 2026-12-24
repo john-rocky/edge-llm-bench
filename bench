@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """bench — the operations entrypoint for the standing matrix.
 
-  ./bench setup   [mac | linux | android [--serial SERIAL]]   # the released programs, nothing to build (docs/setup.md)
+  ./bench setup   [mac | linux | windows | android [--serial SERIAL]]   # the released programs, nothing to build (docs/setup.md)
   ./bench doctor  [--platform mac|iphone|android|ddp]   # what is missing, with the fix
   ./bench matrix  <cells-file> [--platform mac|iphone|android] [--campaign NAME]
   ./bench matrix  <cells-file> --ddp <DDP device id> [--campaign NAME] [--dry-run]   # android/ddp/run_ddp.py
@@ -18,21 +18,23 @@
                   # where its time goes: one HTML page (docs/profiling-subcommand-design.md)
   ./bench memory  <record | row>            # one stored run's memory over time: load, prompt and reply apart
                   # (docs/memory-of-one-run.md)
+  ./bench where <model> <device> [runtime]  # of one row: its records, its place on the page, when it is measured next, and
+                  # the command that measures it now (docs/profiling-subcommand-design.md)
   ./bench compare --list
   ./bench compare <model> [--set w8|w4|...] [--device s26|...] [--dry-run | --fetch] [--now] [--verbose]
-                  # one model's files of the same bits across runtimes, on this computer (a Mac, or the CPU of
-                  # a Linux one) or on a phone (docs/compare.md)
+                  # one model's files of the same bits across runtimes, on this computer (a Mac, the CPU of a
+                  # Linux one, or a Windows PC) or on a phone (docs/compare.md; on Windows type .\\bench.cmd for ./bench)
   ./bench versions OLD NEW --model <model> [--device PHONE] [--dry-run]   # two versions of one engine, or a release and a
                   # build of your own, in turns on one Android phone, with a verdict at the end (docs/versions.md)
   ./bench cloud-week [--first|--dry-run]    # the same comparison on cloud phones every week, in your own Cloud project (docs/cloud-week.md)
   ./bench track <model> [--place N] [--dry-run]   # follow a model every week: its files, its answers, every list
   ./bench track <model> --stop "why"              # it leaves every weekly run; ./bench track --list shows who is in
-  ./bench track --own-list on                     # in your own clone: a cloud week and a Mac's week measure your list
+  ./bench track --own-list off                    # a cloud week and a Mac's week take the newest list from here, not your checkout's
                   # (docs/model-list.md, "Adding a model")
   ./bench pair check|table|quote-check ...
   ./bench check-against <their.csv> [--map FILE] [--known FILE] [--csv FILE] [--html FILE]
                   # do these numbers agree with another set, within a tolerance (docs/check-against.md)
-  ./bench bisect <alert id | cells file:line> [--good vX --bad vY] --route ddp:<id>|adb:<key> [--dry-run]
+  ./bench bisect <alert id | cells file:line | changes.json:N> [--good vX --bad vY] --route ddp:<id>|adb:<key> [--dry-run]
                   # which release, library or commit made a row slower: builds in turns on one phone, a draft for a
                   # person at the end (docs/engine-bisect-v1.md)
   ./bench release-watch [--json FILE]       # FILE: the newest versions, for version-trigger --upstream
@@ -80,10 +82,48 @@ if sys.version_info < (3, 9):
     sys.exit("bench needs Python 3.9 or newer and this is {}.{} ({}). On a Mac: /usr/bin/python3 ./bench ...".format(
         sys.version_info[0], sys.version_info[1], sys.executable))
 
-if sys.platform == "win32" and sys.argv[1:2] in (["setup"], ["compare"], ["doctor"], ["versions"]):
-    sys.exit("bench: this does not run on a Windows computer yet. How a Windows PC is measured over SSH: windows/README.md")
+if sys.platform == "win32" and sys.argv[1:2] == ["versions"]:
+    sys.exit("bench: versions does not run on a Windows computer yet: type it on a Mac or a Linux computer (docs/versions.md)")
 
 ROOT = os.path.dirname(os.path.abspath(__file__))
+
+
+def complete_checkout():
+    """A clone made with --sparse has the files at the top only. Get the rest, without the raw records (about 1 GB)."""
+    git = ["git", "-C", ROOT] + (["-c", "core.longpaths=true"] if os.name == "nt" else [])
+    print("Getting the rest of this checkout, without the raw records.", flush=True)
+    try:
+        if os.name == "nt":  # for a later `git pull` too: some paths are longer than Windows takes by default
+            subprocess.check_call(git + ["config", "core.longpaths", "true"])
+        subprocess.check_call(git + ["sparse-checkout", "set", "--no-cone", "/*", "!/results/raw/"])
+    except (OSError, subprocess.CalledProcessError):
+        sys.exit("bench: git could not get the rest of this checkout: check the network, then run this command again.")
+
+
+def windows_environment():
+    """What the scripts find on their own on a Mac or on Linux: UTF-8 files and file locks. Text that goes to a pipe is
+    written in the console's code page, which is how PowerShell reads it; a console itself shows every letter."""
+    os.environ["PYTHONUTF8"] = "1"
+    os.environ["PYTHONPATH"] = os.pathsep.join(filter(None, [os.path.join(ROOT, "scripts", "lib", "windows"),
+                                                             os.environ.get("PYTHONPATH")]))
+    import ctypes
+    # Windows takes paths of 259 letters unless it is told otherwise, and some in this checkout have almost 200.
+    if len(ROOT) > 60:
+        long_paths = ctypes.windll.ntdll.RtlAreLongPathsEnabled
+        long_paths.restype = ctypes.c_ubyte  # a BOOLEAN of Windows is one byte
+        if not long_paths():
+            sys.exit(f"bench: the path of this checkout is too long for Windows ({ROOT}): clone it into a folder nearer "
+                     "to the drive, for example C:\\bench.")
+    page = ctypes.windll.kernel32.GetConsoleOutputCP()
+    if page:
+        os.environ.setdefault("PYTHONIOENCODING", f"cp{page}:replace")
+    signal.signal(signal.SIGINT, lambda *_: None)  # Ctrl-C reaches the script as well, which ends and says so
+
+
+if os.name == "nt":
+    windows_environment()
+if not os.path.isdir(os.path.join(ROOT, "scripts")) and os.path.isdir(os.path.join(ROOT, ".git")):
+    complete_checkout()
 sys.path.insert(0, os.path.join(ROOT, "scripts"))
 if not shutil.which("gtimeout"):  # GNU coreutils' name on a Mac; every command below finds the stand-in
     os.environ["PATH"] = os.environ.get("PATH", os.defpath) + os.pathsep + os.path.join(ROOT, "scripts", "lib", "stand-in")
@@ -91,7 +131,7 @@ if not shutil.which("gtimeout"):  # GNU coreutils' name on a Mac; every command 
 PY = sys.executable
 HELP = """Compare local LLM engines on your own computer or phone. Nothing is built.
 
-  ./bench setup                                       get the programs for this computer (Mac or Linux) and check them
+  ./bench setup                                       get the programs for this computer and check them
   ./bench compare --list                              the models to choose from
   ./bench compare Qwen/Qwen3-0.6B --set w4 --fetch    download the model files
   ./bench compare Qwen/Qwen3-0.6B --set w4            measure, then print the comparison
@@ -295,6 +335,10 @@ def do_matrix(args):
         args.nothing = True
         return 2
     present = cells_platforms(args.cells)
+    if present == {"ios"} and sys.platform != "darwin":
+        print(f"error: {args.cells} has rows for an iPhone only, and an iPhone is measured from a Mac; nothing was run", file=sys.stderr)
+        args.nothing = True
+        return 2
     campaign = args.campaign or f"{datetime.date.today().isoformat()}-matrix"
     rc = 0
     ran = []
@@ -424,7 +468,8 @@ def do_profile(argv):
 
 
 def main():
-    ap = argparse.ArgumentParser(prog="./bench", description=HELP,
+    typed = ".\\bench.cmd" if os.name == "nt" else "./bench"
+    ap = argparse.ArgumentParser(prog=typed, description=HELP.replace("./bench", typed),
                                  formatter_class=argparse.RawDescriptionHelpFormatter)
     sub = ap.add_subparsers(dest="cmd", required=True, metavar="COMMAND")
 
@@ -467,11 +512,19 @@ def main():
     if forwarded[:1] == ["memory"]:
         return subprocess.call([PY, os.path.join(ROOT, "scripts", "memory_over_time.py"), *forwarded[1:]])
 
+    sub.add_parser("where", help="of one row: its records, its place on the page, when it is measured next, how to measure it now")
+    if forwarded[:1] == ["where"]:
+        return subprocess.call([PY, os.path.join(ROOT, "scripts", "where_row.py"), *forwarded[1:]])
+
     sub.add_parser("compare", help="measure one model in several runtimes, on this computer or a phone")
     if forwarded[:1] == ["compare"]:
         # This process becomes compare.py. Waiting for it as a child, bench would kill it 0.25 s after a Ctrl-C, before
         # it has stopped the engine and removed the links to the model files.
-        os.execv(PY, [PY, os.path.join(ROOT, "scripts", "compare.py"), *forwarded[1:]])
+        # Windows has no such step: there os.execv starts a second process and ends this one, and the shell goes on.
+        command = [PY, os.path.join(ROOT, "scripts", "compare.py"), *forwarded[1:]]
+        if sys.platform == "win32":
+            return subprocess.call(command)
+        os.execv(PY, command)
 
     sub.add_parser("track", help="follow a model every week, from its name to its rows in every list")
     if forwarded[:1] == ["track"]:

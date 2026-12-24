@@ -931,6 +931,15 @@ class CommandTest(WeekTest):
         path = self.top / "told"
         return path.read_text().splitlines() if path.exists() else []
 
+    def test_this_mac_by_itself(self):
+        """this_mac.py is a command of its own too, without week.py."""
+        for words in (["--dry-run"], ["--fetch"], []):
+            said = io.StringIO()
+            with contextlib.redirect_stdout(said):
+                self.assertEqual(this_mac.main(["--settings", str(self.file), "--run", "0001", *words]), 0, words)
+        self.assertIn("\n2 models measured\n", said.getvalue())
+        self.assertIn(f"Records: {self.top}/results/raw/", said.getvalue())
+
     def test_a_model_that_the_week_cannot_hold_is_named(self):
         """Of a list of one's own every model was asked for: the last line, the exit code and one line of the text say which is left out,
         every week. Of the bench's list a Mac takes what its settings hold: the model is told once, as new in the list, and the run is complete."""
@@ -1009,7 +1018,20 @@ class CommandTest(WeekTest):
         with patch.object(this_mac, "run", run), patch.object(sys, "unraisablehook", lambda *_: None):
             code, line = self.command()
         self.assertEqual(code, 1)
-        self.assertIn("run 0001 was cut off here", line)
+        self.assertIn("run 0001 was cut off here; the next call takes it up", line)
+
+    def test_a_start_under_nohup_goes_on_when_its_connection_closes(self):
+        """nohup starts a program with SIGHUP ignored."""
+        real = this_mac.run
+
+        def run(ctx, planned):
+            signal.raise_signal(signal.SIGHUP)
+            return real(ctx, planned)
+        signal.signal(signal.SIGHUP, signal.SIG_IGN)
+        with patch.object(this_mac, "run", run):
+            code, line = self.command()
+        self.assertEqual(code, 0, line)
+        self.assertIn("run 0001: complete", line)
 
     def test_a_week_of_two_nights(self):
         hook = self.top / "hook.sh"

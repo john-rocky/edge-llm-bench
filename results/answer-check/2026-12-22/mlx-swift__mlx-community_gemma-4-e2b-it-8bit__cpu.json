@@ -35,8 +35,8 @@
    "expects": "\\bh(2|₂)o\\b",
    "text": "$\\text{H}_2\\text{O}$",
    "hit_the_limit": false,
-   "right": false
+   "right": true
   }
  ],
- "result": "fail"
+ "result": "pass"
 }

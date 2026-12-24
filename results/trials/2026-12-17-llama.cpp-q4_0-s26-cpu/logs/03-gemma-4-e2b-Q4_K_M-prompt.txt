@@ -1,0 +1,67 @@
+2026-12-17 19:23:58 start
+STATE 2026-12-17 19:23:58 Thermal Status: 0   mWakefulness=Awake batt_dumpsys=temperature:294 level=level:79 avail=7524704kB load=1.40 1.52 1.59 stay_on=2
+CMD: LD_LIBRARY_PATH=/data/local/tmp/llmbench/engines/b13132-snapdragon/lib ADSP_LIBRARY_PATH=/data/local/tmp/llmbench/engines/b13132-snapdragon/lib /data/local/tmp/llmbench/engines/b13132-snapdragon/bin/llama-bench -m /data/local/tmp/llmbench/trial/models/gemma-4-E2B-it-Q4_K_M.gguf -t 4 -ngl 0 --device none -r 1 -o json --progress -p 1024 -n 0 --no-warmup
+T0 1797503039
+T1 1797503045
+ggml_opencl: selected platform: 'QUALCOMM Snapdragon(TM)'
+
+ggml_opencl: device: 'QUALCOMM Adreno(TM) 840 (OpenCL 3.0 Adreno(TM) 840)'
+ggml_opencl: default device: 'QUALCOMM Adreno(TM) 840 (OpenCL 3.0 Adreno(TM) 840)'
+ggml-hex: Loading driver libcdsprpc.so
+ggml-hex: using CDSP domain: instance-id 0 id 1000 name 'nsp1000'
+ggml-hex: Hexagon backend (experimental) : allocating new registry : ndev 1
+ggml-hex: Hexagon Arch version v81, DMA64 enabled
+ggml-hex: device 0: HTP0 (phys=0, virt=0, domain=nsp1000:1000)
+llama-bench: benchmark 1/1: starting
+llama-bench: benchmark 1/1: prompt run 1/1
+[
+  {
+    "build_commit": "756aea708",
+    "build_number": 13132,
+    "cpu_info": "CPU",
+    "gpu_info": "QUALCOMM Adreno(TM) 840, Hexagon",
+    "backends": "OpenCL,HTP",
+    "model_filename": "/data/local/tmp/llmbench/trial/models/gemma-4-E2B-it-Q4_K_M.gguf",
+    "model_type": "gemma4 E2B Q4_K - Medium",
+    "model_size": 3090917516,
+    "model_n_params": 4647450147,
+    "n_batch": 2048,
+    "n_ubatch": 512,
+    "n_threads": 4,
+    "cpu_mask": "0x0",
+    "cpu_strict": false,
+    "poll": 50,
+    "type_k": "f16",
+    "type_v": "f16",
+    "n_gpu_layers": 0,
+    "n_cpu_moe": 0,
+    "split_mode": "layer",
+    "main_gpu": 0,
+    "no_kv_offload": false,
+    "flash_attn": -1,
+    "devices": "none",
+    "tensor_split": "0.00",
+    "tensor_buft_overrides": "none",
+    "load_mode": "auto",
+    "lazy_mode": "auto",
+    "embeddings": false,
+    "no_op_offload": 0,
+    "no_host": false,
+    "repack": true,
+    "fit_target": 0,
+    "fit_min_ctx": 0,
+    "n_prompt": 1024,
+    "n_gen": 0,
+    "n_depth": 0,
+    "test_time": "2026-12-17T10:24:02Z",
+    "avg_ns": 3292427707,
+    "stddev_ns": 0,
+    "avg_ts": 311.016700,
+    "stddev_ts": 0.000000,
+    "samples_ns": [ 3292427707 ],
+    "samples_ts": [ 311.017 ]
+  }
+]
+EXIT 0
+STATE 2026-12-17 19:24:06 Thermal Status: 0   mWakefulness=Awake batt_dumpsys=temperature:295 level=level:79 avail=8027768kB load=1.57 1.55 1.60 stay_on=2
+2026-12-17 19:24:06 end

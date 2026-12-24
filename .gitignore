@@ -54,6 +54,11 @@ cloud-week-news.txt
 # ./bench versions: the records of your own phone
 versions-results/
 
+# scripts/newest_files.py: what earlier starts did, and its lines for a person
+newest-files.json*
+newest-files-left-out.json*
+newest-files-news.txt
+
 # Editor
 .vscode/
 .idea/

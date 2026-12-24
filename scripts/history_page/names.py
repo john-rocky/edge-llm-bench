@@ -3,6 +3,7 @@
 They come from the record and from the lists of this repository (environment.lock.json, android/ddp/devices.json,
 models/tracked-models.json, models/file-bits.json); a name no list knows is shown as the record has it.
 """
+import functools
 import json
 import os
 import re
@@ -90,6 +91,7 @@ def version_name(engine):
     return first.group() if first else engine or "version not recorded"
 
 
+@functools.lru_cache(maxsize=None)
 def version_key(engine):
     """Sortable form of a release name (v0.21.0, 0.33.0, b13368, b11469-snapdragon); None for any other build."""
     engine = _TAGS.get(engine, engine or "")

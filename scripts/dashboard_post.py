@@ -1459,8 +1459,8 @@ def red_step(top, tree, page_out, dirs, dry, tmp):
             elif cmp.get("older_rule"):
                 parts.append("mismatch with the page's regression.json (page uses the older regression rule)")
             elif rc == 0 and cmp.get("equal") is True:
-                files = cmp["red"].get("other_file")
-                parts.append(f"page and bench agree ({cmp['red']['page']} red points"
+                worse, files = sum(bool((x.get("said") or {}).get("worse")) and not x.get("file_changed") for x in doc.get("red") or ()), cmp["red"].get("other_file")
+                parts.append(f"page and bench agree ({cmp['red']['page']} red points, {worse} of them worse by ./bench digest"
                              + (f", {files} more with another model file, not called red)" if files else ")"))
                 equal = True
             else:

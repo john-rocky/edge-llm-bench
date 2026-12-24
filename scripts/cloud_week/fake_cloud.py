@@ -35,6 +35,7 @@ ENGINE = r'''#!/bin/sh
 # %(build)s: prints what the real tool prints, with the speeds of this build
 case "$*" in *_crash.gguf*) echo "cannot load the model"; exit 3 ;; esac
 case "$*" in *_flaky.*) echo >> "$FAKE_OUTPUT/starts"; [ $(($(wc -l < "$FAKE_OUTPUT/starts") %% 4)) != 3 ] || exit 139 ;; esac      # every fourth start
+case "$*" in *_once.*) echo >> "$FAKE_OUTPUT/once"; [ $(wc -l < "$FAKE_OUTPUT/once") = 1 ] || exit 139 ;; esac      # the first start alone
 case "$*" in *"-n 0 "*) KIND=prompt ;; *"-p 0 "*) KIND=reply ;; *) KIND=litert ;; esac
 case "$*" in *"--device none"*) KIND=$KIND-cpu ;; esac      # llama.cpp's build for Snapdragon, kept on the CPU
 case "${0##*/}" in llama-*)     # it takes the best CPU part beside the tool and in the folder it is started from; a file holds its score
@@ -122,7 +123,8 @@ class Fake:
         self.at_work = set()        # the sessions that have a phone and are not over
         self.ahead = 0              # seconds the clock of the cloud is ahead of this computer's
         self.jump = 3 * 3600        # so far it jumps when nothing is left but a job without a phone
-        self.behave = {}            # part of a job's name -> "no phone", "error", "fail", "twice" or seconds to take
+        # part of a job's name -> "no phone", "error", "fail", "twice", seconds to take, or a function: the job is over once that is true
+        self.behave = {}
         self.lose_answers = 0       # so many answers of "create a session" get lost on their way
         # what Device Run answers in place of its own: {"method", "part" of the session's name, "status" (None = the line
         # breaks), "times", "wait" = seconds the cloud's clock goes on, "words"}; the call itself has no effect
@@ -135,7 +137,8 @@ class Fake:
         self.bin, self.out, tools = self.folder / "bin", self.folder / "output", self.folder / "tools"
         for path in (self.bin, self.out, tools):
             path.mkdir(parents=True)
-        for name, text in {**selftest().FAKE_DEVICE_TOOLS, "gcloud": "#!/bin/sh\necho made-up-token\n", "grep": GREP}.items():
+        whole = '#!/bin/sh\nexec /bin/sleep "$1"\n'      # not that test's tenth of a wait: each launch here begins in a second of its own
+        for name, text in {**selftest().FAKE_DEVICE_TOOLS, "sleep": whole, "gcloud": "#!/bin/sh\necho made-up-token\n", "grep": GREP}.items():
             (tools / name).write_text(text)
             (tools / name).chmod(0o755)
         self.tools, self.pins = tools, {"android_pins": {"litert-lm": "v0.21.0", "llama.cpp": "b13368"}, "litert-lm": {}, "llama.cpp": {}}
@@ -143,6 +146,10 @@ class Fake:
             self.litert(build, prompt, reply)
         self.llama("b13368", 161.25, 61.25)
         self.llama("b13368-snapdragon", 701.25, 51.25)
+        # the list of the bench has rows of ExecuTorch, which a dry run prices whether they are asked for or not: it needs the pin.
+        # The build itself is not here until executorch() puts one.
+        pins = Path(__file__).resolve().parents[2] / "android/engine-pins.json"
+        self.pins["android_pins"]["executorch"] = json.loads(pins.read_text())["android_pins"]["executorch"]
         self.server = ThreadingHTTPServer(("127.0.0.1", 0), type("Handler", (Handler,), {"fake": self}))
         self.url = f"http://127.0.0.1:{self.server.server_port}"
         threading.Thread(target=self.server.serve_forever, daemon=True).start()
@@ -331,6 +338,9 @@ done
         execution["startTime"] = stamp(self.now())
         if isinstance(way, (int, float)) and session["cancel"].wait(way):
             return over("CANCELLED", 60)
+        while callable(way) and not way():
+            if session["cancel"].wait(0.05):
+                return over("CANCELLED", 60)
         if way == "fail":
             return over("FAILED", 120, "the program did not start")
         self.phone(key, job)

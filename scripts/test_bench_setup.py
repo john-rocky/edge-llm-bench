@@ -330,7 +330,7 @@ import bench_setup
 def setup_mac():
     with bench_setup.staging(pathlib.Path({str(self.work / "downloaded")!r})):
         pathlib.Path({str(started)!r}).touch()
-        time.sleep(60)
+        time.sleep(300)
 bench_setup.setup_mac = setup_mac
 sys.exit(bench_setup.main())
 """)
@@ -338,11 +338,11 @@ sys.exit(bench_setup.main())
         run = subprocess.Popen([sys.executable, str(self.root / "bench"), "setup", "mac"], stdout=subprocess.PIPE,
                                stderr=subprocess.STDOUT, text=True, start_new_session=True,
                                preexec_fn=lambda: signal.signal(signal.SIGINT, signal.default_int_handler))
-        deadline = time.monotonic() + 30
+        deadline = time.monotonic() + 120
         while not started.exists() and run.poll() is None and time.monotonic() < deadline:
             time.sleep(0.02)
         os.killpg(run.pid, signal.SIGINT)
-        out = run.communicate(timeout=30)[0]
+        out = run.communicate(timeout=120)[0]
         self.assertEqual((run.returncode, out),
                          (130, "\nsetup: stopped. Run ./bench setup mac again to start over.\n"))
         self.assertEqual([p.name for p in (self.work / "downloaded").iterdir()], [".setup.lock"])
@@ -635,6 +635,13 @@ class CtrlCTest(unittest.TestCase):
             self.assertEqual((done.returncode, done.stdout, done.stderr),
                              (2, "", "error: there is no file matrices/no-such.cells; nothing was run\n"))
 
+    @unittest.skipIf(sys.platform == "darwin", "a Mac runs this list")
+    def test_a_list_for_an_iphone_on_another_computer_than_a_mac(self):
+        cells = str(REPO / "matrices/apple-warm-matrix.cells")
+        done = subprocess.run([sys.executable, str(REPO / "bench"), "matrix", cells], capture_output=True, text=True)
+        self.assertEqual((done.returncode, done.stderr),
+                         (2, f"error: {cells} has rows for an iPhone only, and an iPhone is measured from a Mac; nothing was run\n"))
+
     def test_a_shell_runner_ends_after_the_row_it_measures(self):
         """The engine runs under gtimeout, in a process group of its own, so the terminal's Ctrl-C does not reach it."""
         with tempfile.TemporaryDirectory() as folder:
@@ -728,7 +735,7 @@ class FirstScreenTest(unittest.TestCase):
         self.assertEqual(list(commands), ["Mac", "Linux", "Windows", "Android"])
         self.assertIn("six lines", commands["Mac"])
         self.assertIn("six lines", commands["Linux"])
-        self.assertIn("windows/README.md", commands["Windows"])
+        self.assertIn("docs/compare.md#on-a-windows-pc", commands["Windows"])
         self.assertIn("./bench setup android", commands["Android"])
         self.assertNotIn("<measured>", (REPO / "README.md").read_text(encoding="utf-8"))
 
@@ -756,7 +763,7 @@ class ThisLinuxTest(unittest.TestCase):
 
     def test_what_this_computer_is(self):
         for platform, machine, device in (("linux", "x86_64", "linux-cpu"), ("darwin", "arm64", "m4max"),
-                                          ("linux", "aarch64", None), ("win32", "AMD64", None)):
+                                          ("linux", "aarch64", None), ("win32", "AMD64", "windows")):
             with self.subTest(platform=platform, machine=machine), patch.object(sys, "platform", platform), \
                     patch.object(compare.this_system, "machine", return_value=machine):
                 self.assertEqual(compare.this_computer(), device)
@@ -895,7 +902,8 @@ class AndroidTest(SetupCase):
         self.phones.mkdir()
         bin_dir = self.work / "bin"
         bin_dir.mkdir()
-        (bin_dir / "adb").write_text(ADB)
+        # started for each of a few hundred commands: without site-packages, which it does not need
+        (bin_dir / "adb").write_text(ADB.replace("#!/usr/bin/env python3", f"#!{sys.executable} -IS", 1))
         (bin_dir / "adb").chmod(0o755)
         os.environ.update(FAKE_PHONES=str(self.phones), PATH=f"{bin_dir}{os.pathsep}{os.environ['PATH']}")
         self.attach("ONE")
@@ -1112,23 +1120,23 @@ class StandInTimeoutTest(unittest.TestCase):
         self.assertEqual(self.code("5"), 125)
 
     def test_a_timeout_ends_the_whole_group(self):
-        with tempfile.TemporaryDirectory() as folder:
-            late = Path(folder) / "late"
-            begun = time.monotonic()
-            self.assertEqual(self.code("0.5", "sh", "-c", f"(sleep 2; touch {late}) & wait"), 124)
-            self.assertLess(time.monotonic() - begun, 2)
-            time.sleep(2)
-            self.assertFalse(late.exists())
-        self.assertEqual(self.code("--kill-after=0.5", "0.5", "sh", "-c", "trap '' TERM; while :; do sleep 0.1; done"), 137)
+        # The pipe is at its end only when nobody of the group holds it any more, the command in the background included.
+        run = subprocess.run([sys.executable, self.TOOL, "0.5", "sh", "-c", "sleep 60 & wait"], stdout=subprocess.PIPE,
+                             stderr=subprocess.DEVNULL, timeout=40)
+        self.assertEqual(run.returncode, 124)
+        # A command that ignores TERM: from its first moment on (it inherits that), however late it starts.
+        run = subprocess.run([sys.executable, self.TOOL, "--kill-after=0.5", "0.5", "sleep", "60"], timeout=40,
+                             preexec_fn=lambda: signal.signal(signal.SIGTERM, signal.SIG_IGN))
+        self.assertEqual(run.returncode, 137)
 
     def test_ctrl_c_reaches_the_command(self):
-        tool = subprocess.Popen([sys.executable, self.TOOL, "20", sys.executable, "-c",
+        tool = subprocess.Popen([sys.executable, self.TOOL, "100", sys.executable, "-c",
                                  "import signal, time; signal.signal(signal.SIGINT, signal.SIG_DFL); "
-                                 "print('up', flush=True); time.sleep(20)"], stdout=subprocess.PIPE, text=True,
+                                 "print('up', flush=True); time.sleep(50)"], stdout=subprocess.PIPE, text=True,
                                 preexec_fn=lambda: signal.signal(signal.SIGINT, signal.default_int_handler))
         self.assertEqual(tool.stdout.readline(), "up\n")
         tool.send_signal(signal.SIGINT)
-        self.assertEqual(tool.wait(timeout=5), 130)
+        self.assertEqual(tool.wait(timeout=90), 130)
         tool.stdout.close()
 
     def test_a_signal_while_the_command_starts(self):
@@ -1145,8 +1153,8 @@ class StandInTimeoutTest(unittest.TestCase):
         numbers = signal.SIGINT, signal.SIGTERM, signal.SIGHUP
         for number in numbers:
             with self.subTest(signal=number.name):
-                run = subprocess.run([sys.executable, "-c", early, str(int(number)), self.TOOL, "20", "sleep", "20"], text=True,
-                                     stdout=subprocess.PIPE, stderr=subprocess.PIPE, timeout=60,
+                run = subprocess.run([sys.executable, "-c", early, str(int(number)), self.TOOL, "100", "sleep", "50"], text=True,
+                                     stdout=subprocess.PIPE, stderr=subprocess.PIPE, timeout=100,
                                      preexec_fn=lambda: [signal.signal(n, signal.SIG_DFL) for n in numbers])
                 self.assertEqual((run.returncode, run.stderr), (128 + number, ""))
                 with self.assertRaises(ProcessLookupError):

@@ -1,0 +1,20 @@
+launch	ended_jst	setting	model	task	prompt_tok_s	reply_tok_s	whole_s	battery_c	lowest_clock_limit_pct	log
+1	00:12:15	G	Gemma 4 E2B	a look, not counted				41.0	72	logs/01-gemma-4-e2b-look-G.txt
+2	00:13:16	P	Gemma 4 E2B	long-context-1024-gen256	1676.8	27.0	10.15	40.6	81	logs/02-gemma-4-e2b-1k-P.txt
+3	00:14:16	G	Gemma 4 E2B	long-context-1024-gen256	1807.5	31.4	8.77	40.1	91	logs/03-gemma-4-e2b-1k-G.txt
+4	00:15:16	H	Gemma 4 E2B	long-context-1024-gen256	1781.0	32.2	8.58	39.8	56	logs/04-gemma-4-e2b-1k-H.txt
+5	00:16:46	P	Gemma 4 E2B	native-benchmark-1024x256	1983.0	23.9	11.22	39.9	61	logs/05-gemma-4-e2b-bench-P.txt
+6	00:18:13	G	Gemma 4 E2B	native-benchmark-1024x256	2118.0	26.2	10.27	40.3	47	logs/06-gemma-4-e2b-bench-G.txt
+7	00:19:14	H	Gemma 4 E2B	long-context-1024-gen256	1566.6	28.8	9.61	40.9	84	logs/07-gemma-4-e2b-1k-H.txt
+8	00:20:13	G	Gemma 4 E2B	long-context-1024-gen256	1773.7	31.5	8.76	40.2	93	logs/08-gemma-4-e2b-1k-G.txt
+9	00:21:15	P	Gemma 4 E2B	long-context-1024-gen256	1672.4	27.8	9.88	40.0	93	logs/09-gemma-4-e2b-1k-P.txt
+10	00:22:09	P	Qwen3 0.6B	a look, not counted				40.0	100	logs/10-qwen3-0.6b-look-P.txt
+11	00:23:02	G	Qwen3 0.6B	a look, not counted				39.4	90	logs/11-qwen3-0.6b-look-G.txt
+12	00:23:57	P	Qwen3 0.6B	long-context-1024-gen256	2499.9	39.8	6.97	38.4	90	logs/12-qwen3-0.6b-1k-P.txt
+13	00:24:48	G	Qwen3 0.6B	long-context-1024-gen256	2635.4	79.5	3.73	38.0	95	logs/13-qwen3-0.6b-1k-G.txt
+14	00:25:40	H	Qwen3 0.6B	long-context-1024-gen256	2604.5	79.4	3.74	37.4	97	logs/14-qwen3-0.6b-1k-H.txt
+15	00:26:52	P	Qwen3 0.6B	native-benchmark-1024x256	2850.9	38.1	7.08	37.0	51	logs/15-qwen3-0.6b-bench-P.txt
+16	00:28:44	G	Qwen3 0.6B	native-benchmark-1024x256	2842.0	78.0	3.64	35.9	56	logs/16-qwen3-0.6b-bench-G.txt
+17	00:29:56	H	Qwen3 0.6B	long-context-1024-gen256	2651.1	79.5	3.73	35.9	86	logs/17-qwen3-0.6b-1k-H.txt
+18	00:30:48	G	Qwen3 0.6B	long-context-1024-gen256	2630.9	79.6	3.73	35.6	95	logs/18-qwen3-0.6b-1k-G.txt
+19	00:31:43	P	Qwen3 0.6B	long-context-1024-gen256	2491.7	39.2	7.07	35.3	86	logs/19-qwen3-0.6b-1k-P.txt

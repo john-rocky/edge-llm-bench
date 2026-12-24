@@ -71,7 +71,8 @@ OFF_DEVICE = ["backend-not-registered", "gpu-preference-not-applied"]
 OFF_TEXT = ["text-empty-or-degenerate", "reply-empty", "reply-broken", "reply-without-its-prompt", "reply-not-checked"]
 TOLD = ["text-off-task-screen", "text-repetition-loop", "reply-loop", "reply-off-task", "reply-repeats-itself", "reply-not-an-answer",
         "reply-in-other-words"]
-TELLING = ["engine-part-of-another-build", "engine-part-of-another-build-b11469", "engine-part-not-said", "engine-part-unread", "battery-low-at-start-15", "sampled-at-temperature-0.7", "cpu-capped", "cpu-capped-at-start", "warm-start", "start-temperature-unread", "end-state-unavailable", "prompt-clock-early",
+TELLING = ["engine-part-of-another-build", "engine-part-of-another-build-b11469", "engine-part-not-said", "engine-part-unread", "battery-low-at-start-15", "sampled-at-temperature-0.7", "cpu-capped", "cpu-capped-at-start", "clock-not-back-at-start",
+           "second-program-clock-34-percent-lower", "warm-start", "start-temperature-unread", "end-state-unavailable", "prompt-clock-early",
            "reply-not-kept-whole", "reply-stopped-58-of-256", "reply-over-492-of-128", "reply-in-chinese", "reply-in-portuguese", *TOLD]
 
 
@@ -543,7 +544,7 @@ class Surfaces(unittest.TestCase):
                          " ✕ left out: engine-timeout (1 of 3 runs)")
         self.assertEqual(render_leaderboard.left_out_note(arm_row(self.rows[:1])), "")
         source = (ROOT / "scripts/render_leaderboard.py").read_text(encoding="utf-8")
-        self.assertEqual(source.count("{a['date']}{left_out_note(a)} |"), 2)  # both tables' last column
+        self.assertEqual(source.count("{left_out_note(a)} |"), 2)  # both tables' last column
 
     def test_the_regression_watch_reads_no_value_and_the_reason(self):
         a = arm_row(self.rows[3:5])

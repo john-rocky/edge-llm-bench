@@ -1,0 +1,89 @@
+$ cd /data/local/tmp/llmbench
+$ cd /data/local/tmp/llmbench/engines/b13368-snapdragon/lib && LD_LIBRARY_PATH=/data/local/tmp/llmbench/engines/b13368-snapdragon/lib ADSP_LIBRARY_PATH=/data/local/tmp/llmbench/engines/b13368-snapdragon/lib /data/local/tmp/llmbench/engines/b13368-snapdragon/bin/llama-cli -m /data/local/tmp/llmbench/models/unsloth_gemma-4-E2B-it-GGUF_gemma-4-E2B-it-Q4_K_M.gguf -t 4 -c 2048 -f /data/local/tmp/llmbench/prompts/long-context-1024-gen256.txt -n 256 --temp 0 --top-p 1 -st --chat-template-kwargs '{"enable_thinking":false}' -ngl 0 --device none
+
+Failed to write while dumping service battery: Broken pipe
+TEMP 340
+CEIL 1798027256.051735 3628800 4742400
+CEIL 1798027256.557422 3628800 4742400
+CEIL 1798027257.065846 3628800 4742400
+CEIL 1798027257.570821 3628800 4742400
+CEIL 1798027258.075340 3628800 4742400
+CEIL 1798027258.579951 3628800 3974400
+CEIL 1798027259.084440 3628800 4742400
+CEIL 1798027259.589021 3628800 3859200
+CEIL 1798027260.094096 3628800 3974400
+CEIL 1798027260.598466 3628800 4339200
+CEIL 1798027261.102965 3628800 3648000
+CEIL 1798027261.607842 3628800 3974400
+CEIL 1798027262.112373 3302400 3648000
+CEIL 1798027262.618705 3302400 3648000
+CEIL 1798027263.124670 3302400 3648000
+CEIL 1798027263.630595 2899200 2880000
+CEIL 1798027264.137488 2899200 2880000
+CEIL 1798027264.644756 2899200 2880000
+CEIL 1798027265.152249 2899200 2880000
+CEIL 1798027265.659146 2496000 2438400
+CEIL 1798027266.166683 2496000 2438400
+CEIL 1798027266.672928 2496000 2438400
+CEIL 1798027267.179694 2496000 2438400
+CEIL 1798027267.686386 2112000 2112000
+CEIL 1798027268.194092 2112000 2112000
+CEIL 1798027268.701973 2112000 2112000
+CEIL 1798027269.209917 2112000 2112000
+CEIL 1798027269.717663 2112000 2112000
+CEIL 1798027270.224809 2112000 2112000
+CEIL 1798027270.732434 2112000 2112000
+CEIL 1798027271.241410 2112000 2112000
+CEIL 1798027271.749499 1996800 1977600
+CEIL 1798027272.257722 1996800 1977600
+CEIL 1798027272.765735 1996800 1977600
+CEIL 1798027273.274268 1996800 1977600
+CEIL 1798027273.782941 2745600 2668800
+CEIL 1798027274.292369 2745600 2668800
+EXIT 0
+===OUT===
+
+
+Loading model... |-\|/-\|/-\|/-\|/-\ 
+
+▄▄ ▄▄
+██ ██
+██ ██  ▀▀█▄ ███▄███▄  ▀▀█▄    ▄████ ████▄ ████▄
+██ ██ ▄█▀██ ██ ██ ██ ▄█▀██    ██    ██ ██ ██ ██
+██ ██ ▀█▄██ ██ ██ ██ ▀█▄██ ██ ▀████ ████▀ ████▀
+                                    ██    ██
+                                    ▀▀    ▀▀
+
+build      : b13368-7b923e60a
+model      : /data/local/tmp/llmbench/models/unsloth_gemma-4-E2B-it-GGUF_gemma-4-E2B-it-Q4_K_M.gguf
+ftype      : Q4_K - Medium
+modalities : text
+
+available commands:
+  /exit or Ctrl+C     stop or exit
+  /regen              regenerate the last response
+  /clear              clear the chat history
+  /read <file>        add a text file
+  /glob <pattern>     add text files using globbing pattern
+
+
+
+> [0] Lorem ipsum dolor sit amet, consectetur adipiscing elit. Phasellus bibendum velit non augue ultricies, a vestibulum ipsum porttitor. Sed at nulla a justo viverra dictum. Vivamus blandit velit at lectus pulvinar pellentesque. Mauris dictum massa ut nisi tristique consequat.
+[1] Lorem ipsum dolor sit amet, consectetur adipiscing elit. Phasellus bibendum velit non augue ultricies, a vestibulum ipsum porttitor. Sed at nulla a justo viverra dictum. Vivamus blandit velit at lectus pulvinar pellent ... (truncated)
+Here are 25 distinct things an on-device AI can do that a cloud model generally cannot:
+
+1. **Real-time, offline voice transcription:** On-device models can process live audio streams directly on the phone, providing instant transcription without needing to upload the audio to a server. This is crucial for real-time applications like live captioning or hands-free dictation in noisy environments.
+
+2. **Instantaneous biometric authentication:** Facial recognition or fingerprint scanning can be performed locally on the device, ensuring immediate security verification without any network latency. This provides a faster and more private user experience for unlocking apps or devices.
+
+3. **Private, local image editing:** Basic photo enhancements, such as applying filters or cropping, can be executed entirely on the device's processor. This keeps sensitive personal images from ever leaving the user's physical hardware.
+
+4. **Low-latency predictive text and autocorrect:** The system can analyze the user's typing patterns and context instantly, offering suggestions before the user even finishes a word. This speed is essential for a fluid and responsive typing experience.
+
+5. **On-device language translation for short phrases:** Simple, common phrases can be translated instantly without requiring an internet connection. This is useful for quick
+
+[ Prompt: 305.6 t/s | Generation: 20.0 t/s ]
+
+
+Exiting...
+

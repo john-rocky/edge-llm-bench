@@ -15,6 +15,8 @@ Pins:
       listed "prompt none -> <version>"; the next point compares within the version and gets its drop verdict;
       a retake on another version than its previous point is not judged); the harness stamp cuts a
       series the same way (harness_changed, "harness <old> -> <new>", a retake across it not judged)
+  (a4) a drop on the same build queues a retake only where the number had fallen before, on a changed build, and one
+      night since then stood within 5 % of what it was before that first fall: told with the day of the recovery
   (b) a regression or unjudged drop at its cell's newest sitting -> one pending retake whose row is the cells
       file's line byte for byte; the same sitting again adds none; a red point a newer sitting has
       replaced adds none; the job's close marks it done (exit 0) or counts the attempt (abandoned
@@ -322,6 +324,95 @@ def file_cases(tmp, root, cfg):
         ok(cmp["equal"], f"--compare with a page of {what}: {rw.compare_line(cmp)}")
 
 
+def fell_again_cases(tmp, root, cfg):
+    """One night after another, each answered as the post step does it: which nights queue a retake, and in what words."""
+    print("--- a number that falls again on the same build after it had come back is told again")
+    night, arm = "2026-09-{:02d}-dashboard-v1-s26-courses-android".format, "litert-lm-cpu"
+    steady, wobbly, uneven = [10.0] * 7, [10.0, 8.5, 10.0, 8.5, 10.0, 8.5, 10.0], [10.0, 9.2, 10.0, 9.2, 10.0, 9.2, 10.0]
+    for name, before, course, told in (
+        ("down, up, down", steady, (8, 10, 8), {8: None, 10: 9}),
+        ("down, down, down", steady, (8, 8, 8), {8: None}),
+        ("down, half up, down", steady, (6, 8, 6), {8: None}),
+        ("up, down", steady, (10, 8), {}),
+        ("down, nearly up, down", steady, (8, 9.6, 8), {8: None, 10: 9}),
+        ("down, up, up, down", steady, (8, 10, 10, 8), {8: None, 11: 9}),
+        ("down, up, down, up, down", steady, (8, 10, 8, 10, 8), {8: None, 10: 9, 12: 11}),
+        ("down, up, down, half up, down", steady, (6, 10, 6, 8, 6), {8: None, 10: 9}),
+        ("down, up past the old number, back to it", steady, (8, 11, 10), {8: None}),
+        ("a fall as small as this row's usual moves, up, down", wobbly, (8.6, 10, 8.6), {8: None}),
+        ("down, up, a little down, a little further down", uneven, (6, 9.7, 9.05, 8.45), {8: None, 10: 9}),
+        ("down, up, a little down, up, a little down", uneven, (6, 9.7, 9.05, 9.8, 9.05), {8: None, 10: 9, 12: 11}),
+    ):
+        for retake_ran in (False, True):
+            state = os.path.join(tmp, f"state-course-{name}-{retake_ran}")
+            rows = [r for d, value in enumerate(before, 1) for r in runs(night(d), "SM-S942Q", "android", arm, GEMMA, "short-chat", d, 17, "v1.4.0", value, 50.0, 2000)]
+            heard = {}
+            for d, value in enumerate(course, 8):
+                rows += runs(night(d), "SM-S942Q", "android", arm, GEMMA, "short-chat", d, 17, "v1.5.0", value, 50.0, 2000)
+                session(root, night(d), "s26")
+                summary = os.path.join(tmp, "course.csv")
+                write_summary(summary, rows)
+                got = rw.respond(rw.compute(root, summary, cfg), [night(d)], root, state, cfg, now=datetime.datetime(2026, 9, d + 1, 3, 0))
+                if got["queued"]:
+                    heard[d] = " ".join(got["notes"])
+                    if retake_ran:
+                        rw.finish_retakes(state, [e["id"] for e in got["queued"]], 0, "ok", "results/raw/of-the-retake")
+            ok(list(heard) == list(told) and all(("it had recovered on" in heard[d]) == bool(back) and (not back or f"not decided yet, it had recovered on {back} Sep)" in heard[d])
+                                                 for d, back in told.items() if d in heard),
+               f"{name}{', the retake ran' if retake_ran else ''}: told on nights {list(heard)}")
+            falls = [m for e in rw.load_state(state, rw.RETAKES) for m in e["metrics"]]
+            ok(all(m["prev_campaign"] == night(d - 1) and m["first"]["value"] == 10.0 for m, d in zip(falls[1:], list(told)[1:])),
+               "a later fall is measured against the night before it, and its level is the one before the first fall")
+    # the fall of one version and the recovery of the next one say nothing of a fall within that next one
+    state, rows = os.path.join(tmp, "state-course-versions"), []
+    for d, (value, version) in enumerate([(10.0, "v1.4.0")] * 7 + [(8, "v1.5.0"), (10, "v1.6.0"), (8, "v1.6.0")], 1):
+        rows += runs(night(d), "SM-S942Q", "android", arm, GEMMA, "short-chat", d, 17, version, value, 50.0, 2000)
+        session(root, night(d), "s26")
+        write_summary(os.path.join(tmp, "course.csv"), rows)
+        got = rw.respond(rw.compute(root, os.path.join(tmp, "course.csv"), cfg), [night(d)], root, state, cfg, now=datetime.datetime(2026, 9, d + 1, 3, 0))
+        ok(len(got["queued"]) == (d == 8), f"night {d}, {version}: {len(got['queued'])} retake queued")
+
+
+def pair_cases(tmp, root, cfg, doc, sitting, now):
+    """A drop between two model files, where the older version is registered: its retake runs the older version beside the newer one, on the new file."""
+    os.environ.pop("BENCH_ANDROID_BIN_DIR", None)       # the builds of this made-up tree, not those of whoever runs the test
+    pins, state, bins = os.path.join(root, "android", "engine-pins.json"), os.path.join(tmp, "state-pair"), os.path.join(root, "android", "bin")
+    write(pins, json.dumps({"litert-lm": {"v0.16.0": {}, "v0.19.0": {}}}))
+    got = rw.respond(doc, sitting, root, state, cfg, now=now)
+    e = (got["queued"] or [{}])[0]
+    want = ("android litert-lm litert-community/gemma-4-E2B-it-litert-lm short-chat backend=cpu cooldown=300 file=gemma-4-E2B-it.litertlm "
+            "engine-build=v0.16.0 beside=v0.16.0")
+    ok(len(got["queued"]) == 1 and e["row"] == CPU_ROW and e["pair"] == {"row": want, "older": "v0.16.0"} and len(e["metrics"]) == 3,
+       f"one retake for the three numbers, the row as it is and the older version beside it ({e.get('pair')})")
+    note = got["notes"][0]
+    ok("v0.16.0 runs beside v0.19.0 on this file in the device's next session" in note and "the answer stands in ./bench digest" in note and "; " not in note,
+       f"the note says what runs and where the answer will stand ({note[-230:]})")
+    again = rw.respond(doc, sitting, root, state, cfg, now=now)
+    ok(not again["queued"] and "covers it" in again["notes"][0], "the same sitting again: no second pair")
+    text, rows = rw.retake_cells_text(root, "matrices/anchors.cells", "android", [e])
+    ok(want not in rows and "its build is not on this computer" in text, "without the older build here the row runs alone: one that cannot run would hold up every retake of its session")
+    os.makedirs(os.path.join(bins, "v0.16.0"))
+    text, rows = rw.retake_cells_text(root, "matrices/anchors.cells", "android", [e])
+    ok(rows[-2:] == [CPU_ROW, want], "the session's list: the row, and right after it the older version")
+    path = os.path.join(tmp, "pair.cells")
+    write(path, "\n".join(rows[-2:]) + "\n")
+    p = subprocess.run([sys.executable, os.path.join(ROOT, "scripts", "validate_cells.py"), path], capture_output=True, text=True)
+    ok(p.returncode == 0, f"validate_cells.py takes the two rows ({(p.stdout + p.stderr)[-200:]})")
+    for row, older, why in ((PROTO_ROW.replace("backend=gpu", "backend=gpu engine-build=v0.18.0-pregpu"), "v0.16.0", "has no build v0.16.0-pregpu"),
+                            (CPU_ROW, "main@0123456", "has no build main@0123456"),
+                            ("mac litert-lm litert-community/Qwen3-0.6B short-chat", "v0.16.0", "only an Android phone's"),
+                            (PROTO_ROW.replace("backend=gpu", "backend=npu"), "v0.16.0", "only an Android phone's")):
+        ok(rw.pair_row(root, row, older)[0] is None and why in rw.pair_row(root, row, older)[1], f"no pair: {rw.pair_row(root, row, older)[1]}")
+    # the session of the pair: what is said of it is asked of the digest, and the drop between the files decides nothing
+    s, payload = next(x for x in doc["series"] if rw.series_key(x) == tuple(e["series"])), os.path.basename(sitting[-1])
+    for word, worse, beside, expected in (("slower", True, True, "decode slower than with v0.16.0"), ("not decided yet", False, True, "decode not decided yet"),
+                                          ("no change", False, True, "decode no change"), ("not compared", False, False, "no pair of v0.16.0 and v0.19.0 on one file came of it")):
+        said = {"word": word, "words": word + (" than with v0.16.0" if worse else ""), "worse": worse, "beside": beside}
+        note = rw.judge_pair(json.loads(json.dumps(e)), s, payload, lambda *about: said)
+        ok(expected in note and ("./bench bisect matrices/st-text.cells:3 --good v0.16.0 --bad v0.19.0" in note) == (word != "no change"), f"the pair's note: {note[:150]}")
+    os.remove(pins)
+
+
 def main():
     rule_cases()
     false_stamp_cases()
@@ -401,6 +492,8 @@ def main():
         rows += beside
     write_summary(summary, rows)
 
+    fell_again_cases(tmp, root, cfg)
+
     print("--- (a) the red points, the page's rule")
     doc = rw.compute(root, summary, cfg)
     cpu_s, gpu_s = series_of(doc, S, cpu, "short-chat"), series_of(doc, S, gpu, "short-chat")
@@ -433,8 +526,9 @@ def main():
     ok(sorted((x["campaign"], x["metric"]) for x in doc["red"]) == [(W3, "decode_tps")],
        f"the red set: {[(x['campaign'], x['metric']) for x in doc['red']]}")
     ok(doc["meta"]["verdicts_by_metric"]["mem_peak_mb"]["unjudged"] == 1
-       and "1 regressions, 0 within spread, 0 same build, 1 unjudged" in rw.summary_line(doc)
-       and "| unjudged |" in rw.markdown(doc), "the counts and Markdown include non-red drops")
+       and "2 drops past 5 %, red on the page decode 1 / prefill 0 / memory 0," in rw.summary_line(doc)
+       and [ln.count("| yes | no verdict |") for ln in rw.markdown(doc).splitlines() if "| no verdict |" in ln] == [1, 0],
+       "the counts and Markdown include the drops that the page does not mark, and no drop has a verdict before the digest is asked")
     page = {"meta": {"regression_rule": doc["meta"]["regression_rule"]},
             "series": [{"device": s["device"], "model": s["model"], "task": s["task"], "backend": s["backend"],
                         "arm": s["arm"], "model_id": s["model_id"], "ctx": s["ctx"], "artifact_file": s["artifact_file"],
@@ -737,12 +831,17 @@ def main():
            and (f"(red bench 0, page 0; {reds} more with another model file, not called red; series" in rw.compare_line(cmp)) == other,
            f"the comparison with the page {'counts them apart' if other else 'counts them as red'} ({rw.compare_line(cmp)})")
         ok(n == len(printed) == 3 and all((words in ln) == (which in ln) == other for ln in lines + printed)
-           and all(ln.startswith("  file " if other else "  red ") for ln in printed) and all(("| regression |" in ln) != other for ln in lines)
+           and all(ln.startswith("  file " if other else "  no verdict ") and ("red on the page" in ln) != other for ln in printed)
+           and all(("| yes |" in ln) != other for ln in lines)
            and (found["meta"]["red"], found["meta"]["other_file"]) == ((0, n) if other else (n, 0))
            and (f"{n} with another model file (not compared)" in rw.summary_line(found)) == other,
            f"a drop {'between two model files is no red one, in the lines, the table and the counts' if other else 'on one file, or without a sha256, stays red'}")
-        ok(bool(resp3["queued"]) != other and any(f" % in {W3}: {which}, no retake" in n for n in resp3["notes"]) == other,
-           f"{'no retake for it, and the note says why' if other else 'its retake as before'}")
+        by_hand = ("no retake (android/engine-pins.json has no build v0.16.0), no pair with the same file exists yet, started by hand: "
+                   "./bench bisect matrices/st-text.cells:3 --good v0.16.0 --bad v0.19.0 --metric decode --route adb:s26")
+        ok(bool(resp3["queued"]) != other and any(f"vs {W2} ({which}): {by_hand}" in n for n in resp3["notes"]) == other,
+           f"{'no retake for it where the older build is not known, and the note says why and what a person can start' if other else 'its retake as before'}")
+        if other:
+            pair_cases(tmp, root, cfg, found, sitting, now)
     rw.respond(doc, [f"results/raw/{M2}"], root, state, cfg, now=now)
     mac_e = next((x for x in rw.load_state(state, rw.RETAKES) if x["device"] == "m4max"), {})
     ok(mac_e.get("row") == "mac litert-lm litert-community/Qwen3-0.6B short-chat"
@@ -989,6 +1088,8 @@ def main():
     req = reqs[0] if reqs else {}
     ok(j.get("result") == "red-stays" and round(j["metrics"][0]["pct"], 2) == -5.36,
        f"the retake judged against the red point's previous point {W2}: red stays ({j.get('result')})")
+    ok(any(n.startswith(f"retake {e['id']}: the drop is there again: decode -5.36 % vs {W2} (no verdict") for n in resp["notes"]),
+       "the note about it says that the drop is there again, and has no verdict of its own")
     ok(len(reqs) == 1 and req.get("good") == "v0.16.0" and req.get("bad") == "v0.18.0" and req.get("route") == "ddp:m1q-36"
        and req.get("verdict") == "speed:decode<=-5%" and req.get("row") == CPU_ROW and req.get("status") == "pending",
        f"one bisect request: good v0.16.0, bad v0.18.0, verdict speed:decode<=-5%, route ddp:m1q-36 ({req.get('id')})")

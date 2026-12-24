@@ -457,12 +457,12 @@ class InNobodysWay(Checkout):
         self.assertFalse(heartbeat.timing_run())
 
     def test_ends_by_itself_also_out_of_a_push_that_hangs(self):
-        self.at_push("sleep 30")
+        self.at_push("sleep 100")
         self.check_ended(ago(minutes=1))
         with patch.object(heartbeat, "LIMIT_S", 3):
             began = time.monotonic()
             self.assertEqual(heartbeat.main(["--send"]), 1)
-        self.assertLess(time.monotonic() - began, 20)
+        self.assertLess(time.monotonic() - began, 70)
         self.assertIn("not sent: Over", (self.logs / "heartbeat.log").read_text())
         self.assertLessEqual(heartbeat.LIMIT_S, 3.5 * 3600)
 

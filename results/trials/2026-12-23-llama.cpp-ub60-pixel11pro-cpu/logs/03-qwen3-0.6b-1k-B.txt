@@ -1,0 +1,101 @@
+$ cd /data/local/tmp/llmbench
+$ LD_LIBRARY_PATH=. taskset 7c ./llama-cli -m /data/local/tmp/llmbench/models/unsloth_Qwen3-0.6B-GGUF_Qwen3-0.6B-Q4_K_M.gguf -t 4 -f /data/local/tmp/llmbench/prompts/long-context-1024-gen256.txt -c 2048 -n 256 --temp 0 --top-p 1 -st -fa off
+
+TEMP 346
+CEIL 1798014718.095642 2649000 3379000 4109000
+CEIL 1798014718.647084 2649000 3379000 4109000
+CEIL 1798014719.174203 2649000 3379000 4109000
+CEIL 1798014719.704006 2649000 3379000 4109000
+CEIL 1798014720.234227 2649000 3379000 4109000
+CEIL 1798014720.758851 2649000 3379000 4109000
+CEIL 1798014721.287930 2649000 3379000 4109000
+CEIL 1798014721.816518 2649000 3379000 4109000
+CEIL 1798014722.344649 2649000 3379000 4109000
+CEIL 1798014722.876933 2649000 3379000 4109000
+CEIL 1798014723.404002 2649000 3379000 4109000
+CEIL 1798014723.911095 2649000 3379000 4109000
+CEIL 1798014724.417058 2649000 3379000 4109000
+CEIL 1798014724.922802 2649000 3379000 4109000
+CEIL 1798014725.428694 2649000 3379000 4109000
+CEIL 1798014725.935084 2649000 3379000 4109000
+CEIL 1798014726.441412 2649000 3379000 4109000
+CEIL 1798014726.947460 2649000 3379000 4109000
+CEIL 1798014727.454310 2649000 3379000 4109000
+CEIL 1798014727.986180 2649000 3379000 4109000
+CEIL 1798014728.492548 2649000 3379000 4109000
+CEIL 1798014728.999186 2649000 3379000 4109000
+CEIL 1798014729.507765 2649000 3379000 4109000
+CEIL 1798014730.014288 2649000 3379000 4109000
+CEIL 1798014730.541414 2649000 3379000 4109000
+CEIL 1798014731.070472 2649000 3379000 4109000
+CEIL 1798014731.601720 2649000 3379000 4109000
+CEIL 1798014732.129369 2649000 3379000 4109000
+CEIL 1798014732.639677 2649000 3379000 4109000
+CEIL 1798014733.169086 2649000 3379000 4109000
+CEIL 1798014733.699807 2649000 3379000 4109000
+CEIL 1798014734.230273 2649000 3379000 4109000
+CEIL 1798014734.759218 2649000 3379000 4109000
+CEIL 1798014735.297030 2649000 3379000 4109000
+CEIL 1798014735.829698 2649000 3379000 4109000
+CEIL 1798014736.338595 2649000 3379000 4109000
+CEIL 1798014736.846353 2649000 3379000 4109000
+CEIL 1798014737.375714 2649000 3379000 4109000
+CEIL 1798014737.908115 2649000 3379000 4109000
+CEIL 1798014738.437575 2649000 3379000 4109000
+CEIL 1798014738.949143 2649000 3379000 4109000
+EXIT 0
+===OUT===
+
+
+Loading model... |-\|/-\|/-\|/ 
+
+▄▄ ▄▄
+██ ██
+██ ██  ▀▀█▄ ███▄███▄  ▀▀█▄    ▄████ ████▄ ████▄
+██ ██ ▄█▀██ ██ ██ ██ ▄█▀██    ██    ██ ██ ██ ██
+██ ██ ▀█▄██ ██ ██ ██ ▀█▄██ ██ ▀████ ████▀ ████▀
+                                    ██    ██
+                                    ▀▀    ▀▀
+
+build      : b13368-7b923e60a
+model      : /data/local/tmp/llmbench/models/unsloth_Qwen3-0.6B-GGUF_Qwen3-0.6B-Q4_K_M.gguf
+ftype      : Q4_K - Medium
+modalities : text
+
+available commands:
+  /exit or Ctrl+C     stop or exit
+  /regen              regenerate the last response
+  /clear              clear the chat history
+  /read <file>        add a text file
+  /glob <pattern>     add text files using globbing pattern
+
+
+
+> [0] Lorem ipsum dolor sit amet, consectetur adipiscing elit. Phasellus bibendum velit non augue ultricies, a vestibulum ipsum porttitor. Sed at nulla a justo viverra dictum. Vivamus blandit velit at lectus pulvinar pellentesque. Mauris dictum massa ut nisi tristique consequat.
+[1] Lorem ipsum dolor sit amet, consectetur adipiscing elit. Phasellus bibendum velit non augue ultricies, a vestibulum ipsum porttitor. Sed at nulla a justo viverra dictum. Vivamus blandit velit at lectus pulvinar pellent ... (truncated)
+
+[Start thinking]
+
+Okay, the user provided 17 numbered blocks of filler text. They want me to list 25 distinct things that a phone can do on-device AI, each with two sentences, and not stop early. Let me start by recalling what on-device AI entails. On-device AI refers to AI models that run locally on a device without needing to connect to the cloud. So, the phone can perform tasks that are not possible with cloud models.
+
+First, I need to think of common tasks that a phone can do on its own. Let me brainstorm. Maybe things like voice recognition, image processing, natural language processing, or even some kind of predictive tasks. Let me check if these are all on-device.
+
+Voice recognition: Yes, a phone can recognize voice commands. That's a classic on-device AI function.
+
+Image processing: Taking photos and processing them locally. That's another thing.
+
+Natural language processing: Understanding text, like answering questions. That's a common use case.
+
+Predictive tasks: Like predicting user actions based on past data. That's on-device.
+
+Location services: Getting directions or location data without cloud integration. That's another.
+
+Security features: Like biometric authentication. That's on-device.
+
+Machine learning models: Training models locally for specific tasks
+
+[ Prompt: 119.6 t/s | Generation: 31.4 t/s ]
+
+
+Exiting...
+

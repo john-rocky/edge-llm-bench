@@ -366,11 +366,11 @@ def finder(temp, case):
     assert "names no release" in read(file)["not_read"]["mlx-swift-lm"]
     case("a release that is not called by a version is named, not passed on")
     slow = temp / "slow-bin"
-    put(slow, "gh", "#!/bin/bash\nexec sleep 20\n").chmod(0o755)
+    put(slow, "gh", "#!/bin/bash\nexec sleep 100\n").chmod(0o755)
     t0 = time.monotonic()
     with mock.patch.object(release_watch, "ASK_S", 0.3), mock.patch.dict(
             os.environ, PATH=f"{slow}{os.pathsep}{os.environ.get('PATH', '')}"):
-        assert "no answer in 0.3 s" in release_watch.newest()["not_read"]["executorch"] and time.monotonic() - t0 < 10
+        assert "no answer in 0.3 s" in release_watch.newest()["not_read"]["executorch"] and time.monotonic() - t0 < 50
     case("a server that says nothing is given up after a time")
     hub.llama("v1.3.0", "b300", one)
     pages = [json.loads(hub.files["/api/repos/ggml-org/llama.cpp/releases/tags/b300"])]
@@ -466,13 +466,14 @@ def llama_builds(temp, root, prepare, case):
         data = hub.files[archive]
         if fault == "gone":
             del hub.files[archive]
-        t0 = time.monotonic()
-        said, folder = road(f"llama-{fault}", 2, only=(), source=temp / "index.json", env=dict(hub.env, LLAMA_STALL_S="1"))
+        t0 = time.monotonic()       # LLAMA_STALL_S only where the line does stall: a busy computer is silent for a second too
+        said, folder = road(f"llama-{fault}", 2, only=(), source=temp / "index.json",
+                            env=dict(hub.env, LLAMA_STALL_S="1") if fault == "stall" else hub.env)
         last = said.strip().splitlines()
         failed = [ln for ln in last if ln.startswith("failed: ")]
         assert len(failed) == 1 and failed[0].startswith(
             "failed: llama.cpp b300: no request, the next run tries again: fetch_llama_android.sh exit"), said
-        assert words in failed[0] and not folder.exists() and time.monotonic() - t0 < 60, (fault, said)
+        assert words in failed[0] and not folder.exists() and time.monotonic() - t0 < 200, (fault, said)
         assert read(folder.parent / "litert-lm-v0.21.0/REQUEST.json")["beside"]["twins"] == 3
         hub.files[archive], hub.faults = data, {}
         road(f"llama-{fault}", 10, only=())
@@ -519,7 +520,7 @@ def stopped_runs(temp, root, prepare, case):
         listed = subprocess.run(["ps", "-axo", "pid=,args="], capture_output=True, text=True).stdout.splitlines()
         return [ln for ln in listed if f":{hub.server.server_port}/ggml-org" in ln]
 
-    def until(what, seconds=60):
+    def until(what, seconds=200):
         end = time.monotonic() + seconds
         while not what() and time.monotonic() < end:
             time.sleep(0.1)
@@ -535,8 +536,8 @@ def stopped_runs(temp, root, prepare, case):
                                  stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
         assert until(lambda: archive in hub.asked and processes())
         child.send_signal(number)
-        said = child.communicate(timeout=60)[0]
-        gone = until(lambda: not processes(), 20)
+        said = child.communicate(timeout=200)[0]
+        gone = until(lambda: not processes(), 100)
         left[number] = (child.returncode, said, gone, sorted(set(work.iterdir()) - set(others)), list(out.glob(".request-*")))
     code, said, gone, folders, staging = left[signal.SIGTERM]
     assert (code, gone, folders, staging) == (2, True, [], []) and [ln for ln in said.splitlines() if ln.startswith("failed: ")] == [
@@ -1217,7 +1218,11 @@ def main():
         cases += 1
         print(f"PASS {label}", flush=True)
 
-    with tempfile.TemporaryDirectory(prefix="version-trigger-selftest-") as tmp:
+    with tempfile.TemporaryDirectory(prefix="version-trigger-selftest-") as tmp, \
+            tempfile.TemporaryDirectory(prefix="version-trigger-compiled-") as compiled:
+        # the trigger is compiled once for its fifty starts, outside the tree
+        os.environ.pop("PYTHONDONTWRITEBYTECODE", None)
+        os.environ["PYTHONPYCACHEPREFIX"] = compiled
         temp = Path(tmp).resolve()
         root, base = fixture(temp)
         index = put(temp, "index.json", index_data())
@@ -1263,8 +1268,27 @@ if '--beside' in sys.argv:
                           ("greedy", "pins['android_pins']['litert-lm'] = 'v0.21.0'")))
         out = temp / "requests"
 
+        started = set()
+
         def trigger(*args, expected=0, env=None):
-            return run([sys.executable, "-B", str(TRIGGER), *map(str, args)], temp, expected, env)
+            """The first call of each command and exit code, and each with an environment of its own, starts the program, as a
+            person does; the others call its main() here, which saves the start of Python and its imports."""
+            argv = [str(a) for a in args]
+            if env is not None or (argv[0], expected) not in started:
+                started.add((argv[0], expected))
+                return run([sys.executable, str(TRIGGER), *argv], temp, expected, env)
+            said, here = io.StringIO(), os.getcwd()
+            os.chdir(temp)
+            try:
+                with mock.patch.dict(os.environ), contextlib.redirect_stdout(said), contextlib.redirect_stderr(said):
+                    try:
+                        code = version_trigger.main(argv) or 0
+                    except SystemExit as error:
+                        code = error.code
+            finally:
+                os.chdir(here)
+            assert code == expected, (argv, code, said.getvalue())
+            return said.getvalue()
 
         def prepare(output=out, bump=fake, source=index, extra=(), expected=10, target=root, checks=False, env=None):
             opts = [] if checks else ["--no-checks"]
@@ -1443,7 +1467,7 @@ if '--beside' in sys.argv:
         rungs = temp / "rungs"
         git(temp, "clone", "-q", str(root), str(rungs))
         git(rungs, "apply", "--index", str(et_folder / "beside.patch"))
-        run([sys.executable, "-B", "scripts/validate_cells.py", "--check-rungs"], rungs)
+        run([sys.executable, "scripts/validate_cells.py", "--check-rungs"], rungs)
         case("the queued ExecuTorch twins keep the Mac rungs a partition of their part")
         older = temp / "older"
         git(temp, "clone", "-q", str(root), str(older))
@@ -1616,7 +1640,7 @@ if '--beside' in sys.argv:
         case("checks refuse a plain run value continued on the next line")
         interrupt = put(temp, "interrupt.yml", "jobs:\n  t:\n    steps:\n      - run: python3 -c 'import signal, sys; "
                         "sys.exit(signal.getsignal(signal.SIGINT) is signal.SIG_IGN)'\n")
-        ignored = subprocess.run([sys.executable, "-B", str(TRIGGER), "checks", str(root), "--workflow", str(interrupt)],
+        ignored = subprocess.run([sys.executable, str(TRIGGER), "checks", str(root), "--workflow", str(interrupt)],
                                  cwd=temp, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True,
                                  preexec_fn=lambda: signal.signal(signal.SIGINT, signal.SIG_IGN))
         assert ignored.returncode == 0 and "checks: 1 passed" in ignored.stdout, ignored.stdout

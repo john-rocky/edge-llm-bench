@@ -113,7 +113,9 @@ KNOWN_WRONG = (
     "not 1,048; Qwen3.5 0.8B (mixed48_h1024) short chat 569 to 576, not 721, 1K text 642 to 651, not 786; Qwen3 0.6B "
     "(dynamic_wi4b32_afp32) short chat 582 to 618, not 676. The total (`mem_total_median_mb`) is off by more: 3,712 MB for the "
     "short chat of LFM3 1.7B, 2,147 to 2,150 with the cache kept. The other LiteRT-LM GPU rows of this Mac since 2026-12-19, "
-    "15:00 UTC, built the cache too. Of the older rows some did and some did not, so compare the memory of two rows only when "
+    "15:00 UTC, built the cache too (in the native-benchmark tests only the first pass did), and so did those of that day from "
+    "09:25 to 09:41 UTC, LFM3 1.7B (mixed_int4_ekv2048) and LFM3 VL 2B (int4 and int4_gpu_composite) among them, but not LFM3 "
+    "1.7B's mixed_int4_gpu_ekv2048. Of the older rows some did and some did not, so compare the memory of two rows only when "
     "both did or neither (methodology/memory.md).",
 )
 KNOWN_WRONG_AT = (("Pixel 8a", "CPU"), ("Mac16,9", "GPU"))    # the device and the processor of each, for a page that has a table for each
@@ -206,6 +208,7 @@ import json as _json
 import os as _os
 import re as _re
 import subprocess as _subprocess
+import sys as _sys
 
 _ROOT = _os.path.dirname(_os.path.dirname(_os.path.abspath(__file__)))
 BANDWIDTH_JSON = _os.path.join(_ROOT, "devices", "memory-bandwidth.json")
@@ -653,3 +656,8 @@ def _middle_row(passes, fifth, whole=True, began=None):
         if middle and after:
             row[LATER_GAIN][metric] = middle / after if metric == "ttft_ms" else after / middle
     return row
+
+
+def typed(text):
+    """The commands in a text as a person types them on this computer."""
+    return text.replace("./bench ", ".\\bench.cmd ") if _sys.platform == "win32" else text

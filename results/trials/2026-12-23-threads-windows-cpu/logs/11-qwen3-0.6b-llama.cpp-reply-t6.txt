@@ -1,0 +1,52 @@
+> llama-bench.exe -m Qwen3-0.6B-Q4_K_M.gguf -p 0 -n 256 -d 1024 -o json -r 5 -t 6
+
+load_backend: loaded RPC backend from C:\bench\engines\llama-cpu\ggml-rpc.dll
+load_backend: loaded CPU backend from C:\bench\engines\llama-cpu\ggml-cpu-alderlake.dll
+[
+  {
+    "build_commit": "7b923e60a",
+    "build_number": 13368,
+    "cpu_info": "Intel(R) Core(TM) Ultra 9 386H",
+    "gpu_info": "",
+    "backends": "CPU",
+    "model_filename": "C:\\models\\Qwen3-0.6B-Q4_K_M.gguf",
+    "model_type": "qwen3 0.6B Q4_K - Medium",
+    "model_size": 390753280,
+    "model_n_params": 596049920,
+    "n_batch": 2048,
+    "n_ubatch": 512,
+    "n_threads": 6,
+    "cpu_mask": "0x0",
+    "cpu_strict": false,
+    "poll": 50,
+    "type_k": "f16",
+    "type_v": "f16",
+    "n_gpu_layers": -1,
+    "n_cpu_moe": 0,
+    "split_mode": "layer",
+    "main_gpu": 0,
+    "no_kv_offload": false,
+    "flash_attn": -1,
+    "devices": "auto",
+    "tensor_split": "0.00",
+    "tensor_buft_overrides": "none",
+    "load_mode": "auto",
+    "lazy_mode": "auto",
+    "embeddings": false,
+    "no_op_offload": 0,
+    "no_host": false,
+    "repack": true,
+    "fit_target": 0,
+    "fit_min_ctx": 0,
+    "n_prompt": 0,
+    "n_gen": 256,
+    "n_depth": 1024,
+    "test_time": "2026-12-23T12:02:03Z",
+    "avg_ns": 3764415500,
+    "stddev_ns": 19750037,
+    "avg_ts": 68.006734,
+    "stddev_ts": 0.354676,
+    "samples_ns": [ 3759181100, 3748176700, 3755728800, 3760274500, 3798716400 ],
+    "samples_ts": [ 68.0999, 68.2999, 68.1625, 68.0801, 67.3912 ]
+  }
+]

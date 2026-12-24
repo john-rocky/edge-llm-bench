@@ -45,6 +45,7 @@ import run_cell
 import run_ddp
 import session
 import measured_files        # scripts/, on the path since settings
+from engine_bisect_lib.digest_falls import typed
 from release import same_row
 from store import Bucket, Folder, StoreError, read_doc, write_doc
 try:
@@ -144,6 +145,7 @@ class Week:
                   **first_look.alone(claim)}
         self.own_price = bool(s["dollars_per_minute"])
         self.log, self.store, self.run, self.claim, self.lease = log, store, run, claim, lease
+        self.name = run                     # its files in the bucket, page/<name>.*
         self.runs, self.index, self.dry_run = runs, index, dry_run
         self.series = s["name"] if claim["kind"] == "week" else claim["kind"]      # the word in the names of its results folders
         self.made, self.unmade = [], {}     # the files of the page folder and the table that this start wrote; {what it could not: why}
@@ -263,9 +265,15 @@ class Week:
         about += ["--next", self.next_session()] if self.next_session() else []
         self.make("the summary table", ["summary/device-runs.csv"], os.path.join(settings.ROOT, "scripts", "build_summary.py"),
                   "--raw-dir", os.path.join(results, "raw"), "--out-dir", os.path.join(results, "summary"))
+        if self.s["cloud"]:     # what an earlier start of this run left in the bucket stays as it is, and a text names files of its own start
+            self.name = next(n for n in (self.run, *(f"{self.run}-{k}" for k in range(2, 100))) 
+                             if all(self.store.size(f"page/{n}{end}") is None for end in (".html", ".json")))
         if self.make("the page", ["page/index.html"], BENCH, "page", *about):
             link = self.s["page_url"] or (self.page_link() if self.s["cloud"] else "")
-        told = self.make("the short text", ["page/digest.txt", "page/changes.json"], BENCH, "digest", *about,
+        # the newest changes.json is another one after the next run: a command in the text names the file that stays
+        file = (f"gs://{self.store.bucket}/{self.store.at(f'page/{self.name}.json')}" if self.s["cloud"] and not self.s["page_url"] else
+                typed(os.path.join(folders[0] if folders else os.path.join(results, "page"), "changes.json")))
+        told = self.make("the short text", ["page/digest.txt", "page/changes.json"], BENCH, "digest", *about, "--changes", file,
                          *(["--link", link] if link else []), good=(0, CHANGED))
         if told:
             with open(os.path.join(results, "page", "changes.json")) as fh:
@@ -289,7 +297,8 @@ class Week:
                 with open(os.path.join(results, "page", name)) as fh:
                     text = fh.read()
                 with open(os.path.join(folder, name), "w") as fh:       # a folder may be published: without the bucket
-                    fh.write(text.replace(link, f"page/{self.run}.html") if link else text)
+                    text = text.replace(link, f"page/{self.name}.html") if link else text
+                    fh.write(text.replace(file, typed(os.path.join(folder, "changes.json"))))
         return kind
 
     def next_session(self):
@@ -299,7 +308,7 @@ class Week:
 
     def page_link(self):
         """The page's address for a person with access to the bucket."""
-        return f"https://storage.cloud.google.com/{self.store.bucket}/{self.store.at(f'page/{self.run}.html')}"
+        return f"https://storage.cloud.google.com/{self.store.bucket}/{self.store.at(f'page/{self.name}.html')}"
 
     def into_bucket(self, folders):
         """The folders, and what this start made: the table, the page, the short text with its data. page/<run>.* stays as it is;
@@ -317,7 +326,7 @@ class Week:
             with open(os.path.join(self.s["results"], path), "rb") as fh:
                 data = fh.read()
             folder, end = os.path.dirname(path), os.path.splitext(path)[1]
-            self.store.create(f"{folder}/{self.run}{end}", data, KINDS[end])
+            self.store.create(f"{folder}/{self.name}{end}", data, KINDS[end])
             if folder == "page" and not self.store.replace(path, data, KINDS[end]):
                 old.append(path)
         if old:
@@ -842,6 +851,12 @@ def within_the_limit(week, paid):
     return forms, sum(job["minutes"] for job in forms if job)
 
 
+def warm(job):
+    """A job as long as it takes when every run on a CPU whose clock a lab holds down waits as long as it may (android/ddp/turns.py)."""
+    small = job.get("pinned_only")
+    return {**job, "minutes": job["minutes"] + job.get("wait_minutes", 0), **({"pinned_only": warm(small)} if small else {})}
+
+
 def cut_of(week, paid):
     """(the jobs that the limit leaves out, those that it leaves without their new version)"""
     pairs = list(zip(in_order(paid), within_the_limit(week, paid)[0]))
@@ -977,6 +992,15 @@ def show(s, log, first):
             limit = week.cloud.limit
             print(f"\nabout {minutes:.0f} minutes, {minutes * week.cloud.price:.2f} dollars at {week.cloud.price:g} a minute, "
                   f"limit {limit:g}; nothing was billed")
+            for device, parts in paid.items():
+                if wait := sum(form.get("wait_minutes", 0) for form in forms if form and form["name"] in {part["name"] for part in parts}):
+                    print(f"{plans[device].get('device_name', device)}: a run on the CPU waits until the phone is back at its usual clock; on cool phones that "
+                          f"takes no time, on warm ones up to {wait:.0f} minutes, {wait * week.cloud.price:.2f} dollars more")
+            slow = [(job, form, late) for job, form, late in zip(jobs, forms, week.cloud.forms([warm(job) for job in jobs])) if form]
+            for what, names in (("without the new version", [job["name"] for job, form, late in slow if form is job and late and "pinned_only" in job and "pinned_only" not in late]),
+                                ("not measured", [job["name"] for job, form, late in slow if not late])):
+                if names:
+                    print(f"if all of them wait that long, over the limit of {limit:g} dollars, {what}: {', '.join(names)}")
             if not first and (line := other_way(s, scratch, paid, [name for name, _ in over])):
                 print(line)
             builds = {job["name"]: release.own_builds(job["rows"]) for job in jobs}
@@ -1091,8 +1115,9 @@ def main(argv=None):
         """Python drops what a handler raises while a finalizer runs, for example one that closes a connection."""
         if ends:
             raise Cut()
-    for name in ("SIGTERM", "SIGHUP"):
-        signal.signal(getattr(signal, name), cut)
+    for number in (signal.SIGTERM, signal.SIGHUP):
+        if signal.getsignal(number) != signal.SIG_IGN:      # nohup
+            signal.signal(number, cut)
     done, seen = None, set()
     while True:
         lease = None
@@ -1148,7 +1173,8 @@ def main(argv=None):
         except cloud.Lost:
             return last(0, f"another start has taken run {run} over")
         except (Cut, KeyboardInterrupt):
-            code, line = 1, f"run {run} was cut off here; its jobs go on in the cloud and the next call takes it up"
+            away = "its jobs in the cloud go on, and " if set(claim["devices"]) - {settings.THIS_MAC} else ""
+            code, line = 1, f"run {run} was cut off here; {away}the next call takes it up"
         except (cloud.NoAnswer, StoreError, OSError, SystemExit) as exc:
             words = str(exc) or type(exc).__name__
             code, line = 1, f"run {run} stopped: {words}; the next call takes it up"

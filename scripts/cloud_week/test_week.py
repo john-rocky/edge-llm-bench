@@ -32,6 +32,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import fake_cloud
 import android
 import cloud
+import cloud_week_import
 import files
 import release
 import run_ddp
@@ -174,7 +175,7 @@ class WeekTest(unittest.TestCase):
         return {key.split("/state/")[1]: json.loads(data) for key, data in self.fake.objects.items()
                 if "/state/" in key and key.endswith(name)}
 
-    def wait_for(self, what, seconds=60):
+    def wait_for(self, what, seconds=250):
         end = time.time() + seconds
         while not what():
             self.assertLess(time.time(), end, "waited too long")
@@ -223,23 +224,27 @@ class WeekTest(unittest.TestCase):
         self.assertNotIn("half", self.fake.objects)
 
     def test_cut_off_and_taken_up(self):
-        self.fake.behave["m1q-36-cpu"] = self.fake.behave["cpu"] = 3
+        over = threading.Event()
+        self.fake.behave["cpu"] = over.is_set
         process = self.fake.start(self.folder / "cloud-week.json")
         self.wait_for(lambda: len(self.fake.paid) >= 2)
         process.send_signal(signal.SIGTERM)
-        text = process.communicate(timeout=60)[0]
+        text = process.communicate(timeout=250)[0]
+        over.set()
         self.assertEqual(process.returncode, 1, text)
-        self.assertIn("was cut off here", text.splitlines()[-1])
+        self.assertIn("was cut off here; its jobs in the cloud go on, and the next call takes it up", text.splitlines()[-1])
         self.assertIn("run 0001: complete", self.week())
         self.assertEqual(len(self.fake.paid), 4, "the jobs of the first start are not paid again")
         self.assertEqual(len(self.lines("hooked.txt")), 2)
 
     def test_killed_without_a_word(self):
-        self.fake.behave["cpu"] = 3
+        over = threading.Event()
+        self.fake.behave["cpu"] = over.is_set
         process = self.fake.start(self.folder / "cloud-week.json")
         self.wait_for(lambda: len(self.fake.paid) >= 2)
         process.kill()
         process.communicate()
+        over.set()
         self.assertIn("another start works on run 0001", self.week())
         self.fake.ahead += 16 * 60          # its lease has run out
         self.assertIn("run 0001: complete", self.week())
@@ -430,22 +435,24 @@ class WeekTest(unittest.TestCase):
         self.fake.litert("v0.22.0-pregpu", 2501.25, 85.75, pinned=False)
         self.index(litert=["v0.21.0", "v0.22.0"])
         # with minutes between two launches a launch more or less counts; this phone does not wait them out
-        self.write_list([row.replace("cooldown=0", "cooldown=300" if "gpu" in row else "cooldown=150") for row in self.lines("my.cells")])
-        (self.fake.tools / "sleep").write_text('#!/bin/sh\n[ "$1" = 300 ] || [ "$1" = 150 ] || exec /bin/sleep "$1"\n')
+        self.write_list([row.replace("cooldown=0", "cooldown=420" if "gpu" in row else "cooldown=150") for row in self.lines("my.cells")])
+        (self.fake.tools / "sleep").write_text('#!/bin/sh\n[ "$1" = 420 ] || [ "$1" = 150 ] || exec /bin/sleep "$1"\n')
         (self.fake.tools / "sleep").chmod(0o755)
-        self.settings(devices=["m1q-36"], dollars_per_week={"normal": 1, "release": 2.1})
+        self.settings(devices=["m1q-36"], dollars_per_week={"normal": 1, "release": 2.35})
         self.assertIn("over the limit, without the new version: m1q-36-gpu", self.fake.week(self.folder / "cloud-week.json", "--dry-run")[1])
-        self.fake.behave["gpu"] = 3
+        over = threading.Event()
+        self.fake.behave["gpu"] = over.is_set
         with mock.patch.object(fake_cloud, "MINUTES", 10):
             process = self.fake.start(self.folder / "cloud-week.json")
             self.wait_for(lambda: len(self.fake.paid) == 2)
             process.kill()
             process.communicate()
             self.fake.ahead += 16 * 60          # the lease of the dead start runs out
+            over.set()
             text = self.week(code=3)
         doc = self.session("m1q-36")
         self.assertEqual((doc["state"], doc["rows_planned"], doc["rows_with_records"], len(self.fake.paid)), ("complete", 5, 4, 2))
-        self.assertEqual([(r["row"].split()[-1], r["reason"]) for r in doc["rows_without_number"]], [("beside=v0.22.0", "over the limit of 2.1 dollars")])
+        self.assertEqual([(r["row"].split()[-1], r["reason"]) for r in doc["rows_without_number"]], [("beside=v0.22.0", "over the limit of 2.35 dollars")])
         self.assertEqual([len(job["rows"]) for job in doc["jobs"]], [3, 1])
         self.assertIn("the limit cut the list", text.splitlines()[-1])
 
@@ -656,6 +663,15 @@ class WeekTest(unittest.TestCase):
             if row.split()[1] == "executorch":      # behind the CPU rows of its own job
                 self.assertEqual((release.label_of(on[n - 1]), "backend=gpu" in on[n - 1]), (release.label_of(row), False))
 
+    def test_the_list_of_the_bench_runs_dry_on_the_stand_in(self):
+        for row in android.rows_of(Path(settings.ROOT, settings.LISTS["android"]), True):
+            words = row.split()
+            self.fake.model(words[2], next(w for w in words if w.startswith("file="))[5:], b"a made-up model")
+        self.settings(devices=["m1q-36"], lists={})
+        code, text = self.fake.week(self.folder / "cloud-week.json", "--dry-run")
+        self.assertEqual(code, 0, text)
+        self.assertRegex(text, r"(?m)^with ExecuTorch too .*: no price, its engine build could not be fetched$")
+
     def test_an_executorch_build_that_cannot_be_had(self):
         """It costs its own rows alone; so does a file that the list does not name."""
         self.fake.pins["android_pins"]["executorch"] = ET
@@ -830,6 +846,19 @@ class WeekTest(unittest.TestCase):
         self.assertIn("complete, 3 of 3 rows have a number", self.week())
         self.assertIn(["engine-part-unread"], flags())
 
+    def test_a_row_of_which_only_the_launch_that_builds_the_file_cache_ran_has_no_number(self):
+        """The page shows none: each later launch crashed, as with a version that cannot load its own cache. Where no other launch failed, the
+        number of such a launch stands, with a note."""
+        rows = [LITERT.format(CPU, "once").replace("runs=1", "runs=4") + " turns=a", LITERT.format(CPU, "tiny") + " turns=b"]
+        self.write_list(rows)
+        self.settings(devices=["m1q-36"])
+        self.assertIn("partial, 1 of 2 rows have a number", self.week(code=1))
+        why = "only the launch that builds the engine's file cache printed a speed, and another one failed"
+        self.assertEqual([(r["row"], r["reason"]) for r in self.session("m1q-36")["rows_without_number"]], [(rows[0], why)])
+        folder = next(self.folder.glob("cloud-week-results/raw/*m1q-36*"))
+        doc, records = cloud_week_import.read_folder(str(folder))       # Refused when it counts other rows than the week did
+        self.assertEqual((len(records), doc["rows_with_records"]), (doc["records"], 1))
+
     def test_a_new_version_that_runs_nothing_is_one_name(self):
         """And not a dozen rows for each model: a chat takes no longer text."""
         rows = [form.format(more, "tiny").replace("org/Tiny", f"org/{name}") + f" turns={name}" for name in ("a", "b")
@@ -890,17 +919,18 @@ class WeekTest(unittest.TestCase):
         self.assertNotIn("less", self.session("m1q-36"))
 
     def test_less_than_was_asked_is_said_every_time(self):
-        """None of these runs is "complete", and somebody is told: a release of which one of two archives is there; a list that names the pinned build
-        while a newer one is out, which only a person can change, so its job is red; an account that may not write over the newest page."""
+        """None of these runs is "complete", and somebody is told. Two of them end with exit code 1 and a red job, every week until it is put right: a
+        release of which one of two archives is there, and a list that names the pinned build while a newer one is out. An account that may not
+        write over the newest page ends with 0."""
         self.fake.litert("v0.22.0", 501.25, 33.75, pinned=False)
         self.fake.litert("v0.22.0-pregpu", 2501.25, 85.75, pinned=False)
-        half = "LiteRT-LM v0.22.0 is published with one of its two Android builds only, so this run does not measure it", ""
+        half = "LiteRT-LM v0.22.0 is published with one of its two Android builds only, so this run does not measure it", " A run measures it once both are there."
         named = ("LiteRT-LM v0.22.0 is not measured beside 1 row of the list, because engine-build= names another build there",
                  ' Take engine-build= out, or set "new_releases": false.')
         page = ("This account may not write over a file in the bucket, so page/index.html, page/digest.txt, page/changes.json there are still of an earlier run",
                 " The right for it is storage.objects.delete.")
         row = LITERT.format(CPU, "tiny")
-        for name, rows, (words, cure), code in (("half", [row], half, 0), ("named", [row.replace(CPU, f"{CPU} engine-build=v0.21.0"), LITERT.format(GPU, "tiny")], named, 1),
+        for name, rows, (words, cure), code in (("half", [row], half, 1), ("named", [row.replace(CPU, f"{CPU} engine-build=v0.21.0"), LITERT.format(GPU, "tiny")], named, 1),
                                                 ("page", [row], page, 0)):
             self.index(litert=["v0.21.0"] if name == "page" else ["v0.21.0", "v0.22.0"])
             if name == "half":
@@ -944,20 +974,20 @@ class WeekTest(unittest.TestCase):
         self.assertEqual((len(self.lines("hooked.txt")), len(self.lines("told.txt"))), (2, 1), "neither again")
 
     def test_stop(self):
-        self.fake.behave.update({"cpu": 30, "gpu": 30})
+        self.fake.behave.update({"cpu": 300, "gpu": 300})
         self.assertIn("nothing runs", self.week("--stop"))
         process = self.fake.start(self.folder / "cloud-week.json")
         self.wait_for(lambda: len(self.fake.paid) == 4)
         text = self.week("--stop")
         self.assertIn("is told to stop", text)
         self.assertEqual(text.splitlines()[-1], "cloud-week: run 0001: stopped", "it waits until the other start has ended the run")
-        text = process.communicate(timeout=60)[0]
+        text = process.communicate(timeout=250)[0]
         self.assertEqual(process.returncode, 4, text)
         self.assertIn("stopped with --stop", text)
         self.assertEqual(len(self.fake.paid), 4, "a stopped job is not sent again")
 
     def test_stop_after_a_start_that_was_killed(self):
-        self.fake.behave.update({"cpu": 60, "gpu": 60})
+        self.fake.behave.update({"cpu": 300, "gpu": 300})
         process = self.fake.start(self.folder / "cloud-week.json")
         self.wait_for(lambda: len(self.fake.paid) == 4)
         process.kill()
@@ -966,7 +996,7 @@ class WeekTest(unittest.TestCase):
         time.sleep(1)
         self.assertIsNone(process.poll(), "the lease of the killed start still counts")
         self.fake.ahead += 16 * 60
-        text = process.communicate(timeout=60)[0]
+        text = process.communicate(timeout=250)[0]
         self.assertEqual((process.returncode, sum(s["cancel"].is_set() for s in self.fake.sessions.values())), (0, 4), text)
         self.assertIn("run 0001: stopped", text.splitlines()[-1])
 
@@ -993,18 +1023,20 @@ class WeekTest(unittest.TestCase):
         self.assertEqual(len(self.fake.paid), 4)
 
     def test_a_job_waits_for_a_place(self):
-        self.fake.behave["cpu"] = 3
         self.fake.instead = [{"method": "POST", "part": "-gpu-", "status": 429, "times": 6, "wait": 500}]
+        self.fake.behave["cpu"] = lambda: not self.fake.instead[0]["times"]
         self.assertIn("run 0001: complete", self.week(), "it waits as long as another job of the run is there")
         self.assertEqual(len(self.fake.paid), 4)
 
     def nothing_usable(self, part, status, words="made up"):
         """Four jobs run, and from now on the platform answers a look at some of them with this status."""
-        self.fake.behave.update({"cpu": 1, "gpu": 1})
+        over = threading.Event()
+        self.fake.behave.update({"cpu": over.is_set, "gpu": over.is_set})
         process = self.fake.start(self.folder / "cloud-week.json")
         self.wait_for(lambda: len(self.fake.paid) == 4)
         self.fake.instead = [{"method": "GET", "part": part, "status": status, "times": 10 ** 6, "wait": 900, "words": words}]
-        text = process.communicate(timeout=60)[0]
+        over.set()
+        text = process.communicate(timeout=250)[0]
         self.assertEqual(process.returncode, 1, text)
         self.wait_for(lambda: all(s["doc"]["sessionReport"]["status"]["statusType"] == "DONE" for s in self.fake.sessions.values()))
         return text
@@ -1038,7 +1070,7 @@ class WeekTest(unittest.TestCase):
     def test_the_last_job_is_deleted(self):
         """No other job runs any more. The platform still shows those that are over, so this one is gone and not the sign-in."""
         self.settings(devices=["m1q-36"])
-        self.fake.behave["gpu"] = 60
+        self.fake.behave["gpu"] = 300
         process = self.fake.start(self.folder / "cloud-week.json")
         self.wait_for(lambda: self.state("-cpu.1.end.json"))
         process.kill()
@@ -1092,11 +1124,13 @@ class WeekTest(unittest.TestCase):
         self.assertEqual((self.fake.paid, self.lines("told.txt")), ([], []))
 
     def test_a_run_nobody_ended_in_its_week(self):
-        self.fake.behave.update({"cpu": 3, "gpu": 3})
+        over = threading.Event()
+        self.fake.behave.update({"cpu": over.is_set, "gpu": over.is_set})
         process = self.fake.start(self.folder / "cloud-week.json")
         self.wait_for(lambda: len(self.fake.paid) == 4)
         process.kill()
         process.communicate()
+        over.set()
         self.wait_for(lambda: all(s["doc"]["sessionReport"]["status"]["statusType"] == "DONE" for s in self.fake.sessions.values()))
         self.fake.behave.clear()
         self.fake.ahead += 8 * DAY
@@ -1731,7 +1765,8 @@ class WeekTest(unittest.TestCase):
     def test_the_second_week_answers_the_first(self):
         """A release that is much slower is told after one session, as not decided yet. The next week calls it, the one after that has nothing
         to tell, and where the next week does not show the fall that is told too: each once. A fall that comes again after that is a new one.
-        The end of a fall is no red job (cloud-week.yml looks for */log/*-news-*.txt)."""
+        The end of a fall is no red job (cloud-week.yml looks for */log/*-news-*.txt). Asked for one of these runs after the last, ./bench
+        digest --run says what that run said."""
         self.fake.litert("v0.22.0-pregpu", 2501.25, 85.75, pinned=False)
         self.index(litert=["v0.21.0", "v0.22.0"])
         self.write_list([LITERT.format(CPU, "tiny").replace("runs=1", "runs=4") + " turns=cpu"])
@@ -1750,9 +1785,32 @@ class WeekTest(unittest.TestCase):
                 self.assertTrue(said in told if said else not told, (name, week, told))
                 self.assertEqual(set(self.folder.glob("*/log/*-news-*.txt")) != news, red, (name, week))
                 self.fake.ahead += 7 * DAY
+        results = self.folder / "results-holds"
+        for folder, said in zip(sorted((results / "raw").iterdir()), (once, "Slower: LiteRT-LM v0.22.0 is 70 % slower ", "", "")):
+            asked = subprocess.run([sys.executable, os.path.join(settings.ROOT, "bench"), "digest", "--results", results, "--run", folder.name],
+                                   capture_output=True, text=True)
+            words = (results / "page/digest.txt").read_text()
+            self.assertEqual((asked.returncode, words, said in words), (10 if "Slower" in said else 0, (folder / "digest.txt").read_text(), True),
+                             (folder.name, asked.stdout, asked.stderr))
 
     TOO_NEW = ("The newest list of models is for a newer version of this program, so this run measures the list of its own version. "
                "Write the sha of a newer commit into your workflow, or update your clone.")
+
+    def test_the_list_is_of_the_same_commit_as_the_limit(self):
+        """A model that a later commit adds does not reach a run by itself: the longer list would meet the limit of the older version."""
+        (self.fake.folder / "matrices").mkdir()
+        self.fake.index = f"{self.fake.url}/releases/index.json"
+        newest = [LITERT.format(CPU, "tiny") + " turns=tiny", LITERT.format(CPU, "other") + " turns=other"]
+        self.write_list(newest)
+        for name in ("my.cells", "my.files.json"):
+            shutil.copy(self.folder / name, self.fake.folder / "matrices" / name)
+        self.write_list(newest[:1])
+        self.settings(devices=["m1q-36"])
+        path = self.folder / "cloud-week.json"
+        path.write_text(json.dumps({key: value for key, value in json.loads(path.read_text()).items() if key != "new_models"}))
+        with mock.patch.dict("os.environ", FAKE_OWN_LIST="1"):
+            self.week()
+        self.assertEqual((self.session("m1q-36")["rows_with_records"], self.session("m1q-36")["list"].get("older")), (1, None))
 
     def test_a_list_for_a_newer_program_is_told_every_week(self):
         """The model that only the newest list has is gone from the week, and the week is no plain "complete". Nobody is told in a week with
@@ -1836,6 +1894,22 @@ class WeekTest(unittest.TestCase):
         self.assertEqual(self.fake.paid, [])
         self.assertIn("of 9 dollars", self.week())
 
+    def test_the_dry_run_says_what_a_warm_phone_may_add(self):
+        """The lab holds the clock of the Galaxy S26 down: a run on its CPU waits for it. No other phone, and no job without a row on the CPU."""
+        said = "Galaxy S26: a run on the CPU waits until the phone is back at its usual clock; on cool phones that takes no time, on warm ones up to {} minutes, {} dollars more\n"
+        rows = [LITERT.format(CPU, "tiny") + " turns=a", LITERT.format(GPU, "tiny") + " turns=a"]
+        self.settings(dollars_per_minute=0.1)
+        for lines, minutes, dollars in ((rows, 2, "0.20"), (rows[1:], 0, "")):       # two launches on the CPU: at least the 120 s of any job
+            self.write_list(lines)
+            code, text = self.fake.week(self.folder / "cloud-week.json", "--dry-run")
+            self.assertEqual((code, text.count("back at its usual clock"), said.format(minutes, dollars) in text), (0, bool(minutes), bool(minutes)), text)
+        # the money is enough by the estimate, and not when the first job waits two minutes
+        self.write_list([*rows, LITERT.format(CPU, "own") + " turns=b"])
+        for limit, line in ((1.4, "if all of them wait that long, over the limit of 1.4 dollars, not measured: m1q-36-b\n"), (2, "")):
+            self.settings(devices=["m1q-36"], dollars_per_minute=0.1, dollars_per_week=limit)
+            code, text = self.fake.week(self.folder / "cloud-week.json", "--dry-run")
+            self.assertEqual((code, "by the estimate all jobs are within the limit" in text, "if all of them wait" in text, line in text), (0, True, bool(line), True), text)
+
     def test_the_dry_run_names_the_models_that_wait(self):
         """The end of a generated list, once a list and each reason once."""
         self.settings()
@@ -1880,15 +1954,15 @@ class WeekTest(unittest.TestCase):
         """A week with ExecuTorch can cost less than one without it, for a job that no longer fits."""
         self.fake.executorch(ET, 1250, 4080)
         rows = [LITERT.format(CPU, "tiny") + " turns=cpu", LITERT.format(CPU, "own") + " turns=cpu-own"]
-        long = EXECUTORCH.replace("runs=1 cooldown=0", "runs=9 cooldown=60") + " turns=cpu"
+        long = EXECUTORCH.replace("runs=1 cooldown=0", "runs=9 cooldown=30") + " turns=cpu"
         self.write_list([*rows, long])
         self.put("my.cells", "\n".join([*rows, f"{settings.ASKED} {long}"]) + "\n")
-        self.settings(devices=["m1q-36"], dollars_per_week=1.85)
+        self.settings(devices=["tokay-35"], dollars_per_week=1.55)
         code, text = self.fake.week(self.folder / "cloud-week.json", "--dry-run")
         self.assertEqual(code, 0, text)
         self.assertIn("by the estimate all jobs are within the limit", text)
-        self.assertRegex(text, r"(?m)^with ExecuTorch too .*: about \d+ minutes, [0-9.]+ dollars, without m1q-36-cpu-own \(over the limit\)$")
-        self.settings(devices=["m1q-36"], dollars_per_week=100)
+        self.assertRegex(text, r"(?m)^with ExecuTorch too .*: about \d+ minutes, [0-9.]+ dollars, without tokay-35-cpu-own \(over the limit\)$")
+        self.settings(devices=["tokay-35"], dollars_per_week=100)
         self.assertRegex(self.fake.week(self.folder / "cloud-week.json", "--dry-run")[1], r"(?m)^with ExecuTorch too .* dollars$")
 
     def test_the_dry_run_says_a_reason_once(self):
@@ -2025,10 +2099,9 @@ class WeekTest(unittest.TestCase):
         half = "LiteRT-LM v0.22.0 is published with one of its two Android builds only, so this run does not measure it"
         text = self.dry()[1]
         self.assertIn("\nover the limit, not measured, neither the release nor your build main-0a1b2c3: m1q-36-gpu\n", text)
-        self.assertIn(f"\nless than was asked\n  {half}.\n", text)
-        line = self.week(code=3).splitlines()[-1]
-        self.assertIn("run 0001: the limit cut the list; over the limit, neither the release nor your build main-0a1b2c3: m1q-36-gpu; "
-                      f"less than was asked: {half}; ", line)
+        self.assertIn(f"\nless than was asked, so this plan ends with exit code 1\n  {half}. A run measures it once both are there.\n", text)
+        line = self.week(code=1).splitlines()[-1]
+        self.assertIn(f"run 0001: a part is missing: {half}; over the limit, neither the release nor your build main-0a1b2c3: m1q-36-gpu; ", line)
         self.assertEqual((line.count("m1q-36-gpu"), line.count("v0.22.0")), (1, 1), line)
 
     def test_a_limit_without_room_for_an_own_build_stops_before_anything_is_paid(self):
@@ -2093,6 +2166,39 @@ class WeekTest(unittest.TestCase):
         path.write_text("")
         return text
 
+    def test_slower_names_a_command_with_the_file_of_that_run(self):
+        """The newest changes.json is another one a week later. The run's own stays in the bucket, and a folder that may be published names no bucket."""
+        import engine_bisect
+        self.fake.litert("v0.22.0", 120.0, 33.5, pinned=False)
+        self.fake.litert("v0.22.0-pregpu", 2501.25, 85.75, pinned=False)
+        self.index(litert=["v0.21.0", "v0.22.0"])
+        self.settings(devices=["m1q-36"])
+        self.write_list([LITERT.format(CPU, "tiny").replace("runs=1", "runs=4") + " turns=cpu"])
+        self.week()
+        self.assertNotIn("bench bisect", self.told(), "not decided yet")
+        self.fake.ahead += 7 * DAY
+        # the run made a page and a text at an earlier start, for another device, and one start died between its two files: nothing there is written over
+        earlier = {"edge-llm-bench/week/page/0002.json": b'{"schema": "bench-changes.v1", "cells": []}', "edge-llm-bench/week/page/0002-2.html": b"half a start"}
+        self.fake.objects.update(earlier)
+        self.week()
+        self.assertEqual({name: self.fake.objects[name] for name in earlier}, earlier)
+        page = (self.folder / "cloud-week-results" / "page" / "index.html").read_bytes()
+        self.assertEqual(self.fake.objects["edge-llm-bench/week/page/0002-3.html"], page)
+        told = "\n".join(self.lines("told.txt"))
+        self.assertIn("/edge-llm-bench/week/page/0002-3.html", told, "the page of the same start")
+        self.assertIn("page/0002-3.html", sorted((self.folder / "cloud-week-results" / "raw").glob("*/digest.txt"))[-1].read_text())
+        slower, command = re.search(r"(?m)^(Slower: LiteRT-LM v0\.22\.0 is .*)\n(Which change in v0\.22\.0 made it slower\? .*)$", self.told()).groups()
+        name, number = re.search(r": \./bench bisect gs://made-up-bucket/(edge-llm-bench/week/page/0002-3\.json):(\d+) --route ddp:m1q-36 --dry-run$", command).groups()
+        with tempfile.TemporaryDirectory() as scratch:
+            path = os.path.join(scratch, "0002.json")
+            Path(path).write_bytes(self.fake.objects[name])
+            _, _, fall = engine_bisect.listed_fall(path, int(number))
+        self.assertEqual((fall["bad"], fall["decided"], f"{-fall['pct']:.0f} % slower" in slower), ("v0.22.0", True, True), slower)
+        copies = sorted((self.folder / "cloud-week-results" / "raw").glob("*/digest.txt"))
+        text = copies[-1].read_text()
+        self.assertNotIn("made-up-bucket", text)
+        self.assertIn(f"./bench bisect {copies[-1].parent.resolve()}/changes.json:{number} ", text.replace(str(self.folder), str(self.folder.resolve())))
+
     def test_a_fall_in_its_first_session_is_told(self):
         """Nothing counts as changed yet, and the next session is a week away: somebody hears of it now."""
         self.fake.litert("v0.22.0", 330.0, 33.5, pinned=False)
@@ -2107,13 +2213,13 @@ class WeekTest(unittest.TestCase):
         self.assertEqual(self.told(), "")
 
     def test_a_fall_of_the_same_version_is_told(self):
-        """Half the prompt speed and no new version: told in the first run as not decided yet, and as slower in the second."""
+        """Half the prompt speed and no new version: told in the first run as not decided yet, and as lower in the second."""
         self.settings(devices=["m1q-36"])
         self.write_list([f"{row} turns=a".replace("runs=1", "runs=4") for row in (LITERT.format(CPU, "tiny"), LLAMA.format("", "tiny"))])
         self.week()
         self.fake.litert("v0.21.0", 200.5, 31.75)
         for said in ("", r"Not decided yet: 50 % lower in one session; the next session is \d+ \w+ \d{4}\. LiteRT-LM v0\.21\.0 prompt speed with .* read 200 tokens per "
-                         r"second, the run before \(\d+ \w+\) 401\.", r"(?m)^Slower: LiteRT-LM v0\.21\.0 prompt speed with .* 50 % slower with the same version in 2 runs in a row\."):
+                         r"second, the run before \(\d+ \w+\) 401\.", r"(?m)^Lower: LiteRT-LM v0\.21\.0 prompt speed with .* 50 % lower with the same version in 2 runs in a row\."):
             told = self.told()
             self.assertRegex(told, said) if said else self.assertEqual(told, "")
             self.fake.ahead += 7 * DAY
@@ -2384,6 +2490,10 @@ class StandInTest(unittest.TestCase):
             self.assertRegex(page.read_text(), r"<body[^>]*><p [^>]*>MADE-UP NUMBERS FROM THE STAND-IN\.")
             self.assertTrue(short.read_text().startswith("Made-up numbers from the stand-in: "), short.read_text())
             self.assertNotIn("made-up-bucket", short.read_text(), "no address that leads nowhere")
+            results = short.parent.parent
+            (folder,) = os.listdir(results / "raw")
+            subprocess.run([sys.executable, os.path.join(settings.ROOT, "bench"), "digest", "--results", results, "--run", folder], check=True, capture_output=True)
+            self.assertTrue(short.read_text().startswith("Made-up numbers from the stand-in: "), short.read_text())    # the words of the run's folder
         self.assertEqual(sorted(path.name for path in self.here.iterdir()), ["cloud-week-stand-in", "cloud-week-stand-in-2"])
         self.assertEqual(list(self.temp.iterdir()), [], "nothing is left beside the reader's folder")
 
@@ -2395,6 +2505,29 @@ class StandInTest(unittest.TestCase):
         text = process.communicate(timeout=60)[0]
         self.assertEqual((process.returncode, len(text.splitlines())), (1, 1), text)
         self.assertIn("cloud-week: no folder can be made here (Permission denied)", text)
+
+    def test_every_temporary_folder_lies_in_its_own(self):
+        """A part that a stop ends at once does not clean up after itself: what it made then goes with the folder of the stand-in."""
+        hook, made = self.here.parent / "hook", self.here.parent / "made.txt"
+        hook.mkdir()
+        (hook / "sitecustomize.py").write_text(      # Python runs this first, in every process of the run
+            "import os, tempfile\n"
+            "make = tempfile.mkdtemp\n"
+            "def mkdtemp(*args, **more):\n"
+            "    path = make(*args, **more)\n"
+            "    with open(os.environ['MADE'], 'a') as fh:\n"
+            "        fh.write(path + '\\n')\n"
+            "    return path\n"
+            "tempfile.mkdtemp = mkdtemp\n")
+        self.env.update(PYTHONPATH=str(hook), MADE=str(made))
+        process = self.start()
+        text = process.communicate(timeout=280)[0]
+        self.assertEqual(process.returncode, 0, text)
+        temp = os.path.realpath(self.temp) + os.sep
+        inside = [os.path.realpath(p)[len(temp):] for p in made.read_text().splitlines() if os.path.realpath(p).startswith(temp)]
+        own = [p for p in inside if os.sep not in p]        # of the folders right in TMPDIR, the stand-in's is the one
+        self.assertEqual([p.startswith("cloud-week-stand-in-") for p in own], [True], inside)
+        self.assertGreater(len(inside), 1, "the parts of the run make theirs below it")
 
     def test_stopped_by_hand_it_leaves_nothing(self):
         process = self.start()

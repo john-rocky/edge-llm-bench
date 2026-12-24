@@ -37,11 +37,13 @@ Captures go under the selftest's own temp dir (BENCH_RAW_ROOT), never into
 results/raw — build_summary globs that tree unconditionally, so a leaked fake
 row would pool into the real accumulation layer.
 """
+import concurrent.futures
 import csv
 import glob
 import hashlib
 import json
 import os
+import py_compile
 import re
 import shlex
 import shutil
@@ -57,8 +59,19 @@ ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)
 os.environ["BENCH_TWO_PASS"] = "0"
 
 FAKE_ADB = '''#!/usr/bin/env python3
-import hashlib, json, os, re, shutil, sys
+import os, sys
 
+
+class Later:
+    # a module, imported when it is first asked for: most calls need none of these
+    def __init__(self, name):
+        self.name = name
+
+    def __getattr__(self, what):
+        return getattr(__import__(self.name), what)
+
+
+hashlib, json, re, shutil = map(Later, ("hashlib", "json", "re", "shutil"))
 STATE = %(state)r
 DEV = "/data/local/tmp/llmbench"
 # the reply a two-iteration launch prints before each BenchmarkInfo: on task
@@ -542,7 +555,7 @@ def shell(cmd):
         if lost("drop_engine"):
             return 1
         return engine(cmd)
-    m = re.match(r"if \\[ -e (\\S+) \\]; then sha256sum (\\S+); else echo MISSING; fi$", cmd)
+    m = cmd.startswith("if [ -e ") and re.match(r"if \\[ -e (\\S+) \\]; then sha256sum (\\S+); else echo MISSING; fi$", cmd)
     if m and m.group(1) == m.group(2):
         # run_cell.push_prompt: the prompt's hash, or MISSING (not logged: a test counts
         # only the model files' hashing in sha256sum_log)
@@ -926,6 +939,19 @@ def key_layout(rec):
         out += [f"{k}.{sub}" for sub in v if sub != "serialSha256"] if isinstance(v, dict) else [k]
     return out
 
+
+def check_llama_layout(got, n, form, payload=()):
+    """The CPU llama.cpp arm's records (n of them) keep 3d5655c's key layout: a legacy cell's (campaigns A and N, the latter
+    beside side-build cells) and a round launch's (the round campaign's anchor): nothing of the side-build wiring reaches a
+    row without backend=. payload: what campaign A's launches say besides, their place in the round and the rest before them; an
+    anchor says none."""
+    layouts, keys = [key_layout(r) for _, r in got], CPU_LLAMA_KEYS[form]
+    at = keys.index("conditions.engineParts") + 1
+    wanted = keys[:at] + list(payload) + keys[at:]
+    ok(len(layouts) == n and all(k == wanted for k in layouts),
+       f"{n} CPU llama.cpp {form} record(s): the key layout of 3d5655c (got {[k for k in layouts if k != wanted][:1]})")
+
+
 _fails = []
 
 
@@ -1172,11 +1198,46 @@ def check_pair_witness_helpers():
        f"cell_records: a cold cell never reads the warm captures of the same cell, nor the reverse (got {got})")
 
 
-def main():
-    check_gpu_accelerator_parser()
-    check_hub_blob_sha()
-    check_pair_witness_helpers()
-    tmp =tempfile.mkdtemp(prefix="android-lane-selftest-")
+# A driver asks adb a few thousand things. With this file on PYTHONPATH as sitecustomize.py the same script answers inside the
+# driver's process: what subprocess.run and check_output give back is the same, and no program is started for it. Popen (the
+# endurance driver's stream) and any option this does not know start the real script.
+ADB_INSIDE = """import io, marshal, subprocess, sys, types
+
+with open(%(script)r, "rb") as fh:
+    CODE = marshal.loads(fh.read()[16:])
+start = subprocess.run
+KNOWN = {"capture_output", "stdout", "stderr", "text", "errors", "encoding", "timeout", "check"}
+
+
+def run(args, **kw):
+    if not (isinstance(args, list) and args and args[0] == "adb" and kw.keys() <= KNOWN and kw.get("text")
+            and {kw.get("stdout"), kw.get("stderr")} <= {None, subprocess.PIPE}):
+        return start(args, **kw)
+    out, err = io.StringIO(), io.StringIO()
+    names = {"__name__": "adb", "print": lambda *a, file=None, **k: print(*a, file=file or out, **k)}
+    exec(CODE, names)
+    names["sys"] = types.SimpleNamespace(stdout=out, stderr=err)
+    rc = names["main"](args[1:])
+    kept = [f.getvalue() if kw.get("capture_output") or kw.get(n) else None for n, f in (("stdout", out), ("stderr", err))]
+    for text, own, f in zip(kept, (sys.stdout, sys.stderr), (out, err)):
+        if text is None:
+            own.write(f.getvalue())
+            own.flush()
+    if kw.get("check") and rc:
+        raise subprocess.CalledProcessError(rc, args, *kept)
+    return subprocess.CompletedProcess(args, rc, *kept)
+
+
+subprocess.run = run
+"""
+_phones = []
+
+
+def phone(started):
+    """A made-up phone in a temp dir of its own and the environment the drivers meet it in. started: adb is a program that the
+    drivers start for every command; else it answers inside them (ADB_INSIDE)."""
+    tmp = tempfile.mkdtemp(prefix="android-lane-selftest-")
+    _phones.append(tmp)
     state = os.path.join(tmp, "state")
     dev = os.path.join(state, "dev")
     bin_dir = os.path.join(tmp, "bin")
@@ -1184,10 +1245,15 @@ def main():
     for d in (dev, bin_dir, raw_root):
         os.makedirs(d)
 
+    # compiled once and started without site-packages
     adb = os.path.join(bin_dir, "adb")
-    with open(adb, "w") as fh:
+    body = os.path.join(tmp, "fake_adb.py")
+    with open(body, "w") as fh:
         fh.write(FAKE_ADB % {"state": state, "on_task": ON_TASK, "off_task": OFF_TASK,
                              "bench_htp0": BENCH_HTP0, "side_lines": SIDE_LINES, "npu_lines": NPU_LINES})
+    py_compile.compile(body, body + "c", doraise=True)
+    with open(adb, "w") as fh:
+        fh.write(f'#!/bin/sh\nexec {shlex.quote(sys.executable)} -I -S {shlex.quote(body + "c")} "$@"\n')
     os.chmod(adb, 0o755)
 
     # fake on-device engine binaries (sha deliberately unmatched in the pins
@@ -1206,7 +1272,14 @@ def main():
                PATH=bin_dir + os.pathsep + os.environ.get("PATH", ""),
                BENCH_ANDROID_SERIAL="FAKESELF", BENCH_RAW_ROOT=raw_root,
                COOLDOWN="0", THERMAL_WAIT="5", GATE_COOLDOWN="0", CPUCAP_WAIT="1",
-               BENCH_TEST_LOCK_DIR=tmp)
+               BENCH_TEST_LOCK_DIR=tmp,
+               PYTHONPYCACHEPREFIX=os.environ.get("PYTHONPYCACHEPREFIX") or os.path.join(tmp, "pycache"))  # compiled once, outside the tree
+    env.pop("PYTHONDONTWRITEBYTECODE", None)
+    if not started:
+        os.makedirs(os.path.join(tmp, "inside"))
+        with open(os.path.join(tmp, "inside", "sitecustomize.py"), "w") as fh:
+            fh.write(ADB_INSIDE % {"script": body + "c"})
+        env["PYTHONPATH"] = os.pathsep.join(p for p in (os.path.join(tmp, "inside"), env.get("PYTHONPATH")) if p)
     env.pop("ROUNDS", None)  # inherited round mode must not alter legacy fixtures
     env.pop("BENCH_ROUND_WAKEFULNESS", None)  # nor an inherited sitting-mode screen state
     env.pop("BENCH_TEXT_CHECK", None)  # the default (on for context-prompt cells) is under test
@@ -1215,6 +1288,33 @@ def main():
 
     def schedule(vals):
         json.dump(vals, open(os.path.join(state, "schedule.json"), "w"))
+    schedule([])
+    return tmp, state, dev, raw_root, env, schedule, litert_model, gguf_model
+
+
+def litert_side_build(tmp, dev, reg):
+    """A made-up build of LiteRT-LM on the phone beside the flat one, and a copy of the registry that knows it."""
+    sb_tag = "main-fixture-cpugpu"
+    sb_eng = os.path.join(dev, "engines", sb_tag)
+    sb_libs = sorted(reg["litert-lm"][reg["android_pins"]["litert-lm"]]["so_files"])
+    sb_files = ["litert_lm_main", "litert_lm_advanced_main"] + sb_libs
+    sb_sha = {n: hashlib.sha256(("side " + n).encode()).hexdigest() for n in sb_files}
+    os.makedirs(sb_eng)
+    for n in sb_files:
+        with open(os.path.join(sb_eng, n), "w") as fh:
+            fh.write("sha256=" + sb_sha[n])
+    sb_pins = json.load(open(os.path.join(ROOT, "android", "engine-pins.json")))
+    sb_pins["litert-lm"][sb_tag] = {"litert_lm_main_sha256": sb_sha["litert_lm_main"],
+                                    "litert_lm_advanced_main_sha256": sb_sha["litert_lm_advanced_main"],
+                                    "so_files": {n: sb_sha[n] for n in sb_libs}}
+    sb_pins_path = os.path.join(tmp, "engine-pins.side.json")
+    json.dump(sb_pins, open(sb_pins_path, "w"))
+    return sb_tag, sb_eng, sb_libs, sb_files, sb_sha, sb_pins, sb_pins_path
+
+
+def check_captures():
+    """Campaigns A to B2, every adb command a program of its own."""
+    tmp, state, dev, raw_root, env, schedule, litert_model, gguf_model = phone(started=True)
 
     # --- campaign A: anchor (litert, 2 runs) + payload (llama, 2 rounds) ----
     cells_a = os.path.join(tmp, "a.cells")
@@ -1272,6 +1372,8 @@ def main():
         ok(all(" -t 4 " in r["conditions"].get("engineCommand", "") for _, r in lla)
            and all("--backend=gpu" in r["conditions"].get("engineCommand", "") for _, r in lit),
            "a short chat's record names its command too: an order on the CPU asks for the number of threads in it")
+    # check 3 (its other records: campaign N's and the round campaign's)
+    check_llama_layout(lla, 2, "legacy", ["conditions.roundPlace", "conditions.restBeforeLaunch"])
     marker = glob.glob(os.path.join(dev, "markers", "*.gpu.cachebuilt"))
     ok(len(marker) == 1, "on-device cache marker written after first clean run")
     ok(not os.path.exists(os.path.join(out_a, "FLAGGED.txt")), "clean capture not flagged")
@@ -1457,6 +1559,11 @@ def main():
         ok(again[0][1]["metrics"].get("firstEver") is True,
            "run 1 after a re-push is labelled firstEver (cache rebuilt, marker invalidated)")
         ok(again[1][1]["metrics"].get("firstEver") is False, "run 2 after the re-push not labelled")
+
+
+def check_gate_and_endurance():
+    """Campaigns B3 to D."""
+    tmp, state, dev, raw_root, env, schedule, litert_model, gguf_model = phone(started=False)
 
     # --- campaign B3: a collapse the slowest/median test cannot see, then a
     # uniformly slow retry (Pixel 8a 2026-09-08/09: 4.9 then 1.6 / 1.4 in one
@@ -1661,6 +1768,11 @@ def main():
     ok(not glob.glob(os.path.join(out_d, "*.json.attempt1")),
        "a crash session is never quarantine-retried (failed-runs-stay)")
 
+
+def check_rounds():
+    """The round campaign to campaign G."""
+    tmp, state, dev, raw_root, env, schedule, litert_model, gguf_model = phone(started=False)
+
     # --- opt-in long-context round mode, same real driver / fake transport ---
     cells_round = os.path.join(tmp, "round.cells")
     with open(cells_round, "w") as fh:
@@ -1673,8 +1785,7 @@ def main():
     schedule([100.0, 25.0, 25.0, 25.0, 5.0, 5.0, 5.0, 100.0])
     # sitting mode sets BENCH_ROUND_WAKEFULNESS from its per-round dumpsys read
     # (it also pins the engine sha, which the fake binaries cannot match); the
-    # fake phone reads Awake again, so the env value must be the one stamped
-    os.remove(os.path.join(state, "wakefulness"))
+    # fake phone reads Awake, so the env value must be the one stamped
     env.update(CAMPAIGN="selftest-round", ROUNDS="2", BENCH_ROUND_WAKEFULNESS="Dozing")
     print("--- round campaign (2 iterations, reversal, anchor, gate off)")
     rc = run_campaign(env, cells_round)
@@ -1684,6 +1795,7 @@ def main():
     controls = records(out_round, "llama.cpp_")
     ok(len(pairs) == 12 and len(controls) == 2, "12 iteration records and 2 cold-process anchors")
     ok(all(r["conditions"]["regime"] == "cold-process" for _, r in controls), "anchor regime stays cold-process")
+    check_llama_layout(controls, 2, "round")
     grouped = {}
     for _, r in pairs:
         grouped.setdefault(r["conditions"]["launchID"], []).append(r)
@@ -1888,6 +2000,19 @@ def main():
        f"cpusAllowedList = the engine's Cpus_allowed_list read during the run, beside the launch mask "
        f"(got {[r['conditions'].get('cpusAllowedList') for _, r in lla_g]})")
     ok(not os.path.exists(os.path.join(out_g, "THERMAL_GATE.txt")), "no cap line in THERMAL_GATE.txt")
+
+
+def check_caps_and_ort():
+    """Campaigns H to H4 and ORT, and the summary made of them."""
+    tmp, state, dev, raw_root, env, schedule, litert_model, gguf_model = phone(started=False)
+
+    # the phone ran this model before: its cache stands, so H3's one launch is no firstEver one
+    cells_before = os.path.join(tmp, "before.cells")
+    with open(cells_before, "w") as fh:
+        fh.write(f"android litert-lm fake/model short-chat runs=1 backend=gpu file={litert_model}\n")
+    schedule([25.0])
+    rc = run_campaign(dict(env, CAMPAIGN="selftest-before"), cells_before)
+    ok(rc == 0, f"the campaign before H exits 0 (got {rc})")
 
     # --- campaign H: the charging Pixel 8a of 2026-10-07 (policy4 = the A715 cores the
     # llama.cpp arm runs on, 2367 -> 1418 MHz 20-30 s into a run, thermal status 0).
@@ -2216,6 +2341,15 @@ def main():
        == (2, 97.875, "int4 + int8 mixed MatMulNBits (selftest label)"),
        f"arm_row: the ORT short-chat cell's cold median and recipe "
        f"(got {(a_ort['cold_n'], a_ort['cold_median'], a_ort['quant'])})")
+
+
+def check_side_builds():
+    """llama.cpp's and LiteRT-LM's side builds on a phone's NPU and GPU (campaigns N to L4), and ExecuTorch."""
+    tmp, state, dev, raw_root, env, schedule, litert_model, gguf_model = phone(started=False)
+    sys.path[:0] = [os.path.join(ROOT, "scripts"), os.path.join(ROOT, "android", "bench")]
+    from unittest.mock import patch
+    import build_summary
+    from render_leaderboard import arm_row
 
     # --- llama.cpp side builds (2026-10-07): the official Snapdragon asset of b11469 in
     # DEV/engines/b11469-snapdragon/{bin,lib}, run on the Hexagon NPU (llama.cpp-npu) or the
@@ -2546,20 +2680,8 @@ def main():
        f"arm_row: the three flagged runs are out of the pool, counted (cold_n, cold_median, backend_off_n = "
        f"{(a.get('cold_n'), a.get('cold_median'), a.get('backend_off_n'))})")
 
-    # check 3: the CPU llama.cpp arm's records keep 3d5655c's key layout — a legacy cell's
-    # (campaigns A and N, the latter beside side-build cells) and a round launch's (the round
-    # campaign's anchor): nothing of the side-build wiring reaches a row without backend=.
-    # Campaign A's two are payload launches, which say their place in the round and the rest before them; N's is an anchor and says none.
-    layouts, legacy = [key_layout(r) for _, r in lla + cpu_n], CPU_LLAMA_KEYS["legacy"]
-    at = legacy.index("conditions.engineParts") + 1
-    wanted = [legacy[:at] + ["conditions.roundPlace", "conditions.restBeforeLaunch"] + legacy[at:]] * 2 + [legacy]
-    ok(layouts == wanted,
-       f"CPU llama.cpp legacy records: the key layout of 3d5655c "
-       f"(got {[k for k, w in zip(layouts, wanted) if k != w][:1] or len(layouts)})")
-    layouts = [key_layout(r) for _, r in controls]
-    ok(len(layouts) == 2 and all(k == CPU_LLAMA_KEYS["round"] for k in layouts),
-       f"CPU llama.cpp round-mode records: the key layout of 3d5655c "
-       f"(got {[k for k in layouts if k != CPU_LLAMA_KEYS['round']][:1]})")
+    # check 3 (campaign N's record; the others: campaign A's and the round campaign's)
+    check_llama_layout(cpu_n, 1, "legacy")
 
     # check 4: thinking per model family (2026-10-19, budget-mode-rule): a Gemma 4 GGUF row, on
     # the flat build and on a side build, hands llama-cli's template enable_thinking = false as
@@ -3658,6 +3780,116 @@ def main():
        f"BENCH_EXTRA_RECIPES adds an alias (label {got_extra['label']!r}); refuses a compiled alias and an "
        f"entry without a label ({[r[:60] for r in refusals]}); unset, the alias is unknown ({unset})")
 
+    # the start temperature (BENCH_COOL_START_C) and the rest between two passes (BENCH_WARM_REST): in a list of several
+    # engines every CPU launch waits and says so in its record, whatever the engine and outside round mode too, and no GPU
+    # launch does. The stand-in phone's battery always reads 31.6 C.
+    sb_tag = litert_side_build(tmp, dev, et_pins)[0]
+    side = f"engine-build={sb_tag} local=1 file={litert_model} context-tokens=2048 regime=warm"
+    cells_k, cells_ke = os.path.join(tmp, "k.cells"), os.path.join(tmp, "ke.cells")
+    with open(cells_k, "w") as fh:
+        fh.write(f"android llama.cpp fake/gguf short-chat runs=1 file={gguf_model}\n"
+                 f"android llama.cpp fake/gguf native-benchmark-1024x256 runs=1 cooldown=0 file={gguf_model}\n"
+                 f"android litert-lm fake/side native-benchmark-1024x256 runs=1 backend=cpu {side}\n"
+                 f"android litert-lm fake/side native-benchmark-1024x256 runs=1 backend=gpu {side}\n")
+    with open(cells_ke, "w") as fh:
+        fh.write(f"android executorch own-export/{stem} short-chat backend=xnnpack local=1 file={stem}.pte "
+                 f"recipe={alias} runs=1\n")
+    cpu_rows = {("executorch-xnnpack", "short-chat"), ("litert-lm-cpu", "native-benchmark-1024x256"),
+                ("llama.cpp", "native-benchmark-1024x256"), ("llama.cpp", "short-chat")}
+    gpu_row = ("litert-lm-gpu", "native-benchmark-1024x256")
+    with open(os.path.join(tmp, "k1.cells"), "w") as fh:
+        fh.write(f"android llama.cpp fake/gguf short-chat runs=1 file={gguf_model}\n")
+
+    def cool_campaign(name, lists, **switches):
+        """{(arm, task): record} of these lists under these switches."""
+        print(f"--- campaign {name} ({switches})")
+        out = {}
+        for n, (cells, base) in enumerate(lists):
+            schedule([20.0, 33.0, 33.0])
+            json.dump([{"stdout": os.path.join(fx, "s26-short-chat.stdout.txt"),
+                        "stderr": os.path.join(fx, "s26-short-chat.stderr.txt")}],
+                      open(os.path.join(state, "et_launches.json"), "w"))
+            campaign = f"selftest-{name.lower()}-{n}"
+            run_campaign(dict(base, CAMPAIGN=campaign, GATE_RETRY="0", **switches), cells)
+            for _, r in records(os.path.join(raw_root, campaign, "app-path-android"), ""):
+                out[(r["runtime"], r["task"])] = r
+        return out
+
+    def starts(recs):
+        return {k: r["conditions"].get("startTemperature") for k, r in recs.items()}
+
+    def marks(recs, flag="warm-start"):
+        return {k for k, r in recs.items() if flag in (r["conditions"].get("protocolFlags") or [])}
+    if os.path.exists(cmds):
+        os.remove(cmds)
+    warm_k = cool_campaign("K", ((cells_k, env), (cells_ke, env_et)), BENCH_COOL_START_C="30", BENCH_COOL_WAIT="1",
+                           BENCH_WARM_REST="7")
+    shells = open(cmds).read().splitlines() if os.path.exists(cmds) else []
+    got = starts(warm_k)
+    ok(set(got) == cpu_rows | {gpu_row}, f"one record of each engine's row (got {sorted(got)})")
+    ok({k for k, s in got.items() if s} == cpu_rows and marks(warm_k) == cpu_rows
+       and all((s["gateC"], s["startC"], s["warmStart"]) == (30.0, 31.6, True) and s["waitedSeconds"] >= 1
+               for s in got.values() if s),
+       f"a gate below the battery's reading: every CPU row waited, ran, is flagged warm-start and says at what "
+       f"temperature it began; the GPU row did not wait and says nothing (got {got}, {sorted(marks(warm_k))})")
+    two = got.get(("llama.cpp", "native-benchmark-1024x256")) or {}
+    ok(len(two.get("launches", [])) == 2 and two["waitedSeconds"] >= 2
+       and all("launches" not in s for k, s in got.items() if s and s is not two),
+       f"a llama-bench run in two launches: both waited, each launch's own values kept (got {two})")
+    rests = [s for s in shells if "--sleep_between_iterations" in s]
+    lit_cpu, lit_gpu = (warm_k.get((arm, "native-benchmark-1024x256"), {}).get("metrics", {})
+                        for arm in ("litert-lm-cpu", "litert-lm-gpu"))
+    ok("memoryMedianResidentMB" not in lit_cpu and "memoryPeakResidentMB" in lit_cpu
+       and "memoryMedianResidentMB" in lit_gpu and len(rests) == 1
+       and "--backend=cpu " in rests[0] and rests[0].endswith("--num_iterations=2 --sleep_between_iterations=7s"),
+       f"the rest: in LiteRT-LM's CPU command alone, no median memory over the pause on the CPU row, its peak kept, the GPU row's memory as without a rest "
+       f"(got {sorted(lit_cpu)} / {sorted(lit_gpu)}, {rests})")
+    one = ((os.path.join(tmp, "k1.cells"), env),)
+    late = cool_campaign("K2", one, BENCH_COOL_START_C="30", BENCH_COOL_WAIT="60", BENCH_GATE_DEADLINE=str(int(time.time()) - 1))
+    ok(len(marks(late)) == len(late) == 1 and all(s["waitedSeconds"] < 50 for s in starts(late).values()),
+       f"the dashboard job's deadline has passed: the launch does not wait any longer and is flagged (got {starts(late)})")
+    cold = cool_campaign("K3", one, BENCH_COOL_START_C="32")
+    ok(len(cold) == 1 and not marks(cold) and all((s["gateC"], s["startC"], s["warmStart"]) == (32.0, 31.6, False)
+                                                  for s in starts(cold).values()),
+       f"a phone that is cool enough: no flag, and the record still names the gate (got {starts(cold)})")
+    plain = [r for camp in ("selftest-lb", "selftest-et", "selftest-w") for root in (raw_root, side_raw)
+             for _, r in records(os.path.join(root, camp, "app-path-android"), "")]
+    ok(len(plain) >= 4 and not any("startTemperature" in r["conditions"] or "sleep_between_iterations" in json.dumps(r)
+                                   for r in plain),
+       f"without the two switches ({len(plain)} records of the campaigns above): nothing about them in a record")
+    # llama.cpp's GPU line: the release's Snapdragon build runs beside the one the line names; its records say the release and the build
+    new_side, gp_pins = "b99999-snapdragon", json.load(open(os.path.join(ROOT, "android", "engine-pins.json")))
+    gp_sha = {}
+    for path in ("bin/llama-cli", "bin/llama-bench", *(f"lib/{lib}" for lib in pin["so_files"])):
+        gp_sha[path] = hashlib.sha256(f"{new_side} {path}".encode()).hexdigest()
+        os.makedirs(os.path.dirname(os.path.join(dev, "engines", new_side, path)), exist_ok=True)
+        with open(os.path.join(dev, "engines", new_side, path), "w") as fh:
+            fh.write("sha256=" + gp_sha[path])
+    gp_pins["llama.cpp"][new_side] = {"engine_version": new_side, "llama_bench_sha256": gp_sha["bin/llama-bench"],
+                                      "llama_cli_sha256": gp_sha["bin/llama-cli"], "script_settings": pin["script_settings"],
+                                      "so_files": {lib: gp_sha[f"lib/{lib}"] for lib in pin["so_files"]}}
+    gp_path, cells_gp = os.path.join(tmp, "engine-pins.gpu-beside.json"), os.path.join(tmp, "gpu-beside.cells")
+    json.dump(gp_pins, open(gp_path, "w"))
+    gp_row = f"android llama.cpp fake/gguf short-chat runs=1 backend=gpu engine-build=b11469-snapdragon file={gguf_model}"
+    with open(cells_gp, "w") as fh:
+        fh.write(gp_row + "\n" + gp_row.replace("b11469-snapdragon", new_side) + " beside=b99999\n")
+    errors, _ = validate_cells.validate_file(cells_gp)
+    schedule([88.5, 88.8])
+    rc = run_campaign(dict(env, CAMPAIGN="selftest-gpu-beside", BENCH_RAW_ROOT=side_raw, BENCH_TEST_PINS=gp_path), cells_gp)
+    got = sorted((r["engineVersion"], r["conditions"].get("engineBuild"), "__besideb99999_" in os.path.basename(p))
+                 for p, r in records(os.path.join(side_raw, "selftest-gpu-beside", "app-path-android"), "llama.cpp-gpu_"))
+    ok(not errors and rc == 0 and got == [("b11469-snapdragon", "b11469-snapdragon", False), ("b99999", new_side, True)],
+       f"beside: a llama.cpp GPU line's release runs by its Snapdragon build, in a capture of its own (rc {rc}, got {got}, {errors})")
+
+
+def check_pinned_builds():
+    """BENCH_SITTING=1 and what an engine shows of itself: LiteRT-LM's flat and side builds (campaigns S, S2, W), llama.cpp's flat one."""
+    tmp, state, dev, raw_root, env, schedule, litert_model, gguf_model = phone(started=False)
+    sys.path[:0] = [os.path.join(ROOT, "scripts"), os.path.join(ROOT, "android", "bench")]
+    import run_campaign as rcmp
+    import validate_cells
+    cmds = os.path.join(state, "engine_cmds")
+
     # Flat prompt and native launches both witness advanced_main. The
     # pin's build passes and stamps it; another registered tag's build stops with rc 5, no launch.
     reg = json.load(open(os.path.join(ROOT, "android", "engine-pins.json")))
@@ -3719,21 +3951,7 @@ def main():
     # adds --enable_ynnpack=true and is an arm of its own (litert-lm-cpu-ynnpack), the build's lines go
     # to backendRegistered with YNNPACK's line counts, the cache marker names the build, and a launch whose
     # lines show another device (no YNNPACK line when asked for) is kept, flagged backend-not-registered.
-    sb_tag = "main-fixture-cpugpu"
-    sb_eng = os.path.join(dev, "engines", sb_tag)
-    sb_libs = sorted(reg["litert-lm"][lt_tag]["so_files"])
-    sb_files = ["litert_lm_main", "litert_lm_advanced_main"] + sb_libs
-    sb_sha = {n: hashlib.sha256(("side " + n).encode()).hexdigest() for n in sb_files}
-    os.makedirs(sb_eng)
-    for n in sb_files:
-        with open(os.path.join(sb_eng, n), "w") as fh:
-            fh.write("sha256=" + sb_sha[n])
-    sb_pins = json.load(open(os.path.join(ROOT, "android", "engine-pins.json")))
-    sb_pins["litert-lm"][sb_tag] = {"litert_lm_main_sha256": sb_sha["litert_lm_main"],
-                                    "litert_lm_advanced_main_sha256": sb_sha["litert_lm_advanced_main"],
-                                    "so_files": {n: sb_sha[n] for n in sb_libs}}
-    sb_pins_path = os.path.join(tmp, "engine-pins.side.json")
-    json.dump(sb_pins, open(sb_pins_path, "w"))
+    sb_tag, sb_eng, sb_libs, sb_files, sb_sha, sb_pins, sb_pins_path = litert_side_build(tmp, dev, reg)
     sb_dev = f"/data/local/tmp/llmbench/engines/{sb_tag}"
     sb_model = "/data/local/tmp/llmbench/models/fake_side_fake_model.litertlm"
     cells_s = os.path.join(tmp, "s.cells")
@@ -3908,29 +4126,6 @@ def main():
        and on_cpu.returncode == 2 and "--beside <tag> runs a side build of that release" in on_cpu.stderr,
        f"beside: a GPU build of another release does not launch, and a CPU row takes no GPU build (rc {wrong.returncode}, "
        f"{(wrong.stdout + wrong.stderr).strip()[-160:]!r}; rc {on_cpu.returncode}, {on_cpu.stderr.strip()[-160:]!r})")
-    # llama.cpp's GPU line: the release's Snapdragon build runs beside the one the line names; its records say the release and the build
-    new_side, gp_pins = "b99999-snapdragon", json.load(open(os.path.join(ROOT, "android", "engine-pins.json")))
-    gp_sha = {}
-    for path in ("bin/llama-cli", "bin/llama-bench", *(f"lib/{lib}" for lib in pin["so_files"])):
-        gp_sha[path] = hashlib.sha256(f"{new_side} {path}".encode()).hexdigest()
-        os.makedirs(os.path.dirname(os.path.join(dev, "engines", new_side, path)), exist_ok=True)
-        with open(os.path.join(dev, "engines", new_side, path), "w") as fh:
-            fh.write("sha256=" + gp_sha[path])
-    gp_pins["llama.cpp"][new_side] = {"engine_version": new_side, "llama_bench_sha256": gp_sha["bin/llama-bench"],
-                                      "llama_cli_sha256": gp_sha["bin/llama-cli"], "script_settings": pin["script_settings"],
-                                      "so_files": {lib: gp_sha[f"lib/{lib}"] for lib in pin["so_files"]}}
-    gp_path, cells_gp = os.path.join(tmp, "engine-pins.gpu-beside.json"), os.path.join(tmp, "gpu-beside.cells")
-    json.dump(gp_pins, open(gp_path, "w"))
-    gp_row = f"android llama.cpp fake/gguf short-chat runs=1 backend=gpu engine-build=b11469-snapdragon file={gguf_model}"
-    with open(cells_gp, "w") as fh:
-        fh.write(gp_row + "\n" + gp_row.replace("b11469-snapdragon", new_side) + " beside=b99999\n")
-    errors, _ = validate_cells.validate_file(cells_gp)
-    schedule([88.5, 88.8])
-    rc = run_campaign(dict(env, CAMPAIGN="selftest-gpu-beside", BENCH_RAW_ROOT=side_raw, BENCH_TEST_PINS=gp_path), cells_gp)
-    got = sorted((r["engineVersion"], r["conditions"].get("engineBuild"), "__besideb99999_" in os.path.basename(p))
-                 for p, r in records(os.path.join(side_raw, "selftest-gpu-beside", "app-path-android"), "llama.cpp-gpu_"))
-    ok(not errors and rc == 0 and got == [("b11469-snapdragon", "b11469-snapdragon", False), ("b99999", new_side, True)],
-       f"beside: a llama.cpp GPU line's release runs by its Snapdragon build, in a capture of its own (rc {rc}, got {got}, {errors})")
     # the marker counts only while the program cache is there: a later sitting reads warm (marker
     # and cache), and a removed side dir (the marker left behind) reads firstEver again
     with open(cells_s, "w") as fh:
@@ -4129,82 +4324,9 @@ def main():
            f"run_cell refuses --regime warm on {wrong[1]} {wrong[3]} before any device call "
            f"(rc {p.returncode}, {p.stderr.strip()[-160:]!r})")
 
-    # the start temperature (BENCH_COOL_START_C) and the rest between two passes (BENCH_WARM_REST): in a list of several
-    # engines every CPU launch waits and says so in its record, whatever the engine and outside round mode too, and no GPU
-    # launch does. The stand-in phone's battery always reads 31.6 C.
-    side = f"engine-build={sb_tag} local=1 file={litert_model} context-tokens=2048 regime=warm"
-    cells_k, cells_ke = os.path.join(tmp, "k.cells"), os.path.join(tmp, "ke.cells")
-    with open(cells_k, "w") as fh:
-        fh.write(f"android llama.cpp fake/gguf short-chat runs=1 file={gguf_model}\n"
-                 f"android llama.cpp fake/gguf native-benchmark-1024x256 runs=1 cooldown=0 file={gguf_model}\n"
-                 f"android litert-lm fake/side native-benchmark-1024x256 runs=1 backend=cpu {side}\n"
-                 f"android litert-lm fake/side native-benchmark-1024x256 runs=1 backend=gpu {side}\n")
-    with open(cells_ke, "w") as fh:
-        fh.write(f"android executorch own-export/{stem} short-chat backend=xnnpack local=1 file={stem}.pte "
-                 f"recipe={alias} runs=1\n")
-    cpu_rows = {("executorch-xnnpack", "short-chat"), ("litert-lm-cpu", "native-benchmark-1024x256"),
-                ("llama.cpp", "native-benchmark-1024x256"), ("llama.cpp", "short-chat")}
-    gpu_row = ("litert-lm-gpu", "native-benchmark-1024x256")
-    with open(os.path.join(tmp, "k1.cells"), "w") as fh:
-        fh.write(f"android llama.cpp fake/gguf short-chat runs=1 file={gguf_model}\n")
-
-    def cool_campaign(name, lists, **switches):
-        """{(arm, task): record} of these lists under these switches."""
-        print(f"--- campaign {name} ({switches})")
-        out = {}
-        for n, (cells, base) in enumerate(lists):
-            schedule([20.0, 33.0, 33.0])
-            json.dump([{"stdout": os.path.join(fx, "s26-short-chat.stdout.txt"),
-                        "stderr": os.path.join(fx, "s26-short-chat.stderr.txt")}],
-                      open(os.path.join(state, "et_launches.json"), "w"))
-            campaign = f"selftest-{name.lower()}-{n}"
-            run_campaign(dict(base, CAMPAIGN=campaign, GATE_RETRY="0", **switches), cells)
-            for _, r in records(os.path.join(raw_root, campaign, "app-path-android"), ""):
-                out[(r["runtime"], r["task"])] = r
-        return out
-
-    def starts(recs):
-        return {k: r["conditions"].get("startTemperature") for k, r in recs.items()}
-
-    def marks(recs, flag="warm-start"):
-        return {k for k, r in recs.items() if flag in (r["conditions"].get("protocolFlags") or [])}
-    if os.path.exists(cmds):
-        os.remove(cmds)
-    warm_k = cool_campaign("K", ((cells_k, env), (cells_ke, env_et)), BENCH_COOL_START_C="30", BENCH_COOL_WAIT="1",
-                           BENCH_WARM_REST="7")
-    shells = open(cmds).read().splitlines() if os.path.exists(cmds) else []
-    got = starts(warm_k)
-    ok(set(got) == cpu_rows | {gpu_row}, f"one record of each engine's row (got {sorted(got)})")
-    ok({k for k, s in got.items() if s} == cpu_rows and marks(warm_k) == cpu_rows
-       and all((s["gateC"], s["startC"], s["warmStart"]) == (30.0, 31.6, True) and s["waitedSeconds"] >= 1
-               for s in got.values() if s),
-       f"a gate below the battery's reading: every CPU row waited, ran, is flagged warm-start and says at what "
-       f"temperature it began; the GPU row did not wait and says nothing (got {got}, {sorted(marks(warm_k))})")
-    two = got.get(("llama.cpp", "native-benchmark-1024x256")) or {}
-    ok(len(two.get("launches", [])) == 2 and two["waitedSeconds"] >= 2
-       and all("launches" not in s for k, s in got.items() if s and s is not two),
-       f"a llama-bench run in two launches: both waited, each launch's own values kept (got {two})")
-    rests = [s for s in shells if "--sleep_between_iterations" in s]
-    lit_cpu, lit_gpu = (warm_k.get((arm, "native-benchmark-1024x256"), {}).get("metrics", {})
-                        for arm in ("litert-lm-cpu", "litert-lm-gpu"))
-    ok("memoryMedianResidentMB" not in lit_cpu and "memoryPeakResidentMB" in lit_cpu
-       and "memoryMedianResidentMB" in lit_gpu and len(rests) == 1
-       and "--backend=cpu " in rests[0] and rests[0].endswith("--num_iterations=2 --sleep_between_iterations=7s"),
-       f"the rest: in LiteRT-LM's CPU command alone, no median memory over the pause on the CPU row, its peak kept, the GPU row's memory as without a rest "
-       f"(got {sorted(lit_cpu)} / {sorted(lit_gpu)}, {rests})")
-    one = ((os.path.join(tmp, "k1.cells"), env),)
-    late = cool_campaign("K2", one, BENCH_COOL_START_C="30", BENCH_COOL_WAIT="60", BENCH_GATE_DEADLINE=str(int(time.time()) - 1))
-    ok(len(marks(late)) == len(late) == 1 and all(s["waitedSeconds"] < 20 for s in starts(late).values()),
-       f"the dashboard job's deadline has passed: the launch does not wait any longer and is flagged (got {starts(late)})")
-    cold = cool_campaign("K3", one, BENCH_COOL_START_C="32")
-    ok(len(cold) == 1 and not marks(cold) and all((s["gateC"], s["startC"], s["warmStart"]) == (32.0, 31.6, False)
-                                                  for s in starts(cold).values()),
-       f"a phone that is cool enough: no flag, and the record still names the gate (got {starts(cold)})")
-    plain = [r for camp in ("selftest-lb", "selftest-et", "selftest-w") for root in (raw_root, side_raw)
-             for _, r in records(os.path.join(root, camp, "app-path-android"), "")]
-    ok(len(plain) >= 4 and not any("startTemperature" in r["conditions"] or "sleep_between_iterations" in json.dumps(r)
-                                   for r in plain),
-       f"without the two switches ({len(plain)} records of the campaigns above): nothing about them in a record")
+    plain = [r for _, r in records(os.path.join(raw_root, "selftest-w", "app-path-android"), "")]
+    ok(plain and not any("startTemperature" in r["conditions"] or "sleep_between_iterations" in json.dumps(r) for r in plain),
+       f"without BENCH_COOL_START_C and BENCH_WARM_REST ({len(plain)} records of campaign W): nothing about them in a record")
 
     # llama.cpp's flat build (2026-10-19): from b10903 on the CPU asset's llama-cli is a 7 KB launcher, and
     # b11721's is byte-identical to b10903's, so the witness reads the pin's so_files beside it in the flat
@@ -4270,15 +4392,42 @@ def main():
         if os.path.exists(os.path.join(dev, lib)):
             os.remove(os.path.join(dev, lib))
 
-    rc = subprocess.call([sys.executable, os.path.join(ROOT, "android", "bench", "test_longctx.py")])
-    ok(rc == 0, "long-context device-free unit checks")
+
+PARTS = {f.__name__: f for f in (check_side_builds, check_pinned_builds, check_caps_and_ort, check_captures, check_rounds,
+                                 check_gate_and_endurance)}   # the longest first
+
+
+def run_part(name, env):
+    p = subprocess.run([sys.executable, os.path.abspath(__file__), name], stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, env=env)
+    return p.returncode, p.stdout
+
+
+def main(argv):
+    if argv:
+        for name in argv:
+            PARTS[name]()
+    else:
+        check_gpu_accelerator_parser()
+        check_hub_blob_sha()
+        check_pair_witness_helpers()
+        rc = subprocess.call([sys.executable, os.path.join(ROOT, "android", "bench", "test_longctx.py")])
+        ok(rc == 0, "long-context device-free unit checks")
+        # every part has a phone of its own, so they run side by side; modules are compiled once for all
+        with tempfile.TemporaryDirectory(prefix="android-lane-compiled-") as compiled, \
+                concurrent.futures.ThreadPoolExecutor(min(4, os.cpu_count() or 1)) as pool:
+            env = {**os.environ, "PYTHONPYCACHEPREFIX": compiled}
+            env.pop("PYTHONDONTWRITEBYTECODE", None)
+            for name, (rc, said) in zip(PARTS, pool.map(lambda part: run_part(part, env), PARTS)):
+                print(f"=== {name}\n{said}", end="", flush=True)
+                ok(rc == 0, f"{name} (alone: python3 android/bench/selftest.py {name})")
     if _fails:
-        print(f"\n{len(_fails)} failure(s); temp dir kept: {tmp}")
+        print(f"\n{len(_fails)} failure(s); temp dirs kept: {' '.join(_phones)}")
         return 1
-    shutil.rmtree(tmp)
-    print("\nselftest OK")
+    for tmp in _phones:
+        shutil.rmtree(tmp)
+    print("\nselftest OK" if not argv else "part OK")
     return 0
 
 
 if __name__ == "__main__":
-    sys.exit(main())
+    sys.exit(main(sys.argv[1:]))

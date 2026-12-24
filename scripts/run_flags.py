@@ -101,6 +101,9 @@ TABLE = [
      "a release beside the pinned one on a lab phone, and nothing says whose CPU part computed: no lab phone has shown yet that it can"),
     (r"cpu-capped", TELLS, NONE, "the phone lowered a CPU clock ceiling during the run (cpu-cap-rule: how far decides)"),
     (r"cpu-capped-at-start", TELLS, NONE, "the ceiling was still lowered when the wait before the launch ran out"),
+    (r"clock-not-back-at-start", TELLS, NONE, "a lab holds this phone's clock down, and when the wait before the launch ran out a ceiling was still lower than that"),
+    (r"second-program-clock-\d+-percent-lower", TELLS, NONE,
+     "llama-bench times the prompt and the reply with two programs, and the second one started with a clock ceiling so much lower than the first"),
     (r"warm-start", TELLS, NONE, "the phone was over the start temperature when the wait before the launch ran out"),
     (r"start-temperature-unread", TELLS, NONE, "the phone's temperature was not read before the launch"),
     (r"battery-low-at-start-\d+", TELLS, NONE, "an iPhone's run started with so many percent of its battery, less than 20 (same-state-rule)"),
@@ -123,7 +126,7 @@ TABLE = [
     (r"reply-stopped-\d+-of-\d+", TELLS, NONE,
      "the reply ended before its token budget: the speed stands with these words beside it (stopped_words), in no order"),
     (r"reply-over-\d+-of-\d+", TELLS, NONE,
-     "the reply went past the token budget its record names: the speed stands with these words beside it (stopped_words), in no order"),
+     "the reply went past its token budget: the speed stands with these words beside it (stopped_words), in no order"),
 ]
 # the token counts the task's name asks for, which the Apple runners record and do not compare
 NATIVE_COUNTS = re.compile(r"native-benchmark-(\d+)x(\d+)")

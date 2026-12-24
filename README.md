@@ -33,10 +33,10 @@ git sparse-checkout set --no-cone '/*' '!/results/raw/'
 |---|---|---|
 | Mac | the six lines above | Apple silicon, macOS 27 or newer |
 | Linux | the six lines above; they measure its CPU | an x86-64 processor, Python 3.11 or newer, and the library libgomp (Ubuntu, Debian: `sudo apt install libgomp1`) |
-| Windows | [`windows/README.md`](windows/README.md) has the lines | a build of LiteRT-LM, about an hour |
+| Windows | five lines for PowerShell or cmd: [docs/compare.md](docs/compare.md#on-a-windows-pc) | Windows 10 or 11, an Intel or AMD processor, Git, 64-bit Python 3.11 or newer |
 | Android phone on a USB cable | `./bench setup android`, which prints the next line | a Mac with `adb` |
 
-`setup` downloads the benchmark programs and checks them. `--fetch` downloads the model files to `~/.cache/huggingface`: 1.4 GB on a Mac, 0.8 GB on Linux. The last line says how many minutes it takes, then measures and prints the report. Close heavy programs before you start it. On Linux, each measurement first waits until the computer is quiet.
+`setup` downloads the benchmark programs and checks them. `--fetch` downloads the model files to `~/.cache/huggingface`: 1.4 GB on a Mac, 0.8 GB on Linux and Windows. The last line says how many minutes it takes, then measures and prints the report. Close heavy programs before you start it. On Linux, each measurement first waits until the computer is quiet. On Windows, a measurement on a busy PC does not count.
 
 When a line cannot go on, it says what to do. If macOS offers to install its command line developer tools at the first line, accept, then start again: `git` and Python come with them.
 
@@ -73,7 +73,7 @@ python3 scripts/build_summary.py && python3 scripts/render_leaderboard.py
 
 `./bench memory <record>` says where one stored run's memory goes: the load, the prompt or the reply ([docs/memory-of-one-run.md](docs/memory-of-one-run.md)).
 
-`./bench page` writes one HTML file with the newest numbers, their history and what changed. `./bench digest --print` shows what changed in at most five lines, and the commands that look into it: [from a lower number to the commits behind it](docs/from-a-change-to-its-commits.md). Both read the raw records, so they need a full clone, or a results folder of your own: `--results <folder>` ([what they write](docs/cloud-week.md#where-the-results-are)).
+`./bench page` writes one HTML file with the newest numbers, their history and what changed. `./bench digest --print` shows what changed in at most five lines, and the commands that look into it: [from a lower number to the commits behind it](docs/from-a-change-to-its-commits.md). Both read the raw records, so they need a full clone, or the results folder of a list you ran: `--results <folder>` ([what they write](docs/cloud-week.md#where-the-results-are)).
 
 ## Setup
 
@@ -85,6 +85,7 @@ You can read the records without any setup. To measure, set up the device once. 
 | Android phone on a USB cable | `./bench setup android` | – | [docs/setup.md](docs/setup.md#android) |
 | iPhone | build and sign an app in Xcode | half a day | [`docs/OPERATIONS.md`](docs/OPERATIONS.md) |
 | Linux x86-64, on its CPU | `./bench setup` | under a minute | [docs/compare.md](docs/compare.md#on-linux-x86-64-cpu) |
+| Windows PC | `.\bench.cmd setup windows` | about a minute | [docs/compare.md](docs/compare.md#on-a-windows-pc) |
 | Windows, over SSH | build LiteRT-LM on the laptop | about an hour | [`windows/README.md`](windows/README.md) |
 
 Only people who change the Mac program build it: about 45 minutes the first time ([docs/setup.md](docs/setup.md#build-the-program-yourself)).
@@ -94,8 +95,8 @@ Only people who change the Mac program build it: about 45 minutes the first time
 A `.cells` file lists what to measure. Each line, called a cell, names a platform, an engine, a model and a task.
 
 ```bash
-./bench release-watch        # upstream releases vs environment.lock.json
-./bench matrix  matrices/apple-warm-matrix.cells
+./bench release-watch        # upstream releases vs environment.lock.json (needs gh, signed in)
+./bench matrix  matrices/apple-warm-matrix.cells    # on a Mac with an iPhone
 ./bench regress matrices/release-regression-litert.cells \
     --engine litert-lm --baseline engine:v0.18.0
 ```

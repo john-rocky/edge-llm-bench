@@ -194,7 +194,6 @@ ios litert-lm litert-community/Qwen3-4B native-benchmark-1024x256 runs=4 cool-wa
 #   Gemma 4 26B A4B: its files with the same bits are 16.9 GB; this run takes files of up to 3.4 GB
 #   Qwen3.8 27B: its files with the same bits are 16.1 GB; this run takes files of up to 3.4 GB
 #   Muse-Glimmer-1.5-30B: its files with the same bits are 17.7 GB; this run takes files of up to 3.4 GB
-#   Qwen4 35B A3B: its two files for a Mac passed the answer check and are 61.6 GB, so the week on a Mac leaves it out; each of its files is too large for the phones
 #   MiniTranslator-2B: not chosen for the weekly run yet; give it a place with `week`
 #   MiniCPM5-15B-A2.5B: no LiteRT-LM file of it is in the model list; docs/model-list.md says which files `scripts/model_list.py add` takes
 #   Hy-MT3-1.8B: not chosen for the weekly run yet; give it a place with `week`

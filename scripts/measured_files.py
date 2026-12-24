@@ -251,12 +251,21 @@ def size_of(path):
         return None
 
 
+def hub_name(name, revision=None):
+    """What the Hub calls the file a row names. A row beside a newer file of the same name calls the older one
+    NAME_at-<the first 7 digits of its commit>.litertlm and says revision=<that commit>, so that the two have two names on a
+    phone and in the records."""
+    m = re.fullmatch(r"(.+)_at-([0-9a-f]{7})(\.\w+)", name or "")
+    return m[1] + m[3] if m and (revision or "").startswith(m[2]) else name
+
+
 def find(repo, name, revision=None, sha256=None, size=None, hub=None):
     """Where this computer has the file `name` of `repo` that is measured -> Found.
 
     Which content that is, first that applies: `sha256` (and `size`) of the caller; the content at `revision` (a commit,
     for a row that names one), under whatever commit it is here, or that commit's own snapshot when no list of ours has
     its content; the record's entry; with none of them, the snapshot the cache's own refs/main names (_unrecorded)."""
+    name = hub_name(name, revision)
     want = {"repo": repo, "file": name, "sha256": sha256, "bytes": size} if sha256 else \
         content_at(repo, name, revision) if revision else recorded(repo, name)
     if want is None:

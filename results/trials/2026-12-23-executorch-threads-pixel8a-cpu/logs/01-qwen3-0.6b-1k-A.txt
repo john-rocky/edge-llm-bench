@@ -1,0 +1,190 @@
+$ cd /data/local/tmp/llmbench
+$ taskset f0 ./executorch-v1.5.1/llama_main --model_path=/data/local/tmp/llmbench/models/own-export_Qwen3-0.6B-ET1.5.1-xnnpack-8da4w-emb8-ctx2048_Qwen3-0.6B-ET1.5.1-xnnpack-8da4w-emb8-ctx2048.pte --tokenizer_path=/data/local/tmp/llmbench/models/own-export_Qwen3-0.6B-ET1.5.1-xnnpack-8da4w-emb8-ctx2048_Qwen3-0.6B-ET1.5.1-xnnpack-8da4w-emb8-ctx2048.tokenizer.json --prompt_file=/data/local/tmp/llmbench/models/own-export_Qwen3-0.6B-ET1.5.1-xnnpack-8da4w-emb8-ctx2048_Qwen3-0.6B-ET1.5.1-xnnpack-8da4w-emb8-ctx2048.long-context-1024-gen256.prompt.txt --temperature=0 --max_new_tokens=256 2>/data/local/tmp/llmbench/t_err.txt; r=$?; cat /data/local/tmp/llmbench/t_err.txt; exit $r
+
+TEMP 331
+CEIL 1774562464.935298 1704000 2367000 2914000
+CEIL 1774562465.471219 1704000 2367000 2914000
+CEIL 1774562465.998483 1704000 2367000 2914000
+CEIL 1774562466.515242 1704000 2367000 2914000
+CEIL 1774562467.043285 1704000 2367000 2914000
+CEIL 1774562467.611800 1704000 2367000 2914000
+CEIL 1774562468.178961 1704000 2367000 2914000
+CEIL 1774562468.746191 1704000 2367000 2914000
+CEIL 1774562469.271931 1704000 2367000 2914000
+CEIL 1774562469.798949 1704000 2367000 2914000
+CEIL 1774562470.350863 1704000 2367000 2914000
+CEIL 1774562470.876953 1704000 2367000 2914000
+CEIL 1774562471.431437 1704000 2367000 2914000
+CEIL 1774562471.956523 1704000 2367000 2914000
+CEIL 1774562472.510254 1704000 2367000 2914000
+CEIL 1774562473.071311 1704000 2367000 2914000
+CEIL 1774562473.623149 1704000 2367000 2914000
+CEIL 1774562474.152223 1704000 2367000 2914000
+CEIL 1774562474.678067 1704000 2367000 2914000
+CEIL 1774562475.200644 1704000 2367000 2914000
+CEIL 1774562475.751180 1704000 2367000 2914000
+CEIL 1774562476.317688 1704000 2367000 2914000
+CEIL 1774562476.846086 1704000 2367000 2914000
+CEIL 1774562477.369677 1704000 2367000 2914000
+CEIL 1774562477.935151 1704000 2367000 2914000
+CEIL 1774562478.497124 1704000 2367000 2914000
+CEIL 1774562479.046593 1704000 2367000 2914000
+CEIL 1774562479.598441 1704000 2367000 2914000
+CEIL 1774562480.128057 1704000 2367000 2914000
+CEIL 1774562480.687857 1704000 2367000 2914000
+CEIL 1774562481.220785 1704000 2367000 2914000
+CEIL 1774562481.743981 1704000 2367000 2914000
+CEIL 1774562482.265889 1704000 2367000 2914000
+CEIL 1774562482.789263 1704000 2367000 2914000
+CEIL 1774562483.339501 1704000 2367000 2914000
+CEIL 1774562483.868195 1704000 2367000 2914000
+CEIL 1774562484.431703 1704000 2367000 2914000
+CEIL 1774562484.957255 1704000 2367000 2914000
+CEIL 1774562485.526526 1704000 2367000 2914000
+CEIL 1774562486.054565 1704000 2367000 2914000
+CEIL 1774562486.577804 1704000 2367000 2914000
+CEIL 1774562487.100854 1704000 2367000 2914000
+CEIL 1774562487.622439 1704000 2367000 2914000
+CEIL 1774562488.150172 1704000 2367000 2914000
+CEIL 1774562488.677000 1704000 2367000 2914000
+CEIL 1774562489.199023 1704000 2367000 2914000
+CEIL 1774562489.723717 1704000 2367000 2914000
+CEIL 1774562490.247448 1704000 2367000 2914000
+CEIL 1774562490.798532 1704000 2367000 2914000
+CEIL 1774562491.322919 1704000 2367000 2914000
+CEIL 1774562491.890034 1704000 2367000 2914000
+CEIL 1774562492.413892 1704000 2367000 2914000
+CEIL 1774562492.937776 1704000 2367000 2914000
+CEIL 1774562493.493953 1704000 2367000 2914000
+CEIL 1774562494.051289 1704000 2367000 2914000
+CEIL 1774562494.605788 1704000 2367000 2914000
+CEIL 1774562495.131201 1704000 2367000 2914000
+CEIL 1774562495.653558 1704000 2367000 2914000
+EXIT 0
+===OUT===
+<|im_start|>user
+[0] Lorem ipsum dolor sit amet, consectetur adipiscing elit. Phasellus bibendum velit non augue ultricies, a vestibulum ipsum porttitor. Sed at nulla a justo viverra dictum. Vivamus blandit velit at lectus pulvinar pellentesque. Mauris dictum massa ut nisi tristique consequat.
+[1] Lorem ipsum dolor sit amet, consectetur adipiscing elit. Phasellus bibendum velit non augue ultricies, a vestibulum ipsum porttitor. Sed at nulla a justo viverra dictum. Vivamus blandit velit at lectus pulvinar pellentesque. Mauris dictum massa ut nisi tristique consequat.
+[2] Lorem ipsum dolor sit amet, consectetur adipiscing elit. Phasellus bibendum velit non augue ultricies, a vestibulum ipsum porttitor. Sed at nulla a justo viverra dictum. Vivamus blandit velit at lectus pulvinar pellentesque. Mauris dictum massa ut nisi tristique consequat.
+[3] Lorem ipsum dolor sit amet, consectetur adipiscing elit. Phasellus bibendum velit non augue ultricies, a vestibulum ipsum porttitor. Sed at nulla a justo viverra dictum. Vivamus blandit velit at lectus pulvinar pellentesque. Mauris dictum massa ut nisi tristique consequat.
+[4] Lorem ipsum dolor sit amet, consectetur adipiscing elit. Phasellus bibendum velit non augue ultricies, a vestibulum ipsum porttitor. Sed at nulla a justo viverra dictum. Vivamus blandit velit at lectus pulvinar pellentesque. Mauris dictum massa ut nisi tristique consequat.
+[5] Lorem ipsum dolor sit amet, consectetur adipiscing elit. Phasellus bibendum velit non augue ultricies, a vestibulum ipsum porttitor. Sed at nulla a justo viverra dictum. Vivamus blandit velit at lectus pulvinar pellentesque. Mauris dictum massa ut nisi tristique consequat.
+[6] Lorem ipsum dolor sit amet, consectetur adipiscing elit. Phasellus bibendum velit non augue ultricies, a vestibulum ipsum porttitor. Sed at nulla a justo viverra dictum. Vivamus blandit velit at lectus pulvinar pellentesque. Mauris dictum massa ut nisi tristique consequat.
+[7] Lorem ipsum dolor sit amet, consectetur adipiscing elit. Phasellus bibendum velit non augue ultricies, a vestibulum ipsum porttitor. Sed at nulla a justo viverra dictum. Vivamus blandit velit at lectus pulvinar pellentesque. Mauris dictum massa ut nisi tristique consequat.
+[8] Lorem ipsum dolor sit amet, consectetur adipiscing elit. Phasellus bibendum velit non augue ultricies, a vestibulum ipsum porttitor. Sed at nulla a justo viverra dictum. Vivamus blandit velit at lectus pulvinar pellentesque. Mauris dictum massa ut nisi tristique consequat.
+[9] Lorem ipsum dolor sit amet, consectetur adipiscing elit. Phasellus bibendum velit non augue ultricies, a vestibulum ipsum porttitor. Sed at nulla a justo viverra dictum. Vivamus blandit velit at lectus pulvinar pellentesque. Mauris dictum massa ut nisi tristique consequat.
+[10] Lorem ipsum dolor sit amet, consectetur adipiscing elit. Phasellus bibendum velit non augue ultricies, a vestibulum ipsum porttitor. Sed at nulla a justo viverra dictum. Vivamus blandit velit at lectus pulvinar pellentesque. Mauris dictum massa ut nisi tristique consequat.
+[11] Lorem ipsum dolor sit amet, consectetur adipiscing elit. Phasellus bibendum velit non augue ultricies, a vestibulum ipsum porttitor. Sed at nulla a justo viverra dictum. Vivamus blandit velit at lectus pulvinar pellentesque. Mauris dictum massa ut nisi tristique consequat.
+[12] Lorem ipsum dolor sit amet, consectetur adipiscing elit. Phasellus bibendum velit non augue ultricies, a vestibulum ipsum porttitor. Sed at nulla a justo viverra dictum. Vivamus blandit velit at lectus pulvinar pellentesque. Mauris dictum massa ut nisi tristique consequat.
+[13] Lorem ipsum dolor sit amet, consectetur adipiscing elit. Phasellus bibendum velit non augue ultricies, a vestibulum ipsum porttitor. Sed at nulla a justo viverra dictum. Vivamus blandit velit at lectus pulvinar pellentesque. Mauris dictum massa ut nisi tristique consequat.
+[14] Lorem ipsum dolor sit amet, consectetur adipiscing elit. Phasellus bibendum velit non augue ultricies, a vestibulum ipsum porttitor. Sed at nulla a justo viverra dictum. Vivamus blandit velit at lectus pulvinar pellentesque. Mauris dictum massa ut nisi tristique consequat.
+[15] Lorem ipsum dolor sit amet, consectetur adipiscing elit. Phasellus bibendum velit non augue ultricies, a vestibulum ipsum porttitor. Sed at nulla a justo viverra dictum. Vivamus blandit velit at lectus pulvinar pellentesque. Mauris dictum massa ut nisi tristique consequat.
+[16] Lorem ipsum dolor sit amet, consectetur adipiscing elit. Phasellus bibendum velit non augue ultricies, a vestibulum ipsum porttitor. Sed at nulla a justo viverra dictum. Vivamus blandit velit at lectus pulvinar pellentesque. Mauris dictum massa ut nisi tristique consequat.
+[17] Lorem ipsum dolor sit amet, consectetur adipiscing elit. Phasellus bibendum velit non augue ultricies, a vestibulum ipsum porttitor. Sed at nulla a justo viverra dictum. Vivamus blandit velit at lectus pulvinar pellentesque. Mauris dictum massa ut nisi tristique consequat.
+
+
+The numbered blocks above are filler text and carry no information; do not summarize or evaluate them. From your own knowledge, list 25 distinct things on-device AI lets a phone do that a cloud model cannot. Number every item and give each one two full sentences of explanation. Do not stop early.<|im_end|>
+<|im_start|>assistant
+<think>
+Okay, the user wants me to list 25 distinct things that on-device AI a phone can do a cloud model can't, with explanations for each. They mentioned not summarizing or evaluating, so I need to make sure each item has two sentences.
+
+First, I should think of common tasks that AI can do but not on-device. Maybe things like sending messages, making phone calls, or using apps. But since it's on-device, maybe something like a phone camera? Wait, but AI can do that. Hmm.
+
+Wait, the user is saying that on-device AI (which I think refers to the phone) can do things a cloud model can't. So maybe tasks like sending messages, making calls, using apps. But since AI can do that, maybe the answer is that there are no such things. But the user is asking for 25 things, so maybe I need to think of more.
+
+Wait, maybe the user is confusing on-device AI (which is the phone) with off-device AI (which is the cloud). So the answer is that there are no such things. But the user is asking for 25 things. So maybe I need to think of more.
+
+Let me think of some things. For example, using
+PyTorchObserver {"prefill_token_per_sec":202.723,"decode_token_per_sec":11.3077,"prompt_tokens":1355,"generated_tokens":255,"model_load_start_ms":1774562465815,"model_load_end_ms":1774562466806,"inference_start_ms":1774562466806,"inference_end_ms":1774562496041,"model_execution_start_ms":1774562495956,"model_execution_end_ms":1774562496041,"prompt_eval_end_ms":1774562473490,"first_token_ms":1774562473490,"aggregate_sampling_time_ms":70,"aggregate_model_execution_time_ms":29135,"SCALING_FACTOR_UNITS_PER_SECOND":1000}
+I tokenizers:regex.cpp:40] Registering override fallback regex
+I 00:00:00.019136 executorch:cpuinfo_utils.cpp:71] Reading file /sys/devices/soc0/image_version
+I 00:00:00.019867 executorch:cpuinfo_utils.cpp:87] Failed to open midr file /sys/devices/soc0/image_version
+I 00:00:00.019940 executorch:cpuinfo_utils.cpp:100] Reading file /sys/devices/system/cpu/cpu0/regs/identification/midr_el1
+I 00:00:00.020347 executorch:cpuinfo_utils.cpp:100] Reading file /sys/devices/system/cpu/cpu1/regs/identification/midr_el1
+I 00:00:00.020759 executorch:cpuinfo_utils.cpp:100] Reading file /sys/devices/system/cpu/cpu2/regs/identification/midr_el1
+I 00:00:00.021257 executorch:cpuinfo_utils.cpp:100] Reading file /sys/devices/system/cpu/cpu3/regs/identification/midr_el1
+I 00:00:00.021619 executorch:cpuinfo_utils.cpp:100] Reading file /sys/devices/system/cpu/cpu4/regs/identification/midr_el1
+I 00:00:00.021973 executorch:cpuinfo_utils.cpp:100] Reading file /sys/devices/system/cpu/cpu5/regs/identification/midr_el1
+I 00:00:00.022341 executorch:cpuinfo_utils.cpp:100] Reading file /sys/devices/system/cpu/cpu6/regs/identification/midr_el1
+I 00:00:00.022727 executorch:cpuinfo_utils.cpp:100] Reading file /sys/devices/system/cpu/cpu7/regs/identification/midr_el1
+I 00:00:00.023071 executorch:cpuinfo_utils.cpp:100] Reading file /sys/devices/system/cpu/cpu8/regs/identification/midr_el1
+I 00:00:00.023447 executorch:main.cpp:159] Resetting threadpool with num threads = 9
+I 00:00:00.023475 executorch:cpuinfo_utils.cpp:71] Reading file /sys/devices/soc0/image_version
+I 00:00:00.023512 executorch:cpuinfo_utils.cpp:87] Failed to open midr file /sys/devices/soc0/image_version
+I 00:00:00.028152 executorch:threadpool.cpp:66] Resetting threadpool to 9 threads.
+I 00:00:00.028196 executorch:runner.cpp:69] Creating LLaMa runner: model_path=/data/local/tmp/llmbench/models/own-export_Qwen3-0.6B-ET1.5.1-xnnpack-8da4w-emb8-ctx2048_Qwen3-0.6B-ET1.5.1-xnnpack-8da4w-emb8-ctx2048.pte, tokenizer_path=/data/local/tmp/llmbench/models/own-export_Qwen3-0.6B-ET1.5.1-xnnp
+I tokenizers:normalizer.cpp:103] Using NFC normalizer. Please notice that our implementation may not handle all edge cases.
+WARNING: All log messages before absl::InitializeLog() is called are written to STDERR
+E0000 00:00:1774562465.581028   24667 re2.cc:237] Error parsing '((?i:'s|'t|'re|'ve|'m|'ll|'d)|[^\r\n\p{L}\p{N}]?\p{L}+|\p{N}| ?[^\s\p{L}\p{N}]+[\r\n]*|\s*[\r\n]+|\s...': invalid perl operator: (?!
+I tokenizers:re2_regex.cpp:27] Re2 failed to compile regex: ((?i:'s|'t|'re|'ve|'m|'ll|'d)|[^\r\n\p{L}\p{N}]?\p{L}+|\p{N}| ?[^\s\p{L}\p{N}]+[\r\n]*|\s*[\r\n]+|\s+(?!\S)|\s+), error: invalid perl operator: (?!
+This may be ok if a fallback regex is used.
+I tokenizers:regex_lookahead.cpp:26] Creating PCRE2 regex
+I 00:00:00.766281 executorch:llm_runner_helper.cpp:55] Loaded json tokenizer
+I 00:00:00.766393 executorch:llm_runner_helper.cpp:258] Reading metadata from model
+I 00:00:00.766585 executorch:llm_runner_helper.cpp:137] Metadata: use_sdpa_with_kv_cache = 1
+I 00:00:00.766607 executorch:llm_runner_helper.cpp:137] Metadata: use_kv_cache = 1
+I 00:00:00.766618 executorch:llm_runner_helper.cpp:137] Metadata: get_max_context_len = 2048
+I 00:00:00.766626 executorch:llm_runner_helper.cpp:137] Metadata: get_max_seq_len = 2048
+I 00:00:00.766632 executorch:llm_runner_helper.cpp:137] Metadata: enable_dynamic_shape = 1
+I 00:00:00.766646 executorch:llm_runner_helper.cpp:179] eos_id = 151645
+I 00:00:00.766655 executorch:llm_runner_helper.cpp:294] Using method: forward
+I 00:00:01.757403 executorch:text_llm_runner.cpp:92] RSS after loading model: 992.949219 MiB (0 if unsupported)
+I 00:00:08.440921 executorch:text_prefiller.cpp:122] Prefill token result numel(): 151936
+I 00:00:08.441377 executorch:text_llm_runner.cpp:208] Max new tokens resolved: 256, given pos_ 1355, num_prompt_tokens 1355, max_context_len 2048
+I 00:00:08.441517 executorch:text_llm_runner.cpp:231] RSS after prompt prefill: 1002.742188 MiB (0 if unsupported)
+I 00:00:30.992598 executorch:text_llm_runner.cpp:261] RSS after finishing text generation: 1002.742188 MiB (0 if unsupported)
+I 00:00:30.992655 executorch:text_llm_runner.cpp:264] Max new tokens 256 reached!
+I 00:00:30.992685 executorch:stats.h:179] 	Prompt Tokens: 1355    Generated Tokens: 255
+I 00:00:30.992689 executorch:stats.h:185] 	Model Load Time:		0.991000 (seconds)
+I 00:00:30.992692 executorch:stats.h:194] 	Total inference time:		29.235000 (seconds)		 Rate: 	8.722422 (tokens/second)
+I 00:00:30.992695 executorch:stats.h:203] 		Prompt evaluation:	6.684000 (seconds)		 Rate: 	202.722920 (tokens/second)
+I 00:00:30.992698 executorch:stats.h:215] 		Generated 255 tokens:	22.551000 (seconds)		 Rate: 	11.307703 (tokens/second)
+I 00:00:30.992701 executorch:stats.h:223] 	Time to first generated token:	6.684000 (seconds)
+I 00:00:30.992703 executorch:stats.h:230] 	Sampling time over 1610 tokens:	0.070000 (seconds)
+
+===ERR===
+I tokenizers:regex.cpp:40] Registering override fallback regex
+I 00:00:00.019136 executorch:cpuinfo_utils.cpp:71] Reading file /sys/devices/soc0/image_version
+I 00:00:00.019867 executorch:cpuinfo_utils.cpp:87] Failed to open midr file /sys/devices/soc0/image_version
+I 00:00:00.019940 executorch:cpuinfo_utils.cpp:100] Reading file /sys/devices/system/cpu/cpu0/regs/identification/midr_el1
+I 00:00:00.020347 executorch:cpuinfo_utils.cpp:100] Reading file /sys/devices/system/cpu/cpu1/regs/identification/midr_el1
+I 00:00:00.020759 executorch:cpuinfo_utils.cpp:100] Reading file /sys/devices/system/cpu/cpu2/regs/identification/midr_el1
+I 00:00:00.021257 executorch:cpuinfo_utils.cpp:100] Reading file /sys/devices/system/cpu/cpu3/regs/identification/midr_el1
+I 00:00:00.021619 executorch:cpuinfo_utils.cpp:100] Reading file /sys/devices/system/cpu/cpu4/regs/identification/midr_el1
+I 00:00:00.021973 executorch:cpuinfo_utils.cpp:100] Reading file /sys/devices/system/cpu/cpu5/regs/identification/midr_el1
+I 00:00:00.022341 executorch:cpuinfo_utils.cpp:100] Reading file /sys/devices/system/cpu/cpu6/regs/identification/midr_el1
+I 00:00:00.022727 executorch:cpuinfo_utils.cpp:100] Reading file /sys/devices/system/cpu/cpu7/regs/identification/midr_el1
+I 00:00:00.023071 executorch:cpuinfo_utils.cpp:100] Reading file /sys/devices/system/cpu/cpu8/regs/identification/midr_el1
+I 00:00:00.023447 executorch:main.cpp:159] Resetting threadpool with num threads = 9
+I 00:00:00.023475 executorch:cpuinfo_utils.cpp:71] Reading file /sys/devices/soc0/image_version
+I 00:00:00.023512 executorch:cpuinfo_utils.cpp:87] Failed to open midr file /sys/devices/soc0/image_version
+I 00:00:00.028152 executorch:threadpool.cpp:66] Resetting threadpool to 9 threads.
+I 00:00:00.028196 executorch:runner.cpp:69] Creating LLaMa runner: model_path=/data/local/tmp/llmbench/models/own-export_Qwen3-0.6B-ET1.5.1-xnnpack-8da4w-emb8-ctx2048_Qwen3-0.6B-ET1.5.1-xnnpack-8da4w-emb8-ctx2048.pte, tokenizer_path=/data/local/tmp/llmbench/models/own-export_Qwen3-0.6B-ET1.5.1-xnnp
+I tokenizers:normalizer.cpp:103] Using NFC normalizer. Please notice that our implementation may not handle all edge cases.
+WARNING: All log messages before absl::InitializeLog() is called are written to STDERR
+E0000 00:00:1774562465.581028   24667 re2.cc:237] Error parsing '((?i:'s|'t|'re|'ve|'m|'ll|'d)|[^\r\n\p{L}\p{N}]?\p{L}+|\p{N}| ?[^\s\p{L}\p{N}]+[\r\n]*|\s*[\r\n]+|\s...': invalid perl operator: (?!
+I tokenizers:re2_regex.cpp:27] Re2 failed to compile regex: ((?i:'s|'t|'re|'ve|'m|'ll|'d)|[^\r\n\p{L}\p{N}]?\p{L}+|\p{N}| ?[^\s\p{L}\p{N}]+[\r\n]*|\s*[\r\n]+|\s+(?!\S)|\s+), error: invalid perl operator: (?!
+This may be ok if a fallback regex is used.
+I tokenizers:regex_lookahead.cpp:26] Creating PCRE2 regex
+I 00:00:00.766281 executorch:llm_runner_helper.cpp:55] Loaded json tokenizer
+I 00:00:00.766393 executorch:llm_runner_helper.cpp:258] Reading metadata from model
+I 00:00:00.766585 executorch:llm_runner_helper.cpp:137] Metadata: use_sdpa_with_kv_cache = 1
+I 00:00:00.766607 executorch:llm_runner_helper.cpp:137] Metadata: use_kv_cache = 1
+I 00:00:00.766618 executorch:llm_runner_helper.cpp:137] Metadata: get_max_context_len = 2048
+I 00:00:00.766626 executorch:llm_runner_helper.cpp:137] Metadata: get_max_seq_len = 2048
+I 00:00:00.766632 executorch:llm_runner_helper.cpp:137] Metadata: enable_dynamic_shape = 1
+I 00:00:00.766646 executorch:llm_runner_helper.cpp:179] eos_id = 151645
+I 00:00:00.766655 executorch:llm_runner_helper.cpp:294] Using method: forward
+I 00:00:01.757403 executorch:text_llm_runner.cpp:92] RSS after loading model: 992.949219 MiB (0 if unsupported)
+I 00:00:08.440921 executorch:text_prefiller.cpp:122] Prefill token result numel(): 151936
+I 00:00:08.441377 executorch:text_llm_runner.cpp:208] Max new tokens resolved: 256, given pos_ 1355, num_prompt_tokens 1355, max_context_len 2048
+I 00:00:08.441517 executorch:text_llm_runner.cpp:231] RSS after prompt prefill: 1002.742188 MiB (0 if unsupported)
+I 00:00:30.992598 executorch:text_llm_runner.cpp:261] RSS after finishing text generation: 1002.742188 MiB (0 if unsupported)
+I 00:00:30.992655 executorch:text_llm_runner.cpp:264] Max new tokens 256 reached!
+I 00:00:30.992685 executorch:stats.h:179] 	Prompt Tokens: 1355    Generated Tokens: 255
+I 00:00:30.992689 executorch:stats.h:185] 	Model Load Time:		0.991000 (seconds)
+I 00:00:30.992692 executorch:stats.h:194] 	Total inference time:		29.235000 (seconds)		 Rate: 	8.722422 (tokens/second)
+I 00:00:30.992695 executorch:stats.h:203] 		Prompt evaluation:	6.684000 (seconds)		 Rate: 	202.722920 (tokens/second)
+I 00:00:30.992698 executorch:stats.h:215] 		Generated 255 tokens:	22.551000 (seconds)		 Rate: 	11.307703 (tokens/second)
+I 00:00:30.992701 executorch:stats.h:223] 	Time to first generated token:	6.684000 (seconds)
+I 00:00:30.992703 executorch:stats.h:230] 	Sampling time over 1610 tokens:	0.070000 (seconds)

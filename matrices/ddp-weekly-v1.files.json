@@ -41,12 +41,12 @@
   "LFM3-1.7B_int8_ekv2048.litertlm": {
    "bytes": 1801601024,
    "sha256": "1e8f4f1436196d410a0fc2bc267c76cd4ca0cec1911e7b2ae16808a4899ff14c",
-   "revision": "16aa359477b209fd123c21094604c9b880524b8b"
+   "revision": "338c7bc410631ca76b3e4d9f07fc005316c037e9"
   },
   "LFM3-1.7B_mixed_int4_ekv2048.litertlm": {
    "bytes": 1441677312,
    "sha256": "309897ee0d757f68bb9026c2a18c0379bbfad7d7c4161b556b484ed129d0ade3",
-   "revision": "16aa359477b209fd123c21094604c9b880524b8b"
+   "revision": "338c7bc410631ca76b3e4d9f07fc005316c037e9"
   },
   "LFM3-1.7B_int4_gpu_ekv2048.litertlm": {
    "bytes": 989282304,
@@ -56,7 +56,7 @@
   "LFM3-1.7B_mixed_int4_gpu_ekv2048.litertlm": {
    "bytes": 1443627008,
    "sha256": "e8c6469c94b13bc713dee589ffa52dcffcd2d66dff416e8923467cbb9b718b64",
-   "revision": "16aa359477b209fd123c21094604c9b880524b8b"
+   "revision": "338c7bc410631ca76b3e4d9f07fc005316c037e9"
   }
  },
  "LiquidAI/LFM3-1.7B-GGUF": {

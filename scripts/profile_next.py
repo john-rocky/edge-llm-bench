@@ -13,8 +13,9 @@ from pathlib import Path
 
 SCRIPTS = os.path.dirname(os.path.abspath(__file__))
 DOING = {"prefill_tps": "reading the prompt", "decode_tps": "writing the answer"}
-# one place where the other runtime's number is the better one: how many times as high, whose, and the times in words
-Behind = collections.namedtuple("Behind", "times platform task metric ours theirs said")
+# one place where the other runtime's number is the better one: how many times as high, whose, the times in words, and the model id of
+# LiteRT-LM's file with what the report calls it: a comparison can have two files of it
+Behind = collections.namedtuple("Behind", "times platform task metric ours theirs said model name", defaults=("", "LiteRT-LM"))
 
 SYSTEMS = {"Android": "android", "Linux": "linux", "macOS": "mac", "iOS": "ios"}      # as a record names it -> as a report does
 
@@ -32,13 +33,13 @@ def command_of(row, shared=False):
     return _why_slow("rows").command_of(row, shared)
 
 
-def heard(platform, task, metric, pair, ahead, times, said):
+def heard(platform, task, metric, pair, ahead, times, said, names=()):
     """Told of each order that a report gives, by the function every report asks (compare.faster). pair: (runtime, its numbers) of the two;
     ahead: which of them has the better number, times: how many times as high it is, said: that in the report's words, a range where one
-    of the two numbers is a rough one."""
+    of the two numbers is a rough one. names: what the report calls the two. Of two files of LiteRT-LM neither is behind another runtime."""
     ours, theirs = (runtime for runtime, _ in pair)
-    if _heard is not None and ahead == 1 and ours.startswith("litert-lm"):
-        _heard.append(Behind(times, platform, task, metric, ours, theirs, said))
+    if _heard is not None and ahead == 1 and ours.startswith("litert-lm") and ours != theirs:
+        _heard.append(Behind(times, platform, task, metric, ours, theirs, said, pair[0][1].get("model_id", ""), *names[:1]))
 
 
 @contextlib.contextmanager
@@ -64,12 +65,15 @@ def _records(directory):
 def place(directory, behind):
     """(what is slow, its record file, [the runtime to put beside it]) of the furthest one that `profile` can run, or None. behind: as
     listening() leaves it, the furthest first."""
-    rows, newest = _why_slow("rows"), {(record.get("runtime"), record.get("task")): path for path, record in _records(directory)}
+    rows, newest = _why_slow("rows"), {}
+    for path, record in _records(directory):
+        for model in ("", (record.get("model") or {}).get("id")):
+            newest[record.get("runtime"), record.get("task"), model] = path
     for b in behind:
-        record = rows.can_run(b.platform, b.ours) and newest.get((b.ours, b.task))
+        record = rows.can_run(b.platform, b.ours) and (newest.get((b.ours, b.task, b.model)) or newest.get((b.ours, b.task, "")))
         if record:
             furthest = "furthest " if b is behind[0] else ""
-            return (f"LiteRT-LM is {furthest}behind at {DOING[b.metric]} in {b.task}: the number of {b.theirs} is {b.said} times as high.",
+            return (f"{b.name} is {furthest}behind at {DOING[b.metric]} in {b.task}: the number of {b.theirs} is {b.said} times as high.",
                     record, [b.theirs] if rows.can_run(b.platform, b.theirs) else [])
     return None
 

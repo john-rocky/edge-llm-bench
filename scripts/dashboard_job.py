@@ -1549,7 +1549,8 @@ def cells_files_wanted(cells_files, dev=None):
             if platform == "mac" and mac is None:
                 mac = mac_catalog(dev, f) if dev else {}
             known = catalog.get((runtime, model)) or (mac or {}).get((runtime, model)) or {}
-            patterns = [opts["file"], opts["file"] + "/*"] if opts.get("file") else known.get("hfFilePatterns")
+            file = measured_files.hub_name(opts.get("file"), opts.get("revision"))
+            patterns = [file, file + "/*"] if file else known.get("hfFilePatterns")
             if runtime != "mlx-swift":  # MLX uses the model id itself for Hub requests
                 model = known.get("hfRepoId", model)
             if "/" in model:

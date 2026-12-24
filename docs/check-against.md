@@ -61,7 +61,7 @@ Give one row per number, for example the median of your runs. When two rows have
 taken from them, and the report names both. Of two dates the newer counts. Without a column for the bits, they are read from
 the file's or the model's name (`Q4_K_M`, `int8`, `4bit`).
 
-A cell that says something else than such an option wins. `./bench check-against --help` lists the options. `--set` also gives one value to every row, and wins over the cells. llama-bench needs it: its files name no device, no hash and no clock limit. These two
+A cell that says something else than such an option wins. A row is left out, with the reason, when its `Runtime` cell names another version, run, context size or number of threads than its column or the option, or holds a word that the program does not know while an option fills one of these ("LiteRT-LM beta"). `./bench check-against --help` lists the options. `--set` also gives one value to every row, and wins over the cells. llama-bench needs it: its files name no device, no hash and no clock limit. These two
 commands measure what our llama.cpp rows measure (`native-benchmark-1024x256`):
 
 ```bash
@@ -123,6 +123,8 @@ In the README's small clone the report prints the command that gets a record it 
 The first line puts each row of theirs into one group: beside ours, waiting only for columns of their sheet, in need of their
 file or build, not measured here yet. Other groups are named when they occur.
 When no row can be compared, one more sentence counts the speeds that lie near theirs. It is no proof of agreement.
+
+The report ends with the answer to "Do the two sides agree?": how many compared rows do, by the rule of `agree` and `close` for each of their numbers. The other rows are listed first.
 
 | Word | Meaning |
 |---|---|

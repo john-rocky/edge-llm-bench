@@ -55,7 +55,8 @@ sys.path.insert(0, os.path.join(ROOT, "scripts"))
 import measured_files  # noqa: E402
 import switches  # noqa: E402
 from bench_common import DEVICE_DISPLAY  # noqa: E402
-from build_summary import context_tokens_of, why_no_number  # noqa: E402
+import render_leaderboard  # noqa: E402
+from build_summary import as_csv_row, context_tokens_of, device_row, why_no_number  # noqa: E402
 from dashboard_post import (LOGCAT_FORMS, SWITCH_REL, device_forms, json_values, name_forms, names_only,  # noqa: E402
                             substitute)
 from session_check import JOB, SESSION_SCHEMA, parse_time  # noqa: E402
@@ -264,8 +265,14 @@ def read_folder(folder):
             faults.append(f"SESSION.json counts {session['records']} records, the folder holds {len(records)}: a cut folder")
         faults += platform_faults(folder, session, records)
         numbers, none = rows_in(records)
-        # a run that a flag keeps out of every number has a speed and is none; a session from before 2026-12-24 counted it as one
+        # a run that a flag keeps out of every number has a speed and is none, and so is a row that a table leaves empty; a session from before
+        # 2026-12-25 counted them
         count, _ = rows_in([(rel, rec) for rel, rec in records if not why_no_number(os.path.join(folder, rel), rec)])
+        cells = collections.defaultdict(list)
+        for rel, rec in records:
+            if row := device_row(os.path.join(folder, rel), rec, {}, campaign="one"):
+                cells[row_of(rec), "__warm" in os.path.basename(rel)].append(as_csv_row(row))
+        count = [k for k in count if render_leaderboard.has_number(cells[k], render_leaderboard.on_lab_phone(cells[k][0]))]
         if not len(count) <= session["rows_with_records"] <= len(numbers):
             faults.append(f"SESSION.json counts {session['rows_with_records']} configurations with a number, the folder holds {len(numbers)}: a cut folder")
         missing = max(session["rows_planned"] - session["rows_with_records"], len(none))

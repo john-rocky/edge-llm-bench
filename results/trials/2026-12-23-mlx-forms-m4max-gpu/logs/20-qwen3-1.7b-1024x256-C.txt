@@ -1,0 +1,8 @@
+# load average before the launch: 8.88
+$ venv-mlx-0.32.5/bin/python -I -B -m mlx_lm benchmark --model hub/models--Qwen--Qwen3-1.7B-MLX-8bit/snapshots/95400cbada1bef81d2c4fb6f9d2b10aa27f1f1a0 -p 1024 -g 256 -n 3
+Running warmup..
+Timing with prompt_tokens=1024, generation_tokens=256, batch_size=1.
+Trial 1:  prompt_tps=4280.236, generation_tps=193.524, peak_memory=2.569, total_time=1.567
+Trial 2:  prompt_tps=4164.894, generation_tps=190.392, peak_memory=2.570, total_time=1.596
+Trial 3:  prompt_tps=4166.337, generation_tps=184.464, peak_memory=2.570, total_time=1.639
+Averages: prompt_tps=4203.822, generation_tps=189.460, peak_memory=2.570

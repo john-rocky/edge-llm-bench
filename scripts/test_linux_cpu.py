@@ -281,22 +281,36 @@ class LinuxTest(unittest.TestCase):
 
     @unittest.skipUnless(sys.platform == "linux", "reads /proc")
     def test_the_memory_of_an_engine_while_it_runs(self):
-        """A real process that takes 200 MB after a while: each run keeps its own reads, laid over its parts."""
-        code = "import sys, time; time.sleep(0.4); data = bytearray(b'x') * (200 << 20); print(1, flush=True); sys.stdin.readline(); print(2, flush=True); time.sleep(0.6)"
+        """A real process that takes 200 MB when it is told to: each run keeps its own reads, laid over its parts."""
+        code = ("import sys; print(0, flush=True); sys.stdin.readline(); data = bytearray(b'x') * (200 << 20); print(1, flush=True); "
+                "sys.stdin.readline(); print(2, flush=True); sys.stdin.readline()")
         engine = subprocess.Popen([sys.executable, "-c", code], stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True)
+
+        def go_on():
+            engine.stdin.write("\n")
+            engine.stdin.flush()
+
+        def read_twice():
+            """Two more reads: the second began after this call."""
+            count, end = len(memory.reads) + 2, time.monotonic() + 60
+            while len(memory.reads) < count and time.monotonic() < end:
+                time.sleep(0.01)
+        engine.stdout.readline()
         with patch.object(cpu.Memory, "EVERY", 0.05):
             memory = cpu.Memory(engine.pid)
             metrics = dict(promptTokenCount=10, promptTokensPerSecond=200, generatedTokenCount=10, decodeTokensPerSecond=100)
+            read_twice()
+            go_on()
             engine.stdout.readline()
-            time.sleep(0.4)
+            read_twice()
             first = memory.of_run(metrics)
-            engine.stdin.write("\n")
-            engine.stdin.flush()
+            go_on()
             engine.stdout.readline()
-            time.sleep(0.3)
+            read_twice()
             second = memory.of_run(metrics)
+            go_on()
             engine.wait()
-            memory.join(5)
+            memory.join(60)
         engine.stdin.close()
         engine.stdout.close()
         self.assertFalse(memory.is_alive(), "it ends with the engine")
@@ -330,8 +344,8 @@ class LinuxTest(unittest.TestCase):
         for speeds, word in (((12, 18, 24, 30), "faster"), ((30, 28, 24, 20), "slower"), ((12, 30, 12, 12), "slower"),
                              ((12, 30, 29, 30.5), None)):
             words = word and f"llama.cpp still gets {word} from run to run at writing the answer, in each of its starts"
-            self.assertEqual(cpu.unsteady([start(*speeds)] * 3), words)
-            self.assertIsNone(cpu.unsteady([start(*speeds), start(30, 30, 30, 30), start(*speeds)]))
+            self.assertEqual(cpu.unsteady([start(*speeds)] * 3, "llama.cpp"), words)
+            self.assertIsNone(cpu.unsteady([start(*speeds), start(30, 30, 30, 30), start(*speeds)], "llama.cpp"))
 
     def test_the_programs_behind_the_load(self):
         """From /proc: the time that each program got while it looked, added up by name."""
@@ -606,9 +620,10 @@ class Benchmark:
             "cache_dir": ":nocache", "speculative_decoding_config": "OFF"}])
         self.assertEqual((lines[2], lines[-1]), ("opened", "closed"))
         runs = [json.loads(line.removeprefix(cpu.RUN_MARK)) for line in lines[3:-1]]
-        self.assertEqual([run["last_decode_token_count"] for run in runs], [256] * 4)
-        began = [run["after_open_in_second"] for run in runs]
+        self.assertTrue(all(run.pop("seconds") >= 0 for run in runs))
+        began = [run.pop("after_open_in_second") for run in runs]
         self.assertTrue(0 <= began[0] < began[1] < began[2] < began[3] < 60, began)
+        self.assertEqual(runs, [{"last_decode_token_count": 256}] * 4)
 
     def test_the_short_questions_to_the_package(self):
         """litertlm_answers.py against a stand-in package: how it asks, and which answers count as cut."""

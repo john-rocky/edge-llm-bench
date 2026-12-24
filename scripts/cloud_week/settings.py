@@ -14,6 +14,7 @@ for _folder in ("scripts", "android/bench", "android/ddp", "android/scripts"):
 THIS_MAC = "this-mac"
 PHONES = ("m1q-36", "iphone16pro-18-3", "tokay-35")     # of a week whose settings name none, if this version can drive them
 # The one place of the money limit. test_week.py names the texts that have to follow a change (docs/cloud-week.md, README.md).
+# What a week costs follows from this limit and from the list of models, so without "new_models": true both are of the same commit.
 LIMITS = {"normal": 35, "release": 55}
 FILE = "cloud-week.json"        # it may be missing: every setting has its default then
 # Google's list, dollars a minute on a phone: https://cloud.google.com/products/developer-device-platform (read 2026-12-23: "April 2027")
@@ -22,7 +23,7 @@ DEFAULTS = {
     "project": "", "bucket": "", "name": "week",
     "devices": [],
     "dollars_per_week": LIMITS, "days_between_runs": 7, "dollars_per_minute": None,
-    "models": 5, "new_releases": True, "new_models": True, "engines": [], "lists": {}, "hook": "", "tell": "", "page_url": "",
+    "models": 5, "new_releases": True, "new_models": False, "engines": [], "lists": {}, "hook": "", "tell": "", "page_url": "",
     "subject": "litert-lm", "executorch": False, "gpu_memory": False, "first_look": False,
     "dollars_per_release": 5,
     "results": "cloud-week-results", THIS_MAC: {}}

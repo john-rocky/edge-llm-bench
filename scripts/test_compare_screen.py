@@ -395,7 +395,7 @@ class ScreenTest(unittest.TestCase):
     def test_a_process_that_has_ended_is_not_waited_for(self):
         """Its parent has not asked yet how it ended, so its number is still there, and no signal can end it again."""
         child = subprocess.Popen(["true"], start_new_session=True)
-        deadline = time.monotonic() + 20
+        deadline = time.monotonic() + self.LIMIT
         while compare_screen.session_members(child.pid) and time.monotonic() < deadline:
             time.sleep(0.05)
         self.assertEqual(compare_screen.session_members(child.pid), {})

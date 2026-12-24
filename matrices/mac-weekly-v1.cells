@@ -38,9 +38,9 @@ mac llama.cpp ggml-org/Qwen3.5-0.8B-GGUF/Qwen3.5-0.8B-Q8_0 short-chat runs=4 con
 
 # --- LFM3-1.7B w8 ---
 # From a Mac with 8 GB, 5.5 GB of files:
-#   litert-community/LFM3-1.7B-LiteRT/LFM3-1.7B_int8_ekv2048.litertlm revision 16aa359477b2
+#   litert-community/LFM3-1.7B-LiteRT/LFM3-1.7B_int8_ekv2048.litertlm revision 338c7bc41063
 #   LiquidAI/LFM3-1.7B-GGUF/LFM3-1.7B-Q8_0.gguf revision cd0c74c575b5
-#   LiquidAI/LFM3-1.7B-MLX-8bit revision 4d6d94c9c2c2
+#   LiquidAI/LFM3-1.7B-MLX-8bit revision a796259df26f
 mac litert-lm litert-community/LFM3-1.7B-LiteRT/LFM3-1.7B_int8_ekv2048 native-benchmark-1024x256 runs=4 context-tokens=2048
 mac llama.cpp LiquidAI/LFM3-1.7B-GGUF/LFM3-1.7B-Q8_0 native-benchmark-1024x256 runs=4 context-tokens=2048
 mac mlx-swift LiquidAI/LFM3-1.7B-MLX-8bit native-benchmark-1024x256 runs=4 context-tokens=2048
@@ -553,7 +553,6 @@ mac litert-lm litert-community/Qwen3-4B short-chat runs=4 cooldown=60 context-to
 mac llama.cpp mlboydaisuke/edge-llm-bench-files/Qwen3-4B/Qwen3-4B-Q4_0-pure.gguf short-chat runs=4 cooldown=60 context-tokens=2048
 
 # Not in this list yet:
-#   Qwen4 35B A3B: its two files for a Mac passed the answer check and are 61.6 GB, so the week on a Mac leaves it out; each of its files is too large for the phones
 #   MiniTranslator-2B: not chosen for the weekly run yet; give it a place with `week`
 #   MiniCPM5-15B-A2.5B: no LiteRT-LM file of it is in the model list; docs/model-list.md says which files `scripts/model_list.py add` takes
 #   Hy-MT3-1.8B: not chosen for the weekly run yet; give it a place with `week`

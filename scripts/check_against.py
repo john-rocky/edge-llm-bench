@@ -50,7 +50,7 @@ sys.path.insert(0, HERE)
 from bench_common import DEVICE_DISPLAY, atomic_write, get_records, launch_rows, left_out_here, left_out_records  # noqa: E402
 from build_summary import as_csv_row, device_row, iter_device_records, keyed_jsonl, mark_first_ever_launches  # noqa: E402
 from parsers import llama_bench_rate  # noqa: E402  (android/bench, on the path since build_summary)
-from render_leaderboard import (PROTOCOL_TASK_PREFIX, REGIME, REPEATS_APART_PCT, SPREAD_FLAG, agreement, arm_row,  # noqa: E402
+from render_leaderboard import (PROTOCOL_TASK_PREFIX, REGIME, REPEATS_APART_PCT, SPREAD_FLAG, agreement, arm_row, file_words,  # noqa: E402
                                 ceilings_alike, fnum, why_not_counted, place, reply_counted, sets_apart)
 import hub_history  # noqa: E402
 import measured_files  # noqa: E402
@@ -232,6 +232,11 @@ def engine_of(runtime, accelerator):
     return family, accel, " ".join(backend) or None
 
 
+# words that turn a run round: "first run discarded"
+_TURNED = re.compile(r"\b(not|no|without|w/o|except|but|after|left out|(drop|discard|excl|skip|ignor|omit|remov)\w*)\b", re.I)
+_NOT_LATER = re.compile(r"\bnot\b|\b(no|without|w/o) (a )?(warm|second|later|steady)", re.I)
+
+
 def run_of(text):
     """first-ever, first or later: which run of its process a row is. A plain number counts from 1."""
     low = str(text).strip().lower()
@@ -240,7 +245,7 @@ def run_of(text):
     first = low == "true" or bool(re.search(r"\b(first|1st|cold)\b", low))
     later = low == "false" or bool(re.search(r"\b(second|2nd|later|warm|steady)\b", low))
     # "warm, first run discarded" and "after the first" are no first run
-    left_out = re.search(r"\b(not|no|without|except|but|after|left out|(drop|discard|exclud|skip|ignor|omit)\w*)\b", low) if first else re.search(r"\bnot\b", low)
+    left_out = _TURNED.search(low) if first else _NOT_LATER.search(low)
     if re.search(r"first.?ever|after install", low) and not re.search(r"\bnot\b", low):
         return "first-ever"
     if first != later and not left_out:
@@ -855,16 +860,134 @@ def _from_link(s):
             s["model"] = repo if field == "model" else s["model"]
 
 
+def _cell(words):
+    """A word with a number in a runtime's cell: nothing of the number may be left over behind it."""
+    return re.compile(rf"(?:{words})(?![0-9a-z]|\.\d)", re.I)
+
+
+_OUR_THREADS = re.compile(r"litert-lm-cpu-threads(\d+)")  # a name that only this bench gives, for runs with 8 or 16 threads
+_BEFORE_A_VERSION = re.compile(r"(?<![a-z0-9])(?:version|ver|release|rel|tag|build)(?=[\s.:#]*v?\d)[\s.:#]*", re.I)
+# numbers that are no condition: of a chip, a driver, a system, a language, and the width of the weights, which has its own reading
+_NO_CONDITION = _cell(r"(?<![a-z0-9])(?:(?:adreno|mali|immortalis|xclipse|powervr|snapdragon|dimensity|exynos|tensor|cortex|geforce|rtx|gtx|radeon)"
+                      r"(?:\s*\(tm\))?[\s-]*[a-z]{0,2}\d{1,4}[a-z]{0,2}|(?:hexagon|htp)[\s-]*v?\d{1,2}|(?:\d\s+)?gen[\s-]*\d|\d+[\s-]?bits?|\d+da\d+w|driver[\s:v.]*\d+(?:\.\d+)*"
+                      r"|(?:android|ubuntu|debian|windows|macos|ios|ipados)[\s-]*(?:9|[12]\d)(?:\.\d+){0,2}|linux[\s-]*[3-7]\.\d+(?:\.\d+)*"
+                      r"|python[\s-]*3\.\d{1,2}|swift[\s-]*[56](?:\.\d)?|arm64(?:-v8a)?|x86(?:[_-]64)?)")
+_THREADS = _cell(r"(?<![a-z0-9])(?:-t|--threads|--num[_-]threads|--num_cpu_threads|threads?)[\s:=]*(\d+)|(?<![a-z0-9.])(\d+)[\s-]*(?:threads?|t)")
+_CONTEXT = _cell(r"(?<![a-z0-9])(?:-c|--ctx-size|n_ctx|ctx|context(?:[\s-]*(?:size|length))?)[\s:=]*(\d+)|(?<![a-z0-9.])(\d+)[\s-]*(?:ctx|context)")
+_RUN_NUMBER = _cell(r"(?<![a-z0-9])(?:run|launch|pass|iteration)[\s#:=]*(\d+)(?:\s*(?:of|/)\s*\d+)?(?!\s*(?:-|–|to|and|&|,)\s*\d)")
+_RUN_WORD = _cell(r"(?<![a-z0-9])(?:cold|warm(?:[\s-]*up|ed)?|steady|(?:first|1st|second|2nd|third|3rd)(?!\s+(?:token|\d))|later\s+(?:run|launch|pass|iteration)s?)")
+# a word turns the one beside it: "not the first run" and "first run discarded" speak of a later one, "no warm-up" of a first one
+_LEAVES_OUT = r"(?:drop|discard|excl|skip|ignor|omit|remov)\w*"
+_LEFT_OUT = rf"(?:\s+of\s+\d+)?(?:\s+(?:run|launch|pass|iteration|start)(?:e?s)?)?(?:\s+(?:is|was|were))?[\s(]+(?:left out|thrown away|not (?:counted|used|included|measured)|{_LEAVES_OUT})"
+_FIRST_RUN = r"(?:(?:first|1st|cold)\b|run[\s#:=]*1(?!\d))"
+_NOT_THE_FIRST = re.compile(rf"(?<![a-z0-9])(?:(?:not|no|without|w/o|except|but|after|minus|{_LEAVES_OUT}\.?)\s+(?:(?:the|a|measured)\s+){{0,2}}{_FIRST_RUN}|{_FIRST_RUN}{_LEFT_OUT})", re.I)
+_BUT_THE_FIRST = re.compile(rf"(?<![a-z0-9])(?:(?:not|no|without|w/o|except|before|minus|{_LEAVES_OUT}\.?)\s+(?:(?:the|a|measured)\s+){{0,2}}(?:warm|second|2nd|later|steady)\w*"
+                            rf"|(?:warm(?![\s-]*up)|second|2nd|later){_LEFT_OUT})", re.I)
+_COUNTED = _cell(r"(?<![a-z0-9.])\d+[\s-]*(?:runs|launches|passes|iterations|repetitions|repeats)")
+_INDEX = _cell(r"(?<![a-z0-9])(?:gpu|npu|device)[\s:#]*\d(?![-_+])")
+# an interface has a version of its own. No release of LiteRT-LM or llama.cpp looks like one of these; of the others some do
+_INTERFACE = _cell(r"(?<![a-z0-9])(?:opencl[\s:v-]*[1-3](?:\.\d)?|vulkan[\s:v-]*1\.[0-4](?:\.\d+)?|metal[\s:v-]*[1-4](?:\.\d)?|cuda[\s:v-]*(?:9|1[0-3])(?:\.\d+){0,2}"
+                   r"|(?:qnn|qairt)[\s:v-]*2\.\d+(?:\.\d+)*|opengl(?:[\s-]*es)?[\s:v-]*[1-4]\.\d|direct(?:x|3d)[\s-]*1[12])")
+# a release, a build, a commit, or a word that says it is none of these
+_VERSION = _cell(r"(?<![a-z0-9.])(?:v?\d+(?:\.(?:\d+|x))+(?:[-._+]?(?:(?:rc|dev|alpha|beta|post|pre)\.?\d*|[ab]\d+))?(?:-pregpu)?|b\d{4,}(?:-snapdragon)?"
+                 r"|(?=[0-9a-f]*\d)(?=[0-9a-f]*[a-f])[0-9a-f]{7,40})"
+                 r"|(?<![\w.])(?:main|master|head|trunk|nightly|patched|custom|fork|dev|alpha|beta|preview|prerelease|snapshot|canary|modified|unreleased)")
+_BUILD = _cell(r"(?<![a-z0-9.])(\d{5,6})")
+_WITH_A_DIGIT = re.compile(r"[^\s,;/()\[\]|]*\d[^\s,;/()\[\]|]*")
+_WORD_OR_SIGN = re.compile(r"[^\W\d_]+|[^\w\s.,;:/()\[\]|@-]+")
+# words that change nothing about the release, the threads, the context or the run beside them. One that is missing here costs a row, never a wrong "agree"
+_PLAIN = frozenset(_ACCELERATOR_OF) | frozenset(
+    "adreno and android api app backend bench build cli context ctx delegate directx engine elite es gen genai ios ipados java kotlin launch linux lm macos main mali "
+    "mlx on opengl package pass process python qairt qualcomm release run runs runtime sdk snapdragon start state swift thread threads ubuntu version windows with".split())
+
+
+def _runs_in(text):
+    """Which runs the words of a runtime's cell speak of: "first", "later", or both."""
+    text, turned = _NOT_THE_FIRST.subn(" ", text)
+    runs = {"later"} if turned else set()
+    text, turned = _BUT_THE_FIRST.subn(" ", text)
+    runs |= {"first"} if turned else set()
+    runs |= {run_of(n) for n in _RUN_NUMBER.findall(text)}
+    return runs | {"first" if re.match("first|1st|cold", word, re.I) else "later" for word in _RUN_WORD.findall(_RUN_NUMBER.sub(" ", text))}
+
+
+@functools.lru_cache(maxsize=None)
+def _in_the_runtime_cell(text):
+    """What "LiteRT-LM v0.20.0 CPU, 4 threads, warm" says besides the runtime: {field: its values}, {field: what may speak of it}, and the numbers and the
+    words that mean nothing here. Nothing for a runtime that is not known here: there the whole cell is its name."""
+    name, family = next((f for f in _FAMILIES if re.search(f[0], text, re.I)), (None, None))
+    if name is None:
+        return {}, {}, (), ()
+    rest = _BEFORE_A_VERSION.sub(" ", re.sub(name, " ", text, count=1, flags=re.I))
+    rest, found = _NO_CONDITION.sub(" ", rest), {}
+    for field, words in (("threads", _THREADS), ("context", _CONTEXT)):
+        found[field] = [next(filter(None, m.groups())) for m in words.finditer(rest)]
+        rest = words.sub(" ", rest)
+    found["run"], rest = sorted(_runs_in(rest)), _RUN_WORD.sub(" ", _RUN_NUMBER.sub(" ", rest))
+    counted, rest = _COUNTED.findall(rest), _INDEX.sub(" ", _COUNTED.sub(" ", rest))
+    interface, rest = _INTERFACE.findall(rest), _INTERFACE.sub(" ", rest)
+    found["version"], rest = _VERSION.findall(rest), _VERSION.sub(" ", rest)
+    if family == "llama.cpp":
+        found["version"] += [f"b{n}" for n in _BUILD.findall(rest)]
+        rest = _BUILD.sub(" ", rest)
+    rest = _BITS_IN_NAME.sub(" ", rest)
+    return ({f: tuple({v.lower().removeprefix("v"): v for v in values}.values()) for f, values in found.items() if values},
+            {"version": () if family in ("litert-lm", "llama.cpp") else tuple(interface), "run": tuple(counted)}, tuple(_WITH_A_DIGIT.findall(rest)),
+            tuple(w for w in _WORD_OR_SIGN.findall(_WITH_A_DIGIT.sub(" ", rest).lower()) if w not in _PLAIN))
+
+
+def _is_said(field, own, value, option, family):
+    """Whether what the runtime's cell names is the row's value. A column may say more than the cell; an option has to say the same."""
+    if field == "run":
+        return own == value or (own, value) == ("first", "first-ever")
+    if field != "version":
+        return str(int(own)) == str(value)
+    if option:
+        return len({re.sub(r"^[vb](?=\d)", "", str(x).strip().lower()) for x in (own, value)}) == 1
+    return _same_version(own, str(value), family) or _version(own, family) in re.split(r"[\s,;()/+-]+", _version(str(value), family))
+
+
+def _heed_the_runtime_cell(s, fixed, taken):
+    """A sheet may write the release, the threads, the context or the run behind the runtime's name. That only ever leaves a row out: when the cell names
+    something else than the row's column or than the option `taken` for it, and, with an option, when anything in the cell is not understood. It never
+    fills a field: "before v0.21.0" and "up to 4 threads" name what was not measured."""
+    cell = f"{s['runtime']} {s['accelerator'] or ''}".strip()
+    found, may_be, left, words = _in_the_runtime_cell(cell)
+    for field, own in found.items():
+        if fixed.get(field) is None and s[field] is not None and not all(_is_said(field, x, s[field], field in taken, s["family"]) for x in own):
+            named = f"a {' and a '.join(own)} run" if field == "run" else f"{WORDS[field]} {' and '.join(own)}"
+            raise CannotCompare(f"names {named} in {cell!r}, and " + (
+                f"that is not {_option(field)}{s[field]}: the option is not taken for such a row. Write the right one in a column of its own" if field in taken else
+                f"the column for it says {s[field]}: one of them is wrong"))
+    if fixed.get("version") is None and s["version"] is not None and "version" not in taken:  # "rev0.20.0", "b.13368", "b13642-1", "LiteRT-LM 20"
+        names = _squash(f"{s['model']} {s['file'] or ''}")
+        for x in left:
+            alone = re.fullmatch(r"[-+._#]?\d+", x) and (x[0] in "-+._" or len(left) == 1 and not words and not found)
+            if (alone or re.search(r"\d[._]\d", x) or s["family"] == "llama.cpp" and re.search(r"(?<!\d)\d{5,6}(?!\d)", x)) and not (
+                    re.search("[a-z]", x, re.I) and _squash(x) in names):  # "Qwen3-0.6B"
+                raise CannotCompare(f"has {x!r} in {cell!r}, which looks like a version, and the column for it says {s['version']}: take it out of that cell, or correct the column")
+    options = [f for f in ("version", "threads", "run", "context", "prompt_tokens", "output_tokens") if f in taken and s[f] is not None and fixed.get(f) is None]
+    unclear = [x for f in options for x in may_be.get(f, ())] + list(left) + [w for w in words if {*options} & {"version", "threads", "run", "context"}]
+    if options and unclear:
+        raise CannotCompare(f"has {unclear[0]!r} in {cell!r}, and this program does not know what that changes: {', '.join(_option(f).strip() for f in options)} "
+                            f"{'is' if len(options) == 1 else 'are'} not taken for such a row. Write the {' and the '.join(WORDS[f] for f in options)}{', each' if len(options) > 1 else ''} in a column of its own")
+
+
 def _key(s, m, fixed, out, said):
     words = {f: {str(k).lower(): v for k, v in w.items()} for f, w in (m.get("words") or {}).items()}
+    taken = set()  # what the options --their-… fill in
     for field in FIELDS:
         value = fixed.get(field, s.get(field))
         if field == "settings" and fixed.get(field) and s.get(field):  # what a llama-bench file says stays beside what --set adds
             value = f"{fixed[field]} {s[field]}"
         value = None if value is None or (isinstance(value, str) and _NO_NUMBER.fullmatch(value)) else value
         s[field] = words.get(field, {}).get(str(value).lower(), value) if value is not None else None
-        if s[field] is None:
+        ours = _OUR_THREADS.fullmatch(str(s["runtime"] or "").strip()) if field == "threads" and s[field] is None else None
+        if ours:
+            s[field] = ours[1]
+        elif s[field] is None:
             s[field] = said.get(field)
+            taken.add(field)
         elif field in said and str(s[field]).strip().lower() != str(said[field]).strip().lower():
             out.own_words[field] += 1
     _from_link(s)
@@ -905,6 +1028,7 @@ def _key(s, m, fixed, out, said):
         if count is None and value is not None:
             s["odd"] = {**s.get("odd", {}), field: str(s[field])}  # "1K", "a short story", "4 big cores"
         s[field] = int(count) if count is not None else None
+    _heed_the_runtime_cell(s, fixed, taken)
     s["bits"] = s["bits"] if s["bits"] not in (None, "") else bits_in_name(s["file"], s["model"])
     s["path"] = str(s["file"] or "").strip().strip("/")
     s["file"] = os.path.basename(s["path"]) or None
@@ -1020,7 +1144,7 @@ def collect(data, keys=None):
             warm = {s["source"].get("thermal_initial") for s in counted} - {"", None, "nominal"}
             if warm:
                 notes.append(f"the device was not cool at the start ({', '.join(sorted(warm))})")
-            notes += filter(None, [words([s["source"] for s in counted]) for words in (run_flags.told_words, run_flags.noted_words, run_flags.stopped_words)])
+            notes += filter(None, [words([s["source"] for s in counted]) for words in (run_flags.told_words, run_flags.noted_words, run_flags.stopped_words, file_words)])
             if any(clock_early(s["source"]) for s in counted):
                 notes.append("prompt speed left out: until 2026-12-05 the app stopped llama.cpp's prompt clock too early; its "
                              "decode is a few percent too low")
@@ -1622,7 +1746,8 @@ def compare(t, o, rows, tolerance, max_spread):
         low, high, runs, others = repeats(o, field, rows)
         width = (high - low) / b * 100
         diff = (b / a - 1) * 100
-        verdict = agreement(a, b, low, high, tolerance[name], max_spread) if pair.comparable else "not compared"
+        near = agreement(a, b, low, high, tolerance[name], max_spread)
+        verdict = near if pair.comparable else "not compared"
         same_tool = t.side.counting and o.side.counting
         notes = [n for n in (hint(name, a, b, same_tool) if verdict in ("differ", "not compared") else None,) if n]
         rest = o.rest[0].get(field, ()) if o.rest and not t.launches and not same_tool and runs > 2 else ()
@@ -1638,7 +1763,7 @@ def compare(t, o, rows, tolerance, max_spread):
             notes.append(f"their {len(theirs)} runs lie {(max(theirs) - min(theirs)) / a * 100:.0f} % apart")
         first = next((f for f in pair.differs if f not in AFTERWARDS.get(name, ())), None)
         pair.numbers.append(SimpleNamespace(name=name, theirs=a, ours=b, diff=diff, verdict=verdict, low=low, high=high,
-                                            runs=runs, others=others, notes=notes, first=first, known=None, moved=None))
+                                            runs=runs, others=others, notes=notes, first=first, known=None, moved=None, outside=near == "differ"))
     return pair
 
 
@@ -1954,18 +2079,53 @@ def closeness(pairs):
             f"In {'this row' if len(rows) == 1 else 'each of these rows'} at least one condition differs or is not known."]
 
 
+def outside(pair):
+    """Whether one number of a row lies further apart than a machine's own runs do: not within the tolerance, nor inside the spread of ours."""
+    return any(n.outside for n in pair.numbers)
+
+
+def _within(tolerance):
+    limits = sorted(set(tolerance.values()))
+    return f"{limits[0]:g} %" if len(limits) == 1 else ", ".join(f"{NUMBERS[k][0]} {v:g} %" for k, v in tolerance.items())
+
+
+def at_the_end(result):
+    """The line at the end, for the question a reader has then: a list of one line, or of none without a number on both sides. It counts rows by
+    the rule of "agree" and "close". A row that was not compared is counted apart. The table form judges nothing and has no such line."""
+    rows = [p for p in result.pairs if p.numbers]
+    compared, others = [p for p in rows if p.comparable], [p for p in rows if not p.comparable]
+    k, near = (sum(not outside(p) for p in some) for some in (compared, others))
+    limits = _within(result.tolerance)
+    within = f"within its limit of theirs ({limits})" if "," in limits else f"within {limits} of theirs"
+    if compared:
+        far = len(compared) - k
+        said = [f"Do the two sides agree? {k or 'None'} of {_n(len(compared), 'compared row')} {'do' if k > 1 else 'does'}: "
+                + (f"each number is {within}, or theirs lies inside the spread of our own repeated runs." if k else
+                   f"each has a number that is not {within}, and the spread of our own repeated runs does not explain it.")]
+        if k and far:
+            said.append("The other row is listed first above." if far == 1 else f"The other {far} rows are listed first above.")
+        if others:
+            said.append(f"Of {_n(len(others), 'row')} with a condition that differs or is not known, {near or 'none'} {'lie' if near > 1 else 'lies'} as near."
+                        + (" That is no proof of agreement." if near else ""))
+    elif others:
+        why = Counter(WORDS[f] for p in others for f in p.differs + p.out)
+        said = ["This comparison cannot tell: no row has all conditions in common.", f"What differs or is not known: {', '.join(f'{w} ({n})' for w, n in why.most_common())}."]
+        if near:
+            said.append(f"In {near} of {_n(len(others), 'row')} each number is {within}, or theirs lies inside the spread of our own repeated runs. That is no proof of agreement.")
+    else:
+        return []
+    return [" ".join(said)]
+
+
 def summary(result):
     """The lines on top: what was compared and how it ended."""
     compared = [p for p in result.pairs if p.comparable and p.numbers]
     numbers = [n for p in compared for n in p.numbers]
     count = Counter("known" if n.known else n.verdict for n in numbers)
-    limits = sorted(set(result.tolerance.values()))
-    within = f"{limits[0]:g} %" if len(limits) == 1 else ", ".join(f"{NUMBERS[k][0]} {v:g} %"
-                                                                   for k, v in result.tolerance.items())
     rows = len(result.pairs) + len(result.alone)
     lines = [f"Compared {len(compared)} of their {_n(rows, 'row')}, {_n(len(numbers), 'number')}: "
              f"{count['differ']} {'differs' if count['differ'] == 1 else 'differ'}, "
-             f"{count['known']} {'differs and is' if count['known'] == 1 else 'differ and are'} known, {count['close']} close, {count['agree']} agree (within {within})."
+             f"{count['known']} {'differs and is' if count['known'] == 1 else 'differ and are'} known, {count['close']} close, {count['agree']} agree (within {_within(result.tolerance)})."
              if compared else f"Nothing to compare: {'their one row does not have' if rows == 1 else f'none of their {rows} rows has'} all conditions in "
               "common with a row of ours."]
     if not compared:
@@ -2124,7 +2284,7 @@ def text_report(result):
     heads = {"differ": "DIFFER", "known": "DIFFER, KNOWN", "close": "CLOSE (inside the spread of our own repeated runs)",
              "agree": "AGREE", "none": "NO NUMBER IN COMMON", "not compared": "NOT COMPARED: A CONDITION DIFFERS OR IS NOT KNOWN"}
     last = None
-    for pair in sorted(result.pairs, key=lambda p: (ORDER[worst(p)], not p.differs)):
+    for pair in sorted(result.pairs, key=lambda p: (ORDER[worst(p)], not outside(p), not p.differs)):
         group = worst(pair)
         if group != last:
             out += ["", heads[group]]
@@ -2170,7 +2330,7 @@ def text_report(result):
     out += not_read(result)
     if result.known_lines:
         out += ["", "THE LIST OF KNOWN DIFFERENCES"] + [f"  {x}" for x in result.known_lines]
-    return "\n".join(out) + "\n"
+    return "\n".join(out + [x for line in at_the_end(result) for x in ("", line)]) + "\n"
 
 
 CSV_FIELDS = ("result",) + TITLE + (
@@ -2231,7 +2391,8 @@ def html_report(result):
     """One section with one table, for a page to include as it is: no script, no outside file, ASCII only."""
     def esc(x):
         return html.escape(str(x))
-    rows = sorted(csv_rows(result), key=lambda r: ORDER.get(r["result"], len(ORDER)))
+    pairs = sorted(result.pairs, key=lambda p: not outside(p))
+    rows = sorted(csv_rows(SimpleNamespace(**{**vars(result), "pairs": pairs})), key=lambda r: ORDER.get(r["result"], len(ORDER)))
     out = ['<section class="check-against">', _STYLE]
     out += [f"<p>{esc(x)}</p>" for x in [first_line(result)] + summary(result) + taken_as(result) + result.known_lines]
     out.append('<div class="scroll"><table><thead><tr>' + "".join(
@@ -2257,7 +2418,7 @@ def html_report(result):
                    f'<td class="n">{value_text(r["theirs"])}</td><td class="n">{value_text(r["ours"])}</td>'
                    f'<td class="n">{esc(percent(r["diff_pct"], limit))}</td><td>{esc(r["first_difference"])}</td>'
                    '<td class="w">' + "".join(f"<small>{esc(x)}</small>" for x in also if x) + record(r["our_record"]) + "</td></tr>")
-    out.append("</tbody></table></div></section>")
+    out.append("</tbody></table></div>" + "".join(f"<p>{esc(x)}</p>" for x in at_the_end(result)) + "</section>")
     return "\n".join(out).encode("ascii", "xmlcharrefreplace").decode("ascii") + "\n"
 
 

@@ -70,7 +70,10 @@ def beforehand(platform, files=(), *, starts=compare_starts.STARTS, program=None
                             "does not", "The report shows both speeds.")]
     mine = next((file for file in files if file["runtime"] == LITERT), None)
     others = [file for file in files if file["runtime"] != LITERT]
-    if files and platform == "mac" and mine is None:
+    named = [file for file in files if file.get("name")]     # two files of one engine are a pair too
+    if len(named) == len(files) == 2:
+        mine, others = named[0], named[1:]
+    if files and platform == "mac" and mine is None and not named:
         return [Unnamed("", "the report sets LiteRT-LM against each other engine, and it has no file with these bits")]
     if mine and (fixed := mine.get("fixed_context")) and fixed < NEEDED and platform == "linux-cpu":
         return [Unnamed("", f"LiteRT-LM's file is made for {fixed:,} tokens and the benchmark needs {NEEDED:,}")]
@@ -83,7 +86,8 @@ def beforehand(platform, files=(), *, starts=compare_starts.STARTS, program=None
             if pairs:
                 names = "" if len(pairs) == len(others) else f"LiteRT-LM and {' or '.join(NAMES[file['runtime']] for file in pairs)}"
                 found.append(Unnamed(" of ".join(filter(None, (part, names))) if part else names, why))
-        if program and mac_program.keeps_the_model(program) is False:
+        engines = {file["runtime"] for file in files}       # two files of LiteRT-LM are both loaded again, so they can be compared
+        if program and (not files or {LITERT} < engines) and mac_program.keeps_the_model(program) is False:
             found.append(Unnamed("the engines' own benchmark", "in it this version of the benchmark program loads LiteRT-LM's model "
                                  "again for every run, and the other engines keep theirs", "The long text decides it."))
     return found

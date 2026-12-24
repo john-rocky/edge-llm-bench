@@ -43,8 +43,8 @@ FORCED = "ios {0} {1} native-benchmark-1024x256 runs=2 cool-wait=30 context-toke
 
 
 class Phones(fake_cloud.Fake):
-    """An iPhone beside the Android phones. crash = {a runtime or the number of a launch: "" or "memory"}: that app ends before
-    its first run. warm = the runtimes whose runs start on a warm phone. damage = {the end of a file's name: what the platform
+    """An iPhone beside the Android phones. crash = {a runtime or the number of a launch: "", "memory" or "says why"}: that app ends
+    before its first run. warm = the runtimes whose runs start on a warm phone. damage = {the end of a file's name: what the platform
     copies back in its place, made from the record}. slower = {a version, or "next" for each start after the one before it: its part of the speed}.
     again = the numbers of the launches that do the work of the launch before them once more."""
     crash, warm, damage, slower, again = {}, (), {}, {}, ()
@@ -61,39 +61,42 @@ class Phones(fake_cloud.Fake):
         documents = {(f["bundleId"], f["destinationPath"]): data(f["sourceFile"]) for f in push["fileConfigs"]}
         assert {p["devicePath"] for p in pull["paths"]} == {"/Documents/results", "/Documents/out"}
         base = f"automation/sessions/{key}/{job['displayName']}/execution-000"
-        log, bundles = ["Dec 23 kernel: iPhone SERIAL-OF-THE-PHONE starts"], set()
+        log, bundles, there = ["Dec 23 kernel: iPhone SERIAL-OF-THE-PHONE starts"], set(), {}
         with zipfile.ZipFile(io.BytesIO(data(job["action"]["iosXcTest"]["testsZip"]))) as z:
             manifest = plistlib.loads(z.read(next(n for n in z.namelist() if n.endswith(".xctestrun"))))
             for n, target in enumerate(manifest["TestConfigurations"][0]["TestTargets"]):
                 app = target["TestHostPath"].replace("__TESTROOT__/", "")
                 z.getinfo(f"{app}/_CodeSignature/CodeResources")        # an app without a signature is refused
-                bundles.add(bundle := plistlib.loads(z.read(f"{app}/Info.plist"))["CFBundleIdentifier"])
+                there = self.install({i.filename[len(app) + 1:]: i for i in z.infolist() if i.filename.startswith(f"{app}/")}, z, there)
+                bundles.add(plistlib.loads(there["Info.plist"][2])["CFBundleIdentifier"])
                 assert len(bundles) == 1, "another bundle id is another folder on the phone"
-                program, given = z.read(f"{app}/BenchmarkAppDDP"), target["TestingEnvironmentVariables"]
-                name = re.search(rb"\0(yardstick_[a-z0-9]+\.json)\0", program).group(1).decode()
                 if n not in self.again:
-                    words = json.loads(given.get("YARDSTICK_DDP_ARGS") or documents[bundle, f"/Documents/{name}"])
-                self.launch(words, re.search(rb"engine=(\S+?)\0", program).group(1).decode(), documents, f"{base}/artifacts", n,
-                            given.get("YARDSTICK_DDP_LAUNCH"), log)
+                    given = target["TestingEnvironmentVariables"]
+                self.launch(json.loads(given["YARDSTICK_DDP_ARGS"]), json.loads(there["engine-pins.json"][2])["version"], documents,
+                            f"{base}/artifacts", n, given["YARDSTICK_DDP_LAUNCH"], log)
         self.objects[f"{base}/system.log"] = "\n".join(log).encode()
         self.objects[f"{base}/BenchmarkAppDDP-2026-12-23.ips"] = b'{"crashReporterKey": "SERIAL-OF-THE-PHONE"}'
+
+    @staticmethod
+    def install(files, z, there):
+        """The app over the one that is there, {name: (size, date, bytes)}: a file of the same size and date is left as it is."""
+        return {name: there[name] if there.get(name, ())[:2] == (i.file_size, i.date_time) else (i.file_size, i.date_time, z.read(i))
+                for name, i in files.items()}
 
     def launch(self, words, version, documents, out, n, name, log):
         """One start of a published app: a record per run, in the app's own form."""
         said = dict(zip(words, words[1:]))
         runtime, model, task = said["--runtime"], said["--model-id"], said["--task"]
         assert any(path.startswith(f"/Documents/models/{runtime}/") for _, path in documents), "no model file on the phone"
-        done = {f"{name}.yardstick.done": "0", f"{name}.console.txt": "YARDSTICK_NOTE made up",
-                f"{name}.thermal_gate.txt": "waited_s=90\nstate=nominal\ntimed_out=0\n"} if name else {}
+        done = {f"{name}.console.txt": "YARDSTICK_NOTE made up", f"{name}.thermal_gate.txt": "waited_s=90\nstate=nominal\ntimed_out=0\n"}
         crash = self.crash.get(n, self.crash.get(runtime))
         if crash is not None:
             if crash == "memory":
                 log.append("Dec 23 kernel: memorystatus: BenchmarkAppDDP [77] exceeded mem limit: ActiveHard 3376 MB (fatal)")
-            elif name:
+            elif crash == "says why":
                 done = {f"{name}.yardstick.done": "8", f"{name}.console.txt": "x\nYARDSTICK_FATAL model_file_missing path=Documents/a"}
-            else:
-                done = {}
         else:
+            done[f"{name}.yardstick.done"] = "0"
             label = runtime + ("-cpu" if said.get("--litert-backend") == "cpu" else "")
             day, part = time.strftime("%Y-%m-%d", time.gmtime(1798000000 + self.ahead)), self.slower.get("next", 1) ** n * self.slower.get(version, 1)
             for run in range(int(said["--runs"])):
@@ -131,7 +134,7 @@ class IphoneTest(unittest.TestCase):
 
     def bundle(self, version, **more):
         return make_bundle(self.apps, f"bundle-{version}", {
-            "litert": f"engine={version}", "llamacpp": "engine=b12986", "mlx": "engine=0.33.0"}, **more)
+            "litert": version, "llamacpp": "b12986", "mlx": "0.33.0"}, **more)
 
     def publish(self, bundles):
         (self.fake.folder / "index.json").write_text(json.dumps(index_of(bundles)))
@@ -222,11 +225,12 @@ class IphoneTest(unittest.TestCase):
 
     def test_a_row_that_ran_twice_in_the_place_of_the_next_one(self):
         """The row that did not run says why, and the other one has the runs of its own launch and no more. A second launch whose
-        first record is lost is one too."""
+        first record is lost is one too. Two launches of one app after each other are all right by themselves."""
         there_and_back = [TEXT.format(*one) for one in QWEN.items()] + [FORCED.format(*one) for one in reversed(QWEN.items())]
         self.write(there_and_back)
+        self.assertIn("run 0001: complete", self.week())
         self.fake.again = (3,)
-        for week, damage in enumerate(({}, {"short-chat_3-0.json": lambda record: b"{"})):
+        for week, damage in enumerate(({}, {"short-chat_3-0.json": lambda record: b"{"}), 1):
             with self.subTest(damage=damage):
                 self.fake.damage, self.fake.ahead = damage, week * 7 * 86400
                 text = self.week(code=1)
@@ -271,9 +275,8 @@ class IphoneTest(unittest.TestCase):
         self.week()
         self.assertEqual(len(self.fake.paid), 1, "a job that ran is not paid twice")
 
-    def test_a_newer_app_says_itself_what_went_wrong(self):
-        self.publish({"v0.21.0": self.bundle("v0.21.0", text=b"\0yardstick_args.json\0YARDSTICK_DDP_ARGS\0")})
-        self.fake.crash = {"mlx-swift": ""}
+    def test_an_app_says_itself_what_went_wrong(self):
+        self.fake.crash = {"mlx-swift": "says why"}
         self.week(code=1)
         doc, records = self.results()
         self.assertEqual({r["reason"] for r in doc["rows_without_number"]}, {"model_file_missing path=Documents/a"})
@@ -614,6 +617,12 @@ class IphoneTest(unittest.TestCase):
         self.addCleanup(os.environ.pop, "BENCH_RELEASES_DOWNLOAD")
         (self.folder / "ios-v0.21.0").symlink_to(self.apps)
         self.assertIn(f"the index says {'0' * 64}: not used", self.week(code=4))
+        self.assertEqual(self.fake.paid, [])
+
+    def test_an_app_of_the_old_way_costs_nothing(self):
+        """It takes its words from a file: two launches could be mixed up."""
+        self.publish({"v0.21.0": self.bundle("v0.21.0", text=b"\0yardstick_args.json\0")})
+        self.assertIn("its litert-lm app takes no words from the test manifest, so two launches could be mixed up: not used", self.week(code=4))
         self.assertEqual(self.fake.paid, [])
 
     def test_a_start_that_is_cut_off_is_taken_up(self):

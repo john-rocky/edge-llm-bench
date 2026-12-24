@@ -2,7 +2,7 @@
 """One page and one short text from a results folder: the newest numbers, their history, and what changed.
 
   ./bench page   [--results DIR] [--out FILE] [--include FILE] [--subject NAME]
-  ./bench digest [--results DIR] [--out DIR] [--link URL] [--next WHEN] [--subject NAME] [--print]
+  ./bench digest [--results DIR] [--out DIR] [--link URL] [--changes FILE] [--next WHEN] [--subject NAME] [--print]
                  [--run FOLDER ... [--baseline engine:VERSION|campaign:PART [--version VERSION] [--cells FILE]]]
 
 DIR is a results folder (default: this checkout's results/); only DIR/raw is read. Python 3.9 or newer, no network.
@@ -15,17 +15,24 @@ digest  writes DIR/page/digest.txt (at most five lines for a chat, one line when
         that a second night confirms, under "back" what an earlier run said and this one does not show any more. "recovered" is
         there where a number fell again: the day on which the fall before this one was over. "cell" is the row of the list that made
         the newer number.
+        Under a change that is called slower stands the command that searches for the release, library or commit behind it
+        (docs/engine-bisect-guide.md), and at the end of the output too. --changes: how it names changes.json, for a reader who has it elsewhere.
 --subject NAME, a runtime (for example litert-lm): both are told from its side, how it stands against the others and what
         changed for it. Without it they take no side: which runtime is the fastest, and what changed for each.
 --run FOLDER, a folder of DIR/raw: the text is about this run (default: about every folder of the last week); repeat it for more.
+        It says what the run said when it was made, however many came after it: the text and the changes that ./bench cloud-week left in
+        the folder. Where there are none, or with --link, --next or another --subject, they are made from the records up to this run.
 --baseline, with --run and --subject: the older version to compare with. ./bench regress gives both after it has measured. Below the
         text stand then the rows in which the new version failed (exit code 1) and the time to the first token of each row, on
         which no rule decides. --version: the version that the run was made for; without a record of it the exit code is 1 too.
         --cells: the list that was measured, so that a row without any record is seen. What was measured later is left out.
+A command that takes longer says every few seconds, on standard error, how far it is. The runs of ./bench compare are in neither:
+they have a report of their own, ./bench compare --report FOLDER.
 For this checkout's own results/ the files go to .dashboard/history/, which git ignores: generated pages
 are not committed here.
 
-Exit code: 0 = written (digest: no change is certain), 10 = digest found a changed number, 2 = the folder cannot be read.
+Exit code: 0 = written (digest: no change is certain), 10 = digest found a changed number, 2 = the folder cannot be read,
+or holds only what ./bench compare wrote.
 With --baseline, 10 also stands for a fall that an earlier run told already and this one shows again, and 1 = the new version gave no
 number in a row, had runs that ended with an error, or failed the text check.
 Standard output never carries a speed, so both commands may run where the log is public. digest --print shows the text
@@ -35,7 +42,10 @@ import argparse
 import datetime
 import json
 import os
+import shlex
 import sys
+import threading
+import time
 import traceback
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -43,6 +53,32 @@ sys.path.insert(0, HERE)
 sys.path.insert(0, os.path.dirname(HERE))
 
 CHANGED, FAILED = 10, 1
+
+
+class Progress:
+    """Says on standard error every few seconds how far a command is, so that a long one never looks stuck. A short one says nothing."""
+    FIRST, NEXT = 2, 5     # seconds
+
+    def __init__(self):
+        self.words, self.began, self.out, self.over = "begun", time.monotonic(), sys.stderr, threading.Event()
+        self.thread = threading.Thread(target=self._tell, daemon=True)
+
+    def __enter__(self):
+        self.thread.start()
+        return self.say
+
+    def __exit__(self, *_):
+        self.over.set()
+        self.thread.join()
+
+    def say(self, words):
+        self.words = words
+
+    def _tell(self):
+        wait = self.FIRST
+        while not self.over.wait(wait):
+            print(f"bench: {self.words} ({time.monotonic() - self.began:.0f} s)", file=self.out, flush=True)
+            wait = self.NEXT
 
 
 def main(argv=None):
@@ -54,6 +90,8 @@ def main(argv=None):
     text = sub.add_parser("digest", help="at most five lines for a chat, and changes.json")
     text.add_argument("--out", metavar="DIR", help="default: DIR/page")
     text.add_argument("--link", default="", metavar="URL", help="the address of the page, put into the text")
+    text.add_argument("--changes", default="", metavar="FILE", help="how the text names changes.json in a command, a path or a gs:// address "
+                                                                    "(default: the file that this writes)")
     text.add_argument("--run", metavar="FOLDER", action="append", default=[], help="tell of this folder of DIR/raw, not of every one of the last "
                                                                                  "week; repeat it for more folders")
     text.add_argument("--baseline", metavar="SELECTOR", help="with --run and --subject: the older version, engine:<version> or campaign:<part of a "
@@ -80,6 +118,9 @@ def main(argv=None):
                     "For a results folder of your own, add --results <folder>")
     if not os.path.isdir(results):
         return stop(f"there is no folder {results}")
+    if compared := records.only_comparisons(results):
+        return stop(own_report(compared, results, args.command)
+                    + (f". This clone leaves out the stored records: {GET_ALL_RECORDS}" if mine and left_out_records(records.ROOT) else ""))
     if not os.path.isdir(os.path.join(results, "raw")):
         return stop(f"{results} has no raw/ folder. Give the folder that holds raw/, the one a bench run writes")
     if mine and left_out_records(records.ROOT):
@@ -90,7 +131,8 @@ def main(argv=None):
         return stop(f"--subject {args.subject}: give one of {', '.join(name for _, name in names.RUNTIMES)}")
     target = os.path.join(records.ROOT, ".dashboard", "history") if mine else os.path.join(results, "page")
     if args.command == "page":
-        return write_page(args, news.compute(records.read(results), subject, args.next or ""), target, atomic_write)
+        with Progress() as say:
+            return write_page(args, compute(results, subject, args, say), target, atomic_write, say)
     away = [name for name in args.run if not os.path.isdir(os.path.join(results, "raw", name))]
     if away and (not args.cells or away == args.run):       # with the list, a device that left nothing is told by its rows
         return stop(f"--run {away[0]}: {results}/raw has no folder of that name")
@@ -98,18 +140,61 @@ def main(argv=None):
         return stop("--baseline needs --run and --subject")
     if args.baseline:
         try:
-            return against_older(args, results, subject, target, atomic_write)
+            with Progress() as say:
+                return against_older(args, results, subject, target, atomic_write, say)
         except Exception:  # noqa: BLE001 - its traceback would end with 1, which says that the new version failed
             traceback.print_exc()
             return stop("the comparison itself broke, and says nothing about the new version")
-    return write_digest(args, news.compute(records.read(results), subject, args.next or "", set(args.run)), target, atomic_write)
+    said = None if args.link or args.next else as_it_said(results, args.run, subject)
+    with Progress() as say:
+        return write_digest(args, compute(results, said[1]["subject"] if said else subject, args, say, set(args.run)), target, atomic_write, said)
 
 
-def against_older(args, results, subject, target, atomic_write):
+def as_it_said(results, run, subject):
+    """(the short text, the changes) as a weekly run left them in each of the folders `run` when it had measured them. None where a folder
+    has none, where they are of different runs, or where they were told from another side than `subject`."""
+    kept = set()
+    try:
+        for name in run:
+            with open(os.path.join(results, "raw", name, "digest.txt"), encoding="utf-8") as text, \
+                    open(os.path.join(results, "raw", name, "changes.json"), encoding="utf-8") as found:
+                kept.add((text.read(), found.read()))
+        (text, found), = kept
+        found = json.loads(found)
+        fits = (found["schema"] == "bench-changes.v1" and set(run) <= set(found["sittings"]) and subject in (None, found["subject"])
+                and text.endswith("\n"))      # else a full disk cut it
+    except (OSError, ValueError, TypeError, LookupError):
+        return None
+    return (text, found) if fits else None
+
+
+def compute(results, subject, args, say, run=()):
+    import news
+    import records
+    folder = records.read(results, say)
+    if run:
+        news.up_to(folder, run)
+    say(f"read {len(folder.rows):,} runs, now each version against the ones before")
+    return news.compute(folder, subject, args.next or "", run)
+
+
+def own_report(folders, results, command):
+    """Where the runs of ./bench compare are told, for somebody who gave their folder to a command that takes none of them."""
+    from build_summary import iter_device_records
+    from words import listing, plural
+    count = sum(1 for _ in iter_device_records(raw_dirs=folders))
+    if not count:
+        return f"{results} is from ./bench compare and holds no record. ./bench {command} takes only the runs of a list"
+    where = [results] if len(folders) == 1 else folders
+    return (f"{results} holds {plural(count, 'record')} of ./bench compare. What they say: "
+            f"{listing(f'`./bench compare --report {shlex.quote(folder)}`' for folder in where)}. ./bench {command} takes only the runs of a list")
+
+
+def against_older(args, results, subject, target, atomic_write, say):
     """The digest of one run against the version that --baseline names, with the records as they stood then."""
     import news
     import records
-    folder = records.read(results)
+    folder = records.read(results, say)
     args.older, why = news.older_version(folder, set(args.run), subject, args.baseline)
     if why:
         return stop(why)
@@ -130,7 +215,7 @@ def stop(reason):
     return 2
 
 
-def write_page(args, data, target, atomic_write):
+def write_page(args, data, target, atomic_write, say):
     from page import render
     extra = ""
     if args.include:
@@ -141,25 +226,34 @@ def write_page(args, data, target, atomic_write):
             return stop(f"--include {args.include} cannot be read ({error.__class__.__name__})")
     out = os.path.abspath(args.out) if args.out else os.path.join(target, "index.html")
     os.makedirs(os.path.dirname(out), exist_ok=True)
+    say("writing the page")
     write(out, render(data, extra), atomic_write)
     print(f"wrote {out} ({summary(data)})")
     return 0
 
 
-def write_digest(args, data, target, atomic_write):
+def write_digest(args, data, target, atomic_write, said=None):
+    """said: the text and the changes that are there already (as_it_said); None = they are made from `data`."""
     import digest
+    from engine_bisect_lib.digest_falls import typed
     out = os.path.abspath(args.out) if args.out else target
     os.makedirs(out, exist_ok=True)
-    text, found = digest.text(data, args.link), digest.changes(data)
+    at = args.changes or typed(os.path.join(out, "changes.json"))
+    text, found = said or (digest.text(data, args.link, at), digest.changes(data))
     if args.baseline:
         below, more = digest.against(data, args.older, args.version)
         text, found = text + below, {**found, **more}
     for name, content in (("digest.txt", text), ("changes.json", json.dumps(found, indent=1, ensure_ascii=False) + "\n")):
         write(os.path.join(out, name), content, atomic_write)
     count = len(found["cells"])
-    print(f"{count or 'no'} changed cell{'' if count == 1 else 's'}; wrote {out}/digest.txt and changes.json ({summary(data)})")
+    print(f"{count or 'no'} changed cell{'' if count == 1 else 's'}; wrote {out}/digest.txt and changes.json "
+          f"({summary(data)}{'; in the words that this run left' if said else ''})")
+    # words that a run left keep the command they had; an older run's have none
+    step = next((line for line in text.splitlines() if "./bench bisect " in line), "") if said else digest.step_line(data, at, still=True)
+    if step and not os.environ.get("CI") and not (args.show and step in text):
+        print(step)
     if args.show:
-        print("not shown: this log may be public" if os.environ.get("CI") else "\n" + text + digest.next_steps(data), end="" if not os.environ.get("CI") else "\n")
+        print("not shown: this log may be public" if os.environ.get("CI") else "\n" + text + digest.next_steps(data, at if step or not said else ""), end="" if not os.environ.get("CI") else "\n")
     return FAILED if found.get("failed") else CHANGED if found["changed"] else 0
 
 
@@ -173,6 +267,7 @@ def write(path, content, atomic_write):
 
 
 def summary(data):
+    from records import is_comparison
     from words import plural
     folder = data["folder"]
     parts = [plural(len(folder.rows), "run"), plural(len({line["device"] for line in data["lines"]}), "device")]
@@ -180,6 +275,8 @@ def summary(data):
         parts.append(f"{plural(len(folder.unusable), 'file')} without a usable number left out")
     if folder.broken:
         parts.append(f"{plural(len(folder.broken), 'unreadable file')} left out")
+    if compared := sum(is_comparison(os.path.join(folder.raw, name)) for name in os.listdir(folder.raw)):
+        parts.append(f"{plural(compared, 'folder')} of ./bench compare left out: see ./bench compare --report")
     return ", ".join(parts)
 
 
