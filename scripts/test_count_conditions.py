@@ -1,0 +1,124 @@
+#!/usr/bin/env python3
+"""Tests of count_conditions.py, with made-up rows.
+
+  python3 scripts/test_count_conditions.py"""
+import contextlib
+import csv
+import io
+import os
+import pathlib
+import sys
+import tempfile
+import unittest
+from unittest import mock
+
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
+import build_summary  # noqa: E402
+import count_conditions as count  # noqa: E402
+import render_leaderboard as board  # noqa: E402
+from test_same_state import FOUR, LONG, SHORT, row  # noqa: E402
+
+CHAT, TEXT = "every chat task", "every long task"
+
+
+def sets(*speeds, arm="litert-lm", task=LONG, plat="mac", first=0, **extra):
+    """One set of runs a speed, on days that follow each other: a first pass and three later ones; on a phone two launches with their first pass."""
+    phone = plat == "android"
+    return [row(plat, arm, task, phone or i == 0, speed, campaign=f"results/raw/2026-12-{first + n + 1:02d}-fixture-{plat}", timestamp=f"2026-12-{first + n + 1:02d}T01:0{i}:00Z",
+                **{**FOUR, "harness_stamp": "cli+litert-cap-engine", **extra}) for n, speed in enumerate(speeds) for i in range(2 if phone else 4)]
+
+
+def of(rows, out=frozenset()):
+    return count.table(count.pairs(count.numbers(rows, out)))
+
+
+class Conditions(unittest.TestCase):
+    def times(self, rows, task=LONG, metric="decode_tps", place="GPU", device="FIXTURE-MAC", **more):
+        line = of(rows, **more).get((device, place, task, metric))
+        return line and (float(line["times"]), line["pairs"], line["rows"])
+
+    def test_the_largest_change_of_one_row(self):
+        self.assertEqual(self.times(sets(20, 21, 22, 30)), (1.5, 6, 1))
+        self.assertIsNone(self.times(sets(20, 21, 30)), "three pairs are too few")
+        self.assertEqual(self.times(sets(20, 21, 30) + sets(40, 42, 44, arm="mlx-swift")), (1.5, 6, 2))
+        self.assertIsNone(self.times(sets(20, 21) + sets(30, 31, engine_version="v2") + sets(40, 41, arm="mlx-swift")), "another release is another row")
+
+    def test_a_task_with_few_pairs_has_the_line_of_its_kind(self):
+        rows = sets(20, 21, 22, 30) + sets(50, 100, task="long-context-2048-gen256") + sets(10, 40, task=SHORT)
+        self.assertEqual((self.times(rows), self.times(rows, TEXT), self.times(rows, "long-context-2048-gen256"), self.times(rows, CHAT)), ((1.5, 6, 1), (2.0, 7, 2), None, None))
+
+    def test_no_pair(self):
+        for one, other in (({"context_tokens": "2048"}, {"context_tokens": "4096"}), ({"model_sha256": "a" * 64}, {"model_sha256": "b" * 64})):
+            self.assertIsNone(self.times(sets(20, 21, **one) + sets(40, 41, first=2, **other)))
+        self.assertEqual(self.times(sets(20, 21, context_tokens="") + sets(40, 41, first=2))[:2], (2.05, 6), "a length that is not on record may be the same")
+
+    def test_sets_that_take_no_part(self):
+        rows = sets(20, 21, 22, 23, 80)
+        self.assertEqual(self.times(rows)[0], 4.0)
+        for out in ({("2026-12-05-fixture-mac", "litert-lm", "all")}, {("2026-12-05-fixture-mac", "*", "all")}):
+            self.assertEqual(self.times(rows, out=out), (1.15, 6, 1))
+        self.assertEqual(self.times(rows, out={("2026-12-05-fixture-mac", "mlx-swift", "all")})[0], 4.0)
+        with mock.patch.object(board, "_disturbed_runs", lambda path: {("2026-12-05-fixture-mac", "GPU"): "why"}):
+            self.assertEqual(self.times(rows)[0], 1.15)
+        for moved, want in (("yes", 1.15), ("", 4.0)):      # from before a repair, which moved the number or not
+            with mock.patch.object(board, "_repairs", lambda path: [{"name": "cap", "moved": moved}]), mock.patch.object(board, "before_repair", lambda r: "cap" if "12-05" in r["campaign"] else ""):
+                self.assertEqual(self.times(rows)[0], want)
+        self.assertEqual(self.times(sets(20, 21, 22, 23) + sets(80, first=4, text_check="FAIL:loop"))[0], 1.15)
+
+    def test_a_collapsed_reply_on_an_android_cpu(self):
+        on_phone = {"place": "CPU", "device": "FIXTURE-ANDROID", "task": SHORT}
+        self.assertEqual(self.times(sets(20, 21, 22, 23, 3, arm="llama.cpp", plat="android", task=SHORT), **on_phone)[:2], (1.15, 6))
+        self.assertEqual(self.times(sets(20, 21, 22, 23, 9, arm="llama.cpp", plat="android", task=SHORT), **on_phone)[:2], (2.5556, 10), "slower by half is a change of the phone")
+        self.assertEqual(self.times(sets(20, 21, 22, 23, 3, arm="litert-lm-cpu", plat="android", task=SHORT), **on_phone)[:2], (7.6667, 10), "only llama.cpp's collapse is known")
+
+    def test_what_was_not_alike_stands_with_its_rows(self):
+        rows = [r for arm in ("litert-lm", "mlx-swift") for r in sets(20, 21, 22, arm=arm) + sets(24, first=3, arm=arm, prompt_version="2")] + sets(20, 21, arm="core-ai", gen_tokens="256")
+        line = of(rows)["FIXTURE-MAC", "GPU", LONG, "decode_tps"]
+        self.assertIn("not the same wording of the text (6 pairs, 2 rows)", line["conditions"])
+        with tempfile.TemporaryDirectory() as tmp:
+            path = os.path.join(tmp, "t.tsv")
+            with open(path, "w", encoding="utf-8", newline="") as file:
+                writer = csv.DictWriter(file, count.FIELDS, delimiter="\t", lineterminator="\n")
+                writer.writeheader()
+                writer.writerow(dict(line, conditions=line["conditions"] + " | seen in one row (9 pairs, 1 rows)"))
+            self.assertEqual(board._conditions(path)["FIXTURE-MAC", "GPU", LONG, "decode_tps"], (1.2, frozenset({"not the same wording of the text"})))
+
+    def test_a_collapsed_reply_is_written_for_the_order_function(self):
+        rows = sets(20, 2, arm="llama.cpp", plat="android", task=SHORT) + sets(1, arm="llama.cpp", plat="android", first=4) + sets(20, 3, arm="litert-lm-cpu", plat="android", task=SHORT) + sets(20, 3)
+        with tempfile.TemporaryDirectory() as tmp:
+            summary, table = (os.path.join(tmp, name) for name in ("device-runs.csv", "t.tsv"))
+            with open(summary, "w", encoding="utf-8", newline="") as file:
+                writer = csv.DictWriter(file, build_summary.DEVICE_FIELDS)
+                writer.writeheader()
+                writer.writerows(rows)
+            with contextlib.redirect_stdout(io.StringIO()):
+                self.assertEqual([count.main(["--summary", summary, "--table", table, *how]) for how in (["--check"], ["--write"], ["--check"])], [1, 3, 0])
+            fell = board._lines_of(os.path.join(tmp, "collapsed-replies.tsv"), "campaign", "runtime", "task", "lowest", "best")
+            self.assertEqual(fell, {("2026-12-02-fixture-android", "llama.cpp", SHORT, "2", "20"), ("2026-12-05-fixture-android", "llama.cpp", LONG, "1", "20")})     # beside the best of any task
+
+    def test_the_gate(self):
+        """A new record that widens a line by more than a tenth: --check fails and names it, --write writes it and says to look."""
+        with tempfile.TemporaryDirectory() as tmp:
+            summary, table = (os.path.join(tmp, name) for name in ("device-runs.csv", "t.tsv"))
+
+            def run(*how, last):
+                with open(summary, "w", encoding="utf-8", newline="") as file:
+                    writer = csv.DictWriter(file, build_summary.DEVICE_FIELDS)
+                    writer.writeheader()
+                    writer.writerows(sets(20, 21, 22, last))
+                out = io.StringIO()
+                with contextlib.redirect_stdout(out):
+                    code = count.main(["--summary", summary, "--table", table, *how])
+                return code, "LOOK" in out.getvalue(), float(count.stored(table).get(("FIXTURE-MAC", "GPU", LONG, "decode_tps"), {"times": 0})["times"])
+            self.assertEqual(run("--check", last=24), (1, True, 0))         # no line yet
+            self.assertEqual(run("--write", last=24), (3, True, 1.2))
+            self.assertEqual(run("--check", last=26), (0, False, 1.2))      # by less than a tenth
+            self.assertEqual(run("--check", last=27), (1, True, 1.2))
+            self.assertEqual(run(last=27), (0, True, 1.2))                  # shown only
+            self.assertEqual(run("--write", last=26), (0, False, 1.3))
+            self.assertEqual(run("--write", last=40), (3, True, 2.0))
+            self.assertEqual(run("--write", last=23), (0, False, 1.15))     # narrower again
+
+
+if __name__ == "__main__":
+    unittest.main()

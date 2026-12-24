@@ -1,0 +1,4 @@
+campaign	runtime	model_id	task	said
+2026-12-23-dashboard-v1-winpc-night-windows	llama.cpp	unsloth/Qwen3-0.6B-GGUF	native-benchmark-1024x256	1 reply launch ran beside other programs and was made again; the number counts the later one. Counted together the reply would be 67.4 (-13.0 %). One of the three counted launches was as slow (56.9).
+2026-12-23-dashboard-v1-winpc-night-windows	llama.cpp	unsloth/gemma-4-E4B-it-GGUF	native-benchmark-1024x256	1 prompt launch ran beside other programs and was made again; the number counts the later one. Counted together the prompt would be 305.8 (-8.1 %). The later one was as slow (278.7 against 277.1).
+2026-12-23-dashboard-v1-winpc-night-windows	llama.cpp-cuda	unsloth/Qwen3-4B-GGUF	native-benchmark-1024x256	2 reply launches ran beside other programs and were made again; the number counts the later one. Counted together the reply would be 134.4 (+2.2 %). LiteRT-LM's side of this pair has no launch of this kind that would count.

@@ -6,15 +6,57 @@ for querying, regression tracking, and leaderboard export — regenerate any
 time with `python3 scripts/build_summary.py`.
 
 - `quality.csv` — 0 GSM8K report rows (all historical schema variants normalized)
-- `device-runs.csv` — 19950 per-run device records (speed / memory / energy cells)
-- `coverage.md` — which runtime is measured on which device, made from `device-runs.csv`
+- `device-runs.csv` — 20780 per-run device records (speed / memory / energy cells)
+- `own-past.json` — for 1160 cells, which of a runtime's own runs may be compared with each other, and why the others may not
 - `history.csv` — 32 regression verdicts flattened from `results/regression-reports/*/verdicts.json`
+
+## Which runtime is measured on which device
+
+The table is made from `device-runs.csv`. A cell says on which processors of the
+device a runtime was measured and, for each of them, how many models have a stored run that counts
+([which runs count](../../methodology/fairness-rules.md)): "GPU 24" = 24 models on the GPU. Several files of one model count once, and a
+phone of a device lab is in the same line as our own phone of that name. On a lab phone a run on the CPU counts even where the phone held
+the limit of its clock more than 15 % below the maximum; the rules say when such a run of our own phones counts. A build without a
+release number, a nightly build for example, counts only where no release ran the same file in the same test. The runs are text tasks:
+a short chat, long inputs and the engines' own speed tests. "–": no such run is stored, which does not mean that the runtime cannot run
+there. A device without a line has no stored run that counts. "Newest run" is the day of the newest run that counts. The columns
+`model_id` and `model_file` of `device-runs.csv` name the models and their files.
+
+| Device | LiteRT-LM | llama.cpp | MLX (Swift package) | MLX (Python package) | ExecuTorch | ONNX Runtime | Core AI | Newest run |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| Galaxy S25 Ultra | CPU 5, GPU 4 | – | – | – | – | – | – | 2026-10-28 |
+| Galaxy S26 | CPU 23, GPU 26, NPU 1 | CPU 12, GPU 12, NPU 5 | – | – | CPU 3 | CPU 3 | – | 2026-12-23 |
+| Pixel 8a | CPU 16, GPU 17 | CPU 11 | – | – | CPU 3 | CPU 2 | – | 2026-12-23 |
+| Pixel 9 | CPU 4, GPU 5 | – | – | – | – | – | – | 2026-10-23 |
+| Pixel 11 Pro | CPU 16, GPU 17 | CPU 7 | – | – | – | – | – | 2026-12-23 |
+| iPhone 16 Pro | CPU 2, GPU 2 | – | – | – | – | – | – | 2026-10-16 |
+| iPhone 17 Pro | GPU 27 | GPU 6 | GPU 5 | – | – | – | GPU 3, NPU 3 | 2026-12-10 |
+| iPhone 18 Pro | CPU 4, GPU 7 | CPU 7, GPU 11 | GPU 7 | – | CPU 3 | CPU 3 | GPU 3, NPU 4 | 2026-12-23 |
+| Mac Studio (M4 Max) | CPU 6, GPU 23, NPU 1 | GPU 13 | GPU 15 | GPU 6 | CPU 3, GPU 3 | CPU 3, GPU 3 | GPU 3, NPU 5 | 2026-12-23 |
+| Stealth 16 AI+ B3WI (Core Ultra 9 386H / RTX 5080 Laptop) | CPU 5, GPU 5, integrated GPU 5, NPU 1 | CPU 5, GPU 5 | – | – | – | – | – | 2026-12-23 |
+
+### Other tasks
+
+Runs of these tasks are stored too. The page of a task says how it is measured.
+
+| Task | Runtime | Devices |
+| --- | --- | --- |
+| [A long chat](../../methodology/endurance.md), `endurance-chat-*` | LiteRT-LM | Galaxy S26: GPU; Pixel 8a: GPU; iPhone 17 Pro: GPU; Mac Studio (M4 Max): GPU |
+| [Speech recognition](../../docs/asr-rtf-v1.md), `asr-rtf-*` | LiteRT-LM | Galaxy S26: CPU, GPU; iPhone 18 Pro: CPU, GPU; Mac Studio (M4 Max): CPU, GPU |
+| [A question about an image](../../docs/vl-response-v1.md), `vl-*` | LiteRT-LM | Galaxy S26: CPU, GPU; Mac Studio (M4 Max): CPU, GPU |
+| [Speech output](../../docs/tts-rtf-v1.md), `tts-rtf-*` | LiteRT | Galaxy S26: CPU; Mac Studio (M4 Max): CPU |
+
+## What the files hold
 
 Engine version is absent from pre-v1 rows (see the gap audit). Builds from
 2026-08-13 onward stamp `engineVersion`/`engineArtifact` into every device row
 (`stamp_engine_pins.sh` -> bundled engine-pins.json -> BenchmarkResult),
 surfaced here as `engine_version`/`engine_artifact`; new writers must emit
 `schema/result.v1.json`.
+
+`security_patch` (Android) and `os_build` (the last two columns, 2026-12-24) say with `os_version` which system the
+device ran, empty where nobody wrote it down (`scripts/device_system.py`). Two rows from before and after an update of a
+device's system say nothing about a runtime: `same_way.same_system` answers it with `yes`, `no` or `not recorded`.
 
 Peak memory (the two columns after `os_version` in `device-runs.csv`, 2026-10-06):
 `mem_footprint_peak_mb` = `memoryPeakDuringDecodeMB`, the phys_footprint
@@ -23,7 +65,10 @@ excluded); `mem_resident_peak_mb` = `memoryPeakResidentMB`, the resident
 high-water as each writer records it (Android `run_cell.py`: the largest VmHWM
 read of the launch). Android `run_cell.py` reads VmHWM on every launch only
 from 2026-10-06; its earlier rows carry a peak only from the
-`BENCH_STRICT_SMOKE=1` sittings. Definitions and windows:
+`BENCH_STRICT_SMOKE=1` sittings. `mem_resident_median_mb` of an Android row is the
+middle of the reads between the end of the model's load and the last token, taken
+from the run's stored log (2026-12-23; the record's `memoryMedianResidentMB` has the
+load and the exit inside, and stays). Definitions and windows:
 `methodology/memory.md` "Peak memory".
 
 `engine_version` is the engine the row ran on; `engine_stamped` (after it, 2026-10-19) the record's own
@@ -109,23 +154,42 @@ often), so nobody can check it.
 
 `bench_pass` / `prefill_tps_mean` / `decode_tps_mean` (after `run_flags`, 2026-12-23) are filled on
 llama-bench rows only (Android and Windows `llama.cpp*`, `native-benchmark-<P>x<D>`): which repetition
-`prefill_tps` and `decode_tps` are (`prefill 1 of 5; decode 2 of 5`), and the means of the repetitions,
+`prefill_tps` and `decode_tps` are (`prefill 1 of 5; decode 2 of 5` on a phone, `prefill middle of 1 to 3 of 5; decode middle of
+2 to 4 of 5` on a computer, `only 1 of 2` there where a launch made too few), and the means of the repetitions,
 which the two columns held until then. The repetitions come from the record or, on a record of before
 2026-12-23, from its log; where the log has none, the mean stays and `bench_pass` says so
 (`decode mean, no log`); a decode launch of one repetition reads `decode first of 1`, and neither pools with
 counted runs (`render_leaderboard.arm_row`). `after 5 prompt passes` marks the records whose two tests
-shared one launch (`methodology/fairness-rules.md` same-pass-rule).
+shared one launch (`methodology/fairness-rules.md` same-pass-rule). `decode_tps_before` (2026-12-23) is the reply
+speed of the repetition right before the one that counts: a device that slowed down in between shows there
+(`render_leaderboard.arm_row`, `slowed`). `prefill_tps_counted` and `decode_tps_counted` (2026-12-24) are the three
+repetitions whose middle one the speed of a computer's row is, in order. A launch still gives one number. Where the record
+has the passes (`conditions.launchPasses`), each is a row and the two are empty.
 
 `model_sha256` (after `decode_tps_mean`, 2026-12-23) is the sha256 of the model file where the record has one: the
 Android runner writes it, the Mac's for some engines. Files replaced under the same name are told apart by it.
-`model_disk_mb` (2026-12-23) is the size of the model file in megabytes where the record has it (`model.onDiskSizeMB`), often
+`model_disk_mb` (2026-12-23) is the size of the model file in megabytes where the record has it (`model.onDiskSizeMB` or `model.bytes`), often
 rounded. An order reads it for a file that `models/artifact-bytes.json` does not name: one of 12 GB or more heats the machine.
 
 `counted_pass` and `launch_pass` (2026-12-23) are filled on a text launch that does its task several times: the
 launch's last pass, and the pass of this row. The first pass is the cold number. Of four or five passes the launch's
 number is the middle one of passes 2 to 4, for the prompt speed, the reply speed and the first token each; every other
 pass is in no number. A cell of launches of fewer passes reads the first one (`bench_common.launch_rows`,
-`methodology/fairness-rules.md` cold-warm-split).
+`methodology/fairness-rules.md` cold-warm-split). On a phone a launch makes two, and `counted_pass` names the second,
+which is the number. `start_to_first_word_ms`, on the first pass of a phone's launch: the wall clock from the start of
+the engine's program to the first word, loading inside. A `native-benchmark-*` launch on Windows is one
+record from 2026-12-23 on and has a row for each of its passes all the same (`conditions.launchPasses`).
+
+`run_settings` (before `source_record`, 2026-12-23) is what the bench set for the engine, as far as the record says it:
+`program=llama-bench; threads=4; ubatch=512`. An option that is not there ran at the engine's own default. `picked=4-8/f0`:
+LiteRT-LM bound itself to these cores, under this mask of ours (it does on Google's chips). `gpu library` says how the GPU
+library of an Android build came in: `prebuilt-dynamic` = Google's own file, loaded at run time, `static-source` = compiled in, as
+the source of v0.19.0 does it. **Two rows of one runtime
+say something about the runtime only where they were measured in the same way**: the same `harness_stamp`, `prompt_version`,
+`run_settings`, `cpu_mask` and `context_tokens`, the same pass of a launch (`pass_state`, `counted_pass`, `cold_run`), and the same file
+of the release (`b13368` and `b13368-snapdragon` are two files of one llama.cpp release). Else the bench changed something
+between them, not the runtime (`scripts/same_way.py`, which every comparison here over time or versions asks).
+`own-past.json` holds its answer for every two runs of a cell; `same_way.may_compare` reads it.
 
 `pass_state` (before `source_record`, 2026-12-23) is the record's `conditions.passState`: what the engine
 had done in its process before the pass (`first pass`, `after a start-up run`, `after a full pass`,
@@ -160,16 +224,39 @@ minus their measured overlaps with the first two); `mem_external_*` =
 `mem_overlap_at_total_peak_mb` = the overlaps subtracted at the total's peak
 (`memoryAtTotalPeak.overlapMB`). Definitions: `methodology/memory.md` "Three places and a total".
 
-`first_step_ms`, `first_step_warm_ms`, `first_step_max_ms` (after `model_sha256`, 2026-12-23), LiteRT-LM
+`model_bytes` (after `model_sha256`, 2026-12-23) is the size of the model file on the device's disk, where the record has
+it: what tells two contents of a replaced file apart on Windows, whose records hold no sha256. A record without a size gets
+the one that `models/artifact-bytes.json` lists under "sizes" for the same sha256.
+
+`mem_peak_since_start_mb` (after `model_bytes`, 2026-12-23) is the most memory the run's process held since it started,
+the loading of the model included, in MiB; empty where the record does not hold it (methodology/memory.md, "The
+highest value since the start").
+
+`mem_way`, `mem_state` (after `mem_peak_since_start_mb`, 2026-12-24): `middle` = the memory of the row is its steady value, the
+middle of the reads between the end of the load and the last token; empty = no such reads, so its peak. `mem_state`: did a
+launch of LiteRT-LM on a phone's GPU find its compiled GPU programs? `cache`, `compiled`, `partly`; empty = not in the log, or no
+question of the runtime. Two numbers that differ in one of the two are not compared (methodology/memory.md).
+
+`first_step_ms`, `first_step_warm_ms`, `first_step_max_ms` (after `mem_state`, 2026-12-23), LiteRT-LM
 rows only: the time from the end of the prompt's clock to the first output token. `first_step_ms`: this run's,
 measured. `first_step_warm_ms`: after a warm-up, from the second pass of the same process. Both from the stored
 logs of Android and Windows runs, v0.21.0 and later. `first_step_max_ms`: at most, on the Mac and iPhone, up to
-the first streamed text. `ttft_ms` of a row whose number the engine wrote is no such time: it adds one mean
-decode step to the prompt. No record is changed. `methodology/measurement.md` "TTFT".
+the first streamed text. No record is changed. `methodology/measurement.md` "TTFT".
 A llama.cpp row of `./bench compare` on Linux or Windows has in `first_step_max_ms` how much longer its request took than the
 engine's own times for the prompt and the reply.
 `ttft_left_out`: why `ttft_ms` and `first_step_max_ms` are empty although the record holds a number: it is 0, or the first
 text came far later than the first token (LiteRT-LM text tasks on the Mac and iPhone).
+`ttft_how`: `timed` = a clock stopped at the first token (or at the first text), `estimate` = nobody timed it.
+LiteRT-LM's records hold a sum of the engine there, the prompt's time and one mean decode step. Where the first step
+of the run is on record, `ttft_ms` is the prompt's time and that step; else it stays the engine's sum, an estimate, and
+`ttft_least_ms` and `ttft_most_ms` say how far it can be off (no `ttft_most_ms`: not known). `ttft_engine_ms`: the
+engine's sum on both kinds of row. Compare two versions of LiteRT-LM by that column: older ones have no first step on record.
+`reply_tps`: the steps after the first output token over the time of those steps, one rule for every runtime
+(`methodology/measurement.md` "Decode tok/s"). `decode_tps` stays what the record holds. `reply_least_tps` and
+`reply_most_tps` stand where LiteRT-LM's first step, which its reply clock holds, is not known to the millisecond.
+`first_step_in_reply_ms`: the part of the first step that is sure to lie inside that clock.
+`ttft_before_ms` (Android): from the handing over of the question to the start of the engine's own clock. `ttft_ms` holds it,
+`ttft_engine_ms` does not.
 
 `launch_index` (before `source_record`, 2026-12-23) is the place of the run's launch in its job or campaign, from 1,
 where the record has it (`conditions.launchIndex`). It says which of two releases ran first on a phone.
@@ -187,8 +274,11 @@ Stored numbers known to read wrong until they are measured again:
 - Too high: the memory of LiteRT-LM v0.21.0's GPU runs on the Mac Studio, rows of 2026-12-20 to 12-22. Our Mac runner deletes the GPU weight cache after every launch, so every launch builds it again, which takes more memory; speed is not touched. With the cache kept the same files need: LFM3 1.7B (mixed_int4_gpu_ekv2048) short chat 715 to 718 MB, not 990, 1K text 774 to 792, not 1,048; Qwen3.5 0.8B (mixed48_h1024) short chat 569 to 576, not 721, 1K text 642 to 651, not 786; Qwen3 0.6B (dynamic_wi4b32_afp32) short chat 582 to 618, not 676. The total (`mem_total_median_mb`) is off by more: 3,712 MB for the short chat of LFM3 1.7B, 2,147 to 2,150 with the cache kept. The other LiteRT-LM GPU rows of this Mac since 2026-12-19, 15:00 UTC, built the cache too. Of the older rows some did and some did not, so compare the memory of two rows only when both did or neither (methodology/memory.md).
 
 `beside_cores` (before `source_record`, 2026-12-23), Windows, Mac and Linux rows: how many cores other programs kept busy
-beside the launch. Windows: the larger of one second before it and one second after it. Mac and Linux: just before it (Mac:
-the programs at 20 % of a core or more). Empty: not on record, which is not zero.
+beside the launch, and `beside_read` what says it. `counted passes`: on average while the counted passes ran
+(`devices/beside-counted.tsv`, a log of a Mac with one line a second; for seconds that it misses the larger of its average
+and the look before the start). `before the start`: one look just before the launch
+(Mac and Linux). `before and after` (Windows): the larger of one second before it and one second after it. On a Mac only
+programs at 20 % of a core or more are counted. Empty: not on record, which is not zero.
 
 `prompt_tokens_from`, `gen_tokens_from` (before `source_record`, 2026-12-23): where `prompt_tokens` and `gen_tokens` come
 from; empty = the record itself. Filled on llama.cpp's text runs on Android and Windows, whose records have no lengths.

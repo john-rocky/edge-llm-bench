@@ -1,0 +1,5 @@
+# The tasks the gap runs measure (scripts/gap_fill.py), one a line: a task, a tab, its first night (- = every night), a tab, why the others
+# wait. The open cells of every other task wait and are named with that reason; one of a task here waits for its first night.
+# With no task line in this file the gap runs take every task.
+task	from	reason
+native-benchmark-1024x256	-	the text rows get a new form and are measured once in it

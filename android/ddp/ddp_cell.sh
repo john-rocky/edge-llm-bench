@@ -130,12 +130,15 @@ TIMEOUT_PREFIX="timeout -k 5 $TIMEOUT "
 OUT_FILE="$DIR/run_out.txt"
 CPUFREQ=/sys/devices/system/cpu/cpufreq
 CPU_HEAD='for p in '"$CPUFREQ"'/policy*; do h=; r=; read h <$p/cpuinfo_max_freq; read r <$p/related_cpus; echo "CPUPOLICY ${p##*/} ${h:--} $r"; done; '
-CPU_TICK='c=CPUMAX; for f in '"$CPUFREQ"'/policy*/scaling_max_freq; do m=; read m <$f; c="$c ${m:--}"; done; [ "$c" = "$pc" ] || echo "$c"; pc=$c; '
+CPU_TICK='c=CPUMAX; for f in '"$CPUFREQ"'/policy*/scaling_max_freq; do m=; read m <$f; c="$c ${m:--}"; done; [ "$c" = "$pc" ] || { echo "$c"; echo "CPUTIME $EPOCHREALTIME"; }; pc=$c; '
 RSS_COMMAND="grep -E 'VmRSS|VmHWM|Cpus_allowed_list'"
+LLAMA_HEAD='bk=; pk=; '
+LLAMA_TICK='[ -n "$bk" ] && [ "$bk" = "$pk" ] || { pk=$bk; bk=; for l in $(grep -o '"'/[^ ]*libggml-cpu[^ ]*'"' /proc/$epid/maps 2>/dev/null); do case " $bk" in *" $l "*) ;; *) bk="$bk$l ";; esac; done; [ -z "$bk" ] || [ "$bk" = "$pk" ] || echo "CPUPART $bk"; }; '
 # run_cell.start_dir: the flat folder, but a llama.cpp side build's own
 start_dir() {
   case "${1%% *}" in
-    "LD_LIBRARY_PATH=$DIR"/engines/*-snapdragon/lib) S=${1%% *}; S=${S#*=}; echo "${S%/lib}/bin" ;;
+    "LD_LIBRARY_PATH=$DIR"/engines/*-snapdragon/lib|"LD_LIBRARY_PATH=$DIR"/engines/*-snapdragon/lib:*)
+      S=${1%% *}; S=${S#*=}; S=${S%%:*}; echo "${S%/lib}/bin" ;;
     "LD_LIBRARY_PATH=$DIR"/engines/*/lib) S=${1%% *}; echo "${S#*=}" ;;
     *) echo "$DIR" ;;
   esac
@@ -145,10 +148,14 @@ GPU_TICK='[ -n "$gk" ] || { gv=0; gs=0; gi=0; ge=; gk=gpuservice; [ -e /sys/clas
 # the launch of row $ROW: command, env, binary, stderr file
 build_shell() {
   case "$GPU_ROWS" in *",$ROW,"*) MEM_TICK=$GPU_TICK ;; *) MEM_TICK= ;; esac
+  case "$3" in
+    llama-*) PART_HEAD=$LLAMA_HEAD; PART_TICK=$LLAMA_TICK ;;
+    *) PART_HEAD=""; PART_TICK="" ;;
+  esac
   if [ -z "$4" ]; then
-    printf '%s' "cd $(start_dir "$2") && $2 $TASKSET_PREFIX$TIMEOUT_PREFIX$1 >$OUT_FILE 2>&1 </dev/null & pid=\$!; $CPU_HEAD${CPU_TICK}sleep 1; epid=\$(pgrep -n -f $3); [ -z \"\$epid\" ] && epid=\$pid; sk=; while kill -0 \$pid 2>/dev/null; do $RSS_COMMAND /proc/\$epid/status 2>/dev/null; ${CPU_TICK}${MEM_TICK}sleep 0.5; done; wait \$pid; ec=\$?; echo ===ENGINE_OUTPUT===; cat $OUT_FILE; echo EXIT_CODE=\$ec"
+    printf '%s' "cd $(start_dir "$2") && $2 $TASKSET_PREFIX$TIMEOUT_PREFIX$1 >$OUT_FILE 2>&1 </dev/null & pid=\$!; $CPU_HEAD${CPU_TICK}sleep 1; epid=\$(pgrep -n -f $3); [ -z \"\$epid\" ] && epid=\$pid; sk=; ${PART_HEAD}while kill -0 \$pid 2>/dev/null; do ${PART_TICK}$RSS_COMMAND /proc/\$epid/status 2>/dev/null; ${CPU_TICK}${MEM_TICK}sleep 0.5; done; wait \$pid; ec=\$?; echo ===ENGINE_OUTPUT===; cat $OUT_FILE; echo EXIT_CODE=\$ec"
   else
-    printf '%s' "cd $(start_dir "$2") && $2 $TASKSET_PREFIX$TIMEOUT_PREFIX$1 >$OUT_FILE 2>$4 </dev/null & pid=\$!; $CPU_HEAD${CPU_TICK}sleep 1; epid=\$(pgrep -n -f $3); [ -z \"\$epid\" ] && epid=\$pid; sk=; while kill -0 \$pid 2>/dev/null; do $RSS_COMMAND /proc/\$epid/status 2>/dev/null; ${CPU_TICK}${MEM_TICK}sleep 0.5; done; wait \$pid; ec=\$?; echo ===ENGINE_OUTPUT===; cat $OUT_FILE; echo EXIT_CODE=\$ec; echo ===ENGINE_STDERR===; cat $4 2>/dev/null; rm -f $4"
+    printf '%s' "cd $(start_dir "$2") && $2 $TASKSET_PREFIX$TIMEOUT_PREFIX$1 >$OUT_FILE 2>$4 </dev/null & pid=\$!; $CPU_HEAD${CPU_TICK}sleep 1; epid=\$(pgrep -n -f $3); [ -z \"\$epid\" ] && epid=\$pid; sk=; ${PART_HEAD}while kill -0 \$pid 2>/dev/null; do ${PART_TICK}$RSS_COMMAND /proc/\$epid/status 2>/dev/null; ${CPU_TICK}${MEM_TICK}sleep 0.5; done; wait \$pid; ec=\$?; echo ===ENGINE_OUTPUT===; cat $OUT_FILE; echo EXIT_CODE=\$ec; echo ===ENGINE_STDERR===; cat $4 2>/dev/null; rm -f $4"
   fi
 }
 SHELL_STR=$(build_shell "$CMD" "$ENV" "$BINNAME" "$ERR_FILE")
@@ -264,7 +271,7 @@ PROV="$OUTPUT_DIR/provenance.txt"
   done
   echo "sha256:"
   # every engine file record.witness reads: the flat build, a side build's in either layout (above), ExecuTorch's
-  sha256sum "$DIR"/litert_lm_main "$DIR"/litert_lm_advanced_main "$DIR"/llama-cli "$DIR"/llama-bench "$DIR"/*.so "$DIR"/engines/*/bin/* "$DIR"/engines/*/lib/*.so "$DIR"/engines/*/litert_lm_main "$DIR"/engines/*/litert_lm_advanced_main "$DIR"/engines/*/*.so "$DIR"/executorch-*/* "$DIR"/models/* "$DIR"/models/*/* "$DIR"/prompts/* ${TURNS:+"$TURNS"} 2>&1
+  sha256sum "$DIR"/litert_lm_main "$DIR"/litert_lm_advanced_main "$DIR"/llama-cli "$DIR"/llama-bench "$DIR"/llama-server "$DIR"/llama_two_pass.sh "$DIR"/*.so "$DIR"/engines/*/bin/* "$DIR"/engines/*/lib/*.so "$DIR"/engines/*/litert_lm_main "$DIR"/engines/*/litert_lm_advanced_main "$DIR"/engines/*/*.so "$DIR"/executorch-*/* "$DIR"/models/* "$DIR"/models/*/* "$DIR"/prompts/* ${TURNS:+"$TURNS"} 2>&1
 } > "$PROV"
 [ -n "$TURNS" ] && cp "$TURNS" "$OUTPUT_DIR/turns.sh"
 say "provenance written"

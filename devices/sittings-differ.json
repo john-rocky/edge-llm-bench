@@ -1,40 +1,628 @@
 {
- "_doc": "The largest difference between two sittings of one and the same row, in % of the smaller number: what a gap between two numbers of different sittings has to exceed (methodology/fairness-rules.md same-state-rule). Counted on 2026-12-23 over the runs since 2026-10-01 in results/summary/device-runs.csv, twice and separately. Compared are the medians of two runs or more, in every pair of sittings with the same device, engine, engine version and build, system version, model file (its sha256 or revision), context length, wording and token count of the prompt, and harness. Runs that ended badly, failed the text check, ran past their token limit or built a cache are left out, and so are the first passes of a Mac and an iPhone, phones of a lab, and the CPUs of phones, which are never compared across sittings. state: first = the first pass of a process, counted = a later one. pairs = how many pairs of sittings, the fewest of the row's metrics. The time to the first token of LiteRT-LM on Android and Windows is stored in steps of 10 ms; the value is the larger of the stored and the calculated one. A device, place, task, state or metric that is not here has fewer than five pairs, or was not counted (the time to the first token on the 1,024-token text): no order between sittings. Read by scripts/render_leaderboard.py.",
+ "_doc": "How far one and the same row was from itself in two sets of runs, in % of the smaller number: what a gap between two numbers of different sets of runs has to exceed (methodology/fairness-rules.md same-state-rule). Counted by scripts/count_sittings_differ.py over the runs since 2026-10-01 in results/summary/device-runs.csv; its help says what makes a pair. A pair's two sides are both from after every repair of this benchmark (devices/repairs.tsv) and from one state of the device's system (methodology/device-systems.tsv). The value is the largest difference, and from 100 pairs on the one that 99 of 100 pairs stay under, with every program weighing the same; `largest` holds the largest beside it. `wide` = the largest with the runs from before a repair in it: it counts where one side of an order is such a run, but never for a repair that changed the number itself (`moved` in devices/repairs.tsv). state: first = the first pass of a process, counted = a later one. pairs = the fewest of the row's metrics. task_ms = the time of the whole task, from both speeds, with one length for all sets of runs of a program. A device, place, task, state or metric that is not here has fewer than 5 pairs: no order between two sets of runs. Read by scripts/render_leaderboard.py.",
  "rows": [
-  {"device": "SM-S942Q", "place": "GPU", "task": "long-context-1024-gen256", "state": "counted", "decode_tps": 44.1, "prefill_tps": 57.7, "pairs": 79},
-  {"device": "SM-S942Q", "place": "GPU", "task": "long-context-1024-gen256", "state": "first", "decode_tps": 13.6, "prefill_tps": 15, "pairs": 79},
-  {"device": "SM-S942Q", "place": "GPU", "task": "native-benchmark-1024x256", "state": "first", "decode_tps": 13.8, "prefill_tps": 3.1, "pairs": 25},
-  {"device": "SM-S942Q", "place": "GPU", "task": "short-chat", "state": "first", "decode_tps": 30.1, "ttft_ms": 2.7, "pairs": 68},
-  {"device": "SM-S942Q", "place": "NPU", "task": "short-chat", "state": "first", "decode_tps": 28.7, "pairs": 60},
-  {"device": "Mac16,9", "place": "CPU", "task": "long-context-1024-gen256", "state": "counted", "decode_tps": 13, "prefill_tps": 19.5, "pairs": 87},
-  {"device": "Mac16,9", "place": "CPU", "task": "short-chat", "state": "counted", "decode_tps": 9.4, "ttft_ms": 13.2, "pairs": 187},
-  {"device": "Mac16,9", "place": "GPU", "task": "long-context-1024-gen256", "state": "counted", "decode_tps": 4.8, "prefill_tps": 10.3, "pairs": 276},
-  {"device": "Mac16,9", "place": "GPU", "task": "native-benchmark-1024x256", "state": "counted", "decode_tps": 4.9, "prefill_tps": 3.2, "pairs": 39},
-  {"device": "Mac16,9", "place": "GPU", "task": "native-benchmark-15360x256", "state": "counted", "decode_tps": 3, "prefill_tps": 0.3, "pairs": 6},
-  {"device": "Mac16,9", "place": "GPU", "task": "native-benchmark-3072x256", "state": "counted", "decode_tps": 3.5, "prefill_tps": 0.4, "pairs": 6},
-  {"device": "Mac16,9", "place": "GPU", "task": "native-benchmark-31744x256", "state": "counted", "decode_tps": 0.7, "prefill_tps": 0.2, "pairs": 6},
-  {"device": "Mac16,9", "place": "GPU", "task": "native-benchmark-7168x256", "state": "counted", "decode_tps": 2.6, "prefill_tps": 0.2, "pairs": 6},
-  {"device": "Mac16,9", "place": "GPU", "task": "short-chat", "state": "counted", "decode_tps": 40.4, "ttft_ms": 166.7, "pairs": 15291},
-  {"device": "Mac16,9", "place": "NPU", "task": "long-context-1024-gen256", "state": "counted", "decode_tps": 1.8, "prefill_tps": 1.5, "pairs": 5},
-  {"device": "Mac16,9", "place": "NPU", "task": "native-benchmark-1024x256", "state": "counted", "decode_tps": 1.2, "prefill_tps": 3.4, "pairs": 14},
-  {"device": "Pixel 11 Pro", "place": "GPU", "task": "long-context-1024-gen256", "state": "counted", "decode_tps": 10.2, "prefill_tps": 6.2, "pairs": 73},
-  {"device": "Pixel 11 Pro", "place": "GPU", "task": "long-context-1024-gen256", "state": "first", "decode_tps": 6.5, "prefill_tps": 13.5, "pairs": 73},
-  {"device": "Pixel 11 Pro", "place": "GPU", "task": "short-chat", "state": "first", "decode_tps": 2.7, "ttft_ms": 1.5, "pairs": 10},
-  {"device": "Pixel 8a", "place": "GPU", "task": "long-context-1024-gen256", "state": "counted", "decode_tps": 9.9, "prefill_tps": 2.1, "pairs": 36},
-  {"device": "Pixel 8a", "place": "GPU", "task": "long-context-1024-gen256", "state": "first", "decode_tps": 11.5, "prefill_tps": 2.3, "pairs": 36},
-  {"device": "Pixel 8a", "place": "GPU", "task": "short-chat", "state": "first", "decode_tps": 1.2, "ttft_ms": 3.7, "pairs": 10},
-  {"device": "Stealth 16 AI+ B3WI (Core Ultra 9 386H / RTX 5080 Laptop)", "place": "CPU", "task": "short-chat", "state": "counted", "decode_tps": 169.3, "ttft_ms": 211.8, "pairs": 189},
-  {"device": "Stealth 16 AI+ B3WI (Core Ultra 9 386H / RTX 5080 Laptop)", "place": "CPU", "task": "short-chat", "state": "first", "decode_tps": 131, "ttft_ms": 190.2, "pairs": 189},
-  {"device": "Stealth 16 AI+ B3WI (Core Ultra 9 386H / RTX 5080 Laptop)", "place": "GPU", "task": "short-chat", "state": "counted", "decode_tps": 138.8, "ttft_ms": 50, "pairs": 466},
-  {"device": "Stealth 16 AI+ B3WI (Core Ultra 9 386H / RTX 5080 Laptop)", "place": "GPU", "task": "short-chat", "state": "first", "decode_tps": 128.7, "ttft_ms": 225.4, "pairs": 466},
-  {"device": "Stealth 16 AI+ B3WI (Core Ultra 9 386H / RTX 5080 Laptop)", "place": "integrated GPU", "task": "short-chat", "state": "counted", "decode_tps": 10.8, "ttft_ms": 12.7, "pairs": 98},
-  {"device": "Stealth 16 AI+ B3WI (Core Ultra 9 386H / RTX 5080 Laptop)", "place": "integrated GPU", "task": "short-chat", "state": "first", "decode_tps": 44.9, "ttft_ms": 415.8, "pairs": 98},
-  {"device": "Stealth 16 AI+ B3WI (Core Ultra 9 386H / RTX 5080 Laptop)", "place": "NPU", "task": "short-chat", "state": "counted", "decode_tps": 2.3, "ttft_ms": 7.3, "pairs": 156},
-  {"device": "Stealth 16 AI+ B3WI (Core Ultra 9 386H / RTX 5080 Laptop)", "place": "NPU", "task": "short-chat", "state": "first", "decode_tps": 2, "ttft_ms": 14.3, "pairs": 156},
-  {"device": "iPhone18,1", "place": "GPU", "task": "native-benchmark-1024x256", "state": "counted", "decode_tps": 21.2, "prefill_tps": 8.2, "pairs": 6},
-  {"device": "iPhone18,1", "place": "GPU", "task": "short-chat", "state": "counted", "decode_tps": 16.9, "ttft_ms": 43.4, "pairs": 1094},
-  {"device": "iPhone19,2", "place": "GPU", "task": "long-context-1024-gen256", "state": "counted", "decode_tps": 25.1, "prefill_tps": 56.4, "pairs": 49},
-  {"device": "iPhone19,2", "place": "GPU", "task": "native-benchmark-1024x256", "state": "counted", "decode_tps": 0.7, "prefill_tps": 1.2, "pairs": 18},
-  {"device": "iPhone19,2", "place": "GPU", "task": "short-chat", "state": "counted", "decode_tps": 16.7, "ttft_ms": 56.1, "pairs": 1567}
+  {
+   "device": "Mac16,9",
+   "place": "CPU",
+   "task": "long-context-1024-gen256",
+   "state": "counted",
+   "pairs": 63,
+   "programs": 11,
+   "counted": "2026-12-24",
+   "largest": {
+    "decode_tps": 12.9,
+    "prefill_tps": 13.3,
+    "task_ms": 8.5,
+    "ttft_ms": 13.3
+   },
+   "wide": {
+    "decode_tps": 13.0,
+    "prefill_tps": 19.5,
+    "task_ms": 12.1,
+    "ttft_ms": 19.5
+   },
+   "decode_tps": 12.9,
+   "prefill_tps": 13.3,
+   "task_ms": 8.5,
+   "ttft_ms": 13.3
+  },
+  {
+   "device": "Mac16,9",
+   "place": "CPU",
+   "task": "short-chat",
+   "state": "counted",
+   "pairs": 70,
+   "programs": 13,
+   "counted": "2026-12-24",
+   "largest": {
+    "decode_tps": 9.4,
+    "task_ms": 9.2,
+    "ttft_ms": 13.2
+   },
+   "wide": {
+    "decode_tps": 9.4,
+    "task_ms": 9.2,
+    "ttft_ms": 13.2
+   },
+   "decode_tps": 9.4,
+   "task_ms": 9.2,
+   "ttft_ms": 13.2
+  },
+  {
+   "device": "Mac16,9",
+   "place": "GPU",
+   "task": "long-context-1024-gen256",
+   "state": "counted",
+   "pairs": 222,
+   "programs": 68,
+   "counted": "2026-12-24",
+   "largest": {
+    "decode_tps": 4.8,
+    "prefill_tps": 10.3,
+    "task_ms": 4.3,
+    "ttft_ms": 11.6
+   },
+   "wide": {
+    "decode_tps": 4.8,
+    "prefill_tps": 10.3,
+    "task_ms": 4.3,
+    "ttft_ms": 16.2
+   },
+   "decode_tps": 3.8,
+   "prefill_tps": 8.7,
+   "task_ms": 3.1,
+   "ttft_ms": 11.2
+  },
+  {
+   "device": "Mac16,9",
+   "place": "GPU",
+   "task": "native-benchmark-1024x256",
+   "state": "counted",
+   "pairs": 40,
+   "programs": 30,
+   "counted": "2026-12-24",
+   "largest": {
+    "decode_tps": 4.9,
+    "prefill_tps": 3.2,
+    "task_ms": 4.5,
+    "ttft_ms": 3.1
+   },
+   "wide": {
+    "decode_tps": 4.9,
+    "prefill_tps": 3.2,
+    "task_ms": 4.5,
+    "ttft_ms": 3.1
+   },
+   "decode_tps": 4.9,
+   "prefill_tps": 3.2,
+   "task_ms": 4.5,
+   "ttft_ms": 3.1
+  },
+  {
+   "device": "Mac16,9",
+   "place": "GPU",
+   "task": "native-benchmark-15360x256",
+   "state": "counted",
+   "pairs": 6,
+   "programs": 6,
+   "counted": "2026-12-24",
+   "largest": {
+    "decode_tps": 3.0,
+    "prefill_tps": 0.3,
+    "task_ms": 1.2,
+    "ttft_ms": 0.3
+   },
+   "wide": {
+    "decode_tps": 3.0,
+    "prefill_tps": 0.3,
+    "task_ms": 1.2,
+    "ttft_ms": 0.3
+   },
+   "decode_tps": 3.0,
+   "prefill_tps": 0.3,
+   "task_ms": 1.2,
+   "ttft_ms": 0.3
+  },
+  {
+   "device": "Mac16,9",
+   "place": "GPU",
+   "task": "native-benchmark-3072x256",
+   "state": "counted",
+   "pairs": 6,
+   "programs": 6,
+   "counted": "2026-12-24",
+   "largest": {
+    "decode_tps": 3.5,
+    "prefill_tps": 0.4,
+    "task_ms": 2.8,
+    "ttft_ms": 0.4
+   },
+   "wide": {
+    "decode_tps": 3.5,
+    "prefill_tps": 0.4,
+    "task_ms": 2.8,
+    "ttft_ms": 0.4
+   },
+   "decode_tps": 3.5,
+   "prefill_tps": 0.4,
+   "task_ms": 2.8,
+   "ttft_ms": 0.4
+  },
+  {
+   "device": "Mac16,9",
+   "place": "GPU",
+   "task": "native-benchmark-31744x256",
+   "state": "counted",
+   "pairs": 6,
+   "programs": 6,
+   "counted": "2026-12-24",
+   "largest": {
+    "decode_tps": 0.7,
+    "prefill_tps": 0.2,
+    "task_ms": 0.2,
+    "ttft_ms": 0.2
+   },
+   "wide": {
+    "decode_tps": 0.7,
+    "prefill_tps": 0.2,
+    "task_ms": 0.2,
+    "ttft_ms": 0.2
+   },
+   "decode_tps": 0.7,
+   "prefill_tps": 0.2,
+   "task_ms": 0.2,
+   "ttft_ms": 0.2
+  },
+  {
+   "device": "Mac16,9",
+   "place": "GPU",
+   "task": "native-benchmark-7168x256",
+   "state": "counted",
+   "pairs": 6,
+   "programs": 6,
+   "counted": "2026-12-24",
+   "largest": {
+    "decode_tps": 2.6,
+    "prefill_tps": 0.2,
+    "task_ms": 1.6,
+    "ttft_ms": 0.2
+   },
+   "wide": {
+    "decode_tps": 2.6,
+    "prefill_tps": 0.2,
+    "task_ms": 1.6,
+    "ttft_ms": 0.2
+   },
+   "decode_tps": 2.6,
+   "prefill_tps": 0.2,
+   "task_ms": 1.6,
+   "ttft_ms": 0.2
+  },
+  {
+   "device": "Mac16,9",
+   "place": "GPU",
+   "task": "short-chat",
+   "state": "counted",
+   "pairs": 14068,
+   "programs": 56,
+   "counted": "2026-12-24",
+   "largest": {
+    "decode_tps": 13.6,
+    "task_ms": 15.2,
+    "ttft_ms": 100.0
+   },
+   "wide": {
+    "decode_tps": 40.4,
+    "task_ms": 32.9,
+    "ttft_ms": 166.7
+   },
+   "decode_tps": 5.9,
+   "task_ms": 9.6,
+   "ttft_ms": 87.5
+  },
+  {
+   "device": "Mac16,9",
+   "place": "NPU",
+   "task": "long-context-1024-gen256",
+   "state": "counted",
+   "pairs": 5,
+   "programs": 5,
+   "counted": "2026-12-24",
+   "largest": {
+    "decode_tps": 1.8,
+    "prefill_tps": 1.5,
+    "task_ms": 1.8,
+    "ttft_ms": 2.1
+   },
+   "wide": {
+    "decode_tps": 1.8,
+    "prefill_tps": 1.5,
+    "task_ms": 1.8,
+    "ttft_ms": 2.1
+   },
+   "decode_tps": 1.8,
+   "prefill_tps": 1.5,
+   "task_ms": 1.8,
+   "ttft_ms": 2.1
+  },
+  {
+   "device": "Mac16,9",
+   "place": "NPU",
+   "task": "native-benchmark-1024x256",
+   "state": "counted",
+   "pairs": 5,
+   "programs": 5,
+   "counted": "2026-12-24",
+   "largest": {
+    "decode_tps": 0.9,
+    "prefill_tps": 3.4,
+    "task_ms": 1.2,
+    "ttft_ms": 3.5
+   },
+   "wide": {
+    "decode_tps": 1.2,
+    "prefill_tps": 3.4,
+    "task_ms": 1.3,
+    "ttft_ms": 3.5
+   },
+   "decode_tps": 0.9,
+   "prefill_tps": 3.4,
+   "task_ms": 1.2,
+   "ttft_ms": 3.5
+  },
+  {
+   "device": "Pixel 11 Pro",
+   "place": "GPU",
+   "task": "long-context-1024-gen256",
+   "state": "counted",
+   "pairs": 73,
+   "programs": 5,
+   "counted": "2026-12-24",
+   "largest": {
+    "decode_tps": 10.2,
+    "prefill_tps": 6.2,
+    "task_ms": 9.2,
+    "ttft_ms": 6.3
+   },
+   "wide": {
+    "decode_tps": 10.2,
+    "prefill_tps": 6.2,
+    "task_ms": 9.2,
+    "ttft_ms": 6.3
+   },
+   "decode_tps": 10.2,
+   "prefill_tps": 6.2,
+   "task_ms": 9.2,
+   "ttft_ms": 6.3
+  },
+  {
+   "device": "Pixel 11 Pro",
+   "place": "GPU",
+   "task": "long-context-1024-gen256",
+   "state": "first",
+   "pairs": 73,
+   "programs": 5,
+   "counted": "2026-12-24",
+   "largest": {
+    "decode_tps": 6.5,
+    "prefill_tps": 18.8,
+    "task_ms": 5.9,
+    "ttft_ms": 16.8
+   },
+   "wide": {
+    "decode_tps": 6.5,
+    "prefill_tps": 18.8,
+    "task_ms": 5.9,
+    "ttft_ms": 16.8
+   },
+   "decode_tps": 6.5,
+   "prefill_tps": 18.8,
+   "task_ms": 5.9,
+   "ttft_ms": 16.8
+  },
+  {
+   "device": "Pixel 11 Pro",
+   "place": "GPU",
+   "task": "short-chat",
+   "state": "first",
+   "pairs": 433,
+   "programs": 6,
+   "counted": "2026-12-24",
+   "largest": {
+    "decode_tps": 10.8,
+    "task_ms": 10.6,
+    "ttft_ms": 18.0
+   },
+   "wide": {
+    "decode_tps": 10.8,
+    "task_ms": 10.6,
+    "ttft_ms": 18.0
+   },
+   "decode_tps": 10.8,
+   "task_ms": 10.6,
+   "ttft_ms": 13.6
+  },
+  {
+   "device": "Pixel 8a",
+   "place": "GPU",
+   "task": "long-context-1024-gen256",
+   "state": "counted",
+   "pairs": 36,
+   "programs": 4,
+   "counted": "2026-12-24",
+   "largest": {
+    "decode_tps": 24.4,
+    "prefill_tps": 2.9,
+    "task_ms": 18.1,
+    "ttft_ms": 3.2
+   },
+   "wide": {
+    "decode_tps": 24.4,
+    "prefill_tps": 2.9,
+    "task_ms": 18.1,
+    "ttft_ms": 3.2
+   },
+   "decode_tps": 24.4,
+   "prefill_tps": 2.9,
+   "task_ms": 18.1,
+   "ttft_ms": 3.2
+  },
+  {
+   "device": "Pixel 8a",
+   "place": "GPU",
+   "task": "long-context-1024-gen256",
+   "state": "first",
+   "pairs": 37,
+   "programs": 5,
+   "counted": "2026-12-24",
+   "largest": {
+    "decode_tps": 8.9,
+    "prefill_tps": 2.0,
+    "task_ms": 13.0,
+    "ttft_ms": 4.0
+   },
+   "wide": {
+    "decode_tps": 8.9,
+    "prefill_tps": 2.0,
+    "task_ms": 13.0,
+    "ttft_ms": 4.0
+   },
+   "decode_tps": 8.9,
+   "prefill_tps": 2.0,
+   "task_ms": 13.0,
+   "ttft_ms": 4.0
+  },
+  {
+   "device": "Pixel 8a",
+   "place": "GPU",
+   "task": "short-chat",
+   "state": "first",
+   "pairs": 498,
+   "programs": 9,
+   "counted": "2026-12-24",
+   "largest": {
+    "decode_tps": 25.0,
+    "task_ms": 24.4,
+    "ttft_ms": 31.6
+   },
+   "wide": {
+    "decode_tps": 25.0,
+    "task_ms": 24.4,
+    "ttft_ms": 31.6
+   },
+   "decode_tps": 22.5,
+   "task_ms": 21.9,
+   "ttft_ms": 29.9
+  },
+  {
+   "device": "SM-S942Q",
+   "place": "GPU",
+   "task": "long-context-1024-gen256",
+   "state": "counted",
+   "pairs": 78,
+   "programs": 12,
+   "counted": "2026-12-24",
+   "largest": {
+    "decode_tps": 44.0,
+    "prefill_tps": 57.7,
+    "task_ms": 35.2,
+    "ttft_ms": 58.5
+   },
+   "wide": {
+    "decode_tps": 44.0,
+    "prefill_tps": 57.7,
+    "task_ms": 35.2,
+    "ttft_ms": 58.5
+   },
+   "decode_tps": 44.0,
+   "prefill_tps": 57.7,
+   "task_ms": 35.2,
+   "ttft_ms": 58.5
+  },
+  {
+   "device": "SM-S942Q",
+   "place": "GPU",
+   "task": "long-context-1024-gen256",
+   "state": "first",
+   "pairs": 80,
+   "programs": 13,
+   "counted": "2026-12-24",
+   "largest": {
+    "decode_tps": 13.5,
+    "prefill_tps": 7.3,
+    "task_ms": 12.7,
+    "ttft_ms": 6.9
+   },
+   "wide": {
+    "decode_tps": 13.5,
+    "prefill_tps": 7.3,
+    "task_ms": 12.7,
+    "ttft_ms": 6.9
+   },
+   "decode_tps": 13.5,
+   "prefill_tps": 7.3,
+   "task_ms": 12.7,
+   "ttft_ms": 6.9
+  },
+  {
+   "device": "SM-S942Q",
+   "place": "GPU",
+   "task": "native-benchmark-1024x256",
+   "state": "first",
+   "pairs": 28,
+   "programs": 7,
+   "counted": "2026-12-24",
+   "largest": {
+    "decode_tps": 13.8,
+    "prefill_tps": 3.1,
+    "task_ms": 11.8,
+    "ttft_ms": 3.6
+   },
+   "wide": {
+    "decode_tps": 13.8,
+    "prefill_tps": 3.1,
+    "task_ms": 11.8,
+    "ttft_ms": 3.6
+   },
+   "decode_tps": 13.8,
+   "prefill_tps": 3.1,
+   "task_ms": 11.8,
+   "ttft_ms": 3.6
+  },
+  {
+   "device": "SM-S942Q",
+   "place": "GPU",
+   "task": "short-chat",
+   "state": "first",
+   "pairs": 1683,
+   "programs": 20,
+   "counted": "2026-12-24",
+   "largest": {
+    "decode_tps": 31.9,
+    "task_ms": 31.6,
+    "ttft_ms": 30.0
+   },
+   "wide": {
+    "decode_tps": 31.9,
+    "task_ms": 31.6,
+    "ttft_ms": 30.0
+   },
+   "decode_tps": 11.0,
+   "task_ms": 10.8,
+   "ttft_ms": 14.3
+  },
+  {
+   "device": "SM-S942Q",
+   "place": "NPU",
+   "task": "short-chat",
+   "state": "first",
+   "pairs": 42,
+   "programs": 5,
+   "counted": "2026-12-24",
+   "largest": {
+    "decode_tps": 28.7,
+    "task_ms": 28.5
+   },
+   "wide": {
+    "decode_tps": 28.7,
+    "task_ms": 28.5
+   },
+   "decode_tps": 28.7,
+   "task_ms": 28.5
+  },
+  {
+   "device": "iPhone18,1",
+   "place": "GPU",
+   "task": "short-chat",
+   "state": "counted",
+   "pairs": 597,
+   "programs": 3,
+   "counted": "2026-12-24",
+   "largest": {
+    "decode_tps": 10.2,
+    "task_ms": 10.0,
+    "ttft_ms": 43.4
+   },
+   "wide": {
+    "decode_tps": 16.9,
+    "task_ms": 17.1,
+    "ttft_ms": 43.4
+   },
+   "decode_tps": 9.4,
+   "task_ms": 7.9,
+   "ttft_ms": 41.5
+  },
+  {
+   "device": "iPhone19,2",
+   "place": "GPU",
+   "task": "long-context-1024-gen256",
+   "state": "counted",
+   "pairs": 21,
+   "programs": 11,
+   "counted": "2026-12-24",
+   "largest": {
+    "decode_tps": 0.6,
+    "prefill_tps": 2.0,
+    "task_ms": 0.6,
+    "ttft_ms": 1.6
+   },
+   "wide": {
+    "decode_tps": 25.1,
+    "prefill_tps": 56.4,
+    "task_ms": 17.6,
+    "ttft_ms": 24.9
+   },
+   "decode_tps": 0.6,
+   "prefill_tps": 2.0,
+   "task_ms": 0.6,
+   "ttft_ms": 1.6
+  },
+  {
+   "device": "iPhone19,2",
+   "place": "GPU",
+   "task": "native-benchmark-1024x256",
+   "state": "counted",
+   "pairs": 18,
+   "programs": 4,
+   "counted": "2026-12-24",
+   "largest": {
+    "decode_tps": 0.7,
+    "prefill_tps": 1.2,
+    "task_ms": 0.7,
+    "ttft_ms": 1.2
+   },
+   "wide": {
+    "decode_tps": 0.7,
+    "prefill_tps": 1.2,
+    "task_ms": 0.7,
+    "ttft_ms": 1.2
+   },
+   "decode_tps": 0.7,
+   "prefill_tps": 1.2,
+   "task_ms": 0.7,
+   "ttft_ms": 1.2
+  },
+  {
+   "device": "iPhone19,2",
+   "place": "GPU",
+   "task": "short-chat",
+   "state": "counted",
+   "pairs": 1459,
+   "programs": 15,
+   "counted": "2026-12-24",
+   "largest": {
+    "decode_tps": 3.4,
+    "task_ms": 3.8,
+    "ttft_ms": 33.3
+   },
+   "wide": {
+    "decode_tps": 16.7,
+    "task_ms": 16.6,
+    "ttft_ms": 33.3
+   },
+   "decode_tps": 1.7,
+   "task_ms": 1.6,
+   "ttft_ms": 25.0
+  }
  ]
 }

@@ -24,14 +24,16 @@ import render_leaderboard as board  # noqa: E402
 import standings  # noqa: E402
 import test_history_page  # noqa: E402
 
+patch.object(board.public_files, "not_public", return_value="").start()      # the made-up records name files that no table has
+
 SHORT, LONG, NATIVE = "short-chat", "long-context-1024-gen256", "native-benchmark-1024x256"
 CELL = "android llama.cpp unsloth/Qwen3-0.6B-GGUF short-chat"
 QWEN = {"model_id": "unsloth/Qwen3-0.6B-GGUF", "model_file": "Qwen3-0.6B-Q4_K_M.gguf"}
 
 
 def line(id, platform, devices, processor, runtime, status, form, **x):
-    base = {"proof": "measured in turns", "found": "as the source has it", "source": "results", "times": "-", "shows": "-", "release": "b200", "since": "-",
-            "checked_on": "2026-12-01", "trial": CELL, "joins": "replaces" if status in ("fastest", "open") else "-", "watch": "github:owner/engine"}
+    base = {"package": "-", "proof": "measured in turns", "found": "as the source has it", "source": "results", "times": "-", "shows": "-", "release": "b200", "since": "-",
+            "name": form, "against": "-", "checked_on": "2026-12-01", "trial": CELL, "joins": "replaces" if status in ("fastest", "open") else "-", "watch": "github:owner/engine"}
     return {"id": id, "platform": platform, "devices": devices, "processor": processor, "runtime": runtime, "status": status, "form": form, **base, **x}
 
 
@@ -55,7 +57,8 @@ TEN = [
 def written(folder, lines, name="forms.tsv"):
     path = os.path.join(folder, name)
     with open(path, "w", encoding="utf-8") as fh:
-        fh.write("# made up\n" + "\t".join(forms.COLUMNS) + "\n" + "".join("\t".join(x[c] for c in forms.COLUMNS) + "\n" for x in lines))
+        columns = [*forms.COLUMNS, *(c for c in ("name", "against", "package") if c not in forms.COLUMNS)]
+        fh.write("# made up\n" + "\t".join(columns) + "\n" + "".join("\t".join(x[c] for c in columns) + "\n" for x in lines))
     return path
 
 
@@ -202,7 +205,7 @@ class TheRule(Table):
         with open(path, "w", encoding="utf-8") as fh:
             fh.write("\n".join("\t".join(x) for x in (head, *([{"kind": "", "price": "a:b; c:d", **one}[c] for c in head] for one in TEN))) + "\n")
         wide = forms.load(path)
-        self.assertEqual([{k: v for k, v in x.items() if k not in ("kind", "price")} for x in wide], forms.table())
+        self.assertEqual([{k: v for k, v in x.items() if k not in ("kind", "price")} for x in wide], [{k: v for k, v in x.items() if k in forms.COLUMNS} for x in forms.table()])
         self.assertEqual((wide[0]["kind"], wide[0]["price"]), ("", "a:b; c:d"))
         for missing in ("since", "times"):
             with open(path, "w", encoding="utf-8") as fh:

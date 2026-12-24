@@ -85,6 +85,11 @@ def annotate_records(output, busy, offset=0):
 
 def merge_conditions(output, found, offset=0):
     """Put these conditions into every record appended at or after the byte offset."""
+    change_records(output, "conditions", found, offset)
+
+
+def change_records(output, part, words, offset=0):
+    """Put `words` into the object `part` of every record appended at or after the byte offset."""
     if not output.exists():
         return
     raw = output.read_bytes()
@@ -108,7 +113,7 @@ def merge_conditions(output, found, offset=0):
                     fh.write(line)
                     continue
                 raise
-            record["conditions"] = {**(record.get("conditions") or {}), **found}
+            record[part] = {**(record.get(part) or {}), **words}
             fh.write(json.dumps(record, ensure_ascii=False).encode("utf-8") + b"\n")
 
 
@@ -122,10 +127,16 @@ def main():
     merge.add_argument("output", type=Path)
     merge.add_argument("busy", type=json.loads)
     merge.add_argument("--offset", type=int, default=0)
+    first = commands.add_parser("first-ever", help="metrics.firstEver of the records of one launch: did it write the engine's weight cache?")
+    first.add_argument("output", type=Path)
+    first.add_argument("built", choices=("true", "false"))
+    first.add_argument("--offset", type=int, default=0)
     args = parser.parse_args()
     try:
         if args.command == "snapshot":
             print(json.dumps(busy_others(args.exclude_pids, args.log)))
+        elif args.command == "first-ever":
+            change_records(args.output, "metrics", {"firstEver": args.built == "true"}, args.offset)
         else:
             annotate_records(args.output, args.busy, args.offset)
     except (OSError, subprocess.SubprocessError, ValueError) as exc:

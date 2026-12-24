@@ -1,0 +1,83 @@
+$ cd /data/local/tmp/llmbench
+$ LD_LIBRARY_PATH=. ./llama-cli -m /data/local/tmp/llmbench/models/unsloth_Qwen3-0.6B-GGUF_Qwen3-0.6B-Q4_K_M.gguf -t 4 -c 2048 -f /data/local/tmp/llmbench/prompts/long-context-1024-gen256.txt -n 256 --temp 0 --top-p 1 -st -ub 60
+
+TEMP 294
+CEIL 1798026598.833599 3628800 4742400
+Failed to write while dumping service battery: Broken pipe
+CEIL 1798026599.340329 3628800 4742400
+CEIL 1798026599.845472 3628800 4339200
+CEIL 1798026600.349928 3628800 4070400
+CEIL 1798026600.854020 3628800 3859200
+CEIL 1798026601.358335 3628800 3859200
+CEIL 1798026601.862710 3628800 3763200
+CEIL 1798026602.366964 3628800 3648000
+CEIL 1798026602.871265 3628800 3648000
+CEIL 1798026603.375937 3628800 3859200
+CEIL 1798026603.880951 3628800 3648000
+CEIL 1798026604.385879 3628800 3648000
+CEIL 1798026604.890707 3628800 3648000
+CEIL 1798026605.395458 3628800 3648000
+CEIL 1798026605.900239 3628800 3648000
+CEIL 1798026606.404958 3628800 3648000
+CEIL 1798026606.909901 3628800 3648000
+CEIL 1798026607.415047 3628800 3974400
+CEIL 1798026607.920151 3513600 3859200
+CEIL 1798026608.425629 3513600 3859200
+CEIL 1798026608.930763 3513600 3648000
+CEIL 1798026609.436363 3513600 3763200
+CEIL 1798026609.941781 3302400 3648000
+CEIL 1798026610.447343 3302400 3648000
+CEIL 1798026610.953170 3302400 3648000
+CEIL 1798026611.458950 3302400 3648000
+CEIL 1798026611.964667 3187200 3129600
+CEIL 1798026612.470640 3187200 3129600
+CEIL 1798026612.976426 3187200 3129600
+CEIL 1798026613.481948 3187200 3129600
+EXIT 0
+===OUT===
+
+
+Loading model... |-\|/-\ 
+
+▄▄ ▄▄
+██ ██
+██ ██  ▀▀█▄ ███▄███▄  ▀▀█▄    ▄████ ████▄ ████▄
+██ ██ ▄█▀██ ██ ██ ██ ▄█▀██    ██    ██ ██ ██ ██
+██ ██ ▀█▄██ ██ ██ ██ ▀█▄██ ██ ▀████ ████▀ ████▀
+                                    ██    ██
+                                    ▀▀    ▀▀
+
+build      : b13368-7b923e60a
+model      : /data/local/tmp/llmbench/models/unsloth_Qwen3-0.6B-GGUF_Qwen3-0.6B-Q4_K_M.gguf
+ftype      : Q4_K - Medium
+modalities : text
+
+available commands:
+  /exit or Ctrl+C     stop or exit
+  /regen              regenerate the last response
+  /clear              clear the chat history
+  /read <file>        add a text file
+  /glob <pattern>     add text files using globbing pattern
+
+
+
+> [0] Lorem ipsum dolor sit amet, consectetur adipiscing elit. Phasellus bibendum velit non augue ultricies, a vestibulum ipsum porttitor. Sed at nulla a justo viverra dictum. Vivamus blandit velit at lectus pulvinar pellentesque. Mauris dictum massa ut nisi tristique consequat.
+[1] Lorem ipsum dolor sit amet, consectetur adipiscing elit. Phasellus bibendum velit non augue ultricies, a vestibulum ipsum porttitor. Sed at nulla a justo viverra dictum. Vivamus blandit velit at lectus pulvinar pellent ... (truncated)
+
+[Start thinking]
+
+Okay, the user wants me to list 25 distinct things that a phone's on-device AI can do compared to a cloud model. Each item needs two full sentences of explanation. Let me start by recalling what on-device AI does. On-device AI refers to AI models that run locally on the device, not on the cloud. So, the phone's AI can perform tasks that are not possible with cloud models.
+
+First, I need to think of common tasks. Let's start with location-based services. On-device AI can process location data locally, which cloud models might not have. For example, a phone's camera can use local data to recognize faces or track location without relying on the cloud's processing.
+
+Next, maybe something related to user interaction. On-device AI can handle user input more efficiently. For instance, a phone's voice assistant can learn from user inputs without cloud data. Also, handling real-time data processing, like adjusting settings on the fly.
+
+Then, maybe tasks that involve privacy. On-device AI can process data without exposing sensitive information. For example, a phone's camera can use local data to capture photos without cloud storage.
+
+I should also think about specific applications. Maybe tasks like language translation, image recognition, or predictive tasks. Each of
+
+[ Prompt: 180.0 t/s | Generation: 37.1 t/s ]
+
+
+Exiting...
+

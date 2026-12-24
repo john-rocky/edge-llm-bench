@@ -1,9 +1,11 @@
 #!/usr/bin/env bash
 # Build the ONNX Runtime GenAI Android CLIs against the OFFICIAL release
-# libraries, into android/bin/ortgenai-<version>/ (gitignored):
+# libraries, into android/bin/ortgenai-<version>-p2/ (gitignored; with another ONNX
+# Runtime than the pinned one ortgenai-<version>-ort<ONNX Runtime version>/):
 #   ortgenai_run     harness driver (android/ortgenai/ortgenai_run.cpp): stops at
 #                    EOS or the budget, model chat template, the prefill / TTFT /
-#                    decode cut points of model_benchmark
+#                    decode cut points of model_benchmark; --passes N --rest S
+#                    runs the prompt N times on the loaded model
 #   model_benchmark  upstream benchmark/c at the same tag, unchanged (forced
 #                    length: min_length = prompt + generation length)
 # next to the three runtime libraries they need on the device:
@@ -19,14 +21,24 @@
 # (ortgenai_run refuses to start without ORT_DISABLE_TELEMETRY=1).
 #
 # Env:
-#   ANDROID_NDK_HOME  NDK path (default: newest under ~/Library/Android/sdk/ndk)
+#   ANDROID_NDK_HOME      NDK path (default: newest under ~/Library/Android/sdk/ndk);
+#                         a Mac or a Linux host
+#   ORTGENAI_ORT_VERSION  the ONNX Runtime library: 1.30.0 (default, the pin) or 1.32.0.
+#                         The programs come out as the same bytes with either.
 set -euo pipefail
 
 REPO_ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
 GENAI_VERSION=0.17.0
-ORT_VERSION=1.30.0
+ORT_VERSION="${ORTGENAI_ORT_VERSION:-1.30.0}"
 API=28
-OUT="$REPO_ROOT/android/bin/ortgenai-$GENAI_VERSION"
+# -p2: run_cell.ORTGENAI_FOLDER, a new name for every change of the programs (a phone's folder is never written over)
+OUT="$REPO_ROOT/android/bin/ortgenai-$GENAI_VERSION-p2"
+case "$ORT_VERSION" in
+  1.30.0) ORT_AAR_SHA256=e7fb945e402205f6db858d65bb78d2bdb0812317b383976c9e3bceb4862c73f1 ;;
+  1.32.0) ORT_AAR_SHA256=8e8dbb412ed4939675a157702f0c1e3621b436a645af7f7244536ac20bfad628
+          OUT="$OUT-ort$ORT_VERSION" ;;
+  *) echo "ERROR: ORTGENAI_ORT_VERSION=$ORT_VERSION: 1.30.0 or 1.32.0 (add its AAR's sha256 here)" >&2; exit 2 ;;
+esac
 DL="$OUT/download"
 SRC="$OUT/src/benchmark/c"
 
@@ -41,7 +53,6 @@ GENAI_AAR_URL="https://github.com/microsoft/onnxruntime-genai/releases/download/
 GENAI_AAR_SHA256=f8b28a9ce448d97e0d5ab9614eae018a4d994d739de84e9fc5f9ff3b6673dd50
 ORT_AAR="onnxruntime-android-$ORT_VERSION.aar"
 ORT_AAR_URL="https://repo1.maven.org/maven2/com/microsoft/onnxruntime/onnxruntime-android/$ORT_VERSION/$ORT_AAR"
-ORT_AAR_SHA256=e7fb945e402205f6db858d65bb78d2bdb0812317b383976c9e3bceb4862c73f1
 BENCH_URL="https://raw.githubusercontent.com/microsoft/onnxruntime-genai/v$GENAI_VERSION/benchmark/c"
 BENCH_FILES=(
   "5eaedbd1d31e5e36002ed438fa792b547d5a98f4d6a7a88cf736ab743fb9326f main.cpp"
@@ -56,7 +67,7 @@ if [[ -z "${ANDROID_NDK_HOME:-}" ]]; then
 fi
 [[ -n "$ANDROID_NDK_HOME" && -d "$ANDROID_NDK_HOME" ]] || {
   echo "ERROR: ANDROID_NDK_HOME not set and no NDK under ~/Library/Android/sdk/ndk" >&2; exit 1; }
-BIN="$ANDROID_NDK_HOME/toolchains/llvm/prebuilt/darwin-x86_64/bin"
+BIN="$(ls -d "$ANDROID_NDK_HOME"/toolchains/llvm/prebuilt/*/bin | head -1)"
 CXX="$BIN/clang++"
 READELF="$BIN/llvm-readelf"
 NDK_REVISION="$(sed -n 's/^Pkg.Revision *= *//p' "$ANDROID_NDK_HOME/source.properties")"
@@ -105,7 +116,7 @@ for b in ortgenai_run model_benchmark; do
 done
 
 {
-  echo "# android/bin/ortgenai-$GENAI_VERSION, written by android/ortgenai/build_android.sh $(date '+%Y-%m-%d %H:%M %Z')"
+  echo "# android/bin/${OUT##*/}, written by android/ortgenai/build_android.sh $(date '+%Y-%m-%d %H:%M %Z')"
   echo "# sha256  file  origin"
   for f in libonnxruntime-genai.so libmat.so; do
     echo "$(sha256 "$OUT/$f")  $f  $GENAI_AAR_URL jni/arm64-v8a"

@@ -9,8 +9,11 @@ import datetime
 import functools
 import json
 import math
+import contextlib
+import io
 import os
 import pathlib
+import re
 import sys
 import tempfile
 import unittest
@@ -20,12 +23,14 @@ from unittest.mock import patch
 ROOT = pathlib.Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "scripts"))
 sys.path.insert(0, str(ROOT / "android" / "bench"))
+import bench_common  # noqa: E402
 import build_summary  # noqa: E402
 import compare_screen  # noqa: E402
 import parsers  # noqa: E402
 import render_dashboard  # noqa: E402
 import render_dashboard_html  # noqa: E402
 import prompt_clock  # noqa: E402
+import public_files  # noqa: E402
 import render_leaderboard as board  # noqa: E402
 
 # files models/file-bits.json has read: every group at 4 bits, the same for llama.cpp, a 4-bit body with a 6-bit embedding,
@@ -34,7 +39,10 @@ FOUR = {"model_id": "litert-community/Qwen3-1.7B", "model_file": "Qwen3-1.7B_dyn
 PURE = {"model_id": "mlboydaisuke/edge-llm-bench-files", "model_file": "Qwen3-1.7B-Q4_0-pure.gguf"}
 Q4_0 = {"model_id": "unsloth/Qwen3-1.7B-GGUF", "model_file": "Qwen3-1.7B-Q4_0.gguf"}
 EIGHT = {"model_id": "unsloth/Qwen3-1.7B-GGUF/Q8_0", "model_file": "Qwen3-1.7B-Q8_0.gguf"}
+NOT_PUBLIC = public_files.not_public      # the made-up records name files that no table has: setUpModule calls them public, one test asks the table
 UNREAD = {"model_id": "org/m", "model_file": "m-4bit.gguf"}
+# LiteRT-LM is not faster with a longer context length, and nobody has measured what one costs: a table for the checks
+NOT_FASTER = [{"engine": "litert-lm", "platforms": ["mac"], "metrics": list(board.SPEEDS), "times": [0.01, 1], "how": "", "says": ""}]
 NATIVE, SHORT, LONG = "native-benchmark-1024x256", "short-chat", "long-context-1024-gen256"
 board.fastest_forms.TABLE = "none"      # the records here are made up, and the repository's own table says nothing of them
 FIRST, START_UP, FULL, NEW = board.FIRST_PASS, board.START_UP_RUN, board.FULL_PASS, board.NEW_ENGINE
@@ -59,6 +67,11 @@ def cell(plat, arm, values, task=SHORT, cold=None, metric="decode_tps", minutes=
                                    for i, v in zip(minutes, values)])
     return arm, board.arm_row([row(plat, arm, task, cold, minute=i, **{metric: str(v)}, **extra) if metric != "decode_tps"
                                else row(plat, arm, task, cold, v, i, **extra) for i, v in zip(minutes, values)])
+
+
+def setUpModule():
+    unittest.addModuleCleanup(patch.stopall)
+    patch.object(public_files, "not_public", return_value="").start()
 
 
 class SameState(unittest.TestCase):
@@ -113,14 +126,17 @@ class SameState(unittest.TestCase):
                 self.assertIn(f"not timed in the same state ({NEW} / {FULL})", board.not_ranked(plat, NATIVE, old, rival, metric))
 
     def test_no_order_between_a_row_of_the_older_program_and_a_newer_one(self):
-        """The table of 23 December 2026 in methodology/fairness-rules.md: LiteRT-LM's text tasks and llama.cpp's Gemma rows."""
+        """The table of 23 December 2026 in methodology/fairness-rules.md: LiteRT-LM's text tasks, llama.cpp's Gemma rows and MLX's
+        forced benchmark."""
         gemma = {"model_id": "unsloth/gemma-4-E2B-it-GGUF"}
         for plat in ("mac", "ios"):
             for arm, other, task, files in (("litert-lm", "llama.cpp", SHORT, {}), ("litert-lm", "mlx-swift", LONG, {}),
                                             ("llama.cpp", "mlx-swift", NATIVE, gemma), ("llama.cpp", "mlx-swift", SHORT, gemma)):
+                both = other == "mlx-swift" and task == NATIVE      # the other runtime ran it another way too
                 def numbers(state):
+                    step = {"harness_stamp": "2026-07-30-protocol-r4" + board.MLX_STEP} if both and state else {}
                     return (cell(plat, arm, [90, 91, 92], task, pass_state=state, **files),
-                            cell(plat, other, [30, 31, 32], task, pass_state=state, **files))
+                            cell(plat, other, [30, 31, 32], task, pass_state=state, **files, **step))
                 (one, two), (new_one, new_two) = numbers(""), numbers(FULL)
                 for x, y, ordered in ((one, two, True), (new_one, new_two, True), (one, new_two, False), (new_two, one, False)):
                     self.assertEqual(board.order(plat, task, x, y) is not None, ordered, (plat, arm, task, ordered))
@@ -128,8 +144,8 @@ class SameState(unittest.TestCase):
                               board.not_ranked(plat, task, one, new_two))
                 self.assertEqual(board.unlike_marks(plat, task, {"a": one, "b": new_two}),
                                  {"a": "≠ measured by the program of before 23 December 2026", "b": ""})
-                # the other runtime ran its rows as before: an older one of it stands beside a newer one
-                self.assertIsNotNone(board.order(plat, task, new_one, two), (plat, arm, task))
+                # where the other runtime ran its rows as before, an older one of it stands beside a newer one
+                self.assertEqual(board.order(plat, task, new_one, two) is None, both, (plat, arm, task))
         phone = [cell("android", arm, v, SHORT, pass_state=s) for arm, v, s in (("litert-lm-gpu", [90, 91, 92], ""), ("llama.cpp-gpu", [30, 31, 32], FIRST))]
         self.assertNotIn("23 December", " ".join(board.not_ranked("android", SHORT, *phone)))
 
@@ -183,14 +199,28 @@ class SameState(unittest.TestCase):
         self.assertEqual([len(board.unlike("mac", SHORT, work(19, 128), work(19, n))) for n in (126, 127, 128, 129, 130)], [1, 0, 0, 0, 1])
         self.assertEqual(board.not_ranked("mac", SHORT, work(19, 128), work(19, 492)),
                          ["the reply had not the same number of tokens (reply of 128 tokens / reply of 492 tokens)"])
-        self.assertEqual(board.not_ranked("mac", SHORT, work(21, 128), work(63, 128)),
-                         ["the prompt had not the same number of tokens (prompt of 21 tokens / prompt of 63 tokens)"])
+        # the same question with more around it: a part of the span (test_the_same_question_with_more_around_it), and here nobody leads
+        self.assertEqual(board.not_ranked("mac", SHORT, work(21, 128), work(63, 128)), [])
         self.assertIsNone(board.order("mac", SHORT, work(19, 128), work(19, 492)))
+        # the 1K text has had two wordings, 1,338 and 1,355 tokens long; a record of the first one names none
+         # two tokens or 1 %, whichever is more; an order between unlike counts names both
+        for n, m, alike in ((20, 22, True), (20, 23, False), (1123, 1124, True), (1300, 1313, True), (1300, 1314, False), (1300, 1430, False)):
+            for left, right in ((n, m), (m, n)):
+                pair = [cell("mac", arm, [v, v, v], prompt_tokens=str(t), gen_tokens="128") for arm, v, t in (("mlx-swift", 30, left), ("llama.cpp", 60, right))]
+                self.assertEqual(any("the prompt had not" in w for w, _, _ in board.unlike("mac", SHORT, *pair)), not alike, (left, right))
+                self.assertEqual(any("the prompt had not" in w for w in board.not_ranked("mac", SHORT, *pair)), abs(left - right) >= board.FRAME_TOKENS, (left, right))
+                self.assertEqual(board.order_words("mac", SHORT, *pair, names=("A", "B")).endswith(f"; A's prompt had {left} tokens, B's {right}"),
+                                 abs(left - right) < board.FRAME_TOKENS, (left, right))
+        self.assertNotIn("prompt had", board.order_words("mac", SHORT, *(cell("mac", a, [v] * 3, prompt_tokens="21", gen_tokens="128") for a, v in (("mlx-swift", 30), ("llama.cpp", 60)))))
         # the 1K text has had two wordings, 1,338 and 1,355 tokens long; a record of the first one names none
         text = lambda version, n: cell("mac", "mlx-swift", [30, 31, 32], LONG, prompt_version=version, prompt_tokens=str(n), gen_tokens="256")  # noqa: E731
         new = "noref-2026-10-19"
-        self.assertEqual(board.not_ranked("mac", LONG, text("", 1338), text(new, 1355)),
-                         ["not the same wording of the text (the text's first wording / the text's wording of 2026-10-19)"])
+        self.assertEqual(board.unlike("mac", LONG, text("", 1338), text(new, 1355)),
+                         [("the prompt had not the same number of tokens", "prompt of 1338 tokens", "prompt of 1355 tokens"),
+                          ("not the same wording of the text", "the text's first wording", "the text's wording of 2026-10-19")])
+        self.assertEqual(board.not_ranked("mac", LONG, text("", 1338), text(new, 1355)), [])      # two versions of one text: part of the span
+        self.assertEqual(board.not_ranked("mac", LONG, text("", 1338), text("another text", 1338)),
+                         ["not the same wording of the text (the text's first wording / the text's another text)"])
         self.assertIsNone(board.order("mac", LONG, text("", 1338), cell("mac", "llama.cpp", [60, 61, 62], LONG, prompt_version=new)))
         self.assertEqual([board.unlike("mac", LONG, text(v, 1355), text(v, 1355)) for v in ("", new)], [[], []])
         both = board.arm_row([row("mac", "mlx-swift", LONG, False, 30 + i, i, prompt_version=v, prompt_tokens="1355", **FOUR) for i, v in enumerate(("", new, new))])
@@ -201,21 +231,47 @@ class SameState(unittest.TestCase):
         differs, silent = "not the same context length", "the context length was not recorded"
         two = "context of 2,048 tokens", "context of 4,096 tokens"
         for plat, task, one, other_, want in (
-                ("mac", LONG, ("core-ai", "672"), ("onnxruntime-genai-webgpu", "2048"), [(differs, "context of 672 tokens", "context of 2,048 tokens")]),
-                ("mac", LONG, ("core-ai", ""), ("onnxruntime-genai-webgpu", ""), [(silent, *["context length not recorded"] * 2)]),
-                ("mac", LONG, ("core-ai", "2048"), ("onnxruntime-genai-webgpu", ""), [(silent, two[0], "context length not recorded")]),
+                ("mac", LONG, ("litert-lm", "672"), ("onnxruntime-genai-webgpu", "2048"), []),
+                ("mac", LONG, ("litert-lm", ""), ("onnxruntime-genai-webgpu", ""), [(silent, *["context length not recorded"] * 2)]),
+                ("mac", LONG, ("litert-lm", "2048"), ("onnxruntime-genai-webgpu", ""), [(silent, two[0], "context length not recorded")]),
+                # Core AI's cache grows on the GPU, whatever was asked for
+                ("mac", LONG, ("core-ai", "672"), ("onnxruntime-genai-webgpu", "2048"), []), ("ios", SHORT, ("core-ai", ""), ("litert-lm", "672"), []),
+                ("mac", LONG, ("core-ai-ane", "2048"), ("litert-lm-npu", "4096"), []),
                 ("mac", LONG, ("mlx-swift", "2554"), ("llama.cpp", "2048"), []), ("mac", LONG, ("llama.cpp", "672"), ("mlx-swift", "2048"), []),
                 ("android", NATIVE, ("litert-lm-gpu", "2048"), ("llama.cpp-gpu", ""), []),
-                ("android", SHORT, ("litert-lm-gpu", "2048"), ("llama.cpp-gpu", "4096"), [(differs, *two)]),
-                ("mac", NATIVE, ("litert-lm", "2048"), ("llama.cpp", "4096"), [(differs, *two)]),
+                ("android", SHORT, ("litert-lm-gpu", "2048"), ("llama.cpp-gpu", "4096"), []),
+                ("mac", NATIVE, ("litert-lm", "2048"), ("llama.cpp", "4096"), []),
                 # llama.cpp makes its context a multiple of 256: asked for 672 it holds 768
-                ("mac", SHORT, ("litert-lm", "672"), ("llama.cpp", "672"), [(differs, "context of 672 tokens", "context of 768 tokens")]),
+                ("mac", SHORT, ("litert-lm", "672"), ("llama.cpp", "672"), []),
                 ("ios", SHORT, ("core-ai", "768"), ("llama.cpp-cpu", "672"), []), ("mac", SHORT, ("litert-lm", "672"), ("core-ai", "672"), []),
                 ("android", SHORT, ("litert-lm-gpu", "2048"), ("llama.cpp-gpu", "2048"), [])):
             found = board.unlike(plat, task, at(plat, *one, task), at(plat, *other_, task))
             self.assertEqual([u for u in found if u[0] in (differs, silent)], want)
-        self.assertIsNone(board.order("mac", LONG, at("mac", "core-ai", "672"), at("mac", "onnxruntime-genai-webgpu", "2048", v=60)))
-        self.assertEqual(board.order("mac", LONG, at("mac", "core-ai", "2048"), at("mac", "onnxruntime-genai-webgpu", "2048", v=60)), (1, board.SAME_BITS))
+        # two lengths on record are part of the span: the side with the shorter one may owe as much to it as the lengths differ, the other one nothing
+        onnx, stands = lambda n, v: at("mac", "onnxruntime-genai-webgpu", n, v=v), lambda who: (who, board.SAME_BITS)  # noqa: E731
+        known = patch.object(board, "_reserved_lines", lambda: NOT_FASTER)
+        known.start()
+        self.addCleanup(known.stop)
+        for left, right, want in ((("1024", 30), ("2048", 32), stands(1)), (("1024", 30), ("2048", 15.5), None), (("1024", 30), ("2048", 14), stands(0)),
+                                   (("2048", 30), ("1024", 28), stands(0)), (("2048", 30), ("1024", 58), None), (("2048", 30), ("1024", 64), stands(1))):
+            pair = at("mac", "litert-lm", left[0], v=left[1]), onnx(*right)
+            self.assertEqual(board.order("mac", LONG, *pair), want, (left, right))
+            self.assertEqual([w.split(" (")[0] for w in board.not_ranked("mac", LONG, *pair)], [] if want else [differs], (left, right))
+            says = board.order_notes("mac", LONG, *pair, "decode_tps", ("A", "B"))
+            self.assertEqual(says, [f"{'AB'[want[0]]} reserved the " + ("longer context (2,048 against 1,024 tokens) and is ahead all the same" if (left, right)[want[0]][0] == "2048" else
+                                                                        "shorter context (1,024 against 2,048 tokens): the lead is larger than that can be worth")] if want else [])
+        # a CPU pays a little more than the lengths differ
+        cpu = [at("mac", arm, n, v=30) for arm, n in (("litert-lm-cpu", "1024"), ("onnxruntime-genai-cpu", "2048"))]
+        self.assertEqual([round(board._reserve_effect("mac", LONG, *two, "decode_tps"), 3) for two in (cpu, cpu[::-1])], [2.2, 1])
+        known.stop()
+        # an engine that is as fast at any length did the same work at the length of the other one, whoever is ahead
+        for left, right in ((30, 32), (32, 30)):
+            pair = at("mac", "litert-lm", "2048", v=left), at("mac", "llama.cpp", "4096", v=right)
+            self.assertEqual(board.order("mac", LONG, *pair), stands(int(right > left)))
+            self.assertEqual(board.order_notes("mac", LONG, *pair, "decode_tps"), ["compared at a context of 2,048 tokens: llama.cpp is as fast whatever length it reserves"])
+            self.assertIn("compared at a context of 2,048 tokens", board.order_words("mac", LONG, *pair))
+        for arm, n in (("litert-lm", "2048"), ("core-ai", "672"), ("core-ai", "")):
+            self.assertEqual(board.order("mac", LONG, at("mac", arm, n), at("mac", "onnxruntime-genai-webgpu", "2048", v=60)), (1, board.SAME_BITS), (arm, n))
         # the length that a file was made for belongs to the file, an ExecuTorch file's as an NPU file's: no reason against an order,
         # and one that says nothing about the runtimes, whichever length the other side has
         for plat, arm in (("mac", "executorch-mlx"), ("ios", "executorch-xnnpack")):
@@ -353,7 +409,7 @@ class SameState(unittest.TestCase):
         # no order at all: too near, not timed alike, two versions pooled in another set of runs
         near = side("llama.cpp-gpu", [22.01, 22.01, 22.01], PURE)
         self.assertIsNone(board.order("android", NATIVE, slow, near))
-        self.assertEqual(board.order_words("android", NATIVE, slow, near), "no order: too near each other")
+        self.assertEqual(board.order_words("android", NATIVE, slow, near), "no order: " + board.SCATTER)
         self.assertEqual(board.order_words("android", NATIVE, slow, cell("android", "llama.cpp-gpu", fast, NATIVE, cold=True)),
                          f"no order: not timed in the same state ({FULL} / {START_UP})")
         self.assertIsNone(board.order("android", NATIVE, slow, cell("android", "llama.cpp-gpu", fast, NATIVE, cold=True)))
@@ -412,21 +468,33 @@ class SameState(unittest.TestCase):
         # a model of 12 GB or more: in turns that change direction, on the GPU too
         large = {"model_id": "unsloth/Qwen3.8-27B-GGUF/UD-Q4_K_M", "model_file": "Qwen3.8-27B-UD-Q4_K_M.gguf"}
         for other, minutes, ok in (("mlx-swift", (0, 9), False), ("mlx-swift", (1, 2), True)):
-            two = app("mac", other, 40, minutes), app("mac", "llama.cpp", 20, (0, 3) if ok else (10, 12), **large)
+            two = app("mac", other, 30, minutes), app("mac", "llama.cpp", 20, (0, 3) if ok else (10, 12), **large)
             self.assertEqual(any("12 GB" in w for w in why("mac", *two)), not ok)
             self.assertEqual(board.order("mac", LONG, *two) is None, not ok)
-        self.assertTrue(any("12 GB" in w for w in why("mac", (two[0][0], dict(two[0][1], campaign="another")), two[1])))
+        self.assertIsNone(board.order("mac", LONG, (two[0][0], dict(two[0][1], campaign="another")), two[1]))
+        # what a hot machine may have cost the slower side is known on a Mac's GPU: a lead over it stands, on an iPhone none does
+        for plat, v, want in (("mac", 36, None), ("mac", 38, 0), ("ios", 90, None)):
+            two = app(plat, "mlx-swift", v, (0, 9)), app(plat, "llama.cpp", 20, (10, 12), **large)
+            got, notes = board.order(plat, LONG, *two), board.order_notes(plat, LONG, *two, "decode_tps", files=False)
+            self.assertEqual((got and got[0], any("12 GB" in w for w in why(plat, *two))), (want, want is None), (plat, v))
+            self.assertEqual([n.startswith("the runs did not take turns") for n in notes], [] if want is None else [True])
+        self.assertEqual(board.about_the_same("mac", LONG, app("mac", "mlx-swift", 20.2, (0, 9)), app("mac", "llama.cpp", 20, (10, 12), **large)), "")
         # a file that no list names: by what its record says, and the same turns where nothing does
         size = "the size of a model file is not known, and a large one heats the machine, and these were not measured in turns that change direction"
         for says, heavy in (({"model_disk_mb": "40000"}, True), ({"model_disk_mb": "1561"}, False), ({"model_bytes": "40000000000"}, True), ({}, None)):
             file = {"model_id": "org/Another-70B-GGUF", "model_file": "Another-70B.gguf", "model_disk_mb": "", **says}
             for minutes, turns in (((1, 2), True), ((10, 12), False)):
-                pair = app("mac", "mlx-swift", 40, (0, 3), **file), app("mac", "llama.cpp", 20, minutes, **file)
+                pair = app("mac", "mlx-swift", 30, (0, 3), **file), app("mac", "llama.cpp", 20, minutes, **file)
                 self.assertIs(board._heavy("mac", pair[1]), heavy, says)
                 found = why("mac", *pair)
-                self.assertEqual([size in found, any("12 GB" in w for w in found)], [heavy is None and not turns, heavy is True and not turns], (says, minutes))
+                self.assertEqual([any(w.startswith(size) for w in found), any("12 GB" in w for w in found)], [heavy is None and not turns, heavy is True and not turns], (says, minutes))
                 self.assertEqual(board.order("mac", LONG, *pair) is None, heavy is not False and not turns, (says, minutes))
-        self.assertEqual(build_summary.device_row("results/raw/s/1.json", {"metrics": {"coldRun": True}, "model": {"onDiskSizeMB": 1561}}, {})["model_disk_mb"], 1561)
+        # the number of weights in a name proves a small file, never a large one
+        for name, heavy in (("org/Another-2.6B-GGUF", False), ("org/Another-350M", False), ("org/another-3.5b-it", None), ("org/Another-26B-A4B-it", None), ("org/Another-E2B-it", None),
+                            ("org/Another/dynamic_wi4b32_afp32", None), ("org/Another-v1.2B", None)):
+            self.assertIs(board._heavy("android", app("android", "llama.cpp-gpu", 40, (0, 3), model_id=name, model_file="", model_disk_mb="")), heavy, name)
+        for model, size in (({"onDiskSizeMB": 1561}, 1561), ({"bytes": 2664446977}, 2664.4), ({"onDiskSizeMB": 1561, "bytes": 1}, 1561), ({}, None)):
+            self.assertEqual(build_summary.device_row("results/raw/s/1.json", {"metrics": {"coldRun": True}, "model": model}, {})["model_disk_mb"], size, model)
 
     def test_a_launch_gives_one_number(self):
         def app(plat, arm, launches, metric="decode_tps", task=LONG, **extra):
@@ -434,7 +502,7 @@ class SameState(unittest.TestCase):
             the passes of a launch carry one time, elsewhere each its own."""
             rows = [row(plat, arm, task, n == 0, minute=m, **{**FOUR, **({"launch_pass": str(n + 1), "counted_pass": str(len(passes) + 1), "source": "one.jsonl"} if plat == "windows" else {}), metric: str(v),
                                                                  "timestamp": f"2026-12-23T01:{m:02d}:{0 if plat == 'windows' else n:02d}Z", **extra})
-                    for m, passes in enumerate(launches) for n, v in enumerate((1, *passes))]
+                    for m, passes in enumerate(launches) for n, v in enumerate((9000 if metric == "ttft_ms" else 1, *passes))]     # the first pass is the slow one
             return arm, board.arm_row(rows)
         steady = lambda v: [(v, v, v)] * 3  # noqa: E731
         warm_windows = patch.dict(board.REGIME, windows="warm")
@@ -489,8 +557,8 @@ class SameState(unittest.TestCase):
         self.assertEqual((len(a["launches"]), a["warm"], a["ranges"]["decode_tps"]), (3, 22, [21, 23, 3]))
 
     def test_the_launch_that_builds_the_cache_is_none_that_an_order_counts(self):
-        """latest_session counts it as made, so that a sitting of three launches with it is no short one. It enters no number, and it is
-        none of the three launches a side that an order needs: a row with two others shows its number and has no order."""
+        """It enters no number, and it is none of the three launches a side that an order needs: a row with two others shows its number, where
+        no full set of runs stands behind it (test_a_set_that_lost_a_launch_gives_way_to_a_full_one), and has no order."""
         def side(plat, arm, value, launches, built):
             """One pass a launch on Android, five on Windows; the first launch built the engine's cache (built) and read 9."""
             return arm, board.arm_row([
@@ -506,6 +574,30 @@ class SameState(unittest.TestCase):
         a = side("android", "litert-lm-gpu", 40, 3, True)
         self.assertEqual((a[1]["cold_median"], len(a[1]["launches"])), (40, 2))
         self.assertIsNone(board.order("android", LONG, a, side("android", "llama.cpp-gpu", 20, 3, False)))
+
+    def test_a_set_that_lost_a_launch_gives_way_to_a_full_one(self):
+        """2026-12-24: on the Pixel 8a's GPU a set of three launches, of which the first had built the file cache, stood in front of a full one of the
+        same release. Rule: the newest full set of the highest release, and only where there is none the newest."""
+        for plat, arm, full in (("android", "litert-lm-gpu", 3), ("android", "litert-lm-cpu", 2), ("windows", "litert-lm-gpu", 3)):
+            def runs(day, value, launches, built=0, **extra):
+                """One pass a launch on Android, five on Windows; the first `built` launches built the cache."""
+                return [row(plat, arm, LONG, n == 0, 9 if m < built else value, timestamp=f"2026-12-{day}T0{m}:00:00Z", campaign=f"results/raw/2026-12-{day}-one", first_ever=str(m < built),
+                            **{**FOUR, **({"launch_pass": str(n + 1), "counted_pass": "5", "source": f"{day}.jsonl"} if plat == "windows" else {}), **extra})
+                        for m in range(launches) for n in range(5 if plat == "windows" else 1)]
+
+            def shown(*sets):
+                a = board.arm_row([r for s in sets for r in s])
+                return os.path.basename(a["campaign"])[8:10], a["warm" if plat == "windows" else "cold_median"]
+            with self.subTest(arm=arm, plat=plat):
+                old, short = runs(20, 30, full), runs(22, 40, full, 1)
+                self.assertEqual([shown(old, short), shown(short, old)], [("20", 30)] * 2)         # one launch is out: no full set
+                self.assertEqual(shown(old, runs(22, 40, full + 1, 1)), ("22", 40))                 # enough are left
+                self.assertEqual([shown(short), shown(runs(20, 30, full - 1), short)], [("22", 40)] * 2)     # none is full: the newest
+                # neither an older file nor an older release comes back
+                self.assertEqual(shown(runs(20, 30, full, model_file="other.bin"), short), ("22", 40))
+                self.assertEqual(shown(runs(20, 30, full, engine_version="v0.20.1"), runs(22, 40, full, 1, engine_version="v0.21.0")), ("22", 40))
+                # a full set whose replies failed stays: the reader has to see that
+                self.assertEqual(shown(old, runs(22, 40, full + 1, 1, text_check="FAIL:empty")), ("22", None))
 
     def test_a_phones_cpu_needs_the_same_cores_and_its_makers_threads(self):
         """2026-12-23: in a sitting made from an S26's own runs, "llama.cpp is faster" became "LiteRT-LM is faster" without a word
@@ -680,64 +772,205 @@ class SameState(unittest.TestCase):
         self.assertTrue(same([0, 0], [30, 30], "litert-lm-gpu"))
         self.assertTrue(same([0, 0], [30, 30], plat="mac"))
 
-    def test_the_general_android_build_of_llama_cpp_is_an_open_question(self):
+    def test_the_two_packages_of_mlx_are_one_runtime(self):
+        """The faster one is compared for a model that the table names, else the Swift package. The other row stays, says so, and is in no order."""
+        def line(model, swift, python, ours=40):
+            file = {"model_id": f"mlx-community/{model}-4bit", "model_file": ""}
+            return {"swift": cell("mac", "mlx-swift", [swift] * 3, LONG, **file), "ours": cell("mac", "litert-lm", [ours] * 3, LONG),
+                    "python": cell("mac", "mlx-lm", [python] * 3, LONG, engine_version="0.32.5", engine_artifact="mlx 0.32.5 + mlx-metal 0.32.5 + mlx-lm 0.32.2 (libmlx.dylib sha256:0b81)",
+                                   **{**file, "model_file": "7" * 40})}
+        slower = "a slower form of MLX (its {} package); the comparison reads its {} package"
+        other = "another form of MLX (its Python package); for this model the comparison reads its Swift package"
+        for model, swift, python, out, words in (("Qwen3-0.6B", 50, 60, "swift", slower.format("Swift", "Python")), ("Qwen3-0.6B", 60, 50, "python", slower.format("Python", "Swift")),
+                                                 ("gemma-4-e2b-it", 50, 60, "python", other), ("gemma-4-e2b-it", 60, 50, "python", other)):
+            got = board.read_files("mac", LONG, line(model, swift, python))
+            self.assertEqual({k: a.get("other_file", "") for k, (_, a) in got.items() if a.get("other_file")}, {out: words}, (model, swift, python))
+            rest = ({"swift", "python"} - {out}).pop()
+            self.assertIsNotNone(board.order("mac", LONG, got["ours"], got[rest]))
+            for other_one in ("ours", rest):
+                self.assertIsNone(board.order("mac", LONG, got[other_one], got[out]))
+                self.assertIn(words, board.not_ranked("mac", LONG, got[other_one], got[out]))
+            self.assertEqual({k: board.ranks("mac", LONG, line(model, swift, python)).get(k) for k in ("ours", out)}[out], None)
+        # one name, and the form with its own release
+        both = line("Qwen3-0.6B", 50, 60)
+        self.assertEqual([board.runtime_name(both[k][0]) for k in ("swift", "python")], ["MLX"] * 2)
+        self.assertEqual([board.form_name(*both[k]) for k in ("python", "ours")], ["MLX Python mlx-lm 0.32.2", ""])
+        self.assertTrue(board.form_name(*both["swift"]).startswith("MLX Swift "))
+        # without a row of the Swift package, a form that no line names is in no order either
+        alone = {k: v for k, v in line("gemma-4-e2b-it", 50, 60).items() if k != "swift"}
+        self.assertEqual(board.read_files("mac", LONG, alone)["python"][1]["other_file"], other)
+        for x in board._second_forms(board.SECOND_FORMS_TSV):
+            self.assertGreater(float(x["of_seconds"]) / float(x["seconds"]), 1.05, x)
+
+    def test_a_model_folder_named_by_its_commit(self):
+        """MLX's Python package writes the commit of the folder it ran. The folder is the repository, and another commit than the one on record is said."""
+        repo, commit = "mlx-community/Qwen3-0.6B-4bit", "73e3e38d981303bc594367cd910ea6eb48349da8"
+        with patch.object(public_files, "not_public", NOT_PUBLIC):
+            self.assertEqual([public_files.not_public(repo, name, "", "2026-12-23") for name in ("", commit, "7" * 40)], ["", "", ""])
+        a = {"model_id": repo, "model_sha256": "", "date": "2026-12-23"}
+        self.assertEqual([board._other_commit(dict(a, model_file=name)) for name in ("", commit, "a.gguf")], ["", "", ""])
+        self.assertEqual(board._other_commit(dict(a, model_file="7" * 40)), "the model folder ran at commit 77777777, and its weights are on record from commit 73e3e38d")
+
+    def test_how_a_page_may_show_two_numbers(self):
+        """by_numbers: an order, about the same, one higher by the numbers alone, or open; and whether one more set of runs with both sides would decide it."""
+        def step(one, other, plat="mac", metric="decode_tps"):
+            found = board.by_numbers(plat, LONG, one, other, metric)
+            turned = board.by_numbers(plat, LONG, other, one, metric)
+            self.assertEqual((turned[0], turned[1] if turned[1] is None else 1 - turned[1], turned[2]), found)      # the same from both sides
+            return found
+        number = lambda arm, v, **more: cell("mac", arm, [v - .1, v, v + .1], LONG, **more)  # noqa: E731
+        fast, slow, near = number("mlx-swift", 60), number("litert-lm", 40), number("litert-lm", 60.2)
+        self.assertEqual([step(fast, slow)[1:], step(fast, near)], [(0, False), ("level", None, False)])
+        self.assertIn(step(fast, slow)[0], ("order", "own files"))
+        # two sittings, and nobody knows how far two of them lie apart here: the numbers alone say it, by more than the place moves by itself (changed.py)
+        later = lambda one, day="2026-12-22", **more: (one[0], dict(one[1], campaign="another", date=day, **more))  # noqa: E731
+        with patch.object(board, "_sittings_differ", dict), patch.object(board.changed, "place_limit", lambda *where: 12):
+            self.assertEqual([step(fast, later(slow)), step(fast, later(number("litert-lm", 56))), step(fast, later(number("litert-lm", 54)))],
+                             [("by the numbers", 0, True), ("open", None, True), ("open", None, True)])     # 60 against 56 and 54: 7 and 11 %
+            self.assertEqual(step(fast, later(number("litert-lm", 58))), ("open", None, False))              # 3 %: one more set would not decide it either
+            # something known could turn it: a reply that failed, and a fault of the slower side; the same fault of the faster one cannot
+            self.assertEqual(step(fast, later(slow, text_fail_n=0, ceiling_fell="the clock's ceiling fell during these launches")), ("open", None, False))
+            self.assertEqual(step((fast[0], dict(fast[1], ceiling_fell="the clock's ceiling fell during these launches")), later(slow))[:2], ("by the numbers", 0))
+            with unittest.mock.patch.object(board, "_out_of_the_count", lambda *x: True):        # its reply collapsed: no number of that side names anybody
+                self.assertEqual(step((fast[0], dict(fast[1], ceiling_fell="the clock's ceiling fell during these launches")), later(slow)), ("open", None, False))
+            # a question with a size that covers the gap, one that does not, and one that only says "not measured beside the others"
+            for asked, want in (({"times": 1.6, "words": ["x"]}, "open"), ({"times": 1.2, "words": ["x"]}, "by the numbers"), ({"times": None, "words": ["x"]}, "open"),
+                                ({"times": None, "words": ["x"], "side": True, "sized": 1}, "by the numbers"), ({"times": None, "words": ["x"], "side": True, "sized": 1.6}, "open")):
+                self.assertEqual(step(fast, later(slow, open={"decode_tps": asked}))[0], want, asked)
+        with patch.object(board, "_sittings_differ", dict), patch.object(board, "_place_line", lambda *x: None):    # nobody counts this number at the place
+            self.assertEqual(step(fast, later(slow)), ("open", None, True))
+        # the runs of the two overlap: the numbers name none, however far apart their middles lie
+        self.assertEqual(step(number("mlx-swift", 60), cell("mac", "litert-lm", [30, 31, 70], LONG))[:2], ("open", None))
+        # every reason that takes an order is of one kind or the other; a state that was not recorded is nothing against a number
+        self.assertTrue(all("not timed in the same state (x / y)".startswith(w) or len(w) > 8 for w in board.NOT_SIDE_BY_SIDE if w))
+
+    def test_the_second_pass_alone_on_the_laptop(self):
+        """LiteRT-LM's older rows on the Windows laptop's GPU keep the second pass alone. With Qwen3 0.6B the middle one of passes 2 to 4 was up to 1.044 times as fast."""
+        def pair(theirs, model="Qwen3-0.6B", **more):
+            return [cell("windows", arm, [v, v + .1, v + .2], NATIVE, model_id=f"org/{model}", **more) for arm, v in (("litert-lm-gpu", 100), ("llama.cpp-gpu", theirs))]
+        said = "LiteRT-LM's reply is that of the second pass alone: the middle one of passes 2 to 4 was up to 1.044 times as fast"
+        for theirs, model, want in ((107, "Qwen3-0.6B", None), (112, "Qwen3-0.6B", 1), (107, "Qwen3-4B", 1), (107, "another-1B", None), (93, "Qwen3-0.6B", 0)):
+            got = board.order("windows", NATIVE, *pair(theirs, model))
+            self.assertEqual(got and got[0], want, (theirs, model))
+            self.assertEqual(said in board.not_ranked("windows", NATIVE, *pair(theirs, model)), want is None, (theirs, model))
+        self.assertEqual([board._second_pass_effect("windows", (arm, dict(pair(107)[0][1], names_pass=names)), metric) for arm, names, metric in (
+            ("litert-lm-gpu", False, "decode_tps"), ("litert-lm-gpu", True, "decode_tps"), ("litert-lm-gpu", False, "prefill_tps"), ("litert-lm-igpu", False, "decode_tps"),
+            ("llama.cpp-gpu", False, "decode_tps"))], [1.044, 1, 1, 1, 1])
+
+    def test_the_words_of_a_number_that_did_not_hold_its_speed(self):
+        """"Slowed down" only where the last counted pass is a slow one; an engine that was as fast again by then "did not hold its speed"."""
+        for passes, near, kept, which in (((100, 553, 528, 463, 470), 500, "slowed down", "the"), ((100, 600, 463, 560, 555), 555, "did not hold its speed", "a")):
+            rows = [row("mac", "mlx-swift", NATIVE, n == 0, v + launch / 100, timestamp=f"2026-12-23T0{launch}:{n:02d}:00Z", **FOUR) for launch in (1, 2, 3) for n, v in enumerate(passes)]
+            one, rival = ("mlx-swift", board.arm_row(rows)), cell("mac", "llama.cpp", [near, near + .1, near + .2], NATIVE)
+            self.assertRegex(board.slowed_words(one[1], "decode_tps"), f"^one side {kept} during its runs: {which} counted pass is [12]\\d % slower than the pass before it$")
+            self.assertIn(board.slowed_words(one[1], "decode_tps"), board.not_ranked("mac", NATIVE, one, rival))
+            self.assertRegex(" ".join(board.row_notes("mac", NATIVE, one)), f"The device {kept} during its runs: {which} counted reply is [12]")
+            self.assertIn(f"MLX {kept} during its runs, and the order holds", board.order_words("mac", NATIVE, one, cell("mac", "llama.cpp", [200, 200.1, 200.2], NATIVE), names=("MLX", "llama.cpp")))
+
+    def test_a_row_of_the_older_text_says_so(self):
+        for tokens, version, want in ((1107, "", ["Its runs read the older version of the text (17 tokens fewer)."]), (1098, "", ["Its runs read the older version of the text."]),
+                                      (1124, "noref-2026-10-19", [])):
+            one = cell("mac", "mlx-swift", [40] * 3, LONG, prompt_tokens=str(tokens), prompt_version=version)
+            self.assertEqual([n for n in board.row_notes("mac", LONG, one) if "older version" in n], want)
+        self.assertFalse([n for n in board.row_notes("mac", NATIVE, cell("mac", "mlx-swift", [40] * 3, NATIVE)) if "older version" in n])
+
+    def test_the_makers_package_beside_our_own_build(self):
+        """Where the maker's package was measured beside our build, an order against that number has to hold for the size and 10 % more, and says it; where nobody measured it, the row
+        says so and keeps its order."""
+        base = {**dict.fromkeys(board.fastest_forms.COLUMNS, "-"), "name": "Google's package", "against": "all: v0.21.0", "platform": "mac", "processor": "GPU", "devices": "all",
+                "runtime": "litert-lm", "status": "open", "form": "the maker's package", "found": "as the source has it", "source": "results", "checked_on": "2026-12-23", "shows": "engine_artifact~the-package",
+                "release": "v0.21.0", "proof": "measured in turns", "id": "package", "joins": "replaces", "source": "https://example.com", "watch": "github:google-ai-edge/LiteRT-LM", "trial": "by hand"}
+        ours = cell("mac", "litert-lm", [20, 20.01, 20.02], LONG, model_id="org/Qwen3-0.6B", engine_version="v0.21.0")
+        rival = lambda v: cell("mac", "llama.cpp", [v, v + .01, v + .02], LONG, model_id="org/Qwen3-0.6B", engine_version="b13368")  # noqa: E731
+        with tempfile.TemporaryDirectory() as folder:
+            theirs = cell("mac", "litert-lm", [20, 20.01, 20.02], LONG, model_id="org/Qwen3-0.6B", engine_version="v0.21.0", engine_artifact="the-package 0.21.0")
+            for package, times, want in (("faster", f"Qwen3 0.6B @ {LONG}: decode_tps 1.5", {29: None, 32.9: None, 33.4: 1, 15: 0}), ("unpaired", "-", {29: 1, 33.4: 1, 15: 0})):
+                path = os.path.join(folder, f"{package}.tsv")
+                line = {**base, "package": package, "times": times}
+                with open(path, "w", encoding="utf-8") as fh:
+                    fh.write("\t".join(line) + "\n" + "\t".join(line.values()) + "\n")
+                with patch.object(board.fastest_forms, "TABLE", path), patch.object(board, "_build_lacks", lambda plat, one, metric: "our own build" if one[0].startswith("litert") else ""):
+                    self.assertFalse([n for n in board.form_notes("mac", LONG, theirs, "decode_tps") if "package" in n])      # a number of the package itself
+                    self.assertIsNone(board._package_size("mac", LONG, theirs, "decode_tps"))
+                    for v, who in want.items():
+                        pair = ours, rival(v)
+                        if package == "unpaired":       # nobody measured it: _build_lacks decides
+                            self.assertIn("our own build", board.not_ranked("mac", LONG, *pair))
+                            self.assertIsNone(board._package_size("mac", LONG, ours, "decode_tps"))
+                            continue
+                        got = board.order("mac", LONG, *pair)
+                        self.assertEqual(got and got[0], who, (package, v))
+                        self.assertNotIn("our own build", board.not_ranked("mac", LONG, *pair))
+                        if who is None:
+                            self.assertTrue([w for w in board.not_ranked("mac", LONG, *pair) if "Google's package" in w], v)
+                        notes = [n for n in board.order_notes("mac", LONG, *pair, "decode_tps", ("LiteRT-LM", "llama.cpp")) if "package" in n]
+                        self.assertEqual(notes, ["the maker's own package replies 1.5 times as fast as our build here; llama.cpp is ahead even so"] if who == 1 else [], v)
+
+    def test_the_doubt_between_two_numbers(self):
+        """By how much two numbers may lie nearer to each other than they are shown: a page takes a number that no order reads for "not behind" only within it."""
+        at = lambda arm, v, n="2048", metric="decode_tps", **more: cell("mac", arm, [v] * 3, LONG, metric=metric, context_tokens=n, **{**FOUR, **more})  # noqa: E731
+        doubt = lambda *pair, metric="decode_tps": board.doubt("mac", LONG, *pair, metric)  # noqa: E731
+        onnx = "onnxruntime-genai-webgpu"
+        known = patch.object(board, "_reserved_lines", lambda: NOT_FASTER)
+        known.start()
+        self.addCleanup(known.stop)
+        self.assertEqual(doubt(at("litert-lm", 30), at(onnx, 40)), 1.05)      # the line of an order itself
+        # half the context may be worth twice the speed, and only the better number owes it
+        for ours, theirs, want in ((("1024", 30), ("2048", 20), 2.1), (("1024", 20), ("2048", 30), 1.05), (("2048", 20), ("1024", 30), 2.1)):
+            pair = at("litert-lm", ours[1], ours[0]), at(onnx, theirs[1], theirs[0])
+            self.assertEqual([doubt(*pair), doubt(*pair[::-1])], [want] * 2, (ours, theirs))
+        # two sittings bring what one program differs by between two of them, and a reason without a size leaves none
+        apart = at("litert-lm", 30), at(onnx, 40, campaign="results/raw/another")
+        needs = board._needs("mac", LONG, *apart, "decode_tps")
+        self.assertEqual(doubt(*apart), None if math.inf in needs else round(1 + max(needs[1:]) / 100, 2))
+        self.assertIsNone(doubt(at("litert-lm", 30, ""), at(onnx, 40)))
+
+    def test_a_faster_public_form_of_the_slower_side(self):
+        """A size measured with this very model and task, on this device against this release, is part of the span. Every other one is a sentence."""
         def side(arm, minutes, times=1, engine="v1", device="SM-S942Q", task=LONG, tokens=1355, file=PURE):
-            """Two launches in turns from a free clock (tokens None: no count on record): prompt 100 tok/s, first token 20 ms after it, reply 20 tok/s, all of it `times` as fast."""
+            """Two launches in turns from a free clock: prompt 100 tok/s, first token 20 ms after it, reply 20 tok/s, all of it `times` as fast."""
             return arm, dict(board.arm_row([
-                row("android", arm, task, True, 20 * times, minute=m, prefill_tps=str(100 * times), ttft_ms=str(((tokens or 20) * 10 + 20) / times), prompt_tokens=str(tokens or ""),
+                row("android", arm, task, True, 20 * times, minute=m, prefill_tps=str(100 * times), ttft_ms=str((tokens * 10 + 20) / times), prompt_tokens=str(tokens),
                     gen_tokens="256", pass_state=FULL, cpu_cap_start_drop_pct="0", engine_version=engine, device=device, **file) for m in minutes]), first_token_clock="one clock")
-        def got(times, metric, engine="b13368", **more):
-            pair, task = (side("litert-lm-cpu", (0, 10), times, **more), side("llama.cpp", (5, 9), engine=engine, **more)), more.get("task", LONG)
-            return [board.order("android", task, *x, metric) for x in (pair, pair[::-1])], board.not_ranked("android", task, *pair, metric)
-        first, second = [(0, board.SAME_BITS), (1, board.SAME_BITS)], [(1, board.SAME_BITS), (0, board.SAME_BITS)]
-        ran, unsettled = "llama.cpp ran its general Android build here, and ", "whether the Snapdragon build of the same release is faster at this is not settled"
-        read = ran + "with Qwen3 0.6B and Gemma 4 E2B the Snapdragon build of the same release read a 1K prompt more than three times as fast"
-        untried = "another public build of the same release has not been tried on this phone yet"
-        for metric, inside, beyond, here, pixel in (("prefill_tps", 2, 6.1, read, "; on a Galaxy S26 it read the prompt much faster with Qwen3 0.6B and Gemma 4 E2B"), ("ttft_ms", 2, 6.1, read, "; on a Galaxy S26 it read the prompt much faster with Qwen3 0.6B and Gemma 4 E2B"),
-                                                    ("decode_tps", 1.9, 2.1, ran + unsettled, "")):
-            # twice as fast at the prompt: the other build may be faster still
-            self.assertEqual(got(inside, metric), ([None, None], [here]), metric)
-            self.assertEqual(got(inside, metric, device="Pixel 8a"), ([None, None], [untried + pixel]), metric)
-            self.assertEqual(got(beyond, metric)[0], first, metric)
-            # llama.cpp ahead keeps its order. The Snapdragon build, a build that is no release and another phone are not asked
-            self.assertEqual(got(0.5, metric)[0], second, metric)
-            for more in ({"engine": "b13368-snapdragon"}, {"engine": "v1"}, {"device": "SM-S938Q"}):
-                self.assertEqual(got(inside, metric, **more)[0], first, (metric, more))
-        # the short chat: bounds alone
-        chat = {"task": SHORT, "tokens": 20}
-        self.assertEqual([got(t, "decode_tps", **chat) for t in (1.08, 1.2)], [([None, None], [ran + unsettled]), (first, [])])
-        self.assertEqual(got(1.08, "decode_tps", device="Pixel 8a", **chat)[1], [untried])
-        # most stored chats have no token count: the task says that they are short
-        uncounted, a = {"task": SHORT, "tokens": None}, side("llama.cpp", (5, 9), engine="b13368", task=SHORT, tokens=None)[1]
-        self.assertEqual((a["prompt_tokens"], [board._asked("android", SHORT, "llama.cpp", a, m)["words"][-1] for m in ("decode_tps", "ttft_ms")]), (None, [ran + unsettled] * 2))
-        self.assertEqual([board._build_gain(task, a, "decode_tps") for task in (SHORT, "native-benchmark-20x128", NATIVE, LONG)], [1.08, 1.08, 1.95, 1.95])
-        # the numbers stay, and the sentence beside the row says what is true of it: its release, its phone, its text
-        rival = lambda **k: side("llama.cpp", (5, 9), **{"engine": "b13368", **k})  # noqa: E731
-        note = lambda **k: board.build_note("android", k.get("task", LONG), *rival(**k))  # noqa: E731
-        self.assertEqual(rival()[1]["cold_median"], 20)
-        s26 = ("llama.cpp ran its general Android build here. With Qwen3 0.6B and Gemma 4 E2B the Snapdragon build of the same release read a 1K prompt more than three times as fast on this phone's "
-               "CPU (23 December 2026); this row has not run with it yet.")
-        step = ("llama.cpp ran with its default prompt step here. With a step of 60 tokens the same build read a 1K prompt of Qwen3 0.6B 1.7 times as fast on this phone "
-                "(23 December 2026); this row has not run with it yet.")
-        self.assertEqual([note(), note(device="Pixel 8a"), note(device="Pixel 11 Pro")], [s26, step, step.replace("1.7", "1.9")])
-        self.assertEqual([note(engine="b11721"), note(engine="b11721", device="Pixel 8a")], [s26.replace("the same release", "b13368"), step.replace("the same build", "b13368")])
-        self.assertEqual([note(device="SM-S942U1 (DDP m1q-36)"), note(device="Pixel 8a (DDP akita-35)")], [s26.replace("this phone", "a Galaxy S26"), step.replace("this phone", "a Pixel 8a")])
-        for none in ({"engine": "b13368-snapdragon"}, {"device": "SM-S938Q"}, chat, {"device": "Pixel 8a", **chat}, uncounted, {"device": "Pixel 8a", **uncounted}):
-            self.assertEqual(note(**none), "", none)
-        self.assertEqual([board.build_note("android", LONG, *side(arm, (5, 9), engine=e)) for arm, e in (("litert-lm-cpu", "v1"), ("llama.cpp-gpu", "b13368"))], ["", ""])
-        # a launch with a prompt step of its own: no sentence, and the question stays
-        a = dict(rival(device="Pixel 8a")[1], records=[("results/raw/s/1.json", "")])
-        for command, said in (("./llama-cli -t 4 -st -ub 60", ""), ("./llama-cli -t 4 -st", step)):
-            with patch.object(board, "_raw_file", lambda source, c=command: {"": {"conditions": {"engineCommand": c}}}):
-                self.assertEqual(board.build_note("android", LONG, "llama.cpp", a), said)
-                self.assertEqual(board._asked("android", LONG, "llama.cpp", a, "prefill_tps")["times"], 5.7)
-        # a first token gains with the reading of the prompt alone
-        a = rival()[1]
-        self.assertAlmostEqual(board._build_gain(LONG, a, "ttft_ms"), 13570 / (13550 / 5.7 + 20))
-        self.assertEqual(board._build_gain(LONG, dict(a, prefill=None), "ttft_ms"), 5.7)
-        # a line that says what the Q4_0 file gives is about the same work: the larger one counts. Any other question multiplies
-        asked = lambda **q: board._asked("android", LONG, "llama.cpp", dict(a, open={"decode_tps": {"words": ["w"], **q}}), "decode_tps")["times"]  # noqa: E731
-        self.assertEqual([asked(times=1.2, llama_file=True), asked(times=2.2, llama_file=True), asked(times=2), asked(times=None)], [1.95, 2.2, 3.9, None])
+        def pair(times, engine="b13368", **more):
+            return side("litert-lm-cpu", (0, 10), times, **more), side("llama.cpp", (5, 9), engine=engine, **more)
+        def got(times, metric, **more):
+            two = pair(times, **more)
+            return [board.order("android", LONG, *x, metric) for x in (two, two[::-1])], board.not_ranked("android", LONG, *two, metric), board.order_notes("android", LONG, *two, metric, ("A", "B"))
+        first, second, none = [(0, board.SAME_BITS), (1, board.SAME_BITS)], [(1, board.SAME_BITS), (0, board.SAME_BITS)], [None, None]
+        model, ours = board.form_row("android", LONG, *side("llama.cpp", (5, 9)))[0]["model"], board.runtime_name("litert-lm-cpu")
+        base = {**dict.fromkeys(board.fastest_forms.COLUMNS, "-"), "name": "-", "against": "-", "package": "-", "platform": "android", "processor": "CPU", "found": "as the source has it", "source": "results", "checked_on": "2026-12-01",
+                "watch": "github:owner/engine", "joins": "replaces", "status": "open", "trial": "android llama.cpp unsloth/Qwen3-0.6B-GGUF short-chat", "since": "always"}
+        lines = [{**base, "id": "build", "devices": "Galaxy S26", "runtime": "llama.cpp", "status": "fastest", "form": "b13368, the Snapdragon build", "name": "the Snapdragon build, b13368",
+                  "proof": "measured in turns", "times": f"{model} @ {LONG}: prefill_tps 5.4 ttft_ms 5.4 decode_tps 1.9", "against": "all: b13368", "shows": "engine_version~snapdragon", "release": "b13368"},
+                 {**base, "id": "new", "devices": "all", "runtime": "litert-lm", "status": "fastest", "form": "v2", "name": "v2", "proof": "not measured", "shows": "engine_version~v2", "release": "v2"},
+                 {**base, "id": "chat", "devices": "all", "runtime": "litert-lm", "form": "the chat file", "name": "the chat file", "proof": "by its maker's words", "times": f"{model}: decode_tps 1.4",
+                  "shows": "model_file~chat", "release": "v2"}]
+        with tempfile.TemporaryDirectory() as folder:
+            path = os.path.join(folder, "forms.tsv")
+            with open(path, "w", encoding="utf-8") as fh:
+                fh.write("\t".join(base) + "\n" + "".join("\t".join(x.values()) + "\n" for x in lines))
+            with patch.object(board.fastest_forms, "TABLE", path):
+                for metric, inside, beyond, size in (("prefill_tps", 2, 6.1, "5.4"), ("ttft_ms", 2, 6.1, "5.4"), ("decode_tps", 1.9, 2.1, "1.9")):
+                    said = f"was measured here, up to {size} times as fast (the Snapdragon build, b13368)"
+                    self.assertEqual(got(inside, metric), (none, [f"another public form of llama.cpp {said}"], []), metric)
+                    self.assertEqual(got(beyond, metric)[0::2], (first, [f"another public form of B {said}: the lead is larger"]), metric)
+                    # llama.cpp ahead keeps its order, and beside the slower number stands what nobody measured
+                    newer, chat = f"a newer public version of {ours} exists (v2); not measured here yet", f"another public form of {ours} may be faster (the chat file); its maker says up to 1.4 times as fast; not measured here yet"
+                    self.assertEqual(got(0.5, metric)[0::2], (second, [newer, chat] if metric == "decode_tps" else [newer]), metric)
+                    # the build itself has no question, and a size against another release or on another phone is none for this number
+                    self.assertEqual(got(inside, metric, engine="b13368-snapdragon"), (first, [], []), metric)
+                    self.assertEqual(got(inside, metric, engine="b12973")[0::2], (first, [
+                        f"another public form of llama.cpp may be faster (the Snapdragon build, b13368); with another model, text, phone or release it was up to {size} times as fast; not measured here yet"]), metric)
+                    self.assertEqual(got(inside, metric, device="SM-S938Q"), (first, [], []), metric)
+                    self.assertIn(newer, board.order_words("android", LONG, *pair(0.5), metric))
+                one = pair(1)[0]
+                self.assertEqual(board.notes_beside("android", LONG, one), {"prefill_tps": [newer], "ttft_ms": [newer], "decode_tps": [newer, chat]})
+                self.assertEqual([n for n in board.row_notes("android", LONG, one) if "public" in n], [newer[0].upper() + newer[1:] + ".", chat[0].upper() + chat[1:] + " (the reply)."])
+                # a line that says what the Q4_0 file gives is about the same work: the larger one counts. Any other question multiplies
+                a = pair(1)[1][1]
+                asked = lambda **q: board._asked("android", LONG, "llama.cpp", dict(a, open={"decode_tps": {"words": ["w"], **q}}), "decode_tps")["times"]  # noqa: E731
+                self.assertEqual([asked(times=1.2, llama_file=True), asked(times=2.2, llama_file=True), asked(times=2), asked(times=None)], [1.9, 2.2, 3.8, None])
 
     def test_a_number_that_is_known_to_read_too_low_says_so_and_is_never_the_slower_one(self):
         def side(arm, engine, times=1, task=LONG, device="SM-S942Q", tokens=1338, **more):
@@ -813,14 +1046,57 @@ class SameState(unittest.TestCase):
             self.assertIs(build_summary.device_row(os.path.join(tmp, "r.json"), gone, {}, campaign="c")["first_ever"], False)
         # and the memory is of the other launches too, on every place of compute: the later pass of the first launch held 900 MB
         for arm in ("litert-lm-gpu", "litert-lm-npu", "litert-lm-cpu"):
-            rows = [build_summary.device_row(f"results/raw/s/{n}-{i}.json", {**(d := record(n, i, 20, None, first=n == 1 and i == 1)), "runtime": arm,
-                                                                               "metrics": {**d["metrics"], "memoryMedianResidentMB": 900 if n == 1 else 600}}, {})
+            rows = [{**build_summary.device_row(f"results/raw/s/{n}-{i}.json", {**(d := record(n, i, 20, None, first=n == 1 and i == 1)), "runtime": arm,
+                                                                               "metrics": {**d["metrics"], "memoryMedianResidentMB": 900 if n == 1 else 600}}, {}), "mem_way": "middle"}
                     for n, i in ((1, 1), (1, 2), (2, 1))]
             build_summary.mark_first_ever_launches(rows)
             self.assertEqual(board.arm_row([build_summary.as_csv_row(r) for r in rows])["mem"], 600, arm)
         # a Mac's runner removes the caches after every launch, and its records say so in a text
         for cache in (built, "beside the model, before: none"):
             self.assertEqual(number(*[record(1, i, 20 + i, cache, "mac") for i in range(1, 5)])["warm"], 23)
+
+    def test_the_log_says_which_launch_built_the_file_cache(self):
+        """A record's mark says only that the runner found no note about the file, the engine build and the context length on the phone. The
+        lines are the engine's own (v0.19.0 and v0.21.0). GPU: each part of the model asks for its stored program."""
+        ask = "I0000 00:00:1798.1 1 delegate_kernel.cc:1016] Initializing OpenCL-based API from serialized data."
+        back = "I0000 00:00:1798.2 1 delegate_kernel.cc:902] Initialized InferenceContext from serialized data."
+        misfit = "W0000 00:00:1798.2 1 delegate_kernel.cc:911] Deserialization failed: INVALID_ARGUMENT: a part that never fits"
+        wrote, loaded = "VERBOSE: XNNPack weight cache: written to '/data/m.xnnpack_cache'.", "VERBOSE: XNNPack weight cache loaded from '/data/m.xnnpack_cache'."
+        logs = {"made": ("gpu", [ask, ask, ask], "built", 2), "made, the last part like one before it": ("gpu", [ask, ask, ask, back], "built", 2),
+                "read": ("gpu", [ask, back] * 3, "read back", 3), "read in part": ("gpu", [ask, misfit, ask, misfit, ask, back], "read back in part", 3),
+                "one part made": ("gpu", [ask, back, ask, ask, back], "built", 4), "silent": ("gpu", ["The sky is blue."], "not said", None),
+                "written": ("cpu", [wrote], "built", 2), "loaded": ("cpu", [loaded], "read back", 2)}
+        def record(launch, i, name, mark, value=20, runtime=None, plat="android", **conditions):
+            return {"runtime": runtime or f"litert-lm-{logs[name][0]}", "task": LONG, "timestamp": f"2026-12-23T01:{launch}0:00Z", "engineVersion": "v0.21.0",
+                    "model": {"id": "org/m", "file": "m.litertlm"}, "device": {"modelIdentifier": "SM-S942Q", "systemName": {"android": "Android", "mac": "macOS", "windows": "Windows"}[plat]},
+                    "platform": plat, "conditions": {"iterationIndex": i, **conditions}, "provenance": {"rawLog": f"{name}.log"},
+                    "metrics": {"decodeTokensPerSecond": value, "coldRun": i == 1, "firstEver": mark}}
+        with tempfile.TemporaryDirectory(prefix="same-state-") as tmp:
+            for name, (_, lines, _, _) in logs.items():
+                pathlib.Path(tmp, f"{name}.log").write_text("\n".join(["a first line", *lines, "a last line"]))
+            row = lambda r: build_summary.device_row(os.path.join(tmp, "r.json"), r, {}, campaign="c")
+            for name, (_, _, said, line) in logs.items():
+                for marks in ({"mark": True}, {"mark": None, "launchFirstEver": True}, {"mark": None}, {"mark": False}):
+                    r = row(record(1, 1, name, **marks))
+                    marked = marks["mark"] or "launchFirstEver" in marks
+                    self.assertEqual((r["engine_cache"], r["engine_cache_from"]), (said, line and f"{name}.log:{line}"), name)
+                    self.assertIs(r["first_ever"], True if said == "built" else marks["mark"] if not marked else said == "not said", (name, marks))
+            # no log: the mark stands; another engine, another system and the NPU have no such lines, whatever stands in the file
+            r = row({**record(1, 1, "read", True), "provenance": {"rawLog": "gone.log"}})
+            self.assertEqual((r["engine_cache"], r["first_ever"]), ("not said", True))
+            for more in ({"runtime": "llama.cpp-gpu"}, {"runtime": "litert-lm-npu"}, {"plat": "mac"}, {"plat": "windows"}):
+                r = row(record(1, 1, "read", True, **more))
+                self.assertEqual((r["engine_cache"], r["engine_cache_from"], r["first_ever"]), (None, None, True), more)
+            # a set of three launches of two passes, the first one marked: the mark is on the first pass alone, and it stays or goes for both
+            for name, n in (("read", 3), ("read in part", 3), ("made", 2), ("silent", 2)):
+                rows = [row(record(k, i, name if k == 1 else "read", (k, i) == (1, 1) or None, 20 * i)) for k in (1, 2, 3) for i in (1, 2)]
+                build_summary.mark_first_ever_launches(rows)
+                a = board.arm_row([build_summary.as_csv_row(r) for r in rows])
+                self.assertEqual((a["cold_median"], a["cold_n"], a["warm"], a["warm_n"]), (20, n, 40, n), name)
+            # and one that built the cache without a mark is out with both of its passes
+            rows = [row(record(k, i, "made" if k == 2 else "read", None, 20 * i)) for k in (1, 2, 3) for i in (1, 2)]
+            build_summary.mark_first_ever_launches(rows)
+            self.assertEqual([r["first_ever"] for r in rows], [None, None, True, True, None, None])
 
     def test_every_reader_of_a_raw_folder_marks_the_whole_launch(self):
         """The mark is on the first pass's record alone, so a reader that does not go through the summary sets it on the other passes itself."""
@@ -853,9 +1129,367 @@ class SameState(unittest.TestCase):
             for reader, rows in read.items():
                 self.assertEqual(sorted((r["timestamp"][14:16], r["first_ever"]) for r in rows), [("10", "True")] * 2 + [("20", "False")] * 2, reader)
 
+    def test_a_sentence_for_one_row_names_a_stored_row(self):
+        with open(board.ROW_NOTES_TSV, encoding="utf-8", newline="") as fh:
+            said = {(r["campaign"], r["runtime"], r["model_id"], r["task"]) for r in csv.DictReader(fh, delimiter="\t")}
+        with open(os.path.join(board.ROOT, "results", "summary", "device-runs.csv"), encoding="utf-8", newline="") as fh:
+            stored = {(os.path.basename(r["campaign"]), r["runtime"], r["model_id"], r["task"]) for r in csv.DictReader(fh)}
+        self.assertEqual(said - stored, set(), "devices/row-notes.tsv: these lines name no stored row")
+
+    def test_a_named_set_of_runs_keeps_its_numbers_and_has_no_order(self):
+        why = "other programs took up to 11 cores of the computer during this set of runs"
+        with tempfile.TemporaryDirectory() as tmp:
+            path = pathlib.Path(tmp, "runs.tsv")
+            path.write_text(f"campaign\tplace\twhy\n2026-07-30-fixture-mac\tCPU\t{why}\n", encoding="utf-8")
+            for arms, campaign, stands in ((("litert-lm-cpu", "llama.cpp-cpu"), "2026-07-30-fixture-mac", False), (("litert-lm-cpu", "llama.cpp-cpu"), "2026-07-31-fixture-mac", True),
+                                           (("mlx-swift", "llama.cpp"), "2026-07-30-fixture-mac", True)):       # the row measured again, and another place
+                pair = [cell("mac", arm, (v - .1, v, v + .1), SHORT, campaign=f"results/raw/{campaign}") for arm, v in zip(arms, (21, 42))]
+                pair = [(arm, {**a, "launches": a["launches"] * 2}) for arm, a in pair]
+                self.assertEqual(board.order("mac", SHORT, *pair)[0], 1)
+                with patch.object(board, "DISTURBED_RUNS_TSV", str(path)):
+                    self.assertEqual((board.order("mac", SHORT, *pair) or [None])[0], 1 if stands else None, (arms, campaign))
+                    self.assertEqual(board.not_ranked("mac", SHORT, *pair), [] if stands else [why])
+                    self.assertEqual(board.beside_mark("mac", *pair[0]), "" if stands else f"⚠ {why}; no order until it is measured again")
+                    self.assertEqual(board.row_notes("mac", SHORT, pair[0]), [] if stands else [f"O{why[1:]}, so it is in no order until it is measured again."])
+                    self.assertEqual(pair[1][1]["warm"], 42)
+        self.assertEqual(board._disturbed_runs(os.path.join(tmp, "none.tsv")), {})        # a small tree without the table
+        def without_a_number(lines, rows):
+            """The lines that name no stored number, and so do nothing: another place than board.place says, a set of runs that is not there."""
+            there = {(os.path.basename(r["campaign"]), board.place(r["platform"], r["runtime"])) for r in rows}
+            return [line for line in lines if tuple(line[:2]) not in there]
+        pc = [{"platform": "windows", "runtime": arm, "campaign": "results/raw/pc"} for arm in ("litert-lm-gpu-igpu", "llama.cpp-cpu")]
+        lines = [[name, where, why] for name, where in (("pc", "integrated GPU"), ("pc", "CPU"), ("pc", "GPU"), ("pc", "iGPU"), ("other", "CPU"))]
+        self.assertEqual(without_a_number(lines, pc), lines[2:])
+        with open(board.DISTURBED_RUNS_TSV, encoding="utf-8", newline="") as fh:       # the file itself
+            header, *lines = csv.reader(fh, delimiter="\t")
+        self.assertEqual((header, lines), (["campaign", "place", "why"], sorted(lines)))
+        with open(os.path.join(board.ROOT, "results", "summary", "device-runs.csv"), encoding="utf-8", newline="") as fh:
+            self.assertEqual(without_a_number(lines, csv.DictReader(fh)), [], "devices/disturbed-runs.tsv: these lines name no stored number")
+        for _, _, why in lines:
+            self.assertRegex(why, r"^[a-z].+[^.;]$")
+
+    def test_about_the_same_is_a_result_and_not_known_yet_is_none(self):
+        """Inside the line that the pair has to pass, with every condition met; nothing else is called that."""
+        def pair(mine, its, plat="mac", arms=("mlx-swift", "llama.cpp"), task=NATIVE, beside=({}, {}), **more):
+            return [cell(plat, arm, mid if isinstance(mid, tuple) else (mid - .1, mid, mid + .1), task, **more, **b) for arm, mid, b in zip(arms, (mine, its), beside)]
+
+        def same(two, metric="decode_tps", plat="mac", task=NATIVE):
+            got = [board.about_the_same(plat, task, *x, metric) for x in (two, two[::-1])]
+            self.assertEqual(*got)
+            self.assertFalse(got[0] and board.order(plat, task, *two, metric), two)
+            return got[0]
+        self.assertEqual([same(pair(20, v)) for v in (20, 20.9, 21.2, 40)], ["within 5 %", "within 5 %", "", ""])
+        # further apart than the line, and the runs overlap: more runs may settle it
+        overlap = pair(20, (20.05, 22, 22.1))
+        self.assertEqual(same(overlap), "")
+        self.assertRegex(board.order_words("mac", NATIVE, *overlap), r"^no order: the (runs|starts) of the two overlap: [\d.,]+ to [\d.,]+ against [\d.,]+ to [\d.,]+ tok/s$")
+        # the middles lie near each other and the runs do not: open, on one side or on both
+        for mine, its, says in (((15, 20, 25), (16, 20, 24), ""), ((15, 20, 25), 20, ""), ((19.2, 20, 20.9), (19.1, 20, 20.8), "within 5 %")):
+            two = pair(mine, its)
+            self.assertEqual(same(two), says, (mine, its))
+            self.assertEqual(board.order_words("mac", NATIVE, *two), "no order: " + (f"about the same ({says})" if says else board.SCATTER))
+        # an open question that reaches past the line, one that does not, and one of unknown size
+        for times, says in ((1.2, ""), (1.02, "within 5 %"), (None, "")):
+            two = pair(20, 20.1)
+            two[1] = (two[1][0], {**two[1][1], "open": {"decode_tps": {"times": times, "words": ["a newer build may be faster"]}}})
+            self.assertEqual(same(two), says, times)
+        # other programs beside a side: it may have lost what makes the two equal; as much beside both is nothing
+        for cores in ("1.4", "2.6", "4.5"):
+            self.assertEqual(same(pair(20, 20.1, beside=({"beside_cores": cores}, {}))), "", cores)
+        both = {"beside_cores": "1.4", "beside_read": "counted passes"}
+        self.assertEqual(same(pair(20, 20.1, beside=(both, both))), "within 5 %")
+        # a single launch, and here one launch a side gave false orders
+        with patch.object(board, "_needs", lambda *x: (3, 10, 0)):
+            self.assertEqual(same(pair(20, 20.1)), "")
+        # two sets of runs: what one program differs by there comes on top of the distance
+        for differ, its, says in ((4.8, 21, "within 10 %"), (4.8, 21.1, ""), (9.9, 20, "within 10 %"), (10.4, 20, ""), (math.inf, 20, "")):
+            two = pair(20, its, beside=({}, {"campaign": "results/raw/2026-07-31-fixture-mac"}))
+            with patch.object(board, "_blocked", lambda *x: []), patch.object(board, "_sittings_apart", lambda *x: differ):
+                self.assertEqual(same(two), says, (differ, its))
+        with patch.object(board, "_blocked", lambda *x: []), patch.object(board, "_sittings_apart", lambda *x: 4.8):     # Gemma 4 E2B on a Mac: 6.2 % apart
+            self.assertEqual(same(pair(157.7, 167.4, beside=({}, {"campaign": "results/raw/2026-07-31-fixture-mac"}))), "")
+        # two short first tokens that a clock can hardly tell apart have no order, and 32 ms is not about the same as 42
+        for first, says, why in ((42, "", board.NEAR_FIRST), (33, "within 5 %", "about the same (within 5 %)")):
+            two = [cell("mac", arm, (20, 20.1, 20.2), SHORT, ttft_ms=str(ms), harness_stamp="2026-07-30-protocol-r4") for arm, ms in (("litert-lm", first), ("mlx-swift", 32))]
+            self.assertEqual(same(two, "ttft_ms", task=SHORT), says)
+            self.assertEqual(board.order_words("mac", SHORT, *two, "ttft_ms"), "no order: " + why)
+        # a device that slowed down: the pass that counts lies near the other side, the one before it does not
+        for best, says in ((1.02, "within 5 %"), (1.25, "")):
+            two = pair(20, 20.1)
+            two[1] = (two[1][0], {**two[1][1], "slowed": {"decode_tps": (1 / best, (best,) * 3, (1, 1, 1))}})
+            self.assertEqual(same(two), says, best)
+        # the same question in more text: two first tokens may be as near because one prompt was shorter
+        for its, says in (("21", "within 5 %"), ("63", "")):
+            two = [cell("mac", arm, (20, 20.1, 20.2), SHORT, ttft_ms=str(ms), prompt_tokens=n, gen_tokens="128", harness_stamp="2026-07-30-protocol-r4") for arm, ms, n in (("mlx-swift", 100, "21"), ("llama.cpp", 101, its))]
+            self.assertEqual(same(two, "ttft_ms", task=SHORT), says)
+        with patch.object(board, "_needs", lambda *x: (4, 5, 0)):      # too few passes
+            self.assertEqual(same(pair(20, 20)), "")
+        with patch.object(board, "_blocked", lambda *x: ["not the same prompt"]):
+            self.assertEqual(same(pair(20, 20)), "")
+
+    def test_a_mac_cpu_number_says_how_busy_the_whole_machine_was_or_is_named(self):
+        """A look at the programs misses those that live only a moment: from the evening of 2026-12-22 on up to 14 of 16 cores were busy where it saw less than one. A stored set
+        of runs on a Mac's CPU from then on has the load of the whole machine on record (beside_read), or its numbers have no order (DISTURBED_RUNS_TSV)."""
+        def missing(rows, named):
+            return sorted({os.path.basename(r["campaign"]) for r in rows if r["platform"] == "mac" and board.place("mac", r["runtime"]) == "CPU"
+                           and r["timestamp"] >= "2026-12-22T13:00" and r.get("beside_read") != "whole machine"} - named)
+        made = [{"platform": "mac", "runtime": arm, "timestamp": f"2026-12-{when}:00Z", "campaign": f"results/raw/{name}", "beside_read": read}
+                for name, arm, when, read in (("before", "litert-lm-cpu", "22T12:59", ""), ("look", "litert-lm-cpu", "22T13:00", "before the start"), ("log", "executorch-xnnpack", "25T09:00", "counted passes"),
+                                              ("known", "llama.cpp-cpu", "25T09:00", "whole machine"), ("gpu", "litert-lm", "25T09:00", ""))]
+        self.assertEqual((missing(made, set()), missing(made, {"look"})), (["log", "look"], ["log"]))
+        with open(os.path.join(board.ROOT, "results", "summary", "device-runs.csv"), encoding="utf-8", newline="") as fh:
+            self.assertEqual(missing(csv.DictReader(fh), {name for name, where in board._disturbed_runs(board.DISTURBED_RUNS_TSV) if where == "CPU"}), [],
+                             "name these sets of runs in devices/disturbed-runs.tsv (place CPU, why: how busy the computer was is not known)")
+
+    def test_a_side_from_before_a_repair_is_held_to_the_wider_line(self):
+        """Two sets of runs of one row differ by less today than while the bench still had a fault. A number from that time has no order by the line of today."""
+        head = "name\tday\tplatforms\tengines\ttasks\tmodels\tbefore\tstamp_has\tstamp_lacks\tmoved\twhat\n"
+        with tempfile.TemporaryDirectory() as tmp:
+            path = pathlib.Path(tmp, "repairs.tsv")
+            path.write_text(head + "cap\t2026-11-09\tmac,ios\tlitert-lm,litert-lm-cpu\tshort-chat*,long-context*\t*\t\t\tcap-engine\t\tx\n"
+                            "clock\t2026-12-05\tmac\tllama.cpp*\t*\t*\t\tclock-early\t\t\tx\nthought\t2026-10-19\tandroid\tllama.cpp*\t*\t*gemma-4*\t2026-10-19T03:14\t\t\t\tx\n"
+                            "clock again\t2026-12-05\tmac\tllama.cpp*\tnative*\t*\t\tclock-early\t\tyes\tx\n", encoding="utf-8")
+            def older(plat, arm, task, stamp="cli", **extra):
+                return board.before_repair(row(plat, arm, task, False, harness_stamp=stamp, **extra))
+            with patch.object(board, "REPAIRS_TSV", str(path)):
+                self.assertEqual([older("mac", "litert-lm", LONG), older("ios", "litert-lm-cpu", SHORT), older("mac", "llama.cpp-cpu", NATIVE, "cli+clock-early"),
+                                  older("android", "llama.cpp-gpu", SHORT, model_id="unsloth/Gemma-4-E2B-it-GGUF", timestamp="2026-10-19T03:13:59Z")], ["cap", "cap", "clock again", "thought"])
+                self.assertEqual({older("mac", "litert-lm", LONG, "cli+cap-engine"), older("mac", "litert-lm", NATIVE), older("mac", "litert-lm-npu", LONG), older("android", "litert-lm", LONG),
+                                  older("mac", "llama.cpp", LONG), older("android", "llama.cpp", SHORT, model_id="unsloth/gemma-4-E2B", timestamp="2026-10-19T03:14:00Z"),
+                                  older("android", "llama.cpp", SHORT, model_id="unsloth/Qwen3-1.7B", timestamp="2026-10-01T00:00:00Z")}, {""})
+                self.assertEqual([cell("mac", "litert-lm", (20, 20, 20), LONG, harness_stamp=s)[1]["before_repair"] for s in ("cli", "cli+cap-engine")], ["cap", ""])
+            with patch.object(board, "REPAIRS_TSV", os.path.join(tmp, "none.tsv")):
+                self.assertEqual(older("mac", "litert-lm", LONG), "")
+        def leads(its, old=(), name="cap", **wide):
+            pair = [cell("mac", arm, (v - .1, v, v + .1), LONG, campaign=f"results/raw/{day}-fixture-mac") for arm, v, day in (("litert-lm", 20, "2026-12-01"), ("mlx-swift", its, "2026-12-02"))]
+            pair = [(arm, dict(a, before_repair=name if arm in old else "")) for arm, a in pair]
+            known = {(a["device"], "GPU", LONG, "counted"): {"decode_tps": 11, "pairs": 200, **wide} for _, a in pair}
+            with patch.object(board, "_sittings_differ", lambda: known), patch.object(board, "_repairs", lambda _: [{"name": "power", "moved": "yes"}, {"name": "cap", "moved": ""}]):
+                got = [board.order("mac", LONG, *x) for x in (pair, pair[::-1])]
+            self.assertEqual(got[0] and got[0][0], got[1] and 1 - got[1][0])
+            return got[0] and got[0][0]
+        wide = {"wide": {"decode_tps": 40}}
+        self.assertEqual([leads(v, **wide) for v in (22, 23, 29)], [None, 1, 1])      # 11 % by the line of today
+        for old in (("litert-lm",), ("mlx-swift",), ("litert-lm", "mlx-swift")):
+            self.assertEqual([leads(v, old, **wide) for v in (23, 27.9, 29, 14)], [None, None, 1, 0], old)
+            self.assertEqual([leads(v, old) for v in (23, 29, 90)], [None] * 3, old)       # how far they were apart then is not on record
+            self.assertEqual([leads(v, old, "power", **wide) for v in (29, 90)], [None] * 2, old)      # a repair that moved the number itself
+        # the file itself: every line names a stored run, for one that names none does nothing
+        with open(board.REPAIRS_TSV, encoding="utf-8", newline="") as fh:
+            names = [r["name"] for r in csv.DictReader(fh, delimiter="\t")]
+        with open(os.path.join(board.ROOT, "results", "summary", "device-runs.csv"), encoding="utf-8", newline="") as fh:
+            rows = list(csv.DictReader(fh))
+        for n, name in enumerate(names):
+            with patch.object(board, "_repairs", lambda _, one=board._repairs(board.REPAIRS_TSV)[n:n + 1]: one):
+                self.assertTrue(any(map(board.before_repair, rows)), name)
+        self.assertEqual(len(set(names)), len(names))
+
+    def test_a_set_of_runs_where_both_ran_gives_the_order_of_two_rows_measured_apart(self):
+        """One side measured again alone takes the pair out of its common set of runs, and between two sets nothing may be known. The set where both ran speaks then,
+        if it ran what the rows show and the newer number points the same way."""
+        def runs(arm, day, value, **extra):
+            return [row("mac", arm, LONG, i == 0, value + (i - 2) / 10 if i else 9, campaign=f"results/raw/2026-12-{day}-fixture-mac", timestamp=f"2026-12-{day}T01:0{i}:00Z",
+                        **{**FOUR, "harness_stamp": "cli+litert-cap-engine", **extra}) for i in range(4)]
+        def rows(*its, **asked):
+            return "litert-lm", dict(board.arm_row([r for s in its for r in s]), **asked)
+        def pair(*mlx, ours=None):
+            return ours or rows(runs("litert-lm", "05", 20), runs("litert-lm", "20", 21)), ("mlx-swift", board.arm_row([r for s in mlx for r in s]))
+        def read(two, metric="decode_tps"):
+            with patch.object(board, "_sittings_differ", lambda: {}):
+                got, turned = (board.order("mac", LONG, *x, metric) for x in (two, two[::-1]))
+                self.assertEqual(got and (got[0], got[1]), turned and (1 - turned[0], turned[1]))
+                words = board.order_words("mac", LONG, *two, metric, names=("A", "B"))
+                self.assertEqual("from the set of runs of 2026-12-05, where both ran" in words, bool(got), words)
+                self.assertEqual(bool(board.not_ranked("mac", LONG, *two, metric)), not got)
+                return got and got[0], os.path.basename(board.read_from("mac", LONG, *two, metric)[2])[:10]
+        there = runs("mlx-swift", "05", 26)
+        self.assertEqual(read(pair(there)), (1, "2026-12-05"))
+        self.assertEqual(read(pair(runs("mlx-swift", "05", 15))), (0, "2026-12-05"))
+        self.assertEqual(read(pair(runs("mlx-swift", "05", 20.5))), (None, ""))      # that set has no order itself
+        self.assertEqual(read(pair(runs("mlx-swift", "05", 20.9), ours=rows(runs("litert-lm", "05", 19), runs("litert-lm", "20", 21)))), (None, ""))      # the newer number points the other way
+        # another file, another release, another context length, or a set that is not full, is not what the rows show
+        for other in ({"model_file": "other.bin"}, {"context_tokens": "4096"}):
+            self.assertEqual(read(pair(there, ours=rows(runs("litert-lm", "05", 20, **other), runs("litert-lm", "20", 21)))), (None, ""), other)
+        self.assertEqual(read(pair(there, ours=rows(runs("litert-lm", "05", 20, engine_version="v0.20.1"), runs("litert-lm", "20", 21, engine_version="v0.21.0")))), (None, ""))
+        self.assertEqual(read(pair(there, ours=rows(runs("litert-lm", "05", 20)[:2], runs("litert-lm", "20", 21)))), (None, ""))
+        # nor is one from before a repair; an open question of the number shown goes with it
+        with patch.object(board, "before_repair", lambda r: "cap" if r["timestamp"] < "2026-12-06" else ""), patch.object(board, "_repairs", lambda _: [{"name": "cap", "moved": ""}]):
+            self.assertEqual(read(pair(there)), (None, ""))
+        for times, want in ((1.2, (1, "2026-12-05")), (1.4, (None, "")), (None, (None, ""))):
+            asked = {"open": {"decode_tps": {"times": times, "words": ["asked"]}}}
+            self.assertEqual(read(pair(there, ours=rows(runs("litert-lm", "05", 20), runs("litert-lm", "20", 21), **asked))), want, times)
+        # the newest of several common sets speaks, and not the one that has an order
+        two = pair(there, runs("mlx-swift", "08", 20.4), ours=rows(runs("litert-lm", "05", 20), runs("litert-lm", "08", 20), runs("litert-lm", "20", 21)))
+        self.assertEqual(read(two), (None, ""))
+        # what the two newest sets show by themselves stands: an order, or that they are about the same
+        known = {("FIXTURE-MAC", "GPU", LONG, "counted"): {"decode_tps": 3, "pairs": 200}}
+        with patch.object(board, "_sittings_differ", lambda: known):
+            for value, want, same in ((26, (1, board.SAME_BITS), ""), (21.2, None, "within 10 %")):
+                two = pair(runs("mlx-swift", "05", 26), runs("mlx-swift", "06", value))
+                self.assertEqual((board.order("mac", LONG, *two), board.about_the_same("mac", LONG, *two), board.read_from("mac", LONG, *two)[2]), (want, same, ""), value)
+
+    def test_two_context_lengths_are_held_against_each_other_by_what_was_measured(self):
+        """Compared at one of the two lengths: what a longer one was measured to cost, or to give, on either engine."""
+        def line(engine, times, **more):
+            return {"engine": engine, "platforms": ["mac"], "place": "GPU", "metrics": ["decode_tps"], "times": times, "how": "measured", "says": "", "source": "", "records": [], **more}
+        def read(mine, its, lengths, *lines):
+            one, two = (cell("mac", arm, (v - .1, v, v + .1), LONG, context_tokens=str(n)) for arm, v, n in zip(("litert-lm", "onnxruntime-genai"), (mine, its), lengths))
+            with patch.object(board, "_reserved_lines", lambda: lines), patch.object(board, "_conditions", lambda path: {}):
+                got = board.order("mac", LONG, one, two)
+                return got and got[0], "nobody has measured whether the longer one makes" in " ".join(board.not_ranked("mac", LONG, one, two))
+        never, costs, gains = line("litert-lm", [0.8, 0.99], longer=4), line("onnxruntime-genai", [0.8, 0.99], longer=2), line("onnxruntime-genai", [0.9, 1.3], longer=4)
+        # the longer one is ahead: it stays, where a longer length is known to help neither or one of the two; it may have been worth 1.3; nobody knows
+        self.assertEqual([read(20, 25, (2048, 4096), *x) for x in ((never,), (costs,), (gains,), (never, gains), ())], [(1, False), (1, False), (None, False), (1, False), (None, True)])
+        self.assertEqual(read(20, 40, (2048, 4096), gains), (1, False))
+        # by its code a longer length costs something, and nobody has measured how much: the longer one ahead stands, the shorter one owes what the lengths differ
+        unmeasured = line("onnxruntime-genai", [None, 1])
+        self.assertEqual([read(20, 25, (2048, 4096), unmeasured), read(30, 20, (2048, 4096), unmeasured), read(45, 20, (2048, 4096), unmeasured)], [(1, False), (None, False), (0, False)])
+        # the shorter one is ahead: by what was measured and a tenth, 1.375 here, and not by the lengths, 2 and 4 times; not where the measurement was over less
+        self.assertEqual([read(mine, 20, (2048, 4096), never) for mine in (26, 30)], [(None, False), (0, False)])
+        self.assertEqual([read(30, 20, (2048, 4096)), read(45, 20, (2048, 4096))], [(None, False), (0, False)])
+        self.assertEqual([read(30, 20, (2048, 8192), x) for x in (never, costs)], [(0, False), (None, False)])
+        # every line of the table that was measured names its records and how much longer the longer length was
+        for x in board._reserved_lines():
+            self.assertTrue(x["how"] != "measured" or x["records"] and (x["times"] == [1, 1] or x["longer"] > 1), x)
+
+    def test_a_lead_larger_than_what_such_differences_have_made_here_is_an_order(self):
+        """Not measured alike, and nobody knows what that is worth: the lead has to be larger than the largest change of one row, and all that is not alike seen there."""
+        WORDING = "not the same wording of the text"
+        def read(mine, its, seen=(WORDING,), times=1.5, metric="decode_tps", tables={}, **more):
+            one, two = (cell("mac", arm, (v - .1, v, v + .1), LONG, harness_stamp="cli+litert-cap-engine", **extra) for arm, v, extra in (
+                ("litert-lm", mine, {}), ("mlx-swift", its, {"campaign": "results/raw/2026-12-22-fixture-mac", "timestamp": "2026-12-22T01:00:00Z", **more})))
+            one = one[0], dict(one[1], **tables)
+            table = {("FIXTURE-MAC", "GPU", "every long task", "decode_tps"): (times, frozenset(seen))}
+            with patch.object(board, "_conditions", lambda path: table), patch.object(board, "_sittings_differ", lambda: {}):
+                got, turned = board.order("mac", LONG, one, two, metric), board.order("mac", LONG, two, one, metric)
+                self.assertEqual(got and got[0], turned and 1 - turned[0])
+                words, why = board.order_words("mac", LONG, one, two, metric, names=("A", "B")), board.not_ranked("mac", LONG, one, two, metric)
+                for said in (words, *why[:1]):
+                    self.assertEqual("such differences have made on this device's GPU between two sets of runs of one program" in said, bool(got), said)
+                self.assertTrue(why)
+                return got and got[0]
+        # two sets of runs that nobody can compare
+        self.assertEqual([read(20, 40), read(40, 20), read(20, 35), read(20, 26)], [1, 0, None, None])
+        # what is not alike has to be in the table
+        other = {"prompt_version": "2"}
+        self.assertEqual([read(20, 40, **other), read(20, 40, seen=(), **other)], [1, None])
+        # no table for the device, or none for the number
+        self.assertEqual([read(20, 40, times=None), read(20, 40, metric="prefill_tps")], [None, None])
+        # a heavy model takes 1.75 times at least; an open question and other programs count on top, and a question without an end leaves none
+        with patch.object(board, "_heavy", lambda *x: True):
+            self.assertEqual([read(20, v, times=1.1) for v in (34, 36)], [None, 1])
+        for times, want in ((1.05, 1), (1.2, None), (None, None)):
+            self.assertEqual(read(20, 40, tables={"open": {"decode_tps": {"times": times, "words": ["asked"]}}}), want, times)
+        self.assertEqual([read(20, 40, times=1.05, tables={"beside_cores": cores, "beside_mean": None}) for cores in (None, 1.5, 9)], [1, 1, None])
+        # a set of runs that the table itself leaves out
+        for path, line, want in ((board.CONDITIONS_LEFT_OUT_TSV, ("2026-12-23-fixture-mac", "litert-lm", "all"), None), (board.CONDITIONS_LEFT_OUT_TSV, ("2026-12-22-fixture-mac", "*", "decode_tps"), None),
+                                 (board.CONDITIONS_LEFT_OUT_TSV, ("2026-12-23-fixture-mac", "mlx-swift", "all"), 1),
+                                 (board.COLLAPSED_TSV, ("2026-12-22-fixture-mac", "FIXTURE-MAC", "mlx-swift", FOUR["model_id"], FOUR["model_file"], LONG), None)):
+            with patch.object(board, "_lines_of", lambda asked, *fields: {line} if asked == path else set()):
+                self.assertEqual(read(20, 40), want, line)
+        # from before a repair that moved the number itself
+        with patch.object(board, "_repairs", lambda path: [{"name": "cap", "moved": "yes"}]), patch.object(board, "before_repair", lambda r: "cap"):
+            self.assertEqual(read(20, 80), None)
+
+    def test_a_start_that_no_record_describes_takes_what_a_warm_one_was_measured_to_cost(self):
+        """On a phone's CPU, not measured in turns, where the clock or the heat at the start is not on record: the lead is larger than the loss after the warmest starts, or no order."""
+        clock, state = "the processor's clock at the start was not recorded (clock at the start not recorded / )", "a launch did not start at the heat state nominal (heat at the start: not recorded / )"
+        known = "a launch did not start at the heat state nominal (heat at the start: fair / )"
+        for plat, device, blocked, warm, metric, times in (
+                ("android", "SM-S942Q", [clock], [30], "decode_tps", 1.25), ("android", "SM-S942Q", [clock], [30], "ttft_ms", 1.3), ("android", "SM-S942Q", ["measured on different days"], [30], "decode_tps", 1),
+                ("android", "SM-S942Q", ["measured on different days"], [], "decode_tps", 1.25), ("android", "Pixel 9 (DDP tokay-35)", [clock], [30], "decode_tps", None),
+                ("ios", "iPhone18,1", [state], [], "decode_tps", None), ("ios", "iPhone18,1", [known], [], "decode_tps", 1)):
+            lines = {("Galaxy S26", "decode_tps"): [(3, 10), (6, 20)], ("Galaxy S26", "ttft_ms"): [(3, 30)]}
+            with patch.object(board, "_start_temperatures", lambda records: warm), patch.object(board, "_warm_start_lines", lambda path: lines):
+                pair = [(arm, {"device": device, "records": [("a", "")]}) for arm in (("litert-lm-cpu", "llama.cpp") if plat == "android" else ("litert-lm-cpu", "llama.cpp-cpu"))]
+                got, words = board._unread_start(plat, *pair, metric, blocked)
+                self.assertEqual((got and round(got, 3), words), (times, "" if warm or plat == "ios" else board.UNREAD_HEAT), (device, blocked, warm))
+        self.assertTrue({("Galaxy S26", "decode_tps"), ("Pixel 8a", "decode_tps"), ("Pixel 11 Pro", "ttft_ms")} <= set(board._warm_start_lines(board.WARM_START_TSV)))      # the table names a phone as a page does
+
+    def test_the_name_of_a_condition(self):
+        for words, name in (("not timed in the same state (first pass / after a full pass)", "not timed in the same state, after a full pass and first pass"),
+                            ("not timed in the same state (after a full pass / first pass)", "not timed in the same state, after a full pass and first pass"),
+                            ("a reply ended before its token limit (reply of 90 tokens (counted) / reply of 128 tokens)", "a reply ended before its token limit"),
+                            ("one of the two phones is in a device lab: another phone (a phone in a device lab / )", "one of the two phones is in a device lab"),
+                            ("measured on different days", "measured on different days")):
+            self.assertEqual(board.condition_name(words), name)
+
+    def test_what_a_warm_up_is_worth_is_read_from_its_table(self):
+        """A pair in two states has an order only past what the change of the state is known to do, to the side that it may move; without a line it has none."""
+        head = "platform\tdevice\tplace\tengine\tmodel\ttask\tfrom\tto\tmetric\tleast\tmost\tcontext\tkind\tcounted\n"
+        line = "mac\t{}\tGPU\tlitert-lm\t{}\t{}\t" + f"{board.NEW_ENGINE}\t{board.FULL_PASS}" + "\tdecode_tps\t{}\t{}\t\tin turn\t9 launches\n"
+        def leads(lines, mine, its, context="2048", named=False):
+            pair = [cell("mac", arm, (v - .1, v, v + .1), NATIVE, context_tokens=context) for arm, v in (("litert-lm", mine), ("llama.cpp", its))]
+            pair[1] = pair[1][0], dict(pair[1][1], names_pass=named)
+            self.assertEqual([board.headline_state("mac", NATIVE, a) for _, a in pair], [board.NEW_ENGINE, board.FULL_PASS])
+            with tempfile.TemporaryDirectory() as tmp:
+                path = pathlib.Path(tmp, "warm-up.tsv")
+                path.write_text(head + "".join(lines), encoding="utf-8")
+                with patch.object(board, "WARM_UP_TSV", str(path)):
+                    got = [board.order("mac", NATIVE, *x) for x in (pair, pair[::-1])]
+                    self.assertEqual(bool(got[0]), not any("not timed in the same state" in w for w in board.not_ranked("mac", NATIVE, *pair)) and got[0] is not None)
+            self.assertEqual(got[0] and got[0][0], got[1] and 1 - got[1][0])
+            return got[0] and got[0][0]
+        self.assertIsNone(leads((), 20, 40))
+        up_to_a_fifth = line.format("*", "*", "*", "0.98", "1.20")
+        self.assertEqual([leads([up_to_a_fifth], 20, its) for its in (22, 24, 25.5, 19.8, 18)], [None, None, 1, None, 0])       # 20 is 19.6 to 24
+        # the line of this device and this task goes before the one for any
+        near = line.format("FIXTURE-MAC", "*", NATIVE, "1.0", "1.01")
+        self.assertEqual([leads([up_to_a_fifth, near], 20, 22), leads([near, up_to_a_fifth], 20, 22), leads([line.format("Mac0,0", "*", "*", "1.0", "1.01")], 20, 40)], [1, 1, None])
+        # and the line of this model before the one for any
+        model = board.logical_model(cell("mac", "litert-lm", (20, 20, 20), NATIVE)[1]["model_id"]).split(" (")[0]
+        self.assertEqual([leads([up_to_a_fifth, line.format("*", name, "*", "1.0", "1.01")], 20, 22) for name in (model, "Another-3B")], [1, None])
+        # a size that holds up to a context of twice the prompt: beyond it nobody knows how much a later pass gives, and it can only help the side that would move
+        near = up_to_a_fifth.replace("\t\tin turn", "\t2\tin turn")
+        self.assertEqual([[leads([near], 20, its, context) for its in (22, 25.5, 90, 18)] for context in ("2048", "4096")], [[None, 1, 1, 0], [None, None, None, 0]])
+        # one side names the pass that counts and the other does not: only what ran in turn says how much
+        self.assertEqual([leads([x], 20, 25.5, named=True) for x in (up_to_a_fifth, up_to_a_fifth.replace("in turn", "stored runs"))], [1, None])
+        self.assertEqual(board._warm_up_lines(os.path.join(tempfile.gettempdir(), "no such folder", "none.tsv")), [])        # a small tree without the table
+        states = {board.FIRST_PASS, board.START_UP_RUN, board.FULL_PASS, board.NEW_ENGINE}
+        def without_a_number(lines, rows):
+            """The lines that fit no stored number, and so do nothing: a device, place, engine, model or task that is written in another way."""
+            name = lambda x: board._one_model(board.logical_model(x).split(" (")[0])  # noqa: E731
+            there = {(r["platform"], r["device"].split(" (DDP ")[0], board.place(r["platform"], r["runtime"]), r["runtime"], r["task"], name(r["model_id"])) for r in rows}
+            return [r for r in lines if not any((r["platform"], r["place"]) == (plat, where) and r["device"] in ("*", device) and arm.startswith(r["engine"])
+                                                and r["task"] in ("*", task) and (r["model"] == "*" or board._one_model(r["model"]) == model)
+                                                for plat, device, where, arm, task, model in there)]
+        pc = [{"platform": "windows", "device": "PC", "runtime": "litert-lm-gpu-igpu", "task": NATIVE, "model_id": "litert-community/Qwen3-0.6B"}]
+        right = dict(platform="windows", device="PC", place="integrated GPU", engine="litert-lm", model="Qwen3-0.6B", task=NATIVE)
+        wrong = [dict(right, **{k: v}) for k, v in (("platform", "mac"), ("device", "pc"), ("place", "GPU"), ("engine", "LiteRT-LM"), ("model", "Qwen3-6B"), ("task", "short"))]
+        self.assertEqual(without_a_number([right, dict(right, device="*", model="*", task="*"), *wrong], pc), wrong)
+        with open(os.path.join(board.ROOT, "results", "summary", "device-runs.csv"), encoding="utf-8", newline="") as fh:
+            self.assertEqual(without_a_number(board._warm_up_lines(board.WARM_UP_TSV), csv.DictReader(fh)), [], "devices/warm-up.tsv: these lines fit no stored number")
+        for r in board._warm_up_lines(board.WARM_UP_TSV):       # the file itself
+            self.assertTrue(r["kind"] == "stored runs" and not r["context"] or r["kind"] == "in turn" and r["context"] >= 1, r)
+            self.assertTrue({r["from"], r["to"]} <= states and r["from"] != r["to"] and r["metric"] in board.SPEEDS and 0 < r["least"] <= r["most"] and r["counted"], r)
+
+    def test_the_notes_beside_a_row(self):
+        """Every sentence comes from one place, stands by itself, and a row with nothing to say has none."""
+        def notes(plat, arm, line=(), task=SHORT, **more):
+            one = cell(plat, arm, (20, 20.1, 20.2), task, **more)
+            return board.row_notes(plat, task, one, [one, *line])
+        self.assertEqual([notes("mac", "mlx-swift"), notes("ios", "litert-lm", thermal_initial="nominal"), notes("windows", "llama.cpp")], [[], [], []])
+        log = {"beside_read": "counted passes"}
+        self.assertEqual(notes("mac", "mlx-swift", beside_cores="2.6", **log), ["Other programs kept up to 2.6 CPU cores busy while it was timed."])
+        self.assertEqual(notes("mac", "mlx-swift", beside_cores="0.9", **log), [])
+        self.assertEqual(notes("mac", "mlx-swift", beside_cores="1.2", beside_read="before the start"), ["Other programs kept up to 1.2 CPU cores busy just before one of its runs."])
+        # beside the numbers it is compared with: about as many, more, by a look only, on another place of the same computer
+        for arm, cores, read, alike in (("llama.cpp", "2.5", "counted passes", True), ("llama.cpp", "0.1", "counted passes", False), ("llama.cpp", "2.5", "before the start", False),
+                                        ("litert-lm-cpu", "0.1", "counted passes", None)):
+            other = cell("mac", arm, (30, 30.1, 30.2), NATIVE, beside_cores=cores, beside_read=read)
+            self.assertEqual(notes("mac", "mlx-swift", [other], beside_cores="2.6", **log)[0].endswith("busy while it was timed, and about as many beside every number it is compared with."), bool(alike), (arm, cores))
+        self.assertEqual(notes("ios", "litert-lm", cold=True, thermal_initial="fair"), ["A run started when the phone was warm already (heat state fair)."])
+        capped = cell("android", "litert-lm-cpu", (20, 20.1, 20.2), NATIVE, cpu_cap_start_drop_pct="12.0")
+        self.assertIn("The clock ceiling of the processor stood at 88 % of its maximum when a run started.", board.row_notes("android", NATIVE, capped))
+        with patch.object(board, "known_low", lambda *x: "more threads than cores (8 on 4)"):
+            self.assertIn("This number may read too low: more threads than cores (8 on 4).", board.row_notes("android", NATIVE, capped))
+        for why, says in (("cache_launches", "Each of these launches also built the engine's file cache, so it is in no order."), ("login_launches", "Somebody logged into the PC during each of these launches, so it is in no order.")):
+            arm, a = cell("windows", "llama.cpp", (20, 20.1, 20.2), NATIVE)
+            self.assertEqual(board.row_notes("windows", NATIVE, (arm, {**a, why: True})), [says])
+
     def test_other_programs_beside_a_side_ask_for_a_larger_lead(self):
         mac, pc, cpu = ((1.0, 10), (1.952, 10), (2.0, 16), (3.9, 16), (4.1, None)), ((1.0, None), (2.0, None)), ((0.5, None), (1.952, None))
-        for plat, arms, loads, task in (("mac", ("mlx-swift", "llama.cpp"), mac, NATIVE), ("mac", ("mlx-swift", "llama.cpp"), mac, SHORT), ("mac", ("litert-lm-cpu", "llama.cpp-cpu"), cpu, SHORT),
+        for plat, arms, loads, task in (("mac", ("mlx-swift", "llama.cpp"), mac, NATIVE), ("mac", ("mlx-swift", "llama.cpp"), mac, SHORT),
                                         ("windows", ("litert-lm-gpu", "llama.cpp-vulkan"), pc, NATIVE), ("windows", ("litert-lm-cpu", "llama.cpp"), cpu, NATIVE)):
             for cores, behind in (("", 0), (f"{loads[0][0] - 0.004:.3f}", 0), *loads):
                 why, few = f"other programs ran beside a launch ({float(cores or 0):.1f} cores)", ", and a lead of {} % or less proves nothing then"
@@ -864,7 +1498,7 @@ class SameState(unittest.TestCase):
                     for lead in (9.5, 10.5, 15.5, 16.5, 95):
                         stands = asks is not None and lead > asks
                         pair = [cell(plat, arm, (v - .1, v, v + .1), task, beside_cores=cores if i in busy else "") for i, (arm, v) in enumerate(zip(arms, (21, 21 * (1 + lead / 100))))]
-                        pair = [(arm, {**a, "launches": a["launches"] * 2}) for arm, a in pair]     # one a side is not enough on a Mac's CPU
+                        pair = [(arm, {**a, "launches": a["launches"] * 2}) for arm, a in pair]
                         got = [board.order(plat, task, *x) for x in (pair, pair[::-1])]
                         self.assertEqual(got, [(1, board.SAME_BITS), (0, board.SAME_BITS)] if stands else [None, None], (plat, arms, cores, busy, lead))
                         words = [w for w in board.not_ranked(plat, task, *pair) if "other programs" in w]
@@ -874,11 +1508,56 @@ class SameState(unittest.TestCase):
                         end = {(0,): "; other programs ran beside A; the lead is larger than what they are known to cost", (1,): "; other programs ran beside B; it was faster all the same"}.get(busy)
                         if stands and end:
                             self.assertEqual(board.order_words(plat, task, *pair, names=("A", "B")).endswith(end), behind != 0)
-        # a short chat's prompt is over in a moment, and beside other programs it came up to 13.3 % later: no lead is enough for its first token, for its reply 10 %
-        for cores, stands in (("", [1, 1]), ("1.4", [1, None])):
-            pair = [cell("mac", arm, (v - .1, v, v + .1), SHORT, ttft_ms=first, harness_stamp="2026-07-30-protocol-r4", beside_cores=c) for arm, v, first, c in (("mlx-swift", 21, "200", cores), ("litert-lm", 25, "100", ""))]
-            self.assertEqual([(board.order("mac", SHORT, *pair, metric) or [None])[0] for metric in ("decode_tps", "ttft_ms")], stands, cores)
-            self.assertEqual([any("other programs" in w for w in board.not_ranked("mac", SHORT, *pair, metric)) for metric in ("decode_tps", "ttft_ms")], [x is None for x in stands], cores)
+        # a short chat's prompt is over in a moment, and beside other programs it came up to 13.3 % later: its first token takes 25 %, its reply 10 %
+        for cores, late, stands in (("", 120, [1, 1]), ("1.4", 120, [1, None]), ("1.4", 124, [1, None]), ("1.4", 126, [1, 1]), ("3.5", 126, [1, 1]), ("4.2", 300, [None, None])):
+            pair = [cell("mac", arm, (v - .1, v, v + .1), SHORT, ttft_ms=str(first), harness_stamp="2026-07-30-protocol-r4", beside_cores=c)
+                    for arm, v, first, c in (("mlx-swift", 21, late, cores), ("litert-lm", 25, 100, ""))]
+            self.assertEqual([(board.order("mac", SHORT, *pair, metric) or [None])[0] for metric in ("decode_tps", "ttft_ms")], stands, (cores, late))
+            self.assertEqual([any("other programs" in w for w in board.not_ranked("mac", SHORT, *pair, metric)) for metric in ("decode_tps", "ttft_ms")], [x is None for x in stands], (cores, late))
+        # both sides in the log of the counted passes: what ran beside both asks nothing, only what the slower side had more
+        for arms, task, slow, fast, lead, stands in ((("mlx-swift", "llama.cpp"), NATIVE, "2.6", "2.5", 6, True), (("mlx-swift", "llama.cpp"), NATIVE, "2.6", "0.1", 6, False),
+                                                     (("mlx-swift", "llama.cpp"), NATIVE, "2.6", "1.5", 9.5, False), (("mlx-swift", "llama.cpp"), NATIVE, "2.6", "1.5", 10.5, True),
+                                                     (("mlx-swift", "llama.cpp"), NATIVE, "2.6", "0.5", 15.5, False), (("mlx-swift", "llama.cpp"), NATIVE, "2.6", "0.5", 16.5, True),
+                                                     (("mlx-swift", "llama.cpp"), NATIVE, "0.1", "2.6", 9.5, False), (("mlx-swift", "llama.cpp"), NATIVE, "0.1", "2.6", 10.5, True), (("mlx-swift", "llama.cpp"), NATIVE, "1.7", "2.6", 6, True), (("mlx-swift", "llama.cpp"), NATIVE, "4.5", "4.4", 95, False)):
+            pair = [cell("mac", arm, (v - .1, v, v + .1), task, beside_cores=c, beside_read="counted passes") for arm, v, c in zip(arms, (21, 21 * (1 + lead / 100)), (slow, fast))]
+            pair = [(arm, {**a, "launches": a["launches"] * 2}) for arm, a in pair]
+            self.assertEqual([board.order("mac", task, *x) for x in (pair, pair[::-1])], [(1, board.SAME_BITS), (0, board.SAME_BITS)] if stands else [None, None], (slow, fast, lead))
+            words = [w for w in board.not_ranked("mac", task, *pair) if "other programs" in w]
+            self.assertEqual([w.split(", and a lead")[0] for w in words], [] if stands else [f"other programs ran beside a launch ({max(slow, fast)} cores, {min(slow, fast)} beside the other side)"], (slow, fast, lead))
+            if stands and (slow, fast) in (("2.6", "2.5"), ("0.1", "2.6")):
+                says = {"2.6": "; other programs ran beside B (2.5 cores, 2.6 beside the other side); other programs ran beside A (2.6 cores, 2.5 beside the other side)",
+                        "0.1": "; other programs ran beside B (2.6 cores, 0.1 beside the other side); it was faster all the same"}[slow]
+                self.assertEqual(board.order_words("mac", task, *pair, names=("A", "B")), f"B is faster (same bits){says}")
+        # a Mac's CPU: beside either side, and as much beside both is no excuse
+        for cores, task, reply, prompt in (("0.4", LONG, 6, 6), ("0.5", LONG, 6, 10.5), ("0.9", LONG, 6, 10.5), ("1.0", LONG, 10.5, None), ("1.9", LONG, 10.5, None), ("2.0", LONG, None, None),
+                                           ("9.0", LONG, None, None), ("0.6", SHORT, 6, None), ("1.4", SHORT, 10.5, None)):
+            for beside in ((cores, ""), ("", cores), (cores, cores)):
+                for lead in (6, 9.5, 10.5, 95):
+                    pair = [cell("mac", arm, (v - .1, v, v + .1), task, ttft_ms=str(first), harness_stamp="2026-07-30-protocol-r4", beside_cores=c, beside_read=c and "counted passes")
+                            for arm, v, first, c in (("litert-lm-cpu", 21, 1000 + 10 * lead, beside[0]), ("llama.cpp-cpu", 21 * (1 + lead / 100), 1000, beside[1]))]
+                    pair = [(arm, {**a, "launches": a["launches"] * 2}) for arm, a in pair]
+                    for metric, least in (("decode_tps", reply), ("ttft_ms", prompt)):
+                        stands = least is not None and lead >= least
+                        self.assertEqual((board.order("mac", task, *pair, metric) or [None])[0], 1 if stands else None, (beside, task, metric, lead))
+                        self.assertEqual(any("other programs" in w for w in board.not_ranked("mac", task, *pair, metric)), not stands, (beside, task, metric, lead))
+        pair = [cell("mac", arm, (v - .1, v, v + .1), LONG, beside_cores=c, beside_read="counted passes") for arm, v, c in (("litert-lm-cpu", 21, "1.3"), ("llama.cpp-cpu", 24, "0.9"))]
+        pair = [(arm, {**a, "launches": a["launches"] * 2}) for arm, a in pair]
+        self.assertEqual(board.order_words("mac", LONG, *pair, names=("A", "B")), "B is faster (same bits); other programs ran beside B; other programs ran beside A")
+        # no difference off a Mac, whatever a row says: beside the slower side no lead is enough
+        for plat, arms, task in ((p, arms, t) for p, t in (("windows", NATIVE), ("linux", SHORT)) for arms in (("litert-lm-cpu", "llama.cpp-cpu"), ("litert-lm-gpu", "llama.cpp-gpu"))):
+            pair = [cell(plat, arm, (v - .1, v, v + .1), task, beside_cores=c, beside_read="counted passes") for arm, v, c in zip(arms, (21, 42), ("2.6", "2.5"))]
+            pair = [(arm, {**a, "launches": a["launches"] * 2}) for arm, a in pair]
+            self.assertIsNone(board.order(plat, task, *pair), (plat, arms))
+            self.assertTrue(any("other programs" in w for w in board.not_ranked(plat, task, *pair)), (plat, arms))
+        # not in one set of runs, or one side by a look only: each side by what ran beside it
+        for other in ({"campaign": "results/raw/2026-12-22-fixture-mac"}, {"beside_read": "before the start"}):
+            pair = [cell("mac", arm, (v - .1, v, v + .1), NATIVE, **{"beside_cores": c, "beside_read": "counted passes", **more})
+                    for arm, v, c, more in (("mlx-swift", 21, "2.6", {}), ("llama.cpp", 22.3, "2.5", other))]
+            self.assertIsNone(board.order("mac", NATIVE, *pair), other)
+            self.assertTrue(any("other programs" in w for w in board.not_ranked("mac", NATIVE, *pair)), other)
+        # near each other with as much beside both: they are no reason
+        near = [cell("mac", arm, (20.9, 21, 21.1), NATIVE, beside_cores="2.6", beside_read="counted passes") for arm in ("mlx-swift", "llama.cpp")]
+        self.assertEqual([w for w in board.not_ranked("mac", NATIVE, *near) if "other programs" in w], [])
         # a side with a clear lead that something else stops: its other programs are no reason, and nothing says that its lead is small
         fast, slow = cell("mac", "mlx-swift", (40, 41, 42), NATIVE, beside_cores="2.1"), cell("mac", "llama.cpp", (20, 20.5, 21), NATIVE)
         self.assertEqual(board.not_ranked("mac", NATIVE, fast, (slow[0], {**slow[1], "builds": 2})), ["the launches of one side are not one build"])
@@ -899,6 +1578,11 @@ class SameState(unittest.TestCase):
         # only the launches that count are asked
         rows = [row("mac", "mlx-swift", NATIVE, False, 20, n, beside_cores=cores, first_ever=first) for n, (cores, first) in enumerate((("1.9", "True"), ("0.21", ""), ("0.3", "")))]
         self.assertEqual(board.arm_row(rows)["beside_cores"], 0.3)
+        # the line says when it is one look only, of the launch with the most
+        for read, says in ((("", ""), "1.4 cores)"), (("before the start", "counted passes"), "1.4 cores)"), (("counted passes", "before the start"), "1.4 cores, seen just before it)"),
+                           (("counted passes", "before and after"), "1.4 cores, seen just before or after it)")):
+            a = board.arm_row([row("mac", "mlx-swift", NATIVE, False, 20 + n / 10, n, beside_cores=cores, beside_read=r) for n, (cores, r) in enumerate(zip(("0.3", "1.4"), read))])
+            self.assertEqual([why for why, *_ in board.held_back("mac", NATIVE, ("mlx-swift", a), "decode_tps")], ["other programs ran beside a launch (" + says])
         # each platform's own fields
         for conditions, want in (({"busyOthers": ["du:52%", "mds_stores:103%"]}, 1.55), ({"busyOthers": []}, 0), ({"busyCoresBeforeLaunch": 0.6251}, 0.625),
                                  ({"busyOthers": ["du:52%"], "busyCoresBeforeLaunch": 2.9}, 2.9), ({}, None),
@@ -906,6 +1590,71 @@ class SameState(unittest.TestCase):
                                  # the older job read another counter, which stands far above the programs' own time
                                  ({"hostCpu": {"busyPercent": {str(n): 1 for n in range(16)}}, "hostBefore": {"cpuBusyPercent": 26}, "hostAfter": {"cpuBusyPercent": 20}}, None)):
             self.assertEqual(build_summary.beside_cores_of({"conditions": conditions}), want, conditions)
+
+    def test_a_device_that_slowed_down_within_its_launches(self):
+        """An order holds for the best and for the last counted pass of a launch in which one of them read below 0.9 of the pass before it."""
+        def number(plat, arm, passes, task=NATIVE, **extra):
+            """(arm, arm_row result) of three launches; passes: the reply speeds of one, the first of them cold."""
+            rows = [row(plat, arm, task, n == 0, v + launch / 100, timestamp=f"2026-12-23T0{launch}:{n if plat in ('mac', 'ios') else 0:02d}:00Z", **{**FOUR, **extra})
+                    for launch in (1, 2, 3) for n, v in enumerate(passes)]
+            return arm, board.arm_row(rows)
+
+        def bench(before, counted):
+            """llama-bench on a phone's GPU: the repetitions of a launch are one row."""
+            return cell("android", "llama.cpp-gpu", [counted, counted + .01, counted + .02], NATIVE, cold=False, decode_tps_before=str(before), bench_pass="prefill 1 of 5; decode 2 of 5")
+        said = "one side slowed down during its runs: the counted pass is 21 % slower than the pass before it"
+        lite = lambda v: cell("android", "litert-lm-gpu", [v, v + .01, v + .02], NATIVE, cold=False)  # noqa: E731
+        # the Galaxy S26's GPU, Gemma 4 E2B: llama.cpp fell from 24.6 to 19.5 within each launch, LiteRT-LM read 22
+        for rival, want, why in ((22, None, [said]), (30, 0, []), (19.4, None, [said]), (15, 1, [])):
+            pair = lite(rival), bench(24.6, 19.5)
+            for one, two, turn in ((*pair, False), (*pair[::-1], True)):
+                got = board.order("android", NATIVE, one, two)
+                self.assertEqual(got and got[0], want if want is None or not turn else 1 - want, (rival, turn))
+                self.assertEqual(board.not_ranked("android", NATIVE, one, two), why, (rival, turn))
+        self.assertIn("slowed down during its runs", board.order_words("android", NATIVE, lite(30), bench(24.6, 19.5), names=("LiteRT-LM", "llama.cpp")))
+        # the row says it too, and a row that held its speed does not
+        slower = lambda one: [n for n in board.row_notes("android", NATIVE, one) if "slowed" in n]  # noqa: E731
+        self.assertEqual([slower(bench(24.6, 19.5)), slower(bench(19.5, 19.5)), slower(lite(22))], [["The device slowed down during its runs: the counted reply is 21 % slower than the one before it."], [], []])
+        # one that gets faster, and one that falls by less than a tenth, ask nothing
+        for before in (15, 19.5, 21.5):
+            self.assertEqual(bench(before, 19.5)[1]["slowed"], {})
+            self.assertEqual(board.order("android", NATIVE, lite(22), bench(before, 19.5))[0], 0)
+        # the passes of a launch as rows of their own: the first one is slow because it is the first; then 40, 36, 30: best 40, middle 36, last 30
+        for plat in ("mac", "ios"):
+            falling = number(plat, "llama.cpp", [20, 40, 36, 30])
+            fall, best, last = falling[1]["slowed"]["decode_tps"]
+            self.assertEqual([round(x, 2) for x in (fall, *best, *last)], [.83, 1.11, 1.11, 1.11, .83, .83, .83])
+            for rival, want in ((44, 0), (38, None), (33, None), (28, 1)):
+                got = board.order(plat, NATIVE, number(plat, "mlx-swift", [rival - 1, rival, rival, rival]), falling)
+                self.assertEqual(got and got[0], want, (plat, rival))
+            # a first pass that was the fastest counts as the pass before
+            self.assertEqual(round(number(plat, "llama.cpp", [40, 30, 30, 30])[1]["slowed"]["decode_tps"][1][0], 2), 1.33)
+            self.assertEqual(number(plat, "llama.cpp", [20, 30, 36, 40])[1]["slowed"], {})
+        # the ends are those of the launches' passes, not the range of all runs made wider: the best passes of three launches are 40, 42 and 44
+        rows = [row("ios", "llama.cpp", NATIVE, n == 0, v, timestamp=f"2026-12-23T0{i}:{n:02d}:00Z", **FOUR) for i, k in enumerate((1, 1.05, 1.1)) for n, v in enumerate((20 * k, 40 * k, 36 * k, 30 * k))]
+        falling = "llama.cpp", board.arm_row(rows)
+        self.assertEqual([(round(v, 1), [round(x, 1) for x in span]) for v, span in board._ends("ios", NATIVE, falling, "decode_tps")],
+                         [(37.8, [36, 39.6, 9]), (31.5, [30, 33, 9]), (42, [40, 44, 9])])
+        self.assertEqual(board.order("ios", NATIVE, number("ios", "mlx-swift", [47, 48, 48, 48]), falling)[0], 0)
+        # a time to the first token turns the other way, and has to be more than 10 ms longer besides: 19 ms after 13 is no slower phone
+        first = lambda *passes: board.arm_row(  # noqa: E731
+            [row("ios", "llama.cpp", SHORT, n == 0, timestamp=f"2026-12-23T0{i}:{n:02d}:00Z", **{**FOUR, "ttft_ms": str(v), "prompt_tokens": "20", "gen_tokens": "128"}) for i in (1, 2, 3) for n, v in enumerate(passes)])
+        self.assertNotIn("ttft_ms", first(90, 13, 19, 19)["slowed"])
+        self.assertEqual([round(v, 2) for v in first(900, 100, 130, 130)["slowed"]["ttft_ms"][1]], [1.3, 1.3, 1.3])
+        self.assertEqual([round(end[0]) for end in board._ends("ios", SHORT, ("llama.cpp", first(900, 100, 130, 130)), "ttft_ms")], [130, 130, 100])
+        # a pass that ended badly is no pass before; ExecuTorch on the Mac starts its program for every pass
+        self.assertEqual(number("mac", "executorch-mlx", [40, 30, 30, 30])[1]["slowed"], {})
+        # but for a launch of several passes ("+passes"): its four records are one launch, twelve are three, and the first two may end within one second
+        for stamp, launches, want in (("+passes", 1, (.67, 1.5, .975)), ("+passes", 3, (.67, 1.5, .975)), ("", 1, None), ("", 3, None)):
+            rows = [row("mac", "executorch-xnnpack", NATIVE, n == 0, v, timestamp=f"2026-12-23T0{i}:{max(n - 1, 0):02d}:00Z", **{**FOUR, "harness_stamp": "executorch-mac-v1-2026-10-08" + stamp}) for i in range(launches) for n, v in enumerate((50, 60, 40, 39))]
+            for order in (rows, rows[::-1]):
+                got = bench_common.slowed_down(order, [r for r in rows if r["cold_run"] == "False"], "decode_tps")
+                self.assertEqual(got and tuple(round(v, 3 if n else 2) for n, v in enumerate((got[0], got[1][0], got[2][0]))), want, (stamp, launches))
+        # a phone that recovered on its last pass: no lower end above the number
+        self.assertEqual([round(v, 2) for v in number("ios", "llama.cpp", [40, 30, 32, 35])[1]["slowed"]["decode_tps"][2]], [1, 1, 1])
+        # one launch of three is not the middle of them
+        rows = [row("ios", "llama.cpp", NATIVE, n == 0, v, timestamp=f"2026-12-23T0{i}:{n:02d}:00Z", **FOUR) for i, a in enumerate(([20, 30, 20], [20, 30, 30], [20, 30, 30])) for n, v in enumerate(a)]
+        self.assertEqual(board.arm_row(rows)["slowed"], {})
 
     def test_the_start_of_the_clock_decides_and_not_its_fall(self):
         def rows(starts, falls, device="SM-S942Q"):
@@ -940,6 +1689,215 @@ class SameState(unittest.TestCase):
                     self.assertIn(f"the number of the {what}'s tokens was not recorded", board.not_ranked("mac", NATIVE, *pair, metric))
                     self.assertIsNone(board.order("mac", NATIVE, *pair, metric))
                 self.assertEqual(board.unlike("mac", NATIVE, *pair), [])        # no mark beside the numbers
+
+    def test_an_order_needs_two_files_that_anybody_can_get(self):
+        """models/public-files.tsv: grade 1 can be fetched, grade 2 made again, grade 3 neither. The same for every runtime, LiteRT-LM's own exports too."""
+        head = public_files.COLUMNS
+        line = lambda **v: "\t".join(str({**dict.fromkeys(head, "-"), **v}[k]) for k in head)  # noqa: E731
+        hub = {"repository": "org/open", "revision": "0a1b2c", "since": "2026-10-01"}
+        sha = {k: k * 64 for k in "abcdef0123456789"}
+        table = [line(sha256=sha["a"], file="open.bin", grade=1, **hub), line(sha256=sha["b"], file="made.bin", grade=2, command="python3 export.py", made_again="another person, 2026-12-20"),
+                 line(sha256=sha["c"], file="ours.bin", grade=3), line(sha256=sha["d"], file="asked.bin", grade=3, repository="org/by-approval"),
+                 # one name, two contents: the second from the 20th on; and a repository that is the model (MLX)
+                 line(sha256=sha["e"], file="sub/named.bin", grade=1, **hub), line(sha256=sha["f"], file="sub/named.bin", grade=3, **{**hub, "since": "2026-12-20"}),
+                 # records that name no repository, or only a file of the model's folder; and one whose file nobody can tell
+                 line(sha256=sha["7"], file="macos/x.aimodel/main.mlirb", grade=1, run_as="core-ai/x, core-ai/x-again", **hub), line(grade="?", run_as="core-ai/lost"),
+                 line(sha256=sha["8"], file="cpu/int4/model.onnx", grade=1, run_as="org/open/genai_config.json", **hub),
+                 # a repository that shows its sums only after a login
+                 line(sha256="-", file="gated.bin", grade=1, known_by=public_files.NO_SUMS, **{**hub, "repository": "org/gated"}),
+                 line(sha256=sha["1"], file="model.safetensors", grade=1, **{**hub, "repository": "Org/Whole"}),
+                 # a newer export of the same weights: timed and public, timed and not public, no faster, not timed, timed at another place
+                 *(line(sha256=sha[k], file=f"old{k}.bin", grade=1, **hub, newer_form=form, newer_public=public, newer_on=on, newer_prompt=prompt, newer_reply=reply)
+                   for k, form, public, on, prompt, reply in (("2", "new.bin", "yes", "GPU", "1.0", "1.4"), ("3", "new.bin", "no", "GPU", "1.4", "-"), ("4", "new.bin", "yes", "GPU", "1.04", "1.05"),
+                                                              ("5", "new.bin", "yes", "-", "-", "-"), ("6", "new.bin", "yes", "CPU", "1.4", "1.4")))]
+
+        def number(arm, value, key="", stored=True, **file):
+            file = {"model_id": "org/open", "model_file": "", "model_sha256": sha.get(key, key), **file}
+            return cell("mac", arm, [value * .999, value, value * 1.001], SHORT, prompt_tokens="21", gen_tokens="128", source="results/raw/x/y.json" if stored else "", **file)
+        said = lambda one: [n for n in board.row_notes("mac", SHORT, one) if "this file" in n.lower() or "export" in n]  # noqa: E731
+        ours, unknown, older = "the model file of one side is not published", "whether anybody can download the model file of one side is not known", "an older export of this model"
+        with tempfile.TemporaryDirectory(prefix="public-files-") as tmp, patch.object(public_files, "not_public", NOT_PUBLIC), patch.object(public_files, "TABLE", os.path.join(tmp, "files.tsv")):
+            write = lambda *lines: pathlib.Path(public_files.TABLE).write_text("\n".join(["\t".join(head), *lines]) + "\n")  # noqa: E731
+            write(*table)
+            public_files.load.cache_clear()
+            self.addCleanup(public_files.load.cache_clear)
+            bits = patch.object(board, "bits_apart", lambda a, b: [])
+            with bits:
+                for arms in (("litert-lm", "llama.cpp"), ("llama.cpp", "litert-lm"), ("executorch-mlx", "mlx-swift"), ("mlx-swift", "core-ai")):
+                    for key, want in (("a", ""), ("b", ""), ("c", ours), ("d", ours), ("9", unknown)):
+                        pair = number(arms[0], 200, key), number(arms[1], 100, "a")
+                        for one, two, lead in ((*pair, 0), (*pair[::-1], 1)):
+                            self.assertEqual((board.order("mac", SHORT, one, two) or [None])[0], None if want else lead, (arms, key))
+                            self.assertEqual([w for w in board.not_ranked("mac", SHORT, one, two) if "model file of one side" in w], [want] if want else [])
+                    self.assertEqual(said(number(arms[0], 200, "c")), ["This file is not published, so nobody else can measure it, and it is in no order."])
+                    self.assertEqual(said(number(arms[0], 200, "9")), ["Whether anybody can download this file is not known, and it is in no order."])
+                    self.assertEqual(said(number(arms[0], 200, "a")), [])
+                    self.assertEqual([board.file_note("mac", *number(arms[0], 200, key)) for key in "a9c"], ["", public_files.NOT_KNOWN, public_files.NOT_PUBLISHED])
+                    # one of the two files behind a number is ours
+                    self.assertIsNone(board.order("mac", SHORT, number(arms[0], 200, f"{sha['a']} / {sha['c']}"), number(arms[1], 100, "a")))
+                # a run on somebody's own machine has its files at hand (compare.py); so has a made-up record
+                mine = tuple((arm, dict(a, own_run=True)) for arm, a in (number("litert-lm", 200, "c"), number("llama.cpp", 100, "9")))
+                self.assertEqual(board.order("mac", SHORT, *mine), (0, board.SAME_BITS))
+                self.assertEqual(board.order("mac", SHORT, number("litert-lm", 200, "c", stored=False), number("llama.cpp", 100, "a")), (0, board.SAME_BITS))
+                # an older export keeps its number and its order, and the order says nothing about the runtimes: only after a run in turns at that place
+                for key, want in (("2", older), ("3", older + "; a newer export of the same weights ran faster in our trial and is not published"), ("4", ""), ("5", ""), ("6", "")):
+                    pair = number("litert-lm", 200, key), number("llama.cpp", 100, "a")
+                    self.assertEqual(board.order("mac", SHORT, *pair), (0, board.AS_PUBLISHED if want else board.SAME_BITS), key)
+                    self.assertEqual(said(pair[0]), [want[0].upper() + want[1:] + "."] if want else [])
+                    self.assertEqual(want in board.order_words("mac", SHORT, *pair, names=("A", "B")), True)
+                    self.assertEqual("1.4" in board.order_words("mac", SHORT, *pair, names=("A", "B")), False)
+            # a record without a sha256: by the repository, the name and the day
+            named = lambda model, name, day: (public_files.find(model, name, "", day) or {}).get("sha256", "")[:1]  # noqa: E731
+            self.assertEqual([named("org/open/a_name_of_ours", "named.bin", d) for d in ("2026-09-30", "2026-10-01", "2026-12-19", "2026-12-20")], ["", "e", "e", "f"])
+            self.assertEqual([named("org/open", n, "2026-12-01") for n in ("org_open_named.bin", "sub", "other.bin")], ["e", "e", ""])
+            self.assertEqual([named(m, "", "2026-12-01") for m in ("org/whole", "org/none")], ["1", ""])
+            self.assertEqual([named(m, n, "2026-12-01") for m, n in (("core-ai/x", ""), ("core-ai/x-again", "main.mlirb"), ("org/open", "genai_config.json"), ("org/gated", "gated.bin"))], ["7", "7", "8", "-"])
+            self.assertEqual([public_files.not_public(*file, "2026-12-01") for file in (("core-ai/x", "", ""), ("org/gated", "gated.bin", ""), ("core-ai/lost", "", ""), ("core-ai/none", "", ""))],
+                             ["", "", public_files.NOT_KNOWN, public_files.NOT_KNOWN])
+            write(line(sha256=sha["a"], grade=1, run_as="core-ai/x", file="a", **hub), line(sha256=sha["b"], grade=1, run_as="core-ai/y, core-ai/x", file="b", **hub))
+            public_files.load.cache_clear()
+            self.assertRaises(public_files.Broken, public_files.load, public_files.TABLE)       # one id, two files
+            # "not published" is said of a file with weights alone, never because of the name of a settings file that a record has
+            there = False, [("cpu/int4/model.onnx", sha["8"], "2026-10-01", "0a1b2c")]
+            for name, sum_, grade in (("genai_config.json", "", "?"), ("tokenizer.model", "", "?"), ("config.json", "", "?"), ("", "", "?"), ("gone.pte", "", "3"), ("gone.gguf", "", "3"), ("genai_config.json", sha["9"], "3"),
+                                      ("int4", "", "1"), ("model.onnx", "", "1"), ("int4", sha["8"], "1")):
+                self.assertEqual([x["grade"] for x in public_files.lines_of("org/open", [("org/open", name, sum_, "2026-12-01")], there)], [grade], (name, sum_))
+            self.assertEqual([x["grade"] for x in public_files.lines_of("org/open", [("org/open", "", "", "2026-12-01")], (None, []))], ["3"])       # nobody can see the repository
+            # an export of our own that is public after all: its line stays, whatever --refresh would write of a record that says "own-export"
+            fetched = dict.fromkeys(head, "-") | {**hub, "sha256": sha["a"], "file": "own.pte", "grade": "1", "run_as": "own-export/own"}
+            asked = [("own-export/own", "own.pte", s, "2026-12-24") for s in (sha["a"], "")]
+            again = public_files.lines_of("own-export/own", asked, (None, []))
+            self.assertEqual([x["grade"] for x in again], ["3", "3"])
+            for lines in ([fetched, *again], [*again, fetched]):
+                public_files.write(public_files.TABLE, lines)
+                public_files.load.cache_clear()
+                self.assertEqual([public_files.find(*x)["grade"] for x in asked], ["1", "1"])
+            # a table with its header alone takes no order away without a word: it stops whoever asks
+            write()
+            public_files.load.cache_clear()
+            self.assertRaises(public_files.Broken, board.order, "mac", SHORT, number("litert-lm", 200, "a"), number("llama.cpp", 100, "a"))
+            # a line that does not say what its grade needs is no line
+            for bad in (dict(grade=1, sha256=sha["a"]), dict(grade=2, sha256=sha["a"], command="x"), dict(grade=1, sha256="-", **hub), dict(grade=4), dict(grade=3, newer_reply="1.4")):
+                write(line(**bad))
+                public_files.load.cache_clear()
+                self.assertRaises(public_files.Broken, public_files.load, public_files.TABLE)
+
+    def test_the_gap_of_an_order_comes_from_one_table(self):
+        """ORDER_LINES: how far the launches of two sides have to lie apart, by how many a side has. Switched off, the table is not even read."""
+        head = "platform device device_id processor task metric state launches_a_side gap_pct".split()
+        mac = lambda *v: ("mac", "Mac", "FIXTURE-MAC", "GPU", *v)  # noqa: E731
+        table = [mac(NATIVE, "decode_tps", "after a full pass", n, gap) for n, gap in ((1, "20.0"), (2, "12.0"), (3, "7.0"), (4, "5.0"))]
+        table += [mac(NATIVE, "decode_tps", "any", 3, "99.0"), mac(NATIVE, "prefill_tps", "any", 3, "30.0"), mac(NATIVE, "prefill_tps", "any", 2, "no order"),
+                  mac("any", "decode_tps", "any", 3, "11.0"), mac("any", "ttft_ms", "any", 3, "6.0"),
+                  ("any", "any phone", "", "GPU", NATIVE, "decode_tps", "any", 3, "9.0"), ("any", "any computer", "", "GPU", NATIVE, "decode_tps", "any", 3, "13.0"),
+                  ("linux", "Linux", "", "GPU", NATIVE, "decode_tps", "any", 3, "8.0")]
+        arms = lambda plat: ("mlx-swift", "llama.cpp") if plat in ("mac", "ios") else ("litert-lm-gpu", "llama.cpp-gpu")  # noqa: E731
+
+        def number(plat, arm, launches, metric="decode_tps", **extra):
+            """(arm, arm_row result) of launches, each with a value or with its three counted passes; on the Mac and the iPhone a cold pass before them."""
+            rows = [row(plat, arm, NATIVE, n == 0, timestamp=f"2026-12-23T{launch:02d}:{n if plat in ('mac', 'ios') else 0:02d}:00Z", **{**FOUR, metric: str(([v[0], *v] if isinstance(v, list) else [v] * 4)[n]), **extra})
+                    for launch, v in enumerate(launches) for n in range(4)]
+            return arm, board.arm_row(rows)
+
+        def pair(ours, theirs, plat="mac", other=(), **extra):
+            return number(plat, arms(plat)[0], ours, **extra), number(plat, arms(plat)[1], theirs, **{**extra, **dict(other)})
+        even = lambda gap, n, m=None: ([100 + gap] * n, [100] * (m or n))  # noqa: E731
+        with tempfile.TemporaryDirectory(prefix="order-lines-") as tmp:
+            path = pathlib.Path(tmp, "order-lines.tsv")
+            with patch.object(board, "ORDER_LINES_TSV", str(path)):
+                self.assertFalse(board.ORDER_LINES)
+                self.assertEqual(board.order("mac", NATIVE, *pair(*even(6, 3))), (0, board.SAME_BITS))       # no such file yet, and nobody asks for it
+                path.write_text("\n".join("\t".join(map(str, r)) for r in [head, *table]) + "\n")
+                with patch.object(board, "ORDER_LINES", True):
+                    # the launches of the side that has fewer decide; more than four are four
+                    cases = [(even(*v), want) for *v, want in ((19, 1, None), (21, 1, 0), (11, 2, None), (13, 2, 0), (6, 3, None), (8, 3, 0), (6, 4, 0), (6, 6, 0), (4, 6, None), (13, 4, 1, None), (13, 4, 2, 0))]
+                    # not the medians, the ends that face each other: 110 against 104 is 5.8 %, 112 against 104 is 7.7 %
+                    cases += [(([110, 120, 121], [100, 101, 104]), None), (([112, 120, 121], [100, 101, 104]), 0)]
+                    # the ends of a single launch are its counted passes; of two launches each is its middle pass
+                    cases += [(([[122, 126, 130]], [[90, 100, 103]]), None), (([[125, 126, 130]], [[90, 100, 103]]), 0), (([[100, 113, 130]] * 2, [[90, 100, 115]] * 2), 0)]
+                    for (ours, theirs), want in cases:
+                        one, two = pair(ours, theirs)
+                        for x, y, turn in ((one, two, False), (two, one, True)):
+                            got = board.order("mac", NATIVE, x, y)
+                            self.assertEqual(got and got[0], want if want is None or not turn else 1 - want, (ours, theirs, turn))
+                    self.assertEqual(board.not_ranked("mac", NATIVE, *pair(*even(13, 4, 1))),
+                                     ["measured with 1 launch on one side, and the slowest launch of the faster side is not more than 20 % ahead of the fastest of the other"])
+                    self.assertEqual(board.not_ranked("mac", NATIVE, *pair(*even(13, 2))), [])
+                    # a state of its own before "any"; a number that a listed task lacks; a task that is not listed; a device that is not
+                    gap = lambda plat, task, metric, n=3: board._gap(plat, task, *pair(*even(5, n), plat), metric)  # noqa: E731
+                    self.assertEqual([gap("mac", NATIVE, m) for m in ("decode_tps", "prefill_tps", "ttft_ms")], [7, 30, math.inf])
+                    self.assertEqual([gap("mac", LONG, m) for m in ("decode_tps", "prefill_tps", "ttft_ms")], [11, math.inf, 6])
+                    self.assertEqual([gap(p, NATIVE, "decode_tps") for p in ("ios", "android", "windows", "linux")], [9, 9, 13, 8])
+                    self.assertEqual(gap("mac", NATIVE, "prefill_tps", 2), math.inf)
+                    self.assertIn("with 2 launches on one side no lead is enough here: two runs of one program lie too far apart, or nobody knows how far",
+                                  board.not_ranked("mac", NATIVE, *pair(*even(50, 2), metric="prefill_tps"), "prefill_tps"))
+                    # where the table keeps small models and large ones apart, the class of each side decides; "not known": all as without the table, its launches too
+                    sizes = ("Qwen3-0.6B-4bit", "gemma-4-E2B-it", "LFM2-700M", "LFM2.5-350M-Q4_K_M", "core-ai/qwen3-1.7b-gpu"), ("Qwen3-4B-4bit", "gemma-4-E4B-it", "Qwen3.5-9B-MLX-8bit", "Qwen3.5-35B-A3B", "moonshine-tiny", "a-4bit-model")
+                    self.assertEqual([{board._size_class(m) for m in names} for names in sizes], [{"below 4B"}, {"4B class"}])
+                    split = [("ios", "iPhone", "FIXTURE-IOS", "GPU", NATIVE, "decode_tps", "any", n, gap, models) for n, gap, models in ((3, "7.0", "below 4B"), (3, "not known", "4B class"), (1, "no order", "below 4B"), (1, "not known", "4B class"))]
+                    path.write_text("\n".join("\t".join(map(str, r)) for r in [(*head, "models"), *table, *split]) + "\n")
+                    board._order_lines.cache_clear()
+                    self.addCleanup(board._order_lines.cache_clear)
+                    for model, launches, gap, leads in (("org/M-2B", 3, 7, None), ("org/M-4B", 3, None, 0), ("org/M-2B", 1, math.inf, None), ("org/M-4B", 1, None, 0)):
+                        two = pair(*even(6, launches), "ios", model_id=model)
+                        with patch.object(board, "_own_files", lambda *x: ""):
+                            self.assertEqual((board._gap("ios", NATIVE, *two, "decode_tps"), (board.order("ios", NATIVE, *two) or [None])[0]), (gap, leads), (model, launches))
+                            with patch.object(board, "ORDER_LINES", False):
+                                self.assertEqual((board.order("ios", NATIVE, *two) or [None])[0], 0)
+                    # two sittings are not in the table: all as without it
+                    apart = pair(*even(8, 3), other={"campaign": "another"})
+                    on = board.order("mac", NATIVE, *apart), board.not_ranked("mac", NATIVE, *apart)
+                    with patch.object(board, "ORDER_LINES", False):
+                        self.assertEqual((board.order("mac", NATIVE, *apart), board.not_ranked("mac", NATIVE, *apart)), on)
+                    self.assertIsNone(on[0])
+
+    def test_the_same_question_with_more_around_it(self):
+        """A model file or a runtime may wrap the same question in more text, 21 tokens in one and 63 in another. The side with the longer prompt
+        may lead as ever; the side with the shorter one only beyond what the difference can do at most."""
+        def leads(task, metric, short, long, plat="mac", counts=(21, 63), **other):
+            """Which side has the order (0 = the shorter prompt), and whether the reason names the two lengths; the same with the sides turned round."""
+            gen = "128" if task == SHORT else "256"
+            one, two = (cell(plat, arm, [v * .999, v, v * 1.001], task, metric=metric, prompt_tokens=str(n), gen_tokens=gen,
+                             harness_stamp="2026-07-30-protocol-r4", **({"prompt_version": w} if w else {}))
+                        for arm, v, n, w in ((other.get("short_arm", "mlx-swift"), short, counts[0], ""), ("llama.cpp", long, counts[1], other.get("wording", ""))))
+            got, back = board.order(plat, task, one, two, metric), board.order(plat, task, two, one, metric)
+            self.assertEqual(got and got[0], back and 1 - back[0])
+            return got and got[0], any("prompt of 21 tokens" in w or f"prompt of {counts[0]} tokens" in w for w in board.not_ranked(plat, task, one, two, metric))
+        # 1. the first token: later by at most the ratio of the lengths, here 3; of 30 and 34 tokens it is 2, for they may be one step of 32 and two
+        for short, long, want in ((100, 235, (0, False)), (100, 220, (None, True)), (100, 120, (None, True)), (100, 85, (1, False))):
+            self.assertEqual(leads(SHORT, "ttft_ms", short, long, counts=(30, 34)), want, (short, long))
+        # LiteRT-LM's files have prompt graphs of several lengths: the shorter prompt never leads there, the longer one does
+        for short, long, want in ((100, 9000, (None, True)), (9000, 100, (1, False))):
+            for arm in ("litert-lm", "core-ai"):
+                self.assertEqual(leads(SHORT, "ttft_ms", short, long, short_arm=arm), want, (arm, short, long))
+        # what one runtime and file was seen to do between two lengths: ONNX Runtime on a CPU keeps no bound, whichever number it is
+        for arm, metric, want in (("onnxruntime-genai-cpu", "ttft_ms", (math.inf, 1)), ("onnxruntime-genai-cpu", "prefill_tps", (math.inf, 3)), ("onnxruntime-genai-webgpu", "ttft_ms", (3.27, 1)),
+                                  ("llama.cpp-cpu", "ttft_ms", (3.27, 1)), ("llama.cpp-cpu", "prefill_tps", (1.09, 3))):
+            for side, other, effect in ((21, 63, want), (63, 21, (1, 1)), (63, 64, (1, 1))):
+                got = board._text_effect("mac", (arm, {"prompt_tokens": side}), ("mlx-swift", {"prompt_tokens": other}), metric)
+                self.assertEqual([round(v, 6) for v in got], [round(v, 6) for v in effect], (arm, metric, side, other))
+        for short, long, want in ((100, 350, (0, False)), (100, 330, (None, True)), (100, 200, (None, True)), (100, 85, (1, False)), (100, 98, (None, True))):
+            self.assertEqual(leads(SHORT, "ttft_ms", short, long), want, (short, long))
+        # 2. the speed of the prompt: higher by at most the ratio, here 1.25 (one launch a side takes 10 % on this text); the shorter prompt that is ahead stays ahead
+        for short, long, want in ((1000, 1400, (1, False)), (1000, 1280, (None, True)), (1000, 1200, (None, True)), (1200, 1000, (0, False)), (1150, 1000, (None, True))):
+            self.assertEqual(leads(LONG, "prefill_tps", short, long, counts=(320, 400)), want, (short, long))
+        # 3. the reply: slower by REPLY_LOSS for every 100 tokens more, on the Mac's GPU 1.1 % for 42
+        for short, long, want in ((108, 100, (0, False)), (105.8, 100, (None, True)), (100, 105.8, (1, False)), (100, 102, (None, False))):
+            self.assertEqual(leads(SHORT, "decode_tps", short, long), want, (short, long))
+        # a place without a figure: the shorter prompt never leads, the longer one does
+        with patch.dict(board.REPLY_LOSS, clear=True):
+            self.assertEqual([leads(SHORT, "decode_tps", *v) for v in ((300, 100), (100, 108))], [(None, True), (1, False)])
+        # two versions of one text, 17 tokens apart, are one text: 1.3 % on the prompt, .5 % on the reply, one step more on the first token
+        for metric, short, long, want in (("ttft_ms", 1000, 2330, 0), ("ttft_ms", 1000, 2200, None), ("ttft_ms", 1060, 1000, 1), ("decode_tps", 107, 100, 0), ("decode_tps", 105.3, 100, None),
+                                          ("prefill_tps", 1000, 1130, 1), ("prefill_tps", 1000, 1110, None), ("prefill_tps", 1200, 1000, 0)):
+            self.assertEqual(leads(LONG, metric, short, long, counts=(1338, 1355), wording="noref-2026-10-19")[0], want, (metric, short, long))
+        # 4. two texts, or a length that is not on record: no order, whoever leads
+        for metric, values in (("ttft_ms", (100, 900)), ("ttft_ms", (900, 100)), ("decode_tps", (300, 100)), ("decode_tps", (100, 300))):
+            self.assertIsNone(leads(LONG, metric, *values, counts=(1338, 1355), wording="another text")[0], (metric, values))
+            self.assertIsNone(leads(LONG, metric, *values, counts=(1338, ""), wording="noref-2026-10-19")[0], (metric, values))
+            self.assertEqual(leads(LONG, metric, *values, counts=(1300, 1300 + board.FRAME_TOKENS)), (None, True), (metric, values))
+            self.assertIsNone(leads(SHORT, metric, *values, counts=(21, ""))[0], (metric, values))
+            self.assertIsNotNone(leads(LONG, metric, *values, counts=(1300, 1300))[0], (metric, values))
 
     def test_a_forced_first_token_of_litert_lm_is_no_time_by_the_apps_clock(self):
         # the engine makes it from the prompt's time and a mean reply step; the other side's is the first token as the app saw it
@@ -1104,7 +2062,9 @@ class SameState(unittest.TestCase):
                 for one, other, want in (pair + (ahead,), pair[::-1] + (None if ahead is None else 1 - ahead,)):
                     got = board.order("mac", LONG, one, other, "ttft_ms")
                     self.assertEqual(got and got[0], want, (ours, theirs, ms))
-                    self.assertEqual(board.not_ranked("mac", LONG, one, other, "ttft_ms"), [words] if want is None else [], (ours, theirs, ms))
+                    remark = [f"one side thinks before it answers ({' / '.join('answers at once' if x == 'answer' else 'thinks first' for x in ((ours, theirs) if one is pair[0] else (theirs, ours)))})"
+                              ] if theirs == "answer" else []
+                    self.assertEqual(board.not_ranked("mac", LONG, one, other, "ttft_ms"), [words, *remark] if want is None else [], (ours, theirs, ms))
             # no reply on record is not known: that engine may be the one that keeps the tag back
             def unread(arm, ms):
                 arm = side(arm, ms, "", metric="ttft_ms")
@@ -1118,6 +2078,19 @@ class SameState(unittest.TestCase):
                 got = board.order("mac", LONG, *pair, "ttft_ms")
                 self.assertEqual(got and got[0], ahead, (theirs, ms))
                 self.assertEqual(board.not_ranked("mac", LONG, *pair, "ttft_ms"), [words] if ahead is None else [], (theirs, ms))
+            # one side thinks and the other answers at once: a remark, and a reason only where the prompts are unlike too
+            for ours, theirs in (("thought", "answer"), ("tag", "answer"), ("answer", "tag")):
+                said = " / ".join("answers at once" if x == "answer" else "thinks first" for x in (ours, theirs))
+                pair = side("litert-lm", 900, starts[ours][0], metric="ttft_ms"), side("mlx-swift", 400, starts[theirs][0], metric="ttft_ms")
+                self.assertEqual(board.order("mac", LONG, *pair, "ttft_ms")[0], 1)
+                self.assertIn(("B thinks before it answers, A answers at once" if ours == "answer" else "A thinks before it answers, B answers at once"),
+                              board.order_words("mac", LONG, *pair, "ttft_ms", names=("A", "B")))
+                self.assertNotIn("thinks", board.order_words("mac", LONG, *pair, "decode_tps", names=("A", "B")))
+                counts = [x[1]["prompt_tokens"] for x in pair]
+                for more, ahead in ((.009, True), (.02, False)):
+                    other = pair[0][0], dict(pair[0][1], prompt_tokens=counts[1] * (1 - more))
+                    self.assertEqual(bool(board.order("mac", LONG, other, pair[1], "ttft_ms")), ahead, (ours, theirs, more))
+                    self.assertEqual(f"one side thinks before it answers ({said})" in board.not_ranked("mac", LONG, other, pair[1], "ttft_ms"), not ahead)
             # the other platforms' engines time the token themselves
             pair = side("litert-lm-gpu", 475, starts["thought"][0], "windows", metric="ttft_ms"), side("llama.cpp-gpu", 400, starts["tag"][0], "windows", metric="ttft_ms")
             self.assertEqual(board._hidden_tag_ms("windows", LONG, *pair, "ttft_ms"), 0)
@@ -1192,6 +2165,16 @@ class SameState(unittest.TestCase):
         quick = side("llama.cpp", LONG, prompt=10000, rest=.18), side("mlx-swift", LONG, prompt=20000, rest=.12)
         self.assertEqual([board._second_clock(LONG, tuple(x[1]["records"]))[0] for x in quick], [set(), set()])
         self.assertEqual(board.order("mac", LONG, *quick, "prefill_tps"), (1, board.SAME_BITS))
+        # Core AI's call holds the pause that the app makes before the request. A real pass of each model (2026-12-24), then with a wrong speed: what is left beyond the pause still speaks
+        def core_ai(prompt, reply, wall, runtime="core-ai", **more):
+            metrics = {"promptTokenCount": 1024, "generatedTokenCount": 256, "promptTokensPerSecond": prompt, "decodeTokensPerSecond": reply, "wallSeconds": wall, "harnessStamp": "r4", **more}
+            return board._second_clock(NATIVE, tuple(self.of_records("mac", runtime, NATIVE, [{"runtime": runtime, "metrics": metrics}] * 3, harness_stamp="r4", decode_tps_wall="")[1]["records"]))[0]
+        read = {"prefill_tps", "ttft_ms"}
+        for prompt, reply, wall in ((9111.793, 461.3956, .718887), (4519.1997, 282.3586, 1.185302)):
+            self.assertEqual([core_ai(prompt, reply, wall), core_ai(1.5 * prompt, reply, wall), core_ai(prompt, 1.5 * reply, wall)], [set(), read, read | {"decode_tps"}])
+            self.assertEqual(core_ai(prompt, reply, wall + .05, wallSecondsBeforeRequest=.1), set())
+            self.assertEqual(core_ai(prompt, reply, wall + .05), read)
+        self.assertEqual(core_ai(9111.793, 461.3956, .718887, "mlx-swift"), read)       # no other engine has that pause
         # a chat's few tokens have no prompt speed, so their clock is not asked
         self.assertEqual(board._second_clock(SHORT, tuple(side("mlx-swift", NATIVE)[1]["records"])), (set(), None))
 
@@ -1215,7 +2198,7 @@ class SameState(unittest.TestCase):
             self.assertEqual(board._lab_jobs({"records": [("a.jsonl", "x")]}), {"j"})
             self.assertEqual(board._records({"records": [("gone.json", "")]}), [])
 
-    def test_llama_cpp_on_a_phones_cpu_is_not_called_slower_unasked(self):
+    def test_a_file_that_nobody_measured_takes_no_order_away_and_is_said(self):
         def line(ours, theirs, asked=None):
             same = dict(cpu_cap_start_drop_pct="0", harness_stamp="cli+llama-bench-d1024")
             rival = cell("android", "llama.cpp", theirs, NATIVE, cold=False, minutes=(0, 3), **same)
@@ -1223,24 +2206,28 @@ class SameState(unittest.TestCase):
                     "llama.cpp": (rival[0], dict(rival[1], open=asked or {}))}
         judge = lambda got: (board.ranks("android", NATIVE, got),  # noqa: E731
                              board.not_ranked("android", NATIVE, got["ours"], got["llama.cpp"]))
-        ranks, why = judge(line([60, 61], [30, 31]))
-        self.assertEqual((ranks, len(why)), ({}, 1))
-        self.assertIn("Q4_0", why[0])
+        got = line([60, 61], [30, 31])
+        self.assertEqual(judge(got), ({"ours": "best", "llama.cpp": "worst"}, []))
+        self.assertTrue(board.order_words("android", NATIVE, got["ours"], got["llama.cpp"]).endswith("; " + board.UNTRIED_FILE))
+        self.assertEqual([board.beside_mark("android", *x) for x in got.values()], ["", board.UNTRIED_MARK])
+        self.assertEqual([board.UNTRIED_FILE + ", so it takes no order away." in [n[0].lower() + n[1:] for n in board.row_notes("android", NATIVE, x)] for x in got.values()], [False, True])
+        self.assertNotIn("Q4_0", board.order_words("android", NATIVE, *line([30, 31], [60, 61]).values()))        # it is ahead with this file already
         self.assertEqual(judge(line([30, 31], [60, 61])), ({"llama.cpp": "best", "ours": "worst"}, []))
         # the caller's file knows how much
         asked = {"decode_tps": {"times": 1.5, "words": ["its other file"], "llama_file": True}}
         self.assertEqual(judge(line([60, 61], [30, 31], asked)), ({"ours": "best", "llama.cpp": "worst"}, []))
         self.assertEqual(judge(line([60, 61], [42, 43], asked)), ({}, ["its other file"]))
-        # another question of the caller's does not answer this one, nor does it hide one that shuts the number out
-        for times in (1.5, None):
+        self.assertEqual(board.beside_mark("android", *line([60, 61], [42, 43], asked)["llama.cpp"]), "")
+        # another question of the caller's counts by itself, one that shuts the number out too, and the sentence stays
+        for times, want in ((1.5, ({"ours": "best", "llama.cpp": "worst"}, [])), (2.5, ({}, ["a newer build"])), (None, ({}, ["a newer build"]))):
             got = line([60, 61], [30, 31], {"decode_tps": {"times": times, "words": ["a newer build"]}})
-            self.assertEqual(judge(got)[0], {})
-            self.assertEqual([w.split(":")[0] for w in judge(got)[1]], ["a newer build", "llama.cpp may be faster here with a Q4_0 file"])
+            self.assertEqual(judge(got), want, times)
+            self.assertEqual(board.beside_mark("android", *got["llama.cpp"]), board.UNTRIED_MARK)
         self.assertEqual(board.ranks("android", NATIVE, line([30, 31], [60, 61], {"decode_tps": {"times": None, "words": ["x"]}})), {})
         # the Q4_0 file itself may be called slower; an iPhone's processor has the same question under another name
         for plat, arm, file, asks in (("android", "llama.cpp", PURE, False), ("android", "llama.cpp", EIGHT, True), ("ios", "llama.cpp-cpu", EIGHT, True),
                                       ("ios", "llama.cpp-cpu", Q4_0, False), ("ios", "llama.cpp", EIGHT, False), ("android", "llama.cpp-gpu", EIGHT, False)):
-            self.assertEqual(bool(board._asked(plat, NATIVE, *cell(plat, arm, [30, 31], NATIVE, cold=False, **file), "decode_tps")), asks, (plat, arm))
+            self.assertEqual(bool(board._untried_file(plat, *cell(plat, arm, [30, 31], NATIVE, cold=False, **file))), asks, (plat, arm))
 
     def test_the_bits_of_a_file(self):
         def of(mid, name):
@@ -1293,7 +2280,7 @@ class SameState(unittest.TestCase):
         # the prompt has no such term, nor has a pair of files with different bits
         self.assertEqual(board.order("mac", LONG, *pair(107, 100, "prefill_tps"), "prefill_tps"), None)
         self.assertEqual(board.order("mac", LONG, *pair(111, 100, "prefill_tps"), "prefill_tps"), (0, board.SAME_BITS))
-        a, b = (cell("mac", arm, (v, v, v), LONG, **file) for arm, v, file in (("mlx-swift", 107, FOUR), ("llama.cpp", 100, EIGHT)))
+        a, b = (cell("mac", arm, (v, v, v), LONG, **file) for arm, v, file in (("mlx-swift", 107, FOUR), ("llama.cpp", 100, Q4_0)))
         self.assertEqual(board.order("mac", LONG, a, b), (0, board.AS_PUBLISHED))
         # the output counts, an embedding table that is only looked up does not; experts
         group = lambda weights, bpw, **widths: {"weights": weights, "bpw": bpw, "width": "8", "widths": widths or {"8": 1.0}}  # noqa: E731
@@ -1401,8 +2388,8 @@ class SameState(unittest.TestCase):
             path.write_text(json.dumps({"holds": [line]}))
             return board.with_questions({}, cell_, board.read_questions(path))["open"]
         line = {"which": {"runtimes": ["LiteRT-LM"], "backends": ["CPU"], "from": "v0.20.2"}, "words": "measured again",
-                "times": {"decode_tps": "any", "ttft_ms": 1.8}}
-        self.assertEqual(ask(line), {"decode_tps": {"times": math.inf, "words": ["measured again"]},
+                "times": {"decode_tps": 3, "ttft_ms": 1.8}}
+        self.assertEqual(ask(line), {"decode_tps": {"times": 3, "words": ["measured again"]},
                                      "ttft_ms": {"times": 1.8, "words": ["measured again"]}})
         self.assertEqual(ask(line, dict(phone, engine="v0.20.1")), {})
         self.assertEqual(ask(line, dict(phone, engine="main-20261220")), {})
@@ -1430,14 +2417,23 @@ class SameState(unittest.TestCase):
                          [{"open": {}, "older_export": True}, {"open": {}, "older_export": False}])
         # a line that cannot be read whole stops the reader, and so do a key, a filter or a filter's word that is not known
         for bad in (dict(line, which={"phones": ["x"]}), dict(line, which={}), dict(line, times={"memory": 2}),
+                    dict(line, kind="side"), dict(line, times={}, compare=False, metrics=["decode_tps"], kind="else"),
                     dict(line, times={"decode_tps": 0.5}), dict(line, words=""), dict(line, colour="red"), dict(line, times={"decode_tps": 1}),
-                    dict(line, worse={"prefill_tps": 2}), dict(line, worse={"decode_tps": 1}), dict(line, once=["no such line"]),
+                    dict(line, worse={"prefill_tps": 2}), dict(line, worse={"decode_tps": 1}),
                     dict(line, which={"runtimes": "LiteRT-LM"}), dict(line, which={"platforms": ["phone"]}), dict(line, which={"in_turn": ["no"]}),
                     dict(line, which={"bits": [4]}), dict(line, which={"from": "main"}), dict(line, which={"past_limit": "yes"}),
                     dict(line, which={"faults": ["drain"]}), dict(line, which={"tasks": [NATIVE], "except": [{"phones": ["x"]}]}),
                     dict(line, which={"tasks": [NATIVE], "except": [{"list": "numbers.tsv", "faults": ["drain"]}]})):
             with self.assertRaises(ValueError, msg=bad):
                 ask(bad)
+        # a line whose size is no number is a note: it stops nothing and asks nothing, and stderr names it; so is a name in `once` that has no line
+        for good, says in ((dict(line, times={"decode_tps": "any"}), "read as a note"), (dict(line, times={"decode_tps": math.inf}), "read as a note"), (dict(line, once=["gone"]), "no line has the name gone")):
+            with contextlib.redirect_stderr(io.StringIO()) as err:
+                self.assertEqual("decode_tps" in ask(good), "once" in good)
+            self.assertIn(says, err.getvalue())
+        # held against nothing because it was only not measured beside the others, or (the default) because something is wrong with it
+        shut = {**{k: v for k, v in line.items() if k not in ("times", "worse")}, "compare": False, "metrics": ["decode_tps"]}
+        self.assertEqual([ask({**shut, **kind})["decode_tps"].get("side", False) for kind in ({"kind": "side"}, {"kind": "turn"}, {})], [True, False, False])
         with self.assertRaises(KeyError):       # a caller's cell without a field that is asked for
             ask(dict(line, which={"quants": ["Q4_0"]}))
 
@@ -1499,7 +2495,7 @@ class SameState(unittest.TestCase):
         for name, metric, left in (("first-run", "decode_tps", None), ("first-run-gpu-older", "ttft_ms", None), ("windows-same-run", "decode_tps", None),
                                    ("first-step-mac-e2b", "prefill_tps", None), ("first-step-mac-e2b", "ttft_ms", None),
                                    ("mac-other-clock", "prefill_tps", None), ("mac-npu-other-clock", "ttft_ms", None), ("phone-cpu-again", "decode_tps", None),
-                                   ("phone-cpu-same-bits", "decode_tps", None), ("empty-context", "decode_tps", None),
+                                   ("phone-cpu-same-bits", "decode_tps", None), ("empty-context", "decode_tps", None), ("reply-ended", "decode_tps", None),
                                    ("first-runner", "decode_tps", {"times": 3, "words": ["first-runner"]})):
             line = {"name": name, "which": {"tasks": [LONG]}, "times": {metric: 3}}
             self.assertEqual(ends(ours, line, metric=metric), left, name)
@@ -1508,9 +2504,23 @@ class SameState(unittest.TestCase):
         self.assertTrue(self.questions({"name": "llama-other-file-gemma", "which": {"quants": ["Q4_K_M"]}, "times": {"decode_tps": 1.2}})[0]["llama_file"])
         # words for the caller alone
         self.questions({"name": "a", "which": {"tasks": [LONG]}, "compare": False, "metrics": ["decode_tps"], "once": ["b"], "words_here": "x"},
-                       {"name": "b", "which": {"tasks": [LONG]}, "times": {"decode_tps": "any"}, "second_pass": True})
+                       {"name": "b", "which": {"tasks": [LONG]}, "times": {"decode_tps": 2}, "second_pass": True})
+        self.questions({"name": "a", "which": {"tasks": [LONG]}, "times": {"decode_tps": 2}, "since": "2026-12-23", "ends": "once it has run", "reason": "x"})
+        # a line that only says something, and a lead that a rule here asks for in its own way
+        self.assertIsNone(ends(ours, {"name": "a", "which": {"tasks": [LONG]}, "times": {"decode_tps": 1}, "always": True, "note": True}))
+        self.assertIsNone(ends(ours, {"name": "reply-ended", "which": {"tasks": [LONG]}, "times": {"decode_tps": 1}, "always": True, "lead": {"decode_tps": 1.1}}))
+        for more in ({"times": {"decode_tps": 2}, "note": True}, {"times": {"decode_tps": 1}, "always": True, "lead": {"decode_tps": 1.1}}):
+            with self.assertRaises(ValueError, msg=more):
+                self.questions({"name": "a", "which": {"tasks": [LONG]}, **more})
         with self.assertRaises(ValueError):     # one name, one line
             self.questions(*[{"name": "a", "which": {"tasks": [LONG]}, "times": {"decode_tps": 2}}] * 2)
+
+    def test_the_record_says_which_file_of_a_release_ran(self):
+        """A newer release beside the pinned one is stamped with the release alone; its record names the build."""
+        a = {"engine": "b13642", "records": [("results/raw/s/1.json", "")]}
+        for build, name in (("b13642-snapdragon", "b13642-snapdragon"), ("b13642", "b13642"), ("", "b13642")):
+            with patch.object(board, "_raw_file", lambda source, b=build: {"": {"conditions": {"engineBuild": b}}}):
+                self.assertEqual(board._engine_build(a), name, build)
 
     def test_the_screen_does_not_call_unlike_numbers_comparable(self):
         said = lambda alike: compare_screen.verdict([], compare_screen.Checks([], []), alike=alike)[1]  # noqa: E731
@@ -1543,13 +2553,13 @@ class SameState(unittest.TestCase):
         self.assertEqual([got(full, sitting(23, [40, 41, 42])), got(sitting(20, [30, 31, 32]), full, check), got(sitting(21, [30, 31]), sitting(23, [40]))],
                          ["23 4", "21 4", "23 2"])
         # a sitting with too few counted launches is not full; a full sitting whose replies failed stays the newest
-        # the launch that built the cache was made too, on every platform: a sitting of three launches with one of them is no check run
+        # the launch that built the cache makes none full, on any platform: three launches with it are two that count
         def built(day, values, plat, arm):
             runs = [r for i, v in enumerate(values) for r in sitting(day, [v], plat, arm, cold=True, first_ever=str(i == 0))]
             return [dict(r, timestamp=f"2026-12-{day}T0{i}:00:00Z") for i, r in enumerate(runs)]
         for plat, arm in (("windows", "litert-lm-gpu"), ("windows", "llama.cpp-cuda"), ("android", "litert-lm-gpu")):
             older = [dict(r, first_ever="") for r in built(21, [30, 31, 32], plat, arm)]
-            self.assertEqual([got(older, built(23, v, plat, arm)) for v in ([9, 40, 41], [9, 40])], ["23 2", "21 3"], (plat, arm))
+            self.assertEqual([got(older, built(23, v, plat, arm)) for v in ([9, 40, 41, 42], [9, 40, 41], [9, 40])], ["23 3", "21 3", "21 3"], (plat, arm))
         for bad in ({"text_check": "FAIL:loop"}, {"run_flags": "engine-exit-1"}, {"backend_registered": "false"}, {"decode_tps": ""}):
             failed, good = sitting(23, [40, 41, 42], **bad), sitting(23, [40, 41, 42])
             a = board.arm_row(full + failed)
@@ -1578,6 +2588,36 @@ class SameState(unittest.TestCase):
         for s in (full, check, capped, sitting(23, [1, 2], text_check="FAIL:x")):
             self.assertEqual(sum(map(board._counts, s)), board.arm_row(s)["n"])
 
+    def test_the_anchor_row_is_no_second_launch_of_its_runtime(self):
+        """Every sitting of a Mac and an iPhone begins with an anchor row of three passes. Where the same row runs again with four,
+        the number is that of the four, in every order of the two launches; a later sitting with the anchor alone changes nothing."""
+        def launch(day, hour, *speeds, plat="mac", arm="mlx-swift", name="", **extra):
+            return [row(plat, arm, SHORT, i == 0, v, timestamp=f"2026-12-{day}T{hour:02}:0{i}:00Z", campaign=name or f"sitting {day}",
+                        **{"model_file": "a", "engine_version": "v0.21.0", **extra}) for i, v in enumerate(speeds)]
+        for plat in ("mac", "ios"):
+            anchor, own, later = launch(24, 1, 9, 50, 52, plat=plat), launch(24, 2, 9, 30, 31, 32, plat=plat), launch(25, 1, 9, 60, 61, plat=plat)
+            for rows in (anchor + own, own + anchor, launch(24, 3, 9, 50, 52, plat=plat) + own, anchor + own + later):
+                a = board.arm_row(rows)
+                self.assertEqual((a["campaign"], a["warm"], a["warm_n"], a["ranges"]["decode_tps"]), ("sitting 24", 31, 3, [30, 32, 3]), plat)
+            # a sitting with the anchor alone keeps it, two launches of four passes stay two, and a failed pass was made all the same
+            self.assertEqual((board.arm_row(anchor)["warm"], board.arm_row(anchor)["warm_n"]), (51, 2))
+            self.assertEqual(board.arm_row(own + launch(24, 3, 9, 40, 41, 42, plat=plat))["warm_n"], 6)
+            failed = own[:-1] + [dict(own[-1], text_check="FAIL:loop")]
+            self.assertEqual((board.arm_row(anchor + failed)["warm"], board.arm_row(anchor + failed)["warm_n"]), (30.5, 2))
+            # a launch of four that died in its third looks like the anchor; it stays, and the row says that a run failed
+            for flag in ("timeout", "run raised: x", "stop-hang"):
+                died = launch(24, 3, 9, 40, 41, plat=plat)
+                died[-1]["run_flags"] = flag
+                a = board.arm_row(anchor + own + died)
+                self.assertEqual((a["run_ended_n"], a["run_ended_flags"], a["warm_n"]), (1, flag, 4), plat)
+            # a launch that was cut off without a word goes too, and one whose first pass is not on record is read by the passes it has
+            self.assertEqual(board.arm_row(own + launch(24, 3, 9, 50, plat=plat))["warm_n"], 3)
+            self.assertEqual(board.arm_row(own[1:] + launch(24, 3, 9, 50, 52, plat=plat))["warm"], 31)
+        # ExecuTorch on the Mac starts its program for every pass, and other platforms are not touched
+        for plat, arm in (("mac", "executorch-mlx"), ("android", "litert-lm-gpu"), ("linux", "litert-lm")):
+            rows = launch(24, 1, 9, 50, 52, plat=plat, arm=arm) + launch(24, 2, 9, 30, 31, 32, plat=plat, arm=arm)
+            self.assertEqual(board.without_short_launches(rows), rows, plat)
+
     def test_a_sitting_with_both_ways_of_forced_passes_is_read_on_one_engine(self):
         one = "2026-07-30-protocol-r4" + prompt_clock.ONE_ENGINE
         rows = [row("mac", "litert-lm", NATIVE, False, v, i, harness_stamp=s) for i, (v, s) in enumerate(
@@ -1597,6 +2637,15 @@ class SameState(unittest.TestCase):
         self.assertEqual(board.arm_row(short)["cold_median"], 20.5)     # by themselves they are read by the first pass
         # where the middle of the long one is not whole, there is no number, and the short ones do not step in
         self.assertIsNone(board.arm_row(short + [dict(r, run_flags="engine-exit-1") for r in long])["warm"])
+
+    def test_a_number_that_is_known_to_read_low_says_it_by_itself(self):
+        """On a Mac's CPU too, where the words for other programs go by how many cores they took: none may be on record."""
+        low = "a release that reads a long prompt too slowly"
+        with patch.object(board, "known_low", lambda *x: low):
+            for cores, more in (("", ""), ("0.2", ""), ("1.2", board.BESIDE_MAC_CPU[1][3])):
+                mark = board.beside_mark("mac", *cell("mac", "litert-lm-cpu", (20, 20.1, 20.2), SHORT, beside_cores=cores, beside_read=cores and "counted passes"))
+                self.assertTrue(mark.startswith(f"⚠ {low}; never called the slower one"), mark)
+                self.assertEqual((mark.count("⚠"), mark.endswith(more)), (2 if more else 1, True), mark)
 
     def test_the_pools_behind_each_number(self):
         """A caller can read the runs behind each number from arm_row's own variables, by
@@ -1671,14 +2720,14 @@ class SameState(unittest.TestCase):
         out, md, page = self.dashboard(
             [row("android", "litert-lm-gpu", NATIVE, True, 31.5, context_tokens="2048"), rival], cells)
         self.assertEqual({a: c["state_mark"] for a, c in out.items()},
-                         {"litert-lm-gpu": f"≠ {FIRST}", "llama.cpp": f"≠ {FULL}"})
+                         {"litert-lm-gpu": f"≠ {FIRST}", "llama.cpp": f"≠ {FULL} {board.UNTRIED_MARK}"})
         self.assertRegex(md, rf"31\.5[^|]* ≠ {FIRST}")
         self.assertRegex(md, rf"32\.5[^|]* ≠ {FULL}")
         self.assertIn(f"<span class=\"flag\">≠ {FIRST}</span>", page)
         # the same cell with its warm-up pass stands beside llama-bench without a mark
         out, md, page = self.dashboard(
             [row("android", "litert-lm-gpu", NATIVE, False, 33.5, context_tokens="2048"), rival], cells)
-        self.assertEqual({c["state_mark"] for c in out.values()}, {""})
+        self.assertEqual({c["state_mark"] for c in out.values()}, {"", board.UNTRIED_MARK})
         self.assertNotRegex(md, r"3[23]\.5[^|]*≠")
         self.assertNotIn("<span class=\"flag\">≠", page)
 
@@ -1730,35 +2779,60 @@ class FirstFullPassTest(unittest.TestCase):
                     engine_artifact=f"engine.exe sha256:{program}", launch_pass=str(n + 1), counted_pass="5", source="one.jsonl") for m in range(3) for n in range(5)])
         def pair(model, program=ours, arm="litert-lm-cpu", rival="llama.cpp", fast=50):
             return [side(arm, fast, model, program), side(rival, 20, model, "00ff")]
-        words = ("Our own build. In a trial with two Qwen3 models, Google's package for Windows wrote its replies 1.6 to 3 times as fast, and with "
-                 "Qwen3 0.6B it read a 1,024-token prompt 1.3 times as fast.")
+        words = "our own build; in a trial with two Qwen3 models, Google's package for Windows wrote its replies 1.6 to 3 times as fast, and with Qwen3 0.6B it read a 1,024-token prompt 1.3 times as fast; it has not been measured in this table yet"
         for metric in ("decode_tps", "prefill_tps", "ttft_ms"):
-            for model in ("Qwen3-0.6B", "Qwen3-4B", "gemma-4-E4B-it"):
+            for model in ("Qwen3-0.6B", "Qwen3-4B", "Qwen3-1.7B", "gemma-4-E2B-it"):       # the trial's models and the others
                 for fast in (50, 9):    # ahead or behind
                     for one, other in (pair(model, fast=fast), pair(model, fast=fast)[::-1]):
                         self.assertIsNone(board.order("windows", LONG, one, other, metric), (metric, model, fast))
                         self.assertIn(words, board.not_ranked("windows", LONG, one, other, metric))
-            # another program, the GPU: nothing is held for this reason
-            for free in (pair("Qwen3-0.6B", program="a1"), pair("Qwen3-0.6B", program=""), pair("Qwen3-0.6B", arm="litert-lm-gpu", rival="llama.cpp-gpu")):
+            # another program, the maker's package among them, and the GPU: nothing is held for this reason
+            for free in (pair("Qwen3-0.6B", program="a1"), pair("Qwen3-0.6B", program=""),
+                         pair("Qwen3-0.6B", arm="litert-lm-gpu", rival="llama.cpp-gpu")):
                 self.assertNotIn(words, board.not_ranked("windows", LONG, *free, metric))
         metric = "decode_tps"
         self.assertEqual(board.order("windows", LONG, *pair("Qwen3-0.6B", program="a1"))[0], 0)
         self.assertEqual(board._ends("windows", LONG, pair("Qwen3-4B")[0], metric)[0][0], 50)    # the number stays
-        said = lambda one: [board.beside_words(one[1], side) for side in ("warm", "cold")]  # noqa: E731
-        self.assertEqual(said(pair("gemma-4-E2B-it")[0]), [words, ""])    # and says why, once in its row
-        for free in (pair("gemma-4-E2B-it")[1], pair("Qwen3-0.6B", program="a1")[0], pair("Qwen3-0.6B", arm="litert-lm-npu")[0]):
-            self.assertEqual(said(free), ["", ""])
-        # on the two GPUs nobody has measured the package: the order is the one that any other program has, and only the row says it
-        note = "our own build; Google's Windows package has not been measured on this GPU yet"
-        for arm, rival in (("litert-lm-gpu", "llama.cpp-gpu"), ("litert-lm-gpu-igpu", "llama.cpp-gpu-igpu")):
-            self.assertEqual(board.place("windows", arm), board.place("windows", rival))
-            for fast, ahead in ((50, 0), (9, 1)):
-                for metric in ("decode_tps", "prefill_tps"):
-                    mine, other = (pair("Qwen3-0.6B", program=p, arm=arm, rival=rival, fast=fast) for p in (ours, "a1"))
-                    self.assertEqual(board.order("windows", LONG, *mine, metric)[0], ahead, (arm, metric))
-                    self.assertEqual(board.order("windows", LONG, *mine, metric), board.order("windows", LONG, *other, metric))
-                    self.assertEqual(board.not_ranked("windows", LONG, *mine, metric), board.not_ranked("windows", LONG, *other, metric))
-            self.assertEqual([said(mine[0]), said(mine[1]), said(other[0])], [[note, ""], ["", ""], ["", ""]])
+        with tempfile.TemporaryDirectory() as tmp:      # a line can name its models
+            path = pathlib.Path(tmp, "builds.tsv")
+            path.write_text(f"program\tplace\tmodels\torder\twhy\n{ours}\tCPU\t*\tstays\tanother\n{ours}\tCPU\tQwen3-0.6B,Qwen 3 4B\tnone\tits reason\n", encoding="utf-8")
+            with patch.object(board, "OUR_BUILDS_TSV", str(path)):
+                self.assertEqual([board._our_build("windows", pair(m)[0]) for m in ("Qwen3-0.6B", "Qwen3-4B", "Qwen3-1.7B")], [("none", "its reason")] * 2 + [("stays", "another")])
+                self.assertEqual([board._build_lacks("windows", pair(m)[0], metric) for m in ("Qwen3-0.6B", "Qwen3-1.7B")], ["its reason", ""])
+            self.assertEqual(board._our_builds(os.path.join(tmp, "none.tsv")), {})
+        # the file itself: every line fits a stored number, for one that fits none does nothing
+        with open(os.path.join(board.ROOT, "results", "summary", "device-runs.csv"), encoding="utf-8", newline="") as fh:
+            there = {(s, board.place(r["platform"], r["runtime"])) for r in csv.DictReader(fh) for s in re.findall(r"[0-9a-f]{64}", r["engine_artifact"])}
+        for program, lines in board._our_builds(board.OUR_BUILDS_TSV).items():
+            for where, _, then, why in lines:
+                self.assertIn((program, where), there)
+                self.assertIn(then, ("none", "stays"))
+                self.assertRegex(why, r"^[a-z].+[^.;]$")
+
+    def test_a_package_that_nobody_measured_takes_no_order_and_is_named_beside_the_number(self):
+        """2026-12-24: the laptop's GPU rows of LiteRT-LM run our own build too. Nobody has measured Google's package there: the order stays, and the row says it."""
+        with open(os.path.join(board.ROOT, "windows", "engine-pins.json"), encoding="utf-8") as fh:
+            ours = json.load(fh)["litert-lm"]["v0.21.0"]["litert_lm_advanced_main_windows_sha256"]
+        def side(arm, value, program, asked=None):
+            a = board.arm_row([row("windows", arm, LONG, n == 0, value, timestamp=f"2026-12-23T0{m}:00:00Z", model_id="org/Qwen3-0.6B", prefill_tps=str(value), ttft_ms=str(value),
+                                   engine_artifact=f"engine.exe sha256:{program}", launch_pass=str(n + 1), counted_pass="5", source="one.jsonl") for m in range(3) for n in range(5)])
+            return arm, dict(a, open={"decode_tps": asked}) if asked else a
+        words, metric = "Our own build; Google's Windows package has not been measured on this GPU yet.", "decode_tps"
+        for unit in ("gpu", "gpu-igpu"):
+            mine, free, rival = side(f"litert-lm-{unit}", 50, ours), side(f"litert-lm-{unit}", 50, "a1"), side("llama.cpp-gpu" if unit == "gpu" else "llama.cpp-igpu", 20, "00ff")
+            if board.place("windows", mine[0]) != board.place("windows", rival[0]):
+                continue
+            self.assertEqual(board.order("windows", LONG, mine, rival, metric), board.order("windows", LONG, free, rival, metric))
+            self.assertEqual(board.order("windows", LONG, mine, rival, metric)[0], 0)
+            self.assertFalse([w for w in board.not_ranked("windows", LONG, mine, rival, metric) if "own build" in w])
+            self.assertIn(words, board.row_notes("windows", LONG, mine, [mine, rival]))
+            self.assertNotIn(words, board.row_notes("windows", LONG, free, [free, rival]))
+        # on the CPU there is no order, but where the gain was measured for this very number the lead decides: 2.5 times stand against 2.11, 2 times do not
+        for lead, want in ((2.5, 1), (2, None)):
+            rival = side("llama.cpp", 20 * lead, "00ff")
+            for asked, then in ((None, None), ({"times": None, "words": ["x"], "package": True}, None), ({"times": 2.11, "words": ["x"]}, None), ({"times": 2.11, "words": ["x"], "package": True}, want)):
+                got = board.order("windows", LONG, side("litert-lm-cpu", 20, ours, asked), rival, metric)
+                self.assertEqual(got and got[0], then, (lead, asked))
 
     def test_the_first_full_pass_never_counts(self):
         """What an engine does at load is no full pass, and a cell that holds both kinds is not sure."""

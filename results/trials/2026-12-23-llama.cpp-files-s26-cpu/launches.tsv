@@ -1,0 +1,26 @@
+launch	ended_jst	setting	model	task	prompt_tok_s	reply_tok_s	whole_s	battery_c	lowest_clock_limit_pct	log
+1	20:46:27	A	Qwen3 0.6B	a look, not counted				26.0	100	logs/01-qwen3-0.6b-look-A.txt
+2	20:47:14	U	Qwen3 0.6B	a look, not counted				25.7	100	logs/02-qwen3-0.6b-look-U.txt
+3	20:48:01	C	Qwen3 0.6B	a look, not counted				25.5	100	logs/03-qwen3-0.6b-look-C.txt
+4	20:49:12	A	Qwen3 0.6B	long-context-1024-gen256	78.5	39.1	23.81	25.4	79	logs/04-qwen3-0.6b-1k-A.txt
+5	20:50:14	U	Qwen3 0.6B	long-context-1024-gen256	180.0	37.1	14.43	29.4	66	logs/05-qwen3-0.6b-1k-U.txt
+6	20:51:14	V	Qwen3 0.6B	long-context-1024-gen256	214.4	39.7	12.77	30.5	51	logs/06-qwen3-0.6b-1k-V.txt
+7	20:52:11	C	Qwen3 0.6B	long-context-1024-gen256	390.3	39.4	9.97	31.1	51	logs/07-qwen3-0.6b-1k-C.txt
+8	20:53:08	C	Qwen3 0.6B	long-context-1024-gen256	387.6	39.9	9.91	31.6	51	logs/08-qwen3-0.6b-1k-C.txt
+9	20:54:09	V	Qwen3 0.6B	long-context-1024-gen256	208.9	37.7	13.28	31.6	51	logs/09-qwen3-0.6b-1k-V.txt
+10	20:55:14	U	Qwen3 0.6B	long-context-1024-gen256	166.1	28.0	17.30	32.0	45	logs/10-qwen3-0.6b-1k-U.txt
+11	20:56:34	A	Qwen3 0.6B	long-context-1024-gen256	56.8	28.5	32.84	32.6	45	logs/11-qwen3-0.6b-1k-A.txt
+12	20:58:16	A	Gemma 4 E2B	long-context-1024-gen256	73.4	6.8	52.95	33.1	42	logs/12-gemma-4-e2b-1k-A.txt
+13	21:00:09	U	Gemma 4 E2B	long-context-1024-gen256	161.7	4.4	65.13	33.8	45	logs/13-gemma-4-e2b-1k-U.txt
+14	21:01:14	C	Gemma 4 E2B	long-context-1024-gen256	305.6	20.0	16.47	34.0	42	logs/14-gemma-4-e2b-1k-C.txt
+15	21:02:19	C	Gemma 4 E2B	long-context-1024-gen256	296.6	20.7	16.15	34.7	42	logs/15-gemma-4-e2b-1k-C.txt
+16	21:03:37	U	Gemma 4 E2B	long-context-1024-gen256	154.5	15.5	23.78	34.8	42	logs/16-gemma-4-e2b-1k-U.txt
+17	21:05:09	A	Gemma 4 E2B	long-context-1024-gen256	70.2	14.1	34.15	34.8	42	logs/17-gemma-4-e2b-1k-A.txt
+18	21:06:09	A	Qwen3 0.6B	short-chat	282.8	103.3		35.0	84	logs/18-qwen3-0.6b-chat-A.txt
+19	21:06:57	C	Qwen3 0.6B	short-chat	388.6	106.7		34.2	81	logs/19-qwen3-0.6b-chat-C.txt
+20	21:07:45	C	Qwen3 0.6B	short-chat	349.7	107.9		33.3	84	logs/20-qwen3-0.6b-chat-C.txt
+21	21:08:34	A	Qwen3 0.6B	short-chat	384.4	102.5		32.9	90	logs/21-qwen3-0.6b-chat-A.txt
+22	21:09:27	A	Gemma 4 E2B	short-chat	149.7	28.9		32.3	66	logs/22-gemma-4-e2b-chat-A.txt
+23	21:10:19	C	Gemma 4 E2B	short-chat	178.0	31.3		32.6	79	logs/23-gemma-4-e2b-chat-C.txt
+24	21:11:12	C	Gemma 4 E2B	short-chat	189.7	31.2		32.6	79	logs/24-gemma-4-e2b-chat-C.txt
+25	21:12:05	A	Gemma 4 E2B	short-chat	139.8	28.9		32.3	77	logs/25-gemma-4-e2b-chat-A.txt

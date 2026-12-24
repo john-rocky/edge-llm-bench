@@ -4,6 +4,7 @@ fault that one engine is asked about is asked of the other engine too.
 
   python3 scripts/test_record_truth.py
 """
+import os
 import copy
 import json
 import pathlib
@@ -108,6 +109,15 @@ class RecordTruth(unittest.TestCase):
         for made in (litert(), llama()):
             self.planted(made, "file-name", lambda r, log=made[1]: log.replace("Qwen3-0.6B", "Qwen3-1.7B"))
 
+    def test_a_windows_path_in_the_log(self):
+        # LiteRT-LM prints C:\\Users\\..., llama-bench's json doubles each backslash; the check runs on a Mac or on Linux
+        for (record, log), sep in ((litert(), "\\"), (llama(), "\\\\")):
+            for path in {a or b for a, b in truth.MODEL_IN_LOG.findall(log)}:
+                log = log.replace(path, sep.join(("C:", "Users", "USER", "models", path.rsplit("/", 1)[-1])))
+            self.assertIn("C:" + sep, log)
+            self.assertEqual(doubts(record, log), set(), record["runtime"])
+            self.planted((record, log), "file-name", lambda r, log=log: log.replace("Qwen3-0.6B", "Qwen3-1.7B"))
+
     def test_the_label_names_other_bits(self):
         self.planted(litert(), "file-label", lambda r: r["model"].update(quantization="INT8 (dynamic_wi8_afp32)"))
 
@@ -155,6 +165,21 @@ class RecordTruth(unittest.TestCase):
         for speed, said in ((50.0, ""), (200.0, "200 tokens a second would read 1.8 times what this device's memory can deliver")):
             record["metrics"].update(decodeTokensPerSecond=speed)
             self.assertEqual(asked(record, "").get("speed-time"), said)
+
+    def test_the_speeds_of_a_launch_of_two_replies(self):
+        """A phone's launch of llama.cpp replies twice, and its server prints the speeds of each reply."""
+        folder = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+        with open(os.path.join(folder, "android/bench/testdata/llama/two-pass-b13368-stories260k-short-chat.console.txt")) as fh:
+            log = fh.read()
+        record, _ = llama()
+        record["conditions"]["countedPass"] = 2
+        replies = [one["metrics"] for one in truth.parsers.parse_llama_two_pass(log)[0]]
+        self.assertEqual(len(replies), 2)
+        for reply in replies:
+            record["metrics"] = {k: reply[k] for k in ("promptTokensPerSecond", "decodeTokensPerSecond")}
+            self.assertEqual(asked(record, log)["speed-log"], "")
+        record["metrics"]["decodeTokensPerSecond"] = 3 * max(reply["decodeTokensPerSecond"] for reply in replies)
+        self.assertIn("in the engine's log", asked(record, log)["speed-log"])
 
     def test_a_speed_written_as_text(self):
         for made in (litert(), llama(), iphone()):

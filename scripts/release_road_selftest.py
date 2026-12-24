@@ -68,7 +68,8 @@ found.setdefault("releases", {{"llama.cpp": dict(release="v1.2.0", published_at=
 asked = sys.argv[sys.argv.index("--llama-builds") + 1:]
 tags = [found["llama.cpp"], *asked] if newest.exists() else []
 found.setdefault("llama_builds", dict(newest=tags and tags[0], builds={{tag: dict(archives={{}}, release=None) for tag in tags}}, not_read={{}}))
-found["llama_builds"].setdefault("builds", {{}}).update({{tag: dict(archives={{}}, release=None) for tag in asked}})
+# a build's files stand in its answer only when it was asked for that build
+found["llama_builds"].setdefault("builds", {{}}).update({{tag: dict(archives=found.get("on_page", {{}}).get(tag, {{}}), release=None) for tag in asked}})
 Path(sys.argv[sys.argv.index("--json") + 1]).write_text(json.dumps(found))
 sys.exit(int(not newest.exists()))
 """
@@ -97,6 +98,7 @@ class World:
             (root / folder).mkdir(parents=True, exist_ok=True)
             for file in (SCRIPTS.parent / folder).glob("*.py"):
                 shutil.copyfile(file, root / folder / file.name)
+        shutil.copyfile(SCRIPTS.parent / "android/phone-settings.json", root / "android/phone-settings.json")
         put(root / "scripts/data", "version_moves.json", dict(places=MOVES))
         recorded = put(temp, "recorded.json", vts.engine_pins(NEW))
         self.newest = put(temp, "newest.json", {"llama.cpp": "b100", "executorch": "v1.5.1", "mlx-swift": "0.33.0", "mlx-swift-lm": "3.33.0"})
@@ -192,13 +194,13 @@ class World:
         folder = (self.bin / "host/page/road/runs") if "page_host" in read(self.top / "ops/local-paths.json") else self.temp / "here/runs"
         return len(list(folder.iterdir())) if folder.is_dir() else 0
 
-    def session(self, day, name="phone", have=0, failed=0, admitted=True, rows=()):
-        """A night's records on main: HAVE records of the new release, FAILED launches of it."""
+    def session(self, day, name="phone", have=0, failed=0, admitted=True, rows=(), said=None):
+        """A night's records on main: HAVE records of the new release, which SAID another name of it, FAILED launches of it."""
         campaign = f"results/raw/{day}-{name}-{len(self.on_main('results/summary/device-runs.csv'))}-android"
         files = {f"{campaign}/SESSION.json": dict(campaign=campaign, phase="payload", device_key="phone", admitted=admitted, started=f"{day} 02:00:00")}
         if failed:
             files[f"{campaign}/app-path-android/FAILURES.txt"] = f"litert-lm example/cpu short-chat beside={NEW} rc=134\n" * failed
-        table = [dict(platform="android", engine_version=NEW, campaign=campaign,
+        table = [dict(platform="android", engine_version=said or NEW, campaign=campaign,
                       source=f"{campaign}/app-path-android/litert-lm-cpu_example_cpu_short-chat__beside{NEW}_{n}.json") for n in range(have)]
         table += [dict(row, campaign=campaign, source=f"{campaign}/app-path-android/{row['source']}") for row in rows]
         old = list(csv.DictReader(io.StringIO(self.on_main("results/summary/device-runs.csv"))))
@@ -214,7 +216,7 @@ FIELDS = ["source", "campaign", "platform", "timestamp", "runtime", "engine_vers
           "prompt_version", "decode_tps", "prefill_tps", "ttft_ms", "mem_footprint_median_mb", "mem_resident_median_mb", "energy_j_per_tok",
           "thermal_initial", "thermal_final", "cold_run", "first_ever", "context_tokens", "device", "text_check", "cpu_capped", "cpu_max_freq",
           "backend_registered", "cpu_cap_drop_pct", "mem_total_median_mb", "mem_total_peak_mb", "cpu_cap_start_drop_pct",
-          "mem_footprint_peak_mb", "mem_resident_peak_mb", "prompt_tokens", "gen_tokens"]
+          "mem_footprint_peak_mb", "mem_resident_peak_mb", "prompt_tokens", "gen_tokens", "run_flags"]
 # how far the numbers of one version move by themselves, made up: a known device, whose CPU prefill shows few losses, and one that moves more
 MOVES = [dict(device=device, processor=processor, runtime="LiteRT-LM", prompt="short", metric=metric, pairs=20, sizes=sizes, seen={"20": seen},
               apart={"20": seen})
@@ -252,6 +254,11 @@ def bytes_only():
             new = end.join(["# header", note, CPU, twin, GPU, vts.GPU_TWIN]) + last
             assert rr.rows_out(new, "litert-lm", NEW) == (old, [twin + end, vts.GPU_TWIN + last]), (end, last)
             assert rr.only_beside({CELLS: old, rr.PINS: pins}, {CELLS: new, rr.PINS: more}, "litert-lm", NEW) is None
+    # llama.cpp's build for Snapdragon phones says its own name, and no other build of the release says that name
+    snap = lambda **names: json.dumps({"llama.cpp": {label: {"engine_version": of} for label, of in names.items()}})       # noqa: E731
+    assert rr.only_beside({rr.PINS: snap(b1="b1")}, {rr.PINS: snap(b1="b1", b2="b2", **{"b2-snapdragon": "b2-snapdragon"})}, "llama.cpp", "b2") is None
+    for wrong in ({"b2-snapdragon": "b3-snapdragon"}, {"b2": "b2-snapdragon"}, {"b2-gpu": "b2-gpu"}):
+        assert "names b" in rr.only_beside({rr.PINS: snap(b1="b1")}, {rr.PINS: snap(b1="b1", **wrong)}, "llama.cpp", "b2"), wrong
     old = f"# header\n{CPU}\n{GPU}\n"
     good = f"# header\n{note}\n{CPU}\n{twin}\n{GPU}\n"
     moved = json.loads(more)
@@ -279,6 +286,13 @@ def bytes_only():
 
 
 LINE = "android litert-lm example/more short-chat backend=cpu file=more.litertlm"
+SIZES = "scripts/testdata/phone-week.json"
+
+
+def with_size(w):
+    """{SIZES: the sizes with that of LINE's file}: the validator asks for the size of every file on a phone"""
+    sizes = json.loads(w.on_main(SIZES))
+    return {SIZES: {**sizes, "sizes": {**sizes["sizes"], "example_more.litertlm": 1_000_000_000}}}
 
 
 # ---------------------------------------------------------------- the road
@@ -509,7 +523,7 @@ def chance_switch(w):
 @case()
 def side_by_side(w):
     """checks_at_once of ops/local-paths.json has the checks run side by side, in a request and when they run again; without it one by one"""
-    meet = "touch {}; for i in $(seq 100); do test ! -e {} || exit 0; sleep 0.1; done; false"
+    meet = "touch {}; for i in $(seq 600); do test ! -e {} || exit 0; sleep 0.1; done; false"
     steps = WORKFLOW + "".join(f"      - run: {meet.format(*names)}\n" for names in (("here", "there"), ("there", "here")))
     w.push({".github/workflows/data-pipeline.yml": steps})
     w.paths(checks_at_once="6")
@@ -683,7 +697,7 @@ def moves_lists(w):
     """a commit that changes the lists makes it a new request: a person's word is void, the switch still counts"""
     w.tick()
     w.approve()
-    w.push({CELLS: w.on_main(CELLS) + "\n" + LINE + "\n"})
+    w.push({CELLS: w.on_main(CELLS) + "\n" + LINE + "\n", **with_size(w)})
     said = w.tick()
     assert "main changed the lists, so this is a new request; waits for a person's word: 4 lines" in said and not w.beside(), said
     assert (w.folder / "request-1/WORD.json").is_file() and not (w.folder / "request/WORD.json").exists()
@@ -941,7 +955,7 @@ def drop(w):
     w.switch(beside_auto=True)
     w.tick()
     assert NEW in json.loads(w.on_main(rr.PINS))["litert-lm"]
-    w.push({CELLS: w.on_main(CELLS) + "\n" + LINE + "\n", "docs/notes.md": "words\n"})
+    w.push({CELLS: w.on_main(CELLS) + "\n" + LINE + "\n", "docs/notes.md": "words\n", **with_size(w)})
     tip = w.tip
     said = w.road("drop", NAME, "--why", "it answers nonsense")
     assert f"its 3 lines beside the pin went out of the lists ({w.tip[:9]}): it answers nonsense" in said, said
@@ -987,6 +1001,8 @@ def drop_builds(w):
     row = "platform,engine_version,source,campaign,runtime\n{},v0.21.0,s,c,{}\n"
     assert again({"results/summary/device-runs.csv": row.format("android", "litert-lm-cpu")}) == [NEW, NEW + "-pregpu"]
     assert again({"results/summary/device-runs.csv": row.format("mac", "litert-lm")}) == [NEW, NEW + "-pregpu"]
+    assert again({"results/summary/device-runs.csv": row.replace(NEW, NEW + "-snapdragon").format("android", "litert-lm-gpu")}) == [NEW, NEW + "-pregpu"]
+    assert again({"results/summary/device-runs.csv": row.replace(NEW, NEW + "1").format("android", "litert-lm-gpu")}) == []
     assert again({"results/summary/device-runs.csv": row.format("android", "llama.cpp")}) == []
     assert again({"matrices/anchors.cells": f"{LINE} engine-build={NEW}-pregpu\n"}) == [NEW + "-pregpu"]
     state["steps"]["landed"]["builds"] = {}         # they were on main before the landing
@@ -1095,6 +1111,46 @@ def by_hand_build(w):
 
 
 @case()
+def phone_file_later(w):
+    """a phone that a build of llama.cpp had no file for gets a request of its own once the file is there: not before, and one"""
+    found, base = read(w.newest), w.top / rr.STATES_REL
+    w.push({"matrices/other.cells": "android llama.cpp example/gguf short-chat file=x.gguf context-tokens=2048 beside=b305 engine-build=b305 "
+                                    "exclude-on=phone2:release-without-this-phones-file\n"})
+    day, plain, whole = "2026-12-18 10:00:00", "llama-b305-bin-android-arm64.tar.gz", "llama-b305-bin-android-arm64-snapdragon.tar.gz"
+
+    def first(lacks, **state):      # the round whose lines are on main; its own way goes no further here
+        put(base, "llama.cpp-b305/STATE.json", {"runtime": "llama.cpp", "version": "b305", "round": 1, "steps": {"found": {"at": day}, "prepared": {"at": day}, "landed": {"at": day, "by": "a person"}},
+                                                "stop": {"why": "-", "count": 1, "since": day, "person": True}, "told": "-", "facts": {"archives": {}}, **state})
+        put(base, "llama.cpp-b305/request/REQUEST.json", {"platforms": {"android": {"twins": 1, **({"without_file": lacks} if lacks else {})}},
+                                                          "beside": {"patch": "beside.patch", "phones": {}}, "out_on": None})
+
+    def tick(*archives):
+        put(w.temp, "newest.json", {**found, "llama.cpp": "b310", "on_page": {"b305": {name: {"bytes": 1, "sha256": "0" * 64} for name in archives}},
+                                    "llama_builds": dict(newest="b310", builds={"b310": dict(archives={}, release=None)}, not_read={})})
+        subprocess.run([sys.executable, "-B", str(SCRIPTS / "release_road.py"), "--root", str(w.top), "tick"], cwd=w.temp, env=w.env,
+                       stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        return sorted(p.name for p in base.glob("llama.cpp-*"))
+    first({"phone2": "b305-snapdragon"})
+    assert tick(plain) == ["llama.cpp-b305"]
+    # taken out by a person, who names the build once more: its lines stay out
+    first({"phone2": "b305-snapdragon"}, closed="taken out: slow")
+    put(w.top, rr.NAMED_REL, {"llama.cpp": "b305"})
+    assert tick(plain, whole) == ["llama.cpp-b305"]
+    os.remove(w.top / rr.NAMED_REL)
+    first({})
+    assert tick(plain, whole) == ["llama.cpp-b305"]
+    first({"phone2": "b305-snapdragon"})
+    assert tick(plain, whole) == ["llama.cpp-b305", "llama.cpp-b305-round2"]
+    second = read(base / "llama.cpp-b305-round2/STATE.json")
+    assert second["on"] == ["android:phone2"] and whole in second["facts"]["archives"], second
+    assert tick(plain, whole) == ["llama.cpp-b305", "llama.cpp-b305-round2"]
+    rounds = [r for r in rr.Road(str(w.top)).releases() if r.runtime == "llama.cpp"]
+    assert rr.Road.without_file("llama.cpp-b305", rounds[:1]) == {"phone2": "b305-snapdragon"} and not rr.Road.without_file("llama.cpp-b305", rounds)
+    assert rr.Road.no_file_words({"phone2": "b305-snapdragon"}) == (
+        "; b305 has not run on phone2: the release has no b305-snapdragon, looked for again at every start") and rr.Road.no_file_words({}) == ""
+
+
+@case()
 def morning(w):
     """what the morning check shows: each push of the road, and what waits for a person"""
     since = (datetime.datetime.now() - datetime.timedelta(minutes=5)).strftime("%F %T")
@@ -1119,6 +1175,17 @@ def one_record(w):
     w.session(TODAY + datetime.timedelta(days=2), failed=2)
     w.tick()
     assert w.beside() == 3
+
+
+@case()
+def one_record_gpu(w):
+    """and the record counts too when it is of the release's Snapdragon build"""
+    w.switch(beside_auto=True)
+    w.tick()
+    w.session(TODAY, failed=1, have=1, said=NEW + "-snapdragon")
+    w.session(TODAY + datetime.timedelta(days=1), failed=2)
+    w.tick()
+    assert w.beside() == 3 and [night[2] for night in w.state["nights"]["phone"]] == [1, 0], w.state["nights"]
 
 
 @case()
@@ -1507,6 +1574,20 @@ def numbers(w):
     w.session(TODAY, rows=rows("litert-lm-gpu", "example/down", "down.litertlm", [100, 101, 102], [90, 91, 92], device="Phone"))
     said = w.tick()
     assert "2 numbers slower by too little to tell on a device without history: one more night" in said and w.state["person"] is None, said
+    # a build that says <version>-snapdragon in its records is the release; one of another release is not
+    w.session(TODAY, rows=[{**row, "engine_version": {OLD: OLD, NEW: said}[row["engine_version"]]} for file, said in (
+        ("snap", NEW + "-snapdragon"), ("third", "v0.22.0-snapdragon")) for row in rows("litert-lm-gpu", f"example/{file}", f"{file}.litertlm", [100, 101, 102],
+                                                                                     [100, 101, 102])])
+    w.tick()
+    assert "| snap.litertlm | GPU | short-chat | decode | 101.00 (100.00 to 102.00, 3) | 101.00 (100.00 to 102.00, 3) |" in sheet()
+    assert "third.litertlm" not in sheet()
+    # a run on another build's CPU library shows that build's speed, one that does not say whose library it was shows nobody's: no pair
+    other, silent = "engine-part-of-another-build-b13368", "engine-part-not-said"
+    for n, flags in enumerate(({NEW: other}, {NEW: silent}, {OLD: silent}, {OLD: other, NEW: other}, {})):
+        w.session(TODAY, rows=[{**row, "run_flags": flags.get(row["engine_version"], "")}
+                               for row in rows("litert-lm-gpu", f"example/part{n}", f"part{n}.litertlm", [100, 101, 102], [100, 101, 102])])
+    w.tick()
+    assert [f"| part{n}.litertlm |" in sheet() for n in range(5)] == [False] * 4 + [True], sheet()
     # where one night judges nothing a loss waits for the second one, and is not called "no difference"
     w.session(TODAY, rows=[{**row, "task": "long-context-1024", "source": row["source"].replace("short-chat", "long-context-1024")}
                            for row in rows("litert-lm-gpu", "example/wild", "wild.litertlm", [100, 101, 102], [60, 61, 62])])
@@ -1542,6 +1623,46 @@ def measured(w):
                 for version in (OLD, NEW) for n in range(3)]
     w.session(TODAY, rows=rows("litert-lm-cpu", "example/cpu", "cpu.litertlm") + rows("litert-lm-gpu", "example/gpu", "gpu.litertlm")
               + rows("litert-lm-cpu", "example/comment", "comment.litertlm"))
+
+
+@case()
+def wanted(w):
+    """a pair that had no time in a phone's week stands in WANTED.tsv until its week is over, and is not waited for"""
+    w.switch(beside_auto=True)
+    w.tick()
+    path = w.top / rr.WANTED_REL
+    assert not path.exists() and rr.wanted(str(w.top), "phone", TODAY) == []
+    request = read(w.folder / "request/REQUEST.json")
+    pinned = "android litert-lm example/later short-chat backend=cpu file=later.litertlm"
+    beside = f"{pinned} engine-build={NEW} beside={NEW}"
+    request["beside"]["phones"]["phone"]["wanted"] = [
+        dict(cells=CELLS, pinned=pinned, beside=beside, why="no time", pair=["litert-lm-cpu", "example/later", "later.litertlm", "short-chat"])]
+    put(w.folder, "request/REQUEST.json", request)
+    w.tick()
+    end = lambda days: (TODAY + datetime.timedelta(days=days)).isoformat()      # noqa: E731
+    row = dict(phone="phone", release=NAME, until=end(14), cells=CELLS, pinned=pinned, beside=beside, why="no time")
+    assert rr.wanted(str(w.top), "phone", TODAY) == [row] == rr.wanted(str(w.top), "phone", end(14)), path.read_text()
+    assert rr.wanted(str(w.top), "phone", end(15)) == [] == rr.wanted(str(w.top), "other", TODAY)
+    # its first night: seven days more, and it does not count for the pairs of the lists
+    night = lambda source, version, n: dict(        # noqa: E731
+        platform="android", timestamp=f"{TODAY}T0{n}:00:00Z", runtime="litert-lm-cpu", engine_version=version, model_id="example/later",
+        model_file="later.litertlm", task="short-chat", decode_tps=10 + n, cold_run="True", device="Phone", source=source.format(n))
+    w.session(TODAY, name="phone-gap", rows=[night("a_{}.json", OLD, n) for n in range(3)] + [night(f"a__beside{NEW}_{{}}.json", NEW, n) for n in range(3)])
+    w.tick()
+    assert rr.wanted(str(w.top), "phone", TODAY) == [{**row, "until": end(7)}] and w.state["pairs"] == 0, w.state
+    older(w, 15)
+    w.session(TODAY, name="phone", have=1)
+    w.tick()
+    assert path.exists() and not w.state.get("closed")
+    w.road("drop", NAME)
+    assert not path.exists()
+    path.write_text("phone\trelease\n")
+    try:
+        rr.wanted(str(w.top), "phone", TODAY)
+    except ValueError as e:
+        assert "has not the columns phone, release, until, cells, pinned, beside, why" in str(e)
+    else:
+        raise AssertionError("another form was read")
 
 
 @case()
@@ -1647,7 +1768,8 @@ def windows_list(w):
     schedule["devices"]["pc"] = {"platform": "windows", "cells": "matrices/pc.cells"}
     text = (SCRIPTS / "version_trigger.py").read_text(encoding="utf-8")
     here = '    if platform == "mac":\n        if runtime != "executorch":\n'
-    assert text.count(here) == 1
+    for words in (here, "    platforms, sources, twins = {}, {}, defaultdict(dict)\n"):
+        assert text.count(words) == 1, words
     w.push({SCHEDULE: schedule, "matrices/pc.cells": WINDOWS + "\n", rr.PROGRAM_PINS["windows"]: json.dumps({"litert-lm": {OLD: dict(PROGRAM, tag=OLD, engine_version=OLD)}}, indent=2) + "\n",
             "scripts/version_trigger.py": text.replace(here, '''    if (platform, runtime) == ("windows", "litert-lm"):
         return ({"beside": version}, None) if version in PROGRAMS_ON_RECORD.get(runtime, {}) else (None, "no program on record")

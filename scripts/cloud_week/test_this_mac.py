@@ -69,6 +69,8 @@ if sys.argv[1] == "list":
     sys.exit()
 pins = json.load(open(os.environ["BENCH_ENGINE_PINS_FILE"]))
 a = dict(zip(sys.argv[2::2], sys.argv[3::2]))
+if a["--output"].endswith("/build.jsonl"):
+    sys.exit()  # the pass that only writes LiteRT-LM's weight cache (bench_matrix_mac.sh build_weight_cache): not one of the row's launches
 fake, runtime, model = Path(os.environ["FAKE"]), a["--runtime"], a["--model-id"]
 with (fake / "calls").open("a") as f:
     f.write(f"{runtime} {model}\n")

@@ -1008,7 +1008,7 @@ class CompareTest(unittest.TestCase):
                 ("litert-lm", 2, 1, (), ("llama.cpp",), 0, ("llama.cpp has no speed below: the system's Low Power Mode was on.",)),
                 ("litert-lm", 2, 1, (), both, 0, ("LiteRT-LM has no speed below: the system's Low Power Mode was on.",)),
                 ("litert-lm", 2, 1, (), ("litert-lm",), 0, ("LiteRT-LM has no speed below: the system's Low Power Mode was on.",)),
-                ("litert-lm", 2, 1, ("compiler:780%",), (), 0, ("other programs ran beside a launch (7.8 cores)",))):
+                ("litert-lm", 2, 1, ("compiler:780%",), (), 0, ("other programs ran beside a launch (7.8 cores, seen just before it)",))):
             def record(runtime, model, task, i, _speed, revision=""):
                 out, mine = self.mac_record(runtime, model, task, i, 1, revision), runtime == who  # noqa: B023
                 reply, over = (100 + i / 10) * (true if mine else 1), says if mine else 1  # noqa: B023
@@ -1823,8 +1823,9 @@ class CompareTest(unittest.TestCase):
 
     def test_the_runner_drops_weight_caches_where_the_program_writes_them(self):
         runner = (Path(compare.__file__).with_name("bench_matrix_mac.sh")).read_text()
-        function = runner[runner.index("drop_big_caches(){"):]
-        function = function[:function.index("\n}\n") + 3]
+        functions = runner[runner.index("weight_cache_folder(){"):]
+        end = functions.index("\ndrop_weight_caches(){")
+        functions = functions[:functions.index("\n}\n", end) + 3]
         tools, asked, named, out = (self.work / name for name in ("bin", "darwin", "named", "out"))
         for folder in (tools, asked, named, out):
             folder.mkdir()
@@ -1832,14 +1833,14 @@ class CompareTest(unittest.TestCase):
         (tools / "lsof").write_text("#!/bin/sh\nexit 1\n")
         for tool in tools.iterdir():
             tool.chmod(0o755)
-        (out / "session_provenance.txt").write_text("")
-        os.utime(out / "session_provenance.txt", (1, 1))
+        (out / "since").write_text("")
+        os.utime(out / "since", (1, 1))
         for env, used, other in (({}, asked, named), ({"BENCH_LITERT_CACHE_DIR": str(named)}, named, asked)):
             for folder in (asked, named):
                 (folder / "toy_mldrift_weight_cache.bin").write_text("weights")
                 (folder / "toy_mldrift_program_cache.bin").write_text("programs")
-            subprocess.run(["bash", "-euo", "pipefail", "-c", f"{function}\nrt=litert-lm\ndrop_big_caches"], check=True,
-                           stdout=subprocess.PIPE, env={"PATH": f"{tools}:{os.environ['PATH']}", "OUT": str(out),
+            subprocess.run(["bash", "-euo", "pipefail", "-c", f"{functions}\ndrop_weight_caches"], check=True,
+                           stdout=subprocess.PIPE, env={"PATH": f"{tools}:{os.environ['PATH']}", "CACHES_SINCE": str(out / "since"),
                                                         "TMPDIR": str(self.work), **env})
             self.assertEqual([p.name for p in used.iterdir()], ["toy_mldrift_program_cache.bin"])
             self.assertEqual(len(list(other.iterdir())), 2)
@@ -2234,7 +2235,8 @@ class CompareTest(unittest.TestCase):
                     str(copied / f"{runtime}-{task}.jsonl"), r, {}, raw_dirs=[str(copied.parent)]))
                     for r in records if r["runtime"] == runtime and r["task"] == task]
                 arm = render_leaderboard.arm_row(rows)
-                expected = (f"| {runtime} | {arm['prefill']:.2f} (rough) | {arm['warm']:.2f} (rough) | "
+                beside = render_leaderboard.note_beside(render_leaderboard.beside_words(arm, "warm"))
+                expected = (f"| {runtime} | {arm['prefill']:.2f} (rough) | {arm['warm']:.2f} (rough){beside} | "
                             f"{arm['warm_n']} |")
                 self.assertIn(expected, task_block)
 
@@ -4256,7 +4258,7 @@ class CompareTest(unittest.TestCase):
             arms = {runtime: (runtime, compare.warm_arm(rows)) for (runtime, _), rows in sides.items()}
             for other in arms.keys() - {"litert-lm"} if "litert-lm" in arms else ():
                 named |= {metric for metric in ("prefill_tps", "decode_tps") if render_leaderboard.order_words(
-                    "mac", task, arms["litert-lm"], arms[other], metric).endswith(" is faster (same bits)")}
+                    "mac", task, arms["litert-lm"], arms[other], metric).split("; ")[0].endswith(" is faster (same bits)")}
         self.assertEqual(named, {"prefill_tps", "decode_tps"})
 
     def test_every_listed_name_is_taken(self):
@@ -4584,6 +4586,50 @@ class PhoneCompareTest(unittest.TestCase):
                                 "promptTokensPerSecond": 10 * speeds[runtime]}}))
         (folder / "SESSION.json").write_text(json.dumps({"admitted": True, "reason": "anchor nominal"}))
         return folder
+
+    def two_pass_records(self, speeds):
+        """A finished S26 sitting of the form that counts the second pass of a launch: three launches a cell, each pass a file of
+        its own. speeds: {runtime: its reply speed in the second pass}. In the first pass every engine is as fast as the others,
+        so a report that read it could name none."""
+        folder = self.phone_folder("s26", "android")
+        (folder / "app-path-android").mkdir()
+        full = {"policy0": {"min": 3628.8, "start": 3628.8, "hw": 3628.8, "cpus": "0-5"},
+                "policy6": {"min": 4742.4, "start": 4742.4, "hw": 4742.4, "cpus": "6-7"}}
+        sha = {file["runtime"]: file["sha256"] for file in self.model["files"]}
+        requested = json.loads((folder / "compare.json").read_text())["requested_cells"]
+        for run in range(1, 4):
+            for turn, (runtime, model_id, task) in enumerate(requested if run % 2 else requested[::-1]):
+                for n in (1, 2):
+                    speed = 5 if n == 1 else speeds[runtime] * (1 + run / 1000)
+                    name = f"{runtime}-{task}_run{run}_iter{n}"
+                    (folder / f"app-path-android/{name}.json").write_text(json.dumps({
+                        "id": name, "runtime": runtime, "engineVersion": "v1", "task": task,
+                        "timestamp": f"2026-12-23T{8 + run:02d}:{turn:02d}:{n}0Z",
+                        "model": {"id": model_id, "file": "toy-Q4_0.gguf" if runtime == "llama.cpp" else "toy.litertlm",
+                                  "sha256": sha["litert-lm" if runtime.startswith("litert-lm") else runtime]},
+                        "device": {"systemName": "Android", "modelIdentifier": "Example"},
+                        "conditions": {"contextTokens": 2048, "textCheck": {"status": "PASS", "flags": []}, "countedPass": 2,
+                                       "iterationIndex": n, "launchFirstEver": False, "cpuMaxFreqMHz": full,
+                                       "cpuMaxFreqPassMHz": full},
+                        "metrics": {"decodeTokensPerSecond": speed, "promptTokensPerSecond": 10 * speed, "coldRun": n == 1,
+                                    "firstEver": False, "generatedTokenCount": 256, "promptTokenCount": 1355,
+                                    "firstTokenLatencyMS": 1355 / (10 * speed) * 1000}}))
+        (folder / "SESSION.json").write_text(json.dumps({"admitted": True, "reason": "anchor nominal"}))
+        return folder
+
+    def test_a_phones_report_reads_the_second_pass_and_names_the_faster_engine(self):
+        """Launched in turns, with files of the same bits: twice as fast is said, either way round, and 3 % is not."""
+        files = {sha: {"read_from": "example/toy/toy.gguf", **entry} for sha, entry in json.loads(self.bits_file.read_text()).items()}
+        for litert, llama, words in ((40, 20, "litert-lm-cpu is faster (same bits)"), (20, 40, "llama.cpp is faster (same bits)"),
+                                     (20.6, 20, "no order: too near each other")):
+            with self.subTest(litert=litert, llama=llama), patch.object(render_leaderboard, "_known_bits", return_value=(files, {})):
+                rc, output, error = self.cli("--report", str(self.two_pass_records(
+                    {"litert-lm-cpu": litert, "litert-lm-gpu": 30, "llama.cpp": llama})))
+                self.assertEqual(rc, 0, error)
+                self.assertRegex(output, rf"\| litert-lm-cpu \| \S+ \| warm \| \S+ \| {litert * 1.002:.2f} \| 3 \|")
+                self.assertRegex(output, rf"\| llama\.cpp \| \S+ \| warm \| \S+ \| {llama * 1.002:.2f} \| 3 \|")
+                pair = output.split("litert-lm-cpu / llama.cpp: ")[1].splitlines()
+                self.assertIn(f"  reply: {words}", pair)
 
     def test_phone_sitting_is_left_out_of_the_public_summary(self):
         folder = self.phone_records()

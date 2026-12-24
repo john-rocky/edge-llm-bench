@@ -305,6 +305,7 @@ def records_for_execution(job, exec_dir, out_dir, meta):
     ddp_device = {"deviceId": job["deviceId"], "buildFingerprint": props["ro.build.fingerprint"],
                   "serialSha256": props["ro.serialnoSha256"]}
     paired = job["paired"]
+    two_pass = bool(job.get("twoPass"))  # same-state-rule; a plan saved before it has no such key
     budget = job["maxTokens"] or job["budget"]
     sampler, cmd, binname = job["sampler"], job["command"], job["binname"]
     model_dev = job["modelDevice"]
@@ -451,7 +452,17 @@ def records_for_execution(job, exec_dir, out_dir, meta):
         bench_flags, bench_cond = [], {}
         warm_flags, warm_cond = [], {}
         cold = True
-        if paired or litert_chat:
+        if two_pass:
+            passes, launch_checks = run_cell.two_pass_launch(
+                console, runtime, None if job["backend"] == "npu" and runtime == "litert-lm" else job["ctxNote"], budget,
+                job["secondPassRest"], mask=job["mask"], count=job.get("passes", 2), et=et)
+            iteration_metrics = [one["metrics"] for one in passes]
+            if et:
+                et_fields = run_cell.executorch_pass_fields(passes, et, budget, job["contextTokens"],
+                                                            run_cell.phone_settings.threads(runtime, job["backend"]))
+                launch_checks["protocolFlags"] += et_fields["flags"]
+            metrics = iteration_metrics[0]
+        elif paired or litert_chat:
             iteration_metrics, launch_checks = parsers.context_prompt_results(console, job["contextTokens"], budget)
             iteration_metrics += [{} for _ in range(max(0, (2 if paired else 1) - len(iteration_metrics)))]
             metrics = iteration_metrics[0]
@@ -497,7 +508,8 @@ def records_for_execution(job, exec_dir, out_dir, meta):
             launch_checks = {"invalidDecodeCount": invalid,
                              "protocolFlags": ["invalid-decode"] if invalid else []}
         elif et:
-            et_fields = run_cell.executorch_fields(console, et, budget, job["contextTokens"])
+            et_fields = run_cell.executorch_fields(console, et, budget, job["contextTokens"],
+                                                   run_cell.phone_settings.threads(runtime, job["backend"]))
             metrics = dict(et_fields["metrics"])
             invalid = console.lower().count("invalid decode")
             launch_checks = {"invalidDecodeCount": invalid,
@@ -563,18 +575,19 @@ def records_for_execution(job, exec_dir, out_dir, meta):
             if engine_dir:
                 side_cond["engineCommand"] = shown_cmd
                 if engine_dir.endswith("-snapdragon"):
-                    side_cond.update(ggmlDevice="none", nGpuLayers=0)
+                    stayed, backend_flags = run_cell.snapdragon_cpu(console, binname, tests)
+                    side_cond.update(stayed)
         elif engine_dir and runtime == "llama.cpp":
             device = run_cell.LLAMA_DEVICES[job["backend"]]
             bench = binname == "llama-bench"
             lines = (parsers.llama_bench_device_lines(tests) if bench
                      else parsers.llama_backend_lines(console))
             side_cond = {"engineBuild": engine_build, "ggmlDevice": device, "nGpuLayers": 99,
-                         "threads": run_cell.SIDE_THREADS,
+                         **run_cell.script_conditions(shown_cmd),
                          "flashAttn": "auto (llama-bench default)" if bench else "on",
                          "ubatch": run_cell.SIDE_UBATCH if not bench or job["backend"] == "npu"
                          else "512 (llama-bench default)",
-                         "hexagonOpPoll": 1, "engineCommand": shown_cmd,
+                         "engineCommand": shown_cmd,
                          "backendRegistered": lines}
             if not parsers.llama_backend_registered(lines, device, run_cell.LLAMA_DEVICE_BUFFERS[device],
                                                     binname, tests):
@@ -584,10 +597,19 @@ def records_for_execution(job, exec_dir, out_dir, meta):
         if job["arm"] == "litert-lm-gpu":
             accel_value, accel_line = parsers.litert_gpu_accelerator(console)
             side_cond = dict(side_cond, gpuAccelerator=accel_value, gpuAcceleratorLine=accel_line)
+        remarks = []        # flags that only tell something: such a run counts and is clean
+        if runtime == "llama.cpp":  # as run_cell: which files the engine took its parts from
+            side_cond = dict(side_cond, engineParts=parsers.llama_engine_parts(console))
+            part_flags, why = parsers.llama_part_flags(console, exit_code, engine_build if engine_dir else None,
+                                                       engine_version, beside=bool(job["cell"]["opts"].get("beside")), lab=True)
+            if part_flags:
+                notes.append(f"{part_flags[0]}: {why}")
+                (launch_checks["protocolFlags"] if exit_code else remarks).extend(part_flags)
         if exit_code != 0:
             launch_checks["protocolFlags"].append(f"engine-exit-{exit_code}")
-        stamp_suffix = (run_cell.EXECUTORCH_STAMP if et
-                        else run_cell.LLAMA_BENCH_STAMP.format(depth=native[0]) if two_launch else "")
+        stamp_suffix = (run_cell.executorch_stamp(job["backend"]) + (run_cell.TWO_PASS_STAMP if two_pass else "") if et
+                        else run_cell.LLAMA_BENCH_STAMP.format(depth=native[0]) if two_launch
+                        else run_cell.TWO_PASS_STAMP if two_pass else "")
         metrics.update({"coldRun": cold, "harnessStamp": HARNESS_STAMP + stamp_suffix,
                         "initialThermalState": thermal_name, "finalThermalState": end_name})
         if rss_mb is not None:
@@ -645,7 +667,9 @@ def records_for_execution(job, exec_dir, out_dir, meta):
                            **cpu_cond,
                            "contextTokens": job["ctxNote"],
                            **({"promptVersion": job["promptVersion"]} if job.get("promptVersion") else {}),
-                           **({"chatMode": "single-turn template default (-st)"}
+                           **(run_cell.llama_chat_conditions(model_dev, two_pass)
+                              if two_pass and runtime == "llama.cpp" else
+                              {"chatMode": "single-turn template default (-st)"}
                               if runtime == "llama.cpp" and not job["task"].startswith("native-") else {}),
                            "thermalRawStatus": raw_status,
                            "thermalRawStatusFinal": end_status, **run_cell.guessing_conditions(shown_bare),
@@ -655,10 +679,16 @@ def records_for_execution(job, exec_dir, out_dir, meta):
                            **side_cond, **bench_cond, **warm_cond},
             "metrics": metrics,
             "provenance": {"rawLog": console_name, "harness": HARNESS,
-                           "rssBasis": run_cell.RSS_BASIS + (run_cell.SIDE_RSS_NOTE if engine_dir else ""),
+                           "rssBasis": run_cell.RSS_BASIS + (run_cell.SIDE_RSS_NOTE if engine_dir
+                                                             else run_cell.LITERT_GPU_RSS_NOTE if job["arm"] == "litert-lm-gpu"
+                                                             else ""),
                            "modelShaSource": "device",
                            "ddpSessionDir": meta["ddpSessionDir"], "wrapper": WRAPPER_REL,
-                           "wrapperSha256": job["wrapper"]["sha256"]},
+                           "wrapperSha256": job["wrapper"]["sha256"],
+                           **({f"{name}Sha256": prov["sha"].get(device) for name, device in
+                               (("twoPassScript", f"{run_cell.DEV_DIR}/{run_cell.TWO_PASS_SCRIPT}"),
+                                ("request", run_cell.llama_request_path(job["promptDevice"], model_dev)))}
+                              if two_pass and runtime == "llama.cpp" else {})},
         }
         gpu_memory.start(job["backend"], read=bool(job.get("gpuMemory")))
         gpu_memory.into_record(rec, console)
@@ -700,7 +730,9 @@ def records_for_execution(job, exec_dir, out_dir, meta):
         samples = iteration_metrics if paired else [metrics]
         # Use the tool named by the saved plan, including on --records-only.
         checking = os.environ.get("BENCH_TEXT_CHECK", "1") == "1"
-        if paired and checking:
+        if two_pass and checking:
+            printed_texts = [one["reply"] for one in passes]
+        elif paired and checking:
             printed_texts = parsers.context_prompt_texts(console)
         elif litert_chat and checking:
             printed_texts = [parsers.litert_reply(console)]
@@ -721,8 +753,15 @@ def records_for_execution(job, exec_dir, out_dir, meta):
                     "memoryMedianResidentMB", "memoryPeakResidentMB", *gpu_memory.METRICS, "firstEver")}
                 row["metrics"].update(sample)
                 row["metrics"]["coldRun"] = iteration == 1
-                if iteration > 1 and not meta.get("turnsLabel"):     # there, the whole launch does not count
+                if iteration > 1 and not two_pass and not meta.get("turnsLabel"):     # there, the whole launch does not count
                     row["metrics"].pop("firstEver", None)
+            row_cpu_flags = cpu_flags
+            if two_pass:
+                # as run_cell.main: this launch built the engine's caches, so neither of its passes is a run of the cell;
+                # and a record of one pass is judged by the ceilings of that pass
+                one = passes[iteration - 1]
+                row["conditions"].update(one["conditions"], launchFirstEver=metrics.get("firstEver", False))
+                row_cpu_flags = run_cell.pass_cpu_flags(one, cpu_flags) + one["flags"]
             row["conditions"]["iterationIndex"] = iteration
             row["conditions"]["regime"] = (("cold" if iteration == 1 else "warm") if paired
                                            else "warm" if warm else "cold-process")
@@ -737,13 +776,13 @@ def records_for_execution(job, exec_dir, out_dir, meta):
                     fh.write(value)
                 row["provenance"]["decodedText"] = text_name
                 any_text_failure |= bool(row["conditions"]["protocolFlags"])
-            if cpu_flags or backend_flags or bench_flags or warm_flags:
+            if row_cpu_flags or backend_flags or bench_flags or warm_flags or remarks:
                 row["conditions"]["protocolFlags"] = (list(row["conditions"].get("protocolFlags", []))
-                                                      + cpu_flags + backend_flags + bench_flags + warm_flags)
+                                                      + row_cpu_flags + backend_flags + bench_flags + warm_flags + remarks)
             name = f"{stem}_{stamp}_run{i}{twin}{'_iter' + str(iteration) if paired else ''}.json"
             with open(os.path.join(out_dir, name), "w") as fh:
                 json.dump(row, fh, indent=2)
-        d = metrics.get("decodeTokensPerSecond")
+        d = (iteration_metrics[1] if two_pass else metrics).get("decodeTokensPerSecond")
         clean = bool(exit_code == 0 and d and not launch_checks.get("protocolFlags")
                      and not any_text_failure and not backend_flags and not bench_flags
                      and not warm_flags)

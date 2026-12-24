@@ -871,7 +871,8 @@ def test_routes(root):
         job["stem"] = "never ran here"
         read.append(eb.ddp_plan(argparse.Namespace(job_timeout=1, session_timeout=1, project=None, bucket=None, endpoint=None), ["v1.0.0"])(ROW, "m1q-36")
                     ["jobs"][0]["estimate"])
-    check("ddp: a launch is planned with what the row took at these versions, else at any version, else what the phone's speeds give", [r["elapsedSeconds"] for r in read] == [22.4, 300, 16.5]
+    check("ddp: a launch is planned with what the row took at these versions, else at any version, else what the phone's speeds give, "
+          "and a record of one pass counts twice where the row makes two", [r["elapsedSeconds"] for r in read] == [44.8, 600, 16.5]
           and "v1.0.0 or v1.3.0" in read[0]["basis"], str(read))
     real = eb.ddp_plan(argparse.Namespace(job_timeout=1800, session_timeout=3600, project=None, bucket=None, endpoint=None), ["v0.0.0"])(
         "android litert-lm litert-community/Qwen3-0.6B native-benchmark-1024x256 backend=cpu file=Qwen3-0.6B_dynamic_wi4b32_afp32.litertlm"

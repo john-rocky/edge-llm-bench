@@ -26,6 +26,10 @@ public struct ModelInfo: Codable, Sendable, Hashable {
     /// builds of the model do (budget-mode-rule): the Gemma 4 rows pin `false` (LiteRT-LM and
     /// MLX answer without thinking); Qwen3 stays `nil` (its template thinks, as there).
     public let chatTemplateThinking: Bool?
+    /// Core AI: the folder of an export that Apple's own tool made (`coreai.llm.export`, unmodified). The model is then loaded
+    /// as Apple's `llm-runner` loads it (`CoreAIRuntime.loadStock`) and has the forced task; its records carry this name.
+    /// `nil` = the entry does not say so, and the forced task refuses the model.
+    public let coreAIAppleExport: String?
 
     public init(
         id: String,
@@ -36,7 +40,8 @@ public struct ModelInfo: Codable, Sendable, Hashable {
         hfRepoId: String,
         hfFilePatterns: [String] = ["*"],
         primaryFile: String = "",
-        chatTemplateThinking: Bool? = nil
+        chatTemplateThinking: Bool? = nil,
+        coreAIAppleExport: String? = nil
     ) {
         self.id = id
         self.displayName = displayName
@@ -47,6 +52,7 @@ public struct ModelInfo: Codable, Sendable, Hashable {
         self.hfFilePatterns = hfFilePatterns
         self.primaryFile = primaryFile
         self.chatTemplateThinking = chatTemplateThinking
+        self.coreAIAppleExport = coreAIAppleExport
     }
 }
 
@@ -693,7 +699,7 @@ public enum ModelCatalog {
         ModelInfo(
             id: "litert-community/Qwen3-0.6B/dynamic_wi4b32_afp32",
             displayName: "Qwen3 0.6B (.litertlm, dynamic wi4b32 GPU build)",
-            quantization: "INT4 (dynamic, block-32 weights, FP32 act; GPU-graph build 2026-08-04)",
+            quantization: "INT4 (dynamic, block-32 weights, activations FP32, FP16 on a GPU; GPU-graph build 2026-08-04)",
             parameterCountB: 0.6,
             onDiskSizeMB: 344,
             hfRepoId: "litert-community/Qwen3-0.6B",
@@ -731,7 +737,7 @@ public enum ModelCatalog {
         ModelInfo(
             id: "litert-community/Qwen3-0.6B/dynamic_wi4b32_afp32_r0805meta018",
             displayName: "Qwen3 0.6B (.litertlm, dynamic wi4b32, 2026-08-05 graph + 0.18.0 metadata, not on the Hub)",
-            quantization: "INT4 (dynamic, block-32 weights, FP32 act; 2026-08-05 graph, 0.18.0 metadata, not on the Hub)",
+            quantization: "INT4 (dynamic, block-32 weights, activations FP32, FP16 on a GPU; 2026-08-05 graph, 0.18.0 metadata, not on the Hub)",
             parameterCountB: 0.6,
             onDiskSizeMB: 344,
             hfRepoId: "litert-local/Qwen3-0.6B-r0805meta018",
@@ -755,7 +761,7 @@ public enum ModelCatalog {
         ModelInfo(
             id: "litert-local/qwen3-0.6b-wi4b32-gpuopt9",
             displayName: "Qwen3-0.6B (.litertlm, own export: 9 GPU flags)",
-            quantization: "INT4 (dynamic, block-32 weights, FP32 act; litert-torch main, 9 GPU flags: fused qkv/gate_up, swiglu + gpu cache composites, bool mask, prefill 1031 / cache 32771)",
+            quantization: "INT4 (dynamic, block-32 weights, activations FP32, FP16 on a GPU; litert-torch main, 9 GPU flags: fused qkv/gate_up, swiglu + gpu cache composites, bool mask, prefill 1031 / cache 32771)",
             parameterCountB: 0.6,
             onDiskSizeMB: 341,
             hfRepoId: "litert-local/Qwen3-0.6B-wi4b32-gpuopt9",
@@ -765,7 +771,7 @@ public enum ModelCatalog {
         ModelInfo(
             id: "litert-local/qwen3-0.6b-wi4b32-gpuopt9-rope",
             displayName: "Qwen3-0.6B (.litertlm, own export: 9 GPU flags + rope composite)",
-            quantization: "INT4 (dynamic, block-32 weights, FP32 act; litert-torch main, 9 GPU flags + use_rope_composite)",
+            quantization: "INT4 (dynamic, block-32 weights, activations FP32, FP16 on a GPU; litert-torch main, 9 GPU flags + use_rope_composite)",
             parameterCountB: 0.6,
             onDiskSizeMB: 342,
             hfRepoId: "litert-local/Qwen3-0.6B-wi4b32-gpuopt9-rope",
@@ -775,7 +781,7 @@ public enum ModelCatalog {
         ModelInfo(
             id: "litert-local/qwen3-0.6b-wi4b32-gpuopt11",
             displayName: "Qwen3-0.6B (.litertlm, own export: all 11 GPU flags)",
-            quantization: "INT4 (dynamic, block-32 weights, FP32 act; litert-torch main, all 11 GPU flags incl. sdpa_transposed + qkv_norm_rope composites)",
+            quantization: "INT4 (dynamic, block-32 weights, activations FP32, FP16 on a GPU; litert-torch main, all 11 GPU flags incl. sdpa_transposed + qkv_norm_rope composites)",
             parameterCountB: 0.6,
             onDiskSizeMB: 342,
             hfRepoId: "litert-local/Qwen3-0.6B-wi4b32-gpuopt11",
@@ -791,7 +797,7 @@ public enum ModelCatalog {
         ModelInfo(
             id: "litert-local/qwen3-0.6b-wi4b32-gpuopt12",
             displayName: "Qwen3-0.6B (.litertlm, own export: 11 GPU flags + prefill SDPA composite)",
-            quantization: "INT4 (dynamic, block-32 weights, FP32 act; litert-torch main 731ef0a, 11 GPU flags + use_sdpa_composite_for_prefill; prefill 1024 / cache 32771)",
+            quantization: "INT4 (dynamic, block-32 weights, activations FP32, FP16 on a GPU; litert-torch main 731ef0a, 11 GPU flags + use_sdpa_composite_for_prefill; prefill 1024 / cache 32771)",
             parameterCountB: 0.6,
             onDiskSizeMB: 342,
             hfRepoId: "litert-local/Qwen3-0.6B-wi4b32-gpuopt12",
@@ -801,7 +807,7 @@ public enum ModelCatalog {
         ModelInfo(
             id: "litert-local/qwen3-4b-wi4b32-gpuopt11",
             displayName: "Qwen3-4B (.litertlm, own export: all 11 GPU flags)",
-            quantization: "INT4 (dynamic, block-32 weights, FP32 act; litert-torch main, all 11 GPU flags incl. sdpa_transposed + qkv_norm_rope composites; prefill 1024 / cache 32771)",
+            quantization: "INT4 (dynamic, block-32 weights, activations FP32, FP16 on a GPU; litert-torch main, all 11 GPU flags incl. sdpa_transposed + qkv_norm_rope composites; prefill 1024 / cache 32771)",
             parameterCountB: 4.0,
             onDiskSizeMB: 2271,
             hfRepoId: "litert-local/Qwen3-4B-wi4b32-gpuopt11",
@@ -811,7 +817,7 @@ public enum ModelCatalog {
         ModelInfo(
             id: "litert-local/qwen3-4b-wi4b32-gpuopt12",
             displayName: "Qwen3-4B (.litertlm, own export: 11 GPU flags + prefill SDPA composite)",
-            quantization: "INT4 (dynamic, block-32 weights, FP32 act; litert-torch main 731ef0a, 11 GPU flags + use_sdpa_composite_for_prefill; prefill 1024 / cache 32771)",
+            quantization: "INT4 (dynamic, block-32 weights, activations FP32, FP16 on a GPU; litert-torch main 731ef0a, 11 GPU flags + use_sdpa_composite_for_prefill; prefill 1024 / cache 32771)",
             parameterCountB: 4.0,
             onDiskSizeMB: 2271,
             hfRepoId: "litert-local/Qwen3-4B-wi4b32-gpuopt12",
@@ -821,7 +827,7 @@ public enum ModelCatalog {
         ModelInfo(
             id: "litert-local/qwen3-4b-wi4b32-gpuopt9",
             displayName: "Qwen3-4B (.litertlm, own export: 9 GPU flags)",
-            quantization: "INT4 (dynamic, block-32 weights, FP32 act; litert-torch main, 9 GPU flags: fused qkv/gate_up, swiglu + gpu cache composites, bool mask, prefill 1031 / cache 32771)",
+            quantization: "INT4 (dynamic, block-32 weights, activations FP32, FP16 on a GPU; litert-torch main, 9 GPU flags: fused qkv/gate_up, swiglu + gpu cache composites, bool mask, prefill 1031 / cache 32771)",
             parameterCountB: 4.0,
             onDiskSizeMB: 2270,
             hfRepoId: "litert-local/Qwen3-4B-wi4b32-gpuopt9",
@@ -836,7 +842,7 @@ public enum ModelCatalog {
         ModelInfo(
             id: "litert-local/qwen3-0.6b-wi4b32-gpuopt8",
             displayName: "Qwen3-0.6B (.litertlm, own export: 8 GPU flags, no swiglu composite)",
-            quantization: "INT4 (dynamic, block-32 weights, FP32 act; litert-torch main, 8 GPU flags: fused qkv/gate_up, gpu cache composite, bool mask, prefill 1031 / cache 32771; swiglu inlined)",
+            quantization: "INT4 (dynamic, block-32 weights, activations FP32, FP16 on a GPU; litert-torch main, 8 GPU flags: fused qkv/gate_up, gpu cache composite, bool mask, prefill 1031 / cache 32771; swiglu inlined)",
             parameterCountB: 0.6,
             onDiskSizeMB: 342,
             hfRepoId: "litert-local/Qwen3-0.6B-wi4b32-gpuopt8",
@@ -846,7 +852,7 @@ public enum ModelCatalog {
         ModelInfo(
             id: "litert-local/qwen3-0.6b-wi4b32-gpuopt8-rope",
             displayName: "Qwen3-0.6B (.litertlm, own export: 8 GPU flags + rope composite)",
-            quantization: "INT4 (dynamic, block-32 weights, FP32 act; litert-torch main, 8 GPU flags + use_rope_composite; swiglu inlined)",
+            quantization: "INT4 (dynamic, block-32 weights, activations FP32, FP16 on a GPU; litert-torch main, 8 GPU flags + use_rope_composite; swiglu inlined)",
             parameterCountB: 0.6,
             onDiskSizeMB: 342,
             hfRepoId: "litert-local/Qwen3-0.6B-wi4b32-gpuopt8-rope",
@@ -856,7 +862,7 @@ public enum ModelCatalog {
         ModelInfo(
             id: "litert-local/qwen3-4b-wi4b32-gpuopt8",
             displayName: "Qwen3-4B (.litertlm, own export: 8 GPU flags, no swiglu composite)",
-            quantization: "INT4 (dynamic, block-32 weights, FP32 act; litert-torch main, 8 GPU flags: fused qkv/gate_up, gpu cache composite, bool mask, prefill 1031 / cache 32771; swiglu inlined)",
+            quantization: "INT4 (dynamic, block-32 weights, activations FP32, FP16 on a GPU; litert-torch main, 8 GPU flags: fused qkv/gate_up, gpu cache composite, bool mask, prefill 1031 / cache 32771; swiglu inlined)",
             parameterCountB: 4.0,
             onDiskSizeMB: 2270,
             hfRepoId: "litert-local/Qwen3-4B-wi4b32-gpuopt8",
@@ -874,7 +880,7 @@ public enum ModelCatalog {
         ModelInfo(
             id: "litert-community/Qwen3-1.7B",
             displayName: "Qwen3 1.7B (.litertlm)",
-            quantization: "INT4 (dynamic, block-32 weights, FP32 act; GPU-graph build)",
+            quantization: "INT4 (dynamic, block-32 weights, activations FP32, FP16 on a GPU; GPU-graph build)",
             parameterCountB: 1.7,
             onDiskSizeMB: 932,
             hfRepoId: "litert-community/Qwen3-1.7B",
@@ -1530,7 +1536,7 @@ public enum ModelCatalog {
         ModelInfo(
             id: "litert-community/Qwen3.8-27B/wi4b32_32k",
             displayName: "Qwen3.8 27B (.litertlm, int4 block-32, context up to 32k; asks for LiteRT-LM 0.20)",
-            quantization: "INT4 (block-32 weights with FP16 scales, FP32 act) on every fully connected weight, the embedding and lm_head included; norms, the GatedDeltaNet short-conv weights and the gated-delta constants FP32",
+            quantization: "INT4 (block-32 weights with FP16 scales, activations FP32, FP16 on a GPU) on every fully connected weight, the embedding and lm_head included; norms, the GatedDeltaNet short-conv weights and the gated-delta constants FP32",
             parameterCountB: 27.0,
             onDiskSizeMB: 15169,
             hfRepoId: "litert-community/Qwen3.8-27B",
@@ -1582,7 +1588,7 @@ public enum ModelCatalog {
             // with explicit valid_len), staged at ~/Documents/models/litert-lm/litert-local__Qwen3.5-0.8B-wi4b32-afp32-gpu-cpu/.
             id: "litert-local/qwen3.5-0.8b-wi4b32-afp32-gpu-cpu",
             displayName: "Qwen3.5 0.8B (.litertlm, own export: dynamic wi4b32 GPU+CPU build)",
-            quantization: "INT4 (dynamic, block-32 weights, FP32 act; 8-bit embedding, GPU+CPU composites, cache 32768)",
+            quantization: "INT4 (dynamic, block-32 weights, activations FP32, FP16 on a GPU; 8-bit embedding, GPU+CPU composites, cache 32768)",
             parameterCountB: 0.8,
             onDiskSizeMB: 418,
             hfRepoId: "litert-local/Qwen3.5-0.8B-wi4b32-afp32-gpu-cpu",
@@ -2055,6 +2061,12 @@ public enum ModelCatalog {
         ModelInfo(id: "core-ai/gemma4-e2b-stock-ctxdefault", displayName: "Gemma 4 E2B (Core AI stock export, ctx 131072)", quantization: "4bit_palettized (4bit_palettized.yaml: 4-bit k-means g32; PLE gate/proj 8-bit; per-layer model projection uncompressed; embedding + PLE tables int8)", parameterCountB: 2.0, onDiskSizeMB: nil, hfRepoId: ""),
         ModelInfo(id: "core-ai/gemma4-e4b-stock-ctxdefault", displayName: "Gemma 4 E4B (Core AI stock export, ctx 131072)", quantization: "4bit_palettized (4bit_palettized.yaml: 4-bit k-means g32; PLE gate/proj 8-bit; per-layer model projection uncompressed; embedding + PLE tables int8)", parameterCountB: 4.0, onDiskSizeMB: nil, hfRepoId: ""),
         ModelInfo(id: "core-ai/gemma4-e2b-stock-ctx2048-fp16", displayName: "Gemma 4 E2B (Core AI stock export, ctx 2048, no palettization)", quantization: "none (`--compression none`: fp16 weights; embedding + PLE tables int8)", parameterCountB: 2.0, onDiskSizeMB: nil, hfRepoId: ""),
+        // Exports of the same tool for the Mac that anybody can download: `coreai.llm.export <preset> --platform macOS`, i.e. its
+        // "4bit" preset (int4 in blocks of 32, the embedding too), any length, on the GPU (coreai-pipelined). The folder holds what
+        // the repository has in `macos/` (at 8045ec242) and in `macOS/qwen3_1_7b_4bit_dynamic/` (at b43e26504).
+        // One line an entry: scripts/bench_matrix_mac.sh reads the folder's name here.
+        ModelInfo(id: "core-ai/qwen3-0.6b-macos-4bit", displayName: "Qwen3-0.6B (Core AI, Apple's 4-bit preset for the Mac)", quantization: "4bit (coreai.llm.export preset: int4 block 32, embedding int4)", parameterCountB: 0.6, onDiskSizeMB: 335, hfRepoId: "mlboydaisuke/qwen3-0.6b-CoreAI-official", hfFilePatterns: ["macos/*"], coreAIAppleExport: "qwen3_0_6b_4bit_dynamic"),
+        ModelInfo(id: "core-ai/qwen3-1.7b-macos-4bit", displayName: "Qwen3-1.7B (Core AI, Apple's 4-bit preset for the Mac)", quantization: "4bit (coreai.llm.export preset: int4 block 32, embedding int4)", parameterCountB: 1.7, onDiskSizeMB: 935, hfRepoId: "SoreGus/Qwen3-1.7B-CoreAI", hfFilePatterns: ["macOS/qwen3_1_7b_4bit_dynamic/*"], coreAIAppleExport: "qwen3_1_7b_4bit_dynamic"),
     ]
 
     /// Cactus (`cactus-compute/cactus`) — CQ bundles from `huggingface.co/Cactus-Compute`.

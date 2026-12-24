@@ -40,6 +40,11 @@ def bench_age(now, root=ROOT):
     return f"; this program is of {time.strftime('%-d %B %Y', time.gmtime(int(made)))}, {max(0, int(now - int(made)) // 86400)} days old" if made else ""
 
 
+def no_run_counts(reasons):
+    """"" when one of a row's runs counts, else why none does. reasons = one for each run with a speed, "" for a run that counts."""
+    return "" if "" in reasons else f"it printed a speed that does not count: {'; '.join(dict.fromkeys(reasons))}"
+
+
 def write(folder, doc):
     path = os.path.join(folder, "SESSION.json")
     with open(path + ".part", "w") as fh:

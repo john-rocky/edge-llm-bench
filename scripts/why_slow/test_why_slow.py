@@ -22,6 +22,7 @@ import time
 import types
 import unittest
 import unittest.mock
+from unittest.mock import patch
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
@@ -482,7 +483,20 @@ class Rows(unittest.TestCase):
         self.assertTrue(any(why.startswith("its text check failed") for why in got["left_out"]), got["left_out"])
         import page
         self.assertIn("no run counts", page.speed_section({"stored": got, "sides": []}))
+        # a run on another build's CPU library: another speed than this version's, so it stands beside no other engine's
+        foreign = {"run_flags": "engine-part-of-another-build-b7"}
+        got = rows_mod.stored(runs("android", *cold, (90, "900", foreign)))
+        self.assertEqual((got["decode"], got["prefill"], got["runs"], list(got["left_out"].values())), (21, 105, 3, [1]))
+        got = rows_mod.stored(runs("android", (90, "900", foreign), (91, "900", foreign)))
+        self.assertEqual((got["decode"], got["prefill"], got["runs"], list(got["left_out"].values())), (None, None, 0, [2]))
+        self.assertIn("another build (b7)", next(iter(got["left_out"])))
+        self.assertIn("no run counts", page.speed_section({"stored": got, "sides": []}))
         self.assertIn("median of 3 cold", page.speed_section({"stored": rows_mod.stored(runs("android", *cold)), "sides": []}))
+
+    def test_a_launch_of_two_passes_is_read_by_the_one_that_counts(self):
+        first, second = self.table[1:3]
+        passes = [dict(first, counted_pass="2", launch_pass="1", cold_run="True"), dict(second, counted_pass="2", launch_pass="2", cold_run="False")]
+        self.assertEqual((rows_mod.stored(passes)["decode"], rows_mod.stored(passes)["runs"]), (18, 1))
 
     def test_a_full_name_finds_its_own_row(self):
         for row in self.table:
@@ -1056,6 +1070,9 @@ class Launches(unittest.TestCase):
         self.assertEqual([s["engine"] for s in sides], ["v0.21.0-pregpu", "v0.20.2-pregpu", "v0.20.2-pregpu", "v0.18.0"])
         self.assertEqual(sides[0]["label"], "litert-lm-gpu v0.21.0-pregpu")
         self.assertEqual([s["engine"] for s in legs_mod.sides_for(record(), ["v0.20.2"], [], pins)][1], "v0.20.2")
+        row = record("llama.cpp", "b2-snapdragon")
+        for has, want in ({"b1": {}, "b1-snapdragon": {}}, "b1-snapdragon"), ({"b1": {}}, "b1"):
+            self.assertEqual(legs_mod.sides_for(row, ["b1"], [], {"llama.cpp": {"b2-snapdragon": {}, **has}})[1]["engine"], want)
 
     def test_a_side_knows_the_cores_of_its_row(self):
         rec = record()
@@ -1190,7 +1207,7 @@ class Launches(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             build = os.path.join(tmp, "llama-b1")
             os.makedirs(build)
-            for name in ("llama-bench", "llama-cli", "libggml-cpu-x.so"):
+            for name in ("llama-bench", "llama-cli", "llama-server", "libggml-cpu-x.so"):
                 OnThePhone.write(os.path.join(build, name), name, 0o755)
             pins = os.path.join(tmp, "pins.json")
             OnThePhone.write(pins, '{\n  "android_pins": {}\n}\n')
@@ -1329,7 +1346,8 @@ class Orders(unittest.TestCase):
         self.assertIn(": build b is faster (medians of 2 and 2 launches in turns).", self.said([19.3, 19.1], [25.8, 25.5]))
         self.assertIn(": build a is faster (", self.said([30.3, 30.1], [25.8, 25.5]))
         for words_, got in (("not measured in turns", self.said([19.3, 19.1], [25.8, 25.5], turns="aabb")),
-                            ("too near each other", self.said([25.0, 25.4], [25.8, 25.1])),
+                            ("about the same (within 5 %)", self.said([25.0, 25.4], [25.8, 25.1])),
+                            ("the starts of the two overlap: 48.0 to 50.0 against 21.0 to 53.0 tok/s", self.said([48, 50, 49], [21, 53, 21.5])),
                             ("clock was already lowered", self.said([19.3, 19.1], [25.8, 25.5], clock=800)),
                             ("clock at the start was not recorded", self.said([19.3, 19.1], [25.8, 25.5], clock="-"))):
             self.assertIn("No order: ", got)
@@ -1341,7 +1359,7 @@ class Orders(unittest.TestCase):
         self.assertIn("is faster, each with its own file of the model (", self.said(*far, file="own.litertlm", shas=("x", "y")))
         self.assertIn("is faster (", self.said(*far, file="own.litertlm", shas=("x", "x")))
         self.assertIn("the model files", self.said(*near, file="own.litertlm", shas=("x", "y")))
-        self.assertTrue(self.said(*near, file="own.litertlm", shas=("x", "x")).endswith("No order: too near each other."))
+        self.assertTrue(self.said(*near, file="own.litertlm", shas=("x", "x")).endswith("No order: about the same (within 5 %)."))
 
 
 # ---- the script on the phone, then the page --------------------------------------------------------------------------
@@ -1808,14 +1826,52 @@ class ABilledSession(unittest.TestCase):
     def test_the_launches_run_on_the_rows_cores(self):
         import phone
         masks = []
-        phone.prepare = lambda sides, args, pins, mask: (masks.append(mask), ([], []))[1]
-        for said in ("taskset 7c", "none", None):
-            rec = record()
+
+        def prepare(sides, args, pins, mask):
+            for side in sides:
+                side["modelDevice"] = "/m/x.gguf"
+            masks.append([leg["mask"] for leg in legs_mod.make(sides, mask, 20, 150, {side["task"]: 256}) if leg["kind"] == "control"])
+            return [], []
+        phone.prepare = prepare
+        rival = os.path.join(os.path.dirname(self.row), "rival.json")
+
+        def row(path, said, *what):
+            rec = record(*what)
             rec["conditions"].update({"cpuAffinity": said} if said else {})
-            OnThePhone.write(self.row, json.dumps(rec))
+            OnThePhone.write(path, json.dumps(rec))
+        llama = ("llama.cpp", "b13368", "unsloth/Qwen3-0.6B-GGUF", "Qwen3-0.6B-Q4_K_M.gguf")
+        for said in ("taskset 7c", "none", None):
+            row(self.row, said, *llama)
             self.assertEqual(self.main(self.row, "--ddp", "akita-35", "--out", self.out, "--dry-run"), 0)
         self.assertTrue(self.said.getvalue().endswith("\nDry run: nothing was run and no page was made.\n"))
-        self.assertEqual(masks, ["7c", "", "f0"])        # the lab's own only for a record that does not say
+        self.assertEqual(masks, [["7c"], ["none"], ["f0"]])        # the lab's own only for a record that does not say
+        # LiteRT-LM sets its own cores on this phone; the engine beside it keeps its own row's
+        for said, want in (("taskset f0", "f0"), ("taskset 7c", "7c"), (None, "f0")):
+            row(self.row, "none")
+            row(rival, said, *llama)
+            for where in (("--ddp", "akita-35"), ()):
+                with self.subTest(said=said, where=where):
+                    masks.clear()
+                    self.assertEqual(self.main(self.row, "--beside", rival, *where, "--out", self.out, "--dry-run"), 0)
+                    self.assertEqual(masks, [["none", want]])
+
+    def test_the_snapdragon_file_stays_on_the_cpu_as_in_its_row(self):
+        for engine, task, flags in (("b13368-snapdragon", "long-context-1024-gen256", 1), ("b13368-snapdragon", "native-benchmark-1024x256", 2),
+                                    ("b13368", "long-context-1024-gen256", 0)):
+            side = legs_mod.side_of(record("llama.cpp", engine, "unsloth/Qwen3-0.6B-GGUF", "Qwen3-0.6B-Q4_K_M.gguf", task))
+            commands = [command for _, command, _ in legs_mod.commands(side, "/m/x.gguf", "/p.txt", 256)]
+            self.assertEqual(sum(" -ngl 0 --device none" in c for c in commands), flags, commands)
+            self.assertTrue(all(" -t 4 " in c for c in commands), commands)
+
+    def test_the_snapdragon_file_finds_the_phones_own_libraries(self):
+        """As the row does (android/phone-settings.json, libs); every other side keeps its folder alone."""
+        for phone, engine, want in (("one", "b1-snapdragon", "LD_LIBRARY_PATH=.:/vendor/lib64"), ("one", "b1", "LD_LIBRARY_PATH=."),
+                                    ("two", "b1-snapdragon", "LD_LIBRARY_PATH=.")):
+            side = dict(legs_mod.side_of(record("llama.cpp", engine, "unsloth/Qwen3-0.6B-GGUF", "Qwen3-0.6B-Q4_K_M.gguf", "long-context-1024-gen256")),
+                        phone=phone, key="a", modelDevice="/m/x.gguf")
+            with patch.dict(legs_mod.phone_settings.LLAMA_CPU, {"one": {"file": "snapdragon", "ubatch": None, "libs": "/vendor/lib64"}}, clear=True):
+                made = legs_mod.make([side], None, 0, 60, {side["task"]: 256})
+            self.assertEqual({leg["env"] for leg in made}, {want})
 
     def test_a_folder_without_a_run_gets_one_sentence(self):
         def said(folder):

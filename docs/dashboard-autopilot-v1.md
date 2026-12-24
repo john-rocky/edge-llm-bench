@@ -148,9 +148,15 @@ dashboard_post.py main()                       one at a time (logs/dashboard-job
   `message guard: … OK`. Words reach the message from the records and `SESSION.json` (the
   admission `reason` verbatim when the anchor has no ratio, the `FAILURES.txt` lines), so the
   guard reads the whole line, not only the generator's own words.
+- **No ranking of runtimes in what goes out** (`ranks_runtimes()`): with `push_bench` on, every commit that `origin/main` does not have
+  is looked at before the branch moves to it, and again at the push. It holds files in the folders of the runs and files directly
+  in `results/summary`; no standings file (`LEADERBOARD.md`, `DASHBOARD.md`), picture or page but a row's own `profile.html`; and no
+  added text that says which runtime is faster. Read are the message, `.md`, `.csv` and `.tsv` files and the runner's notes
+  (`SKIPPED.txt`), not the runs' own output. A table that lists the runs of several runtimes with their numbers is a record and passes. A commit that
+  does not pass is stopped as by the pre-push hook: `REVIEW.md` with the file and the line, a ledger line, the records stay here.
 - **The name scrub** replaces the account name by `USER` in the forms the checker's `user-name`
   rule reads (`/Users/<name>`, `/home/<name>`, `-Users-<name>-`, `_bazel_<name>`, an `ls` owner
-  column), as people did before each commit (d25a9985, 8208edff, dde2149e, ceeaa362), and this
+  column), as in the commits before it (d25a9985, 8208edff, dde2149e, ceeaa362), and this
   host's device ids by `<serial>` / `<device-id>` (`scripts/device_ids.py`). The id of our own
   app reads `com.USER.llmbench` in the logs, whoever built it. Text files
   only (no NUL in the first 8 KB, under 20 MB, not a symlink), files the commit would carry only;
@@ -161,7 +167,7 @@ dashboard_post.py main()                       one at a time (logs/dashboard-job
   the checkout's disk (the page repo's README describes a build from the disk copy, which carries
   sittings not yet committed; a HOLD sitting is not on the autopilot's page until a person
   commits it). Every check of the page repo runs on that build (`--dist`): each `tools/check_*.py`
-  and `tools/render_check.py` (`page_checks`; the four people ran before 2026-12-22 —
+  and `tools/render_check.py` (`page_checks`; the four of before 2026-12-22 —
   check_against_bench_dashboard, check_regression, check_aa, render_check — must be there and run
   first, render_check last). A check the page repo names in `tools/nightly-skip.json` (an object of
   file name → reason: a check that needs an input the page does not hold) is not run, and the ledger's page column says so with the reason; a
@@ -191,6 +197,10 @@ dashboard_post.py main()                       one at a time (logs/dashboard-job
   | `page_host_limit_minutes` | optional: minutes one build may take there, 15 without the key; 30 is the recommended value |
   | `page_host_quiet` | optional: a file on the host; no build starts while it exists |
   | `mac_timing_lock` | optional: a file here that holds a line while a timing run uses this computer |
+
+  One of `page_host`, `page_host_dir`, `page_clone` and `page_host_quiet` is enough to say that the page is built there. A
+  key that is missing or cannot be used then stops the page, and the morning report calls with its name. No other key counts,
+  also not one that begins with `page_` (`page_cells` belongs to `scripts/gap_fill.py`).
 
   - **When it builds.** For the newest commit of the bench's `origin/main`, when a path the page reads (`READS` in the
     script) changed since the bench commit the published page names, or when the page repo changed outside `dist/` since
@@ -239,7 +249,7 @@ dashboard_post.py main()                       one at a time (logs/dashboard-job
   neither commit pins is found on both, and one whose pin moved between the run and the post is found on one of them only. Another
   checkout's push moves `origin/main` while a sitting runs (two commits from another machine at
   05:40 on 2026-11-07), and a commit on the checkout's older `main` is then no fast-forward of
-  `origin/main`: the 08:07 push was refused and a person merged it. So with `push_bench` on and the
+  `origin/main`: a push was refused and had to be merged outside the job. So with `push_bench` on and the
   checkout on `main`, the post fetches `origin main` first; when `main` is behind and holds no
   commit `origin/main` lacks, it runs `git merge --ff-only --no-overwrite-ignore` to it and commits
   on that tip (ledger note `fast-forwarded main <old>..<new> (<n> commits) before the commit`), and
@@ -441,30 +451,37 @@ sittings; a point that names no file is compared as before). Decode also
 requires the same regime. The percentage uses `diff_pct`. The page's series definitions live in
 `ops/autopilot/regression-watch.json`.
 
-**The drop verdicts.** A drop beyond 5% is a red regression when the engine build changed and
-the drop strictly exceeds ordinary spread. A change in the engine label or known artifact set
-establishes a build change. Equal labels with no artifacts on either side count as the same
-build. If only one side has a known artifact and the labels match, the build change is unknown.
-Spread uses absolute percentages from finite same-build comparisons. Leave out every comparison
+**The drop verdicts.** A drop beyond 5% is a red regression only when all of this holds:
+
+- The engine's version changed, and both numbers were measured in the same way (`scripts/same_way.py`).
+- Our build of the engine is of one kind on both sides. On Android, LiteRT-LM's GPU library is either linked into the program or
+  loaded as the separately shipped file (`conditions.gpuAccelerator`). On a Galaxy S26 the linked one reads a prompt of Gemma 4 E2B at
+  about a third of the speed; on a Pixel 8a the two are alike. A
+  step between them, or between two builds of one version, is **other build**. The same holds where a record does not say.
+- On a phone's GPU, the launches of both sides did the same with their programs for the GPU: all compiled them, or all took them
+  from the cache. For a speed the step is **unconfirmed** otherwise; peak memory is not compared at all. Where the records do not
+  say what the launches did, two versions in one set of runs are compared, and memory from one set of runs to another is **unconfirmed**.
+- The device ran one system on both sides (`security_patch`, `os_build`, `os_version` in the summary). Across an update of it, or
+  where a record does not name it, the step is **unconfirmed** until the older version has run on the new system too.
+  Nothing queues that run. Somebody starts it, on Android with `beside=<version>` in the cell's line (`docs/dashboard-cells-v1.md`).
+- The step is confirmed: both versions ran in turn in one set of runs (three starts or more of each, and they alternate) and no run of the
+  one overlaps the other's, or each was measured on two nights or more and every number of the newer version (its newest three nights)
+  lies below every one of the older version's (its newest three) by more than the limit. Two sittings of one night count as one
+  (`scripts/changed.py`: a new night begins 12 hours after the first run of the one before). The limit is 5% or the ordinary spread,
+  whichever is larger. Until then the drop is **unconfirmed**. Peak memory of LiteRT-LM on a phone's GPU stays unconfirmed between two
+  sittings, because its own movement has not been counted for each phone and model.
+
+A gain is held to the same. Spread uses absolute percentages from finite same-build comparisons. Leave out every comparison
 touching either sitting under review, including comparisons from other cells. Use at least four
 samples from the cell, or pool comparisons from cells with the same device, backend and task.
 With four to nine samples, use the second largest so one outlier cannot set the spread. With ten
 or more, use nearest-rank P90. With fewer than four even in the pool, spread is unknown.
 
-Every drop beyond 5% receives one verdict. A drop at or below known spread is **within spread**.
-A drop above spread on a changed build is a **regression**. On the same build, a drop above
+Every drop beyond 5% receives one verdict. A drop at or below known spread is **within spread**. On the same build, a drop above
 spread or with unknown spread is **same build**. The remaining drops are **unjudged** because
-spread or build identity is unknown. On the checked-in records, the old rule marked all 100
-drops red. The current rule reports these verdicts.
+spread or build identity is unknown. The watch prints the number of each verdict in its first line.
 
-| Metric | Regression | Within spread | Same build | Unjudged |
-|---|---:|---:|---:|---:|
-| Decode | 9 | 7 | 13 | 0 |
-| Prefill | 11 | 25 | 15 | 1 |
-| Peak memory | 6 | 4 | 7 | 2 |
-| Total | 26 | 36 | 35 | 3 |
-
-`--compare` requires matching `meta.regression_rule` (`build-and-spread-v2`) and checks the red
+`--compare` requires matching `meta.regression_rule` (`two-sittings-v3`) and checks the red
 set, percentages and series counts. A missing or different rule is reported as an older rule. A
 missing, invalid or malformed page document is reported as unreadable. Both results and differences
 exit 1. The bench response runs independently of the comparison. The post records the result in
@@ -473,7 +490,9 @@ push proceed under the usual switch.
 
 **A drop that queues a retake.** After the page build (`red_step()` in `dashboard_post.py`), the commit's
 tree's own `regression_watch.py --respond <the sitting's dirs>` looks for drops beyond 5% on a changed
-or unknown build. The display verdict does not affect eligibility. `--device` scopes both the
+or unknown build. The display verdict does not affect eligibility, so an unconfirmed drop gets its second sitting on the device's
+next firing. Three kinds of step queue nothing, for a second run of the new version decides nothing there: one that our own kind of
+build made, one across an update of the device's system, and one to another model file. `--device` scopes both the
 display and the response. An eligible drop that is its cell's newest sitting (the number the page shows now) and
 that no retake already covers (the same cell and previous point) becomes one pending entry in
 `logs/dashboard-job/retakes.json`: the device key, the cells row byte for byte (the line of the
@@ -508,8 +527,8 @@ payload's point on each queued metric against the original comparison's previous
 drop must still exceed both 5% and the spread recorded when the retake was queued. Entries
 without a saved spread use the 5% line, including older entries. The page's own `vs_prev` can refer to a different sitting
 when the retake is on a later day.
-`red-stays`, `cleared` or `unjudged` (no value: the retake's status, a regime change) goes into the
-entry. Red stays and the engine label differs from the previous point's -> one pending entry in
+`red-stays`, `not-confirmed` (low again, but not below every number of the version before, or seen on one night only), `cleared` or `unjudged` (no value: the
+retake's status, a regime change) goes into the entry. Red stays and the engine label differs from the previous point's -> one pending entry in
 `logs/dashboard-job/bisect-requests.json`: the device, the row, `good` = the previous point's engine
 label, `bad` = the retake's, `verdict` = `speed:decode<=-5%` or `speed:prefill<=-5%`
 (`engine_bisect.py`'s form, with only decode and prefill supported), `route` = the lab unit of the phone's
@@ -645,9 +664,8 @@ E2B's 4 jobs had not run on DDP), about an hour of wall time when the pool has f
 (`dashboard_job.py s26-ddp --once`, the page built into a scratch dir, not committed): 2 Device Run
 sessions (`session-03ab291b` 15.3 min, `session-e314180b` 25.2 min; the 8 jobs of each started together
 once 8 units were free), 16 jobs PASSED, 193.0 device-min, 72 records on 16 units of one build
-fingerprint, 42.9 min for the sitting. The first post held: every execution's own `logcat.txt` (the
-unit's whole log) was in the dir, which the checker fails (`logcat-unscrubbed`) and people had kept out
-by hand; `.gitignore` keeps them out since (6e3d5908), and the post again committed the dir and the
+fingerprint, 42.9 min for the sitting. The first post held: the checker failed the
+folder. The post again committed the dir and the
 summary rebuilt from the git index (0c82ff22, 4739 -> 4811 lines). The page built from that commit
 passed three of its four checks; `check_regression` failed on the Galaxy S26 GPU Gemma 4 E2B cells
 (short chat, the 1K task): their newest sitting is now the lab unit's (STAND_IN), and the Regression
@@ -827,9 +845,8 @@ a reply that repeats itself or is off the question is a note there too, since it
 
 **What a person reads** is unchanged: the screen is lexical (PASS means on the subject, not
 correct), and the checker's markdown lists one reply per cell. A cell that is text-fail by the screen
-while a person reads the reply as a good answer is a defect of the screen (fairness-rules §12), fixed
-in its code (`android/bench/parsers.text_integrity`, `scripts/cell_gate.degenerate`), never a reason to
-quote the rate.
+with a good answer is a defect of the screen (fairness-rules §12), fixed
+in its code (`android/bench/parsers.text_integrity`, `scripts/cell_gate.degenerate`).
 
 ## 13. Rows held back (2026-12-23)
 

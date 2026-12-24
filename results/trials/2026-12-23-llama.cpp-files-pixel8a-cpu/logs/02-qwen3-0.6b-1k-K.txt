@@ -1,0 +1,120 @@
+$ cd /data/local/tmp/llmbench
+$ grep Cpus_allowed_list /proc/self/status; cd /data/local/tmp/llmbench/trial/kr && LD_LIBRARY_PATH=. taskset f0 ./llama-cli -m /data/local/tmp/llmbench/trial/Qwen3-0.6B-Q4_0.gguf -t 4 -c 2048 -f /data/local/tmp/llmbench/prompts/long-context-1024-gen256.txt -n 256 --temp 0 --top-p 1 -st
+
+TEMP 296
+CEIL 1774603073.739234 1704000 2367000 2914000
+CEIL 1774603074.272706 1704000 2367000 2914000
+CEIL 1774603074.799871 1704000 2367000 2914000
+CEIL 1774603075.330078 1704000 2367000 2914000
+CEIL 1774603075.858388 1704000 2367000 2914000
+CEIL 1774603076.387303 1704000 2367000 2914000
+CEIL 1774603076.916660 1704000 2367000 2914000
+CEIL 1774603077.445103 1704000 2367000 2914000
+CEIL 1774603077.997214 1704000 2367000 2914000
+CEIL 1774603078.521294 1704000 2367000 2914000
+CEIL 1774603079.082314 1704000 2367000 2914000
+CEIL 1774603079.610676 1704000 2367000 2914000
+CEIL 1774603080.164967 1704000 2367000 2914000
+CEIL 1774603080.722720 1704000 2367000 2914000
+CEIL 1774603081.274186 1704000 2367000 2914000
+CEIL 1774603081.827015 1704000 2367000 2914000
+CEIL 1774603082.354645 1704000 2367000 2914000
+CEIL 1774603082.884168 1704000 2367000 2914000
+CEIL 1774603083.413524 1704000 2367000 2914000
+CEIL 1774603083.941323 1704000 2367000 2914000
+CEIL 1774603084.467739 1704000 2367000 2914000
+CEIL 1774603084.995747 1704000 2367000 2914000
+CEIL 1774603085.522869 1704000 2367000 2914000
+CEIL 1774603086.080242 1704000 2367000 2914000
+CEIL 1774603086.610507 1704000 2367000 2914000
+CEIL 1774603087.168635 1704000 2367000 2914000
+CEIL 1774603087.698267 1704000 2367000 2914000
+CEIL 1774603088.250969 1704000 2367000 2914000
+CEIL 1774603088.779512 1704000 2367000 2914000
+CEIL 1774603089.306518 1704000 2367000 2914000
+CEIL 1774603089.832589 1704000 2367000 2914000
+CEIL 1774603090.371840 1704000 2367000 2914000
+CEIL 1774603090.921642 1704000 2367000 2914000
+CEIL 1774603091.448836 1704000 2367000 2914000
+CEIL 1774603091.977460 1704000 2367000 2914000
+CEIL 1774603092.507207 1704000 2367000 2914000
+CEIL 1774603093.035778 1704000 2367000 2914000
+CEIL 1774603093.588994 1704000 2367000 2914000
+CEIL 1774603094.117532 1704000 2367000 2914000
+CEIL 1774603094.673629 1704000 2367000 2914000
+CEIL 1774603095.221811 1704000 2367000 2914000
+CEIL 1774603095.753636 1704000 2367000 2914000
+CEIL 1774603096.274803 1704000 2367000 2914000
+CEIL 1774603096.833391 1704000 2367000 2914000
+CEIL 1774603097.388859 1704000 2367000 2914000
+CEIL 1774603097.940755 1704000 2367000 2914000
+CEIL 1774603098.467586 1704000 2367000 2914000
+CEIL 1774603098.998263 1704000 2367000 2914000
+CEIL 1774603099.547948 1704000 2367000 2914000
+CEIL 1774603100.076118 1704000 2367000 2914000
+CEIL 1774603100.602615 1704000 2367000 2914000
+CEIL 1774603101.129564 1704000 2367000 2914000
+CEIL 1774603101.652945 1704000 2367000 2914000
+CEIL 1774603102.178201 1704000 2367000 2914000
+CEIL 1774603102.708561 1704000 2367000 2914000
+CEIL 1774603103.266013 1704000 2367000 2914000
+CEIL 1774603103.793368 1704000 2367000 2914000
+CEIL 1774603104.349592 1704000 2367000 2914000
+CEIL 1774603104.906144 1704000 2367000 2914000
+CEIL 1774603105.433140 1704000 2367000 2914000
+CEIL 1774603105.960147 1704000 2367000 2914000
+CEIL 1774603106.519056 1704000 2367000 2914000
+CEIL 1774603107.072931 1704000 2367000 2914000
+CEIL 1774603107.616752 1704000 2367000 2914000
+CEIL 1774603108.170961 1704000 2367000 2914000
+CEIL 1774603108.720769 1704000 2367000 2914000
+CEIL 1774603109.248321 1704000 2367000 2914000
+CEIL 1774603109.775218 1704000 2367000 2914000
+CEIL 1774603110.328478 1704000 2367000 2914000
+CEIL 1774603110.856553 1704000 2367000 2914000
+CEIL 1774603111.381243 1704000 2367000 2914000
+EXIT 0
+===OUT===
+Cpus_allowed_list:	0-8
+
+
+Loading model... |-\|/-\|/-\ 
+
+▄▄ ▄▄
+██ ██
+██ ██  ▀▀█▄ ███▄███▄  ▀▀█▄    ▄████ ████▄ ████▄
+██ ██ ▄█▀██ ██ ██ ██ ▄█▀██    ██    ██ ██ ██ ██
+██ ██ ▀█▄██ ██ ██ ██ ▀█▄██ ██ ▀████ ████▀ ████▀
+                                    ██    ██
+                                    ▀▀    ▀▀
+
+build      : b13368-7b923e60a
+model      : /data/local/tmp/llmbench/trial/Qwen3-0.6B-Q4_0.gguf
+ftype      : Q4_0
+modalities : text
+
+available commands:
+  /exit or Ctrl+C     stop or exit
+  /regen              regenerate the last response
+  /clear              clear the chat history
+  /read <file>        add a text file
+  /glob <pattern>     add text files using globbing pattern
+
+
+
+> [0] Lorem ipsum dolor sit amet, consectetur adipiscing elit. Phasellus bibendum velit non augue ultricies, a vestibulum ipsum porttitor. Sed at nulla a justo viverra dictum. Vivamus blandit velit at lectus pulvinar pellentesque. Mauris dictum massa ut nisi tristique consequat.
+[1] Lorem ipsum dolor sit amet, consectetur adipiscing elit. Phasellus bibendum velit non augue ultricies, a vestibulum ipsum porttitor. Sed at nulla a justo viverra dictum. Vivamus blandit velit at lectus pulvinar pellent ... (truncated)
+
+[Start thinking]
+
+Okay, so the user provided a list of 17 numbered blocks, all of which are filler text with no information. They want me to list 25 distinct things that on-device AI allows a phone to do that a cloud model cannot. Each item needs two full sentences of explanation, and I have to do this for each of the 25 items, not stopping early.
+
+First, I need to recall what on-device AI entails. On-device AI refers to the use of AI models on the device itself, not the cloud. This means that the AI model is trained locally on the phone, which can be more efficient in terms of processing power and energy consumption. For example, using a neural network model trained locally on a phone can perform tasks like natural language processing, image recognition, or speech processing without relying on cloud servers. The key here is that the model is trained locally, so it doesn't require internet connectivity, which is a big advantage for on-device AI.
+
+Now, I need to come up with 25 distinct things. Let me think of different areas where on-device AI can be applied. Maybe start with basic tasks like voice recognition. For example, a phone can recognize speech from a voice input without needing a cloud service. That
+
+[ Prompt: 54.2 t/s | Generation: 21.6 t/s ]
+
+
+Exiting...
+

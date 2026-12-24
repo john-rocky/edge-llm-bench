@@ -1,0 +1,86 @@
+$ cd /data/local/tmp/llmbench
+$ grep Cpus_allowed_list /proc/self/status; cd /data/local/tmp/llmbench/trial/kr && LD_LIBRARY_PATH=. ./llama-cli -m /data/local/tmp/llmbench/trial/Qwen3-0.6B-Q4_0.gguf -t 4 -c 2048 -f /data/local/tmp/llmbench/prompts/long-context-1024-gen256.txt -n 256 --temp 0 --top-p 1 -st -ub 60
+
+TEMP 353
+CEIL 1798031995.366678 2649000 3379000 4109000
+CEIL 1798031995.899018 2649000 3379000 4109000
+CEIL 1798031996.427905 2649000 3379000 4109000
+CEIL 1798031996.947234 2649000 3379000 4109000
+CEIL 1798031997.469744 2649000 3379000 4109000
+CEIL 1798031997.999601 2649000 3379000 4109000
+CEIL 1798031998.524465 2649000 3379000 4109000
+CEIL 1798031999.052004 2649000 3379000 4109000
+CEIL 1798031999.580588 2649000 3379000 4109000
+CEIL 1798032000.112888 2649000 3379000 4109000
+CEIL 1798032000.642820 2649000 3379000 4109000
+CEIL 1798032001.183307 2649000 3379000 4109000
+CEIL 1798032001.713633 2649000 3379000 4109000
+CEIL 1798032002.241447 2649000 3379000 4109000
+CEIL 1798032002.785005 2649000 3379000 4109000
+CEIL 1798032003.315776 2649000 3379000 4109000
+CEIL 1798032003.855888 2649000 3379000 4109000
+CEIL 1798032004.384092 2649000 3379000 4109000
+CEIL 1798032004.912790 2649000 3379000 4109000
+CEIL 1798032005.441231 2649000 3379000 4109000
+CEIL 1798032005.972235 2649000 3379000 4109000
+CEIL 1798032006.517540 2649000 3379000 4109000
+CEIL 1798032007.050297 2649000 3379000 4109000
+CEIL 1798032007.559466 2649000 3379000 4109000
+CEIL 1798032008.106353 2649000 3379000 4109000
+CEIL 1798032008.638578 2649000 3379000 4109000
+CEIL 1798032009.168645 2649000 3379000 4109000
+CEIL 1798032009.698442 2649000 3379000 4109000
+CEIL 1798032010.228785 2649000 3379000 4109000
+CEIL 1798032010.760766 2649000 3379000 4109000
+CEIL 1798032011.293496 2649000 3379000 4109000
+CEIL 1798032011.807340 2649000 3379000 4109000
+CEIL 1798032012.338513 2649000 3379000 4109000
+CEIL 1798032012.869384 2649000 3379000 4109000
+CEIL 1798032013.399871 2649000 3379000 4109000
+EXIT 0
+===OUT===
+Cpus_allowed_list:	0-6
+
+
+Loading model... |-\|/-\|/-\|/ 
+
+▄▄ ▄▄
+██ ██
+██ ██  ▀▀█▄ ███▄███▄  ▀▀█▄    ▄████ ████▄ ████▄
+██ ██ ▄█▀██ ██ ██ ██ ▄█▀██    ██    ██ ██ ██ ██
+██ ██ ▀█▄██ ██ ██ ██ ▀█▄██ ██ ▀████ ████▀ ████▀
+                                    ██    ██
+                                    ▀▀    ▀▀
+
+build      : b13368-7b923e60a
+model      : /data/local/tmp/llmbench/trial/Qwen3-0.6B-Q4_0.gguf
+ftype      : Q4_0
+modalities : text
+
+available commands:
+  /exit or Ctrl+C     stop or exit
+  /regen              regenerate the last response
+  /clear              clear the chat history
+  /read <file>        add a text file
+  /glob <pattern>     add text files using globbing pattern
+
+
+
+> [0] Lorem ipsum dolor sit amet, consectetur adipiscing elit. Phasellus bibendum velit non augue ultricies, a vestibulum ipsum porttitor. Sed at nulla a justo viverra dictum. Vivamus blandit velit at lectus pulvinar pellentesque. Mauris dictum massa ut nisi tristique consequat.
+[1] Lorem ipsum dolor sit amet, consectetur adipiscing elit. Phasellus bibendum velit non augue ultricies, a vestibulum ipsum porttitor. Sed at nulla a justo viverra dictum. Vivamus blandit velit at lectus pulvinar pellent ... (truncated)
+
+[Start thinking]
+
+Okay, so the user provided a list of 17 numbered blocks, all of which are filler text with no information. They want me to list 25 distinct things that on-device AI allows a phone to do that a cloud model cannot. Each item needs two full sentences of explanation, and I have to do this for each of the 25 items, not stopping early.
+
+First, I need to recall what on-device AI entails. On-device AI refers to AI models that run locally on a device, not on a cloud. The key here is that on-device AI doesn't require a cloud connection, so it can handle tasks like natural language processing, image recognition, and other tasks that require local processing.
+
+Now, I need to come up with 25 distinct things. Let me think of different areas where on-device AI can be applied. For example, natural language processing, image recognition, video processing, and maybe something like predictive analytics. Also, tasks like sentiment analysis, object detection, and real-time processing.
+
+Let me start with natural language processing. On-device AI can process text in real-time, which is a big part of natural language processing. For example, a voice assistant that can understand and respond to natural language queries without relying on
+
+[ Prompt: 154.0 t/s | Generation: 32.9 t/s ]
+
+
+Exiting...
+

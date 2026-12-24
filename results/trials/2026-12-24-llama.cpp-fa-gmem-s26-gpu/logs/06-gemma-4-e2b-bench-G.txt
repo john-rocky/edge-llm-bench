@@ -1,0 +1,222 @@
+$ cd /data/local/tmp/llmbench
+$ LD_LIBRARY_PATH=/data/local/tmp/llmbench/engines/b13642-snapdragon/lib ADSP_LIBRARY_PATH=/data/local/tmp/llmbench/engines/b13642-snapdragon/lib GGML_OPENCL_KERNEL_CACHE_DIR=/data/local/tmp/llmbench/engines/b13642-snapdragon/clcache GGML_OPENCL_KERNEL_CACHE_DEBUG=1 GGML_OPENCL_FA_GMEM=1 /data/local/tmp/llmbench/engines/b13642-snapdragon/bin/llama-bench -m /data/local/tmp/llmbench/models/unsloth_gemma-4-E2B-it-GGUF_gemma-4-E2B-it-Q4_K_M.gguf -t 4 -p 1024 -n 0 -r 3 -o json -ngl 99 --device GPUOpenCL && LD_LIBRARY_PATH=/data/local/tmp/llmbench/engines/b13642-snapdragon/lib ADSP_LIBRARY_PATH=/data/local/tmp/llmbench/engines/b13642-snapdragon/lib GGML_OPENCL_KERNEL_CACHE_DIR=/data/local/tmp/llmbench/engines/b13642-snapdragon/clcache GGML_OPENCL_KERNEL_CACHE_DEBUG=1 GGML_OPENCL_FA_GMEM=1 /data/local/tmp/llmbench/engines/b13642-snapdragon/bin/llama-bench -m /data/local/tmp/llmbench/models/unsloth_gemma-4-E2B-it-GGUF_gemma-4-E2B-it-Q4_K_M.gguf -t 4 -p 0 -n 256 -d 1024 -r 3 -o json -ngl 99 --device GPUOpenCL
+
+Failed to write while dumping service battery: Broken pipe
+TEMP 403
+CEIL 1798039052.253084 3628800 4742400
+CEIL 1798039052.758677 3628800 4742400
+CEIL 1798039053.266182 3628800 4742400
+CEIL 1798039053.773609 3628800 4742400
+CEIL 1798039054.279765 3628800 4742400
+CEIL 1798039054.786480 3628800 4742400
+CEIL 1798039055.293189 3628800 4742400
+CEIL 1798039055.799479 3628800 4742400
+CEIL 1798039056.305034 3628800 4742400
+CEIL 1798039056.811863 3628800 4742400
+CEIL 1798039057.319841 3628800 4742400
+CEIL 1798039057.826987 3628800 4742400
+CEIL 1798039058.333548 3628800 4742400
+CEIL 1798039058.839100 3628800 4742400
+CEIL 1798039059.346114 3628800 4742400
+CEIL 1798039059.854370 3628800 4742400
+CEIL 1798039060.360603 3628800 4742400
+CEIL 1798039060.866537 3628800 4742400
+CEIL 1798039061.373776 3628800 4742400
+CEIL 1798039061.879964 3628800 4742400
+CEIL 1798039062.385491 3628800 4742400
+CEIL 1798039062.892517 3628800 4396800
+CEIL 1798039063.398388 3628800 4396800
+CEIL 1798039063.904834 3628800 4396800
+CEIL 1798039064.412059 3628800 4396800
+CEIL 1798039064.918812 3513600 4070400
+CEIL 1798039065.426075 3513600 4070400
+CEIL 1798039065.932759 3513600 4070400
+CEIL 1798039066.441096 3513600 4070400
+CEIL 1798039066.952921 3513600 3974400
+CEIL 1798039067.462485 3513600 3974400
+CEIL 1798039067.975376 3513600 3974400
+CEIL 1798039068.487198 3513600 3974400
+CEIL 1798039068.999119 3398400 3763200
+CEIL 1798039069.512497 3398400 3763200
+CEIL 1798039070.023826 3398400 3763200
+CEIL 1798039070.535485 3398400 3763200
+CEIL 1798039071.048957 3187200 3398400
+CEIL 1798039071.558557 3187200 3398400
+CEIL 1798039072.067909 3187200 3398400
+CEIL 1798039072.576977 3187200 3398400
+CEIL 1798039073.083865 3187200 3398400
+CEIL 1798039073.590637 3187200 3398400
+CEIL 1798039074.104607 3187200 3398400
+CEIL 1798039074.613606 3187200 3398400
+CEIL 1798039075.121856 3187200 3129600
+CEIL 1798039075.631209 3187200 3129600
+CEIL 1798039076.145877 3187200 3129600
+CEIL 1798039076.656310 3187200 3129600
+CEIL 1798039077.164759 2899200 2880000
+CEIL 1798039077.673232 2899200 2880000
+CEIL 1798039078.183506 2899200 2880000
+CEIL 1798039078.696375 2899200 2880000
+CEIL 1798039079.211199 2899200 2880000
+CEIL 1798039079.725467 2899200 2880000
+CEIL 1798039080.234804 2899200 2880000
+CEIL 1798039080.745750 2899200 2880000
+CEIL 1798039081.258924 2745600 2668800
+CEIL 1798039081.769918 2745600 2668800
+CEIL 1798039082.276138 2745600 2668800
+CEIL 1798039082.785300 2745600 2668800
+CEIL 1798039083.295296 2496000 2438400
+CEIL 1798039083.805511 2496000 2438400
+CEIL 1798039084.313595 2496000 2438400
+CEIL 1798039084.824607 2496000 2438400
+CEIL 1798039085.335626 2496000 2438400
+CEIL 1798039085.847679 2496000 2438400
+CEIL 1798039086.358863 2496000 2438400
+CEIL 1798039086.871777 2496000 2438400
+CEIL 1798039087.385100 2496000 2438400
+CEIL 1798039087.897226 2496000 2438400
+CEIL 1798039088.407387 2496000 2438400
+CEIL 1798039088.921974 2496000 2438400
+CEIL 1798039089.435527 2496000 2438400
+CEIL 1798039089.946356 2496000 2438400
+CEIL 1798039090.456809 2496000 2438400
+CEIL 1798039090.964850 2496000 2438400
+CEIL 1798039091.473013 2227200 2227200
+CEIL 1798039091.988040 2227200 2227200
+CEIL 1798039092.499840 2227200 2227200
+EXIT 0
+===OUT===
+ggml_opencl: selected platform: 'QUALCOMM Snapdragon(TM)'
+
+ggml_opencl: device: 'QUALCOMM Adreno(TM) 840 (OpenCL 3.0 Adreno(TM) 840)'
+ggml_opencl: default device: 'QUALCOMM Adreno(TM) 840 (OpenCL 3.0 Adreno(TM) 840)'
+ggml-hex: Loading driver libcdsprpc.so
+ggml-hex: using CDSP domain: instance-id 0 id 1000 name 'nsp1000'
+ggml-hex: Hexagon backend (experimental) : allocating new registry : ndev 1
+ggml-hex: Hexagon Arch version v81, DMA64 enabled
+ggml-hex: device 0: HTP0 (phys=0, virt=0, domain=nsp1000:1000)
+load_backend: loaded RPC backend from /data/local/tmp/llmbench/libggml-rpc.so
+load_backend: loaded CPU backend from /data/local/tmp/llmbench/libggml-cpu-android_armv9.2_2.so
+ggml_opencl: kernel cache enabled at '/data/local/tmp/llmbench/engines/b13642-snapdragon/clcache' (GGML_OPENCL_KERNEL_CACHE_DIR=off to disable)
+ggml_opencl: fa_cache HIT ms=1 ok=1 tag=fa f32_f16 decode512 vec
+ggml_opencl: fa_cache HIT ms=1 ok=1 tag=kernel_flash_attn_gmem
+ggml_opencl: fa_cache HIT ms=0 ok=1 tag=kernel_flash_attn_gmem_decode
+ggml_opencl: fa_cache HIT ms=0 ok=1 tag=kernel_flash_attn_gmem_decode
+ggml_opencl: fa_cache HIT ms=1 ok=1 tag=kernel_flash_attn_gmem
+ggml_opencl: fa_cache HIT ms=0 ok=1 tag=kernel_flash_attn_gmem_decode
+ggml_opencl: fa_cache HIT ms=0 ok=1 tag=kernel_flash_attn_gmem_decode
+[
+  {
+    "build_commit": "b580dc116",
+    "build_number": 13642,
+    "cpu_info": "CPU, CPU",
+    "gpu_info": "QUALCOMM Adreno(TM) 840, Hexagon",
+    "backends": "OpenCL,HTP",
+    "model_filename": "/data/local/tmp/llmbench/models/unsloth_gemma-4-E2B-it-GGUF_gemma-4-E2B-it-Q4_K_M.gguf",
+    "model_type": "gemma4 E2B Q4_K - Medium",
+    "model_size": 3090917516,
+    "model_n_params": 4647450147,
+    "n_batch": 2048,
+    "n_ubatch": 512,
+    "n_threads": 4,
+    "cpu_mask": "0x0",
+    "cpu_strict": false,
+    "poll": 50,
+    "type_k": "f16",
+    "type_v": "f16",
+    "n_gpu_layers": 99,
+    "n_cpu_moe": 0,
+    "split_mode": "layer",
+    "main_gpu": 0,
+    "no_kv_offload": false,
+    "flash_attn": -1,
+    "devices": "GPUOpenCL",
+    "tensor_split": "0.00",
+    "tensor_buft_overrides": "none",
+    "load_mode": "auto",
+    "lazy_mode": "auto",
+    "embeddings": false,
+    "no_op_offload": 0,
+    "no_host": false,
+    "repack": true,
+    "fit_target": 0,
+    "fit_min_ctx": 0,
+    "n_prompt": 1024,
+    "n_gen": 0,
+    "n_depth": 0,
+    "test_time": "2026-12-23T15:17:36Z",
+    "avg_ns": 483514287,
+    "stddev_ns": 4532998,
+    "avg_ts": 2117.952496,
+    "stddev_ts": 19.951700,
+    "samples_ns": [ 486815624, 478346093, 485381146 ],
+    "samples_ts": [ 2103.47, 2140.71, 2109.68 ]
+  }
+]
+ggml_opencl: selected platform: 'QUALCOMM Snapdragon(TM)'
+
+ggml_opencl: device: 'QUALCOMM Adreno(TM) 840 (OpenCL 3.0 Adreno(TM) 840)'
+ggml_opencl: default device: 'QUALCOMM Adreno(TM) 840 (OpenCL 3.0 Adreno(TM) 840)'
+ggml-hex: Loading driver libcdsprpc.so
+ggml-hex: using CDSP domain: instance-id 0 id 1000 name 'nsp1000'
+ggml-hex: Hexagon backend (experimental) : allocating new registry : ndev 1
+ggml-hex: Hexagon Arch version v81, DMA64 enabled
+ggml-hex: device 0: HTP0 (phys=0, virt=0, domain=nsp1000:1000)
+load_backend: loaded RPC backend from /data/local/tmp/llmbench/libggml-rpc.so
+load_backend: loaded CPU backend from /data/local/tmp/llmbench/libggml-cpu-android_armv9.2_2.so
+ggml_opencl: kernel cache enabled at '/data/local/tmp/llmbench/engines/b13642-snapdragon/clcache' (GGML_OPENCL_KERNEL_CACHE_DIR=off to disable)
+ggml_opencl: fa_cache HIT ms=1 ok=1 tag=fa f32_f16 decode512 vec
+ggml_opencl: fa_cache HIT ms=0 ok=1 tag=kernel_flash_attn_gmem
+ggml_opencl: fa_cache HIT ms=0 ok=1 tag=kernel_flash_attn_gmem_decode
+ggml_opencl: fa_cache HIT ms=0 ok=1 tag=kernel_flash_attn_gmem_decode
+ggml_opencl: fa_cache HIT ms=0 ok=1 tag=kernel_flash_attn_gmem
+ggml_opencl: fa_cache HIT ms=0 ok=1 tag=kernel_flash_attn_gmem_decode
+ggml_opencl: fa_cache HIT ms=0 ok=1 tag=kernel_flash_attn_gmem_decode
+[
+  {
+    "build_commit": "b580dc116",
+    "build_number": 13642,
+    "cpu_info": "CPU, CPU",
+    "gpu_info": "QUALCOMM Adreno(TM) 840, Hexagon",
+    "backends": "OpenCL,HTP",
+    "model_filename": "/data/local/tmp/llmbench/models/unsloth_gemma-4-E2B-it-GGUF_gemma-4-E2B-it-Q4_K_M.gguf",
+    "model_type": "gemma4 E2B Q4_K - Medium",
+    "model_size": 3090917516,
+    "model_n_params": 4647450147,
+    "n_batch": 2048,
+    "n_ubatch": 512,
+    "n_threads": 4,
+    "cpu_mask": "0x0",
+    "cpu_strict": false,
+    "poll": 50,
+    "type_k": "f16",
+    "type_v": "f16",
+    "n_gpu_layers": 99,
+    "n_cpu_moe": 0,
+    "split_mode": "layer",
+    "main_gpu": 0,
+    "no_kv_offload": false,
+    "flash_attn": -1,
+    "devices": "GPUOpenCL",
+    "tensor_split": "0.00",
+    "tensor_buft_overrides": "none",
+    "load_mode": "auto",
+    "lazy_mode": "auto",
+    "embeddings": false,
+    "no_op_offload": 0,
+    "no_host": false,
+    "repack": true,
+    "fit_target": 0,
+    "fit_min_ctx": 0,
+    "n_prompt": 0,
+    "n_gen": 256,
+    "n_depth": 1024,
+    "test_time": "2026-12-23T15:17:42Z",
+    "avg_ns": 9914185256,
+    "stddev_ns": 3335185165,
+    "avg_ts": 26.159554,
+    "stddev_ts": 3.657955,
+    "samples_ns": [ 8549093278, 9887872340, 11305590152 ],
+    "samples_ts": [ 29.9447, 25.8903, 22.6437 ]
+  }
+]
+

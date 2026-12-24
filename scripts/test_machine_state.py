@@ -8,6 +8,7 @@ fairness-rules.md same-state-rule). Each case is a record as the Mac and iPhone 
 import pathlib
 import sys
 import unittest
+from unittest.mock import patch
 
 ROOT = pathlib.Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "scripts"))
@@ -18,8 +19,13 @@ import run_flags  # noqa: E402
 
 LONG = "long-context-1024-gen256"
 MODEL = {"id": "litert-community/Qwen3-1.7B", "primaryFile": "Qwen3-1.7B_dynamic_wi4b32_afp32.litertlm", "quantization": "INT4"}
-MARK = "⚠ other programs ran beside a launch ({} cores); never called the slower one"
-LEADS = "⚠ other programs ran beside a launch ({} cores); called the slower one only where the other leads by more than {} %"     # a Mac's GPU or NPU, up to 4 cores
+MARK = "⚠ other programs ran beside a launch ({} cores, seen just before it); never called the slower one"
+LEADS = "⚠ other programs ran beside a launch ({} cores, seen just before it); called the slower one only where the other leads by more than {} %"     # a Mac's GPU or NPU, up to 4 cores
+
+
+def on_cpu(cores, line):
+    """The mark of a row on a Mac's CPU: a line of board.BESIDE_MAC_CPU."""
+    return f"⚠ other programs ran beside a launch ({cores} cores, seen just before it); {board.BESIDE_MAC_CPU[line][3]}"
 
 
 def launch(plat, runtime, rate, minute=0, device=None, conditions=None, **metrics):
@@ -66,6 +72,7 @@ class LowPowerMode(unittest.TestCase):
 class HeatAtTheStart(unittest.TestCase):
     """phone_hot_start: the number stays and the order goes, on the GPU (render_leaderboard._blocked) as on the CPU (_phone_cpu_unlike)."""
 
+    @patch.object(board, "_conditions", lambda path: {})      # a lead past any such difference: test_same_state.py
     def test_an_iphone_that_did_not_start_nominal_has_no_order(self):
         cool, other = number("ios", launch("ios", "mlx-swift", 160)), number("ios", launch("ios", "llama.cpp", 100))
         self.assertEqual(board.order("ios", LONG, cool, other), (0, board.SAME_BITS))
@@ -99,6 +106,7 @@ class BatteryAtTheStart(unittest.TestCase):
     def on(self, arm, rate, level, fell=0.0, **device):
         return number("ios", launch("ios", arm, rate, device={"batteryLevel": level, "batteryState": "unplugged", **device}, batteryDeltaPercent=fell))
 
+    @patch.object(board, "_conditions", lambda path: {})      # a lead past any such difference: test_same_state.py
     def test_a_run_that_started_low_has_no_order(self):
         for arm, other in (("litert-lm", "llama.cpp"), ("litert-lm-cpu", "llama.cpp-cpu")):
             low, full = self.on(arm, 130, 0.06), self.on(other, 60, 1.0)
@@ -157,7 +165,8 @@ class OtherPrograms(unittest.TestCase):
     held_back's (test_same_state.py); here is what a Mac record says and what stands at the number."""
 
     def test_from_half_a_core_on_a_cpu_row_and_one_core_on_the_others(self):
-        for arm, busy, mark in (("litert-lm-cpu", ["a:49%"], ""), ("litert-lm-cpu", ["a:50%"], MARK.format("0.5")), ("executorch-xnnpack", ["a:25%", "b:25%"], MARK.format("0.5")),
+        for arm, busy, mark in (("litert-lm-cpu", ["a:49%"], ""), ("litert-lm-cpu", ["a:50%"], on_cpu("0.5", 0)), ("executorch-xnnpack", ["a:25%", "b:25%"], on_cpu("0.5", 0)),
+                                ("llama.cpp-cpu", ["a:130%"], on_cpu("1.3", 1)), ("llama.cpp-cpu", ["a:130%", "b:90%"], on_cpu("2.2", 2)),
                                 ("litert-lm", ["a:99%"], ""), ("litert-lm", ["a:60%", "b:40%"], LEADS.format("1.0", 10)), ("core-ai-ane", ["a:99%"], ""),
                                 ("mlx-swift", ["a:200%"], LEADS.format("2.0", 16)), ("core-ai-ane", ["Final Cut Pro:920%"], MARK.format("9.2")), ("mlx-swift", [], "")):
             with self.subTest(arm=arm, busy=busy):

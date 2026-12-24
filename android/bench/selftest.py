@@ -50,7 +50,11 @@ import sys
 import tempfile
 import time
 
+os.environ["BENCH_CPU_MASK"] = "f0"  # the stand-in phone is in no schedule, so it would get none
+
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+# the form before the same-state-rule, which BENCH_TWO_PASS=0 still runs; test_two_pass.py checks the default
+os.environ["BENCH_TWO_PASS"] = "0"
 
 FAKE_ADB = '''#!/usr/bin/env python3
 import hashlib, json, os, re, shutil, sys
@@ -210,7 +214,11 @@ def et_engine(cmd):
         open(mp(err), "w").write("E 00:00:00.000001 executorch:fake] missing " + " ".join(missing) + "\\n")
         return 1
     sys.stdout.write(open(launch["stdout"]).read())
-    open(mp(err), "w").write(open(launch["stderr"]).read())
+    log = open(launch["stderr"]).read()
+    asked = re.search(r" --cpu_threads=(\\d+)", cmd)  # a runner logs the count it was given
+    if asked:
+        log = re.sub(r"(threadpool (?:with num threads =|to)) \\d+", lambda m: m.group(1) + " " + asked.group(1), log)
+    open(mp(err), "w").write(log)
     return 0
 
 
@@ -350,7 +358,7 @@ def engine(cmd):
         print("    Decode Turn 1: Processed 128 tokens in 1.2s duration.")
         print("      Decode Speed: %%s tokens/sec." %% d)
         print("INFO: [accelerator_registry.cc:43] DestroyAccelerator: ptr=0xb400007b8f206890, name=NpuAccelerator")
-    elif "/ortgenai/ortgenai_run " in cmd:
+    elif "/ortgenai-0.17.0-p2/ortgenai_run " in cmd:
         # android/ortgenai/ortgenai_run.cpp's output contract; threads= stands for a key the
         # parser does not know (kept whole in conditions.engineReport)
         budget = int(re.search(r" -g (\\d+)", cmd).group(1))
@@ -361,10 +369,10 @@ def engine(cmd):
               "seq_tokens=%%d last_token=40 load_ms=1400.000 generator_ms=100.000 chat_template=model "
               "ort_version=1.30.0 threads=default"
               %% (prompt, budget, d, re.search(r" -ml (\\d+)", cmd).group(1), prompt + budget))
-        print("ORTGENAI_LIBS " + " ".join(DEV + "/ortgenai/" + n for n in
+        print("ORTGENAI_LIBS " + " ".join(DEV + "/ortgenai-0.17.0-p2/" + n for n in
                                           ("libmat.so", "libonnxruntime-genai.so", "libonnxruntime.so")))
         print("[OUTPUT BEGIN]" + ON_TASK + "[OUTPUT END]")
-    elif "/ortgenai/model_benchmark " in cmd:
+    elif "/ortgenai-0.17.0-p2/model_benchmark " in cmd:
         # upstream benchmark/c v0.17.0's report of one measured iteration (-r 1 -w 0): the
         # prefill block holds one AppendTokenSequences call of -l ids, sampling one pick, and
         # generation -g - 1 forward steps; a -g of 300 stands for a generator that stopped
@@ -503,6 +511,8 @@ def shell(cmd):
         print({"ro.product.model": "FakePhone",
                "ro.build.version.release": "16",
                "ro.build.version.security_patch": "2026-08-05",
+               "ro.build.id": "FAKE1.260805.001",
+               "ro.build.version.incremental": "4711",
                "ro.soc.model": "FakeSoC",
                "ro.product.device": "fake"}.get(cmd.split()[1], ""))
         return 0
@@ -872,30 +882,33 @@ NPU_REGISTERED = [
 # added on purpose: provenance.modelShaSource at the end (2026-10-15, push_verified),
 # conditions.thinking after conditions.chatMode (2026-10-19, thinking per model family),
 # conditions.cpuSetupForm and engineCommand after conditions.cpuAffinity in every record (2026-12-23, the threads), and
+# conditions.engineParts after conditions.exitCode (2026-12-23, the files its CPU part came from), and
 # the pair witnesses model.bytes and metrics.firstEver (device.serialSha256, present only
-# under --serial, is left out by key_layout).
+# under --serial, is left out by key_layout), and the battery's temperature and the wait for the
+# clock ceilings after conditions.thermalRawStatusFinal (2026-12-23).
 CPU_LLAMA_KEYS = {
     "legacy": "schemaVersion id runtime engineVersion engineArtifact model.id model.quantization "
               "model.file model.sha256 model.bytes task timestamp device.modelIdentifier device.systemName "
-              "device.systemVersion device.securityPatch device.soc device.product device.batteryLevel "
+              "device.systemVersion device.securityPatch device.systemBuild device.soc device.product device.batteryLevel "
               "device.batteryState conditions.sampler conditions.cpuAffinity conditions.cpuSetupForm conditions.engineCommand conditions.cpusAllowedList "
               "conditions.cpuMaxFreqMHz conditions.contextTokens conditions.chatMode conditions.thinking "
-              "conditions.thermalRawStatus conditions.thermalRawStatusFinal conditions.screen "
-              "conditions.screenSource conditions.stayOnWhilePluggedIn conditions.elapsedSeconds "
-              "conditions.exitCode metrics.promptTokensPerSecond metrics.decodeTokensPerSecond "
+              "conditions.thermalRawStatus conditions.thermalRawStatusFinal "
+              "conditions.batteryTemperatureInitialC conditions.batteryTemperatureFinalC conditions.clockWait "
+              "conditions.screen conditions.screenSource conditions.stayOnWhilePluggedIn conditions.elapsedSeconds "
+              "conditions.exitCode conditions.engineParts metrics.promptTokensPerSecond metrics.decodeTokensPerSecond "
               "metrics.coldRun metrics.harnessStamp metrics.initialThermalState metrics.finalThermalState "
               "metrics.memoryMedianResidentMB metrics.memoryPeakResidentMB metrics.firstEver provenance.rawLog "
               "provenance.harness provenance.rssBasis provenance.modelShaSource".split(),
     "round": "schemaVersion id runtime engineVersion engineArtifact model.id model.quantization "
              "model.file model.sha256 model.bytes task timestamp device.modelIdentifier device.systemName "
-             "device.systemVersion device.securityPatch device.soc device.product device.batteryLevel "
+             "device.systemVersion device.securityPatch device.systemBuild device.soc device.product device.batteryLevel "
              "device.batteryState conditions.sampler conditions.cpuAffinity conditions.cpuSetupForm conditions.engineCommand conditions.cpusAllowedList "
              "conditions.cpuMaxFreqMHz conditions.contextTokens conditions.chatMode conditions.thinking "
-             "conditions.thermalRawStatus conditions.thermalRawStatusFinal conditions.screen "
-             "conditions.screenSource conditions.elapsedSeconds conditions.exitCode conditions.roundIndex "
-             "conditions.launchIndex conditions.launchID conditions.elapsedScope "
-             "conditions.stateAndMemoryScope conditions.batteryTemperatureInitialC "
-             "conditions.batteryTemperatureFinalC conditions.batteryLevelFinal conditions.thermalGateTimedOut "
+             "conditions.thermalRawStatus conditions.thermalRawStatusFinal "
+             "conditions.batteryTemperatureInitialC conditions.batteryTemperatureFinalC conditions.clockWait "
+             "conditions.screen conditions.screenSource conditions.elapsedSeconds conditions.exitCode conditions.engineParts "
+             "conditions.roundIndex conditions.launchIndex conditions.launchID conditions.elapsedScope "
+             "conditions.stateAndMemoryScope conditions.batteryLevelFinal conditions.thermalGateTimedOut "
              "conditions.thermalGateTimeoutNonNominal conditions.initialThermalNonNominal "
              "conditions.outputTokenBudget conditions.invalidDecodeCount "
              "conditions.protocolFlags conditions.iterationIndex conditions.regime "
@@ -1114,12 +1127,12 @@ def check_pair_witness_helpers():
        f"regime warm on a cpu side build with YNNPACK: the build's command, the flag last (got {side!r})")
     refused = []
     for runtime, backend, row in (("litert-lm", "npu", task), ("llama.cpp", "gpu", task),
-                                  ("litert-lm", "gpu", "short-chat"), ("onnxruntime-genai", "cpu", task)):
+                                  ("litert-lm", "gpu", "short-chat"), ("executorch", "xnnpack", task)):
         try:
             run_cell.engine_command(runtime, backend, "/m", row, "/p", 128, None, None, engine_dir="/e", regime="warm")
         except SystemExit as error:
             refused.append("--regime warm is a litert-lm native-benchmark" in str(error))
-    ok(refused == [True] * 4, f"regime warm refused off a litert-lm cpu / gpu native-benchmark row (got {refused})")
+    ok(refused == [True] * 4, f"regime warm refused off a litert-lm cpu / gpu or an onnxruntime-genai native-benchmark row (got {refused})")
     stems = [run_cell.capture_stem("litert-lm", "gpu", "m/l", task, regime=regime) for regime in ("cold", "warm")]
     ok(stems == ["litert-lm-gpu_m_l_" + task, "litert-lm-gpu_m_l_" + task + "__warm"],
        f"capture stem: cold unchanged, warm apart from it (got {stems})")
@@ -1216,6 +1229,8 @@ def main():
     print("--- campaign A (clean capture, firstEver detection)")
     rc, out_text_a = run_campaign_out(env, cells_a)
     ok(rc == 0, f"campaign A exits 0 (got {rc})")
+    builds = {r["device"].get("systemBuild") for _, r in records(os.path.join(raw_root, "selftest-a", "app-path-android"), "")}
+    ok(builds == {"FAKE1.260805.001/4711"}, f"every record names the build of the phone's system ({builds})")
     ok("gate plan: re-run 0 of 1 payload cells (" in out_text_a and "gate ahead: " not in out_text_a,
        "the gate plan line names no re-run for a clean payload, and no gate ahead line comes before it "
        "(the dashboard job's release estimate reads both)")
@@ -1250,6 +1265,8 @@ def main():
         and r["metrics"]["memoryPeakResidentMB"] >= r["metrics"]["memoryMedianResidentMB"]
         and "VmHWM" in r["provenance"].get("rssBasis", "") for _, r in lit + lla),
        "memoryPeakResidentMB = largest VmHWM read / 1024 >= the VmRSS median, rssBasis recorded")
+    ok(["depends on the GPU (methodology/android.md" in r["provenance"]["rssBasis"] for _, r in lit + lla] == [True] * 2 + [False] * 2,
+       "LiteRT-LM on a phone's GPU: rssBasis says that the GPU's buffers may be missing; llama.cpp on the CPU does not")
     ok(len(lit + lla) == 4 and all(
         r["conditions"].get("screen") == "on-usb" and r["conditions"].get("screenSource") == "measured"
         and r["conditions"].get("stayOnWhilePluggedIn") == "0" for _, r in lit + lla),
@@ -1283,7 +1300,7 @@ def main():
     c6 = records(os.path.join(raw_root, "selftest-c6", "app-path-android"), "litert-lm-gpu_")
     cand_dev = "litert-community_Qwen3-0.6B_dynamic_wi4b32_afp32_r0805meta018_" + os.path.basename(cand)
     got_c6 = [(r["model"]["id"], r["model"]["quantization"], r["model"]["file"], r["model"]["sha256"]) for _, r in c6]
-    ok(got_c6 == [(cand_id, "INT4 (dynamic, block-32 weights, FP32 act; 2026-08-05 graph, 0.18.0 metadata, not on the Hub)",
+    ok(got_c6 == [(cand_id, "INT4 (dynamic, block-32 weights, activations FP32, FP16 on a GPU; 2026-08-05 graph, 0.18.0 metadata, not on the Hub)",
                    cand_dev, hashlib.sha256(open(cand, "rb").read()).hexdigest())]
        and os.path.exists(os.path.join(dev, "models", cand_dev)),
        f"candidate: one record with its id, its label, the pushed copy's name and sha256 (got {got_c6})")
@@ -1779,7 +1796,8 @@ def main():
     registry = json.load(open(ids_x))
     cells_x = os.path.join(tmp, "x.cells")
     with open(cells_x, "w") as fh:
-        fh.write(f"android llama.cpp fake/gguf short-chat runs=1 file={gguf_model}\n"
+        # ubatch=512, llama.cpp's own value: the plain file on every phone, whatever android/phone-settings.json says of it
+        fh.write(f"android llama.cpp fake/gguf short-chat runs=1 ubatch=512 file={gguf_model}\n"
                  f"android litert-lm fake/model short-chat runs=1 backend=gpu file={litert_model} "
                  "exclude-on=pixel8a:selftest-does-not-fit\n"
                  f"android litert-lm fake/model short-chat runs=1 backend=cpu file={litert_model} "
@@ -1978,7 +1996,7 @@ def main():
     # parsed with its unknown key kept, the witness over ortgenai_run and the three libraries
     # (the fake files hold the pinned sha256sums), the 1K text check, the socket kinds.
     ort_pin = json.load(open(os.path.join(ROOT, "android", "engine-pins.json")))["onnxruntime-genai"]["0.17.0"]
-    ort_dir = os.path.join(dev, "ortgenai")
+    ort_dir = os.path.join(dev, "ortgenai-0.17.0-p2")
     os.makedirs(ort_dir)
     for name, digest in [("ortgenai_run", ort_pin["ortgenai_run_sha256"])] + list(ort_pin["so_files"].items()):
         with open(os.path.join(ort_dir, name), "w") as fh:
@@ -2029,13 +2047,13 @@ def main():
                and r["metrics"]["firstTokenLatencyMS"] == 50.25 and r["metrics"]["stopReason"] == "length"
                and r["metrics"]["coldRun"] is True and r["metrics"].get("firstEver") is False for r in short),
        "ORT metrics: decode_tps, prompt tokens / prefill_ms, ttft_ms, budget -> length, cold, no firstEver")
-    env_ort_cmd = ("LD_LIBRARY_PATH=/data/local/tmp/llmbench/ortgenai ORT_LIB_PATH=/data/local/tmp/llmbench/ortgenai/"
+    env_ort_cmd = ("LD_LIBRARY_PATH=/data/local/tmp/llmbench/ortgenai-0.17.0-p2 ORT_LIB_PATH=/data/local/tmp/llmbench/ortgenai-0.17.0-p2/"
                    "libonnxruntime.so ORT_DISABLE_TELEMETRY=1")
     cmds_ort = [ln for ln in (open(os.path.join(state, "engine_cmds")).read().splitlines()
                               if os.path.exists(os.path.join(state, "engine_cmds")) else [])
-                if "/ortgenai/ortgenai_run " in ln]
+                if "/ortgenai-0.17.0-p2/ortgenai_run " in ln]
     ok(len(cmds_ort) == 3 and all(ln.startswith(f"cd /data/local/tmp/llmbench && {env_ort_cmd} taskset f0 "
-                                                "/data/local/tmp/llmbench/ortgenai/ortgenai_run -i ") for ln in cmds_ort),
+                                                "/data/local/tmp/llmbench/ortgenai-0.17.0-p2/ortgenai_run -i ") for ln in cmds_ort),
        f"ORT launch: launch_env's library path and telemetry switch, then the tool by absolute path: {cmds_ort[:1]}")
     ok(len(ort_recs) == 3 and all(
         r["conditions"]["contextTokens"] == 2048 and r["conditions"]["sampler"] == "greedy"
@@ -2046,7 +2064,7 @@ def main():
         and r["conditions"]["engineReport"].get("max_length") == 2048
         and len(r["conditions"]["engineLibraries"]) == 3
         and r["conditions"].get("engineSockets") == {"unix": 1, "inet": 0}
-        and r["conditions"]["engineCommand"].startswith("/data/local/tmp/llmbench/ortgenai/ortgenai_run -i ")
+        and r["conditions"]["engineCommand"].startswith("/data/local/tmp/llmbench/ortgenai-0.17.0-p2/ortgenai_run -i ")
         and " -ml 2048" in r["conditions"]["engineCommand"] for _, r in ort_recs),
        "ORT conditions: context 2048, greedy, telemetry off, chat mode, threads, metric definitions, the whole "
        "engine report (unknown key kept), mapped libraries, socket kinds, the engine command")
@@ -2082,7 +2100,7 @@ def main():
     ok(rc == 0 and len(bare) == 1 and not os.path.exists(ort_dev)
        and len([x for x in open(push_log).read().splitlines() if "/models/fake_ortgenai_" in x]) == len(sizes),
        "bare run_cell: one record, the folder pushed and removed at exit")
-    ok(len(bare) == 1 and bare[0][1]["engineVersion"] == ("unknown (on-device 0.17.0 ortgenai/ortgenai_run with lib "
+    ok(len(bare) == 1 and bare[0][1]["engineVersion"] == ("unknown (on-device 0.17.0 ortgenai-0.17.0-p2/ortgenai_run with lib "
                                                          "libonnxruntime.so unmatched in android/engine-pins.json)"),
        f"a libonnxruntime.so that is not the pin's stamps 'unknown' (got {bare[0][1]['engineVersion'] if bare else None})")
     with open(os.path.join(ort_dir, "libonnxruntime.so"), "w") as fh:
@@ -2113,7 +2131,7 @@ def main():
             nb.get("decodeForwardSteps"), nb.get("generatedTokens"), nb.get("countsMatch")) == (1, 1024, 1, 255, 256, True)
        and "protocolFlags" not in nat[0][1]["conditions"]
        and nat[0][1]["conditions"]["engineCommand"].endswith(
-           "/data/local/tmp/llmbench/ortgenai/model_benchmark -i /data/local/tmp/llmbench/models/"
+           "/data/local/tmp/llmbench/ortgenai-0.17.0-p2/model_benchmark -i /data/local/tmp/llmbench/models/"
            "fake_ortgenai_cpu-int4-kld-block-128 -e cpu -l 1024 --use_random_tokens -g 256 -r 1 -w 0 -ml 2048")
        and "unreadable" in nat[0][1]["conditions"]["searchConfig"]
        and not any("/prompts/" in x for x in open(push_log).read().splitlines()),
@@ -2539,7 +2557,7 @@ def main():
     # campaign's anchor): nothing of the side-build wiring reaches a row without backend=.
     # Campaign A's two are payload launches, which say their place in the round and the rest before them; N's is an anchor and says none.
     layouts, legacy = [key_layout(r) for _, r in lla + cpu_n], CPU_LLAMA_KEYS["legacy"]
-    at = legacy.index("conditions.exitCode") + 1
+    at = legacy.index("conditions.engineParts") + 1
     wanted = [legacy[:at] + ["conditions.roundPlace", "conditions.restBeforeLaunch"] + legacy[at:]] * 2 + [legacy]
     ok(layouts == wanted,
        f"CPU llama.cpp legacy records: the key layout of 3d5655c "
@@ -2597,11 +2615,12 @@ def main():
     plan = [json.loads(line) for line in p.stdout.splitlines() if line.startswith("{")]
     ok(p.returncode == 0 and [kwargs in d.get("command", "") for d in plan] == [True, False, True],
        f"thinking: --dry-run plans the flag per family: {[d.get('command', '')[-70:] for d in plan]}")
-    family = getattr(run_cell, "llama_thinking_off", lambda model: None)
+    family = getattr(run_cell, "thinking", lambda model: "?")
     ok([family(m) for m in ("unsloth/Gemma-4-E4B-it-GGUF", "unsloth/Qwen3-1.7B-GGUF",
-                            "google/gemma-3-1b-it-qat-q4_0-gguf", g4_dev)] == [True, False, False, True],
+                            "google/gemma-3-1b-it-qat-q4_0-gguf", g4_dev, "openbmb/MiniCPM5-2B-GGUF",
+                            "unsloth/Qwen3.5-9B-GGUF", "ggml-org/Qwen3.5-0.8B-GGUF")] == [False, None, None, False, True, True, False],
        "thinking: the family check reads 'gemma-4' in any case, in a model id or a device path; "
-       "not Gemma 3, not Qwen3")
+       "not Gemma 3, not Qwen3; MiniCPM5 and Qwen3.5 9B are told to think, as they do by themselves")
 
     # --- LiteRT-LM on the NPU (2026-10-08): a LiteRT-LM runtime build with the Qualcomm
     # dispatch and QNN libraries, flat in DEV/engines/<tag> (the skel in dsp/), an own AOT
@@ -2853,6 +2872,14 @@ def main():
        and litert_reply("no conversation started") == "",
        "litert_reply on the build's own consoles (no BenchmarkInfo, QNN lines, a thought channel; the "
        "HW-cache-update garbage fails the screen)")
+
+    # what a GGUF file adds to temperature 0 stands in the record
+    said = [run_cell.engine_command("llama.cpp", backend, f"/m/{name}", "short-chat", "/p", 128, None, None,
+                                    engine_dir=folder)[2]
+            for name in ("LiquidAI_LFM3-1.7B-GGUF_LFM3-1.7B-Q4_K_M.gguf", "unsloth_Qwen3-0.6B-GGUF_Qwen3-0.6B-Q4_K_M.gguf")
+            for backend, folder in ((None, None), (None, "/e/b"), ("gpu", "/e/b13368-snapdragon"))]
+    ok(said == ["greedy, repeat penalty 1.1 from the model file"] * 3 + ["greedy"] * 3,
+       f"llama.cpp's sampler: LFM3 1.7B's file adds a repeat penalty, Qwen3's adds nothing (got {said})")
 
     # LiteRT-LM v0.18.0's consoles (android/bench/testdata/litert-lm): advanced_main prints
     # BenchmarkInfo on a glog line, echoes the reply on another and ends with an Aggregated
@@ -3315,7 +3342,7 @@ def main():
         ok(round(rs["metrics"]["decodeTokensPerSecond"], 2) == 124.51 and rs["metrics"]["promptTokenCount"] == 19
            and rs["metrics"]["firstTokenLatencyMS"] == 57 and round(rl["metrics"]["decodeTokensPerSecond"], 2) == 31.17
            and rl["metrics"]["promptTokenCount"] == 1338 and rs["metrics"]["coldRun"] is True
-           and rs["metrics"]["harnessStamp"] == "2026-08-android-cli-v1+executorch-runner-stats",
+           and rs["metrics"]["harnessStamp"] == "2026-08-android-cli-v1+executorch-runner-stats+threads-4",
            f"metrics recomputed from the replayed stats lines (got {rs['metrics']} / {rl['metrics']})")
         ok(rs["metrics"]["memoryPeakResidentMB"] == 1031.214844 == rs["metrics"]["memoryPeakEngineReportedMB"]
            and "RSS after finishing text generation" in rs["provenance"]["rssBasis"],
@@ -3323,10 +3350,11 @@ def main():
            f"(fake 625 MiB < 1031.2) (got {rs['metrics'].get('memoryPeakResidentMB')})")
         ok(all(r["conditions"].get("contextTokens") == r["conditions"].get("contextBudget") == 2048
                and r["conditions"]["contextSource"] == "runner log (Metadata: get_max_context_len)"
-               and r["conditions"]["cpuThreads"] == 8 and r["conditions"]["sampler"] == parsers.EXECUTORCH_SAMPLER
+               and r["conditions"]["cpuThreads"] == 4 and r["conditions"]["sampler"] == parsers.EXECUTORCH_SAMPLER
+               and r["conditions"]["cpuThreadsPolicy"] == "asked for: --cpu_threads=4"
                and r["conditions"]["warm"] is False and r["conditions"]["executorchRunner"] == "llama_main"
                for r in (rs, rl)),
-           "conditions: the allocation the runner logged (2048), its thread pool (8), greedy, cold")
+           "conditions: the allocation the runner logged (2048), its thread pool (the 4 it was asked for), greedy, cold")
         ok(all(r["conditions"]["textCheck"]["status"] == "PASS" and not r["conditions"].get("protocolFlags")
                and r["outputSample"].startswith("<think>") for r in (rs, rl))
            and open(os.path.join(out_et, rs["provenance"]["decodedText"])).read() == short["text"],
@@ -3341,7 +3369,8 @@ def main():
            and "RSS after" not in log.split("===ENGINE_STDERR===")[0],
            "the stored log keeps the runner's stderr after ===ENGINE_STDERR===, apart from its stdout")
         ok(rl["conditions"]["engineCommand"].startswith(f"sh -c 'exec ./{et_runner_dir}/llama_main --model_path=")
-           and "--temperature=0 --max_new_tokens=256 2>/data/local/tmp/llmbench/run_err.txt'" in rl["conditions"]["engineCommand"],
+           and "--temperature=0 --max_new_tokens=256 --cpu_threads=4 2>/data/local/tmp/llmbench/run_err.txt'"
+           in rl["conditions"]["engineCommand"],
            f"the 1K launch's command: the runner through sh -c, its stderr to its own file "
            f"(got {rl['conditions']['engineCommand'][:120]!r})")
     model_dev = os.path.join(dev, "models", f"own-export_{stem}_{stem}")
@@ -3400,9 +3429,12 @@ def main():
     for runner in ("llama_main", "gemma4_e2e_runner"):
         with open(os.path.join(dev, et_runner_dir, runner), "w") as fh:
             fh.write("sha256=" + pinned[f"{runner}_sha256"])
+    # the Mac's log has no thread line; the phone build of the runner prints it first (e2e_runner.cpp)
+    g4_err = os.path.join(tmp, "g4.stderr.txt")
+    with open(os.path.join(fx, "mac-gemma-4-E2B-it-short-chat.stderr.txt")) as src, open(g4_err, "w") as fh:
+        fh.write("I 00:00:00.000200 executorch:e2e_runner.cpp:62] Setting threadpool to 6 threads\n" + src.read())
     json.dump([{"stdout": os.path.join(fx, "s26-short-chat.stdout.txt"), "stderr": os.path.join(fx, "s26-short-chat.stderr.txt")},
-               {"stdout": os.path.join(fx, "mac-gemma-4-E2B-it-short-chat.stdout.txt"),
-                "stderr": os.path.join(fx, "mac-gemma-4-E2B-it-short-chat.stderr.txt")}],
+               {"stdout": os.path.join(fx, "mac-gemma-4-E2B-it-short-chat.stdout.txt"), "stderr": g4_err}],
               open(os.path.join(state, "et_launches.json"), "w"))
 
     def sitting_cell(cell_stem, cell_alias, out):
@@ -3890,6 +3922,29 @@ def main():
        and on_cpu.returncode == 2 and "--beside <tag> runs a side build of that release" in on_cpu.stderr,
        f"beside: a GPU build of another release does not launch, and a CPU row takes no GPU build (rc {wrong.returncode}, "
        f"{(wrong.stdout + wrong.stderr).strip()[-160:]!r}; rc {on_cpu.returncode}, {on_cpu.stderr.strip()[-160:]!r})")
+    # llama.cpp's GPU line: the release's Snapdragon build runs beside the one the line names; its records say the release and the build
+    new_side, gp_pins = "b99999-snapdragon", json.load(open(os.path.join(ROOT, "android", "engine-pins.json")))
+    gp_sha = {}
+    for path in ("bin/llama-cli", "bin/llama-bench", *(f"lib/{lib}" for lib in pin["so_files"])):
+        gp_sha[path] = hashlib.sha256(f"{new_side} {path}".encode()).hexdigest()
+        os.makedirs(os.path.dirname(os.path.join(dev, "engines", new_side, path)), exist_ok=True)
+        with open(os.path.join(dev, "engines", new_side, path), "w") as fh:
+            fh.write("sha256=" + gp_sha[path])
+    gp_pins["llama.cpp"][new_side] = {"engine_version": new_side, "llama_bench_sha256": gp_sha["bin/llama-bench"],
+                                      "llama_cli_sha256": gp_sha["bin/llama-cli"], "script_settings": pin["script_settings"],
+                                      "so_files": {lib: gp_sha[f"lib/{lib}"] for lib in pin["so_files"]}}
+    gp_path, cells_gp = os.path.join(tmp, "engine-pins.gpu-beside.json"), os.path.join(tmp, "gpu-beside.cells")
+    json.dump(gp_pins, open(gp_path, "w"))
+    gp_row = f"android llama.cpp fake/gguf short-chat runs=1 backend=gpu engine-build=b11469-snapdragon file={gguf_model}"
+    with open(cells_gp, "w") as fh:
+        fh.write(gp_row + "\n" + gp_row.replace("b11469-snapdragon", new_side) + " beside=b99999\n")
+    errors, _ = validate_cells.validate_file(cells_gp)
+    schedule([88.5, 88.8])
+    rc = run_campaign(dict(env, CAMPAIGN="selftest-gpu-beside", BENCH_RAW_ROOT=side_raw, BENCH_TEST_PINS=gp_path), cells_gp)
+    got = sorted((r["engineVersion"], r["conditions"].get("engineBuild"), "__besideb99999_" in os.path.basename(p))
+                 for p, r in records(os.path.join(side_raw, "selftest-gpu-beside", "app-path-android"), "llama.cpp-gpu_"))
+    ok(not errors and rc == 0 and got == [("b11469-snapdragon", "b11469-snapdragon", False), ("b99999", new_side, True)],
+       f"beside: a llama.cpp GPU line's release runs by its Snapdragon build, in a capture of its own (rc {rc}, got {got}, {errors})")
     # the marker counts only while the program cache is there: a later sitting reads warm (marker
     # and cache), and a removed side dir (the marker left behind) reads firstEver again
     with open(cells_s, "w") as fh:

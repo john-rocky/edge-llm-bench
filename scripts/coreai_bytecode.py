@@ -75,8 +75,8 @@ class Block:
 
 
 # AICode v2 scalar type ID (a dialect bytecode ID, not a builtin MLIR one): bits per element. Float32, Float16, Int32, Int8, Int4,
-# UInt64, UInt32.
-DTYPES = {6: 32, 7: 16, 18: 32, 20: 8, 21: 4, 23: 64, 24: 32}
+# UInt64, UInt32; UInt16, UInt8, UInt4 and UInt6 in assets with lookup tables.
+DTYPES = {6: 32, 7: 16, 18: 32, 20: 8, 21: 4, 23: 64, 24: 32, 19: 16, 26: 8, 27: 4, 36: 6}
 Constant = namedtuple("Constant", "key shape dtype bytes")
 HANDLE = 31  # AICode type ID of a handle: a tensor that stays between two calls of a graph, such as a cache
 # constants: {value: Constant}; nested: those of the ops' own bodies; states: the shapes of the graph's handles, an open dimension below 0

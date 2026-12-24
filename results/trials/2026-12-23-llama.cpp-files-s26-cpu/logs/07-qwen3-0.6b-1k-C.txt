@@ -1,0 +1,72 @@
+$ cd /data/local/tmp/llmbench
+$ cd /data/local/tmp/llmbench/engines/b13368-snapdragon/lib && LD_LIBRARY_PATH=/data/local/tmp/llmbench/engines/b13368-snapdragon/lib ADSP_LIBRARY_PATH=/data/local/tmp/llmbench/engines/b13368-snapdragon/lib /data/local/tmp/llmbench/engines/b13368-snapdragon/bin/llama-cli -m /data/local/tmp/llmbench/models/unsloth_Qwen3-0.6B-GGUF_Qwen3-0.6B-Q4_K_M.gguf -t 4 -c 2048 -f /data/local/tmp/llmbench/prompts/long-context-1024-gen256.txt -n 256 --temp 0 --top-p 1 -st -ngl 0 --device none
+
+TEMP 311
+CEIL 1798026720.320938 3628800 4742400
+CEIL 1798026720.827160 3628800 4742400
+CEIL 1798026721.332608 3628800 4262400
+CEIL 1798026721.837171 3628800 3974400
+CEIL 1798026722.342001 3628800 3974400
+CEIL 1798026722.846240 3628800 3974400
+CEIL 1798026723.350612 3628800 3859200
+CEIL 1798026723.854681 3513600 4070400
+CEIL 1798026724.358948 3513600 3859200
+CEIL 1798026724.863640 3513600 3859200
+CEIL 1798026725.368861 3513600 4070400
+CEIL 1798026725.875198 3187200 3398400
+CEIL 1798026726.380982 3187200 3398400
+CEIL 1798026726.887566 3187200 3398400
+CEIL 1798026727.393965 3187200 3398400
+CEIL 1798026727.899859 2745600 2668800
+CEIL 1798026728.407209 2745600 2668800
+CEIL 1798026728.913999 2745600 2668800
+CEIL 1798026729.420580 2745600 2668800
+CEIL 1798026729.927416 2496000 2438400
+CEIL 1798026730.434723 2496000 2438400
+CEIL 1798026730.941748 2496000 2438400
+EXIT 0
+===OUT===
+
+
+Loading model... |-\|/-\ 
+
+▄▄ ▄▄
+██ ██
+██ ██  ▀▀█▄ ███▄███▄  ▀▀█▄    ▄████ ████▄ ████▄
+██ ██ ▄█▀██ ██ ██ ██ ▄█▀██    ██    ██ ██ ██ ██
+██ ██ ▀█▄██ ██ ██ ██ ▀█▄██ ██ ▀████ ████▀ ████▀
+                                    ██    ██
+                                    ▀▀    ▀▀
+
+build      : b13368-7b923e60a
+model      : /data/local/tmp/llmbench/models/unsloth_Qwen3-0.6B-GGUF_Qwen3-0.6B-Q4_K_M.gguf
+ftype      : Q4_K - Medium
+modalities : text
+
+available commands:
+  /exit or Ctrl+C     stop or exit
+  /regen              regenerate the last response
+  /clear              clear the chat history
+  /read <file>        add a text file
+  /glob <pattern>     add text files using globbing pattern
+
+
+
+> [0] Lorem ipsum dolor sit amet, consectetur adipiscing elit. Phasellus bibendum velit non augue ultricies, a vestibulum ipsum porttitor. Sed at nulla a justo viverra dictum. Vivamus blandit velit at lectus pulvinar pellentesque. Mauris dictum massa ut nisi tristique consequat.
+[1] Lorem ipsum dolor sit amet, consectetur adipiscing elit. Phasellus bibendum velit non augue ultricies, a vestibulum ipsum porttitor. Sed at nulla a justo viverra dictum. Vivamus blandit velit at lectus pulvinar pellent ... (truncated)
+
+[Start thinking]
+
+Okay, the user wants me to list 25 distinct things that a phone's on-device AI can do compared to a cloud model. Each item needs two sentences. Let me start by recalling what on-device AI does. On-device AI refers to AI models that run locally on the device, not on the cloud. So, the phone's AI can't run the same models as the cloud, which is why the user is asking.
+
+First, I need to think of different tasks that a phone's AI can handle. Let me brainstorm. Maybe things like voice recognition, image processing, natural language processing, etc. Let me check if I'm mixing up the terms. Yes, on-device AI is different from cloud models. So, each of these tasks should be explained in two sentences.
+
+For example, voice recognition. The phone's AI can process voice commands without relying on the cloud. The cloud might have pre-trained models, but the phone's AI can learn from local data. Also, the phone's AI can handle real-time processing, which the cloud might not.
+
+Another example: image processing. The phone's AI can analyze images, adjust brightness, or detect objects. The cloud might have pre-trained models, but the phone's AI can learn from local
+
+[ Prompt: 390.3 t/s | Generation: 39.4 t/s ]
+
+
+Exiting...
+

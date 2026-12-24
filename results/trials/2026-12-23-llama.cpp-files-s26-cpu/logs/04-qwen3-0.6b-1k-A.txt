@@ -1,0 +1,103 @@
+$ cd /data/local/tmp/llmbench
+$ LD_LIBRARY_PATH=. ./llama-cli -m /data/local/tmp/llmbench/models/unsloth_Qwen3-0.6B-GGUF_Qwen3-0.6B-Q4_K_M.gguf -t 4 -c 2048 -f /data/local/tmp/llmbench/prompts/long-context-1024-gen256.txt -n 256 --temp 0 --top-p 1 -st
+
+Failed to write while dumping service battery: Broken pipe
+TEMP 254
+CEIL 1798026527.922073 3628800 4742400
+CEIL 1798026528.428604 3628800 4742400
+CEIL 1798026528.936977 3628800 4742400
+CEIL 1798026529.440767 3628800 4742400
+CEIL 1798026529.944754 3628800 4070400
+CEIL 1798026530.448813 3628800 4512000
+CEIL 1798026530.952681 3628800 4396800
+CEIL 1798026531.456644 3628800 4262400
+CEIL 1798026531.960632 3628800 4396800
+CEIL 1798026532.464989 3628800 4339200
+CEIL 1798026532.969144 3628800 4262400
+CEIL 1798026533.473442 3628800 4262400
+CEIL 1798026533.977583 3628800 4262400
+CEIL 1798026534.481692 3628800 4262400
+CEIL 1798026534.985803 3628800 4185600
+CEIL 1798026535.490099 3628800 4185600
+CEIL 1798026535.994368 3628800 4185600
+CEIL 1798026536.498441 3628800 4185600
+CEIL 1798026537.002665 3628800 4185600
+CEIL 1798026537.506806 3628800 4185600
+CEIL 1798026538.010885 3628800 3974400
+CEIL 1798026538.515088 3628800 4185600
+CEIL 1798026539.019088 3628800 4185600
+CEIL 1798026539.523048 3628800 4185600
+CEIL 1798026540.027114 3628800 4185600
+CEIL 1798026540.531197 3628800 4185600
+CEIL 1798026541.035206 3628800 4185600
+CEIL 1798026541.539718 3628800 4185600
+CEIL 1798026542.043695 3628800 4185600
+CEIL 1798026542.547694 3628800 4185600
+CEIL 1798026543.051920 3628800 4185600
+CEIL 1798026543.555921 3628800 4185600
+CEIL 1798026544.060055 3628800 4070400
+CEIL 1798026544.563949 3628800 3859200
+CEIL 1798026545.068522 3628800 3763200
+CEIL 1798026545.573123 3628800 4070400
+CEIL 1798026546.078277 3628800 3859200
+CEIL 1798026546.583234 3628800 3763200
+CEIL 1798026547.088247 3628800 3859200
+CEIL 1798026547.593388 3628800 3763200
+CEIL 1798026548.098340 3628800 3859200
+CEIL 1798026548.603731 3628800 3859200
+CEIL 1798026549.108877 3628800 3859200
+CEIL 1798026549.614276 3628800 3859200
+CEIL 1798026550.119673 3628800 3859200
+CEIL 1798026550.625006 3628800 3859200
+CEIL 1798026551.129974 3628800 3859200
+CEIL 1798026551.635166 3628800 3859200
+CEIL 1798026552.140290 3628800 3859200
+EXIT 0
+===OUT===
+
+
+Loading model... |-\|/-\ 
+
+▄▄ ▄▄
+██ ██
+██ ██  ▀▀█▄ ███▄███▄  ▀▀█▄    ▄████ ████▄ ████▄
+██ ██ ▄█▀██ ██ ██ ██ ▄█▀██    ██    ██ ██ ██ ██
+██ ██ ▀█▄██ ██ ██ ██ ▀█▄██ ██ ▀████ ████▀ ████▀
+                                    ██    ██
+                                    ▀▀    ▀▀
+
+build      : b13368-7b923e60a
+model      : /data/local/tmp/llmbench/models/unsloth_Qwen3-0.6B-GGUF_Qwen3-0.6B-Q4_K_M.gguf
+ftype      : Q4_K - Medium
+modalities : text
+
+available commands:
+  /exit or Ctrl+C     stop or exit
+  /regen              regenerate the last response
+  /clear              clear the chat history
+  /read <file>        add a text file
+  /glob <pattern>     add text files using globbing pattern
+
+
+
+> [0] Lorem ipsum dolor sit amet, consectetur adipiscing elit. Phasellus bibendum velit non augue ultricies, a vestibulum ipsum porttitor. Sed at nulla a justo viverra dictum. Vivamus blandit velit at lectus pulvinar pellentesque. Mauris dictum massa ut nisi tristique consequat.
+[1] Lorem ipsum dolor sit amet, consectetur adipiscing elit. Phasellus bibendum velit non augue ultricies, a vestibulum ipsum porttitor. Sed at nulla a justo viverra dictum. Vivamus blandit velit at lectus pulvinar pellent ... (truncated)
+
+[Start thinking]
+
+Okay, I need to list 25 distinct things that a phone's on-device AI can do compared to a cloud model. Each item should have two full sentences of explanation. Let me start by thinking about common AI capabilities that are specific to the phone.
+
+First, maybe things like voice recognition. On-device AI can process voice commands without needing a cloud service, which is more secure. Then, maybe image processing. The phone's AI can enhance images locally, which is better for privacy.
+
+Next, maybe handling data encryption. The phone's AI can encrypt data on its own, which is more secure than cloud storage. Then, maybe managing background tasks. The phone's AI can handle tasks like cleaning up or organizing data without relying on the cloud.
+
+I should make sure each item is distinct and not overlapping. Let me check each point. Also, ensure that each explanation is thorough and covers the specific benefit. Let me count and make sure I have 25. Once done, I'll present them clearly.
+[End thinking]
+
+1. **Voice Command Processing**: On-device AI enables real-time voice commands (e.g., Alexa, Google Assistant) without reliance on cloud services, ensuring privacy and security. It also supports multi-modal voice interactions, allowing for voice-to-text
+
+[ Prompt: 78.5 t/s | Generation: 39.1 t/s ]
+
+
+Exiting...
+

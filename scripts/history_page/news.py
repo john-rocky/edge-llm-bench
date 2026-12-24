@@ -10,6 +10,7 @@ A speed of the first answer after the program starts (render_leaderboard.first_f
 side by side, and it takes two nights; where both versions gave later answers too, those are compared. Between two days it calls
 nothing. On a phone's CPU no rule calls a change of a speed from a slowed start (render_leaderboard.slowed_start), and nowhere one
 between two points of which one had other programs beside it and the other had not (standings.loads_apart).
+No rule compares two numbers that were measured in different ways (same_way): there the history has a break, and says what changed.
 
 A step is one such comparison: the newest version of a line against an older one, for one metric.
 """
@@ -19,17 +20,19 @@ import glob
 import os
 import re
 
+from build_summary import record_arm
 import changed
 from names import RUNTIMES, file_label, file_name, listed_file, model_name, own_build, runtime_of, same_version, version_key, version_name
 from records import PLATFORMS, SPEED_TASK, beside_of, file_of, list_lines, platform_of, read_json, row_of
 import prompt_clock
 import run_flags
-from regression_rule import SPREAD_FLAG, apply_verdicts, change_verdict
-from regression_watch import OTHER_FILE, diff_pct, harness_of, link_previous, measured_beside, regression_value, version_before
-from render_leaderboard import first_full_pass, headline_state, on_lab_phone, same_start, slowed_start
+import same_way
+from regression_rule import SPREAD_FLAG, UNCONFIRMED, apply_verdicts, change_verdict, confirmed
+from regression_watch import OTHER_FILE, compares, diff_pct, link_previous, measured_beside, regression_value, version_before
+from render_leaderboard import CACHE_BUILT, NEW_ENGINE_MEMORY, first_full_pass, headline_state, on_lab_phone, same_start, slowed_start
 from run_flags import told_words
 from standings import BETTER, METRICS, SPEEDS, as_measured, build_lines, build_rows, last_run, later_answers, loads_apart, mark_newest, order, order_of, why_empty
-from words import limit_of, number, shorter, too_few
+from words import METRIC, limit_of, number, shorter, too_few
 
 JUDGED = ("decode_tps", "prefill_tps", "mem_peak_mb")   # regression_watch's three; the first token follows from them
 CALLED = ("slower", "faster")                            # verdicts that are a change; for memory: more, less
@@ -120,6 +123,10 @@ def compare(lines, last):
     for line in lines:
         for p in line["points"]:
             p["mark"] = {m: _mark(line, p, m, vp) for m, vp in p["vs_prev"].items() if vp}
+    for line in lines:
+        for metric in METRICS:
+            if (took := took_over(line, metric)) and (mark := took[0]["mark"].get(metric)):
+                mark["way_changed"] = same_way.changes(took[1], took[0], metric)
     for line in lines:
         _link(line, line["current"])
     apply_verdicts(lines, JUDGED)
@@ -251,10 +258,10 @@ def _own_steps(line, release, metric, last):
     return [step for step in found if step][:1]
 
 
-def before_run(line, last):
+def before_run(line, last, metric="decode_tps"):
     """The sessions of a line before the last run whose numbers can be held against the one that stands for it."""
     new = line["current"]
-    return [p for p in line["points"] if p["sitting"] not in last and p["began"] < new["began"] and not why_unlike(line, p, new)]
+    return [p for p in line["points"] if p["sitting"] not in last and p["began"] < new["began"] and not why_unlike(line, p, new, metric)]
 
 
 def _moved(line, release, metric, last):
@@ -263,7 +270,7 @@ def _moved(line, release, metric, last):
     no run of the two overlaps, and the release did not move with them. Without a release beside both they have to lie further apart
     than one version moves there by itself. It calls nothing, for the two ran on two days."""
     new, place = line["current"], changed.place_limit(*_where(line, metric))
-    old = next((p for p in reversed(before_run(line, last)) if regression_value(p, metric)), None)
+    old = next((p for p in reversed(before_run(line, last, metric)) if regression_value(p, metric)), None)
     if not old or new["sitting"] not in last or not regression_value(new, metric):
         return None
     was, now = _side(old, metric), _side(new, metric)
@@ -286,7 +293,7 @@ def _moved(line, release, metric, last):
 
 
 def _runs(point, metric):
-    return [run[metric] for run in point["all_runs"] if run[metric]]
+    return [run[metric] for run in point["runs"] if run[metric]]
 
 
 def _step(old, new, metric, **more):
@@ -329,8 +336,8 @@ def _side_by_side(line, engine, metric, last):
     """The newest version against `engine` in every session that measured both, or None. changed.py forms the nights from the
     start of the first run of each pair. What one session said, the next one answers: it is confirmed, or it did not come back, and
     then the sessions after that one are judged anew."""
-    both = [(old, new) for old, new in measured_beside(line["every"], engine, line["current"]["engine"])
-            if regression_value(old, metric) and regression_value(new, metric)]
+    both = [(old, new) for old, new in measured_beside(line["every"], engine, line["current"]["engine"], metric)
+            if all(regression_value(p, metric) and compares(p, metric) for p in (old, new))]
     pairs = [_answers(old, new, metric) for old, new in both]
     if not pairs:
         return None
@@ -462,7 +469,7 @@ THIRD = 50.0      # percent, a swing (changed.py): on the 2,011 stored runs of a
 def own_sessions(line, metric):
     """The sessions of a line's newest version whose numbers can be held against the one that stands for it, that one among them."""
     new = line["current"]
-    return [p for p in line["points"] if p["engine"] == new["engine"] and regression_value(p, metric) and (p is new or not why_unlike(line, p, new))]
+    return [p for p in line["points"] if p["engine"] == new["engine"] and regression_value(p, metric) and (p is new or not why_unlike(line, p, new, metric))]
 
 
 def _same_version(line, metric, last, over=()):
@@ -539,14 +546,20 @@ def _different_days(line, metric, last):
     """The newest version against the version directly before it, each from its own day, or None."""
     vp = line["current"]["vs_prev"].get(metric)
     if not vp or vp["pct"] is None or not vp["engine_changed"]:
-        return _unlike(line, metric, last) if vp else None
+        return (_unlike(line, metric, last) if vp else None) or _set_apart(line, metric, last)
     prev = next(p for p in line["points"] if p["campaign"] == vp["prev_campaign"])
     engine, limit = line["current"]["engine"], max(SPREAD_FLAG, vp["spread"] or 0)
 
     def judge(new):
         """The verdict on one sitting of the newest version, as if it were the last."""
         pct = diff_pct(regression_value(new, metric), regression_value(prev, metric), BETTER[metric] == "higher")
-        return _between_days(line, prev, new, metric, "small" if abs(pct) <= limit else "open" if vp["spread"] is None else "slower" if pct < 0 else "faster")
+        said, why = _between_days(line, prev, new, metric, "small" if abs(pct) <= limit else "open" if vp["spread"] is None else "slower" if pct < 0 else "faster")
+        past = [p for p in line["points"] if p["time"] <= new["time"]]
+        if said in CALLED and (note := same_way.step_note(prev, new, metric)) and note["kind"] in same_way.WAITS:
+            return "open", [same_way.said_of(note)]
+        if said in CALLED and not confirmed(past, prev, new, metric, pct, limit, lambda q, p, m: bool(why_unlike(line, q, p, m))):
+            return "open", [f"{UNCONFIRMED}: {prev['captured']} and {new['captured']}"]
+        return said, why
     verdict, why = judge(line["current"])
     earlier = [p for p in line["points"] if p["engine"] == engine and p["sitting"] not in last and regression_value(p, metric)
                and same_start(line["platform"], line["arm"], prev["a"], p["a"])]
@@ -609,8 +622,8 @@ def _between_days(line, old, new, metric, verdict):
         return "open", [FIRST_ANSWERS]
     if why := _start(line, old, new, metric):
         return "open", [why]
-    days = [regression_value(p, metric) for p in line["points"] if p["engine"] == old["engine"] and regression_value(p, metric)
-            and (p is old or not why_unlike(line, p, new))]
+    days = [regression_value(p, metric) for p in line["points"] if p["engine"] == old["engine"] and regression_value(p, metric) and compares(p, metric)
+            and (p is old or not why_unlike(line, p, new, metric))]
     up, value = regression_value(new, metric) > regression_value(old, metric), regression_value(new, metric)
     past = sum(1 for one in days if abs(value / one - 1) * 100 > SPREAD_FLAG and (value > one) == up)
     if 2 * past <= len(days):
@@ -624,6 +637,29 @@ def _between_days(line, old, new, metric, verdict):
     return verdict, ["too few repeats of one version to know how much this row varies"] if verdict == "open" else []
 
 
+SET_APART = {NEW_ENGINE_MEMORY: "with {} a new engine was opened for each run, and the later ones often use less memory than the first",
+             CACHE_BUILT: "with {} each launch prepared the model's weights anew, and that can stay in its memory"}
+
+
+def _set_apart(line, metric, last):
+    """The step of a memory that is held against no other (regression_watch.compares), of the newest version or of the one before it: it
+    has no change, and it is named with the reason all the same. None where one of the two has no memory, or none that is set apart."""
+    new = line["current"]
+    older = [p for p in line["points"] if order_of(line, p["engine"]) < order_of(line, new["engine"]) and regression_value(p, metric)]
+    if not older or not regression_value(new, metric):
+        return None
+    prev = max(older, key=lambda p: (order_of(line, p["engine"]), p["time"]))
+    before = [p for p in older if order_of(line, p["engine"]) == order_of(line, prev["engine"])]
+    if compares(new, metric) and any(compares(p, metric) for p in before):
+        return None
+    mark, version = (new["mem_apart"], new["engine"]) if not compares(new, metric) else (prev["mem_apart"], prev["engine"])
+    both = new["mem_apart"] == prev["mem_apart"]
+    why = "" if both else why_unlike(line, prev, new, metric)
+    why = why or SET_APART.get(mark, mark).format("both versions" if both else version_name(version))
+    return _step(prev, new, metric, beside=False, times=1, verdict="unlike", limit=None, news=new["sitting"] in last and is_fresh(line, last),
+                 why=[f"the {METRIC[metric][0].lower()}{', ' if why.startswith(NEW_WAY) else ': '}{why}"])
+
+
 def _unlike(line, metric, last):
     """The newest version and the one directly before it where their numbers say nothing about the versions: a step with the
     verdict "unlike" and the reason. None without an older number, or where an earlier run could compare the two."""
@@ -634,26 +670,28 @@ def _unlike(line, metric, last):
     newest = max(order_of(line, p["engine"]) for p in older)
     before = [p for p in older if order_of(line, p["engine"]) == newest]
     mine = [p for p in line["points"] if p["engine"] == new["engine"] and regression_value(p, metric)]
-    if any(not why_unlike(line, a, b) for a in before for b in mine):
+    if any(not why_unlike(line, a, b, metric) for a in before for b in mine):
         return None
     prev = max(before, key=lambda p: p["time"])
-    why = why_unlike(line, prev, new)
-    # another file or way of running, or what only the older version replied, stays: said once. The clock may be another one next time, and
+    why = why_unlike(line, prev, new, metric)
+    # another file or way of measuring, or what only the older version replied, stays: said once. The clock may be another one next time, and
     # a new version that replies like this is named in every run that shows it
-    once = why in (OTHER_FILE, OTHER_WAY) or why.startswith(f"with {version_name(prev['engine'])} ")
+    once = why.startswith((OTHER_FILE, NEW_WAY, f"with {version_name(prev['engine'])} "))
     return _step(prev, new, metric, beside=False, times=1, verdict="unlike", limit=None, why=[why],
                  news=new["sitting"] in last and (is_fresh(line, last) or not once))
 
 
-OTHER_WAY = "the task is run in another way"
+NEW_WAY = "measured in a new way: "
 
 
-def why_unlike(line, old, new):
+def why_unlike(line, old, new, metric="decode_tps"):
     """What keeps the numbers of two versions apart, whatever their size, or ''."""
     if old["sha256"] and new["sha256"] and old["sha256"] != new["sha256"]:
         return OTHER_FILE
-    if any(old[k] != new[k] for k in ("prompt", "harness", "regime")):
-        return _by_replies(old, new) or OTHER_WAY
+    if found := same_way.changes(old, new, metric):
+        return ("" if same_way.only_unknown(found) else NEW_WAY) + ". ".join(found)
+    if found := same_way.reply_changes(old, new):
+        return " and ".join(f"with {version_name(p['engine'])} {told_words(p['rows']) or words}" for p, words in ((new, found[1]), (old, found[0])) if words)
     if same_start(line["platform"], line["arm"], old["a"], new["a"]):
         return ""
     then, now = (p["a"]["cpu_start_drops"] for p in (old, new))
@@ -664,12 +702,29 @@ def why_unlike(line, old, new):
     return f"the phone's CPU clock stood {'lower' if now[1] > then[1] else 'higher'}"
 
 
-def _by_replies(old, new):
-    """'with v0.21.0 the reply repeats itself': what sets two numbers apart where the runs were made in one way and only the replies differ
-    (regression_watch.harness_of), else ''."""
-    ways = [(p["prompt"], p["regime"], {harness_of([{**r, "run_flags": "", "text_check": ""}]) for r in p["rows"]}) for p in (old, new)]
-    said = [f"with {version_name(p['engine'])} {words}" for p in (new, old) if (words := told_words(p["rows"]))]
-    return " and ".join(said) if ways[0] == ways[1] else ""
+def took_over(line, metric):
+    """(the first number of llama.cpp's build for Snapdragon, the last one of the general build before it) where the one took the place of the
+    other: two programs of one release, and we chose which one runs. None elsewhere, and where both went on."""
+    general, mine = line["general"], [p for p in line["points"] if regression_value(p, metric)]
+    theirs = [p for p in general["points"] if regression_value(p, metric)] if general else []
+    return (mine[0], theirs[-1]) if mine and theirs and max(p["time"] for p in general["every"]) < mine[0]["time"] else None
+
+
+def new_way(line, metric, last):
+    """What the bench changed in how it measures the newest version of a line since its last number of the same version, told in the
+    run that measured it so for the first time: {since, found, ...}, or None. Nothing is said of the numbers themselves."""
+    new = line["current"]
+    mine = [p for p in line["points"] if p["engine"] == new["engine"] and regression_value(p, metric)]
+    if new not in mine or line["own"]:
+        return None
+    alike = [p for p in mine if p is new or not same_way.changes(p, new, metric)]
+    before = [p for p in mine if p["time"] < alike[0]["time"]]
+    if (took := took_over(line, metric)) and took[0] is alike[0]:
+        before = [took[1]]
+    if not before or any(p["sitting"] not in last for p in alike):
+        return None
+    found = same_way.changes(before[-1], new, metric)
+    return None if same_way.only_unknown(found) else {"metric": metric, "since": alike[0]["captured"], "found": found, "line": line}
 
 
 def is_fresh(line, last):
@@ -681,7 +736,7 @@ def is_fresh(line, last):
 # ---------------------------------------------------------------- what the last run changed
 
 def changes(tables, last, subject=None):
-    """-> {'new', 'still', 'back', 'open', 'unlike', 'gaps': lists, 'versions': {(runtime, new): {before}}, 'compared', 'again', 'checked': n}.
+    """-> {'new', 'still', 'back', 'open', 'unlike', 'ways', 'gaps': lists, 'versions': {(runtime, new): {before}}, 'compared', 'again', 'checked': n}.
 
     new    the last run shows that a version's number is lower or higher than an older one's, or than its own of earlier runs ("same")
     still  a number that got worse, of whichever runtime, as an earlier run showed already, and no newer version is out. past: this
@@ -700,13 +755,14 @@ def changes(tables, last, subject=None):
            are judged as versions are, and stand there. tell: another day, and it fell as far as `moved` asks
     few    two numbers that say nothing: too few runs to tell that one changed, or that it did not. A pair more than 5 % apart is in open
     unlike the newest version cannot be compared with the one before it at all, whatever the numbers: why says what differs
+    ways   the last run measured a number of the same version in a new way for the first time: since when, and what changed (new_way)
     gaps   the distance between two runtimes, where a new change moved it
     worse  (of an item) the number got worse; with a subject: worse for it, so also another runtime that got faster
     A build of one's own is in new, still, back and open; it is no version, and no comparison of two.
     compared, again: how many numbers met one of an older version, and one of an earlier run of the same version, with runs enough. checked: both, for
     the subject alone (without one, for every runtime): at 0 nobody can say that nothing changed.
     """
-    out = {"new": [], "still": [], "back": [], "open": [], "moved": [], "first_only": [], "files": [], "few": [], "unlike": [], "gaps": [], "compared": 0, "again": 0, "checked": 0,
+    out = {"new": [], "still": [], "back": [], "open": [], "moved": [], "first_only": [], "files": [], "few": [], "unlike": [], "ways": [], "gaps": [], "compared": 0, "again": 0, "checked": 0,
            "versions": new_versions(tables, last)}
     seen = set()
     for rows in tables.values():
@@ -722,6 +778,8 @@ def changes(tables, last, subject=None):
                                    for step in (_short_run(line, metric, last) for metric in (JUDGED if own else SPEEDS)) if step]
                     continue
                 for metric in JUDGED if own else SPEEDS:   # another runtime's memory is no news for the subject
+                    if (way := new_way(line, metric, last)) and way["found"]:
+                        out["ways"].append({**way, "row": row, "runtime": runtime})
                     fall = line["again"].get(metric) if own else None      # a fall of another runtime's speed is none for the worse
                     before = [p for p in own_sessions(line, metric) if p is not current] if own and not line["own"] and metric in line["again"] else []
                     short = None if fall or not before else _too_few(max(before, key=lambda p: len(_runs(p, metric))), current, metric, FALL_RUNS, beside=False, same=True)
@@ -975,7 +1033,7 @@ def missing(folder, lines, last):
     good = [(row, p["engine"]) for row, p, _ in ran if p["decode_tps"] or p["prefill_tps"]]     # with any file of the model
     for row, p, line in ran:
         if (not p["status"].startswith(("text-fail", "run-ended")) or any(row == other and same_version(engine, p["engine"]) for other, engine in good)
-                or (row in known and known[row]["version"] in ("", p["engine"]))):
+                or (row in known and (not known[row]["version"] or same_version(known[row]["version"], p["engine"])))):
             continue
         known[row] = dict(zip(("device", "runtime", "processor", "model", "task"), row), version=p["engine"], family=line["family"], label="", file=p["file"],
                           why=why_empty(p, "decode_tps"), sitting=p["sitting"], never=False, listed=False, second=False, cut="", skipped=False)
@@ -1189,6 +1247,6 @@ def _set_aside(folder, sitting):
     for path in sorted(glob.glob(os.path.join(glob.escape(os.path.join(folder.raw, sitting)), "*", "*.json"))):
         place, record = os.path.basename(os.path.dirname(path)), read_json(path)
         if not place.startswith("app-path") and place != "device-jsonl" and isinstance(record, dict) and isinstance(record.get("model"), dict):
-            out.append((record.get("runtime"), record["model"].get("id"), record.get("task"), str(record.get("engineVersion") or ""),
+            out.append((record_arm(record), record["model"].get("id"), record.get("task"), str(record.get("engineVersion") or ""),
                         f"its runs were set aside in the folder {place}"))
     return out

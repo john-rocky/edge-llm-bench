@@ -64,7 +64,7 @@ def again(c, versions, processor):
 
 def record(data, point, metric):
     """The record of the run whose number is nearest to the one shown, None where it is one line of a file."""
-    runs = [run for run in point["all_runs"] if run[metric] and run["record"].endswith(".json")]
+    runs = [run for run in point["runs"] if run[metric] and run["record"].endswith(".json")]
     if not runs or not point[metric]:
         return None
     near = min(runs, key=lambda run: abs(run[metric] - point[metric]))

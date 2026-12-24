@@ -3,8 +3,8 @@
 # a side build pinned as android/engine-pins.json "b11469-snapdragon" and pushed to
 # /data/local/tmp/llmbench/engines/b11469-snapdragon/{bin,lib} (android/README.md, "Side builds").
 #   backend=npu -> arm llama.cpp-npu (--device HTP0), backend=gpu -> arm llama.cpp-gpu (--device GPUOpenCL);
-#   every layer on the device (-ngl 99), the official wrapper's settings (-t 6 -fa on -ub 1024,
-#   GGML_HEXAGON_OPPOLL=1; android/bench/run_cell.py).
+#   every layer on the device (-ngl 99), the official wrapper's settings (-fa on -ub 1024;
+#   threads and poll value of the build's own release: script_settings in android/engine-pins.json).
 # The same unsloth Q4_K_M files as the weekly llama.cpp CPU rows (file=), the same two tasks
 # (short-chat, and long-context-1024-gen256 at context-tokens=2048), the same cooldowns.
 # The session anchor is the weekly one: the llama.cpp CPU arm (pinned b8999) on Qwen3 0.6B.

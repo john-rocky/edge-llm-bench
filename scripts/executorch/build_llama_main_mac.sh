@@ -7,6 +7,8 @@
 #   -> cmake-out/examples/models/llama/llama_main
 # For v1.5.1, build Gemma 4 with the benchmark CMake wrapper.
 #   -> cmake-out/examples/models/gemma4/gemma4_e2e_runner
+# build_passes_mac.sh then makes the bench's programs that run several passes in one process, over the same libraries.
+#   -> cmake-out-passes/et_llama_passes, et_gemma4_passes
 #
 # The llm preset (tools/cmake/preset/llm.cmake) turns on XNNPACK, the optimized,
 # quantized and LLM kernels, the LLM runner and, on Darwin, Core ML and the
@@ -75,6 +77,7 @@ if [[ "$LOG_BUILD" != 2 ]]; then
     [[ -x "$bin" ]] || { echo "ERROR: $bin not built" >&2; exit 1; }
     echo "== [stock] built $bin"
   fi
+  "$here/build_passes_mac.sh" "$ET_DIR/cmake-out" "$ET_DIR/cmake-out-passes"
 fi
 
 if [[ "$LOG_BUILD" != 0 ]]; then
@@ -100,6 +103,7 @@ done
 echo "== binaries"
 for b in "$ET_DIR"/cmake-out/examples/models/llama/llama_main \
   "$ET_DIR"/cmake-out/examples/models/gemma4/gemma4_e2e_runner \
+  "$ET_DIR"/cmake-out-passes/et_llama_passes "$ET_DIR"/cmake-out-passes/et_gemma4_passes \
   "$ET_DIR"/cmake-out-log/examples/models/llama/llama_main; do
   [[ -x "$b" ]] || continue
   ls -l "$b"; file "$b"; shasum -a 256 "$b"

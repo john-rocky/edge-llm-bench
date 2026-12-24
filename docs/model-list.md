@@ -49,7 +49,8 @@ listed under `unread` with the reason; its bits are never guessed. A next-token 
 not counted.
 
 Average bits per weight with scales and zero points still differ a little inside a set (INT8 per channel is about 8.01, `Q8_0` is 8.5), so
-`models/file-bits.json` keeps that number too.
+`models/file-bits.json` keeps that number too. An entry whose file runs under other names than its own (Core AI models by their
+catalog id, an ONNX folder on a phone by its genai_config.json) lists them in `run_as`: a record without a sha256 finds it there.
 
 Bits are read from the file's own headers. A name is not enough: several `Q4_0` GGUF files on the Hub keep the
 embedding at 6 bits and some layers at 5, and an MLX "4bit" folder can hold modules at 8.
@@ -69,7 +70,7 @@ embedding at 6 bits and some layers at 5, and an MLX "4bit" folder can hold modu
 | `sets` | per set and runtime: the files in it, or `missing` with the reason and the nearest files |
 | `unread`, `litert_repos` | files that could not be read, each with the error; repos that hold this model under another name |
 | `same_weights` | other packages of the model on the Hub, each with how a person saw that its weights are the same (`add --same-weights ORG/NAME "HOW"`). A LiteRT-LM repo whose card names such a package belongs to this model |
-| `mlx_repos` | MLX repos of accounts the search does not read for MLX, each read by a person (`add --mlx-repo`); the name must still be the model's |
+| `mlx_repos` | MLX repos of accounts the search does not read for MLX, each added one by one (`add --mlx-repo`); the name must still be the model's |
 | `skip` | devices that do not run this model, each with its reason |
 | `not_made` | why the bench makes no file of its own for this model where no listed file matches (optional); the table prints it beside the missing set |
 | `follow` | LiteRT-LM files (`ref` = ORG/REPO/FILE.litertlm) and the platforms (`on`) whose weekly table runs them on the GPU every round, whatever their bits and whether or not the model is in the weekly round, so a rebuilt file is measured again on each engine version; on the Mac and the iPhone the id is the ref without `.litertlm`, entered in `models/extra-catalog.json`. These are LiteRT-LM rows alone, not same-bits rows. `bytes`: the file's size, for a file that is not among the model's `files` |
@@ -260,20 +261,20 @@ To ask one file by hand, on a Mac too, install its runtime's Python package or p
 takes the record in and writes every list; it refuses a record whose content is not the listed one.
 
 `intake` proposes and writes nothing: it reads the Hub as below on a copy of the list and prints (or writes with
-`--out`) which models it would add, change or remove; a person adds a model with `add`. It keeps nothing of its own
+`--out`) which models it would add, change or remove; a model comes in only with `add`. It keeps nothing of its own
 between runs. Each run, every
 published `.litertlm` file of litert-community and mlboydaisuke is either left out by a rule read anew (last committed
 before 2026-12-01, a base in `intake_skip`, a base checkpoint, a retired model, a card that is not a text model's) or
-belongs to the base its card names. The models are those a person added plus those bases. A model of the list stays while
+belongs to the base its card names. The models are those added with `add` plus those bases. A model of the list stays while
 a card names it, also a card that is not a text model's; such a card alone brings no new model in. Each is read from the Hub
 again, and a repo whose card names another base is not taken by name. A run ends with exit code 0 only when every
 published file that is not left out is in the list by name or content or cannot be read for a lasting reason, every
-model a person added was reached by its own reading, no listed LiteRT-LM file was replaced on the Hub during the run,
+model added with `add` was reached by its own reading, no listed LiteRT-LM file was replaced on the Hub during the run,
 and the list passes its checks; otherwise it ends with exit code 1, and its proposal is not to be taken as it stands
 (the next run starts again from the Hub).
 
-A licence is read without a person only when it is the standard Apache-2.0 or MIT text, no other licence or policy file
-stands beside it, and its copyright line names a holder a person has read before (`KNOWN_HOLDERS`). A person's reading
+A licence passes by itself only when it is the standard Apache-2.0 or MIT text, no other licence or policy file
+stands beside it, and its copyright line names a holder in `KNOWN_HOLDERS`. Any other text needs a reading of its own, which
 covers the licence and policy files by their hashes; terms written only on a model card are not watched. An answer
 belongs to a file's content under any name: a record whose answers cannot be used keeps every file of that content out of the rows.
 A file's answers are not kept by hand: they are what the records in `results/answer-check` say for its content.

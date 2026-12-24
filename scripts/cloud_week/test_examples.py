@@ -26,7 +26,8 @@ import test_week
 ROOT = Path(__file__).resolve().parents[2]
 EXAMPLES, WORKFLOW = ROOT / "docs/examples", ROOT / ".github/workflows/cloud-week.yml"
 CLOUD = {"BENCH_CLOUD_PROJECT": "made-up-project", "BENCH_CLOUD_BUCKET": "made-up-bucket"}
-FIRST_NIGHT = r"Not decided yet: 5\.1 times as high in one session; .* llama\.cpp prompt speed .* with b14000-snapdragon"
+# the S26 runs llama.cpp's file for Snapdragon phones on its CPU too (android/phone-settings.json)
+FIRST_NIGHT = r"Not decided yet: 5\.1 times as high in one session; .* llama\.cpp prompt speed .* 161 with b13368-snapdragon, 822 .* with b14000-snapdragon"
 TEXT = "Slower: \"made up\" is 38 % slower.\nÜber 2 nights\n"
 
 
@@ -120,7 +121,7 @@ class ExamplesTest(unittest.TestCase):
 
     def faster_llama(self):
         """A week later there is a new llama.cpp, much faster: the bench tells that on its first night, as not decided yet."""
-        self.fake.llama("b14000", 822.5, 91.25)
+        self.fake.llama("b14000", 822.5, 91.25, cpu=7)
         self.fake.llama("b14000-snapdragon", 4701.25, 151.25)     # the same release has both builds
         self.cloud.index(litert=["v0.21.0"], llama="b14000")
         self.fake.ahead += 7 * test_week.DAY

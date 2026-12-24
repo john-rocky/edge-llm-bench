@@ -1,0 +1,107 @@
+$ cd /data/local/tmp/llmbench
+$ LD_LIBRARY_PATH=. taskset f0 ./llama-cli -m /data/local/tmp/llmbench/models/unsloth_Qwen3-0.6B-GGUF_Qwen3-0.6B-Q4_K_M.gguf -t 4 -f /data/local/tmp/llmbench/prompts/long-context-1024-gen256.txt -c 2048 -n 256 --temp 0 --top-p 1 -st -ub 60
+
+TEMP 313
+CEIL 1774575086.452385 1704000 2367000 2914000
+CEIL 1774575086.996172 1704000 2367000 2914000
+CEIL 1774575087.523810 1704000 2367000 2914000
+CEIL 1774575088.051764 1704000 2367000 2914000
+CEIL 1774575088.608080 1704000 2367000 2914000
+CEIL 1774575089.140116 1704000 2367000 2914000
+CEIL 1774575089.674676 1704000 2367000 2914000
+CEIL 1774575090.210324 1704000 2367000 2914000
+CEIL 1774575090.745436 1704000 2367000 2914000
+CEIL 1774575091.316639 1704000 2367000 2914000
+CEIL 1774575091.871888 1704000 2367000 2914000
+CEIL 1774575092.403028 1704000 2367000 2914000
+CEIL 1774575092.977453 1704000 2367000 2914000
+CEIL 1774575093.543074 1704000 2367000 2914000
+CEIL 1774575094.113387 1704000 2367000 2914000
+CEIL 1774575094.640343 1704000 2367000 2914000
+CEIL 1774575095.167711 1704000 2367000 2914000
+CEIL 1774575095.696610 1704000 2367000 2914000
+CEIL 1774575096.268309 1704000 2367000 2914000
+CEIL 1774575096.803122 1704000 2367000 2914000
+CEIL 1774575097.337703 1704000 2367000 2914000
+CEIL 1774575097.867866 1704000 2367000 2914000
+CEIL 1774575098.395870 1704000 2367000 2914000
+CEIL 1774575098.946295 1704000 2367000 2914000
+CEIL 1774575099.474811 1704000 2367000 2914000
+CEIL 1774575100.037611 1704000 2367000 2914000
+CEIL 1774575100.591028 1704000 2367000 2914000
+CEIL 1774575101.124624 1704000 2367000 2914000
+CEIL 1774575101.662080 1704000 2367000 2914000
+CEIL 1774575102.198943 1704000 2367000 2914000
+CEIL 1774575102.776329 1704000 2367000 2914000
+CEIL 1774575103.341654 1704000 2367000 2914000
+CEIL 1774575103.876685 1704000 2367000 2914000
+CEIL 1774575104.411742 1704000 2367000 2914000
+CEIL 1774575104.991586 1704000 2367000 2914000
+CEIL 1774575105.556370 1704000 2367000 2914000
+CEIL 1774575106.096888 1704000 2367000 2914000
+CEIL 1774575106.630874 1704000 2367000 2914000
+CEIL 1774575107.160384 1704000 2367000 2914000
+CEIL 1774575107.694216 1704000 2367000 2914000
+CEIL 1774575108.230947 1704000 2367000 2914000
+CEIL 1774575108.787339 1704000 2367000 2914000
+CEIL 1774575109.318530 1704000 2367000 2914000
+CEIL 1774575109.846426 1704000 2367000 2914000
+CEIL 1774575110.379238 1704000 2367000 2914000
+CEIL 1774575110.942566 1704000 2367000 2914000
+CEIL 1774575111.511818 1704000 2367000 2914000
+CEIL 1774575112.084867 1704000 2367000 2914000
+CEIL 1774575112.648007 1704000 2367000 2914000
+CEIL 1774575113.200666 1704000 2367000 2914000
+CEIL 1774575113.729408 1704000 2367000 2914000
+CEIL 1774575114.283352 1704000 2367000 2914000
+CEIL 1774575114.849509 1704000 2367000 2914000
+CEIL 1774575115.382320 1704000 2367000 2914000
+CEIL 1774575115.948964 1704000 2367000 2914000
+EXIT 0
+===OUT===
+
+
+Loading model... |-\|/-\|/-\|/ 
+
+▄▄ ▄▄
+██ ██
+██ ██  ▀▀█▄ ███▄███▄  ▀▀█▄    ▄████ ████▄ ████▄
+██ ██ ▄█▀██ ██ ██ ██ ▄█▀██    ██    ██ ██ ██ ██
+██ ██ ▀█▄██ ██ ██ ██ ▀█▄██ ██ ▀████ ████▀ ████▀
+                                    ██    ██
+                                    ▀▀    ▀▀
+
+build      : b13368-7b923e60a
+model      : /data/local/tmp/llmbench/models/unsloth_Qwen3-0.6B-GGUF_Qwen3-0.6B-Q4_K_M.gguf
+ftype      : Q4_K - Medium
+modalities : text
+
+available commands:
+  /exit or Ctrl+C     stop or exit
+  /regen              regenerate the last response
+  /clear              clear the chat history
+  /read <file>        add a text file
+  /glob <pattern>     add text files using globbing pattern
+
+
+
+> [0] Lorem ipsum dolor sit amet, consectetur adipiscing elit. Phasellus bibendum velit non augue ultricies, a vestibulum ipsum porttitor. Sed at nulla a justo viverra dictum. Vivamus blandit velit at lectus pulvinar pellentesque. Mauris dictum massa ut nisi tristique consequat.
+[1] Lorem ipsum dolor sit amet, consectetur adipiscing elit. Phasellus bibendum velit non augue ultricies, a vestibulum ipsum porttitor. Sed at nulla a justo viverra dictum. Vivamus blandit velit at lectus pulvinar pellent ... (truncated)
+
+[Start thinking]
+
+Okay, the user wants me to list 25 distinct things that a phone's on-device AI can do compared to a cloud model. Each item needs two full sentences of explanation. Let me start by recalling what on-device AI does. On-device AI refers to AI models that run locally on the device, not on the cloud. So, the phone's AI can perform tasks that are not possible with cloud models.
+
+First, I need to think of common tasks. Let's start with location-based services. On-device AI can process location data locally, which cloud models might not have. For example, a phone's camera can use local data to recognize faces or track location without relying on the cloud's processing.
+
+Next, maybe something related to user interaction. On-device AI can handle user input more efficiently. For instance, a phone's voice assistant can learn from user inputs without cloud data. Also, handling real-time data processing, like adjusting settings on the fly.
+
+Then, maybe tasks that involve privacy. On-device AI can process data without exposing sensitive information. For example, a phone's camera can use local data to capture photos without cloud storage.
+
+I should also think about specific applications. Maybe tasks like language translation, image recognition, or predictive tasks. Each of
+
+[ Prompt: 84.4 t/s | Generation: 20.5 t/s ]
+
+
+Exiting...
+

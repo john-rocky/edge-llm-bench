@@ -20,6 +20,7 @@ import io
 import json
 import os
 import pathlib
+import re
 import shutil
 import sys
 import tempfile
@@ -32,6 +33,7 @@ import build_summary  # noqa: E402
 import hide_windows_account  # noqa: E402
 import render_dashboard  # noqa: E402
 import run_windows_matrix as rwm  # noqa: E402
+from run_windows_matrix import parsers, run_cell  # noqa: E402
 import validate_cells  # noqa: E402
 import windows_ssh_executor as ex  # noqa: E402
 
@@ -61,29 +63,29 @@ SPECS = [f"litert-lm:litert-community/Qwen3-0.6B={LITERT_FILE}:343490560",
 # What the host starts, per arm (BENCH_WINDOWS_ROOT C:\b, BENCH_WINDOWS_MODEL_DIR C:\m).
 LITERT_HEAD = r"C:\b\engines\litert-v0.21.0\litert_lm_advanced_main_windows.exe"
 LITERT_TAIL = (rf"--model_path=C:\m\{LITERT_FILE} --benchmark --benchmark_prefill_tokens=1024 "
-               "--benchmark_decode_tokens=256 --async=false --max_num_tokens=2048 --num_iterations=2 --speculative_decoding=off")
+               "--benchmark_decode_tokens=256 --async=false --max_num_tokens=2048 --num_iterations=5 --speculative_decoding=off")
 COMMANDS = {
     "litert-lm-cpu": [("r00", rf"{LITERT_HEAD} --backend=cpu {LITERT_TAIL}")],
     "litert-lm-gpu": [("r01", rf"{LITERT_HEAD} --backend=gpu {LITERT_TAIL} --preferred_device_substr=NVIDIA")],
     "litert-lm-gpu-igpu": [("r02", rf"{LITERT_HEAD} --backend=gpu {LITERT_TAIL} --preferred_device_substr=Intel")],
     "llama.cpp": [
-        ("r03-1-prefill", rf"C:\b\engines\llama-cpu\llama-bench.exe -m C:\m\{GGUF} -p 1024 -n 0 -r 1 -o json"),
-        ("r03-1-decode", rf"C:\b\engines\llama-cpu\llama-bench.exe -m C:\m\{GGUF} -p 0 -n 256 -d 1024 -r 2 -o json")],
+        ("r03-1-prefill", rf"C:\b\engines\llama-cpu\llama-bench.exe -m C:\m\{GGUF} -p 1024 -n 0 -o json -r 5"),
+        ("r03-1-decode", rf"C:\b\engines\llama-cpu\llama-bench.exe -m C:\m\{GGUF} -p 0 -n 256 -d 1024 -o json -r 5")],
     "llama.cpp-cuda": [
-        ("r04-1-prefill", rf"C:\b\engines\llama-cuda\llama-bench.exe -m C:\m\{GGUF} -p 1024 -n 0 -r 1 -o json "
-                          "-ngl 99 --device CUDA0"),
-        ("r04-1-decode", rf"C:\b\engines\llama-cuda\llama-bench.exe -m C:\m\{GGUF} -p 0 -n 256 -d 1024 -r 2 -o json "
-                         "-ngl 99 --device CUDA0")],
+        ("r04-1-prefill", rf"C:\b\engines\llama-cuda\llama-bench.exe -m C:\m\{GGUF} -p 1024 -n 0 -o json "
+                          "-ngl 99 -r 5 --device CUDA0"),
+        ("r04-1-decode", rf"C:\b\engines\llama-cuda\llama-bench.exe -m C:\m\{GGUF} -p 0 -n 256 -d 1024 -o json "
+                         "-ngl 99 -r 5 --device CUDA0")],
     "llama.cpp-gpu": [
         ("r05-1-prefill", rf"GGML_VK_VISIBLE_DEVICES=0 C:\b\engines\llama-gpu\llama-bench.exe -m C:\m\{GGUF} "
-                          "-p 1024 -n 0 -r 1 -o json -ngl 99 --device Vulkan0"),
+                          "-p 1024 -n 0 -o json -ngl 99 -r 5 --device Vulkan0"),
         ("r05-1-decode", rf"GGML_VK_VISIBLE_DEVICES=0 C:\b\engines\llama-gpu\llama-bench.exe -m C:\m\{GGUF} "
-                         "-p 0 -n 256 -d 1024 -r 2 -o json -ngl 99 --device Vulkan0")],
+                         "-p 0 -n 256 -d 1024 -o json -ngl 99 -r 5 --device Vulkan0")],
 }
-# The numbers the saved logs hold: (prefill tok/s, decode tok/s) of the measured iteration, for llama-bench the first
-# repetition of the prompt launch and the second of the generation launch, and for LiteRT-LM the warmup iteration's.
+# The numbers the logs hold: (prefill tok/s, decode tok/s) of a launch, the middle one of its passes 2 to 4, and for LiteRT-LM
+# the warmup iteration's. No pass but one has the middle value, and no mean is it (five_iterations, five_repetitions).
 MEASURED = {"litert-lm-cpu": (400.0, 52.0), "litert-lm-gpu": (10000.0, 500.0), "litert-lm-gpu-igpu": (10000.0, 500.0),
-            "llama.cpp": (115.432, 11.8195)}
+            "llama.cpp": (128.334, 11.7)}
 MEASURED["llama.cpp-cuda"] = MEASURED["llama.cpp-gpu"] = MEASURED["llama.cpp"]
 WARMUP = {"litert-lm-cpu": (374.6, 50.0), "litert-lm-gpu": (8000.0, 300.0), "litert-lm-gpu-igpu": (8000.0, 300.0)}
 VERSIONS = {"litert-lm-cpu": LITERT_LABEL, "litert-lm-gpu": LITERT_LABEL, "litert-lm-gpu-igpu": LITERT_LABEL,
@@ -94,8 +96,30 @@ HOST_ENV = {"BENCH_WINDOWS_ROOT": r"C:\b", "BENCH_WINDOWS_MODEL_DIR": r"C:\m",
             "BENCH_WINDOWS_LITERT_DIR": "litert-v0.21.0", "BENCH_WINDOWS_VK_DEVICES": "0"}
 
 
+# what the passes 2 to 5 of a stand-in log are of the saved second one: 2 slower, 3 faster, 4 the same, 5 faster than all
+PASSES = (0.9, 1.1, 1.0, 1.3)
+
+
+def five_iterations(text: str, factors=PASSES) -> str:
+    """A saved LiteRT-LM log of two iterations as one of five: its second BenchmarkInfo once for each of the factors."""
+    marks = [m.start() for m in parsers.RE_BENCHMARK_INFO.finditer(text)]
+    end = parsers.RE_AGGREGATED_BENCHMARK_INFO.search(text).start()
+
+    def times(factor):
+        faster = re.sub(r"(Speed: )([\d.]+)", lambda m: f"{m[1]}{float(m[2]) * factor:.2f}", text[marks[1]:end])
+        return re.sub(r"(Time to first token: )([\d.]+)", lambda m: f"{m[1]}{float(m[2]) / factor:.2f}", faster)
+    return text[:marks[1]] + "".join(map(times, factors)) + text[end:].replace("median of 2", f"median of {1 + len(factors)}")
+
+
+def five_repetitions(name: str, text: str) -> str:
+    """The saved llama-bench log with its own prompt repetitions (115.432, 128.334, 160.973, 154.491, 160.855: the middle one
+    of the first three counts) or five for the reply (the middle one of the second to the fourth)."""
+    return text if name != "llama-decode" else re.sub(r'"samples_ts": \[[^\]]*\]', '"samples_ts": [ 9.1, 11.9, 11.5, 11.7, 20.3 ]', text)
+
+
 def saved(name: str) -> str:
-    return (DATA / f"{name}.console.txt").read_text(encoding="utf-8")
+    text = (DATA / f"{name}.console.txt").read_text(encoding="utf-8")
+    return five_iterations(text) if name.startswith("litert") else five_repetitions(name, text)
 
 
 def bench_on(text: str, device: str, backend: str, gpus: str) -> str:
@@ -215,7 +239,8 @@ class Planning(Case):
         arms = ["litert-lm-cpu", "litert-lm-gpu", "litert-lm-gpu-igpu", "llama.cpp", "llama.cpp-cuda", "llama.cpp-gpu"]
         for i, row in enumerate(rows):
             self.assertIn(names[i // 6], row.model_id)  # a sitting cut short leaves whole models
-            self.assertEqual((row.arm, row.runs, row.task), (arms[i % 6], 3, TASK))
+            # three runs that count, and one before them where a run builds caches
+            self.assertEqual((row.arm, row.runs, row.task), (arms[i % 6], 3 if row.arm == "llama.cpp" else 4, TASK))
             self.assertEqual((row.regime, row.ctx), ("warm", 2048) if row.runtime == "litert-lm" else ("cold", 0))
 
     def test_launches(self):
@@ -621,7 +646,9 @@ class Records(Case):
         for arm, recs in by_arm.items():
             for run, rec in enumerate(recs, 1):
                 c, m = rec["conditions"], rec["metrics"]
-                self.assertEqual((m["coldRun"], m["firstEver"]), (False, False), arm)
+                # run 1 built the caches of its engine or driver; llama.cpp on the CPU builds none
+                built = run == 1 and arm != "llama.cpp"
+                self.assertEqual((m["coldRun"], m["firstEver"], c["launchFirstEver"]), (False, built, built), arm)
                 self.assertNotIn("protocolFlags", c)
                 self.assertEqual((c["exitCode"], rec["task"], rec["schemaVersion"]), (0, TASK, 1))
                 self.assertEqual(rec["device"]["modelIdentifier"], "Test laptop")
@@ -636,8 +663,15 @@ class Records(Case):
                 self.assertEqual((c["regime"], c["contextTokens"], c["elapsedSeconds"]), ("warm", 2048, 10.25))
                 self.assertEqual((c["warmupIteration"]["promptTokensPerSecond"],
                                   c["warmupIteration"]["decodeTokensPerSecond"]), WARMUP[arm])
-                self.assertEqual((c["nativeBenchmark"]["measuredIteration"], c["nativeBenchmark"]["countsMatch"]), (2, True))
-                self.assertEqual(rec["metrics"]["harnessStamp"], rwm.HARNESS_STAMP)
+                self.assertEqual((c["nativeBenchmark"]["measuredIterations"], c["nativeBenchmark"]["countsMatch"]), ([2, 3, 4], True))
+                self.assertEqual(rec["metrics"]["harnessStamp"], rwm.HARNESS_STAMP + "+passes-2-4")
+                # every iteration is kept with what its own BenchmarkInfo says
+                prompt, reply = MEASURED[arm]
+                self.assertEqual([(p["pass"], p["promptTokensPerSecond"], p["decodeTokensPerSecond"]) for p in c["launchPasses"]],
+                                 [(1, *WARMUP[arm])] + [(n, round(prompt * f, 2), round(reply * f, 2)) for n, f in enumerate(PASSES, 2)])
+                self.assertEqual({(p["promptTokenCount"], p["generatedTokenCount"], p["endReason"], tuple(p["flags"])) for p in c["launchPasses"]},
+                                 {(1024, 256, "token count", ())})
+                self.assertEqual(rec["metrics"]["firstTokenLatencyMS"], c["launchPasses"][3]["firstTokenLatencyMS"])
                 self.assertEqual(rec["model"]["onDiskSizeBytes"], 343490560)
                 self.assertEqual(c["hostBefore"], {"quietGate": "quiet"})
         self.assertEqual(by_arm["litert-lm-cpu"][0]["conditions"]["threads"], 4)
@@ -650,7 +684,12 @@ class Records(Case):
                 c = rec["conditions"]
                 self.assertNotIn("regime", c)  # as the phones' llama.cpp records
                 self.assertEqual((c["contextTokens"], c.get("ggmlDevice")), (1280, device))
-                self.assertEqual(rec["metrics"]["harnessStamp"], rwm.HARNESS_STAMP + "+llama-bench-d1024")
+                self.assertEqual(rec["metrics"]["harnessStamp"], rwm.HARNESS_STAMP + "+llama-bench-d1024+passes-2-4")
+                # one untimed prompt pass before the prompt's repetitions, one untimed token before the reply's
+                self.assertEqual([(p["pass"], p["promptTokensPerSecond"], p["decodeTokensPerSecond"], p["firstTokenLatencyMS"]) for p in c["launchPasses"]],
+                                 [(2, 115.432, 11.9, None), (3, 128.334, 11.5, None), (4, 160.973, 11.7, None), (5, 154.491, 20.3, None)])
+                self.assertEqual([t["samples_ts"] for x in c["launches"] for t in x["llamaBenchTests"]],
+                                 [[115.432, 128.334, 160.973, 154.491, 160.855], [9.1, 11.9, 11.5, 11.7, 20.3]])
                 self.assertTrue(rec["engineArtifact"].startswith("llama-bench.exe sha256:e6c2565b4a9e207f"))
                 self.assertEqual([x["phase"] for x in c["launches"]], ["prefill", "decode"])
                 self.assertEqual([[(t["n_prompt"], t["n_gen"], t["n_depth"]) for t in x["llamaBenchTests"]]
@@ -662,7 +701,7 @@ class Records(Case):
         self.assertEqual(by_arm["llama.cpp"][0]["timestamp"], "2026-12-23T01:19:30Z")
 
     def test_summary_and_dashboard_read_the_records(self):
-        def faster(launch, run, console, meta):  # three different runs, so the page's number has to be their median
+        def faster(launch, run, console, meta):  # different runs, so the page's number has to be the median of the launches' numbers
             if launch["id"] == "r00":
                 console = console.replace("Decode Speed: 52.00", f"Decode Speed: {51 + run}.00")
             return console, meta
@@ -678,13 +717,26 @@ class Records(Case):
         self.assertEqual(rc, 0)
         with open(out / "device-runs.csv", newline="", encoding="utf-8") as fh:
             rows = list(csv.DictReader(fh))
-        self.assertEqual(({r["platform"] for r in rows}, len(rows)), ({"windows"}, 18))
-        self.assertEqual({r["cold_run"] for r in rows}, {"False"})
+        # a row for each pass: five of LiteRT-LM's launches, passes 2 to 5 of llama-bench's, whose untimed first one has no number
+        self.assertEqual(({r["platform"] for r in rows}, len(rows)), ({"windows"}, 9 * 5 + 9 * 4))
+        self.assertEqual({(r["runtime"].split("-")[0], r["launch_pass"]) for r in rows if r["cold_run"] == "True"}, {("litert", "1")})
+        self.assertEqual({r["counted_pass"] for r in rows}, {"5"})
+        # no row repeats the repetitions that have rows; the one reply repetition without a row stands on the pass after it
+        self.assertEqual({r["prefill_tps_counted"] + r["decode_tps_counted"] for r in rows}, {""})
+        self.assertEqual({(r["runtime"].split("-")[0], r["launch_pass"]) for r in rows if r["decode_tps_before"]}, {("llama.cpp", "2")})
         cells = json.loads((dash / "dashboard-v1.json").read_text(encoding="utf-8"))["cells"]
         got = {c["arm"]: (c["status"], c["decode_tps"], c["n"]) for c in cells}
-        want = {arm: ("measured", round(tps[1], 1), 3) for arm, tps in MEASURED.items()}
-        want["litert-lm-cpu"] = ("measured", 53.0, 3)
+        # run 1 built the caches and counts in no number, so two of the three are left; the one of llama.cpp's CPU row builds none
+        want = {arm: ("measured", round(tps[1], 1), 3 if arm == "llama.cpp" else 2) for arm, tps in MEASURED.items()}
+        want["litert-lm-cpu"] = ("measured", 53.5, 2)
         self.assertEqual({arm: (s, round(t, 1), n) for arm, (s, t, n) in got.items()}, want)
+        # the record alone says the same as its passes in the summary, and the fifth pass is seen
+        cold = {c["arm"]: (c["cold_prefill_tps"], c["cold_tps"]) for c in cells}
+        self.assertEqual(cold, {arm: WARMUP.get(arm, (None, None)) for arm in MEASURED})
+        for c in cells:
+            faster = ("prompt 20 %, reply 74 %" if c["arm"].startswith("llama") else
+                      f"prompt 30 %, reply {26 if c['arm'] == 'litert-lm-cpu' else 30} %, first token ")
+            self.assertTrue(c["still_rising"].startswith(f"still rising: pass 5 over the middle of passes 2 to 4, {faster}"), c["still_rising"])
 
     def flagged(self, change, arm: str, flags: list, clean: int, total: int = 18) -> list:
         self.n = getattr(self, "n", 0) + 1
@@ -707,14 +759,14 @@ class Records(Case):
         def one_iteration(console, meta):
             return console[:console.index("I0000 00:00:1798000009.000002")], meta
         rec, = self.flagged(self.on("r00", 2, one_iteration), "litert-lm-cpu",
-                            ["benchmark-iteration-count-1-expected-2"], 17)
+                            ["benchmark-iteration-count-1-expected-5"], 17)
         self.assertNotIn("decodeTokensPerSecond", rec["metrics"])
         self.assertEqual(rec["conditions"]["warmupIteration"]["decodeTokensPerSecond"], 50.0)
 
         rec, = self.flagged(self.on("r03-2-decode", 1, lambda c, m: (c.replace('"n_gen": 256', '"n_gen": 128'), m)),
                             "llama.cpp", ["decode-token-count-mismatch"], 17)
-        self.assertEqual((rec["metrics"]["promptTokensPerSecond"], rec["metrics"].get("decodeTokensPerSecond")),
-                         (MEASURED["llama.cpp"][0], None))
+        self.assertEqual((rec["metrics"].get("promptTokensPerSecond"), rec["metrics"].get("decodeTokensPerSecond")), (None, None))
+        self.assertEqual(rec["conditions"]["launchPasses"][0]["promptTokensPerSecond"], 115.432)  # what ran is on record
 
         rec, = self.flagged(self.on("r03-2-decode", 1, lambda c, m: (c.replace('"n_depth": 1024', '"n_depth": 0'), m)),
                             "llama.cpp", ["decode-depth-mismatch"], 17)
@@ -722,6 +774,42 @@ class Records(Case):
 
         rec, = self.flagged(self.on("r01", 1, lambda c, m: (c.replace("max_tokens: 2048", "max_tokens: 4096"), m)),
                             "litert-lm-gpu", ["allocation-witness-mismatch"], 17)
+
+    def test_launches_of_another_number_of_passes(self):
+        """Two or four iterations of LiteRT-LM, four repetitions of llama-bench: on record, flagged, and without a number."""
+        def cut(n):
+            def edit(console, meta):
+                marks = [m.start() for m in parsers.RE_BENCHMARK_INFO.finditer(console)] + [parsers.RE_AGGREGATED_BENCHMARK_INFO.search(console).start()]
+                return console[:marks[n]], meta
+            return edit
+        for n in (2, 4):
+            rec, = self.flagged(self.on("r01", 2, cut(n)), "litert-lm-gpu", [f"benchmark-iteration-count-{n}-expected-5"], 17)
+            self.assertEqual(([p["pass"] for p in rec["conditions"]["launchPasses"]], set(rec["metrics"]) & set(rwm.PASS_SPEEDS)),
+                             (list(range(1, n + 1)), set()))
+        rec, = self.flagged(self.on("r03-2-decode", 1, lambda c, m: (c.replace(", 20.3 ]", " ]"), m)), "llama.cpp",
+                            ["benchmark-iteration-count-4-expected-5"], 17)
+        self.assertEqual(([p["pass"] for p in rec["conditions"]["launchPasses"]], set(rec["metrics"]) & set(rwm.PASS_SPEEDS)), ([2, 3, 4], set()))
+        # one iteration in the middle generated another number of tokens: only it says so, and the launch has no number
+        def short(console, meta):
+            at = [m.start() for m in parsers.RE_BENCHMARK_INFO.finditer(console)][2]
+            return console[:at] + console[at:].replace("Decode Turn 1: Processed 256 tokens", "Decode Turn 1: Processed 200 tokens", 1), meta
+        rec, = self.flagged(self.on("r00", 2, short), "litert-lm-cpu", ["decode-token-count-mismatch"], 17)
+        self.assertEqual([(p["generatedTokenCount"], p["endReason"], p["flags"]) for p in rec["conditions"]["launchPasses"][1:4]],
+                         [(256, "token count", []), (200, None, ["decode-token-count-mismatch"]), (256, "token count", [])])
+        self.assertNotIn("promptTokensPerSecond", rec["metrics"])
+
+    def test_the_fifth_pass_is_in_no_number(self):
+        def last(console, meta):  # the fifth far slower, or far faster
+            at = [m.start() for m in parsers.RE_BENCHMARK_INFO.finditer(console)][4]
+            return console[:at] + re.sub(r"Speed: [\d.]+", "Speed: 1.00", console[at:]), meta
+        by_arm = self.records(change=self.on("r00", 2, last))[3]
+        self.check_numbers(by_arm)
+        self.assertEqual(by_arm["litert-lm-cpu"][1]["conditions"]["launchPasses"][4]["decodeTokensPerSecond"], 1.0)
+
+    def test_a_phone_keeps_its_two_iterations(self):
+        cmd = run_cell.engine_command("litert-lm", "gpu", "m.litertlm", TASK, "p.txt", None, None, 2048, regime="warm")[0]
+        self.assertIn("--num_iterations=2", cmd)
+        self.assertEqual(run_cell.WARM_ITERATIONS, 2)
 
     def test_run_that_ended_in_an_error(self):
         def failed(console, meta):
@@ -734,7 +822,7 @@ class Records(Case):
         def crashed(console, meta):
             return console[:console.index("INFO: Created")] + "E0000 INTERNAL: no memory\n", {**meta, "exitCode": 13}
         rec, = self.flagged(self.on("r00", 3, crashed), "litert-lm-cpu",
-                            ["benchmark-iteration-count-0-expected-2", "native-count-line-missing", "prefill-turns-not-one",
+                            ["benchmark-iteration-count-0-expected-5", "native-count-line-missing", "prefill-turns-not-one",
                              "prompt-token-count-mismatch", "decode-token-count-mismatch", "engine-exit-13"], 17)
         self.assertEqual(rec["conditions"]["exitCode"], 13)
         self.assertIsNone(rec["conditions"]["warmupIteration"])
@@ -942,8 +1030,8 @@ class TextRows(Case):
         for passes, stamp in ((2, ""), (3, "+three-pass")):
             plan = rwm.plan_job([path], "c", self.pins, specs, passes=passes)
             asked = [[a for a in launch["args"] if a.startswith("--num_iterations=")] for launch in plan.job["launches"]]
-            # the engine's own benchmark entry keeps its two
-            self.assertEqual(asked, [[f"--num_iterations={passes}"], [f"--num_iterations={passes}"], ["--num_iterations=2"]])
+            # the engine's own benchmark entry keeps its five, whatever the text rows make
+            self.assertEqual(asked, [[f"--num_iterations={passes}"], [f"--num_iterations={passes}"], ["--num_iterations=5"]])
             self.assertEqual([rwm.pass_stamp(row, passes) for row in plan.rows[:2]], [stamp, stamp])
 
     def test_the_records_name_the_counted_pass_and_what_is_set(self):

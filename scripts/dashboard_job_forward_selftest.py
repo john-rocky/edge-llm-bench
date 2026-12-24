@@ -27,7 +27,7 @@ import dashboard_post
 
 ROOT = Path(__file__).resolve().parents[1]
 FOLDERS = ("scripts", "android/bench", "android/ddp", "android/scripts", "ops", "matrices")
-FILES = ("android/engine-pins.json", "environment.lock.json", ".gitignore", "bench")
+FILES = ("android/engine-pins.json", "android/phone-settings.json", "environment.lock.json", ".gitignore", "bench")
 EVENING = ("auto", "--only", "s26", "--evening-send")
 CELLS_REL = "matrices/dashboard-text-v1.cells"
 MARK = '\nif __name__ == "__main__":\n    FROM_COMMAND_LINE = True\n'
@@ -394,6 +394,20 @@ def main():
         assert git(w.top, "diff", "--name-only", "HEAD") == ""
         git(w.top, "clean", "-qfd", "results")
         case("and where the builder fails too: the firing goes on, and its line says it")
+        former, = (w.top / path for path in dashboard_post.FORMER)
+        for here in (None, "built again here\n"):       # as main has it, and as an older builder left it here
+            put(w.other / dashboard_post.FORMER[0], "the table\n")
+            git(w.other, "add", "results/summary")
+            w.push("A FILE MORE")
+            out, rc = w.fire()
+            assert rc == 0 and former.read_text(encoding="utf-8") == "the table\n", out
+            if here:
+                put(former, here)
+            git(w.other, "rm", "-q", dashboard_post.FORMER[0])
+            tip = w.push("A FILE LESS")
+            out, rc = w.fire()
+            assert rc == 0 and w.head == tip and not former.exists() and git(w.top, "status", "--porcelain") == "", (here, out)
+        case("a built file that main has no more goes here too, also when it was built again here")
 
         # its own error
         at, tip = w.head, w.push("CODE AFTER AN ERROR")

@@ -1,0 +1,50 @@
+$ cd /data/local/tmp/llmbench
+$ cd /data/local/tmp/llmbench/engines/b13368-snapdragon/lib && LD_LIBRARY_PATH=/data/local/tmp/llmbench/engines/b13368-snapdragon/lib ADSP_LIBRARY_PATH=/data/local/tmp/llmbench/engines/b13368-snapdragon/lib /data/local/tmp/llmbench/engines/b13368-snapdragon/bin/llama-cli -m /data/local/tmp/llmbench/models/unsloth_Qwen3-0.6B-GGUF_Qwen3-0.6B-Q4_K_M.gguf -t 4 -c 4096 -f /data/local/tmp/llmbench/prompts/short-chat.txt -n 128 --temp 0 --top-p 1 -st -ngl 0 --device none
+
+Failed to write while dumping service battery: Broken pipe
+TEMP 333
+CEIL 1798027663.748399 3628800 4742400
+CEIL 1798027664.253882 3628800 4742400
+CEIL 1798027664.760882 3628800 4608000
+CEIL 1798027665.265905 3628800 3974400
+EXIT 0
+===OUT===
+
+
+Loading model... |-\|/-\ 
+
+▄▄ ▄▄
+██ ██
+██ ██  ▀▀█▄ ███▄███▄  ▀▀█▄    ▄████ ████▄ ████▄
+██ ██ ▄█▀██ ██ ██ ██ ▄█▀██    ██    ██ ██ ██ ██
+██ ██ ▀█▄██ ██ ██ ██ ▀█▄██ ██ ▀████ ████▀ ████▀
+                                    ██    ██
+                                    ▀▀    ▀▀
+
+build      : b13368-7b923e60a
+model      : /data/local/tmp/llmbench/models/unsloth_Qwen3-0.6B-GGUF_Qwen3-0.6B-Q4_K_M.gguf
+ftype      : Q4_K - Medium
+modalities : text
+
+available commands:
+  /exit or Ctrl+C     stop or exit
+  /regen              regenerate the last response
+  /clear              clear the chat history
+  /read <file>        add a text file
+  /glob <pattern>     add text files using globbing pattern
+
+
+
+> Explain what on-device AI means in simple terms.
+
+[Start thinking]
+
+Okay, the user wants to understand what on-device AI means in simple terms. Let me start by breaking down the term. On-device AI refers to AI models that run on the user's device rather than the cloud. So, the key points here are the device and the AI model.
+
+First, I should explain that traditional AI models are hosted on servers, which can be expensive and slow. On-device AI models run directly on the user's device, making them more efficient and cost-effective. That makes sense. Now, I need to mention the benefits like faster processing and lower costs. Also, the user's data is kept
+
+[ Prompt: 349.7 t/s | Generation: 107.9 t/s ]
+
+
+Exiting...
+

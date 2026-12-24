@@ -127,7 +127,8 @@ cat {self.root}/dump.$n''')
         env = dict(os.environ, PATH=os.path.join(self.root, "bin") + os.pathsep + os.environ["PATH"])
         done = subprocess.run([SH, "-c", shell], capture_output=True, text=True, env=env, timeout=60)
         self.stderr = done.stderr
-        return done.stdout
+        # as the phone prints it: a record keeps 120 characters of what was said, and the folder's name can be as long
+        return done.stdout.replace(str(self.root), "")
 
     def calls(self):
         path = os.path.join(self.root, "calls")
@@ -385,7 +386,10 @@ VmRSS: 1 kB
 """
         case = test_longctx.LongContextTests("run")
         self.addCleanup(case.doCleanups)
-        code, rows = case.run_mocked_cell(reads + test_longctx.TWO)
+        # two passes of one reply's length, as a launch of today makes them
+        two = test_longctx.TWO.replace(test_longctx.iteration(1986, 93, 35.0), test_longctx.iteration(1986, 256, 35.0))
+        self.assertNotEqual(two, test_longctx.TWO)
+        code, rows = case.run_mocked_cell(reads + two)
         self.assertEqual((code, len(rows)), (0, 2))
         for row in rows:
             self.assertEqual({k: row["metrics"].get(k) for k in gpu_memory.METRICS},

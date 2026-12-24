@@ -1,6 +1,21 @@
 # Fairness rules
 
-The benchmark is only useful if the comparisons are honest. The full rules:
+The benchmark is only useful if the comparisons are honest. So **every runtime is compared at its fastest public form**: for
+each place of compute (CPU, GPU, NPU) an official release (§16.9 says which), and the file, the flag and the package that its
+maker or anybody else has made public. All of them have to run in the same state, by the same clock, on the same work.
+
+The form is the maker's default until runs in turn have shown a faster public one (§16.8). When a runtime has a new release, the
+form of its rows is to be checked again until that release has run beside the old one (§16.9). Where a faster form is known and
+not measured yet, the number is a span, and an order has to hold over all of it (§16.7, no. 6).
+
+The fastest public form of each runtime, for each device and place of compute, stands in [fastest-forms.tsv](fastest-forms.tsv),
+with the proof, what was tried to find it (§16.8), and what is still to be measured. `scripts/check_fastest_forms.py` holds the
+lists and the records against it. It names the rows that run another form, and the forms that are to be checked again because a
+newer release is pinned or out.
+
+Not yet: some rows run an older or a slower form; the program names them, and §16.8 and §16.9 give the reasons.
+
+The full rules:
 
 > **Rule citations in code use slugs, not numbers.** This file and CLAUDE.md's
 > "Rules that produce wrong numbers when broken" both number their rules, and the
@@ -19,7 +34,10 @@ The benchmark is only useful if the comparisons are honest. The full rules:
 
 ## 1. Same prompt, same token budget  <!-- slug: same-budget -->
 
-Every runtime sees the same prompt text and the same `maxTokens` limit. If a runtime needs special chat-template wrapping (e.g., `<|im_start|>` tokens for ChatML), that wrapping is applied uniformly per model, not per runtime.
+The aim is the same prompt text and the same number of output tokens for every runtime; §16.5 says where this is not reached
+yet. If a runtime needs special chat-template wrapping (e.g., `<|im_start|>` tokens for ChatML), that wrapping comes from the
+chat template each model file brings, and we use it as it is. So the same message can become a different number of tokens: on
+the Mac the short chat is 21 tokens for LiteRT-LM and 63 for llama.cpp and MLX with Qwen3.8 27B.
 
 **The short chat has a context of 2,048 tokens on the Mac and iPhone too (2026-12-23).** Until then the program sized it
 to the prompt when the command named none: 672 tokens for LiteRT-LM, which llama.cpp rounded up to 768, while ExecuTorch
@@ -41,26 +59,44 @@ version does. The page gives no order between a row from before and a row from a
 | LiteRT-LM, text tasks | top-k 40 at temperature 0 | the sampler the model file names | `+litert-file-sampler` |
 | LiteRT-LM and llama.cpp, short chat without `--context-tokens` | a context of 672 tokens (llama.cpp: 768) | 2,048 | `+chat-ctx-2048` |
 | llama.cpp, models with sliding-window layers (Gemma), every task | a cache as long as the context | as long as the window, as in llama.cpp's own programs | `+llama-swa-window` |
-| MLX, `native-benchmark` with 1,024 tokens | 1,023+1 tokens on the Mac | unchanged; the package's own step on request (`--mlx-native-step package`) | none; `+mlx-default-step` on request |
+| MLX, `native-benchmark` | the prompt in a step of ours: 1,024 tokens as 1,023+1 on the Mac, on the iPhone at once (Gemma 1,023+1) | in the usual rows, the package's own step: 512+511+1 (`--mlx-native-step package`) | `+mlx-default-step` |
 
 `scripts/regression_watch.py`, `./bench digest` and the history page cut a series where its stamp changes, so none of these
-steps is told as a faster or slower release. Older rows keep their numbers. Every other row runs as before.
+steps is told as a faster or slower release. Older rows keep their numbers.
 
-**llama.cpp on the Mac and iPhone renders the GGUF's own chat template (2026-10-19).** Until then
-`LlamaCppRuntime` used `llama_chat_apply_template`, llama.cpp's built-in template set, and sent the
-prompt bare when the file's template was outside it. The Gemma 4 GGUFs' `<|turn>` template is outside
-it (unsloth's E2B and E4B files carry the same template, sha256 `241c50d8…`), so every llama.cpp Gemma 4
-row of the Apple lanes before that date ran without a chat template: 12 prompt tokens for short-chat,
-1,098 for `long-context-1024-gen256`, where the LiteRT-LM bundles read 20 and 1,106. Since then the
-adapter renders `tokenizer.chat_template` from the GGUF metadata (swift-jinja, HF's `trim_blocks` /
-`lstrip_blocks`, one user turn, `add_generation_prompt`), falls back to the built-in set, and marks a
-bare run as no measurement; every llama.cpp record says which (`conditions.chatTemplate`: `jinja` /
-`builtin` / `bare`) and what the template was told about thinking (`conditions.thinking`). The render
-equals Python jinja2's byte for byte on the five dashboard GGUFs (Gemma 4 E2B / E4B, Qwen3 0.6B / 1.7B /
-4B, both text tasks): swift-jinja 2.4.2 ignores the `{#-` / `-#}` whitespace control of comments, which
-put one `\n` after `<bos>` in the Gemma 4 template, and the adapter applies it before compiling. The
-MLX arm renders through the same swift-jinja without that step: its Gemma 4 prompts carry the extra
-token (21 / 1,107).
+**A runtime is held against its own past only where both numbers were measured in the same way (2026-12-23).** The stamp says
+only what a program of ours was told to write into it. `scripts/same_way.py` therefore compares everything that a record says of
+the way: the pass that counts and the rest before it, threads, cores and the options passed, which of a release's files and
+programs ran (`b13368` and `b13368-snapdragon` are two files of one release), the room for tokens, the length of the prompt,
+whether the model was asked to think first, for the reply speed a reply past the task's length or more than twice as long, and
+for the memory of LiteRT-LM on the Mac whether the launch built the weight cache. Where one of them changed, the history says
+"Measured in a new way since ..." and what changed, and nothing calls the step faster, slower, more or less. A new version of an
+engine stays a new version. What one side did not record cuts nothing; a session that did not name its program or cores counts
+as run like the next one that does. `scripts/build_summary.py` writes the answer for every two runs of a cell into
+`results/summary/own-past.json`.
+
+**A step between two versions is slower or faster only when it was seen twice (2026-12-24).** Either both versions ran in turn
+in one session, three starts or more of each, and no run of the one overlaps the other's; or each was measured on at least two
+nights and all numbers of the newer version (of its newest three nights) lie on one side of all of the older version's (of its
+newest three), further than the limit. Everything else is shown with both numbers and both dates as "changed between two
+measurements, not confirmed". Across an update of the device's own system it says "cannot be said yet", with the update, until
+the older version has run on the new system too. A step that also crosses two kinds of our own build (LiteRT-LM's GPU library
+linked into the program, or loaded as the separately shipped file), or launches that compiled their programs for the phone's GPU
+against launches that took them from the cache, is shown with that reason and is not the release's.
+`docs/dashboard-autopilot-v1.md` section 8 has the rule in full.
+
+**llama.cpp on the Mac and iPhone renders the GGUF's own chat template (2026-10-19).** Until then `LlamaCppRuntime` used
+`llama_chat_apply_template`, llama.cpp's built-in template set, and sent the prompt bare when the file's template was outside
+it. The Gemma 4 GGUFs' `<|turn>` template is outside it (unsloth's E2B and E4B files carry the same template, sha256
+`241c50d8…`), so every llama.cpp Gemma 4 row of the Mac and the iPhone before that date ran without a chat template: 12 prompt
+tokens for short-chat, 1,098 for `long-context-1024-gen256`, where the LiteRT-LM bundles read 20 and 1,106. Since then the
+adapter renders `tokenizer.chat_template` from the GGUF metadata (swift-jinja, HF's `trim_blocks` / `lstrip_blocks`, one user
+turn, `add_generation_prompt`), falls back to the built-in set, and marks a bare run as no measurement; every llama.cpp record
+says which (`conditions.chatTemplate`: `jinja` / `builtin` / `bare`) and what the template was told about thinking
+(`conditions.thinking`). The render equals Python jinja2's byte for byte on the five dashboard GGUFs (Gemma 4 E2B / E4B, Qwen3
+0.6B / 1.7B / 4B, both text tasks): swift-jinja 2.4.2 ignores the `{#-` / `-#}` whitespace control of comments, which put one
+`\n` after `<bos>` in the Gemma 4 template, and the adapter applies it before compiling. The MLX arm renders through the same
+swift-jinja without that step: its Gemma 4 prompts carry the extra token (21 / 1,107).
 
 Thinking is set per model family so every arm runs the mode the other arms run (`budget-mode-rule`);
 the switch is `ModelInfo.chatTemplateThinking` on the Mac / iPhone (`nil` = the family rule
@@ -86,6 +122,8 @@ one `[Start thinking]` (76 on the flat build, b8999 and b11721; 30 on the b11469
 Since then a Gemma 4 GGUF row passes the template variable on both builds, its records carry
 `conditions.thinking` `false` and every other llama.cpp prompt row `"template-default"`; the cells it
 re-measures are in `docs/dashboard-cells-v1.md` "Android llama.cpp Gemma 4 thinking (2026-10-19)".
+Rows whose records name a counted pass (`conditions.countedPass`) run `llama-server`, which makes the second pass that
+counts (§2), and the same template variable goes into the request (`parsers.llama_server_request`).
 
 ## 2. Cold and warm runs are reported separately  <!-- slug: cold-warm-split -->
 
@@ -96,72 +134,78 @@ was purely protocol):
 - **First-ever** — first launch after install: compilation/weight caches (ML Drift cache,
   Core AI Metal pipeline cache) are built during the run. One-time cost; report separately
   where relevant, never as the engine's speed.
-- **Cold** — fresh process launch, caches already on disk, first generation. This is what this
-  repo's historical "median of 3 cold launches" tables measure. It is a *first-use latency*
-  metric, *not* comparable with vendor model cards.
-- **Warm** — in-process steady state: run generation N≥2 in the same process (`--runs 4`,
-  discard run 1, report the **median of runs 2–4**). This is the vendor-card convention
-  (HF litert-community cards, Core AI marketing numbers) and the headline for cross-vendor
-  comparison.
+  On the Mac the runner writes LiteRT-LM's weight cache with one launch of its own before a row's first launch and
+  keeps it to the row's last. Before, from 2026-12-20 on, it removed the cache after every launch, so every launch
+  wrote it again while it loaded. Passes 2 to 4 of those launches ran at the same speed, but their memory reads too high.
+- **Cold** — the first pass in a new process, with the caches already on disk. Its two speeds are called cold prompt and cold
+  reply (§16.3). This is what this repo's historical "median of 3 cold launches" tables measure. It is not the time a user waits
+  after a start, because loading is outside it, and it is *not* comparable with vendor model cards.
+- **Warm** — a pass on an engine that has already run the same task once in the same process. This is the pass that counts
+  (§16.1, with the rows that do not follow it yet): the **median of passes 2 to 4** on the Mac, the iPhones, Linux (`--runs 4`)
+  and Windows, one pass in each of three launches on Android phones. This is the vendor-card convention (HF litert-community
+  cards, Core AI marketing numbers) and the headline for cross-vendor comparison.
 
-Warm-up gains are **engine-dependent** (measured: Core AI ~2.5×, LiteRT E2B ~1.1×, MLX ≈ flat),
-so cold rankings do not imply warm rankings — a table that compares engines must hold the regime
-fixed, and a table meant to be checked against official cards must be warm.
+Warm-up gains are **engine-dependent** (LiteRT-LM on Android GPUs: the second pass read the prompt 0.88 to 2.17 times as fast as
+the first, §16.11), so cold rankings do not imply warm rankings — a table that compares engines must hold the regime fixed, and
+a table meant to be checked against official cards must be warm.
 
-Every number of a cell reads one regime (2026-11-06): decode, prefill and TTFT alike are
-medians over the runs of the regime the cell headlines (`render_leaderboard.headline_regime`: cold
-for a text task on Android, warm on Mac and iPhone, warm for a protocol cell whose
-session has warm runs, and on Windows warm for a text task whose launches make four passes or more, see below). Until then prefill and TTFT pooled both regimes, and a cell whose cold and
-warm prefill read apart moved with the mix of its runs: the Pixel 11 Pro's Qwen3 0.6B CPU
-long-context-1024 cell read 168.6 and then 119.3 tok/s in two sittings (a first-ever cold run left
-the first pool; one warm run read like a cold one in the second) where cold against cold read
-−3.5 %.
+Every number of a cell reads one regime (2026-11-06): decode, prefill and TTFT alike are medians over the runs of the regime the
+cell headlines (`render_leaderboard.headline_regime`: cold for a text task on Android, warm on Mac and iPhone, warm for a
+protocol cell whose session has warm runs, and on Windows warm for a text task whose launches make four passes or more, see
+below). Until then prefill and TTFT pooled both regimes, and a cell whose cold and warm prefill read apart moved with the mix of
+its runs: the Pixel 11 Pro's Qwen3 0.6B CPU long-context-1024 cell read 168.6 and then 119.3 tok/s in two sessions (a first-ever
+cold run left the first pool; one warm run read like a cold one in the second) where cold against cold read −3.5 %.
 
-Windows text tasks with `--passes 5`: a launch of either runtime makes five passes of the task in one process (without the option
-it makes two, and the row is read like the older ones, below), and
-its number is the middle one of its passes 2 to 4, for the prompt speed, the reply speed and the first token each; the cell is
-the middle of its launches as everywhere (`bench_common.launch_rows`, `render_leaderboard.SECOND_PASS_PLATFORMS`). The first pass
-after a start is slower: Gemma 4 E2B's prompt on an RTX 5080 Laptop read 21 tok/s in pass 1 and 1,253 and 1,280 in pass 2 of the
-same two launches (2026-11-10). The engine builds its GPU programs inside the prompt's clock; how much of the time that is was not
-measured. On the CPU the prompt reads 25 to 38 % higher in pass 2 (medians of five models) and the reply 1 % lower to 2 % higher.
-And a single later pass can be off too. The first pass stays in the records and beside the cell as its cold number (`cold_tps`,
-`cold_prefill_tps`, `cold_ttft_ms`).
+Text tasks on Windows, since 2026-12-23: with `--passes 5` a launch of either runtime makes five passes of the task in one
+process, and its number is the middle one of its passes 2 to 4, for the prompt speed, the reply speed and the first token each
+(`bench_common.launch_rows`, `render_leaderboard.SECOND_PASS_PLATFORMS`; why: §16.1). llama.cpp does this with `llama-server`
+(`windows/README.md`, "Several passes of a text task"). The first pass stays in the records and beside the cell as its cold
+number (`cold_tps`, `cold_prefill_tps`, `cold_ttft_ms`). A launch that builds the engine's caches is out with all its passes
+(`conditions.launchFirstEver`), and so is one in which one of the three passes is missing, failed its text check or ended badly.
+Where all launches of a cell built the caches, the cell shows their middle with a note, in no order (§13). It never goes back to
+the first pass. `conditions.countedPass` names the last pass made.
 
-A launch that builds the engine's caches is out with all its passes (`conditions.launchFirstEver`). So is one in which one of the
-three passes is missing, failed its text check or ended badly. A cell without a launch that counts shows no number and says so, or,
-where all its launches built the caches, their middle with a note and in no order (§13); it never goes back to the first pass. The fifth pass counts for nothing. It shows whether the launch was still getting faster: where
-it is more than 5 % faster than the middle of passes 2 to 4, in the middle one of the cell's launches, on any of the three, the
-cell says "still rising" (`still_rising`) and is never called the slower one in it. All passes stay in the records and in the summary, and
-`conditions.countedPass` names the last one made.
+The 1,024 / 256 task on Windows is read the same way. LiteRT-LM makes five iterations in one process. `llama-bench` runs the whole
+prompt once untimed before its first prompt repetition and one token before its first reply repetition, so its prompt repetitions
+1 to 3 and its reply repetitions 2 to 4 are its passes 2 to 4, and the mean it prints is not used. A record there is one launch and
+holds the launch's number, with all passes in `conditions.launchPasses`.
 
-A row whose launches made fewer than four passes was measured the older way, and its number stays what it was: the first pass, for
-all three. That holds for LiteRT-LM's launches of two passes too, whose second pass stays in the records. The two states differ,
-so no order is to be read into a pair of an older row and one of five passes, nor into a pair of older rows. Stored records are
-not edited; to go back, empty `SECOND_PASS_PLATFORMS`.
+A row whose launches made fewer than four passes was measured the older way, and its number stays what it was: the first pass,
+for all three. That holds for LiteRT-LM's launches of two passes too, whose second pass stays in the records. No order is read
+into a pair of an older row and one of five passes. The two states can lie far apart, most of all on a GPU, where the engine
+builds its programs inside the prompt's clock: the short chat's 20 tokens of Gemma 4 E2B on an RTX 5080 Laptop read 21 tok/s in
+pass 1 and 1,253 and 1,280 in pass 2 of the same two launches (2026-11-10). On the CPU, in the sessions of the same day, pass 2
+read them 25 to 38 % faster and replied 1 % slower to 2 % faster (five models). Stored records are not edited; to go back, empty
+`SECOND_PASS_PLATFORMS`.
 
-Thermal guard for warm campaigns: ≥100 s cooldown between cells; verify
+Every session of a Mac and an iPhone begins with an anchor row of three passes, which shows how far the device drifts from
+session to session. Where the same runtime, model and task runs again in that session with four passes or more, the anchor's
+launch is in none of the row's numbers (`bench_common.without_short_launches`): each runtime of a row gives the same number of
+counted passes. A session that has the anchor alone keeps its number, and a launch with a pass that ended badly is never taken
+for the anchor.
+
+Thermal guard for warm campaigns: ≥100 s cooldown between cells on the iPhones, 30 s on the Mac; verify
 `initialThermalState == nominal` in the per-run JSONL post-hoc, re-run flagged cells.
 
-Both numbers matter. Cold matters for app launch latency. Warm matters for the user's second message in a chat — and for any comparison against published vendor numbers.
+Both numbers matter. What a user waits for after starting an app is "start to first word" (§16.3), and the cold prompt is a part
+of it. Warm is a new conversation in a program that has already answered once: the whole prompt is read again. It is not the
+second message of a chat, where the engine still holds the first. It is also the number for any comparison against published
+vendor numbers.
 
 ## 3. Quantization is explicit  <!-- slug: quant-explicit -->
 
 Every result row shows model size, quantization, runtime format, and backend. We never compare a 4-bit GGUF and an FP16 CoreML model as if they were the same model running on different runtimes. They are different deployment profiles.
 
-To compare two runtimes on speed, run both with the weights quantized to the same number of bits in every part of the model, embedding tables and output layer included. Then measure accuracy the same way on both (same questions, prompt, chat-template settings, decoding and scoring) and hold both to the same limit on accuracy loss relative to the unquantized model. Without these two steps, a speed gap may come from the model files, not the runtimes.
+To put a speed gap down to the runtimes, run both with the weights quantized to the same number of bits in every part of the model, embedding tables and output layer included. With the same bits, part by part, no accuracy figure is needed first; the answers of both must still pass the text check (§12). With different bits a speed gap may come from the model files, not the runtimes. The row then gives the accuracy of both files, measured the same way (same questions, prompt, chat-template settings, decoding and scoring), or says that it was not measured (§16.7).
 
 ## 4. Failed runs stay in the table  <!-- slug: failed-runs-stay -->
 
 If a runtime crashes, OOMs, hangs, or cannot support a configuration, the row stays in the table with a clear failure reason. Hiding failures makes a benchmark useless.
 
-A run whose reply is a repetition loop still has a rate, and a normal-looking one. The number of such
-a run stays and the reason stands beside it, but it gets no order and is not counted. This also holds
-where only one engine ran the model. When several engines ran it and every one loops, the model does
-it: the order stands and the row says so. In two cases there is no number, only the reason: the
-question never reached the model, and a reply of broken characters only (§12,
-`scripts/stored_reply.py`), as a Core AI Qwen3-0.6B export's `[nodeelehandlinghandling…`, decoded at
-148 tok/s on the phone (2026-08-26) and 1127 tok/s on the Mac (2026-09-08), past every timing check. The cell
-gate (`scripts/cell_gate.py`, `DEGENERATE`) flags a loop at the capture, and it is never retried: a
+A run that ended well but wrote a useless reply is not a failed run. An engine reports a normal-looking rate for it: a Core AI
+Qwen3-0.6B export decoded `[nodeelehandlinghandling…` at 148 tok/s on the phone (2026-08-26) and 1127 tok/s on the Mac
+(2026-09-08), past every timing check. §12 says when such a number stays with its reason beside it and when only the reason is
+shown. The cell gate (`scripts/cell_gate.py`, `DEGENERATE`) flags a loop when the run is made. It is never retried, because a
 re-run reproduces it.
 
 | Runtime | Model | Device | Result | Reason |
@@ -193,7 +237,7 @@ For runs where the variance matters (sustained-generation tasks, lifecycle tasks
 Any of these can change measured throughput by 30%+. Hiding them lets a runtime look better than it is.
 
 **The iPhone's CPU rows can rest between their passes (2026-12-23).** Back to back, the CPU rows of every engine fall from pass
-to pass on a phone while its thermal state still reads nominal, so the state alone is no gate. `cool-wait=<seconds>` on a CPU
+to pass on a phone while its thermal state still reads nominal, so the state alone is no gate (the rule is in §16.2). `cool-wait=<seconds>` on a CPU
 text row of a cells file makes the app wait at least that long before passes 2 to N, up to twice as long while the state is not
 nominal, with the model loaded; `conditions.restBeforeSeconds` is the time it waited. `scripts/validate_cells.py` refuses a
 file in which only some CPU text rows rest, or two engines rest for different times on one model. How long is enough is not
@@ -203,12 +247,11 @@ settled for every engine.
 
 When multiple integration paths exist (e.g., the runtime's own Swift package vs. a community wrapper), prefer the official one and note the version. Wrapper-induced overhead is a real concern but should be documented separately, not silently included.
 
-## 11. Interleave arms; never run one arm's block, then the next  <!-- slug: interleave-arms -->
+## 11. Run order is part of the measurement  <!-- slug: interleave-arms -->
 
-Run order is a hardware-state variable, and rule 9 (disclose hardware state) is not enough to
-neutralize it — disclosing thermal state does not stop order from deciding the result. A
-large model heats the GPU within seconds, and absolute decode tok/s on a Mac swings ~30% with
-thermal state, so block ordering measures the order, not the engines.
+Run order is a hardware-state variable, and rule 9 (disclose hardware state) is not enough to neutralize it — disclosing thermal
+state does not stop order from deciding the result. A large model heats the GPU within seconds, and absolute decode tok/s on a
+Mac swings ~30% with thermal state, so for such a model block ordering measures the order, not the engines.
 
 Worked example (2026-08-15, Muse-Glimmer-30B on M4 Max): in a block-ordered first attempt,
 ExecuTorch's decode **fell 26 % inside its own block**, and Core AI — the block that went
@@ -218,18 +261,19 @@ readings spread, as both did here, but not an arm depressed by the same amount o
 
 Therefore:
 
-- **Interleave arms per prompt** (A/B/…/A/B), never block per arm. The Android runner turns every
-  second round around (A B C, C B A, A B C): no arm always follows the same other arm, whose heat it
-  would then always start with.
-- **Cool down between every run** (tens of seconds for a 30B-class model on a Mac; §2's
-  ≥100 s guard for warm campaigns). On Android the rest before a launch is the longer of its own and the
-  one of the row that ran just before it: a large model's heat is the same for whichever row follows.
+- **On a phone's CPU, interleave the arms** and run every second round backwards (A/B/C, C/B/A), never block per arm. So no arm
+  always follows the same other arm, whose heat it would then always start with. The Android runner does this by itself, the Mac
+  runner with `ROUNDS=N`. Elsewhere the arms of one session may follow one another when each has three counted passes (§16.7),
+  except for a model that heats the machine (the 30B class on a Mac): interleave there too.
+- **Cool down between launches** (tens of seconds for a 30B-class model on a Mac; §2's guard for warm campaigns). On Android the
+  rest before a launch is the longer of its own and the one of the row that ran just before it: a large model's heat is the same
+  for whichever row follows. Between the passes of one launch only a phone's CPU rests (§16.2).
 - **Publish every round**, so the reader can see the order effects that remain.
-- First-position cache effects are real too: the first run after another arm has pulled a
-  multi-GB model through the page cache can read far below true (measured: 41 % below).
-  Discard such a round only on the strength of the following rounds, and say so in the table.
+- The first pass of a launch is out in any case (§16.1); what follows is about whole rounds. First-position cache effects are
+  real too: the first run after another arm has pulled a multi-GB model through the page cache can read far below true
+  (measured: 41 % below). Discard such a round only on the strength of the following rounds, and say so in the table.
 
-## 12. A run whose decoded text fails the text check is not a measurement  <!-- slug: text-check-rule -->
+## 12. A number whose reply fails the text check carries the reason and is in no comparison  <!-- slug: text-check-rule -->
 
 An engine reports tok/s from token counts and clocks; it does not read what it decoded, so
 a run that prints nothing useful gets a normal-looking rate. On the Galaxy S26 GPU the
@@ -239,75 +283,74 @@ text unrelated to the task at the 1K prefill
 (`results/raw/2026-10-06-dashboard-longctx1024-v1-s26-a2-android/NOTES.md`), both at rates
 that passed every timing check.
 
-- The Android runner checks the decoded text of every context-prompt launch (a LiteRT-LM
-  prompt task with `context-tokens=`: the two-iteration `litert_lm_advanced_main` path) by
-  default since 2026-10-06; `BENCH_TEXT_CHECK=0` turns it off. Each iteration's text is
-  stored beside its record (`*.decoded.txt`) and screened by
-  `android/bench/parsers.text_integrity`: empty or degenerate, off the task's subject (a
-  lexical screen for the current prompts' subject, on-device AI), repetition loop.
-- A FAIL run keeps its record, text and log (failed-runs-stay): `conditions.textCheck` and
-  `protocolFlags` say why, the launch is listed in `FAILURES.txt`, and a text FAIL never
-  triggers the gate's re-run — a re-run reproduces it.
-- `results/summary/device-runs.csv` carries the verdict (`text_check`: `PASS`,
-  `MARKED:<flags>`, `FAIL:<flags>`, empty = not checked). `FAIL` is a run without a number (an
-  empty or broken reply, or a prompt that never arrived): `render_leaderboard.arm_row` keeps it out
-  of every metric pool, as it keeps `firstEver` runs out, and a dashboard cell left without a number
-  shows `— (not counted: <reason> (k of N runs))`, never the rate. `MARKED` is a run whose
-  number stands with the reason beside it, in no order (a loop, or a reply off the question).
-- The screen is lexical: PASS means on the subject, not correct. A FAIL on a text a person
-  reads as a good answer is a defect of the screen, fixed in `parsers.py` — never a reason to
-  quote the rate. LiteRT-LM's short chats and llama-cli on the GPU and the NPU
-  are checked in the same way. llama-cli on the CPU stores no decoded text and is not checked, nor were LiteRT-LM's short
-  chats before v0.21.0; for those `scripts/session_check.py` reads the reply out of the log. On the Mac and the iPhone the cell
-  gate's `DEGENERATE` screens `outputSample` for repetition loops (§4).
-- **What the stored reply says of a speed** (since 2026-12-23, one rule for every engine and every table:
-  `scripts/stored_reply.py`, read when the summary is built and again when a sitting is checked).
+The rule (since 2026-12-23) is one for every engine and every table: `scripts/stored_reply.py`. It is read when the summary is
+built and again when a session is checked.
 
-  | The reply | Flag | What the tables show |
-  |---|---|---|
-  | answers an empty message, because the prompt never reached the model: the engine counted no more prompt tokens than the prompt has words, so only the chat markup was in there | `reply-without-its-prompt` | no number, "the prompt did not reach the model" |
-  | is empty or broken characters only: no word, one sign or one piece of a word again and again without a space, or a whole reply that is one string without a space | `reply-broken` | no number, "the reply is empty or meaningless" |
-  | failed the screen by its first 200 characters, or begins with a refusal that does not name the subject and went on to its token budget, and the record keeps no more | `reply-not-checked` | no number, "only the first 200 characters of each reply were saved, and they say nothing about the topic of the prompt" |
-  | goes round in circles | `reply-repeats-itself` | the number, "the reply repeats itself" beside it, in no order |
-  | never mentions what was asked | `reply-off-task` | the number, "the reply never mentions what was asked" beside it, in no order |
-  | does not answer the question, as a person read it | `reply-not-an-answer` | the number, "the reply does not answer the question" beside it, in no order |
-  | has a word of the subject, but fewer than two of the question, and is the filler text again or has hardly a small word such as "the" (checked on Linux only, by `./bench compare`) | `reply-in-other-words` | the number, "the reply uses almost no word of the question" beside it, in no order |
-  | is coherent, but in Chinese or Portuguese to an English question | `reply-in-chinese`, `reply-in-portuguese` | the number, "the reply is in Portuguese, to an English question" beside it; its order stays |
+| The reply | Flag | What the tables show |
+|---|---|---|
+| answers an empty message, because the prompt never reached the model: the engine counted no more prompt tokens than the prompt has words, so only the chat markup was in there | `reply-without-its-prompt` | no number, "the prompt did not reach the model" |
+| is empty or broken characters only: no word, one sign or one piece of a word again and again without a space, or a whole reply that is one string without a space | `reply-broken` | no number, "the reply is empty or meaningless" |
+| failed the check by its first 200 characters, or begins with a refusal that does not name the subject and went on to its token limit, and the record keeps no more | `reply-not-checked` | no number, "only the first 200 characters of each reply were saved, and they say nothing about the topic of the prompt" |
+| goes round in circles | `reply-repeats-itself` | the number, "the reply repeats itself" beside it, in no order |
+| never mentions what was asked | `reply-off-task` | the number, "the reply never mentions what was asked" beside it, in no order |
+| does not answer the question. No program can tell this; the replies it holds for are named in the code (`READ_BY_HAND`, one today) | `reply-not-an-answer` | the number, "the reply does not answer the question" beside it, in no order |
+| has a word of the subject, but fewer than two of the question, and is the filler text again or has hardly a small word such as "the" (checked on Linux only, by `./bench compare`) | `reply-in-other-words` | the number, "the reply uses almost no word of the question" beside it, in no order |
+| is coherent, but in Chinese or Portuguese to an English question | `reply-in-chinese`, `reply-in-portuguese` | the number, "the reply is in Portuguese, to an English question" beside it; its order stays |
 
-  "In no order": never the fastest or the slowest, no sentence and no count that says faster, and below the others in
-  the leaderboard. It holds where only one engine ran the row too. Where several engines ran the model and the same reason
-  stands beside every one, the model does it: the order stands and the rows say so (`render_leaderboard.settled`).
-  Beside a number in no order, for this reason or another, no sentence and no count calls a lower one the fastest
-  (`render_leaderboard.fastest`): it is not known to be.
-- **A reply goes round in circles** when fewer than half of its pieces of six characters are different and fewer than
-  12 % of the words in the last third of its characters are new, numbers aside, when it is one word again and again, or when it
-  ends in a passage of a quarter of its words that stands in it before, word for word (a long round whose second turn the token
-  budget cut). The
-  Android runner's loop screen compares whole lines only, and ONNX Runtime and LiteRT-LM cells passed it while their
-  replies repeated one thought to the end of the budget. The second line lets through a list whose items share their
-  beginning and end, code, and a poem with a refrain. A reply in Chinese that repeats itself is a loop, not an empty reply,
-  although the runner's screen counts English words.
+- **"In no order"** means: never the fastest or the slowest, no sentence and no count that says faster, and below the others in
+  the leaderboard. This holds also where only one engine ran the row. Where several engines ran the model and the same reason
+  stands beside every one, the model does it: the order stands and the rows say so (`render_leaderboard.settled`). Beside a
+  number that is in no order, for this reason or another, no sentence and no count calls a lower one the fastest: it is not
+  known to be (`render_leaderboard.fastest`).
+- **A reply goes round in circles** in three cases (`stored_reply.repeats`). Fewer than half of its pieces of six characters are
+  different, and fewer than 12 % of the words in the last third of its characters are new, numbers aside. Or it is one word
+  again and again. Or it ends in a passage of a quarter of its words that stands in it before, word for word: a long round whose
+  second turn the token limit cut. The line of 12 % lets through a list whose items begin and end alike, code, and a poem with a
+  refrain.
 - **Off the question** is asked of a whole reply in the prompt's letters. Of a beginning it is asked only where the model
   refuses ("I must inform you that I cannot …"): any other reply can name the subject later.
-- **A reply that ended before its token limit** keeps its speed, with "the reply ended after 58 tokens (limit 256)" beside it,
-  and that speed is in no order (`render_leaderboard.unlike`): it is counted over less work than the cell asks
-  for. The prompt speed of the same run is not touched. One token less than the budget is the whole budget:
-  ExecuTorch and ONNX Runtime do not count the token the prompt gives. The llama-cli runs on Android and Windows
-  record no token count, so nobody can tell their short replies.
-- **A reply that went past the limit its record names** (`parameters.maxTokens`) keeps its speed too, with "the reply was longer
-  than the task allows (492 of 128 tokens)" beside it, in no order by the same rule. These are short chats of LiteRT-LM on the Mac
-  and iPhone from before 9 November 2026, when the engine itself got the limit. Its Android program ignored the limit up to
-  v0.19.0. Those records do not carry the words, and beside a reply of 128 tokens their speed is in no order either: the
-  number of tokens is not the same.
-- Whether a reply repeats itself or names the subject takes the whole reply: the first 200 characters of a reply
-  that repeats itself look healthy. A record that keeps only the beginning is flagged `reply-not-kept-whole`. The
-  run counts, and nobody can say of it that it does not repeat itself. Where the screen of the first 200 characters missed
-  the subject, nobody can say either whether the reply is any good: `FAIL:reply-not-checked`, no number.
-- The Mac and iPhone runners write no `conditions.textCheck`, so the session checker screens each
-  run's stored reply with the same tests when the sitting is checked for its commit and keeps the
-  verdicts beside the records in the campaign dir's `text_screen.json`, which the summary reads into
-  `text_check` by the table above (`FAIL:` / `MARKED:<flags>` / `PASS:screen`; `docs/session-check-v1.md`, "The text
-  screen").
+- **Both take the whole reply.** The first 200 characters of a reply that repeats itself look healthy. A record that keeps only
+  the beginning is flagged `reply-not-kept-whole`. Its run counts, and nobody can say of it that it does not repeat itself.
+- **A reply that ended before its token limit** keeps its speed, with "the reply ended after 58 tokens (limit 256)" beside it.
+  What that does to an order stands in §16.5. The prompt speed of the same run is not touched. One token less than the limit is
+  the whole limit: ExecuTorch and ONNX Runtime do not count the token that the prompt gives. The llama-cli runs on Android and
+  Windows record no token count, so nobody can tell their short replies.
+- **A reply that went past the limit that its record names** (`parameters.maxTokens`) keeps its speed too, with "the
+  reply was longer than the task allows (492 of 128 tokens)" beside it, and is in no order. These are short chats of LiteRT-LM
+  on the Mac and the iPhone from before 9 November 2026, when the engine itself got the limit. LiteRT-LM's Android program
+  ignored the limit up to v0.19.0. Its records do not carry these words. Beside a reply of 128 tokens their speed is in no
+  order either, because the number of tokens is not the same.
+- The session whose replies failed stays the one that its row reads (§16.7, no. 1).
+
+Where the reply comes from:
+
+- The Android runner stores the text of LiteRT-LM's context prompts (a prompt task with `context-tokens=`, two passes of
+  `litert_lm_advanced_main`), of its short chats since v0.21.0 and of llama-cli on the GPU and the NPU beside the record
+  (`*.decoded.txt`), and checks it at once with `android/bench/parsers.text_integrity`: empty or degenerate, off the task's
+  subject (a word list for the current prompts' subject, on-device AI), or more than half of its lines the same.
+  `BENCH_TEXT_CHECK=0` turns this off. Its loop check compares whole lines only, so the table above has the last word.
+- llama-cli on the CPU stores no text of its own, nor did LiteRT-LM's short chats before v0.21.0. Their replies are read out of
+  the engine's log.
+- The Mac and iPhone runners check nothing themselves. The session checker reads each run's stored reply when the session is
+  checked for its commit and keeps the verdicts beside the records in the campaign dir's `text_screen.json`
+  (`docs/session-check-v1.md`, "The text screen").
+- `results/summary/device-runs.csv` carries the verdict (`text_check`: `PASS`, `PASS:screen`, `MARKED:<flags>`, `FAIL:<flags>`,
+  empty = not checked). `FAIL` is a run without a number: `render_leaderboard.arm_row` keeps it out of every number, and a cell
+  of the dashboard without another run shows `— (not counted: <reason> (k of N runs))`. `MARKED` is a run whose number stands
+  with the reason beside it.
+- A run that fails keeps its record, text and log. Its flags stand in `conditions.textCheck` and `protocolFlags`, the launch is
+  listed in `FAILURES.txt`, and it never triggers the gate's re-run, because a re-run reproduces it.
+- The check looks at words, not at meaning: `PASS` means on the subject, not correct. A `FAIL` on a good answer is a defect of
+  the check and is repaired there.
+
+Not yet:
+
+- A refusal, or a remark about the text ("this is placeholder text"), is no broken reply. Only its length should count (§16.5).
+  Where one runtime refuses and another one answers with the same model, there should be no order until we know that both sent
+  the same question. Today the check looks for the words of the subject, so such a reply counts as one off the question.
+- One word over and over from the start should have no number. Today it has one, with "the reply repeats itself" beside it.
+- Of the text runs in the tables about a third have no whole reply on record (5,279 of 16,859 on 2026-12-23), all but seven of
+  them from the Mac and the iPhones up to 2026-12-19. No cell says that its reply cannot be judged.
 
 ## 13. CPU clock ceiling falls past 15 % exclude runs, except Android long-input CPU tasks and accelerator arms  <!-- slug: cpu-cap-rule -->
 
@@ -315,7 +358,7 @@ A phone can lower a CPU cluster's frequency ceiling (`scaling_max_freq`) during 
 the thermal status a runner gates on stays at 0. On the Pixel 8a (Tensor G3) charging on AC
 at 100 %, policy4 — cpu4-7, the four A715 cores the llama.cpp arm runs on under
 `taskset f0` — fell from 2367 MHz to 1418-2130 MHz 20-30 s after a heavy prefill, with the
-battery at 33.5-37.2 °C and `Thermal Status` 0 throughout (at the start of that sitting the
+battery at 33.5-37.2 °C and `Thermal Status` 0 throughout (at the start of that session the
 HAL's `VIRTUAL-SKIN-CHARGE` sensor read 35.8 °C at mStatus 2; which policy lowered the cap
 was not traced). Of 21 llama.cpp launches on 2026-10-07, the 7 capped ones decoded at 2.9-4.6
 tok/s and the 14 uncapped ones at the cells' 2026-10-02 rates (Qwen3-1.7B 1K: 11.1 uncapped,
@@ -326,10 +369,12 @@ included), so the rule reads where the engine was allowed to run instead of assu
 launch mask (the capped records are kept as
 `results/raw/2026-10-07-dashboard-v1-pixel8a-a-llama-retake*-android/**/*.json.quarantine-cpu-cap`).
 
-- Before each launch the Android runner (`android/bench/run_cell.py`) waits up to
-  `CPUCAP_WAIT` s (default 300) for every cpufreq policy's `scaling_max_freq` to equal its
-  `cpuinfo_max_freq`; when the wait runs out the launch runs anyway and carries the flag
-  `cpu-capped-at-start` (and a line in `THERMAL_GATE.txt`), as the thermal gate does.
+- Before each launch on the CPU the Android runner (`android/bench/run_cell.py`) waits up to
+  20 minutes for every cpufreq policy's `scaling_max_freq` to be back at 95 % of its
+  `cpuinfo_max_freq` or more; when the wait runs out the launch runs anyway and carries the flag
+  `cpu-capped-at-start` (and a line in `THERMAL_GATE.txt`), as the thermal gate does, and no order
+  is read from its number (§16). `conditions.clockWait` says how long it waited. A GPU or NPU launch
+  waits 5 minutes at most (`CPUCAP_WAIT`) for the whole of the maximum.
 - During the launch the on-device sampler reads every policy's `scaling_max_freq` with the
   engine's RSS (every 0.5 s) and the engine's `Cpus_allowed_list`. The record carries each
   policy's lowest read beside its hardware maximum and CPUs
@@ -342,8 +387,8 @@ launch mask (the capped records are kept as
 - `results/summary/device-runs.csv` carries the verdict (`cpu_capped`: `true`, `false`,
   empty = not read; `cpu_max_freq`) and its depth (`cpu_cap_drop_pct`, next item);
   where the line applies, `render_leaderboard.arm_row` keeps a `true` run past the line out
-  of every metric pool after the text check (§12). A cell in which no other run counts shows the middle
-  of these runs, with a note and in no order (below).
+  of every metric pool. A cell in which no other run counts shows the middle of these runs, with a note and in no order
+  (below).
 - The line (2026-10-08). The flag stays the fact — any fall below the
   hardware maximum, judged by the runner as before; how far the ceiling fell decides the
   pool. `cpu_cap_drop_pct` is the largest `(1 − min / hw) × 100` over the policies of the
@@ -354,8 +399,8 @@ launch mask (the capped records are kept as
   dashboard's number carries `◇ cpu-capped ≤15 % (k of N runs)`. A run past the line stays
   out, as every flagged run did from 2026-10-07, and so does a flagged row of a summary built
   before the column existed. A counted run's rate is not corrected for its cap; the mark is
-  the disclosure. Material: the Galaxy S26 sittings of 2026-10-08 (USB, not charging,
-  thermal status 0 at every start; in the ONNX Runtime GenAI sitting every CPU launch whose
+  the disclosure. Material: the Galaxy S26 sessions of 2026-10-08 (USB, not charging,
+  thermal status 0 at every start; in the ONNX Runtime GenAI session every CPU launch whose
   load lasted beyond about 3 s was capped), where the prime cluster
   (policy6, cpus 6-7, 4742.4 MHz) fell furthest in every capped run. The largest fall of a run
   was 2.8 % in the LiteRT-LM GPU anchor's run 1, 11.7-14.2 % in the ONNX Runtime GenAI Qwen3
@@ -388,7 +433,7 @@ launch mask (the capped records are kept as
   llama-bench loads) — it follows the SoC's temperature (the clusters stepped down at AP
   sensor readings of 46-51 °C, two loads read), not the skin sensor (29-38 °C, under its
   first threshold) or charging (capped alike charging and not), so no phone setting removes
-  it; and the S26 sitting of 2026-10-08, where with the line alone the Qwen3 1.7B
+  it; and the S26 session of 2026-10-08, where with the line alone the Qwen3 1.7B
   1K cells of both llama.cpp arms (falls of 28-44 %) and every protocol cell (53-63 %) had no
   valid run.
 - Android long-input CPU tasks (2026-12-20 for `long-context-*`, extended to the protocol's
@@ -406,18 +451,18 @@ launch mask (the capped records are kept as
     LiteRT-LM v0.18.0 on 2026-10-18.
   - Evidence, `long-context-*`: on 2026-12-20 a Galaxy S26 ran Qwen3 0.6B
     `long-context-1024-gen256` at context 2048 on llama.cpp and LiteRT-LM CPU, with 10 runs
-    in each of three orders: first in the sitting on a cool phone, immediately after a GPU
+    in each of three orders: first in the session on a cool phone, immediately after a GPU
     warm-up as in the weekly runs, and after waiting each time for the phone's temperature to
     return to its starting value (up to 905 s). The battery was held at 80 % with charging
     stopped. Every one of the 30 runs (their records are not in this repository) fell past 15 % (big-core ceiling drops of 19-58 %,
     21-28 % in most runs with the wait). Short chats in the same orders had no run past 15 %.
   - Evidence, `native-benchmark-1024x256` (the same 1,024 tokens in, 256 out), from the stored
-    sittings in `results/summary/device-runs.csv`, not from a controlled experiment. On the
+    sessions in `results/summary/device-runs.csv`, not from a controlled experiment. On the
     Galaxy S26, 117 of 118 CPU runs with their clocks read fell past 15 % (16.2-58.3 %) in the
-    18 sittings of 2026-10-15 to 2026-12-01 that had such a fall (LiteRT-LM CPU 66, its
-    YNNPACK variant 33, llama.cpp 15, ONNX Runtime GenAI 3 of the 117); in the same sittings
+    18 sessions of 2026-10-15 to 2026-12-01 that had such a fall (LiteRT-LM CPU 66, its
+    YNNPACK variant 33, llama.cpp 15, ONNX Runtime GenAI 3 of the 117); in the same sessions
     8 of 48 short-chat CPU runs did (in 3 of them). Fifteen S26 runs of the task in the
-    sittings of 2026-11-21, 2026-12-20 and 2026-12-21 stayed within the line. On the other
+    sessions of 2026-11-21, 2026-12-20 and 2026-12-21 stayed within the line. On the other
     phones with such runs, 24 of 126 fell past it: Pixel 8a 13 of 54 (17.8-40.1 %),
     Pixel 11 Pro 3 of 18 (21.6-35.5 %), and two lab units, a Pixel 9 4 of 27 (18.1-31.0 %)
     and a Galaxy S25 Ultra 4 of 27 (56.2 %).
@@ -447,9 +492,9 @@ launch mask (the capped records are kept as
   phone holds its clock below the maximum from the start of every run (28 % on the Galaxy S26
   unit of 2026-12-23), so past the line its CPU would never have a number. The dashboard and
   the leaderboard keep the line.
-- Charging is not stopped to avoid the cap: the weekly job is unattended and a sitting
+- Charging is not stopped to avoid the cap: the weekly job is unattended and a session
   outlasts the battery. A CPU arm's cell subject to the 15 % line whose every run is capped
-  past it keeps its note, and has no order, until a sitting gives it a run that counts. The GPU
+  past it keeps its note, and has no order, until a session gives it a run that counts. The GPU
   clock is not readable from the shell on the Pixel 8a (devfreq is permission-denied); a GPU
   arm is judged on the CPUs its process may run on, like every arm, and pools as the
   accelerator arms do (above).
@@ -485,8 +530,8 @@ sign: the flag was in the record, and `render_leaderboard.arm_row` did not read 
   stay (failed-runs-stay).
 - A flag the table does not know costs its own run and no other: every reader leaves the run out as
   if it had ended badly, until the table says what the flag does. The weekly job goes on. It admits
-  and posts the sitting on its other runs, and its ledger reason, `SESSION.json`, the session check's
-  notes and the post's ledger note name the flag and the record, a lab phone's sitting included. An
+  and posts the session on its other runs, and its ledger reason, `SESSION.json`, the session check's
+  notes and the post's ledger note name the flag and the record, a lab phone's session included. An
   anchor left with too few runs is still not admitted, and the reason names the flag.
   `build_summary.py` prints it too.
 - One flag names an error of the harness that was found later: `prompt-clock-early`. Until
@@ -496,23 +541,32 @@ sign: the flag was in the record, and `render_leaderboard.arm_row` did not read 
   rate is a few percent too low and counts. The summary adds the flag to the run's
   `harness_stamp`, so no series is compared across the fix.
 - Such a flag never empties a published row by itself. When a row that has a number would have none
-  only because the table does not know a flag, the session check holds the sitting (`unknown-flag`):
-  nothing of it is committed or published until a person has added the flag to the table.
+  only because the table does not know a flag, the session check holds the session (`unknown-flag`):
+  nothing of it is committed or published until the flag has a line in the table.
 - `scripts/test_run_flags.py` collects the flags, the stop reasons and the statuses from the code of
   the runners and fails on one without a line in the table.
 
 ## 15. A `native-benchmark` rate is one pass with one whole pass before it, never a mean of later passes  <!-- slug: same-pass-rule -->
 
-Since 2026-12-23, for `native-benchmark-<P>x<D>` on Android and Windows. A phone lowers its CPU clock ceiling while an
-engine runs, so repetitions in one process are taken in different states of the phone: on the Galaxy S26 the five
-prompt repetitions of one llama-bench launch read 154.4, 95.2, 54.2, 57.9 and 108.1 tok/s (Qwen3.5 0.8B, CPU). Until
-then a llama-bench record held their mean, and a warm LiteRT-LM record one pass, its second.
+Since 2026-12-23, for `native-benchmark-<P>x<D>` on Android and Windows. It says which repetition of llama-bench is the pass
+that §16.1 asks for. A phone lowers its CPU clock ceiling while an engine runs, so repetitions in one process are taken in
+different states of the phone: on the Galaxy S26 the five prompt repetitions of one llama-bench launch read 154.4, 95.2, 54.2,
+57.9 and 108.1 tok/s (Qwen3.5 0.8B, CPU). Until then a llama-bench record held their mean, and a warm LiteRT-LM record one
+pass, its second.
 
-- What counts. llama-bench warms up with the whole prompt, so the prompt launch counts its first repetition (`-r 1`).
+- What counts on a phone. llama-bench warms up with the whole prompt, so the prompt launch counts its first repetition (`-r 1`).
   For the generation it warms up with one token only, so the generation launch counts its second (`-r 2`): the first is
   the whole pass before it. LiteRT-LM with `regime=warm`: iteration 2 of 2. One pass per run counts, and a cell is the
   median of its runs.
-- What the engine has done in that process just before the counted pass:
+- On the Mac, Linux and Windows the number of a launch is the middle one of its passes 2 to 4, for every engine that makes
+  that many. llama-bench's passes 2 to 4 are its prompt repetitions 1 to 3 and its reply repetitions 2 to 4, so there the
+  middle one of these three counts (`parsers.LLAMA_BENCH_MIDDLE_OF`), and the Windows runner asks for as many (`-r 3`,
+  `-r 4`). One repetition alone says too much about which one it is: in the 15 launches of llama.cpp's CUDA build on the
+  Windows laptop (2026-12-23, five models, five repetitions each) the one that counted until then lay more than 5 % away from
+  the middle of the ones after it in 8 launches for the prompt and in 6 for the reply. A launch that made fewer repetitions
+  keeps the one that a phone's launch counts, its cell says `(one repetition only)`, and it never pools with the others.
+  LiteRT-LM's `--benchmark` rows of two iterations keep their second.
+- What the engine has done in that process just before the counted pass (on a computer: before the first of the three):
 
   | | before the prompt is timed | before the generation is timed |
   |---|---|---|
@@ -521,6 +575,10 @@ then a llama-bench record held their mean, and a warm LiteRT-LM record one pass,
   | llama-bench, two launches | the warm-up: P tokens in | one token out, P tokens in (`-d P`), the first repetition: D out |
   | llama-bench, one launch (records without `+llama-bench-d<P>`) | the warm-up: P tokens in | six prompts of P tokens, one token out, the first repetition: D out; the generation starts on an empty context |
 
+  This is as near as llama-bench can come, and it is not equal: before its counted prompt LiteRT-LM has also generated D
+  tokens, and before its counted generation it has read one more prompt of P tokens, where llama-bench puts the context of a
+  later repetition back from memory. A cold LiteRT-LM row has nothing before its prompt and is not in the same state as a
+  llama-bench row.
 - In seconds from the start of the launch to the counted pass, the model load included (P 1024, D 256; medians of three
   runs; the launch's elapsed time less its timed passes from the counted one on, for both engines):
 
@@ -532,9 +590,7 @@ then a llama-bench record held their mean, and a warm LiteRT-LM record one pass,
   | Pixel 11 Pro, LFM3 1.7B (2026-12-20) | 24.8 | 11.1 | 30.1 | 20.3 | (11.5) |
 
   For the generation the second repetition is the nearer one in all four; on the Pixel 11 Pro LiteRT-LM has still worked
-  longer. What remains different: before its counted prompt LiteRT-LM has also generated D tokens, and before its counted
-  generation it has read one more prompt of P tokens, where llama-bench puts the context of a later repetition back from
-  memory. A cold LiteRT-LM row has nothing before its prompt and is not in the same state as a llama-bench row.
+  longer.
 - The first repetition is not always the fastest: Galaxy S26, 2026-10-06, Qwen3 4B, CPU, prompt: 17.1, 32.6, 29.4, 29.3,
   29.3 tok/s, on a run that started with the phone's thermal status nominal (the cause is not established). It counts all
   the same: the best repetition is never picked (§8).
@@ -545,34 +601,28 @@ then a llama-bench record held their mean, and a warm LiteRT-LM record one pass,
   `after 5 prompt passes` on the one-launch form. A record without a readable log keeps its mean, and a launch that ran one
   generation repetition only keeps that one (`decode mean, no log`, `decode first of 1`). Such a run never pools with
   counted ones (`render_leaderboard.arm_row` leaves it out beside them); a cell that has no other run shows its number
-  with `(mean of repetitions)` or `(first repetition only)`, and the regression watch does not compare it with the others.
+  with `(mean of repetitions)`, `(first repetition only)` or `(one repetition only)`, and the regression watch does not compare it with the others.
 - The CPU cap of a run (cpu-cap-rule) is read over the whole launch: on a record of five repetitions the fall it states
   can lie after the counted one.
 - The spread gate (`scripts/cell_gate.py`, 5 %, one re-run) reads the generation rate of the record, so the counted
   repetition. It does not read the prompt rate.
-- Not under this rule: the Mac and iPhone rows (four passes in one process on one loaded engine, the first reported as
-  cold, the median of the others, for every runtime of the app). For LiteRT-LM this holds since 2026-12-23, harness stamp
-  `+litert-one-engine`: the app loads the model once with the forced token counts and opens a new conversation for each
-  pass, which starts from an empty context. Its rows without that suffix called LiteRT-LM's `benchmark()`, which builds a
-  new engine in every call; they keep their numbers, and `render_leaderboard.latest_session` never puts the two ways into
-  one median. The one-engine way needs a method that LiteRT-LM's Swift package keeps internal
-  (`Engine.initializeForBenchmark`), so our copy of that package makes it public
-  (`ios/BenchmarkApp/patches/litert-lm-swift-engine-benchmark-public.patch`); the engine is the released binary, and
-  every such record says so (`conditions.enginePackage`, the binary's sha256 in `engineArtifact`). LiteRT-LM's Python
-  package needs no change for the same thing: a `Benchmark` keeps its engine while its `with` block is open. How a token
-  is picked is each engine's own setting, not part of this rule: LiteRT-LM keeps the sampler its model file names, in
-  these passes as before and, since the same day, in the text tasks of the Mac and the iPhone (`+litert-file-sampler`;
-  before, those passed top-k 40 at temperature 0). `conditions.sampler` says what it was, read from the file. The
-  engine seeds it anew for each conversation (the file's seed, 0 where it has none). `--litert-sampler top1` takes the
-  most likely token instead (`+litert-top1`). The step in which MLX's Swift package reads the prompt is set by our
-  program: 1,024 tokens are read as 1,023+1 on the Mac; on the iPhone 1,024 at once by a text class and as 1,023+1 by
-  Gemma's class with pictures (`conditions.mlxPrefillSplit`). No chunk of a longer prompt is above 1,023 tokens. The
-  package's own step cuts 1,024 tokens into 512+511+1.
-  `--mlx-native-step package` runs it (harness stamp `+mlx-default-step`), `--mlx-native-step <n>` a step of n tokens
-  (`+mlx-step-<n>`). Such a run is a trial: it never shares a median with the others, and
-  `render_leaderboard.latest_session` takes it only where a cell has no other. The Android rows of
-  ExecuTorch and ONNX Runtime GenAI (`matrices/native-benchmark-1024x256-v1.cells`) time one pass in a fresh process
-  with nothing before it: they are cold and are not set beside warm rows.
+- Not under this rule: the Mac and iPhone rows (§16.1: passes 2 to 4 of one launch on one loaded engine, for every runtime of
+  the app). LiteRT-LM does so since 2026-12-23 (harness stamp `+litert-one-engine`): the app loads the model once with the
+  forced token counts and opens a new conversation for each pass, which starts from an empty context. Its rows without that
+  stamp called LiteRT-LM's `benchmark()`, which builds a new engine in every call. They keep their numbers, and the two ways
+  never share a median (`render_leaderboard.latest_session`).
+  - LiteRT-LM's Swift package keeps the method for this internal (`Engine.initializeForBenchmark`), so our copy of the package
+    makes it public (`ios/BenchmarkApp/patches/litert-lm-swift-engine-benchmark-public.patch`), and it adds each turn's counters
+    to `BenchmarkInfo`. The engine itself is the released binary. Every such record says what was changed
+    (`conditions.enginePackage`) and names the binary with its sha256 (`engineArtifact`).
+  - LiteRT-LM's Python package needs no change for the same thing: a `Benchmark` keeps its engine while its `with` block is
+    open.
+  - How big the difference is, both ways alternating on one day (2026-12-23; these records are not in this repository): on the
+    iPhone 18 Pro's GPU one engine read the prompt of Qwen3 0.6B at 7,328 tok/s, a new engine for each pass at 6,924, and both
+    replied alike (189.3 and 188.7). On the Mac's GPU one engine read the prompt 2.1 to 10.4 % faster (three models), and it
+    replied between 1.6 % slower and 4.6 % faster (`devices/warm-up.tsv`).
+- The Android rows of ExecuTorch and ONNX Runtime GenAI (`matrices/native-benchmark-1024x256-v1.cells`) time one pass in a fresh
+  process with nothing before it: they are cold and are not set beside warm rows.
 - To revert: set both entries of `parsers.LLAMA_BENCH_COUNTED_PASS` to `None` and rebuild the summary. The runners then
   leave llama-bench at its default of five, and the summary holds the mean of the repetitions a record has: the numbers of
   before for every record of five, the mean of one or two for a record made in between. The dashboards still mark each such
@@ -580,176 +630,872 @@ then a llama-bench record held their mean, and a warm LiteRT-LM record one pass,
   one pass; for the old behavior there too, make `bench_common.other_pass` return "". A number in place of `None` counts
   another repetition, for one phase or both.
 
-## 16. Numbers timed in different states carry their state  <!-- slug: same-state-rule -->
+## 16. How a number is made, and when one runtime is called faster  <!-- slug: same-state-rule -->
 
-Since 2026-12-23. "Cold" and "warm" (§2) do not say what an engine has done before the pass that counts: two cold runs
-can differ by an empty run at load, two warm ones by an engine that was built again. Where the numbers of one device,
-model and task were not timed in the same state, each of them says its own, and no order is read into a difference
-between them.
+These ten rules hold for every runtime alike (since 2026-12-23). Under each stands what the published numbers or our
+programs do not meet yet. Some of the words in quotation marks that a row has to carry are not in our tables yet. How our
+tables read the rules stands in 16.11.
 
-- The states, and which runs are in them (read from the runners and the engines' source at the pinned versions):
+A *pass* is one prompt and its reply. A *launch* is one start of the program. A *session* is one unbroken series of
+launches on one device. The *place of compute* is the CPU, the GPU or the NPU.
 
-  | State | What ran in the process before the counted pass | Runs |
+### 16.1 The first full pass never counts
+
+A counted pass repeats what the same engine has already done once in the same process: the same task, the same text (or
+the same number of forced tokens), the same number of output tokens. Nothing of the first pass is reused; the prompt
+cache is off.
+
+- Mac, iPhone, Linux and Windows: the number of a launch is the middle one of its passes 2 to 4. A single pass can miss the
+  later ones.
+- Android phones: one pass after the first, in each of three launches, because the phone rests before each counted pass.
+- The number of a row is the middle one of its launches' numbers (of two launches: their mean). It is never one middle over
+  all passes of all launches.
+- A launch that builds the engine's file cache is left out with all its passes and is replaced. For LiteRT-LM on a phone's CPU
+  and GPU the launch's own log says which launch that was. On the CPU it says that the weight cache was written, or that it was
+  loaded. On the GPU every part of the model looks for its stored program and says when it was read back; a part that says
+  nothing more was made in this launch. The runner's mark counts only where the log says nothing, because it only means that the
+  runner found no note about this file, this build of the engine and this context length on the phone. Some files have a part
+  whose stored program never fits, and every launch makes it anew; such a launch counts (`engine_cache` in the summary). On the
+  Mac one launch that is not recorded builds LiteRT-LM's weight cache before a row's first launch. In rows from 2026-12-20 to
+  2026-12-23 every launch built it again while it loaded, before its first pass, and those launches count (§2).
+- llama-bench has a fixed order of its own. Section 15 says which of its repetitions count.
+- The counted pass has to be steady. A fifth pass counts in no number. It shows whether the launch was still getting faster:
+  where it is more than 5 % faster than the middle of passes 2 to 4, the row says "still rising". A number that this holds back
+  is never called the slower one; it may still be called the faster one (16.7, no. 5). On a phone one longer launch shows this,
+  once per device, place of compute and engine version. If a later pass is more than 5 % faster there, every runtime of that
+  table makes one more pass before the counted one.
+- In a run made this way, a cell without a valid counted pass shows no number and says why. It never falls back to the
+  first pass. An older row keeps its number until it is measured again, with a mark that names what ran before it (16.11).
+
+Every runtime can do this, and it does not matter where an engine puts its one-time work: while loading, in the first
+pass, or in a warm-up of its own.
+
+Not yet, these rows are measured the older way:
+
+- Text tasks on Android: the only or first pass counts, for every runtime. `llama-cli` has run two tokens before it,
+  LiteRT-LM on an NPU each graph of its file once, the others nothing.
+- Text tasks on Windows: a row whose launches made fewer than four passes counts the first one (§2). So does every row from
+  before 2026-12-23, where llama.cpp has run two tokens before it, and a new one without `--passes`: the runner's default is
+  two.
+- `native-benchmark` on Android: most LiteRT-LM rows are first passes with nothing before them.
+- LiteRT-LM's `native-benchmark` rows on the Mac and the iPhones without the stamp `+litert-one-engine` built a new engine for
+  every pass (§15).
+- On the Mac, ExecuTorch's program is started for every run and counts its second pass, and LiteRT-LM's 2K text counts the
+  second pass of eight launches.
+- LiteRT-LM's older text rows on the iPhones: the engine wrote on, untimed, after the counted tokens, and the next pass
+  began at once.
+- Some cells have one or two counted passes, not three.
+- No longer launch has checked yet that the counted pass is steady on the Android phones.
+
+### 16.2 Engine warm, phone cool, and both sides from the same start
+
+- On a phone's CPU the phone rests for 120 s before each counted pass, while the engine stays loaded. Without
+  that rest the distance between two engines changes, and the heat state does not show it: on the iPhone 18 Pro (Qwen3 0.6B, 1K
+  text, 2026-12-23; these records are not in this repository) LiteRT-LM replied 1.9 % slower and ONNX Runtime 4.7 %, while the
+  phone still said "nominal". GPUs, NPUs, Windows, Linux and the Mac get no such rest, unless their passes show a falling clock.
+- The 1,024 / 256 task has no rest inside a launch, for any runtime, because llama-bench cannot rest between its
+  repetitions. Each launch starts after the phone's rest, and every runtime counts the pass right after one full pass. Such a
+  row never stands in one order with a row that had the rest.
+- Before a launch on our own phones we wait until the clock ceilings of the small and the big cores are back at 95 % or more of
+  the hardware's maximum, for at most 20 minutes. After that the launch runs all the same, and a CPU number from it stands
+  without an order. On an iPhone no program can read a ceiling; there a launch waits for the heat state "nominal". We ask for no
+  start temperature. On Android phones the runner records the battery's temperature when a launch starts
+  (`conditions.batteryTemperatureInitialC`). The first records with it are from 20 September 2026, and a little under half of
+  all Android records have it. No iPhone record has one. Not yet: from the next large update on, a comparison on a phone's CPU
+  takes this into account. Where the side that is behind started 3 °C or more warmer, by the middle one of each side's launches,
+  what such a start has cost on that phone is first taken off the lead, and a side is called faster only if enough is left.
+  Launches of one and the same row, inside one set of runs, gave this line. The warmer one was typically more than 10 % worse
+  from 4 °C on a Galaxy S26 (prompt and first token) and about 10 % worse from 4 °C on a Pixel 8a (reply). On a Pixel 11 Pro the
+  reply typically lost 4 to 8 %, and about a third of the pairs that lay 3 to 9 °C apart lost more than 10 %. For any other
+  phone 3 °C is a choice and not a measurement. On the phones' GPUs a warmer start typically cost 2 % or less, so there is no
+  such line. Where a record does not say how warm the phone was, an order inside one set of runs stands as it is, and such
+  orders are counted apart. An order between two sets of runs then asks for a larger lead (16.7, no. 6).
+- A phone in a device lab is another phone. The Galaxy S26 units we use there run an older system and GPU driver and start with
+  lowered CPU ceilings (72 % for the big cores). On the GPU they read prompts at 0.84 of our own phone's speed and reply at 0.92
+  (LiteRT-LM, the 1K text, the middle of 20 like pairs). So a lab number is marked, and it never stands in one order or one
+  median with a number of our own phone. Where the ceiling was lowered from the start, the number stays with words such as "the
+  lab's phone started with its big cores' clock ceiling at 66 to 72 % of the maximum" (§13).
+- Other work beside a launch, on the Mac, Linux and Windows. From half a core on beside a CPU row, from one full core on beside
+  a GPU or NPU row, the number stays with the words "other programs ran beside a launch". What that does to an order stands in
+  16.7, no. 5. LEADERBOARD.md and DASHBOARD.md say it beside the number, also where it stands alone (`beside_mark`). Not yet:
+  the weekly page does not.
+- Sometimes something else took the computer during a session, and the records of its launches do not show it. Such a session is
+  named in `devices/disturbed-runs.tsv`, with the place of compute and the reason. Its numbers of that place stay and say so,
+  and they have no order until they are measured again.
+- On the Mac's CPU a row measured since the evening of 22 December 2026 has no order unless its record says how busy the whole
+  machine was. Its number stays and says that the load is not known.
+- A run with the system's Low Power Mode on is in no number (`low-power-mode`, §14): the mode holds the processors down.
+- A Windows launch is out with all its passes when somebody logs in over the network while it runs or in the second before it: a
+  login starts programs of its own for some seconds. A row whose launches all had one keeps its number with a note, in no order
+  (§14).
+- An iPhone launch that starts in another heat state than "nominal" has no order, on any place of compute. Nor has a number from
+  a run that started with less than 20 % of the battery; it says "battery at the start: 15 %". The app stores the level at the
+  end of the run and how far it fell, and the start is their sum.
+- A device can slow down within a launch. Where a counted pass reads below 0.9 of the pass right before it (the middle one of
+  the launches), nobody knows which of the two speeds the runtime has. The prompt speed, the reply speed and the first token are
+  each read by themselves, on every place of compute; a first token has to come more than 10 ms later besides. The number stays,
+  and the row says that the device slowed down. An order has to hold for the best pass of each launch and for the last counted
+  pass of each (`bench_common.slowed_down`). Where it does not, there is none. llama-bench's repetitions are the passes of its
+  launch.
+- How far the ceiling falls during a launch is recorded and shown. It is not a condition: the engine's own work makes it fall,
+  and its user gets exactly that speed. The older line of 15 % (§13) stays only for launches whose start was not recorded or was
+  lowered.
+
+Not yet:
+
+- On Android no runner rests between two passes; the rest begins with the second pass (16.1). On the iPhones a list can ask for
+  one in the text tasks since 2026-12-23 (`cool-wait=`, §9). One list does (`matrices/dashboard-aa-v1-ios.cells`).
+- 21 of our 40 iPhone lists with 1,024 / 256 rows let them rest before each pass, for 15 to 240 s.
+- The wait before a launch asks for the full maximum and ends after 300 s; the launch then runs with a flag (§13).
+- What other programs did while the counted passes ran is known only for some launches on the Mac: those that a log with one
+  line a second has (`devices/beside-counted.tsv`). There the order reads the average over that time (`beside_cores` in the
+  summary; `beside_read` says from what). For the seconds that the log misses, the larger of that average and the look just
+  before the launch counts. The log has to have at least three seconds, and half of the time. Counted passes of less than three
+  seconds are read from up to two seconds before them on. A program below a fifth of a core is not in the log, so the number is
+  a lower bound.
+- Every other launch on a computer has one look. On the Mac and on Linux it is just before the launch. On Windows it is the
+  second before and the second after it; the counters over the whole launch hold the engine's own work too. Such a look can miss
+  a program that started later, and it can name one that had ended. So the words say when a number is from a look. On Linux the
+  runner also reads in every run what other programs took of the engine's cores, and repeats a round in which it was more than
+  10 %. A launch without a look on record takes nothing away. A phone's launch has none.
+- No table says beside a number that the device slowed down. The answer about an order says it, and `row_notes` has the words.
+
+### 16.3 The first pass is kept, under names of its own
+
+- **Start to first word:** from the start of the program to the first visible word of the first pass, by the wall clock.
+  Loading is inside it.
+- **Cold prompt** and **cold reply:** the two speeds of the first pass in a new process.
+- The time to the first token without loading is neither of these, and it is never called by these names.
+
+Order, color and headline come from the counted pass alone.
+
+Not yet: only the Windows runner records "start to first word" (`startToFirstTextFromLogMS`), and no table shows it. The text
+tasks on Android still head their cells with the first pass (16.1).
+
+### 16.4 One clock for the prompt, one for the reply
+
+**Prompt speed** is the number of prompt tokens divided by the time from the start of the prompt pass to the first output
+token. **Reply speed** is the number of reply steps after the first token divided by the time of those steps. Prompt,
+first step and reply of a cell come from one pass.
+
+- Every runtime's prompt speed comes from its engine's own clock. The other runtimes' clocks stop at the first output token, or
+  one pick of a token before it, on every device where we compare them. LiteRT-LM's stops one step earlier: it feeds the last
+  prompt token with the first reply step. That first step, from the same pass, is added, as far as it lies in the reply's clock.
+  What the engine does between its two clocks, such as a copy of the model's state for a later message, is no reading of the
+  prompt: the time to the first token holds it, the prompt speed does not. Where the pass has none on record, we add the median
+  first step of runs that are alike in device, model file, engine version, task and state. Where there is none either, the speed
+  is a span and is called an estimate: at most the engine's own rate, at least the rate with the longest first step on record.
+  An order has to hold over the whole span.
+- In a table the prompt speed by this clock stands in front, and the engine's own number beside it. A first pass keeps the
+  engine's own number, with words that say so: its first step holds the one-time work of a new process.
+- The timers of llama-bench, ONNX Runtime and ExecuTorch's Gemma 4 program stop when the scores of the last prompt token are
+  ready. Nothing is added: what is missing is the pick of one token, far less than a millisecond.
+- llama-bench times prompt and reply in two separate runs.
+- The time to the first token is counted from the moment the question is handed over, with the model loaded and after the rest
+  (16.2). Whatever a phone needs to wake up is in it, for every runtime alike. On Android that includes what an engine does
+  before its own clock starts (`measurement.md`, "One start on Android").
+- Two programs that each time themselves have one clock only when `measurement.md` names the same start and the same end for
+  both timers. ExecuTorch's and ONNX Runtime's first tokens on the Mac have not, so they have no order.
+- In our Mac and iPhone app the first text of LiteRT-LM can come so late that it says nothing about the first token. It is left
+  out when 50 or more tokens were held back, when it comes more than 50 mean steps after the prompt in a later pass, or more
+  than a minute after it. Every other record lies far below these three lines (2,928 records up to 2026-12-23).
+- Our Mac and iPhone app has a second clock for the prompt. Where the two clocks do not fit together in half of the runs or
+  more, the number has no order.
+  - In an engine's own benchmark the second clock is the time of the whole call (`wallSeconds`). The engine's prompt time and
+    reply time have to add up to it, to a tenth of the time asked about plus 0.02 s. What the call spent before its request is
+    taken off first; for Core AI that is a pause of 0.05 s that our app makes, also where the record does not say it
+    (`CORE_AI_PAUSE`). LiteRT-LM is asked only where all passes ran on one engine, because the call of the older program also
+    made its engine.
+  - In a text task it is the time to the first text. That may be twice the engine's prompt time plus 20 steps of its reply and
+    0.02 s at most. The side with the higher prompt speed also has to be ahead with its first text by more than 5 %.
+  - In December 2026 the first two limits refused none of 111 stored numbers of the benchmark and none of 559 of the long texts.
+  - No clock shows a prompt that the engine kept from an earlier run and did not read again: it truly takes that little time.
+- `measurement.md` names the line of source where each engine's prompt timer stops ("One clock for a comparison").
+
+Not yet:
+
+- The tables show the prompt speed that each engine reports, so LiteRT-LM's stands there without the first step. Only the
+  order is read by the common clock.
+- LiteRT-LM's time to the first token is measured where the first step of the pass is on record: the prompt's time and that
+  step. That is so on Android and on Windows since v0.21.0. In every older version and in the forced runs on the Mac and the
+  iPhones it is still the engine's own formula, the prompt's time and one average step. There it is called an estimate and
+  stands with its two ends.
+- LiteRT-LM's reply speeds hold the first step, with the one-time work of a new process in it. One token more than steps is
+  counted in the text tasks of llama.cpp, MLX and Core AI in our Mac and iPhone app, in MLX's 1,024 / 256 rows, in LiteRT-LM's
+  Mac and iPhone rows up to v0.19.0, in llama.cpp's 2K text on the Galaxy S26, and by ExecuTorch's Gemma 4 program on the
+  phones: 0.4 to 0.8 % too high. The summary has a column that divides every runtime's reply in the same way (`reply_tps`), and
+  the tables still show `decode_tps`.
+- On the Mac, ONNX Runtime, ExecuTorch and LiteRT-LM on the NPU read the first token on other clocks than the runtimes in
+  our app.
+
+### 16.5 The same work
+
+The same text or the same number of forced tokens. The same number of output tokens; one more or less is allowed, because some
+engines report the steps after the first token. The same context length, as the engine allocated it: 2,048 tokens for the short
+chat, the 1K text and the 1,024 / 256 task, and the task's own size above that. llama-bench makes its context from the token
+counts. What counts is the length that a file is built for, not the length that was asked for: a LiteRT-LM file built for 4,096
+tokens reserves 4,096, and a longer reserve made this engine slower in v0.16.0; for v0.21.0 that is not settled. Where the other
+engine is as fast with the longer length, measured or by its design, both did the same work: the order stands, with the words
+"compared at a context of N tokens". Where the side with the shorter length is ahead, a longer one might cost it as many times
+as the two lengths differ (2,048 beside 4,096: two times), on a CPU a tenth more (`LENGTH_COST`). Where that cost was measured
+for one of the two engines, the measured cost and a tenth more counts in its place, if it is smaller (`LENGTH_ROOM`). The order
+has to hold after that. Where the side with the longer length is ahead, it keeps its order if a longer length is known to make
+one of the two engines no faster; a measured gain is taken off. If nobody knows that for either engine, there is no order, and
+the reason names the run that would tell. This is the same for every runtime. Two kinds of engine differ:
+
+- An engine whose cache grows with the text (MLX, and Core AI on the GPU) holds the same context in its maker's way. Such a pair
+  can have an order.
+- Where the file fixes the size, as files for an NPU do (1,024 tokens on the Galaxy S26, 4,096 on the Mac and the Windows
+  laptop), the size belongs to the file. An order speaks at most of "each runtime's own file" (16.7).
+
+The length of a LiteRT-LM file is read from the file (`models/litertlm-context.json`), and `context_note` has the words for its
+row: "asked for a context of 2,048 tokens, runs with 4,096: its file is built for that length". What a longer length costs the
+other engine stands in `devices/reserved-context.json`, each line measured or read in the engine's source. The same three cases
+hold for a file whose length is not known; its row says `not on record`:
+
+- **As fast.** The order stands and says so. By design: MLX (both packages) and Core AI on the GPU, whose cache grows with the
+  text; llama.cpp for the prompt and the reply, and for the first token on Android, Linux and Windows; ONNX Runtime on the CPU
+  for the prompt and the reply. Measured besides, with llama.cpp's build b8999: its prompt and its reply on the M4 Max's GPU and
+  on the Galaxy S26's CPU.
+- **Slower by a measured amount.** The order has to hold after it. So it is for LiteRT-LM on the CPU and the GPU (measured on
+  the M4 Max, the iPhone 18 Pro and the Galaxy S26), and for llama.cpp's first token in our app on the Mac's GPU.
+- **Not known.** The ratio of the two lengths is taken off the side with the shorter one, as said above. So it is for
+  llama.cpp's first token in our iPhone app, for ONNX Runtime's reply on a GPU and for its first token on the iPhone's CPU:
+  their code says that a longer length costs something, and nobody has measured how much. An engine, a place or a number that is
+  in no line of that file is not known either, for example LiteRT-LM on Windows and on Linux. A measured cost counts only where
+  the two lengths lie no further apart than in the measurement.
+
+No prompt cache, and no copies of the state saved for one (llama.cpp: `--ctx-checkpoints 0`): they only serve a later
+prompt, and making them cuts the prompt into steps.
+
+Every runtime sends the model's own chat template, with nothing said about thinking. Where one runtime cannot send that text
+(`llama-cli` turns thinking on by itself), every runtime of that model gets one explicit setting: the one that the model follows
+by itself when nothing is said. Two prompts may differ by two tokens or by 1 %, whichever is more, for example by a line break
+of the template, and the row then names both counts. Beyond that the difference in length is an open question with a size (16.7,
+no. 6). In the first token and the reply, the side that read the longer prompt and is ahead keeps its order: it had more to do.
+The side with the shorter prompt keeps it only when the gap is larger than the missing tokens can explain: for the first token
+the ratio of the two lengths, rounded up to a whole number, because an engine can read a prompt in steps of one length, and 9 %
+more; for the reply the largest loss that we measured. For each 100 tokens more that is 2.3 % on the Android GPUs, 70.2 % on
+their CPUs, 2.6 % and 5.9 % on the Mac's GPU and CPU, 8.9 % and 12.5 % on the iPhones'. A prompt speed is the other way round.
+It can grow with the length of the prompt, by the ratio of the two lengths at most, so there the side with the longer prompt
+needs the larger gap. The speed of the side with the shorter one is read 9 % lower, as it might be with more to read. That holds
+for one wording whose two prompts are fewer than 100 tokens apart. LiteRT-LM and Core AI have files with graphs for several
+prompt lengths, so nobody knows how much longer a longer prompt takes there; with the shorter prompt they are never called
+faster in the first token. The same holds for ONNX Runtime on a CPU, there in the prompt speed too: its prompt time grew up to
+14 times more than the prompt. Where we have no figure for the loss (Windows, Linux, every NPU), the side with the shorter
+prompt is never called faster in the reply. Two different texts, prompts that lie further apart, or a side without a token count
+on record, have no order. The two versions of the 1K text count as one text.
+
+The short chat stays at 2,048 tokens of context also where an engine reads its whole reserved context at every reply step, as
+LiteRT-LM does on a CPU. The row then says so.
+
+In the text tasks we ask for temperature 0 where a program needs a value from us (llama.cpp, MLX, Core AI, ExecuTorch, ONNX
+Runtime), because we check the answers by comparing texts. LiteRT-LM takes what its model file says. A number from runs that
+drew their tokens at random says "tokens drawn at temperature 0.8" and has no order: another text came out, and the drawing is
+work of its own. Only the endurance chat draws them in every run ([endurance.md](endurance.md)). Everything else is a setting
+(16.8).
+
+Every runtime decodes plainly: the model itself makes one token per step. Every row of the tables in this
+repository that has a stored record decodes one token at a time, with one exception where this is not known: Core AI 0.2.0 on
+the iPhone 17 Pro. That version has no public release tag, and we ran it with a change of our own. A number without a record is
+not checked for this. Not yet: the row has not been measured again on a released Core AI. Some files bring a small helper model
+that guesses the next tokens (Gemma 4 for LiteRT-LM, for example, whose maker recommends it on GPUs), and other engines can load
+one. A row with such a helper stands under a name of its own, and beside other rows with a helper.
+
+A reply that goes round in circles or leaves the question is not the same work. Section 12 says what happens to its number.
+
+A reply that ended by itself before the limit, for example after 93 of 256 tokens, keeps its order, and the row says after how
+many tokens it ended. Where the faster side has the shorter reply, its lead in the reply speed has to be more than 10 %: a step
+gets slower as the context fills, and a short reply ends before that. A reply of fewer than 32 tokens is too short for a speed.
+
+Right answers are counted on one machine. The same file and engine gave other letters to some questions on two Linux
+machines, so two counts stand beside each other only when machine, build and questions are the same.
+
+Not yet:
+
+- llama.cpp's rows of Gemma 4, Qwen3.5 and LFM3 on Android and Linux still read the prompt in extra steps, because copies of
+  the state are made. So do those on Windows from before 2026-12-23.
+- At 1,024 / 256 on Android, llama.cpp's reply starts from an empty context in the older rows (those whose harness stamp has no
+  `+llama-bench-d`).
+- Context of the short chat. Android: 4,096 for LiteRT-LM (it is asked for none) and llama.cpp. Mac and
+  iPhones, rows from before 2026-12-23: 672 for LiteRT-LM, 768 for llama.cpp (§1).
+- Thinking is still set by the family of the model (§1), not by what the model does when nothing is said. Qwen3.5 and
+  Ornith 1.5 are told "off" in every runtime, although the LiteRT-LM files of Qwen3.5 and the MLX template of Ornith think by
+  themselves. For Gemma 4 only llama.cpp is told anything.
+- A reply that ended before its limit has no order of its reply speed, not even beside one that is as short. Nor have two
+  replies that are more than one token apart, however long they are.
+- The answer of `scripts/compare.py` names both counts where two prompts differ. No table does.
+- No row says yet that an engine reads its whole reserved context at every step.
+- For about 800 of the LiteRT-LM runs in the summary (2026-12-23) nobody can say which length their file was built for.
+- Some rows of the 1K text stand on the wording from before 2026-10-19, which is 17 tokens shorter.
+- llama.cpp's Gemma 4 thinks in rows from before 2026-10-19 that are still shown: the 2K texts on the Galaxy S26, and the
+  1K text on its GPU and NPU. LiteRT-LM's does not.
+- Older short chats of LiteRT-LM on the Android phones ran past 128 tokens, because its plain program had no limit from
+  v0.16.0 to v0.19.0. Two older short chats on the iPhone 17 Pro wrote 492 and 652.
+- Some replies end early, for example Gemma 4 on the 2K text, and Gemma 4 E4B with Core AI on the iPhone 18 Pro after 58 of 256
+  tokens.
+- In LiteRT-LM's text rows on the Mac and the iPhones from before 2026-12-23 our app set the sampler (top-k 40 at temperature
+  0; §1).
+
+### 16.6 A short chat has no prompt speed
+
+A prompt of fewer than 128 tokens is too short for a speed, and the short chat has about 20. With most model files LiteRT-LM
+fills a step of 128 tokens, so 2 tokens take as long as 100, and a single reply step is up to half of the prompt's time. The
+number stays visible, without an order, and where an order is asked for the answer is "too few prompt tokens for a speed". What
+can be compared is the time to the first token.
+
+### 16.7 When one runtime is called faster
+
+We compare only rows of the same place of compute: CPU with CPU, GPU with GPU, NPU with NPU. A view that shows each runtime at
+its fastest place has a name of its own, and no sentence says there that a runtime is faster. Two numbers are compared there
+only when both ran on the same kind of processor, and the name of the processor stands beside every number of such a row.
+
+One row stands for each runtime in such a view, and all numbers shown together come from that row: prompt, reply, first token,
+memory and start time. The prompt speed of the GPU beside the reply speed of the CPU is a pair that nobody gets. It is the row
+with the smallest sum of the whole task and the first token, in seconds. So another row than the quickest one stands there only
+when it starts to speak sooner by more seconds than it finishes later. Before that, a row from our own device comes before one
+from a device lab, and a file that any reader can get comes before an export of ours. A row whose reply fails the text check
+never stands there. This is the same for every runtime.
+
+One runtime is called faster only when all of these hold:
+
+1. **One device, enough passes.** A number from one single counted pass has no order.
+   - On a phone's CPU, iPhones included: one session, at least two launches for each side, alternating, and every second round
+     backwards (A B C, C B A, A B C), so that no runtime always runs right after the same other one.
+   - Everywhere else: one session and at least three counted passes for each side, from one launch (Mac, iPhone) or from three
+     (GPUs and NPUs of Android phones, Windows). On the Mac's CPU, on Linux and on the iPhone 17 Pro it takes two launches for
+     each side; the passes of one launch are never counted as launches. On the Mac's GPU an order of the prompt speeds of the 1K
+     text takes two launches for each side or a gap of more than 10 %. The runtimes may follow one another. With a model that
+     heats the machine (a file of 12 GB or more, or of a size nobody knows) they alternate there too. Where they did not, there
+     is no order, except on a Mac's GPU. There the slower side might be up to 1.75 times better (`HEAVY_COST`), and an order has
+     to hold with that. This size comes from the one case that is written down, a number 43 % below its own true value (§11).
+     Its records are not in this repository.
+   - The number of a row comes from the release of its engine that 16.9 names (a build that is in no release stands only where
+     no release has a row), and within that release and with the same model file from the newest session with three counted
+     passes (on a phone's CPU: two launches). Counted means after the launches that are left out. A launch that built the
+     engine's cache is one of those, so three launches of which the first one built it are two counted launches and no full
+     session. A shorter check run never replaces it. A newest session whose passes were all made stays the row's, also where
+     they failed: an older number would hide the failure.
+   - One file has one session for each device, place of compute and task. Neither another wording of a text nor another context
+     length gives it a second one. Older sessions stay in the history and are in no order. Where the chosen session ran several
+     context lengths, each of them keeps a number of its own, and the one that counts is the smallest that holds the question
+     and the answer (`one_sitting`). The passes of one length never make another one full.
+   - Numbers from different sessions are ordered only off a phone's CPU, only when the rows of each side come from one and the
+     same build of its engine and one version of the system, and only when they lie more than 10 % apart and further apart than
+     two sessions of one and the same row have done on that device, place of compute and task (`devices/sittings-differ.json`).
+     With fewer than five such pairs of sessions on record there is no order between sessions, but for the case in no. 6. Where
+     one side was measured again alone, and the newer numbers neither give an order nor are about the same, the newest session
+     in which both ran gives the order: with the releases, the model files and the context lengths that the rows show, full on
+     both sides, neither of them from before a repair, and only if the newer numbers point the same way. The order says from
+     which session it is. A side from before a repair of this bench (`devices/repairs.tsv`) is held to the largest difference of
+     all pairs, those from before the repair too. Where the repair moved the number itself, it has no order with another
+     session.
+2. **The same start,** on a phone's CPU. Both clock ceilings were recorded at the start of every launch and stood at 95 %
+   or more. No record, no order.
+   - Lab phones start with lowered ceilings that move, and two of them can differ by up to 1.6 times on the CPU. So there both
+     sides alternate inside one job on one phone, and two neighboring launches are a pair. A pair counts when both started at
+     the same ceilings, within 2 points, and neither built the engine's file cache. The order inside a pair changes from pair to
+     pair. At least three pairs of one session must remain, all of them must point the same way, and the middle one of their
+     ratios (the faster side over the slower one) must be above 1.05.
+   - On an iPhone no program can read a ceiling. There both sides start with the heat state "nominal" after the same rest, and
+     that is the record.
+   - Both sides run on the same cores: the same core mask of ours, or none, on both sides (`cpu_mask`). Each runs with the
+     number of threads that its maker names for phones (`cpu_threads`, 16.8). Otherwise there is no order. Cores that an engine
+     picks by itself are its maker's setting and take no order away: where the record of LiteRT-LM on a Pixel shows that it ran
+     on others than our mask gives (`conditions.cpusAllowedList`), our mask, or a missing one, is not compared. Without that
+     list the masks are compared. An engine that never picks its cores and yet ran on others than its mask gives was bound by
+     somebody else, and has no order. A record whose runner names both (`conditions.cpuSetupForm`) and that lacks one of them
+     has none either; an older record is not held to it.
+   - All counted launches of one side ran the same build of the engine and the same file.
+3. **The same state, the same clock, the same work** (16.1, 16.3, 16.4, 16.5). A token count or a context length that is not
+   recorded on one side gives no order. For two rows measured the older way, the largest known effect of what differs in
+   their states counts as an open question (no. 6).
+4. **The bits of the weights,** part by part (body, embedding, output), decide what an order means. The label of a file is
+   not enough.
+   - *Same bits*: only such a pair says something about the runtimes. A file that is an older export of its model does not count
+     as this kind when the same weights are known, from runs in turn, to run more than 5 % faster, in the prompt or the reply,
+     in a newer export for the same engine and place of compute. Where the newer one is not published, the row says so, without
+     its number.
+   - *With each runtime's own file*: the bits differ, because each runtime runs the file published for it or, where nobody
+     publishes one (Core AI, ExecuTorch), the file we exported with the maker's own tool. The row shows the bits of both and
+     gives the accuracy of both, or says that it was not measured. Such a pair has an order by the same six conditions, but it
+     says which pair of file and runtime is faster, not which runtime. Where a reply step reads more than 1.25 times as many
+     bits a weight from the one file as from the other, the order names the heavier file. 16.11 says how the two kinds are
+     counted.
+   - <a id="own-file-rule"></a>*Several public files of one runtime.* Every file of one model in one size class (4 bits, 8 bits)
+     keeps a row of its own. An order of the second kind then reads the file that does the whole task, prompt and reply, in the
+     least time, among those that any reader can get and whose replies pass the text check (§12). Where one of the two parts was
+     not measured, the other part alone counts, and the row says so. It is the same for every runtime. Where that file has no
+     order, no other one stands in for it. The other files say which one is read, for example "a heavier file of this model; the
+     comparison reads gemma-4-e2b-it-4bit", and they keep their orders between equal bits. Between two runtimes the order stands
+     also when one file has 4 bits and the other one 8, with the bits of both beside it. Two files of one runtime with two sizes
+     are in no order. The size is the width of the middle weight of the body; a file that was never read has the size that its
+     label or its name says, and one that says none is held against either. A file that a newer row of the same runtime and size
+     has replaced is in no order at all: it had not been run on that platform for more than 7 days before that row
+     (`read_files`). All these numbers stay.
+   - Equal labels are not equal bits. The scales stored beside the weights differ: a weight takes 8.01 bits in LiteRT-LM's
+     8-bit files, 8.25 or 8.50 in MLX's and 8.50 in llama.cpp's Q8_0; in files of 4 bits it is 4.0 to 4.5. A reply step reads
+     every weight of the body and the output head. So, within the same bits, the reply speed of the heavier side may be better
+     by the ratio of the bits that a step reads, and an order has to hold over that span. A mixture of experts reads only a few
+     of its experts in a step. Where its weights have more than one width, nobody has worked out the bits of a step, and its
+     reply has no order of this kind.
+   - <a id="public-file-rule"></a>Any reader can get both files. Either the file can be downloaded, under the repository, the
+     revision and the sha256 that we name (a repository that opens after a click on its license counts, one where a person has
+     to approve each reader does not). Or it can be made from public files with public tools by a command that we give, and a
+     second, separate build with that command gave the same sha256. The command names the public release of the tool, and the
+     list says on which day and on what kind of computer the second build was made. The list is `models/public-files.tsv`. A
+     record without a sha256 is read as the content that its repository had under that name on its day. The number of any other
+     file stays, with the words "this file is not published", and so does that of a file which the list does not know. It has no
+     order and no place in a count until the file is published, or the row is measured again with a file that readers can get.
+     This is the same for every runtime, LiteRT-LM too. `./bench compare` on your own machine asks nothing about files.
+5. **A real gap.** The slowest launch of the faster side is above the fastest launch of the slower side (a side with one launch:
+   its counted passes), and the medians are more than 5 % apart; for the time to the first token also more than 10 ms. Each of
+   these distances is read at the far end of the span of no. 6.
+   - Three things can hold a number back: its launches were still getting faster (16.1), other programs ran beside them (16.2),
+     or a known fault holds a phone's number down.
+   - A number that was still getting faster is never called the slower one, because it could have been the faster one. It may
+     still be called the faster one, with the words "it was faster all the same".
+   - Where other programs ran beside a row on a Mac's GPU or Neural Engine, an order takes a lead of more than 10 %, and of
+     more than 16 % where two to four cores ran beside the slower row. For the prompt speed and the first token of a short chat
+     it takes more than 25 % beside the slower row. Other programs slow a launch down, and they can also keep a chip's clocks
+     up.
+   - There, where the log has the counted passes of both rows and both are of one session, the difference counts: what ran
+     beside both held back both. A difference of less than one core asks for no larger lead. A faster row with one core more
+     beside it needs its 10 % too: it may owe its lead to the clocks that the other programs held up. Beyond four cores beside
+     the slower row there is no order, whatever the other row had.
+   - On another computer than a Mac, and beyond four cores, it is not known how much they can cost. There no lead is enough
+     beside the slower row, and beside the faster one it has to be more than 10 %.
+   - A Mac's CPU has lines of its own (`BESIDE_MAC_CPU`), for either row and whatever ran beside the other one. From half a
+     core to one core, the reply speed is ordered as usual, and the prompt speed and the first token take a lead of more than
+     10 %; in a short chat those two have no order. From one to two cores, the reply speed takes more than 10 %, and the other
+     two have no order until they are measured again. From two cores on no number has one.
+   - The lines for the GPU come from launches on the Mac's GPU, each read against the quiet launches of its row. Of 79 launches
+     of LiteRT-LM, MLX and llama.cpp with a prompt of 1K tokens or more and one to 2.3 cores beside them, one read its prompt
+     8.6 % slower. Of 15 launches of ExecuTorch and ONNX Runtime with two to four cores beside them, one replied 10.6 % slower.
+     In 47 launches of the short chat a first token came up to 13.3 % later (MLX with Qwen3 0.6B, 17.0 ms in place of 15.0);
+     quiet launches of the short chat lie as far apart there, up to 24 %, so this is no measured cost. In one session of 72
+     launches of LiteRT-LM, MLX, llama.cpp and Core AI on the Mac's GPU on 24 December 2026 one core more of other programs
+     beside a launch cost at most about half a percent of the reply speed. A cost for the prompt could not be told from the
+     scatter between two launches. The largest steps between two launches there (6 % in a prompt, 5 % in a reply) stood in rows
+     where the load did not explain them.
+   - The lines for the Mac's CPU come from launches of ExecuTorch and ONNX Runtime and a few of LiteRT-LM. With half a core to
+     one core beside them 19 replies were at most 3.2 % slower, and 6 prompts of 1K tokens or more at most 7.4 %. With one to
+     two cores one reply of 77 was more than 10 % slower (20.2 %), and two launches of one row with 1.28 and 1.31 cores beside
+     them read their prompt 85 % apart. The first token of a short chat differs by up to 28.9 % between quiet launches (one in
+     five by more than 10 %), so nobody can tell what other programs do to it.
+   - A phone's number that a known fault of a release or a setting of ours holds down says so. It is never called the slower
+     one, because nobody knows how much faster the row would be. It may still be called the faster one. Two cases are known
+     (`known_low`), both on the CPU: ONNX Runtime 1.30.0 reads a prompt of 1,024 tokens or more too slowly, and ExecuTorch ran
+     on the Pixel 8a with more threads than cores.
+   - Each number stands by itself. A prompt that was still getting faster holds back the prompt speed and the time to the first
+     token, a reply only the reply speed. Other programs and a known fault hold back all three.
+   - Where a record has the reply speed by the engine's clock and by the wall clock, and the two are more than 10 % apart, one
+     of them is wrong, and the reply has no order.
+6. **It survives every open question.** An open question is something that could move a number by a known amount, for example a
+   faster public file or a newer build that was measured beside it, a public flag that helps only this model, or a step that is
+   only estimated. It makes a number a span, not a point. An order or a sentence is given only when it holds over the whole span
+   of both sides. Where the two sides differ in a condition whose size nobody has measured, or stand in two sessions that nobody
+   can compare, there is an order only where the lead is larger by a fifth than the largest change that this bench has seen
+   between two sessions of one and the same row (a change of 1.30 times asks for a lead of more than 1.56 times). That change is
+   counted for the device, the kind of processor, the task and the kind of number, over five pairs of sessions or more, whatever
+   was not alike between them; there is no size for each condition alone. A task with fewer pairs takes the count of all tasks
+   of its kind. Every difference between the two sides has to be among those that were seen there in two rows or more
+   (`devices/conditions-differ.tsv`, written by `scripts/count_conditions.py`). Only the kinds of difference are compared, not
+   how large each one is, so a difference larger than any on record is not covered by this count. Where no record says how
+   warm an Android phone was, or how high its clock stood, when a launch on its CPU began, the lead also has to be larger by a
+   tenth than what the warmest starts were measured to cost on that phone (9 of 10 rows lost no more,
+   `devices/warm-start.tsv`); on a phone without that count, and on an iPhone, there is no order then. The count of changes leaves out replies
+   that failed the check, sessions that something disturbed, sessions from before a repair that moved the number, LiteRT-LM's
+   sessions with the GPU library linked into the engine (these and others stand with their reasons in
+   `devices/conditions-left-out.tsv`), and on a phone's CPU the sessions of llama.cpp in which a run fell below 0.15 of the best
+   reply speed of that phone, release and file (`devices/collapsed-replies.tsv`). A number from a session that this count leaves
+   out has no order of this kind either. Held against itself in this way, one and the same file got an order in about 3 of
+   10,000 pairs of its own sessions (24 December 2026). These were in fewer than 10 of more than 1,500 rows, nearly all of them
+   on Android phones. The order says what was not alike and how large that change was. It is never given past a reply that
+   repeats itself, ended early, ran longer or drew its tokens at random, another number of threads, another context length, a
+   number timed in another way, or a build of our own that lacks something. A heavy model that was not measured in turn has to
+   pass its own cost too. A file or a build that may be faster by nobody knows how much is no such condition: it takes no order
+   away. It is said beside the number and behind the order. The forms that we know stand in `methodology/fastest-forms.tsv`. The
+   size of a form counts only where it was measured with this very model and task, on this device and against the release that
+   the number ran. Then an order has to hold with that size (`form_answer`). A size that is the maker's word, or that comes from
+   another model, text, phone or release, does not count, and a sentence right below the number says that this was not measured
+   here yet (`form_notes`). The same holds for a number of an older release.
+
+An order speaks about the versions that the two rows name. The words faster and slower stand only where the order function gives
+an order; elsewhere the words are "by the numbers". A sentence that calls one runtime faster than another names the form and the
+version of both sides: which package or program ran, and whether its maker built it or we did (16.8). Each side ran the release
+that our files of pins named on the day of the session. A release that comes later does not take the order away by itself; it
+does when it is known to change one of the two numbers by more than 5 %, until that row is measured again.
+
+"About the same speed" is a result, not an open question, and it needs a proof of its own: that no order is possible does not
+show that two numbers are alike. We say it only of two numbers that meet every other condition, in two cases:
+
+- **In one session,** when the gap is within the plain line of no. 5: "about the same speed (within 5 %)". Every run of both
+  sides has to lie within 5 % of the middle between the two numbers. Where a single launch or other programs beside a launch
+  made the pair's line wider, the pair stays open.
+- **Between two sessions,** when the gap and what one and the same program differs by between sessions there stay within 10 %
+  together: "about the same speed (within 10 %)". Every run has to lie within 10 % of that middle.
+
+Two first tokens that are 10 ms or less apart have no order, and the reason says so. They are never called the same: 42 ms
+beside 32 is not the same to a reader. "About the same" has no place in a count of faster ones. Everything else is not known
+yet, with the reason. So a reader sees one of four things: faster, slower, about the same, not known yet.
+
+Otherwise both numbers stand without an order, with a few words on what differs. This is also so when the side that was
+measured in the worse state is ahead.
+
+The numbers in no. 1 and no. 5 come from our own records of October to December 2026: pairs of launches of one and the same
+row, which no rule should order. On the GPUs of the Mac and the iPhone 18 Pro one launch for each side gave no false order
+of the reply speed in 77 such pairs of one day (1K text and 1,024 / 256). On the iPhone 17 Pro it gave 8 in 60 (short chat).
+For the first token of the short chat 5 % alone gave 79 false orders in 318 pairs on the Mac's GPU, with the 10 ms none.
+On the CPUs of three Android phones two sessions of the same row read more than 10 % apart in 50 of 156 pairs
+(reply, 1K text, first passes), so different days say nothing there.
+
+How far two sessions of one and the same row have lain apart in those records stands in `devices/sittings-differ.json`, by
+device, place of compute, task and state. It is the largest difference of all pairs, and from 100 pairs on the one that 99 of
+100 stay under. On the GPUs, for the 1K text, it goes from under 1 % (the reply on the iPhone 18 Pro) to 58 % (the prompt of a
+second pass on the Galaxy S26).
+
+For llama.cpp on a phone's CPU the file to compare with is the public Q4_0 file. It runs faster there than Q4_K_M. Whether it
+has the bits of LiteRT-LM's file is read part by part (no. 4): yes for Qwen3 0.6B, 1.7B and 4B, no for Gemma 4 E2B, LFM3 1.7B
+and Qwen3.5 0.8B. Until such a pair is measured, the Q4_K_M row stands with the measured factor as its span where there is one.
+Where nobody measured the gain, the row keeps its orders and says that a Q4_0 file was not tried.
+
+Not yet, our tables ask for less than this:
+
+- No program of ours picks the row with the smallest sum of the whole task and the first token yet. `read_files` takes the file
+  with the shortest whole task, at one place of compute.
+- Two rows of lab phones are not read pair by pair. The order asks for one job on one phone, two alternating launches a side,
+  all of them started at ceilings within 2 points. The program that reads the pairs is there (`scripts/lab_pairs.py`), and no
+  order asks it yet.
+- The line of 5 % (no. 5) is the same for every place of compute and every number of launches. By our own records it is too low
+  on a phone's CPU, where two sets of two launches of one and the same program can lie 14 to 55 % apart. The code can read a
+  table instead (`devices/order-lines.tsv`): by device, place, task, number and count of launches, counted so that two sides of
+  one program get an order in at most 1 of 100 comparisons. It is switched off (`ORDER_LINES`), and the table is not in this
+  repository.
+- LEADERBOARD.md keeps MLX's two files of Gemma 4 E2B, and those of E4B, under model names of their own
+  (`bench_common.LOGICAL_MODELS`), so it does not set them beside the other runtimes.
+- The answer about an order says that a file is not published. LEADERBOARD.md and the dashboards do not say it beside the number
+  of a runtime's only file.
+- LEADERBOARD.md gives a score on GSM8K where one was measured for that model and runtime. No row says that it was not
+  measured, or for which file.
+- Many pairs have no order, because their rows come from different sessions or differ in what ran before, and because
+  llama.cpp's phone rows are Q4_K_M.
+- The Android runner turns every second round by itself since 2026-12-23. In older rows the runtimes of a round ran in the same
+  order each time, unless a list asked for turns.
+- `devices/sittings-differ.json` was counted on one day, 2026-12-23, and is not counted again by itself.
+- The sentence that our programs print for an order names the two runtimes, not their versions and forms (`order_words`).
+- The words of an order ("it was faster all the same", or why there is none) stand in the answer of `scripts/compare.py`, not
+  beside the numbers of a table.
+
+### 16.8 Settings: the maker's default, and one way to leave it
+
+- A setting belongs to an engine, a device and a place of compute. It is never chosen for one model or one task, with one
+  exception (the variable below). Which of a maker's public release files is used is a setting too.
+- A public flag or a public file replaces the default there when runs in turn show the whole task, prompt and reply
+  together, more than 5 % faster, and no tested model or task slower. The answer must still pass its check. The row names
+  the setting.
+- "In turn", in these rules, means that both sides alternate inside one session, with two starts or more for each side on a
+  phone's CPU and three or more everywhere else. A pair with one start for each side, always in the same order, is read by the
+  line between two sessions (16.7, no. 1).
+- A setting that helps only one model or one task changes nothing. It is an open question on that number (16.7).
+- "The fastest public form" is always said together with the range that was tried. The kinds of trial are the same for every
+  runtime: the release (16.9); on a CPU the threads and the cores they run on; the flags and start settings that the maker
+  recommends; and the file that the maker publishes for this place of compute. When a place of compute is measured again, every
+  runtime there gets the same kinds. Where only one side of a pair was tried, the pair says so.
+  [fastest-forms.tsv](fastest-forms.tsv) names for each fastest form what was tried of each kind, with the day and the records,
+  or "not tried". Not yet: no pair says it.
+- Which of the maker's forms of one release runs is a setting too: the released binary, a package, or a build of the release tag
+  after the maker's own recipe. The form that people get first is the default. Another one that people can download replaces it
+  by the same test, and the slower form then keeps a row under a name of its own. A form that is in no released file never
+  replaces the released one, however fast it is: a nightly build, our own build with an option that the maker documents, a
+  repair that no release has yet. It is measured in one session with the released form, in turn, and stands beside it under its
+  own name. This is the same for every runtime.
+- <a id="second-form-rule"></a>A runtime whose maker publishes it as two programs is one runtime, and one of the two forms is
+  the counted one. For MLX on the Mac that is the Swift package. Where a pair run in turn has shown the other form more than 5 %
+  faster on the whole task for one model, both forms count for that model (`methodology/second-forms.tsv`), and the comparison
+  reads the one that is faster there. No order stands between the two forms. A row of the form that is not read keeps its
+  number, says which one is read, and is in no order. A second form comes in and goes out only by such a pair, never by the
+  numbers of one week. The pair is run once for all the models that we follow when either form has a new official release. This
+  is the same for every runtime.
+- An environment variable is set only in three cases. The maker's own start script sets it. Or the maker's own documentation
+  names it, and it passes the test above like a public flag. Or it stands in the released source of the maker's own library and
+  passes the test above for a model. The row names it in every case. In the last case it holds for every task of that model, and
+  it goes when the release that we have pinned does the same by itself. One of this last kind is known:
+  `MLX_SDPA_D512_MIN_KL=1000000` of MLX's own core, for Gemma 4 E2B on the Mac, in every row with 1,024 tokens or more (harness
+  stamp `+mlx-sdpa-d512-min-kl-1000000`). The attention heads of 512 then stay on the path that MLX had for them up to 0.32.2.
+  On an M4 Max the reply was about 10 % faster with it (2026-12-23, two launches each, MLX's Swift package 3.33.0; the records
+  are not in this repository). On an iPhone nobody has measured it. Not yet: our programs do not set it by themselves, and no
+  weekly list or runner passes it.
+- LiteRT-LM v0.21.0 has two libraries for the CPU, XNNPACK and YNNPACK, and by default the model file decides. In a build that
+  contains YNNPACK, this one is asked first when the file has attention operations (SDPA) and none of them is fused with the
+  cache update; what it does not take goes to XNNPACK. For every Gemma model, and on iOS, it stays off. A user can set the
+  choice by hand (`enable_ynnpack`).
+- We make no change to an engine's code. (In LiteRT-LM's Swift package we make one internal method public and add each turn's
+  counters to its report, §15; the engine is the released binary.) We run what the maker ships: a released program, a Python
+  package, a library for apps. Our own build of the release's tag counts only where the maker ships nothing for that place of
+  compute, or where one pair for the place and the release, the package and our build in one session and in turn, has shown the
+  two to be the same. Until that pair has run, the row keeps its orders, and the row and the sentence of an order say "our own
+  build; the maker's package has not been measured here yet". Where the package was measured and is faster than our build, an
+  order in which our build is behind falls only when the lead over it is not larger than the measured gain of the package and a
+  tenth (`PACKAGE_ROOM`). That needs a gain measured for that very model and task. With any other model or task there is no
+  order until the package has been measured (`devices/our-builds.tsv`). The file of pins says how we build. LiteRT-LM's GPU rows
+  on Android run with the GPU library that its maker publishes for apps (`com.google.ai.edge.litert:litert-gpu`, in the version
+  that the release's own Android package names).
+- How the next token is picked is a setting too: each engine keeps what its maker or its model file sets (for temperature 0 see
+  16.5). LiteRT-LM keeps the sampler that its model file names, or takes the most likely token where it names none, in
+  `native-benchmark` and in the text tasks (`+litert-file-sampler`). `conditions.sampler` says what it was, read from the file.
+  The engine starts it anew for each conversation, with the file's seed or with 0 where it has none. `--litert-sampler top1`
+  takes the most likely token instead (`+litert-top1`). Where an order could turn on it, we measure its size in turn; above 5 %
+  it is an open question.
+- Rows that run our own build although the maker ships a package: LiteRT-LM on Android (a library) and on Windows (a Python
+  package), ExecuTorch on Android (a library) and on the Mac (a Python package). The column `package` of
+  `methodology/fastest-forms.tsv` names them. One of these pairs has run, LiteRT-LM v0.21.0 on the CPU of the Windows laptop
+  (the logs are in `results/trials/2026-12-24-litert-lm-package-windows-cpu/`). With Qwen3 0.6B at 1,024 / 256 the package read
+  the prompt 1.32 times and replied 2.11 times as fast as our build, with Qwen3 4B it replied 1.58 times as fast in the short
+  chat. That is two launches a side, so it is not settled, and the package runs in these rows next. Where a pair has not run,
+  the note behind an order says so.
+- What our own tools add is not a setting. A core mask, a number of threads, a cache size or a sampler of our app is ours
+  to repair. What belongs to the same work (16.5) is not a setting either.
+- On a phone's CPU every engine gets the number of threads that its maker names for phones: four for LiteRT-LM (its default),
+  llama.cpp (its own Android script and app) and ExecuTorch (its documentation). ONNX Runtime chooses by itself. We set no
+  core mask; an engine that picks its cores itself keeps that. A mask stays on one phone, the same for every engine that does
+  not pick its own cores, only when runs in turn show the whole task more than 5 % faster with it. It stays on the Pixel 8a:
+  the four middle cores, the mask that LiteRT-LM's own guide names for benchmarks on Android.
+- LiteRT-LM is measured at its defaults, like the others. Where one of our tools still sets something for an engine, the list
+  below names it.
+
+Not yet, our tools still add:
+
+- on the Pixel 11 Pro a core mask that keeps every runtime, LiteRT-LM too, off the fastest core;
+- on Linux (`./bench compare`) one thread for each core, for both engines. That is llama.cpp's own number, and its fastest.
+  LiteRT-LM's own number is 4, and it did the whole 1,024 / 256 task faster with 6: alternating on one machine with 8 cores in
+  7.8 s in place of 8.7 with Qwen3 0.6B, and in 8.8 s in place of 9.2 with Gemma 4 E2B; with 8 it took 7.9 and 8.7 s
+  (2026-12-23; these records are not in this repository). A weekly Linux list with 6 threads is prepared;
+- in our Mac and iPhone app a prompt step for MLX in `native-benchmark`. The usual row of the 1,024 / 256 task is the one whose
+  stamp says `+mlx-default-step`: the prompt read in the package's own step, 512 tokens for most models. A row whose stamp names
+  no step was read in a step that our program set: 1,024 tokens as 1,023+1 on the Mac; on the iPhone at once by a text class,
+  and as 1,023+1 by Gemma's class with pictures (`conditions.mlxPrefillSplit`). Such a row stays in the tables until a newer one
+  replaces it. A step of n tokens (`--mlx-native-step <n>`, `+mlx-step-<n>`) is a trial. The three never share a median
+  (`render_leaderboard.latest_session`), and every table says beside the number which one it is. But our programs still take our
+  step when nothing is passed, and no weekly list or runner passes the package's (`--mlx-native-step package`);
+- in the rows of that app from before 2026-12-23 a sampler for LiteRT-LM's text tasks and a full-size cache for llama.cpp's
+  Gemma 4 (§1).
+
+Known faster forms that are not settled yet, so each of these numbers is a span (16.7, no. 6):
+
+- LiteRT-LM on the Mac's GPU: the released package runs on WebGPU. A Metal form of the same release can be built from its
+  public source. Which of the two is faster has to be measured in turn.
+- MLX on the Mac: our rows run the maker's Swift package. In two alternating launches a side the maker's Python package
+  (`mlx-lm`) replied about 1.15 times as fast with Qwen3 0.6B and 1.09 times as fast with Qwen3 1.7B in 8 bits (23 December
+  2026; the logs are in `results/trials/2026-12-23-mlx-forms-m4max-gpu/`). With Gemma 4 E2B it was no faster on MLX 0.32.5, and
+  1.06 times as fast on MLX 0.33.0. For the two Qwen3 models it is the second counted form (above). On an iPhone the Swift
+  package is the only one.
+- llama.cpp on phone CPUs: the released Android files are built without KleidiAI, an option its maker documents. Our own build
+  with it did the whole 1K text 4 % faster than the maker's file for Snapdragon chips on a Pixel 11 Pro, and slower on a Pixel
+  8a. No release has it, so it replaces nothing.
+- llama.cpp's files for Android. Rows of llama.cpp on phone CPUs from before 24 December 2026 ran its general Android file. The
+  maker's file for Snapdragon chips, kept on the CPU, reads a long prompt much faster. It was measured with b13368 and the 1K
+  text in two alternating launches a side, on 23 and 24 December 2026 (the logs are in `results/trials/`). On a Galaxy S26 it
+  read the prompt 5.0 and 6.8 times as fast with Qwen3 0.6B and 4.2 times with Gemma 4 E2B. On a Pixel 11 Pro it was 5.4 times
+  (434 and 437 tok/s against 83 and 79), on a Pixel 8a 4.6 times (238 tok/s against 52). With this text a faster reply is not
+  shown on any of them. On the two Pixels that is one model and one file, Qwen3 0.6B in Q4_0, so the choice of this file for
+  them is provisional: a Q4_K_M file and the short chat have not been measured there, and the Pixel 8a lowered its clock in some
+  launches.
+- Gemma 4 E2B and E4B with llama.cpp: public GGUF files made from the mobile checkpoint of the model
+  (`unsloth/gemma-4-E2B-it-qat-mobile-GGUF` and its E4B sibling) are lighter than the files we run. We have not run them.
+
+ExecuTorch still runs with its own count of threads on the phones: 9 on the Pixel 8a, where our mask leaves it 4 cores, and 8 on
+the Galaxy S26. Such a number stays, with its date, and has no order (16.7, no. 2). Beside a later number of ExecuTorch with 4
+threads it is another setting, so a difference between the two says nothing about a version of ExecuTorch.
+
+And LiteRT-LM on the Galaxy S26's NPU and two cells at 1,024 / 256 run builds of the main branch, not of a release. Two older
+GPU rows of the Pixel 8a run with a GPU part built from source.
+
+### 16.9 Versions: official releases, named in our files of pins
+
+- This holds on every device and place of compute. The build of an engine is named in our files of pins:
+  `android/engine-pins.json`, `windows/engine-pins.json` and `environment.lock.json`. A row whose build is behind them is
+  measured again or carries the reason.
+- An order is made of rows measured with an official release: a numbered release that the maker publishes with files to
+  download, whatever mark the hosting site gives it. A tag without a published release, a nightly package and a build from
+  between two releases can stand beside, named, never in an order. This is read for each place by itself: a version that its
+  maker has published for Android only is no official release on a Mac or an iPhone yet. Where the maker published a version and
+  no package of it for the device, the row says "our own build of the tag; the maker published no package of it for this device"
+  (16.8). The version stands at the number.
+- For LiteRT-LM the newest official release counts, with the model file that is public on that day, also where it is slower than
+  the one before. For every other runtime it is the fastest official release that was measured here. A newer one takes its place
+  when runs of the two in turn show that it is not slower; until then the row says "a newer release exists, not measured here
+  yet". The reason for the difference: this page follows LiteRT-LM release by release, and the others are the measure, so they
+  stand in the best form that their makers ship. Only model files that any reader can get count (16.7, no. 4).
+- The rule on official releases is applied table by table: from the day on which every runtime of a table has been measured with
+  an official release. Until then the table keeps its orders, and a row of another build says "measured with a build that is in
+  no release". A runtime whose official release cannot run a cell stands beside the others there, with the reason.
+- "Version X became slower" or "faster" is said only of two versions measured in turn on the same day: same file, same
+  options, built the same way.
+- A step of a row against its own past gets a color, and the words faster or slower, in two cases only. Either both versions ran
+  in one session, in turn, with three starts or more of each, and no run of the one overlaps the other's. Or each was measured
+  on two nights or more, and every number of the newer version (of its newest three nights) lies beyond every one of the older
+  version (of its newest three) by more than the line of that place. Both sides were measured in the same way and with the same
+  kind of build (§2). Every other step is gray: "changed between two measurements, not confirmed". And no step is called faster
+  or slower across an update of the device's system (Android patch, iOS, macOS, Windows build, GPU driver); the words there are
+  "cannot be said yet: the phone's system was updated in between", until the older version has run on the new system too
+  (`scripts/same_way.py`). On a phone's CPU no step between two sessions is called faster or slower when their starts lie more
+  than 2 °C of battery temperature apart, and both temperatures are printed. A start without a recorded temperature is judged by
+  the row's own line. This holds for the history page, the Regression tab and the table "What changed" alike.
+- When a maker has repaired a defect in a release, we take that release for every row of that engine.
+- Both sides move on the same day. When a new LiteRT-LM is measured beside other engines, each of them runs its newest official
+  release of that day too. Between such days the others move once a week, and on the next night when a release is known to
+  change a number by more than 5 %.
+- Once a week the newest public build of each engine runs in turn with ours, for one or two models on each place of compute.
+
+Not yet:
+
+- Core AI's rows on the Mac and the iPhones, all of them, and a part of MLX's rows were measured with builds that are in no
+  release. They are to be measured again. No program reads yet whether a build is an official release, and no row says one of
+  the words that are quoted above.
+- Our tables take the highest release of every runtime (`latest_session`), also where an older one was faster, and no row says
+  that a newer release exists.
+- Older builds still stand in some rows: LiteRT-LM v0.16.0 to v0.20.1 on the phones, the Mac and the Windows laptop, a nightly
+  build of it in a few Mac rows, and llama.cpp builds from b8999 on.
+- No program compares the battery temperatures of two sessions.
+- Our lists of cells still name some builds by hand.
+- No program moves both sides on the same day or starts the weekly look. `scripts/release_watch.py` prints which releases are
+  newer than our pins. `scripts/version_trigger.py` prepares the phone rows of a new LiteRT-LM or llama.cpp release, and they
+  change only when somebody applies them.
+
+### 16.10 Memory has no order
+
+The peak, the highest reading, is what a device has to have. A change of a row against its own past is better read from
+the steady number, because that one moves less by itself. It is the middle of the reads between the end of the
+load and the last token, from launches that found the engine's file cache ready. Only where a row has no steady number, a peak
+is held against a peak. The counter is named beside the number. No runtime is called better by its memory, because each keeps
+its weights in another place, and no counter sees all of them. [memory.md](memory.md), "The number in the tables", has the
+rule, what does not follow it yet, and which counter sees what.
+
+### 16.11 How our tables read these rules
+
+- One place says which of two numbers is better: `scripts/render_leaderboard.py`. `order` names the better one and the kind of
+  the order (16.7, no. 4), `not_ranked` the reasons why neither runtime may be called faster, `ranks` the best and the worst
+  number of a line. Every table and report of this repository that names one asks there; `scripts/compare.py` prints the answer
+  under each ratio, and `scripts/pair_orders.py` writes every pair with its order, or the reasons why it has none, as one line
+  of JSON. LEADERBOARD.md and the two dashboards name none. They put `≠` and a number's own part (`≠ first pass`) on every
+  number of a line that was not timed like another one of it (`unlike_marks`).
+- `pass_state` reads from a row of the summary what the engine had done in the process before the counted pass:
+
+  | State | What ran before | Runs |
   |---|---|---|
-  | `first pass` | nothing | Android and Windows: LiteRT-LM on the CPU and the GPU, ExecuTorch, ONNX Runtime GenAI, each without a warm-up pass. Linux: run 1 of both engines (llama-server runs with `--no-warmup`) |
-  | `after a start-up run` | the engine's own run at load, at most two tokens | Android and Windows: llama-cli (its "empty run" of the start and end tokens, `common.cpp`); LiteRT-LM on the NPU (one inference of each signature) |
-  | `after a full pass` | one pass of the task's length or more, on the same engine | llama-bench; LiteRT-LM with `regime=warm`; runs 2 to N on the Mac, the iPhone and Linux, those of LiteRT-LM's `native-benchmark` where the harness stamp has `+litert-one-engine` (one engine for all passes of a launch); ExecuTorch on the Mac (`--warmup`) |
+  | `first pass` | nothing | Android: LiteRT-LM on the CPU and the GPU, ExecuTorch, ONNX Runtime GenAI, each without a warm-up pass. Windows: LiteRT-LM's first pass. Linux: run 1 of both engines (llama-server runs with `--no-warmup`) |
+  | `after a start-up run` | the engine's own run at load, at most two tokens | Android and Windows: `llama-cli` (its "empty run" of the start and end tokens, `common.cpp`); LiteRT-LM on the NPU (one inference of each signature) |
+  | `after a full pass` | one pass of the task's length or more, on the same engine | llama-bench; LiteRT-LM with `regime=warm`; passes 2 to 4 of a text task on Windows; runs 2 to N on the Mac, the iPhone and Linux, those of LiteRT-LM's `native-benchmark` where the harness stamp has `+litert-one-engine` (one engine for all passes of a launch); ExecuTorch on the Mac (`--warmup`) |
   | `new engine in a used process` | passes of the task's length, each on an engine object of its own | LiteRT-LM's `native-benchmark` runs 2 to N on the Mac and the iPhone without that stamp (`benchmark()` loads the model for every call) |
 
-  Anything else is `state not recorded`, and is marked beside any other number. One earlier pass and three count as the
-  same state.
-- `render_leaderboard.pass_state` reads the state from a summary row, so stored records need no new field and keep their
-  numbers. Where a record says its state itself, in one of the four words (summary column `pass_state`), that word counts.
-- One place says which of two numbers is better: `scripts/render_leaderboard.py`. `order` names the better one and the kind
-  of the order, `not_ranked` the reasons why neither runtime may be called faster, `ranks` the best and the worst number of
-  a line. A table, page or report that names one asks there; `scripts/compare.py` prints the answer under each ratio.
-  LEADERBOARD.md and the two dashboards name none, they only mark what was not timed alike (`unlike`, which `order` asks
-  too). Memory is not ranked. An order takes all of this:
-  1. one place of compute: CPU beside CPU, GPU beside GPU, NPU beside NPU;
-  2. the same state before the counted pass, or a difference whose largest effect is known (below);
-  3. the same work: the same wording of the text (`prompt_version`; a record without one had the task's first text), token
-     counts of the prompt within 10 %, those of the reply the same or one apart, and both counts of both sides on record (some engines report the steps after the first
-     token), and the same context length on record, as the engine made it:
-     llama.cpp rounds the length it is asked for up to a multiple of 256, so the 672 of an older short chat are 768 there. MLX, whose
-     cache grows with the text, and llama-bench, which makes its context from the token counts, hold what the work needs and
-     can be compared with any. An NPU file and ExecuTorch's `.pte` files are made for one length: that length belongs to the file,
-     is no reason against an order, and the order is of the second kind at most (below);
-  4. the same clock. Every prompt speed is read up to the first output token (`prompt_speed`, `scripts/prompt_clock.py`;
-     `measurement.md`, "Prefill tok/s"): LiteRT-LM's own prompt timer stops one step earlier, so that step is added. Where it
-     was not measured, the speed is a span, and the order has to hold over all of it. So is the time to the first token of a
-     LiteRT-LM `native-benchmark` pass, which the engine reports as the prompt's time plus an average reply step: from the
-     prompt's time alone to that time plus the longest first step on record. The time to the first token has no common clock between the test app and an engine's own program. Nor has a mean of repetitions beside one counted pass,
-     a llama.cpp number that the test app timed before its clock was repaired, or a reply timed from an empty context (an
-     older llama-bench record) beside one that starts after the prompt;
-  5. three counted passes a side, of one launch (Mac, iPhone) or of three (Android, Windows). On a Mac's CPU, on the iPhone
-     17 Pro and on Linux it takes two launches a side, because one gave false orders there or nobody has shown that it does not. The prompt of the 1K text on a Mac's
-     GPU takes two launches a side or medians more than 10 % apart, for the same reason. A model file of 12 GB or more, or of a size nobody knows, heats
-     the machine: its launches take turns that change direction, on every device;
-  6. the slowest launch of the faster one above the fastest launch of the slower one (of a side with one launch: its counted
-     passes), and medians more than 5 % apart, two times to the first token also more than 10 ms. The slower one was
-     not held back (below);
-  7. between two sittings, medians further apart than 10 % and than the largest difference this repository has between two
-     sittings of one row on that device, place and task, for a first pass or for a later one as each side has it
-     (`devices/sittings-differ.json`, with how it was counted). What is not in that table has no order between sittings. Both
-     sides come from one version of the system. In one set of runs or in two, the launches of a side are one build of its engine.
-     A program that we built ourselves has no order where a trial showed its maker's own package ahead (`OUR_BUILDS_LACK`: LiteRT-LM
-     v0.21.0 on the Windows CPU, a trial with two Qwen3 models). Its number stays, and the row says why. Where the package has not been
-     measured, on that laptop's GPUs, the order stays too, and the row says that;
-  8. an order that holds for the whole span of the open questions (below).
-- The number of a launch is the middle one of its passes 2 to 4 (on Android one pass counts, because the phone rests before
-  it), and the number of a row the middle one of its launches' numbers, for the reply, the prompt and the first token alike.
-  ExecuTorch's program on the Mac is started for every run, so each of its runs is a launch. A fifth pass, where it is
-  recorded, counts for nothing: it shows whether the launch was still rising. Where it is more than 5 % faster than the
-  middle of passes 2 to 4, the middle one over the row's launches, the row was held back.
-- On a phone's CPU, whose clock falls as it warms, an order takes one sitting in turns that change direction (A B, B A), so
-  that neither runtime always runs right after the other, two launches a side or more, and the same start of every launch.
-  On Android that is a free clock: both ceilings at 95 % or more of the hardware's maximum, or, on a lab phone that holds
-  them down, held alike on both sides within 2 points, both runtimes inside one job on one phone of the lab. On an iPhone, where no program can read a ceiling, it is the heat
-  state `nominal`. A start that is not recorded does not count. Both engines are started on the same cores: the same core
-  mask of ours, or none, on both sides (`cpu_mask`), and each with the number of threads its maker names for phones
-  (`cpu_threads`: LiteRT-LM, llama.cpp and ExecuTorch 4, ONNX Runtime no number; LiteRT-LM without a number takes 4). The cores
-  an engine picks by itself are its maker's setting and take no order away: where the record of LiteRT-LM on one of
-  Google's chips, the only ones on which it does so, shows that it ran on others than our mask gives (`conditions.cpusAllowedList`), our mask, or a missing one, is not compared. A record without that
-  list shows nothing, and there the masks are compared. An engine that never picks its cores and yet ran
-  on others than its mask gives was bound by somebody else: no order. A record whose runner names both
-  (`conditions.cpuSetupForm`) and that lacks one of them has no order; an older record is not held to it. Without a number
-  ExecuTorch takes every core: 9 threads on the Pixel 8a, 8 on the Galaxy S26. Such a number stays, with its date, and has no
-  order. Beside a number of ExecuTorch with 4 threads it is another setting, so a difference between the two says nothing
-  about a version of ExecuTorch. How far the ceilings fall during the launch (§13) is shown
-  and is no condition: that fall is the engine's own work. For llama.cpp with any other file than Q4_0 one question is
-  always open there: Q4_0 may be faster. A second one is open on the Galaxy S26 and the Pixels where llama.cpp ran its general Android
-  build: its Snapdragon build, kept on the CPU, read a 1K prompt more than three times as fast on a Galaxy S26 with Qwen3 0.6B and Gemma 4 E2B, and whether its reply is
-  faster is not settled. Until a row has that build, llama.cpp keeps its orders there, and another engine is called faster only with a
-  larger lead than `SNAPDRAGON_GAIN`. The sentence for the row is `build_note`.
-- An iPhone's launch that starts in another heat state than `nominal` has no order on its GPU and Neural Engine either.
-- A row was held back where its launches were still getting faster (above), or where other programs ran beside a launch that counts: from
-  half a core on beside a CPU row, from one core on beside a GPU or NPU row (`beside_cores` in `results/summary/device-runs.csv`; Windows:
-  the second before and the second after the launch, Mac and Linux: just before it). Each number stands by
-  itself: a prompt that was still getting faster holds back the prompt speed and the time to the first token, a reply the reply speed; other
-  programs hold back all three. A row that was still getting faster is never called the slower one, because it could have been the faster
-  one; it may be called the faster one, for it was faster all the same. Where other programs ran beside a row on a Mac's GPU or Neural
-  Engine, an order takes a lead of more than 10 %, and of more than 16 % where two to four cores ran beside the slower row: they slow a
-  launch down, and they can also keep a chip's clocks up. On a CPU, on Windows and beyond four cores, where it is not known how much
-  they can cost, and for the first token of a short chat, no lead is enough beside the slower row, and beside the faster one it has to
-  be more than 10 %. `./bench compare` says beside the order that they ran. The number stays.
-  Beside other programs a launch on the Mac's GPU was slower than the quiet ones of its row. With prompts of 1K tokens or more: of 79 launches
-  of LiteRT-LM, MLX and llama.cpp with one to 2.3 cores beside them while they ran, none replied more than 1.1 % slower, and one read its prompt 8.6 %
-  slower; of ExecuTorch and ONNX Runtime, by a look just before the start, 47 launches beside one to two cores replied at most 4.1 % slower, and of 15
-  beside two to four cores one was 10.6 % slower, the others at most 3.4 %. In short chats (47 launches) replies were up to 2.5 % slower, and first
-  tokens came up to 13.3 % later. A record that does not say it takes nothing away. A number with other programs beside it says so wherever a table shows it
-  (`beside_mark`), also where it stands alone.
-- A reply that thinks before it answers keeps its orders: a speed counts tokens, and both sides have the same counts. The row says it
-  (`thinking_note`). In the test app (Mac, iPhone) the time to the first token is that of the first text. Where one engine keeps the tag
-  of the thought back and the other does not, its first token may have come up to four steps earlier, and an order has to hold after that. A side of which no reply can be read (none is
-  stored, or this copy of the repository lacks the records) counts as one that may keep the tag back.
-- A reply that goes round in circles is other work than one that does not: the number stays, and where one side's reply does it
-  and the other's does not there is no order. What going round in circles means is said once, in §12
-  (`stored_reply.repeats`): the same measure for every engine, over the whole stored reply. Where no whole reply is stored, nobody can say.
-- Where a record has the reply speed by the engine's clock and by the wall clock, and the two are more than 10 % apart in the
-  middle one of the runs, one of them is wrong and the reply has no order.
-- The battery of an iPhone. A run that started with less than 20 % of it keeps its number, which says "battery at the start:
-  15 %", and has no order. The app stores the level at the end of the run and how far it fell; the start is their sum.
-- Every engine takes the most likely token at each step (temperature 0), except in the endurance chat, which draws its tokens at
-  random in every run (`methodology/endurance.md`). In any other task a number from runs that drew theirs says "tokens drawn at
-  temperature 0.8" and has no order: another text came out, and the drawing is work of its own.
-- A run with the system's Low Power Mode on is in no number (`low-power-mode`, §14): the mode holds the processors down.
-- The test app's records (Mac, iPhone) have a second clock for the prompt too. In the engines' own benchmark it is the time of the
-  whole call (`wallSeconds`): the engine's prompt time and reply time have to add up to it, to a tenth of the time asked about plus
-  0.02 s. Where they do not in half of the runs or more, that number has no order. LiteRT-LM is asked only where all passes ran on
-  one engine: the call of the older program also made its engine. In a text task it is the time to the first text. That may be twice
-  the engine's prompt time plus 20 steps of its reply and 0.02 s at most, and the side with the higher prompt speed has to be ahead
-  with its first text by more than 5 % as well. In December 2026 the first two limits refused none of 111 stored numbers of the
-  benchmark and none of 559 of the long texts. A prompt that an engine keeps from an earlier run and does not read again truly takes that little time: no clock shows it.
-  `./bench compare` on Linux and Windows times each call or request itself (`conditions.runSeconds`), and its benchmark is held to that
-  time in the same way.
-- The effect of a state is known in one case (`FIRST_TO_FULL`): LiteRT-LM on an Android GPU, a first pass beside an engine
-  that had made a full one. In 238 sittings of the 1K and 2K text tasks its second pass was 0.68 to 1.23 times the first on
-  the reply and 0.88 to 2.17 times on the prompt. Its first pass is read as that span, and an order has to hold for all of
-  it. That is for two rows of the older form only: beside a row whose launches name the pass that counts, a first pass has no order. Every other unlike state (a start-up run, a new engine for each pass, any first pass on a CPU or on Windows) leaves two
-  numbers without an order.
-- An order is of one of two kinds. `same bits`: the weights of both files have the same bits, and the order says that one
-  runtime is faster. `with each runtime's own file`: the bits differ or are not known, one file is made for one context length
-  (NPU files, ExecuTorch's `.pte`), or one is an older export of
-  weights known to run more than 5 % faster in a newer one. That order stands in no sentence and no count about runtimes,
-  and `ranks` names no best number by it (`RANK_AS_PUBLISHED`); a table that does so carries `AS_PUBLISHED_NOTE` above it
-  and the bits of each file in its row (`bits_words`). Best and worst are then the fastest and the slowest number for that
-  model, and every sentence and every count of wins still keeps the two kinds apart. The bits are compared group by group
-  (body, output, embedding), as read from the files (`models/file-bits.json`, `scripts/model_bits.py`). A name is not enough:
-  a file called Q4_K_M has a body of several widths and an embedding of 4, 6 or 8 bits, and files are replaced under the same
-  name. Where a record has the sha256 of its file (`model_sha256`), that alone says which bits it has.
-- `same bits` leaves out the scales stored beside the weights: a file of 8 bits has 8.01 to 8.50 a weight, one of 4 bits 4.0 to
-  4.5. A step of the reply reads the body and the output, so the reply of the heavier file may be faster by the ratio of those
-  bits, at most (one engine at two widths gave back 0.1 to 0.9 of it): an order in the reply has to hold after that. The
-  prompt and the first token have no such term. In a mixture of experts a step reads a few experts and all the rest; where its
-  weights have more than one width, nobody has worked out the bits of a step, and the reply has no order of this kind.
-- A phone of a device lab is another phone than ours of the same name: an older system and GPU driver, a clock that is held down.
-  A number from one never stands in an order with a number from ours, on the CPU, the GPU or the NPU. Two numbers from the lab may, on
-  the CPU only from one job.
-- A pair, where orders are counted, is two runtimes with a number of one device, place of compute, task and model (its base
-  model: `bench_common.logical_model`). A runtime is one engine whatever its arm is called, and its number is the one of its
-  newest sitting there, with the file that sitting ran. A runtime with several files counts once.
-- The sitting behind a number (`latest_session`) is the newest full one: three counted passes, on a phone's CPU two launches.
-  Only sittings with the newest one's engine version and model file are asked, and where none of them is full it is the
-  newest. A shorter check run never replaces a full sitting, first passes never stand in for later ones, and an older engine or file
-  never comes back. A newest sitting whose passes were all made stays the row's, also where they failed: an older number would hide
-  the failure. The launch that builds an engine's cache counts as made.
-- A prompt of fewer than 128 tokens, the short chat's some 20 among them, is too short for a speed: with most model files LiteRT-LM
-  reads a prompt in steps of 128 tokens, so 2 tokens take it as long as 100. The short chat's prompt speed stands without an order; its time to the
-  first token can be compared.
-- An open question is something not measured yet that could move a number, for example a faster public file, a
-  newer build, or a first step that is only estimated. It makes the number a span: it may truly be up to so many times
-  better, or worse. An order is named only where it holds over the whole span. A program can hand over such questions in
-  a file (`read_questions` has the format, `question_cell` the words for a cell). A line,
-  key or filter that is not known here stops the reader. A line that asks what a rule of this section answers from the
-  records (`ANSWERED_BY_A_RULE`: the state, the clocks, the launches in turns) has no say there: it takes no order that
-  the rule allows.
-- `unlike_marks` puts `≠` and a number's own part (`≠ first pass`) on every number of a line that was not timed like
-  another one of it, in LEADERBOARD.md and in both dashboards (`pass_state` and `state_mark` in their CSV and JSON), and
-  `scripts/compare.py` writes both parts after a ratio. `scripts/pair.py` compares by `regime` and does not read this rule
-  yet.
-- How much a full pass changes the next one depends on the engine, the device and the task, in both directions: on a
-  GPU the first prompt can be many times slower than the second, and on a phone's CPU it is often the faster one,
-  because the clock ceiling falls while the engine works (§13). A mark is not a correction, and no factor is applied.
+  Anything else is `state not recorded`, and is marked beside any other number. One earlier pass and three count as the same
+  state. Where a record says its state itself, in one of the four words (summary column `pass_state`), that word counts.
+  Stored records need no new field and keep their numbers.
+- The passes of a launch are put together in one place (`bench_common.launch_rows`): the middle one of passes 2 to 4, for the
+  prompt speed, the reply speed and the first token each. On Windows a launch in which one of the three is missing or failed
+  gives no number, and a cell whose launches made fewer than four passes reads the first one. `still_rising` says where a fifth
+  pass was more than 5 % faster, in the middle one of the cell's launches. ExecuTorch's program on the Mac is started for
+  every run, so each of its runs is a launch.
+- The effect of an unlike state is known in two cases (`devices/warm-up.tsv`). The first one is LiteRT-LM on an Android GPU, a
+  first pass beside an engine that had made a full one. In 238 sessions of the 1K and 2K text tasks its second pass was 0.68 to
+  1.23 times the first on the reply and 0.88 to 2.17 times on the prompt. Its first pass is read as that span. That is for two
+  rows of the older form: beside a row whose launches name the pass that counts, a first pass has no order. The second one is
+  LiteRT-LM in `native-benchmark` on the GPU of the Mac with M4 Max and of the iPhone 18 Pro: a new engine for each pass beside
+  one engine that had made a full pass. Both ways alternated in one session on 2026-12-23, with 1,024 tokens in and 256 out. One
+  engine read the prompt 1.021 to 1.104 times as fast on the Mac (three models) and 1.053 to 1.060 times on the iPhone (one
+  model). Its reply was 0.984 to 1.046 and 1.000 to 1.005 times as fast. Other models borrow these sizes, and on the Mac longer
+  prompts do too. They hold where the context is at most twice the prompt. With a longer context nobody knows how much the
+  change brings, so no other number is called faster than such a row. For every other unlike state nobody has measured a size;
+  16.7, no. 6, says what follows. A mark is not a correction, and no factor is applied to a number.
+- "The same work" is the same wording of the text (`prompt_version`; a record without one had the task's first text), prompt
+  tokens at most two or 1 % apart, whichever is more (a line break or a start mark of the chat template), reply tokens the same
+  or one apart, and the same context length on record as the engine made it. llama.cpp rounds the length it is asked for up to a
+  multiple of 256, so the 672 of an older short chat are 768 there.
+- A reply that thinks before it answers keeps its orders: a speed counts tokens, and both sides have the same counts. In our app
+  the time to the first token is that of the first text. Where one side thinks before it answers and the other answers at once,
+  an order stands and says so: a token of a thought takes an engine as long as one of the answer. Only where the two prompts
+  also differ by more than two tokens and 1 % has that time no order. Where one engine keeps the tag of the thought back and the
+  other does not, its first token may have come up to four steps earlier, and an order has to hold after that. A side of which
+  no reply can be read (none is stored, or this copy of the repository lacks the records) counts as one that may keep the tag
+  back. `thinking_note` has the words that say which side thinks first.
+- The sentences that a reader needs beside a row come from one place (`row_notes`): how the reply thinks, what a build of ours
+  lacks, other programs, a file that is not published, the battery, the heat and the clock ceiling at the start, and the runs
+  that are left out. `scripts/pair_orders.py --notes` writes them out, one line for each row. Not yet: no table and no page
+  prints them from there.
+- A number whose reply repeats itself or is off the question is in no order, unless every engine's reply does the same (§12).
+  Where no whole reply is stored, nobody can say, and nothing is taken away.
+- Four pairs of numbers stand on unlike clocks and have no order: the time to the first token of our app beside that of an
+  engine's own program; a mean of repetitions beside one counted pass; a llama.cpp number that our app timed before its
+  clock was repaired; and a reply timed from an empty context (older llama-bench records) beside one that starts after the
+  prompt. The time to the first token of a LiteRT-LM `native-benchmark` pass is a span: from the prompt's time alone to that
+  time plus the longest first step on record.
+- The bits of a file are read from the file, group by group (`models/file-bits.json`, `scripts/model_bits.py`). A name is not
+  enough: a file called Q4_K_M has a body of several widths and an embedding of 4, 6 or 8 bits, and files are replaced under
+  the same name. Where a record has the sha256 of its file (`model_sha256`), that alone says which bits it has. ExecuTorch's
+  `.pte` files are made for one context length, so an order with them is of the kind "with each runtime's own file".
+- One comparison is one model, one class of file size (4 or 8 bits), one device, one kind of processor, one task and one kind of
+  number between two runtimes. Each comparison counts once, for its strongest order: files of the same bits come before others
+  of that class (`counts` in `scripts/pair_orders.py`). Files of different classes count, once, only where the two runtimes have
+  no files of one class. Where two files of one class name different runtimes as the faster one, none counts
+  (`depends_on_file`).
+- Where orders are counted, a pair is two runtimes with a number of one device, place of compute, task and base model
+  (`bench_common.logical_model`). A runtime is one engine, whatever its arm is called. Its number is the one of the session that
+  no. 1 names (`latest_session`), with the file that the comparison reads (`read_files`), and it counts once.
+- `about_the_same` says whether two numbers are about the same. `scripts/pair_orders.py` writes it as `same`, and the reasons of
+  a pair (`not_ranked`) say "about the same (within 5 %)". Not yet: no table shows it.
+- `ranks` names no best number by an order "with each runtime's own file". A table that does so (`RANK_AS_PUBLISHED`) carries
+  `AS_PUBLISHED_NOTE` above it and the bits of each file in its row (`bits_words`), and today every count keeps the two kinds
+  apart.
+- Colors of a row. A row is one model, one device, one kind of processor, one task
+  and one kind of number (prompt speed, reply speed or time to the first token), with one number for each runtime. The colors go
+  by the numbers. "About the same" means for the colors: within the width that `methodology/widths.tsv` names for that kind of
+  device, processor and number, and within 5 % where the file has no line. The file says how far one and the same model file
+  moved there within one session, and how much was counted. It was counted with files of LiteRT-LM and llama.cpp, and the same
+  width holds for every runtime. A few sets of launches moved further than their width; the file names the largest. The widths
+  are for texts of 1,000 tokens and more. The launches of the short chat can move further, and the file counts them apart. On
+  the GPU of a Galaxy S26 the speed depends on what had run before. The width for Windows rests on one night on one laptop,
+  where llama.cpp's rows on the CPU had too few launches to count. The width for Linux has not been measured yet. An order has
+  its own line (16.7, no. 5).
+  - Green and bold: no other number of the row is faster by more than that. Numbers that are about the same are all green. The
+    bold print is for readers who cannot tell the colors apart.
+  - Red: no other number of the row is slower by more than that, and it is not about the same as a green number.
+  - No color: in between. A number that is about the same as a green one is never red.
+  - A small ※ says that the order cannot be stated with certainty. It stands once beside the name of the model when the reason
+    concerns the whole row (another day, not measured in the same way). It stands beside the number when the reason concerns
+    that number alone (other bits, a build of our own, other programs beside it, an older version of the runtime, a reply that
+    repeats itself, a run that heat slowed down). A short note right below the table gives the reason in a few words, with the
+    models it belongs to; for other bits it names both. A reason that holds for more than half of the rows of a table is said in
+    one sentence below it, with the exceptions, and not at the rows. The color stays.
+  - Gray, and out of the colors, with the reason in a note below the table: the reply was broken (it is empty, it is no
+    language, or it does not come from the question at all), or the number is known to belong to another file or to be another
+    number than the row says. A gray number takes no color from the others.
+  - A prompt speed that is only known as a range (LiteRT-LM where a run did not time its first step, 16.4) shows one estimate
+    inside that range in large type, marked "estimate", and is colored by it. The range and the engine's own number stand small
+    beside it. The estimate uses the first step that is usual for such a run. Where the run's own record says how long that step
+    was at most, it uses this longest step; otherwise it is the usual step of that kind of device, processor and pass. Where the
+    first step of the same file was timed in other launches on the same phone, it uses their median, and the page says "first
+    step from another run".
+  - Where a faster public form of a runtime has been measured, the row shows the number of that form and is colored by it.
+  - A row with one valid number has no color. Memory has none between two runtimes. Nothing is counted from colors.
+- A number that was typed in from a report, for every runtime alike: where nobody can download the report's file, a stored
+  record with a public file takes its place. A record of an older version takes it only when it is faster. A typed number that
+  stays says "its file is not public" where that is so.
+- Not yet, the colors of today: `ranks` calls a number the best of its row when it has an order ahead of every other number of
+  the same place of compute, and the worst when it is behind every one of them. An order that is read from an older session, or
+  that holds only by the counted size of 16.7, no. 6, gives no color there. A number whose reply fails the check of §12 is left
+  out first, and so is a second file of the same runtime. No note beside the number says which ones were left out. Our history
+  page colors only among the files with the same bits.
+- A program can hand over open questions in a file (`read_questions` has the format, `question_cell` the words for a cell). A
+  line, key or filter that is not known here stops the reader. A line that asks what a rule of this section answers from the
+  records (`ANSWERED_BY_A_RULE`: the state, the clocks, the launches in turns) has no say there. What nobody has measured takes
+  no order away. On a phone's CPU llama.cpp may be faster with a Q4_0 file than with the file of the row: the row and the order
+  say that this file was not tried (`UNTRIED_FILE`).
+- A number has the mark `⇡` in LEADERBOARD.md and on both dashboards when its runtime has a faster public form than the one it
+  ran in, and a note names that form (`faster_form`). A form counts when somebody measured its gain or its maker names it. The
+  forms come from `methodology/fastest-forms.tsv`. The mark itself changes no order. The measured size of the form behind it can
+  (16.7, no. 6).
+- `scripts/pair.py` compares by `regime` and does not read these rules yet.
 - To revert: let `unlike` return an empty list; the marks go with it.
 
 ## 17. A speed at a long input is shown only with a sound answer at that length  <!-- slug: long-context-rule -->
@@ -771,7 +1517,7 @@ No page shows these lists yet. A page that does has to follow this section.
   On Android the runner checks the text of every engine these lists run, llama.cpp's on the CPU included.
 - **Who is faster is not decided here.** `render_leaderboard.long_context_answer` says what is open about the answer, as an
   open question on the number; the one function that orders two numbers reads it with everything else it asks for
-  (`same-state-rule`). A list file is one sitting and holds every runtime of its comparisons.
+  (`same-state-rule`). A list file is one session and holds every runtime of its comparisons.
 - **The context is the same for every runtime**, for the answer and for the speed, and is stated: N K for (N-1)K tokens in
   and 256 out. `long-context-4096-gen256` with its answer needs about 4,207 tokens, so the answer of a 4K context is
   `long-context-3072-gen256`. A LiteRT-LM file whose cache is shorter than a row needs keeps its row, excluded, with the
@@ -782,9 +1528,12 @@ No page shows these lists yet. A page that does has to follow this section.
   (`-ngl 0 --device none`). No list names a build by hand.
 - **A length that is not measured says why.** Its rows stay in the list, excluded, with the reason that belongs in the empty
   place (on the Galaxy S26: 16K and 32K).
-- What stays different and is stated, not corrected: the prompt is read in pieces of 1,024 tokens (LiteRT-LM, MLX) or
-  512 (llama.cpp; on the GPU 1,024 in the text rows); llama-bench sizes its context to the test (P + D),
-  LiteRT-LM allocates all N K; MLX grows its cache.
+- What stays different and is stated, not corrected: the pieces in which a prompt is read. LiteRT-LM takes the lengths
+  that its file has graphs for (Qwen3 0.6B: 128 and 1,024 tokens). In the text tasks MLX's Swift package takes its own step,
+  512 tokens for most models (Gemma 3's text class 128), and our runs of its Python package pass 2,048; the 1,024 / 256 task
+  has a rule of its own (16.8). llama.cpp takes 512, and its Snapdragon build 1,024 in the text rows on the GPU and the NPU.
+  Nor is the room for tokens the same: llama-bench sizes its context to the test (P + D), LiteRT-LM allocates all N K; MLX
+  grows its cache.
 - Not settled: a slower engine works longer, gets hotter and meets a deeper fall. That is part of what a user sees and is
   not corrected. How deep the mean ceiling lay over the counted pass is not recorded yet.
 - To revert, stop reading `long_context_answer`; no stored record or summary column depends on it.

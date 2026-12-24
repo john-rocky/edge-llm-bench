@@ -233,6 +233,14 @@ class FileContext(unittest.TestCase):
                          [(32770, "sized at load"), (4096, "fixed"), (4098, "sized at load"), (2048, "fixed")])
         self.assertEqual((read(32771)["prefill"], read(32771)["kv_bytes_per_token"]), ([128, 1024], 2 * 8 * 128 * 4))
 
+    def test_a_prime_number_of_blocks_is_sized_at_load_too(self):
+        """Four tokens a block: a file with 262,147 blocks has a mask of 1,048,588 places, which is no prime."""
+        def read(blocks, length):
+            kv = [["kv_cache_k_0", [1, 8, length, 128], [], 0], ["kv_cache_idx_block_k_0", [1, blocks, 128], [], 0]]
+            got = lc.summary({"default": 4096, "mask": {length: 1}, "open_mask": False, "prefill": {"p1": 128}, "kv": kv})
+            return got["limit"], got["form"]
+        self.assertEqual([read(1031, 4124), read(1024, 4096), read(1031, 4096)], [(4124, "sized at load"), (4096, "fixed"), (4096, "fixed")])
+
     def test_max_num_tokens_of_the_metadata(self):
         # field 1 (bytes, skipped), field 5 = 4096, field 7 = 1
         self.assertEqual(lc.metadata_tokens(b"\x0a\x02hi" + b"\x28\x80\x20" + b"\x38\x01"), 4096)

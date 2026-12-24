@@ -4,6 +4,7 @@ Only changed.py says "slower" or "faster" of two versions. Every other number is
 import collections
 
 import cpu_library
+import same_way
 import standings as S
 import steps
 from changed import MIN_RUNS
@@ -37,7 +38,7 @@ def text(data, link=""):
     worse, better = ([c for c in released if (c["pct"] < 0) is side] for side in (True, False))
     changes_ = [_joined(change_line(data, worse, "worse"), confirmed_line(data), failed_line(data, True)), change_line(data, better, "better")]
     waits, back = told(data), back_line(data)
-    open_, rest = _joined(open_line(data), few_line(data), first_line(data), still_line(data, short=True)), [_joined(unlike_line(data), archives), versions(data), _joined(load_line(data), not_run(data), failed_line(data, False))]
+    open_, rest = _joined(open_line(data), few_line(data), first_line(data), still_line(data, short=True)), [_joined(unlike_line(data), ways_line(data), archives), versions(data), _joined(load_line(data), not_run(data), failed_line(data, False))]
     standing = _joined(f"{opening(data)}. {headline(data)}", "" if released else sentence(_joined(*state(data))))
 
     def lines():
@@ -67,8 +68,8 @@ def quiet_line(data):
                    if line["family"] == (data["subject"] or line["family"]))
     line = (f"{opening(data)}." if told(data) else f"{opening(data)}. {headline(data)} {sentence(words)}" if not basis and numbered else
             f"{opening(data)}: {_joined(words, basis)}.")
-    return _joined(line, load_line(data), back_line(data), open_line(data), few_line(data), first_line(data), still_line(data), unlike_line(data), not_run(data),
-                   failed_line(data, False))
+    return _joined(line, load_line(data), back_line(data), open_line(data), few_line(data), first_line(data), still_line(data), unlike_line(data), ways_line(data),
+                   not_run(data), failed_line(data, False))
 
 
 # ---------------------------------------------------------------- the lines
@@ -728,6 +729,26 @@ def unlike_line(data):
             + (f" The same goes for {plural(rest, 'more number')}; the page says why." if rest else ""))
 
 
+def way_groups(data):
+    """What the bench measures in a new way since the last run, put together by day and by what changed: [(the sentence, items)], the
+    subject's own first, then the ones with the most numbers."""
+    groups = collections.defaultdict(list)
+    for c in data["changes"]["ways"]:
+        groups[same_way.sentence(c["since"], c["found"])].append(c)
+    return sorted(groups.items(), key=lambda g: (all(c["line"]["family"] != data["subject"] for c in g[1]), -len(g[1]), g[0]))
+
+
+def ways_line(data):
+    """The break is told once, in the run that made it: silence would read as "nothing changed"."""
+    groups = way_groups(data)
+    if not groups:
+        return ""
+    said, items = groups[0]
+    rest = sum(len(found) for _, found in groups[1:])
+    return (f"{said} This holds for {plural(len(items), 'number')} of {listing(sorted({c['runtime'] for c in items}))}"
+            + (f"; {plural(rest, 'more number')} changed in another way, and the page says how." if rest else "."))
+
+
 def versions(data, everyone=False):
     """The runtimes with a new version. In the text the subject's own stands in the first line already."""
     found, named = data["changes"]["versions"], []
@@ -907,7 +928,7 @@ def first_tokens(data):
 
 def changes(data):
     found = data["changes"] if data["lines"] else {
-        "new": [], "still": [], "back": [], "open": [], "moved": [], "first_only": [], "files": [], "few": [], "unlike": [], "gaps": [], "versions": {}}
+        "new": [], "still": [], "back": [], "open": [], "moved": [], "first_only": [], "files": [], "few": [], "unlike": [], "ways": [], "gaps": [], "versions": {}}
     runs = {str(data["folder"].sessions[n].get("run")) for n in data["last"] if data["folder"].sessions.get(n, {}).get("run")}
     return {"schema": "bench-changes.v1", "run": max(runs) if runs else None, "subject": data["subject"],
             "first_day": data["first_day"], "last_day": data["last_day"], "sittings": sorted(data["last"]),
@@ -924,6 +945,8 @@ def changes(data):
             "other_files": [{**_cell(data, c), "tell": c["tell"]} for c in found["files"]],
             "other_archives": [{"own_build": label, "build": new, "before": old, "seen_on": seen} for label, (new, old, seen) in other_archives(data).items()],
             "not_comparable": [{k: v for k, v in _cell(data, c).items() if k not in ("direction", "worse", "change_pct")} for c in found["unlike"]],
+            "new_way": [{**_where(data, c["row"]), "runtime": c["runtime"], "metric": c["metric"], "since": c["since"], "changed": c["found"]}
+                        for c in found["ways"]],
             "new_versions": [{"runtime": rt, "version": new, "before": sorted(old)} for (rt, new), old in sorted(found["versions"].items())],
             "without_number": [{"device": m["device"], "device_name": _plain_name(data, m["device"]),
                                 "processor": m["processor"] or None, "model": (m["model"] + " " + m["label"]).strip(), "file": m["file"] or None,

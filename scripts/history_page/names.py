@@ -8,7 +8,7 @@ import os
 import re
 
 from records import ROOT
-from bench_common import DEVICE_DISPLAY, LOGICAL_MODELS
+from bench_common import DEVICE_DISPLAY, LOGICAL_MODELS, METAL_ARM
 from render_dashboard import model_row
 
 PIVOT = "LiteRT-LM"   # where a runtime ran several files of a model, the rows are laid out around this one's
@@ -19,7 +19,7 @@ RUNTIMES = (("litert-lm", PIVOT), ("llama.cpp", "llama.cpp"), ("mlx-swift", "MLX
             ("core-ai", "Core AI"), ("uzu", "uzu"))
 PROCESSORS = {"cpu": "CPU", "xnnpack": "CPU", "ynnpack": "CPU", "gpu": "GPU", "igpu": "GPU", "vulkan": "GPU",
               "webgpu": "GPU", "cuda": "GPU", "mlx": "GPU", "npu": "NPU", "ane": "NPU", "qnn": "NPU", "coreml": "Core ML"}
-EXTRA_WORDS = {"ynnpack": "YNNPACK", "xnnpack": "XNNPACK", "igpu": "integrated GPU", "cuda": "CUDA"}
+EXTRA_WORDS = {"ynnpack": "YNNPACK", "xnnpack": "XNNPACK", "igpu": "integrated GPU", "cuda": "CUDA", "metal": "Metal build"}
 
 
 # One colour for each runtime (style.css), whichever runtime the page is about.
@@ -37,8 +37,8 @@ def runtime_of(platform, arm):
     processor = next((PROCESSORS[w] for w in words if w in PROCESSORS), None)
     if processor is None:
         processor = "GPU" if platform in ("mac", "ios") else "CPU"
-    # the first word is the processor itself, but for llama.cpp-cuda, which stands beside llama.cpp-gpu
-    extra = [EXTRA_WORDS[w] for i, w in enumerate(words) if w in EXTRA_WORDS and (i or base == "llama.cpp")]
+    # the first word is the processor itself, but for llama.cpp-cuda, which stands beside llama.cpp-gpu, and litert-lm-metal beside litert-lm
+    extra = [EXTRA_WORDS[w] for i, w in enumerate(words) if w in EXTRA_WORDS and (i or base == "llama.cpp" or arm == METAL_ARM)]
     return name, processor, ", ".join(extra)
 
 

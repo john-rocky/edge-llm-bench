@@ -32,6 +32,7 @@ docs/session-check-v1.md. Verdicts:
         prefill 1024 and decode 256). These two take no allow-list line. An Android LiteRT-LM GPU
         cell whose runs did not all load Google's prebuilt GPU accelerator at run time
         (gpu-accelerator-static: conditions.gpuAccelerator, or the raw log's registration line)
+      - an Android llama.cpp run on its own build's parts (engine-part: conditions.engineParts, or the raw log's lines)
 
 Exit 0 = every dir PASS, 1 = a HOLD or a FAIL, 2 = usage. Reads: the dirs, the git index and
 HEAD of the repo that holds them (tracked files, the committed results/summary as the history of
@@ -64,13 +65,15 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.join(ROOT, "scripts"))
 sys.path.insert(0, os.path.join(ROOT, "android", "bench"))
 sys.path.insert(0, os.path.join(ROOT, "android", "ddp"))
+from bench_common import METAL_ARM, without_metal  # noqa: E402
 from build_summary import (TEXT_SCREEN, TEXT_SCREEN_SCHEMA, as_csv_row, cell_key_of, context_tokens_of,  # noqa: E402
-                           cpu_cap_drop_of, device_row, mark_first_ever_launches, platform_of, prompt_version_of)
+                           cpu_cap_drop_of, device_row, mark_first_ever_launches, platform_of, prompt_version_of, record_arm)
 from bench_common import logical_model  # noqa: E402
+from parsers import llama_cpu_part_unsaid, llama_launch_parts, llama_looks, llama_part_elsewhere  # noqa: E402
 from dashboard_job import anchor_cells, beside_cell_of, is_beside_capture, load_cells, session_stats  # noqa: E402
 from parsers import GPU_ACCELERATOR_PREBUILT, builds_weight_cache, litert_gpu_accelerator, text_integrity  # noqa: E402
-from render_leaderboard import (CPU_CAP_EXEMPT_ARMS, CPU_CAP_MAX_DROP_PCT, FIRST_TOKEN_APART, START_DROP, TOKENS_APART, arm_row,  # noqa: E402
-                                is_full_and_counted, on_lab_phone, place, shallow_cap)
+from render_leaderboard import (CPU_CAP_EXEMPT_ARMS, CPU_CAP_MAX_DROP_PCT, FIRST_TOKEN_APART, START_DROP, arm_row,  # noqa: E402
+                                is_full_and_counted, on_lab_phone, place, prompts_unlike, shallow_cap)
 import changed  # noqa: E402
 import lab_pairs  # noqa: E402
 import measured_files  # noqa: E402
@@ -78,12 +81,14 @@ import not_run  # noqa: E402
 import prompt_clock  # noqa: E402
 import record_truth  # noqa: E402
 import run_flags  # noqa: E402
+import same_way  # noqa: E402
 from scrub import scrub_text  # noqa: E402
-from regression_watch import DEFINITIONS, headline, load_definitions  # noqa: E402
+from regression_watch import DEFINITIONS, headline, load_definitions, point_of  # noqa: E402
 from render_dashboard import ctx_key, same_file  # noqa: E402
 import sitting_facts  # noqa: E402
 import stored_reply  # noqa: E402
 from stored_reply import read_text  # noqa: E402
+from validate_cells import METAL_BUILD, is_release  # noqa: E402
 
 ALLOW_LIST = os.path.join(ROOT, "ops", "session-check", "allow-list.tsv")
 SESSION_SCHEMA = "dashboard-job-session.v1"
@@ -142,7 +147,7 @@ PROTOCOL_CONTEXT, PROTOCOL_PREFILL, PROTOCOL_DECODE = 2048, 1024, 256
 # a declared context ladder of the protocol: one model id per allocation, ..._ctx<N> (protocol-off reads N)
 DECLARED_LADDER_RE = re.compile(r"_ctx(\d+)$")
 # LiteRT-LM's arms on the release build (registry_pin leaves litert-lm-npu out: a side build)
-LITERT_RUNTIMES = ("litert-lm", "litert-lm-cpu", "litert-lm-cpu-ynnpack", "litert-lm-cpu-xnnpack", "litert-lm-gpu")
+LITERT_RUNTIMES = ("litert-lm", "litert-lm-cpu", "litert-lm-cpu-ynnpack", "litert-lm-cpu-xnnpack", "litert-lm-gpu", METAL_ARM)
 # the platform blocks of environment.lock.json arms.litert-lm, each a pin from its since day (before
 # the ios block's since the iPhones read default_tag)
 LITERT_PIN_BLOCKS = ("mac", "android", "ios")
@@ -191,7 +196,7 @@ PREFILL_DROP_ARM_PREFIX = "litert-lm"
 # the rules whose finding means "do not commit"; every other rule's finding is a HOLD
 FAIL_RULES = {"session-missing", "not-admitted", "stopped-sitting", "logcat-unscrubbed",
               "big-file", "secret", "pair-broken", "pin-drift", "protocol-off",
-              "gpu-accelerator-static"}
+              "gpu-accelerator-static", "engine-part"}
 # these rules take no allow-list line: the fix is the pin bump and a re-measurement
 NO_ALLOW_RULES = ("pin-drift", "protocol-off")
 # platform blocks of environment.lock.json registered after the fact: the newest registry's block,
@@ -651,7 +656,7 @@ def registry_pin(platform, runtime, pins, lock, day=None):
         if not block.get("engine_version"):
             return None, "no environment.lock.json arms.mlx-lm.mac"
         return block["engine_version"], f"environment.lock.json arms.mlx-lm.mac.engine_version (since {block.get('since')})"
-    if runtime in ("litert-lm", "litert-lm-cpu"):
+    if without_metal(runtime) in ("litert-lm", "litert-lm-cpu"):    # the Metal build is of the same release
         litert = arms.get("litert-lm") or {}
         block = (litert.get(platform) or {}) if platform in ("mac", "ios") else {}
         if block_applies(block, day):
@@ -744,6 +749,32 @@ def newest_litert(pins, lock, day):
     best = max(release_of(t) for t, _ in cands)
     tag = next(t for t, _ in cands if release_of(t) == best)
     return best, tag, [w for t, w in cands if release_of(t) == best], notes
+
+
+# the runtimes check_pin_drift compares beside LiteRT-LM, each with an arm its pins are read by. An MLX or Core AI
+# revision is no number that can be compared; engine-stamp holds it to its own pin.
+DRIFT_ENGINES = {"llama.cpp": "llama.cpp", "onnxruntime-genai": "onnxruntime-genai-cpu", "executorch": "executorch-xnnpack",
+                 "mlx-lm": "mlx-lm"}
+
+
+def release_number(stamp):
+    """The release a stamp or a pin names, as numbers: b13368 and b13368-snapdragon -> (13368,), v1.5.0 and
+    "onnxruntime-genai 0.17.0 (release ios xcframework)" -> (1, 5, 0) and (0, 17, 0); None when it names none."""
+    m = re.match(r"b(\d+)(?![0-9a-f])", str(stamp or ""))
+    if m:
+        return (int(m.group(1)),)
+    m = re.search(r"(?<![0-9A-Za-z.])v?(\d+(?:\.\d+)+)(?![0-9A-Za-z])", str(stamp or ""))
+    return tuple(int(n) for n in m.group(1).split(".")) if m else None
+
+
+def newest_pin(engine, pins, lock, day):
+    """(release, tag, registry key) of the newest release a platform's pin names for this engine on the day, or None."""
+    found = []
+    for plat in ("mac", "ios", "android"):
+        tag, where = registry_pin(plat, DRIFT_ENGINES[engine], pins, lock, day)
+        if release_number(tag):
+            found.append((release_number(tag), tag, where))
+    return max(found, key=lambda f: f[0]) if found else None
 
 
 def as_count(v):
@@ -935,6 +966,7 @@ class Check:
         self.samples = []
         self.texts = {}
         self.screen = {}            # cell -> its screened runs (check_cell_text), for text_screen.json
+        self.cpu_part_unread = []   # one sentence per phone whose launches never named their CPU part
         self.screen_result = None   # what screen_out did with the file
         self.falls = []             # what check_cell_prefill found past the line, for check_release_prefill
         self.release_slower = []    # the falls that are a newer release's own speed
@@ -1250,12 +1282,16 @@ class Check:
         if len(parts) < 3:
             return 0
         rt, model, task = parts[:3]
+        build = any(METAL_BUILD.fullmatch(word.removeprefix("engine-build=")) for word in parts[3:])
         # a line of the flat Android build names the bare runtime, its records the backend arm; a side build's line
         # names its own arm, so the arms only a side build has are never counted for another name
         side_only = ("litert-lm-npu", "litert-lm-cpu-ynnpack", "litert-lm-cpu-xnnpack")
+
+        def named(arm):
+            of_build = arm != without_metal(arm)    # LiteRT-LM's Metal build: its line names it, and no other line means it
+            return of_build == build and (build or arm == rt or arm.startswith(rt + "-") and arm not in side_only)
         return sum(1 for _, r in recs
-                   if (r.get("runtime") == rt or (r.get("runtime") or "").startswith(rt + "-")
-                       and r["runtime"] not in side_only)
+                   if named(record_arm(r) or "")
                    and (r.get("model") or {}).get("id") == model and r.get("task") == task)
 
     def lines(self, name):
@@ -1284,7 +1320,7 @@ class Check:
                  "run_flags": ",".join(stored_reply.run_flags_of(p, r)),
                  "thermal_initial": (r.get("metrics") or {}).get("initialThermalState") or ""}
                 for p, r in recs
-                if r.get("runtime") == c["arm"] and (r.get("model") or {}).get("id") == c["model_id"]
+                if record_arm(r) == c["arm"] and (r.get("model") or {}).get("id") == c["model_id"]
                 and r.get("task") == c["task"]]
         regime = "cold" if plat == "android" else "warm"
         return session_stats(rows, regime)[1]
@@ -1359,9 +1395,10 @@ class Check:
         drift_stamps = collections.defaultdict(collections.Counter)
         sha_fix = self.ctx["sha_fix"]
         raw_missing, debug = [], []
+        parts_seen = {}
         for cell, items in by_cell.items():
             p0, r0 = items[0]
-            rt, task = r0.get("runtime") or "", r0.get("task") or ""
+            rt, task = record_arm(r0) or "", r0.get("task") or ""
             plat = platform_of(r0)
             for p, r in items:
                 model = (r.get("model") or {}).get("id") or ""
@@ -1388,6 +1425,7 @@ class Check:
             self.check_cell_counts(cell, items, plat, rt, task, hist)
             self.check_cell_protocol(cell, items, rt, task)
             self.check_cell_gpu_accelerator(cell, items, plat, rt)
+            self.check_cell_engine_parts(cell, items, plat, rt, task, parts_seen)
             self.check_cell_prefill(cell, items, when)
             if plat in ("mac", "ios"):
                 self.check_cell_moved(cell, items, when)
@@ -1400,6 +1438,7 @@ class Check:
                                                  f"phone were not hashed)", items)
         self.check_truth(by_cell, hist, when)
         self.check_release_prefill()
+        self.engine_parts_of_phones(parts_seen)
         if debug:
             self.add("debug-build", f"{len(debug)} records from a Debug build (first: {debug[0]})")
         if raw_missing:
@@ -1427,7 +1466,7 @@ class Check:
                 if len(c) > 1:
                     self.add("engine-stamp", f"{label}: one session, {len(c)} engine stamps ({have})",
                              beside_items[(plat, rt, tag)])
-                elif set(c) != {tag}:
+                elif not all(is_release(stamp, tag) for stamp in c):
                     self.add("engine-stamp", f"{label}: stamps {have}; cells release {tag}", beside_items[(plat, rt, tag)])
                 # a Mac beside release runs a build ops/beside-pins.json registers (the runner checks its
                 # sha256 there), so it needs its release there, as does any runtime the file names; an
@@ -1560,7 +1599,7 @@ class Check:
         if plat in SCREEN_PLATFORMS:
             r0 = items[0][1]
             self.screen[cell] = {"runs": runs, "found": found, "sample": short(text, 160), "items": items,
-                                 "arm": r0.get("runtime"), "model": (r0.get("model") or {}).get("id"), "task": task}
+                                 "arm": record_arm(r0), "model": (r0.get("model") or {}).get("id"), "task": task}
             return
         for rule, detail in found:
             if run_flags.counts(rule):
@@ -1744,6 +1783,94 @@ class Check:
                  + (f"; {from_log} records read from their raw log" if from_log else "")
                  + f"); only {GPU_ACCELERATOR_PREBUILT} counts", items)
 
+    def check_cell_engine_parts(self, cell, items, plat, rt, task, seen):
+        """engine-part: an Android llama.cpp run one of whose launches took a part from another build's folder, or a run of a
+        beside row with a launch that does not say which CPU part it had, whose record does not say so. Read from the raw log, launch
+        by launch (conditions.engineParts where the log is missing). A run a flag keeps out of every number is not looked at.
+        Notes: such runs whose record carries the flag (scripts/run_flags.py: the number stands with that reason beside it, in no
+        order), a launch of more than 2 s that does not say it (in a record from before the field: only a side build's), and the
+        Snapdragon file's runs from before the look, which started in the pinned build's folder, loaded its CPU part there and
+        computed with their own, which they start with; and a lab phone's beside row that does not say it
+        (engine-part-unread, scripts/run_flags.py). seen: what engine_parts_of_phones says about each phone."""
+        if plat != "android" or not rt.startswith("llama.cpp"):
+            return
+        old, unsaid, marked = (collections.Counter() for _ in range(3))
+        off, beside = collections.defaultdict(list), []
+        for p, r in items:
+            c = r.get("conditions") or {}
+            build, new = c.get("engineBuild"), c.get("engineParts") is not None
+            linked = str(build).endswith("-snapdragon")
+            _, found = resolve_raw_log(p, r, self.path, self.repo.top)
+            text = cache_text(found, self.texts) if found else None
+            launches = llama_launch_parts(text) if text else [c.get("engineParts") or []]
+            took = [launch.get("elapsedSeconds") for launch in c.get("launches") or []]
+            took = took if len(took) == len(launches) else [c.get("elapsedSeconds")] * len(launches)
+            short = [isinstance(seconds, (int, float)) and seconds <= 2 for seconds in took]
+            phone = seen.setdefault((r.get("device") or {}).get("modelIdentifier") or "?",
+                                    {"looks": [], "kinds": {}, "silent": [], "lab": False})
+            lab, words = "engine-part-unread" in run_flags.flags_of(r), run_flags.parts_words([run_flags.flags_of(r)])
+            phone["lab"] |= lab
+            ended = [flag for flag in run_flags.flags_of(r) if not run_flags.counts(flag)]
+            looks = llama_looks(text) if text else [new] * len(launches)
+            whys = [llama_part_elsewhere(parts, build) for parts in launches]
+            # the Snapdragon file in a log from before the look, its record written anew or not (parsers.llama_part_flags)
+            earlier = [bool(why) and linked and not looked for why, looked in zip(whys, looks)]
+            if new and text:    # a launch that ended badly may have had no time for a look
+                phone["looks"] += [looked for looked, brief, before in zip(looks, short, earlier)
+                                   if looked or not brief and not before and not ended]
+            if ended:
+                continue
+            if words:
+                marked["; ".join(words)] += 1
+                continue
+            why = next((why for why, before in zip(whys, earlier) if why and not before), None)
+            if why:
+                off[why].append((p, r))
+                continue
+            if any(earlier):
+                old[next(filter(None, whys))] += 1
+                continue
+            for part in (part for parts in launches for part in parts if part.startswith("CPU ")):
+                kind = re.fullmatch(r"libggml-cpu-(.+)\.so", part.rpartition("/")[2])
+                if kind:
+                    phone["kinds"].setdefault(kind[1], set()).add(str(r.get("engineVersion")))
+            silent = [parts for parts, brief in zip(launches, short) if llama_cpu_part_unsaid(parts) and not brief]
+            row_beside = new and not lab and is_beside_capture(plat, rt, (r.get("model") or {}).get("id") or "", task, p)
+            if silent and (new or (build and not linked)) or row_beside and any(map(llama_cpu_part_unsaid, launches)):
+                unsaid[id(phone)] += 1
+                beside += [(p, r)] if row_beside else []
+        for why, runs in off.items():
+            self.add("engine-part", f"{cell}: {len(runs)} of {len(items)} runs, and their records do not say so: {why}", runs)
+        for words, n in marked.items():
+            self.note(f"engine parts: {cell}: {n} of {len(items)} runs keep their number, in no order: {words}")
+        for why, n in old.items():
+            self.note(f"engine parts: {cell}: {n} of {len(items)} runs: {why.partition(':')[0]}; it was loaded and not "
+                      "used, the Snapdragon file computes with the part it starts with")
+        if beside:
+            self.add("engine-part", f"{cell}: {sum(unsaid.values())} of {len(items)} runs do not say which CPU part a launch had, and "
+                                    "their records carry no flag for it: nothing shows that they ran the release they are named for", beside)
+        else:
+            for phone in seen.values():
+                if unsaid[id(phone)]:
+                    phone["silent"].append(f"{cell}: {unsaid[id(phone)]} of {len(items)} runs do not say which CPU part a launch had")
+
+    def engine_parts_of_phones(self, seen):
+        """What the runs of a phone say together. No launch named its CPU part: the look into the running program does not
+        work there, one sentence in place of a note per cell, and the post hands it on (the result's cpu_part_unread). And two builds that computed with different kinds of CPU part are not compared like for
+        like: a note."""
+        for name, phone in sorted(seen.items()):
+            if phone["looks"] and not any(phone["looks"]):
+                self.cpu_part_unread.append(f"no llama.cpp launch on {name} named its CPU part: the look into the running program does "
+                                            "not work there, and " + ("nothing shows that a llama.cpp row beside the pinned build computed "
+                                            "with its own" if phone["lab"] else "the number of a llama.cpp row beside the pinned build is in no order until it does"))
+                self.note(self.cpu_part_unread[-1])
+            else:
+                for text in phone["silent"]:
+                    self.note(f"engine parts: {text}")
+            if len(phone["kinds"]) > 1:
+                self.note(f"engine parts: {name}: llama.cpp ran with different kinds of CPU part: "
+                          + ", ".join(f"{kind} ({', '.join(sorted(builds))})" for kind, builds in sorted(phone["kinds"].items())))
+
     def prefill_index(self):
         """(platform, device, arm, model id, task, context, prompt version, model file) -> [(campaign,
         newest timestamp, rows)], newest first, over the committed summary's rows of admitted dashboard
@@ -1766,27 +1893,31 @@ class Check:
             self.ctx["hist_cache"][key] = idx
         return self.ctx["hist_cache"][key]
 
-    def earlier_prefill(self, k, sha, release, when, only=False):
+    def earlier_prefill(self, k, sha, release, when, now, only=False, counted=""):
         """(campaign, prefill, release) of the newest earlier admitted sitting that measured this cell on this file: on the
         same release where one did, else (not with `only`) on another. One sitting can hold two releases of a row (beside=):
         a number is held against its own release's, and a release without one against the pinned row, never against the line
-        of a third release. None: no such sitting."""
+        of a third release. A second pass is never held against a first one (same-state-rule): `counted` is the pass that
+        this sitting's rows count. now: the rows it is held against; a sitting that the bench measured in another way than those
+        is passed over (same_way): what the bench itself changed is no fall of the engine. None: no such sitting."""
+        alike = lambda rows: not same_way.changes(point_of(rows), point_of(now), "prefill_tps", but=(*same_way.NOTED, "prompt"))  # noqa: E731
         sitting = self.ctx["sitting_of"](self.raw, self.name)
         other = None
         for camp, t, hrows in self.prefill_index().get(k, []):
             if t is None or (when and t >= when) or self.ctx["sitting_of"](self.raw, camp) == sitting:
                 continue
-            same = lambda rows: [h for h in rows if self.repo.record_sha(h.get("source") or "", self.raw) == sha]  # noqa: E731
+            same = lambda rows: [h for h in rows if self.repo.record_sha(h.get("source") or "", self.raw) == sha  # noqa: E731
+                                 and (h.get("counted_pass") or "") == counted]
             own = same(h for h in hrows if (h.get("engine_version") or "") == release)
             value = arm_row(own)["prefill"] if own else None
-            if value:
+            if value and alike(own):
                 return camp, value, release
             if only or other:
                 continue
             rows = same(hrows)
             rows = [h for h in rows if not is_beside_capture(k[0], k[2], k[3], k[4], h.get("source"))] or rows
             line = arm_row(rows) if rows else None
-            if line and line["prefill"]:
+            if line and line["prefill"] and alike(rows):
                 other = (camp, line["prefill"], line["engine"])
         return other
 
@@ -1794,8 +1925,8 @@ class Check:
         """prefill-drop: a cell whose prefill (render_leaderboard.arm_row of this sitting's runs, read as
         the summary reads them: build_summary.device_row, as_csv_row) is more than PREFILL_DROP_PCT below the same
         cell's in an earlier admitted sitting of the committed summary (earlier_prefill): same device, arm, model
-        id, model sha256 (read from that sitting's records), task, context and prompt version, another
-        sitting. LiteRT-LM arms only (PREFILL_DROP_ARM_PREFIX). A record without model.sha256 (the Mac and
+        id, model sha256 (read from that set of runs' records), task, context, prompt version and counted pass,
+        measured in the same way (same_way.py), another set of runs. LiteRT-LM arms only (PREFILL_DROP_ARM_PREFIX). A record without model.sha256 (the Mac and
         iPhone runners record none) and a cell without such a sitting (a new file, a first sitting, a new
         prompt version) are not compared. One fall per cell; check_release_prefill says which are findings."""
         groups = collections.defaultdict(list)
@@ -1811,8 +1942,8 @@ class Check:
             mine = arm_row([row for _, _, row in runs])["prefill"]
             if mine is None or not sha:
                 continue
-            release = runs[0][2]["engine_version"]
-            prev = self.earlier_prefill(k, sha, release, when)
+            release, rows = runs[0][2]["engine_version"], [row for _, _, row in runs]
+            prev = self.earlier_prefill(k, sha, release, when, rows, counted=rows[0]["counted_pass"])
             self.ctx["prefill_seen"].append({"dir": self.name, "cell": cell, "device": k[1], "context": k[5],
                                              "sha": sha, "prefill": mine, "previous": prev})
             if prev is None:
@@ -1891,14 +2022,15 @@ class Check:
         if not older:
             return f"{f['before']} did not run beside it: nothing says whether the phone was well", None
         old = f["before"] if f["before"] in older else max(older, key=release_of)
-        its, back = arm_row(lines[old])["prefill"], self.earlier_prefill(*at, old, f["when"], only=True)
+        its, back = arm_row(lines[old])["prefill"], self.earlier_prefill(
+            *at, old, f["when"], lines[old], only=True, counted=lines[old][0]["counted_pass"])
         if not its or not back:
             return f"{old} beside it has no {'earlier number' if its else 'counted run'} that says how the phone was", None
         tokens = {tag: sorted({int(float(row["prompt_tokens"] or 0)) for row in lines[tag]}) for tag in (old, mine)}
         few, many = min(tokens[old] + tokens[mine]), max(tokens[old] + tokens[mine])
         if not few:
             return "a launch does not say how long its prompt was: nothing shows that the two read the same one", None
-        if many - few > few * TOKENS_APART / 100:
+        if prompts_unlike(few, many):
             return (f"the prompt has {', '.join(map(str, tokens[mine]))} tokens in {mine} and {', '.join(map(str, tokens[old]))} in "
                     f"{old}: the prompt comes before the release"), None
         of = lambda run, tag: [row for row in run["rows"].get(at, ()) if row["engine_version"] == tag]  # noqa: E731
@@ -2015,7 +2147,8 @@ class Check:
 
     def check_cell_moved(self, cell, items, when):
         """cell-moved: a Mac or iPhone cell whose reply speed, prompt speed or time to the first token is more than
-        sitting_facts.MOVED times off its last admitted sitting on the same build, up or down (sitting_facts.moved). Every arm.
+        sitting_facts.MOVED times off its last admitted sitting on the same build, up or down, while both were measured in the same way
+        (sitting_facts.moved_alike). Every arm.
         A mark where the iPhone was hot the last time, is cool now, and the number is the faster one (by_heat).
         Its records name no sha256 of a LiteRT-LM, llama.cpp, MLX or Core AI file, so the file is the one of that name."""
         rows = [as_csv_row(row) for p, r in items
@@ -2032,12 +2165,11 @@ class Check:
             if before is None:
                 self.note(f"cell-moved: {cell}: no earlier admitted sitting on this build, not compared")
                 continue
-            now, then = arm_row(mine), arm_row(before)
-            for what, value, old in sitting_facts.moved(key[0], key[4], now, then):
+            for what, value, old, update in sitting_facts.moved_alike(key[0], key[4], mine, before):
                 heat = key[0] == "ios" and sitting_facts.by_heat(what, value, old, mine, before)
                 (self.mark if heat else self.add)(
                     "cell-moved", f"{cell} on {key[1]}: {what} {value:.1f}, {value / old:.2f} times the {old:.1f} of "
-                                  f"{os.path.basename(then['campaign'])}, the cell's last sitting on this build"
+                                  f"{os.path.basename(before[0]['campaign'])}, the cell's last sitting on this build{update and f'; {update}'}"
                                   + (", where the phone was hot" if heat else ""))
 
     def check_pin_drift(self, stamps, pins, lock, where, day):
@@ -2045,7 +2177,17 @@ class Check:
         platform's pin names on the sitting's day (newest_litert): on the page that cell would read
         as the device's speed (environment.lock.json arms.litert-lm.android.note: the Galaxy S26
         protocol cell read 25.9 tok/s decode on v0.16.0 and 44-47 on 0.18-era builds, same phone and
-        file). One finding per platform and arm; a stamp that is no release tag is a note."""
+        file). One finding per platform and arm; a stamp that is no release tag is a note.
+        Another runtime's older release is a note, its side builds (llama.cpp on a phone's GPU and NPU) among
+        them: some platforms have no newer release to run, so it holds nothing back."""
+        for (plat, rt), c in sorted(stamps.items()):
+            engine = next((e for e in DRIFT_ENGINES if rt == e or rt.startswith(e + "-")), None)
+            newest = newest_pin(engine, pins, lock, day) if engine else None
+            old = {v: n for v, n in c.items() if newest and (release_number(v) or newest[0]) < newest[0]}
+            if old:
+                self.note(f"pin-drift: {plat} {rt} stamps {', '.join(f'{v} x{n}' for v, n in sorted(old.items()))}: older "
+                          f"than {newest[1]}, the newest {engine} release a platform's pin names on {day or 'the day of the runs'} "
+                          f"({newest[2]}). A note only: this platform may have no newer release to run")
         arms = [(plat, rt, c) for (plat, rt), c in sorted(stamps.items()) if rt in LITERT_RUNTIMES
                 and not registry_pin(plat, rt, pins, lock, day)[1].startswith("side build")]
         if not arms:
@@ -2207,7 +2349,7 @@ class Check:
         return {
             "dir": self.path, "name": self.name, "kind": self.kind, "verdict": self.verdict(),
             "findings": self.findings, "marks": self.marks, "notes": self.notes, "samples": self.samples,
-            "unknown_flags": self.unknown_flags,
+            "unknown_flags": self.unknown_flags, "cpu_part_unread": self.cpu_part_unread,
             "files": {"tracked": self.counts.get("tracked", 0), "untracked": self.counts.get("untracked", 0),
                       "ignored": self.counts.get("ignored", 0)},
             "records": len([1 for _, r in self.records if r is not None]),

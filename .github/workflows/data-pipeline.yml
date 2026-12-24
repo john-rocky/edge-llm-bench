@@ -36,6 +36,7 @@ jobs:
         with:
           python-version: "3.11"
       - run: python scripts/validate_cells.py matrices/*.cells
+      - run: python scripts/test_phone_limits.py
       - name: regression matrices carry anchors
         if: ${{ !cancelled() }}
         run: python scripts/validate_cells.py --require-anchor matrices/release-regression-*.cells matrices/anchors.cells
@@ -58,6 +59,9 @@ jobs:
       - name: model list selftest (no network, no model)
         if: ${{ !cancelled() }}
         run: python scripts/model_list_selftest.py
+      - name: no list of a phone holds a model file above the largest one that phone loads
+        if: ${{ !cancelled() }}
+        run: python scripts/test_phone_limits.py
       - name: bits per weight of a LiteRT-LM file whose decoder is stored without its graph
         if: ${{ !cancelled() }}
         run: python scripts/model_bits_selftest.py
@@ -67,6 +71,9 @@ jobs:
       - name: bits per weight of Core AI files (the same)
         if: ${{ !cancelled() }}
         run: python scripts/test_model_bits_coreai.py -v
+      - name: bits per weight of ONNX files (small files made by the test)
+        if: ${{ !cancelled() }}
+        run: python scripts/test_model_bits_onnx.py
       - name: model files fetched ahead of a sitting (no network)
         if: ${{ !cancelled() }}
         run: python scripts/prefetch_models_selftest.py
@@ -113,6 +120,8 @@ jobs:
       - run: python scripts/build_summary.py
       - name: committed CSVs are current
         run: git diff --exit-code results/summary/
+      - name: no new record moves a row by a tenth more than devices/conditions-differ.tsv has it (else look at the pair, then count_conditions.py --write)
+        run: python scripts/count_conditions.py --check
 
   leaderboard-check:
     # LEADERBOARD.md is generated and not committed, so CI verifies it RENDERS
@@ -139,6 +148,9 @@ jobs:
       - name: which repetition of a llama-bench test counts, from the record to the tables
         if: ${{ !cancelled() }}
         run: python scripts/test_same_pass.py
+      - name: the middle one of three llama-bench repetitions on a computer, from the record to the tables
+        if: ${{ !cancelled() }}
+        run: python scripts/test_bench_middle.py
       - name: what an engine had done before the counted pass, from the summary to the mark in the tables
         if: ${{ !cancelled() }}
         run: python scripts/test_same_state.py
@@ -151,15 +163,42 @@ jobs:
       - name: "whether a record can be true: its file, engine, clock, token counts and memory against each other (made-up records)"
         if: ${{ !cancelled() }}
         run: python scripts/test_record_truth.py
+      - name: "a phone's launch of two passes: the second is the number, the first the cold one, never pooled with launches of one pass"
+        if: ${{ !cancelled() }}
+        run: python scripts/test_second_pass.py
+      - name: one model file for each runtime and files of one size in an order, and what a table says of a file
+        if: ${{ !cancelled() }}
+        run: python scripts/test_own_file.py
+      - name: every pair of numbers and its order, for a page to hold itself against
+        if: ${{ !cancelled() }}
+        run: python scripts/test_pair_orders.py
+      - name: how far conditions that were not alike have moved one row, and which orders that allows
+        if: ${{ !cancelled() }}
+        run: python scripts/test_count_conditions.py
+      - name: how far two sets of runs of one program lie apart, and which runs are left out of that count
+        if: ${{ !cancelled() }}
+        run: python scripts/test_count_sittings_differ.py
+      - name: a LiteRT-LM file that runs with a context length of its own, and the orders beside it
+        if: ${{ !cancelled() }}
+        run: python scripts/test_context_length.py
       - name: "two sides on lab phones: which is faster, pair by pair of launches"
         if: ${{ !cancelled() }}
         run: python scripts/test_lab_pairs.py
+      - name: "the stored bits of ExecuTorch, ONNX Runtime and Core AI files: none that the file cannot hold, and every record finds its file"
+        if: ${{ !cancelled() }}
+        run: python scripts/test_file_bits.py
+      - name: every model file that a stored number ran has its line in models/public-files.tsv
+        if: ${{ !cancelled() }}
+        run: python scripts/test_public_file_rows.py
       - name: one clock for every engine's prompt speed, and the orders read from it
         if: ${{ !cancelled() }}
         run: python scripts/test_prompt_clock.py
       - name: "one LiteRT-LM engine for all passes of a Mac or iPhone run: what the records say of it, and what the summary makes of that"
         if: ${{ !cancelled() }}
         run: python scripts/test_one_engine.py
+      - name: "LiteRT-LM on a Mac in two libraries of one release: the released one and the Metal build of its source never share a number, an order or a history"
+        if: ${{ !cancelled() }}
+        run: python scripts/test_metal_arm.py
       - name: prompt speeds of cold and warm runs are not pooled
         if: ${{ !cancelled() }}
         run: python scripts/test_prefill_regime.py
@@ -181,6 +220,12 @@ jobs:
       - name: "the prompt and reply lengths of llama.cpp's text runs: from the run's log, or counted from what is stored"
         if: ${{ !cancelled() }}
         run: python scripts/test_llama_lengths.py
+      - name: "the memory of a row: which reads count, and the counted runs behind the steady value and the peak"
+        if: ${{ !cancelled() }}
+        run: python scripts/test_loaded_memory.py
+      - name: "which memory may be called more or less: two sittings of one version against two others"
+        if: ${{ !cancelled() }}
+        run: python scripts/test_memory_moves.py
       - name: the accuracy script writes no score for a run that could not answer (a shell stand-in for the model)
         if: ${{ !cancelled() }}
         run: python scripts/test_parity_gsm8k.py
@@ -202,6 +247,9 @@ jobs:
       - name: a first look at a new release on lab phones, from the day it is out to its second set of runs (stand-ins for the lab and the bucket; no account, no network)
         if: ${{ !cancelled() }}
         run: python scripts/cloud_week/test_first_look.py
+      - name: "the fastest public form of each runtime: every runtime of the lists has a line, no new record runs an older or slower form without a reason"
+        if: ${{ !cancelled() }}
+        run: python scripts/test_fastest_forms.py
       # end of the tests
 
   android-driver-selftest:
@@ -234,12 +282,33 @@ jobs:
       - name: the order of a list's launches, round by round, and the rest before each (no phone)
         if: ${{ !cancelled() }}
         run: python android/bench/test_round_order.py
+      - name: a llama.cpp Snapdragon build runs with the threads and the poll value of its own release's script (no phone)
+        if: ${{ !cancelled() }}
+        run: python android/bench/test_script_settings.py
+      - name: a newer release that hangs, crashes, is slow or falls never costs the pinned rows their launches (no phone)
+        if: ${{ !cancelled() }}
+        run: python android/bench/test_beside_guard.py
       - name: llama.cpp's Snapdragon release file in a CPU row stays on the CPU, and the record says so (no phone)
         if: ${{ !cancelled() }}
         run: python android/bench/test_snapdragon_cpu.py
       - name: every engine is told not to guess ahead with a second model
         if: ${{ !cancelled() }}
         run: python android/bench/test_guessing_off.py
+      - name: "two passes of a text in one engine process: commands, records and limits (no phone; the tests of llama_two_pass.sh itself skip without a phone's shell)"
+        if: ${{ !cancelled() }}
+        run: python android/bench/test_two_pass.py
+      - name: what a model's chat template is told about thinking, one table for every runner
+        if: ${{ !cancelled() }}
+        run: python android/bench/test_thinking.py
+      - name: one place for threads, cores and the start of a CPU launch, for every engine (no phone)
+        if: ${{ !cancelled() }}
+        run: python android/bench/test_phone_settings.py
+      - name: which captures the runner makes again, and by which passes (no phone)
+        if: ${{ !cancelled() }}
+        run: python android/bench/test_campaign_gate.py
+      - name: which file llama.cpp's CPU part was in a run, and the record says so (no phone)
+        if: ${{ !cancelled() }}
+        run: python android/bench/test_engine_parts.py
       - name: two builds in turns on one phone (fake adb)
         if: ${{ !cancelled() }}
         run: python scripts/pair_selftest.py
@@ -252,6 +321,15 @@ jobs:
       - name: the GPU memory of a lab phone's run, from the plan to the summary (stand-in phone tools)
         if: ${{ !cancelled() }}
         run: python android/ddp/test_ddp_gpu_memory.py
+      - name: "the bench's own two-pass programs over unmodified libraries: what they print and what the readers take from it (no phone)"
+        if: ${{ !cancelled() }}
+        run: python android/bench/test_own_passes.py
+      - name: "the same programs in the phone runner: commands, files a phone needs, records and limits (every device function is a stand-in)"
+        if: ${{ !cancelled() }}
+        run: python android/bench/test_own_passes_runner.py
+      - name: "two passes on a lab phone: what is pushed, the time a job needs, the records (fake gcloud)"
+        if: ${{ !cancelled() }}
+        run: python android/ddp/test_two_pass_ddp.py
       - name: an access token that runs out during a long session (made-up tokens and answers)
         if: ${{ !cancelled() }}
         run: python android/ddp/test_token_refresh.py
@@ -312,12 +390,30 @@ jobs:
       - name: two sets of accuracy scores side by side (made-up scores; no device, no network)
         if: ${{ !cancelled() }}
         run: python scripts/regression_diff_selftest.py
+      - name: how long a phone's list is taken to be when its log is older than its launches' second reply (no phone)
+        if: ${{ !cancelled() }}
+        run: python scripts/test_launch_replies.py
+      - name: which system a device ran when it was measured (made-up records; no device, no network)
+        if: ${{ !cancelled() }}
+        run: python scripts/test_device_system.py
+      - name: "a runtime against its own past: only two numbers measured in the same way are compared, in every place that does it (made-up records; no device, no network)"
+        if: ${{ !cancelled() }}
+        run: python scripts/test_same_way.py
+      - name: how far apart two numbers have to lie on each kind of device, and the count behind it (made-up launches; no device, no network)
+        if: ${{ !cancelled() }}
+        run: python scripts/test_widths.py
       - name: the rule for a change between two versions, and the tool that counts its false alarms (synthetic rows; no device, no network)
         if: ${{ !cancelled() }}
         run: python scripts/test_changed.py
       - name: switches (a fresh clone with a made-up origin, output repo and cloud sends nothing out; stand-ins, no device, no network)
         if: ${{ !cancelled() }}
         run: python scripts/switches_selftest.py
+      - name: a newer release that is sick, slow or not there, beside the pinned one, over the nights of a phone (made-up phones; the runner's own list, a made-up launch)
+        if: ${{ !cancelled() }}
+        run: python scripts/test_beside_nights.py
+      - name: a reply that fell to a small share of what the file does on that phone (launches from the records)
+        if: ${{ !cancelled() }}
+        run: python scripts/test_cell_gate_fell.py
       - name: a request to move a pin, from the release to the patch
         if: ${{ !cancelled() }}
         run: python scripts/version_trigger_selftest.py
@@ -339,6 +435,9 @@ jobs:
       - name: a finished folder of the weekly lab-phone run into results/raw (test folders made from shipped records, temp git checkouts; no device, no network)
         if: ${{ !cancelled() }}
         run: python scripts/cloud_week_import_selftest.py
+      - name: "gap runs (made-up phones, a Pixel 8a through whole weeks). Too long for a job, so run them by hand after a change to the weekly job or its lists: python3 scripts/gap_fill_selftest.py weeks_pixel8a weeks_pixel8a_21 weeks_pixel11pro weeks_s26_light weeks_s26"
+        if: ${{ !cancelled() }}
+        run: python scripts/gap_fill_selftest.py derive page_day classes jobs tasks monthly file_tokens no_test records changed_week sittings week_first storage by_day battery plan_form bad_cell long_run weeks_pixel8a_24
       # end of the tests
 
   iphone-and-bisect-selftest:
@@ -470,9 +569,15 @@ jobs:
       - name: the weekly run on a Mac (stand-in program, files, Mac and schedulers; no Mac program, no model, no network)
         if: ${{ !cancelled() }}
         run: python scripts/cloud_week/test_this_mac.py
+      - name: the weekly Mac runner builds LiteRT-LM's weight cache once a row, keeps it through the row and takes it away
+        if: ${{ !cancelled() }}
+        run: python scripts/test_mac_weight_cache.py
       - name: the released iPhone apps as one archive for a lab phone (made-up apps; no Mac, no device, no network)
         if: ${{ !cancelled() }}
         run: python ios/ddp/test_published_app.py
+      - name: "ExecuTorch on the Mac: several passes in one process, the median of passes 2 to 4 (no model)"
+        if: ${{ !cancelled() }}
+        run: python scripts/test_executorch_mac.py
       # end of the tests
 
   python39-selftest:
@@ -518,6 +623,9 @@ jobs:
       - name: the iPhone app's lab harness with stand-ins (it needs a Swift compiler and says so where there is none)
         if: ${{ !cancelled() }}
         run: bash ios/ddp/test_launch.sh
+      - name: Core AI's forced task takes the exports that the catalog names, and no other model (Swift compiler; no engine, no model)
+        if: ${{ !cancelled() }}
+        run: bash scripts/test_coreai_export.sh
       # end of the tests
 
   release-day-selftest:

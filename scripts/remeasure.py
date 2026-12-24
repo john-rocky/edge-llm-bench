@@ -98,6 +98,15 @@ REASONS = (
     (r"clock in the test app was wrong", "sitting", "the fixed test app"),
     (r"still rising", "maybe", "still getting faster after the counted passes; more passes may be needed"),
     (r"Q4_0 file: not measured", "cannot", NO_Q4_0),
+    (r"slowed down during its runs|did not hold its speed during its runs", "maybe", "a run whose speed holds from pass to pass"),
+    (r"another public form of ", "maybe", "with the faster form of that runtime"),
+    (r"whether anybody can download the model file", "read", "where the public file is has to be looked up"),
+    (r"the model file of one side is not published", "maybe", "with a file that anybody can download"),
+    (r"the file of .* is heavier: a reply step reads", "cannot", "the lead is no larger than the difference between the two files' sizes"),
+    (r"a slower file of this model; the comparison reads", "cannot", "the table compares the faster file of this model"),
+    (r"another form of .*; for this model the comparison reads|a slower form of .*; the comparison reads", "cannot", "the table compares the other form of this runtime"),
+    (r"the slower side started warmer", "sitting", "both started equally warm"),
+    (r"reply is that of the second pass alone", "sitting", "with four passes a launch"),
 )
 ORDER_OF_KINDS = ("cannot", "unknown", "maybe", "read", "sitting")
 

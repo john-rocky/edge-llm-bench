@@ -1,0 +1,31 @@
+device_kind	processor	number	width_percent	sets	sets_past_the_width	measured_on	model_files	days	largest_percent	largest_file	largest_device	largest_day	largest_launches	short_chat_sets	short_chat_largest_percent	with_the_launch_that_built_the_cache	runtimes
+Mac	CPU	reply speed	5	14	0	Mac Studio (M4 Max)	5	2	3.1	Qwen3-0.6B_dynamic_wi4b32_afp32.gpucomposites-e2.litertlm	Mac Studio (M4 Max)	2026-10-22	19.77, 19.79 against 19.62, 18.75	0			LiteRT-LM
+Mac	CPU	prompt speed	5	14	0	Mac Studio (M4 Max)	5	2	1.0	gemma-4-E2B-it.litertlm	Mac Studio (M4 Max)	2026-09-17	643.7, 618.3, 660.1, 654 against 660.4, 656.3, 654.8, 650	0			LiteRT-LM
+Mac	CPU	time to the first word	5	14	0	Mac Studio (M4 Max)	5	2	1.1	gemma-4-E2B-it.litertlm	Mac Studio (M4 Max)	2026-09-17	2571, 2676, 2504, 2530 against 2505, 2519, 2526, 2543	0			LiteRT-LM
+Mac	GPU	reply speed	5	29	1	Mac Studio (M4 Max)	11	2	6.6	qwen3_0_6b_mixed_int4.litertlm	Mac Studio (M4 Max)	2026-10-06	264.2, 293.5 against 295.1, 299.4	1	1.4		LiteRT-LM, llama.cpp
+Mac	GPU	prompt speed	5	14	2	Mac Studio (M4 Max)	6	2	25.7	qwen3_4b_mixed_int4.litertlm	Mac Studio (M4 Max)	2026-10-06	786.1, 1375 against 1358, 1358	1	3.2		LiteRT-LM
+Mac	GPU	time to the first word	5	29	2	Mac Studio (M4 Max)	11	2	35.4	qwen3_4b_mixed_int4.litertlm	Mac Studio (M4 Max)	2026-10-06	1312, 753.7 against 762.9, 762.9	1	4.7		LiteRT-LM, llama.cpp
+iPhone	CPU	reply speed	5	5	0	iPhone 18 Pro	2	1	3.1	gemma-4-E4B-it.litertlm	iPhone 18 Pro	2026-10-17	11.35, 10.44 against 11.06, 11.41	0			LiteRT-LM
+iPhone	CPU	prompt speed	5	5	0	iPhone 18 Pro	2	1	0.7	gemma-4-E4B-it.litertlm	iPhone 18 Pro	2026-10-17	295.9, 292.8 against 292.8, 291.7	0			LiteRT-LM
+iPhone	CPU	time to the first word	5	5	0	iPhone 18 Pro	2	1	0.7	gemma-4-E4B-it.litertlm	iPhone 18 Pro	2026-10-17	5755, 5815 against 5814, 5835	0			LiteRT-LM
+iPhone	GPU	reply speed	5	9	0	iPhone 17 Pro, iPhone 18 Pro	2	3	2.9	gemma-4-E2B-it.litertlm	iPhone 17 Pro	2026-08-19	32.05, 32.19 against 30.3, 32.15	0			LiteRT-LM
+iPhone	GPU	prompt speed	5	9	0	iPhone 17 Pro, iPhone 18 Pro	2	3	4.0	gemma-4-E2B-it.litertlm	iPhone 17 Pro	2026-08-19	2179, 2083 against 2018, 2081	0			LiteRT-LM
+iPhone	GPU	time to the first word	5	9	0	iPhone 17 Pro, iPhone 18 Pro	2	3	3.8	gemma-4-E2B-it.litertlm	iPhone 17 Pro	2026-08-19	547, 571 against 589, 571	0			LiteRT-LM
+Windows PC	CPU	reply speed	5	5	0	Stealth 16 AI+ B3WI (Core Ultra 9 386H / RTX 5080 Laptop)	5	1	1.3	Qwen3-1.7B_dynamic_wi4b32_afp32.litertlm	Stealth 16 AI+ B3WI (Core Ultra 9 386H / RTX 5080 Laptop)	2026-12-23	19.82, 20.17 against 20.28, 20.22	5	0.8	yes	LiteRT-LM
+Windows PC	CPU	prompt speed	5	5	0	Stealth 16 AI+ B3WI (Core Ultra 9 386H / RTX 5080 Laptop)	5	1	0.5	gemma-4-E2B-it.litertlm	Stealth 16 AI+ B3WI (Core Ultra 9 386H / RTX 5080 Laptop)	2026-12-23	386.5, 388.9 against 389.3, 390.1	5	1.3	yes	LiteRT-LM
+Windows PC	CPU	time to the first word	5	5	0	Stealth 16 AI+ B3WI (Core Ultra 9 386H / RTX 5080 Laptop)	5	1	0.5	gemma-4-E2B-it.litertlm	Stealth 16 AI+ B3WI (Core Ultra 9 386H / RTX 5080 Laptop)	2026-12-23	2681, 2662 against 2663, 2655	5	0.7	yes	LiteRT-LM
+Windows PC	GPU	reply speed	5	19	0	Stealth 16 AI+ B3WI (Core Ultra 9 386H / RTX 5080 Laptop)	10	1	2.9	gemma-4-E2B-it.litertlm	Stealth 16 AI+ B3WI (Core Ultra 9 386H / RTX 5080 Laptop)	2026-12-23	40.05, 41.98 against 42.11, 42.3	51	28.1	yes	LiteRT-LM, llama.cpp
+Windows PC	GPU	prompt speed	5	19	0	Stealth 16 AI+ B3WI (Core Ultra 9 386H / RTX 5080 Laptop)	10	1	2.4	gemma-4-E2B-it-Q4_K_M.gguf	Stealth 16 AI+ B3WI (Core Ultra 9 386H / RTX 5080 Laptop)	2026-12-23	2.344e+04, 2.35e+04 against 2.291e+04, 2.295e+04	51	60.6	yes	LiteRT-LM, llama.cpp
+Windows PC	GPU	time to the first word	5	9	0	Stealth 16 AI+ B3WI (Core Ultra 9 386H / RTX 5080 Laptop)	5	1	3.1	Qwen3-0.6B_dynamic_wi4b32_afp32.litertlm	Stealth 16 AI+ B3WI (Core Ultra 9 386H / RTX 5080 Laptop)	2026-12-23	104.1, 102.1 against 96.43, 103.6	35	78.9	yes	LiteRT-LM
+Linux PC	CPU	reply speed	5	0	0		0	0						0			
+Linux PC	CPU	prompt speed	5	0	0		0	0						0			
+Linux PC	CPU	time to the first word	5	0	0		0	0						0			
+Linux PC	GPU	reply speed	5	0	0		0	0						0			
+Linux PC	GPU	prompt speed	5	0	0		0	0						0			
+Linux PC	GPU	time to the first word	5	0	0		0	0						0			
+Android	CPU	reply speed	10	25	0	Galaxy S26	9	4	9.1	unsloth_gemma-4-E4B-it-GGUF_gemma-4-E4B-it-Q4_K_M.gguf	Galaxy S26	2026-09-21	7.7, 8.5, 6.6 against 8.5, 8.3	14	15.5		LiteRT-LM, llama.cpp
+Android	CPU	prompt speed	10	25	0	Galaxy S26	9	4	9.8	litert-community_gemma-4-E4B-it-litert-lm_gemma-4-E4B-it.litertlm	Galaxy S26	2026-09-21	101.2, 94.25, 105.7 against 94.19, 90.04	14	108.4		LiteRT-LM, llama.cpp
+Android	CPU	time to the first word	10	10	0	Galaxy S26	4	3	9.9	litert-community_gemma-4-E4B-it-litert-lm_gemma-4-E4B-it.litertlm	Galaxy S26	2026-09-21	1.626e+04, 1.745e+04, 1.558e+04 against 1.746e+04, 1.827e+04	0			LiteRT-LM
+Android	GPU	reply speed	20	22	0	Galaxy S26, Pixel 11 Pro	3	5	18.0	litert-community_gemma-4-E2B-it-litert-lm_gemma-4-E2B-it.litertlm	Galaxy S26	2026-09-20	25.11, 25.33, 25.74 against 30.41, 29.36	2	3.0	yes	LiteRT-LM
+Android	GPU	prompt speed	30	22	1	Galaxy S26, Pixel 11 Pro	3	5	32.3	litert-community_gemma-4-E2B-it-litert-lm_gemma-4-E2B-it.litertlm	Galaxy S26	2026-09-24	1969, 1898, 1985 against 1741, 1489, 1457	2	1.6	yes	LiteRT-LM
+Android	GPU	time to the first word	30	22	0	Galaxy S26, Pixel 11 Pro	3	5	29.9	litert-community_gemma-4-E2B-it-litert-lm_gemma-4-E2B-it.litertlm	Galaxy S26	2026-09-24	870, 900, 860 against 980, 1130, 1160	2	0.0	yes	LiteRT-LM

@@ -72,20 +72,20 @@ import sys
 import tempfile
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from bench_common import (DEVICE_DISPLAY, GET_ALL_RECORDS, artifact_entry, atomic_write, bandwidth_beside, bandwidth_ceiling,  # noqa: E402
-                          bandwidth_utilization, fmt_bw, left_out_records, logical_model, KNOWN_WRONG, KNOWN_WRONG_HEAD)
+from bench_common import (DEVICE_DISPLAY, GET_ALL_RECORDS, METAL_ARM, artifact_entry, atomic_write, bandwidth_beside, bandwidth_ceiling,  # noqa: E402
+                          bandwidth_utilization, engine_words, fmt_bw, left_out_records, logical_model, KNOWN_WRONG, KNOWN_WRONG_HEAD)
 # REGIME, PROTOCOL_TASK_PREFIX and headline_regime live in render_leaderboard since 2026-11-06
 # (arm_row reads prefill and TTFT by the same rule); imported here under the same names,
 # so `from render_dashboard import headline_regime` / `REGIME` (dashboard_job.py,
 # regression_watch.py, the dashboard page's build.py) reads the one rule as before
-from render_leaderboard import (CPU_CAP_EXEMPT_ARMS, CPU_CAP_MAX_DROP_PCT,  # noqa: E402,F401
+from render_leaderboard import (CPU_CAP_EXEMPT_ARMS, CPU_CAP_MAX_DROP_PCT, MEM_APART_NOTE,  # noqa: E402,F401
                                 PROTOCOL_TASK_PREFIX, REGIME, SECOND_PASS_PLATFORMS, SPREAD_FLAG, arm_row,
-                                counts_at_any_fall, headline_regime, rising_reason, run_ended_reason, ttft_note,
+                                counts_at_any_fall, headline_regime, mem_note, rising_reason, run_ended_reason, ttft_note,
                                 would_pool)
-from validate_cells import MAC_BESIDE_RUNTIMES, parse_exclude_on, parse_line  # noqa: E402
+from validate_cells import MAC_BESIDE_RUNTIMES, METAL_BUILD, OVER_LIMIT, is_release, parse_exclude_on, parse_line  # noqa: E402
 import fastest_forms  # noqa: E402
-from render_leaderboard import (CACHE_NOTE, CEILING_NOTE, HELPER_OFF, LOGIN_NOTE, MARK_LEGEND, START_DROP, beside_mark, cell_row, faster_form, headline_reply, headline_state, mlx_words, note_beside, runtime_name, with_place,  # noqa: E402
-                                text_fail_reason, unlike_marks)      # (same-state-rule)
+from render_leaderboard import (CACHE_NOTE, CEILING_NOTE, HELPER_OFF, LOGIN_NOTE, MARK_LEGEND, START_DROP, beside_mark, cell_row, file_note, file_of, faster_form, headline_reply, headline_state, mlx_words, note_beside, runtime_name, with_place,  # noqa: E402
+                                text_fail_reason, read_files, unlike_marks)      # (same-state-rule)
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 DEFAULT_CELLS = os.path.join("matrices", "dashboard-text-v1.cells")
@@ -111,10 +111,14 @@ def arm_of(plat, runtime, opts):
     (llama.cpp-npu / llama.cpp-gpu; without backend= the row is the CPU arm,
     bare `llama.cpp`); the Mac CPU arm stamps litert-lm-cpu too, while the Mac
     GPU arm keeps the bare `litert-lm` every Apple row has carried (yardstick
-    --litert-backend). onnxruntime-genai carries its backend on every platform
+    --litert-backend), or litert-lm-metal where the line asks for the build of
+    the release's source with the Metal backend (engine-build=<release>-metal;
+    build_summary.record_arm). onnxruntime-genai carries its backend on every platform
     (onnxruntime-genai-cpu / onnxruntime-genai-webgpu)."""
     if plat == "mac" and runtime == "litert-lm" and opts.get("backend") == "npu":
         return "litert-lm-npu"
+    if plat == "mac" and runtime == "litert-lm" and METAL_BUILD.fullmatch(opts.get("engine-build", "")):
+        return METAL_ARM
     if runtime == "onnxruntime-genai" and opts.get("backend"):
         return f"{runtime}-{opts['backend']}"
     if plat == "android" and runtime == "litert-lm" and opts.get("ynnpack") == "0":
@@ -373,12 +377,21 @@ def bw_of(c):
 
 
 # the memory columns' reading note, shared with render_dashboard_html
-MEM_NOTE = ("mem MB / mem peak MB = the median over the session's runs of each run's median "
-            "sample / high-water mark: phys_footprint on Apple rows (sampled every 100 ms over "
-            "the generation, load excluded), VmRSS / VmHWM of the engine process on Android rows "
-            "(read every 0.5 s over the whole launch, load included; a GPU or NPU arm's device "
-            "buffers sit outside RSS; before 2026-10-06 only the BENCH_STRICT_SMOKE sittings read VmHWM, so "
-            "older Android short-chat cells show —), the process RSS high-water on uzu rows "
+MEM_NOTE = ("mem MB = the median of the middle samples of the runs behind the headline speed. mem peak MB = the "
+            "highest value inside the same runs, the middle of them. iPhone and Mac: loading is not in it, except in "
+            "LiteRT-LM's 1,024 / 256 rows, where every run opened an engine of its own. Android and Windows: the highest "
+            "value since the process started, loading included. The counter differs "
+            "from row to row, so no order between runtimes can be read from them. "
+            f"{MEM_APART_NOTE} "
+            "iPhone and Mac: phys_footprint, every 100 ms over the generation; weights mapped from a file (llama.cpp, LiteRT-LM) and "
+            "what the system books to the Neural Engine (Core AI) are not in it. LiteRT-LM's GPU rows of the "
+            "text tasks on the Mac in sittings since 2026-12-20 are first launches, which still build the weight "
+            "cache: 9 to 38 % more than a later launch in the three models compared. ExecuTorch on the Mac: the "
+            "resident high-water of the whole process, load included; memory that only the GPU touches is not in it. Android: VmRSS / VmHWM of the engine "
+            "process, read every 0.5 s; the middle sample is taken between the end of the load and the last "
+            "token. A GPU's memory is in it on the Pixel 8a, not on the Galaxy S26 "
+            "and the Pixel 11 Pro; an NPU's never (before 2026-10-06 only the BENCH_STRICT_SMOKE sittings read "
+            "VmHWM, so older Android short-chat cells show —). uzu: the process RSS high-water "
             "(load included, decimal MB) — methodology/memory.md \"Peak memory\".")
 
 
@@ -451,8 +464,8 @@ def left_out_mark(c):
 
 
 def pass_mark(c):
-    """The mark of a llama-bench row and same-pass-rule: "(mean of repetitions)" or "(first repetition only)" on
-    a number none of whose runs has the repetition that counts, "(k runs of another repetition left out)" where
+    """The mark of a llama-bench row and same-pass-rule: "(mean of repetitions)", "(first repetition only)" or
+    "(one repetition only)" on a number none of whose runs has the repetition that counts, "(k runs of another repetition left out)" where
     others had it; "" on every other row."""
     marks = [f"({c['bench_other']})"] if c.get("bench_other") else []
     if c.get("bench_left_out_n"):
@@ -517,7 +530,7 @@ def grid_text(c):
     if c["regime"] != REGIME[c["platform"]]:
         # a protocol cell reads its session's regime (headline_regime), not the device header's
         t += f" ({c['regime']})"
-    t += note_beside(c.get("reply_note") or "", c["state_mark"])
+    t += note_beside(c.get("reply_note") or "", c["state_mark"]) + note_beside(c.get("file_note") or "")
     if c["state_mark"]:
         t += " " + c["state_mark"]
     if c["spread_pct"] is not None and c["spread_pct"] > SPREAD_FLAG:
@@ -572,7 +585,7 @@ def build(cells_path, schedule_path, stale_days, today, summary_csv=None, raw_di
 
     def claimed(c, keys):
         return {b["opts"]["beside"] for b in beside_cells.get(slot_key(c), ()) if not exclusion(b, keys)}
-    out_cells, read = [], {}
+    out_cells, read, failed = [], {}, {}
     for plat in ("mac", "ios", "android", "windows"):
         plat_cells = [c for c in cells if c["platform"] == plat]
         if not plat_cells:
@@ -585,8 +598,8 @@ def build(cells_path, schedule_path, stale_days, today, summary_csv=None, raw_di
                 sel = [r for r in rows
                        if r["platform"] == plat and r["device"] == ident
                        and r["runtime"] == c.get("base_arm", c["arm"]) and r["model_id"] == c["model_id"]
-                       and ((r.get("engine_version") or "") == c["opts"]["beside"] if c.get("base_arm")
-                            else (r.get("engine_version") or "") not in taken
+                       and (is_release(r.get("engine_version"), c["opts"]["beside"]) if c.get("base_arm")
+                            else not any(is_release(r.get("engine_version"), tag) for tag in taken)
                             and not is_beside_capture(plat, c["arm"], c["model_id"], c["task"], r.get("source")))
                        and r["task"] == c["task"]
                        and (not context or ctx_key(r.get("context_tokens")) == context)
@@ -599,11 +612,16 @@ def build(cells_path, schedule_path, stale_days, today, summary_csv=None, raw_di
                     "status": "missing", "reason": "", "decode_tps": None,
                     "spread_pct": None, "n": 0, "prefill_tps": None, "ttft_ms": None,
                     "ttft_left_out": "",  # why a measured cell has no time to first token
-                    "mem_mb": None, "quant": "", "engine": "", "captured": "",
+                    "ttft_about": "",  # what the time is: the first answer in a new process
+                    "ttft_estimate": "",  # that nobody timed it, and between which ends it lies
+                    "mem_mb": None, "mem_left_out": "",  # why a measured cell has no steady memory though a run has one
+                    "quant": "", "engine": "", "captured": "",
                     "campaign": "", "thermal_initial": "", "stale": False,
                     # the cell's context-tokens= ("" = none: every allocation's rows)
                     # and the median per-run memory high-water (arm_row mem_peak)
-                    "context_tokens": context, "mem_peak_mb": None,
+                    "context_tokens": context, "mem_peak_mb": None, "mem_peak_left_out": "",
+                    "mem_peak_since_start_mb": None,  # loading included; None = no record holds it
+                    "mem_apart": "",  # why its memory is compared with nothing (render_leaderboard.MEM_APART)
                     "artifact_tag": artifact_tag(c),
                     # bw util: decode tok/s x bytes per token / the device ceiling
                     # (bench_common.bandwidth_utilization; both registries cited).
@@ -630,6 +648,8 @@ def build(cells_path, schedule_path, stale_days, today, summary_csv=None, raw_di
                     # cold (first-call) medians of the same session beside it, first use reported separately
                     # (headline_regime)
                     "cold_tps": None, "cold_prefill_tps": None, "cold_ttft_ms": None,
+                    # the wall clock from the start of the program to the first word of the first pass, loading inside
+                    "start_to_first_word_ms": None,
                     # what the engine had done before the counted pass, and the mark it makes beside the
                     # row's other numbers (render_leaderboard.unlike_marks); "" = no number, no mark
                     "pass_state": "", "state_mark": "",
@@ -638,23 +658,29 @@ def build(cells_path, schedule_path, stale_days, today, summary_csv=None, raw_di
                     "still_rising": "",
                     # what the replies behind the number say of it: "the reply repeats itself", "the reply ended after 58 tokens (limit 256)"
                     "reply_note": "",
+                    # what a reader has to know of the model file: that nobody can download it, or that the comparison reads another one of this
+                    # runtime (render_leaderboard.file_note)
+                    "file_note": "",
                     # the flags of the runs a measured cell leaves out because their reply failed the text check
                     "text_left_out": "",
                     # a faster public form of the runtime that the cell was not measured in (render_leaderboard.faster_form): its id in
                     # the table of these forms ("" = none is known), what it is faster at, its mark on this page and the note
                     "faster_form": "", "faster_form_at": [], "faster_form_mark": "", "faster_form_note": "",
                 }
-                if why:
+                if why and not (sel and why == OVER_LIMIT):  # a file above the phone's limit: no new run, the last number stays
                     rec.update(status="excluded", reason=why)
                 elif sel:
                     a = cell_row(sel, include_cpu_capped=include_cpu_capped)
                     if include_cpu_capped:
                         rec["include_cpu_capped"] = True
+                    if a["text_fail_n"]:
+                        failed.setdefault((plat, rec["device"]), set()).add((c.get("base_arm", c["arm"]), file_of(a)))
                     regime = headline_regime(plat, c["task"], a)
                     if regime == "warm":
                         dec, spread, n = a["warm"], a["spread"], a["warm_n"]
                     else:
                         dec, spread, n = a["cold_median"], a["cold_spread"], a["cold_n"]
+                    rec["start_to_first_word_ms"] = a["first_word"]
                     if regime == "warm" and (c["task"].startswith(PROTOCOL_TASK_PREFIX) or plat in SECOND_PASS_PLATFORMS):
                         rec.update(cold_tps=a["cold_median"], cold_prefill_tps=a["cold_prefill"], cold_ttft_ms=a["cold_ttft"])
                     if dec:
@@ -669,8 +695,10 @@ def build(cells_path, schedule_path, stale_days, today, summary_csv=None, raw_di
                     rec.update(status="measured" if dec else "no-decode", regime=regime,
                                decode_tps=dec, spread_pct=spread, n=n,
                                prefill_tps=a["prefill"], ttft_ms=a["ttft"],
-                               ttft_left_out=a["ttft_left_out"],
-                               mem_mb=a["mem"], mem_peak_mb=a["mem_peak"],
+                               ttft_left_out=a["ttft_left_out"], ttft_about=a["ttft_about"], ttft_estimate=a["ttft_estimate"],
+                               mem_mb=a["mem"], mem_left_out=a["mem_left_out"], mem_peak_mb=a["mem_peak"],
+                               mem_peak_left_out=a["mem_peak_left_out"], mem_peak_since_start_mb=a["mem_peak_since_start"],
+                               mem_apart=a["mem_apart"],
                                quant=a["quant"], engine=a["engine"],
                                captured=captured, campaign=a["campaign"],
                                thermal_initial=",".join(a["thermal_initial"]),
@@ -713,7 +741,7 @@ def build(cells_path, schedule_path, stale_days, today, summary_csv=None, raw_di
                         # state and never stands in for it (it stays beside the cell as the cold number)
                         rec.update(spread_pct=None, reason=f"no valid later pass: {a['cold_n']} launches have a valid first one")
                     arm, file = c.get("base_arm", c["arm"]), c["opts"].get("file") or ""
-                    ran = dict(session_file=session_name(plat, arm, a["model_file"]), sha256=a["model_sha256"])
+                    ran = dict(session_file=session_name(plat, arm, a["model_file"]), **a["content"])
                     u = bandwidth_utilization(dec, arm, c["model_id"], ident, plat, file, captured, **ran)
                     entry = artifact_entry(arm, c["model_id"], plat, file, captured, device=ident, **ran)
                     rec["size_known"] = entry is not None or not artifact_entry(arm, c["model_id"], plat, file)
@@ -727,7 +755,10 @@ def build(cells_path, schedule_path, stale_days, today, summary_csv=None, raw_di
     for i, rec in enumerate(out_cells):
         if rec["status"] == "measured":
             beside.setdefault((rec["platform"], rec["device"], rec["model"], rec["task"]), {})[i] = read[i]
-    for (plat, _, _, task), line in beside.items():
+    for (plat, device, _, task), line in beside.items():
+        line = read_files(plat, task, line, failed.get((plat, device), ()))
+        for i, one in line.items():
+            out_cells[i]["file_note"] = file_note(plat, *one)
         for i, mark in unlike_marks(plat, task, line).items():
             out_cells[i]["state_mark"] = " ".join(filter(None, (mark, beside_mark(plat, *line[i]))))
     forms = fastest_forms.Notes()
@@ -829,6 +860,9 @@ def render_md(out_cells, cells_path, stale_days, today, include_cpu_capped=False
              "On Windows a text-task launch of four or five passes reads the middle one of its passes 2 to 4, marked "
              "`(warm)`, with the first beside it as the cold number. A launch of fewer passes reads its first one; a "
              "llama.cpp record before 2026-12-23 holds one pass, after its own two-token run at load. "
+             "On Android a text-task launch of LiteRT-LM and llama.cpp makes two passes in one process: "
+             "the second one counts, marked `(warm)`, with the first beside it as the cold number; a cell whose records "
+             "have one pass, and every other engine there, stays `(cold)`. "
              "Short-chat prefill is "
              "overhead-dominated and does "
              "not compare across arms (docs/OPERATIONS.md); it is listed, not headlined. "
@@ -865,7 +899,7 @@ def render_md(out_cells, cells_path, stale_days, today, include_cpu_capped=False
         run_ended = sum(1 for c in dcells if c["status"] == "run-ended")
         missing = sum(1 for c in dcells if c["status"] in ("missing", "no-decode"))
         dates = sorted({c["captured"] for c in dcells if c["captured"]})
-        engines = sorted({c["engine"] for c in dcells if c["engine"]})
+        engines = sorted({engine_words(c["arm"], c["engine"]) for c in dcells if c["engine"]})
         L.append(f"## {display} — `{ident}`, {plat}, headline regime **{REGIME[plat]}**")
         L.append("")
         L.append(f"{measured} of {len(dcells)} cells measured" + cap_marked_text(dcells)
@@ -932,15 +966,16 @@ def render_md(out_cells, cells_path, stale_days, today, include_cpu_capped=False
                         dec += " " + rising_mark(c)
                     if cache_mark(c):
                         dec += " " + cache_mark(c)
-                    dec += note_beside(c["reply_note"]) + form_mark(c, "decode_tps")
+                    dec += note_beside(c["reply_note"]) + note_beside(c["file_note"]) + form_mark(c, "decode_tps")
                     row = head + [
-                        c["quant"], c["engine"], dec, fmt(c["spread_pct"]),
+                        c["quant"], engine_words(c["arm"], c["engine"]), dec, fmt(c["spread_pct"]),
                         str(c["n"]), c["run_ended"] or "—", c["text_fail"] or "—", c["cpu_capped"] or "—",
                         c["cpu_capped_counted"] or "—", mb, tok,
                         fmt_bw(bw_of(c)) if c["bw_util_pct"] is not None else "n/a",
                         fmt(c["prefill_tps"]) + (form_mark(c, "prefill_tps") if c["prefill_tps"] else ""),
-                        fmt(c["ttft_ms"], 0) + ttft_note(c["ttft_left_out"]) + (form_mark(c, "ttft_ms") if c["ttft_ms"] else ""), fmt(c["mem_mb"], 0),
-                        fmt(c["mem_peak_mb"], 0), c["thermal_initial"] or "—",
+                        fmt(c["ttft_ms"], 0) + ttft_note(c) + (form_mark(c, "ttft_ms") if c["ttft_ms"] else ""),
+                        fmt(c["mem_mb"], 0) + mem_note(c["mem_left_out"]) + mem_note(c["mem_apart"]),
+                        fmt(c["mem_peak_mb"], 0) + mem_note(c["mem_peak_left_out"]) + mem_note(c["mem_apart"]), c["thermal_initial"] or "—",
                         f"{c['captured']}{' (stale)' if c['stale'] else ''}",
                         f"`{os.path.basename(c['campaign'])}`"]
                 L.append("| " + " | ".join(row) + " |")
@@ -974,7 +1009,8 @@ CSV_FIELDS = ["platform", "device", "device_display", "regime", "model", "arm", 
               "artifact_bytes", "stream_bytes", "bw_ceiling_gbps", "bw_basis", "bw_util_pct",
               "mem_peak_mb", "context_tokens", "text_fail", "cpu_capped", "cpu_capped_counted",
               "cold_tps", "run_ended", "pass_state", "state_mark", "ttft_left_out",
-              "cold_prefill_tps", "cold_ttft_ms", "still_rising", "reply_note", "text_left_out", "faster_form"]
+              "cold_prefill_tps", "cold_ttft_ms", "still_rising", "reply_note", "text_left_out", "faster_form", "start_to_first_word_ms", "file_note", "mem_peak_since_start_mb",
+              "mem_apart", "ttft_estimate", "ttft_about"]
 
 
 def write_outputs(out_cells, md, md_path, out_dir, include_cpu_capped=False):
@@ -989,7 +1025,8 @@ def write_outputs(out_cells, md, md_path, out_dir, include_cpu_capped=False):
         for c in out_cells:
             row = {k: c.get(k) for k in csv_fields}
             for k in ("decode_tps", "spread_pct", "prefill_tps", "ttft_ms", "mem_mb", "bw_util_pct",
-                      "mem_peak_mb", "cold_tps", "cold_prefill_tps", "cold_ttft_ms", "cpu_capped_counted_max_drop"):
+                      "mem_peak_mb", "mem_peak_since_start_mb", "cold_tps", "cold_prefill_tps", "cold_ttft_ms", "start_to_first_word_ms",
+                      "cpu_capped_counted_max_drop"):
                 if k in row and isinstance(row[k], float):
                     row[k] = round(row[k], 2)
             w.writerow(row)

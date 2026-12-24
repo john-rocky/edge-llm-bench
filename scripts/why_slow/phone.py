@@ -53,13 +53,6 @@ def same_phone(record, args):
                                      "A profile needs a row of the same phone: ./bench matrix measures one")
 
 
-def mask_of(record, otherwise):
-    """The cores the row's engine was held to, "" for none, as the record says (conditions.cpuAffinity); `otherwise` where it does not."""
-    said = record.get("conditions", {}).get("cpuAffinity") or ""
-    mask = re.fullmatch(r"taskset ([0-9a-fA-F]+)", said)
-    return mask[1] if mask else "" if said == "none" else otherwise
-
-
 def budgets():
     with open(os.path.join(ROOT, "prompts", "text", "budgets.tsv"), encoding="utf-8") as fh:
         return dict(line.strip().split("\t") for line in fh if line.strip())

@@ -24,4 +24,4 @@ The commands of the [README](../README.md) download a built program; `scripts/bu
 
 ## Results
 
-What is measured on it: [`results/summary/coverage.md`](../results/summary/coverage.md). Its runs are the rows with `Mac16,9` in the column `device` of `results/summary/device-runs.csv`.
+What is measured on it: [`results/summary/README.md`](../results/summary/README.md#which-runtime-is-measured-on-which-device). Its runs are the rows with `Mac16,9` in the column `device` of `results/summary/device-runs.csv`.

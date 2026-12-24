@@ -1,0 +1,124 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://github.com/john-rocky/apple-silicon-llm-bench/schema/night-plan.v1.json",
+  "title": "The runs of the coming nights v1",
+  "description": "What scripts/gap_fill.py nights writes for the results page. One job is one model at one bit width on one phone in one night. scripts/gap_fill_selftest.py holds the writer to this file; a test of the page can read `examples` (made-up nights). The form changes here first, and only after the page takes both forms.",
+  "type": "object",
+  "required": [
+    "jobs"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "jobs": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "device",
+          "date",
+          "reason",
+          "model",
+          "bits",
+          "rows",
+          "minutes",
+          "gb"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "device": {
+            "type": "string",
+            "pattern": "^[a-z0-9_]+$",
+            "description": "a key of `devices` in ops/dashboard-v1/schedule.json"
+          },
+          "date": {
+            "type": "string",
+            "pattern": "^\\d{4}-\\d\\d-\\d\\d$",
+            "description": "the day the night ends in, after midnight"
+          },
+          "reason": {
+            "type": "string",
+            "enum": [
+              "weekly",
+              "gap",
+              "retake"
+            ],
+            "description": "a list of the week, open cells of the page, or rows run again"
+          },
+          "list": {
+            "type": "string",
+            "pattern": "^matrices/.+\\.cells$",
+            "description": "the cells file the job's rows are from: in every weekly job and in no other"
+          },
+          "model": {
+            "type": "string"
+          },
+          "bits": {
+            "type": "integer",
+            "enum": [
+              0,
+              4,
+              8,
+              16
+            ],
+            "description": "of the weights; 0 where the file does not say"
+          },
+          "rows": {
+            "type": "array",
+            "minItems": 1,
+            "items": {
+              "type": "string"
+            },
+            "description": "lines of a cells file"
+          },
+          "minutes": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "the rows' own launches and waits, without the sitting's anchor runs"
+          },
+          "gb": {
+            "type": "number",
+            "minimum": 0,
+            "description": "the model files"
+          }
+        }
+      }
+    }
+  },
+  "examples": [
+    {
+      "jobs": [
+        {
+          "device": "pixel8a",
+          "date": "2099-01-08",
+          "reason": "weekly",
+          "list": "matrices/dashboard-tracked-v1-android-1.cells",
+          "model": "litert-community/Xiaomi-OCR-0",
+          "bits": 8,
+          "rows": [
+            "android litert-lm litert-community/Xiaomi-OCR-0 long-context-1024-gen256 backend=gpu engine-build=v0.21.0-pregpu file=Xiaomi-OCR-0_int8_gpu_composite_litert-lm-0.20.1.litertlm context-tokens=2048"
+          ],
+          "minutes": 11,
+          "gb": 1.7
+        },
+        {
+          "device": "pixel8a",
+          "date": "2099-01-10",
+          "reason": "gap",
+          "model": "qwen3-0.6b",
+          "bits": 4,
+          "rows": [
+            "android onnxruntime-genai onnx-community/Qwen3-0.6B-ONNX short-chat backend=cpu file=onnxruntime/cpu_and_mobile/cpu-int4-kld-block-128 revision=da1453100cf3ff33ef56d17983fc7a8648706db6 context-tokens=2048",
+            "android onnxruntime-genai onnx-community/Qwen3-0.6B-ONNX long-context-1024-gen256 backend=cpu file=onnxruntime/cpu_and_mobile/cpu-int4-kld-block-128 revision=da1453100cf3ff33ef56d17983fc7a8648706db6 context-tokens=2048",
+            "android litert-lm litert-community/Qwen3-0.6B short-chat backend=cpu file=Qwen3-0.6B_dynamic_wi4b32_afp32.litertlm",
+            "android executorch own-export/Qwen3-0.6B-ET1.5.1-xnnpack-8da4w-emb8-ctx2048 short-chat backend=xnnpack local=1 file=Qwen3-0.6B-ET1.5.1-xnnpack-8da4w-emb8-ctx2048.pte recipe=et1.5.1-xnnpack-8da4w-g128-emb8",
+            "android llama.cpp unsloth/Qwen3-0.6B-GGUF long-context-1024-gen256 file=Qwen3-0.6B-Q4_K_M.gguf context-tokens=2048",
+            "android litert-lm litert-community/Qwen3-0.6B long-context-1024-gen256 backend=cpu file=Qwen3-0.6B_dynamic_wi4b32_afp32.litertlm context-tokens=2048",
+            "android executorch own-export/Qwen3-0.6B-ET1.5.1-xnnpack-8da4w-emb8-ctx2048 long-context-1024-gen256 backend=xnnpack local=1 file=Qwen3-0.6B-ET1.5.1-xnnpack-8da4w-emb8-ctx2048.pte recipe=et1.5.1-xnnpack-8da4w-g128-emb8 context-tokens=2048"
+          ],
+          "minutes": 150,
+          "gb": 1.7
+        }
+      ]
+    }
+  ]
+}

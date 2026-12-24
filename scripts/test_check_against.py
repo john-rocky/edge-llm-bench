@@ -256,6 +256,19 @@ class PublicSittings(Case):
                          [("litert-community/Qwen3.5-0.8B", "litert-lm gpu", "short-chat", "decode", "differ", "-10.71")])
         self.assertEqual(bad[0]["first_difference"], "none, all known ones are the same")
 
+    def test_the_memory_is_the_steady_value_and_else_the_peak(self):
+        """As render_leaderboard.memory_number: a middle that holds the load, which the summary does not call steady, is no number of a row."""
+        rows = [dict(r, mem_way="middle", mem_footprint_median_mb="", mem_resident_median_mb="1000", mem_footprint_peak_mb="", mem_resident_peak_mb="1500")
+                for r in sitting(NEW) if r["runtime"] == "litert-lm-cpu"]
+        for theirs, ours, want in (("middle", "middle", {"1000.0"}), ("", "middle", {"1500.0"}), ("", "", {"1500.0"})):
+            with self.subTest(theirs=theirs, ours=ours):
+                sides = [self.table(f"{name}.csv", [dict(r, mem_way=way, campaign=f"results/raw/{name}", source_record=f"{name}-{i}") for i, r in enumerate(rows)])
+                         for name, way in (("a", theirs), ("b", ours))]
+                sets = [ca.load_set(path, "device-runs", side) for path, side in zip(sides, ("theirs", "ours"))]
+                numbers = [n for p in ca.check(*sets, ca._tolerance(None)).pairs for n in p.numbers if n.name == "memory"]
+                self.assertTrue(numbers)
+                self.assertEqual({str(x) for n in numbers for x in (n.theirs, n.ours)}, want)
+
     def test_a_measurement_is_not_compared_with_itself(self):
         code, text, rows = self.bench(RUNS, "--where", f"campaign={NEW}", "--ours-where", f"campaign={NEW}")
         self.assertEqual((code, {r["result"] for r in rows}), (3, {"no row of ours"}), text)
@@ -410,7 +423,7 @@ class CloudWeek(Case):
             self.file(f"{other}/app-path-android/cpu_{i}.json", dict(record, id=f"own-{i}"))
         self.file(f"{other}/SESSION.json", {"schema": "another.v1"})
         both = dict(device="SM-S942U1", decode=32, prefill=500, ttft=2000, run="second", threads=6, sha="ab" * 32, clock=30)
-        their = self.file("t.csv", SHEET + line(**both) + line(model="Qwen3 1.7B", **both))
+        their = self.file("t.csv", SHEET.replace("TTFT (ms)", "TTFT printed (ms)") + line(**both) + line(model="Qwen3 1.7B", **both))
         _, text, rows = self.bench(their, "--ours", os.path.join(self.dir, "week"))
         self.assertEqual([(r["model"], r["result"]) for r in rows], [("Qwen3 0.6B", "agree")] * 3 + [("Qwen3 1.7B", "no row of ours")], text)
 
@@ -2010,6 +2023,93 @@ class Launches(Case):
         ca.collect_all(s)
         found = {row.run: row for row in s.rows}
         self.assertEqual(found["first"].rest[0][("decode", None)], [10, 19, 21], found)
+
+
+class FirstTokenClocks(Case):
+    """LiteRT-LM prints a time to the first token that it computes. The measured one stands beside it, and the two are never compared."""
+    RUN = "results/raw/2026-12-23-dashboard-v1-s26-a-android"
+
+    def setUp(self):
+        super().setUp()
+        for name in glob.glob(os.path.join(ROOT, self.RUN, "app-path-android", "litert-lm-gpu_litert-community_Qwen3-0.6B_short-chat*")):
+            os.makedirs(os.path.join(self.dir, "run", "app-path-android"), exist_ok=True)
+            shutil.copy(name, os.path.join(self.dir, "run", "app-path-android"))
+        self.run_folder = os.path.join(self.dir, "run")
+        self.rows = [{**{k: v for k, v in r.items() if k}, "source": "run/" + r["source"]} for r in ca._raw_records(self.run_folder)]
+        # the same runs as those of another night: one measurement is not compared with itself
+        self.again = [dict(r, timestamp=r["timestamp"].replace("12-22", "12-21")) for r in self.rows]
+        self.now = self.table("now.csv", self.again)
+
+    def before(self, name, rows):
+        """A table written before the measured time was read."""
+        since = {"ttft_how", "ttft_least_ms", "ttft_most_ms", "ttft_engine_ms"}
+        return self.table(name, [{k: v for k, v in dict(r, ttft_ms=r["ttft_engine_ms"]).items() if k not in since} for r in rows])
+
+    def first_token(self, theirs, ours, *more):
+        code, text, rows = self.bench(theirs, "--ours", ours, *more)
+        return code, next(((float(r["theirs"]), float(r["ours"]), r["result"], r["note"]) for r in rows if r["number"] == "first token"), None), text
+
+    def test_the_records_and_the_table_made_from_them_agree(self):
+        measured = statistics.median(float(r["ttft_ms"]) for r in self.rows)
+        self.assertGreater(measured, 3 * statistics.median(float(r["ttft_engine_ms"]) for r in self.rows))
+        for theirs, ours in ((self.run_folder, self.now), (self.now, self.run_folder), (self.table("one.csv", self.rows), self.now)):
+            code, found, text = self.first_token(theirs, ours)
+            self.assertEqual((code, found[2]), (0, "agree"), text)
+            self.assertAlmostEqual(found[0], measured, 2)
+            self.assertAlmostEqual(found[1], measured, 2)
+            self.assertNotIn("prints", found[3])
+
+    def test_a_table_from_before_is_compared_by_the_printed_number(self):
+        printed = statistics.median(float(r["ttft_engine_ms"]) for r in self.rows)
+        old, again = self.before("old.csv", self.rows), self.before("again.csv", self.again)
+        for theirs, ours, lacks in ((old, self.now, "theirs"), (self.now, old, "ours"), (again, self.run_folder, "theirs")):
+            code, found, text = self.first_token(theirs, ours)
+            self.assertEqual((code, *found[:3]), (0, printed, printed, "agree"), text)
+            self.assertIn(f"both are the engine's own number (LiteRT-LM prints a time that it computes); {lacks} has no measured one", found[3])
+        self.assertEqual(self.first_token(old, again)[1], (printed, printed, "agree", ""))
+        # a real difference is still one
+        code, found, text = self.first_token(old, self.table("far.csv", [dict(r, ttft_engine_ms=2 * float(r["ttft_engine_ms"])) for r in self.again]))
+        self.assertEqual((code, found[2]), (1, "differ"), text)
+
+    def test_a_number_is_measured_when_every_run_of_it_is(self):
+        rows = [dict(self.rows[0], ttft_how="estimate", ttft_ms=self.rows[0]["ttft_engine_ms"]), *self.rows[1:]]
+        code, found, text = self.first_token(self.table("partly.csv", rows), self.now)
+        self.assertEqual((code, found[2]), (0, "agree"), text)
+        self.assertIn("theirs has no measured one", found[3])
+
+    def test_a_table_from_before_the_question_counted(self):
+        """ONNX Runtime's own clock starts when its generator is made: an older table holds that number, ours the whole time beside it."""
+        def rows(of, **extra):
+            return [dict(r, runtime="onnxruntime-genai-cpu", ttft_ms="322.8", ttft_engine_ms="86.2", ttft_how="timed", ttft_before_ms="236.6", **extra) for r in of]
+        now, old = self.table("ort.csv", rows(self.again)), self.before("ort_old.csv", [{k: v for k, v in r.items() if k != "ttft_before_ms"} for r in rows(self.rows)])
+        for theirs, ours, want in ((old, now, (86.2, 86.2, "agree")), (now, old, (86.2, 86.2, "agree")), (self.table("one.csv", rows(self.rows)), now, (322.8, 322.8, "agree"))):
+            code, found, text = self.first_token(theirs, ours)
+            self.assertEqual((code, *found[:3]), (0, *want), text)
+            self.assertEqual("ONNX Runtime's own clock starts when its generator is made" in found[3], want[0] < 100, found[3])
+
+    def test_a_sheet_has_to_say_which_number_it_holds(self):
+        measured, printed = (statistics.median(float(r[k]) for r in self.rows) for k in ("ttft_ms", "ttft_engine_ms"))
+        r = self.rows[0]
+        same = line(device=r["device"], model=r["model_id"], accelerator="GPU", version=r["engine_version"], prompt=r["prompt_tokens"], output=r["gen_tokens"],
+                    file=r["model_file"], sha=r["model_sha256"], bits="", context=ca.FILE_DEFAULT, decode=statistics.median(float(x["decode_tps"]) for x in self.rows),
+                    prefill="", ttft="{}", threads="default")
+        for name, value, want in (("TTFT printed (ms)", printed, (0, "agree")), ("TTFT measured (ms)", measured, (0, "agree")), ("TTFT measured (ms)", printed, (1, "differ")),
+                                  ("TTFT (ms)", printed, (0, None)), ("TTFT (ms)", measured, (0, None))):
+            sheet = self.file("t.csv", SHEET.replace("TTFT (ms)", name) + same.format(value))
+            code, found, text = self.first_token(sheet, self.now)
+            self.assertEqual((code, found and found[2]), want, (name, value, text))
+            self.assertEqual("without a word on its clock theirs" in text, want[1] is None, text)
+        # another runtime has one time, and a clock read it
+        ours = self.table("other.csv", [dict(x, runtime="mlx-swift", ttft_engine_ms="", ttft_how="timed") for x in self.again])
+        for name in ("TTFT (ms)", "TTFT printed (ms)", "TTFT measured (ms)"):
+            sheet = self.file("t.csv", SHEET.replace("TTFT (ms)", name) + same.format(measured).replace("LiteRT-LM", "MLX"))
+            _, found, text = self.first_token(sheet, ours)
+            self.assertEqual(found[:2], (measured, measured), text)
+        # and so has LiteRT-LM's text task on a Mac, by our own clock: the engine's number stands beside none of ours
+        mac = self.table("mac.csv", [dict(x, runtime="litert-lm-gpu", platform="mac", ttft_engine_ms="", ttft_how="timed") for x in self.again])
+        for name, want in (("TTFT (ms)", True), ("TTFT measured (ms)", True), ("TTFT printed (ms)", False)):
+            _, found, text = self.first_token(self.file("t.csv", SHEET.replace("TTFT (ms)", name) + same.format(measured)), mac)
+            self.assertEqual((bool(found), "not by the same clock" in text, "name the column" in text), (want, not want, False), text)
 
 
 class OurRecords(Case):

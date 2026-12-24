@@ -1,0 +1,17 @@
+launch	ended_jst	setting	model	task	prompt_tok_s	reply_tok_s	whole_s	battery_c	lowest_clock_limit_pct	log
+1	12:40:57	A	Qwen3 0.6B	long-context-1024-gen256	202.7	11.3	29.23	33.1	100	logs/01-qwen3-0.6b-1k-A.txt
+2	12:42:26	B	Qwen3 0.6B	long-context-1024-gen256	220.5	16.2	21.92	32.9	100	logs/02-qwen3-0.6b-1k-B.txt
+3	12:43:55	C	Qwen3 0.6B	long-context-1024-gen256	209.8	15.7	22.69	32.9	100	logs/03-qwen3-0.6b-1k-C.txt
+4	12:45:26	C	Qwen3 0.6B	long-context-1024-gen256	201.6	15.6	23.06	33.0	100	logs/04-qwen3-0.6b-1k-C.txt
+5	12:46:55	B	Qwen3 0.6B	long-context-1024-gen256	220.8	15.9	22.16	33.0	100	logs/05-qwen3-0.6b-1k-B.txt
+6	12:48:32	A	Qwen3 0.6B	long-context-1024-gen256	200.3	11.3	29.39	33.1	100	logs/06-qwen3-0.6b-1k-A.txt
+7	13:07:05	A	Qwen3 0.6B	short-chat	211.1	33.4	3.90	30.4	100	logs/07-qwen3-0.6b-chat-A.txt
+8	13:07:45	B	Qwen3 0.6B	short-chat	220.9	59.3	2.23	30.4	100	logs/08-qwen3-0.6b-chat-B.txt
+9	13:08:26	B	Qwen3 0.6B	short-chat	234.6	58.9	2.24	30.2	100	logs/09-qwen3-0.6b-chat-B.txt
+10	13:09:08	A	Qwen3 0.6B	short-chat	211.1	32.9	3.95	29.9	100	logs/10-qwen3-0.6b-chat-A.txt
+11	13:39:54	B	Qwen3 0.6B	long-context-1024-gen256	222.1	16.6	21.42	28.9	100	logs/11-qwen3-0.6b-1k-B.txt
+12	13:41:39	D	Qwen3 0.6B	long-context-1024-gen256	204.2	16.3	22.27	29.0	100	logs/12-qwen3-0.6b-1k-D.txt
+13	13:43:28	E	Qwen3 0.6B	long-context-1024-gen256	251.0	9.3	32.88	29.4	100	logs/13-qwen3-0.6b-1k-E.txt
+14	13:45:07	E	Qwen3 0.6B	long-context-1024-gen256	243.5	9.5	32.31	29.7	100	logs/14-qwen3-0.6b-1k-E.txt
+15	13:46:38	D	Qwen3 0.6B	long-context-1024-gen256	190.3	16.1	22.99	30.2	100	logs/15-qwen3-0.6b-1k-D.txt
+16	13:48:07	B	Qwen3 0.6B	long-context-1024-gen256	221.9	16.2	21.83	30.4	100	logs/16-qwen3-0.6b-1k-B.txt

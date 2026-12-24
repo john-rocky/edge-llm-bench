@@ -1,0 +1,127 @@
+$ cd /data/local/tmp/llmbench
+$ LD_LIBRARY_PATH=. taskset f0 ./llama-cli -m /data/local/tmp/llmbench/models/unsloth_Qwen3-0.6B-GGUF_Qwen3-0.6B-Q4_K_M.gguf -t 4 -f /data/local/tmp/llmbench/prompts/long-context-1024-gen256.txt -c 2048 -n 256 --temp 0 --top-p 1 -st -fa off
+
+TEMP 320
+CEIL 1774575339.732417 1704000 2367000 2914000
+CEIL 1774575340.292455 1704000 2367000 2914000
+CEIL 1774575340.844300 1704000 2367000 2914000
+CEIL 1774575341.378097 1704000 2367000 2914000
+CEIL 1774575341.917721 1704000 2367000 2914000
+CEIL 1774575342.472431 1704000 2367000 2914000
+CEIL 1774575343.036573 1704000 2367000 2914000
+CEIL 1774575343.603342 1704000 2367000 2914000
+CEIL 1774575344.171656 1704000 2367000 2914000
+CEIL 1774575344.754968 1704000 2367000 2914000
+CEIL 1774575345.284774 1704000 2367000 2914000
+CEIL 1774575345.840231 1704000 2367000 2914000
+CEIL 1774575346.369344 1704000 2367000 2914000
+CEIL 1774575346.920361 1704000 2367000 2914000
+CEIL 1774575347.449041 1704000 2367000 2914000
+CEIL 1774575348.008429 1704000 2367000 2914000
+CEIL 1774575348.564322 1704000 2367000 2914000
+CEIL 1774575349.096372 1704000 2367000 2914000
+CEIL 1774575349.665066 1704000 2367000 2914000
+CEIL 1774575350.233798 1704000 2367000 2914000
+CEIL 1774575350.765110 1704000 2367000 2914000
+CEIL 1774575351.291872 1704000 2367000 2914000
+CEIL 1774575351.820561 1704000 2367000 2914000
+CEIL 1774575352.365231 1704000 2367000 2914000
+CEIL 1774575352.896281 1704000 2367000 2914000
+CEIL 1774575353.432139 1704000 2367000 2914000
+CEIL 1774575353.998198 1704000 2367000 2914000
+CEIL 1774575354.566931 1704000 2367000 2914000
+CEIL 1774575355.102316 1704000 2367000 2914000
+CEIL 1774575355.635299 1704000 2367000 2914000
+CEIL 1774575356.205004 1704000 2367000 2914000
+CEIL 1774575356.732681 1704000 2367000 2914000
+CEIL 1774575357.287147 1704000 2367000 2914000
+CEIL 1774575357.823101 1704000 2367000 2914000
+CEIL 1774575358.357340 1704000 2367000 2914000
+CEIL 1774575358.892086 1704000 2367000 2914000
+CEIL 1774575359.465469 1704000 2367000 2914000
+CEIL 1774575360.000111 1704000 2367000 2914000
+CEIL 1774575360.539411 1704000 2367000 2914000
+CEIL 1774575361.076582 1704000 2367000 2914000
+CEIL 1774575361.646686 1704000 2367000 2914000
+CEIL 1774575362.180817 1704000 2367000 2914000
+CEIL 1774575362.715217 1704000 2367000 2914000
+CEIL 1774575363.269078 1704000 2367000 2914000
+CEIL 1774575363.834758 1704000 2367000 2914000
+CEIL 1774575364.401564 1704000 2367000 2914000
+CEIL 1774575364.961777 1704000 2367000 2914000
+CEIL 1774575365.507986 1704000 2367000 2914000
+CEIL 1774575366.037770 1704000 2367000 2914000
+CEIL 1774575366.568247 1704000 2367000 2914000
+CEIL 1774575367.103107 1704000 2367000 2914000
+CEIL 1774575367.634279 1704000 2367000 2914000
+CEIL 1774575368.170271 1704000 2367000 2914000
+CEIL 1774575368.742481 1704000 2367000 2914000
+CEIL 1774575369.272856 1704000 2367000 2914000
+CEIL 1774575369.830140 1704000 2367000 2914000
+CEIL 1774575370.367028 1704000 2367000 2914000
+CEIL 1774575370.905154 1704000 2367000 2914000
+CEIL 1774575371.448529 1704000 2367000 2914000
+CEIL 1774575372.018390 1704000 2367000 2914000
+CEIL 1774575372.594156 1704000 2367000 2914000
+CEIL 1774575373.176766 1704000 2367000 2914000
+CEIL 1774575373.712756 1704000 2367000 2914000
+CEIL 1774575374.251188 1704000 2367000 2914000
+CEIL 1774575374.781622 1704000 2367000 2914000
+CEIL 1774575375.337388 1704000 2367000 2914000
+CEIL 1774575375.868967 1704000 2367000 2914000
+EXIT 0
+===OUT===
+
+
+Loading model... |-\|/-\|/-\|/-\ 
+
+▄▄ ▄▄
+██ ██
+██ ██  ▀▀█▄ ███▄███▄  ▀▀█▄    ▄████ ████▄ ████▄
+██ ██ ▄█▀██ ██ ██ ██ ▄█▀██    ██    ██ ██ ██ ██
+██ ██ ▀█▄██ ██ ██ ██ ▀█▄██ ██ ▀████ ████▀ ████▀
+                                    ██    ██
+                                    ▀▀    ▀▀
+
+build      : b13368-7b923e60a
+model      : /data/local/tmp/llmbench/models/unsloth_Qwen3-0.6B-GGUF_Qwen3-0.6B-Q4_K_M.gguf
+ftype      : Q4_K - Medium
+modalities : text
+
+available commands:
+  /exit or Ctrl+C     stop or exit
+  /regen              regenerate the last response
+  /clear              clear the chat history
+  /read <file>        add a text file
+  /glob <pattern>     add text files using globbing pattern
+
+
+
+> [0] Lorem ipsum dolor sit amet, consectetur adipiscing elit. Phasellus bibendum velit non augue ultricies, a vestibulum ipsum porttitor. Sed at nulla a justo viverra dictum. Vivamus blandit velit at lectus pulvinar pellentesque. Mauris dictum massa ut nisi tristique consequat.
+[1] Lorem ipsum dolor sit amet, consectetur adipiscing elit. Phasellus bibendum velit non augue ultricies, a vestibulum ipsum porttitor. Sed at nulla a justo viverra dictum. Vivamus blandit velit at lectus pulvinar pellent ... (truncated)
+
+[Start thinking]
+
+Okay, the user provided 17 numbered blocks of filler text. They want me to list 25 distinct things that a phone can do on-device AI, each with two sentences, and not stop early. Let me start by recalling what on-device AI entails. On-device AI refers to AI models that run locally on a device without needing to connect to the cloud. So, the phone can perform tasks that are not possible with cloud models.
+
+First, I need to think of common tasks that a phone can do on its own. Let me brainstorm. Maybe things like voice recognition, image processing, natural language processing, or even some kind of predictive tasks. Let me check if these are all on-device.
+
+Voice recognition: Yes, a phone can recognize voice commands. That's a classic on-device AI function.
+
+Image processing: Taking photos and processing them locally. That's another thing.
+
+Natural language processing: Understanding text, like answering questions. That's a common use case.
+
+Predictive tasks: Like predicting user actions based on past data. That's on-device.
+
+Location services: Getting directions or location data without cloud integration. That's another.
+
+Security features: Like biometric authentication. That's on-device.
+
+Machine learning models: Training models locally for specific tasks
+
+[ Prompt: 63.0 t/s | Generation: 19.0 t/s ]
+
+
+Exiting...
+

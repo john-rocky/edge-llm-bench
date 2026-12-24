@@ -19,7 +19,7 @@ import build_summary  # noqa: E402
 import measured_files  # noqa: E402
 import run_flags  # noqa: E402
 from render_dashboard import arm_of, load_admission  # noqa: E402
-from validate_cells import parse_exclude_on, parse_line  # noqa: E402
+from validate_cells import parse_exclude_on, parse_line, stamped_release  # noqa: E402
 
 # the tasks that measure decode and prompt speed; speech, image and energy tasks have their own reports
 SPEED_TASK = re.compile(r"^(short-chat|long-context(-.+)?|native-benchmark-\d+x\d+)$")
@@ -72,6 +72,7 @@ def read(results):
                 continue
             row = build_summary.as_csv_row(row)
             row.update(_details(folder, path, record, key))
+            row["engine_version"] = _program(row)
             # where the judge finds the record again (render_leaderboard._raw_file), also in a folder outside this checkout: the job of
             # a device lab and the whole reply stand in no column
             row.update(source=path, source_record=key, _means=means_held(row, record.get("metrics") or {}))
@@ -136,6 +137,14 @@ def _details(folder, path, record, key):
             "_revision": str(record.get("modelRevision") or model.get("hfRevision") or ""),
             "_unit": str(device.get("serialSha256") or "")[:8],
             "_input_file": str(model.get("file") or model.get("primaryFile") or "")}
+
+
+def _program(row):
+    """The version a run ran, by the name of its file. llama.cpp has two files of one release for Android: the pinned row on the one for
+    Snapdragon is stamped b13368-snapdragon, a newer release beside it with the release alone (validate_cells.stamped_release), and
+    conditions.engineBuild says that it ran that file, too. Under two kinds of names the two would never be compared."""
+    build, version = row["_build"], row["engine_version"]
+    return build if build and version and stamped_release(build, version) == version else version
 
 
 def _unreadable(raw, seen):

@@ -1,0 +1,123 @@
+$ cd /data/local/tmp/llmbench
+$ LD_LIBRARY_PATH=. ./llama-cli -m /data/local/tmp/llmbench/models/unsloth_gemma-4-E2B-it-GGUF_gemma-4-E2B-it-Q4_K_M.gguf -t 4 -c 2048 -f /data/local/tmp/llmbench/prompts/long-context-1024-gen256.txt -n 256 --temp 0 --top-p 1 -st --chat-template-kwargs '{"enable_thinking":false}'
+
+Failed to write while dumping service battery: Broken pipe
+TEMP 348
+CEIL 1798027473.497350 3628800 4742400
+CEIL 1798027474.003675 3628800 4742400
+CEIL 1798027474.511034 3628800 4742400
+CEIL 1798027475.019580 3628800 4742400
+CEIL 1798027475.523344 3628800 4742400
+CEIL 1798027476.027271 3628800 4742400
+CEIL 1798027476.531069 3628800 4396800
+CEIL 1798027477.034959 3628800 3974400
+CEIL 1798027477.539153 3513600 3859200
+CEIL 1798027478.043802 3513600 4185600
+CEIL 1798027478.548435 3513600 4185600
+CEIL 1798027479.053009 3513600 4185600
+CEIL 1798027479.557564 3302400 3648000
+CEIL 1798027480.062425 3302400 3648000
+CEIL 1798027480.567042 3302400 3648000
+CEIL 1798027481.071568 3302400 3648000
+CEIL 1798027481.575937 2899200 2880000
+CEIL 1798027482.081057 2899200 2880000
+CEIL 1798027482.585771 2899200 2880000
+CEIL 1798027483.090562 2899200 2880000
+CEIL 1798027483.595345 2745600 2668800
+CEIL 1798027484.100788 2745600 2668800
+CEIL 1798027484.605722 2745600 2668800
+CEIL 1798027485.110968 2745600 2668800
+CEIL 1798027485.616162 2745600 2668800
+CEIL 1798027486.121105 2745600 2668800
+CEIL 1798027486.626056 2745600 2668800
+CEIL 1798027487.130953 2745600 2668800
+CEIL 1798027487.636012 2496000 2438400
+CEIL 1798027488.141707 2496000 2438400
+CEIL 1798027488.647437 2496000 2438400
+CEIL 1798027489.153353 2496000 2438400
+CEIL 1798027489.659170 2496000 2438400
+CEIL 1798027490.165103 2496000 2438400
+CEIL 1798027490.670572 2496000 2438400
+CEIL 1798027491.176298 2496000 2438400
+CEIL 1798027491.682797 2227200 2227200
+CEIL 1798027492.190016 2227200 2227200
+CEIL 1798027492.696882 2227200 2227200
+CEIL 1798027493.205070 2227200 2227200
+CEIL 1798027493.712800 2227200 2227200
+CEIL 1798027494.221874 2227200 2227200
+CEIL 1798027494.729421 2227200 2227200
+CEIL 1798027495.236898 2227200 2227200
+CEIL 1798027495.744458 2112000 2112000
+CEIL 1798027496.252151 2112000 2112000
+CEIL 1798027496.759131 2112000 2112000
+CEIL 1798027497.267707 2112000 2112000
+CEIL 1798027497.774893 1996800 1977600
+CEIL 1798027498.282554 1996800 1977600
+CEIL 1798027498.789886 1996800 1977600
+CEIL 1798027499.298137 1996800 1977600
+CEIL 1798027499.806597 1996800 1977600
+CEIL 1798027500.315078 1996800 1977600
+CEIL 1798027500.823517 1996800 1977600
+CEIL 1798027501.332615 1996800 1977600
+CEIL 1798027501.841091 1996800 1977600
+CEIL 1798027502.349300 1996800 1977600
+CEIL 1798027502.860908 1996800 1977600
+CEIL 1798027503.367821 1996800 1977600
+CEIL 1798027503.876379 1996800 1977600
+CEIL 1798027504.385882 1996800 1977600
+CEIL 1798027504.894352 1996800 1977600
+CEIL 1798027505.403292 1996800 1977600
+CEIL 1798027505.911716 1996800 1977600
+CEIL 1798027506.419973 1996800 1977600
+CEIL 1798027506.927756 1996800 1977600
+CEIL 1798027507.436101 1996800 1977600
+CEIL 1798027507.944506 1996800 1977600
+CEIL 1798027508.452857 1996800 1977600
+CEIL 1798027508.962052 1996800 1977600
+EXIT 0
+===OUT===
+
+
+Loading model... |-\|/-\|/-\|/-\ 
+
+▄▄ ▄▄
+██ ██
+██ ██  ▀▀█▄ ███▄███▄  ▀▀█▄    ▄████ ████▄ ████▄
+██ ██ ▄█▀██ ██ ██ ██ ▄█▀██    ██    ██ ██ ██ ██
+██ ██ ▀█▄██ ██ ██ ██ ▀█▄██ ██ ▀████ ████▀ ████▀
+                                    ██    ██
+                                    ▀▀    ▀▀
+
+build      : b13368-7b923e60a
+model      : /data/local/tmp/llmbench/models/unsloth_gemma-4-E2B-it-GGUF_gemma-4-E2B-it-Q4_K_M.gguf
+ftype      : Q4_K - Medium
+modalities : text
+
+available commands:
+  /exit or Ctrl+C     stop or exit
+  /regen              regenerate the last response
+  /clear              clear the chat history
+  /read <file>        add a text file
+  /glob <pattern>     add text files using globbing pattern
+
+
+
+> [0] Lorem ipsum dolor sit amet, consectetur adipiscing elit. Phasellus bibendum velit non augue ultricies, a vestibulum ipsum porttitor. Sed at nulla a justo viverra dictum. Vivamus blandit velit at lectus pulvinar pellentesque. Mauris dictum massa ut nisi tristique consequat.
+[1] Lorem ipsum dolor sit amet, consectetur adipiscing elit. Phasellus bibendum velit non augue ultricies, a vestibulum ipsum porttitor. Sed at nulla a justo viverra dictum. Vivamus blandit velit at lectus pulvinar pellent ... (truncated)
+Here are 25 distinct things an on-device AI can do that a cloud model generally cannot:
+
+1. **Real-time, ultra-low-latency sensor processing:** On-device AI can process raw data streams from sensors (like the camera, microphone, or gyroscope) instantly without network latency. This is crucial for applications requiring immediate feedback, such as live object tracking or instantaneous noise cancellation.
+
+2. **Complete offline functionality:** On-device models can operate entirely without an internet connection, ensuring core features remain accessible even in remote areas. This capability is vital for privacy-sensitive tasks or situations where connectivity is unreliable.
+
+3. **Enhanced user privacy and data security:** Since data processing happens locally, sensitive personal information never needs to be transmitted to a remote server. This significantly reduces the risk associated with data breaches and compliance issues.
+
+4. **Extreme power efficiency:** Running complex models directly on the device consumes far less power than streaming data to the cloud and back. This allows for longer battery life and enables continuous operation of AI features.
+
+5. **Instantaneous local inference:** Decisions based on local data can be made in milliseconds, eliminating the round-trip time associated with cloud communication. This is essential for responsive actions like augmented reality overlays or immediate
+
+[ Prompt: 70.2 t/s | Generation: 14.1 t/s ]
+
+
+Exiting...
+

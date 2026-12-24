@@ -1,0 +1,13 @@
+# Forced 1,024-in / 256-out rows of Qwen3 0.6B and 1.7B on the CPU: the CPU rows of matrices/dashboard-native-v1-android-a.cells
+# as they stand there, in a list of their own for the Galaxy S26. On the GPU this phone runs llama.cpp's rows of the two models
+# in its npu1k- lists. Both engines are in the list, so they are measured in turns.
+
+android llama.cpp unsloth/Qwen3-0.6B-GGUF short-chat anchor=1 runs=3 file=Qwen3-0.6B-Q4_K_M.gguf
+
+# --- Qwen3-0.6B ---
+android litert-lm litert-community/Qwen3-0.6B native-benchmark-1024x256 backend=cpu regime=warm file=Qwen3-0.6B_dynamic_wi4b32_afp32.litertlm context-tokens=2048
+android llama.cpp unsloth/Qwen3-0.6B-GGUF native-benchmark-1024x256 file=Qwen3-0.6B-Q4_K_M.gguf
+
+# --- Qwen3-1.7B ---
+android litert-lm litert-community/Qwen3-1.7B native-benchmark-1024x256 backend=cpu regime=warm file=Qwen3_1.7B.litertlm context-tokens=2048
+android llama.cpp unsloth/Qwen3-1.7B-GGUF native-benchmark-1024x256 file=Qwen3-1.7B-Q4_K_M.gguf

@@ -34,6 +34,9 @@ one runs at a time, and each step is done once. Design: releases/README.md, "The
            how many lines, by whom, the checks, and how to take it out
   follow   how the first nights went. Lines that failed on every phone in its first two nights, or a build that kept a phone's
            list from running on two nights, are taken out again (lines a person put there: the line asks the person)
+  wanted   logs/releases/WANTED.tsv: the pairs of a release beside the pin that had no time in a phone's week, with both rows word
+           for word, the page's first table first; for runs in a phone's free hours (wanted()). A pair stands there for
+           seven days from its first night, or fourteen from the landing without one, and leaves with the release
   numbers  NUMBERS.md in the request: old against new per phone and model, by the one rule the page has too (changed.py). The word
            about the pin is asked with it, not before, and not while one night leaves a number open (slower on one night only,
            too few runs, or a device nobody has a history of): one more night is measured first. This script never moves a pin
@@ -107,6 +110,9 @@ WISH = "DROP.json"              # in a release's folder: `drop`, typed while a t
 LOG_CHARS = 200000              # of a failed preparation's log that are kept
 TRIES = 3                       # the first and two more for one cause, then a person
 A_VERSION_EACH = datetime.timedelta(days=7)     # a runtime gets another version beside the pin this long after the last one
+WANTED_REL = os.path.join(STATES_REL, "WANTED.tsv")
+WANTED_HEAD = ("phone", "release", "until", "cells", "pinned", "beside", "why")
+WANTED_DAYS = 7, 14             # from a pair's first night; from the landing, for a pair without one
 ROUNDS = 4                      # how often one tick makes the patch again because main moved under it
 NIGHTS = 2                      # a phone's first nights that decide about the lines
 FOLLOW_DAYS = 21                # two weekly rounds and some days: after that the numbers are as whole as they get
@@ -479,6 +485,12 @@ def rows_out(text, runtime, version, platforms=None):
     return "".join(kept), gone
 
 
+def of_release(name, version):
+    """Whether a record or a build that names NAME is of release VERSION: llama.cpp's Snapdragon build of it says <version>-snapdragon."""
+    from validate_cells import is_release       # here: a copy of this file can run alone, without its neighbours
+    return is_release(name, version)
+
+
 def only_beside(old, new, runtime, version, over=None):
     """Why the change from OLD to NEW ({path: text or None}) is more than lines that run VERSION beside the pin and VERSION's own
     builds; None when it is nothing else. The pins, the pinned lines and every other line are the same bytes then. OVER, of a
@@ -501,7 +513,7 @@ def only_beside(old, new, runtime, version, over=None):
             for label, entry in list((y.get(runtime) or {}).items()):
                 if (label == version or label.startswith(version + "-")) and label not in (x.get(runtime) or {}):
                     of = entry.get("engine_version") or entry.get("tag") or label
-                    if of != version:
+                    if of != version and not (of == label and of_release(of, version)):
                         return f"the entry {label} in {path} names {of}"
                     del y[runtime][label]
             # the text, not the object: the order of keys and the way numbers are written stay too
@@ -733,7 +745,7 @@ class Road:
         mine = [r for r in known.values() if r.runtime == LLAMA and r.round == 1]
         before = max([self.llama_pin(tip), *(r.version for r in mine)], key=key)
         last = max((r for r in mine if not r.state.get("closed")), key=lambda r: key(r.version), default=None)
-        pick = last and (last.version, last.state.get("facts") or {})
+        pick = last and (last.version, builds.get("builds", {}).get(last.version) or last.state.get("facts") or {})
         wait, wanted = self.turn(known, LLAMA), self.first
         if wanted in builds.get("builds", {}):
             pick = wanted, builds["builds"][wanted]
@@ -766,6 +778,8 @@ class Road:
             os.remove(path)         # never an old answer
         try:
             wanted = [self.first] if self.first else []
+            wanted += sorted({r.version for r in known.values() if r.runtime == LLAMA and r.version != self.first and not r.state.get("closed")
+                              and self.without_file(r.release, known.values())})
             p = subprocess.run([sys.executable, "-B", os.path.join(self.top, "scripts", "release_watch.py"), "--json", path,
                                 "--llama-builds", *wanted], cwd=self.top, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, errors="replace", timeout=900)
             if p.returncode not in (0, 1):
@@ -1198,7 +1212,8 @@ class Road:
                 added.setdefault(name, []).extend(labels)
         for name, labels in added.items():
             rows = self.rows(tip, None)
-            if any(rel.version in (r["engine_version"], r.get("engine_stamped")) and r["runtime"].startswith(rel.runtime) for r in rows):
+            if any(r["runtime"].startswith(rel.runtime) and (of_release(r["engine_version"], rel.version) or of_release(r.get("engine_stamped"), rel.version))
+                   for r in rows):
                 continue
             lists = self.git("ls-tree", "--name-only", tip, "matrices/").split()
             texts = [files.get(n) or self.show(tip, n) for n in lists if n.endswith(".cells")]
@@ -1495,7 +1510,7 @@ class Road:
         names = [n.rsplit("/", 1)[1] for n in self.git("ls-tree", "-d", "--name-only", tip, "results/raw/").split("\n")[:-1]]
         records = {}
         for row in self.rows(tip):
-            if row["engine_version"] == rel.version and f"__beside{rel.version}" in os.path.basename(row["source"]):
+            if of_release(row["engine_version"], rel.version) and f"__beside{rel.version}" in os.path.basename(row["source"]):
                 records[row["campaign"]] = records.get(row["campaign"], 0) + 1
         for name in names:
             if name[:10] < since or not name.endswith("-android"):
@@ -1551,10 +1566,12 @@ class Road:
 
     def pairs(self, rel, tip):
         """{(phone, device, arm, model id, file, task, context): [(night, old side, new side)]} from the admitted sessions: the runs of the
-        pinned line and of the line beside it, as the page pools them (render_leaderboard.arm_row)."""
+        pinned line and of the line beside it, as the page pools them (render_leaderboard.arm_row). A run that may show another build of
+        llama.cpp than its version (run_flags.parts_words) stands on neither side."""
+        import run_flags
         from render_dashboard import ctx_key
         groups, sessions = {}, {}
-        beside = [r for r in self.rows(tip) if r["engine_version"] == rel.version
+        beside = [r for r in self.rows(tip) if of_release(r["engine_version"], rel.version)
                   and f"__beside{rel.version}" in os.path.basename(r["source"])]
         for campaign in {r["campaign"] for r in beside}:
             sessions[campaign] = json.loads(self.show(tip, f"{campaign}/SESSION.json") or "{}")
@@ -1563,8 +1580,10 @@ class Road:
             if not session or not session.get("admitted", True):
                 continue
             new = "__beside" in os.path.basename(r["source"])
-            if new and r["engine_version"] != rel.version:
+            if new and not of_release(r["engine_version"], rel.version):
                 continue            # a third release in the same session
+            if run_flags.parts_words([run_flags.row_flags(r)]):
+                continue
             key = (session.get("device_key"), r["device"], r["runtime"], r["model_id"], os.path.basename(r["model_file"] or ""), r["task"],
                    ctx_key(r["context_tokens"]))
             day = groups.setdefault(key, {}).setdefault(r["campaign"], ([], []))
@@ -1598,7 +1617,8 @@ class Road:
         import changed      # here: the copy of this file that runs on the page host has no neighbours
         request, pairs = rel.request, self.pairs(rel, tip)
         phones = {k: p for k, p in request["beside"]["phones"].items() if p["lines"]}
-        have = {k: sum(1 for key in pairs if key[0] == k) for k in phones}
+        aside = {k: [w["pair"] for w in p.get("wanted", [])] for k, p in phones.items()}      # no list has them: not waited for
+        have = {k: sum(1 for key in pairs if key[0] == k and list(key[2:6]) not in aside[k]) for k in phones}
         want = sum(p["lines"] for p in phones.values())
         found = dict(whole=all(have[k] >= p["lines"] for k, p in phones.items()), have=sum(have.values()), want=want, back=[], again={})
         parts = []
@@ -1661,6 +1681,28 @@ class Road:
             write(path, text)
         rel.save(pairs=found["have"])
         return found
+
+    def write_wanted(self):
+        """WANTED.tsv anew, whole or not at all: the pairs without time of every release whose lines are on main."""
+        tip, rows = self.dp.rev(self.top, OWN_REF), []
+        for rel in self.releases():
+            if rel.state.get("closed") or not rel.step("landed") or not rel.request["beside"]["patch"]:
+                continue
+            landed, measured = datetime.date.fromisoformat(rel.step("landed")["at"][:10]), None
+            for key, phone in rel.request["beside"]["phones"].items():
+                for pair in phone.get("wanted", []):
+                    measured = self.pairs(rel, tip) if measured is None else measured
+                    nights = [at[:10] for p, sittings in measured.items() if p[0] == key and list(p[2:6]) == pair["pair"]
+                              for at, _, _ in sittings]
+                    until = (datetime.date.fromisoformat(min(nights)) + datetime.timedelta(days=WANTED_DAYS[0]) if nights else
+                             landed + datetime.timedelta(days=WANTED_DAYS[1]))
+                    if until >= now().date():
+                        rows.append((key, rel.release, until.isoformat(), pair["cells"], pair["pinned"], pair["beside"], pair["why"]))
+        path = os.path.join(self.top, WANTED_REL)
+        if rows:
+            write(path, "".join("\t".join(row) + "\n" for row in (WANTED_HEAD, *rows)))
+        elif os.path.exists(path):
+            os.remove(path)
 
     @staticmethod
     def one_more(found):
@@ -1761,6 +1803,8 @@ class Road:
                 words, person = str(e), e.person
             if not rel.state.get("closed") and (rel.round == 1 or rel.step("landed") and rel.on_phones()):
                 words += self.on_page(rel)
+            if not rel.state.get("closed") and rel.round == 1:
+                words += self.no_file_words(self.without_file(rel.release, self.releases()))
             rel.save(next=words, stop=None, person=words if person else None,
                      asked=(rel.state.get("asked") or time.strftime("%F %T")) if person else None)
             return words, False
@@ -1857,6 +1901,21 @@ class Road:
             self.notes.append(f"comparisons not written for the page (exit {rc}): {why[:160]}")
         del self._page
 
+    @staticmethod
+    def without_file(release, rounds):
+        """{phone: the build it waits for} of RELEASE: its lines are on main, the release had no file of the kind that this phone's setting
+        runs (version_trigger.py queue_twins), and none of ROUNDS is for this phone alone."""
+        rounds = [r for r in rounds if r.release == release]
+        asked = {name for r in rounds for name in r.state.get("on") or ()}
+        return {key: build for r in rounds if r.step("landed")
+                for key, build in ((r.request["platforms"].get("android") or {}).get("without_file") or {}).items() if f"android:{key}" not in asked}
+
+    @staticmethod
+    def no_file_words(late):
+        """What the ledger's line says of the phones of without_file()."""
+        return "".join(f"; {build.partition('-')[0]} has not run on {key}: the release has no {build}, looked for again at every start"
+                       for key, build in sorted(late.items()))
+
     def entries(self, known, runtime, row, version, out_on, facts=None):
         """The release's entry in KNOWN, made when it is new. One that was prepared while some platforms did not have it gets a
         further one once more of them do and its own lines are on main; not when a person took the lines of one out. And lines
@@ -1890,6 +1949,11 @@ class Road:
             left = any(r.step("landed") and (r.request["platforms"].get(platform) or {}).get("left") for r in rounds)
             if left and not taken and not any(platform in r.state.get("on", ()) for r in mine):
                 found([platform])
+        late = {} if taken else self.without_file(f"{runtime}-{version}", mine)
+        there = [key for key, build in sorted(late.items())
+                 if f"llama-{version}-bin-android-arm64{build[len(version):]}.tar.gz" in ((facts or {}).get("archives") or {})]
+        if there:
+            found([f"android:{key}" for key in there])
         machines = {} if taken else self.programs(self.dp.rev(self.top, OWN_REF), runtime, version)
         for platform, entries in machines.items():
             if not any(platform in r.state.get("on", ()) or (r.step("prepared") and not r.request.get("on")
@@ -1939,6 +2003,7 @@ class Road:
             parts.append(f"{rel.name}: " + "; ".join([*self.events, words if words != before else "as before"]))
             rel.save(told=words)
         self.wishes()
+        self.write_wanted()
         said = os.path.join(self.top, STATES_REL, "notes.json")
         old = read(said) if os.path.exists(said) else []
         write(said, [steady(n) for n in self.notes])
@@ -1974,6 +2039,19 @@ def news(top, since):
             waits.append(dict(device=NAME, what=name, why=state["person"], since=(state.get("stop") or {}).get("since") or state.get("asked"),
                               next="", person=True, step=state["person"]))
     return out + waits
+
+
+def wanted(top, phone, day):
+    """The pairs that PHONE should measure in a free hour of DAY, the most wanted first: [{column of WANTED_HEAD: value}]. [] without
+    the file; ValueError when it has another form."""
+    path = os.path.join(top, WANTED_REL)
+    if not os.path.exists(path):
+        return []
+    with open(path, encoding="utf-8") as fh:
+        rows = [line.rstrip("\n").split("\t") for line in fh]
+    if not rows or tuple(rows[0]) != WANTED_HEAD or any(len(row) != len(WANTED_HEAD) for row in rows):
+        raise ValueError(f"{WANTED_REL} has not the columns {', '.join(WANTED_HEAD)}")
+    return [row for row in (dict(zip(WANTED_HEAD, row)) for row in rows[1:]) if row["phone"] == phone and row["until"] >= str(day)]
 
 
 def find(top, name, road=None):
@@ -2092,6 +2170,7 @@ def main(argv=None):
                 platform = AUTO_NAMES.get(args.platform)
                 road.drop(rel, args.why, "a person", platform)
                 road.close(rel, args.why, platform)
+                road.write_wanted()
                 code, words = 0, f"{rel.name}: " + "; ".join([*(road.events or ["its lines are not in the lists"]), *road.notes])
         except (Waits, Held) as e:
             if args.command == "drop" and not args.dry_run:     # somebody waits for the lines to be gone: never a 0, and no tick repeats it

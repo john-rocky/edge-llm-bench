@@ -27,7 +27,11 @@
   "session": ["session", "sitting"],
   "decode": ["decode", "decode speed", "generation", "generation speed", "reply speed", "tg", "output tok/s", "generated tok/s", "gen tok/s", "eval tok/s"],
   "prefill": ["prefill", "prefill speed", "prompt speed", "prompt processing", "pp", "prompt tok/s", "input tok/s", "prompt eval tok/s"],
-  "first_token": ["first token", "ttft", "time to first token", "first token latency"],
+  "first_token": [
+   {"column": ["ttft measured", "measured ttft", "first token measured"], "kind": "measured"},
+   {"column": ["ttft printed", "printed ttft", "first token printed"], "kind": "printed"},
+   {"column": ["first token", "ttft", "time to first token", "first token latency"]}
+  ],
   "memory": [
    {"column": ["peak memory", "memory peak", "max memory", "memory max"], "kind": "peak"},
    {"column": ["peak rss", "rss peak", "max rss"], "kind": "resident peak"},

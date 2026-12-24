@@ -13,6 +13,7 @@ checkout the program lies in, which need not be this one. With neither, the reco
 BENCH_ENGINE_PINS_FILE, when set, names the file for any program.
 
   python3 scripts/mac_program.py     # two lines for the shell runner: the program, its engine-pins.json (or empty)
+  python3 scripts/mac_program.py --litert-build PINS     # the LiteRT-LM of an engine-pins.json: v0.21.0, or v0.21.0-metal
 """
 import contextlib
 import json
@@ -163,6 +164,17 @@ def versions(pins_file):
         return {}
 
 
+def litert_build(pins_file):
+    """The LiteRT-LM of a program as a cells file names it: the release, with -metal where its engine-pins.json says that the library is the
+    build of the release's source with the Metal backend. "" when the file cannot be read."""
+    from bench_common import METAL_FLAG
+    try:
+        pin = read_json(pins_file)["litert-lm"]
+        return pin["version"] + ("-metal" if METAL_FLAG.search(pin.get("artifact_mac") or pin.get("artifact") or "") else "")
+    except (OSError, ValueError, KeyError, TypeError):
+        return ""
+
+
 def checkout_versions(root=ROOT):
     """{engine: version} this checkout pins for the Mac; {} when its lock file cannot be read."""
     try:
@@ -192,6 +204,9 @@ def engines_line(found, root=ROOT):
 
 
 def main():
+    if sys.argv[1:2] == ["--litert-build"]:
+        print(litert_build(sys.argv[2]))
+        return 0
     try:
         program = find()
     except ValueError as exc:

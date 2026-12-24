@@ -1,7 +1,8 @@
 # The morning check
 
 `./bench night-report` (`scripts/night_report.py`) says every morning what the night should have done, what it did, and
-whether a person has to act. It only reads, and it ends within a minute.
+whether a person has to act. It only reads. It is usually over within a minute; after five it ends itself, and a sheet that took
+more than one says so and where the time went.
 
 ## The sheet
 
@@ -31,6 +32,10 @@ Below, always in this order:
    it ended ok; every captured session that is not on main, since when,
    why, and what comes next.
 5. **Who moves next**: a person, with the one command to type next; or the next firing, by itself.
+
+After the counts comes one line on the fastest public form of each runtime (`methodology/fastest-forms.tsv`,
+`scripts/check_fastest_forms.py`): how many numbers are not in it, and what is red. On Mondays the whole list stands there, each
+line with the trial that decides it.
 
 A line for a person ends with `Type:` and one whole command, its folder included, to be copied as it is. Where the part that
 stopped names no such command, the line says `no command: look at <file>`. `Then:` says what follows on it.
@@ -284,7 +289,7 @@ It leaves a line in `morning/FAILED` and no new `morning/last.json`. The shared 
 or that broke, is made up for the next night. A file that cannot be written, as on a full disk, does not stop the call. The
 firing starts it and does not wait for it (its lines are in `logs/dashboard-job/morning-check.out`): as long as a firing
 lives, every post takes it for a sitting. A check that broke calls a person about itself the same morning, once. All its
-questions to the machine together get 25 seconds of its 55, and what did not answer is one line of the sheet, so a hanging
+questions to the machine together get 25 seconds of its 300, and what did not answer is one line of the sheet, so a hanging
 `adb` does not cost the sheet. The check in turn sees a shared firing that never came: each watches the other. What neither
 sees is a computer that is off; GitHub does (next part).
 

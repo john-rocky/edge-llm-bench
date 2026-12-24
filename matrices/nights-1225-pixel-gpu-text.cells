@@ -1,0 +1,21 @@
+# Pixel 11 Pro and Pixel 8a, GPU: LiteRT-LM's text rows of the lists a and b1, short chat and the reply to a 1,024-token prompt, for the days
+# from 2026-12-24 to 2026-12-27 (docs/dashboard-recurring-job-v1.md, section 15). The Pixel 11 Pro's numbers for them are v0.19.0's
+# but for the short chat of Qwen3 0.6B, so they come first there. llama.cpp has no GPU build for these phones.
+
+android llama.cpp unsloth/Qwen3-0.6B-GGUF short-chat anchor=1 runs=3 file=Qwen3-0.6B-Q4_K_M.gguf
+
+# --- Gemma-4-E2B ---
+android litert-lm litert-community/gemma-4-E2B-it-litert-lm short-chat backend=gpu engine-build=v0.21.0-pregpu cooldown=300 file=gemma-4-E2B-it.litertlm exclude-on=pixel8a:file-over-this-device-limit-models-tracked-models-json
+android litert-lm litert-community/gemma-4-E2B-it-litert-lm long-context-1024-gen256 backend=gpu engine-build=v0.21.0-pregpu cooldown=300 file=gemma-4-E2B-it.litertlm context-tokens=2048 exclude-on=pixel8a:file-over-this-device-limit-models-tracked-models-json
+
+# --- Qwen3-4B ---
+android litert-lm litert-community/Qwen3-4B short-chat backend=gpu engine-build=v0.21.0-pregpu cooldown=300 file=qwen3_4b_mixed_int4.litertlm exclude-on=pixel8a:pixel8a-8gb-4b-class-does-not-fit-swap-thrash
+android litert-lm litert-community/Qwen3-4B long-context-1024-gen256 backend=gpu engine-build=v0.21.0-pregpu cooldown=300 file=qwen3_4b_mixed_int4.litertlm context-tokens=2048 exclude-on=pixel8a:pixel8a-8gb-4b-class-does-not-fit-swap-thrash
+
+# --- Qwen3-1.7B ---
+android litert-lm litert-community/Qwen3-1.7B short-chat backend=gpu engine-build=v0.21.0-pregpu file=Qwen3-1.7B_dynamic_wi4b32_afp32.litertlm
+android litert-lm litert-community/Qwen3-1.7B long-context-1024-gen256 backend=gpu engine-build=v0.21.0-pregpu file=Qwen3-1.7B_dynamic_wi4b32_afp32.litertlm context-tokens=2048
+
+# --- Qwen3-0.6B ---
+android litert-lm litert-community/Qwen3-0.6B short-chat backend=gpu engine-build=v0.21.0-pregpu file=Qwen3-0.6B_dynamic_wi4b32_afp32.litertlm
+android litert-lm litert-community/Qwen3-0.6B long-context-1024-gen256 backend=gpu engine-build=v0.21.0-pregpu file=Qwen3-0.6B_dynamic_wi4b32_afp32.litertlm context-tokens=2048

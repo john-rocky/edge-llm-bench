@@ -62,7 +62,8 @@ class PinBumpTest(unittest.TestCase):
         self.addCleanup(work.cleanup)
         self.root = Path(work.name).resolve()
         for relative in (pin_bump.LOCK, pin_bump.PINS, pin_bump.BOOTSTRAP,
-                         ROWS, ANCHORS, REGRESSION, "scripts/validate_cells.py"):
+                         ROWS, ANCHORS, REGRESSION, "scripts/validate_cells.py",
+                         "models/tracked-models.json", "scripts/testdata/phone-week.json"):     # what validate_cells reads of the phones' limits
             target = self.root / relative
             target.parent.mkdir(parents=True, exist_ok=True)
             shutil.copy2(ROOT / relative, target)
@@ -457,7 +458,7 @@ class LlamaPin(unittest.TestCase):
         with TemporaryDirectory() as work:
             build, pins = Path(work) / "llama-b1", Path(work) / "pins.json"
             build.mkdir()
-            for tool in ("llama-bench", "llama-cli"):
+            for tool in ("llama-bench", "llama-cli", "llama-server"):
                 (build / tool).write_text(tool)
                 (build / tool).chmod(0o755)
             shutil.copy2(ROOT / pin_bump.PINS, pins)

@@ -1,0 +1,88 @@
+$ cd /data/local/tmp/llmbench
+$ grep Cpus_allowed_list /proc/self/status; cd /data/local/tmp/llmbench/trial/kd && LD_LIBRARY_PATH=. taskset f0 ./llama-cli -m /data/local/tmp/llmbench/trial/Qwen3-0.6B-Q4_0.gguf -t 4 -c 2048 -f /data/local/tmp/llmbench/prompts/long-context-1024-gen256.txt -n 256 --temp 0 --top-p 1 -st
+
+TEMP 328
+CEIL 1774603549.082629 1704000 2367000 2914000
+CEIL 1774603549.620072 1704000 2367000 2914000
+CEIL 1774603550.131913 1704000 2367000 2914000
+CEIL 1774603550.660488 1704000 2367000 2914000
+CEIL 1774603551.188466 1704000 2367000 2914000
+CEIL 1774603551.724926 1704000 2367000 2914000
+CEIL 1774603552.264218 1704000 2367000 2914000
+CEIL 1774603552.802962 1704000 2367000 2914000
+CEIL 1774603553.329648 1704000 2367000 2914000
+CEIL 1774603553.854115 1704000 2367000 2914000
+CEIL 1774603554.395309 1704000 2367000 2914000
+CEIL 1774603554.952906 1704000 2367000 2914000
+CEIL 1774603555.479944 1704000 2367000 2914000
+CEIL 1774603556.010281 1704000 2367000 2914000
+CEIL 1774603556.541401 1704000 2367000 2914000
+CEIL 1774603557.069688 1704000 2367000 2914000
+CEIL 1774603557.600875 1704000 2367000 2914000
+CEIL 1774603558.128987 1704000 2367000 2914000
+CEIL 1774603558.671075 1704000 2367000 2914000
+CEIL 1774603559.197458 1704000 2367000 2914000
+CEIL 1774603559.724615 1704000 2367000 2914000
+CEIL 1774603560.282772 1704000 2367000 2914000
+CEIL 1774603560.828425 1704000 2367000 2914000
+CEIL 1774603561.363528 1704000 2367000 2914000
+CEIL 1774603561.894545 1704000 2367000 2914000
+CEIL 1774603562.452966 1704000 2367000 2914000
+CEIL 1774603563.006571 1704000 2367000 2914000
+CEIL 1774603563.535440 1704000 2367000 2914000
+CEIL 1774603564.062519 1704000 2130000 2914000
+CEIL 1774603564.589048 1704000 2130000 2914000
+CEIL 1774603565.116828 1704000 2130000 2914000
+CEIL 1774603565.675540 1704000 2130000 2914000
+CEIL 1774603566.230825 1704000 2130000 2914000
+CEIL 1774603566.784625 1704000 2130000 2914000
+CEIL 1774603567.312764 1704000 2130000 2914000
+CEIL 1774603567.839442 1704000 2130000 2914000
+CEIL 1774603568.365621 1704000 2130000 2914000
+EXIT 0
+===OUT===
+Cpus_allowed_list:	0-8
+
+
+Loading model... |-\|/-\|/-\|/ 
+
+▄▄ ▄▄
+██ ██
+██ ██  ▀▀█▄ ███▄███▄  ▀▀█▄    ▄████ ████▄ ████▄
+██ ██ ▄█▀██ ██ ██ ██ ▄█▀██    ██    ██ ██ ██ ██
+██ ██ ▀█▄██ ██ ██ ██ ▀█▄██ ██ ▀████ ████▀ ████▀
+                                    ██    ██
+                                    ▀▀    ▀▀
+
+build      : b1-7b923e6
+model      : /data/local/tmp/llmbench/trial/Qwen3-0.6B-Q4_0.gguf
+ftype      : Q4_0
+modalities : text
+
+available commands:
+  /exit or Ctrl+C     stop or exit
+  /regen              regenerate the last response
+  /clear              clear the chat history
+  /read <file>        add a text file
+  /glob <pattern>     add text files using globbing pattern
+
+
+
+> [0] Lorem ipsum dolor sit amet, consectetur adipiscing elit. Phasellus bibendum velit non augue ultricies, a vestibulum ipsum porttitor. Sed at nulla a justo viverra dictum. Vivamus blandit velit at lectus pulvinar pellentesque. Mauris dictum massa ut nisi tristique consequat.
+[1] Lorem ipsum dolor sit amet, consectetur adipiscing elit. Phasellus bibendum velit non augue ultricies, a vestibulum ipsum porttitor. Sed at nulla a justo viverra dictum. Vivamus blandit velit at lectus pulvinar pellent ... (truncated)
+
+[Start thinking]
+
+Okay, so the user provided a list of 17 numbered blocks that are all filler text and don't have any information. They want me to list 25 distinct things that on-device AI can do that a cloud model can't, numbered and each with two full sentences of explanation. And I have to not stop early.
+
+First, I need to make sure I understand what on-device AI does. On-device AI refers to AI models that run locally on a device, not on a cloud. So, the user wants me to think of 25 distinct things that on-device AI can do that a cloud model can't. Each of these should be numbered, and each explanation should be two sentences.
+
+Let me start by brainstorming possible on-device AI capabilities. For example, real-time processing of data, lower latency, better privacy, etc. Then think of other areas. Maybe things like voice recognition, image processing, natural language processing, etc. Need to ensure that each of the 25 is distinct and not overlapping with the existing ones.
+
+Wait, the user provided 17 blocks, so maybe I can list 25 in total, but the example has 17. So, I need to create 25 new things.
+
+[ Prompt: 205.3 t/s | Generation: 22.4 t/s ]
+
+
+Exiting...
+

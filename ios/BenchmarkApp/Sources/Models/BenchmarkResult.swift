@@ -82,7 +82,7 @@ public struct BenchmarkResult: Codable, Sendable, Identifiable {
 public enum PassState: String, Codable, Sendable {
     /// Nothing: the pass came right after the load.
     case firstPass = "first pass"
-    /// The engine's own run at load, at most a few tokens.
+    /// The engine's own run at load, shorter than a pass (Core AI: 1 and 256 dummy tokens, `engine.warmup`).
     case afterStartUpRun = "after a start-up run"
     /// At least one whole pass of the same task, on the same engine.
     case afterFullPass = "after a full pass"
@@ -535,6 +535,8 @@ public struct Metrics: Codable, Sendable {
 public struct NativeBenchmarkRecord: Encodable, Sendable {
     public struct Measured: Encodable, Sendable {
         public let coldRun: Bool
+        /// Core AI: true on the first pass of a launch whose load built the bundle's specialization (`Prepare.cached` false); no metric pools it.
+        public let firstEver: Bool?
         public let promptTokenCount: Int
         public let generatedTokenCount: Int
         public let promptTokensPerSecond: Double
@@ -586,9 +588,11 @@ public struct NativeBenchmarkRecord: Encodable, Sendable {
             initialThermalState: String,
             finalThermalState: String,
             harnessStamp: String,
-            memoryAccounting: MemoryAccounting? = nil
+            memoryAccounting: MemoryAccounting? = nil,
+            firstEver: Bool? = nil
         ) {
             self.coldRun = coldRun
+            self.firstEver = firstEver
             self.promptTokenCount = promptTokenCount
             self.generatedTokenCount = generatedTokenCount
             self.promptTokensPerSecond = promptTokensPerSecond
@@ -638,11 +642,14 @@ public struct NativeBenchmarkRecord: Encodable, Sendable {
         public let mlxPrefillSplit: String?
         public let contextTokensAllocated: Int?
         public let mlxWiredLimitBytes: Int?
+        /// Core AI: which export ran (`CoreAINativeBenchmark.exportNote`).
+        public let coreAIExport: String?
 
         public init(instrument: String, run: Int, runs: Int, passState: PassState, restBeforeSeconds: Int? = nil, sampler: String? = nil,
                     enginePackage: String? = nil,
                     mlxModelClass: String? = nil, mlxPrefillSplit: String? = nil,
-                    contextTokensAllocated: Int? = nil, mlxWiredLimitBytes: Int? = nil) {
+                    contextTokensAllocated: Int? = nil, mlxWiredLimitBytes: Int? = nil, coreAIExport: String? = nil) {
+            self.coreAIExport = coreAIExport
             self.passState = passState
             self.sampler = sampler
             self.restBeforeSeconds = restBeforeSeconds

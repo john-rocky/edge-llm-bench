@@ -1,0 +1,20 @@
+# load average before the launch: 9.58
+$ env MLX_SDPA_D512_MIN_KL=1000000 .build/dd-mac/Build/Products/Release/yardstick run --model-id mlx-community/gemma-4-e2b-it-4bit --context-tokens 2048 --runs 4 --output records/record_25_e2b_forced_F.jsonl --task short-chat --runtime mlx-swift --mlx-native-benchmark 1024x256
+yardstick: NOTE --mlx-native-benchmark recording context_tokens=2048 (MLX KV cache grows dynamically)
+yardstick: native benchmark runtime=mlx-swift model=mlx-community/gemma-4-e2b-it-4bit prefill=1024 decode=256 runs=4 init_s=0.70
+[MLX] load starting: mlx-community/gemma-4-e2b-it-4bit
+[HubBridge] download id=mlx-community/gemma-4-e2b-it-4bit rev=main patterns=["*.safetensors", "*.json", "*.jinja"]
+[MLX] download progress: 0% (0/3583086498 bytes)
+[MLX] download progress: 0% (0/3583086498 bytes)
+[MLX] download progress: 100% (3583086498/3583086498 bytes)
+[HubBridge] downloaded to hub/models--mlx-community--gemma-4-e2b-it-4bit/snapshots/238767527555cb75a05732a84dff5d6ba0dd6809
+[MLX] load complete in 0.70s
+[MLX] model class MLXLLM.Gemma4Model
+YARDSTICK_NATIVE_OK runtime=mlx-swift run=1 runs=4 cold=1 prefill_tokens=1024 prefill_tok_s=2177.66 decode_tokens=256 decode_tok_s=177.69 ttft_ms=470.2 init_s=0.70 prefill_s=0.4702 decode_s=1.4407 prefill_step=512 prefill_chunks=3 mlx_model_class=MLXLLM.Gemma4Model mlx_prefill_split=512+511+1 vocab=262144 seed=0 ids_head=91636,83279,33260,29851,172778,78561,174908,101059 kv_cache=dynamic thermal_initial=nominal thermal_final=nominal wall_s=1.914 harness=2026-07-30-protocol-r4+mlx-default-step+mlx-sdpa-d512-min-kl-1000000 pass_state=first_pass
+yardstick: appended to records/record_25_e2b_forced_F.jsonl
+YARDSTICK_NATIVE_OK runtime=mlx-swift run=2 runs=4 cold=0 prefill_tokens=1024 prefill_tok_s=9295.32 decode_tokens=256 decode_tok_s=181.35 ttft_ms=110.2 init_s=0.70 prefill_s=0.1102 decode_s=1.4116 prefill_step=512 prefill_chunks=3 mlx_model_class=MLXLLM.Gemma4Model mlx_prefill_split=512+511+1 vocab=262144 seed=0 ids_head=91636,83279,33260,29851,172778,78561,174908,101059 kv_cache=dynamic thermal_initial=nominal thermal_final=nominal wall_s=1.525 harness=2026-07-30-protocol-r4+mlx-default-step+mlx-sdpa-d512-min-kl-1000000 pass_state=after_a_full_pass
+yardstick: appended to records/record_25_e2b_forced_F.jsonl
+YARDSTICK_NATIVE_OK runtime=mlx-swift run=3 runs=4 cold=0 prefill_tokens=1024 prefill_tok_s=9330.48 decode_tokens=256 decode_tok_s=182.82 ttft_ms=109.7 init_s=0.70 prefill_s=0.1097 decode_s=1.4002 prefill_step=512 prefill_chunks=3 mlx_model_class=MLXLLM.Gemma4Model mlx_prefill_split=512+511+1 vocab=262144 seed=0 ids_head=91636,83279,33260,29851,172778,78561,174908,101059 kv_cache=dynamic thermal_initial=nominal thermal_final=nominal wall_s=1.513 harness=2026-07-30-protocol-r4+mlx-default-step+mlx-sdpa-d512-min-kl-1000000 pass_state=after_a_full_pass
+yardstick: appended to records/record_25_e2b_forced_F.jsonl
+YARDSTICK_NATIVE_OK runtime=mlx-swift run=4 runs=4 cold=0 prefill_tokens=1024 prefill_tok_s=9435.61 decode_tokens=256 decode_tok_s=175.89 ttft_ms=108.5 init_s=0.70 prefill_s=0.1085 decode_s=1.4554 prefill_step=512 prefill_chunks=3 mlx_model_class=MLXLLM.Gemma4Model mlx_prefill_split=512+511+1 vocab=262144 seed=0 ids_head=91636,83279,33260,29851,172778,78561,174908,101059 kv_cache=dynamic thermal_initial=nominal thermal_final=nominal wall_s=1.567 harness=2026-07-30-protocol-r4+mlx-default-step+mlx-sdpa-d512-min-kl-1000000 pass_state=after_a_full_pass
+yardstick: appended to records/record_25_e2b_forced_F.jsonl

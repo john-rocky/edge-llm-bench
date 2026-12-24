@@ -1,5 +1,5 @@
-// edge-llm-bench ONNX Runtime GenAI driver — one prompt, one generation, with
-// the timing cut points of upstream model_benchmark (onnxruntime-genai v0.17.0
+// edge-llm-bench ONNX Runtime GenAI driver — one prompt, one generation (or
+// --passes N of them on one loaded model), with the timing cut points of upstream model_benchmark (onnxruntime-genai v0.17.0
 // benchmark/c/main.cpp) but stopping the way every other arm stops: at EOS or
 // at the task budget. This file is HARNESS code, not upstream code; it links
 // the official release AAR's libonnxruntime-genai.so
@@ -22,7 +22,17 @@
 // pass ran) although GenAI does not append EOS to the sequence, so
 // decode_tps = (gen_tokens - 1) / decode_ms_total is a rate of forward passes.
 //
-// Output contract (one generation per process; stdout):
+// --passes N --rest S (default 1 and 0): the same prompt N times in this
+// process, S seconds of sleep before every pass after the first. The model and
+// the tokenizer stay loaded; each pass makes a generator of its own after its
+// rest and destroys it before the next rest. A generator owns the search state
+// and the KV cache (Generator::Generator: CreateSearch, model.CreateState), so
+// every pass runs the whole prompt from an empty cache, between the same two
+// clock reads. What stays warm is the session: packed weights, thread pool,
+// arenas.
+//
+// Output contract (stdout; one pass prints exactly what it printed before
+// --passes existed):
 //   [PROMPT BEGIN]<text given to Encode>[PROMPT END]
 //   ORTGENAI prompt_tokens= gen_tokens= prefill_ms= ttft_ms= decode_ms_total=
 //            decode_tps= stop=eos|budget|max_length max_length= peak_rss_kb=
@@ -30,6 +40,13 @@
 //            ort_version= threads=<N|default>
 //   ORTGENAI_LIBS <path of every mapped libonnxruntime*.so / libmat.so>
 //   [OUTPUT BEGIN]<decoded generated tokens>[OUTPUT END]
+// With --passes N > 1 the last three come once per pass, each time after
+//   ORTGENAI_PASS pass=<k> passes=<N> rest_s=<S> process_started_at= loaded_at=
+//            started_at= first_token_at= ended_at=
+// in seconds since 1970 by the system clock (started_at = where prefill_ms
+// starts, first_token_at = where ttft_ms ends), and a last line
+// ORTGENAI_PASSES_END passes=<N> says that none is missing. peak_rss_kb is the
+// process's peak up to that pass.
 // Exit 0 after a completed generation, 1 on an engine error, 2 on a usage
 // error (-g 0, an empty prompt, telemetry not disabled).
 //
@@ -45,6 +62,12 @@
 // logits not yet computed, and the GenerateNextToken that follows only
 // samples): the same passes on the same inputs in the same order, so the
 // tokens do not change, and the read stays inside the step's timed span.
+//
+// With --passes, pass k > 1 dumps to <path>.pass<k> and <path>.pass<k>.decode.
+//
+// --first-prompt-file <path> (a diagnostic, --passes only): pass 1 runs this
+// text instead. A later pass whose logits equal those of a fresh process shows
+// that nothing of pass 1 is left in it.
 //
 // Threads: without --threads the model loads through OgaCreateModel, so GenAI
 // picks the decoder's intra-op thread count itself (v0.17.0
@@ -86,6 +109,7 @@
 #include <stdexcept>
 #include <string>
 #include <string_view>
+#include <thread>
 #include <vector>
 
 #include "ort_genai.h"
@@ -106,13 +130,17 @@ struct Options {
   long threads = -1;  // -1 = GenAI's own choice (no overlay)
   bool chat_template = true;
   std::string dump_logits;  // empty = no dump
+  long passes = 1;
+  long rest = 0;  // seconds before every pass after the first
+  std::string first_prompt_file;  // empty = every pass runs prompt_file
 };
 
 [[noreturn]] void Usage(const char* argv0, const std::string& error) {
   std::cerr << "Error: " << error << "\n"
             << "Usage: " << argv0
             << " -i <model dir> --prompt_file <path> -g <budget> -ml <max_length> [--threads N]"
-               " [--no-chat-template] [--dump-logits <path>]\n";
+               " [--no-chat-template] [--dump-logits <path>] [--passes N [--rest <seconds>]"
+               " [--first-prompt-file <path>]]\n";
   std::exit(2);
 }
 
@@ -123,6 +151,11 @@ long ParsePositive(const char* argv0, std::string_view flag, const char* text) {
   if (errno != 0 || end == text || *end != '\0' || value <= 0)
     Usage(argv0, std::string(flag) + " needs a positive integer, got '" + text + "'");
   return value;
+}
+
+// 0 is a rest too: a GPU arm, or a trial without one.
+long ParseSeconds(const char* argv0, std::string_view flag, const char* text) {
+  return std::string_view{text} == "0" ? 0 : ParsePositive(argv0, flag, text);
 }
 
 Options ParseOptions(int argc, char** argv) {
@@ -148,6 +181,12 @@ Options ParseOptions(int argc, char** argv) {
     } else if (arg == "--dump-logits") {
       opts.dump_logits = value();
       if (opts.dump_logits.empty()) Usage(argv[0], "--dump-logits needs a path");
+    } else if (arg == "--passes") {
+      opts.passes = ParsePositive(argv[0], arg, value());
+    } else if (arg == "--rest") {
+      opts.rest = ParseSeconds(argv[0], arg, value());
+    } else if (arg == "--first-prompt-file") {
+      opts.first_prompt_file = value();
     } else {
       Usage(argv[0], "unknown option " + std::string(arg));
     }
@@ -156,6 +195,8 @@ Options ParseOptions(int argc, char** argv) {
   if (opts.prompt_file.empty()) Usage(argv[0], "--prompt_file is required");
   if (opts.budget < 0) Usage(argv[0], "-g is required");
   if (opts.max_length < 0) Usage(argv[0], "-ml is required");
+  if (opts.passes == 1 && (opts.rest > 0 || !opts.first_prompt_file.empty()))
+    Usage(argv[0], "--rest and --first-prompt-file need --passes 2 or more");
   return opts;
 }
 
@@ -289,44 +330,55 @@ class LogitsDump {
   long steps_ = 0;
 };
 
-int Run(const Options& opts, const std::string& prompt) {
-  const auto load_start = Clock::now();
-  std::unique_ptr<OgaModel> model;
-  if (opts.threads > 0) {
-    auto config = OgaConfig::Create(opts.model_dir.c_str());
-    const std::string overlay = R"({"model":{"decoder":{"session_options":{"intra_op_num_threads":)" +
-                                std::to_string(opts.threads) + "}}}}";
-    config->Overlay(overlay.c_str());
-    model = OgaModel::Create(*config);
-  } else {
-    model = OgaModel::Create(opts.model_dir.c_str());
+// Seconds since 1970 of a steady-clock point, so that the wall times of a pass
+// need no clock read of their own inside it.
+class WallClock {
+ public:
+  double operator()(Clock::time_point t) const {
+    return wall_ + std::chrono::duration<double>(t - steady_).count();
   }
-  const auto load_time = Clock::now() - load_start;
-  auto tokenizer = OgaTokenizer::Create(*model);
 
+ private:
+  Clock::time_point steady_ = Clock::now();
+  double wall_ = std::chrono::duration<double>(std::chrono::system_clock::now().time_since_epoch()).count();
+};
+
+struct Loaded {
+  std::unique_ptr<OgaModel> model;
+  std::unique_ptr<OgaTokenizer> tokenizer;
+  Clock::time_point process_start, load_end;
+  Clock::duration load_time{};
+};
+
+// The chat template's text of a prompt, and its token ids.
+std::string Encode(const Options& opts, const Loaded& loaded, const std::string& prompt, OgaSequences& sequences) {
   // No system message and no template override: the model folder's own
   // chat_template.jinja, as llama.cpp -st and LiteRT-LM apply theirs.
   std::string text = prompt;
   if (opts.chat_template) {
     const std::string messages = "[{\"role\":\"user\",\"content\":" + JsonString(prompt) + "}]";
-    text = static_cast<const char*>(tokenizer->ApplyChatTemplate(nullptr, messages.c_str(), nullptr, true));
+    text = static_cast<const char*>(loaded.tokenizer->ApplyChatTemplate(nullptr, messages.c_str(), nullptr, true));
   }
-  auto sequences = OgaSequences::Create();
-  tokenizer->Encode(text.c_str(), *sequences);
-  const size_t prompt_tokens = sequences->SequenceCount(0);
-  std::cout << "[PROMPT BEGIN]" << text << "[PROMPT END]\n" << std::flush;
+  loaded.tokenizer->Encode(text.c_str(), sequences);
+  return text;
+}
 
-  auto params = OgaGeneratorParams::Create(*model);
+// One generation from an empty KV cache, on a generator that lives in here.
+void RunPass(const Options& opts, const Loaded& loaded, const OgaSequences& sequences, long pass) {
+  const size_t prompt_tokens = sequences.SequenceCount(0);
+  auto params = OgaGeneratorParams::Create(*loaded.model);
   params->SetSearchOption("max_length", static_cast<double>(opts.max_length));
   params->SetSearchOptionBool("do_sample", false);
   const auto generator_start = Clock::now();
-  auto generator = OgaGenerator::Create(*model, *params);
+  auto generator = OgaGenerator::Create(*loaded.model, *params);
   const auto generator_time = Clock::now() - generator_start;
   std::unique_ptr<LogitsDump> dump;
-  if (!opts.dump_logits.empty()) dump = std::make_unique<LogitsDump>(opts.dump_logits);
+  if (!opts.dump_logits.empty())
+    dump = std::make_unique<LogitsDump>(opts.dump_logits + (pass > 1 ? ".pass" + std::to_string(pass) : ""));
+  const WallClock wall;
 
   const auto prefill_start = Clock::now();
-  generator->AppendTokenSequences(*sequences);
+  generator->AppendTokenSequences(sequences);
   const auto prefill_end = Clock::now();
   if (dump) dump->Read(*generator);
   generator->GenerateNextToken();
@@ -345,6 +397,7 @@ int Run(const Options& opts, const std::string& prompt) {
     if (dump) dump->Write(gen_tokens, generator->GetNextTokens()[0]);
     ++gen_tokens;
   }
+  const auto pass_end = Clock::now();
   if (dump) dump->Close();
 
   const size_t seq_tokens = generator->GetSequenceCount(0);
@@ -355,7 +408,7 @@ int Run(const Options& opts, const std::string& prompt) {
                                                                          : "eos";
   const int32_t* sequence = generator->GetSequenceData(0);
   const std::string output = static_cast<const char*>(
-      tokenizer->Decode(sequence + prompt_tokens, seq_tokens - prompt_tokens));
+      loaded.tokenizer->Decode(sequence + prompt_tokens, seq_tokens - prompt_tokens));
 
   struct rusage usage {};
   getrusage(RUSAGE_SELF, &usage);
@@ -365,6 +418,12 @@ int Run(const Options& opts, const std::string& prompt) {
   std::ostringstream line;
   line.setf(std::ios::fixed);
   line.precision(3);
+  if (opts.passes > 1) {
+    line << "ORTGENAI_PASS pass=" << pass << " passes=" << opts.passes << " rest_s=" << (pass > 1 ? opts.rest : 0)
+         << " process_started_at=" << wall(loaded.process_start) << " loaded_at=" << wall(loaded.load_end)
+         << " started_at=" << wall(prefill_start) << " first_token_at=" << wall(first_token_end)
+         << " ended_at=" << wall(pass_end) << "\n";
+  }
   line << "ORTGENAI prompt_tokens=" << prompt_tokens << " gen_tokens=" << gen_tokens
        << " prefill_ms=" << prefill_ms << " ttft_ms=" << Ms(first_token_end - prefill_start)
        << " decode_ms_total=" << decode_ms << " decode_tps=";
@@ -374,7 +433,7 @@ int Run(const Options& opts, const std::string& prompt) {
     line << "-";
   }
   line << " stop=" << stop << " max_length=" << opts.max_length << " peak_rss_kb=" << usage.ru_maxrss
-       << " seq_tokens=" << seq_tokens << " last_token=" << last_token << " load_ms=" << Ms(load_time)
+       << " seq_tokens=" << seq_tokens << " last_token=" << last_token << " load_ms=" << Ms(loaded.load_time)
        << " generator_ms=" << Ms(generator_time) << " chat_template=" << (opts.chat_template ? "model" : "none")
        << " ort_version=" << LoadedOrtVersion()
        << " threads=" << (opts.threads > 0 ? std::to_string(opts.threads) : std::string{"default"});
@@ -382,12 +441,44 @@ int Run(const Options& opts, const std::string& prompt) {
             << "ORTGENAI_LIBS " << MappedEngineLibraries() << "\n"
             << "[OUTPUT BEGIN]" << output << "[OUTPUT END]\n"
             << std::flush;
+}
+
+int Run(const Options& opts, const std::string& prompt, const std::string& first_prompt,
+        Clock::time_point process_start) {
+  Loaded loaded;
+  loaded.process_start = process_start;
+  const auto load_start = Clock::now();
+  if (opts.threads > 0) {
+    auto config = OgaConfig::Create(opts.model_dir.c_str());
+    const std::string overlay = R"({"model":{"decoder":{"session_options":{"intra_op_num_threads":)" +
+                                std::to_string(opts.threads) + "}}}}";
+    config->Overlay(overlay.c_str());
+    loaded.model = OgaModel::Create(*config);
+  } else {
+    loaded.model = OgaModel::Create(opts.model_dir.c_str());
+  }
+  loaded.load_end = Clock::now();
+  loaded.load_time = loaded.load_end - load_start;
+  loaded.tokenizer = OgaTokenizer::Create(*loaded.model);
+
+  auto sequences = OgaSequences::Create();
+  const std::string text = Encode(opts, loaded, prompt, *sequences);
+  std::cout << "[PROMPT BEGIN]" << text << "[PROMPT END]\n" << std::flush;
+  auto first_sequences = OgaSequences::Create();
+  if (!first_prompt.empty()) Encode(opts, loaded, first_prompt, *first_sequences);
+
+  for (long pass = 1; pass <= opts.passes; ++pass) {
+    if (pass > 1 && opts.rest > 0) std::this_thread::sleep_for(std::chrono::seconds(opts.rest));
+    RunPass(opts, loaded, pass == 1 && !first_prompt.empty() ? *first_sequences : *sequences, pass);
+  }
+  if (opts.passes > 1) std::cout << "ORTGENAI_PASSES_END passes=" << opts.passes << "\n" << std::flush;
   return 0;
 }
 
 }  // namespace
 
 int main(int argc, char** argv) {
+  const auto process_start = Clock::now();
   // Every usage error exits before the first GenAI call: std::exit() past
   // that point would skip OgaShutdown().
   const Options opts = ParseOptions(argc, argv);
@@ -395,11 +486,13 @@ int main(int argc, char** argv) {
   if (telemetry_off == nullptr || std::string_view{telemetry_off} != "1")
     Usage(argv[0], "ORT_DISABLE_TELEMETRY=1 must be set before launch (no number is taken with telemetry on)");
   const std::string prompt = ReadPrompt(argv[0], opts.prompt_file);
+  const std::string first_prompt =
+      opts.first_prompt_file.empty() ? std::string{} : ReadPrompt(argv[0], opts.first_prompt_file);
 
   Oga::SetTelemetryEnabled(false);
   OgaHandle handle;  // OgaShutdown() after every GenAI object below is gone
   try {
-    return Run(opts, prompt);
+    return Run(opts, prompt, first_prompt, process_start);
   } catch (const std::exception& e) {
     std::cerr << "Error: " << e.what() << "\n";
     return 1;

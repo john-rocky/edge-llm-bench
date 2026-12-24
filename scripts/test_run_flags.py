@@ -27,6 +27,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import build_summary  # noqa: E402
 import compare  # noqa: E402
 import dashboard_job  # noqa: E402
+import count_moves  # noqa: E402
 import longctx_ab_report  # noqa: E402
 import program_names  # noqa: E402
 import regression_watch  # noqa: E402
@@ -36,6 +37,8 @@ import render_leaderboard  # noqa: E402
 import run_flags  # noqa: E402
 from render_leaderboard import arm_row  # noqa: E402
 
+patch.object(render_leaderboard.public_files, "not_public", return_value="").start()      # the made-up records name files that no table has
+
 ROOT = pathlib.Path(__file__).resolve().parents[1]
 CAMPAIGN = "results/raw/2026-12-23-fixture-android"
 # the files whose code writes a record's flags
@@ -44,7 +47,7 @@ RUNNERS = ["android/bench/endurance_cell.py", "android/bench/parsers.py", "andro
            "scripts/import_litert_cli.py", "scripts/litertlm_npu_mac.py", "scripts/mlxlm_mac.py",
            "scripts/run_windows_matrix.py"]
 # the files that name protocolFlags and only read it
-READERS = ["android/bench/run_campaign.py", "scripts/build_summary.py", "scripts/dashboard_post.py", "scripts/pair.py",
+READERS = ["android/bench/run_campaign.py", "scripts/beside_guard.py", "scripts/build_summary.py", "scripts/dashboard_post.py", "scripts/pair.py",
            "scripts/run_flags.py", "scripts/session_check.py"]
 # one flag of each line of the table that ends the run, and of each that tells something
 ENDING = ["low-power-mode", "engine-exit-1", "engine-exit-None", "engine-exit--9", "engine-timeout", "timeout", "host-adb-failure",
@@ -54,19 +57,23 @@ ENDING = ["low-power-mode", "engine-exit-1", "engine-exit-None", "engine-exit--9
           "invalid-decode", "model-benchmark-output-missing", "stats-line-count-2", "stats-line-unparsable",
           "stats-report-missing", "stats-report-incomplete", "stats-rate-mismatch",
           "counter-prompt_tps-not-positive-finite", "echo-mismatch", "prompt-token-count-mismatch",
+          "no-cpu-part-for-this-phone",
           "decode-token-count-mismatch", "native-count-line-missing", "native-count-line-count-2",
           "prefill-turns-not-one", "prefill-calls-not-one", "prefill-not-one-forward", "decode-depth-mismatch", "warmup-mismatch",
           "generated-3-of-256", "real-long-prompt-not-prefilled", "output-budget-exceeded",
           "iteration-2-output-budget-exceeded", "context-budget-exceeded", "iteration-1-context-budget-exceeded",
-          "allocation-witness-missing", "allocation-witness-mismatch",
+          "allocation-witness-missing", "allocation-witness-mismatch", "cpu-threads-mismatch",
           "two-pass-launch-failed", "iteration-1-server-error", "iteration-2-server-answer-missing",
           "iteration-2-server-answer-incomplete", "iteration-2-prompt-cache-used", "iteration-1-prompt-truncated",
-          "prompt-tokens-differ-between-passes", "login-while-running"]
+          "prompt-tokens-differ-between-passes", "reply-tokens-differ-between-passes", "pass-3-not-counted",
+          "rest-between-passes-not-kept", "login-while-running",
+          "iteration-2-not-from-an-empty-cache", "iteration-1-empty-cache-witness-missing", "iteration-2-stats-line-count-0",
+          "iteration-2-stats-rate-mismatch", "iteration-1-echo-mismatch"]
 OFF_DEVICE = ["backend-not-registered", "gpu-preference-not-applied"]
 OFF_TEXT = ["text-empty-or-degenerate", "reply-empty", "reply-broken", "reply-without-its-prompt", "reply-not-checked"]
 TOLD = ["text-off-task-screen", "text-repetition-loop", "reply-loop", "reply-off-task", "reply-repeats-itself", "reply-not-an-answer",
         "reply-in-other-words"]
-TELLING = ["battery-low-at-start-15", "sampled-at-temperature-0.7", "cpu-capped", "cpu-capped-at-start", "warm-start", "start-temperature-unread", "end-state-unavailable", "prompt-clock-early",
+TELLING = ["engine-part-of-another-build", "engine-part-of-another-build-b11469", "engine-part-not-said", "engine-part-unread", "battery-low-at-start-15", "sampled-at-temperature-0.7", "cpu-capped", "cpu-capped-at-start", "warm-start", "start-temperature-unread", "end-state-unavailable", "prompt-clock-early",
            "reply-not-kept-whole", "reply-stopped-58-of-256", "reply-over-492-of-128", "reply-in-chinese", "reply-in-portuguese", *TOLD]
 
 
@@ -200,6 +207,22 @@ class Table(unittest.TestCase):
         # and each line of the table is one of the flags above
         for pattern, *_ in run_flags.TABLE:
             self.assertTrue([f for f in ENDING + OFF_DEVICE + OFF_TEXT + TELLING if re.fullmatch(pattern, f)], pattern)
+
+    def test_a_number_of_another_builds_library_stands_with_that_reason(self):
+        def told(*flags):
+            return run_flags.told_words([{"run_flags": f} for f in flags])
+        foreign, silent = "engine-part-of-another-build", "engine-part-not-said"
+        said = "llama.cpp loaded a CPU library from another build{} in {}, so this number does not show this version"
+        self.assertEqual(told(foreign), said.format("", "this run"))
+        self.assertEqual(told(f"cpu-capped,{foreign}-b11469"), said.format(" (b11469)", "this run"))
+        self.assertEqual(told(f"{foreign}-b2", f"{foreign}-b1", foreign), said.format(" (b1, b2)", "these runs"))
+        self.assertEqual(told("", f"{foreign}-b1", "", ""), said.format(" (b1)", "1 of 4 runs"))
+        self.assertEqual(told(silent, ""), "nothing shows which CPU library llama.cpp loaded in 1 of 2 runs, so this number may not show this version")
+        self.assertEqual(told(f"{foreign},reply-repeats-itself"), f"{said.format('', 'this run')}; the reply repeats itself")
+        self.assertEqual(told(f"reply-repeats-itself,{silent}").split("; ")[0], told(silent))
+        self.assertEqual([told(flags) for flags in ("", "engine-part-unread", "no-cpu-part-for-this-phone")], ["", "", ""])
+        # every engine of a comparison with that reason: still no order, where a reply that repeats itself in all of them keeps it
+        self.assertFalse({run_flags.reason_words(told(foreign))} < set(run_flags.SAID.values()))
 
     def test_an_unknown_flag_leaves_its_run_out_and_is_named(self):
         for flag in ("engine-melted", "cpu-capped-twice", "x-engine-exit-1"):
@@ -364,6 +387,33 @@ class Pool(unittest.TestCase):
         self.assertEqual((a["warm"], a["warm_n"], a["cold_n"]), (22.0, 2, 2))
         self.assertIn("login-while-running", a["run_ended_flags"])
 
+    def test_the_start_of_the_clock_limit_comes_from_the_log_where_the_record_lacks_it(self):
+        """Records from before early December name the lowest limit of a launch and not the one it started under; the runner wrote both into the launch's log.
+        A launch that started free counts, however far its own work let the limit fall."""
+        policies = "CPUPOLICY policy0 1704000 0 1 2 3\nCPUPOLICY policy4 2367000 4 5 6 7\nCPUPOLICY policy8 2914000 8\n"
+        free, lowered, late = (f"CPUMAX {x}\n" for x in ("1704000 2367000 2914000", "1704000 1894000 2914000", "1704000 1184000 2914000"))
+        freq = {name: {"min": low, "hw": hw, "cpus": cpus} for name, low, hw, cpus in (("policy0", 1704, 1704, "0-3"), ("policy4", 1184, 2367, "4-7"), ("policy8", 2914, 2914, "8"))}
+        with tempfile.TemporaryDirectory() as tmp:
+            def start(log, freq=freq, name="one.log", **conditions):
+                if log is not None:
+                    pathlib.Path(tmp, name).write_text(log, encoding="utf-8")
+                build_summary._log_cpu_starts.cache_clear()
+                record = {"provenance": {"rawLog": name}, "conditions": {"cpuMaxFreqMHz": freq, **conditions}}
+                before = json.dumps(record)
+                got = build_summary.cpu_cap_start_drop_of(record, os.path.join(tmp, "one.json"))
+                self.assertEqual(json.dumps(record), before)        # the record stays as it is
+                return got
+            self.assertEqual([start(policies + first + "VmRSS: 9 kB\n" + late + "===ENGINE_OUTPUT===\n") for first in (free, lowered)], ["0.0", "20.0"])
+            # the cores the engine ran on decide, as for the lowest limit; what the engine itself prints is no reading
+            self.assertEqual(start(policies + lowered + "===ENGINE_OUTPUT===\n", cpusAllowedList="0-3"), "0.0")
+            self.assertEqual(start(policies + "===ENGINE_OUTPUT===\n" + lowered), "")
+            # a llama-bench run has two launches in one log, and the lower start counts
+            two = [f"===LAUNCH {n}/2 x===\n{policies}{first}===ENGINE_OUTPUT===\n" for n, first in ((1, free), (2, lowered))]
+            self.assertEqual([start("".join(x)) for x in (two, two[::-1])], ["20.0", "20.0"])
+            # a start on record is not read again, and without a log nothing is known
+            known = {name: {**v, "start": v["hw"]} for name, v in freq.items()}
+            self.assertEqual([start(policies + lowered, known), start(None, name="none.log"), start(None, {})], ["0.0", "", ""])
+
     def test_a_cell_whose_launches_all_had_a_login_keeps_its_number(self):
         """The number stands with the words beside it and in no order; one launch without a login is enough, and then it alone is the number."""
         note, cell = render_leaderboard.LOGIN_NOTE, render_leaderboard.cell_row
@@ -403,6 +453,54 @@ class Pool(unittest.TestCase):
                 got = rows_of([windows(0, 20.0, conditions), record(1)])
                 self.assertEqual([r["beside_cores"] for r in got], [want, ""])
                 self.assertEqual(got[0]["run_flags"], "reply-not-kept-whole")     # the fixture keeps no reply; the cores are no flag
+
+    def test_what_ran_beside_the_counted_passes_decides_and_not_the_look_before(self):
+        def look(minute, *busy):
+            return {"timestamp": f"2026-12-20T15:{minute:02d}:00Z", "metrics": {"decodeTokensPerSecond": 20.0}, "device": {"modelIdentifier": "Mac16,9"},
+                    "conditions": {"busyOthers": list(busy)}}
+        columns = ("campaign", "file", "launch", "first_timestamp", "last_timestamp", "counted_passes", "counted_seconds", "covered_seconds", "mean_cores", "peak_cores")
+        mine = "2026-12-20-x-mac", "a.jsonl"
+        with tempfile.TemporaryDirectory() as tmp:
+            for n, (cores, before, seconds, covered, gives) in enumerate((("0.23", ["x:133%"], 6, 6, 0.23), ("2.02", ["x:89%"], 6, 3, 2.02), ("0.00", ["x:133%"], 3, 3, 0), ("0.00", [], 6, 6, 0),
+                                                                          ("0.23", ["x:133%"], 1, 3, 0.23),
+                                                                          # the seconds that the log misses were not quiet for that: the look stands for them, or the log's own average
+                                                                          ("0.00", ["x:134%"], 40, 20, 0.67), ("0.00", ["x:134%"], 40, 30, 0.34), ("1.50", ["x:134%"], 40, 20, 1.5), ("0.30", [], 40, 20, 0.3),
+                                                                          # too little of the log: the look says it
+                                                                          ("0.23", ["x:133%"], 7, 3, None), ("0.00", ["x:134%"], 40, 19, None), ("0.23", ["x:133%"], 2, 2, None))):
+                path = pathlib.Path(tmp, f"{n}.tsv")
+                line = *mine, "2", "2026-12-20T15:10:00Z", "2026-12-20T15:12:00Z", "3", str(seconds), str(covered), cores, "2.50"
+                path.write_text("\n".join("\t".join(x) for x in (columns, line)) + "\n", encoding="utf-8")
+                with patch.object(build_summary, "BESIDE_COUNTED", str(path)):
+                    # every pass of the launch, its first one too; the launches before and after it, another file and another folder have the look
+                    for (folder, file), minute, its in ((mine, 10, True), (mine, 11, True), (mine, 12, True), (mine, 9, False), (mine, 13, False),
+                                                        ((mine[0], "b.jsonl"), 11, False), (("2026-12-20-y-mac", mine[1]), 11, False)):
+                        row = build_summary.device_row(f"results/raw/{folder}/{file}", look(minute, *before), {}, campaign=f"results/raw/{folder}")
+                        self.assertEqual((row["beside_cores"], row["beside_read"]), (gives, "counted passes") if gives is not None and its
+                                         else (build_summary.beside_cores_of(look(minute, *before)), "before the start"), (n, folder, file, minute))
+                    self.assertEqual([build_summary.device_row("results/raw/x/a.jsonl", {**look(1), "conditions": {}}, {}, campaign="x")[k] for k in ("beside_cores", "beside_read")], [None, ""])
+        self.assertEqual(build_summary._beside_counted(os.path.join(tmp, "none.tsv")), {})        # a small tree without the table
+        with open(build_summary.BESIDE_COUNTED, encoding="utf-8", newline="") as fh:       # the file itself
+            header, *lines = csv.reader(fh, delimiter="\t")
+        self.assertEqual(tuple(header), columns)      # and so no name of a program
+        self.assertEqual(lines, sorted(lines, key=lambda x: (x[0], x[1], x[3])))
+        for x in (dict(zip(header, x)) for x in lines):
+            self.assertRegex(x["campaign"] + "/" + x["file"], r"^[\w.-]+/[\w.-]+\.jsonl?$")
+            self.assertTrue(x["first_timestamp"] <= x["last_timestamp"] and int(x["counted_passes"]) >= 1, x)
+            self.assertTrue(float(x["covered_seconds"]) <= max(3, float(x["counted_seconds"])) and 0 <= float(x["mean_cores"]) <= float(x["peak_cores"]), x)
+            # its names are those of the stored records, so that no launch keeps its look because a name does not match
+            path = os.path.join(build_summary.ROOT, "results", "raw", x["campaign"], x["file"])
+            self.assertTrue(os.path.exists(path), path)
+            self.assertEqual(build_summary.beside_of(path, {"timestamp": x["first_timestamp"]}), (float(x["mean_cores"]), "counted passes"), x)
+        self.assertGreater(len(lines), 700)
+
+    def test_a_mac_set_without_the_lines_of_its_log_is_named(self):
+        """2026-12-24: the first set of runs that night was put into the tables without its lines, and the orders were gone without a word."""
+        def row(folder, read, platform="mac"):
+            return {"campaign": f"results/raw/{folder}", "platform": platform, "beside_read": read}
+        passes, look = build_summary.BESIDE_PASSES, build_summary.BESIDE_LOOK
+        rows = [row("2026-12-24-a-mac", passes)] * 3 + [row("2026-12-24-b-mac", passes)] + [row("2026-12-24-b-mac", look), row("2026-12-24-b-mac", "")] \
+            + [row("2026-12-23-c-mac", look), row("2026-12-24-d-ios", "", "ios")]
+        self.assertEqual(build_summary.beside_unread(rows), {"2026-12-24-b-mac": (2, 3)})
 
     def test_a_run_whose_flag_tells_something_counts(self):
         for flag in TELLING:
@@ -563,6 +661,24 @@ class Surfaces(unittest.TestCase):
         with contextlib.redirect_stdout(io.StringIO()) as out:
             compare.print_left_out({"llama.cpp-gpu org/model": arm_row(self.rows[:3])})
         self.assertEqual(out.getvalue(), "Left out: llama.cpp-gpu org/model: engine-timeout (1 of 3 runs)\n")
+
+    def test_another_builds_library_is_in_no_comparison(self):
+        """The run counts, so each reader that holds one number against another has to leave it out itself."""
+        for flag in ("engine-part-of-another-build-b7", "engine-part-of-another-build", "engine-part-not-said"):
+            with self.subTest(flag):
+                task = "long-context-2048-gen256"
+                rows = [build_summary.device_row(f"{CAMPAIGN}/{n}.json", dict(record(n, 20.0 * n, [flag] if n == 2 else []), task=task), {},
+                                                 campaign=CAMPAIGN) for n in (1, 2)]
+                rows = [{k: "" if v is None else str(v) for k, v in r.items()} for r in rows]       # as the summary's file has them
+                self.assertEqual([arm_row([r])["n"] for r in rows], [1, 1])
+                # how far one version alone moves: such a number would widen the limit for every later change
+                self.assertEqual([[v and v["median"] for v in count_moves.side([r]).values()][1] for r in rows], [20.0, None])
+                self.assertEqual(count_moves.side(rows), {"prefill": None, "decode": None})
+                with tempfile.TemporaryDirectory(prefix="run-flags-part-") as tmp:
+                    folder = pathlib.Path(tmp, "app-path-android")
+                    folder.mkdir()
+                    (folder / "1.json").write_text(json.dumps(record(1, 20.0, [flag], decodedText="AI on the phone itself.")))
+                    self.assertEqual([(r["decode"], r["flags"]) for r in longctx_ab_report.load(tmp, "short-chat")], [(None, [flag])])
 
     def test_the_long_context_report_voids_an_ended_run_only(self):
         with tempfile.TemporaryDirectory(prefix="run-flags-ladder-") as tmp:

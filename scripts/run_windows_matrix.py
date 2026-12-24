@@ -3,9 +3,9 @@
 LiteRT-LM CPU rows use the engine default unless ynnpack=1 requests --enable_ynnpack=true.
 
 A native-benchmark-<P>x<D> row runs each engine's own benchmark with the counts forced, by the phones' rules
-(android/bench/run_cell.py): LiteRT-LM's --benchmark flags, with regime=warm two iterations in one process and the
-second one recorded; llama.cpp's llama-bench of the same release asset, two launches per run (the prefill one, then the
-decode one on a P-token context), one record.
+(android/bench/run_cell.py): LiteRT-LM's --benchmark flags, with regime=warm five iterations in one process;
+llama.cpp's llama-bench of the same release asset, two launches per run (the prefill one, then the decode one on a P-token
+context) with five repetitions each. One record a run: the middle one of passes 2 to 4, and all passes (NATIVE_PASSES).
 
 The Windows counterpart of scripts/run_mac_matrix.py and android/ddp/run_ddp.py. It plans the
 `windows` rows of one or more cells files (matrices/README.md grammar) using android/bench/run_cell.py's
@@ -80,6 +80,7 @@ LLAMA_DEVICE_PREFIX = {"gpu": "Vulkan", "cuda": "CUDA"}
 LLAMA_BENCH_EXE = "llama-bench.exe"
 LLAMA_BENCH_DEVICE = {"gpu": "Vulkan0", "cuda": "CUDA0"}
 ANDROID_FLAGS = ("-t", "-ub", "--device")
+CPU_THREADS_DROPPED = 1  # any number: the -t of a GPU row goes with the flags above
 # A llama.cpp text row's program (2026-12-23, methodology/fairness-rules.md cold-warm-split): the same request goes to one
 # llama-server for every pass. llama-cli cannot make a second pass, its next turn reads the text from the prompt cache; it
 # starts this same server code in its own process and sends it this same request.
@@ -95,8 +96,8 @@ RE_FIRST_ANSWER = re.compile(r"^===TWO_PASS answer 1===\n(.*?)^===TWO_PASS ", re
 UNSAFE = frozenset(' \t"%!^&|<>')
 # run_cell's --chat-template-kwargs value for a Gemma 4 GGUF, quoted for sh: on the host one word, quoted for
 # cmd.exe and CommandLineToArgvW (no blank, its quotes balanced), the one word exempt from UNSAFE.
-THINKING_OFF_SH = shlex.quote('{"enable_thinking":false}')
-THINKING_OFF_CMD = r'"{\"enable_thinking\":false}"'
+# run_cell.llama_thinking_flags' one word, as the phone's shell and as cmd.exe want it quoted
+THINKING_WORDS = {shlex.quote('{"enable_thinking":%s}' % value): r'"{\"enable_thinking\":%s}"' % value for value in ("true", "false")}
 # The KV cache an NPU bundle was exported with, by file (conditions.contextTokens, the form of Android's own bundles:
 # "aot-fixed-<n>"). The file's metadata does not state it and the settings echo reads 0; the source is written per row.
 NPU_CACHE_TOKENS = {
@@ -116,6 +117,18 @@ def file_sha256(path: pathlib.Path) -> str:
         for chunk in iter(lambda: fh.read(1 << 20), b""):
             h.update(chunk)
     return h.hexdigest()
+
+
+# A launch of a native-benchmark row makes five passes in one process, and its number is the middle one of passes 2 to 4, for
+# the prompt speed, the reply speed and the first token each (bench_common.launch_rows; methodology/fairness-rules.md
+# cold-warm-split). A pass is one iteration of LiteRT-LM (regime=warm), and one repetition of llama-bench, whose launches run
+# one whole untimed prompt before the first timed prompt repetition and one untimed token before the first timed reply
+# repetition: prompt repetition n is pass n + 1, reply repetition n is pass n. The phones' runner keeps its own two iterations
+# (run_cell.WARM_ITERATIONS).
+NATIVE_PASSES = 5
+NATIVE_STAMP = "+passes-2-4"
+# a pass in conditions.launchPasses, field by field, and the summary's column of it that launch_rows reads
+PASS_SPEEDS = {"promptTokensPerSecond": "prefill_tps", "decodeTokensPerSecond": "decode_tps", "firstTokenLatencyMS": "ttft_ms"}
 
 
 def native_counts(task: str) -> tuple | None:
@@ -401,17 +414,26 @@ def lab_args(row: WinRow, model_filename: str, budget: int | None, gpu_substr: s
         None,
         row.ctx or None,
         engine_dir="E",
+        side_threads=CPU_THREADS_DROPPED,
         ynnpack=row.ynnpack or None,
         bench_phase=bench_phase,
         regime=row.regime,
     )[0]
-    words, out = cmd.replace(THINKING_OFF_SH, THINKING_OFF_CMD).split()[1:], []
+    for shell, dos in THINKING_WORDS.items():
+        cmd = cmd.replace(shell, dos)
+    words, out = cmd.split()[1:], []
     while words:
         word = words.pop(0)
         if row.runtime == "llama.cpp" and word in ANDROID_FLAGS:
             words.pop(0)
         else:
             out.append(word)
+    if row.native and row.regime == "warm":
+        out = [f"--num_iterations={NATIVE_PASSES}" if w.startswith("--num_iterations=") else w for w in out]
+    if row.two_launch:  # said out loud, whatever number of repetitions the phones' command line has
+        while "-r" in out:
+            del out[out.index("-r"):out.index("-r") + 2]
+        out += ["-r", str(NATIVE_PASSES)]
     if row.two_launch and row.backend:
         out += ["--device", LLAMA_BENCH_DEVICE[row.backend]]
     if (row.runtime, row.backend) == ("litert-lm", "gpu"):
@@ -426,7 +448,7 @@ def lab_args(row: WinRow, model_filename: str, budget: int | None, gpu_substr: s
     if row.runtime == "litert-lm" and not row.native:
         out[out.index("--num_iterations=2")] = f"--num_iterations={passes}"
     for a in out:
-        if a != THINKING_OFF_CMD and UNSAFE & set(a):
+        if a not in THINKING_WORDS.values() and UNSAFE & set(a):
             raise ValueError(f"{row.stem}: {a!r} contains a cmd.exe metacharacter")
     return out
 
@@ -462,7 +484,7 @@ def server_args(args: list, ctx_checkpoints: int | None = None) -> list:
 def server_request(row: WinRow, model_filename: str) -> dict:
     """The body a text row's llama-server gets, every pass the same (parsers.llama_server_request)."""
     return parsers.llama_server_request(prompt_file(row.task).read_text(encoding="utf-8"),
-                                        False if run_cell.llama_thinking_off(model_filename) else None)
+                                        run_cell.thinking(model_filename))
 
 
 def in_turn(rows: list) -> list:
@@ -676,10 +698,54 @@ def _bench_device(row: WinRow, tests: list, gpu_substr: str = GPU_SUBSTR) -> tup
     return cond, "backendOffReason" in cond
 
 
+def _one_pass(n: int, read: dict, native: tuple, flags: list | None = None) -> dict:
+    """Pass n of a launch for conditions.launchPasses: its speeds, its token counts, why it ended (the engines' own benchmarks
+    stop at the count they were given) and what its log says against the cell's counts."""
+    return {"pass": n, **{k: read.get(k) for k in (*PASS_SPEEDS, "promptTokenCount", "generatedTokenCount")},
+            "endReason": "token count" if read.get("generatedTokenCount") == native[1] else None, "flags": flags or []}
+
+
+def litert_passes(console: str, native: tuple) -> list:
+    """Every iteration of a LiteRT-LM launch, each read from its own BenchmarkInfo and held to the cell's counts."""
+    text = parsers.cut_aggregated(console)
+    starts = [m.start() for m in parsers.RE_BENCHMARK_INFO.finditer(text)] + [len(text)]
+    return [_one_pass(n, read, native, parsers.litert_native_counts(text[:starts[n]], *native)["flags"])
+            for n, read in enumerate(parsers.parse_litert_iterations(console), 1)]
+
+
+def llama_bench_samples(console: str) -> list:
+    """The tok/s of every timed repetition of a llama-bench launch of one test (samples_ts of its JSON), [] without them."""
+    found = re.findall(r'"samples_ts": \[([^\]]*)\]', console)
+    return [float(v) for v in found[0].split(",")] if len(found) == 1 and found[0].strip() else []
+
+
+def llama_bench_passes(launches: list, native: tuple, counts: dict) -> list:
+    """Passes 2 to 5 of a llama-bench run: prompt repetitions 1 to 4 of its prefill launch beside reply repetitions 2 to 5 of
+    its decode launch. Prompt repetition 5 and reply repetition 1 are in conditions.launches (samples_ts) alone. counts: the
+    token counts that the launches' JSON showed."""
+    prompt, reply = ({x["phase"]: llama_bench_samples(x["console"]) for x in launches}.get(phase, [])
+                     for phase in run_cell.LLAMA_BENCH_PHASES)
+    return [_one_pass(n, {"promptTokensPerSecond": prompt[n - 2], "decodeTokensPerSecond": reply[n - 1],
+                          **counts}, native)
+            for n in range(2, NATIVE_PASSES + 1) if n - 2 < len(prompt) and n - 1 < len(reply)]
+
+
+def launch_number(passes: list) -> dict:
+    """The speeds of a launch from its conditions.launchPasses: what bench_common.launch_rows makes of them, {} when one of
+    passes 2 to 4 is missing or lacks its prompt or reply speed."""
+    rows = [{"source": "launch", "timestamp": "", "counted_pass": NATIVE_PASSES, "launch_pass": p["pass"],
+             **{column: p[k] for k, column in PASS_SPEEDS.items()}} for p in passes]
+    number = next((r for r in bench_common.launch_rows(rows) if r["launch_pass"] == "2-4"), {})
+    out = {k: float(number[column]) for k, column in PASS_SPEEDS.items() if number.get(column)}
+    return out if {"promptTokensPerSecond", "decodeTokensPerSecond"} <= set(out) else {}
+
+
 def _native_fields(row: WinRow, launches: list) -> tuple:
-    """A native-benchmark run's launches ({"phase", "console"} each) -> (metrics, conditions, flags, off), read by the
-    phones' functions (run_cell.warm_launch, run_cell.llama_bench_rates). The allocation a LiteRT-LM launch logs has to
-    be the row's, as on the prompt rows (parsers.context_prompt_results)."""
+    """A native-benchmark run's launches ({"phase", "console"} each) -> (metrics, conditions, flags, off). The five passes are
+    read here (litert_passes, llama_bench_passes) into conditions.launchPasses; metrics holds the token counts, the speeds
+    come from write_native_records. The counts of a llama-bench launch are read by the phones' function
+    (run_cell.llama_bench_rates), and so is a row without regime=warm. The allocation a LiteRT-LM launch logs has to be the
+    row's, as on the prompt rows (parsers.context_prompt_results)."""
     if row.two_launch:
         reads = []
         for launch in launches:
@@ -688,10 +754,15 @@ def _native_fields(row: WinRow, launches: list) -> tuple:
                 reads.append({"phase": launch["phase"], "console": launch["console"]})
             except (ValueError, AttributeError):  # no whole JSON of llama-bench's: no test, and the count flags say so
                 reads.append({"phase": launch["phase"], "console": "[]"})
-        metrics, flags = run_cell.llama_bench_rates(reads, row.native)
+        metrics, flags = run_cell.llama_bench_rates(reads, row.native, middle=True)
         for launch, read in zip(launches, reads):
             launch["tests"] = read["tests"]
-        cond = {"contextTokens": run_cell.llama_bench_context(row.task, run_cell.LLAMA_BENCH_PHASES[-1]),
+        metrics = {k: v for k, v in metrics.items() if k not in PASS_SPEEDS}  # the mean of the repetitions is no number here
+        made = [len(llama_bench_samples(launch["console"])) for launch in launches]
+        if not flags and set(made) != {NATIVE_PASSES}:
+            flags.append(f"benchmark-iteration-count-{min(made)}-expected-{NATIVE_PASSES}")
+        cond = {"launchPasses": llama_bench_passes(launches, row.native, metrics),
+                "contextTokens": run_cell.llama_bench_context(row.task, run_cell.LLAMA_BENCH_PHASES[-1]),
                 "contextTokensBasis": run_cell.LLAMA_BENCH_CONTEXT_BASIS}
         if not row.backend:
             return metrics, cond, flags, False
@@ -699,7 +770,23 @@ def _native_fields(row: WinRow, launches: list) -> tuple:
         return metrics, {**cond, **device}, flags, off
     console = launches[0]["console"]
     if row.regime == "warm":
-        metrics, flags, cond = run_cell.warm_launch(console, row.native)
+        passes, last = litert_passes(console, row.native), parsers.litert_native_counts(console, *row.native)
+        flags = list(dict.fromkeys(f for p in passes for f in p["flags"])) if passes else list(last["flags"])
+        if len(passes) != NATIVE_PASSES:
+            flags.insert(0, f"benchmark-iteration-count-{len(passes)}-expected-{NATIVE_PASSES}")
+        metrics = {k: passes[-1][k] for k in ("promptTokenCount", "generatedTokenCount") if passes and passes[-1][k] is not None}
+        cond = {
+            "regime": "warm",
+            "launchPasses": passes,
+            "warmupIteration": {k: v for k, v in passes[0].items() if k in PASS_SPEEDS or k.endswith("TokenCount")} if passes else None,
+            "nativeBenchmark": {
+                "iterationsRequested": NATIVE_PASSES, "iterationsParsed": len(passes), "measuredIterations": [2, 3, 4],
+                "requestedPrefillTokens": row.native[0], "requestedDecodeTokens": row.native[1],
+                # the last iteration's turns
+                "prefillTurns": last["prefillTurns"], "loggedPrefillTokens": last["prefillTokens"],
+                "decodeTurns": last["decodeTurns"], "loggedDecodeTokens": last["decodeTokens"],
+                "countsMatch": bool(passes) and not any(p["flags"] for p in passes)},
+        }
     else:
         metrics, cond = parsers.parse_litert(console), {}
         flags = list(parsers.litert_native_counts(console, *row.native)["flags"])
@@ -730,12 +817,12 @@ def _launch_fields(row: WinRow, console: str, ctx: dict, gpu_substr: str = GPU_S
         samples = list(samples) + [{}] * max(0, passes - len(samples))
         return samples, cond, parsers.context_prompt_texts(console), off
     samples, cond, made, server = parsers.llama_two_pass_results(console, row.ctx or None, ctx["budget"], passes)
-    off_switch = run_cell.llama_thinking_off(ctx["model"])
+    said = run_cell.thinking(ctx["model"])
     cond = {
         **cond,
         "chatMode": "one user turn to llama-server /v1/chat/completions, GGUF template"
-                    + (", enable_thinking=false" if off_switch else ""),
-        "thinking": False if off_switch else "template-default",
+                    + (f", enable_thinking={str(said).lower()}" if said is not None else ""),
+        "thinking": said if said is not None else "template-default",
         "serverEnd": server["why"],
     }
     texts = [p["reply"] for p in made]
@@ -898,12 +985,15 @@ def write_native_records(row: WinRow, campaign_dir: pathlib.Path, log_rel: str, 
     """The records of a native-benchmark row, one per run, in the phones' form (android/bench/run_cell.py), appended to
     `<campaign_dir>/<stem>.jsonl` -> (runs the host ran, runs that are clean).
 
-    LiteRT-LM, regime=warm: iteration 2 of the run's process, conditions.regime "warm", iteration 1 in
-    conditions.warmupIteration, never firstEver (iteration 1 built whatever the process builds). llama.cpp: the prefill
-    rate of the run's first launch and the decode rate of its second, each the last repetition it runs: the first of the
-    prompt (-r 1), the second of the generation (-r 2; parsers.LLAMA_BENCH_COUNTED_PASS); conditions.launches holds both, metrics.coldRun is false and conditions carries no
-    regime, as on the phones. Both consoles of such a run are joined in one log, which provenance.rawLog names. No text:
-    the engines print none."""
+    A record is one launch (of llama-bench: its two), and metrics holds the launch's number, the middle one of passes 2 to 4
+    (launch_number), so that the median over records is the median of the launches for every reader, one that knows nothing of
+    passes too. conditions.launchPasses holds the passes themselves (_one_pass). A launch with a flag has them and no number.
+    The run that built the engine's or the driver's caches says so (conditions.launchFirstEver, metrics.firstEver) and is in no
+    pool; llama.cpp on the CPU builds none.
+    LiteRT-LM, regime=warm: conditions.regime "warm", iteration 1 in conditions.warmupIteration too. llama.cpp: the prompt speed
+    of the run's first launch and the reply speed of its second; conditions.launches holds both with every repetition
+    (samples_ts), metrics.coldRun is false and conditions carries no regime, as on the phones. Both consoles of such a run are
+    joined in one log, which provenance.rawLog names. No text: the engines print none."""
     ran = clean = 0
     key = (row.arm, common["model"]["file"], row.ctx)
     logs = campaign_dir / log_rel
@@ -933,15 +1023,25 @@ def write_native_records(row: WinRow, campaign_dir: pathlib.Path, log_rel: str, 
         if first.get("gpuCacheWrite"):
             built.discard(key)
         cold = not row.two_launch and row.regime != "warm"
-        first_ever = cold and key not in built
+        passes = fields.get("launchPasses")
+        builds = key not in built and (row.runtime == "litert-lm" or bool(row.backend))
+        first_ever = builds if passes is not None else cold and key not in built
         exits = [launch["meta"].get("exitCode") for launch in launches]
         starts = [epoch_seconds(str(launch["meta"].get("start") or "")) for launch in launches]
         elapsed = first.get("elapsedSeconds")
         if row.two_launch and None not in starts and last.get("elapsedSeconds") is not None:
             # from the first launch's start to the last one's end, as run_cell.two_launch_run counts it
             elapsed = round(starts[-1] + last["elapsedSeconds"] - starts[0], 3)
-        stamp = HARNESS_STAMP + (run_cell.LLAMA_BENCH_STAMP.format(depth=row.native[0]) if row.two_launch else "")
-        metrics.update(coldRun=cold, harnessStamp=stamp, firstEver=first_ever)
+        run_stamp = (HARNESS_STAMP + (run_cell.LLAMA_BENCH_STAMP.format(depth=row.native[0]) if row.two_launch else "")
+                     + (NATIVE_STAMP if passes is not None else ""))
+        if passes is not None:
+            fields["launchFirstEver"] = first_ever
+            if not flags:
+                flags += [f"iteration-{n}-incomplete-metrics" for n in (2, 3, 4)
+                          if not any(p["pass"] == n and p["promptTokensPerSecond"] and p["decodeTokensPerSecond"] for p in passes)]
+            if not flags and not off:
+                metrics.update(launch_number(passes))
+        metrics.update(coldRun=cold, harnessStamp=run_stamp, firstEver=first_ever)
         peaks = [p for p in (launch["meta"].get("peakWorkingSetBytes") for launch in launches) if isinstance(p, int)]
         if peaks and max(peaks) > 0:
             metrics["memoryPeakResidentMB"] = max(peaks) / 2**20
@@ -965,7 +1065,8 @@ def write_native_records(row: WinRow, campaign_dir: pathlib.Path, log_rel: str, 
                 "startedAt": utc_timestamp(str(launch["meta"].get("start") or "")),
                 "elapsedSeconds": launch["meta"].get("elapsedSeconds"),
                 "exitCode": launch["meta"].get("exitCode"),
-                "llamaBenchTests": run_cell.llama_bench_tests(launch),
+                "llamaBenchTests": [{**test, "samples_ts": llama_bench_samples(launch["console"])}
+                                    for test in run_cell.llama_bench_tests(launch)],
                 "rawLog": f"{log_rel}/{launch['name']}.log",
                 **{k: launch["meta"][m] for k, m in HOST_READS.items() if launch["meta"].get(m)},
             } for n, launch in enumerate(launches)]

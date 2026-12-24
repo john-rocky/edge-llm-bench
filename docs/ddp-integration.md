@@ -425,7 +425,7 @@ The HTTP route above is now wrapped as a `--ddp` target in LiteRT-CLI (https://g
 | | Files | Checked against | In the bucket, below `automation/inputs/edge-llm-bench/` |
 |---|---|---|---|
 | LiteRT-LM | `litert_lm_main`, `litert_lm_advanced_main` and the `.so` files of the tag that `android_pins` names (one at v0.21.0) | that tag's entry in `android/engine-pins.json` | `engines/litert-lm/<tag>/<sha256>/<name>` |
-| llama.cpp | `llama-cli`, `llama-bench` and the `.so` files of the build | the build's entry there: both programs and the `.so` files it names | `engines/llama.cpp/<tag>/<sha256>/…` |
+| llama.cpp | `llama-cli`, `llama-bench` and the `.so` files of the build; for a text task `llama-server`, with `llama_two_pass.sh` and the request | the build's entry there: the tools and the `.so` files it names | `engines/llama.cpp/<tag>/<sha256>/…` |
 | ExecuTorch | the runner of the model's family; for a native-benchmark row the one that forces the token counts | its entry there | `engines/executorch/<tag>/<sha256>/<runner>` |
 | Model | the file as the Hugging Face Hub serves it; for ExecuTorch a `.pte`, exported here or a public one that `--files` names | the Hub's size and sha256; a `.pte` exported here has nothing to be checked against | `models/<sha256>/<file>` |
 | Prompt | the task's `prompts/text/<task>.txt`; for ExecuTorch the tokenizer too | – | `prompts/<sha256>/<name>` |

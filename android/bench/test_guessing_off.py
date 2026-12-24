@@ -6,6 +6,7 @@ import json
 import os
 import sys
 import unittest
+from unittest.mock import patch
 
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 sys.path[:0] = [os.path.join(ROOT, "android", "bench"), os.path.join(ROOT, "scripts")]
@@ -25,6 +26,7 @@ def command(runtime, backend, task, build=None, **kw):
                                engine_build=build, **kw)[0]
 
 
+@patch.object(cell, "script_settings", new=lambda _: {"threads": 4, "GGML_HEXAGON_OPPOLL": None})     # these builds need no entry
 class GuessingOff(unittest.TestCase):
     def test_litert_lm_is_told_off_in_every_row(self):
         for backend, build in (("cpu", None), ("gpu", None), ("cpu", "v0.21.0"), ("gpu", "v0.19.0"), ("npu", "v0.21.0-npu")):

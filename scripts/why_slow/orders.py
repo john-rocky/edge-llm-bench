@@ -81,7 +81,7 @@ def between(one, other, launches, phase, device="", lab=None):
     # the rule knows a file's bits by its name in a list; two builds on one file need no list
     one_file = one.get("modelSha256") and one["modelSha256"] == other.get("modelSha256")
     if not got:
-        why = [w for w in board.not_ranked(*asked) if not (one_file and w.startswith("the model files "))]
-        return f"{told}. No order: {'; '.join(why) or 'too near each other'}."
+        why = [w for w in board.why_none(*asked) if not (one_file and w.startswith("the model files "))]
+        return f"{told}. No order: {'; '.join(why)}."
     own = "" if one_file or got[1] == board.SAME_BITS else ", each with its own file of the model"
     return f"{told}: {(one, other)[got[0]]['label']} is faster{own} (medians of {len(found[0])} and {len(found[1])} launches in turns)."

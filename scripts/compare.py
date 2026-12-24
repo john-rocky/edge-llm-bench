@@ -41,7 +41,7 @@ import uuid
 from urllib.parse import quote
 
 import answer_check
-from bench_common import another_chip, atomic_write
+from bench_common import another_chip, atomic_write, build_words
 import bench_setup
 import build_summary
 import cell_gate
@@ -596,7 +596,7 @@ def caches_with_the_models():
 
 def cache_need(files):
     """(folder, bytes) of the caches LiteRT-LM writes while it runs: the weights in the GPU's layout and the GPU
-    programs. The runner removes the weights after each launch (bench_matrix_mac.sh drop_big_caches). llama.cpp and MLX
+    programs. The runner removes the weights after each row (bench_matrix_mac.sh drop_weight_caches). llama.cpp and MLX
     write none."""
     folder = (Path.home() if caches_with_the_models() else
               Path(os.environ.get("BENCH_LITERT_CACHE_DIR") or mac_program.temporary_folder()))
@@ -791,7 +791,7 @@ def read_speed(directory, row):
 
 def warm_arm(rows):
     """arm_row's aggregate with the prefill speed and its spread of the warm runs alone, or without one."""
-    arm = render_leaderboard.arm_row(rows)
+    arm = dict(render_leaderboard.arm_row(rows), own_run=True)
     if arm["prefill_regime"] == "warm":
         return arm
     prefill = dict(prefill=None, prefill_spread=0.0)
@@ -1847,6 +1847,7 @@ def comparison_rows(directory, manifest, hashes):
         row = read_row(source, record, key, screens, directory)
         if row is None or row["task"] not in TASKS or not row["model_id"]:
             continue
+        row["runtime"] = record.get("runtime")    # one program runs a comparison, and its plan names the runtimes as that program does
         if not row["text_check"] and ((record.get("conditions") or {}).get("textCheck") or {}).get("status") == "FAIL":
             # The runner's check failed the reply and the rule on stored replies finds nothing against it (stored_reply.verdict): it
             # was checked, so its number stands. The two do not agree, so it is in no order.
@@ -2012,8 +2013,8 @@ def doubts(records):
                           key=lambda s: max(r["timestamp"] for r in s), reverse=True)
         if before := next(filter(render_leaderboard.is_full_and_counted, sittings), None):
             cell = tuple(key[0][i] for i in (2, 3, 4))
-            found[cell] += [f"{' '.join(cell)}: {what} {now:.1f}, but {then:.1f}{compare_screen.EARLIER}{Path(before[0]['campaign']).name}"
-                            for what, now, then in sitting_facts.moved(key[0][0], cell[2], *map(render_leaderboard.arm_row, (rows, before)))]
+            found[cell] += [f"{' '.join(cell)}: {what} {now:.1f}, but {then:.1f}{compare_screen.EARLIER}{Path(before[0]['campaign']).name}{update and f'; {update}'}"
+                            for what, now, then, update in sitting_facts.moved_alike(key[0][0], cell[2], rows, before)]
     return {cell: words for cell, words in found.items() if words}
 
 
@@ -2149,7 +2150,7 @@ def report_phone(directory, manifest):
     requested = requested_cells(manifest)
     refused, doubted = refused_cells(requested, rows), doubts(rows)
     told = reply_words(rows)
-    arms = {cell: with_replies(render_leaderboard.arm_row(cells[cell]), cell, told) for cell in requested if cells[cell]}
+    arms = {cell: with_replies(dict(render_leaderboard.arm_row(cells[cell]), own_run=True), cell, told) for cell in requested if cells[cell]}
     regimes = {cell: render_leaderboard.headline_regime(manifest["platform"], cell[2], arm) for cell, arm in arms.items()}
     missing = unmeasured_cells(manifest, rows, {cell for cell, regime in regimes.items() if regime == "cold"})
     wrong, rough, remarks = [], [], []
@@ -2225,6 +2226,8 @@ def print_mac_engines(records):
     engines = {row["runtime"]: row["engine_version"] for row, _ in records if row["engine_version"]}
     if records:
         print(f"Engines: {mac_program.engines_line(engines, ROOT)}")
+    for words in sorted({build_words(build_summary.record_arm(record)) for _, record in records} - {""}):
+        print(f"LiteRT-LM here is a {words}.")
 
 
 @profile_next.closes

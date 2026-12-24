@@ -24,6 +24,12 @@ import render_leaderboard as board  # noqa: E402
 from cell_gate import degenerate  # noqa: E402
 from render_leaderboard import arm_row  # noqa: E402
 
+
+def setUpModule():
+    unittest.addModuleCleanup(unittest.mock.patch.stopall)
+    unittest.mock.patch.object(board.public_files, "not_public", return_value="").start()       # the made-up records name files that no table has
+
+
 # two replies to long-context-1024-gen256 that got stuck: one numbers its items, and from the eighth on it is one item; the other
 # repeats a paragraph
 STUCK_LIST = """<think>

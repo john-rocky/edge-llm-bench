@@ -1,0 +1,8 @@
+# A runtime that has two public forms which are two programs (MLX: its Swift package and its Python package) is one runtime in every order. The form without a line
+# here is the one that is compared. A line lets the second form count beside it, for one model, because a pair in turns showed it more than 5 % faster over the whole task;
+# from then on the faster of the two numbers is compared, whichever it is (scripts/render_leaderboard.py, read_files). Rows of a second form without a line stay and have no order.
+# arm: the second form, of: the first one, as `runtime` in results/summary/device-runs.csv. release, of_release: what the pair ran. seconds, of_seconds: the whole task,
+# prompt and reply, the mean of the launches. A newer release needs no new line; a pair that shows the other way round takes the line out.
+platform	processor	arm	of	model	release	of_release	sitting	task	seconds	of_seconds
+mac	GPU	mlx-lm	mlx-swift	Qwen3 0.6B	0.32.2	3.33.0	2026-12-24-dashboard-v1-m4max-fair-first-a-mac	native-benchmark-1024x256	0.642	0.768
+mac	GPU	mlx-lm	mlx-swift	Qwen3 1.7B	0.32.2	3.33.0	2026-12-24-dashboard-v1-m4max-fair-first-a-mac	native-benchmark-1024x256	1.106	1.243

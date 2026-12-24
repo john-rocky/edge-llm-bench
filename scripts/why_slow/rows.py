@@ -276,13 +276,19 @@ def _stored(runs, rows):
 def stored(runs):
     """The row's speeds as the tables have them (render_leaderboard.arm_row): the median of the runs that count, cold or warm, never
     both. A row with runs of the other kind only has their median (a Mac row measured once has a first pass and no later one).
-    None where no run counts; left_out says why, {reason: runs}. A record the tables do not hold has its own speed."""
+    None where no run counts; left_out says why, {reason: runs}. A run on another build's CPU library is left out too: this speed is
+    held against another engine's. A record the tables do not hold has its own speed."""
     import render_leaderboard as board
     first = runs[0]
     out = {"date": (first.get("timestamp") or "")[:10], "campaign": first.get("campaign", ""), "source": first["source"]}
     if not first.get("platform"):
         speeds = [float(first[k]) if first.get(k) not in (None, "") else None for k in ("decode_tps", "prefill_tps")]
         return dict(out, decode=speeds[0], prefill=speeds[1], runs=1, regime=None, left_out={})
+    foreign = collections.Counter(why for r in runs for why in board.run_flags.parts_words([board.run_flags.row_flags(r)]))
+    if foreign:
+        runs = [r for r in runs if not board.run_flags.parts_words([board.run_flags.row_flags(r)])]
+        if not runs:
+            return dict(out, decode=None, prefill=None, runs=0, regime=None, left_out=dict(foreign))
     a = board.arm_row(runs)
     known = first["platform"] in board.REGIME or first["task"].startswith(board.PROTOCOL_TASK_PREFIX)
     warm = (board.headline_regime(first["platform"], first["task"], a) if known else "warm" if a["warm_n"] else "cold") == "warm"
@@ -293,7 +299,7 @@ def stored(runs):
         there = [r for r in board.latest_session(runs)[0] if r["cold_run"] == str(not warm) and not board.why_not_counted(r)]
         prompt = [float(r["prefill_tps"]) for r in there if r["prefill_tps"] and board.run_flags.PROMPT_CLOCK_EARLY not in board.run_flags.row_flags(r)]
         prefill = statistics.median(prompt) if prompt else None
-    left = collections.Counter(why for why in map(board.why_not_counted, runs) if why)
+    left = foreign + collections.Counter(why for why in map(board.why_not_counted, runs) if why)
     return dict(out, decode=a["warm"] if warm else a["cold_median"], prefill=prefill, runs=a["warm_n"] if warm else a["cold_n"],
                 regime="warm" if warm else "cold", left_out=dict(left))
 

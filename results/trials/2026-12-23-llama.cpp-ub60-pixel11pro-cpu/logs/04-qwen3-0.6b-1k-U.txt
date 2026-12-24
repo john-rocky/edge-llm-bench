@@ -1,0 +1,87 @@
+$ cd /data/local/tmp/llmbench
+$ LD_LIBRARY_PATH=. taskset 7c ./llama-cli -m /data/local/tmp/llmbench/models/unsloth_Qwen3-0.6B-GGUF_Qwen3-0.6B-Q4_K_M.gguf -t 4 -f /data/local/tmp/llmbench/prompts/long-context-1024-gen256.txt -c 2048 -n 256 --temp 0 --top-p 1 -st -ub 60
+
+TEMP 350
+CEIL 1798014803.821837 2649000 3379000 4109000
+CEIL 1798014804.365054 2649000 3379000 4109000
+CEIL 1798014804.898252 2649000 3379000 4109000
+CEIL 1798014805.435162 2649000 3379000 4109000
+CEIL 1798014805.972619 2649000 3379000 4109000
+CEIL 1798014806.504477 2649000 3379000 4109000
+CEIL 1798014807.033107 2649000 3379000 4109000
+CEIL 1798014807.565824 2649000 3379000 4109000
+CEIL 1798014808.096945 2649000 3379000 4109000
+CEIL 1798014808.626822 2649000 3379000 4109000
+CEIL 1798014809.153224 2649000 3379000 4109000
+CEIL 1798014809.681070 2649000 3379000 4109000
+CEIL 1798014810.234568 2649000 3379000 4109000
+CEIL 1798014810.768294 2649000 3379000 4109000
+CEIL 1798014811.298110 2649000 3379000 4109000
+CEIL 1798014811.825796 2649000 3379000 4109000
+CEIL 1798014812.355508 2649000 3379000 4109000
+CEIL 1798014812.895025 2649000 3379000 4109000
+CEIL 1798014813.423421 2649000 3379000 4109000
+CEIL 1798014813.953260 2649000 3379000 4109000
+CEIL 1798014814.484874 2649000 3379000 4109000
+CEIL 1798014815.013947 2649000 3379000 4109000
+CEIL 1798014815.545167 2649000 3379000 4109000
+CEIL 1798014816.075267 2649000 3379000 4109000
+CEIL 1798014816.606338 2649000 3379000 4109000
+CEIL 1798014817.136361 2649000 3379000 4109000
+CEIL 1798014817.666636 2649000 3379000 4109000
+CEIL 1798014818.197002 2649000 3379000 4109000
+CEIL 1798014818.728697 2649000 3379000 4109000
+CEIL 1798014819.258405 2649000 3379000 4109000
+CEIL 1798014819.789452 2649000 3379000 4109000
+CEIL 1798014820.335969 2649000 3379000 4109000
+CEIL 1798014820.843283 2649000 3379000 4109000
+CEIL 1798014821.353676 2649000 3379000 4109000
+CEIL 1798014821.862349 2649000 3379000 4109000
+EXIT 0
+===OUT===
+
+
+Loading model... |-\|/-\|/-\|/ 
+
+▄▄ ▄▄
+██ ██
+██ ██  ▀▀█▄ ███▄███▄  ▀▀█▄    ▄████ ████▄ ████▄
+██ ██ ▄█▀██ ██ ██ ██ ▄█▀██    ██    ██ ██ ██ ██
+██ ██ ▀█▄██ ██ ██ ██ ▀█▄██ ██ ▀████ ████▀ ████▀
+                                    ██    ██
+                                    ▀▀    ▀▀
+
+build      : b13368-7b923e60a
+model      : /data/local/tmp/llmbench/models/unsloth_Qwen3-0.6B-GGUF_Qwen3-0.6B-Q4_K_M.gguf
+ftype      : Q4_K - Medium
+modalities : text
+
+available commands:
+  /exit or Ctrl+C     stop or exit
+  /regen              regenerate the last response
+  /clear              clear the chat history
+  /read <file>        add a text file
+  /glob <pattern>     add text files using globbing pattern
+
+
+
+> [0] Lorem ipsum dolor sit amet, consectetur adipiscing elit. Phasellus bibendum velit non augue ultricies, a vestibulum ipsum porttitor. Sed at nulla a justo viverra dictum. Vivamus blandit velit at lectus pulvinar pellentesque. Mauris dictum massa ut nisi tristique consequat.
+[1] Lorem ipsum dolor sit amet, consectetur adipiscing elit. Phasellus bibendum velit non augue ultricies, a vestibulum ipsum porttitor. Sed at nulla a justo viverra dictum. Vivamus blandit velit at lectus pulvinar pellent ... (truncated)
+
+[Start thinking]
+
+Okay, the user wants me to list 25 distinct things that a phone's on-device AI can do compared to a cloud model. Each item needs two full sentences of explanation. Let me start by recalling what on-device AI does. On-device AI refers to AI models that run locally on the device, not on the cloud. So, the phone's AI can perform tasks that are not possible with cloud models.
+
+First, I need to think of common tasks. Let's start with location-based services. On-device AI can process location data locally, which cloud models might not have. For example, a phone's camera can use local data to recognize faces or track location without relying on the cloud's processing.
+
+Next, maybe something related to user interaction. On-device AI can handle user input more efficiently. For instance, a phone's voice assistant can learn from user inputs without cloud data. Also, handling real-time data processing, like adjusting settings on the fly.
+
+Then, maybe tasks that involve privacy. On-device AI can process data without exposing sensitive information. For example, a phone's camera can use local data to capture photos without cloud storage.
+
+I should also think about specific applications. Maybe tasks like language translation, image recognition, or predictive tasks. Each of
+
+[ Prompt: 143.7 t/s | Generation: 34.3 t/s ]
+
+
+Exiting...
+

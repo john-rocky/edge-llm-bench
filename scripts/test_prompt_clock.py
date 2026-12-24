@@ -10,6 +10,7 @@ from unittest.mock import patch
 
 ROOT = pathlib.Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "scripts"))
+import bench_common  # noqa: E402
 import build_summary  # noqa: E402
 import prompt_clock  # noqa: E402
 import render_leaderboard as board  # noqa: E402
@@ -68,7 +69,7 @@ class PromptClock(unittest.TestCase):
         for beyond, who in ((200, None), (3, 1)):
             rival = number("linux", "llama.cpp", [1250, 1251, 1252], most=beyond)
             got = board._ahead(board._ends("linux", NATIVE, rival, "prefill_tps", ours)[1], board._ends("linux", NATIVE, ours, "prefill_tps", rival)[2],
-                               "prefill_tps", 2, (3, 5))
+                               "prefill_tps", 2, (3, 5, 0))
             self.assertEqual(bool(got), who == 1, beyond)
         self.assertEqual(prompt_clock.of_runs([[prompt_clock.speed(row("linux", "llama.cpp", 1250, most=200), None)]])["words"], [
             "llama.cpp's request took longer than its own times for the prompt and the reply: its prompt speed is an estimate, between 1,000.0 and 1,250.0 tok/s"])
@@ -138,10 +139,17 @@ class PromptClock(unittest.TestCase):
         # a runtime that gets a state (pass_state) and no clock would silently lose its prompt orders
         for plat, runtimes in {"android": ("litert-lm-cpu", "litert-lm-npu", "llama.cpp", "llama.cpp-npu", "executorch-xnnpack", "onnxruntime-genai-cpu"),
                                "windows": ("litert-lm-gpu-igpu", "llama.cpp-cuda"), "linux": ("litert-lm", "llama.cpp"),
-                               "mac": ("litert-lm", "mlx-swift", "llama.cpp", "core-ai-ane", "executorch-mlx", "onnxruntime-genai-webgpu"),
+                               "mac": ("litert-lm", "mlx-swift", "mlx-lm", "llama.cpp", "core-ai-ane", "executorch-mlx", "onnxruntime-genai-webgpu"),
                                "ios": ("litert-lm-cpu", "mlx-swift", "llama.cpp", "core-ai-ane", "executorch-xnnpack", "onnxruntime-genai-cpu")}.items():
             for runtime in runtimes:
                 self.assertIsNotNone(board.prompt_speed(row(plat, runtime, 900, step=5 if runtime.startswith("litert") else "")).value, (plat, runtime))
+
+    def test_the_python_package_of_mlx_is_read_like_the_swift_one(self):
+        """mlx-lm 0.32.2 stops its prompt clock when the first token comes out of its generator (mlx_lm/generate.py:733-737)."""
+        for arm in ("mlx-lm", "mlx-swift"):
+            for rate, first in ((1200, 0), (300, 1)):
+                self.assertEqual(self.judged("mac", number("mac", arm, [rate] * 3), number("mac", "llama.cpp", [900] * 3))[0], first, (arm, rate))
+            self.assertEqual(prompt_clock.speed(row("ios", arm, 900), None).value, None if arm == "mlx-lm" else 900)      # it runs on a Mac alone
 
     # where the step comes from
     def test_the_step_of_the_same_pass_comes_first(self):
@@ -237,7 +245,7 @@ class PromptClock(unittest.TestCase):
         # a first pass that might be up to 2.17 times as fast after a full one: by the clock that was counted with, the engine's
         ours = number("android", "litert-lm-gpu", [1000] * 3, step=250, cold=True)
         best = board._ends("android", NATIVE, ours, "prefill_tps", number("android", "executorch-vulkan", [1700] * 3))[2][0]
-        self.assertAlmostEqual(best, 1000 * board.FIRST_TO_FULL["android", "GPU"]["prefill_tps"][1])
+        self.assertAlmostEqual(best, 1000 * max(r["most"] for r in board._warm_up_lines(board.WARM_UP_TSV) if (r["platform"], r["metric"]) == ("android", "prefill_tps")))
         self.assertEqual(round(ours[1]["prefill_ordered"]), 800)
 
     def test_the_summary_keeps_the_bound_of_a_pass_on_one_engine(self):
@@ -245,6 +253,217 @@ class PromptClock(unittest.TestCase):
             record = {"runtime": "litert-lm", "device": {"systemName": "macOS"}, "conditions": {"instrument": f"litert-lm {how} via yardstick", "run": 2},
                       "metrics": {"promptTokenCount": 1024, "promptTokensPerSecond": 2000.0, "firstStepAtMostMS": 12.5}}
             self.assertEqual(build_summary.first_step_of("unused.json", record), (None, None, 12.5), how)
+
+
+class FirstToken(unittest.TestCase):
+    """The time to the first output token: a clock's, or an estimate that says so (prompt_clock.shown_first_token)."""
+
+    def summary(self, *rows):
+        """The rows as build_summary writes them and a reader gets them back."""
+        return [build_summary.as_csv_row(r) for r in build_summary.with_first_tokens(list(rows))]
+
+    def run_of(self, plat, runtime, engine_sum, cold=True, **extra):
+        # 1,000 tokens in 500 ms, a mean reply step of 10 ms
+        return row(plat, runtime, 2000, cold=cold, ttft_ms=str(engine_sum), **extra)
+
+    def test_the_step_of_the_pass_takes_the_place_of_the_mean_one(self):
+        got, = self.summary(self.run_of("android", "litert-lm-gpu", 510, step=280))
+        self.assertEqual([got[k] for k in ("ttft_ms", "ttft_how", "ttft_least_ms", "ttft_most_ms", "ttft_engine_ms")], ["780.0", "timed", "", "", "510"])
+        # the step after a warm-up says nothing about a first pass
+        got, = self.summary(self.run_of("android", "litert-lm-gpu", 510, first_step_warm_ms="12"))
+        self.assertEqual((got["ttft_ms"], got["ttft_how"]), ("510", "estimate"))
+
+    def test_a_number_nobody_timed_is_an_estimate_with_its_ends(self):
+        old = self.run_of("android", "litert-lm-gpu", 510, engine_version="v0.19.0")
+        got, _ = self.summary(old, self.run_of("android", "litert-lm-gpu", 510, step=280, engine_version="v0.21.0"))
+        self.assertEqual([got[k] for k in ("ttft_ms", "ttft_how", "ttft_least_ms", "ttft_most_ms")], ["510", "estimate", "500.0", "780.0"])
+        a = board.arm_row([got])
+        self.assertEqual((a["ttft"], a["ttft_estimate"]), (510, "estimate, 500 to 780 ms"))
+        # no first step on record for the device and model: how late it may be is not known
+        got, = self.summary(old)
+        self.assertEqual((got["ttft_least_ms"], got["ttft_most_ms"]), ("500.0", ""))
+        self.assertEqual(board.arm_row([got])["ttft_estimate"], "estimate, 500 ms or more")
+        # one of three runs without an upper end
+        self.assertEqual(prompt_clock.estimate_words([dict(got, ttft_most_ms="780")] * 2 + [got]), "estimate, 500 ms or more")
+        # one engine for all passes, on the Mac: the pass has a bound of its own
+        got, = self.summary(self.run_of("mac", "litert-lm", 510, cold=False, most=45, harness_stamp="yardstick" + prompt_clock.ONE_ENGINE))
+        self.assertEqual([got[k] for k in ("ttft_ms", "ttft_how", "ttft_least_ms", "ttft_most_ms")], ["510", "estimate", "500.0", "545.0"])
+
+    def test_every_engine_counts_from_the_question(self):
+        keys = ("ttft_ms", "ttft_how", "ttft_least_ms", "ttft_most_ms", "ttft_engine_ms")
+        gemma = {"model_id": "org/gemma-4-E2B-it-ET1.5.1"}
+        for runtime, first, extra, want in (
+                ("onnxruntime-genai-cpu", 86.2, {"ttft_before_ms": "236.6"}, ["322.8", "timed", "", "", "86.2"]),
+                ("executorch-xnnpack", 86.2, {"ttft_before_ms": "4.0", **gemma}, ["90.2", "timed", "", "", "86.2"]),
+                ("executorch-xnnpack", 86.2, {"ttft_before_ms": "0.0", **gemma}, ["86.2", "timed", "", "", "86.2"]),
+                ("litert-lm-gpu", 510, {"ttft_before_ms": "6.0", "step": 280}, ["786.0", "timed", "", "", "510"]),
+                # the clock started late, and nothing says by how much
+                ("onnxruntime-genai-cpu", 86.2, {}, ["86.2", "estimate", "86.2", "", "86.2"]),
+                ("executorch-xnnpack", 86.2, gemma, ["86.2", "estimate", "86.2", "", "86.2"]),
+                # its clock starts at the question
+                ("executorch-xnnpack", 86.2, {}, ["86.2", "timed", "", "", ""])):
+            got, = self.summary(self.run_of("android", runtime, first, task=SHORT, **extra))
+            self.assertEqual([got[k] for k in keys], want, (runtime, extra))
+            self.assertEqual(prompt_clock.engine_sum(got), first if want[4] else None)
+            # two versions of one engine are compared by its own number; a summary from before holds that in ttft_ms
+            self.assertEqual(prompt_clock.by_the_engine(got)["ttft_ms"], str(first))
+            before = {k: v for k, v in got.items() if k not in keys[1:] + ("ttft_before_ms",)}
+            self.assertEqual(prompt_clock.engine_sum(dict(before, ttft_ms=str(first))), first if want[4] else None, (runtime, extra))
+        # an estimate of LiteRT-LM keeps its number, and its upper end holds the conversation too
+        old = self.run_of("android", "litert-lm-gpu", 510, engine_version="v0.19.0", ttft_before_ms="6.0")
+        got, _ = self.summary(old, self.run_of("android", "litert-lm-gpu", 510, step=280))
+        self.assertEqual([got[k] for k in keys[:4]], ["510", "estimate", "500.0", "786.0"])
+
+    def test_the_row_says_what_of_the_time_an_app_can_do_earlier(self):
+        def number_of(runtime, **extra):
+            return board.arm_row(self.summary(*(self.run_of("android", runtime, 86.2, task=SHORT, minute=i, **extra) for i in range(3))))
+        ours, theirs = number_of("onnxruntime-genai-cpu", ttft_before_ms="236.6"), number_of("executorch-xnnpack")
+        words = ("first answer in a new process; an app can make ONNX Runtime's generator before the question arrives, then it is 86 ms; without the "
+                 "time to cut the question into tokens")
+        self.assertEqual((round(ours["ttft"], 1), ours["ttft_about"], ours["ttft_estimate"], theirs["ttft_about"]), (322.8, words, "", "first answer in a new process"))
+        # a number whose start is not on record can be in no order, and the reason names no other engine
+        reasons = lambda a: board.not_ranked("android", SHORT, ("onnxruntime-genai-cpu", a), ("executorch-xnnpack", theirs), "ttft_ms")
+        open_start = number_of("onnxruntime-genai-cpu")
+        self.assertEqual((open_start["ttft_estimate"], open_start["ttft_words"]), ("estimate, 86 ms or more", [prompt_clock.NO_START]))
+        self.assertEqual([len([w for w in reasons(a) if prompt_clock.NO_START in w]) for a in (ours, open_start)], [0, 1])
+
+    def test_the_middle_pass_keeps_the_middle_of_what_lies_before(self):
+        rows = self.summary(*(self.run_of("android", "onnxruntime-genai-cpu", first, task=SHORT, ttft_before_ms=made) for first, made in ((80, "240"), (90, "200"), (86, "230"))))
+        middle = bench_common._middle_row(rows, None)
+        self.assertEqual([float(middle[k]) for k in ("ttft_ms", "ttft_engine_ms", "ttft_before_ms")], [316, 86, 230])
+
+    def test_a_clock_stays_as_it_is(self):
+        for plat, runtime, task in (("mac", "litert-lm", LONG), ("ios", "litert-lm", SHORT), ("mac", "mlx-swift", LONG), ("mac", "mlx-swift", NATIVE),
+                                    ("android", "executorch-xnnpack", LONG), ("android", "litert-lm-gpu", "endurance-chat-30m")):
+            got, = self.summary(self.run_of(plat, runtime, 560, task=task, most=60 if runtime == "litert-lm" else ""))
+            self.assertEqual([got[k] for k in ("ttft_ms", "ttft_how", "ttft_least_ms", "ttft_most_ms", "ttft_engine_ms")], ["560", "timed", "", "", ""], (plat, runtime, task))
+            self.assertEqual(board.arm_row([got])["ttft_estimate"], "")
+        # no number on record: none is made
+        got, = self.summary(self.run_of("android", "litert-lm-gpu", "", step=280))
+        self.assertEqual((got["ttft_ms"], got["ttft_how"]), ("", ""))
+
+    def test_a_row_says_what_its_first_token_is(self):
+        def number_of(runtime, **extra):
+            return board.arm_row(self.summary(*[self.run_of("android", runtime, 510, task=LONG, minute=i, **extra) for i in range(3)]))
+        first, copy = "first answer in a new process", "up to 80 ms of it copy the model's state for a later message"
+        ours = number_of("litert-lm-cpu", step=280, first_step_in_reply_ms="275")
+        self.assertEqual((ours["ttft_about"], ours["ttft_estimate"], board.ttft_note(ours)), (first, "", f" ({first})"))
+        for model in ("LFM3-1.7B-LiteRT", "Qwen3.5-0.8B-LiteRT"):
+            got = number_of("litert-lm-gpu", step=280, first_step_in_reply_ms="200", model_id="litert-community/" + model)
+            self.assertEqual((got["ttft"], got["ttft_about"]), (780, f"{first}; {copy}"))      # it stays in the time
+        # the words hold for every runtime, and a number after a warm-up has none
+        self.assertEqual(number_of("executorch-xnnpack")["ttft_about"], first)
+        warmed = number_of("executorch-xnnpack", pass_state=board.FULL_PASS)
+        self.assertEqual(warmed["ttft_about"], "")
+        self.assertIsNone(board.order("android", LONG, ("litert-lm-cpu", ours), ("executorch-xnnpack", warmed), "ttft_ms"))
+        self.assertTrue([w for w in board.not_ranked("android", LONG, ("litert-lm-cpu", ours), ("executorch-xnnpack", warmed), "ttft_ms") if "first pass / after a full pass" in w])
+
+    def test_two_versions_are_compared_by_the_engines_own_sum(self):
+        old, new = self.summary(self.run_of("android", "litert-lm-gpu", 510, engine_version="v0.20.2"), self.run_of("android", "litert-lm-gpu", 505, step=280))
+        self.assertEqual([prompt_clock.by_the_engine(r)["ttft_ms"] for r in (old, new)], ["510", "505"])
+        # a summary from before the columns holds the engine's sum in ttft_ms, for LiteRT-LM alone
+        bare = self.run_of("android", "litert-lm-gpu", 510)
+        self.assertEqual([prompt_clock.engine_sum(r) for r in (old, new, {k: v for k, v in bare.items() if k != "ttft_how"}, dict(bare, ttft_how=""))],
+                         [510, 505, 510, 510])
+        self.assertIsNone(prompt_clock.engine_sum({k: v for k, v in self.run_of("mac", "mlx-swift", 560).items() if k != "ttft_how"}))
+        clocked = self.run_of("mac", "mlx-swift", 560)
+        self.assertEqual(prompt_clock.by_the_engine(clocked), clocked)
+
+    def test_a_row_that_has_the_columns_is_not_read_twice(self):
+        once = self.summary(self.run_of("android", "litert-lm-gpu", 510, step=280))
+        self.assertEqual(self.summary(*once), once)
+
+
+class ReplySpeed(unittest.TestCase):
+    """The steps after the first output token over the time of those steps, for every runtime (prompt_clock.reply_speed)."""
+
+    def columns(self, *rows):
+        got = [build_summary.as_csv_row(r) for r in build_summary.with_first_tokens(list(rows))][0]
+        return [round(float(got[k]), 2) if got[k] else got[k] for k in ("reply_least_tps", "reply_tps", "reply_most_tps")]
+
+    def test_the_first_step_is_taken_out_of_the_reply(self):
+        # 101 tokens in 2 s, the first of them after 500 ms: 100 steps in 1.5 s
+        ours = dict(reply=50.5, gen_tokens="101", cold=True)
+        self.assertEqual(self.columns(row("android", "litert-lm-gpu", 2000, step=500, first_step_in_reply_ms="500", **ours)), ["", 66.67, ""])
+        # 400 ms of the step are sure to lie in the clock, the rest may not
+        self.assertEqual(self.columns(row("android", "litert-lm-gpu", 2000, step=500, first_step_in_reply_ms="400", **ours)), [62.5, 62.5, 66.67])
+        # 5 ms are no step where the others take 20: the work after the reply hides it
+        self.assertEqual(self.columns(row("android", "litert-lm-gpu", 2000, step=500, first_step_in_reply_ms="5", **ours)), [50.5, 50.5, 66.67])
+        # the Mac: our program's clock from the first text to the last, and its two ends where a token inside it gave no text
+        self.assertEqual(self.columns(row("mac", "litert-lm", 2000, reply_tps="51.2", **ours)), ["", 51.2, ""])
+        self.assertEqual(self.columns(row("mac", "litert-lm", 2000, reply_tps="51.2", reply_least_tps="51", reply_most_tps="52", **ours)), [51, 51.2, 52])
+        # nothing is sure: the engine's rate, and how far it may rise
+        self.assertEqual(self.columns(row("android", "litert-lm-gpu", 2000, step=500, first_step_in_reply_ms="0", **ours)), [50.5, 50.5, 66.67])
+        # nobody timed the step
+        old = row("android", "litert-lm-gpu", 2000, engine_version="v0.19.0", **ours)
+        self.assertEqual(self.columns(old), [50, 50.5, ""])
+        self.assertEqual(self.columns(old, row("android", "litert-lm-gpu", 2000, step=500, **ours)), [50, 50.5, 66.67])
+
+    def test_other_runtimes_keep_their_steps(self):
+        self.assertEqual(self.columns(row("android", "llama.cpp", 2000, reply=50, gen_tokens="101")), ["", 50, ""])
+        self.assertEqual(self.columns(row("mac", "mlx-swift", 2000, reply=50, gen_tokens="101", reply_tps="49.5")), ["", 49.5, ""])
+
+    def test_the_prompt_speed_takes_the_step_alone(self):
+        # 1,000 tokens in 500 ms and a step of 100 ms; 800 ms between the two clocks go to the first token, not to the prompt speed
+        r = row("android", "litert-lm-gpu", 2000, step=900, first_step_in_reply_ms="100", cold=True, ttft_ms="510")
+        self.assertAlmostEqual(prompt_clock.speed(r, None).value, 1000 / 0.6, 1)
+        self.assertEqual(prompt_clock.shown_first_token(r, None).value, 1400)
+
+    def test_a_step_the_log_cannot_part_is_an_average_one_and_an_estimate(self):
+        # 1,000 tokens in 500 ms, an average reply step of 10 ms, a first step of 127 ms of which the log leaves 4 (or nothing) in the reply's clock
+        def run(left, **extra):
+            return row("android", "litert-lm-gpu", 2000, step=127, first_step_in_reply_ms=left, ttft_ms="510", **extra)
+        for left, most in (("4", 1000 / 0.504), ("0", 2000), ("0.0", 2000)):
+            got = prompt_clock.speed(run(left), None)
+            self.assertEqual([round(v, 3) for v in got[:3]], [round(v, 3) for v in (1000 / 0.627, 1000 / 0.51, most)], left)
+        a = number("android", "litert-lm-gpu", [2000] * 3, step=127, first_step_in_reply_ms="0")[1]
+        self.assertEqual((round(a["prefill_ordered"]), a["prompt_words"]), (1961, [
+            "LiteRT-LM's log does not say how long its first reply step alone took: its prompt speed is an estimate, between 1,594.9 and 2,000.0 tok/s"]))
+        # one such launch beside two others: the middle one is the same wherever its step lies, and it was timed
+        rows = [row("android", "litert-lm-gpu", 2000, step=127, minute=i, first_step_in_reply_ms=left, ttft_ms="510") for i, left in enumerate(("0", "20", "20"))]
+        self.assertEqual((round(board.arm_row(rows)["prefill_ordered"], 1), board.arm_row(rows).get("prompt_words") or []), (1923.1, []))
+        # half a step is one, and a log that says nothing of the part gives the whole
+        self.assertEqual([prompt_clock.speed(run(left), None)[:3] for left in ("5", "")], [(1000 / 0.505,) * 3, (1000 / 0.627,) * 3])
+        # the time to the first token was timed all the same
+        self.assertEqual(prompt_clock.shown_first_token(run("0"), None), (627, 627, 627))
+        # it is no measured step for a run without one
+        steps = prompt_clock.FirstSteps([run("0", minute=1), run("8", minute=2)], board.pass_state, board.logical_model)
+        self.assertAlmostEqual(prompt_clock.speed(row("android", "litert-lm-gpu", 2000), lambda: steps).value, 1000 / 0.508)
+
+    def test_a_reply_that_ended_by_its_stop_token_is_right_already(self):
+        d = {"runtime": "llama.cpp", "task": LONG, "device": {"systemName": "macOS"}, "conditions": {},
+             "metrics": {"decodeTokensPerSecond": 50, "generatedTokenCount": 84, "decodeTokensPerSecondWallClock": 50, "stopReason": "stop"}}
+        self.assertFalse(build_summary.reply_counts_first_token(d))
+        self.assertFalse(build_summary.reply_counts_first_token(dict(d, runtime="mlx-swift")))
+        self.assertTrue(build_summary.reply_counts_first_token(dict(d, runtime="core-ai")))       # it hands the stop token out and counts it
+        d["metrics"]["stopReason"] = "length"
+        self.assertTrue(build_summary.reply_counts_first_token(d))
+
+    def test_our_own_clock_reads_litert_lms_reply(self):
+        def ours(tokens, texts, rate, wall, **more):
+            return build_summary.reply_by_our_clock({"runtime": "litert-lm", "task": LONG, "device": {"systemName": "macOS"}, "conditions": {}, "metrics": {
+                "decodeTokensPerSecond": rate, "generatedTokenCount": tokens, "decodeTokensPerSecondWallClock": wall, "streamedChunkCount": texts}, **more})
+        self.assertEqual(ours(128, 128, 154.25, 155.9), (155.9,) * 3)
+        self.assertEqual(ours(256, 254, 223.49, 224.46), (224.46,) * 3)             # the think tag came before the first text
+        least, value, most = ours(128, 123, 26.0, 25.18)                            # here it did not
+        self.assertEqual((least, value), (25.18, 26.0))
+        self.assertAlmostEqual(most, 25.18 * 127 / 122)
+        self.assertIsNone(ours(128, 128, 154.25, 155.9, runtime="llama.cpp"))
+
+    def test_who_counts_the_first_token(self):
+        def record(system, runtime, task=LONG, wall=50.0, rate=50.5, pieces=101, **conditions):
+            return {"runtime": runtime, "task": task, "device": {"systemName": system}, "conditions": conditions,
+                    "metrics": {"decodeTokensPerSecond": rate, "generatedTokenCount": 101, "decodeTokensPerSecondWallClock": wall, "streamedChunkCount": pieces}}
+        for want, case in ((True, record("macOS", "mlx-swift")), (True, record("iOS", "llama.cpp")), (True, record("macOS", "core-ai-ane")),
+                           (True, record("macOS", "mlx-swift", NATIVE, wall=None)), (False, record("macOS", "llama.cpp", NATIVE, wall=None)),
+                           (False, record("macOS", "core-ai", NATIVE, wall=None)), (False, record("iOS", "onnxruntime-genai-cpu")),
+                           (False, record("iOS", "executorch-xnnpack")),
+                           (True, record("iOS", "litert-lm")),                                          # timed by the program: 101 texts in 100 gaps
+                           (False, record("macOS", "litert-lm", rate=50.1)), (False, record("macOS", "litert-lm", pieces=99)),     # the engine's own turn
+                           (True, record("Android", "executorch-xnnpack", wall=None, executorchRunner="gemma4_e2e_runner")),
+                           (False, record("Android", "executorch-xnnpack", wall=None, executorchRunner="llama_main")),
+                           (False, record("Android", "llama.cpp", wall=None)), (False, record("Android", "litert-lm-gpu", wall=None))):
+            self.assertEqual(build_summary.reply_counts_first_token(case), want, (case["runtime"], case["task"], case["device"]))
 
 
 if __name__ == "__main__":

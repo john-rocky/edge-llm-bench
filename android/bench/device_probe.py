@@ -80,6 +80,8 @@ def device_info(serial=None):
         "systemName": "Android",
         "systemVersion": getprop("ro.build.version.release", serial),
         "securityPatch": getprop("ro.build.version.security_patch", serial),
+        # as in the build's fingerprint, "BP1A.250405.007.B1/13240308": an update can keep the patch
+        "systemBuild": "/".join(filter(None, (getprop(f"ro.build.{key}", serial) for key in ("id", "version.incremental")))),
         "soc": getprop("ro.soc.model", serial),                          # "Tensor G3"
         "product": getprop("ro.product.device", serial),                 # "akita"
     }

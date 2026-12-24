@@ -1,0 +1,276 @@
+#!/usr/bin/env python3
+"""Every pair of numbers that render_leaderboard.order looks at, and what it says of the pair: one JSON object per line.
+
+  python3 scripts/pair_orders.py [--summary CSV] [--questions JSON]                        the rows of the summary, each file with its one sitting
+  python3 scripts/pair_orders.py --cells cells.json [--summary CSV] [--questions JSON]     the numbers of a page, each from the runs it names
+  python3 scripts/pair_orders.py --notes [--cells cells.json] [--summary CSV]              in place of the pairs the rows that need a word: the same keys, and
+                                                                                      `notes`, the sentences beside the row (render_leaderboard.row_notes),
+                                                                                      and `beside`, those that belong right below one number: {metric: [sentence]}
+
+A page that says which runtime is faster can hold itself against these lines: an order that is not here, or that points the
+other way, is not one of this repository's. The keys are those of the page's cells:
+
+  device, platform, backend, unit, model, task, metric    what the two numbers have in common (unit: "integrated GPU" or "")
+  rows     the two: runtime, arm, model_id, artifact_file, context_tokens (what was asked for), context_note (words, where the file runs
+           with another length or its length is not on record), engine, campaign, and value, the number the order is read
+           from (a prompt speed is that of the prompt up to the first token, so it can differ from the one a table shows)
+           form: which of its two public forms a runtime ran ("MLX Python mlx-lm 0.32.2"), "" where it has one
+  leads    0 or 1, the better one of `rows`; null = no order
+  times    how many times better its value is; null = no order
+  counts   true for one order of each comparison (device, place, model, task, metric, the two runtimes and the size of their files, 4 or 8 bits), false for every other line. A runtime can stand in a
+           comparison with several files, and each pair of files has its answer; whoever counts or lists orders takes the lines with true alone. The
+           strongest one counts: files of the same bits before files of one size. Files of two sizes count only where no two files of one size were measured,
+           for "too close" and "not known" are answers too (counted)
+  depends_on_file   true where the orders of a comparison that could count name both runtimes: with one file this one is ahead, with another that one, and none counts
+  kind     "same bits": the runtime is faster. "with each runtime's own file": its number is the better one, no more than that
+  same     "within 5 %" (one set of runs) or "within 10 %" (two): the two meet every condition of an order and lie that near each other, so they
+           are about the same, which is a result.
+           "" = they have an order, or nobody can say yet (why)
+  set      "" = the order is that of the two values. Else the older set of runs (its folder) that it was read from, the newest one where both ran with these
+           files and releases, and then `times` is of the two numbers in it (render_leaderboard.read_from)
+  shift    null, or where the two were not measured alike and the lead is larger than what that has made here: the largest such change of one row, in times
+           (render_leaderboard.beyond_conditions); `notes` says what was not alike
+  doubt    how many times nearer the two may truly lie than they are shown, by everything that has a size (render_leaderboard.doubt); 1.05 = nothing
+           but the line of an order itself. null = something has no size (why)
+  step     how a page may show the two, in one word (render_leaderboard.by_numbers): "order" = the runtime is faster; "own files" = the order stands and says the
+           bits of both files; "level" = about the same; "by the numbers" = no order, but one number is higher by more than the line of such a pair, the two were
+           not measured under the same conditions, and nothing known could turn it; "open" = something known could turn it, or they lie too near each other.
+           A number that was not measured is in no pair
+  ahead_by_numbers   0 or 1 with "by the numbers", else null
+  one_sitting   true: no order, and one more set of runs with both sides would decide it
+  notes    what an order rests on, in sentences for a reader (render_leaderboard.order_notes): the bits of two unlike files, the context length at which both are compared, and
+           what may have held the slower side back or helped the faster one and is smaller than the lead
+  why      the reasons, in words a reader can see: against any order, or against calling the runtime faster
+
+Two numbers make a pair when device, place (CPU, GPU, NPU), model and task are the same and the arms are not. Two files of one
+runtime stand side by side in the tables too: the last line on stderr counts them apart, and --one-runtime writes them out in place
+of the others. A number without a value is in no pair. With --cells, a cell whose number has no runs in the summary is named on stderr, and so is one whose
+reply speed is not the one read here; the exit code is then 1, for the lines do not cover the page. --questions: the open
+questions of the page (render_leaderboard.read_questions); with --cells, the ones that each cell names (not_judged). It writes
+no file and changes no number.
+"""
+import argparse
+import collections
+import csv
+import itertools
+import json
+import os
+import sys
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, os.path.join(ROOT, "scripts"))
+import render_leaderboard as board  # noqa: E402
+from bench_common import logical_model  # noqa: E402
+from render_dashboard import same_file  # noqa: E402
+
+SUMMARY = os.path.join(board.SUMMARY, "device-runs.csv")
+INTEGRATED = "integrated "
+
+
+def model_names():
+    """-> the model's name by a row's model_id: that of models/tracked-models.json, for a file that is not in the list (Core AI's, an
+    export of our own) as well. "Qwen 3 0.6B" and "Qwen3-0.6B" are one model. One repository can hold files of several models
+    (mlboydaisuke/edge-llm-bench-files): there the file says which one, by the list, else by its own name or its folder's."""
+    with open(os.path.join(ROOT, "models", "tracked-models.json"), encoding="utf-8") as fh:
+        files = [(f["repo"].lower(), f["file"].lower(), m.get("name") or str(m["id"])) for m in json.load(fh)["models"] for f in m["files"]]
+    of_repo = collections.defaultdict(set)
+    for repo, _, name in files:
+        of_repo[repo].add(name)
+    listed = {repo: name for repo, _, name in files if len(of_repo[repo]) == 1} | {f"{repo}/{file}": name for repo, file, name in files}
+    known = {board._one_model(name): name for *_, name in files}
+
+    def name_of(model_id):
+        repo, whole = "/".join(model_id.split("/")[:2]).lower(), logical_model(model_id).split(" (")[0]
+        if whole == model_id and len(of_repo[repo]) > 1 and model_id.count("/") > 2:
+            whole = model_id.split("/")[2]
+        name = listed.get(model_id.lower()) or listed.get(repo) or whole
+        return known.get(board._one_model(name), name)
+    return name_of
+
+
+def of_summary(rows):
+    """[(what a page calls the row, its runs)], one for each device, task, arm and model file, from its one sitting (render_leaderboard.one_sitting), and
+    one for each context length where that sitting ran several."""
+    name_of, found = model_names(), collections.defaultdict(list)
+    for r in rows:
+        found[tuple(r[k] for k in ("platform", "device", "task", "runtime", "model_id", "model_file"))].append(r)
+    return [({"platform": plat, "device": device, "task": task, "arm": arm, "model_id": model_id, "artifact_file": os.path.basename(file),
+              "context_tokens": context, "model": name_of(model_id)}, runs)
+            for (plat, device, task, arm, model_id, file), every in found.items()
+            for context, runs in board.one_sitting(every, board.on_lab_phone(every[0])).items()]
+
+
+def of_page(cells, rows):
+    """The same for the cells of a page that name their runs (raw_path), each with those runs alone. A lab phone's runs can stand
+    in the page's row of the phone it stands in for (stand_in)."""
+    named = collections.defaultdict(list)
+    for r in rows:
+        named[r["campaign"], r["runtime"], r["model_id"], r["task"]].append(r)
+    for c in cells:
+        if c.get("raw_path"):
+            context, engines = board.fnum(c["context_tokens"]), c["engine"].split(" / ")
+            yield c, [r for r in named[c["raw_path"], c["arm"], c["model_id"], c["task"]]
+                      if (r["device"] == c["device"] or c.get("stand_in")) and same_file(c["platform"], c["model_id"], c["artifact_file"], r["model_file"])
+                      and context in (None, board.fnum(r["context_tokens"])) and (r["engine_version"] in engines or not r["engine_version"])]
+
+
+def with_sets(numbers, rows, cells=()):
+    """numbers: [(cell, arm_row result, its runs)] -> [(cell, arm_row result)], each with the other sets of runs of its row (render_leaderboard.other_sets). cells: those of
+    a page; then only sets that it may show: a folder with "dashboard" in its name, or one that a cell names."""
+    shown, runs, key = {c["raw_path"] for c in cells if c.get("raw_path")}, collections.defaultdict(list), ("device", "task", "runtime", "model_id")
+    for r in rows:
+        if not cells or "dashboard" in r["campaign"] or r["campaign"] in shown:
+            runs[tuple(r[k] for k in key)].append(r)
+    return [(c, {**a, "set_rows": {}, "other_sets": board.other_sets(its, runs[tuple(its[0][k] for k in key)], board.on_lab_phone(its[0]))}) for c, a, its in numbers]
+
+
+def named(question, cell, metric):
+    """Does a cell of a page name this open question beside a number (metric None: beside any of its numbers)?"""
+    asked = cell["not_judged"]
+    return question["name"] in (asked.get(metric, []) if metric else itertools.chain(*asked.values())) and (not metric or metric in question["times"])
+
+
+def files_read(numbers):
+    """numbers: [(cell, arm_row result)] -> the same, where a file that an order of files with other bits does not read has the words that say it
+    (render_leaderboard.read_files, own-file-rule)."""
+    groups, failed, out = collections.defaultdict(dict), collections.defaultdict(set), list(numbers)
+    for n, (c, a) in enumerate(numbers):
+        groups[c["platform"], c["device"], c["model"], c["task"]][n] = c["arm"], a
+        if a["text_fail_n"]:
+            failed[c["platform"], c["device"]].add((c["arm"], board.file_of(a)))
+    for (plat, device, _, task), line in groups.items():
+        for n, (_, a) in board.read_files(plat, task, line, failed[plat, device]).items():
+            out[n] = numbers[n][0], a
+    return out
+
+
+def counted(lines):
+    """lines: [(line, its strength, the size of its files (_size))] of one device, place, model and task -> each line with `counts`. Files of 4 bits and files of 8 bits
+    are two comparisons. In each, of the orders between two runtimes in one number, the one with the lowest strength counts, and of equals the one with the smaller
+    lead. Two files of two sizes count, once, only where files of one size were not measured, whatever came out there. Where the orders that could count name both
+    runtimes, the answer depends on the file: none counts, and each of them says so (`depends_on_file`). An order between two files, two forms or two settings of
+    one runtime counts for none."""
+    best, one_size = collections.defaultdict(list), set()
+    for line, strength, size in lines:
+        line["counts"] = line["depends_on_file"] = False
+        names = frozenset(board.runtime_name(row["arm"]) for row in line["rows"])
+        if len(names) == 2:
+            if size is not None:
+                one_size.add((line["metric"], names))
+            if line["leads"] is not None:
+                best[line["metric"], names, size].append((strength, line["times"], line))
+    for (metric, names, size), found in best.items():
+        if size is None and (metric, names) in one_size:
+            continue
+        if len({board.runtime_name(line["rows"][line["leads"]]["arm"]) for *_, line in found}) > 1:
+            for *_, line in found:
+                line["depends_on_file"] = True
+        else:
+            min(found, key=lambda x: x[:2])[-1]["counts"] = True
+    return [line for line, *_ in lines]
+
+
+def _size(two):
+    """The size of the two files of a pair, 4 or 8 bits (render_leaderboard.size_class); where one of them is not known, that of the other. "" = neither is, None = two
+    sizes. two: [(cell, arm_row result)]"""
+    sizes = {board.size_class(a) for _, a in two} - {None}
+    return None if len(sizes) > 1 else sizes.pop() if sizes else ""
+
+
+def _strength(kind, two):
+    """What an order between two files rests on, the strongest first: the same bits before others; and among those the two files that the comparison reads
+    (render_leaderboard.read_files) before any other."""
+    return kind != board.SAME_BITS, any(a.get("other_file") for _, a in two)
+
+
+def pairs(numbers, one_runtime=False):
+    """numbers: [(cell, arm_row result)] -> the lines. one_runtime: those of two files of one runtime, in place of two runtimes."""
+    groups = collections.defaultdict(list)
+    for c, a in files_read(numbers):
+        groups[c["platform"], c["device"], board.place(c["platform"], c["arm"]), c["model"], c["task"]].append((c, a))
+    for (plat, device, place, model, task), line in sorted(groups.items()):
+        line.sort(key=lambda n: [str(n[0][k]) for k in ("arm", "model_id", "artifact_file", "context_tokens")])
+        found = []
+        for two in itertools.combinations(line, 2):
+            sides = [(c["arm"], a) for c, a in two]
+            for metric in board.SPEEDS if (sides[0][0] == sides[1][0]) == one_runtime else ():
+                values = [board.ordered_number(plat, task, one, metric) for one in sides]
+                if None in values:
+                    continue
+                leads, kind = board.order(plat, task, *sides, metric) or (None, "")
+                *read, older = board.read_from(plat, task, *sides, metric)
+                far = board.beyond_conditions(plat, task, *read, metric)
+                its = [board.ordered_number(plat, task, one, metric) for one in read]
+                times, same = None if leads is None else round(max(its) / min(its), 3), board.about_the_same(plat, task, *sides, metric)
+                step, ahead, sitting = board.by_numbers(plat, task, *sides, metric)
+                why = [w for w in (board.not_ranked if kind else board.why_none)(plat, task, *sides, metric) if not far or w != far[2]]       # that one stands in the notes
+                found.append(({"device": device, "platform": plat, "backend": place.removeprefix(INTEGRATED), "unit": place if place.startswith(INTEGRATED) else "",
+                       "model": model, "task": task, "metric": metric,
+                       "rows": [{"runtime": c.get("runtime") or next((n for start, n in board.ENGINES.items() if arm.startswith(start)), arm), "arm": arm,
+                                 **{k: c[k] for k in ("model_id", "artifact_file", "context_tokens")}, "context_note": board.context_note(plat, (arm, a)), "engine": a["engine"], "form": board.form_name(arm, a),
+                                 "campaign": os.path.basename(a["campaign"]), "value": value} for (c, a), (arm, _), value in zip(two, sides, values)],
+                       "leads": leads, "times": times, "counts": False, "depends_on_file": False, "kind": kind, "same": same, "set": os.path.basename(older), "shift": far and far[3], "doubt": board.doubt(plat, task, *sides, metric),
+                       "step": step, "ahead_by_numbers": ahead if step == "by the numbers" else None, "one_sitting": sitting, "notes": board.order_notes(plat, task, *sides, metric),
+                       "why": why}, _strength(kind, two), _size(two)))
+        yield from counted(found)
+
+
+
+def notes(numbers):
+    """numbers as in pairs() -> a line for each row that needs a word beside it."""
+    groups = collections.defaultdict(list)
+    for c, a in files_read(numbers):
+        groups[c["platform"], c["device"], c["model"], c["task"]].append((c, a))
+    for (plat, device, model, task), line in sorted(groups.items()):
+        for c, a in sorted(line, key=lambda n: [str(n[0][k]) for k in ("arm", "model_id", "artifact_file", "context_tokens")]):
+            if said := board.row_notes(plat, task, (c["arm"], a), [(x["arm"], b) for x, b in line]):
+                yield {"device": device, "platform": plat, "model": model, "task": task,
+                       **{k: c[k] for k in ("arm", "model_id", "artifact_file", "context_tokens")}, "campaign": os.path.basename(a["campaign"]), "notes": said,
+                       "beside": board.notes_beside(plat, task, (c["arm"], a))}
+
+
+def main(argv=None):
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument("--summary", default=SUMMARY, help="default: results/summary/device-runs.csv")
+    ap.add_argument("--cells", help="the cells.json of a page")
+    ap.add_argument("--questions", help="the open questions of a page, a JSON file")
+    ap.add_argument("--notes", action="store_true", help="the sentences beside the rows, in place of the pairs")
+    ap.add_argument("--one-runtime", action="store_true", help="the pairs of two files of one runtime, in place of those of two runtimes")
+    args = ap.parse_args(argv)
+    with open(args.summary, encoding="utf-8", newline="") as fh:
+        rows = list(csv.DictReader(fh))
+    questions, numbers, wrong = board.read_questions(args.questions, filters=not args.cells) if args.questions else [], [], 0
+    if args.cells:
+        with open(args.cells, encoding="utf-8") as fh:
+            cells = json.load(fh)["cells"]
+        if questions and not all("not_judged" in c for c in cells):
+            sys.exit(f"{args.cells}: its cells do not name their open questions (not_judged): build the page again, or leave out --questions")
+        found = of_page(cells, rows)
+    else:
+        found = of_summary(rows)
+    for c, runs in found:
+        a = board.cell_row(runs, board.on_lab_phone(runs[0])) if runs else None
+        if args.cells and c["decode_tps"] is not None:
+            read = a and board.ordered_number(c["platform"], c["task"], (c["arm"], a), "decode_tps")
+            if read is None or abs(read - c["decode_tps"]) > 0.005:
+                wrong += 1
+                print(f"{c['device']} {c['task']} {c['arm']} {c['model_id']} {c['artifact_file']} {c['raw_path']}: the page has {c['decode_tps']} tok/s, "
+                      + (f"these runs give {read}" if a else "the summary has no such runs"), file=sys.stderr)
+        if a:
+            if questions:
+                a = (board.with_questions(a, c, questions, named) if args.cells
+                     else board.with_questions(a, board.question_cell(c["platform"], c["task"], c["arm"], a), questions))
+            numbers.append((c, a, runs))
+    numbers = with_sets(numbers, rows, cells if args.cells else ())
+    found = {one: list(pairs(numbers, one)) for one in (False, True)} if not args.notes else {}
+    for line in found[args.one_runtime] if found else notes(numbers):
+
+        print(json.dumps(line, ensure_ascii=False))
+    if found:
+        print("; ".join(f"{len(lines)} pairs of {'two files of one runtime' if one else 'two runtimes'}, {sum(x['leads'] is not None for x in lines)} with an order, {sum(x['counts'] for x in lines)} that count"
+                        for one, lines in found.items()), file=sys.stderr)
+    return 1 if wrong else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

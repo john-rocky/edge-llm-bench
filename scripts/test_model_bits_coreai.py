@@ -36,6 +36,8 @@ def section(tag, data):
 
 class Fixture:
     """One fused-QKV layer, 256-wide hidden state and a shared vocabulary table. `change` alters one thing in it."""
+    GRAPHS = 2
+
     def __init__(self, embedding=8, width=4, group=32, change="", cache=16):
         self.cache = cache  # tokens the caches hold, None = open
         self.strings = ["aicode"]
@@ -152,7 +154,7 @@ class Fixture:
 
     def bytes(self):
         graphs = self.graph(True) + self.graph(False)
-        root = var(2) + self.op("serialization.asset", props=[0, 0], region=vector([1, 0, 4]) + graphs)
+        root = var(2) + self.op("serialization.asset", props=[0, 0], region=vector([1, 0, 2 * self.GRAPHS]) + graphs)
         resource_data, offsets = b"", b""
         for i, size in enumerate(self.resources):
             name = self.intern(self.strings, f"resource_{i}")
@@ -172,6 +174,78 @@ class Fixture:
             section(5, resource_data), section(0, vector([len(strings), *(len(x) for x in strings[::-1])]) + b"".join(strings)),
             section(8, var(len(properties)) + b"".join(var(len(x)) + x for x in properties)),
         ])
+
+
+class Static(Fixture):
+    """The static form: the vocabulary table stands in a graph of its own, and each length and chunk has a graph. `widths`: of the seven
+    matrices of the body, whose codes have a table of values for 8 outputs, or one for the matrix at 8 bits."""
+    SHAPES = [(256, 256), (128, 256), (128, 256), (256, 256), (256, 256), (256, 256), (256, 256)]
+    CODES = {4: 27, 6: 36, 8: 26}
+    GRAPHS = 3
+
+    def __init__(self, widths=(4,) * 7, change=""):
+        super().__init__(change=change)
+        self.resources = []
+        self.attrs = self.attrs[:4]
+        self.table = self.resource(256 * 256)
+        self.body = []
+        for i, ((n, cols), width) in enumerate(zip(self.SHAPES, widths)):
+            groups = 1 if width == 8 else n // 8
+            said = 8 if change == "said wrongly" and i == 0 else width  # codes of 4 bits under the type of 8, or the other way round
+            self.body.append(((n, cols), said, groups, self.resource(n * cols * width // 8), self.resource(2 * groups * 2 ** said)))
+        self.norms = [(shape, self.resource(2 * shape[0])) for shape in ((256,), (128,), (128,), (256,), (256,))]
+        self.rotary = [self.resource(2 * 2048 * 128) for _ in range(2)]
+        self.other = self.resource(256 * 256 // 2)
+        self.codebook = self.resource(2 * 32 * 16)
+
+    def graph_of(self, name, args, build):
+        ops, types = [], [self.typ(*a) for a in args]
+
+        def add(op, operands=(), typ=None, props=None):
+            ops.append(self.op(op, operands, [] if typ is None else [self.typ(*typ)], props))
+            if typ is not None:
+                types.append(typ)
+                return len(types) - 1
+        build(add, lambda shape, dtype, attr: add(CONST, typ=(shape, dtype), props=[attr]))
+        region = vector([1, len(types), len(ops) * 2 + 1, len(args)]) + b"".join(vector([t * 2 + 1, 0]) for t in types[:len(args)]) + b"\0" + b"".join(ops)
+        props = [0] * 9
+        props[5] = self.attr(vector([1, self.intern(self.strings, name)]))
+        return self.op("dataflow.graph_v1", props=props, region=region)
+
+    def load(self, add, constant):
+        add("dataflow.output_v1", [constant((256, 1, 256), 20, self.table)])
+
+    def step(self, add, constant, logits=True, own=False):
+        x = 1
+        rotary = [constant((2048, 128), 7, r) for r in self.rotary]
+        add("dataflow.invoke_v1", [0, *rotary], ((1, 128), 7))
+        for (shape, attr) in self.norms:
+            x = add("primitive.broadcasting_mul_v1", [x, constant(shape, 7, attr)], ((1, 256, 1, 8), 7))
+        for i, ((n, cols), width, groups, codes, values) in enumerate(self.body):
+            if not logits and i > 3:
+                break
+            if own and i == 0:
+                codes, values = self.other, self.codebook
+            weights = add("primitive.lut_to_dense_v1", [constant((n, cols, 1, 1), self.CODES[width], codes), constant((groups, 1, 1, 1, 2 ** width, 1), 7, values)],
+                          ((n, cols, 1, 1), 7))
+            y = add("primitive.conv2d_v1", [x, weights], ((1, n, 1, 8), 7))
+            x = y if not (self.change == "thrown away" and i == 6) else x
+        if logits:
+            whole = add("dataflow.copy_discarding_constraints_v1", [2], ((256, 1, 256), 20))
+            scaled = add(QUANT, [whole, constant((), 7, self.bias), constant((), 20, self.zero), constant((), 7, self.bias)], ((256, 1, 256), 7))
+            x = add("primitive." + MATMUL, [scaled, x], ((1, 256, 1, 8), 7))
+        add("dataflow.output_v1", [x])
+
+    def graph(self, main):
+        args = [((1, 8), 18), ((1, 256, 1, 8), 7), ((256, 1, 256), 20)]
+        if main:
+            return self.graph_of("load_embeddings", [], self.load) + self.graph_of("extend_256_8", args, self.step)
+        return self.graph_of("prompt_opt_256_8", args[:2], lambda *a: self.step(*a, logits=False, own=self.change == "own prompt weights"))
+
+    def bytes(self):
+        if self.change != "own prompt weights":
+            del self.resources[-2:]
+        return super().bytes()
 
 
 class ClosedCount(unittest.TestCase):
@@ -219,6 +293,21 @@ class ClosedCount(unittest.TestCase):
         }.items():
             with self.subTest(change=change), self.assertRaisesRegex(ValueError, reason):
                 self.read(Fixture(change=change))
+
+    def test_static_form(self):
+        r = self.read(Static())
+        self.assertEqual({g: (x["weights"], x["width"], x["bpw"]) for g, x in r["groups"].items()},
+                         {"body": (5 * 65536, "4", 4.125), "embedding": (65536, "8", 8.0)})  # 16 values of 16 bits for 8 x 256 codes; key and value are too small to count
+        self.assertTrue(r["tied_head"])
+        r = self.read(Static(widths=(6, 4, 4, 8, 6, 6, 6)))
+        self.assertEqual(r["groups"]["body"]["widths"], {"6": 0.8, "8": 0.2})
+        self.assertEqual(r["groups"]["body"]["width"], "mixed")
+
+    def test_static_form_changed(self):
+        for change, reason in {"said wrongly": "resource .* bytes, expected", "thrown away": "1 body 256x256 missing",
+                               "own prompt weights": "a graph that reads the prompt has weights of its own"}.items():
+            with self.subTest(change=change), self.assertRaisesRegex(ValueError, reason):
+                self.read(Static(change=change))
 
     def test_constants_that_do_not_fit(self):
         for change, reason in [

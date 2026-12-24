@@ -204,14 +204,26 @@ size, pass count or build are a new invocation.
 ### 1,024 prompt tokens, 256 generated tokens
 
 `matrices/dashboard-windows-native-v1.cells` runs `native-benchmark-1024x256`, each engine's own benchmark with the token
-counts forced, by the phones' rules (`android/bench/run_cell.py` builds the command lines and reads the numbers). The
-command is the one above with this list and its model files. LiteRT-LM rows carry `regime=warm`: `--benchmark` runs two
-iterations in one process and the record holds the second one, with the first one in `conditions.warmupIteration`.
-llama.cpp rows run `llama-bench.exe` of the pinned asset, twice for each run: the prefill launch, then the decode launch
-on a 1,024-token context. The prefill launch carries `-r 1` and the decode launch `-r 2`: the record holds the last repetition
-of each, the one with a whole pass before it (`methodology/fairness-rules.md` same-pass-rule), and `conditions.launches` holds
-both launches. A record whose commands have no `-r` holds the mean of five, and the summary reads the repetition that counts
-from its log. All three runs of a row count. A llama.cpp label needs its `llama_bench_files` in `windows/engine-pins.json`.
+counts forced, by the phones' rules (`android/bench/run_cell.py` builds the command lines). The command is the one above with
+this list and its model files. LiteRT-LM rows carry `regime=warm`: `--benchmark` runs five iterations in one process, five
+passes. llama.cpp rows run `llama-bench.exe` of the pinned asset, twice for each run: the prefill launch, then the decode
+launch on a 1,024-token context, five repetitions each. `llama-bench` runs the whole prompt once untimed before its first
+prompt repetition, and one token before its first reply repetition, so prompt repetition n is pass n + 1 and reply
+repetition n is pass n.
+
+A run is one record, and its speeds are the middle one of passes 2 to 4, for the prompt, the reply and the first token each
+(`bench_common.launch_rows`); the mean that `llama-bench` prints is not used. The row is the median of its runs. The record
+keeps the passes in `conditions.launchPasses`: `pass`, the three speeds, the two token counts, `endReason`, `flags`.
+LiteRT-LM's are 1 to 5, llama.cpp's 2 to 5, and `samples_ts` in `conditions.launches` has all ten repetitions. The fifth pass
+is in no number; it shows whether a launch was still getting faster. A run with a flag keeps its passes and has no speed.
+The first run of a row builds the engine's or the driver's caches (`conditions.launchFirstEver`, `metrics.firstEver`) and
+counts in no number, except for llama.cpp on the CPU, which builds none: `runs=4` gives three that count. A llama.cpp label
+needs its `llama_bench_files` in `windows/engine-pins.json`.
+
+An older record has no `conditions.launchPasses`. LiteRT-LM's holds the second of two iterations. llama.cpp's holds the mean of
+five repetitions where its commands have no `-r`, and the summary reads the middle one of the same three from its log
+(`methodology/fairness-rules.md` same-pass-rule). A record with too few repetitions keeps one, and its cell says
+`(one repetition only)`.
 
 ### Several passes of a text task
 

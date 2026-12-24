@@ -202,7 +202,8 @@ def run(args):
     sidecar_name = base + ".turns.ndjson"
     log_name = base + ".log"
 
-    taskset = f"taskset {rc.CPU_MASK} " if rc.CPU_MASK else ""
+    mask = rc.phone_settings.cpu_mask(args.runtime, dev.get("modelIdentifier"), rc.CPU_MASK)
+    taskset = f"taskset {mask} " if mask else ""
     dev_cmd = (f"cd {rc.DEV_DIR} && LD_LIBRARY_PATH=. {taskset}"
                f"./litert_lm_endurance_main --backend={args.backend} "
                f"--model_path={model_dev} --prompts_file={prompts_dev} "
@@ -360,7 +361,7 @@ def run(args):
                    "batteryLevelFinal": batt1["batteryLevel"]},
         "conditions": {
             "sampler": "topK40/topP0.9/temp0.7 (driver-set; endurance protocol)",
-            "cpuAffinity": f"taskset {rc.CPU_MASK}" if rc.CPU_MASK else "none",
+            "cpuAffinity": f"taskset {mask}" if mask else "none",
             "contextTokens": context_tokens,
             "turnScriptSha256": turn_script_sha,
             "thermalRawStatus": raw_status,

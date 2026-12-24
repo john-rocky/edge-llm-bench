@@ -143,7 +143,7 @@ def file_known(run):
 
 def file_name(run):
     """The bytes that ran belong to the name the row shows, and the engine opened that name."""
-    opened = {os.path.basename(a or b) for a, b in MODEL_IN_LOG.findall(run.log)}
+    opened = {re.split(r"[\\/]", a or b)[-1] for a, b in MODEL_IN_LOG.findall(run.log)}      # a Windows log has backslashes, read here on any computer
     own = os.path.basename(str(run.model.get("file") or ""))
     if opened and own and opened != {own}:
         return f"the engine's log opened {', '.join(sorted(opened))}, the row names {own}"
@@ -238,6 +238,9 @@ def _log_speeds(run):
             for t in tests: out[t["kind"]] |= {v for v in (t["avg_ts"], *(t.get("samples_ts") or [])) if v}
         return [(p, None) for p in out["prefill"]] + [(None, d) for d in out["decode"]]
     if run.engine == "llama.cpp":
+        if run.conditions.get("countedPass"):       # a phone's launch of two replies: the server's log, the speeds of each
+            found = [one["metrics"] for one in parsers.parse_llama_two_pass(run.log)[0]]
+            return [(m.get("promptTokensPerSecond"), m.get("decodeTokensPerSecond")) for m in found]
         m = parsers.parse_llama_cli(log)
         return [(m.get("promptTokensPerSecond"), m.get("decodeTokensPerSecond"))]
     return []

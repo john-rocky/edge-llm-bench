@@ -300,10 +300,11 @@ def check_android(required):
     for binname, missing, fix in (
             ("litert_lm_main", lvl, setup),
             ("llama-cli", lvl, setup),
+            ("llama-server", lvl, setup),       # the text tasks
             (f"engines/{gpu_build}/litert_lm_main", lvl, setup),
             # the ONNX Runtime GenAI runtime dir (onnxruntime-genai rows): ortgenai_run + the AARs' libraries
-            ("ortgenai/ortgenai_run", SKIP, "only the onnxruntime-genai rows need it: android/ortgenai/build_android.sh, "
-                                            "then push android/bin/ortgenai-0.17.0/ to /data/local/tmp/llmbench/ortgenai/")):
+            ("ortgenai-0.17.0-p2/ortgenai_run", SKIP, "only the onnxruntime-genai rows need it: android/ortgenai/build_android.sh, "
+                                            "then push android/bin/ortgenai-0.17.0-p2/ to /data/local/tmp/llmbench/")):
         rc, out = run(base + ["shell", "sha256sum", f"/data/local/tmp/llmbench/{binname}"])
         if rc != 0 or "No such file" in out:
             check(missing, f"{binname} on device", f"not on the phone — {fix}")

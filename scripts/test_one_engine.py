@@ -53,17 +53,45 @@ class OneEngine(unittest.TestCase):
             self.assertEqual((a["warm"], a["warm_n"], a["prefill"], a["cold_median"], a["cold_n"]),
                              (101.0, 3, 1010.0, 90.0, 1))
 
-    def test_an_mlx_run_with_something_asked_for_never_stands_beside_a_usual_one(self):
-        def mlx(records, suffix, campaign):
-            return [{**r, "campaign": campaign, "harness_stamp": STAMP + suffix, "runtime": "mlx-swift"} for r in rows(records)]
-        for asked in ("+mlx-default-step", "+mlx-step-1023", "+mlx-default-step+mlx-text-class", "+mlx-text-class"):
-            for campaign in ("c", "later"):     # in the same set of runs, and in one of its own
-                trial, usual = mlx(NEW, asked, campaign), mlx(OLD, "", "c")
-                for order in (trial + usual, usual + trial):
-                    self.assertEqual((rl.arm_row(order)["warm"], rl.arm_row(order)["warm_n"]), (61.0, 3), (asked, campaign))
-                self.assertEqual(rl.arm_row(trial)["warm"], 101.0)
-        both = mlx(NEW, "+mlx-default-step", "c") + mlx(OLD, "+mlx-step-256", "c")
+    def test_an_mlx_run_of_another_way_never_stands_beside_a_usual_one(self):
+        def mlx(records, suffix, campaign, day="23", task=TASK):
+            return [{**r, "campaign": campaign, "harness_stamp": STAMP + suffix, "runtime": "mlx-swift", "task": task,
+                     "timestamp": r["timestamp"].replace("12-23", f"12-{day}")} for r in rows(records)]
+        # without a step's name: the way of before 23 December 2026, also where such a run is the later one
+        others = ("", "+mlx-step-256", rl.MLX_STEP + "+mlx-text-class", "+mlx-text-class", rl.MLX_STEP + "+mlx-sdpa-d512-min-kl-1")
+        for other in others:
+            for campaign, day in (("c", "23"), ("later", "30"), ("before", "16")):  # in the same set of runs, and in one of its own
+                there, usual = mlx(NEW, other, campaign, day), mlx(OLD, rl.MLX_STEP, "c")
+                for order in (there + usual, usual + there):
+                    self.assertEqual((rl.arm_row(order)["warm"], rl.arm_row(order)["warm_n"]), (61.0, 3), (other, campaign))
+                self.assertEqual(rl.arm_row(there)["warm"], 101.0)      # alone in its cell it keeps its number
+        both = mlx(NEW, "", "c") + mlx(OLD, "+mlx-step-256", "later", "30")
         self.assertEqual((rl.arm_row(both)["warm"], rl.arm_row(both)["warm_n"]), (101.0, 3))
+        # only the older way of the forced benchmark takes the order beside a newer program's row of another engine
+        self.assertEqual([rl.arm_row(mlx(OLD, s, "c"))["older_way"] for s in ("", rl.MLX_STEP, "+mlx-step-256")], [True, False, False])
+        # no step is handed over for a text, so its rows name none: they are the usual ones
+        text = [mlx(OLD, "", "c", task="short-chat"), mlx(NEW, "+mlx-text-class", "later", "30", task="short-chat")]
+        self.assertEqual({(rl._mlx_way(r), rl._older_way(r)) for r in text[0]}, {((0, ""), False)})
+        self.assertEqual(rl.latest_session(text[0] + text[1])[0], text[0])
+
+        # Gemma 4 E2B's usual row has MLX's variable; one without it is still nearer than the older way (a phone runs it so)
+        variable = rl.MLX_VARIABLE["gemma-4-e2b"]
+        def e2b(suffix, records, day):
+            return [{**r, "model_id": "mlx-community/gemma-4-e2b-it-4bit"} for r in mlx(records, suffix, "c" + day, day)]
+        usual, without, before = e2b(rl.MLX_STEP + variable, OLD, "24"), e2b(rl.MLX_STEP, NEW, "30"), e2b("", NEW, "31")
+        self.assertEqual(rl.latest_session(before + without + usual)[0], usual)
+        self.assertEqual(rl.latest_session(before + without)[0], without)
+        self.assertEqual([rl._mlx_way(r[0])[0] for r in (usual, without, before, e2b(variable, OLD, "24"))], [0, 1, 2, 3])
+        # MLX's Python package has the variable too, and names no step
+        with_it, bare = ([{**r, "runtime": "mlx-lm"} for r in x] for x in (e2b(variable, OLD, "24"), e2b("", NEW, "31")))
+        self.assertEqual([rl._mlx_way(x[0])[0] for x in (with_it, bare)], [0, 1])
+        self.assertEqual(rl.latest_session(with_it + bare)[0], with_it)
+        # another model's row with that variable is a trial
+        self.assertEqual(rl._mlx_way(mlx(OLD, rl.MLX_STEP + variable, "c")[0]), (3, variable))
+        # each says its way beside its number, in every table (beside_words)
+        self.assertEqual([rl.beside_words(rl.arm_row(x), "warm") for x in (usual, without, before, mlx(OLD, "+mlx-step-256", "c"), text[0])],
+                         ["prompt in MLX's own steps; MLX_SDPA_D512_MIN_KL=1000000", "prompt in MLX's own steps",
+                          "prompt in steps set by the test app", "prompt in steps of 256", ""])
 
     def test_a_long_prompt_that_mlx_read_in_other_chunks_is_another_measurement(self):
         def mlx(records, split, tokens=3072):

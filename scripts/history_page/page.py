@@ -17,13 +17,14 @@ import fastest_forms
 import records
 import profile_next
 import render_leaderboard as judge
-from bench_common import (KNOWN_WRONG, KNOWN_WRONG_AT, KNOWN_WRONG_HEAD, bandwidth_ceiling, bandwidth_utilization,
+from bench_common import (KNOWN_WRONG, KNOWN_WRONG_AT, KNOWN_WRONG_HEAD, build_words, bandwidth_ceiling, bandwidth_utilization,
                           fmt_bw, logical_model)
 import standings as S
 import steps
 from names import COLOURS, OTHER_COLOUR, device_name, runtime_of, shown_model, version_key, version_name
 from news import CALLED, FIRST_ANSWERS
-from regression_rule import SPREAD_FLAG
+import same_way
+from regression_rule import SPREAD_FLAG, UNCONFIRMED
 from words import (ANSWERS, METRIC, SHORT_RULE, change_words, day, days, few_runs, how_measured, listing, lower, not_decided_yet, number, recovered,
                    pass_words, plural, processor_of, rule_sentences, sentence, speed_name, task_name, task_words,
                    why_no_order, with_version, cut_name, who)
@@ -225,6 +226,10 @@ class Notes:
         if not form or metric not in form.gains:
             return ""
         return self.mark(fastest_forms.sentence(form, judge.runtime_name(point["arm"])), "Not measured in the fastest public form")
+
+    def memory_apart(self, point, metric):
+        """The mark at a memory that is compared with nothing, and why, or ''. Nothing compares it (regression_watch.compares)."""
+        return self.mark(judge.MEM_APART[point["mem_apart"]]) if metric == "mem_peak_mb" and point["mem_apart"] else ""
 
     def html(self):
         groups = {}
@@ -585,9 +590,9 @@ def small_cell(row, rt, metric, versions, ranks, notes, last):
     when = [version_name(point["engine"])] if point["engine"] != versions.get(rt) else []
     several = len({x["current"]["captured"] for x in row["cells"].values()}) > 1
     when += [day(point["captured"], short=True)] if several or not versions or point["sitting"] not in last else []
-    small = [", ".join(when), runs_apart(point, metric), low_words(point), *own_bits(row, line), library(line)] + ([point["reply_note"]] if metric == "decode_tps" else [])
+    small = [", ".join(when), runs_apart(point, metric), low_words(point), *own_bits(row, line), library(line)] + (S.number_notes(point) if metric == "decode_tps" else [])
     small += [load_note(point)] if metric in S.SPEEDS else []
-    out = (f'<td class="{ranks[rt]}">' if rt in ranks else "<td>") + number(metric, value) + notes.no_order(row, rt, metric) + notes.faster_form(point, metric) \
+    out = (f'<td class="{ranks[rt]}">' if rt in ranks else "<td>") + number(metric, value) + notes.no_order(row, rt, metric) + notes.faster_form(point, metric) + notes.memory_apart(point, metric) \
         + cap_mark(point) + rank_word(ranks.get(rt)) + "".join(f"<small>{esc(t)}</small>" for t in small if t)
     if metric == "decode_tps":
         share = share_of_bandwidth(point, notes)
@@ -662,6 +667,10 @@ def changed(data):
         said = "".join(f"<li>Not comparable {esc(what)}: {esc(why)}. {plural(len(items), 'number')}: "
                        f"{esc(listing(dict.fromkeys(row_label(c['row']) for c in items)))}.</li>" for what, why, items in digest.unlike_groups(data, found["unlike"]))
         out.append(f"<h3>Not comparable with the version before: {len(found['unlike'])}</h3><ul>{said}</ul>")
+    if found["ways"]:
+        said = "".join(f"<li>{esc(words)} {plural(len(items), 'number')}: {esc(listing(dict.fromkeys(row_label(c['row']) + ', ' + c['runtime'] for c in items)))}.</li>"
+                       for words, items in digest.way_groups(data))
+        out.append(f"<h3>Measured in a new way, not compared with earlier numbers: {len(found['ways'])}</h3><ul>{said}</ul>")
     if told:
         out.append(change_block(data, f"Not decided yet, a second night is missing: {digest.numbers(told)}", told))
     if found["back"]:
@@ -956,7 +965,7 @@ def cell(data, row, rt, metric, versions, notes, ranks):
     gpu = f'<small class="gpu">{esc(gpu_words(row, line))}</small>' if metric == "mem_peak_mb" and row["processor"] == "GPU" else ""
     if value is None:
         return " ".join(classes + ["soft"]), "—" + notes.mark(sentence(S.why_empty(point, metric))) + gpu
-    inner = (f'<a href="#{row["id"]}">{number(metric, value)}</a>' + (notes.no_order(row, rt, metric) if metric in S.SPEEDS else "") + notes.faster_form(point, metric)
+    inner = (f'<a href="#{row["id"]}">{number(metric, value)}</a>' + (notes.no_order(row, rt, metric) if metric in S.SPEEDS else "") + notes.faster_form(point, metric) + notes.memory_apart(point, metric)
              + rank_word(ranks.get(rt)))
     classes += [ranks[rt]] if rt in ranks else []
     small = [step_words(step) for step in (*line["steps"].get(metric, []), line["files"].get(metric), line["again"].get(metric)) if step and step["verdict"] in CALLED]
@@ -972,7 +981,7 @@ def cell(data, row, rt, metric, versions, notes, ranks):
         if cap_mark(point):
             small.append(cap_mark(point).strip())
         small += filter(None, [esc(load_note(point))])
-        small += filter(None, [esc(point["reply_note"])])
+        small += filter(None, map(esc, S.number_notes(point)))
         small += [esc(text) for text in (*own_bits(row, line), library(line)) if text]
         small += filter(None, [share_of_bandwidth(point, notes)])
     return " ".join(classes), inner + gpu + "".join(f"<small>{s}</small>" for s in small)
@@ -1218,10 +1227,9 @@ def date_labels(start, end):
 
 
 def breaks(before, p):
-    """Whether a number may not be compared with the one before it (new test text, new clock, another way of running, other
-    model file)."""
+    """Whether a number may not be compared with the one before it (measured in another way, same_way; other model file)."""
     mark = p["mark"].get("decode_tps") or {}
-    return bool(mark.get("prompt_changed") or mark.get("harness_changed") or mark.get("regime_changed")
+    return bool(mark.get("way_changed") or mark.get("harness_changed")
                 or (p["sha256"] and before["sha256"] and p["sha256"] != before["sha256"]))
 
 
@@ -1262,16 +1270,24 @@ def markers(spots, css, size, above, room):
 
 def mark_lines(p):
     """What stands beside an earlier number, in the chart and in the table: what changed, and what the replies say of it."""
-    return change_lines(p["mark"].get("decode_tps") or {}) + list(filter(None, [p["reply_note"]]))
+    mark = p["mark"].get("decode_tps") or {}
+    way = [same_way.sentence(p["captured"], mark["way_changed"])] if mark.get("way_changed") and mark.get("prev_value") is None else []
+    return way + change_lines(mark, p["captured"]) + list(filter(None, [p["reply_note"]]))
 
 
-def change_lines(mark):
+def change_lines(mark, captured=None):
     if mark.get("verdict") in CALLED:
         words = change_words("decode_tps", mark["prev_value"], mark["value"], beside=bool(mark.get("beside")))
         return [f"{words} {'as' if re.search(r'as (fast|high)$', words) else 'than'} {version_name(mark['prev_engine'])}"
                 + (f" ({ANSWERS[mark['answer']]})" if mark.get("answer") else "")]
+    days = " and ".join(filter(None, (mark.get("prev_captured"), captured)))
+    if mark.get("note") and abs(mark["pct"]) > SPREAD_FLAG:
+        said = same_way.listed([same_way.said_of(mark["note"])])
+        return [f"{UNCONFIRMED[0].upper()}{UNCONFIRMED[1:]} ({days}). {said}" if mark["note"]["kind"].startswith("programs") else said]
     if mark.get("engine_changed") is False and mark.get("build_changed"):
         return ["the same version, built anew"]
+    if mark.get("verdict") == "open" and mark.get("spread") is not None and not mark.get("confirmed"):
+        return [f"{UNCONFIRMED[0].upper()}{UNCONFIRMED[1:]} ({days})."]
     return []
 
 
@@ -1305,6 +1321,8 @@ def run_block(data, rt, line, older=False):
     out = [f"<h4>{esc(rt)} {esc(version_name(p['engine']))}{' (another model file)' if older else ''}</h4>"]
     facts = [f"File: <code>{esc(p['file'] or p['model_id'])}</code> from <code>{esc(line['repo'])}</code>, {esc(p['bits']['text'])}.",
              esc(f"Measured {day(p['captured'])}, {plural(len(p['runs']), 'run')} counted of {len(p['rows'])}.")]
+    if build_words(p["arm"]):
+        facts.append(esc(f"{build_words(p['arm'])}."))
     if p["build"] and p["build"] != p["engine"]:
         facts.append(f"Program: build <code>{esc(p['build'])}</code>.")
     if p["cpu_library"]:
@@ -1364,16 +1382,13 @@ def runs_table(p):
         files = "".join(f"<li><code>{esc(r['_record'])}</code></li>" for r in p["rows"])
         return f"<p>Records:</p><ul>{files}</ul>"
     rows = []
-    for i, run in enumerate(p["all_runs"], 1):
+    for i, run in enumerate(p["runs"], 1):
         cells = "".join(f"<td>{number(m, run[m])}</td>" for m in S.METRICS) + gpu_cell(p["gpu_mem"], run["gpu"] and run["gpu"][1])
         rows.append(f'<tr><td>{i}</td>{cells}<td class="left"><code>{esc(os.path.basename(run["record"]))}</code></td></tr>')
-    folder = os.path.dirname(p["all_runs"][0]["record"])
+    folder = os.path.dirname(p["runs"][0]["record"])
     head = "".join(f"<th>{esc(METRIC[m][0])}</th>" for m in S.METRICS) + ("<th>GPU memory</th>" if p["gpu_mem"] else "")
-    note = "" if len(p["runs"]) == len(p["all_runs"]) else (
-        '<p class="soft">A run with memory only: the first answer after the program starts and the later ones are two kinds of speed. '
-        "The speeds here are of one kind; the memory is the middle value of all the runs.</p>")
     return (f'<div class="scroll"><table class="log"><thead><tr><th>Run</th>{head}<th class="left">Record in <code>{esc(folder)}</code></th></tr></thead>'
-            f'<tbody>{"".join(rows)}</tbody></table></div>{note}')
+            f'<tbody>{"".join(rows)}</tbody></table></div>')
 
 
 def gpu_cell(shown, value):

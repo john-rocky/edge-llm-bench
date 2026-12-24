@@ -507,12 +507,13 @@ def clean(r, expected, pin=False):
 
 
 def gate_unit(raw, name, model, runs, accel="field-dynamic", sha="a" * 64, minutes=0, admitted=True,
-              runtime="litert-lm-gpu", engine=PINS["litert-lm"]):
+              runtime="litert-lm-gpu", engine=PINS["litert-lm"], two_pass=False):
     """A lab unit's sitting for the gate: one short-chat cell of `model`, run 1 firstEver, prefill
     `runs` (one value a run), the model sha256 `sha`, timed `minutes` from now, one engine log whose
     accelerator line is set by `accel`: field-dynamic / field-static / field-unknown = the record names
     it (the log carries the matching line or none), log-static / log-dynamic = the record names nothing
-    and its log carries the line (a record written before the field), no-log = neither field nor log."""
+    and its log carries the line (a record written before the field), no-log = neither field nor log.
+    two_pass: the records are the second passes of launches that made two (same-state-rule)."""
     log = f"{runtime}_{model.replace('/', '_')}_short-chat_{name}_run1.log"
     line = {"field-dynamic": GPU_DYNAMIC_LINE, "field-static": GPU_STATIC_LINE, "log-static": GPU_STATIC_LINE,
             "log-dynamic": GPU_DYNAMIC_LINE}.get(accel)
@@ -522,6 +523,9 @@ def gate_unit(raw, name, model, runs, accel="field-dynamic", sha="a" * 64, minut
         r["timestamp"] = now(minutes + i)
         r["model"].update(sha256=sha, file=model.split("/")[-1] + ".litertlm")
         r["metrics"]["promptTokensPerSecond"] = v
+        if two_pass:
+            r["conditions"].update(countedPass=2, iterationIndex=2, launchFirstEver=bool(r["metrics"].get("firstEver")))
+            r["metrics"].update(coldRun=False, firstEver=False)
         r["conditions"].pop("gpuAccelerator", None)
         r["conditions"].pop("gpuAcceleratorLine", None)
         if accel.startswith("field-") and runtime == "litert-lm-gpu":
@@ -606,6 +610,10 @@ def check_gpu_gate(tmp):
         # p11, p12: a firstEver run that would move the cell's median if it pooled, up and down
         gate_unit(raw, f"{day}2-dashboard-v1-s26-ddp-m1q-36-hp11-android", "fake/p11", [500, 1000, 1000], minutes=-120),
         gate_unit(raw, f"{day}2-dashboard-v1-s26-ddp-m1q-36-hp12-android", "fake/p12", [500, 1000, 1000], minutes=-120),
+        # p13, p14: a sitting of first passes, and one of second passes
+        gate_unit(raw, f"{day}2-dashboard-v1-s26-ddp-m1q-36-hp13-android", "fake/p13", [500, 1000, 1000], minutes=-120),
+        gate_unit(raw, f"{day}2-dashboard-v1-s26-ddp-m1q-36-hp14-android", "fake/p14", [500, 1000, 1000], minutes=-120,
+                  two_pass=True),
     ]
     p = {"1": gate_unit(raw, f"{day}3-dashboard-v1-s26-ddp-m1q-36-p1-android", "fake/p1", [400, 700, 700]),
          "2": gate_unit(raw, f"{day}3-dashboard-v1-s26-ddp-m1q-36-p2-android", "fake/p2", [400, 800, 800]),
@@ -619,7 +627,9 @@ def check_gpu_gate(tmp):
          "10": gate_unit(raw, f"{day}3-dashboard-v1-s26-ddp-m1q-36-p10-android", "fake/p10", [400, 700, 700],
                          accel="log-dynamic", runtime="llama.cpp"),
          "11": gate_unit(raw, f"{day}3-dashboard-v1-s26-ddp-m1q-36-p11-android", "fake/p11", [2000, 500, 900]),
-         "12": gate_unit(raw, f"{day}3-dashboard-v1-s26-ddp-m1q-36-p12-android", "fake/p12", [100, 700, 900])}
+         "12": gate_unit(raw, f"{day}3-dashboard-v1-s26-ddp-m1q-36-p12-android", "fake/p12", [100, 700, 900]),
+         "13": gate_unit(raw, f"{day}3-dashboard-v1-s26-ddp-m1q-36-p13-android", "fake/p13", [400, 700, 700], two_pass=True),
+         "14": gate_unit(raw, f"{day}3-dashboard-v1-s26-ddp-m1q-36-p14-android", "fake/p14", [2000, 700, 700], two_pass=True)}
     # unknown-flag: rows with a number before (hu*) and what the checked sitting's runs carry; run 1 is firstEver
     unit = lambda d, k, **kw: gate_unit(raw, f"{day}{d}-dashboard-v1-s26-ddp-m1q-36-{k}-android", f"fake/{k.strip('hab')}",
                                         [1000, 1000, 1000], **kw)
@@ -738,6 +748,10 @@ def check_gpu_gate(tmp):
     ok(not drop(p["12"]) and ref("12", "hp12", "-20.0"),
        "a slow firstEver run (100) stays out of the pool: the median of 700 and 900 is 20 % below, no prefill-drop "
        "(pooled it would read 700, 30 % below, a false HOLD)")
+    ok(not drop(p["13"]) and noted(p["13"], "no earlier admitted sitting on this file, not compared"),
+       "a sitting of second passes after one of first passes: not compared (same-state-rule)")
+    ok(drop(p["14"]) and ref("14", "hp14", "-30.0"),
+       "second passes against second passes, the launch that built the caches out with both of its own: 30 % below, prefill-drop")
     # an allow-list line passes each finding, named by its commit and reason
     allow = os.path.join(tmp, "allow-gate.tsv")
     with open(allow, "w") as fh:
@@ -856,7 +870,7 @@ def check_release(tmp):
             "gap-in": [o(1010), first(690, wait=30), n(680), o(990, wait=30), o(1000), n(700, wait=30)],
             "gap-out": [o(1010), first(690, wait=31), n(680), o(990, wait=31), o(1000), n(700, wait=31)],
             "half-in": flat(1000, 505), "half-out": flat(1000, 495),
-            "tokens-in": only(flat(1000, 690), NEWER, tokens=1126), "tokens-out": only(flat(1000, 690), NEWER, tokens=1127)}.items():
+            "tokens-in": only(flat(1000, 690), NEWER, tokens=1034), "tokens-out": only(flat(1000, 690), NEWER, tokens=1035)}.items():
         case(key, launches)
     # half is asked of the line beside, not of last week's number
     case("half-beside", turned((1010, 990, 1000), (480, 470, 490)), before=[o(800)] * 3)
@@ -998,8 +1012,8 @@ def check_release(tmp):
     held("gap-out", "3 of its 3 launches had no counted", "31 minutes between the two")
     note("half-in", "by 50 %", "49.5 % below the one beside it")
     held("half-out", "reads less than half of the older one", "50.5 % below the one beside it")
-    note("tokens-in", in_two, "a prompt 10.0 % longer (1126 tokens for 1024)")
-    held("tokens-out", f"the prompt has 1127 tokens in {NEWER} and 1024 in {OLDER}", "a prompt 10.1 % longer")
+    note("tokens-in", in_two, "a prompt 1.0 % longer (1034 tokens for 1024)")
+    held("tokens-out", f"the prompt has 1035 tokens in {NEWER} and 1024 in {OLDER}", "a prompt 1.1 % longer")
     held("half-beside", "40.0 % below 800.0", "40 % below last week's number, 52 % below the older one beside it")
     note("half-last-week", "52.0 % below 1000.0", "52 % below last week's number, 47 % below the older one beside it", repeat=True)
     held("night", "reads less than half of the older one (" + os.path.basename(cases["night-half"]) + ")",
@@ -1061,6 +1075,130 @@ def check_release(tmp):
     note("newest-older", f"slower than {OLDER} beside it", "two older ones, neither of them last week's: the newer of the two")
 
 
+def check_engine_parts(tmp):
+    """engine-part: an Android llama.cpp run computes with its own build's parts, and a row beside the pinned build says so."""
+    print("--- the folder an Android llama.cpp run took its parts from")
+    raw, home = os.path.join(tmp, "parts", "results", "raw"), "/data/local/tmp/llmbench"
+    os.makedirs(raw)
+    look = lambda folder, kind="android_armv9.0_1": f"CPUPART {home}{folder}/libggml-cpu-{kind}.so \n"
+    flat, own, other = look(""), look("/engines/b900/lib"), look("/engines/b900-snapdragon/lib")
+    two = lambda first, second: f"===LAUNCH 1/2 prefill===\n{first}===ENGINE_OUTPUT===\n===LAUNCH 2/2 decode===\n{second}"
+    said = [  # name, engineBuild, what stands above the output in the log, a record with conditions.engineParts, more
+        ("own", "b900", own, True, {"beside": True}),
+        ("own-two", "b900", two(own, own), True, {"beside": True}),
+        ("flat", None, flat, True, {}),
+        ("wrong", "b900", flat, True, {"beside": True}),
+        ("wrong-first", "b900", two(flat, own), True, {}),
+        ("wrong-second", "b900", two(own, flat), True, {}),
+        ("wrong-both", "b900", f"{own[:-1]}{flat[8:]}", True, {}),
+        ("wrong-name", "b900", other, True, {}),
+        ("wrong-flat", None, own, True, {}),
+        ("wrong-old", "b900", f"load_backend: loaded CPU backend from {home}/libggml-cpu-x.so\n", False, {}),
+        ("wrong-nolog", "b900", None, True, {"parts": [f"CPU {home}/libggml-cpu-x.so"]}),
+        ("flagged", "b900", flat, True, {"flag": "engine-part-of-another-build"}),
+        ("flagged-name", "b900", look("/engines/b800/lib"), True, {"flag": "engine-part-of-another-build-b800"}),
+        ("silent", "b900", "", True, {"beside": True}),
+        ("silent-first", "b900", two("", own), True, {"beside": True}),
+        ("silent-old", "b900", "", False, {"beside": True}),
+        ("silent-alone", "b900", "", True, {}),
+        ("silent-flat", None, "", True, {}),
+        ("silent-short", None, "", True, {"seconds": 1.4}),
+        ("silent-flat-old", None, "", False, {}),
+        ("linked", "b900-snapdragon", other, True, {"arm": "llama.cpp-gpu"}),
+        ("linked-wrong", "b900-snapdragon", flat, True, {"arm": "llama.cpp-gpu"}),
+        ("linked-old", "b900-snapdragon", f"load_backend: loaded CPU backend from {home}/libggml-cpu-x.so\n", False,
+         {"arm": "llama.cpp-gpu"}),
+        ("linked-anew", "b900-snapdragon", f"load_backend: loaded CPU backend from {home}/libggml-cpu-x.so\n", True,
+         {"arm": "llama.cpp-gpu"}),
+        ("linked-half", "b900-snapdragon", two(f"load_backend: loaded CPU backend from {home}/libggml-cpu-x.so\n", flat), True,
+         {"arm": "llama.cpp-gpu"}),
+        ("silent-mixed", "b900", "", True, {"then": flat}),
+        ("silent-flagged", "b900", "", True, {"beside": True, "flag": "engine-part-not-said"}),
+        ("silent-one", "b900", "", True, {"beside": True, "flag": "engine-part-not-said", "then": flat}),
+        ("silent-lab", "b900", "", True, {"beside": True, "flag": "engine-part-unread"}),
+        ("silent-crash", "b900", "", True, {"beside": True, "flag": "engine-part-not-said", "failed": 4}),
+        ("silent-exit", "b900", "", True, {"beside": True, "flag": "engine-part-not-said", "failed": 1, "last": "engine-exit-1"}),
+        ("silent-lost", "b900", "", True, {"beside": True, "flag": "host-adb-failure", "failed": 3}),
+        ("kinds", "b900", own, True, {"then": flat.replace("armv9.0_1", "armv8.0_1")}),
+    ]
+    units = {}
+    for name, build, head, new, more in said:
+        arm = more.get("arm", "llama.cpp")
+        unit = units[name] = gate_unit(raw, f"2099-08-05-dashboard-v1-s26-ddp-m1q-36-{name}-android", f"fake/{name}", [900] * 3,
+                                       runtime=arm)
+        folder = os.path.join(unit, "app-path-android")
+        last = max(f for f in os.listdir(folder) if f.endswith(".json"))
+        for f in sorted(os.listdir(folder)):
+            path = os.path.join(folder, f)
+            with open(path) as fh:
+                text = fh.read()
+            if "failed" in more:
+                with open(os.path.join(unit, "FAILURES.txt"), "w") as fh:
+                    fh.write(f"{arm} fake/{name} short-chat beside=b900 rc=1\n" * more["failed"])
+            if f.endswith(".log"):
+                os.remove(path)
+                if head is not None:
+                    with open(path, "w") as fh:
+                        fh.write(head + text)
+                continue
+            if not f.endswith(".json"):
+                continue
+            rec = json.loads(text)
+            rec["conditions"].update(protocolFlags=[more["flag"]] if "flag" in more else [], elapsedSeconds=more.get("seconds", 5.0))
+            if "last" in more and f == last:
+                rec["conditions"]["protocolFlags"] = [more["last"]]
+            if build:
+                rec["conditions"]["engineBuild"] = build
+            if new:
+                rec["conditions"]["engineParts"] = more.get("parts", [])
+            if "then" in more and f == min(x for x in os.listdir(folder) if x.endswith(".json")):     # a run of the pinned build in the same set of runs
+                del rec["conditions"]["engineBuild"]
+                rec["engineVersion"], rec["provenance"]["rawLog"] = "b700", "pinned.log"
+                with open(os.path.join(folder, "pinned.log"), "w") as fh:
+                    fh.write(more["then"] + "===ENGINE_OUTPUT===\n")
+            if more.get("beside"):
+                os.remove(path)
+                path = os.path.join(folder, f"{arm}_fake_{name}_short-chat__besideb900_{f[-6:]}")
+            with open(path, "w") as fh:
+                json.dump(rec, fh)
+    rc, res, out = run(list(units.values()))
+    find = {n: [f for f in res[os.path.basename(u)]["findings"] if f["rule"] == "engine-part"] for n, u in units.items()}
+    notes = {n: [t for t in res[os.path.basename(u)]["notes"] if t.startswith("engine parts: ")] for n, u in units.items()}
+    held = sorted(n for n in find if find[n])
+    ok(held == ["linked-half", "linked-wrong", "silent", "silent-first", "wrong", "wrong-both", "wrong-first", "wrong-flat", "wrong-name",
+                "wrong-nolog", "wrong-old", "wrong-second"] and all(len(find[n]) == 1 and find[n][0]["severity"] == "FAIL" for n in held),
+       "engine-part, a FAIL: a part from another build's folder, in one launch of two, beside the right one, in a folder whose "
+       f"name begins like the build's, in the pinned build's run, without a log; and a beside row that names none ({held})")
+    ok("3 of 3 runs, and their records do not say so: llama.cpp took its CPU part from /data/local/tmp/llmbench, which is not the folder of b900: "
+       in find["wrong"][0]["detail"], f"one sentence says why ({find['wrong'][0]['detail']})")
+    named = {n: len(find[n][0].get("records") or ()) for n in held}
+    ok(set(named.values()) == {3}, f"the finding names the runs it is about: only they are held back ({named})")
+    ok(["llama.cpp loaded a CPU library from another build in this run, so this number does not show this version" in notes["flagged"][0],
+        "from another build (b800) in this run" in notes["flagged-name"][0],
+        "nothing shows which CPU library llama.cpp loaded in this run, so this number may not show this version" in notes["silent-one"][0]]
+       == [True] * 3 and all("runs keep their number, in no order: " in notes[n][0] for n in ("flagged", "flagged-name", "silent-one")),
+       f"a run whose record says it keeps its number: a note, with the page's words ({[notes[n] for n in ('flagged', 'flagged-name', 'silent-one')]})")
+    ok(sorted(n for n in notes if notes[n] and not any("keep their number" in t for t in notes[n])) == ["kinds", "linked-anew", "linked-old", "silent-mixed", "silent-old"],
+       "a note: a launch of more than 2 s that does not say it, a side build's old record that does not, and the Snapdragon file's "
+       f"old runs, their record written anew or not, which computed with the part they start with ({ {n: t for n, t in notes.items() if t} })")
+    ok(any("with different kinds of CPU part: android_armv8.0_1 (b700), android_armv9.0_1 (" in t for t in notes["kinds"]),
+       f"two builds with different kinds of CPU part on one phone: a note names both ({notes['kinds']})")
+    unread = {n: res[os.path.basename(u)]["cpu_part_unread"] for n, u in units.items()}
+    told = {n: [t for t in res[os.path.basename(u)]["notes"] if "named its CPU part" in t] for n, u in units.items()}
+    ok(sorted(n for n in unread if unread[n]) == ["silent", "silent-alone", "silent-crash", "silent-exit", "silent-flagged", "silent-flat", "silent-lab"]
+       and unread == told
+       and all(len(t) == 1 and t[0].startswith("no llama.cpp launch on SM-S942U1 named its CPU part: ") and ";" not in t[0]
+               for t in unread.values() if t),
+       f"no launch of a phone named its part, flagged runs included: one sentence instead of a note per cell ({unread['silent-flagged']})")
+    ok("nothing shows that" in unread["silent-lab"][0] and "in no order until it does" in unread["silent-flagged"][0]
+       and "silent-lab" not in held, f"on a lab phone it costs a number not even its order ({unread['silent-lab']})")
+    failed = {n: sum(f["rule"] == "failures" for f in res[os.path.basename(units[n])]["findings"])
+              for n in ("silent-flagged", "silent-crash", "silent-exit", "silent-lost", "flagged")}
+    ok(failed == {"silent-flagged": 0, "silent-crash": 4, "silent-exit": 1, "silent-lost": 3, "flagged": 0}
+       and all(rules(res[os.path.basename(units[n])]) == rules(res[os.path.basename(units["own"])]) for n in ("silent-flagged", "flagged")),
+       f"a marked run costs its set of runs nothing; a launch that failed for another reason is listed as before ({failed})")
+
+
 def beside_stamp_cases(tmp, raw, hist):
     print("--- engine-stamp: a beside release has its own slot, identified by the capture")
     et_pin = LOCK["arms"]["executorch"]["tag"]
@@ -1084,6 +1222,7 @@ def beside_stamp_cases(tmp, raw, hist):
     os.remove(os.path.join(bp, jsonl_of(cell("llama.cpp", LLAMA_MODEL, LLAMA))))
     for pinned_stamp, beside_stamps, expected in (
             (et_pin, [beside_tag] * 4, set()),
+            (et_pin, [beside_tag + "-snapdragon"] * 4, set()),      # as a llama.cpp GPU build of the release says it
             (et_pin, [et_pin] * 4, {"engine-stamp"}),
             # the pinned build's stamp in the middle of the other's launch: two builds at work at one time
             (et_pin, [beside_tag] * 3 + [et_pin], {"engine-stamp", "launches-overlap"}),
@@ -1812,6 +1951,23 @@ def main():
        + f" ({drift[:1]})")
     ok(res[os.path.basename(ia)]["verdict"] == "PASS" and clean(res[os.path.basename(ia)], set()),
        "its anchor phase without a LiteRT-LM cell: PASS")
+    # every other runtime's older release is a note, so that a platform without a newer release holds nothing back
+    oa = anchor_dir(raw, "2099-08-03-dashboard-v1-m4max-anchor-mac")
+    od = payload_dir(raw, "2099-08-03-dashboard-v1-m4max-mac", os.path.basename(oa), records=cell("llama.cpp", LLAMA_MODEL, "b8999"))
+    ora = ios_anchor(raw, "2099-08-03-dashboard-v1-iphone18pro-anchor-ios")
+    orp = campaign(raw, "2099-08-03-dashboard-v1-iphone18pro-ios")
+    session(orp, "payload", os.path.basename(ora))
+    ort = "onnxruntime-genai 0.9.0 (release ios xcframework)"
+    write_jsonl(orp, "onnxruntime-genai-cpu_onnx-community_Qwen3-0_6B-ONNX_short-chat.jsonl",
+                [dict(r, device=dict(IOS_DEVICE)) for r in cell("onnxruntime-genai-cpu", "onnx-community/Qwen3-0.6B-ONNX", ort)])
+    rc, res, out = run([oa, od, ora, orp], history=hist)
+    for d, arm, stamp in ((od, "mac llama.cpp", "b8999"), (orp, "ios onnxruntime-genai-cpu", ort)):
+        r = res[os.path.basename(d)]
+        said = [n for n in r["notes"] if n.startswith(f"pin-drift: {arm} stamps {stamp} x4: older than ")]
+        ok(len(said) == 1 and "pin-drift" not in rules(r),
+           f"{arm} stamping an older release than a platform's pin: a pin-drift note, no finding ({said[:1]})")
+    ok(not any(n.startswith("pin-drift") for d in (oa, ora) for n in res[os.path.basename(d)]["notes"]),
+       "a runtime at its newest pin, or one without a release number (MLX's revision): no such note")
     newer = [s for t, s in PIN_BLOCKS if release(t) and release(t) > release(OLD)]
     android_block = any(k == "android" for k in LITERT)
     if OLD == LITERT_APPLE and newer and all(newer) and (android_block or release(PINS.get("litert-lm")) <= release(OLD)):
@@ -2150,6 +2306,7 @@ def main():
 
     check_gpu_gate(tmp)
     check_release(tmp)
+    check_engine_parts(tmp)
 
     print("--- usage")
     rc, res, out = run([os.path.join(raw, "no-such-dir")], history=hist)

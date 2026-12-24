@@ -44,8 +44,9 @@ For a LiteRT-LM GPU row (including an omitted `backend=`), prefetch budgets one
 model file's size for the GPU weight cache and 30% of the model file's size
 (rounded up to whole bytes) per distinct model file for the program cache.
 On 2026-12-21 the 15.38 GB Qwen3.8-27B bundle used 4.51 GB of program caches;
-smaller bundles used a lower proportion. The matrix runner attempts to delete
-newly written, unused weight caches after every launch, so the estimate combines
+smaller bundles used a lower proportion. The matrix runner keeps the weight cache
+of one row at a time: a launch that is not recorded writes it, and it goes after the
+row's last launch or when the runner stops, so the estimate combines
 the largest missing weight cache with all distinct models' missing retained
 program caches. This assumes the normal weight-cache cleanup succeeds. Each
 allowance is zero if its matching file already exists in the runner's cache

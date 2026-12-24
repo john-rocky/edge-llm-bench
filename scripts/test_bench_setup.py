@@ -868,7 +868,7 @@ class AndroidTest(SetupCase):
             "v2.1.0": {name: f"flat {name}".encode() for name in (*tools, "libdawn.so")},
             "v2.1.0-pregpu": {name: f"gpu {name}".encode() for name in (*tools, "libdawn.so", "libgpu.so")},
             "v2.0.0": {name: f"old {name}".encode() for name in (*tools, "libdawn.so")},
-            "b200": {name: f"llama {name}".encode() for name in ("llama-cli", "llama-bench", "libllama.so")}}
+            "b200": {name: f"llama {name}".encode() for name in ("llama-cli", "llama-bench", "llama-server", "libllama.so")}}
 
         def entry(label, tools):
             files = self.engines[label]
@@ -876,12 +876,12 @@ class AndroidTest(SetupCase):
                     "so_files": {name: sha256(data) for name, data in files.items() if name.endswith(".so")}}
         self.pins = {"android_pins": {"litert-lm": "v2.1.0", "llama.cpp": "b200"},
                      "litert-lm": {label: entry(label, tools) for label in ("v2.0.0", "v2.1.0", "v2.1.0-pregpu")},
-                     "llama.cpp": {"b200": entry("b200", ("llama-cli", "llama-bench"))}}
+                     "llama.cpp": {"b200": entry("b200", ("llama-cli", "llama-bench", "llama-server"))}}
         for label, variant in (("v2.1.0", "standard"), ("v2.1.0-pregpu", "pregpu")):
             name = f"litert-lm-{label}-android-arm64"
             self.publish("android-arm64", "v2.1.0", variant, f"android-{label}", f"{name}.tar.gz",
                          packed(name, {**self.engines[label], "SHA256SUMS": b"not read"}, modes=tools), {})
-        body = packed("llama-b200", {**self.engines["b200"], "LICENSE": b"MIT"}, modes=("llama-cli", "llama-bench"))
+        body = packed("llama-b200", {**self.engines["b200"], "LICENSE": b"MIT"}, modes=("llama-cli", "llama-bench", "llama-server"))
         self.server["https://github.com/ggml-org/llama.cpp/releases/download/b200/llama-b200.tar.gz"] = body
         self.lock["arms"]["llama.cpp"]["android"] = {"tag": "b200", "artifact": "llama-b200.tar.gz",
                                                      "artifact_sha256": sha256(body)}
@@ -943,6 +943,30 @@ class AndroidTest(SetupCase):
         self.assertEqual((code, err), (0, ""), out)
         self.assertEqual(out.count("already on the phone"), 3)
         self.assertEqual((len(self.asked), (self.phones / "ONE/pushed").read_text()), (3, pushed))
+
+    def test_a_phone_with_a_llama_file_of_its_own(self):
+        """The rows on its CPU start that file (android/phone-settings.json): the setup lays it beside the plain one."""
+        sys.path.append(str(REPO / "android/bench"))
+        import phone_settings
+        import run_cell
+        import side_build_fetch
+        label, asked, said = phone_settings.llama_release() + "-snapdragon", [], ["could not be read: it is not on the device"]
+        with patch.dict(phone_settings.LLAMA_CPU, {"SM-S999": {"file": "snapdragon", "ubatch": None}}, clear=True), \
+                patch.object(side_build_fetch, "fetch", lambda build, found, problem: asked.append(("fetch", build.label, found.name))), \
+                patch.object(run_cell, "side_build_witness", lambda tool, serial: said[0]), \
+                patch.object(run_cell, "push_side_build", lambda build, serial: asked.append(("push", build.path, serial))):
+            with patch.object(run_cell, "side_build_problem", lambda build, pins: None):
+                code, out, err = self.setup_android()
+            self.assertEqual((code, err), (0, ""), out)
+            self.assert_pinned()
+            self.assertEqual(asked, [("fetch", label, f"fetch_llama_android.sh {label}"), ("push", f"{self.PHONE}/engines/{label}", "ONE")])
+            self.assertIn(f"llama.cpp b200, llama.cpp {label}.", out)
+            said[0] = None      # a second setup: the phone has it, and nothing is sent
+            with patch.object(run_cell, "side_build_problem", lambda build, pins: None):
+                code, out, err = self.setup_android()
+            self.assertEqual((code, err, [x[0] for x in asked]), (0, "", ["fetch", "push", "fetch"]), out)
+            with patch.object(run_cell, "side_build_problem", lambda build, pins: "llama-server is missing"):
+                self.assert_stops(self.setup_android(), f"is not the pinned llama.cpp {label} (llama-server is missing)", "Move that folder away")
 
     def test_a_folder_of_its_own_for_a_test_on_a_phone_in_use(self):
         """BENCH_PHONE_DIR: a first setup, while the engines the phone already has stay as they are."""

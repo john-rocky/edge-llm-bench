@@ -20,4 +20,4 @@ PyTorch's mobile inference stack, with a CoreML delegate that targets the ANE/GP
 
 ## How it runs here
 
-ExecuTorch's own runners on our own exports: [`docs/executorch-arm-v1.md`](../docs/executorch-arm-v1.md). What is measured: [`results/summary/coverage.md`](../results/summary/coverage.md).
+ExecuTorch's own runners on our own exports: [`docs/executorch-arm-v1.md`](../docs/executorch-arm-v1.md). What is measured: [`results/summary/README.md`](../results/summary/README.md#which-runtime-is-measured-on-which-device).

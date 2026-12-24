@@ -78,6 +78,9 @@ class Files:
                 if wanted and not os.path.exists(os.path.join(self.path, f"page/{run}.{name}")):
                     self.put(f"page/{run}.{name}", data.encode())
             with tarfile.open(fileobj=packed, mode="w:gz") as tar:
+                top = tarfile.TarInfo(folder)
+                top.type, top.mode = tarfile.DIRTYPE, 0o755
+                tar.addfile(top)
                 for name, data in (("SESSION.json", "{}"), ("app-path-android/x.json", "{}"),
                                    ("changes.json", changes), ("digest.txt", text)):
                     if name in ("changes.json", "digest.txt") and not there:
@@ -303,6 +306,19 @@ class Over(Case):
         self.assertIn("run 0001 is over since 03-01 14:17, complete; the next one is due 03-08 12:17; run fabc123: 2 numbers changed, 2.00 of 10 dollars", lines[0])
         self.assertTrue(lines[1].startswith("run fabc123: Engine v3 (before: v2)."), lines)
         self.assertEqual(len(lines), 2)
+
+    def test_two_archives_are_unpacked_at_once(self):
+        """Into a folder that is not there yet: both threads find it missing before either of them makes it."""
+        there = [self.files.results("0001", device=device) for device in ("a-1", "b-2")]
+        copy, makedirs, both = os.path.join(self.top, "copy"), os.makedirs, threading.Barrier(2)
+
+        def meet(name, mode=0o777, exist_ok=False):
+            if name == os.path.join(copy, "raw") and not exist_ok:      # tarfile makes a missing folder this way
+                both.wait(60)
+            return makedirs(name, mode, exist_ok)
+        with mock.patch.object(os, "makedirs", meet):
+            self.assertEqual(week_news.fetch(week_news.Folder(self.files.path), copy), 4)
+        self.assertEqual(sorted(os.listdir(os.path.join(copy, "raw"))), sorted(there))
 
 
 class Begins(Case):
@@ -939,7 +955,7 @@ class Real(unittest.TestCase):
         files, page = Files(os.path.join(top.name, "bucket")), test_history_page.HistoryPage("test_a_slowdown_of_8_percent_is_reported")
         self.addCleanup(page.doCleanups)
         page.setUp()
-        page.results.weeks(["v0.21.0"] * 6 + ["v0.22.0"], **{"v0.22.0": (80.0, 1000.0)})
+        page.results.weeks(["v0.21.0"] * 6 + ["v0.22.0"] * 2, **{"v0.22.0": (80.0, 1000.0)})
         text, changes = page.digest("--link", "page/0003.html")
         self.assertTrue(changes["changed"])
         written = [text, json.dumps(changes)]
@@ -949,7 +965,7 @@ class Real(unittest.TestCase):
         lines, _ = week_news.say(facts, at(1))
         self.assertRegex(lines[0], r"; [1-9]\d* numbers? changed")
         self.assertEqual(len(lines) - 1, len([ln for ln in written[0].splitlines() if ln != "page/0003.html"]), "every line of it, and no line that holds only the page's name")
-        self.assertRegex("\n".join(lines), r"\n(run 0003: )?Lower: LiteRT-LM decode .* 79\.2 tokens per second with v0\.22\.0 ")
+        self.assertRegex("\n".join(lines), r"\n(run 0003: )?Lower: LiteRT-LM decode .* 80\.0 tokens per second with v0\.22\.0 ")
         self.assertEqual("\n".join(lines).count("page/0003.html"), 1)
 
     def test_the_rules_are_those_of_the_week(self):

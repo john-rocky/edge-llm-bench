@@ -15,15 +15,20 @@ import subprocess
 import sys
 import tempfile
 import unittest
+import unittest.mock
 
 SCRIPTS = Path(__file__).resolve().parent
 REPO = SCRIPTS.parent
 sys.path.insert(0, str(SCRIPTS))
 import mlxlm_mac  # noqa: E402
+import public_files  # noqa: E402
 import validate_cells  # noqa: E402
+
+unittest.mock.patch.object(public_files, "not_public", return_value="").start()      # the made-up records name files that no table has
 
 REV = "a" * 40
 MODEL = "mlx-community/test-model-4bit"
+CACHED = f"{MODEL}/{REV}"
 LIBS = ("mlx/core.cpython-314-darwin.so", "mlx/lib/libmlx.dylib", "mlx/lib/mlx.metallib")
 
 CORE_STUB = '''
@@ -38,6 +43,8 @@ def get_peak_memory():
 
 LM_STUB = '''
 import os
+import random
+import time
 from types import SimpleNamespace
 SPEED = float(open(os.path.join(os.path.dirname(__file__), "speed.txt")).read())
 WORDS = ("on-device AI keeps private data on the phone so replies work offline without any cloud "
@@ -55,9 +62,10 @@ class Tokenizer:
         assert not tokenize and add_generation_prompt
         return "<bos><user>" + messages[0]["content"] + "<model>"
     def encode(self, text, add_special_tokens=True):
-        return [1] + [3 + i % 50 for i in range(len(text.split()))]
+        return [1] + [3 + i % 50 for i in range(len(text) // 4)]
     def decode(self, toks):
-        return " ".join(WORDS[t % len(WORDS)] for t in toks)
+        mixed = random.Random(0)        # a reply that goes round in circles counts in no order
+        return " ".join(mixed.choice(WORDS) for t in toks)
 
 def load(path):
     assert os.environ.get("HF_HUB_OFFLINE") == "1"
@@ -69,15 +77,26 @@ def stream_generate(model, tokenizer, prompt, max_tokens, prefill_step_size):
         fh.write("call\\n")
     n = sum(1 for _ in open(calls))
     if os.environ.get("STUB_FAIL_AT") and n == int(os.environ["STUB_FAIL_AT"]):
-        raise RuntimeError("stand-in engine error")
+        raise RuntimeError("stand-in engine error" + os.environ.get("STUB_ERROR", ""))
     import mlx.core
     mlx.core._allocate(1500000000)
+    prompt_tps, slow = 1000.0 * SPEED, float(os.environ.get("STUB_PROMPT_S", 0))
+    if slow:        # a prompt that takes its time, and a clock that says so
+        tic = time.perf_counter()
+        time.sleep(slow)
+        prompt_tps = len(prompt) / (time.perf_counter() - tic)
+    reply_tps, slow = 100.0 * SPEED, float(os.environ.get("STUB_REPLY_S", 0))
+    if slow:        # the same for a reply: as long as its clock says
+        reply_tps = max_tokens / slow
+        end = time.perf_counter() + slow
     for i in range(max_tokens):
+        if slow and i == max_tokens - 1:
+            time.sleep(max(0, end - time.perf_counter()))
         tok = 2 if i == 10 else 3 + (i * 7) % 200
         if tok in tokenizer.eos_token_ids:
             return
-        yield SimpleNamespace(token=tok, prompt_tokens=len(prompt), prompt_tps=1000.0 * SPEED,
-                              generation_tokens=i + 1, generation_tps=100.0 * SPEED)
+        yield SimpleNamespace(token=tok, prompt_tokens=len(prompt), prompt_tps=prompt_tps,
+                              generation_tokens=i + 1, generation_tps=reply_tps)
 '''
 
 
@@ -187,7 +206,7 @@ class Cells(unittest.TestCase):
                            (f"mac mlx-lm {MODEL} long-context-1024-gen256 file=rel/dir", "local folder path"),
                            (f"mac mlx-lm {MODEL} long-context-1024-gen256 file=/x revision={REV}", "exactly one of"),
                            (base + " context-tokens=2048", "takes no context-tokens="),
-                           (f"mac mlx-lm {MODEL} long-context-2048-gen256 revision={REV}", "v1 tasks"),
+                           (f"mac mlx-lm {MODEL} long-context-3072-gen256 revision={REV}", "v1 tasks"),
                            (f"android mlx-lm {MODEL} short-chat revision={REV}", "Mac-only")):
             errors, _ = self.check(line)
             self.assertTrue(any(want in e for e in errors), (line, errors))
@@ -263,6 +282,110 @@ class Runner(unittest.TestCase):
         self.assertIn("name two folders", r.stderr)
         self.assertFalse(out.exists())
 
+    def test_the_wall_clock_of_a_reply_starts_at_its_first_token(self):
+        """With the prompt in it the two clocks of a reply disagree, and it gets no order (render_leaderboard.CLOCKS_APART)."""
+        out = Path(self.tmp.name) / "wall.jsonl"
+        r = self.instrument(self.venv_a / "bin" / "python", "--model-id", MODEL, "--revision", REV, "--task",
+                            "short-chat", "--runs", "1", "--output", str(out), STUB_PROMPT_S="0.5")
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        rec = json.loads(out.read_text().splitlines()[-1])
+        reply_s = 127 / rec["metrics"]["decodeTokensPerSecondWallClock"]
+        self.assertGreater(reply_s, 0)
+        self.assertLessEqual(reply_s, rec["conditions"]["launchWallSeconds"] - 0.499)
+
+    def test_the_launches_of_a_number_are_told_apart(self):
+        """The records of one launch and of two, read as a number of the results page and held against another engine's."""
+        import build_summary
+        import test_same_state as fixture
+        board, task = fixture.board, "long-context-1024-gen256"
+        out, w4 = Path(self.tmp.name) / "launches.jsonl", {"groups": {k: {"width": "4", "weights": 1, "bpw": 4.5} for k in ("body", "embedding")}, "tied_head": True, "format": "mlx"}
+        for launches in (1, 2):
+            r = self.instrument(self.venv_a / "bin" / "python", "--model-id", MODEL, "--revision", REV, "--task", task,
+                                "--runs", "3", "--output", str(out), STUB_PROMPT_S="0.1", STUB_REPLY_S="0.4")
+            self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+            recs = [json.loads(line) for line in out.read_text().splitlines()]
+            # as the summary holds them
+            rows = [dict({k: "" if v is None else str(v) for k, v in build_summary.device_row(str(out), d, {}).items()}, source_record=d["id"]) for d in recs]
+            self.assertEqual(len(rows), 4 * launches)
+            self.assertEqual({x["text_check"] for x in rows}, {"PASS"})
+            self.assertEqual([x["prefill_tps"] for x in rows], [str(d["metrics"]["prefillTokensPerSecond"]) for d in recs])
+            number = board.arm_row(rows)
+            launched = [x for x in board.launch_rows(rows, rows) if x["cold_run"] == "False"]
+            self.assertEqual([len(x[board.COUNTED_PASSES]) for x in launched], [3] * launches)
+            self.assertEqual({key for _, key in number["records"]}, {d["id"] for d in recs if d["conditions"]["runIndex"]}, "every pass after the first of each launch")
+            self.assertEqual({board.pass_state(x) for x in launched}, {board.FULL_PASS})
+            # the record names the folder of the snapshot, the test app names no file: it is one model, with one entry in the table of bits
+            self.assertEqual({x["model_file"] for x in rows}, {REV})
+            with unittest.mock.patch.object(board, "_known_bits", lambda: ({}, {(MODEL, ""): w4})):
+                for times, ahead in ((0.5, 0), (2, 1)):
+                    # the test app in the same set of runs, at half the speed and at twice the speed
+                    app = [dict(x, runtime="mlx-swift", model_file="", **{k: str(float(x[k]) * times) for k in ("decode_tps", "decode_tps_wall", "prefill_tps")}) for x in rows]
+                    pair = ("mlx-lm", number), ("mlx-swift", board.arm_row(app))
+                    for metric in ("decode_tps", "prefill_tps"):
+                        self.assertEqual(board.order("mac", task, *pair, metric), (ahead, board.SAME_BITS), board.not_ranked("mac", task, *pair, metric))
+
+    def test_no_record_names_the_home_folder(self):
+        """Everything of the trial lies in the home folder: python, the packages, the repository, the model, the output; an error's text names it."""
+        import build_summary
+        home = Path(self.tmp.name).resolve()
+        local, out = home / "my models" / "test-4bit", home / "out dir" / "home.jsonl"
+        shutil.copytree(self.folder, local)
+        for source, fails in ((["--revision", REV], False), (["--file", str(local)], False), (["--revision", REV], True)):
+            env = {"STUB_FAIL_AT": str(self.calls(self.venv_a) + 2), "STUB_ERROR": f" in {home}/a.py, home {home}"} if fails else {}
+            r = self.instrument(self.venv_a / "bin" / "python", "--model-id", MODEL, *source, "--task", "short-chat", "--runs", "1",
+                                "--output", str(out), "--campaign-dir", str(out.parent), HOME=str(home), **env)
+            self.assertEqual(r.returncode, int(fails), r.stdout + r.stderr)
+        text, recs = out.read_text(), [json.loads(line) for line in out.read_text().splitlines()]
+        self.assertEqual([x["status"] for x in recs], ["ok"] * 5 + ["failed"])
+        for words in (text, out.with_suffix(".log").read_text()):
+            self.assertNotIn(home.name, words)
+            self.assertIn("in ~/a.py, home ~", words)
+        self.assertEqual([x["model"]["file"] for x in recs], [CACHED] * 2 + ["test-4bit"] * 2 + [CACHED] * 2)
+        self.assertEqual([x["model"].get("hfRepoId") for x in recs], [MODEL] * 2 + [None] * 2 + [MODEL] * 2)
+        self.assertEqual([x["provenance"]["modelFolder"] for x in recs], [x["model"]["file"] for x in recs])
+        self.assertEqual(recs[0]["conditions"]["mlxPackageRoot"], "~/" + str((self.venv_a / "site").resolve().relative_to(home)))
+        # a shell opens the command to the words that ran
+        opened = subprocess.run(["bash", "-c", "printf '%s\\n' " + recs[2]["provenance"]["command"]], capture_output=True, text=True, env=dict(self.env, HOME=str(home)))
+        self.assertEqual(opened.stdout.splitlines()[2:], ["--model-id", MODEL, "--file", str(local), "--task", "short-chat", "--runs", "1",
+                                                          "--output", str(out), "--campaign-dir", str(out.parent)])
+        # the summary reads a record of before in the same way: its model file is the folder's last name, the revision
+        old = dict(recs[0], model={k: v for k, v in dict(recs[0]["model"], file=str(self.folder)).items() if k != "hfRepoId"})
+        rows = [build_summary.device_row(str(out), x, {}) for x in (old, recs[0])]
+        self.assertEqual(rows[0], rows[1])
+        self.assertEqual(rows[1]["model_file"], REV)
+        # the reply is the model's: nothing in it is changed
+        said = str(Path.home())
+        self.assertEqual(mlxlm_mac.without_home({"decodedText": said, "x": [said + "/a", said + "-b", 1]}), {"decodedText": said, "x": ["~/a", said + "-b", 1]})
+
+    def test_no_record_names_another_program(self):
+        """The programs busy beside a run are one sum in the record, and the summary reads the same share from it."""
+        import build_summary
+        out = Path(self.tmp.name) / "beside.jsonl"
+        r = self.instrument(self.venv_a / "bin" / "python", "--model-id", MODEL, "--revision", REV, "--task", "short-chat", "--runs", "1",
+                            "--output", str(out), "--campaign-dir", str(out.parent))
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        rec = json.loads(out.read_text().splitlines()[-1])
+        busy = ["Some App (Helper):31.5%", "syncd:22%"]
+        for others, said, cores in ((busy, ["other programs:53.5%"], 0.535), ([], [], 0), (None, None, None)):
+            one = json.loads(json.dumps(rec))
+            one["conditions"].pop("busyOthers", None)
+            if others is not None:
+                one["conditions"]["busyOthers"] = others
+            for when in ("hostBefore", "hostAfter"):
+                one["provenance"][when]["others"] = others
+            out.write_text("")
+            mlxlm_mac.write_record(one, out)
+            got = json.loads(out.read_text())
+            self.assertNotRegex(out.read_text(), "Some App|syncd")
+            self.assertEqual([got["conditions"].get("busyOthers"), *(got["provenance"][w]["others"] for w in ("hostBefore", "hostAfter"))], [said] * 3)
+            self.assertEqual([build_summary.beside_cores_of(x) for x in (one, got)], [cores, cores])
+            # another program may hand over a record that has this form already: nothing of it changes, the repository least of all
+            self.assertEqual(got["model"]["file"], CACHED)
+            out.write_text("")
+            mlxlm_mac.write_record(got, out)
+            self.assertEqual(json.loads(out.read_text()), got)
+        self.assertIsNone(mlxlm_mac.sum_only(["a:3%", "a 24.3 %"]), "an entry of another form is not a quiet Mac")
+
     def test_failed_run_stays(self):
         """A run that raises stays in the capture as a failed record; the cell exits 1."""
         out = Path(self.tmp.name) / "fail.jsonl"
@@ -271,21 +394,21 @@ class Runner(unittest.TestCase):
                             "short-chat", "--runs", "3", "--output", str(out), STUB_FAIL_AT=str(before + 3))
         self.assertEqual(r.returncode, 1, r.stdout + r.stderr)
         recs = [json.loads(line) for line in out.read_text().splitlines()]
-        self.assertEqual([x["status"] for x in recs], ["ok", "failed"], "warm-up, run 1 ok, run 2 raised")
-        self.assertIn("run raised: RuntimeError: stand-in engine error", recs[1]["conditions"]["protocolFlags"][-1])
-        self.assertEqual(recs[1]["conditions"]["runIndex"], 2)
+        self.assertEqual([x["status"] for x in recs], ["ok", "ok", "failed"], "the first pass and run 1 ok, run 2 raised")
+        self.assertIn("run raised: RuntimeError: stand-in engine error", recs[2]["conditions"]["protocolFlags"][-1])
+        self.assertEqual(recs[2]["conditions"]["runIndex"], 2)
         for key in ("decodeTokensPerSecond", "generatedTokenCount", "decodeTokensPerSecondWallClock"):
-            self.assertNotIn(key, recs[1]["metrics"])
+            self.assertNotIn(key, recs[2]["metrics"])
         self.assertEqual(recs[0]["metrics"]["generatedTokenCount"], 128, "short-chat's budget")
-        # a warm-up that raises: one failed record, no timed run
-        out2 = Path(self.tmp.name) / "fail-warmup.jsonl"
+        # a first pass that raises: one failed record, no run after it
+        out2 = Path(self.tmp.name) / "fail-first.jsonl"
         before = self.calls(self.venv_a)
         r = self.instrument(self.venv_a / "bin" / "python", "--model-id", MODEL, "--revision", REV, "--task",
                             "short-chat", "--runs", "2", "--output", str(out2), STUB_FAIL_AT=str(before + 1))
         self.assertEqual(r.returncode, 1, r.stdout + r.stderr)
         recs = [json.loads(line) for line in out2.read_text().splitlines()]
-        self.assertEqual([(x["status"], x["conditions"]["runIndex"]) for x in recs], [("failed", 0)])
-        self.assertIn("warm-up raised", recs[0]["conditions"]["protocolFlags"][-1])
+        self.assertEqual([(x["status"], x["conditions"]["runIndex"], x["metrics"]["coldRun"]) for x in recs], [("failed", 0, True)])
+        self.assertIn("first pass raised", recs[0]["conditions"]["protocolFlags"][-1])
 
     def test_refusals(self):
         out = Path(self.tmp.name) / "refuse.jsonl"
@@ -334,7 +457,7 @@ class Runner(unittest.TestCase):
         run = subprocess.run(["bash", str(runner), "run", str(cells)], capture_output=True, text=True,
                              env=dict(self.env, CAMPAIGN="two", ROUNDS="2"))
         self.assertEqual(run.returncode, 0, run.stdout[-3000:] + run.stderr[-3000:])
-        # per venv: 2 rounds x (1 warm-up + 2 timed runs) generations, the dry run none
+        # per venv: 2 rounds x (the first pass + 2 runs) generations, the dry run none
         self.assertEqual((self.calls(self.venv_a) - calls_before[0], self.calls(self.venv_b) - calls_before[1]), (6, 6))
         self.assertIn("yardstick: not needed", run.stdout)
         camp = self.repo / "results" / "raw" / "two"
@@ -356,7 +479,8 @@ class Runner(unittest.TestCase):
         for name in captures:
             recs = [json.loads(line) for line in (camp / name).read_text().splitlines()]
             beside = "_beside0_33_0_" in name
-            self.assertEqual(len(recs), 4, "2 runs x 2 rounds")
+            self.assertEqual([(x["conditions"]["runIndex"], x["metrics"]["coldRun"], x["conditions"]["passState"]) for x in recs],
+                             [(0, True, "first pass"), (1, False, "after a full pass"), (2, False, "after a full pass")] * 2)
             for rec in recs:
                 self.assertEqual(rec["runtime"], "mlx-lm")
                 self.assertEqual(rec["engineVersion"], "0.33.0" if beside else "0.32.5")
@@ -365,16 +489,15 @@ class Runner(unittest.TestCase):
                 self.assertEqual(rec["conditions"]["engines"]["mlx-lm"], "0.32.2")
                 self.assertEqual(rec["conditions"]["versionSlot"], "beside" if beside else "pinned")
                 self.assertEqual(rec["conditions"]["mlxPackageRoot"],
-                                 str((self.venv_b if beside else self.venv_a) / "site"))
+                                 str((self.venv_b if beside else self.venv_a) / "site").replace(str(Path.home()) + "/", "~/", 1))
                 self.assertAlmostEqual(rec["metrics"]["decodeTokensPerSecond"], 110.0 if beside else 100.0, places=6)
                 self.assertAlmostEqual(rec["metrics"]["prefillTokensPerSecond"], 1100.0 if beside else 1000.0, places=6)
                 # the stand-in allocates 1,500 MB per generation: the high-water of one run only when reset before it
                 self.assertEqual(rec["metrics"]["memoryPeakAllocatedMB"], 1500.0)
                 self.assertEqual(rec["metrics"]["generatedTokenCount"], 256, "the stop token does not end the run")
                 self.assertEqual(rec["conditions"]["firstStopIndex"], 10)
-                self.assertFalse(rec["metrics"]["coldRun"])
                 self.assertEqual(rec["model"], {"id": MODEL, "quantization": "mlx-affine-4bit-g64",
-                                                "file": str(self.folder), "hfRevision": REV})
+                                                "file": CACHED, "hfRepoId": MODEL, "hfRevision": REV})
                 self.assertEqual(rec["status"], "ok", rec["conditions"].get("protocolFlags"))
                 self.assertEqual(rec["conditions"]["promptVersion"], "noref-2026-10-19")
                 self.assertEqual(rec["conditions"]["chatTemplate"], "jinja")
@@ -387,7 +510,7 @@ class Runner(unittest.TestCase):
         summary, count = build_summary.build_device([str(camp.parent)], str(self.repo / "summary"))
         with open(summary, newline="", encoding="utf-8") as fh:
             rows = [r for r in csv.DictReader(fh) if r["runtime"] == "mlx-lm"]
-        self.assertEqual((count, len(rows)), (8, 8))
+        self.assertEqual((count, len(rows)), (12, 12))
         for row in rows:
             speed = 110.0 if row["engine_version"] == "0.33.0" else 100.0
             self.assertEqual([round(float(row[k] or 0), 6) for k in ("prefill_tps", "decode_tps")], [10 * speed, speed], row["engine_version"])

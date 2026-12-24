@@ -77,17 +77,19 @@ public final class CoreAIRuntime: LLMRuntime, @unchecked Sendable {
     // what the load measured (the YARDSTICK_COREAI_PREPARE line's values).
     nonisolated(unsafe) private var bundleVocabSize: Int?
     nonisolated(unsafe) private var stockPrepare: CoreAINativeBenchmark.Prepare?
+    nonisolated(unsafe) private var stockExport: String?
     #endif
 
     public init() {}
 
     /// Stock path: the bundle's `language.max_context_length`, i.e. the top rung of the
     /// static-shape ladder. Nothing outside the bundle sizes this engine's KV, so the record
-    /// carries this value rather than the requested `--context-tokens`.
+    /// carries this value rather than the requested `--context-tokens`. A dynamic export's cache begins at
+    /// 256 tokens and doubles as it fills (KVCache+CoreAI.swift): there the requested value stays, as for MLX.
     public var recordedContextTokens: Int? {
         get async {
             #if canImport(CoreAILanguageModels)
-            return stockLoaded ? bundleMaxContext : nil
+            return stockLoaded && engine is StaticShapeEngine ? bundleMaxContext : nil
             #else
             return nil
             #endif
@@ -206,6 +208,14 @@ public final class CoreAIRuntime: LLMRuntime, @unchecked Sendable {
     /// legacy single-step / PLE-table handling in `loadModel`.
     private static let stockFolderPrefix = "stock_"
 
+    /// The bundle folder and engine variant of a catalog model, and whether it is an export of Apple's own tool: its catalog
+    /// entry says so (`ModelInfo.coreAIAppleExport`), or the folder is one of the stock arm's. Only such a model takes the
+    /// stock path, and only it has the forced task.
+    static func bundle(of model: ModelInfo) -> (folder: String, variant: String?, appleExport: Bool)? {
+        if let folder = model.coreAIAppleExport { return (folder, nil, true) }
+        return bundleSpec(for: model.id).map { ($0.folder, $0.variant, $0.folder.hasPrefix(stockFolderPrefix)) }
+    }
+
     /// Legacy Gemma-4 PLE ids (bundle folder `gemma4_*`): their S=1 decode graphs need
     /// COREAI_CHUNK_THRESHOLD=1 before the engine's first framework touch, which
     /// BenchmarkApp.init (phone) and Yardstick.runCommand (Mac) set from this. Keyed on the
@@ -302,7 +312,7 @@ public final class CoreAIRuntime: LLMRuntime, @unchecked Sendable {
             throw LLMRuntimeError.modelNotInCatalog(model.id)
         }
         #if canImport(CoreAILanguageModels)
-        guard let spec = Self.bundleSpec(for: model.id) else {
+        guard let spec = Self.bundle(of: model) else {
             throw LLMRuntimeError.loadFailed("Unknown Core AI model id \(model.id).")
         }
         guard let bundleURL = Self.resolveBundleURL(folder: spec.folder) else {
@@ -312,7 +322,7 @@ public final class CoreAIRuntime: LLMRuntime, @unchecked Sendable {
                 + "(it must contain metadata.json, the .aimodel, and tokenizer/)."
             )
         }
-        if spec.folder.hasPrefix(Self.stockFolderPrefix) {
+        if spec.appleExport {
             try await loadStock(model, bundleURL: bundleURL, progress: progress)
             return
         }
@@ -429,6 +439,7 @@ public final class CoreAIRuntime: LLMRuntime, @unchecked Sendable {
         generateCalls = 0
         bundleVocabSize = nil
         stockPrepare = nil
+        stockExport = nil
         #endif
         _loadedModelId = nil
     }
@@ -562,6 +573,8 @@ public final class CoreAIRuntime: LLMRuntime, @unchecked Sendable {
             self.stockPrepare = CoreAINativeBenchmark.Prepare(
                 cached: cached, seconds: prepareSeconds, footprintPeakMB: prepareFootprintPeakMB,
                 engineWarmupSeconds: warmupSeconds)
+            self.stockExport = CoreAINativeBenchmark.exportNote(
+                mainAsset: mainURL, engine: String(describing: type(of: engine)), maxContext: bundle.maxContextLength)
             self.generateCalls = 0
             self.stockLoaded = true
             self._loadedModelId = model.id
@@ -785,7 +798,8 @@ public final class CoreAIRuntime: LLMRuntime, @unchecked Sendable {
             medianResidentMB: medianResidentMB, samples: samples,
             thermalInitial: ThermalMonitor.describe(thermalInitial),
             thermalPeak: ThermalMonitor.describe(thermalPeak),
-            thermalFinal: ThermalMonitor.describe(thermalFinal))
+            thermalFinal: ThermalMonitor.describe(thermalFinal),
+            wallSeconds: trialSeconds, footprintAfterMB: MemoryMonitor.footprintMB(), endedAt: Date())
         return (trial, trialSeconds)
     }
 
@@ -835,16 +849,17 @@ public final class CoreAIRuntime: LLMRuntime, @unchecked Sendable {
             throw LLMRuntimeError.unsupported(
                 "native benchmark needs prefill, decode and trials >= 1 (got \(prefill)x\(decode), \(trials) trials)")
         }
-        guard Self.bundleSpec(for: model.id)?.folder.hasPrefix(Self.stockFolderPrefix) == true else {
+        // ios/BenchmarkApp/scripts/release/verify_mac.sh looks for "is not a stock id": only a build with Core AI in it says so.
+        guard Self.bundle(of: model)?.appleExport == true else {
             throw LLMRuntimeError.unsupported(
-                "--coreai-native-benchmark measures Apple's own export on the stock path only "
-                + "(bundle folder \(Self.stockFolderPrefix)*); \(model.id) is not a stock id")
+                "--coreai-native-benchmark measures exports of Apple's own tool on the stock path only "
+                + "(ModelInfo.coreAIAppleExport, or a bundle folder \(Self.stockFolderPrefix)*); \(model.id) is not a stock id")
         }
         if _loadedModelId != model.id {
             try await loadModel(model) { _ in }
         }
         guard stockLoaded, let engine, let vocabSize = bundleVocabSize, let prepare = stockPrepare,
-              let contextTokens = bundleMaxContext
+              let contextTokens = bundleMaxContext, let export = stockExport
         else { throw LLMRuntimeError.modelNotLoaded }
 
         // 117–118: the synthetic prompt (llm-benchmark's default seed) and greedy sampling.
@@ -869,7 +884,7 @@ public final class CoreAIRuntime: LLMRuntime, @unchecked Sendable {
 
         let setup = CoreAINativeBenchmark.Setup(
             modelId: model.id, prefill: prefill, decode: decode, trials: trials, seed: seed,
-            contextTokens: contextTokens, prepare: prepare, warmupTrialSeconds: warmupSeconds)
+            contextTokens: contextTokens, export: export, prepare: prepare, warmupTrialSeconds: warmupSeconds)
         onTrial(setup, warmup)
 
         // 132–139: the timed trials, each sampled across (`sampledTrial`).
@@ -1007,6 +1022,8 @@ public enum CoreAINativeBenchmark {
         public let seed: UInt64
         /// The bundle's `language.max_context_length`; nothing passed in sizes this engine.
         public let contextTokens: Int
+        /// Which export ran (`exportNote`).
+        public let export: String
         public let prepare: Prepare
         public let warmupTrialSeconds: Double
     }
@@ -1030,6 +1047,11 @@ public enum CoreAINativeBenchmark {
         public let thermalInitial: String
         public let thermalPeak: String
         public let thermalFinal: String
+        /// The whole trial: pause, reset, generate.
+        public let wallSeconds: Double
+        /// phys_footprint right after it, the engine still loaded.
+        public let footprintAfterMB: Double
+        public let endedAt: Date
         public var cold: Bool { index == 0 }
     }
 
@@ -1038,6 +1060,14 @@ public enum CoreAINativeBenchmark {
         /// The warmup trial (index 0). Not one of `trials`, so not in the summary's mean.
         public let warmup: Trial
         public let trials: [Trial]
+    }
+
+    /// Which export ran, for the record: the main asset's name, the hash the export carries in its `main.hash` (the sha256 of its
+    /// weights file `main.mlirb`), the engine class it was given and the bundle's `max_context_length`.
+    static func exportNote(mainAsset: URL, engine: String, maxContext: Int) -> String {
+        let hash = (try? Data(contentsOf: mainAsset.appendingPathComponent("main.hash")))
+            .map { $0.map { String(format: "%02x", $0) }.joined() } ?? "not there"
+        return "\(mainAsset.lastPathComponent), main.hash \(hash), \(engine), max_context_length \(maxContext)"
     }
 
     /// One YARDSTICK_NATIVE_OK line per trial (the warmup's as trial=0 cold=1), in the LiteRT-LM

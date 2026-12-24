@@ -490,6 +490,8 @@ def settle(entries, device, the_plan, dirs, number=prompt_speed, now=None, count
         many = max([len(fell[(group[0], b)]) for b in {*(e.get("builds") or []), *row.builds}], default=0)
         if not (speed and row.rules == ["prefill-drop"]):
             out.append(Verdict(e, "person", f"again in {name}: {row.why()}", row))
+        elif any(s.get("passes", [""]) != passes(dirs, row.groups) for s in e["sittings"]):
+            out.append(Verdict(e, "person", f"far below its last run twice, and {name} counts another pass of a launch", row))
         elif not same or not all(agree(before.get(k), after.get(k)) for k in same):
             out.append(Verdict(e, "person", f"far below its last run twice, and {name} reads another speed", row))
         elif many >= TOGETHER:
@@ -543,11 +545,16 @@ def payload(dirs):
     return dirs[names[-1]]
 
 
+def passes(dirs, groups):
+    """The passes that the launches of `groups` count: a number of the second one is never held against one of the first."""
+    return sorted({m["row"].get("counted_pass") or "" for d in dirs.values() for m in d.members if m["group"] in groups and isinstance(m["row"], dict)})
+
+
 def sitting_part(row, dirs, number=prompt_speed, counted=gave_number):
     """What the state keeps of one sitting of a held row."""
     got = [n for n in dirs if row.group in dirs[n].groups]
     return {"dir": got[-1] if got else payload(dirs).name, "of": list(dirs), "started": payload(dirs).session.get("started"), "files": sorted(f for fs in row.files.values() for f in fs),
-            "partners": sorted(list(g) for g in row.partners),
+            "partners": sorted(list(g) for g in row.partners), "passes": passes(dirs, row.groups),
             "readings": [[list(k), v] for k, v in sorted(readings(dirs, row.groups, number).items())],
             "counted": sorted(list(k) for k, v in readings(dirs, row.groups, counted).items() if v),
             "details": row.details}

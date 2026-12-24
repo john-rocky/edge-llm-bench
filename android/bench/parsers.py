@@ -27,6 +27,7 @@ import json
 import math
 import os
 import re
+import statistics
 
 # litert_lm_main --benchmark / task mode (io_types.cc)
 RE_TTFT = re.compile(r"Time to first token: ([\d.]+) s")
@@ -58,10 +59,13 @@ RE_CAPTURED_OUTPUT = re.compile(r"(?m)^[IWEF]\d{4} [^\n]*\] Captured model outpu
 RE_INIT_TO_FIRST = re.compile(r"Init to first token: ([\d.]+) s")
 RE_INIT_TOTAL = re.compile(r"Init Total: ([\d.]+) ms")
 RE_PREFILL_TIME = re.compile(r"Prefill Turn 1: Processed \d+ tokens in (\S+) duration")
+RE_DECODE_TIME = re.compile(r"Decode Turn 1: Processed \d+ tokens in (\S+) duration")
+RE_LATER_PREFILL_TIME = re.compile(r"Prefill Turn (?:[2-9]|\d\d+): Processed \d+ tokens in (\S+) duration")
 RE_DURATION_PART = re.compile(r"([\d.]+)(ms|us|ns|h|m|s)")
 RE_GLOG_TIME = re.compile(r"[IWEF]\d{4} \d\d:\d\d:(\d{6,}\.\d+)")
 LINE_OPENING = "] Creating engine"
 LINE_RUNNING = "] Running single-turn conversation"
+LINE_CREATING = "] Creating conversation"
 
 # llama-cli perf lines. b8999's -st mode prints the bracket summary
 # "[ Prompt: 217.7 t/s | Generation: 20.6 t/s ]" (no token counts — those stay
@@ -103,7 +107,8 @@ def _logged_at(text, at):
 
 def litert_first_steps(text):
     """How long the first output token took after the prompt, per BenchmarkInfo of a LiteRT-LM console: a list of
-    {} | {"firstStepMS"}, in the order of parse_litert_iterations.
+    {} | {"firstStepMS"} | {"firstStepMS", "firstStepInReplyMS"}, in the order of parse_litert_iterations. "conversationMS" beside them:
+    how long the conversation took to open before the question went in, by the times of the two log lines.
 
     "Time to first token" is no measurement: the engine adds one MEAN decode step to the prompt's time
     (runtime/engine/io_types.cc:370-380 at v0.21.0; the same in v0.19.0 and v0.20.2). In a new process on a phone's GPU
@@ -139,6 +144,16 @@ def litert_first_steps(text):
         elif prompt and clock and total and i == 0:
             step = float(clock.group(1)) * 1e3 - float(total.group(1)) - _absl_ms(prompt.group(1))
         out.append({"firstStepMS": round(step, 3)} if step > 0 else {})
+        created = _logged_at(text, text.rfind(LINE_CREATING, start, mark.start()))
+        if None not in (created, running) and running >= created:
+            out[-1]["conversationMS"] = round((running - created) * 1e3, 3)
+        # the part of it that the reply's clock is sure to hold: that clock started no later than its length before this line,
+        # less the prompt turns that follow the reply (after one with a thinking part the engine reads it again without that part)
+        reply, printed = RE_DECODE_TIME.search(block), _logged_at(text, mark.end())
+        if step > 0 and reply and clock and None not in (opened, printed):
+            inside = ((opened + float(clock.group(1)) - printed) * 1e3 + _absl_ms(reply.group(1))
+                      + sum(map(_absl_ms, RE_LATER_PREFILL_TIME.findall(block))))
+            out[-1]["firstStepInReplyMS"] = round(min(max(inside, 0), step), 3)
         start = mark.end()
     return out
 
@@ -157,6 +172,98 @@ def builds_weight_cache(runtime, console):
     return runtime.startswith("litert-lm-cpu") and WEIGHT_CACHE_BUILD in console
 
 
+
+
+RE_VMRSS = re.compile(r"(?m)^VmRSS:\s+(\d+) kB")
+ENGINE_OUTPUT_LINE = "===ENGINE_OUTPUT==="
+# run_cell.sampler_shell: the first read comes 1 s after the launch and the search for the engine's process, each next one after
+# 0.5 s and the reading itself (the middle of 264 launches of 20 reads or more, by the times in LiteRT-LM's own log, 2026-12-23)
+RSS_FIRST_READ_S = 1.1
+RSS_READ_EVERY_S = {"SM-S942Q": 0.511, "Pixel 11 Pro": 0.539, "Pixel 8a": 0.584}
+RSS_READ_EVERY_OTHER_S = 0.53
+RE_ET_LOG_TIME = re.compile(r"(?m)^[IWE] (\d\d):(\d\d):(\d\d\.\d+) executorch:[^\n]*(RSS after loading model|Model loaded successfully|"
+                            r"RSS after finishing text generation)")
+RE_GEMMA4_GENERATION = re.compile(r"(?m)^\s*Generation:\s+([\d.]+) s ")
+
+
+RE_OPENCL_CONTEXT = re.compile("OpenCL-based API|Initializing OpenCL")
+
+
+def _work_window(text):
+    """(the end of the model's load, the end of the reply) of one launch in seconds after its start, from the engine's own
+    clocks, None where its output does not say: LiteRT-LM's "Init Total" and the times of its log lines; ONNX Runtime GenAI's
+    load, generator, first token and decode; ExecuTorch's log times (its Gemma 4 runner prints how long the generation took).
+    llama.cpp prints no time of its load."""
+    init = RE_INIT_TOTAL.search(text)
+    if init:
+        start, marks = RE_GLOG_TIME.search(text), list(RE_BENCHMARK_INFO.finditer(cut_aggregated(text)))
+        end = RE_GLOG_TIME.match(marks[-1].group()) if marks else None
+        return float(init.group(1)) / 1e3, float(end.group(1)) - float(start.group(1)) if end else None
+    ort = RE_ORTGENAI.search(text)
+    if ort:
+        said = {k: _number(v) for k, _, v in (part.partition("=") for part in ort.group(1).split())}
+        clocks = [said.get(k) for k in ("load_ms", "generator_ms", "ttft_ms", "decode_ms_total")]
+        if all(isinstance(x, (int, float)) for x in clocks):
+            return sum(clocks[:2]) / 1e3, sum(clocks) / 1e3
+    at = {m.group(4): int(m.group(1)) * 3600 + int(m.group(2)) * 60 + float(m.group(3)) for m in RE_ET_LOG_TIME.finditer(text)}
+    loaded = at.get("RSS after loading model", at.get("Model loaded successfully"))
+    if loaded is not None:
+        made = RE_GEMMA4_GENERATION.search(text)
+        return loaded, at.get("RSS after finishing text generation", loaded + float(made.group(1)) if made else None)
+    return None, None
+
+
+def gpu_programs(console):
+    """Did a launch of LiteRT-LM on a phone's GPU find its compiled GPU programs? "cache" = all of them came from the engine's file,
+    "compiled" = none did, "partly", "" = the console does not say it (no OpenCL). What compiles stays in the memory of the launch, so the
+    same version can hold two amounts (methodology/memory.md)."""
+    made = len(RE_OPENCL_CONTEXT.findall(console))
+    found = console.count("InferenceContext from serialized data")
+    return "" if not made else "compiled" if not found else "cache" if found >= made else "partly"
+
+
+def rss_after_load_mb(console, device, reply_s=None):
+    """The middle VmRSS read (MiB) of an Android launch among those taken after the model's load and before the end of its
+    last reply; None where the console holds no read, or nothing says where the load ends.
+
+    run_cell.run_once keeps the middle of ALL its reads, from 1 s after the launch to the exit. In a short run most of them
+    fall into the load, and on a phone's GPU some launches stay for a minute after the last token. The reads carry no time of
+    their own, so read i counts as taken RSS_FIRST_READ_S + i x RSS_READ_EVERY_S after the launch, and one within a quarter of a
+    step of an end of the window is left out. The window: _work_window. An engine that does not print the end of its load
+    (llama.cpp): the last `reply_s` seconds of the launch, `reply_s` = its own time for the reply, and for the
+    prompt where the record counts its tokens (for llama-bench: its timed samples), so no part of the load is inside; in LiteRT-LM's runs, which print it, the two ways agree
+    within 5 % in all but a few (2026-12-23). A window that holds no read gives the read nearest to its middle. A console of
+    two launches (llama-bench on a phone's GPU or NPU): the reads of both windows together. Of two middle reads the higher one: a
+    read that the load or the exit still touches is only ever too low."""
+    every = RSS_READ_EVERY_S.get(device, RSS_READ_EVERY_OTHER_S)
+    parts, kept = console.split(ENGINE_OUTPUT_LINE), []
+    if len(parts) == 1:
+        parts *= 2      # the consoles of 2026-08-17: the reads stand between the engine's own lines
+    for before, after in zip(parts, parts[1:]):
+        reads = [int(kb) for kb in RE_VMRSS.findall(before)]
+        if not reads:
+            continue
+        at = [RSS_FIRST_READ_S + i * every for i in range(len(reads))]
+        loaded, done = _work_window(after)
+        if loaded is None:
+            samples = [json.loads(x) for x in re.findall(r'"samples_ns": (\[[^\]]*\])', after)]
+            worked = sum(map(sum, samples)) / 1e9 if samples else reply_s
+            if not worked:
+                return None
+            loaded = at[-1] + every / 2 - worked
+        if done is None:
+            done = at[-1] + every / 2
+        inside = [kb for kb, t in zip(reads, at) if loaded + every / 4 <= t <= done - every / 4]
+        middle = (loaded + done) / 2
+        kept += inside or [min(zip(reads, at), key=lambda x: abs(x[1] - middle))[0]]
+    return statistics.median_high(kept) / 1024 if kept else None
+
+
+def _recorded_steps(text):
+    """litert_first_steps as a record holds them: firstStepMS alone. The summary reads the part in the reply's clock from the log."""
+    return [{k: v for k, v in step.items() if k == "firstStepMS"} for step in litert_first_steps(text)]
+
+
 def parse_litert(text):
     """LiteRT-LM console -> metrics dict (BenchmarkResult field names), from the
     per-call BenchmarkInfo only (never the Aggregated block).
@@ -171,7 +278,7 @@ def parse_litert(text):
     count and speed; before 2026-10-20 the parser summed the counts and kept the last speed, which
     on those builds was the short turn's. A one-turn console reads the same either way."""
     text = cut_aggregated(text)
-    first_steps = litert_first_steps(text)
+    first_steps = _recorded_steps(text)
     blocks = RE_BENCHMARK_INFO.split(text)
     if len(blocks) > 1:
         text = blocks[-1]
@@ -243,7 +350,7 @@ def parse_litert_iterations(text):
     A missing marker is missing evidence, not a fabricated generation.
     """
     return [{**parse_litert(block), **first} for block, first in
-            zip(RE_BENCHMARK_INFO.split(cut_aggregated(text))[1:], litert_first_steps(text))]
+            zip(RE_BENCHMARK_INFO.split(cut_aggregated(text))[1:], _recorded_steps(text))]
 
 
 def pass_flags(n, metrics, context_tokens, budget):
@@ -569,6 +676,83 @@ def parse_ortgenai(text):
     return metrics, report, (libs.group(1).split() if libs else []), (out.group(1) if out else None)
 
 
+RE_ORTGENAI_PASS = re.compile(r"^ORTGENAI_PASS (.*)$", re.M)
+RE_ORTGENAI_PASSES_END = re.compile(r"^ORTGENAI_PASSES_END ", re.M)
+RE_FIRST_TOKEN_AT = re.compile(r"^(?:ORTGENAI_PASS|ET_PASS_END) pass=1 .*\bfirst_token_at=(\d+\.\d+)", re.M)
+
+
+def own_pass_first_token_at(console):
+    """When pass 1 had its first token (epoch seconds), of a launch of the bench's own several-pass programs, else None."""
+    at = RE_FIRST_TOKEN_AT.search(console)
+    return float(at.group(1)) if at else None
+
+
+def _key_values(line):
+    """"a=1 b=2.5 c=x" -> {"a": 1, "b": 2.5, "c": "x"}."""
+    return {key: _number(value) for key, sep, value in (item.partition("=") for item in line.split()) if sep}
+
+
+def _several_pass_results(passes, launch, console, context_tokens, budget, expected):
+    """What ortgenai_two_pass_results and executorch_two_pass_results share: the checks over the passes of one launch, in the
+    form context_prompt_results gives LiteRT-LM's iterations -> (iterations, checks, passes, launch). Flags:
+    two-pass-launch-failed (the program's last line is missing), benchmark-iteration-count-…, iteration-<n>-<the pass's own
+    flag, or what pass_flags says>, prompt-tokens-differ-between-passes."""
+    invalid = len(re.findall(r"Invalid decode", console, re.IGNORECASE))
+    flags = [] if launch["why"] == "ok" else ["two-pass-launch-failed"]
+    if len(passes) != expected:
+        flags.append(f"benchmark-iteration-count-{len(passes)}-expected-{expected}")
+    for n, one in enumerate(passes, 1):
+        flags += [f"iteration-{n}-{flag}" for flag in one["flags"]]
+        flags += pass_flags(n, one["metrics"], context_tokens, budget)
+    if len({one["metrics"].get("promptTokenCount") for one in passes}) > 1:
+        flags.append("prompt-tokens-differ-between-passes")
+    if invalid:
+        flags.append("invalid-decode")
+    return [one["metrics"] for one in passes], {"invalidDecodeCount": invalid, "protocolFlags": flags}, passes, launch
+
+
+def parse_ortgenai_passes(console):
+    """The console of ortgenai_run --passes N (N > 1; android/ortgenai/ortgenai_run.cpp) -> (passes, launch).
+
+    passes = one {"metrics", "reply", "flags", "startedAt", "firstTokenAt", "endedAt", "report", "libraries"} per pass the
+    program finished, in order; metrics, report and libraries as parse_ortgenai reads them. launch = {"startedAt": the
+    program's start, "readyAt": the model loaded, "firstWordAt": pass 1's first token, "why": "ok", or "the launch was cut"
+    without the program's last line}. Times are epoch seconds. A pass's flag not-from-an-empty-cache: its sequence holds
+    other tokens than its own prompt and reply (GenAI does not append the EOS it stops at)."""
+    marks = list(RE_ORTGENAI_PASS.finditer(console))
+    end = RE_ORTGENAI_PASSES_END.search(console)
+    launch = {"startedAt": None, "readyAt": None, "firstWordAt": None, "why": "ok" if end else "the launch was cut"}
+    passes = []
+    for n, mark in enumerate(marks):
+        times = _key_values(mark.group(1))
+        until = marks[n + 1].start() if n + 1 < len(marks) else end.start() if end else len(console)
+        metrics, report, libraries, reply = parse_ortgenai(console[mark.end():until])
+        flags = []
+        own = report.get("prompt_tokens", 0) + report.get("gen_tokens", 0) - (report.get("stop") == "eos")
+        if report and report.get("seq_tokens") != own:
+            flags.append("not-from-an-empty-cache")
+        # the generator is made after the question is there and before the clock starts; the prompt is cut into tokens once, before pass 1
+        first = [report.get(k) for k in ("generator_ms", "ttft_ms")]
+        passes.append({"metrics": metrics, "reply": reply or "", "flags": flags, "startedAt": times.get("started_at"),
+                       "questionToFirstTokenMS": round(sum(first), 3) if None not in first else None,
+                       "firstTokenAt": times.get("first_token_at"), "endedAt": times.get("ended_at"), "report": report,
+                       "libraries": libraries})
+        if n == 0:
+            launch.update(startedAt=times.get("process_started_at"), readyAt=times.get("loaded_at"),
+                          firstWordAt=times.get("first_token_at"))
+    return passes, launch
+
+
+def ortgenai_two_pass_results(console, context_tokens, budget, expected=2):
+    """An ortgenai_run --passes launch -> (iterations, checks, passes, launch) (_several_pass_results), plus the flag
+    allocation-witness-mismatch: a pass whose max_length is not the cell's context."""
+    passes, launch = parse_ortgenai_passes(console)
+    results = _several_pass_results(passes, launch, console, context_tokens, budget, expected)
+    if context_tokens is not None and any(one["report"].get("max_length", context_tokens) != context_tokens for one in passes):
+        results[1]["protocolFlags"].append("allocation-witness-mismatch")
+    return results
+
+
 RE_MB_HEAD = re.compile(
     r"^Batch size: (\d+), prompt tokens: (\d+), tokens to generate: (\d+)\s*$", re.M)
 RE_MB_BLOCK = re.compile(
@@ -664,6 +848,10 @@ LLAMA_BENCH_CONTEXT_BASIS = "llama-bench n_prompt + n_gen + n_depth (largest tes
 # the same one from the log of a record of five (llama_bench_counted). None = the mean of the repetitions,
 # llama-bench's default five: the form before 2026-12-23.
 LLAMA_BENCH_COUNTED_PASS = {"prefill": 1, "decode": 2}
+# On the Mac, Linux and Windows the number of a launch is the middle one of its passes 2 to 4, for every engine. llama-bench's
+# passes 2 to 4 are its prompt repetitions 1 to 3 and its reply repetitions 2 to 4. A phone rests before its counted pass, so
+# there it stays the one repetition above.
+LLAMA_BENCH_MIDDLE_OF = {"prefill": (1, 3), "decode": (2, 4)}
 # conditions.sampler of every llama-bench record (run_cell.engine_command): what tells one from the Mac and iPhone
 # runner's own llama.cpp benchmark of the same task
 LLAMA_BENCH_SAMPLER = "n/a (llama-bench)"
@@ -699,18 +887,43 @@ def parse_llama_bench_json(text):
     return out
 
 
-def llama_bench_rate(test):
+def llama_bench_takes_the_middle(record):
+    """Whether a record's llama-bench number is the middle one of three repetitions (LLAMA_BENCH_MIDDLE_OF): on every computer, on no phone."""
+    system = (record.get("device") or {}).get("systemName") or record.get("platform") or ""
+    return str(system).lower().startswith(("mac", "linux", "windows"))
+
+
+def llama_bench_middle_of(test):
+    """The rates of the repetitions whose middle one counts on a computer, in order; [] where the launch made fewer."""
+    first, last = LLAMA_BENCH_MIDDLE_OF["prefill" if test.get("n_gen") == 0 else "decode"]
+    samples = test.get("samples_ts") or []
+    return samples[first - 1:last] if len(samples) >= last else []
+
+
+def llama_bench_rate(test, middle=False):
     """One llama-bench test -> (the rate that counts, which repetition it is in words): the repetition
     LLAMA_BENCH_COUNTED_PASS names for its phase, "2 of 5". Where that repetition is not there: "first of 1"
     for a test of one repetition, else "mean of 5" (bench_common.other_pass reads these words). A test of one
-    repetition reads avg_ts, the same rate with more digits."""
-    samples = test.get("samples_ts") or []
-    k = LLAMA_BENCH_COUNTED_PASS["prefill" if test.get("n_gen") == 0 else "decode"]
+    repetition reads avg_ts, the same rate with more digits.
+    middle (llama_bench_takes_the_middle): the middle one of LLAMA_BENCH_MIDDLE_OF's three instead, "middle of 2 to 4 of 5". A
+    launch that made fewer keeps the one repetition, and the words say so: "only 2 of 3"."""
+    samples, phase = test.get("samples_ts") or [], "prefill" if test.get("n_gen") == 0 else "decode"
+    k = LLAMA_BENCH_COUNTED_PASS[phase]
+    if middle and k and llama_bench_middle_of(test):
+        first, last = LLAMA_BENCH_MIDDLE_OF[phase]
+        return statistics.median(llama_bench_middle_of(test)), f"middle of {first} to {last} of {len(samples)}"
     if k and k <= len(samples):
-        return (samples[k - 1] if len(samples) > 1 else test.get("avg_ts")), f"{k} of {len(samples)}"
+        return (samples[k - 1] if len(samples) > 1 else test.get("avg_ts")), f"{'only ' if middle else ''}{k} of {len(samples)}"
     if k and len(samples) == 1:
         return test.get("avg_ts"), "first of 1"
     return test.get("avg_ts"), f"mean of {len(samples) or 'unknown'}"
+
+
+def llama_bench_before(test):
+    """The rate of the repetition right before the one that counts, or before the first of the three whose middle one counts; None
+    where there is none (the prompt's first repetition counts)."""
+    samples, k = test.get("samples_ts") or [], LLAMA_BENCH_COUNTED_PASS["prefill" if test.get("n_gen") == 0 else "decode"]
+    return samples[k - 2] if k and 2 <= k <= len(samples) else None
 
 
 def is_llama_bench_record(record):
@@ -722,7 +935,8 @@ def is_llama_bench_record(record):
 
 def llama_bench_counted(record, log):
     """The rates a stored llama-bench record counts (same-pass-rule), read without touching the record ->
-    {"prefill", "decode", "prefillMean", "decodeMean", "pass"}; None for any other record.
+    {"prefill", "decode", "prefillMean", "decodeMean", "decodeBefore", "prefillOf", "decodeOf", "pass"}; None for any other
+    record. prefillOf, decodeOf: the repetitions whose middle one the rate is (llama_bench_takes_the_middle), [] on a phone.
 
     The record's metrics hold the mean of five repetitions in every record before 2026-12-23, and the counted
     repetition since, with each launch's samples_ts in conditions.launches[].llamaBenchTests. The repetitions come
@@ -748,22 +962,24 @@ def llama_bench_counted(record, log):
             prompts = sum(len(t.get("samples_ts") or []) for t in launch if t.get("n_gen") == 0)
             tests += [{**t, "after": f" after {prompts} prompt passes" if prompts and t.get("n_gen") else ""}
                       for t in launch]
-    out, words = {}, []
+    out, words, middle = {}, [], llama_bench_takes_the_middle(record)
     for phase, rate_key, count_key in (("prefill", "promptTokensPerSecond", "promptTokenCount"),
                                        ("decode", "decodeTokensPerSecond", "generatedTokenCount")):
         own, count = metrics.get(rate_key), metrics.get(count_key)
-        out[phase] = out[phase + "Mean"] = own
+        out[phase], out[phase + "Mean"], out[phase + "Of"] = own, own, []
         if own is None:
             continue  # a launch without a rate: none is made up from its log
         want = (count, 0) if phase == "prefill" else (0, count)
-        read = [(t["avg_ts"], *llama_bench_rate(t), t.get("after", "")) for t in tests
+        read = [(t["avg_ts"], *llama_bench_rate(t, middle), t.get("after", ""), llama_bench_before(t), llama_bench_middle_of(t) if middle else [])
+                for t in tests
                 if (t.get("n_prompt"), t.get("n_gen")) == want and t.get("avg_ts")
                 and any(math.isclose(float(own), v, rel_tol=1e-4) for v in (t["avg_ts"], *(t.get("samples_ts") or [])))]
         if len(read) == 1:
-            out[phase + "Mean"], out[phase], which, after = read[0]
+            out[phase + "Mean"], out[phase], which, after, out[phase + "Before"], out[phase + "Of"] = read[0]
             words.append(f"{phase} {which}{after}")
         else:
             words.append(f"{phase} mean, {why}")
+    out.pop("prefillBefore", None)
     return {**out, "pass": "; ".join(words)}
 
 
@@ -841,6 +1057,90 @@ BACKEND_LINE_PATTERNS = (
 DEVICE_BACKEND = {"HTP0": "HTP", "GPUOpenCL": "OpenCL", "Vulkan0": "Vulkan", "CUDA0": "CUDA"}
 
 
+# llama.cpp's compute parts, the libggml-<name>-*.so files it looks for by itself when it starts (ggml-backend-reg.cpp):
+#   load_backend: loaded CPU backend from /data/local/tmp/llmbench/engines/b13368/lib/libggml-cpu-android_armv9.2_2.so
+# It takes the file with the highest score of the tool's own folder and the current one. llama-bench prints the line on every
+# launch; llama-cli from b10903 on does not at its default log level. So the sampler of the launch (run_cell.sampler_shell)
+# writes the CPU part it finds in the process's memory map, above the output, the last line being the one that holds:
+#   CPUPART /data/local/tmp/llmbench/engines/b13368/lib/libggml-cpu-android_armv9.2_2.so
+# The Snapdragon file is linked to its parts and starts with them: it prints nothing, and its map names its own
+# libggml-cpu.so.
+ENGINE_PART = re.compile(r"\bloaded (\S+) backend from (\S+)")
+MAPPED_CPU_PART = re.compile(r"^CPUPART (.+)$", re.M)
+ENGINE_FOLDER = "/data/local/tmp/llmbench"
+
+
+def llama_launches(text):
+    """The launches of a llama.cpp run's log. A llama-bench run is two in one log, each under its ===LAUNCH line with
+    sampler lines and an output of its own."""
+    launches = re.split(r"^===LAUNCH .*$", text or "", flags=re.M)
+    return launches[1:] or launches
+
+
+def llama_looks(text):
+    """For each launch: whether its sampler found the CPU part in the process's memory map (the CPUPART line)."""
+    return [bool(MAPPED_CPU_PART.search(launch.partition("===ENGINE_OUTPUT===")[0])) for launch in llama_launches(text)]
+
+
+def llama_launch_parts(text):
+    """The parts each launch of a llama.cpp run names, one list per launch: "<part> <file>", each once."""
+    out = []
+    for launch in llama_launches(text):
+        sampled, _, _ = launch.partition("===ENGINE_OUTPUT===")
+        parts = [f"CPU {path}" for line in MAPPED_CPU_PART.findall(sampled)[-1:] for path in line.split()]
+        out.append(list(dict.fromkeys(parts + [" ".join(part) for part in ENGINE_PART.findall(launch)])))
+    return out
+
+
+def llama_engine_parts(text):
+    """conditions.engineParts of a llama.cpp run: every part its launches name, each once."""
+    return list(dict.fromkeys(part for launch in llama_launch_parts(text) for part in launch))
+
+
+def llama_part_elsewhere(parts, build):
+    """Why these parts are not the build's own, None when they are. build: conditions.engineBuild (its files lie in
+    engines/<build>/lib, on a Developer Device Platform unit in its bin too), None for the pinned build, whose files lie in
+    ENGINE_FOLDER itself. The folder is compared whole: one build's name can begin another's."""
+    own = [f"{ENGINE_FOLDER}/engines/{build}/{folder}" for folder in ("lib", "bin")] if build else [ENGINE_FOLDER]
+    for part in parts:
+        name, _, path = part.partition(" ")
+        folder = path.rpartition("/")[0]
+        if folder not in own:
+            return (f"llama.cpp took its {name} part from {folder}, which is not the folder of "
+                    f"{build or 'the pinned build'}: another build computed, or may have")
+    return None
+
+
+def llama_cpu_part_unsaid(parts):
+    """Whether a launch does not name the CPU part it ran with: then nobody knows it, right or wrong."""
+    return not any(part.startswith("CPU ") for part in parts)
+
+
+# What llama.cpp says when it has found no CPU part: every one in the release's folder answered that it does not run here
+NO_CPU_PART = re.compile(r"no backends are loaded|CPU backend is not loaded|no CPU backend found|failed to initialize CPU backend")
+
+
+def llama_part_flags(text, exit_code, build, version, beside=False, lab=False):
+    """(run flags, sentence) of a llama.cpp run whose parts are not its build's (scripts/run_flags.py: its number stands with that
+    reason beside it, in no order), ([], None) of every other run.
+    beside: a row beside the pinned build's, whose folder is on the phone too. lab: on a lab phone, where no log has
+    shown yet that the look into the running program works: a part that is not named is a remark there, and the run counts."""
+    launches = llama_launch_parts(text)
+    # llama-bench names its RPC part also where it finds no CPU part
+    if exit_code != 0 and all(map(llama_cpu_part_unsaid, launches)) and NO_CPU_PART.search(text or ""):
+        return ["no-cpu-part-for-this-phone"], f"llama.cpp {version} carries no CPU part for this phone, so the launch ended"
+    for parts, looked in zip(launches, llama_looks(text)):
+        if str(build).endswith("-snapdragon") and not looked:
+            continue    # a log from before the look: that part was loaded and not used, the file computes with the one it starts with
+        why = llama_part_elsewhere(parts, build)
+        if why:
+            other = re.search(rf" {re.escape(ENGINE_FOLDER)}/engines/([^/ ]+)/", why)
+            return [f"engine-part-of-another-build-{other[1]}" if other else "engine-part-of-another-build"], why
+    if beside and exit_code == 0 and any(map(llama_cpu_part_unsaid, launches)):
+        return ["engine-part-unread" if lab else "engine-part-not-said"], f"a launch does not say from which folder {build} took its CPU part"
+    return [], None
+
+
 def llama_backend_lines(text):
     """The engine output's device lines (BACKEND_LINE_PATTERNS), in order, each once, runs
     of blanks folded — what conditions.backendRegistered carries for a chat launch. Absent
@@ -855,6 +1155,26 @@ def llama_backend_lines(text):
                     out.append(found)
                 break
     return out
+
+
+# where a launch keeps its weights, its KV cache and its graphs' working memory (written at -lv 4)
+BUFFER_LINE = re.compile(r"\w+:\s+(\S+)\s+(model|KV|RS|compute|output) buffer size =\s*[\d.]+ MiB")
+
+
+def llama_cpu_only(text, tool, bench_tests=None):
+    """(lines, stayed) of a CPU launch of a file that brings a GPU's and an NPU's backend too. stayed = True: nothing left the
+    CPU; False: the engine names another place; None: not known, because the lines are not there (another release can word them
+    in another way). The chat tools: every buffer the engine names is a CPU one, those of the weights and of the graphs among
+    them. The line "offloaded 0/29 layers to GPU" is no evidence, it repeats the flag: a file without a GPU writes 29/29.
+    llama-bench, whose llama log is silenced: every JSON test names no device and 0 layers."""
+    if tool == "llama-bench":
+        said = [(t.get("devices"), t.get("n_gpu_layers")) for t in bench_tests or []]
+        away = any(device not in (None, "none") or layers not in (None, 0) for device, layers in said)
+        return llama_bench_device_lines(bench_tests), False if away else True if said and set(said) == {("none", 0)} else None
+    found = {re.sub(r"\s+", " ", m.group(0)): (m[1], m[2]) for m in BUFFER_LINE.finditer(text.split("===ENGINE_OUTPUT===", 1)[-1])}
+    if not all(where.startswith("CPU") for where, _ in found.values()):
+        return list(found), False
+    return list(found), True if {"model", "compute"} <= {what for _, what in found.values()} else None
 
 
 def llama_backend_registered(lines, device, buffer, tool, bench_tests=None):
@@ -1676,6 +1996,74 @@ def parse_gemma4_runner(stdout, stderr=""):
     return out
 
 
+# The program that makes several passes over the library of a maker's one-pass program (android/executorch/); its output between
+# two ET_PASS lines is the maker's program's, so the maker's program's reader reads each pass.
+EXECUTORCH_PASS_PROGRAMS = {"llama_main": "et_llama_passes", "gemma4_e2e_runner": "et_gemma4_passes"}
+RE_ET_PASS = re.compile(r"^ET_PASS (.*)\n", re.M)
+RE_ET_PASS_END = re.compile(r"^ET_PASS_END (.*)$", re.M)
+RE_ET_PASSES_END = re.compile(r"^ET_PASSES_END ", re.M)
+
+
+def _executorch_blocks(stream):
+    """One output stream of a several-pass program -> (what stands before pass 1, [(ET_PASS's values, the pass's output,
+    ET_PASS_END's values or None: the pass did not end)])."""
+    marks = list(RE_ET_PASS.finditer(stream))
+    blocks = []
+    for n, mark in enumerate(marks):
+        text = stream[mark.end():marks[n + 1].start() if n + 1 < len(marks) else len(stream)]
+        end = RE_ET_PASS_END.search(text)
+        blocks.append((_key_values(mark.group(1)), text[:end.start()] if end else text,
+                       _key_values(end.group(1)) if end else None))
+    return stream[:marks[0].start()] if marks else stream, blocks
+
+
+def parse_executorch_passes(stdout, stderr, runner, prompt=None, logged=True):
+    """stdout and stderr of et_llama_passes or et_gemma4_passes with --passes N (N > 1); runner = the maker's program it stands
+    for -> (passes, launch), as parse_ortgenai_passes. Each pass has "parsed": parse_executorch's or parse_gemma4_runner's dict
+    of its own part of the two streams (the log before pass 1, threads and metadata, belongs to every pass), and metrics from it;
+    et_gemma4_passes prints its times unrounded and those are taken. A pass's flags: not-from-an-empty-cache (the library's
+    log: the positions filled after the prompt are not the prompt's tokens), empty-cache-witness-missing (no such line; not asked
+    for with logged=False, a build without the library's log, as the Mac's release build)."""
+    _, said = _executorch_blocks(stdout)
+    before, log_blocks = _executorch_blocks(stderr)
+    launch = {"startedAt": said[0][0].get("process_started_at") if said else None, "readyAt": None, "firstWordAt": None,
+              "why": "ok" if RE_ET_PASSES_END.search(stdout) else "the launch was cut"}
+    passes = []
+    for n, (_, text, end) in enumerate(said):
+        log = before + (log_blocks[n][1] if n < len(log_blocks) else "")
+        parsed = parse_executorch(text, log, prompt) if runner == "llama_main" else parse_gemma4_runner(text, log)
+        metrics, flags = dict(parsed["metrics"]), []
+        times = end or {}
+        if runner == "llama_main" and logged:
+            filled = RE_ET_MAX_NEW.findall(log)
+            if not filled:
+                flags.append("empty-cache-witness-missing")
+            elif filled[-1][1] != filled[-1][2]:
+                flags.append("not-from-an-empty-cache")
+        for rate, tokens, ms in (("promptTokensPerSecond", "prompt_tokens", "prefill_ms"),
+                                 ("decodeTokensPerSecond", "generated_tokens", "generation_ms")):
+            if times.get(ms) and tokens in times:
+                metrics[rate] = times[tokens] / times[ms] * 1000
+        if times.get("prefill_ms"):
+            metrics["firstTokenLatencyMS"] = times["prefill_ms"]
+        first = [times.get(k) for k in ("started_at", "first_token_at")]     # the call and the first token, the tokenizer between them
+        passes.append({"metrics": metrics, "reply": parsed["text"] or "", "flags": flags + parsed["flags"], "parsed": parsed,
+                       "questionToFirstTokenMS": round((first[1] - first[0]) * 1000, 3) if None not in first else None,
+                       "startedAt": times.get("started_at"), "firstTokenAt": times.get("first_token_at"),
+                       "endedAt": times.get("ended_at")})
+    if passes:
+        launch["firstWordAt"] = passes[0]["firstTokenAt"]
+        load = passes[0]["metrics"].get("loadTimeSeconds")
+        launch["readyAt"] = launch["startedAt"] + load if None not in (load, launch["startedAt"]) else None
+    return passes, launch
+
+
+def executorch_two_pass_results(stdout, stderr, runner, prompt, context_tokens, budget, expected=2, logged=True):
+    """An et_llama_passes or et_gemma4_passes launch -> (iterations, checks, passes, launch) (_several_pass_results)."""
+    passes, launch = parse_executorch_passes(stdout, stderr, runner, prompt, logged)
+    return _several_pass_results(passes, launch, stdout, context_tokens, budget, expected)
+
+
 def _sha256(path):
     h = hashlib.sha256()
     with open(path, "rb") as fh:
@@ -1804,12 +2192,13 @@ def executorch_inputs(model_dir, pte_file, task, alias, repo_root):
                          or "extension/llm/export/export_llm (" + str(recipe.get("config_yaml_path")) + ")")}
 
 
-def executorch_record_fields(parsed, inputs, budget, declared_context=None):
+def executorch_record_fields(parsed, inputs, budget, declared_context=None, cpu_threads=None):
     """What an executorch record carries beyond the runner's harness, the same on Android
     and the Mac -> {"metrics", "model", "conditions", "provenance", "text", "flags"}.
     flags = the parser's, plus prompt-token-count-mismatch (llama_main's count against the
-    host tokenizer's), output-budget-exceeded, context-budget-exceeded and
-    allocation-witness-mismatch (the cell's context-tokens= against the run's allocation)."""
+    host tokenizer's), output-budget-exceeded, context-budget-exceeded,
+    allocation-witness-mismatch (the cell's context-tokens= against the run's allocation) and
+    cpu-threads-mismatch (cpu_threads = the count passed as --cpu_threads; the runner logged another)."""
     runner, log, m = parsed["runner"], parsed["log"], dict(parsed["metrics"])
     flags = list(parsed["flags"])
     if runner == EXECUTORCH_NATIVE_RUNNER:
@@ -1860,11 +2249,13 @@ def executorch_record_fields(parsed, inputs, budget, declared_context=None):
         flags.append("context-budget-exceeded")
     if declared_context and context and int(declared_context) != int(context):
         flags.append("allocation-witness-mismatch")
+    if cpu_threads and log.get("cpuThreads") != cpu_threads:
+        flags.append("cpu-threads-mismatch")
     conditions = {"executorchRunner": runner,
                   "sampler": EXECUTORCH_NATIVE_SAMPLER if runner == EXECUTORCH_NATIVE_RUNNER else EXECUTORCH_SAMPLER,
                   "maxOutputTokens": budget, "chatMode": chat, "thinkingPolicy": thinking,
-                  "cpuThreadsPolicy": "engine heuristic (--cpu_threads -1: cpuinfo "
-                                      "get_num_performant_cores)",
+                  "cpuThreadsPolicy": (f"asked for: --cpu_threads={cpu_threads}" if cpu_threads else
+                                       "engine heuristic (--cpu_threads -1: cpuinfo get_num_performant_cores)"),
                   "contextSource": context_source}
     if context:
         conditions.update(contextBudget=int(context), contextTokens=int(context))

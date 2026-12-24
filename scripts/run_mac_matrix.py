@@ -417,7 +417,7 @@ def build_records_summary(directory, summary_dir, root, raw_dirs, *, comparison=
             capture = captures.get(campaign)
             if capture is not None:
                 files, hashes = capture
-                file = files.get((row["runtime"], row["model_id"]))
+                file = files.get((record.get("runtime"), row["model_id"]))    # a manifest names the program's runtime, whichever build it has
                 if (file is None or not file.get("capture_sha256")
                         or file["capture_sha256"] != file["sha256"]
                         or hashes.get(record.get("id")) != file["capture_sha256"]

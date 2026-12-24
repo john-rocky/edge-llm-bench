@@ -153,7 +153,7 @@ def main(argv):
             pass
         elif cmd.startswith("ls ") and "/models" in cmd:
             print("fake.gguf")
-        elif cmd.startswith("ls ") and ("/engines/" in cmd or "/ortgenai/" in cmd):
+        elif cmd.startswith("ls ") and ("/engines/" in cmd or "/ortgenai" in cmd):
             # the tools on the fake phone: the paths listed in engines.txt, and its files
             listed = os.path.join(STATE, "engines.txt")
             have = (set(open(listed).read().split()) if os.path.exists(listed) else set()) | set(files or ())
@@ -162,6 +162,13 @@ def main(argv):
                 if p in have:
                     print(p)
             return 0 if all(p in have for p in paths) else 1
+        elif cmd.startswith("[ -x "):
+            gone = os.path.join(STATE, "not-there.txt")
+            if os.path.exists(gone) and cmd.split()[2] in open(gone).read().split():
+                print("LACKS")
+            other = os.path.join(STATE, "server-sha256.txt")
+            if "sha256sum" in cmd and os.path.exists(other):
+                print(open(other).read().strip() + "  " + cmd.split()[2])
         elif cmd.startswith("dumpsys power"):
             print("  mWakefulness=Awake")
         elif "scaling_max_freq" in cmd:
@@ -338,7 +345,7 @@ def entry_catalog_test(dj, tmp):
         extra_stages = [stage for stage in counted if stage.cells == str(extra)]
         expected_rows = [(dj.hold_eta.launch_label("litert-lm", "cpu", pair["id"], task), runs, False)
                          for task, runs in (("short-chat", 3), ("native-benchmark-1024x256", 2))]
-        ok(len(extra_stages) == 1 and extra_stages[0].rows == expected_rows
+        ok(len(extra_stages) == 1 and [row[:3] for row in extra_stages[0].rows] == expected_rows
            and "the hold would read expected_release" in output and "WARN hold release estimate" not in output,
            "entry catalog: hold estimate counts both extra rows and their five launches")
         ok(dj.cells_repos([str(extra), str(ordinary)], dev) == {pair["hfRepoId"]},
@@ -459,7 +466,7 @@ def android_prune_cases(tmp, dj):
                 f"{dev_dir}/engines/v2/models/{base}.cache"]
 
     protected = [f"{dev_dir}/engines/v1/bin/llama-cli", f"{dev_dir}/records/hand.json",
-                 f"{dev_dir}/ortgenai/ortgenai_run",   # the tool of the extra file's ONNX Runtime GenAI row
+                 f"{dev_dir}/ortgenai-0.17.0-p2/ortgenai_run",   # the tool of the extra file's ONNX Runtime GenAI row
                  f"{dev_dir}/engines/v1/models/libsidebuild.so",   # not a cache: an engine's own file stays
                  f"{dev_dir}/markers/other.txt", "/data/local/tmp/other/models/old.gguf"]
     plan = {p for name in ("anchor", "whole", "half", "extra") for p in copies(name)}
@@ -646,11 +653,13 @@ def set_up():
 
     import dashboard_job as dj
     read_rows_once(dj)
-    dj.executorch_parsers()     # read from ROOT once a process, before a case has a ROOT of its own
+    dj.phone_runner()       # loaded once a process, before a case sets an environment of its own
     # the per-device job locks live under LOG_DIR; keep the selftest's probes and
     # its held lock inside the temp dir, never under logs/dashboard-job
     dj.LOG_DIR = os.path.join(tmp, "logs")
     dj.ANDROID_LOCK_DIR = tmp
+    # no phone of the cases has a llama.cpp file of its own, but for the case that gives it one
+    dj.phone_runner().phone_settings.LLAMA_CPU.clear()
     return tmp, dj, state
 
 
@@ -1463,7 +1472,8 @@ def choice_cases(tmp, dj, state):
                       "engine-build=b11469-snapdragon file=Qwen3-0.6B-Q4_K_M.gguf",
                       "android llama.cpp unsloth/Qwen3-0.6B-GGUF short-chat backend=gpu "
                       "engine-build=b11469-snapdragon file=Qwen3-0.6B-Q4_K_M.gguf")
-    tool = "/data/local/tmp/llmbench/engines/b11469-snapdragon/bin/llama-cli"
+    snap = "/data/local/tmp/llmbench/engines/b11469-snapdragon"
+    tool = f"{snap}/bin/llama-server"       # a text row's two passes run in it
     sched = {"anchors": "matrices/anchors.cells", "cells": half}
     s26 = {"platform": "android", "display": "Fake S", "identifier": "FakeS", "serial": "FAKE-S",
            "cpu_mask": "", "hold": os.path.join(tmp, "hold_s"), "storage_gb_full": 100,
@@ -1524,6 +1534,66 @@ def choice_cases(tmp, dj, state):
     except dj.NotReady as e:
         ok("side build not on the phone" in str(e),
            f"a --cells retake of a side-build file whose build is absent: device not ready ({e})")
+
+    # the folder of a build laid before its text rows ran in llama-server: it has the other tools, not that one
+    with open(engines, "w") as fh:
+        fh.write(f"{snap}\n{snap}/bin/llama-cli\n{snap}/bin/llama-bench\n")
+    text_row = ("android llama.cpp unsloth/Qwen3-0.6B-GGUF long-context-1024-gen256 backend=npu "
+                "engine-build=b11469-snapdragon file=Qwen3-0.6B-Q4_K_M.gguf context-tokens=2048")
+    mixed = cells_file("mixed-android-s26.cells", anchor, text_row,
+                       "android llama.cpp unsloth/Qwen3-0.6B-GGUF native-benchmark-1024x256 backend=npu "
+                       "engine-build=b11469-snapdragon file=Qwen3-0.6B-Q4_K_M.gguf",
+                       "android llama.cpp unsloth/Qwen3-1.7B-GGUF short-chat file=Qwen3-1.7B-Q4_K_M.gguf")
+    s26["extra_cells"][0]["cells"], needs = mixed, "engines/b11469-snapdragon/bin/llama-server"
+    code, reason, text = plan()
+    s26["extra_cells"][0]["cells"] = side
+    lacks = f"llama.cpp npu unsloth/Qwen3-0.6B-GGUF long-context-1024-gen256 needs {needs}"
+    ok(code == dj.EXIT_OK and matrix_line(text, half, f"{weekly_base}-h1") and any(
+        f"bench matrix {mixed} --platform android --campaign {weekly_base}-npu " in ln
+        and f"BENCH_TOOLS_NOT_THERE='{tool}'" in ln for ln in text.splitlines())
+       and f"side build not on the phone for {mixed}: {tool} ({dj.NO_TOOL_THERE}) — these rows are left out, the others run: {lacks}\n"
+       in text and reason == f"ok; rows left out, side build not on the phone: npu ({lacks})",
+       f"a folder without llama-server: its text row alone is left out, by name and with the tool it lacks; the list runs "
+       f"({reason!r})")
+    code, reason, text = plan()
+    ok(f"skipping {side}: side build not on the phone ({tool} ({dj.NO_TOOL_THERE});" in text and not matrix_line(
+        text, side, f"{weekly_base}-npu"), f"a list of nothing but such rows does not start ({reason!r})")
+    os.remove(engines)
+    # the flat build, which the anchor runs in too
+    gone = os.path.join(state, "not-there.txt")
+    with open(gone, "w") as fh:
+        fh.write("/data/local/tmp/llmbench/llama-server\n")
+    try:
+        reason = f"it ran: {plan()[1]}"
+    except dj.NotReady as e:
+        reason = str(e)
+    finally:
+        os.remove(gone)
+    ok(reason.startswith("/data/local/tmp/llmbench/llama-server is not on the phone"),
+       f"a phone without the flat build's llama-server is not ready, before anything runs ({reason!r})")
+    # nor is one with the file of another release there, as a phone keeps it when only some files are pushed again
+    pins, bytes_of = dj.phone_runner().load_pins(), os.path.join(state, "server-sha256.txt")
+    pinned = pins["android_pins"]["llama.cpp"]
+    for is_, ready in (("d" * 64, False), (pins["llama.cpp"][pinned]["llama_server_sha256"], True)):
+        with open(bytes_of, "w") as fh:
+            fh.write(is_)
+        try:
+            reason = f"it ran: {plan()[1]}"
+        except dj.NotReady as e:
+            reason = str(e)
+        finally:
+            os.remove(bytes_of)
+        ok(reason.startswith(f"/data/local/tmp/llmbench/llama-server is not the one of {pinned} (its sha256 begins with dddddddddddd, ")
+           is not ready, f"the llama-server of another release: not ready, the pinned one: ready ({reason[:200]!r})")
+    # what the runner does with it, and what the job reads there for a later set of runs of the week
+    raw = os.path.join(tmp, "left-out", "results", "raw")
+    ran = subprocess.run([sys.executable, os.path.join(ROOT, "android", "bench", "run_campaign.py"),
+                          cells_file("left-out-android.cells", text_row)], capture_output=True, text=True,
+                         env=dict(os.environ, BENCH_TOOLS_NOT_THERE=tool, BENCH_RAW_ROOT=raw, CAMPAIGN="left-out",
+                                  BENCH_ANDROID_SERIAL="FAKE-S", BENCH_LOCK_DIR=tmp))
+    left_out = dj.not_run.gate_lines(dj.read_lines(os.path.join(raw, "left-out", "app-path-android", "GATE_DEFERRED.txt")))
+    ok(ran.returncode == 0 and [(d["why"], d["row"]) for d in left_out] == [(dj.not_run.NO_TOOL, text_row)],
+       f"the runner starts no such row and leaves it to a later set of runs of the week, as written ({left_out}; {ran.stderr[-300:]!r})")
 
     print("--- free space: a run file with no measured floor (a --cells file) needs room for the copies it "
           "still pushes plus PUSH_HEADROOM_GB; short of it, the copies no file of the device uses go when that makes "
@@ -1623,8 +1693,35 @@ def choice_cases(tmp, dj, state):
         "/data/local/tmp/llmbench/engines/chat-gpu/litert_lm_advanced_main",
         "/data/local/tmp/llmbench/engines/main-20260821-selfbuilt/litert_lm_advanced_main"]
        and dj.side_build_tools(half) == [] and dj.side_build_tools(side) == [tool],
-       "the tool each side-build row launches: llama-bench for a native benchmark, llama-cli for a "
-       "prompt, advanced_main for LiteRT-LM CPU, GPU and NPU; none for an excluded row or a file without side builds")
+       "the tool each side-build row launches: llama-bench for a native benchmark, llama-server for the two passes of a "
+       "text, advanced_main for LiteRT-LM CPU, GPU and NPU; none for an excluded row or a file without side builds")
+    started, asked = {}, {}
+    import run_campaign
+    for cells in sorted(glob.glob(os.path.join(ROOT, "matrices", "dashboard-*android*.cells"))):
+        for c, path in dj.phone_tools(cells):
+            if path and c["runtime"] in ("llama.cpp", "litert-lm", "executorch") and c["opts"].get("file"):
+                try:
+                    binary = run_campaign.planned_command(c)[1]
+                except SystemExit:      # a row the runner refuses before any launch
+                    continue
+                key = c["runtime"], os.path.basename(binary)
+                started[key] = started.get(key, 0) + 1
+                asked[key] = asked.get(key, 0) + (os.path.basename(path) == os.path.basename(binary))
+    ok(started == asked and ("llama.cpp", "llama-server") in started,
+       f"every row of the dashboard's phone lists: the tool the job looks for is the one the runner's command starts ({asked})")
+    settings = dj.phone_runner().phone_settings
+    own = cells_file("own-android-x.cells",
+                     "android llama.cpp unsloth/Qwen3-0.6B-GGUF short-chat anchor=1 runs=3 file=Qwen3-0.6B-Q4_K_M.gguf",
+                     "android llama.cpp unsloth/Qwen3-1.7B-GGUF native-benchmark-1024x256 file=Qwen3-1.7B-Q4_K_M.gguf",
+                     "android llama.cpp unsloth/Qwen3-1.7B-GGUF short-chat file=Qwen3-1.7B-Q4_K_M.gguf engine-build=b2 beside=b2",
+                     "android litert-lm litert-community/Qwen3-1.7B short-chat backend=cpu file=Qwen3-1.7B.litertlm")
+    with mock.patch.dict(settings.LLAMA_CPU, {"one": {"file": "snapdragon", "ubatch": None}, "two": {"file": "", "ubatch": 60}}, clear=True):
+        here = {name: [t and t.removeprefix("/data/local/tmp/llmbench/engines/") for _, t in dj.phone_tools(own, dev)]
+                for name, dev in (("own", {"identifier": "one"}), ("plain", {"identifier": "two"}), ("none", None))}
+    pinned = settings.llama_release() + "-snapdragon/bin/"
+    ok(here == {"own": [pinned + "llama-server", pinned + "llama-bench", "b2-snapdragon/bin/llama-server", None],
+                "plain": [None, None, "b2/bin/llama-server", None], "none": [None, None, "b2/bin/llama-server", None]},
+       f"a phone whose CPU rows run a llama.cpp file of their own: the job looks for that file, the anchor row's too ({here})")
     et = cells_file("et-android-x.cells",
                     "android llama.cpp unsloth/Qwen3-0.6B-GGUF short-chat anchor=1 runs=3 file=Qwen3-0.6B-Q4_K_M.gguf",
                     "android executorch own-export/Qwen3-0.6B-ET1.5.1-xnnpack-8da4w-emb8-ctx2048 short-chat "
@@ -1638,19 +1735,19 @@ def choice_cases(tmp, dj, state):
                     "android executorch own-export/Qwen3-4B-ET1.5.1-qnn-8da4w-emb8-ctx2048 short-chat "
                     "backend=qnn local=1 file=Qwen3-4B-ET1.5.1-qnn-8da4w-emb8-ctx2048.pte exclude=gone")
     ok(dj.side_build_tools(et) == [
-        "/data/local/tmp/llmbench/executorch-v1.5.1-vulkan/llama_main",
-        "/data/local/tmp/llmbench/executorch-v1.5.1/et_native_bench",
-        "/data/local/tmp/llmbench/executorch-v1.5.1/gemma4_e2e_runner",
-        "/data/local/tmp/llmbench/executorch-v1.5.1/llama_main"],
-       "an ExecuTorch row's runner counts as its file's tool: the family's runner under executorch-<tag>[-<backend>]/, "
+        "/data/local/tmp/llmbench/executorch-v1.5.1-vulkan/et_llama_passes",
+        "/data/local/tmp/llmbench/executorch-v1.5.1/et_gemma4_passes",
+        "/data/local/tmp/llmbench/executorch-v1.5.1/et_llama_passes",
+        "/data/local/tmp/llmbench/executorch-v1.5.1/et_native_bench"],
+       "an ExecuTorch row's program counts as its file's tool: the family's program of two passes under executorch-<tag>[-<backend>]/, "
        "et_native_bench for a native-benchmark row; none for the anchor row or an excluded row (its qnn folder is absent)")
     ort = cells_file("ort-android-x.cells",
                      "android llama.cpp unsloth/Qwen3-0.6B-GGUF short-chat anchor=1 runs=3 file=Qwen3-0.6B-Q4_K_M.gguf",
                      "android onnxruntime-genai onnx-community/Qwen3-0.6B-ONNX short-chat backend=cpu file=x",
                      "android onnxruntime-genai onnx-community/Qwen3-0.6B-ONNX native-benchmark-1024x256 backend=cpu file=x",
                      "android onnxruntime-genai onnx-community/Qwen3-4B-ONNX short-chat backend=cpu file=x exclude=gone")
-    ok(dj.side_build_tools(ort) == ["/data/local/tmp/llmbench/ortgenai/model_benchmark",
-                                    "/data/local/tmp/llmbench/ortgenai/ortgenai_run"],
+    ok(dj.side_build_tools(ort) == ["/data/local/tmp/llmbench/ortgenai-0.17.0-p2/model_benchmark",
+                                    "/data/local/tmp/llmbench/ortgenai-0.17.0-p2/ortgenai_run"],
        "an ONNX Runtime GenAI row's hand-pushed tool counts too: ortgenai_run, model_benchmark for a "
        "native-benchmark row; none for the anchor row or an excluded row")
     # host drivers: run_cell.py names its phone in argv (--serial); a campaign driver names it
@@ -2245,15 +2342,15 @@ def beside_night_cases(tmp, dj):
     top = os.path.join(tmp, "beside-night")
     os.makedirs(os.path.join(top, "logs"))
     plain, both, alone = (os.path.join(top, f"{n}.cells") for n in ("plain", "both", "alone"))
-    gpu = "android litert-lm m/A short-chat backend=gpu engine-build=v1.0.0-pregpu file=a.litertlm"
-    cpu = "android litert-lm m/A short-chat backend=cpu file=a.litertlm"
+    gpu = "android litert-lm m/A short-chat backend=gpu engine-build=v1.0.0-pregpu cooldown=10 file=a.litertlm"
+    cpu = "android litert-lm m/A short-chat backend=cpu cooldown=10 file=a.litertlm"
     gpu2, cpu2 = gpu.replace("v1.0.0-", "v2.0.0-") + " beside=v2.0.0", cpu + " engine-build=v2.0.0 beside=v2.0.0"
     for path, rows in ((plain, [gpu, cpu]), (both, [gpu, gpu2, cpu, cpu2 + " exclude-on=small:no-time"]),
                        (alone, [gpu])):
         with open(path, "w") as fh:
             fh.write("\n".join(rows) + "\n")
 
-    # a run with the release beside it: each launch line names it, and counts as a launch of the pinned row
+    # a run with the release beside it: each launch line names it, and keeps its own length
     at, lines = datetime.datetime(2099, 1, 5, 2), []
     say = lambda text: lines.append(text.replace("@", f"{at:%Y-%m-%d %H:%M:%S}").replace("#", f"{at:%H:%M:%S}"))
     say("[@] hold taken: x")
@@ -2262,7 +2359,7 @@ def beside_night_cases(tmp, dj):
         for arm, s in (("gpu", 100), ("gpu beside", 100), ("cpu", 200), ("cpu beside", 200)):
             backend, _, tag = arm.partition(" ")
             say(f"=== litert-lm/{backend} m/A short-chat{' beside=v2.0.0' if tag else ''} (#)")
-            say("run 1/1 OK")
+            say("run 1/1 OK passes=2")
             at += datetime.timedelta(seconds=s)
         say(f"--- round {n}/3 complete #")
     say("[@] bench matrix exit 0")
@@ -2270,10 +2367,10 @@ def beside_night_cases(tmp, dj):
     with open(os.path.join(top, "logs", "2099-01-05-big.log"), "w") as fh:
         fh.write("\n".join(lines) + "\n")
     hist = hold_eta.history(os.path.join(top, "logs"), "big")
-    a, b = "litert-lm/gpu m/A short-chat|1", "litert-lm/cpu m/A short-chat|1"
-    ok(set(hist["launches"]) == {a, b} and hist["made"] == {f"matrix|{both}": [{a: 6, b: 6}]}
+    a, b, a2, b2 = (f"litert-lm/{x} m/A short-chat{tag}|1" for tag in ("", " beside=v2.0.0") for x in ("gpu", "cpu"))
+    ok(set(hist["launches"]) == {a, b, a2, b2} and hist["made"] == {f"matrix|{both}": [{a: 3, b: 3, a2: 3, b2: 3}]}
        and hist["rounds"] == {f"matrix|{both}": [1800.0]},
-       f"lengths: a launch beside= names goes by its pinned row's label, and a run's length comes with the launches it had "
+       f"lengths: a launch beside= names has a length of its own, and a run's length comes with the launches it had "
        f"({hist['launches'].keys()}; {hist['made']}; {hist['rounds']})")
 
     def start(cells, key="big", **lengths):
@@ -2281,15 +2378,29 @@ def beside_night_cases(tmp, dj):
         stages = hold_eta.plan_stages([("matrix", cells, "x")], dev, key, {**hist, **lengths})
         return hold_eta.Sitting(stages, {**hist, **lengths}).start_length(stages[0])
     grown = {"rounds": {f"matrix|{both}": [1200.0]}, "made": {f"matrix|{both}": [{a: 3, b: 3}]}}
-    shrunk = {"rounds": {f"matrix|{plain}": [2400.0]}, "made": {f"matrix|{plain}": [{a: 6, b: 6}]}}
-    ok([start(both), start(both, **grown), start(both, key="small", **grown), start(plain, **shrunk)] == [1800, 2100, 1500, 1500],
-       f"lengths: rows a list did not have in its newest run are added to that run's length, rows it lost are taken off, "
+    shrunk = {"rounds": {f"matrix|{plain}": [2400.0]}, "made": {f"matrix|{plain}": [{a: 3, b: 3, a2: 3, b2: 3}]}}
+    ok([start(both), start(both, **grown), start(both, key="small", **grown), start(plain, **shrunk)] == [2100, 2400, 1600, 1500],
+       f"lengths: rows a list did not have in its newest run are added to that run's length, with the launch that builds a new "
+       f"line's cache, rows it lost are taken off, "
        f"rows left out on the phone count for neither ({start(both)}, {start(both, **grown)}, "
        f"{start(both, key='small', **grown)}, {start(plain, **shrunk)})")
     reserve = hold_eta.GATE_RESERVE_S
     ok([hold_eta.night_holds(needs, 10000) for needs in ([5000 - reserve] * 3, [20000, 1], [])] == [2, 0, 0]
        and hold_eta.night_holds([1e9], None) == 1,
        "a night holds the runs that end in it, in their order: one too long holds up those after it")
+    week = hold_eta.PhoneWeek.__new__(hold_eta.PhoneWeek)
+    week.lengths, week.anchor, week.room = {"launches": {}, "stages": {}, "rounds": {}, "leads": {}}, hold_eta.Stage("matrix", "x", "anchor", rows=[]), 10000
+    phase = hold_eta.Sitting([week.anchor], week.lengths).start_length(week.anchor)
+    three, whole = (10000 - phase - hold_eta.CAP_WAIT_S - reserve) / 3, 9000.0
+
+    def nights(*runs, groups=None):
+        week.groups = groups or [2] * len(runs)
+        return week.nights([phase + s for s in runs])
+    ok([nights(*runs) for runs in ([three] * 3, [three] * 4, [three, three, three + 1], [20000, 1], [])] == [1, 2, 2, 2, 0],
+       "the nights of a week: the runs of a night follow under one anchor phase, each while it ends in time")
+    # the last short one has no night in the first week: in the next it goes first and shares its night with the other
+    ok([nights(3000.0, *[whole] * 6, 3000.0, groups=[g] * 8) for g in (2, 0, 1)] == [7, 7, 8],
+       "the nights of a week: what one week had no night for begins the next, the every_week lists in their own order")
 
     # the builds and the space of the rows a phone runs
     big, small = ({"platform": "android", "serial": "X", "identifier": k} for k in ("big", "small"))
@@ -2538,7 +2649,7 @@ def hold_estimate_cases(tmp, dj):
     try:
         state = os.path.join(tmp, "state")
         with open(os.path.join(state, "engines.txt"), "w") as fh:
-            fh.write("/data/local/tmp/llmbench/engines/b11469-snapdragon/bin/llama-cli\n")
+            fh.write("/data/local/tmp/llmbench/engines/b11469-snapdragon/bin/llama-server\n")
         cells_dir = os.path.join(tmp, "cells")
         sched = {"anchors": "matrices/anchors.cells", "cells": os.path.join(cells_dir, "set-android-h1.cells")}
         dev = {"platform": "android", "display": "Fake S", "identifier": "FakeS", "serial": "FAKE-S",
@@ -3150,7 +3261,8 @@ def parts_cases(tmp, dj):
         tags =[p.get("tag") or dj.run_tag(p["cells"], {}) for p in entries]
         expected = {"android": ["t", "a", "b1", "b2"], "mac": ["t", "u", "b", "a"],
                     "ios": ["t", "b1", "b2", "a"]}[platform]
-        expected = ["t", "a"] if key == "pixel8a" else expected       # it runs no row of b1 and b2
+        # the Pixel 8a runs no row of b1 and b2, the Pixel 11 Pro none of b2
+        expected = {"pixel8a": ["t", "a"], "pixel11pro": ["t", "a", "b1"]}.get(key, expected)
         ok(tags == expected and entries[0]["cells"] == f"matrices/dashboard-text-v1-{platform}-t.cells",
            f"{key} starts with the {platform} additions and keeps the remaining order ({tags})")
 
@@ -3165,13 +3277,22 @@ def parts_cases(tmp, dj):
     # the Android protocol list (less what the phone's exclude-on= drops); the tracked parts
     # take the task for the models of list a, Gemma 4 E2B apart, at the same bits on every runtime
     protocol = payload_rows("matrices/dashboard-protocol1024-v1-android.cells")
-    for key, tags in (("s26", ["e2b", "t", "b1", "b2"]), ("pixel8a", ["e2b", "t"]), ("pixel11pro", ["e2b", "t", "b1", "b2"])):
+    # a list that has no row for a phone but the anchor would measure that alone
+    nights = real["for_now"]["devices"]
+    empty = [f"{key} {e['cells']}" for key in ("s26", "pixel8a", "pixel11pro")
+             for e in (*real["devices"][key]["split"], *real["devices"][key]["extra_cells"],
+                       *(e for e in nights[key]["first"] if isinstance(e, dict)))
+             if not any(c["platform"] == "android" and not c["exclude"] and "anchor" not in c["opts"] and key not in c["exclude_on"]
+                        for c in dj.load_cells(os.path.join(dj.ROOT, e["cells"])))]
+    ok(not empty, f"every list of a phone's week, and of its change for some days, has a row that the phone runs ({empty})")
+    for key, tags in (("s26", ["e2b", "t", "b1", "b2"]), ("pixel8a", ["t"]), ("pixel11pro", ["e2b", "t", "b1"])):
         extra = [e["cells"] for e in real["devices"][key]["extra_cells"]]
         lists, parts = extra[:len(tags)], [f for f in extra if "-tracked-v1-android-" in f]
         rows = [r for f in lists for r in payload_rows(f)]
         have = {(r[1], r[2], r[4] if r[4].startswith("backend=") else "", file_of(r)) for r in rows}
         want = {(r[1], r[2], r[4] if r[4].startswith("backend=") else "", file_of(r)) for r in protocol
-                if not any(w.startswith(f"exclude-on={key}:") for w in r)}
+                if not any(key in group.partition(":")[0].split(",") for w in r if w.startswith("exclude-on=")
+                           for group in w[len("exclude-on="):].split(";"))}
         model = lambda ref, f: next(m for m in ("Qwen3-0.6B", "Qwen3-1.7B", "Qwen3.5-0.8B", "LFM3-1.7B", "Qwen3-4B",  # noqa: E731
                                                 "gemma-4-E2B", "gemma-4-E4B") if m in ref + (f or ""))
         took = collections.Counter((r[1], model(r[2], file_of(r)), r[4] if r[4].startswith("backend=") else "")
@@ -3557,10 +3678,11 @@ def release_by_cases(tmp, dj):
     halves = {k: dj.parts_problem(real, dict(d, parts=[{"tag": dj.run_tag(h["cells"], {}), "cells": h["cells"]}
                                                        for h in d["split"]]))
               for k, d in real["devices"].items() if d.get("split")}
-    # a row the phone skips needs no half, one it runs does: without b1 and b2 the Pixel 8a lacks none, the S26 twelve
+    # a row the phone skips needs no half, one it runs does: without b1 and b2 the Pixel 8a lacks none, the S26 some (how many
+    # changes with the lines of a newer release)
     two = {k: dj.parts_problem(real, dict(real["devices"][k], parts=[{"tag": t, "cells": f"matrices/dashboard-text-v1-android-{t}.cells"} for t in "ta"]))
            for k in ("pixel8a", "s26")}
-    ok(two["pixel8a"] is None and "and 11 more" in (two["s26"] or ""), f"parts_problem: rows by exclude-on= ({two})")
+    ok(two["pixel8a"] is None and "in no part: " in (two["s26"] or ""), f"parts_problem: rows by exclude-on= ({two})")
     ok(halves and all(v is None for v in halves.values()),
        f"schedule.json: each device's storage halves hold its rows of {real['cells']}, each once, the session anchor "
        f"row first in every half ({halves})")
@@ -3843,7 +3965,7 @@ def gate_deadline_cases(tmp, dj):
         for opt in ("", "ynnpack=0", "ynnpack=1"):
             fh.write(f"android litert-lm org/m short-chat backend=cpu engine-build=a {opt} runs=1\n")
     labels = [rc.launch_label(c) for c in rc.parse_cells(cpu_cells)[1]]
-    planned = [label for label, _, _ in hold_eta.stage_rows(cpu_cells, "android", None)]
+    planned = [row.label for row in hold_eta.stage_rows(cpu_cells, "android", None)]
     sitting = hold_eta.Sitting()
     sitting.feed("[2026-11-02 07:00:00] $ gtimeout --kill-after=60 600 bench matrix cpu.cells --platform android")
     for label, seconds in zip(labels, (0, 10, 30)):
@@ -3966,7 +4088,10 @@ def gate_deadline_cases(tmp, dj):
        f"(seconds: rounds {[rnd.get(b1f), rnd.get(af)]}, whole {[whole.get(b1f), whole.get(af)]})")
     stages = hold_eta.plan_stages([("matrix", "matrices/anchors.cells", "anchor"), ("matrix", af, "a"),
                                    ("matrix", b1f, "b1")], sched26["devices"]["s26"], "s26", h, root=HOLD_ETA_DATA)
-    sit = hold_eta.Sitting(stages, h, deadline=dl)
+    # the lengths as they are: what the second reply of a launch adds to them is scripts/test_launch_replies.py's
+    for st in stages:
+        st.replies = {}
+    sit = hold_eta.Sitting(stages, {k: v for k, v in h.items() if k not in ("replies", "passes")}, deadline=dl)
     sa, sb = sit.start_length(stages[1]), sit.start_length(stages[2])
     cb = sit.stage_split(stages[2], D.now(), {})[0]
     ok(abs(sa - max(sit.stage_split(stages[1], D.now(), {})[0], 11561.0)) < 61
@@ -5491,7 +5616,7 @@ class NightBench:
         for model, gb in models:
             file = model.split("/")[1] + ".litertlm"
             self.hub[(model, file)] = self.blob(file, gb)
-            rows.append(f"android litert-lm {model} short-chat backend=cpu file={file}")
+            rows.append(f"android litert-lm {model} short-chat backend=cpu file={file}" + " anchor=1" * (name == "anchors"))
         path = os.path.join(self.base, f"night-android-{name}.cells")
         with open(path, "w") as fh:
             fh.write("\n".join(rows) + "\n")
@@ -5969,11 +6094,14 @@ def week_cases(tmp, dj):
     with nb.on(evening):
         with_part = argparse.Namespace(**vars(args), one_part=True, week_left=None, part_entry=None, skip_tonight=set())
         s = dj.planned_sitting(nb.schedule, "nb", nb.dev, with_part, {"window_halves": True}, send=False)
-        spare = 6 * 3600 - 2 * (sum(dj.first_need(s, nb.a)))
+        # one anchor phase for both, and the wait between two runs of a phone
+        (anchors, need), wait = dj.first_need(s, nb.a), dj.hold_eta.CAP_WAIT_S if nb.dev["platform"] == "android" else 0
+        spare = 6 * 3600 - anchors - 2 * need - wait - dj.hold_eta.GATE_RESERVE_S
     nb.lengths["rounds"][f"matrix|{nb.b}"] = [2.5 * 3600.0 + spare - 60]   # ends a minute before release_by: no reserve left
     p_tight = planned(evening, sunday + datetime.timedelta(days=1, hours=2))
-    ok(p_fit == ["a", "b"] and p_tight == ["a"],
-       f"evening plan: the runs that end by release_by as the firing counts them, its reserve with them ({p_fit}; {p_tight})")
+    ok(p_fit == ["a", "b"] and p_tight == ["a", "x"],
+       f"evening plan: the runs that end by release_by as the firing counts them, its reserve with them; the hours of one that would "
+       f"end too late go to a shorter one behind it ({p_fit}; {p_tight})")
     nb.lengths["rounds"] = {}
 
     # --- in a week with a newer release its runs go first, on the phones that run its lines
@@ -6189,6 +6317,14 @@ def retake_cases(tmp, dj):
     both = through(24.0, nb.a, retake=big)
     half = through(16.4, nb.a, retake=a1 + "\n" + big)
     b, x = dj.Part(nb.b, 3.0, "b", dj.HALF), dj.Part(nb.x, 2.0, "x", dj.EXTRA)
+    # hours alone and behind another run of the sitting, in a night of six: the one that does not fit is passed over, the next one
+    # has its hours; one anchor phase counts for the whole sitting, and a retake is a sitting of its own
+    y, fits = x._replace(tag="y"), []
+    for runs in ([(b, 3, 2.7), (y, 4, 3.7), (x, 2, 1.7)], [(b, 3, 2.7), (y, 3.2, 2.9)], [(b, 3), (y, 3.2)],
+                 [(b._replace(tag="retake", kind=dj.RETAKE), 3, 2.7), (b, 3.2, 2.9)]):
+        passed = []
+        plan = dj.night_plan([(p, *(h * 3600 for h in hours)) for p, *hours in runs], nb.dev, night, passed=passed)
+        fits.append(([p.tag for p in plan], [p.tag for p in passed]))
     late = [[p.tag for p in dj.night_plan([(first, 7 * 3600), (x, 3600)], nb.dev, night)]
             for first in (b._replace(tag="retake", kind=dj.RETAKE), b)]
     nb.retake(monday)
@@ -6198,10 +6334,11 @@ def retake_cases(tmp, dj):
     code, sent, _ = nb.evening(evening, **done)
     ok(both[0] == ["b1", "x1"] and both[2] == ["anchors", "b", "x"] and both[3] == ["pending"]
        and "retake: not sent ahead: free" in both[4] and half[:4] == (["b1"], ["a2"], ["anchors", "b"], ["pending"] * 2)
-       and re.search(r"ahead .*'retake-2099-\d\d-\d\d-nb.cells', \['m_a1_a1.litertlm'", half[4]) and late == [["x"], []]
+       and re.search(r"ahead .*'retake-2099-\d\d-\d\d-nb.cells', \['m_a1_a1.litertlm'", half[4]) and late == [["x"], ["x"]] and fits == [
+           (["b", "x"], ["y"]), (["b", "y"], []), (["b"], ["y"]), (["retake"], ["b"])]
        and code == dj.EXIT_OK and "retake state unusable" in nb.said.getvalue(),
        f"retake: one that has no room tonight stays pending, with the copies it has, and the week's runs get the evening "
-       f"({both[:4]}; {half[:4]}), as they do from one that would end too late ({late}); a retake state nobody can read "
+       f"({both[:4]}; {half[:4]}), as they do from one that would end too late ({late}); a run that does not fit is passed over, not the end of the plan ({fits}); a retake state nobody can read "
        f"stops no evening")
     # the night's cleanup: a retake's file need not be one of the phone's weekly files
     nb.retake(monday.replace(hour=13), "android litert-lm m/own short-chat backend=cpu file=own.litertlm")
@@ -6273,7 +6410,7 @@ class BuildPhone(FakePhone):
         return done.returncode, done.stdout
 
     def of_builds(self, cmd):
-        return "/models" not in cmd and ("/engines" in cmd or "/executorch-" in cmd or "sidecache" in cmd)
+        return "/models" not in cmd and ("/engines" in cmd or "/executorch-" in cmd or "/ortgenai" in cmd or "sidecache" in cmd)
 
     def adb(self, args, serial=None, timeout=30, retries=3, until=None):
         if args[0] == "push" and self.of_builds(args[2]):
@@ -6384,10 +6521,11 @@ def side_build_cases(tmp, dj):
     gpu, cpu = files_of(GPU), files_of(CPU)
     pin(GPU, gpu)
     pin(CPU, cpu)
-    snap = {f"{d}/{n}": f"{SNAP} {n}".encode() for d, n in (("bin", "llama-cli"), ("bin", "llama-bench"), ("lib", "libllama.so"),
-                                                            ("lib", "libmtmd.so"))}
+    snap = {f"{d}/{n}": f"{SNAP} {n}".encode() for d, n in (("bin", "llama-cli"), ("bin", "llama-bench"), ("bin", "llama-server"),
+                                                            ("lib", "libllama.so"), ("lib", "libmtmd.so"))}
     pins["llama.cpp"][SNAP] = {"llama_cli_sha256": sha(snap["bin/llama-cli"]), "so_files": {
-        "libllama.so": sha(snap["lib/libllama.so"])}, "llama_bench_sha256": sha(snap["bin/llama-bench"])}
+        "libllama.so": sha(snap["lib/libllama.so"])}, "llama_bench_sha256": sha(snap["bin/llama-bench"]),
+        "llama_server_sha256": sha(snap["bin/llama-server"])}
 
     def names(cells, *rows):
         """The cells file with a side-build row of each (engine, backend, label) beside its own rows."""
@@ -6462,11 +6600,30 @@ def side_build_cases(tmp, dj):
        f"side build: a pending retake gets the build it launches, first of the night's; one whose build cannot be had is "
        f"named and leaves the evening to the week's runs ({r_none}; {sent})")
 
-    # --- one that is there with another library: never written over, its lists skipped, in the evening and at night
+    # --- one that is there with another library: never written over. A list with other rows gets their files and runs them
     lib = os.path.join(phone.dir, "engines", GPU, "libGpu.so")
     with open(lib, "wb") as fh:
         fh.write(b"another library")
     names(nb.b)
+    for f in [f for f in phone.files if "_a1" in f]:
+        del phone.files[f]
+    code, sent, said = step(phone)
+    row = f"litert-lm gpu m/a1 short-chat needs engines/{GPU}/litert_lm_advanced_main"
+    ok(code == dj.EXIT_OK and sent == A[:1] and open(lib, "rb").read() == b"another library"
+       and f"a: every copy on the phone; rows left out, side build not to be had tonight: {row}" in said,
+       f"side build: one with a wrong library costs its own row, named with its tool, not the list ({sent}; {said[-500:]!r})")
+    nb.stage(nb.a, nb.b, nb.x)
+    night = evening.replace(hour=2) + datetime.timedelta(days=1)
+    with mock.patch.object(rc, "load_pins", lambda serial=None: pins), mock.patch.object(rc, "ANDROID_BIN_DIR", bins):
+        out, made = nb.sit(night, android_side_builds_missing=real_missing)
+    ok(made == ["anchors", "a", "b", "x"] and f"rows left out, side build not on the phone: a ({row})" in str(out),
+       f"side build: at night the list runs without that row, and the ledger's reason names it ({made}; {str(out)[:400]})")
+
+    # a list of nothing but such rows is skipped, in the evening and at night
+    with open(nb.a) as fh:
+        both = fh.read()
+    with open(nb.a, "w") as fh:
+        fh.writelines(ln + "\n" for ln in both.splitlines() if "engine-build=" in ln)
     for f in [f for f in phone.files if "_b1" in f or "_a1" in f]:
         del phone.files[f]
     code, sent, said = step(phone)
@@ -6477,7 +6634,6 @@ def side_build_cases(tmp, dj):
     ok("expected tonight from 02:00: a, b, x;" in said and "expected tonight from 02:00 now: b, x\n" in said,
        f"side build: a run that will be skipped for its build gives its hours to the next ones ({said[-600:]!r})")
     nb.stage(nb.a, nb.b, nb.x)
-    night = evening.replace(hour=2) + datetime.timedelta(days=1)
     with mock.patch.object(rc, "load_pins", lambda serial=None: pins), mock.patch.object(rc, "ANDROID_BIN_DIR", bins):
         out, made = nb.sit(night, android_side_builds_missing=real_missing)
         wrong = nb.said.getvalue()
@@ -6488,12 +6644,28 @@ def side_build_cases(tmp, dj):
        and made2 == ["anchors", "a", "b", "x"],
        f"side build: the start check reads the files too once the phone is held: the list whose build has a wrong library is "
        f"skipped, the others run; with the right library all run ({made}; {made2}; {str(out)[:200]})")
-    os.unlink(os.path.join(phone.dir, "engines", GPU, "litert_lm_advanced_main"))
+
+    # --- a folder laid before its rows began to start another tool: it gets the files it lacks, those that are there stay
+    lacking = os.path.join(phone.dir, "engines", GPU, "litert_lm_advanced_main")
+    marker = os.path.join(phone.dir, "markers", f"m.gpu.{GPU}.sidecache.cachebuilt")
+    open(marker, "w").close()
+    os.unlink(lacking)
+    with open(lib, "wb") as fh:
+        fh.write(b"another library")
     code, sent, said = step(phone)
-    ok(code == dj.EXIT_OK and sent == [] and nb.turns == [] and "its folder is there without it" in said
-       and "a: not run tonight, nothing sent for it" in said and sorted(phone.has(GPU)) == ["libGpu.so", "libdawn.so",
-                                                                                            "litert_lm_main"],
-       f"side build: a folder without the tool is not filled up either ({sent}; {said[-300:]!r})")
+    r_other = sent, os.path.exists(lacking), "did not go through" in said
+    with open(lib, "wb") as fh:
+        fh.write(gpu["libGpu.so"])
+    os.utime(lib, (1e9, 1e9))
+    code, sent, said = step(phone)
+    ok(code == dj.EXIT_OK and sent == [part] and [n for n, _ in phone.pushed[-2:]][-1] == f"{part}/litert_lm_advanced_main"
+       and phone.has(GPU) == gpu and os.access(lacking, os.X_OK) and os.path.getmtime(lib) == 1e9 and os.path.exists(marker)
+       and os.listdir(os.path.join(phone.dir, "engines")).count(f"{GPU}.part") == 0 and "a: every copy on the phone" in said,
+       f"side build: a folder without the tool gets that one file, by its pin; nothing in it is written over, its caches stay "
+       f"known ({sent}; {said[-300:]!r})")
+    ok(r_other == ([], False, True), f"side build: not when a pinned file in the folder has other bytes ({r_other})")
+    with open(nb.a, "w") as fh:
+        fh.write(both)
 
     # --- the free-space floor and the end of the sends count it
     nb.dev["free_floor_gib"] = 15       # 16.1 GB; a adds up to 8, so 24.5 GB free are enough without a build
@@ -6557,7 +6729,8 @@ def side_build_cases(tmp, dj):
     # --- where the bytes come from: the public archive, once for all phones; one whose files are not the pin's; the timing run
     host(GPU, {"libGpu.so": b"another build"})
     code, sent, said = step(fresh())
-    ok(sent == [*B, *X] and f"engines/{GPU}: " in said and "libGpu.so differs from android/engine-pins.json" in said,
+    ok(sent == [*A, *B, *X] and f"engines/{GPU}: " in said and "libGpu.so differs from android/engine-pins.json" in said
+       and "a: rows left out tonight, the others run (" in said,
        f"side build: a copy on this host whose files are not the pin's is not sent, the log names the file ({sent})")
     shutil.rmtree(os.path.join(bins, GPU))
     tar, index = os.path.join(nb.base, "x.tar.gz"), os.path.join(nb.base, "index.json")
@@ -6625,8 +6798,8 @@ def side_build_cases(tmp, dj):
     ok(d_public == ([], 0, True, True, False),
        f"side build: a dry run of one that is only in a public archive names the archive and its size, and fetches nothing "
        f"({d_public})")
-    ok(bad == ([*B, *X], True, [".fetch.lock"]),
-       f"side build: an archive whose files are not the pin's is neither kept nor sent; the other lists get theirs ({bad})")
+    ok(bad == ([*A, *B, *X], True, [".fetch.lock"]),
+       f"side build: an archive whose files are not the pin's is neither kept nor sent; the other rows get their files ({bad})")
     ok(got == ([part, *A, *B, *X], True, [f"{top}.tar.gz"], [""]) and second == ([part], True, 1),
        f"side build: one that is not on this host comes from its public archive, once for every phone, after a timing run on "
        f"this computer ({got}; {second})")
@@ -6648,13 +6821,19 @@ def side_build_cases(tmp, dj):
     with mock.patch.object(side_build_fetch, "INDEX", Path(index)), mock.patch.object(side_build_fetch, "LLAMA_FETCH",
                                                                                      Path(script)):
         code, sent, said = step(phone)
-    ok(code == dj.EXIT_OK and sent == [f"engines/{SNAP}.part", *X] and phone.has(SNAP) == snap
-       and "a: not run tonight, nothing sent for it: side build not on the phone and not to be had here: engines/main-0123abc: "
+    ok(code == dj.EXIT_OK and sent == [*A, *B, f"engines/{SNAP}.part", *X] and phone.has(SNAP) == snap
+       and "a: rows left out tonight, the others run (litert-lm gpu m/a1 short-chat needs engines/main-0123abc/"
+       "litert_lm_advanced_main): side build not on the phone and not to be had here: engines/main-0123abc: "
        in said and "it has no public archive (by hand: android/README.md, 'Side builds')" in said
-       and "engines/v9.9.8: android/engine-pins.json has no entry for it" in said and "expected tonight from 02:00: x;" in said,
+       and "engines/v9.9.8: android/engine-pins.json has no entry for it" in said,
        f"side build: a llama.cpp release comes by its fetch script into bin/ and lib/, a library the pin does not list too; "
-       f"one with no public archive and one with no pin are named with the step by hand, their lists left out of the night's "
-       f"plan ({sent}; {sorted(phone.has(SNAP))}; {said[-700:]!r})")
+       f"one with no public archive and one with no pin are named with the step by hand and the rows they cost "
+       f"({sent}; {sorted(phone.has(SNAP))}; {said[-700:]!r})")
+    no_server = {k: v for k, v in pins["llama.cpp"][SNAP].items() if k != "llama_server_sha256"}
+    with mock.patch.dict(pins["llama.cpp"], {SNAP: no_server}):
+        code, sent, said = step(fresh())
+    ok(sent == [*A, *B, *X] and f"engines/{SNAP}: android/engine-pins.json names no llama-server of it" in said,
+       f"side build: one whose pin does not name the tool a row starts is not sent, the row is named ({sent}; {said[-300:]!r})")
     flat = rc.SideBuild("llama.cpp", SNAP, "/p", os.path.join(nb.base, "flat"))
     for name, data in snap.items():
         os.makedirs(flat.local, exist_ok=True)
@@ -6669,7 +6848,7 @@ def side_build_cases(tmp, dj):
            "/data/local/tmp/llmbench/engines/main-20260821-selfbuilt/litert_lm_advanced_main"), real_pins),
        "side build: a llama.cpp release in one flat folder gets the runner's bin/ and lib/; an ExecuTorch build has its "
        "backend's runners; a library's own folder in the pin is kept")
-    ort = "/data/local/tmp/llmbench/ortgenai"
+    ort = rc.ORTGENAI_DIR
     tool, build = f"{ort}/ortgenai_run", rc.side_build(f"{ort}/ortgenai_run")
     pin = real_pins["android_pins"]["onnxruntime-genai"]
     want = rc.side_build_pins(build, real_pins)
@@ -6684,6 +6863,84 @@ def side_build_cases(tmp, dj):
        and {"ortgenai_run", "model_benchmark", "libonnxruntime-genai.so"} <= set(want) and said_of["the pinned files"] is None
        and all(said_of[n] and said_of[n].startswith("unknown") for n in ("another library", "another tool")),
        f"side build: ONNX Runtime GenAI's folder is the pinned release's, its tools and libraries read by sha256 ({build[:3]}; {said_of})")
+    programs_that_changed(nb, dj, bins, phones)
+
+
+def filled(nb, dj, bins, phones, pins, row, there):
+    """The evening for a phone that holds the files `there` ({path under the phone's folder: bytes}) and a list with this row,
+    whose folder this host has as pinned -> (what the job says of the row's tool before, the BuildCopies, what it says after they
+    were sent, {path: bytes} on the phone after)."""
+    rc, phone = dj.phone_runner(), BuildPhone(phones)
+    nb.phone = phone
+    for name, data in there.items():
+        os.makedirs(os.path.dirname(os.path.join(phone.dir, name)), exist_ok=True)
+        with open(os.path.join(phone.dir, name), "wb") as fh:
+            fh.write(data)
+    cells = os.path.join(nb.base, "programs.cells")
+    with open(cells, "w") as fh:
+        fh.write(row + "\n")
+    with mock.patch.object(rc, "load_pins", lambda serial=None: pins), mock.patch.object(rc, "ANDROID_BIN_DIR", bins), \
+            mock.patch.object(rc, "adb", phone.adb), mock.patch.object(dj, "sh", phone.sh), contextlib.redirect_stdout(io.StringIO()):
+        def said(mine):
+            return dj.android_side_builds_missing("NB", [cells], mine=mine).get(cells, {})
+        before = said(True)
+        builds = dj.NightBuilds(False, datetime.datetime(2099, 1, 2))
+        copies, wrong = builds.lacks(SimpleNamespace(builds=lambda f: said(False), mine=False, dev=None), cells)
+        for copy in copies:
+            if copy.local:
+                rc.push_side_build(copy.build, "NB")
+        after = said(True)
+    on = {os.path.relpath(os.path.join(d, f), phone.dir): open(os.path.join(d, f), "rb").read()
+          for d, _, names in os.walk(phone.dir) for f in names}
+    return before, [c[:2] + (c.said,) for c in copies], {**wrong, **after}, on
+
+
+def programs_that_changed(nb, dj, bins, phones):
+    """A phone that holds the folder from before its rows began to start another program: the evening gives it what it lacks and
+    the row runs; the files that are there stay for the records that name them."""
+    rc, sha = dj.phone_runner(), lambda b: hashlib.sha256(b).hexdigest()
+    real = rc.load_pins()
+
+    def host(folder, files):
+        for name, data in files.items():
+            os.makedirs(os.path.join(bins, folder), exist_ok=True)
+            with open(os.path.join(bins, folder, name), "wb") as fh:
+                fh.write(data)
+    # ONNX Runtime GenAI: the program changed, so its folder has a new name
+    label = real["android_pins"]["onnxruntime-genai"]
+    libs = {n: f"ort {n}".encode() for n in rc.ORTGENAI_LIBS}
+    new = {**libs, "ortgenai_run": b"knows --passes", "model_benchmark": b"the maker's"}
+    old = {f"ortgenai/{n}": b for n, b in {**new, "ortgenai_run": b"one pass"}.items()}
+    pins = {"android_pins": real["android_pins"], "onnxruntime-genai": {label: {
+        "so_files": {n: sha(b) for n, b in libs.items()}, **{f"{n}_sha256": sha(new[n]) for n in ("ortgenai_run", "model_benchmark")}}}}
+    host(rc.ORTGENAI_FOLDER, new)
+    row = "android onnxruntime-genai onnx-community/Qwen3-0.6B-ONNX {} backend=cpu file=x"
+    for task in ("short-chat", "native-benchmark-1024x256"):
+        before, copies, after, on = filled(nb, dj, bins, phones, pins, row.format(task), old)
+        ok(list(before.values()) == [""] and [c[0] for c in copies] == [rc.ORTGENAI_DIR] and after == {}
+           and on == {**old, **{f"{rc.ORTGENAI_FOLDER}/{n}": b for n, b in new.items()}},
+           f"programs: a phone with ONNX Runtime GenAI's folder of before gets the new one whole and its {task} row runs; the old "
+           f"folder stays as it is ({before}; {copies}; {after}; {sorted(on)})")
+    # ExecuTorch: its rows start two programs more, which the folder of before lacks
+    tag = "v1.5.1"
+    makers = {n: f"et {n}".encode() for n in ("llama_main", "gemma4_e2e_runner", "et_native_bench")}
+    ours = {n: f"et {n}".encode() for n in rc.parsers.EXECUTORCH_PASS_PROGRAMS.values()}
+    folder = f"executorch-{tag}"
+    pins = {"android_pins": real["android_pins"], "executorch": {tag: {f"{n}_sha256": sha(b) for n, b in {**makers, **ours}.items()}}}
+    host(folder, {**makers, **ours})
+    for model in ("Qwen3-0.6B", "gemma-4-E2B-it"):
+        there = {f"{folder}/{n}": b for n, b in makers.items()}
+        before, copies, after, on = filled(nb, dj, bins, phones, pins, f"android executorch own-export/{model}-ET1.5.1-x short-chat "
+                                           f"backend=xnnpack local=1 file={model}-ET1.5.1-x.pte recipe=x", there)
+        ok(list(before.values()) == [dj.NO_TOOL_THERE] and [c[0] for c in copies] == [f"/data/local/tmp/llmbench/{folder}"]
+           and after == {} and on == {**there, **{f"{folder}/{n}": b for n, b in ours.items()}},
+           f"programs: a phone whose ExecuTorch folder lacks the programs that make two passes gets them, the others stay, and the "
+           f"row of {model} runs ({before}; {copies}; {after}; {sorted(on)})")
+    # what a run cut short may leave on the phone: every program the rows start, by its name or the 15 characters the kernel keeps
+    names = {*map(os.path.basename, rc.KEY_BY_BIN), *makers, *ours}
+    unseen = sorted(n for n in names if not (dj.ENGINES_RE.search(n) and dj.ENGINES_RE.search(n[:15])))
+    ok(not unseen and not dj.ENGINES_RE.search("sh"),
+       f"programs: the job and the guard of the new releases know every engine on the phone by its name (not known: {unseen})")
 
 
 def hold_cases(tmp, dj):
@@ -7336,6 +7593,7 @@ class WeekBench(NightBench):
         self.done, self.took, self.low, self.last = {}, {}, float("inf"), {}
         self.beside, self.stayed = 0, []    # the runs a release beside the pinned one cached in, the nights after which it was there
         self.cut, self.tries = None, {}     # (a list's tag, from when on each run of it loses the hold half way); {campaign: when}
+        self.left_out = {}      # tag: {build: cause} of the rows the job had left out of a run (beside_guard.ENV)
         self.unlabelled = []    # (cells file, marker): a run built this cache though a marker said it was there
         self.known = {}         # what the cells files say of this phone's rows (told_once)
         self.limits = []        # (tag, begin, seconds it needs, the time limit the job gave it) of every weekly run
@@ -7385,10 +7643,11 @@ class WeekBench(NightBench):
             out.append(self.rc.Copy(c.path, c.prefix, local, os.path.basename(local)))
         return out
 
-    def held(self, cells, released=True):
+    def held(self, cells, released=True, out=()):
         """A run of `cells` has been on the phone: its files and the weight caches of its CPU rows, as big as the files or,
         where a footprint was measured (cache_shares), as big as that leaves; and, unless it ran before the release
-        came out (`released`), those of the rows beside them, as big as the files."""
+        came out (`released`), those of the rows beside them, as big as the files. A row of a build in `out` was not
+        launched."""
         files, cached, beside = set(), set(), {}
         for c, repo in self.dj.part_rows(cells, self.dev):
             for f in self.copies(c["model_id"], c["runtime"], c["opts"].get("file"), c["opts"].get("revision"), repo):
@@ -7397,7 +7656,7 @@ class WeekBench(NightBench):
                     self.phone.put(f.path[len(FakePhone.MODELS):], f.local)
                 if c["runtime"] == "litert-lm" and c["opts"].get("backend") == "cpu":
                     cached.add(f.path)
-                    if released and "beside" in c["opts"]:
+                    if released and "beside" in c["opts"] and self.dj.beside_guard.build_of(c) not in out:
                         beside[f.path] = f"{self.rc.ENGINES_DIR}/{c['opts']['engine-build']}"
         for p in cached:
             self.cache(cells, p + "_1_2.xnnpack_cache", int(self.sizes[p] * self.share.get(p, 1.0)), self.rc.litert_marker(p, "litert-lm-cpu", None))
@@ -7483,7 +7742,10 @@ class WeekBench(NightBench):
         missing = [c for c in self.dj.part_copies(cells, self.dev) if c.path not in self.phone.files]
         need = self.need.get(cells, 900)                # a retake's file: a quarter of an hour
         self.pass_time(min(need, timeout_s))
-        self.held(cells)
+        out = json.loads(env.get(self.dj.beside_guard.ENV) or "{}")
+        self.held(cells, out=out)
+        if out:
+            self.left_out[self.tags.get(cells, cells)] = {build: said["cause"] for build, said in out.items()}
         if cells in self.tags:
             self.limits.append((self.tags[cells], begin, need, timeout_s))
         if cells not in self.tags and cells != self.schedule["anchors"]:
@@ -7819,7 +8081,7 @@ def day_cases(tmp, dj):
        f"by day: hours that reach into a night, end less than half an hour before the evening step or cannot be read are refused ({said})")
 
     # --- the evening before: the night's files first, the day's after them, and never in the night's room
-    nb.lengths["launches"].update({label("a1"): [3000], label("a2"): [3000]})      # a takes 5 h: b and x have no room at night
+    nb.lengths["launches"].update({label("a1"): [3000], label("a2"): [3000], label("x1"): [700]})      # a takes 5 h: b and x have no room at night
     friday = saturday.replace(hour=20, minute=30) - delta(days=1)
 
     def evening(at, free=40.0, window=weekend, there=()):
@@ -7843,6 +8105,11 @@ def day_cases(tmp, dj):
     runs = [(dj.Part(f, 0, f, kind), 60) for f, kind in (("r", dj.RETAKE), ("n", dj.EXTRA), ("d", dj.EXTRA))]
     days = [p.cells for p in dj.day_plan(runs, [runs[1][0]], [(nine, nine.replace(hour=20), 600)])]
     ok(days == ["d"], f"evening: what the night makes and the retakes are not sent for the day ({days})")
+    three = [(dj.Part(f, 0, f, dj.EXTRA), alone * 3600, behind * 3600) for f, alone, behind in (("d1", 2, 1), ("long", 9, 8), ("d2", 2, 1))]
+    together, apart = ([p.cells for p in dj.day_plan(three, [], [(nine + delta(hours=a), nine + delta(hours=b), 600) for a, b in w])]
+                for w in ([(0, 3)], [(0, 2.5), (3, 4.5)]))
+    ok(together == ["d1", "d2"] and apart == ["d1"],
+       f"evening: a list behind another one of the same hours needs no anchor phase, the first one of the next hours does; one that is too long is passed over ({together}; {apart})")
     ok(one[0] == ["anchor", "a1", "a2"] and stays, f"evening: no list of the day loses its copies to another one of the same day ({one[0]}; {stays})")
 
     # --- a stop with a real process: over on this computer and on the phone, the hold still the job's until it goes back
@@ -7903,14 +8170,17 @@ def window_cases(tmp, dj):
 
 
 def pinned_tree(tmp, name):
-    """The cells files with the pinned LiteRT-LM release alone -> the tree they are in. The real ones, but for the lines
-    of a newer release while one runs beside it."""
+    """The cells files with the pinned releases alone -> the tree they are in. The real ones, but for the phones' lines
+    of a newer LiteRT-LM or llama.cpp while one runs beside it."""
     import pin_bump
     tree = Path(tmp) / name
     shutil.copytree(os.path.join(ROOT, "matrices"), tree / "matrices")
     for path in (tree / "matrices").glob("*.cells"):
-        text, taken = pin_bump.without_beside(path.read_bytes().decode("utf-8"), "v999.0.0")
-        if taken:
+        source = path.read_bytes().decode("utf-8")
+        text, _ = pin_bump.without_beside(source, "v999.0.0")
+        text = "".join(ln for ln in text.splitlines(keepends=True) if ln.split()[:2] != ["android", "llama.cpp"]
+                       or not re.search(r"\sbeside=", ln.partition("#")[0]))
+        if text != source:
             path.write_bytes(text.encode("utf-8"))
     return tree
 
@@ -7962,6 +8232,34 @@ def for_now_cases(tmp, dj):
        f"others; one that begins at that minute has the standing week, word for word ({list(dj.tagged_lists(dev))})")
     ok(dj.resting_words(dev) == "native-b1 rests until 01-11 12:00: its rows are in new; stress rests until 01-11 12:00: not now"
        and dj.resting_words(s26) == "", f"the lists that rest are named with the reason ({dj.resting_words(dev)})")
+    # a list that has no row for the phone but the anchor is out of its week, its half too, and named; the other phones keep it
+    bare = {t: os.path.join(tmp, f"no-row-android-{t}.cells") for t in "hz"}
+    for path in bare.values():
+        with open(path, "w", encoding="utf-8") as fh:
+            fh.write("android llama.cpp m/x-GGUF short-chat anchor=1 runs=3 file=x.gguf\n"
+                     "android llama.cpp m/y-GGUF short-chat file=y.gguf exclude-on=s26:too-large\n")
+    lists = dict(plain, devices={k: dict(d, split=[*d.get("split", []), {"cells": bare["h"]}], extra_cells=[*d["extra_cells"], {"cells": bare["z"]}])
+                                 if k in ("s26", "pixel8a") else d for k, d in plain["devices"].items()})
+    left = {k: dj.schedule_at(lists, D(2099, 1, 8))["devices"][k] for k in ("s26", "pixel8a")}
+    ok([{"h", "z"} <= set(dj.tagged_lists(left[k])) for k in ("s26", "pixel8a")] == [False, True]
+       and not {"h", "z"} & set(dj.tagged_lists(left["s26"])) and dj.tagged_lists(left["s26"]) == dj.tagged_lists(plain["devices"]["s26"])
+       and dj.resting_words(left["s26"]) == "h left out: it has no row for this phone; z left out: it has no row for this phone"
+       and dj.resting_words(left["pixel8a"]) == "",
+       f"a list without a row for a phone is out of its week and the ledger says so ({dj.resting_words(left['s26'])})")
+    # an entry that waits for a build is not in the week while no row of its file names that build, and the list it stands for is
+    gpu = dict(new, tag="gpu", cells="matrices/dashboard-llama-thinkoff-android.cells", instead_of=["native-b1"])
+    copy = os.path.join(tmp, "waits.cells")
+    seen = {}
+    for name, build in (("before", "b8"), ("after", "b9")):
+        with open(copy, "w", encoding="utf-8") as fh:
+            fh.write(f"android llama.cpp m/x-GGUF short-chat file=x.gguf engine-build={build}\n")
+        entry = dict(gpu, cells=copy, waits_for="b9")
+        waits = dict(plain, for_now={"until": "2099-01-11T12:00", "devices": {"s26": {"set": ["t"], "first": [entry, "npu"]}}})
+        dj.check_for_now(waits)
+        there = dj.schedule_at(waits, D(2099, 1, 8))["devices"]["s26"]
+        seen[name] = ["gpu" in dj.tagged_lists(there), "native-b1" in dj.tagged_lists(there), dj.resting_words(there)]
+    ok(seen == {"before": [False, True, "gpu waits: no row of it names b9"], "after": [True, False, "native-b1 rests until 01-11 12:00: its rows are in gpu"]},
+       f"waits_for: the list is in the week from the moment a row of its file names the build, until then the one it stands for runs ({seen})")
     sessions = [(D(2099, 1, 6, 5).astimezone(), "c1")]
     left = dj.plan_left(during, dev, sessions, {"c1": s26["split"][0]["cells"]}, D(2099, 1, 5).astimezone())
     ok(left["set"] is None and left["extras"][:3] == [new["cells"], *(dj.tagged_lists(s26)[t]["cells"] for t in ("npu", "b2"))],
@@ -7981,7 +8279,7 @@ def for_now_cases(tmp, dj):
             ("a tag the week has", phone(first=[dict(new, tag="npu")])), ("a file the week has", phone(first=[dict(new, cells=s26["split"][0]["cells"])])),
             ("a list twice", phone(first=["npu", "npu"])), ("env with a number", phone(first=[dict(new, env={"GATE_RETRY": 0})])),
             ("again a list that rests", phone(again=["npu"], rests={"npu": "x"})), ("again no list of the phone", phone(again=["zz"])),
-            ("instead of nothing", phone(first=[dict(new, instead_of=["zz"])])), ("a list that rests and runs", phone(first=["npu"], rests={"npu": "x"})),
+            ("instead of nothing", phone(first=[dict(new, instead_of=["zz"])])), ("waiting for no build", phone(first=[dict(new, waits_for=1)])), ("a list that rests and runs", phone(first=["npu"], rests={"npu": "x"})),
             ("a rest with no word", phone(rests={"npu": ""}))):
         try:
             dj.check_for_now(dict(plain, for_now={"until": "2099-01-11T12:00", "devices": {"s26": {}}, **change}))
@@ -8050,10 +8348,15 @@ def for_now_cases(tmp, dj):
 
 
 def protocol_rows(dj, cells, key):
-    """{(arm, model file, engine build, task)} of a cells file's payload rows on the phone `key`, the session anchor left out."""
+    """{(arm, model file, engine build, task)} of a cells file's payload rows on the phone `key`, the session anchor and the
+    lines of a newer release (beside=) left out."""
     import run_campaign as rc
     return {(rc.arm_of(c), c["opts"].get("file", c["model_id"]), c["opts"].get("engine-build", ""), c["task"])
-            for c in rc.parse_cells(os.path.join(ROOT, cells))[1] if key not in rc.exclude_on(c)}
+            for c in rc.parse_cells(os.path.join(ROOT, cells))[1] if key not in rc.exclude_on(c) and "beside" not in c["opts"]}
+
+
+# rows that stand in two lists of the three nights, each with its reason: two engines are compared on a phone's CPU only within one set of runs
+IN_TWO_LISTS = {"pixel8a": {"litert-lm-gpu Qwen3-1.7B_dynamic_wi4b32_afp32.litertlm": "tracked3 shares it with a in every week, and gpu-text stands in for a"}}
 
 
 def npu_partners(rows):
@@ -8062,14 +8365,17 @@ def npu_partners(rows):
     return {(arm, *row) for arm, *row in rows if arm.endswith("-gpu") and (arm.removesuffix("-gpu") + "-npu", *row) in rows}
 
 
-def both_engines(cells, key):
-    """Whether a list has LiteRT-LM and llama.cpp for one task at one place of compute on the phone `key`."""
+def turns_right(cells, key, off):
+    """Whether the setting of a list on the phone `key` is right (OFF: it runs no row again): off with LiteRT-LM and llama.cpp for one task
+    at one place of compute, on with one engine alone. With two builds of one engine (beside=) it may be either: the runner itself runs
+    no row of such a pair again (android/bench/run_campaign.py in_turns)."""
     import run_campaign as rc
-    has = collections.defaultdict(set)
+    has, beside = collections.defaultdict(set), False
     for c in rc.parse_cells(os.path.join(ROOT, cells))[1]:
         if key not in rc.exclude_on(c):
             has[c["opts"].get("backend", "cpu"), c["task"]].add(c["runtime"])
-    return any({"litert-lm", "llama.cpp"} <= engines for engines in has.values())
+            beside = beside or bool(c["opts"].get("beside"))
+    return off if any({"litert-lm", "llama.cpp"} <= engines for engines in has.values()) else beside or not off
 
 
 def turns_case(tmp, dj):
@@ -8090,7 +8396,7 @@ def turns_case(tmp, dj):
                 none = (e.get("env") or {}).get("GATE_RETRY") == "0"
                 if none:
                     off[key].add(tag)
-                if none != both_engines(e["cells"], key):
+                if not turns_right(e["cells"], key, none):
                     wrong.add(f"{key} {tag}")
     ok(len(off) >= 3 and all(any(t.startswith("tracked") for t in tags) for tags in off.values()) and not wrong,
        f"the lists with both engines, and no others, run no row again after the last round "
@@ -8100,31 +8406,49 @@ def turns_case(tmp, dj):
 def native_hours_case(tmp, dj):
     """expected_hours of each list of the 1,024 / 256 task against its rows' seconds from the records
     (scripts/testdata/native-row-seconds.json) with the runner's own rounds, order and rests. Nothing else notices a wrong
-    one before a night has gone past release_by. A list that runs every week may be written longer: its block re-runs."""
+    one before a night has gone past release_by. A list that runs every week may be written longer: its block re-runs.
+    The hours are those of the pinned rows: lines of a newer release (beside=) come and go without them. What the job takes
+    for a list that has such lines and no length on record has to hold them all the same."""
     import run_campaign as rc
     with open(os.path.join(ROOT, "scripts", "testdata", "native-row-seconds.json"), encoding="utf-8") as fh:
         seconds = json.load(fh)["phones"]
     with open(os.path.join(ROOT, "ops", "dashboard-v1", "schedule.json"), encoding="utf-8") as fh:
         schedule = json.load(fh)
-    said, wrong = [], []
+    said, wrong, beside = [], [], []
     for key, known in seconds.items():
         plans = [dj.schedule_at(schedule, at)["devices"][key] for at in (datetime.datetime.min, datetime.datetime.max)]
         for tag, e in {t: e for plan in plans for t, e in dj.tagged_lists(plan).items() if t.startswith("native-")}.items():
             anchors, payload, _ = rc.parse_cells(os.path.join(ROOT, e["cells"]))
-            total, before = 0.0, rc.own_rest(anchors[-1])
-            for _, _, _, c in rc.payload_schedule([c for c in payload if key not in rc.exclude_on(c)]):
-                row = f"{rc.arm_of(c)} {c['opts']['file']}"
-                if row not in known:
-                    wrong.append(f"{key} {tag}: {row} has no seconds")
-                    break
-                total += rc.rest_before(c, before)[0] + (rc.launch_cooldown(c) if c["runtime"] == "llama.cpp" else 0) + known[row]["seconds"]
-                before = rc.own_rest(c)
-            else:
+            payload = [c for c in payload if key not in rc.exclude_on(c)]
+            lack = {f"{rc.arm_of(c)} {c['opts']['file']}" for c in payload} - set(known)
+            if lack:
+                wrong.append(f"{key} {tag}: {', '.join(sorted(lack))} has no seconds")
+                continue
+
+            def took(rows):
+                total, before = 0.0, rc.own_rest(anchors[-1])
+                for _, _, _, c in rc.payload_schedule(rows):
+                    total += rc.rest_before(c, before)[0] + (rc.launch_cooldown(c) if c["runtime"] == "llama.cpp" else 0)
+                    total += known[f"{rc.arm_of(c)} {c['opts']['file']}"]["seconds"]
+                    before = rc.own_rest(c)
+                return total
+            pinned = [c for c in payload if "beside" not in c["opts"]]
+            if len(pinned) < len(payload):
+                sitting = dj.hold_eta.Sitting()
+                sitting.stages = dj.hold_eta.plan_stages([("matrix", e["cells"], tag)], schedule["devices"][key], key, dict.fromkeys(
+                    ("launches", "stages", "leads", "rounds", "made", "stopped"), {}), root=ROOT)
+                takes, needs = sitting.start_length(sitting.stages[0]) / 3600, took(payload) / 3600
+                beside.append(f"{key} {tag} {takes:.2f} h of {needs:.2f}")
+                if takes < 0.98 * needs:
+                    wrong.append(f"{key} {tag}: with the lines of a newer release the job takes {takes:.2f} h, {needs:.2f} h reckoned")
+            total = took(pinned)
+            if total:
                 ratio, most = e["expected_hours"] * 3600 / total, 1.25 if (e.get("env") or {}).get("GATE_RETRY") == "0" else 2.2
                 said.append(f"{key} {tag} {e['expected_hours']} h of {total / 3600:.2f}")
                 if not 0.98 <= ratio <= most:
                     wrong.append(f"{key} {tag}: {e['expected_hours']} h written, {total / 3600:.2f} h reckoned")
-    ok(len(said) >= 12 and not wrong, f"the hours of the 1,024 / 256 lists hold what their rows took on record ({'; '.join(wrong or said)})")
+    ok(len(said) >= 12 and not wrong, f"the hours of the 1,024 / 256 lists hold what their rows took on record ({'; '.join(wrong or said)}"
+       f"{'; with lines of a newer release: ' + '; '.join(beside) if beside else ''})")
 
 
 def list_limit_cases(tmp, dj):
@@ -8197,30 +8521,40 @@ def native_nights(tmp, dj):
         for tag, e in ours.items():
             has = collections.defaultdict(set)
             for arm, name, *_ in rows[tag]:
-                model = re.match(r"gemma-4-e\db|qwen3(?:\.5)?-[\d.]+b|lfm2(?:\.5)?-[\d.]+[mb]", name.split("/")[-1].lower().replace("_", "-"))
+                model = re.match(r"gemma-4-e\db|qwen3(?:\.5)?-[\d.]+b|lfm[23](?:\.5)?-[\d.]+[mb]|minicpm5-\d+b", name.split("/")[-1].lower().replace("_", "-"))
                 has[model.group() if model else name, arm.endswith("-gpu")].add(arm.split("-")[0])
             if {task for arm, name, _, task in rows[tag] if name.startswith("Qwen3-0.6B") and not arm.endswith("-gpu")} == {"short-chat"}:
                 has["qwen3-0.6b", False].add("llama.cpp")       # its row is the session anchor, the first of every list
+            builds = {m[1] for c in dj.load_cells(os.path.join(ROOT, e["cells"])) if c["opts"].get("beside") and key not in c["exclude_on"]
+                      if (m := re.match(r"(?:.*/)?((?:gemma-4-e\db|qwen3-[\d.]+b))", c["model_id"].lower()))}
             alone += [f"{tag} {model}{' GPU' if gpu else ''}: {' '.join(have)}" for (model, gpu), have in has.items()
-                      if len(have) < 2 and not (gpu and "litert" in have)]
+                      if len(have) < 2 and not (model in builds and not gpu) and not (gpu and "litert" in have)]
         ok(not alone, f"native nights: {key}: each list has both engines of every model on the CPU, and LiteRT-LM beside llama.cpp on the "
            f"GPU ({alone})")
-    # (phone, GB free, lists that ran this week and whose files are there, the lists' tree) -> {list of for_now: its night}
+    # the S26's lists for the GPU, all but the first, wait until their rows name the build they are for: until then the lists with CPU
+    # rows have their nights
+    first = [e for e in schedule["for_now"]["devices"]["s26"]["first"] if isinstance(e, dict)]
+    s26 = ({"native-cpu-e2b": 1, "native-cpu": 2, "qwen4b-chat": 2} if any(map(dj.for_now_waits, first))
+           else {"native-gpu-1": 1, "native-cpu-e2b": 2, "native-gpu-2": 2, "gpu-text": 2})
+    s26 = {"native-gpu-first": 0, "beside-qwen06": 0, "beside-e2b": 1, "beside-qwen17": 1, **s26}
+    tight = {t: n for t, n in s26.items() if t != "gpu-text"}       # with less room its files wait for the day
+    pixel11 = {"gpu-text": 0, "beside-qwen17": 0, "beside-qwen06": 0, "native-gemma2b": 1, "gemma2b-text": 1, "native-qwen06": 1, "native-qwen4b": 2, "qwen4b-1k": 2}
+    pixel8 = {"beside-qwen17": 0, "beside-qwen06": 0, "gpu-text": 0, "native-qwen06": 0}
+    # (phone, GB free, lists that ran this week and whose files are there, the lists' tree) -> {list of for_now, a or t: its night}
     for key, free, done, want, tree in (
-            ("s26", 79.6, ("t", "a", "stress"), {"native-cpu": 0, "native-cpu-e2b": 0, "native-gpu-1": 1, "native-gpu-2": 2}, pinned),
-            # with less room one model waits a night, and the last list falls out
-            ("s26", 74.0, ("t", "a", "stress"), {"native-cpu": 0, "native-cpu-e2b": 1, "native-gpu-1": 2}, pinned),
-            ("s26", 74.9, ("t", "a", "b1", "b2", "stress"), {"native-cpu": 0, "native-cpu-e2b": 0, "native-gpu-1": 1, "native-gpu-2": 2}, pinned),
-            ("pixel11pro", 249.8, ("t",), {"native-qwen06": 0, "qwen4b-1k": 0, "qwen4b-chat": 0, "native-gemma2b": 2, "native-qwen4b": 2}, pinned),
-            ("pixel11pro", 249.8, ("t", "a"), {"native-qwen06": 0, "native-gemma2b": 0, "qwen4b-1k": 0, "native-qwen4b": 1, "qwen4b-chat": 1}, pinned),
-            ("pixel8a", 24.8, (), {"native-qwen06": 2}, pinned), ("pixel8a", 21.8, (), {"native-qwen06": 1}, pinned),
-            # t has run this week: it runs again, first of all, when it has lines of a newer release, and only then
-            ("pixel8a", 24.8, ("t",), {"native-qwen06": 2}, pinned), ("pixel8a", 24.8, ("t",), {"native-qwen06": 2}, beside),
-            ("pixel11pro", 249.8, ("t",), {"native-qwen06": 0, "qwen4b-1k": 0, "native-gemma2b": 2, "native-qwen4b": 2}, beside),
-            # on the S26 its place is behind the pairs on the GPU
-            ("s26", 79.6, ("t", "a", "stress"), {"native-cpu": 0, "native-cpu-e2b": 0, "native-gpu-1": 1, "native-gpu-2": 2}, beside),
-            # and it comes also after two sessions of the week, the S26's state on the evening of 12-23
-            ("s26", 79.6, ("t", "t", "a", "stress"), {"native-cpu": 0, "native-cpu-e2b": 0, "native-gpu-1": 1, "native-gpu-2": 2}, beside)):
+            ("s26", 79.6, ("t", "a", "stress"), s26, pinned), ("s26", 74.0, ("t", "a", "stress"), tight, pinned),
+            ("s26", 74.9, ("t", "a", "b1", "b2", "stress"), s26, pinned),
+            ("pixel11pro", 249.8, ("t",), pixel11, pinned),
+            ("pixel11pro", 249.8, ("t", "a"), pixel11, pinned),
+            # t goes first when it has not run this week, and lines of a newer release do not bring it back
+            ("pixel8a", 24.8, (), {"t": 0, "beside-qwen17": 0, "beside-qwen06": 1, "gpu-text": 1, "native-qwen06": 1}, pinned),
+            ("pixel8a", 21.8, (), {"t": 0, "beside-qwen17": 0, "beside-qwen06": 1, "gpu-text": 1, "native-qwen06": 1}, pinned),
+            ("pixel8a", 24.8, ("t",), pixel8, pinned), ("pixel8a", 24.8, ("t",), pixel8, beside),
+            # t's new lines do not bring it back on the Pixel 11 Pro, and on the S26 it stands behind every list of these nights
+            ("pixel11pro", 249.8, ("t",), pixel11, beside),
+            ("s26", 79.6, ("t", "a", "stress"), s26, beside),
+            # the same after two sessions of the week, the S26's state on the evening of 12-23
+            ("s26", 79.6, ("t", "t", "a", "stress"), s26, beside)):
         # the Pixel 11 Pro has room for the files of every list, so those of b1 and b2 are there from an earlier week
         there = (*(done or ("t",)), *(("b1", "b2") if key == "pixel11pro" else ()))
         w = WeekBench(tmp, dj, key, f"native-{key}-{free:g}-{len(done)}-{os.path.basename(tree)}", free, there, tree, until="2099-01-11T12:00")
@@ -8228,7 +8562,8 @@ def native_nights(tmp, dj):
         for n, t in enumerate(done):
             w.done[dj.campaign_rel(f"2099-01-05-dashboard-v1-{key}-{t}-{n}", "android")] = (files[t], monday + datetime.timedelta(hours=9 + n))
         change, floor, nights = schedule["for_now"]["devices"][key], dj.free_floor_gb(w.dev), []
-        ours, resting = {e["tag"] for e in change["first"] if isinstance(e, dict)}, dj.for_now_rests(change)
+        ours = {e["tag"] for e in change["first"] if isinstance(e, dict)}
+        resting = dj.for_now_rests(change)
         halves = {dj.run_tag(h["cells"], {}) for h in schedule["devices"][key]["split"]}
         for n in range(3):          # the evenings of 12-24, 12-25 and 12-26, and the nights after them
             before, evening = len(w.done), monday + datetime.timedelta(days=3 + n, hours=20, minutes=30)
@@ -8240,20 +8575,23 @@ def native_nights(tmp, dj):
                     w.a_night(at)
             nights.append([w.tags[f] for f, _ in list(w.done.values())[before:]])
         ran = [t for night in nights for t in night]
-        rows = [protocol_rows(dj, files[t], key) for t in ran]
+        # the lists beside-* repeat rows of other lists on purpose: two builds and LiteRT-LM in one set of runs
+        rows = [protocol_rows(dj, files[t], key) for t in ran if not t.startswith("beside-")]
         rows = collections.Counter(r for one in rows for r in one - npu_partners(one))
-        twice = sorted(" ".join(r) for r, n in rows.items() if n > 1)
-        # t runs in these nights when it has not run this week, or when it has got lines since: first of all, on the S26 in the third night
-        when = [n for n, night in enumerate(nights) if ("t" in night if key == "s26" else night[:1] == ["t"])]
+        # asked of the rows of these nights' own lists: two lists of the standing week may share one
+        own = set().union(*(protocol_rows(dj, files[t], key) for t in ran if t in ours and not t.startswith("beside-")))
+        twice = sorted(" ".join(r) for r, n in rows.items()
+                       if r in own and n > (2 if " ".join(r[:2]) in IN_TWO_LISTS.get(key, {}) else 1))
+        # a and t run in these nights when they have not run this week, t also when it has got lines since: not on the S26
+        named = ours | {"a", "t"}
         late = [f"{t} {b:%d %H:%M}" for t, runs in w.took.items() for _, b, _ in runs if f"{b:%H:%M}" > w.dev["release_by"]]
         lacked = [t for t, runs in w.took.items() for a, _, n in runs if n and f"{a:%H:%M}" < w.schedule["no_send_window"]["to"]]
-        ok({t: n for n, night in enumerate(nights) for t in night if t in ours} == want and len(set(ran)) == len(ran)
-           and when == ([2 if key == "s26" else 0] if "t" not in done or tree == beside else [])
+        ok({t: n for n, night in enumerate(nights) for t in night if t in named} == want and len(set(ran)) == len(ran)
            and not set(ran) & set(resting) and not twice and not late and not lacked and w.low >= floor and not w.tight()
-           and {t for t in ran if w.envs[t].get("GATE_RETRY") == "0"} == {t for t in ran if t not in halves and both_engines(files[t], key)}
+           and all(turns_right(files[t], key, w.envs[t].get("GATE_RETRY") == "0") if t not in halves else w.envs[t].get("GATE_RETRY") != "0" for t in ran)
            and (not resting or any(dj.resting_words(dj.schedule_at(w.schedule, monday)["devices"][key]) in r["reason"] for r in w.ledger)),
            f"native nights: {key}, {free:g} GB free, {', '.join(done) or 'nothing'} done"
-           f"{', then lines of a newer release in t' if tree == beside else ''}: {want}, each list and row once but for an NPU row's GPU partner, over by "
+           f"{', then lines of a newer release in t' if tree == beside else ''}: {want}, each list and row once but for an NPU row's GPU partner and {len(IN_TWO_LISTS.get(key, {}))} row with a reason, over by "
            f"{w.dev['release_by']} with its files there, the phone never under its floor, block re-runs off for lists with both engines "
            f"({nights}; twice {twice}; late {late}; lacked {lacked}; {w.low:.1f} GB of {floor:.1f}), each with a time limit "
            f"that holds it ({w.tight()})")
@@ -8268,10 +8606,11 @@ def native_nights(tmp, dj):
 
 
 def schedule_hours_case(tmp, dj):
-    """A run with no length on record is taken to need its entry's expected_hours (schedule.json)."""
+    """A run with no length on record is taken to need its entry's expected_hours (schedule.json); what a text row's second
+    reply adds to them is scripts/test_launch_replies.py's."""
     cells = os.path.join(tmp, "hours-new-list.cells")
     with open(cells, "w") as fh:
-        fh.write("android llama.cpp unsloth/Qwen3-0.6B-GGUF short-chat anchor=1 runs=3 file=x.gguf\n")
+        fh.write("android llama.cpp unsloth/Qwen3-0.6B-GGUF native-benchmark-1024x256 runs=3 file=x.gguf\n")
     lengths = {"launches": {}, "stages": {}, "rounds": {}, "leads": {}}
     need = {}
     for name, dev in (("with", {"extra_cells": [{"cells": cells, "expected_hours": 2.5}]}), ("without", {"extra_cells": [{"cells": cells}]}),
@@ -8287,15 +8626,98 @@ def schedule_hours_case(tmp, dj):
        f"({need}, logged {logged})")
 
 
+def beside_hours_case(tmp, dj):
+    """What the lines of a newer release add to a list's time; what a text launch's second reply adds is
+    scripts/test_launch_replies.py's."""
+    with mock.patch.object(dj.hold_eta, "phone_replies", return_value=({}, {})):
+        beside_hours(tmp, dj)
+
+
+def beside_hours(tmp, dj):
+    """A list takes longer with the lines of a newer release in it, by their launches and rests, wherever its time comes from:
+    the hours the schedule gives its pinned rows, the last run on record, or its launches counted."""
+    eta, bench = dj.hold_eta, "native-benchmark-1024x256"
+    rows = {"anchor": "android llama.cpp o/a short-chat anchor=1 runs=3 file=a.gguf",
+            "lm": f"android litert-lm o/m {bench} backend=cpu cooldown=300 file=m.litertlm",
+            "cpp": f"android llama.cpp o/g {bench} cooldown=300 file=g.gguf"}
+    rows |= {"new " + n: f"{rows[n]} engine-build={tag} beside={tag}" for n, tag in (("lm", "v9.9.9"), ("cpp", "b99999"))}
+    pinned, both = ("anchor", "lm", "cpp"), tuple(rows)
+    rest = {"anchor": 360, "lm": 900, "cpp": 1800, "new lm": 900, "new cpp": 1800}    # three runs each, a llama-bench run two launches
+    label = {"lm": f"litert-lm/cpu o/m {bench}|1", "cpp": f"llama.cpp o/g {bench}|1"}
+    label |= {"new lm": f"litert-lm/cpu o/m {bench} beside=v9.9.9|1", "new cpp": f"llama.cpp o/g {bench} beside=b99999|1"}
+    of = lambda names: {"llama.cpp o/a short-chat|3": 1, **{label[n]: 3 for n in names if n in label}}  # noqa: E731
+
+    def takes(names, hours=1.0, last=None, made=pinned, launches=None, out=()):
+        """Minutes the list of these rows is taken to need. `last`: its newest run on record took this long, with `made`.
+        `out`: the builds the run leaves out."""
+        cells = os.path.join(tmp, "beside-hours.cells")
+        with open(cells, "w") as fh:
+            fh.write("".join(rows[n] + "\n" for n in names))
+        key, lengths = f"matrix|{cells}", {"launches": {"other|1": [130.0], **(launches or {})}, "stages": {}, "rounds": {}, "leads": {}}
+        if last:
+            lengths |= {"rounds": {key: [last]}, "made": {key: [of(made)]}}
+        dev = {"extra_cells": [{"cells": cells, "expected_hours": hours}]}
+        s = eta.Sitting(eta.plan_stages([("matrix", cells, "new")], dev, "s26", lengths, out=lambda f: out), lengths)
+        week = eta.PhoneWeek.__new__(eta.PhoneWeek)     # the week a release is planned into asks the same way
+        week.anchor, week.lengths = eta.Stage("matrix", "none", "anchor", rows=[]), lengths
+        old = eta.plan_stages([("matrix", cells, "new")], dev, "s26", lengths)[0]
+        old.rows = [r for r in old.rows if not r.beside]
+        planned = (week.need(old, [r for r in s.stages[0].rows if r.beside])
+                   - eta.Sitting([week.anchor], lengths).start_length(week.anchor))
+        ok(abs(planned - s.start_length(s.stages[0])) < 1,
+           f"a list with {', '.join(names)}: a release is planned with the time the night counts ({planned:.0f} s)")
+        return round(s.start_length(s.stages[0]) / 60, 1)
+
+    share = lambda names, of: round(60 * sum(rest[n] for n in names) / sum(rest[n] for n in of), 1)  # noqa: E731
+    got = {n: takes((*pinned, *more)) for n, more in (("none", ()), ("lm", ("new lm",)), ("cpp", ("new cpp",)), ("both", ("new lm", "new cpp")))}
+    ok(got == {"none": 60.0, "lm": share((*pinned, "new lm"), pinned), "cpp": share((*pinned, "new cpp"), pinned), "both": share(both, pinned)}
+       and got["both"] > got["cpp"] > got["lm"] > 60, f"the schedule's hours are the pinned rows': a newer release's lines come on top, "
+       f"at the pace of the others, a llama-bench line with its two rests ({got})")
+    ok(takes(both, last=3600.0) == got["both"] and takes(both, last=7200.0, made=both) == 120.0
+       and takes(pinned, last=3600.0 * 5760 / 3060, made=both) == 60.0,
+       "a run on record counts as it is only for the lines it had: new ones are added, those that went are taken off")
+    ok(takes((*pinned, "new lm"), hours=3.0, launches={label["lm"]: [700.0]}) == 180 + 3 * 700 / 60,
+       "a line whose launches were measured is added with their length")
+    # what the release did changes nothing about the pinned rows, and is bounded
+    known, slow, new = {label[n]: [600.0] for n in ("lm", "cpp")}, {label["new lm"]: [3000.0]}, (*pinned, "new lm")
+    build, budget = "litert-lm/v9.9.9", dj.beside_guard.SLOW_BUDGET_S
+    well = (3600 + 3 * 600) / 60
+    got = [takes(new, hours=2.0, launches=known), takes(new, hours=2.0, launches={**known, label["new lm"]: [5.0]}),
+        takes(new, hours=2.0, launches={**known, **slow}), takes(new, hours=2.0, last=7200 + 3 * 3000.0, made=new, launches={**known, **slow})]
+    ok(got == [60 + well, 60 + well] + [round(60 + well + budget / 60, 1)] * 2,
+       f"a release that ends at once is planned as long as its pinned rows, a slow one no longer than the run lets it be ({got})")
+    ok(takes(both, hours=2.0, launches={**known, **slow, label["new cpp"]: [3000.0]}) == 120 + 2 * 3 * 600 / 60 + budget / 60,
+       "two slow releases in a list have one budget together")
+    ok([takes(pinned, hours=2.0, launches={**known, **slow}), takes(pinned, hours=0.1, last=7200 + 3 * 3000.0, made=new, launches={**known, **slow}),
+        takes(pinned, hours=0.1, last=7200 + 3 * 5.0, made=new, launches={**known, label["new lm"]: [5.0]}),
+        takes(new, hours=2.0, launches={**known, **slow}, out=(build,)),
+        takes(new, hours=0.1, last=7200 + 3 * 3000.0, made=new, launches={**known, **slow}, out=(build,))] == [120.0] * 5,
+       "the pinned rows' time stays the same after a slow release or one that ended at once, and a build that is left out takes none")
+    one = {"llama.cpp o/a short-chat|1": [300.0]}
+    ok(takes(pinned, hours=0.1, launches=one) == takes(pinned, hours=0.1, launches={**one, **slow}) > 6,
+       "a pinned launch that nobody has measured is taken at the median of the pinned ones, whatever a release took")
+    short = {k: [50.0] for k in label.values()}
+    ok(takes(both, hours=0.1, last=600.0, made=both, launches=short) == round(sum(rest.values()) / 60, 1),
+       "no list is taken to be shorter than its launches rest, whatever its records say")
+
+
 def rest_seconds(dj, cells, key):
     """Seconds of cooldown the rows of a cells file make on a phone: before every launch, a llama-bench run being two."""
     return sum(int(c["opts"].get("runs", "3")) * int(c["opts"].get("cooldown", "120"))
                * (2 if c["runtime"] == "llama.cpp" and c["task"].startswith("native-benchmark") else 1)
-               for c in dj.hold_eta.load_cells(os.path.join(ROOT, cells))
+               for c in dj.hold_eta.load_cells(cells)
                if c["platform"] == "android" and not c["exclude"] and key not in c["exclude_on"])
 
 
 WEEK_SHARES = 6     # the phones' weeks are independent of each other: that many groups share them
+
+
+def llama_lines(dj, key):
+    """How many lines of a newer llama.cpp (beside=) the weekly lists of the phone `key` have."""
+    with open(os.path.join(ROOT, "ops", "dashboard-v1", "schedule.json"), encoding="utf-8") as fh:
+        lists = dj.tagged_lists(json.load(fh)["devices"][key]).values()
+    return sum(c["runtime"] == "llama.cpp" and "beside" in c["opts"] and not c["exclude"] and key not in c["exclude_on"]
+               for e in lists for c in dj.hold_eta.load_cells(os.path.join(ROOT, e["cells"])))
 
 
 def whole_weeks(tmp, dj, share=0, shares=1):
@@ -8316,17 +8738,22 @@ def whole_weeks(tmp, dj, share=0, shares=1):
             ("pixel11pro", 232.6, (), None, None),
             # less room than its measured footprints ask for, enough for its files (min_free_gb of part a: 18)
             ("s26", 75.0, (), None, None),
-            # the 8a's readings of 2026-12-22 05:30 and 12-23 01:30, no room for part a: its hours go to the next one
-            ("pixel8a", 21.5, ("a",), None, None), ("pixel8a", 21.8, ("a",), None, None),
+            # the 8a's readings of 2026-12-22 05:30 and 12-23 01:30: room for part a too, since it has no file of Gemma 4 E2B
+            ("pixel8a", 21.5, (), None, None), ("pixel8a", 21.8, (), None, None),
             ("pixel8a", 25.3, (), red, None), ("s26", 86.2, (), red, None),
             ("pixel8a", 25.3, (), None, 2), ("s26", 86.2, (), None, 2), ("pixel11pro", 232.6, (), None, 2)]
-    alone, beside = str(pinned_tree(tmp, "week-pinned")), released_tree(tmp, "week-released")
-    rows = [(row, None) for row in pinned] + [(row, beside) for row in pinned if row[3] is None and row[4] is None]
+    alone, beside = str(pinned_tree(tmp, "week-pinned")), (*released_tree(tmp, "week-released"), "-released")
+    # a newer llama.cpp stands in the repository's own lists while it runs beside the pinned one: a row of each phone with them
+    # as they are. The S26's tightest room is among them: a line there may keep a run out for good
+    real = (ROOT, {key: {"lines": llama_lines(dj, key)} for key in ("pixel8a", "s26", "pixel11pro")}, "-newer-llama.cpp")
+    rows = [(row, None) for row in pinned] + [(row, beside) for row in pinned if row[3] is None and row[4] is None] + [
+        (row, real) for row in pinned[1:5] if real[1][row[0]]["lines"]]
     for (key, free, never, retake, lost), released in rows[share::shares]:
-        name = f"{key}-{free:g}{'-retake' if retake else ''}{'' if lost is None else '-lost'}{'-released' if released else ''}"
+        name = f"{key}-{free:g}{'-retake' if retake else ''}{'' if lost is None else '-lost'}{released[2] if released else ''}"
         w = WeekBench(tmp, dj, key, "week-" + name, free, ("t",), released[0] if released else alone)
-        short = {tag: (round(w.need[f]), rest_seconds(dj, f, key)) for f, tag in w.tags.items()
-                 if w.need[f] < rest_seconds(dj, f, key)}
+        # of the lists this week runs: the repository's own have the lines of a newer release while one runs beside the pin
+        rest = {f: rest_seconds(dj, os.path.join(w.base, f), key) for f in w.tags}
+        short = {tag: (round(w.need[f]), rest[f]) for f, tag in w.tags.items() if w.need[f] < rest[f]}
         ok(not short, f"week: {name}: no run is taken to be shorter than its cooldowns alone ({short})")
         w.red = retake
         got, floor = [], dj.free_floor_gb(w.dev)
@@ -8351,14 +8778,14 @@ def whole_weeks(tmp, dj, share=0, shares=1):
            and not any(lacked and not may_send(a) for runs in w.took.values() for a, _, lacked in runs)
            and not set.intersection(*lefts) and all(set(never) <= set(left) for _, left in got)
            and not (full and any(lefts[1:])) and (lost is not None or not any(weekly & left for left in lefts))
-           and (not released or released[1][key]["lines"] > 0 and w.beside > 0) and not w.unlabelled and not w.stayed
+           and (not released or released[1][key]["lines"] > 0 and (w.beside > 0 or released is real)) and not w.unlabelled and not w.stayed
            and w.limits and not w.tight(),
            f"week: {name}: {len(got)} in a row{'' if lost is None else ', each with a night lost'}, every run"
            f"{' but ' + ', '.join(never) if never else ''} at least once{' and the weekly lists in each' if lost is None else ''}"
            f"{', all from the second on' if full else ''}, each with its files there before {opens}, the phone never under its floor, "
            f"every weight cache built again labelled so "
            f"({[left for _, left in got]}; {w.low:.1f} GB; not labelled: {sorted(set(w.unlabelled))}), each with a time limit "
-           f"that holds it ({w.tight()})")
+           f"that holds it ({w.tight()}); without the lines beside: {w.left_out or 'none'}")
         if retake:
             again = w.took.get("retake") or [(None, None, None)]
             ok(len(again) == 1 and again[0][2] == 0 and w.retakes() == ["done"]
@@ -8394,12 +8821,16 @@ def lost_nights_cases(tmp, dj):
        f"the halves and the lists of a week, each the longest without a session first ({got})")
 
     sunday = datetime.datetime(2099, 1, 4)
-    w = WeekBench(tmp, dj, "pixel8a", "order-two-nights", 25.3, ("t",))
-    weeks = [w.week(sunday + datetime.timedelta(days=7 * n), lost=(0, 1, 2, 4, 5, 6)) for n in range(3)]
+    # the pinned rows alone: with a newer release's lines the lists that owe it numbers go first (release_first), each once
+    w = WeekBench(tmp, dj, "pixel8a", "order-two-nights", 25.3, ("t",), str(pinned_tree(tmp, "order-pinned")))
+    a_week = lambda n: w.week(sunday + datetime.timedelta(days=7 * n), lost=(0, 1, 2, 4, 5, 6))  # noqa: E731
+    weeks = [a_week(n) for n in range(3)]
+    if w.tags[w.dev["split"][0]["cells"]] not in weeks[-1]:     # the table's first half would be the next one: its order is not to be told from the table's
+        weeks.append(a_week(3))
     halves = {dj.run_tag(h["cells"], {}) for h in w.dev["split"]}
     ok(all(halves <= {*x, *y} for x, y in zip(weeks, weeks[1:])),
        f"one night a week: every storage half comes in two weeks ({weeks})")
-    at = sunday + datetime.timedelta(days=21, hours=20, minutes=30)
+    at = sunday + datetime.timedelta(days=7 * len(weeks), hours=20, minutes=30)
     with w.week_on(at):
         args = argparse.Namespace(cells=None, one_part=True, skip_tonight=set(), part_entry=None, rerun_files={}, profile=False)
         args.week_left = dj.sitting_left(w.schedule, w.key, w.dev, args, now=(at + datetime.timedelta(hours=6)).astimezone())
@@ -8600,10 +9031,19 @@ def cut_list_cases(tmp, dj):
     for n in (1, 2, 3):
         weeks.append(w.week(sunday + datetime.timedelta(days=7 * n)))
     others = set(w.tags.values()) - {"a"}
-    nights = [sum((t.date() - w.cut[1].date()).days // 7 == n for t in w.tries.values()) for n in range(3)]
-    ok("a" in weeks[0] and all(others <= set(x) for x in weeks[2:]) and len(others - set(weeks[1])) <= 1 and all(1 <= n <= 3 for n in nights),
+    # one night at its own place; in another one of the week it is tried only when no other list is left for that week
+    early, nights = [], []
+    for n in range(3):
+        monday = w.cut[1] + datetime.timedelta(days=1 + 7 * n)
+        in_week = lambda at: monday <= at < monday + datetime.timedelta(days=7)  # noqa: B023, E731
+        tries = sorted(t for t in w.tries.values() if in_week(t))
+        made = {tag: min(begins) for tag, runs in w.took.items() if (begins := [b for b, _, _ in runs if in_week(b)])}
+        early += [f"{t:%a %d %H:%M}" for t in tries if t.date() != tries[0].date() and any(made.get(o, t) >= t for o in others)]
+        nights.append(len({t.date() for t in tries}))
+    ok("a" in weeks[0] and all(others <= set(x) for x in weeks[2:]) and len(others - set(weeks[1])) <= 1 and all(nights) and not early,
        f"cut lists: a storage half that is cut every night: every other list comes in each week ({[len(x) for x in weeks]} of {len(w.tags)}, "
-       f"missing {[sorted(others - set(x)) for x in weeks]}; its tries a week: {nights})")
+       f"missing {[sorted(others - set(x)) for x in weeks]}), and it is tried in a second night of a week only after them "
+       f"(nights with a try, by week: {nights}; before another list: {early})")
 
 
 class FakeIPhone:
@@ -9956,14 +10396,19 @@ def told_cases(tmp, dj):
     # --- runs that lack their side build are left, not done: the firing says so
     nb.stage(nb.anchors, nb.a, nb.b, nb.x)
     lacking = {"/data/local/tmp/llmbench/engines/v0.0.1/litert_lm_advanced_main": ""}
+    real_tools = dj.phone_tools
+
+    def that_build(cells_file, dev=None):
+        """Every row launches the tool of that build."""
+        return [(c, next(iter(lacking))) for c, _ in real_tools(cells_file, dev)]
     out = {}
     for name, files in (("all", (nb.a, nb.b, nb.x)), ("two", (nb.b, nb.x))):
         nb.builds = {f: lacking for f in files}
-        code, made, reasons = nb.fire(night)
+        code, made, reasons = nb.fire(night, phone_tools=that_build)
         out[name] = code, made, [r["verdict"] for r in nb.ledger], sum("side build not on the phone" in r for r in reasons)
     nb.builds = {}
     nb.retake(monday, a1)
-    code, made, reasons = nb.fire(night, no_retake=False, android_side_builds_missing=lambda serial, files, *a, **k: {
+    code, made, reasons = nb.fire(night, no_retake=False, phone_tools=that_build, android_side_builds_missing=lambda serial, files, *a, **k: {
         f: lacking for f in files if os.path.basename(f).startswith("retake")})
     out["retake"] = code, made, [r["verdict"] for r in nb.ledger], sum("side build not on the phone" in r for r in reasons)
     ok(out["all"] == (dj.EXIT_DEVICE, [], ["DEVICE"], 1) and out["two"] == (dj.EXIT_OK, ["anchors", "a"], ["OK"], 1)
@@ -10386,7 +10831,7 @@ def short_list_cases(tmp, dj):
     # --- which rows came home without a number, and which have a reason known beforehand
     path = os.path.join(nb.base, "short.cells")
     row = {m: f"android litert-lm m/{m} short-chat backend=cpu file={m}.litertlm" for m in
-           ("anchor", "number", "nothing", "empty", "skipped", "deferred", "tool", "pair", "whole", "few", "once", "long")}
+           ("anchor", "number", "nothing", "empty", "skipped", "deferred", "tool", "pair", "whole", "few", "once", "long", "built")}
     row["anchor"] += " anchor=1"
     row["once"] += " runs=1"
     row["long"] += " runs=2 context-tokens=4096"     # each launch of it writes two records
@@ -10411,8 +10856,10 @@ def short_list_cases(tmp, dj):
     beside = "litert-lm-cpu_m_whole_short-chat__beside" + "v9.9.9_1.json"
     have = [{"campaign": rel, "device": "NB", "runtime": "litert-lm-cpu", "model_id": f"m/{m}", "task": "short-chat",
              "decode_tps": tps, "prefill_tps": "", "source": src}
-            for m, tps, src in (("anchor", "9", ""), *[("number", "12.5", "")] * 3, ("empty", "", ""), *[("whole", "9.5", "")] * 3,
-                                ("whole", "", beside), *[("few", "7.5", "")] * 2, ("few", "", ""), ("once", "3", ""), *[("long", "6", "")] * 3)]
+            for m, tps, src in (("anchor", "9", ""), *[("number", "12.5", "")] * 6, ("empty", "", ""), *[("whole", "9.5", "")] * 6,
+                                ("whole", "", beside), *[("few", "7.5", "")] * 5, ("few", "", ""), *[("once", "3", "")] * 2, *[("long", "6", "")] * 3)]
+    # a launch that built the engine's cache is made once more, so its two records replace no lost launch
+    have += [dict(have[0], model_id="m/built", counted_pass="2", first_ever=str(i < 2)) for i in range(6)]
     with mock.patch.object(dj, "ROOT", nb.base), mock.patch.object(dj, "sitting_rows", lambda dirs: have):
         lacks = dj.rows_not_run(rel, path, "android", "NB", "nb", open_rows=True)
         plain = dj.rows_not_run(rel, path, "android", "NB", "nb")
@@ -10422,13 +10869,13 @@ def short_list_cases(tmp, dj):
     ok([(name[d["row"]], d["why"], bool(d.get("recorded"))) for d in lacks] == [
            ("nothing", "no-number", False), ("empty", "no-number", True),
            ("deferred", "gate-deferred", False), ("tool", "no-tool", False), ("pair", "no-number", False),
-           ("few", "few-runs", True), ("long", "few-runs", True),
+           ("few", "few-runs", True), ("long", "few-runs", True), ("built", "few-runs", True),
            ("pair, newer", "release-left-out", False), ("whole, newer", "release-left-out", True), ("number, newer", "no-number", False)]
-       and [d["why"] for d in plain] == ["gate-deferred", "no-tool", "release-left-out", "release-left-out"] and counted == (15, 8)
-       and [d["said"] for d in lacks if d["why"] == "few-runs"] == ["2 of 3 runs with a number", "3 of 4 runs with a number"],
+       and [d["why"] for d in plain] == ["gate-deferred", "no-tool", "release-left-out", "release-left-out"] and counted == (16, 9)
+       and [d["said"] for d in lacks if d["why"] == "few-runs"] == ["5 of 6 runs with a number", "3 of 4 runs with a number", "4 of 6 runs with a number"],
        f"rows that did not run: one list, each row once with its reason, also one that two files name; a pinned row whose newer release was left out is not "
        f"taken for that one; a row that lost a run has too few of them, the anchor row never ({[(name[d['row']], d['why']) for d in lacks]}; {counted})")
-    ok([name[r] for r in dj.not_run.due(said, dj.not_run.ONCE)] == ["nothing", "empty", "pair", "few", "long"]
+    ok([name[r] for r in dj.not_run.due(said, dj.not_run.ONCE)] == ["nothing", "empty", "pair", "few", "long", "built"]
        and [name[r] for r in dj.not_run.due(said)] == ["deferred", "tool"]
        and [name[d["row"]] for d in dj.not_run.excused(said)] == ["deferred", "tool", "pair, newer"],
        "rows that did not run: which are due again until a session has them, which once more, and which the check excuses; a "
@@ -10456,7 +10903,7 @@ def short_list_cases(tmp, dj):
                 f"CELL_NO_FILE {ln if platform == 'android' else ' '.join(ln.split())} | {ln.split()[2]} {ln.split('file=')[1].split()[0]} (cut short: 1 of 5 GB)\n"
                 for ln in lines[1:-1]))
         have = [{"campaign": rel, "device": "NB", "runtime": "llama.cpp-gpu", "model_id": "m/here", "task": "short-chat", "decode_tps": "9.5",
-                 "source": ""}] * 3
+                 "source": ""}] * 6
         with mock.patch.object(dj, "ROOT", nb.base), mock.patch.object(dj, "sitting_rows", lambda dirs: have):
             rows = dj.rows_not_run(rel, "nf.cells", platform, "NB", "nb", open_rows=open_rows)
             os.unlink(os.path.join(nb.base, rel, "SKIPPED.txt"))
@@ -10476,10 +10923,11 @@ def short_list_cases(tmp, dj):
         fh.write("\n".join(rows.values()) + "\n")
     have = []
     for m, speeds in {"even": (18.0, 18.2, 18.1), "torn": (18.0, 5.0, 18.1), "again": (18.0, 5.0, 18.1), "two": (18.0, 5.0)}.items():
-        for i, tps in enumerate(speeds):
+        for i, (tps, n) in enumerate((tps, n) for tps in speeds for n in (1, 2)):    # two passes a launch, the second one counts
             with open(os.path.join(folder, stem.format(m, i + 1)), "w") as fh:
-                json.dump({"metrics": {"decodeTokensPerSecond": tps, "coldRun": True, "firstEver": False, "initialThermalState": "nominal"},
-                           "runtime": "llama.cpp", "conditions": {}}, fh)
+                json.dump({"metrics": {"decodeTokensPerSecond": tps if n == 2 else 18.0, "coldRun": n == 1, "firstEver": False,
+                                       "initialThermalState": "nominal"},
+                           "runtime": "llama.cpp", "conditions": {"countedPass": 2, "iterationIndex": n}}, fh)
             have.append({"campaign": rel, "device": "NB", "runtime": "llama.cpp", "model_id": f"m/{m}", "task": "short-chat", "decode_tps": str(tps),
                          "source": ""})
     with open(os.path.join(folder, "session_provenance.txt"), "w") as fh:
@@ -10859,6 +11307,7 @@ def night_cases(tmp, dj):
 # lost from GROUPS is still here, and the test then ends with 2.
 MUST_RUN = """
 beside_count_cases
+beside_hours_case
 beside_night_cases
 cache_marker_cases
 choice_cases
@@ -10922,7 +11371,7 @@ GROUPS = {
     "pause": (pause_cases, told_cases, host_step_cases, owed_cases),
     "choice": (choice_cases, hold_estimate_cases),      # the second reads the first one's cells files
     **{f"weeks-{n + 1}": (functools.partial(whole_weeks, share=n, shares=WEEK_SHARES),) for n in range(WEEK_SHARES)},
-    "nights": (part_cases, gone_list_cases, week_cases, room_cases, retake_cases, window_cases, schedule_hours_case,
+    "nights": (part_cases, gone_list_cases, week_cases, room_cases, retake_cases, window_cases, schedule_hours_case, beside_hours_case,
                night_cases, for_now_cases, native_hours_case, list_limit_cases, native_nights,
                turns_case),
     "parts": (beside_count_cases, parts_cases, comparison_sitting_cases, comparison_twice_case, beside_night_cases,

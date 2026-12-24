@@ -1,6 +1,6 @@
 # edge-llm-bench
 
-A neutral, reproducible benchmark harness for local LLM engines on real devices. It has stored runs for LiteRT-LM, llama.cpp, MLX (Swift package), Apple Core AI, ExecuTorch and ONNX Runtime GenAI on a Mac Studio, iPhones, Android phones and a Windows laptop. No row of MLX's Python package (mlx-lm) is in this repository yet.
+A neutral, reproducible benchmark harness for local LLM engines on real devices. It has stored runs for LiteRT-LM, llama.cpp, MLX (Swift package; on the Mac its Python package mlx-lm too), Apple Core AI, ExecuTorch and ONNX Runtime GenAI on a Mac Studio, iPhones, Android phones and a Windows laptop.
 
 | Your question | What to type or open |
 |---|---|
@@ -101,7 +101,7 @@ A `.cells` file lists what to measure. Each line, called a cell, names a platfor
 ```
 
 `regress` measures the list, then prints what changed against the version you name. It follows the same rule as `./bench digest`
-and uses the same words. A number of another day is called lower or higher. A version is called slower or faster only where both
+and uses the same words. A number of another day is called lower or higher once two nights of each version say so. A version is called slower or faster only where both
 ran in one session, which [`./bench cloud-week`](docs/cloud-week.md) does for each new LiteRT-LM release. Exit code 10 means that a
 number changed. 1 means that the new version crashed, failed the text check or gave no number in a row that was not skipped; the text
 names the rows. 0 means that no change is certain, not that all is well: the text says what is not decided yet and what could not be
@@ -159,11 +159,11 @@ See the [full rules](methodology/fairness-rules.md) and [how records are kept](d
 
 ## Coverage
 
-[results/summary/coverage.md](results/summary/coverage.md) shows which engine is measured on which device, on which processors and with how many models. The table is made from the stored runs. `results/summary/device-runs.csv` has every one of them.
+[The table of devices](results/summary/README.md#which-runtime-is-measured-on-which-device) shows which engine is measured on which device, on which processors and with how many models. The table is made from the stored runs. `results/summary/device-runs.csv` has every one of them.
 
 ## Endurance
 
-`endurance-chat-30m` holds one conversation in one engine process for 30 minutes and records every turn: decoding speed, how much of the key-value (KV) cache is in use, memory usage and thermal state. It runs with LiteRT-LM only ([protocol](methodology/endurance.md), [devices with stored runs](results/summary/coverage.md#other-tasks)).
+`endurance-chat-30m` holds one conversation in one engine process for 30 minutes and records every turn: decoding speed, how much of the key-value (KV) cache is in use, memory usage and thermal state. It runs with LiteRT-LM only ([protocol](methodology/endurance.md), [devices with stored runs](results/summary/README.md#other-tasks)).
 
 ## Provenance
 

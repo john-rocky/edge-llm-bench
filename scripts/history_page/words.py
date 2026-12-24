@@ -11,7 +11,7 @@ from standings import HEAD_TASK, HIGHER
 
 # metric: name, unit, unit in a narrow column
 METRIC = {"decode_tps": ("Decode", "tokens per second", "tok/s"), "prefill_tps": ("Prompt speed", "tokens per second", "tok/s"),
-          "ttft_ms": ("First token", "ms", "ms"), "mem_peak_mb": ("Memory", "MB", "MB")}
+          "ttft_ms": ("First token", "ms", "ms"), "mem_peak_mb": ("Peak memory", "MB", "MB")}
 
 
 def number(metric, value):
@@ -161,7 +161,9 @@ def too_few(runs, need):
     return f"cannot tell: {plural(old, 'run')} a side, {need} are needed" if old == new else f"cannot tell: {old} and {plural(new, 'run')}, {need} a side are needed"
 
 
-SHORT_RULE = f"A number counts as changed when it moved by more than {SPREAD_FLAG:g} % and by more than one version alone moves there."
+SHORT_RULE = (f"A version is called faster or slower, or its memory more or less, only when the change is larger than one version alone moves there, and was "
+              f"seen on two nights of each version, {changed.NEW_NIGHT} hours or more apart, or with both versions run in turn in one session. A move of more "
+              f"than {SPREAD_FLAG:g} % that is not called stands here with both numbers and the reason.")
 
 
 def rule_sentences():
@@ -177,8 +179,8 @@ def rule_sentences():
             f"Two versions measured on different days: the number moved by more than {SPREAD_FLAG:g} % and by more than repeats of one version "
             f"usually differ on that row (of 4 to 9 repeats the second-largest difference, of 10 or more the one that 90 % stay under; with "
             f"fewer than {MIN_SPREAD_SAMPLES}, the repeats of the same device and task). Both versions have {changed.MIN_RUNS} runs or more, the runs "
-            f"of the two do not overlap, and the new number is more than {SPREAD_FLAG:g} % away from every day of the older version. The day "
-            f"may still be the reason, so only a run with both versions side by side confirms it.",
+            f"of the two do not overlap, and every number of the newest three nights of the one lies more than {SPREAD_FLAG:g} % beyond every one of the "
+            f"other, with two nights or more on each side. After one night it is told as not confirmed, with both dates.",
             f"One version against its own earlier runs: a speed has fallen when it lies below more than half of them, by more than one version "
             f"moves on that device by itself, or by a third; for two runs in a row half is enough where the run right before them is one of these; each run with two launches or more, and none of them overlapping. The first such run "
             f"is told as not decided yet; the second one, on another night and with {changed.MIN_RUNS} launches a side, makes it slower. A rise of the same "
@@ -199,10 +201,14 @@ def pass_words(text, means=()):
     is the number (build_summary). means: the speeds ("prefill", "decode") of which the record itself holds the mean, so that a
     reader who opens it finds other values (records.means_held)."""
     found = dict(re.findall(r"(prefill|decode) (\d+ of \d+)", text))
-    if len(found) < 2:
+    middle = {speed: f"{first} to {last}" for speed, first, last in re.findall(r"(prefill|decode) middle of (\d+) to (\d+) of", text)}
+    if max(len(found), len(middle)) < 2:
         return f"The program repeats its test within a run; read here: {text.replace('prefill', 'prompt speed')}."
     other = "" if not means else "; the two speeds in the record are the means of all of them" if len(means) == 2 else (
         f"; {'the prompt speed' if 'prefill' in means else 'decode'} in the record is the mean of all of them")
+    if len(middle) == 2:
+        return (f"The program repeats its test within a run. The prompt speed here is the middle one of repetitions {middle['prefill']}, decode is the "
+                f"middle one of repetitions {middle['decode']}{other}.")
     return (f"The program repeats its test within a run. The prompt speed here is repetition {found['prefill']}, decode is repetition "
             f"{found['decode']}{other}.")
 
@@ -222,6 +228,8 @@ SHORTER = {   # its reasons in plain words; one that is not here is shown as it 
     "not measured in turns that change direction": "the runs did not take turns in both orders",
     "a model of 12 GB or more heats the machine, and these were not measured in turns that change direction":
         "a model this large heats the machine, and the runs did not take turns in both orders",
+    "the size of a model file is not known, and a large one heats the machine, and these were not measured in turns that change direction":
+        "the size of a file is not known, a large model heats the machine, and the runs did not take turns in both orders",
     "measured in different sittings, and how far two of them differ here by themselves is not known":
         "measured in different sessions, and how far two sessions differ here is not known",
     "measured in different sittings, one side with two builds of its engine": "measured in different sessions, with two builds on one side",
@@ -258,7 +266,11 @@ def shorter(why):
     why, *lead = re.split("(?=, and a lead of )", why)
     plain = re.sub(r" \(.*\)$", "", why)
     plain = re.sub(r"^one side has fewer than (\d+) (?:counted passes|launches)$", r"fewer than \1 runs on one side", SHORTER.get(plain, plain))
-    return plain.replace("sittings", "sessions").replace("a single launch", "a single run") + "".join(lead)
+    plain = re.sub(r"^(one side (?:slowed down|did not hold its speed) during its runs): (?:the|a) counted pass is (\S+) % slower than the pass before it$", r"\1, by \2 % from one run to the next", plain)
+    plain = re.sub(r"'s reply is that of the second pass alone: the middle one of passes 2 to 4 was up to (\S+) times as fast$",
+                   r"'s reply was timed on its second run alone, and the middle one of its later runs was up to \1 times as fast", plain)
+    plain = re.sub(r"\blaunch(es)?\b", lambda m: "runs" if m[1] else "run", plain)
+    return plain.replace("sittings", "sessions") + "".join(lead)
 
 
 def why_no_order(reasons, one, other, own_files=True):
