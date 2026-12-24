@@ -406,6 +406,9 @@ jobs:
       - name: how long a phone's list is taken to be when its log is older than its launches' second reply (no phone)
         if: ${{ !cancelled() }}
         run: python scripts/test_launch_replies.py
+      - name: "a runtime against its own past: only two numbers measured in the same way are compared, in every place that does it (made-up records; no device, no network)"
+        if: ${{ !cancelled() }}
+        run: python scripts/test_same_way.py
       - name: the rule for a change between two versions, and the tool that counts its false alarms (synthetic rows; no device, no network)
         if: ${{ !cancelled() }}
         run: python scripts/test_changed.py

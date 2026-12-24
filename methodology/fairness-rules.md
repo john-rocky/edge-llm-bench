@@ -46,6 +46,26 @@ version does. The page gives no order between a row from before and a row from a
 `scripts/regression_watch.py`, `./bench digest` and the history page cut a series where its stamp changes, so none of these
 steps is told as a faster or slower release. Older rows keep their numbers. Every other row runs as before.
 
+**A runtime is held against its own past only where both numbers were measured in the same way (2026-12-23).** The stamp says
+only what a program of ours was told to write into it. `scripts/same_way.py` therefore compares everything that a record says of
+the way: the pass that counts and the rest before it, threads, cores and the options passed, which of a release's files and
+programs ran (`b13368` and `b13368-snapdragon` are two files of one release), the room for tokens, the length of the prompt,
+whether the model was asked to think first, for
+the reply speed a reply past the task's length or more than twice as long, and for the memory of LiteRT-LM on the Mac whether
+the launch built the weight cache. Where one of them changed, the history says "Measured in a new way since ..." and what
+changed, and nothing calls the step faster, slower, more or less. A new version of an engine stays a new version. What one side
+did not record cuts nothing; a session that did not name its program or cores counts as run like the next one that does.
+`results/summary/own-past.json` holds the answer for every two runs of a cell.
+
+**A step between two versions is slower or faster only when it was seen twice (2026-12-24).** Either both versions ran in
+turn in one session, three starts or more of each, and no run of the one overlaps the other's; or each was measured on at least two
+nights and all numbers of the newer version lie on one side of all of the older version's, further than the limit. Everything else
+is shown with both numbers and both dates as "changed between two measurements, not confirmed". Across an update of the device's own
+system it says "cannot be said yet", with the update, until the older version has run on the new system too. A
+step that also crosses two kinds of our own build (LiteRT-LM's GPU library linked into the program, or loaded as the separately
+shipped file), or launches that compiled their programs for the phone's GPU against launches that took them from the cache, is
+shown with that reason and is not the release's. `docs/dashboard-autopilot-v1.md` section 8 has the rule in full.
+
 **llama.cpp on the Mac and iPhone renders the GGUF's own chat template (2026-10-19).** Until then
 `LlamaCppRuntime` used `llama_chat_apply_template`, llama.cpp's built-in template set, and sent the
 prompt bare when the file's template was outside it. The Gemma 4 GGUFs' `<|turn>` template is outside

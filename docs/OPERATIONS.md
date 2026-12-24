@@ -134,7 +134,8 @@ summary and `LEADERBOARD.md` as they are.
    - It prints what `./bench digest` says of the new campaign: one rule, one set of words
      (`scripts/changed.py`, `scripts/regression_rule.py`). `--baseline` names the older version, by
      `engine:<version>` or by the campaign that measured it.
-   - A number of another day is called lower or higher. Slower or faster needs both versions in one
+   - A number of another day is called lower or higher once two nights of each version say so; until
+     then it is not confirmed. Slower or faster needs both versions in one
      session: on Android a second line with `beside=<version>` (`docs/dashboard-cells-v1.md`), or
      `./bench cloud-week`.
      No verdict across days is corrected by an anchor row: the anchor rows say whether a session is

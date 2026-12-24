@@ -24,6 +24,7 @@ import cpu_library
 import lab_pairs
 import render_leaderboard as judge
 import run_flags
+import same_way
 from bench_common import launch_rows
 from names import PIVOT, bits_label, bits_of, file_name, model_name, model_size, own_build, repo_of, runtime_of, same_version, version_key
 from regression_watch import harness_of, headline, headline_status, prompt_of, regression_value
@@ -54,7 +55,7 @@ def make_point(sitting, engine, rows, later=False):
     point = {
         "campaign": f"{sitting}|{engine}", "sitting": sitting, "engine": engine, "captured": a["date"], "shown": True,
         "time": max(r["timestamp"] for r in rows), "began": min(instant(r["timestamp"]) for r in rows), "regime": regime, "status": headline_status(a, decode), "n": n,
-        "spread_pct": spread, "prompt": prompt_of(rows), "harness": harness_of(rows),
+        "spread_pct": spread, "prompt": prompt_of(rows), "harness": harness_of(rows), "way": same_way.way(rows, a),
         "engine_artifact": sorted({r["engine_artifact"] for r in rows}),
         "build": " / ".join(sorted({r["_build"] for r in rows} - {""})),
         "sha256": " / ".join(sorted({r["_sha256"] for r in rows} - {""})),
@@ -195,7 +196,7 @@ def build_lines(folder):
         shown = {key: behind(found) for key, found in nights.items()}
         for p in sorted(shown.values(), key=lambda p: p["time"]):
             first_seen.setdefault(p["engine"], p["captured"])
-        line = {"platform": platform, "device": device, "arm": arm, "family": family, "variant": variant, "own": own,
+        line = {"platform": platform, "device": device, "arm": arm, "family": family, "variant": variant, "own": own, "special": special,
                 "runtime": f"{family} ({variant})" if variant else family, "processor": processor, "backend": processor,
                 "repo": repo, "file": name, "task": task, "context": context, "first_seen": first_seen}
         every = sorted(points, key=lambda p: p["time"])   # all sittings: a pair stays one when a later sitting has half of it
@@ -206,8 +207,15 @@ def build_lines(folder):
         _stand(line, [p for p in points if (version_key(p["engine"]) or ()) == newest])
         line["model"] = model_name(line["points"][-1]["model_id"], name)
         lines.append(line)
+    plain = {_spot(line): line for line in lines if not line["own"] and not line["special"]}
+    for line in lines:      # what a reader had here before (news.took_over)
+        line["general"] = plain.get(_spot(line)) if line["special"] else None
     _tell_arms_apart(lines)
     return lines
+
+
+def _spot(line):
+    return tuple(line[k] for k in ("platform", "device", "arm", "repo", "file", "task", "context"))
 
 
 def as_measured(line, last):

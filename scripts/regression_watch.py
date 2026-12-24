@@ -15,7 +15,8 @@ the admitted weekly rows (SESSION.json, campaign names holding 'dashboard', a la
 rows out): render_leaderboard.arm_row of that campaign's rows alone, read by
 render_dashboard.headline_regime. One point a day (render_leaderboard.latest_session over the
 day's rows). Per metric, a shown point with a value against the nearest earlier shown point with
-a value of the same prompt version and harness stamp, and for decode also of the same regime,
+a value that was measured in the same way (same_way.changes: the text, the harness stamp, the counted pass, the settings, the
+release's file; what changed stands in way_changed),
 using diff_pct. The prompt version (the summary's prompt_version: the 1K
 task's tail changed under its id on 2026-10-19) cuts a series as the regime does: the first point of
 a new version is compared with none (prompt_changed, "prompt <old> -> <new>: not compared"), so a
@@ -92,9 +93,10 @@ import tempfile
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.join(ROOT, "scripts"))
+import same_way  # noqa: E402
 from bench_common import other_pass  # noqa: E402
 import list_copy  # noqa: E402
-from regression_rule import (RULE_VERSION, SPREAD_FLAG, VERDICTS, apply_verdicts,  # noqa: E402
+from regression_rule import (RULE_VERSION, SPREAD_FLAG, UNCONFIRMED, VERDICTS, apply_verdicts, confirmed,  # noqa: E402
                              beyond_spread, build_changed)
 from render_dashboard import (ctx_key, device_keys, exclusion, headline_regime,  # noqa: E402
                               is_beside_capture, load_cells, load_schedule, model_row)
@@ -310,6 +312,20 @@ def files_of(crows, model_id):
     return sorted({r["model_file"].removeprefix(model_id.replace("/", "_") + "_") for r in crows if r.get("model_file")})
 
 
+def began(rows):
+    """When the first run of these rows started, "" where no record says it: changed.nights makes the nights of it."""
+    return min((r["timestamp"] for r in rows if r.get("timestamp")), default="")
+
+
+def point_of(rows):
+    """What same_way compares of the summary rows of one number: its way, text, stamp and regime, and its model file."""
+    a = arm_row(rows)
+    return {"files": files_of(rows, rows[0].get("model_id") or ""), "sha256": sorted({r.get("model_sha256") for r in rows} - {"", None}),
+            "way": same_way.way(rows, a), "prompt": prompt_of(rows), "harness": harness_of(rows), "captured": a["date"], "began": began(rows),
+            "engine": a["engine"], "engine_artifact": sorted({r.get("engine_artifact") or "" for r in rows}),
+            "regime": headline_regime(rows[0]["platform"], rows[0].get("task") or "", a) if rows[0].get("platform") else ""}
+
+
 def prompt_word(v):
     """A prompt version as the marks write it: 'none' for the task's first text."""
     return v or "none"
@@ -338,10 +354,10 @@ def comparable(p, earlier):
 
 def link_previous(shown, metrics, better, eligible=None):
     """Compare each shown point of one series (in time order) with the point before it: per metric, vs_prev against
-    the nearest earlier point with a value of the same prompt version and harness stamp, and for decode of the same
-    regime. eligible(point, its earlier points) -> the earlier points it may be compared with, in time order
+    the nearest earlier point with a value that was measured in the same way (same_way). way_changed: what differs from the
+    nearest earlier point with a value, in plain words. eligible(point, its earlier points) -> the earlier points it may be compared with, in time order
     (version_before, for a series that holds several versions a day)."""
-    for i, p in enumerate(shown):
+    for i, p in enumerate(same_way.fill_in(shown)):
         for key in metrics:
             v = regression_value(p, key)
             if v is None:
@@ -356,12 +372,14 @@ def link_previous(shown, metrics, better, eligible=None):
             prompt_changed = before is not None and before != p["prompt"]
             # harness cut, the same way: a figure compares within its harness stamp only
             h_before = earlier[-1]["harness"] if earlier else None
-            harness_changed = h_before is not None and h_before != p["harness"]
-            earlier = [q for q in earlier if q["prompt"] == p["prompt"] and q["harness"] == p["harness"]]
+            harness_changed = h_before is not None and h_before != p["harness"] and same_way.apart(earlier[-1], p, key)
+            way_changed = same_way.changes(earlier[-1], p, key) if earlier else []
             if key == "decode_tps":
                 # cold-warm-split: a decode figure compares within its regime only
-                changed = bool(earlier) and earlier[-1]["regime"] != p["regime"]
-                earlier = [q for q in earlier if q["regime"] == p["regime"]]
+                within = [q for q in earlier if q["prompt"] == p["prompt"] and q["harness"] == p["harness"]]
+                changed = bool(within) and within[-1]["regime"] != p["regime"]
+            # where nothing earlier is alike, a step that only our build or the GPU's cache sets apart is shown, and never called (regression_rule)
+            earlier = ([q for q in earlier if not same_way.apart(q, p, key)] or [q for q in earlier if same_way.only_noted(q, p, key)])
             prev = earlier[-1] if earlier else None
             pct = diff_pct(v, regression_value(prev, key), better[key] == "higher") if prev else None
             p["vs_prev"][key] = {
@@ -370,8 +388,9 @@ def link_previous(shown, metrics, better, eligible=None):
                 "engine_changed": prev["engine"] != p["engine"] if prev else None,
                 "prompt_changed": prompt_changed, "prev_prompt": before if prompt_changed else None,
                 "harness_changed": harness_changed, "prev_harness": h_before if harness_changed else None,
+                "way_changed": way_changed,
                 "value": v, "prev_value": regression_value(prev, key) if prev else None,
-                "prev_engine": prev["engine"] if prev else None}
+                "prev_engine": prev["engine"] if prev else None, "prev_captured": prev.get("captured") if prev else None}
 
 
 def version_before(p, earlier, older, other_version=False):
@@ -387,18 +406,18 @@ def version_before(p, earlier, older, other_version=False):
     return [q for q in before if q["sitting"] == p["sitting"]] or before or own
 
 
-def measured_beside(points, old, new):
+def measured_beside(points, old, new, metric="decode_tps"):
     """The sittings that measured the versions `old` and `new` of one series side by side: [(old point, new point)] in
     time order, what changed.verdict counts. Both ran on one unit of the device where the records name it, with one model
-    file, prompt text and harness, and in one regime."""
+    file, and both were measured in the same way (same_way: beside a version may stand another file of its release). Which answer
+    after the start each was timed on is the caller's to judge."""
     sittings = {}
     for p in points:
         if p["engine"] in (old, new) and p["status"] == "measured":
             sittings.setdefault(p["sitting"], {})[p["engine"]] = p
     pairs = [(s[old], s[new]) for s in sittings.values() if len(s) == 2]
     return [(a, b) for a, b in pairs
-            if all(a[k] == b[k] for k in ("prompt", "harness", "regime"))
-            and not (a["sha256"] and b["sha256"] and a["sha256"] != b["sha256"])
+            if a["regime"] == b["regime"] and not same_way.apart(a, b, metric, but=("state",)) and not (a["sha256"] and b["sha256"] and a["sha256"] != b["sha256"])
             and not (a["units"] and b["units"] and set(a["units"]) != set(b["units"]))]
 
 
@@ -440,10 +459,10 @@ def build_series(defs, devices, rows, cfg):
                 regime, dec, spread, n = headline(plat, d["task"], a)
                 status = headline_status(a, dec)
                 points.append({
-                    "campaign": os.path.basename(a["campaign"]), "captured": a["date"], "shown": True,
+                    "campaign": os.path.basename(a["campaign"]), "captured": a["date"], "began": began(crows), "shown": True,
                     "sittings_that_day": 1, "regime": regime, "engine": a["engine"], "prompt": prompt_of(crows),
                     "engine_artifact": sorted({r.get("engine_artifact") or "" for r in crows}),
-                    "harness": harness_of(crows),
+                    "harness": harness_of(crows), "way": same_way.way(crows, a),
                     "status": status,
                     "decode_tps": dec, "n": n, "spread_pct": None if status.startswith(NO_NUMBER) else spread,
                     "prefill_tps": a["prefill"], "mem_peak_mb": a["mem_peak"],
@@ -506,9 +525,10 @@ def compute(root, summary, cfg):
                      "prompt_changes": sum(1 for p in pts if p["vs_prev"].get("decode_tps")
                                            and p["vs_prev"]["decode_tps"]["prompt_changed"]),
                      "harness_changes": sum(1 for p in pts if p["vs_prev"].get("decode_tps")
-                                            and p["vs_prev"]["decode_tps"]["harness_changed"])},
+                                            and p["vs_prev"]["decode_tps"]["harness_changed"]),
+                     "way_changes": len(way_breaks(series))},
             "series": series, "excluded": excluded, "red": red, "prompt_breaks": prompt_breaks(series),
-            "harness_breaks": harness_breaks(series)}
+            "harness_breaks": harness_breaks(series), "way_breaks": way_breaks(series)}
 
 
 def series_key(s):
@@ -516,7 +536,7 @@ def series_key(s):
 
 
 # what apply_verdicts writes into a comparison
-VERDICT_KEYS = ("build_changed", "spread", "spread_from", "spread_n", "enough_runs", "verdict")
+VERDICT_KEYS = ("build_changed", "spread", "spread_from", "spread_n", "enough_runs", "verdict", "confirmed", "note")
 
 
 def red_points(series):
@@ -574,6 +594,21 @@ def harness_breaks(series):
                 out.append({"device": s["device"], "model": s["model"], "task": s["task"], "backend": s["backend"],
                             "campaign": p["campaign"], "captured": p["captured"], "harness": p["harness"],
                             "prev_harness": vp["prev_harness"]})
+    return out
+
+
+def way_breaks(series):
+    """The points from which on a series is measured in a new way (same_way), on any metric: what a reader is told there, and the
+    metrics that are not compared across it."""
+    out = []
+    for s in series:
+        for p in s["points"]:
+            found = {}
+            for metric, vp in p["vs_prev"].items():
+                if vp and vp.get("way_changed") and vp["prev_value"] is None:     # else it stands beside an older one of the same way
+                    found.setdefault(same_way.sentence(p["captured"], vp["way_changed"]), []).append(metric)
+            out += [{"device": s["device"], "model": s["model"], "task": s["task"], "backend": s["backend"], "campaign": p["campaign"],
+                     "captured": p["captured"], "metrics": metrics, "said": said} for said, metrics in found.items()]
     return out
 
 
@@ -662,8 +697,7 @@ def with_page_files(doc, page_doc, cfg):
                     continue
                 prev, found = None, page_vp.get("prev_campaign") is None
                 for q in reversed(shown[:i]):
-                    if (regression_value(q, key) is None or q["prompt"] != p["prompt"] or q["harness"] != p["harness"]
-                            or (key == "decode_tps" and q["regime"] != p["regime"])):
+                    if regression_value(q, key) is None or same_way.apart(q, p, key):
                         continue
                     words = file_words(theirs.get(q["campaign"]), page_point)
                     if q["campaign"] == page_vp.get("prev_campaign"):
@@ -775,6 +809,10 @@ def markdown(doc, cmp=None, respond=None, device=None):
         lines += ["", "harness changes (what a recorded field means changed: not compared):"]
         lines += [f"- {b['device']} {b['model']} {b['task']} {b['backend']} {b['campaign']}: harness "
                   f"{b['prev_harness']} -> {b['harness']}" for b in doc["harness_breaks"]]
+    if doc.get("way_breaks"):
+        lines += ["", "measured in a new way (what the bench changed: not compared):"]
+        lines += [f"- {b['device']} {b['model']} {b['task']} {b['backend']} {b['campaign']}, "
+                  f"{', '.join(VERDICT_WORD.get(m, m) for m in b['metrics'])}: {b['said']}" for b in doc["way_breaks"]]
     if cmp is not None:
         lines += ["", f"compare: {compare_line(cmp)}"]
     if cmp is not None and not (cmp["older_rule"] or cmp.get("unreadable")):
@@ -1163,14 +1201,20 @@ def judge(entry, s, retake_name, cfg, root=None):
         elif p["prompt"] != prev["prompt"]:
             row["why"] = (f"the retake's prompt version is {prompt_word(p['prompt'])}, the previous point's "
                           f"{prompt_word(prev['prompt'])}")
-        elif p.get("harness") != prev.get("harness"):
+        elif same_way.stamp_words(prev.get("harness"), p.get("harness")):
             row["why"] = f"the retake's harness is {p.get('harness')}, the previous point's {prev.get('harness')}"
         elif key == "decode_tps" and p["regime"] != prev["regime"]:
             row["why"] = f"the retake's regime is {p['regime']}, the previous point's {prev['regime']}"
+        elif (note := same_way.step_note(prev, p, key)) and note["kind"] == "short prompt":
+            row["why"] = note["said"]
+        elif found := same_way.changes(prev, p, key):
+            row["why"] = f"the retake was measured in another way than the previous point: {'. '.join(found)}"
         else:
             pct = diff_pct(v, pv, cfg["better"][key] == "higher")
             spread = m.get("spread")
-            row.update(pct=pct, value=v, prev_value=pv, spread=spread, red=beyond_spread(pct, spread), engine=p["engine"],
+            low = beyond_spread(pct, spread)
+            sure = low and confirmed(s["points"], prev, p, key, pct, max(SPREAD_FLAG, spread or 0.0))
+            row.update(pct=pct, value=v, prev_value=pv, spread=spread, red=sure, unconfirmed=low and not sure, engine=p["engine"],
                        prev_engine=prev["engine"], engine_changed=p["engine"] != prev["engine"],
                        build_changed=build_changed(p, prev),
                        captured=p["captured"])
@@ -1179,6 +1223,8 @@ def judge(entry, s, retake_name, cfg, root=None):
         out.append(row)
     if any(r.get("red") for r in out):
         return "red-stays", out
+    if any(r.get("unconfirmed") for r in out):      # low again, but not below every one of the newest sittings of the version before
+        return "not-confirmed", out
     return ("cleared" if out and all("pct" in r for r in out) else "unjudged"), out
 
 
@@ -1273,7 +1319,7 @@ def respond(doc, sitting, root, state_dir, cfg, now=None, dry=False, device=None
                 e.update(result=result, judged=judged, judged_at=now_text(now), retake_campaign=e.get("retake_campaign")
                          or (f"results/raw/{payload}" if payload else None))
                 staying = [r for r in judged if r.get("red")]
-                text = "; ".join(f"{VERDICT_WORD[r['metric']]} {fmt_pct(r['pct'])} % vs {r['prev_campaign']}"
+                text = "; ".join(f"{VERDICT_WORD[r['metric']]} {fmt_pct(r['pct'])} % vs {r['prev_campaign']}" + (f": {UNCONFIRMED}" if r["unconfirmed"] else "")
                                  if "pct" in r else f"{VERDICT_WORD[r['metric']]}: {r['why']}" for r in judged)
                 out["judged"].append({"id": e["id"], "result": result, "metrics": judged})
                 out["notes"].append(f"retake {e['id']}: {result} ({text})")
@@ -1338,6 +1384,12 @@ def respond(doc, sitting, root, state_dir, cfg, now=None, dry=False, device=None
                     out["notes"].append(f"{x['device']} {x['model']} {x['backend']} {x['task']} {VERDICT_WORD[x['metric']]} {fmt_pct(x['pct'])} % "
                                         f"in {x['campaign']}: {other_file(x['file_changed'])}, no retake")
             mine = [x for x in mine if not x["file_changed"]]
+            for x in mine:
+                if x["note"] and x["note"]["kind"] != "programs":
+                    out["notes"].append(f"{x['device']} {x['model']} {x['backend']} {x['task']} {VERDICT_WORD[x['metric']]} {fmt_pct(x['pct'])} % "
+                                        f"in {x['campaign']}: {x['note']['said']}, no retake"
+                                        + (f": it would run {x['engine']} again. Start {x['prev_engine']} on this system to know" if x["note"]["kind"] in same_way.WAITS else ""))
+            mine = [x for x in mine if not x["note"] or x["note"]["kind"] == "programs"]
             for x in mine:
                 if not x["current"]:
                     out["notes"].append(f"{x['verdict']} not queued (not its cell's newest sitting): "

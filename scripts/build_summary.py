@@ -15,6 +15,7 @@ record UUID, campaign shapes winning over flat.
 Outputs (overwritten each run — derived data, raw stays canonical):
   results/summary/quality.csv
   results/summary/device-runs.csv
+  results/summary/own-past.json
   results/summary/README.md
 
 Stdlib only. Idempotent. New writers should emit schema/result.v1.json natively;
@@ -32,6 +33,7 @@ import beside_failures  # noqa: E402
 import device_system  # noqa: E402
 import lab_pairs  # noqa: E402
 import run_flags  # noqa: E402
+import same_way  # noqa: E402
 import stored_reply  # noqa: E402
 from parsers import RE_LLAMA_BRACKET, RE_LLAMA_EVAL, RE_LLAMA_PROMPT, is_llama_bench_record, llama_bench_counted  # noqa: E402
 
@@ -1010,6 +1012,8 @@ def device_row(f, d, screens, campaign=None, raw_dirs=None):
         "gen_tokens_from": reply_from,
         # from the start of the engine's program to the first word of its first pass, by the wall clock
         "start_to_first_word_ms": m.get("startToFirstWordMS"),
+        # what the bench set for the engine: threads, batch, rest ... (2026-12-23); same_way.py reads it
+        "run_settings": same_way.settings_of(d, picks_its_cores(d)),
     }
 
 
@@ -1092,6 +1096,12 @@ def committed_rows(left_out):
     return rows
 
 
+def with_record(row, key):
+    """A row with the name of its record in its file (source_record) and its last columns at the end, as in DEVICE_FIELDS."""
+    last = {name: row.pop(name) for name in ("security_patch", "os_build") if name in row}
+    return {**row, "source_record": key, **last}
+
+
 def build_device(raw_dirs=None, out_dir=None):
     """Public device-runs.csv: ordinary device rows under this tree's results/raw
     or the --raw-dir dirs, written into results/summary or --out-dir."""
@@ -1102,8 +1112,7 @@ def build_device(raw_dirs=None, out_dir=None):
     for f, d, key in iter_device_records(raw_dirs=raw_dirs, with_source_key=True, exclude_comparisons=True):
         row = device_row(f, d, screens, raw_dirs=raw_dirs)
         if row is not None:
-            row["source_record"] = key
-            rows += launch_pass_rows(row, d)
+            rows += launch_pass_rows(with_record(row, key), d)
     mark_first_ever_launches(rows)
     cpu_library.fill(rows)
     mark_the_models_word(rows)
@@ -1183,6 +1192,8 @@ def main(argv=None):
     dp, dn = build_device(raw_dirs=args.raw_dir, out_dir=target_out)
     # other folders' records have no campaigns here to read
     bp, bn = build_beside_failures(dp, target_out) if args.raw_dir is None else (None, 0)
+    with open(dp, encoding="utf-8", newline="") as fh:
+        _, pn = same_way.write_own_past(list(csv.DictReader(fh)), target_out)
     hp, hn = build_history(out_dir=target_out)
     own = args.raw_dir is None and args.out_dir is None    # this repository's summary, not one of somebody's runs
     table = ""
@@ -1212,7 +1223,8 @@ def main(argv=None):
             "surfaced here as `engine_version`/`engine_artifact`; new writers must emit\n"
             "`schema/result.v1.json`.\n\n"
             "`security_patch` (Android) and `os_build` (the last two columns, 2026-12-24) say with `os_version` which system the\n"
-            "device ran, empty where nobody wrote it down (`scripts/device_system.py`).\n\n"
+            "device ran, empty where nobody wrote it down (`scripts/device_system.py`). Two rows from before and after an update of a\n"
+            "device's system say nothing about a runtime: `same_way.same_system` answers it with `yes`, `no` or `not recorded`.\n\n"
             "Peak memory (the two columns after `os_version` in `device-runs.csv`, 2026-10-06):\n"
             "`mem_footprint_peak_mb` = `memoryPeakDuringDecodeMB`, the phys_footprint\n"
             "high-water of the Apple sampler (every 100 ms over the whole generation, load\n"
@@ -1318,6 +1330,16 @@ def main(argv=None):
             "which is the number. `start_to_first_word_ms`, on the first pass of a phone's launch: the wall clock from the start of\n"
             "the engine's program to the first word, loading inside. A `native-benchmark-*` launch on Windows is one record from\n"
             "2026-12-23 on and has a row for each of its passes all the same (`conditions.launchPasses`).\n\n"
+            "`run_settings` (before `source_record`, 2026-12-23) is what the bench set for the engine, as far as the record says it:\n"
+            "`program=llama-bench; threads=4; ubatch=512`. An option that is not there ran at the engine's own default. `picked=2-5/f0`:\n"
+            "LiteRT-LM bound itself to these cores, under this mask of ours (it does on Google's chips). `gpu library` says how the GPU\n"
+            "library of an Android build came in: `prebuilt-dynamic` = Google's own file, loaded at run time, `static-source` = compiled in, as\n"
+            "the source of v0.19.0 does it. **Two rows of one runtime\n"
+            "say something about the runtime only where they were measured in the same way**: the same `harness_stamp`, `prompt_version`,\n"
+            "`run_settings`, `cpu_mask` and `context_tokens`, the same pass of a launch (`pass_state`, `counted_pass`, `cold_run`), and the same file\n"
+            "of the release (`b13368` and `b13368-snapdragon` are two files of one llama.cpp release). Else the bench changed something\n"
+            "between them, not the runtime (`scripts/same_way.py`, which every comparison here over time or versions asks).\n"
+            "`own-past.json` holds its answer for every two runs of a cell; `same_way.may_compare` reads it.\n\n"
             "`pass_state` (before `source_record`, 2026-12-23) is the record's `conditions.passState`: what the engine\n"
             "had done in its process before the pass (`first pass`, `after a start-up run`, `after a full pass`,\n"
             "`new engine in a used process`); empty on every record that does not say.\n\n"

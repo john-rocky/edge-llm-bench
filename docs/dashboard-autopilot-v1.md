@@ -511,13 +511,34 @@ requires the same regime. The percentage uses `diff_pct`. The page's series defi
   sittings, because its own movement has not been counted for each phone and model.
 
 A gain is held to the same. Spread uses absolute percentages from finite same-build comparisons. Leave out every comparison
+**The drop verdicts.** A drop beyond 5% is a red regression only when all of this holds:
+
+- The engine's version changed, and both numbers were measured in the same way (`scripts/same_way.py`).
+- Our build of the engine is of one kind on both sides. On Android, LiteRT-LM's GPU library is either linked into the program or
+  loaded as the separately shipped file (`conditions.gpuAccelerator`). On a Galaxy S26 the linked one reads a prompt of Gemma 4 E2B at
+  about a third of the speed. A
+  step between them, or between two builds of one version, is **other build**. The same holds where a record does not say.
+- On a phone's GPU, the launches of both sides did the same with their programs for the GPU: all compiled them, or all took them
+  from the cache. For a speed the step is **unconfirmed** otherwise; peak memory is not compared at all. Where the records do not
+  say what the launches did, two versions in one session are compared, and memory from one session to another is **unconfirmed**.
+- The device ran one system on both sides (`security_patch`, `os_build`, `os_version` in the summary). Across an update of it, or
+  where a record does not name it, the step is **unconfirmed** until the older version has run on the new system too.
+  Nothing queues that run. Somebody starts it, on Android with `beside=<version>` in the cell's line (`docs/dashboard-cells-v1.md`).
+- The step is confirmed: both versions ran in turn in one session (three starts or more of each, and they alternate) and no run of the
+  one overlaps the other's, or each was measured on two nights or more and every number of the newer version (its newest three nights)
+  lies below every one of the older version's (its newest three) by more than the limit. Two sittings of one night count as one
+  (`scripts/changed.py`: a new night begins 12 hours after the first run of the one before). The limit is 5% or the ordinary spread,
+  whichever is larger. Until then the drop is **unconfirmed**. Peak memory of LiteRT-LM on a phone's GPU stays unconfirmed between two
+  sittings, because its own movement has not been counted for each phone and model.
+
+A gain is held to the same. Spread uses absolute percentages from finite same-build comparisons. Leave out every comparison
 touching either sitting under review, including comparisons from other cells. Use at least four
 samples from the cell, or pool comparisons from cells with the same device, backend and task.
 With four to nine samples, use the second largest so one outlier cannot set the spread. With ten
 or more, use nearest-rank P90. With fewer than four even in the pool, spread is unknown.
 
-A red point picks what is measured again. It is one session against an earlier one, so the text for a
-person gives its size only; that a version is slower is said by `scripts/changed.py` alone.
+A red point picks what is measured again, and a text for a person gives its size only; that a version is slower is said by
+`scripts/changed.py` alone.
 
 On a phone of the bench, where two versions run in turns, that file also reads the directions of all pairs of
 launches (`changed.by_signs`): 8 of 8 one way from two sessions at least 12 hours apart, or all but one of 12 at
@@ -530,26 +551,16 @@ morning sheet has a line on it under its counts, and says it once when a phone l
 
 Every drop beyond 5% receives one verdict. A drop at or below known spread is **within spread**. On the same build, a drop above
 spread or with unknown spread is **same build**. The remaining drops are **unjudged** because
-spread or build identity is unknown, or because a sitting has too few counted runs.
+spread or build identity is unknown, or because a session has too few counted runs. The watch prints the number of each verdict in its first line.
 
-Where one of the two sittings has fewer than three counted runs, one slow launch is its median. Such
-a drop is a regression only when `changed.thin` sees it too: two or more counted runs in each sitting,
+Where one of the two sessions has fewer than three counted runs, one slow launch is its median. Such
+a drop is a regression only when `changed.thin` sees it too: two or more counted runs in each session,
 no run of one within the runs of the other, and a larger change than two runs of one version show in
 199 of 200 comparisons of one night with the next. `scripts/count_moves.py` counts that limit from the
 records, for each kind of machine, processor and each of prompt speed, reply speed and peak memory
 (`scripts/data/version_moves.json`, `thin`). An unjudged drop is measured again like every other.
 
-On the checked-in records, the old rule marked all 100 drops red. The rule for build and spread,
-before the one for few runs, reported these verdicts.
-
-| Metric | Regression | Within spread | Same build | Unjudged |
-|---|---:|---:|---:|---:|
-| Decode | 9 | 7 | 13 | 0 |
-| Prefill | 11 | 25 | 15 | 1 |
-| Peak memory | 6 | 4 | 7 | 2 |
-| Total | 26 | 36 | 35 | 3 |
-
-`--compare` requires matching `meta.regression_rule` (`build-spread-and-runs-v3`) and checks the red
+`--compare` requires matching `meta.regression_rule` (`two-sittings-and-runs-v4`) and checks the red
 set, percentages and series counts. A missing or different rule is reported as an older rule. A
 missing, invalid or malformed page document is reported as unreadable. Both results and differences
 exit 1. The bench response runs independently of the comparison. The post records the result in
@@ -558,7 +569,9 @@ push proceed under the usual switch.
 
 **A drop that queues a retake.** After the page build (`red_step()` in `dashboard_post.py`), the commit's
 tree's own `regression_watch.py --respond <the sitting's dirs>` looks for drops beyond 5% on a changed
-or unknown build. The display verdict does not affect eligibility. `--device` scopes both the
+or unknown build. The display verdict does not affect eligibility, so an unconfirmed drop gets its second sitting on the device's
+next firing. Three kinds of step queue nothing, for a second run of the new version decides nothing there: one that our own kind of
+build made, one across an update of the device's system, and one to another model file. `--device` scopes both the
 display and the response. An eligible drop that is its cell's newest sitting (the number the page shows now) and
 that no retake already covers (the same cell and previous point) becomes one pending entry in
 `logs/dashboard-job/retakes.json`: the device key, the cells row byte for byte (the line of the
@@ -598,8 +611,8 @@ payload's point on each queued metric against the original comparison's previous
 drop must still exceed both 5% and the spread recorded when the retake was queued. Entries
 without a saved spread use the 5% line, including older entries. The page's own `vs_prev` can refer to a different sitting
 when the retake is on a later day.
-`red-stays`, `cleared` or `unjudged` (no value: the retake's status, a regime change) goes into the
-entry. Red stays and the engine label differs from the previous point's -> one pending entry in
+`red-stays`, `not-confirmed` (low again, but not below every number of the version before, or seen on one night only), `cleared` or `unjudged` (no value: the
+retake's status, a regime change) goes into the entry. Red stays and the engine label differs from the previous point's -> one pending entry in
 `logs/dashboard-job/bisect-requests.json`: the device, the row, `good` = the previous point's engine
 label, `bad` = the retake's, `verdict` = `speed:decode<=-5%` or `speed:prefill<=-5%`
 (`engine_bisect.py`'s form, with only decode and prefill supported), `route` = the lab unit of the phone's

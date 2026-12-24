@@ -2012,8 +2012,8 @@ def doubts(records):
                           key=lambda s: max(r["timestamp"] for r in s), reverse=True)
         if before := next(filter(render_leaderboard.is_full_and_counted, sittings), None):
             cell = tuple(key[0][i] for i in (2, 3, 4))
-            found[cell] += [f"{' '.join(cell)}: {what} {now:.1f}, but {then:.1f}{compare_screen.EARLIER}{Path(before[0]['campaign']).name}"
-                            for what, now, then in sitting_facts.moved(key[0][0], cell[2], *map(render_leaderboard.arm_row, (rows, before)))]
+            found[cell] += [f"{' '.join(cell)}: {what} {now:.1f}, but {then:.1f}{compare_screen.EARLIER}{Path(before[0]['campaign']).name}{update and f'; {update}'}"
+                            for what, now, then, update in sitting_facts.moved_alike(key[0][0], cell[2], rows, before)]
     return {cell: words for cell, words in found.items() if words}
 
 

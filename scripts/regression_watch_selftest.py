@@ -64,7 +64,8 @@ COLUMNS = ["source", "campaign", "platform", "timestamp", "runtime", "schema_ver
            "mem_resident_median_mb", "energy_j_per_tok", "thermal_initial", "thermal_final", "battery_state",
            "cold_run", "first_ever", "context_tokens", "device", "os_version", "mem_footprint_peak_mb",
            "mem_resident_peak_mb", "text_check", "cpu_capped", "cpu_max_freq", "backend_registered",
-           "cpu_cap_drop_pct"]
+           "cpu_cap_drop_pct", "security_patch"]
+SYSTEMS = {"android": ("16", "2026-08-05"), "ios": ("27.2 (24C100)", ""), "mac": ("Version 27.0 (Build 26A428)", "")}
 GEMMA, QWEN = "litert-community/gemma-4-E2B-it-litert-lm", "litert-community/Qwen3-0.6B"
 # the text file's rows; the CPU row with doubled spaces and a comment, to pin "byte for byte"
 CPU_ROW = ("android litert-lm  litert-community/gemma-4-E2B-it-litert-lm short-chat backend=cpu  cooldown=300 "
@@ -112,7 +113,7 @@ def runs(camp, device, plat, arm, mid, task, day, hour, engine, decode, prefill,
                  runtime=arm, engine_version=engine, model_id=mid, task=task, decode_tps=str(decode),
                  prefill_tps=str(prefill), mem_resident_peak_mb=str(mem), mem_footprint_peak_mb="",
                  mem_resident_median_mb=str(mem - 50), cold_run=cold, first_ever="False", thermal_initial="nominal",
-                 device=device, context_tokens=ctx, quantization="int4")
+                 device=device, context_tokens=ctx, quantization="int4", **dict(zip(("os_version", "security_patch"), SYSTEMS[plat])))
         out.append(r)
     return out
 
@@ -148,9 +149,13 @@ def rule_cases():
     def cell(samples, device="phone", backend="GPU", task="short-chat", platform="android"):
         points = {}
         for before, after, pct, old, new in samples:
-            for name, (label, artifact) in ((before, old), (after, new)):
-                points.setdefault(name, {"campaign": name, "shown": True, "engine": label,
+            for name, (label, artifact) in ((before, old), (after, new)):      # one sitting measured both versions: what it shows is theirs
+                points.setdefault(name, {"campaign": name, "sitting": before, "shown": True, "engine": label,
+                                         metric: 100.0 if name == before else points[before][metric] * (1 + pct / 100),
                                          "engine_artifact": artifact, "vs_prev": {}})
+            points[after]["sitting"] = points[before]["sitting"]
+            for turn, p in enumerate(points.values()):      # three starts of each, in turn
+                p["runs"] = [{"time": f"{start}{turn:03d}", metric: p[metric]} for start in range(3)]
             points[after]["vs_prev"][metric] = {"pct": pct, "prev_campaign": before}
         return {"device": device, "platform": platform, "backend": backend, "task": task, "points": list(points.values())}
 
@@ -314,8 +319,10 @@ def two_version_cases():
         ok(rw.measured_beside([pt("v1", "a", units=["u1"], sha256="x"), pt("v2", "a", **{"units": ["u1"], "sha256": "x", **extra})],
                               "v1", "v2") == [], f"side by side: not with {what}")
 
-    def verdict(pct, spread=4, changed=True, build=True):
-        return change_verdict({"pct": pct, "spread": spread, "engine_changed": changed, "build_changed": build})
+    def verdict(pct, spread=4, changed=True, build=True, sure=True, note=None):
+        return change_verdict({"pct": pct, "spread": spread, "engine_changed": changed, "build_changed": build, "confirmed": sure, "note": note})
+    ok([verdict(-30, sure=False), verdict(30, sure=False), verdict(-60, note={"kind": "both"}), verdict(-3, sure=False)] == ["open", "open", "open", "small"],
+       "nothing is slower or faster before a second session of each version says so, nor where our build is of another kind")
     ok([verdict(-8), verdict(8), verdict(-4.9), verdict(4.9), verdict(8, spread=9), verdict(-8, spread=None), verdict(-30, changed=False)]
        == ["slower", "faster", "small", "small", "small", "open", "same"], "a gain passes the same limits as a drop; one version alone is no change")
     ok(change_verdict({"pct": None}) is None and change_verdict({"pct": -9, "engine_changed": True, "spread": 3}) is None,
@@ -375,15 +382,6 @@ def file_cases(tmp, root, cfg):
     followed_doc, moved = rw.with_page_files(doc_two, named, cfg)
     third = point(series_of(followed_doc, S, gpu, "short-chat"), F3)["vs_prev"]["decode_tps"]
     ok(moved and third["prev_campaign"] == F1 and not third["file_changed"], f"a comparison that follows the page does not keep the other sitting's file ({moved}, {third['file_changed']})")
-    # the watch took the followed file's sitting, and says so; the page compared the weekly file with itself
-    doc_two = json.loads(json.dumps(old))
-    point(series_of(doc_two, S, gpu, "short-chat"), F3)["vs_prev"]["decode_tps"]["file_changed"] = {"from": "a" * 64, "to": "b" * 64}
-    named = json.loads(json.dumps(doc))      # a page that names the content of each file
-    for camp, content in ((F1, "w"), (F2, "f"), (F3, "w")):
-        point(series_of(named, S, gpu, "short-chat"), camp)["model_file"] = {"sha256": [content]}
-    followed_doc, moved = rw.with_page_files(doc_two, named, cfg)
-    third = point(series_of(followed_doc, S, gpu, "short-chat"), F3)["vs_prev"]["decode_tps"]
-    ok(moved and third["prev_campaign"] == F1 and not third["file_changed"], f"a comparison that follows the page does not keep the other sitting's file ({moved}, {third['file_changed']})")
     # the sitting between the two ran the same file on other cores: no comparison of this rule could have used it, so the page's earlier one is followed
     for camp, cores in ((F1, "all"), (F2, "2 to 6"), (F3, "all")):
         point(series_of(doc_two, S, gpu, "short-chat"), camp)["way"] = {"cores": cores}
@@ -431,7 +429,8 @@ def main():
     CATALOG = "2026-09-12-catalog-x9-s26-android"
     rows = []
     cpu, gpu = "litert-lm-cpu", "litert-lm-gpu"
-    # the CPU series: 10.0 -> 9.51 (-4.9 %, not red) -> 9.03 on another engine (-5.05 %, red)
+    # the CPU series: 10.0 -> 9.51 (-4.9 %, not red) -> 9.03 on another engine (-5.05 %, red: v0.18.0 read as low once before)
+    rows += runs("2026-08-26-dashboard-v1-s26-android", S, "android", cpu, GEMMA, "short-chat", 26, 17, "v0.18.0", 9.0, 40.0, 2500, month=8)
     for day in (27, 28, 29, 30):
         rows += runs(f"2026-08-{day}-dashboard-v1-s26-android", S, "android", cpu, GEMMA, "short-chat",
                      day, 17, "v0.16.0", 10.0, 50.0, 2000, month=8)
@@ -502,14 +501,14 @@ def main():
        and q["vs_prev"]["decode_tps"]["regime_changed"] is True and not q["vs_prev"]["decode_tps"]["regression"],
        "regime: the protocol cell's warm sitting is never compared with its cold one (20 vs 30 tok/s, no pct)")
     m = point(mac, M2)["vs_prev"]["mem_peak_mb"]
-    ok(m["verdict"] == "unjudged" and m["build_changed"] is True and m["engine_changed"] is False
+    ok(m["verdict"] == "other-build" and m["build_changed"] is True and m["engine_changed"] is False
        and point(mac, M2)["engine_artifact"] == ["new-a", "new-b"] and round(m["pct"], 2) == -5.66,
-       f"peak memory 1000 -> 1060 MB: {m['pct']:.2f} %, unjudged after an artifact change at the same label")
+       f"peak memory 1000 -> 1060 MB: {m['pct']:.2f} %, our own build after an artifact change at the same label")
     ok(sorted((x["campaign"], x["metric"]) for x in doc["red"]) == [(W3, "decode_tps")],
        f"the red set: {[(x['campaign'], x['metric']) for x in doc['red']]}")
-    ok(doc["meta"]["verdicts_by_metric"]["mem_peak_mb"]["unjudged"] == 1
-       and "1 to measure again, 0 within spread, 0 same build, 1 unjudged" in rw.summary_line(doc)
-       and "| unjudged |" in rw.markdown(doc), "the counts and Markdown include non-red drops")
+    ok(doc["meta"]["verdicts_by_metric"]["mem_peak_mb"]["other-build"] == 1
+       and "1 to measure again, 0 not confirmed, 1 on another kind of build, 0 within spread, 0 same build, 0 unjudged" in rw.summary_line(doc)
+       and "| other-build |" in rw.markdown(doc), "the counts and Markdown include non-red drops")
     told = rw.markdown(doc)
     ok(all(f"| {abs(x['pct']):.1f} % lower in this session (not decided here) |" in told for x in doc["red"]) and doc["red"]
        and "regression" not in told and "slower than" not in told, "the Markdown gives a red point's size and calls no version slower")
@@ -808,6 +807,8 @@ def main():
         rows_ = [dict(r) for r in rows]
         for n, r in enumerate(rows_):
             camp = os.path.basename(r["campaign"])
+            if camp == "2026-08-26-dashboard-v1-s26-android":
+                r["engine_version"] = "v0.19.0"         # W3's version here: it was as slow once before
             if r["runtime"] == cpu and camp in (W2, W3):
                 sha = "a" * 64 if camp == W2 else new_sha
                 r["source"] = f"results/raw/{camp}/app-path-android/other-{other}-{n}-{(sha or 'none')[0]}.json"
@@ -839,7 +840,11 @@ def main():
            f"a drop {'between two model files is no red one, in the lines, the table and the counts' if other else 'on one file, or without a sha256, stays red'}")
         ok(bool(resp3["queued"]) != other and any(f" % in {W3}: {which}, no retake" in n for n in resp3["notes"]) == other,
            f"{'no retake for it, and the note says why' if other else 'its retake as before'}")
-    rw.respond(doc, [f"results/raw/{M2}"], root, state, cfg, now=now)
+    noted = rw.respond(doc, [f"results/raw/{M2}"], root, os.path.join(tmp, "state-own-build"), cfg, now=now)
+    ok(not noted["queued"] and any("another build or file of v0.16.0" in n and "no retake" in n for n in noted["notes"]), "a step of our own build queues no retake, and the note says why")
+    path = os.path.join(tmp, "new-version.csv")
+    write_summary(path, [dict(r, engine_version="v0.17.0") if r["campaign"] == f"results/raw/{M2}" else r for r in rows])
+    rw.respond(rw.compute(root, path, cfg), [f"results/raw/{M2}"], root, state, cfg, now=now)
     mac_e = next((x for x in rw.load_state(state, rw.RETAKES) if x["device"] == "m4max"), {})
     ok(mac_e.get("row") == "mac litert-lm litert-community/Qwen3-0.6B short-chat"
        and mac_e["metrics"][0]["metric"] == "mem_peak_mb"
@@ -1151,11 +1156,11 @@ def main():
     cmd, why, _ = rw.bisect_command(root, dict(e, row=CPU_ROW), "mem_peak_mb", "v0.16.0", "v0.18.0", "ddp:m1q-36", "x")
     ok(cmd is None and "no mem verdict" in why, f"a memory verdict: no command ({why})")
     os.remove(os.path.join(root, "scripts", "engine_bisect.py"))
-    for decode, engine, what in ((9.0, "v0.16.0", "red stays on the same engine"), (9.5, "v0.18.0", "back within the line")):
+    for decode, engine, what in ((9.0, "v0.16.0", "low again on the same engine"), (9.5, "v0.18.0", "back within the line")):
         st = os.path.join(tmp, f"state-{decode}")
         rw.save_state(st, rw.RETAKES, [dict(rw.load_state(state, rw.RETAKES)[0], result=None, status="done")])
         resp = rw.respond(retake_world(decode, 15, engine), [f"results/raw/{RTA}", f"results/raw/{RT}"], root, st, cfg, now=now)
-        ok(not rw.load_state(st, rw.REQUESTS) and resp["judged"][0]["result"] == ("red-stays" if decode == 9.0 else "cleared"),
+        ok(not rw.load_state(st, rw.REQUESTS) and resp["judged"][0]["result"] == ("not-confirmed" if decode == 9.0 else "cleared"),
            f"{what}: no request ({resp['judged'][0]['result']}; {resp['notes'][-1][:90]})")
 
     print("--- (f) a red that stays across a model file change (the records' model.sha256) -> no request, no draft, "

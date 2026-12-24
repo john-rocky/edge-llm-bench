@@ -35,8 +35,8 @@ from build_summary import DEVICE_FIELDS  # noqa: E402
 
 judge.fastest_forms.TABLE = "none"      # the records here are made up, and the repository's own table says nothing of them
 HEAD, LONG = "native-benchmark-1024x256", "long-context-1024-gen256"
-PHONE = {"modelIdentifier": "SM-S942U1", "systemName": "Android", "systemVersion": "16", "ddp": {"deviceId": "m1q-36"}}
-OWN = {"modelIdentifier": "SM-S942Q", "systemName": "Android", "systemVersion": "16", "ddp": None}      # a phone of the bench: of no lab, its processor not slowed down
+PHONE = {"modelIdentifier": "SM-S942U1", "systemName": "Android", "systemVersion": "16", "securityPatch": "2026-08-05", "ddp": {"deviceId": "m1q-36"}}
+OWN = {"modelIdentifier": "SM-S942Q", "systemName": "Android", "systemVersion": "16", "securityPatch": "2026-08-05", "ddp": None}      # a phone of the bench: of no lab, its processor not slowed down
 # two files whose bits models/file-bits.json knows, 4 in every group, and one whose bits neither it nor its name tells
 FILES = {"litert-lm": ("litert-community/Qwen3-0.6B", "Qwen3-0.6B_dynamic_wi4b32_afp32.litertlm", "int4"),
          "llama.cpp": ("ggml-org/Qwen3-0.6B-GGUF", "Qwen3-0.6B-Q4_0.gguf", "Q4_0"),
@@ -107,6 +107,8 @@ class Results:
         counter, *parts = gpu or ("",)      # (counter, MB the GPU held at its peak, MB outside the resident memory or None, MB it held most of the time)
         held = {k: v for k, v in zip(("memoryPeakGpuMB", "memoryGpuNotInResidentMB"), parts) if v is not None}
         conditions = {**conditions, **({"gpuMemory": {"counter": counter, "steadyMB": parts[2]}} if gpu else {})}
+        if arm.startswith("litert-lm-gpu"):       # what the engine's log says of the phone's GPU, as every record of today holds it
+            conditions = {"gpuAccelerator": "prebuilt-dynamic", "gpuPrograms": {"state": "cache"}, **conditions}
         clock = {"policy0": {"start": start_mhz, "min": start_mhz, "hw": 3600.0, "cpus": "0-5"}}
         return {"schemaVersion": 1, "id": f"r{self.count}", "runtime": arm, "engineVersion": version, "engineArtifact": f"sha-{version}{build}",
                 "model": {"id": repo, "quantization": label, "file": name, **({"sha256": sha} if sha else {})},
@@ -295,13 +297,20 @@ class HistoryPage(unittest.TestCase):
                          ["adb:s26", "adb:s26", "ddp:caiman-35", None])
 
     def test_a_slowdown_of_8_percent_is_reported(self):
-        self.results.weeks(["v0.20.0"] * 6 + ["v0.21.0"], **{"v0.21.0": (92.0, 1000.0)})
+        week = {"v0.21.0": (92.0, 1000.0)}
+        self.results.weeks(["v0.20.0"] * 6 + ["v0.21.0"], **week)
+        text, changes = self.digest()       # one session of the new version can read low by itself
+        self.assertEqual((changes["cells"], changes["tell"], [(c["metric"], c["why_open"]) for c in changes["open"]]),
+                         ([], False, [("decode_tps", ["changed between two measurements, not confirmed: 2026-11-05 and 2026-11-12"])]))
+        self.assertNotRegex(text, "slower|Lower:")
+        self.results = Results(tempfile.mkdtemp(dir=os.path.dirname(self.results.path)))
+        self.results.weeks(["v0.20.0"] * 6 + ["v0.21.0"] * 2, **week)
         text, changes = self.digest("--link", "https://example.org/p")
         (cell,) = changes["cells"]
         self.assertEqual((cell["metric"], cell["direction"], cell["worse"], cell["measured"]), ("decode_tps", "lower", True, "on different days"))
         self.assertEqual((cell["before"]["version"], cell["now"]["version"], cell["runtime"]), ("v0.20.0", "v0.21.0", "LiteRT-LM"))
         self.assertIn("Lower: LiteRT-LM decode with Qwen 3 0.6B on the Galaxy S26 (cloud), GPU: ", text)
-        self.assertIn("10 % lower, not confirmed side by side yet.", text)   # 8 % and the week's 2
+        self.assertIn("9 % lower, not confirmed side by side yet.", text)   # 8 % and the week's 1
         self.assertNotIn("slower", text)
         self.assertTrue(text.endswith("https://example.org/p\n"))
         page = self.page()
@@ -319,8 +328,8 @@ class HistoryPage(unittest.TestCase):
     def test_the_text_about_one_run_says_what_the_text_about_the_week_says(self):
         """--run and --baseline choose what the text is about. They change no verdict on the same records."""
         slow = {"v1.5.0": (92.0, 1000.0)}
-        self.results.weeks(["v1.3.0"] * 4 + ["v1.4.0"] * 5 + ["v1.5.0"], **slow)
-        older, newest = sorted(os.listdir(os.path.join(self.results.path, "raw")))[-2:]
+        self.results.weeks(["v1.3.0"] * 4 + ["v1.4.0"] * 5 + ["v1.5.0"] * 2, **slow)
+        older, _, newest = sorted(os.listdir(os.path.join(self.results.path, "raw")))[-3:]
         week = self.answer(self.run_command("digest", *self.subject))
         self.assertEqual((week[0], [c[4:6] for c in week[1]]), (10, [("v1.4.0", "v1.5.0")]))
         about = ("digest", *self.subject, "--run", newest)
@@ -329,11 +338,11 @@ class HistoryPage(unittest.TestCase):
         # an older one: what lies between the two is left out, and the text names the version it was held against
         self.assertEqual({c[4:6] for part in self.answer(self.run_command(*about, "--baseline", "engine:v1.3.0"))[1:3] for c in part}, {("v1.3.0", "v1.5.0")})
         # each device has its own newest version: here the other phone still runs v1.4.0
-        pixel = self.results.session("2026-12-04", [("litert-lm-gpu", "v1.4.0", 50, 500)], tag="pixel", phone={**PHONE, "modelIdentifier": "Pixel 8a", "ddp": {"deviceId": "akita-35"}})
+        pixel = self.results.session("2026-12-11", [("litert-lm-gpu", "v1.4.0", 50, 500)], tag="pixel", phone={**PHONE, "modelIdentifier": "Pixel 8a", "ddp": {"deviceId": "akita-35"}})
         both = self.answer(self.run_command(*about, "--run", pixel, "--baseline", "engine:v1.3.0"))
         self.assertEqual({c[4:6] for part in both[1:3] for c in part}, {("v1.3.0", "v1.5.0")})
         # another folder of the same week is none of its business
-        self.results.session("2026-12-04", [("litert-lm-gpu", "v1.4.0", 50, 500, {"model": "Other-1B"})], run=None, tag="other")
+        self.results.session("2026-12-11", [("litert-lm-gpu", "v1.4.0", 50, 500, {"model": "Other-1B"})], run=None, tag="other")
         self.assertEqual(self.answer(self.run_command(*about)), week)
         for wrong, why in ((("--run", "nowhere"), "has no folder of that name"), (("--run", newest, "--baseline", "engine:v9"), "no stored run of LiteRT-LM fits"),
                            (("--run", older, "--baseline", "engine:v1.5.0"), "is v1.5.0, and this run measured v1.4.0"),
@@ -730,7 +739,7 @@ class HistoryPage(unittest.TestCase):
         self.results.session("2026-12-09", gpu, run="0002")
         self.results.session("2026-12-09", [cpu[0], ("litert-lm-cpu", "v1.5.0", 12, 200)], run="0002", runs=1, tag="second", at="11:00")
         text, changes = self.digest()
-        self.assertIn(": no change is certain (3 comparisons with an older version, 2 with earlier runs of the same version). Cannot tell for 3 numbers of LiteRT-LM v1.5.0 with "
+        self.assertIn(": no change is certain (3 comparisons with an older version, 4 with earlier runs of the same version). Cannot tell for 3 numbers of LiteRT-LM v1.5.0 with "
                       "Qwen 3 0.6B on the Galaxy S26 (cloud), CPU: 3 and 1 run, 3 a side are needed.", text)
         self.assertEqual({(c["processor"], c["metric"], c["change_pct"], c["before"]["runs"], c["now"]["runs"]) for c in changes["cannot_tell"]},
                          {("CPU", "decode_tps", -40.0, 3, 1), ("CPU", "prefill_tps", 0.0, 3, 1), ("CPU", "mem_peak_mb", 0.0, 3, 1)})
@@ -1164,6 +1173,8 @@ class HistoryPage(unittest.TestCase):
         changes = self.digest()[1]
         self.assertEqual((changes["cells"], changes["open"]), ([], []))
         week("2026-11-30", "v0.21.0", 80, 2600.0, "0008")
+        self.assertEqual((self.digest()[1]["cells"], len(self.digest()[1]["open"])), ([], 1))
+        week("2026-12-04", "v0.21.0", 80, 2600.0, "0009")
         self.assertEqual([(c["direction"], c["change_pct"]) for c in self.digest()[1]["cells"] if c["metric"] == "decode_tps"], [("lower", -20.0)])
 
     def test_a_fall_of_the_clock_is_not_told_as_the_versions_doing(self):
@@ -1359,6 +1370,28 @@ class HistoryPage(unittest.TestCase):
         # the newest version ran, too, and none of its runs counts: the older one is still held against its past
         self.results.session("2026-12-25", [ours("v1.4.0", 66), (*ours("v1.5.0", 120), {"protocolFlags": ["engine-timeout"]}), self.theirs], run="0005")
         self.assertNotRegex(self.digest()[0], "could be compared|nothing changed")
+
+    def test_a_fall_of_a_version_against_its_own_past_is_told_on_a_night_with_a_newer_one(self):
+        """Both versions read a third lower than the older one did before: side by side they are level, and that is no answer to the fall."""
+        def ours(version, speed):
+            return ("litert-lm-gpu", version, speed, 1000)
+        for n, (day, *sides) in enumerate((("2026-12-07", ours("v1.4.0", 100)), ("2026-12-09", ours("v1.4.0", 101)), ("2026-12-11", ours("v1.4.0", 100)),
+                                           ("2026-12-14", ours("v1.4.0", 65), ours("v1.5.0", 65)), ("2026-12-16", ours("v1.4.0", 66), ours("v1.5.0", 66)),
+                                           ("2026-12-18", ours("v1.4.0", 100), ours("v1.5.0", 100)))):
+            self.results.session(day, [*sides, self.theirs], run=f"000{n}")
+            text, changes = self.digest()
+            told = [(c["metric"], c["direction"]) for c in changes["cells"]]
+            with self.subTest(day=day):
+                if day == "2026-12-14":     # one night: named, and somebody hears of it
+                    self.assertEqual((told, changes["tell"], [c["tell"] for c in changes["open"]]), ([], True, [True]), text)
+                    self.assertIn("LiteRT-LM v1.4.0 decode", text)
+                elif day == "2026-12-16":
+                    self.assertEqual(told, [("decode_tps", "slower")], text)
+                    self.assertRegex(text, r"^Slower: LiteRT-LM v1\.4\.0 decode with Qwen 3 0\.6B on the Galaxy S26 \(cloud\), GPU: 10[01] on 1?[0-9] Dec, 66\.0 tokens per second now")
+                elif day == "2026-12-18":
+                    self.assertEqual((told, [c["metric"] for c in changes["back"]]), ([], ["decode_tps"]), text)
+                else:
+                    self.assertEqual((told, changes["tell"]), ([], False), text)
 
     pixel = {"device": "p10-36", "device_name": "Pixel 10", "device_identifier": "GLBW0 (DDP p10-36)", "tag": "pixel", "at": "12:00",
              "phone": {"modelIdentifier": "GLBW0", "ddp": {"deviceId": "p10-36"}}}
@@ -1672,7 +1705,7 @@ class HistoryPage(unittest.TestCase):
         (back,) = changes["back"]
         self.assertEqual((back["metric"], back["before"]["value"], back["now"]["value"], back["was"], back["tell"]),
                          ("decode_tps", 100, 100, {"day": "2026-12-09", "value": 80, "prev_value": 100, "called": True, "times": 1, "answer": None}, True))
-        self.assertIn("16 December 2026: nothing new (3 comparisons with an older version, 2 with earlier runs of the same version). Not confirmed: the 20 % fall of 9 Dec "
+        self.assertIn("16 December 2026: nothing new (3 comparisons with an older version, 4 with earlier runs of the same version). Not confirmed: the 20 % fall of 9 Dec "
                       "did not come back. LiteRT-LM decode with Qwen 3 0.6B on the Galaxy S26 (cloud), GPU: 100 with v1.4.0, 100 tokens per second with v1.5.0.", text)
         page = self.page()
         self.assertIn('Against older versions: <a href="#changed">nothing new</a>. <a href="#changed">1 number is no longer what an earlier run said</a>.', page)
@@ -1885,17 +1918,21 @@ class HistoryPage(unittest.TestCase):
 
     def test_a_higher_number_that_does_not_hold_is_taken_back(self):
         """Two versions of different days: what an earlier run called higher reads as before in this one."""
-        self.results.weeks(["v1.4.0"] * 6 + ["v1.5.0"], **{"v1.5.0": (120.0, 1000.0)})
+        self.results.weeks(["v1.4.0"] * 6 + ["v1.5.0"] * 2, **{"v1.5.0": (120.0, 1000.0)})
         self.assertEqual([c["direction"] for c in self.digest()[1]["cells"]], ["higher"])
-        self.results.session("2026-11-19", [("litert-lm-gpu", "v1.5.0", 101.0, 1000)], run="0009")
+        self.results.session("2026-11-26", [("litert-lm-gpu", "v1.5.0", 101.0, 1000)], run="0009")
         text, changes = self.digest()
         self.assertEqual((changes["cells"], [c["tell"] for c in changes["back"]]), ([], [False]), "a gain that is gone is no alarm")
-        self.assertRegex(text, r"Not confirmed: the \d+ % rise of 12 Nov did not come back\. LiteRT-LM decode with .*: \d+\.?\d* with v1\.4\.0 \(5 Nov\), 101 tokens per second with v1\.5\.0 \(19 Nov\)\.")
+        self.assertRegex(text, r"Not confirmed: the \d+ % rise of 19 Nov did not come back\. LiteRT-LM decode with .*: \d+\.?\d* with v1\.4\.0 \(5 Nov\), 101 tokens per second with v1\.5\.0 \(26 Nov\)\.")
 
     def test_a_number_on_the_same_side_as_before_is_no_longer_clearly_so(self):
-        text, changes = self.weeks_of_two((100.0, {"memory": 800.0}), (100.0, {"memory": 800.0}), (100.0, {"memory": 880.0}))
+        def weeks(*held):       # on the processor: memory on a phone's GPU is not called yet
+            for n, memory in enumerate(held):
+                self.pair((100.0, 1000.0), (100.0, 1000.0), "litert-lm-cpu", more=({}, {"memory": memory}), day=str(datetime.date(2026, 12, 9) + datetime.timedelta(days=7 * n)), run=f"{n + 1:04d}")
+            return self.digest()
+        text, changes = weeks(800.0, 800.0, 880.0)
         self.assertEqual(([c["metric"] for c in changes["back"]], changes["tell"]), (["mem_peak_mb"], False))
-        self.assertIn("No longer clearly less memory: LiteRT-LM memory with Qwen 3 0.6B on the Galaxy S26 (cloud), GPU: 900 with v1.4.0, 880 MB with v1.5.0; "
+        self.assertIn("No longer clearly less memory: LiteRT-LM memory with Qwen 3 0.6B on the Galaxy S26 (cloud), CPU: 900 with v1.4.0, 880 MB with v1.5.0; "
                       "on 16 Dec it needed 11 % less memory.", text)
         self.results = Results(tempfile.mkdtemp(dir=os.path.dirname(self.results.path)))
         self.assertIn("No longer clearly slower: LiteRT-LM decode with ", self.weeks_of_two((80.0,), (80.0,), (97.0,))[0])
@@ -1933,7 +1970,7 @@ class HistoryPage(unittest.TestCase):
         self.assertNotRegex(text + page, "[Nn]othing changed|Still worse, as|not decided yet:|one night so far</small>")
         text, changes = self.weeks_of_two((60.0,))
         self.assertEqual((changes["changed"], changes["tell"], [(c["tell"], "said" in c) for c in changes["still"]]), (False, False, [(False, False)]))
-        self.assertIn(": nothing new (3 comparisons with an older version, 2 with earlier runs of the same version). Still slower: ", text)
+        self.assertIn(": nothing new (3 comparisons with an older version, 4 with earlier runs of the same version). Still slower: ", text)
 
     def test_what_a_second_night_does_not_confirm_aloud(self):
         """A second session of the same night is none, a rise and another runtime's change need no message, and good weeks have nothing to say."""
@@ -2023,7 +2060,7 @@ class HistoryPage(unittest.TestCase):
         self.assertIn('Against older versions: <a href="#changed">there is no older version to compare with yet</a>.', page)
         # a new version that reads the same: a release week says so too
         self.results.session("2026-12-09", [("litert-lm-gpu", "v1.4.0", 100, 1000), ("litert-lm-gpu", "v1.5.0", 100, 1000), self.theirs], run="0002")
-        self.assertIn("). Nothing changed (3 comparisons with an older version).", self.digest()[0])
+        self.assertIn("). Nothing changed (3 comparisons with an older version, 2 with earlier runs of the same version).", self.digest()[0])
         # its file has a new name: nothing it could stand beside, whatever the other runtime has
         self.results.session("2026-12-16", [("litert-lm-gpu", "v1.5.0", 50, 500, {"source": ("org/Qwen3-0.6B", "another_int4.litertlm")}), self.theirs], run="0003")
         self.assertIn(f"N{none}.", self.digest()[0])
@@ -2082,11 +2119,11 @@ class HistoryPage(unittest.TestCase):
         return heads, re.findall(r'<li class="(\w+)">', board), html.unescape(board).replace("\u00a0", " ")
 
     def test_a_change_from_an_earlier_day_is_not_drawn_like_one_seen_side_by_side(self):
-        self.results.weeks(["v0.20.0"] * 6 + ["v0.21.0"], **{"v0.21.0": (92.0, 1400.0)})
+        self.results.weeks(["v0.20.0"] * 6 + ["v0.21.0"] * 2, **{"v0.21.0": (92.0, 1400.0)})
         heads, rows, board = self.board()
         self.assertEqual(heads, ["▼ LiteRT-LM speed down: 1", "▲ LiteRT-LM speed up: 1"])
         self.assertEqual(rows, ["between", "between"])
-        for text in ("Galaxy S26 (cloud), GPU", "LiteRT-LM v0.20.0 → v0.21.0", "5 Nov", "12 Nov", "on another day", "width:90.2%"):
+        for text in ("Galaxy S26 (cloud), GPU", "LiteRT-LM v0.20.0 → v0.21.0", "5 Nov", "19 Nov", "on another day", "width:91.1%"):
             self.assertIn(text, board)
         self.assertNotIn("swatch called", board)
 
@@ -2281,8 +2318,8 @@ class HistoryPage(unittest.TestCase):
         self.assertNotIn(", and 1 said before", heads[0])
 
     def test_the_sentence_says_when_what_got_worse_is_memory(self):
-        for week, (version, held) in enumerate([("v0.20.0", 900.0)] * 6 + [("v0.21.0", 1400.0)]):
-            self.results.session(str(datetime.date(2026, 10, 1) + datetime.timedelta(days=7 * week)), [("litert-lm-gpu", version, 100, 1000, {"memory": held})], run=f"{week + 1:04d}")
+        for week, (version, held) in enumerate([("v0.20.0", 900.0)] * 6 + [("v0.21.0", 1400.0)] * 2):
+            self.results.session(str(datetime.date(2026, 10, 1) + datetime.timedelta(days=7 * week)), [("litert-lm-cpu", version, 100, 1000, {"memory": held})], run=f"{week + 1:04d}")
         self.assertIn("<b>1 number worse</b>, of memory, 0 better", self.page())
 
     def test_without_a_change_of_speed_there_is_no_picture(self):
@@ -2350,11 +2387,14 @@ class HistoryPage(unittest.TestCase):
             self.results.session(f"2026-11-{n * 4 + 1:02d}", [("litert-lm-gpu", "v0.21.0", 100, 1000), ("llama.cpp-gpu", "b13000", 80, 800)], run=f"{n + 1:04d}")
         self.results.session("2026-11-28", [("litert-lm-gpu", "v0.21.0", 100, 1000), ("llama.cpp-gpu", "b13500", 120, 800)], run="0007")
         text, changes = self.digest()
+        self.assertIn("New versions: llama.cpp b13500 (before: b13000).", text)
+        self.assertEqual((changes["cells"], changes["gaps"], len(changes["open"])), ([], [], 1))
+        self.results.session("2026-12-02", [("litert-lm-gpu", "v0.21.0", 100, 1000), ("llama.cpp-gpu", "b13500", 120, 800)], run="0008")
+        text, changes = self.digest()
         (cell,) = changes["cells"]
         self.assertEqual((cell["runtime"], cell["direction"], cell["worse"]), ("llama.cpp", "higher", True))
         self.assertIn("Higher: llama.cpp decode with ", text)
         self.assertIn("50 % higher", text)
-        self.assertIn("New versions: llama.cpp b13500 (before: b13000).", text)
         self.assertEqual([(g["rival"], g["metric"], g["was"], g["is"], g["grew"]) for g in changes["gaps"]],
                          [("llama.cpp", "decode_tps", "ahead", "behind", True)])
         self.assertIn("LiteRT-LM is now behind llama.cpp", self.page())
@@ -2966,7 +3006,7 @@ class HistoryPage(unittest.TestCase):
             changes = self.digest()[1]
             return [(c["measured"], c["direction"]) for c in changes["cells"]], changes["tell"], [c["why_open"][-1] for c in changes["open"]]
         unknown, words = {"cpuMaxFreqMHz": {}}, "the CPU clock at the start was not recorded"
-        days = [("v1.3.0", 300 + n % 3) for n in range(6)] + [("v1.4.0", 200)]
+        days = [("v1.3.0", 300 + n % 3) for n in range(6)] + [("v1.4.0", 200)] * 2
         self.assertEqual(weeks(*days), ([("on different days", "lower")], False, []))
         self.assertEqual(weeks(*days, **unknown), ([], False, [words]))
         after = [("v1.4.0", 300), ("v1.4.0", 200)]
@@ -3012,7 +3052,10 @@ class HistoryPage(unittest.TestCase):
         self.assertNotIn('fill="var(--bad)"', self.page(), "the chart marks what the table does not call")
 
     def test_between_days_a_fall_that_holds_against_every_day_is_called(self):
-        self.assertEqual(self.between_days([100, 101, 100, 99, 100, 101, 100], 80), ([("lower", -20.0)], []))
+        self.assertEqual(self.between_days([100, 101, 100, 99, 100, 101, 100], 80), ([], ["changed between two measurements, not confirmed: 2026-11-19 and 2026-11-29"]))
+        self.assertNotIn('fill="var(--bad)"', self.page())
+        self.results.session("2026-12-06", [("litert-lm-gpu", "v0.21.0", 80, 1000)], run="0100")        # and a second day of the new version says the same
+        self.assertEqual([(c["direction"], c["change_pct"]) for c in self.digest()[1]["cells"]], [("lower", -20.0)])
         self.assertIn('fill="var(--bad)"', self.page())
 
     def test_an_undecided_number_that_a_later_run_decides_is_news(self):
@@ -3335,7 +3378,7 @@ class HistoryPage(unittest.TestCase):
     def test_a_reply_does_not_hide_another_way_of_running(self):
         self.results.session("2026-12-02", [("litert-lm-gpu", "v1.4.0", 100, 1000)], run="0001")
         self.results.session("2026-12-09", [("litert-lm-gpu", "v1.5.0", 100, 1000, {"protocolFlags": ["text-repetition-loop"], "promptVersion": "v9"})], run="0002")
-        self.assertIn("3 numbers: the task is run in another way.", self.digest()[0])
+        self.assertIn("3 numbers: measured in a new way: the text of the task is another one.", self.digest()[0])
 
     def test_an_earlier_number_keeps_the_words_on_its_reply(self):
         self.results.session("2026-12-16", [("litert-lm-gpu", "v0.21.0", 19, 100, {"protocolFlags": ["text-repetition-loop"]})], run="0001")
@@ -3800,7 +3843,7 @@ class HistoryPage(unittest.TestCase):
         # the same a week later is said again, and nobody gets a message for it
         self.crash(self.results.session("2026-12-16", [old, new, self.theirs], run="0003"), "v1.5.0", 1)
         self.assertEqual((self.failed(), self.digest()[1]["tell"]), ([("LiteRT-LM", "v1.5.0", 1, 3, [139], False)], False))
-        self.assertRegex(self.digest()[0], r"No change is certain\. Cannot tell for 3 numbers of LiteRT-LM v1\.5\.0 with .*: 3 and 2 runs, 3 a side are needed\. "
+        self.assertRegex(self.digest()[0], r"[Nn]o change is certain \(2 comparisons with earlier runs of the same version\)\. Cannot tell for 3 numbers of LiteRT-LM v1\.5\.0 with .*: 3 and 2 runs, 3 a side are needed\. "
                                            r"Some runs ended with an error: .*, GPU, 1 of 3 runs \(exit code 139\)\.")
         self.results.session("2026-12-23", [old, new, self.theirs], run="0004")
         self.assertEqual((self.failed(), "nothing changed" in self.digest()[0]), ([], True))
@@ -3983,6 +4026,7 @@ class HistoryPage(unittest.TestCase):
         """Half the speed of the subject on another day is told before 9 % of another runtime side by side."""
         for n in range(5):
             self.results.session(f"2026-11-{n * 7 + 1:02d}", [("litert-lm-gpu", "v1.4.0", 100, 1000), ("llama.cpp-gpu", "b13500", 80, 800)], run=f"{n + 1:04d}")
+        self.results.session("2026-12-16", [("litert-lm-gpu", "v1.5.0", 50, 500), ("llama.cpp-gpu", "b13500", 80, 800)], run="0005", tag="first")
         self.results.session("2026-12-23", [("litert-lm-gpu", "v1.5.0", 50, 500), ("llama.cpp-gpu", "b13500", 80, 800), ("llama.cpp-gpu", "b13900", 73, 800)], run="0006")
         text = self.digest()[0]
         self.assertRegex(text, r"(?m)^Lower: LiteRT-LM (decode|prompt speed) with Qwen 3 0\.6B .* 50 % lower, not confirmed side by side yet\.")
@@ -4001,6 +4045,7 @@ class HistoryPage(unittest.TestCase):
         """Two sessions of one day are no two days, and a clock that moved in both of them stood neither higher nor lower."""
         for n in range(5):
             self.results.session(f"2026-11-{n * 7 + 1:02d}", [("litert-lm-gpu", "v1.4.0", 100, 1000)], run=f"{n + 1:04d}")
+        self.results.session("2026-12-16", [("litert-lm-gpu", "v1.5.0", 80, 1000)], run="0005", tag="first")
         self.results.session("2026-12-23", [("litert-lm-gpu", "v1.4.0", 100, 1000)], run="0006", at="05:00")
         self.results.session("2026-12-23", [("litert-lm-gpu", "v1.5.0", 80, 1000)], run="0007", at="19:00", tag="late")
         self.assertEqual([c["measured"] for c in self.digest()[1]["cells"]], ["on one day, not side by side"])

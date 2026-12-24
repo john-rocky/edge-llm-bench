@@ -101,7 +101,7 @@ A `.cells` file lists what to measure. Each line, called a cell, names a platfor
 ```
 
 `regress` measures the list, then prints what changed against the version you name. It follows the same rule as `./bench digest`
-and uses the same words. A number of another day is called lower or higher. A version is called slower or faster only where both
+and uses the same words. A number of another day is called lower or higher once two nights of each version say so. A version is called slower or faster only where both
 ran in one session, which [`./bench cloud-week`](docs/cloud-week.md) does for each new LiteRT-LM release. Exit code 10 means that a
 number changed. 1 means that the new version crashed, failed the text check or gave no number in a row that was not skipped; the text
 names the rows. 0 means that no change is certain, not that all is well: the text says what is not decided yet and what could not be

@@ -45,6 +45,8 @@ from render_dashboard import (CAP_LINE, MEM_NOTE, SUMMARY_CSV, cache_mark, cap_m
                               rel, rising_mark, same_file, size_words)
 from bench_common import KNOWN_WRONG, KNOWN_WRONG_HEAD, bandwidth_beside  # noqa: E402
 import fastest_forms  # noqa: E402
+import same_way  # noqa: E402
+from regression_watch import point_of  # noqa: E402
 from render_leaderboard import (CACHE_NOTE, CEILING_NOTE, LOGIN_NOTE, MARK_LEGEND, SPREAD_FLAG, arm_row, beside_words, note_beside, with_place,  # noqa: E402
                                 run_ended_reason, text_fail_reason, ttft_note, would_pool)
 
@@ -58,7 +60,7 @@ HISTORY_FIELDS = ["platform", "device", "device_display", "regime", "model", "ar
                   "task", "campaign", "captured", "decode_tps", "spread_pct", "n",
                   "prefill_tps", "ttft_ms", "mem_mb", "quant", "engine", "thermal_initial",
                   "context_tokens", "mem_peak_mb", "text_fail", "cpu_capped_counted", "run_ended", "ttft_left_out",
-                  "reply_note", "text_left_out"]
+                  "reply_note", "text_left_out", "new_way"]
 
 
 def esc(s):
@@ -102,7 +104,7 @@ def history_rows(cells, summary_csv=None, raw_dirs=None, include_cpu_capped=Fals
     rows = list(csv.DictReader(open(csv_path)))
     admitted = load_admission() if raw_dirs is None else load_admission(raw_dirs=raw_dirs)
     rows = [r for r in rows if admitted.get(r["campaign"], True)]
-    out = []
+    out, points = [], {}
     for c in cells:
         if c["status"] == "excluded":
             continue
@@ -160,8 +162,17 @@ def history_rows(cells, summary_csv=None, raw_dirs=None, include_cpu_capped=Fals
                     if a["cpu_capped_counted_max_drop"] is not None else ""
                 )
             out.append(entry)
+            points[id(entry)] = point_of(group)
     out.sort(key=lambda r: (r["platform"], r["device"], r["model"], r["arm"], r["task"],
                             r["context_tokens"], r["captured"]))
+    cells_ = {}     # a reader who sets two sessions side by side is told where the bench measures in a new way
+    for entry in out:
+        cells_.setdefault(tuple(entry[k] for k in ("platform", "device", "arm", "model_id", "task", "context_tokens")), []).append(entry)
+    for entries in cells_.values():
+        ways = same_way.fill_in([points[id(entry)] for entry in entries])
+        for entry, before, point in zip(entries, [None, *ways], ways):
+            found = same_way.changes(before, point) if before else []
+            entry["new_way"] = same_way.sentence(entry["captured"], found) if found else ""
     return out
 
 

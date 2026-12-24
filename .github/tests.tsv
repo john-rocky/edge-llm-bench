@@ -91,6 +91,7 @@ weekly-job-selftest	6	python scripts/regression_watch_selftest.py	regression res
 weekly-job-selftest	1	python scripts/regression_diff_selftest.py	two sets of accuracy scores side by side (made-up scores; no device, no network)
 weekly-job-selftest	2	python scripts/test_device_system.py	which system a device ran when it was measured (made-up records; no device, no network)
 weekly-job-selftest	1	python scripts/test_launch_replies.py	how long a phone's list is taken to be when its log is older than its launches' second reply (no phone)
+weekly-job-selftest	12	python scripts/test_same_way.py	a runtime against its own past: only two numbers measured in the same way are compared, in every place that does it (made-up records; no device, no network)
 weekly-job-selftest	2	python scripts/test_changed.py	the rule for a change between two versions, and the tool that counts its false alarms (synthetic rows; no device, no network)
 weekly-job-selftest	10	python scripts/switches_selftest.py	switches (a fresh clone with a made-up origin, output repo and cloud sends nothing out; stand-ins, no device, no network)
 weekly-job-selftest	1	python scripts/test_cell_gate_fell.py	a reply that fell to a small share of what the file does on that phone (launches from the records)

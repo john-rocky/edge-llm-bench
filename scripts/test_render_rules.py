@@ -93,6 +93,10 @@ LIBRARY_FIELDS = ["cpu_library"]
 # appended on 2026-12-23 (where the token counts of llama.cpp's text runs come from; scripts/test_llama_lengths.py)
 LENGTH_FIELDS = ["prompt_tokens_from", "gen_tokens_from"]
 WORD_FIELDS = ["start_to_first_word_ms"]
+# appended on 2026-12-23: what the bench set for the engine (scripts/test_same_way.py)
+SETTINGS_FIELDS = ["run_settings"]
+# appended on 2026-12-24, behind source_record: which system the device ran (scripts/test_device_system.py)
+SYSTEM_FIELDS = ["security_patch", "os_build"]
 
 
 render_leaderboard.fastest_forms.TABLE = "none"      # the records here are made up, and the repository's own table says nothing of them
@@ -307,7 +311,8 @@ class SummaryColumn(unittest.TestCase):
         self.assertEqual(header, FIELDS + CPU_FIELDS + BACKEND_FIELDS + DROP_FIELDS + MEMORY_FIELDS + CAP_START_FIELDS
                          + ["run_flags"] + BENCH_FIELDS + ["model_sha256", "model_disk_mb"] + FIRST_STEP_FIELDS
                          + PASS_FIELDS + STATE_FIELDS + BESIDE_FIELDS + SETUP_FIELDS + GPU_MEMORY_FIELDS
-                         + LIBRARY_FIELDS + LENGTH_FIELDS + WORD_FIELDS + ["source_record"])
+                         + LIBRARY_FIELDS + LENGTH_FIELDS + WORD_FIELDS
+                         + SETTINGS_FIELDS + ["source_record"] + SYSTEM_FIELDS)
         by_name = {os.path.basename(r["source"]): r["text_check"] for r in got}
         self.assertEqual(by_name, {"pass.json": "PASS",
                                    "fail.json": "FAIL:text-empty-or-degenerate",

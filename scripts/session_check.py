@@ -90,8 +90,9 @@ import prompt_clock  # noqa: E402
 import record_truth  # noqa: E402
 from validate_cells import MAC_BESIDE_PROGRAMS  # noqa: E402
 import run_flags  # noqa: E402
+import same_way  # noqa: E402
 from scrub import scrub_text  # noqa: E402
-from regression_watch import DEFINITIONS, headline, load_definitions  # noqa: E402
+from regression_watch import DEFINITIONS, headline, load_definitions, point_of  # noqa: E402
 from render_dashboard import ctx_key, same_file  # noqa: E402
 import sitting_facts  # noqa: E402
 import stored_reply  # noqa: E402
@@ -1940,12 +1941,15 @@ class Check:
             self.ctx["hist_cache"][key] = idx
         return self.ctx["hist_cache"][key]
 
-    def earlier_prefill(self, k, sha, release, when, only=False, counted=""):
+    def earlier_prefill(self, k, sha, release, when, only=False, counted="", mine=()):
         """(campaign, prefill, release) of the newest earlier admitted sitting that measured this cell on this file: on the
         same release where one did, else (not with `only`) on another. One sitting can hold two releases of a row (beside=):
         a number is held against its own release's, and a release without one against the pinned row, never against the line
         of a third release. A second pass is never held against a first one (same-state-rule): `counted` is the pass that
-        this sitting's rows count. None: no such sitting."""
+        this sitting's rows count. mine: this sitting's rows, for a number of theirs is held only against one that was measured in the same
+        way (same_way.py): what the bench itself changed since then is no fall of the engine. None: no such sitting."""
+        now = point_of(mine) if mine else None
+        alike = lambda rows: bool(rows) and not (now and same_way.changes(point_of(rows), now, "prefill_tps", but=same_way.NOTED))  # noqa: E731
         sitting = self.ctx["sitting_of"](self.raw, self.name)
         other = None
         for camp, t, hrows in self.prefill_index().get(k, []):
@@ -1954,14 +1958,14 @@ class Check:
             same = lambda rows: [h for h in rows if self.repo.record_sha(h.get("source") or "", self.raw) == sha  # noqa: E731
                                  and (h.get("counted_pass") or "") == counted]
             own = same(h for h in hrows if (h.get("engine_version") or "") == release)
-            value = arm_row(own)["prefill"] if own else None
+            value = arm_row(own)["prefill"] if alike(own) else None
             if value:
                 return camp, value, release
             if only or other:
                 continue
             rows = same(hrows)
             rows = [h for h in rows if not is_beside_capture(k[0], k[2], k[3], k[4], h.get("source"))] or rows
-            line = arm_row(rows) if rows else None
+            line = arm_row(rows) if alike(rows) else None
             if line and line["prefill"]:
                 other = (camp, line["prefill"], line["engine"])
         return other
@@ -1988,7 +1992,7 @@ class Check:
             if mine is None or not sha:
                 continue
             release = runs[0][2]["engine_version"]
-            prev = self.earlier_prefill(k, sha, release, when, counted=runs[0][2]["counted_pass"])
+            prev = self.earlier_prefill(k, sha, release, when, counted=runs[0][2]["counted_pass"], mine=[row for _, _, row in runs])
             self.ctx["prefill_seen"].append({"dir": self.name, "cell": cell, "device": k[1], "context": k[5],
                                              "sha": sha, "prefill": mine, "previous": prev})
             if prev is None:
@@ -2068,7 +2072,7 @@ class Check:
             return f"{f['before']} did not run beside it: nothing says whether the phone was well", None
         old = f["before"] if f["before"] in older else max(older, key=release_of)
         its, back = arm_row(lines[old])["prefill"], self.earlier_prefill(
-            *at, old, f["when"], only=True, counted=lines[old][0]["counted_pass"])
+            *at, old, f["when"], only=True, counted=lines[old][0]["counted_pass"], mine=lines[old])
         if not its or not back:
             return f"{old} beside it has no {'earlier number' if its else 'counted run'} that says how the phone was", None
         tokens = {tag: sorted({int(float(row["prompt_tokens"] or 0)) for row in lines[tag]}) for tag in (old, mine)}
@@ -2192,7 +2196,8 @@ class Check:
 
     def check_cell_moved(self, cell, items, when):
         """cell-moved: a Mac or iPhone cell whose reply speed, prompt speed or time to the first token is more than
-        sitting_facts.MOVED times off its last admitted sitting on the same build, up or down (sitting_facts.moved). Every arm.
+        sitting_facts.MOVED times off its last admitted sitting on the same build, up or down, while both were measured in the same way
+        (sitting_facts.moved_alike). Every arm.
         A mark where the iPhone was hot the last time, is cool now, and the number is the faster one (by_heat).
         Its records name no sha256 of a LiteRT-LM, llama.cpp, MLX or Core AI file, so the file is the one of that name."""
         rows = [as_csv_row(row) for p, r in items
@@ -2209,13 +2214,12 @@ class Check:
             if before is None:
                 self.note(f"cell-moved: {cell}: no earlier admitted sitting on this build, not compared")
                 continue
-            now, then = arm_row(mine), arm_row(before)
-            for what, value, old in sitting_facts.moved(key[0], key[4], now, then):
+            for what, value, old, update in sitting_facts.moved_alike(key[0], key[4], mine, before):
                 heat = key[0] == "ios" and sitting_facts.by_heat(what, value, old, mine, before)
                 (self.mark if heat else self.add)(
                     "cell-moved", f"{cell} on {key[1]}: {what} {value:.1f}, {value / old:.2f} times the {old:.1f} of "
-                                  f"{os.path.basename(then['campaign'])}, the cell's last sitting on this build"
-                                  + (", where the phone was hot" if heat else ""))
+                                  f"{os.path.basename(before[0]['campaign'])}, the cell's last sitting on this build"
+                                  + (", where the phone was hot" if heat else "") + (update and f"; {update}"))
 
     def check_phone_moved(self, cell, items, when):
         """cell-moved on an Android phone, every arm: a mark, never a finding. How far a number moves there from one night to the

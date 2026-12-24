@@ -27,7 +27,7 @@ def build_of(device, record_path=""):
 def _provenance_build(folder):
     try:
         with open(os.path.join(folder, "session_provenance.txt"), encoding="utf-8", errors="replace") as fh:
-            found = set(re.findall(r"OS Build Update: (\w+)", fh.read()))
+            found = set(re.findall(r"(?i)\bos ?build ?update(?:: *|=)(\w+)", fh.read()))      # Apple's tool words it in two ways
     except OSError:
         return ""
     return found.pop() if len(found) == 1 else ""       # two: the campaign went on after an update

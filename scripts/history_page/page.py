@@ -23,7 +23,8 @@ import standings as S
 import steps
 from names import COLOURS, OTHER_COLOUR, device_name, runtime_of, shown_model, version_key, version_name
 from news import CALLED, FIRST_ANSWERS
-from regression_rule import SPREAD_FLAG
+import same_way
+from regression_rule import SPREAD_FLAG, UNCONFIRMED
 from words import (ANSWERS, METRIC, SHORT_RULE, change_words, day, days, few_runs, how_measured, listing, lower, number, recovered,
                    pass_words, plural, processor_of, rule_sentences, sentence, size_of, speed_name, standing_words, task_name, task_words,
                    why_no_order, with_version, cut_name, who)
@@ -658,11 +659,14 @@ def changed(data):
         if "else" in words:     # after what it leaves out
             out, others = out + others, []
         out.append(f"<p><b>{esc(sentence(words))}</b> {esc(basis)}</p>")
-    out += [f"<p>{esc(text)}</p>" for text in digest.new_ways(data)]
     if found["unlike"]:
         said = "".join(f"<li>Not comparable {esc(what)}: {esc(why)}. {plural(len(items), 'number')}: "
                        f"{esc(listing(dict.fromkeys(row_label(c['row']) for c in items)))}.</li>" for what, why, items in digest.unlike_groups(data, found["unlike"]))
         out.append(f"<h3>Not comparable with the version before: {len(found['unlike'])}</h3><ul>{said}</ul>")
+    if found["ways"]:
+        said = "".join(f"<li>{esc(words)} {plural(len(items), 'number')}: {esc(listing(dict.fromkeys(row_label(c['row']) + ', ' + c['runtime'] for c in items)))}.</li>"
+                       for words, items in digest.way_groups(data))
+        out.append(f"<h3>Measured in a new way, not compared with earlier numbers: {len(found['ways'])}</h3><ul>{said}</ul>")
     if told:
         out.append(change_block(data, f"Not decided yet, a second session is missing: {digest.numbers(told)}", told))
     if found["back"]:
@@ -1215,10 +1219,9 @@ def date_labels(start, end):
 
 
 def breaks(before, p):
-    """Whether a number may not be compared with the one before it (new test text, new clock, another way of running, other
-    model file)."""
+    """Whether a number may not be compared with the one before it (measured in another way, same_way; other model file)."""
     mark = p["mark"].get("decode_tps") or {}
-    return bool(mark.get("prompt_changed") or mark.get("harness_changed") or mark.get("regime_changed")
+    return bool(mark.get("way_changed") or mark.get("harness_changed")
                 or (p["sha256"] and before["sha256"] and p["sha256"] != before["sha256"]))
 
 
@@ -1259,16 +1262,24 @@ def markers(spots, css, size, above, room):
 
 def mark_lines(p):
     """What stands beside an earlier number, in the chart and in the table: what changed, and what the replies say of it."""
-    return change_lines(p["mark"].get("decode_tps") or {}) + list(filter(None, [p["reply_note"]]))
+    mark = p["mark"].get("decode_tps") or {}
+    way = [same_way.sentence(p["captured"], mark["way_changed"])] if mark.get("way_changed") and mark.get("prev_value") is None else []
+    return way + change_lines(mark, p["captured"]) + list(filter(None, [p["reply_note"]]))
 
 
-def change_lines(mark):
+def change_lines(mark, captured=None):
     if mark.get("verdict") in CALLED:
         words = change_words("decode_tps", *size_of(mark), beside=bool(mark.get("beside")))
         return [f"{words} {'as' if re.search(r'as (fast|high)$', words) else 'than'} {version_name(mark['prev_engine'])}"
                 + (f" ({ANSWERS[mark['answer']]})" if mark.get("answer") else "")]
+    days = " and ".join(filter(None, (mark.get("prev_captured"), captured)))
+    if mark.get("note") and abs(mark["pct"]) > SPREAD_FLAG:
+        said = same_way.listed([same_way.said_of(mark["note"])])
+        return [f"{UNCONFIRMED[0].upper()}{UNCONFIRMED[1:]} ({days}). {said}" if mark["note"]["kind"].startswith("programs") else said]
     if mark.get("engine_changed") is False and mark.get("build_changed"):
         return ["the same version, built anew"]
+    if mark.get("verdict") == "open" and mark.get("spread") is not None and not mark.get("confirmed"):
+        return [f"{UNCONFIRMED[0].upper()}{UNCONFIRMED[1:]} ({days})."]
     return []
 
 

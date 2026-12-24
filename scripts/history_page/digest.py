@@ -4,6 +4,7 @@ Only changed.py says "slower" or "faster" of two versions. Every other number is
 import collections
 
 import cpu_library
+import same_way
 import standings as S
 import steps
 from changed import MIN_RUNS
@@ -37,7 +38,7 @@ def text(data, link=""):
     worse, better = ([c for c in released if (c["pct"] < 0) is side] for side in (True, False))
     changes_ = [_joined(change_line(data, worse, "worse"), confirmed_line(data), failed_line(data, True)), change_line(data, better, "better")]
     waits, back = told(data), back_line(data)
-    open_, rest = _joined(open_line(data), few_line(data), first_line(data), still_line(data, short=True)), [_joined(*new_ways(data), unlike_line(data), archives), versions(data), _joined(load_line(data), not_run(data), failed_line(data, False))]
+    open_, rest = _joined(open_line(data), few_line(data), first_line(data), still_line(data, short=True)), [_joined(ways_line(data), unlike_line(data), archives), versions(data), _joined(load_line(data), not_run(data), failed_line(data, False))]
     standing = _joined(f"{opening(data)}. {headline(data)}", "" if released else sentence(_joined(*state(data))))
 
     def lines():
@@ -68,7 +69,7 @@ def quiet_line(data):
                    if line["family"] == (data["subject"] or line["family"]))
     line = (f"{opening(data)}." if told(data) else f"{opening(data)}. {headline(data)} {sentence(words)}" if not basis and numbered else
             f"{opening(data)}: {_joined(words, basis)}.")
-    return _joined(line, load_line(data), back_line(data), open_line(data), few_line(data), first_line(data), *new_ways(data), still_line(data), unlike_line(data), not_run(data),
+    return _joined(line, load_line(data), back_line(data), open_line(data), few_line(data), first_line(data), ways_line(data), still_line(data), unlike_line(data), not_run(data),
                    failed_line(data, False))
 
 
@@ -99,6 +100,8 @@ def state(data):
         words = f"{'nothing else' if sure or other else 'nothing new' if known else 'no change'} is certain"
     basis = ", ".join(filter(None, (older, again if found["again"] else "")))
     since, before = update_words(data)
+    if found.get("unjudged") and words.endswith("changed"):
+        basis += f"; not judged: {plural(found['unjudged'], 'prompt speed')} of a short question that moved by more than {SPREAD_FLAG:g} %"
     if since and found["again"] and words.endswith("changed"):       # never bare: the runs since the update are compared with each other alone
         return words + since, f"({basis}){before}"
     return words, f"({basis})" if basis else ""
@@ -777,25 +780,41 @@ def unlike_line(data):
             + (f" The same goes for {plural(rest, 'more number')}; the page says why." if rest else ""))
 
 
-def new_ways(data):
-    """[a sentence for each new way of measuring that the last run began with, or that further models came to in it]: news.new_ways. The task
-    is named: the other tasks of a runtime may be measured as before, and are compared."""
-    groups = collections.defaultdict(lambda: collections.defaultdict(set))      # what is said -> device -> tasks
-    models = collections.defaultdict(set)
+def way_groups(data):
+    """What the bench measures in a new way since the last run, put together by day and by what changed: [(the sentence, items)], the
+    subject's own first, then the ones with the most numbers."""
+    groups = collections.defaultdict(list)
     for c in data["changes"]["ways"]:
-        key = c["since"] or "", c["runtime"], c["row"]["processor"], c["how"]
-        groups[key][device(data, c["row"]["device"])].add(c["row"]["task"])
-        models[key].add(c["row"]["model"])
-    out = []
-    for key in sorted(groups, key=lambda k: (k[0], k[1] != data["subject"], k)):
-        since, rt, processor, how = key
-        alike = collections.defaultdict(list)
-        for name, tasks in sorted(groups[key].items()):
-            alike[tuple(sorted(tasks, key=lambda t: (t != S.HEAD_TASK, t)))].append(name)
-        where = " and ".join(f"the {listing(names)} with {listing(dict.fromkeys(task_name(t) or lower(task_words(t)[0]) for t in tasks))}" for tasks, names in alike.items())
-        out.append((f"Now also measured in the way that began on {day(since)}: " if since else "Measured in a new way from this run on: ")
-                   + f"{rt} on the {processor} of {where}{f' ({listing(sorted(models[key]))})' if since else ''}; {how}.")
-    return out and [*out[:-1], f"{out[-1]} These numbers are not compared with the ones before."]
+        groups[same_way.sentence(c["since"], c["found"])].append(c)
+    return sorted(groups.items(), key=lambda g: (all(c["line"]["family"] != data["subject"] for c in g[1]), -len(g[1]), g[0]))
+
+
+def ways_line(data):
+    """The break is told once, in the run that made it: silence would read as "nothing changed". The task is named: the other tasks of a
+    runtime may be measured as before, and are compared."""
+    groups = way_groups(data)
+    if not groups:
+        return ""
+    said, items = groups[0]
+    rest = sum(len(found) for _, found in groups[1:])
+    moved = [c["step"] | {k: c[k] for k in ("row", "runtime", "line")} for c in items if c["step"] and abs(c["step"]["pct"]) > SPREAD_FLAG]
+    if moved:
+        c = _largest(data, moved)
+        more = numbers(others([x for _, found in groups for x in found], [c]))
+        then, now = (f"{number(c['metric'], value)}{unit} ({day(point['captured'], short=True)})" for value, unit, point in (
+            (c["prev_value"], f" {METRIC[c['metric']][1]}", c["prev"]), (c["value"], "", c["point"])))
+        return (f"{c['runtime']} {version_name(c['point']['engine'])} {speed_name(c).lower()} {_row_where(data, c['row'])}: {then}, {now}, "
+                f"{change_words(c['metric'], *size_of(c), beside=False)}; {lower(same_way.changes(c['prev'], c['point'], c['metric'])[0])}, so whether the runtime itself changed cannot be said."
+                + (f" The same goes for {plural(more, 'more number')}; the page has them." if more else ""))
+    where = collections.defaultdict(lambda: collections.defaultdict(list))        # runtime and processor -> task -> (device, model)
+    for c in items:
+        spot, row = where[f"{c['runtime']} on the {c['row']['processor']}"], c["row"]
+        spot[task_name(row["task"]) or lower(task_words(row["task"])[0])].append((device(data, row["device"]), shown_model(row["model"])))
+    models = lambda found: listing(sorted({m for _, m in found})) if len({m for _, m in found}) <= FEW else f"{len({m for _, m in found})} models"  # noqa: E731
+    places = [f"{who_} of the {listing(sorted({d for d, _ in found}))} with {task} ({models(found)})"
+              for who_, tasks in sorted(where.items(), key=lambda x: (not x[0].startswith(data["subject"] or "\n"), x[0])) for task, found in tasks.items()]
+    named = listing(places) if len(places) <= FEW else f"{plural(len(items), 'number')} of {listing(sorted({c['runtime'] for c in items}))}"
+    return f"{said} This holds for {named}" + (f"; {plural(rest, 'more number')} changed in another way, and the page says how." if rest else ".")
 
 
 def versions(data, everyone=False):
@@ -996,6 +1015,8 @@ def changes(data):
             "not_comparable": [{k: v for k, v in _cell(data, c).items() if k not in ("direction", "worse", "change_pct")} for c in found["unlike"]],
             "not_counted": [{"metric": metric, "sitting": point["sitting"], "why": why, "cell": list_row(data["folder"], line, point)}
                             for line in data["lines"] for metric, point, why in not_counted(line, data["last"])],
+            "new_way": [{**_where(data, c["row"]), "runtime": c["runtime"], "metric": c["metric"], "since": c["since"], "changed": c["found"]}
+                        for c in found["ways"]],
             "new_versions": [{"runtime": rt, "version": new, "before": sorted(old)} for (rt, new), old in sorted(found["versions"].items())],
             "without_number": [{"device": m["device"], "device_name": _plain_name(data, m["device"]),
                                 "processor": m["processor"] or None, "model": (m["model"] + " " + m["label"]).strip(), "file": m["file"] or None,
