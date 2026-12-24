@@ -197,6 +197,7 @@ from validate_cells import MAC_BESIDE_PROGRAMS, MAC_BESIDE_RUNTIMES, canonical_c
 import gap_fill  # noqa: E402
 import gone_runs  # noqa: E402
 import repeat_moved  # noqa: E402
+import older_beside  # noqa: E402
 import switches  # noqa: E402
 
 PY = sys.executable
@@ -10052,6 +10053,7 @@ def evening_send(schedule, args):
     end = min(end, no_send_start(now) or end)
     first = next_firing(slot_times(schedule, key) or slot_times(schedule), now.astimezone())
     start = first.replace(tzinfo=None) if first is not None else now
+    args.older_schedule = schedule
     schedule = schedule_at(schedule, start)
     dev = schedule["devices"][key]
     poll = float(schedule.get("retry", {}).get("busy_poll_minutes", 15)) * 60
@@ -10233,8 +10235,8 @@ def evening_turns(schedule, key, dev, args, start, end):
     first = repeat_moved.first_evening(sys.modules[__name__], schedule, key, dev, args, start, runs, lambda part, seconds: evening_next(
         schedule, key, dev, [(part, seconds), *runs], week, builds, PhoneNow(dev), start, end)[:2], can=lambda f: f not in cannot)
     runs = first + runs     # it is made before the week's, so a list that has no time beside it is another night's
-    # the night's repeat (repeat_moved.evening), then its gap runs (gap_fill.evening), once the week has all it gets this evening
-    repeats = gaps = None
+    # Once the week has all it gets this evening, send for the repeat, the older release and then the open cells.
+    repeats = older = gaps = None
     plan, stuck = [], {}
     while True:
         if not dry and not phone_back(serial, end, poll, tell):
@@ -10301,6 +10303,11 @@ def evening_turns(schedule, key, dev, args, start, end):
             repeats = repeat_moved.evening(sys.modules[__name__], schedule, key, dev, args, start, runs, ask_repeat)
             if repeats:
                 runs = runs + repeats       # with its seconds: the gap runs get what it leaves of the night
+                continue
+        if send is None and older is None:
+            older = older_beside.evening(sys.modules[__name__], schedule, key, dev, args, start, runs)
+            if older:
+                runs = runs + older
                 continue
         if send is None and gaps is None:
             def ask(more, ph=phone):
@@ -10740,15 +10747,16 @@ def newer_app(schedule, key):
 def own_sittings(schedule, args):
     """A phone's own firing in the phone's line (§13): `auto --only <key>`, not a dry run -> its exit code: the week's
     (week_firing). Before the week come the pairs of a new version that no night has measured and no list of tonight has
-    (repeat_moved.firing, first; §20). What the week leaves of the night goes to the repeats first (repeat_moved.firing, §20), then, unless one ended
-    badly, to the page's open cells (gap_fill.firing, §21). The sittings of both have their own ledger lines and change
+    (repeat_moved.firing, first; §20). What the week leaves of the night goes to the repeats first (repeat_moved.firing, §20), then to open falls
+    (older_beside.firing), then to the page's open cells (gap_fill.firing, §21). They have their own ledger lines and change
     nothing of the week's exit code."""
     largs = argparse.Namespace(**dict(vars(args), line=True, one_part=True, skip_tonight=set()))
     if not args.cells:
         repeat_moved.firing(sys.modules[__name__], schedule, largs, True, first=True)
     code, over = week_firing(schedule, args, largs)
     if not args.cells and repeat_moved.firing(sys.modules[__name__], schedule, largs, over) and over:
-        gap_fill.firing(sys.modules[__name__], schedule, largs)
+        if older_beside.firing(sys.modules[__name__], schedule, largs):
+            gap_fill.firing(sys.modules[__name__], schedule, largs)
     return code
 
 
@@ -11192,6 +11200,7 @@ def main():
         if not args.dry_run:
             ask_public_files()
         return code
+    args.older_schedule = schedule
     schedule = schedule_at(schedule, args.started_at)
     if args.day_waits:
         print(day_waits())

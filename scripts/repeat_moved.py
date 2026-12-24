@@ -1128,10 +1128,10 @@ def gave_way(dj, sitting, chosen):
     return out
 
 
-def sit(dj, schedule, key, dev, args, chosen, minutes, date, release_by, kind=KIND):
+def sit(dj, schedule, key, dev, args, chosen, minutes, date, release_by, kind=KIND, list_key=None):
     """One repeat: attempt() of the job on its list, its post left for the firing's end -> (exit code, reason, campaign, whether it began: not when
     the phone was never taken, whether its run was made, whether every row of it has its records in an admitted session, gave_way())."""
-    path = write_list(dj, schedule, key, dev, date, chosen, kind)
+    path = write_list(dj, schedule, list_key or key, dev, date, chosen, kind)
     rargs, camp, sitting = sitting_args(args, path, chosen, minutes, release_by), "", []
     other = dj.device_lock(key)
     if other:

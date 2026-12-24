@@ -2425,6 +2425,11 @@ def versions(rows, sessions, devices, plan, now, cut, lines, found, off, came=()
     return [ln for tag, got in sorted(out.items()) for ln in [*got, f"{tag}: next: {turn[tag]}"]], calls
 
 
+def older_answers(rows, cut, before=None):
+    """A pair has one final ledger line. Only the first sheet after it carries the answer."""
+    return [r["words"] for r in rows if r["device"].startswith("older-") and r["ended"] >= cut and (not before or r["ended"] > before)]
+
+
 def open_falls():
     """[line] of the falls between two versions that no session has settled yet, from the file the news leave here. A fall in memory is not stated as one."""
     out = []
@@ -2974,6 +2979,7 @@ def build(schedule, now, probes, before=None, earlier=None):
                    + (f"; {begin(r['words'][4:], 200)}" if r["words"].startswith("ok; ") else ""))
     of = {(k, f) for k, files in planned.items() for f in files}
 
+    ran += older_answers(rows, cut, before)
     ran += [line for k, dev in devices.items() if dev.get("platform") == "android" for line in no_lines_beside(k, dev, sessions, monday)]
     more, f = each("what works beside the phones' job", other_programs, devices, rows, now, cut, other=([], []))
     ran, findings = ran + more, findings + f + each('"morning_marks" in ops/local-paths.json', standing_marks, now, other=[])
