@@ -468,7 +468,7 @@ size of the files (`part_gb`, `docs/model-list.md`), small enough to go to the p
 
 The 1,024 / 256 protocol task, 1,024 tokens in and 256 out with each runtime's own benchmark and warm runs, is in every week since
 2026-12-23. Each Android phone's extra files begin with its lists (`matrices/dashboard-native-v1-android-{e2b,t,a-cpu,b1,b2}.cells`,
-tags `-native-e2b` and so on; the two 4B ones not on the Pixel 8a, and Gemma 4 E4B with llama.cpp not on the Pixel 11 Pro, where it
+tags `-native-e2b` and so on; the two 4B ones not on the Pixel 8a, which runs Gemma 4 E2B on the CPU alone, and Gemma 4 E4B with llama.cpp not on the Pixel 11 Pro, where it
 is left out), then what the phone ran before. Under `for_now`, ExecuTorch and ONNX Runtime GenAI have lists of
 their own. The standing week includes their rows in the parts of the set (§3). On the S26 the lists for the NPU and Adreno
 (`-npu`, `-npu1k-<model>`) and `-stress` stand last: their files are small and in several of them the same, so on Saturday evening they

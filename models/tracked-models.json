@@ -28,7 +28,7 @@
    "platform": "android",
    "max_file_bytes": 2150790720,
    "part_gb": 9.5,
-   "basis": "the largest file that ran through on this phone in the runs that load a model for the first time"
+   "basis": "file limit for scheduling. See phone-size-exceptions.json for exceptions"
   },
   "pixel11pro": {
    "platform": "android",

@@ -1033,6 +1033,16 @@
       ],
       "extra_cells": [
         {
+          "cells": "matrices/dashboard-native-v1-android-e2b.cells",
+          "env": {"GATE_RETRY": "0"},
+          "tag": "native-e2b",
+          "min_free_gb": 8,
+          "expected_hours": 1.5,
+          "timeout_hours": 3,
+          "every_week": true,
+          "_doc": "Gemma 4 E2B on the 1,024 / 256 protocol task, the two CPU rows (both files are above this phone's limit and let through by name, models/phone-size-exceptions.json). min_free_gb: its two files, the CPU weight cache and the anchor's GGUF."
+        },
+        {
           "cells": "matrices/dashboard-native-v1-android-t.cells",
           "env": {"GATE_RETRY": "0"},
           "tag": "native-t",

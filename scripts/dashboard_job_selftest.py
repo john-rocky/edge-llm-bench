@@ -3497,7 +3497,7 @@ def parts_cases(tmp, dj):
              if not any(c["platform"] == "android" and not c["exclude"] and "anchor" not in c["opts"] and key not in c["exclude_on"]
                         for c in dj.load_cells(os.path.join(dj.ROOT, e["cells"])))]
     ok(not empty, f"every list of a phone's week, and of its change for some days, has a row that the phone runs ({empty})")
-    for key, tags in (("s26", ["e2b", "t", "b1", "b2"]), ("pixel8a", ["t"]), ("pixel11pro", ["e2b", "t", "b1"])):
+    for key, tags in (("s26", ["e2b", "t", "b1", "b2"]), ("pixel8a", ["e2b", "t"]), ("pixel11pro", ["e2b", "t", "b1"])):
         extra = [e["cells"] for e in real["devices"][key]["extra_cells"]]
         lists, parts = extra[:len(tags)], [f for f in extra if "-tracked-v1-android-" in f]
         rows = [r for f in lists for r in payload_rows(f)]
@@ -10035,13 +10035,16 @@ def whole_weeks(tmp, dj, share=0, shares=1):
         # newer release the Pixels' weeks hold every run from the second on (in the first, few of the files are on the phone yet)
         weekly = {e["tag"] for e in w.dev["extra_cells"] if e.get("every_week")} | {dj.run_tag(h["cells"], {}) for h in w.dev["split"]}
         full = key != "s26" and lost is None and not never and not released
+        # Gemma 4 E2B's two files (5.6 GB) are in the Pixel 8a's week since 2026-12-25: with the 24.8 GB of 2026-12-24 every run finds
+        # room, with less than 22 GB one run a week waits for the next
+        waits = int(key == "pixel8a" and free < 22)
         # 75 GB is less room than the S26 had on 2026-12-24 (80.2), and a newer release beside makes its week longer: with both a
         # weekly list may give way in one week of the three. With one of the two alone none does.
         squeezed = key == "s26" and free == 75.0 and released is beside
         ok(all(len(set(ran)) == len(ran) for ran, _ in got) and w.low >= floor
            and not any(lacked and not may_send(a) for runs in w.took.values() for a, _, lacked in runs)
            and not set.intersection(*lefts) and all(set(never) <= set(left) for _, left in got)
-           and not (full and any(lefts[1:])) and (lost is not None or sum(bool(weekly & left) for left in lefts) <= squeezed)
+           and not (full and any(len(left) > waits for left in lefts[1:])) and (lost is not None or sum(bool(weekly & left) for left in lefts) <= squeezed)
            and (not released or released[1][key]["lines"] > 0 and (w.beside > 0 or released is real)) and not w.unlabelled and not w.stayed
            # where only the caches of the lines beside have no room, a run comes without those lines (§17)
            and (released or not w.left_out)
@@ -10049,7 +10052,7 @@ def whole_weeks(tmp, dj, share=0, shares=1):
            and w.limits and not w.tight(),
            f"week: {name}: {len(got)} in a row{'' if lost is None else ', each with a night lost'}, every run"
            f"{' but ' + ', '.join(never) if never else ''} at least once{'' if lost is not None else ' and the weekly lists in two of them' if squeezed else ' and the weekly lists in each'}"
-           f"{', all from the second on' if full else ''}, each with its files there before {opens}, the phone never under its floor, "
+           f"{(', all but one' if waits else ', all') + ' from the second on' if full else ''}, each with its files there before {opens}, the phone never under its floor, "
            f"every weight cache built again labelled so "
            f"({[left for _, left in got]}; {w.low:.1f} GB; not labelled: {sorted(set(w.unlabelled))}), each with a time limit "
            f"that holds it ({w.tight()}); without the lines beside: {w.left_out or 'none'}")
