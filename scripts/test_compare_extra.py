@@ -881,6 +881,36 @@ sys.exit("--runtime" in sys.argv and "core-ai" in sys.argv and "--runs" in sys.a
         self.assertIn("core-ai: Core AI v1.0.0 on the GPU. It runs the text task only. Its first load compiles the model for "
                       "this Mac and is in no number.", output)
 
+    def test_executorch_uses_the_median_of_the_three_starts(self):
+        rc, directory, error = self.capture()
+        self.assertEqual(rc, 0, error)
+        paths = sorted(directory.glob("executorch_*.jsonl"))
+        self.assertEqual(len(paths), 3)
+        for path, median in zip(paths, (10.1, 10.2, 10.3)):
+            records = [json.loads(line) for line in path.read_text().splitlines()]
+            # Pooling the nine warm runs would give 10.1. The first run of each start never counts.
+            for record, speed in zip(records, (1, 10, median, median)):
+                record["metrics"].update(decodeTokensPerSecond=speed, promptTokensPerSecond=10 * speed)
+            path.write_text("".join(json.dumps(r) + "\n" for r in records))
+        rc, output, error = self.cli("--report", str(directory))
+        self.assertEqual(rc, 0, error)
+        self.assertIn("| executorch-xnnpack | 102.00 | 10.20 | 3 |", output)
+        paths[1].unlink()
+        rc, output, error = self.cli("--report", str(directory))
+        self.assertEqual(rc, 2, error)
+        self.assertIn("ExecuTorch on the long text, start 2 is missing or incomplete.", output)
+        self.assertIn("no order: a start did not count", output)
+
+    def test_quick_keeps_the_extra_speeds_without_an_order(self):
+        rc, output, error, _ = self.measured("--quick")
+        self.assertEqual((rc, error), (0, ""))
+        self.assertIn("Each file starts once per task.", output)
+        self.assertIn("| executorch-xnnpack | 100.00 | 10.00 | 1 | 0.00 | 0 fail / 4 checked |", output)
+        self.assertIn("| core-ai | 320.00 | 32.00 | 1 | 0.00 | 0 fail / 4 checked |", output)
+        self.assertRegex(output, r"LiteRT-LM / executorch-xnnpack .*decode 4\.00x.*\n  no order: too few starts")
+        self.assertRegex(output, r"LiteRT-LM / core-ai .*decode 1\.25x.*\n  no order: too few starts")
+        self.assertNotRegex(output, r"(?:ExecuTorch|Core AI|LiteRT-LM|llama\.cpp) is faster|times as fast as")
+
     def test_report_of_own_files(self):
         """Who is faster hangs on the bits, the size and the name of a file, and no list has those of a file named with --file. The Mac's
         records do not have its sha256 either."""

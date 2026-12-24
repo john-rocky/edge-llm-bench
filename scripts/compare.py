@@ -2119,6 +2119,8 @@ def comparison_rows(directory, manifest, hashes):
         identity = (row["runtime"], row["model_id"])
         if identity not in files:
             continue
+        if row["platform"] == "mac" and row["runtime"].startswith("executorch-") and manifest.get("starts"):
+            row["compare_start"] = True
         observed_set = record_set(record)
         file = files[identity]
         expected_hash = file.get("capture_sha256")
