@@ -613,6 +613,19 @@ class Evenings(Bench):
         self.code = code
         return order, [r["reason"] for r in self.nb.ledger], self.nb.said.getvalue()
 
+    def test_a_plan_without_one_measured_launch_says_so_first(self):
+        words = "nb: no launch of this phone on record: the lengths are guesses, 300 s a launch and more where it rests longer"
+        self.new_phone()
+        log = self.evening()[2]
+        self.assertIn(words, log)
+        self.assertLess(log.index(words), log.index("expected tonight from 02:00: "))
+        self.assertEqual(log.count("no launch of this phone on record"), 1)
+        # an older log gives a list its own length and no launch
+        a_list = f"matrix|{os.path.relpath(self.a, self.nb.base)}"
+        for table, there in (("launches", {"litert-lm/cpu m/x1 short-chat|1": [200.0]}), ("rounds", {a_list: [900.0]})):
+            with self.subTest(table), mock.patch.dict(self.nb.lengths, {table: there}):
+                self.assertNotIn("no launch of this phone on record", self.evening()[2])
+
     def test_it_goes_after_its_lists_own_files(self):
         self.put(os.path.join(self.bins, NEW))
         phone = self.new_phone(build=False, models=False)

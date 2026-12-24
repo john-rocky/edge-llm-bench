@@ -8732,9 +8732,10 @@ def night_runs(schedule, key, dev, args, start, builds, can=None):
                             * bool(wrong) + [f"not on the phone and not to be had here: "
                                              f"{'; '.join(f'{copy_name(c)}: {c.said}' for c in stuck)}"] * bool(stuck))
                 + " (by hand: android/README.md, 'Side builds')")
-    out = []
+    out, guessed = [], []
     for sargs, plan in sittings:
         s = planned_sitting(schedule, key, dev, sargs, info, release_deadline(dev, start), send=False, start=start)
+        guessed.append(s.unmeasured())
         for p in [p for p in plan if p.cells in info.get("long", ())]:
             log(f"{p.tag}: not run tonight, nothing sent for it: {info['long'][p.cells]}")
         for p in sorted(plan, key=lambda p: p.cells != info.get("again")):
@@ -8750,6 +8751,8 @@ def night_runs(schedule, key, dev, args, start, builds, can=None):
                     "it may be cut before its end (timeout_hours in ops/dashboard-v1/schedule.json)")
             wait = hold_eta.CAP_WAIT_S if dev["platform"] == "android" else 0.0
             out.append((p, before + need + hold_eta.GATE_RESERVE_S, need + wait + hold_eta.GATE_RESERVE_S))
+    if guessed and all(guessed):
+        log(f"{key}: {guessed[0]}")
     return out
 
 

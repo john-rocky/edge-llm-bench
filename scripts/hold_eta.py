@@ -703,6 +703,13 @@ class Sitting:
         row = st.replies_of(label)
         return (row.now - 1) * row.between if row else 0
 
+    def unmeasured(self):
+        """What a plan says first when it rests on no length of the device's own; "" where the logs have one of a launch or a run."""
+        if any(self.hist.get(table) for table in ("launches", "rounds", "stages")):
+            return ""
+        return (f"no launch of this phone on record: the lengths are guesses, {DEFAULT_LAUNCH_S:.0f} s a launch and more where it "
+                "rests longer")
+
     def _whole(self, st):
         v = self.hist["stages"].get(st.key)
         return _median(v[:3]) if v else st.expected
