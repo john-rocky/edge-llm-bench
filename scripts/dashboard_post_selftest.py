@@ -1805,21 +1805,23 @@ def page_lock_cases(tmp, tools):
     tree = os.path.join(tmp, "broken-check")
     os.makedirs(os.path.join(tree, "logs"))
     head = "import os, sys, time\nout = sys.argv[sys.argv.index('--json') + 1]\n"
-    with patch.object(dp, "RED_LIMIT_S", 2):
-        for what, body, words in (("a crash", "raise KeyError('x')", "regression_watch.py exit 1: KeyError: 'x'"),
-                                  ("a crash after its answer was begun", "open(out, 'w').write('{\"respond\": ')", "its output unreadable: "),
-                                  ("an answer of another form", "open(out, 'w').write('[]')", "its output unreadable: "),
-                                  ("no answer, and exit 0", "print('done')", "regression_watch.py exit 0: done"),
-                                  ("a kill", "os.kill(os.getpid(), 9)", "regression_watch.py exit -9: "),
-                                  ("words that are no text", "sys.stdout.buffer.write(b'\\xff\\xfe'); sys.exit(2)", "regression_watch.py exit 2: "),
-                                  ("no end", "time.sleep(60)", "regression_watch.py ran past 2 s")):
-            write(os.path.join(tree, dp.RED_SCRIPT), head + body + "\n")
+    for what, body, words in (("a crash", "raise KeyError('x')", "regression_watch.py exit 1: KeyError: 'x'"),
+                              ("a crash after its answer was begun", "open(out, 'w').write('{\"respond\": ')", "its output unreadable: "),
+                              ("an answer of another form", "open(out, 'w').write('[]')", "its output unreadable: "),
+                              ("no answer, and exit 0", "print('done')", "regression_watch.py exit 0: done"),
+                              ("a kill", "os.kill(os.getpid(), 9)", "regression_watch.py exit -9: "),
+                              ("words that are no text", "sys.stdout.buffer.write(b'\\xff\\xfe'); sys.exit(2)", "regression_watch.py exit 2: "),
+                              ("no end", "time.sleep(60)", "regression_watch.py ran past 2 s")):
+        write(os.path.join(tree, dp.RED_SCRIPT), head + body + "\n")
+        # Only the sleeping stand-in is meant to run into a shortened deadline.
+        limit = patch.object(dp, "RED_LIMIT_S", 2) if what == "no end" else contextlib.nullcontext()
+        with limit:
             note, equal = dp.red_step(tree, tree, None, ["results/raw/x"], False, tempfile.mkdtemp(dir=tmp))
-            why = dp.not_looked({"bench_commit": "abc", "note": f"scrub 1 files; {note}; push: x"})
-            ok(note.startswith("red: error (") and not equal and why.startswith(words) and "push" not in why, f"{what}: nobody looked ({why})")
-        with patch.object(dp.sys, "executable", os.path.join(tmp, "no-such-python")):
-            note, _ = dp.red_step(tree, tree, None, ["results/raw/x"], False, tempfile.mkdtemp(dir=tmp))
-        ok(dp.not_looked({"note": note}).startswith("regression_watch.py did not start: "), f"it does not start: the same ({note})")
+        why = dp.not_looked({"bench_commit": "abc", "note": f"scrub 1 files; {note}; push: x"})
+        ok(note.startswith("red: error (") and not equal and why.startswith(words) and "push" not in why, f"{what}: nobody looked ({why})")
+    with patch.object(dp.sys, "executable", os.path.join(tmp, "no-such-python")):
+        note, _ = dp.red_step(tree, tree, None, ["results/raw/x"], False, tempfile.mkdtemp(dir=tmp))
+    ok(dp.not_looked({"note": note}).startswith("regression_watch.py did not start: "), f"it does not start: the same ({note})")
     for line, why in (({"bench_commit": "abc", "note": "scrub 1 files; error: OSError: disk full"}, "error: OSError: disk full"),
                       ({"bench_commit": "abc", "note": ""}, "the post ended before it"), ({"bench_commit": "", "note": "held: x"}, ""),
                       ({"bench_commit": "", "note": "error: OSError: x"}, ""), ({"bench_commit": "abc", "note": "red: skipped (x)"}, ""),
