@@ -16,7 +16,7 @@ one runs at a time, and each step is done once. Design: releases/README.md, "The
            was found less than seven days ago and still has to get there, a newer one waits (turn). A build of llama.cpp that a
            person named (`take`) does not wait, and nothing waits for lines that a person put onto main: those are followed from the
            next tick on as they stand, without checks, and nothing is added to them
-  prepare  scripts/version_trigger.py run at origin/main: on the page host (ops/local-paths.json, page_host and page_host_dir),
+  prepare  scripts/version_trigger.py run at origin/main: on road_host or, without it, page_host (ops/local-paths.json),
            or here without those keys. The request comes back whole, with a list of its files' sums, or not at all. A connection
            that is cut costs nothing: the next look, or the next tick, finds the same run there. A build of llama.cpp is tried
            first: the phones' own launch script around its server and the pinned one (scripts/llama_release_check.py)
@@ -62,14 +62,16 @@ The same cause is tried again at the next two ticks; then the release waits for 
 STATE.json is what a person has to do now, or null.
 
 The checks take half an hour to four hours, and other work goes on where they run. A computer of their own (checks_host) is asked
-first, the page host after it: has it the memory for them (checks_free_gb), does somebody keep it quiet (page_host_quiet), is
+first, the main host after it: has it the memory and the disk for them (checks_free_gb, checks_disk_gb), does somebody keep it quiet
+(road_host_quiet or page_host_quiet), is
 something measured there (quiet_mark), or has somebody booked it for an hour that they would reach (quiet_hours)? The first that is
 free gets them, and they book their time there. When neither is they wait, the firing's line says for what, and the morning sheet says
-it once. A measurement goes before them at any time: they end at once, and begin again on the page host. Checks that take longer
+it once. A measurement goes before them at any time: they end at once, and begin again on the main host. Checks that take longer
 than one tick go on at the commit that they were begun at, whatever comes onto main meanwhile (made_at).
 
-Keys of ops/local-paths.json it reads: page_host, page_host_dir, page_host_quiet, quiet_hours, quiet_mark, checks_host,
-checks_host_minutes, checks_minutes, checks_free_gb, mac_timing_lock (git and the reading of the
+Keys of ops/local-paths.json it reads: road_host, road_host_dir, road_host_quiet (in place of the three page keys),
+page_host, page_host_dir, page_host_quiet, quiet_hours, quiet_mark, checks_host,
+checks_host_minutes, checks_minutes, checks_free_gb, checks_disk_gb, mac_timing_lock (git and the reading of the
 numbers wait while that file holds a line), pending_moves (a folder of <name>.ready files, each naming a prepared patch, with
 <name>.landed or <name>.restored beside it once it is on main or taken back), version_exporter, checks_at_once, no_push (a list
 of "Sunday 10:00-12:00", for every week, and of ["YYYY-MM-DD HH:MM", "YYYY-MM-DD HH:MM"]: from the first to the second nothing is
@@ -85,7 +87,6 @@ import fcntl
 import glob
 import hashlib
 import html
-import glob
 import json
 import os
 import re
@@ -294,7 +295,7 @@ def measured(ask):
 def free_here(ask):
     """What keeps the checks from beginning on this computer now -> {} or {"why": words, "from": .., "to": ..}. ASK: three files (`quiet`:
     while it is there nothing begins; `mark`: it is there while something is measured; `hours`: booked()), the `minutes` that the checks
-    take, `gb` of free memory. The line of checks that were cut off is taken out of `quiet` first."""
+    take, `gb` of free memory, `disk`: GB free where this file lies. The line of checks that were cut off is taken out of `quiet` first."""
     take_out(ask.get("quiet"), lambda line: own_run(line) is False)
     quiet = lines_in(ask.get("quiet"))
     if quiet is not None and (not quiet or any(own_run(line) is None for line in quiet)):
@@ -309,6 +310,10 @@ def free_here(ask):
             free = int(re.search(r"^MemAvailable:\s+(\d+) kB", fh.read(), re.M)[1]) // 1024 ** 2
         if free < ask["gb"]:
             return dict(why=f"{free} GB of memory are free there and the checks need {ask['gb']}")
+    if ask.get("disk"):
+        room = shutil.disk_usage(os.path.dirname(os.path.abspath(__file__))).free // 1024 ** 3
+        if room < ask["disk"]:
+            return dict(why=f"{room} GB of disk are free there and the checks need {ask['disk']}")
     return {}
 
 
@@ -452,7 +457,7 @@ def look_here(folder):
     return Here(home).look(run)         # its END can have come since the first look
 
 
-# ---------------------------------------------------------------- the preparation, on the page host or here
+# ---------------------------------------------------------------- the preparation, on the main host or here
 
 def give_way():
     """This process and what it starts take the processor after everybody else's."""
@@ -460,7 +465,7 @@ def give_way():
 
 
 def prepare_there(folder):
-    """The part that runs on the page host (or here without one), in FOLDER with job.json and the inputs: a clean checkout of the
+    """The part that runs on the main host (or here without one), in FOLDER with job.json and the inputs: a clean checkout of the
     base commit in a clone of its own, the version trigger, the checks. Leaves back/ with SUMS.json, then END."""
     job = read(os.path.join(folder, "job.json"))
     home = os.path.dirname(os.path.dirname(folder))
@@ -500,7 +505,7 @@ def prepare_there(folder):
     try:
         if ask:
             kept = Kept(ask, folder)
-            taken = free_here({**ask, "gb": 0})         # looked at again: two that ask in the same moment both see it free
+            taken = free_here({**ask, "gb": 0, "disk": 0})      # looked at again: two that ask in the same moment both see it free
             if taken:
                 end = dict(rc=1, kind=GAVE_WAY, why=taken["why"], ended=0)
                 return 0
@@ -683,10 +688,10 @@ class Here:
 
 
 class There(Here):
-    """The page host, over ssh. Every question is a short connection of its own."""
+    """A remote computer, over ssh. Every question is a short connection of its own."""
 
-    def __init__(self, name, folder, words="the page host"):
-        self.name, self.words = name, words
+    def __init__(self, name, folder, words="the page host", sender=None):
+        self.name, self.words, self.sender = name, words, sender or words
         self.home = '"$HOME"' + folder[1:] if folder.startswith("~") else folder
 
     def ssh(self, command, limit=120, **kw):
@@ -739,7 +744,7 @@ class There(Here):
         with tempfile.TemporaryFile() as fh:
             rc, _, err = self.ssh(f"tar -czf - -C {self.home}/runs/{run}/back .", 600, stdout=fh)
             if rc != 0:
-                raise Held(f"the request did not come back from the page host (exit {rc}: {err})")
+                raise Held(f"the request did not come back from {self.sender} (exit {rc}: {err})")
             fh.seek(0)
             try:
                 with tarfile.open(fileobj=fh, mode="r:gz") as tar:
@@ -748,7 +753,7 @@ class There(Here):
                         if member.isdir() and n in ("", "."):
                             continue
                         if not member.isfile() or not REQUEST_FILE.fullmatch(n):
-                            raise Held(f"the page host sent {member.name!r}, no file of a request")
+                            raise Held(f"{self.sender} sent {member.name!r}, no file of a request")
                         with open(os.path.join(to, n), "xb") as out:
                             shutil.copyfileobj(tar.extractfile(member), out)
             except (tarfile.TarError, EOFError, OSError) as e:
@@ -1030,15 +1035,20 @@ class Road:
                        "the first before the second", person=True) from None
         folder = r"(?:~|/[A-Za-z0-9._-]+)(?:/[A-Za-z0-9._-]+)+"
         name, file = r"[A-Za-z0-9][A-Za-z0-9._@-]*", r"(?:/[A-Za-z0-9._-]+)+"
-        for key, form in (("page_host", name), ("page_host_dir", folder), ("page_host_quiet", file), ("quiet_hours", file), ("quiet_mark", file),
-                          ("checks_host", name)):
-            if key in out and (not re.fullmatch(form, out[key]) or ".." in out[key]):
+        road = doc.keys() & {"road_host", "road_host_dir", "road_host_quiet"}
+        host = "road_host" if road else "page_host"
+        if road and host not in doc:
+            raise Held("road_host in ops/local-paths.json is missing", person=True)
+        self.host, self.host_words = host, "the road host" if road else "the page host"
+        for key, form in ((host, name), (host + "_dir", folder), (host + "_quiet", file), ("quiet_hours", file), ("quiet_mark", file), ("checks_host", name)):
+            if (key in out or key in road) and (key not in out or not re.fullmatch(form, out[key]) or ".." in out[key]):
                 raise Held(f"{key} in ops/local-paths.json cannot be used", person=True)
-        if "page_host" in out and "page_host_dir" not in out:
-            raise Held("page_host_dir in ops/local-paths.json is missing", person=True)
-        if "checks_host" in out and "page_host" not in out:
+        if host in out and host + "_dir" not in out:
+            raise Held(f"{host}_dir in ops/local-paths.json is missing", person=True)
+        if "checks_host" in out and host not in out:
             raise Held("checks_host in ops/local-paths.json has the folders of page_host, which is missing", person=True)
-        for key, usual, most in (("checks_free_gb", 0, 1024), ("checks_minutes", 240, 900), ("checks_host_minutes", 60, 900)):
+        for key, usual, most in (("checks_free_gb", 0, 1024), ("checks_disk_gb", 0, 1024), ("checks_minutes", 240, 900),
+                                 ("checks_host_minutes", 60, 900)):
             out[key] = doc.get(key, usual)
             if type(out[key]) is not int or not 0 <= out[key] <= most:
                 raise Held(f"{key} in ops/local-paths.json is no number from 0 to {most}", person=True)
@@ -1221,21 +1231,23 @@ class Road:
     # ------------------------------------------------------------ prepare
 
     def places(self, rel):
-        """The computers a preparation may run on, the first that is free takes it. One without checks is short, and the page host's.
-        Where the checks of this release had to give way they do not begin a second time, but on the page host."""
-        if "page_host" not in self.paths:
+        """The computers a preparation may run on, the first that is free takes it. One without checks is short, and the main host's.
+        Where the checks of this release had to give way they do not begin a second time, but on the main host."""
+        if self.host not in self.paths:
             return [Here(os.environ.get("BENCH_ROAD_HOME") or "~/.cache/edge-llm-bench/release-road")]
-        home, own = self.paths["page_host_dir"] + "/road", self.paths.get("checks_host")
+        home, own = self.paths[self.host + "_dir"] + "/road", self.paths.get("checks_host")
         first = own and not rel.state.get("theirs") and own not in rel.state.get("gave_way", [])
-        return [There(own, home, "the computer for the checks")] * bool(first) + [There(self.paths["page_host"], home)]
+        main = There(self.paths[self.host], home, self.host_words)
+        checks = There(own, home, "the computer for the checks", "the page host" if self.host == "page_host" else None)
+        return [checks] * bool(first) + [main]
 
     def needs(self, rel, place):
         """What PLACE is asked before a preparation begins on it (free_here), {} for this computer and for a host that nobody keeps quiet."""
-        files = {key: self.paths[name] for key, name in (("quiet", "page_host_quiet"), ("hours", "quiet_hours"), ("mark", "quiet_mark")) if name in self.paths}
+        files = {key: self.paths[name] for key, name in (("quiet", self.host + "_quiet"), ("hours", "quiet_hours"), ("mark", "quiet_mark")) if name in self.paths}
         light = bool(rel.state.get("theirs"))
-        gb = 0 if light else self.paths["checks_free_gb"]
-        minutes = LIGHT_MINUTES if light else self.paths["checks_minutes" if place.name == self.paths.get("page_host") else "checks_host_minutes"]
-        return dict(files, minutes=minutes, gb=gb) if place.name and (files or gb) else {}
+        gb, disk = (0 if light else self.paths[key] for key in ("checks_free_gb", "checks_disk_gb"))
+        minutes = LIGHT_MINUTES if light else self.paths["checks_minutes" if place.name == self.paths.get(self.host) else "checks_host_minutes"]
+        return dict(files, minutes=minutes, gb=gb, **({"disk": disk} if disk else {})) if place.name and (files or gb or disk) else {}
 
     def programs(self, tip, runtime, version):
         """{platform: {label: entry}} of the release's programs for the machines of PROGRAM_PINS that the switch names, {} for a program
@@ -1361,7 +1373,7 @@ class Road:
         return self.without(rel, tip)
 
     def without(self, rel, tip):
-        """A commit on TIP that takes REL's lines out of the lists and leaves its builds: for this computer and the page host alone, it is
+        """A commit on TIP that takes REL's lines out of the lists and leaves its builds: for this computer and the remote computer alone, it is
         never pushed. The commit before the lines would do as well, had the lists and the scripts not changed since then."""
         made = rel.state.get("without") or {}
         if made.get("tip") != tip:
@@ -1437,7 +1449,7 @@ class Road:
                 words = f"the checks gave way on {place.words}: {found['why']} ({plural(found['ended'], 'check')} had ended)"
                 if not own:
                     raise Waits(f"{words}; all of them begin again when it is free")
-                self.events.append(f"{words}; all of them begin again on the page host")
+                self.events.append(f"{words}; all of them begin again on {self.host_words}")
                 return self.run(rel, tip, folder, approved)
             if isinstance(found, dict):
                 break
