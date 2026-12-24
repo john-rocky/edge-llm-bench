@@ -15,6 +15,7 @@ LiteRT-LM (`--enable_profiling`; read in its source at v0.21.0 and LiteRT e12b78
 
 llama.cpp's CPU and Metal backends have no timers; its Vulkan backend has (`GGML_VK_PERF_LOGGER=1`), OpenCL's are a build option.
 """
+import math
 import re
 
 SUMMARY = re.compile(r"^\s*(\S.*?)\s+(\d+)\s+([0-9.]+)\s+([0-9.]+)%\s+([0-9.]+)%\s+([0-9.]+)\s+(\d+)\s*$")
@@ -37,7 +38,7 @@ def duration_ms(text):
     parts = DURATION.findall(text)
     if not parts or "".join(a + b for a, b in parts) != text:
         raise ValueError(f"not a duration: {text!r}")
-    return sum(float(a) * UNIT_MS[b] for a, b in parts)
+    return math.fsum(float(a) * UNIT_MS[b] for a, b in parts)     # sum() adds up fractions in another way since Python 3.12
 
 
 def turns(text):
@@ -118,7 +119,7 @@ def litert(short, long):
         floor = 1e-4 * wall[phase]
         kept = {k: v for k, v in parts.items() if v > floor}
         out[phase] = {"wall": wall[phase], "tokens": ta["prefill"][0] if phase == "prefill" else steps, "parts": kept,
-                      "calls": {k: calls[phase][k] for k in kept}, "between": wall[phase] - sum(parts.values())}
+                      "calls": {k: calls[phase][k] for k in kept}, "between": wall[phase] - math.fsum(parts.values())}
     out["prefill"]["after"] = {"tokens": after[0], "ms": after[1]}
     out["containers"] = sorted(set(inside_a) | set(inside_b))
     return out

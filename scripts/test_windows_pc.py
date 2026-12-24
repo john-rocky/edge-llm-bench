@@ -743,6 +743,7 @@ class CompareTest(Temporary):
         self.use(prompt_clock, "CLOCK_ROOM", 10)
         self.use(windows_pc, "here", return_value=True)
         self.use(windows_pc, "memory", return_value=(32 * 2**30, 20 * 2**30))
+        self.use(os, "cpu_count", return_value=16)  # the PC of the stand-ins, however many this host has
         self.load, self.busy_starts, self.others = QUIET, {}, {"quiet": True, "othersCpuPercent": 2.0}
         self.busy_runs, self.wrong, self.reads = {}, {}, 0
 

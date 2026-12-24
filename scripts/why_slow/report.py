@@ -13,6 +13,7 @@ import collections
 import functools
 import gzip
 import json
+import math
 import os
 import re
 import statistics
@@ -126,7 +127,7 @@ def operations(side, launches, control):
             against = "the launch without timers"
         items = [{"name": n.removeprefix("Delegate/"), "ms": ms, "calls": p["calls"][n], "words": words.of_operation(n)}
                  for n, ms in p["parts"].items()]
-        covered = sum(i["ms"] for i in items)
+        covered = math.fsum(i["ms"] for i in items)
         gap = measured - covered
         if gap > 0:
             items.append({"name": "sampling, copies, handing work over, the timers themselves", "ms": gap, "calls": None,

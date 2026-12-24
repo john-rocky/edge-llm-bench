@@ -46,6 +46,14 @@ rmdir "$PHONE/lock"
     "getprop": '#!/bin/sh\necho "stand-in $1"\n',
     "settings": "#!/bin/sh\necho 0\n",
     "logcat": "#!/bin/sh\nexit 0\n",
+    # the engine may run on every processor of the stand-in phone, however many this host has
+    "grep": """#!/bin/sh
+PATH=/usr/bin:/bin
+case "$*" in
+  *Cpus_allowed_list*) grep "$@" | sed 's/^\\(Cpus_allowed_list:\\).*/\\1 0-7/' ;;
+  *) exec grep "$@" ;;
+esac
+""",
     "taskset": '#!/bin/sh\nshift\nexec "$@"\n',
     "timeout": '#!/bin/sh\nshift 3\nexec "$@"\n',
     "dumpsys": """#!/bin/sh
