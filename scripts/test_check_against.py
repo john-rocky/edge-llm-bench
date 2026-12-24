@@ -1905,6 +1905,65 @@ class SaidOnce(FakeHub):
                     self.assertEqual(code, 2, (cell, text))
                     self.assertIn("in a column of its own", text)
 
+    def test_threads_or_context_without_a_number(self):
+        """In "Snapdragon 8 threads" the 8 may be the chip's or the threads'. Then no option says how many threads there were."""
+        for option, value, field, stopped, plain in (
+                ("--their-threads", "4", "threads", ("Snapdragon 8 threads", "Tensor 8 threads", "Android 16 threads", "Python 3.8 threads", "Gen 8 threads", "driver 8 threads", "int8 threads"),
+                 ("Snapdragon 8 Gen 3, 4 threads", "Android 16, 4 threads", "int4, 4 threads", "Snapdragon 8 Elite")),
+                ("--their-context", "2048", "context", ("Snapdragon 8 context", "Adreno 840 ctx", "driver 4096 context"), ("Tensor G3, ctx 2048", "int4, context 2048", "Android 16"))):
+            for cell in stopped + plain:
+                code, text, rows = self.pair(line(runtime=f"LiteRT-LM CPU, {cell}".replace(",", ";"), accelerator="", **{field: ""}), line(), option, value)
+                self.assertEqual({r["result"] for r in rows}, set() if cell in stopped else {"agree"}, (cell, text))
+                if cell in stopped:
+                    self.assertIn("in a column of its own", text)
+
+    def runs(self, sheet, *more, header="Run", words=None, column=None):
+        """sheet: (cell for the run, "f" or "l" for what is true, more). Ours: 20 tok/s in a first run, 40 in a later one, so a row that is read wrongly differs."""
+        ours = self.file("ours.csv", SHEET + line() + line(run="later", decode=40))
+        rows = [line(run=cell, decode=dict(f=20, l=40)[true], date=f"2026-12-{i:02}", **dict(*rest)) for i, (cell, true, *rest) in enumerate(sheet, 1)]
+        own = self.file("m.json", {**({"words": {"run": words}} if words else {}), **({"columns": {**ca.load_map("sheet")["columns"], "run": column}} if column else {})})
+        _, text, rows = self.bench(self.file("theirs.csv", SHEET.replace("Run,", header + ",") + "".join(rows)), "--ours", ours, *more, *(("--map", own) if words or column else ()))
+        self.assertNotIn("differ", {r["result"] for r in rows}, (sheet, more, header, text))
+        return sorted(r["run"][0] for r in rows if r["result"] == "agree" and "decode" in r["number"].lower()), text
+
+    def test_runs_that_count_from_0(self):
+        """0 is the first run of a process, and 1 a later one."""
+        zero, one = "Read as: their run 0 is read as the first run of a process, run 1 and up as later runs of", "Read as: their run 1 is read as the first run of a process, run 2 and up as later runs of"
+        yes = "Read as: in their column for the run a 1 is read as the first run of a process, and a 0 as a later one"
+        other, named, bare = dict(runtime="llama.cpp"), lambda x: dict(runtime=f"LiteRT-LM CPU {x}", accelerator=""), dict(accelerator="")
+        both, turned = [(0, "f"), (1, "l")], [(1, "f"), (0, "l")]
+        for sheet, more, want, said in (
+                (both, {}, "fs", zero), ([(0, "f")], {}, "f", zero), ([(1, "l"), (2, "l"), (0, "f")], {}, "fs", zero), ([(1, "f"), (2, "l")], {}, "fs", one), ([(1, "f")], {}, "f", one),
+                ([("0 (cold)", "f"), (1, "l")], {}, "fs", zero),
+                # two programs in one sheet: a 1 without a 0 beside it is not clear, a 2 is
+                ([(1, "f"), (2, "l"), (0, "f", other), (1, "l", other)], {}, "s", zero), ([(1, "f"), (2, "l"), (0, "f", dict(device="Pixel 9"))], {}, "s", zero),
+                *(([(0, "f", more), (1, "l", more), (2, "l"), (1, "f")], {}, "s", zero) for more in (dict(accelerator="GPU"), dict(version="0.20.0"), dict(threads=8), dict(context=4096), dict(sha="b" * 64))),
+                ([("1 (cold)", "f"), (0, "l")], {}, "f", None),
+                # the name of the column says it
+                (both, dict(header="Run (0 = cold; 1 = warm)"), "fs", zero), (both, dict(header="Iteration (0 = first)"), "fs", zero), (both, dict(header="Run [cold = 0]"), "fs", zero),
+                (turned, dict(header="Run (0 = warm)"), "fs", yes), ([(1, "l")], dict(header="Cold or warm (warm = 1)"), "s", zero), ([(1, "f"), (2, "l")], dict(header="Run (1 = cold; 2 = warm)"), "fs", one),
+                (turned, dict(header="Cold or warm"), "fs", yes), ([(1, "f"), (2, "l")], dict(header="Cold or warm"), "fs", one),
+                (both, dict(header="Run (0/1 = cold/warm)"), "", None), (both, dict(header="Run (0-based)"), "", None),
+                (turned, dict(header="isCold", column="isCold"), "fs", yes), (turned, dict(header="First run", column="First run"), "fs", yes), (both, dict(header="Trial", column="Trial"), "fs", zero),
+                (both, dict(header="Warm", column="Warm"), "", None), ([(1, "l")], dict(header="Warm", column="Warm"), "", None), (both, dict(header="Runs since cold start", column="Runs since cold start"), "", None),
+                (both, dict(header="Not first", column="Not first"), "", None), ([("i0", "f"), ("i1", "l")], dict(column={"column": "Run", "pattern": "i(\\d)"}), "fs", zero),
+                # and so does a map
+                (both, dict(words={"0": "first"}), "fs", zero), (both, dict(words={"1": "warm"}), "fs", zero), (turned, dict(words={"0": "warm"}), "fs", yes), (turned, dict(words={"1": "cold"}), "fs", yes),
+                (both, dict(words={"0": "1", "1": "2"}), "fs", one), ([("A", "f"), ("B", "l")], dict(words={"A": "0", "B": "1"}), "fs", zero)):
+            found, text = self.runs(sheet, **more)
+            self.assertEqual((found, [x for x in (zero, one, yes) if x in text]), (list(want), [said] if said else []), (sheet, more, text))
+            if not want:
+                self.assertIn("does not make clear whether that is a first or a later one: write first or later there", text)
+        for sheet, options, want in (
+                (both, ("--where", "Run=1"), "s"), ([(1, "l"), (0, "f", dict(prefill="", ttft="", device="Pixel 8a"))], (), "fs"),  # the 0 stands in a row that is left aside
+                ([("", "f")], ("--their-run", "0"), "f"), ([(0, "f"), ("", "l")], ("--their-run", "1"), "fs"), ([(1, "f"), ("", "f")], ("--their-run", "0"), "f"), ([(0, "f"), (1, "f")], ("--set", "run=1"), "f"),
+                # behind the runtime's name
+                ([("", "f", named("run 0"))], ("--their-run", "first"), "f"), ([("", "f", named("run 0"))], ("--their-run", "later"), ""), ([("", "f", named("run 0")), ("", "l", named("run 1"))], ("--their-run", "later"), "s"),
+                ([("", "f", named("run 0")), ("", "l", named("run 1"))], ("--their-run", "first", "--where", "Runtime=*run 1"), ""), ([(0, "f", named("run 0")), (1, "l", named("run 1"))], (), "fs"),
+                ([("", "f", named("run 1")), ("", "f", dict(runtime="llama.cpp CPU run 0", **bare))], ("--their-run", "later"), ""), ([("first", "f", named("run 1")), ("first", "f", dict(runtime="llama.cpp CPU run 0", **bare))], (), "f"), ([("", "f", named("run 1")), ("", "l", named("run 2"))], ("--their-run", "first"), "f")):
+            self.assertEqual(self.runs(sheet, *options)[0], list(want), (sheet, options))
+        self.assertIn(one, self.runs(both[:1], "--set", "run=1")[1])  # the line speaks of the option then, and not of the column
+
     def test_the_runtime_cell_against_the_columns(self):
         """The cell and the column of one row name two things: one of them is wrong. Words are no matter here, for the column says it."""
         gpu, vulkan = dict(accelerator="GPU", threads=""), dict(runtime="llama.cpp Vulkan", accelerator="", threads="")

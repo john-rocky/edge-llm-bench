@@ -527,6 +527,7 @@ def load_set(path, map_name, side, fixed=None, where=None, capped=False, said=No
         m = load_map(map_name)
     if not {"columns", "reader"} & set(m):  # it adds to the ready map
         m = {**load_map(guess_map(header)), **m}
+    whole = records
     for column, want in where or []:
         if column not in header:
             raise CannotCompare(f"{path} has no column {column!r} to choose rows by. Its columns: {', '.join(header)}")
@@ -550,6 +551,7 @@ def load_set(path, map_name, side, fixed=None, where=None, capped=False, said=No
     out = SimpleNamespace(path=path, map=map_name, side=side, singles=[], left_out=[], rows=[], older=0, uncounted=[],
                           read_as=read_as, said={**(said or {}), **(fixed or {})}, own_words=Counter())
     out.unread, out.hints = unread, hints
+    out.runs = _RunNumbers(singles, whole, m, fixed or {})
     for s in singles:
         _name(s, m, fixed or {}, out, said or {})
     if not out.singles and out.left_out:
@@ -830,6 +832,111 @@ def _option(field):
     return f"--their-{field.replace('_', '-')} " if field in SAID_ONCE else f"--set {field}="
 
 
+# what a column for the run may be called when it counts the runs, and when a 1 in it means yes, the first run
+_COUNTS_RUNS = re.compile(r"(?:(?:number|no|nr|num|n|index|idx|id|of|the) )*(?:run|iteration|iter|pass|launch|loop|round|repetition|repeat|rep|attempt|trial|index)"
+                          r"(?: (?:number|no|nr|num|n|index|idx|id|of|in|per|the|a|process))*")
+_IS_FIRST = re.compile(r"(?:is |was )?(?:cold|first|1st|fresh|new|initial)(?: (?:run|start|launch|pass|iteration|process|or|warm|later|second|2nd|of|the|a))*")
+_FIRST, _LATER = r"cold|first|1st|initial|fresh", r"warm|second|2nd|later|steady"
+# "Run (0 = cold, 1 = warm)", "Run (cold = 0)"
+_IS = r"\s*(?:[=:]|is\b)\s*"
+_NUMBER_IS = re.compile(rf"(?<![\w.])(\d+)\+?{_IS}(?:the\s+)?({_FIRST}|{_LATER})(?=(?:\s+(?:run|start|launch|pass|one|state))*\s*(?:[,;/)\]|.\d]|and\b|$))"
+                        rf"|\b({_FIRST}|{_LATER}){_IS}(\d+)(?![\w.])(?!{_IS})", re.I)
+# a cell for the run that is no plain number and still shows a count from 0: "0 (cold)", "run 0", "1 (warm)"
+_SHOWS_0 = re.compile(rf"\s*(?:run|iteration|pass|launch)?\s*#?(?:0+(?![\w.])(?!.*\b(?:{_LATER}))|1(?![\w.])\W*(?:{_LATER})\b).*", re.I | re.S)
+_COLD_1 = re.compile(rf"\s*1(?![\w.])\W*(?:{_FIRST})\b.*", re.I | re.S)
+_RUNS_FROM_1 = "their run 1 is read as the first run of a process, run 2 and up as later runs of the same process"
+_RUNS_FROM_0 = "their run 0 is read as the first run of a process, run 1 and up as later runs of the same process"
+_RUNS_YES_NO = "in their column for the run a 1 is read as the first run of a process, and a 0 as a later one"
+
+
+class _RunNumbers:
+    """How one sheet counts its runs. 1 is the first run of a process, unless a 0 stands under the same conditions too: then 0 is. The name of the column or
+    a map may say it otherwise. A 0 or a 1 that nothing of this makes clear is no run at all: the row is left out, and the report asks."""
+
+    # what tells two programs in one sheet apart. The lengths do not: they may change from run to run
+    GROUP = ("device", "unit", "model", "repository", "file", "file_sha256", "bits", "runtime", "accelerator", "backend", "version", "threads", "context")
+
+    def __init__(self, singles, records, m, fixed):
+        """records: all rows of the sheet, also those that --where or a missing number leaves out."""
+        self.columns = {f: sorted({s["columns"][f] for s in singles if f in (s.get("columns") or {})}) for f in ("run", *self.GROUP)}
+        if fixed.get("run") is not None:  # --set wins over the column
+            self.columns["run"] = []
+        own = {str(k).lower(): str(v) for k, v in ((m.get("words") or {}).get("run") or {}).items()}
+        spec = (m.get("columns") or {}).get("run")
+        pattern = spec.get("pattern") if isinstance(spec, dict) else None
+        self.numbers, self.with_0, self.cold_1, self.cells_with_0 = set(), set(), set(), set()  # the numbers of the column, and the groups that hold a 0 or a "1 (cold)"
+        for r in records:
+            for c in self.columns["run"]:
+                text = str(r.get(c))
+                text = (re.search(pattern, text) or ["", ""])[1] if pattern else text
+                text = own.get(text.lower(), text).strip()
+                if re.fullmatch(r"\d+", text):
+                    self.numbers.add(int(text))
+                if int(text) == 0 if re.fullmatch(r"\d+", text) else _SHOWS_0.fullmatch(text):
+                    self.numbers.add(0)
+                    self.with_0.add(self.group(r))
+                elif _COLD_1.fullmatch(text):
+                    self.cold_1.add(self.group(r))
+            if 0 in _numbered_runs(self.cell(r)):
+                self.cells_with_0.add(self.group(r))
+        self.named, self.unclear = {}, False
+        names = [re.sub(r"(?<=[a-z])(?=[A-Z])", " ", str(c)) for c in self.columns["run"]]
+        for name in names:
+            says = [(int(m[1] or m[4]), "first" if re.fullmatch(_FIRST, m[2] or m[3], re.I) else "later") for m in _NUMBER_IS.finditer(name)]
+            if {0, 1} & (Counter(int(x) for x in re.findall(r"(?<![\w.])\d+(?![\w.])", name)) - Counter(n for n, _ in says)).keys():
+                self.unclear = True  # "Run (0-based)", "Run (0/1 = cold/warm)"
+            else:
+                self.named.update(says)
+        for number_, word in own.items():
+            if re.fullmatch(r"\d+", number_) and not re.fullmatch(r"\s*\d+\s*", word):
+                try:
+                    self.named[int(number_)] = run_of(word).removesuffix("-ever")
+                except CannotCompare:  # {"0": "average"}: then what is a 1?
+                    self.unclear = True
+        names = [" ".join(re.findall(r"[a-z]+|\d+[a-z]+", name.lower())) for name in names]
+        self.counts, self.yes_or_no = all(map(_COUNTS_RUNS.fullmatch, names)), all(map(_IS_FIRST.fullmatch, names))
+
+    def cell(self, r):
+        return " ".join(str(r.get(c) or "") for f in ("runtime", "accelerator") for c in self.columns[f])
+
+    def group(self, r):
+        texts = " | ".join(str(r.get(c)) for f in self.GROUP for c in self.columns[f])
+        return " ".join(_RUN_WORD.sub(" ", _RUN_NUMBER.sub(" ", texts)).lower().split())
+
+    def read(self, n, r, typed):
+        """"first" or "later", or None when it is not clear. typed: the number comes from an option and not from the sheet."""
+        if typed and not self.numbers:
+            return "first" if n < 2 else "later"
+        if n in self.named or n > 1:
+            return self.named.get(n, "later")
+        other, two = self.named.get(1 - n), self.numbers <= {0, 1}
+        if other:
+            return "later" if other == "first" else "first" if two else None
+        if self.unclear or two and not self.counts and not self.yes_or_no or typed and n == 0 and 0 not in self.numbers:
+            return None
+        if two and not self.counts:
+            return "first" if n == 1 else "later"
+        if self.group(r) in self.with_0:
+            return None if self.group(r) in self.cold_1 else "first" if n == 0 else "later"
+        return "first" if n == 0 or not self.with_0 else None
+
+    def said(self, n, run):
+        """How the report says it."""
+        if n > 1 or (n, run) == (1, "first"):
+            return _RUNS_FROM_0 if n > 1 and self.with_0 else _RUNS_YES_NO if n == 1 and 0 in {*self.numbers, *self.named} else _RUNS_FROM_1
+        return _RUNS_FROM_0 if (run == "first") == (n == 0) else _RUNS_YES_NO
+
+    def cells_from_0(self, r):
+        """Whether the runs named behind the runtime count from 0, or None when it is not clear."""
+        groups = self.cells_with_0 | (self.with_0 if self.read(0, r, False) == "first" else set())
+        return self.group(r) in groups or (None if groups else False)
+
+
+@functools.lru_cache(maxsize=None)
+def _numbered_runs(text):
+    return {int(n) for n in _RUN_NUMBER.findall(text)}
+
+
 def _name(s, m, fixed, out, said):
     """Gives a single row its key and its conditions, or notes why it cannot be compared."""
     try:
@@ -895,10 +1002,11 @@ _VERSION = _cell(r"(?<![a-z0-9.])(?:v?\d+(?:\.(?:\d+|x))+(?:[-._+]?(?:(?:rc|dev|
 _BUILD = _cell(r"(?<![a-z0-9.])(\d{5,6})")
 _WITH_A_DIGIT = re.compile(r"[^\s,;/()\[\]|]*\d[^\s,;/()\[\]|]*")
 _WORD_OR_SIGN = re.compile(r"[^\W\d_]+|[^\w\s.,;:/()\[\]|@-]+")
-# words that change nothing about the release, the threads, the context or the run beside them. One that is missing here costs a row, never a wrong "agree"
+# words that change nothing about the release, the threads, the context or the run beside them. One that is missing here costs a row, never a wrong "agree".
+# "threads" and "context" are missing: with their number they are taken out before, and in "Snapdragon 8 threads" the number went to the chip
 _PLAIN = frozenset(_ACCELERATOR_OF) | frozenset(
-    "adreno and android api app backend bench build cli context ctx delegate directx engine elite es gen genai ios ipados java kotlin launch linux lm macos main mali "
-    "mlx on opengl package pass process python qairt qualcomm release run runs runtime sdk snapdragon start state swift thread threads ubuntu version windows with".split())
+    "adreno and android api app backend bench build cli delegate directx engine elite es gen genai ios ipados java kotlin launch linux lm macos main mali "
+    "mlx on opengl package pass process python qairt qualcomm release run runs runtime sdk snapdragon start state swift ubuntu version windows with".split())
 
 
 def _runs_in(text):
@@ -947,14 +1055,18 @@ def _is_said(field, own, value, option, family):
     return _same_version(own, str(value), family) or _version(own, family) in re.split(r"[\s,;()/+-]+", _version(str(value), family))
 
 
-def _heed_the_runtime_cell(s, fixed, taken):
+def _heed_the_runtime_cell(s, fixed, taken, runs):
     """A sheet may write the release, the threads, the context or the run behind the runtime's name. That only ever leaves a row out: when the cell names
     something else than the row's column or than the option `taken` for it, and, with an option, when anything in the cell is not understood. It never
     fills a field: "before v0.21.0" and "up to 4 threads" name what was not measured."""
     cell = f"{s['runtime']} {s['accelerator'] or ''}".strip()
-    found, may_be, left, words = _in_the_runtime_cell(cell)
+    from_0 = _numbered_runs(cell) and runs.cells_from_0(s.get("source") or {})
+    unclear = from_0 is None and 1 in _numbered_runs(cell)
+    if unclear and "run" in taken and s["run"] is not None and fixed.get("run") is None:
+        raise CannotCompare(f"names run 1 in {cell!r}, and other rows of this sheet have a run 0: write first or later in a column of its own")
+    found, may_be, left, words = _in_the_runtime_cell(_RUN_NUMBER.sub(lambda n: f"run {int(n[1]) + 1}", cell) if from_0 else cell)
     for field, own in found.items():
-        if fixed.get(field) is None and s[field] is not None and not all(_is_said(field, x, s[field], field in taken, s["family"]) for x in own):
+        if fixed.get(field) is None and s[field] is not None and not (field == "run" and unclear) and not all(_is_said(field, x, s[field], field in taken, s["family"]) for x in own):
             named = f"a {' and a '.join(own)} run" if field == "run" else f"{WORDS[field]} {' and '.join(own)}"
             raise CannotCompare(f"names {named} in {cell!r}, and " + (
                 f"that is not {_option(field)}{s[field]}: the option is not taken for such a row. Write the right one in a column of its own" if field in taken else
@@ -1009,7 +1121,12 @@ def _key(s, m, fixed, out, said):
     s["accel"], s["family"] = accel, family
     s["key"] = (device_key(s["device"]), model_key(s["model"]), family, accel)
     if re.fullmatch(r"\s*\d+\s*", str(s["run"])):
-        out.read_as["run"] = "their run 1 is read as the first run of a process, run 2 and up as later runs of the same process"
+        n = int(s["run"])
+        run = out.runs.read(n, s.get("source") or {}, "run" in taken or fixed.get("run") is not None)
+        if run is None:
+            raise CannotCompare(f"has the run {str(s['run'])!r}, and this sheet does not make clear whether that is a first or a later one: {_which('run', str(s['run']), 'first', 'later')}")
+        out.read_as["run"] = out.read_as["run"] if n > 1 and "run" in out.read_as else out.runs.said(n, run)
+        s["run"] = run
     s["run"] = run_of(s["run"]) if s["run"] is not None else None
     s["date"], s["stamp"] = date_of(s["date"], out)
     mark = s.get("mark") or "."
@@ -1028,7 +1145,7 @@ def _key(s, m, fixed, out, said):
         if count is None and value is not None:
             s["odd"] = {**s.get("odd", {}), field: str(s[field])}  # "1K", "a short story", "4 big cores"
         s[field] = int(count) if count is not None else None
-    _heed_the_runtime_cell(s, fixed, taken)
+    _heed_the_runtime_cell(s, fixed, taken, out.runs)
     s["bits"] = s["bits"] if s["bits"] not in (None, "") else bits_in_name(s["file"], s["model"])
     s["path"] = str(s["file"] or "").strip().strip("/")
     s["file"] = os.path.basename(s["path"]) or None

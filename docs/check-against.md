@@ -55,7 +55,9 @@ A 0 or a negative number is no measurement: the report names it and does not use
 column's name (`RSS`, `Peak RSS`).
 
 `Run` says which run of its process a row is: `first` or `second`, `cold` or `warm`. A number is read the same way: 1 is
-the first run of a process, 2 and up are later ones. If your numbers count new processes, use `--set run=first`.
+the first run of a process, 2 and up are later ones. When a 0 stands under the same conditions too (device, model,
+runtime, version and so on), 0 is the first run and 1 a later one. In a column called `Cold run`, 1 means yes, and `Run (0 = cold, 1 = warm)` is read as it says. A 0 or a 1
+that stays unclear is left out, and the report asks for `first` or `later`. If your numbers count new processes, use `--set run=first`.
 
 Give one row per number, for example the median of your runs. When two rows have the same conditions and date, no number is
 taken from them, and the report names both. Of two dates the newer counts. Without a column for the bits, they are read from
