@@ -445,6 +445,9 @@ jobs:
         with:
           python-version: "3.11"
       # the tests of .github/tests.tsv, written by scripts/every_test_runs.py --write
+      - name: rows in turns on a lab's phone (stand-in phone tools; no device, no network)
+        if: ${{ !cancelled() }}
+        run: python android/ddp/test_turns.py
       - name: bench setup, the choice of the Mac program and the clone without raw records (stand-in archives, program and adb; no network)
         if: ${{ !cancelled() }}
         run: python scripts/test_bench_setup.py

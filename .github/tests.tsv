@@ -68,6 +68,7 @@ android-driver-selftest	40	python scripts/pair_selftest.py	two builds in turns o
 android-driver-selftest	2	python scripts/test_phone_host_gate.py	phone host waits and transfers (fake wait command and fake device commands)
 android-driver-selftest	147	BENCH_ANDROID_BIN_DIR="$RUNNER_TEMP/android-bin" python android/ddp/selftest.py	DDP driver selftest (fake gcloud and a fake Device Run server; no device, no network beyond the asset above)
 android-driver-selftest	54	python android/ddp/test_ddp_gpu_memory.py	the GPU memory of a lab phone's run, from the plan to the summary (stand-in phone tools)
+own-computer-selftest	30	python android/ddp/test_turns.py	rows in turns on a lab's phone (stand-in phone tools; no device, no network)
 android-driver-selftest	3	python android/bench/test_own_passes.py	the bench's own two-pass programs over unmodified libraries: what they print and what the readers take from it (no phone)
 android-driver-selftest	3	python android/bench/test_own_passes_runner.py	the same programs in the phone runner: commands, files a phone needs, records and limits (every device function is a stand-in)
 android-driver-selftest	2	python android/ddp/test_two_pass_ddp.py	two passes on a lab phone: what is pushed, the time a job needs, the records (fake gcloud)
