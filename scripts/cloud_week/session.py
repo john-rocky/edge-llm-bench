@@ -87,6 +87,15 @@ def less_of(less):
     return {"less": list(dict.fromkeys(words for _, words in less))} if less else {}
 
 
+def row_counts(ran, planned, silent, skipped):
+    counts = f"{ran} of {planned} rows have a number"
+    if silent or skipped:
+        counts += f", {silent} sent row{'s' if silent != 1 else ''} gave no number"
+    if skipped:
+        counts += f", the plan left out {skipped} row{'s' if skipped != 1 else ''}"
+    return counts
+
+
 def finish(ctx, folder, planned, results, numbers, records, started):
     """Write the file and give the driver's answer. numbers = {row: "" or why it has no number}, records = the records
     of the folder, planned["lost"] = sentences for the files and builds that could not be had. What the limit cut off, a model,
@@ -121,7 +130,8 @@ def finish(ctx, folder, planned, results, numbers, records, started):
                      "limit": money.limit}}
     write(folder, doc)
     minutes = sum(r["minutes_billed"] for r in results)
-    line = (f"{ctx.device}: {state}, {len(ran)} of {len(planned['rows'])} rows have a number, "
+    counts = row_counts(len(ran), len(planned["rows"]), len(silent), len(planned["skips"]))
+    line = (f"{ctx.device}: {state}, {counts}, "
             f"{minutes:.1f} minutes, {doc['money']['billed']:.2f} dollars")
     # with a build of one's own the limit takes a new release first, then the pinned one and the build together: the last line names what fell
     build = release.own_builds(row for part in planned["parts"] for row in part["rows"])

@@ -26,8 +26,7 @@ def text(data, link="", at=""):
     At most five lines. What changed comes first, then where the runtimes stand; one line when nothing changed, no version is new and
     no build of one's own has something to say."""
     if not data["lines"]:
-        lost = [m for m in data["missing"] if not m["never"] and not m["cut"]]
-        return _with_link(" ".join([empty_reason(data), *([lost_line(data, lost)] if lost else []), *filter(None, [cut_line(data)])]), link) + "\n"
+        return _with_link(_joined(empty_reason(data), missing_words(data, data["missing"]), cut_line(data)), link) + "\n"
     found, own = data["changes"], own_lines(data)
     said = {c["line"]["own"] for c in (*found["new"], *found["moved"])} | {own_build(m["version"]) for m in data["missing"]}
     archives = archives_line(data, said)        # the others stand in the line of their build
@@ -838,7 +837,7 @@ def own_lines(data):
     out, labels = [], {line["own"] for line in data["lines"] if line["own"]}
     for label, (items, lost) in sorted(builds.items()):
         worse, better = ([c for c in items if (c["pct"] < 0) is side] for side in (True, False))
-        parts = [lost_line(data, lost)] if lost else []
+        parts = [missing_words(data, lost)] if lost else []
         parts.append(change_line(data, worse, "worse"))
         parts.append(f"{plural(numbers(better), 'number')} got better." if worse and better else change_line(data, better, "better"))
         parts += [moved_line(data, [c for c in moved[label] if (c["pct"] < 0) is side]) for side in (True, False)]
@@ -934,11 +933,41 @@ def absent_line(data):
 
 
 def not_run(data):
-    """What gave no number: a whole device, then the rows, one of them with its reason: a version that stopped where another one
-    has a number comes first, the subject's own before others, else the reason that stands there most often. A build of one's own has
-    its own line (own_lines), and a row that the device can never run is on the page only. What the limit left out is told by name."""
-    missing = [m for m in data["missing"] if not m["never"] and not m["cut"] and not own_build(m["version"])]
-    return " ".join(filter(None, (absent_line(data), lost_line(data, missing) if missing else "", cut_line(data))))
+    """Builds of one's own have their own lines. A limit is named separately."""
+    missing = [m for m in data["missing"] if not own_build(m["version"])]
+    return _joined(absent_line(data), missing_words(data, missing), cut_line(data))
+
+
+def missing_words(data, missing, details=True):
+    """Group the rows sent by device and runtime. Keep a lone row's model and version."""
+    rows = [m for m in missing if not m["cut"]]
+    sent = [m for m in rows if not m["never"] and not m["skipped"]]
+    left = sum(m["never"] for m in rows)
+    skipped = len(rows) - left - len(sent)
+    words = []
+    if sent or left:
+        words.append(f"{plural(len(sent), 'sent row')} gave no number.")
+    if details and sent:
+        groups = collections.defaultdict(list)
+        for m in sent:
+            groups[m["device"], m["runtime"]].append(m)
+        for (ident, runtime), group in sorted(groups.items(), key=lambda pair: -len(pair[1])):
+            example = next((m for m in group if m["version"]), None)
+            why = example["why"] if example else collections.Counter(m["why"] for m in group).most_common(1)[0][0]
+            if why.startswith("runtime=") and why.endswith(" not_available"):
+                why = "the runtime was unavailable"
+            where = _row_words(data, group[0]) if len(sent) == 1 else f"{runtime} on the {device(data, ident)}, {plural(len(group), 'row')}"
+            if example and len(sent) > 1:
+                where = f"{plural(len(group), 'row')} including {_row_words(data, example)}"
+            words.append(f"{where}: {why.rstrip('.')}.")
+    if left:
+        words.append(f"The plan left out {plural(left, 'row')}.")
+    if details and skipped == 1:
+        row = next(m for m in rows if m["skipped"] and not m["never"])
+        words.append(f"Skipped {_row_words(data, row)}: {row['why']}.")
+    elif skipped:
+        words.append(f"{plural(skipped, 'row')} {'was' if skipped == 1 else 'were'} skipped.")
+    return " ".join(words)
 
 
 def cut_line(data, most=4):
@@ -955,15 +984,6 @@ def cut_line(data, most=4):
         rest = f", and {len(names) - most} more" if len(names) > most else ""
         said.append(f"Not measured in the last run{' on the ' + where if where else ''}, {limit}: {', '.join(names[:most])}{rest}.")
     return " ".join(said)
-
-
-def lost_line(data, missing):
-    reasons = collections.defaultdict(list)
-    for m in missing:
-        reasons[bool(m["version"]), bool(m["version"]) and m["family"] == data["subject"], m["why"]].append(m)
-    (_, _, why), rows = max(reasons.items(), key=lambda kv: (*kv[0][:2], len(kv[1])))
-    first = rows[0]
-    return f"No number for {plural(len(missing), 'row')}: {_row_words(data, first)}: {why}" + (f", and {len(missing) - 1} more." if len(missing) > 1 else ".")
 
 
 def _row_words(data, m):

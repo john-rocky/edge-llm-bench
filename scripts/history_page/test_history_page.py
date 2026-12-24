@@ -1044,7 +1044,7 @@ class HistoryPage(unittest.TestCase):
         night("2026-12-23", [("litert-lm", "v0.21.0", 100, 1000)], rows[1:])
         text, changes = self.digest()
         self.assertEqual([row["model"] for row in changes["without_number"]], ["Qwen 3 1.7B", "Qwen 3 4B"], text)
-        self.assertIn("No number for 2 rows: ", text)
+        self.assertIn("2 sent rows gave no number. ", text)
         # with a second Mac in the same folder nobody knows whose the two empty nights were
         night("2026-12-24", [("litert-lm", "v0.21.0", 50, 500)], [], mac="Mac17,1")
         self.assertIn("this-mac", {row["device"] for row in self.digest()[1]["without_number"]})
@@ -2694,7 +2694,7 @@ class HistoryPage(unittest.TestCase):
         row = f"android litert-lm {self.head} backend=gpu file=Qwen3-0.6B_dynamic_wi4b32_afp32.litertlm beside=own-main-0a1b2c3-1234abcd"
         text, changes = self.own_build(None, rows_without_number=[{"row": row, "reason": "the runtime stopped with an error"}])
         self.assertEqual([(m["runtime"], m["own_build"], m["never"]) for m in changes["without_number"]], [("LiteRT-LM", "main-0a1b2c3", False)])
-        self.assertRegex(text, r"^No number for 1 row: LiteRT-LM .*main-0a1b2c3.* with Qwen 3 0\.6B on the Galaxy S26 \(cloud\), GPU: the runtime stopped with an error\.")
+        self.assertRegex(text, r"^1 sent row gave no number. LiteRT-LM .*main-0a1b2c3.* with Qwen 3 0\.6B on the Galaxy S26 \(cloud\), GPU: the runtime stopped with an error\.")
         # nor does it vanish where the release has no number either
         self.results.session("2026-12-30", [("llama.cpp-gpu", "b13500", 80, 800)], run="0002", rows_without_number=[
             {"row": one, "reason": "the phone was lost"} for one in (row.split(" beside=")[0], row)])
@@ -2820,7 +2820,7 @@ class HistoryPage(unittest.TestCase):
         row = "android llama.cpp ggml-org/Qwen3-0.6B-GGUF native-benchmark-1024x256 file=Qwen3-0.6B-Q4_0.gguf engine-build=b13368-snapdragon"
         self.results.session("2026-12-23", [("litert-lm-cpu", "v0.21.0", 35, 800), ("llama.cpp", "b13368-snapdragon", 45, 900, {"protocolFlags": ["engine-timeout"]})],
                              run="0001", rows_without_number=[{"row": row, "reason": "the engine did not end in time"}])
-        self.assertIn("No number for 1 row:", self.digest()[0])
+        self.assertIn("1 sent row gave no number.", self.digest()[0])
 
     def test_falls_between_two_days_are_counted(self):
         """Six numbers of the new version lie lower than the old one's of another day, too few repeats to say more: the text has the
@@ -3035,7 +3035,7 @@ class HistoryPage(unittest.TestCase):
                 {"row": f"android llama.cpp ggml-org/{model}-GGUF native-benchmark-1024x256 backend=gpu", "reason": why} for model, why in (("A-1B", words), ("B-1B", "the phone was lost"))])
             text, changes = self.digest()
             self.assertEqual([m["never"] for m in changes["without_number"]], [True, False])
-            self.assertIn("No number for 1 row: llama.cpp with B-1B on the Galaxy S26 (cloud), GPU: the phone was lost.", text)
+            self.assertIn("1 sent row gave no number. llama.cpp with B-1B on the Galaxy S26 (cloud), GPU: the phone was lost.", text)
             self.assertNotIn(words, text)
             self.assertIn(words[1:], self.page().replace("&#x27;", "'"))
 
@@ -3698,7 +3698,7 @@ class HistoryPage(unittest.TestCase):
                        "device_identifier": "SM-S942U1 (DDP m1q-36)", "started": "2026-12-23T09:00:00Z", "state": "failed", "rows_without_number": [
                            {"row": f"android litert-lm {self.head} backend=gpu file=Qwen3-0.6B_dynamic_wi4b32_afp32.litertlm", "reason": "the phone was lost"}]}, fh)
         text = self.digest()[0]
-        self.assertTrue(text.startswith(f"LiteRT-LM (no new number), 23 December 2026: n{none}. No number for 1 row: "), text)
+        self.assertTrue(text.startswith(f"LiteRT-LM (no new number), 23 December 2026: n{none}. 1 sent row gave no number. "), text)
 
     def test_an_own_build_that_got_slower_beside_a_release_that_did_not(self):
         self.own_build(None)
@@ -5401,7 +5401,7 @@ class HistoryPage(unittest.TestCase):
                              rows_without_number=[{"row": gone, "reason": "the phone was lost"}])
         text = self.digest()[0]
         self.assertIn("Qwen 3 1.7B on the Galaxy S26 (cloud), CPU: decode LiteRT-LM 20.0 and llama.cpp 25.0", text)
-        self.assertIn("No number for 1 row: llama.cpp with Qwen 3 1.7B on the Galaxy S26 (cloud), GPU: the phone was lost.", text)
+        self.assertIn("1 sent row gave no number. llama.cpp with Qwen 3 1.7B on the Galaxy S26 (cloud), GPU: the phone was lost.", text)
         self.assertNotIn("27B", self.page())
 
     def test_two_spellings_of_one_version_are_named_alike_every_time(self):
@@ -5543,11 +5543,20 @@ class HistoryPage(unittest.TestCase):
         self.assertNotIn("not readable", self.page())
         self.assertIn("(3 runs, 1 device)", self.run_command("page")[1])
 
+    def test_the_week_counts_sent_rows_by_phone_and_runtime(self):
+        rows = [{"row": f"android {rt} example/{model}-1B {HEAD} backend=gpu", "reason": f"runtime={rt} not_available"}
+                for rt, model in (("llama.cpp", "A"), ("litert-lm", "B"), ("litert-lm", "C"))]
+        rows.append({"row": f"android llama.cpp example/D-1B {HEAD} backend=gpu", "reason": news.NEVER[0]})
+        self.results.session("2026-12-23", [self.ours], run="0001", rows_without_number=rows)
+        self.assertIn("3 sent rows gave no number. LiteRT-LM on the Galaxy S26 (cloud), 2 rows: the runtime was unavailable. "
+                      "llama.cpp on the Galaxy S26 (cloud), 1 row: the runtime was unavailable. The plan left out 1 row.", self.digest()[0])
+        self.assertIn("3 sent rows gave no number. The plan left out 1 row.", self.page())
+
     def test_rows_without_a_number_are_named_with_the_reason(self):
         missing = [{"row": "android litert-lm litert-community/Other-1B native-benchmark-1024x256 backend=gpu file=x.litertlm", "reason": "the phone was lost"}]
         self.results.session("2026-12-23", [("litert-lm-cpu", "v0.21.0", 20, 100)], run="0001", rows_without_number=missing)
         self.assertIn("The phone was lost.", self.page())
-        self.assertIn("No number for 1 row: LiteRT-LM with Other-1B on the Galaxy S26 (cloud), GPU: the phone was lost.", self.digest()[0])
+        self.assertIn("1 sent row gave no number. LiteRT-LM with Other-1B on the Galaxy S26 (cloud), GPU: the phone was lost.", self.digest()[0])
         self.assertEqual(self.digest()[1]["without_number"][0]["processor"], "GPU")
 
     def test_a_file_without_a_number_is_named_where_another_file_of_the_model_has_one(self):
@@ -5564,7 +5573,7 @@ class HistoryPage(unittest.TestCase):
             self.results.session(f"2026-12-{n:02d}", rows, run=f"{n:04d}", rows_without_number=[{"row": row, "reason": why}])
             text, changes = self.digest()
             self.assertIn(f"Not measured in the last run, {why}: {shown} on the Galaxy S26 (cloud)." if n > len(cases) else
-                          f"No number for 1 row: LiteRT-LM with {shown} on the Galaxy S26 (cloud), CPU{' (a long text)' if task else ''}: {why}.", text)
+                          f"1 sent row gave no number. LiteRT-LM with {shown} on the Galaxy S26 (cloud), CPU{' (a long text)' if task else ''}: {why}.", text)
             self.assertEqual([(m["model"], m["file"]) for m in changes["without_number"]], [(shown, file)])
             self.assertIn(f"<tr><td>{shown}<small>", self.page())
 
@@ -5574,10 +5583,10 @@ class HistoryPage(unittest.TestCase):
         head, lost, over = "android litert-lm litert-community/Qwen3.5-0.8B native-benchmark-1024x256 backend=cpu", "the phone was lost", "over the limit of 30 dollars"
         where, both = "on the Galaxy S26 (cloud)", ("Qwen 3.5 0.8B 8-bit", "Qwen 3.5 0.8B 4-bit")
         for n, (end, whys, *said) in enumerate((
-                ("", (lost, lost), f"No number for 2 rows: LiteRT-LM with {both[0]} {where}, CPU: {lost}, and 1 more."),
-                ("", (lost, over), f"No number for 1 row: LiteRT-LM with {both[0]} {where}, CPU: {lost}.", f"{over}: {both[1]} {where}."),
+                ("", (lost, lost), f"2 sent rows gave no number. LiteRT-LM {where}, 2 rows: {lost}."),
+                ("", (lost, over), f"1 sent row gave no number. LiteRT-LM with {both[0]} {where}, CPU: {lost}.", f"{over}: {both[1]} {where}."),
                 ("", (over, over), f"Not measured in the last run, {over}: {both[0]} {where}, {both[1]} {where}."),
-                (" turns=qwen-own", (lost, lost), f"No number for 2 rows: LiteRT-LM with {both[0]} {where}, CPU: {lost}, and 1 more."),
+                (" turns=qwen-own", (lost, lost), f"2 sent rows gave no number. LiteRT-LM {where}, 2 rows: {lost}."),
                 (" turns=qwen-own", (over, over), f"Not measured in the last run, {over}: Qwen 3.5 0.8B with each runtime's own file {where}.")), 1):
             self.results.session(f"2026-12-{n:02d}", [("llama.cpp", "b13500", 20, 200)], run=f"{n:04d}", rows_without_number=[
                 {"row": f"{head} file=Qwen3.5-0.8B_{file}.litertlm{end}", "reason": why} for file, why in zip(("dynamic_wi8_afp32", "mixed48_h1024"), whys)])
@@ -5724,7 +5733,7 @@ class HistoryPage(unittest.TestCase):
             self.results.session(f"2026-12-{run + 8:02d}", [self.ours], run=f"{run:04d}", rows_without_number=rows)
             text, changes = self.digest()
             self.assertEqual([(m["reason"], m["never"]) for m in changes["without_number"]], [(failure["reason"], False)])
-            self.assertIn("No number for 1 row: llama.cpp", text)
+            self.assertIn("1 sent row gave no number. llama.cpp", text)
 
     def test_a_row_that_the_list_leaves_out_is_not_one_that_is_gone(self):
         """The sitting has its own copy of the list, with a row that was never to be run."""
@@ -5757,7 +5766,7 @@ class HistoryPage(unittest.TestCase):
         name = self.results.session("2026-12-16", [self.ours], run="0002", list={"file": "week.cells"})
         self.note(name, "list.cells", *rows)
         self.assertEqual(self.missing(), [("llama.cpp", "GPU", "Qwen 3 0.6B", listed)])
-        self.assertIn(f"nothing changed (2 comparisons with earlier runs of the same version). No number for 1 row: llama.cpp with Qwen 3 0.6B on the Galaxy S26 (cloud), GPU: {listed}.", self.digest()[0])
+        self.assertIn(f"nothing changed (2 comparisons with earlier runs of the same version). 1 sent row gave no number. llama.cpp with Qwen 3 0.6B on the Galaxy S26 (cloud), GPU: {listed}.", self.digest()[0])
         self.assertIn("No record of it was found, although it was in the list.", self.page())
         aside = os.path.join(self.results.path, "raw", name, "device-jsonl-flagged")
         os.makedirs(aside)
@@ -5800,7 +5809,7 @@ class HistoryPage(unittest.TestCase):
         self.assertEqual(self.lost_versions(), [("LiteRT-LM", "v0.22.0", crash)])
         self.assertIn("LiteRT-LM v0.22.0<small>", self.page())
         self.note(failed, "SKIPPED.txt", *(f"SKIP {rt} org/{n}-1B native-benchmark-1024x256 backend=gpu reason=too-large" for rt in ("litert-lm", "llama.cpp") for n in "AB"))
-        self.assertIn(f"No number for 5 rows: LiteRT-LM v0.22.0 with Qwen 3 0.6B on the Galaxy S26 (cloud), GPU: {crash}, and 4 more.", self.digest()[0])
+        self.assertIn(f"1 sent row gave no number. LiteRT-LM v0.22.0 with Qwen 3 0.6B on the Galaxy S26 (cloud), GPU: {crash}. 4 rows were skipped.", self.digest()[0])
         self.results.session("2026-12-02", [old, *other], run="0002", rows_without_number=[{"row": lines[1], "reason": "every run failed, exit code 139"}])
         self.assertEqual(self.lost_versions(), [("LiteRT-LM", "v0.22.0", "every run failed, exit code 139")])
         self.note(self.results.session("2026-12-03", [old, *other], run="0003", list={"file": "week.cells"}, cells_expected=2), "list.cells", *lines)
@@ -5990,7 +5999,7 @@ class HistoryPage(unittest.TestCase):
     def test_a_lost_row_names_its_task(self):
         name = self.results.session("2026-12-02", [("litert-lm-gpu", "v1.4.0", 100, 1000), self.theirs], run="0001")
         self.note(name, "FAILURES.txt", "FAIL litert-lm-gpu litert-community/Qwen3-0.6B short-chat rc=139")
-        self.assertIn("No number for 1 row: LiteRT-LM with Qwen 3 0.6B on the Galaxy S26 (cloud), GPU (a short question): the runtime stopped with an error (exit code 139).",
+        self.assertIn("1 sent row gave no number. LiteRT-LM with Qwen 3 0.6B on the Galaxy S26 (cloud), GPU (a short question): the runtime stopped with an error (exit code 139).",
                       self.digest()[0])
 
     def test_a_first_run_that_gave_nothing_says_why(self):
@@ -6001,7 +6010,7 @@ class HistoryPage(unittest.TestCase):
                        "device_identifier": "SM-S942U1 (DDP m1q-36)", "started": "2026-12-02T09:00:00Z", "state": "partial", "rows_without_number": []}, fh)
         self.assertEqual(self.digest()[0], "No number yet: this folder has no records.\n")
         self.note(name, "FAILURES.txt", f"FAIL litert-lm-gpu {self.head} rc=139")
-        self.assertEqual(self.digest()[0], "No number yet: every row was skipped or stopped. No number for 1 row: LiteRT-LM with Qwen 3 0.6B on the Galaxy S26 (cloud), GPU: "
+        self.assertEqual(self.digest()[0], "No number yet: every row was skipped or stopped. 1 sent row gave no number. LiteRT-LM with Qwen 3 0.6B on the Galaxy S26 (cloud), GPU: "
                                            "the runtime stopped with an error (exit code 139).\n")
         self.assertIn("No number yet: every row was skipped or stopped. The reasons are below.", self.page())
 

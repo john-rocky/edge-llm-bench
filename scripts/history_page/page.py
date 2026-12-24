@@ -1446,6 +1446,8 @@ def not_measured(data):
     nothing = f"<p>{esc(digest.absent_line(data))}</p>" if data["absent"] else ""
     if not data["missing"]:
         return f'<section id="not-measured"><h2>No number in the last run</h2>{nothing}</section>' if nothing else ""
+    if words := digest.missing_words(data, data["missing"], details=False):
+        nothing += f"<p>{esc(words)}</p>"
     cut = collections.defaultdict(list)     # one line for each thing that the limit left out on a device, not one for each of its rows
     for m in data["missing"]:
         if m["cut"]:

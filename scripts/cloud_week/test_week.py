@@ -1445,7 +1445,7 @@ class WeekTest(unittest.TestCase):
             self.assertEqual(json.loads(here)["run"], run)
             texts.append(self.fake.objects[f"edge-llm-bench/week/page/{run}.txt"].decode())
             self.fake.ahead += 7 * DAY
-        self.assertRegex(texts[1], "no new number.*No number for 3 rows", "a week without a number says so")
+        self.assertRegex(texts[1], "no new number.*3 sent rows gave no number", "a week without a number says so")
         self.assertNotIn("no new number", texts[0])
 
     def test_a_page_that_could_not_be_made(self):
@@ -2728,6 +2728,11 @@ class EarlierRun(unittest.TestCase):
 
 class WhyNotTest(unittest.TestCase):
     """android.why_not on the records of one row alone, without a cloud."""
+
+    def test_the_log_counts_rows_the_plan_left_out_apart(self):
+        self.assertEqual(session.row_counts(14, 19, 0, 5), "14 of 19 rows have a number, 0 sent rows gave no number, the plan left out 5 rows")
+        self.assertEqual(session.row_counts(17, 27, 9, 1), "17 of 27 rows have a number, 9 sent rows gave no number, the plan left out 1 row")
+        self.assertEqual(session.row_counts(2, 2, 0, 0), "2 of 2 rows have a number")
 
     def why(self, *launches, exit_code=None):
         """launches = one tuple each: the reply speed of its passes, None for a pass that did not come. A tuple of one is a launch
