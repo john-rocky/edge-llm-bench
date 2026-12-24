@@ -34,7 +34,7 @@ import re
 METRICS = ("decode_tps", "prefill_tps", "mem_peak_mb", "ttft_ms")
 MEMORY = "mem"      # the start of a metric's name: the memory is that of the whole run, whichever pass counts for the speeds
 # what a run had whose record names no such option
-DEFAULTS = {"batch": "2048", "ubatch": "512", "flash": "auto", "poll": "0", "drafting": "off", "rest": "0", "cache type": "f16", "ynnpack": "default",
+DEFAULTS = {"CPU weight cache": "off", "batch": "2048", "ubatch": "512", "flash": "auto", "poll": "0", "drafting": "off", "rest": "0", "cache type": "f16", "ynnpack": "default",
             "on-chip attention": "off", "qos": "off", "app": "Release"}
 ONLY = {"weight cache": ("mem_peak_mb",), "first token": ("ttft_ms",), "reply": ("decode_tps",)}
 KEPT = ("program", "cores", "picked", "threads", "room")      # parts that stay as they are from one session to the next until the bench changes them (fill_in)
@@ -72,7 +72,7 @@ WAITS = ("system", "system unknown")       # kinds of step_note that end by them
 NO_CHANGE = ("short prompt",)      # kinds of step_note that name no change between the two sides
 UPDATED = re.compile(r"the (phone|Mac|PC)'s system was updated in between|another phone of this kind ran")
 # parts of the harness stamp: the parts of the way that tell the same, and what the others mean
-TOLD = {"state": ("two-pass", "three-pass", "four-pass", "five-pass", "litert-one-engine"), "threads": ("threads-",), "room": ("chat-ctx-",)}
+TOLD = {"CPU weight cache": ("cpu-weight-cache",), "state": ("two-pass", "three-pass", "four-pass", "five-pass", "litert-one-engine"), "threads": ("threads-",), "room": ("chat-ctx-",)}
 STAMPS = (("mlx-default-step", "MLX reads the prompt in steps of its package's own size"), ("mlx-step-", "MLX reads the prompt in steps of a size of our own"),
           ("mlx-chunk-", "MLX reads the prompt in chunks of another size"), ("mlx-text-class", "MLX loads the model with its class for text"),
           ("mlx-sdpa", "MLX runs with another attention kernel"), ("litert-file-sampler", "LiteRT-LM picks the next token the way the model file says"),
@@ -126,6 +126,11 @@ def settings_of(record, picks=False):
         "qos": ("on" if c["engineQos"].get("state") == "high" else "off") if isinstance(c.get("engineQos"), dict) else None,
         "app": (record.get("device") or {}).get("buildConfiguration") if (record.get("device") or {}).get("buildConfiguration") == "Debug" else None,
         "rest": first(*(c.get(k) for k in ("restBeforeSecondPassSeconds", "restBeforeSeconds", "pauseBetweenRunsSeconds")))}
+    system = (record.get("device") or {}).get("systemName") or record.get("platform") or ""
+    cache = c.get("engineCache")
+    if (system.lower().startswith(("windows", "linux")) and record.get("runtime") in ("litert-lm", "litert-lm-cpu")
+            and isinstance(cache, dict) and cache.get("xnnpackWeightCache") in ("loaded", "built")):
+        found["CPU weight cache"] = cache["xnnpackWeightCache"]
     return "; ".join(f"{name}={value}" for name, value in found.items() if value)
 
 
@@ -210,10 +215,10 @@ def way(rows, a):
         built = [r.get("first_ever") == "True" or not r.get("first_ever") and (r.get("timestamp") or "") >= CACHE_DELETED for r in counted]
         built = [b for b, r in zip(built, counted) if r.get("first_ever") != "True"] or built
         out["weight cache"] = "anew" if any(built) else "in place"
-    named = [dict(part.split("=", 1) for part in (r.get("run_settings") or "").split("; ") if "=" in part) for r in counted]
+    ran = [r for r in counted if str(r.get("first_ever")) != "True"] or counted
+    named = [dict(part.split("=", 1) for part in (r.get("run_settings") or "").split("; ") if "=" in part) for r in ran]
     for name in {k for one in named for k in one}:
         out[name] = together(one.get(name) or DEFAULTS.get(name) for one in named)
-    ran = [r for r in counted if str(r.get("first_ever")) != "True"] or counted       # the first launch of all always compiles, and is in no number
     if plat == "android" and (rows[0].get("runtime") or "").startswith("litert-lm-gpu"):
         out["gpu programs"] = together(r.get("gpu_programs") or (re.findall(r"gpu programs=(\w+)", r.get("run_settings") or "") or ["unknown"])[0] for r in ran)
     out["build"] = together(pinned(r.get("engine_artifact"))[0] or r.get("engine_artifact") for r in counted)
@@ -307,6 +312,10 @@ def changes(old, new, metric="decode_tps", but=()):
         a, b = one.get(name, DEFAULTS.get(name)), other.get(name, DEFAULTS.get(name))
         if metric in ONLY.get(name, (metric,)) and not (name in ("state", "rest", "thinking") and metric.startswith(MEMORY)) and (
                 differ(name, a, b) if name != "thinking" else thinks_unlike(a, b, one.get("prompt"), other.get("prompt"))):
+            if name == "CPU weight cache":
+                found[name] = ("LiteRT-LM now loads its CPU weight cache and the launch that wrote it does not count"
+                               if b == "loaded" else "LiteRT-LM no longer loads its CPU weight cache")
+                continue
             found[name] = f"{BEGINS.get(name, name + ': ')}{words(name, b)}; before, {words(name, a)}"
     out = list(found.values())
     if "state" not in found and not metric.startswith(MEMORY) and old.get("regime") != new.get("regime"):

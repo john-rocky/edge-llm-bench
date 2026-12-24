@@ -3538,7 +3538,7 @@ def arm_row(rows, include_cpu_capped=False, later=False, first=False):
         meas = [r for r in meas if not other_pass(r.get("bench_pass"))]
     # one row for the counted passes of a launch, on every platform (bench_common.launch_rows). A pass after the fourth is in none:
     # it only says whether the launch was still getting faster (rising, below)
-    launched = launch_rows(sess, meas)
+    launched = launch_rows([r for r in sess if not _prepared_cpu_weights(r)], meas)
     behind = {id(p) for r in launched for p in (r, *r.get(COUNTED_PASSES, ()))}
     meas = [r for r in meas if id(r) in behind]
     # the pool's runs that ran under a cap and passed shallow_cap: the surfaces mark the
@@ -3980,6 +3980,10 @@ def login_note(a):
     return f"somebody logged into the PC during {which}" if n else ""
 
 
+def _prepared_cpu_weights(row):
+    return row.get("first_ever") == "True" and "CPU weight cache=" in (row.get("run_settings") or "")
+
+
 def cell_row(rows, include_cpu_capped=False):
     """arm_row for the cell of a table, which has a number wherever launches of it exist. Where none of them counts, it is the middle of those
     that only the line of CPU_CAP_MAX_DROP_PCT holds out (a["ceiling_fell"] = the words, ceiling_note), and where there is none of them either, of those
@@ -3989,7 +3993,8 @@ def cell_row(rows, include_cpu_capped=False):
     a = arm_row(rows, include_cpu_capped)
     if _headline(rows[0], a) is not None:
         return a
-    unmarked = [dict(r, first_ever="") for r in rows]
+    # The package makes a separate CPU launch solely to write the weights. Even alone it is no measurement.
+    unmarked = [r if _prepared_cpu_weights(r) else dict(r, first_ever="") for r in rows]
     for these, capped, why in ((rows, True, {"ceiling_fell": True}), (unmarked, include_cpu_capped, {"cache_launches": True}),
                                (unmarked, True, {"cache_launches": True, "ceiling_fell": True})):
         if these is unmarked and would_pool(a) > a["cpu_capped_n"]:

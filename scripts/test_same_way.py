@@ -159,6 +159,46 @@ class Case(unittest.TestCase):
 
 
 class EveryPlace(Case):
+    def test_cpu_cache_breaks_a_series_with_or_without_a_release(self):
+        for system, version in (("Linux", "v0.20.0"), ("Windows", "v0.21.0")):
+            with self.subTest(system=system):
+                self.start()
+                before = {"device.systemName": system, "device.systemVersion": "6.8.0" if system == "Linux" else "10.0.26200.1",
+                          "device.systemBuild": "one", "platform": system.lower(), "conditions.backend": "cpu",
+                          "metrics.harnessStamp": "weekly" if system == "Linux" else "compare-windows"}
+                after = {**before, "conditions.engineCache": {"xnnpackWeightCache": "loaded", "gpuCache": "absent"}}
+                if system == "Linux":
+                    after["metrics.harnessStamp"] += "+cpu-weight-cache"
+                names = self.history("litert-lm-cpu", "native-benchmark-1024x256", before, after,
+                                     versions=("v0.20.0", version), nights=1)
+                rows = self.rows()
+                old, new = self.points()[-2:]
+                doc = same_way.own_past(rows)
+                cell = tuple(rows[0][key] for key in same_way.CELL)
+                for metric in same_way.METRICS:
+                    changes = same_way.changes(old, new, metric)
+                    self.assertEqual(same_way.sentence("2026-12-24", changes),
+                                     "Measured in a new way since 24 December 2026: LiteRT-LM now loads its CPU weight cache "
+                                     "and the launch that wrote it does not count." + AFTER)
+                    allowed, why = same_way.may_compare(doc, cell, names[-2], names[-1], metric)
+                    self.assertFalse(allowed)
+                    self.assertIn("CPU weight cache", why)
+                cell_info = dict(zip(same_way.CELL, cell), status="measured", arm=cell[2], regime="warm",
+                                 device_display=system, model="m", context_tokens="", file=None)
+                history_rows = render_dashboard_html.history_rows([cell_info], os.path.join(self.scratch, "summary", "device-runs.csv"),
+                                                                  [os.path.join(self.results.path, "raw")])
+                self.assertEqual(history_rows[-1]["new_way"], same_way.sentence("2026-12-24", changes))
+                if system == "Windows":
+                    self.assertEqual(watch.measured_beside([dict(p, sitting="s") for p in (old, new)], "v0.20.0", version), [])
+                loaded = [r for r in rows if "CPU weight cache=loaded" in r["run_settings"]]
+                self.assertTrue(loaded)
+                built = [dict(r, first_ever="True", run_settings="CPU weight cache=built", decode_tps="9999",
+                              prefill_tps="9999", mem_resident_peak_mb="9999", ttft_ms="9999", start_to_first_word_ms="9999") for r in loaded]
+                self.assertEqual(same_way.way(loaded, judge.arm_row(loaded)), same_way.way(built + loaded, judge.arm_row(built + loaded)))
+                for key in ("warm", "cold_median", "prefill", "ttft", "mem_peak", "first_word"):
+                    self.assertIsNone(judge.cell_row(built).get(key))
+                    self.assertEqual(judge.cell_row(built + loaded).get(key), judge.cell_row(loaded).get(key))
+
     def test_the_page_and_the_text_of_the_week_say_what_changed_and_call_nothing(self):
         """The text's exit code 10 is what sends a notice: 0 here."""
         for name, (arm, task, before, after, words) in CHANGES.items():
