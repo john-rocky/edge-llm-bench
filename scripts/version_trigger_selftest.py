@@ -1009,13 +1009,13 @@ def phone_weeks(temp, case):
             return twin(line, build) + f" exclude-on={left}:no-time-in-the-week"
         return (line.replace("v0.20.0-pregpu", build) if "engine-build=" in line else f"{line} engine-build={build}") + " beside=v0.21.0"
 
-    def tree(name, seconds, longs=0, on=None):
+    def tree(name, seconds, longs=0, on=None, limit=None):
         root = temp / name
         pins = engine_pins("v0.21.0")
         pins["android_pins"]["litert-lm"] = "v0.20.0"
         pins["litert-lm"].update({tag: build(tag) for tag in ("v0.20.0", "v0.20.0-pregpu")})
         put(root, "android/engine-pins.json", pins)
-        extra = [{"cells": native, "tag": "native"}, {"cells": stress, "tag": "stress"}]
+        extra = [{"cells": native, "tag": "native", **({"timeout_hours": limit} if limit else {})}, {"cells": stress, "tag": "stress"}]
         for n in range(longs):
             extra.append({"cells": f"matrices/long{n}.cells", "tag": f"long{n}"})
             put(root, extra[-1]["cells"], long.format(n) + "\n")
@@ -1095,6 +1095,14 @@ def phone_weeks(temp, case):
             *_, phones = tree(f"late-{spare}", {"pixel8a": 1500, "s26": 2050})
         assert phones["s26"]["runs"].keys() == runs, (spare, phones["s26"])
     case("a run with lines beside has a quarter of an hour to spare in its night")
+    # the S26's list of a model of its own takes 5,400 s with its line beside, 6,210 with the share
+    for hours, runs in ((1.7, {"t"}), (1.8, {"t", "native"})):
+        *_, phones = tree(f"limit-{hours}", {"pixel8a": 1500, "s26": 900}, limit=hours)
+        assert phones["s26"]["runs"].keys() == runs, (hours, phones["s26"])
+        assert ("native: litert-lm-cpu example/other native-benchmark-1024x256 (the run would not end in its list's time limit)"
+                in phones["s26"]["left_out"]) == (hours == 1.7), phones["s26"]
+    assert f"\nLIMIT_SHARE = {version_trigger.LIMIT_SHARE}\n" in (SCRIPTS / "dashboard_job.py").read_text()
+    case("a run with lines beside ends in its list's own time limit, with the share to spare that the job asks for")
     _, _, _, _, _, phones = tree("full", {"pixel8a": 900, "s26": 1750}, longs=5)
     assert (phones["s26"]["nights"], phones["s26"]["left_out"]) == ([7, 7], [
         "native: litert-lm-cpu example/other native-benchmark-1024x256 (the week would take more than 7 nights)",
@@ -1121,6 +1129,35 @@ def phone_weeks(temp, case):
     assert version_trigger.PAGE_TASKS == (first, *tasks)
     case("the rows written down are valid cells, and the order of the tasks is the page's own")
     case("a week that is full takes no line that would need one more night")
+
+
+def three_mornings(temp, root, everywhere, prepare, trigger, case):
+    """The pin cannot move on the first morning, a program is not on record; its lines go onto main; on the third it is there."""
+    out, main, real = temp / "mornings", temp / "mornings-main", (temp / "fake_bump.py").read_text(encoding="utf-8")
+    first, second = out / "litert-lm-v0.21.0", out / "litert-lm-v0.21.0-round2"
+    lacking = put(temp, "lacking_bump.py", "import os, sys\nif '--beside' not in sys.argv and not os.path.exists('programs-on-record'):\n"
+                  "    sys.exit('the Windows program is not on record')\n" + real)
+    git(temp, "clone", "-q", str(root), str(main))
+    again = lambda **more: prepare(output=out, source=everywhere, target=main, bump=lacking, **more)      # noqa: E731
+    assert "prepared:" in again()
+    move = read(first / "REQUEST.json")["move"]
+    assert move["patch"] is None and move["again"] is True and move["reason"].startswith("pin_bump exited 1"), move
+    said = again(expected=0)
+    assert f"already prepared: {first}; the pin's move is not in it yet, the next run tries again: its lines beside the pin are not on main yet" in said, said
+    trigger("approve", first, "--by", "Somebody")
+    trigger("apply", first, "--checkout", main, "--part", "beside")
+    commit(main, "The lines beside")
+    said = again(expected=0)
+    assert f"already prepared: {first}; the pin's move is not in it yet, the next run tries again: pin_bump exited 1" in said and not second.exists(), said
+    put(main, "programs-on-record", "both\n")
+    commit(main, "The programs")
+    assert f"prepared: {second}" in again()
+    request = read(second / "REQUEST.json")
+    assert request["move"]["patch"] == "move.patch" and "again" not in request["move"] and request["beside"]["patch"] is None, request["move"]
+    assert f"already prepared: {second}\n" in again(expected=0)
+    trigger("approve", second, "--by", "Somebody")
+    trigger("apply", second, "--checkout", main, "--part", "move")
+    case("a request without the pin's move stays open: each later run says what it waits for, and brings the move alone once it can be written")
 
 
 def rounds(temp, root, whole, prepare, trigger, case):
@@ -1152,6 +1189,7 @@ def rounds(temp, root, whole, prepare, trigger, case):
     case("Android first: the phones' lines are the ones the whole release brings, byte for byte, and the pin waits for the others")
     assert "already prepared:" in prepare(output=out, source=android, expected=0) and not second.exists()
     case("the same platforms again make no second request")
+    three_mornings(temp, root, everywhere, prepare, trigger, case)
 
     on_main = temp / "round-main"
     git(temp, "clone", "-q", str(root), str(on_main))

@@ -199,6 +199,8 @@ without a person, then ends. It can be started at any time and twice. Its state 
    releases. A runtime gets one new version a week: while one is beside the pin for less than seven days, a newer one waits.
    Of llama.cpp that is its newest named release or, when it has named none for seven days, its newest build that is a day
    old and has its files; several come out a day. `take` names the build that comes next, and that one does not wait.
+   A new LiteRT-LM release brings llama.cpp's newest build along within a day, once: it does not wait, a
+   named release does not wait for it, and the next newest build does.
    A version that was taken out leaves its week to one more, which may land the same day; when that one is taken out too,
    the next waits until the week is over. After a `drop`, `beside_auto` off is what keeps the next one away.
 2. It prepares the request with `scripts/version_trigger.py`, on the page host where `ops/local-paths.json` names one.
@@ -219,17 +221,22 @@ without a person, then ends. It can be started at any time and twice. Its state 
    `ops/dashboard-v1/schedule.json`), and sends the builds they name; a night reads them again and leaves out a whole
    list that names a build the phone does not have. So from 20:25 until a quarter of an hour after the night's last
    phone firing nothing lands. The line says from when on, and which night is the first.
+   A night runs from noon to noon, however many lists ran in it.
 5. It takes the lines out again when the new version gave no record on any phone in its first two nights, or when its
-   build kept a phone's list from running on two nights. `drop` does the same by hand; the words of its `--why` stand in
-   the commit message on main. The lists are then the old bytes again. Builds that the landing entered go too, unless a
-   record names them.
 6. When every phone has its pairs, `NUMBERS.md` in the request compares the two versions per phone and model, by the
    rule of `scripts/changed.py`. The word about the pin is asked with it. A number that is slower on one night only is
    measured on one more night first.
    A phone's week does not always have the time for every line of a new version. The lines of its first table on the page
    come first, then the others in the order of its lists. What had no time stands in `logs/releases/WANTED.tsv`, both rows
    word for word, for seven days from its first night, for runs in a phone's free hours
-   (`release_road.wanted(checkout, phone, day)`).
+   (`release_road.wanted(checkout, phone, day)`). Another program writes its pairs into a file of its own beside it,
+   `WANTED-<name>.tsv` in the same form.
+   A phone without room for what the new lines write runs its lists without them, which says nothing about the version.
+   After three such nights in a row the morning check says so once, with how much room is missing.
+   When the pin's move could not be written yet, because a program of the version is not on record, the road says so and
+   asks for the move alone whenever main has changed, until it is there.
+   The pin moves for every device in one commit. So the word about it is not asked while a computer has no program of the
+   version or has never run it: the line names what is missing, and after seven days a person is told.
 7. The last step is the comparison on the page. Until a build of the page holds it, the line says which link is missing.
 
 A LiteRT-LM release that only some platforms have starts for those at once. When more platforms have it, the same

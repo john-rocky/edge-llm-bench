@@ -115,7 +115,15 @@ WANTED_HEAD = ("phone", "release", "until", "cells", "pinned", "beside", "why")
 WANTED_DAYS = 7, 14             # from a pair's first night; from the landing, for a pair without one
 ROUNDS = 4                      # how often one tick makes the patch again because main moved under it
 NIGHTS = 2                      # a phone's first nights that decide about the lines
+CI_DAYS = 2                     # so long after the push GitHub is asked for its own run of the commit
+PLACES = {"windows": "the Windows PC", "linux": "the Linux computer", "mac": "the Mac"}
+QUIET_DAYS = 15                 # two weekly sessions of a computer: by then a release's lines there have given a run or a failure
+NO_WORD_BEFORE = "GitHub has no answer about the commit before"
+NEVER = "it never began"         # a job for which GitHub found no machine
 FOLLOW_DAYS = 21                # two weekly rounds and some days: after that the numbers are as whole as they get
+NOT_YET_DAYS = 7                # so long something may stand against moving the pin before a person is told
+NO_ROOM_SAID = "no room for it and its weight caches"       # the evening step's words for a build that it did not send (dashboard_job.py)
+NO_ROOM_NIGHTS = 3              # nights in a row without room on a phone for a release's lines, before it is said
 TICK_S = 3 * 3600               # one tick waits this long for a preparation; it goes on there, and the next tick finds it
 HOST_LIMIT_S = 15 * 3600        # one preparation there: a step that hangs takes its time limit in the three trees, and once more in each
 START_LIMIT_S = 3600            # a host that is kept quiet, or a timing run here, is waited for this long
@@ -175,6 +183,12 @@ def now():
 def steady(text):
     """The words without what differs from one try to the next: numbers and commits."""
     return re.sub(r"[0-9a-f]{7,40}|\d+", "#", text)
+
+
+def night_of(started):
+    """The day on which the night of a sitting began: what starts before noon belongs to the evening before."""
+    day = datetime.date.fromisoformat(started[:10])
+    return day if re.match(r"[T ](?:1[2-9]|2)", started[10:]) else day - datetime.timedelta(days=1)
 
 
 def plural(n, word):
@@ -465,7 +479,7 @@ def rows_out(text, runtime, version, platforms=None):
     """TEXT of a cells file without RUNTIME's lines beside=VERSION, and without the note above them once none is left ->
     (text, the lines taken out). Every other byte stays. PLATFORMS: only the lines of these."""
     mark = re.compile(rf"(?<!\S)beside={re.escape(version)}(?!\S)")
-    from version_trigger import beside_note     # here: the copy of this file that runs on the page host has no neighbours
+    from version_trigger import beside_note     # here: a copy of this file can run alone, without its neighbours
     note = beside_note(version)
     kept, gone, notes = [], [], []
     for line in text.splitlines(keepends=True):
@@ -550,6 +564,7 @@ class Release:
         self.runtime, self.version, self.round, self.release = runtime, version, round_, f"{runtime}-{version}"
         self.name = self.release + (f"-round{round_}" if round_ > 1 else "")
         self.missing = []       # the platforms that do not have the release yet (Road.entries)
+        self.unmoved = ""           # why the pin's move is not written yet
         self.new = None         # the platforms this round is for, as the lists call them; None: all of them (Road.entries)
         self.folder = os.path.join(top, STATES_REL, self.name)
         self.request_dir = os.path.join(self.folder, "request")
@@ -585,6 +600,17 @@ class Release:
         if not self.step("prepared") and not os.path.exists(path):      # taken out on a computer that never prepared it
             return dict(platforms={}, beside=dict(patch=None, twins=0, phones={}, device_steps=[]))
         return read(path)
+
+
+def all_releases(top):
+    """Each round of each release that has a folder here."""
+    base = os.path.join(top, STATES_REL)
+    out = []
+    for n in sorted(os.listdir(base)) if os.path.isdir(base) else []:
+        if os.path.isfile(os.path.join(base, n, "STATE.json")):
+            s = read(os.path.join(base, n, "STATE.json"))
+            out.append(Release(top, s["runtime"], s["version"], s.get("round", 1)))
+    return out
 
 
 class Road:
@@ -710,13 +736,14 @@ class Road:
         before = max([self.llama_pin(tip), *(r.version for r in known.values() if r.runtime == LLAMA)], key=key)
         return there if there and key(there) > key(before) else None
 
-    def turn(self, known, runtime):
+    def turn(self, known, runtime, along=False):
         """The first day another version of RUNTIME may go beside the pin by itself, or None when it may today. It counts from the day
         the last one got there, whoever named it: its nights would be over before they began. One that has not got there yet keeps
         its place as long, from the day it was found. One that was taken out leaves its week to one more; when that one is taken out
-        too, the next waits until the week of the first is over: what is wrong with both costs two tries, not one a night."""
+        too, the next waits until the week of the first is over: what is wrong with both costs two tries, not one a night. A build that
+        came along with a release of LiteRT-LM (llama_build) has a week only when ALONG."""
         there, days = {}, []
-        for r in known.values():
+        for r in (r for r in known.values() if along or not r.state.get("along")):
             if r.runtime == runtime and r.step("landed"):
                 there.setdefault(r.version, []).append(r)
             elif r.runtime == runtime and r.step("found") and not r.state.get("closed"):
@@ -738,7 +765,8 @@ class Road:
         """FOUND with the build of llama.cpp the road goes on with. In this order: the one a person named (`take`), at once; while the
         last one has its week, that one; the project's newest named release, when it is newer than the pin and than what was here;
         and when it has named none for a week, its newest build that is a day old. It names one every few weeks, and several builds
-        come out a day."""
+        come out a day. Before all but the first: a release of LiteRT-LM that was found since yesterday brings the newest build along, once,
+        so that the page compares the newest of both. A named release does not wait for that one; the next newest build does."""
         builds, facts = found.pop("llama_builds", {}), found.setdefault("releases", {})
         release, about = found.pop(LLAMA, None), facts.pop(LLAMA, None) or {}
         key = lambda version: self.vt.version_key(LLAMA, version)        # noqa: E731
@@ -746,19 +774,24 @@ class Road:
         before = max([self.llama_pin(tip), *(r.version for r in mine)], key=key)
         last = max((r for r in mine if not r.state.get("closed")), key=lambda r: key(r.version), default=None)
         pick = last and (last.version, builds.get("builds", {}).get(last.version) or last.state.get("facts") or {})
-        wait, wanted = self.turn(known, LLAMA), self.first
+        wait, wanted, newest = self.turn(known, LLAMA), self.first, builds.get("newest")
+        since = str(now().date() - datetime.timedelta(days=1))
+        litert = max((r.version for r in known.values() if r.runtime == "litert-lm" and not r.state.get("closed") and r.step("found")["at"][:10] >= since),
+                     key=lambda version: self.vt.version_key("litert-lm", version), default=None)
+        self.along = {}
         if wanted in builds.get("builds", {}):
             pick = wanted, builds["builds"][wanted]
         else:
             if wanted:
                 self.notes.append(f"{LLAMA} {wanted} cannot be had yet: {builds.get('not_read', {}).get(wanted, 'the finder did not name it')}"[:200])
-            if release and key(release) > key(before):
+            if litert and newest and key(newest) > key(before) and all(r.state.get("along") != litert for r in mine):
+                pick, self.along = (newest, builds["builds"][newest]), {newest: litert}
+            elif release and key(release) > key(before):
                 if wait:
                     self.notes.append(f"{LLAMA} {release} ({about.get('release')}) waits: one new version a week, the next from {wait}")
                 else:
                     pick = release, about
-            elif release and not wait and about.get("published_at", "9")[:10] <= str(now().date() - A_VERSION_EACH):
-                newest = builds.get("newest")
+            elif release and not self.turn(known, LLAMA, along=True) and about.get("published_at", "9")[:10] <= str(now().date() - A_VERSION_EACH):
                 if not newest:
                     found.setdefault("not_read", {})[LLAMA] = builds.get("not_read", {}).get("the newest build", "the finder did not name it")
                 elif key(newest) > key(before):
@@ -808,13 +841,7 @@ class Road:
         return rows, index
 
     def releases(self):
-        base = os.path.join(self.top, STATES_REL)
-        out = []
-        for n in sorted(os.listdir(base)) if os.path.isdir(base) else []:
-            if os.path.isfile(os.path.join(base, n, "STATE.json")):
-                s = read(os.path.join(base, n, "STATE.json"))
-                out.append(Release(self.top, s["runtime"], s["version"], s.get("round", 1)))
-        return out
+        return all_releases(self.top)
 
     # ------------------------------------------------------------ prepare
 
@@ -1255,7 +1282,7 @@ class Road:
             if any(os.path.exists(os.path.join(folder, f"{name}.{end}")) for end in ("landed", "restored")):
                 continue
             facts = self.move_facts(os.path.join(folder, name + ".ready"))
-            patch = facts.get("patch", "")
+            patch = os.path.expanduser(facts.get("patch", ""))
             day = facts.get("monday", "")
             if re.fullmatch(r"\d{4}-\d\d-\d\d", day) and day < time.strftime("%F"):
                 raise Waits(f"held: {name} was to land by {day} and nothing says whether it did: a person puts {name}.landed or "
@@ -1504,13 +1531,16 @@ class Road:
 
     def nights(self, rel, tip):
         """{phone: [(day, campaign or None, records of the release, launches of it that failed)]} since the lines landed, oldest
-        first; campaign None: a night whose list stayed out because the build could not be put on the phone."""
-        phones = {k: [] for k, p in rel.request["beside"]["phones"].items() if p["lines"]}
+        first. The lists of one night are one entry, with the first one's campaign and the morning's day. Campaign None: a night whose
+        list stayed out because the build could not be put on the phone. A record whose reply failed its check is a launch that failed,
+        and no record."""
+        phones = {k: {} for k, p in rel.request["beside"]["phones"].items() if p["lines"]}
         since = rel.step("landed")["at"][:10]
         names = [n.rsplit("/", 1)[1] for n in self.git("ls-tree", "-d", "--name-only", tip, "results/raw/").split("\n")[:-1]]
         records = {}
         for row in self.rows(tip):
-            if of_release(row["engine_version"], rel.version) and f"__beside{rel.version}" in os.path.basename(row["source"]):
+            if of_release(row["engine_version"], rel.version) and f"__beside{rel.version}" in os.path.basename(row["source"]) \
+                    and not (row.get("text_check") or "").startswith("FAIL"):
                 records[row["campaign"]] = records.get(row["campaign"], 0) + 1
         for name in names:
             if name[:10] < since or not name.endswith("-android"):
@@ -1522,7 +1552,9 @@ class Road:
                       if re.search(rf"\bbeside={re.escape(rel.version)}(?!\S)", ln)]
             have = records.get(f"results/raw/{name}", 0)
             if have or failed:
-                phones[session["device_key"]].append((session.get("started", name)[:10], name, have, len(failed)))
+                day = str(night_of(session.get("started") or name) + datetime.timedelta(days=1))
+                _, first, *before = phones[session["device_key"]].get(day, (day, name, 0, 0))
+                phones[session["device_key"]][day] = day, first, before[0] + have, before[1] + len(failed)
         logs = os.path.join(self.top, "logs", "dashboard-job")
         stuck = re.compile(rf"(?:not run tonight, nothing sent for it: side build |side build not on the phone for ).*"
                            rf"engines/{re.escape(rel.version)}(?![0-9.])")
@@ -1534,14 +1566,59 @@ class Road:
                     with open(os.path.join(logs, n), errors="replace") as fh:
                         if any(stuck.search(ln) for ln in fh):
                             out.add((datetime.date.fromisoformat(n[:10]) + datetime.timedelta(days=evening)).isoformat())
-            seen += [(day, None, 0, 0) for day in out]
-            seen.sort(key=lambda night: night[0])
+            phones[key] = sorted([*seen.values(), *((day, None, 0, 0) for day in out)], key=lambda night: night[0])
         return phones
+
+    def not_sent(self, rel, key, started):
+        """-> [{"short": the GB that were missing}] when the evening before a night did not send the release's build for want of room."""
+        path = os.path.join(self.top, "logs", "dashboard-job", f"{night_of(started)}-{key}-evening.log")
+        if not os.path.exists(path):
+            return []
+        with open(path, errors="replace") as fh:
+            said = re.findall(rf"\bbeside {re.escape(rel.version)}(?:-[\w.]+)? \([^)]*\): (?:(?!; beside ).)*?{re.escape(NO_ROOM_SAID)}"
+                              r"(?: \(([\d.]+) GB too little\))?", fh.read())
+        return [{"short": gb} for gb in said]
+
+    def no_room(self, rel, tip):
+        """A phone without room for what a release's lines write runs its lists without them (beside_guard.NO_ROOM). Where none of its
+        lists has the room, the evening step does not send the build, and the night only says that it is not there. Neither says anything
+        about the release, and neither is a night of it. After NO_ROOM_NIGHTS in a row it is said, once for each phone."""
+        import beside_guard
+        since, seen = rel.step("landed")["at"][:10], {}
+        for name in self.git("ls-tree", "-d", "--name-only", tip, "results/raw/").split("\n")[:-1]:
+            if os.path.basename(name)[:10] < since or not name.endswith("-android"):
+                continue
+            session = json.loads(self.show(tip, f"{name}/SESSION.json") or "{}")
+            phone = rel.request["beside"]["phones"].get(session.get("device_key"))
+            if not phone or not phone["lines"] or session.get("phase") != "payload":
+                continue
+            out = [said for said in map(beside_guard.read_line, (self.show(tip, f"{name}/app-path-android/SKIPPED.txt") or "").splitlines())
+                   if said and said["beside"] == rel.version]
+            left = [said for said in out if said["cause"] == beside_guard.NO_ROOM]
+            if not left and any(said["cause"] == beside_guard.NOT_THERE for said in out):
+                left = self.not_sent(rel, session["device_key"], session.get("started") or os.path.basename(name))
+            ran = f"beside={rel.version}" in (self.show(tip, f"{name}/app-path-android/FAILURES.txt") or "") or any(
+                row["campaign"] == name and f"__beside{rel.version}" in os.path.basename(row["source"]) for row in self.rows(tip))
+            if out or ran:
+                night = seen.setdefault(session["device_key"], {}).setdefault(night_of(session.get("started") or os.path.basename(name)), [[], False])
+                night[0] += left
+                night[1] |= ran
+        told = rel.state.get("no_room") or []
+        for key, nights in sorted(seen.items()):
+            last = [nights[day] for day in sorted(nights)[-NO_ROOM_NIGHTS:]]
+            if key in told or len(last) < NO_ROOM_NIGHTS or not all(left and not ran for left, ran in last):
+                continue
+            told = [*told, key]
+            rel.save(no_room=told)
+            short = max((float(said["short"]) for said in last[-1][0] if re.fullmatch(r"\d+(\.\d+)?", said.get("short") or "")), default=None)
+            self.told(rel, tip, f"{rel.version} had no room on the {rel.request['beside']['phones'][key]['display']} on {NO_ROOM_NIGHTS} nights in "
+                      f"a row, so its lines wait there" + (f"; {short:g} GB are missing" if short else "") + "; the pinned lines ran")
 
     def follow(self, rel, tip):
         """-> why the lines must go, or None."""
         nights = self.nights(rel, tip)
         rel.save(nights=nights)
+        self.no_room(rel, tip)
         shown = {k: rel.request["beside"]["phones"][k]["display"] for k in nights}
         for key, seen in nights.items():
             if sum(1 for night in seen if night[1] is None) >= NIGHTS:
@@ -1554,6 +1631,82 @@ class Road:
             self.notes.append(f"{rel.name}: no record in the first {NIGHTS} nights on {', '.join(shown[k] for k in bad)}")
         return None
 
+    def failures(self, rel, tip):
+        """The lines of results/summary/beside-failures.csv about REL since its lines landed, from the admitted sessions of the places
+        that REL has lines for."""
+        import csv
+        text = self.show(tip, "results/summary/beside-failures.csv") or ""
+        mine = {p for p, stats in rel.request["platforms"].items() if stats["twins"]}
+        return [r for r in csv.DictReader(text.splitlines()) if r["beside_version"] == rel.version and r["platform"] in mine
+                and self.of_runtime(rel, r["runtime"]) and r["day"] >= rel.step("landed")["at"][:10] and self.admitted(tip, r["campaign"])]
+
+    def admitted(self, tip, campaign):
+        return json.loads(self.show(tip, f"{campaign}/SESSION.json") or "{}").get("admitted", True)
+
+    @staticmethod
+    def of_runtime(rel, arm):
+        """Is ARM (litert-lm-cpu, executorch-mlx) one of REL's runtime?"""
+        return arm == rel.runtime or arm.startswith(rel.runtime + "-")
+
+    def elsewhere(self, rel, tip):
+        """{platform: {day: (runs of the release that count, rows of it that failed)}} of the computers REL has lines for, since they
+        landed, oldest first. A computer writes several campaigns a day, a Mac one for each model and task: only the day says how the
+        release did there. A session in which the pinned release gave no run that counts, that was cut short, or that was not admitted
+        says nothing about the release, and is not in it."""
+        import beside_failures
+        out = {p: {} for p, stats in rel.request["platforms"].items() if stats["twins"] and p in PLACES}
+        found = {}
+        for row in self.rows(tip, None) if out else []:
+            if row["platform"] in out and self.of_runtime(rel, row["runtime"]) \
+                    and beside_failures.beside_of(row) == rel.version and beside_failures.counts(row):
+                found.setdefault((row["platform"], row["campaign"]), [0, 0])[0] += 1
+        for row in self.failures(rel, tip):
+            if row["platform"] in out:
+                found.setdefault((row["platform"], row["campaign"]), [0, 0])[1] += 1
+        for (platform, campaign), (well, bad) in sorted(found.items(), key=lambda entry: entry[0][1]):
+            day = campaign.rsplit("/", 1)[-1][:10]
+            if day >= rel.step("landed")["at"][:10] and self.admitted(tip, campaign):
+                before = out[platform].get(day, (0, 0))
+                out[platform][day] = before[0] + well, before[1] + bad
+        return out
+
+    def follow_computers(self, rel, tip):
+        """The lines of a computer whose first NIGHTS days had no good run of the release, but failures of it, go out there; the other
+        places keep theirs. What a person laid stays, and a person is told. A computer that says nothing at all is a person's too, once."""
+        landed, failures, found = rel.step("landed"), self.failures(rel, tip), self.elsewhere(rel, tip)
+        since, said = landed["at"][:10], rel.state.get("quiet") or []
+        drop = {p: f"`python3 scripts/release_road.py drop {rel.release} --platform {name}`" for name, p in AUTO_NAMES.items()}
+        quiet = [p for p, days in found.items() if not days and p not in said and self.lines_on(rel, tip, {p})]
+        if quiet and (datetime.date.today() - datetime.date.fromisoformat(since)).days >= QUIET_DAYS:
+            why = (f"{rel.version} has lines on {' and '.join(PLACES[p] for p in quiet)} since {since}, and there is neither a run nor a "
+                   "failure of it there")
+            rel.save(quiet=[*said, *quiet], call=dict(at=time.strftime("%F %T"), why=why, step="see whether its program is there, or "
+                     + " and ".join(drop[p] for p in quiet)))
+        for platform, days in found.items():
+            if not self.lines_on(rel, tip, {platform}):
+                continue
+            if len(days) >= NIGHTS and not any(well for well, _ in days.values()):
+                words = sorted({r["what"] for r in failures if r["platform"] == platform})
+                why = f"{rel.version} gave no good run on {PLACES[platform]} on its first {NIGHTS} days there ({', '.join(words)})"
+                if landed["by"] == FOUND:
+                    raise Waits(f"{why}; a person put the lines there: {drop[platform]} takes them out", person=True)
+                self.drop(rel, why, "the first nights", platform)
+                self.close(rel, why, platform)
+                rel.state = Release(self.top, rel.runtime, rel.version, rel.round).state       # close() wrote it, and why
+                tip = self.dp.rev(self.top, OWN_REF)
+        # one model that fails again and again while others of the release run is a finding about the release: its line stays
+        rows = {}
+        for r in failures:
+            if self.lines_on(rel, tip, {r["platform"]}):
+                rows.setdefault((r["device"], r["runtime"], r["model_id"], os.path.basename(r["model_file"]), r["task"]), {})[r["day"]] = r["what"]
+        said = rel.state.get("findings") or []
+        for key, seen in sorted(rows.items()):
+            if len(seen) >= NIGHTS and " ".join(key) not in said:
+                said = [*said, " ".join(key)]
+                rel.save(findings=said)
+                self.told(rel, tip, f"{rel.version} failed on {len(seen)} days on one row, whose line stays: {' '.join(key)} "
+                          f"({', '.join(sorted(set(seen.values())))})")
+
     # ------------------------------------------------------------ numbers
 
     def rows(self, tip, platform="android"):
@@ -1564,13 +1717,12 @@ class Road:
             self._rows = tip, list(csv.DictReader(text.splitlines(keepends=True)))
         return [r for r in self._rows[1] if platform in (None, r["platform"])]
 
-    def pairs(self, rel, tip):
-        """{(phone, device, arm, model id, file, task, context): [(night, old side, new side)]} from the admitted sessions: the runs of the
-        pinned line and of the line beside it, as the page pools them (render_leaderboard.arm_row). A run that may show another build of
-        llama.cpp than its version (run_flags.parts_words) stands on neither side."""
+    def runs_beside(self, rel, tip):
+        """The runs of the pinned line and of the line beside it from the admitted sessions -> [((phone, device, arm, model id, file, task,
+        context), session, is it the line beside?, row, may it show another build of llama.cpp than its version (run_flags.parts_words)?)]"""
         import run_flags
         from render_dashboard import ctx_key
-        groups, sessions = {}, {}
+        found, sessions = [], {}
         beside = [r for r in self.rows(tip) if of_release(r["engine_version"], rel.version)
                   and f"__beside{rel.version}" in os.path.basename(r["source"])]
         for campaign in {r["campaign"] for r in beside}:
@@ -1582,13 +1734,18 @@ class Road:
             new = "__beside" in os.path.basename(r["source"])
             if new and not of_release(r["engine_version"], rel.version):
                 continue            # a third release in the same session
-            if run_flags.parts_words([run_flags.row_flags(r)]):
-                continue
             key = (session.get("device_key"), r["device"], r["runtime"], r["model_id"], os.path.basename(r["model_file"] or ""), r["task"],
                    ctx_key(r["context_tokens"]))
-            day = groups.setdefault(key, {}).setdefault(r["campaign"], ([], []))
-            day[new].append(r)
-        out = {}
+            found.append((key, r["campaign"], new, r, bool(run_flags.parts_words([run_flags.row_flags(r)]))))
+        return found
+
+    def pairs(self, rel, tip):
+        """{(phone, device, arm, model id, file, task, context): [(night, old side, new side)]}, as the page pools the runs
+        (render_leaderboard.arm_row). A run that may show another build than its version stands on neither side."""
+        groups, out = {}, {}
+        for key, campaign, new, r, other_build in self.runs_beside(rel, tip):
+            if not other_build:
+                groups.setdefault(key, {}).setdefault(campaign, ([], []))[new].append(r)
         for key, by_campaign in groups.items():
             for campaign, (old, new) in sorted(by_campaign.items()):
                 if old and new:
@@ -1614,14 +1771,20 @@ class Road:
     def numbers(self, rel, tip):
         """NUMBERS.md in the request -> dict(whole: has every phone its pairs, have, want, back: what is slower on two nights or more,
         again: {why: how many} of what one night cannot answer). The judgment is changed.py's, the page's own rule."""
-        import changed      # here: the copy of this file that runs on the page host has no neighbours
+        import changed      # here: a copy of this file can run alone, without its neighbours
         request, pairs = rel.request, self.pairs(rel, tip)
         phones = {k: p for k, p in request["beside"]["phones"].items() if p["lines"]}
         aside = {k: [w["pair"] for w in p.get("wanted", [])] for k, p in phones.items()}      # no list has them: not waited for
         have = {k: sum(1 for key in pairs if key[0] == k and list(key[2:6]) not in aside[k]) for k in phones}
         want = sum(p["lines"] for p in phones.values())
         found = dict(whole=all(have[k] >= p["lines"] for k, p in phones.items()), have=sum(have.values()), want=want, back=[], again={})
-        parts = []
+        parts, aside_runs, runs = [], {}, self.runs_beside(rel, tip)
+        beside = {(row, campaign) for row, campaign, new, _, _ in runs if new}      # where nothing newer ran beside a row no pair is missing
+        for row, campaign, _, _, other_build in runs:
+            if other_build and (row, campaign) in beside:
+                key, _, arm, model, file, task, _ = row
+                of = f"{file or model}, {changed.processor('android', arm)}, {task}"
+                aside_runs.setdefault(key, {})[of] = aside_runs.get(key, {}).get(of, 0) + 1
         for key, phone in phones.items():
             groups, table, slower, blind = {"faster": 0, "slower": 0, "no difference seen": 0, "cannot tell": 0}, [], [], []
             for pair, sittings in sorted(((p, s) for p, s in pairs.items() if p[0] == key), key=lambda x: x[0][1:]):
@@ -1663,6 +1826,8 @@ class Road:
                       *([""] if slower else []),
                       *(["Here a loss of 20 % is missed more often than it is seen, because the runs of one version already lie that far apart. "
                          f"\"No difference seen\" says nothing for: {'; '.join(blind)}.", ""] if blind else []),
+                      *(["Not compared, because llama.cpp loaded the CPU library of another build in them or does not say which one: "
+                         + "; ".join(f"{plural(n, 'run')} of {of}" for of, n in sorted(aside_runs[key].items())) + ".", ""] if key in aside_runs else []),
                       "| Model file | On | Task | | Pinned | New | Change | |", "|---|---|---|---|---|---|---|---|", *table, ""]
         lines = [f"# {rel.runtime} {rel.version} against the pinned {request['pinned']}", "",
                  ("Nothing is slower on two nights or more" if not found["back"] else
@@ -1719,6 +1884,169 @@ class Road:
                      f"SUMMARY.md, then ./bench version-trigger approve {folder} --by NAME)"
                      + (f"; before that the {', '.join(by_hand)} step in it, by hand" if by_hand else ""), person=True)
 
+    def ran(self, repo, commit):
+        """GitHub's run of WORKFLOW for a commit that was pushed -> dict(red: [(job, step)]; silent: [(job, why it gave no answer)], the job
+        "" for the whole run; mac: the jobs that run on a Mac; id; attempt: how many times it ran; end: how the whole of it ended). A job
+        that was cancelled or met its time limit says nothing about its steps that had not begun."""
+        out = dict(red=[], silent=[], mac=[], id=0, attempt=0, end=None)
+        try:
+            from release_watch import ask
+            runs = [r for r in ask(f"{repo}/actions/runs?event=push&head_sha={commit}")["workflow_runs"] if r["path"] == WORKFLOW]
+            if not runs:
+                return {**out, "silent": [("", "its run has not begun")]}
+            run = max(runs, key=lambda r: r["id"])
+            out.update(id=run["id"], attempt=run["run_attempt"])
+            if run["status"] != "completed":
+                return {**out, "silent": [("", "its run is not at its end")]}
+            out["end"] = run["conclusion"]
+            for job in ask(f"{repo}/actions/runs/{run['id']}/jobs?per_page=100")["jobs"]:
+                steps = [step["name"] for step in job["steps"] if step["conclusion"] == "failure"]
+                out["red"] += [(job["name"], step) for step in steps]
+                if any(label.startswith("macos") for label in job["labels"]):
+                    out["mac"].append(job["name"])
+                if job["conclusion"] not in ("success", "skipped") and not steps:
+                    # GitHub gives a job up that waited a quarter of an hour for a machine: cancelled, without a step
+                    never = not job["steps"] and run["conclusion"] != "cancelled"
+                    out["silent"].append((job["name"], NEVER if never else job["conclusion"] or "no end"))
+            if not out["red"] and not out["silent"] and out["end"] != "success":        # a run that could not begin has no jobs
+                out["silent"].append(("", f"it ended with {out['end']}"))
+            return out
+        except Exception as e:          # noqa: BLE001      no answer, or one of another shape: the lines and their nights go on
+            return {**out, "red": [], "silent": [("", f"{type(e).__name__}: {str(e)[:200]}")]}
+
+    def replaced(self, repo, commit, tip):
+        """(the first later commit of main whose run was not cancelled, that run), or None: a newer push can take a run's place."""
+        for later in self.git("rev-list", "--reverse", "--first-parent", f"{commit}..{tip}").split()[:20]:
+            found = self.ran(repo, later)
+            if found["id"] and found["end"] != "cancelled":
+                return later, found
+        return None
+
+    def once_more(self, repo, number):
+        """Ask GitHub to run the failed jobs of a run again -> "", or why it did not take that."""
+        if not self.sw["push_bench"]:
+            return "push_bench is off"
+        try:
+            p = subprocess.run(["gh", "run", "rerun", str(number), "--failed", "--repo", repo], stdin=subprocess.DEVNULL,
+                               stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, errors="replace", timeout=60)
+        except (OSError, subprocess.TimeoutExpired) as e:
+            return type(e).__name__
+        return "" if p.returncode == 0 else (p.stdout.strip().splitlines() or [f"exit {p.returncode}"])[-1][:120]
+
+    def github(self, rel, tip):
+        """Why GitHub's own run of the commit that brought the lines takes them out again, or None. It is read at every tick for CI_DAYS,
+        until it says enough. One red step of a single run can be chance, and the other computers' steps were green here before the
+        push. So the lines go out only for a step of a job that runs on a Mac, that is known to be green on the commit before, and that is
+        red again when GitHub runs it once more. For whatever else is red they stay and a person is told, once; without an answer they
+        stay too, and the evening says so. A job that never began is asked for once more as well. When a newer push took the place of
+        the run, the newer one is read; what is red there is of the lines only when nothing but results came in between."""
+        landed, seen = rel.step("landed"), rel.state.get("github") or {}
+        if seen.get("said") == "red":
+            return seen["why"]
+        url = self.dp.git(self.top, "config", "--get", "remote.origin.url")[1].strip()
+        repo = re.search(r"github\.com[:/]([^/]+/[^/]+?)(?:\.git)?/?$", url)
+        since = now() - datetime.datetime.fromisoformat(landed["at"])
+        if not repo or landed["by"] == FOUND or seen.get("said") or since > datetime.timedelta(days=CI_DAYS):
+            return None
+        commit, late = landed["commit"], landed["at"][:10] < f"{now():%F}" or self.evening(rel, tip) is not None
+        found, read_of = self.ran(repo[1], commit), commit
+        if found["end"] == "cancelled":
+            read_of, found = self.replaced(repo[1], commit, tip) or (commit, found)
+        again = seen.get("again") if (seen.get("again") or {}).get("id") == found["id"] else None
+        second = bool(again) and found["attempt"] > again["attempt"]        # what is read now is the answer of the second run
+        own, page = f"GitHub's own run of {read_of[:9]}", f"https://github.com/{repo[1]}/actions/runs/{found['id']}"
+        say = lambda steps: "; ".join(map(": ".join, steps))[:300]      # noqa: E731
+        never = [job for job, why in found["silent"] if why == NEVER]
+        if never and not again and not self.dry:
+            again = dict(id=found["id"], attempt=found["attempt"], steps=[list(step) for step in found["red"]], refused=self.once_more(repo[1], found["id"]))
+            rel.save(github={**seen, "again": again})
+            if not again["refused"]:
+                self.events.append(f"{own}: GitHub had no machine for {', '.join(never)}, and runs the failed jobs once more")
+                return None
+        if not found["red"]:
+            if not found["silent"]:
+                self.events.append(f"{own} is green" + (" the second time" if again else "")
+                                   + (f", the first time it was red: {say(again['steps'])}" if again and again["steps"] else ""))
+                rel.save(github=dict(said="green"))
+            elif never and again and (second or again["refused"]):
+                self.call(rel, commit, f"GitHub had no {'Mac' if set(never) <= set(found['mac']) else 'machine'} for {', '.join(never)}"
+                          + (f", and did not run it again: {again['refused']}" if again["refused"] else ", twice") + f"; the lines stay; {page}")
+            elif late and again and again["steps"]:
+                self.stays(rel, commit, own, {tuple(step): "GitHub has not answered the second time" for step in again["steps"]}, page)
+            elif late and not seen.get("evening"):
+                rel.save(github={**seen, "evening": True})
+                self.told(rel, commit, f"GitHub has not answered about {commit[:9]}, its lines stay: "
+                                       f"{'; '.join(': '.join(filter(None, x)) for x in found['silent'])[:300]}")
+            return None
+        before = self.ran(repo[1], self.dp.rev(self.top, f"{commit}^"))
+        unknown, why = {job for job, _ in before["silent"]}, {}         # {a red step: why it takes nothing out, "" when it may}
+        others = read_of != commit and self.moved(commit, read_of)
+        for step in found["red"]:
+            why[step] = ("red on the commit before too" if step in before["red"] else "not a Mac's job" if step[0] not in found["mac"] else
+                         "other commits came in between" if others else
+                         NO_WORD_BEFORE if {"", step[0]} & unknown else "")
+        ours = [step for step in found["red"] if not why[step]]
+        twice = [step for step in ours if second and list(step) in again["steps"]]
+        if twice:
+            # the commit names the first of the jobs alone, so that its words are the same whatever step it was
+            jobs = self.show(commit, WORKFLOW) or ""
+            first = min((job for job, _ in twice), key=lambda job: jobs.find(f"name: {job}") % (len(jobs) + 1))
+            rel.save(github=dict(said="red", why=f"{own} is red, twice: {say(twice)}", reason=f"GitHub's own run is red: {first}"))
+            return rel.state["github"]["why"]
+        if ours and not again:
+            if self.dry:
+                return None
+            again = dict(id=found["id"], attempt=found["attempt"], steps=[list(step) for step in ours], refused=self.once_more(repo[1], found["id"]))
+            rel.save(github={**seen, "again": again})
+            if not again["refused"]:
+                self.events.append(f"{own} is red, so GitHub runs the failed jobs once more: {say(ours)}")
+                return None
+        if not late and (NO_WORD_BEFORE in why.values() or ours and not second and not again["refused"]):
+            return None                 # an answer may still come; until then nothing is taken out
+        for step in ours:
+            why[step] = ("red the second time only" if second else f"GitHub did not run it again: {again['refused']}" if again["refused"] else
+                         "GitHub has not answered the second time")
+        self.stays(rel, commit, own, why, page)
+        if not ours and NO_WORD_BEFORE not in why.values():
+            rel.state["github"]["said"] = "red, the lines stay"
+            rel.save()
+        return None
+
+    def stays(self, rel, commit, own, why, page):
+        """The lines stay although WHY {(job, step): its reason} is red: a person is told, once."""
+        self.call(rel, commit, f"{own} is red, the lines stay: {'; '.join(f'{job}: {step} ({reason})' for (job, step), reason in why.items())[:400]}; {page}")
+
+    def call(self, rel, commit, words):
+        """WORDS about GitHub's run in the firing's line and, for a person, once in the morning sheet."""
+        seen = rel.state.get("github") or {}
+        if not seen.get("called"):
+            self.told(rel, commit, words)
+            rel.save(github={**seen, "called": True}, call=dict(at=time.strftime("%F %T"), why=words, step=(
+                f"python3 scripts/release_road.py status   or   python3 scripts/release_road.py drop {rel.release}")))
+
+    def told(self, rel, commit, words):
+        """WORDS in the firing's line, and once in the morning sheet."""
+        rel.state["pushes"] = [*rel.state.get("pushes", []), dict(at=time.strftime("%F %T"), commit=commit, words=words)]
+        self.events.append(words)
+
+    def against(self, rel, tip):
+        """What stands against moving the pin once the phones have their numbers -> ([a sentence], has something stood there for
+        NOT_YET_DAYS?). The pin moves for every device in one commit: a computer that has no program of the release, or has never run
+        it, holds the others."""
+        import litert_weekly_pin        # here: a copy of this file can run alone, without its neighbours
+        try:
+            import release_programs
+            given = {platform: found for platform, found in release_programs.programs(self.top, rel.runtime, rel.version).items() if found}
+        except Exception:           # noqa: BLE001      it only names the step that is missing: what is on main says enough
+            given = {}
+        why = [f"it is not out for {', '.join(rel.missing)}"] if rel.missing else []
+        why += litert_weekly_pin.missing_programs(lambda path: self.show(tip, path), rel.runtime, rel.version, given).values()
+        if not why and rel.unmoved:
+            why = [f"its move could not be written: {rel.unmoved}"]
+        since = (rel.state.get("against") or str(datetime.date.today())) if why else None
+        rel.save(against=since)
+        return why, bool(why) and (datetime.date.today() - datetime.date.fromisoformat(since)).days >= NOT_YET_DAYS
+
     def advance(self, rel, tip, rows, index, upstream, newest):
         """The next steps of one release, as far as they go -> (what comes next, in words; is it a person's?)."""
         pinned = rows.get(rel.runtime, {}).get("pinned")
@@ -1759,6 +2087,11 @@ class Road:
             self.drop(rel, why, "the first nights")
             rel.save(closed=f"taken out: {why}")
             return rel.state["closed"], False
+        self.follow_computers(rel, tip)
+        tip = self.dp.rev(self.top, OWN_REF)
+        if rel.state.get("closed") or not (self.lines_on(rel, tip, self.platforms(rel)) if rel.round == 1 else self.own(rel, tip)[0]):
+            rel.save(closed=rel.state.get("closed") or "its lines are no longer on main")
+            return rel.state["closed"], False
         landed = datetime.date.fromisoformat(rel.step("landed")["at"][:10])
         if not rel.on_phones():
             return f"beside the pin since {landed}, on no phone; its numbers are read by a person", False
@@ -1766,12 +2099,16 @@ class Road:
         pairs = f"{n['have']} of {n['want']} pairs"
         slower = (f", {plural(len(n['back']), 'number')} slower on two nights or more" if n["back"] else ", nothing slower on two nights") if n["have"] else ""
         whole = (n["whole"] and not n["again"]) or (datetime.date.today() - landed).days >= FOLLOW_DAYS
-        if whole and rel.missing:
-            return (f"beside the pin since {landed}, {pairs}{slower}; the pin cannot move to it yet, it is not out for {', '.join(rel.missing)}; "
-                    f"{os.path.relpath(rel.request_dir, self.top)}/NUMBERS.md"), False
+        why, late = self.against(rel, tip) if whole else ([], False)
+        if why:
+            return (f"beside the pin since {landed}, {pairs}{slower}; the pin cannot move to it yet, {'; '.join(why)}"
+                    + (f"; this has stood for {NOT_YET_DAYS} days or more" if late else "")
+                    + f"; {os.path.relpath(rel.request_dir, self.top)}/NUMBERS.md"), late
         if whole:
+            import litert_weekly_pin
+            idle = litert_weekly_pin.without_a_run(lambda path: self.show(tip, path), rel.version) if rel.runtime == "litert-lm" else []
             return (f"waits for a person's word about the pin: {pairs}{slower}" + (f", {self.one_more(n)}" if n["again"] else "")
-                    + f"; {os.path.relpath(rel.request_dir, self.top)}/NUMBERS.md"), True
+                    + "".join(f"; {words}" for words in idle) + f"; {os.path.relpath(rel.request_dir, self.top)}/NUMBERS.md"), True
         return (f"beside the pin since {landed}, {pairs} measured" + (
             f", {self.one_more(n)}: one more night before the pin is asked about" if n["again"] else "") + "; the nights go on"), False
 
@@ -1937,12 +2274,17 @@ class Road:
             if newest and self.vt.version_key(runtime, version) < self.vt.version_key(runtime, newest):
                 return                  # an older one than was here already: nothing to compare any more
             wait = self.turn(known, runtime)
-            if wait and not (runtime == LLAMA and version == self.first):
+            if wait and not (runtime == LLAMA and version in (self.first, *self.along)):
                 self.notes.append(f"{runtime} {version} waits: one new version a week, the next from {wait}")
                 return
         taken = any(r.state.get("closed") and not r.state.get("out") for r in mine)
-        if not mine or (had and not taken and (out_on is None or set(out_on) - set(had))):
+        # every platform has it, and its request could not bring the pin's move yet: the next round has the move alone (prepare: looked
+        # at again whenever main has changed)
+        lacks = (last.request.get("move") or {}).get("again") if last and last.step("landed") else False
+        if not mine or (not taken and (lacks or had and (out_on is None or set(out_on) - set(had)))):
             rounds.append(found())
+            if runtime == LLAMA and version in self.along:
+                rounds[-1].save(along=self.along[version])
             if self.named().get(runtime) == version:
                 write(os.path.join(self.top, NAMED_REL), {k: v for k, v in self.named().items() if k != runtime})
         for platform in self.vt.BY_HAND:
@@ -1967,6 +2309,8 @@ class Road:
         self.outs[runtime, version] = word(out_on) if out_on else None
         for rel in mine:
             rel.missing = [platform for platform in row["platforms"] if platform not in out_on] if out_on else []
+            rel.unmoved = next((r.request["move"]["reason"] for r in rounds if r.step("prepared") and r.request["move"].get("again")
+                                and not any(later.step("prepared") for later in rounds if later.round > r.round)), "")
 
     def tick(self):
         """-> (exit code, the words of the ledger line)."""
@@ -2041,17 +2385,51 @@ def news(top, since):
     return out + waits
 
 
-def wanted(top, phone, day):
-    """The pairs that PHONE should measure in a free hour of DAY, the most wanted first: [{column of WANTED_HEAD: value}]. [] without
-    the file; ValueError when it has another form."""
-    path = os.path.join(top, WANTED_REL)
-    if not os.path.exists(path):
-        return []
-    with open(path, encoding="utf-8") as fh:
-        rows = [line.rstrip("\n").split("\t") for line in fh]
-    if not rows or tuple(rows[0]) != WANTED_HEAD or any(len(row) != len(WANTED_HEAD) for row in rows):
-        raise ValueError(f"{WANTED_REL} has not the columns {', '.join(WANTED_HEAD)}")
-    return [row for row in (dict(zip(WANTED_HEAD, row)) for row in rows[1:]) if row["phone"] == phone and row["until"] >= str(day)]
+def waiting_files(top):
+    """For the morning check: the releases that run on some phones while others have no file of theirs yet -> [{"tag", "file": the build that
+    is missing, "phones": their names in the schedule, "since": the day the others' lines came onto main, "waits_since": the first such day
+    of the releases in a row that had no file for these phones}], [] when none waits. A newer release closes the one before it, a week
+    later at the earliest, so "since" alone never says that a phone has waited for longer. The road looks for such a file at every start,
+    so nobody has to do anything. It reads the files under logs/releases alone."""
+    found, out = all_releases(top), {}
+    landed = sorted((rel for rel in found if rel.round == 1 and rel.step("landed")), key=lambda rel: rel.step("landed")["at"], reverse=True)
+    for n, rel in enumerate(landed):
+        day = rel.step("landed")["at"][:10]
+        for phone, build in {} if rel.state.get("closed") else Road.without_file(rel.release, found).items():
+            first = day
+            for older in landed[n + 1:]:
+                if older.runtime == rel.runtime:
+                    if phone not in Road.without_file(older.release, found):
+                        break
+                    first = older.step("landed")["at"][:10]
+            out.setdefault((rel.version, build, day, first), []).append(phone)
+    return [dict(tag=tag, file=build, phones=sorted(phones), since=day, waits_since=first) for (tag, build, day, first), phones in sorted(out.items())]
+
+
+def wanted(top, phone, day, bad=None):
+    """The pairs that PHONE should measure in a free hour of DAY, the most wanted first: [{column of WANTED_HEAD: value}]. From WANTED.tsv,
+    then from each WANTED-<writer>.tsv beside it: one program writes one file, whole, and this script none but its own. A line that
+    begins with # says nothing. What cannot be read is left out alone, with a sentence in the list BAD, or in the log without one."""
+    out, wrong, folder = [], [], os.path.join(top, STATES_REL)
+    names = [n for n in os.listdir(folder) if re.fullmatch(r"WANTED(-[A-Za-z0-9_.-]+)?\.tsv", n)] if os.path.isdir(folder) else []
+    for name in sorted(names, key=lambda n: (n != os.path.basename(WANTED_REL), n)):
+        with open(os.path.join(folder, name), encoding="utf-8", errors="replace") as fh:
+            rows = [(n, line.rstrip("\r\n").split("\t")) for n, line in enumerate(fh, 1) if line.strip() and not line.startswith("#")]
+        if not rows or tuple(rows[0][1]) != WANTED_HEAD:
+            wrong.append(f"{name} has not the columns {', '.join(WANTED_HEAD)}")
+            continue
+        for n, row in rows[1:]:
+            if len(row) != len(WANTED_HEAD) or not re.fullmatch(r"\d{4}-\d\d-\d\d", row[2]):
+                wrong.append(f"{name}, line {n}: " + (f"{len(row)} columns, not {len(WANTED_HEAD)}" if len(row) != len(WANTED_HEAD) else
+                                                      f"until is {row[2][:40]!r}, not a day (YYYY-MM-DD)"))
+            elif row[0] == phone and row[2] >= str(day):
+                out.append(dict(zip(WANTED_HEAD, row)))
+    if bad is None:
+        for words in wrong:
+            log(words)
+    else:
+        bad += wrong
+    return out
 
 
 def find(top, name, road=None):

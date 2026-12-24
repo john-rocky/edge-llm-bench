@@ -67,6 +67,8 @@ WEEK_NIGHTS = 7
 # A run with lines beside still ends in its night when it starts this much late: without it a phone that is taken for
 # some minutes at the firing's time would lose the pinned lines of the run too.
 LATE_START_S = 900
+# and inside its list's own time limit (timeout_hours), with the share more that the job asks for (dashboard_job.LIMIT_SHARE)
+LIMIT_SHARE = 1.15
 WORK_NAME, REQUEST_NAME, OWNED = "version-trigger-", ".request-", "run.lock"      # a run's folders, and the mark in the first
 FORCED_TASK = "native-benchmark-1024x256"
 STRESS = "stress"    # the tag of a phone's stress list in schedule.json: a list of settings of its own, not of the table's
@@ -589,7 +591,7 @@ def takes_beside(schedule, key, runtime, model, opts):
 def fit_phones(root, twins, logs, given=None, named=None):
     """Which phone runs which line beside, by the time its week has: first the lines of the phone's first table on the page
     (PAGE_TASKS), then the others in the order of its lists. A run takes one more of them while it still ends in one night
-    (LATE_START_S to spare) and the phone's week in WEEK_NIGHTS (or in the nights it takes without them). What has no time stands
+    (LATE_START_S to spare) and in its list's time limit, and the phone's week in WEEK_NIGHTS (or in the nights it takes without them). What has no time stands
     in the phone's "wanted", in the same order. Each phone has its own nights, so none takes another's; PHONES is the order they are looked at and named.
     twins: {file: {line number: (the line beside, its identity, the pinned line)}}; the lengths are read from the job logs in LOGS, or
     are GIVEN. NAMED: the only phones that get such lines. -> {phone: what the request says of it}, {(identity, build): [the phones
@@ -606,6 +608,8 @@ def fit_phones(root, twins, logs, given=None, named=None):
         before = [week.need(run) for run in week.runs]
         needs, most, runs, out, wanted = list(before), max(week.nights(before), WEEK_NIGHTS), {}, [], []
         cells, rows, lines = set(), [[] for _ in week.runs], []
+        limits = {e["cells"]: 3600 * e["timeout_hours"] for e in schedule["devices"][key].get("extra_cells") or [] if "timeout_hours" in e}
+        anchor = hold_eta.Sitting([week.anchor], week.lengths).start_length(week.anchor)
         for n, run in enumerate(week.runs):
             for number, (line, cell, pinned) in sorted(twins.get(run.cells, {}).items()):
                 parsed = parse_line(line)
@@ -622,13 +626,15 @@ def fit_phones(root, twins, logs, given=None, named=None):
             more = [*rows[n], hold_eta.launch_row(platform, runtime, model, task, opts)]
             need = week.need(run, more)
             fits = hold_eta.night_holds([need + LATE_START_S], week.room) == 1
-            if fits and week.nights([*needs[:n], need, *needs[n + 1:]]) <= most:
+            cut = LIMIT_SHARE * (need - anchor) > limits.get(run.cells, float("inf"))
+            if fits and not cut and week.nights([*needs[:n], need, *needs[n + 1:]]) <= most:
                 rows[n], needs[n] = more, need
                 cells.add(cell)
                 kept[cell, opts["engine-build"]].append(key)
             else:
                 left[cell, opts["engine-build"]].append(key)
-                why = "the run would not end in one night" if not fits else f"the week would take more than {most} nights"
+                why = ("the run would not end in one night" if not fits else "the run would not end in its list's time limit" if cut
+                       else f"the week would take more than {most} nights")
                 out.append(f"{run.tag}: {arm_of(platform, runtime, opts)} {model} {task} ({why})")
                 wanted.append(dict(cells=run.cells, pinned=pinned, beside=line, why=why,
                                    pair=[arm_of(platform, runtime, opts), model, opts.get("file", "").rsplit("/", 1)[-1], task]))
@@ -1467,6 +1473,7 @@ def prepare_move(args, scratch, folder, request, beside_commit):
     (folder / "pin-bump.log").write_text(output, encoding="utf-8")
     if rc:
         move["reason"] = f"pin_bump exited {rc}: " + (output.strip().splitlines() or ["nothing said"])[-1]
+        move["again"] = True            # it may be written once a program is on record: the next runs try (round_folder)
     elif args.no_download:
         move["reason"] = "dry run: archives not downloaded"
     else:
@@ -1705,9 +1712,9 @@ def summary(folder, request, destination):
     (folder / "SUMMARY.md").write_text("\n".join(lines) + "\n", encoding="utf-8")
 
 
-def prepare_request(args, root, base, runtime, row, index, upstream, folder, destination, directory, out_on=None):
+def prepare_request(args, root, base, runtime, row, index, upstream, folder, destination, directory, out_on=None, alone=False):
     """Write the request into FOLDER -> None; or, when there is nothing to ask a person for (no line to run beside the pin and
-    no pin to move), why. A build that could not be had raises: no request then, and the next run tries again."""
+    no pin to move), why. ALONE: the request before this one lacks the pin's move, and this one is to bring nothing else. A build that could not be had raises: no request then, and the next run tries again."""
     scratch = (directory / "checkout").resolve()
     git(root, "clone", "-q", "--shared", "--no-checkout", str(root), str(scratch))
     git(scratch, "checkout", "-q", "--detach", base)
@@ -1730,6 +1737,8 @@ def prepare_request(args, root, base, runtime, row, index, upstream, folder, des
                   device_steps=device_steps(version, devices, twinned, phones, runtime,
                                             bool(mac_program.registered(version, scratch))))
     beside_commit = base
+    if alone and files:
+        return "its lines beside the pin are not on main yet, and the move is written on top of them"
     if not files:
         if request.get("record_rc"):
             said = (folder / "pin-record.log").read_text(encoding="utf-8").strip().splitlines()
@@ -1751,9 +1760,10 @@ def prepare_request(args, root, base, runtime, row, index, upstream, folder, des
         if not files:
             raise
         # the pin moves later, on a word of its own: no trouble with it holds back the lines that run beside it
-        request["move"], move_commit = NO_MOVE | dict(reason="it could not be made: " + " ".join(str(error).split())), None
+        request["move"], move_commit = NO_MOVE | dict(reason="it could not be made: " + " ".join(str(error).split()), again=True), None
     if not files and not move_commit:
-        return nothing_to_run(runtime, platforms)
+        lacks = request["move"]["reason"] if request["move"].get("again") else ""
+        return lacks if alone else (f"the pin's move cannot be written yet ({lacks}), and " if lacks else "") + nothing_to_run(runtime, platforms)
     if args.no_checks:
         request["checks"] = dict(base="skipped", beside="skipped", move="skipped")
     else:
@@ -1814,18 +1824,20 @@ def stopped(number, _frame):
 
 
 def round_folder(out, runtime, version, out_on):
-    """(the folder for this round's request, is it there already). The first round of a release has the folder
+    """(the folder for this round's request, is it there already, the request that lacks its move). The first round of a release has the folder
     <runtime>-<version>. When that one was made before every platform had the release and more of them have it now, the next
-    round has <runtime>-<version>-round2: made from what main holds by then, so no line comes twice."""
-    n = 1
+    round has <runtime>-<version>-round2: made from what main holds by then, so no line comes twice. A request in which the pin's
+    move could not be written yet is followed by one that brings the move alone, as soon as it can be."""
+    n, lacks = 1, None
     while True:
         folder = out / f"{runtime}-{version}{f'-round{n}' if n > 1 else ''}"
         if not folder.exists() or not any(folder.iterdir()):
-            return folder, False
-        had = read_optional(folder / "REQUEST.json").get("out_on")
-        if not had or (out_on and set(out_on) <= set(had)):
-            return folder, True
-        n += 1
+            return folder, False, lacks
+        request = read_optional(folder / "REQUEST.json")
+        had, again = request.get("out_on"), (request.get("move") or {}).get("again")
+        if not again and (not had or (out_on and set(out_on) <= set(had))):
+            return folder, True, None
+        n, lacks = n + 1, folder if again else None
 
 
 def run_requests(args, root, base, work, rows, index, upstream):
@@ -1838,7 +1850,7 @@ def run_requests(args, root, base, work, rows, index, upstream):
     out = outside(root, args.out)
     written = idle = failed = 0
     for runtime, row, out_on in candidates:
-        destination, there = round_folder(out, runtime, row["new_version"], out_on)
+        destination, there, lacks = round_folder(out, runtime, row["new_version"], out_on)
         destination = outside(root, destination)
         if there:
             print(f"already prepared: {destination}")
@@ -1852,10 +1864,12 @@ def run_requests(args, root, base, work, rows, index, upstream):
                 folder = Path(staging).resolve()
                 held.write(str(folder))
                 held.flush()
-                nothing = prepare_request(args, root, base, runtime, row, index, upstream, folder, destination, directory, out_on)
+                nothing = prepare_request(args, root, base, runtime, row, index, upstream, folder, destination, directory, out_on, alone=bool(lacks))
                 if not nothing:
                     folder.rename(destination)
-            if nothing:
+            if nothing and lacks:
+                print(f"already prepared: {lacks}; the pin's move is not in it yet, the next run tries again: {nothing}")
+            elif nothing:
                 print(f"nothing to run: {runtime} {row['new_version']}: no request: {nothing}")
                 idle += 1
             else:
