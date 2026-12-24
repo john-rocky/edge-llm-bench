@@ -655,6 +655,7 @@ def plan_job(cells_files: list, campaign: str, pins: dict, model_specs: dict,
             if row.adapter:
                 adapter = settings("adapter", ADAPTERS[row.adapter]["preference"])
                 launch["gpuPreference"] = adapter.record["GpuPreference"]
+                choices[row.index] = adapter
             if row.row_id in turns:
                 launch["turn"] = turns[row.row_id]
             launches[row.index].append(launch)
@@ -1272,6 +1273,8 @@ def write_native_records(row: WinRow, campaign_dir: pathlib.Path, log_rel: str, 
         peaks = [p for p in (launch["meta"].get("peakWorkingSetBytes") for launch in launches) if isinstance(p, int)]
         if peaks and max(peaks) > 0:
             metrics["memoryPeakResidentMB"] = max(peaks) / 2**20
+        if row.package and "engineSettings" in fields:
+            fields["engineSettings"].update(common.get("settings", {}).get("engineSettings", {}))
         run_name = f"{row.row_id}_run{run_idx}" if row.two_launch else launches[0]["name"]
         cond = {
             **common.get("settings", {}),
@@ -1433,6 +1436,8 @@ def write_records(plan: Plan, campaign_dir: pathlib.Path, invocation: str, *,
                 read = windows_package.read(row, console, path.name, plan.passes, plan.package, _adapter_substr(row))
                 samples, checks, texts, off = _package_text_fields(row, read, ctx["budget"], plan.passes)
                 version, artifact = read["engine"]
+                if choice and "engineSettings" in checks:
+                    checks["engineSettings"].update(choice.record)
             else:
                 samples, checks, texts, off = _launch_fields(row, console, ctx, passes=plan.passes)
             exit_code, timed_out = meta.get("exitCode"), bool(meta.get("timedOut"))

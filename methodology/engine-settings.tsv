@@ -23,10 +23,10 @@ litert-lm	android,windows	cpu,gpu,npu	advanced main	--num_iterations	pass count	
 litert-lm	android,windows	cpu,gpu,npu	advanced main	--enable_ynnpack	explicit CPU choice	model	compare CPU libraries	conditions.engineSettings.--enable_ynnpack	scripts/engine_settings.py:_phone
 litert-lm	android,windows	cpu,gpu,npu	advanced main	--use_session	false	false		conditions.engineSettings.--use_session	scripts/engine_settings.py:_phone
 litert-lm	android,windows	cpu,gpu,npu	advanced main	--enable_thinking	model choice	template	same question	conditions.engineSettings.--enable_thinking	scripts/engine_settings.py:_phone
-litert-lm	android,windows	cpu,gpu,npu	advanced main	--speculative_decoding	off or on in a drafter pair	off	compare drafting	conditions.engineSettings.--speculative_decoding	scripts/engine_settings.py:_phone
+litert-lm	android,windows	cpu,gpu,npu	advanced main	--speculative_decoding	off or on in a drafter pair	off	compare drafting	conditions.engineSettings.--speculative_decoding	scripts/engine_settings.py:_phone,scripts/engine_settings.py:_guessing
 litert-lm	android	cpu,gpu,npu	advanced main	--sampler_top_k	1 when greedy	model	same sampler in a pair	conditions.engineSettings.--sampler_top_k	scripts/engine_settings.py:_phone
 litert-lm	android	cpu,gpu,npu	advanced main	--sleep_between_iterations	rest in seconds	0	cool before the next pass	conditions.engineSettings.--sleep_between_iterations	scripts/engine_settings.py:_phone
-litert-lm	android	cpu,gpu,npu	advanced main	--use_hw_cache_update_for_npu	true for synthetic, false for text	unverified	no reason found	conditions.engineSettings.--use_hw_cache_update_for_npu	scripts/engine_settings.py:_phone
+litert-lm	android	cpu,gpu,npu	advanced main	--use_hw_cache_update_for_npu	true for synthetic, false for text	true on synthetic build, text unverified	no reason found	conditions.engineSettings.--use_hw_cache_update_for_npu	scripts/engine_settings.py:_phone
 litert-lm	windows	cpu	advanced main	--num_cpu_threads	row count	0	compare thread counts	conditions.engineSettings.--num_cpu_threads	scripts/engine_settings.py:_windows
 litert-lm	windows	gpu	advanced main	--preferred_device_substr	selected adapter substring	empty	select the processor	conditions.engineSettings.--preferred_device_substr	scripts/engine_settings.py:_windows
 litert-lm	windows	gpu	adapter	GpuPreference	adapter preference	unset	select the processor	conditions.engineSettings.GpuPreference	scripts/engine_settings.py:adapter
@@ -88,15 +88,15 @@ llama.cpp	android,linux,windows,mac	cpu,gpu,npu	request	top_k	1 for phone greedy
 llama.cpp	android,linux,windows,mac	cpu,gpu,npu	request	repeat_penalty	1.0 for phone greedy pair	1 or model	same sampler	conditions.engineSettings.repeat_penalty	scripts/engine_settings.py:request
 llama.cpp	linux,windows	cpu,gpu	synthetic request	n_predict	256	-1	fixed budget	conditions.engineSettings.n_predict	scripts/engine_settings.py:request
 llama.cpp	linux,windows	cpu,gpu	synthetic request	ignore_eos	true	false	complete the forced count	conditions.engineSettings.ignore_eos	scripts/engine_settings.py:request
-mlx-lm	mac	gpu	package	max_tokens	task or question limit	256	cap the reply	conditions.engineSettings.max_tokens	scripts/engine_settings.py:mlx
+mlx-lm	mac	gpu	package	max_tokens	task or question limit	256	cap the reply	conditions.engineSettings.max_tokens	scripts/engine_settings.py:mlx,scripts/engine_settings.py:quality
 mlx-lm	mac	gpu	package	prefill_step_size	2048	2048		conditions.engineSettings.prefill_step_size	scripts/engine_settings.py:mlx
 mlx-lm	mac	gpu	package	_eos_token_ids	empty set	tokenizer stop ids	complete the forced count	conditions.engineSettings._eos_token_ids	scripts/engine_settings.py:mlx
 mlx-lm	mac	gpu	package	HF_HUB_OFFLINE	1	unset	local assets	conditions.engineSettings.HF_HUB_OFFLINE	scripts/engine_settings.py:mlx
 mlx-lm	mac	gpu	package	TRANSFORMERS_OFFLINE	1	unset	local assets	conditions.engineSettings.TRANSFORMERS_OFFLINE	scripts/engine_settings.py:mlx
 mlx-lm	mac	gpu	package	trust_remote_code	answer check option	false	load supported custom models	conditions.engineSettings.trust_remote_code	scripts/engine_settings.py:mlx
-mlx-lm	mac	gpu	package	enable_thinking	false for answers	template	same question	conditions.engineSettings.enable_thinking	scripts/engine_settings.py:mlx
-mlx-lm	mac	gpu	package	add_generation_prompt	true	tokenizer policy	start an assistant reply	conditions.engineSettings.add_generation_prompt	scripts/engine_settings.py:mlx
-mlx-lm	mac	gpu	package	tokenize	false	true	encode once	conditions.engineSettings.tokenize	scripts/engine_settings.py:mlx_template
+mlx-lm	mac	gpu	package	enable_thinking	false for answers or requested GSM8K mode	template	same question	conditions.engineSettings.enable_thinking	scripts/engine_settings.py:mlx,scripts/engine_settings.py:quality
+mlx-lm	mac	gpu	package	add_generation_prompt	true	tokenizer policy	start an assistant reply	conditions.engineSettings.add_generation_prompt	scripts/engine_settings.py:mlx,scripts/engine_settings.py:quality
+mlx-lm	mac	gpu	package	tokenize	false	true	encode once	conditions.engineSettings.tokenize	scripts/engine_settings.py:mlx_template,scripts/engine_settings.py:quality
 mlx-lm	mac	gpu	package	add_special_tokens	false	tokenizer policy	keep template markers once	conditions.engineSettings.add_special_tokens	scripts/engine_settings.py:mlx_template
 onnxruntime-genai	mac	cpu,webgpu	package	max_length	context budget	file search limit	same context	conditions.engineSettings.max_length	scripts/engine_settings.py:ort
 onnxruntime-genai	mac	cpu,webgpu	package	do_sample	false	file search policy	greedy reply	conditions.engineSettings.do_sample	scripts/engine_settings.py:ort
@@ -136,11 +136,11 @@ executorch	android	cpu,gpu,npu	affinity	taskset	phone mask where set	unset	keep 
 litert-lm	mac,ios	cpu,gpu	Swift	backend	CPU or GPU	CPU	select the processor	runtime	ios/BenchmarkApp/Sources/Runtimes/MediaPipeRuntime.swift:engineBackend,ios/BenchmarkApp/Sources/Runtimes/MediaPipeRuntime.swift:loadModel,ios/BenchmarkApp/Sources/Runtimes/MediaPipeRuntime.swift:nativeBenchmark,ios/BenchmarkApp/Sources/Runtimes/MediaPipeRuntime.swift:loadNativeBenchmark,scripts/bench_matrix_mac.sh:ys_args,scripts/bench_matrix_iphone.sh:cmd_run
 litert-lm	mac,ios	cpu,gpu	Swift	cacheDir	temporary or staged directory	model directory	no reason found	not recorded yet	ios/BenchmarkApp/Sources/Runtimes/MediaPipeRuntime.swift:cacheDirectory,ios/BenchmarkApp/Sources/Runtimes/MediaPipeRuntime.swift:loadModel,ios/BenchmarkApp/Sources/Runtimes/MediaPipeRuntime.swift:nativeBenchmark,ios/BenchmarkApp/Sources/Runtimes/MediaPipeRuntime.swift:loadNativeBenchmark
 litert-lm	mac,ios	cpu,gpu	Swift	maxNumTokens	row context	model	same context	metrics.contextTokensConfigured	ios/BenchmarkApp/Sources/Runtimes/MediaPipeRuntime.swift:loadModel,ios/BenchmarkApp/Sources/Runtimes/MediaPipeRuntime.swift:nativeBenchmark,ios/BenchmarkApp/Sources/Runtimes/MediaPipeRuntime.swift:loadNativeBenchmark
-litert-lm	mac,ios	cpu,gpu	Swift	enableYnnpack	explicit CPU selection	nil	compare CPU libraries	runtime	ios/BenchmarkApp/Sources/Runtimes/MediaPipeRuntime.swift:loadModel,ios/BenchmarkApp/Sources/Runtimes/MediaPipeRuntime.swift:prepareNativeBenchmark,scripts/bench_matrix_mac.sh:ys_args
-litert-lm	mac,ios	cpu,gpu	Swift	filterChannelContentFromKvCache	false for benchmark	true	retain the full conversation	not recorded yet	ios/BenchmarkApp/Sources/Runtimes/MediaPipeRuntime.swift:loadModel
+litert-lm	mac,ios	cpu,gpu	Swift	enableYnnpack	explicit CPU selection	nil	compare CPU libraries	not recorded yet	ios/BenchmarkApp/Sources/Runtimes/MediaPipeRuntime.swift:loadModel,ios/BenchmarkApp/Sources/Runtimes/MediaPipeRuntime.swift:prepareNativeBenchmark,scripts/bench_matrix_mac.sh:ys_args
+litert-lm	mac,ios	cpu,gpu	Swift	filterChannelContentFromKvCache	false for benchmark	true	retain the full conversation	metrics.harnessStamp	ios/BenchmarkApp/Sources/Runtimes/MediaPipeRuntime.swift:loadModel
 litert-lm	mac,ios	cpu,gpu	Swift	speculativeDecodingConfig.mode	on or off in paired runs	off	compare drafting	conditions.speculativeDecoding	ios/BenchmarkApp/Sources/Runtimes/MediaPipeRuntime.swift:loadModel,scripts/bench_matrix_mac.sh:ys_args
 litert-lm	mac,ios	cpu,gpu	Swift	enableThinking	model choice	template	same question	conditions.thinking	ios/BenchmarkApp/Sources/Runtimes/MediaPipeRuntime.swift:conversationConfig
-litert-lm	mac,ios	cpu,gpu	Swift	maxOutputTokens	task cap or nil for drain	nil	cap the reply	harnessStamp	ios/BenchmarkApp/Sources/Runtimes/MediaPipeRuntime.swift:runGenerate,scripts/bench_matrix_mac.sh:ys_args,scripts/bench_matrix_iphone.sh:cmd_run
+litert-lm	mac,ios	cpu,gpu	Swift	maxOutputTokens	task cap or nil for drain	nil	cap the reply	metrics.harnessStamp	ios/BenchmarkApp/Sources/Runtimes/MediaPipeRuntime.swift:runGenerate,scripts/bench_matrix_mac.sh:ys_args,scripts/bench_matrix_iphone.sh:cmd_run
 litert-lm	mac,ios	cpu,gpu	Swift	topK	1 on request, 40 for endurance	model	greedy comparison or endurance sampler	not recorded yet	ios/BenchmarkApp/Sources/Runtimes/MediaPipeRuntime.swift:samplerConfig,ios/BenchmarkApp/Sources/Runtimes/MediaPipeRuntime.swift:enduranceChat
 litert-lm	mac,ios	cpu,gpu	Swift	topP	1 on request or task value	model	greedy comparison or endurance sampler	conditions.sampler or parameters.topP	ios/BenchmarkApp/Sources/Runtimes/MediaPipeRuntime.swift:samplerConfig,ios/BenchmarkApp/Sources/Runtimes/MediaPipeRuntime.swift:enduranceChat
 litert-lm	mac,ios	cpu,gpu	Swift	temperature	1 on request or task value	model	greedy comparison or endurance sampler	conditions.sampler or parameters.temperature	ios/BenchmarkApp/Sources/Runtimes/MediaPipeRuntime.swift:samplerConfig,ios/BenchmarkApp/Sources/Runtimes/MediaPipeRuntime.swift:enduranceChat
@@ -150,16 +150,16 @@ llama.cpp	mac,ios	cpu,gpu	Swift	n_batch	min(2048, context)	2048	fit the context	
 llama.cpp	mac,ios	cpu,gpu	Swift	n_ubatch	512	512		not recorded yet	ios/BenchmarkApp/Sources/Runtimes/LlamaCppRuntime.swift:loadModel
 llama.cpp	mac,ios	cpu,gpu	Swift	n_threads	processor count minus 2 bounded to 1 through 8	4	no reason found	not recorded yet	ios/BenchmarkApp/Sources/Runtimes/LlamaCppRuntime.swift:loadModel
 llama.cpp	mac,ios	cpu,gpu	Swift	n_threads_batch	processor count minus 2 bounded to 1 through 8	4	no reason found	not recorded yet	ios/BenchmarkApp/Sources/Runtimes/LlamaCppRuntime.swift:loadModel
-llama.cpp	mac,ios	cpu,gpu	Swift	swa_full	false or explicit override	true	match the maker's sliding window	harnessStamp	ios/BenchmarkApp/Sources/Runtimes/LlamaCppRuntime.swift:loadModel
+llama.cpp	mac,ios	cpu,gpu	Swift	swa_full	false or explicit override	true	match the maker's sliding window	metrics.harnessStamp	ios/BenchmarkApp/Sources/Runtimes/LlamaCppRuntime.swift:loadModel
 llama.cpp	mac,ios	cpu,gpu	Swift	enable_thinking	model choice	template	same question	conditions.thinking	ios/BenchmarkApp/Sources/Runtimes/LlamaCppRuntime.swift:compileChatTemplate
 mlx-swift	mac,ios	gpu	Swift	reasoningConfig	nil for text	detected	keep the reply in one stream	not recorded yet	ios/BenchmarkApp/Sources/Runtimes/MLXRuntime.swift:loadModel
-mlx-swift	mac,ios	gpu	Swift	modelFactory	text class on request	automatic	compare model classes	harnessStamp	ios/BenchmarkApp/Sources/Runtimes/MLXRuntime.swift:loadModel
+mlx-swift	mac,ios	gpu	Swift	modelFactory	text class on request	automatic	compare model classes	metrics.harnessStamp	ios/BenchmarkApp/Sources/Runtimes/MLXRuntime.swift:loadModel
 mlx-swift	mac,ios	gpu	Swift	wiredLimit	recommended working set on request	none	match mlx-lm	conditions.mlxWiredLimitBytes	ios/BenchmarkApp/Sources/Runtimes/MLXRuntime.swift:wiredTicket
 mlx-swift	mac,ios	gpu	Swift	maxTokens	task budget	nil	cap the reply	parameters.maxTokens	ios/BenchmarkApp/Sources/Runtimes/MLXRuntime.swift:generate,ios/BenchmarkApp/Sources/Runtimes/MLXRuntime.swift:nativeBenchmark
 mlx-swift	mac,ios	gpu	Swift	temperature	task value or 0 for synthetic	0.6	task sampler	parameters.temperature	ios/BenchmarkApp/Sources/Runtimes/MLXRuntime.swift:generate,ios/BenchmarkApp/Sources/Runtimes/MLXRuntime.swift:nativeBenchmark
 mlx-swift	mac,ios	gpu	Swift	topP	task value	1	task sampler	parameters.topP	ios/BenchmarkApp/Sources/Runtimes/MLXRuntime.swift:generate
 mlx-swift	mac,ios	gpu	Swift	enable_thinking	model choice	template	same question	conditions.thinking	ios/BenchmarkApp/Sources/Runtimes/MLXRuntime.swift:generate
-mlx-swift	mac,ios	gpu	Swift	prefill.stepSize	package, standard or requested step	package	compare prompt steps	harnessStamp	ios/BenchmarkApp/Sources/Models/MLXNativePrefill.swift:parameters,ios/BenchmarkApp/Sources/Runtimes/MLXRuntime.swift:nativeBenchmark
+mlx-swift	mac,ios	gpu	Swift	prefill.stepSize	package, standard or requested step	package	compare prompt steps	metrics.harnessStamp	ios/BenchmarkApp/Sources/Models/MLXNativePrefill.swift:parameters,ios/BenchmarkApp/Sources/Runtimes/MLXRuntime.swift:nativeBenchmark,ios/BenchmarkApp/Sources/Models/MLXNativePrefill.swift:init,ios/BenchmarkApp/Sources/Models/MLXNativePrefill.swift:standardStep
 mlx-swift	mac,ios	gpu	Swift	prefill.chunking	balanced	balanced		not recorded yet	ios/BenchmarkApp/Sources/Models/MLXNativePrefill.swift:parameters,ios/BenchmarkApp/Sources/Runtimes/MLXRuntime.swift:nativeBenchmark
 executorch	ios	cpu	Swift	specialTokens	empty list	empty list		not recorded yet	ios/BenchmarkApp/Sources/Runtimes/ExecuTorchRuntime.swift:loadModel
 executorch	ios	cpu	Swift	sequenceLength	export context	-1	fit the export	metrics.contextTokensConfigured	ios/BenchmarkApp/Sources/Runtimes/ExecuTorchRuntime.swift:runGenerate
@@ -187,3 +187,33 @@ litert-lm	android	cpu,gpu,npu	Kotlin	maxOutputToken	reply budget	null	cap the re
 litert	android	cpu	Kotlin	greedy	task choice	unverified	task sampler	conditions.ttsSampler	android/tts-rtf/TtsRtfBench.kt:synthesizeOnce
 litert	android	cpu	Kotlin	seed	row seed when sampling	unverified	repeat the sample	conditions.ttsSampler	android/tts-rtf/TtsRtfBench.kt:synthesizeOnce
 litert	android	cpu	Kotlin	language	task language	unverified	same language	conditions.ttsLanguage	android/tts-rtf/TtsRtfBench.kt:synthesizeOnce
+litert-lm	mac	cpu,gpu	Swift verifier	--max-tokens	total question context	unverified	fit the full answer	conditions.engineSettings.--max-tokens	scripts/engine_settings.py:quality
+litert-lm	mac	cpu,gpu	Swift verifier	--greedy	true on request	false	compare greedy answers	conditions.engineSettings.--greedy	scripts/engine_settings.py:quality
+litert-lm	mac	cpu,gpu	Swift verifier	--thinking	true on request	false	match reasoning modes	conditions.engineSettings.--thinking	scripts/engine_settings.py:quality
+cactus	mac	cpu,gpu	GSM8K	backend	selected device	unverified	select the processor	conditions.engineSettings.backend	scripts/engine_settings.py:quality
+cactus	mac	cpu,gpu	GSM8K	max_tokens	reply budget	unverified	cap the reply	conditions.engineSettings.max_tokens	scripts/engine_settings.py:quality
+cactus	mac	cpu,gpu	GSM8K	temperature	0.0	unverified	greedy reply	conditions.engineSettings.temperature	scripts/engine_settings.py:quality
+cactus	mac	cpu,gpu	GSM8K	top_p	1.0	unverified	no nucleus cutoff	conditions.engineSettings.top_p	scripts/engine_settings.py:quality
+cactus	mac	cpu,gpu	GSM8K	top_k	1	unverified	greedy reply	conditions.engineSettings.top_k	scripts/engine_settings.py:quality
+cactus	mac	cpu,gpu	GSM8K	stop_sequences	im_end and end_of_turn markers	unverified	end at a turn boundary	conditions.engineSettings.stop_sequences	scripts/engine_settings.py:quality
+cactus	mac	cpu,gpu	GSM8K	telemetry_enabled	false	unverified	offline run	conditions.engineSettings.telemetry_enabled	scripts/engine_settings.py:quality
+cactus	mac	cpu,gpu	GSM8K	auto_handoff	false	unverified	stay on device	conditions.engineSettings.auto_handoff	scripts/engine_settings.py:quality
+cactus	mac	cpu,gpu	GSM8K	enable_thinking_if_supported	task choice	unverified	match reasoning modes	conditions.engineSettings.enable_thinking_if_supported	scripts/engine_settings.py:quality
+transformers-bf16	mac	cpu,gpu	GSM8K	device	mps or override	cpu	select the processor	conditions.engineSettings.device	scripts/engine_settings.py:quality
+transformers-bf16	mac	cpu,gpu	GSM8K	dtype	torch.bfloat16	model	reference precision	conditions.engineSettings.dtype	scripts/engine_settings.py:quality
+transformers-bf16	mac	cpu,gpu	GSM8K	prompt_template	chat or selected simple template	model	match the compared model file	conditions.engineSettings.prompt_template	scripts/engine_settings.py:quality
+transformers-bf16	mac	cpu,gpu	GSM8K	max_new_tokens	reply budget	model	cap the reply	conditions.engineSettings.max_new_tokens	scripts/engine_settings.py:quality
+transformers-bf16	mac	cpu,gpu	GSM8K	do_sample	false	model	greedy reply	conditions.engineSettings.do_sample	scripts/engine_settings.py:quality
+transformers-bf16	mac	cpu,gpu	GSM8K	eos_token_id	tokenizer end id	model	end at a turn boundary	conditions.engineSettings.eos_token_id	scripts/engine_settings.py:quality
+transformers-bf16	mac	cpu,gpu	GSM8K	pad_token_id	pad id or end id	model	allow missing padding	conditions.engineSettings.pad_token_id	scripts/engine_settings.py:quality
+transformers-bf16	mac	cpu,gpu	GSM8K	tokenize	false for chat	true	encode once	conditions.engineSettings.tokenize	scripts/engine_settings.py:quality
+transformers-bf16	mac	cpu,gpu	GSM8K	add_generation_prompt	true for chat	false	start an assistant reply	conditions.engineSettings.add_generation_prompt	scripts/engine_settings.py:quality
+core-ai	mac	gpu,ane	GSM8K	COREAI_CHUNK_THRESHOLD	1	unverified	single step graph	conditions.engineSettings.COREAI_CHUNK_THRESHOLD	scripts/engine_settings.py:quality
+core-ai	mac	gpu,ane	GSM8K	--max-tokens	reply budget	unverified	cap the reply	conditions.engineSettings.--max-tokens	scripts/engine_settings.py:quality
+core-ai	mac	gpu,ane	GSM8K	--sampling-strategy	greedy	unverified	greedy reply	conditions.engineSettings.--sampling-strategy	scripts/engine_settings.py:quality
+core-ai	mac	gpu,ane	GSM8K	--warmup	exact	unverified	single step graph	conditions.engineSettings.--warmup	scripts/engine_settings.py:quality
+core-ai	mac	gpu,ane	GSM8K	--warmup-length	1	256	single step graph	conditions.engineSettings.--warmup-length	scripts/engine_settings.py:quality
+core-ai	mac	gpu,ane	GSM8K	tokenize	false for reasoning	true	encode once	conditions.engineSettings.tokenize	scripts/engine_settings.py:quality
+core-ai	mac	gpu,ane	GSM8K	add_generation_prompt	true for reasoning	false	start an assistant reply	conditions.engineSettings.add_generation_prompt	scripts/engine_settings.py:quality
+core-ai	mac	gpu,ane	GSM8K	enable_thinking	true on request	template	match reasoning modes	conditions.engineSettings.enable_thinking	scripts/engine_settings.py:quality
+core-ai	mac	gpu,ane	GSM8K	add_special_tokens	false for reasoning	true	keep template markers once	conditions.engineSettings.add_special_tokens	scripts/engine_settings.py:quality

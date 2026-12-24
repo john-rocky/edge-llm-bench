@@ -58,6 +58,7 @@ import uuid
 
 REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.join(REPO, "scripts"))
+from engine_settings import settings
 import program_names  # noqa: E402
 from asr_rtf_mac import normalize, wer_counts, host_snapshot, device_info, sh, sha256  # noqa: E402
 
@@ -127,17 +128,17 @@ def round_trip(wav24, out16, asr_runner_dir, asr_model_dir, asr_model_path, log_
     """24 kHz float WAV -> 16 kHz PCM16 (afconvert) -> asr_runner transcript."""
     subprocess.run(["afconvert", "-f", "WAVE", "-d", "LEI16@16000", "-c", "1", wav24, out16],
                    check=True, capture_output=True)
+    plan = settings("asr", "cpu", dict(num_threads=4, overlap_ratio=0.4, text_merger="timestamp"))
     cmd = [os.path.join(asr_runner_dir, "asr_runner"),
            "--model_name", ROUND_TRIP_ASR["model_name"],
            "--metadata_path", os.path.join(asr_runner_dir, "model_metadata.json"),
            "--model_path", asr_model_path, "--cache_dir", asr_model_dir,
-           "--backend", "cpu", "--num_threads", "4", "--overlap_ratio", "0.4",
-           "--text_merger_type", "timestamp", "--audio_path", out16]
+           *plan.args, "--audio_path", out16]
     env = dict(os.environ, DYLD_LIBRARY_PATH=asr_runner_dir)
     p = subprocess.run(cmd, cwd=asr_runner_dir, env=env, capture_output=True, text=True, timeout=600)
     with open(log_path, "w") as f:
         f.write(f"# cmd: {' '.join(cmd)}\n# exit={p.returncode}\n{p.stderr}")
-    return re.sub(r"\s+", " ", p.stdout).strip(), p.returncode, " ".join(cmd)
+    return re.sub(r"\s+", " ", p.stdout).strip(), p.returncode, " ".join(cmd), plan.record
 
 
 def one_run(args, ctx, run_idx):
@@ -195,8 +196,10 @@ def one_run(args, ctx, run_idx):
         })
         wav_sha = sha256(wav24)
         if ctx["asr_ready"]:
-            transcript, asr_rc, asr_cmd = round_trip(wav24, wav16, ctx["asr_runner_dir"], ctx["asr_model_dir"],
+            transcript, asr_rc, asr_cmd, recognition = round_trip(wav24, wav16, ctx["asr_runner_dir"], ctx["asr_model_dir"],
                                                      ctx["asr_model_path"], os.path.join(logs, f"{slug}_run{run_idx}.asr.stderr.log"))
+            if "engineSettings" in w:
+                w["engineSettings"].update(recognition)
             hyp = normalize(transcript)
             if hyp:
                 s, d, i, n = wer_counts(ctx["ref_words"], hyp)

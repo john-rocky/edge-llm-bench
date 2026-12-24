@@ -449,9 +449,10 @@ def llama_evidence(text, start, device):
     return dict(found, backendRegistered=lines, ggmlDevice=device.id, gpuName=device.name)
 
 
-def short_question(port, question):
+def short_question(port, question, record):
     """(the answer of a server, whether the limit cut it), greedy and without thinking, as answer_check.py asks."""
     body = settings("request", "answers", question, answer_check.LIMIT)
+    record.update(body.record)
     choice = request(port, body.endpoint, body.options)["choices"][0]
     return choice["message"].get("content") or "", choice.get("finish_reason") == "length"
 
@@ -499,9 +500,9 @@ def llama_runs(engine, model, start, device, thinking, log, gate, ask=False):
                                  f"not {context_of(start)}")
             if ask:
                 try:
-                    texts = [short_question(port, question) for question, _ in answer_check.QUESTIONS]
-                    answers = settings("request", "answers", "", answer_check.LIMIT)
-                    stream.write(("\nANSWER_SETTINGS " + json.dumps({"engineSettings": {**plan.record, **answers.record}}) + "\n").encode())
+                    answers = plan.record.copy()
+                    texts = [short_question(port, question, answers) for question, _ in answer_check.QUESTIONS]
+                    stream.write(("\nANSWER_SETTINGS " + json.dumps({"engineSettings": answers}) + "\n").encode())
                 except NOT_RUN as exc:
                     texts = str(exc) or type(exc).__name__
         except ConnectionError as exc:

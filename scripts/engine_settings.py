@@ -274,7 +274,7 @@ def uzu(sdk, context, thinking, budget):
 # Preserve quoting and option order in the phone shell and Windows job. The
 # option tokens themselves are the names in the table. Paths, prompt inputs
 # and reporting switches are the only exceptions.
-INPUTS = {"-m", "-md", "-f", "-i", "-o", "-lv", "--model_path", "--prompt_file", "--tokenizer_path",
+INPUTS = {"--prompts_file", "-m", "-md", "-f", "-i", "-o", "-lv", "--model_path", "--prompt_file", "--tokenizer_path",
           "--input_prompt_file", "--prompt", "--litert_dispatch_lib_dir", "--host", "--port"}
 SWITCHES = {"--benchmark", "--use_random_tokens", "-st", "--no-cache-prompt", "--no-context-shift"}
 
@@ -766,7 +766,49 @@ def speech(args):
     return s
 
 
-ROUTES = {"endurance": endurance, "asr": asr, "vision": vision, "speech": speech,
+def quality(arm, budget, thinking=False, greedy=False, backend=None, torch=None, tokenizer=None, template="chat"):
+    """GSM8K uses a total context for the verifier and an output limit elsewhere."""
+    s = Settings()
+    if arm == "int4":
+        s.flag("--max-tokens", str(budget))
+        if greedy:
+            s.flag("--greedy")
+        if thinking:
+            s.flag("--thinking")
+    elif arm == "cactus":
+        s.record["backend"] = backend
+        s.options = s.keywords(max_tokens=budget, temperature=0.0, top_p=1.0, top_k=1,
+                               stop_sequences=["<|im_end|>", "<end_of_turn>"], telemetry_enabled=False,
+                               auto_handoff=False, enable_thinking_if_supported=thinking)
+    elif arm == "bf16":
+        s.record.update(device=os.environ.get("PARITY_DEVICE", "mps"), dtype=str(torch.bfloat16),
+                        prompt_template=template)
+        s.load = dict(dtype=torch.bfloat16)
+        if template == "chat":
+            s.template = s.keywords(tokenize=False, add_generation_prompt=True)
+        eos = tokenizer.eos_token_id
+        pad = tokenizer.pad_token_id if tokenizer.pad_token_id is not None else eos
+        s.options = s.keywords(max_new_tokens=budget, do_sample=False, eos_token_id=eos, pad_token_id=pad)
+    elif arm == "mlx":
+        s.template = s.keywords(tokenize=False, add_generation_prompt=True)
+        if thinking is not None:
+            s.template.update(s.keywords(enable_thinking=thinking))
+        s.options = s.keywords(max_tokens=budget)
+    elif arm == "coreai":
+        s.environment(COREAI_CHUNK_THRESHOLD="1")
+        s.flag("--max-tokens", str(budget))
+        s.flag("--sampling-strategy", "greedy")
+        s.flag("--warmup", "exact")
+        s.flag("--warmup-length", "1")
+        if thinking:
+            s.template = s.keywords(tokenize=False, add_generation_prompt=True, enable_thinking=True)
+            s.encode = s.keywords(add_special_tokens=False)
+    else:
+        raise ValueError(arm)
+    return s
+
+
+ROUTES = {"quality": quality, "endurance": endurance, "asr": asr, "vision": vision, "speech": speech,
           "android": android, "android-env": android_env, "ddp-et": ddp_et, "adapter": adapter, "phases": phases,
           "windows": lambda *a: flags(_windows(*a)),
           "windows-server": lambda *a: flags(_server_args(*a)),

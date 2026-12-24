@@ -175,11 +175,12 @@ class LaunchTest(unittest.TestCase):
     def test_the_way_of_measuring_has_its_own_word(self):
         """The records of two ways of measuring are not one series: whoever changes the code below gives STAMP a new word, or,
         when the change does not touch what is measured, only the new sum here."""
-        measuring = {"machine", "host_ticks", "process_ticks", "busy_cores", "gate", "Watch", "llama_request", "llama_result",
+        measuring = {"machine", "host_ticks", "process_ticks", "busy_cores", "gate", "Watch", "llama_plan", "llama_request", "llama_result",
                      "llama_runs", "litert_results", "litert_runs", "capture_alone", "launch", "engine_env"}
         limits = {"RUNS", "CONTEXT", "OTHERS_LIMIT", "PHASE_SECONDS", "COVERED", "QUIET_READINGS", "WATCH_SECONDS", "LAUNCHES"}
         found, seen = hashlib.sha256(), set()
-        shared = {Path(cpu.cpu_weights.__file__): {"Launch", "snapshot", "missing", "folder", "BUILD", "LOAD"},
+        shared = {Path(cpu.__file__).with_name("engine_settings.py"): {"server", "request", "package", "conversation"},
+                  Path(cpu.cpu_weights.__file__): {"Launch", "snapshot", "missing", "folder", "BUILD", "LOAD"},
                   Path(run_linux_cpu.__file__): {"machine", "request"}}   # what a launch takes from the comparison's file
         for path in (Path(cpu.__file__), *shared, Path(engines.__file__), cpu.INSTRUMENT):
             text = path.read_text()
@@ -196,7 +197,7 @@ class LaunchTest(unittest.TestCase):
                         found.update(" ".join(lines[n - 1].split()).encode())
         self.assertLessEqual(measuring | limits, seen)
         found = found.hexdigest()[:12]
-        self.assertEqual((cpu.STAMP, found), ("2026-12-linux-alone-v4+cpu-weight-cache", "622ddf95f12a"))
+        self.assertEqual((cpu.STAMP, found), ("2026-12-linux-alone-v4+cpu-weight-cache", "8fef153c8cc7"))
 
     @unittest.skipUnless(sys.platform == "linux", "reads /proc")
     def test_other_work_on_this_host_is_seen(self):
