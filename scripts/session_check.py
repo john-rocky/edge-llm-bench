@@ -449,7 +449,8 @@ class Repo:
                     except ValueError:
                         return {}
                 try:
-                    return json.load(open(os.path.join(base, rel)))
+                    with open(os.path.join(base, rel)) as stream:
+                        return json.load(stream)
                 except (OSError, ValueError):
                     return {}
             windows = load("windows/engine-pins.json")

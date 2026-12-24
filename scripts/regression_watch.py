@@ -27,6 +27,7 @@ output budget and that the channel KV filter is off) cuts a series the same way 
 A point is compared only with an earlier one that ran the same model file, by its name (the summary's model_file): the
 table of followed models runs another file of the same repo and task between two weekly sittings, and a fall read
 against that slower file looked like a rise and queued nothing. A point that names no file is compared as before.
+Nor is a point compared with an earlier one of a newer release: after a pin went back, the old release meets its own last point.
 
 regression_rule classifies each drop past 5%. Red requires a different engine label or known
 artifact set and a drop greater than ordinary spread. Spread uses absolute percentages from
@@ -95,7 +96,7 @@ from render_dashboard import (ctx_key, device_keys, exclusion, headline_regime, 
                               is_beside_capture, load_cells, load_schedule, model_row)
 import measured_files  # noqa: E402
 import run_flags  # noqa: E402
-from render_leaderboard import (CPU_CAP_MAX_DROP_PCT, arm_row, latest_session, run_ended_reason,  # noqa: E402
+from render_leaderboard import (CPU_CAP_MAX_DROP_PCT, arm_row, latest_session, newer_release, run_ended_reason,  # noqa: E402
                                 would_pool)
 from validate_cells import parse_line  # noqa: E402
 
@@ -318,8 +319,14 @@ def diff_pct(subject, other, higher):
 
 
 def same_file(p, earlier):
-    """link_previous's `eligible` for the weekly series: another file of the repo is another speed, not a change of the engine."""
+    """The earlier points of the same model file: another file of the repo is another speed, not a change of the engine."""
     return [q for q in earlier if not q["files"] or not p["files"] or q["files"] == p["files"]]
+
+
+def comparable(p, earlier):
+    """link_previous's `eligible` for the weekly series: same_file, and no newer release than the point's own. Where a pin went back, the
+    old release is measured again after the new one, and the distance between the two is no change of the old one."""
+    return [q for q in same_file(p, earlier) if not newer_release(q["engine"], p["engine"])]
 
 
 def link_previous(shown, metrics, better, eligible=None):
@@ -450,7 +457,7 @@ def build_series(defs, devices, rows, cfg):
                     for p in same:
                         p["shown"], p["sittings_that_day"] = p["campaign"] == newest, len(same)
             shown = [p for p in points if p["shown"]]
-            link_previous(shown, metrics, cfg["better"], same_file)
+            link_previous(shown, metrics, cfg["better"], comparable)
             # the sitting the page's cell shows now (cells.json: arm_row over every row of the cell)
             current = os.path.basename(latest_session(sel)[0][0]["campaign"]) if sel else None
             series.append({"device": ident, "platform": plat, "model": model, "model_id": d["model_id"],

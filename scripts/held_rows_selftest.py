@@ -151,7 +151,7 @@ def with_imports(script):
             out.append(f)
             with open(os.path.join(ROOT, f), encoding="utf-8") as fh:
                 names = re.findall(r"^ *(?:from|import) (\w+)", fh.read(), re.M)
-            todo += [g for n in names for g in (f"scripts/{n}.py", f"android/bench/{n}.py", f"scripts/history_page/{n}.py") if os.path.exists(os.path.join(ROOT, g))]
+            todo += [g for n in names for g in (f"scripts/{n}.py", f"android/bench/{n}.py", f"android/ddp/{n}.py", f"scripts/history_page/{n}.py") if os.path.exists(os.path.join(ROOT, g))]
     return out
 
 
@@ -166,7 +166,11 @@ class Bench:
             os.makedirs(os.path.dirname(os.path.join(self.top, f)), exist_ok=True)
             shutil.copy(os.path.join(ROOT, f), os.path.join(self.top, f))
         shutil.copytree(os.path.join(ROOT, "prompts", "text"), os.path.join(self.top, "prompts", "text"))
-        write(os.path.join(self.top, "scripts", "regression_watch.py"), STUB_RED)
+        # a stand-in as the command that the post starts; the summary builder's tables import the real one by the same name
+        write(os.path.join(tmp, "stub_red.py"), STUB_RED)
+        real = os.path.join(ROOT, "scripts", "regression_watch.py")
+        write(os.path.join(self.top, "scripts", "regression_watch.py"),
+              f"import runpy\nif __name__ == '__main__':\n    runpy.run_path({os.path.join(tmp, 'stub_red.py')!r}, run_name='__main__')\nelse:\n    exec(compile(open({real!r}).read(), {real!r}, 'exec'))\n")
         write(os.path.join(self.top, "android", "engine-pins.json"),
               json.dumps({"android_pins": {"litert-lm": PIN, "llama.cpp": "b100"}}))
         write(os.path.join(self.top, "environment.lock.json"),

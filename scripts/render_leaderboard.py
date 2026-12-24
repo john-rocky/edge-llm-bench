@@ -1470,6 +1470,29 @@ def _release_numbers(version):
     return [int(n) for n in (m[1] or m[2]).split(".")] if m else None
 
 
+def newer_release(one, other):
+    """Is the release ONE newer than OTHER? No where either is not a release name, or one is a build number (b13368) and the other is not."""
+    a, b = _release_numbers(one), _release_numbers(other)
+    if not a or not b or (len(a) == 1) != (len(b) == 1):
+        return False
+    long = max(len(a), len(b))      # v0.21 is v0.21.0
+    return a + [0] * (long - len(a)) > b + [0] * (long - len(b))
+
+
+@functools.lru_cache(maxsize=None)
+def _pin(platform, runtime):
+    """The version that this tree pins for an engine on a platform, None without one (session_check.registry_pin)."""
+    from session_check import Repo, registry_pin    # it reads this module
+    pins, lock, _ = Repo(ROOT).registry_of(None)
+    return registry_pin(platform, runtime, pins, lock)[0]
+
+
+def newer_than_pin(r):
+    """Is a run (a row of device-runs.csv) of a newer release than the one pinned for its engine on its platform? The pin is the one in
+    this tree, not the one of the run's day: a pin that moves, or goes back, changes the answer for every run by itself."""
+    return newer_release(r.get("engine_version"), _pin(r.get("platform"), r.get("runtime")))
+
+
 # In the stamp of an MLX run of the Mac and iPhone programs with an option that is not the default: another prompt step
 # (--mlx-native-step), or the package's class for text (MLX_TEXT_CLASS).
 _MLX_TRIAL = re.compile(r"\+mlx-(?:default-step|step-\d+|text-class)")
@@ -1563,6 +1586,9 @@ def latest_session(rows, include_cpu_capped=False):
     retake of MiniCPM produced a fictitious pooled warm median under the old
     date key). Date remains the key for legacy flat rows with no campaign.
 
+    A newer release than the pinned one (newer_than_pin) stands here only where ROWS hold no other, as those of its own line do: it
+    is measured beside the pin, or it was the pin and the pin went back, and its runs stay in the results.
+
     Engine first, then time: a regression pair re-measures the OLD engine
     after the new one (the v0.15.0 baseline rehearsal ran after the v0.16.0
     capture), so pure timestamp order would crown the baseline. Among release
@@ -1573,6 +1599,7 @@ def latest_session(rows, include_cpu_capped=False):
     a standing cell; its rows stay in the summary."""
     trial = min(map(_mlx_trial, rows))    # "" where a usual run stands beside a trial
     rows = [r for r in rows if _mlx_trial(r) == trial]
+    rows = [r for r in rows if not newer_than_pin(r)] or rows
     releases = {e: n for e in {r["engine_version"] for r in rows} if (n := _release_numbers(e))}
     if releases:
         newest = max(releases.values())
@@ -2259,8 +2286,8 @@ def generate():
         marked = is_beside_capture(plat, r["runtime"], r["model_id"], r["task"], r.get("source"))
         # on the Mac the capture's name says it: the pin can move to a release that a beside= line still names
         label = r["runtime"] if plat == "mac" and not marked else beside_label(r, plat, beside)
-        if label == r["runtime"] and marked:
-            continue    # measured beside the pinned release by a line that is gone, or left out on this device
+        if label == r["runtime"] and (marked or newer_than_pin(r)):
+            continue    # measured beside the pinned release by a line that is gone, or left out on this device; or the pin went back
         tree.setdefault((plat, r["device"]), {}) \
             .setdefault(logical_model(r["model_id"]), {}) \
             .setdefault((label, r["model_id"]), []).append(r)

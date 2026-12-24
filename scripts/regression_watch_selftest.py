@@ -265,6 +265,17 @@ def two_version_cases():
     ok(met([pt("v1", "a", sha256="x"), pt("v2", "b", sha256="y")]) is None, "a model file with other content is another measurement")
     ok(met([pt("v1", "a", harness="other"), pt("v2", "b")]) is None, "another harness is no comparison (harness_changed)")
 
+    def weekly(*engines):
+        """The engine that the last point of a weekly series is compared with, one point a week."""
+        points = [pt(engine, str(week), files=[]) for week, engine in enumerate(engines)]
+        rw.link_previous(points, (metric,), better, rw.comparable)
+        return (points[-1]["vs_prev"][metric] or {}).get("prev_campaign")
+    ok(weekly("v0.21.0", "v0.22.0") == "0|v0.21.0", "the weekly series: a new release meets the one before it")
+    ok(weekly("v0.21.0", "v0.22.0", "v0.21.0") == "0|v0.21.0", "a pin that went back: the old release meets its own last point")
+    ok(weekly("v0.22.0", "v0.21.0") is None, "and without one it is compared with none")
+    ok(weekly("v0.21.0", "v0.22.0", "v0.21.0", "v0.23.0") == "2|v0.21.0", "the next release meets the one measured last")
+    ok(weekly("main@1dadd00c", "v0.21.0") == "0|main@1dadd00c", "a build without a release name is met as before")
+
     pairs = rw.measured_beside([one, two, pt("v2", "b"), pt("v1", "c"), pt("v2", "c")], "v1", "v2")
     ok([(a["campaign"], b["campaign"]) for a, b in pairs] == [("a|v1", "a|v2"), ("c|v1", "c|v2")], "side by side: the sittings that hold both versions")
     for what, extra in (("another phone of the same kind", {"units": ["u2"]}), ("another model file", {"sha256": "y"}),
@@ -295,9 +306,9 @@ def file_cases(tmp, root, cfg):
     for camp in (F1, F2, F3):
         session(here, camp, "s26")
 
-    def read(files):
+    def read(files, engines=("v0.16.0", "v0.16.0", "v0.18.0")):
         rows = []
-        for camp, day, engine, decode, name in zip((F1, F2, F3), (1, 8, 15), ("v0.16.0", "v0.16.0", "v0.18.0"), (20.0, 10.0, 17.0), files):
+        for camp, day, engine, decode, name in zip((F1, F2, F3), (1, 8, 15), engines, (20.0, 10.0, 17.0), files):
             rows += [dict(r, model_file=name) for r in runs(camp, S, "android", gpu, GEMMA, "short-chat", day, 18, engine, decode, 200.0, 2100)]
         write_summary(summary, rows)
         doc = rw.compute(here, summary, cfg)
@@ -316,6 +327,8 @@ def file_cases(tmp, root, cfg):
     ok(third["prev_campaign"] == F2, "a sitting that names no file is not taken for another file")
     named, (_, _, third) = read((weekly, pushed + followed, pushed + weekly))
     ok(third["prev_campaign"] == F1, "a name with and without the repository in front is one file")
+    _, (_, second, third) = read((weekly,) * 3, ("v0.16.0", "v0.18.0", "v0.16.0"))
+    ok(second["prev_campaign"] == F1 and third["prev_campaign"] == F1, "a pin that moved and went back: the old release is read against its own last sitting")
     for what, page in (("the same rule", doc), ("a rule that knows no files", old)):
         followed_doc, _ = rw.with_page_files(doc, page, cfg)
         cmp = rw.compare(followed_doc, page)

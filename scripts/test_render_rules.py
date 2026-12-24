@@ -51,6 +51,7 @@ import render_dashboard  # noqa: E402
 import render_dashboard_html  # noqa: E402
 import render_leaderboard  # noqa: E402
 import run_windows_matrix  # noqa: E402
+import session_check  # noqa: E402
 import validate_cells  # noqa: E402
 from render_leaderboard import arm_row  # noqa: E402
 
@@ -507,6 +508,68 @@ class Dashboard(unittest.TestCase):
                 with self.subTest(platform=platform, beside="beside" in extra):
                     out = self.render(extra, rows)[0]
                     self.assertEqual({arm: c["decode_tps"] for (arm, model), c in out.items() if model == "org/new"}, want)
+
+    def pinned(self, tag):
+        """The registry of a tree with every pin on this release."""
+        lock = {"arms": {"litert-lm": {block: {"tag": tag} for block in ("mac", "ios", "android")}, "llama.cpp": {"tag": tag},
+                         "mlx-swift-lm": {"revision": "a" * 40}}}
+        pins = {f"{platform}_pins": {"litert-lm": tag, "llama.cpp": tag} for platform in ("android", "windows")}
+        render_leaderboard._pin.cache_clear()
+        self.addCleanup(render_leaderboard._pin.cache_clear)
+        return patch.object(session_check.Repo, "registry_of", lambda *_: (pins, lock, "a tree"))
+
+    def test_a_pin_that_goes_back_takes_the_pinned_row_with_it(self):
+        def runs(platform, runtime, *days):
+            return [dict(row(20.0, runtime=runtime, minute=m, campaign=f"results/raw/2026-10-0{day}-week-{platform}"), platform=platform,
+                         engine_version=version, timestamp=f"2026-10-0{day}T00:0{m}:00Z") for day, version in days for m in range(3)]
+        def shown(rows):
+            return {(r["engine_version"], r["timestamp"][:10]) for r in render_leaderboard.latest_session(rows)[0]}
+        for old, new, form in (("v0.21.0", "v0.22.0", "{}"), ("b13368", "b99999", "{}"), ("b13368", "b99999", "{}-win-cpu-x64")):
+            for platform in ("windows",) if "win" in form else ("android", "ios", "mac", "windows", "linux"):
+                runtime = "litert-lm" if old[0] == "v" else "llama.cpp"
+                before, after = form.format(old), form.format(new)
+                with self.subTest(platform=platform, runtime=runtime):
+                    week, back = runs(platform, runtime, (1, before), (2, after)), runs(platform, runtime, (1, before), (2, after), (3, before))
+                    with self.pinned(new):
+                        self.assertEqual(shown(week), {(after, "2026-10-02")})
+                        self.assertEqual(shown(back), {(after, "2026-10-02")})      # an older release measured later never comes back
+                    with self.pinned(old):
+                        self.assertEqual(shown(week), {(before, "2026-10-01")})
+                        self.assertEqual(shown(back), {(before, "2026-10-03")})
+                        self.assertEqual(shown(week[3:]), {(after, "2026-10-02")})  # the line of the new release itself
+        with self.pinned("v9.1"):
+            self.assertEqual(shown(runs("mac", "litert-lm", (1, "v9.1.0"), (2, "v9.1.1"))), {("v9.1.0", "2026-10-01")})
+            self.assertFalse(render_leaderboard.newer_release("b13368", "v0.21.0"))     # a build number and a release number
+        # as before: a hash goes by time, and so does the newest release of an engine without a pin
+        with self.pinned("b13368"):
+            self.assertEqual(shown(runs("mac", "mlx-swift", (1, "a" * 40), (2, "b" * 40))), {("b" * 40, "2026-10-02")})
+            self.assertEqual(shown(runs("android", "llama.cpp-gpu", (1, "b13368-snapdragon"), (2, "b99999-snapdragon"))),
+                             {("b99999-snapdragon", "2026-10-02")})
+
+    def test_a_release_that_the_pin_left_again_stands_in_no_pinned_row(self):
+        """A week on v0.22.0, its runs named as those of any pinned release, on a phone, and for one model the only runs there are."""
+        task = "long-context-1024-gen256"
+        def week(version, rate, model, day):
+            return [dict(row(rate, model_id=model, minute=m, campaign=f"results/raw/2026-10-0{day}-week-android"), engine_version=version,
+                         timestamp=f"2026-10-0{day}T00:0{m}:00Z") for m in range(3)]
+        rows = week("v0.21.0", 20.0, "org/new", 1) + week("v0.22.0", 90.0, "org/new", 2) + week("v0.22.0", 80.0, "org/only", 2)
+        line = "android litert-lm {} {} backend=gpu context-tokens=2048\n"
+        lists = line.format("org/new", task) + line.format("org/only", task)
+        beside = lists.replace("\n", " engine-build=v0.22.0-pregpu beside=v0.22.0\n")
+        page = [dict(r, task=render_leaderboard.HEADLINE_TASK) for r in rows]
+        for pin, extra, want in (
+                ("v0.22.0", lists, {("litert-lm-gpu", "org/new"): 90.0, ("litert-lm-gpu", "org/only"): 80.0}),
+                ("v0.21.0", lists, {("litert-lm-gpu", "org/new"): 20.0, ("litert-lm-gpu", "org/only"): None}),
+                ("v0.21.0", lists + beside, {("litert-lm-gpu", "org/new"): 20.0, ("litert-lm-gpu v0.22.0", "org/new"): 90.0,
+                                             ("litert-lm-gpu", "org/only"): None, ("litert-lm-gpu v0.22.0", "org/only"): 80.0})):
+            with self.subTest(pin=pin, beside=extra != lists), self.pinned(pin):
+                out = self.render(extra, rows)[0]
+                self.assertEqual({key: c["decode_tps"] for key, c in out.items() if key[1] in ("org/new", "org/only")}, want)
+                claims = {("android", "litert-lm-gpu", model): [("v0.22.0", {})] for model in ("org/new", "org/only") if extra != lists}
+                with patch.object(render_leaderboard, "load", lambda name: page if name == "device-runs.csv" else []), \
+                     patch.object(render_leaderboard, "beside_tags", lambda claims=claims: (claims, {})):
+                    text = render_leaderboard.generate()
+                self.assertEqual([number in text for number in ("20.0", "90.0", "80.0")], [number in want.values() for number in (20.0, 90.0, 80.0)])
 
     def test_every_run_cpu_capped_gives_a_number_without_an_order(self):
         # cpu-cap-rule, record -> summary column -> arm_row -> dashboard, in the shape of the

@@ -71,7 +71,8 @@ checks. The Windows PC and the Linux machine move in the same change: the comman
 sets `windows_pins` in `windows/engine-pins.json`, and Linux follows the pin. It moves
 nothing while one of the two has no entry of the new release (`windows/engine-pins.json`,
 `ops/linux-engines.json`) or no run of it in `results/summary/device-runs.csv`, and names
-what is missing. One run is enough: a backend of the two without one is named and holds nothing. The way back is the reverse of that one commit. `pin-bump-report.md` lists the command, row, patch, and device-output
+what is missing. One run is enough: a backend of the two without one is named and holds nothing. The way back is the reverse of that one commit: the tables follow the pin of
+their checkout, so a release that the pin left again stands only in the lines beside the pin. `pin-bump-report.md` lists the command, row, patch, and device-output
 reviews needed before rollout.
 
 ## Version trigger
