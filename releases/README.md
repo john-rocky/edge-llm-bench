@@ -67,7 +67,11 @@ expected old pin against the lock, Android registry, and Apple bootstrap.
 
 The command verifies the two Android archives, updates the pin files and matching
 Android LiteRT-LM rows in `matrices/*.cells`, and runs the matrix and anchor
-checks. `pin-bump-report.md` lists the command, row, patch, and device-output
+checks. The Windows PC and the Linux machine move in the same change: the command
+sets `windows_pins` in `windows/engine-pins.json`, and Linux follows the pin. It moves
+nothing while one of the two has no entry of the new release (`windows/engine-pins.json`,
+`ops/linux-engines.json`) or no run of it in `results/summary/device-runs.csv`, and names
+what is missing. One run is enough: a backend of the two without one is named and holds nothing. The way back is the reverse of that one commit. `pin-bump-report.md` lists the command, row, patch, and device-output
 reviews needed before rollout.
 
 ## Version trigger
@@ -108,7 +112,10 @@ that keeps them out. A release whose builds could not be downloaded or checked
 gets no request either: one line, `failed: ...`, says why, the exit code is `2`,
 the other releases' requests are written, and the next run tries again.
 A llama.cpp build whose SHA-256 the `--upstream` file does not name is not
-entered: that is such a failure too. A run that is told to end removes its
+entered: that is such a failure too. When only the move of the LiteRT-LM pin
+cannot be made, the request is written with the lines beside alone, and
+`SUMMARY.md` says why. No later run completes it: delete its folder and run the
+trigger again. A run that is told to end removes its
 folders and says so in one `failed:` line; what a killed run left, the next one
 removes. A download ends with the run that started it.
 Each request contains `REQUEST.json`, `SUMMARY.md`, available `beside.patch` and
@@ -119,7 +126,9 @@ any other commit `apply` refuses and the request is prepared again. It also refu
 with exit code `3`, a part that turns a check red or whose checks did not all finish.
 Review and commit the staged beside change before applying the move at rollout.
 The two go on in this order, or the move alone: it then brings the beside
-change with it, and the files end the same.
+change with it, and the files end the same. `--part move` waits until the Windows PC
+and the Linux machine have measured the release beside the pinned one, as far as their
+lists run it, and says which of them has not.
 
 A LiteRT-LM release is measured on each platform as soon as that platform has all
 its bundles (Android needs `standard` and `pregpu`), whether or not the others

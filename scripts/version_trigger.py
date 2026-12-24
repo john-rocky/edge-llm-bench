@@ -30,6 +30,7 @@ sys.dont_write_bytecode = True
 
 import dashboard_plan
 import hold_eta
+import litert_weekly_pin
 import pin_bump
 import pin_watch
 from release_manifest import read_json, require, write_json
@@ -93,8 +94,9 @@ class Red(Exception):
 
 def git(root, *args, stdin=None):
     result = subprocess.run(["git", "-C", str(root), *args], capture_output=True, input=stdin)
+    command = next(arg for before, arg in zip(("", *args), args) if "-c" not in (before, arg))
     require(result.returncode == 0, result.stderr.decode(errors="replace").strip()
-            or f"git {args[0]} exited {result.returncode}")
+            or f"git {command} exited {result.returncode}")
     return result.stdout
 
 
@@ -1354,7 +1356,7 @@ def check_trees(scratch, refs, directory, folder, at_once=1, lengths=None):
 def bump_command(args, folder, request):
     """pin_bump.py as this request calls it: its release, the pin it found, its own copy of the release index."""
     return [sys.executable, "-B", str(Path(args.pin_bump).resolve()), request["version"], "--date", request["date"],
-            "--from", request["pinned"], "--index", str(folder / "index.json"), *(["--dry-run"] if args.no_download else [])]
+            "--from", request["pinned"], "--ahead", "--index", str(folder / "index.json"), *(["--dry-run"] if args.no_download else [])]
 
 
 NO_MOVE = dict(patch=None, sha256=None, tree=None, reason=None, report=None)
@@ -1374,7 +1376,7 @@ def prepare_move(args, scratch, folder, request, beside_commit):
     rc, output = command_output(bump_command(args, folder, request), scratch)
     (folder / "pin-bump.log").write_text(output, encoding="utf-8")
     if rc:
-        move["reason"] = f"pin_bump exited {rc}"
+        move["reason"] = f"pin_bump exited {rc}: " + (output.strip().splitlines() or ["nothing said"])[-1]
     elif args.no_download:
         move["reason"] = "dry run: archives not downloaded"
     else:
@@ -1382,6 +1384,7 @@ def prepare_move(args, scratch, folder, request, beside_commit):
         shutil.copyfile(report, folder / report.name)
         report.unlink()
         git(scratch, "add", "-A")
+        require(git(scratch, "diff", "--cached", "--name-only"), "pin_bump ended well and changed no file")
         after = commit(scratch, f"Move {runtime} pin to {version}")
         move.update(patch="move.patch", report=report.name, tree=revision(scratch, f"{after}^{{tree}}"),
                     sha256=save_patch(scratch, folder, "move.patch", beside_commit, after))
@@ -1582,12 +1585,15 @@ def summary(folder, request, destination):
             lines.append(f"Checks for {part}: {result or 'no patch'}.")
     target = shlex.quote(str(destination))
     red = red_checks(request, "move") if move["patch"] else []
+    parts = [f"--part {part} ({when})" for part, when in (("beside", "now"), ("move", "at the rollout date")) if request[part]["patch"]]
+    # a later look finds this folder and leaves it as it is
+    again = runtime == "litert-lm" and not move["patch"]
     goes_on = " The lines beside it do not wait for that." if request["beside"]["patch"] and not red_checks(request, "beside") else ""
     lines.extend(["", *([f"The pin cannot move yet, a check {'; '.join(red)}.{goes_on}"] if red else []),
                   "Nothing here has run on a device or been pushed.",
                   f"A person says go with: ./bench version-trigger approve {target} --by NAME.",
-                  f"Then: ./bench version-trigger apply {target} --checkout DIR --part beside (now), "
-                  "and --part move (at the rollout date)."])
+                  f"Then: ./bench version-trigger apply {target} --checkout DIR {', and '.join(parts)}.",
+                  *(["For a request with the move of the pin: delete this folder and run the trigger again."] if again else [])])
     (folder / "SUMMARY.md").write_text("\n".join(lines) + "\n", encoding="utf-8")
 
 
@@ -1857,6 +1863,12 @@ def apply(args):
     if request["checks"].get(part) == "skipped":
         print(f"no check ran on the {part} part: the request was made with --no-checks")
     root = checkout(args.checkout)
+    if part == "move":      # it was written before the new release had run anywhere
+        read = lambda path: (root / path).read_text(encoding="utf-8")
+        missing = litert_weekly_pin.missing_programs(read, request["runtime"], request["version"])
+        require(not missing, f"the pin does not move to {request['version']} yet: " + "; ".join(missing.values()))
+        for said in litert_weekly_pin.without_a_run(read, request["version"]):
+            print(said)
     base, names = request["base"], [request[part]["patch"]]
     require(subprocess.run(["git", "-C", str(root), "merge-base", "--is-ancestor", base, "HEAD"], capture_output=True).returncode == 0,
             "HEAD does not come after the request base")

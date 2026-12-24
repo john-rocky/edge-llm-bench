@@ -25,7 +25,7 @@ sys.dont_write_bytecode = True
 from release_manifest import PLATFORMS, SHA256, VERSION, by_key, read_json, require
 import litert_weekly_pin
 from litert_weekly_pin import DEFAULT_TAG, LOCK_BLOCKS, coherent_tag
-from validate_cells import parse_line
+from validate_cells import STAYS, lists_that_run, parse_line
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "android/scripts"))
 from pins_add import Refused, TOOLS, build_entry, sha256_file, without_ndk_build
@@ -35,6 +35,8 @@ PUBLIC_INDEX = "https://raw.githubusercontent.com/john-rocky/edge-llm-bench/main
 RELEASE_DOWNLOAD = "https://github.com/john-rocky/edge-llm-bench/releases/download"
 LOCK = Path(litert_weekly_pin.LOCK)
 PINS = Path(litert_weekly_pin.ANDROID_PINS)
+WINDOWS_PINS = Path(litert_weekly_pin.WINDOWS_PINS)
+LINUX_FILES = Path(litert_weekly_pin.LINUX_FILES)
 BOOTSTRAP = Path(litert_weekly_pin.BOOTSTRAP)
 SCHEDULE = Path("ops/dashboard-v1/schedule.json")
 # model_list.py writes these lists with the build the weekly one names, and its check compares every one of them, whether the
@@ -151,14 +153,16 @@ def weekly_matrix_files(root):
 
 
 def lists_of(root):
-    """-> (every cells file, those whose LiteRT-LM rows follow the pin: the week's and the ones model_list.py writes)."""
+    """-> (every cells file, those whose LiteRT-LM rows follow the pin: the week's, every other one that a job runs, as the lists for a
+    few nights and the first-look ones (validate_cells.py --check-builds asks that of them), and the ones model_list.py writes)."""
     def generated(path):
         with checkout_path(root, path).open(encoding="utf-8") as stream:
             return any(line.startswith(GENERATED) for line in islice(stream, 5))
 
     weekly = weekly_matrix_files(root)
     files = {*weekly, *(path.relative_to(root) for path in checkout_path(root, Path("matrices")).glob("*.cells"))}
-    return sorted(files), sorted({*weekly, *filter(generated, files)})
+    running = map(Path, lists_that_run(checkout_path(root, SCHEDULE), root))
+    return sorted(files), sorted({*weekly, *running, *filter(generated, files)})
 
 
 def release_key(tag):
@@ -193,9 +197,11 @@ def matrix_edits(root, files, old, target):
     for path in files:
         source, taken = without_beside(checkout_path(root, path).read_bytes().decode("utf-8"), target)
         lines, count = [], 0
+        stays = {f"engine-build={line[1]}" for line in map(STAYS.match, source.splitlines()) if line}   # the list says why it keeps it
         for raw in source.splitlines(keepends=True):
             row, mark, comment = raw.partition("#")
-            if row.split(maxsplit=2)[:2] == ["android", "litert-lm"] and pattern.search(row):
+            named = pattern.search(row) if row.split(maxsplit=2)[:2] == ["android", "litert-lm"] else None
+            if named and named[0] not in stays:
                 _, _, _, _, opts = parse_line(row)
                 if not (opts.get("manual") or opts.get("exclude")):
                     row = pattern.sub(rf"engine-build={target}\1", row)
@@ -367,7 +373,7 @@ def json_edit(data, original):
     return text.encode("utf-8") + (b"\n" if original.endswith(b"\n") else b"")
 
 
-def review_report(root, old, target, since, archives):
+def review_report(root, old, target, since, archives, programs):
     patch_dir = checkout_path(root, Path("ios/BenchmarkApp/patches"))
     patches = sorted(patch_dir.glob("litert-lm-*.patch"))
     lines = [
@@ -377,6 +383,11 @@ def review_report(root, old, target, since, archives):
     for (platform, variant), choices in archives.items():
         for _, row in choices:
             lines.append(f"- {platform} {variant}: `{row['name']}` (SHA-256 `{row['sha256']}`)")
+    if programs["windows"]:
+        lines.append(f"- windows: the build on record in `{WINDOWS_PINS}` "
+                     f"(SHA-256 `{programs['windows']['litert_lm_advanced_main_windows_sha256']}`)")
+    if programs["linux"]:
+        lines.append(f"- linux: `{programs['linux']['artifact']}` (SHA-256 `{programs['linux']['artifact_sha256']}`)")
     lines.extend([
         "", "## Review before rollout", "",
         "Run these checks before accepting the move. This script runs none of them.", "",
@@ -472,6 +483,13 @@ def move(root, args, archives):
         return
     require(all(args.date >= litert[block]["since"] for block in LOCK_BLOCKS),
             "--date precedes a current platform pin")
+    # every platform moves in this one change, or none does: a row left on the old release is held (session_check.py, pin-drift)
+    read = lambda path: checkout_path(root, Path(path)).read_text(encoding="utf-8")
+    missing = litert_weekly_pin.missing_programs(read, "litert-lm", args.target, measured=not args.ahead)
+    require(not missing, f"the pin moves on every platform at once, and not yet to {args.target}: " + "; ".join(missing.values()))
+    windows_bytes = checkout_path(root, WINDOWS_PINS).read_bytes()
+    windows, linux = json.loads(windows_bytes), read_json(checkout_path(root, LINUX_FILES))
+    programs = {"windows": windows["litert-lm"].get(args.target), "linux": linux["litert-lm"].get(args.target)}
     capture = f"{args.date} Android, Mac and iPhone dashboard pin"
     require(capture not in litert["captures"], f"{LOCK}: already has a capture for {args.date}")
     files, pinned = lists_of(root)
@@ -480,7 +498,7 @@ def move(root, args, archives):
     if report_path.exists():
         require(report_path.read_bytes().startswith(REPORT_HEADER.encode()),
                 f"{REPORT}: existing file is not a pin move report")
-    report = review_report(root, old, args.target, args.date, archives)
+    report = review_report(root, old, args.target, args.date, archives, programs)
     print(f"{old} -> {args.target} on {args.date}")
     print(f"{LOCK}: update mac, ios and android tags and dates, preserve previous pins, add capture")
     print(f"{BOOTSTRAP}: update default LITERTLM_TAG")
@@ -491,6 +509,12 @@ def move(root, args, archives):
         checkout_path(root, destination)
         _, row = archives["android", variant][0]
         print(f"{destination}: install {row['name']} (sha256 {row['sha256']})")
+    if programs["windows"]:
+        print(f"{WINDOWS_PINS}: update the Windows default to the build on record")
+    if programs["linux"]:
+        print(f"{LINUX_FILES}: no change, the Linux list follows the pin and {programs['linux']['artifact']} is on record")
+    for said in [] if args.ahead else litert_weekly_pin.without_a_run(read, args.target):
+        print(f"Before the approval: {said}")
     for path, (count, taken) in counts.items():
         print(f"{path}: update engine-build in {count} row(s)"
               + (f", take out {taken} beside= row(s)" if taken else ""))
@@ -509,6 +533,9 @@ def move(root, args, archives):
 
         pins["android_pins"]["litert-lm"] = args.target
         update_lock(litert, pins["litert-lm"][args.target], archives, args.target, args.date)
+        if programs["windows"]:
+            windows["windows_pins"]["litert-lm"] = args.target
+            edits[WINDOWS_PINS] = json_edit(windows, windows_bytes)
         edits.update({
             LOCK: json_edit(lock, lock_bytes),
             PINS: json_edit(pins, pins_bytes),
@@ -528,6 +555,9 @@ def main(argv=None):
     parser.add_argument("--beside", action="store_true",
                         help="move nothing: only record the release's Android builds in android/engine-pins.json, for "
                              "rows that run it beside the pinned release (beside=<tag>)")
+    parser.add_argument("--ahead", action="store_true",
+                        help="write the move although the Windows PC or the Linux machine has not measured the release yet, to see "
+                             "what it changes; version_trigger.py apply asks for the runs before the move goes on")
     args = parser.parse_args(argv)
     try:
         for tag in (args.target,) if args.old is None else (args.target, args.old):

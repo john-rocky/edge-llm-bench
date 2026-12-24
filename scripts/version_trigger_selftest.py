@@ -452,6 +452,7 @@ def llama_builds(temp, root, prepare, case):
     assert "Found b300 (v1.3.0), newer than the pinned b100." in said
     assert f"its android build: {entry['artifact']}, fetched from the project's release page, sha-256 " in said.lower()
     assert hashlib.sha256(hub.files[archive]).hexdigest() in said
+    assert said.endswith(" --checkout DIR --part beside (now).\n"), said
     case("the request names the release and the archive its build comes from")
     hub.asked.clear()
     commit(after, "The lines are on main")
@@ -1232,7 +1233,7 @@ from pathlib import Path
 import sys
 sys.path.insert(0, {str(SCRIPTS)!r})
 import pin_bump
-assert '--from' in sys.argv and '--index' in sys.argv
+assert '--from' in sys.argv and '--index' in sys.argv and ('--beside' in sys.argv or '--ahead' in sys.argv)
 assert json.loads(Path(sys.argv[sys.argv.index('--index') + 1]).read_text())['schema'] == 1
 if '--dry-run' not in sys.argv:
     pins = json.loads(Path('android/engine-pins.json').read_text())
@@ -1376,6 +1377,7 @@ if '--beside' in sys.argv:
         prepare(output=temp / "entered-offline", target=entered, bump=failure)
         req = read(temp / "entered-offline/litert-lm-v0.21.0/REQUEST.json")
         assert req["beside"]["twins"] == 3 and req["record_rc"] == 2 and req["move"]["patch"] is None
+        assert req["move"]["reason"] == "pin_bump exited 2: a server that does not answer", req["move"]
         case("a build that is entered already keeps its entry word for word, and its lines need no download")
         said = prepare(output=temp / "greedy", bump=greedy, expected=2)
         assert "more would change than the added builds of litert-lm v0.21.0" in said and not any((temp / "greedy").iterdir())
@@ -1385,7 +1387,23 @@ if '--beside' in sys.argv:
         req = read(temp / "silent/litert-lm-v0.21.0/REQUEST.json")
         assert req["beside"]["twins"] == 3 and req["move"]["patch"] is None, req["move"]
         assert re.search(r"it could not be made: .*No such file.*pin-bump-report.md", req["move"]["reason"]), req["move"]
-        assert "The pin cannot move yet" not in (temp / "silent/litert-lm-v0.21.0/SUMMARY.md").read_text()
+        said = (temp / "silent/litert-lm-v0.21.0/SUMMARY.md").read_text()
+        assert "The pin cannot move yet" not in said and "--part move" not in said, said
+        assert said.endswith(" --checkout DIR --part beside (now).\nFor a request with the move of the pin: delete this folder and run the trigger again.\n"), said
+        whole = (folder / "SUMMARY.md").read_text()
+        assert whole.endswith(" --checkout DIR --part beside (now), and --part move (at the rollout date).\n"), whole
+        case("the summary names the parts that are there, and the way to a move that is not")
+        idle = put(temp, "idle_bump.py", "from pathlib import Path\nimport sys\nif '--beside' not in sys.argv:\n    Path('pin-bump-report.md').write_text('x')\n"
+                   "    raise SystemExit(0)\n" + fake.read_text())
+        prepare(output=temp / "idle", bump=idle)
+        move = read(temp / "idle/litert-lm-v0.21.0/REQUEST.json")["move"]
+        assert move["patch"] is None and move["reason"] == "it could not be made: pin_bump ended well and changed no file", move
+        try:
+            version_trigger.git(root, "-c", "user.name=x", "show-ref", "--verify", "--quiet", "refs/heads/none")
+            assert False, "a git command that failed was taken for one that did not"
+        except ValueError as e:
+            assert str(e) == "git show-ref exited 1", e
+        case("a move that changed nothing says so, and a git command that says nothing is named")
         trigger("approve", temp / "silent/litert-lm-v0.21.0", "--by", "Somebody")
         broken = temp / "silent-target"
         git(temp, "clone", "-q", str(root), str(broken))
@@ -1713,6 +1731,34 @@ if '--beside' in sys.argv:
         commit(nightly, "results 4")
         assert "the pin is on v0.21.0 here" in apply(target=nightly) and git(nightly, "status", "--porcelain") == ""
         case("both parts go on after commits that touch results/ alone")
+
+        # a machine whose list follows the pin: the move is prepared ahead of its first run, and goes on after it
+        machine = temp / "machine"
+        git(temp, "clone", "-q", str(root), str(machine))
+        schedule = read(machine / "ops/dashboard-v1/schedule.json")
+        schedule["devices"]["pc"] = {"platform": "windows", "parts": [{"tag": "chat", "cells": "matrices/windows.cells"}]}
+        put(machine, "ops/dashboard-v1/schedule.json", schedule)
+        put(machine, "matrices/windows.cells", "".join(
+            f"windows litert-lm example/model short-chat backend={backend} context-tokens=2048 file=model.litertlm\n" for backend in ("cpu", "gpu")))
+        put(machine, "windows/engine-pins.json", {"windows_pins": {"litert-lm": "v0.19.0"}, "litert-lm": {"v0.21.0": {"tag": "v0.21.0"}}})
+        columns = "platform,runtime,engine_version,decode_tps\n"
+        put(machine, "results/summary/device-runs.csv", columns)
+        commit(machine, "A list for Windows")
+        prepare(output=temp / "requests-machine", target=machine)
+        asked = temp / "requests-machine/litert-lm-v0.21.0"
+        assert read(asked / "REQUEST.json")["move"]["patch"] == "move.patch"
+        trigger("approve", asked, "--by", "Somebody")
+        move = lambda expected: trigger("apply", asked, "--checkout", machine, "--part", "move", expected=expected)
+        assert "the pin does not move to v0.21.0 yet: Windows has not measured v0.21.0 yet" in move(2)
+        assert git(machine, "status", "--porcelain") == ""
+        phones = temp / "machine-beside"
+        git(temp, "clone", "-q", str(machine), str(phones))
+        trigger("apply", asked, "--checkout", phones, "--part", "beside")       # the lines beside the pin wait for nobody
+        put(machine, "results/summary/device-runs.csv", columns + "windows,litert-lm-cpu,v0.21.0,9.9\n")
+        commit(machine, "The first run there")
+        assert "Windows has no run of v0.21.0 on its GPU yet" in move(0)
+        assert read(machine / "android/engine-pins.json")["android_pins"]["litert-lm"] == "v0.21.0"
+        case("the move is prepared before a machine has measured the release, and applied only after")
 
         # the checks: a small workflow of this tree, one step of which turns red with the lines beside
         step = "      - run: '! grep -q \"beside=v0.21.0\" matrices/android.cells'\n"

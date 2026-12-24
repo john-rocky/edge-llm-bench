@@ -63,6 +63,8 @@ RENAMED = {"lfm3-vl-2b": ("LiquidAI/LFM3-1.7B-GGUF", "LiquidAI/LFM3-VL-2B-GGUF")
 NEW, NEW_JOB = "v0.22.0", (S26, "qwen3-0.6b", "litert-lm-gpu", TEXT)
 ROW = ("android litert-lm litert-community/Qwen3-0.6B long-context-1024-gen256 backend=gpu engine-build={0}-pregpu "
        "file=Qwen3-0.6B_dynamic_wi4b32_afp32.litertlm context-tokens=2048{1}\n")
+# what the runs were measured with; llama.cpp moved between the two days
+PINNED, LLAMA = {"litert-lm": "v0.21.0", "llama.cpp": "b13368"}, dict(tag="b13368", since="2026-12-21", previous={"tag": "b12986"})
 passed = failed = 0
 
 
@@ -181,6 +183,12 @@ def checkout(tmp):
     os.makedirs(os.path.join(top, "results", "raw"))
     shutil.copytree(os.path.join(RAW, LAB_P8), os.path.join(top, "results", "raw", LAB_P8))
     subprocess.run([sys.executable, "scripts/build_summary.py"], cwd=top, check=True, capture_output=True)
+    # the runs in these folders are of the releases of their days: the pins stay on them here, whatever this checkout pins by now
+    pins, lock = (load(os.path.join(top, f)) for f in ("android/engine-pins.json", "environment.lock.json"))
+    pins["android_pins"].update(PINNED)
+    lock["arms"]["llama.cpp"].update(LLAMA)
+    dump(os.path.join(top, "android/engine-pins.json"), pins)
+    dump(os.path.join(top, "environment.lock.json"), lock)
     git(top, "init", "-q", "-b", "main")
     git(top, "config", "user.name", "test")
     git(top, "config", "user.email", "test@example.com")

@@ -990,11 +990,16 @@ RELEASE_BUILD = re.compile(r"^(?:b\d+|v\d+(?:\.\d+)+)(-pregpu|-snapdragon)?$")
 STAYS = re.compile(r"^# engine-build (\S+) stays: \S")
 
 
+def lists_named(schedule):
+    """The cells files that the text of a schedule names, as paths under the checkout."""
+    return set(re.findall(r'"(matrices/[^"\s]+\.cells)"', schedule))
+
+
 def lists_that_run(schedule_path=DEFAULT_SCHEDULE, root=ROOT):
     """The cells files that the recurring job and ./bench cloud-week run, and PLAN_LISTS, as paths under the checkout."""
     from cloud_week import settings
     with open(schedule_path, encoding="utf-8") as fh:
-        names = set(re.findall(r'"(matrices/[^"\s]+\.cells)"', fh.read()))
+        names = lists_named(fh.read())
     names |= {*settings.LISTS.values(), *settings.FIRST_LISTS.values(), *PLAN_LISTS}
     return sorted(name for name in names if (Path(root) / name).is_file())
 

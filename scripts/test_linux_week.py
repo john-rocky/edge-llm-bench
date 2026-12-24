@@ -574,7 +574,11 @@ class ReaderTest(Quiet):
         """As SESSION.json names a file, from the checkout: an absolute one would hold the account's name."""
         return os.path.relpath(self.temp / name, engines.ROOT)
 
-    def session(self, *beside, reply=REPLY, day="2026-12-23", more=0):
+    # the session runs the releases pinned now, so its day is no earlier than theirs (environment.lock.json)
+    LOCK = json.loads((engines.ROOT / "environment.lock.json").read_text())["arms"]
+    DAY = max("2026-12-23", LOCK["litert-lm"]["mac"]["since"], LOCK["llama.cpp"]["since"])
+
+    def session(self, *beside, reply=REPLY, day=DAY, more=0):
         name = f"{day}-dashboard-v1-linux-cpu-0600-linux"
         folder = self.temp / name
         shutil.rmtree(folder, ignore_errors=True)
@@ -668,7 +672,7 @@ class ReaderTest(Quiet):
         self.assertEqual(self.table()["llama.cpp"], ("measured", "12.0"))   # of both lists together it would be 37.0
         with (self.temp / "summary/device-runs.csv").open(newline="") as fh:
             ways = {(r["campaign"][:10], r["harness_stamp"]) for r in csv.DictReader(fh)}
-        self.assertEqual(ways, {("2026-12-16", "the way before"), ("2026-12-23", cpu.STAMP)})
+        self.assertEqual(ways, {("2026-12-16", "the way before"), (self.DAY, cpu.STAMP)})
 
     def test_the_history_page_and_the_digest_show_the_column(self):
         folder, _, _ = self.session("b99999")
