@@ -39,6 +39,7 @@ NOTE_WORDS = (
     ("the size of a model file is not known", "not measured in turns"), ("the reply had not the same number", "replies of different lengths"),
     ("a reply ended before", "a reply ended early"), ("a reply was longer", "a reply ran too long"), ("the prompt had not the same number", "prompts of different lengths"),
     ("it is not known where this runtime's prompt clock stops", "prompt clock not known"), ("the number of the", "token count not recorded"), ("the first token was not timed by the same clock", "timed by different clocks"),
+    ("the phone was already hot when a counted run began", "phone was hot"),
     ("a launch did not start at the heat state nominal", "started warm"), ("the processor's clock", "clock at the start"))
 BUILT_CACHE = "each of the launches of one side also built the engine's file cache"
 # Reasons between two numbers that _of_itself says of the one they concern

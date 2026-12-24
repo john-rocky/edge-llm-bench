@@ -772,8 +772,12 @@ Not yet, these rows are measured the older way:
 - A run with the system's Low Power Mode on is in no number (`low-power-mode`, §14): the mode holds the processors down.
 - A Windows launch counts also when somebody logged in over the network while it ran, and the number says so (§14). A login
   starts programs of its own for some seconds. What they cost is read like any other work beside a launch.
-- An iPhone launch that starts in another heat state than "nominal" has no order, on any place of compute. Nor has a number from
-  a run that started with less than 20 % of the battery; it says "battery at the start: 15 %". The app stores the level at the
+- On a phone every launch must start at "nominal" for an order on the CPU, GPU or NPU. A missing state on Android leaves
+  the order alone. If a counted run starts hot, the report gives no order, says why and exits with 2. An iPhone is hot at
+  serious or critical, Android at severe or higher. An unknown state counts as hot. Heat that comes during a launch is the
+  engine's own work, and its user gets exactly that speed: the order stands, and its line names the heat at the end. An
+  iPhone run that started with less than 20 % of the battery has no order either.
+  The number says "battery at the start: 15 %". The app stores the level at the
   end of the run and how far it fell, and the start is their sum.
 - A device can slow down within a launch. Where a counted pass reads below 0.9 of the pass right before it (the middle one of
   the launches), nobody knows which of the two speeds the runtime has. The prompt speed, the reply speed and the first token are

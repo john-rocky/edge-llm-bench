@@ -444,8 +444,12 @@ and up to 1.72 times for longer runs. The report uses those limits for both engi
 chats. It allows another 0.052 seconds for rounding. A lead smaller than this room for error carries a warning.
 The clock checks both speeds together, so a mistake in just one can be harder to see.
 
-The order line names any heat state above nominal at the start or end and marks a CPU clock limit as on the
-results page. A clock limit that falls after a free start can still count. A phone that started with its CPU
+On either phone, the CPU, GPU and NPU need a nominal start on every launch for an order. Android can still
+give an order when the state is missing. A counted run that starts hot rules out an order and makes the
+command exit with 2. Hot means serious or critical on an iPhone, severe or higher on Android, or an
+unrecognized state. The order line gives the reason. Heat that comes during a run is the engine's own work, so
+the order stands and its line names the heat at the end.
+The line marks a CPU clock limit as on the results page. A clock limit that falls after a free start can still count. A phone that started with its CPU
 clock already held down can have speeds without an order.
 
 The phone run starts in the background. The command prints its process id, its log file, and the `--report` command for
@@ -560,7 +564,7 @@ In the report:
 - When the counted runs of a file read at speeds more than 5 % apart, the ratio line has no prefill ratio and says so.
 - The command prints the table, says `Not all checks passed` and exits with 2 when a speed is missing or must not be used:
   a run did not finish, a reply is broken or off the question or could not be checked, the speed an engine reports does not
-  fit the time its runs took, the computer was busy, or an iPhone was already hot when a run that counts began.
+  fit the time its runs took, the computer was busy, or a phone was already hot when a counted run began.
 - When the runs or starts of an engine lie more than 5 % apart, the command exits with 0, but that speed is marked
   `(rough)`, the last line names it, and how many times as fast an engine is, is said as a range. Run the command again
   when the computer is quiet.

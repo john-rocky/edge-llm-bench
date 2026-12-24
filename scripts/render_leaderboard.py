@@ -48,6 +48,8 @@ import statistics
 import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "android", "bench"))
+from device_probe import THERMAL_NAMES  # noqa: E402
 import version_pins  # noqa: E402
 from bench_common import (COUNTED_PASSES, DEVICE_DISPLAY, LATER_GAIN, MIDDLE, RISE_LIMIT, VERSION_NIGHT, artifact_entry, atomic_write, engine_of,  # noqa: E402
                           bandwidth_utilization, corrected_quant, drafter_of, file_is, fmt_bw, launch_rows, logical_model, other_pass,
@@ -878,9 +880,8 @@ def _cores_and_threads(one, other):
 
 def _phone_cpu_unlike(plat, a, b):
     """What an order on a phone's CPU needs besides the same state: one sitting in turns with two launches a side or more, and
-    the same start of each: on Android a free clock, or on a lab phone, which holds its ceilings down, one held alike; on an
-    iPhone, where no program can read a ceiling, the heat state "nominal". A phone lowers the clock ceiling of its CPU as it
-    warms (cpu-cap-rule). How far it falls during a launch is the engine's own work and no condition."""
+    a nominal start. Android also needs a free clock, or on a lab phone, one held alike. A fall in the clock ceiling during
+    a launch can count when the phone started free (cpu-cap-rule)."""
     if a["date"] != b["date"] and a["campaign"] != b["campaign"]:
         yield "measured on different days", f"measured {a['date']}", f"measured {b['date']}"
     elif a["campaign"] != b["campaign"]:
@@ -892,13 +893,28 @@ def _phone_cpu_unlike(plat, a, b):
     yield from _start_unlike(plat, a, b)
 
 
+# Only these states are known to leave the processors free. Android starts throttling at status 3 (severe).
+COOL = {"ios": {"nominal", "fair"}, "android": {name for status, name in THERMAL_NAMES.items() if status < 3}}
+WARM_LAUNCH = "a launch did not start at the heat state nominal"
+HOT_RUN = "the phone was already hot when a counted run began"
+
+
+def _phone_heat(a, b):
+    """What the heat takes away: a launch that started warm, a counted pass that began hot. Heat that comes during a launch is the engine's own work, and
+    its user gets exactly that speed: order_notes names it."""
+    heat = [x.get("start_heat", []) for x in (a, b)]
+    warm = sorted({h for states in heat for h in states if h != "nominal"})
+    if warm:
+        yield (f"{WARM_LAUNCH} ({', '.join(warm)})",
+               *(f"heat at the start: {', '.join(h)}" if h and h != ["nominal"] else "" for h in heat))
+    if hot := sorted({h for x in (a, b) for h in x.get("hot_start", ())} - set(warm)):
+        yield f"{HOT_RUN} ({', '.join(hot)})", "", ""
+
+
 def _start_unlike(plat, a, b, one_job=True):
-    """The start of each launch on a phone's CPU, as _phone_cpu_unlike asks for it; one_job: on a lab phone in one job, too."""
+    """The start of each launch on a phone's CPU, as _phone_cpu_unlike asks for it."""
+    yield from _phone_heat(a, b)
     if plat == "ios":
-        heat = [x["start_heat"] for x in (a, b)]
-        if any(h != ["nominal"] for h in heat):    # elsewhere on an iPhone _blocked asks it
-            yield ("a launch did not start at the heat state nominal",
-                   *("" if h == ["nominal"] else f"heat at the start: {', '.join(h) or 'not recorded'}" for h in heat))
         return
     starts = [x["cpu_start_drops"] for x in (a, b)]
     if None in starts:
@@ -2009,8 +2025,8 @@ def _blocked(plat, task, one, other, metric):
                 out.append(_heat_words(plat, one, other))
         elif not by_table and ((plat, where[0]) in (("mac", "CPU"), ("linux", "CPU")) or a["device"].split(" (DDP ")[0] == IPHONE_17_PRO) and min(len(a["launches"]), len(b["launches"])) < 2:
             out.append("one side has a single launch, and here one launch a side gave false orders")
-        if plat == "ios" and (warm := sorted({h for x in (a, b) for h in x["start_heat"] if h != "nominal"})):
-            out.append(f"a launch did not start at the heat state nominal ({', '.join(warm)})")
+        if plat in COOL:
+            out += _whys(_phone_heat(a, b))
         if not by_table and plat in ("android", "windows") and min(len(a["launches"]), len(b["launches"])) < 3 <= min((x["ranges"][metric] or [0, 0, 0])[2] for x in (a, b)):
             out.append("one side has fewer than 3 launches")
     if metric == "decode_tps" and any(reply_clocks_apart(x) for x in (a, b)):
@@ -2104,7 +2120,7 @@ def _holds(task, sides, ends, who, metric, digits, needs, why=None):
 
 # What an order never looks past, however large the lead: a reply that failed or drew its tokens at random, another number of threads than the maker's, a number
 # known to be timed another way, another context length, two states where nobody has timed one runtime in both (state_line)
-NEVER_BEYOND = (NO_RELEASE, "not timed in the same state", "a reply repeats itself", "a reply was longer", "a reply ended before its token limit", "tokens drawn at random", "not the number of threads", "the number of threads", "the reply did not start at the same place",
+NEVER_BEYOND = (WARM_LAUNCH, HOT_RUN, NO_RELEASE, "not timed in the same state", "a reply repeats itself", "a reply was longer", "a reply ended before its token limit", "tokens drawn at random", "not the number of threads", "the number of threads", "the reply did not start at the same place",
                 "one side was measured by the Mac and iPhone program", "not the same kind of number", "the first token was not timed by the same clock", "not the same context length", WRONG_CLOCK)
 HEAVY_WORDS = ("a model of 12 GB or more", "the size of a model file is not known")
 
@@ -2590,6 +2606,8 @@ def order_notes(plat, task, one, other, metric, names=(), files=True):
     names, out, (ahead, behind) = names or [runtime_name(x[0]) for x in (one, other)], [set_words(older)] if older else [], (got[0], 1 - got[0])
     if plat == "android":
         out += [f"{name}: {note}" for name, (arm, a) in zip(names, (one, other)) for note in android_marks(task, arm, a)]
+    elif plat == "ios":
+        out += [f"{name}: heat at the end: {', '.join(a['hot_end'])}" for name, (_, a) in zip(names, (one, other)) if a.get("hot_end")]
     if files and (said := files_note(one, other, names)):
         out.append(said)
     if far := beyond_conditions(plat, task, one, other, metric):
@@ -3566,7 +3584,7 @@ def prompt_note(apart):
 
 
 def android_marks(task, arm, a):
-    """The page's clock mark and the heat states the phone reported. Neither changes the order."""
+    """The page's clock mark and the heat states the phone reported."""
     notes = []
     if a.get("cpu_capped_counted_n"):
         from render_dashboard import cap_fields, cap_mark
@@ -3882,6 +3900,10 @@ def arm_row(rows, include_cpu_capped=False, later=False, first=False):
         p_runs = [r for r in p_runs if fnum(r["decode_tps"])]
     p_launched = [r for r in launched if (not p_regime or r["cold_run"] == ("False" if p_regime == "warm" else "True"))
                   and (not second_pass_due or fnum(r["decode_tps"]))]
+    # A middle value can stand for several runs. Any of them could have been hot.
+    heat_runs = [p for r in p_runs for p in r.get(COUNTED_PASSES, [r])]
+    cool = COOL.get(next(iter(plats)), set()) if len(plats) == 1 else set()
+    launch_starts = [r for r in sess if r["cold_run"] == "True"] or p_runs
     # the prompt rate of a run whose prompt clock stopped early is in no number (run_flags.PROMPT_CLOCK_EARLY)
     clock_early = [run_flags.PROMPT_CLOCK_EARLY in run_flags.row_flags(r) for r in p_runs]
     prefill = [fnum(r["prefill_tps"]) for r, early in zip(p_runs, clock_early) if not early]
@@ -3967,8 +3989,10 @@ def arm_row(rows, include_cpu_capped=False, later=False, first=False):
         "beside_mean": statistics.mean(fnum(r["beside_cores"]) for r in p_runs) if p_runs and all(r.get("beside_read") == "counted passes" for r in p_runs) else None,
         # each pass records the heat it started at, and a launch started at that of its first pass; where none is marked as the
         # first, that of the runs behind the number
-        "start_heat": sorted({r.get("thermal_initial") or "" for r in [r for r in sess if r["cold_run"] == "True"] or p_runs} - {""}),
-        "end_heat": sorted({r.get("thermal_final") or "" for r in p_runs} - {""}),
+        "start_heat": sorted({r.get("thermal_initial") or ("not recorded" if r.get("platform") == "ios" else "") for r in launch_starts} - {""}),
+        "end_heat": sorted({r.get("thermal_final") or "" for r in heat_runs} - {""}),
+        "hot_start": sorted({r.get("thermal_initial") for r in heat_runs} - cool - {"", None}),
+        "hot_end": sorted({r.get("thermal_final") for r in heat_runs} - cool - {"", None}),
         "sampler": sampler_words(p_runs),
         "sampled": sorted({run_flags.sampled_at(r) for r in p_runs} - {""}),
         # the lowest battery level that a run behind the number started at, where one was too low (None: none was)

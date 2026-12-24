@@ -5347,7 +5347,9 @@ class PhoneCompareTest(unittest.TestCase):
         for start, low, initial, final, words in (
                 (1, .6, "nominal", "nominal", "◇ cpu-capped, counted (long input), max drop 40.0 %"),
                 (.6, .6, "nominal", "nominal", "the processor's clock was already lowered at the start"),
-                (1, 1, "serious", "serious", "heat at the start: serious"),
+                (1, 1, "light", "nominal", "did not start at the heat state nominal (light)"),
+                (1, 1, "nominal", "moderate", "heat at the end: moderate"),
+                (1, 1, "serious", "serious", "did not start at the heat state nominal (serious)"),
                 (1, 1, "nominal", "severe", "heat at the end: severe")):
             with self.subTest(words=words):
                 folder = self.two_pass_records({"litert-lm-cpu": 40, "litert-lm-gpu": 30, "llama.cpp": 20})
@@ -5362,10 +5364,13 @@ class PhoneCompareTest(unittest.TestCase):
                                 policy.update(start=start * policy["hw"], min=low * policy["hw"])
                     path.write_text(json.dumps(record))
                 rc, output, error = self.phone_order(folder)
-                self.assertEqual(rc, 0, output + error)
+                hot = initial == "serious"
+                self.assertEqual(rc, 2 if hot else 0, output + error)
                 reply = output.split("litert-lm-cpu / llama.cpp: ")[1].splitlines()[2]
                 self.assertIn(words, reply)
-                self.assertEqual("is faster" in reply, start == 1)
+                self.assertEqual("is faster" in reply, start == 1 and initial == "nominal")
+                if hot:
+                    self.assertIn(f"the Android phone was already hot when a run began ({initial}), so its speeds are not a result", output.splitlines()[-1])
 
     def test_android_reads_the_counted_reply_even_after_a_passing_screen(self):
         for text, why in (("The phone offers the of privacy and and fast offline answers from a local model on the device.",
@@ -5648,10 +5653,20 @@ class PhoneCompareTest(unittest.TestCase):
                 path.write_text(json.dumps(record))
             rc, output, error = self.cli("--report", str(folder))
             self.assertEqual((rc, error), (code, ""), output)
-            said = (f"Not all checks passed. llama.cpp on its own benchmark: the phone was already hot when a run began ({state}), so its speeds "
+            said = (f"Not all checks passed. llama.cpp on its own benchmark: the iPhone was already hot when a run began ({state}), so its speeds "
                     "are not a result. Let the phone cool down, then measure again.")
             self.assertEqual(output.splitlines()[-1].startswith(said), code == 2, output)
             self.assertIn("litert-lm / llama.cpp: prefill", output)     # the numbers stay in the table
+
+    def test_a_counted_run_that_ended_hot(self):
+        """The heat came during the launch: the engine's own work, so nothing is refused (test_machine_state.py has the order)."""
+        folder = self.iphone_records({})
+        path = folder / f"device-jsonl/llama.cpp_{compare.TASKS[1]}_2.json"
+        before = self.cli("--report", str(folder))
+        record = json.loads(path.read_text())
+        record["metrics"]["finalThermalState"] = "serious"
+        path.write_text(json.dumps(record))
+        self.assertEqual((self.cli("--report", str(folder)), before[0]), (before, 0))
 
     def test_iphone_report_refuses_wrong_token_counts_and_names_lost_launches(self):
         folder = self.iphone_records({})

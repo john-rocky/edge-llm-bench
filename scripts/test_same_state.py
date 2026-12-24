@@ -888,6 +888,18 @@ class SameState(unittest.TestCase):
         self.assertEqual(said(cpuSetupForm=1, cpuAffinity="none", engineCommand=cli), ("none", "4"))
         self.assertEqual(said(system="macOS", cpuAffinity="none", engineCommand=cli), ("", ""))
 
+    def test_android_heat_on_the_gpu_and_npu(self):
+        for place in ("gpu", "npu"):
+            one = cell("android", "litert-lm-" + place, (50, 50, 50), NATIVE, pass_state=FIRST, thermal_initial="nominal")
+            for initial, final, reason in (("moderate", "moderate", "did not start"), ("severe", "severe", "did not start"), ("unknown", "nominal", "did not start"),
+                                           ("", "", ""), *(("nominal", h, "") for h in ("light", "moderate", "severe", "critical", "shutdown"))):
+                other = cell("android", "llama.cpp-" + place, (10, 10, 10), NATIVE, pass_state=FIRST,
+                             thermal_initial=initial, thermal_final=final)
+                with self.subTest(place=place, initial=initial, final=final):
+                    words = board.order_words("android", NATIVE, one, other)
+                    self.assertEqual(bool(board.order("android", NATIVE, one, other)), not reason, words)
+                    self.assertIn(reason or (final and f"heat at the end: {final}"), words)
+
     def test_a_phones_cpu_needs_five_things(self):
         INT4, Q4 = FOUR["model_file"], "m-Q4_K_M.gguf"
 
@@ -951,11 +963,12 @@ class SameState(unittest.TestCase):
         self.assertEqual(why(iphone("llama.cpp-cpu", (5,)), first, "ios")[1:], ["one side has a single launch"])
         for heat in ("fair", ""):
             self.assertEqual(why(iphone("llama.cpp-cpu", (5, 9), heat), first, "ios")[1:],
-                             ["a launch did not start at the heat state nominal"])
+                             [f"a launch did not start at the heat state nominal ({heat or 'not recorded'})"])
         self.assertEqual(why(side("mlx-swift", Q4, (15, 25), plat="ios"), side("core-ai", INT4, (0, 10), plat="ios"), "ios"), [])
-        # the same start is asked on an iPhone's GPU and Neural Engine too, of the launch and not of its later passes; what is not on record is no reason there
+        # the same start is asked on an iPhone's GPU and Neural Engine too, of the launch and not of its later passes.
         for arm in ("mlx-swift", "core-ai-ane"):
-            for heat, want in (("nominal", []), ("", []), ("fair", ["a launch did not start at the heat state nominal (fair)"])):
+            for heat, want in (("nominal", []), ("", ["a launch did not start at the heat state nominal (not recorded)"]),
+                               ("fair", ["a launch did not start at the heat state nominal (fair)"])):
                 self.assertEqual([w for w in board.not_ranked("ios", NATIVE, iphone("litert-lm" + "-npu" * arm.endswith("ane"), (0, 10)), iphone(arm, (5, 15), heat)) if "heat" in w], want, (arm, heat))
         self.assertFalse(any("heat" in w for w in board.not_ranked("mac", NATIVE, *[cell("mac", a, (20, 21, 22), NATIVE, thermal_initial="fair")
                                                                                      for a in ("mlx-swift", "core-ai")])))
@@ -2715,7 +2728,7 @@ class SameState(unittest.TestCase):
     def test_a_change_of_a_version_needs_the_start_of_an_order(self):
         """On a phone's CPU; one function says it for two runtimes and for two versions of one."""
         def why(a, b, arm="litert-lm-cpu", plat="android", lab=False):
-            sides = [{"cpu_start_drops": x, "lab_phone": lab, "start_heat": x} for x in (a, b)]
+            sides = [{"cpu_start_drops": x, "lab_phone": lab, "start_heat": x if plat == "ios" else []} for x in (a, b)]
             return board.slowed_start(plat, arm, *sides, one_job=False)
         lowered = "the processor's clock was already lowered at the start"
         self.assertEqual([why([0, 0], [0, 5]), why([0, 0], [0, 5.1]), why([28, 28], [28, 28])], ["", lowered, lowered])
@@ -2726,7 +2739,7 @@ class SameState(unittest.TestCase):
             same, other = ({"cpu_start_drops": [28, 28], "lab_phone": True, "jobs": {job}} for job in ("a", "b"))
             self.assertEqual([board.slowed_start("android", "litert-lm-cpu", same, b, one_job=one) for b in (same, other) for one in (True, False)],
                              ["", "", "not known to be measured inside one job on one phone of the lab", ""])
-        self.assertEqual([why(["nominal"], [heat], plat="ios") for heat in ("nominal", "fair")], ["", "a launch did not start at the heat state nominal"])
+        self.assertEqual([why(["nominal"], [heat], plat="ios") for heat in ("nominal", "fair")], ["", "a launch did not start at the heat state nominal (fair)"])
         self.assertEqual([why([0, 0], [30, 30], "litert-lm-gpu"), why(None, None, "litert-lm-gpu"), why([0, 0], [30, 30], plat="mac")], [""] * 3)
 
     def test_the_later_passes_alone(self):

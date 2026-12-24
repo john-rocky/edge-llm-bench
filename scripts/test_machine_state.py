@@ -92,8 +92,19 @@ class HeatAtTheStart(unittest.TestCase):
         self.assertIsNone(board.order("ios", LONG, two, number("ios", launch("ios", "llama.cpp", 100, 10))))
 
     def test_heat_that_comes_during_the_launch_is_the_engines_own_work(self):
-        during = number("ios", launch("ios", "mlx-swift", 160, peakThermalState="serious", finalThermalState="serious"))
-        self.assertEqual(board.order("ios", LONG, during, number("ios", launch("ios", "llama.cpp", 100))), (0, board.SAME_BITS))
+        other = number("ios", launch("ios", "llama.cpp", 100))
+        for heat, notes in (("fair", []), ("serious", ["MLX: heat at the end: serious"]), ("critical", ["MLX: heat at the end: critical"])):
+            during = number("ios", launch("ios", "mlx-swift", 160, peakThermalState=heat, finalThermalState=heat))
+            self.assertEqual(board.order("ios", LONG, during, other), (0, board.SAME_BITS))
+            self.assertEqual([n for n in board.order_notes("ios", LONG, during, other, "decode_tps") if "heat" in n], notes)
+
+    def test_a_counted_run_that_begins_hot_has_no_order(self):
+        """The launch began cool. Its second pass alone began hot."""
+        passes = launch("ios", "mlx-swift", 160)
+        passes[1]["metrics"]["initialThermalState"] = "serious"
+        for one, other in ((number("ios", passes), number("ios", launch("ios", "llama.cpp", 100))),):
+            self.assertIsNone(board.order("ios", LONG, one, other))
+            self.assertIn("the phone was already hot when a counted run began (serious)", board.not_ranked("ios", LONG, one, other))
 
     def test_only_an_iphone(self):
         warm = number("mac", launch("mac", "mlx-swift", 160, initialThermalState="fair"))

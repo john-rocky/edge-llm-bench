@@ -79,6 +79,7 @@ REASONS = (
     (r"measured on different days|measured in different sessions|no more than .* apart", "sitting", "both in one session"),
     (r"clock at the start was not recorded|clock was already lowered|did not hold the processor's clock|heat state nominal",
      "sitting", "a start with a free clock, on record"),
+    (r"the phone was already hot when a counted run began", "sitting", "counted runs that begin on a cool phone"),
     (r"not the same wording of the text", "sitting", "both on today's text"),
     (r"context length was not recorded", "sitting", "the context length on record"),
     (r"not the same context length", "maybe", "the list has to set one context length for both"),
