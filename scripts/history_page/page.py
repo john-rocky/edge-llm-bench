@@ -22,6 +22,7 @@ from bench_common import (KNOWN_WRONG, KNOWN_WRONG_AT, KNOWN_WRONG_HEAD, bandwid
 import standings as S
 import steps
 from names import COLOURS, OTHER_COLOUR, device_name, runtime_of, shown_model, version_key, version_name
+from cloud_week.settings import NOT_MEASURED
 from news import CALLED, FIRST_ANSWERS
 from regression_rule import SPREAD_FLAG
 from words import (ANSWERS, METRIC, SHORT_RULE, change_words, day, days, few_runs, how_measured, listing, lower, not_decided_yet, number, recovered,
@@ -816,6 +817,14 @@ def device_section(data, platform, device):
         note += (" A phone in a test lab, not the phone of the same name elsewhere on this page"
                  + (f"; the last run used {len(units)} units of it." if len(units) > 1 else "."))
     out = [f'<section id="{slug(device)}">', f"<h2>{esc(device_words(data, device))}</h2>", f'<p class="soft">{esc(note)}</p>']
+    for sitting in data["last"]:
+        session = data["folder"].sessions.get(sitting, {})
+        listed = session.get("list")
+        if session.get("device_identifier") != device or not isinstance(listed, dict):
+            continue
+        for (phone, label), (name, why) in NOT_MEASURED.items():
+            if phone == session.get("device_name") and label in (listed.get("later") or []):
+                out.append(f'<p>{esc(name)} was not measured this week because {esc(why)}.</p>')
     for processor in sorted({p for p, _ in (*tables, *pairs)}, key=processor_order):
         out.append(f"<h3>{esc(device_name(device, data['folder'].sessions.values())[0])}, {esc(processor)}</h3>")
         wrong = [re.sub("`([^`]*)`", r"<code>\1</code>", esc(line))

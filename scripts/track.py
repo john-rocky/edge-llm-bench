@@ -55,6 +55,7 @@ import model_files  # noqa: E402
 import model_list  # noqa: E402
 import prefetch_models  # noqa: E402
 import validate_cells  # noqa: E402
+from cloud_week.settings import NOT_MEASURED  # noqa: E402
 from pin_bump import PUBLIC_INDEX  # noqa: E402
 
 ROOT = model_list.ROOT
@@ -695,7 +696,8 @@ def standing(d: dict, m: dict, written: bool, before: dict | None = None) -> lis
                                                               if not why or "over this" in why else why))
     for where, what in WEEKS.items():
         week = model_list.week(where, d)
-        at = next((n for n, j in enumerate(model_list.as_taken(d, where, week["jobs"]), 1) if j["model"] == m["id"]), None)
+        jobs = model_list.as_taken(d, where, week["jobs"])
+        at = next((n for n, j in enumerate(jobs, 1) if j["model"] == m["id"]), None)
         if at is None:
             out.append(f"{what}: not in the list: " + next(x["reason"] for x in week["not_yet"] if x["model"] == m["id"]))
         else:
@@ -707,7 +709,11 @@ def standing(d: dict, m: dict, written: bool, before: dict | None = None) -> lis
                 gone = [name for i, name in measured_first(before, where).items() if i not in now]
                 more = f"; a week measures the first {MEASURED[where]}, and now no longer {', '.join(gone)}" if gone else ""
             if where == "android":
-                more += "".join(f"; the {phone} measures the first {n}, so not this one" for phone, n in FEWER.items() if n < at <= MEASURED[where])
+                for phone, n in FEWER.items():
+                    if n < at <= MEASURED[where]:
+                        more += f"; the {phone} measures the first {n}"
+                        omitted = NOT_MEASURED.get((phone, jobs[at - 1]["label"]))
+                        more += f". It skips {omitted[0]} because {omitted[1]}." if omitted else ", so not this one"
             out.append(f"{what}: place {at} of {len(week['jobs'])}{more}")
     return out
 

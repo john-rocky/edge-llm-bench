@@ -320,6 +320,33 @@ class HistoryPage(unittest.TestCase):
             patch.start()
             self.addCleanup(patch.stop)
 
+    def test_a_phone_that_takes_fewer_models_has_a_reason_for_each_one(self):
+        import track
+        from cloud_week import settings
+
+        models = track.model_list.load()
+        jobs = track.jobs_of(models, "android")
+        phones = json.loads((track.ROOT / "android/ddp/devices.json").read_text())
+        guide = (track.ROOT / "docs/cloud-week.md").read_text()
+        for device in settings.DEFAULTS["devices"]:
+            if settings.kind_of(device) != "android":
+                continue
+            phone = phones[device]["display"]
+            count = settings.models_of(settings.DEFAULTS, device)
+            for job in jobs[count:settings.DEFAULTS["models"]["android"]]:
+                label = job["label"]
+                self.assertIn((phone, label), settings.NOT_MEASURED)
+                name, why = settings.NOT_MEASURED[phone, label]
+                self.assertTrue(why.strip(), (phone, label))
+                self.assertTrue(any(all(x in line for x in (name, phone, why)) for line in guide.splitlines()))
+                model = next(m for m in models["models"] if m["id"] == job["model"])
+                self.assertTrue(any(all(x in line for x in (name, phone, why)) for line in track.standing(models, model, False)))
+                self.fresh()
+                self.results.session("2026-12-23", [("litert-lm-cpu", "v0.21.0", 40, 400)], run="0001",
+                                     phone={**PHONE, "modelIdentifier": phone, "ddp": {"deviceId": device}},
+                                     device=device, device_name=phone, device_identifier=f"{phone} (DDP {device})", list={"later": [label]})
+                self.assertIn(f"{name} was not measured this week because {why}.", self.page())
+
     def test_a_row_that_is_not_measured_again_keeps_its_numbers(self):
         """Its reason stands under the reply speed; no number, order or count moves."""
         self.results.weeks(["v0.20.0", "v0.21.0"])

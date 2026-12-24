@@ -28,6 +28,10 @@ DEFAULTS = {
     "subject": "litert-lm", "executorch": False, "gpu_memory": False, "first_look": False,
     "dollars_per_release": 5,
     "results": "cloud-week-results", THIS_MAC: {}}
+# A phone that takes fewer models than the other phones of its kind, and the job that would otherwise run there.
+NOT_MEASURED = {
+    ("Pixel 9", "qwen3-1.7b"): ("Qwen3 1.7B", "the second job of LFM3 1.7B would no longer fit into the limit"),
+}
 LISTS = {"android": "matrices/ddp-weekly-v1.cells", "iphone": "matrices/ddp-iphone-weekly-v1.cells",
          THIS_MAC: "matrices/mac-weekly-v1.cells"}
 FIRST_LISTS = {"android": "matrices/ddp-first-v1.cells", "iphone": "matrices/ddp-iphone-first-v1.cells"}
