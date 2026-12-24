@@ -477,6 +477,12 @@ def current_label(quant):
     return quant
 
 
+def release_of_stamp(platform, stamp):
+    """The release tag of a record's engine stamp: a Windows llama.cpp record names the release's asset
+    (b13368-win-cpu-x64), every other stamp is the tag already."""
+    return (stamp or "").split("-win-")[0] if platform == "windows" else stamp or ""
+
+
 def corrected_quant(runtime: str, model_id: str, quant: str, row=None) -> tuple[str, bool]:
     """Apply the audited in-place quantization-label correction (quant-label-rule):
     Gemma 4 E2B and E4B .litertlm bundles are the wNa8o8 mobile schema, not uniform
@@ -506,8 +512,10 @@ def corrected_quant(runtime: str, model_id: str, quant: str, row=None) -> tuple[
                             and runtime == "litert-lm")
         else:
             in_scope = (row.get("platform") in ("android", "windows")
-                        and runtime in ("litert-lm-cpu", "litert-lm-cpu-ynnpack", "litert-lm-cpu-xnnpack", "litert-lm-gpu",
-                                    "litert-lm-gpu-igpu"))
+                        # an arm with a thread count of its own (cells cpu-threads=<N>) runs the same file
+                        and runtime.split("-threads")[0] in (
+                            "litert-lm-cpu", "litert-lm-cpu-ynnpack", "litert-lm-cpu-xnnpack", "litert-lm-gpu",
+                            "litert-lm-gpu-igpu"))
         if in_scope:
             for mid, fname, since, carried, label in REPLACED_FILE_LABELS:
                 if (model_id == mid and captured >= since

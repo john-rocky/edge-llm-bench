@@ -2351,6 +2351,14 @@ def main():
        "dashboard-job run" in dp.page_message("0" * 40, facts, set(), {"r"}, []),
        "the page commit's message names the lab units the same way")
 
+    print("--- a machine of its own: the message says what was made again and what was left out, and no phone's cap")
+    pc = dict(facts, display="Windows laptop", ident="Test laptop", ddp=None, units=0, host=True, repeated=3, left_out=2,
+              stamps={"litert-lm-npu": _c.Counter({"v0.21.0": 3})}, skipped=[], cells=[("matrices/w.cells", 1, 3)])
+    msg = dp.commit_message(pc, 4537, 4591, [])
+    ok("no session anchor: a run something else disturbed is made again, 3 here" in msg and "cpu-cap" not in msg
+       and "; rows left out for a later run this week: 2 (`SESSION.json` gate_deferred)" in msg
+       and not dp.REFUSED_WORDS.search(msg) and not dp.STANDING_WORDS.search(msg), msg)
+
     print("--- a DDP lab unit's job sitting: its executions' own logcat.txt stays on disk and out of the commit "
           "(the repo's .gitignore line), its runs' logcats go in")
     unit = "2026-10-12-dashboard-v1-s26-ddp-m1q-36-android"

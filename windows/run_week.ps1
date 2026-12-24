@@ -1,0 +1,472 @@
+<#
+Runs a week's lists on this Windows host alone: decides whether the host is free and quiet, marks it as taken, runs
+run_job.ps1 once per list, and leaves no mark behind. The machine that sent the week is not needed while it runs
+(scripts/windows_week.py sends it, and fetches the folder when it is over). Windows PowerShell 5.1.
+
+  powershell -NoProfile -ExecutionPolicy Bypass -File <week>\run_week.ps1 -WeekDir <week> -Do start|run|guard|look
+
+<week> holds week.json, this script, the run_job.ps1 the lists run with, and jobs\<invocation>\ (job.json, prompts). It
+gets logs\<invocation>\ (run_job.ps1's), model-sha256.json (each model file's, read here), job.log and, last, job.done: OK, NOTFREE <why> (nothing ran), STOPPED <why> or
+FAILED <why>.
+
+week.json: label (this bench's name on a shared host), engineDir, modelDir, deviceModel, litertDir; startBy and stopAt
+(UTC, yyyy-MM-ddTHH:mm:ssZ); parts: tag, invocation, options (run_job.ps1's, for that list); engines (tool, dir, files:
+name -> sha256, zips: url, size, sha256) and models (name, bytes, sha256, url): what the lists need; filesOnly: these are
+read and fetched, not-ready.json says what cannot be had, and no list runs. What tells whether
+the host is free: busyFile and activeDir (where whoever uses the host says so; "" = no such place), markMaxAgeMinutes
+(an older mark is nobody's), minFreeMemoryGiB (before the lists and, by the lists' options, before each run), minFreeCommitGiB (what Windows can still promise to a program: an engine
+does not load without it, however much memory is free), minFreeDiskGiB, wslDistro and wslBusyPercent (a Linux on the host in
+which other programs compute), quietCpuPercent and quietGpuMiB (as run_job.ps1's); pollSeconds, settleSeconds, renewMinutes.
+
+  start  Starts run as a process that does not belong to the SSH session, once: with job.log there it was started
+         before. When it was and has ended without its job.done (the host restarted, which ends guard too), it does what
+         guard does. Prints STARTED, RUNNING or CLOSED <job.done>.
+  run    Waits until the host is free and quiet, until startBy at the latest. Free: no mark of another, memory enough,
+         the Linux idle, CPU and NVIDIA GPU idle. (Windows' own work, the NPU and the integrated GPU are each run's own
+         question, run_job.ps1 -Undisturbed.) Then it sets its marks, looks once more after settleSeconds, in case
+         another program took the host at the same moment, fetches an engine or a model file the host lacks, and runs the lists
+         in order. No run starts at or after stopAt. A file stop.txt in <week> ends it.
+  guard  Started by run beside itself: waits for that process to end. When it ended without its job.done (it was
+         killed), the guard ends what it left running and takes the marks away.
+  look   Says whether the host is free now, and what each reading was. Sets nothing.
+
+wslDropCache: that Linux keeps the files it read in memory, and Windows counts that as used. When it computes nothing and no
+mark of another is there, run lets it give them back: when memory is short, and once more when the marks are set. Its
+programs go on.
+
+The marks are busyFile, activeDir\<label>.txt and wslMark (a file in that Linux, for whatever there heeds it). Each
+starts with the label. Only one week runs at a time (a mutex that ends with its process), so a mark with our label that no
+running week holds is a leftover, and the next start removes it.
+#>
+param(
+    [Parameter(Mandatory = $true)][string]$WeekDir,
+    [Parameter(Mandatory = $true)][ValidateSet("start", "run", "guard", "look")][string]$Do,
+    [int]$DriverPid = 0
+)
+
+$ErrorActionPreference = "Stop"
+$week = Get-Content -LiteralPath (Join-Path $WeekDir "week.json") -Raw -Encoding UTF8 | ConvertFrom-Json
+$Runner = Join-Path $WeekDir "run_job.ps1"
+$LogPath = Join-Path $WeekDir "job.log"
+$DonePath = Join-Path $WeekDir "job.done"
+$StopPath = Join-Path $WeekDir "stop.txt"
+$PowerShell = (Get-Process -Id $PID).Path
+$Mutex = $null
+$Another = "NOTFREE another week is running on this host"
+
+# What a quiet host is, is the job's rule: its own functions, read out of its script.
+$GpuPrefKey = "Software\Microsoft\DirectX\UserGpuPreferences"
+$ast = [Management.Automation.Language.Parser]::ParseFile($Runner, [ref]$null, [ref]$null)
+foreach ($f in $ast.FindAll({ $args[0] -is [Management.Automation.Language.FunctionDefinitionAst] }, $false)) {
+    if ($f.Name -in "Get-CpuBusyPercent", "Get-GpuMemoryMiB", "Get-GpuEnginePercent", "Get-GpuEngineUsers", "Get-GpuPreference", "Remove-GpuPreference") {
+        . ([scriptblock]::Create($f.Extent.Text))
+    }
+}
+
+function Write-Utf8([string]$Path, [string]$Text) {
+    [IO.File]::WriteAllText($Path, $Text, (New-Object Text.UTF8Encoding($false)))
+}
+
+function Say([string]$Text) {
+    $line = "[{0}] {1}" -f (Get-Date -Format o), $Text
+    [IO.File]::AppendAllText($LogPath, "$line`r`n", (New-Object Text.UTF8Encoding($false)))
+}
+
+# PowerShell 7 reads such a text in a JSON file as a time already, 5.1 as text
+function Get-Utc($Value) {
+    if ($Value -is [DateTime]) { return $Value.ToUniversalTime() }
+    return [DateTime]::ParseExact($Value, "yyyy-MM-dd'T'HH:mm:ss'Z'", [Globalization.CultureInfo]::InvariantCulture,
+        [Globalization.DateTimeStyles]"AssumeUniversal, AdjustToUniversal")
+}
+
+# ---------------------------------------------------------------- the marks
+
+function Enter-Only {
+    $script:Mutex = New-Object Threading.Mutex($false, "Global\$($week.label)-week")
+    try { return $Mutex.WaitOne(0) } catch [Threading.AbandonedMutexException] { return $true }
+}
+
+function Read-Text([string]$Path) {
+    try { return [IO.File]::ReadAllText($Path).Trim() } catch { return "" }
+}
+
+function Test-Own([string]$Path) {
+    return (Read-Text $Path).StartsWith("$($week.label) ")
+}
+
+function Get-MarkText {
+    $until = (Get-Utc $week.stopAt).ToLocalTime().ToString("HH:mm")
+    return "$($week.label) $(Get-Date -Format o) timing: the weekly lists on the CPU, the GPUs and the NPU until $until, pid $PID"
+}
+
+function Get-MarkPaths {
+    if ($week.busyFile) { [string]$week.busyFile }
+    if ($week.activeDir) { Join-Path $week.activeDir "$($week.label).txt" }
+}
+
+# The marks that other programs set and that still hold: "<file>: <its text>" each.
+function Get-OtherMarks {
+    $files = @()
+    if ($week.busyFile -and (Test-Path -LiteralPath $week.busyFile)) { $files += Get-Item -LiteralPath $week.busyFile }
+    if ($week.activeDir -and (Test-Path -LiteralPath $week.activeDir)) {
+        $files += @(Get-ChildItem -LiteralPath $week.activeDir -File | Where-Object { $_.Extension -eq ".txt" })
+    }
+    foreach ($f in $files) {
+        if (Test-Own $f.FullName) { continue }
+        if (((Get-Date) - $f.LastWriteTime).TotalMinutes -ge [double]$week.markMaxAgeMinutes) { continue }
+        "$($f.Name): $((Read-Text $f.FullName) -replace '\s+', ' ')"
+    }
+}
+
+# A native tool's stderr, redirected, ends a script under Stop in Windows PowerShell 5.1: Continue in these functions.
+function Invoke-Wsl([string]$Command) {
+    $ErrorActionPreference = "Continue"
+    return @(& wsl.exe -d $week.wslDistro -e sh -c $Command 2>$null)
+}
+
+# "runs", "off", or "unknown": its virtual machine is there and the list does not name it.
+function Get-WslState {
+    $ErrorActionPreference = "Continue"
+    if (-not $week.wslDistro) { return "off" }
+    # wsl.exe prints its own lists in UTF-16, which arrives here with a NUL after each letter
+    $names = @(& wsl.exe --list --running --quiet 2>$null | ForEach-Object { ($_ -replace "`0", "").Trim() })
+    if ($names -contains $week.wslDistro) { return "runs" }
+    if (@(Get-CimInstance Win32_Process -Filter "Name LIKE 'vmmem%'").Count) { return "unknown" }
+    return "off"
+}
+
+# -> $false when another program took the busy file first. Only one can create it; a mark too old to mean anything goes first.
+function Set-Marks {
+    $text = Get-MarkText
+    if ($week.busyFile) {
+        if (Test-Path -LiteralPath $week.busyFile) {
+            Say "an old marker is taken over: $(Read-Text $week.busyFile)"
+            Remove-Item -LiteralPath $week.busyFile -Force
+        }
+        try {
+            $file = [IO.File]::Open($week.busyFile, "CreateNew", "Write", "Read")
+            try { $bytes = [Text.Encoding]::ASCII.GetBytes($text); $file.Write($bytes, 0, $bytes.Length) } finally { $file.Close() }
+        } catch { return $false }
+    }
+    if ($week.activeDir) { Write-Utf8 (Join-Path $week.activeDir "$($week.label).txt") $text }
+    if ($week.wslMark -and (Get-WslState) -eq "runs") { $null = Invoke-Wsl "test -e $($week.wslMark) || echo $($week.label) > $($week.wslMark)" }
+    return $true
+}
+
+# Written again while the lists run, so that no reader takes them for old. One that another replaced stays the other's.
+function Update-Marks {
+    foreach ($path in Get-MarkPaths) {
+        if ((Test-Path -LiteralPath $path) -and -not (Test-Own $path)) { Say "$path is another's now: $(Read-Text $path)"; continue }
+        Write-Utf8 $path (Get-MarkText)
+    }
+}
+
+function Clear-Marks {
+    foreach ($path in Get-MarkPaths) {
+        if ((Test-Path -LiteralPath $path) -and (Test-Own $path)) { Remove-Item -LiteralPath $path -Force; Say "mark removed: $path" }
+    }
+    if ($week.wslMark -and (Get-WslState) -eq "runs") { $null = Invoke-Wsl "grep -qsx $($week.label) $($week.wslMark) && rm -f $($week.wslMark)" }
+}
+
+# ---------------------------------------------------------------- free and quiet
+
+# The share of its processors that Linux used over three seconds, in percent; 0 when it is not running, 100 when that
+# cannot be read.
+function Get-WslPercent {
+    $state = Get-WslState
+    if ($state -eq "off") { return 0 }
+    if ($state -eq "unknown") { return 100 }
+    $reads = @(Invoke-Wsl "head -n1 /proc/stat; sleep 3; head -n1 /proc/stat" | Where-Object { $_ -match "^cpu " })
+    if ($reads.Count -ne 2) { return 100 }
+    $a = @(($reads[0] -split "\s+")[1..8] | ForEach-Object { [double]$_ })
+    $b = @(($reads[1] -split "\s+")[1..8] | ForEach-Object { [double]$_ })
+    $all = 0.0
+    for ($i = 0; $i -lt 8; $i++) { $all += $b[$i] - $a[$i] }
+    if ($all -le 0) { return 100 }
+    return [math]::Round(100 * (1 - ($b[3] - $a[3] + $b[4] - $a[4]) / $all), 1)   # 3 idle, 4 waiting for a disk
+}
+
+# Windows' own two numbers: the memory that is free, and what is left of its commit limit.
+function Get-FreeMemoryGiB {
+    $os = Get-CimInstance Win32_OperatingSystem
+    return [math]::Round($os.FreePhysicalMemory / 1MB, 1), [math]::Round($os.FreeVirtualMemory / 1MB, 1)
+}
+
+function Get-MemoryLack {
+    $free, $commit = Get-FreeMemoryGiB
+    if ($free -lt [double]$week.minFreeMemoryGiB) { return "memory: $free GiB free, $($week.minFreeMemoryGiB) needed" }
+    if ($commit -lt [double]$week.minFreeCommitGiB) { return "commit memory: $commit GiB free, $($week.minFreeCommitGiB) needed" }
+    return ""
+}
+
+function Clear-WslCache {
+    if (-not $week.wslDropCache -or (Get-WslState) -ne "runs") { return }
+    $before = Get-FreeMemoryGiB
+    $ErrorActionPreference = "Continue"
+    & wsl.exe -d $week.wslDistro -u root -e sh -c "sync; echo 3 > /proc/sys/vm/drop_caches; echo 1 > /proc/sys/vm/compact_memory" 2>$null | Out-Null
+    Start-Sleep -Seconds ([int]$week.settleSeconds)      # Windows has it back only after a while
+    $after = Get-FreeMemoryGiB
+    Say "the Linux on it gave back its file cache: memory $($before[0]) -> $($after[0]) GiB free, commit $($before[1]) -> $($after[1])"
+}
+
+# "" when the host is free and quiet, else why not; with -Notes each reading as a line before that.
+function Get-NotFree([switch]$Notes) {
+    $why = @()
+    $marks = @(Get-OtherMarks)
+    if ($marks.Count) { $why += "taken: $($marks -join '; ')" }
+    if (-not $why.Count -or $Notes) {
+        $linux = Get-WslPercent
+        if ($Notes) { "the Linux on it: $linux % of its processors" }
+        if ($linux -ge [double]$week.wslBusyPercent) { $why += "the Linux on it is busy: $linux % of its processors" }
+    }
+    if (-not $why.Count -or $Notes) {
+        if ($Notes) { $free, $commit = Get-FreeMemoryGiB; "memory: $free GiB free, commit memory: $commit GiB free" }
+        $lack = Get-MemoryLack
+        if ($lack -and -not $Notes) { Clear-WslCache; $lack = Get-MemoryLack }
+        if ($lack) { $why += $lack }
+    }
+    if (-not $why.Count -or $Notes) {
+        $cpu = (@(1..3 | ForEach-Object { Get-CpuBusyPercent }) | Measure-Object -Maximum).Maximum
+        $gpu = Get-GpuMemoryMiB
+        if ($Notes) { "processors: $cpu %; NVIDIA memory: $gpu MiB; GPU and NPU engines: $(Get-GpuEnginePercent) % ($(Get-GpuEngineUsers))" }
+        if ($null -eq $cpu -or $cpu -ge [double]$week.quietCpuPercent) { $why += "not quiet: processors at $cpu %" }
+        if ($gpu -ge [double]$week.quietGpuMiB) { $why += "not quiet: $gpu MiB of the NVIDIA memory in use" }
+    }
+    return ($why -join "; ")
+}
+
+# -> "" with the marks set, or why the host never was free until startBy
+function Wait-Free {
+    $startBy = Get-Utc $week.startBy
+    $last = ""
+    while ($true) {
+        $why = Get-NotFree
+        if (-not $why) {
+            if (Set-Marks) {
+                Clear-WslCache
+                Start-Sleep -Seconds ([int]$week.settleSeconds)
+                $why = Get-NotFree
+                if (-not $why) { return "" }
+                Clear-Marks
+            } else { $why = "taken: another set the marker first" }
+        }
+        if ($why -ne $last) { Say "waiting for the host: $why"; $last = $why }
+        if ([DateTime]::UtcNow -ge $startBy) { return $why }
+        if (Test-Path -LiteralPath $StopPath) { return "stop.txt was there" }
+        Start-Sleep -Seconds ([int]$week.pollSeconds)
+    }
+}
+
+# ---------------------------------------------------------------- what the lists need
+
+# The names in $Files (name -> sha256) that $Dir lacks or holds with another sha256.
+function Get-WrongFiles([string]$Dir, $Files) {
+    foreach ($p in $Files.PSObject.Properties) {
+        $path = Join-Path $Dir $p.Name
+        if (-not (Test-Path -LiteralPath $path) -or (Get-FileHash -Algorithm SHA256 -LiteralPath $path).Hash -ne $p.Value) { $p.Name }
+    }
+}
+
+# One file from its address to $To, there only once its size and sha256 are the registered ones.
+function Get-Download($File, [string]$To) {
+    $ErrorActionPreference = "Continue"
+    $free = [math]::Round((New-Object IO.DriveInfo([IO.Path]::GetPathRoot($To))).AvailableFreeSpace / 1GB, 1)
+    if ($free - $File.bytes / 1GB -lt [double]$week.minFreeDiskGiB) { throw "$(Split-Path $To -Leaf) not fetched: the disk has $free GiB free, $($week.minFreeDiskGiB) stay" }
+    Say "fetching $($File.url)"
+    for ($i = 0; $i -lt 20; $i++) {
+        & curl.exe -sSL --fail -C - --connect-timeout 15 --speed-limit 300000 --speed-time 15 -o "$To.part" $File.url 2>$null
+        if ((Test-Path -LiteralPath "$To.part") -and (Get-Item -LiteralPath "$To.part").Length -ge $File.bytes) { break }
+        Start-Sleep -Seconds 5
+    }
+    $sha = $(if (Test-Path -LiteralPath "$To.part") { (Get-FileHash -Algorithm SHA256 -LiteralPath "$To.part").Hash } else { "nothing" })
+    if ($sha -ne $File.sha256) {
+        Remove-Item -LiteralPath "$To.part" -Force -ErrorAction SilentlyContinue
+        throw "$($File.url) gave $sha, registered is $($File.sha256)"
+    }
+    Move-Item -LiteralPath "$To.part" -Destination $To -Force
+}
+
+# The engine's dir as the registry names it: left as it is when it is that, else fetched whole beside it, then exchanged.
+function Install-Engine($Engine) {
+    $dir = Join-Path $week.engineDir $Engine.dir
+    $wrong = @(Get-WrongFiles $dir $Engine.files)
+    if (-not $wrong.Count) { return }
+    if (-not @($Engine.zips).Count) { throw "engines\$($Engine.dir) is not the registered build ($($wrong -join ', ')), and it is built, not fetched" }
+    $new = "$dir.new"
+    if (Test-Path -LiteralPath $new) { Remove-Item -LiteralPath $new -Recurse -Force }
+    $null = New-Item -ItemType Directory -Force $new
+    try {
+        $ProgressPreference = "SilentlyContinue"
+        foreach ($zip in @($Engine.zips)) {
+            $to = Join-Path $new "download.zip"
+            Get-Download $zip $to
+            Expand-Archive -LiteralPath $to -DestinationPath $new -Force
+            Remove-Item -LiteralPath $to -Force
+        }
+        $wrong = @(Get-WrongFiles $new $Engine.files)
+        if ($wrong.Count) { throw "the download for engines\$($Engine.dir) is not the registered build ($($wrong -join ', '))" }
+        if (Test-Path -LiteralPath $dir) {
+            if (Test-Path -LiteralPath "$dir.old") { Remove-Item -LiteralPath "$dir.old" -Recurse -Force }
+            Move-Item -LiteralPath $dir -Destination "$dir.old"
+        }
+        Move-Item -LiteralPath $new -Destination $dir
+        Say "engines\$($Engine.dir): fetched"
+    } finally {
+        if (Test-Path -LiteralPath $new) { Remove-Item -LiteralPath $new -Recurse -Force }
+    }
+}
+
+# The file's sha256, read from its bytes on this host: what the records say they ran on.
+function Install-Model($Model) {
+    $path = Join-Path $week.modelDir $Model.name
+    if ((Test-Path -LiteralPath $path) -and (Get-Item -LiteralPath $path).Length -eq [int64]$Model.bytes) {
+        $sha = (Get-FileHash -Algorithm SHA256 -LiteralPath $path).Hash.ToLower()
+        if ($sha -eq $Model.sha256) { return $sha }
+        Say "$($Model.name) has the registered size and another sha256, $sha"
+    }
+    if (-not $Model.url) { throw "$($Model.name) as registered is not on this host, and no address is registered" }
+    Get-Download $Model $path
+    Say "$($Model.name): fetched"
+    return $Model.sha256
+}
+
+# What the lists cannot have today, with the reason: run_job.ps1 leaves its runs out and says why.
+function Get-NotReady {
+    $out = [ordered]@{ tools = [ordered]@{}; models = [ordered]@{} }
+    foreach ($e in @($week.engines | Where-Object { $_ })) { try { Install-Engine $e } catch { $out.tools[[string]$e.tool] = "$_"; Say "not ready: $_" } }
+    $shas = [ordered]@{}
+    $since = [Diagnostics.Stopwatch]::StartNew()
+    foreach ($m in @($week.models | Where-Object { $_ })) { try { $shas[[string]$m.name] = Install-Model $m } catch { $out.models[[string]$m.name] = "$_"; Say "not ready: $_" } }
+    Write-Utf8 (Join-Path $WeekDir "model-sha256.json") ($shas | ConvertTo-Json)
+    Say "$($shas.Count) model files read and as registered, in $([int]$since.Elapsed.TotalSeconds) s"
+    return $out
+}
+
+# ---------------------------------------------------------------- the lists
+
+# Ends every process a list of this week left running: its run_job.ps1 and the shell of an engine both have this week's
+# logs in their command line; what they started goes with them. Then no graphics preference is left on a tool, unless
+# another uses the host by now: it may be that one's, and run_job.ps1 removes a leftover before it runs the tool.
+function Stop-Lists {
+    $ErrorActionPreference = "Continue"
+    $logs = Join-Path $WeekDir "logs"
+    foreach ($p in @(Get-CimInstance Win32_Process | Where-Object { "$($_.CommandLine)".Contains($logs) -and $_.ProcessId -ne $PID })) {
+        Say "ending the list's process $($p.ProcessId)"
+        & "$env:SystemRoot\System32\taskkill.exe" /PID $p.ProcessId /T /F 2>&1 | Out-Null
+    }
+    if (@(Get-OtherMarks).Count) { return }
+    foreach ($dir in @(Get-ChildItem -LiteralPath $week.engineDir -Directory | Where-Object { $_.Name -like "litert*" })) {
+        $exe = Join-Path $dir.FullName "litert_lm_advanced_main_windows.exe"
+        if ($null -ne (Get-GpuPreference $exe)) { Say "graphics preference on $($dir.Name): $(if (Remove-GpuPreference $exe) { 'removed' } else { 'STILL SET' })" }
+    }
+    # another release's names of the model files (run_job.ps1): links, not the files
+    foreach ($dir in @(Get-ChildItem -LiteralPath $week.modelDir -Directory | Where-Object { $_.Name -like "@*" })) { Remove-Item -LiteralPath $dir.FullName -Recurse -Force }
+}
+
+function Quote-Word([string]$Word) {
+    if ($Word -match "\s") { return "`"$Word`"" }
+    return $Word
+}
+
+function Start-Script([string]$File, [string[]]$Words) {
+    $line = (@("-NoProfile", "-ExecutionPolicy", "Bypass", "-File", $File) + $Words | ForEach-Object { Quote-Word $_ }) -join " "
+    $p = Start-Process -FilePath $PowerShell -ArgumentList $line -WindowStyle Hidden -PassThru
+    $null = $p.Handle   # keeps ExitCode readable after the exit
+    return $p
+}
+
+# One list through run_job.ps1 -> its job.done's text
+function Invoke-List($Part) {
+    $logDir = Join-Path (Join-Path $WeekDir "logs") $Part.invocation
+    $child = Start-Script $Runner (@("-JobDir", (Join-Path (Join-Path $WeekDir "jobs") $Part.invocation), "-LogDir", $logDir,
+            "-ModelDir", $week.modelDir, "-EngineDir", $week.engineDir, "-DeviceModel", $week.deviceModel,
+            "-LitertDirName", $week.litertDir, "-StopAt", (Get-Utc $week.stopAt).ToString("yyyy-MM-dd'T'HH:mm:ss'Z'")) + @($Part.options))
+    $since = [Diagnostics.Stopwatch]::StartNew()
+    while (-not $child.WaitForExit(2000)) {
+        if (Test-Path -LiteralPath $StopPath) { Stop-Lists; return "STOPPED stop.txt was there" }
+        if ($since.Elapsed.TotalMinutes -ge [double]$week.renewMinutes) {
+            Update-Marks
+            Say "$($Part.tag): $(@(Get-ChildItem -LiteralPath $logDir -Filter "*_run*.json" -ErrorAction SilentlyContinue).Count) launches done"
+            $since.Restart()
+        }
+    }
+    $done = Read-Text (Join-Path $logDir "job.done")
+    return $(if ($done) { $done } else { "FAILED run_job.ps1 ended without its job.done, exit $($child.ExitCode)" })
+}
+
+function Invoke-Week {
+    # nobody else's: a running week would hold the mutex
+    foreach ($path in Get-MarkPaths) {
+        if ((Test-Path -LiteralPath $path) -and (Test-Own $path)) { Say "a mark an earlier week left: $(Read-Text $path)"; Remove-Item -LiteralPath $path -Force }
+    }
+    $null = Start-Script $PSCommandPath @("-WeekDir", $WeekDir, "-Do", "guard", "-DriverPid", "$PID")
+    $why = Wait-Free
+    if ($why) { return "NOTFREE $why" }
+    Say "the host is free and quiet: started"
+    $notReady = Get-NotReady | ConvertTo-Json -Depth 4
+    if ($week.filesOnly) {
+        Write-Utf8 (Join-Path $WeekDir "not-ready.json") $notReady
+        return "OK"
+    }
+    $bad = @()
+    foreach ($part in @($week.parts)) {
+        if ([DateTime]::UtcNow -ge (Get-Utc $week.stopAt)) { Say "$($part.tag): not started, the time was up"; continue }
+        Write-Utf8 (Join-Path (Join-Path (Join-Path $WeekDir "jobs") $part.invocation) "not-ready.json") $notReady
+        Say "$($part.tag): started ($($part.invocation))"
+        $done = Invoke-List $part
+        Say "$($part.tag): $done"
+        if ($done -like "STOPPED*") { return $done }
+        if ($done -ne "OK") { $bad += "$($part.tag): $done" }
+    }
+    return $(if ($bad.Count) { "FAILED $($bad -join '; ')" } else { "OK" })
+}
+
+# After a week whose process is gone.
+function Close-Dead([string]$Why) {
+    Say "the week ended without its end: $Why"
+    Stop-Lists
+    Clear-Marks
+    Write-Utf8 $DonePath "FAILED $Why"
+}
+
+switch ($Do) {
+    "start" {
+        if (Test-Path -LiteralPath $DonePath) { "CLOSED $(Read-Text $DonePath)"; break }
+        if (Test-Path -LiteralPath $LogPath) {
+            if (-not (Enter-Only)) { "RUNNING"; break }
+            Close-Dead "the host restarted, or the week's processes were ended"
+            "CLOSED $(Read-Text $DonePath)"
+            break
+        }
+        $line = "$(Quote-Word $PowerShell) -NoProfile -ExecutionPolicy Bypass -File $(Quote-Word $PSCommandPath) -WeekDir $(Quote-Word $WeekDir) -Do run"
+        $r = Invoke-CimMethod -ClassName Win32_Process -MethodName Create -Arguments @{ CommandLine = $line; CurrentDirectory = $WeekDir }
+        if ($r.ReturnValue -ne 0) { throw "Windows did not start the week: Win32_Process Create returned $($r.ReturnValue)" }
+        "STARTED"
+    }
+    "run" {
+        $result = $Another
+        if (Enter-Only) {
+            $result = "FAILED it did not start"
+            try {
+                Say "week $(Split-Path $WeekDir -Leaf), pid $PID"
+                $result = Invoke-Week
+            } catch {
+                $result = "FAILED $_"
+                Say "failed: $_"
+                try { Stop-Lists } catch { Say "failed: $_" }
+            } finally {
+                try { Clear-Marks } catch { $result = "FAILED the marks: $_" }
+                Write-Utf8 $DonePath $result
+            }
+        } elseif (-not (Test-Path -LiteralPath $LogPath)) { Say $Another; Write-Utf8 $DonePath $Another }   # else this week runs already
+    }
+    "guard" {
+        try { (Get-Process -Id $DriverPid -ErrorAction Stop).WaitForExit() } catch { }
+        if (-not (Test-Path -LiteralPath $DonePath)) { Close-Dead "its process was ended" }
+    }
+    "look" {
+        $lines = @(Get-NotFree -Notes)
+        $lines | Select-Object -First ($lines.Count - 1)
+        $(if ($lines[-1]) { "NOTFREE $($lines[-1])" } else { "FREE" })
+    }
+}

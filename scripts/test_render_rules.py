@@ -2390,7 +2390,8 @@ class WindowsSshExecutor(unittest.TestCase):
         self.assertIn("SetProcessInformation(h, 4, ref s, size)", text)
         self.assertIn("if ($EngineQos -eq \"off\" -or ('BenchEngineQos' -as [type])) { return }", text)
         main = text[text.index("$job = Get-Content"):]
-        self.assertLess(main.index("Initialize-EngineQos"), main.index("Invoke-Run $launch $step.row $step.run "))
+        self.assertLess(main.index("Initialize-EngineQos"), main.index("Invoke-Run $x.launch $x.row $x.run "))
+        self.assertLess(main.index("Initialize-EngineQos"), main.index("Invoke-Undisturbed "))
         body = text[text.index("function Invoke-Run"):]
         self.assertIn('$qosWanted = ($EngineQos -eq "on") -or (($EngineQos -eq "alt") -and '
                       '((($RowIndex + $RunIndex) % 2) -eq 1))', body)
@@ -2410,7 +2411,7 @@ class WindowsSshExecutor(unittest.TestCase):
         self.assertIn("[int]$AfterGpuReadSeconds = 2,", text)
         body = text[text.index("function Invoke-Run"):]
         self.assertIn('$gpuRow = (($Launch.args -join " ") -match "--backend=gpu") -or '
-                      '($Launch.tool -in "llama-gpu", "llama-cuda")', body)
+                      '($kind -in "llama-gpu", "llama-cuda")', body)
         read = body.index("gpu = Get-GpuSample }")
         wait = body.index("if ($gpuRow) { Start-Sleep -Seconds $AfterGpuReadSeconds }")
         engine = body.index('$shell = Start-Process -FilePath "$env:SystemRoot\\System32\\cmd.exe"')
@@ -2440,7 +2441,7 @@ class WindowsSshExecutor(unittest.TestCase):
         self.assertIn("$busy = @(1..3 | ForEach-Object { Get-CpuBusyPercent })", wait)
         self.assertIn("if ($cpu -lt $QuietCpuPercent -and $gpu -lt $QuietGpuMiB -and $engOk)", wait)
         body = text[text.index("function Invoke-Run"):]
-        gate = body.index("$gate = $(if ($want) { Wait-Quiet -Engines } else { Wait-Quiet })")
+        gate = body.index("$gate = $(if ($Undisturbed) { \"quiet\" } elseif ($want) { Wait-Quiet -Engines } else { Wait-Quiet })")
         self.assertEqual(body[gate:].split("\n")[1].strip(), "$counters = Get-ProcessorCounters")
         before = body[body.index("$before = [ordered]@{"):body.index("gpu = Get-GpuSample }")]
         for key in ("quietGate = $gate", "processorTimePercent = $counters.processorTimePercent",

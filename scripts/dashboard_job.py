@@ -1883,6 +1883,13 @@ def leftovers(schedule, argv, *, wait=LEFTOVER_WAIT_S, command=(PY, os.path.absp
             line(platform, EXIT_CONFIG, f"its module ended with exit {code}: {one_line(words, 200)}")
 
 
+def host_runner(platform):
+    """The module that runs the week of a machine of this platform (HOST_RUNNERS); it uses this very module, whose name is
+    __main__ when the job runs as a script."""
+    sys.modules.setdefault("dashboard_job", sys.modules[__name__])
+    return importlib.import_module(HOST_RUNNERS[platform])
+
+
 def firing_label(only=None):
     return FIRING_LABEL + (f".{only}" if only else "")
 
@@ -2370,7 +2377,8 @@ def parts_problem(schedule, dev):
     once. Rows compare as written, comments, blank lines and context-was= aside (the set's alone: what a table shows,
     render_dashboard.context_of). A row added to the set and to no part would never run in the weekly job:
     scripts/dashboard_job_selftest.py holds schedule.json to this. A row that exclude-on=
-    keeps off this device need not be in a part: a part with no other row would measure its anchor alone."""
+    keeps off this device need not be in a part: a part with no other row would measure its anchor alone.
+    A machine of its own (HOST_RUNNERS) has lists of its own instead: each has rows, and no row is in two."""
     token = PLATFORM_TOKEN[dev["platform"]]
     key = next((k for k, d in schedule.get("devices", {}).items() if d.get("display") == dev.get("display")), None)
 
@@ -2383,6 +2391,12 @@ def parts_problem(schedule, dev):
             lines = [re.sub(r"\s+context-was=\S+", "", ln.split("#", 1)[0]).strip() for ln in fh]
         return [ln for ln in lines if ln.split(" ", 1)[0] == token]
     try:
+        if dev["platform"] in HOST_RUNNERS:
+            lists = {p["cells"]: rows(p["cells"]) for p in device_parts(dev)}
+            every = [r for own in lists.values() for r in own]
+            empty = [path for path, own in lists.items() if not own]
+            return (f"no {token} row in {', '.join(empty)}" if empty
+                    else None if len(every) == len(set(every)) else f"{len(every) - len(set(every))} rows in two lists")
         whole = rows(schedule["cells"])
         anchor = next(r for r in whole if "anchor=1" in r.split())
         bodies = []
@@ -4905,6 +4919,11 @@ def beside_cell_of(cells, platform, arm, model, task, source):
             # before its timestamp, following the complete regime suffix.
             if name.endswith(".json") and any(name.startswith(s + suffix)
                                               and not name.startswith(s + suffix + "_") for s in stems):
+                return c
+        elif platform == "windows":
+            # run_windows_matrix.WinRow.stem
+            if name == (f"{arm}_{model.replace('/', '_')}_{task}__beside{tag}"
+                        + ("__warm" if opts.get("regime") == "warm" else "") + ".jsonl"):
                 return c
     return None
 
@@ -9054,7 +9073,8 @@ def main():
                     help="auto --dry-run: read every phone's own firing in the slots as loaded in launchd "
                          "(what a night looks like once their plists are installed)")
     ap.add_argument("--evening-send", action="store_true",
-                    help="auto --only KEY: the evening step (§13): send the model copies of the parts expected "
+                    help="auto --only KEY: a machine with files_at reads the files of its next lists and fetches what it "
+                         "lacks (§22); a phone's evening step (§13): send the model copies of the parts expected "
                          "tonight ahead, one file per turn in the phone's line, inside schedule.json evening_send, "
                          "within the free-space floor and the send limit (--dry-run: the plan only)")
     ap.add_argument("--by-day", action="store_true",
@@ -9135,7 +9155,10 @@ def main():
     auto = args.device == "auto"
     machine = schedule.get("devices", {}).get(args.only if auto else args.device) or {}
     if machine.get("platform") in HOST_RUNNERS:
-        # a machine of its own, by its own firing (auto --only <key>) or by hand (<key>): its module runs its week
+        # a machine of its own, by its own firing (auto --only <key>) or by hand (<key>): its module runs its week, or with
+        # --evening-send looks at the files of its next lists
+        if args.evening_send and not machine.get("files_at"):
+            ap.error("--evening-send: schedule.json names no files_at for this machine")
         if args.starts:
             host_runner(machine["platform"])
             return starts(schedule)

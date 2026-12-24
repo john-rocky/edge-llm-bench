@@ -67,7 +67,7 @@ sys.path.insert(0, os.path.join(ROOT, "android", "bench"))
 sys.path.insert(0, os.path.join(ROOT, "android", "ddp"))
 from build_summary import (TEXT_SCREEN, TEXT_SCREEN_SCHEMA, as_csv_row, cell_key_of, context_tokens_of,  # noqa: E402
                            cpu_cap_drop_of, device_row, mark_first_ever_launches, platform_of, prompt_version_of)
-from bench_common import logical_model  # noqa: E402
+from bench_common import logical_model, release_of_stamp  # noqa: E402
 from parsers import llama_cpu_part_unsaid, llama_launch_parts, llama_looks, llama_part_elsewhere  # noqa: E402
 from dashboard_job import anchor_cells, beside_cell_of, is_beside_capture, load_cells, session_stats  # noqa: E402
 from parsers import GPU_ACCELERATOR_PREBUILT, builds_weight_cache, litert_gpu_accelerator, text_integrity  # noqa: E402
@@ -94,6 +94,9 @@ JOB = "dashboard-v1"            # the "job" value scripts/dashboard_job.py write
 # a Developer Device Platform lab unit's sitting the job ran (dashboard_job.py ddp_sitting): no anchor
 # phase, its runs carry their own cap marks and text check (docs/dashboard-autopilot-v1.md §9)
 JOB_DDP = "job payload (ddp)"
+# a machine of its own, measured by its own weekly firing (dashboard_job.HOST_RUNNERS): no anchor phase either
+JOB_HOST = "job payload (own machine)"
+HOST_PLATFORMS = ("windows",)
 DASHBOARD_CAMPAIGN = "-dashboard-v1-"
 ANCHOR_CAMPAIGN_RE = re.compile(r"-dashboard-v1-.*-anchor-")
 STOPPED_RE = re.compile(r"-stopped(-|$)")
@@ -380,10 +383,10 @@ class Repo:
         if self._registry_commits is None:
             self._registry_commits = []
             # --first-parent: the mainline's state at that time. A commit authored on a branch and merged
-            # later carries the branch's registry, not the mainline's (2026-10-19: r9's note commit, authored
-            # 06:1x on llama-bump, outranked the mainline's 06:10 switch for a sitting that started 06:10:51)
+            # later carries the branch's registry, not the mainline's (2026-10-19: a commit authored on a branch at
+            # 06:1x outranked the mainline's 06:10 switch for a sitting that started 06:10:51)
             rc, out = run(["git", "-C", base, "log", "--first-parent", "--format=%H %cI", "--",
-                           "android/engine-pins.json", "environment.lock.json"])
+                           "android/engine-pins.json", "windows/engine-pins.json", "environment.lock.json"])
             for ln in out.splitlines():
                 sha, _, when_c = ln.partition(" ")
                 t = parse_time(when_c)
@@ -406,7 +409,7 @@ class Repo:
         return pins, lock, where
 
     def registry_of(self, commit):
-        """(android pins, environment.lock.json, where) at a commit, or on disk (commit None)."""
+        """(android pins with windows_pins, environment.lock.json, where) at a commit, or on disk (commit None)."""
         base = self.top or ROOT
         key = commit or "disk"
         if key not in self._registry:
@@ -421,7 +424,8 @@ class Repo:
                     return json.load(open(os.path.join(base, rel)))
                 except (OSError, ValueError):
                     return {}
-            self._registry[key] = (load("android/engine-pins.json"), load("environment.lock.json"),
+            pins = dict(load("android/engine-pins.json"), windows_pins=load("windows/engine-pins.json").get("windows_pins") or {})
+            self._registry[key] = (pins, load("environment.lock.json"),
                                    commit[:8] if commit else "disk")
         return self._registry[key]
 
@@ -537,7 +541,7 @@ def read_session(d):
 
 
 def kind_of(name, d, session, records, job_campaigns):
-    """job payload / job anchor / job payload (ddp) / job (stopped) / hand run / DDP / dev."""
+    """job payload / job anchor / job payload (ddp) / job payload (own machine) / job (stopped) / hand run / DDP / dev."""
     if name.endswith("-dev"):
         return "dev"
     if (os.path.isdir(os.path.join(d, "ddp")) or os.path.isdir(os.path.join(d, "ddp-session"))
@@ -548,6 +552,8 @@ def kind_of(name, d, session, records, job_campaigns):
     if STOPPED_RE.search(name):
         return "job (stopped)"
     if session is not None and session.get("job") == JOB:
+        if session.get("platform") in HOST_PLATFORMS:
+            return JOB_HOST
         return "job anchor" if session.get("phase") == "anchor" else "job payload"
     if session is None and DASHBOARD_CAMPAIGN in name:
         base = re.sub(r"-(mac|ios|android)$", "", name)
@@ -646,6 +652,9 @@ def registry_pin(platform, runtime, pins, lock, day=None):
                        aar.group(1) if aar else None)
                 return pin, f"environment.lock.json arms.{key} (android)"
         return None, "no registry entry"
+    windows = ((pins or {}).get("windows_pins") or {}).get(re.sub(r"^(litert-lm|llama\.cpp).*", r"\1", runtime))
+    if platform == "windows" and windows:
+        return windows, "windows/engine-pins.json windows_pins"
     if platform == "mac" and runtime == "litert-lm-npu":
         return None, "side build (LiteRT-LM Python package with Apple CoreAI dispatch)"
     if platform == "mac" and runtime == "mlx-lm":
@@ -995,7 +1004,7 @@ class Check:
         for p, r in self.records:
             if r is None:
                 self.add("record-unreadable", f"{os.path.relpath(p, self.path)} does not parse")
-        if self.kind in ("job anchor", "job payload", JOB_DDP):
+        if self.kind in ("job anchor", "job payload", JOB_DDP, JOB_HOST):
             self.check_job(recs)
         elif self.kind != "job (stopped)":
             self.add("not-job", f"{self.kind}: not a dashboard job campaign; a person reviews it "
@@ -1175,8 +1184,14 @@ class Check:
             known = not_run.excused(s)
             # a session from before that list has the lines of a release that was left out in SKIPPED.txt alone
             left = max(0, left - sum(d.get("why") == not_run.LEFT_OUT for d in known))
+            # a machine of its own: the rows that its job left for a later start this week (SESSION.json gate_deferred)
+            deferred = [d for d in s.get("gate_deferred") or [] if isinstance(d, dict)] if self.kind == JOB_HOST else []
             if isinstance(exp, int) and isinstance(have, int) and have < exp:
-                if explained is not None and have + len(explained) >= exp:
+                if deferred and have + len(deferred) >= exp and self.kind == JOB_HOST:
+                    self.note(f"{have} of {exp} cells with records: {len(deferred)} left out by the job, left for a later "
+                              "sitting this week: " + "; ".join(f"{short(d.get('cell'), 90)} ({short(d.get('verdict'), 90)})"
+                                                                for d in deferred))
+                elif explained is not None and have + len(explained) >= exp:
                     self.note(f"{have} of {exp} configurations with a number; SESSION.json gives a reason for each other: "
                               + "; ".join(sorted({short(r.get("reason"), 90) for r in explained})))
                 elif left and have + len(known) + left == exp:
@@ -1213,6 +1228,9 @@ class Check:
             # a lab unit's sitting has no anchor phase and no admission reference: the pair rules are n/a
             self.note("pair rules n/a: a DDP lab unit's sitting has no anchor phase (SESSION.json anchor "
                       "null); its runs carry their own cap marks and text check")
+        elif self.kind == JOB_HOST:
+            self.note("pair rules n/a: a machine of its own has no anchor phase (SESSION.json anchor null); its job keeps "
+                      "undisturbed runs only")
         else:
             self.check_pair(s)
 
@@ -1434,7 +1452,7 @@ class Check:
                 if len(c) > 1:
                     self.add("engine-stamp", f"{label}: one session, {len(c)} engine stamps ({have})",
                              beside_items[(plat, rt, tag)])
-                elif not all(is_release(stamp, tag) for stamp in c):
+                elif not all(is_release(release_of_stamp(plat, stamp), tag) for stamp in c):
                     self.add("engine-stamp", f"{label}: stamps {have}; cells release {tag}", beside_items[(plat, rt, tag)])
                 # a Mac beside release runs a build ops/beside-pins.json registers (the runner checks its
                 # sha256 there), so it needs its release there, as does any runtime the file names; an

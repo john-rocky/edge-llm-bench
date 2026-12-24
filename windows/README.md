@@ -106,7 +106,8 @@ default `winpc`) and `<yours>` a name of yours for your build. The `powershell` 
 3. For the NPU row (the CPU and GPU rows skip this step), copy the OpenVINO runtime that build fetched to
    `<root>\engines\openvino`: `<OutputBase>\external\intel_openvino\openvino\runtime\bin\intel64\Release\*` and the
    non-debug DLLs of `...\runtime\3rdparty\tbb\bin`. The dispatch finds it on `PATH`, which the executor sets for that
-   row only.
+   row only. `openvino_dir` of the release's `windows/engine-pins.json` entry names the folder: the weekly lists leave out
+   the NPU row of a release whose entry names none, since another release's runtime is not the one its dispatch was built for.
 
 4. Put the model files in `<models>` on the host and check each against the sha256 the Hub lists for it (`lfs.oid` in
    the listing below); this step needs nothing from steps 1 to 3 and can run while the build does. The repos are not
@@ -272,6 +273,21 @@ marker past the job, wait until the file is absent, write `<label> <time>` into 
 `windows-job`, which a job run with the default label takes for its own), rewrite it within every 120 min (a job takes
 an older one over), leave the two variables unset, and remove it at the end.
 
+**The weekly lists run without the machine that sent them.** `windows/run_week.ps1` runs on the host, decides whether it is
+free and quiet, sets and removes the marker file above, and runs each list with `run_job.ps1 -Undisturbed`;
+`scripts/windows_week.py` sends the folder and fetches it at the end (docs/dashboard-recurring-job-v1.md, section 22).
+With `-Undisturbed` a run is kept only when no SSH connection reached the host inside it, adb.exe and the network were idle
+during it (`conditions.otherWork`: a file on its way to a phone needs no connection to this host), free memory never fell below
+4 GiB (`conditions.freeMemoryGiB`, read twice a second), and Windows' search indexer was not at work right before or after it.
+None starts with less than 12 GiB free. Another run is made again, `-Repeats` times at most (default 2); the ones moved aside
+are in the log dir's `disturbed\`, and the kept run's record names them (`conditions.repeated`). A run waits for others' work
+as below. Windows' own work (the indexer, and for an NPU or Intel GPU row whatever uses the GPU and NPU engines) puts it
+off to the end of the list, where all such runs together wait `-WindowsWaitMinutes` (default 45). What still did not run
+is in `left-out.json` with the reason, and the job ends `OK`.
+A weekly record says what it measured: `model.sha256` is read from the file's bytes on the host before the lists start (a
+file with another sha256 is fetched again, or its rows are left out), and `metrics.harnessStamp` starts with
+`2026-12-windows-undisturbed-v1`, where the records of the lists started by hand say `2026-10-windows-cli-v1`.
+
 Before each run the job waits, at most 30 min (`-QuietWaitMinutes`), until the host is quiet: in each of three
 one-second windows in a row, the CPU time all processes used (each process's `TotalProcessorTime` read at the window's
 start and end, the Idle process left out, a process that started inside the window counted from zero) stays under 25 %
@@ -403,7 +419,17 @@ job that took one every 5 s while a GPU row's engine ran (none for a run of abou
   other LiteRT-LM thread counts tried (1, 2, 3 and 6) was as much as 3 % faster for decode than its default of 4, and
   prefill was highest at 6, the largest count tried ([NOTES-v0.19.0.md](NOTES-v0.19.0.md), item 4, which also lists the
   counts above 6 and a process affinity on the P cores, measured only before the job set High QoS). Measure a count
-  before passing one.
+  before passing one: `cpu-threads=<N>` on a LiteRT-LM CPU row passes `--num_cpu_threads=<N>`, and its records are an arm
+  of their own (`litert-lm-cpu-threads<N>`).
+  The CPU rows of the 1,024 / 256 list name their counts, one for each engine and never for a model: `threads=<N>` on
+  LiteRT-LM (`--num_cpu_threads`), `threads=<reply> threads-prompt=<prompt>` on llama.cpp (`-t` of each `llama-bench` launch).
+  4 and 16 are what the engines take by themselves. The rows stay the engine's own cells; the record holds the count the engine's
+  log states (`conditions.threads`, for llama.cpp the reply's, and `threadsPrompt`), what the row asked for
+  (`conditions.threadsAsked`) and both in the end of `harnessStamp` (`+threads-4`, `+threads-16-16`: prompt, reply). For one weekly
+  run `logs/dashboard-job/<device>-cpu-threads.json` on the bench's host can say other counts, 1 to 16:
+  `{"schema":"windows-cpu-threads.v1","litert-lm":8,"llama.cpp":{"prompt":16,"reply":8}}`. An engine that is not in it keeps its
+  rows' counts; a file that is missing, empty or of another form changes nothing and the job's log says so; one that was used
+  moves into the folder of its run.
 - **YNNPACK.** `--enable_ynnpack=true` is refused by the tag's Windows build (`the YNNPACK accelerator is not registered
   or linked`), and `--define=litert_enable_ynnpack=true` does not build with MSVC: its dependency slinky stops at
   `slinky/base/arithmetic.h` with `C2665` on `__builtin_add_overflow`.

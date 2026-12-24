@@ -1866,6 +1866,45 @@ def main():
        and any(n.startswith("replies: reply-repeats-itself") and n.endswith(" 2 of 3 runs") for n in r["notes"]),
        f"two loops and a lost prompt in one cell: HOLD for the lost prompt alone, the loops a note ({r['verdict']}, {found})")
 
+    print("--- a machine of its own: no anchor phase, and a row it left out is named")
+    left = {"cell": "llama-cpu_fake_other_short-chat", "verdict": "2 SSH connections inside it", "row": "windows x"}
+    for day, tag, over, verdict, why in (
+            (3, "whole", {}, "PASS", "every row there"),
+            (4, "left", {"cells_expected": 2, "gate_deferred": [left]}, "PASS", "a row left out with its reason"),
+            (5, "short", {"cells_expected": 2}, "HOLD", "a row missing with no word on it")):
+        own = campaign(raw, f"2099-07-0{day}-dashboard-v1-pc-{tag}-windows")
+        recs = cell("llama.cpp", LLAMA_MODEL, LLAMA)
+        for rec in recs:
+            rec["device"] = {"modelIdentifier": "Test laptop", "systemName": "Windows", "buildConfiguration": "Release"}
+        write_jsonl(own, "llama-cpu_fake.jsonl", recs)
+        session(own, "payload", None, **{"platform": "windows", "device_key": "pc", "anchor": None, "cells_expected": 1,
+                                         "cells_with_records": 1, **over})
+        rc, res, out = run([own], history=hist)
+        r = res[os.path.basename(own)]
+        ok(r["verdict"] == verdict and r["kind"] == "job payload (own machine)"
+           and (tag != "left" or "2 SSH connections" in json.dumps(r)),
+           f"{why}: {r['verdict']} ({r['kind']}, {sorted(rules(r))}, exit {rc})")
+    with open(os.path.join(ROOT, "windows", "engine-pins.json")) as fh:
+        win_tag = json.load(fh)["windows_pins"]["llama.cpp"]
+    row = "windows llama.cpp unsloth/m-GGUF short-chat file=m.gguf context-tokens=2048 runs=3"
+    win_cells = os.path.join(tmp, "windows-beside.cells")
+    with open(win_cells, "w") as fh:
+        fh.write(f"{row}\n{row} beside=b99999\n")
+    for day, stamp, newer, lines, verdict, why in (
+            (6, f"{win_tag}-win-cpu-x64", "b99999-win-cpu-x64", 2, "PASS", "the pinned release and another one in turn, each stamped with its asset's label"),
+            (7, "b1-win-cpu-x64", "b99999-win-cpu-x64", 2, "HOLD", "the pinned row on a release windows_pins does not name"),
+            (8, f"{win_tag}-win-cpu-x64", f"{win_tag}-win-cpu-x64", 2, "HOLD", "a beside row that ran the pinned release")):
+        own = campaign(raw, f"2099-07-0{day}-dashboard-v1-pc-windows")
+        for name, engine in (("llama.cpp_unsloth_m-GGUF_short-chat", stamp), ("llama.cpp_unsloth_m-GGUF_short-chat__besideb99999", newer)):
+            recs = cell("llama.cpp", "unsloth/m-GGUF", engine)
+            for rec in recs:
+                rec["device"] = {"modelIdentifier": "Test laptop", "systemName": "Windows", "buildConfiguration": "Release"}
+            write_jsonl(own, name + ".jsonl", recs)
+        session(own, "payload", None, platform="windows", device_key="pc", anchor=None, cells=win_cells, cells_expected=lines, cells_with_records=lines)
+        rc, res, out = run([own], history=hist)
+        r = res[os.path.basename(own)]
+        ok(r["verdict"] == verdict and rules(r) == (set() if verdict == "PASS" else {"engine-stamp"}), f"{why}: {r['verdict']} ({sorted(rules(r))}: "
+           f"{[f['detail'] for f in r['findings']]})")
     off_unit = ddp_unit(raw, "2099-07-02-dashboard-v1-s26-ddp-m1q-36-android", reply=OFF_TASK)
     rc, res, out = run([off_unit], history=hist)
     r = res[os.path.basename(off_unit)]

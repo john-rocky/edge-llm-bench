@@ -680,6 +680,23 @@ jobs:
         run: python scripts/test_leftover_beside.py
       # end of the tests
 
+  windows-week-selftest:
+    # The weekly run of a Windows PC against a stand-in (windows/standin): the PC in use, gone in the middle and back,
+    # the sending host gone, disturbed runs, a busy NPU. PowerShell 7 comes with the runner.
+    name: a Windows PC's week (stand-in PC)
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262  # v4.4.0
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065  # v5.6.0
+        with:
+          python-version: "3.11"
+      # the tests of .github/tests.tsv, written by scripts/every_test_runs.py --write
+      - name: a Windows PC's week from the sending host to the records (stand-in PC; no network)
+        if: ${{ !cancelled() }}
+        run: python scripts/windows_week_selftest.py --jobs 8
+      # end of the tests
+
   scripts-compile:
     name: every script parses
     runs-on: ubuntu-latest

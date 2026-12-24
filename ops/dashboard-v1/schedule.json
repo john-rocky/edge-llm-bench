@@ -355,6 +355,18 @@
       "at": "05:30",
       "device": "auto",
       "only": "iphone18pro"
+    },
+    {
+      "at": "08:30",
+      "device": "auto",
+      "only": "winpc",
+      "weekday": "tue"
+    },
+    {
+      "at": "08:30",
+      "device": "auto",
+      "only": "winpc",
+      "weekday": "fri"
     }
   ],
   "page_only_campaigns": [
@@ -1060,6 +1072,57 @@
       "env": {
         "BENCH_DDP_ALL_RUNTIMES": "1"
       }
+    },
+    "winpc": {
+      "platform": "windows",
+      "display": "Windows laptop",
+      "identifier": "Stealth 16 AI+ B3WI (Core Ultra 9 386H / RTX 5080 Laptop)",
+      "parts": [
+        {
+          "tag": "chat",
+          "cells": "matrices/dashboard-windows-v1.cells",
+          "between_runs_seconds": 30,
+          "expected_hours": 2.0
+        },
+        {
+          "tag": "task",
+          "cells": "matrices/dashboard-windows-native-v1.cells",
+          "first_with_release": true,
+          "between_runs_seconds": 10,
+          "expected_hours": 3.9
+        }
+      ],
+      "parts_take_turns": true,
+      "files_at": "19:30",
+      "start_within_minutes": 60,
+      "release_by": "12:30",
+      "window": "its own firing only, Tuesday 08:30; Friday 08:30 takes what Tuesday left (scripts/windows_week.py): a list that did not start, and the rows whose runs were not all there and undisturbed. The PC decides by itself whether it is free and quiet, at the latest start_within_minutes after the firing, measures the lists alone and keeps going when this host goes away. The two lists change places from week to week (parts_take_turns), and the task list goes first in a week with a release beside the pinned one. At files_at on the day before a slot the files of its lists are read there, and a missing one is fetched. No run starts in the last ten minutes before release_by. expected_hours: the task list took 3 h 56 min in the night of 2026-12-23, with five passes a launch and 50 of its 220 launches made again beside the work of other programs; the chat list from the length of each launch on 2026-12-23, undisturbed: 1 h 50 min with one pass of llama.cpp, and its second pass is an estimate until the list has run once in that form"
+    },
+    "linux-cpu": {
+      "platform": "linux",
+      "display": "Ryzen 7 5800X (Linux)",
+      "identifier": "AMD Ryzen 7 5800X 8-Core Processor",
+      "_doc": "A Linux x86-64 machine that is not used for this list alone, measured once a week by its own firing (scripts/linux_week.py): its host queue gives it to the list alone. identifier is the CPU model the column stands for; on another CPU nothing is measured. wait_minutes: how long a firing waits for the machine before it takes its rows back. drift_pct: how far the anchor rows may read from their start at the list's end; session_pct: and from the last admitted list on the same release. fetch / measure: what each of the two queue rows asks for.",
+      "parts": [
+        {
+          "tag": "cpu",
+          "cells": "matrices/dashboard-linux-v1.cells"
+        }
+      ],
+      "wait_minutes": 240,
+      "drift_pct": 5,
+      "session_pct": 10,
+      "fetch": {
+        "minutes": 60,
+        "memory_gib": 2,
+        "disk_gib": 24
+      },
+      "measure": {
+        "minutes": 120,
+        "memory_gib": 12,
+        "disk_gib": 1
+      },
+      "expected_hours": 1.5
     }
   }
 }

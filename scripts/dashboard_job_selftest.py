@@ -3329,6 +3329,11 @@ def parts_cases(tmp, dj):
             for i, row in enumerate(("mac x m/B short-chat context-tokens=2048", "mac x m/B short-chat"))]
     ok(said[0] is None and "that is not in" in (said[1] or ""),
        f"a set whose row names the context it had before: the part's row names the new one alone, and has to ({said})")
+    own = [cells(f"pc-{n}.cells", *rows) for n, rows in enumerate((["windows y m/A short-chat"], ["windows y m/B short-chat"],
+                                                                   ["windows y m/A short-chat"], ["# none"]))]
+    pc = lambda *lists: dj.parts_problem(sched, {"platform": "windows", "parts": [{"tag": str(i), "cells": x} for i, x in enumerate(lists)]})
+    ok(pc(own[0], own[1]) is None and pc(own[0], own[2]) == "1 rows in two lists" and "no windows row" in pc(own[0], own[3]),
+       "a machine of its own has its own lists: each with rows, no row in two")
     off = {
         "a row in no part": dict(dev, parts=[dev["parts"][0], {"tag": "a", "cells": cells("p1.cells", anchor)}]),
         "no anchor row first": dict(dev, parts=[dev["parts"][0], {"tag": "a", "cells": cells(
@@ -3671,8 +3676,9 @@ def release_by_cases(tmp, dj):
         real_bad = str(e)
     held = {k: d.get("release_by") for k, d in real["devices"].items() if d.get("release_by")}
     ok(refused == ["8:00", "24:00", "08:60", "0800"] and real_bad is None and held
-       and all(real["devices"][k].get("hold") and real["devices"][k]["platform"] in ("android", "iphone") for k in held),
-       f"check_release_by: HH:MM only; schedule.json's release_by parse, each on a device with a hold ({held})")
+       and all((real["devices"][k].get("hold") and real["devices"][k]["platform"] in ("android", "iphone"))
+               or real["devices"][k]["platform"] in dj.HOST_RUNNERS for k in held),
+       f"check_release_by: HH:MM only; schedule.json's release_by parse, each on a device with a hold or a machine of its own ({held})")
     # under release_by the halves are the week's set (the S26 and the Pixel 11 Pro run them every week, the Pixel 8a
     # for its storage): a row in no half never runs, so they are held to the parts' rule (parts_problem)
     halves = {k: dj.parts_problem(real, dict(d, parts=[{"tag": dj.run_tag(h["cells"], {}), "cells": h["cells"]}
@@ -4753,7 +4759,8 @@ def own_firing_cases(tmp, dj, state):
     real = json.load(open(os.path.join(ROOT, "ops", "dashboard-v1", "schedule.json")))
     dj.check_slots(real)
     own_real = dj.own_firings(real, loaded=lambda label: False)
-    ok(sorted(own_real) == ["iphone18pro", "pixel11pro", "pixel8a", "s26"]
+    ok(sorted(own_real) == ["iphone18pro", "pixel11pro", "pixel8a", "s26", "winpc"]
+       and own_real["winpc"]["times"] == ["tue 08:30", "fri 08:30"]
        and own_real["s26"]["times"] == ["02:00", "05:30"] and own_real["iphone18pro"]["times"] == ["05:30"]
        and own_real["s26"]["label"] == "com.edge-llm-bench.dashboard-v1.s26" and dj.slot_times(real) == ["02:00", "05:30"]
        and not any(v["loaded"] for v in own_real.values()),
@@ -5159,7 +5166,7 @@ def own_firing_cases(tmp, dj, state):
     ok(sorted(k for k in parsed if not k.endswith((".evening", ".files"))) == [
                           "com.edge-llm-bench.dashboard-v1", "com.edge-llm-bench.dashboard-v1.iphone18pro",
                           "com.edge-llm-bench.dashboard-v1.pixel11pro", "com.edge-llm-bench.dashboard-v1.pixel8a",
-                          "com.edge-llm-bench.dashboard-v1.s26"]
+                          "com.edge-llm-bench.dashboard-v1.s26", "com.edge-llm-bench.dashboard-v1.winpc"]
        and shared["ProgramArguments"][2].endswith("cd /r && ./bench dashboard-job auto")
        and "/h/google-cloud-sdk/bin" in shared["ProgramArguments"][2]
        and s26["ProgramArguments"][2].endswith("cd /r && ./bench dashboard-job auto --only s26")

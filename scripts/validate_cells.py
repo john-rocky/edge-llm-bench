@@ -105,7 +105,7 @@ def is_release(engine_version, tag):
 INT_KEYS = {"runs", "context-tokens", "context-was", "max-tokens", "cooldown", "cool-wait",
             # llama.cpp's plain Android file on the CPU: -ub, the prompt tokens of one step (android/bench/run_cell.py
             # ubatch_problem). Not part of the cell's identity: one list measures a cell in one form
-            "ubatch", "battery-max"}
+            "ubatch", "battery-max", "threads", "threads-prompt", "cpu-threads"}
 FLAG_KEYS = {"anchor", "manual", "local", "first"}        # value must be 1
 STR_KEYS = {"exclude", "exclude-on", "file", "backend", "recipe", "thinking", "engine-counters",
             "engine-build", "revision",
@@ -326,7 +326,33 @@ def cell_key(plat, rt, mid, task, opts):
             # a warm row and a cold row of one cell are two cells (run_cell.capture_stem)
             opts.get("regime", "cold"),
             # a beside= line is another slot of the same cell (the newer release's records)
-            opts.get("beside", ""))
+            opts.get("beside", ""),
+            # a thread count that was asked for (another arm)
+            opts.get("cpu-threads", ""))
+
+
+# the processors of the bench's Windows PC (Core Ultra 9 386H, no second thread on any of its cores)
+WINDOWS_CPU_THREADS = 16
+
+
+def windows_threads(plat, rt, opts):
+    """What is wrong with threads= and threads-prompt= of a row, in words. They say how many CPU threads the row's engine runs
+    with, and the row stays the engine's own cell (cpu-threads=<N> makes another one, for a trial): the record names the number,
+    and so does its harnessStamp. threads= is the count of the reply, and of the prompt too where threads-prompt= is not there;
+    LiteRT-LM has one count for both."""
+    got = {k: opts[k] for k in ("threads", "threads-prompt") if k in opts}
+    if not got:
+        return []
+    out = []
+    if plat != "windows" or not (rt == "llama.cpp" and not opts.get("backend") or rt == "litert-lm" and opts.get("backend") == "cpu"):
+        out.append("threads= is an option of the windows CPU rows of litert-lm and llama.cpp")
+    if "threads-prompt" in got and (rt != "llama.cpp" or "threads" not in got):
+        out.append("threads-prompt= goes with threads= on a llama.cpp row (LiteRT-LM has one count for prompt and reply)")
+    if "cpu-threads" in opts:
+        out.append("threads= and cpu-threads= are two ways to say one thing")
+    out += [f"{k}={v}: a whole number from 1 to {WINDOWS_CPU_THREADS}" for k, v in got.items()
+            if not (str(v).isdigit() and 1 <= int(v) <= WINDOWS_CPU_THREADS)]
+    return out
 
 
 def parse_line(line):
@@ -705,6 +731,29 @@ def validate_file(path, catalog=None, require_anchor=False, schedule_path=DEFAUL
                 elif (not opts.get("exclude") and opts.get("manual") != "1" and not int(opts.get("context-tokens", "0"))
                         and not (rt == "llama.cpp" and NATIVE_TASK.match(task))):
                     errors.append(f"{where}: windows rows need context-tokens=<allocation>")
+            if "cpu-threads" in opts and not (plat == "windows" and rt == "litert-lm" and opts.get("backend") == "cpu"
+                                              and int(opts["cpu-threads"]) > 0):
+                errors.append(f"{where}: cpu-threads=<N, 1 or more> is an option of windows litert-lm backend=cpu rows "
+                              "(--num_cpu_threads of the tool) and of linux rows")
+            if plat == "linux":
+                # scripts/run_linux_week.py: CPU rows only, the file named with the Hub commit it is taken from
+                if rt not in ("litert-lm", "llama.cpp"):
+                    errors.append(f"{where}: linux rows are litert-lm or llama.cpp (scripts/run_linux_week.py)")
+                elif opts.get("backend") != ("cpu" if rt == "litert-lm" else None):
+                    errors.append(f"{where}: linux rows run on the CPU: litert-lm with backend=cpu, llama.cpp without backend=")
+                if task != "short-chat" and task != "native-benchmark-1024x256":
+                    errors.append(f"{where}: linux v1 supports short-chat and native-benchmark-1024x256 only")
+                if not opts.get("file"):
+                    errors.append(f"{where}: linux rows need file= (quant-per-arm-rule: the recipe travels with the row)")
+                if not opts.get("exclude") and not HF_REVISION.match(opts.get("revision", "")):
+                    errors.append(f"{where}: linux rows need revision=<the 40-hex HF commit the file is taken from>")
+                if opts.get("beside") and rt in ("litert-lm", "llama.cpp"):
+                    import linux_engines
+                    try:
+                        linux_engines.beside(rt, opts["beside"])
+                    except ValueError as e:
+                        errors.append(f"{where}: beside={opts['beside']}: {e}")
+            errors += [f"{where}: {why}" for why in windows_threads(plat, rt, opts)]
             if opts.get("adapter") and plat != "windows":
                 errors.append(f"{where}: adapter= is a windows litert-lm backend=gpu row's word only "
                               "(scripts/run_windows_matrix.py ADAPTERS)")

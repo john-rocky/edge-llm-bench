@@ -295,6 +295,9 @@ in the pinned row (`ET_MAC_RUNNER_DIR`, which names the pinned runners, is ignor
 weekly job starts each capture session in a fresh campaign folder, so a beside line added later never resumes an older
 capture. The Mac's mlx-lm lines do the same with a Python environment (next section). A beside line of another
 runtime is dropped before the session starts (`beside-not-supported`, in SKIPPED.txt) until its runner learns the same.
+On Windows (LiteRT-LM and llama.cpp), `<tag>` is a release `windows/engine-pins.json` registers. The two lines' runs take
+turns, run 1 of the pinned line, run 1 of the beside line, run 2 of the pinned line and so on, each release from an engine
+dir of its own; a tag the file does not hold leaves that line out with the reason, and the pinned line runs as always.
 
 ### A row whose context changes (`context-was=`, 2026-12-23)
 

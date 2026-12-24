@@ -114,7 +114,7 @@ sys.path.insert(0, os.path.join(ROOT, "scripts"))
 from bench_common import DEVICE_DISPLAY  # noqa: E402
 from build_summary import cpu_cap_drop_of, platform_of  # noqa: E402
 from render_leaderboard import shallow_cap  # noqa: E402
-from session_check import ALLOW_LIST, load_allow_list, load_records, parse_time, read_session, short  # noqa: E402
+from session_check import (ALLOW_LIST, HOST_PLATFORMS, load_allow_list, load_records, parse_time, read_session, short)  # noqa: E402
 import held_rows as held  # noqa: E402
 import switches  # noqa: E402
 from running_script import process_cwd, script_words  # noqa: E402
@@ -951,6 +951,10 @@ def sitting_facts(top, dirs, results=None, back=()):
         # sessions, and the units (serials) its records name
         "ddp": next((s.get("ddp") for s in payloads if isinstance(s.get("ddp"), dict)), None),
         "units": len(units),
+        # a machine of its own (session_check.HOST_PLATFORMS): the runs its job made again, the rows it left out
+        "host": any(s.get("platform") in HOST_PLATFORMS for s in payloads),
+        "repeated": sum(s.get("repeated_runs") or 0 for s in payloads),
+        "left_out": sum(len(s.get("gate_deferred") or []) for s in payloads if s.get("platform") in HOST_PLATFORMS),
         "cells": [(s.get("cells") or "?", s.get("cells_with_records"), s.get("cells_expected")) for s in payloads],
         "anchor": anchors[0] if anchors else None,
         "anchor_phase": os.path.basename((payloads[0] if payloads else {}).get("anchor_phase") or ""),
@@ -997,6 +1001,9 @@ def ddp_text(f):
 def anchor_text(f):
     if f.get("ddp"):
         return ddp_text(f)
+    if f.get("host"):
+        return ("no session anchor: a run something else disturbed is made again, "
+                f"{f['repeated']} here")
     a = f["anchor"]
     if a is None:
         return f"anchor phase {f['anchor_phase'] or '?'} committed before"
@@ -1116,11 +1123,12 @@ def commit_message(f, lines_a, lines_b, waived):
         per_arm = lambda c: ", ".join(f"{a} {n}" for a, n in sorted(c.items())) or "none"
         caps = (f"cpu-capped counted {f['capped_in']}/{f['runs']} ({per_arm(f['arms_in'])}), past the limit of "
                 f"{f['capped_past']} ({per_arm(f['arms_past'])}; a lab unit starts capped: no number)")
+    caps = "" if f.get("host") else f"; {caps}"     # the cap mark is Android's
     fails = f["failures"]
     fail_text = ("none" if not fails else "; ".join(short(x, 90) for x in fails[:2])
                  + (f" and {len(fails) - 2} more" if len(fails) > 2 else ""))
     subject, sitting = message_subject(f)
-    msg = f"results {subject}, {arms}: {sitting}; {text}; {caps}; FAILURES: {fail_text}"
+    msg = f"results {subject}, {arms}: {sitting}; {text}{caps}; FAILURES: {fail_text}"
     retries = [ln for ln in f["flagged"] if not re.search(r"\b(LEVEL|DEGENERATE|GATE_ERROR)\b", ln.partition(" retry=")[2] or ln)]       # first= was taken out
     if retries:
         msg += f"; spread-check retries kept: {len(retries)} (`FLAGGED.txt`)"
@@ -1130,6 +1138,8 @@ def commit_message(f, lines_a, lines_b, waived):
                 "quarantined, taken at a later run this week)")
     if no_tool:
         msg += f"; not run, the engine was not on the phone: {len(no_tool)} (`GATE_DEFERRED.txt`)"
+    if f.get("left_out"):
+        msg += f"; rows left out for a later run this week: {f['left_out']} (`SESSION.json` gate_deferred)"
     if f["skipped"]:
         msg += f"; SKIPPED: {len(f['skipped'])} lines"
     if f.get("rows_back"):
