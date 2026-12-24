@@ -117,6 +117,7 @@ HOLD_COLUMNS = ["set", "kind", "reason", "who", "date"]
 FIRST_FILE = os.path.join("ops", "dashboard-v1", "gap-first.tsv")
 FIRST_COLUMNS = ["cell", "reason"]
 TASKS_FILE = os.path.join("ops", "dashboard-v1", "gap-tasks.tsv")
+PAGE_READS = "dashboard"     # the page reads the runs whose folder has this in its name, and no other
 TASKS_COLUMNS = ["task", "from", "reason"]
 TEXT_TASK, PROTOCOL_TASK = "long-context-1024-gen256", "native-benchmark-1024x256"     # derive: from, to
 TASK_LISTS = "dashboard-native-v1-android*.cells"      # of matrices/: the 1,024 / 256 rows as the phones measure them (listed_rows)
@@ -764,9 +765,9 @@ class Book:
         # what the phones' records name: a file by its name there, a model in a folder by its id and the folder's last part
         self.ran = {k for r in mine if r.get("model_file") for k in (
             (idents[r["device"]], r["model_file"]), (idents[r["device"]], r["model_id"], r["model_file"]))}
-        self.measured = {}      # (phone, arm, model id, task): the newest campaign with a run that kept its text
+        self.measured = {}      # (phone, arm, model id, task): the newest campaign that the page reads with a run that kept its text
         for r in sorted(mine, key=lambda r: r.get("timestamp") or ""):
-            if r.get("runtime") and not (r.get("text_check") or "").startswith("FAIL"):
+            if r.get("runtime") and PAGE_READS in os.path.basename(r["campaign"]) and not (r.get("text_check") or "").startswith("FAIL"):
                 self.measured[idents[r["device"]], r["runtime"], r["model_id"], r["task"]] = r["campaign"]
         self.quants = {(r["runtime"], r["model_id"], r["model_file"]): r["quantization"] for r in self.known["rows"]
                        if r.get("quantization") and r.get("model_file")}
@@ -861,8 +862,7 @@ class Book:
             made = f"no list has a row for it: written from {row.list}:{row.line}"
             ran = self.measured.get((cell.key, cell.arm, cell.model_id, cell.task))
             if ran and cell not in self.judged.waits and not exclusion(row.cells, {cell.key}):
-                return say(NEEDS, "the page: a run of it is on record, and the page reads none for a cell whose row stands in no "
-                           "file of its own; no run is made for it", row, ran)
+                return say(NEEDS, "the page: a run of it is on record, and the page shows no number of it; no run is made for it", row, ran)
             listed = [(f, r) for f, rows in week for k, r in rows.items() if without(r.text, "runs", "exclude-on") == without(
                 row.text, "runs", "exclude-on")]
             if listed:

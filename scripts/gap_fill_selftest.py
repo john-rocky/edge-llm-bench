@@ -312,10 +312,11 @@ def case_classes(tmp):
         with machine(d, cells, **kw), mock.patch.object(gf.validate_cells, "phone_limits", lambda path=None: limits):
             why = look(schedule, d)[0].too_large("s26", schedule["devices"]["s26"], row.text)
             ok(words in why and bool(words) == bool(why), f"limit: one row, limits {limits}: {why!r}")
-    ran = summary_row(schedule, "pixel11pro", cells[5], "2099-01-02-native-by-hand-android")
-    with machine(d, cells, rows=[ran], here=kw["here"]):
-        c = look(schedule, d)[1][5]
-        ok(c.word == gf.NEEDS and c.why.startswith("the page:"), f"needs: a cell with a run on record is not run again ({c.why})")
+    for campaign, word in (("2099-01-02-dashboard-v1-pixel11pro-gap-android", gf.NEEDS), ("2099-01-02-native-by-hand-android", gf.GAP)):
+        with machine(d, cells, rows=[summary_row(schedule, "pixel11pro", cells[5], campaign)], here=kw["here"]):
+            c = look(schedule, d)[1][5]
+            ok(c.word == word and c.why.startswith("the page:") == (word == gf.NEEDS),
+               f"needs: a cell with a run that the page reads is not run again, one with a run in another folder is ({campaign}: {c.why})")
     with machine(d, cells, holds="set\tkind\treason\twho\tdate\npixel11pro onnxruntime-genai-cpu\tstart\twait\tme\t2099-01-01\n", **kw):
         _, got = look(schedule, d)
         ok(got[0].word == gf.NEEDS and "held since 2099-01-01: wait" in got[0].why and got[3].word == gf.GAP,
