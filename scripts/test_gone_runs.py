@@ -40,6 +40,11 @@ def campaign(day, tag):
     return f"results/raw/2026-01-{day:02}-dashboard-v1-ph{'-' if tag else ''}{tag}-android"
 
 
+def noon(day):
+    """Noon of that day here, as the summary writes a time."""
+    return datetime.datetime(2026, 1, day, 12).astimezone(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+
+
 class Gone(unittest.TestCase):
     def setUp(self):
         stack = contextlib.ExitStack()
@@ -67,7 +72,7 @@ class Gone(unittest.TestCase):
         if words:
             with open(os.path.join(self.top, camp, "SESSION.json"), "w") as fh:
                 json.dump({"device_key": "ph", **words}, fh)
-        self.rows.append({"campaign": camp, "platform": "android", "device": "PH", "timestamp": f"2026-01-{day:02}T03:00:00Z"})
+        self.rows.append({"campaign": camp, "platform": "android", "device": "PH", "timestamp": noon(day)})
         if commit:
             self.git("add", "-A", "results")
             self.git("commit", "-q", "-m", "x")
@@ -375,7 +380,7 @@ class Gone(unittest.TestCase):
         self.assertEqual(before[:2], (name, "CUT OFF"))
         self.take_away(camp)
         self.assertEqual(dj.ddp_tried("lab", MONDAY), before)
-        self.assertIsNone(dj.ddp_tried("lab", MONDAY + datetime.timedelta(days=1, hours=3)))
+        self.assertIsNone(dj.ddp_tried("lab", datetime.datetime.fromtimestamp(t + 1).astimezone()))
 
     def test_lab_committed_creates_without_an_answer_count_as_an_attempt(self):
         older = "2026-01-06-dashboard-v1-lab-test-android"

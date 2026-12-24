@@ -851,6 +851,7 @@ mac mlx-swift mlx-community/Qwen3-0.6B-4bit native-benchmark-1024x256
 
 if __name__ == "__main__":
     with TemporaryDirectory(prefix="prefetch-selftest-") as temp:
+        temp = os.path.realpath(temp)  # its parent may be a link, as on macOS
         entry_catalog_test(Path(temp) / "entry-catalog")
         unread_entry_test(Path(temp) / "unread-entry")
         own_process_test(Path(temp) / "own-process")
