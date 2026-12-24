@@ -5736,6 +5736,17 @@ class HistoryPage(unittest.TestCase):
             self.note(name, "list.cells", ours, note)
             self.assertEqual([(m["reason"], m["never"]) for m in self.digest()[1]["without_number"]], [(why, True) for _ in said])
 
+    def test_a_session_explains_a_row_in_its_copy_of_the_list(self):
+        row = "android llama.cpp ggml-org/Qwen3-0.6B-GGUF native-benchmark-1024x256 backend=gpu file=Qwen3-0.6B-Q4_0.gguf"
+        why = "llama.cpp's GPU build runs on Adreno GPUs only, this phone has none"
+        name = self.results.session("2026-12-09", [self.ours], run="0001", list={"file": "week.cells"},
+                                    rows_without_number=[{"row": row, "reason": why}])
+        self.note(name, "list.cells", row)
+        self.assertEqual([(m["reason"], m["never"]) for m in self.digest()[1]["without_number"]], [(why, True)])
+        self.assertIn(why[0].upper() + why[1:], html.unescape(self.page()))
+        self.note(name, "FAILURES.txt", "FAIL llama.cpp-gpu ggml-org/Qwen3-0.6B-GGUF native-benchmark-1024x256 rc=139")
+        self.assertIn("exit code 139", self.missing()[0][-1])
+
     def test_a_row_that_is_gone_is_named(self):
         """A row that left no record and no reason, by the list of its sitting or by the run before."""
         rows = ["android litert-lm litert-community/Qwen3-0.6B native-benchmark-1024x256 backend=gpu file=Qwen3-0.6B_dynamic_wi4b32_afp32.litertlm",

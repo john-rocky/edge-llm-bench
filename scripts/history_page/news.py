@@ -1512,7 +1512,7 @@ def missing(folder, lines, last):
             platform = next((r["platform"] for r in folder.rows if r["campaign"] == sitting), "")
         return platform, _device_of(folder, sitting), _arms(folder, sitting, platform, arm, model_id, task, line == "FAILURES.txt", gone[sitting]) if line else [arm]
 
-    def add(sitting, arm, model_id, file, task, why, beside=None, line="", listed=False, second=False, never=False):
+    def add(sitting, arm, model_id, file, task, why, beside=None, line="", listed=False, second=False, never=False, *, inferred=False):
         platform, ident, arms = place(sitting, arm, model_id, task, line)
         failed = line == "FAILURES.txt"
         for one in arms:
@@ -1526,7 +1526,7 @@ def missing(folder, lines, last):
                 named = numbers or own_build(version)
                 key = (ident, f"{family} ({variant})" if variant else family, processor if one else "", model, task,
                        named and version or "", label, "" if one else why, second)    # each reason is a row of its own where the row is not known
-                if key not in seen or seen[key]["never"] and not (never or listed or why in NEVER):      # a failure stands before a note
+                if key not in seen or seen[key]["never"] and not (inferred or never or listed or why in NEVER):      # a failure stands before a note
                     seen[key] = dict(zip(("device", "runtime", "processor", "model", "task", "version", "label"), key), family=family, why=why,
                                      sitting=sitting, never=never or listed or why in NEVER, listed=listed, second=second, cut=limit_of(why), file=os.path.basename(file),
                                      skipped=line == "SKIPPED.txt")
@@ -1550,6 +1550,7 @@ def missing(folder, lines, last):
     for s in folder.skipped:
         if s["sitting"] in last and s["reason"] not in QUIET_REASONS and not _left_the_list(folder, s["sitting"], s["model_id"]):
             lost.append((s["sitting"], s["arm"], s["model_id"], s["file"], s["task"], reason_text(s["reason"] or "no reason given"), s["beside"], "SKIPPED.txt"))
+    explained = len(lost)      # the rows inferred below cannot replace a reason the session gave
     quiet = {(s["sitting"], s["arm"], s["model_id"], s["task"]) for s in folder.skipped if s["reason"] in QUIET_REASONS}
     for sitting in sorted(last):
         for arm, model_id, file, task, beside, why in gone[sitting]:
@@ -1560,8 +1561,8 @@ def missing(folder, lines, last):
         name, bits = listed_file(model_id, file)
         for family, processor, _ in [runtime_of(platform, one) for one in arms if one and name]:
             fell[ident, family, processor, model_name(model_id, file), bool(more[2:] and more[2])][name] = bits
-    for row in lost:
-        add(*row)
+    for index, row in enumerate(lost):
+        add(*row, inferred=index >= explained)
     for key, versions in asked.items():
         if len(versions) == 1:
             seen[key]["version"] = versions.pop()
