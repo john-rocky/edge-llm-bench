@@ -2162,6 +2162,15 @@ class SameState(unittest.TestCase):
                                  ({"hostCpu": {"busyPercent": {str(n): 1 for n in range(16)}}, "hostBefore": {"cpuBusyPercent": 26}, "hostAfter": {"cpuBusyPercent": 20}}, None)):
             self.assertEqual(build_summary.beside_cores_of({"conditions": conditions}), want, conditions)
 
+    def test_a_computer_that_loses_a_tenth_in_small_steps(self):
+        for plat in ("linux", "windows"):
+            for last, expected in ((90, .90), (91, None)):
+                rows = [row(plat, "llama.cpp", NATIVE, n == 0, speed, n if plat == "linux" else 0,
+                            launch_pass=str(n + 1)) for n, speed in enumerate((100, 94, 92, last))]
+                got = bench_common.slowed_down(rows, rows[1:], "decode_tps")
+                self.assertEqual(got and got[0], expected)
+                self.assertIsNone(bench_common.slowed_down(rows, rows[1:3], "decode_tps"))
+
     def test_a_device_that_slowed_down_within_its_launches(self):
         """An order holds for the best and for the last counted pass of a launch in which one of them read below 0.9 of the pass before it."""
         def number(plat, arm, passes, task=NATIVE, **extra):

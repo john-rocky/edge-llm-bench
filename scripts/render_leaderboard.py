@@ -2324,11 +2324,13 @@ def _speed_kept(a, metric):
     return ("did not hold its speed", "a") if last[0] >= SLOWED * best[0] else ("slowed down", "the")
 
 
-def slowed_words(a, metric):
+def slowed_words(a, metric, plat=None):
     """How a report says that the device slowed down within the launches of a number (arm_row, slowed), "" = it did not."""
     if not (fall := a["slowed"].get(metric)):
         return ""
     by = 100 * (1 / fall[0] - 1) if metric == "ttft_ms" else 100 * (1 - fall[0])
+    if plat in ("linux", "windows"):
+        return f"one side slowed down during its runs: a counted pass is {by:.0f} % slower than an earlier pass"
     return (f"one side slowed down during its runs: the counted pass is {by:.0f} % slower than the pass before it" if _speed_kept(a, metric)[0] == "slowed down" else
             f"one side did not hold its speed during its runs: a counted pass is {by:.0f} % slower than the pass before it")
 
@@ -2576,7 +2578,7 @@ def not_ranked(plat, task, one, other, metric="decode_tps", digits=2, plain=Fals
             weight.append(("one engine keeps the tag of the thought back" if _reply_starts(tuple(x[1]["records"])) else
                            f"no reply of {x[0]} could be read, and that engine may keep the tag of a thought back")
                           + f": its first token may have come {ms:.0f} ms before its first text")
-    weight += dict.fromkeys(w for x in (one, other) if (w := slowed_words(x[1], metric)))
+    weight += dict.fromkeys(w for x in (one, other) if (w := slowed_words(x[1], metric, plat)))
     if (_reserve_effect(plat, task, *((one, other) if (a[0][0] < b[0][0]) == (metric == "ttft_ms") else (other, one)), metric) or 1) > 1:      # only the better number owes it
         weight += _whys([("not the same context length", *(context_words(plat, task, x) for x in (one, other)))])
     slower = (one, other) if a and b and (a[0][0] < b[0][0]) == metric.endswith("_tps") else (other, one)

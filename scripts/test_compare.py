@@ -4362,7 +4362,7 @@ class CompareTest(unittest.TestCase):
     def test_the_clock_and_the_passes_of_a_linux_comparison(self):
         self.on_linux()
         _, lines = self.linux_order(llama=(2,) * 3, reply_rates=(60, 56.4, 55.2, 54))
-        self.assertIn("no order at writing the answer: the slower side lost speed from pass to pass", lines[1])
+        self.assertIn("no order at writing the answer: one side slowed down during its runs: a counted pass is 10 % slower than an earlier pass", lines[1])
 
         real = linux.llama_result
 
