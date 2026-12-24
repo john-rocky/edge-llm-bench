@@ -7,7 +7,9 @@ time with `python3 scripts/build_summary.py`.
 
 - `quality.csv` — 0 GSM8K report rows (all historical schema variants normalized)
 - `device-runs.csv` — 19950 per-run device records (speed / memory / energy cells)
-- `history.csv` — 32 regression verdicts flattened from `results/regression-reports/*/verdicts.json`
+- `history.csv` — 32 pairs of numbers of an older and a newer version, flattened from
+  `results/regression-reports/*/verdicts.json`. No verdict: the rule that gave them is gone, and today's
+  compares a version only with runs made before it, of which `results/raw` holds none for these pairs
 
 ## Which runtime is measured on which device
 
@@ -140,7 +142,7 @@ The flags named `reply-*` are read off the stored reply of a text task when this
 `reply-repeats-itself`, `reply-off-task` and `reply-not-an-answer` (a person read it): the run counts, every table says
 so beside its number, and no order is
 read from it. `reply-stopped-58-of-256`: the reply ended before its token budget; the same holds for its decode
-speed, and for that of `reply-over-492-of-128`, a reply past the `maxTokens` of its record. `reply-in-chinese` and `reply-in-portuguese`: a coherent reply to an English question, said beside the number, which
+speed, and for that of `reply-over-492-of-128`, a reply past its token budget. `reply-in-chinese` and `reply-in-portuguese`: a coherent reply to an English question, said beside the number, which
 keeps its order. `reply-not-kept-whole`: the record keeps only the beginning of the reply (the first 200 characters, most
 often), so nobody can check it.
 
@@ -157,6 +159,10 @@ shared one launch (`methodology/fairness-rules.md` same-pass-rule).
 Android runner writes it, the Mac's for some engines. Files replaced under the same name are told apart by it.
 `model_disk_mb` (2026-12-23) is the size of the model file in megabytes where the record has it (`model.onDiskSizeMB`), often
 rounded. An order reads it for a file that `models/artifact-bytes.json` does not name: one of 12 GB or more heats the machine.
+
+`session_rejected` (2026-12-23) is why the whole session of a run does not count: the reason in its SESSION.json where that says
+`"admitted": false`, empty for every session that counts. A clone without
+`results/raw` knows it only from here.
 
 `counted_pass` and `launch_pass` (2026-12-23) are filled on a text launch that does its task several times: the
 launch's last pass, and the pass of this row. The first pass is the cold number. Of four or five passes the launch's
@@ -223,7 +229,7 @@ empty where there is no number; the record says why. `methodology/android.md` "G
 Stored numbers known to read wrong until they are measured again:
 
 - Too low: ExecuTorch v1.5.1 on the Pixel 8a's CPU with Qwen3 0.6B, rows of 2026-10-07 and 10-08. ExecuTorch counts all 9 cores of this phone and starts 9 threads, but our launch leaves it 4 cores (`taskset f0`). With `--cpu_threads=4` the same file replies at 59.3 and 58.9 tok/s against 33.4 and 32.9 (launches in turn, 2026-12-23; their records are not in this repository). Short chat: reply 32.6 tok/s (low by 44 %), prompt 204.3 (by 7 %); 1K text: reply 11.6 (by 30 %), prompt 203.9 (by 9 %). The other ExecuTorch rows of this phone ran with 9 threads too; 4 were not tried with them.
-- Too high: the memory of LiteRT-LM v0.21.0's GPU runs on the Mac Studio, rows of 2026-12-20 to 12-22. Our Mac runner deletes the GPU weight cache after every launch, so every launch builds it again, which takes more memory; speed is not touched. With the cache kept the same files need: LFM3 1.7B (mixed_int4_gpu_ekv2048) short chat 715 to 718 MB, not 990, 1K text 774 to 792, not 1,048; Qwen3.5 0.8B (mixed48_h1024) short chat 569 to 576, not 721, 1K text 642 to 651, not 786; Qwen3 0.6B (dynamic_wi4b32_afp32) short chat 582 to 618, not 676. The total (`mem_total_median_mb`) is off by more: 3,712 MB for the short chat of LFM3 1.7B, 2,147 to 2,150 with the cache kept. The other LiteRT-LM GPU rows of this Mac since 2026-12-19, 15:00 UTC, built the cache too. Of the older rows some did and some did not, so compare the memory of two rows only when both did or neither (methodology/memory.md).
+- Too high: the memory of LiteRT-LM v0.21.0's GPU runs on the Mac Studio, rows of 2026-12-20 to 12-22. Our Mac runner deletes the GPU weight cache after every launch, so every launch builds it again, which takes more memory; speed is not touched. With the cache kept the same files need: LFM3 1.7B (mixed_int4_gpu_ekv2048) short chat 715 to 718 MB, not 990, 1K text 774 to 792, not 1,048; Qwen3.5 0.8B (mixed48_h1024) short chat 569 to 576, not 721, 1K text 642 to 651, not 786; Qwen3 0.6B (dynamic_wi4b32_afp32) short chat 582 to 618, not 676. The total (`mem_total_median_mb`) is off by more: 3,712 MB for the short chat of LFM3 1.7B, 2,147 to 2,150 with the cache kept. The other LiteRT-LM GPU rows of this Mac since 2026-12-19, 15:00 UTC, built the cache too (in the native-benchmark tests only the first pass did), and so did those of that day from 09:25 to 09:41 UTC, LFM3 1.7B (mixed_int4_ekv2048) and LFM3 VL 2B (int4 and int4_gpu_composite) among them, but not LFM3 1.7B's mixed_int4_gpu_ekv2048. Of the older rows some did and some did not, so compare the memory of two rows only when both did or neither (methodology/memory.md).
 
 `beside_cores` (before `source_record`, 2026-12-23), Windows, Mac and Linux rows: how many cores other programs kept busy
 beside the launch. Windows: the larger of one second before it and one second after it. Mac and Linux: just before it (Mac:
