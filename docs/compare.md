@@ -430,8 +430,23 @@ export BENCH_PHONE_SIZE_LINE=~/phone-sizes.tsv
 ./bench compare Qwen/Qwen3-0.6B --set w8 --device s26
 ```
 
-The report of an Android phone shows the speeds of both engines and names no faster one yet: llama.cpp makes a run to warm up
-first there, and LiteRT-LM does not. The command says so before it starts.
+On Android the report can name the faster engine on the same processor. When each launch answers twice, it
+checks the second answer against the stored text and the launch clock. An empty reply, a loop or jumbled words
+can rule out an order even when the engine's own text check passed.
+
+The report divides each token count by its speed and adds the prompt and reply times. It compares that sum with
+the elapsed time less loading and the interval between the two starts, which includes the rest. If the speeds
+do not fit or a clock reading is missing, the report says why it cannot name a faster engine.
+
+The launch also includes work outside the engine's timers. In older Android logs of LiteRT-LM the time left for
+the second answer was up to 1.43 times the sum for long texts taking under 10 seconds by the engine's speeds,
+and up to 1.72 times for longer runs. The report uses those limits for both engines and the wider one for short
+chats. It allows another 0.052 seconds for rounding. A lead smaller than this room for error carries a warning.
+The clock checks both speeds together, so a mistake in just one can be harder to see.
+
+The order line names any heat state above nominal at the start or end and marks a CPU clock limit as on the
+results page. A clock limit that falls after a free start can still count. A phone that started with its CPU
+clock already held down can have speeds without an order.
 
 The phone run starts in the background. The command prints its process id, its log file, and the `--report` command for
 the end. MLX does not run on Android, so an Android report has LiteRT-LM and llama.cpp. ExecuTorch joins them when the
