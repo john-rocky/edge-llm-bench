@@ -786,7 +786,7 @@ def report(directory, manifest):
             runtime, mid, _ = cell
             mine = [start for start in starts.values() if start.cell == cell]
             file, how = files[runtime, mid], [start.how for start in mine]
-            tail = f"{file['ref']} | {compare.bit_label(file['bits'])} |"
+            tail = f"{file['ref']} | {compare.bit_label(file['bits'])}"
             threads = f", {how[0]['threads']} threads" if how and how[0].get("threads") else ""
             gpu = " and ".join(sorted({one["gpuName"] for one in how if one.get("gpuName")}))
             where = (gpu or "GPU") if is_gpu(cell) else f"CPU{threads}"
@@ -794,14 +794,14 @@ def report(directory, manifest):
             if manifest.get("asks") and mine and runtime not in kept:
                 why = "no number: it did not answer the short questions"
             if why:
-                print(f"| {runtime} | {where} | - | - | - | - | 0 | {why} | {tail}")
+                print(f"| {runtime} | {where} | - | - | - | - | 0 | {why} | {tail} |")
                 problems[cell] = why.removeprefix("no number: ")
                 continue
             whole = render_leaderboard.arm_row(every[cell]) if every[cell] else None
             if whole is None or cell in refused:
                 own = whole and task == TEXT and whole["text_checked_n"]
                 why = compare.text_label(whole, flags=True) if own else refused.get(cell, "no number: it did not run")
-                print(f"| {runtime} | {where} | - | - | - | - | 0 | {why} | {tail}")
+                print(f"| {runtime} | {where} | - | - | - | - | 0 | {why} | {tail} |")
                 problems.setdefault(cell, compare.UNFINISHED)
                 continue
             check = compare.text_label(whole, flags=True) if task == TEXT else "no text"
@@ -820,7 +820,7 @@ def report(directory, manifest):
                 short[cell] = len(counts)
             if not counts:
                 lost = "-" if quiet else "busy"
-                print(f"| {runtime} | {where} | {lost} | - | {lost} | - | 0 | {check} | {tail}")
+                print(f"| {runtime} | {where} | {lost} | - | {lost} | - | 0 | {check} | {tail} |")
                 continue
             passes[runtime] = render_leaderboard.arm_row([row for start in valid.values() for row in start.runs])
             arm = arms[cell] = compare.with_replies(compare.warm_arm(counts), cell, told, starts=True)
@@ -830,7 +830,8 @@ def report(directory, manifest):
             words = render_leaderboard.note_beside(words)
             prefill, decode = compare.marked_speeds(arm, arm["warm"], compare_screen.rough_speeds(arm, "starts"))
             spreads = [number(arm[name]) if len(counts) > 1 else "-" for name in ("prefill_spread", "spread")]
-            print(f"| {runtime} | {where} | {prefill} | {spreads[0]} | {decode}{words} | {spreads[1]} | {arm['warm_n']} | {check} | {tail}")
+            print(f"| {runtime} | {where} | {prefill} | {spreads[0]} | {decode}{words} | {spreads[1]} | {arm['warm_n']} | {check} | {tail}{render_leaderboard.sampler_detail(arm)} |")
+        compare.print_table_notes(passes.values())
         if rounds < STARTS:
             print(ONE_START)
         else:

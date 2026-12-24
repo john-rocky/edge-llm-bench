@@ -1349,7 +1349,7 @@ def report(directory, manifest):
         print("| Runtime | Warm prefill tok/s | Prefill spread % | First token ms | Warm decode tok/s | Decode spread % | Starts "
               "| Text check | File | Bits |")
         print("|---|---:|---:|---:|---:|---:|---:|---|---|---|")
-        whole = {}
+        whole, shown = {}, []
         for cell in sorted(cell for cell in found.requested if cell[2] == task):
             ran = [row for start in found.starts.values() if start.cell == cell for row in start.runs.values()]
             if not ran:
@@ -1370,11 +1370,13 @@ def report(directory, manifest):
             words = render_leaderboard.note_beside(render_leaderboard.beside_words(compare.with_replies(arm, cell, told, starts=True), "warm"))
             arm = compare.warm_arm([start.row for start in counts])
             prefill, decode = compare.marked_speeds(arm, arm["warm"], compare_screen.rough_speeds(arm, "starts"))
+            shown.append(arm)
             spreads = [compare.number(arm[name]) if len(counts) > 1 else "—" for name in ("prefill_spread", "spread")]
             first = compare_starts.first_token_ms(compare_starts.Side(cell[0], [start.row for start in counts], "", file, True, ()))
             print(f"| {name}{mark} | {prefill} | {spreads[0]} | "
                   f"{compare.number(statistics.median(first) if first else None)} | {decode}{words} | {spreads[1]} | "
-                  f"{len(counts)} | {text} | {tail}")
+                  f"{len(counts)} | {text}{render_leaderboard.sampler_detail(arm)} | {tail}")
+        compare.print_table_notes(shown)
         compare.print_left_out(whole)
         compare.print_slower_forms("linux", task, {name: (name.split(" ")[0], arm) for name, arm in whole.items()})
         if task == NATIVE:

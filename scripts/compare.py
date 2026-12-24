@@ -1970,7 +1970,7 @@ def recipe_key(record, manifest):
     # An engine that keeps the sampler its model file names says so (LiteRT-LM on the Mac and the iPhone since
     # 2026-12-23); how a token is picked is each engine's own setting, not part of the work two arms share.
     sampler = conditions.get("sampler")
-    if isinstance(sampler, str) and sampler.startswith("model file"):
+    if isinstance(sampler, str) and (sampler.startswith("model file") or sampler == "engine-default" and str(record.get("runtime")).startswith("litert-lm")):
         sampler = None
     return parameters, thinking, template, sampler
 
@@ -2259,6 +2259,11 @@ def doubts(records, arms):
 def marked_speeds(arm, decode, rough):
     """The two speeds of a row, each with its mark when it is only a rough one."""
     return [compare_screen.marked(number(speed), metric, rough) for metric, speed in (("prefill_tps", arm["prefill"]), ("decode_tps", decode))]
+
+
+def print_table_notes(rows):
+    for text in render_leaderboard.table_notes(rows):
+        print("\n" + text)
 
 
 def faster(platform, task, one, another, metric, rough=False, names=()):
@@ -2598,7 +2603,7 @@ def report_phone(directory, manifest):
         print("| Runtime | Model | Regime | Prefill tok/s | Decode tok/s | n | Decode spread % | Text check | "
               "CPU-capped runs |")
         print("|---|---|---|---:|---:|---:|---:|---|---|")
-        results = []
+        results, shown_rows = [], []
         for cell in (cell for cell in requested if cell[2] == task):
             runtime, mid, _ = cell
             if cell not in arms:
@@ -2615,8 +2620,9 @@ def report_phone(directory, manifest):
                                      (arm["cold_median"], arm["cold_n"], arm["cold_spread"]))
             words = render_leaderboard.note_beside(render_leaderboard.beside_words(arm, regime))
             unlike = compare_screen.rough_speeds(arm, PASSES[regime], regime)
+            shown_rows.append(arm)
             shown = marked_speeds(arm, decode, unlike)
-            print(f"| {runtime} | {mid} | {regime} | {shown[0]} | {shown[1]}{words} | {count} | "
+            print(f"| {runtime} | {mid}{render_leaderboard.sampler_detail(arm)} | {regime} | {shown[0]} | {shown[1]}{words} | {count} | "
                   f"{number(spread if count else None)} | {text_label(arm, flags=cell in missing)} | "
                   f"{arm['cpu_capped_counted_n']} counted, {arm['cpu_capped_n']} left out |")
             if cell in missing and arm.get("ceiling_fell"):
@@ -2624,6 +2630,7 @@ def report_phone(directory, manifest):
             if cell not in missing:
                 results.append((runtime, regime, prefill, decode, (runtime, arm), doubted.get(cell, [])))
                 rough += [compare_screen.rough_phrase(compare_screen.subject(runtime, task), unlike)] if unlike else []
+        print_table_notes(shown_rows)
         print_left_out({f"{cell[0]} {cell[1]}": arms[cell] for cell in requested if cell[2] == task and cell in arms})
         print_slower_forms(manifest["platform"], task, {r[0]: r[4] for r in results})
         judged = render_leaderboard.settled(manifest["platform"], task, {r[0]: r[4] for r in results})
@@ -2734,8 +2741,9 @@ def report_campaign(directory, mac=None):
             words += f" {mark}" if (mark := render_leaderboard.beside_mark(platform, runtime, arm)) else ""
             prefill, decode = marked_speeds(arm, arm["warm"], compare_screen.rough_speeds(arm))
             print(f"| {name} | {prefill} | {decode}{words} | {arm['warm_n']} | "
-                  f"{number(arm['spread']) if arm['warm_n'] else '—'} | {text} | {ref} | {bits} |")
+                  f"{number(arm['spread']) if arm['warm_n'] else '—'} | {text} | {ref}{render_leaderboard.sampler_detail(arm)} | {bits} |")
             results.append((file, (runtime, arm), doubted.get((runtime, mid, task), [])))
+        print_table_notes([a for _, (_, a), _ in results])
         print_left_out(read)
         print_slower_forms(platform, task, {n: side for n, (_, side, _) in enumerate(results)})
         judged = render_leaderboard.settled(platform, task, {n: side for n, (_, side, _) in enumerate(results)})

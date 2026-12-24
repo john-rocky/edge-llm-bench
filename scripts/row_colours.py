@@ -139,6 +139,8 @@ def row_marks(plat, task, line, metric="decode_tps", digits=2, outside=None, unl
             coloured = {k, o} & set(marks)
             left, told, read = [], own[k] + own[o], board.read_from(plat, task, judged[k], judged[o], metric, digits)[:2]
             for w in reasons:
+                if w == board.SAMPLER_COST:
+                    continue  # the table explains the draw once
                 if told and (w.startswith(SAID_OF_ONE) or NOT_TIMED in w or any(whole.removeprefix("the ") in w for _, whole in told)):
                     continue        # _of_itself has said it, beside the number that it concerns
                 whose = [x for x in (k, o) if x in odd] if _of_bits(w) else [

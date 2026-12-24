@@ -78,6 +78,12 @@ class Orders(unittest.TestCase):
         cells = [cell(campaign, side, speed + 0.02) for side, speed in sides]
         return self.lines(runs(campaign, *sides), cells, **more)[0]["decode_tps"]
 
+    def test_only_the_draw_takes_the_order_away(self):
+        drawn = ("litert-lm", {**FOUR, "run_settings": "sampler=model file: temperature 0.6"})
+        self.assertEqual(self.pair(NEW, (LITERT, 100), (LLAMA, 108))["leads"], 1)
+        line = self.pair(NEW, (drawn, 100), (LLAMA, 108))
+        self.assertEqual((line["leads"], line["counts"], line["why"]), (None, False, [board.SAMPLER_COST]))
+
     def test_direction_and_kind(self):
         for mine, its, leads in ((20, 40, 1), (40, 20, 0)):
             line = self.pair(NEW, (LITERT, mine), (LLAMA, its))

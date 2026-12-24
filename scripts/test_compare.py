@@ -3234,6 +3234,9 @@ class CompareTest(unittest.TestCase):
             rc, output, error = self.cli("--report", str(campaign))
             self.assertEqual(rc, 2, error)  # the first answer of each file is broken
             self.assertIn("prefill 2.00x, decode 2.00x", output)
+            self.assertEqual(output.count("Some replies were drawn at random"), 1)
+            self.assertIn("<br>tokens drawn as the model file asks: top-k 20, top-p 0.95, temperature 0.6", output)
+            self.assertNotIn("※ tokens drawn", output)
             litert.write_text("\n".join(map(json.dumps, litert_records)) + "\n")
         for field, change in (("parameters", {"maxTokens": 128}), ("parameters", {"temperature": 0.5}),
                               ("parameters", {"topP": 0.5}), ("conditions", {"thinking": True}),
@@ -3930,7 +3933,8 @@ class CompareTest(unittest.TestCase):
         self.assertIn("| llama.cpp | 300.00 | 0.00 | 3413.33 | 30.00 | 0.00 | 3 | unchecked", output)
         self.assertIn("| litert-lm | 600.00 | 0.00 | 1708.67 | 60.00 | 0.00 | 3 | unchecked", output)
         # LiteRT-LM names its first token 1/60 s after the prompt.
-        self.assertIn("|\nOn the CPU, LiteRT-LM is 2.00 times as fast as llama.cpp at reading the prompt.\n"
+        self.assertIn("<br>tokens drawn as the model file asks: engine-default", output)
+        self.assertIn(render_leaderboard.DRAW_NOTE + "\nOn the CPU, LiteRT-LM is 2.00 times as fast as llama.cpp at reading the prompt.\n"
                       "On the CPU, LiteRT-LM is 2.00 times as fast as llama.cpp at writing the answer.\n"
                       "Reading is counted up to the first token of the answer. LiteRT-LM's own prefill speed stops one step before it, so the two "
                       "prefill speeds in the table divided give another ratio.\n", output)
@@ -4303,13 +4307,13 @@ class CompareTest(unittest.TestCase):
         def overstates(task, response):
             metrics, reply = real(task, response)
             if task == linux.NATIVE:
-                metrics["decodeTokensPerSecond"] *= 1.1
+                metrics["decodeTokensPerSecond"] *= 1.11
             return metrics, reply
 
         with patch.object(linux, "llama_result", overstates):
             _, lines = self.linux_order(llama=(2,) * 3, code=2)    # too much time even for the old check on the shorter prompt
         self.assertIn("the speeds of one side do not fit", lines[0])
-        self.assertIn("no order at writing the answer: the faster side leaves 0.388 s", lines[1])
+        self.assertIn("no order at writing the answer: the faster side leaves 0.423 s", lines[1])
 
     def test_an_engine_that_still_climbs_on_linux(self):
         """Its last run is far above its number in every start: that number is not its speed."""

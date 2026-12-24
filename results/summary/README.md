@@ -196,7 +196,7 @@ the engine's program to the first word, loading inside. A `native-benchmark-*` l
 `program=llama-bench; threads=4; ubatch=512`. An option that is not there ran at the engine's own default. `picked=2-5/f0`:
 LiteRT-LM bound itself to these cores, under this mask of ours (it does on Google's chips). `gpu library` says how the GPU
 library of an Android build came in: `prebuilt-dynamic` = Google's own file, loaded at run time, `static-source` = compiled in, as
-the source of v0.19.0 does it. **Two rows of one runtime
+the source of v0.19.0 does it. `sampler` gives the recorded file setting (`conditions.sampler` or `conditions.nativeSampler`). **Two rows of one runtime
 say something about the runtime only where they were measured in the same way**: the same `harness_stamp`, `prompt_version`,
 `run_settings`, `cpu_mask` and `context_tokens`, the same pass of a launch (`pass_state`, `counted_pass`, `cold_run`), and the same file
 of the release (`b13368` and `b13368-snapdragon` are two files of one llama.cpp release). Else the bench changed something

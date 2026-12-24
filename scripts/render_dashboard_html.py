@@ -48,7 +48,7 @@ from bench_common import KNOWN_WRONG, KNOWN_WRONG_HEAD, engine_words, bandwidth_
 import fastest_forms  # noqa: E402
 import same_way  # noqa: E402
 from regression_watch import point_of  # noqa: E402
-from render_leaderboard import (CACHE_NOTE, CEILING_NOTE, cache_words, history_row, mem_note, MARK_LEGEND, PROMPT_APART, SPREAD_FLAG, arm_row, beside_words, note_beside,  # noqa: E402
+from render_leaderboard import (table_notes, CACHE_NOTE, CEILING_NOTE, cache_words, history_row, mem_note, MARK_LEGEND, PROMPT_APART, SPREAD_FLAG, arm_row, beside_words, note_beside,  # noqa: E402
                                 prompt_note, run_ended_reason, text_fail_reason, ttft_note, with_place, would_pool)
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -498,6 +498,8 @@ def render(cells, bandwidth, generated, stale_days, history, open_details, head,
                         L.append("</td>")
                 L.append("</tr>")
             L.append("</tbody></table></div>")
+            under = [f"<p>{esc(note)}</p>" for note in table_notes(tcells)]
+            L.extend(under)
 
             L.append(f"<details{' open' if open_details else ''}><summary>per-cell detail — artifact, recipe, engine pin, "
                      "prefill, TTFT, memory, session, admitted sessions so far</summary>")
@@ -508,8 +510,9 @@ def render(cells, bandwidth, generated, stale_days, history, open_details, head,
                      "<th>session</th><th class=\"n\">sessions</th></tr></thead><tbody>")
             for c in tcells:
                 ns = len(sessions.get((c["device"], c["model_id"], c["arm"], c["task"], c["context_tokens"]), ()))
+                detail = f'<br>{esc(c["sampler"])}' if c.get("sampler") else ""
                 lead = (f"<tr><td>{esc(c['model'])}</td><td>{esc(with_place(plat, c['arm']))}</td><td>{esc(c['context_tokens'] or '—')}</td>"
-                        f"<td><code>{esc(c['model_id'])}</code></td>")
+                        f"<td><code>{esc(c['model_id'])}</code>{detail}</td>")
                 if c["status"] in ("measured", "text-fail", "cpu-capped", "run-ended"):
                     # a row without a valid run keeps its recipe and session (the runs
                     # are in raw); its decode is "—" and the grid cell carries the reason
@@ -531,6 +534,7 @@ def render(cells, bandwidth, generated, stale_days, history, open_details, head,
                     why = reason_text(c["reason"]) if c["reason"] else "not yet measured"
                     L.append(lead + f"<td colspan=\"14\" class=\"gap\">— {esc(why)}</td><td class=\"n\">{ns}</td></tr>")
             L.append("</tbody></table>")
+            L.extend(under)
             L.append(f"<p class=\"devmeta\">{esc(MEM_NOTE)} ctx = the cell's context-tokens= (its rows are the runs "
                      "recorded at that KV allocation; — = the cell pins none). "
                      "bw = decode tok/s × bytes a decode step reads (the artifact minus per-token-gathered tables) ÷ this device's ceiling; "
@@ -550,9 +554,11 @@ def render(cells, bandwidth, generated, stale_days, history, open_details, head,
                  "<th>decode tok/s</th><th>engine</th><th>date</th></tr></thead><tbody>")
         for c in once:
             row = (c["device_display"], c["model"], c["task"], with_place(c["platform"], c["arm"]), grid_text(c),
-                   c["engine"] or "—", c["captured"] or "—")
+                   " ".join(filter(None, (c["engine"] or "—", c.get("sampler")))), c["captured"] or "—")
             L.append("<tr>" + "".join(f"<td>{esc(v)}</td>" for v in row) + "</tr>")
-        L.append("</tbody></table></section>")
+        L.append("</tbody></table>")
+        L.extend(f"<p>{esc(note)}</p>" for note in table_notes(once))
+        L.append("</section>")
 
     L.append("<footer>")
     L.append("<p>Source: results/summary/device-runs.csv (one row per run; every run has its stored log and JSON record under "

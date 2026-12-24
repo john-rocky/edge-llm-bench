@@ -135,7 +135,7 @@ def _runs(rows, regime, later=False, built=False):
         if one["n"] and decode and kind == regime:
             out.append({"decode_tps": decode, "prefill_tps": one["prefill"],
                         "ttft_ms": one["ttft"], "mem_peak_mb": one["mem_peak"], "record": row["_record"],
-                        "capped": bool(one["cpu_capped_counted_n"]),
+                        "capped": bool(one["cpu_capped_counted_n"]), "sampler": one["sampler"],
                         "gpu": (row["gpu_mem_counter"], peak, gpu_inside(row))
                         if row.get("gpu_mem_counter") and (peak := judge.fnum(row["gpu_mem_peak_mb"])) is not None else None,
                         "time": row["timestamp"]})
@@ -469,10 +469,10 @@ def equals(row):
             if mine and (line is mine or (compared(row, line) and judge.same_bits(line["current"]["a"], mine["current"]["a"])))}
 
 
-def ranking(row, metric):
+def ranking(row, metric, colours=False):
     """{runtime: 'best' or 'worst'} of the numbers of one row (render_leaderboard.ranks). Memory has no order here: the
     programs do not hold their files in the same kind of memory (methodology/memory.md)."""
-    return _of_the_line(judge.ranks, row, metric) or {}
+    return _of_the_line(judge.ranks, row, metric, colours) or {}
 
 
 def fastest(row, metric):
@@ -500,11 +500,14 @@ def marks(row, metric, runtimes=None):
                                    for rt, x in cells.items() if x["outdated"] or not by_number(x["current"]["engine"]) for engine in [x["current"]["engine"]]})
 
 
-def _of_the_line(rule, row, metric):
+def _of_the_line(rule, row, metric, colours=False):
     points = {rt: p for rt, p in equals(row).items() if regression_value(p, metric)}
     if metric == "mem_peak_mb" or len(points) < 2:
         return None
-    return rule(row["platform"], row["task"], {rt: _asked(p) for rt, p in points.items()}, metric, decimals(points.values(), metric))
+    line = {rt: _asked(p) for rt, p in points.items()}
+    if colours:  # Paint the measured speeds. Only a stated order allows for drawing a token.
+        line = {rt: (arm, dict(a, sampler="")) if a.get("sampler") else (arm, a) for rt, (arm, a) in line.items()}
+    return rule(row["platform"], row["task"], line, metric, decimals(points.values(), metric))
 
 
 def faster_form(point):

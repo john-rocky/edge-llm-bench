@@ -946,10 +946,9 @@ The short chat stays at 2,048 tokens of context also where an engine reads its w
 LiteRT-LM does on a CPU. The row then says so.
 
 In the text tasks we ask for temperature 0 where a program needs a value from us (llama.cpp, MLX, Core AI, ExecuTorch, ONNX
-Runtime), because we check the answers by comparing texts. LiteRT-LM takes what its model file says. A number from runs that
-drew their tokens at random says "tokens drawn at temperature 0.8" and has no order: another text came out, and the drawing is
-work of its own. Only the endurance chat draws them in every run ([endurance.md](endurance.md)). Everything else is a setting
-(16.8).
+Runtime), because we check the answers by comparing texts. Where the run sets a temperature above 0 against the
+task, the number says, for example, "tokens drawn at temperature 0.8" and has no order. Only the endurance chat draws
+them in every run ([endurance.md](endurance.md)). A setting from the model file comes under 16.8.
 
 Every runtime decodes plainly: the model itself makes one token per step. Every row of the tables in this
 repository that has a stored record decodes one token at a time, with one exception where this is not known: Core AI 0.2.0 on
@@ -1207,7 +1206,7 @@ One runtime is called faster only when all of these hold:
    against itself in this way, one and the same file got an order in about 2 of 10,000 pairs of its own sessions (24 December
    2026). These were in fewer than 10 of more than 1,500 rows, nearly all of them on Android phones. The order says what was not
    alike and how large that change was. It is never given past a reply that repeats itself, ended early, ran longer or drew its
-   tokens at random, another number of threads, another context length, a number timed in another way, or a build of our own
+   tokens at random against the task, another number of threads, another context length, a number timed in another way, or a build of our own
    that lacks something. A heavy model that was not measured in turn has to pass its own cost too. A file or a build that may be
    faster by nobody knows how much is no such condition: it takes no order away. It is said beside the number and behind the
    order. The forms that we know stand in `methodology/fastest-forms.tsv`. The size of a form counts only where it was measured
@@ -1341,8 +1340,12 @@ Not yet, our tables ask for less than this:
   16.5). LiteRT-LM keeps the sampler that its model file names, or takes the most likely token where it names none, in
   `native-benchmark` and in the text tasks (`+litert-file-sampler`). `conditions.sampler` says what it was, read from the file.
   The engine starts it anew for each conversation, with the file's seed or with 0 where it has none. `--litert-sampler top1`
-  takes the most likely token instead (`+litert-top1`). Where an order could turn on it, we measure its size in turn; above 5 %
-  it is an open question.
+  takes the most likely token instead (`+litert-top1`).
+  Where the file asks for a temperature above 0 and the run uses it, the table says so and the row gives the setting.
+  If only one side drew its tokens and it is behind, allow for the time it took before asking for an order.
+  Divide the reply speed ratio by 1.05. For the prompt and the first token, subtract just 5 % of the time of one reply
+  token of that side. If one file ran both ways in turn, use the largest difference for this device, processor,
+  runtime, task and number in [widths.tsv](widths.tsv) in place of 5 %. A lead by the side that drew stands.
 - Rows that run our own build although the maker ships a package: LiteRT-LM on Android (a library) and on Windows (a Python
   package), ExecuTorch on Android (a library) and on the Mac (a Python package). The column `package` of
   `methodology/fastest-forms.tsv` names them. One of these pairs has run, LiteRT-LM v0.21.0 on the CPU of the Windows laptop

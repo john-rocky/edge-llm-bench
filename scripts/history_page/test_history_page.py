@@ -441,6 +441,24 @@ class HistoryPage(unittest.TestCase):
         patch.start()
         self.addCleanup(patch.stop)
 
+    def test_the_file_sampler_takes_the_rank_and_leaves_the_colours(self):
+        self.results.session("2026-12-23", [("litert-lm-gpu", "v0.21.0", 100, 1000, {"sampler": "model file: temperature 0.6"}),
+                                           ("llama.cpp-gpu", "b13500", 108, 1000)], run="0001")
+        page = self.page()
+        self.assertEqual(self.ranked(page), (["108"], ["100"]))
+        self.assertNotIn('108<span class="sr"> fastest', page)
+        self.assertNotIn('100<span class="sr"> slowest', page)
+        self.assertNotIn("108<sup", page)
+
+    def test_file_sampler_under_the_table_and_in_the_run_details(self):
+        how = "top-k 20, top-p 0.95, temperature 0.6"
+        self.results.session("2026-10-08", [("litert-lm-cpu", "v0.21.0", 40.0, 400.0, {"sampler": "model file: " + how}),
+                                           ("llama.cpp", "b9000", 30.0, 300.0)])
+        page = self.page()
+        self.assertIn('</table><p class="soft">Some replies were drawn at random', page)
+        self.assertIn("<small>tokens drawn as the model file asks: " + how + "</small>", page)
+        self.assertNotIn("※ tokens drawn", page)
+
     def test_a_file_made_for_the_gpu_on_a_cpu(self):
         """The words stand at each speed of the CPU, in the first tables and in those of the device, never at the GPU's; the first tables lose
         them with the first run of the other file."""

@@ -340,6 +340,94 @@ class SameState(unittest.TestCase):
         """methodology/widths.tsv for a test: (device, place, runtime, number, task, the earlier state, the later one, the line in %)."""
         return patch.object(board.widths, "state_lines", lambda path=None: {x[:-1]: {"width_percent": str(x[-1]), "largest_percent": f"{x[-1] / 1.5:.1f}"} for x in lines})
 
+    def test_the_files_sampler_can_only_cost_a_lead(self):
+        how = "top-k 20, top-p 0.95, temperature 0.6"
+        record = {"runtime": "litert-lm", "conditions": {"sampler": "model file: " + how}, "parameters": {"temperature": 0}}
+        settings = build_summary.same_way.settings_of(record)
+        self.assertEqual(settings, "sampler=model file: " + how)
+        self.assertEqual(run_flags.state_flags(record), [])
+        note = "tokens drawn as the model file asks: " + how
+        for ours, theirs, want in ((100, 106, None), (100, 110, None), (100, 112, 1), (106, 100, 0)):
+            one = cell("mac", "litert-lm", [ours] * 3, LONG, run_settings=settings, harness_stamp="app+litert-file-sampler")
+            other = cell("mac", "llama.cpp", [theirs] * 3, LONG, **PURE)
+            for pair, who in (((one, other), want), ((other, one), None if want is None else 1 - want)):
+                got = board.order("mac", LONG, *pair)
+                self.assertEqual(got and got[0], who, (ours, theirs))
+                words = board.order_words("mac", LONG, *pair)
+                self.assertEqual("the side that drew its tokens" in words, who is None, words)
+                self.assertEqual(board.by_numbers("mac", LONG, *pair)[0], "open" if who is None else "order")
+            marked = board.row_marks("mac", LONG, {"file": one, "other": other})
+            self.assertNotIn("file", marked.notes)
+            self.assertEqual(marked.marks["file"], "best" if ours > theirs else "worst")
+            self.assertIn(note.capitalize() + ".", board.row_notes("mac", LONG, one))
+            self.assertNotIn(note, board._with_file_note("mac", *one, str(ours), "—")[0])
+            if ours > theirs:
+                self.assertEqual(board._ends("mac", LONG, one, "decode_tps", other), board._ends("mac", LONG, one, "decode_tps"))
+            both = other[0], dict(other[1], sampler=note)
+            self.assertIsNotNone(board.order("mac", LONG, one, both))
+            self.assertEqual(board.table_notes([one[1], both[1]]), [board.DRAW_NOTE])
+
+    def test_one_draw_in_the_prompt_and_the_first_token(self):
+        one = cell("mac", "litert-lm", [20] * 3, LONG, run_settings="sampler=model file: temperature 0.7", ttft_ms="500")
+        other = cell("mac", "llama.cpp", [40] * 3, LONG, prefill_tps="200", ttft_ms="400", **PURE)
+        for metric in ("prefill_tps", "ttft_ms"):
+            raw = board._ends("mac", LONG, one, metric, other)[2]
+            plain = board._ends("mac", LONG, (one[0], dict(one[1], sampler="")), metric, other)[2]
+            def seconds(value):
+                return 1024 / value if metric == "prefill_tps" else value / 1000
+            for before, after in zip([plain[0], *plain[1][:2]], [raw[0], *raw[1][:2]]):
+                self.assertAlmostEqual(seconds(before) - seconds(after), 0.05 / 20)
+            self.assertEqual(board._ends("mac", LONG, other, metric, one), board._ends("mac", LONG, other, metric, (one[0], dict(one[1], sampler=""))))
+
+    def test_the_sampler_of_the_engine_and_the_temperature_of_the_task(self):
+        arm = "litert-lm-gpu"
+        android = row("android", arm, NATIVE, False, run_settings="sampler=engine-default")
+        text = "tokens drawn as the model file asks: engine-default"
+        self.assertEqual(board.arm_row([android])["sampler"], text)
+        cells = "android litert-lm org/litert-lm-gpu native-benchmark-1024x256 backend=gpu context-tokens=2048\n"
+        _, md, page = self.dashboard([android], cells)
+        for output in (md, page):
+            self.assertEqual(output.count(board.DRAW_NOTE), 2)
+            self.assertIn(text, output)
+            self.assertNotIn("※ " + text, output)
+        for change in ({"runtime": "litert-lm-npu"}, {"runtime": "llama.cpp"}, {"harness_stamp": "cli+litert-top1"},
+                       {"run_settings": ""}, {"run_settings": "sampler=model file: greedy"},
+                       {"run_settings": "sampler=model file: none, the engine's top-k 1"},
+                       {"run_settings": "sampler=model file: top-k 40, temperature 0.0"}):
+            self.assertFalse(board.arm_row([dict(android, **change)])["sampler"], change)
+        self.assertEqual(board.table_notes([board.arm_row([dict(android, run_settings="")])]), [])
+        other = cell("mac", "llama.cpp", [106] * 3, LONG, **PURE)
+        top = cell("mac", "litert-lm", [100] * 3, LONG, harness_stamp="app+litert-top1", run_settings="sampler=greedy")
+        self.assertEqual(board.order("mac", LONG, top, other), (1, board.SAME_BITS))
+        flags = run_flags.state_flags({"parameters": {"temperature": 0.8}})
+        self.assertEqual(flags, ["sampled-at-temperature-0.8"])
+        bad = cell("mac", "litert-lm", [10] * 3, LONG, run_flags=flags[0], run_settings="sampler=engine-default")
+        self.assertFalse(bad[1]["sampler"])
+        self.assertIsNone(board.order("mac", LONG, bad, other))
+        self.assertIn("tokens drawn at random", board.order_words("mac", LONG, bad, other))
+        self.assertIn("tokens drawn at temperature 0.8", board.unlike_marks("mac", LONG, {0: bad, 1: other})[0])
+
+    def test_the_sampler_line_comes_from_one_program_run_both_ways_in_turn(self):
+        widths = board.widths
+        runs = [row("mac", "litert-lm", LONG, cold, 100 if file else 108, 2 * i + int(not cold), **FOUR,
+                    harness_stamp="app+litert-file-sampler" if file else "app+litert-top1",
+                    run_settings="sampler=model file: top-k 20, temperature 0.6" if file else "sampler=greedy")
+                for i, file in enumerate((True, False, False, True, True, False)) for cold in (True, False)]
+        self.assertFalse(list(widths.sampler_moves([dict(r, engine_version=r["harness_stamp"]) for r in runs])))
+        self.assertFalse(list(widths.sampler_moves([dict(r, timestamp=str(i)) for i, r in enumerate(sorted(runs, key=lambda r: r["harness_stamp"]))])))
+        other = [dict(r, campaign="another", decode_tps="102" if "top1" in r["harness_stamp"] else "100") for r in runs]
+        lines = list(widths.states_counted(widths.sampler_moves(runs + other)))
+        with tempfile.TemporaryDirectory() as folder:
+            path = os.path.join(folder, "lines.tsv")
+            with open(path, "w") as stream:
+                widths.write(stream, lines)
+            with patch.object(widths, "sampler_lines", return_value=widths.sampler_lines(path)):
+                self.assertEqual(widths.sampler_line("mac", "FIXTURE-MAC", "litert-lm", "decode_tps", LONG), 8)
+                self.assertEqual(widths.sampler_line("mac", "FIXTURE-MAC", "litert-lm", "prefill_tps", LONG), 0)
+                self.assertEqual(widths.sampler_line("mac", "FIXTURE-MAC", "litert-lm-cpu", "decode_tps", LONG), 5)
+                one = cell("mac", "litert-lm", [100] * 3, LONG, run_settings=runs[0]["run_settings"])
+                self.assertIsNone(board.order("mac", LONG, one, cell("mac", "llama.cpp", [112] * 3, LONG, **PURE)))
+
     def test_two_states_have_an_order_only_past_the_line_of_that_difference(self):
         """The lead, made smaller by the line, has to be an order still, whichever side is ahead. The line is that of the runtime in the earlier state; without one there is no order."""
         there = ("FIXTURE-ANDROID", "GPU", "LiteRT-LM", "reply speed", NATIVE, FIRST, FULL)
@@ -3445,7 +3533,7 @@ class SameState(unittest.TestCase):
 
     def test_leaderboard_marks_unlike_rows_only(self):
         rows = [row("android", "litert-lm-gpu", SHORT, True, 21.5), row("android", "llama.cpp-gpu", SHORT, True, 22.5),
-                row("mac", "litert-lm", SHORT, False, 201.5), row("mac", "llama.cpp", SHORT, False, 202.5)]
+                row("mac", "litert-lm", SHORT, False, 201.5, run_settings="sampler=model file: temperature 0.6"), row("mac", "llama.cpp", SHORT, False, 202.5)]
         with patch.object(board, "load", lambda name: rows if name == "device-runs.csv" else []), \
              patch.object(board, "structural_exclusions", lambda: {}), \
              patch.object(board, "beside_tags", lambda: ({}, {})), \
@@ -3453,6 +3541,8 @@ class SameState(unittest.TestCase):
             text = board.generate()
         self.assertIn(f"| — | 21.5 ≠ {FIRST} |", text)
         self.assertIn(f"| — | 22.5 ≠ {START_UP} |", text)
+        self.assertEqual(text.count(board.DRAW_NOTE), 1)
+        self.assertIn("<br>tokens drawn as the model file asks: temperature 0.6", text)
         self.assertIn("| 201.5 | — |", text)
         self.assertIn("| 202.5 | — |", text)
 

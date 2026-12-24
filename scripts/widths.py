@@ -25,6 +25,9 @@ Both are written to one decimal after the line is worked out. largest_launches n
 still (render_leaderboard.state_line). A runtime that nobody timed both ways there has no line, and nothing stands in for it: no other runtime, no other task,
 no other device.
 
+For LiteRT-LM the line "two samplers" is the largest difference measured with the file's sampler and with top-1 in turn. Only the side
+that drew can have lost time. Without a measurement there, SAMPLER_PERCENT stands in for it (§16.8).
+
     python3 scripts/widths.py          writes the tables from results/summary/device-runs.csv
     python3 scripts/widths.py --moves  prints every move between two states behind those lines, with the sets of runs it came from
 """
@@ -62,6 +65,8 @@ BESIDE = {"Linux PC": ("Mac", "Windows PC")}    # whose lines of the same proces
 
 IN_TWO_STATES = "timed in two states: "      # how_counted of the second kind of line, before the two states
 STATES = ("first pass", "after a start-up run", "new engine in a used process", "after a full pass")      # render_leaderboard.pass_state, by how much had run before
+TWO_SAMPLERS = "two samplers"
+SAMPLER_PERCENT = 5.0       # §16.8, where nobody has measured both ways in turn
 STATE_ROOM = 1.5       # times the largest move on record: so far a lead has to go beyond it
 
 
@@ -96,7 +101,7 @@ def _read(path):
 @functools.lru_cache(maxsize=None)
 def lines(path=None):
     """{(kind of device, processor, number, task): its line of the file}, the widths alone"""
-    return {(r["device_kind"], r["processor"], r["number"], r["task"]): r for r in _read(path or WIDTHS_TSV) if not r["how_counted"].startswith(IN_TWO_STATES)}
+    return {(r["device_kind"], r["processor"], r["number"], r["task"]): r for r in _read(path or WIDTHS_TSV) if not r["how_counted"].startswith((IN_TWO_STATES, TWO_SAMPLERS))}
 
 
 @functools.lru_cache(maxsize=None)
@@ -112,6 +117,20 @@ def state_line(platform, device, arm, metric, task, earlier, later):
     from changed import runtime
     from render_leaderboard import place
     return device_lines(platform, device, state_lines).get((device_name(device), place(platform, arm), runtime(arm) or arm, NUMBER[metric], task, earlier, later))
+
+
+@functools.cache
+def sampler_lines(path=None):
+    return {(r["measured_on"], r["processor"], r["runtimes"], r["number"], r["task"]): float(r["width_percent"])
+            for r in _read(path or WIDTHS_TSV) if r["how_counted"] == TWO_SAMPLERS}
+
+
+def sampler_line(platform, device, arm, metric, task):
+    """The cost in percent of drawing a token here. A measured zero counts too."""
+    from changed import runtime
+    from render_leaderboard import place
+    key = device_name(device), place(platform, arm), runtime(arm) or arm, NUMBER[metric], task
+    return device_lines(platform, device, sampler_lines).get(key, SAMPLER_PERCENT)
 
 
 def device_name(device):
@@ -288,6 +307,14 @@ def counted(found, old):
                **{f"largest_{k}": top.get(k, "") for k in ("file", "device", "day", "launches")}, "note": note}
 
 
+def _settings(row, both=False):
+    """The same LiteRT-LM file has the same default whether or not a run named it. Keep a forced pick
+    apart for the state lines. Only the sampler comparison itself puts the two together."""
+    settings = (row.get("run_settings") or "").split("; ")
+    omit = ("sampler=",) if both else ("sampler=model file", "sampler=engine-default")
+    return "; ".join(s for s in settings if not s.startswith(omit))
+
+
 def state_moves(rows, without=frozenset()):
     """One dict for each move of one number between two states: one program, version, file, task and context on one device, measured in the same way but for the
     state, in two sets of runs or in one whose launches made both kinds of passes. Each set gives the number the tables show and the other pass where its launches
@@ -298,7 +325,7 @@ def state_moves(rows, without=frozenset()):
     for r in rows:
         name = os.path.basename(r["campaign"])
         if r["timestamp"] and r["engine_version"] and not without & {(name, "*"), (name, r["runtime"]), (name, board.place(r["platform"], r["runtime"]))}:
-            groups[tuple(r.get(k) or "" for k in alike)][name].append(r)
+            groups[tuple(_settings(r) if k == "run_settings" else r.get(k) or "" for k in alike)][name].append(r)
     for key, campaigns in groups.items():
         at, timed = dict(zip(alike, key)), []
         plat, arm, task = at["platform"], at["runtime"], at["task"]
@@ -321,15 +348,47 @@ def state_moves(rows, without=frozenset()):
                            "launches": " against ".join(f"{v:.{0 if v >= 1000 else 1 if v >= 10 else 2}f} in {where}" for v, where in ((before[metric], name), (after[metric], its)))}
 
 
+def sampler_moves(rows, without=frozenset()):
+    """One file and build in one session, the two ways in turn. Compare the counted passes only."""
+    import render_leaderboard as board
+    from changed import runtime
+    groups = collections.defaultdict(lambda: ([], []))
+    for r in rows:
+        stamp, arm, plat = r.get("harness_stamp") or "", r["runtime"], r["platform"]
+        if not arm.startswith("litert-lm") or not ("+litert-file-sampler" in stamp or "+litert-top1" in stamp):
+            continue
+        name = os.path.basename(r["campaign"])
+        if without & {(name, "*"), (name, arm), (name, board.place(plat, arm))}:
+            continue
+        alike = dict(r, run_settings=_settings(r, both=True), harness_stamp=stamp.replace("+litert-top1", "+litert-file-sampler"))
+        file, top = groups[tuple(alike.get(k) for k in (*SET, *WAY))]
+        (top if "+litert-top1" in stamp else file).append(r)
+    for file, top in groups.values():
+        if not file or not top:
+            continue
+        r = file[0]
+        plat, arm, task = r["platform"], r["runtime"], r["task"]
+        a, b = board.arm_row(file), board.arm_row(top)
+        if not a["sampler"] or board.unlike_states(plat, task, (arm, a), (arm, b)) or not board._in_turns(a, b):
+            continue
+        for metric, number in NUMBER.items():
+            v, w = (board.ordered_number(plat, task, (arm, x), metric) for x in (a, b))
+            if v and w:
+                yield {"device_kind": KIND.get(plat, plat), "device": device_name(r["device"]), "processor": board.place(plat, arm),
+                       "runtime": runtime(arm) or arm, "task": task, "states": "", "number": number, "move": apart(v, w),
+                       "file": os.path.basename(r["model_file"]), "day": r["timestamp"][:10],
+                       "launches": f"file {v:g} against top-1 {w:g} in {os.path.basename(r['campaign'])}"}
+
+
 def states_counted(moves):
-    """The lines of the file for two numbers of two states, with the largest move and its line written to one decimal."""
+    """The lines for two states or two samplers, with the largest move and its line written to one decimal."""
     groups = collections.defaultdict(list)
     for x in moves:
         groups[x["device_kind"], x["device"], x["processor"], x["runtime"], x["task"], x["states"], x["number"]].append(x)
     for (kind, device, place, name, task, states, number), some in sorted(groups.items()):
         top = max(some, key=lambda x: (x["move"], x["day"], x["file"], x["launches"]))
-        yield {"device_kind": kind, "processor": place, "number": number, "task": task, "width_percent": f"{STATE_ROOM * top['move']:.1f}", "sets": len(some), "sets_past_the_width": 0,
-               "how_counted": IN_TWO_STATES + states, "measured_on": device, "runtimes": name, "model_files": len({x["file"] for x in some}), "days": len({x["day"] for x in some}),
+        yield {"device_kind": kind, "processor": place, "number": number, "task": task, "width_percent": f"{(STATE_ROOM if states else 1) * top['move']:.1f}", "sets": len(some), "sets_past_the_width": 0,
+               "how_counted": IN_TWO_STATES + states if states else TWO_SAMPLERS, "measured_on": device, "runtimes": name, "model_files": len({x["file"] for x in some}), "days": len({x["day"] for x in some}),
                "largest_percent": f"{top['move']:.1f}", **{f"largest_{k}": top[k] for k in ("file", "device", "day", "launches")}}
 
 
@@ -351,7 +410,7 @@ def write_group(path, rows, template, without):
                 r["how_counted"] = PLAIN
             else:
                 r["width_percent"] = f"{percent:g}"
-    result = [*table.values(), *states_counted(state_moves(rows, without))]
+    result = [*table.values(), *states_counted(state_moves(rows, without)), *states_counted(sampler_moves(rows, without))]
     with open(path, "w", newline="", encoding="utf-8") as fh:
         write(fh, result)
 
@@ -368,6 +427,7 @@ def rebuild(rows, public_path, local_path, without):
         write_group(local_path, local, phones, without)
     lines.cache_clear()
     state_lines.cache_clear()
+    sampler_lines.cache_clear()
 
 
 def main(argv=None):

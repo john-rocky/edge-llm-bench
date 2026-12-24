@@ -94,6 +94,7 @@ REASONS = (
     (r"the heavier file reads .* more bits per step", "cannot", "the lead is no larger than the difference between the two files' sizes"),
     (r"the two clocks of one side's reply disagree", "sitting", "a run whose two clocks agree"),
     (r"tokens drawn at random", "sitting", "both with the most likely token at each step"),
+    (r"after allowing for the extra time of the side that drew its tokens", "cannot", "the lead is no larger than the time that drawing the tokens can take"),
     (r"clock in the test app was wrong", "sitting", "the fixed test app"),
     (r"still rising", "maybe", "still getting faster after the counted passes; more passes may be needed"),
     (r"Q4_0 file: not measured", "cannot", NO_Q4_0),

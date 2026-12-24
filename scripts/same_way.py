@@ -121,6 +121,8 @@ def settings_of(record, picks=False):
         # an empty one ran without them all the same
         "on-chip attention": "on" if c.get("openclFaGmem") else None,
         "picked": f"{c['cpusAllowedList']}/{'none' if mask[0] == 'none' else mask[-1]}" if picks and mask and c.get("cpusAllowedList") else None,
+        "sampler": (c.get("sampler") or c.get("nativeSampler")) if str(record.get("runtime")).startswith("litert-lm")
+                   or str(c.get("sampler")).startswith("model file") else None,
         "thinking": {True: "on", False: "off"}.get(asked, asked),
         "gpu programs": c["gpuPrograms"].get("state") if isinstance(c.get("gpuPrograms"), dict) else None,
         "qos": ("on" if c["engineQos"].get("state") == "high" else "off") if isinstance(c.get("engineQos"), dict) else None,

@@ -254,6 +254,40 @@ def file_words(rows):
     return f"{some}ran with the file made for the GPU" if wrong else ""
 
 
+FILE_PICK = "tokens drawn as the model file asks"
+DRAW_NOTE = "Some replies were drawn at random, as the model file asks. The row details say which."
+SAMPLER_COST = "after allowing for the extra time of the side that drew its tokens, the lead is too small"
+
+
+def sampler_words(rows):
+    """How the file set the sampler of the counted runs. The app's temperature is what the task asked for.
+    Only the sampler says what the file did. An older app without either a sampler or a stamp gets no note."""
+    found = set()
+    for r in rows:
+        arm, stamp = r.get("runtime") or "", r.get("harness_stamp") or ""
+        litert = arm.startswith("litert-lm")
+        if run_flags.sampled_at(r) or litert and (place(r.get("platform"), arm) == "NPU" or "+litert-top1" in stamp):
+            continue
+        pick = next((part.removeprefix("sampler=") for part in (r.get("run_settings") or "").split("; ") if part.startswith("sampler=")), "")
+        if not pick and "+litert-file-sampler" in stamp:
+            pick = "model file"
+        if litert and pick in ("engine-default", "model file"):
+            found.add(pick)
+        elif (pick.startswith("model file: ") and not re.search(r"greedy|top-?1\b|top-k 1\b", pick)
+              and (temp := re.search(r"temperature ([\d.]+)", pick)) and (fnum(temp[1]) or 0) > 0):
+            found.add(pick.removeprefix("model file: "))
+    return FILE_PICK + ": " + " / ".join(sorted(found)) if found else ""
+
+
+def table_notes(rows):
+    """One line under a table with drawn replies. The settings belong to the row details."""
+    return [DRAW_NOTE] if any(a.get("sampler") for a in rows) else []
+
+
+def sampler_detail(a):
+    return "<br>" + a["sampler"] if a.get("sampler") else ""
+
+
 def _noted(rows):
     """Words beside a number that take no order away. Private comparisons give the cache rule under the table."""
     weekly = any(r.get("platform") == "linux" and r.get("runtime") == "litert-lm-cpu"
@@ -351,8 +385,7 @@ MARK_LEGEND = (
     "phone also `a phone in a device lab` where only one of the two is one. On a phone's CPU also the day (`measured <day>`), "
     "`another set of runs` or, in a lab, `another job`, `one launch`, `not in turns`, and the clock limit "
     "(on an iPhone the heat state) at the start. `wrong clock`: llama.cpp in the Mac and iPhone app before 2026-12-05. "
-    "On an iPhone also `battery at the start: N %`, where a run started with less than 20 %. `tokens drawn at temperature N`: every other run "
-    "takes the most likely token. "
+    "On an iPhone also `battery at the start: N %`, where a run started with less than 20 %. `tokens drawn at temperature N`: the task asked for the most likely token. "
     "Read no order into a difference between them (same-state-rule). "
     "⚠ other programs ran beside a launch = while its counted passes ran, or, where the words say so, just before it (on Windows also just "
     "after it), they kept half a core or more busy (a CPU row) "
@@ -1375,6 +1408,21 @@ def _ends(plat, task, one, metric, beside=None, sized=False):
     heat, reserve = (_heat_effect(plat, one, beside) or 1, _reserve_effect(plat, task, one, beside, metric) or 1) if beside else (1, 1)
     warm = beside and _warm_start_effect(plat, one, beside, metric) or 1
     alone = _second_pass_effect(plat, one, metric) if beside and _engine(beside[0]) != _engine(arm) else 1
+    # Drawing can only cost time. Allow for it only on the side that is behind.
+    # With both sides drawing there is no difference of this kind.
+    if beside and a.get("sampler") and not beside[1].get("sampler"):
+        rival = ordered_number(plat, task, beside, metric)
+        if rival is not None and (value < rival if metric.endswith("_tps") else value > rival):
+            cost = widths.sampler_line(plat, a["device"], arm, metric, task) / 100
+            if metric == "decode_tps":
+                faster *= 1 + cost
+            elif reply := ordered_number(plat, task, one, "decode_tps"):
+                # The prompt and the wait for the first token include just one draw.
+                middle, span = high
+
+                def saved(v):
+                    return _charged(v, a, metric, -cost / reply)
+                high = saved(middle), span and [saved(span[0]), saved(span[1]), span[2]]
     if sized:
         least, most, shorter, longer, slower, faster, heat, reserve = (1 if x in (0, math.inf) else x for x in (least, most, shorter, longer, slower, faster, heat, reserve))
     if metric in a["slowed"]:
@@ -1973,11 +2021,14 @@ def _clock_limits(task, a, b, metric):
 
 
 def _charged(value, a, metric, seconds):
-    """A speed or first token with the missing time added."""
+    """A speed or first token with seconds added to its time, or taken off for a draw."""
     if metric == "ttft_ms":
         return value + seconds * 1000
     tokens = a["prompt_tokens" if metric == "prefill_tps" else "gen_tokens"]
-    return tokens / (tokens / value + seconds) if seconds and tokens and value else value
+    if not (seconds and tokens and value):
+        return value
+    duration = tokens / value + seconds
+    return tokens / duration if duration > 0 else math.inf
 
 
 def _holds(task, sides, ends, who, metric, digits, needs, why=None):
@@ -2368,6 +2419,8 @@ def by_numbers(plat, task, one, other, metric="decode_tps", digits=2):
     def holds(apart, gap):
         return _holds(task, bare, ends, who, metric, digits, (1, max(apart, *leads, 0), gap))
     lacking = [w for w in not_ranked(plat, task, one, other, metric, digits) if not w.startswith("the model files ")]
+    if SAMPLER_COST in lacking:
+        return "open", None, False
     sitting = bool(lacking) and all(w.startswith(ONE_SITTING) for w in lacking) and min(r[2] for _, r in shown) >= needs[0] and holds(APART, 0)
     line = [_place_line(plat, task, one, other, metric) if n == math.inf else n for n in needs[1:]]     # where the order's own table does not know the line
     return ("by the numbers", who, sitting) if None not in line and holds(*line) else ("open", None, sitting)
@@ -2402,6 +2455,12 @@ def not_ranked(plat, task, one, other, metric="decode_tps", digits=2, plain=Fals
     clocks = []
     if far := None if plain else beyond_conditions(plat, task, one, other, metric, digits, clocks):
         return [far[2], *filter(None, [_state_note(plat, task, one, other, metric), _own_files(plat, task, one, other, metric)])]
+    # Give the reason only where this allowance alone took away an order, including one
+    # between two sets of runs whose conditions differed.
+    if bool(one[1].get("sampler")) != bool(other[1].get("sampler")) and not _lead(plat, task, one, other, metric, digits):
+        without = [(arm, dict(a, sampler="")) for arm, a in (one, other)]
+        if _lead(plat, task, *without, metric, digits) or not plain and beyond_conditions(plat, task, *without, metric, digits):
+            return [SAMPLER_COST, *filter(None, [_own_files(plat, task, one, other, metric)])]
     reasons, needs = _blocked(plat, task, one, other, metric), _needs(plat, task, one, other, metric)
     reasons += clocks
     check_clocks = not reasons or reasons == [UNFIT]
@@ -3483,7 +3542,7 @@ def row_notes(plat, task, one, line=()):
     line: the numbers it is compared with. A note gives no order and takes none away: of a pair, order and not_ranked say that. The words that
     a table has beside the number itself (headline_reply, beside_mark, left_out_note) are in it too, so a page asks for the notes here alone."""
     arm, a = one
-    where, notes = place(plat, arm), [thinking_note(a), _our_build(plat, one)[1]]
+    where, notes = place(plat, arm), [a.get("sampler"), thinking_note(a), _our_build(plat, one)[1]]
     cores, least = a["beside_cores"], cores_beside(plat, where)
     if cores is not None and cores >= least:
         when = {"before the start": "just before one of its runs", "before and after": "just before or after one of its runs"}.get(a["beside_read"], "while it was timed")
@@ -3869,7 +3928,7 @@ def arm_row(rows, include_cpu_capped=False, later=False, first=False):
         # first, that of the runs behind the number
         "start_heat": sorted({r.get("thermal_initial") or "" for r in [r for r in sess if r["cold_run"] == "True"] or p_runs} - {""}),
         "end_heat": sorted({r.get("thermal_final") or "" for r in p_runs} - {""}),
-        # the temperatures above 0 at which runs behind the number drew their tokens
+        "sampler": sampler_words(p_runs),
         "sampled": sorted({run_flags.sampled_at(r) for r in p_runs} - {""}),
         # the lowest battery level that a run behind the number started at, where one was too low (None: none was)
         "cooled": any(run_flags.COOLED in run_flags.row_flags(r) for r in p_runs),
@@ -4474,12 +4533,15 @@ def generate():
                     bw = fmt_bw(share_of_rows(headline, rt.split(" ")[0], mid, dev, plat, a["model_file"], a["date"], **a["content"]))
                     warm_txt, cold_txt = _with_file_note(plat, rt, line.get((rt, mid), (rt, a))[1], warm_txt, cold_txt)
                     lines.append(
-                        f"| {with_place(plat, rt)} | `{mid}` | {a['quant']} | {engine_words(rt, a['engine'])} | {warm_txt} | "
+                        f"| {with_place(plat, rt)} | `{mid}`{sampler_detail(a)} | {a['quant']} | {engine_words(rt, a['engine'])} | {warm_txt} | "
                         f"{cold_txt} | {bw} | {fmt(a['prefill'])}{prompt_note(a['prefill_apart'])}{at.get('prefill_tps', '')} | "
                         f"{fmt(a['ttft'])}{ttft_note(a)}{at.get('ttft_ms', '')} | "
                         f"{fmt(a['mem'])}{mem_note(a['mem_left_out'])}{mem_note(a['mem_apart'])} | {qtxt} | {a['date']}{note_beside(not_again(arms[rt, mid], a))}{left_out_note(a)} |")
                 lines.append("")
+                for note in table_notes(a for _, _, _, a, _ in entries):
+                    lines.extend([note, ""])
             if single:
+                details = []
                 lines.append("<details><summary>single-arm cells (no cross-runtime comparison)</summary>")
                 lines.append("")
                 lines.append("| model | runtime | artifact | quant | engine | warm tok/s | cold tok/s | captured |")
@@ -4487,6 +4549,7 @@ def generate():
                 for model in sorted(single):
                     for (rt, mid), rows in single[model].items():
                         a = cell_row(rows)
+                        details.append(a)
                         # same ⚠ as the comparison branch — a wide cell is no
                         # less wide for lacking a rival (audited 2026-08-27:
                         # three >5% cells published unmarked through this gap)
@@ -4500,9 +4563,11 @@ def generate():
                         at = forms.mark(form_of(plat, rt, a), runtime_name(rt)) if headline else ""
                         warm_txt, cold_txt = _with_file_note(plat, rt, a, warm_txt + note_beside(beside_words(a, "warm")),
                                                              fmt(a["cold_median"]) + note_beside(beside_words(a, "cold")))
-                        lines.append(f"| {model} | {with_place(plat, rt)} | `{mid}` | {a['quant']} | {engine_words(rt, a['engine'])} | "
+                        lines.append(f"| {model} | {with_place(plat, rt)} | `{mid}`{sampler_detail(a)} | {a['quant']} | {engine_words(rt, a['engine'])} | "
                                      f"{warm_txt}{at if plat != 'android' else ''} | {cold_txt}{at if plat == 'android' else ''} | {a['date']}{note_beside(not_again(rows, a))}{left_out_note(a)} |")
                 lines.append("")
+                for note in table_notes(details):
+                    lines.extend([note, ""])
                 lines.append("</details>")
                 lines.append("")
         if plat in excl:
