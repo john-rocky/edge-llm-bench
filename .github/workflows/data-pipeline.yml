@@ -312,6 +312,39 @@ jobs:
         run: python android/bench/test_gpu_memory.py
       # end of the tests
 
+  phone-nights-selftest:
+    name: what a phone's nights hold beside the week's lists (stand-in phones, whole weeks)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262  # v4.4.0
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065  # v5.6.0
+        with:
+          python-version: "3.11"
+      # the tests of .github/tests.tsv, written by scripts/every_test_runs.py --write
+      - name: a newer release that is sick, slow or not there, beside the pinned one, over the nights of a phone (made-up phones; the runner's own list, a made-up launch)
+        if: ${{ !cancelled() }}
+        run: python scripts/test_beside_nights.py
+      - name: which lists take a newer release's lines along when a week has not the time for all, and in which turn (made-up weeks; no phone)
+        if: ${{ !cancelled() }}
+        run: python scripts/test_beside_turns.py
+      # end of the tests
+
+  phone-repeats-selftest:
+    name: a new version's first night and what is measured again (stand-in phones, whole weeks)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262  # v4.4.0
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065  # v5.6.0
+        with:
+          python-version: "3.11"
+      # the tests of .github/tests.tsv, written by scripts/every_test_runs.py --write
+      - name: what a new version changed is measured again on another night, and its first night (made-up phones; whole weeks)
+        if: ${{ !cancelled() }}
+        run: python scripts/repeat_moved_selftest.py
+      # end of the tests
+
   weekly-job-selftest:
     name: the recurring job and what follows it (stand-in phones, repositories and page)
     runs-on: ubuntu-latest
@@ -376,12 +409,6 @@ jobs:
       - name: switches (a fresh clone with a made-up origin, output repo and cloud sends nothing out; stand-ins, no device, no network)
         if: ${{ !cancelled() }}
         run: python scripts/switches_selftest.py
-      - name: a newer release that is sick, slow or not there, beside the pinned one, over the nights of a phone (made-up phones; the runner's own list, a made-up launch)
-        if: ${{ !cancelled() }}
-        run: python scripts/test_beside_nights.py
-      - name: which lists take a newer release's lines along when a week has not the time for all, and in which turn (made-up weeks; no phone)
-        if: ${{ !cancelled() }}
-        run: python scripts/test_beside_turns.py
       - name: a reply that fell to a small share of what the file does on that phone (launches from the records)
         if: ${{ !cancelled() }}
         run: python scripts/test_cell_gate_fell.py
