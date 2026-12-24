@@ -271,9 +271,9 @@ def top(data):
     else:
         out.append(f"<p>{esc(digest.headline(data))}</p>")
     same = [c for c in data["changes"]["new"] if c["same"]]
-    found, unlike = [c for c in data["changes"]["new"] if not c["line"]["own"] and not c["same"]], len(data["changes"]["unlike"])
+    found, unlike = [c for c in data["changes"]["new"] if not c["line"]["own"] and not c["same"]], [c["same"] for c in data["changes"]["unlike"]]
     undecided, own = data["changes"]["open"], [c for c in data["changes"]["new"] if c["line"]["own"] and not c["same"]]
-    more = f' <a href="#changed">{plural(unlike, "number")} could not be compared with the version before</a>.' if unlike else ""
+    more = "".join(f' <a href="#changed">{plural(unlike.count(same), "number")} could not be compared with {what}</a>.' for same, what in AGAINST if same in unlike)
     if undecided:
         down, up = (digest.numbers([c for c in undecided if (c["pct"] < 0) is side]) for side in (True, False))
         yet = " yet" if all(c.get("waits") for c in undecided) else ""
@@ -644,6 +644,9 @@ def cap_legend(rows):
 
 # ---------------------------------------------------------------- what changed
 
+AGAINST = ((False, "the version before"), (True, "earlier runs of the same version"))       # (same, what a number could not be compared with)
+
+
 def changed(data):
     found = data["changes"]
     out = ['<section id="changed">', f"<h2>What changed in the last run, {esc(days(data['first_day'], data['last_day']))}</h2>"]
@@ -664,10 +667,11 @@ def changed(data):
         if "else" in words:     # after what it leaves out
             out, others = out + others, []
         out.append(f"<p><b>{esc(sentence(words))}</b> {esc(basis)}</p>")
-    if found["unlike"]:
-        said = "".join(f"<li>Not comparable {esc(what)}: {esc(why)}. {plural(len(items), 'number')}: "
-                       f"{esc(listing(dict.fromkeys(row_label(c['row']) for c in items)))}.</li>" for what, why, items in digest.unlike_groups(data, found["unlike"]))
-        out.append(f"<h3>Not comparable with the version before: {len(found['unlike'])}</h3><ul>{said}</ul>")
+    for same, against in AGAINST:
+        if apart := [c for c in found["unlike"] if c["same"] is same]:
+            said = "".join(f"<li>Not comparable {esc(what)}: {esc(why)}. {plural(len(items), 'number')}: "
+                           f"{esc(listing(dict.fromkeys(row_label(c['row']) for c in items)))}.</li>" for what, why, items in digest.unlike_groups(data, apart))
+            out.append(f"<h3>Not comparable with {against}: {len(apart)}</h3><ul>{said}</ul>")
     if told:
         out.append(change_block(data, f"Not decided yet, a second night is missing: {digest.numbers(told)}", told))
     if found["back"]:
