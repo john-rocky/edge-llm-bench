@@ -6,7 +6,7 @@ for querying, regression tracking, and leaderboard export — regenerate any
 time with `python3 scripts/build_summary.py`.
 
 - `quality.csv` — 0 GSM8K report rows (all historical schema variants normalized)
-- `device-runs.csv` — 19790 per-run device records (speed / memory / energy cells)
+- `device-runs.csv` — 19950 per-run device records (speed / memory / energy cells)
 - `history.csv` — 32 regression verdicts flattened from `results/regression-reports/*/verdicts.json`
 
 ## Which runtime is measured on which device
@@ -24,10 +24,10 @@ there. A device without a line has no stored run that counts. "Newest run" is th
 | Device | LiteRT-LM | llama.cpp | MLX (Swift package) | ExecuTorch | ONNX Runtime | Core AI | Newest run |
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | Galaxy S25 Ultra | CPU 5, GPU 5 | – | – | – | – | – | 2026-10-28 |
-| Galaxy S26 | CPU 21, GPU 24, NPU 1 | CPU 8, GPU 12, NPU 5 | – | CPU 3 | CPU 3 | – | 2026-12-23 |
-| Pixel 8a | CPU 14, GPU 16 | CPU 9 | – | CPU 3 | CPU 2 | – | 2026-12-22 |
+| Galaxy S26 | CPU 23, GPU 26, NPU 1 | CPU 8, GPU 12, NPU 5 | – | CPU 3 | CPU 3 | – | 2026-12-23 |
+| Pixel 8a | CPU 16, GPU 18 | CPU 11 | – | CPU 3 | CPU 2 | – | 2026-12-23 |
 | Pixel 9 | CPU 4, GPU 5 | – | – | – | – | – | 2026-10-23 |
-| Pixel 11 Pro | CPU 14, GPU 15 | CPU 7 | – | – | – | – | 2026-12-23 |
+| Pixel 11 Pro | CPU 16, GPU 17 | CPU 7 | – | – | – | – | 2026-12-23 |
 | iPhone 16 Pro | CPU 2, GPU 2 | – | – | – | – | – | 2026-10-16 |
 | iPhone 17 Pro | GPU 27 | GPU 6 | GPU 5 | – | – | GPU 3, NPU 3 | 2026-12-10 |
 | iPhone 18 Pro | CPU 4, GPU 7 | CPU 7, GPU 11 | GPU 7 | CPU 3 | CPU 3 | GPU 3, NPU 4 | 2026-12-23 |
@@ -162,7 +162,9 @@ rounded. An order reads it for a file that `models/artifact-bytes.json` does not
 launch's last pass, and the pass of this row. The first pass is the cold number. Of four or five passes the launch's
 number is the middle one of passes 2 to 4, for the prompt speed, the reply speed and the first token each; every other
 pass is in no number. A cell of launches of fewer passes reads the first one (`bench_common.launch_rows`,
-`methodology/fairness-rules.md` cold-warm-split).
+`methodology/fairness-rules.md` cold-warm-split). On a phone a launch makes two, and `counted_pass` names the second,
+which is the number. `start_to_first_word_ms`, on the first pass of a phone's launch: the wall clock from the start of
+the engine's program to the first word, loading inside.
 
 `pass_state` (before `source_record`, 2026-12-23) is the record's `conditions.passState`: what the engine
 had done in its process before the pass (`first pass`, `after a start-up run`, `after a full pass`,
