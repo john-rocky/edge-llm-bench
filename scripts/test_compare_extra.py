@@ -693,7 +693,7 @@ class ExtraCompareTest(unittest.TestCase):
         plain = hold(self.dry())
         self.listed("core-ai")
         output = self.dry()
-        self.assertIn("+ up to 720s for the first load, which compiles the model and is not counted", output)
+        self.assertEqual(output.count("+ up to 720s for the first load, which compiles the model and is not counted"), 1)
         self.assertGreaterEqual(hold(output) - plain, 720)
         raw = self.repo / "results/raw/2026-12-01-x-mac"
         raw.mkdir(parents=True)
@@ -704,11 +704,6 @@ class ExtraCompareTest(unittest.TestCase):
                         "firstTokenLatencyMS": 5}}) + "\n" for i in range(3)))
         self.listed("executorch")
         self.assertIn(f"Hold estimate executorch {ET_ID} {TEXT}: 4 x (12s + 38s) (history)", self.dry())
-
-    def one_row(self, plan, runtime):
-        cells = self.work / f"{runtime}.cells"
-        cells.write_text(next(row for row in Path(plan).read_text().splitlines() if f" {runtime} " in row) + "\n")
-        return cells
 
     def runtime_rows(self, plan, runtime):
         cells = self.work / f"{runtime}.cells"
@@ -768,7 +763,7 @@ sys.exit("--runtime" in sys.argv and "core-ai" in sys.argv and "--runs" in sys.a
          and sys.argv[sys.argv.index("--runs") + 1] == "1" and {str(self.work / 'fail')!r} in __import__("glob").glob({str(self.work / 'fail')!r}))
 """)
         program.chmod(0o755)
-        cells = self.one_row(args[0], "core-ai")
+        cells = self.runtime_rows(args[0], "core-ai")
 
         def run(campaign, **more):
             calls.write_text("")
@@ -778,9 +773,10 @@ sys.exit("--runtime" in sys.argv and "core-ai" in sys.argv and "--runs" in sys.a
 
         done, launches, records = run("2026-12-01-compare-a-mac")
         self.assertEqual(done.returncode, 0, done.stderr)
-        self.assertEqual([launch[launch.index("--runs") + 1] for launch in launches], ["1", "4"], done.stdout + done.stderr)
-        first, counted = (Path(launch[launch.index("--output") + 1]) for launch in launches)
-        self.assertEqual(counted.parent, records)
+        self.assertEqual([launch[launch.index("--runs") + 1] for launch in launches], ["1", "4", "4", "4"], done.stdout + done.stderr)
+        first, *counted = (Path(launch[launch.index("--output") + 1]) for launch in launches)
+        self.assertEqual([path.parent for path in counted], [records] * 3)
+        self.assertEqual([path.stem.split("_")[-1] for path in counted], ["start1", "start2", "start3"])
         self.assertNotIn(records, first.parents)
         self.assertFalse(first.parent.exists())
         self.assertIn(f"first load of {CORE_ID}, which compiles the model for this Mac (not counted", done.stdout)
@@ -793,7 +789,8 @@ sys.exit("--runtime" in sys.argv and "core-ai" in sys.argv and "--runs" in sys.a
                  for pattern in (compare_screen.FIRST_LOAD, compare_screen.FIRST_LOAD_FAILED) if pattern.match(line)]
         self.assertEqual(found, [CORE_ID, CORE_ID])
         (self.work / "fail").unlink()
-        # The weekly runs, which have no staged home, keep their launches.
+        # A weekly row has neither a start number nor a staged home.
+        cells.write_text(cells.read_text().splitlines()[0].removesuffix(" start=1") + "\n")
         _, launches, _ = run("2026-12-01-compare-c-mac", BENCH_MODEL_HOME="")
         self.assertEqual([launch[launch.index("--runs") + 1] for launch in launches], ["4"])
 
@@ -1028,6 +1025,8 @@ sys.exit("--runtime" in sys.argv and "core-ai" in sys.argv and "--runs" in sys.a
                           "LiteRT-LM", "llama.cpp", "ExecuTorch", "Core AI"])
         self.assertEqual(end.count("Reads 100 and writes 10 tokens per second."), 3)
         self.assertEqual(end.count("Reads 320 and writes 32 tokens per second."), 3)
+        self.assertEqual(end.count("Core AI loads its model once."), 1)
+        self.assertNotIn("without Core AI's first load", end.split("Loaded after", 1)[1])
         self.assertIn("All checks passed: every run finished, every answer passed the text check", end)
         # The toy files are not in the list of read bits, so the report calls no runtime faster (render_leaderboard.py).
         self.assertIn("\nNot every two of the speeds below can be compared: under each ratio stands which is faster, or why "
@@ -1090,6 +1089,9 @@ sys.exit("--runtime" in sys.argv and "core-ai" in sys.argv and "--runs" in sys.a
                       "not count.\n        No speed: Core AI could not load the model. The program said: the bundle cannot be "
                       "read\n7 of 19  ", output)
         self.assertIn("Not all checks passed.\n  Core AI has no speed below: the measurement did not finish.\n", output)
+        self.assertNotIn("Core AI reads", output)
+        for start in (1, 2, 3):
+            self.assertIn(f"Core AI on the long text, start {start} is missing or incomplete.", output)
 
     def test_screen_names_what_is_left_out_and_what_is_missing(self):
         self.no_local_tools()

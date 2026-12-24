@@ -158,7 +158,7 @@ class Measurement:
         self.expected = 0
         self.launches = 1
         self.arm = run_mac_matrix.arm_of(self.runtime, options.get("backend"))
-        self.first_load = compare_extra.added_seconds(self.runtime)[0] > 0
+        self.first_load = compare_extra.added_seconds(self.runtime, self.start)[0] > 0
 
     @property
     def cell(self):

@@ -1141,7 +1141,13 @@ run_cell(){
     # other arm. A bundle that is not staged is SKIPPED with its reason —
     # "not yet measured" in the table, not four failed runs.
     coreai_bundle_ready "$mid" || return
-    if [ -n "${BENCH_MODEL_HOME:-}" ]; then coreai_first_load || return; fi
+    if [ -n "${BENCH_MODEL_HOME:-}" ]; then
+      if [ "${start:-1}" = 1 ]; then
+        coreai_first_load || return
+      elif grep -Fq "FAIL core-ai $mid $task (first load," "$OUT/FAILURES.txt" 2>/dev/null; then
+        return
+      fi
+    fi
     coreai_is_stock "$mid" && coreai_stock_provenance "$mid"
   fi
   if [ "$rt" = "cactus" ]; then

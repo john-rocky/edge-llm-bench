@@ -302,9 +302,9 @@ def runner_env(models, files):
 
 
 # ---------------------------------------------------------------- their time
-def added_seconds(runtime):
+def added_seconds(runtime, start=None):
     """(once, per run): what a row of the runtime takes beside its runs."""
-    if runtime == "core-ai":
+    if runtime == "core-ai" and start in (None, 1):
         return FIRST_LOAD_SECONDS, 0
     return 0, int(os.environ.get("ET_PAUSE", 30)) if runtime == "executorch" else 0
 

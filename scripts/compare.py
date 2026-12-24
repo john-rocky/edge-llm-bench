@@ -173,7 +173,7 @@ def hold_seconds(cells):
         observed = history.get((arm, mid, task), history.get((arm, "/".join(mid.split("/")[:2]), task),
                                                             task_history.get((arm, task))))
         seconds = observed if observed is not None else DEFAULT_RUN_SECONDS.get(runtime, compare_extra.RUN_SECONDS)
-        first_load, pause = compare_extra.added_seconds(runtime)
+        first_load, pause = compare_extra.added_seconds(runtime, int(opts.get("start", 1)))
         overhead = RUN_OVERHEAD_SECONDS + pause
         total += runs * (seconds + overhead) + cooldown + first_load
         print(f"Hold estimate {runtime} {mid} {task}: {runs} x ({seconds:g}s + {overhead}s) "
