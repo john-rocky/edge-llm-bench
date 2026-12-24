@@ -946,6 +946,15 @@ def checked_upstream(temp, case):
         "sha256": hashlib.sha256(hub.files[page.replace("b300", "b310") + "/" + extra]).hexdigest(), "checked": "ran",
         "ran_on": [{"device": "Galaxy S26", "date": "2026-12-23"}]}, archives
     assert upstream_index.problems(got) == []
+    # a row beside the pinned one is stamped with its release alone: its record says which of the two files the phone ran
+    rows = []
+    for n, (device, build) in enumerate((("SM-1", "b310-snapdragon"), ("Pixel 8a", "b310"), ("Pixel 9", None))):
+        source = f"results/raw/night/app-path-android/llama.cpp_m_short-chat__besideb310_{n}.json"
+        put(root, source, {"conditions": {"engineBuild": build} if build else {}})
+        rows.append(",".join(("android", f"2026-12-2{4 + n}T01:00:00Z", "llama.cpp", "b310", "b310", "9", device, "PASS:screen", extra, source)))
+    put(root, "results/summary/device-runs.csv", "\n".join((",".join((*columns, "source")), *rows)) + "\n")
+    assert upstream_index.runs(root, "android-arm64", "b310") == {"Pixel 8a": "2026-12-25"}
+    assert upstream_index.runs(root, "android-arm64-snapdragon", "b310-snapdragon") == {"Galaxy S26": "2026-12-24"}
     archives["android-arm64-snapdragon"]["name"] = "another.tar.gz"
     assert upstream_index.problems(got)
     case("a build's Snapdragon archive is a fifth one of its entry, with the phones whose GPU ran it")
