@@ -482,6 +482,9 @@ def machine_cases(nr):
     for tag in ("chat", "task"):
         measured(w, 1, tag)
     ok(says(w, at(2, "08:45")) == (("done", "measured Tue 03-03"), {}), "both lists whole: done")
+    w.row("pc", at(1, "09:50"), at(1, "09:55"), words="ok: 2 of 2 rows; the machine was not cleared for this list (held already exit 3)")
+    ok(says(w, at(2, "08:45")) == (("done", "measured Tue 03-03; the machine was not cleared for this list (held already exit 3)"), {}),
+       "a list beside other work is done, and the sheet says that the machine was not cleared")
     w = world()
     w.given["installed"] = {label: at(3).timestamp()}
     ok(not says(w, at(4, "08:00"))[1], "a time before the timer was put in place was not due")

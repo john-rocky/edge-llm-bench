@@ -2846,3 +2846,88 @@ and `windows_pins` names the label, whose build stands in
 `python3 scripts/windows_week_selftest.py` runs all of this against a stand-in
 PC (`windows/standin/`, PowerShell 7 on Linux): the PC in use, gone in the
 middle and back, this host gone, disturbed runs, a busy NPU.
+
+## 23. A new release on the next free morning (2026-12-23)
+
+A machine of its own (section 22, and the Linux machine of
+`scripts/linux_week.py`) has its weekday, so a release waits for it up to a
+week. With its release mornings on, the release is measured on the next
+morning the machine is free, at the hour of its own slots:
+
+```json
+"release_mornings": {"on": true}
+```
+
+**The switch** stands in the machine's entry of `schedule.json` and is
+on for the Windows PC and the Linux machine. `scripts/dashboard_plists.py` then
+renders one launchd agent more, `com.edge-llm-bench.dashboard-v1.<key>.release`,
+for the weekdays without a slot of the machine: `./bench dashboard-job auto --only <key>
+--release-morning`. A person installs it. The machine's weekly agent does not
+change; the PC's `.files` agent gets the evenings before these mornings and is
+installed again. To take it back: `launchctl bootout
+gui/$(id -u)/com.edge-llm-bench.dashboard-v1.<key>.release`, and the switch
+off again.
+
+**When a release is due.** A list of the machine names it, as the pin or as a
+`beside=` row, its program is on record (`windows/engine-pins.json`,
+`ops/linux-engines.json`), and no admitted list measured it.
+`SESSION.json` says what a list measured (`releases`) and for which release a
+morning was taken (`release_morning`); of an older session the records say it.
+The list runs, old and new in turn. It is the week's list when the week
+had none, and the weekday then measures only what is missing. A release has one
+morning, and an engine one a week: its next release of that week waits for the
+weekday.
+
+**What the Windows PC runs on such a morning.** Both of its lists whole, with a
+release beside the pinned engine, take longer than the four hours between 08:30
+and 12:30. So a morning measures what shows the release's effect: in the
+1,024 / 256 list and in the short chats, the release's rows and the pinned rows
+beside them, on every backend, for the models of `release_mornings.models`
+(Qwen3 0.6B, Gemma 4 E2B and Gemma 4 E4B, the three whose 1,024 / 256 rows the
+iPhone runs too). When the release runs none of them, all its rows are taken.
+The session names the rows it leaves to the weekday: all others of a list the
+week has not measured yet, else only the release's. The Linux list runs whole.
+
+**When the machine is in use.** A morning begins only when nobody holds
+the machine at that minute and no hours until its end are booked. A local
+command answers that: `booked` in the PC's host file, `free` of
+`linux_queue`, the command that asks the Linux machine's queue
+(`ops/local-paths.json`). Without an answer nothing starts. A morning that finds
+the machine taken leaves a `NOTHING` line and the next one tries again. After
+the third the line names the command for a person, and the weekday measures the
+release as before. A firing that comes more than an hour late takes nothing.
+In one week a machine is taken on two release mornings at most, whatever came of
+them.
+
+**Whatever else uses the PC sees such a morning before it comes.** With the
+switch on, the evening look at the files (`files_at`) comes before each release
+morning too, and there it does not ask the PC. When a release waits and nobody
+has booked the hours, it enters them in the PC's timetable, by a
+second local command of the PC's host file: `book`, which gets `booked`, the two
+times and the releases. A release that comes only in the night is entered when
+the morning begins. When the morning is over, or measured nothing, the command
+gets `free` and the two times. Without the command, or when it fails, the
+morning runs all the same, and the evening's line says that its hours are not
+entered.
+
+The Linux machine has other work on it. `linux_clear` in
+`ops/local-paths.json` names a command there that keeps that work off for so
+many minutes. It is called only inside the hours that `clear_hours` of the
+schedule names: the first row of a list begins with it and asks for the time
+that is left of them, and the end of the second row, a failed download or a list
+taken back calls it with `stop`. A list that begins in those hours waits for the
+machine only as long as its measurement still fits into them, and one that has less
+than 30 minutes for that counts as outside: a release morning has to begin by 05:45.
+
+Without the command no release morning begins on this machine, and when it refuses
+because somebody else has the machine, the release morning measures nothing. The
+weekday's list runs in both cases. When it was refused, or began at another hour,
+it runs beside the other work, leaves the other one's hold alone, and its ledger
+line and the morning report say that the machine was not cleared. The same holds
+for a list that ends after the hours because the firing that watched it died.
+
+A failed release morning never counts among the three failures after which the
+weekly list waits for a person.
+
+`python3 scripts/test_release_morning.py` drives both machines through weeks
+with a release on each weekday.

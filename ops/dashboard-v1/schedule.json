@@ -1089,6 +1089,7 @@
       "platform": "windows",
       "display": "Windows laptop",
       "identifier": "Stealth 16 AI+ B3WI (Core Ultra 9 386H / RTX 5080 Laptop)",
+      "release_mornings": {"on": true, "models": ["Qwen3-0.6B", "gemma-4-E2B-it", "gemma-4-E4B-it"]},
       "parts": [
         {
           "tag": "chat",
@@ -1114,6 +1115,13 @@
       "platform": "linux",
       "display": "Ryzen 7 5800X (Linux)",
       "identifier": "AMD Ryzen 7 5800X 8-Core Processor",
+      "release_mornings": {"on": true, "wait_minutes": 45},
+      "_clear_hours_doc": "The only hours in which linux_clear of ops/local-paths.json may keep the machine's other work off for a list, local time. unfinished: only while this week has no whole list. release_morning: for a release morning, on any day. A list at another hour runs beside that work, and its line says so.",
+      "clear_hours": [
+        {"weekday": "fri", "from": "05:30", "until": "09:30"},
+        {"weekday": "sun", "from": "05:30", "until": "09:30", "unfinished": true},
+        {"release_morning": true, "from": "05:30", "until": "08:15"}
+      ],
       "_doc": "A Linux x86-64 machine that is not used for this list alone, measured once a week by its own firing (scripts/linux_week.py): its host queue gives it to the list alone. identifier is the CPU model the column stands for; on another CPU nothing is measured. wait_minutes: how long a firing waits for the machine before it takes its rows back. drift_pct: how far the anchor rows may read from their start at the list's end; session_pct: and from the last admitted list on the same release. fetch / measure: what each of the two queue rows asks for.",
       "parts": [
         {

@@ -725,13 +725,15 @@ elif verb == "state":
     said = turns.pop(0) if len(turns) > 1 else turns[0]
 elif verb == "withdraw":
     code = 0 if data["withdraws"] else 1
+elif verb == "free":
+    code, said = data["free"]
 json.dump(data, open(path, "w"))
 print(said)
 sys.exit(code)
 '''
 
 
-class HomeTest(Quiet):
+class Home(Quiet):
     """A whole firing against a host that is a folder and a queue that is a file."""
 
     def setUp(self):
@@ -775,9 +777,9 @@ class HomeTest(Quiet):
         self.clock += 600   # ten minutes pass between two looks at the clock
         return self.clock
 
-    def queue(self, fetch=("done",), measure=("waiting", "running", "done"), refuses=(), withdraws=True):
+    def queue(self, fetch=("done",), measure=("waiting", "running", "done"), refuses=(), withdraws=True, free=(0, "nobody has it")):
         (self.host / "queue.json").write_text(json.dumps(dict(
-            fetch=list(fetch), measure=list(measure), refuses=list(refuses), withdraws=withdraws, calls=[])))
+            fetch=list(fetch), measure=list(measure), refuses=list(refuses), withdraws=withdraws, free=list(free), calls=[])))
 
     def calls(self, verb):
         return [c for c in json.loads((self.host / "queue.json").read_text())["calls"] if c[0] == verb]
@@ -806,7 +808,8 @@ class HomeTest(Quiet):
 
     def fire(self, *args):
         code = home.firing(self.schedule, "linux-cpu", self.schedule["devices"]["linux-cpu"], argparse.Namespace(
-            dry_run="--dry-run" in args, rehearse="--rehearse" in args, no_post=False))
+            device="auto" if "--timer" in args else "linux-cpu", dry_run="--dry-run" in args, rehearse="--rehearse" in args,
+            no_post="--no-post" in args, release_morning="--release-morning" in args))
         job._unlock(".job.lock.linux-cpu")   # as the end of a firing's process does
         try:
             lines = (self.logs / "ledger.tsv").read_text().splitlines()
@@ -821,6 +824,8 @@ class HomeTest(Quiet):
     def raw(self):
         return sorted(p.name for p in (self.root / "results/raw").iterdir())
 
+
+class HomeTest(Home):
     def test_a_whole_week(self):
         folder = self.result()
         code, line = self.fire()

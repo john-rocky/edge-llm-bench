@@ -1937,6 +1937,24 @@ def check_slots(schedule):
     if seen and all(only is not None for _, only, _ in seen):
         raise ValueError("slots: own firings and no shared slot: the Mac's week, the lab units and a phone whose own "
                          "firing is not loaded have no firing")
+    for key, dev in devices.items():
+        for hours in dev.get("clear_hours") or []:
+            times = [hours.get("from"), hours.get("until")] if isinstance(hours, dict) else []
+            if not (times and all(isinstance(t, str) and re.fullmatch(r"([01]\d|2[0-3]):[0-5]\d", t) for t in times) and times[0] < times[1]
+                    and set(hours) <= {"from", "until", "weekday", "unfinished", "release_morning"}
+                    and (hours.get("weekday") in WEEKDAYS) != (hours.get("release_morning") is True)):
+                raise ValueError(f"devices.{key}.clear_hours: from and until as HH:MM on one day, with a weekday or with "
+                                 f"\"release_morning\": true (got {hours!r})")
+        mornings = dev.get("release_mornings")
+        models = mornings.get("models", ["one"]) if isinstance(mornings, dict) else None
+        if mornings is not None and not (
+                isinstance(mornings, dict) and isinstance(mornings.get("on"), bool) and isinstance(mornings.get("wait_minutes", 0), int)
+                and isinstance(models, list) and models and all(isinstance(m, str) and m for m in models)
+                and ("models" not in mornings or dev.get("platform") == "windows")
+                and dev.get("platform") in HOST_RUNNERS and slot_times(schedule, key)):
+            raise ValueError(f"devices.{key}.release_mornings: {{\"on\": true or false}}, for a machine of its own "
+                             f"({', '.join(HOST_RUNNERS)}) that has a weekday slot; \"models\": a list of names, for windows "
+                             f"(got {mornings!r})")
 
 
 # what schedule.json for_now may say of a phone
@@ -2173,6 +2191,53 @@ def slot_times(schedule, only=None):
     return sorted({f"{s['weekday']} {s['at']}" if s.get("weekday") else s["at"]
                    for s in schedule.get("slots") or [] if s.get("only") == only},
                   key=lambda t: (split_time(t)[0] or 0, *split_time(t)[1:]))
+
+
+def release_mornings(schedule, key):
+    """The local times of a machine's release mornings (docs/dashboard-recurring-job-v1.md section 23), as slot_times has them:
+    each weekday without a slot of the machine, at the hour of its first slot. [] while its release_mornings.on is false."""
+    slots = slot_times(schedule, key)
+    if not ((schedule["devices"].get(key) or {}).get("release_mornings") or {}).get("on"):
+        return []
+    return [f"{day} {slots[0][4:]}" for day in WEEKDAYS if day not in {t[:3] for t in slots}]
+
+
+def release_mornings_off(schedule):
+    """{device key: what is missing} for each Windows machine whose release mornings are on and lack something outside the repo: the
+    file windows_host names, the machine's entry in it, or a command of the timetable (the head of scripts/windows_week.py).
+    Without "booked" no such morning begins; without "book" nobody else reads that its hours are taken. {} when all is there.
+    It looks and starts nothing."""
+    out = {}
+    for key, dev in schedule["devices"].items():
+        if dev.get("platform") != "windows" or not release_mornings(schedule, key):
+            continue
+        path = local_path("windows_host")
+        if not path:
+            out[key] = f"{LOCAL_PATHS} names no file under windows_host"
+            continue
+        try:
+            with open(path, encoding="utf-8") as fh:
+                facts = json.load(fh)
+        except (OSError, ValueError):
+            out[key] = f"{path}, which {LOCAL_PATHS} names under windows_host, cannot be read"
+            continue
+        facts = facts.get(key) if isinstance(facts, dict) else None
+        if not isinstance(facts, dict):
+            out[key] = f"{path} has no entry {key}"
+            continue
+        lacks = []
+        for name in ("booked", "book"):
+            words = facts.get(name)
+            if not isinstance(words, list) or not words or not all(isinstance(w, str) for w in words):
+                lacks.append(f'no command "{name}" (a list of words)')
+                continue
+            program, *more = map(os.path.expanduser, words)
+            if not shutil.which(program):
+                lacks.append(f'the program of "{name}" is not there or cannot be started: {program}')
+            lacks += [f'a file of the command "{name}" is not there: {w}' for w in more if os.path.isabs(w) and not os.path.exists(w)]
+        if lacks:
+            out[key] = f"{path}, entry {key}: " + "; ".join(lacks)
+    return out
 
 
 def launchd_loaded(label):
@@ -9094,6 +9159,9 @@ def main():
     ap.add_argument("--starts", action="store_true",
                     help="load what this command loads before it looks at a phone, then end (exit 0): a firing asks "
                          "this of a new commit of main before its checkout moves there")
+    ap.add_argument("--release-morning", action="store_true",
+                    help="auto --only KEY, a machine of its own: the firing of a release morning (section 23): its lists when "
+                         "a new release waits for them and the machine is free, else one ledger line")
     ap.add_argument("--post-page-out", metavar="DIR",
                     help="the post builds the page into DIR/<the sitting's last campaign> "
                          "(scripts/dashboard_post.py --page-out)")
@@ -9158,6 +9226,8 @@ def main():
         return EXIT_OK
     auto = args.device == "auto"
     machine = schedule.get("devices", {}).get(args.only if auto else args.device) or {}
+    if args.release_morning and not (auto and machine.get("platform") in HOST_RUNNERS and not args.cells and args.part is None):
+        ap.error("--release-morning: with auto --only <a machine of its own> alone")
     if machine.get("platform") in HOST_RUNNERS:
         # a machine of its own, by its own firing (auto --only <key>) or by hand (<key>): its module runs its week, or with
         # --evening-send looks at the files of its next lists

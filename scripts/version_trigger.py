@@ -36,6 +36,7 @@ from release_manifest import read_json, require, write_json
 from render_dashboard import arm_of
 import side_build_fetch
 from validate_cells import BESIDE_TAG, ENDURANCE_TASK, beside_builds, cell_key, is_release, parse_exclude_on, parse_line
+from run_windows_matrix import LLAMA_FLAVOR, native_counts
 
 ROOT = Path(__file__).resolve().parents[1]
 RUNTIMES = {
@@ -311,6 +312,12 @@ def at_least(runtime, tag, version):
         return tag == version
 
 
+def windows_program(registry, runtime, backend, tag):
+    """The entry of windows/engine-pins.json that a Windows row of this backend runs at this release, or None."""
+    entries = registry.get(runtime, {})
+    return entries.get(tag) if runtime == "litert-lm" else next(
+        (e for e in entries.values() if (e.get("tag"), e.get("flavor")) == (tag, LLAMA_FLAVOR.get(backend or ""))), None)
+
 def gpu_line(runtime, opts):
     """The release a llama.cpp GPU line of a Snapdragon phone runs, None for any other line. It names its build in the list
     (engine-build=<tag>-snapdragon), so its pin is that one, which can be older than android_pins."""
@@ -368,7 +375,7 @@ def build_problem(runtime, opts, base, label, version, builds):
     return None
 
 
-def twin_options(platform, runtime, model, task, opts, version, android, beside, lock, phones=(), linux=None):
+def twin_options(platform, runtime, model, task, opts, version, android, beside, lock, phones=(), linux=None, windows=None):
     """(the options the line beside this one has in place of its own, None), or (None, why it gets none). PHONES: the
     ro.product.model of the phones that run the line; one of them with the build it needs is enough."""
     if "manual" in opts or "exclude" in opts:
@@ -384,6 +391,18 @@ def twin_options(platform, runtime, model, task, opts, version, android, beside,
         return None, "endurance task"
     if "beside" in opts:
         return None, "already a beside line"
+    if platform == "windows" and windows is not None:
+        pin = windows.get("windows_pins", {}).get(runtime)
+        if pin and at_least(runtime, pin, version):
+            return None, f"Windows already runs {pin} (windows_pins in windows/engine-pins.json)"
+        entry = windows_program(windows, runtime, opts.get("backend"), version)
+        if entry is None:
+            return None, f"no Windows program of {version} for backend {opts.get('backend') or 'cpu'} in windows/engine-pins.json"
+        if opts.get("backend") == "npu" and not entry.get("openvino_dir"):
+            return None, f"the {version} entry in windows/engine-pins.json names no OpenVINO runtime (openvino_dir)"
+        if runtime == "llama.cpp" and not native_counts(task) and not entry.get("llama_server_files"):
+            return None, f"the {version} entry in windows/engine-pins.json names no llama-server (llama_server_files), which a text row runs"
+        return {"beside": version}, None
     if platform == "android":
         if runtime not in ("litert-lm", "llama.cpp"):
             return None, "the Android driver takes beside= for litert-lm and llama.cpp lines only"
@@ -571,6 +590,10 @@ def queue_twins(root, runtime, version, pinned, day, logs, lengths=None, out_on=
     beside = read_optional(root / "ops/beside-pins.json")
     lock = read_optional(root / "environment.lock.json")
     linux = read_optional(root / "ops/linux-engines.json")
+    # Both lists of the Windows PC with a second release take longer than its weekday slot holds: without the release mornings
+    # there are no lines for it, and the other platforms' lines do not wait for that.
+    mornings = any(d.get("platform") == "windows" and (d.get("release_mornings") or {}).get("on") for d in schedule["devices"].values())
+    windows = read_optional(root / "windows/engine-pins.json")
     platforms, sources, twins = {}, {}, defaultdict(dict)
     again = {}
 
@@ -593,7 +616,9 @@ def queue_twins(root, runtime, version, pinned, day, logs, lengths=None, out_on=
             runs = {key for key in runs if key not in (parse_exclude_on(opts["exclude-on"]) if "exclude-on" in opts else ())
                     and (on is None or key in (on.get("android") or models))} if platform == "android" else ()
             options, reason = twin_options(platform, runtime, model, task, opts, version, android, beside, lock,
-                                           [models[key] for key in sorted(runs)], linux)
+                                           [models[key] for key in sorted(runs)], linux, windows if mornings else None)
+            if platform == "windows" and not mornings and windows_program(windows, runtime, opts.get("backend"), version):
+                reason = "the Windows PC's release mornings are off, and its weekday has no time for a second release (ops/dashboard-v1/schedule.json)"
             if have is not None and platform in indexed and platform not in have and (options or reason.startswith("no side build ")):
                 options, reason = None, "the release is not out for this platform yet"
             if options and platform == "android" and file not in whole and (

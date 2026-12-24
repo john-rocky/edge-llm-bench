@@ -2064,6 +2064,12 @@ def machine_week(schedule, key, at, known):
     return naive(sessions[0][0]) if sessions and sessions[0][0] >= monday else None, " and ".join(left)
 
 
+def uncleared(rows):
+    """What this week's newest list says when a machine's other work was not kept off for it (linux_week.UNCLEARED), or ""."""
+    found = [re.search(r"the machine was not cleared for this list( \([^)]*\))?", r["words"]) for r in rows]
+    return next((f"; {m[0]}" for m in reversed(found) if m), "")
+
+
 def turn_ends(dev, t):
     """When a computer's own firing of `t` is over at the latest: its release_by, or the wait for its turn and the work after it."""
     wait, work = dev.get("wait_minutes") or 0, (dev.get("measure") or {}).get("minutes")
@@ -2098,7 +2104,7 @@ def other_keys(schedule, now, rows, known, probes, seen=(), placed=lambda key: N
                                here(f"./bench dashboard-job {key}" if dev else f"./bench dashboard-job auto --only {key}"), cause_of(was)))
         lacks = f": {left}" if dev else ""
         if not left:
-            verdicts.append((key, "done", f"measured {day(at or now)}"))
+            verdicts.append((key, "done", f"measured {day(at or now)}{uncleared(got)}"))
         elif probes.running(key):
             verdicts.append((key, "to come", f"at work now; the week lacks {left}"))
         elif begun:

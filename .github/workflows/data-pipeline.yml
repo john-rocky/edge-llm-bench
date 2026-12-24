@@ -719,6 +719,24 @@ jobs:
         run: python scripts/test_linux_launch.py
       # end of the tests
 
+  release-morning-selftest:
+    name: a new release on the two machines of their own (stand-in PC, host and engines)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262  # v4.4.0
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065  # v5.6.0
+        with:
+          python-version: "3.11"
+      # the tests of .github/tests.tsv, written by scripts/every_test_runs.py --write
+      - name: a new release is measured on the next free morning of the PC and the Linux host (stand-ins)
+        if: ${{ !cancelled() }}
+        run: python scripts/test_release_morning.py
+      - name: which programs of a release a host has, from its records
+        if: ${{ !cancelled() }}
+        run: python scripts/test_release_programs.py
+      # end of the tests
+
   scripts-compile:
     name: every script parses
     runs-on: ubuntu-latest

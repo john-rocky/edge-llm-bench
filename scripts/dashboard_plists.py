@@ -8,8 +8,9 @@ A firing is the slots that share an "only" (design §12, docs/dashboard-recurrin
 firing (no "only": `./bench dashboard-job auto`, label com.edge-llm-bench.dashboard-v1) and the own firing of
 each phone, every night, and of each machine of its own (a Windows PC), on its slots' weekdays
 (`./bench dashboard-job auto --only <key>`, label com.edge-llm-bench.dashboard-v1.<key>), each with its slots'
-times; the evening steps; and the firings by day of this computer's own hours (§19). The plists come from
-ops/dashboard-v1/com.edge-llm-bench.dashboard-v1.plist.template
+times; the evening steps; and the firings by day of this computer's own hours (§19). A machine whose release_mornings
+are on (section 23) has one more, <label>.<key>.release, for the weekdays without a slot of its own. The plists come
+from ops/dashboard-v1/com.edge-llm-bench.dashboard-v1.plist.template
 with this checkout as the job's folder (--repo) and $HOME (--home). Nothing is installed: with --out the
 script prints, per label, the lines that install, check and disable it (an owner's step), and writes into
 DIR only. Exit 0, or 2 when the schedule's slots do not pass dashboard_job.check_slots.
@@ -54,14 +55,14 @@ def evening_firings(schedule):
 
 def files_firings(schedule):
     """[(machine key, [times])]: the look at the files of each machine with files_at (§22), at that time on the day before each
-    of its slots; label com.edge-llm-bench.dashboard-v1.<key>.files."""
+    of its slots, and of its release mornings, whose hours it books; label com.edge-llm-bench.dashboard-v1.<key>.files."""
     import dashboard_job as dj
     devices = schedule.get("devices") or {}
     out = []
     for k, times in firings(schedule):
         at = (devices.get(k) or {}).get("files_at")
         if at:
-            days = [dj.split_time(t)[0] for t in times]
+            days = [dj.split_time(t)[0] for t in [*times, *dj.release_mornings(schedule, k)]]
             out.append((k, [at if d is None else f"{dj.WEEKDAYS[d - 1]} {at}" for d in days]))
     return out
 
@@ -97,6 +98,11 @@ def all_firings(schedule):
         dev = devices.get(only) or {}
         out.append((dj.firing_label(only) + ".files", only, times, f" --only {shlex.quote(only)} --evening-send",
                     f"the files of {only}'s next lists ({dev.get('display', only)})", f"launchd.{only}.files"))
+    for only, dev in devices.items():
+        times = dj.release_mornings(schedule, only)
+        if times:
+            out.append((dj.firing_label(only) + ".release", only, times, f" --only {shlex.quote(only)} --release-morning",
+                        f"the release mornings of {only} ({dev.get('display', only)})", f"launchd.{only}.release"))
     return out
 
 

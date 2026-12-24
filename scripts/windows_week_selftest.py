@@ -173,7 +173,8 @@ class Week(unittest.TestCase):
 
     def env(self):
         clean = {k: v for k, v in os.environ.items() if not k.startswith(("BENCH_", "CAMPAIGN"))}
-        return {**clean, **self.pc_env, "PATH": f"{self.pc / 'bin-near'}:{clean['PATH']}", "PYTHONDONTWRITEBYTECODE": "1"}
+        return {**clean, **self.pc_env, "PATH": f"{self.pc / 'bin-near'}:{clean['PATH']}", "PYTHONDONTWRITEBYTECODE": "1",
+                "BENCH_JOB_BEGUN_ON": ""}   # no fetch from an origin this checkout does not have
 
     def start(self, *words):
         out = open(self.tmp / "job.out", "ab")
@@ -297,6 +298,9 @@ class Week(unittest.TestCase):
                 self.assertRegex(rec["device"]["systemVersion"], r"10\.0\.\d+")
         for s in self.sessions().values():
             self.assertEqual((s["admitted"], s["verdict"], s["anchor"], s["gate_deferred"], s["platform"]), (True, "COMPLETED", None, [], "windows"))
+        self.assertIn("build_summary exit 0", self.said())
+        kinds = {path.suffix for path in (self.repo / "results" / "raw").rglob("*") if path.is_file()}
+        self.assertLessEqual(kinds, {".json", ".jsonl", ".log", ".done"}, "a campaign holds measurements and logs, no list of rows")
         took = json.loads((self.repo / "logs" / "dashboard-job" / f"{KEY}-seconds.json").read_text(encoding="utf-8"))
         spent = [json.loads(p.read_text(encoding="utf-8-sig")).get("engineCpuSeconds") for p in self.pc.glob("bench/week-*/logs/*/r*_run*.json")]
         # an engine here may be gone before the first read; a real one is read again after its end
@@ -849,9 +853,17 @@ Get-GpuEngineUsers"""
         self.until(lambda: not self.pc_processes(), 20)
         self.assertFalse(self.mark.exists() or self.note.exists(), "the PC takes its marks away by itself")
         self.assertEqual(self.ledger(), [])
-        self.fire("auto")       # the shared firing that night
+        # the shared firing that night; as soon as it has read its code a post moves the checkout under it
+        job, said = self.start("auto"), self.repo / "logs" / "dashboard-job"
+        self.until(lambda: any(windows_week.dj.LEFTOVER_LOADED in p.read_text(encoding="utf-8") for p in said.glob("*-leftover-windows.log")))
+        for path in [*self.repo.glob("scripts/*.py"), *self.repo.glob("android/bench/*.py")]:
+            path.write_text("raise SystemExit('this code came with a move of the checkout')\n", encoding="utf-8")
+        job.wait(timeout=240 * SLOW)
+        self.until(lambda: len(self.own_lines()) > 1 and not (said / f"{KEY}-week.json").exists())
+        self.assertNotIn("build_summary", "".join(p.read_text(encoding="utf-8") for p in said.glob("*.log")))   # the post's work
         # the other firing's connections may have fallen into a run, which was then made again
-        self.assertEqual([re.sub(r", \d+ disturbed runs? made again$", "", r["reason"]) for r in self.own_lines()],
+        self.assertEqual([re.sub(r", \d+ disturbed runs? made again$", "", r["reason"]) for r in self.own_lines()
+                          if "goes on by itself" not in r["reason"]],
                          ["2 of 2 rows", "6 of 6 rows"], self.said())
         self.no_trace()
 
@@ -987,6 +999,7 @@ Get-GpuEngineUsers"""
         took.write_text(json.dumps(known), encoding="utf-8")
         self.fire(*words)
         self.assertEqual(self.ledger()[-1]["reason"], "1 of 1 row")
+        self.assertNotIn("build_summary exit", self.said(), "a heavy step for whoever commits the folders, not for this run")
         both = self.records()
         self.assertEqual(sorted(name for _, name in both), sorted(f"{row.stem}.jsonl" for row in rows), "each row once, over the two sessions")
         self.fire(*words)
@@ -1158,9 +1171,67 @@ $launch = [pscustomobject]@{ group = $null; seconds = $null }
     def test_the_evening_before_each_slot(self):
         import dashboard_plists
         real = json.loads((ROOT / "ops" / "dashboard-v1" / "schedule.json").read_text(encoding="utf-8"))
-        real["devices"]["winpc"]["files_at"] = "19:30"
+        real["devices"]["winpc"].update(files_at="19:30", release_mornings={"on": False})
         real["slots"] = [{"at": "08:30", "device": "auto", "only": "winpc", "weekday": d} for d in ("mon", "fri")]
-        self.assertEqual(dashboard_plists.evening_firings(real), [("winpc", ["sun 19:30", "thu 19:30"])])
+        self.assertEqual(dashboard_plists.files_firings(real), [("winpc", ["sun 19:30", "thu 19:30"])])
+        real["devices"]["winpc"]["release_mornings"]["on"] = True       # and before each of the other mornings
+        self.assertEqual(sorted(dashboard_plists.files_firings(real)[0][1]), [f"{d} 19:30" for d in ("fri", "mon", "sat", "sun", "thu", "tue", "wed")])
+
+    def newer_llama(self, tag):
+        """Registers a llama.cpp release for the CPU that comes from its address -> the pinned release's entry."""
+        old = next(p for p in self.pins["llama.cpp"].values() if p["flavor"] == "cpu" and p["tag"] == self.pins["windows_pins"]["llama.cpp"])
+        archive, consoles = self.pc / "net" / "beside.zip", self.pc / "consoles"
+        with zipfile.ZipFile(archive, "w") as z:
+            for path in (self.pc / "bench" / "engines" / "llama-cpu").iterdir():
+                z.write(path, path.name)
+        self.pins["llama.cpp"][f"{tag}-win-cpu-x64"] = dict(old, tag=tag, url="https://example.com/beside.zip",
+                                                           size=archive.stat().st_size, sha256=sha(archive))
+        self.pins_path.write_text(json.dumps(self.pins), encoding="utf-8")
+        for path in list(consoles.glob("llama-cpu-*")):
+            shutil.copy2(path, consoles / path.name.replace("llama-cpu-", f"llama-cpu@{tag}-"))
+        return old
+
+    def test_a_release_morning(self):
+        """The agent of the other weekdays (section 23): nothing due, then booked hours, then the release once, old and new in turn, for
+        the model of release_mornings.models; the weekday measures it for the other one."""
+        slots, morning = self.schedule["slots"], ("auto", "--only", KEY, "--release-morning")
+        self.schedule["slots"] = slots[:1] + [slots[1 + datetime.datetime.now().weekday()]]
+        self.schedule["devices"][KEY]["release_mornings"] = {"on": True, "models": ["Qwen3-0.6B"]}
+        self.schedule["devices"][KEY]["parts"].pop(0)
+        self.facts["booked"] = ["true"]
+        self.write()
+        row = next(r for r in TASK_LIST.splitlines() if "llama.cpp" in r and "backend=" not in r)
+        other = row.replace("Qwen3-0.6B", "Qwen3-1.7B")
+        (self.repo / "matrices" / "b.cells").write_text(f"{row}\n{other}\n", encoding="utf-8")
+        self.fire()
+        self.fire(*morning)
+        self.assertEqual((self.ledger()[-1]["verdict"], self.ledger()[-1]["reason"]), ("NOTHING", "no release waits for a morning"))
+        self.newer_llama("b99999")
+        (self.repo / "matrices" / "b.cells").write_text(f"{row}\n{row} beside=b99999\n{other}\n{other} beside=b99999\n", encoding="utf-8")
+        weeks = lambda: len(list(self.pc.glob("bench/week-*")))
+        before = weeks()
+        self.facts["booked"] = ["sh", "-c", "echo another job; exit 1"]
+        self.write()
+        self.fire(*morning)
+        self.assertRegex(self.ledger()[-1]["reason"], r"^llama.cpp b99999, morning 1 of 3: the PC was not free .* \(booked: another job\): nothing was sent; ")
+        self.assertEqual((self.ledger()[-1]["verdict"], weeks()), ("NOTHING", before))
+        self.facts["booked"] = ["true"]
+        self.write()
+        self.fire(*morning)
+        self.no_trace()
+        self.assertEqual((self.ledger()[-1]["verdict"], weeks()), ("OK", before + 1), self.said())
+        first, second = sorted(self.sessions().values(), key=lambda s: s["started"])
+        pinned = self.pins["windows_pins"]["llama.cpp"]
+        self.assertEqual((first["releases"], first.get("release_morning")), ({"llama.cpp": [pinned]}, None))
+        self.assertEqual((second["releases"], second["release_morning"]), ({"llama.cpp": [pinned, "b99999"]}, {"llama.cpp": ["b99999"]}))
+        self.assertEqual([d["row"] for d in second["gate_deferred"]], [other, f"{other} beside=b99999"])
+        new = lambda: {name for (campaign, name) in self.records() if "beside" in name}
+        both = {name.replace(".jsonl", "__besideb99999.jsonl") for (campaign, name) in self.records() if "beside" not in name}
+        self.assertEqual((len(both), new()), (2, {name for name in both if "Qwen3-0.6B" in name}))
+        self.fire(*morning)
+        self.assertEqual(self.ledger()[-1]["verdict"], "NOTHING")
+        self.fire()         # the weekday
+        self.assertEqual((self.ledger()[-1]["verdict"], new()), ("OK", both), self.said())
 
     def test_two_releases_run_in_turn(self):
         engines, consoles = self.pc / "bench" / "engines", self.pc / "consoles"
@@ -1170,19 +1241,9 @@ $launch = [pscustomobject]@{ group = $null; seconds = $null }
         (folder / "webgpu_dawn.dll").write_text("the newer release", encoding="utf-8")
         self.pins["litert-lm"][new_litert] = {"engine_version": new_litert, "dll_files": {"webgpu_dawn.dll": sha(folder / "webgpu_dawn.dll")},
                                               "litert_lm_advanced_main_windows_sha256": sha(folder / native.rwm.LITERT_EXE)}
-        # llama.cpp's comes from its address
-        old = next(p for p in self.pins["llama.cpp"].values() if p["flavor"] == "cpu" and p["tag"] == self.pins["windows_pins"]["llama.cpp"])
-        archive = self.pc / "net" / "beside.zip"
-        with zipfile.ZipFile(archive, "w") as z:
-            for path in (engines / "llama-cpu").iterdir():
-                z.write(path, path.name)
-        self.pins["llama.cpp"][f"{new_llama}-win-cpu-x64"] = dict(old, tag=new_llama, url="https://example.com/beside.zip",
-                                                                 size=archive.stat().st_size, sha256=sha(archive))
-        self.pins_path.write_text(json.dumps(self.pins), encoding="utf-8")
-        for path in list(consoles.iterdir()):
-            for a, b in ((f"litert-{self.litert}-", f"litert-{new_litert}-"), ("llama-cpu-", f"llama-cpu@{new_llama}-")):
-                if path.name.startswith(a):
-                    shutil.copy2(path, consoles / path.name.replace(a, b))
+        for path in list(consoles.glob(f"litert-{self.litert}-*")):
+            shutil.copy2(path, consoles / path.name.replace(f"litert-{self.litert}-", f"litert-{new_litert}-"))
+        old = self.newer_llama(new_llama)
         rows = [r for r in TASK_LIST.splitlines() if r]
         gpu, cpu = next(r for r in rows if "backend=gpu regime" in r), next(r for r in rows if "llama.cpp" in r and "backend=" not in r)
         (self.repo / "matrices" / "b.cells").write_text("\n".join(

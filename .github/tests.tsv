@@ -152,6 +152,9 @@ windows-week-selftest	60	python scripts/windows_week_others_selftest.py --jobs 8
 linux-week-selftest	100	python scripts/test_linux_week.py	the Linux CPU column's week against a host that is a folder (stand-in engines)
 linux-week-selftest	5	python scripts/test_linux_launch.py	the launches of that list: nothing else runs beside them, and what each engine reports (stand-ins)
 
+release-morning-selftest	160	python scripts/test_release_morning.py	a new release is measured on the next free morning of the PC and the Linux host (stand-ins)
+release-morning-selftest	5	python scripts/test_release_programs.py	which programs of a release a host has, from its records
+
 none	-	android/ddp-bench/app/src/androidTest/kotlin/io/github/johnrocky/edgellmbench/LitertlmBenchTest.kt	a measurement in the form of a test: it needs a phone and a model file. android/ddp-bench/run_local.sh runs it on a phone
 none	-	android/tts-rtf/TtsRtfBench.kt	a measurement in the form of a test: it needs a phone and a speech model
 none	-	ios/BenchmarkApp/Tests/DDP/DDPBenchmarkTests.swift	a measurement in the form of a test: it needs an iPhone and Xcode 27. ios/ddp/build_xctest.sh builds it, the lab runs it

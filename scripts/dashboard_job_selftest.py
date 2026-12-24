@@ -5161,10 +5161,11 @@ def own_firing_cases(tmp, dj, state):
     parsed = {label: plistlib.loads(text.encode()) for label, text in plists.items()}
     shared, s26, iph = (parsed.get(f"com.edge-llm-bench.dashboard-v1{x}") or {} for x in ("", ".s26", ".iphone18pro"))
     ends = lambda word: sorted(k.split(".")[-2] for k in parsed if k.endswith(f".{word}"))      # noqa: E731
-    ok((ends("evening"), ends("files"), len(parsed)) == (["iphone18pro", "pixel11pro", "pixel8a", "s26"], ["winpc"], 12),
-       f"dashboard_plists: an evening step for each phone and for no machine of its own, a look at the files for a machine with files_at; "
-       f"twelve labels in all ({ends('evening')}; {ends('files')}; {len(parsed)})")
-    ok(sorted(k for k in parsed if not k.endswith((".evening", ".files"))) == [
+    mornings = sorted(k for k, d in real["devices"].items() if (d.get("release_mornings") or {}).get("on"))
+    ok((ends("evening"), ends("files"), ends("release"), len(parsed)) == (["iphone18pro", "pixel11pro", "pixel8a", "s26"], ["winpc"], mornings, 12 + len(mornings)),
+       f"dashboard_plists: an evening step for each phone and for no machine of its own, a look at the files for a machine with files_at, "
+       f"one for the release mornings of a machine that has them on, and seven more ({ends('evening')}; {ends('files')}; {ends('release')}; {len(parsed)})")
+    ok(sorted(k for k in parsed if not k.endswith((".evening", ".files", ".release"))) == [
                           "com.edge-llm-bench.dashboard-v1", "com.edge-llm-bench.dashboard-v1.iphone18pro",
                           "com.edge-llm-bench.dashboard-v1.linux-cpu", "com.edge-llm-bench.dashboard-v1.pixel11pro",
                           "com.edge-llm-bench.dashboard-v1.pixel8a", "com.edge-llm-bench.dashboard-v1.s26",
