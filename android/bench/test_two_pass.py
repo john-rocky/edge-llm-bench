@@ -353,7 +353,7 @@ class Records(unittest.TestCase):
              contextlib.redirect_stdout(io.StringIO()) as printed:
             rc = cell.main()
         rows = [json.loads(p.read_text()) for p in sorted(folder.glob("*.json"))]
-        texts = [(folder / r["provenance"]["decodedText"]).read_text() for r in rows]
+        texts = [(folder / r["provenance"]["decodedText"]).read_text() for r in rows if "decodedText" in r["provenance"]]
         return SimpleNamespace(rc=rc, rows=rows, texts=texts, launch=launch, pushed=pushed, printed=printed.getvalue())
 
     def test_both_engines_write_one_record_per_pass_in_one_form(self):
@@ -442,6 +442,9 @@ class Records(unittest.TestCase):
         # a round of a sitting holds one launch of every cell
         ran = self.run_cell(litert_console(), "litert-lm", markers="absent", extra=("--round-index", "1", "--launch-index", "1"))
         self.assertEqual(len(ran.rows), 2)
+        # CACHES_FIRST: such a launch is in no number, also where the cache is there already
+        ran = self.run_cell(litert_console(), "litert-lm", extra=("--round-index", "0", "--launch-index", "1", "--first-ever"))
+        self.assertEqual([(r["conditions"]["launchFirstEver"], r["conditions"]["roundIndex"]) for r in ran.rows], [(True, 0)] * 2)
 
     def test_a_launch_that_builds_the_weight_cache_again_counts_no_pass(self):
         """The phone's marker says the cache is there, the engine's log says it built it: no pass of that launch counts, and one
@@ -454,6 +457,16 @@ class Records(unittest.TestCase):
         ran = self.run_cell([built, litert_console()], "litert-lm", extra=("--round-index", "1", "--launch-index", "1"))
         self.assertEqual([r["conditions"]["launchFirstEver"] for r in ran.rows], [True, True])     # a round: one launch of every cell
 
+    def test_a_forced_count_row_on_the_cpu_makes_up_for_the_launch_that_wrote_the_weight_cache(self):
+        """The summary leaves that launch out by the engine's log, with or without a marker on the phone, so one more is made."""
+        built = litert_console().replace("Creating engine\n", f"Creating engine\n{parsers.WEIGHT_CACHE_BUILD} 'model.xnnpack_cache'\n")
+        row = {"task": "native-benchmark-1024x256", "extra": ("--regime", "warm", "--context-tokens", "2048")}
+        for markers in ("present", "absent"):
+            self.assertEqual(self.run_cell([built, litert_console()], "litert-lm", markers=markers, **row).launch.call_count, 2)
+            self.assertEqual(self.run_cell(litert_console(), "litert-lm", markers=markers, **row).launch.call_count, 1)
+        in_round = {**row, "extra": (*row["extra"], "--round-index", "1", "--launch-index", "1")}
+        self.assertEqual(self.run_cell([built, litert_console()], "litert-lm", **in_round).launch.call_count, 1)
+
     def test_the_launch_that_replaces_a_cache_building_one_rests_before_it(self):
         """A weekly row asks for one run and names its rest; its record says the rest that was made."""
         row = {"runtime": "litert-lm", "model_id": "fixture/model", "task": "short-chat", "opts": {"backend": "gpu", "cooldown": "300"}}
@@ -464,8 +477,9 @@ class Records(unittest.TestCase):
             campaign.run_cell_once({**row, "opts": {"backend": "gpu"}}, tmp, 1)
             campaign.run_cell_once(row, tmp, 1, 1, 1)                               # a round of a sitting: no such launch
             campaign.run_cell_once({**row, "task": "native-benchmark-1024x256"}, tmp, 1)
+            campaign.run_cell_once({**row, "task": "native-benchmark-1024x256", "opts": {"backend": "cpu"}}, tmp, 1)
         given = [cmd[cmd.index("--cooldown") + 1] if "--cooldown" in cmd else None for cmd in asked]
-        self.assertEqual(given, ["300", str(campaign.COOLDOWN), None, None])
+        self.assertEqual(given, ["300", str(campaign.COOLDOWN), None, None, str(campaign.COOLDOWN)])
         with patch.object(cell.time, "sleep") as sleep, \
              patch.dict(os.environ, {"BENCH_REST_BEFORE": json.dumps({"seconds": 420, "from": "neighbour"})}):
             ran = self.run_cell(litert_console(), "litert-lm", markers="absent", extra=("--cooldown", given[0]))

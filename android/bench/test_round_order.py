@@ -14,6 +14,7 @@ from unittest.mock import patch
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "scripts"))
 import run_campaign as campaign  # noqa: E402
+import hold_eta  # noqa: E402
 import run_cell as cell  # noqa: E402
 import validate_cells  # noqa: E402
 
@@ -64,6 +65,59 @@ class OrderTests(unittest.TestCase):
             self.assertEqual(where["place"], len(out[where["round"]]))
         self.assertEqual({where["round"]: where["of"] for _, where in launched}, {rnd: len(names) for rnd, names in out.items()})
         return ["".join(names) for _, names in sorted(out.items())]
+
+    def test_rounds_of_the_2k_text_ask_for_the_rest_by_name(self):
+        """With ROUNDS the runner reads no rest from the rows, so a list of large models must not start with the default one."""
+        with tempfile.TemporaryDirectory(prefix="round-order-") as tmp:
+            for rest, named, starts in ((300, {}, False), (300, {"COOLDOWN": "300"}, True), (300, {"COOLDOWN": "60"}, True), (120, {}, True)):
+                cells = Path(tmp, "list.cells")
+                cells.write_text(f"android llama.cpp o/A long-context-2048-gen256 file=a.gguf context-tokens=2304 cooldown={rest}\n")
+                printed = io.StringIO()
+                with self.subTest(rest=rest, named=named), patch.dict(os.environ, {"ROUNDS": "1", **named}), \
+                     patch.object(sys, "argv", ["run_campaign.py", str(cells), "--dry-run"]), patch.object(campaign, "SERIAL", "NEVER-CONNECT"), \
+                     patch.object(campaign, "COOLDOWN", int(named.get("COOLDOWN", 120))), contextlib.redirect_stdout(printed), contextlib.redirect_stderr(printed):
+                    if not named:
+                        os.environ.pop("COOLDOWN", None)
+                    if starts:
+                        self.assertEqual(campaign.main(), 0, printed.getvalue())
+                    else:
+                        self.assertRaises(SystemExit, campaign.main)
+                        self.assertIn("name COOLDOWN=", printed.getvalue())
+
+    def test_the_caches_of_a_list_are_filled_once_before_round_one(self):
+        """CACHES_FIRST: LiteRT-LM's caches are known by file, build and context, llama.cpp's on a GPU by file and build. In no number."""
+        lite = "android litert-lm o/L long-context-2048-gen256 backend=gpu engine-build=v0.21.0-pregpu cooldown=300 file=l.litertlm context-tokens={}\n"
+        llama = "android llama.cpp o/G long-context-2048-gen256 backend=gpu engine-build=b13642-snapdragon cooldown=300 file=g.gguf context-tokens={}\n"
+        cpu = "android llama.cpp o/G long-context-2048-gen256 cooldown=300 file=g.gguf context-tokens=2304\n"
+        anchor = "android llama.cpp o/Q short-chat anchor=1 runs=3 file=q.gguf\n"
+        launched, slept = [], []
+        with tempfile.TemporaryDirectory(prefix="round-order-") as tmp:
+            cells = Path(tmp, "list.cells")
+            cells.write_text(anchor + lite.format(2304) + llama.format(2304) + lite.format(4096) + llama.format(4096) + cpu)
+            env = {"BENCH_RAW_ROOT": tmp, "BENCH_LOCK_DIR": tmp, "CAMPAIGN": "caches", "ROUNDS": "2", "COOLDOWN": "300"}
+            with patch.dict(os.environ, env), patch.object(sys, "argv", ["run_campaign.py", str(cells)]), \
+                 patch.object(campaign, "SERIAL", "NEVER-CONNECT"), patch.object(campaign.time, "sleep", slept.append), \
+                 patch.object(campaign, "COOLDOWN", 300), patch.object(campaign, "CACHES_FIRST", 60), \
+                 patch.object(campaign, "wait_nominal", return_value="nominal"), \
+                 patch.object(campaign.subprocess, "call", side_effect=lambda cmd, **_: launched.append(cmd) or 0), \
+                 contextlib.redirect_stdout(io.StringIO()) as said:
+                self.assertEqual(campaign.main(), 0)
+            lines = [line for line in said.getvalue().splitlines() if line.startswith("=== ")]
+            self.assertEqual([bool(hold_eta.LAUNCH.match(line)) for line in lines], [False] * 3 + [True] * 12)  # the job's estimate of the end
+            with patch.dict(os.environ, {"CAMPAIGN": "caches"}), patch.object(sys, "argv", ["run_campaign.py", str(cells), "--dry-run"]), \
+                 patch.object(campaign, "CACHES_FIRST", 60), contextlib.redirect_stderr(io.StringIO()) as said:
+                os.environ.pop("ROUNDS", None)
+                self.assertRaises(SystemExit, campaign.main)
+        self.assertIn("ROUNDS=N", said.getvalue())
+
+        def word(cmd, name):
+            return cmd[cmd.index(name) + 1] if name in cmd else None
+        what = [(word(c, "--round-index"), word(c, "--runtime"), word(c, "--context-tokens"), "--first-ever" in c) for c in launched]
+        self.assertEqual(what[:3], [("0", "litert-lm", "2304", True), ("0", "llama.cpp", "2304", True), ("0", "litert-lm", "4096", True)])
+        self.assertEqual(slept, [60, 60] + [300] * 12)
+        self.assertEqual([r for r, *_ in what[3:]], ["1"] * 6 + ["2"] * 6)
+        self.assertFalse([w for w in what[3:] if w[3]])
+        self.assertEqual([word(c, "--launch-index") for c in launched], [str(n) for n in range(1, 16)])
 
     def test_every_second_round_runs_backwards(self):
         self.assertEqual(self.rounds(row("A"), row("B"), row("C")), ["ABC", "CBA", "ABC"])

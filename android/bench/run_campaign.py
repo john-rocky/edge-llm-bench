@@ -102,6 +102,9 @@ from bench_common import tilde  # noqa: E402
 from held_rows import WITHHELD, group_text, row_group  # noqa: E402
 from validate_cells import parse_exclude_on  # noqa: E402
 COOLDOWN = int(os.environ.get("COOLDOWN", "120"))
+# With ROUNDS a launch that fills an engine's cache is put aside and nothing takes its place, because a round holds one launch of every row.
+# CACHES_FIRST=<seconds> makes one launch for each such cache before round 1, after that rest each, all of them in no number (cache_builders).
+CACHES_FIRST = int(os.environ["CACHES_FIRST"]) if os.environ.get("CACHES_FIRST") else None
 THERMAL_WAIT = int(os.environ.get("THERMAL_WAIT", "600"))
 GATE_COOLDOWN = int(os.environ.get("GATE_COOLDOWN", "180"))
 GATE_RETRY = os.environ.get("GATE_RETRY", "1") == "1"
@@ -310,13 +313,15 @@ def launch_cooldown(cell, round_mode=False):
     return COOLDOWN if round_mode else int(cell["opts"].get("cooldown", COOLDOWN))
 
 
-def run_cell_once(cell, out_dir, runs, rnd=None, launch=None, gate_timed_out=False):
+def run_cell_once(cell, out_dir, runs, rnd=None, launch=None, gate_timed_out=False, builder=False):
     cmd = [sys.executable, os.path.join(ROOT, "android", "bench", "run_cell.py"),
            "--runtime", cell["runtime"], "--model-id", cell["model_id"],
            "--task", cell["task"], "--runs", str(runs), "--out", out_dir]
     if runs > 1:  # the >=COOLDOWN discipline holds INSIDE a multi-run cell too
         cmd += ["--cooldown", str(COOLDOWN)]
-    elif rnd is None and counts_second_pass(cell["runtime"], cell["task"]):  # and before the launch that replaces a cache-building one
+    elif rnd is None and (counts_second_pass(cell["runtime"], cell["task"])  # and before the launch that replaces a cache-building one
+                          or cell["runtime"] == "litert-lm" and cell["opts"].get("backend") == "cpu"
+                          and cell["task"].startswith("native-benchmark-")):
         cmd += ["--cooldown", str(own_rest(cell))]
     if llama_bench_two_launch(cell["runtime"], cell["task"]):  # and between a run's two launches
         cmd += ["--launch-cooldown", str(launch_cooldown(cell, rnd is not None))]
@@ -360,9 +365,12 @@ def run_cell_once(cell, out_dir, runs, rnd=None, launch=None, gate_timed_out=Fal
         cmd += ["--serial", SERIAL]
     if rnd is not None:
         cmd += ["--round-index", str(rnd), "--launch-index", str(launch)]
+        if builder:     # in no number, whether it finds the cache or not: it started after another rest than the rows
+            cmd.append("--first-ever")
     if gate_timed_out:
         cmd += ["--gate-timed-out"]
-    print(f"\n=== {launch_label(cell)} ({time.strftime('%H:%M:%S')})")
+    # hold_eta.py counts the launches of the rounds by this line, and a launch before them is none of those
+    print(f"\n=== {launch_label(cell)}{' to fill a cache' if builder else ''} ({time.strftime('%H:%M:%S')})")
     t0 = time.time()
     rc = subprocess.call(cmd)
     if rc == TOO_WARM:
@@ -759,15 +767,30 @@ def round_place(schedule, rnd, place, of, made):
     return {**here, "leftOut": of - here["of"]} if of != here["of"] else here
 
 
+def cache_builders(payload):
+    """One row for each engine cache that the text rows of a list fill, as run_cell.py knows them apart: LiteRT-LM's by file, place of
+    compute, build and context, llama.cpp's on a GPU by file and build. [] without CACHES_FIRST."""
+    rows = {}
+    for c in payload if CACHES_FIRST is not None else ():
+        opts, litert = c["opts"], c["runtime"] == "litert-lm"
+        if counts_second_pass(c["runtime"], c["task"]) and (opts.get("backend") != "npu" if litert else opts.get("backend") == "gpu"):
+            rows.setdefault((c["runtime"], c["model_id"], *map(opts.get, ("file", "backend", "engine-build")),
+                             opts.get("context-tokens") if litert else None), c)
+    return list(rows.values())
+
+
 def round_schedule(anchors, payload, rounds):
     """One launch/cell/round; reversing the WHOLE order preserves triples. rounds None: the order of the normal mode, each
-    anchor row first as one block of its runs (round 0)."""
+    anchor row first as one block of its runs (round 0). With rounds, round 0 = the launches of CACHES_FIRST."""
     if rounds is None:
         order = [(0, c) for c in anchors] + [(rnd, c) for rnd, _, _, c in payload_schedule(payload)]
         yield from ((rnd, launch, c) for launch, (rnd, c) in enumerate(order, 1))
         return
     cells = anchors + payload
     launch = 0
+    for cell in cache_builders(payload):
+        launch += 1
+        yield 0, launch, cell
     for rnd in range(1, rounds + 1):
         for cell in (cells if rnd % 2 else list(reversed(cells))):
             launch += 1
@@ -837,6 +860,11 @@ def main():
     anchors, payload, skipped = parse_cells(cells_file)
     if rounds is None and any(c["task"].startswith("long-context-2048-gen256") for c in anchors + payload):
         ap.error("long-context-2048-gen256 requires opt-in ROUNDS=N")
+    longest = max((own_rest(c) for c in payload if c["task"].startswith("long-context-2048-gen256")), default=0)
+    if longest > COOLDOWN and "COOLDOWN" not in os.environ:
+        ap.error(f"with ROUNDS the rest before every launch is COOLDOWN ({COOLDOWN} s), and a row asks for {longest}: name COOLDOWN=")
+    if CACHES_FIRST is not None and (rounds is None or os.environ.get("BENCH_SITTING") == "1"):
+        ap.error("CACHES_FIRST is for ROUNDS=N without BENCH_SITTING: every other mode makes up for such a launch by itself")
     if args.dry_run:
         # no device call: exclude-on= resolves against the env's serial only
         anchors, payload, skipped_on = skip_on_device(anchors, payload, SERIAL)
@@ -852,7 +880,7 @@ def main():
             if rounds is None and rnd:
                 rest, whose = rest_before(cell, before)
             else:  # ROUNDS and the anchor rows: COOLDOWN before every launch but the first
-                rest, whose = COOLDOWN if launch > 1 else 0, None
+                rest, whose = (COOLDOWN if rounds is None or rnd else CACHES_FIRST) if launch > 1 else 0, None
             before = own_rest(cell)
             command, binary, sampler = planned_command(cell, phone=phone)
             # a llama-bench row's run = two launches (run_cell.LLAMA_BENCH_PHASES): command = the first
@@ -991,7 +1019,7 @@ def main():
                     return 2
                 continue
             if launch > 1:
-                time.sleep(min(COOLDOWN, max(0, deadline - time.time())) if sitting else COOLDOWN)
+                time.sleep(min(COOLDOWN, max(0, deadline - time.time())) if sitting else COOLDOWN if rnd else CACHES_FIRST)
             try:
                 gate_state = wait_nominal(out_dir)
             except (subprocess.CalledProcessError, subprocess.TimeoutExpired) as exc:
@@ -1012,7 +1040,7 @@ def main():
                 return 1
             note(out_dir, "launch_order.jsonl", json.dumps(
                 {"round": rnd, "launch": launch, "cell": cell_id(cell, True)}))
-            rc = run_cell_once(cell, out_dir, 1, rnd, launch, gate_state != "nominal")
+            rc = run_cell_once(cell, out_dir, 1, rnd, launch, gate_state != "nominal", builder=not rnd)
             failed |= bool(rc)
             if sitting:
                 if rc == 5:

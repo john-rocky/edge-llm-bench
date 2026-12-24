@@ -3240,10 +3240,14 @@ def main():
         # every run until the first clean exit is (or may be finishing) the
         # cache build; the first run that exits 0 writes the marker. A marker without its cache
         # (deleted to make room) does not hide the build: the launch's own log has the last word
-        rebuilt = cache_built and parsers.builds_weight_cache(arm, console)
+        wrote = parsers.builds_weight_cache(arm, console)
+        rebuilt = cache_built and wrote
         metrics["firstEver"] = bool((args.first_ever and i == 1) or not cache_built or rebuilt)
-        if rebuilt and two_pass and args.round_index is None and runs == args.runs:
-            runs += 1       # as for a cache that was not there (above)
+        # as for a cache that was not there (above). A forced-count row on the CPU goes by the log alone, as the summary does
+        # when it leaves the launch out (build_summary.wrote_cache)
+        if args.round_index is None and runs == args.runs and (rebuilt and two_pass
+                                                               or wrote and native and arm.startswith("litert-lm-cpu")):
+            runs += 1
         if warm:
             # the measured iteration runs after the warmup iteration in the same process: whatever the
             # first launch builds (the GPU program cache, the XNNPACK cache) iteration 1 has built, so

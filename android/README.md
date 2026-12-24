@@ -434,6 +434,10 @@ The S26 long-context cells opt into a separate round mode:
 ROUNDS=2 COOLDOWN=30 THERMAL_WAIT=600 BENCH_CPU_MASK= BENCH_ANDROID_SERIAL=<serial> python3 android/bench/run_campaign.py matrices/dashboard-longctx-v1-android-s26-qwen06.cells --dry-run
 ```
 
+With `ROUNDS` every launch has the same rest before it, `COOLDOWN`, whatever `cooldown=` a row
+has. A launch that fills an engine's cache is in no number, and no launch takes its place;
+`CACHES_FIRST=<seconds>` makes one launch for each such cache before round 1, with that rest.
+
 The dry-run only prints JSON launch plans and exclusions; it does not probe a
 device, acquire a lock, download, or write a campaign. Actual captures need a
 fresh campaign and an explicit serial. Choose the per-model files for separate
