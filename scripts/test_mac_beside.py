@@ -65,7 +65,8 @@ opt = dict(zip(args[1::2], args[2::2]))
 log = Path(os.environ["STANDIN_LOG"])
 launch = len(log.read_text().splitlines()) + 1 if log.exists() else 1
 do = json.loads(os.environ.get("STANDIN", "{}")).get(str(launch), {})
-pins_file = os.environ.get("BENCH_ENGINE_PINS_FILE")
+beside = here / "engine-pins.json"  # the program takes the file beside it before the one it is told (EnginePins.swift)
+pins_file = str(beside) if beside.is_file() else os.environ.get("BENCH_ENGINE_PINS_FILE")
 pins = json.loads(Path(pins_file).read_text()) if pins_file else {}
 runtime, model = opt["--runtime"], opt["--model-id"]
 counts = next((v for k, v in opt.items() if k.endswith("-native-benchmark")), None)  # the forced-count call: no prompt, no reply
@@ -116,10 +117,13 @@ def program(folder, name, versions, harness="r4", flavor="mac-release", models=M
     litert, llama, mlx = versions
     listed = {rt: [{"id": m, "hfRepoId": (repos or {}).get(rt, m), "quantization": "q4", "displayName": m}]
               for rt, m in models.items()}
+    pins = {"litert-lm": {"version": litert, "artifact": f"mac.zip@{litert}"}, "llama.cpp": {"version": llama}, "mlx-swift": {"version": LM_COMMIT}}
+    for runtime, version in (("llama.cpp", llama), ("mlx-swift", mlx)):
+        if folder.name.startswith(f"own-{runtime}-"):  # as scripts/build_mac_beside.py names it
+            pins[runtime] = {"version": version, "artifact": f"{runtime} {version} as it was built"}
     files = {"yardstick": PROGRAM, "what.json": json.dumps({"name": name, "harness": harness, "flavor": flavor,
                                                           "decode": SPEED[name], "models": listed}),
-             "engine-pins.json": json.dumps({"litert-lm": {"version": litert, "artifact": f"mac.zip@{litert}"},
-                                             "llama.cpp": {"version": llama}, "mlx-swift": {"version": LM_COMMIT}}),
+             "engine-pins.json": json.dumps(pins),
              "Package.resolved": json.dumps({"pins": [{"identity": "mlx-swift", "state": {"version": mlx}},
                                                       {"identity": "mlx-swift-lm", "state": {"revision": LM_COMMIT}}]})}
     for file, text in files.items():
@@ -566,11 +570,19 @@ class Pair(Checkout):
     def test_an_mlx_pair_needs_two_programs_that_differ_in_mlx_alone(self):
         rebuild = lambda **more: (shutil.rmtree(self.own.parent), self.own_build("1", **more))
         no_word = lambda: (self.pinned.parent / "BUILD.json").unlink()
+
+        def unnamed():
+            """What the build itself writes: the commit of mlx-swift-lm, which both programs have."""
+            pins, listed = self.own.parent / "engine-pins.json", self.own.parent / mac_build.FILES
+            was = mac_build.sha256(pins)
+            pins.write_text(json.dumps({**json.loads(pins.read_text()), "mlx-swift": {"version": LM_COMMIT}}))
+            listed.write_text(listed.read_text().replace(was, mac_build.sha256(pins)))
         cases = (("other-compiler", "Xcode is 27A1 and 27B9", lambda: rebuild(code="same", xcode="27B9")),
                  ("other-code", "the two programs differ in the benchmark's own code", lambda: rebuild(code="moved")),
                  ("code-unknown", "the pinned program does not say what it was built from", no_word),
                  ("not-registered", "ops/beside-pins.json names no Mac program with MLX Swift 0.34.0", lambda: self.register({})),
                  ("not-built", "no Mac program with MLX Swift 0.34.0 was built here", lambda: shutil.rmtree(self.own.parent)),
+                 ("other-stamp", "would not name MLX Swift 0.34.0", unnamed),
                  ("damaged", "engine-pins.json in", lambda: (self.own.parent / "engine-pins.json").write_text("{}")))
         kept = {path: path.read_bytes() for path in (self.pinned.parent / "BUILD.json", self.repo / "ops/beside-pins.json")}
         for word, text, change in cases:
@@ -596,13 +608,11 @@ class Pair(Checkout):
         self.run_cells(*lines("mlx-swift"))
         self.assertIn("reason=code-unknown", self.told()[-1])
 
-    def test_every_record_of_an_mlx_pair_says_how_to_build_both_programs(self):
+    def test_every_record_of_an_mlx_pair_has_the_words_of_the_program_that_ran(self):
         self.run_cells(*lines("mlx-swift"))
         sha = lambda path: hashlib.sha256(path.read_bytes()).hexdigest()
-        text = "mlx-swift {} with mlx-swift-lm " + LM_COMMIT + ", built by scripts/build_yardstick_mac.sh at " + "c" * 40 + ", program sha256:{}"
-        want = f"{text.format('0.34.0', sha(self.own))}; beside {text.format('0.33.0', sha(self.pinned))}"
         name = f"{slug('mlx-swift')}_beside0_34_0.jsonl"
-        self.assertEqual({r["engineArtifact"] for r in self.captures()[name]}, {want})
+        self.assertEqual({(r["engineVersion"], r["engineArtifact"]) for r in self.captures()[name]}, {("0.34.0", "mlx-swift 0.34.0 as it was built")})
         self.assertEqual({r["engineArtifact"] for r in self.captures()[f"{slug('mlx-swift')}.jsonl"]}, {None})
         self.assertEqual([f["program_sha256"] for f in self.pairs()[0]["programs"].values()], [sha(self.pinned), sha(self.own)])
         self.assertEqual([x for x in self.told() if x.startswith("NOTE")], [])
@@ -699,17 +709,15 @@ class Pair(Checkout):
 class OwnLlama(Checkout):
     """The second program with a newer llama.cpp that was built here, from the pinned program's own commit."""
 
-    def test_it_goes_before_a_published_one_and_its_records_name_both_programs(self):
+    def test_it_goes_before_a_published_one_and_its_records_have_its_words(self):
         own = self.own_llama()
         ran = self.run_cells(*lines("llama.cpp"))
         self.assertEqual([x["program"] for x in ran], ["pinned", "second", "second", "pinned"])
         new = self.pairs()[0]["programs"]["new"]
         sha = lambda path: hashlib.sha256(path.read_bytes()).hexdigest()
         self.assertEqual((new["program_sha256"], new["release"], self.pairs()[0]["counts"]), (sha(own), None, True))
-        text = "llama-{}-xcframework.zip, in a program built by scripts/build_yardstick_mac.sh at " + "c" * 40 + ", program sha256:{}"
         records = self.captures()[f"{slug('llama.cpp')}_besideb200.jsonl"]
-        self.assertEqual({(r["engineVersion"], r["engineArtifact"]) for r in records},
-                         {("b200", f"{text.format('b200', sha(own))}; beside {text.format('b100', sha(self.pinned))}")})
+        self.assertEqual({(r["engineVersion"], r["engineArtifact"]) for r in records}, {("b200", "llama.cpp b200 as it was built")})
         self.assertEqual([x for x in self.told() if x.startswith("NOTE")], [])  # llama.cpp is the one difference
 
     def test_what_refuses_it_and_when_a_published_one_runs(self):

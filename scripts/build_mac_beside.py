@@ -213,6 +213,19 @@ def compile_it(checkout, log):
     return checkout / PRODUCTS
 
 
+def name_release(path, said):
+    """The program's records take their versions from the engine-pins.json beside it, whatever BENCH_ENGINE_PINS_FILE says
+    (EnginePins.swift). The build's own names mlx-swift-lm alone, which can stay the same when MLX moves: this one names the
+    release, and how to build both programs of the pair again."""
+    runtime = said["runtime"]
+    engine = {SWIFT: lambda its: f"mlx-swift {its[SWIFT]} with mlx-swift-lm {its[LM]}, built",
+              LLAMA: lambda its: f"{archive_of(its[LLAMA])}, in a program built"}[runtime]
+    text = lambda its: f"{engine(its)} by {said['recipe']} at {its['commit']}, program sha256:{its['program_sha256']}"
+    pins = mac_program.read_json(path)
+    pins[runtime] = {"version": said[runtime], "artifact": f"{text(said)}; beside {text(said['pinned'])}"}
+    path.write_text(json.dumps(pins, indent=2) + "\n", encoding="utf-8")
+
+
 def pack(products, dest, said):
     """What the program runs with, in a folder of its own, with a list of every file."""
     dest.mkdir()
@@ -222,6 +235,7 @@ def pack(products, dest, said):
                 shutil.copytree(path, dest / path.name, symlinks=True)
             else:
                 shutil.copy2(path, dest / path.name)
+    name_release(dest / "engine-pins.json", said)
     (dest / mac_build.NAME).write_text(json.dumps(said, indent=1) + "\n", encoding="utf-8")
     files = sorted(p for p in dest.rglob("*") if p.is_file() and not p.is_symlink())
     (dest / mac_build.FILES).write_text("".join(
@@ -276,7 +290,8 @@ def build(version, root=ROOT, work=None):
     place = mac_program.beside_root(root)
     for folder, said in mac_program.own_builds(version, root):
         if (all(said.get("pinned", {}).get(k) == pinned[k] for k in ("commit", "program_sha256"))
-                and not mac_build.differs(said, pinned) and not bench_setup.damaged(folder, mac_build.FILES)):
+                and not mac_build.differs(said, pinned) and not bench_setup.damaged(folder, mac_build.FILES)
+                and mac_program.versions(folder / "engine-pins.json").get(runtime) == version):
             return folder, said
     if runtime == SWIFT:
         moves = moves_for(version, pinned)

@@ -275,6 +275,10 @@ class Build(Repo):
             "BUILD.json", mac_build.FILES, "Package.resolved", "engine-pins.json", "libengine.dylib", "llama.framework", "mlx-swift_Cmlx.bundle", "yardstick"]))
         self.assertEqual(os.readlink(folder / "llama.framework/Versions/Current"), "A")
         self.assertIsNone(bench_setup.damaged(folder, mac_build.FILES))
+        # the program stamps its records from this file: the release, and how to build both programs again
+        text = f"mlx-swift {{}} with mlx-swift-lm {LM}, built by scripts/build_yardstick_mac.sh at {pinned['commit']}, program sha256:{{}}"
+        self.assertEqual(mac_program.read_json(folder / "engine-pins.json")["mlx-swift"], {"version": "0.33.1", "artifact":
+                         f"{text.format('0.33.1', said['program_sha256'])}; beside {text.format('0.33.0', pinned['program_sha256'])}"})
         self.assertEqual(mac_build.resolved(folder / "Package.resolved"), {
             "mlx-swift": {"revision": NEW_SWIFT, "version": "0.33.1"}, "mlx-swift-lm": {"revision": LM},
             "swift-tokenizer": {"revision": "3" * 40, "version": "1.0.0"}})
@@ -413,6 +417,9 @@ class Llama(Repo):
         self.assertEqual({k: said[k] for k in ("commit", "code", "mlx-swift", "mlx-swift-lm", "llama.cpp", "runtime")},
                          {**{k: pinned[k] for k in ("commit", "code", "mlx-swift", "mlx-swift-lm")}, "llama.cpp": "b13642", "runtime": "llama.cpp"})
         self.assertEqual(mac_program.versions(folder / "engine-pins.json"), {"llama.cpp": "b13642", "mlx-swift": LM})
+        text = f"llama-{{}}-xcframework.zip, in a program built by scripts/build_yardstick_mac.sh at {pinned['commit']}, program sha256:{{}}"
+        self.assertEqual(mac_program.read_json(folder / "engine-pins.json")["llama.cpp"]["artifact"],
+                         f"{text.format('b13642', said['program_sha256'])}; beside {text.format('b13368', pinned['program_sha256'])}")
         pins = json.loads((self.root / "ops/beside-pins.json").read_text())
         self.assertNotIn("llama.cpp", pins)   # the phones' releases are held against that key (session_check.py)
         self.assertEqual(pins["llama.cpp-mac"], {"b13642": {

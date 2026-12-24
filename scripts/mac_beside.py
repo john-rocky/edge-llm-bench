@@ -32,7 +32,6 @@ import argparse
 import datetime
 import itertools
 import json
-import os
 from pathlib import Path
 import re
 import statistics
@@ -109,8 +108,9 @@ def facts(program, pins_file, root=ROOT):
     said = dict(re.findall(r"(flavor|harness)=(\S+)", output_of(program, "version")))
     xcode, sdk = mac_build.compiler(folder)
     bundle, built = read_json(folder / "BUNDLE.json", {}), mac_build.read(program)
+    lm = built.get("mlx-swift-lm") or version("mlx-swift")
     return {"litert-lm": version("litert-lm"), "llama.cpp": version("llama.cpp"),
-            "mlx-swift": mlx_swift(folder, version("mlx-swift"), root), "mlx-swift-lm": version("mlx-swift"),
+            "mlx-swift": mlx_swift(folder, lm, root), "mlx-swift-lm": lm,
             "swift_wrapper": (pins.get("litert-lm") or {}).get("swift_wrapper") or version("litert-lm"),
             "xcode": xcode or (bundle.get("xcode") or {}).get("build"),
             "sdk": sdk, "harness": said.get("harness"), "flavor": said.get("flavor"),
@@ -183,6 +183,8 @@ def own_program(runtime, tag, root=ROOT, pinned=None):
     broken = bench_setup.damaged(folder, mac_build.FILES)
     if broken:
         raise Refused("damaged", f"{broken} in {folder} is not as it was built: delete that folder, then run {OWN} {tag}")
+    if mac_program.versions(folder / "engine-pins.json").get(runtime) != tag:  # its records take their version from there
+        raise Refused("other-stamp", f"the records of the program in {folder} would not name {LABEL[runtime]} {tag}: run {OWN} {tag}")
     return folder / "yardstick", None
 
 
@@ -209,27 +211,6 @@ def second_program(runtime, tag, root=ROOT, pinned=None):
         raise Refused("damaged", f"{broken} in {folder} differs from the published archive: delete that folder, then "
                                  f"run {again}")
     return folder / "yardstick", release["tag"]
-
-
-def stamp_file(out, runtime, tag, program, old, new, write=True):
-    """The engine-pins.json the second program stamps its records from. One that was built here gets a copy that says how to
-    build both programs of the pair again. For MLX the program's own file names the mlx-swift-lm commit, which stays the same
-    when only MLX moves: the copy names the MLX release, the slot's tag."""
-    own = program.parent / "engine-pins.json"
-    if new["code"] is None:
-        return own
-    pins = mac_program.read_json(own)
-    engine = {"mlx-swift": lambda f: f"mlx-swift {f['mlx-swift']} with mlx-swift-lm {f['mlx-swift-lm']}, built",
-              "llama.cpp": lambda f: f"llama-{f['llama.cpp']}-xcframework.zip, in a program built"}[runtime]
-    text = lambda f: f"{engine(f)} by {f['recipe']} at {f['bench_commit']}, program sha256:{f['program_sha256']}"
-    pins[runtime] = {"version": tag, "artifact": f"{text(new)}; beside {text(old)}"}
-    path = out / "beside" / f"engine-pins-{slug_of(tag)}.json"
-    if write:
-        path.parent.mkdir(parents=True, exist_ok=True)
-        with atomic_write(path, "w") as stream:
-            json.dump(pins, stream, indent=2)
-            stream.write("\n")
-    return path
 
 
 def look(args, root=ROOT):
@@ -451,11 +432,10 @@ def plan(args, root=ROOT):
     (args.out / "beside").mkdir(exist_ok=True)
     for path in legs(args).values():
         set_aside(path)
-    stamp = stamp_file(args.out, args.runtime, args.tag, program, old, new)
     for text in differences:
         tell(args.out, f"NOTE {args.runtime} beside={args.tag}: {text}")
     print(program)
-    print(stamp)
+    print(program.parent / "engine-pins.json")
     return 0
 
 
