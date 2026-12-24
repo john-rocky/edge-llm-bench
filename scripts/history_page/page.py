@@ -160,7 +160,7 @@ def bandwidth_head(metric, under):
 
 
 def share_of_bandwidth(point, notes):
-    """The line under a reply speed: the share by the function and the two tables of the dashboard's `bw`
+    """The line under a reply speed: the share by the function and the two tables behind the `bw` number
     (bench_common.share_of_rows; devices/memory-bandwidth.json, models/artifact-bytes.json). Where the function
     gives none, nothing stands at the number: the notes keep the reason and say it once below the table."""
     listed = next((c["opts"].get("file", "") for c in LISTED.get(point["sitting"], [])

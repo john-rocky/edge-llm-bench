@@ -46,8 +46,7 @@ class NoWinnerTest(unittest.TestCase):
     def test_a_reason_about_one_pair_names_it(self):
         found = no_winner.beforehand("mac", [LITERT, dict(LLAMA, bytes=12e9), MLX])
         self.assertEqual(no_winner.lines(found, "Never shown."), [
-            "No faster engine will be named for LiteRT-LM and llama.cpp: a model file of 12 GB or more heats the Mac, and the engines do not "
-            "take turns here."])
+            "No faster engine will be named for LiteRT-LM and llama.cpp: a model file of 12 GB or more heats the Mac enough to affect the comparison."])
         on_cpu = {"runtime": "executorch", "backend": "xnnpack", "model_id": "org/m-et", "bytes": 1e9}
         (of, why), = self.whys("mac", [LITERT, LLAMA, on_cpu])
         self.assertEqual((of, why), ("LiteRT-LM and ExecuTorch", "one of them runs on the CPU and the other on the GPU"))
@@ -82,7 +81,7 @@ class NoWinnerTest(unittest.TestCase):
                     self.assertEqual(self.whys("mac", pair, **facts), [])
                     self.assertEqual([of for of, _ in self.whys("mac", [*pair, listed], **facts)], ["the engines' own benchmark"])
                     self.assertEqual(self.whys("mac", [pair[0], dict(pair[1], bytes=12e9)], **facts), [
-                        ("", "a model file of 12 GB or more heats the Mac, and the engines do not take turns here")])
+                        ("", "a model file of 12 GB or more heats the Mac enough to affect the comparison")])
             self.assertEqual(self.whys("mac", [*(dict(LLAMA, name=name) for name in ("new", "old")), MLX], **facts), [])
             self.assertEqual(len(self.whys("mac", **facts)), 1)      # for the list of models
 

@@ -36,7 +36,7 @@ git sparse-checkout set --no-cone '/*' '!/results/raw/'
 | Windows | five lines for PowerShell or cmd: [docs/compare.md](docs/compare.md#on-a-windows-pc) | Windows 10 or 11, an Intel or AMD processor, Git, 64-bit Python 3.11 or newer |
 | Android phone on a USB cable | `./bench setup android`, which prints the next line | a Mac with `adb` |
 
-`setup` downloads the benchmark programs and checks them. `--fetch` downloads the model files to `~/.cache/huggingface`: 1.4 GB on a Mac, 0.8 GB on Linux and Windows. The last line says how many minutes it takes, then measures and prints the report. Close heavy programs before you start it. On Linux, each measurement first waits until the computer is quiet. On Windows, a measurement on a busy PC does not count.
+`setup` downloads the benchmark programs and checks them. `--fetch` downloads the model files to `~/.cache/huggingface`: 1.4 GB on a Mac, 0.8 GB on Linux and Windows. The last line estimates the time, measures and prints the report. Allow about 12 minutes on an M4 Max. Add `--quick` for about four minutes and speeds without a verdict. Close heavy programs before you start it. On Linux, each measurement first waits until the computer is quiet. On Windows, a measurement on a busy PC does not count.
 
 When a line cannot go on, it says what to do. If macOS offers to install its command line developer tools at the first line, accept, then start again: `git` and Python come with them.
 

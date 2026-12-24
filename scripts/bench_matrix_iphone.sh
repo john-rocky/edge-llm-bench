@@ -145,7 +145,14 @@ pull_new(){ # records (*.json) + endurance turn sidecars (*.turns.ndjson, next t
     # device-jsonl-flagged/ it must not be pulled back into the session
     # (observed 2026-09-04: the HOT retry re-pulled the flagged trio).
     [ -e "$OUT/device-jsonl/$base" ] || [ -e "$OUT/device-jsonl-flagged/$base" ] \
-      || { cp "$f" "$OUT/device-jsonl/$base"; n=$((n+1)); }
+      || {
+        cp "$f" "$OUT/device-jsonl/$base"
+        n=$((n+1))
+        # A later start can leave records even when an earlier one left none.
+        if [ -n "${comparison_start:-}" ]; then
+          printf '%s\t%s\n' "$comparison_start" "$base" >> "$OUT/compare-starts.tsv"
+        fi
+      }
   done < <(find "$tmp" \( -name "*.json" -o -name "*.ndjson" \) -newer "$(STAMP)" -print0 2>/dev/null)
   rm -rf "$tmp"
   # what the app does not write of the conditions a comparison needs; session_check.py refuses a record that lacks one
@@ -440,7 +447,8 @@ cmd_run(){
   while read -r rt mid task rest; do
     ci=$(( ci + 1 ))
     read -r -a opts <<<"${rest:-}"
-    local runs cool ctx maxtok
+    local runs cool ctx maxtok comparison_start
+    comparison_start="$(cell_opt start "" ${opts[@]+"${opts[@]}"})"
     runs="$(cell_opt runs "$DEFAULT_RUNS" ${opts[@]+"${opts[@]}"})"
     cool="$(cell_opt cooldown "$BASE_COOLDOWN" ${opts[@]+"${opts[@]}"})"
     ctx="$(cell_opt context-tokens "" ${opts[@]+"${opts[@]}"})"
@@ -533,6 +541,11 @@ cmd_run(){
       refused=0
     fi
     if [[ "$verdict" == HOT* || "$verdict" == SPREAD* || "$verdict" == DEAD* || "$verdict" == COLLAPSE* || "$verdict" == GATE_ERROR* ]]; then
+      # A comparison keeps all starts. Quarantining this file would also remove earlier rounds.
+      if [ -n "$comparison_start" ]; then
+        echo "GATE_FAIL $rt $mid $task verdict='$verdict' (kept in turns)" | tee -a "$OUT/FLAGGED.txt"
+        continue
+      fi
       if [ -n "$GATE_DEADLINE" ] && [ "$(cell_opt anchor "" ${opts[@]+"${opts[@]}"})" != 1 ]; then
         # the re-run, then every cell after it (rest_after) and the pause owed before the next one
         local need after=$(( ${#ALL_CELLS[@]} - ci - 1 ))

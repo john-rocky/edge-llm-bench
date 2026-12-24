@@ -377,14 +377,15 @@ class Screen:
         between = (f"{pause(pauses[0])}" if len(pauses) == 1 else f"{pauses[0]} to {pauses[-1]} seconds") if pauses else ""
         self.say(f"{len(self.rows)} measurements" + (f", with a pause of {between} before each new one so that the Mac "
                                                      "cools down." if between else "."))
+        starts = max(row.start or 1 for row in self.rows)
+        self.say(f"Each file starts {starts} times per task, in turns." if starts > 1 else "Each file starts once per task.")
         self.say(f"Each file runs {runs} times per measurement. The first run is a warm-up and does not count.")
         first = next((NAMES[row.runtime] for row in self.rows if row.first_load), None)
         if first:
             self.say(f"{first} loads its model once before its measurement. macOS compiles a model at its first load, which "
                      "can take minutes. That time does not count.")
         self.say(f"On a quiet Mac with an M4 Max this takes about {minutes(self.usual())}"
-                 + (", without that first load" if first else "") + "; other Macs take longer. If measurements have to be "
-                 f"repeated{' or the first load is slow' if first else ''}, it can take up to {minutes(limit)}.")
+                 + (", without that first load" if first else "") + f". Allow up to {minutes(limit)} on a slower Mac.")
 
     def dry_run(self, limit, note, command, fetch=None, program=True, mac=True):
         """The end of --dry-run: what a measurement would take. (With --verbose, the plan as the programs read it.)
@@ -482,6 +483,8 @@ class Screen:
         elif found := STARTED.match(line):
             self.finish()
             cell, start = found.groups()[:3], int(found[4] or 0) or None
+            if start is None and (number := re.search(r" round=(\d+)", line)) and any(row.cell == cell and row.start for row in self.rows):
+                start = int(number[1])
             self.now = next((row for row in self.rows if (row.cell, row.start) == (cell, start)), None)
             if self.now is None:
                 return
@@ -789,7 +792,7 @@ def short_runs(name, planned, finished, counted=None):
         return f"Only {counted} of the {planned - 1} runs that count for {name} gave a speed."
 
 
-def checked(rows, arms, problems, runs, failed=(), flagged={}, busy=False, more=(), passes="runs"):
+def checked(rows, arms, problems, runs, failed=(), flagged={}, busy=False, more=(), passes="runs", check_runs=True):
     """-> Checks. rows: the plan's measurements. arms: {key: the report's own aggregate}. problems: {key: why it has no speed}. runs:
     {key: runs with a record}. failed: the keys whose program ended with an error. flagged: {key: (the
     kind, the words)} of what the runner's check found in the repeat too. busy: a measurement started on a busy machine (--now), so none of the speeds is a result. more: lines of the caller
@@ -822,11 +825,12 @@ def checked(rows, arms, problems, runs, failed=(), flagged={}, busy=False, more=
         elif row.reference and row.key in flagged and flagged[row.key][0] != "DEGENERATE":     # what it answers says nothing about the Mac
             notes.append(f"This Mac was not steady: for the reference, {flagged[row.key][1]}, in the repeat too.")
         counted = arm["warm_n"] if arm and passes == "runs" else None
-        if short := short_runs(row.subject(), row.runs, runs.get(row.key, 0), counted):
+        if (row.reference or check_runs) and (short := short_runs(row.subject(), row.runs, runs.get(row.key, 0), counted)):
             wrong.append(short)
         elif row.key in failed and runs.get(row.key):
-            notes.append(f"The program of {row.subject()} ended with an error after its runs. All its runs are recorded; "
-                         "the log has the error.")
+            notes.append(f"The program of {row.subject()} ended with an error " +
+                         ("after its runs. All its runs are recorded; the log has the error." if check_runs else
+                          "in one of its starts; the log has the error."))
         if arm:
             if unlike := rough_speeds(arm, passes):
                 rough.append(rough_phrase(row.subject(), unlike))

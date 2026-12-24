@@ -91,22 +91,27 @@ Qwen/Qwen3-0.6B with 4-bit weights, on this Mac: Apple M4 Max, 128 GB, macOS 27.
   llama.cpp b12986: Qwen3-0.6B-Q4_0.gguf from ggml-org/Qwen3-0.6B-GGUF, 429 MB
   MLX (mlx-swift-lm ca661dc68): Qwen/Qwen3-0.6B-MLX-4bit, 317 MB
 
-7 measurements, with a pause of 30 seconds before each new one so that the Mac cools down.
+19 measurements, with a pause of 30 seconds before each new one so that the Mac cools down.
+Each file starts 3 times per task, in turns.
 Each file runs 4 times per measurement. The first run is a warm-up and does not count.
-On a quiet Mac with an M4 Max this takes about 4 minutes; other Macs take longer. If measurements have to be repeated, it can take up to 34 minutes.
+On a quiet Mac with an M4 Max this takes about 12 minutes. Allow up to 89 minutes on a slower Mac.
 Close heavy programs first: other work on the CPU, the GPU or in memory changes the numbers.
 Everything the programs print is in results/raw/<date>-compare-<model>-<set>-<id>-mac/compare.log
 
-1 of 7  Reference: a small model that is the same in every comparison, to show how fast this Mac is right now
+1 of 19  Reference: a small model that is the same in every comparison, to show how fast this Mac is right now
         Writes … tokens per second.
-2 of 7  LiteRT-LM reads a long text and writes an answer
-        Reads … and writes … tokens per second. About 4 minutes left.
-3 of 7  llama.cpp reads a long text and writes an answer
-        Reads … and writes … tokens per second. About 3 minutes left.
-4 of 7  MLX reads a long text and writes an answer
-        The 3 counted runs were 14.8 % apart. Waiting 3 minutes, then measuring this file once more.
-        Reads … and writes … tokens per second. About 2 minutes left.
+2 of 19  LiteRT-LM reads a long text and writes an answer
+        Reads … and writes … tokens per second. About 11 minutes left.
+3 of 19  llama.cpp reads a long text and writes an answer
+        Reads … and writes … tokens per second. About 10 minutes left.
+4 of 19  MLX reads a long text and writes an answer
+        Reads … and writes … tokens per second. About 10 minutes left.
+5 of 19  MLX reads a long text and writes an answer
 ```
+
+After the reference, the files take turns on the long text. With three files the order is A B C, C B A, A B C.
+Then they do the same on their own benchmark. The estimate includes the pauses, 60 seconds for a large file.
+Add `--quick` for one start per file per task, about four minutes here. That gives speeds and ratios without naming a faster engine.
 
 Before the report, it says whether all checks passed. If not, it says which speed is missing, must not be used or is only
 a rough one, and why. The last line says it again.
@@ -114,8 +119,8 @@ On a Mac the report also names, above that last line, the other programs that ra
 there the whole time, and those beside single ones. The command looks once, just before each start, and names what takes 20 % of
 a core or more. A program that starts later is not in it.
 
-With [two files of one runtime](#an-old-and-a-new-file), each file is measured like a runtime of its own, in the order in which
-you name them. The last line says for both tasks which file is faster.
+With [two files of one runtime](#an-old-and-a-new-file), each file is measured like a runtime of its own, with the second round in reverse order.
+When the numbers decide it, the last line says which file is faster.
 
 Under each table stands which engine is faster, or why none is called so. Two of these reasons come from the Mac or from a clock:
 
@@ -126,7 +131,7 @@ Under each table stands which engine is faster, or why none is called so. Two of
 
 An engine that had other programs beside it is called the faster one only when it leads by more than 10 %. It is called the slower
 one only on a Mac's GPU or Neural Engine, when the other one leads by more than 10 %, or by more than 16 % where the programs took two
-to four cores. Where they took more than four, and on every CPU, it is not called the slower one. A run that was made in Low Power
+to four cores. Where they took more than four cores, the start does not count. A run that was made in Low Power
 Mode has no speed at all.
 
 The report cannot show whether an engine kept the prompt of an earlier run and did not read it again. Each run starts with an empty
@@ -421,7 +426,17 @@ An Android phone needs:
   file that phone has run. Larger files are left out.
 
 An iPhone needs BenchmarkApp installed ([setup.md](setup.md), the iPhone part), and its `udid` and `coredevice` ids in
-`device_ids.json`. It needs no size table.
+`device_ids.json`. It needs no size table. With the phone connected, run these commands on the Mac.
+
+```bash
+./bench compare Qwen/Qwen3-0.6B --set w4 --device iphone18pro --dry-run
+./bench compare Qwen/Qwen3-0.6B --set w4 --device iphone18pro
+```
+
+The iPhone starts each file three times per task, reversing the order in the second round as on the Mac.
+With `--quick` it starts each file once per task and gives speeds without naming a faster engine.
+
+For an Android phone with a size table, use these commands.
 
 ```bash
 printf 's26\t4000000000\n' > ~/phone-sizes.tsv
@@ -469,18 +484,18 @@ runtimes, so run the command to get yours.
 Qwen/Qwen3-0.6B w4 | mac Mac16,9 | long-context-1024-gen256 | ctx=2048 | prompt=noref-2026-10-19 | 2026-12-22-compare-qwen3-0.6b-w4-d930b4c9-mac
 | Runtime | Warm prefill tok/s | Warm decode tok/s | Warm n | Decode spread % | Text check | File | Bits |
 |---|---:|---:|---:|---:|---|---|---|
-| litert-lm | … | … | 3 | … | 0 fail / 4 checked | litert-community/Qwen3-0.6B/Qwen3-0.6B_dynamic_wi4b32_afp32.litertlm | body 4, head 4, embedding 4; 4.5 bits/weight |
-| llama.cpp | … | … | 3 | … | 0 fail / 4 checked | ggml-org/Qwen3-0.6B-GGUF/Qwen3-0.6B-Q4_0.gguf | body 4, head 4, embedding 4; 4.5 bits/weight |
-| mlx-swift | … | … | 3 | … | 0 fail / 4 checked | Qwen/Qwen3-0.6B-MLX-4bit | body 4, head 4, embedding 4; 4.25 bits/weight |
+| litert-lm | … | … | 3 | … | 0 fail / 12 checked | litert-community/Qwen3-0.6B/Qwen3-0.6B_dynamic_wi4b32_afp32.litertlm | body 4, head 4, embedding 4; 4.5 bits/weight |
+| llama.cpp | … | … | 3 | … | 0 fail / 12 checked | ggml-org/Qwen3-0.6B-GGUF/Qwen3-0.6B-Q4_0.gguf | body 4, head 4, embedding 4; 4.5 bits/weight |
+| mlx-swift | … | … | 3 | … | 0 fail / 12 checked | Qwen/Qwen3-0.6B-MLX-4bit | body 4, head 4, embedding 4; 4.25 bits/weight |
 LiteRT-LM / llama.cpp (litert-community/Qwen3-0.6B/Qwen3-0.6B_dynamic_wi4b32_afp32.litertlm / ggml-org/Qwen3-0.6B-GGUF/Qwen3-0.6B-Q4_0.gguf): prefill …x, decode …x
 LiteRT-LM / mlx-swift (litert-community/Qwen3-0.6B/Qwen3-0.6B_dynamic_wi4b32_afp32.litertlm / Qwen/Qwen3-0.6B-MLX-4bit): prefill …x, decode …x
 ```
 
 | Column | Meaning |
 |---|---|
-| Prefill tok/s | Prompt tokens read per second, the median of the counted runs |
-| Decode tok/s | Answer tokens written per second, the median of the counted runs |
-| Warm n, n | How many runs were counted. On Windows: how many starts |
+| Prefill tok/s | Prompt tokens read per second, the median of the starts |
+| Decode tok/s | Answer tokens written per second, the median of the starts |
+| Warm n, n | How many starts counted on a Mac, an iPhone or Windows. Older Mac and iPhone reports count runs |
 | Decode spread %, Prefill spread % (Windows) | The fastest counted run minus the slowest, as a share of the median. On Windows: the fastest start minus the slowest. A wide spread means that they disagree: measure again |
 | Text check | The text check looks for empty or broken replies, repetition and missing topic words. `unchecked`, or `no text` on Windows, stands on the benchmark task, which has no question to answer. An answer that repeats itself or is off the question does not fail: the reason stands beside the speed, and no order is read from that speed unless every runtime has the same reason |
 | Bits | The bits read from the file: body, output head, token embedding |
@@ -488,7 +503,13 @@ LiteRT-LM / mlx-swift (litert-community/Qwen3-0.6B/Qwen3-0.6B_dynamic_wi4b32_afp
 | Regime (phone) | `warm`: the engine had already run once in that process. `cold`: each run is a new process |
 | CPU-capped runs (phone) | Runs during which the phone lowered its CPU clock |
 
-The lines under a table are ratios: 1.20x means LiteRT-LM was 1.2 times as fast as the other runtime. A Windows report has
+On a Mac and an iPhone, each start runs the task four times. The first run warms up the engine.
+The median of runs 2 to 4 gives one speed per start. The table shows the median of those speeds.
+The report checks the actual start times before it names a faster engine. A missing or busy start leaves the
+comparison without an order. The report identifies the start and exits with code 2. Run the comparison again
+when the device is quiet. A `--quick` run or an older folder with one start per file says `too few starts`.
+
+The lines under a table are ratios. 1.20x means LiteRT-LM was 1.2 times as fast as the other runtime. A Windows report has
 sentences in their place. A line that starts with `Failed:` is a run that ended without a record, so its file was measured
 with fewer runs. A Mac report ends with the engine versions that ran. When this checkout expects other versions, that line
 names them too. A row of ExecuTorch or Core AI has a line of its own there: the version, whether it ran on the GPU or the
@@ -525,14 +546,13 @@ run of the benchmark task, and the others do not. So against LiteRT-LM a faster 
 one of its files was timed both ways, and only where the lead is larger than 1.5 times the largest difference that this made
 ([the rule](../methodology/fairness-rules.md#1611-how-our-tables-read-these-rules)); the words then say
 "taken in unlike states". Everywhere else the task names none against it. On a Mac no runtime is
-called faster for a model file of 12 GB or more either: it heats the Mac, and the runtimes do not take turns. LiteRT-LM is
+called faster for a model file of 12 GB or more either: it can heat the Mac enough to affect the comparison. LiteRT-LM is
 set against each of the others, so a set without a file for it has speeds and no ratio.
 
 Each file runs two tasks. `long-context-1024-gen256` reads a text that is 1,100 to 1,650 tokens long, depending on the
 model. It writes up to 256 tokens, and the answer is checked. `native-benchmark-1024x256` is the engine's own benchmark
 at exactly those counts. An Android phone runs the first task, and the second too for a model whose entry in the model
-list has `native_rows`; ExecuTorch and Core AI run only the first. On a Mac, each file runs four times per task, and the
-first, cold run is not counted. On a phone every start of LiteRT-LM or llama.cpp answers the text twice, with a rest between,
+list has `native_rows`; ExecuTorch and Core AI run only the first. On Android every start of LiteRT-LM or llama.cpp answers the text twice, with a rest between,
 and the second answer counts. On a Windows PC, it starts three times per task and runs four times in each start. Again
 the first run is not counted.
 

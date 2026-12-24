@@ -32,6 +32,15 @@ def in_turns(engines, number):
 
 
 # ---------------------------------------------------------------- the number of a start
+def turn_rows(rows, rounds):
+    """Keep the starts of a task together. The Mac uses the start number in its capture file name."""
+    tasks = defaultdict(list)
+    for row in rows:
+        tasks[row.split()[3]].append(row)
+    return [f"{row} start={number}" for group in tasks.values() for number in range(1, rounds + 1)
+            for row in in_turns(group, number)]
+
+
 def counted(rows):
     """The rows whose numbers count: arm_row's own choice, without a run that ended badly or a reply that failed."""
     return [row for row in rows if str(row.get("first_ever")) != "True" and not render_leaderboard.run_ended_flags(row)

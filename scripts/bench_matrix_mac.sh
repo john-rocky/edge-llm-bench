@@ -962,6 +962,14 @@ run_cell(){
   [ "$ynnpack" = "1" ] && slug="${slug}_ynnpack"
   [ -n "$drafter" ] && slug="${slug}_drafter-${drafter}"
   [ -n "$ctx" ] && slug="${slug}_ctx${ctx}"
+  local start
+  start="$(cell_opt start "" ${opts[@]+"${opts[@]}"})"
+  if [ -n "$start" ]; then
+    slug="${slug}_start${start}"
+    round="$start"
+    # The cache belongs to the file, across its starts.
+    line="${line% start=*}"
+  fi
   # a beside= line is another release of the same cell: its own capture file
   [ -n "$beside" ] && slug="${slug}_beside$(echo "$beside" | tr '.' '_')"
   case "$rt:$beside" in *:) ;; litert-lm:*|llama.cpp:*|mlx-swift:*) pair=1 ;; esac
@@ -1264,9 +1272,11 @@ run_cell(){
 }
 
 captured(){
+  local count=$round
+  [ -z "${start:-}" ] || count=1
   # Resume-safe: a JSONL that already holds >= runs records (x rounds so far) is a finished cell for this round.
   [ "${FORCE:-0}" != "1" ] && [ -f "$OUT/${slug}.jsonl" ] \
-    && [ "$(grep -c '"task"' "$OUT/${slug}.jsonl" 2>/dev/null || echo 0)" -ge $((runs * round)) ]
+    && [ "$(grep -c '"task"' "$OUT/${slug}.jsonl" 2>/dev/null || echo 0)" -ge $((runs * count)) ]
 }
 
 # A re-run repeats a reply that repeats itself: the capture is flagged and kept, never retried. Asked last, of the capture that
@@ -1317,7 +1327,7 @@ launch_row(){ # <round> <index of the row> <index of the row that is launched ne
   run_cell "$round" "${cell_lines[$idx]}"
   [ -n "$CACHE_LINE" ] || return 0
   for next in "$@"; do
-    case "${cell_lines[$next]}" in
+    case "${cell_lines[$next]% start=*}" in
       "$CACHE_LINE") return 0 ;;
       "litert-lm "*) break ;;
     esac

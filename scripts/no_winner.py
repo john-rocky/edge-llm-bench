@@ -48,8 +48,9 @@ def experts_apart(one, other):
 
 
 # On a Mac: (the part it is about, why, does it hold for LiteRT-LM's file and another one)
+HEAVY_MAC = "a model file of 12 GB or more heats the Mac enough to affect the comparison"
 MAC = (
-    ("", "a model file of 12 GB or more heats the Mac, and the engines do not take turns here", lambda one, other: heavy(one) or heavy(other)),
+    ("", HEAVY_MAC, lambda one, other: heavy(one) or heavy(other)),
     ("", "one of them runs on the CPU and the other on the GPU", lambda one, other: on_cpu(one) != on_cpu(other)),
     ("writing the answer", "the model is a mixture of experts with weights of more than one width, and how many bits a step reads is not known",
      experts_apart),

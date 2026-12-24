@@ -471,7 +471,10 @@ def parse_line(line):
                 raise ValueError("backend= needs a value")
             opts[k] = v
             continue
-        if k in INT_KEYS:
+        if k == "start" and plat in ("mac", "ios"):
+            if not v.isdigit() or int(v) < 1:
+                raise ValueError(f"start={v!r} must be a positive number")
+        elif k in INT_KEYS:
             if not v.isdigit():
                 raise ValueError(f"{k}={v!r} is not an integer")
         elif k == "ynnpack" and plat == "android":
@@ -1013,7 +1016,7 @@ def validate_file(path, catalog=None, require_anchor=False, schedule_path=DEFAUL
                               "(BenchmarkRunner.Configuration carries no budget "
                               "override) — encode the budget in the task id "
                               "(e.g. long-context-1024-gen256)")
-            key = cell_key(plat, rt, mid, task, opts)
+            key = cell_key(plat, rt, mid, task, opts), int(opts.get("start", 1))
             if key in seen:
                 errors.append(f"{where}: duplicate cell (first at line {seen[key]})")
             else:

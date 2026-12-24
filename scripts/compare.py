@@ -5,7 +5,7 @@ This text is for people who change the program; DESCRIPTION is what --help print
 
 docs/compare.md is the user's page. The Mac (--device m4max) runs the selected files in the foreground, or through its
 timing queue when the machine has one (--now starts at once all the same). A phone (--device s26, pixel8a,
-pixel11pro, iphone18pro) runs the model list's own rows for that device, byte for byte, as one ordinary
+pixel11pro, iphone18pro) runs the model list's rows for that device, as one ordinary
 dashboard-job sitting (scripts/dashboard_job.py --cells: preflight, hold, session anchor, admission), after the
 Android phone's size line is checked. A comparison's campaign folders hold compare.json, so the public summary
 leaves them out; --report prints one folder's numbers. A Linux x86-64 host (--device linux-cpu) runs the
@@ -42,6 +42,7 @@ import uuid
 from urllib.parse import quote
 
 import answer_check
+import bench_common
 from bench_common import another_chip, atomic_write, build_words, logical_model, typed
 import bench_setup
 import build_summary
@@ -531,7 +532,7 @@ def tracked_cells(model, selected):
     return tracked
 
 
-def make_cells(model, selected, campaign):
+def make_cells(model, selected, campaign, rounds=compare_starts.STARTS):
     # A LiteRT-LM file keeps the length it was exported for, so of two such files the other one, and the other engines, get the same.
     context = one_length(selected) or CONTEXT
     if context < CONTEXT:
@@ -585,7 +586,7 @@ def make_cells(model, selected, campaign):
             if "local" in file and not extra:
                 options.append("local=1")
             rows.append(" ".join(["mac", file["runtime"], file["model_id"], task, *options]))
-    cells = "\n".join([model_list.MAC_ANCHOR, *rows]) + "\n"
+    cells = "\n".join([model_list.MAC_ANCHOR, *compare_starts.turn_rows(rows, rounds)]) + "\n"
     return cells, catalog
 
 
@@ -615,7 +616,7 @@ def run_command(campaign, plan, raw, summary, files=()):
             f"BENCH_RAW_ROOT={raw}", f"BENCH_EXTRA_CATALOG={plan / 'catalog.json'}",
             f"BENCH_MODELS_DIR={plan / 'models'}", f"HF_HUB_CACHE={cache}",
             f"HF_HOME={hf_home}", f"BENCH_MODEL_HOME={home}",
-            "HF_HUB_OFFLINE=1", "ROUNDS=1", *compare_extra.runner_env(plan / "models", files),
+            "HF_HUB_OFFLINE=1", "ROUNDS=1", "GATE_RETRY=0", *compare_extra.runner_env(plan / "models", files),
             sys.executable, str(ROOT / "scripts" / "run_mac_matrix.py"), str(plan / "compare.cells"),
             "--campaign", campaign, "--summary-dir", str(summary), "--cleanup-staged"]
 
@@ -794,14 +795,106 @@ def show_report(directory, screen):
     arms = report.arms
     platform = {build_summary.as_csv_row(r)["platform"] for r, _ in records}   # a Mac's compare.json names none
     # of the runtimes on one part of the machine; the screen names one that ran on another (compare_screen.comparable)
-    alike = not any(render_leaderboard.not_ranked(*platform, a[2], (a[0], arms[a]), (b[0], arms[b]), metric)
+    alike = all(report.starts.whole(task) for task in TASKS) and not any(render_leaderboard.not_ranked(*platform, a[2], (a[0], arms[a]), (b[0], arms[b]), metric)
                     for a, b in itertools.combinations(arms, 2)
                     if a[2] == b[2] and len({render_leaderboard.place(*platform, key[0]) for key in (a, b)}) == 1
                     for metric in ("prefill_tps", "decode_tps"))
     return screen.report(compare_screen.verdict(screen.rows, report.checks, screen.repeats, alike), lambda: report_campaign(directory, report))
 
 
-MacReport = namedtuple("MacReport", "checks records arms told flagged reasons")
+class AppleStarts:
+    """The starts that count, in the order the device recorded them. A plan alone proves no order."""
+
+    def __init__(self, manifest, cells, numbers=None, failures=()):
+        self.legacy = "starts" not in manifest
+        self.rounds = manifest.get("starts", 1)
+        self.failed = bool(failures)
+        self.missing, self.sides, self.rows = [], {}, {}
+        files = {run_mac_matrix.identity_of(f): f for f in manifest["files"] if "model_id" in f}
+        times = set()
+        for cell in requested_cells(manifest):
+            runtime, mid, task = cell
+            file = files.get((runtime, mid), {})
+            name = compare_screen.subject(runtime, task, file)
+            starts, kept = {}, []
+            for n, (when, passes) in enumerate(bench_common._places(cells.get(cell, [])), 1):
+                runs = dict(passes)
+                first = passes[0][1]
+                # The Mac puts the number in the file name. The phone lists the files of each pull.
+                source = Path(first["source"]).name
+                match = re.search(r"_start(\d+)(?:_|[.])", source) if first["platform"] == "mac" else None
+                number = int(match[1]) if match else (numbers or {}).get(source, n)
+                if number in starts or not 1 <= number <= self.rounds:
+                    self.missing.append(f"{name}, unexpected start {number}.")
+                    continue
+                times.add(when)
+                busy = any(float(row.get("beside_cores") or 0) > render_leaderboard.BESIDE_MOST for _, row in passes)
+                if busy and first["platform"] == "mac":
+                    self.missing.append(f"{name}, start {number} did not count because the Mac was busy.")
+                    starts[number] = None
+                    continue
+                if (list(runs) != list(range(1, compare_starts.RUNS + 1)) or
+                        any(row["cold_run"] != "False" or render_leaderboard.is_backend_off(row)
+                            or (row["cpu_capped"] == "true" and not render_leaderboard.shallow_cap(row))
+                            for _, row in passes[1:])):
+                    continue
+                if start := compare_starts.start_row(runs):
+                    starts[number] = dict(start, timestamp=when)
+                    kept.extend(runs.values())
+            for number in range(1, self.rounds + 1):
+                if number not in starts:
+                    self.missing.append(f"{name}, start {number} is missing or incomplete.")
+            good = [row for row in starts.values() if row]
+            self.rows[cell] = kept
+            known = all(row["platform"] != "mac" or row.get("beside_cores") not in (None, "") for row in kept)
+            self.sides[cell] = compare_starts.Side(runtime, good, "", file, known, [], file.get("name", ""))
+        places = {when: i for i, when in enumerate(sorted(times))}
+        for side in self.sides.values():
+            side.places.extend(places[r["timestamp"]] for r in side.runs)
+
+    def arm(self, cell, rows):
+        """Keep all the passes of complete starts. arm_row takes their medians and checks the clocks of the original runs."""
+        if self.legacy:  # older folders can still show partial numbers
+            return warm_arm(rows)
+        sources = {(r["source"], r["source_record"]) for r in self.rows[cell]}
+        kept = [r for r in rows if (r["source"], r["source_record"]) in sources]
+        arm = warm_arm(kept or rows)
+        if not kept:
+            arm.update(warm=None, prefill=None, warm_n=0)
+        else:
+            arm["warm_n"] = len(arm["launches"])
+            # The common clock can move a reply by one token. A tie between starts
+            # on the engines' own clocks must not become a lead by that token.
+            if span := arm["ranges"]["decode_tps"]:
+                speeds = compare_starts.speeds(self.sides[cell], False)
+                arm["ranges"]["decode_tps"] = [min(span[0], *speeds), max(span[1], *speeds), span[2]]
+        return arm
+
+    def problem(self, one, other):
+        a, b = self.sides[one], self.sides[other]
+        if self.rounds == 1:
+            return "too few starts"
+        if self.missing or self.failed:
+            return "a start did not count"
+        if no_winner.heavy(a.file) or no_winner.heavy(b.file):
+            return no_winner.HEAVY_MAC
+        if any(not row["timestamp"] or not row["gen_tokens"] or not row["prompt_tokens"] for side in (a, b) for row in side.runs):
+            return "a start lacks its time or token counts"
+        count = sum(cell[2] == one[2] for cell in self.sides)
+        return compare_starts.no_order(a, b, computer="Mac", sides=count)
+
+    def whole(self, task):
+        cells = [cell for cell in self.sides if cell[2] == task]
+        return all(not self.problem(a, b) for a, b in itertools.combinations(cells, 2))
+
+    def explain(self):
+        if self.rounds == 1:
+            print(compare_starts.ONE_START)
+        else:
+            print(compare_starts.NUMBER, "The speeds are the medians of the starts.")
+
+
+MacReport = namedtuple("MacReport", "checks records arms told flagged reasons starts")
 
 
 def mac_checks(directory, manifest, records):
@@ -819,18 +912,23 @@ def mac_checks(directory, manifest, records):
     told, found = reply_words(records), defaultdict(list)
     for row, _ in records:
         found[row["runtime"], row["model_id"], row["task"]].append(build_summary.as_csv_row(row))
-    arms = {key: with_check(with_replies(warm_arm(ran), key, told), key, flagged) for key, ran in found.items()}
+    failures = dashboard_job.campaign_notes(str(directory)).get("failures", [])
+    starts = AppleStarts(manifest, found, failures=failures)
+    arms = {key: with_check(with_replies(starts.arm(key, ran), key, told), key, flagged) for key, ran in found.items()}
     arms = {key: arm for task in {key[2] for key in arms} for key, (_, arm) in render_leaderboard.settled(
         records[0][0]["platform"], task, {key: (key[0], arm) for key, arm in arms.items() if key[2] == task}).items()}
-    ended = {tuple(line.split()[1:4]) for line in dashboard_job.campaign_notes(str(directory)).get("failures", [])}
+    ended = {tuple(line.split()[1:4]) for line in failures}
     checks = compare_screen.checked(
         rows, arms, problems, {row.key: speed[0] for row in rows if (speed := read_speed(directory, row))},
-        {row.key for row in rows if row.cell in ended}, flagged)
+        {row.key for row in rows if row.cell in ended}, flagged,
+        check_runs=starts.legacy)
     local, reasons = doubts(records, arms)
     said = [compare_screen.doubt_lines(key, words, names.get(key[:2])) for key, words in local.items() if key not in problems]
-    checks = checks._replace(wrong=[*checks.wrong, *(line for false, _ in said for line in false)],
+    checks = checks._replace(wrong=[*checks.wrong, *(line for false, _ in said for line in false), *starts.missing],
                              notes=[*checks.notes, *(line for _, moved in said for line in moved)])
-    return MacReport(checks, records, arms, told, flagged, reasons)
+    if failures and not starts.legacy and not starts.missing:
+        checks = checks._replace(wrong=[*checks.wrong, *[f"Failed start: {line.removeprefix('FAIL ')}." for line in failures]])
+    return MacReport(checks, records, arms, told, flagged, reasons, starts)
 
 
 def flagged_cells(directory, manifest):
@@ -855,11 +953,15 @@ def read_speed(directory, row):
     rows = {}
     for source, record, key in run_mac_matrix.campaign_records(directory):
         how = record.get("conditions") or {}
-        if ((record.get("runtime"), (record.get("model") or {}).get("id"), record.get("task")) == row.key
-                and (row.start is None or (how.get("start"), how.get("repeated")) == (row.start, row.again))):
-            found = read_row(source, record, key, {}, directory)
-            if found is not None:
-                rows[how.get("run") if row.start else len(rows)] = build_summary.as_csv_row(found)
+        if (record.get("runtime"), (record.get("model") or {}).get("id"), record.get("task")) != row.key:
+            continue
+        if row.start is not None and "start" not in how:
+            if not re.search(rf"_start{row.start}(?:_|[.])", Path(source).name):
+                continue
+        elif row.start is not None and (how.get("start"), how.get("repeated")) != (row.start, row.again):
+            continue
+        if found := read_row(source, record, key, {}, directory):
+            rows[how["run"] if row.start and "start" in how else len(rows) + 1] = build_summary.as_csv_row(found)
     if not rows:
         return None
     if row.start:
@@ -1533,7 +1635,7 @@ def make_model_home(home, models, cache):
         (home / "Library/Logs").symlink_to(logs.resolve(), target_is_directory=True)
 
 
-def write_plan(plan, raw, campaign, cells, catalog, model, selected, target_set, private, dropped=()):
+def write_plan(plan, raw, campaign, cells, catalog, model, selected, target_set, private, dropped=(), rounds=compare_starts.STARTS):
     root = run_mac_matrix.comparison_root(campaign)
     root.mkdir(mode=0o700, parents=True, exist_ok=False)
     if private:
@@ -1557,7 +1659,7 @@ def write_plan(plan, raw, campaign, cells, catalog, model, selected, target_set,
         campaign_dir = raw / campaign
         campaign_dir.mkdir(mode=0o700, parents=True, exist_ok=False)
         manifest = {"base": model["base"], "set": target_set, "thinking": model.get("thinking"), "files": selected,
-                    "catalog_sha256": answer_check.sha256(plan / "catalog.json"), "anchor": anchor, "dropped": dropped}
+                    "catalog_sha256": answer_check.sha256(plan / "catalog.json"), "anchor": anchor, "dropped": dropped, "starts": rounds}
         manifest["requested_cells"] = run_mac_matrix.validate_capture_manifest(manifest, [plan / "compare.cells"])
         (campaign_dir / "compare.json").write_text(json.dumps(manifest, indent=2) + "\n")
     except BaseException:
@@ -1761,15 +1863,22 @@ def plan_phone(args, data, model, screen):
     runtimes = {row.split()[1] for row, _ in kept}
     if len(runtimes) < 2:
         raise ValueError(f"{args.device}: {len(runtimes)} runtime left on this phone; at least two are needed for a comparison")
-    for line in no_winner.lines(no_winner.beforehand(platform, [file for _, file in kept])):
+    rounds = 1 if args.quick else compare_starts.STARTS
+    if platform == "ios":
+        screen.say(f"Each file starts {rounds} times per task, in turns. Each start has four runs." if rounds > 1
+                   else "Each file starts once per task, with four runs.")
+    for line in no_winner.lines(no_winner.beforehand(platform, [file for _, file in kept], starts=rounds)):
         screen.say(line)
     slug = re.sub(r"[^a-z0-9.]+", "-", model["id"].lower()).strip("-.")
     suffix = f"compare-{slug}-{args.set}-{uuid.uuid4().hex[:8]}"
     plan = run_mac_matrix.comparison_root(f"{datetime.date.today()}-{suffix}-{args.device}")
     head = [f"# compare.py: {model['name']} ({model['base']}) {args.set} on {args.device}, one dashboard-job sitting.",
-            "# The session anchor row and the model list's rows for this device, each byte for byte.",
+            "# The session anchor row and the model list's rows for this device.",
             *(f"# {note}" for note in notes)]
-    cells = "\n".join([*head, "", anchor, *(row for row, _ in kept)]) + "\n"
+    payload = [row for row, _ in kept]
+    if platform == "ios":
+        payload = compare_starts.turn_rows(payload, rounds)
+    cells = "\n".join([*head, "", anchor, *payload]) + "\n"
     command = phone_command(args.device, plan, suffix, catalog)
     print(f"Thinking: {model.get('thinking') if model.get('thinking') is not None else 'model default'}")
     print(f"Cells ({plan / 'compare.cells'}):\n{cells}", end="")
@@ -1787,7 +1896,8 @@ def plan_phone(args, data, model, screen):
                  for cell in render_dashboard.load_cells(plan / "compare.cells") if not cell["anchor"]]
     manifest = {"base": model["base"], "set": args.set, "thinking": model.get("thinking"), "device": args.device,
                 "platform": platform, "suffix": suffix, "catalog": catalog, "anchor": anchor,
-                "rows": [row for row, _ in kept], "requested_cells": requested,
+                "rows": payload, "requested_cells": list(dict.fromkeys(map(tuple, requested))),
+                **({"starts": rounds} if platform == "ios" else {}),
                 "not_run": notes, "files": [{key: f[key] for key in ("runtime", "repo", "file", "revision", "sha256",
                                                                        "bytes")} for f in files.values()]}
     (plan / "compare.json").write_text(json.dumps(manifest, indent=2) + "\n")
@@ -1801,8 +1911,6 @@ def plan_phone(args, data, model, screen):
 
 def prepare(args):
     """Plan the comparison, then fetch, queue or run it -> the exit code (None: 0)."""
-    if args.quick and args.device not in ("linux-cpu", "windows"):
-        raise ValueError(f"--quick is for a Linux computer or a Windows PC, and this comparison runs on {args.device}")
     if args.minutes and args.device != "windows":
         raise ValueError(f"--minutes is for a Windows PC, and this comparison runs on {args.device}")
     if args.threads is not None and args.device != "windows":
@@ -1819,6 +1927,8 @@ def prepare(args):
         raise ValueError(f'unknown --device "{args.device}": leave it out for this computer, or use one of linux-cpu, '
                          f"{', '.join(devices)}")
     data, model, known = resolve_model(args.model, args.file)
+    if args.quick and device["platform"] == "android":
+        raise ValueError("--quick is not available on Android")
     if device["platform"] in PHONE_PLATFORMS:
         return prepare_phone(args, data, model)
     queue = None if args.now else queue_tool()
@@ -1849,9 +1959,10 @@ def prepare(args):
 
 def prepare_mac(args, data, device, model, known, files, not_extra, queue, label, campaign, screen):
     plan, raw, summary = locations(campaign, args.private)
-    cells, catalog = make_cells(model, files, campaign)
+    rounds = 1 if args.quick else compare_starts.STARTS
+    cells, catalog = make_cells(model, files, campaign, rounds)
     absent = left_out(model, args.set, files) + not_extra
-    nobody = functools.partial(no_winner_lines, args, model, known, "mac", model_files.RUNTIMES, program=mac_benchmark())
+    nobody = functools.partial(no_winner_lines, args, model, known, "mac", model_files.RUNTIMES, program=mac_benchmark(), starts=rounds)
     if args.fetch:
         versions = engine_versions(files)
         screen.plan(model, args.set, files, absent, versions, no_winner=nobody(files), forms=slower_forms(files, versions, "mac"))
@@ -1863,7 +1974,7 @@ def prepare_mac(args, data, device, model, known, files, not_extra, queue, label
         files = [file for file in files if file["runtime"] not in dict(reasons)]
         if len(files) < 2:
             raise ValueError(f"{args.set}: at least two supported runtime files are needed for a comparison")
-        cells, catalog = make_cells(model, files, campaign)
+        cells, catalog = make_cells(model, files, campaign, rounds)
         absent = [*absent, *reasons]
     if not args.fetch:
         versions = engine_versions(files)
@@ -1912,7 +2023,7 @@ def prepare_mac(args, data, device, model, known, files, not_extra, queue, label
         require_disk(files)
     with contextlib.nullcontext() if queue else ended_by_signals():
         screen.say(f"Checking {compare_screen.file_count(files)}.")
-        write_plan(plan, raw, campaign, cells, catalog, model, files, args.set, args.private, dropped)
+        write_plan(plan, raw, campaign, cells, catalog, model, files, args.set, args.private, dropped, rounds)
         queue_id, compiled = None, []
         try:
             if not queue:
@@ -2520,8 +2631,7 @@ PASSES = {"cold": "starts", "warm": "runs"}      # what a phone's number is the 
 
 
 def planned_runs(manifest):
-    """{cell: how often a phone was to run it}. Each run is a start on an Android phone; an iPhone makes them all in one start. The plan names
-    one number of starts for every cell, or its rows do: without `runs=` the Android runner makes 3 (run_campaign.py)."""
+    """Planned starts per cell, or runs for older iPhone plans. Android defaults to three starts."""
     cells, rows = requested_cells(manifest), {}
     if manifest.get("starts"):
         return dict.fromkeys(cells, manifest["starts"])
@@ -2600,8 +2710,18 @@ def report_phone(directory, manifest):
     requested = requested_cells(manifest)
     refused = refused_cells(requested, rows)
     told = reply_words(rows)
-    aggregate = render_leaderboard.cell_row if manifest["platform"] == "android" else render_leaderboard.arm_row
-    arms = {cell: with_replies(dict(aggregate(cells[cell]), own_run=True), cell, told) for cell in requested if cells[cell]}
+    starts = None
+    failures = dashboard_job.campaign_notes(str(directory)).get("failures", [])
+    if manifest["platform"] == "ios":
+        ledger = directory / "compare-starts.tsv"
+        numbers = {}
+        if ledger.is_file():
+            for line in ledger.read_text().splitlines():
+                index, source = line.split("\t", 1)
+                numbers[source] = int(index)
+        starts = AppleStarts(manifest, cells, numbers, failures)
+    arms = {cell: with_replies(starts.arm(cell, cells[cell]) if starts else dict(render_leaderboard.cell_row(cells[cell]), own_run=True),
+                               cell, told) for cell in requested if cells[cell]}
     local, doubted = doubts(rows, arms)
     regimes = {cell: render_leaderboard.headline_regime(manifest["platform"], cell[2], arm) for cell, arm in arms.items()}
     missing = unmeasured_cells(manifest, rows, {cell for cell, regime in regimes.items() if regime == "cold"})
@@ -2612,7 +2732,7 @@ def report_phone(directory, manifest):
         print("| Runtime | Model | Regime | Prefill tok/s | Decode tok/s | n | Decode spread % | Text check | "
               "CPU-capped runs |")
         print("|---|---|---|---:|---:|---:|---:|---|---|")
-        results, shown_rows = [], []
+        results, shown_rows, keys = [], [], {}
         for cell in (cell for cell in requested if cell[2] == task):
             runtime, mid, _ = cell
             if cell not in arms:
@@ -2637,6 +2757,7 @@ def report_phone(directory, manifest):
             if cell in missing and arm.get("ceiling_fell"):
                 print(f"{runtime}: {arm['ceiling_fell']}, no order")
             if cell not in missing:
+                keys[runtime] = cell
                 results.append((runtime, regime, prefill, decode, (runtime, arm), doubted.get(cell, [])))
                 rough += [compare_screen.rough_phrase(compare_screen.subject(runtime, task), unlike)] if unlike else []
         print_table_notes(shown_rows)
@@ -2656,15 +2777,21 @@ def report_phone(directory, manifest):
                     both = one, another, PASSES[regime], regime
                     print(f"{runtime} / {other}: prefill {ratio(prefill, p, 'prefill_tps', *both)}, decode {ratio(decode, d, 'decode_tps', *both)}"
                           + render_leaderboard.pair_mark(manifest["platform"], task, one, another))
-                    print_orders(manifest["platform"], task, one, another, PASSES[regime], regime, why_one + why_other)
-        first += print_whole_table(manifest["platform"], task, [(runtime, regime, prefill, decode, one[1], why)
-                                                                for runtime, regime, prefill, decode, one, why in results])
+                    why = starts and starts.problem(keys[runtime], keys[other])
+                    print_orders(manifest["platform"], task, one, another, PASSES[regime], regime, why_one + why_other or ([why] if why else []))
+        if not starts or starts.whole(task):
+            first += print_whole_table(manifest["platform"], task, [(runtime, regime, prefill, decode, one[1], why)
+                                                                    for runtime, regime, prefill, decode, one, why in results])
     for cell in (cell for cell in arms if cell not in missing):
         false, moved = compare_screen.doubt_lines(cell, local.get(cell, []))
         wrong, remarks = wrong + false, remarks + moved
+    if starts:
+        starts.explain()
+        wrong += starts.missing
     planned = planned_runs(manifest)
-    wrong += lost_runs(manifest["platform"], planned, {cell: arms[cell] for cell in arms if cell not in missing}, cells, regimes, len(requested))
-    wrong += [f"A start has no number: {line.removeprefix('FAIL ')}." for line in dashboard_job.campaign_notes(str(directory)).get("failures", [])]
+    if not starts or starts.legacy:
+        wrong += lost_runs(manifest["platform"], planned, {cell: arms[cell] for cell in arms if cell not in missing}, cells, regimes, len(requested))
+    wrong += [f"A start has no number: {line.removeprefix('FAIL ')}." for line in failures]
     for line in sorted(others):
         print(line)
     import phone_engines
@@ -2675,6 +2802,8 @@ def report_phone(directory, manifest):
         raise ValueError(f"the sitting was not admitted ({state.get('reason') or 'no SESSION.json'}): "
                          "its numbers are not a comparison")
     if missing:
+        if starts:
+            print("\n".join(starts.missing))
         raise ValueError("incomplete comparison cells: " + ", ".join(" ".join(cell) for cell in missing))
     return compare_screen.Checks(list(dict.fromkeys(wrong)), rough, list(dict.fromkeys(remarks)), "phone", (*first, *(() if planned.keys() >= arms.keys() else (
         "How many starts were planned is not on record, so a start that left nothing behind is not missed here.",))))
@@ -2735,7 +2864,7 @@ def report_campaign(directory, mac=None):
         for identity, rows in sorted(arms.items(), key=lambda x: (x[0][0] not in model_files.RUNTIMES, str(x[0]))):
             # Every aggregate, including the text-check counts, comes from arm_row.
             runtime, mid, recorded_file = identity
-            arm = with_check(with_replies(warm_arm(rows), (runtime, mid, task), told), (runtime, mid, task), flagged)
+            arm = with_check(with_replies(mac.starts.arm((runtime, mid, task), rows), (runtime, mid, task), told), (runtime, mid, task), flagged)
             if texts := mac.arms[runtime, mid, task].get("long_texts"):
                 arm["long_texts"] = texts
             read[f"{runtime} {mid}"] = arm
@@ -2770,12 +2899,17 @@ def report_campaign(directory, mac=None):
                 print(f"{' / '.join(heads)} ({file['ref']} / {their['ref']}): {prefill_ratio(one, other, names if own else ())}, "
                       f"decode {ratio(one[1]['warm'], other[1]['warm'], 'decode_tps', one, other)}"
                       + render_leaderboard.pair_mark(platform, task, one, other))
-                print_orders(platform, task, one, other, doubted=why_one + why_other,
+                why = mac.starts.problem((*run_mac_matrix.identity_of(file), task), (*run_mac_matrix.identity_of(their), task))
+                if any(len(side[1]["launches"]) < mac.starts.rounds for side in (one, other)):
+                    why = "too few starts"
+                print_orders(platform, task, one, other, doubted=why_one + why_other or ([why] if why else []),
                              names=names if file.get("name") or their.get("name") else ())
-                if own and not (why_one or why_other):
+                if own and not (why or why_one or why_other):
                     asked += [(f"On {compare_screen.on_task(task)}", platform, task, [(*side, side[1]) for side in (one, other)],
                                metric, names, "runs") for metric in ("prefill_tps", "decode_tps")]
-        first += print_whole_table(platform, task, [(rt, "warm", arm["prefill"], arm["warm"], arm, why) for _, (rt, arm), why in results])
+        if mac.starts.whole(task) and all(len(arm["launches"]) >= mac.starts.rounds for _, (_, arm), _ in results):
+            first += print_whole_table(platform, task, [(rt, "warm", arm["prefill"], arm["warm"], arm, why) for _, (rt, arm), why in results])
+    mac.starts.explain()
     answer, gain = [faster_line(*one) for one in asked], small_gain(asked)
     print("".join(f"{line}\n" for line in gain), end="")
     print_named(files.values())
@@ -2848,7 +2982,7 @@ def main(argv=None):
                         help="do not wait. On Linux: measure on a busy machine too, and mark the numbers as no result. On a Mac "
                              "that queues its measurements: start at once")
     parser.add_argument("--quick", action="store_true",
-                        help="on Linux and Windows: one start of each engine for a task instead of three. The report has "
+                        help="on a computer or iPhone: one start of each engine for a task instead of three. The report has "
                              "the numbers and does "
                              "not say who is faster")
     parser.add_argument("--verbose", action="store_true",

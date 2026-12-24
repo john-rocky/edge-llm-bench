@@ -1911,7 +1911,7 @@ class ChoiceTest(Temporary):
         self.assertIn("type this on the Windows PC itself", err.getvalue())
         with contextlib.redirect_stderr(err):
             self.assertEqual(compare.main(["Qwen/Qwen3-0.6B", "--device", "s26", "--quick"]), 2)
-        self.assertIn("--quick is for a Linux computer or a Windows PC, and this comparison runs on s26", err.getvalue())
+        self.assertIn("--quick is not available on Android", err.getvalue())
         with contextlib.redirect_stderr(err):
             self.assertEqual(compare.main(["Qwen/Qwen3-0.6B", "--device", "linux-cpu", "--minutes", "5"]), 2)
         self.assertIn("--minutes is for a Windows PC", err.getvalue())

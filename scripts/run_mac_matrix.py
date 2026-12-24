@@ -258,20 +258,25 @@ def validate_capture_manifest(manifest, cells):
     selected = {(file["runtime"], file["model_id"]) for file in files}
     requested = set()
     requested_cells = set()
-    selected_cells = set()
+    selected_cells = {}
     for path in cells:
         for line in mac_rows(path):
             _, runtime, model_id, task, *options = line.split()
             requested.add((runtime, model_id))
             if (runtime, model_id) in selected:
-                # Completion and the report key a selected arm's records by runtime, model and task
-                # only, so its rows (an anchor-marked one too) name each task once.
-                if (runtime, model_id, task) in selected_cells:
+                # Only the start number may change between rounds of one measurement.
+                key = runtime, model_id, task
+                row, _, start = line.partition(" start=")
+                starts = selected_cells.setdefault(key, [])
+                if (starts and row != starts[0] or (start or "1") != str(len(starts) + 1)
+                        or len(starts) >= manifest.get("starts", 1)):
                     raise ValueError(f"comparison cells repeat {runtime} {model_id} {task}")
-                selected_cells.add((runtime, model_id, task))
+                starts.append(row)
                 if "anchor=1" not in options:
                     backend = next((option[8:] for option in options if option.startswith("backend=")), None)
                     requested_cells.add((arm_of(runtime, backend), model_id, task))
+    if any(len(group) != manifest.get("starts", 1) for group in selected_cells.values() if "anchor=1" not in group[0]):
+        raise ValueError("the comparison plan lacks a start")
     if requested != identities:
         raise ValueError("comparison cells do not match the manifest: " +
                          ", ".join(f"{rt} {mid}" for rt, mid in sorted(requested ^ identities)))
