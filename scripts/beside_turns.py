@@ -4,9 +4,10 @@ pinned rows alone this time (docs/dashboard-recurring-job-v1.md §17, "Turns").
 Two rules, both about one phone:
 
   time   With the lines the nights hold the same lists as with none of them and no list brought forward for them: where the
-         time is short the lines give way, never a list. The lists that had their lines least often get the time first, and of
-         two releases of a runtime that a list had equally often the newer one. Lines that ran before leave more room: the
-         nights hold the same lists then also when one of the coming ones is lost.
+         time is short the lines give way, never a list. Only where the nights leave lists out as it is may the first numbers
+         of a runtime's newest release cost one (FIRST_NUMBERS). The lists that had their lines least often get the time
+         first, and of two releases of a runtime that a list had equally often the newer one. Lines that ran before leave
+         more room: the nights hold the same lists then also when one of the coming ones is lost.
   turns  No list has its lines of a release once more while another list that had them less often is to have them this week.
          One whose lines the week has no time or the phone no room for keeps nobody waiting.
 
@@ -16,6 +17,7 @@ import collections
 import re
 
 TURN, TIME = "turn", "time"
+FIRST_NUMBERS = 1       # so many lists may give way for first numbers, in all: they come first in the next week
 
 # the nights that count for the lists of a phone. tonight, night: seconds this night and a whole one have after the anchor
 # phase; after: how many whole ones follow; reserve: what the evening keeps free for each run, wait: how long a
@@ -48,25 +50,34 @@ def held(order, need, nights, waits, skip=False):
     return out
 
 
-def keep(order, need, nights, allow=None):
-    """Seconds to leave tonight after the first run for the same lists as with pinned rows alone. Only an end just
-    before a list would no longer fit can matter: try zero, then the lengths of tonight's successive lists.
+def enough_lists(got, due, total, first_numbers):
+    """Whether the lists `got` do for those that the nights hold without lines (`due`, of `total` that wait): the same ones, and for
+    first numbers one fewer where some do not fit as it is."""
+    if first_numbers and len(due) < total:
+        return len(got) >= len(due) - FIRST_NUMBERS
+    return set(due).issubset(got)
+
+
+def keep(order, need, nights, allow=None, first_numbers=False):
+    """Seconds to leave tonight after the first run for the same lists as with pinned rows alone, one fewer when its lines are first
+    numbers (enough_lists). Only an end just before a list would no longer fit can matter: try zero, then the lengths of tonight's successive lists.
     Also try the longer estimates for unfamiliar lists. Never let the allowance itself rule out a list that fits."""
     if allow:
-        return max(keep(order, allow, nights), _keep(order, need, nights, allow))
-    return _keep(order, need, nights, need)
+        return max(_keep(order, allow, nights, allow, first_numbers), _keep(order, need, nights, allow, first_numbers))
+    return _keep(order, need, nights, need, first_numbers)
 
 
-def _keep(order, need, nights, allow):
+def _keep(order, need, nights, allow, first_numbers):
     first, *behind = order
     spare = 0.0
     for waits, skip in ((False, False), (False, True), (True, False), (True, True)):
         room = nights.tonight - need(first) - (nights.reserve + nights.wait * nights.ran if waits else 0)
         later = nights._replace(tonight=room, ran=True, after=0 if nights.apart else nights.after)
-        due = set(held(behind, need, later, waits, skip))
+        due = held(behind, need, later, waits, skip)
         left = extra = 0.0
         for f in held(behind, need, later._replace(after=0), waits, skip):
-            if due.issubset(held(behind, need, later._replace(tonight=left), waits, skip)):
+            got = held(behind, need, later._replace(tonight=left), waits, skip)
+            if enough_lists(got, due, len(behind), first_numbers and not nights.apart):
                 break
             left += need(f) + (nights.reserve + nights.wait if waits else nights.wait if not left else 0)
             extra += allow(f) - need(f)
@@ -80,12 +91,26 @@ def newest_first(build, release):
     return build.rpartition("/")[0], [-int(n) for n in re.findall(r"\d+", release)], build
 
 
+def first_numbers(lists, nights):
+    """The builds of each runtime's newest release on lists that have yet to run them."""
+    if nights.apart:
+        return set()
+    releases = nights.releases or {}
+    builds = {b for _, had in lists for b in had}
+    keys = {b: newest_first(b, releases.get(b, b)) for b in builds}
+    newest = {}
+    for runtime, version, build in sorted(keys.values()):
+        if runtime:
+            newest.setdefault(runtime, version)
+    return {(f, b) for f, had in lists for b, n in had.items() if n == 0 and keys[b][1] == newest.get(keys[b][0])}
+
+
 def week(first, usual, length, nights):
     """(the order the lists run in, {list: {build: TURN or TIME}} that leave out their lines). `first`, `usual`: [(list,
     {build: how often the list had its release})], with the lists brought forward that owe a release numbers, and in the
     week's usual order; `length(list, builds left out)`: seconds. The nights hold the same lists as in the usual order without
-    any lines (for lines that ran before: with one of the nights lost too), and this night holds one if it does so then: whether
-    the runs wait or not (held). `nights.apart`: this night holds the same lists as without any lines."""
+    any lines (for lines that ran before: with one of the nights lost too; for first numbers one may be missing, enough_lists), and
+    this night holds one if it does so then: whether the runs wait or not (held). `nights.apart`: this night holds the same lists as without any lines."""
     def holds(order, out, after):
         def lists(waits, after, skip=False):
             return held([f for f, _ in order], lambda f: length(f, out[f]), nights._replace(after=after), waits, skip)
@@ -94,25 +119,31 @@ def week(first, usual, length, nights):
         return ([[lists(waits, n, skip) for waits in (False, True) for skip in (False, True)]
                  for n in (after, max(after - 1, 0))], [bool(lists(waits, 0)) for waits in (False, True)])
 
-    def enough(order, out, lost=False):
+    def enough(order, out, lost=False, first_numbers=False):
         got, tonight = holds(order, out, after)
         return (all(now or not then for now, then in zip(tonight, starts))
-                and all(set(n) >= set(least) for i in range(1 + lost) for n, least in zip(got[i], most[i])))
+                and all(enough_lists(n, least, len(order), first_numbers)
+                        for i in range(1 + lost) for n, least in zip(got[i], most[i])))
     out = {f: frozenset(had) for f, had in usual}
     after = 0 if nights.apart else nights.after
     most, starts = holds(usual, out, after)
     order = first if not nights.apart and enough(first, out) else usual
     why, served = collections.defaultdict(dict), {}
-    release_of = {build: (nights.releases or {}).get(build, build) for _, had in order for build in had}
-    for n, build in sorted({(n, build) for _, had in order for build, n in had.items()},
-                           key=lambda turn: (turn[0], newest_first(turn[1], release_of[turn[1]]))):
-        release = release_of[build]
-        for f in [f for f, had in order if had.get(build) == n]:
-            more = {**out, f: out[f] - {build}}
-            if served.get(release, n) < n:
-                why[f][build] = TURN
-            elif enough(order, more, lost=n > 0):
-                out, served[release] = more, n
-            else:
-                why[f][build] = TIME
+    releases = nights.releases or {}
+    new = first_numbers(order, nights)
+
+    def turn(item):
+        n, i, build = item
+        runtime, version, _ = newest_first(build, releases.get(build, build))
+        return n, runtime, version, (i, build) if not n else (build, i)
+    turns = [(n, i, b) for i, (_, had) in enumerate(order) for b, n in had.items()]
+    for n, i, build in sorted(turns, key=turn):
+        f, release = order[i][0], releases.get(build, build)
+        more = {**out, f: out[f] - {build}}
+        if served.get(release, n) < n:
+            why[f][build] = TURN
+        elif enough(order, more, lost=n > 0, first_numbers=(f, build) in new):
+            out, served[release] = more, n
+        else:
+            why[f][build] = TIME
     return [f for f, _ in order], dict(why)

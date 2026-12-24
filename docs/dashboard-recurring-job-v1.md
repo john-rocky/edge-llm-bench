@@ -2517,6 +2517,11 @@ spare for all of them. So before each run the job settles which lists take their
   for a release, and this night holds one if it does so then. That must be so when the
   runs follow each other at once, and when each later one waits for a capped CPU. The
   anchor phase counts once a night.
+- **But for first numbers one list may.** Where the nights cannot hold every list as it is
+  (the Galaxy S26), the rows that would give a list its first numbers of a runtime's newest
+  release may cost one list, one in all at each look. They go list by list, each with all
+  the builds that fit. The list that gives way comes first in the next week. Without this
+  a full week has no time for most first numbers, week after week.
 - **The evening sends as if there were no such rows.** It counts each list by its pinned
   rows, so the night has the files of every list it would have them of otherwise, and
   settles then which one gives way.

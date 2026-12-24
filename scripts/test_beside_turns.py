@@ -8,6 +8,7 @@ Whole weeks of every phone, with the lines and without them: scripts/dashboard_j
 import os
 import sys
 import unittest
+from unittest import mock
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path[:0] = [os.path.join(ROOT, "scripts")]
@@ -77,6 +78,70 @@ class Time(unittest.TestCase):
         lists = [("a", {"cpu": 0}), ("b", {"gpu": 1})]
         nights = bt.Nights(5 * H, 5 * H, 0, releases={"cpu": NEW, "gpu": NEW})
         self.assertEqual(bt.week(lists, lists, lambda f, out: H, nights)[1], {"b": {"gpu": bt.TURN}})
+
+    def test_only_first_numbers_can_cost_a_full_week_a_list(self):
+        build = "engine/b99999"
+        for names, count, apart, fits in (("abcd", 0, False, True), ("abc", 0, False, False),
+                                          ("abcd", 1, False, False), ("abcd", 0, True, False)):
+            with self.subTest(names=names, count=count, apart=apart):
+                lists = [(f, {build: count} if f == "a" else {}) for f in names]
+                nights = bt.Nights(6, 6, 0, apart=apart)
+                _, out = bt.week(lists, lists, lambda f, off: 2 + (f == "a" and build not in off), nights)
+                self.assertEqual(out, {} if fits else {"a": {build: bt.TIME}})
+
+    def test_first_numbers_cannot_take_the_only_list_tonight(self):
+        build = "engine/b99999"
+        lists = [("a", {build: 0}), ("b", {})]
+        nights = bt.Nights(2, 2, 0)
+        _, out = bt.week(lists, lists, lambda f, off: 2 + (f == "a" and build not in off), nights)
+        self.assertEqual(out, {"a": {build: bt.TIME}})
+
+    def test_an_older_release_cannot_cost_a_list_while_the_newer_one_waits(self):
+        old, new = "engine/b99990", "engine/b99999"
+        lists = [("a", {old: 0}), ("b", {new: 0}), ("c", {}), ("d", {})]
+        _, out = bt.week(lists, lists, lambda f, off: 2 if off else dict(a=3, b=7, c=2, d=2)[f], bt.Nights(6, 6, 0))
+        self.assertEqual(out, {"a": {old: bt.TIME}, "b": {new: bt.TIME}})
+
+    def test_two_runtimes_together_can_cost_only_one_list(self):
+        a, b = "one/b99999", "two/v9.9.9"
+        lists = [("a", {a: 0}), ("b", {b: 0}), ("c", {}), ("d", {})]
+        _, out = bt.week(lists, lists, lambda f, off: 4 if f in "ab" and not off else 2, bt.Nights(6, 6, 0))
+        self.assertEqual(out, {"b": {b: bt.TIME}})
+
+    def test_the_latest_end_leaves_room_for_first_numbers_only_on_a_full_week(self):
+        nights = bt.Nights(6, 6, 0)
+        need = lambda f: 2  # noqa: E731
+        self.assertEqual(bt.keep("abcd", need, nights), 4)
+        self.assertEqual(bt.keep("abcd", need, nights, need, first_numbers=True), 2)
+        self.assertEqual(bt.keep("abc", need, nights, first_numbers=True), 4)
+        self.assertEqual(bt.keep("abcd", need, nights._replace(apart=True), first_numbers=True), 4)
+
+    def test_first_numbers_take_both_builds_of_a_list_before_the_next_list(self):
+        cpu, gpu = "engine/cpu", "engine/gpu"
+        lists = [(f, {gpu: 0, cpu: 0}) for f in "ba"]
+        for room, why in ((4, {"a": {cpu: bt.TIME, gpu: bt.TIME}}), (3, {"a": {cpu: bt.TIME, gpu: bt.TIME}, "b": {gpu: bt.TIME}})):
+            nights = bt.Nights(room, room, 0, releases={cpu: NEW, gpu: NEW})
+            self.assertEqual(bt.week(lists, lists, lambda f, off: 3 - len(off), nights)[1], why)
+
+    def test_seven_lists_have_time_for_first_numbers_where_four_did(self):
+        build = "engine/b99999"
+        pinned = dict(zip("abcdefghijklmnopqrstuvwxy", (
+            1.90, 2.49, 2.92, 1.88, 1.82, 2.64, 1.85, 1.40, 1.25, 1.90, 0.70, 0.85, 3.34,
+            1.64, 1.79, 1.75, 1.40, 2.41, 1.26, 1.25, 1.25, 0.60, 0.60, 2.18, 0.92)))
+        lines = dict(a=0.25, b=0.21, f=0.21, h=0.70, i=0.31, o=0.31, p=0.29)
+        lists = [(f, {build: 0} if f in lines else {}) for f in pinned]
+        nights = bt.Nights(5.57 * H, 5.57 * H, 5, reserve=120, wait=300)
+
+        def length(f, off):
+            return H * (pinned[f] + (0 if off else lines.get(f, 0)))
+
+        def plan():
+            order, out = bt.week(lists, lists, length, nights)
+            held = bt.held(order, lambda f: length(f, out.get(f)), nights, True, True)
+            return len(lines) - len(out), len(held)
+        with mock.patch.object(bt, "first_numbers", return_value=set()):
+            self.assertEqual(plan(), (4, 17))
+        self.assertEqual(plan(), (7, 16))
 
     def test_a_list_with_room_has_its_lines(self):
         self.assertEqual(asked("ab", after=1), ("ab", {}))

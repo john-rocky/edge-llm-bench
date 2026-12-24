@@ -3719,8 +3719,10 @@ def rotation_of(schedule, key, dev, args, info, sittings, night, left, deadline,
             st.rows = [r for r in rows[st.cells] if r.beside not in info["beside_rest"].get(st.cells, {})]
 
     if tags.get(current) and current in order and any(r.beside for r in stages[current].rows or ()):
+        new = beside_turns.first_numbers(lists, nights)
         keep = beside_turns.keep([current, *(f for f in order if f != current)], pinned, nights,
-                                 lambda f: pinned(f) if f == current else allow(f))
+                                 lambda f: pinned(f) if f == current else allow(f),
+                                 first_numbers=any((current, r.beside) in new for r in stages[current].rows))
         st, own = stages[current], s.own_lengths()
         launches = {r.label: s.length((r.label, 1), own, st) for r in st.rows if not r.anchor}
         if not hold_eta.ran_so(s.hist, st) and not any(s.hist["launches"].get(f"{label}|1") for label in launches):

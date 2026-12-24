@@ -9805,6 +9805,18 @@ def turns_case(tmp, dj):
         dj.beside_rotation({}, "one", phone, args, info, [sitting], room, room, datetime.datetime(2099, 1, 11), ran=set())
     ok(info.get("beside_rest") == {path: {"llama.cpp/b99999-snapdragon": dj.beside_guard.NO_WEEK}}
        and len(stages[0].rows) == 1, f"the turn that has no time leaves out this phone's file of the release ({info})")
+    # Three pinned lists fit. The first list with its new lines takes the time of two.
+    end = datetime.datetime(2000, 1, 2, 8)
+    info = {"beside_space": (True, {}, {}), "beside_here": {path, "b", "c", "d"}}
+    sitting.stages.extend(dj.hold_eta.Stage("matrix", f, f, expected=3600) for f in "bcd")
+
+    def need(s, f):
+        return 0, 7200 if f == path and any(r.beside for r in s.stages[1].rows) else 3600
+    with mock.patch.object(dj, "first_need", need), mock.patch.object(dj.hold_eta, "ran_so", return_value=True):
+        dj.rotation_of({}, "one", phone, args, info, [sitting], 12000, 12000, end, ran=set(), current=path)
+    kept = end.timestamp() - info["beside_end"][0]
+    ok(kept == 3600 + dj.hold_eta.GATE_RESERVE_S + dj.hold_eta.CAP_WAIT_S,
+       f"the runner leaves time for one more list after the first numbers ({kept} s)")
     with mock.patch.object(dj.side_by_side, "in_turns", side_effect=ImportError("no names")), contextlib.redirect_stdout(io.StringIO()) as said:
         s26 = schedule["devices"]["s26"]
         rough = [dj.turns_env("s26", s26, f, {**e, "A": "1"}, {"A": "1"}) for f, e in (
@@ -10332,10 +10344,11 @@ def whole_weeks(tmp, dj, share=0, shares=1):
             # a week of the S26 never holds all its lists, and those it leaves out come first in the next: which ones a week has
             # left changes with every list, so its three weeks count together; so do those with nights lost, which nobody foresees
             whole = key == "s26" or lost is not None
-            # the lines of two releases at once: the largest list comes a week later (above), so in three weeks one list comes once less
-            later = int(key == "s26" and released[1][key].get("releases", 1) > 1)
+            # the first numbers of a release may cost it one list (beside_turns.FIRST_NUMBERS): in the three weeks one more for each release
+            later = released[1][key].get("releases", 1) if key == "s26" else 0
             ok(sum(counts) <= sum(before) + later and (whole or all(n <= least for n, least in zip(counts, before))),
-               f"week: {name}: with the lines beside {'three weeks leave' if whole else 'no week leaves'} out no more lists than without them{', but one that comes a week later' if later else ''} ({counts}; {before})")
+               f"week: {name}: with the lines beside {'three weeks leave' if whole else 'no week leaves'} out no more lists than without them"
+               f"{', except at most one more per release' if later else ''} ({counts}; {before})")
             # where the S26's nights end with a list that just fits, no list has the time for its lines: the release has its first
             # numbers in a night of its pairs then (repeat_moved.py)
             none = {c for out in w.left_out.values() for c in out.values()} == {dj.beside_guard.NO_WEEK} and key == "s26"
