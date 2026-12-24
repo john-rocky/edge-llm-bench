@@ -16,6 +16,7 @@ The words used here:
 """
 import collections
 import datetime
+import os
 import re
 import statistics
 
@@ -157,6 +158,12 @@ def _launches(rows, runs):
     return lab_pairs.one_a_round(dict(one, **{m: statistics.median(one[m]) if one[m] else None for m in SPEEDS}) for one in out.values())
 
 
+def not_against_itself(rows):
+    """The runs of one version in one session, without those of its second line when a list ran it against itself (beside= names the
+    pinned version). A version that ran only beside another one keeps its runs, also after it has become the pinned one."""
+    return [r for r in rows if "__beside" not in os.path.basename(r["source"])] or rows
+
+
 def build_lines(folder):
     """The runs that count -> lines, each with its points in time order. A build of one's own beside the release is a
     line of its own: it is neither newer nor older than any release. So is each of llama.cpp's two builds for Android."""
@@ -184,7 +191,7 @@ def build_lines(folder):
         family, processor, variant = runtime_of(platform, arm)
         general = not (own or special) and (platform, device, arm) in both and "general build"
         variant = ", ".join(filter(None, (variant, own and f"own build {own}", general)))
-        points = [make_point(sitting, engine, rows) for (sitting, engine), rows in sittings.items()]
+        points = [make_point(sitting, engine, not_against_itself(rows)) for (sitting, engine), rows in sittings.items()]
         # a build under a label (a nightly, a side build) never stands in for a release (latest_session)
         if any(version_key(p["engine"]) for p in points):
             points = [p for p in points if version_key(p["engine"])]

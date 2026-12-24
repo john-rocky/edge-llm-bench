@@ -181,6 +181,21 @@ class HistoryPage(unittest.TestCase):
         patch.start()
         self.addCleanup(patch.stop)
 
+    def test_a_version_against_itself_keeps_the_number_of_its_own_row(self):
+        """A list may run the pinned version a second time from another folder (beside= names it): that is no run of the pinned row."""
+        def rows(version, side):
+            return [("litert-lm-cpu", version, 100.0, 1000.0, {}), ("litert-lm-cpu", side, 88.0, 880.0, {"engineBuild": side})]
+        for side, want in (("v0.21.0", [("v0.21.0", 100.0, 3)]), ("v0.22.0", [("v0.21.0", 100.0, 3), ("v0.22.0", 88.0, 3)])):
+            self.fresh()
+            name = self.results.session("2026-12-26", rows("v0.21.0", side), run="0001")
+            for path in glob.glob(os.path.join(self.results.path, "raw", name, "app-path-android", "*.json")):
+                with open(path) as fh:
+                    build = json.load(fh)["conditions"].get("engineBuild")
+                if build:
+                    os.rename(path, path.replace("_run", f"__beside{build}_run"))
+            points = [p for line in standings.build_lines(records.read(self.results.path)) for p in line["every"]]
+            self.assertEqual(sorted((p["engine"], round(p["decode_tps"], 1), p["n"]) for p in points), want)
+
     def test_a_number_says_what_is_known_to_hold_it_down(self):
         """Each speed of the release that is known for it, in the first tables and in those of the device, and no other number."""
         for day, phone, ort in (("2026-10-08", "SM-S942Q", "1.30.0"), ("2026-10-15", "Pixel 8a", "1.30.0"), ("2026-10-16", "Pixel 9", "1.31.0")):

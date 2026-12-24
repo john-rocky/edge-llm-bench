@@ -1465,6 +1465,12 @@ def versions_block_cases(nr):
     ok(f["versions"] == ["v9.9.9 is on the lists of the Phone 1 (measured in r1), the Phone 2 (in no run of the night)", "v9.9.9: next: nobody's step, the coming nights measure on"],
        f"a release that ran whole on the one phone: said, and in which run ({f['versions']})")
 
+    # one version beside itself, only for the spread by chance: not a newer version
+    w = two(r1=["v9.9.9"])
+    w.write("matrices/dashboard-text-v1-android-r1.cells", "# only for the spread: one version beside itself\n", "a")
+    f = w.facts(at(0))
+    ok(not about(f, "v9.9.9"), f"a list of one version beside itself is not in the block on newer versions ({f['versions']})")
+
     # off one phone for good, whole on the other one
     w = two(r1=["v9.9.9"], r2=["v9.9.9"])
     w.night(0, "r1", words="ok; beside v9.9.9: 0 of 2 lines, exit 139 twice, left out from now on")

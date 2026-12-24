@@ -67,6 +67,7 @@ import changed  # noqa: E402
 import count_moves  # noqa: E402
 import dashboard_plan  # noqa: E402
 import hold_eta  # noqa: E402
+import list_copy  # noqa: E402
 import regression_watch  # noqa: E402
 import switches  # noqa: E402
 from render_dashboard import ctx_key, is_beside_capture, load_cells, same_file  # noqa: E402
@@ -130,10 +131,11 @@ def minutes_on(dj, dev=None, what=SWITCH_KEY):
 # ---------------------------------------------------------------- what is due
 
 def lines_of(dj, schedule, dev):
-    """The phone's weekly rows -> [(cells file, its catalog, the cell, the line as written)], in the order of its week."""
+    """The phone's weekly rows -> [(cells file, its catalog, the cell, the line as written)], in the order of its week. A list that runs one
+    version beside itself has no newer version to measure again, and in a list made here its rows would be in the tables."""
     out, files = [], [e["cells"] for e in dashboard_plan.plan_entries(dev)] or [schedule["cells"]]
     key, token = dj.device_key_of(dev), dj.PLATFORM_TOKEN[dev["platform"]]
-    for path in dict.fromkeys(files):
+    for path in (f for f in dict.fromkeys(files) if not list_copy.spread_words(f, dj.ROOT)):
         with open(os.path.join(dj.ROOT, path), encoding="utf-8") as fh:
             text = fh.read().split("\n")
         catalog = dj.entry_catalog(dev, path)

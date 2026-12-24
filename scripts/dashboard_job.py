@@ -2170,7 +2170,9 @@ def standing_or_changed(schedule, begins):
 
 
 def beside_tags(cells, key):
-    """The newer releases that a cells file has lines of for the phone `key` (beside=)."""
+    """The newer releases that a cells file has lines of for the phone `key` (beside=); none in a list of one version (one_version)."""
+    if one_version(cells):
+        return set()
     return {c["opts"]["beside"] for c in load_cells(os.path.join(ROOT, cells))
             if c["opts"].get("beside") and c["platform"] == "android" and not c["exclude"] and key not in c["exclude_on"]}
 
@@ -2836,13 +2838,13 @@ def part_state(schedule, key, dev, args, info, part, later=(), phone=None, now=N
     """part_state_without, asked so that a newer release beside the pinned one never keeps a run from starting: the builds
     that are left out anyway (beside_out) count for nothing, and when only the weight caches of the others do not fit,
     the run starts without their rows (`no_room` of the answer names them). A list of pairs does not start without them (pairs_lost)."""
-    out = set(beside_out(args, info, part.cells, dev))
-    if part.kind == REPEAT and out:
+    out, pairs = set(beside_out(args, info, part.cells, dev)), part.kind == REPEAT or one_version(part.cells)
+    if pairs and out:
         why = pairs_lost(args, info, part.cells, dev)
         if why:
             return PartState(NO_BUILD, why, [])
     st = part_state_without(schedule, key, dev, args, info, part, later, phone, now, out)
-    if st.word in (NO_SPACE, UNDER_FLOOR) and part.kind != REPEAT:
+    if st.word in (NO_SPACE, UNDER_FLOOR) and not pairs:
         more = {beside_guard.build_of(c) for c, _ in part_rows(part.cells, dev) if c["opts"].get("beside")} - out
         bare = part_state_without(schedule, key, dev, args, info, part, later, phone, now, out | more) if more else st
         # what a person has to make room for is the pinned rows
@@ -3365,7 +3367,7 @@ def rotation_of(schedule, key, dev, args, info, sittings, night, left, deadline,
     stages = {st.cells: st for st in s.stages[1:] if st.kind == "matrix" and st.start is None and st.cells not in over}
     passed = {f for f, st in stages.items() if st.skipped}
     tags = {f: {beside_guard.build_of(c): c["opts"]["beside"] for c, _ in part_rows(f, dev) if c["opts"].get("beside")}
-            for f in stages if f in weekly}
+            for f in stages if f in weekly and not one_version(f)}
     if not any(tags.values()):
         return
     rows = {f: hold_eta.stage_rows(os.path.join(ROOT, f), "android", key, {**beside_out(args, dict(info, beside_rest={}), f, dev), **before})
@@ -3395,7 +3397,7 @@ def rotation_of(schedule, key, dev, args, info, sittings, night, left, deadline,
                 st.rows, st.skipped = kept
         return sizes[f, out]
     tight = {f: tags.get(f, {}) for f in tight}
-    lists = [(f, {} if f in tight else {tags[f][r.beside]: had.get(f, {}).get(tags[f][r.beside], 0) for r in rows[f] or () if r.beside})
+    lists = [(f, {} if f in tight else {tags[f][r.beside]: had.get(f, {}).get(tags[f][r.beside], 0) for r in rows[f] or () if r.beside and f in tags})
              for f in stages if f not in never]
     # a list that has this night because it waited (release_first) goes first for its own sake
     stands = ran is not None or (not roomy and (getattr(args, "week_left", None) or {}).get("moved"))
@@ -5608,7 +5610,10 @@ def read_session_json(rel_path):
 
 
 def measured_releases(rel_path, cells_file, ident):
-    """The newer releases whose lines (beside=) have a record in an Android run, sorted: SESSION.json's "releases"."""
+    """The newer releases whose lines (beside=) have a record in an Android run, sorted: SESSION.json's "releases"; none of a list of
+    one version (one_version)."""
+    if one_version(cells_file):
+        return []
     cells = load_cells(os.path.join(ROOT, cells_file))
     lines = [beside_cell_of(cells, "android", r["runtime"], r["model_id"], r["task"], r.get("source"))
              for r in sitting_rows([rel_path]) if r["campaign"] == rel_path and r["device"] == ident]
@@ -6246,6 +6251,12 @@ def beside_out(args, info, cells_file, dev, no_room=(), used=None):
             **{b: {"cause": beside_guard.NO_ROOM, **({"short": gb_short(gb)} if gb else {})} for b, gb in dict(no_room).items()},
             **{b: {"cause": beside_guard.NOT_THERE} for b in info.get("beside_missing", {}).get(cells_file, {})},
             **(getattr(args, "beside_out", None) or {})}
+
+
+def one_version(cells_file):
+    """Whether a list runs one version beside itself, only for the spread by chance (list_copy.py). Its second line is no newer release that gives
+    way to anything: without it the run measures nothing, so the list keeps it or does not run."""
+    return bool(cells_file and list_copy.spread_words(cells_file, ROOT))
 
 
 def pairs_lost(args, info, cells_file, dev, no_room=()):
@@ -7887,8 +7898,10 @@ def owes_release(schedule, key, dev, cells, made, at, due=()):
     """The newer versions that a list (`cells`) of phone `key` owes numbers at `at` (aware): those it has lines of
     (hold_eta.releases_beside) and no counted session of it has records of (`made`: those that one has). After its first
     session a list stands in the week's order again, though its lines still stand beside the pinned ones. `due`: the newer
-    versions whose change in a row of the list needs another night (repeat_moved.owed); it owes these again."""
-    return (hold_eta.releases_beside(os.path.join(ROOT, cells), key) - set(made)) | set(due)
+    versions whose change in a row of the list needs another night (repeat_moved.owed); it owes these again. A list of one version
+    (one_version) owes none: it would go before all others for ever."""
+    lines = set() if one_version(cells) else hold_eta.releases_beside(os.path.join(ROOT, cells), key)
+    return (lines - set(made)) | set(due)
 
 
 ReleaseTurn = collections.namedtuple("ReleaseTurn", "first due moved waits", defaults=((), (), None, ()))
@@ -8737,6 +8750,8 @@ class NightBuilds:
 
     def leave(self, cells_file, dev, why):
         """Leave the newer releases' builds out of a run -> whether there was one to leave: the run is then asked again."""
+        if one_version(cells_file):
+            return False
         more = {beside_guard.build_of(c) for c, _ in part_rows(cells_file, dev) if c["opts"].get("beside")} - self.without(cells_file)
         self.left.setdefault(cells_file, {}).update(dict.fromkeys(more, why))
         return bool(more)
@@ -9301,7 +9316,7 @@ def evening_next(schedule, key, dev, runs, week, builds, phone, start, end, sent
                     f"not sent ahead: side build {'; '.join(f'{copy_name(c)}: {c.said}' for c in stuck)}")
                 out.add(p.cells)
                 break
-            why = builds.pairs_lost(p.cells, dev) if p.kind in (FIRST, REPEAT) else ""
+            why = builds.pairs_lost(p.cells, dev) if p.kind in (FIRST, REPEAT) or one_version(p.cells) else ""
             if why:
                 words[p.tag] = f"not sent ahead: {why}"
                 out.add(p.cells)

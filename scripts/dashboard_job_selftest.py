@@ -9730,6 +9730,9 @@ def native_nights(tmp, dj):
         dev, ours = dj.week_before(schedule["devices"][key], change), {e["tag"]: e for e in change["first"] if isinstance(e, dict)}
         standing, resting = dj.tagged_lists(dev), dj.for_now_rests(change)
         rows = {t: protocol_rows(dj, e["cells"], key) for t, e in {**standing, **ours}.items()}
+        # the job judges a run by the anchor row of its own list and admits none without it
+        bare = [t for t, e in {**standing, **ours}.items() if not dj.load_cells(os.path.join(ROOT, e["cells"]))[0]["opts"].get("anchor")]
+        ok(not bare, f"native nights: {key}: each list begins with an anchor row ({bare})")
         lost = {t: rows[t] - set().union(*(rows[o] for o, e in ours.items() if t in e.get("instead_of", ())))
                 for t in resting if t not in (change.get("rests") or {})}
         ok(not any(lost.values()), f"native nights: {key}: every row of the lists that rest is in the lists that run instead ({lost})")
@@ -9797,11 +9800,11 @@ def native_nights(tmp, dj):
                     w.a_night(at)
             nights.append([w.tags[f] for f, _ in list(w.done.values())[before:]])
         ran = [t for night in nights for t in night]
-        # the lists beside-* repeat rows of other lists on purpose: two builds and LiteRT-LM in one set of runs
-        rows = [protocol_rows(dj, files[t], key) for t in ran if not t.startswith("beside-")]
+        # some lists repeat rows of others on purpose: beside-* has two builds and LiteRT-LM in one set of runs, selfpairs* one build twice
+        rows = [protocol_rows(dj, files[t], key) for t in ran if not t.startswith(("beside-", "selfpairs"))]
         rows = collections.Counter(r for one in rows for r in one - npu_partners(one))
         # asked of the rows of these nights' own lists: two lists of the standing week may share one
-        own = set().union(*(protocol_rows(dj, files[t], key) for t in ran if t in ours and not t.startswith("beside-")))
+        own = set().union(*(protocol_rows(dj, files[t], key) for t in ran if t in ours and not t.startswith(("beside-", "selfpairs"))))
         twice = sorted(" ".join(r) for r, n in rows.items()
                        if r in own and n > (2 if " ".join(r[:2]) in IN_TWO_LISTS.get(key, {}) else 1))
         # a (a1, a2) and t run in these nights when they have not run this week, t also when it has got lines since: not on the S26
@@ -9825,6 +9828,29 @@ def native_nights(tmp, dj):
         ok(not w.tight() and after and set(after) <= set(dj.tagged_lists(schedule["devices"][key]))
            and not ours & {t for ln in w.expected for t in ln},
            f"native nights: {key}, the evening of 12-27 and the night after it: lists of the standing week alone ({after})")
+
+
+def one_version_nights(tmp, dj):
+    """The lists of one version beside itself, as they are, on the Pixel 8a in a week without time for any line of a newer release: their
+    second line is what they are for, so they keep it or do not run. (The lists of native_nights have no line beside any more: pinned_tree.)"""
+    with open(os.path.join(ROOT, "ops", "dashboard-v1", "schedule.json"), encoding="utf-8") as fh:
+        phones = (json.load(fh).get("for_now") or {}).get("devices") or {}
+    pairs = [e["tag"] for e in (phones.get("pixel8a") or {}).get("first") or () if isinstance(e, dict) and dj.one_version(e["cells"])]
+    if not pairs:
+        print("  no list of one version beside itself in the week: nothing to play")
+        return
+    w, monday = WeekBench(tmp, dj, "pixel8a", "one-version", 41.9, ("t",), until="2099-01-11T12:00"), datetime.datetime(2099, 1, 5)
+    w.rule_of_turns = lambda first, usual, *_: ([f for f, _ in usual], {f: dict.fromkeys(had, dj.beside_turns.TIME) for f, had in usual if had})
+    for n in range(3):          # as in native_nights: the evenings of 12-24, 12-25 and 12-26, and the nights after them
+        evening = monday + datetime.timedelta(days=3 + n, hours=20, minutes=30)
+        w.expected = []
+        w.an_evening(evening)
+        for h, m in ((2, 0), (5, 30)):
+            at = evening.replace(hour=0, minute=0) + datetime.timedelta(days=1, hours=h, minutes=m)
+            if h == 2 or w.clock.at < at:
+                w.a_night(at)
+    ok(pairs[0] in w.took and any(out for t, out in w.left_out.items() if t not in pairs) and not any(w.left_out.get(t) for t in pairs),
+       f"one version beside itself: its lists keep both lines or do not run, those of a newer release give theirs up ({w.left_out})")
 
 
 def schedule_hours_case(tmp, dj):
@@ -12885,7 +12911,7 @@ long_night_cases
 lost_nights_cases
 missing_id_cases
 native_hours_case
-native_nights
+native_nights one_version_nights
 night_cases
 owed_cases
 own_firing_cases
@@ -12930,7 +12956,7 @@ GROUPS = {
     "iphone": (iphone_weeks_cases, iphone_evening_cases, iphone_reason_cases, iphone_missing_case, iphone_neural_cases,
                iphone_model_file_cases, iphone_list_cases, iphone_length_cases, iphone_time_cases),
     "order": (release_order_cases,),
-    "by-day": (day_cases, public_files_case),
+    "by-day": (day_cases, one_version_nights, public_files_case),
 }
 
 if __name__ == "__main__":

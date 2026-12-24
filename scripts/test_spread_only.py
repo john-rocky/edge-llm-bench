@@ -26,6 +26,7 @@ import held_rows_selftest as posts  # noqa: E402
 import list_copy  # noqa: E402
 import night_report  # noqa: E402
 import records  # noqa: E402
+import repeat_moved  # noqa: E402
 import session_check  # noqa: E402
 import test_beside_nights as nights  # noqa: E402
 
@@ -138,6 +139,39 @@ class Night(nights.Bench):
         lists, rerun = self.left(nights.MONDAY + datetime.timedelta(days=1))
         self.assertEqual(lists, [])
         self.assertEqual([k for k in "abx" if f"night-android-{k}.cells" in json.dumps(rerun)], ["a", "x"], rerun)
+
+    def test_it_keeps_both_lines_or_does_not_run(self):
+        """The second line is what the night is for: it gives way to no list, and for no room."""
+        with mock.patch.object(dj, "ROOT", self.nb.base):
+            builds = dj.NightBuilds(True, None)
+            self.assertEqual([builds.leave(f, self.nb.dev, "no room") for f in (self.a, self.b)], [True, False])
+            state = lambda *a: dj.PartState(dj.RUNS if a[-1] else dj.NO_SPACE, "", [])      # room without the lines beside alone
+            with mock.patch.object(dj, "part_state_without", state):
+                self.assertEqual([dj.part_state(None, "nb", self.nb.dev, None, {}, dj.Part(f, 0.0, "x", dj.EXTRA)).word for f in (self.a, self.b)], [dj.RUNS, dj.NO_SPACE])
+            for has in (lambda f: dj.beside_tags(f, "nb"), lambda f: dj.owes_release(self.nb.schedule, "nb", self.nb.dev, f, (), None)):
+                self.assertEqual([has(f) for f in (self.a, self.b)], [{nights.NEW}, set()], "its second line is no newer release")
+            lines = lambda: {os.path.basename(f) for f, *_ in repeat_moved.lines_of(dj, self.nb.schedule, self.nb.dev)}
+            self.assertEqual({os.path.basename(f) for f in (self.a, self.b)} & lines(), {os.path.basename(self.a)})
+
+    def test_no_file_is_sent_ahead_for_it_when_its_second_line_cannot_run(self):
+        """The night does not start it then (part_state): what is sent takes room and time from the lists that run."""
+        now, said = nights.MONDAY.replace(hour=1), {}
+        with self.nb.on(now):
+            self.nb.phone.gb = 200.0
+            for f in (self.a, self.b):
+                builds = dj.NightBuilds(True, now, {f"litert-lm/{nights.NEW}": {}})
+                _, words, plan, _ = dj.evening_next(self.nb.schedule, "nb", self.nb.dev, [(dj.Part(f, 0.0, "x", dj.EXTRA), 0.0)], None, builds,
+                                                    dj.PhoneNow(self.nb.dev), now.replace(hour=2), now.replace(hour=5), now=now)
+                said[f] = "left out for what it did before" in words.get("x", ""), bool(plan)
+        self.assertEqual([said[f] for f in (self.a, self.b)], [(False, True), (True, False)])
+
+    def test_its_session_names_no_newer_release(self):
+        """The morning check would tell of the version that is pinned as of a new one."""
+        rows = [{"campaign": "c", "device": "NB", "runtime": "x", "model_id": "m", "task": "t", "source": "s"}]
+        with mock.patch.object(dj, "ROOT", self.nb.base), mock.patch.object(dj, "sitting_rows", lambda _: rows), \
+                mock.patch.object(dj, "beside_cell_of", lambda cells, *_: next(c for c in cells if c["opts"].get("beside"))):
+            got = [dj.measured_releases("c", f, "NB") for f in (self.a, self.b)]
+        self.assertEqual(got, [[nights.NEW], []])
 
     def test_without_a_good_anchor_it_is_refused_like_any_other(self):
         admit = lambda schedule, dev, rel, *a, **k: (not rel.endswith("-b-android"), "anchor-collapse", {"anchors": []})
