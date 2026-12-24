@@ -867,7 +867,8 @@ class Sitting:
         made = [collections.Counter({(k.rsplit("|", 1)[0], int(k.rsplit("|", 1)[1])): n for k, n in had.items()})
                 for had in (self.hist.get("made") or {}).get(st.key) or ()]
         passes = (self.hist.get("passes") or {}).get(st.key) or []
-        if not found and st.rows is not None:
+        planned = not found and st.rows is not None
+        if planned:
             found, made, passes = [st.expected], [st.owed(beside=False)], [1]
         for i, took in enumerate(found if st.rows else ()):
             if took:
@@ -875,15 +876,18 @@ class Sitting:
                 once = passes[i:i + 1] == [1]
                 if once:        # each launch it had takes more now
                     took += sum(n * self._lacks(f"{key[0]}|{key[1]}", key, st) for key, n in (had or st.owed()).items())
-                found[i] = took + (self.changed_rows(st, took, had, own) if had else 0.0) + self._builds(st, own, None if once else had)
+                found[i] = took + (self.changed_rows(st, took, had, own, planned) if had else 0.0) + self._builds(st, own, None if once else had)
         return [max(counted, s or 0.0, self.rests(st, st.owed())) for s in found or [None]]
 
-    def changed_rows(self, st, took, had, own):
+    def changed_rows(self, st, took, had, own, planned=False):
         """Seconds the run of `st` takes more than `took`, which were the launches `had` (Stage.owed): each launch it owes
         now and did not make then, less each it made and owes no more. One that was never measured is taken at the pace
         of the others, their time by their rests: a model that needs long for its answer does so in the new line too. The
         launches of a newer release come off as long as they were, and are added as length() and cut_off() have them."""
-        rests = self.rests(st, had)
+        # The native lists' expected_hours are reckoned from the payload alone (native_hours_case). Only a measured
+        # run includes the anchor block in the time whose share a new line gets.
+        pace = {k: n for k, n in had.items() if not st.anchor_runs(k[0])} if planned and st.tag.startswith("native-") else had
+        rests = self.rests(st, pace)
         owed, more = st.owed(), 0.0
         for label, runs in owed.keys() | had.keys():
             one = self.length((label, runs), own, st)

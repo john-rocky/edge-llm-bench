@@ -8591,7 +8591,7 @@ class WeekBench(NightBench):
         self.tags = {e["cells"]: tag for plan in plans for tag, e in dj.tagged_lists(plan).items()}
         self.envs = {}          # tag -> the environment of its last run
         self.done, self.took, self.low, self.last = {}, {}, float("inf"), {}
-        self.late, self.rule_of_turns = set(), dj.beside_turns.week     # late: the lists whose lines beside had no time or room when the turns were last settled
+        self.time_for, self.rule_of_turns = set(), dj.beside_turns.week
         self.beside, self.stayed = 0, []    # the runs a release beside the pinned one cached in, the nights after which it was there
         self.cut, self.tries = None, {}     # (a list's tag, from when on each run of it loses the hold half way); {campaign: when}
         self.left_out = {}      # tag: {build: cause} of the rows the job had left out of a run (beside_guard.ENV)
@@ -8614,12 +8614,9 @@ class WeekBench(NightBench):
                 self.need[self.schedule["anchors"]] = s.start_length(s.stages[0])
                 for e in dj.tagged_lists(plan).values():
                     self.sittings[e["cells"]], self.need[e["cells"]] = s, dj.first_need(s, e["cells"])[1]
-        # with_lines: (tag, the builds of a newer release that ran, self.late) of each run of a list with such lines
-        self.with_lines, self.lines = [], {}
-        for f, tag in self.tags.items():
-            builds = {r.beside.split("/")[1] for r in next(st for st in self.sittings[f].stages if st.cells == f).rows or () if r.beside}
-            if builds:
-                self.lines[tag] = builds
+            # A release can have several builds, and two lists can measure the same line.
+            self.lines = {(tag, release): rows for f, tag in self.tags.items() for release, rows in dj.beside_lines(f, dev).items()}
+        self.with_lines = []    # (tag, release) that ran, and which others had time and room then
 
     def takes(self, cells, out):
         """The seconds of a run without the rows of the builds `out`; of a retake's file: a quarter of an hour."""
@@ -8742,7 +8739,7 @@ class WeekBench(NightBench):
     def settle(self, first, *a):
         """beside_turns.week, and which lists it found no time for, or was told that they have no room."""
         order, out = self.rule_of_turns(first, *a)
-        self.late = {self.tags[f] for f, builds in first if not builds or self.dj.beside_turns.TIME in out.get(f, {}).values()}
+        self.time_for = {(self.tags[f], v) for f, releases in first for v in releases if out.get(f, {}).get(v) != self.dj.beside_turns.TIME}
         return order, out
 
     def releases(self, rel, cells, ident):
@@ -8772,8 +8769,10 @@ class WeekBench(NightBench):
         out = json.loads(env.get(self.dj.beside_guard.ENV) or "{}")
         need = self.takes(cells, out)
         self.pass_time(min(need, timeout_s))
-        if self.tags.get(cells) in self.lines:
-            self.with_lines.append((self.tags[cells], sorted(self.lines[self.tags[cells]] - {b.split("/")[1] for b in out}), self.late))
+        if cells in self.tags:
+            ran = {c["opts"]["beside"] for c, _ in self.dj.part_rows(cells, self.dev)
+                   if c["opts"].get("beside") and self.dj.beside_guard.build_of(c) not in out}
+            self.with_lines.extend(((self.tags[cells], v), self.time_for) for v in sorted(ran))
         self.held(cells, out=out)
         if out:
             self.left_out[self.tags.get(cells, cells)] = {build: said["cause"] for build, said in out.items()}
@@ -9659,17 +9658,19 @@ def week_time_case(tmp, dj):
         lengths = json.load(fh)["lengths"]
     with open(os.path.join(ROOT, "ops", "dashboard-v1", "schedule.json"), encoding="utf-8") as fh:
         schedule = json.load(fh)
+    # The week must hold every pinned row. Lines beside them take turns in the time left (whole_weeks).
+    root = pinned_tree(tmp, "week-time")
     sunday = [[6, 7 * 3600, False]]
 
     def late(key, by_day):
-        week = dj.hold_eta.PhoneWeek(schedule, key, {**lengths[key], "by_day": by_day})
+        week = dj.hold_eta.PhoneWeek(schedule, key, {**lengths[key], "by_day": by_day}, root=root)
         needs = [week.need(run) for run in week.runs]
         return [week.runs[n].tag for n, night in sorted(week.turns(needs).items()) if night > 7], week.nights(needs)
     without, given, kept = (late("s26", by_day) for by_day in ([], sunday, [[5, 7 * 3600, True]]))
     others = {key: late(key, []) for key in lengths if key != "s26"}
     ok(given == ([], 7) == kept and without[0] and without[1] > 7 and not any(tags for tags, _ in others.values()),
        f"the week of each phone has time for all its lists, the S26's with seven hours by day; without them it leaves out some, by name "
-       f"(the S26 without: {without}; the others: {others})")
+       f"(the S26 without: {without}, with: {given}, kept back: {kept}; the others: {others})")
 
 
 def list_limit_cases(tmp, dj):
@@ -9895,7 +9896,7 @@ def beside_hours(tmp, dj):
     label |= {"new lm": f"litert-lm/cpu o/m {bench} beside=v9.9.9|1", "new cpp": f"llama.cpp o/g {bench} beside=b99999|1"}
     of = lambda names: {"llama.cpp o/a short-chat|3": 1, **{label[n]: 3 for n in names if n in label}}  # noqa: E731
 
-    def takes(names, hours=1.0, last=None, made=pinned, launches=None, out=()):
+    def takes(names, hours=1.0, last=None, made=pinned, launches=None, out=(), tag="new"):
         """Minutes the list of these rows is taken to need. `last`: its newest run on record took this long, with `made`.
         `out`: the builds the run leaves out."""
         cells = os.path.join(tmp, "beside-hours.cells")
@@ -9905,10 +9906,10 @@ def beside_hours(tmp, dj):
         if last:
             lengths |= {"rounds": {key: [last]}, "made": {key: [of(made)]}}
         dev = {"extra_cells": [{"cells": cells, "expected_hours": hours}]}
-        s = eta.Sitting(eta.plan_stages([("matrix", cells, "new")], dev, "s26", lengths, out=lambda f: out), lengths)
+        s = eta.Sitting(eta.plan_stages([("matrix", cells, tag)], dev, "s26", lengths, out=lambda f: out), lengths)
         week = eta.PhoneWeek.__new__(eta.PhoneWeek)     # the week a release is planned into asks the same way
         week.anchor, week.lengths = eta.Stage("matrix", "none", "anchor", rows=[]), lengths
-        old = eta.plan_stages([("matrix", cells, "new")], dev, "s26", lengths)[0]
+        old = eta.plan_stages([("matrix", cells, tag)], dev, "s26", lengths)[0]
         old.rows = [r for r in old.rows if not r.beside]
         planned = (week.need(old, [r for r in s.stages[0].rows if r.beside])
                    - eta.Sitting([week.anchor], lengths).start_length(week.anchor))
@@ -9926,6 +9927,9 @@ def beside_hours(tmp, dj):
        "a run on record counts as it is only for the lines it had: new ones are added, those that went are taken off")
     ok(takes((*pinned, "new lm"), hours=3.0, launches={label["lm"]: [700.0]}) == 180 + 3 * 700 / 60,
        "a line whose launches were measured is added with their length")
+    native = [takes((*pinned, "new cpp"), tag="native-test", last=last) for last in (None, 3600.0)]
+    ok(native == [share(("lm", "cpp", "new cpp"), ("lm", "cpp")), got["cpp"]],
+       f"a native list takes the pace of its payload from its written hours, of the whole run from its log ({native})")
     # what the release did changes nothing about the pinned rows, and is bounded
     known, slow, new = {label[n]: [600.0] for n in ("lm", "cpp")}, {label["new lm"]: [3000.0]}, (*pinned, "new lm")
     build, budget = "litert-lm/v9.9.9", dj.beside_guard.SLOW_BUDGET_S
@@ -9975,6 +9979,18 @@ def releases_at_once(dj, key):
     return len(set().union(*(dj.hold_eta.releases_beside(os.path.join(ROOT, e["cells"]), key) for e in lists)))
 
 
+def turns_before(lines, runs):
+    """How often each list had all its lines of each release, counting a line in whichever list ran it."""
+    had = collections.Counter(row for pair, _ in runs for row in lines[pair])
+    return {pair: min(had[row] for row in rows) for pair, rows in lines.items()}
+
+
+def early_turns(had, week):
+    """Lists that ran ahead of one with fewer turns of the same release when its lines had time and room."""
+    return [f"{v}: {t} before {x}" for i, ((t, v), time_for) in enumerate(week) for (x, other), _ in week[i + 1:]
+            if v == other and had[x, other] < had[t, v] and (x, other) in time_for]
+
+
 def whole_weeks(tmp, dj, share=0, shares=1):
     """What a phone gets through in its weeks (§13): seven evenings and nights each, by the job's own code. A run that
     never comes is a hole in the week's table that no single night shows. Then weeks with a lost night. `share` of
@@ -10016,14 +10032,13 @@ def whole_weeks(tmp, dj, share=0, shares=1):
         got, floor, second = [], dj.free_floor_gb(w.dev), []
         # the lines of two releases at once take a night of each week: on a phone with little room the largest list comes a week later
         for n in range(4 if released and released[1][key].get("releases", 1) > 1 else 3):
-            had, ran_with = {t: sum(1 for x, builds, _ in w.with_lines if x == t and builds) for t in w.lines}, len(w.with_lines)
+            had, ran_with = turns_before(w.lines, w.with_lines), len(w.with_lines)
             gone = () if lost is None else ((lost + 2 * n) % 7,)
             ran = w.week(sunday + datetime.timedelta(days=7 * n), lost=gone)
             left = [t for t in w.tags.values() if t not in ran]
             said = [f"{t} {a:%a %H:%M}-{b:%H:%M}" for t, runs in w.took.items() for a, b, _ in runs[-1:] if t in ran]
             got.append((ran, left))
-            week = [(t, late) for t, builds, late in w.with_lines[ran_with:] if builds]
-            second += [f"week {n + 1}: {t} before {x}" for i, (t, late) in enumerate(week) for x, _ in week[i + 1:] if had[x] < had[t] and x not in late]
+            second += [f"week {n + 1}: {word}" for word in early_turns(had, w.with_lines[ran_with:])]
             print(f"  {key}, {free:g} GB free, "
                   + (f"{released[1][key]['lines']} lines of a newer release beside, " if released else "") + f"week {n + 1}"
                   + "".join(f", the night of {sunday + datetime.timedelta(days=7 * n + g + 1):%a} lost" for g in gone) + ": ran "
@@ -10059,7 +10074,7 @@ def whole_weeks(tmp, dj, share=0, shares=1):
         if released is None:
             plain[name] = [len(left) for left in lefts]
         else:
-            before, turns = plain[name.removesuffix(released[2])], {t: sum(1 for x, builds, _ in w.with_lines if x == t and builds) for t in w.lines}
+            before, turns = plain[name.removesuffix(released[2])], turns_before(w.lines, w.with_lines)
             counts = [len(x) for x in lefts[:len(before)]]
             # a week of the S26 never holds all its lists, and those it leaves out come first in the next: which ones a week has
             # left changes with every list, so its three weeks count together; so do those with nights lost, which nobody foresees
@@ -10147,6 +10162,13 @@ def lost_nights_cases(tmp, dj):
 def release_order_cases(tmp, dj):
     """A list goes before all others for a newer release only while it owes that release numbers (§16, release_first)."""
     print("--- a newer release in the order of a week: first numbers first, then the week's order again")
+    # A line shared with another list counts there too, but only for its release. The least measured line sets the turn.
+    a, b, c, other = ("a", "b99999"), ("b", "b99999"), ("c", "b99999"), ("a", "v9.0.0")
+    lines = {a: {"one", "two"}, b: {"one"}, c: {"one", "three"}, other: {"four"}}
+    had = turns_before(lines, [(a, set()), (b, set())])
+    early = early_turns(had, [(a, {b, other}), (b, {a, c, other}), (c, set()), (other, set())])
+    ok(had == {a: 1, b: 2, c: 0, other: 0} and early == ["b99999: b before c"],
+       f"each release has its own turns, including a line measured in two lists ({had}, {early})")
     base = os.path.join(tmp, "release-order")
     os.makedirs(base)
     line = "android litert-lm m/{} short-chat backend=gpu file=m.litertlm"
@@ -10366,6 +10388,13 @@ def release_order_cases(tmp, dj):
     ok(before and len(with_lines) > 1 and with_lines[0] in ran and said.intersection(ran) and all(
         nights.get(tag) and nights[tag][0] <= monday + datetime.timedelta(days=n) for n, tag in enumerate(with_lines)),
        f"a release whose lines are new in {with_lines}: its first numbers come the first night, these lists one a night at least ({ran}; {nights})")
+
+    # Two lists of one hour each and one hour left for a release. A list that waits its turn still has time.
+    f, g = list(w.tags)[:2]
+    first = [(f, {"b99999": 0, "v9.0.0": 0}), (g, {"b99999": 1})]
+    w.settle(first, first, lambda cells, out: 3600 * (1 + len(dict(first)[cells]) - len(out)), dj.beside_turns.Nights(10800, 10800, 0))
+    ok(w.time_for == {(w.tags[f], "b99999"), (w.tags[g], "b99999")},
+       f"only the release that had no time gives up its turn ({w.time_for})")
 
 
 def cut_list_cases(tmp, dj):
