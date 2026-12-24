@@ -687,6 +687,9 @@ jobs:
       - name: what a firing that was cut leaves beside a machine of its own
         if: ${{ !cancelled() }}
         run: python scripts/test_leftover_beside.py
+      - name: a new llama.cpp release tried with the launches of the text rows beside the pinned one (stand-in releases; no network; the launches skip without a phone's shell)
+        if: ${{ !cancelled() }}
+        run: python scripts/test_llama_release_check.py
       # end of the tests
 
   windows-week-selftest:

@@ -18,7 +18,8 @@ one runs at a time, and each step is done once. Design: releases/README.md, "The
            next tick on as they stand, without checks, and nothing is added to them
   prepare  scripts/version_trigger.py run at origin/main: on the page host (ops/local-paths.json, page_host and page_host_dir),
            or here without those keys. The request comes back whole, with a list of its files' sums, or not at all. A connection
-           that is cut costs nothing: the next look, or the next tick, finds the same run there
+           that is cut costs nothing: the next look, or the next tick, finds the same run there. A build of llama.cpp is tried
+           first: the phones' own launch script around its server and the pinned one (scripts/llama_release_check.py)
   word     a person's (WORD.json, `./bench version-trigger approve`), or the switch beside_auto in the checkout's own
            ops/autopilot/switch.local.json.
            The switch allows less than a person can: every check of the workflow ran and passed, and the change is lines beside
@@ -429,6 +430,11 @@ def look_here(folder):
 
 # ---------------------------------------------------------------- the preparation, on the page host or here
 
+def give_way():
+    """This process and what it starts take the processor after everybody else's."""
+    os.nice(10)
+
+
 def prepare_there(folder):
     """The part that runs on the page host (or here without one), in FOLDER with job.json and the inputs: a clean checkout of the
     base commit in a clone of its own, the version trigger, the checks. Leaves back/ with SUMS.json, then END."""
@@ -445,11 +451,11 @@ def prepare_there(folder):
 
     said = []
 
-    def sh(*cmd, cwd=None, ok=(0,), wanted=None):
+    def sh(*cmd, cwd=None, ok=(0,), wanted=None, gentle=True, env=None):
         print(f"$ {' '.join(map(str, cmd))[:300]}", flush=True)
         lines = []
         with subprocess.Popen(cmd, cwd=cwd, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True,
-                              errors="replace") as p:
+                              errors="replace", env={**os.environ, **(env or {})}, preexec_fn=give_way if gentle else None) as p:
             try:
                 for line in p.stdout:           # into the log as it comes: at_work reads it there
                     print(line, end="", flush=True)
@@ -564,6 +570,7 @@ def prepared(job, folder, bench, work, sh):
         sys.path.insert(0, os.path.join(bench, "scripts"))
         import version_trigger as vt
         from pathlib import Path
+        give_way()
         scratch, result = Path(work) / "again", Path(work) / "result"
         result.mkdir()
         vt.git(bench, "clone", "-q", "--shared", "--no-checkout", bench, str(scratch))
@@ -579,6 +586,15 @@ def prepared(job, folder, bench, work, sh):
     if not job["checks"]:           # its lines are on main already: the request says what they are, and nobody asks what the checks say
         hand_over(quick)
         return dict(rc=0, kind="request", why="a new request without checks")
+    if job["runtime"] == LLAMA:
+        # its server beside the pinned one, by the script that starts it on the phones: a word that changed in what it says at its start
+        # would cost every launch of the night. It has a time limit, so it does not give way to others.
+        # Without its yes there is no request: it is asked again at the next ticks, then a person is. What it makes lies in WORK, which
+        # goes with the run also when a measurement ends it
+        os.makedirs(os.path.join(work, "tmp"), exist_ok=True)
+        sh(sys.executable, "-B", os.path.join(bench, "scripts", "llama_release_check.py"), job["version"], "--pinned", request["pinned"],
+           "--cache", os.path.join(os.path.dirname(os.path.dirname(folder)), "engines"), cwd=folder, gentle=False,
+           env={"TMPDIR": os.path.join(work, "tmp")})
     whole = trigger(os.path.join(work, "whole"), "--at-once", str(job["at_once"]))
     if not whole:
         raise Held("the version trigger wrote the patches but no request with checks")
@@ -682,7 +698,7 @@ class There(Here):
             rc, _, err = self.ssh(
                 f"umask 077; test -d {there} && exit 0; mkdir -p {self.home}/runs && rm -rf {there}.new && mkdir {there}.new && "
                 f"tar -xzf - -C {there}.new && mv {there}.new {there} && cd {there} && "
-                f'{{ {RUN_MARK}="$PWD" nohup setsid nice -n 10 python3 -B road.py _there "$PWD" > log 2>&1 < /dev/null & }}', stdin=fh)
+                f'{{ {RUN_MARK}="$PWD" nohup setsid python3 -B road.py _there "$PWD" > log 2>&1 < /dev/null & }}', stdin=fh)
         if rc != 0:
             raise Held(f"the preparation did not start on {self.words} (exit {rc}: {err})")
 

@@ -45,7 +45,8 @@ RUNNERS = ["android/bench/endurance_cell.py", "android/bench/parsers.py", "andro
            "scripts/import_litert_cli.py", "scripts/litertlm_npu_mac.py", "scripts/mlxlm_mac.py",
            "scripts/run_windows_matrix.py"]
 # the files that name protocolFlags and only read it
-READERS = ["android/bench/run_campaign.py", "scripts/beside_guard.py", "scripts/build_summary.py", "scripts/dashboard_post.py", "scripts/pair.py",
+READERS = ["android/bench/run_campaign.py", "scripts/beside_guard.py", "scripts/build_summary.py", "scripts/dashboard_post.py",
+           "scripts/llama_release_check.py", "scripts/pair.py",
            "scripts/run_flags.py", "scripts/session_check.py"]
 # one flag of each line of the table that ends the run, and of each that tells something
 ENDING = ["low-power-mode", "engine-exit-1", "engine-exit-None", "engine-exit--9", "engine-timeout", "timeout", "host-adb-failure",

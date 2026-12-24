@@ -3,6 +3,7 @@
 
   python3 scripts/release_road_selftest.py [CASE ...]     # default: every case; they do not depend on each other
 """
+import contextlib
 import csv
 import datetime
 import fcntl
@@ -2610,6 +2611,54 @@ def timing(w):
         for text in ("", f"a run pid {gone.pid} since then\n"):
             lock.write_text(text)
             road.fetch()
+
+
+@case()
+def server_check(w):
+    """a build of llama.cpp is tried before its checks run: without a yes there is no request, and its last words are the reason"""
+    source, home = w.temp / "engine-source", w.temp / "engine-home"
+    git(w.temp, "init", "-q", "-b", "main", str(source))
+    put(source, "scripts/version_trigger.py", f"""import json, os, pathlib, sys
+said = lambda key: sys.argv[sys.argv.index(key) + 1]
+out = pathlib.Path(said("--out")) / (said("--only") + "-" + said("--release"))
+out.mkdir(parents=True)
+(out / "beside.patch").write_text("x")
+(out / "REQUEST.json").write_text(json.dumps(dict(pinned="b100", beside=dict(patch="beside.patch"), move=dict(patch=None), platforms={{}})))
+with open({str(w.temp / "calls")!r}, "a") as fh:
+    print("checks" if "--no-checks" not in sys.argv else "lines", os.nice(0), file=fh)
+""")
+    put(source, "scripts/llama_release_check.py", f"""import json, os, sys, tempfile
+if tempfile.gettempdir() != os.path.join(os.getcwd(), "work", "tmp"):
+    sys.exit("its files would stay in " + tempfile.gettempdir())
+with open({str(w.temp / "calls")!r}, "a") as fh:
+    print("server", *sys.argv[1:], os.nice(0), file=fh)
+code, words = json.load(open({str(w.temp / "answer.json")!r}))
+print("b305 beside b100")
+print(words)
+sys.exit(code)
+""")
+    base = commit(source, "Two scripts")
+    # the lines and the checks give way to other work, and the server's check, which has a time limit, does not
+    here = os.nice(0)
+    lines, asked, checks_ran = (f"{words} {nice}" for words, nice in (
+        ("lines", min(19, here + 10)), (f"server b305 --pinned b100 --cache {home / 'engines'}", here), ("checks", min(19, here + 10))))
+    os.environ.update(w.env)
+    for n, (code, words, runtime, checks, kind, why, calls) in enumerate((
+            (0, "the same", "llama.cpp", True, "request", "a new request", [lines, asked, checks_ran]),
+            (1, "it names its address in other words", "llama.cpp", True, None, "llama_release_check.py", [lines, asked]),
+            (2, "not tried: no network", "llama.cpp", True, None, "exit 2: not tried", [lines, asked]),
+            (1, "x", "llama.cpp", False, "request", "a new request without checks", [lines]),
+            (1, "x", "litert-lm", True, "request", "a new request", [lines, checks_ran]))):
+        folder = home / f"runs/{n}"
+        put(folder, "free.json", {})
+        put(folder, "job.json", dict(url=str(source), base=base, runtime=runtime, version="b305", date="2026-12-24", at_once=1, checks=checks))
+        put(w.temp, "answer.json", [code, words])
+        (w.temp / "calls").write_text("")
+        with contextlib.redirect_stdout(io.StringIO()):
+            rr.prepare_there(str(folder))
+        end, done = read(folder / "END"), (w.temp / "calls").read_text().splitlines()
+        assert (end["kind"], end["rc"], done) == (kind, 0 if kind else 1, calls) and why in end["why"], (n, end, done)
+        assert kind or words in end["why"], end
 
 
 @case(host=True)

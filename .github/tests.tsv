@@ -153,6 +153,9 @@ windows-week-selftest	60	python scripts/windows_week_others_selftest.py --jobs 8
 
 linux-week-selftest	100	python scripts/test_linux_week.py	the Linux CPU column's week against a host that is a folder (stand-in engines)
 linux-week-selftest	5	python scripts/test_linux_launch.py	the launches of that list: nothing else runs beside them, and what each engine reports (stand-ins)
+linux-week-selftest	25	python scripts/test_weekly_starts.py	what each start of the weekly job may begin (made-up schedules)
+linux-week-selftest	25	python scripts/test_leftover_beside.py	what a firing that was cut leaves beside a machine of its own
+linux-week-selftest	2	python scripts/test_llama_release_check.py	a new llama.cpp release tried with the launches of the text rows beside the pinned one (stand-in releases; no network; the launches skip without a phone's shell)
 
 release-morning-selftest	160	python scripts/test_release_morning.py	a new release is measured on the next free morning of the PC and the Linux host (stand-ins)
 release-morning-selftest	5	python scripts/test_release_programs.py	which programs of a release a host has, from its records
