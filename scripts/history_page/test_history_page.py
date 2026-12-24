@@ -1117,6 +1117,21 @@ class HistoryPage(unittest.TestCase):
                 history.main(["digest", "--results", self.results.path, "--next", wrong])
             self.assertEqual(end.exception.code, 2)
 
+    def test_the_next_session_of_one_sitting(self):
+        """Phones may be measured on days of their own: a number names the next session of the sitting it comes from."""
+        self.pair_that_fell()
+        sitting = "2026-12-23-cloud-week-m1q-36-android"
+        for given, planned in ((f"{sitting}=2026-12-28", "the next session is 28 December 2026"), (f"{sitting}=", "no session is planned"),
+                               ("another=2026-12-28", "the next session is 30 December 2026")):
+            text, changes = self.digest("--next", "2026-12-30", "--next-of", given)
+            self.assertEqual((changes["open"][0]["now"]["sitting"], changes["next_session"]), (sitting, "2026-12-30"))
+            for where in (text, changes["open"][0]["said"], self.page("--next", "2026-12-30", "--next-of", given)):
+                self.assertIn(planned, where)
+        for wrong in (sitting, "=2026-12-28", f"{sitting}=tomorrow"):
+            with self.assertRaises(SystemExit) as end, contextlib.redirect_stderr(io.StringIO()):
+                history.main(["digest", "--results", self.results.path, "--next-of", wrong])
+            self.assertEqual(end.exception.code, 2)
+
     def test_a_pair_stays_one_when_the_new_version_runs_again_that_night(self):
         self.results.session("2026-12-23", [("litert-lm-gpu", "v0.20.0", 100, 1000), ("litert-lm-gpu", "v0.21.0", 80, 1000)], run="0001")
         self.results.session("2026-12-23", [("litert-lm-gpu", "v0.21.0", 81, 1000)], run="0001", at="14:00", tag="alone")

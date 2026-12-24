@@ -68,6 +68,8 @@ def main(argv=None):
     for one in (page, text):
         one.add_argument("--next", metavar="WHEN", type=moment, help="when the next session is, a day or a time with its zone "
                          "(YYYY-MM-DD or YYYY-MM-DDThh:mmZ). Shown with pending comparisons. Omit if none is planned")
+        one.add_argument("--next-of", metavar="SITTING=WHEN", type=sitting_moment, action="append", default=[], help="the same for the numbers "
+                         "of one session, a folder of raw/, where its next session is another one; an empty WHEN: none is planned for it")
         one.add_argument("--results", metavar="DIR", help="a results folder (default: this checkout's results/)")
         one.add_argument("--subject", metavar="NAME", help="tell it from the side of one runtime, for example litert-lm")
     args = parser.parse_args(argv)
@@ -94,7 +96,7 @@ def main(argv=None):
         return stop(f"--subject {args.subject}: give one of {', '.join(name for _, name in names.RUNTIMES)}")
     target = os.path.join(records.ROOT, ".dashboard", "history") if mine else os.path.join(results, "page")
     if args.command == "page":
-        return write_page(args, news.compute(records.read(results), subject, args.next or ""), target, atomic_write)
+        return write_page(args, news.compute(records.read(results), subject, args.next or "", next_of=dict(args.next_of)), target, atomic_write)
     away = [name for name in args.run if not os.path.isdir(os.path.join(results, "raw", name))]
     if away and (not args.cells or away == args.run):       # with the list, a device that left nothing is told by its rows
         return stop(f"--run {away[0]}: {results}/raw has no folder of that name")
@@ -106,7 +108,7 @@ def main(argv=None):
         except Exception:  # noqa: BLE001 - its traceback would end with 1, which says that the new version failed
             traceback.print_exc()
             return stop("the comparison itself broke, and says nothing about the new version")
-    return write_digest(args, news.compute(records.read(results), subject, args.next or "", set(args.run)), target, atomic_write)
+    return write_digest(args, news.compute(records.read(results), subject, args.next or "", set(args.run), dict(args.next_of)), target, atomic_write)
 
 
 def against_older(args, results, subject, target, atomic_write):
@@ -118,7 +120,7 @@ def against_older(args, results, subject, target, atomic_write):
     if why:
         return stop(why)
     news.as_it_stood(folder, set(args.run), subject, args.older, args.cells)
-    return write_digest(args, news.compute(folder, subject, args.next or "", set(args.run)), target, atomic_write)
+    return write_digest(args, news.compute(folder, subject, args.next or "", set(args.run), dict(args.next_of)), target, atomic_write)
 
 
 def moment(text):
@@ -127,6 +129,14 @@ def moment(text):
     if "T" in text and at.tzinfo is None:
         raise ValueError(text)
     return text
+
+
+def sitting_moment(text):
+    """'SITTING=WHEN' -> (the sitting, the moment or "")."""
+    sitting, given, at = text.partition("=")
+    if not (sitting and given):
+        raise ValueError(text)
+    return sitting, at and moment(at)
 
 
 def stop(reason):

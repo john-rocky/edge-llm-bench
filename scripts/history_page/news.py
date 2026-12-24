@@ -35,9 +35,10 @@ JUDGED = ("decode_tps", "prefill_tps", "mem_peak_mb")   # regression_watch's thr
 CALLED = ("slower", "faster")                            # verdicts that are a change; for memory: more, less
 
 
-def compute(folder, subject=None, next_session="", run=()):
+def compute(folder, subject=None, next_session="", run=(), next_of=None):
     """The whole content of the page and of the short text. subject: the runtime they are about; None = no side taken.
-    next_session: the day or the time of the next one, "" when none is planned. run: the folders of the last run, where they are given."""
+    next_session: the day or the time of the next one, "" when none is planned; next_of: {sitting: the same for its numbers}. run: the
+    folders of the last run, where they are given."""
     lines = build_lines(folder)
     last, first_day, last_day = last_run(folder, lines, run)
     for line in lines:
@@ -50,7 +51,7 @@ def compute(folder, subject=None, next_session="", run=()):
     return {"folder": folder, "lines": lines, "tables": tables, "last": last, "first_day": first_day, "last_day": last_day,
             "changes": changes(tables, last, subject), "missing": missing(folder, lines, last), "absent": absent(folder, last), "less": less(folder, last),
             "failed_runs": failed_runs(folder, lines, last, subject),
-            "subject": subject, "next_session": next_session}
+            "subject": subject, "next_session": next_session, "next_of": next_of or {}}
 
 
 def newest(versions):

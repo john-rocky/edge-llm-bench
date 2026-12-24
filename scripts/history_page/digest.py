@@ -507,8 +507,8 @@ def _largest(data, items):
 
 
 def not_decided(data, c):
-    """The words of a change that waits, with the next session."""
-    return not_decided_yet(c, data["next_session"])
+    """The words of a change that waits, with the next session of the sitting that measured it."""
+    return not_decided_yet(c, data["next_of"].get(c["point"]["sitting"], data["next_session"]))
 
 
 def told(data):
