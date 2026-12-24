@@ -49,6 +49,7 @@ import quiet_mac  # noqa: E402
 import release  # noqa: E402
 import run_mac_matrix  # noqa: E402
 import version_trigger  # noqa: E402
+from settings import end_time, local_settings  # noqa: E402
 from session import bench_commit, less_of  # noqa: E402
 from store import Folder, aside, local_doc, sync  # noqa: E402
 
@@ -126,21 +127,9 @@ def options(row):
 
 def mac_settings(settings):
     """The part of cloud-week.json for this Mac, and the list it measures."""
-    given = settings.get(DEVICE) or {}
-    unknown = sorted(set(given) - set(SETTINGS))
-    if unknown:
-        raise ValueError(f"{DEVICE} has no setting {', '.join(unknown)}; there are {', '.join(SETTINGS)}")
-    out = {**SETTINGS, **given}
-    for key in ("start", "end_by"):
-        if not re.fullmatch(r"([01]\d|2[0-3]):[0-5]\d", str(out[key])):
-            raise ValueError(f"{DEVICE}: {key} is a time like 01:00, not {out[key]!r}")
+    out = local_settings(settings, DEVICE, SETTINGS)
     if type(out["beside_models"]) is not int or out["beside_models"] < 0:
         raise ValueError(f"{DEVICE}: beside_models is a whole number from 0 up")
-    for key in ("disk_gb", "hours"):
-        if not isinstance(out[key], (int, float)) or isinstance(out[key], bool) or out[key] <= 0:
-            raise ValueError(f"{DEVICE}: {key} is a number above 0, not {out[key]!r}")
-    if not isinstance(out["memory_share"], (int, float)) or not 0 < out["memory_share"] <= 1:
-        raise ValueError(f"{DEVICE}: memory_share is a number like {mac_list.MEMORY_SHARE}, not {out['memory_share']!r}")
     path = Path((settings.get("lists") or {}).get(DEVICE) or mac_list.CELLS).expanduser()
     return out, path if path.is_absolute() else ROOT / path
 
@@ -214,25 +203,6 @@ def read_list(path, newest=False):
     for item in items.values():
         item.anchor = anchor_file if anchor_file and anchor_file not in item.files else None
     return anchor, list(items.values()), catalog
-
-
-def end_time(mac_settings_, now, scheduled):
-    """(the clock time after which no launch starts, or None when a scheduled run is outside its hours). A run by hand
-    gets as long as a night has."""
-    def at(text, day):
-        hour, minute = map(int, text.split(":"))
-        return day.replace(hour=hour, minute=minute, second=0, microsecond=0)
-    day = datetime.datetime.fromtimestamp(now)
-    start, end = at(mac_settings_["start"], day), at(mac_settings_["end_by"], day)
-    if end <= start:
-        if day < end:
-            start -= datetime.timedelta(days=1)
-        else:
-            end += datetime.timedelta(days=1)
-    if not scheduled:
-        return now + (end - start).total_seconds()
-    # launchd starts a job a few seconds after its minute, never before it
-    return end.timestamp() if start <= day < end else None
 
 
 # ---------------------------------------------------------------- what was done before

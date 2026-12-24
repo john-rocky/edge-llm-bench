@@ -42,12 +42,16 @@ def run(*command, text=None):
 
 
 def start_of(settings):
-    """(hour, minute) of cloud-week.json; the Mac's own start time counts for the whole command."""
-    text = START
+    """(hour, minute) of cloud-week.json; one start time counts for the whole command."""
+    text, device = START, "this-mac"
     if settings.is_file():
-        text = (json.loads(settings.read_text()).get("this-mac") or {}).get("start", START)
+        given = json.loads(settings.read_text())
+        devices = given.get("devices", [])
+        if "this-phone" in devices and "this-mac" not in devices:
+            device = "this-phone"
+        text = (given.get(device) or {}).get("start", START)
     if not re.fullmatch(r"([01]\d|2[0-3]):[0-5]\d", str(text)):
-        raise ValueError(f"{settings.name}: this-mac start is a time like 01:00, not {text!r}")
+        raise ValueError(f"{settings.name}: {device} start is a time like 01:00, not {text!r}")
     return tuple(map(int, text.split(":")))
 
 

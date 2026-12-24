@@ -232,19 +232,22 @@ def low_battery(serial):
             and power["rawStatus"] != 2 and power["batteryState"] != "charging")
 
 
-def wait_nominal(out_dir):
+def wait_nominal(out_dir, *, serial=None, until=None):
+    """A weekly campaign can wait until another night if the phone stays hot."""
     t0 = time.time()
     name = "unavailable"
     deadline = float(os.environ.get("BENCH_SESSION_DEADLINE", "inf"))
+    if until is not None:
+        deadline = min(deadline, until, t0 + THERMAL_WAIT)
     if GUARD is not None and GUARD.wait_until is not None:
         deadline = min(deadline, GUARD.wait_until)
     while time.time() - t0 < THERMAL_WAIT and time.time() < deadline:
-        raw, name = thermal_status(SERIAL)
+        raw, name = thermal_status(serial or SERIAL)
         if raw == 0:
             return name
         print(f"thermal gate: status={name} — waiting…")
         time.sleep(min(30, max(0, deadline - time.time())))
-    if os.environ.get("BENCH_WEEK_FILES"):
+    if until is not None or os.environ.get("BENCH_WEEK_FILES"):
         raise SystemExit("the phone is still too hot")
     with open(os.path.join(out_dir, "THERMAL_GATE.txt"), "a") as fh:
         fh.write(f"gate timeout after {THERMAL_WAIT}s at {time.strftime('%F %T')}; ran anyway\n")
@@ -300,7 +303,7 @@ def run_payload_once(cell, out_dir, made):
     if weekly and low_battery(SERIAL):
         raise SystemExit("the battery is low and not charging")
     rc = run_cell_once(cell, out_dir, 1)
-    if weekly and rc and not newer:
+    if weekly and rc and not newer and not cell_records(cell, out_dir):
         raise SystemExit("a launch did not finish")
     battery_rise()
     if rc == TOO_WARM:

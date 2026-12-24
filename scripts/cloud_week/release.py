@@ -193,11 +193,13 @@ def as_pinned(lines, pins, log):
     return out
 
 
-def on_this_phone(lines, device, pins):
+def on_this_phone(lines, device, pins, gpu=None):
     """The rows with llama.cpp's build for this phone, where a row on the CPU names none: with an Adreno GPU, so with a Qualcomm chip, it is
     the release's build for Snapdragon, made for these chips. Every other phone runs the general one for Android, the pinned."""
     label = f"{pins['android_pins']['llama.cpp']}-snapdragon"
-    if run_ddp.device_entry(device).get("gpu") != "adreno" or label not in pins["llama.cpp"]:
+    if gpu is None:
+        gpu = run_ddp.device_entry(device).get("gpu")
+    if gpu != "adreno" or label not in pins["llama.cpp"]:
         return lines
     return [twin_of(line, {"engine-build": label}) if line.split()[1] == "llama.cpp" and not {"backend", "engine-build", "ubatch"} & set(options(line))
             else line for line in lines]
@@ -587,15 +589,15 @@ def legacy_rows(rows, ctx):
     return rows
 
 
-def prepare(lines, ctx, bin_dir):
+def prepare(lines, ctx, bin_dir, *, attached=None):
     """The rows this run measures, with every build they need on this computer -> (rows, extra pins, versions beside,
     what could not be had, the rows that are left out with the reason)."""
     pins, extra, labels, lost, absent, named = run_cell.load_pins(), {}, [], [], {}, lines
-    phone = run_ddp.device_entry(ctx.device)["identifier"]
+    phone = attached["model"] if attached else run_ddp.device_entry(ctx.device)["identifier"]
     if ctx.own_list:
         lines = as_pinned(lines, pins, ctx.log)
     named = {(line.split()[1], options(line)["engine-build"]) for line, now in zip(named, lines) if line != now}
-    lines = on_this_phone(lines, ctx.device, pins)
+    lines = on_this_phone(lines, ctx.device, pins, attached and attached["gpu"])
     index, look = ctx.index, ctx.settings.get("look")
     versions = dict(look) if look else newer(index, pins) if ctx.settings["new_releases"] else {}
     if ctx.settings["new_releases"] and not look:      # a look names its release, and nothing else is asked of it
@@ -630,7 +632,7 @@ def prepare(lines, ctx, bin_dir):
             continue
         # llama.cpp's two files are two archives, and one can come later: it holds up only the rows that run it
         absent.update({label: f"{runtime} {tag} is new, but its build {label} could not be fetched ({why})" for label, why in failed.items()})
-    for engine in ctx.settings["engines"]:
+    for engine in () if attached else ctx.settings["engines"]:
         try:
             label, entry = named_build(Bucket(ctx.settings["bucket"]), bin_dir, engine, ctx.log)
         except (OSError, EOFError, ValueError, RuntimeError, SystemExit, Refused, tarfile.TarError, zlib.error) as exc:
@@ -680,6 +682,8 @@ def prepare(lines, ctx, bin_dir):
         ctx.log(f"{runtime} {tag} is newer than {pins['android_pins'][runtime]}: measured beside it until two runs can compare them, in four runs at most, then alone")
     required = [row for row in rows if not options(row).get("beside") or same_row(row)[0] not in extras]
     for runtime, label in sorted({b for b in (build_of(row, pins, phone) for row in required) if b}):
+        if attached:     # the weekly driver fetches only the programs of rows that fit, after the plan
+            continue
         if "dir" in pins.get(runtime, {}).get(label, {}):      # priced without its own files (unread_build)
             continue
         try:

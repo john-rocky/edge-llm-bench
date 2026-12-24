@@ -99,6 +99,16 @@ def row_counts(ran, planned, silent, skipped):
     return counts
 
 
+def engines_of(records):
+    """The versions the runner observed, by runtime."""
+    engines = {}
+    for r in records:
+        runtime = next((name for name in ("litert-lm", "llama.cpp", "executorch", "mlx") if r["runtime"].startswith(name)),
+                       r["runtime"])
+        engines.setdefault(runtime, set()).add(r["engineVersion"])
+    return {name: sorted(found) for name, found in sorted(engines.items())}
+
+
 def finish(ctx, folder, planned, results, numbers, records, started):
     """Write the file and give the driver's answer. numbers = {row: "" or why it has no number}, records = the records
     of the folder, planned["lost"] = sentences for the files and builds that could not be had. What the limit cut off, a model,
@@ -116,17 +126,12 @@ def finish(ctx, folder, planned, results, numbers, records, started):
     lost = [f"{r['name']}: {r['reason']}" for r in failed] + planned.get("lost", [])
     over = planned["list"].get("over_limit", [])        # models that were not even planned: their rows are in planned["skips"]
     state = "failed" if not ran else "partial" if lost or silent else "complete"
-    engines = {}
-    for r in records:
-        runtime = next((name for name in ("litert-lm", "llama.cpp", "executorch", "mlx") if r["runtime"].startswith(name)),
-                       r["runtime"])
-        engines.setdefault(runtime, set()).add(r["engineVersion"])
     identifier = next((r["device"].get("modelIdentifier") for r in records), None)
     money = ctx.cloud
     doc = {"schema": SCHEMA, "bench_commit": bench_commit(), "pins": planned.get("pins"), "run": ctx.run, "device": ctx.device, "device_name": planned["device_name"],
            "device_identifier": identifier and f"{identifier} (DDP {ctx.device})", "platform": os.path.basename(folder).rsplit("-", 1)[-1],
            "campaign": os.path.basename(folder), "started": iso(started), "ended": iso(ctx.store.now()), "state": state,
-           "engines": {name: sorted(found) for name, found in sorted(engines.items())}, "list": planned["list"],
+           "engines": engines_of(records), "list": planned["list"],
            **less_of(planned.get("less")), "beside": planned.get("beside") or {}, **({"again": planned["again"]} if planned.get("again") else {}),
            "jobs": results, "rows_planned": len(planned["rows"]),
            "rows_with_records": len(ran), "records": len(records), "rows_without_number": missing, "changed": None,

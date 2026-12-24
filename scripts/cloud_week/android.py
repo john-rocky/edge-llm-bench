@@ -54,25 +54,34 @@ def listed_files(path, rows):
     return out, unread
 
 
+def requested(ctx, row):
+    return not release.is_second(row) or ctx.second_jobs and release.options(row)["turns"] not in ctx.aside
+
+
+def requested_rows(ctx, path):
+    """The Android list in weekly order, cut to the requested models."""
+    rows, later = rows_of(path, ctx.settings["executorch"]), []
+
+    look = ctx.settings.get("look")
+    if look:        # its few rows, whatever the setting models says
+        rows = [row for runtime in look for row in first_look.short(rows, runtime)]
+    elif ctx.own_list:
+        rows = [row for row in release.taken_first(path, rows) if requested(ctx, row)]
+        rows, later = release.first_models(rows, settings.models_of(ctx.settings, ctx.device))
+    if not rows:
+        raise SystemExit(f"{path}: no Android row")
+    return rows, later
+
+
 def plan(ctx):
     """What this phone would run, and what it would cost. Bills nothing; a run that goes on keeps its first plan."""
     kept = None if ctx.dry_run else read_doc(ctx.store, f"state/{ctx.run}/plan-{ctx.device}.json")
     if kept:
         return kept
     pins, path = session.pins_now(ctx.store.now()), ctx.settings["lists"][ctx.device]
-    rows, later, over = rows_of(path, ctx.settings["executorch"]), [], {}       # over = {model: its rows} of those the money does not pay for
-
-    def requested(row):
-        return not release.is_second(row) or ctx.second_jobs and release.options(row)["turns"] not in ctx.aside
-
+    rows, later = requested_rows(ctx, path)
+    over = {}
     look = ctx.settings.get("look")
-    if look:        # its few rows, whatever the setting models says
-        rows = [row for runtime in look for row in first_look.short(rows, runtime)]
-    elif ctx.own_list:
-        rows = [row for row in release.taken_first(path, rows) if requested(row)]
-        rows, later = release.first_models(rows, settings.models_of(ctx.settings, ctx.device))
-    if not rows:
-        raise SystemExit(f"{path}: no Android row")
     bin_dir = os.environ.get("BENCH_ANDROID_BIN_DIR") or run_cell.ANDROID_BIN_DIR
     rows, extra, versions, lost, dropped = release.prepare(rows, ctx, bin_dir)
     rows = release.legacy_rows(rows, ctx)
@@ -134,7 +143,7 @@ def plan(ctx):
                 part["without"] = release.OLDER
     unpaid = [row for lines in over.values() for row in lines]
     notes = [row for row in rows_of(path, ctx.settings["executorch"], notes=True) if release.label_of(row) in set(map(release.label_of, rows))
-             and requested(row)]
+             and requested(ctx, row)]
     dropped = [skip for skip in dropped if release.label_of(skip["row"]) in set(map(release.label_of, rows))]
     crowded = [row for row in dropped if row["reason"] not in lost]        # a build that is not to be had is said by itself
     if crowded:
@@ -238,19 +247,28 @@ def run(ctx, planned):
     return answer
 
 
+def speed(record):
+    metrics = record.get("metrics") or {}
+    return metrics.get("decodeTokensPerSecond") or metrics.get("promptTokensPerSecond")
+
+
+def no_number(runs):
+    """Why the counted passes give no number, or None when none printed a speed."""
+    out = [build_summary.why_no_number(path, r) for path, r in runs if speed(r)
+           and r["conditions"].get("countedPass") in (None, r["conditions"].get("iterationIndex"))]
+    return (session.no_run_counts(out) or session.why_no_cell(runs)) if out else None
+
+
 def why_not(cell, part, result, records, ddp):
     """"" when a row has a number, else one sentence why it has none. A run that printed a speed and has a flag that keeps it out of
     every number is none. Rows of two jobs may write records of one name (two files of one model): the session in the record
     tells them apart, and in one job the names differ."""
     mine = {name: r for name, r in records if r["conditions"]["ddp"]["sessionId"] == result["session"]
             and re.match(re.escape(cell["stem"]) + r"_\d{4}-\d\d-\d\dT", name)}
-    speeds = {name: r for name, r in mine.items()
-              if (r.get("metrics") or {}).get("decodeTokensPerSecond") or (r.get("metrics") or {}).get("promptTokensPerSecond")}
-    # a launch that does its task twice is in a number with one of the two passes, and its records name that one
-    out = [build_summary.why_no_number(os.path.join(os.path.dirname(ddp), "app-path-android", name), r) for name, r in speeds.items()
-           if r["conditions"].get("countedPass") in (None, r["conditions"].get("iterationIndex"))]
-    if out:
-        return session.no_run_counts(out) or session.why_no_cell([(os.path.join(os.path.dirname(ddp), "app-path-android", name), r) for name, r in mine.items()])
+    runs = [(os.path.join(os.path.dirname(ddp), "app-path-android", name), r) for name, r in mine.items()]
+    why = no_number(runs)
+    if why is not None:
+        return why
     if result["state"] != "complete" and not mine:
         return result["reason"]
     side = chr(ord("a") + part["session"]["jobs"][0].get("cells", [cell]).index(cell))
@@ -260,4 +278,4 @@ def why_not(cell, part, result, records, ddp):
     return (next((t for t in told if "failed" in t or "time limit" in t), "") or
             (f"every run failed, exit code {codes[0]}" if any(c != "0" for c in codes) else "") or
             next(iter(told), "") or
-            ("only the first answer of a launch printed a speed, and the second one counts" if speeds else "it ran and printed no speed"))
+            ("only the first answer of a launch printed a speed, and the second one counts" if any(speed(r) for r in mine.values()) else "it ran and printed no speed"))

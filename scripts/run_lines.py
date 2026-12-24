@@ -37,7 +37,7 @@ AWAY, WARM, BUSY, FILE, ENGINE, TIME, NO_START, UNKNOWN = STOPPED
 # the week on rented phones says how its own run ended (scripts/cloud_week/week.py): its lines stand in runs-cloud-week.tsv
 WEEK_STOPPED = ("a part is missing", "the limit cut the list", "no number", "by hand")
 LINE = re.compile(r"(\d{{4}}-\d\d-\d\d)\t((?:{0})(?:, (?:{0}))*)\t(?:schedule|person)\t(?:complete|stopped: (?:{1}))\t(?:0|[1-9]\d{{0,3}})".format(
-    "|".join(MACHINES), "|".join(STOPPED + WEEK_STOPPED)), re.A)
+    "|".join([*MACHINES, "phone"]), "|".join(STOPPED + WEEK_STOPPED)), re.A)
 PHONES = ("android", "iphone", "ddp")
 DAYS_BACK = 7       # a line that could not be made for so many days is not tried again
 HOUR = datetime.timedelta(hours=1)
