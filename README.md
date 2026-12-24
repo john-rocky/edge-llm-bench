@@ -59,7 +59,7 @@ This first run costs about 0.81 dollars. A week on a Galaxy S26, an iPhone 16 Pr
 
 Use the harness to check whether a new engine release changed speed on your devices, or to measure a model and keep every raw log.
 
-This repo publishes no rankings between runtimes. Every raw record is here, so you can build a leaderboard yourself with no device. With or without the raw records, this writes `LEADERBOARD.md`, which git ignores:
+This repo publishes no rankings between runtimes. The raw records are here, so you can build a leaderboard yourself with no device. With or without the raw records, this writes `LEADERBOARD.md`, which git ignores:
 
 ```bash
 python3 scripts/build_summary.py && python3 scripts/render_leaderboard.py
