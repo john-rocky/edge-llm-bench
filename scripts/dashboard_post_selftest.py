@@ -402,7 +402,7 @@ def device_id_scrub_cases(tmp):
 
 
 def checkout_tools(tmp):
-    """What the cases with checkouts of their own (ff_cases, page_lock_cases) make and read them with."""
+    """What the cases with checkouts of their own (ff_cases, brought_cases, page_lock_cases) make and read them with."""
     import dashboard_post as dp
     sw_on, sw_off = os.path.join(tmp, "switch-ff-on.json"), os.path.join(tmp, "switch-ff-off.json")
     write(sw_on, json.dumps({"push_bench": True, "push_page": False, "publish": False}))
@@ -649,8 +649,9 @@ def ff_cases(tmp, tools):
     rc, out = post_in(b, s, sw_on)
     row = last_row(b)
     ok(rc == 0 and at(b, "HEAD~1") == h0 and at(b, remote_main(r) + "~1") == w1 and "untracked working tree files would be overwritten" in row["note"]
+       and f"git refused it ({windows_dir}/rec.jsonl lies here in no commit and is not what {w1[:8]} brings;" in row["note"]
        and open(os.path.join(b, windows_dir, "rec.jsonl")).read() == '{"a copy": 1}\n',
-       f"b2: exit {rc}, no fast-forward, the untracked file as it was ({row['note'][-120:]})")
+       f"b2: exit {rc}, no fast-forward, the untracked file as it was, and the note names it ({row['note'][-260:]})")
 
     print("--- (ix) c: main holds a lane's local commit: no fast-forward, refused as before")
     b, r, w, raw = repo("ff-c")
@@ -1887,6 +1888,7 @@ def no_ranking_cases(tmp, tools):
               "llama.cpp Qwen3-0.6B short-chat: 12 % slower than its last run", "llama.cpp was still getting faster at its last pass",
               "GATE_FAIL litert-lm-cpu litert-community/LFM3-1.7B-LiteRT native-benchmark-1024x256 first='SPREAD 5.2'",
               "2026-09-14-catalog-int4-vs-int8 litert-lm and llama.cpp", "MLX and llama.cpp: failed 3 times, no tensor of 1 x 256 (or 4x8)",
+              "results 2026-12-25 Linux server (Ryzen 9 9950X), litert-lm-cpu: v0.21.0, llama.cpp: b13368", "ryzen 5800x, LiteRT-LM and llama.cpp",
               "it holds the place of the run, best read with the llama.cpp log"]
     stops = ["LiteRT-LM is faster than llama.cpp on this phone", "llama-cpp beats MLX", "On the GPU LiteRT-LM leads, ahead of MLX", "llama.cpp 1.4x LiteRT-LM", "MLX is 3 times as fast as llama.cpp",
              "MLX decodes twice as fast as llama.cpp", "## Runtimes, fastest first",
@@ -1968,6 +1970,206 @@ def no_ranking_cases(tmp, tools):
     sh(b, "git", "commit", "-q", "--amend", "-m", "results: LiteRT-LM is faster than MLX")
     ok("(the message: " in (dp.ranks_runtimes(b, [at(b)]) or ""), "ranking: the message is read as well")
     ok("could not be read" in (dp.ranks_runtimes(b, ["0" * 40]) or ""), "ranking: a commit that cannot be read is not pushed")
+
+
+def brought_cases(tmp, tools):
+    """(ix) d: files that lie here untracked and that origin/main brings with the same bytes, as a sitting does that was measured here and
+    posted from another checkout. The checkout goes over them, and they never leave the disk: the same file (inode) is there all the
+    time. Nothing else is entered, committed or lost by it."""
+    import dashboard_post as dp
+    (sw_on, sw_off, summary_rel, windows_dir, repo, win_commit, windows_results,
+     post_in, last_row, rows_of, at, porcelain, untracked, page_fixture) = tools
+    theirs = "results/raw/2026-10-18-another-job-mac/rec.jsonl"
+
+    def files(b, dirs):
+        """{path: (which file on the disk, its mode, its bytes)} of all that lies in these folders."""
+        found = {}
+        for d in dirs:
+            for folder, _, names in os.walk(os.path.join(b, d)):
+                for name in names:
+                    path = os.path.join(folder, name)
+                    with open(path, "rb") as fh:
+                        found[os.path.relpath(path, b)] = os.stat(path).st_ino, os.stat(path).st_mode, fh.read()
+        return found
+
+    def staged(b):
+        return set(sh(b, "git", "diff", "--cached", "--name-only", "--no-renames").splitlines())
+
+    def in_commit(b, name="HEAD"):
+        return {p for p in sh(b, "git", "show", "--name-only", "--format=", name).splitlines() if not p.startswith("results/summary/")}
+
+    def elsewhere(name):
+        """A sitting that lies in checkout b, posted from checkout w -> (b, r, w, raw, its dirs, w's commit). In b one of its folders
+        has a file that was not posted, and another job's record is staged."""
+        b, r, w, raw = repo(f"brought-{name}")
+        s = sitting(raw, 24)
+        for d in s:
+            shutil.copytree(os.path.join(b, d), os.path.join(w, d))
+        rc, _ = post_in(w, s, sw_on)
+        there = at(w)
+        write(os.path.join(b, s[1], "mine.txt"), "not posted\n")
+        write(os.path.join(b, theirs), "{}\n")
+        sh(b, "git", "add", "--", theirs)
+        ours = files(b, s)
+        same = [p for p in in_commit(w) if p in ours and ours[p][2] == files(w, s)[p][2]]
+        ok(rc == 0 and remote_main(r) == there and len(same) == len(ours) - 1 >= 4,
+           f"{name}: posted from the other checkout; {len(same)} of the {len(ours)} files here are on main with the same bytes (exit {rc})")
+        return b, r, w, raw, s, there
+
+    def cut(b, how):
+        """dp.fast_forward, killed where git's merge would begin (HOW: what is done there instead)."""
+        run = subprocess.run
+
+        def until(args, *more, **kw):
+            if "merge" in args and "--ff-only" in args:
+                how(args[-1])
+                raise KeyboardInterrupt
+            return run(args, *more, **kw)
+        sh(b, "git", "fetch", "-q", "origin")
+        with patch.object(dp.subprocess, "run", until), contextlib.suppress(KeyboardInterrupt):
+            dp.fast_forward(b, "main", True, False)
+
+    print("--- (ix) d1: a sitting measured here and posted from another checkout: the next post goes over it")
+    b, r, w, raw, s, there = elsewhere("two-checkouts")
+    before, h0 = files(b, s), at(b)
+    third = sitting(raw, 25)
+    rc, out = post_in(b, third, sw_on)
+    row = last_row(b)
+    now = files(b, s)
+    ok(rc == 0 and at(b, "HEAD~1") == there and remote_main(r) == at(b) and f"fast-forwarded main {h0[:8]}..{there[:8]}" in row["note"],
+       f"d1: exit {rc}, the commit on origin's tip, pushed ({row['note'][:200]})")
+    ok(all(now.get(p) == f for p, f in before.items()) and set(now) - set(before) <= in_commit(b, there),
+       f"d1: every file that lay here is the same one, none was written again (new beside them: {sorted(set(now) - set(before))})")
+    ok({p for p in porcelain(b) if not p.startswith(" M results/summary")} == {f"?? {s[1]}/mine.txt", f"A  {theirs}"},
+       f"d1: the file that was not posted is untracked, the other job's record staged, the rest clean ({sorted(porcelain(b))[:5]})")
+    ok(in_commit(b) and all(p.startswith(tuple(third)) for p in in_commit(b)), f"d1: the post's commit holds its own sitting alone ({len(in_commit(b))} files)")
+
+    for what in ("other bytes", "another mode"):
+        print(f"--- (ix) d2: one of these files has {what} here: nothing is touched, and the note names it")
+        b, r, w, raw, s, there = elsewhere(what.replace(" ", "-"))
+        odd = f"{s[1]}/SESSION.json"
+        if what == "other bytes":
+            write(os.path.join(b, odd), "\n", "a")
+        else:
+            os.chmod(os.path.join(b, odd), 0o755)
+        before, h0, dirty = files(b, s), at(b), porcelain(b)
+        sh(b, "git", "fetch", "-q", "origin")
+        asked, index_only = [], dp.index_only
+        with patch.object(dp, "index_only", lambda *how: asked.append(how[1]) or index_only(*how)):
+            note, saved = dp.fast_forward(b, "main", True, False)
+        ok(at(b) == h0 and saved is None and not asked and files(b, s) == before and porcelain(b) == dirty and not os.path.exists(dp.move_note(b)),
+           f"d2: the checkout and its files as they were, and its index not written ({sorted(porcelain(b) ^ dirty)[:3]}, {asked})")
+        ok(f"git refused it ({odd} lies here in no commit and is not what {there[:8]} brings;" in note, f"d2: {note[:300]}")
+
+    print("--- (ix) d3: git refuses for another reason: the entries go out of the index again, the files stay")
+    b, r, w, raw, s, there = elsewhere("refused")
+    win_commit(w, "a README line", {"README.md": "bench\nwindows\n"})
+    write(os.path.join(b, "README.md"), "bench, edited by another job\n")
+    before, h0, dirty = files(b, s), at(b), porcelain(b)
+    note, _ = dp.fast_forward(b, "main", True, False)
+    ok(at(b) == h0 and files(b, s) == before and porcelain(b) == dirty and "README.md" in note and "lies here" not in note
+       and not os.path.exists(dp.move_note(b)), f"d3: all as it was ({sorted(porcelain(b) ^ dirty)[:3]}; {note[:200]})")
+
+    print("--- (ix) d4: killed between the entries and git's move; a post commits while they are there; then the next one goes through")
+    b, r, w, raw, s, there = elsewhere("killed-before")
+    before = files(b, s)
+    brings = set(before) - {f"{s[1]}/mine.txt"}
+    cut(b, lambda target: None)
+    ok(staged(b) == brings | {theirs} and os.path.exists(dp.move_note(b)) and files(b, s) == before,
+       f"d4: the entries and the note of the move are left, every file is there ({len(staged(b))} entries)")
+    third = sitting(raw, 25)
+    rc, out = post_in(b, third, sw_off)
+    ok(rc == 0 and in_commit(b) and all(p.startswith(tuple(third)) for p in in_commit(b)) and staged(b) == brings | {theirs},
+       f"d4: a post's own commit holds neither the entries nor the other job's record, and leaves both ({sorted(in_commit(b))[:2]})")
+    said = dp.mend_move(b)
+    ok(said is None and staged(b) == {theirs} and files(b, s) == before and all(f"?? {p}" in porcelain(b) for p in before)
+       and not os.path.exists(dp.move_note(b)), f"d4: the entries are taken out, also on a later HEAD, and the files are untracked again ({said})")
+    rc, out = post_in(b, sitting(raw, 26), sw_on)
+    row, now = last_row(b), files(b, s)
+    ok(rc == 0 and at(b) == remote_main(r) and all(now.get(p) == f for p, f in before.items()) and staged(b) == {theirs}
+       and dp.git(b, "merge-base", "--is-ancestor", there, "HEAD")[0] == 0,
+       f"d4: the recovery replays what waited, and the checkout goes to main over the same files (exit {rc}; {row['note'][:260]})")
+
+    print("--- (ix) d5: killed after git wrote its files and the index, before HEAD: git's own files go, those that lay here stay")
+    b, r, w, raw, s, there = elsewhere("killed-after")
+    tip = windows_results(w)
+    before, h0, dirty = files(b, s), at(b), porcelain(b)
+    cut(b, lambda target: sh(b, "git", "read-tree", "-m", "-u", h0, target))
+    wrote = os.path.exists(os.path.join(b, windows_dir, "rec.jsonl"))
+    said = dp.mend_move(b)
+    ok(wrote and said is None and at(b) == h0 and files(b, s) == before and porcelain(b) == dirty and not os.path.exists(os.path.join(b, windows_dir, "rec.jsonl")),
+       f"d5: put back whole ({said}; {sorted(porcelain(b) ^ dirty)[:3]})")
+    note, _ = dp.fast_forward(b, "main", True, False)
+    now = files(b, s)
+    ok(at(b) == tip and all(now.get(p) == f for p, f in before.items()) and staged(b) == {theirs}, f"d5: and the next one goes through ({note})")
+
+    print("--- (ix) d6: a file that grows between the look and its entry: all go out again, the note names it, and it blocks nothing for good")
+    b, r, w, raw, s, there = elsewhere("grows")
+    odd, before, dirty, h0, index_only = f"{s[1]}/SESSION.json", files(b, s), porcelain(b), at(b), dp.index_only
+
+    def grows(top, how, paths):
+        if how == "--add":
+            write(os.path.join(b, odd), "one more line\n", "a")
+        return index_only(top, how, paths)
+    sh(b, "git", "fetch", "-q", "origin")
+    with patch.object(dp, "index_only", grows):
+        note, _ = dp.fast_forward(b, "main", True, False)
+    now = files(b, s)
+    ok(at(b) == h0 and porcelain(b) == dirty and [p for p in before if now.get(p) != before[p]] == [odd] and f"({odd} lies here in no commit" in note
+       and not os.path.exists(dp.move_note(b)), f"d6: refused, no entry is left ({sorted(porcelain(b) ^ dirty)[:3]}; {note[:200]})")
+    write(os.path.join(b, odd), before[odd][2], "wb")
+    note, _ = dp.fast_forward(b, "main", True, False)
+    ok(at(b) == there and files(b, s)[odd] == before[odd] and staged(b) == {theirs}, f"d6: with its old bytes the next one goes through ({note})")
+
+    print("--- (ix) d7: a file of the sitting arrives while the checkout is looked at, and git refuses: it is not taken for git's own")
+    b, r, w, raw, s, there = elsewhere("late")
+    win_commit(w, "a README line", {"README.md": "bench\nwindows\n"})
+    write(os.path.join(b, "README.md"), "bench, edited by another job\n")
+    late, before, dirty, look = os.path.join(b, s[1], "SESSION.json"), files(b, s), porcelain(b), dp.brought
+    os.rename(late, os.path.join(tmp, "late.json"))
+
+    def arrives(top, added):
+        os.rename(os.path.join(tmp, "late.json"), late)
+        return look(top, added)
+    sh(b, "git", "fetch", "-q", "origin")
+    with patch.object(dp, "brought", arrives):
+        note, _ = dp.fast_forward(b, "main", True, False)
+    ok(files(b, s) == before and porcelain(b) == dirty and "README.md" in note, f"d7: every file is there ({sorted(set(before) - set(files(b, s)))}; {note[:160]})")
+
+    print("--- (ix) d8: a sparse checkout that leaves results/raw out: nothing is entered, and the files stay on the disk")
+    b, r, w, raw, s, there = elsewhere("sparse")
+    sh(b, "git", "sparse-checkout", "set", "--no-cone", "/*", "!/results/raw/")
+    before = files(b, s)
+    sh(b, "git", "fetch", "-q", "origin")
+    note, _ = dp.fast_forward(b, "main", True, False)
+    now = files(b, s)
+    ok(len(before) >= 5 and at(b) == there and all(now.get(p) == f for p, f in before.items()), f"d8: {len(before)} files lay there, {len(now)} do ({note})")
+
+    print("--- (ix) d9: main has this checkout's results under other hashes: the same on the recovery's way")
+    b, r, w, raw = repo("brought-replayed")
+    s = sitting(raw, 24)
+    post_in(b, sitting(raw, 23), sw_off)
+    windows_results(w)
+    rc, _ = post_in(b, [], sw_on, "--left", "--goes-on")        # sent, and the checkout stays where it is
+    sh(w, "git", "pull", "-q", "--ff-only", "origin", "main")
+    win_commit(w, "a README line", {"README.md": "bench\nwindows\n"})
+    for d in s:
+        shutil.copytree(os.path.join(b, d), os.path.join(w, d))
+    rc2, _ = post_in(w, s, sw_on)
+    there, h0 = at(w), at(b)
+    write(os.path.join(b, theirs), "{}\n")
+    sh(b, "git", "add", "--", theirs)
+    write(os.path.join(b, "README.md"), "bench, edited by another job\n")
+    before, dirty = files(b, s), porcelain(b)
+    sh(b, "git", "fetch", "-q", "origin")
+    ok((rc, rc2) == (0, 0) and remote_main(r) == there and dp.git(b, "merge-base", "--is-ancestor", h0, there)[0] == 1, f"d9: HEAD is not below main (exit {rc}, {rc2})")
+    note, _ = dp.fast_forward(b, "main", True, False)
+    ok(at(b) == h0 and files(b, s) == before and porcelain(b) == dirty and "README.md" in note and not os.path.exists(dp.move_note(b)),
+       f"d9: refused over an edit: no file is lost by the way back ({sorted(porcelain(b) ^ dirty)[:3]}; {note[:260]})")
+    sh(b, "git", "checkout", "-q", "--", "README.md")
+    note, _ = dp.fast_forward(b, "main", True, False)
+    now = files(b, s)
+    ok(at(b) == there and all(now.get(p) == f for p, f in before.items()) and staged(b) == {theirs}, f"d9: and without the edit it goes to main over the same files ({note})")
 
 
 def untracked_page_file_case(tmp):
@@ -2128,6 +2330,7 @@ END {{ for (i = 1; i <= NR; i++) {{ p = pid[i]; for (n = 0; p != top && p > 1 &&
 # Every function of cases that has to run, by the alphabet and one a line, so that two changes seldom meet in one line. One that a merge has
 # lost from main() is still here, and the test then ends with 2.
 MUST_RUN = """
+brought_cases
 capped_count_case
 device_id_scrub_cases
 ff_cases
@@ -2170,7 +2373,7 @@ def main():
     _warm.append(warm_python.Warm(POST, also=[os.path.join(ROOT, "scripts", "session_check.py")], asked_once=ROOT))
     tools = checkout_tools(tmp)
     sides = [warm_python.beside(lambda tmp, cases=cases: cases(tmp, tools), tmp, _fails, cases.__name__)
-             for cases in (ff_cases, page_lock_cases, no_ranking_cases)]
+             for cases in (ff_cases, brought_cases, page_lock_cases, no_ranking_cases)]
     bench, page = os.path.join(tmp, "bench"), os.path.join(tmp, "page")
     bench_remote, page_remote = os.path.join(tmp, "bench.git"), os.path.join(tmp, "page.git")
     raw = os.path.join(bench, "results", "raw")

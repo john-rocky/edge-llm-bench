@@ -35,9 +35,11 @@ repo it commits to. In this order:
            sitting or a campaign driver runs from the checkout (its scripts and cells files would
            change between two of its steps), and never over a local change: git refuses the
            fast-forward when a path it changes is modified or staged, or an untracked or ignored
-           file sits where it writes one. The one exception is results/summary modified on disk
+           file sits where it writes one. Two exceptions. Results/summary modified on disk
            only (the rebuild every `./bench matrix` leaves, which the commit's summary replaces):
-           set aside for the fast-forward, put back when nothing is committed. Anything else: no
+           set aside for the fast-forward, put back when nothing is committed. And untracked files
+           that are all, byte for byte, what origin/main brings (a sitting measured here and posted
+           from another checkout): they stay where they are and become tracked. Anything else: no
            fast-forward (the ledger note says why), the commit on HEAD as before, the push decides
   commit   one local commit of HEAD + the dirs + results/summary rebuilt from that tree (a temp
            index: never the disk, never another process's staged files), the commit-msg hook run on
@@ -136,7 +138,7 @@ PAGE_LOCK_TIMEOUT = 1200
 PAGE_OUT_DEFAULT = "logs/dashboard-job/autopilot-page"   # cleared for every build
 SUMMARY_REL = "results/summary"
 # what scripts/build_summary.py writes there, at the end of every `./bench matrix` and in every post: never somebody's change
-BUILT = tuple(f"{SUMMARY_REL}/{name}" for name in ("README.md", "device-runs.csv", "history.csv", "quality.csv"))
+BUILT = tuple(f"{SUMMARY_REL}/{name}" for name in ("README.md", "beside-failures.csv", "device-runs.csv", "history.csv", "own-past.json", "quality.csv"))
 FORMER = (f"{SUMMARY_REL}/coverage.md",)     # built until 2026-12-24, now a part of README.md: a checkout from before may hold one
 SUMMARY_CSV = "results/summary/device-runs.csv"
 SWITCH_KEYS = ("push_bench", "push_page", "publish")
@@ -194,7 +196,7 @@ RUNTIMES = re.compile(r"(?P<litert>litert)|(?P<llama>llama[-_. ]?cpp)|(?P<mlx>ml
 ORDER_OF_ALL = re.compile(r"(?<![\w-])(?:fastest|slowest|quickest|winner|runner-up|(?:first|second|third|last) place"
                           r"|(?:faster|slower|quicker) than (?:(?:the|all|any|every) )*(?:others?|rest|next|best))(?![\w-])", re.I)
 ORDER_OF_TWO = re.compile(r"(?<![\w-])(?:faster|slower|quicker|beats?|leads?|outperforms?|wins?|loses?|ahead of|behind|vs\.?|versus"
-                          r"|\d+(?:\.\d+)? ?(?:%|[x\u00d7](?! ?\d))|(?:\d+(?:\.\d+)? times|twice) (?:as|faster|slower|the speed))(?![\w-])", re.I)
+                          r"|\d+(?:\.\d+)? ?%|\d{1,2}(?:\.\d+)? ?[x\u00d7](?! ?\d)|(?:\d+(?:\.\d+)? times|twice) (?:as|faster|slower|the speed))(?![\w-])", re.I)
 ORDER_HEADING = re.compile(r"#+ .*\b(?:leaderboard|standings|ranking|ranked|winners?|fastest|slowest)\b", re.I)
 ORDER_COLUMN = {"#", "rank", "ranking", "place", "position", "standing", "standings", "winner", "fastest", "slowest"}
 # an operation in progress: a commit now would land in the middle of it
@@ -2414,23 +2416,76 @@ def paths_of(top, *args):
     return {p for p in out.split("\0") if p}
 
 
+def added_by(top, *of):
+    """{path: (git's mode, blob)} of the files that a `git diff` OF two states adds."""
+    rc, out = git(top, "diff", "--raw", "-z", "--no-renames", "--no-abbrev", "--diff-filter=A", *of)
+    if rc != 0:
+        raise OSError(f"git diff failed ({short(out, 120)})")
+    words = out.split("\0")
+    return {path: (facts.split()[1], facts.split()[3]) for facts, path in zip(words[::2], words[1::2])}
+
+
+def brought(top, added):
+    """The files among ADDED (added_by) that lie here and are in no index: git refuses to write over them, also when it would write
+    the same bytes -> (those files, the first of them that is not what ADDED has, or None)."""
+    lie = [p for p in added if os.path.lexists(os.path.join(top, p))]
+    rc, out = git(top, "ls-files", "-z") if lie else (0, "")
+    if rc != 0:
+        raise OSError(f"git ls-files failed ({short(out, 120)})")
+    known = set(out.split("\0"))
+    lie = sorted(p for p in lie if p not in known)
+    disk = on_disk(top, lie) if lie else {}
+    return lie, next((p for p in lie if disk.get(p) != added[p]), None)
+
+
+def index_only(top, how, paths):
+    """`git update-index` HOW (--add, --force-remove) over PATHS -> None, or git's words. Whole or not at all, and it writes the index
+    alone: no file on disk is written or taken away."""
+    p = subprocess.run(["git", "-C", top, "update-index", how, "-z", "--stdin"], input="".join(f"{path}\0" for path in paths), text=True,
+                       capture_output=True, env=git_env())
+    return None if p.returncode == 0 else short(p.stderr or f"exit {p.returncode}", 120)
+
+
+def take_out(top, note):
+    """The index entries that the move in NOTE made for files that lay here are taken out where HEAD has not got the file: it is
+    untracked again, as before -> None, or git's words. An entry that is not what the move made is somebody's and stays."""
+    if not note.get("entered"):
+        return None
+    made, staged = added_by(top, note["head"], note["target"]), added_by(top, "--cached", "HEAD")
+    ours = [p for p in note["entered"] if p in staged and staged[p] == made.get(p)]
+    return index_only(top, "--force-remove", ours) if ours else None
+
+
 def move(top, head, target, lock=None, branch=None):
     """The checkout from HEAD to TARGET -> git's (rc, output). Git writes the files first and moves HEAD last, so a move that is cut
     leaves new lists under old code, and git then refuses every later one. So it runs in a session of its own, where a signal to
     the firing's group (launchctl bootout, a shutdown) does not reach it; and against a cut that nothing withstands (the power)
     move_note says what is under way, held (flock) by git too until it has ended: mend_move. So is LOCK, the move's: who waits
     for the end of the move waits for git's last file, also when the process that began it was killed.
+    Untracked files that lie here and are all what TARGET brings are entered in the index first: git then keeps them as they are and
+    tracks them. They never leave the disk, so nobody who reads the folders meanwhile misses one; when the move does not come about,
+    the entries alone are taken out (take_out). One that is not the same, and none is entered: git refuses, as over any other work.
+    None is entered in a sparse checkout either.
     BRANCH: HEAD is not below TARGET, which has its results under other hashes; this branch is set to it (replace_checkout)."""
     try:
         keep = paths_of(top, head) & paths_of(top, head, target)        # somebody's: git refuses to move over them
-        keep |= {p for p in paths_of(top, "--diff-filter=A", head, target) if os.path.lexists(os.path.join(top, p))}
+        added = added_by(top, head, target)
+        lie, other = brought(top, added)
+        keep |= {*lie, *(p for p in added if os.path.lexists(os.path.join(top, p)))}       # after the look: whatever is entered is in it
+        # a checkout that leaves folders out (sparse): git would take the files of such a folder off the disk once it tracks them
+        entered = [] if other or git(top, "config", "--bool", "core.sparseCheckout")[1].strip() == "true" else lie
         path = move_note(top)
         # its words go to a file: a slow git writes its progress, and a pipe whose reader is gone would end it (SIGPIPE)
         with open(path, "w", encoding="utf-8") as fh, tempfile.TemporaryFile() as words:
             fcntl.flock(fh, fcntl.LOCK_EX | fcntl.LOCK_NB)
-            json.dump(dict(head=head, target=target, keep=sorted(keep)), fh)
+            json.dump(dict(head=head, target=target, keep=sorted(keep), entered=entered), fh)
             fh.flush()
             os.fsync(fh.fileno())
+            unread = index_only(top, "--add", entered) if entered else None       # then git refuses below, and says why
+            if entered and not unread:
+                now = added_by(top, "--cached", head)
+                other = next((p for p in entered if now.get(p) != added[p]), None)     # written since the look: all are untracked again
+                unread = index_only(top, "--force-remove", entered) if other else None
             if branch:
                 out = replace_checkout(top, branch, head, target) or ""
                 rc = 1 if out else 0
@@ -2447,6 +2502,10 @@ def move(top, head, target, lock=None, branch=None):
         if rc == 0:
             os.remove(path)
         else:       # refused before anything was written, or cut
+            if other:
+                out = f"{other} lies here in no commit and is not what {target[:8]} brings;\n{out}"
+            elif unread:
+                out = f"{unread};\n{out}"
             out += f"\n{mend_move(top, locked=True) or ''}"
         return rc, out
     except OSError as e:
@@ -2578,6 +2637,13 @@ def mend_move(top, locked=False):
             if left:
                 new = sum(left.values())
                 log(f"a fast-forward to {note['target'][:8]} was cut: {len(left) - new} files put back to {note['head'][:8]}, {new} new ones removed")
+        if note:
+            try:
+                why = take_out(top, note)       # wherever HEAD is now: a commit may have been made since the cut
+            except OSError as e:
+                why = short(str(e), 160)
+            if why:
+                return f"{was} its index entries for files that lay here could not be taken out ({why})"
         os.remove(path)
     return None
 

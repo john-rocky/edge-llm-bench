@@ -267,7 +267,15 @@ dashboard_post.py main()                       one at a time (logs/dashboard-job
   beginning, which wait until the move is over and then start again — a fast-forward would
   change another's scripts and cells files between two of its steps), or when git refuses it (a
   path it changes holds a change, staged or not; an untracked or ignored file sits where it writes
-  one: another session's work is never overwritten). `results/summary/` is the one exception: the
+  one: uncommitted work is never overwritten). **Untracked files that main brings with the same bytes are
+  no reason to stay** (since 2026-12-24): a sitting that was measured here and posted from another checkout lies here
+  untracked and is on `origin/main`, and git refuses to write over such a file whatever is in it. When every
+  untracked file that `origin/main` adds has the bytes and the mode it has there, the files are entered in the index
+  first, and git keeps them and tracks them. They stay on the disk all the time; a file beside them that main does not
+  have stays untracked, and what somebody else staged stays staged. When git refuses the move for another reason, or it is cut,
+  only these index entries are taken out again, by the move itself or by the next one (`mend_move`). When one
+  of the files is different, none is touched and the note names it. In a sparse checkout nothing is entered, since git takes
+  the files of a folder that is left out off the disk once it tracks them. `results/summary/` is the other exception: the
   disk copy every `./bench matrix` rebuilds from all the dirs on disk (on 2026-11-07 the sitting's
   rebuild wrote 11 361 rows where HEAD's file had 9 201 lines, and origin's 12d46d4c changed that
   file: a plain `merge --ff-only` would have refused) is
