@@ -383,6 +383,23 @@ class Phone(unittest.TestCase):
             self.assertEqual(st.bundle_lacks(part, CORE, d), ["tokenizer/t.json"])
             self.assertEqual(sorted(st.bundle_lacks(part, CORE, d, sent=True)), ["main.mlirb", "tokenizer/t.json"])
 
+    def test_a_bundle_that_holds_a_link_is_not_sent(self):
+        with tempfile.TemporaryDirectory() as d, mock.patch.object(st, "call", return_value=(0, "")) as call:
+            bundle = Path(d, "q_gpu")
+            (bundle / "delegates").mkdir(parents=True)
+            Path(d, "far.bin").write_bytes(b"x" * 1000)
+            for name in ("metadata.json", "main.mlirb"):
+                (bundle / name).write_bytes(b"x")
+            self.assertEqual(st.send_bundle(DEV, CORE, bundle, 9), "")
+            self.assertEqual(call.call_count, 1)
+            for target in ("far.bin", "gone.bin"):      # also a link whose file is away
+                link = bundle / "delegates" / "resources.bin"
+                link.symlink_to(Path(d, target))
+                self.assertEqual(st.send_bundle(DEV, CORE, bundle, 9),
+                                 "1 of its entries on this host are links, not files, the first delegates/resources.bin")
+                link.unlink()
+            self.assertEqual(call.call_count, 1)
+
 
 class Rows(unittest.TestCase):
     def test_every_weekly_row_of_the_iphone_is_known(self):
