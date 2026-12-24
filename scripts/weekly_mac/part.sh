@@ -173,6 +173,10 @@ fi
 ifree=$(df -g / | awk 'NR==2 {print $4}')
 [ -n "$ifree" ] && [ "$ifree" -ge 50 ] || stop "internal disk ${ifree:-?} GB free, under 50: not measured until it is freed"
 icells=${WEEKLY_MAC_CELLS:-$(jq -r --arg t "$TAG" '.devices.m4max | (.parts // []) + (.monthly // []) | .[] | select(.tag == $t) | .cells' ops/dashboard-v1/schedule.json)}
+if [ "$TAG" = release ] && [ -z "$icells" ]; then
+  icells=$(printf '%s\n' "$plan" | sed -nE 's|^.*release sitting: (logs/dashboard-job/release-[0-9-]+-m4max.cells) [0-9.]+ h(, number [0-9]+)?$|\1|p' | head -1)
+  jobargs+=(--no-retake)
+fi
 [ -n "$icells" ] || stop "no cells file for part $TAG in the schedule"
 icheck=$(bash "$D/inputs_check.sh" "$PWD" "$icells" 2>&1); irc=$?
 log "$(printf '%s\n' "$icheck" | tail -1)"

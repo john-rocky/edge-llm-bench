@@ -9069,6 +9069,33 @@ def queue_sittings(schedule, report, dry=False, flags=()):
     A week that is done with retakes pending enters as
     --retake-only. `flags`: this firing's own restrictions (--no-post, --no-retake), passed on.
     Nothing here raises: a queue that cannot be read or written is a log line and the next firing tries again."""
+    if not dry and any(e.get("release") for e in report):
+        # Keep the look and the add together, even when stack.sh starts at the same time.
+        dev = next(schedule["devices"][e["key"]] for e in report if e.get("release"))
+        lock = expand(dev.get("quiet_lock")) or os.path.join(LOG_DIR, "mac")
+        try:
+            with line_lock(lock + ".release"):
+                return enter_sittings(schedule, report, dry, flags)
+        except Busy as exc:
+            return {e["key"]: f"the release queue is busy: {exc}" for e in report if e.get("release")}
+    return enter_sittings(schedule, report, dry, flags)
+
+
+def give_number(base, lane, said, number):
+    """Its place in a queue that goes by numbers, for the entry just added: what the line says of it. An entry without one waits behind
+    those that have one."""
+    entry, why = re.search(rf"^{re.escape(lane)}-\d{{8}}-\d{{6}}-\d+$", said, re.M), "the queue named no entry"
+    if entry:
+        try:
+            r = subprocess.run(base + ["number", entry[0], str(number)], capture_output=True, text=True, timeout=120)
+            why = "" if r.returncode == 0 else one_line(r.stderr or r.stdout or f"exit {r.returncode}", 160)
+        except (OSError, subprocess.SubprocessError) as err:
+            why = one_line(str(err), 160)
+    return f"; without its number {number}: {why}" if why else f", number {number}"
+
+
+def enter_sittings(schedule, report, dry, flags):
+    """Check both ways into the timing queue before adding the next part."""
     out = {}
     for e in report:
         if e.get("state") != "queue":
@@ -9137,8 +9164,7 @@ def queue_sittings(schedule, report, dry=False, flags=()):
                         *(["--no-beside"] if alone else []), *flags]
                 cmd = base + ["add", "--lane", q["lane"], "--kind", "bench", "--label", label,
                               "--hold-max", str(limit), "--mem-need", str(mem),
-                              "--cwd", ROOT, *(["--number", str(number)] if number else []),
-                              *[str(a) for a in q.get("add_args", [])],
+                              "--cwd", ROOT, *[str(a) for a in q.get("add_args", [])],
                               "--released-only", "the weekly set: every runtime at its pinned release",
                               "--form", (f"audience=the weekly page; use=the weekly set of {dev['display']}; backend, "
                                          "model, prefill, decode, ctx and runs=each row of the part's cells file"),
@@ -9151,6 +9177,8 @@ def queue_sittings(schedule, report, dry=False, flags=()):
                 else:
                     try:
                         r = subprocess.run(cmd, capture_output=True, text=True, timeout=900)
+                        if number and r.returncode == 0:
+                            kept = give_number(base, q["lane"], r.stdout, number) + kept
                         if alone and r.returncode == 0:
                             now = time.strftime("%F %T")
                             with contextlib.suppress(OSError):      # a line of its own name, as for the iPhone's second app

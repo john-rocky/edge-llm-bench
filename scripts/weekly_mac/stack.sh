@@ -160,6 +160,21 @@ sched=$(git show origin/main:ops/dashboard-v1/schedule.json) || fail "cannot rea
 entry(){ # tag, field: of the weekly part or the monthly list with this tag
   printf '%s' "$sched" | jq -r --arg t "$1" '.devices.m4max | (.parts // []) + (.monthly // []) | .[] | select(.tag == $t) | '"$2"; }
 weekly=$(printf '%s' "$sched" | jq -r '.devices.m4max.parts // [] | .[].tag') || fail "cannot read the parts in schedule.json"
+# A machine whose queue goes by numbers names them in the schedule: queue.number for the week's entries, release_sitting.numbers for a release's.
+week_number=$(printf '%s' "$sched" | jq -r '.devices.m4max.queue.number // empty') || fail "cannot read the queue's number in schedule.json"
+release_plan=$(printf '%s\n' "$plan" | sed -nE 's|^.*release sitting: logs/dashboard-job/release-[0-9-]+-m4max.cells ([0-9.]+) h(, number ([0-9]+))?$|\1 \3|p' | head -1)
+release_hours=${release_plan%% *} release_number=${release_plan#* }
+if [ -n "$release_hours" ]; then
+  weekly=$(printf '%s\nrelease' "$weekly")
+  if [ "$DRY" != 1 ]; then
+    # Hold the same lock as queue_sittings from the look at the queue until the last add.
+    lock=$("$PY" -c 'import json, os
+dev = json.load(open("ops/dashboard-v1/schedule.json"))["devices"]["m4max"]
+print(os.path.expanduser(dev.get("quiet_lock") or "logs/dashboard-job/mac"))') || fail "cannot read the Mac lock"
+    exec 9>>"$lock.release.queue.lock" || fail "cannot open the release queue lock"
+    "$PY" -c 'import fcntl; fcntl.flock(9, fcntl.LOCK_EX)' || fail "cannot take the release queue lock"
+  fi
+fi
 week_owes=0
 for tag in $pending; do printf '%s\n' "$weekly" | grep -qx "$tag" && week_owes=1; done
 # A list that cannot be queued as the schedule holds it is left out with a line and a notice; the others go into the queue.
@@ -192,6 +207,13 @@ stopped(){ # label: true (and one notice) when it failed twice today
   printf '%s\n' "$twice" | grep -qx "$1" || return 1
   log "$1 failed twice today: not queued again until a person reads why"; notify "$1 failed twice today; not queued again until its cause is read"; return 0; }
 owed=0 once=0   # owed: a list of the week waits, runs or failed twice today; once: from here on the lists to be measured once more
+number_it(){ # what add printed, label: the entry gets $number; without one it waits behind those that have one, and that is a line
+  local id out
+  [ -n "$number" ] || return 0
+  id=$(printf '%s\n' "$1" | grep -E -- "^$QUEUE_LANE-[0-9]{8}-[0-9]{6}-[0-9]+\$" | tail -1)
+  if [ -z "$id" ]; then log "$2 goes without its number $number: the queue named no entry"
+  elif out=$("${BQ[@]}" number "$id" "$number" 2>&1); then log "$2 has the number $number"
+  else log "$2 goes without its number $number: $(printf '%s' "$out" | tail -1 | cut -c1-160)"; fi; }
 month=$(printf '%s' "$sched" | jq -r '.devices.m4max.monthly // [] | .[].tag') || fail "cannot read the monthly lists in schedule.json"
 month=$(for tag in $month; do printf '%s\n' "$live" | grep -x "weekly-mac-part-$tag"; done | head -1)   # the one that waits or runs
 for tag in $pending -- $again; do
@@ -207,7 +229,12 @@ for tag in $pending -- $again; do
     in_hours "$hours" || { log "$tag waits: a monthly list is queued between the hours $hours only"; continue; }
     [ -z "$month" ] || { log "$tag waits: one monthly list at a time, now $month"; continue; }
   fi
-  eh=$(entry "$tag" .expected_hours) || { leave "cannot read part $tag in schedule.json"; continue; }
+  number=$week_number
+  if [ "$tag" = release ] && [ -n "$release_hours" ]; then
+    eh=$release_hours number=${release_number:-$week_number}
+  else
+    eh=$(entry "$tag" .expected_hours) || { leave "cannot read part $tag in schedule.json"; continue; }
+  fi
   [[ "$eh" =~ ^[0-9]+(\.[0-9]+)?$ ]] && awk -v h="$eh" 'BEGIN { exit !(h >= 0.01 && h <= 12) }' \
     || { leave "part $tag: expected_hours '$eh' is not a number of hours in (0, 12]"; continue; }
   rungs=$(entry "$tag" '.rungs // [] | .[]') || { leave "cannot read the rungs of part $tag"; continue; }
@@ -252,6 +279,7 @@ for tag in $pending -- $again; do
       out=$(run "${rcmd[@]}" 2>&1); arc=$?
       [ "$arc" = 0 ] || fail "queue add $rlabel exited $arc: $(printf '%s' "$out" | tail -1 | cut -c1-160)"
       log "queued $rlabel hold_max $rhold: $(printf '%s' "$out" | tail -1 | cut -c1-160)"
+      number_it "$out" "$rlabel"
     done
     continue
   fi
@@ -268,5 +296,6 @@ for tag in $pending -- $again; do
   out=$(run "${cmd[@]}" 2>&1); arc=$?
   [ "$arc" = 0 ] || fail "queue add $label exited $arc: $(printf '%s' "$out" | tail -1 | cut -c1-160)"
   log "queued $label hold_max $hold: $(printf '%s' "$out" | tail -1 | cut -c1-160)"
+  number_it "$out" "$label"
 done
 [ "$left_out" = 0 ] || exit 3

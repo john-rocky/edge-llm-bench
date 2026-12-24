@@ -71,6 +71,8 @@ elif args[:3] == ['-r', '--arg', 't']:
             print(part.get(prop[1:], 'null'))
         else:
             raise AssertionError(query)
+elif args == ['-r', '.devices.m4max.queue.number // empty']:
+    print(json.load(sys.stdin)['devices']['m4max'].get('queue', {}).get('number') or '')
 elif args[0] == '-r' and args[1:] in (['.devices.m4max.parts // [] | .[].tag'], ['.devices.m4max.monthly // [] | .[].tag']):
     print(*(p['tag'] for p in json.load(sys.stdin)['devices']['m4max'].get(args[1].split()[0].split('.')[-1], [])), sep='\n')
 else:
@@ -156,11 +158,16 @@ path = {str(queue)!r}
 recs = [json.loads(ln) for ln in open(path)]
 if sys.argv[1] == "status": print("running: none")
 elif sys.argv[1] == "list": print(json.dumps([r for r in recs if r["rec"] == "add"]))
+elif sys.argv[1] == "number":
+    if not any(r["id"] == sys.argv[2] for r in recs): sys.exit("no such entry")
+    with open(path, "a") as fh: print(json.dumps({{"rec": "number", "id": sys.argv[2], "number": int(sys.argv[3])}}), file=fh)
 else:
     a = sys.argv[1:]
+    entry = a[a.index("--lane") + 1] + "-20261221-020000-1"
     with open(path, "a") as fh:
-        print(json.dumps({{"rec": "add", "id": a[a.index("--lane") + 1] + "-20261221-020000-1", "label": a[a.index("--label") + 1],
+        print(json.dumps({{"rec": "add", "id": entry, "label": a[a.index("--label") + 1], "hold_max": a[a.index("--hold-max") + 1],
                           "cmd": a[a.index("--") + 1:]}}), file=fh)
+    print(entry)
 ''')
     schedule = json.loads((root / "origin/ops/dashboard-v1/schedule.json").read_text())
     schedule["devices"]["m4max"].update(platform="mac", display="Mac", queue={"lane": "dashboard-m4max", "mem_gb": 1})
@@ -183,6 +190,47 @@ else:
             got, said = firing()
             assert got == want, (there, got, said)
             assert stacker(*map(json.loads, queue.read_text().splitlines())) == (["weekly-mac-rung-a-r1"] if there == stacked[1:2] + stacked[3:] else []), there
+        # A release uses the same two entrances, even when no part of the week is open.
+        queue.write_text("")
+        dev = schedule["devices"]["m4max"]
+        dev["release_sitting"] = {"hours": 1, "a_week": 3, "numbers": [1, 2]}
+        part = dict(tag="release", expected_hours=1, beside_minutes=51, number=1)
+        request = dict(key="m4max", state="queue", todo=["release", "a"], release=part, retakes=1)
+        dj.LOG_DIR = str(root)
+        said = dj.queue_sittings(schedule, [request])["m4max"]
+        add, given = map(json.loads, queue.read_text().splitlines())
+        assert add["cmd"][-3:] == ["--part", "release", "--no-retake"] and add["hold_max"] == "4500", add
+        assert given == {"rec": "number", "id": add["id"], "number": 1} and said == f"entered the timing queue: {add['id']}, number 1", (given, said)
+        assert "without its number 1: no such entry" in dj.give_number([sys.executable, str(tools / "band_queue.py")], "desk", "desk-20261221-020000-7", 1)
+        assert dj.give_number([], "desk", "an entry of another-20261221-020000-7", 1).endswith("the queue named no entry")
+        dev["queue"]["number"] = 4
+        for more in (dict(todo=["a", "release"]), dict(todo=["release"], release=dict(part, number=None))):
+            queue.write_text("")
+            dj.queue_sittings(schedule, [dict(request, **more)])
+            assert json.loads(queue.read_text().splitlines()[-1])["number"] == 4, (more, queue.read_text())
+        del dev["queue"]["number"]
+        pending = dict(WEEKLY_MAC_DRY="1", TEST_PENDING="release, a")
+        out = run(dry_env, "stack.sh", **pending)
+        assert [s.split()[2] for s in out.splitlines()] == everything[:2], out
+        label = "weekly-mac-part-release"
+        queue.write_text(json.dumps({"rec": "add", "label": label, "id": "1"}) + "\n")
+        said = dj.queue_sittings(schedule, [dict(request, todo=["release"])])
+        assert label in said["m4max"] and len(queue.read_text().splitlines()) == 1, said
+        queue.write_text("")
+        first = run(dry_env, "stack.sh", **pending).splitlines()
+        last = run(dry_env, "stack.sh", WEEKLY_MAC_DRY="1", TEST_PENDING="a, release").splitlines()
+        assert first[0] == last[-1] == f"would queue {label} hold_max 4500" and first[1:] == last[:-1] and len(first) == 3, (first, last)
+        print(*first, sep="\n")
+        run(env, "stack.sh", TEST_PENDING="release")
+        added, given = map(json.loads, (root / "adds.jsonl").read_text().splitlines())
+        assert added[-1] == "release" and label in added and "4500" in added and given == ["number", "fixture-queue-20261221-090000-1", "2"], (added, given)
+        (root / "adds.jsonl").unlink()
+        out = run(dry_env, "part.sh", "release", **pending)
+        assert "would run: dashboard_job.py m4max --once --part release --no-retake" in out, out
+        assert json.loads((root / "prefetch.jsonl").read_text().splitlines()[-1])[0] == "logs/dashboard-job/release-2026-12-21-m4max.cells"
+        (root / "prefetch.jsonl").unlink()
+        assert "nothing to do" in run(dry_env, "part.sh", "release", WEEKLY_MAC_DRY="1")
+        print("PASS a release goes in once from either side, in order, and the part checks again before starting")
     finally:
         os.environ.pop("BENCH_QUIET_TOOLS")
         if tools_before is not None:
@@ -221,6 +269,8 @@ import json, os, sys
 assert sys.argv[1] == 'fixed * $literal', sys.argv
 with open(os.path.join(os.environ['TEST_ROOT'], 'adds.jsonl'), 'a') as f:
     print(json.dumps(sys.argv[2:]), file=f)
+if sys.argv[2] == 'add':
+    print('fixture-queue-20261221-090000-1')
 if sys.argv[2] == 'withdraw' and os.environ.get('TEST_WITHDRAW_FAILS'):
     sys.exit(f'band: {sys.argv[3]} is running')
 ''')
@@ -307,6 +357,11 @@ from pathlib import Path
 if '--dry-run' in sys.argv:
     assert sys.argv[1:] == ['m4max', '--dry-run', '--no-retake']
     print('pending: ' + os.environ.get('TEST_PENDING', 'a, b, c'))
+    if 'release' in os.environ.get('TEST_PENDING', ''):
+        path = Path('logs/dashboard-job/release-2026-12-21-m4max.cells')
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text('mac llama.cpp org/a short-chat\\nmac llama.cpp org/a short-chat beside=b99999\\n')
+        print('release sitting:', path, '1 h, number 2')
 else:
     with open(os.path.join(os.environ['TEST_ROOT'], 'jobs.jsonl'), 'a') as f:
         print(json.dumps({'args': sys.argv[1:], 'branch': os.environ['DASHBOARD_POST_FF_BRANCHES'],
