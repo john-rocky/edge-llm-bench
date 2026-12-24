@@ -103,7 +103,7 @@ WRITE_MOVED_S = 600        # the time moved this much since the last write
 WRITE_EVERY_S = 1800       # or this long without a write
 
 JOB_LINE = re.compile(r"^\[(\d{4}-\d\d-\d\d \d\d:\d\d:\d\d)\] (.*)$")
-RUN_START = re.compile(r"^\$ gtimeout --kill-after=\d+ \d+ \S*bench (matrix|profile) (\S+) ")
+RUN_START = re.compile(r"^\$ gtimeout --kill-after=\d+ (\d+) \S*bench (matrix|profile) (\S+) ")
 RUN_EXIT = re.compile(r"^bench (matrix|profile) exit (-?\d+)")
 SKIP_FILE = re.compile(r"^skipping (\S+): ")    # the job starts no run of this file (side build, space, send)
 SKIP_HALF = re.compile(r" for (\S+) — skipping this half")
@@ -208,6 +208,7 @@ class Stage:
         self.expected = expected    # seconds: a run counted whole, or what an Android run's pinned rows are said to take
         self.replies, self.caches = {}, {}      # phone_replies of its cells file
         self.start = self.end = self.rc = None
+        self.limit = None           # seconds after which the clock stops the run, as its command line has them
         self.skipped = False
         self.again = False          # started once more after one slow run (dashboard_job.long_list): counts by its median
         self.launches = []
@@ -511,7 +512,7 @@ class Sitting:
     def _job_line(self, msg, t):
         m = RUN_START.match(msg)
         if m:
-            kind, cells = m.group(1), m.group(2)
+            limit, kind, cells = m.groups()
             if self.current is not None:
                 # a run that never said its exit (stopped, or a dry run's command line) is over
                 self._close_launch(t, timed=False)
@@ -525,7 +526,7 @@ class Sitting:
                 st = Stage(kind, cells, os.path.basename(cells).replace(".cells", ""))
                 idx = self.stages.index(self.current) + 1 if self.current in self.stages else len(self.stages)
                 self.stages.insert(idx, st)
-            st.start = t
+            st.start, st.limit = t, int(limit)
             # an iPhone run (a history log's too): bench_matrix_iphone.sh's lines (_ios_line); the Mac runner's
             # CELL lines look alike and stay unread
             st.ios = st.ios or (kind == "matrix" and " --platform iphone " in f"{msg} ")
@@ -958,13 +959,13 @@ def history(log_dir, key, before=None, n=HISTORY_LOGS, want=None, deep=HISTORY_D
     of that run no longer says it), each without the
     time the phone waited for this host (HOST_WAIT). Only runs
     that exited 0 count ("stopped", {"<kind>|<cells>": n}: how often the clock has stopped the file's run, exit 124, since
-    the newest of them); a launch whose end is the gate's start does not. `want`: the runs ("<kind>|<cells>")
+    the newest of them, and "limit": the seconds the newest of those runs was given); a launch whose end is the gate's start does not. `want`: the runs ("<kind>|<cells>")
     the caller plans; one the n newest logs have no length of is looked for in older logs, up to `deep`
     logs in all, so a part that ran last more than n logs ago still starts by its measured length
     (only its own lengths are taken there: a launch length stays the newest logs')."""
     out = {"launches": collections.defaultdict(list), "stages": collections.defaultdict(list),
            "leads": collections.defaultdict(list), "rounds": collections.defaultdict(list),
-           "made": collections.defaultdict(list), "stopped": collections.Counter(), "replies": collections.defaultdict(list),
+           "made": collections.defaultdict(list), "stopped": collections.Counter(), "limit": {}, "replies": collections.defaultdict(list),
            "passes": collections.defaultdict(list), "rests": collections.defaultdict(list)}
     paths = sorted(glob.glob(os.path.join(log_dir, f"*-{key}.log")), reverse=True)
     if before:
@@ -986,6 +987,7 @@ def history(log_dir, key, before=None, n=HISTORY_LOGS, want=None, deep=HISTORY_D
         for st in reversed(s.stages):     # newest first within the file too
             if st.rc == 124 and st.key not in out["rounds"] and (missing is None or st.key in missing):
                 out["stopped"][st.key] += 1
+                out["limit"].setdefault(st.key, st.limit)
             if st.end is None or st.rc != 0 or st.start is None:
                 continue
             if missing is not None and st.key not in missing:

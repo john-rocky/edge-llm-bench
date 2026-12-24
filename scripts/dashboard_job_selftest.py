@@ -3729,7 +3729,7 @@ def long_list_cases(tmp, dj):
     for d, end, rc in ((1, "06:00:00", 0), (2, "06:30:00", 124), (3, "08:30:00", 0), (4, "03:00:00", 1), (5, "07:58:00", 124)):
         Path(logs, f"2099-01-{d:02d}-n1.log").write_text(run.format(d=d, end=end, rc=rc))
     h = eta.history(logs, "n1")
-    ok(h["rounds"] == {key: [6.5 * hour, 4 * hour]} and h["stopped"] == {key: 1},
+    ok(h["rounds"] == {key: [6.5 * hour, 4 * hour]} and h["stopped"] == {key: 1} and h["limit"] == {key: 21600},
        f"the history: the runs the clock stopped since the newest whole one are counted, an error is not one ({h['rounds']}; "
        f"{h.get('stopped')})")
 
@@ -3825,7 +3825,15 @@ def long_night_cases(tmp, dj):
         first = [p.tag for p, _ in night_report.night_runs(nb.schedule, "nb", nb.dev, night, known, set())]
         rounds((7, 7), b=(3,))
         second = [p.tag for p, _ in night_report.night_runs(nb.schedule, "nb", nb.dev, night, known, {nb.x})]
+        # hours before a list's first row and for its rows, in a night of six: one that would end too late is passed over, the next
+        # one has its hours, and the anchor phase is reckoned before the first list alone
+        tried = []
+        rounds((1,), b=(1,), x=(1,))
+        for hours in ({nb.a: (0.5, 2.5), nb.b: (0.5, 4), nb.x: (0.5, 2)}, {nb.a: (0.5, 2), nb.b: (0.5, 1.5), nb.x: (0.5, 1.2)}):
+            with mock.patch.object(dj, "first_need", lambda s, cells: tuple(h * 3600 for h in hours[cells])):
+                tried.append([p.tag for p, _ in night_report.night_runs(nb.schedule, "nb", nb.dev, night, known, set())])
     ok(first == ["b", "a", "x"] and second == ["b"], f"too long: the week run forward says the same ({first}; {second})")
+    ok(tried == [["a", "x"], ["a", "b", "x"]], f"the week run forward passes over a list that ends too late, with one anchor phase a night ({tried})")
     parts = [{"tag": t, "cells": f} for t, f in (("a", nb.a), ("b", nb.b), ("x", nb.x))]
     dev = {k: v for k, v in nb.dev.items() if k not in ("split", "extra_cells")} | {"parts": parts}
     got = []

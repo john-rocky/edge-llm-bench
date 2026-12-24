@@ -35,6 +35,8 @@ The rest is always in this order:
    missing model files ahead); the week on rented phones; the lines of the other programs (below).
 3. **Pages published**: the posts of the night, how many the session check held, how many were pushed and published,
    how old the page is, when the page's own job last ran and what holds it (`logs/dashboard-job/page-job.json`).
+   While launchd does not hold that job, a line above the fold says since when nothing here has renewed the page and which
+   command switches it on again; after three days it is a call.
 4. **What stopped**: each device's lost night with its cause; a firing that measured nothing and why; an evening step that
    never came; a list the schedule names that is not in the checkout (a person, at once); a run a sitting left out though
    it ended ok; every captured session that is not on main, since when,
@@ -117,7 +119,7 @@ the phone was gone: then nobody could read them), a phone that is locked
 or lacks the bench's app, an evening step that never came while the night may send nothing itself (`no_send_window`), a
 launchd agent that is not loaded and whose work nothing else does, a checkout on a commit the job does not start with, two
 nights on scripts or lists older than main's, a hold that outlived its time, a session that was held, not pushed or never
-posted, a page that was not renewed, a page job that is silent or stuck for more than four hours, a release nobody picked up
+posted, a page that was not renewed, a page job that is silent or stuck for more than four hours, or off for three days, a release nobody picked up
 within a day, a pin of llama.cpp that is more than 21 days old while a newer one is out, a sign-in of `gh` that has ended
 (then no release is seen), a request that waits for a word, or that got it three days ago and no pin names, a release that
 was taken up ten days ago and has no request, a week that ends short, a week on rented phones that did not start, did not end
@@ -172,15 +174,18 @@ What only tells how things stand never calls. What asks for a deed calls once, w
   is called each time.
 - What follows from something that was called makes no call of its own: the runs a week loses because a phone does not
   answer or because of a failure already called, the runs cut by it. Two findings of one morning with one cause are one call.
-- A week that ends without a run because its nights were too short, because the phone was in use, or because one night
+- A week that ends without a run because its nights were too short, because the phone was in use, because one firing came too
+  late for every run left (two such nights in a week are a call), or because one night
   lacked its model copies (a second such night is a call of its own), is a line: the next
   week's nights begin with it. When a second week in a row ends without the same run, that is a call, on Monday. With no
   reason on record it is a line while a night is left that may still make it, and a call after the last one.
 - A push that found no network is a line on its first morning, because the next post takes the commits along.
-- A newer version of a runtime that the job took off the lists of a phone is one call, whatever phones follow: what
-  happened, what the job did, and the command that measures it again. Nothing waits for an answer, so it is not repeated. A
-  newer version left out for the rest of one night, or that found no time left in it, is a line. One whose build is not
-  registered for a phone is a call, once for each version and phone.
+- A newer version of a runtime that the job took off the lists of a phone is a line above the fold: the phones, why, how much
+  slower it was, its rows. The job did it by itself and the pinned version stands, so nobody is called. `./bench dashboard-job
+  <phone> --try-beside <version>` gives it another try. There is a call when more than one version was taken off within seven
+  days (then something else is wrong), and for a version that broke off on three nights of seven and that the job did not take
+  off. One left out for the rest of one night, or that found no time left in it, is a line. One whose build is not registered
+  for a phone is a call, once for each version and phone.
 
 The runs
 a phone loses in a week are told at the first one, and again when they have grown to two, four and six, or when another run
@@ -247,7 +252,7 @@ In `ops/local-paths.json` (untracked):
   call counts as not made: the sheet begins with `nobody was told`, `morning/FAILED` gets a line, the exit code is 1,
   `last.json` has `"sent": false` (`true`: it went out; `null`: there was nothing to tell), and the next morning makes it again.
 - `timers_off`: the agents that are not loaded on purpose, by what follows the common part of their label, with spaces between
-  them (`pixel11pro pixel11pro.evening`; `shared` for the one without). The sheet asks for none of them.
+  them (`pixel11pro pixel11pro.evening`; `shared` for the one without, `page-job` for the page's own). The sheet asks for none of them.
 - `phones_lent`: the phones that are lent out, by their key in the schedule, with spaces between them. One that does not
   answer is called for as any other, but is never told as something nobody takes up. After more than 14 days the sheet has
   a line with the first morning its name stood there.
@@ -262,6 +267,8 @@ In `ops/local-paths.json` (untracked):
 - `checkouts`: the folders of other checkouts of this computer that measure. Their ledgers and sessions are read too. The
   phones fire by themselves from this checkout alone, so a phone's sitting there counts as one by hand.
 - `page_clone`: the page job's own clone of the page, when there is one: the page's age is read there.
+- `switch_page`: the command of a tool that switches the page's own job on again, on a computer that has one. Without it the
+  sheet names the lines that put its launchd agent in place.
 - `cloud_week`: `{"bucket": "gs://...", "name", "first", "start"}`, each of them optional. `bucket` (default:
   `gs://<gcloud's project>-devicerun`) and `name` (`week`) are those of the week's own settings. `first` is the day of the first week
   (`YYYY-MM-DD` or `YYYY-MM-DD HH:MM`): without it a first week that never begins is a line and no call. `start` is the command
@@ -275,6 +282,9 @@ In `ops/local-paths.json` (untracked):
   line that needs a person, `start` the one for a program that is silent. A line of a log is
   `<date> <time> <what> <step> <text>`. Whether a program runs is judged by the time of its last complete run (`last`: a
   file that starts with that time), never by an error that is not there.
+- `morning_asks`: programs of this computer that are asked each morning whether a person has something to do, as a list of
+  `{"name", "command", "step"}`. One that ends with 1 is a finding with its last line, and `step` is the command that belongs to it;
+  0 and 2 (not known yet) are nothing; any other end, or no answer in 20 seconds, is a line and no call.
 - `morning_programs`: the other launchd agents of this computer that feed the bench, as a list of
   `{"label", "name", "log", "hours", "longest"}` (`scripts/standing.py`). All of them well is one line. A person is called for one
   that launchd does not know, for one whose last run ended with an error on two mornings in a row, for one whose `log` was not

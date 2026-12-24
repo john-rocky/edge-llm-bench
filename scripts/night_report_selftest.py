@@ -256,6 +256,18 @@ def forecast_now_cases(nr):
         {"cells": f"matrices/dashboard-text-v1-android-{t}.cells", "tag": t, "expected_hours": 3.5} for t in w.tags])
     week = nr.Forecast(w.schedule, nr.known_now(), nr.Probes(w.save()), at(0))
     ok(week.today["p1"] == nr.job.schedule_at(w.schedule, at(0))["devices"]["p1"] != w.schedule["devices"]["p1"], "... and with a change for some days it is the change")
+    for has in (["v9.9.9"], []):
+        w = Week(nr, files=2)
+        dev = w.schedule["devices"]["p1"]
+        dev.update(split=[dict(cells=p["cells"], min_free_gb=0, expected_hours=0.5) for p in dev.pop("parts")], extra_cells=[], cells="matrices/whole.cells")
+        w.write("matrices/dashboard-text-v1-android-r1.cells", "android litert-lm m/r1 short-chat backend=cpu file=r1.litertlm beside=v9.9.9\n", "a")
+        w.session("p1", "r1", at(-3), at(-3) + 3 * H, releases=has)
+        w.session("p1", "r2", at(-4), at(-4) + 3 * H)
+        probes = nr.Probes(w.save())
+        week = nr.Forecast(w.schedule, nr.known_now(), probes, at(0))
+        nights = {os.path.basename(f)[26:28]: t for f, t in week.forward(at(0), week.known, {})["p1"].items() if "android-r" in f}
+        ok(len(nights) == 2 and (nights["r2"] < nights["r1"]) == bool(has), ("a list that has a newer release's numbers waits its turn in the look ahead" if has else
+           "one that owes them comes first") + f" ({nights})")
 
 
 def for_now_case(nr):
@@ -819,6 +831,62 @@ def main_cases(nr):
     ok(starts(c, "page") and "stuck since 03-02 03:00: render_check failed" in c["page"].what and "--again" in c["page"].step, "held for more than four hours: stuck, with its reason and the step")
 
 
+def page_off_cases(nr):
+    """The page's own job switched off for a day or two: a line. For three days: somebody forgot it."""
+    agent, w = "com.edge-llm-bench.page-job", Week(nr, files=2)
+    w.post(at(0, "12:39"), ["x"], page="build 0 1s; render_check 0 80s", page_commit="abc")
+    w.given = {"page_at": at(0, "12:43").timestamp(), "main_at": at(4, "06:00").timestamp()}
+
+    def morning(d):
+        f = w.facts(at(d))
+        return f.get("page_off", ""), [x for x in f["findings"] if x.id.split(":")[0] == "page"], f
+    ok([x.id for x in morning(2)[1]] == ["page"], "launchd was not asked: an old page is an old page")
+    w.launchd[agent] = True
+    ok([x.id for x in morning(2)[1]] == ["page"] and not morning(2)[0], "launchd holds its job: the same")
+    w.launchd[agent] = False
+    (one, f1, _), (two, f2, facts) = morning(1), morning(2)
+    ok(not f1 and not f2 and "is off, and nothing here has renewed the page since 03-02 12:39 (1 day)" in one and "since 03-02 12:39 (2 days)" in two, f"off since yesterday, and since the day before: a line, no call ({one!r}, {two!r})")
+    ok(two and two in nr.render(facts, [], {}, at(2)).split("<details>")[0] and "own job" not in " ".join(facts["pages"]), "... and it stands where it is seen, once")
+    ok("page_host, page_host_dir, page_clone" in two and "page-job.plist.template > ~/Library/LaunchAgents/com.edge-llm-bench.page-job.plist && launchctl enable" in two and f"cd {w.root} && sed" in two,
+       "it has the command that puts it in place, and names the keys it builds nothing without")
+    three, f3, _ = morning(3)
+    ok(not three and [x.id for x in f3] == ["page:off"] and f3[0].person and "since 03-02 12:39 (3 days)" in f3[0].what, f"the third day: one call, and no line beside it ({three!r}, {f3})")
+    state, told = {}, []
+    for d in range(1, 12):
+        calls, state = nr.to_call(morning(d)[1], state, at(d))
+        told += [d] * len(calls)
+    ok(told == [3, 10], f"called on the third day, and then after seven more ({told})")
+    w.given["page_at"] = at(2, "15:00").timestamp()
+    ok("since 03-02 12:39 (3 days)" in morning(3)[1][0].what, "a page put out by hand meanwhile does not switch the job on")
+    w.given["installed"] = {agent: at(0).timestamp()}
+    ok(morning(3)[1][0].step == "launchctl enable gui/$(id -u)/com.edge-llm-bench.page-job; launchctl bootstrap gui/$(id -u) ~/Library/LaunchAgents/com.edge-llm-bench.page-job.plist", "its file is there: launchd is told to hold it")
+    w.write("ops/autopilot/switch.local.json", '{"push_bench": true, "push_page": false, "publish": false}')
+    f = morning(3)[1]
+    ok([x.id for x in f] == ["page:off"] and "push_page and publish in ops/autopilot/switch.local.json are off too" in f[0].what, f"its switches are off as well: said with it ({f})")
+    os.remove(os.path.join(w.root, "ops/autopilot/switch.local.json"))
+    w.write("ops/local-paths.json", json.dumps({"switch_page": "bash page.sh on", "page_host": "h", "page_host_dir": "/d", "page_clone": "/c"}))
+    f = morning(3)[1][0]
+    ok(f.step == f"cd {w.root} && bash page.sh on" and "page_host" not in f.what, f"this computer's own command, with every key there ({f.step}; {f.what})")
+    w.write("logs/dashboard-job/page-job.json", json.dumps({"at": int(at(2, "20:00").timestamp()), "trouble": None}))
+    line, f, _ = morning(3)
+    ok(not f and "since 03-04 20:00 (1 day)" in line, f"its own last run counts, and a job that is off is not told as one that does not run ({line!r}, {f})")
+    w.write("ops/local-paths.json", '{"timers_off": "p9 page-job"}')
+    line, f, _ = morning(3)
+    ok(not line and "page:off" not in [x.id for x in f], f"off for good, as this computer's own file says: no such line and no such call ({line!r}, {f})")
+    w.write("ops/local-paths.json", "{}")
+    w.post(at(3, "05:50"), ["y"], page="build 0 1s; render_check 0 80s", page_commit="abd")
+    w.given.update(page_at=at(3, "05:52").timestamp(), main_at=at(3, "05:40").timestamp())
+    line, f, facts = morning(3)
+    ok(not line and not f and "the page's own job is off" in facts["pages"], f"the posts build the page here: a word below, nothing above ({line!r}, {f})")
+    w.post(at(3, "06:50"), ["y"], page="build 0 1s; render_check 1 80s — FAIL render_check")
+    ok([x.id for x in morning(3)[1]] == ["page"], "... and a post whose page check failed is told as ever")
+    w = Week(nr, files=2)
+    w.launchd[agent] = False
+    ok(morning(3)[:2] == ("", []), "a checkout that never had a page: nothing to say")
+    w.given = {"page_at": at(-9).timestamp()}
+    ok(morning(3)[:2] == ("", []), "... nor one with a copy of the page that somebody else builds")
+
+
 def switch_cases(nr):
     """What was measured and does not leave this computer looks like a good night: said first."""
     own, off = "ops/autopilot/switch.local.json", "would push bench 0a1b2c3d..4e5f6a7b (1 commit)"
@@ -1150,7 +1218,7 @@ def held_row_cases(nr):
     for d in (1, 2):
         calls, state = nr.to_call([x for x in w.facts(at(d))["findings"] if x.id.startswith(("newer", "unposted"))], state, at(d))
         out.append([x.id.split(":")[0] for x in calls])
-    ok(out == [["newer"], ["unposted"], []], f"a release is off one phone's lists, and the next night a whole sitting of another phone is held for it: a call of its own, once {out}")
+    ok(out == [[], ["unposted"], []], f"a release is off one phone's lists: no call; the next night a whole sitting of another phone is held for it: a call, once {out}")
 
     # one release whose build is missing for two reasons
     w, state, out = Week(nr, files=7), {}, []
@@ -1284,7 +1352,7 @@ def versions_block_cases(nr):
     w.night(1, "r1", key="p2", words="ok; beside v9.9.9: 0 of 2 lines, exit 139 twice, left out from now on")
     ok(about(w.facts(at(1)), "v9.9.9")[-1] == "v9.9.9: next: nobody's step, it is off the lists of each phone that had it", "off both: said")
 
-    ok(starts(w.calls(at(1)), "newer") == ["newer:v9.9.9"] if isinstance(starts(w.calls(at(1)), "newer"), list) else starts(w.calls(at(1)), "newer"), "... and there is the call for it")
+    ok(not [i for i in w.calls(at(1)) if i.startswith(("newer", "several", "sick"))], "... and nobody is called for it")
     measured(w, 2, "p1", "r1", "v9.9.9")        # somebody gave it another try there
     f = w.facts(at(2))
     got = about(f, "v9.9.9")
@@ -1307,8 +1375,8 @@ def versions_block_cases(nr):
     ok(not [x.id for x in f["findings"] if x.person and "b9" in f"{x.id}{x.what}"] and not [x for x in f["stopped"] if "b9" in x], "... and none of it is a call, or stands twice")
     w.main_run(at(0))
     top = open(w.saved(f"{at(0):%F}.md"), encoding="utf-8").read().split("<details>")[0]
-    ok("## New versions" in top and top.index("a person is needed") < top.index("## New versions") < top.index("The night made") and "- b9 on the Phone 1" in top
-       and top.count("exit 139 twice") == 1, "the block stands behind the calls and before the night, and does not repeat a call")
+    ok("## New versions" in top and top.index("nobody is needed") < top.index("## New versions") < top.index("The night made") and "- b9 on the Phone 1" in top
+       and open(w.saved(f"{at(0):%F}.md"), encoding="utf-8").read().count("the job took it off by itself") == 1, "the block stands before the night, and what became of a version stands there once")
     w.main_run(at(1, "08:30"))
     text = open(w.saved(f"{at(1):%F}.md"), encoding="utf-8").read()
     ok("v9.9.9 is off the lists of Phone 1 (since 03-02)" in text.split("## New versions")[1].split("The night made")[0] and "v9.9.9" not in text.split("## New versions")[0],
@@ -1440,7 +1508,7 @@ def look():
 
 
 def newer_cases(nr):
-    """A newer release measured beside the pinned one: what became of it is a line; that it is left out for good is one call."""
+    """A newer release measured beside the pinned one: what became of it is a line, also that it is left out for good."""
     crash = "ok; beside v9.9.9: 0 of 8 lines, crashed at three launches in a row (exit 139), left out for the rest of the sitting"
     w = Week(nr, files=7)
     w.night(0, "r1", words=crash)
@@ -1449,16 +1517,53 @@ def newer_cases(nr):
     for d in range(3, 7):
         w.night(d, f"r{d + 1}", words="ok; beside v9.9.9: 0 of 8 lines, crashed (exit 139), left out since 2026-03-03")
     got, facts, stood = mornings(nr, w, range(7))
-    ok([len(c) for c in got.values()] == [0, 1, 0, 0, 0, 0, 0] and not stood, "a release that crashes on every night: one call, on the morning it is left out for good, and none after it")
-    c = got[1][0]
-    ok(c.what == "v9.9.9 is off the lists of Phone 1 (since 03-03): crashed at three launches in a row (exit 139); the rows of the pinned release go on without it"
-       and c.step.endswith("./bench dashboard-job p1 --try-beside v9.9.9") and "nothing waits for it" in c.then, "... what happened, what the job did, and what a person may do")
+    ok([len(c) for c in got.values()] == [0] * 7 and not stood, "a release that crashes on every night and is left out for good: no call")
+    off = "v9.9.9 is off the lists of Phone 1 (since 03-03): crashed at three launches in a row (exit 139); the job took it off by itself, the pinned release stands"
+    ok(all(off in facts[d]["versions"] for d in range(1, 7)) and off not in facts[0]["versions"], f"... what happened and what the job did stand in the block, every morning ({facts[1]['versions']})")
+    text = nr.render(facts[1], got[1], {}, at(1))
+    ok(text.count(off) == 1 and off in text.split("<details>")[0], "... above the fold, and once")
     ok(any(x == "v9.9.9 on the Phone 1: 0 of 8 lines; crashed at three launches in a row (exit 139), the pinned rows ran on; the next night measures it again" for x in facts[0]["versions"]), "the first night is a line")
     ok("made 1 of the 1 run" in facts[1]["head"], "... and the night is whole")
     w.schedule["devices"]["p2"] = dict(w.schedule["devices"]["p1"], display="Phone 2", identifier="P2", serial="S2")
     w.night(5, "r1", key="p2", words="ok; beside v9.9.9: 0 of 2 lines, crashed (exit 139), left out from now on")
     got, facts, _ = mornings(nr, w, range(7), "newer")
-    ok(sum(map(len, got.values())) == 1 and any("Phone 1 (since 03-03), Phone 2 (since 03-07)" in x.what for x in facts[5]["findings"]), "on another phone too: the same call, and the sheet names both")
+    ok(not sum(map(len, got.values())) and any("Phone 1 (since 03-03), Phone 2 (since 03-07)" in x.what for x in facts[5]["findings"]), "on another phone too: the same line names both")
+
+    # its rows and how much slower it was, from the sittings' own lines
+    w = Week(nr, files=7)
+    slow = "too slow (launches at least 2 times as long as the pinned ones, 31 minutes more in one night)"
+    w.night(0, "r1", words=f"ok; beside b9: 2 of 4 lines, {slow}, left out from now on")
+    n = f"results/raw/{at(0):%F}-dashboard-v1-p1-r1-android/SESSION.json"
+    whole = json.load(open(os.path.join(w.root, n), encoding="utf-8"))
+    w.write(n, json.dumps(dict(whole, skipped=[f"CELL_LEFT_OUT llama.cpp-{b} m/Q-GGUF short-chat beside=b9 cause=slow over=1900 launches=1 build=b9" for b in ("gpu", "cpu")] + ["CELL_LEFT_OUT litert-lm-cpu m/x short-chat beside=v7 cause=hung limit=9 launches=1 build=v7"],
+                              beside=["BESIDE_TIME build=llama.cpp/b9 beside=b9 run=1 over=100 slower=9.00", "BESIDE_TIME build=llama.cpp/b9 beside=b9 run=1 over=1900 slower=4.00,4.20,1.10f,4.60", "BESIDE_TIME build=litert-lm/v7 beside=v7 run=1 over=10 slower=1.00"])))
+    got = [x for x in w.facts(at(0))["versions"] if x.startswith("b9 is off")]
+    ok(got == [f"b9 is off the lists of Phone 1 (since 03-02): {slow}, the middle launch 4.2 times as long; left out: llama.cpp-gpu m/Q-GGUF short-chat and 1 more; the job took it off by itself, the pinned release stands"],
+       f"the line names the rows and how much slower it was ({got})")
+
+    # two versions within seven days, a third one, and two that lie further apart
+    def taken_off(*on):
+        """The calls of ten mornings when each of the versions was taken off on its day."""
+        w = Week(nr, files=7)
+        for d in range(10):
+            w.night(d, f"r{d % 7 + 1}", words="; ".join(["ok"] + [f"beside v{i}: 0 of 4 lines, crashed (exit 139), left out {'from now on' if d == x else f'since {at(x):%F}'}" for i, x in enumerate(on) if d >= x]))
+        got, facts, _ = mornings(nr, w, range(10))
+        return {d: [c.id for c in cs if c.id.startswith(("newer", "several", "sick"))] for d, cs in got.items()}, [c.what for cs in got.values() for c in cs if c.id.startswith("several")]
+    got, said = taken_off(1, 3, 6)
+    ok({d: c for d, c in got.items() if c} == {3: ["several:versions"]} and said[0].startswith("2 newer versions were taken off lists within seven days: v0 (Phone 1, since 03-03), v1 (Phone 1, since 03-05)"), f"two within seven days: one call, and none for the third ({got}, {said})")
+    ok(not any(taken_off(0, 8)[0].values()), "eight days apart: none")
+
+    # the job takes it off night after night and never for good
+    w = Week(nr, files=7)
+    for d, why in enumerate(("crashed at three launches in a row (exit 139)", "hung (limit 1200 s)", "crashed at three launches in a row (exit 134)", "hung (limit 1200 s)")):
+        w.night(d, f"r{d + 1}", words=f"ok; beside v9.9.9: 1 of 8 lines, {why}, left out for the rest of the sitting")
+    got, facts, _ = mornings(nr, w, range(4))
+    c = got[2][0] if got[2] else None
+    ok([[x.id for x in c] for c in got.values()] == [[], [], ["sick:v9.9.9"], []] and "broke off on the Phone 1 on 3 of the last 7 nights and is still on its lists" in c.what, f"it broke off on three nights, for a cause of its own each, and is still on the lists: a call ({got})")
+    ok(facts[3]["versions"][-1] == "v9.9.9: next: a person's step (its call)", f"... and the block says whose step it is ({facts[3]['versions']})")
+    n = f"results/raw/{w.night(4, 'r5')}/SESSION.json"
+    w.write(n, json.dumps(dict(json.load(open(os.path.join(w.root, n), encoding="utf-8")), releases=["v9.9.9"])))
+    ok(not [x.id for x in w.facts(at(4))["findings"] if x.id.startswith("sick")], "the next night it ran whole: nothing to call for")
     # the time of the night for newer releases was used up
     for words, said in (("the 30 minutes a night has for newer releases were used up (32 by this one)", "newer releases had used up their 30 minutes of the night (32 by this one)"),
                         ("v9.9.9-pregpu the 30 minutes a night has for newer releases were used up", "another newer release had used up the 30 minutes of the night")):
@@ -1480,7 +1585,7 @@ def newer_cases(nr):
     text = nr.render(facts[2], [], nr.to_call(facts[2]["findings"], {"cause newer v9.9.9": {"print": [], "at": f"{at(0):%FT%H:%M}", "seen": f"{at(0):%FT%H:%M}"}}, at(2))[1], at(2))
     ok("- v9.9.9 is off the lists" in text.split("## New versions")[1].split("##")[0] and "told 03-02: v9.9.9" not in text, "... and that it is off the lists stands in the block on newer versions, not among what was told before")
     calls, _ = nr.to_call(facts[2]["findings"], {}, at(2))
-    ok(len(calls) == 1 and "3 captured sessions" in calls[0].what and "of the same cause: v9.9.9 is off the lists" in calls[0].what, "both on one morning: one call in the words of both")
+    ok(len(calls) == 1 and "3 captured sessions" in calls[0].what and "off the lists" not in calls[0].what, "both on one morning: the call is for the sessions that are held")
     held(3, "r4", "litert-lm_android_cpu m/other short-chat")
     got, _, _ = mornings(nr, w, range(4))
     ok(len(got[3]) == 1, "a row of the pinned release is held besides: a call of its own")
@@ -1515,14 +1620,33 @@ def one_event_cases(nr):
     got, _, _ = mornings(nr, w, range(5))
     ok([x.id for x in got[4]] == [f"behind:the phones:{MON:%F}"], "a night lost to something else, which nobody was told of: a call")
 
-    # a night that was over before its last run, and one on which the phone was in use
-    for words, said in (("line: no room left: release_by 08:00 less r2 ~3h30m: waited 4h10m (02:00-06:10) behind other work; left the line", "held"),
+    # a firing that came too late for every run left: one in a week, and two
+    late = "TOO LATE: release_by 08:00: r2 (~3h30m) would end 08:20; nothing started"
+    w = Week(nr, files=7, own=True)
+    for d in range(7):
+        w.choice(at(d, "02:00"), None, p1=("done", "its own firing takes it"))
+        if d in (1, 2):
+            w.choice(at(d, "02:00"), "p1", only="p1")
+            w.log("p1", at(d, "02:00"), late)
+        else:
+            w.night(d, f"r{d + 1 if d < 1 else d - 1}", only="p1")
+    got, facts, _ = mornings(nr, w, range(7))
+    told = [x for c in got.values() for x in c]
+    ok(told and {x.id for x in told} == {f"behind:p1:{MON:%F}"} and "Nights lost to: no run left fits" in told[0].what,
+       f"two such nights in one week: a call, once a run is lost to them ({[x.what for x in told]})")
+
+    # a night that was over before its last run, one that began too late for it, and one on which the phone was in use
+    for words, said in ((late, nr.TOO_LATE),
+                        ("line: no room left: release_by 08:00 less r2 ~3h30m: waited 4h10m (02:00-06:10) behind other work; left the line", "held"),
                         ("line: no room left: release_by 08:00 less the anchor phase ~12m and r2 ~3h30m: the latest start 04:17 has passed; the line not joined", "the night ended before all that was planned")):
         w = Week(nr, files=7, own=True)
         for d in range(7):
             w.choice(at(d, "02:00"), None, p1=("done", "its own firing takes it"))
             if d == 1:
                 w.choice(at(d, "02:00"), "p1", only="p1")
+                if said == nr.TOO_LATE:
+                    w.log("p1", at(d, "02:00"), words)
+                    continue
                 if said != "held":
                     w.row("p1", at(d, "02:00"), at(d, "03:00"), "OK", "ok")
                 w.row("p1", at(d, "02:00"), at(d, "06:10"), "BUSY", words, campaign="")
@@ -2282,13 +2406,13 @@ def names_written(path):
 
 
 def record_name_cases(nr):
-    """The names the sheet read from the sessions' records in the cases before this one, against those the job writes: a name the job has given up reads as nothing."""
-    written = names_written(os.path.join(REPO, "scripts", "dashboard_job.py"))
+    """The names the sheet read from the sessions' records in the cases before this one, against those the job and its post write: a name they have given up reads as nothing."""
+    written = names_written(os.path.join(REPO, "scripts", "dashboard_job.py")) | {n for n in [getattr(nr.held_rows, "NOT_HERE", None)] if n}       # the post adds one
     ok({"admitted", "cells_expected", "device_key", "not_run", "verdict", "failures", "flagged"} <= written, f"the names the job writes are found ({len(written)})")
     asked = {n: where for n, where in Record.ASKED.items() if n != "at"}        # the sheet's own: when it ended
     ok(asked or sys.argv[1:], f"the cases asked the records for {len(asked)} names")
     gone = {n: where for n, where in asked.items() if n not in written}
-    ok(not gone, f"every name the sheet reads from a session's record is one the job writes: {gone or 'all of ' + ', '.join(sorted(asked))}")
+    ok(not gone, f"every name the sheet reads from a session's record is one the job or its post writes: {gone or 'all of ' + ', '.join(sorted(asked))}")
 
 
 def new_lists_cases(nr):
@@ -3134,6 +3258,59 @@ def cloud_cases(nr):
     ok("cloud:old" not in w.calls(at(8)) and "cloud:old" in w.calls(at(9, "09:00")), "no result for nine days, whatever it says every night: a person")
 
 
+def stands_once_cases(nr):
+    """One thing that stands is one call: a computer whose timer never comes, a list left out for two reasons."""
+    w = Week(nr, files=1)
+    w.write("matrices/pc.cells", "windows litert-lm m/x short-chat backend=cpu file=x.litertlm\n")
+    w.schedule["devices"]["pc"] = {"platform": "windows", "display": "PC", "identifier": "PC", "expected_hours": 1, "release_by": "12:30",
+                                   "parts": [{"tag": "all", "cells": "matrices/pc.cells", "expected_hours": 1}]}
+    w.schedule["slots"] += [{"at": "08:30", "device": "auto", "only": "pc", "weekday": d} for d in ("tue", "fri")]
+    w.launchd[f"{LABEL}.pc"] = True
+    w.given["installed"] = {f"{LABEL}.pc": (MON - 9 * D).timestamp()}
+    state, told = {}, []
+    for d in range(15):
+        now = at(d, "14:00")
+        calls, state = nr.to_call([x for x in w.facts(now)["findings"] if x.id == "firing:pc" or x.id.startswith("behind:pc")], state, now)
+        told += [(d, c.id.split(":")[0]) for c in calls]
+    ok(told == [(0, "firing"), (7, "firing"), (14, "firing")], f"a timer that comes on two days of the week and never fires: called for once in seven days, its lost week with it ({told})")
+    x = next(x for x in w.facts(at(2, "14:00"))["findings"] if x.id == "firing:pc")
+    ok("due 03-03 08:30 never came" in x.what and "./bench dashboard-job pc" in x.then, f"... and it says how to measure it meanwhile ({x.what}; {x.then})")
+    w.row("pc", at(2, "19:30"), at(2, "19:33"), words="evening step: the files for Fri 03-06 08:30: 2 model files on the PC as registered")
+    ok([x for x in w.facts(at(3, "14:00"))["findings"] if x.id == "firing:pc"], "a look at the files the evening before is no sitting: it still stands")
+    w.row("pc", at(2, "20:00"), at(2, "21:00"))
+    ok(not [x for x in w.facts(at(3, "14:00"))["findings"] if x.id == "firing:pc"], "somebody started it by hand since: nothing stands")
+    w.log("auto", at(4, "08:30"), f"auto --only pc @ {at(4, '08:30'):%F %H:%M} (week of Mon {MON:%F}):", "  pc           candidate  due this week", "  -> pc")
+    w.row("pc", at(4, "08:30"), at(4, "09:30"))
+    ok(not [x for x in w.facts(at(5, "14:00"))["findings"] if x.id == "firing:pc"], "the next one came: nothing stands")
+
+    w = Week(nr, files=8)
+    copies = "ok; not started, model copies not on the phone in the no-send window: r2"
+    w.night(0, "r1")
+    w.night(1, "r3", words=copies)
+    w.night(2, "r4", words=copies)
+    w.night(3, "r5", words="ok; skipped tonight, the free space during the part would fall below the phone's floor (60 GiB): r2")
+    w.night(4, "r6", words="ok; skipped tonight, the free space during the part would fall below the phone's floor (60 GiB): r2")
+    x = [x for i, x in w.calls(at(4)).items() if i.startswith("passed")]
+    ok(len(x) == 1 and "r2 (2 nights): the phone would go below its free-space floor" in x[0].what and "r2 (2 nights): its model copies are not on the phone" in x[0].what
+       and x[0].step.startswith("no command: look at ") and "free space on p1" in x[0].then and "./bench dashboard-job p1" in x[0].then,
+       f"a list left out for its copies and for the room: one call, the room first ({[(y.what, y.step, y.then) for y in x]})")
+
+    # r2 is called for; r3 was left out once, for its copies, which nobody was told, or for the reason that the call names for both
+    room = "ok; skipped, too little free space on the phone (needs a human look): r2"
+    for more, want in (("; not started, model copies not on the phone in the no-send window: r3", True), (", r3", False)):
+        w, state, told = Week(nr, files=7), {}, []
+        w.night(0, "r1", words=room)
+        w.night(1, verdict="ABORTED", words="anchor collapse 0.41 of 104")
+        for d, tag in ((2, "r4"), (3, "r5"), (4, "r6"), (5, "r7")):
+            w.night(d, tag, words=room + (more if d == 4 else ""))
+        for d in range(6):
+            calls, state = nr.to_call(w.facts(at(d))["findings"], state, at(d))
+            told += [c.what for c in calls if c.id.startswith("behind")]
+            if d == 4:      # what the lost night died of is told the day before
+                state["repeat:anchor collapse of"] = {"print": ["x"], "at": at(4).isoformat(timespec="minutes"), "seen": at(4).isoformat(timespec="minutes")}
+        ok(any("r3" in x for x in told) == want, f"a list lost {'for a reason nobody was told of: a call' if want else 'for a reason the other call names: none'} ({told})")
+
+
 def passed_cases(nr):
     floor = "ok; skipped tonight, the free space during the part would fall below the phone's floor (60 GiB): r2"
     w = Week(nr, files=8)       # room for seven of the eight, so the week ends no shorter than planned
@@ -3278,13 +3455,13 @@ def cut_list_cases(nr):
         w = Week(nr)
         for back, code in zip(range(len(codes) - 1, -1, -1), codes):
             t = at(-7 * back, "02:00")
-            w.log("p1", t, f"$ gtimeout --kill-after=60 21600 ./bench matrix {f1} --campaign c")
+            w.log("p1", t, f"$ gtimeout --kill-after=60 {18000 if back else 21600} ./bench matrix {f1} --campaign c")
             w.log("p1", t + (6 if code == 124 else 3) * H, f"bench matrix exit {code}")
         w.night(1, "r2")
         return {i: x for i, x in w.calls(at(1)).items() if i.startswith("limit:")}
     got = {name: limits(*codes) for name, codes in {"once": (0, 124), "twice": (0, 124, 124), "whole since": (124, 124, 0), "never whole": (124, 124)}.items()}
     ok({n: list(x) for n, x in got.items()} == {"once": [], "twice": ["limit:p1:r1"], "whole since": [], "never whole": ["limit:p1:r1"]}
-       and "ended list r1 2 times running: its last whole run took 3h00m, its limit is 6h00m" in got["twice"]["limit:p1:r1"].what
+       and "ended list r1 2 times running: its last whole run took 3h00m, the run that was ended last had 6h00m" in got["twice"]["limit:p1:r1"].what
        and "no whole run of it is on record" in got["never whole"]["limit:p1:r1"].what and "schedule.json" in got["twice"]["limit:p1:r1"].step,
        f"its own limit ended it twice running: a person, with its last length and the limit; not after one, and not after a whole run ({got})")
 
@@ -3644,7 +3821,7 @@ def clone_cases(nr):
         with open(path, "w", encoding="utf-8") as fh:
             fh.write("{}")
         rc, said = run("--print-only")
-        ok("in your clone" not in said and "08:30" not in said and re.search(r"nobody is needed|a person is needed|nobody was told|failed", said), f"{os.path.relpath(path, nr.ROOT)} is there: the check is made ({said[:80]!r})")
+        ok("in your clone" not in said and re.search(r"nobody is needed|a person is needed|nobody was told|failed", said), f"{os.path.relpath(path, nr.ROOT)} is there: the check is made ({said[:80]!r})")
         os.remove(path)
 
 
