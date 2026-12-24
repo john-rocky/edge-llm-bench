@@ -1762,6 +1762,23 @@ def note_beside(words, mark=""):
     return f" ({words})" if words else ""
 
 
+# Launches of one session can read the same prompt at very different speeds, a short one on a phone above all: 34, 36 and 150
+# tok/s. The median is true and says nothing of it, and the spread mark is the reply speed's. Where the fastest run read the
+# prompt more than this many times as fast as the slowest, the prompt speed names both. Most sessions stay far below it: on the Mac and
+# the iPhones the fastest run of 19 in 20 is less than 1.3 times as fast as the slowest.
+PROMPT_APART = 1.8
+
+
+def prompt_apart(speeds):
+    """The slowest and the fastest of a session's prompt speeds in words, "" where they lie no further apart than PROMPT_APART."""
+    return f"{min(speeds):.1f} to {max(speeds):.1f}" if speeds and max(speeds) > PROMPT_APART * min(speeds) else ""
+
+
+def prompt_note(apart):
+    """Behind a prompt speed: how far its runs lie apart (arm_row "prefill_apart")."""
+    return f" (runs {apart})" if apart else ""
+
+
 def ttft_note(why):
     """Behind an empty time to first token: why it is empty (arm_row "ttft_left_out")."""
     return f" ({why})" if why else ""
@@ -2003,6 +2020,7 @@ def arm_row(rows, include_cpu_capped=False, later=False):
         "prefill": prompt,
         # of the same runs as prefill, as "spread" is of the warm decode
         "prefill_spread": ((max(prefill) - min(prefill)) / prompt * 100) if len(prefill) > 1 else 0.0,
+        "prefill_apart": prompt_apart(prefill),
         # what an order is read from (prompt_speed), how far it may truly be another, and what a reader is told about it
         "prefill_ordered": ordered["value"], "prompt_ends": ordered["ends"], "prompt_words": ordered["words"],
         "ttft": ttft_number,
@@ -2439,7 +2457,7 @@ def generate():
                     bw = fmt_bw(bandwidth_utilization(headline, rt.split(" ")[0], mid, dev, plat, a["model_file"], a["date"], sha256=a["model_sha256"]))
                     lines.append(
                         f"| {with_place(plat, rt)} | `{mid}` | {a['quant']} | {a['engine']} | {warm_txt} | "
-                        f"{cold_txt} | {bw} | {fmt(a['prefill'])}{at.get('prefill_tps', '')} | "
+                        f"{cold_txt} | {bw} | {fmt(a['prefill'])}{prompt_note(a['prefill_apart'])}{at.get('prefill_tps', '')} | "
                         f"{fmt(a['ttft'])}{ttft_note(a['ttft_left_out'])}{at.get('ttft_ms', '')} | "
                         f"{fmt(a['mem'])} | {qtxt} | {a['date']}{left_out_note(a)} |")
                 lines.append("")

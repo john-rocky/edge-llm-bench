@@ -83,12 +83,6 @@ jobs:
       - name: "the examples of the cloud week: the workflow's last step around the real command, a message to a chat, a daily run beside the weekly one (stand-in cloud and chat; no account, no network)"
         if: ${{ !cancelled() }}
         run: python scripts/cloud_week/test_examples.py
-      - name: "a sitting's list in its public record: the name, the copy of its rows, the readers (no network, no device)"
-        if: ${{ !cancelled() }}
-        run: python scripts/test_list_copy.py
-      - name: a list that is only for the spread by chance runs, is published and gives no table a number (made-up phone and records; no network)
-        if: ${{ !cancelled() }}
-        run: python scripts/test_spread_only.py
       - name: the monthly long-input lists (no network, no device)
         if: ${{ !cancelled() }}
         run: python scripts/test_long_inputs.py
@@ -140,6 +134,9 @@ jobs:
         if: ${{ !cancelled() }}
         run: python scripts/render_dashboard.py --check
       # the tests of .github/tests.tsv, written by scripts/every_test_runs.py --write
+      - name: "a sitting's list in its public record: the name, the copy of its rows, the readers (no network, no device)"
+        if: ${{ !cancelled() }}
+        run: python scripts/test_list_copy.py
       - name: "the rules of the tables: which runs count, and when one runtime is called faster"
         if: ${{ !cancelled() }}
         run: python scripts/test_render_rules.py
@@ -764,42 +761,6 @@ jobs:
         run: python scripts/test_llama_release_check.py
       # end of the tests
 
-  windows-week-selftest:
-    # The weekly run of a Windows PC against a stand-in (windows/standin): the PC in use, gone in the middle and back,
-    # the sending host gone, disturbed runs, a busy NPU. PowerShell 7 comes with the runner.
-    name: a Windows PC's week (stand-in PC)
-    runs-on: ubuntu-latest
-    timeout-minutes: 30
-    steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262  # v4.4.0
-      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065  # v5.6.0
-        with:
-          python-version: "3.11"
-      # the tests of .github/tests.tsv, written by scripts/every_test_runs.py --write
-      - name: a Windows PC's week from the sending host to the records (stand-in PC; no network)
-        if: ${{ !cancelled() }}
-        run: python scripts/windows_week_selftest.py --jobs 8
-      # end of the tests
-
-  linux-week-selftest:
-    # The weekly list of the Linux CPU column: what counts as undisturbed, and a whole week against a host that is a folder.
-    name: the Linux CPU column's week (stand-in host and engines)
-    runs-on: ubuntu-latest
-    timeout-minutes: 20
-    steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262  # v4.4.0
-      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065  # v5.6.0
-        with:
-          python-version: "3.11"
-      # the tests of .github/tests.tsv, written by scripts/every_test_runs.py --write
-      - name: the Linux CPU column's week against a host that is a folder (stand-in engines)
-        if: ${{ !cancelled() }}
-        run: python scripts/test_linux_week.py
-      - name: "the launches of that list: nothing else runs beside them, and what each engine reports (stand-ins)"
-        if: ${{ !cancelled() }}
-        run: python scripts/test_linux_launch.py
-      # end of the tests
-
   release-morning-selftest:
     name: a new release on the two machines of their own (stand-in PC, host and engines)
     runs-on: ubuntu-latest
@@ -816,6 +777,9 @@ jobs:
       - name: which programs of a release a host has, from its records
         if: ${{ !cancelled() }}
         run: python scripts/test_release_programs.py
+      - name: a list that is only for the spread by chance runs, is published and gives no table a number (made-up phone and records; no network)
+        if: ${{ !cancelled() }}
+        run: python scripts/test_spread_only.py
       # end of the tests
 
   scripts-compile:

@@ -73,20 +73,21 @@ import tempfile
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from bench_common import (DEVICE_DISPLAY, GET_ALL_RECORDS, artifact_entry, atomic_write, bandwidth_beside, bandwidth_ceiling,  # noqa: E402
-                          bandwidth_utilization, fmt_bw, left_out_records, logical_model, KNOWN_WRONG, KNOWN_WRONG_HEAD)
+                          bandwidth_utilization, fmt_bw, left_out_records, logical_model, KNOWN_WRONG, KNOWN_WRONG_HEAD, release_of_stamp)
 # REGIME, PROTOCOL_TASK_PREFIX and headline_regime live in render_leaderboard since 2026-11-06
 # (arm_row reads prefill and TTFT by the same rule); imported here under the same names,
 # so `from render_dashboard import headline_regime` / `REGIME` (dashboard_job.py,
 # regression_watch.py, the dashboard page's build.py) reads the one rule as before
 from render_leaderboard import (CPU_CAP_EXEMPT_ARMS, CPU_CAP_MAX_DROP_PCT,  # noqa: E402,F401
-                                PROTOCOL_TASK_PREFIX, REGIME, SECOND_PASS_PLATFORMS, SPREAD_FLAG, arm_row,
-                                counts_at_any_fall, headline_regime, rising_reason, run_ended_reason, ttft_note,
+                                PROTOCOL_TASK_PREFIX, REGIME, SECOND_PASS_PLATFORMS, PROMPT_APART, SPREAD_FLAG, arm_row,
+                                counts_at_any_fall, headline_regime, rising_reason, run_ended_reason, prompt_note, ttft_note,
                                 would_pool)
 from validate_cells import (MAC_BESIDE_PROGRAMS, MAC_BESIDE_RUNTIMES, OVER_LIMIT, is_release, parse_exclude_on,  # noqa: E402
                             parse_line)
 import fastest_forms  # noqa: E402
-from render_leaderboard import (CACHE_NOTE, CEILING_NOTE, HELPER_OFF, LOGIN_NOTE, MARK_LEGEND, START_DROP, beside_mark, cell_row, faster_form, headline_reply, headline_state, mlx_words, note_beside, runtime_name, with_place,  # noqa: E402
-                                text_fail_reason, unlike_marks)      # (same-state-rule)
+from render_leaderboard import (CACHE_NOTE, CEILING_NOTE, HELPER_OFF, LOGIN_NOTE, MARK_LEGEND, START_DROP, beside_mark, cell_row,  # noqa: E402                                 text_fail_reason, unlike_marks)      # (same-state-rule)
+                                faster_form, headline_reply, headline_state, mlx_words, note_beside, runtime_name,
+                                with_place, text_fail_reason, unlike_marks, newer_than_pin)
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 DEFAULT_CELLS = os.path.join("matrices", "dashboard-text-v1.cells")
@@ -604,8 +605,9 @@ def build(cells_path, schedule_path, stale_days, today, summary_csv=None, raw_di
                 sel = [r for r in rows
                        if r["platform"] == plat and r["device"] == ident
                        and r["runtime"] == c.get("base_arm", c["arm"]) and r["model_id"] == c["model_id"]
-                       and (is_release(r.get("engine_version"), c["opts"]["beside"]) if c.get("base_arm")
-                            else not any(is_release(r.get("engine_version"), tag) for tag in taken)
+                       and (is_release(release_of_stamp(plat, r.get("engine_version")), c["opts"]["beside"]) if c.get("base_arm")
+                            else not any(is_release(release_of_stamp(plat, r.get("engine_version")), tag) for tag in taken)
+                            and not newer_than_pin(r)
                             and not is_beside_capture(plat, c["arm"], c["model_id"], c["task"], r.get("source")))
                        and r["task"] == c["task"]
                        and (not context or ctx_key(r.get("context_tokens")) == context)
@@ -618,6 +620,7 @@ def build(cells_path, schedule_path, stale_days, today, summary_csv=None, raw_di
                     "status": "missing", "reason": "", "decode_tps": None,
                     "spread_pct": None, "n": 0, "prefill_tps": None, "ttft_ms": None,
                     "ttft_left_out": "",  # why a measured cell has no time to first token
+                    "prefill_apart": "",  # its slowest and fastest prompt speed, where they lie far apart
                     "mem_mb": None, "quant": "", "engine": "", "captured": "",
                     "campaign": "", "thermal_initial": "", "stale": False,
                     # the cell's context-tokens= ("" = none: every allocation's rows)
@@ -691,7 +694,7 @@ def build(cells_path, schedule_path, stale_days, today, summary_csv=None, raw_di
                     rec.update(status="measured" if dec else "no-decode", regime=regime,
                                decode_tps=dec, spread_pct=spread, n=n,
                                prefill_tps=a["prefill"], ttft_ms=a["ttft"],
-                               ttft_left_out=a["ttft_left_out"],
+                               ttft_left_out=a["ttft_left_out"], prefill_apart=a["prefill_apart"],
                                mem_mb=a["mem"], mem_peak_mb=a["mem_peak"],
                                quant=a["quant"], engine=a["engine"],
                                captured=captured, campaign=a["campaign"],
@@ -963,7 +966,7 @@ def render_md(out_cells, cells_path, stale_days, today, include_cpu_capped=False
                         str(c["n"]), c["run_ended"] or "—", c["text_fail"] or "—", c["cpu_capped"] or "—",
                         c["cpu_capped_counted"] or "—", mb, tok,
                         fmt_bw(bw_of(c)) if c["bw_util_pct"] is not None else "n/a",
-                        fmt(c["prefill_tps"]) + (form_mark(c, "prefill_tps") if c["prefill_tps"] else ""),
+                        fmt(c["prefill_tps"]) + prompt_note(c["prefill_apart"]) + (form_mark(c, "prefill_tps") if c["prefill_tps"] else ""),
                         fmt(c["ttft_ms"], 0) + ttft_note(c["ttft_left_out"]) + (form_mark(c, "ttft_ms") if c["ttft_ms"] else ""), fmt(c["mem_mb"], 0),
                         fmt(c["mem_peak_mb"], 0), c["thermal_initial"] or "—",
                         f"{c['captured']}{' (stale)' if c['stale'] else ''}",
@@ -974,7 +977,9 @@ def render_md(out_cells, cells_path, stale_days, today, include_cpu_capped=False
                      "recorded at that KV allocation; — = the cell pins none). artifact MB = "
                      "decimal megabytes of the whole artifact; MB/token = the bytes a decode step "
                      "reads (artifact minus per-token-gathered tables, models/artifact-bytes.json); "
-                     "bw util = decode tok/s × MB/token ÷ this device's ceiling. left out = the "
+                     "bw util = decode tok/s × MB/token ÷ this device's ceiling. prefill (runs A to B) = the "
+                     f"fastest run read the prompt more than {PROMPT_APART:g} times as fast as the slowest: both are "
+                     "named, the number is their median. left out = the "
                      "session's runs that ended badly, by their flags (run-ended-rule). text fail = "
                      "the session's runs whose decoded text failed the text check (kept out of "
                      "every number, text-check-rule) / the runs that would have pooled, cold "
@@ -999,7 +1004,8 @@ CSV_FIELDS = ["platform", "device", "device_display", "regime", "model", "arm", 
               "artifact_bytes", "stream_bytes", "bw_ceiling_gbps", "bw_basis", "bw_util_pct",
               "mem_peak_mb", "context_tokens", "text_fail", "cpu_capped", "cpu_capped_counted",
               "cold_tps", "run_ended", "pass_state", "state_mark", "ttft_left_out",
-              "cold_prefill_tps", "cold_ttft_ms", "still_rising", "reply_note", "text_left_out", "faster_form", "start_to_first_word_ms"]
+              "cold_prefill_tps", "cold_ttft_ms", "still_rising", "reply_note", "text_left_out", "faster_form", "start_to_first_word_ms",
+              "prefill_apart"]
 
 
 def write_outputs(out_cells, md, md_path, out_dir, include_cpu_capped=False):

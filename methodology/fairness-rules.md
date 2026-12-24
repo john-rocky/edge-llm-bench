@@ -221,6 +221,9 @@ Debug and Release builds give different numbers. Default to Release. If a number
 
 For runs where the variance matters (sustained-generation tasks, lifecycle tasks), publish the median of N>=3 runs and note the spread. Don't publish "best" numbers.
 
+A prompt speed names its slowest and its fastest run, "36.3 (runs 34.3 to 150.5)", where the fastest read the prompt more than 1.8 times as
+fast as the slowest. Launches of one session can differ that much, a short prompt on a phone above all; the number stays the median of all of them.
+
 ## 9. Disclose hardware state  <!-- slug: disclose-hw-state -->
 
 - charging state at start of run

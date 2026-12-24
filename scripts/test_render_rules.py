@@ -1026,11 +1026,11 @@ class Dashboard(unittest.TestCase):
                 got = {(r["arm"], r["model_id"]): r for r in csv.DictReader(fh)}
         # appended last: the text-check and CPU-cap counts, then (2026-10-08) a warm cell's cold_tps, then (2026-12-23) the
         # runs that ended badly, why a cell has no time to first token, the first passes' prefill and TTFT, what was still getting faster,
-        # what the replies say of the number, and the time from the program's start to the first word
-        self.assertEqual(render_dashboard.CSV_FIELDS[-15:], ["text_fail", "cpu_capped", "cpu_capped_counted", "cold_tps",
+        # what the replies say of the number, the time from the program's start to the first word, and prompt speeds far apart
+        self.assertEqual(render_dashboard.CSV_FIELDS[-16:], ["text_fail", "cpu_capped", "cpu_capped_counted", "cold_tps",
                                                              "run_ended", "pass_state", "state_mark", "ttft_left_out",
                                                              "cold_prefill_tps", "cold_ttft_ms", "still_rising",
-                                                             "reply_note", "text_left_out", "faster_form", "start_to_first_word_ms"])
+                                                             "reply_note", "text_left_out", "faster_form", "start_to_first_word_ms", "prefill_apart"])
         self.assertEqual(got[("litert-lm-gpu", "org/model")]["status"], "text-fail")
         self.assertEqual(got[("litert-lm-gpu", "org/model")]["decode_tps"], "")
         self.assertEqual(got[("litert-lm-cpu", "org/model")]["text_fail"], "2/5")
@@ -1405,7 +1405,7 @@ class CliAndUpstreamAdditions(unittest.TestCase):
                 fh.write("the file it was\n")
             with patch.object(build_summary, "ROOT", tmp), patch.object(build_summary, "OUT", own):
                 build_summary.main([])
-            self.assertEqual(sorted(os.listdir(own)), ["README.md", "device-runs.csv", "history.csv", "quality.csv"])
+            self.assertEqual(sorted(os.listdir(own)), ["README.md", "beside-failures.csv", "device-runs.csv", "history.csv", "own-past.json", "quality.csv"])
             # the same text with the table in it: whoever reads the list of files or the notes by their lines finds them
             files, table, notes = re.fullmatch(f"(.*?)({head}.*?)## What the files hold\n\n(.*)", readme(own), re.S).groups()
             self.assertEqual(files + notes, readme(empty_out))
