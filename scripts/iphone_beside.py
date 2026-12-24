@@ -135,8 +135,13 @@ class Row:
 
 def rows_of(cells, runtime):
     """The rows of the engine, each measured thing once. An anchor row is no part of a pair."""
+    return rows_in(Path(cells).read_text(encoding="utf-8"), runtime)
+
+
+def rows_in(text, runtime):
+    """The same short list from a commit on the release road."""
     rows, seen = [], set()
-    for line in Path(cells).read_text(encoding="utf-8").splitlines():
+    for line in text.splitlines():
         words = line.split("#")[0].split()
         if len(words) < 4 or words[0] != "ios" or words[1] != runtime:
             continue
@@ -410,10 +415,11 @@ def session(out, said, rows):
                         raise Ended(f"two records named {dest.name}")
                     shutil.copyfile(source, dest)
         shutil.copyfile(out / "BESIDE.txt", folder / "BESIDE.txt")
+        reason = "Every row stands between two launches of the pinned version that agree."
         info = dict(schema="dashboard-job-session.v1", job="dashboard-v1", phase="payload", platform="iphone",
                     device_key=key, campaign=f"results/raw/{name}", cells=said["cells"], beside=said["beside"],
-                    admitted=True, reason="Every row stands between two launches of the pinned version that agree.",
-                    started=start, ended=stamp(), verdict="COMPLETED", runner_exit=0)
+                    admitted=True, reason=reason, own_anchor=reason, cells_expected=len(pairs), cells_with_records=len(pairs),
+                    started=start.replace("T", " "), ended=stamp().replace("T", " "), verdict="COMPLETED", runner_exit=0)
         if failures:
             info["beside_failures"] = failures
         iphone_app.Shelf.write(folder / "beside_pairs.json", dict(schema=1, pairs=pairs))
@@ -666,7 +672,7 @@ def idle(shelf, number, begun, mornings):
     return f"; for {n} mornings in a row, by a person: read the phone's log of the day in logs/dashboard-job" if call else ""
 
 
-def morning(job, schedule, key, now=None):
+def morning(job, schedule, key, now=None, args=None):
     """After the iPhone's list of the day, with the phone given back: one sitting of what is due, if at least two of its rows
     (or its only one) fit before `until`. In words what came of it, None when nothing was to do. It changes nothing for the
     day's list, whose results are complete before it begins. `job`: scripts/dashboard_job.py."""
@@ -676,10 +682,17 @@ def morning(job, schedule, key, now=None):
         return None
     now, shelf, cells, gone = now or time.time(), iphone_app.Shelf(key, root), root / said["cells"], []
     waiting = due(root, shelf, cells, said["sittings"], gone)
-    return "; ".join(filter(None, (pairs_of_the_morning(job, schedule, key, root, cells, waiting, now), left_out(shelf, gone)))) or None
+    posts = []
+    word = pairs_of_the_morning(job, schedule, key, root, cells, waiting, now, posts)
+    if posts:
+        args = args or SimpleNamespace(dry_run=False)
+        job.owe_post(key, args, 0, posts)
+        job.leave_post(key, dev, args, 0, posts)
+        job.after_phone()
+    return "; ".join(filter(None, (word, left_out(shelf, gone)))) or None
 
 
-def pairs_of_the_morning(job, schedule, key, root, cells, waiting, now):
+def pairs_of_the_morning(job, schedule, key, root, cells, waiting, now, posts):
     dev = schedule["devices"][key]
     said = dev["beside"]
     left = clock(said["until"]) - now
@@ -698,11 +711,17 @@ def pairs_of_the_morning(job, schedule, key, root, cells, waiting, now):
         if hold is None:
             return "the phone cannot be held on this computer: no app is changed on it" + idle(shelf, pick[0], False, TWICE)
         version = build_ios_apps.app_of(pick[0], root)[1]["beside"].split("=", 1)[1]
-        name = f"{time.strftime('%F', time.localtime(now))}-iphone-beside-{pick[1]}-{version}-{key}"
+        day = time.strftime("%F", time.localtime(now))
+        name = f"{day}-iphone-beside-{pick[1]}-{version}-{key}"
+        folder = "results/raw/" + session_name(day, key, pick[1], version)
+        if (root / folder).exists():
+            return None
         env = {**os.environ, **job.device_env(dev), **job.phone_gate_env(dev, SimpleNamespace(dry_run=False))}
         code = job.run_on_phone(hold, [sys.executable, str(Path(__file__).resolve()), "sit", "--new", pick[0], "--cells", str(cells), "--until", said["until"],
                                        "--device", dev["udid"], "--app-id", dev["app"], "--phone", key, "--root", str(root), "--campaign", name],
                                 env=env, timeout=left + BACK_S)
+        if (root / folder / "SESSION.json").is_file():
+            posts.append(folder)
         word = {0: "every row has its pair", 1: "not every row has its pair", WAITS: "nothing was begun",
                 LOST: "THE WEEK'S APP IS NOT ON THE PHONE. The next run brings it back first; sooner, with the cable in and the phone "
                       f"unlocked, by a person: python3 scripts/iphone_app.py back --phone {key}"}

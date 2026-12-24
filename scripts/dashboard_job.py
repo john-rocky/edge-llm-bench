@@ -10830,17 +10830,17 @@ def own_firing(schedule, args):
     take_owed(args.only, schedule["devices"][args.only], args)
     code = own_sittings(schedule, args)
     after_phone()
-    newer_app(schedule, args.only)      # the last: what the day left to post does not wait for it
+    newer_app(schedule, args.only, args)      # the last: what the day left to post does not wait for it
     return code
 
 
-def newer_app(schedule, key):
+def newer_app(schedule, key, args=None):
     """The rest of an iPhone's morning: an engine's new version beside the week's app (scripts/iphone_beside.py, morning). Whatever
     comes of it, the day's list stays what it was."""
     started, t0 = time.strftime("%F %T"), time.time()
     try:
         import iphone_beside        # as iphone_app in the step above
-        said = iphone_beside.morning(sys.modules[__name__], schedule, key)
+        said = iphone_beside.morning(sys.modules[__name__], schedule, key, None, args)
     except Exception as e:  # noqa: BLE001 — a fault here is told and costs no result of the day
         said = f"stopped: {type(e).__name__}: {one_line(e)}; by a person: read the phone's log of the day in logs/dashboard-job"
     if said:

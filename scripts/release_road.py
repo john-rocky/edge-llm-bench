@@ -2323,6 +2323,9 @@ class Road:
         """Is this row REL's, measured beside its pin? A phone's record has the version that its engine named; on a PC that is the
         archive's name, so a computer's row goes by its capture (beside_failures.beside_of)."""
         import beside_failures
+        if r["platform"] == "ios":
+            return (self.of_runtime(rel, r["runtime"]) and r["engine_version"] == rel.version
+                    and beside_failures.beside_of(r) == rel.version)
         if r["platform"] == "android":
             return of_release(r["engine_version"], rel.version) and f"__beside{rel.version}" in os.path.basename(r["source"])
         return beside_failures.beside_of(r) == rel.version and self.of_runtime(rel, r["runtime"])
@@ -2339,6 +2342,8 @@ class Road:
         for r in self.rows(tip, platform):
             session = sessions.get(r["campaign"])
             if not session or not session.get("admitted", True):
+                continue
+            if platform == "ios" and (session.get("beside") != f"{rel.runtime}={rel.version}" or not beside_failures.counts(r)):
                 continue
             new = "__beside" in os.path.basename(r["source"]) or platform != "android" and bool(beside_failures.beside_of(r))
             if new and not self.of_rel(rel, r):
@@ -2378,12 +2383,27 @@ class Road:
             out[metric] = dict(median=median, low=min(values), high=max(values), n=len(values)) if values and median else None
         return {**out, "prompt_tokens": whole.get("prompt_tokens")}
 
+    def iphones(self, rel, tip, devices):
+        """The short lists for this engine and which iPhones already have a pair on main."""
+        phones = {k: d for k, d in devices.items() if d.get("platform") == "iphone" and d.get("beside")}
+        if not phones:
+            return
+        import iphone_beside
+        ran = {key[0] for key in self.pairs(rel, tip, "ios")}
+        for key, dev in phones.items():
+            rows = iphone_beside.rows_in(self.show(tip, dev["beside"]["cells"]) or "", rel.runtime)
+            if rows:
+                yield key, dev.get("display") or key, len(rows), key in ran
+
     def compared(self, rel, tip):
         """{key of a phone or computer that has lines of REL's request: dict(display, lines, platform, wanted)}, the phones first. The Mac
         has a line in several lists, one for each way to measure it: it is one pair."""
         out = {k: dict(p, platform="android") for k, p in rel.request["beside"]["phones"].items() if p["lines"]}
         computers = [p for p in PLACES if (rel.request["platforms"].get(p) or {}).get("twins")]
-        devices = json.loads(self.show(tip, "ops/dashboard-v1/schedule.json") or "{}").get("devices") or {} if computers else {}
+        devices = json.loads(self.show(tip, "ops/dashboard-v1/schedule.json") or "{}").get("devices") or {}
+        for key, display, lines, ran in self.iphones(rel, tip, devices):
+            if ran:
+                out[key] = dict(display=display, lines=lines, platform="ios")
         for platform in computers:
             lines = {" ".join(line.split()) for lines in self.lines_on(rel, tip, {platform}).values() for line in lines}
             out.update({k: dict(display=d.get("display") or k, lines=len(lines), platform=platform)
@@ -2710,6 +2730,11 @@ class Road:
             given = {}
         why = [f"it is not out for {', '.join(rel.missing)}"] if rel.missing else []
         why += litert_weekly_pin.missing_programs(lambda path: self.show(tip, path), rel.runtime, rel.version, given).values()
+        devices = json.loads(self.show(tip, "ops/dashboard-v1/schedule.json") or "{}").get("devices") or {}
+        for key, display, _, ran in self.iphones(rel, tip, devices):
+            import iphone_app
+            if not ran and (iphone_app.Shelf(key, self.top).weekly() or {}).get("number"):
+                why.append(f"{display} has not measured {rel.version} yet")
         if not why and rel.unmoved:
             why = [f"its move could not be written: {rel.unmoved}"]
         since = (rel.state.get("against") or str(datetime.date.today())) if why else None

@@ -394,6 +394,17 @@ class Morning(Beside):
         rows = b.rows_of(self.cells, "litert-lm")
         (out / "beside_pairs.json").write_text(json.dumps({"pairs": [{"slug": r.slug, "counts": c} for r, c in zip(rows, counts)]}))
 
+    def test_the_schedule_is_silent_without_a_number(self):
+        plan = json.loads((b.ROOT / "ops/dashboard-v1/schedule.json").read_text())["devices"]["iphone18pro"]
+        self.assertEqual(plan["beside"]["sittings"], 2)
+        self.assertLess(plan["beside"]["until"], plan["release_by"])
+        self.assertEqual(plan["beside"]["cells"], "matrices/iphone-beside-v1.cells")
+        self.shelf.write(self.shelf.path, dict(app=str(self.plain)))
+        snapshot = lambda: {p: p.read_bytes() for p in self.tmp.rglob("*") if p.is_file()}
+        before = snapshot()
+        self.assertIsNone(b.morning(Job(self.tmp), {"devices": {"p": plan}}, "p"))
+        self.assertEqual(before, snapshot())
+
     def test_a_sitting_under_the_hold(self):
         said, calls = self.morning()
         self.assertIn("every row has its pair", said)

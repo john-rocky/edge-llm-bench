@@ -3805,6 +3805,112 @@ def loud(w):
         assert not os.listdir(tmp)
 
 
+@case()
+def iphone():
+    """A weekly line leads to a signed app, two mornings, a retried post and a table on main."""
+    from types import SimpleNamespace
+    import build_summary
+    import dashboard_job as job
+    import dashboard_post
+    import iphone_beside as beside
+    import test_build_ios_apps as tools
+    import test_iphone_beside as ios
+
+    with contextlib.ExitStack() as stack:
+        apps, phone = tools.Apps(), ios.Beside()
+        for fixture in (phone, apps):
+            stack.callback(fixture.doCleanups)
+            fixture.setUp()
+        root, tag = apps.root, "v0.22.0"
+        apps.both("llama.cpp=b123")
+        pin = apps.app(0)
+        shelf = beside.iphone_app.Shelf("p", root)
+        rel = rr.Release(str(root), "litert-lm", tag)
+        put(Path(rel.request_dir), "REQUEST.json", dict(platforms={}, pinned=pin["engines"]["litert-lm"], beside=dict(phones={})))
+        put(root, ".gitignore", "/logs/\n/ios/BenchmarkApp/Vendored/\n")
+        put(root, "ops/autopilot/switch.json", {})
+        put(root, "matrices/anchors.cells", "")
+        put(root, "matrices/all.cells", f"android litert-lm example/m short-chat beside={tag}\n")
+        schedule = dict(cells="matrices/all.cells", anchors="matrices/anchors.cells", devices={})
+        put(root, SCHEDULE, schedule)
+        road = rr.Road(str(root))
+        first = commit(root, "A release on the weekly list")
+        assert road.numbers(rel, first)["want"] == 0
+        sheet = Path(rel.request_dir) / "NUMBERS.md"
+        before = sheet.read_bytes()
+        assert not road.against(rel, first)[0]
+        short = "matrices/short.cells"
+        put(root, short, f"ios litert-lm {ios.SMALL} short-chat cooldown=0\nios mlx-swift mlx-community/Qwen3-0.6B-4bit short-chat\n")
+        plan = dict(cells=short, until=phone.args().until, sittings=2)
+        dev = dict(platform="iphone", display="Test iPhone", udid=ios.THIS, app=tools.BUNDLE, beside=plan)
+        schedule["devices"]["p"] = dev
+        put(root, SCHEDULE, schedule)
+        main = commit(root, "A short list for the phone")
+        git(root, "update-ref", "refs/remotes/origin/main", main)
+        road.numbers(rel, main)
+        assert not road.against(rel, main)[0] and sheet.read_bytes() == before
+        shelf.write(shelf.path, dict(number=pin["number"]))
+        assert road.against(rel, main)[0] == [f"Test iPhone has not measured {tag} yet"]
+        code, said = apps.main("due")
+        assert not code, said
+        new = apps.app(1)
+        phone.phone(number=pin["number"], apps={a["number"]: dict(stamps=a["stamps"], rates=[rate])
+                                                for a, rate in ((pin, 50), (new, 30))})
+        logs = root / "logs/dashboard-job"
+        logs.mkdir(parents=True)
+        args = SimpleNamespace(dry_run=False, no_page_commit=True)
+        calls = []
+
+        def run(hold, cmd, **kw):
+            def earlier(n, folder):
+                for path in folder.glob("device-jsonl/*.json"):
+                    record = read(path)
+                    t = datetime.datetime.fromisoformat(record["timestamp"].replace("Z", "+00:00"))
+                    record["timestamp"] = (t - shift).isoformat()
+                    record["outputSample"] = ("On-device AI runs the model on the phone itself. It works offline and gives quick answers "
+                                              "without sending your private data to a cloud server.")
+                    path.write_text(json.dumps(record))
+            a = phone.args(root=root, cells=root / short, new=new["number"], campaign=cmd[-1], runner=phone.spoiled(earlier))
+            return beside.sit(a, sleep=lambda s: None)
+
+        def post(code, dirs, dry, extra):
+            calls.append(dirs)
+            assert not dry and not code and "--no-page-commit" in extra
+            if len(calls) == 1:
+                return
+            checked = dashboard_post.check(str(root), dirs, "", str(apps.tmp))
+            assert checked["dirs"][0]["verdict"] == "PASS", checked
+            facts = dashboard_post.sitting_facts(str(root), dirs, checked["dirs"])
+            assert "two launches" in dashboard_post.anchor_text(facts)
+            build_summary.build_device(out_dir=str(root / "results/summary"))
+            git(root, "add", *dirs, "results/summary")
+            git(root, "-c", "user.name=t", "-c", "user.email=t@t", "commit", "-qm", "Post the session with its summary")
+
+        stack.enter_context(mock.patch.object(build_summary, "ROOT", str(root)))
+        stack.enter_context(mock.patch.multiple(job, ROOT=str(root), LOG_DIR=str(logs), NO_POST=False, _LOCKS={".post.lock.p": 1},
+                            _AFTER=[], post_sitting=post, run_on_phone=run, hold_acquire=lambda *a: True, hold_release=lambda h: None,
+                            device_lock=lambda k: None, _unlock=lambda k: None, phone_gate_env=lambda *a, **kw: {}, device_env=lambda d: {}))
+        for day in (1, 0):
+            shift = datetime.timedelta(days=day)
+            now = datetime.datetime.now() - shift
+            with mock.patch.object(beside, "stamp", return_value=now.isoformat(timespec="seconds")), \
+                    mock.patch.object(beside, "clock", return_value=time.time() + 5400):
+                result = beside.morning(job, schedule, "p", now.timestamp(), args)
+            assert "every row has its pair" in result, result
+            if day:
+                assert job.owed_posts("p")[0]["tries"] == 1
+                job.take_owed("p", dev, args)
+                job.after_phone()
+                assert calls[0] == calls[1] and not job.owed_posts("p")
+        assert len(calls) == 3 and not beside.morning(job, schedule, "p")
+        tip = git(root, "rev-parse", "HEAD")
+        assert len(road.runs_beside(rel, tip, "ios")) == 32
+        assert not road.against(rel, tip)[0]
+        found = road.numbers(rel, tip)
+        assert found["want"] == found["have"] == 1 and found["back"], (found, sheet.read_text())
+        assert "## Test iPhone" in sheet.read_text() and "| short-chat | decode |" in sheet.read_text()
+
+
 def main(half=0):
     """The cases that are named, `all` of them, or without a name every second one: scripts/release_road_2_selftest.py runs the others,
     because together they take longer than one CI job may."""

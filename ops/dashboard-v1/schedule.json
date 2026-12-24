@@ -1301,6 +1301,7 @@
       "auto_window": "05:00-08:00",
       "auto_idle_hours": 4,
       "release_by": "08:00",
+      "beside": {"cells": "matrices/iphone-beside-v1.cells", "until": "07:50", "sittings": 2},
       "window": "the 05:30 firing only (auto_window 05:00-08:00 local) and only after 4 h without a record from the phone (auto_idle_hours); its weekly set in parts, one per 05:30 firing, each given back by 08:00 (parts, release_by); the bench iPhone, kept on USB; it must be unlocked (Auto-Lock Never) or the headless launch is refused. udid is the UDID that `devicectl list devices` prints (the job finds the phone there by it); hold is the iPhone's lock file (noclobber, a JSON line with a keeper pid or a text line)",
       "expected_hours": 2.7,
       "timeout_hours": 4.0,
