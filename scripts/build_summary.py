@@ -57,7 +57,7 @@ QUALITY_EXTRA = ["schema_version", "timestamp", "runtime", "thinking",
 def setting_names():
     path = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "methodology", "engine-settings.tsv")
     with open(path, encoding="utf-8", newline="") as stream:
-        return {row["setting"] for row in csv.DictReader(stream, delimiter="\t")}
+        return {name for row in csv.DictReader(stream, delimiter="\t") for name in row["names"].split()}
 
 
 def check_engine_settings(record, source):

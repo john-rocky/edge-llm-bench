@@ -1413,7 +1413,24 @@ And LiteRT-LM on the Galaxy S26's NPU and two cells at 1,024 / 256 run builds of
 
 #### What we pass to the engine
 
-[The settings table](engine-settings.tsv) lists the choices our tools make that can change speed, time to first word, memory use or the answer. We leave out file names and paths, required inputs such as prompts, options used only to print or time a run, and choices left to the model or engine. Python tools get the arguments and the values for `conditions.engineSettings` from [one function](../scripts/engine_settings.py). When two launches use different values, the record lists them in launch order, with `null` for a setting omitted from one launch. Values reported by the engine stay in their own fields. If the object is missing, we do not know what the tool passed. The summary stops if a name in that object is missing from the table.
+[The settings table](engine-settings.tsv) groups each runtime's choices by reason. A blank `where` means all tools. Comma-separated record fields follow the order of `names`. The summary rejects unknown names in `conditions.engineSettings`. A missing entry means unknown. Lists follow launch order, with `null` for an omitted setting. The choices below can affect speed.
+
+| Runtime | Setting | What we pass | Maker's default | Why |
+|---|---|---|---|---|
+| LiteRT-LM | CPU threads | one per core in Linux comparisons, 4 or requested count on Windows | 4 (Python None, command line 0) | same for all - match core budgets or compare thread counts |
+| LiteRT-LM | drafting | off, on only in paired tests | off | trial - change only drafting between runs |
+| LiteRT-LM | weight and program cache | shared CPU and Mac NPU folders, Swift temporary or staged, Kotlin per file and processor | beside model if writable | place - reuse cached files and separate numbered app builds |
+| LiteRT-LM | weight and program cache | no cache (:nocache) on the shared GPU worker and in standalone Windows runs | beside model if writable | open - not compared yet with a kept cache |
+| LiteRT-LM | passes and rest | normally 2 text passes, Android CPU rests 120 s unless changed | one pass, no rest | same for all - let the CPU cool before repeating the prompt |
+| llama.cpp | CPU cores | Android mask f0 on Pixel 8a, otherwise as configured | no mask | same for all - give each runtime the same cores |
+| llama.cpp | CPU threads | Android 4, Swift logical CPUs minus 2 clamped to 1–8 | tools detect cores, C API 4 | maker - follow Android and Swift examples for prompt and reply |
+| llama.cpp | prompt reuse | off for server and request, 0 MiB and 0 checkpoints where set except Windows trials | on, requests inherit server, 8192 MiB, 32 checkpoints | same for all - process every prompt in full |
+| llama.cpp | flash attention | on for Snapdragon GPU and NPU chat | auto in tools, on in script | maker - follow the Snapdragon chat command |
+| llama.cpp | flash attention | on for Windows Vulkan and CUDA chat | auto | open - not compared yet with auto |
+| llama.cpp | micro-batch | Snapdragon accelerator chat and NPU bench 1024, Swift 512, GPU bench keeps 512 | 512, Snapdragon script 1024 for chat and NPU bench | maker - follow the Snapdragon script and Swift library defaults |
+| MLX | prompt step | Swift up to 1023 on Mac or 1024 on iPhone, package or trial override | model chooses step, balanced chunks | place - balance chunks and avoid large steps on affected GPUs |
+| ONNX Runtime | passes and rest | Android CPU normally 2 passes with 120 s rest | local runner 1 pass, no rest | same for all - let the CPU cool before repeating the prompt |
+| ExecuTorch | CPU threads | Android 4, optional Mac override | -1 (automatic) | maker - follow the mobile recommendation on Android |
 
 ### 16.9 Versions: official releases, named in our files of pins
 

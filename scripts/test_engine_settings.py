@@ -19,7 +19,9 @@ ROOT = Path(__file__).resolve().parents[1]
 TABLE = ROOT / "methodology/engine-settings.tsv"
 PRINTS = Path(__file__).with_name("engine_settings.sha256")
 with TABLE.open(encoding="utf-8") as file:
-    ROWS = list(csv.DictReader(file, delimiter="\t"))
+    reader = csv.DictReader(file, delimiter="\t")
+    COLUMNS = reader.fieldnames
+    ROWS = list(reader)
 
 
 def sites():
@@ -212,14 +214,78 @@ class Rules(unittest.TestCase):
         self.assertFalse(errors, "\n" + "\n".join(errors))
 
     def test_table(self):
+        self.assertEqual(COLUMNS, [
+            "runtime", "setting", "we_pass", "makers_default", "why", "source",
+            "names", "where", "in_the_record_as", "code",
+        ])
         keys = set()
-        for row in ROWS:
-            key = tuple(list(row.values())[:5])
-            self.assertNotIn(key, keys)
-            keys.add(key)
-            self.assertTrue(all(v for k, v in row.items() if k != "why"), row)
-            if row["in_the_record_as"].startswith("conditions.engineSettings."):
-                self.assertEqual(row["in_the_record_as"], "conditions.engineSettings." + row["setting"])
+        for number, row in enumerate(ROWS, 2):
+            with self.subTest(line=number):
+                key = row["runtime"], row["setting"], row["where"]
+                self.assertNotIn(key, keys)
+                keys.add(key)
+                self.assertNotIn(None, row)
+                self.assertTrue(all(v and v.strip() for k, v in row.items() if k != "where"))
+                self.assertIsNotNone(row["where"])
+                self.assertRegex(row["why"], r"^(task|maker|trial|same for all|place|open) - \S")
+                self.assertLessEqual(len(row["why"].split(" - ", 1)[1].split()), 12)
+                self.assertRegex(row["source"], r":\d+|results/trials/")
+                names = row["names"].split()
+                self.assertEqual(len(names), len(set(names)))
+                records = row["in_the_record_as"].split(",")
+                self.assertEqual(len(names), len(records))
+                for name, paths in zip(names, records):
+                    for path in paths.split(" or "):
+                        self.assertTrue(path.strip())
+                        if path.startswith("conditions.engineSettings."):
+                            self.assertEqual(path, "conditions.engineSettings." + name)
+        self.assertEqual(build_summary.setting_names(), {n for r in ROWS for n in r["names"].split()})
+
+    def test_literal_options(self):
+        # Check literal options even on paths with no published records. Dynamic
+        # names also go through check_engine_settings when the summary reads them.
+        path = "scripts/engine_settings.py"
+        tree = ast.parse((ROOT / path).read_text(encoding="utf-8"))
+        for func in tree.body:
+            if not isinstance(func, ast.FunctionDef):
+                continue
+            site = f"{path}:{func.name}"
+            listed = {name for row in ROWS if site in row["code"].split(",") for name in row["names"].split()}
+            for node in ast.walk(func):
+                if isinstance(node, ast.Call):
+                    method = called(node.func)
+                    if method == "flag" and node.args and isinstance(node.args[0], ast.Constant):
+                        self.assertIn(node.args[0].value, listed, site)
+                    if method in ("keywords", "environment") or (
+                            method == "update" and isinstance(node.func, ast.Attribute)
+                            and called(node.func.value) in ("record", "r")):
+                        for kw in node.keywords:
+                            if kw.arg:
+                                self.assertIn(kw.arg, listed, site)
+                if (isinstance(node, ast.Subscript) and isinstance(node.ctx, ast.Store)
+                        and called(node.value) in ("record", "r") and isinstance(node.slice, ast.Constant)):
+                    self.assertIn(node.slice.value, listed, site)
+
+    def test_fairness_table(self):
+        rules = TABLE.with_name("fairness-rules.md").read_text(encoding="utf-8")
+        section = rules.split("#### What we pass to the engine\n", 1)[1].split("\n#", 1)[0]
+        lines = [line.strip() for line in section.splitlines() if line.lstrip().startswith("|")]
+        self.assertLessEqual(len(lines), 16)
+        self.assertEqual(lines[:2], [
+            "| Runtime | Setting | What we pass | Maker's default | Why |",
+            "|---|---|---|---|---|",
+        ])
+        # Select by spelling, including both rows when the reasons differ.
+        choices = {
+            "LiteRT-LM": {"thread_count", "--speculative_decoding", "cache_dir", "--sleep_between_iterations"},
+            "llama.cpp": {"taskset", "n_threads", "cache_prompt", "-fa", "n_ubatch"},
+            "MLX": {"prefill.stepSize"},
+            "ONNX Runtime": {"--rest"},
+            "ExecuTorch": {"--cpu_threads"},
+        }
+        expected = ["| " + " | ".join(row[k] for k in COLUMNS[:5]) + " |" for row in ROWS
+                    if choices.get(row["runtime"], set()).intersection(row["names"].split())]
+        self.assertEqual(lines[2:], expected)
 
     def test_other_languages(self):
         saved = dict(line.split() for line in PRINTS.read_text().splitlines())
