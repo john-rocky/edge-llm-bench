@@ -5417,6 +5417,55 @@ class PhoneCompareTest(unittest.TestCase):
                 for arm in ("litert-lm-gpu", "litert-lm-cpu")}
         self.assertEqual(order_lines(self, str(self.phone_records())), want)
 
+    def test_every_default_of_a_phones_engine_line_stands_in_the_settings_table(self):
+        import build_summary
+        import inspect
+        import phone_engines
+        said = {row["makers_default"] for row in build_summary.engine_settings()}
+        source = inspect.getsource(phone_engines.defaults)
+        named = set(phone_engines.DEFAULTS) | set(re.findall(r'words == "([^"]+)"', source))
+        self.assertGreater(len(named), 25)
+        self.assertEqual(sorted(named - said), [])
+
+    def test_phone_engine_lines_use_the_records(self):
+        folder = self.phone_records()
+        for path in (folder / "app-path-android").glob("*.json"):
+            record = json.loads(path.read_text())
+            if record["runtime"] == "llama.cpp":
+                record.update(engineVersion="b12345", engineArtifact="llama-b12345-bin-android-arm64.tar.gz")
+                record["conditions"].update(engineCommand="llama-cli -t 4", engineSettings={"-ub": "1024", "-fa": "auto", "-n": ["0", "256"]})
+            elif record["runtime"] == "litert-lm-cpu":
+                record["conditions"].update(threads=3, engineSettings={"--async": False, "--num_iterations": "1"})
+            path.write_text(json.dumps(record))
+        rc, output, error = self.cli("--report", str(folder))
+        self.assertEqual((rc, error), (0, ""), output)
+        self.assertEqual(output.count("Engines: "), 1)
+        engines = output.split("Engines: ")[1]
+        self.assertIn("llama.cpp b12345, maker's package, CPU threads 4, -n=0 / 256, -ub=1024", engines)
+        self.assertIn("CPU threads 3, --async=false", engines)
+        self.assertNotIn("-fa=", engines)
+        self.assertNotIn("--num_iterations", engines)
+        self.assertIn("build not recorded, CPU threads not recorded, settings not recorded", engines)
+
+        folder = self.iphone_records({})
+        for path in (folder / "device-jsonl").glob("*.json"):
+            record = json.loads(path.read_text())
+            if record["runtime"] == "litert-lm":
+                record.update(engineVersion="v0.21.0", engineArtifact="CLiteRTLM.xcframework.zip@v0.21.0")
+            elif record["runtime"] == "llama.cpp":
+                record.update(engineArtifact="built from source", conditions={"threads": 6, "engineSettings": {"swa_full": False, "n_ubatch": 512}})
+            else:
+                record.pop("engineVersion")
+            path.write_text(json.dumps(record))
+        rc, output, error = self.cli("--report", str(folder))
+        self.assertEqual((rc, error), (0, ""), output)
+        self.assertEqual(output.count("Engines: "), 1)
+        self.assertGreater(output.index("Engines: "), output.rindex("| Runtime |"))
+        self.assertIn("LiteRT-LM v0.21.0, maker's package", output)
+        self.assertIn("llama.cpp v1, our own build, CPU threads 6, swa_full=false", output)
+        self.assertNotIn("n_ubatch=", output)
+        self.assertIn("mlx-swift-lm not recorded, build not recorded", output)
+
     def test_phone_report(self):
         folder = self.phone_records()
         rc, output, error = self.cli("--report", str(folder))

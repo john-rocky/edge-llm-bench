@@ -360,6 +360,12 @@ def print_notes(platform, records):
     """Under the tables: how the rows of the two runtimes were measured, where it differs from the others."""
     seen = {row["runtime"]: record for row, record in records}
     for arm, record in sorted(seen.items()):
+        if platform in ("android", "ios"):
+            if arm.startswith("executorch-"):
+                print(f"{arm} runs the text task only. Its prefill time includes turning the text into tokens.")
+            elif arm.startswith("core-ai"):
+                print(f"{arm} runs the text task only.")
+            continue
         version = record.get("engineVersion") or "(version not named)"
         if arm.startswith("executorch-"):
             threads = (record.get("conditions") or {}).get("cpuThreads")

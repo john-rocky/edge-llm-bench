@@ -455,7 +455,10 @@ clock already held down can have speeds without an order.
 The phone run starts in the background. The command prints its process id, its log file, and the `--report` command for
 the end. MLX does not run on Android, so an Android report has LiteRT-LM and llama.cpp. ExecuTorch joins them when the
 listed file and its prompt are in `models/executorch` ([executorch-arm-v1.md](executorch-arm-v1.md)); another file under the
-same name is left out. Core AI is left out on the iPhone: nothing checks yet which Core AI model lies on the phone.
+same name is left out. Core AI is left out on the iPhone because nothing checks yet which Core AI model lies on the phone.
+Below the tables, each phone report names the engine versions, who built them (the maker's package or our own build),
+the CPU threads and settings known to differ from the maker's defaults in the [settings table](../methodology/engine-settings.tsv).
+Missing details say `not recorded`.
 
 ## The report
 

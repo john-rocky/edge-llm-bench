@@ -1419,7 +1419,7 @@ And LiteRT-LM on the Galaxy S26's NPU and two cells at 1,024 / 256 run builds of
 
 #### What we pass to the engine
 
-[The settings table](engine-settings.tsv) groups each runtime's choices by reason. A blank `where` means all tools. Comma-separated record fields follow the order of `names`. The summary rejects unknown names in `conditions.engineSettings`. A missing entry means unknown. Lists follow launch order, with `null` for an omitted setting. The choices below can affect speed.
+[The settings table](engine-settings.tsv) groups each runtime's choices by reason. A blank `where` means all tools. Comma-separated record fields follow the order of `names`. The summary rejects unknown names in `conditions.engineSettings`. Below the tables, `./bench compare --report` on either phone names each engine's recorded version, the maker's package or our own build, the CPU threads and the settings this table shows differ from the maker's defaults. Missing details say "not recorded". Lists follow launch order, with `null` for an omitted setting. The choices below can affect speed.
 
 | Runtime | Setting | What we pass | Maker's default | Why |
 |---|---|---|---|---|

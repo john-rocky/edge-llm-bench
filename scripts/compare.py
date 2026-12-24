@@ -2667,6 +2667,8 @@ def report_phone(directory, manifest):
     wrong += [f"A start has no number: {line.removeprefix('FAIL ')}." for line in dashboard_job.campaign_notes(str(directory)).get("failures", [])]
     for line in sorted(others):
         print(line)
+    import phone_engines
+    phone_engines.print_engines(rows)
     compare_extra.print_notes(manifest["platform"], rows)
     print_failures(directory)
     if not state.get("admitted"):

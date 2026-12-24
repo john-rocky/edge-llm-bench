@@ -54,10 +54,15 @@ QUALITY_EXTRA = ["schema_version", "timestamp", "runtime", "thinking",
 
 
 @functools.lru_cache(maxsize=1)
-def setting_names():
+def engine_settings():
     path = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "methodology", "engine-settings.tsv")
     with open(path, encoding="utf-8", newline="") as stream:
-        return {name for row in csv.DictReader(stream, delimiter="\t") for name in row["names"].split()}
+        return list(csv.DictReader(stream, delimiter="\t"))
+
+
+@functools.lru_cache(maxsize=1)
+def setting_names():
+    return {name for row in engine_settings() for name in row["names"].split()}
 
 
 def check_engine_settings(record, source):
