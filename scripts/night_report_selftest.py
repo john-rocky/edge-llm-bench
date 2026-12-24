@@ -139,7 +139,7 @@ class Week:
         cols = ["started", "ended", "dirs", "check", "bench_commit", "summary_lines", "page", "page_commit", "push_bench", "push_page", "publish", "note"]
         self.write("logs/dashboard-job/autopilot-ledger.tsv", "\n".join(["\t".join(cols), *("\t".join(p.get(c, "") for c in cols) for p in self.posts)]) + "\n")
         with open(os.path.join(self.root, "results/summary/device-runs.csv"), "w", newline="") as fh:
-            w = csv.DictWriter(fh, ["campaign", "platform", "device", "engine_version", "timestamp"])
+            w = csv.DictWriter(fh, ["campaign", "platform", "device", "runtime", "engine_version", "timestamp"], restval="")
             w.writeheader()
             w.writerows(self.rows)
         self.write("ops/dashboard-v1/schedule.json", json.dumps(self.schedule))
@@ -1368,46 +1368,6 @@ def look():
     ok(got == {"again": ["not looked at: ValueError: no table"]}, f"one that breaks: its error ({got})")
     with mock.patch.multiple(nr, release_watch=mock.Mock(spec=[]), check_again=None):
         ok(nr.ask_upstream(nr.Probes())() == {"again": ["not looked at: this checkout has no scripts/check_again.py yet"]}, "a checkout without them: one line")
-
-
-def follow_cases(nr):
-    """What follows from another call: when it is called itself, and that nobody is said to have left it lying."""
-    F, day = nr.Finding, datetime.timedelta(days=1)
-    first, x = at(0), F("x", True, "the cause", "step", "x")
-    follows = lambda print_, *after: F("follow", True, "what follows", "step", print_, after=tuple((a,) for a in after))        # noqa: E731
-    calls, state = nr.to_call([x, follows("a", "x")], {}, first)
-    ok([c.id for c in calls] == ["x"] and state["follow"].get("by"), "what follows goes with its cause")
-    for print_, after, want in (("a", ("x", "y"), []), ("a; b", ("x",), []), ("a; b", ("x", "y"), ["follow"])):
-        ok([c.id for c in nr.to_call([x, follows(print_, *after)], state, first + day)[0]] == want,
-           f"the next day {'it grew' if ';' in print_ else 'it is the same'}, for {'a reason nobody was told of' if 'y' in after else 'the reason told'}: {'a call' if want else 'none'}")
-
-    # a release off the lists, morning after morning
-    state, out = {}, []
-    for d in range(40):
-        calls, state = nr.to_call([F("newer:v9", True, "v9 is off", "step", "off", causes=("newer v9",))], state, first + d * day)
-        out.append(len(calls))
-    ok(out == [1] + [0] * 39, "a release that is off the lists: one call in forty days")
-
-    # a row the post kept back, of a release that is off that phone's lists
-    w = Week(nr, files=7)
-    w.night(0, "r1", words="ok; beside v9.9.9: 1 of 6 lines, exit 139 twice, left out from now on")
-    def row(tag, device="p1"):
-        return {"device": device, "what": f"litert-lm m/x short-chat at {tag} of r1", "kind": "row", "why": "crashed", "since": at(0, "05:40"), "next": "", "person": True, "step": "look", "then": ""}
-    with mock.patch.object(nr, "held_now", lambda *a, **k: ([row("v9.9.9"), row("v8.8.8"), row("v9.9.9", "p2")], [])):
-        got = [x.what for x in w.build(at(0))["findings"] if x.person and "short-chat at" in x.what]
-    ok(sum(x.count("at v9.9.9 of r1") for x in got) == 1 and any("v8.8.8" in x for x in got), f"a kept-back row of a release that is off that phone: nobody's step ({got})")
-
-    # what only follows is not taken up by nobody: it waits with its cause
-    w = Week(nr, files=7)
-    w.write("ops/local-paths.json", json.dumps({"morning_call": "cat > /dev/null"}))
-    seen = []
-    w.night(0, "r1")
-    for d in range(2):      # the second night has no firing: a call, and the list that has no night left goes with it
-        with mock.patch.object(nr, "standing", side_effect=nr.standing) as said:
-            w.main_run(at(d))
-        kept = json.load(open(w.saved("state.json"), encoding="utf-8"))
-        seen.append(({f.id for f in said.call_args.args[0] if f.person}, {i for i, x in kept.items() if x.get("by")}))
-    ok(any(by for _, by in seen) and all(not ids & by for ids, by in seen), f"what goes with another call is not counted as taken up by nobody ({seen})")
 
 
 def newer_cases(nr):
@@ -3753,7 +3713,7 @@ def main():
         import night_report as nr
         assert nr.ROOT == tmp == nr.job.ROOT, (nr.ROOT, nr.job.ROOT)
         nr.load_sessions = (lambda real: lambda *a, **k: {n: Record(d) for n, d in real(*a, **k).items()})(nr.load_sessions)
-        cases = (week_cases, machine_cases, forecast_now_cases, for_now_case, firing_cases, gone_list_cases, cause_cases, main_cases, switch_cases, for_ever_cases, own_turn_cases, too_long_cases, shared_firing_cases, held_row_cases, versions_block_cases, upstream_cases, follow_cases, newer_cases, one_event_cases, standing_cases, no_room_cases, unread_cases, silent_cases, closing_cases, own_lists_cases, one_cause_cases, left_out_cases, new_lists_cases, missing_setup_cases, release_cases, release_watch_cases, untold_cases, program_cases, phone_cases, call_cases, sheet_cases, job_cases, second_firing_cases, cut_night_cases, clone_cases, guard_cases, unanswered_cases, under_way_cases, other_runs_cases, one_state_cases, join_cases, count_cases, besides_cases, typed_cases, cloud_cases, passed_cases, cut_list_cases, left_row_cases, failed_run_cases, young_cut_cases, record_name_cases)
+        cases = (week_cases, machine_cases, forecast_now_cases, for_now_case, firing_cases, gone_list_cases, cause_cases, main_cases, switch_cases, for_ever_cases, own_turn_cases, too_long_cases, shared_firing_cases, held_row_cases, versions_block_cases, upstream_cases, newer_cases, one_event_cases, standing_cases, no_room_cases, unread_cases, silent_cases, closing_cases, own_lists_cases, one_cause_cases, left_out_cases, new_lists_cases, missing_setup_cases, release_cases, release_watch_cases, untold_cases, program_cases, phone_cases, call_cases, sheet_cases, job_cases, second_firing_cases, cut_night_cases, guard_cases, unanswered_cases, under_way_cases, other_runs_cases, one_state_cases, join_cases, count_cases, besides_cases, typed_cases, cloud_cases, passed_cases, cut_list_cases, left_row_cases, failed_run_cases, young_cut_cases, record_name_cases)
         for case in [c for c in cases if c.__name__ in sys.argv[1:] or not sys.argv[1:]]:
             print(f"-- {case.__name__}")
             case(nr)

@@ -55,6 +55,7 @@ import shutil
 import signal
 import subprocess
 import sys
+import tempfile
 import time
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -79,6 +80,7 @@ def optional(name):
 
 
 gap_fill, held_rows, release_road, switches, plist_maker = (optional(n) for n in ("gap_fill", "held_rows", "release_road", "switches", "dashboard_plists"))
+release_watch, check_again = optional("release_watch"), optional("check_again")
 
 MORNING = os.path.join(job.LOG_DIR, "morning")
 UNREAD = {}         # what the check wanted to read and could not, and why: {file, or the name of the source: words}. One finding each
@@ -1851,6 +1853,47 @@ def left_off(top, waiting, now):
                    + ", ".join(x["what"] for x in mine), step, "push off", then)
 
 
+UPSTREAM_S = 30         # what has no answer by then is not known this morning
+UPSTREAM = """import json, signal, sys
+signal.alarm(int(sys.argv[2]))
+sys.path.insert(0, sys.argv[1] + "/scripts")
+import release_watch
+found, places = release_watch.look(), {x.name: x.places for x in release_watch.WATCHED}
+print(json.dumps({"releases": [dict(f._asdict(), places=places[f.name]) for f in found if f.name in places]}), flush=True)
+import check_again
+check_again.watch.look = lambda: found      # asked once
+print(json.dumps({"again": check_again.report(sys.argv[1], False)}), flush=True)
+"""
+
+
+def ask_upstream(probes):
+    """Asks for the newest versions of all engines (release_watch.look) and which lines of the table of fastest forms have to be checked again (check_again.report), in a
+    process of its own: both ask the network for some ten seconds, and the sheet goes on meanwhile -> a function that gives {"releases": [Found as an object, with its
+    places], "again": [sentence]} and never waits beyond UPSTREAM_S."""
+    if probes.given is not None:        # as of another time
+        return lambda: probes.given.get("upstream") or {}
+    if not hasattr(release_watch, "look") or not hasattr(check_again, "report"):
+        return lambda: {"again": ["not looked at: this checkout has no scripts/check_again.py yet"]}
+    said, end = tempfile.TemporaryFile("w+", encoding="utf-8", errors="replace"), time.monotonic() + UPSTREAM_S
+    p = subprocess.Popen([sys.executable, "-c", UPSTREAM, ROOT, str(UPSTREAM_S + 5)], cwd=ROOT, stdin=subprocess.DEVNULL, stdout=said, stderr=subprocess.STDOUT, start_new_session=True)
+
+    def answer():
+        why = ""
+        try:
+            p.wait(max(0.1, end - time.monotonic()))
+        except subprocess.TimeoutExpired:
+            why = f"no answer in {UPSTREAM_S} s"
+            os.killpg(p.pid, signal.SIGKILL)        # what it started too
+            p.wait()
+        said.seek(0)
+        lines, got = said.read().splitlines(), {}
+        said.close()
+        for ln in lines:
+            got.update(json.loads(ln) if ln.startswith('{"') else {})
+        return {"again": [f"not looked at: {why or job.one_line(lines[-1] if lines else 'it said nothing', 200)}"], **got}
+    return answer
+
+
 def prepare_step(folder):
     """(the command, what follows) that prepares the request for a newer release. version-trigger reads the newest versions from
     a file, and refuses to write a request into the checkout it reads."""
@@ -1861,9 +1904,49 @@ def prepare_step(folder):
             "a person's word on the request it writes; \"nothing to run\" means that the release comes with the move of its pin")
 
 
-def release_findings(now, probes, rows):
-    """New releases nobody's step has picked up within RELEASE_H (no pin, no request, no record of `rows` names them), and
-    requests that wait for a person's word."""
+def documents(text):
+    """The JSON objects of a text that holds several, one behind the other."""
+    out, at, decoder = [], text.find("{"), json.JSONDecoder()
+    while at >= 0:
+        try:
+            value, end = decoder.raw_decode(text, at)
+        except ValueError:
+            break
+        out.append(value)
+        at = text.find("{", end)
+    return out
+
+
+def named_by_engine(watched, probes, rows, folders):
+    """-> f(engine, version): whether a pin, a record of `rows` or a request names this version of this engine. Two engines can have the same number, so a name in a pin
+    file or of a folder belongs to the engine of `watched` with the longest name it begins with (mlx_swift is mlx-swift, not mlx)."""
+    plain = lambda x: re.sub(r"[^a-z0-9]", "", str(x).lower())      # noqa: E731
+    names = {plain(f["name"]) for f in watched}
+    owner = lambda x: max((n for n in names if plain(x).startswith(n)), key=len, default=None)      # noqa: E731
+    said = collections.defaultdict(set)
+
+    def walk(value, whose=None):
+        for k, v in value.items() if isinstance(value, dict) else ((None, v) for v in value) if isinstance(value, list) else ():
+            mine = owner(k) if k and owner(k) else whose
+            said[mine].add(str(k))
+            if isinstance(v, (dict, list)):
+                walk(v, mine)
+            else:
+                said[mine].add(str(v))
+    for doc in [*documents(probes.pins()), *(read_json(os.path.join(ROOT, p), {}) for p in PIN_FILES)]:
+        walk(doc)
+    for r in rows:
+        said[owner(r.get("runtime"))].add(str(r.get("engine_version")))
+    for d in folders:
+        for f in glob.glob(os.path.join(d, "*")):
+            said[owner(os.path.basename(f))].add(os.path.basename(f))
+    return lambda name, version: any(re.search(rf"(?<![\d.]){re.escape(version.lstrip('v'))}(?!\.?\d)", x) for x in said[plain(name)])
+
+
+def release_findings(now, probes, rows, watched=(), road=False):
+    """([Finding], [(version, line, whose turn)] of the releases of the last days) -> the first: new releases nobody's step has picked up within RELEASE_H (no pin, no
+    request, no record of `rows` names them), and requests that wait for a person's word. `watched`: the newest version of each engine (ask_upstream); without it, or
+    where one was not read, the repositories of RELEASES are asked one by one. `road`: the road of new releases is at work, and brings its engines onto the lists."""
     out, texts = [], sorted({str(r.get("engine_version")) for r in rows})
     for p in PIN_FILES:
         texts += read_lines(os.path.join(ROOT, p))
@@ -1871,7 +1954,26 @@ def release_findings(now, probes, rows):
     folders = [d for d in (job.local_path("version_requests"), os.path.join(ROOT, "logs", "releases")) if d]
     text = "\n".join([probes.pins(), *texts] + [os.path.basename(f) for d in folders for f in glob.glob(os.path.join(d, "*"))])
     step, after = prepare_step(job.local_path("version_requests"))
-    for repo in RELEASES:
+    came, read, new, named = [], set(), [], named_by_engine(watched, probes, rows, folders) if watched else None
+    for f in watched:
+        if not f.get("newest") or f["places"][0].endswith("@main"):     # not read; or a branch, which has no releases
+            continue
+        read |= {p.split(":", 1)[1] for p in f["places"] if p.startswith("github:")}
+        if not f.get("behind"):
+            continue
+        word, since = f"{f['name']} {f['newest']}", when(f"{f.get('day')} 00:00:00")
+        line = f"{word} is out" + (f" since {since:%m-%d}" if since else "") + f", we measure {', '.join(f['pins'])}"
+        by_itself, taken = road and f["name"] in getattr(release_road, "PHONE_RUNTIMES", ()), named(f["name"], f["newest"])
+        if not by_itself and not taken and (not since or now - since >= datetime.timedelta(days=2)):        # its hour is not known: a whole day is over
+            new.append((word, line))
+        if since and now - since < datetime.timedelta(days=QUIET_DAYS + 1):
+            came.append((f["newest"] if by_itself else word, line, "nobody's step, it comes onto the lists by itself" if by_itself else
+                         "nobody's step, a pin or a request names it" if taken else "a person's step, its request"))
+    if new:
+        out.append(Finding("release:new", True, f"{'a new release is' if len(new) == 1 else f'{len(new)} new releases are'} out and no step has picked "
+                           f"{'it' if len(new) == 1 else 'them'} up: " + "; ".join(line for _, line in new), step, "; ".join(w for w, _ in new),
+                           f"{after}; what each engine needs: {here('./bench release-watch')}"))
+    for repo in (x for x in RELEASES if x not in read):
         r = probes.release(repo)
         if r and now.timestamp() - r[1] > RELEASE_H * 3600 and not re.search(rf"(?<![\d.]){re.escape(r[0].lstrip('v'))}(?!\.?\d)", text):
             out.append(Finding(f"release:{repo}", True, f"{repo} {r[0]} is out since {day(datetime.datetime.fromtimestamp(r[1]))} and no step "
@@ -1915,7 +2017,7 @@ def release_findings(now, probes, rows):
         else:
             out.append(Finding(f"request:{name}", True, f"the request for {name} waits for a person's word (first read {folder}/SUMMARY.md)",
                                here(f'./bench version-trigger approve {shlex.quote(folder)} --by "$USER"'), "waits"))
-    return out
+    return out, came
 
 
 def page_job(now):
@@ -2038,9 +2140,9 @@ def without_file(name, now):
     return lines, out
 
 
-def versions(rows, sessions, devices, plan, now, cut, lines, found, off):
+def versions(rows, sessions, devices, plan, now, cut, lines, found, off, came=()):
     """The block on newer versions -> ([line], [Finding]). For each version on a list of the week: the phones that have it and the runs of the night that measured it,
-    what went wrong, what is missing, and, last, whose turn it is. `lines`, `found`, `off`: newer_releases and not_built. A run that measured all lines of a version
+    what went wrong, what is missing, and, last, whose turn it is. `lines`, `found`, `off`: newer_releases and not_built; `came`: release_findings. A run that measured all lines of a version
     leaves no word of it in its ledger line (beside_guard.said_of): SESSION.json "releases" has it. `rows` also holds the nights that measure a new version's pairs
     again under the name repeat-<phone>."""
     name = lambda k: ((devices.get(k) or {}).get("display") or k).replace("Galaxy ", "")        # noqa: E731
@@ -2063,6 +2165,9 @@ def versions(rows, sessions, devices, plan, now, cut, lines, found, off):
             what += ["off its lists"] if (tag, k) in off else ["not whole, see below"] if (tag, k) in short else []
             words.append(f"the {name(k)} ({'; '.join(what) or 'in no run of the night'})")
         out[tag].append(f"{tag} is on the lists of {', '.join(words)}" if tag in lists else f"{tag}: {', '.join(words)}; no list of the week has it any more")
+    for tag, ln, whose in came:
+        out[tag].insert(0, ln)
+        turn.update({} if tag in lists else {tag: whose})
     for x in each("what the road of new releases waits for", getattr(release_road, "news", lambda *_: []), ROOT, f"{cut:%F %T}", other=[]):
         folder, _, words = x["what"].partition(": ")
         tag = (re.search(r"-(b\d+|v?\d[\w.]*)$", folder) or [folder, folder])[1]
@@ -2471,6 +2576,7 @@ def build(schedule, now, probes, before=None, earlier=None):
     local_keys()
     schedule, missing = job.without_gone(schedule)
     monday, a_day = job.week_start(now), now - datetime.timedelta(days=1)
+    upstream = ask_upstream(probes)
     news = week_news.ask(now, probes, MORNING, older_cloud_runs(schedule, now)) if week_news else lambda: ([], [])      # first of all: the sign-in alone may take five seconds
     cut = max(min(before or a_day, a_day), now - datetime.timedelta(days=7))
     last_week = monday - datetime.timedelta(days=7)
@@ -2988,10 +3094,14 @@ def build(schedule, now, probes, before=None, earlier=None):
                                         f"firings to queue them{still}", here(f"./bench dashboard-job {k} --part {todo[0]}"), k,
                                         "; ".join(f"the same with --part {t}" for t in todo[1:])))
     v, f = other_keys(schedule, now, rows, known, probes, seen, lambda k: probes.installed(job.firing_label(k)))
-    verdicts, findings = verdicts + v, findings + f + each("the requests for new versions", release_findings, now, probes, known["rows"], other=[])
+    verdicts, findings = verdicts + v, findings + f
+    up = each("the newest versions of the engines", upstream, other={})
+    f, came = each("the requests for new versions", release_findings, now, probes, known["rows"], up.get("releases") or (), any(
+        r["device"] == getattr(release_road, "NAME", None) and r["ended"] > now - datetime.timedelta(days=2) for r in rows), other=([], []))
+    findings += f
     unbuilt = each("the builds of newer releases", not_built, devices, plan, now, cut, other=[])
     findings += unbuilt
-    block, f = each("what stands on newer versions", versions, rows, sessions, devices, plan, now, cut, lines, [*newer, *unbuilt], off, other=([], []))
+    block, f = each("what stands on newer versions", versions, rows, sessions, devices, plan, now, cut, lines, [*newer, *unbuilt], off, came, other=([], []))
     findings += f
     blocked_mornings = each("the release mornings of a computer", lambda: getattr(job, "release_mornings_off", lambda _: {})(schedule), other={})
     findings += [Finding(f"mornings:{k}", True, f"{k}: its mornings for a new release are switched on, and not all they need is in place: {begin(why, 300)}", look("ops/dashboard-v1/schedule.json"), "off",
@@ -3063,6 +3173,7 @@ def build(schedule, now, probes, before=None, earlier=None):
     for k, got in hands.items():
         ran += [f"{k}, night of {day(d)}: {v}" + (f", {why}" if why else ", no hand on it") for d, (v, why) in got.items() if d == now.date()]
     no_summary = left_out_here(os.path.join(ROOT, "results", "summary", "device-runs.csv"), root=ROOT)  # then "never" would be a guess
+    again = [begin(x, 300) for x in up.get("again") or []]
     counts = [("nights without a hand, this week", hand_words(schedule, hands, monday.date(), now.date() + datetime.timedelta(days=1))),
               ("nights without a hand, last week", hand_words(schedule, hands, last_week.date(), monday.date())),
               ("posts held by the session check in 7 days", f"{sum(bool(re.search(r'=(HOLD|FAIL)', p.get('check') or '')) for p in seven)} of {len(seven)}"),
@@ -3109,7 +3220,7 @@ def build(schedule, now, probes, before=None, earlier=None):
     away = {f.id.split(":", 1)[1] for f in findings if f.id.startswith("phone:")}
     silent += [i for i, ks in whose.items() if ks <= away]       # the same nights once more: the phone's own finding counts, or is left out
     return {"since": sorted([*unsure, *(f"lent {k}" for k in lent)]), "silent": silent, "left_out": left_out, "first": first, "head": head, "parts": parts, "versions": block, "falls": each("logs/dashboard-job/open-falls.json", open_falls, other=[]), "should": should, "ran": ran, "pages": pages, "stopped": stopped, "verdicts": verdicts, "next": nxt,
-            "findings": findings, "counts": counts}
+            "findings": findings, "counts": counts + [("the table of fastest forms", x) for x in again[:4] + ([f"{len(again) - 4} more like it"] if len(again) > 4 else [])]}
 
 
 GOOD, HAND, LOST, UNKNOWN = "good", "hand", "lost", "not known"
