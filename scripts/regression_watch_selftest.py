@@ -58,7 +58,7 @@ from regression_rule import apply_verdicts, build_changed, change_verdict  # noq
 _fails = []
 
 COLUMNS = ["source", "campaign", "platform", "timestamp", "runtime", "schema_version", "engine_version",
-           "engine_artifact", "model_id", "model_file", "quantization", "task", "prompt_version", "harness_stamp", "decode_tps",
+           "engine_artifact", "model_id", "model_file", "model_sha256", "quantization", "task", "prompt_version", "harness_stamp", "decode_tps",
            "decode_tps_wall",
            "prefill_tps", "prompt_tokens", "gen_tokens", "ttft_ms", "mem_footprint_median_mb",
            "mem_resident_median_mb", "energy_j_per_tok", "thermal_initial", "thermal_final", "battery_state",
@@ -336,10 +336,10 @@ def file_cases(tmp, root, cfg):
     for camp in (F1, F2, F3):
         session(here, camp, "s26")
 
-    def read(files, engines=("v0.16.0", "v0.16.0", "v0.18.0")):
+    def read(files, contents=("", "", ""), engines=("v0.16.0", "v0.16.0", "v0.18.0")):
         rows = []
-        for camp, day, engine, decode, name in zip((F1, F2, F3), (1, 8, 15), engines, (20.0, 10.0, 17.0), files):
-            rows += [dict(r, model_file=name) for r in runs(camp, S, "android", gpu, GEMMA, "short-chat", day, 18, engine, decode, 200.0, 2100)]
+        for camp, day, engine, decode, name, sha in zip((F1, F2, F3), (1, 8, 15), engines, (20.0, 10.0, 17.0), files, contents):
+            rows += [dict(r, model_file=name, model_sha256=sha) for r in runs(camp, S, "android", gpu, GEMMA, "short-chat", day, 18, engine, decode, 200.0, 2100)]
         write_summary(summary, rows)
         doc = rw.compute(here, summary, cfg)
         return doc, [point(series_of(doc, S, gpu, "short-chat"), c)["vs_prev"]["decode_tps"] for c in (F1, F2, F3)]
@@ -357,8 +357,24 @@ def file_cases(tmp, root, cfg):
     ok(third["prev_campaign"] == F2, "a sitting that names no file is not taken for another file")
     named, (_, _, third) = read((weekly, pushed + followed, pushed + weekly))
     ok(third["prev_campaign"] == F1, "a name with and without the repository in front is one file")
-    _, (_, second, third) = read((weekly,) * 3, ("v0.16.0", "v0.18.0", "v0.16.0"))
+    for what, files, contents, want in (
+            ("one content under a new name is one file", (weekly, weekly, followed), ("", "a", "a"), F2),
+            ("another content under the same name is another file, and the last one of the same content is taken", (weekly,) * 3, ("a", "b", "a"), F1),
+            ("without one of the same content the last one of that name is taken", (weekly,) * 3, ("a", "a", "b"), F2),
+            ("a point without a sha256 is known by its name", (weekly, weekly, weekly), ("a", "", "a"), F2)):
+        _, (_, _, third) = read(files, contents)
+        ok(third["prev_campaign"] == want, f"{what} ({third['prev_campaign']})")
+    _, (_, second, third) = read((weekly,) * 3, engines=("v0.16.0", "v0.18.0", "v0.16.0"))
     ok(second["prev_campaign"] == F1 and third["prev_campaign"] == F1, "a pin that moved and went back: the old release is read against its own last sitting")
+    # the watch took the followed file's sitting, and says so; the page compared the weekly file with itself
+    doc_two = json.loads(json.dumps(old))
+    point(series_of(doc_two, S, gpu, "short-chat"), F3)["vs_prev"]["decode_tps"]["file_changed"] = {"from": "a" * 64, "to": "b" * 64}
+    named = json.loads(json.dumps(doc))      # a page that names the content of each file
+    for camp, content in ((F1, "w"), (F2, "f"), (F3, "w")):
+        point(series_of(named, S, gpu, "short-chat"), camp)["model_file"] = {"sha256": [content]}
+    followed_doc, moved = rw.with_page_files(doc_two, named, cfg)
+    third = point(series_of(followed_doc, S, gpu, "short-chat"), F3)["vs_prev"]["decode_tps"]
+    ok(moved and third["prev_campaign"] == F1 and not third["file_changed"], f"a comparison that follows the page does not keep the other sitting's file ({moved}, {third['file_changed']})")
     # the watch took the followed file's sitting, and says so; the page compared the weekly file with itself
     doc_two = json.loads(json.dumps(old))
     point(series_of(doc_two, S, gpu, "short-chat"), F3)["vs_prev"]["decode_tps"]["file_changed"] = {"from": "a" * 64, "to": "b" * 64}
@@ -804,7 +820,7 @@ def main():
             rw.main(["--root", root, "--summary", path, "--definitions", defs_path])
         printed = [ln for ln in out.getvalue().splitlines() if f"| {W3} | " in ln]
         resp3 = rw.respond(found, sitting, root, os.path.join(tmp, f"state-two-files-{new_sha}"), cfg, now=now)
-        words = "the model file is another one"
+        words = "the model file was replaced between the two runs"
         which = f"{words}: {'a' * 12} -> {'b' * 12}"
         cmp = rw.compare(found, dict(found, series=json.loads(json.dumps(found["series"]))))       # a page that knows no files
         reds = sum(x["campaign"] == W3 for x in found["red"])

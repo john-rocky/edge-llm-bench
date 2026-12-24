@@ -24,7 +24,8 @@ changed task text never reads as a regression or queues a retake. A drop between
 harness_stamp; on the Apple LiteRT-LM rows since 2026-11-10 its suffix says where a run stops at its
 output budget and that the channel KV filter is off) cuts a series the same way (harness_changed,
 "harness <old> -> <new>: not compared"): a changed measurement contract is not the engine's change.
-A point is compared only with an earlier one that ran the same model file, by its name (the summary's model_file): the
+A point is compared only with an earlier one that ran the same model file, by its sha256 where both have one, else by its name (the
+summary's model_sha256 and model_file; a file published anew under its name is named as another one): the
 table of followed models runs another file of the same repo and task between two weekly sittings, and a fall read
 against that slower file looked like a rise and queued nothing. A point that names no file is compared as before.
 Nor is a point compared with an earlier one of a newer release: after a pin went back, the old release meets its own last point.
@@ -129,8 +130,8 @@ BISECT_ROUTE = {"s26": "ddp:m1q-36", "pixel8a": "ddp:akita-35"}
 BISECT_TOOL = os.path.join("scripts", "engine_bisect.py")
 # engine_bisect.py's speed verdicts (its SPEED_SPEC): decode and prefill; memory has none
 VERDICT_WORD = {"decode_tps": "decode", "prefill_tps": "prefill", "mem_peak_mb": "mem"}
-OTHER_FILE = "the model file is another one"      # the page and the short text say it in these words, too
-VERDICT_LABEL = {"regression": "to measure again", "within-spread": "within spread",
+OTHER_FILE = "the model file was replaced between the two runs"      # the page and the short text say it in these words, too
+VERDICT_LABEL = {"regression": "to measure again", "unconfirmed": "not confirmed", "other-build": "on another kind of build", "within-spread": "within spread",
                  "same-build": "same build", "unjudged": "unjudged"}
 BISECT_VERDICTS = ("decode_tps", "prefill_tps")
 # the options on a row that keep its slower speed from being bisected. engine-build= is not one of them: the walk
@@ -322,8 +323,11 @@ def diff_pct(subject, other, higher):
 
 
 def same_file(p, earlier):
-    """The earlier points of the same model file: another file of the repo is another speed, not a change of the engine."""
-    return [q for q in earlier if not q["files"] or not p["files"] or q["files"] == p["files"]]
+    """link_previous's `eligible` for the weekly series: another file of the repo is another speed, not a change of the engine. Where both
+    points have a sha256 it says whether they ran one file, whatever its name; else the name does. Without any point of the same file
+    the last one of the same name is taken, and mark_files says that its content is another one."""
+    named = [q for q in earlier if not q["files"] or not p["files"] or q["files"] == p["files"]]
+    return [q for q in earlier if (q["sha256"] == p["sha256"] if q["sha256"] and p["sha256"] else q in named)] or named
 
 
 def comparable(p, earlier):
@@ -447,7 +451,7 @@ def build_series(defs, devices, rows, cfg):
                     # the point's records (the summary's source column): a retake's verdict reads their
                     # model.sha256 (point_files), which the summary does not carry
                     "sources": sorted({r["source"] for r in crows if r.get("source")}),
-                    "files": files_of(crows, d["model_id"]),
+                    "files": files_of(crows, d["model_id"]), "sha256": sorted({r["model_sha256"] for r in crows if r.get("model_sha256")}),
                     "vs_prev": dict.fromkeys(metrics)})
             points.sort(key=lambda p: (p["captured"], p["campaign"]))
             days = {}
@@ -675,7 +679,7 @@ def with_page_files(doc, page_doc, cfg):
                 p["vs_prev"][key].update(
                     pct=diff_pct(vp["value"], value, cfg["better"][key] == "higher") if prev else None, regression=False,
                     prev_campaign=prev["campaign"] if prev else None, prev_value=value,
-                    prev_engine=prev["engine"] if prev else None,
+                    prev_engine=prev["engine"] if prev else None, file_changed=None,       # the page has the two for one file
                     engine_changed=prev["engine"] != p["engine"] if prev else None)
                 moved += 1
     if moved:
@@ -761,7 +765,7 @@ def markdown(doc, cmp=None, respond=None, device=None):
         lines.append(f"| {x['device']} | {x['model']} | {x['task']} | {x['backend']} | {x['campaign']} | "
                      f"{VERDICT_WORD[x['metric']]} | {fmt_pct(x['pct'])} | {x['prev_campaign']} | "
                      f"{x['prev_engine']} -> {x['engine']} | {x['build_changed']} | {spread} | "
-                     f"{OTHER_FILE if x['file_changed'] else drop_words(x) if x['verdict'] == 'regression' else x['verdict']} | "
+                     f"{other_file(x['file_changed']) if x['file_changed'] else drop_words(x) if x['verdict'] == 'regression' else x['verdict']} | "
                      f"{x['current']} |")
     if doc.get("prompt_breaks"):
         lines += ["", "prompt version changes (the series' task text changed: not compared):"]

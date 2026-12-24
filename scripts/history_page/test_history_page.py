@@ -738,7 +738,7 @@ class HistoryPage(unittest.TestCase):
         self.results.session("2026-12-02", [("litert-lm-cpu", "v1.4.0", 20, 200, {"sha": "a" * 64})], run="0001")
         self.results.session("2026-12-09", [("litert-lm-gpu", version, 100, 1000) for version in ("v1.4.0", "v1.5.0")] + [("litert-lm-cpu", "v1.5.0", 20, 200, {"sha": "b" * 64})], run="0002")
         self.assertIn("No change is certain (3 comparisons with an older version).\nNot comparable with v1.4.0: LiteRT-LM v1.5.0 on the Galaxy S26 (cloud), CPU, 3 numbers: "
-                      "the model file is another one.", self.digest()[0])
+                      "the model file was replaced between the two runs.", self.digest()[0])
 
     def test_one_version_with_one_launch_says_nothing(self):
         self.place(5.0, True)
@@ -1188,7 +1188,7 @@ class HistoryPage(unittest.TestCase):
         self.results.session("2026-12-16", [("litert-lm-gpu", "v0.20.0", 100, 1000, {"sha": "a" * 64})], run="0001")
         self.results.session("2026-12-23", [("litert-lm-gpu", "v0.21.0", 80, 1000, {"sha": "b" * 64})], run="0002")
         text = self.digest()[0]
-        self.assertIn("Not comparable with v0.20.0: LiteRT-LM v0.21.0 on the Galaxy S26 (cloud), GPU, 3 numbers: the model file is another one.", text)
+        self.assertIn("Not comparable with v0.20.0: LiteRT-LM v0.21.0 on the Galaxy S26 (cloud), GPU, 3 numbers: the model file was replaced between the two runs.", text)
         self.assertNotIn("nothing changed", text)
         self.assertEqual(re.findall(r'<path d="M[^z"]*" fill="none"', self.page()), [])      # and no line joins the two in the chart
         self.results.session("2026-12-30", [("litert-lm-gpu", "v0.21.0", 80, 1000, {"sha": "b" * 64})], run="0003")
