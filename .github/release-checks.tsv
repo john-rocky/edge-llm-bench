@@ -14,6 +14,7 @@
 
 needs-a-mac	python scripts/test_ortgenai_mac.py	it builds and starts a program for macOS
 needs-a-mac	bash scripts/test_engine_clock.sh	it compiles Swift against Apple's own libraries
+needs-a-mac	bash scripts/test_coreai_export.sh	it compiles Swift against Apple's own libraries
 needs-a-mac	bash scripts/test_mlx_native_prefill.sh "$RUNNER_TEMP/mlx-swift-lm"	it compiles Swift against Apple's own libraries
 needs-powershell	python scripts/windows_week_selftest.py --jobs 8	it runs the scripts of the Windows computer
 needs-powershell	python scripts/windows_week_others_selftest.py --jobs 8	it runs the scripts of the Windows computer
