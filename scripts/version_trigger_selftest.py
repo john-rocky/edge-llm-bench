@@ -2067,12 +2067,12 @@ if '--beside' in sys.argv:
         assert "continued on the next line" in trigger("checks", root, "--workflow", continued, expected=2)
         case("checks refuse a plain run value continued on the next line")
         interrupt = put(temp, "interrupt.yml", "jobs:\n  t:\n    steps:\n      - run: python3 -c 'import signal, sys; "
-                        "sys.exit(signal.getsignal(signal.SIGINT) is signal.SIG_IGN)'\n")
+                        "sys.exit(signal.SIG_IGN in (signal.getsignal(signal.SIGINT), signal.getsignal(signal.SIGHUP)))'\n")
         ignored = subprocess.run([sys.executable, str(TRIGGER), "checks", str(root), "--workflow", str(interrupt)],
                                  cwd=temp, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True,
-                                 preexec_fn=lambda: signal.signal(signal.SIGINT, signal.SIG_IGN))
+                                 preexec_fn=lambda: [signal.signal(n, signal.SIG_IGN) for n in (signal.SIGINT, signal.SIGHUP)])
         assert ignored.returncode == 0 and "checks: 1 passed" in ignored.stdout, ignored.stdout
-        case("checks give each step the default SIGINT even when started with it ignored")
+        case("checks give each step the default SIGINT and SIGHUP even when started with them ignored")
         before = settle(root)
         result = trigger("run", "--root", root, "--index", index, "--out", temp / "tmpdir-requests", "--date", DAY,
                          "--pin-bump", fake, "--no-checks", expected=2, env=dict(os.environ, TMPDIR=str(root)))

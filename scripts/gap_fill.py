@@ -2061,6 +2061,12 @@ DAILY_LOCK = ".night-plan.lock"
 DAILY_WORK_S, DAILY_WAIT_S = 1800, 36000            # what the plan may take of a processor's time; how long it waits for its turn
 
 
+def own_group():
+    """In a new process: a process group of its own, and SIGHUP as it is by default; a start with nohup leaves it ignored."""
+    os.setpgrp()
+    signal.signal(signal.SIGHUP, signal.SIG_DFL)
+
+
 def daily(dj, command=()):
     """DAILY_FILES made new, once a day after the morning check (scripts/night_report_guard.py) -> (exit code, words; "" where this
     machine makes no gap runs). The plan takes minutes of one processor, so it is a process of its own that begins when no timing
@@ -2083,11 +2089,11 @@ def daily(dj, command=()):
                 time.sleep(timing.POLL_S)
             if timing.on():
                 return 1, f"not made: a timing run used this computer for {DAILY_WAIT_S / 3600:g} hours"
-            # in a process group of its own the system ends it when this process is killed while the plan stands still
+            # in a process group of its own the system ends it, by SIGHUP, when this process is killed while the plan stands still
             with open(text, "w", encoding="utf-8") as out:
                 p = subprocess.Popen([*(command or (sys.executable, os.path.abspath(__file__), "plan", "--no-phone")),
                                       "--json", files[0], "--tsv", files[1]], stdin=subprocess.DEVNULL, stdout=out, stderr=said,
-                                     preexec_fn=os.setpgrp, pass_fds=(turn.fileno(),))     # the turn lasts as long as the plan, also without us
+                                     preexec_fn=own_group, pass_fds=(turn.fileno(),))      # the turn lasts as long as the plan, also without us
             while p.poll() is None:
                 if timing.on() != still:
                     still = not still

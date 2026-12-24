@@ -1644,10 +1644,11 @@ def case_daily(tmp):
         finally:
             open(release, "w").close()
     await_file(finished)
-    # killed while the plan stands still: the plan goes with it
+    # killed while the plan stands still: the plan goes with it, also after a start with nohup, which leaves SIGHUP ignored
     os.remove(beat)
     body = f"import os\nopen({beat + '.pid'!r}, 'w').write(str(os.getpid()))\n" + work
-    parent = subprocess.Popen([sys.executable, "-c", f"import sys\nsys.path.insert(0, {os.path.join(ROOT, 'scripts')!r})\n"
+    parent = subprocess.Popen([sys.executable, "-c", f"import signal, sys\nsignal.signal(signal.SIGHUP, signal.SIG_IGN)\n"
+                               f"sys.path.insert(0, {os.path.join(ROOT, 'scripts')!r})\n"
                                f"import dashboard_job as dj, gap_fill as gf\ndj.LOG_DIR = {logs!r}\n"
                                f"gf.daily(dj, [sys.executable, '-c', {body!r}, '3000'])\n"], start_new_session=True,
                               env=dict(os.environ, BENCH_PAGE_CELLS="/some/page/cells.json", BENCH_MAC_TIMING_LOCK=lock))

@@ -1071,15 +1071,20 @@ def unended(status):
     return status.startswith(("FAIL(timeout", "FAIL(signal"))
 
 
+def as_in_ci():
+    """In a step's process, before the step begins. A run started in the background (nohup) has SIGINT and SIGHUP ignored, and so has
+    all that it starts; bash cannot undo that. CI steps start with the default: tests that end a program by one of them need it."""
+    for number in (signal.SIGINT, signal.SIGHUP):
+        signal.signal(number, signal.SIG_DFL)
+
+
 def run_step(step, cwd, env, limits, used=None):
     """One step as CI starts it -> (PASS, FAIL(its exit code), FAIL(timeout: which limit ended it) or FAIL(signal N), its output). The
     list USED gets the seconds of processor time of its last reading."""
-    # A job started in the background (nohup) inherits SIGINT ignored, which bash
-    # cannot undo and which fails the release tests' interrupt case; CI steps start with the default.
     with subprocess.Popen(["bash", "--noprofile", "--norc", "-eo", "pipefail", "-c", step],
                           cwd=cwd, env=env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
                           start_new_session=True,
-                          preexec_fn=lambda: signal.signal(signal.SIGINT, signal.SIG_DFL)) as process:
+                          preexec_fn=as_in_ci) as process:
         RUNNING.add(process)
         began, before, idle, busy, why = time.monotonic(), None, 0, 0, None
         try:
