@@ -56,6 +56,9 @@ jobs:
         if: ${{ !cancelled() }}
         run: python scripts/cloud_week/mac_list.py check
       # the tests of .github/tests.tsv, written by scripts/every_test_runs.py --write
+      - name: published device results and text
+        if: ${{ !cancelled() }}
+        run: python scripts/test_published_devices.py
       - name: model list selftest (no network, no model)
         if: ${{ !cancelled() }}
         run: python scripts/model_list_selftest.py

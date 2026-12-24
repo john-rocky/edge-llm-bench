@@ -118,6 +118,8 @@ from bench_common import DEVICE_DISPLAY  # noqa: E402
 from build_summary import cpu_cap_drop_of, platform_of  # noqa: E402
 from render_leaderboard import shallow_cap  # noqa: E402
 from session_check import (ALLOW_LIST, HOST_PLATFORMS, load_allow_list, load_records, parse_time, read_session, short)  # noqa: E402
+from pathlib import Path
+from published_devices import unpublished_sitting
 import held_rows as held  # noqa: E402
 import list_copy  # noqa: E402
 import night_plan  # noqa: E402
@@ -181,8 +183,7 @@ REFUSED_WORDS = re.compile(r"claude|anthropic", re.I)
 # a percentage or a standing word: the public repo's text carries no standings (CLAUDE.md
 # "Cross-runtime standings stay LOCAL"; no DDP-to-attached difference in percent), so a generated
 # message with one is never committed — a defect of commit_message, not of the dirs (no REVIEW.md)
-# a word inside a hyphenated name is not prose: the reference campaign 2026-09-14-catalog-int4-vs-int8-… held the
-# 2026-10-02 Pixel 8a anchor on 2026-10-19 (the name copied into the admission clause)
+# A hyphenated campaign name such as catalog-int4-vs-int8 can stand inside a rule's text.
 STANDING_WORDS = re.compile(r"%|(?<![\w-])(?:vs\.?|faster|slower|than|beats|leads|outperforms)(?![\w-])", re.I)
 # this repository publishes no ranking between runtimes (README.md): what ranks_runtimes() reads and what it stops. The runs' own output
 # (logs, replies, .json) is not read: a reply may say anything
@@ -3412,6 +3413,9 @@ def decide(top, eid, let_out, why, sw, args, row, tmp):
 
 
 def post(top, dirs, sw, args, row, tmp):
+    for directory in dirs:
+        if unpublished_sitting(Path(top) / directory):
+            raise Usage(f"{directory}: Results from Pixel phones are not published here.")
     notes = []
     changed, places, refused = scrub(top, dirs, args.user, args.dry_run)
     log(f"scrub: the account name -> USER, device ids -> <serial> / <device-id>, app ids -> com.USER, logcat links -> <link> in {changed} files ({places} places)"

@@ -5,6 +5,7 @@
 # A job's tests take about half of the job's own time limit at most by this table (8 of 15 minutes); put a new test into a job with room (python3 scripts/every_test_runs.py --list).
 # Job "none" = no job runs the file: "-" for the seconds, the file for the command, and the reason.
 
+cells-valid	30	python scripts/test_published_devices.py	published device results and text
 cells-valid	26	python scripts/model_list_selftest.py	model list selftest (no network, no model)
 cells-valid	43	python scripts/test_track.py	following a model by its name, bench track (stand-in Hub and answers; no network, no model)
 cells-valid	2	python scripts/test_newest_files.py	a new model file gets its answer check and its rows without a person (a made-up Hub answer, no network)

@@ -1,0 +1,53 @@
+"""Which phones' results are published here: one list for the files that git tracks and for automatic posts."""
+import json
+import re
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+
+
+def names(root=ROOT):
+    rows = (Path(root) / "devices/unpublished.tsv").read_text(encoding="utf-8").splitlines()[1:]
+    return [name for row in rows for name in row.split("\t") if name]
+
+
+def pattern(root=ROOT):
+    words = names(root)
+    if not words:
+        raise ValueError("empty unpublished device list")
+    forms = [r"[-_ +]*".join(map(re.escape, word.split())) for word in words]
+    return re.compile(r"(?<![a-z0-9])(?:" + "|".join(forms) + r")(?:s)?(?![a-z]|-shuffle)", re.I)
+
+
+def identity(obj):
+    if not isinstance(obj, dict):
+        return ""
+    return " ".join(str(obj.get(key, "")) for key in
+                    ("device", "deviceId", "deviceName", "modelIdentifier", "product", "phone", "deviceKey", "device_key", "device_id", "model_identifier", "codename", "displayName"))
+
+
+def records(data):
+    """One JSON document, or one per line (including archived attempts)."""
+    try:
+        obj = json.loads(data)
+    except ValueError:
+        for line in data.splitlines():
+            try:
+                yield json.loads(line)
+            except ValueError:
+                continue
+    else:
+        yield from obj if isinstance(obj, list) else [obj]
+
+
+def unpublished_sitting(folder):
+    blocked = pattern()
+    if blocked.search(folder.name):
+        return True
+    for path in folder.rglob("*"):
+        if blocked.search(str(path.relative_to(folder))):
+            return True
+        if path.is_file() and (".json" in path.name or ".ndjson" in path.name):
+            if any(blocked.search(identity(row)) for row in records(path.read_bytes())):
+                return True
+    return False
