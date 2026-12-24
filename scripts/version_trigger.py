@@ -58,11 +58,6 @@ PINS = "android/engine-pins.json"
 # the registries of the machines whose lists name a release only when its program is on record
 PROGRAM_PINS = ("windows/engine-pins.json", "ops/linux-engines.json")
 MAC_PINS = "ops/beside-pins.json"
-# Lines of a newer LiteRT-LM, llama.cpp or MLX Swift release on the Mac: off. They go in once the dashboard's page keeps every
-# capture named ..._beside<tag> out of the pinned release's cells and out of its history. Before that, one such line puts the
-# new release's numbers in the pinned one's place, and the page's own check then stops the page of every device.
-# `run --mac-pairs` switches them on for that run.
-MAC_PAIRS = False
 NOTHING_TO_RUN = 11     # run's exit code when every newer release it found has no line to run and no pin to move
 WEEK_NIGHTS = 7
 # A run with lines beside still ends in its night when it starts this much late: without it a phone that is taken for
@@ -79,7 +74,7 @@ NO_FILE = "release-without-this-phones-file"      # and on a phone whose file of
 NOT_NAMED = "new-release-not-measured-on-this-phone"    # and on a phone that the request leaves out (--on)
 # the tasks in the order of the page (scripts/history_page/standings.py TASK_ORDER): the first one that a phone runs is its first table
 PAGE_TASKS = ("native-benchmark-1024x256", "long-context-1024-gen256", "native-benchmark-20x128", "short-chat")
-BY_HAND = ("mac",)      # the platforms where a person does a step before the push (device_steps)
+BY_HAND = {"executorch": ("mac",)}      # the platforms where a person does a step before the push (device_steps)
 # What the scan of a run reads, taken from HEAD (pin_watch.report and the competitor pins).
 SCAN_PATHS = ("environment.lock.json", "android/engine-pins.json", "ios/BenchmarkApp/scripts/bootstrap.sh",
               "ops", "matrices")
@@ -341,13 +336,13 @@ def mac_versions(lock):
             "mlx-swift": mac("mlx-swift-lm").get("mlx_swift")}
 
 
-def mac_program_options(root, name, runtime, model, task, opts, version, lock):
+def mac_program_options(root, name, runtime, model, task, opts, version, lock, enabled):
     """twin_options for a Mac line of the yardstick: its twin runs a second program (scripts/mac_beside.py), published for
     LiteRT-LM, built on this Mac and named in ops/beside-pins.json for MLX Swift, either for llama.cpp."""
     if name == "mlx-swift-lm":
         return None, "a Mac program is chosen by its mlx-swift release; mlx-swift-lm has only a commit in releases/index.json"
-    if not MAC_PAIRS:
-        return None, "pairs on the Mac are switched off (MAC_PAIRS in scripts/version_trigger.py)"
+    if not enabled:
+        return None, "pairs on the Mac are switched off (use --on mac or --mac-pairs)"
     pin = mac_versions(lock)[runtime]
     if not pin or at_least(name, pin, version):
         return None, f"the Mac's pinned program already has {pin}" if pin else "no pinned release for the Mac to compare with"
@@ -671,7 +666,7 @@ def fit_phones(root, twins, logs, given=None, named=None):
     return phones, left, kept, others
 
 
-def queue_twins(root, runtime, version, pinned, day, logs, lengths=None, out_on=None, on=None):
+def queue_twins(root, runtime, version, pinned, day, logs, lengths=None, out_on=None, on=None, mac_pairs=False):
     """Write the lines that run VERSION beside the pin into ROOT's weekly lists. OUT_ON: the platforms that have the release, when
     not all of them have it yet; the lines of the others come with a later round. ON (named_on): the only platforms and phones
     this request is for; a platform's "left" counts the lines that it leaves out for that. A phone whose file of the release is not in
@@ -721,7 +716,8 @@ def queue_twins(root, runtime, version, pinned, day, logs, lengths=None, out_on=
                 reason = "the Windows PC's release mornings are off, and its weekday has no time for a second release (ops/dashboard-v1/schedule.json)"
             program = platform == "mac" and RUNTIMES[runtime] in MAC_BESIDE_PROGRAMS
             if options and program:
-                options, reason = mac_program_options(root, runtime, RUNTIMES[runtime], model, task, opts, version, lock)
+                options, reason = mac_program_options(root, runtime, RUNTIMES[runtime], model, task, opts, version, lock,
+                                                      mac_pairs or "mac" in (on or {}))
             if have is not None and platform in indexed and platform not in have and (options or reason.startswith("no side build ")):
                 options, reason = None, "the release is not out for this platform yet"
             if options and (platform == "android" and file not in whole and (
@@ -753,7 +749,7 @@ def queue_twins(root, runtime, version, pinned, day, logs, lengths=None, out_on=
                     stats["already_queued"] += 1
                 elif on is not None and platform not in on:
                     reason = "this request is not for this platform" + (
-                        ", whose lines need a step by hand before the push" if platform in BY_HAND else "")
+                        ", whose lines need a step by hand before the push" if platform in BY_HAND.get(runtime, ()) else "")
                     stats["left"] = stats.get("left", 0) + 1
                 else:
                     cell = identity(twin)
@@ -819,12 +815,12 @@ def queue_twins(root, runtime, version, pinned, day, logs, lengths=None, out_on=
     return platforms, files, devices, twinned, phones
 
 
-def queue_in_place(root, runtime, version, *more, over=(), on=None):
+def queue_in_place(root, runtime, version, *more, over=(), on=None, mac_pairs=False):
     """queue_twins on lists from which the lines beside of the releases OVER are gone, on each platform that gets lines of VERSION: both
     need the same time of a week, and a platform keeps the older ones while it gets no newer. -> (what queue_twins says,
     {"platforms": where, "lines": {release: how many are gone}, "files": the lists they left}, or None)."""
     if not over:
-        return queue_twins(root, runtime, version, *more, on=on), None
+        return queue_twins(root, runtime, version, *more, on=on, mac_pairs=mac_pairs), None
     from release_road import rows_out       # here: release_road.py reads this file
     whole = {file: (root / file).read_bytes() for file in weekly_files(root)}
     names = {line.split()[0] for data in whole.values() for tag in over for line in rows_out(data.decode("utf-8"), RUNTIMES[runtime], tag)[1]}
@@ -838,7 +834,7 @@ def queue_in_place(root, runtime, version, *more, over=(), on=None):
                 lines[tag] += len(gone)
             (root / file).write_bytes(text.encode("utf-8"))
             files += [file] * (text.encode("utf-8") != data)
-        found = queue_twins(root, runtime, version, *more, on=on)
+        found = queue_twins(root, runtime, version, *more, on=on, mac_pairs=mac_pairs)
         none = {name for name in names if not found[0].get(name, {}).get("twins")}
         if not none:
             return found, dict(platforms=sorted(names), lines={tag: n for tag, n in lines.items() if n}, files=files) if files else None
@@ -1662,16 +1658,24 @@ def record_builds(args, scratch, folder, request, directory):
     path.write_bytes(pin_bump.json_edit(after, data) if added else data)
 
 
-def record_programs(scratch, runtime, path):
+def record_programs(scratch, runtime, path, mac_version=None):
     """Enter the programs of the release that PATH names, {registry: {label: entry}}, under RUNTIME in the scratch checkout -> the
     registries. It only adds: an entry that is there with other facts stops the request."""
     programs = read_json(path)
     for file, entries in programs.items():
-        require(file in PROGRAM_PINS, f"no registry of programs: {file}")
+        key = runtime
+        if file == MAC_PINS and mac_version and runtime in mac_program.OWN_BUILDS:
+            require(list(entries) == [mac_version] and entries[mac_version]["engine_version"] == mac_version,
+                    f"the Mac entry is not for {runtime} {mac_version}")
+            pin = mac_versions(read_json(scratch / "environment.lock.json"))[runtime]
+            require(entries[mac_version]["pinned"]["engine_version"] == pin, "the Mac entry is for another pin")
+            key = mac_program.OWN_BUILDS[runtime]
+        else:
+            require(file in PROGRAM_PINS, f"no registry of programs: {file}")
         data = (scratch / file).read_bytes()
         after = json.loads(data)
         for label, entry in entries.items():
-            require(after.setdefault(runtime, {}).setdefault(label, entry) == entry, f"{file} has another {runtime} {label} already")
+            require(after.setdefault(key, {}).setdefault(label, entry) == entry, f"{file} has another {runtime} {label} already")
         (scratch / file).write_bytes(pin_bump.json_edit(after, data))
     return list(programs)
 
@@ -1704,7 +1708,7 @@ def record_mac_program(root, scratch, request):
     into the scratch checkout's ops/beside-pins.json. Without one no line gets a pair, but for a published llama.cpp program,
     and the reason stands with the lines."""
     path, version, runtime = scratch / MAC_PINS, request["version"], request["runtime"]
-    if runtime not in mac_program.OWN_BUILDS or not MAC_PAIRS or not path.exists():
+    if runtime not in mac_program.OWN_BUILDS or not path.exists():
         return
     whole = [said for folder, said in mac_program.own_builds(version, root) if not bench_setup.damaged(folder, mac_build.FILES)]
     if whole and not mac_program.registered(version, scratch):
@@ -1836,11 +1840,14 @@ def prepare_request(args, root, base, runtime, row, index, upstream, folder, des
         write_json(folder / "index.json", index)
         request["index_sha256"] = digest(folder / "index.json")
     record_builds(args, scratch, folder, request, directory)
-    record_mac_program(root, scratch, request)
-    programs = record_programs(scratch, runtime, args.programs) if args.programs else []
+    on = named_on(scratch, args.on) if args.on else None
+    mac_pairs = "mac" in on if on is not None else args.mac_pairs
+    programs = record_programs(scratch, runtime, args.programs, version if mac_pairs else None) if args.programs else []
+    if mac_pairs and not args.programs:
+        record_mac_program(root, scratch, request)
     (platforms, files, devices, twinned, phones), over = queue_in_place(
         scratch, runtime, version, pinned, args.date, root / "logs/dashboard-job",
-        read_json(args.lengths) if args.lengths else None, out_on, over=args.over, on=named_on(scratch, args.on) if args.on else None)
+        read_json(args.lengths) if args.lengths else None, out_on, over=args.over, on=on, mac_pairs=mac_pairs)
     beside = dict(patch=None, sha256=None, twins=sum(files.values()), files=files, devices=devices, **({"over": over} if over else {}),
                   tree=None, validator=dict(rc=None, output=""), phones=phones,
                   device_steps=device_steps(version, devices, twinned, phones, runtime,
@@ -2159,7 +2166,7 @@ def main(argv=None):
     runner.add_argument("--no-checks", action="store_true")
     runner.add_argument("--at-once", type=int, default=1, metavar="N",
                         help="how many steps of the checks run at the same time, over the two or three trees together (default 1)")
-    runner.add_argument("--mac-pairs", action="store_true", help="give the Mac's lines their pairs (MAC_PAIRS above)")
+    runner.add_argument("--mac-pairs", action="store_true", help="give the Mac's lines their pairs in a run for all platforms")
     runner.add_argument("--only", choices=RUNTIMES)
     runner.add_argument("--on", action="append", metavar="PLATFORM[:PHONE]",
                         help="lines for this platform alone (android, ios, mac, windows, linux), or for one phone (android:s26); can be repeated")
@@ -2188,8 +2195,6 @@ def main(argv=None):
     applier.add_argument("--checkout", type=Path, required=True)
     applier.add_argument("--part", choices=("beside", "move"), required=True)
     args = parser.parse_args(argv)
-    global MAC_PAIRS
-    MAC_PAIRS = MAC_PAIRS or getattr(args, "mac_pairs", False)
     # Every git call names its repository; an inherited GIT_DIR, GIT_WORK_TREE or GIT_INDEX_FILE would
     # send the scratch checkout's commands (and the checks' steps) into the caller's repository.
     for name in set(LOCAL_GIT_VARIABLES) | set(subprocess.run(

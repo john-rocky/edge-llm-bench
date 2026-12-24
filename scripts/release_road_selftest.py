@@ -107,6 +107,10 @@ class World:
     def __init__(self, temp, host=False):
         self.temp, self.bin = temp, temp / "bin"
         root, _ = vts.fixture(temp)
+        # Only the cases that call mac_lines have LiteRT-LM in the Mac's week.
+        for name in ("mac", "mac-r1"):
+            path = root / f"matrices/{name}.cells"
+            path.write_text(path.read_text().replace("mac litert-lm example/mac short-chat\n", ""))
         shutil.copy(SCRIPTS.parent / "bench", root / "bench")
         for folder in ("scripts", "android/bench", "android/ddp", "android/scripts"):
             (root / folder).mkdir(parents=True, exist_ok=True)
@@ -353,7 +357,8 @@ def switch(w):
     path = w.folder / "request/REQUEST.json"
     request = read(path)
     put(w.folder, "request/REQUEST.json", {**request, "on": ["android"], "platforms": {**request["platforms"], "mac": dict(twins=1, reasons={})}})
-    assert "the switch beside_auto does not cover it, the mac lines need a hand before the push; waits" in w.tick() and not w.beside()
+    put(w.top, SWITCH, {**own, "beside_auto": ["android"]})
+    assert "does not cover it, it has lines for mac, which the switch does not name; waits" in w.tick() and not w.beside()
     put(w.folder, "request/REQUEST.json", {**request, "on": ["android"], "platforms": {**request["platforms"], "linux": dict(twins=1, reasons={})}})
     put(w.top, SWITCH, {**own, "beside_auto": ["android"]})
     assert "does not cover it, it has lines for linux, which the switch does not name; waits" in w.tick() and not w.beside()
@@ -443,22 +448,23 @@ def wrong_name(w):
 
 @case()
 def by_hand_alone(w):
-    """lines that need a step by hand wait for a person in a request of their own, and the phones' lines land at once; `drop
-    --platform` takes the lines of one platform out"""
+    """ExecuTorch waits for the Mac runners by hand while LiteRT-LM lands on both platforms by the switch"""
     mac = mac_lines(w, ANDROID, MAC, IPHONE)
+    put(w.temp, "newest.json", {**read(w.newest), "executorch": "v1.6.0"})
     w.switch(beside_auto=True)
     said = w.tick()
-    assert "3 lines that run it beside the pin went onto main" in said and (w.beside(), mac()) == (3, 0), said
+    assert "3 lines that run it beside the pin went onto main" in said and (w.beside(), mac()) == (3, 2), said
+    assert "executorch-v1.6.0: the switch beside_auto does not cover it, the mac lines need a hand before the push" in said, said
+    assert "before that the Mac (mac) step in it, by hand" in said and "beside=v1.6.0" not in w.on_main("matrices/mac.cells")
     request = read(w.folder / "request/REQUEST.json")
-    assert request["on"] == ["android"] and request["platforms"]["mac"]["left"] == 2 and any(
-        "need a step by hand before the push" in reason for reason in request["platforms"]["mac"]["reasons"]), request["platforms"]
+    assert request["on"] == ["android"] and request["platforms"]["mac"]["twins"] == 0 and any(
+        "switched off" in reason for reason in request["platforms"]["mac"]["reasons"]), request["platforms"]
     second = f"{NAME}-round2"
-    said = w.tick()
-    assert f"{second}: the switch beside_auto does not cover it, the mac lines need a hand before the push; waits for a person's word: 2 lines" in said, said
+    assert read(w.top / rr.STATES_REL / second / "request/REQUEST.json")["on"] == ["mac"]
+    assert f"{second}: 2 lines that run it beside the pin went onto main" in said and said.count("by the switch") == 2, said
     runs = w.runs()
     w.tick()
     assert w.runs() == runs and not w.folder.with_name(f"{NAME}-round3").exists()
-    approve(w, second)
     w.tick()
     assert (w.beside(), mac()) == (3, 2)
     w.road("drop", NAME, "--platform", "android", "--why", "the phones get too hot")
@@ -1807,7 +1813,7 @@ def quiet_pc(w):
     put(pc_round(w), "STATE.json", state)
     w.tick()
     told = calls(w)
-    assert len(told) == 1 and "neither a run nor a failure of it there" in told[0]["why"] and "the Mac and the Windows PC" in told[0]["why"], told
+    assert len(told) == 1 and "neither a run nor a failure of it there" in told[0]["why"] and "the Windows PC and the Mac" in told[0]["why"], told
     state = read(pc_round(w) / "STATE.json")
     state["call"] = None
     put(pc_round(w), "STATE.json", state)
@@ -2726,8 +2732,7 @@ def round_taken_out(w):
     w.switch(beside_auto=True)
     w.tick()
     w.push(out_on(ANDROID, MAC))
-    w.tick()
-    approve(w, f"{NAME}-round2")
+    assert "by the switch beside_auto" in w.tick()
     w.tick()
     assert (w.beside(), mac()) == (3, 2)
     w.push({f"matrices/{n}.cells": "".join(ln for ln in w.on_main(f"matrices/{n}.cells").splitlines(True) if f"beside={NEW}" not in ln) for n in ("mac", "mac-r1")})
@@ -2758,14 +2763,115 @@ def two_at_once(w):
 def mac_lines(w, *platforms):
     """The release is out for PLATFORMS, and the Mac's lines may run it beside the pin: its published program is in the index of
     releases then -> how many of them main has."""
-    text, off = (SCRIPTS / "version_trigger.py").read_text(encoding="utf-8"), "\nMAC_PAIRS = False\n"
-    assert text.count(off) == 1
-    w.push({"scripts/version_trigger.py": text.replace(off, "\nMAC_PAIRS = True\n"), **out_on(*platforms)})
+    lists = [f"matrices/{n}.cells" for n in ("mac", "mac-r1")]
+    w.push({**out_on(*platforms), **{name: "mac litert-lm example/mac short-chat\n" + w.on_main(name) for name in lists}})
     return lambda: sum(len(rr.rows_out(w.on_main(f"matrices/{n}.cells"), "litert-lm", NEW)[1]) for n in ("mac", "mac-r1"))
 
 
-def approve(w, name):
-    vts.run([sys.executable, "-B", str(SCRIPTS / "version_trigger.py"), "approve", str(w.top / rr.STATES_REL / name / "request"), "--by", "Somebody"], w.temp)
+@case()
+def mac_switch(w):
+    """a published Mac program waits for the switch, and dropping that round leaves the phones' bytes alone"""
+    mac = mac_lines(w, ANDROID, MAC, IPHONE)
+    w.switch(beside_auto=["android"])
+    before = w.on_main("matrices/mac.cells")
+    w.tick()
+    tip = w.tip
+    assert (w.beside(), mac(), w.runs()) == (3, 0, 1) and w.on_main("matrices/mac.cells") == before
+    assert "Mac" not in w.tick() and w.tip == tip and w.runs() == 1
+    w.switch(beside_auto=["android", "mac"])
+    said = w.tick()
+    assert "by the switch beside_auto, 3 of 3 checks passed" in said and mac() == 2, said
+    assert git(w.origin, "diff", "--name-only", tip, "main").split() == ["matrices/mac-r1.cells", "matrices/mac.cells"]
+    w.road("drop", NAME, "--platform", "mac")
+    w.tick()
+    assert git(w.origin, "diff", tip, "main") == "" and (w.beside(), mac(), w.runs()) == (3, 0, 2)
+
+
+@case(host=True)
+def mac_swift(w):
+    """MLX Swift waits for a record, then sends it to the checks host in the first round"""
+    from test_release_programs import mac
+    w.push(out_on())
+    put(w.temp, "newest.json", {**read(w.newest), "mlx-swift": "9.1.0"})
+    w.switch(beside_auto=True)
+    records = w.temp / "records"
+    w.paths(page_host="stand-in", page_host_dir="~/page", release_programs=str(records))
+    folder = w.folder.with_name("mlx-swift-9.1.0")
+    assert w.tick() == "the Mac waits for a program with mlx-swift 9.1.0" and not folder.exists() and w.runs() == 0
+    name = "mac-mlx-swift-9.1.0.json"
+    put(records, name, mac())
+    assert "another pinned program" in w.tick() and not folder.exists() and w.runs() == 0
+    assert w.tick() == "no release newer than its pin"
+    record = mac(pin="0.33.0")
+    put(records, name, record)
+    before = w.on_main(rr.MAC_PINS)
+    said = w.tick()
+    assert "mlx-swift-9.1.0: 2 lines that run it beside the pin went onto main" in said and "by the switch beside_auto" in said, said
+    assert w.runs() == 1 and read(folder / "request/REQUEST.json")["on"] == ["mac"]
+    assert read(folder / "inputs/programs.json") == {rr.MAC_PINS: record["entries"]}
+    assert json.loads(w.on_main(rr.MAC_PINS))["mlx-swift"] == record["entries"]
+    assert "beside=9.1.0" in w.on_main("matrices/mac.cells")
+    put(w.temp, "newest.json", {**read(w.newest), "mlx-swift": "9.2.0"})
+    assert "waits: one new version a week" in w.tick() and w.runs() == 1
+    w.road("drop", folder.name, "--platform", "mac")
+    assert w.on_main(rr.MAC_PINS) == before and "beside=9.1.0" not in w.on_main("matrices/mac.cells")
+
+
+def llama_on_mac(w, published):
+    """The phones have b200 already. Only the Mac needs a second program."""
+    files = out_on()
+    if published:
+        release = next(r for r in files["releases/index.json"]["releases"] if r["platform"] == MAC)
+        release["engines"]["llama.cpp"] = {"version": "b200"}
+    for name in ("matrices/mac.cells", "matrices/mac-r1.cells"):
+        files[name] = w.on_main(name) + "mac llama.cpp example/llama short-chat\n"
+    w.push({**files, "scripts/llama_release_check.py": 'print("both servers answered")\n'})
+    w.switch(beside_auto=["android", "mac"])
+    put(w.temp, "newest.json", {**read(w.newest), "llama.cpp": "b200"})
+    return lambda: "beside=b200" in w.on_main("matrices/mac.cells")
+
+
+@case()
+def mac_llama(w):
+    """a bad record costs the Mac alone its round, and the good one brings the llama.cpp entry with its lines"""
+    from test_release_programs import mac
+    paired = llama_on_mac(w, False)
+    before = w.on_main(rr.MAC_PINS)
+    w.paths(release_programs=str(w.temp / "records"))
+    name = "records/mac-llama.cpp-b200.json"
+    put(w.temp, name, "{")
+    said = w.tick()
+    assert "no mac program of llama.cpp b200" in said and "by the switch" in said and not paired() and w.runs() == 1, said
+    tip = w.tip
+    record = mac("llama.cpp", "b200", "b100")
+    put(w.temp, name, record)
+    said = w.tick()
+    assert "llama.cpp-b200-round2: 2 lines that run it beside the pin went onto main" in said and paired(), said
+    assert "by the switch beside_auto" in said and "beside=b200" in w.on_main("matrices/llama.cells")
+    assert json.loads(w.on_main(rr.MAC_PINS)) == {**json.loads(before), "llama.cpp-mac": record["entries"]}
+    w.road("drop", "llama.cpp-b200", "--platform", "mac")
+    w.tick()
+    diff = git(w.origin, "diff", tip, "main")
+    assert diff == "" and w.runs() == 2, (diff, w.runs())
+
+
+@case()
+def mac_llama_published(w):
+    """a published llama.cpp program needs no record even when the Mac gets the first round"""
+    paired = llama_on_mac(w, True)
+    w.switch(beside_auto=["mac"])
+    before = w.on_main(rr.MAC_PINS)
+    said = w.tick()
+    assert paired() and "by the switch beside_auto" in said and w.runs() == 1, said
+    assert w.on_main(rr.MAC_PINS) == before and "beside=b200" not in w.on_main("matrices/llama.cells")
+    failures = "day,campaign,platform,runtime,beside_version,what,device,model_id,model_file,task\n"
+    for day in (TODAY, TODAY + datetime.timedelta(days=1)):
+        campaign = f"results/raw/{day}-mac"
+        failures += f"{day},{campaign},mac,llama.cpp,b200,crashed,mac,example/llama,x.gguf,short-chat\n"
+        w.push({"results/summary/beside-failures.csv": failures, f"{campaign}/SESSION.json": {"admitted": True}})
+        w.tick()
+        assert paired() == (day == TODAY)
+    assert "gave no good run on the Mac" in git(w.origin, "log", "-1", "--format=%B", "main")
 
 
 WINDOWS = "windows litert-lm example/cpu short-chat backend=cpu file=cpu.litertlm context-tokens=2048"
@@ -2877,9 +2983,8 @@ def phones_later(w):
     """the phones' lines that come second are followed and counted like a first round's, and end with the pin"""
     mac = mac_lines(w, MAC, IPHONE)
     w.switch(beside_auto=True)
-    w.tick()
-    approve(w, NAME)
     said = w.tick()
+    assert "by the switch beside_auto" in said, said
     assert (w.beside(), mac()) == (0, 2) and "on no phone: 0 of 1 pairs; logs/releases/" in said, said
     w.push(out_on(ANDROID, MAC, IPHONE))
     second = f"{NAME}-round2"
@@ -2904,14 +3009,17 @@ def later_lines(w):
     w.tick()
     assert (w.beside(), mac()) == (3, 0)
     w.push(out_on(ANDROID, MAC))
+    at = datetime.datetime.now()
+    w.paths(no_push=[[(at + datetime.timedelta(hours=h)).strftime("%Y-%m-%d %H:%M") for h in (-1, 1)]])
     said = w.tick()
     second = f"{NAME}-round2"
-    assert f"{second}: the switch beside_auto does not cover it, the mac lines need a hand before the push; waits for a person's word: 2 lines" in said, said
+    assert f"{second}: held: nothing is pushed" in said and (w.beside(), mac()) == (3, 0), said
     measured(w)
     said = w.tick()         # the phones' numbers go on while the Mac's lines wait
     assert f"{NAME}: beside the pin since" in said and "3 of 3 pairs" in said and f"{second}: as before" in said, said
-    approve(w, second)
+    w.paths()
     said = w.tick()
+    assert "by the switch beside_auto" in said, said
     assert f"{second}: 2 lines that run it beside the pin went onto main" in said and f"drop {NAME}`" in said and (w.beside(), mac()) == (3, 2), said
     w.tick()
     assert (w.beside(), mac()) == (3, 2)
@@ -2921,14 +3029,13 @@ def later_lines(w):
     assert (w.beside(), mac()) == (0, 0) and read(w.top / rr.STATES_REL / second / "STATE.json")["closed"].startswith("with the first round: taken out")
     w.tick()
     assert w.tip == tip and not w.folder.with_name(f"{NAME}-round3").exists()
-    # a person starts the release again: the phones' lines at once, the Mac's with a word, and one more round when the last has it
+    # Both rounds start again, and the move follows when the last platform has it.
     w.road("retry", NAME)
+    said = w.tick()
+    assert (w.beside(), mac()) == (3, 2) and (w.folder / f"before-1/{second}/STATE.json").is_file() and said.count("by the switch") == 2, said
+    tip = w.tip
     w.tick()
-    assert (w.beside(), mac()) == (3, 0) and (w.folder / f"before-1/{second}/STATE.json").is_file() and not (w.top / rr.STATES_REL / second).exists()
-    w.tick()
-    approve(w, second)
-    w.tick()
-    assert (w.beside(), mac()) == (3, 2)
+    assert w.tip == tip and (w.beside(), mac()) == (3, 2)
     w.push(out_on(ANDROID, MAC, IPHONE))
     w.tick()
     assert read(w.top / rr.STATES_REL / f"{NAME}-round3/request/REQUEST.json")["move"]["patch"] and (w.beside(), mac()) == (3, 2)

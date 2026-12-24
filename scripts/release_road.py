@@ -50,12 +50,13 @@ A LiteRT-LM release that is out for some platforms only does not wait for the ot
 once. When more of them have it, the same version gets a second entry, <runtime>-<version>-round2, with a request, checks, a word
 and a landing of its own: the lines of the platforms that came later, nothing twice, and the patch that moves the pin once every
 platform has the release. What the second entry waits for never holds the lines of the first. Lines that need a step by hand
-before the push (the Mac's) get an entry of their own as well, and a person's word, once the phones' lines are on main.
+before the push (ExecuTorch on the Mac) get an entry of their own as well, and a person's word, once the phones' lines are on main.
 `drop RELEASE --platform mac` takes the lines of one platform out and leaves the others.
 
-The lists of the Windows PC and the Linux machine name a release only when its program is on record (PROGRAM_PINS). That program
-can come hours or days after the release, so each of the two has a round of its own, once the switch names it and its program is
-there: on main already, or given by scripts/release_programs.py. The facts of the program and the lines go onto main in one commit.
+The lists of the Mac, the Windows PC and the Linux machine name a release only when its program is on record (PROGRAM_PINS). That program
+can come hours or days after the release, so each has a round of its own, once the switch names it and its program is
+there: published in releases/index.json for the Mac, on main already, or given by scripts/release_programs.py. The facts of
+the program and the lines go onto main in one commit.
 
 What stops a step stands in STATE.json and in the firing's line of logs/dashboard-job/ledger.tsv (device column: release-road).
 The same cause is tried again at the next two ticks; then the release waits for a person and the line says so once. `person` in
@@ -119,8 +120,8 @@ LLAMA = "llama.cpp"
 NAMED_REL = os.path.join(STATES_REL, "named.json")      # the build of llama.cpp that `take` named, until it has its folder
 FOUND = "found on main"             # not by this script's push: it never takes such lines out by itself
 # the registries of the machines whose lists name a release only when its program is on record
-PROGRAM_PINS = {"windows": "windows/engine-pins.json", "linux": "ops/linux-engines.json"}
-SWITCH_BUILDS = (PINS, MAC_PINS, *PROGRAM_PINS.values())    # where the switch may add the new release's own builds, beside its lines
+PROGRAM_PINS = {"windows": "windows/engine-pins.json", "linux": "ops/linux-engines.json", "mac": MAC_PINS}
+SWITCH_BUILDS = (PINS, *PROGRAM_PINS.values())    # where the switch may add the new release's own builds, beside its lines
 NOTHING_TO_RUN = 11             # version_trigger.py run: a release was found, and no line would run beside its pin
 DAYS = ("Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday")      # of no_push, whatever this computer's language
 WISH = "DROP.json"              # in a release's folder: `drop`, typed while a tick worked
@@ -867,6 +868,14 @@ def of_release(name, version):
     return is_release(name, version)
 
 
+def registry_key(path, runtime):
+    """The Mac keeps its llama.cpp builds apart from the phones'."""
+    if path == MAC_PINS:
+        from mac_program import OWN_BUILDS
+        return OWN_BUILDS.get(runtime, runtime)
+    return runtime
+
+
 def only_beside(old, new, runtime, version, over=None):
     """Why the change from OLD to NEW ({path: text or None}) is more than lines that run VERSION beside the pin and VERSION's own
     builds; None when it is nothing else. The pins, the pinned lines and every other line are the same bytes then. OVER, of a
@@ -886,12 +895,15 @@ def only_beside(old, new, runtime, version, over=None):
                 return f"it changes more in {path} than lines with beside={version}"
         elif path in SWITCH_BUILDS:
             x, y = json.loads(a), json.loads(b)
-            for label, entry in list((y.get(runtime) or {}).items()):
-                if (label == version or label.startswith(version + "-")) and label not in (x.get(runtime) or {}):
+            key = registry_key(path, runtime)
+            for label, entry in list((y.get(key) or {}).items()):
+                if (label == version or label.startswith(version + "-")) and label not in (x.get(key) or {}):
                     of = entry.get("engine_version") or entry.get("tag") or label
                     if of != version and not (of == label and of_release(of, version)):
                         return f"the entry {label} in {path} names {of}"
-                    del y[runtime][label]
+                    del y[key][label]
+                    if path == MAC_PINS and key not in x and not y[key] and runtime in ("mlx-swift", LLAMA):
+                        del y[key]
             # the text, not the object: the order of keys and the way numbers are written stay too
             if json.dumps(x) != json.dumps(y):
                 return f"it changes more in {path} than the builds of {version}"
@@ -905,7 +917,7 @@ def added_builds(old, new, runtime):
     return sorted((json.loads(new).get(runtime) or {}).keys() - (json.loads(old).get(runtime) or {}).keys())
 
 
-def builds_out(text, runtime, labels):
+def builds_out(text, runtime, labels, remove_key=False):
     """TEXT of PINS or MAC_PINS without these builds; every other byte stays, else None (a file in no form this script writes)."""
     doc = json.loads(text)
     for ascii_only in (False, True):
@@ -913,6 +925,8 @@ def builds_out(text, runtime, labels):
             if json.dumps(doc, indent=2, ensure_ascii=ascii_only) + end == text:
                 for label in labels:
                     doc[runtime].pop(label, None)
+                if remove_key and not doc[runtime]:
+                    del doc[runtime]
                 return json.dumps(doc, indent=2, ensure_ascii=ascii_only) + end
     return None
 
@@ -1231,6 +1245,12 @@ class Road:
             write(os.path.join(tmp, "upstream.json"), upstream)
             tree = self.vt.head_files(self.top, tip, Path(tmp).resolve())
             rows, _, _ = self.vt.scan(tree, os.path.join(tmp, "index.json"), os.path.join(tmp, "upstream.json"))
+            self.mac_runtimes = set()
+            if "mac" in self.auto:
+                schedule = self.vt.read_json(tree / self.vt.pin_watch.SCHEDULE)
+                for name in self.vt.mac_tables(schedule):
+                    if (tree / name).is_file():
+                        self.mac_runtimes.update(re.findall(r"^\s*mac\s+(\S+)", (tree / name).read_text(encoding="utf-8"), re.M))
         for runtime, row in rows.items():
             if "error" in row:
                 self.notes.append(f"{runtime}: {row['error']}"[:160])
@@ -1260,11 +1280,35 @@ class Road:
         minutes = LIGHT_MINUTES if light else self.paths["checks_minutes" if place.name == self.paths.get(self.host) else "checks_host_minutes"]
         return dict(files, minutes=minutes, gb=gb, **({"disk": disk} if disk else {})) if place.name and (files or gb or disk) else {}
 
+    def mac_program_on_main(self, tip, runtime, version):
+        """A published program or an entry on main needs no record from this computer."""
+        mac = self.vt.mac_program
+        if runtime in mac.OWN_BUILDS:
+            entries = json.loads(self.show(tip, MAC_PINS) or "{}").get(mac.OWN_BUILDS[runtime], {})
+            if entries.get(version):
+                return True
+        if runtime != "mlx-swift":
+            try:
+                mac.beside_archive(runtime, version, index=json.loads(self.show(tip, "releases/index.json")))
+                return True
+            except (KeyError, ValueError, TypeError):
+                pass
+        return False
+
     def programs(self, tip, runtime, version):
         """{platform: {label: entry}} of the release's programs for the machines of PROGRAM_PINS that the switch names, {} for a program
         that is on record on main. What cannot be used is a note, and that machine waits alone."""
-        named, out = [platform for platform in PROGRAM_PINS if platform in self.auto], {}
-        for platform in named:
+        named, out = [], {}
+        if runtime in self.mac_runtimes and runtime in self.vt.MAC_BESIDE_PROGRAMS:
+            pin = self.vt.mac_versions(json.loads(self.show(tip, "environment.lock.json")))[runtime]
+            if pin and not self.vt.at_least(runtime, pin, version):
+                named.append("mac")
+                if self.mac_program_on_main(tip, runtime, version):
+                    out["mac"] = {}
+        for platform in PROGRAM_PINS:
+            if platform == "mac" or platform not in self.auto or runtime == "mlx-swift":
+                continue
+            named.append(platform)
             known = (json.loads(self.show(tip, PROGRAM_PINS[platform]) or "{}").get(runtime) or {}).items()
             if any(label == version or entry.get("tag") == version for label, entry in known):
                 out[platform] = {}
@@ -1294,7 +1338,12 @@ class Road:
             if isinstance(found.get(platform), str):
                 self.notes.append(found[platform][:300])
             elif found.get(platform):
-                out[platform] = found[platform]
+                if platform == "mac" and found[platform][version]["pinned"]["engine_version"] != pin:
+                    self.notes.append(f"the Mac record of {runtime} {version} is for another pinned program")
+                else:
+                    out[platform] = found[platform]
+            elif platform == "mac":
+                self.notes.append(f"the Mac waits for a program with {runtime} {version}")
         return out
 
     def inputs(self, rel, index, upstream):
@@ -1353,7 +1402,9 @@ class Road:
         if "android" in self.auto and rel.runtime in PHONE_RUNTIMES and (rel.new is None or "android" in rel.new):
             phones = self.auto["android"]
             return ["android"] if phones is None else [f"android:{phone}" for phone in phones]
-        return sorted(rel.new) if rel.round > 1 and rel.new else None
+        if rel.round > 1 and rel.new:
+            return sorted(rel.new - {"mac"}) or None
+        return None
 
     def over(self, rel, tip):
         """The older releases of REL's runtime whose lines beside the pin leave when REL's come: those this script put there."""
@@ -1552,7 +1603,7 @@ class Road:
     def limits(self, rel):
         """Why the switch does not cover this change, or None: it needs a person's word then."""
         lines = [p for p, stats in rel.request["platforms"].items() if stats["twins"]]
-        by_hand = [p for p in lines if p in self.vt.BY_HAND]
+        by_hand = [p for p in lines if p in self.vt.BY_HAND.get(rel.runtime, ())]
         if by_hand:
             return f"the {', '.join(by_hand)} lines need a hand before the push"
         phones = self.auto.get("android")
@@ -1640,7 +1691,7 @@ class Road:
                 continue
             found = self.checks_pass(rel)
             commit = self.beside_commit(rel, tip, found)
-            builds = {n: added_builds(self.show(tip, n), self.show(commit, n), rel.runtime) for n in SWITCH_BUILDS
+            builds = {n: added_builds(self.show(tip, n), self.show(commit, n), registry_key(n, rel.runtime)) for n in SWITCH_BUILDS
                       if self.show(tip, n) != self.show(commit, n)}
             if self.send(rel, commit, tip, "landed", by=by, lines=rel.request["beside"]["twins"], builds=builds,
                          checks=f"{found['passed']} of {found['total']}", not_here=found.get("not_here", []), on_main=reds(found)[1]):
@@ -1751,13 +1802,16 @@ class Road:
 
     def builds_to_drop(self, rel, tip, files):
         """{file: the builds that a landing of the release added and nothing on main needs}: no record names their version, no line runs
-        them. Each round has its own landing."""
-        out, added = {}, {}
+        them. Put the files without those entries into FILES. Each round has its own landing."""
+        out, added, missing = {}, {}, set()
         for r in (r for r in self.releases() if r.release == rel.release):
-            for name, labels in ((r.step("landed") or {}).get("builds") or {}).items():
+            landed = r.step("landed") or {}
+            for name, labels in (landed.get("builds") or {}).items():
                 added.setdefault(name, []).extend(labels)
+                if name == MAC_PINS and registry_key(name, rel.runtime) not in json.loads(self.show(landed["commit"] + "^", name)):
+                    missing.add(name)
         for name, labels in added.items():
-            rows = self.rows(tip, None)
+            rows = self.rows(tip, "mac" if name == MAC_PINS else None)
             if any(r["runtime"].startswith(rel.runtime) and (of_release(r["engine_version"], rel.version) or of_release(r.get("engine_stamped"), rel.version))
                    for r in rows):
                 continue
@@ -1765,10 +1819,14 @@ class Road:
             texts = [files.get(n) or self.show(tip, n) for n in lists if n.endswith(".cells")]
             text = self.show(tip, name)
             here = [platform for platform, registry in PROGRAM_PINS.items() if registry == name]     # its lines name the release alone
-            free = [x for x in labels if x in json.loads(text).get(rel.runtime, {})
-                    and not any(re.search(rf"\bengine-build={re.escape(x)}(?!\S)", t) or here and rows_out(t, rel.runtime, rel.version, here)[1]
-                                for t in texts if t)]
-            if free and builds_out(text, rel.runtime, free):
+            key = registry_key(name, rel.runtime)
+            if here and any(rows_out(t, rel.runtime, rel.version, here)[1] for t in texts if t):
+                continue
+            # A phone can still name engine-build=b... after the Mac's llama.cpp lines have gone.
+            free = [x for x in labels if x in json.loads(text).get(key, {})
+                    and (name == MAC_PINS or not any(re.search(rf"\bengine-build={re.escape(x)}(?!\S)", t) for t in texts if t))]
+            if free and (after := builds_out(text, key, free, name in missing)):
+                files[name] = after
                 out[name] = free
         return out
 
@@ -2014,7 +2072,7 @@ class Road:
             return False
         commit = self.first_lines(rel, tip) if rel.round == 1 else \
             self.git("log", "-1", "--format=%H", f"-Sbeside={rel.version}", tip, "--", "matrices").strip()
-        builds = {n: added_builds(old, new, rel.runtime) for n in SWITCH_BUILDS
+        builds = {n: added_builds(old, new, registry_key(n, rel.runtime)) for n in SWITCH_BUILDS
                   for old, new in [(self.show(f"{commit}^", n), self.show(commit, n))] if old and new and old != new}
         rel.did("landed", commit=commit, by=FOUND, builds=builds)
         self.events.append(f"on main since {commit[:9]}, put there by hand" + ("; no checks run, and nothing is added to it" if rel.state.get("theirs") else ""))
@@ -2034,8 +2092,6 @@ class Road:
                 return
             files = {name: rows_out(self.show(tip, name), rel.runtime, rel.version, only)[0] for name in found}
             builds = self.builds_to_drop(rel, tip, files)
-            for name, labels in builds.items():
-                files[name] = builds_out(self.show(tip, name), rel.runtime, labels)
             with tempfile.TemporaryDirectory(prefix=f"{NAME}-") as tmp:
                 lines = sum(map(len, found.values()))
                 gone = [label for labels in builds.values() for label in labels]
@@ -2476,7 +2532,7 @@ class Road:
         why = self.limits(rel) if self.auto else None
         first += f"{SWITCH} does not cover it, {why}; " if why else f"{self.auto_wrong}; " if self.auto_wrong else ""
         folder, hands = os.path.relpath(rel.request_dir, self.top), rel.request["beside"]["device_steps"]
-        by_hand = [step.split(",", 1)[0] for step in hands if not step.startswith("Android")]
+        by_hand = [step.split(",", 1)[0] for step in hands if "before the push" in step]
         return Waits(f"{first}waits for a person's word: {plural(rel.request['beside']['twins'], 'line')} beside the pin (read {folder}/"
                      f"SUMMARY.md, then ./bench version-trigger approve {folder} --by NAME)"
                      + (f"; before that the {', '.join(by_hand)} step in it, by hand" if by_hand else ""), person=True)
@@ -2882,7 +2938,7 @@ class Road:
         that need a step by hand, which its request left out, get one. A release whose lines a person put onto main is complete as it
         stands: nothing is added to it."""
         mine = sorted((r for r in known.values() if r.release == f"{runtime}-{version}"), key=lambda r: r.round)
-        rounds = [r for r in mine if not r.state.get("on")]
+        rounds = [r for r in mine if not r.state.get("on") or r.state.get("index_round")]
         last = rounds[-1] if rounds else None
         had = last.request.get("out_on") if last and last.step("landed") else None
 
@@ -2893,7 +2949,9 @@ class Road:
             known[rel.name] = rel
             mine.append(rel)
             return rel
-        if not mine and not self.lines_on(Release(self.top, runtime, version), self.dp.rev(self.top, OWN_REF)):
+        tip = self.dp.rev(self.top, OWN_REF)
+        laid = not mine and self.lines_on(Release(self.top, runtime, version), tip)
+        if not mine and not laid:
             newest = max((r.version for r in known.values() if r.runtime == runtime), key=lambda v: self.vt.version_key(runtime, v), default=None)
             if newest and self.vt.version_key(runtime, version) < self.vt.version_key(runtime, newest):
                 return                  # an older one than was here already: nothing to compare any more
@@ -2902,16 +2960,31 @@ class Road:
                 self.notes.append(f"{runtime} {version} waits: one new version a week, the next from {wait}")
                 return
         taken = any(r.state.get("closed") and not r.state.get("out") or r.laid() for r in mine)
+        machines = {} if taken or laid else self.programs(tip, runtime, version)
+        if any(r.state.get("out") == "mac" for r in mine):
+            machines.pop("mac", None)
+        # MLX Swift has no phone build to prepare. Its first request already needs the Mac's program.
+        mac_only = runtime == "mlx-swift" or runtime in PHONE_RUNTIMES and set(self.auto) == {"mac"}
+        if mac_only and not laid and not mine and "mac" not in machines:
+            return
         # every platform has it, and its request could not bring the pin's move yet: the next round has the move alone (prepare: looked
         # at again whenever main has changed)
         lacks = (last.request.get("move") or {}).get("again") if last and last.step("landed") else False
         if not mine or (not taken and (lacks or had and (out_on is None or set(out_on) - set(had)))):
-            rounds.append(found())
+            more = set(out_on or row.get("platforms", ())) - set(had or ())
+            # When the Mac gets a LiteRT-LM release first or comes alone later, its round
+            # also records which platforms are still waiting for the release.
+            if "mac" in machines and (mac_only or "macos-arm64" in more and "android" not in more):
+                rel = found(["mac"])
+                rel.save(programs={"mac": machines.pop("mac")}, index_round=runtime == "litert-lm")
+                rounds.append(rel)
+            else:
+                rounds.append(found())
             if runtime == LLAMA and version in self.along:
                 rounds[-1].save(along=self.along[version])
             if self.named().get(runtime) == version:
                 write(os.path.join(self.top, NAMED_REL), {k: v for k, v in self.named().items() if k != runtime})
-        for platform in self.vt.BY_HAND:
+        for platform in self.vt.BY_HAND.get(runtime, ()):
             left = any(r.step("landed") and (r.request["platforms"].get(platform) or {}).get("left") for r in rounds)
             if left and not taken and not any(platform in r.state.get("on", ()) for r in mine):
                 found([platform])
@@ -2920,7 +2993,6 @@ class Road:
                  if f"llama-{version}-bin-android-arm64{build[len(version):]}.tar.gz" in ((facts or {}).get("archives") or {})]
         if there:
             found([f"android:{key}" for key in there])
-        machines = {} if taken else self.programs(self.dp.rev(self.top, OWN_REF), runtime, version)
         for platform, entries in machines.items():
             if not any(platform in r.state.get("on", ()) or (r.step("prepared") and not r.request.get("on")
                        and (r.request["platforms"].get(platform) or {}).get("twins")) for r in mine):

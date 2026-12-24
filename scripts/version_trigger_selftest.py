@@ -1454,8 +1454,6 @@ def rounds(temp, root, whole, prepare, trigger, case):
 
 def mac_pairs(temp, case):
     """The Mac's lines of a new release: pairs of two programs, where a published one has it, or for MLX one built here."""
-    assert version_trigger.MAC_PAIRS is False
-    version_trigger.MAC_PAIRS = True
     page, part, rung, own = ("matrices/page.cells", "matrices/mac-t.cells", "matrices/rungs/mac-t-1.cells", "matrices/tracked-mac.cells")
     counts, small = "matrices/dashboard-native-v1-mac.cells", "matrices/rungs/m4-n-1.cells"
     litert = "mac litert-lm example/mac short-chat context-tokens=2048"
@@ -1478,14 +1476,14 @@ def mac_pairs(temp, case):
             "litert-lm": {"version": "v0.22.0"}, "llama.cpp": {"version": "b300"}, "mlx-swift": {"version": "0.34.0"}}}],
         "latest": {"macos-arm64": {"v0.22.0": {"standard": {"tag": "macos-2", "archives": ["two.tar.gz"]}}}}})
 
-    def queue(runtime, version, fresh=True):
+    def queue(runtime, version, fresh=True, on=("mac",)):
         if fresh:
             for file in (page, part, rung, own):
                 put(root, file, "\n".join(rows) + "\n")
             for file in (counts, small):
                 put(root, file, "\n".join([anchor, task]) + "\n")
         platforms, files, devices, twinned, phones = version_trigger.queue_twins(
-            root, runtime, version, "pinned", DAY, root / "no-logs")
+            root, runtime, version, "pinned", DAY, root / "no-logs", on=version_trigger.named_on(root, on) if on else None)
         return platforms["mac"], files, version_trigger.device_steps(version, devices, twinned, phones, runtime)
 
     left = lambda file: [line for line in (root / file).read_text().splitlines() if not line.startswith("#")]
@@ -1523,11 +1521,10 @@ def mac_pairs(temp, case):
     assert left(part) == [*rows, llama + " beside=b500"] and "setup mac --beside b500" in steps[0], (left(part), steps)
     rows.remove(llama)
     case("a llama.cpp release goes beside its line once its program is registered here or published")
-    version_trigger.MAC_PAIRS = False
     for runtime, version in (("litert-lm", "v0.22.0"), ("mlx-swift", "0.33.1")):
-        stats, files, _ = queue(runtime, version)
-        assert files == {} and any("switched off" in reason for reason in stats["reasons"]), stats
-    version_trigger.MAC_PAIRS = True
+        for on in ((), ("android",)):
+            stats, files, _ = queue(runtime, version, on=on)
+            assert files == {} and left(part) == rows and any("switched off" in reason for reason in stats["reasons"]), stats
     case("no line of the Mac gets a pair while they are switched off")
     for runtime, version, why in (("litert-lm", "v0.23.0", "names no Mac program with LiteRT-LM v0.23.0"),
                                   ("litert-lm", "v0.21.0", "already has v0.21.0"), ("mlx-swift-lm", "3.34.0", "has only a commit")):
@@ -1540,7 +1537,6 @@ def mac_pairs(temp, case):
     stats, files, _ = queue("litert-lm", "v0.22.0", fresh=False)
     assert files == {} and stats["already_queued"] == 8, (files, stats)
     case("a later release takes the place of an earlier one beside the same line, and the second call changes nothing")
-    version_trigger.MAC_PAIRS = False
 
 
 def llama_request(temp, case):
