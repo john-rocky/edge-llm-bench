@@ -428,7 +428,7 @@ def alone(lines):
     return out
 
 
-def with_twins(lines, versions, labels, pins, log, measured=(), own_list=False, phone=None):
+def with_twins(lines, versions, labels, pins, log, measured=(), own_list=False, phone=None, alone_versions=None):
     """(the list with the row of each newer release, and of each build the settings name, right after the pinned row, the rows for which
     their job has no place, [(row, why)] of those that the newer release cannot stand beside, unless the same row has it elsewhere). On the
     CPU these rows start once more. The phone sets the clock of its CPU as it likes, so two starts side by side count only when both began at
@@ -455,7 +455,7 @@ def with_twins(lines, versions, labels, pins, log, measured=(), own_list=False, 
             kind = "-snapdragon" if opts.get("engine-build", "").endswith("-snapdragon") else ""
             pinned = {**pins, "android_pins": {name: tag + kind for name, tag in pins["android_pins"].items()}}
             more, why = twin_options("android", runtime, model, task, opts, versions[runtime] + kind, pinned, {}, {}, (phone,))
-            if more and (same_row(line)[0], more["beside"]) in measured:
+            if more and ((same_row(line)[0], more["beside"]) in measured or (alone_versions or {}).get(runtime) == versions[runtime]):
                 group[0] = twin_of(line, run_cell.phone_settings.row_options(runtime, {**opts, **more}, phone))
             elif more:
                 group.append(twin_of(line, more))
@@ -490,27 +490,54 @@ def not_beside(left, versions, own_list):
             for (runtime, reason), rows in why.items()]
 
 
-def set_aside(rows, ctx):
-    """With the default settings a week does not ask for what its limit cannot pay, as the estimate says before the start. In the weeks that measure a new
-    LiteRT-LM release beside the old one in the first jobs of models, the second jobs run without it and settings.ASIDE is left out. In a week after them,
-    which has the normal limit again, settings.ASIDE waits for the other second jobs. So each gets its numbers from both releases. The limit pays for
-    everything beside a new llama.cpp."""
-    if not ctx.own_list or any(ctx.settings[key] != settings.DEFAULTS[key] for key in ("devices", "models", "engines")):
+def week_list(s, kind, releases):
+    """The list to keep in the claim. Only the default week sets jobs aside, never in response to a price change."""
+    if kind != "week" or not s.get("default_week"):
+        return {"models": s["models"]}
+    litert, llama = "litert-lm" in releases, "llama.cpp" in releases
+    models = dict(s["models"])
+    skipped = {"iphone16pro-18-3": ["qwen3-1.7b"], "tokay-35": ["qwen3-1.7b", "qwen3-0.6b"]}
+    aside = settings.ASIDE["normal"]
+    if litert and not llama:
+        aside = settings.ASIDE["litert-lm"]
+    elif llama and not litert and "iphone" not in releases:
+        aside = settings.ASIDE["llama.cpp"]
+    omitted = ["Qwen3 1.7B on the iPhone 16 Pro and Pixel 9", "Qwen3 0.6B on the Pixel 9"]
+    if litert:
+        # With four Pixel models even the first LFM3 job can exceed what remains.
+        models["tokay-35"] = 3
+        skipped["tokay-35"].append("lfm3-1.7b")
+        omitted.append("LFM3 1.7B on the Pixel 9")
+    if litert and llama:
+        models.update(android=4, iphone=3)
+        skipped["m1q-36"] = ["qwen3-0.6b", "qwen3-1.7b"]
+        skipped["iphone16pro-18-3"].append("qwen3-0.6b")
+        omitted += ["Qwen3 0.6B on the Galaxy S26 and iPhone 16 Pro", "Qwen3 1.7B on the Galaxy S26"]
+    if aside:
+        names = {"qwen3.5-0.8b-own": "Qwen3.5 0.8B", "lfm3-1.7b-own": "LFM3 1.7B"}
+        omitted.append("the second Galaxy S26 job for " + " and ".join(names[job] for job in aside))
+    note = ("Outside the default week: " + ", ".join(omitted) +
+            '. To include them, raise dollars_per_week and set "models": {"android": 6, "iphone": 5}.')
+    return {"models": models, "aside": aside, "omitted": note, "skipped_models": skipped}
+
+
+def legacy_rows(rows, ctx):
+    """A claim from before weeks kept their model counts may still need a plan for a phone.
+    Keep the old choice for it too. Both drivers read a saved plan before ever getting here."""
+    if not ctx.own_list or not ctx.settings.get("legacy_week"):
         return rows
-    first, second, dear = [row for row in rows if not is_second(row)], [], []
-    for row in rows:
-        if is_second(row):
-            (dear if options(row).get("turns") == settings.ASIDE else second).append(row)
-    beside = lambda rows: any(row.split()[1] == "litert-lm" and "beside" in options(row) for row in rows)  # noqa: E731
+    first = [row for row in rows if not is_second(row)]
+    second = [row for row in rows if is_second(row) and options(row)["turns"] != "lfm3-1.7b-own"]
+    dear = [row for row in rows if options(row).get("turns") == "lfm3-1.7b-own"]
+
+    def beside(lines):
+        return any(row.split()[1] == "litert-lm" and "beside" in options(row) for row in lines)
+
     if ctx.cloud.limit == settings.LIMITS["release"] and beside(first) and beside(second + dear):
-        words, second, dear = f"the second jobs run on the old release alone and {settings.ASIDE} is left out", alone(second), []
-    elif ctx.cloud.limit == settings.LIMITS["normal"] and beside(second) and beside(dear):
-        words, dear = f"{settings.ASIDE} runs on the old release alone", alone(dear)
-    else:
-        return rows
-    ctx.log(f"{ctx.device}: the default limit does not pay for every job beside a new LiteRT-LM release, so in this week {words}. "
-            "What is missing comes in the weeks after")
-    return first + second + dear
+        return first + alone(second)
+    if ctx.cloud.limit == settings.LIMITS["normal"] and beside(second) and beside(dear):
+        return first + second + alone(dear)
+    return rows
 
 
 def prepare(lines, ctx, bin_dir):
@@ -564,7 +591,7 @@ def prepare(lines, ctx, bin_dir):
                                     f"counts it like LiteRT-LM {tag}, and its archive is not checked."])
         add("litert-lm", label, entry)
         labels.append(label)
-    rows, dropped, left = with_twins(lines, versions, labels, pins, ctx.log, ctx.measured, ctx.own_list, phone)
+    rows, dropped, left = with_twins(lines, versions, labels, pins, ctx.log, ctx.measured, ctx.own_list, phone, ctx.alone_versions)
     ctx.less += not_beside(left, versions, ctx.own_list)
     beside = {(row.split()[1], options(row)["beside"]) for row in rows if "beside" in options(row)}
     versions = {runtime: tag for runtime, tag in versions.items() if any(rt == runtime and build.startswith(tag) for rt, build in beside)}

@@ -118,9 +118,9 @@ def finish(ctx, folder, planned, results, numbers, records, started):
     names = {release.WITHOUT: [r["name"] for r in fell],
              release.NEITHER: [r["name"] for r in cut if release.own_builds(r["rows"])] + [cloud.slug(f"{ctx.device}-{model}") for model in over]}
     if cut:
-        line += f"; {len(cut)} jobs left out, over the limit"
+        line += "; over the limit, not measured: " + ", ".join(r["name"] for r in cut)
     if fell:
-        line += f"; {len(fell)} jobs without their new versions, over the limit"
+        line += "; over the limit, without the new version: " + ", ".join(r["name"] for r in fell)
     if over:
         line += f"; not measured, over the limit by the estimate: {', '.join(over)}"
     line = "; ".join([line, *lost])

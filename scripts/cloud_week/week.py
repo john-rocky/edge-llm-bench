@@ -111,7 +111,9 @@ class Context:
         if week.s["new_releases"] and claim["kind"] != "first" and settings.in_cloud(device):      # a Mac has the program of its checkout
             older[RELEASES] = week.index.get("older")
         older = {what: why for what, why in older.items() if why}
-        self.older = {"older": older} if older else {}      # goes with the list into the plan, which a later start of this run keeps
+        self.older = {"older": older} if older else {}
+        if claim.get("omitted"):
+            self.older["omitted"] = claim["omitted"]      # goes with the list into the plan, which a later start of this run keeps
         # what the run does without: [must a person do something about it?, the sentence]; the plan keeps it
         self.less = [*week.less, *([True, why] for why in older.values())]
         # here: the cells file of this device in this run; --first is one model on the pinned builds, whatever is new
@@ -119,6 +121,11 @@ class Context:
         self.keep = week.lease.keep if week.lease else (lambda: None)
         self.tell = week.waits
         self.device, self.dry_run, self.results, self.date = device, week.dry_run, week.s["results"], claim["started"][:10]
+        self.aside = claim.get("aside", ())
+        # Jobs absent during a default comparison return on the new version alone once the
+        # comparison ends. Otherwise they would start a new comparison under the normal limit.
+        self.alone_versions = {rt: tag for rt, tag in claim.get("newer", {}).items()
+                               if "aside" in claim and rt not in claim["releases"]}
         self.measured = measured_beside(self.results, device)
         again = any(run != week.run and c["epoch"] <= claim["epoch"] and c["started"][:10] == self.date
                     and c["kind"] == claim["kind"] and device in c["devices"] for run, c in week.runs.items())
@@ -143,6 +150,15 @@ class Week:
         limit = min(claim["limit"], now)        # a lower one in the settings holds at once
         self.s = {**s, "lists": claim["lists"], "dollars_per_week": limit, "dollars_per_minute": settings.price_of(s, store.now()),
                   **first_look.alone(claim)}
+        if "models" in claim:
+            self.s["models"] = claim["models"]
+        elif claim["kind"] == "week":
+            # Older claims saved the devices but relied on the checkout for the default counts.
+            old = {"android": 6, "iphone": 5, "tokay-35": 5}
+            self.s["model_defaults"] = old
+            if s.get("default_models"):
+                self.s["models"] = old
+            self.s["legacy_week"] = (claim["devices"] == list(settings.PHONES) and self.s["models"] == old and not s["engines"])
         self.own_price = bool(s["dollars_per_minute"])
         self.log, self.store, self.run, self.claim, self.lease = log, store, run, claim, lease
         self.name = run                     # its files in the bucket, page/<name>.*
@@ -373,9 +389,11 @@ class Week:
         before = max((c["epoch"] for c in self.runs.values() if c["epoch"] < self.claim["epoch"] and c["kind"] != "release"), default=None)
         if self.cloud and before and not self.own_price and not look and any(       # a look has a limit of its own
                 before < at <= self.claim["epoch"] for at in (settings.NEXT_FROM - MONTH, settings.NEXT_FROM)):
+            advice = (f"With both second jobs, set dollars_per_week to {json.dumps(settings.NEXT_LIMITS)}." if "aside" in self.claim else
+                      f"For the same rows, dollars_per_week has to be about {self.cloud.limit * settings.NEXT_PRICE / settings.PRICE:.0f}.")
             lines.append(f"From {day(settings.NEXT_FROM)} 2027 on, this program counts {settings.NEXT_PRICE:g} dollars for a minute on a cloud phone, as Google's "
                          f"price list says, and not {settings.PRICE:g}. The limit of {self.cloud.limit:g} dollars stays and pays for fewer models then. "
-                         f"For the same rows, dollars_per_week has to be about {self.cloud.limit * settings.NEXT_PRICE / settings.PRICE:.0f}.")
+                         f"{advice}")
         none = [f"{d} ({answers[d].get('why') or 'no reason given'})" for d in closed if answers[d]["state"] == "failed"]
         if none and not self.stopped():
             lines.append(f"The run of {began} has no number from {', '.join(none)}.")
@@ -456,6 +474,8 @@ class Week:
             here, later = {release.label_of(what) for what, _ in has}, {name for doc in now.values() for name in doc["list"].get("later", ())}
             for (what, build), number in had.items():
                 if number and not build and (name := release.label_of(what)) not in here:
+                    if name in later and name in self.claim.get("skipped_models", {}).get(device, ()):
+                        continue  # the week deliberately asks for fewer models and says so
                     gone.append((what, f"it is no longer one of the first {settings.models_of(self.s, device)} models of the list" if name in later
                                  else "it is no longer in the list"))
         return tuple(in_words(rows, has) for rows in (gone, new, left))
@@ -482,6 +502,8 @@ class Week:
     # ------------------------------------------------------------ the whole run
     def go(self):
         self.fetch_earlier()
+        if self.claim.get("omitted"):
+            self.log(self.claim["omitted"])
         answers = {}
         for device in self.claim["devices"]:
             answers[device] = read_doc(self.store, f"state/{self.run}/device-{device}.json")
@@ -799,7 +821,7 @@ def choose(store, s, runs, index, first=None):
         claim = {"kind": kind, "started": session.iso(now), "epoch": round(now), "nonce": uuid.uuid4().hex,
                  "devices": given["devices"], "lists": given["lists"], "due": due and round(due),
                  "limit": settings.limit_of(given, bool(releases)), "releases": given.get("releases", releases), "newer": newer,
-                 "only": given.get("only")}
+                 "only": given.get("only"), **release.week_list(given, kind, releases)}
         if given["engines"] and (words := no_room(given, store, run, claim, runs, index)):
             raise SystemExit(words)
         if not write_doc(store, f"state/{run}/claim.json", claim):
@@ -841,7 +863,8 @@ def outside_a_run(s, log, store, devices, kind="week", dry_run=False):
         glob.glob(os.path.join(s["results"], "raw", f"*-cloud-{s['name']}-{device}-*", "SESSION.json")))[-1:]])}
     releases = {name: tag for name, tag in newer.items() if name in beside}
     claim = {"kind": kind, "started": session.iso(time.time()), "epoch": time.time(), "nonce": "", "devices": devices,
-             "lists": s["lists"], "limit": settings.limit_of(s, bool(releases)), "releases": releases}
+             "lists": s["lists"], "limit": settings.limit_of(s, bool(releases)), "releases": releases, "newer": newer,
+             **release.week_list(s, kind, releases)}
     return Week(s, log, store, "0000", claim, None, {}, index, dry_run)
 
 
@@ -952,6 +975,8 @@ def show(s, log, first):
             lost += planned.get("lost") or []
             if settings.in_cloud(device):
                 paid[device] = planned["parts"]
+        if week.claim.get("omitted"):
+            print(week.claim["omitted"])
         jobs = in_order(paid)
         forms, minutes = within_the_limit(week, paid) if week.cloud else ([], 0)
         form_of = {job["name"]: form for job, form in zip(jobs, forms)}

@@ -16,7 +16,10 @@ PHONES = ("m1q-36", "iphone16pro-18-3", "tokay-35")     # of a week whose settin
 # The one place of the money limit. test_week.py names the texts that have to follow a change (docs/cloud-week.md, README.md).
 # What a week costs follows from this limit and from the list of models, so without "new_models": true both are of the same commit.
 LIMITS = {"normal": 36, "release": 55}
-ASIDE = "lfm3-1.7b-own"         # the job (turns=) that these limits do not pay for while a new release is measured beside the old one (release.set_aside)
+# Naming a weekly limit asks for both second jobs. These amounts at NEXT_PRICE include them.
+NEXT_LIMITS = {"normal": 90, "release": 152}
+# Second jobs left out of the default list, by the release measured beside the old one.
+ASIDE = {"normal": ["qwen3.5-0.8b-own", "lfm3-1.7b-own"], "litert-lm": [], "llama.cpp": ["lfm3-1.7b-own"]}
 FILE = "cloud-week.json"        # it may be missing: every setting has its default then
 # Google's list, dollars a minute on a phone: https://cloud.google.com/products/developer-device-platform (read 2026-12-23: "April 2027")
 PRICE, NEXT_PRICE, NEXT_FROM = 0.083, 0.2, calendar.timegm((2027, 4, 1, 0, 0, 0))
@@ -24,13 +27,15 @@ DEFAULTS = {
     "project": "", "bucket": "", "name": "week",
     "devices": [],
     "dollars_per_week": LIMITS, "days_between_runs": 7, "dollars_per_minute": None,
-    "models": {"android": 6, "iphone": 5, "tokay-35": 5}, "new_releases": True, "new_models": False, "engines": [], "lists": {}, "hook": "", "tell": "", "page_url": "",
+    "models": {"android": 6, "iphone": 4, "tokay-35": 4}, "new_releases": True, "new_models": False, "engines": [], "lists": {}, "hook": "", "tell": "", "page_url": "",
     "subject": "litert-lm", "executorch": False, "gpu_memory": False, "first_look": False,
     "dollars_per_release": 5,
     "results": "cloud-week-results", THIS_MAC: {}}
-# A phone that takes fewer models than the other phones of its kind, and the job that would otherwise run there.
+# The weekly lists are longer than the default week. The results and ./bench track give the same reasons.
 NOT_MEASURED = {
-    ("Pixel 9", "qwen3-1.7b"): ("Qwen3 1.7B", "the second job of LFM3 1.7B would no longer fit into the limit"),
+    ("Pixel 9", "qwen3-0.6b"): ("Qwen3 0.6B", "the default week keeps room for Qwen3 1.7B on the Galaxy S26"),
+    ("Pixel 9", "qwen3-1.7b"): ("Qwen3 1.7B", "the default week measures it only on the Galaxy S26"),
+    ("iPhone 16 Pro", "qwen3-1.7b"): ("Qwen3 1.7B", "the default week measures it only on the Galaxy S26"),
 }
 LISTS = {"android": "matrices/ddp-weekly-v1.cells", "iphone": "matrices/ddp-iphone-weekly-v1.cells",
          THIS_MAC: "matrices/mac-weekly-v1.cells"}
@@ -110,6 +115,9 @@ def load(path, dry_run=False, env=os.environ):
     if unknown:
         raise SystemExit(f"{path}: unknown setting {', '.join(unknown)} (known: {', '.join(DEFAULTS)})")
     s = {**DEFAULTS, **given}
+    # A limit or count given explicitly is a request even when its value matches the default.
+    s["default_models"] = "models" not in given
+    s["default_week"] = not ({"devices", "models", "dollars_per_week", "engines"} & given.keys() or s["lists"])
     for key, name in FROM_ENV.items():
         s[key] = env.get(name) or s[key]
         if key == "bucket" and s[key] and "://" not in str(s[key]):
@@ -177,7 +185,7 @@ def models_of(s, device):
     n = s["models"]
     if not isinstance(n, dict):
         return n
-    return next(given[key] for given in (n, DEFAULTS["models"]) for key in (device, kind_of(device)) if key in given)
+    return next(given[key] for given in (n, s.get("model_defaults", DEFAULTS["models"])) for key in (device, kind_of(device)) if key in given)
 
 
 def list_of(s, device, first=False):

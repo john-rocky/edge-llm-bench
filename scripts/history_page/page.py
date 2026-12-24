@@ -76,6 +76,8 @@ def render(data, extra=""):
         for count, row in enumerate(rows, 1):
             row["id"] = slug(device, processor, task, "helper", count)
     body = [top(data)]
+    notes = [data["folder"].sessions.get(key, {}).get("list") for key in data["last"]]
+    body += [f'<p>{esc(note)}</p>' for note in sorted({item["omitted"] for item in notes if isinstance(item, dict) and item.get("omitted")})]
     if data["lines"]:
         body += [stand(data), changed(data)]
         body += [device_section(data, *key) for key in devices_of(data)]

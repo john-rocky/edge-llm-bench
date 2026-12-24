@@ -116,7 +116,7 @@ def selftest():
 class Fake:
     """The three services. folder = where the units, the engine builds and the fake gcloud lie."""
 
-    def __init__(self, folder):
+    def __init__(self, folder, serve=True):
         self.folder, self.lock = Path(folder), threading.RLock()
         self.objects, self.hub, self.uploads, self.fetched = {}, {}, {}, []
         self.sessions, self.paid, self.calls = {}, [], []
@@ -150,6 +150,8 @@ class Fake:
         # The build itself is not here until executorch() puts one.
         pins = Path(__file__).resolve().parents[2] / "android/engine-pins.json"
         self.pins["android_pins"]["executorch"] = json.loads(pins.read_text())["android_pins"]["executorch"]
+        if not serve:       # a dry plan uses the builds alone
+            return
         self.server = ThreadingHTTPServer(("127.0.0.1", 0), type("Handler", (Handler,), {"fake": self}))
         self.url = f"http://127.0.0.1:{self.server.server_port}"
         threading.Thread(target=self.server.serve_forever, daemon=True).start()
@@ -182,7 +184,7 @@ class Fake:
             (self.out / f"{name}.prompt{end}").write_text(bench_json(1024, 0, prompt, 1, gpu))
             (self.out / f"{name}.reply{end}").write_text(bench_json(0, 256, reply, 2, gpu))
         folder, sha = self.bin / f"llama-{build}", {}
-        for name in ("llama-cli", "llama-bench"):
+        for name in ("llama-cli", "llama-bench", "llama-server"):
             path = folder / ("bin" if gpu else "") / name
             path.parent.mkdir(parents=True, exist_ok=True)
             path.write_text(ENGINE % {"build": build})
@@ -193,6 +195,7 @@ class Fake:
         if cpu:
             (library.parent / "libggml-cpu-one.so").write_text(f"{cpu}\n")
         entry = {"llama_cli_sha256": sha["llama-cli"], "llama_bench_sha256": sha["llama-bench"],
+                 "llama_server_sha256": sha["llama-server"],
                  "so_files": {"libllama.so": hashlib.sha256(library.read_bytes()).hexdigest()}}
         if gpu:     # what the release's own start script passes, as the fetch script writes it
             entry["script_settings"] = {"threads": 6, "GGML_HEXAGON_OPPOLL": None}
@@ -505,9 +508,6 @@ def run_week(arguments):
     short_waits.shorten(run_ddp, release, files, cloud, week, waits=(0.05, 0.05, 0.1))
     if os.environ.get("FAKE_OWN_LIST"):         # the list of the test counts as one of this repository
         release.ours = lambda path: True
-    if os.environ.get("FAKE_ASIDE"):            # the settings of the test count as the default ones, with this job as the one that is too dear
-        settings.ASIDE, settings.DEFAULTS["devices"] = os.environ["FAKE_ASIDE"], ["m1q-36"]
-        settings.LIMITS.update(normal=30, release=40)
     real = run_cell.load_pins
     os.environ["BENCH_TEST_PINS"] = os.environ["FAKE_PINS"]
     run_cell.load_pins = lambda serial=None: real("FAKESELF")

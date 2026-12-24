@@ -61,14 +61,18 @@ def plan(ctx):
         return kept
     path = ctx.settings["lists"][ctx.device]
     rows, later, over = rows_of(path, ctx.settings["executorch"]), [], {}       # over = {model: its rows} of those the money does not pay for
+
+    def requested(row):
+        return not release.is_second(row) or ctx.second_jobs and release.options(row)["turns"] not in ctx.aside
+
     if ctx.own_list and not ctx.settings.get("look"):      # a look has its few rows, whatever the setting models says
-        rows, later = release.first_models([row for row in release.taken_first(path, rows) if ctx.second_jobs or not release.is_second(row)],
-                                           settings.models_of(ctx.settings, ctx.device))
+        rows = [row for row in release.taken_first(path, rows) if requested(row)]
+        rows, later = release.first_models(rows, settings.models_of(ctx.settings, ctx.device))
     if not rows:
         raise SystemExit(f"{path}: no Android row")
     bin_dir = os.environ.get("BENCH_ANDROID_BIN_DIR") or run_cell.ANDROID_BIN_DIR
     rows, extra, versions, lost, dropped = release.prepare(rows, ctx, bin_dir)
-    rows = release.set_aside(rows, ctx)
+    rows = release.legacy_rows(rows, ctx)
     listed, unread = listed_files(path, rows)
     if ctx.patient and (waits := [exc for exc in unread.values() if exc.heals]):
         raise StoreError(str(waits[0]))         # the next call may get it
@@ -124,7 +128,7 @@ def plan(ctx):
             part["pinned_only"] = short[part["name"]]
     unpaid = [row for lines in over.values() for row in lines]
     notes = [row for row in rows_of(path, ctx.settings["executorch"], notes=True) if release.label_of(row) in set(map(release.label_of, rows))
-             and (ctx.second_jobs or not release.is_second(row))]
+             and requested(row)]
     dropped = [skip for skip in dropped if release.label_of(skip["row"]) in set(map(release.label_of, rows))]
     if dropped:
         ctx.less.append([False, f"{len(dropped)} row{'s' * (len(dropped) > 1)} with a new release or a build of your own cannot be measured on {ctx.device}: "

@@ -157,15 +157,15 @@ from the end. `week` of a model is one of:
   full: repository, revision, sha256 and size of the file and of its tokenizer, the recipe, and the page that says how it was made.
 - `{"order": 1, "own": {"files": [REF, REF], "note": "with …"}}`: its job, and a second one with each runtime's own published
   file, whatever its bits; LiteRT-LM may have two, one for the CPU and one with `gpu` in its name. The second jobs stand at the
-  end of the list. They run on the first Android phone of a week alone, count as no model, and are the first to be
-  left out when a week would pass its cost limit;
+  end of the list. They add no model and run only on the first Android phone. The ordinary default week leaves both out.
+  [What it costs](cloud-week.md#what-it-costs) says when they run and how to ask for both.
 - `"pair": [REF, REF]` beside `own`: two LiteRT-LM files of the model, the older one first, and the newer one is the file of `own`
   for the GPU. In the second job both start in turns. When the newer file has proved itself, take the pair out.
 
 A model whose `why` is `pipeline` alone needs a `week` to be in. The list says so only where that is all it lacks.
 
 To put your own model in: `./bench track NAME --place 3` ([Adding a model](#adding-a-model)). The models from that place on
-move back by one. A cloud week measures the first six of the list on Android phones (five on the Pixel 9) and the first five on an iPhone unless its settings say otherwise, so a model without a
+move back by one. An ordinary cloud week takes the first six on the Galaxy S26 and four each on the Pixel 9 and iPhone 16 Pro. A new LiteRT-LM release takes three on the Pixel 9. A model without a
 place is followed on the phones and the Mac, and waits in the cloud list. The command names the model that a new place moves
 out.
 

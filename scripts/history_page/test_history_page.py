@@ -325,15 +325,14 @@ class HistoryPage(unittest.TestCase):
         from cloud_week import settings
 
         models = track.model_list.load()
-        jobs = track.jobs_of(models, "android")
         phones = json.loads((track.ROOT / "android/ddp/devices.json").read_text())
         guide = (track.ROOT / "docs/cloud-week.md").read_text()
         for device in settings.DEFAULTS["devices"]:
-            if settings.kind_of(device) != "android":
-                continue
-            phone = phones[device]["display"]
+            iphone = settings.kind_of(device) == "iphone"
+            jobs = track.jobs_of(models, "ios" if iphone else "android")
+            phone = "iPhone 16 Pro" if iphone else phones[device]["display"]
             count = settings.models_of(settings.DEFAULTS, device)
-            for job in jobs[count:settings.DEFAULTS["models"]["android"]]:
+            for job in jobs[count:5 if iphone else settings.DEFAULTS["models"]["android"]]:
                 label = job["label"]
                 self.assertIn((phone, label), settings.NOT_MEASURED)
                 name, why = settings.NOT_MEASURED[phone, label]
@@ -344,8 +343,10 @@ class HistoryPage(unittest.TestCase):
                 self.fresh()
                 self.results.session("2026-12-23", [("litert-lm-cpu", "v0.21.0", 40, 400)], run="0001",
                                      phone={**PHONE, "modelIdentifier": phone, "ddp": {"deviceId": device}},
-                                     device=device, device_name=phone, device_identifier=f"{phone} (DDP {device})", list={"later": [label]})
-                self.assertIn(f"{name} was not measured this week because {why}.", self.page())
+                                     device=device, device_name=phone, device_identifier=f"{phone} (DDP {device})", list={"later": [label], "omitted": "Raise dollars_per_week."})
+                page = self.page()
+                self.assertIn(f"{name} was not measured this week because {why}.", page)
+                self.assertEqual(page.count("Raise dollars_per_week."), 1)
 
     def test_a_row_that_is_not_measured_again_keeps_its_numbers(self):
         """Its reason stands under the reply speed; no number, order or count moves."""

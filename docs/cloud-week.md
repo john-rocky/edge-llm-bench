@@ -35,7 +35,7 @@ export BENCH_CLOUD_PROJECT=<Cloud project> BENCH_CLOUD_BUCKET=<bucket>
 
 This measures one model, Qwen3.5 0.8B, on one Galaxy S26: about 10 phone minutes and 0.81 dollars, 2.24 dollars at most. The clone takes about 65 MB of disk space; the raw records of our own measurements, about 1 GB, stay out. The dry run downloads the engine programs, 0.8 GB unpacked. The first run sends them and 1.6 GB of model files through your computer into the bucket. On a slow line that takes longer than the measurement. Later runs find them there.
 
-For an iPhone, add `--device iphone16pro-18-3`: Qwen3 1.7B in LiteRT-LM, llama.cpp and MLX (Swift package) on an iPhone 16 Pro, about 14 phone minutes and 1.18 dollars, 2.41 dollars at most, with 3.0 GB of model files.
+For an iPhone, add `--device iphone16pro-18-3`: Qwen3 1.7B in LiteRT-LM, llama.cpp and MLX (Swift package) on an iPhone 16 Pro, about 14 phone minutes and 1.18 dollars, 2.41 dollars at most, with 3.1 GB of model files.
 
 To see a whole run without an account or `gcloud`, `./bench cloud-week --first --stand-in` runs the real program with the real list against a stand-in for Google's services on your own computer, in about a minute: the page, the short text and the last line say that these are made-up numbers from the stand-in.
 
@@ -65,7 +65,7 @@ Do fifteen things once. You have 1, 2, 4, 6 and 8 from the first result, and 12 
 
 To start the first run at once, open your repository on github.com, go to the Actions tab, choose "LLM speed on cloud phones" and press "Run workflow". Else wait for the schedule.
 
-The workflow starts every day. Once a week it measures, on all other days it ends within minutes and costs nothing. The first week also copies 27 GB of model files into the bucket; Google bills the storage separately.
+The workflow starts every day. Once a week it measures, on all other days it ends within minutes and costs nothing. The first copy of the model files into the bucket takes about 20 GB for an ordinary week, 26 GB with a new LiteRT-LM release or 21 GB with a new llama.cpp release. Google bills the storage separately.
 
 A run that was cut off goes on at the next start, and its jobs are not paid again. A run that gave no number at all is started anew, at most twice, and those phone minutes are paid again.
 
@@ -89,39 +89,46 @@ That computer has to stay signed in. A company can let a sign-in with `gcloud au
 
 ## What it costs
 
-On the three phones your first week costs what every week costs, about 33 dollars by the estimate. If a release is out that is newer than the one this version starts from, the week measures both, for about 53 dollars and 55 at most. `./bench cloud-week --dry-run` says which of the two it is, before anything is paid. The next week may begin six and a half days after the last one began. A start before that measures nothing and costs nothing, unless the last run is not finished or gave no number at all.
+An ordinary week on three phones costs about 33 dollars. When a new release runs beside the old one, allow about 51 dollars for LiteRT-LM or 49 for llama.cpp, with a limit of 55. Run `./bench cloud-week --dry-run` to see which week you have before you pay. The next week may begin six and a half days after the last one began. A start before that measures nothing and costs nothing, unless the last run is not finished or gave no number at all.
 
 | | Phone minutes | Dollars |
 |---|---|---|
-| A week on a Galaxy S26, an iPhone 16 Pro and a Pixel 9 | 395 | 32.77 |
-| The iPhone alone | 103 | 8.54 |
-| The three phones, with a new LiteRT-LM release beside the old one | 634 | 52.61 |
-| The iPhone alone, with it | 144 | 11.94 |
-| The three phones, with ExecuTorch too (`"executorch": true`) | 402 | 33.40 |
+| A week on a Galaxy S26, an iPhone 16 Pro and a Pixel 9 | 391 | 32.45 |
+| The iPhone alone | 84 | 6.95 |
+| The three phones, with a new LiteRT-LM release beside the old one | 603 | 50.07 |
+| The iPhone alone, with it | 119 | 9.86 |
+| The three phones, with a new llama.cpp release beside the old one | 588 | 48.84 |
+| The three phones, with ExecuTorch too (`"executorch": true`) | 396 | 32.85 |
 
-These are the estimates of `./bench cloud-week --dry-run`, at 0.083 dollars a minute, with the limits of the default. The limit of a week with a new LiteRT-LM release does not pay for every job in both releases, so the default week does not ask for all of them: the second job of Qwen3.5 0.8B runs with the old release alone, and that of LFM3 1.7B is left out. Each of the two gets the new release in the weeks after. With `"release": 58` one week measures everything, for 55.23 dollars by the estimate. If llama.cpp has a new release in such a week too, the limit still leaves something out, and the run ends with exit code 3.
+These are dry runs with the default limits at 0.083 dollars per minute. The tests use the published model sizes and stand-ins for the engine programs. With the downloaded programs the time to copy them can add a little to the estimate.
 
-The price of a minute is Google's during the public preview. [From April 2027 Google names 0.20](https://cloud.google.com/products/developer-device-platform), and from 1 April on the command counts with that. The limit stays and pays for fewer models: for the same rows, `dollars_per_week` has to be about 87 then, and about 133 in a week with a new release. The text of `tell` says so once in March and once in April.
+The ordinary week takes six models on the Galaxy S26, four on the iPhone 16 Pro and four on the Pixel 9. It leaves out Qwen3 1.7B on the iPhone 16 Pro and Pixel 9 because the default week measures it only on the Galaxy S26. It also leaves out Qwen3 0.6B on the Pixel 9 because the default week keeps room for Qwen3 1.7B on the Galaxy S26. The dry run, the log and the results page name these choices. Only a cut to the requested list gives exit code 3.
 
-The weekly list does not measure Qwen3 1.7B on the Pixel 9: with it, the second job of LFM3 1.7B would no longer fit into the limit. To measure it there too, set `"models": {"android": 6}` and `"dollars_per_week": {"normal": 37, "release": 61}`. By the estimate a week then costs 34.27 dollars, and 57.92 with a new release.
+Qwen3.5 0.8B and LFM3 1.7B each have an optional second job on the first Android phone. An ordinary default week asks for neither. A new LiteRT-LM release runs beside the old one on the first three Pixel models, leaving out LFM3 1.7B there, and in both second jobs on the Galaxy S26. With a new llama.cpp the Pixel keeps four models and only Qwen3.5 0.8B gets its second job. If both releases change together, the default takes four models on the Galaxy S26 and three on each other phone, without second jobs.
 
-Two of the models, Qwen3.5 0.8B and LFM3 1.7B, have a second job. It runs on the first Android phone alone, with a smaller published file for each runtime, between 4 and 8 bits. The files differ in their bits, so these numbers say how fast each runtime is with its own file, not which runtime is faster. For LFM3 1.7B it also compares two LiteRT-LM files on the GPU, an older and a newer one, in turns.
+A second job uses a smaller published file for each runtime, between 4 and 8 bits. The files differ in their bits, so these numbers say how fast each runtime is with its own file, not which runtime is faster. For LFM3 1.7B it also compares two LiteRT-LM files on the GPU, an older and a newer one, in turns.
+
+Choosing devices, model counts, weekly limits, lists or a build of your own asks for the second jobs too, where the model is in the list. Even writing the default weekly limits explicitly does this. The limit can then cut the list. For the default model counts with both second jobs, set `"dollars_per_week": {"normal": 38, "release": 64}`. The estimates are 34.91 dollars and 59.63 with a new LiteRT-LM release.
+
+To include Qwen3 1.7B on the Pixel 9, set `"models": {"android": 6}` and `"dollars_per_week": {"normal": 40, "release": 68}`. The estimates are 37.39 dollars and 64.09 with a new LiteRT-LM release. At 39 dollars the last second job still falls out. To include it on the iPhone too, use `"models": {"android": 6, "iphone": 5}` and `"dollars_per_week": {"normal": 42, "release": 70}`. That buys all 19 jobs at an estimated 38.99 dollars, or 66.18 with a new LiteRT-LM release. Check the dry run for two releases together.
+
+The price of a minute is Google's during the public preview. [From April 2027 Google names 0.20](https://cloud.google.com/products/developer-device-platform), and from 1 April on the command counts with that. The limits stay and pay for fewer jobs. At that price, for the default model counts with both second jobs, set `"dollars_per_week": {"normal": 90, "release": 152}`. The text of `tell` warns of the price change once in March and once in April.
 
 In a week with a new version, each row that both versions run on an Android phone's CPU starts once more than usual, in both versions: a phone sometimes lowers its CPU clock between two starts, and such a pair does not count.
 
-The lab holds the CPU clock of the Galaxy S26 below its maximum, and a run on the CPU can lower it further for a minute or two. So each run on its CPU first waits until the clock is back, for two minutes at most. On cool phones this takes no time. On warm ones it can add up to 61 minutes and 5.03 dollars to a week, more in a week with a new release: `--dry-run` says how much. The limit counts these minutes too, so in a week on warm phones the last jobs of the list can fall out: `--dry-run` names them, and the run itself then ends with exit code 3.
+The lab holds the CPU clock of the Galaxy S26 below its maximum, and a run on the CPU can lower it further for a minute or two. So each run on its CPU first waits until the clock is back, for two minutes at most. On cool phones this takes no time. On warm ones it can add up to 50 minutes and 4.17 dollars to a week, more in a week with a new release: `--dry-run` says how much. The limit counts these minutes too, so in a week on warm phones the last jobs of the list can fall out: `--dry-run` names them, and the run itself then ends with exit code 3.
 
-`dollars_per_week` is the limit: 36 dollars, and 55 in a week with a new release. A new release is measured beside the old one for two weeks, because a fall that the first week cannot decide is decided in the second. Each of these weeks costs about 20 dollars more on the three phones. Then the new release runs alone, and a week costs about what it did before. On a computer without the results of these weeks, `--dry-run` shows a week with both. A job is sent only if the most it can cost still fits. If the money is short, the second jobs are left out first, then new versions, then models, each from the end of the list. [A build of your own](#settings) is never left out while its model is measured. `--dry-run` names what is left out. This order follows the estimates: when the phones are slower than estimated, the last model can be left out although a new version was measured before it. The limit binds this program only; nothing in Google Cloud stops the bill.
+`dollars_per_week` is the limit: 36 dollars, and 55 in a week with a new release. A new release is measured beside the old one for two weeks, because a fall that the first week cannot decide is decided in the second. Each of these weeks costs about 18 dollars more for LiteRT-LM or 17 more for llama.cpp on the three phones. Then the new release runs alone, including on models left out during those weeks, and a week costs about what it did before. On a computer without the results of these weeks, `--dry-run` shows a week with both. A job is sent only if the most it can cost still fits. If the money is short, the second jobs are left out first, then new versions, then models, each from the end of the list. [A build of your own](#settings) is never left out while its model is measured. `--dry-run` names what is left out. This order follows the estimates: when the phones are slower than estimated, the last model can be left out although a new version was measured before it. The limit binds this program only; nothing in Google Cloud stops the bill.
 
 On an iPhone the old and the new version start one after the other, once for each row. They change places from week to week, because a phone can be slower in the second of two starts. So no change is called on an iPhone before both orders are measured, which takes two weeks.
 
 To stop a run, start `./bench cloud-week --stop` on any computer with your sign-in and the two values: it cancels the jobs that are on a phone. A job that you cancel on GitHub leaves the phones running, and its run goes on with the next start, 16 minutes later at the earliest. To end the weekly run for good, take weekly-phones.yml out of your repository, run `sign_in.sh --undo` and delete the secrets `TELL_TO` and `HF_TOKEN`. The bucket stays, and Google bills its storage until you delete it.
 
-In a private repository GitHub counts the minutes of the job against your plan. The job waits while the phones measure: about 90 minutes for the default week, by the estimate, and at most 350 a start. [GitHub Free](https://docs.github.com/en/billing/concepts/product-billing/github-actions) includes 12 dollars a month. At 0.006 dollars a minute these are 2,000 minutes, and a month of weekly runs with the daily starts between them needs about 500.
+In a private repository GitHub counts the minutes of the job against your plan. Up to eight jobs run at once. The limit reserves the most each can cost, so later jobs may have to wait. By the estimate GitHub waits about 135 minutes for an ordinary week or 205 with a new release, plus setup and transfers. The workflow stops after 350 minutes per start. [GitHub Free](https://docs.github.com/en/billing/concepts/product-billing/github-actions) includes 12 dollars a month. At 0.006 dollars a minute these are 2,000 minutes, and a month of weekly runs with the daily starts between them needs about 650 minutes for ordinary weeks.
 
 ## ExecuTorch beside them
 
-`"executorch": true` in the settings adds ExecuTorch for Qwen3 0.6B and 1.7B on the Android phones, on the CPU only. It adds about 11 minutes and 0.94 dollars to a week, and once 1.6 GB of model files. `./bench cloud-week --dry-run` prints a week with it and without it.
+`"executorch": true` in the settings adds ExecuTorch for Qwen3 0.6B and 1.7B on the CPU only, on the Galaxy S26 with the default model counts. It adds about 5 minutes and 0.40 dollars to an ordinary week, and once 1.6 GB of model files. `./bench cloud-week --dry-run` prints a week with it and without it.
 
 ExecuTorch then runs in turns with the two others. The bench publishes the ExecuTorch files of these two models, made from the original weights at the same 4 bits: [how](executorch-arm-v1.md#on-cloud-phones). ExecuTorch's speeds come from the first pass of a new process, those of the two others from a pass after a warm-up, so the page names no faster one between them.
 
@@ -151,7 +158,7 @@ A file `cloud-week.json` changes the defaults. It lies where you start the comma
 | `dollars_per_minute` | `0.083`, from April 2027 `0.2` | Google's price for a phone; write your own if you pay another one |
 | `days_between_runs` | `7` | the next run may begin this many days after the last one began, less 12 hours. A start before that measures nothing and costs nothing, unless the last run gave no number at all |
 | `name` | `"week"` | small letters and digits; also the folder in the bucket. A second settings file needs its own; one for your Mac alone needs its own `results` instead |
-| `models` | `{"android": 6, "iphone": 5, "tokay-35": 5}` | how many models of our list, from its top: one number for all phones, or one for a kind of phone or for one phone's id. What you do not name keeps its default, but a number for `android` holds for the Pixel 9 (`tokay-35`) too |
+| `models` | `{"android": 6, "iphone": 4, "tokay-35": 4}` | how many models of our list, from its top: one number for all phones, or one for a kind of phone or for one phone's id. What you do not name keeps its default, but a number for `android` holds for the Pixel 9 (`tokay-35`) too |
 | `lists` | | your own lists of measurements, `{"android": "my.cells", "iphone": "other.cells"}`, in the form of ours for [Android](../matrices/ddp-weekly-v1.cells) and for the [iPhone](../matrices/ddp-iphone-weekly-v1.cells) |
 | `gpu_memory` | `false` | `true`: the records of the GPU rows on Android phones also hold the GPU memory of the engine's process ([how it is read](../methodology/android.md)). What the reads cost a run's speed has not been measured yet, so it is off |
 | `executorch` | `false` | `true` also runs ExecuTorch for two models: [ExecuTorch beside them](#executorch-beside-them) |
@@ -172,7 +179,7 @@ T=cloud-week-results/summary/device-runs.csv
 
 For each row of the newest run it prints both numbers and how many percent they lie apart; `theirs` is the first label. It gives no verdict, because two builds are two programs, and it ends with exit code 3.
 
-With the default list, one build of your own adds about 19 dollars to a week. Set `"dollars_per_week": {"normal": 55, "release": 76}` for it, or the limit leaves some models out. With the limit of 36 dollars, a week on the three phones above costs 33.79 dollars by the dry run, which is an estimate and not a bill: your build then runs with four models on the Galaxy S26 and with three, Gemma 4 E2B, Gemma 4 E4B and Qwen3.5 0.8B, on the Pixel 9. In such a week your build comes first: the limit leaves out a new release before it, and then whole models from the end of the list. On a model that stays, your build and the release it is compared with are both measured. Under a limit that leaves your build no job at all, nothing starts and nothing is billed: the last line names the smallest limit that is enough, and the exit code is 2.
+With the default model counts and both second jobs, one build of your own adds about 18 dollars to an ordinary week (53.39 instead of 34.91). With a new LiteRT-LM release the estimate is 75.43 dollars. Set `"dollars_per_week": {"normal": 57, "release": 80}` to cover the maximum cost of each job as it goes out. With the limit of 36 dollars the dry run estimates 32.86 dollars. Your build then runs with three models on each Android phone, Gemma 4 E2B, Gemma 4 E4B and Qwen3.5 0.8B, including the second job of Qwen3.5 0.8B on the Galaxy S26. In such a week your build comes first: the limit leaves out a new release before it, and then whole models from the end of the list. On a model that stays, your build and the release it is compared with are both measured. Under a limit that leaves your build no job at all, nothing starts and nothing is billed: the last line names the smallest limit that is enough, and the exit code is 2.
 
 A nightly build can be measured too, but the command does not find it by itself: after each build, copy the archive into your bucket and write its address and sha256 into `engines`, always with the label `nightly`. The records name it `own-nightly-` and the first 8 digits of the sha256. The page compares it with the release beside it. A number that is lower than in the run before is told too, with what the release read beside both, and the text says when `nightly` is another archive than before.
 
@@ -228,7 +235,7 @@ On GitHub the log hides the name of your bucket. Open `https://storage.cloud.goo
 
 - Not every part of this has run on real phones yet:
   - Has run: one model at a time on a cloud Galaxy S26.
-  - Has run: the five models of the week on a cloud iPhone 16 Pro, in 92 minutes, with a number for 29 of 32 rows.
+  - Has run: five models from an earlier weekly list on a cloud iPhone 16 Pro, in 92 minutes, with a number for 29 of 32 rows.
   - Has run once: the job on GitHub, in a repository of its own, started with the **Run workflow** button and signed in [without a key](cloud-week-sign-in.md). It measured Qwen3.5 0.8B on a cloud Galaxy S26: 9 phone minutes, a number for all 4 rows; `--dry-run` prints what a run will cost you. A second start after it said "nothing due" and cost nothing.
   - Has not run yet: that job started by its schedule, or with an iPhone.
   - Has run only against a stand-in for Google's services: the week on all three phones, the Pixel 9, a new release beside the old one, a build of your own and a model file that is not public.
