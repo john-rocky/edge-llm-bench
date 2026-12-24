@@ -89,6 +89,7 @@ weekly-job-selftest	5	python scripts/test_week_news.py	the cloud week in the mor
 weekly-job-selftest	2	python scripts/test_standing.py	the programs and the end dates in the morning check (made-up lists and a made-up launchctl)
 weekly-job-selftest	6	python scripts/regression_watch_selftest.py	regression response (the dashboard's red rule on a synthetic tree, retakes, bisect requests, the job's retake sitting; fake adb, no device, no network)
 weekly-job-selftest	1	python scripts/regression_diff_selftest.py	two sets of accuracy scores side by side (made-up scores; no device, no network)
+weekly-job-selftest	2	python scripts/test_device_system.py	which system a device ran when it was measured (made-up records; no device, no network)
 weekly-job-selftest	1	python scripts/test_launch_replies.py	how long a phone's list is taken to be when its log is older than its launches' second reply (no phone)
 weekly-job-selftest	2	python scripts/test_changed.py	the rule for a change between two versions, and the tool that counts its false alarms (synthetic rows; no device, no network)
 weekly-job-selftest	10	python scripts/switches_selftest.py	switches (a fresh clone with a made-up origin, output repo and cloud sends nothing out; stand-ins, no device, no network)

@@ -515,6 +515,8 @@ def shell(cmd):
         print({"ro.product.model": "FakePhone",
                "ro.build.version.release": "16",
                "ro.build.version.security_patch": "2026-08-05",
+               "ro.build.id": "FAKE1.260805.001",
+               "ro.build.version.incremental": "4711",
                "ro.soc.model": "FakeSoC",
                "ro.product.device": "fake"}.get(cmd.split()[1], ""))
         return 0
@@ -891,7 +893,7 @@ NPU_REGISTERED = [
 CPU_LLAMA_KEYS = {
     "legacy": "schemaVersion id runtime engineVersion engineArtifact model.id model.quantization "
               "model.file model.sha256 model.bytes task timestamp device.modelIdentifier device.systemName "
-              "device.systemVersion device.securityPatch device.soc device.product device.batteryLevel "
+              "device.systemVersion device.securityPatch device.systemBuild device.soc device.product device.batteryLevel "
               "device.batteryState conditions.sampler conditions.cpuAffinity conditions.cpuSetupForm conditions.engineCommand conditions.cpusAllowedList "
               "conditions.cpuMaxFreqMHz conditions.contextTokens conditions.chatMode conditions.thinking "
               "conditions.thermalRawStatus conditions.thermalRawStatusFinal "
@@ -903,7 +905,7 @@ CPU_LLAMA_KEYS = {
               "provenance.harness provenance.rssBasis provenance.modelShaSource".split(),
     "round": "schemaVersion id runtime engineVersion engineArtifact model.id model.quantization "
              "model.file model.sha256 model.bytes task timestamp device.modelIdentifier device.systemName "
-             "device.systemVersion device.securityPatch device.soc device.product device.batteryLevel "
+             "device.systemVersion device.securityPatch device.systemBuild device.soc device.product device.batteryLevel "
              "device.batteryState conditions.sampler conditions.cpuAffinity conditions.cpuSetupForm conditions.engineCommand conditions.cpusAllowedList "
              "conditions.cpuMaxFreqMHz conditions.contextTokens conditions.chatMode conditions.thinking "
              "conditions.thermalRawStatus conditions.thermalRawStatusFinal "
@@ -1231,6 +1233,8 @@ def main():
     print("--- campaign A (clean capture, firstEver detection)")
     rc, out_text_a = run_campaign_out(env, cells_a)
     ok(rc == 0, f"campaign A exits 0 (got {rc})")
+    builds = {r["device"].get("systemBuild") for _, r in records(os.path.join(raw_root, "selftest-a", "app-path-android"), "")}
+    ok(builds == {"FAKE1.260805.001/4711"}, f"every record names the build of the phone's system ({builds})")
     ok("gate plan: re-run 0 of 1 payload cells (" in out_text_a and "gate ahead: " not in out_text_a,
        "the gate plan line names no re-run for a clean payload, and no gate ahead line comes before it "
        "(the dashboard job's release estimate reads both)")

@@ -29,6 +29,7 @@ from bench_common import (GET_ALL_RECORDS, KNOWN_WRONG, KNOWN_WRONG_HEAD, logica
                           current_label, left_out_records)
 import cpu_library  # noqa: E402
 import beside_failures  # noqa: E402
+import device_system  # noqa: E402
 import lab_pairs  # noqa: E402
 import run_flags  # noqa: E402
 import stored_reply  # noqa: E402
@@ -925,6 +926,9 @@ def device_row(f, d, screens, campaign=None, raw_dirs=None):
                    if isinstance(dev.get("ddp"), dict) else
                    DEVICE_ALIASES.get(dev.get("modelIdentifier"), dev.get("modelIdentifier"))),
         "os_version": dev.get("systemVersion"),
+        # what an update of the system changes where its version stays, appended last (2026-12-24)
+        "security_patch": dev.get("securityPatch"),
+        "os_build": device_system.build_of(dev, f),
         # peak memory (2026-10-06), appended so every earlier column keeps
         # its position: the phys_footprint high-water of the Apple sampler
         # (the field is named "during decode"; its window is the whole
@@ -1207,6 +1211,8 @@ def main(argv=None):
             "(`stamp_engine_pins.sh` -> bundled engine-pins.json -> BenchmarkResult),\n"
             "surfaced here as `engine_version`/`engine_artifact`; new writers must emit\n"
             "`schema/result.v1.json`.\n\n"
+            "`security_patch` (Android) and `os_build` (the last two columns, 2026-12-24) say with `os_version` which system the\n"
+            "device ran, empty where nobody wrote it down (`scripts/device_system.py`).\n\n"
             "Peak memory (the two columns after `os_version` in `device-runs.csv`, 2026-10-06):\n"
             "`mem_footprint_peak_mb` = `memoryPeakDuringDecodeMB`, the phys_footprint\n"
             "high-water of the Apple sampler (every 100 ms over the whole generation, load\n"

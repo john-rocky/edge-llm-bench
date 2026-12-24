@@ -400,6 +400,9 @@ jobs:
       - name: two sets of accuracy scores side by side (made-up scores; no device, no network)
         if: ${{ !cancelled() }}
         run: python scripts/regression_diff_selftest.py
+      - name: which system a device ran when it was measured (made-up records; no device, no network)
+        if: ${{ !cancelled() }}
+        run: python scripts/test_device_system.py
       - name: how long a phone's list is taken to be when its log is older than its launches' second reply (no phone)
         if: ${{ !cancelled() }}
         run: python scripts/test_launch_replies.py

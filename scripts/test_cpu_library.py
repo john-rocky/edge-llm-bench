@@ -117,7 +117,8 @@ class Record(unittest.TestCase):
         one = {**record("v0.19.0"), "metrics": {"decodeTokensPerSecond": 9.0}, "model": {"id": "org/m"}, "task": "short-chat"}
         made = build_summary.device_row("/none/r.json", one, {}, campaign="c")
         self.assertEqual(made["cpu_library"], "xnnpack")
-        self.assertEqual(list(made) + ["source_record"], build_summary.DEVICE_FIELDS)
+        last = ["security_patch", "os_build"]
+        self.assertEqual([name for name in made if name not in last] + ["source_record", *last], build_summary.DEVICE_FIELDS)
         with unittest.mock.patch.object(build_summary, "corrected_engine", lambda *where: ("v0.21.0", None)):      # a stamp known to be wrong
             self.assertEqual(build_summary.device_row("/none/r.json", one, {}, campaign="c")["cpu_library"], "not recorded")
 

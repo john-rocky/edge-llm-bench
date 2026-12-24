@@ -31,6 +31,8 @@
         "modelIdentifier": { "type": "string" },
         "systemVersion": { "type": "string" },
         "appBuild": { "type": "string", "description": "iPhone: the number of the app that measured (CFBundleVersion: the day and a count, 20261224.1); absent for an app built without one" },
+        "securityPatch": { "type": "string", "description": "Android: ro.build.version.security_patch" },
+        "systemBuild": { "type": "string", "description": "Android, since 2026-12-24: ro.build.id and ro.build.version.incremental with a slash between them, as in the build's fingerprint. An update can keep the version and the security patch. An iPhone's build stands in session_provenance.txt of its campaign" },
         "batteryState": { "type": "string" },
         "batteryLevel": { "type": "number" }
       }
