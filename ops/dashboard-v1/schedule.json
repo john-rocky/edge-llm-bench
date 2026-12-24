@@ -558,6 +558,8 @@
       ],
       "release_by": "08:00",
       "first_night_minutes": 120,
+      "first_night_for": ["litert-lm"],
+      "first_day_minutes": 120,
       "first_when_due": true,
       "storage_gb_full": 35,
       "free_floor_gib": 60,
@@ -790,6 +792,9 @@
       "hold_also_check": [
         "~/code/litertlm-convert/community_accel_work/s2_npu_sweep/.device_hold.{serial}"
       ],
+      "first_night_minutes": 120,
+      "first_night_for": ["litert-lm"],
+      "first_day_minutes": 120,
       "release_by": "08:00",
       "first_when_due": false,
       "storage_gb_full": 35,
@@ -886,6 +891,7 @@
         "~/code/litertlm-convert/community_accel_work/s2_npu_sweep/.device_hold.{serial}"
       ],
       "release_by": "08:00",
+      "first_night_for": ["litert-lm"],
       "first_when_due": true,
       "storage_gb_full": 48,
       "free_floor_gib": 30,

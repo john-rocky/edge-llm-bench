@@ -1902,18 +1902,22 @@ and are skipped where neither has the tools.
 A phone's own night has one limit for everything in it, its `release_by`. Up to there the
 minutes go, in this order, to
 
-1. a pending retake (§3);
-2. the week's lists, the rows put off or due again first; the lines of a newer version
+1. on the first nights of a new version its most wanted pairs (§20), of at most
+   `first_night_minutes`;
+2. a pending retake (§3);
+3. the week's lists, the rows put off or due again first; the lines of a newer version
    beside the pinned ones are part of these lists;
-3. one sitting of repeats (§20), of at most `repeat_minutes`: the pairs the week has no
+4. one sitting of repeats (§20), of at most `repeat_minutes`: the pairs the week has no
    place for, then what moved. The two share these minutes;
-4. the page's open cells (§21): what is left, in at most four sittings. They have no
+5. the page's open cells (§21): what is left, in at most four sittings. They have no
    minutes of their own.
 
 Each begins when the one before it is over, so a short night takes from the end of this
 list: first the open cells, then the repeats, and never a list of the week for one of
-them. The evening before counts in the same order: what the runs before it take is not
-free for the next one, and no file is sent for a run that has no time.
+them. Only a first night comes before the week, and the list that has no time beside it
+is made on another night. The evening before counts in the same order: what the runs
+before it take is not free for the next one, and no file is sent for a run that has no
+time.
 
 ## 14. What this host does during a phone's sitting (2026-12-23)
 
@@ -2755,6 +2759,44 @@ committed: off) it does not:
   each time how many of how many: `v9.1.0: first night, 5 of 22 pairs measured; the other
   17 on the next nights or with their lists`, or `no sitting:` and why.
 
+**The day a version's lines come.** With `first_day_minutes` in
+`ops/autopilot/switch.local.json` (0 as committed: off) the same pairs, in the same order,
+do not wait for the night. On the day a release's lines came onto `main`
+(`release_road.landed_on`) a firing by day (§19) measures them in the hours that the
+phone's entry of `phone_day_hours` keeps for this:
+
+```json
+{"pixel8a": [{"days": ["mon", "tue", "wed", "thu", "fri", "sat", "sun"],
+              "at": ["08:05", "10:05", "12:05", "14:05", "16:05"],
+              "until": "19:45", "wait_minutes": 0, "only": "release"}]}
+```
+
+- One block of whole pairs, at most `first_day_minutes` long (the Galaxy S26 and the Pixel
+  8a have 120 in the schedule, 180 are meant for the Pixel 11 Pro), sending the files
+  included, and over by `until`. Two blocks a phone and day, a killed one counted.
+- A pair that has no room on the phone leaves its place to the next one, so a small
+  block runs where a large one has none. Counted is what the job counts for every run:
+  the files still to be sent, and for each LiteRT-LM build on the CPU a cache as large as
+  the model file. The caches of the GPU are not in it. The block takes nothing off the
+  phone but what an earlier repeat brought.
+- The week's lists go first: where the hours of the week (§19) are open too, a look is
+  theirs, and the block has a later one.
+- So does everybody else. A block does not give the phone back in the middle, so it asks
+  before it begins: the phone is free and nobody waits for it, no measurement of this
+  computer runs while files are to be sent, and nobody has booked the phone. The bookings
+  are this computer's own: `phone_bookings` in `ops/local-paths.json` names a program that
+  is called with the phone and the day (`pixel8a 2099-01-06`) and answers with these two
+  words in its first line and then one line a booking (`09:15 12:15`). The block is over
+  ten minutes before the next one. No program, an exit code other than 0 or any other
+  answer: nothing begins.
+- After a pair that was measured whole by day the version has no first night on this
+  phone: the other pairs come with the second block of the day or with their lists.
+  Without such a pair the night does what it does without this switch, and a block that
+  measured none takes none of the version's two first nights.
+- Its campaign ends with `-repeat-day`. Its post goes out at the phone's next look by day,
+  or with the night. One ledger line a firing that found something due, `repeat-<phone>`,
+  beginning with `first day:`; on any other day not a word.
+
 **Then the pairs that the week has no place for, or that are open.** They stand in
 `logs/releases/WANTED.tsv` and, from other writers, in `WANTED-<name>.tsv` beside it
 (`release_road.wanted`: that file first, then the others by name; a line with `#` says
@@ -2811,9 +2853,9 @@ made again. `python3 scripts/repeat_moved.py plan` shows what is due and changes
 `logs/dashboard-job/repeats.json` holds only the nights without room, the tries and
 what came to the phone with a repeat; what is due is read from the records every time.
 
-**Off again:** take `repeat_minutes` out of `ops/autopilot/switch.local.json`. Do that
-before a checkout goes back to a commit without this section: there the key is unknown,
-and an unknown key turns every switch off.
+**Off again:** take `repeat_minutes` or `first_night_minutes` out of
+`ops/autopilot/switch.local.json`. Do that before a checkout goes back to a commit
+without this section: there the key is unknown, and an unknown key turns every switch off.
 
 `scripts/repeat_moved_selftest.py` pins it on simulated nights and weeks.
 

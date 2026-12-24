@@ -345,7 +345,7 @@ job, the page job and `./bench autopilot`.
 
 ```json
 {"push_bench": false, "push_page": false, "publish": false, "held_rows": false, "ddp_weekly": false, "ddp_max_sessions": 0,
- "beside_auto": false, "export_versions": false, "repeat_minutes": 0}
+ "beside_auto": false, "export_versions": false, "repeat_minutes": 0, "first_night_minutes": 0}
 ```
 
 So a fresh clone measures, checks and commits, and its results stay in that clone.

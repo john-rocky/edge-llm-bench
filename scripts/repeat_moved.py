@@ -564,6 +564,42 @@ def own_night(dj, schedule, key, dev, at, dues, can=None):
     return [d for d in dues if release_of(d.release) in map(release_of, turn.due) or (d.wanted and turn.moved is None)]
 
 
+_FIRSTS = {}    # first_nights()'s answers of this process
+
+
+def first_nights(dj, dev, day, releases):
+    """{release: {day on which a night began: True}} of the first nights before `day` in which a pair of one of `releases`, those that the
+    phone's lists have, had a run. The week's order asks it (dashboard_job.release_first): such a night is one of the release's own, whichever
+    lists ran in it too. {} with the switch off; a fault leaves the order as it is without them."""
+    if not minutes_on(dj, dev, FIRST_KEY) or dev["platform"] != "android":
+        return {}
+    what = (dj.LOG_DIR, dev["identifier"], day, frozenset(releases), os.stat(path).st_mtime_ns if os.path.exists(path := os.path.join(dj.ROOT, "results", "summary", "device-runs.csv")) else 0)
+    if what not in _FIRSTS:
+        out = collections.defaultdict(dict)
+        try:
+            for row, of in sessions_of(dj, dev, dj.load_rows(), dj.load_admission()).items():
+                for name, mine in of.items():
+                    if is_campaign(name) and VERSION_NIGHT.search(name)[1] == "-first":
+                        night = dj.begun_on(min(count_moves.timestamp(r) for r in mine))
+                        for r in mine:
+                            if night < day and is_beside_capture("android", *row, r["source"]):
+                                out.update({rel: {**out[rel], night: True} for rel in releases if is_release(r["engine_version"], rel)})
+        except Exception as e:  # noqa: BLE001 — a first night never costs the week its order
+            dj.log(f"WARN {FIRST_WORDS}: the week's order is asked without the first nights: {type(e).__name__}: {dj.one_line(e)}")
+        _FIRSTS[what] = dict(out)
+    return _FIRSTS[what]
+
+
+def own_night(dj, schedule, key, dev, at, dues, can=None):
+    """Those of `dues` whose release has the night that begins at `at` for its own (dashboard_job.release_turn): it may belong to a list that
+    waited, or the lists of every week need it. A pair that no list of the week has is no part of that order: it goes in every night that
+    is not such a list's. `can`: plan_left's."""
+    if not dues:
+        return dues
+    turn = dj.release_turn(schedule, key, dev, at.astimezone(), can)
+    return [d for d in dues if release_of(d.release) in map(release_of, turn.due) or (d.wanted and turn.moved is None)]
+
+
 def left_to_list(dj, schedule, key, dev, at, dues):
     """`dues` without the rows of a first night whose list the week of `at` still lacks: that run is their second night."""
     if not any(d.first for d in dues):
