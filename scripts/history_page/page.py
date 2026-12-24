@@ -658,6 +658,7 @@ def changed(data):
         if "else" in words:     # after what it leaves out
             out, others = out + others, []
         out.append(f"<p><b>{esc(sentence(words))}</b> {esc(basis)}</p>")
+    out += [f"<p>{esc(text)}</p>" for text in digest.new_ways(data)]
     if found["unlike"]:
         said = "".join(f"<li>Not comparable {esc(what)}: {esc(why)}. {plural(len(items), 'number')}: "
                        f"{esc(listing(dict.fromkeys(row_label(c['row']) for c in items)))}.</li>" for what, why, items in digest.unlike_groups(data, found["unlike"]))

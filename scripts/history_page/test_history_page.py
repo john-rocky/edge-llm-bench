@@ -2081,6 +2081,141 @@ class HistoryPage(unittest.TestCase):
         self.assertEqual((heads[0], rows), ("▼ LiteRT-LM speed down: 1", ["called"]))
         self.assertIn("v1.4.0 → v1.5.0", board)
 
+    def new_way_nights(self, *nights, subject=()):
+        """[(text, changes, page) of each night]. nights: (day, tag of the list, rows as Results.session takes them; the option `way` is the ending of the stamp).
+        A row with the option `own` ran on our own Galaxy S26, the others on the rented one of every session: a night that has both is one run with two
+        sessions."""
+        self.results, self.subject, out = Results(tempfile.mkdtemp(dir=os.path.dirname(self.results.path))), subject, []
+        ours = dict(phone={"modelIdentifier": "SM-S942Q", "ddp": None}, device="s26", device_identifier="SM-S942Q")
+        for n, (day, tag, *rows) in enumerate(nights):
+            for own, machine in ((True, ours), (False, {})):
+                some = [(*row[:4], {k: v for k, v in row[4].items() if k != "own"}) for row in rows if bool(row[4].get("own")) == own]
+                if some:
+                    self.results.session(f"2026-12-{day}", some, run=f"{n:04}", runs=4, tag=f"{tag}-own" if own else tag, **machine)
+            text, changes = self.digest()
+            out.append((text, changes, self.page()))
+        return out
+
+    NEW, NOT_COMPARED = {"way": "+two-pass"}, " These numbers are not compared with the ones before."
+    SECOND = "; of two answers in one start the second one counts." + NOT_COMPARED
+
+    def test_the_first_run_of_a_new_way_of_measuring_is_named_and_calls_nothing(self):
+        """Another answer counts from the 23rd on, and it reads 7 % less: not slower with the same version. The stamp of the records says it, and the text of
+        that run and the page, once."""
+        said = "Measured in a new way from this run on: llama.cpp on the CPU of the Galaxy S26 with 1,024 tokens in, 256 tokens out" + self.SECOND
+
+        def seen(way, *days):
+            nights = self.new_way_nights(*((day, "week", ("llama.cpp", "b13368", *((18.6, 93.0) if day > 22 else (20.0, 100.0)), {"own": True, "way": way if day > 22 else ""})) for day in days))
+            return [(text.count(said), text.count("in a new way"), page.count(said), len(changes["cells"]), len(changes["open"])) for text, changes, page in nights]
+        self.assertEqual(seen("+two-pass", 20, 21, 22, 23, 24), [(0, 0, 0, 0, 0)] * 3 + [(1, 1, 1, 0, 0), (0, 0, 0, 0, 0)])
+        self.assertEqual(seen("+two-pass", 23, 24), [(0, 0, 0, 0, 0)] * 2)                  # nothing before it: no new way
+        self.assertEqual(seen("", 20, 21, 22, 23, 24)[3:], [(0, 0, 0, 0, 2), (0, 0, 0, 2, 0)])     # without the ending it reads as a slower version
+        self.assertEqual(seen("+another", 20, 21, 22, 23)[3:], [(0, 0, 0, 0, 0)])           # an ending without plain words
+        release = [(day, "week", ("llama.cpp", version, 20.0, 100.0, {"own": True, "way": way})) for day, version, way in ((21, "b13368", ""), (22, "b13368", ""), (23, "b13642", "+two-pass"))]
+        text = self.new_way_nights(*release, subject=("--subject", "llama.cpp"))[-1][0]       # a new version in the same night
+        self.assertRegex(text, r"b13642 \(before: b13368\)")
+        self.assertEqual((text.count(said), text.count("Not comparable with b13368")), (1, 1), text)
+
+    def test_that_nothing_is_compared_is_said_once(self):
+        """Two runtimes come to the new way in one night: two sentences, and one behind them for both."""
+        rows = lambda **more: [("litert-lm-gpu", "v1.4.0", 100.0, 1000.0, dict(own=True, **more)), ("llama.cpp", "b13368", 20.0, 100.0, dict(own=True, **more))]      # noqa: E731
+        text, _, page = self.new_way_nights((20, "week", *rows()), (22, "week", *rows(**self.NEW)))[-1]
+        for shown in (text, page):
+            self.assertEqual((shown.count("Measured in a new way from this run on: "), shown.count(self.NOT_COMPARED.strip())), (2, 1))
+            self.assertGreater(shown.index(self.NOT_COMPARED.strip()), shown.rindex("Measured in a new way"))
+
+    def test_a_new_way_names_its_task_since_the_others_are_compared(self):
+        """The short question gets two answers from the 22nd on; the speed test of the same runtime and phone does not, and falls 20 % that night."""
+        chat = lambda **more: ("litert-lm-gpu", "v1.4.0", 100.0, 1000.0, {"task": "short-chat", **more})      # noqa: E731
+        nights = self.new_way_nights(*((day, "week", ("litert-lm-gpu", "v1.4.0", 100.0, 1000.0, {}), chat()) for day in (19, 20, 21)),
+                                     (22, "week", ("litert-lm-gpu", "v1.4.0", 80.0, 1000.0, {}), chat(**self.NEW)), subject=("--subject", "litert-lm"))
+        text, changes, page = nights[-1]
+        self.assertIn("20 % lower in one session", text)
+        self.assertEqual([(c["metric"], c["task"]) for c in changes["open"]], [("decode_tps", HEAD)])
+        for shown in (text, page):
+            self.assertIn("Measured in a new way from this run on: LiteRT-LM on the GPU of the Galaxy S26 (cloud) with a short question" + self.SECOND, shown)
+        self.assertNotIn("in a new way", nights[-2][0])
+
+    def test_a_fall_stays_named_on_the_night_of_a_new_way_and_after_it(self):
+        """20 % lower with a new release, seen on one night or on two before the way changes: the next night says both, and no later one says that nothing changed.
+        Also where the ending of the new way has no plain words here."""
+        run = lambda version, decode, **more: ("litert-lm-gpu", version, decode, 1000.0, more)      # noqa: E731
+        before = [(day, "week", run("v1.4.0", 100.0 + day % 3 / 2)) for day in range(10, 16)]
+        for way, words in (("+two-pass", 1), ("+another", 0)):
+            for old in ((16,), (16, 17)):
+                new = old[-1] + 1, old[-1] + 2
+                nights = self.new_way_nights(*before, *((day, "week", run("v1.5.0", 80.0)) for day in old), *((day, "week", run("v1.5.0", 80.4, way=way)) for day in new),
+                                             subject=("--subject", "litert-lm"))[-2:]
+                for (text, changes, _), named in zip(nights, (words, 0)):
+                    self.assertIn(f"Worse until the way of measuring changed on {new[0]} Dec, and the new numbers cannot show yet whether it still is: LiteRT-LM decode with Qwen 3 0.6B on the "
+                                  "Galaxy S26 (cloud), GPU: 100 with v1.4.0 (15 Dec), 80.0 tokens per second with v1.5.0", text)
+                    self.assertEqual((text.count("in a new way"), "nothing changed" in text, len(changes["still"])), (named, False, 1), text)
+
+    def test_a_fall_that_was_not_decided_stays_in_sight_when_the_way_of_measuring_changes(self):
+        """Too few runs to call it, and the new way adds none to them. Both versions in the new way end it, and where they are undecided as well, their
+        numbers are the ones shown."""
+        run = lambda version, decode, **more: ("litert-lm-gpu", version, decode, 1000.0, more)      # noqa: E731
+        first = [(19, "week", run("v1.4.0", 100.0)), (20, "week", run("v1.4.0", 100.0)), (21, "week", run("v1.5.0", 80.0))]
+        said = "Not decided when the way of measuring changed on 22 Dec: LiteRT-LM decode with Qwen 3 0.6B on the Galaxy S26 (cloud), GPU: 100 with v1.4.0 (20 Dec), 80.0 tokens per second with v1.5.0"
+        for way in ("+two-pass", "+another"):
+            nights = self.new_way_nights(*first, (22, "week", run("v1.5.0", 80.0, way=way)), (23, "week", run("v1.5.0", 80.0, way=way)), subject=("--subject", "litert-lm"))
+            for text, changes, page in nights[-2:]:
+                self.assertIn(said, text)
+                self.assertEqual(("nothing changed" in text, [(c["metric"], c["measured_in_another_way_since"]) for c in changes["open"]]), (False, [("decode_tps", "2026-12-22")]), text)
+                self.assertIn("<summary>Not decided: 1.", page)
+            self.assertNotIn("when the way of measuring changed", nights[2][0])
+        for old, new, left in ((100.0, 99.0, []), (100.0, 85.0, [85.0])):
+            text, changes, _ = self.new_way_nights(*first, (22, "week", run("v1.4.0", old, **self.NEW)), (23, "week", run("v1.5.0", new, **self.NEW)), subject=("--subject", "litert-lm"))[-1]
+            self.assertEqual([c["now"]["value"] for c in changes["open"] if c["metric"] == "decode_tps"], left, text)
+            self.assertNotIn("when the way of measuring changed", text)
+
+    def test_a_new_way_names_each_phone_as_its_own_rows_do(self):
+        """Our own Galaxy S26 and a rented one are two machines with one model name: only the rented one says so, and what began on the one has not begun on
+        the other."""
+        ours, rented = {"own": True}, {}
+        run = lambda phone, **more: ("llama.cpp", "b13368", 20.0, 100.0, dict(phone, **more))      # noqa: E731
+        said = lambda phones: f"Measured in a new way from this run on: llama.cpp on the CPU of the {phones} with 1,024 tokens in, 256 tokens out; of two"      # noqa: E731
+        for name, first, second, other in (("Galaxy S26", ours, "Galaxy S26 (cloud)", rented), ("Galaxy S26 (cloud)", rented, "Galaxy S26", ours)):
+            _, one, two = self.new_way_nights((20, "week", run(ours), run(rented)), (22, "week", run(first, **self.NEW), run(other)),
+                                              (23, "week", run(first, **self.NEW), run(other, **self.NEW)))
+            self.assertEqual((one[0].count(said(name)), one[0].count("in a new way"), one[2].count(said(name))), (1, 1, 1), one[0])
+            self.assertEqual((two[0].count(said(second)), two[0].count("in a new way"), two[0].count("the way that began")), (1, 1, 0), two[0])
+        both = self.new_way_nights((20, "week", run(ours), run(rented)), (22, "week", run(ours, **self.NEW), run(rented, **self.NEW)))[-1][0]
+        self.assertIn(said("Galaxy S26 and Galaxy S26 (cloud)"), both)
+
+    def test_a_second_list_comes_to_a_new_way_a_night_later(self):
+        """Its first night is named with the day on which the way began, and with the models."""
+        one = lambda **more: ("llama.cpp", "b13368", 20.0, 100.0, dict(own=True, **more))      # noqa: E731
+        two = lambda **more: ("llama.cpp", "b13368", 9.0, 50.0, dict(own=True, model="Qwen3-1.7B", **more))      # noqa: E731
+        texts = [text for text, _, _ in self.new_way_nights((19, "a", one()), (20, "b", two()), (22, "a", one(**self.NEW)), (23, "b", two(**self.NEW)),
+                                                            (24, "a", one(**self.NEW)), (25, "b", two(**self.NEW)))]
+        where = "llama.cpp on the CPU of the Galaxy S26 with 1,024 tokens in, 256 tokens out"
+        self.assertIn(f"Measured in a new way from this run on: {where}{self.SECOND}", texts[2])
+        self.assertIn(f"Now also measured in the way that began on 22 December 2026: {where} (Qwen 3 1.7B){self.SECOND}", texts[3])
+        self.assertNotIn("from this run on", texts[3])
+        for text in (*texts[:2], *texts[4:]):
+            self.assertNotRegex(text, "new way|the way that began")
+
+    def test_what_a_reply_was_like_is_no_way_of_measuring(self):
+        """A reply that repeats itself stands in brackets behind the ending: the night that began is named, and not the next one. Two changes of one night are
+        one sentence."""
+        run = lambda **more: ("llama.cpp", "b13368", 20.0, 100.0, dict(own=True, **more))      # noqa: E731
+        nights = self.new_way_nights((20, "week", run()), (21, "week", run()), (22, "week", run(protocolFlags=["reply-repeats-itself"], **self.NEW)), (23, "week", run(**self.NEW)))
+        self.assertEqual([text.count("in a new way") for text, _, _ in nights], [0, 0, 1, 0])
+        both = self.new_way_nights((20, "week", run()), (22, "week", run(way="+two-pass+five-pass")))[-1][0]
+        self.assertIn("; of five answers in one start the middle one of the second, third and fourth counts, and of two answers in one start the second one counts." + self.NOT_COMPARED, both)
+        self.assertEqual(both.count("in a new way"), 1)
+        for harness, want in (("cli-v3", set()), ("cli-v3+two-pass", {"two-pass"}), ("cli-v3+two-pass+chat-ctx-2048 (the reply repeats itself)", {"two-pass", "chat-ctx-2048"}),
+                              ("cli-v3 (a+two-pass)", set()), ("cli-v3+cli-v3+five-pass", {"five-pass"}), ("cli-v3+llama-bench-d1024", set())):
+            self.assertEqual(news.ways_of({"harness": harness}), want, harness)
+
+    def test_every_ending_of_the_method_has_plain_words(self):
+        with open(os.path.join(HERE, "..", "..", "methodology", "fairness-rules.md"), encoding="utf-8") as fh:
+            table = [line.split("|")[-2] for line in fh if line.startswith("| ") and "`+" in line.split("|")[-2]]
+        endings = {ending for cell in table for ending in re.findall(r"`\+([\w-]+)`", cell) if "on request" not in cell}
+        self.assertGreater(len(endings), 3)
+        self.assertEqual(endings - set(news.NEW_WAYS), set())
+
     def test_first_answers_are_counted_and_not_drawn(self):
         text = {"task": "long-context-1024-gen256", "cold": True}
         for week in range(5):

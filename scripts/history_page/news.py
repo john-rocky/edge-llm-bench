@@ -722,7 +722,7 @@ def changes(tables, last, subject=None):
     the subject alone (without one, for every runtime): at 0 nobody can say that nothing changed.
     """
     out = {"new": [], "still": [], "back": [], "open": [], "moved": [], "first_only": [], "files": [], "few": [], "unlike": [], "gaps": [], "compared": 0, "again": 0, "checked": 0,
-           "versions": new_versions(tables, last)}
+           "versions": new_versions(tables, last), "ways": new_ways(tables, last)}
     seen = set()
     for rows in tables.values():
         for row in rows:
@@ -789,6 +789,48 @@ def changes(tables, last, subject=None):
     for key in ("new", "still", "back", "open", "moved", "first_only", "files", "few"):
         out[key].sort(key=lambda c: (not c["worse"], c["runtime"] != subject, JUDGED.index(c["metric"]), -abs(c["pct"])))
     out["gaps"].sort(key=lambda g: (not g["grew"], g["metric"], -abs(g["now_pct"] - g["before_pct"])))
+    return out
+
+
+# The endings of a record's stamp in plain words (methodology/fairness-rules.md). A line is cut where one comes
+# in (regression_watch.harness_of): the numbers before it are held against none after it
+NEW_WAYS = {"two-pass": "of two answers in one start the second one counts",
+            "five-pass": "of five answers in one start the middle one of the second, third and fourth counts",
+            "litert-one-engine": "one engine makes all runs of the speed test, not a new engine for each",
+            "litert-file-sampler": "the model file says how the next word is chosen",
+            "chat-ctx-2048": "the context has 2,048 tokens",
+            "llama-swa-window": "the cache of a model with a sliding window is as long as that window"}
+
+
+def ways_of(point):
+    """The endings of NEW_WAYS in a point's stamp. What stands in brackets behind it speaks of the replies, not of the way."""
+    return {ending for ending in re.findall(r"\+([\w-]+)", re.sub(r" \([^()]*\)", "", point["harness"])) if ending in NEW_WAYS}
+
+
+def new_ways(tables, last):
+    """[dict(row, runtime, how, since)]: the lines that the last run measured in a new way for the first time, and which had numbers before:
+    such a change is named, or a number that moved with the way of measuring would look like one that the runtime moved. since: the day on which another model of that
+    device, runtime, processor and task began with it in an earlier run, else None."""
+    lines, seen, began = [], set(), {}
+    for rows in tables.values():
+        for row in rows:
+            for runtime, line in row["cells"].items():
+                if id(line) in seen:
+                    continue
+                seen.add(id(line))
+                lines.append((row, runtime, line))
+                for p in line["every"]:
+                    for way in ways_of(p) if p["sitting"] not in last else ():
+                        key = row["device"], runtime, row["processor"], row["task"], way
+                        began[key] = min(began.get(key, p["captured"]), p["captured"])
+    out = []
+    for row, runtime, line in lines:
+        earlier = [p for p in line["every"] if p["sitting"] not in last]
+        if earlier:
+            said = collections.defaultdict(list)
+            for way in sorted(ways_of(line["current"]) - {way for p in earlier for way in ways_of(p)}):
+                said[began.get((row["device"], runtime, row["processor"], row["task"], way))].append(NEW_WAYS[way])
+            out += [dict(row=row, runtime=runtime, how=", and ".join(how), since=since) for since, how in said.items()]
     return out
 
 
