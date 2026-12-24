@@ -268,6 +268,7 @@ The line holds no name, speed or price. In the public table of the runs, two run
   - Has run: one model at a time on a cloud Galaxy S26.
   - Has run: five models from an earlier weekly list on a cloud iPhone 16 Pro, in 92 minutes, with a number for 29 of 32 rows.
   - Has run once: the job on GitHub, in a repository of its own, started with the **Run workflow** button and signed in [without a key](cloud-week-sign-in.md). It measured Qwen3.5 0.8B on a cloud Galaxy S26: 9 phone minutes, a number for all 4 rows; `--dry-run` prints what a run will cost you. A second start after it said "nothing due" and cost nothing.
-  - Has not run yet: that job started by its schedule, or with an iPhone.
-  - Has run only against a stand-in for Google's services: the week on all three phones, the Pixel 9, a new release beside the old one, a build of your own and a model file that is not public.
+  - Has run once: the whole week on all three phones, started with that button: 86 minutes, a number for 78 of its 87 rows. The other nine were the iPhone's, lost where a job came back to an engine it had already used; that is repaired, and all nine have a number since.
+  - Has not run yet: that job started by its schedule.
+  - Has run only against a stand-in for Google's services: a new release beside the old one, a build of your own and a model file that is not public.
   - The records of the runs on real phones are not in this repository.

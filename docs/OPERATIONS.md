@@ -313,10 +313,12 @@ limits), phone under the app's `Documents/CoreAIModels/<folder>/` (recipe:
 `docs/dashboard-cells-v1.md`, "Core AI arm (v2)"). The job does not stage: a missing folder is a `SKIPPED`
 line on the Mac and a failed cell on the phone, never a refused sitting.
 
-The job never commits or pushes: review the new campaign dir(s) and the
-regenerated `results/summary/` the next morning and commit them with a
-message that states what ran and what reproduced (public text carries no
-cross-runtime ordering). Rebuild the summary from the committed tree only:
+The measuring itself commits nothing. With the switches of
+[the autopilot](dashboard-autopilot-v1.md) on, the step after it checks the
+records, commits them and pushes them. Without them, review the new campaign
+dir(s) and the regenerated `results/summary/` the next morning and commit them
+with a message that states what ran and what reproduced (public text carries
+no cross-runtime ordering). Rebuild the summary from the committed tree only:
 a campaign pushed without its summary rebuild turns the data-pipeline CI red
 (2026-09-13, six runs in a row), and a rebuild inside a checkout that holds
 another session's uncommitted campaign dirs bakes their rows into the CSV
