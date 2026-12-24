@@ -4395,7 +4395,8 @@ def gate_deadline_cases(tmp, dj):
            "last week": left([(monday - datetime.timedelta(hours=5), c1)], {c1: {"deferred": [rowA]}}),
            "hand": left([(t1, c1), (t2, "results/raw/2026-01-05-dashboard-v1-sz-byhand-android")],
                         {c1: {"deferred": [rowA]}})}
-    ok(got["deferred"] == {"set": [h2], "extras": [xf], "rerun": [rowA]}
+    home = {n: got[n].pop("rerun_home", {}).get(rowA, ("",))[0] for n in ("deferred", "again")}     # the list the row was left open in
+    ok(got["deferred"] == {"set": [h2], "extras": [xf], "rerun": [rowA]} and home == {"deferred": h1, "again": h1}
        and got["carried"] == {"set": [h2], "extras": [xf]} and got["again"] == got["deferred"]
        and "rerun" not in got["last week"] and got["hand"] == {"set": None, "extras": []}
        and dj.left_tags(sz, got["deferred"]) == ["rerun", "h2", "x"],
@@ -4770,7 +4771,7 @@ def ios_gate_cases(tmp, dj):
        "iPhone starts with t and advances to b1 after t is admitted")
     after_b = part_left(through_b, gate)
     after_ba = part_left(through_a, gate)
-    ok(after_b[0] == "a" and after_b[2] == {"set": None, "extras": [], "rerun": [row_b]}
+    ok(after_b[0] == "a" and after_b[2] == {"set": None, "extras": [], "rerun": [row_b], "rerun_home": {row_b: (pb, f"{t1.astimezone():%F}")}}
        and after_b[3] == [(pa, 0.0)] and after_ba[0] is None and "the rerun run alone" in after_ba[1]
        and after_ba[3] == [],
        f"the next sitting: the rerun run, then part a; after all three parts the rerun run alone ({after_b[0]}, "
@@ -9551,7 +9552,6 @@ def turns_case(tmp, dj):
     got = {}
     for key, dev in schedule["devices"].items():
         if dev.get("platform") == "android":
-            info, args = {}, argparse.Namespace(beside_out={}, beside_used={})
             named = {dj.beside_guard.build_of(c) for c in dj.on_phone(dj.load_cells(path), dev)} - {None}
             env = {dj.beside_guard.ENV: json.dumps({b: {"cause": "crashed"} for b in named})}
             got[key] = [dj.turns_env(key, dev, path, e, {}).get("GATE_RETRY") for e in ({}, env)]
@@ -9560,7 +9560,7 @@ def turns_case(tmp, dj):
     with mock.patch.object(dj.side_by_side, "in_turns", side_effect=ImportError("no names")), contextlib.redirect_stdout(io.StringIO()) as said:
         s26 = schedule["devices"]["s26"]
         rough = [dj.turns_env("s26", s26, f, {**e, "A": "1"}, {"A": "1"}) for f, e in (
-            (os.path.join(tmp, "turns-0.cells"), {}), (os.path.join(tmp, "turns-1.cells"), {}), (s26["split"][0]["cells"], {}), (path, {}), (path, env))]
+            (os.path.join(tmp, "turns-0.cells"), {}), (os.path.join(tmp, "turns-1.cells"), {}), (dj.tagged_lists(s26)["tracked1"]["cells"], {}), (path, {}), (path, env))]
     ok([r.get("GATE_RETRY") for r in rough] == [None, "0", "0", "0", None] and "its models have no names (ImportError: no names)" in said.getvalue(),
        f"a list whose models have no names is told by its engines and the newer release's lines ({rough}; {said.getvalue().splitlines()[:1]})")
 

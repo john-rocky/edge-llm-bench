@@ -1642,6 +1642,21 @@ def second_try_cut(key, sessions, monday, cut):
     return out
 
 
+def measured_again(week, key, monday, known):
+    """The rows of a phone that wait for another measurement and are measured together with the engine they are compared with
+    (job.rerun_sets; the second run for a drop in speed: retakes.json "together"), in words, or "". `known`: known_now(), the week's own
+    leaves out what sessions left open."""
+    home, watch = {}, job.regression_watch
+    rows = job.week_rerun(week.sessions[key], known["session_cells"], monday.astimezone(), known["session_gate"], dev=week.today[key], home=home)
+    said = [words for _, _, _, _, words, _ in job.rerun_sets(key, week.today[key], {"rerun": rows, "rerun_home": home}) if words]
+    try:
+        said += [e["together"] for e in watch.load_state(job.LOG_DIR, watch.RETAKES)
+                 if e.get("device") == key and e.get("status") == "pending" and e.get("together")]
+    except watch.Config:        # said by its own finding
+        pass
+    return f"again, all engines in one run: {', '.join(dict.fromkeys(said))}" if said else ""
+
+
 def limit_cuts(week, key):
     """[(tag, how often, words)] of the lists of the phone's week whose time limit has ended them twice or more since their last
     whole run (hold_eta.history "stopped_alone": runs with the lines of a newer release do not count, those lines go first)."""
@@ -3290,6 +3305,7 @@ def build(schedule, now, probes, before=None, earlier=None):
             bits += [f"{d} {', '.join(n)}" for d, n in nights.items()]
             short = [p["tags"][f] for f in p["missing"] if f not in p["lost"]]
             bits += [f"no room this week: {', '.join(short)}"] if short else []
+            bits += list(filter(None, [each(f"the rows that {k} measures again", measured_again, week, k, monday, known, other="")]))
             verdicts.append((k, "stopped" if k in person else "behind" if p["lost"] else "to come" if p["left"] else "done",
                              "; ".join(bits) or f"{len(p['tags'])} runs"))
         elif dev.get("platform") == "ddp":

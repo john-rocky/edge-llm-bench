@@ -571,7 +571,13 @@ queued metrics with their percentage, value, spread, verdict, previous campaign 
 as one sitting of their own: `logs/dashboard-job/retake-<date>-<device>.cells` = the platform's rows
 of `matrices/anchors.cells` byte for byte (the payload re-judges its own anchor rows), then each
 retake's row byte for byte (a row of the same cell as an anchor row takes that anchor row's place,
-since `validate_cells.py` refuses a cell twice in one file; an identical row is written once); then
+since `validate_cells.py` refuses a cell twice in one file; an identical row is written once). On a phone the
+row takes along the rows of the other engines that stand beside it in the list it was queued from
+(`scripts/side_by_side.py`; the entry's `together` names them), in turns and without block re-runs: alone, it would get a number of
+another night than the one it is compared with. Only the row itself is the retake: what came along is judged for no drop, and a missing
+record of it costs the retake nothing. It runs alone in the same night when the other one cannot run, and in the second night when
+there was no room for both in the first (docs/dashboard-recurring-job-v1.md section 11). A row that
+takes an anchor row's place runs alone, and so does a Mac's, whose sitting has a fixed time. Then
 `attempt()` as for any sitting (preflight, hold, the anchor phase and admission, the payload,
 `SESSION.json` with a `retake` field naming the retakes, the ledger line, the post) with the suffix
 `retake-<slug>` (campaigns `<date>-dashboard-v1-<device>-retake-<slug>[-anchor]-<platform>`; the slug

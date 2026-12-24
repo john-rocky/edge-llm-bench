@@ -1201,7 +1201,36 @@ The deferred rows run first at the device's next sitting, right after the
 anchor phase: the rerun run, campaign `<base>-rerun`, over
 `logs/dashboard-job/rerun-<date>-<key>.cells` (generated, not a committed
 matrix: the set's session anchor row, so the session is judged on its own
-anchor, then each deferred row byte for byte, once). Its free-space floor is
+anchor, then each deferred row byte for byte, once). On a phone a row takes
+along what it is compared with: the rows of the other engines that stand beside
+it in its home list, for the same model, task and processor
+(`scripts/side_by_side.py`, which prints the sets of a list). They run in turns
+as at home, without block re-runs, so the numbers that are put in order come
+from one night. A row with no other engine beside it at home runs alone. A
+number without its partner is better than none, so a due row also runs alone,
+with its block re-run,
+- in the same night when the other one cannot run: its model file or its engine
+  is not there, or its copy cannot get onto the phone in the no-send window;
+- in the second night when the first had no room before `release_by` for all of
+  the set. In the first night the set waits, and the rest of the list runs.
+
+Where both are due, one runs the same way without the other, which stays due. A
+list that is too long for the night keeps as many due rows as fit, then what
+came along. In the evening the copies of the due rows of all lists go to the
+phone first; a copy for a row that only comes along goes last, and not at all
+when it leaves another list too little room, when its send fails or when it
+would not be over in time.
+
+On a phone's CPU the tables give no order to two numbers of two runs (`another
+set of runs`), on its GPU only where the lead is larger than two runs of one row
+were ever apart there (`devices/sittings-differ.json`). Nobody waits for a newer
+release (`beside=`), and it takes nobody along. The generated list says all of
+it in comment lines (`# measured together again: …`, what only came along, what
+may wait, and why a row went out), `SESSION.json` lists what only came along
+(`along`; `carries` is what was due), and the morning sheet names the sets that
+are due. What came along and got no number is not due for it: it has its old
+one. With no launch on record the start test counts 26 minutes for the run of
+one such row with its anchor row, and 40 for two. The run's free-space floor is
 the largest of the halves and extra files that hold its rows, and on a phone
 with halves, when short of space, it rotates out the halves' copies (its own
 models kept) as a half does. Its own gate

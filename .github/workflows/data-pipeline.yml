@@ -415,6 +415,9 @@ jobs:
       - name: switches (a fresh clone with a made-up origin, output repo and cloud sends nothing out; stand-ins, no device, no network)
         if: ${{ !cancelled() }}
         run: python scripts/switches_selftest.py
+      - name: a row that is measured again takes along the engine it is compared with, and when it runs alone (made-up phones; the real lists)
+        if: ${{ !cancelled() }}
+        run: python scripts/test_side_by_side.py
       - name: a reply that fell to a small share of what the file does on that phone (launches from the records)
         if: ${{ !cancelled() }}
         run: python scripts/test_cell_gate_fell.py

@@ -3670,6 +3670,34 @@ def cut_list_cases(nr):
     ok(not got, f"ended twice running with the lines of a newer release in it: nobody is called, it runs without them ({got})")
 
 
+def together_cases(nr):
+    """What is measured again together with the engine it is compared with stands in the phone's line, by name."""
+    pair = ["android litert-lm litert-community/Qwen3-0.6B short-chat backend=cpu file=Qwen3-0.6B_dynamic_wi4b32_afp32.litertlm",
+            "android llama.cpp unsloth/Qwen3-0.6B-GGUF short-chat file=Qwen3-0.6B-Q4_K_M.gguf"]
+    alone = "android litert-lm m/r1 short-chat backend=cpu file=r1.litertlm"
+    name = "Qwen 3 0.6B short-chat on the CPU (LiteRT-LM and llama.cpp)"
+
+    def line(rows, retakes=(), then=None):
+        w = Week(nr)
+        w.write("matrices/dashboard-text-v1-android-r1.cells", "".join(f"{r}\n" for r in (*pair, alone)))
+        w.session("p1", "r1", at(1, "02:10"), at(1, "05:00"), not_run=[nr.job.not_run.entry(r, r, "no-number", "no number") for r in rows])
+        if then:
+            w.session("p1", "rerun-once", at(2, "02:10"), at(2, "03:00"), cells="logs/dashboard-job/rerun-2026-03-04-p1-once.cells", carries=then)
+        if retakes:
+            w.write("logs/dashboard-job/retakes.json", json.dumps({"retakes": [dict({"id": f"r{i}", "device": "p1", "status": "pending"}, **e) for i, e in enumerate(retakes)]}))
+        return next(words for k, _, words in w.facts(at(2))["verdicts"] if k == "p1")
+    said = f"again, all engines in one run: {name}"
+    got = line([pair[0]])
+    ok(said in got, f"one engine's row has no number: the line says that both run again ({got})")
+    ok(line(pair).count(name) == 1, "both rows have none: once")
+    got = line([alone])
+    ok("all engines in one run" not in got, f"a row that no other engine stands beside: nothing of it ({got})")
+    ok("all engines in one run" not in line([pair[0]], then=[pair[0]]), "after the run that took it: gone")
+    drop = "Gemma 4 E2B long-context-1024-gen256 on the CPU (llama.cpp and LiteRT-LM)"
+    got = line([pair[1]], [{"together": drop}, {"together": name}, {"together": "gone", "status": "done"}, {"together": "elsewhere", "device": "p2"}, {}])
+    ok(f"{said}, {drop}" in got and "gone" not in got and "elsewhere" not in got and got.count(name) == 1, f"with the second runs for a drop in speed, each once ({got})")
+
+
 def cut_night_cases(nr):
     """A night that was cut in the middle of a part. The log lines have the form of the job's own."""
     def night(lines, r2, words="ok", verdict="OK", check=("PASS", "HOLD"), post=True, end="03:58", free=100, state="device", files=5):
@@ -4210,7 +4238,7 @@ def main():
         import night_report as nr
         assert nr.ROOT == tmp == nr.job.ROOT, (nr.ROOT, nr.job.ROOT)
         nr.load_sessions = (lambda real: lambda *a, **k: {n: Record(d) for n, d in real(*a, **k).items()})(nr.load_sessions)
-        cases = (week_cases, machine_cases, forecast_now_cases, for_now_case, beside_cases, held_repeat_cases, firing_cases, gone_list_cases, cause_cases, main_cases, page_off_cases, public_files_cases, asked_programs_cases, switch_cases, for_ever_cases, own_turn_cases, too_long_cases, shared_firing_cases, held_row_cases, later_post_cases, versions_block_cases, upstream_cases, follow_cases, newer_cases, one_event_cases, standing_cases, no_room_cases, unread_cases, silent_cases, closing_cases, own_lists_cases, one_cause_cases, left_out_cases, new_lists_cases, missing_setup_cases, release_cases, release_watch_cases, untold_cases, program_cases, phone_cases, call_cases, sheet_cases, job_cases, second_firing_cases, cut_night_cases, clone_cases, guard_cases, unanswered_cases, under_way_cases, other_runs_cases, one_state_cases, join_cases, count_cases, besides_cases, typed_cases, cloud_cases, stands_once_cases, passed_cases, cut_list_cases, left_row_cases, failed_run_cases, young_cut_cases, record_name_cases)
+        cases = (week_cases, machine_cases, forecast_now_cases, for_now_case, beside_cases, held_repeat_cases, firing_cases, gone_list_cases, cause_cases, main_cases, page_off_cases, public_files_cases, asked_programs_cases, switch_cases, for_ever_cases, own_turn_cases, too_long_cases, shared_firing_cases, held_row_cases, later_post_cases, versions_block_cases, upstream_cases, follow_cases, newer_cases, one_event_cases, standing_cases, no_room_cases, unread_cases, silent_cases, closing_cases, own_lists_cases, one_cause_cases, left_out_cases, new_lists_cases, missing_setup_cases, release_cases, release_watch_cases, untold_cases, program_cases, phone_cases, call_cases, sheet_cases, job_cases, second_firing_cases, cut_night_cases, clone_cases, guard_cases, unanswered_cases, under_way_cases, other_runs_cases, one_state_cases, join_cases, count_cases, besides_cases, typed_cases, cloud_cases, stands_once_cases, passed_cases, cut_list_cases, together_cases, left_row_cases, failed_run_cases, young_cut_cases, record_name_cases)
         for case in [c for c in cases if c.__name__ in sys.argv[1:] or not sys.argv[1:]]:
             print(f"-- {case.__name__}")
             case(nr)
