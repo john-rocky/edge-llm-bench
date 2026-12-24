@@ -249,6 +249,22 @@ class Ends(Beside):
         self.assertEqual((code, [p["counts"] for p in pairs]), (1, [True, False]))
         self.assertIn("launch 4 of 4 (old) says HOT", text)
 
+    def test_only_the_launches_of_complete_pairs_go_to_the_session(self):
+        def spoil(n, folder):
+            if n == 4:
+                for p in folder.glob("device-jsonl/*LFM3*"):
+                    p.unlink()
+        self.assertEqual(self.sit(runner=self.spoiled(spoil))[0], 1)
+        folder, = (self.tmp / "results/raw").glob("*-dashboard-v1-p-beside-litert-lm-v2-ios")
+        info = json.loads((folder / "SESSION.json").read_text())
+        self.assertEqual((info["device_key"], info["cells"], info["admitted"]), ("p", "list.cells", True))
+        pair, = json.loads((folder / "beside_pairs.json").read_text())["pairs"]
+        self.assertEqual(pair["model"], SMALL)
+        sources = {p.name: p.read_bytes() for p in (self.tmp / "results/raw/c1").glob("blocks/*/device-jsonl/*Qwen*.json")}
+        copies = {p.name.replace("__besidev2", ""): p.read_bytes() for p in folder.glob("device-jsonl/*.json")}
+        self.assertEqual(copies, sources)
+        self.assertEqual(len(list(folder.glob("device-jsonl/*__besidev2.json"))), 8)
+
     def test_a_stop_signal(self):
         self.refused(self.sit(runner=self.spoiled(lambda n, folder: os.kill(os.getpid(), signal.SIGTERM) if n == 2 else 0)), "signal 15")
         self.assertEqual(signal.getsignal(signal.SIGTERM), signal.SIG_DFL)

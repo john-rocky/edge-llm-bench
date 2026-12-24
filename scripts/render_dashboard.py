@@ -210,6 +210,8 @@ def is_beside_capture(platform, arm, model, task, source):
     if platform == "mac" and base in MAC_BESIDE_RUNTIMES + MAC_BESIDE_PROGRAMS:
         stem = f"{base}_{model}_{task}".replace("/", "_").replace(".", "_")
         return name.startswith(stem) and "_beside" in name[len(stem):] and name.endswith(".jsonl")
+    if platform == "ios":
+        return "__beside" in name and name.endswith(".json")
     if platform == "android":
         stem = f"{arm}_{model.replace('/', '_')}_{task}"
         return name.startswith(stem) and "__beside" in name[len(stem):] and name.endswith(".json")

@@ -10901,6 +10901,10 @@ def iphone_weeks_cases(tmp, dj):
     2026-12-05: every run every week, each with its models there before it starts; also with a lost morning a week. With
     two, five mornings are left for six runs: none is missed two weeks in a row."""
     print("--- four weeks of the iPhone: every run, every week")
+    campaign = "results/raw/2026-01-05-dashboard-v1-p-beside-llama.cpp-b99999-ios"
+    schedule = dict(devices=dict(p=dict(platform="iphone", identifier="test")))
+    row = dict(platform="ios", device="test", timestamp="2026-01-05T05:30:00Z", campaign=campaign)
+    ok(dj.device_sessions(schedule, [row], {campaign: True})["p"] == [], "an admitted pair is no part of the iPhone week")
     sunday = datetime.datetime(2099, 1, 4)
     for lost in ((), (0,), (3,), (6,), (0, 1)):
         w = IPhoneWeek(tmp, dj, "iphone-" + ("-".join(map(str, lost)) or "none"))

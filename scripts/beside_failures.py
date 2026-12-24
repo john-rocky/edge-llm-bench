@@ -17,6 +17,7 @@ from collections import Counter, defaultdict
 NAME = "beside-failures.csv"
 FIELDS = ["day", "campaign", "list", "device", "platform", "runtime", "engine_version", "beside_version", "model_id", "model_file",
           "model_sha256", "backend", "task", "context_tokens", "what", "tries"]
+IDENTITY = ("device", "platform", "runtime", "engine_version", "model_id", "model_file", "model_sha256", "task", "context_tokens")
 TEXT, NO_START, TIME = 65, 69, 124
 WHAT = {TEXT: "reply failed its check", NO_START: "did not start", TIME: "timed out"}       # and from 128 on "crashed": a signal
 BACKENDS = ("cpu", "gpu", "npu")
@@ -115,6 +116,11 @@ def list_of(folder):
 def of_campaign(folder, campaign, rows):
     """The lines of one campaign. ROWS: its rows of device-runs.csv, values as text."""
     out, counted = [], [r for r in rows if counts(r)]
+    if any(r["platform"] == "ios" for r in counted) and "-beside-" in campaign:
+        # A refused pair leaves no captures in the session, even of the pinned launch that passed.
+        info = json.loads("\n".join(lines(os.path.join(folder, "SESSION.json"))) or "{}")
+        for f in info.get("beside_failures", []):
+            out.append(dict(f, day=os.path.basename(campaign)[:10], campaign=campaign, list=list_of(folder)))
     for (runtime, model, task, release, file, context), said in sorted(failed(folder, rows).items()):
         names = ("", file, f"{model.replace('/', '_')}_{file}")      # a phone keeps a file under its repository's name (run_cell.device_name)
 
@@ -131,8 +137,7 @@ def of_campaign(folder, campaign, rows):
         name = os.path.basename(campaign)
         # a Mac's bare llama.cpp and litert-lm are the GPU's by custom, and nothing in the row says so
         backend = next((part for part in runtime.split("-") if part in BACKENDS), "")
-        out.append({**{k: row[k] for k in ("device", "platform", "runtime", "engine_version", "model_id", "model_file", "model_sha256", "task",
-                                           "context_tokens")},
+        out.append({**{k: row[k] for k in IDENTITY},
                     "day": name[:10] if re.match(r"\d{4}-\d\d-\d\d\b", name) else row["timestamp"][:10], "campaign": campaign,
                     "list": list_of(folder), "beside_version": release, "tries": str(sum(said.values())),
                     "backend": backend or ("cpu" if runtime == "llama.cpp" and row["platform"] == "android" else ""),

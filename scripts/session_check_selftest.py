@@ -1870,6 +1870,52 @@ def pins_taken_cases(tmp, hist):
         ok(found == (set() if good else {"engine-stamp", "pin-drift"}), f"pins {what}: {sorted(found) or 'no pin rule'}")
 
 
+def iphone_pairs(tmp, raw, hist):
+    """The two pinned launches take the place of a separate anchor only for their own row."""
+    from pathlib import Path
+    import iphone_beside as phone
+    old, tag = llama_pin_of("ios")[0], "b99999"
+    model = "example/Small"
+    cells = Path(tmp) / "short.cells"
+    cells.write_text(f"ios llama.cpp {model} short-chat\n")
+    row, = phone.rows_of(cells, "llama.cpp")
+    apps = [dict(number=f"20260101.{n}", commit="a", code={}, xcode="x", sdk="s", engines={"llama.cpp": version},
+                 stamps={"llama.cpp": version}, beside=None if n == 1 else f"llama.cpp={tag}") for n, version in enumerate((old, tag), 1)]
+    out = Path(campaign(raw, "two-apps"))
+    for n, side in enumerate(phone.BLOCKS):
+        app = apps[side == "new"]
+        folder = phone.folder_of(out, n) / "device-jsonl"
+        folder.mkdir(parents=True)
+        for i in range(4):
+            record = mac_record("llama.cpp", model, app["stamps"]["llama.cpp"], cold=not i, minutes=n * 4 + i,
+                                device=dict(IOS_DEVICE, appBuild=app["number"]))
+            (folder / f"{n}_{i}.json").write_text(json.dumps(record))
+    assert phone.close(out, *apps, [row]) == 1
+    phone.session(out, dict(beside=apps[1]["beside"], phone="test", cells=str(cells), blocks=[dict(began=now())]), [row])
+    directory = Path(raw) / phone.session_name(now()[:10], "test", "llama.cpp", tag)
+    def verdict():
+        rc, results, log = run([str(directory)], history=hist)
+        r = results[directory.name]
+        return r["verdict"], rules(r)
+    got = verdict()
+    ok(got == ("PASS", set()), f"the four launches pass without another anchor {got}")
+    path = next(directory.glob("device-jsonl/*__beside*.json"))
+    original = json.loads(path.read_text())
+    for key, value in (("engineVersion", old), ("id", "other"), ("device", dict(IOS_DEVICE, appBuild=apps[0]["number"]))):
+        path.write_text(json.dumps(dict(original, **{key: value})))
+        ok("beside-pair" in verdict()[1], f"a capture with another {key} cannot count")
+    path.write_text(json.dumps(original))
+    manifest = directory / "beside_pairs.json"
+    good = manifest.read_text()
+    changed = json.loads(good)
+    changed["pairs"][0]["programs"]["new"]["engines"]["llama.cpp"] = "b123"
+    manifest.write_text(json.dumps(changed))
+    ok("beside-pair" in verdict()[1], "the second app must name the release the records name")
+    manifest.write_text(good)
+    cells.write_text("ios llama.cpp example/Other short-chat\n")
+    ok("beside-pair" in verdict()[1], "the short list has to ask for this row")
+
+
 def pair_cases(tmp, raw, hist):
     print("--- beside-pair: a new release's half of a two-program pair, and nothing of it in the pinned cell")
     new, model = "b999999", LLAMA_MODEL
@@ -2033,6 +2079,7 @@ def main():
     moved_cases(tmp, raw)
     phone_moved_cases(tmp)
     pins_taken_cases(tmp, hist)
+    iphone_pairs(tmp, raw, hist)
     pair_cases(tmp, raw, hist)
 
     print("--- HOLD: one rule each")

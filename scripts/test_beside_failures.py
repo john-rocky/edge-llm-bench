@@ -171,6 +171,34 @@ class Lines(unittest.TestCase):
         found = self.built(line(139), committed=text.getvalue(), left_out={"results/raw/2026-01-01-away/app-path-android/x.json"})
         self.assertEqual([r["campaign"] for r in found], ["results/raw/2026-01-01-away", RAW])
 
+    def test_a_failed_iphone_reply_leaves_no_speed(self):
+        from test_iphone_beside import Beside, LARGE, SMALL
+        phone = Beside()
+        phone.setUp()
+        self.addCleanup(phone.doCleanups)
+
+        def spoil(n, folder):
+            if n == 2:
+                for path in folder.glob("device-jsonl/*LFM3*.json"):
+                    record = json.loads(path.read_text())
+                    record["outputSample"] = "the same word " * 100
+                    path.write_text(json.dumps(record))
+        self.assertEqual(phone.sit(runner=phone.spoiled(spoil))[0], 1)
+        out = str(phone.tmp / "results/summary")
+        with mock.patch.object(build_summary, "ROOT", str(phone.tmp)), contextlib.redirect_stdout(io.StringIO()):
+            build_summary.main(["--out-dir", out])
+        with open(os.path.join(out, bf.NAME)) as fh:
+            failed, = csv.DictReader(fh)
+        self.assertEqual((failed["model_id"], failed["what"], failed["beside_version"]), (LARGE, "reply failed its check", "v2"))
+        with open(os.path.join(out, "device-runs.csv")) as fh:
+            rows = list(csv.DictReader(fh))
+        self.assertEqual(len(rows), 16)
+        import render_leaderboard
+        from session_check import page_slot
+        self.assertEqual({(page_slot(r)[-1], render_leaderboard.beside_label(r, "ios", ({}, {}))) for r in rows},
+                         {("", "litert-lm"), ("v2", "litert-lm v2")})
+        self.assertEqual({(r["model_id"], r["engine_version"], bf.beside_of(r)) for r in rows}, {(SMALL, "v1", ""), (SMALL, "v2", "v2")})
+
     def test_the_summary_writes_it(self):
         self.put(f"{RAW}/app-path-android/FAILURES.txt", line(139))
         record = {"id": "1", "schemaVersion": "result.v1", "runtime": "litert-lm-cpu", "engineVersion": OLD, "task": "short-chat",

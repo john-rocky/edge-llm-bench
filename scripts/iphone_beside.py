@@ -34,6 +34,7 @@ import datetime
 import json
 import os
 from pathlib import Path
+import shutil
 import signal
 import subprocess
 import sys
@@ -254,17 +255,12 @@ def gate(rows, runs):
         return mac_beside.gate(path, runs) if rows else "no records"
 
 
-def pair(row, out, old, new, runtime):
-    """The entry of a pair that counts, or Refused."""
-    launches = [(side, folder_of(out, n), launch_of(row, folder_of(out, n))) for n, side in enumerate(BLOCKS)]
+def judge(launches, old, new, runtime, runs):
+    """Apply the same gates and agreement limits at close and again to the records about to be posted."""
     for n, (side, _, rows) in enumerate(launches, 1):
-        word = gate(rows, row.runs)
+        word = gate(rows, runs)
         if word != "OK":
             raise Refused("launch-failed", f"launch {n} of 4 ({side}) says {word}")
-    for n, (side, folder, _) in enumerate(launches, 1):
-        wrong = other_versions(folder, old if side == "old" else new)
-        if wrong:
-            raise Refused("other-stamp", f"block {n} ({side}) names {wrong}")
     was_rows, now_rows = ([r for s, _, rows in launches if s == side for r in rows] for side in ("old", "new"))
     differences = mac_beside.compare_records(SimpleNamespace(tag=new["stamps"][runtime]), was_rows, now_rows, old["stamps"][runtime])
     drift = {}
@@ -274,6 +270,17 @@ def pair(row, out, old, new, runtime):
         if drift[side]["decode"] is None or abs(drift[side]["decode"]) > mac_beside.DRIFT_PCT:
             raise Refused("drift", f"the {'pinned' if side == 'old' else 'new'} version itself gave "
                                    f"{', '.join(format(launch['decode'] or 0, '.1f') for launch in its)} tok/s in its launches")
+    return was_rows, now_rows, differences, drift
+
+
+def pair(row, out, old, new, runtime):
+    """The entry of a pair that counts, or Refused."""
+    launches = [(side, folder_of(out, n), launch_of(row, folder_of(out, n))) for n, side in enumerate(BLOCKS)]
+    for n, (side, folder, _) in enumerate(launches, 1):
+        wrong = other_versions(folder, old if side == "old" else new)
+        if wrong:
+            raise Refused("other-stamp", f"block {n} ({side}) names {wrong}")
+    was_rows, now_rows, differences, drift = judge(launches, old, new, runtime, row.runs)
     was, now = mac_beside.numbers(was_rows), mac_beside.numbers(now_rows)
     return {"counts": True, "pinned": old["engines"][runtime], "order": list(BLOCKS),
             "launches": [{"side": side, "folder": str(folder.relative_to(out)), "started": rows[0]["timestamp"],
@@ -286,7 +293,7 @@ def close(out, old, new, rows, left=None):
     """Every row's word into beside_pairs.json and BESIDE.txt. How many count."""
     runtime, notes = pair_of(old, new)
     tag, counted = new["beside"].split("=", 1)[1], 0
-    apps = {side: {key: app.get(key) for key in ("number", "commit", "xcode", "sdk", "engines", "binaries", "mlx_commits", "program_sha256")}
+    apps = {side: {key: app.get(key) for key in ("number", "commit", "code", "xcode", "sdk", "engines", "stamps", "beside", "binaries", "mlx_commits", "program_sha256")}
             for side, app in (("old", old), ("new", new))}
     for note in notes:
         mac_beside.tell(out, f"NOTE {runtime} beside={tag}: {note}")
@@ -309,6 +316,109 @@ def close(out, old, new, rows, left=None):
                              f"({entry['changePct']['decode']:+.1f} %; between a version's own launches: {drift['old']['decode']:+.1f} % "
                              f"and {drift['new']['decode']:+.1f} %), {' '.join(BLOCKS)}, {was['warmRuns']} and {now['warmRuns']} warm runs")
     return counted
+
+
+def failure(out, row, tag):
+    """What the new release itself failed at, with the identity of a good pinned run but none of its numbers."""
+    import beside_failures
+    import build_summary
+    old = launch_of(row, folder_of(out, 0))
+    if gate(old, row.runs) != "OK":
+        return None
+    def summary(record):
+        return build_summary.device_row(str(out / "record.json"), record, {}, campaign=out.name) or {}
+    pinned = summary(old[-1])
+    if not beside_failures.counts(pinned):
+        return None
+    for n in (1, 2):
+        runs = launch_of(row, folder_of(out, n))
+        if not runs or any(r.get("engineVersion") != tag for r in runs):
+            continue
+        why = next((w for r in runs if (w := beside_failures.of_record(summary(r)))), None)
+        if gate(runs, row.runs).startswith("DEGENERATE"):
+            why = beside_failures.WHAT[beside_failures.TEXT]
+        if why:
+            return dict(what=why, beside_version=tag, tries="1", backend=row.opts.get("backend", "gpu"),
+                        **{k: pinned[k] for k in beside_failures.IDENTITY})
+
+
+def checked_pairs(entries, items, cells, spec):
+    """Match both apps to the short list and account for every capture before admitting a sitting without an anchor."""
+    import beside_failures
+    records = {r["id"]: (path, r) for path, r in items}
+    asked = {(c["arm"], c["model_id"], c["task"]): c for c in cells if c["platform"] == "ios" and not c["anchor"]}
+    if not entries or len(records) != len(items):
+        raise ValueError("no complete pair")
+    for entry in entries:
+        old, new = (entry["programs"][side] for side in ("old", "new"))
+        engine, _ = pair_of(old, new)
+        key = entry["runtime"], entry["model"], entry["task"]
+        cell = asked.pop(key, None)
+        tag = entry["tag"]
+        if not cell or cell["runtime"] != engine or not entry["counts"] or spec != new["beside"] or spec != f"{engine}={tag}":
+            raise ValueError(f"the short list and the apps do not claim {key} beside {tag}")
+        if new["engines"][engine] != tag or new["stamps"][engine] != tag or old["engines"][engine] != entry["pinned"]:
+            raise ValueError(f"the apps do not name the versions of {key}")
+        if [a["side"] for a in entry["launches"]] != list(BLOCKS):
+            raise ValueError("the launches are not pinned, new, new, pinned")
+        launches = []
+        for launch in entry["launches"]:
+            side = launch["side"]
+            app = old if side == "old" else new
+            rows = []
+            for ident in launch["ids"]:
+                path, r = records.pop(ident)
+                if (beside_failures.beside_of(dict(source=path)) != ("" if side == "old" else tag)
+                        or (r["runtime"], r["model"]["id"], r["task"]) != key or r["device"]["appBuild"] != app["number"]):
+                    raise ValueError(f"another app or row in {os.path.basename(path)}")
+                rows.append(r)
+            if len(rows) != int(cell["opts"].get("runs", RUNS)):
+                raise ValueError("incomplete launch")
+            launches.append((side, None, rows))
+        judge(launches, old, new, engine, len(launches[0][2]))
+    if records:
+        raise ValueError("records outside the pairs")
+
+
+def session_name(day, key, engine, tag):
+    return f"{day}-dashboard-v1-{key}-beside-{engine}-{tag}-ios"
+
+
+def session(out, said, rows):
+    """Publish only complete pairs, by the ids close judged. Stage under compare.json until the last byte is there."""
+    engine, tag = said["beside"].split("=")
+    key, start = said["phone"], said["blocks"][0]["began"]
+    name = session_name(start[:10], key, engine, tag)
+    target = out.parent / name
+    if target.exists():
+        return
+    entries = mac_beside.read_json(out / "beside_pairs.json", {})["pairs"]
+    pairs = [p for p in entries if p["counts"]]
+    refused = {p["slug"] for p in entries if not p["counts"]}
+    failures = [f for row in rows if row.slug in refused and (f := failure(out, row, tag))]
+    with tempfile.TemporaryDirectory(dir=out) as tmp:
+        folder = Path(tmp) / name
+        records = folder / "device-jsonl"
+        records.mkdir(parents=True)
+        for n, side in enumerate(BLOCKS):
+            paths = {r["id"]: p for p, r in records_of(folder_of(out, n))}
+            for pair in pairs:
+                for ident in pair["launches"][n]["ids"]:
+                    source = paths[ident]
+                    dest = records / (source.name if side == "old" else f"{source.stem}__beside{tag}.json")
+                    if dest.exists():
+                        raise Ended(f"two records named {dest.name}")
+                    shutil.copyfile(source, dest)
+        shutil.copyfile(out / "BESIDE.txt", folder / "BESIDE.txt")
+        info = dict(schema="dashboard-job-session.v1", job="dashboard-v1", phase="payload", platform="iphone",
+                    device_key=key, campaign=f"results/raw/{name}", cells=said["cells"], beside=said["beside"],
+                    admitted=True, reason="Every row stands between two launches of the pinned version that agree.",
+                    started=start, ended=stamp(), verdict="COMPLETED", runner_exit=0)
+        if failures:
+            info["beside_failures"] = failures
+        iphone_app.Shelf.write(folder / "beside_pairs.json", dict(schema=1, pairs=pairs))
+        iphone_app.Shelf.write(folder / "SESSION.json", info)
+        folder.rename(target)
 
 
 # ---------------------------------------------------------------- the sitting
@@ -408,7 +518,7 @@ def sit(args, sleep=time.sleep):
         return WAITS
     out.mkdir(parents=True)
     said = {"schema": 1, "kind": KIND, "beside": new["beside"], "old": old["number"], "new": new["number"],
-            "until": args.until, "rows": [row.line for row in fit], "blocks": []}
+            "phone": args.phone, "cells": os.path.relpath(args.cells, args.root), "until": args.until, "rows": [row.line for row in fit], "blocks": []}
     note(out, said)
     log(f"{new['beside']} beside {old['engines'][runtime]}: {len(fit)} rows, " + ", ".join(row.name for row in fit))
     code, untold = 0, ""
@@ -435,6 +545,8 @@ def sit(args, sleep=time.sleep):
     if code != LOST and time.time() < until:
         iphone_app.drop_old_caches(shelf, args.device, args.app_id)
     counted = close(out, old, new, fit, left)
+    if counted:
+        session(out, said, fit)
     log(f"{counted} of {len(fit)} rows have their pair")
     return code or (0 if counted == len(fit) else 1)
 
@@ -478,6 +590,8 @@ def close_again(args):
     old, new = (build_ios_apps.app_of(said[side], args.root)[1] for side in ("old", "new"))
     rows = [Row(line) for line in said["rows"]]
     counted = close(out, old, new, rows)
+    if counted and said.get("phone"):
+        session(out, said, rows)
     print(f"{counted} of {len(rows)} rows have their pair")
     return 0 if counted == len(rows) else 1
 

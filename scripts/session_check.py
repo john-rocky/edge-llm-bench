@@ -645,8 +645,10 @@ def registry_pin(platform, runtime, pins, lock, day=None):
 
 
 def is_pair_capture(path, record):
-    """The new release's records of a two-program pair on the Mac (scripts/mac_beside.py)."""
+    """The new release's records of a pair on the Mac or iPhone."""
     arm = record.get("runtime") or ""
+    if platform_of(record) == "ios":
+        return is_beside_capture("ios", arm, "", "", path)
     return (platform_of(record) == "mac" and arm.removesuffix("-cpu") in MAC_BESIDE_PROGRAMS
             and is_beside_capture("mac", arm, (record.get("model") or {}).get("id") or "", record.get("task") or "", path))
 
@@ -1145,7 +1147,10 @@ class Check:
         else:
             self.check_session(s, recs)
         self.check_records(recs)
-        self.check_pairs(pairs, *self.beside_rows([*recs, *pairs]))
+        if self.iphone_pair():
+            self.check_pairs([*recs, *pairs], *self.asked_rows([*recs, *pairs]))
+        else:
+            self.check_pairs(pairs, *self.beside_rows([*recs, *pairs]))
         self.screen_out()
 
     def check_text_only(self, recs):
@@ -1249,7 +1254,7 @@ class Check:
         elif self.kind == JOB_HOST:
             self.note("pair rules n/a: a machine of its own has no anchor phase (SESSION.json anchor null); its job keeps "
                       "undisturbed runs only")
-        else:
+        elif not self.iphone_pair():
             self.check_pair(s)
 
     def not_here(self, s, exp, have):
@@ -1361,6 +1366,10 @@ class Check:
         regime = "cold" if plat == "android" else "warm"
         return min(stats[1] for stats in (session_stats(rows, regime), counted_stats(rows)) if stats)
 
+    def iphone_pair(self):
+        s = self.session or {}
+        return s.get("platform") == "iphone" and s.get("beside") and "-beside-" in self.name
+
     def check_pair(self, s):
         """A payload and its anchor phase are one sitting: both go into the record together, and
         the admission reference must be in the record too (0684f01)."""
@@ -1417,6 +1426,17 @@ class Check:
         of a pair that counts: beside_pairs.json names the file with these very records, they stamp the release in the
         file's name and, in a job's session (`cells`), a beside row of its cells file asked for it. What the capture's
         replies are like is a note and goes into the text screen, which keeps a failed run out of every number."""
+        if self.iphone_pair():
+            import iphone_beside
+            try:
+                with open(os.path.join(self.path, "beside_pairs.json")) as fh:
+                    iphone_beside.checked_pairs(json.load(fh)["pairs"], items, cells, self.session["beside"])
+            except (OSError, ValueError, KeyError, TypeError, iphone_beside.Refused) as exc:
+                self.add("beside-pair", cells_error or f"cannot confirm the four launches: {exc}")
+            else:
+                self.note("two pinned launches agree on every row")
+                self.check_text_only([x for x in items if is_pair_capture(*x)])
+            return
         listed = {}
         try:
             with open(os.path.join(self.path, "beside_pairs.json")) as fh:

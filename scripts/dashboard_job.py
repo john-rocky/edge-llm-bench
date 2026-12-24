@@ -8203,6 +8203,7 @@ def device_sessions(schedule, rows, admitted, skip=(), lost=None):
         for r in rows:
             camp = r["campaign"]
             if (DASHBOARD_CAMPAIGN not in camp or re.search(ANCHOR_CAMPAIGN_RE, camp) or camp in skip
+                    or plat == "ios" and "-beside-" in camp
                     or r["platform"] != plat or r["device"] != dev["identifier"]
                     or not admitted.get(camp, True) and not in_no_table(camp) or gap_fill.is_campaign(camp) or repeat_moved.is_campaign(camp)):
                 continue    # (neither is a session of the week, whatever it left: without its SESSION.json it would be all of it)

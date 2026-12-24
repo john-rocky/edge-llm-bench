@@ -4315,6 +4315,11 @@ def beside_label(r, plat, beside):
     """The line a record goes to: "<runtime> <tag>" when a beside= cell claims its release on the record's device,
     else its runtime. beside = (claims, device keys) from beside_tags()."""
     from validate_cells import is_release
+    if plat == "ios":
+        import beside_failures
+        tag = beside_failures.beside_of(r)
+        if tag and tag == r.get("engine_version"):
+            return f"{r['runtime']} {tag}"
     claims, keys_of = beside
     keys = keys_of.get(r["device"], ())
     # the same rule as the dashboard (render_dashboard.exclusion): a beside line excluded on this device claims nothing
