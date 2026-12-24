@@ -868,6 +868,12 @@ class Identity(Case):
         first = script.index("foreach ($model in @($job.models)) { $null = Get-ModelShas $model.name }")
         self.assertLess(first, script.index("foreach ($step in (Get-RunOrder"))   # before the first run
 
+    def test_a_resumed_pair_keeps_the_highest_form_but_needs_both_hashes(self):
+        first = {"runnerForm": 2, "modelSha256": {GGUF: sha_of(GGUF)}}
+        for other, form in (({}, 2), ({"runnerForm": None}, 2), ({"runnerForm": "3"}, 3)):
+            for pair in ([first, other], [other, first]):
+                self.assertEqual(rwm.model_identity(pair, GGUF), ({}, {"runnerForm": form}))
+
     def test_two_launches_that_read_different_files_name_none(self):
         def swapped(launch, run, console, meta):
             decode = launch["id"].endswith("-decode")

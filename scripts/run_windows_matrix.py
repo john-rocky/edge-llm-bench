@@ -123,11 +123,20 @@ def file_sha256(path: pathlib.Path) -> str:
 
 def model_identity(metas: list, model_file: str) -> tuple:
     """What the host wrote into every launch of one run about the model file and about itself -> (the fields of the
-    record's model, those of its provenance), nothing for what it did not write, or did not write alike. A file in
+    record's model, those of its provenance). Keep the highest form but only a unanimous hash. A file in
     numbered shards: one hash of all of them (model_bits.content_key)."""
-    forms = {meta.get("runnerForm") for meta in metas}
+    forms = []
+    for meta in metas:
+        version = meta.get("runnerForm")
+        if version is not None:
+            try:
+                forms.append(int(version))
+            except (TypeError, ValueError, OverflowError):
+                forms.append(record_conditions.RUNNER_FORM)
     said = [meta.get("modelSha256") or {} for meta in metas]
-    provenance = {"runnerForm": forms.pop()} if len(forms) == 1 and None not in forms else {}
+    # A resumed job can have a launch from before the host upgrade.
+    # Keep the stricter form and require evidence from both launches.
+    provenance = {"runnerForm": max(forms)} if forms else {}
     shas = said[0]
     if any(other != shas for other in said) or sorted(shas) != sorted(record_conditions.parts(model_file)):
         return {}, provenance
