@@ -1902,12 +1902,16 @@ class Check:
         the summary reads them: build_summary.device_row, as_csv_row) is more than PREFILL_DROP_PCT below the same
         cell's in an earlier admitted sitting of the committed summary (earlier_prefill): same device, arm, model
         id, model sha256 (read from that set of runs' records), task, context, prompt version and counted pass,
-        another set of runs. LiteRT-LM arms only (PREFILL_DROP_ARM_PREFIX), excluding the Mac and iPhone.
+        another set of runs. LiteRT-LM arms only (PREFILL_DROP_ARM_PREFIX), excluding the Mac and iPhone app runners.
         A record without model.sha256 and a cell without such a sitting (a new file, a first sitting, a new
         prompt version) are not compared. One fall per cell; check_release_prefill says which are findings."""
         groups = collections.defaultdict(list)
         for p, r in items:
-            if not (r.get("runtime") or "").startswith(PREFILL_DROP_ARM_PREFIX) or platform_of(r) in ("mac", "ios"):
+            if not (r.get("runtime") or "").startswith(PREFILL_DROP_ARM_PREFIX):
+                continue
+            # The separate Mac NPU runner already supplied hashes before the app changed.
+            platform = platform_of(r)
+            if platform == "ios" or (platform == "mac" and r["runtime"] != "litert-lm-npu"):
                 continue
             row = device_row(p, r, self.ctx["screens"], campaign=f"results/raw/{self.name}")
             if row is not None:
