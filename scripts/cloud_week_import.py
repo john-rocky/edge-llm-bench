@@ -66,6 +66,7 @@ import tempfile
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.join(ROOT, "scripts"))
 import other_repository  # noqa: E402
+import published_devices  # noqa: E402
 import measured_files  # noqa: E402
 from cloud_week import archives  # noqa: E402
 import switches  # noqa: E402
@@ -408,7 +409,7 @@ def pins_of(session, records):
     return None, "main had other versions when it was made, or its commit is not here" if commit else "it does not say which ones it took"
 
 
-def job_session(session, records, contents, pins=None):
+def job_session(session, records, contents):
     """SESSION.json as scripts/dashboard_job.py writes a lab phone's, so that every reader of results/raw knows it."""
     name = os.path.basename(session["campaign"].rstrip("/"))
     device = session["device"]
@@ -436,7 +437,7 @@ def job_session(session, records, contents, pins=None):
                        "list": {k: session["list"].get(k) for k in ("file", "sha256")},
                        "engines": session["engines"], "jobs": jobs, "rows_planned": session["rows_planned"],
                        "rows_without_number": without_money(session["rows_without_number"])},
-        "schema": SESSION_SCHEMA, "job": JOB, **({"pins": pins} if pins else {}),
+        "schema": SESSION_SCHEMA, "job": JOB,
     }
 
 
@@ -589,7 +590,7 @@ def run(args):
     else:
         code, line = 2, f"no such folder or archive: {args.folder}"
     say(line)
-    return code
+    return code or 0
 
 
 def from_archive(args, name, source, bucket=None):
@@ -664,6 +665,9 @@ def from_bucket(args):
             code, line = 1, str(exc)
         except (Exception, SystemExit):
             code, line = 1, "cannot read the archive from the bucket"
+        if code is None:
+            report(line)
+            continue
         if code == 0:
             result = "would be taken (--check)" if args.check else "taken" + (" (--no-post)" if args.no_post else "")
         elif code == UNSEEN:
@@ -684,18 +688,36 @@ def run_folder(args, folder, restore=None):
         return 2, "the folder is in results/raw already: give the one `./bench cloud-week` wrote"
     if OTHER_NAME.fullmatch(name):
         return 0, f"{name} is no lab phone's weekly run: nothing to do here"
+    route = other_repository.route(ROOT)
+    blocked = other_repository.unpublished(ROOT)
+    skip = f"{name}: not taken: unpublished device, no other repository set"
+    if not route and blocked.search(name):
+        return None, skip
     branch = git(ROOT, "rev-parse", "--abbrev-ref", "HEAD")[1].strip()
     if not args.check and not args.no_post and branch != "main":
         return 2, f"this checkout is on {branch or 'no branch'}; the page is made from main: nothing done"
     try:
         session, records = read_folder(folder, restore)
+        files, left = files_of(folder)
+        job = job_session(session, records, files)
+        unpublished = blocked.search(name + " " + published_devices.identity(job)) or any(
+            blocked.search(published_devices.identity(r)) for _, r in records)
+        away = route and route.matches(job)
+        if unpublished and not route:
+            return None, skip
+        if (unpublished and not away) or (away and route.lost):
+            raise Refused("the other repository is not available for this device")
+        target = route.path if away else ROOT
         before = counted_before(ROOT, name, records)
+        if away:
+            before.update(counted_before(target, name, records))
         if before:
             raise Refused("measurements that are here already: " + ", ".join(f"{n} in {c}" for c, n in sorted(before.items())))
-        files, left = files_of(folder)
         contents = {r: clean(r, open(p, "rb").read(), args.user) for r, p in files.items() if r != "SESSION.json"}
         pins, why = pins_of(session, records)
-        doc = json.dumps(job_session(session, records, contents, pins), ensure_ascii=False, indent=1) + "\n"
+        if pins:
+            job["pins"] = pins
+        doc = json.dumps(job, ensure_ascii=False, indent=1) + "\n"
         contents["SESSION.json"] = clean("SESSION.json", doc.encode(), args.user)
         faults = private_faults(contents, records)
         here = os.path.lexists(there)
@@ -717,7 +739,7 @@ def run_folder(args, folder, restore=None):
         say(f"note: the version pins of its plan are not noted, {why}; the check reads the ones this checkout had at the first record")
     if args.check:
         return 0, f"OK {what}; " + ("here already" if here else "not here yet") + "; nothing written (--check)"
-    if here and committed(ROOT, rel, contents):
+    if here and committed(target, rel, contents):
         return 0, f"here and committed already, nothing changed: {what}"
     if other and pins:       # held before they were known
         path = os.path.join(there, "SESSION.json")

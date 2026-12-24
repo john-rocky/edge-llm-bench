@@ -2793,6 +2793,29 @@ class ImportWeeks(unittest.TestCase):
         self.assertNotRegex(next(taken.rglob("run1_logcat.txt")).read_text(), "TESTPHONE|192.168")
         self.assertFalse(any(name.endswith("/system.log") for name in self.fake.fetched))
 
+    def test_an_unpublished_phone_with_and_without_another_repository(self):
+        name = fixtures.ULTRA.replace("pa3q-35", "tokay-35")
+        folder = Path(fixtures.make(self.root, fixtures.ULTRA)).rename(self.root / "raw" / name)
+        for path in folder.rglob("*.json"):
+            path.write_text(path.read_text().replace("pa3q-35", "tokay-35").replace("Galaxy S25 Ultra", "Pixel 9"))
+        self.put(name, fixtures.packed(str(folder)))
+        head = fixtures.git(self.top, "rev-parse", "HEAD")
+        self.assertEqual(self.take("--no-post"), [f"cloud-week import: {name}: not taken: unpublished device, no other repository set"])
+        self.assertFalse((self.raw / name).exists())
+        peer = self.root / "peer"
+        fixtures.git(self.root, "init", "-q", "-b", "main", str(peer))
+        fixtures.git(peer, "config", "user.name", "test")
+        fixtures.git(peer, "config", "user.email", "test@example.com")
+        other = cloud_week_import.other_repository
+        fixtures.dump(self.top / other.LOCAL, {"other_repository": {"path": str(peer), "devices": ["pixel8a"]}})
+        other._routes.pop(str(self.top), None)
+        self.assertEqual(self.take(), [f"cloud-week import: {name}: taken"])
+        self.assertTrue((peer / "results/raw" / name / "SESSION.json").is_file())
+        self.assertIn(name, fixtures.git(peer, "show", "HEAD:results/summary/device-runs.csv"))
+        self.assertEqual(fixtures.git(self.top, "rev-parse", "HEAD"), head)
+        self.assertFalse(fixtures.git(self.top, "status", "--porcelain", "--", "results/raw"))
+        self.assertEqual(self.take(), ["cloud-week import: nothing new"])
+
     def test_a_refusal_between_two_good_weeks(self):
         for name in (fixtures.SECOND, fixtures.ULTRA):
             self.put(name, fixtures.packed(fixtures.make(self.root, name)))

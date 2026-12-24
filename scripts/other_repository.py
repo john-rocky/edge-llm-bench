@@ -47,6 +47,7 @@ def origins(top):
 class Route:
     def __init__(self, top, value):
         self.top = top
+        self.unpublished = unpublished(top)
         self.keys = self.cloud = set()
         self.identifiers = self.units = {}
         self.names = []
@@ -124,7 +125,13 @@ class Route:
                 return device
             if device in self.identifiers:
                 return self.identifiers[device]
-        return self.identifiers.get(data.get("device_identifier"))
+        key = self.identifiers.get(data.get("device_identifier"))
+        if key:
+            return key
+        # A weekly lab phone need not have a key in the local schedule.
+        campaign = str(data.get("campaign") or "")
+        if "-cloud-" in campaign and self.unpublished.search(campaign + " " + published_devices.identity(data)):
+            return data.get("device_key") or campaign
 
     def owns(self, rel):
         folder = self.top / rel
