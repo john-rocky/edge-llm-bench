@@ -12,6 +12,7 @@ the engine is read while each run lasts (Watch), and a launch is set aside and r
 one of its runs had more than OTHERS_LIMIT cores of other work beside it, or the engine could use other CPUs than the
 record says.
 """
+from collections import Counter
 import datetime
 import hashlib
 import http.client
@@ -56,7 +57,7 @@ PHASE_SECONDS = 1.0  # a shorter phase is judged on the second that ends with it
 COVERED = 0.75       # of a phase the readings have to cover before it counts as watched
 QUIET_READINGS = 3   # one-second readings in a row at or under it before a launch
 WATCH_SECONDS = 0.5  # between two readings while an engine runs
-LAUNCHES = 3         # tries of a launch before its cell is given up as disturbed
+LAUNCHES = 3         # tries of a launch before it is marked disturbed
 SET_ASIDE = ".quarantine-busy-host-"  # + the try's number, after the name of each file of a disturbed launch
 LAUNCH_S = 3600      # an engine that is still at work then is ended
 WITH_ME = ("setpriv", "--pdeathsig", "KILL")   # before an engine's command: it ends when this runner does, however that ends
@@ -95,6 +96,40 @@ def process_ticks(pid):
     return None if fields[0] in "ZX" else int(fields[11]) + int(fields[12])
 
 
+def program_ticks(proc=Path("/proc")):
+    """One look at /proc. A start tick tells two uses of the same process number apart."""
+    found = {}
+    try:
+        for folder in proc.iterdir():
+            if not folder.name.isdecimal() or int(folder.name) == os.getpid():
+                continue
+            try:
+                line = (folder / "stat").read_bytes()
+                head, fields = line.rsplit(b")", 1)
+                name = head.partition(b"(")[2]
+                if not re.fullmatch(rb"[\w.+-]{1,15}", name):
+                    continue   # only a short command name, even if a process changed its own name
+                fields = fields.split()
+                found[int(folder.name), int(fields[19])] = name.decode("ascii"), int(fields[11]) + int(fields[12])
+            except (OSError, IndexError, ValueError):
+                continue   # gone or unreadable
+    except OSError:
+        pass
+    return found
+
+
+def log_busiest(before, engine):
+    """Report CPU time by program on this host alone. A new process started at zero."""
+    ticks = Counter()
+    for key, (name, now) in program_ticks().items():
+        if key[0] != engine:
+            used = now - before.get(key, (None, 0))[1]
+            if used > 0:
+                ticks[name] += used
+    if ticks:
+        print("Busiest other programs: " + ", ".join(name for name, _ in ticks.most_common(3)), flush=True)
+
+
 def busy_cores():
     """Cores in use now; this runner sleeps while it reads, so they are all other work's."""
     start, before = time.monotonic(), host_ticks()
@@ -130,6 +165,7 @@ class Watch:
 
     def __init__(self, pid, cpus=()):
         self.pid, self.readings, self.stop, self.wake = pid, [], threading.Event(), threading.Event()
+        self.disturbed = False
         self.cpus, self.moved = {int(cpu) for cpu in cpus}, []
         self.clocks = [Path(f"/sys/devices/system/cpu/cpu{cpu}/cpufreq/scaling_cur_freq") for cpu in cpus]
         self.thread = threading.Thread(target=self.watch, daemon=True)
@@ -206,6 +242,8 @@ class Watch:
                 why.append(f"{mean:.2f} cores of other work beside the {word}")
         if any(b > prefill and a < end for a, b in self.moved):   # not the load: it begins before taskset has done its work
             why.append("the engine was allowed other CPUs than its record names")
+        if why:
+            self.disturbed = True
         # a reading cut short by mark() is too coarse for a peak
         whole = [(others, clock) for a, b, others, clock in list(self.readings)
                  if min(end, b) > max(start, a) and b - a >= WATCH_SECONDS / 2]
@@ -270,6 +308,7 @@ def llama_runs(argv, env, task, thinking, log, max_wait, cpus=(), until=math.inf
         plan = settings("server", "linux", prefix=argv, host=sock, context=str(CONTEXT))
         cmd = plan.args
         launch = gate(max_wait)
+        before = program_ticks()
         launch["engineSettings"] = {**plan.record, **body.record}
         server = Popen(cmd, env=env, cwd=temp, stdout=stream, stderr=subprocess.STDOUT)
         limit = Limit(server, until)
@@ -308,6 +347,8 @@ def llama_runs(argv, env, task, thinking, log, max_wait, cpus=(), until=math.inf
             except subprocess.TimeoutExpired:
                 server.kill()
                 server.wait()
+        if watch.disturbed:
+            log_busiest(before, server.pid)
 
 
 def launch_checks(output):
@@ -355,6 +396,7 @@ def litert_runs(argv, env, log, max_wait, cpus=(), until=math.inf, task=NATIVE, 
     cmd = [*argv, "--context", str(CONTEXT), *asked, "--decode", str(budget), "--runs", str(RUNS)]
     with tempfile.TemporaryDirectory() as temp, log.open("x") as stream:
         launch = gate(max_wait)
+        before = program_ticks()
         process = Popen(cmd, env=env, cwd=temp, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True,
                         errors="replace")
         limit = Limit(process, until)
@@ -381,6 +423,8 @@ def litert_runs(argv, env, log, max_wait, cpus=(), until=math.inf, task=NATIVE, 
     for i, (metrics, reply) in enumerate(litert_results(output)):
         check_metrics(metrics, task)
         yield metrics, reply, dict(launch, **watch.during(ends[i], ends[i + 1], metrics)), i == 0
+    if watch.disturbed:
+        log_busiest(before, process.pid)
 
 
 def text_check(text):
@@ -412,14 +456,18 @@ def check_metrics(metrics, task):
 def capture_alone(directory, stem, *args, **until):
     """The records of the first launch that ran alone. A disturbed launch keeps its files under another name, which
     no reader of records takes. With until=: all of them are over at that time.monotonic."""
+    number = 0
     for attempt in range(1, LAUNCHES + 1):
         records = launch(directory, stem, *args, **until)
         why = [r["conditions"]["notAlone"] for r in records if "notAlone" in r["conditions"]]
         if not why:
             return records
-        for suffix in (".log", ".jsonl"):
-            path = directory / (stem + suffix)
-            path.rename(path.with_name(path.name + SET_ASIDE + str(attempt)))
+        paths = [directory / (stem + suffix) for suffix in (".log", ".jsonl")]
+        number += 1
+        while any(p.with_name(p.name + SET_ASIDE + str(number)).exists() for p in paths):
+            number += 1
+        for path in paths:
+            path.rename(path.with_name(path.name + SET_ASIDE + str(number)))
         print(f"{stem}: launch {attempt} of {LAUNCHES} set aside, {len(why)} of {len(records)} runs not alone ({' | '.join(why)})",
               flush=True)
     raise Disturbed(f"{stem}: none of {LAUNCHES} launches ran alone; the last one: {why[0]}")

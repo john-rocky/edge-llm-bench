@@ -252,6 +252,64 @@ class FetchTest(Quiet):
             self.assertFalse(week.fetch_all(rows)[1])
 
 
+class DisturbedTest(Quiet):
+    def test_each_launch_set_aside_keeps_both_files(self):
+        launches = iter(range(1, 7))
+
+        def launch(folder, stem):
+            number = str(next(launches))
+            for suffix in (".log", ".jsonl"):
+                (folder / (stem + suffix)).write_text(number)
+            return [dict(conditions=dict(notAlone="busy"))]
+
+        with patch.object(cpu, "launch", launch):
+            for _ in range(2):
+                with self.assertRaises(cpu.Disturbed):
+                    cpu.capture_alone(self.temp, "cell")
+        for number in range(1, 7):
+            for suffix in (".log", ".jsonl"):
+                self.assertEqual((self.temp / f"cell{suffix}{cpu.SET_ASIDE}{number}").read_text(), str(number))
+
+    def test_only_the_host_log_names_the_busiest_other_programs(self):
+        proc = self.temp / "proc"
+        proc.mkdir()
+        engine = os.getpid() + 1
+        snapshot = cpu.program_ticks
+
+        def ticks():
+            # The engine and the runner use more time than any other program.
+            for offset, (name, base, change) in enumerate([
+                    ("runner", 0, 900), ("engine", 0, 800), ("slow", 900, 1), ("worker", 1, 20),
+                    ("worker", 2, 20), ("compiler", 4, 30), ("backup", 5, 10), ("path/bin", 0, 700), ("cmd arg", 0, 600)]):
+                pid = os.getpid() + offset
+                folder = proc / str(pid)
+                folder.mkdir(exist_ok=True)
+                total = base + (change if samples.call_count % 2 == 0 else 0)
+                fields = ["S", *(["0"] * 10), str(total), *(["0"] * 8)]
+                (folder / "stat").write_text(f"{pid} ({name}) " + " ".join(fields))
+            return snapshot(proc)
+
+        timings = dict(prompt_n=1024, predicted_n=256, prompt_per_second=100, predicted_per_second=10, prompt_ms=10240)
+        samples = self.use(patch.object(cpu, "program_ticks", side_effect=ticks))
+        server = self.use(patch.object(cpu, "Popen")).return_value
+        server.pid, server.poll.return_value = engine, None
+        self.use(patch.object(cpu, "gate", return_value={}))
+        self.use(patch.object(cpu, "request", return_value=dict(timings=timings)))
+        self.use(patch.object(cpu.Watch, "watch", return_value=None))
+        self.use(patch.object(cpu.Watch, "between", return_value=(1, 1)))
+        asset = engines.releases()[engines.LLAMA]
+        with self.assertRaises(cpu.Disturbed) as error:
+            cpu.capture_alone(self.temp, "cell", engines.LLAMA, "llama.cpp", Path("m"), dict(id="org/a"), cpu.NATIVE,
+                              dict(cpusAllowedList="0,1", cpuThreads=2, maxOutputTokens=256), {}, None, asset,
+                              (Path("llama-server"), asset["tag"]), 1)
+        self.assertEqual(samples.call_count, 2 * cpu.LAUNCHES)
+        lines = [line for line in self.out.getvalue().splitlines() if "programs" in line]
+        self.assertEqual(lines, ["Busiest other programs: worker, compiler, backup"] * cpu.LAUNCHES)
+        self.assertNotIn("worker", str(error.exception))
+        for path in self.temp.glob("cell.*"):
+            self.assertNotIn("worker", path.read_text())
+
+
 class HostTest(Quiet):
     """measure_week over a stand-in for the launches."""
 
@@ -306,6 +364,10 @@ class HostTest(Quiet):
         self.clock += 60 * self.minutes(path) / (3 if task == week.SHORT else 1)
         for part, error in self.wrong.items():
             if part in stem:
+                if isinstance(error, list):
+                    if not error:
+                        continue
+                    error = error.pop(0)
                 raise error
         speed = self.speed.get(stem, 100.0)
         records = [dict(timestamp="t", metrics=dict(coldRun=i == 0, promptTokensPerSecond=speed, decodeTokensPerSecond=speed / 10, harnessStamp=cpu.STAMP),
@@ -512,6 +574,89 @@ class HostTest(Quiet):
         self.assertEqual(self.failures(), [
             "FAIL llama.cpp org/b native-benchmark-1024x256: incomplete runs",
             "FAIL litert-lm-cpu org/b native-benchmark-1024x256: other work ran"])
+
+    def test_disturbed_rows_get_their_first_launches_before_their_seconds(self):
+        a, b = [week.capture_stem(engines.LLAMA, f"org/{m}", cpu.NATIVE) for m in "ab"]
+        self.wrong = {stem: [cpu.Disturbed("other work ran")] for stem in (a, b)}
+        self.speed[a + week.TURN] = 98
+        code, manifest, host = self.run_list()
+        self.assertEqual((code, manifest["cells_with_records"]), (0, 4))
+        self.assertNotIn("FAILURES.txt", manifest["files"])
+        self.assertEqual(self.launched[6:], [a, b, a + week.TURN, b + week.TURN])
+        self.assertEqual(len(list(self.folder.glob("*.jsonl"))), 8)
+        first, second = host["anchors"]
+        self.assertIn("first launch came after the list", first["note"])
+        self.assertNotIn("note", second)
+        self.assertEqual([first[key][week.SPEEDS[0]] for key in ("start", "end", "ratio")], [100, 98, 0.98])
+        self.assertFalse(home.judge(manifest, host, dict(identifier=CPU, drift_pct=1, session_pct=10), {})[0])
+        self.assertEqual([(r["model"], r["launch"]) for r in host["retriedLaunches"]],
+                         [("org/a", "first"), ("org/b", "first"), ("org/a", "second"), ("org/b", "second")])
+        self.assertEqual(host["retriedLaunches"][0]["why"], "other work ran")
+
+    def test_missing_first_and_second_launches_follow_list_order(self):
+        a, b = [week.capture_stem(engines.LLAMA, f"org/{m}", cpu.NATIVE) for m in "ab"]
+        self.wrong = {stem: [cpu.Disturbed("other work ran")] for stem in (a + week.TURN, b)}
+        self.run_list()
+        self.assertEqual(self.launched[7:], [a + week.TURN, b, b + week.TURN])
+        self.assertEqual(self.failures(), [])
+
+    def test_only_the_disturbed_second_launch_runs_again(self):
+        stem = week.capture_stem(engines.LLAMA, "org/a", cpu.NATIVE)
+        self.wrong = {stem + week.TURN: [cpu.Disturbed("busy")]}
+        _, manifest, host = self.run_list()
+        self.assertEqual((self.launched.count(stem), self.launched.count(stem + week.TURN)), (1, 2))
+        self.assertEqual((manifest["cells_with_records"], self.failures()), (4, []))
+        self.assertEqual(host["anchors"][0]["ratio"][week.SPEEDS[0]], 1)
+        self.assertNotIn("why", host["anchors"][0])
+        self.assertEqual([r["launch"] for r in host["retriedLaunches"]], ["second"])
+
+    def test_two_more_rounds_and_no_more(self):
+        stem = week.capture_stem(engines.LLAMA, "org/b", cpu.NATIVE)
+        self.wrong = {stem: cpu.Disturbed("other work ran")}
+        _, manifest, host = self.run_list()
+        self.assertEqual((manifest["cells_with_records"], self.launched.count(stem)), (3, 3))
+        self.assertEqual([r["round"] for r in host["retriedLaunches"]], [1, 2])
+        self.assertEqual(self.failures(), [f"FAIL llama.cpp org/b {cpu.NATIVE}: other work ran"])
+
+    def test_a_disturbed_second_launch_after_a_late_start_gets_the_next_round(self):
+        stem = week.capture_stem(engines.LLAMA, "org/b", cpu.NATIVE)
+        self.wrong = {stem: [cpu.Disturbed("busy")], stem + week.TURN: [cpu.Disturbed("busy again")]}
+        _, manifest, host = self.run_list()
+        self.assertEqual((manifest["cells_with_records"], self.failures()), (4, []))
+        self.assertEqual([(r["round"], r["launch"]) for r in host["retriedLaunches"]],
+                         [(1, "first"), (1, "second"), (2, "second")])
+
+    def test_no_time_for_a_disturbed_launch(self):
+        stem = week.capture_stem(engines.LITERT, "org/b", cpu.NATIVE)
+        self.wrong = {stem: [cpu.Disturbed("busy")]}
+        self.minutes = lambda path: 1
+        with patch.object(week.time, "monotonic", lambda: self.clock):
+            code, manifest, host = self.run_list("--minutes", "7")
+        self.assertEqual((code, manifest["cells_with_records"], self.launched.count(stem)), (0, 3, 1))
+        self.assertEqual(host["retriedLaunches"], [])
+        self.assertIn("busy. No time left", self.failures()[0])
+
+    def test_a_busy_host_stops_only_the_extra_rounds(self):
+        stems = [week.capture_stem(r, "org/b", cpu.NATIVE) for r in (engines.LLAMA, engines.LITERT)]
+        self.wrong = {stem: [cpu.Disturbed("busy")] for stem in stems}
+        self.wrong[stems[1]].append(cpu.HostBusy("the host stayed busy"))
+        code, manifest, host = self.run_list()
+        self.assertEqual((code, manifest["state"], manifest["cells_with_records"]), (0, "complete", 3))
+        self.assertEqual(self.launched[6:], stems)
+        self.assertEqual(len(host["retriedLaunches"]), 2)
+        self.assertTrue(all(a["ratio"] for a in host["anchors"]))
+        self.assertEqual(len(self.failures()), 2)
+        self.assertIn("second launch", self.failures()[0])
+        self.assertIn("host stayed busy", self.failures()[1])
+
+    def test_a_disturbed_new_release_gets_no_extra_round(self):
+        self.write("a", new="b2")
+        self.wrong = {"__beside": cpu.Disturbed("busy")}
+        _, manifest, host = self.run_list()
+        self.assertEqual((manifest["cells_with_records"], manifest["new_release_cells"]), (2, 0))
+        self.assertEqual((host["retriedLaunches"], self.failures()), ([], []))
+        self.assertEqual(len(host["newReleaseFailures"]), 1)
+        self.assertEqual(sum("__beside" in s for s in self.launched), 1)
 
     def test_a_model_file_that_is_not_the_fetched_one_is_not_measured(self):
         path = week.model_path("org/b", dict(file="b.bin", revision="a" * 40))
@@ -761,9 +906,64 @@ class ReaderTest(Quiet):
             device_identifier=CPU, platform="linux", started=f"{day} 06:00:00", ended=f"{day} 07:00:00", admitted=True,
             verdict="COMPLETED", reason="ok", anchor=None, own_anchor="its first rows read the same at its end", runner_exit=0,
             cells_expected=2, cells_with_records=2)))
+        return self.check_session(folder)
+
+    def check_session(self, folder):
         done = subprocess.run([sys.executable, "-B", str(engines.ROOT / "scripts/session_check.py"), str(folder), "--no-text-screen", "--user", "nobody",
                                "--json", str(self.temp / "check.json")], capture_output=True, text=True)
         return folder, done.returncode, done.stdout + done.stderr
+
+    def test_the_session_check_after_extra_rounds(self):
+        """Use the host's records, manifest and anchors all the way through collection and the session check."""
+        self.use(patch.object(week, "MODELS", self.temp / "models"))
+        self.use(patch.object(week, "private_words", return_value=[]))
+        self.use(patch.object(week, "host_facts", return_value=dict(cpu=CPU, harnessStamp=cpu.STAMP)))
+        cells = self.temp / "list.cells"
+        cells.write_text(QWEN + " anchor=1\n" + QWEN.replace("org/a", "org/b").replace("a.gguf", "b.gguf") + "\n")
+        rows = week.read_cells(cells)
+        for _, model, _, opts in rows:
+            path = week.model_path(model, opts)
+            path.parent.mkdir(parents=True)
+            path.write_bytes(b"model")
+            week.note_of(path).write_text(sha(b"model"))
+        asset = engines.releases()[engines.LLAMA]
+        conditions = dict(cpusAllowedList="0,1", cpuThreads=2, contextTokens=2048, maxOutputTokens=256)
+        entry = dict(identifier=CPU, display="Linux", drift_pct=5, session_pct=10, parts=[dict(cells=self.path("list.cells"))])
+        with patch.object(job, "LOG_DIR", self.temp / "logs"):
+            firing = home.Firing({}, entry, dict(linux_host="box", linux_queue="queue"), argparse.Namespace())
+        firing.raw = self.temp / "raw"
+        firing.state = dict(campaign=f"{self.DAY}-dashboard-v1-linux-cpu-0600-linux")
+        self.use(patch.object(firing.host, "private_words", return_value=[]))
+
+        def runs(argv, env, task, thinking, log, *args):
+            tries[log.name] = n = tries.get(log.name, 0) + 1
+            log.write_text(f"try {n}")
+            busy = n <= cpu.LAUNCHES or (missing and "org_b" in log.name)
+            for i in range(cpu.RUNS):
+                metrics = dict(promptTokenCount=1024, generatedTokenCount=256, promptTokensPerSecond=100, decodeTokensPerSecond=10)
+                yield metrics, None, dict(notAlone="other work ran") if busy else {}, i == 0
+
+        self.use(patch.object(cpu, "llama_runs", runs))
+        for missing in (False, True):
+            tries = {}
+            args = argparse.Namespace(out=self.temp / str(missing), campaign=firing.state["campaign"], minutes=30, max_wait=60)
+            run = week.Week(args, rows, dict(systemName="Linux", modelIdentifier=CPU), conditions,
+                            {engines.LLAMA: [asset]}, {asset["tag"]: (Path("llama-server"), asset["tag"])})
+            run.folder.mkdir(parents=True)
+            run.close("complete", drift=run.run())
+            with patch.object(firing.host, "bring", lambda name, room: shutil.copytree(run.folder, room / name)):
+                session, folder = firing.collect("done")
+            self.assertTrue(session["admitted"], session["reason"])
+            self.assertEqual(session["cells_with_records"], 1 if missing else 2)
+            _, code, said = self.check_session(folder)
+            if missing:
+                self.assertIn("HOLD 1", said)
+                self.assertIn("partial", said)
+                self.assertIn("failures", said)
+            else:
+                self.assertEqual(code, 0, said)
+                self.assertIn("PASS 1  HOLD 0", said)
+                self.assertEqual(len(list(folder.glob("*.jsonl"))), 4)
 
     def test_a_whole_session_passes_the_check(self):
         folder, code, said = self.session()

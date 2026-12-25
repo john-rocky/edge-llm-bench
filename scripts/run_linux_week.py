@@ -13,9 +13,10 @@ The launches are linux_launch.py's: each waits for a quiet host, reads everythin
 set aside and repeated when something ran beside it. LiteRT-LM keeps its CPU weight cache. A separate launch
 that writes it does not count. Every pinned row has two counted launches: the 1,024/256 rows run once, then the
 short chats, then all of them again in the opposite order (A B ... B A), so that no engine always runs after the same other
-one. When the time does not reach, second launches are left out, the short chats' first. The rows marked anchor=1 stand
-first, so they also close the list: the host's drift between their two launches goes into HOST.json. cpu-threads=N on a row
-is its engine's thread count; without it, one thread per physical core.
+one. When time runs short, the list leaves out second launches, starting with the short chats. Up to two extra rounds
+then try the disturbed pinned rows in list order. A row that gets its first launch late gets a second at the end of the
+round. The rows marked anchor=1 normally open and close the list. HOST.json gives the drift between their two launches.
+cpu-threads=N sets the engine's thread count. The default is one thread per physical core.
 
 A beside=TAG row runs that release (ops/linux-engines.json) right before or after the pinned row it copies, pinned first
 on one row and new first on the next. What goes wrong with the new release is a line of HOST.json, never one of
@@ -39,6 +40,7 @@ to measure here (arguments, another CPU, a missing file); 3: the host did not st
 this machine, and this call did nothing.
 """
 import argparse
+from collections import deque
 import contextlib
 import datetime
 import fcntl
@@ -83,6 +85,7 @@ FETCH_TRIES = 4
 BLOCK = 1 << 20
 MANIFEST = "MANIFEST.json"
 NEW_RELEASE_TRIES = 2
+EXTRA_ROUNDS = 2
 HANGS, HANGS_S = 3, 600       # a new release's launch is over after so many times the longest launch so far, or so many seconds
 CUT = ".quarantine-cut-"      # after the name of the log of a launch that an ended runner left behind
 TURN = "__turn2"             # in the name of the second launch of a row
@@ -342,6 +345,8 @@ class Week:
         self.folder = args.out / args.campaign
         self.expected, self.done, self.done_new = len(self.rows), 0, 0
         self.failures, self.new_failures, self.digests = [], [], {}
+        self.anchors, self.retries = {}, []
+        self.pending = {}   # row[:3] -> (mark of the missing launch, why it is missing)
         self.took, self.broke = {}, []   # row[:3] -> (its longest launch so far, model file bytes); the tag of each launch that failed
         self.started, self.deadline = utc_now(), time.monotonic() + args.minutes * 60
         for log in self.folder.glob("*.log"):   # of a launch that was cut
@@ -351,7 +356,7 @@ class Week:
     def is_new(self, row, asset):
         return asset is not self.versions[row[0]][0]
 
-    def measure(self, row, asset, mark="", pinned_left=()):
+    def measure(self, row, asset, mark="", pinned_left=(), retry=False):
         """The records of one launch of a row that ran alone; those an earlier call of this run left are taken."""
         runtime, model, task, opts = row
         stem = capture_stem(runtime, model, task, asset["tag"] if self.is_new(row, asset) else None) + mark
@@ -370,7 +375,7 @@ class Week:
         conditions = dict(self.conditions, cpuThreads=int(opts.get("cpu-threads", self.conditions["cpuThreads"])))
         size, begun, new = record_model["onDiskSizeBytes"], time.monotonic(), self.is_new(row, asset)
         wait, end = self.args.max_wait, {}
-        if new or runtime == engines.LITERT:
+        if new or retry or runtime == engines.LITERT:
             end = dict(until=self.over_at(row, asset, pinned_left) if new else self.deadline)
             wait = int(max(0, min(wait, end["until"] - begun)))
         done = False
@@ -475,11 +480,76 @@ class Week:
     def given_up(self, asset):
         return self.broke.count(asset["tag"]) >= NEW_RELEASE_TRIES
 
+    def launch_failed(self, row, mark, why):
+        if mark == TURN:
+            if row[:3] in self.anchors:
+                self.anchors[row[:3]]["why"] = why
+            why = f"second launch: {why}"
+        self.fail(row, None, why)
+
+    def pinned(self, row, mark, pinned_left=(), retry=False):
+        """Keep a first launch or finish its pair. Only a disturbance can wait for another round."""
+        key = row[:3]
+        try:
+            records = self.measure(row, self.versions[row[0]][0], mark, pinned_left, retry=retry)
+            if row[3].get("anchor"):
+                speeds = warm(records)
+        except cpu.HostBusy:
+            raise
+        except CELL_ERRORS as exc:
+            why = " ".join(str(exc).split())
+            if isinstance(exc, cpu.Disturbed):
+                self.pending[key] = (mark, why)
+            else:
+                self.pending.pop(key, None)
+                self.launch_failed(row, mark, why)
+            return why
+
+        self.pending.pop(key, None)
+        if not mark:
+            self.done += 1
+            if row[3].get("anchor"):
+                self.anchors[key] = dict(runtime=ARMS[row[0]], model=row[1], task=row[2], start=speeds, end=None, ratio=None)
+                if retry:
+                    self.anchors[key]["note"] = "The first launch came after the list."
+        elif key in self.anchors:
+            entry = self.anchors[key]
+            entry["end"] = speeds
+            entry["ratio"] = {k: round(entry["end"][k] / entry["start"][k], 4) for k in SPEEDS}
+
+    def retry_disturbed(self, rows):
+        """Try the missing launches in list order. Close newly started pairs at the end of that round."""
+        for number in range(1, EXTRA_ROUNDS + 1):
+            todo = deque(row for row in rows if row[:3] in self.pending)
+            while todo:
+                row = todo.popleft()
+                key = row[:3]
+                mark, why = self.pending[key]
+                if not self.fits(row, []):
+                    del self.pending[key]
+                    self.launch_failed(row, mark, f"{why}. No time left for another launch.")
+                    continue
+                launch = "second" if mark else "first"
+                print(f"== extra round {number}, {launch} launch: {' '.join(key)}", flush=True)
+                attempt = dict(runtime=ARMS[row[0]], model=row[1], task=row[2], launch=launch, round=number, why=why)
+                self.retries.append(attempt)
+                try:
+                    error = self.pinned(row, mark, retry=True)
+                except cpu.HostBusy as exc:
+                    attempt["outcome"] = str(exc)
+                    self.pending[key] = (mark, f"{why}. {exc}")
+                    return
+                attempt["outcome"] = "measured" if error is None else error
+                if not mark and error is None:
+                    self.pending[key] = (TURN, "the first launch came after the list")
+                    todo.append(row)
+
     def run(self):
-        """The list, then its rows again from the last to the first -> the host's drift between the anchors' two launches."""
+        """The list, the closing launches in reverse order, then the missing launches of disturbed rows."""
         self.check_files()
-        anchors, plan = [], order(self.rows, self.tags, self.versions)
-        closing = [row for row, asset in reversed(plan) if not self.is_new(row, asset)]
+        plan = order(self.rows, self.tags, self.versions)
+        pinned = [row for row, asset in plan if not self.is_new(row, asset)]
+        closing = pinned[::-1]
         for at, (row, asset) in enumerate(plan):
             new = self.is_new(row, asset)
             if new and self.given_up(asset):
@@ -489,39 +559,28 @@ class Week:
                 self.fail(row, asset, "left out: the pinned rows need the time that is left")
                 continue
             print(f"== {row[0]} {asset['tag']} {row[1]} {row[2]}", flush=True)
+            if not new:
+                self.pinned(row, "", pinned_left)
+                continue
             try:
-                records = self.measure(row, asset, pinned_left=pinned_left)
+                self.measure(row, asset, pinned_left=pinned_left)
             except cpu.HostBusy as exc:
-                if not new:
-                    raise
                 self.fail(row, asset, exc)
-                continue
             except CELL_ERRORS as exc:
-                self.broke += [asset["tag"]] * new
+                self.broke.append(asset["tag"])
                 self.fail(row, asset, exc)
-                continue
-            self.done, self.done_new = self.done + (not new), self.done_new + new
-            if row[3].get("anchor") and not new:
-                anchors.append((row, asset, warm(records)))
-        drift = [dict(runtime=ARMS[row[0]], model=row[1], task=row[2], start=start, end=None, ratio=None) for row, _, start in anchors]
+            else:
+                self.done_new += 1
         for at, row in enumerate(closing):
             if not (self.folder / f"{capture_stem(*row[:3])}.jsonl").exists():
-                continue   # its first launch gave no records: a line of FAILURES.txt says why
-            entry = next((e for e in drift if (e["runtime"], *(e[k] for k in ("model", "task"))) == (ARMS[row[0]], *row[1:3])), {})
+                continue
             if not row[3].get("anchor") and not self.fits(row, closing[at + 1:]):
                 self.fail(row, None, "second launch: left out, the closing rows need the time that is left")
                 continue
             print(f"== second launch: {row[0]} {row[1]} {row[2]}", flush=True)
-            try:
-                entry["end"] = warm(self.measure(row, self.versions[row[0]][0], mark=TURN, pinned_left=closing[at + 1:]))
-                if entry.get("start"):
-                    entry["ratio"] = {key: round(entry["end"][key] / entry["start"][key], 4) for key in SPEEDS}
-            except cpu.HostBusy:
-                raise
-            except CELL_ERRORS as exc:
-                entry["why"] = " ".join(str(exc).split())
-                self.fail(row, None, f"second launch: {entry['why']}")
-        return drift
+            self.pinned(row, TURN, closing[at + 1:])
+        self.retry_disturbed(pinned)
+        return [self.anchors[row[:3]] for row in pinned if row[:3] in self.anchors]
 
     def steady(self):
         """The same rows pass after pass -> no drift entry; STEADY.json holds the passes."""
@@ -551,13 +610,20 @@ class Week:
 
     def close(self, state, reason="", drift=()):
         """What the folder says about itself, then the scrub, then the manifest."""
+        for row in self.rows:
+            if row[:3] in self.pending:
+                self.launch_failed(row, *self.pending[row[:3]])
+        failures = self.folder / "FAILURES.txt"
         if self.failures:
-            (self.folder / "FAILURES.txt").write_text("\n".join(self.failures) + "\n")
+            failures.write_text("\n".join(self.failures) + "\n")
+        else:
+            failures.unlink(missing_ok=True)
         write_json(self.folder / "HOST.json", dict(
             host_facts(self.device, self.conditions), started=self.started, ended=utc_now(), state=state, reason=reason,
             engines={runtime: [dict(tag=a["tag"], sha256=a["artifact_sha256"]) for a in files]
                      for runtime, files in self.versions.items()},
-            othersLimitCores=cpu.OTHERS_LIMIT, anchors=list(drift), newReleaseFailures=self.new_failures,
+            othersLimitCores=cpu.OTHERS_LIMIT, anchors=list(drift), retriedLaunches=self.retries,
+            newReleaseFailures=self.new_failures,
             setAside=sorted(p.name for p in self.folder.iterdir() if cpu.SET_ASIDE in p.name or CUT in p.name)))
         scrub(self.folder)
         files = {str(p.relative_to(self.folder)): sha256(p) for p in sorted(self.folder.rglob("*")) if p.is_file()}

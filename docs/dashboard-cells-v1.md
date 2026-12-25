@@ -2160,10 +2160,17 @@ named Hub commit, platform `linux`, measured once a week by the machine's own fi
   threads; its text rows are cold.
 - **Alone:** the machine is not used for this list alone. A launch starts after three one-second readings in a row with
   at most 0.25 cores in use. While it runs, all CPU time that is neither the engine's nor the runner's is read twice a second, with
-  the CPUs the engine may use. The prefill and the decode of a run are judged apart, each on its own time: a launch is set aside and
-  repeated, at most three times, when one of them had more than 0.25 cores of other work beside it on average, when the readings
-  cover less than three quarters of it, or when the engine could use other CPUs than the record names. A phase shorter than a second
-  is judged on the second it ends with. Each record carries `othersCoresPrefill` and `othersCoresDecode`, `othersCores` for the
+  the CPUs the engine may use. The prefill and the decode are judged separately. The runner sets a launch aside if either
+  phase averaged more than 0.25 cores of other work or the readings covered less than three quarters of it. It does the same
+  if the engine could use other CPUs than the record names. A phase shorter than a second is judged on the second it ends with.
+  When the runner sets a launch aside, the host log names up to three other programs that used the most CPU time.
+  It gives only their short names.
+  If none of three tries ran alone, the launch is disturbed. After the second launches, the runner tries the disturbed
+  pinned rows in list order for up to two more rounds, as time allows. A row that gets its first launch in a round gets
+  its second at the end of that round. A release beside the pin gets no extra round. `HOST.json` lists each extra attempt
+  and its reason in `retriedLaunches`. If the host stays busy in an extra round, the runner stops trying and keeps the
+  measurements it has. Only pinned rows still missing a launch keep a line in `FAILURES.txt`.
+  Each record carries `othersCoresPrefill` and `othersCoresDecode`, `othersCores` for the
   whole run with the load before it, the highest reading as `othersCoresPeak`, and the clock (`cpuMHzMedian`). Why 0.25: with
   0.3 to 0.4 cores beside them, runs on this machine lost up to 3.5 % of their decode speed, and one with 0.2 to 0.3 beside its
   prefill 13.5 % of that.
@@ -2173,7 +2180,8 @@ named Hub commit, platform `linux`, measured once a week by the machine's own fi
   (`metrics.harnessStamp`, a new word whenever the runner measures in another way or an engine gets another number of threads) and the system with its build
   (`device.systemVersion`, `systemBuild`, `systemDistribution`). llama.cpp's own log (`-lv 4`) names its threads, the CPU's
   features, the packed weights and the cache.
-- **Anchor:** the first two Qwen3-0.6B benchmark rows open the list, so their second launches close it. The session is admitted
+- **Anchor:** the first two Qwen3-0.6B benchmark rows normally open and close the list. If an anchor starts after the list,
+  `HOST.json` says so next to its start and end speeds. The same limits apply. The session is admitted
   when they read within `drift_pct` of their start and, on the same release and the same way of measuring, within `session_pct`
   of the last admitted session.
 - **A row without a number:** the list is posted with the rows it has, and measured a second time at the week's next slot. The
