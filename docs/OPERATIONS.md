@@ -571,27 +571,16 @@ Show measurements under the new name right away. For each runtime and processor
 without a trial here, say “not tried on this Mac”. Leave off speed factors and
 faster-form marks. Use the provisional 5% width and say it has not been measured.
 
-After `./bench setup`, install both Python MLX versions and ONNX Runtime GenAI
-as described in `dashboard-cells-v1.md` and `ortgenai-arm-v1.md`. Stage the
-public models in a folder reserved for these lists. The staging command checks
-the files against this checkout and keeps 25 GB free. Give it `--check` to
-check them offline. Run each list once by hand in the same shell. One round
-runs each group in both directions.
+After `./bench setup`, run `./bench forms --plan` to see the downloads, time and
+any missing packages. Close other programs and run `./bench forms --publish`.
+It checks the files, keeps 25 GB free and runs each group forwards and backwards.
+Repeat the command after a stop. For an existing set of runs, use
+`./bench forms --read FOLDER --publish`. Review any hand-written lines beside
+the measurements before adding `--replace`. Without `--publish` the choices
+stay in `~/.config/edge-llm-bench/fastest-forms.tsv`.
 
-```sh
-catalog=matrices/new-mac-forms.catalog.json
-stage="$HOME/.cache/edge-llm-bench/new-mac"
-BENCH_EXTRA_CATALOG=$catalog python3 scripts/stage_mac.py --root "$stage" \
-  matrices/new-mac-forms.cells matrices/new-mac-forms-large.cells matrices/sampler-mac.cells
-export BENCH_MODELS_DIR="$stage/models" BENCH_COREAI_MODELS_DIR="$stage/core-ai"
-export HF_HUB_CACHE="$stage/hub" HF_HUB_OFFLINE=1
-BENCH_EXTRA_CATALOG=$catalog ./bench matrix matrices/new-mac-forms.cells --platform mac --campaign new-mac-forms
-BENCH_EXTRA_CATALOG=$catalog ./bench matrix matrices/new-mac-forms-large.cells --platform mac --campaign new-mac-forms-large
-./bench matrix matrices/sampler-mac.cells --platform mac --campaign new-mac-sampler
-```
-
-Run `python3 scripts/check_fastest_forms.py` to find remaining trials. Record
-the evidence under this Mac alone in `methodology/fastest-forms.tsv`. After two
+The separate test of how LiteRT-LM picks tokens is still in `matrices/sampler-mac.cells`.
+Run `python3 scripts/check_fastest_forms.py` for remaining trials. After two
 weekly runs, count widths once with `python3 scripts/widths.py` on a copy of
 the summary containing only this Mac. Review the counts before publishing them.
 

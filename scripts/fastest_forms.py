@@ -9,6 +9,7 @@ import collections
 import csv
 import datetime
 import functools
+import json
 import math
 import os
 import re
@@ -75,11 +76,26 @@ def read_shows(text, where=""):
     return out
 
 
+def local_table():
+    return os.path.expanduser("~/.config/edge-llm-bench/fastest-forms.tsv")
+
+
+# Comments keep the individual trials behind the lines. The columns alone cannot
+# distinguish a model measured at both widths, or name the winner of a tie.
+TRIAL = "# forms\t"
+
+
 def load(path):
     """The lines of the table, each a dict of its columns with the parsed `times`, `shows` and `watch`. The order of the columns is free, and a column that
     is not one of COLUMNS is for another reader: it comes along as text and is not looked at."""
     with open(path, encoding="utf-8", newline="") as fh:
-        rows = list(csv.reader((x for x in fh if not x.startswith("#")), delimiter="\t", quoting=csv.QUOTE_NONE))
+        text = fh.readlines()
+    trials = collections.defaultdict(list)
+    for line in text:
+        if line.startswith(TRIAL):
+            _, name, data = line.split("\t", 2)
+            trials[name].append(json.loads(data))
+    rows = list(csv.reader((x for x in text if not x.startswith("#")), delimiter="\t", quoting=csv.QUOTE_NONE))
     head = rows[0] if rows else []
     if set(COLUMNS) - set(head) or len(set(head)) != len(head):
         raise Broken(f"{path}: the first line has to name the columns {', '.join(COLUMNS)}, each once")
@@ -92,6 +108,8 @@ def load(path):
         if x["id"] in seen:
             raise Broken(f"{where}: this id stands twice")
         seen.add(x["id"])
+        if x["id"] in trials:
+            x["trials"] = trials[x["id"]]
         for field, words in (("platform", PLATFORMS), ("processor", PROCESSORS), ("status", STATUS), ("proof", PROOFS)):
             if x[field] not in words:
                 raise Broken(f"{where}: {field} {x[field]!r}, not one of {', '.join(words)}")
@@ -102,7 +120,7 @@ def load(path):
         joins = {"fastest": JOINS[:1], "open": JOINS, "file": JOINS[2:]}.get(x["status"], ("-",))
         if x["joins"].replace("adds?", "adds") not in joins:
             raise Broken(f"{where}: joins {x['joins']!r}; a line that is {x['status']} has {' or '.join(joins)}")
-        x["devices"] = None if x["devices"] == "all" else [d.strip() for d in x["devices"].split(",")]
+        x["devices"] = None if x["devices"] == "all" else [d.strip() for d in re.split(r",(?![0-9])", x["devices"])]
         x["times"], x["shows"] = read_times(x["times"], where), read_shows(x["shows"], where)
         x["since"] = x["since"] if x["since"] in ("always", "not yet", "-") else datetime.date.fromisoformat(x["since"])
         x["checked_on"] = datetime.date.fromisoformat(x["checked_on"])
@@ -138,9 +156,17 @@ def _loaded(path, changed):
     return load(path)
 
 
-def table(path=None):
-    """The lines of this checkout's table, [] where it has none. Read once for each state of the file."""
+@functools.lru_cache(maxsize=4)
+def _both(public, changed, local, written):
+    return (_loaded(public, changed) if changed else []) + [dict(x, local=True) for x in _loaded(local, written)]
+
+
+def table(path=None, local=False):
+    """The lines of this checkout's table, [] where it has none. Read once for each state of the file. The tables and the page are made from
+    this checkout alone. With `local` come the lines too that `./bench forms` found on this computer."""
     path = path or os.path.join(ROOT, TABLE)
+    if local and os.path.isfile(local_table()):
+        return _both(path, os.stat(path).st_mtime_ns if os.path.isfile(path) else None, local_table(), os.stat(local_table()).st_mtime_ns)
     return _loaded(path, os.stat(path).st_mtime_ns) if os.path.isfile(path) else []
 
 
@@ -180,6 +206,21 @@ def on_device(x, device):
     return x["devices"] is None or device in x["devices"]
 
 
+def for_device(row, lines):
+    """Prefer a measurement here to the same form for all devices, and a local line to a public one."""
+    mine = {}
+    for x in lines:
+        if place_of(x) != row["place"] or not on_device(x, row["shown"]):
+            continue
+        key = x["id"].partition("@")[0]
+        if key not in mine:
+            key = next((k for k, old in mine.items() if old["form"] == x["form"] and
+                        (old.get("local") or x.get("local") or bool(old["devices"]) != bool(x["devices"]))), key)
+        if key not in mine or x["devices"] or not mine[key]["devices"]:
+            mine[key] = x
+    return list(mine.values())
+
+
 UNTRIED_MAC = "not tried on this Mac"
 
 
@@ -188,7 +229,8 @@ def untried_mac(place, device, lines):
     if place[0] != "mac":
         return False
     choices = [x for x in lines if x["status"] == "fastest" and place_of(x) == place]
-    return bool(choices) and not any(on_device(x, device) for x in choices)
+    return bool(choices) and not any(on_device(x, device) for x in choices) and not any(
+        (x.get("trials") or x.get("local") and x["devices"]) and place_of(x) == place and on_device(x, device) for x in lines)
 
 
 def engine(arm):
@@ -246,6 +288,13 @@ def factors(x, r):
     """How many times faster the form is than this number: {metric: factor or None}, {} where the table does not say."""
     if "shown" in r and not on_device(x, r["shown"]):
         return {}
+    if x.get("trials") and x["times"] and x["status"] != "file":
+        from form_answers import width
+        bits = width(r) if "model_id" in r and "model_file" in r and "quantization" in r else None
+        if bits:
+            return next(({k: round(v, 2) for k, v in t["gains"].items() if round(v, 2) > 1}
+                         for t in x["trials"] if t["verdict"] == "faster" and str(t["bits"]) == bits
+                         and one_model(t["model"]) == one_model(r["model"]) and t["task"] == r["task"]), {})
     named = {one_model(m) for models, _, _ in x["times"] for m in models or ()}
     out = {}
     for models, tasks, got in x["times"]:
@@ -272,7 +321,7 @@ def known(row, lines):
     the fastest of its place, then the best proven, then the one with the larger gain."""
     if untried_mac(row["place"], row["shown"], lines):
         return None
-    mine = [x for x in lines if place_of(x) == row["place"] and on_device(x, row["shown"])]
+    mine = for_device(row, lines)
     found = [Form(x, gains, next((k for k in mine if k["status"] == "kept" and fits(k["shows"], row)), None)) for x in mine
              if x["proof"] in KNOWN and (x["status"] == "fastest" and not in_form(x, row) or x["status"] == "open" and not (x["shows"] and fits(x["shows"], row)))
              and (gains := {m: v for m, v in factors(x, row).items() if not isinstance(v, AtMost)})]
@@ -284,7 +333,7 @@ def state(row, lines):
     release, file or setting, and no gain is on record for it), "" (the table has no line for its place)."""
     if untried_mac(row["place"], row["shown"], lines):
         return UNTRIED_MAC
-    first = next((x for x in lines if x["status"] == "fastest" and place_of(x) == row["place"] and on_device(x, row["shown"])), None)
+    first = next((x for x in for_device(row, lines) if x["status"] == "fastest"), None)
     return "faster" if known(row, lines) else "" if first is None else "fastest" if in_form(first, row) else "open"
 
 

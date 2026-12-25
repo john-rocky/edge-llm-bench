@@ -110,6 +110,9 @@ jobs:
       - name: "the public files of the new-Mac lists: each row has a pin, a changed file is refused, 25 GB stay free (made-up files; no network)"
         if: ${{ !cancelled() }}
         run: python scripts/test_stage_mac.py
+      - name: read two public forms in turns and choose the faster one on this computer (made-up records, no network)
+        if: ${{ !cancelled() }}
+        run: python scripts/test_forms.py
       - name: phone serials are stored as their hash
         if: ${{ !cancelled() }}
         run: python scripts/test_hash_ddp_serials.py

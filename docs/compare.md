@@ -1,10 +1,14 @@
 # Compare one model across runtimes
 
 `./bench compare` measures one model's LiteRT-LM, llama.cpp and MLX files that store the weights at the same number of
-bits, in one session on one Mac, Linux computer, Windows PC or phone. Without `--device` it measures the computer it
+bits, in one set of runs on one Mac, Linux computer, Windows PC or phone. Without `--device` it measures the computer it
 runs on. The MLX files run in MLX's Swift package, not in its Python package (mlx-lm).
 On a Mac, an ExecuTorch file and a Core AI file of the model join them when the model list
 ([model-list.md](model-list.md)) has one at these bits. It has one only after the file's answers passed the list's check.
+
+On a new Mac, run `./bench forms --plan` to check space and time, then `./bench forms` once while the Mac is quiet.
+To try just two models, use `./bench forms --models q06,e2b`.
+The plan and report name the faster files or settings that `compare` uses at the same bits unless you add `--default-forms`.
 
 ```bash
 ./bench compare --list

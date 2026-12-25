@@ -152,6 +152,10 @@ def newest_lock_litert_tag():
 
 
 def check_mac(required):
+    if sys.platform == "darwin":
+        import forms
+        if hint := forms.mac_hint():
+            check(SKIP, "fastest forms", hint)
     lvl = FAIL if required else WARN
     try:
         bench_setup.check_mac("./bench doctor")

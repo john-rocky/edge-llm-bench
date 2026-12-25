@@ -486,7 +486,12 @@ def do_profile(argv):
 
 def main():
     typed = ".\\bench.cmd" if os.name == "nt" else "./bench"
-    ap = argparse.ArgumentParser(prog=typed, description=HELP.replace("./bench", typed),
+    description = HELP.replace("./bench", typed)
+    if sys.platform == "darwin" and sys.argv[1:2] in (["--help"], ["-h"]):
+        import forms
+        if hint := forms.mac_hint():
+            description += "\n" + hint
+    ap = argparse.ArgumentParser(prog=typed, description=description,
                                  formatter_class=argparse.RawDescriptionHelpFormatter)
     sub = ap.add_subparsers(dest="cmd", required=True, metavar="COMMAND")
 
@@ -531,6 +536,10 @@ def main():
     sub.add_parser("where", help="of one row: its records, its place on the page, when it is measured next, how to measure it now")
     if forwarded[:1] == ["where"]:
         return subprocess.call([PY, os.path.join(ROOT, "scripts", "where_row.py"), *forwarded[1:]])
+
+    sub.add_parser("forms", help="find the fastest public files and settings on this Mac")
+    if forwarded[:1] == ["forms"]:
+        os.execv(PY, [PY, os.path.join(ROOT, "scripts", "forms.py"), *forwarded[1:]])
 
     sub.add_parser("compare", help="measure one model in several runtimes, on this computer or a phone")
     sub.add_parser("answers", help="count right answers to school maths questions")

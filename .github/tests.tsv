@@ -24,6 +24,7 @@ cells-valid	5	python scripts/test_long_inputs.py	the monthly long-input lists (n
 cells-valid	2	python scripts/test_list_builds.py	the check of the builds that the lists name (lists made by the test; no network)
 cells-valid	1	python scripts/test_measured_files.py	which model file a row measures and where this host has it (made-up Hub caches; no device, no network)
 cells-valid	1	python scripts/test_stage_mac.py	the public files of the new-Mac lists: each row has a pin, a changed file is refused, 25 GB stay free (made-up files; no network)
+cells-valid	5	python scripts/test_forms.py	read two public forms in turns and choose the faster one on this computer (made-up records, no network)
 weekly-job-selftest	10	python scripts/model_files_ahead.py check	the content of every model file of the lists is on record (no network)
 weekly-job-selftest	20	python scripts/test_model_files_ahead.py	the daily step that fetches them (a made-up Hub in a temp folder; no network)
 weekly-job-selftest	5	python scripts/test_rows_too_large.py	a row above the size limit this bench sets for a phone needs an exception, the rest of its list stands (no device, no network)

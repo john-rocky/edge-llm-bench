@@ -506,6 +506,75 @@ def select_files(model, known, target_set, local, platform="mac"):
     return selected
 
 
+def local_forms(files, model, known, device):
+    """Apply trials of this Mac only. The two tasks must be able to run the same file."""
+    if not device or not os.path.isfile(fastest_forms.local_table()):
+        return
+    import forms
+    table = fastest_forms.table(fastest_forms.local_table())
+    name = fastest_forms.one_model(logical_model(model["base"]).split(" (")[0])
+    for file in files:
+        if "local" in file:
+            continue
+        runtime, target = file["runtime"], file["set"]
+        here = {"place": ("mac", "GPU", runtime), "shown": device}
+        lines = [x for x in fastest_forms.for_device(here, table) if x["devices"]]
+        trials = [forms.Trial(**t) for x in lines for t in x.get("trials", []) if fastest_forms.one_model(t["model"]) == name
+                  and t["task"] in TASKS and str(t["bits"]) == target[1]]
+        notes, wanted = [], set()
+        for _, _, t in forms.choices(trials).values():
+            if t.files[0] != t.files[1]:
+                if t.verdict != "same":
+                    wanted.add(tuple(t.files[t.winner()]))
+            elif t.verdict == "faster":
+                if t.form == "mac-gpu-mlx-26b" or (t.form == "mac-gpu-mlx" and t.model == "Gemma 4 E2B"):
+                    file["sdpa"] = True
+                    notes.append("MLX Swift uses MLX_SDPA_D512_MIN_KL=1000000")
+                else:
+                    line = next(x for x in lines if x["id"].partition("@")[0] == t.form)
+                    notes.append("compare cannot run " + line["form"])
+        # A file written by hand has the table columns alone.
+        for x in lines:
+            if "@" in x["id"] or x["status"] not in ("fastest", "open", "file") or x["proof"] != "measured in turns":
+                continue
+            if x["status"] == "file" and x["form"][0] != target[1]:
+                continue
+            if not any(fastest_forms.factors(x, dict(model=name, task=task)) for task in TASKS):
+                continue
+            if x["id"].partition("@")[0] == "mac-gpu-mlx" and name == "gemma4e2b":
+                file["sdpa"] = True
+                notes.append("MLX Swift uses MLX_SDPA_D512_MIN_KL=1000000")
+            elif any(c in ("model_file", "model_id") and positive for group in x["shows"] for c, positive, _ in group):
+                matches = [f for f in model_list.members(model, target, runtime)
+                           if fastest_forms.fits(x["shows"], dict(model_id=f["repo"], model_file=f["file"]))]
+                if len(matches) == 1:
+                    wanted.add((matches[0]["repo"].lower(), Path(matches[0]["file"]).name.lower()))
+        if len(wanted) > 1:
+            notes.append("the tasks chose different files, so compare keeps the listed file")
+        elif wanted:
+            repo, filename = wanted.pop()
+            available = model_list.members(model, target, runtime)
+            found = next((f for f in available if f["repo"].lower() == repo and Path(f["file"]).name.lower() == filename
+                          and f["sha256"] not in model_list.broken_contents(model)), None)
+            bits = known.get(found["sha256"]) if found else None
+            if (found and bits and model_files.set_of(bits) == target and bits["format"] == model_files.FORMATS[runtime]
+                    and (found.get("fixed_context") or CONTEXT) >= CONTEXT
+                    and all(model_files.same_shape(bits, other["bits"]) for other in files if "local" in other)):
+                settings = {k: file[k] for k in ("sdpa",) if k in file}
+                file.clear()
+                file.update(found, ref=model_list.ref_of(found), bits=bits, **settings)
+                notes.append(f"{render_leaderboard.runtime_name(runtime)} uses {file['file'] or file['repo']}")
+            else:
+                notes.append(f"compare cannot run {filename or repo} with {target}")
+        if notes:
+            file["form_note"] = ", ".join(dict.fromkeys(notes))
+
+
+def form_notes(files):
+    notes = [f["form_note"] for f in files if f.get("form_note")]
+    return ["From ./bench forms on this Mac, " + ", ".join(notes) + "."] if notes else []
+
+
 def tracked_cells(model, selected):
     """Read the tracked same-bits blocks, matching their annotated file references."""
     listed = [file for file in selected if "local" not in file]     # a file of the reader's own may have other bits than the set
@@ -613,6 +682,7 @@ def run_command(campaign, plan, raw, summary, files=()):
     hf_home = home / ".cache/huggingface"
     cache = hf_home / "hub"
     return ["env", *mac_program.runner_env(mac_program.find(ROOT)),
+            *(["MLX_SDPA_D512_MIN_KL=1000000"] if any(f.get("sdpa") for f in files) else []),
             *([f"BENCH_LITERT_CACHE_DIR={plan / 'models' / CACHES}"] if caches_with_the_models() else []),
             f"BENCH_RAW_ROOT={raw}", f"BENCH_EXTRA_CATALOG={plan / 'catalog.json'}",
             f"BENCH_MODELS_DIR={plan / 'models'}", f"HF_HUB_CACHE={cache}",
@@ -1232,7 +1302,9 @@ def slower_forms(files, versions, platform, device="", tasks=None):
                "shown": device, "model": logical_model(file["model_id"]).split(" (")[0], "model_id": file["model_id"], "model_file": file.get("file") or "",
                "engine_version": version, "day": datetime.date.today().isoformat()}
         found = {}      # of the texts of one comparison a form gets one sentence, with what was measured for this model before an estimate
-        for form in filter(None, (fastest_forms.known(dict(row, task=task), fastest_forms.table()) for task in tasks or TASKS)):
+        if file.get("sdpa"):
+            row["harness_stamp"] = "mlx-sdpa-d512-min-kl-1000000"
+        for form in filter(None, (fastest_forms.known(dict(row, task=task), fastest_forms.table(local=True)) for task in tasks or TASKS)):
             gains = found[form.line["id"]].gains if form.line["id"] in found else {}
             best = {m: max((g[m] for g in (gains, form.gains) if m in g), key=lambda v: (v is not None, not isinstance(v, fastest_forms.Estimate), v or 0))
                     for m in {**gains, **form.gains}}
@@ -1243,7 +1315,7 @@ def slower_forms(files, versions, platform, device="", tasks=None):
 
 def slower_phone_forms(device, platform, rows):
     """slower_forms for the rows [(list row, file)] of a phone's sitting. A row runs the build that it names, else the pinned one."""
-    if not fastest_forms.table():
+    if not fastest_forms.table(local=True):
         return []
     read = lambda *parts: json.loads(Path(fastest_forms.ROOT, *parts).read_text())      # of the checkout whose table is read
     pins, lock, schedule = read("android", "engine-pins.json"), read("environment.lock.json"), read("ops", "dashboard-v1", "schedule.json")
@@ -1372,6 +1444,8 @@ def cached_sources(file):
     blobs are named as this content. A later commit that did not touch the file is another folder with the same bytes."""
     pinned = snapshot(file)
     yield pinned
+    if file.get("form_note"):
+        yield Path.home() / ".cache/edge-llm-bench/new-mac/hub" / pinned.relative_to(hub_cache())
     for directory in measured_files.snapshots((file["model_id"] if file["runtime"] == "mlx-swift" else file["repo"]),
                                               str(hub_cache())):
         if Path(directory) != pinned and named_content(file, Path(directory)) == file["sha256"]:
@@ -1498,6 +1572,8 @@ def fetch_command(args):
                "--set", args.set, "--device", args.device, "--fetch"]
     if args.private:
         command.append("--private")
+    if getattr(args, "default_forms", False):
+        command.append("--default-forms")
     for override in args.file:
         command.extend(["--file", override])
     return shlex.join(command)
@@ -1508,6 +1584,7 @@ def bench_command(args, *mode):
     return shlex.join(["./bench", "compare", args.model, "--set", args.set,
                        *(["--device", args.device] if args.device != this_computer() else []),
                        *(["--private"] if args.private else []), *(["--now"] if args.now else []),
+                       *(["--default-forms"] if getattr(args, "default_forms", False) else []),
                        *(["--quick"] if args.quick else []), *(word for file in args.file for word in ("--file", file)), *mode])
 
 
@@ -1945,6 +2022,10 @@ def prepare(args):
     with screen.planning():
         local = overrides(args.file, args.set, model_files.RUNTIMES + model_files.EXTRA_RUNTIMES)
         files = select_files(model, known, args.set, local, device["platform"])
+        ident = bench_setup.output(["sysctl", "-n", "hw.model"]) if on_a_mac() else ""
+        shown = render_leaderboard._shown_devices().get(ident, render_leaderboard.device_name(ident))
+        if not getattr(args, "default_forms", False):
+            local_forms(files, model, known, shown)
         extra, not_extra = compare_extra.select(model, known, args.set, local, files, size_limit(device, queue))
         files += extra
         for file in files:
@@ -1962,20 +2043,18 @@ def prepare(args):
         # A run in the foreground holds the timing lock from the first check that reads whole model files to the report.
         direct = not queue and not args.dry_run and not args.fetch and sys.platform == "darwin"
         with timing_window(args.device, label) if direct else contextlib.nullcontext():
-            return prepare_mac(args, data, device, model, known, files, not_extra, queue, label, campaign, screen)
+            return prepare_mac(args, data, device, model, known, files, not_extra, queue, label, campaign, screen, shown)
 
 
-def prepare_mac(args, data, device, model, known, files, not_extra, queue, label, campaign, screen):
+def prepare_mac(args, data, device, model, known, files, not_extra, queue, label, campaign, screen, shown):
     plan, raw, summary = locations(campaign, args.private)
     rounds = 1 if args.quick else compare_starts.STARTS
     cells, catalog = make_cells(model, files, campaign, rounds)
     absent = left_out(model, args.set, files) + not_extra
-    ident = bench_setup.output(["sysctl", "-n", "hw.model"]) if on_a_mac() else ""
-    shown = render_leaderboard._shown_devices().get(ident, render_leaderboard.device_name(ident))
     nobody = functools.partial(no_winner_lines, args, model, known, "mac", model_files.RUNTIMES, program=mac_benchmark(), starts=rounds)
     if args.fetch:
         versions = engine_versions(files)
-        screen.plan(model, args.set, files, absent, versions, no_winner=nobody(files), forms=slower_forms(files, versions, "mac", shown))
+        screen.plan(model, args.set, files, absent, versions, no_winner=nobody(files), forms=form_notes(files) + slower_forms(files, versions, "mac", shown))
         fetch_missing(files, args, screen, anchor_file(files))
     dropped = unsupported_mlx(files, args) + other_contexts(files)
     reasons = [(file["runtime"], "this version of it cannot run this type of model" if file["runtime"] == "mlx-swift" else
@@ -1988,7 +2067,7 @@ def prepare_mac(args, data, device, model, known, files, not_extra, queue, label
         absent = [*absent, *reasons]
     if not args.fetch:
         versions = engine_versions(files)
-        screen.plan(model, args.set, files, absent, versions, cells, no_winner=nobody(files), forms=slower_forms(files, versions, "mac", shown))
+        screen.plan(model, args.set, files, absent, versions, cells, no_winner=nobody(files), forms=form_notes(files) + slower_forms(files, versions, "mac", shown))
     print("\n".join(nobody(files)))
     for runtime, why in reasons if args.fetch else ():
         screen.say(f"{compare_screen.NAMES[runtime]} is left out of the measurement: {why}.")
@@ -2847,6 +2926,8 @@ def report_campaign(directory, mac=None):
     if manifest.get("platform") == "windows":
         import run_windows_pc
         return run_windows_pc.report(directory, manifest)
+    for note in form_notes(manifest["files"]):
+        print(note)
     files = {run_mac_matrix.identity_of(f): f for f in manifest["files"]}
     target_set = manifest.get("set")
     if not (directory / "artifact_hashes.json").is_file():  # the run writes it at its end
@@ -2977,6 +3058,7 @@ def main(argv=None):
                                      formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("model", nargs="?", help="a short name of --list, or ORG/NAME of a model on the Hugging Face Hub. With a "
                                                  "--file for each runtime, any name of your own")
+    parser.add_argument("--default-forms", action="store_true", help="use the usual files and settings even after ./bench forms")
     parser.add_argument("--list", action="store_true", help="print the models that this computer can compare")
     parser.add_argument("--set", choices=list(model_files.SETS), default="w8",
                         help="the bits of the weights: w4 = 4, w8 = 8; w4e8 = 4 with an 8-bit token embedding; w4h8 = the same "

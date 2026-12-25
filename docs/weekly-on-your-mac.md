@@ -8,6 +8,9 @@ night. Nothing is built: the benchmark program and the model files are downloade
 You need a Mac with Apple silicon and macOS 27 or newer, and a clone of this repository. The [README](../README.md) begins
 with the lines for it, from `git clone` to `./bench setup`. Type every command of this page in the folder of the clone.
 
+After setup on a new Mac, check `./bench forms --plan` and run `./bench forms` once while the Mac is quiet.
+Use `./bench forms --show` to see which files and settings were fastest here. The weekly schedule stays the same.
+
 Write a file `cloud-week.json` there. For your Mac alone, this is all of it:
 
 ```json
