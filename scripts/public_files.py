@@ -13,6 +13,7 @@ files that the next lists run.
   grade             1  anybody can fetch it: from an open repository, or from one that opens after a click on its licence
                     2  anybody can make it: `command` makes it from public inputs, and somebody who did not make it got this sha256 (`made_again`)
                     3  neither, also where a person has to approve each reader
+                    test  the repository offers only test files. since is the day its page was read, known_by the publisher's words
                     ?  the records do not say which file it was
   newer_*           a newer export of the same weights for the same engine: its name, whether it is public (yes or no), the place of compute of a
                     run in turns of the two, and how many times as fast it read the prompt and replied there. Without such a run the columns stay "-"
@@ -46,6 +47,7 @@ COLUMNS = ("sha256", "file", "repository", "revision", "since", "grade", "run_as
            "newer_form", "newer_public", "newer_on", "newer_prompt", "newer_reply")
 FASTER = 1.05       # a newer export counts from this gain on
 NOT_PUBLISHED, NOT_KNOWN = "this file is not published", "whether anybody can download this file is not known"
+TEST_FILE = "its own page calls it a test file"
 HUB = "https://huggingface.co/api/models/"
 WEIGHTS = re.compile(r"\.(litertlm|gguf|safetensors|onnx|pte|task|tflite|bin|mlirb)$", re.I)
 REPLACED = "an older file; its repository has a newer one under the same name"
@@ -66,8 +68,10 @@ class Broken(Exception):
 def _whole(x, where):
     """Does a line say what its grade needs?"""
     said = lambda *keys: all(x[k] != "-" for k in keys)  # noqa: E731
-    if x["grade"] not in ("1", "2", "3", "?"):
-        raise Broken(f"{where}: grade {x['grade']!r}, not 1, 2, 3 or ?")
+    if x["grade"] not in ("1", "2", "3", "?", "test"):
+        raise Broken(f"{where}: grade {x['grade']!r}, not 1, 2, 3, ? or test")
+    if x["grade"] == "test" and not said("repository", "since", "known_by"):
+        raise Broken(f"{where}: a test repository needs its name, the day and the words of its page")
     if x["grade"] == "1" and not (said("repository", "revision", "since") and (re.fullmatch("[0-9a-f]{64}", x["sha256"]) or x["known_by"].startswith(NO_SUMS))):
         raise Broken(f"{where}: grade 1 without a repository, revision, day and sha256")
     if x["grade"] == "2" and not (said("command", "made_again") and re.fullmatch("[0-9a-f]{64}", x["sha256"])):
@@ -104,6 +108,11 @@ def load(path):
 def repository(model_id):
     """The Hub's part of a record's model id: "litert-community/Qwen3-0.6B/dynamic_int8" has a name of ours behind it."""
     return "/".join(model_id.split("/")[:2])
+
+
+def test_file(model_id):
+    """Does the repository say that its files are for testing only? A model id may name a file after the repository."""
+    return any(x["grade"] == "test" for x in load(TABLE)[1].get(repository(model_id).lower(), ()))
 
 
 def find(model_id, model_file, sha256, day):
@@ -232,7 +241,9 @@ def mac_access(line):
 
 
 def not_public(model_id, model_file, sha256, day, downloads=(), checked=None):
-    """Why a number's file is in nobody's reach but ours, in words for a reader; "" = anybody can fetch it or make it."""
+    """Why a number's file is not offered for use, in words for a reader. An empty string means anybody can fetch or make it for use."""
+    if test_file(model_id):
+        return TEST_FILE
     grades = set()
     for sha in (sha256 or "").split(" / "):
         if checked and sha in checked:

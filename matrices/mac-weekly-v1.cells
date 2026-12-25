@@ -6,21 +6,6 @@
 
 mac mlx-swift mlx-community/Qwen3-0.6B-4bit short-chat anchor=1 runs=3
 
-# --- Gemma 4 E2B w8 ---
-# From a Mac with 16 GB, 15.9 GB of files:
-#   mlboydaisuke/gemma-4-E2B-it-litert-lm-rope-composite/gemma-4-E2B-it-ropecomposite.litertlm revision e693ad3a105c
-#   ggml-org/gemma-4-E2B-it-GGUF/gemma-4-E2B-it-Q8_0.gguf revision 2a8538c2e2d4
-#   mlx-community/gemma-4-e2b-it-8bit revision 03dcf209f3f5
-mac litert-lm mlboydaisuke/gemma-4-E2B-it-litert-lm-rope-composite/gemma-4-E2B-it-ropecomposite native-benchmark-1024x256 runs=4 cooldown=60 context-tokens=2048
-mac llama.cpp ggml-org/gemma-4-E2B-it-GGUF/gemma-4-E2B-it-Q8_0 native-benchmark-1024x256 runs=4 cooldown=60 context-tokens=2048
-mac mlx-swift mlx-community/gemma-4-e2b-it-8bit native-benchmark-1024x256 runs=4 cooldown=60 context-tokens=2048
-mac llama.cpp ggml-org/gemma-4-E2B-it-GGUF/gemma-4-E2B-it-Q8_0 long-context-1024-gen256 runs=4 cooldown=60 context-tokens=2048
-mac mlx-swift mlx-community/gemma-4-e2b-it-8bit long-context-1024-gen256 runs=4 cooldown=60 context-tokens=2048
-mac litert-lm mlboydaisuke/gemma-4-E2B-it-litert-lm-rope-composite/gemma-4-E2B-it-ropecomposite long-context-1024-gen256 runs=4 cooldown=60 context-tokens=2048
-mac mlx-swift mlx-community/gemma-4-e2b-it-8bit short-chat runs=4 cooldown=60 context-tokens=2048
-mac litert-lm mlboydaisuke/gemma-4-E2B-it-litert-lm-rope-composite/gemma-4-E2B-it-ropecomposite short-chat runs=4 cooldown=60 context-tokens=2048
-mac llama.cpp ggml-org/gemma-4-E2B-it-GGUF/gemma-4-E2B-it-Q8_0 short-chat runs=4 cooldown=60 context-tokens=2048
-
 # --- Qwen3.5 0.8B w8 ---
 # From a Mac with 8 GB, 2.6 GB of files:
 #   litert-community/Qwen3.5-0.8B/Qwen3.5-0.8B_dynamic_wi8_afp32.litertlm revision 29e0c6c28418
@@ -366,21 +351,6 @@ mac mlx-swift mlx-community/NVIDIA-Nemotron-3-Nano-4B-8bit short-chat runs=4 coo
 mac litert-lm litert-community/Nemotron-3-Nano-4B/Nemotron-3-Nano-4B_int8 short-chat runs=4 cooldown=60 context-tokens=2048
 mac llama.cpp ggml-org/Nemotron-3-Nano-4B-GGUF/Nemotron-3-Nano-4B-Q8_0 short-chat runs=4 cooldown=60 context-tokens=2048
 
-# --- Gemma 4 E4B w8 ---
-# From a Mac with 16 GB, 25.1 GB of files:
-#   mlboydaisuke/gemma-4-E4B-it-litert-lm-rope-composite/gemma-4-E4B-it-ropecomposite.litertlm revision 5dc81c001fb1
-#   ggml-org/gemma-4-E4B-it-GGUF/gemma-4-E4B-it-Q8_0.gguf revision 8903cb408c7d
-#   mlx-community/gemma-4-e4b-it-8bit revision 4255b21bd9a9
-mac litert-lm mlboydaisuke/gemma-4-E4B-it-litert-lm-rope-composite/gemma-4-E4B-it-ropecomposite native-benchmark-1024x256 runs=4 cooldown=60 context-tokens=2048
-mac llama.cpp ggml-org/gemma-4-E4B-it-GGUF/gemma-4-E4B-it-Q8_0 native-benchmark-1024x256 runs=4 cooldown=60 context-tokens=2048
-mac mlx-swift mlx-community/gemma-4-e4b-it-8bit native-benchmark-1024x256 runs=4 cooldown=60 context-tokens=2048
-mac llama.cpp ggml-org/gemma-4-E4B-it-GGUF/gemma-4-E4B-it-Q8_0 long-context-1024-gen256 runs=4 cooldown=60 context-tokens=2048
-mac mlx-swift mlx-community/gemma-4-e4b-it-8bit long-context-1024-gen256 runs=4 cooldown=60 context-tokens=2048
-mac litert-lm mlboydaisuke/gemma-4-E4B-it-litert-lm-rope-composite/gemma-4-E4B-it-ropecomposite long-context-1024-gen256 runs=4 cooldown=60 context-tokens=2048
-mac mlx-swift mlx-community/gemma-4-e4b-it-8bit short-chat runs=4 cooldown=60 context-tokens=2048
-mac litert-lm mlboydaisuke/gemma-4-E4B-it-litert-lm-rope-composite/gemma-4-E4B-it-ropecomposite short-chat runs=4 cooldown=60 context-tokens=2048
-mac llama.cpp ggml-org/gemma-4-E4B-it-GGUF/gemma-4-E4B-it-Q8_0 short-chat runs=4 cooldown=60 context-tokens=2048
-
 # --- Qwen3.5 2B w8 ---
 # From a Mac with 8 GB, 6.7 GB of files:
 #   litert-community/Qwen3.5-2B/Qwen3.5-2B_int8_gpu_composite_v0200.litertlm revision e0d1b27e9b76
@@ -550,6 +520,7 @@ mac llama.cpp mlboydaisuke/edge-llm-bench-files/Qwen3-4B/Qwen3-4B-Q4_0-pure.gguf
 mac mlx-lm mlx-community/Qwen3-4B-4bit short-chat runs=3 cooldown=60 revision=4dcb3d101c2a062e5c1d4bb173588c54ea6c4d25
 
 # Not in this list yet:
+#   Gemma 4 E2B: 1 of its LiteRT-LM files passed the answer check, but none is at the bits of a set this run compares (w4, w4e8, w4h8, w8)
 #   MiniTranslator-2B: not chosen for the weekly run yet; give it a place with `week`
 #   MiniCPM5-15B-A2.5B: no LiteRT-LM file of it is in the model list; docs/model-list.md says which files `scripts/model_list.py add` takes
 #   Hy-MT3-1.8B: not chosen for the weekly run yet; give it a place with `week`
@@ -566,6 +537,7 @@ mac mlx-lm mlx-community/Qwen3-4B-4bit short-chat runs=3 cooldown=60 revision=4d
 #   LFM2.5-1.2B-JP-202606: not chosen for the weekly run yet; give it a place with `week`
 #   Qwen3.6 35B A3B: its LiteRT-LM files passed the answer check, but none is at the bits of a set this run compares (w4, w4e8, w4h8, w8)
 #   Gemma 4 31B: the answer check of its LiteRT-LM files has not run yet
+#   Gemma 4 E4B: 1 of its LiteRT-LM files passed the answer check, but none is at the bits of a set this run compares (w4, w4e8, w4h8, w8)
 #   GLM-4.7-Flash: no LiteRT-LM file of it is in the model list; docs/model-list.md says which files `scripts/model_list.py add` takes
 #   LFM2.5-1.2B-JP: not chosen for the weekly run yet; give it a place with `week`
 #   LFM2-2.6B-Exp: not chosen for the weekly run yet; give it a place with `week`

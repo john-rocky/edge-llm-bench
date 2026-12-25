@@ -39,8 +39,8 @@ class Staging(unittest.TestCase):
             resolve = stage.inventory()
 
         groups = list(forms_mac.groups([forms.REST_LIST], ""))
-        self.assertEqual(len(groups), 62)
-        self.assertEqual(len({forms_mac.short_name(label) for _, label, _ in groups}), 22)
+        self.assertEqual(len(groups), 60)
+        self.assertEqual(len({forms_mac.short_name(label) for _, label, _ in groups}), 21)
         files = {}
         for _, label, rows in groups:
             key, task = label.rsplit("-", 1)

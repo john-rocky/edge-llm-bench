@@ -986,41 +986,6 @@
       ],
       "primaryFile": "Ternary-Bonsai-2-2B_int4.litertlm",
       "onDiskSizeMB": 2149
-    },
-    {
-      "id": "mlboydaisuke/gemma-4-E2B-it-litert-lm-rope-composite/gemma-4-E2B-it-no-ropecomposite",
-      "displayName": "gemma-4-E2B-it-no-ropecomposite.litertlm",
-      "quantization": "body INT8 per channel; embedding INT8 per channel; head INT8 per channel; ple INT8 per channel",
-      "hfRepoId": "mlboydaisuke/gemma-4-E2B-it-litert-lm-rope-composite",
-      "hfFilePatterns": [
-        "gemma-4-E2B-it-no-ropecomposite.litertlm"
-      ],
-      "primaryFile": "gemma-4-E2B-it-no-ropecomposite.litertlm",
-      "onDiskSizeMB": 5083
-    },
-    {
-      "id": "mlboydaisuke/gemma-4-E2B-it-litert-lm-rope-composite/gemma-4-E2B-it-ropecomposite",
-      "displayName": "Gemma 4 E2B (w8)",
-      "quantization": "body INT8 per channel; embedding INT8 per channel; head INT8 per channel; ple INT8 per channel",
-      "hfRepoId": "mlboydaisuke/gemma-4-E2B-it-litert-lm-rope-composite",
-      "hfFilePatterns": [
-        "gemma-4-E2B-it-ropecomposite.litertlm"
-      ],
-      "primaryFile": "gemma-4-E2B-it-ropecomposite.litertlm",
-      "onDiskSizeMB": 5086,
-      "parameterCountB": 5.12,
-      "chatTemplateThinking": false
-    },
-    {
-      "id": "mlboydaisuke/gemma-4-E2B-it-litert-lm-rope-composite/gemma-4-E2B-it-ropecomposite-32k",
-      "displayName": "gemma-4-E2B-it-ropecomposite-32k.litertlm",
-      "quantization": "body INT8 per channel; embedding INT8 per channel; head INT8 per channel; ple INT8 per channel",
-      "hfRepoId": "mlboydaisuke/gemma-4-E2B-it-litert-lm-rope-composite",
-      "hfFilePatterns": [
-        "gemma-4-E2B-it-ropecomposite-32k.litertlm"
-      ],
-      "primaryFile": "gemma-4-E2B-it-ropecomposite-32k.litertlm",
-      "onDiskSizeMB": 5086
     }
   ]
 }

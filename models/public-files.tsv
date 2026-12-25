@@ -252,6 +252,8 @@ a713fb11a774da7302a23e15373cdcb15c973bd0dbb1eb7863cc4f1a91da5470	Qwen3-1.7B/Qwen
 30c0bdbc1ccb8bac35b958281dc0fab1b8f975fb0fc1391096f5d6d2f953731b	Qwen3-4B/Qwen3-4B-Q4_0-pure.gguf	mlboydaisuke/edge-llm-bench-files	5dcdd4e482ef17ab5eb069343dcfff6e43905781	2026-12-19	1	-	sha256	-	-	-	-	-	-	-
 1ff7b1023e6d081863ab33e93da5eaf05d8ac90c3131cb40d181e1fbff735270	Qwen3.8-27B/Qwen3.8-27B-Q4_0-head-emb-Q8_0.gguf	mlboydaisuke/edge-llm-bench-files	978318e31aa00d73c598dce92b670f246c5f9e42	2026-12-19	1	-	name and day	-	-	-	-	-	-	-
 b52506a168e28ee1f038437acf25d503330f84e9b7a865037763034d7a753a87	Qwen3.8-27B/Qwen3.8-27B-Q4_0-pure.gguf	mlboydaisuke/edge-llm-bench-files	978318e31aa00d73c598dce92b670f246c5f9e42	2026-12-19	1	-	sha256	-	-	-	-	-	-	-
+-	-	mlboydaisuke/gemma-4-E2B-it-litert-lm-rope-composite	-	2026-12-25	test	-	These are test files for that issue, not replacements for the stock file	-	-	-	-	-	-	-
+-	-	mlboydaisuke/gemma-4-E4B-it-litert-lm-rope-composite	-	2026-12-25	test	-	It is a test file for that issue, not a replacement for the stock file	-	-	-	-	-	-	-
 ff402935f1117a06c7cf87dbb28c1fca775c2e341b00cce428cd1fd6921086b0	gemma-4-E4B-it-ropecomposite.litertlm	mlboydaisuke/gemma-4-E4B-it-litert-lm-rope-composite	4639c82cd3ed96d947ee953f3c8ae34d06814b69	2026-10-25	1	-	sha256	-	-	-	-	-	-	-
 2e1cb38605c7077b68a0f8026b71cc083c21d29b366b27ec0af4fe1988449447	-	mlboydaisuke/LFM2.5-1.2B-Instruct-MLX-w4h8	7b5b01572838e5bd037043a5fa9d432d0fad3f5b	2026-12-21	1	-	models/tracked-models.json	-	-	-	-	-	-	-
 f5547f159107ed5bbe5e9b9987243af72e75161c72c1668da2ae93c45defa73b	model.safetensors	mlboydaisuke/MiniCPM5-2B-MLX-w4e8	5631f9bcee58a9716fd6cf05b8ff6060eeff944b	2026-12-21	1	-	name and day	-	-	-	-	-	-	-

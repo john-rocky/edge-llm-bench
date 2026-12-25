@@ -145,6 +145,8 @@ def intake_cases() -> None:
     published readable file is missing, and the intake exits well only when nothing is left."""
     hub = {"litert-community/A": {"a.litertlm": "1"}, "mlboydaisuke/B": {"b.litertlm": "2"}}
     tags, kinds = {"litert-community/A": "x/A", "mlboydaisuke/B": "x/B"}, {}
+    tests = "mlboydaisuke/gemma-4-E2B-it-litert-lm-rope-composite"
+    hub[tests], tags[tests] = {"test.litertlm": "0"}, "x/A"
     transient, lasting = {"litert-community/A/a.litertlm"}, set()
     real = mb.hub_pages, ml.add, ml.save, ml.validate
     d = {"models": [], "intake_skip": {}}
@@ -183,6 +185,7 @@ def intake_cases() -> None:
         licence, ml.read_licence = ml.read_licence, lambda base, today: dict.fromkeys(("texts", "file", "tag"))
         try:
             eq(run(), (2, False, []), "two new models; a file the Hub did not give leaves work")
+            eq(any(tests in m["litert_repos"] for m in d["models"]), False, "intake leaves a test repository out")
             transient.clear()
             eq((run(), run()), ((1, True, []), (0, True, [])), "it is read at the next intake, then nothing is left")
             hub["mlboydaisuke/B"] = {"b.litertlm": "3"}
@@ -1658,6 +1661,9 @@ def main() -> int:
         edit(c["models"][i])
         return bool(ml.validate(c))
 
+    f = d["models"][i]["files"][0]
+    with patch.object(ml.public_files, "test_file", lambda ref: ref.split("/")[:2] == f["repo"].split("/")):
+        eq(any(ml.ref_of(f) in e and ml.public_files.TEST_FILE in e for e in ml.validate(d)), True, "check names a listed test file")
     eq(broken(lambda m: None), False, "the copy is sound before it is broken")
     eq(broken(lambda m: m.pop("base_revision", None)), False, "an older entry needs no base revision")
     eq(broken(lambda m: m.update(base_revision="Ab01" * 10)), False, "a base revision takes 40 hex digits")

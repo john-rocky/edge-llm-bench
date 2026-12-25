@@ -210,7 +210,7 @@ ios llama.cpp mlboydaisuke/edge-llm-bench-files/Qwen3-4B/Qwen3-4B-Q4_0-pure.gguf
 #   Qwen3.6 35B A3B: its LiteRT-LM files passed the answer check, but none is at the bits of a set this run compares (w4, w4e8, w4h8, w8); the smallest is 36.4 GB, over the 3.4 GB of this run
 #   Gemma 4 31B: the answer check of its LiteRT-LM files has not run yet; the smallest is 20.1 GB, over the 3.4 GB of this run
 #   NVIDIA Nemotron 3 Nano 4B: its files with the same bits are 4.2 GB; this run takes files of up to 3.4 GB
-#   Gemma 4 E4B: its files with the same bits are 8.9 GB; this run takes files of up to 3.4 GB
+#   Gemma 4 E4B: 1 of its LiteRT-LM files passed the answer check, but none is at the bits of a set this run compares (w4, w4e8, w4h8, w8)
 #   Qwen3.5 9B: its files with the same bits are 6.6 GB; this run takes files of up to 3.4 GB
 #   GLM-4.7-Flash: no LiteRT-LM file of it is in the model list; docs/model-list.md says which files `scripts/model_list.py add` takes
 #   LFM2.5-1.2B-JP: not chosen for the weekly run yet; give it a place with `week`

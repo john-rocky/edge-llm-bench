@@ -1172,6 +1172,8 @@ One runtime is called faster only when all of these hold:
      A record without a sha256 is read as the content that its repository had under that name on its day. The number of any other
      file stays, with the words "this file is not published", and so does that of a file which the list does not know. It has no
      order and no place in a count until the file is published, or the row is measured again with a file that readers can get.
+     Where the publisher calls a file a test file or says it is no replacement for the stock file, no list measures it and
+     no comparison reads it. A stored number stays in its row with the words "its own page calls it a test file", without order or colour.
      This is the same for every runtime, LiteRT-LM too. `./bench compare` on your own machine asks nothing about files.
 5. **A real gap.** The slowest launch of the faster side is above the fastest launch of the slower side (a side with one launch:
    its counted passes). In one session the medians must differ by more than the width for that test. For the time to the

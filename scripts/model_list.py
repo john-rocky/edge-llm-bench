@@ -302,7 +302,7 @@ def merge_files(old: list[dict], found: list[dict]) -> list[dict]:
         by_ref.pop(ref_of(f), None)
         f["answers"] = stored_answers(f)
         out.append(f)
-    return out + [f for f in by_ref.values() if f.get("by_hand")]
+    return out + [f for f in by_ref.values() if f.get("by_hand") and not public_files.test_file(f["repo"])]
 
 
 def hub_said(e: Exception, names: list[str]) -> str:
@@ -316,9 +316,10 @@ def hub_said(e: Exception, names: list[str]) -> str:
 
 
 def add(d: dict, base: str, why: list[str], name: str | None, today: str, litert_repos=None, quiet=False,
-        exclude=frozenset(), known: dict | None = None, mlx_repos=(), runtimes=model_files.RUNTIMES + model_files.EXTRA_RUNTIMES) -> dict:
+        exclude=frozenset(), known: dict | None = None, mlx_repos=(), runtimes=model_files.RUNTIMES + model_files.EXTRA_RUNTIMES, own_run=False) -> dict:
     """`litert_repos`: the LiteRT-LM repos that hold this model under another name; None keeps the ones listed before
-    (the add command), a list replaces them (intake, which knows what is published now). `runtimes`: whose files are read."""
+    (the add command), a list replaces them (intake, which knows what is published now). `runtimes`: whose files are read.
+    `own_run`: discovery for ./bench compare alone, never saved to the list."""
     save_bits = known is None
     if known is None:
         known = json.loads(model_files.BITS_FILE.read_text()) if model_files.BITS_FILE.exists() else {}
@@ -332,9 +333,12 @@ def add(d: dict, base: str, why: list[str], name: str | None, today: str, litert
         entry["params_b"] = round(params_now / 1e9, 2)
     litert = sorted((entry or {}).get("litert_repos", []) if litert_repos is None else set(litert_repos))
     mlx = sorted({*(entry or {}).get("mlx_repos", []), *mlx_repos})
+    if not own_run:
+        litert = [r for r in litert if not public_files.test_file(r)]
+        mlx = [r for r in mlx if not public_files.test_file(r)]
     keep = {ref_of(f) for f in (entry or {}).get("files", [])}
     found = model_files.line_up(base, known, (lambda s: None) if quiet else lambda s: print(s, file=sys.stderr, flush=True),
-                                litert, keep, exclude, mlx, runtimes)
+                                litert, keep, exclude, mlx, runtimes, own_run=own_run)
     if save_bits:
         write_if_changed(model_files.BITS_FILE, json.dumps(dict(sorted(known.items())), indent=1) + "\n")
     now = read_licence(base, today, hub_info)
@@ -367,9 +371,9 @@ def add(d: dict, base: str, why: list[str], name: str | None, today: str, litert
     for line in newer_files.note(entry, ran, listed, today, week_plan(entry).get("files", {}).get("android", ())):
         if not quiet:
             print(line, file=sys.stderr, flush=True)
-    if litert or litert_repos is not None:
+    if litert or litert_repos is not None or "litert_repos" in entry:
         entry["litert_repos"] = litert
-    if mlx:
+    if mlx or "mlx_repos" in entry:
         entry["mlx_repos"] = mlx
     return entry
 
@@ -399,7 +403,7 @@ def published(d: dict | None = None) -> tuple[dict, dict]:
         fields = "".join(f"&expand[]={x}" for x in ("sha", "tags", "siblings", "pipeline_tag"))
         for m in model_bits.hub_pages(f"models?author={author}&limit=1000{fields}"):
             runs = set(model_files.litert_files(x["rfilename"] for x in m["siblings"]))
-            if not runs:
+            if not runs or public_files.test_file(m["id"]):
                 continue
             tree = model_bits.hub_pages(f"models/{m['id']}/tree/{m['sha']}?recursive=true&expand=true")
             files = {x["path"]: (x.get("lfs") or {}).get("oid") for x in tree if x["path"] in runs}
@@ -1697,6 +1701,8 @@ def also_errors(m: dict, also: dict, known: dict | None) -> list[str]:
             errors.append(f"an ExecuTorch file for the CPU has {', '.join(sorted(ALSO))}")
             continue
         ref, sha = ref_of(f), f["sha256"]
+        if public_files.test_file(ref):
+            errors.append(f"{ref}: {public_files.TEST_FILE}")
         inside = [f["file"], f["tokenizer"]["file"], f["how"]["file"]]
         if f["repo"] != model_files.MADE_PTE_REPO or not all(x.startswith(folder + "/") and x.count("/") == 1 for x in inside):
             errors.append(f"{ref}: a file, its tokenizer and how it was made stand in {model_files.MADE_PTE_REPO}/{folder}/")
@@ -2555,6 +2561,9 @@ def validate(d: dict, known: dict | None = None) -> list[str]:
         errors += [f"{where}: same_weights names {k}, a model of this list" for k in same if find(d, k)]
         errors += [f"{where}: same_weights names {k}, and so does {x['base']}" for x in d["models"] if x is not m
                    for k in same if k.lower() in map(str.lower, x.get("same_weights") or ())]
+        refs = [*map(ref_of, m["files"]), *m.get("litert_repos", []), *m.get("mlx_repos", []), *(x.get("ref", "") for x in m.get("follow", []))]
+        refs.extend(ref_of(x["old"]) for x in m.get("beside", []) if x.get("old"))
+        errors += [f"{where}: {ref}: {public_files.TEST_FILE}" for ref in refs if public_files.test_file(ref)]
         for x in m.get("litert_repos", []):
             if model_files.made_repo(x):
                 errors.append(f"{where}: litert_repos names {x}, a repo made for the bench, which holds no LiteRT-LM file")

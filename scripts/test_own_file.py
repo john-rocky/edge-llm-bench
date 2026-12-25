@@ -167,6 +167,26 @@ class OwnFile(unittest.TestCase):
             with patch.object(board, "_known_bits", return_value=({**board._known_bits()[0], sha: mixed}, board._known_bits()[1])):
                 self.assertEqual(list(read({"ours": ours})[0]), ["ours"])
 
+    def test_the_page_calls_it_a_test_file(self):
+        repo = "mlboydaisuke/gemma-4-E4B-it-litert-lm-rope-composite"
+        why = "its own page calls it a test file"
+        for arm, other, stock, name in (("litert-lm", "llama.cpp", FOUR, "test-4bit.litertlm"), ("llama.cpp", "litert-lm", PURE, "test-4bit.gguf")):
+            with self.subTest(arm=arm):
+                fast = number(arm, 200, {"model_id": repo + "/test", "model_file": name}, source="results/raw/test.json")
+                rival = number(other, 100, stock)
+                words, line = read({"test": fast, "stock": number(arm, 150, stock), "rival": rival})
+                self.assertEqual(list(words), ["test"])
+                self.assertIn("the comparison reads " + stock["model_file"], words["test"])
+                self.assertEqual(board.painted("mac", LONG, fast, "decode_tps"), 200.1)
+                self.assertIsNone(board.order("mac", LONG, fast, rival))
+                self.assertIn(why, board.not_ranked("mac", LONG, fast, rival))
+                self.assertIn(why, board.file_note("mac", *fast))
+                marks = board.row_marks("mac", LONG, line)
+                self.assertEqual((marks.marks["test"], marks.why["test"]), ("grey", why))
+                own = arm, dict(fast[1], own_run=True)
+                self.assertEqual(board._out_of_reach(own[1]), "")
+                self.assertEqual(list(read({"test": own, "stock": line["stock"]})[0]), ["stock"])
+
     def test_the_whole_task_decides(self):
         # 256 tokens at 200 and at 180 a second are 1.28 and 1.42 s; the first token after 0.5 and 0.1 s
         quick, reader = number("mlx-swift", 200, PLAIN, ttft="500"), number("mlx-swift", 180, SECOND)

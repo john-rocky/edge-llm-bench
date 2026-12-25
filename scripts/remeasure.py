@@ -105,6 +105,7 @@ REASONS = (
     (r"slowed down during its runs|did not hold its speed during its runs", "maybe", "a run whose speed holds from pass to pass"),
     (r"another public form of ", "maybe", "with the faster form of that runtime"),
     (r"whether anybody can download the model file", "read", "where the public file is has to be looked up"),
+    (r"its own page calls it a test file", "cannot", "its own page calls it a test file"),
     (r"the model file of one side is not published", "maybe", "with a file that anybody can download"),
     (r"the file of .* is heavier: a reply step reads", "cannot", "a reply step reads more bits in one file"),
     (r"a lighter file of this model with fewer right answers", "cannot", "the lighter file gave fewer right answers than MLX's"),

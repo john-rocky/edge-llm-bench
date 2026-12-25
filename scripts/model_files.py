@@ -34,6 +34,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import model_bits  # noqa: E402
+import public_files  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[1]
 BITS_FILE = ROOT / "models" / "file-bits.json"
@@ -503,14 +504,14 @@ def sets_of(files: list[dict], known: dict) -> dict:
 
 
 def line_up(base: str, known: dict, log=lambda s: None, litert_repos=(), keep=(), exclude=frozenset(), mlx_repos=(),
-            runtimes=RUNTIMES + EXTRA_RUNTIMES) -> dict:
+            runtimes=RUNTIMES + EXTRA_RUNTIMES, own_run=False) -> dict:
     """`exclude`: refs left out by a rule. Of two LiteRT-LM files with one content the smaller name stays. `runtimes`: whose
     files are read."""
     files, unread = [], []
     for runtime, found in candidates(base, litert_repos, mlx_repos).items():
         for repo, name in found if runtime in runtimes else ():
             ref = f"{repo}/{name}".rstrip("/")
-            if ref in exclude:
+            if ref in exclude or not own_run and public_files.test_file(repo):
                 continue
             if re.search(r"[\s,#]", ref):
                 unread.append({"runtime": runtime, "ref": ref, "error": "ValueError: a name a table line cannot hold"})

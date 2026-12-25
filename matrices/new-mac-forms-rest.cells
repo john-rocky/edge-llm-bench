@@ -188,14 +188,6 @@ mac litert-lm litert-community/Ternary-Bonsai-2-2B/Ternary-Bonsai-2-2B_int2_gpu 
 mac litert-lm litert-community/Ternary-Bonsai-2-2B/Ternary-Bonsai-2-2B_int4 long-context-1024-gen256 runs=4 context-tokens=2048 turns=ternary-bonsai-2-2b-w2-w4-text
 mac litert-lm litert-community/Ternary-Bonsai-2-2B/Ternary-Bonsai-2-2B_int2_gpu long-context-1024-gen256 runs=4 context-tokens=2048 turns=ternary-bonsai-2-2b-w2-w4-text
 
-# mlboydaisuke/gemma-4-E2B-it-litert-lm-rope-composite
-mac litert-lm mlboydaisuke/gemma-4-E2B-it-litert-lm-rope-composite/gemma-4-E2B-it-ropecomposite native-benchmark-1024x256 runs=4 context-tokens=2048 turns=gemma-4-e2b-rope-w8-native
-mac litert-lm mlboydaisuke/gemma-4-E2B-it-litert-lm-rope-composite/gemma-4-E2B-it-no-ropecomposite native-benchmark-1024x256 runs=4 context-tokens=2048 turns=gemma-4-e2b-rope-w8-native
-mac litert-lm mlboydaisuke/gemma-4-E2B-it-litert-lm-rope-composite/gemma-4-E2B-it-ropecomposite-32k native-benchmark-1024x256 runs=4 context-tokens=2048 turns=gemma-4-e2b-rope-w8-native
-mac litert-lm mlboydaisuke/gemma-4-E2B-it-litert-lm-rope-composite/gemma-4-E2B-it-ropecomposite long-context-1024-gen256 runs=4 context-tokens=2048 turns=gemma-4-e2b-rope-w8-text
-mac litert-lm mlboydaisuke/gemma-4-E2B-it-litert-lm-rope-composite/gemma-4-E2B-it-no-ropecomposite long-context-1024-gen256 runs=4 context-tokens=2048 turns=gemma-4-e2b-rope-w8-text
-mac litert-lm mlboydaisuke/gemma-4-E2B-it-litert-lm-rope-composite/gemma-4-E2B-it-ropecomposite-32k long-context-1024-gen256 runs=4 context-tokens=2048 turns=gemma-4-e2b-rope-w8-text
-
 # litert-community/Inkling-2-Mini
 mac litert-lm litert-community/Inkling-2-Mini/Inkling-2-Mini_mixed_int4_gpu native-benchmark-1024x256 runs=4 context-tokens=2048 turns=inkling-2-mini-w4-native
 mac litert-lm litert-community/Inkling-2-Mini/Inkling-2-Mini_mixed_int4_moe_fused_gpu native-benchmark-1024x256 runs=4 context-tokens=2048 turns=inkling-2-mini-w4-native

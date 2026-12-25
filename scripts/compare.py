@@ -235,7 +235,7 @@ def resolve_model(base, own=()):
         # Supplying known makes add a purely in-memory discovery, including its bit cache.
         today = datetime.datetime.now(datetime.timezone.utc).date().isoformat()
         try:
-            model = model_list.add(data, base, ["pipeline"], None, today, known=known, runtimes=model_files.RUNTIMES)
+            model = model_list.add(data, base, ["pipeline"], None, today, known=known, runtimes=model_files.RUNTIMES, own_run=True)
         except urllib.error.HTTPError as exc:
             # The Hub answers 401 for a repo that does not exist, as for one it does not show to this caller.
             if exc.code in (401, 403, 404) and base in (exc.url or ""):

@@ -305,6 +305,9 @@ command lists them. Or write the name on a line of `models/wanted.txt` and run
    lists, the app's catalog;
 4. says for each phone and each weekly run how many rows the model has, in which night they come, or why it has none.
 
+Files that their own page calls test files are never taken in. Such a repository has one line in `models/public-files.tsv`: grade `test`, the
+day somebody read the page in `since`, the page's own words in `known_by`.
+
 If no list takes a model, the last line names it and says why, and the command ends with exit code 3.
 It ends with exit code 0 when nothing waits. What can wait for a person: a licence that is no standard text (the line names
 the command to run after reading it), a model without a LiteRT-LM file in the list, and a phone whose week is now longer than

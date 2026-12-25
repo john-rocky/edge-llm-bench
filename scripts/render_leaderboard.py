@@ -824,7 +824,7 @@ def _one_file(plat, task, line, failed=(), runs=None):
         if len({file_of(a) for a in rows.values()}) < 2:
             continue
         why = {k: "whose replies fail the text check" if a["text_fail_n"] or task.startswith(PROTOCOL_TASK_PREFIX) and (arm, file_of(a)) in failed or headline_reply(plat, task, a, "told") and not a.get("every_reply")
-               else {public_files.NOT_PUBLISHED: "that is not published", public_files.NOT_KNOWN: "that is not known to be published"}.get(_not_public(a), "") for k, a in rows.items()}
+               else {public_files.TEST_FILE: "published only for testing", public_files.NOT_PUBLISHED: "that is not published", public_files.NOT_KNOWN: "that is not known to be published"}.get(_not_public(a), "") for k, a in rows.items()}
         good = {k: a for k, a in rows.items() if k not in held and not why[k]}
 
         def last(a):
@@ -2221,7 +2221,8 @@ def _not_public(a):
 
 def _out_of_reach(a):
     """Why the file of one side leaves two numbers without an order, "" = every reader can get it."""
-    return {public_files.NOT_PUBLISHED: "the model file of one side is not published",
+    return {public_files.TEST_FILE: public_files.TEST_FILE,
+            public_files.NOT_PUBLISHED: "the model file of one side is not published",
             public_files.NOT_KNOWN: "whether anybody can download the model file of one side is not known"}.get(_not_public(a), "")
 
 
@@ -2429,7 +2430,7 @@ def _holds(task, sides, ends, who, metric, digits, needs, why=None):
 
 # What an order never looks past, however large the lead: a reply that failed or drew its tokens at random, another number of threads than the maker's, a number
 # known to be timed another way, another context length, two states where nobody has timed one runtime in both (state_line)
-NEVER_BEYOND = (REST_APART, WARM_LAUNCH, HOT_RUN, NO_RELEASE, "not timed in the same state", "a reply repeats itself", "a reply was longer", "a reply ended before its token limit", "tokens drawn at random", "not the number of threads", "the number of threads", "the reply did not start at the same place",
+NEVER_BEYOND = (public_files.TEST_FILE, REST_APART, WARM_LAUNCH, HOT_RUN, NO_RELEASE, "not timed in the same state", "a reply repeats itself", "a reply was longer", "a reply ended before its token limit", "tokens drawn at random", "not the number of threads", "the number of threads", "the reply did not start at the same place",
                 "one side was measured by the Mac and iPhone program", "not the same kind of number", "the first token was not timed by the same clock", "not the same context length", WRONG_CLOCK, COOLED_ONE_SIDE)
 HEAVY_WORDS = ("a model of 12 GB or more", "the size of a model file is not known")
 
@@ -3100,7 +3101,7 @@ def ranks(plat, task, line, metric="decode_tps", digits=2):
     number of the same place (CPU, GPU, NPU), or behind every other one there (order). By an order of the second kind none is
     called either (RANK_AS_PUBLISHED). A number that is in no order for its reply (settled) does not stand in the way of the
     others: they are ranked without it, and without a second file of one of them (read_files)."""
-    line = {k: one for k, one in line.items() if not release_mark(one[1])}
+    line = {k: one for k, one in line.items() if not release_mark(one[1]) and _not_public(one[1]) != public_files.TEST_FILE}
     line = {k: one for k, one in read_files(plat, task, settled(plat, task, line)).items() if _ends(plat, task, one, metric) and not one[1].get("other_file")
             and (one[1].get("every_reply") or not headline_reply(plat, task, one[1], "told"))}
 

@@ -10439,48 +10439,6 @@
      }
     },
     {
-     "runtime": "litert-lm",
-     "repo": "mlboydaisuke/gemma-4-E2B-it-litert-lm-rope-composite",
-     "file": "gemma-4-E2B-it-no-ropecomposite.litertlm",
-     "revision": "e693ad3a105c8b4b57d4e321b0e27e416876c0ab",
-     "sha256": "b0d12ee6d1afdcabe0822b5315e707b2fa99625646d596ad7666630bdd2e57ee",
-     "shards": 1,
-     "bytes": 5082964624,
-     "set": "w8",
-     "answers": {}
-    },
-    {
-     "runtime": "litert-lm",
-     "repo": "mlboydaisuke/gemma-4-E2B-it-litert-lm-rope-composite",
-     "file": "gemma-4-E2B-it-ropecomposite-32k.litertlm",
-     "revision": "e693ad3a105c8b4b57d4e321b0e27e416876c0ab",
-     "sha256": "bd33140d429e67bd73ef50f642cc95256925ae8f6ab6b3c9613b20ee5740ef36",
-     "shards": 1,
-     "bytes": 5085930128,
-     "set": "w8",
-     "answers": {}
-    },
-    {
-     "runtime": "litert-lm",
-     "repo": "mlboydaisuke/gemma-4-E2B-it-litert-lm-rope-composite",
-     "file": "gemma-4-E2B-it-ropecomposite.litertlm",
-     "revision": "e693ad3a105c8b4b57d4e321b0e27e416876c0ab",
-     "sha256": "7b1e36f01371b0ec4cd75e83290cc142e2ef3d01796e36b414ad0af162db0302",
-     "shards": 1,
-     "bytes": 5085831824,
-     "set": "w8",
-     "answers": {
-      "cpu": {
-       "result": "pass",
-       "right": 4,
-       "usable": true,
-       "on": "Linux x86_64",
-       "date": "2026-12-22",
-       "record": "results/answer-check/2026-12-22/litert-lm__mlboydaisuke_gemma-4-E2B-it-litert-lm-rope-composite_gemma-4-E2B-it-ropecomposite.litertlm__cpu__2026-12-22T215258.176046.json"
-      }
-     }
-    },
-    {
      "runtime": "llama.cpp",
      "repo": "ggml-org/gemma-4-E2B-it-GGUF",
      "file": "gemma-4-E2B-it-Q4_0.gguf",
@@ -10681,11 +10639,13 @@
      ]
     },
     "w8": {
-     "litert-lm": [
-      "mlboydaisuke/gemma-4-E2B-it-litert-lm-rope-composite/gemma-4-E2B-it-no-ropecomposite.litertlm",
-      "mlboydaisuke/gemma-4-E2B-it-litert-lm-rope-composite/gemma-4-E2B-it-ropecomposite-32k.litertlm",
-      "mlboydaisuke/gemma-4-E2B-it-litert-lm-rope-composite/gemma-4-E2B-it-ropecomposite.litertlm"
-     ],
+     "litert-lm": {
+      "missing": "no file with these bits in every group is in the model list",
+      "other_files": [
+       "litert-community/gemma-4-E2B-it-litert-lm/gemma-4-E2B-it-gpu.litertlm (body mixed, embedding 2, ple 4)",
+       "litert-community/gemma-4-E2B-it-litert-lm/gemma-4-E2B-it.litertlm (body mixed, embedding 2, ple 4)"
+      ]
+     },
      "llama.cpp": [
       "ggml-org/gemma-4-E2B-it-GGUF/gemma-4-E2B-it-Q8_0.gguf",
       "bartowski/google_gemma-4-E2B-it-GGUF/google_gemma-4-E2B-it-Q8_0.gguf",
@@ -10770,9 +10730,7 @@
     "android"
    ],
    "base_revision": "4adf15748de9e1a0097b6274cee9c15836c41c37",
-   "litert_repos": [
-    "mlboydaisuke/gemma-4-E2B-it-litert-lm-rope-composite"
-   ],
+   "litert_repos": [],
    "week": {
     "order": 1,
     "files": {
@@ -11383,26 +11341,6 @@
      }
     },
     {
-     "runtime": "litert-lm",
-     "repo": "mlboydaisuke/gemma-4-E4B-it-litert-lm-rope-composite",
-     "file": "gemma-4-E4B-it-ropecomposite.litertlm",
-     "revision": "5dc81c001fb1ca71f0a96dab5e77f787737ed95d",
-     "sha256": "ff402935f1117a06c7cf87dbb28c1fca775c2e341b00cce428cd1fd6921086b0",
-     "shards": 1,
-     "bytes": 8207753872,
-     "set": "w8",
-     "answers": {
-      "cpu": {
-       "result": "pass",
-       "right": 4,
-       "usable": true,
-       "on": "Linux x86_64",
-       "date": "2026-12-22",
-       "record": "results/answer-check/2026-12-22/litert-lm__mlboydaisuke_gemma-4-E4B-it-litert-lm-rope-composite_gemma-4-E4B-it-ropecomposite.litertlm__cpu__2026-12-22T141758.750329.json"
-      }
-     }
-    },
-    {
      "runtime": "llama.cpp",
      "repo": "ggml-org/gemma-4-E4B-it-GGUF",
      "file": "gemma-4-E4B-it-Q4_0.gguf",
@@ -11576,9 +11514,13 @@
      ]
     },
     "w8": {
-     "litert-lm": [
-      "mlboydaisuke/gemma-4-E4B-it-litert-lm-rope-composite/gemma-4-E4B-it-ropecomposite.litertlm"
-     ],
+     "litert-lm": {
+      "missing": "no file with these bits in every group is in the model list",
+      "other_files": [
+       "litert-community/gemma-4-E4B-it-litert-lm/gemma-4-E4B-it-gpu.litertlm (body mixed, embedding 2, ple 2)",
+       "litert-community/gemma-4-E4B-it-litert-lm/gemma-4-E4B-it.litertlm (body mixed, embedding 2, ple 2)"
+      ]
+     },
      "llama.cpp": [
       "ggml-org/gemma-4-E4B-it-GGUF/gemma-4-E4B-it-Q8_0.gguf",
       "bartowski/google_gemma-4-E4B-it-GGUF/google_gemma-4-E4B-it-Q8_0.gguf",
@@ -11644,9 +11586,7 @@
    "unread": [],
    "weekly_round": true,
    "base_revision": "4ecc2ba63bcac23ba4a767fc87025b1450f84c9c",
-   "litert_repos": [
-    "mlboydaisuke/gemma-4-E4B-it-litert-lm-rope-composite"
-   ],
+   "litert_repos": [],
    "week": {
     "order": 6,
     "first": 2,

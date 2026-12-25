@@ -334,8 +334,9 @@ def painted(plat, task, one, metric, estimate=None):
 
 def _wrong_itself(plat, task, one, metric):
     """Why a number is out of the colours of its row whatever stands beside it, "" = it is in: its reply is no language, empty or not about the question
-    at all, or it is known to be another number than the row says (render_leaderboard.known_wrong; llama.cpp's prompt clock in the test app). Nothing else
-    leaves a number out."""
+    at all, it is known to be another number than the row says (render_leaderboard.known_wrong), or the file is for testing only."""
+    if board._not_public(one[1]) == board.public_files.TEST_FILE:
+        return board.public_files.TEST_FILE
     if metric == "prefill_tps" and one[1].get("prompt_clock_early_n"):
         return board.WRONG_CLOCK
     if wrong := board.known_wrong(plat, task, *one, metric):

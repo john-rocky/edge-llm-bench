@@ -47,6 +47,7 @@ class Reasons(unittest.TestCase):
                           ("llama.cpp may be faster here with a Q4_0 file: not measured", "cannot"),
                           ("the number of the prompt's tokens was not recorded", "maybe"),
                           ("the number of the reply's tokens was not recorded", "maybe"),
+                          ("its own page calls it a test file", "cannot"),
                           ("one reply went round in circles", "cannot"),
                           ("the two clocks of one side's reply disagree: its engine's speed and its tokens by the wall clock are more than 10 % apart", "sitting"),
                           ("an earlier file of this model; the comparison reads new.gguf", "cannot"),
