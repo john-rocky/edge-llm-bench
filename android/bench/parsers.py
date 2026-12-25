@@ -27,6 +27,7 @@ import json
 import math
 import os
 import re
+import shlex
 import statistics
 
 # litert_lm_main --benchmark / task mode (io_types.cc)
@@ -2135,28 +2136,69 @@ def _sha256(path):
     return h.hexdigest()
 
 
+def executorch_files(repo_root):
+    """The public files that can be staged locally, keyed by their .pte stem."""
+    with open(os.path.join(repo_root, "models", "executorch-files.json"), encoding="utf-8") as fh:
+        return json.load(fh)
+
+
+def _executorch_fetch_hint(pte, repo_root):
+    name = os.path.basename(pte).removesuffix(".pte")
+    try:
+        public = name in executorch_files(repo_root)
+    except (OSError, ValueError):
+        public = False
+    if not public:
+        return ""
+    directory = shlex.quote(os.path.dirname(pte) or ".")
+    return f". Stage it with: ET_MODEL_DIR={directory} python3 scripts/executorch/fetch_models.py {shlex.quote(name)}"
+
+
+def executorch_published_recipe(named, pte_file, facts, tokenizer_file=None):
+    """Recipe facts shared by local staging and the cloud week's pinned Qwen 3 files."""
+    context = re.search(r"-ctx(\d+)\.pte$", pte_file)
+    if not context:
+        raise ValueError(f"{pte_file}: its name does not end in -ctx<N>.pte, the allocation of the export")
+    config = f"export:\n  max_context_length: {context[1]}\n"
+    yaml = facts.get("yaml", {})
+    if yaml:
+        config += "backend:\n  xnnpack:\n    enabled: true\n"
+        if yaml.get("dtype_override") is not None:
+            config += f"model:\n  dtype_override: {yaml['dtype_override']}\n"
+        config += "quantization:\n" + "".join(f"  {key}: {value}\n" for key, value in yaml.items()
+                                               if key != "dtype_override" and value is not None)
+    where = f"{named['repo']}@{named['revision']}"
+    return {"recipeVersion": 1, "ownExport": True, "executorch": facts["executorch"],
+            "note": "Recipe facts from the pinned public-file entry and its recipe alias.",
+            "config_yaml_path": "examples/models/qwen3/config/qwen3_xnnpack_q8da4w.yaml",
+            "resolved_config_yaml": config,
+            "exporter": {"tree_path": "extension/llm/export/export_llm"},
+            "checkpoint": {"hf_repo": named["made_from"]["repo"], "revision": named["made_from"]["revision"]},
+            "pte": pte_file, "pte_sha256": named["sha256"], "pte_bytes": named.get("bytes"),
+            "tokenizer": {**named["tokenizer"], "file": tokenizer_file or named["tokenizer"]["file"]},
+            "published": f"{where}/{named['file']}"}
+
+
 def executorch_listed(named, pte_file, task, alias):
     """executorch_inputs of a public .pte this computer need not hold: named = its entry in a list's .files.json
     (scripts/model_list.py writes it), which gives the sha256 of the file and of its tokenizer. The recipe is the
     alias's; how the file was made stands beside it on the Hub (HOW_MADE.md). A row with a prompt needs one rendered
     here, so only the native-benchmark rows can run this way."""
-    recipe, native = executorch_recipes().get(alias), re.fullmatch(r"native-benchmark-(\d+)x(\d+)", task)
-    if recipe is None:
+    facts, native = executorch_recipes().get(alias), re.fullmatch(r"native-benchmark-(\d+)x(\d+)", task)
+    if facts is None:
         raise ValueError(f"recipe alias {alias!r} has no label (parsers.EXECUTORCH_RECIPES, BENCH_EXTRA_RECIPES)")
-    if not native or recipe["runner"] != "llama_main" or executorch_runner_for(pte_file) != "llama_main":
+    if not native or facts["runner"] != "llama_main" or executorch_runner_for(pte_file) != "llama_main":
         raise ValueError(f"{pte_file}: a file named by the list runs native-benchmark rows of Qwen 3 exports only")
-    context = re.search(r"-ctx(\d+)\.pte$", pte_file)
-    if not context:
-        raise ValueError(f"{pte_file}: its name does not end in -ctx<N>.pte, the allocation of the export")
-    where = f"{named['repo']}@{named['revision']}"
-    return {"pte": pte_file, "pteSha256": named["sha256"], "recipePath": named["how"]["file"],
-            "recipeSha256": named["how"]["sha256"], "recipe": None, "alias": alias, "label": recipe["label"],
-            "runner": EXECUTORCH_NATIVE_RUNNER, "tokenizer": named["tokenizer"]["file"],
-            "tokenizerSha256": named["tokenizer"]["sha256"], "prompt": None, "promptSha256": None, "promptText": None,
-            "promptManifest": None, "contextTokens": int(context[1]), "contextSource": "the file's name",
-            "native": (int(native[1]), int(native[2])), "hfRepo": named["made_from"]["repo"],
-            "hfRevision": named["made_from"]["revision"], "exporter": f"extension/llm/export/export_llm ({named['how']['file']})",
-            "published": f"{where}/{named['file']}"}
+    recipe = executorch_published_recipe(named, pte_file, facts)
+    context, _ = executorch_context_tokens(recipe)
+    return {"pte": pte_file, "pteSha256": recipe["pte_sha256"], "recipePath": named["how"]["file"],
+            "recipeSha256": named["how"]["sha256"], "recipe": None, "alias": alias, "label": facts["label"],
+            "runner": EXECUTORCH_NATIVE_RUNNER, "tokenizer": recipe["tokenizer"]["file"],
+            "tokenizerSha256": recipe["tokenizer"]["sha256"], "prompt": None, "promptSha256": None, "promptText": None,
+            "promptManifest": None, "contextTokens": context, "contextSource": "the file's name",
+            "native": (int(native[1]), int(native[2])), "hfRepo": recipe["checkpoint"]["hf_repo"],
+            "hfRevision": recipe["checkpoint"]["revision"], "exporter": f"{recipe['exporter']['tree_path']} ({named['how']['file']})",
+            "published": recipe["published"]}
 
 
 def executorch_inputs(model_dir, pte_file, task, alias, repo_root):
@@ -2172,11 +2214,13 @@ def executorch_inputs(model_dir, pte_file, task, alias, repo_root):
     if not os.path.isabs(pte):
         pte = os.path.join(model_dir, pte)
     if not os.path.isfile(pte):
-        raise ValueError(f"{pte} is not staged (ET_MODEL_DIR={model_dir}; docs/executorch-arm-v1.md)")
+        raise ValueError(f"{pte} is not staged (ET_MODEL_DIR={model_dir}; docs/executorch-arm-v1.md)"
+                         + _executorch_fetch_hint(pte, repo_root))
     stem = pte[:-len(".pte")] if pte.endswith(".pte") else pte
     recipe_path = stem + ".recipe.json"
     if not os.path.isfile(recipe_path):
-        raise ValueError(f"{recipe_path} is missing: the export writes it beside the .pte")
+        hint = _executorch_fetch_hint(pte, repo_root)
+        raise ValueError(f"{recipe_path} is missing" + (hint or ": the export writes it beside the .pte"))
     with open(recipe_path) as fh:
         recipe = json.load(fh)
     problems = executorch_recipe_problems(alias, recipe)
@@ -2194,7 +2238,8 @@ def executorch_inputs(model_dir, pte_file, task, alias, repo_root):
     tok_named = (recipe.get("tokenizer") or {}).get("file") or ""
     tokenizer = os.path.join(os.path.dirname(pte), os.path.basename(tok_named))
     if not tok_named or not os.path.isfile(tokenizer):
-        raise ValueError(f"tokenizer {os.path.basename(tok_named) or '?'} is not staged beside {pte}")
+        raise ValueError(f"tokenizer {os.path.basename(tok_named) or '?'} is not staged beside {pte}"
+                         + _executorch_fetch_hint(pte, repo_root))
     tokenizer_sha = _sha256(tokenizer)
     if tokenizer_sha != (recipe.get("tokenizer") or {}).get("sha256"):
         raise ValueError(f"{tokenizer} sha256 {tokenizer_sha} != the recipe.json's")
@@ -2251,6 +2296,7 @@ def executorch_inputs(model_dir, pte_file, task, alias, repo_root):
             "promptManifest": manifest, "contextTokens": context, "contextSource": context_source,
             "native": (int(native.group(1)), int(native.group(2))) if native else None,
             "hfRepo": checkpoint.get("hf_repo"), "hfRevision": checkpoint.get("revision"),
+            **({"published": recipe["published"]} if recipe.get("published") else {}),
             "exporter": ((recipe.get("exporter") or {}).get("tree_path")
                          or "extension/llm/export/export_llm (" + str(recipe.get("config_yaml_path")) + ")")}
 

@@ -248,6 +248,8 @@ and the backend ids compiled into the runner.
 
 ## Inputs and staging
 
+Run `python3 scripts/executorch/fetch_models.py --cells matrices/ddp-weekly-v1.cells` to stage public exports by hash. Add `--dry-run` to see the files first.
+
 `ET_MODEL_DIR` (default `models/executorch`) holds, per model: `<name>.pte`,
 `<name>.recipe.json`, the tokenizer the recipe.json names, and — for `llama_main` — the prompts
 rendered once with the model's chat template:
