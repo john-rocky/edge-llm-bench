@@ -261,7 +261,7 @@ DRAW_NOTE = "Some replies were drawn at random, as the model file asks. The row 
 SAMPLER_COST = "after allowing for the extra time of the side that drew its tokens, the lead is too small"
 
 
-def sampler_words(rows):
+def sampler_settings(rows):
     """How the file set the sampler of the counted runs. The app's temperature is what the task asked for.
     Only the sampler says what the file did. An older app without either a sampler or a stamp gets no note."""
     found = set()
@@ -278,7 +278,7 @@ def sampler_words(rows):
         elif (pick.startswith("model file: ") and not re.search(r"greedy|top-?1\b|top-k 1\b", pick)
               and (temp := re.search(r"temperature ([\d.]+)", pick)) and (fnum(temp[1]) or 0) > 0):
             found.add(pick.removeprefix("model file: "))
-    return FILE_PICK + ": " + " / ".join(sorted(found)) if found else ""
+    return sorted(found)
 
 
 def _tags(node, out):
@@ -1036,17 +1036,30 @@ def context_words(plat, task, one):
     (coreai-pipelined) takes only a model file whose cache has no fixed length, starts at 256 tokens and doubles it, and is not told the length
     that was asked for. llama-bench makes its context from the token counts. They hold what the work needs, and have no length of
     their own to compare."""
-    arm, a = one
-    if arm.startswith(("mlx-swift", "mlx-lm")) or arm.split(" ")[0] == "core-ai" or (arm.startswith("llama.cpp") and plat in ("android", "windows") and task.startswith(PROTOCOL_TASK_PREFIX)):
+    if _as_needed(plat, task, one[0]):
         return "context as the work needs it"
-    if own := own_length(plat, one):
-        return f"context of {own:,} tokens"
-    if len(a["contexts"]) != 1 or not a["contexts"][0]:
-        return "context length not recorded" if not any(a["contexts"]) else "more than one context length"
-    tokens = int(float(a["contexts"][0]))
-    if arm.startswith("llama.cpp"):
-        tokens = math.ceil(tokens / LLAMA_CONTEXT_STEP) * LLAMA_CONTEXT_STEP
+    tokens = reserved_tokens(plat, task, one)
+    if tokens is None:
+        return "context length not recorded" if not any(one[1]["contexts"]) else "more than one context length"
     return f"context of {tokens:,} tokens"
+
+
+def _as_needed(plat, task, arm):
+    return (arm.startswith(("mlx-swift", "mlx-lm")) or arm.split(" ")[0] == "core-ai"
+            or arm.startswith("llama.cpp") and plat in ("android", "windows") and task.startswith(PROTOCOL_TASK_PREFIX))
+
+
+def reserved_tokens(plat, task, one):
+    """The length behind a number, None where the cache grows or the length is missing. For a file of unknown length only the request is known."""
+    arm, a = one
+    if _as_needed(plat, task, arm):
+        if arm.startswith("llama.cpp") and (match := re.fullmatch(r"native-benchmark-(\d+)x(\d+)", task)):
+            return _asked_length(a) or sum(map(int, match.groups()))      # llama-bench (§17) where the summary left context_tokens empty
+        return None
+    tokens = own_length(plat, one) or _asked_length(a)
+    if tokens and arm.startswith("llama.cpp"):
+        return math.ceil(tokens / LLAMA_CONTEXT_STEP) * LLAMA_CONTEXT_STEP
+    return tokens
 
 
 def _made_for_one_length(plat, arm):
@@ -2655,6 +2668,93 @@ def _state_note(plat, task, one, other, metric, names=()):
     return f"{UNLIKE_STATES} ({said}); the lead is more than {widths.STATE_ROOM:g} times the largest effect of that difference on record here ({line[2]:g} %)"
 
 
+def _launch_records(launched, metric, clock):
+    """The passes behind this number, grouped as its median is read. A pass without this speed, or on another clock, gives it nothing."""
+    def record(r):
+        if not fnum(r.get(metric)) or metric == "ttft_ms" and (r.get("ttft_clock") or "") != clock:
+            return None
+        if metric == "prefill_tps" and run_flags.PROMPT_CLOCK_EARLY in run_flags.row_flags(r):
+            return None
+        # On a computer llama-bench can put several counted repetitions in one record (_fall).
+        times = len((r.get(f"{metric}_counted") or "").split()) or 1
+        return [(r.get("source") or "", r.get("source_record") or "")] * times
+    return [[key for run in runs for key in run] for runs in _by_launch(launched, metric, record)]
+
+
+def pass_counts(a, metric):
+    """How many passes gave each launch its number, independent of the order of the launches."""
+    return sorted(map(len, a["launch_records"][metric]))
+
+
+def _launch_words(counts):
+    launches = f"{len(counts)} launch{'es' if len(counts) != 1 else ''}"
+    if counts[0] == counts[-1]:
+        return f"{launches} of {counts[0]} counted pass{'es' if counts[0] != 1 else ''}"
+    return f"{launches} with {', '.join(map(str, counts[:-1]))} and {counts[-1]} counted passes"
+
+
+def runs_said(counts, words):
+    """One pass per launch: the row may give the number already, also as the denominator of its clock mark."""
+    return counts[-1] == 1 and bool(re.search(rf"\b{len(counts)} launches\b|\bof {len(counts)} runs\)", words))
+
+
+def before_launch(a, metric):
+    """Most cores busy just before a launch behind this number. The summary may give the log of the counted passes instead.
+    Without a reading for each launch we cannot say that one side was quiet."""
+    from build_summary import beside_cores_of
+    loads = []
+    for launch in a["launch_records"][metric]:
+        seen = [v for d in _records({"records": launch}) if (v := beside_cores_of(d, before=metric)) is not None]
+        if not seen:
+            return None
+        loads.extend(seen)
+    return max(loads, default=None)
+
+
+def start_charge(a, metric):
+    """Lowest battery level at the start of a counted pass on an iPhone. start_battery holds only levels below 20 %."""
+    records = [key for launch in a["launch_records"][metric] for key in launch]
+    levels = [run_flags.battery_at_start(d) for d in _records({"records": records})]
+    return min(levels) if levels and len(levels) == len(records) and None not in levels else None
+
+
+def starts_apart(loads):
+    """At least one core on just one side, or a whole core between two busy starts."""
+    return None not in loads and max(loads) >= 1 and (min(loads) < 1 or max(loads) >= min(loads) + 1)
+
+
+def _launch_notes(plat, task, two, metric, names, notes):
+    counts = [pass_counts(a, metric) for _, a in two]
+    if all(counts) and counts[0] != counts[1] and not any("one side has a single launch" in n for n in notes):
+        if not all(c[-1] == 1 and runs_said(c, " ".join(row_notes(plat, task, x, two))) for c, x in zip(counts, two)):
+            yield " and ".join(f"{name} had {_launch_words(c)}" for name, c in zip(names, counts))
+    start = []
+    if plat == "ios" and all(a["start_battery"] is None for _, a in two):
+        charge = [start_charge(a, metric) for _, a in two]
+        if None not in charge and charge[0] != charge[1]:
+            start.append("the lowest battery level at the start of a counted pass was " +
+                         " and ".join(f"{level} % for {name}" for level, name in zip(charge, names)))
+    loads = [before_launch(a, metric) for _, a in two]
+    if starts_apart(loads):
+        high = loads.index(max(loads))
+        if not any("other programs" in why for why, *_ in held_back(plat, task, two[high], metric, two[1 - high])):
+            less = "less than one" if min(loads) < 1 else f"up to {min(loads):.1f}"
+            start.append(f"other programs used up to {max(loads):.1f} cores just before a launch of {names[high]}, {less} before {names[1 - high]}'s")
+    if start:
+        yield ", and ".join(start)
+
+
+def _bench_note(plat, task, two, names):
+    """Two lengths of which the rows show only one: llama-bench set its own from the task."""
+    for i, (arm, a) in enumerate(two):
+        if _as_needed(plat, task, arm) and not _asked_length(a):
+            length, other = (reserved_tokens(plat, task, two[j]) for j in (i, 1 - i))
+            if length and other and length != other:
+                how = "was asked for" if own_length(plat, two[1 - i]) is None else "reserved"
+                return f"{names[i]} reserved a context of {length:,} tokens for this task and {names[1 - i]} {how} {other:,}"
+    return ""
+
+
 def order_notes(plat, task, one, other, metric, names=(), files=True):
     """What an order rests on, in sentences for a reader: the bits of two unlike files (files=False: the caller says them), the context length at which both are
     compared, and what may have held the slower side back or helped the faster one and is smaller than the lead. names: of the two runtimes, default runtime_name. [] = nothing to say, or no order."""
@@ -2671,6 +2771,11 @@ def order_notes(plat, task, one, other, metric, names=(), files=True):
     if far := beyond_conditions(plat, task, one, other, metric):
         out.append(far[2])
     out += filter(None, [_state_note(plat, task, one, other, metric, names)])
+    # The launches and passes behind this metric, and the looks just before them, explain the order without deciding it.
+    labels = names if names[0] != names[1] else ("the first row", "the second row")
+    out += _launch_notes(plat, task, (one, other), metric, labels, out)
+    if note := _bench_note(plat, task, (one, other), labels):
+        out.append(note)
     if any(lengths := _asked_lengths(plat, task, one, other)):
         free = next((i for i in (1, 0) if _any_length(plat, (one, other)[i], metric)), None)
         against = f"({lengths[ahead]:,} against {lengths[behind]:,} tokens)"
@@ -4088,7 +4193,8 @@ def arm_row(rows, include_cpu_capped=False, later=False, first=False):
         "end_heat": sorted({r.get("thermal_final") or "" for r in heat_runs} - {""}),
         "hot_start": sorted({r.get("thermal_initial") for r in heat_runs} - cool - {"", None}),
         "hot_end": sorted({r.get("thermal_final") for r in heat_runs} - cool - {"", None}),
-        "sampler": sampler_words(p_runs),
+        "sampler_settings": (settings := sampler_settings(p_runs)),
+        "sampler": FILE_PICK + ": " + " / ".join(settings) if settings else "",
         "sampled": sorted({run_flags.sampled_at(r) for r in p_runs} - {""}),
         # the lowest battery level that a run behind the number started at, where one was too low (None: none was)
         "cooled": any(run_flags.COOLED in run_flags.row_flags(r) for r in p_runs),
@@ -4106,6 +4212,7 @@ def arm_row(rows, include_cpu_capped=False, later=False, first=False):
             "the test app" if "-protocol-r" in (r.get("harness_stamp") or "") else
             re.match(r"litert-lm|onnxruntime-genai|[^-]+", r["runtime"])[0] + "'s own program" for r in p_runs})),
         "cpu_start_drops": [min(starts), max(starts)] if starts and None not in starts else None,
+        "launch_records": {m: _launch_records(p_launched, m, clock) for m in SPEEDS},
         "records": sorted({(p.get("source") or "", p.get("source_record") or "") for r in p_launched for p in r.get(COUNTED_PASSES) or [r]}),
         "lab_phone": any(map(on_lab_phone, p_runs)),
         # how the bench started them on a phone's cores (build_summary.cpu_setup_of); .get: summaries built before 2026-12-23

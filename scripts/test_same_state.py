@@ -3123,6 +3123,84 @@ class SameState(unittest.TestCase):
         self.addCleanup(folder.cleanup)
         self.folder = folder.name
 
+    def test_orders_name_the_launches_of_this_number(self):
+        def side(arm, speed, launches, missing=()):
+            return arm, board.arm_row([row("mac", arm, LONG, i == 0, speed, 5 * n + i, **FOUR,
+                                           prefill_tps="" if (n, i) in missing else str(10 * speed))
+                                       for n, count in enumerate(launches) for i in range(count + 1)])
+
+        first = side("llama.cpp", 80, (3, 3))
+        other = side("mlx-swift", 20, (3,))
+        words = "A had 2 launches of 3 counted passes and B had 1 launch of 3 counted passes"
+        self.assertEqual(board.order_notes("mac", LONG, first, other, "decode_tps", ("A", "B")), [words])
+        self.assertIn(words, board.order_words("mac", LONG, first, other, names=("A", "B")))
+        self.assertEqual(board.order_notes("mac", LONG, first, other, "decode_tps", ("MLX", "MLX")),
+                         ["the first row had 2 launches of 3 counted passes and the second row had 1 launch of 3 counted passes"])
+        # One pass of the second launch lacks a prompt speed, then the whole launch does. Both still count for the reply.
+        for missing, how in ((((1, 2),), "2 launches with 2 and 3 counted passes"), (((1, 1), (1, 2), (1, 3)), "1 launch of 3 counted passes")):
+            other = side("mlx-swift", 20, (3, 3), missing)
+            self.assertEqual(board.order_notes("mac", LONG, first, other, "decode_tps"), [])
+            self.assertEqual(board.order_notes("mac", LONG, first, other, "prefill_tps"), [
+                f"llama.cpp had 2 launches of 3 counted passes and MLX had {how}"])
+
+    def test_the_rows_already_give_both_counts(self):
+        def phone(arm, value, n, context):
+            return cell("android", arm, [value] * n, NATIVE, cold=False, cpu_capped="true", cpu_cap_drop_pct="8", context_tokens=context)
+        lite = phone("litert-lm-gpu", 100, 4, "2048")
+        for context in ("1280", ""):
+            pair = lite, phone("llama.cpp-gpu", 20, 3, context)
+            self.assertIsNotNone(board.order("android", NATIVE, *pair))
+            notes = board.order_notes("android", NATIVE, *pair, "decode_tps")
+            self.assertEqual(sum("cpu-capped" in n for n in notes), 2)
+            self.assertEqual([n for n in notes if "cpu-capped" not in n], [] if context else [
+                "llama.cpp reserved a context of 1,280 tokens for this task and LiteRT-LM reserved 2,048"])
+
+    def test_llama_bench_can_give_several_passes_in_one_record(self):
+        rows = [row("windows", "llama.cpp", NATIVE, False, 40, i, **FOUR, decode_tps_counted="39 40 41") for i in range(3)]
+        self.assertEqual(board.pass_counts(board.arm_row(rows), "decode_tps"), [3, 3, 3])
+
+    def test_a_prompt_and_a_reply_in_two_launches_on_windows(self):
+        def launch(phase, load):
+            return {"phase": phase, "hostCpu": {"busyPercent": {"0": 0, "1": 0, "_Total": 0}},
+                    "hostBefore": {"cpuBusyPercent": load, "processorTimePercent": 0}, "hostAfter": {"cpuBusyPercent": 100}}
+        record = {"conditions": {"launches": [launch("prefill", 25), launch("decode", 80)]}}
+        self.assertEqual(build_summary.beside_cores_of(record), 2)
+        self.assertEqual(build_summary.beside_cores_of(record, before="prefill_tps"), 0.5)
+        self.assertEqual(build_summary.beside_cores_of(record, before="decode_tps"), 1.6)
+
+    def test_the_charge_before_the_counted_passes(self):
+        self.raw_records()
+
+        def side(arm, speed, level):
+            record = {"device": {"systemName": "iOS", "batteryLevel": level},
+                      "metrics": {"decodeTokensPerSecond": speed, "promptTokensPerSecond": 800, "batteryDeltaPercent": 1}}
+            return self.of_records("ios", arm, NATIVE, [record] * 3)
+
+        first = side("llama.cpp", 100, .79)
+        for level, wanted in ((.49, ["the lowest battery level at the start of a counted pass was 80 % for llama.cpp and 50 % for MLX"]),
+                              (.79, []), (None, [])):
+            other = side("mlx-swift", 20, level)
+            self.assertEqual(board.order_notes("ios", NATIVE, first, other, "decode_tps"), wanted)
+
+    def test_what_ran_just_before_a_launch(self):
+        self.raw_records()
+
+        def side(arm, speed, before, during="0.3"):
+            record = {"conditions": {} if before is None else {"busyOthers": [f"others:{before}%"]},
+                      "metrics": {"decodeTokensPerSecond": speed, "promptTokensPerSecond": 800}}
+            return self.of_records("mac", arm, NATIVE, [record] * 3, beside_read="counted passes", beside_cores=during)
+
+        def notes(first, second, during="0.3"):
+            two = side("llama.cpp", 100, first, during), side("mlx-swift", 20, second)
+            self.assertIsNotNone(board.order("mac", NATIVE, *two))
+            return board.order_notes("mac", NATIVE, *two, "decode_tps")
+
+        self.assertEqual(notes(170, 90), ["other programs used up to 1.7 cores just before a launch of llama.cpp, less than one before MLX's"])
+        self.assertEqual(notes(100, 220), ["other programs used up to 2.2 cores just before a launch of MLX, up to 1.0 before llama.cpp's"])
+        for first, second in ((99, 0), (170, 125), (170, None)):
+            self.assertEqual(notes(first, second), [])
+        self.assertEqual(notes(170, 0, "1.5"), [])     # held_back and the row already say it
+
     def test_a_speed_that_does_not_fit_the_time_of_its_runs_is_in_no_order(self):
         """What an engine says of its speeds beside the clock of the program that ran it, for each engine and both tasks."""
         self.raw_records()

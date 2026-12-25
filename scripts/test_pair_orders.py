@@ -76,6 +76,8 @@ class Orders(unittest.TestCase):
             with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
                 self.assertEqual(pair_orders.main(args), code, err.getvalue())
         found = [json.loads(line) for line in out.getvalue().splitlines()]
+        if "--untold" in flags:
+            self.assertEqual(found.pop(), len(found))
         self.assertEqual(len(found), len({x["metric"] for x in found}))
         return {x["metric"]: x for x in found}, err.getvalue()
 
@@ -83,6 +85,33 @@ class Orders(unittest.TestCase):
         """The reply speeds of two sides, as a page shows them."""
         cells = [cell(campaign, side, speed + 0.02) for side, speed in sides]
         return self.lines(runs(campaign, *sides), cells, **more)[0]["decode_tps"]
+
+    def test_untold_reads_the_older_launches_even_when_the_sentence_is_gone(self):
+        mlx = ("mlx-swift", FOUR)
+        rows = runs(OLD, (LITERT, 100), (mlx, 150)) + runs(NEW, (LITERT, 104))
+        rows += [dict(r, timestamp=r["timestamp"].replace("T01", "T02")) for r in runs(OLD, (mlx, 150)) + runs(NEW, (LITERT, 104))]
+        rows = [dict(r, harness_stamp="cli+litert-cap-engine") for r in rows]
+        with mock.patch.object(board, "_sittings_differ", lambda: {}):
+            line = self.lines(rows)[0]["decode_tps"]
+            self.assertEqual(line["set"], os.path.basename(OLD))
+            self.assertIn("LiteRT-LM had 1 launch of 3 counted passes and MLX had 2 launches of 3 counted passes", line["notes"])
+            self.assertEqual(self.lines(rows, flags=["--untold"])[0], {})
+            with mock.patch.object(board, "order_notes", return_value=[]):
+                found = self.lines(rows, code=1, flags=["--untold"])[0]
+                self.assertEqual(found["decode_tps"]["untold"], ["launches and passes"])
+
+    def test_untold_finds_a_missing_word_about_other_programs(self):
+        rows = [dict(r, harness_stamp="cli+litert-cap-engine") for r in runs(NEW, (LITERT, 100), (("mlx-swift", FOUR), 150))]
+        with mock.patch.object(board, "before_launch", lambda a, metric: 1.5 if a["warm"] < 125 else 0):
+            self.assertEqual(self.lines(rows, flags=["--untold"])[0], {})
+            notes = board.order_notes
+
+            def without_load(*args):
+                return [n for n in notes(*args) if "other programs" not in n]
+
+            with mock.patch.object(board, "order_notes", without_load):
+                found = self.lines(rows, code=1, flags=["--untold"])[0]
+                self.assertEqual(found["decode_tps"]["untold"], ["other programs"])
 
     def test_a_build_between_releases_is_in_no_count(self):
         for arm in ("litert-lm", "llama.cpp", "core-ai"):

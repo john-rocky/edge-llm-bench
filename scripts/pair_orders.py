@@ -6,6 +6,8 @@
   python3 scripts/pair_orders.py --notes [--cells cells.json] [--summary CSV]              in place of the pairs the rows that need a word: the same keys, and
                                                                                       `notes`, the sentences beside the row (render_leaderboard.row_notes),
                                                                                       and `beside`, those that belong right below one number: {metric: [sentence]}
+  python3 scripts/pair_orders.py --untold [--cells cells.json] [--summary CSV]            orders that count and leave a difference unsaid, one line each, then their number
+                                                                                      (exit 1 if any). Checks the pair, why and both rows' notes
   python3 scripts/pair_orders.py --to-time [--cells cells.json] [--summary CSV]            what has to be timed in both states: one line for each device, place, runtime
                                                                                       and task of the pairs that have no order because of `unlike_states` with no
                                                                                       line. One model file of that runtime, timed there in both states, gives the line
@@ -49,8 +51,10 @@ other way, is not one of this repository's. The keys are those of the page's cel
            A number that was not measured is in no pair
   ahead_by_numbers   0 or 1 with "by the numbers", else null
   one_sitting   true: no order, and one more set of runs with both sides would decide it
-  notes    unequal prompt counts for an accepted first-token order, which reply begins with reasoning when only one does, and what an order rests on, in sentences for a reader (render_leaderboard.order_notes): the bits of two unlike files, the context length at which both are compared, and
-           what may have held the slower side back or helped the faster one and is smaller than the lead
+  notes    unequal prompt counts for an accepted first-token order, which reply begins with reasoning when only one does, and
+           what an order rests on (render_leaderboard.order_notes): the bits of two unlike files, launches and passes, other
+           programs just before a launch, starting battery levels, context lengths, and what may have held the slower side back
+           or helped the faster one
   why      the reasons, in words a reader can see: against any order, or against calling the runtime faster
 
 Two numbers make a pair when device, place (CPU, GPU, NPU), model and task are the same and the arms are not. Two files of one
@@ -253,14 +257,75 @@ def pair_notes(task, one, other, metric, leads):
     return notes
 
 
+def untold(line, read, shown):
+    """What differs in the runs read for this order, without a word in the pair or beside its two displayed rows."""
+    plat, task, metric = line["platform"], line["task"], line["metric"]
+    a, b = [x[1] for x in read]
+    unlike = {why for why, *_ in board.unlike(plat, task, *read, metric)}
+    rows = [" ".join(board.row_notes(plat, task, x, shown)).lower() for x in shown]
+    pair = " ".join(line["notes"] + line["why"]).lower()
+    said = " ".join([pair, *rows])
+    if "not timed in the same state" in unlike and board.UNLIKE_STATES not in said and not (line.get("unlike_states") or {}).get("states"):
+        yield "state"
+    clocks = [record_conditions.clock_words(plat, task, arm, board.runtime_name(arm), metric, x) for arm, x in read]
+    if any(clocks[0].get(k) != clocks[1].get(k) for k in ("start", "stop", "conversion")) and (line.get("clocks") or {}).get("sides") != clocks:
+        yield "clock"
+    counts = [board.pass_counts(x, metric) for x in (a, b)]
+    if all(counts) and counts[0] != counts[1] and "one side has a single launch" not in said:
+        if not all(board._launch_words(c) in said or board.runs_said(c, words) for c, words in zip(counts, rows)):
+            yield "launches and passes"
+    prompts = a["prompt_tokens"], b["prompt_tokens"]
+    if (board.OTHER_PROMPT in unlike or metric == "ttft_ms" and all(prompts) and prompts[0] != prompts[1]) and "prompt tokens" not in said and board.OTHER_PROMPT not in said:
+        yield "prompt length"
+    if board.OTHER_WORDING in unlike and "version of the text" not in said and board.OTHER_WORDING not in said:
+        yield "prompt wording"
+    if board._one_thinks(task, a, b) and "begins with its reasoning" not in said:
+        yield "reasoning"
+    lengths = [board.reserved_tokens(plat, task, x) for x in read]
+    if all(lengths) and lengths[0] != lengths[1] and not any(w in said for w in ("context of ", "longer context", "shorter context")):
+        asked = [board.fnum(r["context_tokens"]) for r in line["rows"]]
+        if asked != lengths and not (all(asked) and any("runs with" in r["context_note"] for r in line["rows"])):
+            yield "context"
+    # A forced benchmark need not pick tokens. A missing sampler there does not mean greedy.
+    drawn = "tokens drawn at random" in unlike and a["sampled"] != b["sampled"]
+    if (drawn or a["sampler_settings"] != b["sampler_settings"]) and "tokens drawn" not in said:
+        if not task.startswith(board.PROTOCOL_TASK_PREFIX) or all(x["sampled"] or x["sampler_settings"] or any(
+                c.get("sampler") or c.get("nativeSampler") for c in board._record_conditions(x)) for x in (a, b)):
+            yield "token choice"
+    heat = a["start_heat"], b["start_heat"]
+    if all(heat) and heat[0] != heat[1] and not any("not recorded" in h for h in heat) and "heat at the start" not in said and "heat state" not in said:
+        yield "heat"
+    if plat == "ios" and "battery" not in said:
+        charge = [board.start_charge(x, metric) for x in (a, b)]
+        if a["start_battery"] != b["start_battery"] or None not in charge and charge[0] != charge[1]:
+            yield "battery"
+    loads = [board.before_launch(x, metric) for x in (a, b)]
+    if board.starts_apart(loads) and "other programs" not in pair + rows[loads.index(max(loads))]:
+        yield "other programs"
+    if board.bits_apart(a, b) and "bits" not in said:
+        yield "bits"
+    for x, words in zip(read, rows):
+        words = pair + " " + words
+        if board._not_public(x[1]) and "published" not in words and "download" not in words:
+            yield "access"
+        if board._our_build(plat, x)[0] or board.form_answers.own_build(*board.form_row(plat, task, *x)):
+            if "our own build" not in words and "our build" not in words:
+                yield "build"
+
+
 def pairs(numbers, one_runtime=False):
     """numbers: [(cell, arm_row result)] -> the lines. one_runtime: those of two files of one runtime, in place of two runtimes."""
+    return (line for line, _, _ in paired_runs(numbers, one_runtime))
+
+
+def paired_runs(numbers, one_runtime=False):
+    """The pair as it will be printed, the two numbers it was read from and the two whose rows are shown."""
     groups = collections.defaultdict(list)
     for c, a in files_read(numbers):
         groups[c["platform"], c["device"], board.place(c["platform"], c["arm"]), c["model"], c["task"]].append((c, a))
     for (plat, device, place, model, task), line in sorted(groups.items()):
         line.sort(key=lambda n: [str(n[0][k]) for k in ("arm", "model_id", "artifact_file", "context_tokens")])
-        found = []
+        found, runs = [], []
         for two in itertools.combinations(line, 2):
             sides = [(c["arm"], a) for c, a in two]
             for metric in board.SPEEDS if (sides[0][0] == sides[1][0]) == one_runtime else ():
@@ -269,6 +334,7 @@ def pairs(numbers, one_runtime=False):
                     continue
                 leads, kind = board.order(plat, task, *sides, metric) or (None, "")
                 *read, older = board.read_from(plat, task, *sides, metric)
+                runs.append((read, sides))
                 far = board.beyond_conditions(plat, task, *read, metric)
                 its = [board.ordered_number(plat, task, one, metric) for one in read]
                 times, same = None if leads is None else round(max(its) / min(its), 3), board.about_the_same(plat, task, *sides, metric)
@@ -285,8 +351,8 @@ def pairs(numbers, one_runtime=False):
                        "step": step, "ahead_by_numbers": ahead if step == "by the numbers" else None, "one_sitting": sitting,
                        "notes": board.order_notes(plat, task, *sides, metric) + pair_notes(task, *read, metric, leads),
                        "why": why}, _strength(kind, two), _size(two)))
-        yield from counted(found)
-
+        for pair, (read, shown) in zip(counted(found), runs):
+            yield pair, read, shown
 
 
 def notes(numbers):
@@ -307,6 +373,7 @@ def main(argv=None):
     ap.add_argument("--summary", default=SUMMARY, help="default: results/summary/device-runs.csv")
     ap.add_argument("--cells", help="the cells.json of a page")
     ap.add_argument("--questions", help="the open questions of a page, a JSON file")
+    ap.add_argument("--untold", action="store_true", help="list orders that count and leave a difference unsaid, then their number")
     ap.add_argument("--notes", action="store_true", help="the sentences beside the rows, in place of the pairs")
     ap.add_argument("--to-time", action="store_true", help="what has to be timed in both states, in place of the pairs")
     ap.add_argument("--one-runtime", action="store_true", help="the pairs of two files of one runtime, in place of those of two runtimes")
@@ -337,6 +404,15 @@ def main(argv=None):
                      else board.with_questions(a, board.question_cell(c["platform"], c["task"], c["arm"], a), questions))
             numbers.append((c, a, runs))
     numbers = with_sets(numbers, rows, cells if args.cells else ())
+    if args.untold:
+        total = 0
+        for n, (line, read, shown) in enumerate(paired_runs(numbers, args.one_runtime), 1):
+            if line["counts"] and (missing := list(untold(line, read, shown))):
+                print(json.dumps({"order": n, "untold": missing, **{k: line[k] for k in ("device", "model", "task", "metric")},
+                                  "arms": [r["arm"] for r in line["rows"]]}, ensure_ascii=False))
+                total += 1
+        print(total)
+        return 1 if total or wrong else 0
     found = {one: list(pairs(numbers, one)) for one in (False, True)} if not args.notes else {}
     for line in notes(numbers) if not found else to_time(found[args.one_runtime]) if args.to_time else found[args.one_runtime]:
 

@@ -34,6 +34,8 @@ and in `LEADERBOARD.md`.
   (stored-report-rule).
 - `results/summary/*.csv` is the derived accumulation layer (CI: `summary-fresh`);
   `LEADERBOARD.md` renders from it (CI: `leaderboard-check`).
+- Before landing a change, run `python3 scripts/pair_orders.py --untold` and check that it prints 0
+  (every known difference is named with the order or its rows).
 - What `./bench regress` says goes to `.dashboard/regress/<campaign>/` (digest.txt + changes.json), which git
   ignores: the records hold it, and the `digest` command that regress prints says it again at any time.
   `--report` keeps it in `results/regression-reports/<campaign>/` instead. The three reports of August 2026

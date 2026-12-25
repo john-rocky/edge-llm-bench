@@ -1241,6 +1241,10 @@ One runtime is called faster only when all of these hold:
    not count, and a sentence right below the number says that this was not measured here yet (`form_notes`). The same holds for
    a number of an older release.
 
+Where the rows do not say it already, the words beside an order give the number of launches and counted passes on each side when they differ,
+and the two context lengths when llama-bench took its length from the task. They also give different starting battery levels on an iPhone
+and say when other programs kept a core or more busy just before a launch on one side alone, or at least one core more on the busier of two busy sides.
+
 An order speaks about the versions that the two rows name. The words faster and slower stand only where the order function gives
 an order; elsewhere the words are "by the numbers". A sentence that calls one runtime faster than another names the form and the
 version of both sides: which package or program ran, and whether its maker built it or we did (16.8). Each side ran the release

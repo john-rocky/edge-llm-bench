@@ -591,15 +591,16 @@ def beside_unread(rows):
     return {folder: (sum(without), len(without)) for folder, without in sorted(sets.items()) if any(without)}
 
 
-def beside_cores_of(d):
+def beside_cores_of(d, before=""):
     """How many cores other programs kept busy beside a launch, by its own record. A Mac's record names each other program that took
     20 % of a core or more just before the launch (conditions.busyOthers, mac_host_busy.py): their sum, so 0 where it names none. Linux, and the
     weekly run on a Mac: the cores in use just before it (busyCoresBeforeLaunch; run_linux_cpu.py, cloud_week/this_mac.py), which
     counts the programs too that one look does not find. Windows: the larger of two reads of one second, just before the
     engine started and just after it had ended (conditions.hostBefore and hostAfter, cpuBusyPercent, windows/run_job.ps1), times
     the PC's logical processors (the ones conditions.hostCpu lists). What ran during the launch cannot be told from the
-    engine's own work. A run of two engine launches (conditions.launches) takes the largest of all its reads. None where a
-    read or the number of processors is not on record: that is not a quiet PC."""
+    engine's own work. A run of two engine launches (conditions.launches) takes the largest of all its reads. With before=metric, take
+    only the reads just before the launches of that metric. None where a read or the number of processors is not on record:
+    that is not a quiet PC."""
     c = d.get("conditions") if isinstance(d.get("conditions"), dict) else {}
     if isinstance(c.get("busyCoresBeforeLaunch"), (int, float)):
         return round(c["busyCoresBeforeLaunch"], 3)
@@ -610,10 +611,15 @@ def beside_cores_of(d):
     if isinstance(others, list):
         return beside_cores_of({"conditions": {"busyOthers": others}})
     launches = [x for x in c.get("launches") or [] if isinstance(x, dict) and "hostBefore" in x] if isinstance(c.get("launches"), list) else []
+    if before and launches:
+        phase = "decode" if before == "decode_tps" else "prefill"
+        launches = [x for x in launches if x.get("phase", phase) == phase]
+        if not launches:
+            return None
     cores = []
     for one in launches or [c]:
         processors = [k for k in (one.get("hostCpu") or {}).get("busyPercent") or {} if k != "_Total"]
-        for when in ("hostBefore", "hostAfter"):
+        for when in ("hostBefore",) if before else ("hostBefore", "hostAfter"):
             share = (one.get(when) or {}).get("cpuBusyPercent")
             # without processorTimePercent the job is older than 9ffa57be6 and read another counter, far above the programs' own time
             if share is None or not processors or "processorTimePercent" not in (one.get("hostBefore") or {}):
