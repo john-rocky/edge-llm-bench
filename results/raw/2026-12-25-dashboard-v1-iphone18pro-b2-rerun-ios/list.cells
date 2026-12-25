@@ -1,0 +1,4 @@
+ios mlx-swift mlx-community/Qwen3-0.6B-4bit short-chat anchor=1 runs=3
+ios litert-lm litert-community/Qwen3.5-0.8B/mixed48_h1024 native-benchmark-1024x256 runs=4 cooldown=300 context-tokens=2048
+ios mlx-swift mlx-community/Qwen3.5-0.8B-MLX-4bit native-benchmark-1024x256 runs=4 cooldown=300
+ios llama.cpp bartowski/Qwen_Qwen3.5-0.8B-GGUF/Q4_K_M native-benchmark-1024x256 runs=4 cooldown=300 context-tokens=2048

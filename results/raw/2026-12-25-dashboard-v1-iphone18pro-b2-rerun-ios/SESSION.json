@@ -1,0 +1,120 @@
+{
+ "campaign": "results/raw/2026-12-25-dashboard-v1-iphone18pro-b2-rerun-ios",
+ "phase": "payload",
+ "cells": "logs/dashboard-job/rerun-2026-12-25-iphone18pro.cells",
+ "device_key": "iphone18pro",
+ "device_display": "iPhone 18 Pro",
+ "device_identifier": "iPhone19,2",
+ "platform": "iphone",
+ "attempt": 1,
+ "started": "2026-12-25 20:50:06",
+ "ended": "2026-12-25 21:09:13",
+ "admitted": true,
+ "reason": "anchor nominal, ratio 0.997 vs reference (ca661dc6885f8603e911746838b60d312439a368)",
+ "verdict": "COMPLETED",
+ "anchor": {
+  "regime": "warm",
+  "anchors": [
+   {
+    "cell": "mlx-swift mlx-community/Qwen3-0.6B-4bit short-chat",
+    "primary": true,
+    "median": 214.01576698495717,
+    "n": 2,
+    "thermal": [
+     "nominal"
+    ],
+    "engine_version": "ca661dc6885f8603e911746838b60d312439a368",
+    "reference": {
+     "campaign": "results/raw/2026-12-25-dashboard-v1-iphone18pro-b2-anchor-ios",
+     "median": 214.60410308653366,
+     "n": 2,
+     "thermal": [
+      "nominal"
+     ],
+     "engine_version": "ca661dc6885f8603e911746838b60d312439a368"
+    },
+    "reference_nominal": {
+     "campaign": "results/raw/2026-12-25-dashboard-v1-iphone18pro-b2-anchor-ios",
+     "median": 214.60410308653366,
+     "n": 2,
+     "thermal": [
+      "nominal"
+     ],
+     "engine_version": "ca661dc6885f8603e911746838b60d312439a368"
+    },
+    "reference_any_version": {
+     "campaign": "results/raw/2026-12-25-dashboard-v1-iphone18pro-b2-anchor-ios",
+     "median": 214.60410308653366,
+     "n": 2,
+     "thermal": [
+      "nominal"
+     ],
+     "engine_version": "ca661dc6885f8603e911746838b60d312439a368"
+    },
+    "ratio": 0.9972585048789153
+   },
+   {
+    "cell": "litert-lm litert-community/Qwen3-0.6B/dynamic_int8 short-chat",
+    "primary": false,
+    "median": null,
+    "n": 0,
+    "thermal": [],
+    "engine_version": null,
+    "reference": {
+     "campaign": "results/raw/2026-12-25-dashboard-v1-iphone18pro-b2-anchor-ios",
+     "median": 49.577441985066656,
+     "n": 2,
+     "thermal": [
+      "nominal"
+     ],
+     "engine_version": "v0.21.0"
+    },
+    "reference_nominal": {
+     "campaign": "results/raw/2026-12-25-dashboard-v1-iphone18pro-b2-anchor-ios",
+     "median": 49.577441985066656,
+     "n": 2,
+     "thermal": [
+      "nominal"
+     ],
+     "engine_version": "v0.21.0"
+    },
+    "reference_any_version": {
+     "campaign": "results/raw/2026-12-25-dashboard-v1-iphone18pro-b2-anchor-ios",
+     "median": 49.577441985066656,
+     "n": 2,
+     "thermal": [
+      "nominal"
+     ],
+     "engine_version": "v0.21.0"
+    },
+    "ratio": null
+   }
+  ]
+ },
+ "anchor_phase": "results/raw/2026-12-25-dashboard-v1-iphone18pro-b2-anchor-ios",
+ "runner_exit": 0,
+ "cells_expected": 4,
+ "cells_with_records": 3,
+ "cells_failed": [
+  [
+   "mlx-swift mlx-community/Qwen3.5-0.8B-MLX-4bit native-benchmark-1024x256",
+   "the app printed no error"
+  ]
+ ],
+ "carries": [
+  "ios mlx-swift mlx-community/Qwen3.5-0.8B-MLX-4bit native-benchmark-1024x256 runs=4 cooldown=300"
+ ],
+ "along": [
+  "ios litert-lm litert-community/Qwen3.5-0.8B/mixed48_h1024 native-benchmark-1024x256 runs=4 cooldown=300 context-tokens=2048",
+  "ios llama.cpp bartowski/Qwen_Qwen3.5-0.8B-GGUF/Q4_K_M native-benchmark-1024x256 runs=4 cooldown=300 context-tokens=2048"
+ ],
+ "part": "b2",
+ "release_by": "2026-12-25 22:55",
+ "schema": "dashboard-job-session.v1",
+ "job": "dashboard-v1",
+ "pins": {
+  "commit": "fe9dd48cb7da02168eaf89cb584247df83617445",
+  "on_main_at": "2026-12-25T20:30:06+09:00"
+ },
+ "not_in_this_commit": 1
+}
