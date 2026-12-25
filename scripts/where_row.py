@@ -531,7 +531,7 @@ def now_line(row, lists):
     if not path or cloud and row.platform != "android":
         if cloud:
             return "`./bench cloud-week` with this phone in its settings (docs/cloud-week.md; billed)"
-        if row.runs and row.platform != "ios":
+        if row.runs and row.platform in ("android", "linux"):
             return f"`./bench profile {shlex.quote(stored_rows.name_of(row.runs[0]))}` runs it again, first without a profiler"
         return "write a line for it into a file of your own (matrices/README.md), then `./bench matrix <file>`"
     dev = lists.devices.get(key) or {}
@@ -547,13 +547,41 @@ def now_line(row, lists):
     return f"{take}{before}./bench matrix {ROW_FILE}{after}"
 
 
+def mac_profile(row, lists):
+    """Newest profile of the model on this Mac. Older profile-only campaigns have no speed rows."""
+    guide = "skills/profile-litert-lm-system/SKILL.md"
+    if row.runtime != "LiteRT-LM":
+        return guide
+    campaigns = {os.path.basename(run["campaign"]) for run in row.runs}
+    macs = {d["identifier"] for d in lists.devices.values() if d["platform"] == "mac"}
+    models = {tuple(tokens(name)) for name in (row.model, row.model_id.split("/")[1] if "/" in row.model_id else row.model_id)}
+    for path in sorted(glob.glob(os.path.join(lists.root, "results/raw/*/profiles/PROFILE.md")), reverse=True):
+        folder = os.path.dirname(os.path.dirname(path))
+        campaign = os.path.basename(folder)
+        if not os.path.isfile(path):
+            continue
+        if campaign not in campaigns:
+            match = re.fullmatch(r"\d{4}-\d{2}-\d{2}-(.+)-profile-mac", campaign, re.I)
+            if not match or tuple(tokens(match[1])) not in models:
+                continue
+            device = session_of(folder, lists.root).get("device")
+            if device:
+                if device != row.device and device not in lists.keys.get(row.device, ()):
+                    continue
+            elif macs != {row.device}:
+                continue
+        return os.path.relpath(path, lists.root)
+    return guide
+
+
 def describe(row, page, today, lists):
     head = f"{row.model} on {row.shown_device}, {row.runtime}{f' ({row.variant})' if row.variant else ''}, {row.processor}"
     detail = [row.file or row.model_id, row.task, f"context {int(row.context):,}" if row.context else ""]
     place = page.place(row) if row.runs and SPEED_TASK.match(row.task) else None
     lines = [*number_lines(row, place, today), ("Page", page_line(row, place)), *next_lines(row, today, lists), ("Now", now_line(row, lists))]
     if any(r["decode_tps"] for r in row.runs) and row.platform in ("android", "mac", "linux"):
-        lines.append(("Why slow", f"./bench profile {shlex.quote(stored_rows.name_of(row.runs[0]))}"))
+        why = mac_profile(row, lists) if row.platform == "mac" else f"./bench profile {shlex.quote(stored_rows.name_of(row.runs[0]))}"
+        lines.append(("Why slow", why))
     out = [head, "  " + ", ".join(d for d in detail if d), ""]
     for label, text in lines:
         for i, part in enumerate(text.split("\n")):

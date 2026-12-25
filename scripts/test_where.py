@@ -335,7 +335,32 @@ class Where(unittest.TestCase):
         self.assertIn("no schedule runs this row; a person starts it. It is due when its model enters the list and when a runtime's version changes.", said)
         self.assertIn("List: matrices/dashboard-tracked-onchange-v1-mac.cells, line 3", said)
         self.assertIn("No list runs it.", self.line("Next", "Lone-3B", "desk"))
-        self.assertIn("./bench profile 'Desk", self.line("Now", "Lone-3B", "desk").replace("'D-1", "'Desk"))
+        self.assertIn("./bench matrix", self.line("Now", "Lone-3B", "desk"))
+
+    def test_a_mac_points_to_its_profile_or_the_guide(self):
+        self.measured("2027-01-12-speed", "2027-01-12", [40, 41], model="litert-community/MiniCPM5-2B",
+                      platform="mac", runtime="litert-lm", device="D-1", file="MiniCPM5-2B_int8.litertlm")
+        words = ("MiniCPM5-2B", "Desk", "litert-lm", "gpu")
+        guide = "skills/profile-litert-lm-system/SKILL.md"
+        self.assertEqual(self.line("Why slow", *words), guide)
+        self.assertNotIn("./bench profile", self.ask(*words)[1])
+
+        def profile(campaign, device=None):
+            path = self.root / "results/raw" / campaign / "profiles/PROFILE.md"
+            path.parent.mkdir(parents=True)
+            path.write_text("# Profile")
+            if device:
+                (path.parent.parent / "SESSION.json").write_text(json.dumps({"device": device}))
+            return str(path.relative_to(self.root))
+
+        profile("2027-01-16-minicpm5-2b-profile-android")
+        profile("2027-01-15-minicpm5-2b-profile-mac", "D-2")
+        profile("2027-01-14-minicpm5-2b-instruct-profile-mac")
+        self.assertEqual(self.line("Why slow", *words), guide)
+        stored = profile("2026-09-16-minicpm5-2b-profile-mac")
+        self.assertEqual(self.line("Why slow", *words), stored)
+        newest = profile("2027-01-12-speed")
+        self.assertEqual(self.line("Why slow", *words), newest)
 
     # ---- the command
 

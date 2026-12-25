@@ -78,7 +78,7 @@ the device, the runtime, CPU or GPU, the task or the file, in any order; a recor
 | Page | section, table, line and column on the page that `./bench page` writes |
 | Next | when the schedule measures the row again, with the list and the line that hold it (`ops/dashboard-v1/schedule.json`, `matrices/*.cells`). A row that no schedule runs says so: a person starts it |
 | Now | the command that measures this one row |
-| Why slow | the `./bench profile` line for the same row |
+| Why slow | On a Mac, the stored profile for that model and device or the [Mac profiling guide](../skills/profile-litert-lm-system/SKILL.md). On Android and Linux, the `./bench profile` command for the row. |
 
 The numbers come from `results/summary/device-runs.csv`; after a run of your own, `python3 scripts/build_summary.py` brings it up to
 date. A row that a list names and nobody has measured yet is found as well. For a model the bench follows but has yet
