@@ -18,7 +18,6 @@ import shutil
 import subprocess
 import sys
 import tempfile
-import types
 import unittest
 import unittest.mock
 
@@ -306,8 +305,9 @@ class OwnPlace(unittest.TestCase):
     def test_a_row_that_waits_for_a_newer_program_says_so(self):
         line = "mac litert-lm m/B native-benchmark-1024x256 runs=4 native-prompt=text"
         opts = {"runs": "4", "native-prompt": "text"}
-        row = types.SimpleNamespace(platform="mac", runtime="litert-lm", arm="litert-lm", model_id="m/B", task="native-benchmark-1024x256",
-                                    lists=[("m", {}, 1, opts)])
+        row = gaps.where.Row("mac", MAC, "litert-lm", "m/B", "", "native-benchmark-1024x256", "", "Mac", text=True)     # as the page makes it
+        row.lists = [("m", {}, 1, opts)]
+        self.assertEqual(row.runtime, "LiteRT-LM")
         with tempfile.TemporaryDirectory() as root, unittest.mock.patch.object(gaps.where, "turn", return_value="this week"):
             of = gaps.Gaps.__new__(gaps.Gaps)
             of.root, of.today, of.lists, of.changes = root, datetime.date(2099, 1, 4), None, set()
@@ -316,10 +316,36 @@ class OwnPlace(unittest.TestCase):
             folder.mkdir(parents=True)
             entry = gaps.not_run.entry(line, "c", gaps.not_run.TOO_OLD, "x")
             (folder / "SESSION.json").write_text(json.dumps({"not_run": [entry]}))
-            self.assertEqual(of.next_turn(row), "not measured yet: on 2 January the program on this device did not know an option of the row "
-                                                "(native-prompt=text). A newer program measures it")
-            row.lists = [("m", {}, 1, {"runs": "4"})]
+            old = ("not measured yet: on 2 January the program on this device did not know an option of the row "
+                   "(native-prompt=text). A newer program measures it")
+            self.assertEqual(of.next_turn(row), old)
+            other, out = ("m", {}, 1, {**opts, "turns": "chat"}), ("m", {}, 1, {**opts, "exclude": "by-hand"})
+            for lists, said in (([other, ("m", {}, 1, opts)], old), ([out, other, ("m", {}, 1, opts)], old),       # in two lists, one of which ran
+                                ([other], "not measured yet. Next: this week"), ([out, other], "not measured yet. Next: this week"),
+                                ([("m", {}, 1, {"runs": "4"})], "not measured yet. Next: this week")):
+                row.lists = lists
+                self.assertEqual(of.next_turn(row), said, lists)
+            row.lists = [("m", {}, 1, opts)]
+            row.arm = "llama.cpp"
             self.assertEqual(of.next_turn(row), "not measured yet. Next: this week")
+
+    def test_the_text_rows_of_the_lists_say_that_they_wait_for_a_newer_program(self):
+        """Every row of the committed Mac lists that asks for a text, as the page has it, after a run of any of its lists that left it out."""
+        today, rows = datetime.date(2099, 1, 4), []
+        of = gaps.Gaps(str(ROOT), today)
+        for row in {id(r): r for found in of.of_arm.values() for r in found}.values():
+            rows += [(row, x) for x in row.lists if row.platform == "mac" and x[3].get("native-prompt") and not gaps.where.left_out(x[0], x[3])]
+        self.assertTrue(rows)
+        texts = {text.split("#")[0].strip() for path in (ROOT / "matrices").rglob("*.cells") for text in path.read_text(encoding="utf-8").splitlines()
+                 if text.startswith("mac litert-lm ") and "native-prompt=text" in text}
+        for row, (key, _, _, opts) in rows:
+            line = next(text for text in texts if gaps.parse_line(text)[2:] == (row.model_id, row.task, opts))
+            with tempfile.TemporaryDirectory() as root:
+                folder = Path(root, f"results/raw/2099-01-02-dashboard-v1-{key}-k-mac")
+                folder.mkdir(parents=True)
+                (folder / "SESSION.json").write_text(json.dumps({"not_run": [gaps.not_run.entry(line, "c", gaps.not_run.TOO_OLD, "x")]}))
+                of.root = root
+                self.assertIn("on 2 January the program on this device did not know an option of the row", of.next_turn(row), line)
 
     def test_a_row_with_first_runs_only_says_so(self):
         """A Mac's number is that of a later run: launches of one run each leave the place without one, and their records have one."""
