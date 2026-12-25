@@ -1,0 +1,31 @@
+launch	times	line
+1	1	VERBOSE: Replacing 311 out of 406 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 114 partitions for subgraph 2 (decode).
+1	1	VERBOSE: Replacing 1711 out of 1946 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 114 partitions for subgraph 2 (decode).
+2	1	VERBOSE: Replacing 311 out of 406 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 114 partitions for subgraph 2 (decode).
+2	1	VERBOSE: Replacing 1711 out of 1946 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 114 partitions for subgraph 2 (decode).
+3	1	VERBOSE: Replacing 311 out of 406 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 114 partitions for subgraph 2 (decode).
+3	1	VERBOSE: Replacing 1711 out of 1946 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 114 partitions for subgraph 2 (decode).
+4	339	allow_blockwise was not true
+4	1	VERBOSE: Replacing 1921 out of 2091 node(s) with delegate (YNNPackDelegate) node, yielding 284 partitions for subgraph 2 (decode).
+4	1	VERBOSE: Replacing 113 out of 312 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 226 partitions for subgraph 2 (decode).
+5	339	allow_blockwise was not true
+5	1	VERBOSE: Replacing 1921 out of 2091 node(s) with delegate (YNNPackDelegate) node, yielding 284 partitions for subgraph 2 (decode).
+5	1	VERBOSE: Replacing 113 out of 312 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 226 partitions for subgraph 2 (decode).
+6	339	allow_blockwise was not true
+6	1	VERBOSE: Replacing 1921 out of 2091 node(s) with delegate (YNNPackDelegate) node, yielding 284 partitions for subgraph 2 (decode).
+6	1	VERBOSE: Replacing 113 out of 312 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 226 partitions for subgraph 2 (decode).
+7	339	allow_blockwise was not true
+7	1	VERBOSE: Replacing 1921 out of 2091 node(s) with delegate (YNNPackDelegate) node, yielding 284 partitions for subgraph 2 (decode).
+7	1	VERBOSE: Replacing 113 out of 312 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 226 partitions for subgraph 2 (decode).
+8	339	allow_blockwise was not true
+8	1	VERBOSE: Replacing 1921 out of 2091 node(s) with delegate (YNNPackDelegate) node, yielding 284 partitions for subgraph 2 (decode).
+8	1	VERBOSE: Replacing 113 out of 312 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 226 partitions for subgraph 2 (decode).
+9	339	allow_blockwise was not true
+9	1	VERBOSE: Replacing 1921 out of 2091 node(s) with delegate (YNNPackDelegate) node, yielding 284 partitions for subgraph 2 (decode).
+9	1	VERBOSE: Replacing 113 out of 312 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 226 partitions for subgraph 2 (decode).
+10	1	VERBOSE: Replacing 311 out of 406 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 114 partitions for subgraph 2 (decode).
+10	1	VERBOSE: Replacing 1711 out of 1946 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 114 partitions for subgraph 2 (decode).
+11	1	VERBOSE: Replacing 311 out of 406 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 114 partitions for subgraph 2 (decode).
+11	1	VERBOSE: Replacing 1711 out of 1946 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 114 partitions for subgraph 2 (decode).
+12	1	VERBOSE: Replacing 311 out of 406 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 114 partitions for subgraph 2 (decode).
+12	1	VERBOSE: Replacing 1711 out of 1946 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 114 partitions for subgraph 2 (decode).

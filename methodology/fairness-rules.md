@@ -1221,6 +1221,11 @@ One runtime is called faster only when all of these hold:
      beside a launch cost at most about half a percent of the reply speed. A cost for the prompt could not be told from the
      scatter between two launches. The largest steps between two launches there (6 % in a prompt, 5 % in a reply) stood in rows
      where the load did not explain them.
+   - In [a separate M4 Max trial](../results/trials/2026-12-24-other-work-m4max/), two busy processes slowed GPU
+     replies by up to 10.5 %. Allowing another 5 % gives the 16 % margin above. Eight processes slowed individual
+     GPU replies by up to 39.5 %. On the CPU, one extra process changed speeds by less than 1 %. With eight,
+     the median reply without added work was 1.55 times as fast for LiteRT-LM and 2.59 times for llama.cpp.
+     The median load in the rests was about two cores, so these launches supply no quiet baseline.
    - The cost depends on the CPU, the runtime and its thread count (`devices/beside-cost.tsv`). On an eight-core Linux CPU,
      other work used one to two cores. With six threads, LiteRT-LM read prompts up to 11.1 % faster when it ran alone.
      With four threads it once replied 21.3 % faster alone. With eight threads, llama.cpp gained up to 21 % in prompt

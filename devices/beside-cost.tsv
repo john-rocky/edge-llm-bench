@@ -4,6 +4,7 @@
 # The range includes cores_from and excludes cores_to. launches counts launches in that range with a quiet comparison.
 # Quiet means less than half a core. Match the device, runtime, release, threads, model file, task and context in the same session.
 # On the Mac alone, if that session has no quiet launch, use up to three quiet launches of that row nearest in time.
+# The trial in results/trials/2026-12-24-other-work-m4max has no quiet launch. Even in the rests about two cores were busy.
 # A loss counts from five launches on. The Linux lines count runs. The runs behind them are not in this repository.
 platform	machine	engine	threads	number	task	cores_from	cores_to	launches	cost_pct	from
 mac	Mac16,9	executorch	default	reply	1K and longer	0.5	1	7	9.6	before the start
