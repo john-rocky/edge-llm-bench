@@ -1,0 +1,87 @@
+{
+ "litert-lm litert-community/LFM3-1.7B-LiteRT/mixed_int4_gpu_ekv2048": {
+  "files": [
+   {
+    "bytes": null,
+    "file": "LFM3-1.7B_mixed_int4_gpu_ekv2048.litertlm",
+    "sha256": null
+   }
+  ],
+  "revision": null
+ },
+ "litert-lm litert-community/Qwen3.5-0.8B/mixed48_h1024": {
+  "files": [
+   {
+    "bytes": 486539264,
+    "file": "Qwen3.5-0.8B_mixed48_h1024.litertlm",
+    "sha256": "61c65dbcaa86461184df1b60a82941c5d3e65fb535411d1b2192ccf222e98b35"
+   }
+  ],
+  "revision": "3c9bcc8abb15bb26e89ed2b046b9cc800a606760"
+ },
+ "llama.cpp LiquidAI/LFM3-1.7B-GGUF/Q4_K_M": {
+  "files": [
+   {
+    "bytes": 1099627808,
+    "file": "LFM3-1.7B-Q4_K_M.gguf",
+    "sha256": "3793e1e6e2266919d6e015287221b41100175a98eddaba92e111aed3b05c93c4"
+   }
+  ],
+  "revision": "cd0c74c575b5c416f3011b5b4c298077f26ca8c2"
+ },
+ "llama.cpp bartowski/Qwen_Qwen3.5-0.8B-GGUF/Q4_K_M": {
+  "files": [
+   {
+    "bytes": 579615840,
+    "file": "Qwen_Qwen3.5-0.8B-Q4_K_M.gguf",
+    "sha256": "fb044e93939a70469c905781334f5de1e6c8b608ced6cbc8c9249bd4127d9526"
+   }
+  ],
+  "revision": "f36b1ea49a332ede8fe5f389bbf5b3575ef71f48"
+ },
+ "mlx-swift LiquidAI/LFM3-1.7B-MLX-4bit": {
+  "files": [
+   {
+    "bytes": 973083386,
+    "file": null,
+    "sha256": "1be5bf672013cd91aa62148f77c5eea8d2784a95845d5fe826e08c7b84823815"
+   },
+   {
+    "bytes": 17908634,
+    "file": null,
+    "sha256": "41927bd314d17d7d7fadb44e10cd0919f7b71528d7741596d8cbd15c6945ec44"
+   }
+  ],
+  "revision": "91f34088d6946482cbcae11b85d4657093618c34"
+ },
+ "mlx-swift mlx-community/Qwen3-0.6B-4bit": {
+  "files": [
+   {
+    "bytes": 335450584,
+    "file": null,
+    "sha256": "392e8d466d56100ada00eb82031fb854297fc9e389b7d303eba3af114e87bce2"
+   },
+   {
+    "bytes": 11422654,
+    "file": null,
+    "sha256": "aeb13307a71acd8fe81861d94ad54ab689df773318809eed3cbe794b4492dae4"
+   }
+  ],
+  "revision": "73e3e38d981303bc594367cd910ea6eb48349da8"
+ },
+ "mlx-swift mlx-community/Qwen3.5-0.8B-MLX-4bit": {
+  "files": [
+   {
+    "bytes": 19989343,
+    "file": null,
+    "sha256": "87a7830d63fcf43bf241c3c5242e96e62dd3fdc29224ca26fed8ea333db72de4"
+   },
+   {
+    "bytes": 625229487,
+    "file": null,
+    "sha256": "f5a0d9dd3efa73510542a8023d610ff26be2b4b020d181cfc4bedaa1fcc5dd9e"
+   }
+  ],
+  "revision": "5d894f8cc4ef3e6c88537bf3746ed262f549da6a"
+ }
+}

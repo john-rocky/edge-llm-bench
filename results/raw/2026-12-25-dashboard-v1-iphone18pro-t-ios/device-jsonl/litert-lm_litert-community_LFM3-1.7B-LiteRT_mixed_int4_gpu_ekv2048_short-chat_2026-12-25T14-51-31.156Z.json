@@ -1,0 +1,80 @@
+{
+  "conditions": {
+    "run": 1
+  },
+  "device": {
+    "batteryLevel": 0.8,
+    "batteryState": "charging",
+    "buildConfiguration": "Release",
+    "initialThermalState": "nominal",
+    "isLowPowerModeEnabled": false,
+    "modelIdentifier": "iPhone19,2",
+    "physicalMemoryMB": 11555,
+    "processorCount": 6,
+    "systemName": "iOS",
+    "systemVersion": "27.2"
+  },
+  "engineArtifact": "CLiteRTLM.xcframework.zip@v0.21.0 sha256:1bc82b9f478bd4dff4435adf8c23ebf499aa1891c44240a79476b916c7fa5ec5",
+  "engineVersion": "v0.21.0",
+  "id": "CBEF100D-FB22-40DE-B585-2D351AFC45ED",
+  "metrics": {
+    "batteryDeltaPercent": 0,
+    "coldRun": true,
+    "contextTokensConfigured": 672,
+    "decodeRateRollingWindow": [],
+    "decodeTokensPerSecond": 67.13507807173632,
+    "decodeTokensPerSecondWallClock": 67.27987448987002,
+    "finalThermalState": "nominal",
+    "firstTokenLatencyMS": 746,
+    "generatedTokenCount": 128,
+    "harnessStamp": "2026-07-30-protocol-r4+litert-cap-engine-kvfilter-off",
+    "initialThermalState": "nominal",
+    "interTokenLatencyP50MS": 14.855027198791504,
+    "interTokenLatencyP95MS": 15.084028244018555,
+    "interTokenLatencyP99MS": 15.449047088623047,
+    "loadTimeSeconds": 0.7397409677505493,
+    "memoryAfterGenerationMB": 487.01827239990234,
+    "memoryAfterLoadMB": 470.92452239990234,
+    "memoryBaselineMB": 66.56436920166016,
+    "memoryFinalResidentMB": 741.875,
+    "memoryMedianMB": 542.8151473999023,
+    "memoryMedianResidentMB": 762.1875,
+    "memoryPeakDuringDecodeMB": 542.8307723999023,
+    "memoryPeakResidentMB": 762.25,
+    "peakThermalState": "nominal",
+    "promptTokenCount": 21,
+    "promptTokensPerSecond": 29.680704520989643,
+    "promptTokensPerSecondWallClock": 28.158929095786778,
+    "stopReason": "length",
+    "streamedChunkCount": 127,
+    "totalGenerationTimeSeconds": 2.6192790269851685
+  },
+  "model": {
+    "displayName": "LFM3-1.7B (.litertlm, mixed INT4 GPU, EKV 2048)",
+    "hfFilePatterns": [
+      "LFM3-1.7B_mixed_int4_gpu_ekv2048.litertlm"
+    ],
+    "hfRepoId": "litert-community/LFM3-1.7B-LiteRT",
+    "id": "litert-community/LFM3-1.7B-LiteRT/mixed_int4_gpu_ekv2048",
+    "onDiskSizeMB": 1444,
+    "parameterCountB": 1.7,
+    "primaryFile": "LFM3-1.7B_mixed_int4_gpu_ekv2048.litertlm",
+    "quantization": "mixed: MLP gate/up INT4 block-32, other fully connected and embedding weights INT8 per channel",
+    "sha256": "e8c6469c94b13bc713dee589ffa52dcffcd2d66dff416e8923467cbb9b718b64"
+  },
+  "modelRevision": "b14a9e8a2b47554364a7b510fb7783590c83805e",
+  "outputSample": "The user asks: \"Explain what on-device AI means in simple terms.\" This is a straightforward definition request. I need to give a simple explanation. On-device AI refers to AI models that run locally on hardware like phones, laptops, etc., rather than in the cloud. So I'll explain that in plain language. I'll avoid jargon, maybe use an analogy. I'll keep it concise but clear.**On-device AI** means running an AI model right on your own device (like your phone, laptop, or even a smart speaker) instead of sending the data to a remote server and back.\n\n",
+  "parameters": {
+    "maxTokens": 128,
+    "temperature": 0,
+    "topP": 1
+  },
+  "provenance": {
+    "modelShaSource": "commit",
+    "runnerForm": 2
+  },
+  "runtime": "litert-lm",
+  "schemaVersion": 1,
+  "task": "short-chat",
+  "timestamp": "2026-12-25T14:51:31Z"
+}

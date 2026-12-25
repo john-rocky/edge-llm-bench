@@ -1,0 +1,83 @@
+{
+  "conditions": {
+    "promptVersion": "noref-2026-10-19",
+    "run": 4,
+    "thinking": false
+  },
+  "device": {
+    "batteryLevel": 0.8,
+    "batteryState": "charging",
+    "buildConfiguration": "Release",
+    "initialThermalState": "nominal",
+    "isLowPowerModeEnabled": false,
+    "modelIdentifier": "iPhone19,2",
+    "physicalMemoryMB": 11555,
+    "processorCount": 6,
+    "systemName": "iOS",
+    "systemVersion": "27.2"
+  },
+  "engineArtifact": "CLiteRTLM.xcframework.zip@v0.21.0 sha256:1bc82b9f478bd4dff4435adf8c23ebf499aa1891c44240a79476b916c7fa5ec5",
+  "engineVersion": "v0.21.0",
+  "id": "47B58B1D-DF4E-4C38-8B94-3D2416050F58",
+  "metrics": {
+    "batteryDeltaPercent": 0,
+    "coldRun": false,
+    "contextTokensConfigured": 2048,
+    "decodeRateRollingWindow": [],
+    "decodeTokensPerSecond": 163.88903559945138,
+    "decodeTokensPerSecondWallClock": 164.54627860393416,
+    "finalThermalState": "nominal",
+    "firstTokenLatencyMS": 293,
+    "generatedTokenCount": 256,
+    "harnessStamp": "2026-07-30-protocol-r4+litert-cap-engine-kvfilter-off",
+    "initialThermalState": "nominal",
+    "interTokenLatencyP50MS": 6.089925765991211,
+    "interTokenLatencyP95MS": 6.31105899810791,
+    "interTokenLatencyP99MS": 6.4820051193237305,
+    "memoryAfterGenerationMB": 392.6898727416992,
+    "memoryAfterLoadMB": 391.7679977416992,
+    "memoryBaselineMB": 391.7679977416992,
+    "memoryFinalResidentMB": 529.375,
+    "memoryMedianMB": 392.7211227416992,
+    "memoryMedianResidentMB": 529.3359375,
+    "memoryPeakDuringDecodeMB": 392.7679977416992,
+    "memoryPeakResidentMB": 529.375,
+    "peakThermalState": "nominal",
+    "promptTokenCount": 1359,
+    "promptTokensPerSecond": 5301.105420906893,
+    "promptTokensPerSecondWallClock": 4639.254224017495,
+    "stopReason": "length",
+    "streamedChunkCount": 256,
+    "totalGenerationTimeSeconds": 1.8431710004806519
+  },
+  "model": {
+    "chatTemplateThinking": false,
+    "displayName": "Qwen3.5 0.8B (.litertlm, mixed int4 / int8, Hadamard 1024; asks for LiteRT-LM 0.20)",
+    "hfFilePatterns": [
+      "Qwen3.5-0.8B_mixed48_h1024.litertlm"
+    ],
+    "hfRepoId": "litert-community/Qwen3.5-0.8B",
+    "id": "litert-community/Qwen3.5-0.8B/mixed48_h1024",
+    "onDiskSizeMB": 487,
+    "parameterCountB": 0.8,
+    "primaryFile": "Qwen3.5-0.8B_mixed48_h1024.litertlm",
+    "quantization": "mixed int4 / int8, Hadamard 1024 (qwen3_5_mixed48_h1024 + dynamic_wi8_afp32): int4 channelwise on the embedding / lm_head, in_proj, gate_up and qkv weights; int8 channelwise on down_proj, out_proj, o_proj and the 1024 x 1024 Hadamard matrices",
+    "sha256": "61c65dbcaa86461184df1b60a82941c5d3e65fb535411d1b2192ccf222e98b35"
+  },
+  "modelRevision": "3c9bcc8abb15bb26e89ed2b046b9cc800a606760",
+  "outputSample": "1. **Real-time Neural Network Inference**\n   A cloud model processes data at a slow, centralized pace, often requiring hours to compute results, whereas a phone's on-device AI can instantly analyze data within milliseconds, providing real-time updates and immediate feedback without waiting for a server response.\n\n2. **Automatic Data Encryption and Security**\n   Cloud-based systems often rely on public keys that are easily shared and can be intercepted by malicious actors, while on-device AI utilizes hardware-level encryption and secure boot mechanisms that make it nearly impossible for attackers to decrypt or steal sensitive data from the device itself.\n\n3. **Instantaneous Data Transfer**\n   Cloud storage frequently involves complex network protocols and manual file transfers that can take minutes or days, whereas a phone's on-device AI can instantly copy, sync, and transfer data between devices, ensuring that your files are always accessible on your local device.\n\n4. **Automatic Data Backup and Recovery**\n   Cloud services often require manual intervention to back up data, meaning you must remember to save important files, while on-device AI can automatically back up your entire operating system and apps to a local drive, ensuring your data is never lost even if the cloud connection fails.\n\n5. **Real-time Data Analysis and Monitoring**",
+  "parameters": {
+    "maxTokens": 256,
+    "temperature": 0,
+    "topP": 1
+  },
+  "provenance": {
+    "modelShaSource": "commit",
+    "runSource": "coldRun order",
+    "runnerForm": 2
+  },
+  "runtime": "litert-lm",
+  "schemaVersion": 1,
+  "task": "long-context-1024-gen256",
+  "timestamp": "2026-12-25T14:45:35Z"
+}

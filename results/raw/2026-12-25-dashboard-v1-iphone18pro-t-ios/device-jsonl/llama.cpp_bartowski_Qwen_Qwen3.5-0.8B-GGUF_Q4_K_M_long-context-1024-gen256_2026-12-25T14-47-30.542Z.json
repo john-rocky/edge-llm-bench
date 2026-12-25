@@ -1,0 +1,85 @@
+{
+  "conditions": {
+    "chatTemplate": "jinja",
+    "contextTokensAllocated": 2048,
+    "flashAttn": "auto, set to enabled",
+    "promptVersion": "noref-2026-10-19",
+    "run": 1,
+    "thinking": "template-default"
+  },
+  "device": {
+    "batteryLevel": 0.8,
+    "batteryState": "charging",
+    "buildConfiguration": "Release",
+    "initialThermalState": "nominal",
+    "isLowPowerModeEnabled": false,
+    "modelIdentifier": "iPhone19,2",
+    "physicalMemoryMB": 11555,
+    "processorCount": 6,
+    "systemName": "iOS",
+    "systemVersion": "27.2"
+  },
+  "engineArtifact": "llama-b13368-xcframework.zip",
+  "engineVersion": "b13368",
+  "id": "4F373BFA-1B3C-43EE-85E7-F65B9421641C",
+  "metrics": {
+    "batteryDeltaPercent": 0,
+    "coldRun": true,
+    "contextTokensConfigured": 2048,
+    "decodeRateRollingWindow": [],
+    "decodeTokensPerSecond": 138.3697011410771,
+    "decodeTokensPerSecondWallClock": 137.83687682086892,
+    "finalThermalState": "nominal",
+    "firstTokenLatencyMS": 380,
+    "generatedTokenCount": 256,
+    "harnessStamp": "2026-07-30-protocol-r4",
+    "initialThermalState": "nominal",
+    "interTokenLatencyP50MS": 7.175087928771973,
+    "interTokenLatencyP95MS": 7.768988609313965,
+    "interTokenLatencyP99MS": 8.432984352111816,
+    "loadTimeSeconds": 0.4034820795059204,
+    "memoryAfterGenerationMB": 228.65876007080078,
+    "memoryAfterLoadMB": 207.59619140625,
+    "memoryBaselineMB": 67.79872131347656,
+    "memoryFinalResidentMB": 860.34375,
+    "memoryMedianMB": 233.36188507080078,
+    "memoryMedianResidentMB": 860.296875,
+    "memoryPeakDuringDecodeMB": 234.86188507080078,
+    "memoryPeakResidentMB": 860.34375,
+    "peakThermalState": "nominal",
+    "promptTokenCount": 1359,
+    "promptTokensPerSecond": 3587.655029777228,
+    "promptTokensPerSecondWallClock": 3574.029699251656,
+    "stopReason": "length",
+    "streamedChunkCount": 256,
+    "totalGenerationTimeSeconds": 2.2302799224853516
+  },
+  "model": {
+    "displayName": "Qwen 3.5 0.8B Q4_K_M (GGUF)",
+    "hfFilePatterns": [
+      "Qwen_Qwen3.5-0.8B-Q4_K_M.gguf"
+    ],
+    "hfRepoId": "bartowski/Qwen_Qwen3.5-0.8B-GGUF",
+    "id": "bartowski/Qwen_Qwen3.5-0.8B-GGUF/Q4_K_M",
+    "onDiskSizeMB": 560,
+    "parameterCountB": 0.8,
+    "primaryFile": "Qwen_Qwen3.5-0.8B-Q4_K_M.gguf",
+    "quantization": "Q4_K_M",
+    "sha256": "fb044e93939a70469c905781334f5de1e6c8b608ced6cbc8c9249bd4127d9526"
+  },
+  "modelRevision": "f36b1ea49a332ede8fe5f389bbf5b3575ef71f48",
+  "outputSample": "1. **Real-time Neural Translation**\n   A cloud model might translate text into a different language, but a phone's AI can instantly translate it into your native language within milliseconds, ensuring you never miss a crucial moment.\n\n2. **Automatic Video Editing**\n   Cloud services often require manual editing of video clips, whereas a phone's AI can automatically stitch, trim, and color-correct footage without any human intervention.\n\n3. **Voice-to-Text Conversion**\n   While cloud models can transcribe audio, a phone's built-in AI can convert spoken words into text instantly, allowing you to listen to conversations without needing a separate device.\n\n4. **Image Recognition**\n   Cloud platforms typically require users to upload photos manually, but a phone's AI can instantly recognize objects, people, and even facial expressions from a single image.\n\n5. **Smart Home Control**\n   Cloud systems often need a physical remote or a dedicated app to control appliances, while a phone's AI can control lights, locks, and thermostats directly from your home screen.\n\n6. **Weather Forecasting**\n   Cloud-based weather apps often require you to manually input coordinates or wait for a server to process the data, whereas a phone's AI can provide",
+  "parameters": {
+    "maxTokens": 256,
+    "temperature": 0,
+    "topP": 1
+  },
+  "provenance": {
+    "modelShaSource": "commit",
+    "runnerForm": 2
+  },
+  "runtime": "llama.cpp",
+  "schemaVersion": 1,
+  "task": "long-context-1024-gen256",
+  "timestamp": "2026-12-25T14:47:30Z"
+}
