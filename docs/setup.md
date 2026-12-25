@@ -68,7 +68,8 @@ scripts/build_yardstick_mac.sh
 ```
 
 `bootstrap.sh` gets the engines. `build_yardstick_mac.sh` builds the program. From then on this
-checkout runs your build. To go back to the published program, delete `.build/dd-mac`.
+checkout runs your build. When the benchmark's own code has changed since, `./bench doctor --platform mac` says so: build it
+again. To go back to the published program, delete `.build/dd-mac`.
 
 ## Android
 

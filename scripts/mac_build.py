@@ -8,6 +8,8 @@ of everything of this repository that goes into the program, without the two MLX
 
   mac_build.py code                           # that hash for this checkout, before a build
   mac_build.py witness PROGRAM --code HASH    # after it: BUILD.json beside PROGRAM, when the checkout still has HASH
+  mac_build.py fresh                          # exit 1 and why, when this checkout's own program was built from other code or another MLX than
+                                              # is here now; exit 3, when a build alone does not mend that
 
 BUILD.json names the program by its SHA-256, so a file that an older build left there counts for nothing (`read`).
 scripts/build_mac_beside.py builds the second program of a pair with it, scripts/mac_beside.py compares the two.
@@ -61,9 +63,10 @@ def resolved(path):
     return states
 
 
-def code(root=ROOT):
+def code(root=ROOT, packages=None):
     """The hash of what this checkout puts into the program besides MLX: the sources, the build script, the project
-    file without its two MLX versions, the other packages at their versions, and the build's extra conditions."""
+    file without its two MLX versions, the other packages at their versions (packages: the Package.resolved that says them),
+    and the build's extra conditions."""
     root = Path(root)
     parts = {}
     for folder in SOURCES:
@@ -79,7 +82,7 @@ def code(root=ROOT):
         _, start, end = requirement(project, package)
         project = project[:start] + project[end:]
     parts[PROJECT] = hashlib.sha256(project.encode()).hexdigest()
-    parts["packages"] = json.dumps({k: v for k, v in resolved(root / RESOLVED).items() if k not in MLX}, sort_keys=True)
+    parts["packages"] = json.dumps({k: v for k, v in resolved(packages or root / RESOLVED).items() if k not in MLX}, sort_keys=True)
     parts["conditions"] = os.environ.get("YS_SWIFT_CONDITIONS", "")
     return hashlib.sha256("".join(f"{name}\0{value}\n" for name, value in sorted(parts.items())).encode()).hexdigest()
 
@@ -125,6 +128,32 @@ def read(program):
         return {}
 
 
+def behind(program, root=ROOT):
+    """Why a program that this checkout built does not hold the code and the MLX that are in it now, or "". Its other packages are the ones it
+    was built with: git may have put the project's own list back since."""
+    program, root = Path(program), Path(root)
+    said, packages = read(program), program.parent / "Package.resolved"
+    if not said:
+        return f"no {NAME} says what it was built from"
+    if not packages.is_file():
+        return "no Package.resolved says which packages are in it"
+    if said.get("code") != code(root, packages):
+        return f"it was built from other code, on {said.get('built')} at commit {str(said.get('commit'))[:9]}"
+    project = (root / PROJECT).read_text(encoding="utf-8")
+    for package in MLX:
+        pin = requirement(project, package)[0].strip("\"'")
+        if said.get(package) != pin:
+            return f"it holds {package} {said.get(package)}, and this checkout pins {pin}"
+    return ""
+
+
+def patches_moved(program, root=ROOT):
+    """True when the patches of LiteRT-LM's package changed since the program was built. The build does not apply them: bootstrap.sh does."""
+    commit = read(program).get("commit")
+    return bool(commit) and subprocess.run(["git", "-C", str(root), "diff", "--quiet", commit, "--", f"{APP}/patches"],
+                                           stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL).returncode == 1
+
+
 def differs(one, other):
     """What of two programs' BUILD.json has to be the same for a pair, and is not or is not said."""
     return [text for name, text in (("recipe", "the build script"), ("code", "the benchmark's own code"),
@@ -136,6 +165,7 @@ def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     commands = parser.add_subparsers(dest="command", required=True)
     commands.add_parser("code")
+    commands.add_parser("fresh")
     after = commands.add_parser("witness")
     after.add_argument("program", type=Path)
     after.add_argument("--code", required=True)
@@ -143,11 +173,21 @@ def main(argv=None):
     try:
         if args.command == "code":
             print(code())
+        elif args.command == "fresh":
+            import mac_program
+            found = mac_program.find(ROOT)
+            why = behind(found.path, ROOT) if found and found.source == "own build" else ""      # a released program, or one that $YS_BIN names, is another's to choose
+            if why and patches_moved(found.path, ROOT):
+                print(f"{why}; {APP}/patches changed since: run {APP}/scripts/bootstrap.sh, then {RECIPE}")
+                return 3
+            if why:
+                print(why)
+                return 1
         else:
             witness(args.program, args.code)
     except (OSError, ValueError, KeyError) as exc:
         print(f"mac_build: {exc}", file=sys.stderr)
-        return 1
+        return 2 if args.command == "fresh" else 1
     return 0
 
 

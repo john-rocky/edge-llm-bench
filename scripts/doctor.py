@@ -28,6 +28,7 @@ import sys
 
 from bench_common import typed
 import bench_setup
+import mac_build
 import mac_program
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -195,6 +196,12 @@ def check_mac(required):
         check(lvl, "mac yardstick",
               f"{program.path}: flavor={flavor}, exit code {rc} — llama-cpp etc. may be compiled out; run "
               "./bench setup mac" + ("" if program.source == "release" else f" and remove this one ({program.source})"))
+    if program.source == "own build":
+        try:
+            why = mac_build.behind(program.path, ROOT)
+        except (OSError, ValueError, KeyError) as exc:
+            why = f"what it was built from cannot be read ({exc})"
+        check(WARN if why else OK, "its code", f"{why} — build it again: scripts/build_yardstick_mac.sh" if why else "built from the code of this checkout")
     found = mac_program.versions(program.pins)
     other = mac_program.other_pins(found, ROOT)
     check(OK if found and not other else WARN, "engine versions",

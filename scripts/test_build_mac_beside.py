@@ -215,6 +215,41 @@ class Witness(Repo):
         program.write_text("another program")
         self.assertEqual(mac_build.read(program), {})
 
+    def test_a_program_is_behind_once_the_code_has_moved(self):
+        program = self.pinned()
+        resolved, source, beside = self.root / mac_build.RESOLVED, self.root / "ios/BenchmarkApp/Sources/A.swift", program.parent / mac_build.NAME
+
+        def asked():
+            out = io.StringIO()
+            with patch.object(mac_build, "ROOT", self.root), contextlib.redirect_stdout(out):
+                code = mac_build.main(["fresh"])
+            return code, out.getvalue().strip()
+        self.assertEqual(asked(), (0, ""))
+        resolved.write_text(resolved.read_text().replace("1.0.0", "1.0.1"))      # git put the project's own list back: the program is what it was
+        self.assertEqual(asked(), (0, ""))
+        source.write_text(source.read_text() + "// more\n")
+        code, why = asked()
+        self.assertEqual((code, why.split(", on ")[0]), (1, "it was built from other code"))
+        with patch.dict(os.environ, {"YS_BIN": str(program)}):
+            self.assertEqual(asked(), (0, ""))                                   # named by hand: whoever named it chose it
+        self.pinned()
+        self.assertEqual(asked(), (0, ""))
+        project, one, packages = self.root / mac_build.PROJECT, self.root / "ios/BenchmarkApp/patches/one.patch", program.parent / "Package.resolved"
+        said = project.read_text()
+        project.write_text(said.replace("0.33.0", "0.33.1"))
+        self.assertEqual(asked(), (1, "it holds mlx-swift 0.33.0, and this checkout pins 0.33.1"))
+        project.write_text(said)
+        one.write_text("another patch\n")                                        # the build does not apply it: a new program would have the old one
+        code, why = asked()
+        self.assertEqual((code, why.split("; ")[1]), (3, "ios/BenchmarkApp/patches changed since: run ios/BenchmarkApp/scripts/bootstrap.sh, then scripts/build_yardstick_mac.sh"))
+        one.write_text("patch\n")
+        packages.unlink()
+        self.assertEqual(asked(), (1, "no Package.resolved says which packages are in it"))
+        self.pinned()
+        self.assertEqual(asked(), (0, ""))
+        beside.unlink()
+        self.assertEqual(asked(), (1, "no BUILD.json says what it was built from"))
+
     def test_the_hash_moves_with_everything_but_mlx(self):
         before = mac_build.code(self.root)
         project, resolved = self.root / mac_build.PROJECT, self.root / mac_build.RESOLVED

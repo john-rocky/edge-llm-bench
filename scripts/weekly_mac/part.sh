@@ -64,9 +64,11 @@ if [ -n "${WEEKLY_MAC_HOURS:-}" ] && ! in_hours "$WEEKLY_MAC_HOURS"; then   # st
   log "to be measured between the hours $WEEKLY_MAC_HOURS only: nothing to do, stack.sh queues it again"; exit 0
 fi
 
-# 1. The matrix rebuilds results/summary, so restore it to HEAD to avoid stale data or conflict markers.
+# 1. The matrix rebuilds results/summary, so restore it to HEAD to avoid stale data or conflict markers. A build of the program
+# writes the project's files (xcodegen, from project.yml); one that was cut off leaves them changed.
+GENERATED=(ios/BenchmarkApp/BenchmarkApp.xcodeproj ios/BenchmarkApp/Sources/Info.plist)
 if [ "$DRY" != 1 ]; then
-  git checkout -q HEAD -- results/summary || stop "cannot put results/summary back to HEAD"
+  git checkout -q HEAD -- results/summary "${GENERATED[@]}" || stop "cannot put results/summary and the project's files back to HEAD"
 fi
 st=$(git -c status.showUntrackedFiles=all status --porcelain -- results/summary) || stop "git status failed"
 [ -z "$st" ] || [ "$DRY" = 1 ] || stop "results/summary still differs from HEAD (untracked or changed files): ${st:0:120}"
@@ -239,6 +241,23 @@ if [ "$prc" != 0 ]; then
   notify "Stopped before measuring: model prefetch exited $prc (see $L)"
   exit "$prc"
 fi
+# 5d. A program that this checkout built itself is built again when the benchmark's own code has changed here since: an older
+# one times an engine in the older way, and its numbers would stand beside numbers of the newer way.
+why=$("$PY" scripts/mac_build.py fresh 2>&1); frc=$?
+if [ "$frc" = 1 ] && [ "$DRY" = 1 ]; then
+  log "(dry) would build the program again: $why"
+elif [ "$frc" != 0 ] && [ "$DRY" = 1 ]; then
+  log "(dry) would stop: the program is not of this checkout's code: $why"
+elif [ "$frc" = 1 ]; then
+  log "the program is built again: $why"
+  for n in 1 2; do     # a first build can move the list of its packages; the second one then says what it was built from
+    bash scripts/build_yardstick_mac.sh </dev/null >> "$L" 2>&1 || { why="the build failed, see $L"; break; }
+    why=$("$PY" scripts/mac_build.py fresh 2>&1); frc=$?
+    [ "$frc" = 1 ] || break
+  done
+  git checkout -q HEAD -- "${GENERATED[@]}" || stop "cannot put the project's files back to HEAD after the build"
+fi
+[ "$frc" = 0 ] || [ "$DRY" = 1 ] || stop "the program is not of this checkout's code: $why"
 if [ "$DRY" = 1 ]; then log "(dry) would run: dashboard_job.py m4max ${jobargs[*]}"; exit 0; fi
 t0=$(date '+%F %T') || stop "date failed"
 log "job: dashboard_job.py m4max ${jobargs[*]}"

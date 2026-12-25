@@ -158,6 +158,16 @@ runs in:
  "person": {"left out": 1}, "step": "tail -5 <folder of WEEKLY_MAC_LOG>/left-out.log"}
 ```
 
+A program that this checkout built itself is built again before the measurement when
+the benchmark's own code or the pinned MLX has changed since (`scripts/mac_build.py fresh`
+compares them with the `BUILD.json` beside the program). An older program times an engine in the
+older way, and its numbers would stand beside numbers of the newer one. The build takes a few
+minutes of the sitting. When it fails, the part stops with exit 3 and a notification. It stops
+the same way when a patch in `ios/BenchmarkApp/patches` has changed: run
+`ios/BenchmarkApp/scripts/bootstrap.sh` first, then `scripts/build_yardstick_mac.sh`, for the build
+applies none. The other engines stay the ones that `bootstrap.sh` fetched, and the records name
+their versions. A released program (`./bench setup mac`) and one named by `YS_BIN` stay as they are.
+
 After successful prefetch it runs the dashboard job once, reads the last matching row of
 `logs/dashboard-job/autopilot-ledger.tsv` in the job worktree that started at
 or after the measurement start timestamp, and rejects a missing row, any
@@ -175,6 +185,23 @@ The job retains the worktree's branch in `DASHBOARD_POST_FF_BRANCHES` for the
 post's fast-forward. The dashboard's existing hold/preflight and post settings
 remain in force (see [recurring job](dashboard-recurring-job-v1.md) and
 [autopilot](dashboard-autopilot-v1.md)).
+
+## Other programs beside a run
+
+A record names the programs that were busy just before its launch. A log of the computer with
+one line a second says more: what ran while the passes that count were running. The post
+(`scripts/dashboard_post.py`) asks such a log through a program of yours and writes
+`beside-counted.tsv` into the folder of the runs, one line for each launch that the log covers: the
+seconds, and the average and the most cores that other programs kept busy. The summary then goes by these
+(`beside_cores`, with `beside_read` = `counted passes`), and two engines can be put in order at a
+smaller difference.
+
+Name the program in `BENCH_BESIDE_LOG`, or as `beside_log` in `ops/local-paths.json`. It is called
+with two arguments, the first and the last second (Unix time), and prints a line for each second it
+knows: the second, a tab, the cores. Leave the engines and the runners themselves out of the
+number. Nothing else is written down, no program's name either. Without the program, or when it fails, the
+post goes on, and the look before each launch stands. `python3 scripts/beside_log.py <folder> ...`
+does the same by hand, for folders whose name ends in `-mac`.
 
 ## Environment
 
@@ -200,6 +227,7 @@ globbing.
 | `WEEKLY_MAC_WAIT_CMD` | stack, except dry mode | Command accepting `--max-wait 7200 --poll 30 -- <command> ...`. Wait for benchmark timing to be idle, polling every 30 seconds for up to 7200 seconds, then run the supplied argument vector and return its status. Return a nonzero status on timeout. |
 | `WEEKLY_MAC_NOTIFY_CMD` | optional, stack and part | Executable accepting a single English message argument. If unset, empty or unsuccessful, append the message to `notify-fallback.txt` beside the log. |
 | `BENCH_PREFETCH_MAX_FETCH` | optional, stack and part | The most a sitting may download, in bytes ("Rows left out"). `stack.sh` hands on 5000000000 when unset; `part.sh` by itself has no limit. |
+| `BENCH_BESIDE_LOG` | optional, part | A program that knows what else ran on this computer, second by second ("Other programs beside a run"). |
 | `LEG_MARK` | stack, part | Existing host capture-mark Python helper file used by the Mac matrix runner. |
 | `PATH` | all | Include Git, `jq`, Python 3, Bash and required host tools. |
 | `TMPDIR` | optional, stack and part | Temporary directory for script copies and the default LiteRT-LM cache directory (defaults to `/tmp`). Resolved to an absolute path on startup. |
