@@ -1,0 +1,75 @@
+ProductName:		macOS
+ProductVersion:		27.0
+BuildVersion:		26A428
+session start 2026-12-24 22:20:29
+cells: .build/sit-cells/2026-12-24-dashboard-v1-m4max-1k-text-again-b-mac/anchor.cells
+ProductName:		macOS
+ProductVersion:		27.0
+BuildVersion:		26A428
+session start 2026-12-24 22:21:02
+cells: .build/sit-cells/2026-12-24-dashboard-v1-m4max-1k-text-again-b-mac/01-mlx-swift.cells
+ProductName:		macOS
+ProductVersion:		27.0
+BuildVersion:		26A428
+session start 2026-12-24 22:22:20
+cells: .build/sit-cells/2026-12-24-dashboard-v1-m4max-1k-text-again-b-mac/02-litert-lm.cells
+ProductName:		macOS
+ProductVersion:		27.0
+BuildVersion:		26A428
+session start 2026-12-24 22:23:22
+cells: .build/sit-cells/2026-12-24-dashboard-v1-m4max-1k-text-again-b-mac/03-llama.cpp.cells
+ProductName:		macOS
+ProductVersion:		27.0
+BuildVersion:		26A428
+session start 2026-12-24 22:24:25
+cells: .build/sit-cells/2026-12-24-dashboard-v1-m4max-1k-text-again-b-mac/03-llama.cpp.cells
+ProductName:		macOS
+ProductVersion:		27.0
+BuildVersion:		26A428
+session start 2026-12-24 22:25:23
+cells: .build/sit-cells/2026-12-24-dashboard-v1-m4max-1k-text-again-b-mac/02-litert-lm.cells
+ProductName:		macOS
+ProductVersion:		27.0
+BuildVersion:		26A428
+session start 2026-12-24 22:26:26
+cells: .build/sit-cells/2026-12-24-dashboard-v1-m4max-1k-text-again-b-mac/01-mlx-swift.cells
+ProductName:		macOS
+ProductVersion:		27.0
+BuildVersion:		26A428
+session start 2026-12-24 22:27:27
+cells: .build/sit-cells/2026-12-24-dashboard-v1-m4max-1k-text-again-b-mac/04-mlx-swift.cells
+ProductName:		macOS
+ProductVersion:		27.0
+BuildVersion:		26A428
+session start 2026-12-24 22:28:10
+cells: .build/sit-cells/2026-12-24-dashboard-v1-m4max-1k-text-again-b-mac/05-litert-lm.cells
+ProductName:		macOS
+ProductVersion:		27.0
+BuildVersion:		26A428
+session start 2026-12-24 22:28:48
+cells: .build/sit-cells/2026-12-24-dashboard-v1-m4max-1k-text-again-b-mac/06-llama.cpp.cells
+ProductName:		macOS
+ProductVersion:		27.0
+BuildVersion:		26A428
+session start 2026-12-24 22:29:30
+cells: .build/sit-cells/2026-12-24-dashboard-v1-m4max-1k-text-again-b-mac/06-llama.cpp.cells
+ProductName:		macOS
+ProductVersion:		27.0
+BuildVersion:		26A428
+session start 2026-12-24 22:30:09
+cells: .build/sit-cells/2026-12-24-dashboard-v1-m4max-1k-text-again-b-mac/05-litert-lm.cells
+ProductName:		macOS
+ProductVersion:		27.0
+BuildVersion:		26A428
+session start 2026-12-24 22:30:48
+cells: .build/sit-cells/2026-12-24-dashboard-v1-m4max-1k-text-again-b-mac/04-mlx-swift.cells
+ProductName:		macOS
+ProductVersion:		27.0
+BuildVersion:		26A428
+session start 2026-12-24 22:31:44
+cells: .build/sit-cells/2026-12-24-dashboard-v1-m4max-1k-text-again-b-mac/07-litert-lm.cells
+ProductName:		macOS
+ProductVersion:		27.0
+BuildVersion:		26A428
+session start 2026-12-24 22:32:43
+cells: .build/sit-cells/2026-12-24-dashboard-v1-m4max-1k-text-again-b-mac/07-litert-lm.cells

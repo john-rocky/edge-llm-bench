@@ -1,0 +1,13 @@
+at	runtime	model	task	cores_beside	waited_s	cores_then
+2026-12-24T13:35:55Z	mlx-swift	mlx-community/MiniCPM5-1B-8bit	long-context-1024-gen256	0.00	0	0.00
+2026-12-24T13:36:36Z	litert-lm	litert-community/MiniCPM5-1B/MiniCPM5-1B_dynamic_wi8_afp32	long-context-1024-gen256	0.00	0	0.00
+2026-12-24T13:37:13Z	llama.cpp	openbmb/MiniCPM5-1B-GGUF/MiniCPM5-1B-Q8_0	long-context-1024-gen256	0.00	0	0.00
+2026-12-24T13:37:54Z	llama.cpp	openbmb/MiniCPM5-1B-GGUF/MiniCPM5-1B-Q8_0	long-context-1024-gen256	0.00	0	0.00
+2026-12-24T13:38:30Z	litert-lm	litert-community/MiniCPM5-1B/MiniCPM5-1B_dynamic_wi8_afp32	long-context-1024-gen256	0.00	0	0.00
+2026-12-24T13:39:08Z	mlx-swift	mlx-community/MiniCPM5-1B-8bit	long-context-1024-gen256	0.18	0	0.18
+2026-12-24T13:39:44Z	mlx-swift	mlx-community/MiniCPM5-2B-8bit	long-context-1024-gen256	0.55	0	0.55
+2026-12-24T13:40:34Z	litert-lm	litert-community/MiniCPM5-2B/int8_v0200	long-context-1024-gen256	0.74	0	0.74
+2026-12-24T13:41:20Z	llama.cpp	openbmb/MiniCPM5-2B-GGUF/Q8_0	long-context-1024-gen256	0.96	3	0.75
+2026-12-24T13:42:13Z	llama.cpp	openbmb/MiniCPM5-2B-GGUF/Q8_0	long-context-1024-gen256	0.85	6	0.69
+2026-12-24T13:42:57Z	litert-lm	litert-community/MiniCPM5-2B/int8_v0200	long-context-1024-gen256	0.98	1	0.78
+2026-12-24T13:43:45Z	mlx-swift	mlx-community/MiniCPM5-2B-8bit	long-context-1024-gen256	1.15	3	0.70

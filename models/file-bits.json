@@ -344,6 +344,39 @@
   },
   "model_type": "lfm3"
  },
+ "03b3a18bbb4e5aa81445698946de2742a1487f1624d1626773d91528032c4ea7": {
+  "read_from": "own-export/coreai-models-1.0.0/qwen3_4b_4bit_dynamic",
+  "format": "coreai",
+  "bpw": 4.5,
+  "tied_head": true,
+  "groups": {
+   "body": {
+    "weights": 3633315840,
+    "bpw": 4.5,
+    "width": "4",
+    "widths": {
+     "4": 1.0
+    },
+    "forms": {
+     "INT4 group 32": 1.0
+    }
+   },
+   "embedding": {
+    "weights": 388956160,
+    "bpw": 4.5,
+    "width": "4",
+    "widths": {
+     "4": 1.0
+    },
+    "forms": {
+     "INT4 group 32": 1.0
+    }
+   }
+  },
+  "run_as": [
+   "core-ai/qwen3-4b-macos-4bit-own-export-1.0.0"
+  ]
+ },
  "03e246991a57d31fe01ac203331e032eabd327ffd0098e570411b811f6119af8": {
   "read_from": "tencent/Hy-MT3-1.8B-GGUF/Hy-MT3-1.8B-Q8_0.gguf",
   "format": "gguf",
@@ -5693,6 +5726,39 @@
    }
   }
  },
+ "4125adce88f9adb6ba7b6a6d3c9b0293392799155f4f7467b4742592790cece4": {
+  "read_from": "own-export/coreai-models-1.0.0/qwen3_0_6b_4bit_dynamic",
+  "format": "coreai",
+  "bpw": 4.5,
+  "tied_head": true,
+  "groups": {
+   "body": {
+    "weights": 440401920,
+    "bpw": 4.5,
+    "width": "4",
+    "widths": {
+     "4": 1.0
+    },
+    "forms": {
+     "INT4 group 32": 1.0
+    }
+   },
+   "embedding": {
+    "weights": 155582464,
+    "bpw": 4.5,
+    "width": "4",
+    "widths": {
+     "4": 1.0
+    },
+    "forms": {
+     "INT4 group 32": 1.0
+    }
+   }
+  },
+  "run_as": [
+   "core-ai/qwen3-0.6b-macos-4bit-own-export-1.0.0"
+  ]
+ },
  "41ddec7abeba67178442a45829d8093354b334ba709e41a998e859a3a8ef655e": {
   "read_from": "ibm-granite/granite-4.0-micro-GGUF/granite-4.0-micro-Q4_0.gguf",
   "format": "gguf",
@@ -7232,6 +7298,47 @@
     },
     "forms": {
      "INT8 per channel": 1.0
+    }
+   }
+  }
+ },
+ "511d1c8ac5b5ecbafc12993d9a515986c48ec18fcf6782e863feb19a58daf968": {
+  "read_from": "litert-community/granite-4.0-micro/granite-4.0-micro_int4.litertlm",
+  "format": "litertlm",
+  "bpw": 4.747,
+  "tied_head": false,
+  "groups": {
+   "body": {
+    "weights": 3145728000,
+    "bpw": 4.5,
+    "width": "4",
+    "widths": {
+     "4": 1.0
+    },
+    "forms": {
+     "INT4 block 32": 1.0
+    }
+   },
+   "embedding": {
+    "weights": 256901120,
+    "bpw": 8.012,
+    "width": "8",
+    "widths": {
+     "8": 1.0
+    },
+    "forms": {
+     "INT8 per channel": 1.0
+    }
+   },
+   "head": {
+    "weights": 256901120,
+    "bpw": 4.5,
+    "width": "4",
+    "widths": {
+     "4": 1.0
+    },
+    "forms": {
+     "INT4 block 32": 1.0
     }
    }
   }
@@ -18886,6 +18993,38 @@
     },
     "forms": {
      "Q4_0": 1.0
+    }
+   }
+  }
+ },
+ "c8c14f1a2f2af2865dc87ba4aadc952123e92f6f3c9a742a9d7e3634a65f9874": {
+  "read_from": "own-export/coreai-models-1.0.0/qwen3_0_6b_mixed_4bit_8bit_static",
+  "format": "coreai",
+  "bpw": 5.692,
+  "tied_head": true,
+  "groups": {
+   "body": {
+    "weights": 440401920,
+    "bpw": 4.877,
+    "width": "mixed",
+    "widths": {
+     "4": 0.7857,
+     "8": 0.2143
+    },
+    "forms": {
+     "UINT4 codes, one table of 16 for 8 outputs": 0.7857,
+     "UINT8 codes, one table of 256 for the matrix": 0.2143
+    }
+   },
+   "embedding": {
+    "weights": 155582464,
+    "bpw": 8.0,
+    "width": "8",
+    "widths": {
+     "8": 1.0
+    },
+    "forms": {
+     "INT8 one scale": 1.0
     }
    }
   }

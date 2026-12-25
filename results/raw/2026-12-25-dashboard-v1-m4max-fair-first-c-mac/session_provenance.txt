@@ -1,0 +1,85 @@
+ProductName:		macOS
+ProductVersion:		27.0
+BuildVersion:		26A428
+session start 2026-12-25 06:33:21
+cells: .build/sit-cells/2026-12-25-dashboard-v1-m4max-fair-first-c-mac/anchor.cells
+ProductName:		macOS
+ProductVersion:		27.0
+BuildVersion:		26A428
+session start 2026-12-25 06:34:24
+cells: .build/sit-cells/2026-12-25-dashboard-v1-m4max-fair-first-c-mac/01-mlx-swift.cells
+ProductName:		macOS
+ProductVersion:		27.0
+BuildVersion:		26A428
+session start 2026-12-25 06:36:05
+cells: .build/sit-cells/2026-12-25-dashboard-v1-m4max-fair-first-c-mac/02-litert-lm.cells
+ProductName:		macOS
+ProductVersion:		27.0
+BuildVersion:		26A428
+session start 2026-12-25 06:37:41
+cells: .build/sit-cells/2026-12-25-dashboard-v1-m4max-fair-first-c-mac/03-litert-lm.cells
+ProductName:		macOS
+ProductVersion:		27.0
+BuildVersion:		26A428
+session start 2026-12-25 06:39:06
+cells: .build/sit-cells/2026-12-25-dashboard-v1-m4max-fair-first-c-mac/04-llama.cpp.cells
+ProductName:		macOS
+ProductVersion:		27.0
+BuildVersion:		26A428
+session start 2026-12-25 06:40:29
+cells: .build/sit-cells/2026-12-25-dashboard-v1-m4max-fair-first-c-mac/05-llama.cpp.cells
+ProductName:		macOS
+ProductVersion:		27.0
+BuildVersion:		26A428
+session start 2026-12-25 06:44:17
+cells: .build/sit-cells/2026-12-25-dashboard-v1-m4max-fair-first-c-mac/05-llama.cpp.cells
+ProductName:		macOS
+ProductVersion:		27.0
+BuildVersion:		26A428
+session start 2026-12-25 06:45:29
+cells: .build/sit-cells/2026-12-25-dashboard-v1-m4max-fair-first-c-mac/04-llama.cpp.cells
+ProductName:		macOS
+ProductVersion:		27.0
+BuildVersion:		26A428
+session start 2026-12-25 06:46:46
+cells: .build/sit-cells/2026-12-25-dashboard-v1-m4max-fair-first-c-mac/03-litert-lm.cells
+ProductName:		macOS
+ProductVersion:		27.0
+BuildVersion:		26A428
+session start 2026-12-25 06:48:38
+cells: .build/sit-cells/2026-12-25-dashboard-v1-m4max-fair-first-c-mac/02-litert-lm.cells
+ProductName:		macOS
+ProductVersion:		27.0
+BuildVersion:		26A428
+session start 2026-12-25 06:49:54
+cells: .build/sit-cells/2026-12-25-dashboard-v1-m4max-fair-first-c-mac/01-mlx-swift.cells
+ProductName:		macOS
+ProductVersion:		27.0
+BuildVersion:		26A428
+session start 2026-12-25 06:51:09
+cells: .build/sit-cells/2026-12-25-dashboard-v1-m4max-fair-first-c-mac/07-mlx-swift.cells
+ProductName:		macOS
+ProductVersion:		27.0
+BuildVersion:		26A428
+session start 2026-12-25 06:53:36
+cells: .build/sit-cells/2026-12-25-dashboard-v1-m4max-fair-first-c-mac/08-litert-lm.cells
+ProductName:		macOS
+ProductVersion:		27.0
+BuildVersion:		26A428
+session start 2026-12-25 06:55:34
+cells: .build/sit-cells/2026-12-25-dashboard-v1-m4max-fair-first-c-mac/09-llama.cpp.cells
+ProductName:		macOS
+ProductVersion:		27.0
+BuildVersion:		26A428
+session start 2026-12-25 07:01:28
+cells: .build/sit-cells/2026-12-25-dashboard-v1-m4max-fair-first-c-mac/09-llama.cpp.cells
+ProductName:		macOS
+ProductVersion:		27.0
+BuildVersion:		26A428
+session start 2026-12-25 07:03:28
+cells: .build/sit-cells/2026-12-25-dashboard-v1-m4max-fair-first-c-mac/08-litert-lm.cells
+ProductName:		macOS
+ProductVersion:		27.0
+BuildVersion:		26A428
+session start 2026-12-25 07:05:30
+cells: .build/sit-cells/2026-12-25-dashboard-v1-m4max-fair-first-c-mac/07-mlx-swift.cells

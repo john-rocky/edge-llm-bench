@@ -1,0 +1,4 @@
+mlx-swift	mlx-community/gemma-4-e4b-it-4bit	native-benchmark-1024x256	mlx-community/gemma-4-e4b-it-4bit	475b9088d29754a3379866cf5aeb6b41acd313c2	model.safetensors	932b8271fc3fe65adcc78b96c10c6268bbfb13e8f67d1358727c0d6ee97e1eff
+litert-lm	litert-community/gemma-4-E4B-it-litert-lm/gemma-4-E4B-it-gpu	native-benchmark-1024x256	litert-community/gemma-4-E4B-it-litert-lm	b36a48015f01c40eb6f973fc4dd3b7e67d1f734e	gemma-4-E4B-it-gpu.litertlm	06ae3ca30bb4d7f98b4a34444cf67d31ce822d71af91de7ad5b3f808d4508e2a
+llama.cpp	unsloth/gemma-4-E4B-it-qat-GGUF/UD-Q4_K_XL	native-benchmark-1024x256	unsloth/gemma-4-E4B-it-qat-GGUF	8c5a9e4fd5482e2be20fe0bf013b4c262a8f4265	gemma-4-E4B-it-qat-UD-Q4_K_XL.gguf	df0fd4ee07072c607c29a0a1cb4f98918426cca12f45a2776bdd6ee6d09a4de3
+mlx-lm	mlx-community/gemma-4-e4b-it-4bit	native-benchmark-1024x256	mlx-community/gemma-4-e4b-it-4bit	475b9088d29754a3379866cf5aeb6b41acd313c2	model.safetensors	932b8271fc3fe65adcc78b96c10c6268bbfb13e8f67d1358727c0d6ee97e1eff

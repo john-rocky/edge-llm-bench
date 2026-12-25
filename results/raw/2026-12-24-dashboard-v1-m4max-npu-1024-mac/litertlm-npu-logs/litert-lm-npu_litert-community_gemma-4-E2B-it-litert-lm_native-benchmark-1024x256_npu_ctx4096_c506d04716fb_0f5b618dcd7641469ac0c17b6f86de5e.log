@@ -1,0 +1,72 @@
+~/code/edge-llm-bench/scripts/litertlm_npu_mac.py:248: DeprecationWarning: enable_speculative_decoding is deprecated. Use speculative_decoding_config=SpeculativeDecodingConfig(mode=SpeculativeDecodingMode.ON) (or OFF) instead.
+  engine = stack.enter_context(lm.Benchmark(str(path), **options, prefill_tokens=1024,
+W0000 00:00:1798116291.282397 -2109304430 litert_lm_loader.cc:438] Section not found: SP_Tokenizer (tf_lite_prefill_decode)
+INFO: [environment.cc:36] Creating LiteRT environment with options
+INFO: [accelerator_registry.cc:54] RegisterAccelerator: ptr=0x7b853fcd80, name=NpuAccelerator
+INFO: [npu_registry.cc:30] NPU accelerator registered.
+INFO: [accelerator_registry.cc:54] RegisterAccelerator: ptr=0x7b853fcde0, name=YNNPackAccelerator
+INFO: [cpu_registry.cc:61] YNNPACK CPU accelerator registered.
+INFO: [accelerator_registry.cc:54] RegisterAccelerator: ptr=0x7b853fce40, name=CpuAccelerator
+INFO: [cpu_registry.cc:75] XNNPACK CPU accelerator registered.
+I0000 00:00:1798116291.286714 -2109304885 llm_litert_npu_compiled_model_executor.cc:4069] Detected NPU prefill size: 128 (signature "prefill_128").
+INFO: [compiled_model.cc:1277] Flatbuffer model initialized directly from incoming litert model.
+INFO: [dispatch_delegate.cc:103] DispatchDelegate::DispatchDelegate
+INFO: [dispatch_accelerator.cc:138] Dispatch delegate getting hooks.
+INFO: [dispatch_delegate.cc:192] Lazy initializing Dispatch API for GetHooks.
+INFO: [dispatch_api.cc:47] Initializing Apple CoreAI Dispatch backend
+INFO: [compiled_model.cc:1583] Accelerator returned null hooks.
+INFO: [dispatch_delegate.cc:133] DispatchDelegate::Initialize decode
+2026-12-24 21:44:52.182 Python[20945:2185662411] [LiteRT AppleCoreAI] Deleted MPSGraph temporary folder mpsgraph-20945-2026-12-24_21_44_51-2649237584 (962816916 bytes) after loading 'decode'
+INFO: [dispatch_delegate.cc:133] DispatchDelegate::Initialize verify
+INFO: [dispatch_delegate.cc:133] DispatchDelegate::Initialize prefill_128
+INFO: Created TensorFlow Lite XNNPACK delegate for CPU.
+INFO: [compiled_model.cc:1161] NPU JIT compilation caching enabled with cache dir: ~/.cache/edge-llm-bench/litert-lm-npu/c6a1202a829ddd234650c1adaebfa7215c935c8b
+INFO: [compiled_model.cc:1277] Flatbuffer model initialized directly from incoming litert model.
+W0000 00:00:1798116292.197456 -2109304885 llm_litert_npu_compiled_model_executor.cc:4192] Overriding use_hw_cache_update_for_npu=false to true because models with a ringbuffer require handwritten KV cache updates.
+INFO: [compiled_model.cc:1277] Flatbuffer model initialized directly from incoming litert model.
+INFO: [compiled_model.cc:1277] Flatbuffer model initialized directly from incoming litert model.
+INFO: [compiled_model.cc:1277] Flatbuffer model initialized directly from incoming litert model.
+INFO: [compiled_model.cc:2783] Tracked constant output tensor eoi_embedding with locked address
+INFO: [compiled_model.cc:1277] Flatbuffer model initialized directly from incoming litert model.
+INFO: [compiled_model.cc:2783] Tracked constant output tensor eoa_embedding with locked address
+INFO: [compiled_model.cc:1277] Flatbuffer model initialized directly from incoming litert model.
+I0000 00:00:1798116292.370293 -2109304885 session_advanced.cc:104] Benchmark has num_prefill_tokens > 0; forcing apply_prompt_template_in_session to false.
+INFO: [environment.cc:36] Creating LiteRT environment with options
+INFO: [accelerator_registry.cc:54] RegisterAccelerator: ptr=0x7b853fcea0, name=NpuAccelerator
+INFO: [npu_registry.cc:30] NPU accelerator registered.
+INFO: [accelerator_registry.cc:54] RegisterAccelerator: ptr=0x7b853fe220, name=GPU WebGPU
+INFO: [gpu_registry.cc:121] Statically linked GPU accelerator registered.
+INFO: [accelerator_registry.cc:54] RegisterAccelerator: ptr=0x7b853fe400, name=YNNPackAccelerator
+INFO: [cpu_registry.cc:61] YNNPACK CPU accelerator registered.
+INFO: [accelerator_registry.cc:54] RegisterAccelerator: ptr=0x7b853fe460, name=CpuAccelerator
+INFO: [cpu_registry.cc:75] XNNPACK CPU accelerator registered.
+W0000 00:00:1798116292.536916 -2109304078 tasks.cc:767] Failed to get prefill profile summary: UNIMPLEMENTED: GetProfileSummary not implemented for backend: LiteRT NPU Compiled Model
+=== Source Location Trace: === 
+./third_party/odml/litert_lm/runtime/executor/llm_executor_base.h:304
+W0000 00:00:1798116297.160589 -2109304078 tasks.cc:860] Failed to get decode profile summary: UNIMPLEMENTED: GetProfileSummary not implemented for backend: LiteRT NPU Compiled Model
+=== Source Location Trace: === 
+./third_party/odml/litert_lm/runtime/executor/llm_executor_base.h:304
+I0000 00:00:1798116297.278810 -2109304885 session_advanced.cc:104] Benchmark has num_prefill_tokens > 0; forcing apply_prompt_template_in_session to false.
+W0000 00:00:1798116297.450311 -2109304078 tasks.cc:767] Failed to get prefill profile summary: UNIMPLEMENTED: GetProfileSummary not implemented for backend: LiteRT NPU Compiled Model
+=== Source Location Trace: === 
+./third_party/odml/litert_lm/runtime/executor/llm_executor_base.h:304
+W0000 00:00:1798116302.102706 -2109304078 tasks.cc:860] Failed to get decode profile summary: UNIMPLEMENTED: GetProfileSummary not implemented for backend: LiteRT NPU Compiled Model
+=== Source Location Trace: === 
+./third_party/odml/litert_lm/runtime/executor/llm_executor_base.h:304
+I0000 00:00:1798116302.221984 -2109304885 session_advanced.cc:104] Benchmark has num_prefill_tokens > 0; forcing apply_prompt_template_in_session to false.
+W0000 00:00:1798116302.395048 -2109304078 tasks.cc:767] Failed to get prefill profile summary: UNIMPLEMENTED: GetProfileSummary not implemented for backend: LiteRT NPU Compiled Model
+=== Source Location Trace: === 
+./third_party/odml/litert_lm/runtime/executor/llm_executor_base.h:304
+W0000 00:00:1798116307.160668 -2109304078 tasks.cc:860] Failed to get decode profile summary: UNIMPLEMENTED: GetProfileSummary not implemented for backend: LiteRT NPU Compiled Model
+=== Source Location Trace: === 
+./third_party/odml/litert_lm/runtime/executor/llm_executor_base.h:304
+I0000 00:00:1798116307.278526 -2109304885 session_advanced.cc:104] Benchmark has num_prefill_tokens > 0; forcing apply_prompt_template_in_session to false.
+W0000 00:00:1798116307.451242 -2109304078 tasks.cc:767] Failed to get prefill profile summary: UNIMPLEMENTED: GetProfileSummary not implemented for backend: LiteRT NPU Compiled Model
+=== Source Location Trace: === 
+./third_party/odml/litert_lm/runtime/executor/llm_executor_base.h:304
+W0000 00:00:1798116312.165908 -2109304078 tasks.cc:860] Failed to get decode profile summary: UNIMPLEMENTED: GetProfileSummary not implemented for backend: LiteRT NPU Compiled Model
+=== Source Location Trace: === 
+./third_party/odml/litert_lm/runtime/executor/llm_executor_base.h:304
+INFO: [accelerator_registry.cc:43] DestroyAccelerator: ptr=0x7b853fce40, name=CpuAccelerator
+INFO: [accelerator_registry.cc:43] DestroyAccelerator: ptr=0x7b853fcde0, name=YNNPackAccelerator
+INFO: [accelerator_registry.cc:43] DestroyAccelerator: ptr=0x7b853fcd80, name=NpuAccelerator

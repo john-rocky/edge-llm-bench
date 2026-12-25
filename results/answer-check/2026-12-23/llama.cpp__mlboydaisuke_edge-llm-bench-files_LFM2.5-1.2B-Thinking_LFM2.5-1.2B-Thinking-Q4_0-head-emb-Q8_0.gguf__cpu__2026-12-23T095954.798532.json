@@ -1,0 +1,42 @@
+{
+ "ref": "mlboydaisuke/edge-llm-bench-files/LFM2.5-1.2B-Thinking/LFM2.5-1.2B-Thinking-Q4_0-head-emb-Q8_0.gguf",
+ "runtime": "llama.cpp",
+ "sha256": "7502b6dc906f10a2bc9c359c30bb05eb3aefc44448b660afdb768fe865c3310c",
+ "on": "Linux x86_64",
+ "backend": "cpu",
+ "date": "2026-12-23",
+ "time": "095954.798532",
+ "token_limit": 1024,
+ "engine": "llama.cpp version: 1.2.0-dev (build 13368, commit 7b923e60a)",
+ "answers": [
+  {
+   "question": "What is the capital of France? Answer in one short sentence.",
+   "expects": "\\bparis\\b",
+   "text": "\n\nThe capital of France is Paris.",
+   "hit_the_limit": false,
+   "right": true
+  },
+  {
+   "question": "What is 12 plus 30? Answer with the number only.",
+   "expects": "42",
+   "text": "\n\n42",
+   "hit_the_limit": false,
+   "right": true
+  },
+  {
+   "question": "What day comes after Monday? Answer with one word.",
+   "expects": "\\btuesday\\b",
+   "text": "\n\nTuesday",
+   "hit_the_limit": false,
+   "right": true
+  },
+  {
+   "question": "What is the chemical formula of water? Answer with the formula only.",
+   "expects": "\\bh(2|₂)o\\b",
+   "text": "\n\nThe chemical formula of water is H₂O. \n\n\\boxed{H_2O}",
+   "hit_the_limit": false,
+   "right": true
+  }
+ ],
+ "result": "pass"
+}

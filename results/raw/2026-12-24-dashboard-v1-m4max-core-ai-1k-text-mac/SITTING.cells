@@ -1,0 +1,15 @@
+mac mlx-swift mlx-community/Qwen3-0.6B-4bit short-chat anchor=1 runs=3
+mac mlx-swift mlx-community/Qwen3-1.7B-4bit long-context-1024-gen256 context-tokens=2048
+mac litert-lm litert-community/Qwen3-1.7B long-context-1024-gen256 context-tokens=2048
+mac llama.cpp unsloth/Qwen3-1.7B-GGUF/Q4_K_M long-context-1024-gen256 context-tokens=2048
+mac llama.cpp mlboydaisuke/edge-llm-bench-files/Qwen3-1.7B/Qwen3-1.7B-Q4_0-pure.gguf long-context-1024-gen256 context-tokens=2048
+mac mlx-lm mlx-community/Qwen3-1.7B-4bit long-context-1024-gen256 runs=3 revision=3b1b1768f8f8cf8351c712464f906e86c2b8269e
+mac core-ai core-ai/qwen3-1.7b-macos-4bit long-context-1024-gen256
+mac mlx-swift mlx-community/Qwen3-0.6B-4bit long-context-1024-gen256 context-tokens=2048
+mac litert-lm litert-community/Qwen3-0.6B/dynamic_wi4b32_afp32 long-context-1024-gen256 context-tokens=2048
+mac llama.cpp unsloth/Qwen3-0.6B-GGUF/Q4_K_M long-context-1024-gen256 context-tokens=2048
+mac llama.cpp ggml-org/Qwen3-0.6B-GGUF/Qwen3-0.6B-Q4_0 long-context-1024-gen256 context-tokens=2048
+mac mlx-lm mlx-community/Qwen3-0.6B-4bit long-context-1024-gen256 runs=3 revision=73e3e38d981303bc594367cd910ea6eb48349da8
+mac core-ai core-ai/qwen3-0.6b-macos-4bit-own-export-1.0.0 long-context-1024-gen256
+mac core-ai core-ai/qwen3-0.6b-macos-4bit long-context-1024-gen256
+mac core-ai core-ai/qwen3-0.6b-stock-ctx2048 long-context-1024-gen256 backend=ane context-tokens=2048

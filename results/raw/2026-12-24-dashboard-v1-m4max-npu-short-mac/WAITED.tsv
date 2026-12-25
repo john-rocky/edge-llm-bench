@@ -1,0 +1,7 @@
+at	runtime	model	task	cores_beside	waited_s	cores_then
+2026-12-24T14:41:57Z	litert-lm	litert-community/gemma-4-E2B-it-litert-lm	short-chat	2.17	8	0.38
+2026-12-24T14:42:43Z	core-ai	core-ai/gemma4-e2b-stock-ctx2048	short-chat	0.47	0	0.47
+2026-12-24T14:43:14Z	core-ai	core-ai/gemma4-e2b-stock-ctx2048	short-chat	0.76	0	0.76
+2026-12-24T14:43:46Z	litert-lm	litert-community/gemma-4-E2B-it-litert-lm	short-chat	0.13	0	0.13
+2026-12-24T14:44:28Z	litert-lm	litert-community/gemma-4-E2B-it-litert-lm	short-chat	0.22	0	0.22
+2026-12-24T14:45:11Z	core-ai	core-ai/gemma4-e2b-stock-ctx2048	short-chat	0.05	0	0.05

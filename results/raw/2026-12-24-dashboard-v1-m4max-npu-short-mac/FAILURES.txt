@@ -1,0 +1,3 @@
+FAIL core-ai core-ai/gemma4-e2b-stock-ctx2048 short-chat backend=ane ctx=2048 round=1
+FAIL core-ai core-ai/gemma4-e2b-stock-ctx2048 short-chat backend=ane ctx=2048 round=1
+FAIL core-ai core-ai/gemma4-e2b-stock-ctx2048 short-chat backend=ane ctx=2048 round=1

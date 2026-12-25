@@ -1,0 +1,3 @@
+mac mlx-swift mlx-community/Qwen3-0.6B-4bit short-chat anchor=1 runs=3
+mac litert-lm litert-community/gemma-4-E2B-it-litert-lm short-chat backend=npu file=gemma-4-E2B-it_coreai_4k.litertlm revision=c6a1202a829ddd234650c1adaebfa7215c935c8b context-tokens=4096 runs=4
+mac core-ai core-ai/gemma4-e2b-stock-ctx2048 short-chat backend=ane context-tokens=2048 runs=4

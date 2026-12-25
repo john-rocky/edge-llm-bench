@@ -1,0 +1,41 @@
+ProductName:		macOS
+ProductVersion:		27.0
+BuildVersion:		26A428
+session start 2026-12-24 21:42:14
+cells: .build/sit-cells/2026-12-24-dashboard-v1-m4max-npu-1024-mac/anchor.cells
+ProductName:		macOS
+ProductVersion:		27.0
+BuildVersion:		26A428
+session start 2026-12-24 21:42:52
+cells: .build/sit-cells/2026-12-24-dashboard-v1-m4max-npu-1024-mac/01-litert-lm.cells
+ProductName:		macOS
+ProductVersion:		27.0
+BuildVersion:		26A428
+session start 2026-12-24 21:43:47
+cells: .build/sit-cells/2026-12-24-dashboard-v1-m4max-npu-1024-mac/02-core-ai.cells
+core-ai bundle core-ai/gemma4-e2b-stock-ctx2048: <export volume>/stock_gemma4_e2b_ctx2048 main=gemma_4_e2b_it_4bit_palettized_static.aimodel main.hash=fb5c352a56155c7638f9a6d428eeb3dc12f3740a7487db2b0f20018815908078 asset_bytes=1378565035 compiled=2026-10-08T15:54:51.083496+09:00
+core-ai stock bundle core-ai/gemma4-e2b-stock-ctx2048: compression=4bit_palettized max_context=2048 bundle_bytes=3759568498 auxiliary=per_layer_embeddings:gemma_4_e2b_it_4bit_palettized_static_ple.safetensors:2348810448 recipe=not-found (~/code/edge-llm-bench/models/coreai/stock_gemma4_e2b_ctx2048.recipe.json)
+ProductName:		macOS
+ProductVersion:		27.0
+BuildVersion:		26A428
+session start 2026-12-24 21:44:18
+cells: .build/sit-cells/2026-12-24-dashboard-v1-m4max-npu-1024-mac/02-core-ai.cells
+core-ai bundle core-ai/gemma4-e2b-stock-ctx2048: <export volume>/stock_gemma4_e2b_ctx2048 main=gemma_4_e2b_it_4bit_palettized_static.aimodel main.hash=fb5c352a56155c7638f9a6d428eeb3dc12f3740a7487db2b0f20018815908078 asset_bytes=1378565035 compiled=2026-10-08T15:54:51.083496+09:00
+core-ai stock bundle core-ai/gemma4-e2b-stock-ctx2048: compression=4bit_palettized max_context=2048 bundle_bytes=3759568498 auxiliary=per_layer_embeddings:gemma_4_e2b_it_4bit_palettized_static_ple.safetensors:2348810448 recipe=not-found (~/code/edge-llm-bench/models/coreai/stock_gemma4_e2b_ctx2048.recipe.json)
+ProductName:		macOS
+ProductVersion:		27.0
+BuildVersion:		26A428
+session start 2026-12-24 21:44:49
+cells: .build/sit-cells/2026-12-24-dashboard-v1-m4max-npu-1024-mac/01-litert-lm.cells
+ProductName:		macOS
+ProductVersion:		27.0
+BuildVersion:		26A428
+session start 2026-12-24 21:45:42
+cells: .build/sit-cells/2026-12-24-dashboard-v1-m4max-npu-1024-mac/01-litert-lm.cells
+ProductName:		macOS
+ProductVersion:		27.0
+BuildVersion:		26A428
+session start 2026-12-24 21:46:35
+cells: .build/sit-cells/2026-12-24-dashboard-v1-m4max-npu-1024-mac/02-core-ai.cells
+core-ai bundle core-ai/gemma4-e2b-stock-ctx2048: <export volume>/stock_gemma4_e2b_ctx2048 main=gemma_4_e2b_it_4bit_palettized_static.aimodel main.hash=fb5c352a56155c7638f9a6d428eeb3dc12f3740a7487db2b0f20018815908078 asset_bytes=1378565035 compiled=2026-10-08T15:54:51.083496+09:00
+core-ai stock bundle core-ai/gemma4-e2b-stock-ctx2048: compression=4bit_palettized max_context=2048 bundle_bytes=3759568498 auxiliary=per_layer_embeddings:gemma_4_e2b_it_4bit_palettized_static_ple.safetensors:2348810448 recipe=not-found (~/code/edge-llm-bench/models/coreai/stock_gemma4_e2b_ctx2048.recipe.json)

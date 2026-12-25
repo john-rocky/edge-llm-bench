@@ -1,0 +1,8 @@
+mac mlx-swift mlx-community/Qwen3-0.6B-4bit short-chat anchor=1 runs=3
+mac mlx-swift LiquidAI/LFM3-1.7B-MLX-4bit long-context-1024-gen256 context-tokens=2048
+mac litert-lm litert-community/LFM3-1.7B-LiteRT/LFM3-1.7B_int4_gpu_ekv2048 long-context-1024-gen256 context-tokens=2048
+mac llama.cpp LiquidAI/LFM3-1.7B-GGUF/LFM3-1.7B-QAD-Q4_0 long-context-1024-gen256 context-tokens=2048
+mac llama.cpp LiquidAI/LFM3-1.7B-GGUF/Q4_K_M long-context-1024-gen256 context-tokens=2048
+mac mlx-swift mlx-community/Qwen3.5-0.8B-8bit long-context-1024-gen256 context-tokens=2048
+mac litert-lm litert-community/Qwen3.5-0.8B/Qwen3.5-0.8B_dynamic_wi8_afp32 long-context-1024-gen256 context-tokens=2048
+mac llama.cpp ggml-org/Qwen3.5-0.8B-GGUF/Qwen3.5-0.8B-Q8_0 long-context-1024-gen256 context-tokens=2048

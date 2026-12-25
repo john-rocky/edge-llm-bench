@@ -1432,6 +1432,17 @@ def reply_by_our_clock(d, version=None):
     return steps / span, min(max(rate, steps / span), most), most
 
 
+def core_ai_export_of(d):
+    """The sha256 of the export that a Core AI run opened (`conditions.openedFiles`), None where the record names none, or several.
+    A model id names a recipe, and Apple's exporter does not write the same bytes twice: without this an export that nobody else
+    has counts as the public one of its name. An export that is not published has "-" as its repository and file."""
+    opened = (d.get("conditions") or {}).get("openedFiles")
+    if not (d.get("runtime") or "").startswith("core-ai") or not isinstance(opened, list) or len(opened) != 1 or not isinstance(opened[0], dict):
+        return None
+    sha = opened[0].get("sha256")
+    return sha if isinstance(sha, str) and re.fullmatch("[0-9a-f]{64}", sha) else None
+
+
 def device_row(f, d, screens, campaign=None, raw_dirs=None):
     """One device-runs.csv row of the record d stored at f, or None for a record without metrics;
     screens caches each campaign dir's text_screen.json (text_screen_of). raw_dirs: build_device's
@@ -1569,7 +1580,7 @@ def device_row(f, d, screens, campaign=None, raw_dirs=None):
         "prefill_tps_mean": counted.get("prefillMean"),
         "decode_tps_mean": counted.get("decodeMean"),
         # which content of a file that is replaced under the same name (2026-12-23), where the record has it
-        "model_sha256": model.get("sha256"),
+        "model_sha256": model.get("sha256") or core_ai_export_of(d),
         # how large the model file is, in megabytes, where the record says it (2026-12-23): an order asks whether it heats the machine
         "model_disk_mb": model.get("onDiskSizeMB") or (round(model["bytes"] / 1e6, 1) if isinstance(model.get("bytes"), (int, float)) else None),
         "model_bytes": model.get("onDiskSizeBytes") or model.get("sizeBytes") or model.get("bytes") or size_by_sha256(model.get("sha256")),

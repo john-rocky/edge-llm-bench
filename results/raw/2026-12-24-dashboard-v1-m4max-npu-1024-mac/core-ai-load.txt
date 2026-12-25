@@ -1,0 +1,4 @@
+yardstick: run 1/1 task=short-chat runtime=core-ai model=core-ai/gemma4-e2b-stock-ctx2048
+YARDSTICK_COREAI_ASSETCHECK key=main file=gemma_4_e2b_it_4bit_palettized_static.aimodel isValid=1
+YARDSTICK_COREAI_PREPARE_TICK t=0.0 footprint_mb=1329 resident_mb=1353 peak_mb=1329 thermal=nominal
+error: loadFailed("[warmup] nilError")

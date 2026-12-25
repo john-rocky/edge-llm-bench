@@ -1,0 +1,8 @@
+mac mlx-swift mlx-community/Qwen3-0.6B-4bit short-chat anchor=1 runs=3
+mac mlx-swift mlx-community/gemma-4-12B-it-4bit long-context-1024-gen256 context-tokens=2048
+mac litert-lm litert-community/gemma-4-12B-it-litert-lm long-context-1024-gen256 context-tokens=2048
+mac llama.cpp unsloth/gemma-4-12b-it-GGUF/gemma-4-12b-it-Q4_0 long-context-1024-gen256 context-tokens=2048
+mac mlx-swift Qwen/Qwen3-1.7B-MLX-8bit long-context-1024-gen256 context-tokens=2048
+mac litert-lm litert-community/Qwen3-1.7B/int8 long-context-1024-gen256 context-tokens=2048
+mac llama.cpp Qwen/Qwen3-1.7B-GGUF/Qwen3-1.7B-Q8_0 long-context-1024-gen256 context-tokens=2048
+mac litert-lm litert-community/gemma-4-12B-it-litert-lm native-benchmark-1024x256 context-tokens=2048

@@ -53,8 +53,8 @@
    "place": "GPU",
    "task": "long-context-1024-gen256",
    "state": "counted",
-   "pairs": 233,
-   "programs": 71,
+   "pairs": 243,
+   "programs": 77,
    "counted": "2026-12-25",
    "largest": {
     "decode_tps": 4.8,
@@ -78,8 +78,8 @@
    "place": "GPU",
    "task": "native-benchmark-1024x256",
    "state": "counted",
-   "pairs": 40,
-   "programs": 30,
+   "pairs": 48,
+   "programs": 38,
    "counted": "2026-12-25",
    "largest": {
     "decode_tps": 4.9,
@@ -203,20 +203,20 @@
    "place": "GPU",
    "task": "short-chat",
    "state": "counted",
-   "pairs": 14803,
-   "programs": 56,
+   "pairs": 15088,
+   "programs": 57,
    "counted": "2026-12-25",
    "largest": {
-    "decode_tps": 13.6,
-    "task_ms": 15.2,
-    "ttft_ms": 100.0
+    "decode_tps": 14.6,
+    "task_ms": 16.8,
+    "ttft_ms": 110.5
    },
    "wide": {
     "decode_tps": 33.7,
     "task_ms": 27.4,
     "ttft_ms": 166.7
    },
-   "decode_tps": 5.9,
+   "decode_tps": 6.1,
    "task_ms": 9.6,
    "ttft_ms": 87.5
   },

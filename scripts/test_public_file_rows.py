@@ -159,6 +159,33 @@ class Rows(unittest.TestCase):
         new = public_files.put_since(lines, on_hub)
         self.assertEqual([(x["file"], x["sha256"][:1], x["since"], x["revision"]) for x in new], [("back.bin", "d", "2026-04-01", "s"), ("day.bin", "7", "2026-04-02", "t")])
 
+    def test_the_summary_identifies_the_opened_core_ai_export(self):
+        import build_summary
+
+        sha = "a" * 64
+        first = {"repo": "org/export", "revision": "r", "file": "one.aimodel/main.mlirb", "sha256": sha}
+        second = dict(first, file="two.aimodel/main.mlirb", sha256="b" * 64)
+        record = {"model": {"id": "core-ai/tiny"}, "device": {"systemName": "iOS"}, "timestamp": "2026-12-24T01:00:00Z",
+                  "task": "short-chat", "metrics": {"decodeTokensPerSecond": 12}}
+        for runtime, opened, want in (
+            ("core-ai", [first], sha),
+            ("core-ai", [first, second], None),
+            ("core-ai", [first, dict(second, sha256=sha)], None),
+            ("core-ai", [], None),
+            ("core-ai", None, None),
+            ("core-ai", [dict(first, sha256="g" * 64)], None),
+            ("core-ai", [dict(first, sha256=int("1" * 64))], None),
+            ("core-ai-ane", [dict(first, repo="-", revision="-", file="-")], sha),       # an export that is not published
+            ("core-ai", [None], None),
+            ("mlx-swift", [dict(first, file="model.safetensors")], None),
+            ("mlx-swift", [first], None),
+        ):
+            with self.subTest(runtime=runtime, opened=opened):
+                conditions = {} if opened is None else {"openedFiles": opened}
+                row = build_summary.device_row("/none/r.json", dict(record, runtime=runtime, conditions=conditions), {}, campaign="c")
+                self.assertEqual(row["model_sha256"], want)
+                self.assertEqual(build_summary.as_csv_row(row)["model_sha256"], want or "")
+
 
 if __name__ == "__main__":
     unittest.main()

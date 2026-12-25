@@ -1,0 +1,18 @@
+--- a/ios/BenchmarkApp/Sources/Runtimes/CoreAIRuntime.swift	2026-12-24 07:36:40
++++ b/ios/BenchmarkApp/Sources/Runtimes/CoreAIRuntime.swift	2026-12-24 07:36:40
+@@ -537,10 +537,11 @@
+             if let dir = bundle.tokenizerPath {
+                 apple.formUnion(LanguageConfig.additionalStopTokenIds(from: dir, tokenizer: tok))
+             }
+-            if let eot = agenticEndOfTurnTokenId(
+-                thinkingFormat: detectThinkingFormat(using: tok), tokenizer: tok),
+-                eot != tok.eosTokenId.map({ Int32($0) }) {
+-                apple.insert(eot)
++            // The test of agenticEndOfTurnTokenId, written out: Core AI 1.0.0 has no such function.
++            if case .agentic(_, _, _, let marker) = detectThinkingFormat(using: tok),
++                let eot = tok.convertTokenToId(marker), tok.convertIdToToken(eot) == marker,
++                eot != tok.eosTokenId {
++                apple.insert(Int32(eot))
+             }
+             // Stop set B: metadata.json `language.eos_token_ids`, the generation_config eos
+             // list models/gemma4/export.py 179–181 writes; no runner code reads it. The

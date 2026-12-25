@@ -2054,7 +2054,16 @@
      "shards": 1,
      "bytes": 537517152,
      "set": null,
-     "answers": {}
+     "answers": {
+      "cpu": {
+       "result": "pass",
+       "right": 4,
+       "usable": true,
+       "on": "Linux x86_64",
+       "date": "2026-12-23",
+       "record": "results/answer-check/2026-12-23/llama.cpp__bartowski_Qwen_Qwen3.5-0.8B-GGUF_Qwen_Qwen3.5-0.8B-Q4_0.gguf__cpu__2026-12-23T190548.897396.json"
+      }
+     }
     },
     {
      "runtime": "llama.cpp",
@@ -2541,8 +2550,8 @@
        "right": 4,
        "usable": true,
        "on": "Linux x86_64",
-       "date": "2026-12-20",
-       "record": "results/answer-check/2026-12-20/llama.cpp__mlboydaisuke_edge-llm-bench-files_MiniCPM5-1B_MiniCPM5-1B-Q4_0-head-emb-Q8_0.gguf__cpu.json"
+       "date": "2026-12-23",
+       "record": "results/answer-check/2026-12-23/llama.cpp__mlboydaisuke_edge-llm-bench-files_MiniCPM5-1B_MiniCPM5-1B-Q4_0-head-emb-Q8_0.gguf__cpu__2026-12-23T165447.973838.json"
       }
      }
     },
@@ -2955,8 +2964,8 @@
        "right": 4,
        "usable": true,
        "on": "Linux x86_64",
-       "date": "2026-12-20",
-       "record": "results/answer-check/2026-12-20/llama.cpp__mlboydaisuke_edge-llm-bench-files_LFM2.5-1.2B-Instruct_LFM2.5-1.2B-Instruct-Q4_0-head-emb-Q8_0.gguf__cpu.json"
+       "date": "2026-12-23",
+       "record": "results/answer-check/2026-12-23/llama.cpp__mlboydaisuke_edge-llm-bench-files_LFM2.5-1.2B-Instruct_LFM2.5-1.2B-Instruct-Q4_0-head-emb-Q8_0.gguf__cpu__2026-12-23T094336.685416.json"
       }
      }
     },
@@ -3921,8 +3930,8 @@
        "right": 4,
        "usable": true,
        "on": "Linux x86_64",
-       "date": "2026-12-20",
-       "record": "results/answer-check/2026-12-20/llama.cpp__mlboydaisuke_edge-llm-bench-files_LFM2.5-1.2B-Thinking_LFM2.5-1.2B-Thinking-Q4_0-head-emb-Q8_0.gguf__cpu.json"
+       "date": "2026-12-23",
+       "record": "results/answer-check/2026-12-23/llama.cpp__mlboydaisuke_edge-llm-bench-files_LFM2.5-1.2B-Thinking_LFM2.5-1.2B-Thinking-Q4_0-head-emb-Q8_0.gguf__cpu__2026-12-23T095954.798532.json"
       }
      }
     },
@@ -4430,9 +4439,9 @@
        "result": "pass",
        "right": 4,
        "usable": true,
-       "on": "Linux x86_64",
+       "on": "Linux aarch64",
        "date": "2026-12-23",
-       "record": "results/answer-check/2026-12-23/litert-lm__litert-community_LFM3-1.7B-LiteRT_LFM3-1.7B_int4_gpu_ekv2048.litertlm__cpu__2026-12-23T135127.786893.json"
+       "record": "results/answer-check/2026-12-23/litert-lm__litert-community_LFM3-1.7B-LiteRT_LFM3-1.7B_int4_gpu_ekv2048.litertlm__cpu__2026-12-23T184358.499250.json"
       }
      }
     },
@@ -4545,7 +4554,16 @@
      "shards": 1,
      "bytes": 1049615680,
      "set": null,
-     "answers": {},
+     "answers": {
+      "cpu": {
+       "result": "pass",
+       "right": 4,
+       "usable": true,
+       "on": "Linux x86_64",
+       "date": "2026-12-23",
+       "record": "results/answer-check/2026-12-23/llama.cpp__LiquidAI_LFM3-1.7B-GGUF_LFM3-1.7B-QAD-Q4_0.gguf__cpu__2026-12-23T103233.748222.json"
+      }
+     },
      "by_hand": "the search skips it, because its name has a word more than the model's (QAD)"
     },
     {
@@ -5433,8 +5451,8 @@
        "right": 4,
        "usable": true,
        "on": "Linux x86_64",
-       "date": "2026-12-20",
-       "record": "results/answer-check/2026-12-20/llama.cpp__mlboydaisuke_edge-llm-bench-files_Qwen3-1.7B_Qwen3-1.7B-Q4_0-pure.gguf__cpu.json"
+       "date": "2026-12-23",
+       "record": "results/answer-check/2026-12-23/llama.cpp__mlboydaisuke_edge-llm-bench-files_Qwen3-1.7B_Qwen3-1.7B-Q4_0-pure.gguf__cpu__2026-12-23T082038.507034.json"
       }
      }
     },
@@ -6644,8 +6662,8 @@
        "right": 4,
        "usable": true,
        "on": "Linux x86_64",
-       "date": "2026-12-20",
-       "record": "results/answer-check/2026-12-20/llama.cpp__mlboydaisuke_edge-llm-bench-files_MiniCPM5-2B_MiniCPM5-2B-Q4_0-emb-Q8_0.gguf__cpu.json"
+       "date": "2026-12-23",
+       "record": "results/answer-check/2026-12-23/llama.cpp__mlboydaisuke_edge-llm-bench-files_MiniCPM5-2B_MiniCPM5-2B-Q4_0-emb-Q8_0.gguf__cpu__2026-12-23T165459.712200.json"
       }
      }
     },
@@ -7668,8 +7686,8 @@
        "right": 4,
        "usable": true,
        "on": "Linux x86_64",
-       "date": "2026-12-20",
-       "record": "results/answer-check/2026-12-20/llama.cpp__mlboydaisuke_edge-llm-bench-files_LFM2.5-2.6B_LFM2.5-2.6B-Q4_0-head-emb-Q8_0.gguf__cpu.json"
+       "date": "2026-12-23",
+       "record": "results/answer-check/2026-12-23/llama.cpp__mlboydaisuke_edge-llm-bench-files_LFM2.5-2.6B_LFM2.5-2.6B-Q4_0-head-emb-Q8_0.gguf__cpu__2026-12-23T165544.341445.json"
       }
      }
     },
@@ -7933,8 +7951,8 @@
        "right": 4,
        "usable": true,
        "on": "Linux x86_64",
-       "date": "2026-12-20",
-       "record": "results/answer-check/2026-12-20/llama.cpp__mlboydaisuke_edge-llm-bench-files_G9v3-3B_G9v3-3B-Q4_0-head-emb-Q8_0.gguf__cpu.json"
+       "date": "2026-12-23",
+       "record": "results/answer-check/2026-12-23/llama.cpp__mlboydaisuke_edge-llm-bench-files_G9v3-3B_G9v3-3B-Q4_0-head-emb-Q8_0.gguf__cpu__2026-12-23T105836.352155.json"
       }
      }
     },
@@ -8482,8 +8500,8 @@
        "right": 4,
        "usable": true,
        "on": "Linux x86_64",
-       "date": "2026-12-20",
-       "record": "results/answer-check/2026-12-20/llama.cpp__mlboydaisuke_edge-llm-bench-files_granite-4.2-3b_granite-4.2-3b-Q4_0-emb-Q8_0.gguf__cpu.json"
+       "date": "2026-12-23",
+       "record": "results/answer-check/2026-12-23/llama.cpp__mlboydaisuke_edge-llm-bench-files_granite-4.2-3b_granite-4.2-3b-Q4_0-emb-Q8_0.gguf__cpu__2026-12-23T105444.383878.json"
       }
      }
     },
@@ -8965,8 +8983,8 @@
        "right": 4,
        "usable": true,
        "on": "Linux x86_64",
-       "date": "2026-12-22",
-       "record": "results/answer-check/2026-12-22/llama.cpp__ggml-org_Nemotron-3-Nano-4B-GGUF_Nemotron-3-Nano-4B-Q8_0.gguf__cpu__2026-12-22T162106.682339.json"
+       "date": "2026-12-23",
+       "record": "results/answer-check/2026-12-23/llama.cpp__ggml-org_Nemotron-3-Nano-4B-GGUF_Nemotron-3-Nano-4B-Q8_0.gguf__cpu__2026-12-23T091713.723650.json"
       }
      }
     },
@@ -9328,8 +9346,8 @@
        "right": 4,
        "usable": true,
        "on": "Linux x86_64",
-       "date": "2026-12-19",
-       "record": "results/answer-check/2026-12-19/llama.cpp__mlboydaisuke_edge-llm-bench-files_Qwen3-4B_Qwen3-4B-Q4_0-pure.gguf__cpu.json"
+       "date": "2026-12-23",
+       "record": "results/answer-check/2026-12-23/llama.cpp__mlboydaisuke_edge-llm-bench-files_Qwen3-4B_Qwen3-4B-Q4_0-pure.gguf__cpu__2026-12-23T080355.726383.json"
       }
      }
     },
@@ -9772,8 +9790,8 @@
        "right": 4,
        "usable": true,
        "on": "Linux x86_64",
-       "date": "2026-12-19",
-       "record": "results/answer-check/2026-12-19/llama.cpp__mlboydaisuke_edge-llm-bench-files_Qwen3.5-4B-3D-Coder_Qwen3.5-4B-3D-Coder-Q4_0-head-emb-Q8_0.gguf__cpu.json"
+       "date": "2026-12-23",
+       "record": "results/answer-check/2026-12-23/llama.cpp__mlboydaisuke_edge-llm-bench-files_Qwen3.5-4B-3D-Coder_Qwen3.5-4B-3D-Coder-Q4_0-head-emb-Q8_0.gguf__cpu__2026-12-23T112417.419276.json"
       }
      }
     },
@@ -10155,8 +10173,8 @@
        "right": 4,
        "usable": true,
        "on": "Linux x86_64",
-       "date": "2026-12-20",
-       "record": "results/answer-check/2026-12-20/llama.cpp__mlboydaisuke_edge-llm-bench-files_Qwen3.5-4B_Qwen3.5-4B-Q4_0-head-emb-Q8_0.gguf__cpu.json"
+       "date": "2026-12-23",
+       "record": "results/answer-check/2026-12-23/llama.cpp__mlboydaisuke_edge-llm-bench-files_Qwen3.5-4B_Qwen3.5-4B-Q4_0-head-emb-Q8_0.gguf__cpu__2026-12-23T110918.389696.json"
       }
      }
     },
@@ -11732,8 +11750,8 @@
        "right": 4,
        "usable": true,
        "on": "Linux x86_64",
-       "date": "2026-12-22",
-       "record": "results/answer-check/2026-12-22/llama.cpp__mlboydaisuke_edge-llm-bench-files_NVIDIA-Nemotron-3.5-Bolt-E4B-BF16_NVIDIA-Nemotron-3.5-Bolt-E4B-BF16-Q4_0-pure.gguf__cpu__2026-12-22T180624.246133.json"
+       "date": "2026-12-23",
+       "record": "results/answer-check/2026-12-23/llama.cpp__mlboydaisuke_edge-llm-bench-files_NVIDIA-Nemotron-3.5-Bolt-E4B-BF16_NVIDIA-Nemotron-3.5-Bolt-E4B-BF16-Q4_0-pure.gguf__cpu__2026-12-23T165900.931136.json"
       }
      }
     },
@@ -12186,8 +12204,8 @@
        "right": 4,
        "usable": true,
        "on": "Linux x86_64",
-       "date": "2026-12-20",
-       "record": "results/answer-check/2026-12-20/llama.cpp__mlboydaisuke_edge-llm-bench-files_granite-4.2-8b_granite-4.2-8b-Q4_0-emb-Q8_0.gguf__cpu.json"
+       "date": "2026-12-23",
+       "record": "results/answer-check/2026-12-23/llama.cpp__mlboydaisuke_edge-llm-bench-files_granite-4.2-8b_granite-4.2-8b-Q4_0-emb-Q8_0.gguf__cpu__2026-12-23T113357.707016.json"
       }
      }
     },
@@ -12714,8 +12732,8 @@
        "right": 4,
        "usable": true,
        "on": "Linux x86_64",
-       "date": "2026-12-20",
-       "record": "results/answer-check/2026-12-20/llama.cpp__mlboydaisuke_edge-llm-bench-files_Ministral-3-8B-Instruct-2512_Ministral-3-8B-Instruct-2512-Q4_0-emb-Q8_0.gguf__cpu.json"
+       "date": "2026-12-23",
+       "record": "results/answer-check/2026-12-23/llama.cpp__mlboydaisuke_edge-llm-bench-files_Ministral-3-8B-Instruct-2512_Ministral-3-8B-Instruct-2512-Q4_0-emb-Q8_0.gguf__cpu__2026-12-23T113831.548497.json"
       }
      }
     },
@@ -13759,8 +13777,8 @@
        "right": 4,
        "usable": true,
        "on": "Linux x86_64",
-       "date": "2026-12-20",
-       "record": "results/answer-check/2026-12-20/llama.cpp__mlboydaisuke_edge-llm-bench-files_Qwen3.5-9B_Qwen3.5-9B-Q4_0-head-emb-Q8_0.gguf__cpu.json"
+       "date": "2026-12-23",
+       "record": "results/answer-check/2026-12-23/llama.cpp__mlboydaisuke_edge-llm-bench-files_Qwen3.5-9B_Qwen3.5-9B-Q4_0-head-emb-Q8_0.gguf__cpu__2026-12-23T114320.306443.json"
       }
      }
     },
@@ -14559,8 +14577,8 @@
        "right": 4,
        "usable": true,
        "on": "Linux x86_64",
-       "date": "2026-12-20",
-       "record": "results/answer-check/2026-12-20/llama.cpp__mlboydaisuke_edge-llm-bench-files_gemma-4-26B-A4B-it_gemma-4-26B-A4B-it-Q4_0-pure.gguf__cpu.json"
+       "date": "2026-12-23",
+       "record": "results/answer-check/2026-12-23/llama.cpp__mlboydaisuke_edge-llm-bench-files_gemma-4-26B-A4B-it_gemma-4-26B-A4B-it-Q4_0-pure.gguf__cpu__2026-12-23T093955.215087.json"
       }
      }
     },
@@ -15369,8 +15387,8 @@
        "right": 4,
        "usable": true,
        "on": "Linux x86_64",
-       "date": "2026-12-19",
-       "record": "results/answer-check/2026-12-19/llama.cpp__mlboydaisuke_edge-llm-bench-files_Qwen3.8-27B_Qwen3.8-27B-Q4_0-head-emb-Q8_0.gguf__cpu.json"
+       "date": "2026-12-23",
+       "record": "results/answer-check/2026-12-23/llama.cpp__mlboydaisuke_edge-llm-bench-files_Qwen3.8-27B_Qwen3.8-27B-Q4_0-head-emb-Q8_0.gguf__cpu__2026-12-23T171013.473168.json"
       }
      }
     },
@@ -15389,8 +15407,8 @@
        "right": 4,
        "usable": true,
        "on": "Linux x86_64",
-       "date": "2026-12-19",
-       "record": "results/answer-check/2026-12-19/llama.cpp__mlboydaisuke_edge-llm-bench-files_Qwen3.8-27B_Qwen3.8-27B-Q4_0-pure.gguf__cpu.json"
+       "date": "2026-12-23",
+       "record": "results/answer-check/2026-12-23/llama.cpp__mlboydaisuke_edge-llm-bench-files_Qwen3.8-27B_Qwen3.8-27B-Q4_0-pure.gguf__cpu__2026-12-23T170314.282778.json"
       }
      }
     },

@@ -1,0 +1,152 @@
+ProductName:		macOS
+ProductVersion:		27.0
+BuildVersion:		26A428
+session start 2026-12-24 21:49:26
+cells: .build/sit-cells/2026-12-24-dashboard-v1-m4max-core-ai-1k-text-mac/anchor.cells
+ProductName:		macOS
+ProductVersion:		27.0
+BuildVersion:		26A428
+session start 2026-12-24 21:49:59
+cells: .build/sit-cells/2026-12-24-dashboard-v1-m4max-core-ai-1k-text-mac/01-mlx-swift.cells
+ProductName:		macOS
+ProductVersion:		27.0
+BuildVersion:		26A428
+session start 2026-12-24 21:50:40
+cells: .build/sit-cells/2026-12-24-dashboard-v1-m4max-core-ai-1k-text-mac/02-litert-lm.cells
+ProductName:		macOS
+ProductVersion:		27.0
+BuildVersion:		26A428
+session start 2026-12-24 21:51:18
+cells: .build/sit-cells/2026-12-24-dashboard-v1-m4max-core-ai-1k-text-mac/03-llama.cpp.cells
+ProductName:		macOS
+ProductVersion:		27.0
+BuildVersion:		26A428
+session start 2026-12-24 21:52:00
+cells: .build/sit-cells/2026-12-24-dashboard-v1-m4max-core-ai-1k-text-mac/04-llama.cpp.cells
+ProductName:		macOS
+ProductVersion:		27.0
+BuildVersion:		26A428
+session start 2026-12-24 21:52:38
+cells: .build/sit-cells/2026-12-24-dashboard-v1-m4max-core-ai-1k-text-mac/05-mlx-lm.cells
+ProductName:		macOS
+ProductVersion:		27.0
+BuildVersion:		26A428
+session start 2026-12-24 21:53:18
+cells: .build/sit-cells/2026-12-24-dashboard-v1-m4max-core-ai-1k-text-mac/06-core-ai.cells
+core-ai bundle core-ai/qwen3-1.7b-macos-4bit: ~/.cache/edge-llm-bench/CoreAIModels-v1.0.0/qwen3_1_7b_4bit_dynamic main=qwen3_1_7b_4bit_dynamic.aimodel main.hash=61e2cc9d9d63b483968b5e91c208d12b256e505636ea6743e022aae153cf9263 asset_bytes=968500922 compiled=2026-09-18T22:54:37.797192-03:00
+ProductName:		macOS
+ProductVersion:		27.0
+BuildVersion:		26A428
+session start 2026-12-24 21:53:55
+cells: .build/sit-cells/2026-12-24-dashboard-v1-m4max-core-ai-1k-text-mac/06-core-ai.cells
+core-ai bundle core-ai/qwen3-1.7b-macos-4bit: ~/.cache/edge-llm-bench/CoreAIModels-v1.0.0/qwen3_1_7b_4bit_dynamic main=qwen3_1_7b_4bit_dynamic.aimodel main.hash=61e2cc9d9d63b483968b5e91c208d12b256e505636ea6743e022aae153cf9263 asset_bytes=968500922 compiled=2026-09-18T22:54:37.797192-03:00
+ProductName:		macOS
+ProductVersion:		27.0
+BuildVersion:		26A428
+session start 2026-12-24 21:54:32
+cells: .build/sit-cells/2026-12-24-dashboard-v1-m4max-core-ai-1k-text-mac/05-mlx-lm.cells
+ProductName:		macOS
+ProductVersion:		27.0
+BuildVersion:		26A428
+session start 2026-12-24 21:55:09
+cells: .build/sit-cells/2026-12-24-dashboard-v1-m4max-core-ai-1k-text-mac/04-llama.cpp.cells
+ProductName:		macOS
+ProductVersion:		27.0
+BuildVersion:		26A428
+session start 2026-12-24 21:55:50
+cells: .build/sit-cells/2026-12-24-dashboard-v1-m4max-core-ai-1k-text-mac/03-llama.cpp.cells
+ProductName:		macOS
+ProductVersion:		27.0
+BuildVersion:		26A428
+session start 2026-12-24 21:56:27
+cells: .build/sit-cells/2026-12-24-dashboard-v1-m4max-core-ai-1k-text-mac/02-litert-lm.cells
+ProductName:		macOS
+ProductVersion:		27.0
+BuildVersion:		26A428
+session start 2026-12-24 21:57:06
+cells: .build/sit-cells/2026-12-24-dashboard-v1-m4max-core-ai-1k-text-mac/01-mlx-swift.cells
+ProductName:		macOS
+ProductVersion:		27.0
+BuildVersion:		26A428
+session start 2026-12-24 21:57:44
+cells: .build/sit-cells/2026-12-24-dashboard-v1-m4max-core-ai-1k-text-mac/07-mlx-swift.cells
+ProductName:		macOS
+ProductVersion:		27.0
+BuildVersion:		26A428
+session start 2026-12-24 21:58:21
+cells: .build/sit-cells/2026-12-24-dashboard-v1-m4max-core-ai-1k-text-mac/08-litert-lm.cells
+ProductName:		macOS
+ProductVersion:		27.0
+BuildVersion:		26A428
+session start 2026-12-24 21:58:56
+cells: .build/sit-cells/2026-12-24-dashboard-v1-m4max-core-ai-1k-text-mac/09-llama.cpp.cells
+ProductName:		macOS
+ProductVersion:		27.0
+BuildVersion:		26A428
+session start 2026-12-24 21:59:34
+cells: .build/sit-cells/2026-12-24-dashboard-v1-m4max-core-ai-1k-text-mac/10-llama.cpp.cells
+ProductName:		macOS
+ProductVersion:		27.0
+BuildVersion:		26A428
+session start 2026-12-24 22:00:09
+cells: .build/sit-cells/2026-12-24-dashboard-v1-m4max-core-ai-1k-text-mac/11-mlx-lm.cells
+ProductName:		macOS
+ProductVersion:		27.0
+BuildVersion:		26A428
+session start 2026-12-24 22:00:46
+cells: .build/sit-cells/2026-12-24-dashboard-v1-m4max-core-ai-1k-text-mac/12-core-ai.cells
+core-ai bundle core-ai/qwen3-0.6b-macos-4bit: ~/.cache/edge-llm-bench/CoreAIModels-v1.0.0/qwen3_0_6b_4bit_dynamic main=qwen3_0_6b_4bit_dynamic.aimodel main.hash=4125adce88f9adb6ba7b6a6d3c9b0293392799155f4f7467b4742592790cece4 asset_bytes=335871633 compiled=2026-12-23T19:14:31.635947+00:00
+ProductName:		macOS
+ProductVersion:		27.0
+BuildVersion:		26A428
+session start 2026-12-24 22:01:23
+cells: .build/sit-cells/2026-12-24-dashboard-v1-m4max-core-ai-1k-text-mac/13-core-ai.cells
+core-ai bundle core-ai/qwen3-0.6b-macos-4bit: ~/.cache/edge-llm-bench/CoreAIModels/qwen3_0_6b_4bit_dynamic main=qwen3_0_6b_4bit_dynamic.aimodel main.hash=9752caf7f72d1d38e2f3e63409f70312f6791ca6772bbace4a0b364905fed8b8 asset_bytes=335678281 compiled=2026-06-11T18:59:02.590957+09:00
+ProductName:		macOS
+ProductVersion:		27.0
+BuildVersion:		26A428
+session start 2026-12-24 22:02:01
+cells: .build/sit-cells/2026-12-24-dashboard-v1-m4max-core-ai-1k-text-mac/14-core-ai.cells
+core-ai bundle core-ai/qwen3-0.6b-stock-ctx2048: ~/.cache/edge-llm-bench/CoreAIModels-v1.0.0/stock_qwen3_0_6b_ctx2048 main=qwen3_0_6b_mixed_4bit_8bit_static.aimodel main.hash=c8c14f1a2f2af2865dc87ba4aadc952123e92f6f3c9a742a9d7e3634a65f9874 asset_bytes=437106197 compiled=2026-12-23T20:35:07.448611+00:00
+core-ai stock bundle core-ai/qwen3-0.6b-stock-ctx2048: compression=qwen3_0_6b_mixed_4bit_8bit max_context=2048 bundle_bytes=448534319 auxiliary=none recipe=not-found (~/code/edge-llm-bench-wt-fair-m3-apple-one-engine/models/coreai/stock_qwen3_0_6b_ctx2048.recipe.json)
+ProductName:		macOS
+ProductVersion:		27.0
+BuildVersion:		26A428
+session start 2026-12-24 22:02:48
+cells: .build/sit-cells/2026-12-24-dashboard-v1-m4max-core-ai-1k-text-mac/14-core-ai.cells
+core-ai bundle core-ai/qwen3-0.6b-stock-ctx2048: ~/.cache/edge-llm-bench/CoreAIModels-v1.0.0/stock_qwen3_0_6b_ctx2048 main=qwen3_0_6b_mixed_4bit_8bit_static.aimodel main.hash=c8c14f1a2f2af2865dc87ba4aadc952123e92f6f3c9a742a9d7e3634a65f9874 asset_bytes=437106197 compiled=2026-12-23T20:35:07.448611+00:00
+core-ai stock bundle core-ai/qwen3-0.6b-stock-ctx2048: compression=qwen3_0_6b_mixed_4bit_8bit max_context=2048 bundle_bytes=448534319 auxiliary=none recipe=not-found (~/code/edge-llm-bench-wt-fair-m3-apple-one-engine/models/coreai/stock_qwen3_0_6b_ctx2048.recipe.json)
+ProductName:		macOS
+ProductVersion:		27.0
+BuildVersion:		26A428
+session start 2026-12-24 22:03:35
+cells: .build/sit-cells/2026-12-24-dashboard-v1-m4max-core-ai-1k-text-mac/13-core-ai.cells
+core-ai bundle core-ai/qwen3-0.6b-macos-4bit: ~/.cache/edge-llm-bench/CoreAIModels/qwen3_0_6b_4bit_dynamic main=qwen3_0_6b_4bit_dynamic.aimodel main.hash=9752caf7f72d1d38e2f3e63409f70312f6791ca6772bbace4a0b364905fed8b8 asset_bytes=335678281 compiled=2026-06-11T18:59:02.590957+09:00
+session start 2026-12-24 22:04:10
+cells: .build/sit-cells/2026-12-24-dashboard-v1-m4max-core-ai-1k-text-mac/12-core-ai.cells
+core-ai bundle core-ai/qwen3-0.6b-macos-4bit: ~/.cache/edge-llm-bench/CoreAIModels-v1.0.0/qwen3_0_6b_4bit_dynamic main=qwen3_0_6b_4bit_dynamic.aimodel main.hash=4125adce88f9adb6ba7b6a6d3c9b0293392799155f4f7467b4742592790cece4 asset_bytes=335871633 compiled=2026-12-23T19:14:31.635947+00:00
+ProductName:		macOS
+ProductVersion:		27.0
+BuildVersion:		26A428
+session start 2026-12-24 22:04:44
+cells: .build/sit-cells/2026-12-24-dashboard-v1-m4max-core-ai-1k-text-mac/11-mlx-lm.cells
+ProductName:		macOS
+ProductVersion:		27.0
+BuildVersion:		26A428
+session start 2026-12-24 22:05:19
+cells: .build/sit-cells/2026-12-24-dashboard-v1-m4max-core-ai-1k-text-mac/10-llama.cpp.cells
+ProductName:		macOS
+ProductVersion:		27.0
+BuildVersion:		26A428
+session start 2026-12-24 22:05:57
+cells: .build/sit-cells/2026-12-24-dashboard-v1-m4max-core-ai-1k-text-mac/09-llama.cpp.cells
+ProductName:		macOS
+ProductVersion:		27.0
+BuildVersion:		26A428
+session start 2026-12-24 22:06:33
+cells: .build/sit-cells/2026-12-24-dashboard-v1-m4max-core-ai-1k-text-mac/08-litert-lm.cells
+ProductName:		macOS
+ProductVersion:		27.0
+BuildVersion:		26A428
+session start 2026-12-24 22:07:08
+cells: .build/sit-cells/2026-12-24-dashboard-v1-m4max-core-ai-1k-text-mac/07-mlx-swift.cells
