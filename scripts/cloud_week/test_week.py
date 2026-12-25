@@ -3163,6 +3163,19 @@ class StandInTest(unittest.TestCase):
         return subprocess.Popen(command, cwd=self.here, env=self.env, text=True, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
                                 start_new_session=True)
 
+    def test_the_last_line_names_only_files_that_were_made(self):
+        import stand_in
+        page, text = self.here / "page/index.html", self.here / "page/digest.txt"
+        page.parent.mkdir()
+        page.touch()
+        line = stand_in.last_line(self.here, 1)
+        self.assertIn(f"page: {page}", line)
+        self.assertIn("not made: the short text", line)
+        self.assertNotIn("text:", line)
+        self.assertNotIn("digest.txt", line)
+        text.touch()
+        self.assertIn(f"text: {text}", stand_in.last_line(self.here, 0))
+
     def test_two_at_once_each_end_with_a_page_and_a_text_that_say_they_are_made_up(self):
         for process in [self.start() for _ in range(2)]:
             text = process.communicate(timeout=280)[0]

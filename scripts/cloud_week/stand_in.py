@@ -121,10 +121,15 @@ def main():
         print(f"cloud-week: {MADE_UP}: stopped, and nothing of it is left", flush=True)
         return 1
     mark(results)
-    if (results / "page/index.html").is_file():
-        end = ("nothing was measured, and the minutes and dollars are made up too (./bench cloud-week --first --dry-run says what a real "
-               f"run costs). page: {results}/page/index.html; text: {results}/page/digest.txt; delete {results} when you have seen it")
-    else:
-        end = f"the run made no page (exit code {code}, see above); what it left is in {results}"
-    print(f"cloud-week: {MADE_UP}: {end}", flush=True)
+    print(f"cloud-week: {MADE_UP}: {last_line(results, code)}", flush=True)
     return code
+
+
+def last_line(results, code):
+    """Point to the files this run made."""
+    page, text = results / "page/index.html", results / "page/digest.txt"
+    if not page.is_file():
+        return f"the run made no page (exit code {code}, see above); what it left is in {results}"
+    short = f"text: {text}" if text.is_file() else "not made: the short text"
+    return ("nothing was measured, and the minutes and dollars are made up too (./bench cloud-week --first --dry-run says what a real "
+            f"run costs). page: {page}; {short}; delete {results} when you have seen it")
