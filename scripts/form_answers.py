@@ -27,7 +27,7 @@ The fastest form itself, the columns and the joins are in fastest_forms.py; scri
 import collections
 import re
 
-from fastest_forms import MAKERS, PROOFS, Estimate, factors, fits, in_form, joined, numbers, older, on_device, one_model, place_of, read_times
+from fastest_forms import MAKERS, PROOFS, Estimate, factors, fits, in_form, joined, numbers, older, on_device, one_model, place_of, read_times, untried_mac
 
 MEASURED = PROOFS[:2]
 WIDTH = re.compile(r"(?:mixed_?int|mixed|int|wi|q|w)([48])|([48])-?bit")      # the bits of a file by its name
@@ -56,7 +56,7 @@ def compared(x, row):
 def measured_on(x, device):
     """Does the column `against` name this device?"""
     on = x.get("against", "").partition(": ")[0]
-    return on == "all" or device in on.split(", ")
+    return on_device(x, device) and (on == "all" or device in on.split(", "))
 
 
 def measured(x, row, metric=None):
@@ -130,6 +130,8 @@ def package_gain(row, lines, metric):
 def answer(row, lines, metric, newer=None):
     """What the table knows above one number. row: as fastest_forms.known() takes it, with model_file, model_id and quantization. metric: prefill_tps, decode_tps or
     ttft_ms. newer: {runtime: tag} of the newest releases that are out (./bench release-watch --json), for a release that the table does not know yet."""
+    if untried_mac(row["place"], row["shown"], lines):
+        return Answer(1, [], [])
     mine = [x for x in lines if place_of(x) == row["place"] and on_device(x, row["shown"])]
     first = next((x for x in mine if x["status"] == "fastest"), None)
     build, package, (gain, own) = own_build(row, mine), package_of(row, mine), package_size(row, mine, metric)

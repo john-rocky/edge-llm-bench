@@ -1446,6 +1446,7 @@ class HistoryPage(unittest.TestCase):
     def on_the_road(self, release_road, line, folder):
         """The word about the reply speed in the sheet of a release on trial, from the sessions of a line that measured both versions."""
         road = release_road.Road.__new__(release_road.Road)
+        road.show = lambda tip, path: json.dumps({"devices": {"s26": {"platform": "android", "display": "Galaxy S26"}}})
         both = news.measured_beside(line["every"], "v1.4.0", "v1.5.0", "decode_tps")
         runs = [(min(p["began"] for p in two), *({"prefill": None, "decode": news._side(p, "decode_tps")} for p in two)) for two in both]
         road.runs_beside = lambda rel, tip, platform: []

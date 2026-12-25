@@ -364,6 +364,47 @@ class TheTrialFolders(unittest.TestCase):
 
 
 class TheTableOfThisRepository(unittest.TestCase):
+    def test_mac_measurements_belong_to_one_chip(self):
+        old, new = "Mac Studio (M4 Max)", "Mac Studio (M9 Max)"
+        lines = fastest_forms.table()
+        for x in lines:
+            if x["platform"] == "mac" and x["proof"].startswith("measured"):
+                self.assertIsNotNone(x["devices"], x["id"])
+        base = record(platform="mac", device=new, model_file="Qwen3-0.6B-Q4_K_M.gguf", engine_version="b13368",
+                      task="native-benchmark-1024x256")
+        row, = forms.newest_rows([base], SCHEDULE)
+        for device in (new, "MacBook Air (M3)"):
+            here = dict(row, shown=device)
+            self.assertIsNone(fastest_forms.known(here, lines))
+            self.assertEqual(fastest_forms.state(here, lines), "not tried on this Mac")
+            for task in (here["task"], "short-chat"):
+                self.assertEqual(form_answers.answer(dict(here, task=task), lines, "decode_tps"), form_answers.Answer(1, [], []))
+        here = dict(row, shown=old)
+        self.assertEqual(fastest_forms.known(here, lines).gains["decode_tps"], 1.08)
+        self.assertEqual(form_answers.answer(here, lines, "decode_tps").factor, 1.08)
+        self.assertEqual(fastest_forms.state(here, lines), "faster")
+        self.assertEqual(fastest_forms.factors(fastest_forms.known(here, lines).line, row), {})
+        self.assertFalse(list(forms.mac_trials(lines, old)))
+        mlx = dict(row, place=("mac", "GPU", "mlx-swift"), runtime="mlx-swift", model="Gemma 4 E2B",
+                   model_id="mlx-community/gemma-4-e2b-it-qat-OptiQ-4bit", engine_version="3.33.0", task="long-context-1024-gen256")
+        self.assertIsNone(fastest_forms.known(mlx, lines))
+        self.assertEqual(form_answers.answer(mlx, lines, "decode_tps"), form_answers.Answer(1, [], []))
+        self.assertEqual(form_answers.answer(dict(mlx, shown=old), lines, "decode_tps").factor, 1.16)
+        with tempfile.TemporaryDirectory() as root:
+            os.mkdir(os.path.join(root, "matrices"))
+            found = forms.look([x for x in lines if forms.place_of(x) == row["place"]], root, [base], SCHEDULE, PINS, LOCK, {}, {})
+        work = [text for x, text in found["yellow"] if new in text]
+        self.assertEqual(len(work), 1)
+        for word in ("GPU, llama.cpp", "not tried on this Mac", "-ub 2048", "Q4_0", "Q4_K_M"):
+            self.assertIn(word, work[0])
+
+    def test_mac_limits_and_clocks(self):
+        new = "Mac Studio (M9 Max)"
+        self.assertEqual(board.widths.width("mac", "GPU", "ttft_ms", "short-chat", "Mac16,9"), 20)
+        self.assertIsNone(board.widths.line("mac", "GPU", "ttft_ms", "short-chat", new))
+        self.assertEqual(board._reserved_line("mac", ("llama.cpp", {"device": new}), "ttft_ms")["how"], "by its design")
+        self.assertEqual(board._reserved_line("mac", ("llama.cpp", {"device": "Mac16,9"}), "ttft_ms")["how"], "measured")
+
     def test_the_leads_that_the_trials_of_2026_12_23_are_about(self):
         _, found = forms.run(forms.ROOT)
         told = {(b["shown"], b["place"][1], b["model"]): k for a, b, metric, _, k, _ in forms.leads(found)

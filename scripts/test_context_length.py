@@ -23,6 +23,8 @@ NOBODY = "nobody has measured"
 def one(arm, value, sha=None, context="2048", metric="decode_tps", task=LONG, plat="mac", **extra):
     """A number of three passes. Every file here has the bits of FOUR, so that only the length can keep an order from being one of runtimes."""
     files = {**(PURE if arm.startswith("llama.cpp") else FOUR), **({"harness_stamp": "2026-07-30-protocol-r4"} if metric == "ttft_ms" else {})}    # the test app's clock
+    if plat == "mac":
+        extra.setdefault("device", "Mac16,9")
     got = cell(plat, arm, [value, value * 1.004, value * 1.008], task, cold=False, metric=metric, context_tokens=context, **{**files, **extra})
     return got[0], dict(got[1], model_sha256=sha) if sha else got[1]
 
@@ -171,8 +173,8 @@ class Tables(unittest.TestCase):
     def test_the_first_token_of_llama_cpp(self):
         """The test app clears the whole cache inside the time to the first token, llama.cpp's own server does not."""
         for plat, known in (("mac", False), ("ios", False), ("android", True), ("windows", True), ("linux", True)):
-            self.assertEqual(board._any_length(plat, ("llama.cpp-gpu", {}), "ttft_ms"), known, plat)
-            self.assertTrue(board._reserved_line(plat, ("llama.cpp-gpu", {}), "decode_tps"))
+            self.assertEqual(board._any_length(plat, ("llama.cpp-gpu", {"device": "Mac16,9"} if plat == "mac" else {}), "ttft_ms"), known, plat)
+            self.assertTrue(board._reserved_line(plat, ("llama.cpp-gpu", {"device": "Mac16,9"} if plat == "mac" else {}), "decode_tps"))
 
     def test_every_line_on_a_reserved_length_has_its_source(self):
         """What stands there lets a runtime be called faster: each line was read in the engine's source or measured, and says where."""
@@ -189,7 +191,7 @@ class Tables(unittest.TestCase):
             for key in ((x["engine"], p, x.get("place"), m) for p in x["platforms"] for m in x["metrics"]):
                 self.assertNotIn(key, seen)
                 seen.add(key)
-        how = lambda plat, arm: board._reserved_line(plat, (arm, {}), "decode_tps")["how"]  # noqa: E731
+        how = lambda plat, arm: board._reserved_line(plat, (arm, {"device": "Mac16,9"} if plat == "mac" else {}), "decode_tps")["how"]  # noqa: E731
         self.assertEqual([how(*x) for x in (("mac", "llama.cpp"), ("mac", "llama.cpp-cpu"), ("android", "llama.cpp"), ("android", "llama.cpp-gpu"), ("windows", "llama.cpp-gpu"))],
                          ["measured", "by its design", "measured", "by its design", "by its design"])
 

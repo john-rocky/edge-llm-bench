@@ -15,6 +15,7 @@
     1.014
    ],
    "longer": 3.56,
+   "device": "Mac Studio (M4 Max)",
    "how": "measured",
    "says": "{name} is at most 5 % slower with a longer length reserved",
    "source": "M4 Max, one set of runs a pair, a prompt of 2K, 2,304 / 4,096 / 8,192 tokens, 36 pairs, b8999 to b12973: the test app clears the whole cache inside the time to the first token",
@@ -38,6 +39,7 @@
     0.997
    ],
    "longer": 3.56,
+   "device": "Mac Studio (M4 Max)",
    "how": "measured",
    "says": "{name} is at most 22 % slower with a longer length reserved",
    "source": "M4 Max, one set of runs, a prompt of 2K, 2,304 / 4,096 / 8,192 tokens, 12 pairs, v0.16.0",
@@ -59,6 +61,7 @@
     0.961
    ],
    "longer": 3.56,
+   "device": "Mac Studio (M4 Max)",
    "how": "measured",
    "says": "{name} is at most 56 % slower with a longer length reserved",
    "source": "M4 Max, one set of runs, a prompt of 2K, 2,304 / 4,096 / 8,192 tokens, 12 pairs, v0.16.0",
@@ -80,6 +83,7 @@
     0.959
    ],
    "longer": 3.56,
+   "device": "Mac Studio (M4 Max)",
    "how": "measured",
    "says": "{name} is at most 51 % slower with a longer length reserved",
    "source": "M4 Max, one set of runs, a prompt of 2K, 2,304 / 4,096 / 8,192 tokens, 12 pairs, v0.16.0",
@@ -101,6 +105,7 @@
     1.01
    ],
    "longer": 3.56,
+   "device": "Mac Studio (M4 Max)",
    "how": "measured",
    "says": "{name} is at most 149 % slower with a longer length reserved",
    "source": "M4 Max, one set of runs, a prompt of 2K, 2,304 / 4,096 / 8,192 tokens, 12 pairs, v0.16.0",
@@ -122,6 +127,7 @@
     1.001
    ],
    "longer": 3.56,
+   "device": "Mac Studio (M4 Max)",
    "how": "measured",
    "says": "{name} is at most 101 % slower with a longer length reserved",
    "source": "M4 Max, one set of runs, a prompt of 2K, 2,304 / 4,096 / 8,192 tokens, 12 pairs, v0.16.0",
@@ -143,6 +149,7 @@
     1.001
    ],
    "longer": 3.56,
+   "device": "Mac Studio (M4 Max)",
    "how": "measured",
    "says": "{name} is at most 101 % slower with a longer length reserved",
    "source": "M4 Max, one set of runs, a prompt of 2K, 2,304 / 4,096 / 8,192 tokens, 12 pairs, v0.16.0",
@@ -449,6 +456,7 @@
     1,
     1
    ],
+   "device": "Mac Studio (M4 Max)",
    "how": "measured",
    "says": "{name} is as fast with {own} tokens reserved as with {asked}",
    "source": "M4 Max, five models, a prompt of 2K, 4,096 tokens beside 2,304: the reply 0.999 to 1.01 times as fast, the prompt 0.998 to 1.008 times. Measured with b8999; read in b13368 and b13642: the attention gets the same part of the cache (get_k and get_v are the same text, get_n_kv rounds up to 256 places in all three)",

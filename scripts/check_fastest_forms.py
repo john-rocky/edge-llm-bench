@@ -159,6 +159,14 @@ def command(x, first):
     return f"{put} && ./bench matrix trial.cells --platform {'iphone' if x['platform'] == 'ios' else x['platform']}"
 
 
+def mac_trials(lines, device):
+    """Repeat each comparison, including forms that lost on earlier Macs."""
+    for place in sorted({place_of(x) for x in lines if x["platform"] == "mac"}):
+        if fastest_forms.untried_mac(place, device, lines):
+            trials = dict.fromkeys(x["form"] for x in lines if place_of(x) == place)
+            yield f"{device}, {place[1]}, {place[2]}: {fastest_forms.UNTRIED_MAC}. Try in turns: " + " | ".join(trials)
+
+
 def look(lines, root, summary, schedule, pins, lock, windows, linux, upstream=None):
     """{"red": [...], "yellow": [...], "slow": [(line, [numbers that are not in the form])], "open": [(line, [numbers])],
     "file": [(line, [numbers of a slower file that has none of the faster one beside it])], "beside": [(line, [those that have one])]}."""
@@ -168,6 +176,7 @@ def look(lines, root, summary, schedule, pins, lock, windows, linux, upstream=No
     fastest = [x for x in lines if x["status"] == "fastest"]
     kept = [x for x in lines if x["status"] == "kept"]
     have = {place_of(x) for x in fastest}
+    macs = {d["display"] for d in schedule["devices"].values() if d.get("platform") == "mac" and d.get("display")}
     weekly = weekly_lists(schedule)
     missing = collections.Counter()
     for name, n, platform, runtime, arm, opts, text in listed(root):
@@ -177,6 +186,8 @@ def look(lines, root, summary, schedule, pins, lock, windows, linux, upstream=No
         build = opts.get("engine-build")
         if name in weekly and build and numbers(build) and not opts.get("exclude") and not opts.get("beside"):
             mine = [x for x in fastest if place_of(x) == place and x["since"] != "not yet"]
+            if platform == "mac":
+                mine = [x for x in mine if any(on_device(x, device) for device in macs)]
             named = dict(model_id=text.split()[2], model_file=opts.get("file", ""), engine_version=build, task=text.split()[3])
             if mine and all(older(build, x["release"]) for x in mine) and not any(place_of(k) == place and fits(k["shows"], named) for k in kept):
                 red.append(f"matrices/{name}:{n}: a weekly row runs {build}, and {mine[0]['id']} was found with {mine[0]['release']}: {text}")
@@ -188,10 +199,14 @@ def look(lines, root, summary, schedule, pins, lock, windows, linux, upstream=No
             red.append(f"{x['id']}: the records name {tag} by its commit, so the release of this line has to be {tag}={arm['revision'][:12]} (environment.lock.json)")
     rows = [r for r in newest_rows(summary, schedule) if r["place"] in have]
     lone = collections.Counter()
+    macs.update(r["shown"] for r in rows if r["platform"] == "mac")
+    for device in sorted(macs):
+        yellow.extend((None, text) for text in mac_trials(lines, device))
     for r in rows:
         mine = [x for x in fastest if place_of(x) == r["place"] and on_device(x, r["shown"])]
         if not mine:
-            lone[(r["shown"], *r["place"][1:])] += 1
+            if r["platform"] != "mac":
+                lone[(r["shown"], *r["place"][1:])] += 1
             continue
         r["line"], r["ok"] = mine[0], in_form(mine[0], r)
         reason = next((k for k in kept if place_of(k) == r["place"] and on_device(k, r["shown"]) and fits(k["shows"], r)), None)
@@ -324,6 +339,7 @@ def where_words(x):
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--root", default=ROOT)
+    ap.add_argument("--mac", metavar="DISPLAY", help="list the trials for a Mac even before its first record")
     ap.add_argument("--rows", action="store_true")
     ap.add_argument("--next", action="store_true")
     ap.add_argument("--leads", action="store_true")
@@ -335,6 +351,10 @@ def main(argv=None):
     except (Broken, OSError, KeyError, ValueError) as e:
         print(f"check_fastest_forms: {type(e).__name__}: {e}", file=sys.stderr)
         return 2
+    if args.mac:
+        for text in mac_trials(lines, args.mac):
+            if (None, text) not in found["yellow"]:
+                found["yellow"].append((None, text))
     behind = [(x, rows) for x, rows in found["slow"] if rows]
     print(f"Fastest forms: {len([x for x in lines if x['status'] == 'fastest'])} places, {len(found['rows'])} numbers, "
           f"{sum(len(rows) for _, rows in behind)} of them not in the fastest public form or on an older release than it was found with.")

@@ -137,7 +137,7 @@ def sampler_line(platform, device, arm, metric, task):
 
 def device_name(device):
     """The name of a device in this file."""
-    return next((words for begins, words in DEVICES if device.startswith(begins)), device)
+    return next((words for begins, words in DEVICES if device == begins or not begins.startswith("Mac") and device.startswith(begins)), device)
 
 
 def _place(platform, runtime):
@@ -151,7 +151,10 @@ def line(platform, runtime, metric, task="", device=""):
     place = _place(platform, runtime)
     table = device_lines(platform, device, lines)
     at = [(KIND.get(platform, platform), p, NUMBER[metric], task_kind(task)) for p in (place, place.split()[-1])]       # an integrated GPU has the line of the GPU
-    return next((table[k] for k in at if k in table), None)
+    found = next((table[k] for k in at if k in table), None)
+    if found and platform == "mac" and device and device_name(device) not in found["measured_on"].split(", "):
+        return None
+    return found
 
 
 def width(platform, runtime, metric, task="", device=""):

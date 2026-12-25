@@ -180,6 +180,17 @@ def on_device(x, device):
     return x["devices"] is None or device in x["devices"]
 
 
+UNTRIED_MAC = "not tried on this Mac"
+
+
+def untried_mac(place, device, lines):
+    """A Mac with a trial plan for this runtime but no fastest form of its own."""
+    if place[0] != "mac":
+        return False
+    choices = [x for x in lines if x["status"] == "fastest" and place_of(x) == place]
+    return bool(choices) and not any(on_device(x, device) for x in choices)
+
+
 def engine(arm):
     """The runtime of an arm as a list names it: litert-lm for litert-lm-gpu and litert-lm-cpu-xnnpack."""
     return next((rt for rt in sorted(validate_cells.RUNTIMES, key=len, reverse=True) if arm == rt or arm.startswith((rt + "-", rt + " "))), arm)
@@ -233,6 +244,8 @@ def in_form(x, r):
 
 def factors(x, r):
     """How many times faster the form is than this number: {metric: factor or None}, {} where the table does not say."""
+    if "shown" in r and not on_device(x, r["shown"]):
+        return {}
     named = {one_model(m) for models, _, _ in x["times"] for m in models or ()}
     out = {}
     for models, tasks, got in x["times"]:
@@ -257,6 +270,8 @@ Form = collections.namedtuple("Form", "line gains kept")      # gains: factors()
 def known(row, lines):
     """The faster public form that a number was not measured in, None where none is known for its model and task. Of several the one that is
     the fastest of its place, then the best proven, then the one with the larger gain."""
+    if untried_mac(row["place"], row["shown"], lines):
+        return None
     mine = [x for x in lines if place_of(x) == row["place"] and on_device(x, row["shown"])]
     found = [Form(x, gains, next((k for k in mine if k["status"] == "kept" and fits(k["shows"], row)), None)) for x in mine
              if x["proof"] in KNOWN and (x["status"] == "fastest" and not in_form(x, row) or x["status"] == "open" and not (x["shows"] and fits(x["shows"], row)))
@@ -267,6 +282,8 @@ def known(row, lines):
 def state(row, lines):
     """How a number stands to the table: "faster" (a faster form is known), "fastest" (it ran the fastest one known for its place), "open" (it ran another
     release, file or setting, and no gain is on record for it), "" (the table has no line for its place)."""
+    if untried_mac(row["place"], row["shown"], lines):
+        return UNTRIED_MAC
     first = next((x for x in lines if x["status"] == "fastest" and place_of(x) == row["place"] and on_device(x, row["shown"])), None)
     return "faster" if known(row, lines) else "" if first is None else "fastest" if in_form(first, row) else "open"
 
@@ -307,6 +324,7 @@ def count_words(states):
         return ""
     rest = [(states.get("faster", 0), f"ran another form, and a faster one is known ({MARK}; its note says what is known of it)"),
             (states.get("open", 0), "ran another release, file or setting, and what the fastest form would change there is not measured"),
+            (states.get(UNTRIED_MAC, 0), f"have no verdict on the fastest form ({UNTRIED_MAC})"),
             (states.get("", 0), "have no known fastest form to be held against")]
     return (f"Of the {total:,} numbers in these tables, {states.get('fastest', 0):,} ran the fastest public form of their runtime that is known for their device and "
             f"processor. Of the others, {'; '.join(f'{n:,} {words}' for n, words in rest if n)}." if any(n for n, _ in rest) else

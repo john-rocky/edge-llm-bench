@@ -1965,10 +1965,12 @@ def prepare_mac(args, data, device, model, known, files, not_extra, queue, label
     rounds = 1 if args.quick else compare_starts.STARTS
     cells, catalog = make_cells(model, files, campaign, rounds)
     absent = left_out(model, args.set, files) + not_extra
+    ident = bench_setup.output(["sysctl", "-n", "hw.model"]) if on_a_mac() else ""
+    shown = render_leaderboard._shown_devices().get(ident, render_leaderboard.device_name(ident))
     nobody = functools.partial(no_winner_lines, args, model, known, "mac", model_files.RUNTIMES, program=mac_benchmark(), starts=rounds)
     if args.fetch:
         versions = engine_versions(files)
-        screen.plan(model, args.set, files, absent, versions, no_winner=nobody(files), forms=slower_forms(files, versions, "mac"))
+        screen.plan(model, args.set, files, absent, versions, no_winner=nobody(files), forms=slower_forms(files, versions, "mac", shown))
         fetch_missing(files, args, screen, anchor_file(files))
     dropped = unsupported_mlx(files, args) + other_contexts(files)
     reasons = [(file["runtime"], "this version of it cannot run this type of model" if file["runtime"] == "mlx-swift" else
@@ -1981,7 +1983,7 @@ def prepare_mac(args, data, device, model, known, files, not_extra, queue, label
         absent = [*absent, *reasons]
     if not args.fetch:
         versions = engine_versions(files)
-        screen.plan(model, args.set, files, absent, versions, cells, no_winner=nobody(files), forms=slower_forms(files, versions, "mac"))
+        screen.plan(model, args.set, files, absent, versions, cells, no_winner=nobody(files), forms=slower_forms(files, versions, "mac", shown))
     print("\n".join(nobody(files)))
     for runtime, why in reasons if args.fetch else ():
         screen.say(f"{compare_screen.NAMES[runtime]} is left out of the measurement: {why}.")

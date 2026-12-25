@@ -1068,7 +1068,8 @@ def _reserved_lines():
 def _reserved_line(plat, one, metric):
     """The first line of RESERVED_CONTEXT_JSON for an engine on a platform, in a place and for a metric, None = nobody has measured or read it."""
     return next((x for x in _reserved_lines() if x["engine"] == _engine(one[0]) and plat in x["platforms"] and metric in x["metrics"]
-                 and x.get("place") in (None, place(plat, one[0]))), None)
+                 and x.get("place") in (None, place(plat, one[0]))
+                 and ("device" not in x or x["device"] == device_name(one[1].get("device", "")))), None)
 
 
 def _length_effect(plat, task, one, other, metric):
