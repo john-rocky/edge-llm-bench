@@ -284,8 +284,9 @@ One command takes a model from its name to its rows in every weekly list:
 
     ./bench track LFM3-1.7B
 
-The name can also be `ORG/NAME`, a link, or a converted repo, which stands for the model its card names. The
-first lines say whether it is measured: how many runs are stored, the newest day and the devices, and which rows the lists
+The name can also be `ORG/NAME`, a link, or a converted repo, which stands for the model its card names.
+If a LiteRT-LM file names the repository you typed as its base, `track` keeps that model even when its own card calls it a quantization of another one.
+The first lines say whether it is measured: how many runs are stored, the newest day and the devices, and which rows the lists
 that run have, or why there is none. For a file (`./bench track ORG/REPO/FILE --dry-run`, or a link to it) they speak of this
 very file first, then of its model. With `--dry-run` nothing is written. A name that fits several models is not guessed: the
 command lists them. Or write the name on a line of `models/wanted.txt` and run

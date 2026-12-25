@@ -121,6 +121,13 @@ def find(name: str, d: dict) -> str:
         info = hub_model(text)
         made_from = bases_of(info)
         converted = any(t.startswith("base_model:quantized:") for t in info.get("tags", []))
+        # An instruction-tuned model can carry its parent's quantized tag and still have conversions of its own.
+        if converted:
+            for repo, tags in model_list.litert_cards([info["id"]]).items():
+                if (bases_of({"tags": tags}) == [info["id"]] and model_files.litert_files(model_files.listing(repo))
+                        and (model_files.own_name("litert-lm", repo, info["id"]) or
+                             not any(re.match(r"base_model:(finetune|adapter|merge):", t) for t in tags))):
+                    return info["id"]
         if made_from and (converted or text.split("/")[0].lower() in CONVERTERS):   # a converted file's repo: the model it was made from
             if len(made_from) > 1:
                 raise Stop(f"{text} is made from {', '.join(made_from)}: name one of them")

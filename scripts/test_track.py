@@ -32,6 +32,7 @@ def card(repo: str, *bases: str) -> dict:
     return {"id": repo, "tags": [f"base_model:{b}" for b in bases] + [f"base_model:quantized:{b}" for b in bases]}
 
 
+@contextlib.contextmanager
 def hub(models: list[dict]):
     """A stand-in for model_bits.hub_json over these repos."""
     def answer(path: str):
@@ -44,7 +45,12 @@ def hub(models: list[dict]):
         if found is None:
             raise urllib.error.HTTPError(path, 401, "Unauthorized", None, None)
         return found
-    return mock.patch.object(track.model_bits, "hub_json", side_effect=answer)
+    def pages(path):
+        return [m for m in models if f"author={m['id'].split('/')[0]}&" in path and
+                any(f"filter={tag}&" in path for tag in m["tags"])]
+
+    with mock.patch.object(track.model_bits, "hub_pages", pages), mock.patch.object(track.model_bits, "hub_json", side_effect=answer) as asked:
+        yield asked
 
 
 FIRST = ("qwen3.5-0.8b", "lfm3-1.7b", "gemma-4-e2b-it", "qwen3-0.6b", "qwen3-1.7b", "minicpm5-2b")
@@ -94,6 +100,17 @@ class Names(Case):
             self.assertEqual(track.find("New-1B", self.d), "maker/New-1B")
         with hub([card("litert-community/Two", "maker/A", "maker/B")]), self.assertRaisesRegex(track.Stop, "name one of them"):
             track.find("litert-community/Two", self.d)
+
+    def test_a_model_with_its_own_conversion_keeps_its_name(self):
+        base = "HuggingFaceTB/SmolLM2-360M"
+        typed, repo = base + "-Instruct", "litert-community/SmolLM2-360M-Instruct"
+        with hub([card(typed, base), card(repo, typed)]), mock.patch.object(model_files, "listing", return_value={"model.litertlm": {}}) as files:
+            self.assertEqual(track.find(typed, self.d), typed)
+            files.assert_called_once_with(repo)
+            files.return_value = {"README.md": {}}
+            self.assertEqual(track.find(typed, self.d), base)
+        with hub([card(typed, base), card(repo, base)]):
+            self.assertEqual(track.find(typed, self.d), base)
 
     def test_a_publisher_the_list_follows_goes_first_and_nothing_is_guessed(self):
         with hub([card("LiquidAI/New-1B"), card("somebody/New-1B"), card("somebody/New-1B-tuned")]):
