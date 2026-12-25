@@ -420,6 +420,11 @@ def against_itself(measurements, where):
     return dict(judged(measurements, limit, each=min(night_limit(*where), limit)), limit=limit)
 
 
+def whole_task(measurements, *where):
+    """verdict() for the time of a whole task, its prompt and its reply. where: (device, processor, runtime, task). The larger one of the limits of its two speeds counts."""
+    return judged(measurements, max(place_limit(*where, metric) for metric in ("prefill", "decode")))
+
+
 def judged(measurements, limit, few_limit=None, *, each=MORE_NIGHTS, first=False):
     """verdict() with its limits as numbers. measurements: [(start of the first run, old side, new side)] of one configuration and one speed; limit: place_limit's;
     few_limit: thin_limit's, for the measurements with fewer than MIN_RUNS runs on a side, which count only where no other is there;

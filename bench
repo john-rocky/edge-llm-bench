@@ -41,6 +41,7 @@
                   # person at the end (docs/engine-bisect-v1.md)
   ./bench release-watch [--json FILE]       # FILE: the newest versions, for version-trigger --upstream
   ./bench pin-watch [--index PATH_OR_URL] [--json]
+  ./bench form-trial plan|run|judge|list    # try another form on a phone (on a Mac use ./bench forms)
   ./bench version-trigger scan|run|checks|approve|apply ...
   ./bench night-report [--print-only]       # what the night did, what is left this week, who moves next (docs/morning-check-v1.md)
   ./bench release-road tick|status|drop|retry ...
@@ -538,6 +539,9 @@ def main():
     if forwarded[:1] == ["where"]:
         return subprocess.call([PY, os.path.join(ROOT, "scripts", "where_row.py"), *forwarded[1:]])
 
+    sub.add_parser("form-trial", help="try a public form on a phone in turns with the current one")
+    if forwarded[:1] == ["form-trial"]:
+        os.execv(PY, [PY, os.path.join(ROOT, "scripts", "form_trial.py"), *forwarded[1:]])
     sub.add_parser("forms", help="find the fastest public files and settings on this Mac")
     if forwarded[:1] == ["forms"]:
         os.execv(PY, [PY, os.path.join(ROOT, "scripts", "forms.py"), *forwarded[1:]])

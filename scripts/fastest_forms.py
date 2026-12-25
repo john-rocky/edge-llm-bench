@@ -47,6 +47,24 @@ class Estimate(float):
 
 # ---------------------------------------------------------------- the table
 
+LEAST = 5.0  # percent of the whole task
+
+
+def saved_seconds_pct(present, candidate):
+    """Percentage of the whole task saved by the candidate, relative to the present form."""
+    return (present - candidate) * 100 / present
+
+
+def faster(saved):
+    return saved > LEAST
+
+
+def gains(model, task, factors):
+    """One model and task in the times column. Only the whole task decides the form."""
+    words = " ".join(f"{metric} {v:.2f}" for metric, v in factors.items() if round(v, 2) > 1)
+    return f"{model} @ {task}: {words}" if words else ""
+
+
 def read_times(text, where=""):
     """The column `times` -> [(models or None for "any", tasks or None, {metric: factor or None for "any"})]; "<1.95" is an AtMost,
     "~5.5" an Estimate."""

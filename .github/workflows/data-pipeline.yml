@@ -786,6 +786,9 @@ jobs:
       - name: the third-party notices of the Android archives
         if: ${{ !cancelled() }}
         run: python scripts/test_third_party_licenses.py
+      - name: "a trial of a new form beside the present one: its rows, its cost, how it is started, what its answer writes (made-up speeds)"
+        if: ${{ !cancelled() }}
+        run: python scripts/test_form_trial.py
       - name: which runtimes have a newer release, and where it is looked for (made-up answers; no network)
         if: ${{ !cancelled() }}
         run: python scripts/test_release_watch.py

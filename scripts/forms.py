@@ -219,7 +219,7 @@ def compare(base, x, candidate, default, source, scores, skipped):
     first, second = seconds[0], seconds[1]
     files = [board._file_name(r) for r in (a, b)]
     lead = answer_lead(scores, candidate, default) if files[0] != files[1] else 0
-    verdict = ("faster" if first < .95 * second else "slower" if second < .95 * first else
+    verdict = ("faster" if forms.faster(forms.saved_seconds_pct(second, first)) else "slower" if forms.faster(forms.saved_seconds_pct(first, second)) else
                "more right" if lead > 0 else "fewer right" if lead < 0 else "same")
 
     def speed(r):
@@ -335,11 +335,6 @@ def read(folders):
     return list(trials.values()), skipped
 
 
-def gains(t):
-    words = " ".join(f"{k} {v:.2f}" for k, v in t.gains.items() if round(v, 2) > 1)
-    return f"{t.model} @ {t.task}: {words}" if words else ""
-
-
 def lines(trials):
     table = templates()
     groups = collections.defaultdict(list)
@@ -370,7 +365,7 @@ def lines(trials):
                 status = "open"
                 if x["shows"] == "-":
                     x.update(shows="engine_version~" + x["release"])
-        times = "; ".join(filter(None, map(gains, faster))) or "-"
+        times = "; ".join(filter(None, (forms.gains(t.model, t.task, t.gains) for t in faster))) or "-"
         versions = ", ".join(sorted({t.version for t in faster}))
         facts = [f"{t.model} ({t.bits} bits, {t.task}) took {t.first:.3f} against {t.second:.3f} s ({t.verdict})" for t in mine]
         if status == "file" and not wins:
@@ -511,7 +506,7 @@ def show(trials, short=False):
         device, place, runtime, model, bits, task = key
         who = device, place, runtime, "" if short else model
         task = {"long-context-1024-gen256": "text", NATIVE: "native"}.get(task, task)
-        tied = " (within 5%)" if t.verdict == "same" else ""
+        tied = f" (within {forms.LEAST:g}%)" if t.verdict == "same" else ""
         if short and t.verdict == "same":
             name, tied = "listed form", ""
         grouped[who].append(f"{model + ' ' if short else ''}{bits} bits {task} – {name}{tied}")

@@ -321,6 +321,7 @@ class MetalArm(unittest.TestCase):
                    "renew_lines.py": "copies a folder's rows for the counting scripts, which take theirs through it",
                    "school_maths.py": "asks which model files have ever run",
                    "fastest_forms.py": "its own table; the rows come from its callers", "night_report.py": "asks only whether the file is there",
+                   "form_trial.py": "reads the sizes of the model files",
                    "session_check.py": "holds a session against all that ran before", "upstream_index.py": "the first day a build ran at all"}
         scripts = Path(__file__).resolve().parent
         found = []

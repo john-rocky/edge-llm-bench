@@ -169,6 +169,7 @@ macos-selftest	10	bash scripts/test_mlx_native_prefill.sh "$RUNNER_TEMP/mlx-swif
 macos-selftest	2	bash ios/ddp/test_launch.sh	the iPhone app's lab harness with stand-ins (it needs a Swift compiler and says so where there is none)
 release-day-selftest	2	python scripts/test_release_litert_lm_android.py	the Android build of a LiteRT-LM release
 release-day-selftest	2	python scripts/test_third_party_licenses.py	the third-party notices of the Android archives
+release-day-selftest	16	python scripts/test_form_trial.py	a trial of a new form beside the present one: its rows, its cost, how it is started, what its answer writes (made-up speeds)
 release-day-selftest	1	python scripts/test_release_watch.py	which runtimes have a newer release, and where it is looked for (made-up answers; no network)
 release-day-selftest	1	python scripts/test_check_again.py	which lines of the table of fastest forms have to be checked again (made-up releases and pages; no network)
 release-day-selftest	1	python scripts/test_engine_defaults.py	which settings read differently in the makers' releases (made-up files, no network)
