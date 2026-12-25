@@ -387,8 +387,8 @@ class End:
             found[text] = () if general else min(self.place, found.get(text, self.place))
 
     def reason(self, text, where):
-        """The whole reason of a mark or of a grey number, with the places it belongs to. The range of an estimate stands under its number."""
-        text = re.sub(r" is an estimate, between [\d.,]+ and [\d.,]+ (tok/s|ms)$", " is an estimate, and the range stands under the number", text.rstrip("."))
+        """The whole reason of a mark or of a grey number, with the places it belongs to. The range of an estimate stands under its number in the table of its test."""
+        text = re.sub(r" is an estimate, between [\d.,]+ and [\d.,]+ (tok/s|ms)$", " is an estimate, and the range stands under the number in the table of its test", text.rstrip("."))
         places = self.reasons.setdefault(sentence(text.rstrip(".")), {})
         places[where] = min(self.place, places.get(where, self.place))
 
@@ -671,8 +671,12 @@ class Colours:
         return under_table(lines)
 
 
+OPEN_NOTES = 3      # so many notes stand open under a table; a longer list is folded, so that the next table is in sight
+
+
 def under_table(lines):
-    return f'<ul class="under">{"".join(f"<li>{line}</li>" for line in lines)}</ul>' if lines else ""
+    notes = f'<ul class="under">{"".join(f"<li>{line}</li>" for line in lines)}</ul>' if lines else ""
+    return notes if len(lines) <= OPEN_NOTES else f'<details class="marks"><summary>What the marks say: {len(lines)} notes</summary>{notes}</details>'
 
 
 def measurement_notes(points):
@@ -1313,22 +1317,23 @@ def older_value(line, metric):
     return speed(point, metric, *S.printed(point, metric)) + version_day(point)
 
 
-def version_day(point):
-    return f"<small>{esc(version_name(point['engine']))}, {esc(day(point['captured'], short=True))}</small>"
+def version_day(point, named=True):
+    """The version and the day of a number, or the day alone where the head of its column names the version (named)."""
+    return f"<small>{esc(version_name(point['engine'])) + ', ' if named else ''}{esc(day(point['captured'], short=True))}</small>"
 
 
 def small_cell(row, rt, metric, versions, colours, dated):
-    """-> (css class, inner HTML) of a speed in a first table: the number and its marks. dated: with its version and day, because the column holds several."""
+    """-> (css class, inner HTML) of a speed in a first table: the number and its marks. The range of an estimate stands in the row's own table (cell).
+    dated: with its version and day, because the column holds several."""
     line = row["cells"].get(rt)
-    value, span = S.printed(line["current"], metric) if line else (None, None)
+    value, _ = S.printed(line["current"], metric) if line else (None, None)
     if not value:
         why = sentence(S.why_empty(line["current"], metric)) if line else why_missing(END.data, row, rt)
         return "soft", (older_value(line, metric) or "—") + END.notes.mark(why)
     point = line["current"]
     rank, mark = colours.number(row, rt, metric, own_notes(point, metric, "" if dated else versions[rt]))
-    when = version_day(point) if dated or not versions[rt] or S.older(line) else ""
-    large, _, small = speed(point, metric, value, span).partition("<small>")
-    return rank, large + mark + colours.rank_word(row, rt, metric, rank) + (f"<small>{small}" if small else "") + when
+    when = version_day(point, dated or point["engine"] != versions[rt]) if dated or not versions[rt] or S.older(line) else ""
+    return rank, table_number(point, metric, value) + mark + colours.rank_word(row, rt, metric, rank) + when
 
 
 def table_number(point, metric, value):

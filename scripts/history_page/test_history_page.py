@@ -5740,6 +5740,20 @@ class HistoryPage(unittest.TestCase):
         self.assertIn(">54.0", table)
         self.assertNotIn(">21.0", table)
 
+    def test_a_long_list_of_notes_is_folded(self):
+        self.assertEqual(page_module.under_table([]), "")
+        self.assertNotIn("<details", page_module.under_table(["one", "two", "three"]))
+        self.assertIn('<summary>What the marks say: 4 notes</summary><ul class="under"><li>one</li>', page_module.under_table(["one", "two", "three", "four"]))
+
+    def test_the_range_of_an_estimate_stands_in_the_table_of_its_test_alone(self):
+        first_answer = {"cold": True, "task": LONG}
+        self.results.session("2026-12-01", [("litert-lm-cpu", "v1.3.0", 20, 300, first_answer), ("llama.cpp", "b13000", 18, 250, first_answer)], run="0001")
+        page = self.page()
+        first = page.split("<section>")[1].split("</section>")[0]
+        self.assertIn(">20.0", first)
+        self.assertNotIn("<small>estimate", first)
+        self.assertRegex(page.split("</section>", 1)[1], r"<small>estimate, [\d.,]+ or more</small>")
+
     def test_older_number_names_its_day_and_cannot_win(self):
         import news
         import records
@@ -5751,7 +5765,10 @@ class HistoryPage(unittest.TestCase):
             page = self.page()
             data = news.compute(records.read(self.results.path), None, "")
         row = S.now(next(iter(data["tables"].values()))[0])
-        self.assertIn("b13368, 15 Dec", page.split("<section>")[1].split("</section>")[0])
+        first = page.split("<section>")[1].split("</section>")[0]
+        self.assertIn("<small>b13368</small></th>", first)       # the head names the version, the number its day
+        self.assertIn("<small>15 Dec</small>", first)
+        self.assertNotIn("b13368, 15 Dec", first)
         self.assertEqual(row["against"], "LiteRT-LM")
         for metric in S.SPEEDS:
             self.assertEqual(S.ranking(row, metric), {})

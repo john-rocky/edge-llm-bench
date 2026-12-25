@@ -186,6 +186,8 @@ td.worst { --tint: var(--worst); }
 td .note { position: absolute; }
 .under { list-style: none; margin: 6px 0 24px; padding: 0 4px; font-size: 12.5px; color: var(--soft); }
 .under li { margin: 0; max-width: none; }
+details.marks { margin: 6px 0 24px; padding: 0 4px; font-size: 12.5px; color: var(--soft); }
+details.marks .under { margin: 4px 0 0; padding: 0; }
 p, li, .lead tbody th { overflow-wrap: break-word; }     /* a long file name breaks and the page keeps its width */
 @media (min-width: 1301px) { .lead:has(thead tr:last-child th:nth-child(11)) .rt { font-size: 13px; padding: 4px 1px; } }     /* eleven columns of numbers and more */
 .one { border-top: 2px solid var(--grid); padding: 8px 0 4px; }
@@ -248,7 +250,7 @@ h3.t small { display: inline; font-size: 14px; font-weight: 400; margin-left: 6p
   .lead:has(thead tr:last-child th:nth-child(11)) tbody td { padding-left: 2px; }
 }
 @media (min-width: 1000px) {
-  .under { margin-top: -14px; }
+  .under, details.marks { margin-top: -14px; }
   h3.t { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }   /* the table's own head says it */
 }
 .fell { margin: 4px 0 10px; }
