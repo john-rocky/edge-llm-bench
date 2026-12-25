@@ -11198,7 +11198,8 @@ def import_cloud_weeks(settings):
                 code = None
             finally:
                 if child.returncode is None:
-                    with contextlib.suppress(ProcessLookupError):
+                    # macOS answers EPERM for a group whose processes have all ended and wait to be collected
+                    with contextlib.suppress(ProcessLookupError, PermissionError):
                         os.killpg(child.pid, signal.SIGKILL)
                     child.wait()
         output.seek(0)

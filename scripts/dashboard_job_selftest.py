@@ -13398,6 +13398,15 @@ sys.exit(settings["code"])
             code = dj.take_weeks()
     words = "cloud-week import: checking archives"
     ok(code == 6 and row(6, "TIMEOUT", words), f"a cut import keeps the words it printed (TIMEOUT\t{words})")
+    signal_group = os.killpg
+
+    def already_ended(group, number):
+        signal_group(group, number)
+        raise PermissionError(1, "Operation not permitted")
+    with mock.patch.multiple(dj, ROOT=str(repo), LOCAL_PATHS=str(paths), LOG_DIR=str(logs), CLOUD_WEEK_TIMEOUT_S=3):
+        with mock.patch.dict(os.environ, {"HOME": str(repo), "BENCH_MAC_TIMING_LOCK": ""}), mock.patch.object(os, "killpg", already_ended):
+            code = dj.take_weeks()
+    ok(code == 6 and row(6, "TIMEOUT", words), "so does one whose processes had all ended when it was cut (macOS answers EPERM)")
 
     imports.unlink()
     timing.write_text("a timing run is on\n")

@@ -211,7 +211,7 @@ def runner(root, rows_file, campaign, device, app_id, deadline, end):
     finally:
         for sign, grace in ((signal.SIGTERM, 15), (signal.SIGKILL, 5)):
             if ran.poll() is None:
-                with contextlib.suppress(ProcessLookupError):
+                with contextlib.suppress(ProcessLookupError, PermissionError):       # macOS: EPERM for a group that has ended
                     os.killpg(ran.pid, sign)
                 with contextlib.suppress(subprocess.TimeoutExpired):
                     ran.wait(timeout=grace)
