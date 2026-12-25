@@ -110,6 +110,9 @@ jobs:
       - name: which model file a row measures and where this host has it (made-up Hub caches; no device, no network)
         if: ${{ !cancelled() }}
         run: python scripts/test_measured_files.py
+      - name: prompt counts by model, task and prompt version across runtimes
+        if: ${{ !cancelled() }}
+        run: python scripts/test_same_question.py
       - name: "the public files of the new-Mac lists: each row has a pin, a changed file is refused, 25 GB stay free (made-up files; no network)"
         if: ${{ !cancelled() }}
         run: python scripts/test_stage_mac.py

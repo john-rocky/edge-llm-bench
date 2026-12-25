@@ -121,6 +121,11 @@ itself. One table holds it, `THINKING` in `android/bench/run_cell.py`, and the r
 | Ornith 1.5 9B | thinks | on | the `.litertlm` file's template is closed to thinking |
 | Qwen3.8 27B | thinks, after a system turn "Reasoning effort is set to xhigh. ..." | nothing | every other runtime then sends the same text; the `.litertlm` files leave the system turn out |
 
+To check across runtimes, run `python3 scripts/same_question.py results/raw/<campaign>`.
+It reports different or missing prompt counts for the models, tasks and prompt versions in
+`models/question-tokens.tsv`. A different chat template can change the count. Check the
+text and the thinking setting before drawing a conclusion. This check changes no result.
+
 Not yet: our Mac and iPhone app and our runs on Linux do not read this table. The app sets thinking by the family of a model
 (`RunConditions.familyThinking`, or `ModelInfo.chatTemplateThinking` where an entry names it): every Qwen3.5 and Ornith 1.5 is
 told off there, and MiniCPM5 is told nothing. On Linux the setting comes from `models/tracked-models.json`, where most models

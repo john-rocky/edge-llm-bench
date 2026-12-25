@@ -1,0 +1,48 @@
+model	task	prompt_version	tokens
+qwen3-0.6b	short-chat		19
+qwen3-0.6b	long-context-1024-gen256	noref-2026-10-19	1355
+qwen3-0.6b	long-context-2048-gen256		1986
+qwen3-1.7b	short-chat		19
+qwen3-1.7b	long-context-1024-gen256	noref-2026-10-19	1355
+qwen3-1.7b	long-context-2048-gen256		1986
+qwen3-4b	short-chat		19
+qwen3-4b	long-context-1024-gen256	noref-2026-10-19	1355
+qwen3-4b	long-context-2048-gen256		1986
+qwen3.5-4b-3d-coder	short-chat		23
+qwen3.5-4b-3d-coder	long-context-1024-gen256	noref-2026-10-19	1359
+qwen3.5-0.8b	short-chat		23
+qwen3.5-0.8b	long-context-1024-gen256	noref-2026-10-19	1359
+qwen3.5-0.8b	long-context-2048-gen256		1990
+qwen3.5-4b	short-chat		21
+qwen3.5-4b	long-context-1024-gen256	noref-2026-10-19	1357
+qwen3.5-4b	long-context-2048-gen256		1988
+qwen3.5-9b	short-chat		21
+qwen3.5-9b	long-context-1024-gen256	noref-2026-10-19	1357
+qwen3.5-9b	long-context-2048-gen256		1988
+qwen3.8-27b	short-chat		63
+qwen3.8-27b	long-context-1024-gen256	noref-2026-10-19	1399
+qwen3.8-27b	long-context-2048-gen256		2030
+lfm3-1.7b	short-chat		21
+lfm3-1.7b	long-context-1024-gen256	noref-2026-10-19	1602
+lfm3-1.7b	long-context-2048-gen256		2349
+minicpm5-1b	short-chat		22
+minicpm5-1b	long-context-1024-gen256	noref-2026-10-19	1621
+minicpm5-1b	long-context-2048-gen256		2378
+minicpm5-2b	short-chat		22
+minicpm5-2b	long-context-1024-gen256	noref-2026-10-19	1621
+minicpm5-2b	long-context-2048-gen256		2378
+ornith-1.5-9b	short-chat		21
+ornith-1.5-9b	long-context-1024-gen256	noref-2026-10-19	1357
+ornith-1.5-9b	long-context-2048-gen256		1988
+gemma-4-e2b	short-chat		20
+gemma-4-e2b	long-context-1024-gen256	noref-2026-10-19	1123
+gemma-4-e2b	long-context-2048-gen256		1637
+gemma-4-e4b	short-chat		20
+gemma-4-e4b	long-context-1024-gen256	noref-2026-10-19	1123
+gemma-4-e4b	long-context-2048-gen256		1637
+gemma-4-12b	short-chat		24
+gemma-4-12b	long-context-1024-gen256	noref-2026-10-19	1127
+gemma-4-12b	long-context-2048-gen256		1641
+gemma-4-26b	short-chat		24
+gemma-4-26b	long-context-1024-gen256	noref-2026-10-19	1127
+gemma-4-26b	long-context-2048-gen256		1641
