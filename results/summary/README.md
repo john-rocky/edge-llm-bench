@@ -207,8 +207,9 @@ between them, not the runtime (`scripts/same_way.py`, which every comparison her
 had done in its process before the pass (`first pass`, `after a start-up run`, `after a full pass`,
 `new engine in a used process`); empty on every record that does not say.
 
-`ttft_clock` (before `source_record`, 2026-12-23): what `ttft_ms` spans on a text task of the Mac and the
-iPhone. `call to first text`: the program's clock from its call to the first text of the reply. `prompt pass
+`ttft_clock` (before `source_record`, 2026-12-23): what `ttft_ms` spans on Windows, the Mac and the iPhone.
+The Windows package times the call to the first token when available, otherwise to first text.
+`call to first text`: the program's clock from its call to the first text of the reply. `prompt pass
 and first pick`: ONNX Runtime's Mac records before that day, without the chat template, the tokenizer and the
 generator's creation. Empty: not said. One median holds one clock (`render_leaderboard.arm_row`).
 
@@ -253,13 +254,13 @@ question of the runtime. Two numbers that differ in one of the two are not compa
 rows only: the time from the end of the prompt's clock to the first output token. `first_step_ms`: this run's,
 measured. `first_step_warm_ms`: after a warm-up, from the second pass of the same process. Both from the stored
 logs of Android and Windows runs, v0.21.0 and later. `first_step_max_ms`: at most, on the Mac and iPhone, up to
-the first streamed text. No record is changed. `methodology/measurement.md` "TTFT".
+the first streamed text. The Windows package gives a bound for each pass. `methodology/measurement.md` "TTFT".
 A llama.cpp row of `./bench compare` on Linux or Windows has in `first_step_max_ms` how much longer its request took than the
 engine's own times for the prompt and the reply.
 `ttft_left_out`: why `ttft_ms` and `first_step_max_ms` are empty although the record holds a number: it is 0, or the first
 text came far later than the first token (LiteRT-LM text tasks on the Mac and iPhone).
 `ttft_how`: `timed` = a clock stopped at the first token (or at the first text), `estimate` = nobody timed it.
-LiteRT-LM's records hold a sum of the engine there, the prompt's time and one mean decode step. Where the first step
+Without a timed call, LiteRT-LM reports the prompt time plus one mean decode step. Where the first step
 of the run is on record, `ttft_ms` is the prompt's time and that step; else it stays the engine's sum, an estimate, and
 `ttft_least_ms` and `ttft_most_ms` say how far it can be off (no `ttft_most_ms`: not known). `ttft_engine_ms`: the
 engine's sum on both kinds of row. Compare two versions of LiteRT-LM by that column: older ones have no first step on record.
