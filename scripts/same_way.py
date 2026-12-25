@@ -256,7 +256,8 @@ def fill_in(points):
 def system_of(rows):
     """The systems that the device ran in these summary rows, each as (name, version, which one of that version, Android's build): the third is
     the security patch of an Android version, the build of an iOS or macOS, the last number of a Windows; "" for what a record does not say.
-    An iPhone's record says "27.2", the name of all of its betas too; its session's file names the build (os_build). An update of an Android can
+    An iPhone's record says "27.2", the name of all of its betas too; its session's file names the build (os_build). A device lab has its iPhones
+    under the released version, which is in the phone's name there, so the version of such a record is enough. An update of an Android can
     keep the patch, and its build is on record since 24 December 2026 only: it tells two systems apart where both sides name it."""
     out = {}
     for r in rows:
@@ -266,9 +267,10 @@ def system_of(rows):
         else:
             found = re.search(r"(\d[\d.]*)(?: \((?:Build )?(\w+)\))?$", version)
         version, which = (found[1], found[2] or "") if found else ("", "")
-        which = r.get("security_patch") or "" if name == "Android" else which or r.get("os_build") or ""
+        lab = " (DDP " in (r.get("device") or "")
+        which = r.get("security_patch") or "" if name == "Android" else which or r.get("os_build") or ("released" if lab and version and name == "iOS" else "")
         build = r.get("os_build") or "" if name == "Android" else ""
-        out.setdefault((name + " in a lab" * (" (DDP " in (r.get("device") or "")), version, which), set()).add(build)
+        out.setdefault((name + " in a lab" * lab, version, which), set()).add(build)
     return tuple(sorted((*system, build) for system, builds in out.items() for build in (builds - {""} or {""})))
 
 
