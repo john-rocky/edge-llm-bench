@@ -1,0 +1,10 @@
+2026-12-26T04:17:59.584015 mlx-lm 0.32.5 mlx-community/Qwen3-0.6B-4bit long-context-2048-gen256 prompt_tokens=1986 budget=256 load_s=0.416 eos=[151645]
+Trial 0: prompt_tps=8816.638550410778, generation_tps=431.1004752346488, peak_memory_MB=1433.624476, first_text_s=0.23173566721379757, total_time=0.828, generation_tokens=256, first_stop=None, status=ok
+Trial 1: prompt_tps=10532.414600954067, generation_tps=431.5136131026816, peak_memory_MB=1433.935772, first_text_s=0.19086966710165143, total_time=0.786, generation_tokens=256, first_stop=None, status=ok
+Trial 2: prompt_tps=10463.057921375439, generation_tps=431.8277279158855, peak_memory_MB=1433.935772, first_text_s=0.1921110418625176, total_time=0.787, generation_tokens=256, first_stop=None, status=ok
+Trial 3: prompt_tps=10371.393536437761, generation_tps=418.84074373535725, peak_memory_MB=1433.935772, first_text_s=0.19391154078766704, total_time=0.807, generation_tokens=256, first_stop=None, status=ok
+2026-12-26T04:27:32.153521 mlx-lm 0.32.5 mlx-community/Qwen3-0.6B-4bit long-context-2048-gen256 prompt_tokens=1986 budget=256 load_s=0.376 eos=[151645]
+Trial 0: prompt_tps=8685.49517386711, generation_tps=433.0744233877882, peak_memory_MB=1433.624476, first_text_s=0.2343817502260208, total_time=0.828, generation_tokens=256, first_stop=None, status=ok
+Trial 1: prompt_tps=10458.250565185115, generation_tps=433.07579791672316, peak_memory_MB=1433.935772, first_text_s=0.19210487511008978, total_time=0.786, generation_tokens=256, first_stop=None, status=ok
+Trial 2: prompt_tps=10544.348875971444, generation_tps=431.11671972038647, peak_memory_MB=1433.935772, first_text_s=0.19067466724663973, total_time=0.787, generation_tokens=256, first_stop=None, status=ok
+Trial 3: prompt_tps=10464.429285206588, generation_tps=430.10921352062394, peak_memory_MB=1433.935772, first_text_s=0.19194516586139798, total_time=0.790, generation_tokens=256, first_stop=None, status=ok
