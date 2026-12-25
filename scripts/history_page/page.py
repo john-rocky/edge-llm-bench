@@ -683,6 +683,13 @@ def measurement_notes(points):
     return under_table([esc(text) for text in judge.table_notes(p["a"] for p in points)])
 
 
+def own_clock(points):
+    """The tables of single runs and of all measurements print the prompt speed that the engine reported."""
+    metric = "prefill_tps"
+    apart = any(p.get(metric) and number(metric, S.printed(p, metric)[0]) != number(metric, p[metric]) for p in points)
+    return "<p>The prompt speeds here are the engine's own. The tables above count up to the first output token.</p>" if apart else ""
+
+
 def shown_notes(rows, runtimes, metrics):
     """Only the numbers in this part of a split table or in this model's card need a note."""
     def shown(point):
@@ -2427,7 +2434,7 @@ def runs_table(p):
         rows.append(f'<tr><td>{i}</td>{cells}<td class="left"><code>{esc(os.path.relpath(run["record"], folder or "."))}</code>{note}</td></tr>')
     head = "".join(f"<th>{esc(METRIC[m][0])}</th>" for m in S.METRICS) + ("<th>GPU memory</th>" if p["gpu_mem"] else "")
     return (f'<div class="scroll"><table class="log"><thead><tr><th>Run</th>{head}<th class="left">Record in <code>{esc(folder)}</code></th></tr></thead>'
-            f'<tbody>{"".join(rows)}</tbody></table>' + measurement_notes([p]) + '</div>')
+            f'<tbody>{"".join(rows)}</tbody></table>' + measurement_notes([p]) + '</div>' + own_clock([p]))
 
 
 def gpu_cell(point, shown, value):
@@ -2445,7 +2452,8 @@ def history_table(line):
                     f'<td class="left"><code>{esc(p["sitting"])}</code>{f"<small>{esc(note)}</small>" if note else ""}</td></tr>')
     head = "".join(f"<th>{esc(METRIC[m][0])}</th>" for m in S.METRICS) + ("<th>GPU memory</th>" if gpu else "")
     return ('<p>All measurements of this file:</p><div class="scroll"><table class="log"><thead><tr><th class="left">Date</th><th class="left">Version</th>'
-            f'{head}<th class="left">Folder in <code>raw</code></th></tr></thead><tbody>{"".join(rows)}</tbody></table>' + measurement_notes(p for p in line["points"] if p["status"] == "measured") + '</div>')
+            f'{head}<th class="left">Folder in <code>raw</code></th></tr></thead><tbody>{"".join(rows)}</tbody></table>' + measurement_notes(p for p in line["points"] if p["status"] == "measured") + '</div>'
+            + own_clock(p for p in line["points"] if p["status"] == "measured"))
 
 
 # ---------------------------------------------------------------- what has no number, and the foot

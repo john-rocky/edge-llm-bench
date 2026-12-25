@@ -5453,6 +5453,10 @@ class HistoryPage(unittest.TestCase):
             # 1,295 is within 30 % of the engine's own 1,000, and not of the number up to the first output token
             self.assertEqual((said, [few for few, _ in found.notes.get("LiteRT-LM", [])]), ({"LiteRT-LM": "r", "llama.cpp": "g"}, [judge.UNTIMED] * bool(span)))
             self.assertRegex(text, rf"prompt speed (\(|LiteRT-LM ){'about ' * bool(span)}{value} (to|and llama.cpp) 1,295")
+            page = html.unescape(self.page())
+            tables = [t for t in page.split('<table class="log">')[1:] if t.startswith("<thead><tr><th>Run</th>")]
+            told = ["The prompt speeds here are the engine's own." in t.split("</table>")[1][:400] for t in tables]
+            self.assertEqual(sorted(told), [False, True])      # the runs stand there with the engine's own 1,000, and the page says so
 
     def test_a_first_token_is_the_one_of_the_summary(self):
         """LiteRT-LM's own time to the first token is the prompt and an average step. Where a clock read the first step, the page prints the prompt and that step, and a reply speed
