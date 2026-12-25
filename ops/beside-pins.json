@@ -5,7 +5,8 @@
       "engine_version": "v1.6.0",
       "mac_llama_main_sha256": "df521fbab363d0e5f0a5b768538bb8f2ba1a75e15a9fbd816f9fbd84645002a1",
       "mac_llama_main_mlx_sha256": "44a7428137af9349256684d40117220689894fde3d9db739a7be2295b36022ba",
-      "built": "2026-12-19 on the Mac Studio (M4 Max, macOS 27.0) by scripts/executorch/build_llama_main_mac.sh and build_llama_main_mac_mlx.sh at tag v1.6.0; the MLX build's mlx.metallib sha256 e957ab5cbd6be207a125b441f57050e0bf2c5f9a24d6be9b85fbe0f230c9ea7a. Stage them at .build/executorch-v1.6.0/ and .build/executorch-v1.6.0-mlx/."
+      "built": "2026-12-19 on the Mac Studio (M4 Max, macOS 27.0) by scripts/executorch/build_llama_main_mac.sh and build_llama_main_mac_mlx.sh at tag v1.6.0; the MLX build's mlx.metallib sha256 e957ab5cbd6be207a125b441f57050e0bf2c5f9a24d6be9b85fbe0f230c9ea7a. Stage them at .build/executorch-v1.6.0/ and .build/executorch-v1.6.0-mlx/.",
+      "mac_et_llama_passes_sha256": "07291de10c3cd23a395364f4fa3c52a1836f14c3ee3621199e44d4bf4746701b"
     }
   },
   "mlx-lm": {

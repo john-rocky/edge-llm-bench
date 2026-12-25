@@ -9,10 +9,10 @@ of one process, schema-v1 JSONL (docs/executorch-arm-v1.md).
 One launch makes the N runs, as the other Mac programs do: run 1 is cold, the first pass of a fresh process, and runs 2..N
 are its passes 2..N, on the loaded model, each from an empty cache. The makers' programs make one pass; the bench's own over
 the same library make several (android/executorch/: et_llama_passes for llama_main, Qwen 3; et_gemma4_passes for
-gemma4_e2e_runner, Gemma 4; parsers.executorch_runner_for, checked against the recipe.json). environment.lock.json decides:
-where it pins that program for the backend, a cell of several runs takes it, and a folder without it is not staged. Where it
-pins none, or with ET_LAUNCH_PER_RUN=1 (./bench compare with a folder that has the maker's program only), every run is a
-launch of llama_main, runs 2..N with --warmup: the same prompt once, unmeasured, before the measured pass. gemma4_e2e_runner
+gemma4_e2e_runner, Gemma 4; parsers.executorch_runner_for, checked against the recipe.json). Where
+environment.lock.json pins that program for the backend and the folder of the runners holds it, a cell of several runs takes
+it. Without one of the two, or with ET_LAUNCH_PER_RUN=1, every run is a launch of llama_main, runs 2..N with --warmup: the
+same prompt once, unmeasured, before the measured pass; harnessStamp says which of the two it was. gemma4_e2e_runner
 has no such option and then takes --runs 1. A cell of one run is always the maker's program. The program comes from
 --runner-dir (default .build/executorch-<tag>[-<backend>]/, copied from the ExecuTorch tree's cmake-out). Inputs
 (.pte, recipe.json, tokenizer, the prompt the runner reads) are staged under ET_MODEL_DIR and
@@ -159,11 +159,12 @@ def pinned_sha(program, backend):
         return None
 
 
-def program_of(runner, runs, backend):
-    """The program of a cell: the bench's several-pass program over the runner's library where the lock pins one, else the
-    maker's, a launch per run."""
+def program_of(runner, runs, backend, folder=None):
+    """The program of a cell: the bench's several-pass program over the runner's library where the lock pins one and the folder of
+    the runners holds it, else the maker's, a launch per run."""
     several = parsers.EXECUTORCH_PASS_PROGRAMS[runner]
-    if runs > 1 and os.environ.get("ET_LAUNCH_PER_RUN") != "1" and pinned_sha(several, backend):
+    if (runs > 1 and os.environ.get("ET_LAUNCH_PER_RUN") != "1" and pinned_sha(several, backend)
+            and (Path(folder or runner_directory(backend)) / several).is_file()):
         return several
     return runner
 
@@ -330,9 +331,14 @@ def main():
     except ValueError as e:
         print(f"NOT STAGED executorch {args.model_id} {args.task}: {e}", file=sys.stderr)
         return EXIT_NOT_STAGED
-    program = program_of(inputs["runner"], args.runs, args.backend)
+    program = program_of(inputs["runner"], args.runs, args.backend, runner_dir)
+    several = parsers.EXECUTORCH_PASS_PROGRAMS[inputs["runner"]]
+    if args.runs > 1 and program != several and os.environ.get("ET_LAUNCH_PER_RUN") != "1" and pinned_sha(several, args.backend):
+        print(f"executorch {args.model_id} {args.task}: {runner_dir} does not hold {several}, so every run is a launch of {program} "
+              "(docs/executorch-arm-v1.md says how to build it)", file=sys.stderr)
     if program == "gemma4_e2e_runner" and args.runs > 1:
-        ap.error("gemma4_e2e_runner has no warmup: no warm runs (--runs 1; environment.lock.json pins no et_gemma4_passes)")
+        ap.error("gemma4_e2e_runner has no warmup: no warm runs (--runs 1; environment.lock.json pins no et_gemma4_passes, or "
+                 f"{runner_dir} does not hold it)")
     binary = runner_dir / program
     # The runs of each launch: all of them in one, or one each.
     launches = [range(1, args.runs + 1)] if program != inputs["runner"] else [range(n, n + 1) for n in range(1, args.runs + 1)]

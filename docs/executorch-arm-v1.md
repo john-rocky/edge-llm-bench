@@ -70,7 +70,8 @@ run in a second build of the iPhone app with ExecuTorch's Swift package linked (
   <cmake-out or cmake-out-mlx> <out>` makes the bench's programs that run several passes in one process
   (`et_llama_passes`, `et_gemma4_passes`; `android/executorch/`) against the libraries of a build that is already there.
   Copy them beside the runners; their sha256 are `et_llama_passes` and `et_gemma4_passes` in the `binaries` of the lock
-  (`mac_et_llama_passes_sha256`, `mac_et_llama_passes_mlx_sha256` in `ops/beside-pins.json`). Both runners are also a release,
+  (`mac_et_llama_passes_sha256`, `mac_et_llama_passes_mlx_sha256` in `ops/beside-pins.json`). Without them every run is a launch of
+  the maker's program, and a Gemma 4 cell takes one run. Both runners are also a release,
   [macos-executorch-v1.5.1](https://github.com/john-rocky/edge-llm-bench/releases/tag/macos-executorch-v1.5.1)
   (packed by `scripts/executorch/package_executorch_mac.sh`; minimum macOS 27.0), and the Mac
   pins are that release's: unpack it and copy both runners to `.build/executorch-v1.5.1/` (or

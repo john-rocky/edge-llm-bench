@@ -327,6 +327,16 @@
             "backend": "xnnpack",
             "sha256": "3be835d1b4c7b9946671dcbfdcb9578234eb1972a0e4d562fae4a6661c783b59",
             "built": "2026-12-19, the release macos-executorch-v1.5.1 (built through scripts/executorch/gemma4_runner; minimum macOS 27.0); the 2026-10-07 build before it was 840299c46c0b3305972498f698111aea688a5b95c12b5e4da844715f536cd11f"
+          },
+          "et_llama_passes": {
+            "backend": "xnnpack",
+            "built": "2026-12-25, scripts/executorch/build_passes_mac.sh against the build of the release macos-executorch-v1.5.1: llama_main's sources, options and libraries, several passes in one process (android/executorch/)",
+            "sha256": "53bb46b00b28d775a68e65cd066c48fc6baa8d687785272d25e1ba73ffdf661f"
+          },
+          "et_gemma4_passes": {
+            "backend": "xnnpack",
+            "built": "2026-12-25, scripts/executorch/build_passes_mac.sh against the build of the release macos-executorch-v1.5.1: gemma4_e2e_runner's sources, options and libraries, several passes in one process (android/executorch/)",
+            "sha256": "cab140c9ee67ab3be6510841e26dc0ed13388f6f6a8c52acd247100011957978"
           }
         },
         "backends": {

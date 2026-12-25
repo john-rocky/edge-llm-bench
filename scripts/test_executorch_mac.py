@@ -44,13 +44,13 @@ def launch_of(passes):
 
 
 class Passes(unittest.TestCase):
-    def cell(self, runs, streams, exit_code=0, pinned=True, env=None, more=()):
+    def cell(self, runs, streams, exit_code=0, pinned=True, held=True, env=None, more=()):
         tmp = tempfile.TemporaryDirectory(prefix="et-mac-")
         self.addCleanup(tmp.cleanup)
         folder = pathlib.Path(tmp.name)
         for name, text in zip(("out", "err"), streams):
             (folder / name).write_text(text, encoding="utf-8")
-        for name in ("llama_main", "et_llama_passes"):
+        for name in ("llama_main", "et_llama_passes") if held else ("llama_main",):
             program = folder / name
             program.write_text(f"#!/bin/sh\necho \"{name} $*\" >> {folder}/calls\ncat {folder}/out\ncat {folder}/err >&2\nexit {exit_code}\n")
             program.chmod(program.stat().st_mode | stat.S_IXUSR)
@@ -63,7 +63,8 @@ class Passes(unittest.TestCase):
         output = folder / "cell.jsonl"
         argv = ["executorch_mac.py", "--model-id", "own-export/x", "--file", "x.pte", "--recipe", "alias", "--backend", "xnnpack",
                 "--task", "short-chat", "--runs", str(runs), "--output", str(output), "--runner-dir", str(folder), *more]
-        shas = {name: hashlib.sha256((folder / name).read_bytes()).hexdigest() for name in ("llama_main", "et_llama_passes")}
+        shas = {name: hashlib.sha256((folder / name).read_bytes()).hexdigest() if (folder / name).is_file() else "f" * 64
+                for name in ("llama_main", "et_llama_passes")}
         if not pinned:
             del shas["et_llama_passes"]
         rests = []
@@ -72,7 +73,7 @@ class Passes(unittest.TestCase):
              patch.object(mac, "host_snapshot", return_value=HOST), patch.object(mac, "validate", return_value=None), \
              patch.object(mac, "device_info", return_value={"systemName": "macOS", "modelIdentifier": "Mac16,9"}), \
              patch.object(mac.time, "sleep", side_effect=rests.append), \
-             contextlib.redirect_stdout(io.StringIO()):
+             contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(io.StringIO()) as self.said:
             code = mac.main()
         rows = [json.loads(line) for line in output.read_text(encoding="utf-8").splitlines()]
         self.rests, self.ended = rests, ended_at(streams[0]) if "ended_at=" in streams[0] else None
@@ -95,9 +96,10 @@ class Passes(unittest.TestCase):
         out = launch_of(2)[0]
         return (out[out.index("\n") + 1:out.index("ET_PASS_END")] if out.startswith("ET_PASS ") else out), ""
 
-    def test_without_a_pinned_program_each_run_is_a_launch(self):
-        for case in ({"pinned": False}, {"env": {"ET_LAUNCH_PER_RUN": "1"}}):
+    def test_without_the_program_each_run_is_a_launch(self):
+        for case in ({"pinned": False}, {"env": {"ET_LAUNCH_PER_RUN": "1"}}, {"held": False}):
             code, rows, calls = self.cell(4, self.one_pass(), **case)
+            self.assertEqual("does not hold et_llama_passes" in self.said.getvalue(), "held" in case, case)   # pinned, and not there: said
             self.assertEqual((code, len(calls), len(rows), self.rests), (0, 4, 4, [30, 30, 30]), case)
             self.assertEqual([call.startswith("llama_main ") and call.endswith(" --warmup") for call in calls], [False, True, True, True])
             self.assertEqual([(r["harnessStamp"], r["conditions"]["regime"]) for r in rows],
