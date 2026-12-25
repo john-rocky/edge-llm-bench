@@ -1,0 +1,205 @@
+# Run these models by name with ./bench forms --models NAME.
+# Each group runs forwards and backwards. The weekly file leads when it is in the group.
+
+# litert-community/gemma-4-12B-it-litert-lm
+mac litert-lm litert-community/gemma-4-12B-it-litert-lm native-benchmark-1024x256 runs=4 context-tokens=2048 turns=gemma-4-12b-w4-native
+mac litert-lm litert-community/gemma-4-12B-it-litert-lm/gemma-4-12B-it-gpu native-benchmark-1024x256 runs=4 context-tokens=2048 turns=gemma-4-12b-w4-native
+mac litert-lm litert-community/gemma-4-12B-it-litert-lm long-context-1024-gen256 runs=4 context-tokens=2048 turns=gemma-4-12b-w4-text
+mac litert-lm litert-community/gemma-4-12B-it-litert-lm/gemma-4-12B-it-gpu long-context-1024-gen256 runs=4 context-tokens=2048 turns=gemma-4-12b-w4-text
+
+# litert-community/Ministral-3-8B-Instruct-2512
+mac litert-lm litert-community/Ministral-3-8B-Instruct-2512/Ministral-3-8B-Instruct-2512_int4 native-benchmark-1024x256 runs=4 context-tokens=2048 turns=ministral3-8b-w4-native
+mac litert-lm litert-community/Ministral-3-8B-Instruct-2512/Ministral-3-8B-Instruct-2512_int4_mac_gpu_v0200 native-benchmark-1024x256 runs=4 context-tokens=2048 turns=ministral3-8b-w4-native
+mac litert-lm litert-community/Ministral-3-8B-Instruct-2512/Ministral-3-8B-Instruct-2512_int4 long-context-1024-gen256 runs=4 context-tokens=2048 turns=ministral3-8b-w4-text
+mac litert-lm litert-community/Ministral-3-8B-Instruct-2512/Ministral-3-8B-Instruct-2512_int4_mac_gpu_v0200 long-context-1024-gen256 runs=4 context-tokens=2048 turns=ministral3-8b-w4-text
+
+# litert-community/granite-4.2-8b
+mac litert-lm litert-community/granite-4.2-8b/granite-4.2-8b_int4_decode-lookup native-benchmark-1024x256 runs=4 context-tokens=2048 turns=granite42-8b-w4-native
+mac litert-lm litert-community/granite-4.2-8b/granite-4.2-8b_int4 native-benchmark-1024x256 runs=4 context-tokens=2048 turns=granite42-8b-w4-native
+mac litert-lm litert-community/granite-4.2-8b/granite-4.2-8b_int4_mac_gpu_v0200 native-benchmark-1024x256 runs=4 context-tokens=2048 turns=granite42-8b-w4-native
+mac litert-lm litert-community/granite-4.2-8b/granite-4.2-8b_int4_decode-lookup long-context-1024-gen256 runs=4 context-tokens=2048 turns=granite42-8b-w4-text
+mac litert-lm litert-community/granite-4.2-8b/granite-4.2-8b_int4 long-context-1024-gen256 runs=4 context-tokens=2048 turns=granite42-8b-w4-text
+mac litert-lm litert-community/granite-4.2-8b/granite-4.2-8b_int4_mac_gpu_v0200 long-context-1024-gen256 runs=4 context-tokens=2048 turns=granite42-8b-w4-text
+
+# litert-community/G9v3-3B
+mac litert-lm litert-community/G9v3-3B native-benchmark-1024x256 runs=4 context-tokens=2048 turns=g9v3-3b-w4-native
+mac litert-lm litert-community/G9v3-3B/G9v3-3B_int4_gpu_composite_v0200 native-benchmark-1024x256 runs=4 context-tokens=2048 turns=g9v3-3b-w4-native
+mac litert-lm litert-community/G9v3-3B/G9v3-3B_int4_mac_gpu_v0200 native-benchmark-1024x256 runs=4 context-tokens=2048 turns=g9v3-3b-w4-native
+mac litert-lm litert-community/G9v3-3B long-context-1024-gen256 runs=4 context-tokens=2048 turns=g9v3-3b-w4-text
+mac litert-lm litert-community/G9v3-3B/G9v3-3B_int4_gpu_composite_v0200 long-context-1024-gen256 runs=4 context-tokens=2048 turns=g9v3-3b-w4-text
+mac litert-lm litert-community/G9v3-3B/G9v3-3B_int4_mac_gpu_v0200 long-context-1024-gen256 runs=4 context-tokens=2048 turns=g9v3-3b-w4-text
+
+# litert-community/Falcon-H1R-7B
+mac litert-lm litert-community/Falcon-H1R-7B/Falcon-H1R-7B_int4 native-benchmark-1024x256 runs=4 context-tokens=2048 turns=falcon-h1r-7b-w4-native
+mac litert-lm litert-community/Falcon-H1R-7B/Falcon-H1R-7B_int4_gpu_composite_v0200 native-benchmark-1024x256 runs=4 context-tokens=2048 turns=falcon-h1r-7b-w4-native
+mac litert-lm litert-community/Falcon-H1R-7B/Falcon-H1R-7B_int4 long-context-1024-gen256 runs=4 context-tokens=2048 turns=falcon-h1r-7b-w4-text
+mac litert-lm litert-community/Falcon-H1R-7B/Falcon-H1R-7B_int4_gpu_composite_v0200 long-context-1024-gen256 runs=4 context-tokens=2048 turns=falcon-h1r-7b-w4-text
+
+# litert-community/NVIDIA-Nemotron-Nano-9B-v2
+mac litert-lm litert-community/NVIDIA-Nemotron-Nano-9B-v2/NVIDIA-Nemotron-Nano-9B-v2_int4 native-benchmark-1024x256 runs=4 context-tokens=2048 turns=nemotron-nano-9b-v2-w4-native
+mac litert-lm litert-community/NVIDIA-Nemotron-Nano-9B-v2/NVIDIA-Nemotron-Nano-9B-v2_int4_gpu_composite_v0200 native-benchmark-1024x256 runs=4 context-tokens=2048 turns=nemotron-nano-9b-v2-w4-native
+mac litert-lm litert-community/NVIDIA-Nemotron-Nano-9B-v2/NVIDIA-Nemotron-Nano-9B-v2_int4 long-context-1024-gen256 runs=4 context-tokens=2048 turns=nemotron-nano-9b-v2-w4-text
+mac litert-lm litert-community/NVIDIA-Nemotron-Nano-9B-v2/NVIDIA-Nemotron-Nano-9B-v2_int4_gpu_composite_v0200 long-context-1024-gen256 runs=4 context-tokens=2048 turns=nemotron-nano-9b-v2-w4-text
+
+# litert-community/granite-4.2-3b
+mac litert-lm litert-community/granite-4.2-3b/granite-4.2-3b_int4_gpu_composite_v0200 native-benchmark-1024x256 runs=4 context-tokens=2048 turns=granite42-3b-w4-native
+mac litert-lm litert-community/granite-4.2-3b native-benchmark-1024x256 runs=4 context-tokens=2048 turns=granite42-3b-w4-native
+mac litert-lm litert-community/granite-4.2-3b/granite-4.2-3b_int4_mac_gpu_v0200 native-benchmark-1024x256 runs=4 context-tokens=2048 turns=granite42-3b-w4-native
+mac litert-lm litert-community/granite-4.2-3b/granite-4.2-3b_int4_gpu_composite_v0200 long-context-1024-gen256 runs=4 context-tokens=2048 turns=granite42-3b-w4-text
+mac litert-lm litert-community/granite-4.2-3b long-context-1024-gen256 runs=4 context-tokens=2048 turns=granite42-3b-w4-text
+mac litert-lm litert-community/granite-4.2-3b/granite-4.2-3b_int4_mac_gpu_v0200 long-context-1024-gen256 runs=4 context-tokens=2048 turns=granite42-3b-w4-text
+mac litert-lm litert-community/granite-4.2-3b/granite-4.2-3b_int8 native-benchmark-1024x256 runs=4 context-tokens=2048 turns=granite42-3b-w8-native
+mac litert-lm litert-community/granite-4.2-3b/granite-4.2-3b_int8_mac_gpu_v0200 native-benchmark-1024x256 runs=4 context-tokens=2048 turns=granite42-3b-w8-native
+mac litert-lm litert-community/granite-4.2-3b/granite-4.2-3b_int8 long-context-1024-gen256 runs=4 context-tokens=2048 turns=granite42-3b-w8-text
+mac litert-lm litert-community/granite-4.2-3b/granite-4.2-3b_int8_mac_gpu_v0200 long-context-1024-gen256 runs=4 context-tokens=2048 turns=granite42-3b-w8-text
+
+# litert-community/LFM2.5-1.2B-Instruct
+mac litert-lm litert-community/LFM2.5-1.2B-Instruct/LFM2.5-1.2B-Instruct_int4_v0200 native-benchmark-1024x256 runs=4 context-tokens=2048 turns=lfm2.5-1.2b-instruct-w4-native
+mac litert-lm litert-community/LFM2.5-1.2B-Instruct/LFM2.5-1.2B-Instruct_int4 native-benchmark-1024x256 runs=4 context-tokens=2048 turns=lfm2.5-1.2b-instruct-w4-native
+mac litert-lm litert-community/LFM2.5-1.2B-Instruct native-benchmark-1024x256 runs=4 context-tokens=2048 turns=lfm2.5-1.2b-instruct-w4-native
+mac litert-lm litert-community/LFM2.5-1.2B-Instruct/LFM2.5-1.2B-Instruct_int4_v0200 long-context-1024-gen256 runs=4 context-tokens=2048 turns=lfm2.5-1.2b-instruct-w4-text
+mac litert-lm litert-community/LFM2.5-1.2B-Instruct/LFM2.5-1.2B-Instruct_int4 long-context-1024-gen256 runs=4 context-tokens=2048 turns=lfm2.5-1.2b-instruct-w4-text
+mac litert-lm litert-community/LFM2.5-1.2B-Instruct long-context-1024-gen256 runs=4 context-tokens=2048 turns=lfm2.5-1.2b-instruct-w4-text
+mac litert-lm litert-community/LFM2.5-1.2B-Instruct/LFM2.5-1.2B-Instruct_int8 native-benchmark-1024x256 runs=4 context-tokens=2048 turns=lfm2.5-1.2b-instruct-w8-native
+mac litert-lm litert-community/LFM2.5-1.2B-Instruct/LFM2.5-1.2B-Instruct_int8_v0200 native-benchmark-1024x256 runs=4 context-tokens=2048 turns=lfm2.5-1.2b-instruct-w8-native
+mac litert-lm litert-community/LFM2.5-1.2B-Instruct/LFM2.5-1.2B-Instruct_int8 long-context-1024-gen256 runs=4 context-tokens=2048 turns=lfm2.5-1.2b-instruct-w8-text
+mac litert-lm litert-community/LFM2.5-1.2B-Instruct/LFM2.5-1.2B-Instruct_int8_v0200 long-context-1024-gen256 runs=4 context-tokens=2048 turns=lfm2.5-1.2b-instruct-w8-text
+
+# litert-community/LFM2.5-1.2B-Thinking
+mac litert-lm litert-community/LFM2.5-1.2B-Thinking/LFM2.5-1.2B-Thinking_int4_v0200 native-benchmark-1024x256 runs=4 context-tokens=2048 turns=lfm2.5-1.2b-thinking-w4-native
+mac litert-lm litert-community/LFM2.5-1.2B-Thinking/LFM2.5-1.2B-Thinking_int4 native-benchmark-1024x256 runs=4 context-tokens=2048 turns=lfm2.5-1.2b-thinking-w4-native
+mac litert-lm litert-community/LFM2.5-1.2B-Thinking/LFM2.5-1.2B-Thinking_int4_gpu native-benchmark-1024x256 runs=4 context-tokens=2048 turns=lfm2.5-1.2b-thinking-w4-native
+mac litert-lm litert-community/LFM2.5-1.2B-Thinking/LFM2.5-1.2B-Thinking_int4_v0200 long-context-1024-gen256 runs=4 context-tokens=2048 turns=lfm2.5-1.2b-thinking-w4-text
+mac litert-lm litert-community/LFM2.5-1.2B-Thinking/LFM2.5-1.2B-Thinking_int4 long-context-1024-gen256 runs=4 context-tokens=2048 turns=lfm2.5-1.2b-thinking-w4-text
+mac litert-lm litert-community/LFM2.5-1.2B-Thinking/LFM2.5-1.2B-Thinking_int4_gpu long-context-1024-gen256 runs=4 context-tokens=2048 turns=lfm2.5-1.2b-thinking-w4-text
+mac litert-lm litert-community/LFM2.5-1.2B-Thinking/LFM2.5-1.2B-Thinking_int8 native-benchmark-1024x256 runs=4 context-tokens=2048 turns=lfm2.5-1.2b-thinking-w8-native
+mac litert-lm litert-community/LFM2.5-1.2B-Thinking/LFM2.5-1.2B-Thinking_int8_gpu native-benchmark-1024x256 runs=4 context-tokens=2048 turns=lfm2.5-1.2b-thinking-w8-native
+mac litert-lm litert-community/LFM2.5-1.2B-Thinking/LFM2.5-1.2B-Thinking_int8_v0200 native-benchmark-1024x256 runs=4 context-tokens=2048 turns=lfm2.5-1.2b-thinking-w8-native
+mac litert-lm litert-community/LFM2.5-1.2B-Thinking/LFM2.5-1.2B-Thinking_int8 long-context-1024-gen256 runs=4 context-tokens=2048 turns=lfm2.5-1.2b-thinking-w8-text
+mac litert-lm litert-community/LFM2.5-1.2B-Thinking/LFM2.5-1.2B-Thinking_int8_gpu long-context-1024-gen256 runs=4 context-tokens=2048 turns=lfm2.5-1.2b-thinking-w8-text
+mac litert-lm litert-community/LFM2.5-1.2B-Thinking/LFM2.5-1.2B-Thinking_int8_v0200 long-context-1024-gen256 runs=4 context-tokens=2048 turns=lfm2.5-1.2b-thinking-w8-text
+
+# litert-community/LFM2.5-2.6B
+mac litert-lm litert-community/LFM2.5-2.6B/LFM2.5-2.6B_int4_v0200 native-benchmark-1024x256 runs=4 context-tokens=2048 turns=lfm2.5-2.6b-w4-native
+mac litert-lm litert-community/LFM2.5-2.6B native-benchmark-1024x256 runs=4 context-tokens=2048 turns=lfm2.5-2.6b-w4-native
+mac litert-lm litert-community/LFM2.5-2.6B/LFM2.5-2.6B_int4_v0200 long-context-1024-gen256 runs=4 context-tokens=2048 turns=lfm2.5-2.6b-w4-text
+mac litert-lm litert-community/LFM2.5-2.6B long-context-1024-gen256 runs=4 context-tokens=2048 turns=lfm2.5-2.6b-w4-text
+mac litert-lm litert-community/LFM2.5-2.6B/LFM2.5-2.6B_int8 native-benchmark-1024x256 runs=4 context-tokens=2048 turns=lfm2.5-2.6b-w8-native
+mac litert-lm litert-community/LFM2.5-2.6B/LFM2.5-2.6B_int8_v0200 native-benchmark-1024x256 runs=4 context-tokens=2048 turns=lfm2.5-2.6b-w8-native
+mac litert-lm litert-community/LFM2.5-2.6B/LFM2.5-2.6B_int8 long-context-1024-gen256 runs=4 context-tokens=2048 turns=lfm2.5-2.6b-w8-text
+mac litert-lm litert-community/LFM2.5-2.6B/LFM2.5-2.6B_int8_v0200 long-context-1024-gen256 runs=4 context-tokens=2048 turns=lfm2.5-2.6b-w8-text
+
+# litert-community/LFM2.5-230M
+mac litert-lm litert-community/LFM2.5-230M native-benchmark-1024x256 runs=4 context-tokens=2048 turns=lfm2.5-230m-w4-native
+mac litert-lm litert-community/LFM2.5-230M/LFM2.5-230M_int4_v0200 native-benchmark-1024x256 runs=4 context-tokens=2048 turns=lfm2.5-230m-w4-native
+mac litert-lm litert-community/LFM2.5-230M long-context-1024-gen256 runs=4 context-tokens=2048 turns=lfm2.5-230m-w4-text
+mac litert-lm litert-community/LFM2.5-230M/LFM2.5-230M_int4_v0200 long-context-1024-gen256 runs=4 context-tokens=2048 turns=lfm2.5-230m-w4-text
+mac litert-lm litert-community/LFM2.5-230M/LFM2.5-230M_int8_v0200 native-benchmark-1024x256 runs=4 context-tokens=2048 turns=lfm2.5-230m-w8-native
+mac litert-lm litert-community/LFM2.5-230M/LFM2.5-230M_int8 native-benchmark-1024x256 runs=4 context-tokens=2048 turns=lfm2.5-230m-w8-native
+mac litert-lm litert-community/LFM2.5-230M/LFM2.5-230M_int8_ekv2048 native-benchmark-1024x256 runs=4 context-tokens=2048 turns=lfm2.5-230m-w8-native
+mac litert-lm litert-community/LFM2.5-230M/LFM2.5-230M_int8_v0200 long-context-1024-gen256 runs=4 context-tokens=2048 turns=lfm2.5-230m-w8-text
+mac litert-lm litert-community/LFM2.5-230M/LFM2.5-230M_int8 long-context-1024-gen256 runs=4 context-tokens=2048 turns=lfm2.5-230m-w8-text
+mac litert-lm litert-community/LFM2.5-230M/LFM2.5-230M_int8_ekv2048 long-context-1024-gen256 runs=4 context-tokens=2048 turns=lfm2.5-230m-w8-text
+
+# litert-community/LFM2.5-350M
+mac litert-lm litert-community/LFM2.5-350M native-benchmark-1024x256 runs=4 context-tokens=2048 turns=lfm2.5-350m-w4-native
+mac litert-lm litert-community/LFM2.5-350M/int4_v0200 native-benchmark-1024x256 runs=4 context-tokens=2048 turns=lfm2.5-350m-w4-native
+mac litert-lm litert-community/LFM2.5-350M long-context-1024-gen256 runs=4 context-tokens=2048 turns=lfm2.5-350m-w4-text
+mac litert-lm litert-community/LFM2.5-350M/int4_v0200 long-context-1024-gen256 runs=4 context-tokens=2048 turns=lfm2.5-350m-w4-text
+mac litert-lm litert-community/LFM2.5-350M/LFM2.5-350M_int8_v0200 native-benchmark-1024x256 runs=4 context-tokens=2048 turns=lfm2.5-350m-w8-native
+mac litert-lm litert-community/LFM2.5-350M/LFM2.5-350M_int8 native-benchmark-1024x256 runs=4 context-tokens=2048 turns=lfm2.5-350m-w8-native
+mac litert-lm litert-community/LFM2.5-350M/LFM2.5-350M_int8_ekv2048 native-benchmark-1024x256 runs=4 context-tokens=2048 turns=lfm2.5-350m-w8-native
+mac litert-lm litert-community/LFM2.5-350M/LFM2.5-350M_int8_v0200 long-context-1024-gen256 runs=4 context-tokens=2048 turns=lfm2.5-350m-w8-text
+mac litert-lm litert-community/LFM2.5-350M/LFM2.5-350M_int8 long-context-1024-gen256 runs=4 context-tokens=2048 turns=lfm2.5-350m-w8-text
+mac litert-lm litert-community/LFM2.5-350M/LFM2.5-350M_int8_ekv2048 long-context-1024-gen256 runs=4 context-tokens=2048 turns=lfm2.5-350m-w8-text
+
+# litert-community/Ministral-3-3B-Instruct-2512
+mac litert-lm litert-community/Ministral-3-3B-Instruct-2512/Ministral-3-3B-Instruct-2512_q4_gpu_composite_v0200 native-benchmark-1024x256 runs=4 context-tokens=2048 turns=ministral3-3b-w4-native
+mac litert-lm litert-community/Ministral-3-3B-Instruct-2512 native-benchmark-1024x256 runs=4 context-tokens=2048 turns=ministral3-3b-w4-native
+mac litert-lm litert-community/Ministral-3-3B-Instruct-2512/Ministral-3-3B-Instruct-2512_q4_mac_gpu_v0200 native-benchmark-1024x256 runs=4 context-tokens=2048 turns=ministral3-3b-w4-native
+mac litert-lm litert-community/Ministral-3-3B-Instruct-2512/Ministral-3-3B-Instruct-2512_q4_gpu_composite_v0200 long-context-1024-gen256 runs=4 context-tokens=2048 turns=ministral3-3b-w4-text
+mac litert-lm litert-community/Ministral-3-3B-Instruct-2512 long-context-1024-gen256 runs=4 context-tokens=2048 turns=ministral3-3b-w4-text
+mac litert-lm litert-community/Ministral-3-3B-Instruct-2512/Ministral-3-3B-Instruct-2512_q4_mac_gpu_v0200 long-context-1024-gen256 runs=4 context-tokens=2048 turns=ministral3-3b-w4-text
+
+# litert-community/Nanbeige4.2-3B
+mac litert-lm litert-community/Nanbeige4.2-3B/model native-benchmark-1024x256 runs=4 context-tokens=2048 turns=nanbeige4.2-3b-w4-native
+mac litert-lm litert-community/Nanbeige4.2-3B native-benchmark-1024x256 runs=4 context-tokens=2048 turns=nanbeige4.2-3b-w4-native
+mac litert-lm litert-community/Nanbeige4.2-3B/model long-context-1024-gen256 runs=4 context-tokens=2048 turns=nanbeige4.2-3b-w4-text
+mac litert-lm litert-community/Nanbeige4.2-3B long-context-1024-gen256 runs=4 context-tokens=2048 turns=nanbeige4.2-3b-w4-text
+
+# litert-community/Olmo-3-7B-Think
+mac litert-lm litert-community/Olmo-3-7B-Think/Olmo-3-7B-Think_int4 native-benchmark-1024x256 runs=4 context-tokens=2048 turns=olmo-3-7b-think-w4-native
+mac litert-lm litert-community/Olmo-3-7B-Think/Olmo-3-7B-Think_int4_c2048 native-benchmark-1024x256 runs=4 context-tokens=2048 turns=olmo-3-7b-think-w4-native
+mac litert-lm litert-community/Olmo-3-7B-Think/Olmo-3-7B-Think_int4_gpu_composite_v0200 native-benchmark-1024x256 runs=4 context-tokens=2048 turns=olmo-3-7b-think-w4-native
+mac litert-lm litert-community/Olmo-3-7B-Think/Olmo-3-7B-Think_int4 long-context-1024-gen256 runs=4 context-tokens=2048 turns=olmo-3-7b-think-w4-text
+mac litert-lm litert-community/Olmo-3-7B-Think/Olmo-3-7B-Think_int4_c2048 long-context-1024-gen256 runs=4 context-tokens=2048 turns=olmo-3-7b-think-w4-text
+mac litert-lm litert-community/Olmo-3-7B-Think/Olmo-3-7B-Think_int4_gpu_composite_v0200 long-context-1024-gen256 runs=4 context-tokens=2048 turns=olmo-3-7b-think-w4-text
+
+# litert-community/Ornith-1.5-9B
+mac litert-lm litert-community/Ornith-1.5-9B/Ornith-1.5-9B_mixed_int4 native-benchmark-1024x256 runs=4 context-tokens=2048 turns=ornith-1.5-9b-w4-native
+mac litert-lm litert-community/Ornith-1.5-9B/Ornith-1.5-9B_mixed_int4_fp16_gpu_composite_v0200 native-benchmark-1024x256 runs=4 context-tokens=2048 turns=ornith-1.5-9b-w4-native
+mac litert-lm litert-community/Ornith-1.5-9B/Ornith-1.5-9B_mixed_int4_gpu_composite_v0200 native-benchmark-1024x256 runs=4 context-tokens=2048 turns=ornith-1.5-9b-w4-native
+mac litert-lm litert-community/Ornith-1.5-9B/Ornith-1.5-9B_mixed_int4 long-context-1024-gen256 runs=4 context-tokens=2048 turns=ornith-1.5-9b-w4-text
+mac litert-lm litert-community/Ornith-1.5-9B/Ornith-1.5-9B_mixed_int4_fp16_gpu_composite_v0200 long-context-1024-gen256 runs=4 context-tokens=2048 turns=ornith-1.5-9b-w4-text
+mac litert-lm litert-community/Ornith-1.5-9B/Ornith-1.5-9B_mixed_int4_gpu_composite_v0200 long-context-1024-gen256 runs=4 context-tokens=2048 turns=ornith-1.5-9b-w4-text
+mac litert-lm litert-community/Ornith-1.5-9B/Ornith-1.5-9B_int8_gpu_composite_v0200 native-benchmark-1024x256 runs=4 context-tokens=2048 turns=ornith-1.5-9b-w8-native
+mac litert-lm litert-community/Ornith-1.5-9B/Ornith-1.5-9B_int8 native-benchmark-1024x256 runs=4 context-tokens=2048 turns=ornith-1.5-9b-w8-native
+mac litert-lm litert-community/Ornith-1.5-9B/Ornith-1.5-9B_int8_gpu_composite_v0200 long-context-1024-gen256 runs=4 context-tokens=2048 turns=ornith-1.5-9b-w8-text
+mac litert-lm litert-community/Ornith-1.5-9B/Ornith-1.5-9B_int8 long-context-1024-gen256 runs=4 context-tokens=2048 turns=ornith-1.5-9b-w8-text
+
+# litert-community/Qwen3.5-2B
+mac litert-lm litert-community/Qwen3.5-2B/Qwen3.5-2B_int8_gpu_composite_v0200 native-benchmark-1024x256 runs=4 context-tokens=2048 turns=qwen3.5-2b-w8-native
+mac litert-lm litert-community/Qwen3.5-2B native-benchmark-1024x256 runs=4 context-tokens=2048 turns=qwen3.5-2b-w8-native
+mac litert-lm litert-community/Qwen3.5-2B/Qwen3.5-2B_int8_fp16_gpu_composite_v0200 native-benchmark-1024x256 runs=4 context-tokens=2048 turns=qwen3.5-2b-w8-native
+mac litert-lm litert-community/Qwen3.5-2B/Qwen3.5-2B_int8_fp16_mac_gpu_v0200 native-benchmark-1024x256 runs=4 context-tokens=2048 turns=qwen3.5-2b-w8-native
+mac litert-lm litert-community/Qwen3.5-2B/Qwen3.5-2B_int8_gpu_composite_v0200 long-context-1024-gen256 runs=4 context-tokens=2048 turns=qwen3.5-2b-w8-text
+mac litert-lm litert-community/Qwen3.5-2B long-context-1024-gen256 runs=4 context-tokens=2048 turns=qwen3.5-2b-w8-text
+mac litert-lm litert-community/Qwen3.5-2B/Qwen3.5-2B_int8_fp16_gpu_composite_v0200 long-context-1024-gen256 runs=4 context-tokens=2048 turns=qwen3.5-2b-w8-text
+mac litert-lm litert-community/Qwen3.5-2B/Qwen3.5-2B_int8_fp16_mac_gpu_v0200 long-context-1024-gen256 runs=4 context-tokens=2048 turns=qwen3.5-2b-w8-text
+
+# litert-community/Qwen3.5-4B
+mac litert-lm litert-community/Qwen3.5-4B/Qwen3.5-4B_mixed_int4_gpu_composite_v0200 native-benchmark-1024x256 runs=4 context-tokens=2048 turns=qwen3.5-4b-w4-native
+mac litert-lm litert-community/Qwen3.5-4B native-benchmark-1024x256 runs=4 context-tokens=2048 turns=qwen3.5-4b-w4-native
+mac litert-lm litert-community/Qwen3.5-4B/Qwen3.5-4B_mixed_int4_fp16_gpu_composite_v0200 native-benchmark-1024x256 runs=4 context-tokens=2048 turns=qwen3.5-4b-w4-native
+mac litert-lm litert-community/Qwen3.5-4B/Qwen3.5-4B_mixed_int4_gpu_composite_v0200 long-context-1024-gen256 runs=4 context-tokens=2048 turns=qwen3.5-4b-w4-text
+mac litert-lm litert-community/Qwen3.5-4B long-context-1024-gen256 runs=4 context-tokens=2048 turns=qwen3.5-4b-w4-text
+mac litert-lm litert-community/Qwen3.5-4B/Qwen3.5-4B_mixed_int4_fp16_gpu_composite_v0200 long-context-1024-gen256 runs=4 context-tokens=2048 turns=qwen3.5-4b-w4-text
+mac litert-lm litert-community/Qwen3.5-4B/Qwen3.5-4B_int8 native-benchmark-1024x256 runs=4 context-tokens=2048 turns=qwen3.5-4b-w8-native
+mac litert-lm litert-community/Qwen3.5-4B/Qwen3.5-4B_int8_gpu_composite_v0200 native-benchmark-1024x256 runs=4 context-tokens=2048 turns=qwen3.5-4b-w8-native
+mac litert-lm litert-community/Qwen3.5-4B/Qwen3.5-4B_int8 long-context-1024-gen256 runs=4 context-tokens=2048 turns=qwen3.5-4b-w8-text
+mac litert-lm litert-community/Qwen3.5-4B/Qwen3.5-4B_int8_gpu_composite_v0200 long-context-1024-gen256 runs=4 context-tokens=2048 turns=qwen3.5-4b-w8-text
+
+# litert-community/Qwen3.5-9B
+mac litert-lm litert-community/Qwen3.5-9B/Qwen3.5-9B_mixed_int4_gpu_composite_v0200 native-benchmark-1024x256 runs=4 context-tokens=2048 turns=qwen3.5-9b-w4-native
+mac litert-lm litert-community/Qwen3.5-9B/Qwen3.5-9B_mixed_int4 native-benchmark-1024x256 runs=4 context-tokens=2048 turns=qwen3.5-9b-w4-native
+mac litert-lm litert-community/Qwen3.5-9B/Qwen3.5-9B_mixed_int4_fp16_gpu_composite_v0200 native-benchmark-1024x256 runs=4 context-tokens=2048 turns=qwen3.5-9b-w4-native
+mac litert-lm litert-community/Qwen3.5-9B/Qwen3.5-9B_mixed_int4_gpu_composite_v0200 long-context-1024-gen256 runs=4 context-tokens=2048 turns=qwen3.5-9b-w4-text
+mac litert-lm litert-community/Qwen3.5-9B/Qwen3.5-9B_mixed_int4 long-context-1024-gen256 runs=4 context-tokens=2048 turns=qwen3.5-9b-w4-text
+mac litert-lm litert-community/Qwen3.5-9B/Qwen3.5-9B_mixed_int4_fp16_gpu_composite_v0200 long-context-1024-gen256 runs=4 context-tokens=2048 turns=qwen3.5-9b-w4-text
+mac litert-lm litert-community/Qwen3.5-9B/Qwen3.5-9B_int8 native-benchmark-1024x256 runs=4 context-tokens=2048 turns=qwen3.5-9b-w8-native
+mac litert-lm litert-community/Qwen3.5-9B/Qwen3.5-9B_int8_gpu_composite_v0200 native-benchmark-1024x256 runs=4 context-tokens=2048 turns=qwen3.5-9b-w8-native
+mac litert-lm litert-community/Qwen3.5-9B/Qwen3.5-9B_int8 long-context-1024-gen256 runs=4 context-tokens=2048 turns=qwen3.5-9b-w8-text
+mac litert-lm litert-community/Qwen3.5-9B/Qwen3.5-9B_int8_gpu_composite_v0200 long-context-1024-gen256 runs=4 context-tokens=2048 turns=qwen3.5-9b-w8-text
+
+# litert-community/Ternary-Bonsai-2-2B
+# This group compares the published 2-bit and 4-bit forms.
+mac litert-lm litert-community/Ternary-Bonsai-2-2B/Ternary-Bonsai-2-2B_int4 native-benchmark-1024x256 runs=4 context-tokens=2048 turns=ternary-bonsai-2-2b-w2-w4-native
+mac litert-lm litert-community/Ternary-Bonsai-2-2B/Ternary-Bonsai-2-2B_int2_gpu native-benchmark-1024x256 runs=4 context-tokens=2048 turns=ternary-bonsai-2-2b-w2-w4-native
+mac litert-lm litert-community/Ternary-Bonsai-2-2B/Ternary-Bonsai-2-2B_int4 long-context-1024-gen256 runs=4 context-tokens=2048 turns=ternary-bonsai-2-2b-w2-w4-text
+mac litert-lm litert-community/Ternary-Bonsai-2-2B/Ternary-Bonsai-2-2B_int2_gpu long-context-1024-gen256 runs=4 context-tokens=2048 turns=ternary-bonsai-2-2b-w2-w4-text
+
+# mlboydaisuke/gemma-4-E2B-it-litert-lm-rope-composite
+mac litert-lm mlboydaisuke/gemma-4-E2B-it-litert-lm-rope-composite/gemma-4-E2B-it-ropecomposite native-benchmark-1024x256 runs=4 context-tokens=2048 turns=gemma-4-e2b-rope-w8-native
+mac litert-lm mlboydaisuke/gemma-4-E2B-it-litert-lm-rope-composite/gemma-4-E2B-it-no-ropecomposite native-benchmark-1024x256 runs=4 context-tokens=2048 turns=gemma-4-e2b-rope-w8-native
+mac litert-lm mlboydaisuke/gemma-4-E2B-it-litert-lm-rope-composite/gemma-4-E2B-it-ropecomposite-32k native-benchmark-1024x256 runs=4 context-tokens=2048 turns=gemma-4-e2b-rope-w8-native
+mac litert-lm mlboydaisuke/gemma-4-E2B-it-litert-lm-rope-composite/gemma-4-E2B-it-ropecomposite long-context-1024-gen256 runs=4 context-tokens=2048 turns=gemma-4-e2b-rope-w8-text
+mac litert-lm mlboydaisuke/gemma-4-E2B-it-litert-lm-rope-composite/gemma-4-E2B-it-no-ropecomposite long-context-1024-gen256 runs=4 context-tokens=2048 turns=gemma-4-e2b-rope-w8-text
+mac litert-lm mlboydaisuke/gemma-4-E2B-it-litert-lm-rope-composite/gemma-4-E2B-it-ropecomposite-32k long-context-1024-gen256 runs=4 context-tokens=2048 turns=gemma-4-e2b-rope-w8-text
+
+# litert-community/Inkling-2-Mini
+mac litert-lm litert-community/Inkling-2-Mini/Inkling-2-Mini_mixed_int4_gpu native-benchmark-1024x256 runs=4 context-tokens=2048 turns=inkling-2-mini-w4-native
+mac litert-lm litert-community/Inkling-2-Mini/Inkling-2-Mini_mixed_int4_moe_fused_gpu native-benchmark-1024x256 runs=4 context-tokens=2048 turns=inkling-2-mini-w4-native
+mac litert-lm litert-community/Inkling-2-Mini/Inkling-2-Mini_mixed_int4_moe_gpu native-benchmark-1024x256 runs=4 context-tokens=2048 turns=inkling-2-mini-w4-native
+mac litert-lm litert-community/Inkling-2-Mini/Inkling-2-Mini_mixed_int4_gpu long-context-1024-gen256 runs=4 context-tokens=2048 turns=inkling-2-mini-w4-text
+mac litert-lm litert-community/Inkling-2-Mini/Inkling-2-Mini_mixed_int4_moe_fused_gpu long-context-1024-gen256 runs=4 context-tokens=2048 turns=inkling-2-mini-w4-text
+mac litert-lm litert-community/Inkling-2-Mini/Inkling-2-Mini_mixed_int4_moe_gpu long-context-1024-gen256 runs=4 context-tokens=2048 turns=inkling-2-mini-w4-text

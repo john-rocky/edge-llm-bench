@@ -249,6 +249,778 @@
         "Qwen3.8-27B_mixed_int4_gpu_composite_channels_last.litertlm"
       ],
       "primaryFile": "Qwen3.8-27B_mixed_int4_gpu_composite_channels_last.litertlm"
+    },
+    {
+      "id": "litert-community/Falcon-H1R-7B/Falcon-H1R-7B_int4",
+      "displayName": "Falcon-H1R-7B_int4.litertlm",
+      "quantization": "body INT4 block 32; embedding INT8 per channel; head INT8 per channel",
+      "hfRepoId": "litert-community/Falcon-H1R-7B",
+      "hfFilePatterns": [
+        "Falcon-H1R-7B_int4.litertlm"
+      ],
+      "primaryFile": "Falcon-H1R-7B_int4.litertlm",
+      "onDiskSizeMB": 4689
+    },
+    {
+      "id": "litert-community/Falcon-H1R-7B/Falcon-H1R-7B_int4_gpu_composite_v0200",
+      "displayName": "Falcon-H1R-7B_int4_gpu_composite_v0200.litertlm",
+      "quantization": "int4 (file name)",
+      "hfRepoId": "litert-community/Falcon-H1R-7B",
+      "hfFilePatterns": [
+        "Falcon-H1R-7B_int4_gpu_composite_v0200.litertlm"
+      ],
+      "primaryFile": "Falcon-H1R-7B_int4_gpu_composite_v0200.litertlm",
+      "onDiskSizeMB": 4640
+    },
+    {
+      "id": "litert-community/G9v3-3B/G9v3-3B_int4_gpu_composite_v0200",
+      "displayName": "G9v3-3B_int4_gpu_composite_v0200.litertlm",
+      "quantization": "int4 (file name)",
+      "hfRepoId": "litert-community/G9v3-3B",
+      "hfFilePatterns": [
+        "G9v3-3B_int4_gpu_composite_v0200.litertlm"
+      ],
+      "primaryFile": "G9v3-3B_int4_gpu_composite_v0200.litertlm",
+      "onDiskSizeMB": 2120
+    },
+    {
+      "id": "litert-community/G9v3-3B/G9v3-3B_int4_mac_gpu_v0200",
+      "displayName": "G9v3-3B_int4_mac_gpu_v0200.litertlm",
+      "quantization": "int4 (file name)",
+      "hfRepoId": "litert-community/G9v3-3B",
+      "hfFilePatterns": [
+        "G9v3-3B_int4_mac_gpu_v0200.litertlm"
+      ],
+      "primaryFile": "G9v3-3B_int4_mac_gpu_v0200.litertlm",
+      "onDiskSizeMB": 2090
+    },
+    {
+      "id": "litert-community/gemma-4-12B-it-litert-lm/gemma-4-12B-it-gpu",
+      "displayName": "gemma-4-12B-it-gpu.litertlm",
+      "quantization": "body INT4 per channel; embedding INT4 per channel",
+      "hfRepoId": "litert-community/gemma-4-12B-it-litert-lm",
+      "hfFilePatterns": [
+        "gemma-4-12B-it-gpu.litertlm"
+      ],
+      "primaryFile": "gemma-4-12B-it-gpu.litertlm",
+      "onDiskSizeMB": 6410
+    },
+    {
+      "id": "litert-community/granite-4.2-3b/granite-4.2-3b_int4_gpu_composite_v0200",
+      "displayName": "Granite 4.2 3B (w4e8)",
+      "quantization": "body INT4 block 32; embedding INT8 per channel; head INT4 block 32",
+      "hfRepoId": "litert-community/granite-4.2-3b",
+      "hfFilePatterns": [
+        "granite-4.2-3b_int4_gpu_composite_v0200.litertlm"
+      ],
+      "primaryFile": "granite-4.2-3b_int4_gpu_composite_v0200.litertlm",
+      "onDiskSizeMB": 2203,
+      "parameterCountB": 3.66
+    },
+    {
+      "id": "litert-community/granite-4.2-3b/granite-4.2-3b_int4_mac_gpu_v0200",
+      "displayName": "granite-4.2-3b_int4_mac_gpu_v0200.litertlm",
+      "quantization": "int4 (file name)",
+      "hfRepoId": "litert-community/granite-4.2-3b",
+      "hfFilePatterns": [
+        "granite-4.2-3b_int4_mac_gpu_v0200.litertlm"
+      ],
+      "primaryFile": "granite-4.2-3b_int4_mac_gpu_v0200.litertlm",
+      "onDiskSizeMB": 2190
+    },
+    {
+      "id": "litert-community/granite-4.2-3b/granite-4.2-3b_int8",
+      "displayName": "Granite 4.2 3B (w8)",
+      "quantization": "body INT8 per channel; embedding INT8 per channel; head INT8 per channel",
+      "hfRepoId": "litert-community/granite-4.2-3b",
+      "hfFilePatterns": [
+        "granite-4.2-3b_int8.litertlm"
+      ],
+      "primaryFile": "granite-4.2-3b_int8.litertlm",
+      "onDiskSizeMB": 3762,
+      "parameterCountB": 3.66
+    },
+    {
+      "id": "litert-community/granite-4.2-3b/granite-4.2-3b_int8_mac_gpu_v0200",
+      "displayName": "granite-4.2-3b_int8_mac_gpu_v0200.litertlm",
+      "quantization": "int8 (file name)",
+      "hfRepoId": "litert-community/granite-4.2-3b",
+      "hfFilePatterns": [
+        "granite-4.2-3b_int8_mac_gpu_v0200.litertlm"
+      ],
+      "primaryFile": "granite-4.2-3b_int8_mac_gpu_v0200.litertlm",
+      "onDiskSizeMB": 3670
+    },
+    {
+      "id": "litert-community/granite-4.2-8b/granite-4.2-8b_int4",
+      "displayName": "granite-4.2-8b_int4.litertlm",
+      "quantization": "body INT4 block 32; embedding INT8 per channel; head INT4 block 32",
+      "hfRepoId": "litert-community/granite-4.2-8b",
+      "hfFilePatterns": [
+        "granite-4.2-8b_int4.litertlm"
+      ],
+      "primaryFile": "granite-4.2-8b_int4.litertlm",
+      "onDiskSizeMB": 5156
+    },
+    {
+      "id": "litert-community/granite-4.2-8b/granite-4.2-8b_int4_decode-lookup",
+      "displayName": "Granite 4.2 8B (w4e8)",
+      "quantization": "body INT4 block 32; embedding INT8 per channel; head INT4 block 32",
+      "hfRepoId": "litert-community/granite-4.2-8b",
+      "hfFilePatterns": [
+        "granite-4.2-8b_int4_decode-lookup.litertlm"
+      ],
+      "primaryFile": "granite-4.2-8b_int4_decode-lookup.litertlm",
+      "onDiskSizeMB": 5157,
+      "parameterCountB": 8.79
+    },
+    {
+      "id": "litert-community/granite-4.2-8b/granite-4.2-8b_int4_mac_gpu_v0200",
+      "displayName": "granite-4.2-8b_int4_mac_gpu_v0200.litertlm",
+      "quantization": "int4 (file name)",
+      "hfRepoId": "litert-community/granite-4.2-8b",
+      "hfFilePatterns": [
+        "granite-4.2-8b_int4_mac_gpu_v0200.litertlm"
+      ],
+      "primaryFile": "granite-4.2-8b_int4_mac_gpu_v0200.litertlm",
+      "onDiskSizeMB": 5140
+    },
+    {
+      "id": "litert-community/Inkling-2-Mini/Inkling-2-Mini_mixed_int4_gpu",
+      "displayName": "Inkling-2-Mini_mixed_int4_gpu.litertlm",
+      "quantization": "body INT4 block 32, INT8 per channel; embedding INT8 per channel; head INT8 per channel",
+      "hfRepoId": "litert-community/Inkling-2-Mini",
+      "hfFilePatterns": [
+        "Inkling-2-Mini_mixed_int4_gpu.litertlm"
+      ],
+      "primaryFile": "Inkling-2-Mini_mixed_int4_gpu.litertlm",
+      "onDiskSizeMB": 20170
+    },
+    {
+      "id": "litert-community/Inkling-2-Mini/Inkling-2-Mini_mixed_int4_moe_fused_gpu",
+      "displayName": "Inkling-2-Mini_mixed_int4_moe_fused_gpu.litertlm",
+      "quantization": "body INT4 block 32, INT8 block 2304, INT8 block 1152, INT8 per channel; embedding INT8 per channel; head INT8 per channel",
+      "hfRepoId": "litert-community/Inkling-2-Mini",
+      "hfFilePatterns": [
+        "Inkling-2-Mini_mixed_int4_moe_fused_gpu.litertlm"
+      ],
+      "primaryFile": "Inkling-2-Mini_mixed_int4_moe_fused_gpu.litertlm",
+      "onDiskSizeMB": 19913
+    },
+    {
+      "id": "litert-community/Inkling-2-Mini/Inkling-2-Mini_mixed_int4_moe_gpu",
+      "displayName": "Inkling-2-Mini_mixed_int4_moe_gpu.litertlm",
+      "quantization": "body INT4 block 32, INT8 block 2304, INT8 block 1152, INT8 per channel; embedding INT8 per channel; head INT8 per channel",
+      "hfRepoId": "litert-community/Inkling-2-Mini",
+      "hfFilePatterns": [
+        "Inkling-2-Mini_mixed_int4_moe_gpu.litertlm"
+      ],
+      "primaryFile": "Inkling-2-Mini_mixed_int4_moe_gpu.litertlm",
+      "onDiskSizeMB": 19910
+    },
+    {
+      "id": "litert-community/LFM2.5-1.2B-Instruct/LFM2.5-1.2B-Instruct_int4",
+      "displayName": "LFM2.5-1.2B-Instruct (w4h8)",
+      "quantization": "body INT4 block 32; embedding INT8 per channel",
+      "hfRepoId": "litert-community/LFM2.5-1.2B-Instruct",
+      "hfFilePatterns": [
+        "LFM2.5-1.2B-Instruct_int4.litertlm"
+      ],
+      "primaryFile": "LFM2.5-1.2B-Instruct_int4.litertlm",
+      "onDiskSizeMB": 736,
+      "parameterCountB": 1.17
+    },
+    {
+      "id": "litert-community/LFM2.5-1.2B-Instruct/LFM2.5-1.2B-Instruct_int4_v0200",
+      "displayName": "LFM2.5-1.2B-Instruct (w4h8)",
+      "quantization": "body INT4 block 32; embedding INT8 per channel",
+      "hfRepoId": "litert-community/LFM2.5-1.2B-Instruct",
+      "hfFilePatterns": [
+        "LFM2.5-1.2B-Instruct_int4_v0200.litertlm"
+      ],
+      "primaryFile": "LFM2.5-1.2B-Instruct_int4_v0200.litertlm",
+      "onDiskSizeMB": 737,
+      "parameterCountB": 1.17
+    },
+    {
+      "id": "litert-community/LFM2.5-1.2B-Instruct/LFM2.5-1.2B-Instruct_int8",
+      "displayName": "LFM2.5-1.2B-Instruct (w8)",
+      "quantization": "body INT8 per channel; embedding INT8 per channel",
+      "hfRepoId": "litert-community/LFM2.5-1.2B-Instruct",
+      "hfFilePatterns": [
+        "LFM2.5-1.2B-Instruct_int8.litertlm"
+      ],
+      "primaryFile": "LFM2.5-1.2B-Instruct_int8.litertlm",
+      "onDiskSizeMB": 1247,
+      "parameterCountB": 1.17
+    },
+    {
+      "id": "litert-community/LFM2.5-1.2B-Instruct/LFM2.5-1.2B-Instruct_int8_v0200",
+      "displayName": "LFM2.5-1.2B-Instruct (w8)",
+      "quantization": "body INT8 per channel; embedding INT8 per channel",
+      "hfRepoId": "litert-community/LFM2.5-1.2B-Instruct",
+      "hfFilePatterns": [
+        "LFM2.5-1.2B-Instruct_int8_v0200.litertlm"
+      ],
+      "primaryFile": "LFM2.5-1.2B-Instruct_int8_v0200.litertlm",
+      "onDiskSizeMB": 1249,
+      "parameterCountB": 1.17
+    },
+    {
+      "id": "litert-community/LFM2.5-1.2B-Thinking/LFM2.5-1.2B-Thinking_int4",
+      "displayName": "LFM2.5-1.2B-Thinking (w4h8)",
+      "quantization": "body INT4 block 32; embedding INT8 per channel",
+      "hfRepoId": "litert-community/LFM2.5-1.2B-Thinking",
+      "hfFilePatterns": [
+        "LFM2.5-1.2B-Thinking_int4.litertlm"
+      ],
+      "primaryFile": "LFM2.5-1.2B-Thinking_int4.litertlm",
+      "onDiskSizeMB": 736,
+      "parameterCountB": 1.17
+    },
+    {
+      "id": "litert-community/LFM2.5-1.2B-Thinking/LFM2.5-1.2B-Thinking_int4_gpu",
+      "displayName": "LFM2.5-1.2B-Thinking_int4_gpu.litertlm",
+      "quantization": "body INT4 block 32; embedding INT8 per channel",
+      "hfRepoId": "litert-community/LFM2.5-1.2B-Thinking",
+      "hfFilePatterns": [
+        "LFM2.5-1.2B-Thinking_int4_gpu.litertlm"
+      ],
+      "primaryFile": "LFM2.5-1.2B-Thinking_int4_gpu.litertlm",
+      "onDiskSizeMB": 736
+    },
+    {
+      "id": "litert-community/LFM2.5-1.2B-Thinking/LFM2.5-1.2B-Thinking_int4_v0200",
+      "displayName": "LFM2.5-1.2B-Thinking (w4h8)",
+      "quantization": "body INT4 block 32; embedding INT8 per channel",
+      "hfRepoId": "litert-community/LFM2.5-1.2B-Thinking",
+      "hfFilePatterns": [
+        "LFM2.5-1.2B-Thinking_int4_v0200.litertlm"
+      ],
+      "primaryFile": "LFM2.5-1.2B-Thinking_int4_v0200.litertlm",
+      "onDiskSizeMB": 737,
+      "parameterCountB": 1.17
+    },
+    {
+      "id": "litert-community/LFM2.5-1.2B-Thinking/LFM2.5-1.2B-Thinking_int8",
+      "displayName": "LFM2.5-1.2B-Thinking (w8)",
+      "quantization": "body INT8 per channel; embedding INT8 per channel",
+      "hfRepoId": "litert-community/LFM2.5-1.2B-Thinking",
+      "hfFilePatterns": [
+        "LFM2.5-1.2B-Thinking_int8.litertlm"
+      ],
+      "primaryFile": "LFM2.5-1.2B-Thinking_int8.litertlm",
+      "onDiskSizeMB": 1245,
+      "parameterCountB": 1.17
+    },
+    {
+      "id": "litert-community/LFM2.5-1.2B-Thinking/LFM2.5-1.2B-Thinking_int8_gpu",
+      "displayName": "LFM2.5-1.2B-Thinking_int8_gpu.litertlm",
+      "quantization": "body INT8 per channel; embedding INT8 per channel",
+      "hfRepoId": "litert-community/LFM2.5-1.2B-Thinking",
+      "hfFilePatterns": [
+        "LFM2.5-1.2B-Thinking_int8_gpu.litertlm"
+      ],
+      "primaryFile": "LFM2.5-1.2B-Thinking_int8_gpu.litertlm",
+      "onDiskSizeMB": 1245
+    },
+    {
+      "id": "litert-community/LFM2.5-1.2B-Thinking/LFM2.5-1.2B-Thinking_int8_v0200",
+      "displayName": "LFM2.5-1.2B-Thinking (w8)",
+      "quantization": "body INT8 per channel; embedding INT8 per channel",
+      "hfRepoId": "litert-community/LFM2.5-1.2B-Thinking",
+      "hfFilePatterns": [
+        "LFM2.5-1.2B-Thinking_int8_v0200.litertlm"
+      ],
+      "primaryFile": "LFM2.5-1.2B-Thinking_int8_v0200.litertlm",
+      "onDiskSizeMB": 1249,
+      "parameterCountB": 1.17
+    },
+    {
+      "id": "litert-community/LFM2.5-2.6B/LFM2.5-2.6B_int4_v0200",
+      "displayName": "LFM2.5-2.6B (w4h8)",
+      "quantization": "body INT4 block 32; embedding INT8 per channel",
+      "hfRepoId": "litert-community/LFM2.5-2.6B",
+      "hfFilePatterns": [
+        "LFM2.5-2.6B_int4_v0200.litertlm"
+      ],
+      "primaryFile": "LFM2.5-2.6B_int4_v0200.litertlm",
+      "onDiskSizeMB": 1670,
+      "parameterCountB": 2.7
+    },
+    {
+      "id": "litert-community/LFM2.5-2.6B/LFM2.5-2.6B_int8",
+      "displayName": "LFM2.5-2.6B (w8)",
+      "quantization": "body INT8 per channel; embedding INT8 per channel",
+      "hfRepoId": "litert-community/LFM2.5-2.6B",
+      "hfFilePatterns": [
+        "LFM2.5-2.6B_int8.litertlm"
+      ],
+      "primaryFile": "LFM2.5-2.6B_int8.litertlm",
+      "onDiskSizeMB": 2868,
+      "parameterCountB": 2.7
+    },
+    {
+      "id": "litert-community/LFM2.5-2.6B/LFM2.5-2.6B_int8_v0200",
+      "displayName": "LFM2.5-2.6B (w8)",
+      "quantization": "body INT8 per channel; embedding INT8 per channel",
+      "hfRepoId": "litert-community/LFM2.5-2.6B",
+      "hfFilePatterns": [
+        "LFM2.5-2.6B_int8_v0200.litertlm"
+      ],
+      "primaryFile": "LFM2.5-2.6B_int8_v0200.litertlm",
+      "onDiskSizeMB": 2868,
+      "parameterCountB": 2.7
+    },
+    {
+      "id": "litert-community/LFM2.5-230M/LFM2.5-230M_int4_v0200",
+      "displayName": "LFM2.5-230M_int4_v0200.litertlm",
+      "quantization": "body INT4 block 32; embedding INT8 per channel",
+      "hfRepoId": "litert-community/LFM2.5-230M",
+      "hfFilePatterns": [
+        "LFM2.5-230M_int4_v0200.litertlm"
+      ],
+      "primaryFile": "LFM2.5-230M_int4_v0200.litertlm",
+      "onDiskSizeMB": 178
+    },
+    {
+      "id": "litert-community/LFM2.5-230M/LFM2.5-230M_int8",
+      "displayName": "LFM2.5-230M (Q4_K_M) (w8)",
+      "quantization": "body INT8 per channel; embedding INT8 per channel",
+      "hfRepoId": "litert-community/LFM2.5-230M",
+      "hfFilePatterns": [
+        "LFM2.5-230M_int8.litertlm"
+      ],
+      "primaryFile": "LFM2.5-230M_int8.litertlm",
+      "onDiskSizeMB": 266,
+      "parameterCountB": 0.23
+    },
+    {
+      "id": "litert-community/LFM2.5-230M/LFM2.5-230M_int8_ekv2048",
+      "displayName": "LFM2.5-230M_int8_ekv2048.litertlm",
+      "quantization": "body INT8 per channel; embedding INT8 per channel",
+      "hfRepoId": "litert-community/LFM2.5-230M",
+      "hfFilePatterns": [
+        "LFM2.5-230M_int8_ekv2048.litertlm"
+      ],
+      "primaryFile": "LFM2.5-230M_int8_ekv2048.litertlm",
+      "onDiskSizeMB": 251
+    },
+    {
+      "id": "litert-community/LFM2.5-230M/LFM2.5-230M_int8_v0200",
+      "displayName": "LFM2.5-230M (Q4_K_M) (w8)",
+      "quantization": "body INT8 per channel; embedding INT8 per channel",
+      "hfRepoId": "litert-community/LFM2.5-230M",
+      "hfFilePatterns": [
+        "LFM2.5-230M_int8_v0200.litertlm"
+      ],
+      "primaryFile": "LFM2.5-230M_int8_v0200.litertlm",
+      "onDiskSizeMB": 268,
+      "parameterCountB": 0.23
+    },
+    {
+      "id": "litert-community/LFM2.5-350M/LFM2.5-350M_int8",
+      "displayName": "LFM2.5-350M (Q4_K_M) (w8)",
+      "quantization": "body INT8 per channel; embedding INT8 per channel",
+      "hfRepoId": "litert-community/LFM2.5-350M",
+      "hfFilePatterns": [
+        "LFM2.5-350M_int8.litertlm"
+      ],
+      "primaryFile": "LFM2.5-350M_int8.litertlm",
+      "onDiskSizeMB": 404,
+      "parameterCountB": 0.35
+    },
+    {
+      "id": "litert-community/LFM2.5-350M/LFM2.5-350M_int8_ekv2048",
+      "displayName": "LFM2.5-350M_int8_ekv2048.litertlm",
+      "quantization": "body INT8 per channel; embedding INT8 per channel",
+      "hfRepoId": "litert-community/LFM2.5-350M",
+      "hfFilePatterns": [
+        "LFM2.5-350M_int8_ekv2048.litertlm"
+      ],
+      "primaryFile": "LFM2.5-350M_int8_ekv2048.litertlm",
+      "onDiskSizeMB": 384
+    },
+    {
+      "id": "litert-community/LFM2.5-350M/LFM2.5-350M_int8_v0200",
+      "displayName": "LFM2.5-350M (Q4_K_M) (w8)",
+      "quantization": "body INT8 per channel; embedding INT8 per channel",
+      "hfRepoId": "litert-community/LFM2.5-350M",
+      "hfFilePatterns": [
+        "LFM2.5-350M_int8_v0200.litertlm"
+      ],
+      "primaryFile": "LFM2.5-350M_int8_v0200.litertlm",
+      "onDiskSizeMB": 406,
+      "parameterCountB": 0.35
+    },
+    {
+      "id": "litert-community/Ministral-3-3B-Instruct-2512/Ministral-3-3B-Instruct-2512_q4_gpu_composite_v0200",
+      "displayName": "Ministral 3 3B (w4e8)",
+      "quantization": "body INT4 block 32; embedding INT8 per channel; head INT4 block 32",
+      "hfRepoId": "litert-community/Ministral-3-3B-Instruct-2512",
+      "hfFilePatterns": [
+        "Ministral-3-3B-Instruct-2512_q4_gpu_composite_v0200.litertlm"
+      ],
+      "primaryFile": "Ministral-3-3B-Instruct-2512_q4_gpu_composite_v0200.litertlm",
+      "onDiskSizeMB": 2344,
+      "parameterCountB": 3.85
+    },
+    {
+      "id": "litert-community/Ministral-3-3B-Instruct-2512/Ministral-3-3B-Instruct-2512_q4_mac_gpu_v0200",
+      "displayName": "Ministral-3-3B-Instruct-2512_q4_mac_gpu_v0200.litertlm",
+      "quantization": "q4 (file name)",
+      "hfRepoId": "litert-community/Ministral-3-3B-Instruct-2512",
+      "hfFilePatterns": [
+        "Ministral-3-3B-Instruct-2512_q4_mac_gpu_v0200.litertlm"
+      ],
+      "primaryFile": "Ministral-3-3B-Instruct-2512_q4_mac_gpu_v0200.litertlm",
+      "onDiskSizeMB": 2340
+    },
+    {
+      "id": "litert-community/Ministral-3-8B-Instruct-2512/Ministral-3-8B-Instruct-2512_int4",
+      "displayName": "Ministral 3 8B (w4e8)",
+      "quantization": "body INT4 block 32; embedding INT8 per channel; head INT4 block 32",
+      "hfRepoId": "litert-community/Ministral-3-8B-Instruct-2512",
+      "hfFilePatterns": [
+        "Ministral-3-8B-Instruct-2512_int4.litertlm"
+      ],
+      "primaryFile": "Ministral-3-8B-Instruct-2512_int4.litertlm",
+      "onDiskSizeMB": 5039,
+      "parameterCountB": 8.92
+    },
+    {
+      "id": "litert-community/Ministral-3-8B-Instruct-2512/Ministral-3-8B-Instruct-2512_int4_mac_gpu_v0200",
+      "displayName": "Ministral-3-8B-Instruct-2512_int4_mac_gpu_v0200.litertlm",
+      "quantization": "int4 (file name)",
+      "hfRepoId": "litert-community/Ministral-3-8B-Instruct-2512",
+      "hfFilePatterns": [
+        "Ministral-3-8B-Instruct-2512_int4_mac_gpu_v0200.litertlm"
+      ],
+      "primaryFile": "Ministral-3-8B-Instruct-2512_int4_mac_gpu_v0200.litertlm",
+      "onDiskSizeMB": 5030
+    },
+    {
+      "id": "litert-community/Nanbeige4.2-3B/model",
+      "displayName": "Nanbeige4.2-3B (Q4_K_M) (w4e8)",
+      "quantization": "body INT4 block 32; embedding INT8 per channel; head INT4 block 32",
+      "hfRepoId": "litert-community/Nanbeige4.2-3B",
+      "hfFilePatterns": [
+        "model.litertlm"
+      ],
+      "primaryFile": "model.litertlm",
+      "onDiskSizeMB": 2579,
+      "parameterCountB": 4.17
+    },
+    {
+      "id": "litert-community/NVIDIA-Nemotron-Nano-9B-v2/NVIDIA-Nemotron-Nano-9B-v2_int4",
+      "displayName": "NVIDIA-Nemotron-Nano-9B-v2_int4.litertlm",
+      "quantization": "body INT4 block 32, FLOAT32; embedding INT8 per channel; head INT8 per channel",
+      "hfRepoId": "litert-community/NVIDIA-Nemotron-Nano-9B-v2",
+      "hfFilePatterns": [
+        "NVIDIA-Nemotron-Nano-9B-v2_int4.litertlm"
+      ],
+      "primaryFile": "NVIDIA-Nemotron-Nano-9B-v2_int4.litertlm",
+      "onDiskSizeMB": 5593
+    },
+    {
+      "id": "litert-community/NVIDIA-Nemotron-Nano-9B-v2/NVIDIA-Nemotron-Nano-9B-v2_int4_gpu_composite_v0200",
+      "displayName": "NVIDIA-Nemotron-Nano-9B-v2_int4_gpu_composite_v0200.litertlm",
+      "quantization": "int4 (file name)",
+      "hfRepoId": "litert-community/NVIDIA-Nemotron-Nano-9B-v2",
+      "hfFilePatterns": [
+        "NVIDIA-Nemotron-Nano-9B-v2_int4_gpu_composite_v0200.litertlm"
+      ],
+      "primaryFile": "NVIDIA-Nemotron-Nano-9B-v2_int4_gpu_composite_v0200.litertlm",
+      "onDiskSizeMB": 5540
+    },
+    {
+      "id": "litert-community/Olmo-3-7B-Think/Olmo-3-7B-Think_int4",
+      "displayName": "Olmo 3 7B Think (w4e8)",
+      "quantization": "body INT4 block 32; embedding INT8 per channel; head INT4 block 32",
+      "hfRepoId": "litert-community/Olmo-3-7B-Think",
+      "hfFilePatterns": [
+        "Olmo-3-7B-Think_int4.litertlm"
+      ],
+      "primaryFile": "Olmo-3-7B-Think_int4.litertlm",
+      "onDiskSizeMB": 4310,
+      "parameterCountB": 7
+    },
+    {
+      "id": "litert-community/Olmo-3-7B-Think/Olmo-3-7B-Think_int4_c2048",
+      "displayName": "Olmo-3-7B-Think_int4_c2048.litertlm",
+      "quantization": "body INT4 block 32; embedding INT8 per channel; head INT4 block 32",
+      "hfRepoId": "litert-community/Olmo-3-7B-Think",
+      "hfFilePatterns": [
+        "Olmo-3-7B-Think_int4_c2048.litertlm"
+      ],
+      "primaryFile": "Olmo-3-7B-Think_int4_c2048.litertlm",
+      "onDiskSizeMB": 4310
+    },
+    {
+      "id": "litert-community/Olmo-3-7B-Think/Olmo-3-7B-Think_int4_gpu_composite_v0200",
+      "displayName": "Olmo-3-7B-Think_int4_gpu_composite_v0200.litertlm",
+      "quantization": "int4 (file name)",
+      "hfRepoId": "litert-community/Olmo-3-7B-Think",
+      "hfFilePatterns": [
+        "Olmo-3-7B-Think_int4_gpu_composite_v0200.litertlm"
+      ],
+      "primaryFile": "Olmo-3-7B-Think_int4_gpu_composite_v0200.litertlm",
+      "onDiskSizeMB": 4300
+    },
+    {
+      "id": "litert-community/Ornith-1.5-9B/Ornith-1.5-9B_int8",
+      "displayName": "Ornith-1.5-9B_int8.litertlm",
+      "quantization": "body INT8 per channel, FLOAT32; embedding INT8 per channel; head INT8 per channel",
+      "hfRepoId": "litert-community/Ornith-1.5-9B",
+      "hfFilePatterns": [
+        "Ornith-1.5-9B_int8.litertlm"
+      ],
+      "primaryFile": "Ornith-1.5-9B_int8.litertlm",
+      "onDiskSizeMB": 9201
+    },
+    {
+      "id": "litert-community/Ornith-1.5-9B/Ornith-1.5-9B_int8_gpu_composite_v0200",
+      "displayName": "Ornith-1.5-9B (Q4_K_M) (w8)",
+      "quantization": "body INT8 per channel; embedding INT8 per channel; head INT8 per channel",
+      "hfRepoId": "litert-community/Ornith-1.5-9B",
+      "hfFilePatterns": [
+        "Ornith-1.5-9B_int8_gpu_composite_v0200.litertlm"
+      ],
+      "primaryFile": "Ornith-1.5-9B_int8_gpu_composite_v0200.litertlm",
+      "onDiskSizeMB": 9169,
+      "parameterCountB": 9.65
+    },
+    {
+      "id": "litert-community/Ornith-1.5-9B/Ornith-1.5-9B_mixed_int4",
+      "displayName": "Ornith-1.5-9B_mixed_int4.litertlm",
+      "quantization": "body INT4 block 32, FLOAT32; embedding INT8 per channel; head INT8 per channel",
+      "hfRepoId": "litert-community/Ornith-1.5-9B",
+      "hfFilePatterns": [
+        "Ornith-1.5-9B_mixed_int4.litertlm"
+      ],
+      "primaryFile": "Ornith-1.5-9B_mixed_int4.litertlm",
+      "onDiskSizeMB": 6060
+    },
+    {
+      "id": "litert-community/Ornith-1.5-9B/Ornith-1.5-9B_mixed_int4_fp16_gpu_composite_v0200",
+      "displayName": "Ornith-1.5-9B_mixed_int4_fp16_gpu_composite_v0200.litertlm",
+      "quantization": "mixed int4 (file name)",
+      "hfRepoId": "litert-community/Ornith-1.5-9B",
+      "hfFilePatterns": [
+        "Ornith-1.5-9B_mixed_int4_fp16_gpu_composite_v0200.litertlm"
+      ],
+      "primaryFile": "Ornith-1.5-9B_mixed_int4_fp16_gpu_composite_v0200.litertlm",
+      "onDiskSizeMB": 6030
+    },
+    {
+      "id": "litert-community/Ornith-1.5-9B/Ornith-1.5-9B_mixed_int4_gpu_composite_v0200",
+      "displayName": "Ornith-1.5-9B_mixed_int4_gpu_composite_v0200.litertlm",
+      "quantization": "body INT4 block 32; embedding INT8 per channel; head INT8 per channel",
+      "hfRepoId": "litert-community/Ornith-1.5-9B",
+      "hfFilePatterns": [
+        "Ornith-1.5-9B_mixed_int4_gpu_composite_v0200.litertlm"
+      ],
+      "primaryFile": "Ornith-1.5-9B_mixed_int4_gpu_composite_v0200.litertlm",
+      "onDiskSizeMB": 6025
+    },
+    {
+      "id": "litert-community/Qwen3.5-2B/Qwen3.5-2B_int8_fp16_gpu_composite_v0200",
+      "displayName": "Qwen3.5-2B_int8_fp16_gpu_composite_v0200.litertlm",
+      "quantization": "body INT8 per channel; embedding INT8 per channel",
+      "hfRepoId": "litert-community/Qwen3.5-2B",
+      "hfFilePatterns": [
+        "Qwen3.5-2B_int8_fp16_gpu_composite_v0200.litertlm"
+      ],
+      "primaryFile": "Qwen3.5-2B_int8_fp16_gpu_composite_v0200.litertlm",
+      "onDiskSizeMB": 2044
+    },
+    {
+      "id": "litert-community/Qwen3.5-2B/Qwen3.5-2B_int8_fp16_mac_gpu_v0200",
+      "displayName": "Qwen3.5-2B_int8_fp16_mac_gpu_v0200.litertlm",
+      "quantization": "int8 (file name)",
+      "hfRepoId": "litert-community/Qwen3.5-2B",
+      "hfFilePatterns": [
+        "Qwen3.5-2B_int8_fp16_mac_gpu_v0200.litertlm"
+      ],
+      "primaryFile": "Qwen3.5-2B_int8_fp16_mac_gpu_v0200.litertlm",
+      "onDiskSizeMB": 1930
+    },
+    {
+      "id": "litert-community/Qwen3.5-2B/Qwen3.5-2B_int8_gpu_composite_v0200",
+      "displayName": "Qwen3.5 2B (w8)",
+      "quantization": "body INT8 per channel; embedding INT8 per channel",
+      "hfRepoId": "litert-community/Qwen3.5-2B",
+      "hfFilePatterns": [
+        "Qwen3.5-2B_int8_gpu_composite_v0200.litertlm"
+      ],
+      "primaryFile": "Qwen3.5-2B_int8_gpu_composite_v0200.litertlm",
+      "onDiskSizeMB": 2043,
+      "parameterCountB": 2.27,
+      "chatTemplateThinking": false
+    },
+    {
+      "id": "litert-community/Qwen3.5-4B/Qwen3.5-4B_int8",
+      "displayName": "Qwen3.5-4B_int8.litertlm",
+      "quantization": "body INT8 per channel, FLOAT32; embedding INT8 per channel",
+      "hfRepoId": "litert-community/Qwen3.5-4B",
+      "hfFilePatterns": [
+        "Qwen3.5-4B_int8.litertlm"
+      ],
+      "primaryFile": "Qwen3.5-4B_int8.litertlm",
+      "onDiskSizeMB": 4419
+    },
+    {
+      "id": "litert-community/Qwen3.5-4B/Qwen3.5-4B_int8_gpu_composite_v0200",
+      "displayName": "Qwen3.5 4B (w8)",
+      "quantization": "body INT8 per channel; embedding INT8 per channel",
+      "hfRepoId": "litert-community/Qwen3.5-4B",
+      "hfFilePatterns": [
+        "Qwen3.5-4B_int8_gpu_composite_v0200.litertlm"
+      ],
+      "primaryFile": "Qwen3.5-4B_int8_gpu_composite_v0200.litertlm",
+      "onDiskSizeMB": 4355,
+      "parameterCountB": 4.66,
+      "chatTemplateThinking": false
+    },
+    {
+      "id": "litert-community/Qwen3.5-4B/Qwen3.5-4B_mixed_int4_fp16_gpu_composite_v0200",
+      "displayName": "Qwen3.5-4B_mixed_int4_fp16_gpu_composite_v0200.litertlm",
+      "quantization": "body INT4 block 32; embedding INT8 per channel",
+      "hfRepoId": "litert-community/Qwen3.5-4B",
+      "hfFilePatterns": [
+        "Qwen3.5-4B_mixed_int4_fp16_gpu_composite_v0200.litertlm"
+      ],
+      "primaryFile": "Qwen3.5-4B_mixed_int4_fp16_gpu_composite_v0200.litertlm",
+      "onDiskSizeMB": 2698
+    },
+    {
+      "id": "litert-community/Qwen3.5-4B/Qwen3.5-4B_mixed_int4_gpu_composite_v0200",
+      "displayName": "Qwen3.5 4B (w4h8)",
+      "quantization": "body INT4 block 32; embedding INT8 per channel",
+      "hfRepoId": "litert-community/Qwen3.5-4B",
+      "hfFilePatterns": [
+        "Qwen3.5-4B_mixed_int4_gpu_composite_v0200.litertlm"
+      ],
+      "primaryFile": "Qwen3.5-4B_mixed_int4_gpu_composite_v0200.litertlm",
+      "onDiskSizeMB": 2698,
+      "parameterCountB": 4.66,
+      "chatTemplateThinking": false
+    },
+    {
+      "id": "litert-community/Qwen3.5-9B/Qwen3.5-9B_int8",
+      "displayName": "Qwen3.5-9B_int8.litertlm",
+      "quantization": "body INT8 per channel, FLOAT32; embedding INT8 per channel; head INT8 per channel",
+      "hfRepoId": "litert-community/Qwen3.5-9B",
+      "hfFilePatterns": [
+        "Qwen3.5-9B_int8.litertlm"
+      ],
+      "primaryFile": "Qwen3.5-9B_int8.litertlm",
+      "onDiskSizeMB": 9201
+    },
+    {
+      "id": "litert-community/Qwen3.5-9B/Qwen3.5-9B_int8_gpu_composite_v0200",
+      "displayName": "Qwen3.5 9B (w8)",
+      "quantization": "body INT8 per channel; embedding INT8 per channel; head INT8 per channel",
+      "hfRepoId": "litert-community/Qwen3.5-9B",
+      "hfFilePatterns": [
+        "Qwen3.5-9B_int8_gpu_composite_v0200.litertlm"
+      ],
+      "primaryFile": "Qwen3.5-9B_int8_gpu_composite_v0200.litertlm",
+      "onDiskSizeMB": 9169,
+      "parameterCountB": 9.65,
+      "chatTemplateThinking": false
+    },
+    {
+      "id": "litert-community/Qwen3.5-9B/Qwen3.5-9B_mixed_int4",
+      "displayName": "Qwen3.5-9B_mixed_int4.litertlm",
+      "quantization": "body INT4 block 32, FLOAT32; embedding INT8 per channel; head INT8 per channel",
+      "hfRepoId": "litert-community/Qwen3.5-9B",
+      "hfFilePatterns": [
+        "Qwen3.5-9B_mixed_int4.litertlm"
+      ],
+      "primaryFile": "Qwen3.5-9B_mixed_int4.litertlm",
+      "onDiskSizeMB": 6060
+    },
+    {
+      "id": "litert-community/Qwen3.5-9B/Qwen3.5-9B_mixed_int4_fp16_gpu_composite_v0200",
+      "displayName": "Qwen3.5-9B_mixed_int4_fp16_gpu_composite_v0200.litertlm",
+      "quantization": "mixed int4 (file name)",
+      "hfRepoId": "litert-community/Qwen3.5-9B",
+      "hfFilePatterns": [
+        "Qwen3.5-9B_mixed_int4_fp16_gpu_composite_v0200.litertlm"
+      ],
+      "primaryFile": "Qwen3.5-9B_mixed_int4_fp16_gpu_composite_v0200.litertlm",
+      "onDiskSizeMB": 5990
+    },
+    {
+      "id": "litert-community/Qwen3.5-9B/Qwen3.5-9B_mixed_int4_gpu_composite_v0200",
+      "displayName": "Qwen3.5 9B (w4h8)",
+      "quantization": "body INT4 block 32; embedding INT8 per channel; head INT8 per channel",
+      "hfRepoId": "litert-community/Qwen3.5-9B",
+      "hfFilePatterns": [
+        "Qwen3.5-9B_mixed_int4_gpu_composite_v0200.litertlm"
+      ],
+      "primaryFile": "Qwen3.5-9B_mixed_int4_gpu_composite_v0200.litertlm",
+      "onDiskSizeMB": 6025,
+      "parameterCountB": 9.65,
+      "chatTemplateThinking": false
+    },
+    {
+      "id": "litert-community/Ternary-Bonsai-2-2B/Ternary-Bonsai-2-2B_int2_gpu",
+      "displayName": "Ternary-Bonsai-2-2B_int2_gpu.litertlm",
+      "quantization": "body INT2 block 128; embedding INT8 per channel; head INT2 block 128",
+      "hfRepoId": "litert-community/Ternary-Bonsai-2-2B",
+      "hfFilePatterns": [
+        "Ternary-Bonsai-2-2B_int2_gpu.litertlm"
+      ],
+      "primaryFile": "Ternary-Bonsai-2-2B_int2_gpu.litertlm",
+      "onDiskSizeMB": 1679
+    },
+    {
+      "id": "litert-community/Ternary-Bonsai-2-2B/Ternary-Bonsai-2-2B_int4",
+      "displayName": "Bonsai 2 2B (Q2_0) (w4e8)",
+      "quantization": "body INT4 block 128; embedding INT8 per channel; head INT4 block 128",
+      "hfRepoId": "litert-community/Ternary-Bonsai-2-2B",
+      "hfFilePatterns": [
+        "Ternary-Bonsai-2-2B_int4.litertlm"
+      ],
+      "primaryFile": "Ternary-Bonsai-2-2B_int4.litertlm",
+      "onDiskSizeMB": 2149
+    },
+    {
+      "id": "mlboydaisuke/gemma-4-E2B-it-litert-lm-rope-composite/gemma-4-E2B-it-no-ropecomposite",
+      "displayName": "gemma-4-E2B-it-no-ropecomposite.litertlm",
+      "quantization": "body INT8 per channel; embedding INT8 per channel; head INT8 per channel; ple INT8 per channel",
+      "hfRepoId": "mlboydaisuke/gemma-4-E2B-it-litert-lm-rope-composite",
+      "hfFilePatterns": [
+        "gemma-4-E2B-it-no-ropecomposite.litertlm"
+      ],
+      "primaryFile": "gemma-4-E2B-it-no-ropecomposite.litertlm",
+      "onDiskSizeMB": 5083
+    },
+    {
+      "id": "mlboydaisuke/gemma-4-E2B-it-litert-lm-rope-composite/gemma-4-E2B-it-ropecomposite",
+      "displayName": "Gemma 4 E2B (w8)",
+      "quantization": "body INT8 per channel; embedding INT8 per channel; head INT8 per channel; ple INT8 per channel",
+      "hfRepoId": "mlboydaisuke/gemma-4-E2B-it-litert-lm-rope-composite",
+      "hfFilePatterns": [
+        "gemma-4-E2B-it-ropecomposite.litertlm"
+      ],
+      "primaryFile": "gemma-4-E2B-it-ropecomposite.litertlm",
+      "onDiskSizeMB": 5086,
+      "parameterCountB": 5.12,
+      "chatTemplateThinking": false
+    },
+    {
+      "id": "mlboydaisuke/gemma-4-E2B-it-litert-lm-rope-composite/gemma-4-E2B-it-ropecomposite-32k",
+      "displayName": "gemma-4-E2B-it-ropecomposite-32k.litertlm",
+      "quantization": "body INT8 per channel; embedding INT8 per channel; head INT8 per channel; ple INT8 per channel",
+      "hfRepoId": "mlboydaisuke/gemma-4-E2B-it-litert-lm-rope-composite",
+      "hfFilePatterns": [
+        "gemma-4-E2B-it-ropecomposite-32k.litertlm"
+      ],
+      "primaryFile": "gemma-4-E2B-it-ropecomposite-32k.litertlm",
+      "onDiskSizeMB": 5086
     }
   ]
 }

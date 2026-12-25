@@ -1,5 +1,6 @@
 import hashlib
 import io
+import json
 import os
 from pathlib import Path
 import tempfile
@@ -25,6 +26,45 @@ class Staging(unittest.TestCase):
                         self.assertIn(f["file"] + "/model.onnx", pins)
                     else:
                         self.assertEqual(len(f["sha256"]), 64)
+
+    def test_extra_forms_lists_catalog_and_pins_agree(self):
+        import forms
+        import forms_mac
+
+        extra = json.loads(forms_mac.CATALOG.read_text())
+        for entries in extra.values():
+            self.assertEqual(len(entries), len({entry["id"] for entry in entries}))
+        catalog = stage.prefetch_models.catalogs(forms_mac.CATALOG)
+        with patch.dict(os.environ, BENCH_EXTRA_CATALOG=str(forms_mac.CATALOG)):
+            resolve = stage.inventory()
+
+        groups = list(forms_mac.groups([forms.REST_LIST], ""))
+        self.assertEqual(len(groups), 62)
+        self.assertEqual(len({forms_mac.short_name(label) for _, label, _ in groups}), 22)
+        files = {}
+        for _, label, rows in groups:
+            key, task = label.rsplit("-", 1)
+            ids = []
+            for row in rows:
+                _, runtime, mid, task_id, *options = row.split()
+                with self.subTest(model=mid, task=task_id):
+                    self.assertEqual(task_id, {"native": forms.NATIVE, "text": forms.TEXT}[task])
+                    self.assertIn("runs=4", options)
+                    self.assertIn("context-tokens=2048", options)
+                    entry = catalog[runtime, mid]
+                    pin = resolve(row)
+                    self.assertEqual((entry["hfRepoId"], entry["primaryFile"]), (pin["repo"], pin["file"]))
+                    known = stage.measured_files.content_at(pin["repo"], pin["file"], pin["revision"])
+                    self.assertEqual((known["sha256"], known["bytes"]), (pin["sha256"], pin["bytes"]))
+                    self.assertRegex(pin["sha256"], r"^[0-9a-f]{64}$")
+                    self.assertRegex(pin["revision"], r"^[0-9a-f]{40}$")
+                    self.assertGreater(pin["bytes"], 0)
+                    ids.append(mid)
+            self.assertEqual(len(ids), len(set(ids)))
+            files.setdefault(key, {})[task] = ids
+        for key, tasks in files.items():
+            with self.subTest(group=key):
+                self.assertEqual(tasks["native"], tasks["text"])
 
     def test_shared_folder_and_corruption(self):
         with tempfile.TemporaryDirectory() as tmp, patch.dict(os.environ, HF_HUB_CACHE=tmp + "/hub"):

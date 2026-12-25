@@ -6,6 +6,7 @@ import json
 import math
 import os
 from pathlib import Path
+import re
 import shlex
 import shutil
 import signal
@@ -21,6 +22,11 @@ from bench_common import atomic_write, logical_model
 
 ROOT = stage_mac.ROOT
 CATALOG = ROOT / "matrices/new-mac-forms.catalog.json"
+REST_TURNS = re.compile(r"(?:-w[0-9]+)+-(?:native|text)$")
+
+
+def short_name(label):
+    return REST_TURNS.sub("", label) if REST_TURNS.search(label) else label.split("-")[0]
 
 
 def groups(paths, models):
@@ -37,9 +43,9 @@ def groups(paths, models):
         for label, block in itertools.groupby(rows, lambda row: row.split("turns=")[1].split()[0]):
             rows = list(block)
             mid = rows[0].split()[2]
-            model = logical_model(mid).split(" (")[0]
             alias = aliases[rows[0]]
-            names = [label, label.split("-")[0], model, mid.split("/")[1], alias, alias.split("/")[-1]]
+            model = logical_model(alias if REST_TURNS.search(label) else mid).split(" (")[0]
+            names = [label, short_name(label), model, mid.split("/")[1], alias, alias.split("/")[-1]]
             matches = wanted.intersection(map(fastest_forms.one_model, names))
             if not wanted or matches:
                 found.update(matches)
@@ -217,9 +223,12 @@ def run(paths, args, device):
             if done[key]:
                 rows.append(row)
         if len(rows) >= 2:
-            ready[label] = "\n".join(rows) + "\n"
+            # Keep both tasks of an extra comparison in one campaign for the text check.
+            campaign_label = label.rsplit("-", 1)[0] if REST_TURNS.search(label) else label
+            ready.setdefault(campaign_label, []).extend(rows)
     folders = []
-    for label, text in ready.items():
+    for label, rows in ready.items():
+        text = "\n".join(rows) + "\n"
         # A changed list, release or device starts a fresh set. The runner skips captured launches on a restart.
         key = hashlib.sha256((device + text + (ROOT / "environment.lock.json").read_text()).encode()).hexdigest()[:12]
         state = root / (label + "-" + key)

@@ -7,7 +7,8 @@ On a Mac, an ExecuTorch file and a Core AI file of the model join them when the 
 ([model-list.md](model-list.md)) has one at these bits. It has one only after the file's answers passed the list's check.
 
 On a new Mac, run `./bench forms --plan` to check space and time, then `./bench forms` once while the Mac is quiet.
-To try just two models, use `./bench forms --models q06,e2b`.
+To try just two models, use `./bench forms --models q06,e2b`. The plan also lists
+more LiteRT-LM models you can choose by name.
 The plan and report name the faster files or settings that `compare` uses at the same bits unless you add `--default-forms`.
 
 ```bash

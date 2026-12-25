@@ -1,4 +1,6 @@
 """Trials with made-up records. No device, downloads or changes to the public table."""
+import contextlib
+import io
 import json
 import os
 from pathlib import Path
@@ -59,6 +61,53 @@ class Trials(unittest.TestCase):
                 plan = forms_mac.plan(forms.LISTS, "Qwen/Qwen3-0.6B", self.home, True)
             self.assertEqual(len(plan["q06-text"]), 3)
 
+    def test_named_and_default_plans(self):
+        def plan(*args):
+            with contextlib.redirect_stdout(io.StringIO()) as out:
+                self.assertEqual(forms.main(["--plan", *args]), 0)
+            return out.getvalue().splitlines()
+
+        with patch.object(forms, "this_mac", return_value=""), \
+                patch.object(forms_mac.compare, "memory_bytes", return_value=64 * 2**30), \
+                patch.object(forms_mac.shutil, "disk_usage") as disk, \
+                patch.object(forms_mac, "package", return_value=""):
+            disk.return_value.free = 10**12
+            default = plan()
+            self.assertEqual(default[-2], "168 launches, about 254.4 GB to fetch and 135 minutes to measure.")
+            default_models = {line.split(" (")[0] for line in default[1:-2]}
+            self.assertEqual(len(default_models), 9)
+            self.assertIn("ministral3-8b", default[-1])
+            self.assertIn("inkling-2-mini", default[-1])
+            self.assertNotIn("ministral3-8b", "\n".join(default[:-1]))
+            named = plan("--models", "ministral3-8b")
+            self.assertIn("(ministral3-8b-w4-native)", named[1])
+            self.assertIn("(ministral3-8b-w4-text)", named[2])
+            self.assertTrue(named[-1].startswith("8 launches,"))
+            with self.assertRaisesRegex(ValueError, r"Unknown model absent\. See \./bench forms --plan\."):
+                plan("--models", "absent")
+
+    def test_named_measurement_keeps_both_tasks_together(self):
+        import argparse
+
+        args = argparse.Namespace(models="ministral3-8b", plan=False, publish=False)
+        paths = [*forms.LISTS, forms.REST_LIST]
+        expected = [row for _, _, rows in forms_mac.groups(paths, args.models) for row in rows]
+
+        def run(cells, raw, campaign, log):
+            self.assertEqual(cells.read_text().splitlines(), expected)
+            (raw / (campaign + "-mac")).mkdir(parents=True)
+            return 0
+
+        with patch.object(forms_mac.compare, "memory_bytes", return_value=64 * 2**30), \
+                patch.object(forms_mac.shutil, "disk_usage") as disk, \
+                patch.object(forms_mac, "package", return_value=""), \
+                patch.object(forms_mac.stage_mac, "stage"), patch("builtins.print"), \
+                patch.object(forms_mac.stage_mac.run_mac_matrix, "screen_campaign"), \
+                patch.object(forms_mac, "matrix", side_effect=run) as matrix:
+            disk.return_value.free = 10**12
+            self.assertEqual(len(forms_mac.run(paths, args, "New Mac")), 1)
+        matrix.assert_called_once()
+
     def test_a_failed_group_does_not_stop_the_next(self):
         import argparse
         args = argparse.Namespace(models="", plan=False, publish=False)
@@ -79,6 +128,49 @@ class Trials(unittest.TestCase):
         trials, skipped = self.trial(bad=dict(textCheck=dict(status="FAIL", flags=["reply-off-task"])))
         self.assertFalse(trials)
         self.assertIn("text check", str(skipped))
+
+    def test_text_failure_rules_out_a_faster_file(self):
+        groups = list(forms_mac.groups([forms.REST_LIST], "g9v3-3b"))
+        with patch.dict(os.environ, BENCH_EXTRA_CATALOG=str(forms_mac.CATALOG)):
+            resolve = forms_mac.stage_mac.inventory()
+        cells = {}
+        files = [resolve(row)["file"].lower() for row in groups[0][2]]
+        with (self.folder / "runs.jsonl").open("w") as out:
+            for task_no, (_, _, rows) in enumerate(groups):
+                task = rows[0].split()[3]
+                for launch, side in enumerate((0, 1, 2, 2, 1, 0)):
+                    file = resolve(rows[side])
+                    n = 10 * task_no + launch
+                    for i in range(4):
+                        row = dict(id=f"{task}-{n}-{i}", schemaVersion=1, task=task, engineVersion="v0.21.0",
+                                   runtime="litert-lm", timestamp=f"2026-12-23T10:00:{n:02}Z",
+                                   device=dict(modelIdentifier="New Mac", systemName="macOS"),
+                                   model=dict(id=file["model_id"], primaryFile=file["file"], quantization="INT4"),
+                                   conditions=dict(backend="gpu"),
+                                   metrics=dict(coldRun=i == 0, generatedTokenCount=256, promptTokenCount=1024,
+                                                promptTokensPerSecond=1024, firstTokenLatencyMS=1000,
+                                                decodeTokensPerSecond=(100, 180, 130)[side]))
+                        out.write(json.dumps(row) + "\n")
+                        if task == forms.TEXT:
+                            cell = cells.setdefault(forms.summary.cell_key_of(row), {"run_rules": {}})
+                            cell["run_rules"][row["id"]] = []
+                            if launch == 1 and i == 1:
+                                broken = cell["run_rules"], row["id"]
+
+        screen = self.folder / forms.summary.TEXT_SCREEN
+
+        def picks():
+            screen.write_text(json.dumps({"schema": forms.summary.TEXT_SCREEN_SCHEMA, "cells": cells}))
+            trials, skipped = forms.read([self.folder])
+            return {t.task: name for _, name, t in forms.choices(trials).values()}, skipped
+
+        before, _ = picks()
+        self.assertEqual(before, {forms.NATIVE: files[1], forms.TEXT: files[1]})
+        rules, run_id = broken
+        rules[run_id] = ["reply-loop"]
+        after, skipped = picks()
+        self.assertEqual(after, {forms.NATIVE: files[2], forms.TEXT: files[2]})
+        self.assertIn("failed the text check", str(skipped))
 
     def test_compare_uses_the_local_file(self):
         import compare

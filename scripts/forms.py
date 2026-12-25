@@ -15,13 +15,15 @@ import build_summary as summary
 import fastest_forms as forms
 import form_answers
 import render_leaderboard as board
-from bench_common import atomic_write
+from bench_common import atomic_write, logical_model
 from cloud_week.quiet_mac import RULES
 
 ROOT = Path(forms.ROOT)
 TABLE = ROOT / forms.TABLE
 LISTS = [ROOT / "matrices" / f"new-mac-forms{suffix}.cells" for suffix in ("", "-large")]
+REST_LIST = ROOT / "matrices/new-mac-forms-rest.cells"
 NATIVE = "native-benchmark-1024x256"
+TEXT = "long-context-1024-gen256"
 
 
 def read_table(path):
@@ -93,22 +95,28 @@ def records(folder):
 def numbers(rows, skipped):
     fields = ("model_id", "task", "engine_version", "engine_artifact", "harness_stamp", "engine_command", "quantization")
     groups = collections.defaultdict(list)
-    failed = set()
+    extra = rest_models()
+    failed, failed_text = set(), set()
     for r in rows:
         if forms.OTHER_WORK.match(r["task"]):
             continue
         identity = r["device"], r["runtime"], board._file_name(r), r["campaign"], r["engine_version"], r["task"]
         if board.text_fail_flags(r) or (r["text_check"].startswith("MARKED:") and r["text_check"] != "MARKED:" + board.run_flags.BEGINNING):
             failed.add(identity)
+            if r["task"] == TEXT and r["model_id"] in extra:
+                failed_text.add((*identity[:-1], r["engine_artifact"]))
         groups[(identity, *(r[k] for k in fields))].append(r)
     for (identity, mid, task, *_), group in groups.items():
         a = board.arm_row(group)
         plat, arm = group[0]["platform"], identity[1]
         row, _ = board.form_row(plat, task, arm, a)
+        row["model"] = extra.get(mid, row["model"])
         row["engine_command"] = group[0]["engine_command"]
         bits = board.size_class(a) or form_answers.width(row)
         why = board._disturbed(plat, arm, a)
-        if identity in failed or a["text_fail_n"] or (board.headline_reply(plat, task, a, "told") and not a.get("every_reply")):
+        # A bad reply also rules out the native run beside it in the same campaign.
+        bad_reply = identity in failed or (*identity[:-1], group[0]["engine_artifact"]) in failed_text
+        if bad_reply or a["text_fail_n"] or (board.headline_reply(plat, task, a, "told") and not a.get("every_reply")):
             why = "failed the text check"
         elif any(float(r["beside_gpu_pct"] or 0) > RULES["drop_gpu_percent"] for r in group):
             why = "another program used the GPU"
@@ -236,8 +244,20 @@ def compare(base, x, candidate, default, source, scores, skipped):
 
 
 @cache
+def rest_models():
+    """Files of the same extra model page take one name in the comparison."""
+    models = {}
+    for line in REST_LIST.read_text().splitlines():
+        if line.startswith("mac "):
+            mid = line.split()[2]
+            repo = "/".join(mid.split("/")[:2])
+            models[mid] = logical_model(repo).split(" (")[0]
+    return models
+
+
+@cache
 def listed():
-    return [line.split()[2] for path in LISTS for line in path.read_text().splitlines() if line.startswith("mac ")]
+    return [line.split()[2] for path in LISTS for line in path.read_text().splitlines() if line.startswith("mac ")] + list(rest_models())
 
 
 def unlisted(base, a, b):
@@ -539,15 +559,20 @@ def main(argv=None):
             print("No trials here yet. Run ./bench forms --plan.")
         return 0
     folders = args.read
+    named = any(map(forms.one_model, args.models.split(",")))
+    paths = [*LISTS, REST_LIST] if named else LISTS
     if not folders:
         import forms_mac
-        folders = forms_mac.run(LISTS, args, this_mac())
+        folders = forms_mac.run(paths, args, this_mac())
         if args.plan:
+            if not named:
+                names = dict.fromkeys(forms_mac.short_name(label) for _, label, _ in forms_mac.groups([REST_LIST], ""))
+                print("More models you can choose by name with --models are " + ", ".join(names) + ".")
             return 0
     trials, skipped = read(folders)
-    if args.read and args.models:
+    if args.read and named:
         import forms_mac
-        models = {model for model, _, _ in forms_mac.groups(LISTS, args.models)}
+        models = {model for model, _, _ in forms_mac.groups(paths, args.models)}
         trials = [t for t in trials if t.model in models]
     path = save(trials, args.publish, args.replace)
     for why in sorted(skipped):
