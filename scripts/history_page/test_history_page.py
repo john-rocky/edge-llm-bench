@@ -439,7 +439,8 @@ class HistoryPage(unittest.TestCase):
         self.assertNotIn(words, plain)
         with unittest.mock.patch.object(judge.public_files, "replaced", return_value=words):
             page = self.page()
-            self.assertIn(f"<li>※ {words}", page)
+            self.assertIn("<li>※ an older file: ", page)
+            self.assertIn(words[0].upper() + words[1:], page)       # the whole reason, at the end of the page
             self.assertNotIn(words, "".join(re.findall(r"<table.*?</table>", page, re.S)))
             self.assertEqual((self.ranked(page), self.digest()[0]), (self.ranked(plain), told))
 
@@ -5727,6 +5728,35 @@ class HistoryPage(unittest.TestCase):
         self.assertRegex(first, r"Qwen3-0\.6B .*50\.0 [^0-9]*b13368, 22 Dec.*Mid-1B")
         self.assertRegex(first, r"Mid-1B .*45\.0 [^0-9]*b13642")
         self.assertIn("one that gave no number", page.split('<h4 class="more-versions">Other versions</h4>', 1)[1])
+
+    def test_an_older_number_fills_only_the_missing_metric(self):
+        self.results.session("2026-12-15", [("llama.cpp-gpu", "b13368", 21, 440, {"memory": 765})], run="0001")
+        self.results.session("2026-12-22", [("llama.cpp-gpu", "b13642", 54, 770, {"memory": None}),
+                                            ("litert-lm-gpu", "v0.21.0", 60, 300)], run="0002")
+        with self.pinned():
+            page = self.page()
+        table = page.split('<table class="lead wide">', 1)[1].split("</table>")[0]
+        self.assertRegex(table, r">765(?:</a>)?[^<]*<small>b13368, 15 Dec</small>")
+        self.assertIn(">54.0", table)
+        self.assertNotIn(">21.0", table)
+
+    def test_older_number_names_its_day_and_cannot_win(self):
+        import news
+        import records
+        import standings as S
+        self.results.session("2026-12-15", [("llama.cpp-gpu", "b13368", 200, 900)], run="0001")
+        self.results.session("2026-12-22", [("litert-lm-gpu", "v0.21.0", 60, 300),
+                                            ("llama.cpp-gpu", "b13642", 80, 700, {"protocolFlags": ["engine-timeout"]})], run="0002")
+        with self.pinned():
+            page = self.page()
+            data = news.compute(records.read(self.results.path), None, "")
+        row = S.now(next(iter(data["tables"].values()))[0])
+        self.assertIn("b13368, 15 Dec", page.split("<section>")[1].split("</section>")[0])
+        self.assertEqual(row["against"], "LiteRT-LM")
+        for metric in S.SPEEDS:
+            self.assertEqual(S.ranking(row, metric), {})
+            self.assertIsNone(S.against_fastest(row, metric))
+            self.assertIsNone(S.stands(row, "llama.cpp", metric)[0])
 
     def test_a_row_has_the_newest_version_that_ran_it(self):
         """The first table must not open with a pair of October under a title with the versions of December: a pair with a number that is more

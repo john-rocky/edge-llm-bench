@@ -363,6 +363,7 @@ def mark_newest(lines, last):
         found, shown = newest.get(column), line["stands"] or line
         line["newest"] = shown["newest"] = (shown["current"]["sitting"] in last if line["own"] else
                                             not found or order > found[0] or same_version(shown["current"]["engine"], found[1]))
+        shown["fallback"] = shown is not line and not line["current"]["decode_tps"] and line["current"]["engine"] not in line["beside"]
         line["outdated"] = shown["outdated"] = not line["own"] and (order[1] < most[line["device"], line["family"]] if order[1] else not line["newest"])
         line["old"] = shown["old"] = not line["newest"] and bool(end) and (day_of(end) - day_of(shown["current"]["captured"])).days > 7 * STALE_WEEKS
 
@@ -437,6 +438,11 @@ def decimals(points, metric):
     return 0 if metric == "ttft_ms" or min((value for p in points if (value := printed(p, metric)[0])), default=0) >= 100 else 1
 
 
+def older(line):
+    """A release shown because a newer one has no number for this row."""
+    return line.get("fallback") or not line.get("newest", True) and not line["own"]
+
+
 def reference(row):
     """The runtime that the other numbers of a row are held against: the page's subject. Without one it comes from the largest
     group of runtimes whose files have the same bits, for that group gets an order: the fastest in decode there of those that
@@ -444,6 +450,8 @@ def reference(row):
     if row["subject"]:
         return next((rt for rt in (row["subject"], f"{row['subject']} (general build)") if rt in row["cells"]), None)
     numbers = {rt: line for rt, line in row["cells"].items() if line["current"]["decode_tps"]}
+
+    numbers = {rt: line for rt, line in numbers.items() if not older(line)} or numbers
 
     def key(rt):
         alike = {line["family"] for line in numbers.values() if judge.same_bits(line["current"]["a"], numbers[rt]["current"]["a"])}
@@ -462,7 +470,7 @@ def settled(row):
     """{runtime: point} of a row, as its orders are read (render_leaderboard.settled): whether the replies of every runtime
     repeat themselves is said by the whole row, not by two of its numbers."""
     points = {rt: line["current"] for rt, line in row["cells"].items()}
-    judged = judge.settled(row["platform"], row["task"], {rt: _asked(p) for rt, p in points.items() if p["decode_tps"]})
+    judged = judge.settled(row["platform"], row["task"], {rt: _asked(p) for rt, p in points.items() if p["decode_tps"] and not older(row["cells"][rt])})
     return {rt: dict(p, a=judged[rt][1]) if rt in judged else p for rt, p in points.items()}
 
 
@@ -480,7 +488,7 @@ def equals(row):
     (judge.same_bits): only between these may a runtime be called the fastest."""
     mine, points = row["cells"].get(row["against"]), settled(row)
     return {rt: points[rt] for rt, line in row["cells"].items()
-            if mine and (line is mine or (compared(row, line) and judge.same_bits(line["current"]["a"], mine["current"]["a"])))}
+            if mine and not older(mine) and not older(line) and (line is mine or (compared(row, line) and judge.same_bits(line["current"]["a"], mine["current"]["a"])))}
 
 
 def ranking(row, metric, colours=False):
@@ -500,7 +508,7 @@ def marks(row, metric, runtimes=None):
     shows, None = all of them. Older versions and builds outside releases keep their colour. Memory has no order and
     no colour here, because the programs do not hold their files in the same kind of memory (methodology/memory.md): it is grey where it is known to be
     wrong, else it has notes only."""
-    cells = {rt: line for rt, line in row["cells"].items() if (runtimes is None or rt in runtimes) and printed(line["current"], metric)[0]}
+    cells = {rt: line for rt, line in row["cells"].items() if (runtimes is None or rt in runtimes) and printed(line["current"], metric)[0] and not line.get("fallback")}
     points, where = settled(row), (row["platform"], row["task"])
     line, shown = {rt: _asked(points[rt]) for rt in cells}, {rt: printed(points[rt], metric) for rt in cells}
     if metric == "mem_peak_mb":
@@ -573,6 +581,8 @@ def higher_unranked(row, metric, stands):
 
 def stands(row, runtime, metric):
     """order() of the row's reference and this runtime, with the replies as the whole row settles them."""
+    if any(older(row["cells"][rt]) for rt in (row["against"], runtime)):
+        return None, []
     points = settled(row)
     return order(points[row["against"]], points[runtime], metric)
 

@@ -1300,16 +1300,33 @@ def low_words(point):
     return re.sub(r" \(\S+#\d+\)$", "", judge.known_low(point["platform"], point["arm"], point["a"]))
 
 
+def older_value(line, metric):
+    """Fill a missing measure for display only. The row and the points that decide its order stay as they are."""
+    if not line or line.get("own") or not line["current"]["decode_tps"]:
+        return ""
+    current = S.order_of(line, line["current"]["engine"])
+    have = [p for p in line["points"] if S.order_of(line, p["engine"]) < current and p["decode_tps"] and S.printed(p, metric)[0]]
+    if not have:
+        return ""
+    version = max(S.order_of(line, p["engine"]) for p in have)
+    point = S.behind([p for p in have if S.order_of(line, p["engine"]) == version])
+    return speed(point, metric, *S.printed(point, metric)) + version_day(point)
+
+
+def version_day(point):
+    return f"<small>{esc(version_name(point['engine']))}, {esc(day(point['captured'], short=True))}</small>"
+
+
 def small_cell(row, rt, metric, versions, colours, dated):
     """-> (css class, inner HTML) of a speed in a first table: the number and its marks. dated: with its version and day, because the column holds several."""
     line = row["cells"].get(rt)
     value, span = S.printed(line["current"], metric) if line else (None, None)
     if not value:
         why = sentence(S.why_empty(line["current"], metric)) if line else why_missing(END.data, row, rt)
-        return "soft", "—" + END.notes.mark(why)
+        return "soft", (older_value(line, metric) or "—") + END.notes.mark(why)
     point = line["current"]
     rank, mark = colours.number(row, rt, metric, own_notes(point, metric, "" if dated else versions[rt]))
-    when = f"<small>{esc(version_name(point['engine']))}, {esc(day(point['captured'], short=True))}</small>" if dated or not versions[rt] else ""
+    when = version_day(point) if dated or not versions[rt] or S.older(line) else ""
     large, _, small = speed(point, metric, value, span).partition("<small>")
     return rank, large + mark + colours.rank_word(row, rt, metric, rank) + (f"<small>{small}" if small else "") + when
 
@@ -1829,12 +1846,17 @@ def cell(data, row, rt, metric, versions, notes, colours):
         gpu = f'<small class="gpu">{esc(gpu_words(row, line))}{mark}</small>'
     if value is None:
         why = point["not_again"] if point["decode_tps"] is None else ""       # nothing of the row is shown: the reason alone
-        return "soft", "—" + notes.mark(sentence(why or S.why_empty(point, metric))) + gpu
+        note = notes.mark(sentence(why or S.why_empty(point, metric)))
+        if previous := older_value(line, metric):
+            return "soft", previous + note
+        return "soft", "—" + note + gpu
     rank, mark = colours.number(row, rt, metric, own_notes(point, metric, versions.get(rt)))
     large, _, range_words = speed(point, metric, value, span).partition("<small>")
     inner = f'<a href="#{row["id"]}">{large}</a>' + mark + colours.rank_word(row, rt, metric, rank) + (f"<small>{range_words}" if range_words else "")
     small = [step_words(step) for step in (*line["steps"].get(metric, []), line["files"].get(metric), line["again"].get(metric)) if step and step["verdict"] in CALLED]
-    if metric == "decode_tps":
+    if S.older(line):
+        small.append(esc(f"{version_name(point['engine'])}, {day(point['captured'], short=True)}"))
+    elif metric == "decode_tps":
         if old or not versions.get(rt):
             small.append(esc(", ".join([version_name(point["engine"])] * (not versions.get(rt)) + [day(point["captured"], short=True)])))
     return rank, inner + gpu + "".join(f"<small>{s}</small>" for s in small)
