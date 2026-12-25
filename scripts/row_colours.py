@@ -3,6 +3,7 @@ place that decides them. render_leaderboard.py says which of two numbers is ahea
 How far apart two numbers may be and still have one colour stands in methodology/widths.tsv (widths.py)."""
 import collections
 import itertools
+import re
 from fractions import Fraction
 
 import prompt_clock
@@ -35,19 +36,116 @@ NOTE_WORDS = (
     ("the two clocks of one side's reply disagree", "two clocks do not agree"),
     ("the launches of one side are not one build", "more than one build"), ("one side thinks before it answers", "one side thinks first"),
     ("one engine keeps the tag", "first words counted differently"), ("no reply of", "first words counted differently"),
-    ("with ", "too few starts"), ("measured with", "too few starts"), ("one side has fewer than", "too few runs"),
+    ("measured with a single launch", "too few starts"), ("one side has fewer than", "too few runs"),
     ("its library misreads this phone's cache", "slow release for long prompts"), ("too low: run with", "more threads than cores"),
     ("it started a new engine for every pass", "a new engine every pass"), ("the reply slows as the context fills", "slows as the text grows"),
     ("the side with the higher prompt speed was not ahead", "first word says otherwise"), ("MLX 0.33.0 repairs a slow step", "newer version not measured"),
     ("another public form of", "another form measured faster"), ("MLX's Python package writes faster", "another form writes faster"), ("a Q4_0 file of the same model", "another file runs faster"), ("one side has a single launch", "a single start"), ("a model of 12 GB or more", "not measured in turns"),
     ("the size of a model file is not known", "not measured in turns"), ("the reply had not the same number", "replies of different lengths"),
     ("a reply ended before", "a reply ended early"), ("a reply was longer", "a reply ran too long"), ("the prompt had not the same number", "prompts of different lengths"),
-    ("it is not known where this runtime's prompt clock stops", "prompt clock not known"), ("the number of the", "token count not recorded"), ("the first token was not timed by the same clock", "timed by different clocks"),
+    ("it is not known where this runtime's prompt clock stops", "prompt clock not known"),
+    ("the number of the prompt's tokens", "token count not recorded"), ("the number of the reply's tokens", "token count not recorded"),
+    ("the first token was not timed by the same clock", "timed by different clocks"),
     ("the phone was already hot when a counted run began", "phone was hot"),
     ("a launch did not start at the heat state nominal", "started warm"),
     ("the processor's clock at the start was not recorded", "CPU clock at the start not recorded"),
     ("the processor's clock was already lowered at the start", "CPU clock already lowered at the start"),
-    ("the lab phone did not hold the processor's clock alike", "CPU clock not held alike"))
+    ("the lab phone did not hold the processor's clock alike", "CPU clock not held alike"),
+    # Which file or form the comparison reads, and what has actually been tried
+    ("another form of ", "the comparison uses another form"), ("a slower form of ", "a slower form of the same runtime"),
+    ("a faster public form of ", "a faster form is known"), ("a newer public version of ", "newer version not measured"),
+    ("the two model files are not alike", "different or unknown bits"),
+    ("the faster file is ", "another file runs faster"), ("a slower file of this model", "another file runs faster"),
+    ("a heavier file of this model", "a heavier model file"), ("an earlier file of this model", "an older model file"),
+    ("a file of this model whose replies fail", "replies failed the text check"),
+    ("a file of this model that is not published", "a file nobody can download"),
+    ("a file of this model that is not known to be published", "file perhaps not public"),
+    ("this file is not published", "a file nobody can download"),
+    ("llama.cpp may run faster here with", "another file not tried"),
+    ("our own build; the maker's package is faster", "the maker's package ran faster"),
+    ("our own build; the maker's package has not been measured", "the maker's package not tried here"),
+    ("our own build; Google's Windows package has not been measured", "Google's package not tried here"),
+    ("our own build; in a trial with two Qwen3 models", "Google's package ran faster in a trial"),
+    ("our own build", "our own build"), ("the maker's own package ", "the maker's package ran faster"),
+    ("a build that is in no numbered release", "no numbered release"),
+    ("whose build a number shows is not certain", "build uncertain"),
+    ("llama.cpp loaded a CPU library from another build", "CPU library from another build"),
+    ("nothing shows which CPU library", "CPU library not recorded"),
+    ("not measured any more: the model file is larger", "file too large for this phone"),
+    # Runs and their timing
+    ("two sets of runs", "measured in different sets of runs"),
+    ("not measured in turns", "not measured in turns"), ("the runs did not take turns", "not measured in turns"),
+    ("from the set of runs of ", "order from an earlier set of runs"),
+    ("different rests before", "different rests between runs"), ("not computed at the same place", "different processors"),
+    ("not the same kind of number", "different repetitions counted"),
+    ("one side was measured by the Mac and iPhone program", "an older test app on one side"),
+    ("compared at a context of ", "compared at one context length"),
+    ("the runs of the two overlap", "the runs overlap"), ("the starts of the two overlap", "the runs overlap"),
+    ("the runs of this number lie far apart", "the runs lie far apart"),
+    ("one program has read twice as fast", "the runs lie far apart"),
+    ("one side slowed down during its runs", "slowed down in this run"),
+    ("one side did not hold its speed", "slowed down in this run"), ("the reply fell in ", "reply slowed down"),
+    ("the speeds of one side do not fit", "two clocks do not agree"),
+    ("llama.cpp's clock in the test app was wrong", "wrong prompt clock"),
+    ("this runtime's own clock starts after", "the clock started late"),
+    ("a LiteRT-LM run does not say how many tokens", "token count not recorded"),
+    ("llama.cpp's request took longer", "time missing from the call"),
+    ("LiteRT-LM's log does not say how long", "first step not timed separately"),
+    (prompt_clock.NOT_TIMED, "first word not timed"), (UNTIMED, "first word not timed"),
+    ("too few prompt tokens", "too few prompt tokens"),
+    ("the reply did not start at the same place", "only one reply followed a prompt"),
+    ("one side had a helper model", "only one side used a helper model"),
+    ("one side took the likeliest token", "tokens chosen differently"), ("tokens drawn at random", "tokens drawn at random"),
+    ("after allowing for the extra time of the side that drew", "too near after allowing for the draw"),
+    # The machine and what else ran on it
+    ("heat at the start", "started warm"), ("heat at the end", "ended warm"),
+    ("other programs kept up to", "other programs ran beside it"),
+    ("the cores were not recorded", "CPU cores not recorded"), ("not started on the same cores", "different CPU cores"),
+    ("an engine ran on other cores", "ran on other CPU cores"), ("the number of threads was not recorded", "thread count not recorded"),
+    ("too low, more threads than cores", "more threads than cores"),
+    ("one of the two phones is in a device lab", "different phones"),
+    ("not known to be measured inside one job", "possibly different lab phones"),
+    ("a run started with less than 20", "low battery at the start"), ("the slower side started warmer", "the slower side started warmer"),
+    ("how warm the phone was at the start", "starting temperature not recorded"),
+    ("the clock's ceiling fell", "CPU clock limit fell"), ("the lab's phone started with", "CPU clock limited at the start"),
+    ("◇ cpu-capped", "CPU clock limited"), ("⚠ cpu-capped", "CPU clock limited"),
+    ("⚠ the clock's ceiling fell", "CPU clock limit fell"), ("⚠ the lab's phone started with", "CPU clock limited at the start"),
+    ("each of these launches also built", "built its cache each time"),
+    ("every launch built the engine's file cache", "built its cache each time"),
+    ("every launch prepared the model's weights", "prepared the weights each time"),
+    ("every launch compiled its GPU programs", "compiled GPU programs each time"),
+    ("too high, the launch built its weight cache", "built its weight cache too"),
+    ("this launch built the engine's weight cache", "built its weight cache too"),
+    ("the records of the Mac before 25 November", "weight cache built or not: unknown"),
+    ("in the tests of a set length", "a new engine for each run"),
+    # What the replies say
+    ("the reply ended after ", "a reply ended early"), ("the reply was longer than", "a reply ran too long"),
+    ("one reply went round in circles", "the reply repeats itself"),
+    ("a reply repeats itself or does not address", "repetition or an off-topic reply"),
+    ("the reply was empty or only broken", "empty or broken reply"), ("the reply was the same word", "one word repeated"),
+    ("only the first 200 characters", "only the start of the reply was kept"),
+    ("the reply never mentions what was asked", "off-topic reply"), ("the reply does not answer", "no answer to the question"),
+    ("the reply does not fit the recording or the image", "reply does not fit the input"),
+    ("the reply uses almost no word", "few words from the question"),
+    ("the 300 questions were asked with", "answers checked with another program or version"),
+    ("the 300 questions were matched by", "file matched by name only"),
+    ("prompt in steps set by the test app", "the test app set the prompt steps"),
+    ("the same file moves this much", "the same file varies between runs"))
+NOTE_WORDS = tuple(sorted(NOTE_WORDS, key=lambda pair: -len(pair[0])))
+
+# Reasons with a number or a runtime name before the words that distinguish them.
+NOTE_PATTERNS = (
+    (r"a faster public form of .+? is known; it has not been measured here yet", "a faster form not measured here"),
+    (r"a faster public form of .+? is known; this number was not measured in it", "another form measured faster"),
+    (r"another public form of .+? may be ", "another form may be faster"),
+    (r"no more than \d+(?:\.\d+)?\s*% apart", "too near to tell"),
+    (r"(?:measured )?with \d+ launch(?:es)? on one side", "too few starts"),
+    (r"\d+ of the \d+ replies had not ended", "replies cut at the limit"),
+    (r".+?'s reply is that of the second pass alone", "only the second run counted"),
+    (r".+?'s first token may have come", "first words counted differently"),
+    (r".+? reserved the (?:longer|shorter) context", "different context lengths"),
+)
+
 BUILT_CACHE = "each of the launches of one side also built the engine's file cache"
 # Reasons between two numbers that _of_itself says of the one they concern
 SAID_OF_ONE = ("a reply repeats itself", "one reply went", "the clock's ceiling fell", "older version")
@@ -57,10 +155,31 @@ RowMarks = collections.namedtuple("RowMarks", "marks why notes note pairs wide u
 
 def note_words(why):
     """The short words of a note below the table for one reason of row_marks; the whole reason belongs to the end of the page."""
-    if _of_bits(why):
+    # The page capitalises the first word of a whole reason. Keep the rest, including names, as written.
+    small = why[:1].lower() + why[1:]
+    # beyond_conditions puts the actual differences inside the brackets.
+    if small.startswith("not measured alike ("):
+        return note_words(small.partition(" (")[2].partition("); ")[0].removesuffix(")"))
+    # order_notes prefixes Android marks and heat readings with the runtime's name.
+    mark = small.partition(": ")[2]
+    if mark.startswith(("heat at the ", "◇ cpu-capped", "⚠ cpu-capped", "⚠ the clock's ceiling", "⚠ the lab's phone")):
+        return note_words(mark)
+    if _of_bits(small):
         return "files of different bits"
-    known = (*NOTE_WORDS, (board.OVERLAP, "the runs overlap"), (board.SCATTER, "the runs lie far apart"), (board.NEAR_FIRST, "too near to tell"))
-    return next((says for begins, says in sorted(known, key=lambda x: -len(x[0])) if why.startswith(begins)), "not measured the same way")
+    if small.startswith(board.SCATTER):
+        return "the runs lie far apart"
+    if small.startswith(board.NEAR_FIRST):
+        return "too near to tell"
+    for pattern, says in NOTE_PATTERNS:
+        if re.match(pattern, small):
+            return says
+    for begins, says in NOTE_WORDS:
+        if small.startswith(begins) or why.startswith(begins):
+            return says
+    beginning, *more = re.split(r"; | \(|: |\. ", small, maxsplit=1)
+    if beginning == "not measured the same way" and more:
+        return note_words(more[0].removesuffix(")"))
+    return beginning
 
 
 def width(plat, where, metric, task="", device=""):
@@ -90,7 +209,7 @@ def row_legend(task="", device=""):
         same = (f"About the same: within {span(others, ('CPU', 'GPU'))} (Android phones: {span(['android'], ['CPU'])} on the CPU, {span(['android'], ['GPU'])} on the GPU, where "
                 "the same run differs that much from launch to launch). ")
     return (same + "Green and bold: nobody on this processor is faster by more than that (numbers that are about the same are all green). Red: nobody is "
-            "clearly slower. No colour: in between. ※: not measured the same way as the others; the note stands below the table. Grey: left out of the colours; the "
+            "clearly slower. No colour: in between. ※: see the note below the table. Grey: left out of the colours; the "
             "note below the table says why.")
 
 
@@ -149,6 +268,8 @@ def row_marks(plat, task, line, metric="decode_tps", digits=2, outside=None, unl
             for w in reasons:
                 if w == board.SAMPLER_COST:
                     continue  # the table explains the draw once
+                if w in (judged[k][1].get("other_file"), judged[o][1].get("other_file")):
+                    continue  # of two forms or files of one runtime the orders read one: the other one stands in the table, and nothing is amiss with it
                 if told and (w.startswith(SAID_OF_ONE) or NOT_TIMED in w or any(whole.removeprefix("the ") in w for _, whole in told)):
                     continue        # _of_itself has said it, beside the number that it concerns
                 whose = [x for x in (k, o) if x in odd] if _of_bits(w) else [
@@ -179,8 +300,12 @@ def table_note(rows, covered=None):
             continue
         if covered is not None:
             covered.setdefault(words, set()).update(rows.keys() - set(others))
-        what = (f"green numbers of one row lie more than {CLEAR} % apart: " if words == WIDE else "the numbers in this table were "
-                if words.startswith(("measured", "not measured", "timed")) else "this holds for every row of this table: ") + words
+        if words == WIDE:
+            what = f"green numbers of one row lie more than {CLEAR} % apart: {words}"
+        elif words.startswith(("measured ", "not measured ", "timed ")):
+            what = f"the numbers in this table were {words}"
+        else:
+            what = f"this holds for every row of this table: {words}"
         listed = " and ".join(filter(None, (", ".join(others[:-1]), *others[-1:])))
         sentences.append(f"Except for {listed}, {what}." if others else f"{what[0].upper()}{what[1:]}.")
         said = {name: [w for w in some if w != words] for name, some in said.items()}
@@ -238,7 +363,8 @@ def _of_itself(plat, task, one, metric, estimated):
 
 def _of_bits(why):
     """Is this reason between two numbers that their files have different bits?"""
-    return (" bits" in why or why.startswith("the model file")) and "not known" not in why and "not published" not in why
+    return why.startswith(("the model files have different bits", "the model files are of two sizes", "the heavier file reads ")) or (
+        why.startswith("the file of ") and " is heavier: a reply step reads " in why)
 
 
 def _concerns(plat, task, one, other, why, metric):

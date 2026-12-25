@@ -4223,14 +4223,16 @@ class HistoryPage(unittest.TestCase):
         self.assertNotIn("older version b13500", page)
 
     def test_a_measured_gain_covers_only_its_own_speed(self):
-        for metrics in (standings.SPEEDS, ["prefill_tps"]):
+        for metrics, proof, words in ((standings.SPEEDS, "measured in turns", "another form measured faster"),
+                                      (["prefill_tps"], "measured in turns", "another form measured faster"),
+                                      (standings.SPEEDS, judge.fastest_forms.MAKERS, "a faster form not measured here")):
             self.fresh()
-            form = types.SimpleNamespace(gains=dict.fromkeys(metrics, 1.5), line={"name": "other build", "proof": "measured in turns"})
-            with unittest.mock.patch.object(standings, "faster_form", side_effect=lambda p: form if p["arm"] == "llama.cpp" else None), \
-                    unittest.mock.patch.object(judge.fastest_forms, "sentence", return_value="Another build was faster."):
+            form = types.SimpleNamespace(gains=dict.fromkeys(metrics, 1.5), kept=None,
+                                         line={"name": "other build", "proof": proof, "form": "other build", "id": "test"})
+            with unittest.mock.patch.object(standings, "faster_form", side_effect=lambda p: form if p["arm"] == "llama.cpp" else None):
                 page = self.trials_page(llama=dict(release="b13500", shows=[[("engine_version", True, "snapdragon")]]))
             notes = page.split('<ul class="under">')[1].split("</ul>")[0]
-            self.assertEqual(notes.count("another form measured faster"), 1)
+            self.assertEqual(notes.count(words), 1)
             self.assertEqual(notes.count("not in its fastest known form"), int("decode_tps" not in metrics))
 
     def test_a_release_named_by_its_commit_can_have_different_flags(self):
@@ -4349,7 +4351,7 @@ class HistoryPage(unittest.TestCase):
 
     def test_short_notes_leave_out_what_the_table_already_says(self):
         rows = [dict(id=name, device="Phone", processor="CPU", task=HEAD, model=name, cells={}) for name in "ABC"]
-        for words in ("not measured the same way", "measured on different days", "other number of threads"):
+        for words in (judge.note_words("another form of MLX (its Python package)"), "measured on different days", "other number of threads"):
             def marks(row, metric, runtimes):
                 return judge.RowMarks({}, {}, {}, (words, words) if row["id"] != "C" else None, {}, None)
             with unittest.mock.patch.object(standings, "marks", marks):

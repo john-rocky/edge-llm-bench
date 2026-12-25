@@ -1075,6 +1075,11 @@ class SameState(unittest.TestCase):
                 self.assertIsNone(board.order("mac", LONG, got[other_one], got[out]))
                 self.assertIn(words, board.not_ranked("mac", LONG, got[other_one], got[out]))
             self.assertEqual({k: board.ranks("mac", LONG, line(model, swift, python)).get(k) for k in ("ours", out)}[out], None)
+            # both packages stand in the row, and nothing is amiss with how either was measured: no sign, and no order is said
+            marked = board.row_marks("mac", LONG, got)
+            for no in ("form of MLX", "not measured the same way"):
+                self.assertNotIn(no, str((marked.note, marked.notes, marked.reasons)))
+            self.assertEqual(marked.pairs["ours", out], "numbers")
         # one name, and the form with its own release
         both = line("Qwen3-0.6B", 50, 60)
         self.assertEqual([board.runtime_name(both[k][0]) for k in ("swift", "python")], ["MLX"] * 2)
@@ -1678,6 +1683,87 @@ class SameState(unittest.TestCase):
         legend = board.row_legend(SHORT)
         self.assertIn("within 5 to 25 % (Android phones: 5 to 80 %)", legend)
         self.assertIn("Android CPU: 5 % for replies, 80 % for prompts, 40 % for the first token.", legend)
+
+    def test_short_words_for_the_reasons_in_the_tables(self):
+        """Read the producers, independently of NOTE_WORDS. Keep formatted reasons together, including both arms of a choice."""
+        import ast
+        sources = {
+            "render_leaderboard": """
+                _one_file _one_form _heavier_file _other_sizes _cores_and_threads _phone_cpu_unlike _phone_heat _start_unlike
+                _length_unknown unlike _asked _warm_start_words _heat_words _counts_missing _other_replies _clocks_differ
+                known_low known_wrong held_back _out_of_reach _older _rest_apart _blocked _holds beyond_conditions order read_from
+                set_words slowed_words undecided _own_files not_ranked _state_note order_notes files_note form_notes _form_size
+                android_marks rising_reason ceiling_note memory_note cache_words file_words _mlx_words _noted beside_words""",
+            "row_colours": "_of_itself _known_of _wrong_itself row_marks",
+            "history_page/standings": "marks number_notes",
+            "history_page/page": "own_notes form_note number answer",
+            "fastest_forms": "sentence",
+            "form_answers": "answer",
+            "prompt_clock": "speed of_runs first_token first_token_of_runs",
+            "run_flags": "_replies parts_words told_kind stopped_words",
+            "render_dashboard": "cap_mark",
+        }
+
+        def phrases(node):
+            if isinstance(node, ast.JoinedStr):
+                yield "".join(v.value if isinstance(v, ast.Constant) else "3" for v in node.values)
+            elif isinstance(node, ast.Constant) and isinstance(node.value, str):
+                yield node.value
+            else:
+                for child in ast.iter_child_nodes(node):
+                    yield from phrases(child)
+
+        reasons = set()
+        for module, names in sources.items():
+            tree = ast.parse((ROOT / "scripts" / (module + ".py")).read_text(encoding="utf-8"))
+            functions = {f.name: f for f in ast.walk(tree) if isinstance(f, ast.FunctionDef)}
+            nodes = []
+            for name in names.split():
+                f = functions[name]
+                nodes.extend(f.body[1:] if ast.get_docstring(f) else f.body)
+            # Follow the constants used here, such as OVERLAP and the words for a missing clock.
+            used = {n.id for node in nodes for n in ast.walk(node) if isinstance(n, ast.Name)}
+            nodes.extend(a.value for a in tree.body if isinstance(a, ast.Assign)
+                         and any(n.id in used for target in a.targets for n in ast.walk(target) if isinstance(n, ast.Name)))
+            reasons.update(w for node in nodes for w in phrases(node) if " " in w.strip() and not w.startswith(" "))
+        self.assertTrue(any(w.startswith("another form of ") for w in reasons))
+        self.assertIn(board.SCATTER, reasons)
+        for why in sorted(reasons):
+            with self.subTest(why=why):
+                self.assertNotEqual(board.note_words(why), "not measured the same way")
+
+    def test_short_words_keep_the_difference_that_matters(self):
+        for why, words in (
+            ("Another form of MLX (its Python package); for this model the comparison reads its Swift package", "the comparison uses another form"),
+            ("a slower form of MLX (its Swift package); the comparison reads its Python package", "a slower form of the same runtime"),
+            ("A faster public form of llama.cpp is known; it has not been measured here yet. The form: a file with 4 bits", "a faster form not measured here"),
+            ("another public form of MLX may be up to 1.2 times as fast here (Python): it was measured in another task", "another form may be faster"),
+            ("no more than 30 % apart, and one program has been that far from itself here inside one set of runs", "too near to tell"),
+            ("not measured alike (two sets of runs, and nobody has counted how far two of them differ here); the lead is larger", "measured in different sets of runs"),
+            ("not measured alike (the cores were not recorded); the lead is larger", "CPU cores not recorded"),
+            ("not measured in turns that change direction", "not measured in turns"),
+            ("the starts of the two overlap: 10 to 20 against 12 to 24 ms", "the runs overlap"),
+            ("with 2 launches on one side no lead is enough here", "too few starts"),
+            ("the reply did not start at the same place", "only one reply followed a prompt"),
+            ("the model files have different bits (output 4 vs 8)", "files of different bits"),
+            ("the model file of one side is not published", "a file nobody can download"),
+        ):
+            self.assertEqual(board.note_words(why), words, why)
+
+    def test_an_unforeseen_reason_keeps_its_own_beginning(self):
+        for end in ("", "; more: later", " (twice); more", ": more (twice)", ". More; later"):
+            self.assertEqual(board.note_words("With MLX 1.2 the fan stopped" + end), "with MLX 1.2 the fan stopped")
+        self.assertEqual(board.note_words("Not measured the same way"), "not measured the same way")
+        self.assertEqual(board.note_words("Not measured the same way: measured on different days"), "measured on different days")
+
+    def test_another_form_says_nothing_against_the_measurements(self):
+        why = "another form of MLX (its Python package); for this model the comparison reads its Swift package"
+        row = board.RowMarks({}, {}, {}, (board.note_words(why), why), {}, None)
+        rows = dict.fromkeys("CDE", row)
+        sentence = "this holds for every row of this table: the comparison uses another form."
+        self.assertEqual(board.table_note(rows), ("T" + sentence[1:], {}))
+        rows.update(dict.fromkeys("AB", row._replace(note=None)))
+        self.assertEqual(board.table_note(rows), ("Except for A and B, " + sentence, {}))
 
     def test_three_different_notes_for_the_clock_at_the_start(self):
         def note(drops, lab=False):

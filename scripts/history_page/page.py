@@ -584,7 +584,8 @@ class Colours:
         if metric in S.SPEEDS and row.get("forms"):
             line = row["cells"][runtime]
             form = row["forms"].get(line["runtime"])
-            covered = any(few.startswith("older version ") or few == judge.note_words("another public form of") for few, _ in notes)
+            covered = any(few.startswith("older version ") or whole.startswith(("another public form of ", "A faster public form of ", "The faster file is "))
+                          for few, whole in notes)
             if form and not covered and (words := form_note(line["current"], form)):
                 notes.append((words, words))
         for few, whole in notes:
@@ -1328,12 +1329,9 @@ def own_notes(point, metric, newest):
         name = form.line["name"]
         where = END.file_row(point, metric, name) if form.line["proof"] == fastest_forms.MAKERS else ""
         why = f"The faster file is {name}. {where}" if where else fastest_forms.sentence(form, judge.runtime_name(point["arm"]))
-        out.append((judge.note_words("another public form of"), why))
+        out.append((judge.note_words(why), why))
     said = [low_words(point), *(S.number_notes(point) if metric == "decode_tps" else [])]
-    return out + [(few if (few := judge.note_words(words)) != OTHERWISE else re.split(r"; | \(", words)[0], words) for words in said if words]
-
-
-OTHERWISE = judge.note_words("")      # what that function says of a reason it has no words for
+    return out + [(judge.note_words(words), words) for words in said if words]
 
 
 def bits_words(row):
