@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 """./bench remeasure: which reasons a new sitting settles, which lines it writes, and what the list counts."""
+import ast
 import contextlib
 import io
 import os
@@ -17,6 +18,20 @@ import records
 import remeasure
 import render_leaderboard as judge
 import standings
+
+
+def phrases(node):
+    """Every wording an expression can take, with 0 for each value in it. Of a tuple or a list, its first one."""
+    if isinstance(node, ast.Constant):
+        return [node.value] if isinstance(node.value, str) else []
+    if isinstance(node, ast.JoinedStr):
+        return ["".join(part.value if isinstance(part, ast.Constant) else "0" for part in node.values)]
+    if isinstance(node, ast.IfExp):
+        return phrases(node.body) + phrases(node.orelse)
+    if isinstance(node, ast.BinOp) and isinstance(node.op, ast.Add):
+        first, then = phrases(node.left), phrases(node.right)
+        return [a + b for a in first or ["0"] for b in then or ["0"]] if first or then else []
+    return phrases(node.elts[0]) if isinstance(node, (ast.Tuple, ast.List)) and node.elts else []
 
 
 class Reasons(unittest.TestCase):
@@ -65,6 +80,26 @@ class Reasons(unittest.TestCase):
         notes = [getattr(judge, name, "") for name in ("CACHE_NOTE", "CEILING_NOTE")]
         for why in filter(None, [*notes, *(words for places in getattr(judge, "OUR_BUILDS_LACK", {}).values() for words, _ in places.values())]):
             self.assertNotEqual(remeasure.classify(why)[0], "unknown", why)
+
+    def test_every_phrase_of_the_judge_is_known(self):
+        """Read from the judge's own source: a phrase that no stored result has used yet is asked about here, before a night's results are the first to."""
+        with open(judge.__file__, encoding="utf-8") as fh:
+            functions = {f.name: f for f in ast.parse(fh.read()).body if isinstance(f, ast.FunctionDef)}
+        asked = ["not_ranked", "_blocked", "_holds"]
+        asked += {c.func.id for name in asked[:2] for c in ast.walk(functions[name]) if isinstance(c, ast.Call) and isinstance(c.func, ast.Name)}
+        found = set()
+        for name in set(asked) & set(functions) - {"_state_note", "context_words", "place"}:       # they name a state, a length and a processor
+            for node in ast.walk(functions[name]):
+                if isinstance(node, ast.Call) and getattr(node.func, "attr", "") == "append" and node.args:
+                    found.update(phrases(node.args[0]))
+                elif isinstance(node, ast.Return) and node.value is not None:
+                    found.update(phrases(node.value))
+                elif isinstance(node, ast.Name) and isinstance(getattr(judge, node.id, None), str) and node.id.isupper():
+                    found.add(getattr(judge, node.id))
+        found = {words for words in found if " " in words.strip() and not words.startswith("0")}       # not a table's mark, nor what goes on behind a phrase
+        found -= {judge.SAME_BITS, judge.AS_PUBLISHED}       # the two kinds of an order
+        self.assertGreater(len(found), 40)
+        self.assertEqual(sorted(words for words in found if remeasure.classify(words)[0] == "unknown"), [])
 
     def test_a_state_is_settled_only_where_both_would_be_timed_alike(self):
         self.assertEqual(remeasure.classify("not timed in the same state (a / b)", True)[0], "sitting")
