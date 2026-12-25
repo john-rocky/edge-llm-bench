@@ -3,8 +3,10 @@
 # the part counts done for the week once every rung of it has an admitted session (scripts/dashboard_job.py part_sessions).
 mac mlx-swift mlx-community/Qwen3-0.6B-4bit short-chat anchor=1 runs=3
 mac mlx-swift mlx-community/Qwen3-1.7B-4bit short-chat context-tokens=2048
+mac mlx-lm mlx-community/Qwen3-1.7B-4bit short-chat runs=3 revision=3b1b1768f8f8cf8351c712464f906e86c2b8269e
 mac litert-lm litert-community/Qwen3-1.7B short-chat context-tokens=2048
 mac llama.cpp unsloth/Qwen3-1.7B-GGUF/Q4_K_M short-chat context-tokens=2048
+mac llama.cpp mlboydaisuke/edge-llm-bench-files/Qwen3-1.7B/Qwen3-1.7B-Q4_0-pure.gguf short-chat context-tokens=2048
 mac core-ai core-ai/qwen3-1.7b-gpu short-chat
 mac litert-lm litert-community/Qwen3-1.7B short-chat backend=cpu context-tokens=2048 turns=qwen3-1.7b-cpu-chat
 mac litert-lm litert-community/Qwen3-1.7B/int8 short-chat backend=cpu context-tokens=2048 turns=qwen3-1.7b-cpu-chat

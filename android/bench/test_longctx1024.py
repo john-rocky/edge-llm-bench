@@ -131,7 +131,7 @@ class TaskContract(unittest.TestCase):
 # ------------------------------------------------------------------ the cells
 
 class CellsContract(unittest.TestCase):
-    TWIN_RUNTIMES = ("litert-lm", "llama.cpp", "mlx-swift", "executorch", "onnxruntime-genai")
+    TWIN_RUNTIMES = ("litert-lm", "llama.cpp", "mlx-swift", "mlx-lm", "executorch", "onnxruntime-genai")
     # On the Mac's CPU the reply of Qwen3 0.6B to the 1K text repeats itself, so no 1K group stands beside this short chat.
     CHAT_ALONE = "qwen3-0.6b-cpu-chat"
 
@@ -154,15 +154,16 @@ class CellsContract(unittest.TestCase):
             for key in ("backend", "engine-build", "file", "cooldown", "exclude"):
                 self.assertEqual(twin.get(key), opts.get(key), f"{key}: {matches[0][0]}")
             self.assertNotIn("anchor", twin)               # the anchor stays the short-chat cell
-            self.assertNotIn("runs", twin)
-            if rt == "mlx-swift":                          # mlx-swift-lm grows its cache: no flag
+            self.assertEqual(twin.get("runs"), "3" if rt == "mlx-lm" else None)      # its program warms up before the runs that it counts
+            if rt in ("mlx-swift", "mlx-lm"):              # MLX grows its cache: no flag
                 self.assertNotIn("context-tokens", twin)
             else:
                 self.assertEqual(twin.get("context-tokens"), str(CTX))
         self.assertEqual({t[0] for t in twins}, paired)
         # The original 69 pairs, three arms per added model, including excluded MLX pairs, and the second GPU file of LFM3-1.7B
         # that the Mac runs beside the older one. Then LiteRT-LM and llama.cpp on the Mac's CPU: three rows of Qwen3 1.7B, two of 4B.
-        self.assertEqual(len(twins), 69 + 3 * (2 + 2 + 4) + 1 + 3 + 2)
+        # Then MLX's Python package and llama.cpp's Q4_0 file on the Mac's GPU, for three sizes of Qwen3.
+        self.assertEqual(len(twins), 69 + 3 * (2 + 2 + 4) + 1 + 3 + 2 + 2 * 3)
 
     def test_weekly_rows_are_the_1024_set(self):
         def alone(row):       # as a row that runs in no turns

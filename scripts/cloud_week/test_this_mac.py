@@ -1499,7 +1499,15 @@ class ListTest(unittest.TestCase):
         self.assertEqual([sorted(f["sha256"] for f in i.files) for i in items],
                          [sorted(f["sha256"] for f in job["files"]) for job in jobs])
         for item in items:
-            self.assertEqual({row.split()[1] for row in item.rows}, set(model_files.RUNTIMES), item.name)
+            python = [row for row in item.rows if row.split()[1] == "mlx-lm"]
+            expected = item.base in ("Qwen/Qwen3-0.6B", "Qwen/Qwen3-1.7B", "Qwen/Qwen3-4B")
+            self.assertEqual({row.split()[1] for row in item.rows}, set(model_files.RUNTIMES) | ({"mlx-lm"} if expected else set()), item.name)
+            if expected:
+                self.assertEqual([row.split()[3] for row in python], [model_list.WEEK_TEXT, model_list.WEEK_SHORT])
+                file, = [f for f in item.files if f["runtime"] == "mlx-lm"]
+                for row in python:
+                    self.assertIn("runs=3", row)
+                    self.assertIn("revision=" + file["revision"], row)
         self.assertLessEqual(sum(len(i.files) for i in items), sum(len(entries) for entries in catalog.values()))
 
     def test_what_each_mac_runs(self):

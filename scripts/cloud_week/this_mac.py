@@ -179,18 +179,22 @@ def read_list(path, newest=False):
         if "exclude" in options(row) and mid in models:  # a runtime without a file: its row names the model alone
             items.setdefault(mid, Item(models[mid])).rows.append(row)
             continue
-        if (runtime, mid) not in tracked:
+        key = ("mlx-swift" if runtime == "mlx-lm" else runtime, mid)
+        if key not in tracked:
             if newest:
                 raise ValueError(f"no file for {runtime} {mid} in tracked-models.json")
+            # a list that is newer than this checkout: the other models are measured, and this one says why not
             item = items.setdefault(mid, Item({"name": mid, "base": mid}))
             item.rows.append(row)
             item.out[runtime] = "this checkout does not know the file (docs/model-list.md), git pull may help"
             continue
-        model, file = tracked[runtime, mid]
+        model, file = tracked[key]
         if newest and (not re.fullmatch("[0-9a-f]{40}", file["revision"]) or not re.fullmatch("[0-9a-f]{64}", file["sha256"])
                        or file["bytes"] <= 0 or file["shards"] < 1 or Path(file["file"]).is_absolute()
                        or ".." in Path(file["file"]).parts):
             raise ValueError(f"bad file for {mid} in tracked-models.json")
+        if runtime == "mlx-lm":
+            file = dict(file, runtime=runtime)
         if (runtime, mid) not in seen:
             seen.add((runtime, mid))
             fields = {"id": mid, "displayName": f"{model['name']} ({runtime})", "hfRepoId": file["repo"],
@@ -198,7 +202,7 @@ def read_list(path, newest=False):
                       "hfFilePatterns": model_list.catalog_patterns(file), "onDiskSizeMB": round(file["bytes"] / 1e6)}
             if model["params_b"]:
                 fields["parameterCountB"] = model["params_b"]
-            if runtime != "mlx-swift" and model["thinking"] is not None:
+            if runtime not in ("mlx-swift", "mlx-lm") and model["thinking"] is not None:
                 fields["chatTemplateThinking"] = model["thinking"]
             catalog.setdefault(runtime, []).append(fields)
         selected = {**file, "model_id": mid, "ref": model_list.ref_of(file)}
@@ -704,11 +708,13 @@ class Session:
 
     def model(self, item, job, anchor, catalog):
         """Every row of one model, from links to its checked files."""
+        # Both packages load the same folder format from the staged Hub cache.
+        files = [dict(f, runtime="mlx-swift") if f["runtime"] == "mlx-lm" else f for f in item.files]
         anchor_files = [item.anchor] if anchor and not self.session["mac"]["anchor"] else []
         anchor_files = [f for f in anchor_files if f]
         if away(anchor_files, self.say):    # as after an anchor row that gave no record
             anchor_files, self.session["mac"]["anchor"] = [], "none"
-        absent = compare.missing_models(item.files + anchor_files, None)
+        absent = compare.missing_models(files + anchor_files, None)
         gone = away(absent, self.say)
         full = "" if gone else disk_short(item, absent)
         if reason := gone or full or fetch(absent, self.say):
@@ -716,7 +722,7 @@ class Session:
             return
         models = self.work / "models"
         try:
-            compare.stage_models(models, item.files + anchor_files)
+            compare.stage_models(models, files + anchor_files)
         except (OSError, ValueError) as exc:    # every file is read once more here, and a disk can go meanwhile
             self.say(f"  {exc}")
             job.update(state="left", reason=away(item.files + anchor_files, self.say) or "a model file could not be read")

@@ -1538,6 +1538,36 @@
    "onDiskSizeMB": 2841,
    "parameterCountB": 5.12,
    "chatTemplateThinking": false
+  },
+  {
+   "id": "unsloth/gemma-4-E2B-it-qat-mobile-GGUF/UD-Q2_K_XL",
+   "displayName": "Gemma 4 E2B (UD-Q2_K_XL)",
+   "quantization": "UD-Q2_K_XL (2, 4 and 8 bits)",
+   "hfRepoId": "unsloth/gemma-4-E2B-it-qat-mobile-GGUF",
+   "hfFilePatterns": [
+    "gemma-4-E2B-it-qat-UD-Q2_K_XL.gguf"
+   ],
+   "primaryFile": "gemma-4-E2B-it-qat-UD-Q2_K_XL.gguf",
+   "onDiskSizeMB": 2186,
+   "bytes": 2186186784,
+   "revision": "46af839dc23aceb4b965ab640dae7fc1bea39bba",
+   "parameterCountB": 5.12,
+   "chatTemplateThinking": false
+  },
+  {
+   "id": "unsloth/gemma-4-E4B-it-qat-mobile-GGUF/UD-Q2_K_XL",
+   "displayName": "Gemma 4 E4B (UD-Q2_K_XL)",
+   "quantization": "UD-Q2_K_XL (2, 4 and 8 bits)",
+   "hfRepoId": "unsloth/gemma-4-E4B-it-qat-mobile-GGUF",
+   "hfFilePatterns": [
+    "gemma-4-E4B-it-qat-UD-Q2_K_XL.gguf"
+   ],
+   "primaryFile": "gemma-4-E4B-it-qat-UD-Q2_K_XL.gguf",
+   "onDiskSizeMB": 3220,
+   "bytes": 3219532192,
+   "revision": "6a6e7121b977cefd85daa8fbc538fa485e7e8b1b",
+   "parameterCountB": 8.0,
+   "chatTemplateThinking": false
   }
  ],
  "mlx-swift": [

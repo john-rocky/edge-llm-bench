@@ -1425,6 +1425,19 @@ def catalog(d: dict, known: dict | None = None) -> str:
             if i not in seen and i not in compiled.values():
                 seen.add(i)
                 entry(f, i)
+    # Hand-picked GGUF files for mac-forms-text.cells, outside the weekly sets.
+    for size, total, revision in (
+            ("E2B", 2_186_186_784, "46af839dc23aceb4b965ab640dae7fc1bea39bba"),
+            ("E4B", 3_219_532_192, "6a6e7121b977cefd85daa8fbc538fa485e7e8b1b")):
+        if f"google/gemma-4-{size}-it" not in names:
+            continue
+        base = f"gemma-4-{size}-it-qat"
+        repo, file = f"unsloth/{base}-mobile-GGUF", f"{base}-UD-Q2_K_XL.gguf"
+        out.setdefault("llama.cpp", []).append({
+            "id": f"{repo}/UD-Q2_K_XL", "displayName": f"Gemma 4 {size} (UD-Q2_K_XL)",
+            "quantization": "UD-Q2_K_XL (2, 4 and 8 bits)", "hfRepoId": repo, "hfFilePatterns": [file],
+            "primaryFile": file, "onDiskSizeMB": round(total / 1e6), "bytes": total, "revision": revision,
+            "parameterCountB": names[f"google/gemma-4-{size}-it"]["params_b"], "chatTemplateThinking": False})
     return json.dumps(out, indent=1, ensure_ascii=False) + "\n"
 
 
@@ -1870,9 +1883,15 @@ def week_rows(where: str, label: str, arms: dict, missing: dict[str, str], base:
             out += [row(a, WEEK_SHORT, "runs=4") for a in mine]
             out += [row(a, WEEK_FORCED, "runs=4", "cool-wait=30") for a in reversed(mine)]
     else:
+        python = arms.get(("mlx-lm", ""))
+        if python:
+            order.remove(("mlx-lm", ""))
         for turn, task in enumerate((WEEK_FORCED, WEEK_TEXT, WEEK_SHORT)):
             at = turn % len(order)
             out += [row(a, task, "runs=4", *(["cooldown=60"] if arms[a]["bytes"] > HEAVY_BYTES else [])) for a in order[at:] + order[:at]]
+            if python and task != WEEK_FORCED:
+                rest = " cooldown=60" if python["bytes"] > HEAVY_BYTES else ""
+                out.append(f"mac mlx-lm {python['repo']} {task} runs=3{rest} revision={python['revision']}")
     for r, why in missing.items():
         for place in (["backend=cpu"], ["backend=gpu"]) if (where, r) == ("android", "litert-lm") else ([],):  # its rows there name one
             out.append(" ".join([where, r, base, WEEK_FORCED, *place, f"exclude={re.sub(r'[^A-Za-z0-9]+', '-', why)}", *last]))
@@ -1968,6 +1987,10 @@ def week(where: str, d: dict | None = None) -> dict:
         if why:
             not_yet.append({"model": m["id"], "name": shown(m), "reason": why, "placed": "order" in week_plan(m, where)})
             continue
+        if where == "mac" and s == "w4" and m["base"] in ("Qwen/Qwen3-0.6B", "Qwen/Qwen3-1.7B", "Qwen/Qwen3-4B"):
+            repo = f"mlx-community/{m['base'].split('/')[-1]}-4bit"
+            python = next(f for f in m["files"] if f["repo"] == repo and f["set"] == s)
+            arms["mlx-lm", ""] = dict(python, runtime="mlx-lm")
         if where == "android":  # every row there has 1,024 tokens in: a file made for fewer is none for this list
             missing = {**missing, **{r: why for (r, _), f in arms.items() for why in too_short(f, WEEK_FORCED)}}
             arms = {arm: f for arm, f in arms.items() if arm[0] not in missing}

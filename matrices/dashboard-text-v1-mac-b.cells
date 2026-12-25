@@ -20,8 +20,10 @@ mac mlx-swift mlx-community/Qwen3-0.6B-4bit short-chat anchor=1 runs=3
 
 # --- Qwen3-4B ---
 mac mlx-swift mlx-community/Qwen3-4B-4bit short-chat cooldown=60 context-tokens=2048
+mac mlx-lm mlx-community/Qwen3-4B-4bit short-chat runs=3 cooldown=60 revision=4dcb3d101c2a062e5c1d4bb173588c54ea6c4d25
 mac litert-lm litert-community/Qwen3-4B short-chat cooldown=60 context-tokens=2048
 mac llama.cpp unsloth/Qwen3-4B-GGUF/Q4_K_M short-chat cooldown=60 context-tokens=2048
+mac llama.cpp mlboydaisuke/edge-llm-bench-files/Qwen3-4B/Qwen3-4B-Q4_0-pure.gguf short-chat cooldown=60 context-tokens=2048
 mac core-ai core-ai/qwen3-4b-gpu short-chat cooldown=60
 mac litert-lm litert-community/Qwen3-4B short-chat backend=cpu cooldown=60 context-tokens=2048 turns=qwen3-4b-cpu-chat
 mac llama.cpp mlboydaisuke/edge-llm-bench-files/Qwen3-4B/Qwen3-4B-Q4_0-pure.gguf short-chat backend=cpu cooldown=60 context-tokens=2048 turns=qwen3-4b-cpu-chat
@@ -31,8 +33,10 @@ mac executorch own-export/Qwen3-4B-ET1.5.1-xnnpack-8da4w-emb8-ctx2048 short-chat
 mac executorch own-export/Qwen3-4B-ET1.5.1-mlx-4w-emb8-ctx2048 short-chat backend=mlx local=1 file=Qwen3-4B-ET1.5.1-mlx-4w-emb8-ctx2048.pte recipe=et1.5.1-mlx-4w-g128-emb8 cooldown=60
 mac executorch own-export/Qwen3-4B-ET1.5.1-mlx-4w-emb8-ctx2048 short-chat backend=mlx local=1 file=Qwen3-4B-ET1.5.1-mlx-4w-emb8-ctx2048.pte recipe=et1.5.1-mlx-4w-g128-emb8 cooldown=60 beside=v1.6.0
 mac mlx-swift mlx-community/Qwen3-4B-4bit long-context-1024-gen256 cooldown=60 turns=qwen3-4b-1k
+mac mlx-lm mlx-community/Qwen3-4B-4bit long-context-1024-gen256 runs=3 cooldown=60 revision=4dcb3d101c2a062e5c1d4bb173588c54ea6c4d25 turns=qwen3-4b-1k
 mac litert-lm litert-community/Qwen3-4B long-context-1024-gen256 cooldown=60 context-tokens=2048 turns=qwen3-4b-1k
 mac llama.cpp unsloth/Qwen3-4B-GGUF/Q4_K_M long-context-1024-gen256 cooldown=60 context-tokens=2048 turns=qwen3-4b-1k
+mac llama.cpp mlboydaisuke/edge-llm-bench-files/Qwen3-4B/Qwen3-4B-Q4_0-pure.gguf long-context-1024-gen256 cooldown=60 context-tokens=2048 turns=qwen3-4b-1k
 mac litert-lm litert-community/Qwen3-4B long-context-1024-gen256 backend=cpu cooldown=60 context-tokens=2048 turns=qwen3-4b-cpu-1k
 mac llama.cpp mlboydaisuke/edge-llm-bench-files/Qwen3-4B/Qwen3-4B-Q4_0-pure.gguf long-context-1024-gen256 backend=cpu cooldown=60 context-tokens=2048 turns=qwen3-4b-cpu-1k
 mac onnxruntime-genai onnx-community/Qwen3-4B-ONNX long-context-1024-gen256 backend=cpu cooldown=60 file=onnxruntime/cpu_and_mobile/cpu-int4-kld-block-128 revision=98ddba15d05dede4435afb63f13280abcdbc2a48 context-tokens=2048 turns=qwen3-4b-cpu-1k

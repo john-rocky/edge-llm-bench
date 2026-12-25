@@ -19,8 +19,10 @@
 # --- Qwen3-0.6B ---
 mac mlx-swift mlx-community/Qwen3-0.6B-4bit short-chat anchor=1 runs=3
 mac mlx-swift mlx-community/Qwen3-0.6B-4bit short-chat runs=4 context-tokens=2048
+mac mlx-lm mlx-community/Qwen3-0.6B-4bit short-chat runs=3 revision=73e3e38d981303bc594367cd910ea6eb48349da8
 mac litert-lm litert-community/Qwen3-0.6B/dynamic_wi4b32_afp32 short-chat context-tokens=2048
 mac llama.cpp unsloth/Qwen3-0.6B-GGUF/Q4_K_M short-chat context-tokens=2048
+mac llama.cpp ggml-org/Qwen3-0.6B-GGUF/Qwen3-0.6B-Q4_0 short-chat context-tokens=2048
 mac core-ai core-ai/qwen3-0.6b-4bit-gpu short-chat
 mac litert-lm litert-community/Qwen3-0.6B/dynamic_wi4b32_afp32 short-chat backend=cpu context-tokens=2048 turns=qwen3-0.6b-cpu-chat
 mac llama.cpp ggml-org/Qwen3-0.6B-GGUF/Qwen3-0.6B-Q4_0 short-chat backend=cpu context-tokens=2048 turns=qwen3-0.6b-cpu-chat
@@ -30,8 +32,10 @@ mac executorch own-export/Qwen3-0.6B-ET1.5.1-xnnpack-8da4w-emb8-ctx2048 short-ch
 mac executorch own-export/Qwen3-0.6B-ET1.5.1-mlx-4w-emb8-ctx2048 short-chat backend=mlx local=1 file=Qwen3-0.6B-ET1.5.1-mlx-4w-emb8-ctx2048.pte recipe=et1.5.1-mlx-4w-g128-emb8
 mac executorch own-export/Qwen3-0.6B-ET1.5.1-mlx-4w-emb8-ctx2048 short-chat backend=mlx local=1 file=Qwen3-0.6B-ET1.5.1-mlx-4w-emb8-ctx2048.pte recipe=et1.5.1-mlx-4w-g128-emb8 beside=v1.6.0
 mac mlx-swift mlx-community/Qwen3-0.6B-4bit long-context-1024-gen256 turns=qwen3-0.6b-1k
+mac mlx-lm mlx-community/Qwen3-0.6B-4bit long-context-1024-gen256 runs=3 revision=73e3e38d981303bc594367cd910ea6eb48349da8 turns=qwen3-0.6b-1k
 mac litert-lm litert-community/Qwen3-0.6B/dynamic_wi4b32_afp32 long-context-1024-gen256 context-tokens=2048 turns=qwen3-0.6b-1k
 mac llama.cpp unsloth/Qwen3-0.6B-GGUF/Q4_K_M long-context-1024-gen256 context-tokens=2048 turns=qwen3-0.6b-1k
+mac llama.cpp ggml-org/Qwen3-0.6B-GGUF/Qwen3-0.6B-Q4_0 long-context-1024-gen256 context-tokens=2048 turns=qwen3-0.6b-1k
 mac executorch own-export/Qwen3-0.6B-ET1.5.1-xnnpack-8da4w-emb8-ctx2048 long-context-1024-gen256 backend=xnnpack local=1 file=Qwen3-0.6B-ET1.5.1-xnnpack-8da4w-emb8-ctx2048.pte recipe=et1.5.1-xnnpack-8da4w-g128-emb8 context-tokens=2048
 mac executorch own-export/Qwen3-0.6B-ET1.5.1-xnnpack-8da4w-emb8-ctx2048 long-context-1024-gen256 backend=xnnpack local=1 file=Qwen3-0.6B-ET1.5.1-xnnpack-8da4w-emb8-ctx2048.pte recipe=et1.5.1-xnnpack-8da4w-g128-emb8 context-tokens=2048 beside=v1.6.0
 mac executorch own-export/Qwen3-0.6B-ET1.5.1-mlx-4w-emb8-ctx2048 long-context-1024-gen256 backend=mlx local=1 file=Qwen3-0.6B-ET1.5.1-mlx-4w-emb8-ctx2048.pte recipe=et1.5.1-mlx-4w-g128-emb8 context-tokens=2048
@@ -39,8 +43,10 @@ mac executorch own-export/Qwen3-0.6B-ET1.5.1-mlx-4w-emb8-ctx2048 long-context-10
 
 # --- Qwen3-1.7B ---
 mac mlx-swift mlx-community/Qwen3-1.7B-4bit short-chat context-tokens=2048
+mac mlx-lm mlx-community/Qwen3-1.7B-4bit short-chat runs=3 revision=3b1b1768f8f8cf8351c712464f906e86c2b8269e
 mac litert-lm litert-community/Qwen3-1.7B short-chat context-tokens=2048
 mac llama.cpp unsloth/Qwen3-1.7B-GGUF/Q4_K_M short-chat context-tokens=2048
+mac llama.cpp mlboydaisuke/edge-llm-bench-files/Qwen3-1.7B/Qwen3-1.7B-Q4_0-pure.gguf short-chat context-tokens=2048
 mac core-ai core-ai/qwen3-1.7b-gpu short-chat
 mac litert-lm litert-community/Qwen3-1.7B short-chat backend=cpu context-tokens=2048 turns=qwen3-1.7b-cpu-chat
 mac litert-lm litert-community/Qwen3-1.7B/int8 short-chat backend=cpu context-tokens=2048 turns=qwen3-1.7b-cpu-chat
@@ -51,8 +57,10 @@ mac executorch own-export/Qwen3-1.7B-ET1.5.1-xnnpack-8da4w-emb8-ctx2048 short-ch
 mac executorch own-export/Qwen3-1.7B-ET1.5.1-mlx-4w-emb8-ctx2048 short-chat backend=mlx local=1 file=Qwen3-1.7B-ET1.5.1-mlx-4w-emb8-ctx2048.pte recipe=et1.5.1-mlx-4w-g128-emb8
 mac executorch own-export/Qwen3-1.7B-ET1.5.1-mlx-4w-emb8-ctx2048 short-chat backend=mlx local=1 file=Qwen3-1.7B-ET1.5.1-mlx-4w-emb8-ctx2048.pte recipe=et1.5.1-mlx-4w-g128-emb8 beside=v1.6.0
 mac mlx-swift mlx-community/Qwen3-1.7B-4bit long-context-1024-gen256 turns=qwen3-1.7b-1k
+mac mlx-lm mlx-community/Qwen3-1.7B-4bit long-context-1024-gen256 runs=3 revision=3b1b1768f8f8cf8351c712464f906e86c2b8269e turns=qwen3-1.7b-1k
 mac litert-lm litert-community/Qwen3-1.7B long-context-1024-gen256 context-tokens=2048 turns=qwen3-1.7b-1k
 mac llama.cpp unsloth/Qwen3-1.7B-GGUF/Q4_K_M long-context-1024-gen256 context-tokens=2048 turns=qwen3-1.7b-1k
+mac llama.cpp mlboydaisuke/edge-llm-bench-files/Qwen3-1.7B/Qwen3-1.7B-Q4_0-pure.gguf long-context-1024-gen256 context-tokens=2048 turns=qwen3-1.7b-1k
 mac litert-lm litert-community/Qwen3-1.7B long-context-1024-gen256 backend=cpu context-tokens=2048 turns=qwen3-1.7b-cpu-1k
 mac litert-lm litert-community/Qwen3-1.7B/int8 long-context-1024-gen256 backend=cpu context-tokens=2048 turns=qwen3-1.7b-cpu-1k
 mac llama.cpp mlboydaisuke/edge-llm-bench-files/Qwen3-1.7B/Qwen3-1.7B-Q4_0-pure.gguf long-context-1024-gen256 backend=cpu context-tokens=2048 turns=qwen3-1.7b-cpu-1k

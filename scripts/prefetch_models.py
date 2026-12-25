@@ -204,6 +204,13 @@ def resolve_rows(path, platform, catalog, anchors_only=False):
             target = Target(model, (f"{folder}/*",), f"{folder}/genai_config.json", revision)
             rows.append(Row(line, runtime, model, target))
             continue
+        if runtime == "mlx-lm":
+            # The row names the Hub revision of its folder, or a folder of this computer (scripts/mlxlm_mac.py), not an id of the catalog.
+            revision = opts.get("revision")
+            if "file" not in opts and not revision:
+                raise ValueError(f"{path}:{lineno}: MLX's Python package requires file= or revision=")
+            rows.append(Row(line, runtime, model, None if "file" in opts else Target(model, MLX_PATTERNS, "config.json", revision)))
+            continue
         if runtime not in ("mlx-swift", "litert-lm", "llama.cpp"):
             raise ValueError(f"{path}:{lineno}: unsupported runtime {runtime}")
         entry = catalog.get((runtime, model))

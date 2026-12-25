@@ -3,8 +3,10 @@
 # the part counts done for the week once every rung of it has an admitted session (scripts/dashboard_job.py part_sessions).
 mac mlx-swift mlx-community/Qwen3-0.6B-4bit short-chat anchor=1 runs=3
 mac mlx-swift mlx-community/Qwen3-4B-4bit long-context-1024-gen256 cooldown=60 turns=qwen3-4b-1k
+mac mlx-lm mlx-community/Qwen3-4B-4bit long-context-1024-gen256 runs=3 cooldown=60 revision=4dcb3d101c2a062e5c1d4bb173588c54ea6c4d25 turns=qwen3-4b-1k
 mac litert-lm litert-community/Qwen3-4B long-context-1024-gen256 cooldown=60 context-tokens=2048 turns=qwen3-4b-1k
 mac llama.cpp unsloth/Qwen3-4B-GGUF/Q4_K_M long-context-1024-gen256 cooldown=60 context-tokens=2048 turns=qwen3-4b-1k
+mac llama.cpp mlboydaisuke/edge-llm-bench-files/Qwen3-4B/Qwen3-4B-Q4_0-pure.gguf long-context-1024-gen256 cooldown=60 context-tokens=2048 turns=qwen3-4b-1k
 mac litert-lm litert-community/Qwen3-4B long-context-1024-gen256 backend=cpu cooldown=60 context-tokens=2048 turns=qwen3-4b-cpu-1k
 mac llama.cpp mlboydaisuke/edge-llm-bench-files/Qwen3-4B/Qwen3-4B-Q4_0-pure.gguf long-context-1024-gen256 backend=cpu cooldown=60 context-tokens=2048 turns=qwen3-4b-cpu-1k
 mac onnxruntime-genai onnx-community/Qwen3-4B-ONNX long-context-1024-gen256 backend=cpu cooldown=60 file=onnxruntime/cpu_and_mobile/cpu-int4-kld-block-128 revision=98ddba15d05dede4435afb63f13280abcdbc2a48 context-tokens=2048 turns=qwen3-4b-cpu-1k

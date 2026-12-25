@@ -1182,8 +1182,10 @@ def week_cases(d: dict) -> None:
        "week: every MLX file of the two weeks is of a type that the pinned MLX knows")
     count = lambda where, *has: {x.split("runs=")[1].split()[0] for j in ml.week(where, d)["jobs"] for x in j["rows"]  # noqa: E731
                                  if "runs=" in x and all(h in x for h in has)}
-    eq([count("ios"), count("mac"), count("android", " litert-lm "), count("android", " llama.cpp ", " backend=gpu ", " long-context-"),
-        count("android", " llama.cpp ", " native-benchmark-")], [{"4"}, {"4"}, {"4"}, {"4"}, {"3"}],
+    eq({(x.split()[1], x.split("runs=")[1].split()[0]) for j in ml.week("mac", d)["jobs"] for x in j["rows"] if "runs=" in x},
+       {(arm, "4") for arm in mf.RUNTIMES} | {("mlx-lm", "3")}, "week mac: mlx-lm runs its warm-up separately")
+    eq([count("ios"), count("android", " litert-lm "), count("android", " llama.cpp ", " backend=gpu ", " long-context-"),
+        count("android", " llama.cpp ", " native-benchmark-")], [{"4"}, {"4"}, {"4"}, {"3"}],
        "week: three starts of each side count, and one more where the first does not")
     tasks = {j["model"]: {x.split()[3] for x in j["rows"] if " exclude=" not in x} for j in ml.week("android", d)["jobs"]}
     eq(sorted(m for m in tasks if len(tasks[m]) > 1), ["lfm3-1.7b", "qwen3.5-0.8b"], "week: two models run three tasks on the cloud Android phones")
