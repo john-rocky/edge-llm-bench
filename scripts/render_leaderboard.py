@@ -2647,7 +2647,8 @@ def read_from(plat, task, one, other, metric="decode_tps", digits=2):
     """(one, other, "") as they are, or the two as they stand in the set of runs that their order is read from, and its folder. Where two rows stand on
     different sets, because one side was measured again alone, and their own numbers show neither an order nor that they are about the same, the newest
     set in which both ran speaks: full on both sides, with the release, the model file and the context length that the rows show, on no side from
-    before a repair of this bench. It speaks only if the numbers shown point the same way as it does."""
+    before a repair of this bench. A set where an older program of ours measured one side another way speaks only where there is no other. It speaks only
+    if the numbers shown point the same way as it does."""
     (arm, a), (its, b) = one, other
     if metric == "ttft_ms" and (prompt_clock.PACKAGE_PROMPT in (a["ttft_clock"], b["ttft_clock"]) or _different_windows(plat, a, b)):
         return one, other, ""
@@ -2655,6 +2656,7 @@ def read_from(plat, task, one, other, metric="decode_tps", digits=2):
         return one, other, ""
     there = [{x["campaign"], *x.get("other_sets", ())} for x in (a, b)]
     both = sorted(there[0] & there[1], key=lambda c: max((r["timestamp"] or "" for x in (a, b) for r in x.get("other_sets", {}).get(c, ((),))[0]), default=""))
+    both = [c for c in both if not any(_ran_older_way(x.get("other_sets", {}).get(c, ((),))[0]) for x in (a, b))] or both
     shown = [ordered_number(plat, task, x, metric) for x in (one, other)]
     if not both or None in shown or about_the_same(plat, task, one, other, metric, digits):
         return one, other, ""
@@ -3914,13 +3916,16 @@ def _without_cooled(sittings, include_cpu_capped=False):
     return [s for s in sittings if not _cooled_alone(s) or not any(_same_engine_and_file(s, p) and _reads_later(s, include_cpu_capped) <= _reads_later(p, include_cpu_capped) for p in plain)]
 
 
+def _ran_older_way(runs):
+    """Did an older program of ours measure one of these runs another way: _older_way, or LiteRT-LM with an engine for each forced pass?"""
+    return any(_older_way(r) or pass_state(r) == NEW_ENGINE for r in runs)
+
+
 def _without_older_way(sittings, include_cpu_capped=False):
-    """The sessions of a cell, the newest first, without those that an older program of ours measured another way (_older_way, or LiteRT-LM with an engine for each forced pass),
+    """The sessions of a cell, the newest first, without those that an older program of ours measured another way (_ran_older_way),
     where a whole one of the same release and file ran the way that the programs do now. An old program can still be at work. MLX's ways: _mlx_way."""
-    def older(s):
-        return any(_older_way(r) or pass_state(r) == NEW_ENGINE for r in s)
-    usual = [s for s in sittings if not older(s) and is_full_and_counted(s, include_cpu_capped)]
-    return [s for s in sittings if not older(s) or not any(_same_engine_and_file(s, u) and _reads_later(s, include_cpu_capped) <= _reads_later(u, include_cpu_capped) for u in usual)]
+    usual = [s for s in sittings if not _ran_older_way(s) and is_full_and_counted(s, include_cpu_capped)]
+    return [s for s in sittings if not _ran_older_way(s) or not any(_same_engine_and_file(s, u) and _reads_later(s, include_cpu_capped) <= _reads_later(u, include_cpu_capped) for u in usual)]
 
 
 def _without_built(sittings, include_cpu_capped=False):

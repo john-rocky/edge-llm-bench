@@ -2152,6 +2152,12 @@ class SameState(unittest.TestCase):
         # the newest of several common sets speaks, and not the one that has an order
         two = pair(there, runs("mlx-swift", "08", 20.4), ours=rows(runs("litert-lm", "05", 20), runs("litert-lm", "08", 20), runs("litert-lm", "20", 21)))
         self.assertEqual(read(two), (None, ""))
+        # an older program can still be at work and measure one side another way: its set speaks only where there is no other
+        way = {"pass_state": board.FULL_PASS}
+        old_way = runs("litert-lm", "08", 20), runs("litert-lm", "20", 21, **way)
+        with patch.object(board, "own_order", lambda plat, task, one, other, *a, own=board.own_order: None if "12-08" in one[1]["campaign"] + other[1]["campaign"] else own(plat, task, one, other, *a)):
+            self.assertEqual(read(pair(there, runs("mlx-swift", "08", 26), ours=rows(runs("litert-lm", "05", 20, **way), *old_way))), (1, "2026-12-05"))
+            self.assertEqual(read(pair(there, runs("mlx-swift", "08", 26), ours=rows(runs("litert-lm", "05", 20), *old_way))), (None, ""))
         # what the two newest sets show by themselves stands: an order, or that they are about the same
         known = {("FIXTURE-MAC", "GPU", LONG, "counted"): {"decode_tps": 3, "pairs": 200}}
         with patch.object(board, "_sittings_differ", lambda: known):
