@@ -3028,10 +3028,13 @@ def _bench_note(plat, task, two, names):
 def order_notes(plat, task, one, other, metric, names=(), files=True):
     """What an order rests on, in sentences for a reader: the bits of two unlike files (files=False: the caller says them), the context length at which both are
     compared, what may have held the slower side back or helped the faster one and is smaller than the lead, and two prompts that were not of one length. names: of the two runtimes, default runtime_name. [] = nothing to say, or no order."""
+    beside = one, other
     one, other, older = read_from(plat, task, one, other, metric)
     if not (got := order(plat, task, one, other, metric)):
         return []
     names, out, (ahead, behind) = names or [runtime_name(x[0]) for x in (one, other)], [set_words(older)] if older else [], (got[0], 1 - got[0])
+    # the rows beside an order from an older set are of other runs: they do not say how that set chose its tokens
+    out += [f"{name}: {a['sampler']}" for name, (_, a), (_, row) in zip(names, (one, other), beside) if older and a.get("sampler") and a["sampler"] != row.get("sampler")]
     if plat == "android":
         out += [f"{name}: {note}" for name, (arm, a) in zip(names, (one, other)) for note in android_marks(task, arm, a)]
     elif plat == "ios":

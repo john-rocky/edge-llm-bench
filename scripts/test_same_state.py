@@ -2125,6 +2125,12 @@ class SameState(unittest.TestCase):
         there = runs("mlx-swift", "05", 26)
         self.assertEqual(read(pair(there)), (1, "2026-12-05"))
         self.assertEqual(read(pair(runs("mlx-swift", "05", 15))), (0, "2026-12-05"))
+        # the row beside the order is of a run that took the likeliest token: how the older set chose its tokens is said with the order
+        with patch.object(board, "sampler_settings", lambda its: ["top-k 20"] if its[0]["runtime"] == "litert-lm" and "12-05" in its[0]["campaign"] else []), \
+                patch.object(board, "_sittings_differ", lambda: {}):
+            notes = board.order_notes("mac", LONG, *pair(there), "prefill_tps", ("A", "B")) + board.order_notes("mac", LONG, *pair(there), "decode_tps", ("A", "B"))
+            self.assertIn(f"A: {board.FILE_PICK}: top-k 20", notes)
+            self.assertFalse([x for x in notes if x.startswith("B: ")])
         self.assertEqual(read(pair(runs("mlx-swift", "05", 20.5))), (None, ""))      # that set has no order itself
         self.assertEqual(read(pair(runs("mlx-swift", "05", 20.9), ours=rows(runs("litert-lm", "05", 19), runs("litert-lm", "20", 21)))), (None, ""))      # the newer number points the other way
         # another file, another release, another context length, or a set that is not full, is not what the rows show
