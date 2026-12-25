@@ -365,6 +365,20 @@ class TheFile(Case):
         for path in ("actions/workflows/still-measuring.yml", "tree/heartbeat"):
             self.assertIn(f"](https://github.com/john-rocky/edge-llm-bench/{path})", cell)
 
+    def test_the_weekly_guides_and_the_commit_instructions(self):
+        table = (ROOT / "README.md").read_text().split("\n## ")[0].splitlines()
+        for question in ("Can this run every week", "Can it measure by itself"):
+            row = next(line for line in table if question in line)
+            for guide in ("weekly-on-your-mac.md", "cloud-week.md"):
+                self.assertIn(f"](docs/{guide})", row)
+                self.assertTrue((ROOT / "docs" / guide).is_file())
+        self.assertIn("repository owner's computer", row)
+        cloud = (ROOT / "docs/cloud-week.md").read_text().splitlines()
+        self.assertIn("](weekly-on-your-mac.md)", next(line for line in cloud if "your Mac alone" in line))
+        step = next(line for line in cloud if line.startswith("5. "))
+        for key in ("user.name", "user.email"):
+            self.assertIn(f"git config --global {key}", step)
+
     def test_both_programs_name_the_same_files(self):
         self.assertEqual(heartbeat.LINES, run_lines.FILES)
 

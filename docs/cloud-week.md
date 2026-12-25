@@ -53,7 +53,7 @@ Do fifteen things once. You have 1, 2, 4, 6 and 8 from the first result, and 12 
 2. Install [`gcloud`](https://docs.cloud.google.com/sdk/docs/install).
 3. Install [`gh`](https://cli.github.com), GitHub's own program.
 4. Sign in to Google: `gcloud auth login`.
-5. Sign in to GitHub: `gh auth login`.
+5. Sign in to GitHub with `gh auth login`. If Git does not know your name and email yet, set them once for the commit in step 15 with `git config --global user.name "Your Name"` and `git config --global user.email "you@example.com"`.
 6. Get this repository: `git clone --depth 1 --filter=blob:none --sparse https://github.com/john-rocky/edge-llm-bench && git -C edge-llm-bench sparse-checkout set --no-cone '/*' '!/results/raw/'`
 7. Go to the folder that holds `edge-llm-bench` (after the first result: `cd ..`). Make your repository there and go into it: `gh repo create <owner/name> --private --add-readme --clone && cd <name>`. One that you have does too: clone it into the same folder. The workflow has to lie on its branch `main`.
 8. Make a bucket: `gcloud storage buckets create gs://<bucket> --project=<Cloud project>`.
@@ -174,7 +174,7 @@ A file `cloud-week.json` changes the defaults. It lies where you start the comma
 | `dollars_per_week` | `{"normal": 36, "release": 55}` | or one number |
 | `dollars_per_minute` | `0.083`, from April 2027 `0.2` | Google's price for a phone; write your own if you pay another one |
 | `days_between_runs` | `7` | the next run may begin this many days after the last one began, less 12 hours. A start before that measures nothing and costs nothing, unless the last run gave no number at all |
-| `name` | `"week"` | small letters and digits; also the folder in the bucket. A second settings file needs its own; one for your Mac alone needs its own `results` instead |
+| `name` | `"week"` | small letters and digits; also the folder in the bucket. A second settings file needs its own; one for [your Mac alone](weekly-on-your-mac.md) needs its own `results` instead |
 | `models` | `{"android": 6, "iphone": 4, "tokay-35": 4}` | how many models of our list, from its top: one number for all phones, or one for a kind of phone or for one phone's id. What you do not name keeps its default, but a number for `android` holds for the Pixel 9 (`tokay-35`) too |
 | `lists` | | your own lists of measurements, `{"android": "my.cells", "iphone": "other.cells"}`, in the form of ours for [Android](../matrices/ddp-weekly-v1.cells) and for the [iPhone](../matrices/ddp-iphone-weekly-v1.cells) |
 | `gpu_memory` | `false` | `true`: the records of the GPU rows on Android phones also hold the GPU memory of the engine's process ([how it is read](../methodology/android.md)). What the reads cost a run's speed has not been measured yet, so it is off |
