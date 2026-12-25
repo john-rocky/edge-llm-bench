@@ -507,7 +507,9 @@ def observed_engine(binname, pins, serial, engine_dir=None):
     candidate's unmatched libs. An entry without so_files matches on the tool alone (b8999:
     the tools carry the engine)."""
     engine, field = pin_key(binname)
-    if not engine_dir:
+    if binname.startswith("executorch-"):
+        out = executorch_binary_on_device(binname, serial)
+    elif not engine_dir:
         out = adb(["shell", f"sha256sum {DEV_DIR}/{binname}"], serial)
     else:
         path = side_path(engine_dir, SIDE_DIRS[engine][0], binname)
@@ -1774,13 +1776,10 @@ def llama_bench_context(task, phase=None):
 
 
 def warm_capable(runtime, backend, task):
-    """Whether --regime warm can run this row: a LiteRT-LM native-benchmark-<P>x<D> row on cpu / gpu
-    (the flat pinned build or a cpu / gpu side build), the one form whose advanced_main command takes
-    --num_iterations=2 as the context-prompt path already does (engine_command). The NPU side build
-    (LITERT_NPU_TOOL, its own flags), llama.cpp (llama-bench is warm by itself: its warmup run, then
-    the timed tests) and ExecuTorch have no such form here. ORT GenAI's model_benchmark has -w 1."""
+    """Native rows with one same-length warmup. llama-bench already repeats by itself."""
     return (task.startswith("native-benchmark-")
-            and (runtime == "litert-lm" and backend in ("cpu", "gpu") or runtime == "onnxruntime-genai"))
+            and (runtime == "litert-lm" and backend in ("cpu", "gpu") or runtime == "onnxruntime-genai"
+                 or runtime == "executorch" and backend == "xnnpack"))
 
 
 WARM_ITERATIONS = 2  # --regime warm: iteration 1 is the warmup, iteration 2 the measured one
@@ -1928,7 +1927,7 @@ def tool_in_own_folder(runtime, model_id, task, opts):
     if runtime == "executorch":
         runner = parsers.executorch_runner_for(opts.get("file") or model_id)
         if native:      # forced counts run et_native_bench over llama_main's parts, Qwen 3 only
-            runner = parsers.EXECUTORCH_NATIVE_RUNNER if runner == "llama_main" else None
+            runner = parsers.native_program(opts.get("regime")) if runner == "llama_main" else None
         elif runner and counts_second_pass(runtime, task):
             runner = parsers.EXECUTORCH_PASS_PROGRAMS[runner]
         return f"{DEV_DIR}/{executorch_binname(opts.get('backend', 'xnnpack'), runner, tag)}" if runner else None
@@ -1975,6 +1974,7 @@ def executorch_binary_on_device(binname, serial):
         raise SystemExit(f"{DEV_DIR}/{binname} is not on the device — adb push "
                          f"{os.path.relpath(os.path.join(ANDROID_BIN_DIR, build_dir), ROOT)} {DEV_DIR}/ "
                          "(android/scripts/build_executorch_llama_main.sh builds it)")
+    return out
 
 
 def executorch_streams(console):
@@ -1984,12 +1984,12 @@ def executorch_streams(console):
     return stdout[:stdout.rfind("EXIT_CODE=")] if "EXIT_CODE=" in stdout else stdout, stderr
 
 
-def executorch_fields(console, et, budget, declared_context, cpu_threads=None):
+def executorch_fields(console, et, budget, declared_context, cpu_threads=None, warm=False):
     """One executorch launch's console (run_once's, with the runner's stderr appended after
     ===ENGINE_STDERR===) -> parsers.executorch_record_fields. cpu_threads = the count its command asked for."""
     stdout, stderr = executorch_streams(console)
     if et["runner"] == parsers.EXECUTORCH_NATIVE_RUNNER:
-        parsed = parsers.parse_et_native_bench(stdout, stderr, *et["native"])
+        parsed = parsers.parse_et_native_bench(stdout, stderr, *et["native"], warm=warm)
     elif et["runner"] == "llama_main":
         parsed = parsers.parse_executorch(stdout, stderr, et["promptText"])
     else:
@@ -2977,11 +2977,8 @@ def main():
     ap.add_argument("--dry-run", action="store_true",
                     help="print the launch (on-device command, binary, inputs) without any device call")
     ap.add_argument("--regime", default="cold", choices=["cold", "warm"],
-                    help="cold (default): one measured iteration in a fresh process, as every row before; "
-                         "warm: a litert-lm native-benchmark-<P>x<D> row on cpu / gpu only (cells "
-                         f"regime=warm): --num_iterations={WARM_ITERATIONS} in one process, iteration 1 the "
-                         "warmup, one record per run from iteration 2 (metrics.coldRun false, "
-                         "conditions.warmupIteration keeps iteration 1)")
+                    help="native benchmark: cold (default) or one full warmup before measurement "
+                         "(LiteRT-LM cpu/gpu, ONNX Runtime GenAI or ExecuTorch xnnpack)")
     # the executorch arm's runtime and backends (docs/executorch-arm-v1.md)
     for action in ap._actions:
         if action.dest == "runtime":
@@ -3038,7 +3035,7 @@ def main():
         ap.error("--launch-cooldown takes seconds >= 0")
     if args.regime == "warm" and not warm_capable(args.runtime, args.backend, args.task):
         # before any device call, the dry run included: no other row has an in-process warmup here
-        ap.error("--regime warm is a litert-lm native-benchmark-<P>x<D> row on --backend cpu|gpu or an onnxruntime-genai one "
+        ap.error("--regime warm is a litert-lm native-benchmark-<P>x<D> row on --backend cpu|gpu, onnxruntime-genai or executorch xnnpack "
                  f"(got --runtime {args.runtime} --backend {args.backend} --task {args.task}): the LiteRT-LM "
                  "NPU build runs its own tool, llama-bench is warm by itself, and the other runtimes have no "
                  "warm form in this runner")
@@ -3229,7 +3226,6 @@ def main():
         push_exact(et["tokenizer"], tokenizer_dev, args.serial)
         if et["runner"] == "llama_main":
             push_exact(et["prompt"], rendered_dev, args.serial)
-        executorch_binary_on_device(binname, args.serial)
     engine_version, engine_artifact = observed_engine(binname, pins, args.serial, engine_dir)
     kernels = kernel_library(engine_dir, args.backend) if args.runtime == "llama.cpp" else None
     engine_tag = engine_version
@@ -3436,9 +3432,9 @@ def main():
             metrics = parsers.parse_llama_cli(console)
             cold = True
         elif et:
-            et_fields = executorch_fields(console, et, args.max_tokens or budget, args.context_tokens, cpu_threads)
+            et_fields = executorch_fields(console, et, args.max_tokens or budget, args.context_tokens, cpu_threads, warm)
             metrics = dict(et_fields["metrics"])
-            cold = True
+            cold = not warm
         elif ort and native:
             # model_benchmark's own counts are the check: a run whose logged prefill or decode
             # count is not the cell's keeps its record and log, flagged, out of every pool
@@ -3678,7 +3674,7 @@ def main():
         gpu_memory.into_record(rec, console)
         if et:
             rec["model"].update(et_fields["model"])
-            rec["conditions"].update(et_fields["conditions"], warm=False)
+            rec["conditions"].update(et_fields["conditions"], warm=warm)
             rec["provenance"].update(et_fields["provenance"])
             rec["provenance"]["rssBasis"] += EXECUTORCH_RSS_NOTE[et["runner"]]
             rec["outputSample"] = (et_fields["text"] or "")[:200]

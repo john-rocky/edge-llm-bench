@@ -438,8 +438,15 @@ forward (`prefill-not-one-forward`) keeps its record and log, flagged, out of ev
 holds the counts, the ids' head and the export's shape. Gemma 4 (`gemma4_e2e_runner`, its own method
 layout) has no native row.
 
-Build: `ET_RUNNERS=et_native_bench android/scripts/build_executorch_llama_main.sh` (a fourth stage
-against the same stage-1 install); the pin is `et_native_bench_sha256` of `android/engine-pins.json`
+A cells line with `regime=warm` runs `et_native_warm --warmup`: the same prefill and the same number of steps once before the timed ones, in the
+same process, as `model_benchmark -w 1` and `llama-bench` do before theirs. Both start at position 0 and prefill all P ids. The timed pass
+prints what a run without `--warmup` prints; the first one is one line before it (`ET_NATIVE_BENCH_WARMUP`, from the same clock),
+which the record keeps as `conditions.warmupIteration`. A launch without that line is flagged `warmup-iteration-missing`.
+`et_native_warm` is what `et_native_bench.cpp` builds since it knows `--warmup`; `et_native_bench` in the pins is the build before,
+which the cold rows keep. The changed program has a name of its own because no file of a folder on a phone is written over.
+
+Build: `ET_RUNNERS=et_native_warm android/scripts/build_executorch_llama_main.sh` (a fourth stage
+against the same stage-1 install); the pins are `et_native_bench_sha256` and `et_native_warm_sha256` of `android/engine-pins.json`
 `executorch` `v1.6.0`, pushed by hand beside `llama_main` (`/data/local/tmp/llmbench/executorch-v1.6.0/`).
 Cells: `matrices/native-benchmark-1024x256-v1.cells`.
 

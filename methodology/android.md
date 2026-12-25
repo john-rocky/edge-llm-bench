@@ -93,7 +93,9 @@ short chats before v0.21.0.
   such program yet: its text rows run with `BENCH_TWO_PASS=0`.
 - **Every other run**: one pass a launch, a cold one. On `native-benchmark-*`,
   llama-bench repeats in one process (`coldRun=false`); a LiteRT-LM row is cold unless it has `regime=warm`, which counts
-  the second of two iterations. Only runs in the same state are compared (`methodology/fairness-rules.md` same-state-rule).
+  the second of two iterations. ONNX Runtime GenAI and ExecuTorch XNNPACK use
+  `regime=warm` for one full warm-up before the timed pass (`model_benchmark -w 1`
+  and `et_native_warm --warmup`). Only runs in the same state are compared (`methodology/fairness-rules.md` same-state-rule).
   A llama-bench run of
   `native-benchmark-1024x256` is two launches: the prefill launch
   (`-p 1024 -n 0`) and, after a cooldown, the decode launch

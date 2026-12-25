@@ -296,7 +296,7 @@ def engine_files(bin_dir, tag, pins, device_dir=None):
 
 def executorch_runner(cell):
     """The ExecuTorch program of a row: the one of its model family, for a native-benchmark row the forced-count one."""
-    return (run_cell.parsers.EXECUTORCH_NATIVE_RUNNER if cell["task"].startswith("native-benchmark-")
+    return (run_cell.parsers.native_program(cell["opts"].get("regime")) if cell["task"].startswith("native-benchmark-")
             else run_cell.parsers.executorch_runner_for(cell["opts"].get("file", "")))
 
 
@@ -653,7 +653,7 @@ def plan(cells_file, device_id, campaign, args):
                 continue
             tokenizer_dev, rendered_dev = run_cell.executorch_device_paths(model_dev, cell["task"])
             command = run_cell.settings("ddp-et", run_cell, model_dev, cell["task"], prompt_dev, binname, et,
-                                        max_tokens or budget, opts.get("backend"), two_pass)
+                                        max_tokens or budget, opts.get("backend"), two_pass, warm=regime == "warm")
             core = command.command
             choices.update(command.record)
             ctx_note = ctx or "export-fixed"

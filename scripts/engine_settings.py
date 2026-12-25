@@ -312,7 +312,7 @@ def uzu(sdk, context, thinking, budget):
 # and reporting switches are the only exceptions.
 INPUTS = {"--prompts_file", "-m", "-md", "-f", "-i", "-o", "-lv", "--model_path", "--prompt_file", "--tokenizer_path",
           "--input_prompt_file", "--prompt", "--litert_dispatch_lib_dir", "--host", "--port"}
-SWITCHES = {"--benchmark", "--use_random_tokens", "-st", "--no-cache-prompt", "--no-context-shift"}
+SWITCHES = {"--warmup", "--benchmark", "--use_random_tokens", "-st", "--no-cache-prompt", "--no-context-shift"}
 
 
 def flags(words):
@@ -377,12 +377,13 @@ def android(d, *args, settings=None, **kwargs):
     return s
 
 
-def ddp_et(d, model, task, prompt, binary, et, budget, backend, two_pass):
+def ddp_et(d, model, task, prompt, binary, et, budget, backend, two_pass, warm=False):
     tokenizer, rendered = d.executorch_device_paths(model, task)
     source = f"--prompt_file={rendered}" if et["runner"] == "llama_main" else f'--prompt="$(cat {prompt})"'
     command = (f"./{binary} --model_path={model} --tokenizer_path={tokenizer} "
                + (f"--prefill_tokens={et['native'][0]} --decode_tokens={et['native'][1]}" if et["native"] else
                   f"{source} --temperature=0 --max_new_tokens={budget}")
+               + (" --warmup" if warm else "")
                + d.executorch_threads_flag(backend)
                + (d.own_pass_flags("executorch", backend) if two_pass else ""))
     s = flags(shlex.split(command))
@@ -467,7 +468,7 @@ def _phone(d, runtime, backend, model_dev, task, prompt_dev, budget, max_tokens,
     if two_pass and task == "short-chat" and context_tokens is None and not (runtime == "litert-lm" and backend == "npu"):
         context_tokens = d.SHORT_CHAT_CONTEXT
     if regime == "warm" and not d.warm_capable(runtime, backend, task):
-        raise SystemExit(f"--regime warm is a litert-lm native-benchmark-<P>x<D> row on cpu / gpu or an onnxruntime-genai one "
+        raise SystemExit(f"--regime warm is a litert-lm native-benchmark-<P>x<D> row on cpu / gpu, onnxruntime-genai or executorch xnnpack "
                          f"(got {runtime} backend {backend} task {task}): the NPU build, llama.cpp and the "
                          "other runtimes have no in-process warmup iteration here")
     if runtime.startswith("litert-lm") and engine_dir and backend == "npu":
@@ -638,10 +639,10 @@ def _phone(d, runtime, backend, model_dev, task, prompt_dev, budget, max_tokens,
                                  f"llama_main's components, Qwen 3 exports only "
                                  f"(not {os.path.basename(model_dev)})")
             p, decode = task[len("native-benchmark-"):].split("x")
-            binname = d.executorch_binname(backend, d.parsers.EXECUTORCH_NATIVE_RUNNER, engine_build)
+            binname = d.executorch_binname(backend, d.parsers.native_program(regime), engine_build)
             tokenizer_dev, _ = d.executorch_device_paths(model_dev, task)
             inner = (f"exec ./{binname} --model_path={model_dev} --tokenizer_path={tokenizer_dev} "
-                     f"--prefill_tokens={p} --decode_tokens={decode}{threads} 2>{d.EXECUTORCH_STDERR}")
+                     f"--prefill_tokens={p} --decode_tokens={decode}{' --warmup' if regime == 'warm' else ''}{threads} 2>{d.EXECUTORCH_STDERR}")
             return f"sh -c {shlex.quote(inner)}", binname, d.parsers.EXECUTORCH_NATIVE_SAMPLER, \
                 context_tokens or "export-fixed"
         binname = d.executorch_binname(backend, d.parsers.EXECUTORCH_PASS_PROGRAMS[runner] if two_pass else runner, engine_build)

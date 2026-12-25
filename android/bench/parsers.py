@@ -1710,7 +1710,8 @@ EXECUTORCH_DEFINITIONS = {
         "decode tok/s = the stats line's generated_tokens (the decode loop's D - 1 steps) / "
         "(inference_end_ms - prompt_eval_end_ms) * 1000, as llama_main's; generatedTokenCount = D, the "
         "prefill-sampled token included (nativeBenchmark: sampledFromPrefill 1 + decodeForwardSteps D - 1).\n"
-        "cold = one generation in a fresh et_native_bench process (no warmup).\n"
+        "cold = one generation in a fresh et_native_bench process (no warmup). warm (conditions.regime) = et_native_warm "
+        "--warmup (scripts/executorch/native_bench, the same source): the same prefill and the same number of steps once before, in the same process, from position 0 again.\n"
         "Clock: integer milliseconds (extension/llm/runner/util.h time_in_ms)."),
 }
 # cells recipe= alias -> the record's model.quantization label (quant-label-rule), the runner
@@ -1825,6 +1826,7 @@ EXECUTORCH_SAMPLER = "greedy (--temperature 0: argmax)"
 # the forced-count harness of native-benchmark-<P>x<D> rows (Qwen 3 exports: llama_main's components)
 EXECUTORCH_NATIVE_RUNNER = "et_native_bench"
 EXECUTORCH_NATIVE_SAMPLER = "greedy (et_native_bench: argmax, temperature 0)"
+RE_ET_NATIVE_WARMUP = re.compile(r"^ET_NATIVE_BENCH_WARMUP prefill_tokens=(\d+) prefill_ms=(\d+) decode_steps=(\d+) decode_ms=(\d+)$", re.M)
 RE_ET_NATIVE = re.compile(r"^ET_NATIVE_BENCH_(OK|COUNT_MISMATCH) (.*)$", re.M)
 RE_ET_THREADS = re.compile(r"(?:Resetting threadpool with num threads =|Setting threadpool to) (\d+)")
 RE_ET_METADATA = re.compile(r"Metadata: (\w+) = (-?\d+)")
@@ -1997,14 +1999,16 @@ def _executorch_log(stderr):
     return log
 
 
-def parse_et_native_bench(stdout, stderr, want_prefill, want_decode):
+def parse_et_native_bench(stdout, stderr, want_prefill, want_decode, warm=False):
     """et_native_bench's stdout and stderr (a native-benchmark-<P>x<D> launch) -> parse_executorch's
     dict (runner et_native_bench, the stats line's metrics, the log) plus "native": the counts its
     ET_NATIVE_BENCH line states. generatedTokenCount becomes D's count (the prefill-sampled token +
     the decode loop's steps); the decode rate stays the stats line's (the loop's steps over its window).
     flags add native-count-line-missing, prompt-token-count-mismatch (the call's tokens or the stats
     line's prompt_tokens != P), decode-token-count-mismatch (the tokens after the prompt != D, or the
-    loop's steps != D - 1) and prefill-not-one-forward (the export chunked or stepped the prefill)."""
+    loop's steps != D - 1) and prefill-not-one-forward (the export chunked or stepped the prefill).
+    warm = a launch with --warmup: "warmup" = the pass before the timed one, and without its line the launch is flagged
+    warmup-iteration-missing."""
     out = parse_executorch(stdout, stderr)
     out["runner"] = EXECUTORCH_NATIVE_RUNNER
     out["textExtraction"] = "none: a native-benchmark row prints no text (token ids in, counts out)"
@@ -2020,6 +2024,19 @@ def parse_et_native_bench(stdout, stderr, want_prefill, want_decode):
         native["verdict"] = verdict
         out["nativeLine"] = f"ET_NATIVE_BENCH_{verdict} {rest}"
     out["native"] = native
+    before = RE_ET_NATIVE_WARMUP.findall(stdout or "")
+    out["warm"] = warm
+    markers = (stdout or "").count("ET_NATIVE_BENCH_WARMUP")
+    if (warm and markers == len(before) == 1 and lines
+            and stdout.index("ET_NATIVE_BENCH_WARMUP") < stdout.index(out["nativeLine"])):
+        p_n, p_ms, d_n, d_ms = map(int, before[0])
+        if (p_n, d_n) == (want_prefill, want_decode - 1) and p_ms and d_ms:
+            out["warmup"] = {"promptTokenCount": p_n, "promptTokensPerSecond": p_n / p_ms * 1000,
+                             "generatedTokenCount": d_n + 1, "decodeTokensPerSecond": d_n / d_ms * 1000}
+    if warm and "warmup" not in out:
+        flags.append("warmup-mismatch" if markers else "warmup-iteration-missing")
+    elif markers and not warm:
+        flags.append("warmup-iteration-not-asked-for")
     stats_prompt = m.get("promptTokenCount")
     if native.get("prefill_tokens") != want_prefill or (stats_prompt is not None and stats_prompt != want_prefill):
         flags.append("prompt-token-count-mismatch")
@@ -2091,8 +2108,16 @@ def parse_gemma4_runner(stdout, stderr=""):
 
 
 # The program that makes several passes over the library of a maker's one-pass program (android/executorch/); its output between
-# two ET_PASS lines is the maker's program's, so the maker's program's reader reads each pass.
-EXECUTORCH_PASS_PROGRAMS = {"llama_main": "et_llama_passes", "gemma4_e2e_runner": "et_gemma4_passes"}
+# two ET_PASS lines is that of the maker's program, so the same function reads each pass. et_native_warm: a warm-up pass before
+# the timed one of the 1,024 / 256 row (regime warm).
+EXECUTORCH_PASS_PROGRAMS = {"llama_main": "et_llama_passes", "gemma4_e2e_runner": "et_gemma4_passes",
+                            EXECUTORCH_NATIVE_RUNNER: "et_native_warm"}
+
+
+def native_program(regime):
+    return EXECUTORCH_PASS_PROGRAMS[EXECUTORCH_NATIVE_RUNNER] if regime == "warm" else EXECUTORCH_NATIVE_RUNNER
+
+
 RE_ET_PASS = re.compile(r"^ET_PASS (.*)\n", re.M)
 RE_ET_PASS_END = re.compile(r"^ET_PASS_END (.*)$", re.M)
 RE_ET_PASSES_END = re.compile(r"^ET_PASSES_END ", re.M)
@@ -2409,8 +2434,9 @@ def executorch_record_fields(parsed, inputs, budget, declared_context=None, cpu_
     if runner == EXECUTORCH_NATIVE_RUNNER:
         nb = parsed.get("native") or {}
         want_p, want_d = inputs["native"]
+        program = EXECUTORCH_PASS_PROGRAMS[runner] if parsed.get("warm") else runner
         conditions["nativeBenchmark"] = {
-            "tool": "et_native_bench (scripts/executorch/native_bench, over the tag's runner components)",
+            "tool": f"{program} (scripts/executorch/native_bench, over the tag's runner components)",
             "requestedPrefillTokens": want_p, "requestedDecodeTokens": want_d,
             "loggedPromptTokens": nb.get("prefill_tokens"), "prefillCalls": nb.get("prefill_calls"),
             "prefillChunks": nb.get("prefill_chunks"), "prefillForwards": nb.get("prefill_forwards"),
@@ -2425,6 +2451,10 @@ def executorch_record_fields(parsed, inputs, budget, declared_context=None, cpu_
             "countsMatch": nb.get("verdict") == "OK" and not any(
                 f in flags for f in ("prompt-token-count-mismatch", "decode-token-count-mismatch",
                                      "native-count-line-missing"))}
+        if parsed.get("warm"):  # asked for; a launch without the warm-up line is flagged
+            conditions.update(regime="warm", passProgram=program)
+            if "warmup" in parsed:
+                conditions["warmupIteration"] = parsed["warmup"]
     provenance = {"definitions": EXECUTORCH_DEFINITIONS[runner],
                   "recipe": os.path.basename(inputs["recipePath"]), "recipeSha256": inputs["recipeSha256"],
                   "recipeAlias": inputs["alias"], "exporter": inputs["exporter"],

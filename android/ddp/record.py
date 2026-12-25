@@ -562,8 +562,9 @@ def records_for_execution(job, exec_dir, out_dir, meta):
                              "protocolFlags": ["invalid-decode"] if invalid else []}
         elif et:
             et_fields = run_cell.executorch_fields(console, et, budget, job["contextTokens"],
-                                                   run_cell.phone_settings.threads(runtime, job["backend"]))
+                                                   run_cell.phone_settings.threads(runtime, job["backend"]), warm)
             metrics = dict(et_fields["metrics"])
+            cold = not warm
             invalid = console.lower().count("invalid decode")
             launch_checks = {"invalidDecodeCount": invalid,
                              "protocolFlags": (["invalid-decode"] if invalid else []) + list(et_fields["flags"])}
@@ -755,7 +756,7 @@ def records_for_execution(job, exec_dir, out_dir, meta):
         gpu_memory.into_record(rec, console)
         if et:
             rec["model"].update(et_fields["model"], **({"sha256": model_sha} if model_sha else {}))
-            rec["conditions"].update(et_fields["conditions"], warm=False)
+            rec["conditions"].update(et_fields["conditions"], warm=warm)
             rec["provenance"].update(et_fields["provenance"])
             rec["provenance"]["rssBasis"] += run_cell.EXECUTORCH_RSS_NOTE[et["runner"]]
             rec["outputSample"] = (et_fields["text"] or "")[:200]

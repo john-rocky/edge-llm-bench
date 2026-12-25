@@ -88,7 +88,29 @@ class Commands(unittest.TestCase):
         self.assertIn(" -r 1 -w 0 -ml 2048", cell.engine_command(*args)[0])
         self.assertIn(" -r 1 -w 1 -ml 2048", cell.engine_command(*args, regime="warm")[0])
         with self.assertRaises(SystemExit):
-            cell.engine_command("executorch", "xnnpack", "/m/Qwen3-0.6B-x.pte", *args[3:], regime="warm")
+            cell.engine_command("litert-lm", "npu", "/m/x.litertlm", *args[3:], regime="warm")
+        cold, warm = (cell.engine_command("executorch", "xnnpack", "/m/Qwen3-0.6B-x.pte", *args[3:], regime=regime)[0]
+                      for regime in ("cold", "warm"))
+        self.assertEqual(warm, cold.replace("--decode_tokens=256", "--decode_tokens=256 --warmup").replace("/et_native_bench ", "/et_native_warm "))
+        opts = {"file": "Qwen3-0.6B-x.pte", "backend": "xnnpack"}
+        for more, program in (({}, "et_native_bench"), ({"regime": "warm"}, "et_native_warm")):
+            self.assertEqual(cell.tool_in_own_folder("executorch", "o/m", args[3], {**opts, **more}),
+                             f"{cell.DEV_DIR}/executorch-{cell.EXECUTORCH_TAG}/{program}")
+
+    def test_one_digest_checks_both_presence_and_version(self):
+        digest = "f" * 64
+        pins = {"executorch": {"v1": {"et_native_warm_sha256": digest}}}
+        with patch.object(cell, "adb", return_value=digest + "  binary") as adb:
+            self.assertEqual(cell.observed_engine("executorch-v1/et_native_warm", pins, None), ("v1", digest))
+            adb.assert_called_once()
+
+    def test_native_warmup_must_match_the_task(self):
+        line = "ET_NATIVE_BENCH_WARMUP prefill_tokens=1024 prefill_ms=1000 decode_steps=255 decode_ms=5000\n"
+        end = "ET_NATIVE_BENCH_OK prefill_tokens=1024 generated_tokens=256 decode_forward_steps=255\n"
+        for wrong in (line * 2 + end, end + line, line.replace("255", "254") + end,
+                      line.replace("1024", "128") + end, line.replace("5000", "0") + end):
+            self.assertIn("warmup-mismatch", parsers.parse_et_native_bench(wrong, "", 1024, 256, warm=True)["flags"])
+        self.assertIn("warmup-iteration-not-asked-for", parsers.parse_et_native_bench(line, "", 1024, 256)["flags"])
 
     def test_a_model_without_an_executorch_runner_has_no_program(self):
         for task in ("short-chat", "native-benchmark-1024x256"):
@@ -135,7 +157,6 @@ class Records(unittest.TestCase):
                     ("push_ortgenai_folder", {}), ("remove_ortgenai_folder", {}),
                     ("ensure_model", {"return_value": (f"{cell.DEV_DIR}/models/fixture_Qwen3-0.6B-x.pte", str(folder / "model.bin"))}),
                     ("push_prompt", {"return_value": (f"{cell.DEV_DIR}/prompts/short-chat.txt", 128)}), ("push_exact", {}),
-                    ("executorch_binary_on_device", {}),
                     ("observed_engine", {"return_value": ("fixture-tag", "fixture-sha")}), ("adb", {"return_value": "present"}),
                     ("device_info", {"return_value": {"systemName": "Android", "modelIdentifier": "OFFLINE-FIXTURE"}}),
                     ("thermal_status", {"return_value": (0, "nominal")}),

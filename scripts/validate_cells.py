@@ -1105,10 +1105,12 @@ def validate_file(path, catalog=None, require_anchor=False, schedule_path=DEFAUL
                               "--regime) and the Windows one (scripts/run_windows_matrix.py) only")
             elif opts.get("regime") == "warm" and not (
                     NATIVE_TASK.match(task) and (rt == "litert-lm" and opts.get("backend") in ("cpu", "gpu")
-                                                 or plat == "android" and rt == "onnxruntime-genai")):
+                                                 or plat == "android" and (rt == "onnxruntime-genai" or
+                                                    rt == "executorch" and opts.get("backend") == "xnnpack"))):
                 errors.append(f"{where}: regime=warm is an android litert-lm native-benchmark-<P>x<D> row, or a "
                               "windows one, on backend=cpu|gpu (advanced_main --num_iterations=2), or an android "
-                              "onnxruntime-genai one (model_benchmark -w 1); llama-bench is warm by itself, the NPU build has "
+                              "onnxruntime-genai (model_benchmark -w 1) or executorch xnnpack row (et_native_warm --warmup); "
+                              "llama-bench is warm by itself, the NPU build has "
                               "no such form")
             # executorch: the build label names the runner dirs (executorch-<label>[-<backend>]/)
             # mac litert-lm: v0.21.0-metal = the library built from that release's source with the Metal backend; the runner measures the

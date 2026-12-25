@@ -20,6 +20,11 @@
 // The tokenizer is loaded only because the components take one (EOS ids, and each generated
 // token decoded to text for the callback); nothing is encoded and no text is printed.
 //
+// --warmup: the same prefill and the same decode once before the timed ones, in the same process (as model_benchmark -w 1 and
+// llama-bench do before theirs). Every pass starts at position 0 and prefills all P ids, so nothing of the first is reused.
+// The timed pass prints what a run without --warmup prints; the first one is one line before it,
+// "ET_NATIVE_BENCH_WARMUP prefill_tokens= prefill_ms= decode_steps= decode_ms=", from the same clock.
+//
 // stdout: "PyTorchObserver {json}" (stats.h print_report, as llama_main prints it; the windows are
 // set where TextLLMRunner::generate sets them, so generated_tokens = the decode loop's D - 1 and
 // the prefill window holds no tokenization, there being no text), then one line
@@ -55,6 +60,7 @@
 #include <executorch/extension/threadpool/threadpool.h>
 #endif
 
+DEFINE_bool(warmup, false, "Run the same prefill and decode once before the timed ones.");
 DEFINE_string(model_path, "", "The .pte: a one-method (forward) Qwen 3 export of examples/models/llama.");
 DEFINE_string(tokenizer_path, "", "The export's tokenizer (EOS ids and the token callback only).");
 DEFINE_int32(prefill_tokens, 1024, "P: token ids in the one prefill call.");
@@ -166,6 +172,28 @@ int main(int argc, char** argv) {
   ET_LOG(Info, "RSS after loading model: %f MiB (0 if unsupported)", rss_mib());
 
   std::vector<uint64_t> ids = splitmix_ids(P, FLAGS_seed, static_cast<uint64_t>(vocab));
+  generator->set_ignore_eos(true);
+  if (FLAGS_warmup) {
+    int64_t warm_pos = 0;
+    const long start_ms = llm::time_in_ms();
+    auto warm_prefill = prefiller->prefill(ids, warm_pos);
+    const long prefill_end_ms = llm::time_in_ms();
+    if (!warm_prefill.ok() || warm_pos != P) {
+      ET_LOG(Error, "the warm-up's prefill failed");
+      return 1;
+    }
+    std::vector<uint64_t> warm_tokens = ids;
+    warm_tokens.push_back(warm_prefill.get());
+    auto warm_steps = generator->generate(warm_tokens, warm_pos, D - 1, 0.0f, [](const std::string&) {});
+    const long decode_end_ms = llm::time_in_ms();
+    if (!warm_steps.ok() || warm_steps.get() != D - 1) {
+      ET_LOG(Error, "the warm-up's decode failed");
+      return 1;
+    }
+    printf("ET_NATIVE_BENCH_WARMUP prefill_tokens=%d prefill_ms=%ld decode_steps=%d decode_ms=%ld\n", P,
+           prefill_end_ms - start_ms, D - 1, decode_end_ms - prefill_end_ms);
+    stats->reset(); // the load's times stay (stats.h)
+  }
   stats->inference_start_ms = llm::time_in_ms();
   stats->model_execution_start_ms = 0;
   stats->model_execution_end_ms = 0;
@@ -183,7 +211,6 @@ int main(int argc, char** argv) {
 
   std::vector<uint64_t> tokens = ids;
   tokens.push_back(first_token);
-  generator->set_ignore_eos(true);
   int64_t callbacks = 0;
   auto generate_result = generator->generate(
       tokens, pos, D - 1, 0.0f, [&callbacks](const std::string&) { ++callbacks; });

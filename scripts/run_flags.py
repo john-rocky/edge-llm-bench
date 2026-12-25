@@ -60,7 +60,7 @@ TABLE = [
     (r"prefill-turns-not-one|prefill-calls-not-one|prefill-not-one-forward", ENDS, RUN_ENDED,
      "the prefill did not run in one piece"),
     (r"decode-depth-mismatch", ENDS, RUN_ENDED, "llama-bench decoded on another context than the prefill's"),
-    (r"warmup-mismatch", ENDS, RUN_ENDED, "the log does not show the warm-up passes the runner asked for"),
+    (r"warmup-(mismatch|iteration-missing|iteration-not-asked-for)", ENDS, RUN_ENDED, "the log does not show the warm-up passes the runner asked for"),
     (r"generated-\d+-of-\d+", ENDS, RUN_ENDED, "mlx-lm generated another number of tokens than the task's budget"),
     (r"real-long-prompt-not-prefilled", ENDS, RUN_ENDED, "the long prompt did not reach the engine"),
     (r"(iteration-\d+-)?output-budget-exceeded", ENDS, RUN_ENDED, "more generated tokens than the task's budget"),

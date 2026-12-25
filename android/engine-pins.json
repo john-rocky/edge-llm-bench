@@ -696,6 +696,7 @@
       "et_llama_passes_sha256": "8864e5cb30db1874b597754a894644366d90bb5cd0bbc96eea757d1af8dcc051",
       "et_gemma4_passes_sha256": "63fcc9a31a7ee3e25f7cd65e74b6f3f7fb928fc493d394c56d6225d0c1ee87c0",
       "et_native_bench_sha256": "3fde898e28e211cf221d8b3ba5844ccfb3bdaf84da4335886f2841772420c671",
+      "et_native_warm_sha256": "663c3e6690d695cc2fcc23c45394ae928ac7c238b97d96328dd1869bfe9d0402",
       "build": "android/scripts/build_executorch_llama_main.sh: examples/models/llama/README.md Step 4 (two CMake stages), NDK r28c, android-23, Release, ET_LOG on (PAL posix: stderr), XNNPACK + KERNELS_OPTIMIZED / QUANTIZED / LLM; the Vulkan build adds EXECUTORCH_BUILD_VULKAN=ON. android/bin/executorch-v1.5.1[-vulkan]/{llama_main,BUILD_INFO.json,SHA256SUMS}, XNNPACK built 2026-12-19, Vulkan 2026-10-07",
       "note": "run_cell.py --runtime executorch: <runner>_sha256 = the XNNPACK build in executorch-v1.5.1/, <runner>_<backend>_sha256 = executorch-v1.5.1-<backend>/; gemma4_e2e_runner (the Gemma 4 runner, examples/models/gemma4) is built for Android since 2026-10-08 (android/scripts/build_executorch_llama_main.sh, the same tag and options as llama_main; docs/executorch-arm-v1.md); et_native_bench (the native-benchmark-<P>x<D> harness over the tag's runner components, scripts/executorch/native_bench) is built since 2026-11-09 by the same script (ET_RUNNERS=et_native_bench, a fourth stage against the same stage-1 install, NDK r28c); since 2026-12-19 the three XNNPACK runners are the ones in the release android-executorch-v1.5.1, rebuilt on Linux from the same tag with the same build script, so a phone that holds an earlier build stamps unknown until the release's runners replace it. Earlier pins: llama_main d4779808e20e2b7fbefe2347fa0c650ae2e7a2431c3ec1c18f0f0560df7f6cfd and gemma4_e2e_runner a286ac0af0e9fa90b4041d960e735887108a67fb6ce54c0caee2964e659033d1 (2026-10), et_native_bench 0363f33a12c70af4f8a9fa56257291a1ba0dd339fdad254111b8af71b8e007ca (2026-11)"
     },
@@ -709,8 +710,9 @@
       "et_llama_passes_sha256": "461f54c939533f90b39a7774d52cc8ea37de52ae4ecf86e30fbdb56683668ef2",
       "et_gemma4_passes_sha256": "5cd6e97f81698d2284cfefaf82732ccb1773347919a84fade6d7d5a6a8b41dab",
       "et_native_bench_sha256": "ea89ec1567494548460490bb47bd6ad68479b563bb74ab48120b0881d99ae218",
+      "et_native_warm_sha256": "1ab33ba170ecf67cd52b350b2b804c85e2805abcfdc96e182588981654d68703",
       "build": "android/scripts/build_executorch_llama_main.sh: examples/models/llama/README.md Step 4 (two CMake stages), NDK r28c, android-23, Release, ET_LOG on (PAL posix: stderr), XNNPACK + KERNELS_OPTIMIZED / QUANTIZED / LLM; the Vulkan build adds EXECUTORCH_BUILD_VULKAN=ON. android/bin/executorch-v1.6.0[-vulkan]/{llama_main,BUILD_INFO.json,SHA256SUMS}",
-      "note": "The three XNNPACK runners were built on Linux on 2026-12-19 from the unmodified v1.6.0 tag (NDK r28c, torch 2.15.0+cpu) and verified against the android-executorch-v1.6.0 release package; the Vulkan llama_main was built on macOS on 2026-12-22 from the same tag with the same build script (EXECUTORCH_BUILD_VULKAN=ON, NDK r28c, glslc from shaderc v2026.3)."
+      "note": "The three XNNPACK runners were built on Linux on 2026-12-19 from the unmodified v1.6.0 tag (NDK r28c, torch 2.15.0+cpu) and verified against the android-executorch-v1.6.0 release package; the Vulkan llama_main was built on macOS on 2026-12-22 from the same tag with the same build script (EXECUTORCH_BUILD_VULKAN=ON, NDK r28c, glslc from shaderc v2026.3). et_native_warm was built on Linux on 2026-12-27 from the same tag with the same build script (ET_RUNNERS=et_native_warm, NDK r28c)."
     }
   },
   "onnxruntime-genai": {

@@ -1168,12 +1168,12 @@ def check_pair_witness_helpers():
        f"regime warm on a cpu side build with YNNPACK: the build's command, the flag last (got {side!r})")
     refused = []
     for runtime, backend, row in (("litert-lm", "npu", task), ("llama.cpp", "gpu", task),
-                                  ("litert-lm", "gpu", "short-chat"), ("executorch", "xnnpack", task)):
+                                  ("litert-lm", "gpu", "short-chat"), ("executorch", "xnnpack", "short-chat")):
         try:
             run_cell.engine_command(runtime, backend, "/m", row, "/p", 128, None, None, engine_dir="/e", regime="warm")
         except SystemExit as error:
             refused.append("--regime warm is a litert-lm native-benchmark" in str(error))
-    ok(refused == [True] * 4, f"regime warm refused off a litert-lm cpu / gpu or an onnxruntime-genai native-benchmark row (got {refused})")
+    ok(refused == [True] * 4, f"regime warm refused off a litert-lm cpu / gpu or an onnxruntime-genai or executorch native-benchmark row (got {refused})")
     stems = [run_cell.capture_stem("litert-lm", "gpu", "m/l", task, regime=regime) for regime in ("cold", "warm")]
     ok(stems == ["litert-lm-gpu_m_l_" + task, "litert-lm-gpu_m_l_" + task + "__warm"],
        f"capture stem: cold unchanged, warm apart from it (got {stems})")
@@ -3707,6 +3707,9 @@ def check_side_builds():
                "max_context_len=2048 enable_dynamic_shape=1 use_kv_cache=1\n")
     with open(os.path.join(nb_dir, "ok.stdout.txt"), "w") as fh:
         fh.write(nb_stats % (255, 8000) + nb_line % ("OK", 255, 256, 255))
+    with open(os.path.join(nb_dir, "warm.stdout.txt"), "w") as fh:  # the same launch with --warmup
+        fh.write("ET_NATIVE_BENCH_WARMUP prefill_tokens=1024 prefill_ms=2000 decode_steps=255 decode_ms=10000\n"
+                 + nb_stats % (255, 8000) + nb_line % ("OK", 255, 256, 255))
     with open(os.path.join(nb_dir, "short.stdout.txt"), "w") as fh:  # a decode cut at 200 tokens
         fh.write(nb_stats.replace('"decode_token_per_sec":51', '"decode_token_per_sec":39.8')
                  % (199, 8000) + nb_line % ("COUNT_MISMATCH", 199, 200, 199))
@@ -3722,14 +3725,16 @@ def check_side_builds():
     with open(os.path.join(dev, et_runner_dir, "et_native_bench"), "w") as fh:
         fh.write("sha256=" + str(nb_sha))
     json.dump([{"stdout": os.path.join(nb_dir, "ok.stdout.txt"), "stderr": os.path.join(nb_dir, "stderr.txt")},
-               {"stdout": os.path.join(nb_dir, "short.stdout.txt"), "stderr": os.path.join(nb_dir, "stderr.txt")}],
+               {"stdout": os.path.join(nb_dir, "short.stdout.txt"), "stderr": os.path.join(nb_dir, "stderr.txt")},
+               {"stdout": os.path.join(nb_dir, "warm.stdout.txt"), "stderr": os.path.join(nb_dir, "stderr.txt")},
+               {"stdout": os.path.join(nb_dir, "ok.stdout.txt"), "stderr": os.path.join(nb_dir, "stderr.txt")}],
               open(os.path.join(state, "et_launches.json"), "w"))
 
-    def native_cell(out):
+    def native_cell(out, *more):
         return subprocess.run([sys.executable, os.path.join(ROOT, "android", "bench", "run_cell.py"), "--runtime",
                                "executorch", "--backend", "xnnpack", "--model-id", f"own-export/{stem}",
                                "--file", f"{stem}.pte", "--recipe", alias, "--task", "native-benchmark-1024x256",
-                               "--context-tokens", "2048", "--runs", "1", "--out", out],
+                               "--context-tokens", "2048", "--runs", "1", "--out", out, *more],
                               env=dict(env_et, BENCH_SITTING="1"), capture_output=True, text=True)
     print("--- executorch native-benchmark-1024x256 (et_native_bench: token ids, forced counts)")
     nb_out, nb_bad_out = os.path.join(tmp, "et-native"), os.path.join(tmp, "et-native-short")
@@ -3762,6 +3767,24 @@ def check_side_builds():
        f"executorch native row: a launch that stopped at 200 tokens keeps its record, flagged "
        f"decode-token-count-mismatch, and the cell is not OK (rc {p_bad.returncode}, "
        f"{r.get('conditions', {}).get('protocolFlags')})")
+    with open(os.path.join(dev, et_runner_dir, "et_native_warm"), "w") as fh:
+        fh.write("sha256=" + str(pinned.get("et_native_warm_sha256")))
+    for out, warmed in ((os.path.join(tmp, "et-native-warm"), True), (os.path.join(tmp, "et-native-no-warmup"), False)):
+        p = native_cell(out, "--regime", "warm")
+        got = records(out, "executorch-xnnpack_")
+        r = got[0][1] if got else {}
+        c, m = r.get("conditions", {}), r.get("metrics", {})
+        ok(len(got) == 1 and (p.returncode == 0) == warmed and c.get("regime") == "warm" and m.get("coldRun") is False
+           and c["nativeBenchmark"]["tool"].startswith("et_native_warm ")
+           and c["warm"] and c["engineSettings"]["--warmup"] is True and c["engineSettings"]["--cpu_threads"] == "4"
+           and (c.get("warmupIteration") or {}).get("promptTokensPerSecond") == (512 if warmed else None)
+           and (c.get("protocolFlags") or []) == ([] if warmed else ["warmup-iteration-missing"])
+           and r.get("engineArtifact") == pinned.get("et_native_warm_sha256") and c.get("passProgram") == "et_native_warm"
+           and abs(m.get("promptTokensPerSecond", 0) - 1024.0) < 1e-6 and abs(m.get("decodeTokensPerSecond", 0) - 51.0) < 1e-6
+           and re.search("et_native_warm --model_path=.* --decode_tokens=256 --warmup", open(os.path.join(state, "engine_cmds")).read()),
+           f"executorch native row, regime warm: the timed pass's rates, the first pass beside them; without its line the "
+           f"record is flagged (rc {p.returncode}, {c.get('regime')}, {c.get('warmupIteration')}, {c.get('protocolFlags')}, "
+           f"cold {m.get('coldRun')}, {p.stderr.strip()[-200:]!r})")
     g4_native = subprocess.run([sys.executable, os.path.join(ROOT, "android", "bench", "run_cell.py"), "--runtime",
                                 "executorch", "--backend", "xnnpack", "--model-id", f"own-export/{g4stem}",
                                 "--file", f"{g4stem}.pte", "--recipe", g4alias, "--task", "native-benchmark-1024x256",

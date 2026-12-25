@@ -8419,17 +8419,18 @@ def programs_that_changed(nb, dj, bins, phones):
     tag = rc.EXECUTORCH_TAG
     makers = {n: f"et {n}".encode() for n in ("llama_main", "gemma4_e2e_runner", "et_native_bench")}
     ours = {n: f"et {n}".encode() for n in rc.parsers.EXECUTORCH_PASS_PROGRAMS.values()}
+    warm = "native-benchmark-1024x256 regime=warm"
     folder = f"executorch-{tag}"
     pins = {"android_pins": real["android_pins"], "executorch": {tag: {f"{n}_sha256": sha(b) for n, b in {**makers, **ours}.items()}}}
     host(folder, {**makers, **ours})
-    for model in ("Qwen3-0.6B", "gemma-4-E2B-it"):
+    for model, task in (("Qwen3-0.6B", "short-chat"), ("gemma-4-E2B-it", "short-chat"), ("Qwen3-0.6B", warm)):
         there = {f"{folder}/{n}": b for n, b in makers.items()}
-        before, copies, after, on = filled(nb, dj, bins, phones, pins, f"android executorch own-export/{model}-ET1.5.1-x short-chat "
+        before, copies, after, on = filled(nb, dj, bins, phones, pins, f"android executorch own-export/{model}-ET1.5.1-x {task} "
                                            f"backend=xnnpack local=1 file={model}-ET1.5.1-x.pte recipe=x", there)
         ok(list(before.values()) == [dj.NO_TOOL_THERE] and [c[0] for c in copies] == [f"/data/local/tmp/llmbench/{folder}"]
            and after == {} and on == {**there, **{f"{folder}/{n}": b for n, b in ours.items()}},
            f"programs: a phone whose ExecuTorch folder lacks the programs that make two passes gets them, the others stay, and the "
-           f"row of {model} runs ({before}; {copies}; {after}; {sorted(on)})")
+           f"{task} row of {model} runs ({before}; {copies}; {after}; {sorted(on)})")
     # what a run cut short may leave on the phone: every program the rows start, by its name or the 15 characters the kernel keeps
     names = {*map(os.path.basename, rc.KEY_BY_BIN), *makers, *ours}
     unseen = sorted(n for n in names if not (dj.ENGINES_RE.search(n) and dj.ENGINES_RE.search(n[:15])))

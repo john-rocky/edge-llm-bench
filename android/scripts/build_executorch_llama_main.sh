@@ -20,7 +20,8 @@
 # libraries only (no vulkan_backend), so it is built for ET_BACKEND=xnnpack.
 #
 # et_native_bench is a fourth stage against the same install: scripts/executorch/native_bench/
-# (et_native_bench.cpp + its CMake glue, linking what llama_main links), with the NDK toolchain.
+# (et_native_bench.cpp + its CMake glue, linking what llama_main links), with the NDK toolchain. et_native_warm = the same build
+# under the name the pins have for the source that knows --warmup.
 # Like gemma4_e2e_runner it is built for ET_BACKEND=xnnpack.
 #
 # et_llama_passes and et_gemma4_passes (android/executorch/, on request too) run one prompt several times in one process:
@@ -96,13 +97,13 @@ for runner in "${RUNNERS[@]}"; do
     gemma4_e2e_runner)
       [[ "$BACKEND" == xnnpack ]] || {
         echo "ERROR: gemma4_e2e_runner links the XNNPACK build only (scripts/executorch/gemma4_runner)" >&2; exit 2; } ;;
-    et_native_bench)
+    et_native_bench|et_native_warm)
       [[ "$BACKEND" == xnnpack ]] || {
-        echo "ERROR: et_native_bench links the XNNPACK build only (scripts/executorch/native_bench)" >&2; exit 2; } ;;
+        echo "ERROR: $runner links the XNNPACK build only (scripts/executorch/native_bench)" >&2; exit 2; } ;;
     et_llama_passes|et_gemma4_passes)
       [[ "$BACKEND" == xnnpack ]] || {
         echo "ERROR: $runner links the XNNPACK build only (android/executorch)" >&2; exit 2; } ;;
-    *) echo "ERROR: ET_RUNNERS takes llama_main, gemma4_e2e_runner, et_native_bench, et_llama_passes and" \
+    *) echo "ERROR: ET_RUNNERS takes llama_main, gemma4_e2e_runner, et_native_bench, et_native_warm, et_llama_passes and" \
          "et_gemma4_passes (got '$runner')" >&2; exit 2 ;;
   esac
 done
@@ -195,7 +196,7 @@ runner_bin() {
   case "$1" in
     llama_main) echo "$SRC/$BUILD_DIR/examples/models/llama/llama_main" ;;
     gemma4_e2e_runner) echo "$SRC/$G4_DIR/gemma4_e2e_runner" ;;
-    et_native_bench) echo "$SRC/$NB_DIR/et_native_bench" ;;
+    et_native_bench|et_native_warm) echo "$SRC/$NB_DIR/et_native_bench" ;;
     et_llama_passes) echo "$SRC/$BUILD_DIR/examples/models/llama/et_llama_passes" ;;
     et_gemma4_passes) echo "$SRC/$G4_DIR/et_gemma4_passes" ;;
   esac
@@ -205,7 +206,7 @@ runner_flags() {
     llama_main) printf '%s\n' "${TOOLCHAIN[@]}" "${STAGE2[@]}" ;;
     et_llama_passes) printf '%s\n' "${TOOLCHAIN[@]}" "${STAGE2[@]}" "${STAGE2_PASSES[@]}" ;;
     et_gemma4_passes) printf '%s\n' "${TOOLCHAIN[@]}" "${STAGE3[@]}" "${STAGE3_PASSES[@]}" ;;
-    gemma4_e2e_runner|et_native_bench) printf '%s\n' "${TOOLCHAIN[@]}" "${STAGE3[@]}" ;;
+    gemma4_e2e_runner|et_native_bench|et_native_warm) printf '%s\n' "${TOOLCHAIN[@]}" "${STAGE3[@]}" ;;
   esac
 }
 runner_recipe() {
@@ -216,7 +217,7 @@ runner_recipe() {
            "$(shasum -a 256 "$GLUE/CMakeLists.txt" | cut -d' ' -f1)) over the tag's examples/models/gemma4" \
            "e2e_runner.cpp + runner/gemma4_runner.cpp, unchanged; stb" \
            "$(sed -n 's/^ *GIT_TAG *//p' "$GLUE/CMakeLists.txt")" ;;
-    et_native_bench)
+    et_native_bench|et_native_warm)
       echo "README Step 4 stage 1, then scripts/executorch/native_bench/CMakeLists.txt (sha256" \
            "$(shasum -a 256 "$NB_GLUE/CMakeLists.txt" | cut -d' ' -f1)) over et_native_bench.cpp (sha256" \
            "$(shasum -a 256 "$NB_GLUE/et_native_bench.cpp" | cut -d' ' -f1)): the tag's runner components, unchanged" ;;
@@ -246,7 +247,7 @@ if wants gemma4_e2e_runner || wants et_gemma4_passes; then
     wants "$runner" && cmake --build "$G4_DIR" --target "$runner" -j"$JOBS" --config Release
   done
 fi
-if wants et_native_bench; then
+if wants et_native_bench || wants et_native_warm; then
   echo "== stage 4: scripts/executorch/native_bench -> $SRC/$NB_DIR"
   cmake "${TOOLCHAIN[@]}" "${STAGE3[@]}" -S "$NB_GLUE" -B"$NB_DIR"
   cmake --build "$NB_DIR" --target et_native_bench -j"$JOBS" --config Release
@@ -363,7 +364,7 @@ PY
 for runner in "${RUNNERS[@]}"; do
   BIN="$(runner_bin "$runner")"
   if cmp -s "$BIN" "$OUT/$runner"; then
-    "$REPO_ROOT/android/scripts/runner_symbols.sh" "$(dirname "$BIN")" "$runner" "$(dirname "$READELF")" "$OUT-symbols/$runner.symbols.txt.gz"
+    "$REPO_ROOT/android/scripts/runner_symbols.sh" "$(dirname "$BIN")" "$(basename "$BIN")" "$(dirname "$READELF")" "$OUT-symbols/$runner.symbols.txt.gz"
   else
     echo "WARN: $OUT/$runner is another build than this one: no function names written for it"
   fi

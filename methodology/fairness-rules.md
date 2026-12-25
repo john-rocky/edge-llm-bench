@@ -706,8 +706,8 @@ pass, its second.
     replied alike (189.3 and 188.7). On the Mac's GPU one engine read the prompt 2.1 to 10.4 % faster (three models), and it
     replied between 1.6 % slower and 4.6 % faster. No line of an order rests on these records (16.11).
 - On Android (`matrices/native-benchmark-1024x256-v1.cells`) ONNX Runtime GenAI's row counts the iteration after the tool's own
-  warm-up of the same length (`model_benchmark -w 1`). ExecuTorch's row times one pass in a fresh process with nothing before
-  it: it is cold and is not set beside warm rows.
+  warm-up of the same length (`model_benchmark -w 1`). ExecuTorch's XNNPACK row also repeats the full task
+  (`et_native_warm --warmup`). Both passes start at position zero on the same loaded model.
 - To revert: set both entries of `parsers.LLAMA_BENCH_COUNTED_PASS` to `None` and rebuild the summary. The runners then
   leave llama-bench at its default of five, and the summary holds the mean of the repetitions a record has: the numbers of
   before for every record of five, the mean of one or two for a record made in between. The dashboards still mark each such
@@ -764,7 +764,7 @@ Not yet, these rows are measured the older way:
 - Text tasks on Windows: a row whose launches made fewer than four passes counts the first one (§2). So does every row from
   before 2026-12-23, where llama.cpp has run two tokens before it, and a new one without `--passes`: the runner's default is
   two.
-- `native-benchmark` on Android: ExecuTorch's rows and most LiteRT-LM rows are first passes with nothing before them.
+- `native-benchmark` on Android: older ExecuTorch records and LiteRT-LM rows without `regime=warm` are first passes.
 - LiteRT-LM's `native-benchmark` rows on the Mac and the iPhones without the stamp `+litert-one-engine` built a new engine for
   every pass (§15).
 - On the Mac, ExecuTorch's program is started for every run and counts its second pass. A program that makes all passes in one
@@ -1677,7 +1677,7 @@ which counter sees what.
   |---|---|---|
   | `first pass` | nothing | Android: LiteRT-LM on the CPU and the GPU, ExecuTorch, ONNX Runtime GenAI, each without a warm-up pass and in its first pass. Windows: LiteRT-LM's first pass. Linux: run 1 of both engines (llama-server runs with `--no-warmup`). On Linux and Windows the LiteRT-LM CPU package keeps its weight cache. Run 1 is cold after a load. The launch that wrote the cache does not count |
   | `after a start-up run` | the engine's own run at load, at most two tokens | Android and Windows: `llama-cli` (its "empty run" of the start and end tokens, `common.cpp`); LiteRT-LM on the NPU (one inference of each signature) |
-  | `after a full pass` | one pass of the task's length or more, on the same engine | llama-bench; LiteRT-LM with `regime=warm`; passes 2 to 4 of a text task on Windows; the second pass of a text launch on Android whose records name it (`conditions.countedPass`); runs 2 to N on the Mac, the iPhone and Linux, those of LiteRT-LM's `native-benchmark` where the harness stamp has `+litert-one-engine` (one engine for all passes of a launch); ExecuTorch on the Mac (passes 2 to N of one launch, or launches with `--warmup`) |
+  | `after a full pass` | one pass of the task's length or more, on the same engine | llama-bench; LiteRT-LM, ONNX Runtime GenAI or ExecuTorch with `regime=warm`; passes 2 to 4 of a text task on Windows; the second pass of a text launch on Android whose records name it (`conditions.countedPass`); runs 2 to N on the Mac, the iPhone and Linux, those of LiteRT-LM's `native-benchmark` where the harness stamp has `+litert-one-engine` (one engine for all passes of a launch); ExecuTorch on the Mac (passes 2 to N of one launch, or launches with `--warmup`) |
   | `new engine in a used process` | passes of the task's length, each on an engine object of its own | LiteRT-LM's `native-benchmark` runs 2 to N on the Mac and the iPhone without that stamp (`benchmark()` loads the model for every call) |
 
   Anything else is `state not recorded`, and is marked beside any other number. One earlier pass and three count as the same

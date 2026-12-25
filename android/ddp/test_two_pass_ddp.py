@@ -117,6 +117,16 @@ class LabPhones(unittest.TestCase):
             written, notes = record.records_for_execution(job, str(unit), str(folder), meta)
         return written, notes, [json.loads(p.read_text()) for p in sorted(folder.glob("*.json"))]
 
+    def test_native_program_and_flags_agree_with_the_attached_phone(self):
+        for regime, program in (("cold", "et_native_bench"), ("warm", "et_native_warm")):
+            task = "native-benchmark-1024x256"
+            opts = {"file": "Qwen3-0.6B-x.pte", "regime": regime, "backend": "xnnpack"}
+            self.assertEqual(run_ddp.executorch_runner({"task": task, "opts": opts}), program)
+            et = {"native": (1024, 256), "runner": "et_native_bench"}
+            plan = cell.settings("ddp-et", cell, opts["file"], task, "", program, et, 256, "xnnpack", False, warm=regime == "warm")
+            self.assertEqual(plan.record, cell.settings("android", cell, "executorch", "xnnpack", opts["file"], task,
+                                                        None, None, None, 2048, regime=regime).record)
+
     def test_turns_use_each_engines_mask(self):
         def mask(runtime, phone, default):
             return "" if runtime == "litert-lm" else "f0"
