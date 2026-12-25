@@ -268,6 +268,9 @@ def booked(ask, seconds):
     return None
 
 
+STEP_TMP = "bench-step-"        # how the name of a step's temporary folder begins, before the number of the process that runs the step
+
+
 def short_tmp():
     """Where the temporary folders of the checks' steps lie (version_trigger.own_tmp): right in /tmp, as on a fresh machine, or right in
     /dev/shm when this run's own are in there, so that they leave a slow disk alone."""
@@ -276,14 +279,21 @@ def short_tmp():
 
 
 def clear_tmp():
-    """Take away those that runs left there which were ended by force: the process whose number the name holds is gone."""
-    for left in glob.glob("/tmp/bench-check-*-*") + glob.glob("/dev/shm/bench-check-*-*"):
-        number = os.path.basename(left).split("-")[2]
+    """Take away those that runs left there which were ended by force: the process whose number the name holds is gone, and nobody holds
+    the lock on the folder (version_trigger.own_tmp). In a container that shares /tmp with a run outside, that run's number says nothing."""
+    for left in glob.glob(f"/tmp/{STEP_TMP}*-*") + glob.glob(f"/dev/shm/{STEP_TMP}*-*"):
+        number = os.path.basename(left).removeprefix(STEP_TMP).split("-")[0]
         try:
             if number.isdigit() and not os.path.islink(left) and os.stat(left).st_uid == os.getuid():
                 os.kill(int(number), 0)
         except ProcessLookupError:
-            shutil.rmtree(left, ignore_errors=True)
+            with contextlib.suppress(OSError):      # held, or gone in this moment
+                held = os.open(left, os.O_RDONLY)
+                try:
+                    fcntl.flock(held, fcntl.LOCK_EX | fcntl.LOCK_NB)
+                    shutil.rmtree(left, ignore_errors=True)
+                finally:
+                    os.close(held)
         except (OSError, OverflowError):
             pass        # gone in this moment, or the process is another user's
 

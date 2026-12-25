@@ -4,6 +4,7 @@
 import argparse
 from collections import Counter, defaultdict, namedtuple
 from concurrent.futures import ThreadPoolExecutor
+import contextlib
 from datetime import date, datetime
 import hashlib
 import importlib.util
@@ -1128,11 +1129,19 @@ def run_step(step, cwd, env, limits, used=None):
         return ("PASS" if code == 0 else f"FAIL(signal {by})" if code < 0 or by in FROM_OUTSIDE else f"FAIL({code})"), output
 
 
+@contextlib.contextmanager
 def own_tmp():
     """A step's TMPDIR: a new folder right in /tmp, as on a fresh machine (release_road.short_tmp). The address of a socket holds 107
     characters, and the way to a folder in a run's own can be longer than that; a short link to such a folder is no way out, as some
-    checks refuse links. The name holds the number of this process, for release_road.clear_tmp."""
-    return tempfile.mkdtemp(prefix=f"bench-check-{os.getpid()}-", dir=release_road.short_tmp())
+    checks refuse links. For release_road.clear_tmp the name holds the number of this process, and this process a lock on the folder."""
+    folder = tempfile.mkdtemp(prefix=f"{release_road.STEP_TMP}{os.getpid()}-", dir=release_road.short_tmp())
+    held = os.open(folder, os.O_RDONLY)     # no program that is started here takes it over
+    try:
+        fcntl.flock(held, fcntl.LOCK_EX)
+        yield folder
+    finally:
+        shutil.rmtree(folder, ignore_errors=True)
+        os.close(held)
 
 
 def red_lines(output):
@@ -1310,13 +1319,11 @@ class Tree:
         cwd, env = self.places[job]
         self.limits = limits
         for i in range(1 + AGAIN):
-            began, used, own = time.monotonic(), [], own_tmp()
+            began, used = time.monotonic(), []
             if self.name:
                 print(f"{self.name}: at work: {title(step)}", flush=True)
-            try:
+            with own_tmp() as own:          # a later step takes what it needs from RUNNER_TEMP
                 status, output = run_step(step, cwd, dict(env, TMPDIR=own), limits, used)
-            finally:
-                shutil.rmtree(own, ignore_errors=True)      # a later step takes what it needs from RUNNER_TEMP
             took = round(time.monotonic() - began), used[0]
             self.took[number] = max(self.took.get(number, took), took)
             self.said[number].append(status)

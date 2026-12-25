@@ -4,6 +4,7 @@
 
 import contextlib
 from datetime import datetime, timedelta, timezone
+import fcntl
 import hashlib
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import io
@@ -1181,7 +1182,7 @@ def a_socket_in_its_folder(temp, case):
         with mock.patch.object(tempfile, "tempdir", root + "/a-run"):
             in_its_folder(temp, Path(root))
     case("a step has a folder of its own right in /tmp, or in /dev/shm beside its run's, with room for a socket's address; what a run "
-         "left that was ended by force goes")
+         "left that was ended by force goes, and what one holds stays")
 
 
 def in_its_folder(temp, root):
@@ -1194,16 +1195,20 @@ def in_its_folder(temp, root):
     (place / "said").mkdir(parents=True)
     ended = subprocess.Popen(["true"])
     ended.wait()
-    old, others = (Path(tempfile.mkdtemp(prefix=f"bench-check-{number}-", dir=root)) for number in (ended.pid, os.getppid()))
+    old, others, held = (Path(tempfile.mkdtemp(prefix=f"bench-step-{number}-", dir=root)) for number in (ended.pid, os.getppid(), ended.pid))
     (old / "left").write_text("by a run that was ended by force")
+    lock = os.open(held, os.O_RDONLY)       # as a run holds it whose number is not known here, because one of the two is in a container
+    fcntl.flock(lock, fcntl.LOCK_EX)
     try:
         with contextlib.redirect_stdout(io.StringIO()):
             got = version_trigger.check_trees(repo, {"base": "HEAD", "beside": "HEAD"}, place, place / "said")
         assert [got[name]["passed"] for name in ("base", "beside")] == [1, 1], got
-        left = [str(path) for path in root.glob(f"bench-check-{os.getpid()}-*")]
-        assert not left and not old.exists() and others.exists(), (left, old, others)
+        left = [str(path) for path in root.glob(f"bench-step-{os.getpid()}-*")]
+        assert not left and not old.exists() and others.exists() and held.exists(), (left, old, others, held)
     finally:
+        os.close(lock)
         shutil.rmtree(old, ignore_errors=True)
+        shutil.rmtree(held, ignore_errors=True)
         others.rmdir()
 
 
