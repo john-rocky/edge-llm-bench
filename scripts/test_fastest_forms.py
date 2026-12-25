@@ -182,6 +182,14 @@ class Made(unittest.TestCase):
         self.assertTrue(all((a["runtime"], b["runtime"], metric) == ("litert-lm-cpu", "llama.cpp", "decode_tps") for a, b, metric, *_ in got))
         return [k for *_, k, _ in got], got[-1][-1] if got else None
 
+    def test_package_prompt_time_gives_no_first_token_lead(self):
+        def leads(stamp):
+            rows = [dict(record(runtime=arm, ttft_ms=ms, harness_stamp=stamp), shown="Mac", model="M", place=("mac", "GPU", arm))
+                    for arm, ms in (("mlx-lm", "50"), ("mlx-swift", "300"))]
+            return [metric for _, _, metric, *_ in forms.leads(dict(rows=rows, beside=[], lines=[], newer={}))]
+        self.assertEqual(leads("mlx-lm-mac-v1-2026-12-23"), [])
+        self.assertEqual(leads(forms.prompt_clock.OUR_CLOCK_IN_PYTHON), ["ttft_ms"])
+
     def test_the_three_answers_about_a_lead(self):
         def form(size, who="Qwen3 0.6B @ short-chat", **x):
             return line(times=f"{who}: decode_tps {size}", since="not yet", trial="by hand: x", **x)
@@ -245,16 +253,30 @@ class Made(unittest.TestCase):
             with self.subTest(word):
                 kinds, got = self.told(line(), x)
                 self.assertEqual((kinds, got.factor, [y["id"] for y in got.used], got.most), ([want[0]], *want[1:]))
+                self.assertFalse(got.foreign)
                 self.assertEqual(len(got.notes), 0 if want[0] == 1 or "in this task: the" in word else 1)
         kinds, got = self.told(line(), file("Qwen3 0.6B: decode_tps 1.85"), theirs={"model_file": "never"})
         self.assertEqual((kinds, got.factor), ([1], 1), "the number ran the form")
         bare = [{k: v for k, v in x.items() if k != "most"} for x in self.table(line(), file("-"))]
         self.assertEqual(form_answers.answer(dict(record(), place=("android", "CPU", "llama.cpp"), shown="Phone S", model="Qwen3 0.6B"), bare, "decode_tps").factor, 1, "a table without the column gives no such size")
-        for bad in (file(""), file("much"), file("Qwen3 0.6B: prefill_tps 1.85", times="Qwen3 0.6B @ native-benchmark-1024x256: decode_tps 1.1 prefill_tps 1.1"), file("Qwen3 0.6B: decode_tps 1.05"), file("Qwen3 0.6B: decode_tps ~1.85"), file("Qwen3 0.6B: decode_tps any"), file("any: decode_tps 1.85"), file("Qwen3 4B: decode_tps 1.85"),
+        for bad in (file(""), file("much"), file("Qwen3 0.6B: prefill_tps 1.85", times="Qwen3 0.6B @ native-benchmark-1024x256: decode_tps 1.1 prefill_tps 1.1"), file("Qwen3 0.6B: decode_tps 1.05"), file("Qwen3 0.6B: decode_tps ~1.85"), file("Qwen3 0.6B: decode_tps any"), file("any: decode_tps 1.85"), file("Qwen3 4B: decode_tps 1.85"), file("Qwen3 4B: decode_tps 1.85", times="Qwen3 0.6B: decode_tps ~1.1"),
                     file("any @ short-chat: decode_tps 1.85"), file("Qwen3 0.6B @ long-context-1024-gen256: decode_tps 1.85"), file("Qwen3 0.6B: decode_tps 1.85; any @ short-chat: decode_tps 1.85"),
                     file("Qwen3 0.6B: decode_tps 1.85", proof="not measured"), line(id="o", most="Qwen3 0.6B: decode_tps 1.85")):
             with self.subTest(bad=bad["most"]), self.assertRaises(ValueError):
                 self.table(line(devices="Phone P"), bad) if bad["status"] == "fastest" else self.table(line(), bad)
+
+    def test_transfer_needs_the_same_file_change(self):
+        x = line(id="o", status="open", since="-", trial="by hand: x", joins="adds, another file",
+                 times="Qwen3 4B @ native-benchmark-1024x256: decode_tps 1.1; Qwen3 0.6B: decode_tps any",
+                 most="Qwen3 0.6B: decode_tps 1.85", against="Phone S: any",
+                 shows="model_file~light or model_file!~heavy")
+        for change in (dict(against="all: any"), dict(joins="adds"), dict(shows="model_file~light"),
+                       dict(times="Qwen3 4B @ native-benchmark-1024x256: decode_tps 1.1")):
+            with self.subTest(change), self.assertRaises(ValueError):
+                self.table(line(), dict(x, **change))
+        for name in ("heavy", "light", "other", ""):
+            _, got = self.told(line(), x, theirs={"model_file": name})
+            self.assertEqual((got.foreign, got.factor), (True, 1.85) if name == "heavy" else (False, 1))
 
     def test_our_own_build_beside_the_maker_s_package(self):
         def package(**x):
@@ -369,6 +391,22 @@ class TheTrialFolders(unittest.TestCase):
 
 
 class TheTableOfThisRepository(unittest.TestCase):
+    def test_mac_file_bound(self):
+        lines = forms.load(os.path.join(forms.ROOT, forms.TABLE))
+        change = next(x for x in lines if x["id"] == "mac-gpu-llama.cpp-q4_0")
+        # Try a proposed bound on a copy. The published line uses only its measured models.
+        change = dict(change, most="Qwen3 4B: decode_tps 1.101",
+                      shows=[[("model_file", True, "q4_0")], [("model_file", False, "-q4_k_m.gguf")]])
+        row = dict(record(), model="Qwen3-4B", model_file="Qwen3-4B-Q4_K_M.gguf", shown="Mac Studio (M4 Max)",
+                   place=("mac", "GPU", "llama.cpp"), task="long-context-1024-gen256")
+        for other in (dict(shown="another Mac"), dict(place=("mac", "CPU", "llama.cpp")),
+                      dict(place=("mac", "GPU", "litert-lm")), dict(model_file="Qwen3-4B-Q5_K_M.gguf"),
+                      dict(model_file="Qwen3-4B-Q4_0-pure.gguf")):
+            self.assertFalse(form_answers.answer(dict(row, **other), [change], "decode_tps").foreign)
+        got = form_answers.answer(row, [change], "decode_tps")
+        self.assertEqual((got.foreign, got.factor), (True, 1.101))
+        self.assertEqual([form_answers.kind(got, lead) for lead in (1.065, 1.088, 1.153, 1.16)], [2, 2, 2, 3])
+
     def test_mac_measurements_belong_to_one_chip(self):
         old, new = "Mac Studio (M4 Max)", "Mac Studio (M9 Max)"
         lines = fastest_forms.table()

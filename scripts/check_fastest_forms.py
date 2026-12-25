@@ -45,7 +45,9 @@ builds, the number and place of threads (CPU), the flags that the maker recommen
 day and the folder of the records, or "not tried", or "open, not stated here yet"; "-" where the kind does not exist. Without it nobody could tell a runtime that was tuned from one that ran as shipped.
 watch: where a newer form would come out: github:owner/name (its releases; with @branch its newest commits), pypi:name, maven:group:name, hub:owner/name (the files of a model).
 most: for a lighter file that was measured here in one task, how much it may gain in a task where it did not run, "Gemma 4 E4B: decode_tps 1.157": the larger of the measured size and of how many
-times fewer bytes a step of the reply reads (scripts/form_answers.py). Of the reply alone, since those bytes say nothing about the prompt; "-" for every other line.
+times fewer bytes a step of the reply reads (scripts/form_answers.py); for a model that ran in no task with this file, those bytes alone, where the line has a size of another
+model measured here. Such a line names the device, lists both models in times, and has joins "adds, another file". Its shows
+names the new file and excludes files outside the baseline with a separate model_file!~ alternative. Of the reply alone, since those bytes say nothing about the prompt; "-" for every other line.
 trial: the rows of a list, or what to do by hand. scripts/fastest_forms.py reads the table, for this program and for the pages.
 """
 import argparse
@@ -65,6 +67,7 @@ import render_leaderboard as board  # noqa: E402
 import validate_cells  # noqa: E402
 import fastest_forms  # noqa: E402
 import form_answers  # noqa: E402
+import prompt_clock  # noqa: E402
 from bench_common import in_cells  # noqa: E402
 from fastest_forms import METRICS, OTHER_WORK, TABLE, Broken, cells_of, engine, factors, fits, in_form, numbers, older, on_device, pinned, place_of  # noqa: E402
 from form_answers import width  # noqa: E402
@@ -94,7 +97,7 @@ def load(path):
         told = x.get("most") or ""
         ends = [(m, tasks, metric, v) for models, tasks, got in fastest_forms.read_times(told, x["id"]) for m in models or [None] for metric, v in got.items()]
         if not told or told != "-" and (x["status"] not in ("open", "file") or x["proof"] not in form_answers.MEASURED or any(tasks or metric != "decode_tps" or type(v) is not float or not has_smaller(x, m, metric, v) for m, tasks, metric, v in ends)):
-            raise Broken(f"{path}: {x['id']}: most {told!r}: \"-\", or for a form measured here how much its reply (decode_tps) may gain, for a model whose measured size in `times` is not larger, without a task")
+            raise Broken(f"{path}: {x['id']}: most {told!r}: \"-\", or for a form measured here how much its reply (decode_tps) may gain, without a task, for a model whose measured size in `times` is not larger, or for a named model with the same file change measured on the named device")
         for kind in TRIED:
             none = x["status"] != "fastest" or kind == "tried_threads" and x["processor"] != "CPU"
             told = x.get(kind) or ""
@@ -104,9 +107,10 @@ def load(path):
 
 
 def has_smaller(x, model, metric, most):
-    """Has a line a size measured in a task for this model, and none that is larger than what its column `most` gives?"""
-    sizes = [got[metric] for models, tasks, got in x["times"] if model and models and tasks and metric in got and type(got[metric]) is float and fastest_forms.one_model(model) in map(fastest_forms.one_model, models)]
-    return bool(sizes) and max(sizes) <= most
+    """Is no size that a line measured in a task for this model larger than what its column `most` gives? A model without one needs a size of another model in the line."""
+    found = [(models, got[metric]) for models, tasks, got in x["times"] if model and models and tasks and type(got.get(metric)) is float]
+    sizes = [size for models, size in found if fastest_forms.one_model(model) in map(fastest_forms.one_model, models)]
+    return max(sizes) <= most if sizes else bool(found) and form_answers.file_transfer(x, model, metric)
 
 
 def listed(root, only=None):
@@ -264,6 +268,8 @@ def leads(found):
                 if a["place"][2] == b["place"][2] or width(a) and width(b) and width(a) != width(b):
                     continue
                 for metric in METRICS:
+                    if metric == "ttft_ms" and any(prompt_clock.python_prompt_time(r) for r in (a, b)):
+                        continue
                     x, y = (float(r.get(metric) or 0) for r in (a, b))
                     if not x or not y or metric == "prefill_tps" and task.startswith("short-chat"):      # a prompt of 20 tokens gives no speed
                         continue
@@ -382,7 +388,7 @@ def main(argv=None):
         for a, b, metric, lead, k, got in told:
             if k != 1:
                 print(f"    {'no order' if k == 2 else 'note'}: {b['shown']}, {b['place'][1]}, {b['model']}, {b['task']}, {metric}: {a['runtime']} {a['engine_version'][:20]} {float(a[metric]):g} is {lead:.2f} times as fast as "
-                      f"{b['runtime']} {b['engine_version'][:20]} {float(b[metric]):g}." + (f" {'Measured in another task, here it may be up to' if got.most else 'Measured here:'} {got.factor:g} times with {' and '.join(x['name'] for x in got.used)}." if got.used else "")
+                      f"{b['runtime']} {b['engine_version'][:20]} {float(b[metric]):g}." + (f" {'Measured with another model, here it may be up to' if got.foreign else 'Measured in another task, here it may be up to' if got.most else 'Measured here:'} {got.factor:g} times with {' and '.join(x['name'] for x in got.used)}." if got.used else "")
                       + "".join(f" Known: {note_words(n)}." for n in got.notes))
     print("\nNumbers that are not in the fastest form:")
     for x, rows in sorted(behind, key=lambda t: -len(t[1])):

@@ -3253,7 +3253,7 @@ def _form_size(form):
     alone, and no word calls the size measured here."""
     names = ", ".join((x.get("name") or x["form"]) for x in form.used)
     if form.most:
-        return f"may be up to {form.factor:g} times as fast here ({names}): it was measured in another task"
+        return f"may be up to {form.factor:g} times as fast here ({names}): it was measured {'with another model' if form.foreign else 'in another task'}"
     return f"was measured here, up to {form.factor:g} times as fast ({names})" if form.factor < math.inf else f"was measured to be faster here ({names})"
 
 
