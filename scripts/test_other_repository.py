@@ -168,6 +168,24 @@ def identity(tmp):
     git(w.top, "checkout", "-q", "--", other.SUMMARY)
     assert "gets a row" in other.guard(w.b.top, trees[0], trees[1])
     assert other.guard(w.b.top, trees[1], trees[2]) is None and other.guard(w.b.top, trees[0], trees[2]) is None
+    path = "results/summary/own-past.json"
+    cell = {"platform": "mac", "device": "ORCHID", "runtime": "mlx-swift", "model_id": "fake/ma",
+            "task": "short-chat", "runs": ["first", "second"], "no": [[1, 0, 0, 0, 0]]}
+    doc = {"schema": "own-past.v1", "metrics": [["prefill_tps"]], "reasons": ["the file changed"], "cells": [cell]}
+    original = staged_tree(w, path, json.dumps(doc))
+    doc["metrics"].insert(0, ["decode_tps"])
+    doc["reasons"].insert(0, "the prompt changed")
+    cell["no"] = [[1, 0, 0, 1, 1]]
+    moved = staged_tree(w, path, json.dumps(doc))
+    assert other.guard(w.b.top, original, moved) is None
+    cell["runs"].append("third")
+    more = staged_tree(w, path, json.dumps(doc))
+    assert "gets a line" in (other.guard(w.b.top, moved, more) or "")
+    cell["runs"].pop()
+    doc["cells"].append(dict(cell, model_id="fake/mb"))
+    new = staged_tree(w, path, json.dumps(doc))
+    assert "gets a line" in (other.guard(w.b.top, moved, new) or "")
+    git(w.top, "checkout", "-q", "HEAD", "--", path)
     git(w.top, "add", str(record))
     w.run("--left")
     assert w.b.head() == w.start

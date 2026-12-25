@@ -222,6 +222,12 @@ def guard(top, before, tree, message=None):
                 text = git(top, "show", f"{ref}:{path}", optional=ref == before)
                 if path.endswith(".csv"):
                     return collections.Counter(tuple(row) for row in csv.reader(io.StringIO(text)) if hidden(" ".join(row)))
+                if path == "results/summary/own-past.json" and text:
+                    from same_way import CELL
+                    cells = json.loads(text)["cells"]
+                    # The comparison lists can be rebuilt even when the cell and its runs stay the same.
+                    lines = (json.dumps([*(cell[k] for k in CELL), cell["runs"]]) for cell in cells)
+                    return collections.Counter(line for line in lines if hidden(line))
                 return collections.Counter(line for line in text.splitlines() if hidden(line))
             if rows(tree) - rows(before):
                 what = "row" if path.endswith(".csv") else "line"
