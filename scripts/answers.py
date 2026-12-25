@@ -208,7 +208,11 @@ def measure(f, args, setup, pairs, deadline):
     path = compare.source_of(f) / f["file"]
     # The page can name the whole MLX folder. The original single-file counts name its weight file.
     if not args.missing and f["runtime"] == "mlx-swift" and (path / "model.safetensors").is_file():
-        f["weight_sha"] = answer_check.sha256(path / "model.safetensors")
+        # Some tracked folders have no separate pin for the weights. In that case
+        # publish the verified folder hash as --missing does, so checked can read it.
+        weight = answer_check.sha256(path / "model.safetensors")
+        if weight in maths.known_files(maths.ROOT):
+            f["weight_sha"] = weight
     setup.out = args.out
     setup.results = getattr(args, "results", maths.RESULTS)
     return maths.measure(f, path, setup, pairs, deadline)

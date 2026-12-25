@@ -113,6 +113,23 @@ class Answers(unittest.TestCase):
         self.assertEqual(result, code, output.getvalue())
         return output.getvalue()
 
+    def test_mac_mlx_uses_a_publishable_hash(self):
+        folder = self.root / "model"
+        folder.mkdir()
+        weight = folder / "model.safetensors"
+        weight.write_bytes(b"weights")
+        (folder / "config.json").write_text("{}")
+        key = check.content_key(folder)
+        self.files = [dict(self.file("mlx-swift", "Small-1B", folder.name), sha256=key)]
+        for known, expected in (({key}, key), ({key, check.sha256(weight)}, check.sha256(weight))):
+            with self.subTest(expected=expected), patch.object(maths, "known_files", return_value=known):
+                self.command("small", "--backend", "gpu")
+                path, = self.results.glob("*/*.jsonl")
+                record = maths.checked(path.read_bytes(), known)
+                self.assertEqual(record["sha256"], expected)
+                self.assertEqual("sha256_of" in record, expected != key)
+                path.unlink()
+
     def test_full_runs_and_cut(self):
         text = self.command("small")
         self.assertEqual(self.prompts, [p for p, _ in self.pairs] * 3)
