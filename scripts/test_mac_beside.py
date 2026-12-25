@@ -781,13 +781,23 @@ class Sick(Checkout):
         self.assertEqual((len(limits), all(60 <= limit < 1800 for limit in limits)), (6, True), limits)  # without the rule: 1800
 
 
+def gnu_timeout():
+    """GNU's timeout, the program a Mac gets from Homebrew. Ubuntu 26.04 calls it gnutimeout: its plain timeout is another
+    program, which refuses to run under the name gtimeout."""
+    for name in ("gtimeout", "gnutimeout", "timeout"):
+        path = shutil.which(name)
+        if path and "GNU coreutils" in subprocess.run([path, "--version"], capture_output=True, text=True).stdout:
+            return path
+    return None
+
+
 class Stopped(Checkout):
     """The runner is told to stop, or a launch reaches its time limit, while the engine hangs."""
 
     def tools(self):
-        """gtimeout of coreutils (where it is installed) and the stand-in, one after the other the only gtimeout."""
+        """GNU's gtimeout (where it is installed) and the stand-in, one after the other the only gtimeout."""
         tool = self.work / "bin/gtimeout"
-        for real in (shutil.which("gtimeout") or shutil.which("timeout"), str(REPO / "scripts/lib/stand-in/gtimeout")):
+        for real in (gnu_timeout(), str(REPO / "scripts/lib/stand-in/gtimeout")):
             if real:
                 tool.unlink(missing_ok=True)
                 tool.symlink_to(real)
