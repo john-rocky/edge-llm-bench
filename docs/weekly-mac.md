@@ -148,6 +148,12 @@ An entry that still waits when a new week begins is measured as that week's own 
 rung whose part was measured whole is not measured once more. A rung with such a row
 does not count as measured.
 
+A row whose option the program on this Mac does not know (`program-too-old` in
+`SESSION.json`) is left out too, and its rung counts as measured until a program that
+knows the option is here. Then `stack.sh` queues the rung once more, whole, among the
+week's own lists. When that second set of runs leaves the row out again, the rung comes with the next
+week's list and holds back no monthly list.
+
 `part.sh` adds one line per part to `left-out.log` beside its log: the files with their
 reasons, the number of rows and the command that fetches them. For the morning check to
 name them, add to `morning_logs` in `ops/local-paths.json` of the checkout that check
