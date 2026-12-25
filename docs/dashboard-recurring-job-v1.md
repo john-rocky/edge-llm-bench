@@ -1063,6 +1063,10 @@ What the job does (`scripts/dashboard_job.py`):
   the sitting: that run leaves the phone hot (2026-11-02 S26 b1 after a:
   90 s; 2026-10-14 b2: 100 s). The gate's re-runs are not in it; the next
   point bounds them.
+  On Android, missing model files are sent before the run, bounded by the
+  earlier of the no-send window opening and `release_by` less the tested run
+  length, and the run is passed over if its latest start has passed when the
+  sends end.
 - A launch's length holds all its replies. The runner's `run` line says how often a
   launch replied (`passes=2`). A log without that word is of a launch that made fewer:
   its length gets the missing replies, each as long as one of those it made, and the rest

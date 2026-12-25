@@ -7022,6 +7022,83 @@ def week_cases(tmp, dj):
        f"({crossing}; {by_day}; {close})")
 
 
+def send_start_cases(tmp, dj):
+    """The latest start bounds the sends of a run after the anchor phase."""
+    print("--- sends before a run under release_by")
+    D, delta = datetime.datetime, datetime.timedelta
+    at = D(2099, 1, 1, 6)
+    latest = at.replace(hour=7)
+    why = "its model files did not get onto the phone in time"
+
+    def firing(name, *, late=False, shorter=False, window=None, release=True, by_hand=False):
+        nb = NightBench(tmp, dj, name)
+        del nb.dev["split"]
+        if not shorter:
+            del nb.dev["extra_cells"]
+        if not release:
+            del nb.dev["release_by"]
+        nb.lengths["rounds"] = {f"matrix|{nb.whole}": [3600.0], f"matrix|{nb.x}": [900.0]}
+        nb.stage(nb.anchors, nb.a, nb.x)
+        sends, prunes, waits = [], [], []
+
+        def child(hold, cmd, env=None, watch=None, timeout=None, out=None):
+            end = D.fromtimestamp(float(env["BENCH_SEND_BY"]))
+            sends.append((end, float(env.get(dj.RELEASE_BY, "nan")) == end.timestamp(), os.path.exists(hold.path)))
+            if late:
+                nb.clock.at = end + delta(seconds=1)
+                return 124
+            nb.clock.at += delta(minutes=1)
+            nb.phone.put(cmd[6][len(FakePhone.MODELS):], cmd[5])
+            out.write("SENT\n")
+            return 0
+
+        def run(cells, *args, **kwargs):
+            if cells == nb.anchors:
+                nb.clock.at += delta(minutes=15)
+            elif cells == nb.whole:
+                if not release:
+                    nb.stage(nb.whole)      # the runner sends its own files
+                nb.runs["whole"] = 1 if dj.android_lacks("NB", cells, nb.dev, True) else 0
+            return nb.run(cells, *args, **kwargs)
+
+        clock = SimpleNamespace(**{n: getattr(time, n) for n in dir(time) if not n.startswith("__")})
+        clock.sleep = waits.append
+        patches = dict(NO_SEND=window, run_on_phone=child, run_matrix=run, time=clock,
+                       android_prune=lambda *a, **k: prunes.append(nb.clock.at))
+        if by_hand:
+            schedule = Path(nb.base, "schedule.json")
+            schedule.write_text(json.dumps(nb.schedule))
+            with nb.on(at, **patches, hold_acquire=lambda s, d, line=None: line or nb.join(s, d, at, 0, "")), \
+                    mock.patch.object(sys, "argv", ["dashboard_job.py", "nb", "--no-retake", "--schedule", str(schedule)]):
+                code = dj.main()
+        else:
+            code, _, _ = nb.fire(at, **patches)
+        return SimpleNamespace(code=code, made=list(nb.made), reasons=[r["reason"] for r in nb.ledger],
+                               sends=sends, prunes=prunes, waits=waits,
+                               verdicts=[r["verdict"] for r in nb.ledger], held=os.path.exists(nb.dev["hold"]))
+
+    missed = firing("send-missed", late=True, window=("08:00", "09:00"))
+    hand = firing("send-missed-by-hand", late=True, by_hand=True)
+    ok(all(r.code == dj.EXIT_BUSY and r.made == ["anchors"] and r.sends == [(latest, True, True)]
+           and r.verdicts == ["BUSY"] and why in r.reasons[0] and "no payload run fits after the anchor phase" in r.reasons[0]
+           and not (r.held or r.prunes or r.waits) for r in (missed, hand)),
+       f"a send still waiting at the latest start costs the run; the phone goes back and the ledger says why ({missed}; {hand})")
+    shorter = firing("send-shorter", late=True, shorter=True)
+    ok(shorter.made == ["anchors", "x"] and shorter.sends == [(latest, True, True)] and shorter.verdicts[:1] == ["OK"]
+       and why in shorter.reasons[0] and not shorter.held,
+       f"with no no-send window a late send costs its own run and the shorter run goes on ({shorter})")
+    early = firing("send-early")
+    before_window = firing("send-before-window", window=("06:45", "07:30"))
+    ok(all(r.code == dj.EXIT_OK and r.made == ["anchors", "whole"] and r.reasons == ["ok"] and not r.held
+           for r in (early, before_window)) and early.sends == [(latest, True, True)]
+       and before_window.sends == [(at.replace(minute=45), True, True)],
+       f"a send through in time lets the run start; the earlier window can bound it too ({early}; {before_window})")
+    no_release = firing("send-without-release", release=False)
+    ok(no_release.code == dj.EXIT_OK and no_release.made == ["anchors", "whole"] and no_release.reasons == ["ok"]
+       and no_release.sends == [] and not no_release.held,
+       f"with no release_by or no-send window the job leaves the send to the runner ({no_release})")
+
+
 def retake_cases(tmp, dj):
     """A pending retake in the evening (§13): the next firing measures it first, so the evening plans it first, sends the
     file it lacks and never deletes the one it needs; the night's cleanup leaves it too."""
@@ -13493,6 +13570,7 @@ release_order_cases
 retake_cases
 room_cases
 schedule_hours_case
+send_start_cases
 short_estimates_case
 short_list_cases
 side_build_cases
@@ -13521,6 +13599,7 @@ GROUPS = {
     "parts": (beside_count_cases, parts_cases, comparison_sitting_cases, comparison_twice_case, beside_night_cases,
               cache_marker_cases, unknown_flag_cases, own_records_cases, host_wait_cases),
     "release": (release_by_cases, gate_deadline_cases),
+    "send-start": (send_start_cases,),
     "long": (long_list_cases, long_night_cases, cut_list_cases),
     "short": (short_list_cases, cut_cases, lost_nights_cases),
     "iphone": (iphone_weeks_cases, iphone_evening_cases, iphone_reason_cases, iphone_missing_case, iphone_neural_cases,

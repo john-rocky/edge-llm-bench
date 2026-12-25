@@ -6875,6 +6875,7 @@ def sitting_of(schedule, key, dev, attempt_no, args, desk):
     qlock = None
     eta = None
     stopped = False
+    prune = True
     try:
         # the Mac measurement window for the whole sitting (schedule "quiet_lock"; Busy when held)
         qlock = None if dry else quiet_lock_take(dev, f"{key} {base}")
@@ -6979,6 +6980,8 @@ def sitting_of(schedule, key, dev, attempt_no, args, desk):
         last_rel = None
         nextturn = []   # one part per sitting (§13): the runs left for this firing's next turn in the phone's line
         out = collections.defaultdict(list)     # PartState word -> the runs it kept from starting
+        late_sends = set()
+        late_send_words = "its model files did not get onto the phone in time"
         no_tool = []    # the rows left out of a run, their tool not on the phone (BENCH_TOOLS_NOT_THERE)
         errors = []     # the runs whose runner ended with an error: the records it wrote stand (§5)
         no_files = []       # (list, its rows that did not start for want of their model file)
@@ -7051,6 +7054,7 @@ def sitting_of(schedule, key, dev, attempt_no, args, desk):
                 run_env["BENCH_BESIDE_MINUTES"] = "0"      # the runner refuses each pair, for want of time (BESIDE.txt)
                 run_env["BENCH_BESIDE_SECONDS"] = "0"
             camp = base if kind in (WHOLE, GAP, REPEAT) else f"{base}-{tag}"
+            latest_start = None
             if deadline is not None:
                 # release_by (§11): a run expected to end past it is not started, a shorter one after it is;
                 # the run under way was never stopped. The hold's own estimate has read this sitting's
@@ -7076,6 +7080,8 @@ def sitting_of(schedule, key, dev, attempt_no, args, desk):
                 if need is not None and end > deadline:
                     saved = make_room(schedule, key, dev, args, info, p, deadline, at, over=(end - deadline).total_seconds())
                     need, end = need - saved, end - datetime.timedelta(seconds=saved)
+                    if saved and phone is not None:
+                        phone.forget(cells_file)
                 if need is None:
                     log(f"WARN release_by: no estimate of {cells_file}; it runs")
                 elif end > deadline:
@@ -7083,8 +7089,10 @@ def sitting_of(schedule, key, dev, attempt_no, args, desk):
                                              f"would end {end:%H:%M} — not started, {later_words(schedule, key)}; a shorter "
                                              "run after it goes on" + (" [dry-run]" if dry else ""), []))
                     continue
-                elif dry:
-                    clock = end
+                else:
+                    latest_start = deadline - datetime.timedelta(seconds=need)
+                    if dry:
+                        clock = end
             if platform == "android":
                 log(f"storage for {tag}: {st.why}" + (" [dry-run]" if dry else ""))
                 missing, rest = host_lacks(cells_file, dev) if no_send_until() is not None else ([], True)
@@ -7131,15 +7139,24 @@ def sitting_of(schedule, key, dev, attempt_no, args, desk):
                     rung_cells = mac_rung_cells(cells_file)
                 except (OSError, ValueError) as e:
                     log(f"rung {cells_file}: cannot read before launch ({e}); no rung_rows will be recorded")
-            if comparison:
-                mark_comparison(rel_path, comparison)
             prof_rc, log_at = None, log_size()
             run_env.update(beside_env(args, info, cells_file, dev, st, dry))
             if platform == "android":
                 run_env = turns_env(key, dev, cells_file, run_env, base_env)
             try:
                 if platform == "android" and not dry:
-                    send_first(hold, dev, phone, cells_file, run_env, session_timeout)
+                    asked = datetime.datetime.now()
+                    needed_files = send_first(hold, dev, phone, cells_file, run_env, session_timeout, latest_start)
+                    if needed_files and latest_start is not None and datetime.datetime.now() > latest_start:
+                        late_sends.add(cells_file)
+                        passed_over(p, PartState(TOO_LATE, f"release_by {deadline:%F %H:%M}: {tag}: {late_send_words} "
+                                                 f"to start by {latest_start:%H:%M} — not started, {later_words(schedule, key)}; "
+                                                 "a shorter run after it goes on", []))
+                        continue
+                    if gap or kind == REPEAT:       # stopped at a time of day, however long the sends took
+                        session_timeout = max(session_timeout - (datetime.datetime.now() - asked).total_seconds(), 1.0)
+                if comparison:
+                    mark_comparison(rel_path, comparison)
                 limit = session_timeout
                 if deadline is not None and cells_file == info.get("again"):
                     # its last run was too long: this one ends by release_by, however far it is
@@ -7343,10 +7360,10 @@ def sitting_of(schedule, key, dev, attempt_no, args, desk):
             reason += beside_words(created)
         if out[TOO_LATE]:
             why = (f"release_by {deadline:%H:%M}: not started, {later_words(schedule, key)}: "
-                   + ", ".join(p.tag for p in out[TOO_LATE]))
+                   + ", ".join(p.tag + (f" ({late_send_words})" if p.cells in late_sends else "") for p in out[TOO_LATE]))
             if last_rel is None:
-                # the anchor phase ran and no payload run fits after it (it overran its estimate):
-                # nothing measured, no post; the device is tried again at a later firing
+                # The anchor phase ran alone: no post, and the payload is left for a later firing.
+                prune = not late_sends    # after a late send, give the phone back without waiting for cleanup
                 return EXIT_BUSY, f"{why} (no payload run fits after the anchor phase)", anchor_rel, sitting_dirs()
             reason += f"; {why}"
         if nextturn:
@@ -7369,7 +7386,7 @@ def sitting_of(schedule, key, dev, attempt_no, args, desk):
         raise
     finally:
         try:
-            if platform == "android" and not stopped and day is None:   # by day somebody may wait: the night cleans up
+            if platform == "android" and prune and not stopped and day is None:   # by day somebody may wait: the night cleans up
                 try:
                     android_prune(dev["serial"], dev, dry, schedule=schedule, hold=hold)
                 except Exception as e:
@@ -10010,19 +10027,28 @@ class SendTime:
             raise SendStuck(f"not over after {hold_eta.fmt_span(SEND_TIME_S)} of its own time: stopped")
 
 
-def send_first(hold, dev, phone, cells_file, env, seconds):
-    """Before a run that may still be going when the no-send window opens (`seconds`: the longest it may take): every model
-    file the phone lacks for it goes now. The runner sends a file when its first row comes, and a row that comes inside the
-    window would fail without it. That all of them are over by then is asked before the run starts (send_block); one that
-    does not go through, or that this host has no copy of yet, is left to the runner."""
-    start = no_send_start()
-    if start is None or no_send_until() is not None or datetime.datetime.now() + datetime.timedelta(seconds=seconds) <= start:
-        return
-    for copy, _ in phone.lacks(cells_file) or []:
-        done, text = (send_one(hold, dev, Send(None, copy, 0.0, 0.0, start), start, env)[:2] if copy.local
+def send_first(hold, dev, phone, cells_file, env, seconds, latest_start=None):
+    """Send the missing model files before a run with a latest start or one that may still be going when the no-send
+    window opens (`seconds`: the longest it may take). Each send ends by the earlier of those times. Return whether the
+    run needed files sent now. Files that could not be sent are left to the runner if the run still starts."""
+    now = datetime.datetime.now()
+    start = no_send_start(now)
+    crosses_window = start is not None and now + datetime.timedelta(seconds=seconds) > start
+    if no_send_until(now) is not None or (latest_start is None and not crosses_window):
+        return False
+    end = start if latest_start is None else min(latest_start, start or latest_start)
+    if latest_start is not None:
+        env = dict(env, **{RELEASE_BY: str(end.timestamp())})   # the wait for this host's measurement window
+    why = f", which may still be going at {start:%H:%M}, when the no-send window opens" if crosses_window else ""
+    left = ": left to the runner" if latest_start is None else ""
+    lacks = phone.lacks(cells_file) or []
+    for copy, _ in lacks:
+        if latest_start is not None and datetime.datetime.now() >= end:
+            break
+        done, text = (send_one(hold, dev, Send(None, copy, 0.0, 0.0, end), end, env)[:2] if copy.local
                       else (False, "no copy on this host yet"))
-        log(f"{copy_name(copy)}: " + (f"sent before the run, which may still be going at {start:%H:%M}, when the no-send "
-                                      "window opens" if done else f"not sent before the run ({text}): left to the runner"))
+        log(f"{copy_name(copy)}: " + (f"sent before the run{why}" if done else f"not sent before the run ({text}){left}"))
+    return bool(lacks)
 
 
 def send_one(hold, dev, send, end, env=None):
@@ -11592,6 +11618,8 @@ def main():
             code, reason = ((EXIT_ABORTED, f"{reason}; the retry not started: {late}") if pinned else
                             (EXIT_DEVICE if short else EXIT_BUSY, str(late)))
             break
+        if code == EXIT_BUSY and sitting and reason.startswith("release_by "):
+            break       # the anchor phase ran; the payload stays for a later firing and this sitting gets its ledger line
         if auto and not pinned and code in (EXIT_BUSY, EXIT_DEVICE):
             # pass over this device now; a busy one is reconsidered after the poll
             tried[key] = ("busy" if code == EXIT_BUSY else "not-ready", reason)
