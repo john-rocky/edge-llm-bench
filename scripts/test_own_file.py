@@ -103,7 +103,7 @@ class OwnFile(unittest.TestCase):
 
         for runtime, file in (("llama.cpp", LIGHT), ("litert-lm", OURS)):
             with self.subTest(runtime=runtime), patch.object(board, "_first_runs", return_value={}), \
-                    patch.object(board.answer_counts, "counted", return_value={}) as stored:
+                    patch.object(board.right_answers, "counted", return_value={}) as stored:
                 fast = number(runtime, 250, file, day="2026-12-25", model_sha256=sha(file))
                 rival = number("mlx-swift", 150, PLAIN, day="2026-12-25")
                 words, out = read({"fast": fast, "mlx": rival})

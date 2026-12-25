@@ -63,7 +63,7 @@ import cpu_weights  # noqa: E402
 import fastest_forms  # noqa: E402
 import widths  # noqa: E402
 import form_answers  # noqa: E402
-import answer_counts  # noqa: E402
+import right_answers  # noqa: E402
 from fastest_forms import one_model as _one_model  # noqa: E402
 import changed  # noqa: E402
 import measured_files  # noqa: E402
@@ -772,12 +772,12 @@ def _lighter_file(arm, a, size):
         return ""
     runtime = engine_of(arm)
     ran = _answer_contents(a)
-    mine = answer_counts.newest(c for c in answer_counts.counted(ROOT).get(SECOND_FORMS.get(runtime, runtime), ()) if c["sha256"] in ran)
-    theirs = answer_counts.newest(answer_counts.of_folder(ROOT, mlx[2], mlx[1], mlx[3]))
-    if not mine or not theirs or mine["path"] == theirs["path"] or not answer_counts.comparable(mine, theirs):
+    mine = right_answers.newest(c for c in right_answers.counted(ROOT).get(SECOND_FORMS.get(runtime, runtime), ()) if c["sha256"] in ran)
+    theirs = right_answers.newest(right_answers.of_folder(ROOT, mlx[2], mlx[1], mlx[3]))
+    if not mine or not theirs or mine["path"] == theirs["path"] or not right_answers.comparable(mine, theirs):
         return "a lighter file of this model than MLX's, whose right answers are not counted yet"
-    one, two, p, _ = answer_counts.gap(mine["right"], theirs["right"])
-    return "a lighter file of this model with fewer right answers than MLX's" if one < two and p < answer_counts.RARE else ""
+    one, two, p, _ = right_answers.gap(mine["right"], theirs["right"])
+    return "a lighter file of this model with fewer right answers than MLX's" if one < two and p < right_answers.RARE else ""
 
 
 def _task_seconds(plat, task, rows):

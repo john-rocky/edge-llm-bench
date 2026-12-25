@@ -18,14 +18,14 @@ import os
 import re
 
 import answer_check
-import answer_counts
-from answer_counts import GAP_WORDS, RARE, comparable, comparison_count, gap, is_full  # noqa: F401  (also for the page and ./bench answers)
+import right_answers
+from right_answers import GAP_WORDS, RARE, comparable, comparison_count, gap, is_full  # noqa: F401  (also for the page and ./bench answers)
 import model_list
 import school_maths as maths
 from names import model_name, own_build, repo_of, same_version
 from records import ROOT
 
-STORED = ("results/answer-check", answer_counts.FOLDER)     # what this module reads; cloud-week.yml checks both out
+STORED = ("results/answer-check", right_answers.FOLDER)     # what this module reads; cloud-week.yml checks both out
 RUNTIMES = {"mlx-lm": "mlx-swift"}     # an arm of the page -> the runtime its files are checked for, where the two names differ
 FOLDERS = ("mlx-swift", "core-ai")     # their files are folders: a run names no content for them that a check could be held against
 PROGRAMS = {"litert-lm": "LiteRT-LM", "mlx-lm": "MLX's Python package", "mlx-vlm": "the Python package mlx-vlm"}
@@ -111,10 +111,10 @@ def of(line):
 
 def counted():
     """{runtime: [a counted content]} from results/school-maths, in the form of checked()."""
-    return answer_counts.counted(ROOT)
+    return right_answers.counted(ROOT)
 
 
-counted.cache_clear = answer_counts.counted.cache_clear
+counted.cache_clear = right_answers.counted.cache_clear
 
 
 def contents_of(line):
@@ -150,7 +150,7 @@ def count(line):
         mine = [c for c in counted().get(runtime, []) if model_list.mlx_content(repo_of(c["refs"][0]), c["sha256"]) in keys]
     else:
         mine = [c for c in counted().get(runtime, []) if c["sha256"] in ran]
-    if not (record := answer_counts.newest(mine)):
+    if not (record := right_answers.newest(mine)):
         return None
     right = record["right"][:maths.COUNT]
     cut = sum(i < maths.COUNT for i in record["cut_replies"]) if is_full(record) else record.get("cut", 0)
@@ -221,7 +221,7 @@ def words(record):
 def version(record):
     """The program that asked, as the record names it -> (its name, its version)."""
     program = (record.get("engine") or "").split(" ")[0]
-    return PROGRAMS.get(program, program), answer_counts.version(record)
+    return PROGRAMS.get(program, program), right_answers.version(record)
 
 
 def _notes(record, line, sure):
