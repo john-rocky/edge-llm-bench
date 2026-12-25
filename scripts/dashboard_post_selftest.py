@@ -906,6 +906,37 @@ def ff_cases(tmp, tools):
         else:
             ok(rc1 == 0 and after1 != base, f"asked: not where nothing is pushed ({rc1}, {row1['push_bench'][:60]})")
 
+    print("--- main moves on while a sitting runs from the checkout: what it dropped since is no new line of the results")
+    b, r, w, raw = repo("asked-moved")
+    write(os.path.join(b, "scripts", "old.py"), "# a stopped line\n")        # on main already
+    commit_paths(b, "add a script", "scripts/old.py")
+    sh(b, "git", "push", "-q", "origin", "main")
+    sh(w, "git", "pull", "-q")
+    h0, moved = at(b), win_commit(w, "change the script", {"scripts/old.py": "# another line\n"})
+    hook = os.path.join(b, ".git", "hooks", "pre-push")
+    write(hook, asks.replace(" -- results/raw", ""))
+    os.chmod(hook, 0o755)
+    first, second, third = (sitting(raw, day) for day in (20, 21, 22))
+    write(os.path.join(b, third[0], "notes.txt"), "a stopped line\n")
+    write(os.path.join(b, "scripts", "dashboard_job.py"), STUB_DRIVER)
+    drv = subprocess.Popen([sys.executable, "scripts/dashboard_job.py"], cwd=b)
+    try:
+        rc1, _ = post_in(b, first, sw_on)
+        mine = at(b)
+        rc2, _ = post_in(b, second, sw_on)
+        there, both = sh(b, "git", "ls-tree", "-r", "--name-only", remote_main(r), "results/raw"), at(b)
+        rc3, _ = post_in(b, third, sw_on)
+    finally:
+        drv.kill()
+        drv.wait()
+    notes = [row["note"] for row in rows_of(b)]
+    ok(rc1 == rc2 == 0 and at(b, f"{mine}^") == h0 and at(b, f"{both}^") == mine and all(d + "/" in there for d in first + second)
+       and sh(b, "git", "merge-base", moved, remote_main(r)) == moved and not any("off main again" in note for note in notes)
+       and not any(os.path.exists(os.path.join(b, d, "REVIEW.md")) for d in first + second),
+       f"moved: a commit that went out replayed stays on the branch, and nobody is asked about it ({rc1}, {rc2}, {[note[-90:] for note in notes[:2]]})")
+    ok(rc3 == 1 and "stopped: one line" in notes[-1] and third[0] + "/" not in sh(b, "git", "ls-tree", "-r", "--name-only", remote_main(r), "results/raw"),
+       f"moved: a line of its own is stopped as before ({rc3}, {notes[-1][:80]})")
+
     print("--- a commit the hook stops after all, and the held sitting tried again")
     b, r, w, raw = repo("again")
     ruled = os.path.join(tmp, "again.words")      # the lines the hook stops: they can change between two posts, and between the question and the push

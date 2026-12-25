@@ -479,6 +479,9 @@ def hook_says(top, sha):
     the line git gives it at the push, else None. None as well when the hook gives no answer in time, and with a git that runs no
     hook by itself (exit 129): the push decides then."""
     base = rev(top, f"refs/remotes/origin/{PUSH_BRANCH}")
+    if base:    # from where these commits left main: they are replayed onto its tip before they go out, and a line that main has dropped since is not theirs
+        rc, left = git(top, "merge-base", base, sha)
+        base = left.strip() if rc == 0 and left.strip() else base
     rc, new = git(top, "rev-list", f"{base}..{sha}") if base else (0, sha)
     why = ranks_runtimes(top, new.split()) if rc == 0 else None
     if why:
