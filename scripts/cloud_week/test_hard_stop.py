@@ -542,6 +542,8 @@ def wait_for(path):
 
 
 class Finished:
+    stdin = None
+
     def __enter__(self):
         return self
 

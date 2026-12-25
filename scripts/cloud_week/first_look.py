@@ -126,7 +126,6 @@ def listed(s, phone, runtime):
 def moved(records, old, new):
     """What a second night can turn into an answer: the keys with a speed whose runs of the two builds lie apart, by more
     than the rule asks of each of two nights. old / new = {runtime: version}."""
-    import changed
     sides = {}
     for r in records:
         flags = [f for f in r["conditions"].get("protocolFlags") or [] if not f.startswith("cpu-capped")]
@@ -136,10 +135,16 @@ def moved(records, old, new):
             if versions and not flags and r["conditions"].get("exitCode") == 0 and r["metrics"].get(speed):
                 name = key(r["runtime"], r["model"]["file"], r["task"])
                 sides.setdefault((name, speed), {}).setdefault(versions[0], []).append(r["metrics"][speed])
-    out = set()
-    for (name, _), runs in sides.items():
-        one, two = ({"median": statistics.median(v), "low": min(v), "high": max(v), "n": len(v)} if v else None
-                    for v in (runs.get("old"), runs.get("new")))
-        if changed.apart(one, two) and abs(changed.percent(one, two)) > changed.MORE_NIGHTS:
-            out.add(name)
-    return sorted(out)
+    return sorted({name for (name, _), runs in sides.items() if moved_apart(*both(runs))})
+
+
+def both(runs):
+    """The range and median of each version's counted runs, as changed.py reads them."""
+    return tuple({"median": statistics.median(v), "low": min(v), "high": max(v), "n": len(v)} if v else None
+                 for v in (runs.get("old"), runs.get("new")))
+
+
+def moved_apart(one, two):
+    """Did the runs separate far enough for a second night to decide?"""
+    import changed
+    return changed.apart(one, two) and abs(changed.percent(one, two)) > changed.MORE_NIGHTS

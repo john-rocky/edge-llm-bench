@@ -522,7 +522,8 @@ class WeekTest(unittest.TestCase):
 
     def test_on_its_battery_the_night_ends(self):
         self.mac.state = {"mains": False}
-        with patch.object(this_mac.subprocess, "Popen", side_effect=AssertionError("nothing may start")):
+        with patch.object(this_mac, "awake", contextlib.nullcontext), \
+                patch.object(this_mac.subprocess, "Popen", side_effect=AssertionError("nothing may start")):
             result, folder = self.go()
         self.assertEqual((result["state"], result["open"], result["line"], folder),
                          ("partial", True, "this Mac runs on its battery", None))
@@ -971,6 +972,323 @@ class CommandTest(WeekTest):
     def told(self):
         path = self.top / "told"
         return path.read_text().splitlines() if path.exists() else []
+
+    def second_program(self, tag="v0.22.0", program=PROGRAM):
+        folder = self.top / "second"
+        folder.mkdir(exist_ok=True)
+        (folder / "yardstick").write_text(program)
+        (folder / "yardstick").chmod(0o755)
+        (folder / "engine-pins.json").write_text(json.dumps({"litert-lm": {"version": tag}}))
+        (folder / "BUNDLE.sha256").write_text("".join(
+            f"{compare.answer_check.sha256(folder / name)}  {name}\n" for name in ("yardstick", "engine-pins.json")))
+        return [str(folder), "second"]
+
+    def one_pair(self, seconds=3600):
+        import mac_look
+        _, items, catalog = this_mac.read_list(self.cells)
+        ctx = SimpleNamespace(older={}, less=[], run="look", settings={"name": "week", "this-mac": {}},
+                              results=self.top / "results", log=self.log.append)
+        return mac_look.sit(ctx, self.mac, self.mac.clock() + seconds, mac_look.pairs(items, "litert-lm", 1, 1, "v0.22.0")[-1:],
+                            catalog, self.cells, {"runtime": "litert-lm", "tag": "v0.22.0"}, self.second_program())
+
+    def test_a_disturbance_in_the_third_launch_repeats_the_whole_pair(self):
+        import mac_look
+        original = mac_look.PairSession.reading
+
+        def reading(session, event, gpu):
+            if event == b"E":
+                self.mac.pass_time(10, cpu=3 if len(session.log) == 2 else 0)
+            original(session, event, gpu)
+
+        with patch.object(mac_look.PairSession, "reading", reading):
+            folder = self.one_pair()
+        self.assertEqual(len(self.calls()), 8, (folder / "runner.log").read_text())
+        self.assertEqual(len(self.mac.waits), 8)
+        self.assertTrue(json.loads((folder / "quiet_log.json").read_text())[2]["disturbed"])
+        pair, = json.loads((folder / "beside_pairs.json").read_text())["pairs"]
+        self.assertTrue(pair["counts"])
+        self.assertEqual(len(list(folder.glob("*.jsonl.disturbed"))), 2)
+        self.assertIn("beside=v0.22.0", (folder / "list.cells").read_text())
+        self.assertTrue(self.session(folder)["admitted"])
+        self.assertEqual(self.session(folder)["look"]["tag"], "v0.22.0")
+        for path in folder.rglob("*.jsonl"):
+            self.assertEqual(json.loads(path.read_text().splitlines()[0])["conditions"]["macLook"], "v0.22.0")
+
+    def test_the_hours_end_in_the_middle_of_a_pair(self):
+        folder = self.one_pair(seconds=70)
+        self.assertEqual(len(self.calls()), 2)
+        self.assertFalse(json.loads((folder / "beside_pairs.json").read_text())["pairs"])
+        self.assertFalse(list(folder.rglob("*.jsonl")))
+        self.assertIn("hours", self.session(folder)["jobs"][0]["reason"])
+
+    def test_only_moves_and_gaps_need_a_second_night(self):
+        import first_look
+        import mac_changes
+        row = CELLS.splitlines()[1]
+
+        def example(n, speed):
+            key = row.replace("Qwen3.5", f"example{n}")
+            both = first_look.both({"old": [100] * 4, "new": [speed] * 4 if speed else []})
+            return key, {"name": f"example{n}", "device": "Mac", "start": "2026-01-01T01:00:00Z",
+                         "speeds": {"decode": both} if speed else {}, "reason": "" if speed else "cut"}
+
+        now = dict(example(n, speed) for n, speed in enumerate([200, 50, 103, None, 104]))
+        text, again = mac_changes.report("litert-lm", "v0.22.0", 1, now, {}, self.top)
+        self.assertIn("1 faster, 1 slower, 1 unchanged, 2 no answer", text)
+        self.assertIn("100 to 200 tok/s (+100.0 %)", text)
+        self.assertIn("100 to 50 tok/s (-50.0 %)", text)
+        self.assertIn("second night", text)
+        self.assertEqual(again, [key for key in now if "example2" not in key])
+        self.assertIn("cut", (self.top / "look.tsv").read_text())
+        later = {k: dict(now[k], start="2026-01-02T01:00:00Z") for k in again}
+        text, last = mac_changes.report("litert-lm", "v0.22.0", 2, later, now, self.top)
+        self.assertIn("2 faster, 1 slower, 0 unchanged, 1 no answer", text)
+        self.assertFalse(last)
+        self.assertEqual(mac_changes.report("litert-lm", "v0.22.0", 1, dict([example(0, 100)]), {}, self.top)[1], [])
+
+    def publish(self, tag="v0.22.0", program=PROGRAM):
+        """A new archive only the public index knows, after a week with numbers."""
+        import mac_look
+        import test_mac_beside
+        old = mac_look.mac_program.checkout_versions()
+        (self.top / "engine-pins.json").write_text(json.dumps({k: {"version": v} for k, v in old.items()}))
+        self.write(tell=self.tell, dollars_per_release=0)
+        self.index = test_mac_beside.published(("second", ["second"], tag, old["llama.cpp"], tag))
+        self.results = self.top / "results"
+        week = self.results / "state/0001"
+        week.mkdir(parents=True, exist_ok=True)
+        this_mac.write_json(week / "claim.json", {"kind": "week", "epoch": self.mac.now - 86400, "devices": ["this-mac"],
+                                                 "started": self.week.session.iso(self.mac.now - 86400), "releases": {}})
+        this_mac.write_json(week / "end.json", {"numbers": True})
+        for change in (patch.object(self.week.release, "read_index", lambda: self.index),
+                       patch.object(self.week.Folder, "now", lambda store: self.mac.now),
+                       patch.object(mac_look.mac_program, "beside_root", return_value=self.top)):
+            change.start()
+            self.addCleanup(change.stop)
+        self.second_program(tag, program)
+
+    def test_a_look_by_day_and_by_night(self):
+        self.mac.now = datetime.datetime(2026, 12, 23, 1, 0, 10, tzinfo=datetime.timezone.utc).timestamp()     # the second night: another UTC day
+        self.publish(program=PROGRAM.replace("speeds[i]", "speeds[i] + (4 if 'LFM3' in model else 0)"))
+        self.assertEqual(self.command("--dry-run")[0], 0, self.printed)
+        for word in ("v0.22.0", "6 launches", "minutes", "to download", "short-chat"):
+            self.assertIn(word, self.printed)
+        self.assertNotIn("llama.cpp", self.printed)
+        self.assertFalse((self.results / "state/mac-week").exists())
+        source = self.top / "second"
+        source.rename(self.top / "program")
+        packed = shutil.make_archive(str(self.top / "archive"), "gztar", self.top, "program")
+        with patch.object(compare, "missing_models", wraps=compare.missing_models) as checked, \
+                patch.object(this_mac.bench_setup, "fetch", return_value=Path(packed)) as fetched:
+            self.assertEqual(self.command("--fetch")[0], 0, self.printed)
+            self.assertEqual(fetched.call_args.args[1], "second.tar.gz")
+            self.assertTrue((source / ".cloud-look").is_file())
+            self.assertEqual([f["runtime"] for call in checked.call_args_list for f in call.args[0]], ["litert-lm"] * 2)
+        self.assertFalse(self.calls())
+        self.assertEqual(self.command()[0], 0, self.printed)
+        folder, = (self.results / "raw").iterdir()
+        self.assertTrue(folder.name.endswith("-this-mac-mac-look"))
+        self.assertIn("1 unchanged, 1 no answer", self.told()[0])
+        self.assertIn("104", self.told()[1])
+        self.assertIn("check 1 configuration at", self.told()[2])
+        self.assertEqual(len(self.calls()), 10)
+        self.assertIn("v0.22.0", (self.results / "page/index.html").read_text())
+        self.assertTrue((folder / "changes.json").exists())
+        self.mac.pass_time(13 * 3600)
+        self.assertIn("nothing due", self.command()[1])
+        self.mac.pass_time(11 * 3600)
+        self.assertEqual(self.command()[0], 0, self.printed)
+        self.assertEqual(len(self.calls()), 16)
+        self.assertIn("night 2: 1 faster", self.told()[-2])
+        self.assertIn("nothing due", self.command()[1])
+        self.assertEqual(self.command("--release", "litert-lm=v0.22.0", "--dry-run")[0], 0)
+        self.assertIn("short-chat", self.printed)
+
+    def test_no_look_during_a_week_or_in_its_last_day_and_a_half(self):
+        self.publish()
+        self.mac.pass_time(96 * 3600)
+        self.assertIn("nothing due", self.command()[1])
+        self.assertNotIn("v0.22.0", self.printed)
+        self.mac.pass_time(36 * 3600)
+        self.mac.state = {"mains": False}
+        self.assertIn("run 0002 goes on", self.command()[1])
+        self.assertEqual(json.loads((self.results / "state/0002/claim.json").read_text())["releases"], {})
+        self.assertIn("run 0002 goes on", self.command()[1])
+        self.assertFalse(self.calls())
+
+    def test_another_measurement_leaves_the_look_for_later(self):
+        self.publish()
+        with patch.object(compare, "timing_window", side_effect=ValueError("another measurement")):
+            for _ in range(3):
+                code, line = self.command()
+                self.assertEqual(code, 0)
+                self.assertIn("another measurement", line)
+        self.assertFalse(self.told() or self.calls())
+        self.assertEqual(self.command("--dry-run")[0], 0)
+        self.assertIn("v0.22.0", self.printed)
+
+    def test_the_week_in_a_bucket_leaves_its_date_for_the_mac(self):
+        import settings
+        self.publish()
+        self.write(devices=["m1q-36", "this-mac"])
+        s = settings.load(self.file, dry_run=True)
+        runs = self.week.known_runs(self.week.Folder(s["results"]), s)
+        self.week.remember_week(s, runs)
+        log = self.week.Log(s)
+        with patch.object(self.week, "known_runs", side_effect=AssertionError("asked about the phones")):
+            with contextlib.redirect_stdout(self.said):
+                self.assertEqual(self.week.mac_look(s, log, self.index, dry_run=True), (0, "dry run"))
+            self.assertIn("v0.22.0", self.said.getvalue())
+            self.assertEqual(self.week.mac_look(s, log, self.index, fetch=True), (0, "everything is here"))
+            runs["0001"]["end"] = None
+            self.week.remember_week(s, runs)
+            self.assertIsNone(self.week.mac_look(s, log, self.index, dry_run=True))
+        self.assertFalse(self.calls())
+
+    def test_the_same_download_failure_twice_waits_for_a_person(self):
+        for cause in ("archive cannot be fetched", "wrong checksum", "disk full"):
+            with self.subTest(cause):
+                self.publish()
+                with patch.object(this_mac.bench_setup, "place_program", side_effect=this_mac.bench_setup.Stop(cause)) as got:
+                    for command in (["--release", "litert-lm=v0.22.0"], []):
+                        self.assertEqual(self.command(*command)[0], 4)
+                        self.assertIn(cause, self.told()[-1])
+                    self.assertIn("nothing due", self.command()[1])
+                    self.assertEqual(got.call_count, 2)
+        self.assertFalse(self.calls())
+
+    def test_no_pair_fits_either_night(self):
+        self.publish()
+        self.write(tell=self.tell, **{"this-mac": {"hours": 0.001}})
+        for words in ("a second night will try again", "the look ends here"):
+            self.assertEqual(self.command()[0], 4)
+            self.assertIn(words, self.told()[-1])
+            self.mac.pass_time(86400)
+        self.assertIn("nothing due", self.command()[1])
+        self.assertFalse(self.calls())
+
+    def test_an_incompatible_program_gets_only_two_nights(self):
+        for change, why in ((PROGRAM.replace("harness=r4", "harness=other"), "measurement code"),
+                            (PROGRAM.replace('if sys.argv[1] == "list":', 'if sys.argv[1] == "list": sys.exit()\nif False:'),
+                             "does not list")):
+            with self.subTest(why):
+                self.publish(program=change)
+                self.cells.write_text(CELLS.splitlines()[1] + "\n")
+                for command in (["--release", "litert-lm=v0.22.0"], []):
+                    self.assertEqual(self.command(*command)[0], 4, self.printed)
+                    self.assertIn(why, self.told()[-1])
+                    self.mac.pass_time(86400)
+                self.assertIn("ends here", self.told()[-1])
+                self.assertIn("nothing due", self.command()[1])
+
+    def test_a_newer_release_ends_an_older_look_and_removes_only_its_download(self):
+        import mac_look
+        self.publish()
+        folder = self.top / "second"
+        (folder / ".cloud-look").touch()
+        past = {"v0.22.0": {"folder": "second", "night": 2}}
+        said, = mac_look.retire(past, {}, {"litert-lm": "v9.1.0"})
+        self.assertIn("v9.1.0", said)
+        self.assertFalse(folder.exists())
+        self.assertTrue(past["v0.22.0"]["finished"])
+        self.second_program()
+        mac_look.retire(past, {"litert-lm": "v0.22.0"}, {})
+        self.assertTrue(folder.exists())
+        (folder / ".cloud-look").touch()
+        mac_look.retire(past, {"litert-lm": "v0.22.0"}, {})
+        self.assertFalse(folder.exists())
+
+    def test_a_cut_look_keeps_only_the_finished_pair(self):
+        import mac_look
+        self.publish()
+        original = mac_look.PairSession.reading
+
+        def stop(session, event, gpu):
+            original(session, event, gpu)
+            if event == b"E" and len(session.log) == 7:
+                raise self.week.Cut()
+
+        with patch.object(mac_look.PairSession, "reading", stop):
+            self.assertEqual(self.command()[0], 1)
+        folder, = (self.results / "raw").iterdir()
+        self.assertEqual([job["state"] for job in self.session(folder)["jobs"]], ["complete", "left"])
+        self.assertEqual(len(list(folder.glob("*.jsonl.cut"))), 1)
+        self.assertEqual(self.command()[0], 0, self.printed)
+        self.assertEqual(len(self.calls()), 11)
+        self.assertIn("2 unchanged", self.told()[0])
+        self.assertIn("nothing due", self.command()[1])
+        self.assertEqual(self.command("--release", "litert-lm=v0.22.0")[0], 0)
+        self.assertEqual(len(self.calls()), 21)
+
+    def test_a_week_without_a_release_has_the_same_plan_and_list(self):
+        self.assertEqual(self.command("--dry-run")[0], 0)
+        before = self.printed
+        self.write(first_look=False)
+        self.assertEqual(self.command("--dry-run")[0], 0)
+        self.assertEqual(self.printed.encode(), before.encode())
+        self.write(new_releases=False)
+        with patch.object(self.week.release, "read_index", side_effect=AssertionError("asked about releases")):
+            self.assertEqual(self.command()[0], 0)
+        folder, = (self.top / "results/raw").iterdir()
+        self.assertNotIn("look", self.session(folder))
+        self.assertEqual((folder / "list.cells").read_bytes(), CELLS.partition("\n")[2].encode())
+
+    def test_the_mac_does_not_change_the_phone_plans_or_requests(self):
+        import test_week
+        test_week.DryPlans.setUp(self)
+
+        def plan(devices):
+            _, _, jobs = test_week.DryPlans.plan(self, "litert-lm", devices=devices, lists={"this-mac": str(self.cells)})
+            self.assertTrue(jobs and all(job["request"] for job in jobs))
+            return json.dumps(jobs).encode()
+
+        with patch.object(self.week.release, "read_index", self.week.release.own_index):
+            self.assertEqual(plan(["m1q-36"]), plan(["m1q-36", "this-mac"]))
+
+    def test_only_the_mac_looks_by_default(self):
+        import settings
+        for devices in (["this-mac"], ["m1q-36", "this-mac"]):
+            for given, phone, mac in (({}, False, True), ({"first_look": False}, False, False),
+                                      ({"first_look": True}, True, True), ({"new_releases": False}, False, False)):
+                self.write(devices=devices, dollars_per_release=0, **given)
+                s = settings.load(self.file, dry_run=True)
+                self.assertEqual((s["first_look"], s["mac_first_look"]), (phone, mac))
+
+    def test_only_the_latest_published_mac_programs(self):
+        import mac_look
+        import test_mac_beside
+        old = mac_look.mac_program.checkout_versions()
+        new, later = "v0.22.0", "v9.1.0"
+        index = test_mac_beside.published(("one", ["one"], new, "b99999", later),
+                                          ("two", ["two"], later, old["llama.cpp"], later))
+        latest = mac_look.newest(index, old)
+        self.assertEqual(latest, {"litert-lm": later, "llama.cpp": "b99999"})
+        self.assertEqual(mac_look.due(latest, {}, 0), ("litert-lm", later))
+        self.assertIsNone(mac_look.due(latest, {later: {"after": 1}}, 0))
+        self.assertEqual(mac_look.due(latest, {later: {"finished": True}}, 0), ("llama.cpp", "b99999"))
+        self.assertEqual(mac_look.newest(index, latest), {})
+        index["latest"]["macos-arm64"][later] = {"other": True}
+        index["releases"][0]["platform"] = "android-arm64"
+        self.assertEqual(mac_look.newest(index, old), {"litert-lm": new})
+        index["latest"].clear()
+        self.assertEqual(mac_look.newest(index, old), {})
+
+    def test_a_look_counts_all_the_launches_in_list_order(self):
+        import mac_look
+        self.cells.write_text(CELLS + CELLS.splitlines()[1].replace("short-chat", "long-context-1024-gen256") + "\n")
+        _, items, _ = this_mac.read_list(self.cells)
+        first, long, short = mac_look.pairs(items, "litert-lm", 1, 1, "v0.22.0")
+        self.assertEqual([i.rows[0].split()[3] for i in (first, long, short)], list(mac_look.TASKS))
+        self.assertEqual([mac_look.launches(i.rows[0]) for i in (first, long, short)], [6, 6, 4])
+        self.assertEqual([f["runtime"] for f in first.files], ["litert-lm"])
+        self.assertEqual(mac_look.launches(first.rows[0] + " backend=cpu"), 4)
+        one, two, three = mac_look.pairs(items, "litert-lm", 0.1, 1, "v0.22.0")
+        self.assertTrue(one.files)
+        self.assertFalse(two.files or three.files)
+        self.assertIn("whole pair", three.why_not(three.rows[0]))
+        this_mac.cut(items, {"disk_gb": 4, "hours": 1}, 1)
+        left = mac_look.pairs(items, "litert-lm", 1, 1, "v0.22.0")[0]
+        self.assertEqual(left.why_not(left.rows[0]), items[1].out["litert-lm"])
 
     def test_this_mac_by_itself(self):
         """this_mac.py is a command of its own too, without week.py."""

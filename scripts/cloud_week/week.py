@@ -401,7 +401,8 @@ class Week:
     def leave(self, device):
         """The answer for a device of a run that is only closed. What a computer of your own measured in time counts."""
         why = cloud.STOPPED if self.stopped() else cloud.LEFT
-        folders = [os.path.dirname(p) for p in glob.glob(os.path.join(Context(self, device).folder("*"), "SESSION.json"))]
+        folders = [os.path.dirname(p) for p in glob.glob(os.path.join(Context(self, device).folder("*"), "SESSION.json"))
+                   if not os.path.dirname(p).endswith("-mac-look")]
         return {"state": "partial" if folders else "failed", "folders": folders, "line": f"{device}: {why}", "why": why, "open": False}
 
     def news(self, closed, answers, changed):
@@ -474,7 +475,9 @@ class Week:
         docs = {}
         for path in glob.glob(os.path.join(self.s["results"], "raw", f"*-{campaign(self.series, device)}-*", "SESSION.json")):
             with open(path) as fh:
-                docs[os.path.dirname(path)] = json.load(fh)
+                doc = json.load(fh)
+                if "look" not in doc:
+                    docs[os.path.dirname(path)] = doc
         now = {folder: docs[folder] for folder in answer["folders"] if folder in docs}
         if not now:
             return [], [], [], [], []
@@ -853,6 +856,8 @@ def measured_beside(results, device):
     for path in glob.glob(os.path.join(results, "raw", f"*-{campaign('*', device)}-*", "SESSION.json")):
         with open(path) as fh:
             doc = json.load(fh)
+        if device == settings.THIS_MAC and "look" in doc:
+            continue
         has = with_number({os.path.dirname(path): doc}) if doc["device"] == device else {}
         if device == settings.THIS_MAC:
             for job in doc.get("jobs", ()):
@@ -964,10 +969,20 @@ def new_releases(s, index):
     return found
 
 
+def next_week(s, runs):
+    """The last week, whether to try it again, and the wait from its start. Both kinds of look give way to it."""
+    # a run without a number does not use up the week, but it is tried again twice only; one a person stopped uses it up
+    weeks = [c for c in runs.values() if c["kind"] == "week"]
+    empty = list(itertools.takewhile(lambda c: c["end"] and not c["end"]["numbers"] and not c["end"].get("stopped"), reversed(weeks)))
+    done, again = weeks[-1] if weeks else None, 0 < len(empty) <= MORE_TRIES
+    wait = AGAIN_S if again else s["days_between_runs"] * DAY - SLACK
+    return done, again, wait
+
+
 def choose(store, s, runs, index, first=None):
     """The run to work on: (run, claim), or (None, why there is nothing to do). A run that may still have jobs in the
     cloud comes first, so only one run at a time spends money. first = the phone of --first."""
-    now, after, at_night = store.now(), s["days_between_runs"] * DAY - SLACK, None
+    now, at_night = store.now(), None
     for run, claim in runs.items():
         if claim["end"]:
             continue
@@ -1007,11 +1022,7 @@ def choose(store, s, runs, index, first=None):
         if done and now - done["epoch"] < FIRST_S and (done["end"] or {}).get("numbers"):
             return None, f"nothing to do: {first} has its first result, begun {done['started']}"
         return begin("first", {**s, "devices": [first]})
-    # a run without a number does not use up the week, but it is tried again twice only; one a person stopped uses it up
-    weeks = [c for c in runs.values() if c["kind"] == "week"]
-    empty = list(itertools.takewhile(lambda c: c["end"] and not c["end"]["numbers"] and not c["end"].get("stopped"), reversed(weeks)))
-    done, again = weeks[-1] if weeks else None, 0 < len(empty) <= MORE_TRIES
-    wait = AGAIN_S if again else after
+    done, again, wait = next_week(s, runs)
     if done is None or now - done["epoch"] >= wait:
         return begin("week", s, due=None if again or not done else done["epoch"] + s["days_between_runs"] * DAY)
     # not in the last 36 hours before the week, which carries the release itself: a look that is still open when the week is due
@@ -1022,6 +1033,49 @@ def choose(store, s, runs, index, first=None):
     if at_night:
         return at_night, runs[at_night]
     return None, f"nothing due: the next run may begin {session.iso(done['epoch'] + wait)}"
+
+
+def week_due(s, runs):
+    """The first start that belongs to the week. Zero leaves no time for a look."""
+    done, _, wait = next_week(s, runs)
+    return done["epoch"] + wait if done and done["end"] else 0
+
+
+def remember_week(s, runs):
+    """The week of a phone lives in a bucket. Keep its next start here for --dry-run and --fetch without sign-in."""
+    if s["cloud"] and s.get("mac_first_look"):
+        import mac_look
+        path = mac_look.state(s) / "week.json"
+        with contextlib.suppress(OSError):    # a preview must not hold up the week
+            path.parent.mkdir(parents=True, exist_ok=True)
+            mac_look.this_mac.write_json(path, {"due": week_due(s, runs)})
+
+
+def mac_look(s, log, index, runs=None, manual=None, dry_run=False, fetch=False):
+    """No cloud claim, lease or purse for this Mac. The week and the paid jobs have first call on a start."""
+    if not s.get("mac_first_look"):
+        if manual:
+            raise ValueError("--release needs first_look and new_releases on this Mac")
+        return None
+    if settings.THIS_MAC not in s["devices"]:
+        raise ValueError("--release needs this-mac in devices")
+    import mac_look as driver
+    store = Folder(s["results"])
+    if runs is None and s["cloud"]:
+        runs = {}
+        due = driver.mac_beside.read_json(driver.state(s) / "week.json", {}).get("due", 0)
+    else:
+        runs = known_runs(store, s) if runs is None else runs
+        due = week_due(s, runs)
+    now = store.now()
+    room = due - now > LOOK_S
+    claim = {"kind": "mac-look", "epoch": now, "started": session.iso(now), "devices": [settings.THIS_MAC],
+             "lists": s["lists"], "limit": 0, "releases": {}}
+    local = Week({**s, "cloud": False}, log, store, "mac-look", claim, None, runs, index, dry_run)
+    try:
+        return driver.run(local, Context, room, manual, fetch)
+    except driver.this_mac.NotNow as exc:
+        return 0, str(exc)
 
 
 # ---------------------------------------------------------------- --dry-run and --fetch
@@ -1139,6 +1193,8 @@ def show(s, log, first):
                 driver = week.driver(device)
             except ImportError:
                 continue
+            if device == settings.THIS_MAC and mac_look(s, log, week.index, dry_run=True):
+                continue
             ctx = Context(week, device)
             planned = plans[device] = driver.plan(ctx)
             lists[ctx.settings["lists"][device]] = settings.kind_of(device)
@@ -1152,6 +1208,8 @@ def show(s, log, first):
         form_of = {job["name"]: form for job, form in zip(jobs, forms)}
         for device in week.claim["devices"]:
             if device not in plans:
+                if device == settings.THIS_MAC:
+                    continue
                 print(f"\n{device}: this version has no driver for it")
                 continue
             planned, free = plans[device], not settings.in_cloud(device)
@@ -1235,10 +1293,18 @@ def fetch(s, log, last):
     if not devices:
         return last(2, "--fetch is for this-mac or this-phone, and the settings name neither")
     week = outside_a_run(s, log, Folder(s["results"]), devices)
-    missing = [line for d in devices for line in week.driver(d).fetch_all(Context(week, d))]
+    look = mac_look(s, log, week.index, fetch=True) if settings.THIS_MAC in devices else None
+    if look and devices == [settings.THIS_MAC]:
+        return last(*look)
+    missing = [line for d in devices if not (look and d == settings.THIS_MAC)
+               for line in week.driver(d).fetch_all(Context(week, d))]
     for line in missing:
         log(line)
-    return last(1 if missing else 0, f"{len(missing)} things are still missing" if missing else "everything is here")
+    summary = f"{len(missing)} things are still missing" if missing else "everything is here"
+    if look:
+        code, line = look
+        return last(max(code, int(bool(missing))), f"this-mac: {line}. this-phone: {summary}")
+    return last(int(bool(missing)), summary)
 
 
 # ---------------------------------------------------------------- the command
@@ -1251,8 +1317,11 @@ def arguments(argv):
     ap.add_argument("--stand-in", action="store_true", help="with --first: see a whole run without an account; made-up numbers")
     ap.add_argument("--dry-run", action="store_true")
     ap.add_argument("--stop", action="store_true")
+    ap.add_argument("--release", metavar="RUNTIME=TAG", help="this-mac: start or repeat a look at this release")
     ap.add_argument("--fetch", action="store_true", help="this-mac or this-phone: download by day what its night needs")
     args = ap.parse_args(argv)
+    if args.release and (args.stop or args.first):
+        ap.error("--release cannot go with --stop or --first")
     if args.device and not args.first:
         ap.error("--device goes with --first; a weekly run takes the devices of the settings")
     if args.stand_in and sorted(argv) != ["--first", "--stand-in"]:
@@ -1274,7 +1343,7 @@ def main(argv=None):
         print(f"cloud-week: {exc}")
         return 2
     log, untold = Log(s), False
-    if s["cloud"] and "CI" not in os.environ and sys.stdout.isatty() and not (args.stop or args.fetch):
+    if s["cloud"] and "CI" not in os.environ and sys.stdout.isatty() and not (args.stop or args.fetch or args.release):
         print(settings.who_pays(s, args.settings, args.dry_run), flush=True)
     if not os.path.isfile(args.settings):
         log(f"no {args.settings} here: every setting has its default")
@@ -1332,6 +1401,8 @@ def main(argv=None):
             if not (seen or args.dry_run or args.stop and s["cloud"]) and (disk := measured_files.missing_volume(s["results"])):
                 log(f"not connected: the disk {os.path.basename(disk)}")
                 raise OSError("the results folder lies on a disk that is not connected")
+            if args.release:
+                return last(*mac_look(s, log, release.index_for(s), manual=args.release, dry_run=args.dry_run, fetch=args.fetch))
             if args.dry_run:
                 if s["cloud"]:
                     before_paid_job.dry_run()
@@ -1355,6 +1426,10 @@ def main(argv=None):
                     return last(0, "nothing runs")
                 write_doc(store, f"state/{running[0]}/stop.json", {"at": round(store.now())})
             run, claim = (running[0], runs[running[0]]) if args.stop else choose(store, s, runs, index, first)
+            if run is None:
+                remember_week(s, runs)
+            if run is None and not first and not seen and (result := mac_look(s, log, index, runs)):
+                return last(*result)
             if run is None or run in seen:
                 return last(*done or (0, claim))
             lease = cloud.Lease(store, run, uuid.uuid4().hex[:12], go_on)
@@ -1381,6 +1456,8 @@ def main(argv=None):
             code, line = this.go()
             claim["end"] = read_doc(store, f"state/{run}/end.json")
             ended = claim["end"] is not None
+            if claim["kind"] == "week":
+                remember_week(s, runs)
         except cloud.Lost:
             return last(0, f"another start has taken run {run} over")
         except (Cut, KeyboardInterrupt):

@@ -21,6 +21,7 @@ import json
 import os
 from pathlib import Path
 import re
+import select
 import shutil
 import signal
 import subprocess
@@ -76,6 +77,8 @@ HELD_NIGHTS = 2    # sessions of a week in which a model may find too little fre
 NOTES = ["LiteRT-LM's packed weights are deleted after each launch, so its load time and its peak memory are those of a "
          "first start. The speeds do not change by that."]
 GIB = mac_list.GIB
+TAGS = {"litert-lm": r"v[0-9]+\.[0-9]+\.[0-9]+", "llama.cpp": r"b[0-9]+"}
+PROGRAM_ERRORS = (OSError, EOFError, HTTPException, tarfile.TarError, zlib.error, bench_setup.Stop, *release.NO_FORM)
 
 
 class Item:
@@ -113,7 +116,7 @@ class Item:
         opts = options(row)
         seconds = launch + int(opts.get("cooldown", REST)) + OVERHEAD
         if "beside" in opts:
-            seconds *= len(mac_beside.turns(row.split()[1], row.split()[3], opts.get("backend", "")))
+            seconds *= launches(row) - 1
         return seconds
 
     def minutes(self):
@@ -123,6 +126,16 @@ class Item:
 # ---------------------------------------------------------------- the list and the settings
 def options(row):
     return dict(o.split("=", 1) for o in row.split()[4:])
+
+
+def second_suffix(twin):
+    return f"_beside{mac_beside.slug_of(options(twin)['beside'])}"
+
+
+def launches(row):
+    """The first launch and every turn that follows it in a pair."""
+    _, runtime, _, task, *_ = row.split()
+    return 1 + len(mac_beside.turns(runtime, task, options(row).get("backend", "")))
 
 
 def mac_settings(settings):
@@ -304,6 +317,10 @@ def close_ended(raw, *, local=False):
             continue
         kept = {name for job in session["jobs"] if job["state"] != "running" for name in job["captures"]}
         set_aside([f for f in folder.glob("*.jsonl") if f.name not in kept | {session["mac"]["anchor"]}], "cut")
+        if "look" in session:
+            import mac_look
+            set_aside([f for f in (folder / "beside").glob("*.jsonl") if str(f.relative_to(folder)) not in kept], "cut")
+            mac_look.reject_incomplete(folder)
         for job in session["jobs"]:
             if job["state"] in ("running", "waiting"):
                 job.update(state="left", captures=[], launches=[], reason="the session was ended (power, or a kill)")
@@ -389,7 +406,7 @@ def runner_env(folder, models, catalog):
     """The environment of the runner: this program, and only the model files that were checked."""
     home = models / ".home"
     hub = home / ".cache/huggingface/hub"
-    env = {k: v for k, v in os.environ.items() if k not in ("BENCH_RAW_ROOT", "FORCE", "RUNS")}
+    env = {k: v for k, v in os.environ.items() if k not in ("BENCH_RAW_ROOT", "FORCE", "RUNS", "BENCH_LOOK_FD", "BENCH_MAC_LOOK")}
     env.update(kv.split("=", 1) for kv in mac_program.runner_env(mac_program.find(ROOT)))
     if compare.caches_with_the_models():
         env["BENCH_LITERT_CACHE_DIR"] = str(models / compare.CACHES)
@@ -436,6 +453,20 @@ class Session:
     def captures(self):
         return set(self.folder.glob("*.jsonl"))
 
+    @contextlib.contextmanager
+    def readings(self, env):
+        """For a pair the runner signals the two ends of each launch. It waits for our answer on its input."""
+        if "BENCH_MAC_LOOK" not in env:
+            yield None, {"stdin": subprocess.DEVNULL}
+            return
+        read, write = os.pipe()
+        with os.fdopen(read, "rb") as events, os.fdopen(write, "wb"):
+            env["BENCH_LOOK_FD"] = str(write)
+            yield events, {"stdin": subprocess.PIPE, "pass_fds": (write,)}
+
+    def run_rows(self, row, twin, env):
+        return self.start_runner(row + ("\n" + twin if twin else ""), env)
+
     def start_runner(self, row, env):
         """One call of the Mac runner for one row or pair -> the reading after it, with the programs that used the GPU meanwhile
         and are gone. It gets a session of its own, so `end_session` finds the engine too: gtimeout puts it into a
@@ -443,16 +474,25 @@ class Session:
         cells = self.work / "row.cells"
         cells.write_text(row + "\n")
         gpu, looked = {}, time.monotonic()
-        with (self.folder / "runner.log").open("a") as log:
+        with (self.folder / "runner.log").open("a") as log, self.readings(env) as (events, pipes):
             process = subprocess.Popen(["bash", str(ROOT / "scripts/bench_matrix_mac.sh"), "run", str(cells)], cwd=ROOT,
                                        env={**env, "BENCH_LIST_LAID": "1"},     # list.cells has the week's rows already (scripts/list_copy.py)
-                                       stdin=subprocess.DEVNULL, stdout=log, stderr=subprocess.STDOUT,
+                                       **pipes, stdout=log, stderr=subprocess.STDOUT,
                                        start_new_session=True)
             try:
                 while True:
-                    with contextlib.suppress(subprocess.TimeoutExpired):
-                        process.wait(LOOK)
-                        break
+                    if events:
+                        if select.select([events], [], [], LOOK)[0]:
+                            self.reading(events.read(1), gpu)
+                            gpu.clear()
+                            process.stdin.write(b"go\n")
+                            process.stdin.flush()
+                        elif process.poll() is not None:
+                            break
+                    else:
+                        with contextlib.suppress(subprocess.TimeoutExpired):
+                            process.wait(LOOK)
+                            break
                     if time.monotonic() - looked >= GPU_LOOK:
                         gpu.update(self.mac.gpu())
                         looked = time.monotonic()
@@ -461,6 +501,8 @@ class Session:
                     self.say(left)
                 raise
             finally:
+                if process.stdin:
+                    process.stdin.close()
                 self.names_aside()
         now = self.mac.read()
         return now._replace(gpu={**gpu, **now.gpu})
@@ -509,13 +551,18 @@ class Session:
             env.update(kv.split("=", 1) for kv in mac_program.runner_env(program))
         self.session["engines"] = {name: [v] for name, v in mac_program.versions(program.pins).items()}
 
+    def pair(self, twin, capture):
+        tag = options(twin)["beside"]
+        pairs = mac_beside.read_json(self.folder / "beside_pairs.json", {}).get("pairs", [])
+        return next((p for p in reversed(pairs) if capture and p["slug"] == capture.stem and p["tag"] == tag), {})
+
     def refusal(self, twin, capture):
         """Read the runner's decision for this pair, including a refusal before it wrote a pair entry."""
+        pair = self.pair(twin, capture)
+        if pair and not pair["counts"]:
+            return pair["reason"], pair["detail"], pair.get("failed") == "new"
         tag = options(twin)["beside"]
         name = " ".join(twin.split()[1:4]) + f" beside={tag}"
-        for pair in reversed(mac_beside.read_json(self.folder / "beside_pairs.json", {}).get("pairs", [])):
-            if capture and pair["slug"] == capture.stem and pair["tag"] == tag and not pair["counts"]:
-                return pair["reason"], pair["detail"], pair.get("failed") == "new"
         path = self.folder / "BESIDE.txt"
         prefix = f"REFUSED {name} reason="
         for text in reversed(path.read_text().splitlines() if path.exists() else []):
@@ -559,7 +606,7 @@ class Session:
             legs = set((self.folder / "beside").glob("*.jsonl")) if twin else set()
             tries, logged = tries + 1, log.stat().st_size if log.exists() else 0
             self.say(f"{runtime} {mid} {task}" + (f" (launch {tries})" if tries > 1 else ""))
-            end = self.start_runner(row + ("\n" + twin if twin else ""), env)
+            end = self.run_rows(row, twin, env)
             fresh = sorted(self.captures() - before)
             torn = [f for f in fresh if not whole(f)]
             why, told = (quiet_mac.disturbed(start, end, self.limits, named=named) for named in (False, True))
@@ -568,7 +615,7 @@ class Session:
             later = set((self.folder / "beside").glob("*.jsonl")) - legs if twin else set()
             if not why and not torn and low_power([*fresh, *(f for f in later if whole(f))]):
                 why = told = ["Low Power Mode was on"]
-            suffix = f"_beside{mac_beside.slug_of(options(twin)['beside'])}" if twin else ""
+            suffix = second_suffix(twin) if twin else ""
             for current in filter(None, (row, twin)):
                 files = [f.name for f in fresh if not twin or f.stem.endswith(suffix) == (current == twin)]
                 self.log.append({"row": current, "launch": tries, "before": quiet_mac.record(seen, start),
@@ -735,13 +782,13 @@ class Session:
             run_mac_matrix.remove_staged(models)
 
 
-def new_folder(raw, now, name):
+def new_folder(raw, now, name, suffix=""):
     """<day of the session>-cloud-week-this-mac-mac, and -r2, -r3 for the later sessions of a day. A run can take several
     nights, so its own date is not the day."""
     date = datetime.date.fromtimestamp(now).isoformat()
     n = 1
     while True:
-        folder = Path(raw).resolve() / f"{date}-cloud-{name}-{DEVICE}{f'-r{n}' if n > 1 else ''}-mac"
+        folder = Path(raw).resolve() / f"{date}-cloud-{name}-{DEVICE}{f'-r{n}' if n > 1 else ''}-mac{suffix}"
         try:
             folder.mkdir(parents=True)
             return folder
@@ -858,6 +905,46 @@ def fallback(choice, reason):
     choice["fallback"] = f"This Mac uses the pinned program because it could not run {name} ({why})."
 
 
+def newest(index, pinned, standard=True):
+    """The newest Mac releases above these pins. The week reports a missing standard archive as a fallback."""
+    mac = mac_program.PLATFORM
+    versions = {}
+    if "litert-lm" in pinned:
+        builds = index["latest"].get(mac, {})
+        pattern = TAGS["litert-lm"] if standard else r"v\d+(?:\.\d+)+"
+        versions["litert-lm"] = [tag for tag in builds if re.fullmatch(pattern, tag) and (not standard or builds[tag].get("standard"))]
+    if "llama.cpp" in pinned:
+        tags = (r.get("engines", {}).get("llama.cpp", {}).get("version") for r in index["releases"]
+                if r.get("platform") == mac and r.get("archives"))
+        versions["llama.cpp"] = [tag for tag in tags if re.fullmatch(TAGS["llama.cpp"], tag or "")]
+    found = {}
+    for runtime, tags in versions.items():
+        tag = max(tags, key=mac_program.version_key, default=pinned[runtime])
+        if mac_program.version_key(tag) > mac_program.version_key(pinned[runtime]):
+            found[runtime] = tag
+    return found
+
+
+def second_program(runtime, tag, setup, index=None, look=None):
+    """Check the published name even in a plan. Only a look that fetched its own copy may remove it later."""
+    published, archive = mac_program.beside_archive(runtime, tag, ROOT, index)
+    if not re.fullmatch(r"[a-zA-Z0-9][a-zA-Z0-9._+-]*\.tar\.gz", archive["name"]):
+        raise ValueError("unexpected archive name")
+    folder = mac_program.beside_root(ROOT) / mac_program.folder_name(archive)
+    if setup:
+        new = not folder.exists()
+        bench_setup.setup_beside(tag, ROOT, index)
+        if mac_program.versions(folder / "engine-pins.json").get(runtime) != tag:
+            raise ValueError("the program names another release")
+        if look is not None:
+            if new:
+                (folder / ".cloud-look").touch()
+            look["folder"] = folder.name
+        else:
+            (folder / ".cloud-look").unlink(missing_ok=True)  # the week uses this copy now
+    return folder, published["tag"], archive
+
+
 def choose_program(ctx, before, chosen, setup):
     """Keep the first night's choice and index even when another release comes out meanwhile."""
     index_file = chosen["index"]
@@ -870,11 +957,9 @@ def choose_program(ctx, before, chosen, setup):
             return choice
         pinned = mac_program.pinned_tag(ROOT)
         try:
-            tags = ctx.index["latest"].get(mac_program.PLATFORM, {})
-            newest = max((t for t in tags if re.fullmatch(r"v\d+(?:\.\d+)+", t)), key=mac_program.version_key, default=pinned)
-            if mac_program.version_key(newest) > mac_program.version_key(pinned):
-                choice["tag"] = newest
-                mac_program.beside_archive("litert-lm", newest, ROOT, ctx.index)
+            if tag := newest(ctx.index, {"litert-lm": pinned}, standard=False).get("litert-lm"):
+                choice["tag"] = tag
+                mac_program.beside_archive("litert-lm", tag, ROOT, ctx.index)
                 choice["mode"] = "beside"
                 index_file.parent.mkdir(parents=True, exist_ok=True)
                 write_json(index_file, ctx.index)
@@ -885,33 +970,31 @@ def choose_program(ctx, before, chosen, setup):
             if not index_file.is_file():
                 raise ValueError("the saved index of releases is missing")
             with local_index(index_file):
-                _, archive = mac_program.beside_archive("litert-lm", choice["tag"], ROOT)
-                if not re.fullmatch(r"[a-zA-Z0-9][a-zA-Z0-9._+-]*\.tar\.gz", archive["name"]):
-                    raise ValueError("unexpected archive name")
-                if setup:
-                    bench_setup.setup_beside(choice["tag"], ROOT)
-                folder = chosen["program"] = mac_program.beside_root(ROOT) / mac_program.folder_name(archive)
-                if setup and mac_program.versions(folder / "engine-pins.json").get("litert-lm") != choice["tag"]:
-                    raise ValueError("the program names another release")
-        except (OSError, EOFError, HTTPException, tarfile.TarError, zlib.error, bench_setup.Stop, *release.NO_FORM) as exc:
+                chosen["program"], _, _ = second_program("litert-lm", choice["tag"], setup)
+        except PROGRAM_ERRORS as exc:
             fallback(choice, exc)
     if choice.get("fallback") and [True, choice["fallback"]] not in ctx.less:
         ctx.less.append([True, choice["fallback"]])
     return choice
 
 
+def twin(row, tag, lock=None):
+    """The second row. A look has already chosen its published program against the pin of the last week."""
+    platform, runtime, model, task, opts = release.parse_line(row)
+    more, _ = version_trigger.twin_options(platform, runtime, model, task, opts, tag, {}, {}, lock)
+    if more and lock is not None:
+        more, _ = version_trigger.mac_program_options(ROOT, runtime, runtime, model, task, opts, tag, lock, True)
+    return version_trigger.twin_of(row, more) if more else ""
+
+
 def add_pairs(item, tag, lock, measured):
     rows = []
     for row in item.rows:
         rows.append(row)
-        platform, runtime, model, task, opts = release.parse_line(row)
-        if runtime != "litert-lm" or item.why_not(row) or (release.same_row(row)[0], tag) in measured:
+        if row.split()[1] != "litert-lm" or item.why_not(row) or (release.same_row(row)[0], tag) in measured:
             continue
-        more, _ = version_trigger.twin_options(platform, runtime, model, task, opts, tag, {}, {}, lock)
-        if more:
-            more, _ = version_trigger.mac_program_options(ROOT, runtime, runtime, model, task, opts, tag, lock, True)
-            if more:
-                rows.append(version_trigger.twin_of(row, more))
+        if other := twin(row, tag, lock):
+            rows.append(other)
     item.rows = rows
 
 
@@ -919,7 +1002,7 @@ def cut(items, chosen, speed, tag="", measured=()):
     """Leave out what the disk and the time of the settings do not hold. The list is in the order of value: each model
     takes its part before the ones below it. -> [(name, reason)] of those left out."""
     room, minutes, over = chosen["disk_gb"] * 1e9, chosen["hours"] * 60, []
-    left = chosen["beside_models"]
+    left = chosen.get("beside_models", 0)
     lock = mac_program.read_json(ROOT / "environment.lock.json") if tag else None
     for item in items:
         pinned = item.rows
@@ -945,7 +1028,16 @@ def cut(items, chosen, speed, tag="", measured=()):
     return over
 
 
-def list_for(ctx, setup=False):
+def index_path(results, run):
+    return Path(results).resolve() / "log" / f"{run}-mac-releases.json"
+
+
+def weeks(results):
+    """Only weekly sessions set the pace and the pin for this Mac."""
+    return [one for one in sessions(Path(results) / "raw", None) if "look" not in one[1]]
+
+
+def list_for(ctx, setup=False, look=False):
     """(settings, path, anchor row, [Item] with the files this Mac measures, catalog)."""
     chosen, path = mac_settings(ctx.settings)
     newest = getattr(ctx, "new_mac_list", False)
@@ -955,11 +1047,12 @@ def list_for(ctx, setup=False):
     for item in items:
         item.fit(compare.memory_bytes(), chosen["memory_share"])
     # from the weeks before this one, so that a run of several nights keeps its list
-    history = sessions(Path(ctx.results) / "raw", None)
+    history = weeks(ctx.results)
     before = [one for one in history if one[1]["run"] == ctx.run]
     chosen["pace"] = pace([one for one in history if one[1]["run"] != ctx.run])
-    index = chosen["index"] = Path(ctx.results).resolve() / "log" / f"{ctx.run}-mac-releases.json"
-    choice = chosen["release"] = choose_program(ctx, before, chosen, setup)
+    index = chosen["index"] = index_path(ctx.results, ctx.run)
+    # Fit a look to the ordinary list. It chooses its own pairs afterwards.
+    choice = chosen["release"] = {"mode": "pinned", "tag": ""} if look else choose_program(ctx, before, chosen, setup)
     tag = choice["tag"] if choice["mode"] == "beside" and not choice.get("fallback") else ""
     with local_index(index):
         over = cut(items, chosen, chosen["pace"], tag, getattr(ctx, "measured", ()))
@@ -1084,6 +1177,14 @@ def whole_run(before):
     return {**answer(state, told(last.values()), [folder for folder, _ in before], more=False), "lost": [*without(last.values()), *disturbed]}
 
 
+def timing_window(held, date):
+    """Another measurement already holds this Mac. Leave the start for later without costing a try."""
+    try:
+        held.enter_context(compare.timing_window("m4max", f"cloud-week {date}"))
+    except ValueError as exc:
+        raise NotNow(str(exc)) from None
+
+
 def run(ctx, planned=None, *, mac=None):
     """Measure what this run still misses -> {"state": complete, partial or failed, "folders": [...], "line": "..."}.
     The files on the disk say what is missing, so `planned` is not read."""
@@ -1114,10 +1215,7 @@ def run(ctx, planned=None, *, mac=None):
             left = still_open(items, before)
             if not left:
                 return whole_run(before)
-            try:
-                held.enter_context(compare.timing_window("m4max", f"cloud-week {ctx.date}"))
-            except ValueError as exc:
-                raise NotNow(str(exc)) from None
+            timing_window(held, ctx.date)
         except (NotNow, bench_setup.Stop) as exc:  # another measurement, or no program and no network
             return answer("partial", str(exc))
         folder = new_folder(raw, mac.clock(), ctx.settings.get("name") or "week")
@@ -1131,7 +1229,7 @@ def run(ctx, planned=None, *, mac=None):
     return whole_run(before)
 
 
-def sit(ctx, mac, limits, until, items, anchor, catalog, path, folder, chosen, *, local=False):
+def sit(ctx, mac, limits, until, items, anchor, catalog, path, folder, chosen, driver=Session, *, local=False):
     device = describe()
     engines = mac_program.versions(mac_program.find(ROOT).pins)
     session = {"schema": SCHEMA, "bench_commit": bench_commit(ROOT), "run": ctx.run, "device": DEVICE,
@@ -1145,7 +1243,7 @@ def sit(ctx, mac, limits, until, items, anchor, catalog, path, folder, chosen, *
                "rows_planned": 0, "rows_with_records": 0, "rows_without_number": [], "rows_with_note": [],
                "problem": "", "notes": NOTES,
                "mac": {**device, "quiet_rules": limits, "anchor": "", "release": chosen["release"]}}
-    live = Session(mac, limits, until, folder, session, ctx.log, getattr(ctx, "tell", None) or (lambda text, goes_on: None), chosen,
+    live = driver(mac, limits, until, folder, session, ctx.log, getattr(ctx, "tell", None) or (lambda text, goes_on: None), chosen,
                    durable=local)
     live.work.mkdir(parents=True, exist_ok=True)
     (folder / "list.cells").write_text("".join(f"{row}\n" for item in items for row in item.rows))  # week.py, history_page

@@ -216,6 +216,8 @@ def load(path, dry_run=False, env=os.environ, *, first=None):
     need(len(set(labels)) == len(labels), "engines", f"two builds are called {next((x for x in labels if labels.count(x) > 1), '')}: the page has one "
          "column for a label, so give each its own")
     need(len({e["sha256"] for e in s["engines"]}) == len(labels), "engines", "two builds have the same archive: one of them is enough")
+    if THIS_MAC in s["devices"]:
+        s["mac_first_look"] = s["new_releases"] and given.get("first_look", True)
     s["cloud"] = any(in_cloud(d) for d in s["devices"])
     if s["cloud"]:
         def cloud_value(key, valid, what):
