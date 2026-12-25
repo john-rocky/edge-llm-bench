@@ -7,54 +7,54 @@
 #   MLX: needs more memory than an app gets on this phone
 #   With each runtime's own file, about 4 bits: the files do not store each weight group at the same number of bits
 ios litert-lm litert-community/gemma-4-E2B-it-litert-lm short-chat runs=4 context-tokens=2048 turns=gemma-4-e2b
+ios litert-lm litert-community/gemma-4-E2B-it-litert-lm native-benchmark-1024x256 runs=4 cool-wait=30 context-tokens=2048 turns=gemma-4-e2b
 ios llama.cpp ggml-org/gemma-4-E2B-it-GGUF/gemma-4-E2B-it-Q4_0 short-chat runs=4 context-tokens=2048 turns=gemma-4-e2b
 ios llama.cpp ggml-org/gemma-4-E2B-it-GGUF/gemma-4-E2B-it-Q4_0 native-benchmark-1024x256 runs=4 cool-wait=30 context-tokens=2048 turns=gemma-4-e2b
-ios litert-lm litert-community/gemma-4-E2B-it-litert-lm native-benchmark-1024x256 runs=4 cool-wait=30 context-tokens=2048 turns=gemma-4-e2b
 ios mlx-swift google/gemma-4-E2B-it native-benchmark-1024x256 exclude=needs-more-memory-than-an-app-gets-on-this-phone context-tokens=2048 turns=gemma-4-e2b
 
 # --- Qwen3.5 0.8B w8
 ios litert-lm litert-community/Qwen3.5-0.8B/Qwen3.5-0.8B_dynamic_wi8_afp32 short-chat runs=4 context-tokens=2048 turns=qwen3.5-0.8b
 ios litert-lm litert-community/Qwen3.5-0.8B/Qwen3.5-0.8B_dynamic_wi8_afp32 short-chat backend=cpu runs=4 context-tokens=2048 turns=qwen3.5-0.8b
-ios llama.cpp ggml-org/Qwen3.5-0.8B-GGUF/Qwen3.5-0.8B-Q8_0 short-chat runs=4 context-tokens=2048 turns=qwen3.5-0.8b
-ios mlx-swift mlx-community/Qwen3.5-0.8B-8bit short-chat runs=4 context-tokens=2048 turns=qwen3.5-0.8b
-ios mlx-swift mlx-community/Qwen3.5-0.8B-8bit native-benchmark-1024x256 runs=4 cool-wait=30 context-tokens=2048 turns=qwen3.5-0.8b
-ios llama.cpp ggml-org/Qwen3.5-0.8B-GGUF/Qwen3.5-0.8B-Q8_0 native-benchmark-1024x256 runs=4 cool-wait=30 context-tokens=2048 turns=qwen3.5-0.8b
 ios litert-lm litert-community/Qwen3.5-0.8B/Qwen3.5-0.8B_dynamic_wi8_afp32 native-benchmark-1024x256 backend=cpu runs=4 cool-wait=30 context-tokens=2048 turns=qwen3.5-0.8b
 ios litert-lm litert-community/Qwen3.5-0.8B/Qwen3.5-0.8B_dynamic_wi8_afp32 native-benchmark-1024x256 runs=4 cool-wait=30 context-tokens=2048 turns=qwen3.5-0.8b
+ios mlx-swift mlx-community/Qwen3.5-0.8B-8bit short-chat runs=4 context-tokens=2048 turns=qwen3.5-0.8b
+ios mlx-swift mlx-community/Qwen3.5-0.8B-8bit native-benchmark-1024x256 runs=4 cool-wait=30 context-tokens=2048 turns=qwen3.5-0.8b
+ios llama.cpp ggml-org/Qwen3.5-0.8B-GGUF/Qwen3.5-0.8B-Q8_0 short-chat runs=4 context-tokens=2048 turns=qwen3.5-0.8b
+ios llama.cpp ggml-org/Qwen3.5-0.8B-GGUF/Qwen3.5-0.8B-Q8_0 native-benchmark-1024x256 runs=4 cool-wait=30 context-tokens=2048 turns=qwen3.5-0.8b
 
 # --- LFM3-1.7B w8
 ios litert-lm litert-community/LFM3-1.7B-LiteRT/LFM3-1.7B_int8_ekv2048 short-chat runs=4 context-tokens=2048 turns=lfm3-1.7b
-ios llama.cpp LiquidAI/LFM3-1.7B-GGUF/LFM3-1.7B-Q8_0 short-chat runs=4 context-tokens=2048 turns=lfm3-1.7b
+ios litert-lm litert-community/LFM3-1.7B-LiteRT/LFM3-1.7B_int8_ekv2048 native-benchmark-1024x256 runs=4 cool-wait=30 context-tokens=2048 turns=lfm3-1.7b
 ios mlx-swift LiquidAI/LFM3-1.7B-MLX-8bit short-chat runs=4 context-tokens=2048 turns=lfm3-1.7b
 ios mlx-swift LiquidAI/LFM3-1.7B-MLX-8bit native-benchmark-1024x256 runs=4 cool-wait=30 context-tokens=2048 turns=lfm3-1.7b
+ios llama.cpp LiquidAI/LFM3-1.7B-GGUF/LFM3-1.7B-Q8_0 short-chat runs=4 context-tokens=2048 turns=lfm3-1.7b
 ios llama.cpp LiquidAI/LFM3-1.7B-GGUF/LFM3-1.7B-Q8_0 native-benchmark-1024x256 runs=4 cool-wait=30 context-tokens=2048 turns=lfm3-1.7b
-ios litert-lm litert-community/LFM3-1.7B-LiteRT/LFM3-1.7B_int8_ekv2048 native-benchmark-1024x256 runs=4 cool-wait=30 context-tokens=2048 turns=lfm3-1.7b
 
 # --- Qwen3-0.6B w4
 ios litert-lm litert-community/Qwen3-0.6B/dynamic_wi4b32_afp32 short-chat runs=4 context-tokens=2048 turns=qwen3-0.6b
 ios litert-lm litert-community/Qwen3-0.6B/dynamic_wi4b32_afp32 short-chat backend=cpu runs=4 context-tokens=2048 turns=qwen3-0.6b
-ios llama.cpp ggml-org/Qwen3-0.6B-GGUF/Qwen3-0.6B-Q4_0 short-chat runs=4 context-tokens=2048 turns=qwen3-0.6b
-ios mlx-swift Qwen/Qwen3-0.6B-MLX-4bit short-chat runs=4 context-tokens=2048 turns=qwen3-0.6b
-ios mlx-swift Qwen/Qwen3-0.6B-MLX-4bit native-benchmark-1024x256 runs=4 cool-wait=30 context-tokens=2048 turns=qwen3-0.6b
-ios llama.cpp ggml-org/Qwen3-0.6B-GGUF/Qwen3-0.6B-Q4_0 native-benchmark-1024x256 runs=4 cool-wait=30 context-tokens=2048 turns=qwen3-0.6b
 ios litert-lm litert-community/Qwen3-0.6B/dynamic_wi4b32_afp32 native-benchmark-1024x256 backend=cpu runs=4 cool-wait=30 context-tokens=2048 turns=qwen3-0.6b
 ios litert-lm litert-community/Qwen3-0.6B/dynamic_wi4b32_afp32 native-benchmark-1024x256 runs=4 cool-wait=30 context-tokens=2048 turns=qwen3-0.6b
+ios mlx-swift Qwen/Qwen3-0.6B-MLX-4bit short-chat runs=4 context-tokens=2048 turns=qwen3-0.6b
+ios mlx-swift Qwen/Qwen3-0.6B-MLX-4bit native-benchmark-1024x256 runs=4 cool-wait=30 context-tokens=2048 turns=qwen3-0.6b
+ios llama.cpp ggml-org/Qwen3-0.6B-GGUF/Qwen3-0.6B-Q4_0 short-chat runs=4 context-tokens=2048 turns=qwen3-0.6b
+ios llama.cpp ggml-org/Qwen3-0.6B-GGUF/Qwen3-0.6B-Q4_0 native-benchmark-1024x256 runs=4 cool-wait=30 context-tokens=2048 turns=qwen3-0.6b
 
 # --- Qwen3-1.7B w4
 ios litert-lm litert-community/Qwen3-1.7B short-chat runs=4 context-tokens=2048 turns=qwen3-1.7b
-ios llama.cpp mlboydaisuke/edge-llm-bench-files/Qwen3-1.7B/Qwen3-1.7B-Q4_0-pure.gguf short-chat runs=4 context-tokens=2048 turns=qwen3-1.7b
+ios litert-lm litert-community/Qwen3-1.7B native-benchmark-1024x256 runs=4 cool-wait=30 context-tokens=2048 turns=qwen3-1.7b
 ios mlx-swift Qwen/Qwen3-1.7B-MLX-4bit short-chat runs=4 context-tokens=2048 turns=qwen3-1.7b
 ios mlx-swift Qwen/Qwen3-1.7B-MLX-4bit native-benchmark-1024x256 runs=4 cool-wait=30 context-tokens=2048 turns=qwen3-1.7b
+ios llama.cpp mlboydaisuke/edge-llm-bench-files/Qwen3-1.7B/Qwen3-1.7B-Q4_0-pure.gguf short-chat runs=4 context-tokens=2048 turns=qwen3-1.7b
 ios llama.cpp mlboydaisuke/edge-llm-bench-files/Qwen3-1.7B/Qwen3-1.7B-Q4_0-pure.gguf native-benchmark-1024x256 runs=4 cool-wait=30 context-tokens=2048 turns=qwen3-1.7b
-ios litert-lm litert-community/Qwen3-1.7B native-benchmark-1024x256 runs=4 cool-wait=30 context-tokens=2048 turns=qwen3-1.7b
 
 # --- MiniCPM5-2B w4e8
 ios litert-lm litert-community/MiniCPM5-2B/int4_v0200 short-chat runs=4 context-tokens=2048 turns=minicpm5-2b
-ios llama.cpp mlboydaisuke/edge-llm-bench-files/MiniCPM5-2B/MiniCPM5-2B-Q4_0-emb-Q8_0.gguf short-chat runs=4 context-tokens=2048 turns=minicpm5-2b
+ios litert-lm litert-community/MiniCPM5-2B/int4_v0200 native-benchmark-1024x256 runs=4 cool-wait=30 context-tokens=2048 turns=minicpm5-2b
 ios mlx-swift mlboydaisuke/MiniCPM5-2B-MLX-w4e8 short-chat runs=4 context-tokens=2048 turns=minicpm5-2b
 ios mlx-swift mlboydaisuke/MiniCPM5-2B-MLX-w4e8 native-benchmark-1024x256 runs=4 cool-wait=30 context-tokens=2048 turns=minicpm5-2b
+ios llama.cpp mlboydaisuke/edge-llm-bench-files/MiniCPM5-2B/MiniCPM5-2B-Q4_0-emb-Q8_0.gguf short-chat runs=4 context-tokens=2048 turns=minicpm5-2b
 ios llama.cpp mlboydaisuke/edge-llm-bench-files/MiniCPM5-2B/MiniCPM5-2B-Q4_0-emb-Q8_0.gguf native-benchmark-1024x256 runs=4 cool-wait=30 context-tokens=2048 turns=minicpm5-2b
-ios litert-lm litert-community/MiniCPM5-2B/int4_v0200 native-benchmark-1024x256 runs=4 cool-wait=30 context-tokens=2048 turns=minicpm5-2b
 
 # --- Bonsai 2 2B (Q2_0) w4e8: followed from release to release, not ranked between runtimes
 #   llama.cpp: no file with the same bits is in the model list
@@ -66,27 +66,27 @@ ios mlx-swift prism-ml/Ternary-Bonsai-2-2B-gguf native-benchmark-1024x256 exclud
 
 # --- Granite 4.2 3B w4e8
 ios litert-lm litert-community/granite-4.2-3b short-chat runs=4 context-tokens=2048 turns=granite-4.2-3b
-ios llama.cpp mlboydaisuke/edge-llm-bench-files/granite-4.2-3b/granite-4.2-3b-Q4_0-emb-Q8_0.gguf short-chat runs=4 context-tokens=2048 turns=granite-4.2-3b
+ios litert-lm litert-community/granite-4.2-3b native-benchmark-1024x256 runs=4 cool-wait=30 context-tokens=2048 turns=granite-4.2-3b
 ios mlx-swift mlboydaisuke/granite-4.2-3b-MLX-w4e8 short-chat runs=4 context-tokens=2048 turns=granite-4.2-3b
 ios mlx-swift mlboydaisuke/granite-4.2-3b-MLX-w4e8 native-benchmark-1024x256 runs=4 cool-wait=30 context-tokens=2048 turns=granite-4.2-3b
+ios llama.cpp mlboydaisuke/edge-llm-bench-files/granite-4.2-3b/granite-4.2-3b-Q4_0-emb-Q8_0.gguf short-chat runs=4 context-tokens=2048 turns=granite-4.2-3b
 ios llama.cpp mlboydaisuke/edge-llm-bench-files/granite-4.2-3b/granite-4.2-3b-Q4_0-emb-Q8_0.gguf native-benchmark-1024x256 runs=4 cool-wait=30 context-tokens=2048 turns=granite-4.2-3b
-ios litert-lm litert-community/granite-4.2-3b native-benchmark-1024x256 runs=4 cool-wait=30 context-tokens=2048 turns=granite-4.2-3b
 
 # --- LFM2.5-2.6B w4h8
 ios litert-lm litert-community/LFM2.5-2.6B short-chat runs=4 context-tokens=2048 turns=lfm2.5-2.6b
-ios llama.cpp mlboydaisuke/edge-llm-bench-files/LFM2.5-2.6B/LFM2.5-2.6B-Q4_0-head-emb-Q8_0.gguf short-chat runs=4 context-tokens=2048 turns=lfm2.5-2.6b
+ios litert-lm litert-community/LFM2.5-2.6B native-benchmark-1024x256 runs=4 cool-wait=30 context-tokens=2048 turns=lfm2.5-2.6b
 ios mlx-swift mlboydaisuke/LFM2.5-2.6B-MLX-w4h8 short-chat runs=4 context-tokens=2048 turns=lfm2.5-2.6b
 ios mlx-swift mlboydaisuke/LFM2.5-2.6B-MLX-w4h8 native-benchmark-1024x256 runs=4 cool-wait=30 context-tokens=2048 turns=lfm2.5-2.6b
+ios llama.cpp mlboydaisuke/edge-llm-bench-files/LFM2.5-2.6B/LFM2.5-2.6B-Q4_0-head-emb-Q8_0.gguf short-chat runs=4 context-tokens=2048 turns=lfm2.5-2.6b
 ios llama.cpp mlboydaisuke/edge-llm-bench-files/LFM2.5-2.6B/LFM2.5-2.6B-Q4_0-head-emb-Q8_0.gguf native-benchmark-1024x256 runs=4 cool-wait=30 context-tokens=2048 turns=lfm2.5-2.6b
-ios litert-lm litert-community/LFM2.5-2.6B native-benchmark-1024x256 runs=4 cool-wait=30 context-tokens=2048 turns=lfm2.5-2.6b
 
 # --- G9v3-3B w4h8
 ios litert-lm litert-community/G9v3-3B short-chat runs=4 context-tokens=2048 turns=g9v3-3b
-ios llama.cpp mlboydaisuke/edge-llm-bench-files/G9v3-3B/G9v3-3B-Q4_0-head-emb-Q8_0.gguf short-chat runs=4 context-tokens=2048 turns=g9v3-3b
+ios litert-lm litert-community/G9v3-3B native-benchmark-1024x256 runs=4 cool-wait=30 context-tokens=2048 turns=g9v3-3b
 ios mlx-swift mlboydaisuke/G9v3-3B-MLX-w4h8 short-chat runs=4 context-tokens=2048 turns=g9v3-3b
 ios mlx-swift mlboydaisuke/G9v3-3B-MLX-w4h8 native-benchmark-1024x256 runs=4 cool-wait=30 context-tokens=2048 turns=g9v3-3b
+ios llama.cpp mlboydaisuke/edge-llm-bench-files/G9v3-3B/G9v3-3B-Q4_0-head-emb-Q8_0.gguf short-chat runs=4 context-tokens=2048 turns=g9v3-3b
 ios llama.cpp mlboydaisuke/edge-llm-bench-files/G9v3-3B/G9v3-3B-Q4_0-head-emb-Q8_0.gguf native-benchmark-1024x256 runs=4 cool-wait=30 context-tokens=2048 turns=g9v3-3b
-ios litert-lm litert-community/G9v3-3B native-benchmark-1024x256 runs=4 cool-wait=30 context-tokens=2048 turns=g9v3-3b
 
 # --- Nanbeige4.2-3B (Q4_K_M) w4e8: followed from release to release, not ranked between runtimes
 #   llama.cpp: no file with the same bits is in the model list
@@ -99,62 +99,62 @@ ios mlx-swift Nanbeige/Nanbeige4.2-3B native-benchmark-1024x256 exclude=no-file-
 # --- LFM2.5-230M (Q4_K_M) w8
 ios litert-lm litert-community/LFM2.5-230M/LFM2.5-230M_int8 short-chat runs=4 context-tokens=2048 turns=lfm2.5-230m
 ios litert-lm litert-community/LFM2.5-230M/LFM2.5-230M_int8 short-chat backend=cpu runs=4 context-tokens=2048 turns=lfm2.5-230m
-ios llama.cpp LiquidAI/LFM2.5-230M-GGUF/LFM2.5-230M-Q8_0 short-chat runs=4 context-tokens=2048 turns=lfm2.5-230m
-ios mlx-swift LiquidAI/LFM2.5-230M-MLX-8bit short-chat runs=4 context-tokens=2048 turns=lfm2.5-230m
-ios mlx-swift LiquidAI/LFM2.5-230M-MLX-8bit native-benchmark-1024x256 runs=4 cool-wait=30 context-tokens=2048 turns=lfm2.5-230m
-ios llama.cpp LiquidAI/LFM2.5-230M-GGUF/LFM2.5-230M-Q8_0 native-benchmark-1024x256 runs=4 cool-wait=30 context-tokens=2048 turns=lfm2.5-230m
 ios litert-lm litert-community/LFM2.5-230M/LFM2.5-230M_int8 native-benchmark-1024x256 backend=cpu runs=4 cool-wait=30 context-tokens=2048 turns=lfm2.5-230m
 ios litert-lm litert-community/LFM2.5-230M/LFM2.5-230M_int8 native-benchmark-1024x256 runs=4 cool-wait=30 context-tokens=2048 turns=lfm2.5-230m
+ios mlx-swift LiquidAI/LFM2.5-230M-MLX-8bit short-chat runs=4 context-tokens=2048 turns=lfm2.5-230m
+ios mlx-swift LiquidAI/LFM2.5-230M-MLX-8bit native-benchmark-1024x256 runs=4 cool-wait=30 context-tokens=2048 turns=lfm2.5-230m
+ios llama.cpp LiquidAI/LFM2.5-230M-GGUF/LFM2.5-230M-Q8_0 short-chat runs=4 context-tokens=2048 turns=lfm2.5-230m
+ios llama.cpp LiquidAI/LFM2.5-230M-GGUF/LFM2.5-230M-Q8_0 native-benchmark-1024x256 runs=4 cool-wait=30 context-tokens=2048 turns=lfm2.5-230m
 
 # --- MiniCPM5-1B w4h8
 ios litert-lm litert-community/MiniCPM5-1B/minicpm_wi4b32_wi8_afp32 short-chat runs=4 context-tokens=2048 turns=minicpm5-1b
-ios llama.cpp mlboydaisuke/edge-llm-bench-files/MiniCPM5-1B/MiniCPM5-1B-Q4_0-head-emb-Q8_0.gguf short-chat runs=4 context-tokens=2048 turns=minicpm5-1b
+ios litert-lm litert-community/MiniCPM5-1B/minicpm_wi4b32_wi8_afp32 native-benchmark-1024x256 runs=4 cool-wait=30 context-tokens=2048 turns=minicpm5-1b exclude=litertlm-static-max-num-tokens-1024-rejects-the-1024-token-prompt
 ios mlx-swift mlboydaisuke/MiniCPM5-1B-MLX-w4h8 short-chat runs=4 context-tokens=2048 turns=minicpm5-1b
 ios mlx-swift mlboydaisuke/MiniCPM5-1B-MLX-w4h8 native-benchmark-1024x256 runs=4 cool-wait=30 context-tokens=2048 turns=minicpm5-1b
+ios llama.cpp mlboydaisuke/edge-llm-bench-files/MiniCPM5-1B/MiniCPM5-1B-Q4_0-head-emb-Q8_0.gguf short-chat runs=4 context-tokens=2048 turns=minicpm5-1b
 ios llama.cpp mlboydaisuke/edge-llm-bench-files/MiniCPM5-1B/MiniCPM5-1B-Q4_0-head-emb-Q8_0.gguf native-benchmark-1024x256 runs=4 cool-wait=30 context-tokens=2048 turns=minicpm5-1b
-ios litert-lm litert-community/MiniCPM5-1B/minicpm_wi4b32_wi8_afp32 native-benchmark-1024x256 runs=4 cool-wait=30 context-tokens=2048 turns=minicpm5-1b exclude=litertlm-static-max-num-tokens-1024-rejects-the-1024-token-prompt
 
 # --- LFM2.5-350M (Q4_K_M) w8
 ios litert-lm litert-community/LFM2.5-350M/LFM2.5-350M_int8 short-chat runs=4 context-tokens=2048 turns=lfm2.5-350m
 ios litert-lm litert-community/LFM2.5-350M/LFM2.5-350M_int8 short-chat backend=cpu runs=4 context-tokens=2048 turns=lfm2.5-350m
-ios llama.cpp LiquidAI/LFM2.5-350M-GGUF/LFM2.5-350M-Q8_0 short-chat runs=4 context-tokens=2048 turns=lfm2.5-350m
-ios mlx-swift LiquidAI/LFM2.5-350M-MLX-8bit short-chat runs=4 context-tokens=2048 turns=lfm2.5-350m
-ios mlx-swift LiquidAI/LFM2.5-350M-MLX-8bit native-benchmark-1024x256 runs=4 cool-wait=30 context-tokens=2048 turns=lfm2.5-350m
-ios llama.cpp LiquidAI/LFM2.5-350M-GGUF/LFM2.5-350M-Q8_0 native-benchmark-1024x256 runs=4 cool-wait=30 context-tokens=2048 turns=lfm2.5-350m
 ios litert-lm litert-community/LFM2.5-350M/LFM2.5-350M_int8 native-benchmark-1024x256 backend=cpu runs=4 cool-wait=30 context-tokens=2048 turns=lfm2.5-350m
 ios litert-lm litert-community/LFM2.5-350M/LFM2.5-350M_int8 native-benchmark-1024x256 runs=4 cool-wait=30 context-tokens=2048 turns=lfm2.5-350m
+ios mlx-swift LiquidAI/LFM2.5-350M-MLX-8bit short-chat runs=4 context-tokens=2048 turns=lfm2.5-350m
+ios mlx-swift LiquidAI/LFM2.5-350M-MLX-8bit native-benchmark-1024x256 runs=4 cool-wait=30 context-tokens=2048 turns=lfm2.5-350m
+ios llama.cpp LiquidAI/LFM2.5-350M-GGUF/LFM2.5-350M-Q8_0 short-chat runs=4 context-tokens=2048 turns=lfm2.5-350m
+ios llama.cpp LiquidAI/LFM2.5-350M-GGUF/LFM2.5-350M-Q8_0 native-benchmark-1024x256 runs=4 cool-wait=30 context-tokens=2048 turns=lfm2.5-350m
 
 # --- Qwen3.5 2B w8
 ios litert-lm litert-community/Qwen3.5-2B short-chat runs=4 context-tokens=2048 turns=qwen3.5-2b
-ios llama.cpp unsloth/Qwen3.5-2B-GGUF/Qwen3.5-2B-Q8_0 short-chat runs=4 context-tokens=2048 turns=qwen3.5-2b
+ios litert-lm litert-community/Qwen3.5-2B native-benchmark-1024x256 runs=4 cool-wait=30 context-tokens=2048 turns=qwen3.5-2b
 ios mlx-swift mlx-community/Qwen3.5-2B-8bit short-chat runs=4 context-tokens=2048 turns=qwen3.5-2b
 ios mlx-swift mlx-community/Qwen3.5-2B-8bit native-benchmark-1024x256 runs=4 cool-wait=30 context-tokens=2048 turns=qwen3.5-2b
+ios llama.cpp unsloth/Qwen3.5-2B-GGUF/Qwen3.5-2B-Q8_0 short-chat runs=4 context-tokens=2048 turns=qwen3.5-2b
 ios llama.cpp unsloth/Qwen3.5-2B-GGUF/Qwen3.5-2B-Q8_0 native-benchmark-1024x256 runs=4 cool-wait=30 context-tokens=2048 turns=qwen3.5-2b
-ios litert-lm litert-community/Qwen3.5-2B native-benchmark-1024x256 runs=4 cool-wait=30 context-tokens=2048 turns=qwen3.5-2b
 
 # --- Qwen3.5 4B w4h8
 ios litert-lm litert-community/Qwen3.5-4B short-chat runs=4 context-tokens=2048 turns=qwen3.5-4b
-ios llama.cpp mlboydaisuke/edge-llm-bench-files/Qwen3.5-4B/Qwen3.5-4B-Q4_0-head-emb-Q8_0.gguf short-chat runs=4 context-tokens=2048 turns=qwen3.5-4b
+ios litert-lm litert-community/Qwen3.5-4B native-benchmark-1024x256 runs=4 cool-wait=30 context-tokens=2048 turns=qwen3.5-4b
 ios mlx-swift mlboydaisuke/Qwen3.5-4B-MLX-w4h8 short-chat runs=4 context-tokens=2048 turns=qwen3.5-4b
 ios mlx-swift mlboydaisuke/Qwen3.5-4B-MLX-w4h8 native-benchmark-1024x256 runs=4 cool-wait=30 context-tokens=2048 turns=qwen3.5-4b
+ios llama.cpp mlboydaisuke/edge-llm-bench-files/Qwen3.5-4B/Qwen3.5-4B-Q4_0-head-emb-Q8_0.gguf short-chat runs=4 context-tokens=2048 turns=qwen3.5-4b
 ios llama.cpp mlboydaisuke/edge-llm-bench-files/Qwen3.5-4B/Qwen3.5-4B-Q4_0-head-emb-Q8_0.gguf native-benchmark-1024x256 runs=4 cool-wait=30 context-tokens=2048 turns=qwen3.5-4b
-ios litert-lm litert-community/Qwen3.5-4B native-benchmark-1024x256 runs=4 cool-wait=30 context-tokens=2048 turns=qwen3.5-4b
 
 # --- LFM2.5-1.2B-Thinking w4h8
 ios litert-lm litert-community/LFM2.5-1.2B-Thinking/LFM2.5-1.2B-Thinking_int4 short-chat runs=4 context-tokens=2048 turns=lfm2.5-1.2b-thinking
-ios llama.cpp mlboydaisuke/edge-llm-bench-files/LFM2.5-1.2B-Thinking/LFM2.5-1.2B-Thinking-Q4_0-head-emb-Q8_0.gguf short-chat runs=4 context-tokens=2048 turns=lfm2.5-1.2b-thinking
+ios litert-lm litert-community/LFM2.5-1.2B-Thinking/LFM2.5-1.2B-Thinking_int4 native-benchmark-1024x256 runs=4 cool-wait=30 context-tokens=2048 turns=lfm2.5-1.2b-thinking
 ios mlx-swift mlboydaisuke/LFM2.5-1.2B-Thinking-MLX-w4h8 short-chat runs=4 context-tokens=2048 turns=lfm2.5-1.2b-thinking
 ios mlx-swift mlboydaisuke/LFM2.5-1.2B-Thinking-MLX-w4h8 native-benchmark-1024x256 runs=4 cool-wait=30 context-tokens=2048 turns=lfm2.5-1.2b-thinking
+ios llama.cpp mlboydaisuke/edge-llm-bench-files/LFM2.5-1.2B-Thinking/LFM2.5-1.2B-Thinking-Q4_0-head-emb-Q8_0.gguf short-chat runs=4 context-tokens=2048 turns=lfm2.5-1.2b-thinking
 ios llama.cpp mlboydaisuke/edge-llm-bench-files/LFM2.5-1.2B-Thinking/LFM2.5-1.2B-Thinking-Q4_0-head-emb-Q8_0.gguf native-benchmark-1024x256 runs=4 cool-wait=30 context-tokens=2048 turns=lfm2.5-1.2b-thinking
-ios litert-lm litert-community/LFM2.5-1.2B-Thinking/LFM2.5-1.2B-Thinking_int4 native-benchmark-1024x256 runs=4 cool-wait=30 context-tokens=2048 turns=lfm2.5-1.2b-thinking
 
 # --- LFM2.5-1.2B-Instruct w4h8
 ios litert-lm litert-community/LFM2.5-1.2B-Instruct/LFM2.5-1.2B-Instruct_int4 short-chat runs=4 context-tokens=2048 turns=lfm2.5-1.2b-instruct
-ios llama.cpp mlboydaisuke/edge-llm-bench-files/LFM2.5-1.2B-Instruct/LFM2.5-1.2B-Instruct-Q4_0-head-emb-Q8_0.gguf short-chat runs=4 context-tokens=2048 turns=lfm2.5-1.2b-instruct
+ios litert-lm litert-community/LFM2.5-1.2B-Instruct/LFM2.5-1.2B-Instruct_int4 native-benchmark-1024x256 runs=4 cool-wait=30 context-tokens=2048 turns=lfm2.5-1.2b-instruct
 ios mlx-swift mlboydaisuke/LFM2.5-1.2B-Instruct-MLX-w4h8 short-chat runs=4 context-tokens=2048 turns=lfm2.5-1.2b-instruct
 ios mlx-swift mlboydaisuke/LFM2.5-1.2B-Instruct-MLX-w4h8 native-benchmark-1024x256 runs=4 cool-wait=30 context-tokens=2048 turns=lfm2.5-1.2b-instruct
+ios llama.cpp mlboydaisuke/edge-llm-bench-files/LFM2.5-1.2B-Instruct/LFM2.5-1.2B-Instruct-Q4_0-head-emb-Q8_0.gguf short-chat runs=4 context-tokens=2048 turns=lfm2.5-1.2b-instruct
 ios llama.cpp mlboydaisuke/edge-llm-bench-files/LFM2.5-1.2B-Instruct/LFM2.5-1.2B-Instruct-Q4_0-head-emb-Q8_0.gguf native-benchmark-1024x256 runs=4 cool-wait=30 context-tokens=2048 turns=lfm2.5-1.2b-instruct
-ios litert-lm litert-community/LFM2.5-1.2B-Instruct/LFM2.5-1.2B-Instruct_int4 native-benchmark-1024x256 runs=4 cool-wait=30 context-tokens=2048 turns=lfm2.5-1.2b-instruct
 
 # --- Ministral 3 3B w4e8: followed from release to release, not ranked between runtimes
 #   llama.cpp: no file with the same bits is in the model list
@@ -167,20 +167,20 @@ ios mlx-swift mistralai/Ministral-3-3B-Instruct-2512 native-benchmark-1024x256 e
 # --- Granite 4.0 350M w8
 ios litert-lm litert-community/granite-4.0-350m-litert-lm short-chat runs=4 context-tokens=2048 turns=granite-4.0-350m
 ios litert-lm litert-community/granite-4.0-350m-litert-lm short-chat backend=cpu runs=4 context-tokens=2048 turns=granite-4.0-350m
-ios llama.cpp ibm-granite/granite-4.0-350m-GGUF/granite-4.0-350m-Q8_0 short-chat runs=4 context-tokens=2048 turns=granite-4.0-350m
-ios mlx-swift mlx-community/granite-4.0-350m-8bit short-chat runs=4 context-tokens=2048 turns=granite-4.0-350m
-ios mlx-swift mlx-community/granite-4.0-350m-8bit native-benchmark-1024x256 runs=4 cool-wait=30 context-tokens=2048 turns=granite-4.0-350m
-ios llama.cpp ibm-granite/granite-4.0-350m-GGUF/granite-4.0-350m-Q8_0 native-benchmark-1024x256 runs=4 cool-wait=30 context-tokens=2048 turns=granite-4.0-350m
 ios litert-lm litert-community/granite-4.0-350m-litert-lm native-benchmark-1024x256 backend=cpu runs=4 cool-wait=30 context-tokens=2048 turns=granite-4.0-350m
 ios litert-lm litert-community/granite-4.0-350m-litert-lm native-benchmark-1024x256 runs=4 cool-wait=30 context-tokens=2048 turns=granite-4.0-350m
+ios mlx-swift mlx-community/granite-4.0-350m-8bit short-chat runs=4 context-tokens=2048 turns=granite-4.0-350m
+ios mlx-swift mlx-community/granite-4.0-350m-8bit native-benchmark-1024x256 runs=4 cool-wait=30 context-tokens=2048 turns=granite-4.0-350m
+ios llama.cpp ibm-granite/granite-4.0-350m-GGUF/granite-4.0-350m-Q8_0 short-chat runs=4 context-tokens=2048 turns=granite-4.0-350m
+ios llama.cpp ibm-granite/granite-4.0-350m-GGUF/granite-4.0-350m-Q8_0 native-benchmark-1024x256 runs=4 cool-wait=30 context-tokens=2048 turns=granite-4.0-350m
 
 # --- Qwen3-4B w4
 ios litert-lm litert-community/Qwen3-4B short-chat runs=4 context-tokens=2048 turns=qwen3-4b
-ios llama.cpp mlboydaisuke/edge-llm-bench-files/Qwen3-4B/Qwen3-4B-Q4_0-pure.gguf short-chat runs=4 context-tokens=2048 turns=qwen3-4b
+ios litert-lm litert-community/Qwen3-4B native-benchmark-1024x256 runs=4 cool-wait=30 context-tokens=2048 turns=qwen3-4b
 ios mlx-swift Qwen/Qwen3-4B-MLX-4bit short-chat runs=4 context-tokens=2048 turns=qwen3-4b
 ios mlx-swift Qwen/Qwen3-4B-MLX-4bit native-benchmark-1024x256 runs=4 cool-wait=30 context-tokens=2048 turns=qwen3-4b
+ios llama.cpp mlboydaisuke/edge-llm-bench-files/Qwen3-4B/Qwen3-4B-Q4_0-pure.gguf short-chat runs=4 context-tokens=2048 turns=qwen3-4b
 ios llama.cpp mlboydaisuke/edge-llm-bench-files/Qwen3-4B/Qwen3-4B-Q4_0-pure.gguf native-benchmark-1024x256 runs=4 cool-wait=30 context-tokens=2048 turns=qwen3-4b
-ios litert-lm litert-community/Qwen3-4B native-benchmark-1024x256 runs=4 cool-wait=30 context-tokens=2048 turns=qwen3-4b
 
 # Not in this list yet:
 #   Gemma 4 26B A4B: its files with the same bits are 16.9 GB; this run takes files of up to 3.4 GB

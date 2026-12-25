@@ -1828,8 +1828,12 @@ def week_rows(where: str, label: str, arms: dict, missing: dict[str, str], base:
             out += [row(a, WEEK_TEXT, runs(a, WEEK_TEXT), rest) for a in order]
             out += [row(a, "native-benchmark-20x128", runs(a, "native-benchmark-20x128"), "cooldown=5") for a in order]
     elif where == "ios":
-        out += [row(a, WEEK_SHORT, "runs=4") for a in order]  # the first start does not count
-        out += [row(a, WEEK_FORCED, "runs=4", "cool-wait=30") for a in reversed(order)]
+        # each engine's rows together: for a job that goes back to an engine the phone lab installs its app again, and that start can fail.
+        # llama.cpp's rows stand last, because its app ends with an abort. The first of the four runs does not count
+        for runtime in sorted(dict.fromkeys(a[0] for a in order), key=lambda r: r == "llama.cpp"):
+            mine = [a for a in order if a[0] == runtime]
+            out += [row(a, WEEK_SHORT, "runs=4") for a in mine]
+            out += [row(a, WEEK_FORCED, "runs=4", "cool-wait=30") for a in reversed(mine)]
     else:
         for turn, task in enumerate((WEEK_FORCED, WEEK_TEXT, WEEK_SHORT)):
             at = turn % len(order)
