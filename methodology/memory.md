@@ -61,6 +61,15 @@ The interesting deltas:
 - `peak_during_decode_mb - after_load_mb` ≈ KV cache + transient buffers
 - `after_generation_mb - after_load_mb` ≈ steady-state cost of an idle loaded model
 
+What an Android peak is made of: `conditions.memoryParts` (from 2026-12-24 on) has
+VmRSS's three parts, RssAnon, RssFile and RssShmem, at the highest read (`atPeak`)
+and at the middle one between the end of the load and the last token (`steady`), and
+when the peak came (`peakSeconds`, `peakDuring`: load, prompt, reply). The kernel's
+peak counts from the start of the process, so a short hill in the load is in it: the
+peak alone does not say what a running engine holds. On a GPU, RssFile is
+more than the model's file ([android.md](android.md) "GPU memory and VmRSS"). No
+number is made from these fields.
+
 ## Over time
 
 `./bench memory <record>` prints one run's memory with the load, the prompt and the reply apart, where the record holds that:

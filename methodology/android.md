@@ -241,6 +241,18 @@ records have none and get none.
   task (a fixed input of 1,024 tokens or more; a `native-benchmark-*` run only from the engine
   release on that `methodology/fairness-rules.md` §13 names) and on the NPU and GPU arms it pools at any fall, marked with
   the largest. A cell that has only runs past the line shows their middle with a note, in no order.
+- The sampler reads busy time from `/proc/stat` and subtracts the engine and GPU driver.
+  `conditions.besideCores` gives the average number of cores other programs used during
+  the pass or launch (`besideOver`). `besideEngineCores` counts only cores the engine could use.
+  Missing readings say nothing about how quiet the phone was. The phone compares process lists
+  around a launch and during rests. It reports the busiest programs, calling apps “another app”
+  and marking the runner's helpers “bench”. The lists stay on the phone.
+- `conditions.gpuState` gives the GPU clock limit and heat level before launch, temperatures
+  before and after, and time at each clock where available. Counters that include idle time
+  give no mean clock.
+- For LiteRT-LM, `conditions.gpuPrograms` counts graphs compiled or read from cache.
+  The summary uses `mem_state` for this and reads older launches from their logs.
+  A note names mixed starts. The order stays the same.
 - Battery level/state from `dumpsys battery` (disclose-hw-state).
 - Screen: benches run with USB attached. The screen state is read from the
   phone before every launch (`dumpsys power`, `mWakefulness`) and stamped in

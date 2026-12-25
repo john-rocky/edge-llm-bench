@@ -1959,7 +1959,7 @@ esac
                                 "--binname=llama-cli", f"--dir={run_cell.DEV_DIR}", "--timeout=20", "--command=llama-cli -h"],
                                capture_output=True, text=True).stdout.rstrip("\n")
         want = run_cell.sampler_shell("llama-cli -h", "llama-cli", f"{run_cell.DEV_DIR}/run_out.txt", env, "", "timeout -k 5 20 ")
-        shells[name or "flat", backend] = shown == want, shown.split(" && ")[0]
+        shells[name or "flat", backend] = shown == want, re.findall(r"(?:^|; )(cd \S+) && ", shown)[0]
     ok(all(same for same, _ in shells.values()) and [folder for _, folder in shells.values()] == [
         f"cd {run_cell.DEV_DIR}{below}" for below in (
             f"/engines/{eng_tag}/lib", *[f"/engines/{eng_tag}-snapdragon/bin"] * 2, "")],
@@ -2409,6 +2409,8 @@ XNNPACK_BUILD_LINE = ("VERBOSE: XNNPack weight cache build for '/data/local/tmp/
                       "litert-community_Qwen3-1.7B_Qwen3_1.7B.litertlm_1792058400_29.xnnpack_cache' started.\n")
 XNNPACK_LOADED_LINE = ("VERBOSE: XNNPack weight cache loaded from '/data/local/tmp/llmbench/models/"
                        "litert-community_Qwen3-1.7B_Qwen3_1.7B.litertlm_1792058400_29.xnnpack_cache'.\n")
+GPU_GRAPH_LINE = ("I0000 00:00:1792058699.900000    4242 delegate_kernel.cc:1017] Initializing OpenCL-based API "
+                  "from serialized data.\n")
 GPU_LOADED_LINE = ("I0000 00:00:1792058700.100000    4242 delegate_kernel.cc:866] Initialized InferenceContext "
                    "from serialized data.\n")
 
@@ -2456,10 +2458,10 @@ def synthesize_session(st, sid, body):
                   f"start_battery_begin\n{batt}start_battery_end\nend_epoch={start + 41}\n"
                   f"end_ns={start + 41}023456789\nend_thermal=Thermal Status: 1\nend_wakefulness=  mWakefulness=Dozing\n"
                   f"end_stay_on=0\nend_battery_begin\n{batt.replace('301', '322')}end_battery_end\n")
-            # CPU: run 1 builds the XNNPACK weight cache, later runs load it; GPU (the 1K fixture holds no
-            # cache line): run 1 compiles, later runs load the serialized InferenceContext
+            # CPU: run 1 builds the XNNPACK weight cache, later runs load it; GPU (the 1K fixture holds no such
+            # line): every run sets up a graph, run 1 compiles it, later runs load the serialized InferenceContext
             if gpu:
-                cache = GPU_LOADED_LINE if i > 1 else ""
+                cache = GPU_GRAPH_LINE + (GPU_LOADED_LINE if i > 1 else "")
             else:
                 cache = XNNPACK_LOADED_LINE if i > 1 else XNNPACK_BUILD_LINE
             write(os.path.join(out, f"run{i}.log"),
@@ -2965,6 +2967,9 @@ def check_gpu_accelerator(tmp, ddp, plan_s, session):
                       " registered" in line for v, line in got(pulled)),
        f"DDP gpu, the logs as pulled: gpuAccelerator prebuilt-dynamic with the Dynamically loaded line "
        f"({len(pulled)} records; {got(pulled)[:1]})")
+    programs = [r["conditions"].get("gpuPrograms") for r in pulled]
+    ok(pulled and all(p and p["state"] in ("compiled", "cache", "partly") and 0 <= p["fromCache"] <= p["graphs"] for p in programs),
+       f"DDP gpu, the logs as pulled: gpuPrograms says where the GPU programs came from ({programs})")
     st = records("static", "gpu", line=static, strip=True)
     ok(st and got(st) == [("static-source", static)] * len(st),
        f"DDP gpu, the Statically linked line instead: gpuAccelerator static-source with it ({got(st)[:1]})")
@@ -2972,7 +2977,7 @@ def check_gpu_accelerator(tmp, ddp, plan_s, session):
     ok(none and got(none) == [("unknown", None)] * len(none),
        f"DDP gpu, neither line: gpuAccelerator unknown, no line ({got(none)[:1]})")
     cpu = records("cpu", "cpu")
-    ok(cpu and all("gpuAccelerator" not in r["conditions"] for r in cpu),
+    ok(cpu and all("gpuAccelerator" not in r["conditions"] and "gpuPrograms" not in r["conditions"] for r in cpu),
        f"DDP cpu: no gpuAccelerator ({len(cpu)} records)")
 
 

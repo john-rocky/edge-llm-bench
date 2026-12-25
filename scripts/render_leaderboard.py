@@ -342,7 +342,21 @@ def _noted(rows):
 
 def beside_words(a, side):
     """Every kind of words for the "warm" or the "cold" number of an arm_row result."""
-    return "; ".join(filter(None, (a[f"{side}_told"], a[f"{side}_noted"], a[f"{side}_stopped"], a.get(f"{side}_build"), a.get("mlx_words"))))
+    return "; ".join(filter(None, (a[f"{side}_told"], a[f"{side}_noted"], a[f"{side}_stopped"], a.get(f"{side}_build"), a.get("mlx_words"), a.get(f"{side}_programs"))))
+
+
+def gpu_programs_words(rows):
+    """What stands beside a LiteRT-LM number of a phone's GPU whose launches had their GPU programs from different places (summary
+    mem_state): "GPU programs compiled in 3 launches, taken from the engine's cache in 4". "" where all had them from one place and
+    where it is not known of two launches. It takes no order away."""
+    known = collections.Counter(r.get("mem_state") or "" for r in rows)
+    unknown = known.pop("", 0)
+    if len(known) < 2:
+        return ""
+    said = [f"{words} in {known[state]}" for state, words in (("compiled", "compiled"), ("cache", "taken from the engine's cache"),
+                                                               ("partly", "partly compiled")) if known[state]]
+    said[0] += " launch" if said[0].endswith(" in 1") else " launches"
+    return "GPU programs " + ", ".join(said) + (f", not known in {unknown}" if unknown else "")
 
 
 # THE one place that says whether two numbers may be ranked and which one is ahead (same-state-rule): every table, page
@@ -5306,7 +5320,8 @@ def arm_row(rows, include_cpu_capped=False, later=False, first=False):
         # what the replies behind the two say of them: why they are in no order, and an end before the token budget
         **{f"{side}_{what}": words([r for r in meas if r["cold_run"] == flag and fnum(r["decode_tps"])])
            for side, flag in (("warm", "False"), ("cold", "True"))
-           for what, words in (("told", run_flags.told_words), ("noted", _noted), ("stopped", run_flags.stopped_words))},
+           for what, words in (("told", run_flags.told_words), ("noted", _noted), ("stopped", run_flags.stopped_words),
+                                 ("programs", gpu_programs_words))},
         # and of the program behind the one that the row headlines (OUR_BUILDS_TSV)
         **{f"{side}_build": _our_build(p_runs[0].get("platform"), (p_runs[0]["runtime"], {"model_id": p_runs[0]["model_id"], "programs": programs}))[1] if value and (p_regime or ("warm" if wmed else "cold")) == side else ""
            for side, value in (("warm", wmed), ("cold", cmed))},

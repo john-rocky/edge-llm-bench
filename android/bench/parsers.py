@@ -1450,6 +1450,24 @@ def litert_gpu_accelerator(text):
     return value, line
 
 
+GPU_GRAPH = re.compile(r"Initializing \w+-based API from serialized data")  # once for every graph the engine sets up on the GPU
+GPU_GRAPH_CACHED = "Initialized InferenceContext from serialized data"       # after it, where that graph came ready from the cache
+
+
+def litert_gpu_programs(text):
+    """conditions.gpuPrograms of a LiteRT-LM launch on a phone's GPU, from its engine output: did it compile the GPU programs of the
+    model's graphs, or did it take them from the cache file that an earlier launch had written?
+    {"state": "compiled" (every graph), "cache" (every graph from the file) or "partly", "graphs": how many graphs the engine set
+    up on the GPU, "fromCache": how many of them came from the file}; None where the log does not say (a build or a log level without
+    these lines, a launch that ended before them). GPU_GRAPH alone says nothing of the cache, although it speaks of serialized
+    data: a launch that compiles prints it too. metrics.firstEver, the first launch of a model, does not say it either."""
+    out = (text or "").split("===ENGINE_OUTPUT===", 1)[-1]
+    graphs, cached = len(GPU_GRAPH.findall(out)), out.count(GPU_GRAPH_CACHED)
+    if not graphs or cached > graphs:
+        return None
+    return {"state": "compiled" if not cached else "cache" if cached == graphs else "partly", "graphs": graphs, "fromCache": cached}
+
+
 def ynnpack_counts(text):
     """Counts of YNNPACK per-op lines and lines reporting positive partitions."""
     return _litert_evidence(text)[1]

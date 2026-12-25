@@ -322,6 +322,18 @@ jobs:
           curl -fL "https://github.com/john-rocky/edge-llm-bench/releases/download/android-litert-lm-$TAG/litert-lm-$TAG-android-arm64.tar.gz" \
             | tar xz -C "$RUNNER_TEMP/android-bin" && mv "$RUNNER_TEMP/android-bin/litert-lm-$TAG-android-arm64" "$RUNNER_TEMP/android-bin/$TAG"
       # the tests of .github/tests.tsv, written by scripts/every_test_runs.py --write
+      - name: did a phone's GPU launch compile its GPU programs or take them from the cache, from the log to the words beside the number
+        if: ${{ !cancelled() }}
+        run: python scripts/test_gpu_programs.py
+      - name: what an engine's resident memory was made of on a phone, and when it was highest
+        if: ${{ !cancelled() }}
+        run: python android/bench/test_memory_parts.py
+      - name: what other programs took of the cores beside a launch and beside each pass (no phone)
+        if: ${{ !cancelled() }}
+        run: python android/bench/test_beside_cores.py
+      - name: the GPU's clock and heat in a record, in the forms the phones give it (no phone)
+        if: ${{ !cancelled() }}
+        run: python android/bench/test_gpu_state.py
       - name: Android driver, end to end (fake adb)
         if: ${{ !cancelled() }}
         run: python android/bench/selftest.py

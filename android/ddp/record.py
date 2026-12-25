@@ -649,7 +649,8 @@ def records_for_execution(job, exec_dir, out_dir, meta):
         # came from, with the engine's line (scripts/session_check.py gpu-accelerator-static)
         if plain_arm(job["arm"]) == "litert-lm-gpu":
             accel_value, accel_line = parsers.litert_gpu_accelerator(console)
-            side_cond = dict(side_cond, gpuAccelerator=accel_value, gpuAcceleratorLine=accel_line)
+            side_cond = dict(side_cond, gpuAccelerator=accel_value, gpuAcceleratorLine=accel_line,
+                             gpuPrograms=parsers.litert_gpu_programs(console))
         remarks = []        # flags that only tell something: such a run counts and is clean
         if runtime == "llama.cpp":  # as run_cell: which files the engine took its parts from
             side_cond = dict(side_cond, engineParts=parsers.llama_engine_parts(console))

@@ -274,7 +274,8 @@ def llama_bench(cmd, side):
 
 def engine(cmd):
     with open(os.path.join(STATE, "engine_cmds"), "a") as fh:
-        fh.write(cmd.split(" >", 1)[0] + "\\n")
+        # the launch itself, from its cd on: what the runner reads of the phone before it is no engine
+        fh.write(cmd[cmd.find("; cd ") + 2 if "; cd " in cmd else 0:].split(" >", 1)[0] + "\\n")
     sched = os.path.join(STATE, "schedule.json")
     q = json.load(open(sched))
     d = q.pop(0) if q else 20.0
@@ -918,7 +919,7 @@ CPU_LLAMA_KEYS = {
               "model.file model.sha256 model.bytes task timestamp device.modelIdentifier device.systemName "
               "device.systemVersion device.securityPatch device.systemBuild device.soc device.product device.batteryLevel "
               "device.batteryState conditions.sampler conditions.cpuAffinity conditions.cpuSetupForm conditions.engineCommand conditions.cpusAllowedList "
-              "conditions.cpuMaxFreqMHz conditions.contextTokens conditions.chatMode conditions.thinking "
+              "conditions.cpuMaxFreqMHz conditions.memoryParts conditions.contextTokens conditions.chatMode conditions.thinking "
               "conditions.thermalRawStatus conditions.thermalRawStatusFinal "
               "conditions.batteryTemperatureInitialC conditions.batteryTemperatureFinalC conditions.clockWait "
               "conditions.screen conditions.screenSource conditions.stayOnWhilePluggedIn conditions.elapsedSeconds "
@@ -930,7 +931,7 @@ CPU_LLAMA_KEYS = {
              "model.file model.sha256 model.bytes task timestamp device.modelIdentifier device.systemName "
              "device.systemVersion device.securityPatch device.systemBuild device.soc device.product device.batteryLevel "
              "device.batteryState conditions.sampler conditions.cpuAffinity conditions.cpuSetupForm conditions.engineCommand conditions.cpusAllowedList "
-             "conditions.cpuMaxFreqMHz conditions.contextTokens conditions.chatMode conditions.thinking "
+             "conditions.cpuMaxFreqMHz conditions.memoryParts conditions.contextTokens conditions.chatMode conditions.thinking "
              "conditions.thermalRawStatus conditions.thermalRawStatusFinal "
              "conditions.batteryTemperatureInitialC conditions.batteryTemperatureFinalC conditions.clockWait "
              "conditions.screen conditions.screenSource conditions.elapsedSeconds conditions.exitCode conditions.engineParts conditions.threads conditions.threadsChosenBy "
@@ -1374,6 +1375,8 @@ def check_captures():
            == [("unknown", None)] * 2,
            "flat gpu: every record names gpuAccelerator, unknown with no line (the fake flat engine prints no "
            f"registration line) (got {[(r['conditions'].get('gpuAccelerator'), r['conditions'].get('gpuAcceleratorLine')) for _, r in lit]})")
+        ok([r["conditions"].get("gpuPrograms", "absent") for _, r in lit + lla] == [None] * 2 + ["absent"] * len(lla),
+           "a LiteRT-LM GPU record names gpuPrograms, null where the engine prints no line of it; a llama.cpp record does not")
         ok(all("gpuAccelerator" not in r["conditions"] for _, r in lla),
            "a llama.cpp record names no gpuAccelerator")
         ok(os.path.exists(os.path.join(out_a, r1["provenance"]["rawLog"])),
@@ -1385,6 +1388,8 @@ def check_captures():
         and r["metrics"]["memoryPeakResidentMB"] >= r["metrics"]["memoryMedianResidentMB"]
         and "VmHWM" in r["provenance"].get("rssBasis", "") for _, r in lit + lla),
        "memoryPeakResidentMB = largest VmHWM read / 1024 >= the VmRSS median, rssBasis recorded")
+    ok(all(r["conditions"]["memoryParts"]["atPeak"]["residentMB"] == round(520000 / 1024, 1) for _, r in lit + lla),
+       "every arm's record says what its resident memory was made of (memoryParts)")
     ok(["depends on the GPU (methodology/android.md" in r["provenance"]["rssBasis"] for _, r in lit + lla] == [True] * 2 + [False] * 2,
        "LiteRT-LM on a phone's GPU: rssBasis says that the GPU's buffers may be missing; llama.cpp on the CPU does not")
     ok(len(lit + lla) == 4 and all(
@@ -2604,7 +2609,7 @@ def check_side_builds():
 
     def parts_found(engine_dir):
         shell = run_cell.sampler_shell(f"{engine_dir}/bin/llama-cli", "llama-cli", "/dev/null", run_cell.launch_env(engine_dir))
-        head = shell[:shell.index(" >/dev/null")].replace("/data/local/tmp/llmbench", fake)
+        head = shell[shell.index("; cd ") + 2:shell.index(" >/dev/null")].replace("/data/local/tmp/llmbench", fake)
         return subprocess.run(["sh", "-c", head], capture_output=True, text=True).stdout.split()
 
     ok(parts_found(side) == ["b99999"] and parts_found(side + "-snapdragon") == [],

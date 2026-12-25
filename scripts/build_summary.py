@@ -1062,6 +1062,17 @@ def _log_gpu_programs(path):
         return gpu_programs(fh.read())
 
 
+def gpu_programs_of(f, d):
+    """Read the recorded GPU cache state first. Older launches have only the log."""
+    if d.get("runtime") != "litert-lm-gpu" or platform_of(d) != "android":
+        return ""
+    conditions = d.get("conditions") or {}
+    if "gpuPrograms" in conditions:
+        return (conditions["gpuPrograms"] or {}).get("state") or ""
+    log = raw_log_of(f, d)
+    return _log_gpu_programs(log) if log else ""
+
+
 REPLY_TOKENS = re.compile(r"-gen(\d+)|-benchmark-\d+x(\d+)")
 
 
@@ -1630,7 +1641,7 @@ def device_row(f, d, screens, campaign=None, raw_dirs=None):
         # which of its two values is the memory of this run: MIDDLE = the steady one (a Mac's and an iPhone's sampler begins after the load),
         # "" = the peak; and whether a phone's GPU found its compiled programs. Two that differ in one of these are never compared
         "mem_way": MIDDLE if loaded or m.get("memoryMedianMB") else "",
-        "mem_state": _log_gpu_programs(log) if d.get("runtime") == "litert-lm-gpu" and platform_of(d) == "android" and (log := raw_log_of(f, d)) else "",
+        "mem_state": gpu_programs_of(f, d),
         # LiteRT-LM's first output token after the prompt (2026-12-23), appended last: ttft_ms is the engine's own
         # number there, which adds a mean decode step and measures nothing
         "first_step_ms": first_step,

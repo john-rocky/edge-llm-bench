@@ -2126,6 +2126,67 @@ def start_dir(env):
     return own[1] + ("/bin" if own[1].endswith("-snapdragon") else "/lib")
 
 
+# same-state-rule: a cell whose counted pass reads below 0.9 of the pass before it in the same launch, prompt or reply, says
+# "The phone slowed down during this run: the counted pass is more than 10 % slower than the pass before it."
+# That alone takes no order away; the order must also hold with the faster earlier pass. What follows is the record of why
+# it slowed: where a phone shows its GPU's clock to an ordinary user (Adreno; Mali; a devfreq device).
+GPU_NODES = "/sys/class/kgsl/kgsl-3d0 /sys/class/misc/mali0/device /sys/class/devfreq/*gpu*"
+# One read right before the engine starts and one right after it ended, none between. The files that count
+# (gpu_clock_stats, time_in_state, trans_stat) hold the time the GPU spent at each clock since the phone started, so
+# their difference over the launch says at which clocks it ran without a read during it. A file the phone does not
+# have or does not show is left out. A phone without
+# Adreno's files is asked for the GPU's temperature and the level heat holds its clock at through the thermal service instead,
+# in its block of current values (the block of cached ones before it can be hours old). Otherwise builtins only, no process.
+# The space after each < and > stays: a tool that looks for the program in a launch command takes "<$d/$f" for one.
+GPU_READ = ("gpu_state() { for d in " + GPU_NODES + "; do for f in max_clock_mhz thermal_pwrlevel temp freq_table_mhz "
+            "gpu_clock_stats time_in_state trans_stat; do [ -r $d/$f ] && while read -r l; do "
+            "echo \"GPUSTATE $1 $f $l\"; done < $d/$f; done; done 2> /dev/null; "
+            "[ -d /sys/class/kgsl/kgsl-3d0 ] || dumpsys -t 2 thermalservice 2> /dev/null | { hal=; while read -r l; do case $l in "
+            "Current*) hal=1;; *static*) hal=;; Temperature*mType=1,*|CoolingDevice*mType=3,*) "
+            "[ -z \"$hal\" ] || echo \"GPUSTATE $1 heat $l\";; esac; done; }; }; ")
+
+
+# same-state-rule: what other programs took of the phone's cores beside a launch, all in 1/100 s.
+# beside_tick, before the engine starts and on each tick of the sampler, builtins only: how long the phone's cores have worked
+# since it started, together and one by one (/proc/stat), the engine's own time and its major page faults (/proc/<pid>/stat), and
+# the time of the GPU driver's kernel threads, which work for the engine (31 s of kgsl_hwsched in one GPU launch on a Galaxy S26).
+# beside_mark: which programs took 1 % of a core or more since the last list of all processes (about 0.1 s on a Galaxy S26, one ps
+# and the comparison), the core each last ran on, "bench" for a helper of this launch, and what those took together. The log is public, and what
+# is installed on a phone does not belong there: the list itself is not printed, and a process of an app, whoever made it, is
+# "another app" (Android gives apps the user ids from 10000 on, in each hundred thousand of a further user). The list is made after
+# the engine ended and once in the rest between two passes, when neither the engine nor the GPU driver has worked for ten ticks
+# (a helper that is gone at the end is still there to be named then). An engine that waits as long inside a pass gets it there.
+# beside_engine: names the process the sampler watches when it is one of this launch (its session). The sampler takes the newest
+# process with the tool's name in its command line, and one that somebody else runs can carry that name too.
+# Nothing here may end a launch: a value that is missing counts as 0, and the list is worked through in a shell of its own.
+BESIDE_READ = (
+    "beside_list() { ps -A -o PID,UID,PSR,TIME+,NAME 2> /dev/null; }; "
+    "beside_start() { local l p x; read -r l < /proc/$$/stat; set -- ${l##*\\) }; sid=$4; lt=$EPOCHREALTIME; list=$(beside_list); "
+    "gd=; for p in $(echo \"$list\" | grep -E \"[[](kgsl|gmu|mali|pvr)\" | while read -r p x; do echo $p; done); do "
+    "gd=\"$gd /proc/$p/stat\"; done; }; "
+    "beside_mark() { local now t w own b y p u c m n h v d o; t=$EPOCHREALTIME; now=$(beside_list); "
+    "own=\" $(echo $(ps -s $sid -o PID 2> /dev/null)) \"; echo \"BESIDE from $lt to $t\"; "
+    "{ echo \"$list\" | grep -vxF -e \"$now\"; echo =; echo \"$now\" | grep -vxF -e \"$list\"; } | { b=; y=0; w=${t%.*}; o=${lt%.*}; w=$((${w:-0} - ${o:-0})); "
+    "[ $w -ge 10 ] || w=10; while read -r p u c m n; do "
+    "case $p in =) b=1; continue;; *[!0-9]*|\"\") continue;; esac; case $n in \"[kgsl\"*|\"[gmu\"*|\"[mali\"*|\"[pvr\"*) continue;; esac; "
+    "h=00; case $m in *.*) h=${m#*.}; m=${m%.*};; esac; v=$((${m%:*} * 6000 + 1${m#*:}$h - 10000)); "
+    "[ -n \"$b\" ] || { eval \"T$p=$v\"; continue; }; [ \"$p\" = \"$epid\" ] && continue; "
+    "eval \"d=\\${T$p:-0}\"; [ $d -le $v ] || d=0; d=$((v - d)); o=-; case $own in *\" $p \"*) o=bench; y=$((y + d));; esac; "
+    "[ $d -lt $w ] && continue; [ $((u % 100000)) -lt 10000 ] || n=\"another app\"; "
+    "echo \"BESIDE $d $c $o $p $n\"; done; echo \"BESIDE bench $y\"; }; list=$now; lt=$t; }; "
+    "beside_engine() { local x; read -r x < /proc/$epid/stat || return; set -- ${x##*\\) }; x=${x%%\\)*}; "
+    "[ $4 = $sid ] && echo \"BESIDEOF $epid ${x#*\\(}\"; } 2> /dev/null; "
+    "beside_tick() { local x u n s w q r t o g p l c k f; c=; o=-; g=0; f=0; { read -r x u n s w w q r t w; while read -r k l; do "
+    "case $k in cpu*) set -- $l 0 0 0 0 0 0 0 0; c=\"$c ${k#cpu}:$(($1 + $2 + $3 + $6 + $7 + $8))\";; *) break;; esac; done; } < /proc/stat; "
+    "[ -n \"$epid\" ] && read -r l < /proc/$epid/stat && { set -- ${l##*\\) } 0 0 0 0 0 0 0 0 0 0 0 0 0; o=$((${12} + ${13})); f=${10}; }; "
+    "for p in $gd; do read -r l < $p && { set -- ${l##*\\) } 0 0 0 0 0 0 0 0 0 0 0 0 0; g=$((g + ${12} + ${13})); }; done; "
+    "echo \"BUSY $EPOCHREALTIME $u $n $s $q $r $t $o $g $f$c\"; [ $o = - ] && return; "
+    "if [ $((o + g - bo)) -le 1 ]; then bi=$((bi + 1)); else bi=0; bw=1; fi; bo=$((o + g)); "
+    "[ $bi -lt 10 ] || [ -z \"$bw\" ] || { bw=; beside_mark; }; } 2> /dev/null; ")
+BESIDE_START = "epid=; bo=0; bi=0; bw=; beside_start; beside_tick; "
+BESIDE_ENGINE = "beside_engine; "
+
+
 def sampler_shell(cmd, binname, output_file, env="LD_LIBRARY_PATH=.", taskset_prefix="",
                   timeout_prefix="", sockets=False, kernels=None):
     """The on-device shell of one launch: the engine in the background with its output in
@@ -2145,8 +2206,9 @@ def sampler_shell(cmd, binname, output_file, env="LD_LIBRARY_PATH=.", taskset_pr
     # cat looked for run_out.txt in the wrong cwd while the engine ran fine).
     # VmHWM is the kernel's high-water mark, so a peak between two 0.5 s
     # VmRSS reads is not lost; Cpus_allowed_list is where the engine may run
-    # (LiteRT-LM sets its own affinity)
-    rss_command = "grep -E 'VmRSS|VmHWM|Cpus_allowed_list'"
+    # (LiteRT-LM sets its own affinity); RssAnon, RssFile and
+    # RssShmem are the three parts of VmRSS (memory_parts), and the tick's BUSY line is their time
+    rss_command = "grep -E 'VmRSS|VmHWM|RssAnon|RssFile|RssShmem|Cpus_allowed_list'"
     # cpu-cap-rule: each policy's hardware maximum and CPUs once, then every
     # policy's scaling_max_freq at launch and on each tick, printed with its time
     # when it changes (read is a builtin: no process per tick)
@@ -2177,13 +2239,13 @@ def sampler_shell(cmd, binname, output_file, env="LD_LIBRARY_PATH=.", taskset_pr
                    f"then echo 'GPUKERNELS {kernels}'; kn={KERNEL_LOOKS}; elif [ $kn = {KERNEL_LOOKS} ] && kill -0 $epid 2>/dev/null; "
                    "then echo 'GPUKERNELS -'; fi; }; ") if kernels else ""
     kernel_head = "kn=0; " if kernels else ""
-    return (f"cd {start_dir(env)} && {env} {taskset_prefix}{timeout_prefix}{cmd} "
+    return (GPU_READ + BESIDE_READ + "gpu_state start; " + BESIDE_START + f"cd {start_dir(env)} && {env} {taskset_prefix}{timeout_prefix}{cmd} "
             f">{output_file} 2>&1 </dev/null & pid=$!; " + cpu_head + cpu_tick +
             f"sleep 1; epid=$(pgrep -n -f {binname}); [ -z \"$epid\" ] && epid=$pid; "
-            f"sk=; {part_head}{kernel_head}while kill -0 $pid 2>/dev/null; do {part_tick}{kernel_tick}"
+            + BESIDE_ENGINE + f"sk=; {part_head}{kernel_head}while kill -0 $pid 2>/dev/null; do {part_tick}{kernel_tick}"
             f"{rss_command} /proc/$epid/status 2>/dev/null; " + (sock_tick if sockets else "") + cpu_tick
-            + "sleep 0.5; done; "
-            f"wait $pid; ec=$?; echo ===ENGINE_OUTPUT===; cat {output_file}; echo EXIT_CODE=$ec")
+            + "beside_tick; sleep 0.5; done; "
+            f"wait $pid; ec=$?; gpu_state end; beside_mark; echo ===ENGINE_OUTPUT===; cat {output_file}; echo EXIT_CODE=$ec")
 
 
 def run_once(cmd, binname, serial, timeout, env="LD_LIBRARY_PATH=.", sockets=False, mask=None, kernels=None):
@@ -2469,6 +2531,8 @@ def two_pass_launch(console, runtime, context_tokens, budget, rest, mask=None, c
     written = [m["generatedTokenCount"] for m in metrics[:2] if m.get("generatedTokenCount") is not None]
     if written and max(written) - min(written) > 1:     # one more or less: some engines count the steps after the first token
         checks["protocolFlags"].append("reply-tokens-differ-between-passes")
+    memory = memory_parts(console, [(start, metrics[n].get("timeToFirstTokenMS") if n < len(metrics) else None, end)
+                                    for n, (start, end) in enumerate(times)])
     began = cpu_timeline(console) if sent is not None else []       # the sampler's first line: the launch, by the phone's clock
     ahead = began[0][0] - sent if began else 0
     passes = []
@@ -2490,7 +2554,8 @@ def two_pass_launch(console, runtime, context_tokens, budget, rest, mask=None, c
             one["engineReport"] = own["report"]
         if own.get("questionToFirstTokenMS") is not None and n < len(metrics) and metrics[n]:
             metrics[n]["questionToFirstTokenMS"] = own["questionToFirstTokenMS"]    # with what the engine does before its own clock starts
-        passes.append({"metrics": metrics[n] if n < len(metrics) else {}, "conditions": {**one, **cpu}, "read": own,
+        passes.append({"metrics": metrics[n] if n < len(metrics) else {},
+                       "conditions": {**one, **cpu, **beside_cores(console, start, end), **memory}, "read": own,
                        "reply": replies[n] if n < len(replies) else "", "capped": capped,
                        "flags": [f"pass-{n + 1}-not-counted"] if n > 1 else []})
     if passes[0]["metrics"]:
@@ -2520,8 +2585,254 @@ def cpu_conditions(console, mask=None):
     "cpus": the policy's CPUs}} in MHz. capped = the
     policies of the engine's CPUs whose min sat below hw: the engine's CPUs are every
     Cpus_allowed_list it was read with (LiteRT-LM widens its own affinity mid-launch),
-    else the launch mask, else every CPU."""
-    return cpu_caps(*cpu_reads(console), mask)
+    else the launch mask, else every CPU. conditions.gpuState = gpu_state's."""
+    conditions, capped = cpu_caps(*cpu_reads(console), mask)
+    gpu = gpu_state(console)
+    if gpu:
+        conditions["gpuState"] = gpu
+    return {**conditions, **beside_cores(console), **memory_parts(console)}, capped
+
+
+def memory_reads(console):
+    """The sampler's reads of the engine's memory in one launch -> (reads, began). reads = [{"VmHWM", "VmRSS", "RssAnon", "RssFile",
+    "RssShmem": kB, "at": epoch seconds}] in order, a value that the kernel or the log does not give left out; began = the time of
+    the sampler's first line, just before the engine's program starts, None in a log without the times."""
+    reads, now, began = [], {}, None
+    for line in console.split("===ENGINE_OUTPUT===", 1)[0].splitlines():
+        words = line.split()
+        name = words[0][:-1] if len(words) == 3 and words[2] == "kB" and words[1].isdigit() else None
+        if name in ("VmHWM", "VmRSS", "RssAnon", "RssFile", "RssShmem"):
+            if name in now:     # the next read, and no time between the two
+                reads.append(now)
+                now = {}
+            now[name] = int(words[1])
+        elif words[:1] == ["BUSY"] and len(words) > 1 and re.fullmatch(r"\d+\.\d+", words[1]):
+            began = float(words[1]) if began is None else began
+            if now:
+                reads.append({**now, "at": float(words[1])})
+                now = {}
+    return [r for r in reads + [now] if "VmRSS" in r and "VmHWM" in r], began
+
+
+def memory_parts(console, passes=()):
+    """What the engine's resident memory was made of, and when it was highest -> {"memoryParts": {...}}, {} for a launch without
+    a read:
+      atPeak       the first read within 1 % of the highest VmRSS read: residentMB (VmRSS) = anonMB (RssAnon: the program's own
+                   memory) + fileMB (RssFile: pages of files, and on some GPUs the driver's buffers, methodology/android.md) +
+                   shmemMB (RssShmem: shared memory); null where the kernel does not give a part. atSeconds = its time since the
+                   launch. The kernel's own peak (memoryPeakResidentMB) can be higher: a hill between two reads
+      steady       the same of the middle one, by size, of the reads from the end of the load to the last token, the higher of two
+                   middle ones: the window of the page's memory number. null where the log does not say when they were
+      peakSeconds  [from, to] since the launch: between these two reads VmHWM came within 1 % of its last value
+      peakDuring   what the engine did between them, in the order of time: "load", "prompt" and "reply" ("pass 2 prompt" from
+                   the second pass on), "rest", "exit"; left out where the log does not have the passes' times
+    MiB. passes = [(start, ms to the first token, end)] of the launch's passes, epoch seconds; without them LiteRT-LM's own log lines
+    give start and end, and for llama-bench, which has no time of its load, the last seconds of the launch are the window, as many
+    as its timed samples took."""
+    reads, began = memory_reads(console)
+    if not reads:
+        return {}
+
+    def one(read):
+        parts = {field: round(read[name] / 1024, 1) if name in read else None for field, name in (
+            ("residentMB", "VmRSS"), ("anonMB", "RssAnon"), ("fileMB", "RssFile"), ("shmemMB", "RssShmem"))}
+        return {**parts, "atSeconds": round(read["at"] - began, 1) if "at" in read else None}
+
+    passes = passes or [(start, None, end) for start, end in parsers.litert_pass_times(console)]
+    known = passes and all(start is not None and end is not None for start, _, end in passes)
+    timed = [r for r in reads if "at" in r]
+    try:
+        worked = sum(sum(json.loads(x)) for x in re.findall(r'"samples_ns": (\[[^\]]*\])', console)) / 1e9
+    except (ValueError, TypeError):     # a log line fell between the numbers: no window, and the launch keeps its record
+        worked = 0
+    window = None
+    if known:
+        window = passes[0][0], passes[-1][2]
+    elif timed and worked:
+        window = timed[-1]["at"] - worked, timed[-1]["at"]
+    steady = None
+    if window and timed:
+        inside = sorted((r for r in timed if window[0] <= r["at"] <= window[1]), key=lambda r: r["VmRSS"])
+        steady = one(inside[len(inside) // 2] if inside else min(timed, key=lambda r: abs(r["at"] - sum(window) / 2)))
+    highest, mark = max(r["VmRSS"] for r in reads), max(r["VmHWM"] for r in reads)
+    seen = next(n for n, r in enumerate(reads) if r["VmHWM"] >= 0.99 * mark)
+    out = {"atPeak": one(next(r for r in reads if r["VmRSS"] >= 0.99 * highest)),
+           "steady": steady, "peakSeconds": None}
+    since, to = began if seen == 0 else reads[seen - 1].get("at"), reads[seen].get("at")
+    if since is None or to is None:
+        return {"memoryParts": out}
+    out["peakSeconds"] = [round(since - began, 1), round(to - began, 1)]
+    if known:
+        spans, last = [], began
+        for n, (start, first, end) in enumerate(passes, 1):
+            name = f"pass {n} " if n > 1 else ""
+            spans.append(("rest" if n > 1 else "load", last, start))
+            if first is None:
+                spans.append((f"pass {n}", start, end))
+            else:
+                spans += [(name + "prompt", start, start + first / 1000), (name + "reply", start + first / 1000, end)]
+            last = end
+        out["peakDuring"] = [name for name, a, b in spans + [("exit", last, float("inf"))] if a < to and b > since]
+    return {"memoryParts": out}
+
+
+def beside_reads(console):
+    """BESIDE_READ's lines of one launch -> (ticks, lists, engine). ticks = {"at", "busy": seconds the cores had worked, without
+    the engine's and the GPU driver's, "engine", "faults", "cores": {core: seconds it had worked, the engine's included}} in order;
+    lists = {"from", "to": the time between two lists of the processes, "used": [(seconds, name, core it last ran on, a helper of
+    this launch?, pid)], "bench": seconds of all those helpers}; engine = (pid, name), None where another process or only the shell or
+    the time limit around it was found."""
+    ticks, lists, engine = [], [], None
+    for line in console.split("===ENGINE_OUTPUT===", 1)[0].splitlines():
+        words = line.split()
+        try:
+            if words[:1] == ["BUSY"] and len(words) >= 11:
+                if words[8] == "-":     # not started yet: it has used nothing; later: it is gone
+                    if ticks:
+                        continue
+                    words[8] = "0"
+                now = [float(w) for w in words[1:11]]
+                ticks.append({"at": now[0], "busy": (sum(now[1:7]) - now[7] - now[8]) / 100, "engine": now[7] / 100,
+                              "faults": int(now[9]),
+                              "cores": {int(k): int(v) / 100 for k, v in (w.split(":") for w in words[11:])}})
+            elif words[:2] == ["BESIDE", "from"] and len(words) == 5:
+                lists.append({"from": float(words[2]), "to": float(words[4]), "used": [], "bench": 0.0})
+            elif words[:2] == ["BESIDE", "bench"] and lists:
+                lists[-1]["bench"] = int(words[2]) / 100
+            elif words[:1] == ["BESIDE"] and len(words) >= 6 and lists:
+                name = ("bench " if words[3] == "bench" else "") + " ".join(words[5:])
+                lists[-1]["used"].append((int(words[1]) / 100, name, int(words[2]), words[3] == "bench", words[4]))
+            elif words[:1] == ["BESIDEOF"] and len(words) >= 3:
+                engine = (words[1], " ".join(words[2:]))
+        except (ValueError, IndexError):    # another program's line fell into this one
+            continue
+    if engine and engine[1] in ("sh", "mksh", "timeout", "taskset"):
+        engine = None
+    return ticks, lists, engine
+
+
+def beside_cores(console, start=None, end=None):
+    """same-state-rule for one launch, or for its pass between start and end (epoch seconds); {} where it was not read:
+      besideCores         how many of the phone's cores other programs kept busy, on average. Other programs may run even on an idle phone.
+      besideEngineCores   the same on the cores the engine was allowed to run on (cpusAllowedList): there each of its threads
+                          waits for the slowest one, so one busy program can hold up all of them. 1.0 = one whole core
+      besideOver          "pass" or "launch": what the two run over. For a pass, from the last read before it to the first one
+                          after it, so up to half a second on each side counts with it
+      coreBusyPercent     {core: % of the time it worked}, the engine's own work included
+      besideNames         the three programs that took most, of those with 1 % of a core or more, "name:N%" of one core as in a
+                          Mac's busyOthers; "bench " before a name = a helper of this launch, not another app
+      besideOnEngineCores the program that took most among those that last ran on one of the engine's cores: name, percent of
+                          one core, bench (a helper of this launch) and lastCore; left out where there is none
+      besideBenchPercent  what all helpers of this launch took together, the sampler's shell and a script around the engine: % of
+                          one core, in besideCores too
+      besideNamesSeconds  the time the names and besideBenchPercent run over: between the process lists around the pass, so longer
+                          than the pass
+      engineCores         how many cores the engine itself kept busy, on average
+      engineMajorFaults   how often it had to wait for a page of a file or of swap
+    Other programs = everything but the engine and the GPU driver; the sampler and adb count with them. How much of one of the
+    engine's cores was the engine's own is not in the phone's files, only the sum over its cores is. A process that started
+    and ended between two lists is in the numbers and has no name."""
+    ticks, lists, engine = beside_reads(console)
+    if engine is None or len(ticks) < 2:
+        return {}
+    first, last, over = ticks[0], ticks[-1], "launch"
+    if start is not None:
+        before, after = [t for t in ticks if t["at"] <= start], [t for t in ticks if t["at"] >= (end or start)]
+        if end is None or end <= start or not before or (not after and end - last["at"] > 1):
+            return {}
+        first, last, over = before[-1], (after or [last])[0], "pass"
+        lists = [one for one in lists if one["from"] < end and one["to"] > start]
+    seconds = last["at"] - first["at"]
+    if seconds <= 0:
+        return {}
+    others = max(0.0, last["busy"] - first["busy"]) / seconds
+    out = {"besideCores": round(others, 2), "besideOver": over,
+           "engineCores": round((last["engine"] - first["engine"]) / seconds, 2),
+           "engineMajorFaults": last["faults"] - first["faults"]}
+    busy = {c: (last["cores"][c] - first["cores"][c]) / seconds for c in sorted(first["cores"]) if c in last["cores"]}
+    allowed = set().union(*(cpu_set(a) for a in cpu_reads(console)[2]))
+    if busy and allowed and allowed <= busy.keys():
+        on_them = sum(busy[c] for c in allowed) - (last["engine"] - first["engine"]) / seconds
+        out["besideEngineCores"] = round(min(max(0.0, on_them), others), 2)
+    if busy:
+        out["coreBusyPercent"] = {str(c): min(100, round(100 * b)) for c, b in busy.items()}
+    window = sum(one["to"] - one["from"] for one in lists)
+    if window > 0:
+        used = {}
+        for one in lists:
+            for t, name, core, bench, pid in one["used"]:
+                used[pid] = (used.get(pid, (0,))[0] + t, name, core, bench)
+        top = sorted(used.values(), reverse=True)
+        percent = lambda t: round(100 * t / window)
+        out["besideNames"] = [f"{name}:{percent(t)}%" for t, name, _, _ in top[:3]]
+        out["besideBenchPercent"] = percent(sum(one["bench"] for one in lists))
+        out["besideNamesSeconds"] = round(window, 1)
+        for t, name, core, bench in top:
+            if core in allowed:
+                out["besideOnEngineCores"] = {"name": name, "percent": percent(t), "bench": bench, "lastCore": core}
+                break
+    return out
+
+
+def gpu_state(console):
+    """same-state-rule for one launch, from GPU_READ's two reads -> conditions.gpuState, {} where the phone shows nothing:
+      maxClockMHz, thermalLevel  the GPU's clock ceiling and the level heat holds it at (0 = none), before the launch. After
+                                 it they are not kept: the Galaxy S26 lowers both for seconds when any GPU work ends
+      startTempC, endTempC       the GPU's temperature before and after (the warmest of its sensors) when available
+      msAtClockMHz               {clock: ms the GPU worked at it during the launch}, the difference of the two reads (Mali and
+                                 devfreq: ms it was powered at it), clocks with no time left out, highest first
+      meanClockMHz, topClockMHz  the mean clock over that time, and the highest the GPU has
+      clockTimeIncludesRest      true where the counter runs on while the GPU rests (devfreq's trans_stat).
+                                 This includes idle time, so no mean is given.
+    A counter that went down between the two reads (the phone started again) leaves the last three out. A llama-bench run of
+    two launches holds it per launch, in conditions.launches[].gpuState."""
+    reads = {"start": {}, "end": {}}
+    for line in console.split("===ENGINE_OUTPUT===", 1)[0].splitlines():
+        parts = line.split(None, 3)
+        if parts[:1] == ["GPUSTATE"] and len(parts) == 4 and parts[1] in reads:
+            reads[parts[1]].setdefault(parts[2], []).append(parts[3].strip())
+    start, end = reads["start"], reads["end"]
+    out = {}
+    for field, key in (("maxClockMHz", "max_clock_mhz"), ("thermalLevel", "thermal_pwrlevel")):
+        if start.get(key, [""])[0].isdigit():
+            out[field] = int(start[key][0])
+    for field, read in (("startTempC", start), ("endTempC", end)):
+        if read.get("temp", [""])[0].isdigit():
+            value = int(read["temp"][0])
+            out[field] = round(value / 1000, 1) if value >= 1000 else value
+    for field, read, kind in (("thermalLevel", start, "CoolingDevice"), ("startTempC", start, "Temperature"),
+                              ("endTempC", end, "Temperature")):  # the thermal service's lines
+        values = [float(m[1]) for m in (re.match(kind + r"\{mValue=(-?[0-9.]+),", line) for line in read.get("heat", [])) if m]
+        if kind == "CoolingDevice":     # a level counts steps. Some drivers report a frequency instead.
+            values = [v for v in values if v < 100]
+        if values and field not in out:
+            out[field] = int(max(values)) if kind == "CoolingDevice" else round(max(values), 1)
+    was, now = gpu_clock_times(start), gpu_clock_times(end)
+    if was and was.keys() == now.keys() and all(now[c] >= was[c] for c in now):
+        spent = {c: now[c] - was[c] for c in sorted(now, reverse=True)}
+        total = sum(spent.values())
+        out["topClockMHz"] = mhz(max(spent) // 1000)
+        if round(total):
+            out["msAtClockMHz"] = {str(mhz(c // 1000)): round(ms) for c, ms in spent.items() if round(ms)}
+            if start.get("gpu_clock_stats") or start.get("time_in_state"):
+                out["meanClockMHz"] = round(sum(c * ms for c, ms in spent.items()) / total / 1e6)
+            else:
+                out["clockTimeIncludesRest"] = True
+    return out
+
+
+def gpu_clock_times(read):
+    """{clock in Hz: ms at it since the phone started} from one read of GPU_READ; {} without one."""
+    times = read.get("gpu_clock_stats", [""])[0].split()  # Adreno: microseconds at each clock of freq_table_mhz
+    clocks = read.get("freq_table_mhz", [""])[0].split()
+    if times and len(times) == len(clocks) and all(x.isdigit() for x in times + clocks):
+        return {int(c) * 10**6: int(t) / 1000 for c, t in zip(clocks, times)}
+    rows = [m.groups() for m in (re.match(r"(\d+)\s+(\d+)$", line) for line in read.get("time_in_state", [])) if m]
+    if rows:  # Mali: "<kHz> <ms>"
+        return {int(c) * 1000: int(t) for c, t in rows}
+    # devfreq: "* <Hz>: <changes to each clock> <ms>", the star on the clock of now
+    rows = [m.groups() for m in (re.match(r"\*?\s*(\d+):.*\s(\d+)$", line) for line in read.get("trans_stat", [])) if m]
+    return {int(c): int(t) for c, t in rows}
 
 
 def cpu_caps(policies, maxes, allowed, mask=None):
@@ -2578,6 +2889,14 @@ def two_launch_run(launches):
     cond = {"cpusAllowedList": cpu_list(allowed)} if allowed else {}
     if freq:
         cond["cpuMaxFreqMHz"] = freq
+    beside = [launch["cpuCond"] for launch in launches if "besideCores" in launch["cpuCond"]]
+    if len(beside) == len(launches):  # same-state-rule: the launch with more beside it speaks for the run
+        most = max(beside, key=lambda c: (c.get("besideEngineCores", c["besideCores"]), c["besideCores"]))
+        cond.update({k: v for k, v in most.items() if k.startswith(("beside", "engine")) or k == "coreBusyPercent"})
+    held = [launch for launch in launches if "memoryParts" in launch["cpuCond"]]
+    if len(held) == len(launches):  # the launch with the higher peak, as memoryPeakResidentMB
+        most = max(held, key=lambda launch: max(r["VmHWM"] for r in memory_reads(launch["console"])[0]))
+        cond["memoryParts"] = most["cpuCond"]["memoryParts"]
     first, last = launches[0], launches[-1]
     return {
         "console": "\n".join(f"===LAUNCH {k}/{len(launches)} {launch['phase']}===\n{launch['console']}"
@@ -3220,7 +3539,8 @@ def main():
         accel_cond = {}
         if plain_arm(arm) == "litert-lm-gpu":
             accel_value, accel_line = parsers.litert_gpu_accelerator(console)
-            accel_cond = {"gpuAccelerator": accel_value, "gpuAcceleratorLine": accel_line}
+            accel_cond = {"gpuAccelerator": accel_value, "gpuAcceleratorLine": accel_line,
+                          "gpuPrograms": parsers.litert_gpu_programs(console)}
 
         drafts = parsers.drafted(console)
         drafter_flags = parsers.drafter_flags(drafts, args.drafter)
