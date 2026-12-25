@@ -944,6 +944,18 @@ case "$*" in *pcpu=,pid=*) echo "150.0 7 1 /Applications/Secret Editor";; *) exe
         self.assertEqual((result["state"], result["line"]), ("complete", "1 model measured, 1 left out on this Mac"))
         self.assertIn("this checkout does not know the file", self.session(folder)["rows_without_number"][0]["reason"])
 
+    def test_the_download_counts_a_separate_anchor_once(self):
+        ctx = SimpleNamespace(older={}, less=[], own_list=True, settings={"lists": {"this-mac": str(self.cells)}},
+                              run="0001", results=self.top / "results", log=self.log.append, dry_run=True)
+        weights = next((self.top / "hf/hub").glob("models--mlx-community--Qwen3-0.6B-4bit/snapshots/*/model.safetensors"))
+        weights.rename(self.top / "away")
+        def downloads():
+            return [part["download_gb"] for part in this_mac.plan(ctx)["parts"]]
+        self.assertEqual(downloads(), [2.0, 0.0])
+        self.cells.write_text(CELLS + CELLS.splitlines()[0].replace(" anchor=1", "") + "\n")
+        self.assertEqual(downloads(), [2.0, 0.0, 0.0])
+        self.assertFalse(self.calls())
+
     def test_the_plan_starts_nothing(self):
         self.size("LFM3-1.7B-Q8_0.gguf", 12)
         self.size("LFM3-1.7B_int8_ekv2048.litertlm", 12)

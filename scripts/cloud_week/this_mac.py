@@ -1146,13 +1146,17 @@ def plan(ctx, *, mac=None):
     remaining = still_open(items, sessions(Path(ctx.results) / "raw", ctx.run))
     if not ctx.dry_run and (why := not_now(chosen, mac or quiet_mac.Mac())):
         return {**answer("partial", why), "open_rows": open_rows(remaining)}
-    parts, skips = [], []
+    parts, skips, counted = [], [], set()
     for item in remaining:
         if item.later:  # a name each, not a line for each of its rows
             continue
         skips += [{"row": row, "reason": item.why_not(row)} for row in item.rows if item.why_not(row)]
         if item.files:
-            absent = compare.missing_models(item.files, None)
+            anchor = item.anchor if not parts else None
+            if anchor and away([anchor], ctx.log):
+                anchor = None
+            absent = [f for f in compare.missing_models(item.files, anchor) if f["ref"] not in counted]
+            counted.update(f["ref"] for f in absent)
             parts.append({"name": item.name, "rows": [row for row in item.rows if not item.why_not(row)],
                           "minutes": round(item.minutes(), 1), "most_minutes": round(TRIES * item.minutes(), 1),
                           "download_gb": round(sum(f["bytes"] for f in absent) / 1e9, 1),
