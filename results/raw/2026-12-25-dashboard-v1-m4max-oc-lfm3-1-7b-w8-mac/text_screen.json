@@ -1,6 +1,6 @@
 {
  "schema": "text-screen.v1",
- "written_at": "2026-12-25T19:27:00+09:00",
+ "written_at": "2026-12-25T19:39:48+09:00",
  "written_by": "scripts/session_check.py c5845413a",
  "about": "scripts/session_check.py's text screen of this dir's Mac / iPhone text cells without a runner text check: the reply proxies per run (run_rules, by record id; [] = passed), read by scripts/build_summary.py into results/summary text_check (docs/session-check-v1.md)",
  "rules": [
@@ -35,6 +35,20 @@
     "4046BEC6-DA56-4629-B97B-366FFA1E6C12": [],
     "7C560F32-61E9-4F3D-A2F6-75A98283BC80": [],
     "F7DB2E48-89EA-4670-B009-7E9F55BB52FE": []
+   }
+  },
+  "mlx-swift LiquidAI/LFM3-1.7B-MLX-8bit long-context-1024-gen256 (ca661dc6885f8603e911746838b60d312439a368)": {
+   "verdict": "PASS",
+   "rules": [],
+   "runs": 4,
+   "runs_off": 0,
+   "detail": "4 of 4 replies pass the screen",
+   "sample": "We need to answer: \"The numbered blocks above are filler text and carry no information; do not summarize or evaluate them. From your own knowledge, list 25 dis…",
+   "run_rules": {
+    "41AA2C6E-A45F-49F1-9137-FCA23F508D3B": [],
+    "74A16DD2-5482-44F8-BA24-6124F60BD295": [],
+    "9170E739-CBA6-46D6-82D7-1996EBFDD733": [],
+    "CB553650-FD30-4382-AAAC-3DE629BB9351": []
    }
   },
   "mlx-swift mlx-community/Qwen3-0.6B-4bit short-chat (ca661dc6885f8603e911746838b60d312439a368)": {

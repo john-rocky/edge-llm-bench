@@ -7,11 +7,11 @@
  "device_identifier": "Mac16,9",
  "platform": "mac",
  "attempt": 1,
- "started": "2026-12-25 19:20:12",
- "ended": "2026-12-25 19:21:55",
+ "started": "2026-12-25 19:34:13",
+ "ended": "2026-12-25 19:35:17",
  "admitted": true,
  "verdict": "ADMITTED",
- "reason": "anchor nominal, ratio 0.986 vs reference (ca661dc6885f8603e911746838b60d312439a368)",
+ "reason": "anchor nominal, ratio 1.011 vs reference (ca661dc6885f8603e911746838b60d312439a368)",
  "anchor": {
   "regime": "warm",
   "anchors": [
@@ -25,8 +25,8 @@
     ],
     "engine_version": "ca661dc6885f8603e911746838b60d312439a368",
     "reference": {
-     "campaign": "results/raw/2026-12-25-dashboard-v1-m4max-oc-nemotron-3-nano-4b-w8-mac",
-     "median": 526.7766018220975,
+     "campaign": "results/raw/2026-12-25-dashboard-v1-m4max-oc-lfm3-1-7b-w8-mac",
+     "median": 513.454354956343,
      "n": 2,
      "thermal": [
       "nominal"
@@ -34,8 +34,8 @@
      "engine_version": "ca661dc6885f8603e911746838b60d312439a368"
     },
     "reference_nominal": {
-     "campaign": "results/raw/2026-12-25-dashboard-v1-m4max-oc-nemotron-3-nano-4b-w8-mac",
-     "median": 526.7766018220975,
+     "campaign": "results/raw/2026-12-25-dashboard-v1-m4max-oc-lfm3-1-7b-w8-mac",
+     "median": 513.454354956343,
      "n": 2,
      "thermal": [
       "nominal"
@@ -43,15 +43,15 @@
      "engine_version": "ca661dc6885f8603e911746838b60d312439a368"
     },
     "reference_any_version": {
-     "campaign": "results/raw/2026-12-25-dashboard-v1-m4max-oc-nemotron-3-nano-4b-w8-mac",
-     "median": 526.7766018220975,
+     "campaign": "results/raw/2026-12-25-dashboard-v1-m4max-oc-lfm3-1-7b-w8-mac",
+     "median": 513.454354956343,
      "n": 2,
      "thermal": [
       "nominal"
      ],
      "engine_version": "ca661dc6885f8603e911746838b60d312439a368"
     },
-    "ratio": 0.9858812352912482
+    "ratio": 1.011461217367711
    },
    {
     "cell": "litert-lm litert-community/Qwen3-0.6B/dynamic_wi4b32_afp32 short-chat",

@@ -7,8 +7,8 @@
  "device_identifier": "Mac16,9",
  "platform": "mac",
  "attempt": 1,
- "started": "2026-12-25 19:20:12",
- "ended": "2026-12-25 19:26:54",
+ "started": "2026-12-25 19:34:13",
+ "ended": "2026-12-25 19:39:43",
  "admitted": true,
  "reason": "anchor nominal, ratio 0.989 vs reference (ca661dc6885f8603e911746838b60d312439a368)",
  "verdict": "COMPLETED",
@@ -94,21 +94,23 @@
  "anchor_phase": "results/raw/2026-12-25-dashboard-v1-m4max-oc-lfm3-1-7b-w8-anchor-mac",
  "runner_exit": 0,
  "cells_expected": 7,
- "cells_with_records": 5,
+ "cells_with_records": 7,
  "not_run": [
   {
    "row": "mac mlx-swift LiquidAI/LFM3-1.7B-MLX-8bit long-context-1024-gen256 runs=4 context-tokens=2048",
    "cell": "mlx-swift LiquidAI/LFM3-1.7B-MLX-8bit long-context-1024-gen256",
    "why": "no-file",
    "said": "LiquidAI/LFM3-1.7B-MLX-8bit model.safetensors (1.8 GB, over the limit of this run)",
-   "again": "no"
+   "again": "no",
+   "recorded": true
   },
   {
    "row": "mac mlx-swift LiquidAI/LFM3-1.7B-MLX-8bit native-benchmark-1024x256 runs=4 context-tokens=2048",
    "cell": "mlx-swift LiquidAI/LFM3-1.7B-MLX-8bit native-benchmark-1024x256",
    "why": "no-file",
    "said": "LiquidAI/LFM3-1.7B-MLX-8bit model.safetensors (1.8 GB, over the limit of this run)",
-   "again": "no"
+   "again": "no",
+   "recorded": true
   }
  ],
  "skipped": [
