@@ -121,6 +121,7 @@ from render_leaderboard import shallow_cap  # noqa: E402
 from session_check import (ALLOW_LIST, HOST_PLATFORMS, load_allow_list, load_records, parse_time, read_session, short)  # noqa: E402
 from pathlib import Path
 from published_devices import unpublished_sitting
+import beside_log  # noqa: E402
 import held_rows as held  # noqa: E402
 import list_copy  # noqa: E402
 import night_plan  # noqa: E402
@@ -3693,6 +3694,8 @@ def post(top, dirs, sw, args, row, tmp):
     if away:
         row["note"] = other.NOTE
         log(other.NOTE)
+    if not args.dry_run:
+        notes += beside_log.fill(top, [d for d in dirs if not rev(top, f"HEAD:{d}/{beside_log.NAME}")])      # one that HEAD holds is not written anew
     changed, places, refused = scrub(top, dirs, args.user, args.dry_run)
     log(f"scrub: the account name -> USER, device ids -> <serial> / <device-id>, app ids -> com.USER, logcat links -> <link> in {changed} files ({places} places)"
         + (" [dry-run: not written]" if args.dry_run else "")
@@ -3976,6 +3979,8 @@ def post_commit(top, dirs, sw, args, row, tmp, notes, results, waived, branch, r
         row["note"] = "; ".join(notes)
         return 0
 
+    if not args.dry_run:
+        beside_log.leave_out(top, back)
     retrying = False
     for attempt in (1, 2, 3):
         head = rev(top, "HEAD")

@@ -823,7 +823,8 @@ Not yet:
   lists asks for one yet.
 - 21 of our 40 iPhone lists with 1,024 / 256 rows let them rest before each pass, for 15 to 240 s.
 - What other programs did while the counted passes ran is known only for some launches on the Mac: those that a log with one
-  line a second has (`devices/beside-counted.tsv`). There the order reads the average over that time (`beside_cores` in the
+  line a second has (`devices/beside-counted.tsv`, and `beside-counted.tsv` in a set's own folder, which
+  `scripts/beside_log.py` writes when the runs are posted). There the order reads the average over that time (`beside_cores` in the
   summary; `beside_read` says from what). For the seconds that the log misses, the larger of that average and the look just
   before the launch counts. The log has to have at least three seconds, and half of the time. Counted passes of less than three
   seconds are read from up to two seconds before them on. A program below a fifth of a core is not in the log, nor is one that

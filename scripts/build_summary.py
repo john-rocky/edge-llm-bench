@@ -574,7 +574,7 @@ BESIDE_PASSES, BESIDE_LOOK, BESIDE_LOOKS = "counted passes", "before the start",
 @functools.cache
 def _beside_counted(path):
     """{(campaign, file): [(the time of a launch's first record, of its last one, the share of its counted passes that the log misses, mean
-    cores over the rest)]} of devices/beside-counted.tsv. A tree without the file has no log."""
+    cores over the rest)]} of devices/beside-counted.tsv, or of the file of that name in a set's own folder. Without the file there is no log."""
     launches = {}
     if not os.path.isfile(path):
         return launches
@@ -589,11 +589,13 @@ def _beside_counted(path):
 
 def beside_of(f, d):
     """(how many cores other programs kept busy beside the launch of record d stored at f, what says it), (None, "") = not on record. A log of
-    the computer with one line a second (devices/beside-counted.tsv) says it for the counted passes themselves; where it has the launch,
-    it is asked. The record's own look (beside_cores_of) can miss both ways: a program that was busy then has ended, or another one came.
+    the computer with one line a second (devices/beside-counted.tsv; since 2026-12-26 beside-counted.tsv in the set's own folder,
+    scripts/beside_log.py) says it for the counted passes themselves; where it has the launch, it is asked. The record's own look (beside_cores_of) can miss both ways: a program that was busy then has ended, or another one came.
     For the seconds that the log misses the larger of the two stands."""
     cores, (folder, name) = beside_cores_of(d), os.path.split(str(f))
-    for first, last, missed, mean in _beside_counted(BESIDE_COUNTED).get((os.path.basename(folder), name), ()):
+    key = os.path.basename(folder), name
+    for first, last, missed, mean in (*_beside_counted(BESIDE_COUNTED).get(key, ()),
+                                      *_beside_counted(os.path.join(ROOT, folder, os.path.basename(BESIDE_COUNTED))).get(key, ())):
         if first <= (d.get("timestamp") or "") <= last:
             return round(mean + missed * max(0, (cores or 0) - mean), 2), BESIDE_PASSES
     return cores, "" if cores is None else BESIDE_LOOKS if platform_of(d) == "windows" else BESIDE_LOOK
@@ -2119,8 +2121,8 @@ def main(argv=None):
             "Neither form fills a cell. The field is empty for every other run.\n\n"
             "`beside_cores` (before `source_record`, 2026-12-23), Windows, Mac and Linux rows: how many cores other programs kept busy\n"
             "beside the launch, and `beside_read` what says it. `counted passes`: on average while the counted passes ran\n"
-            "(`devices/beside-counted.tsv`, a log of a Mac with one line a second; for seconds that it misses the larger of its average\n"
-            "and the look before the start). `before the start`: one look just before the launch\n"
+            "(`devices/beside-counted.tsv` or `beside-counted.tsv` in the set's folder, a log of a Mac with one line a second; for seconds\n"
+            "that it misses the larger of its average and the look before the start). `before the start`: one look just before the launch\n"
             "(Mac and Linux). `before and after` (Windows): the larger of one second before it and one second after it. On a Mac only\n"
             "programs at 20 % of a core or more are counted. Empty: not on record, which is not zero.\n"
             "`beside_host_cores` and `beside_gpu_pct` are empty, which is not zero, where the record has no such reading: no `pass` and no `launch` in\n"

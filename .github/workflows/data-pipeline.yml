@@ -628,6 +628,9 @@ jobs:
         with:
           python-version: "3.11"
       # the tests of .github/tests.tsv, written by scripts/every_test_runs.py --write
+      - name: what other programs did beside each launch of a Mac's runs, from a log of the computer (made-up runs and log; no network)
+        if: ${{ !cancelled() }}
+        run: python scripts/test_beside_log.py
       - name: rows in turns on a lab's phone (stand-in phone tools; no device, no network)
         if: ${{ !cancelled() }}
         run: python android/ddp/test_turns.py

@@ -36,6 +36,7 @@ cells-valid	5	python scripts/test_every_test_runs.py	the table of tests and the 
 cells-valid	1	python scripts/test_ask_again.py	when to ask for a runner again (made-up GitHub replies)
 cells-valid	2	python scripts/test_newer_files.py	a newer file of a model beside the older one (a made-up Hub answer, no network)
 leaderboard-check	3	python scripts/test_render_rules.py	the rules of the tables: which runs count, and when one runtime is called faster
+own-computer-selftest	2	python scripts/test_beside_log.py	what other programs did beside each launch of a Mac's runs, from a log of the computer (made-up runs and log; no network)
 leaderboard-check	4	python scripts/test_run_flags.py	how a run ended: every flag a runner can write has its line in the table
 leaderboard-check	1	python scripts/test_beside_failures.py	a newer release that failed beside the pinned one: which launches are its own failures
 leaderboard-check	3	python scripts/test_results_without_job.py	the summary, the tables and what the page reads, with a weekly job that does not start (no network, no device)

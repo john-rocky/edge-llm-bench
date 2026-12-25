@@ -2520,6 +2520,7 @@ def main():
     write(os.path.join(tmp, "bin", "ps"), STUB_PS.format(ps=shutil.which("ps"), top=os.getpid()))
     os.chmod(os.path.join(tmp, "bin", "ps"), 0o755)
     os.environ["PATH"] = os.path.join(tmp, "bin") + os.pathsep + os.environ["PATH"]
+    os.environ.pop("BENCH_BESIDE_LOG", None)        # this computer's own log says nothing of the made-up sets (test_beside_log.py)
     _warm.append(warm_python.Warm(POST, also=[os.path.join(ROOT, "scripts", "session_check.py")], asked_once=ROOT))
     tools = checkout_tools(tmp)
     review_again_cases(tmp, tools)
