@@ -308,8 +308,8 @@ class ExtraCompareTest(unittest.TestCase):
             self.assertEqual(rc, 2)
             self.assertIn("the benchmark program does not know this model at these bits (core-ai/", error)
 
-    def test_the_bits_read_from_an_own_file_count_in_the_order(self):
-        """No list names the file, so models/file-bits.json has no entry for it."""
+    def test_the_bits_read_by_a_comparison_count_in_the_order(self):
+        """No list names a file of one's own or one just found on the Hub, so models/file-bits.json has no entry for it."""
         known = next(entry for entry in render_leaderboard._known_bits()[0].values() if entry["read_from"].endswith("/Qwen3-1.7B-Q8_0.gguf"))
         sha = hashlib.sha256(b"an own file").hexdigest()
         own, listed = {"model_sha256": sha}, next(s for s, entry in render_leaderboard._known_bits()[0].items() if entry is known)
@@ -317,7 +317,9 @@ class ExtraCompareTest(unittest.TestCase):
         file = {"runtime": "core-ai", "model_id": CORE_ID, "sha256": sha, "ref": "/own",
                 "bits": {name: value for name, value in known.items() if name != "read_from"}}
         with patch.dict(render_leaderboard.READ_HERE, clear=True):
-            for more, apart, words in (({}, None, "bits not known"), ({"local": "/own"}, [], "body 8, output 8, embedding 8 bits")):
+            for more, apart, words in (({"bits": None}, None, "bits not known"), ({}, [], "body 8, output 8, embedding 8 bits"),
+                                       ({"local": "/own"}, [], "body 8, output 8, embedding 8 bits")):
+                render_leaderboard.READ_HERE.clear()
                 self.assertEqual(list(compare.comparison_rows(self.work, {"set": "w8", "files": [{**file, **more}]}, {})), [])
                 self.assertEqual(render_leaderboard.bits_apart(own, {"model_sha256": listed}), apart)
                 self.assertEqual(render_leaderboard.bits_words(own), words)

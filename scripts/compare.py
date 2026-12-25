@@ -2181,11 +2181,11 @@ def comparison_rows(directory, manifest, hashes):
     target_set = manifest.get("set")
     if target_set not in model_files.SETS:
         raise ValueError(f"{directory}: comparison manifest has no valid set")
-    # a file named with --file stands in no list; its bits were read when the comparison began. read_from: as in models/file-bits.json,
+    # A file named with --file or just found on the Hub stands in no list; its bits were read when the comparison began. read_from: as in models/file-bits.json,
     # the names that tell a mixture of experts: the model's, the file's and its folders', but not the reader's own home folder
     home = f"{Path.home()}{os.sep}"
     render_leaderboard.READ_HERE.update({f["sha256"]: {**f["bits"], "read_from": f"{manifest.get('base')}/{f['ref'].removeprefix(home)}"}
-                                         for f in manifest["files"] if "local" in f})
+                                         for f in manifest["files"] if f.get("sha256") and f.get("bits")})
     screens, rows = {}, []
     for source, record, key in run_mac_matrix.campaign_records(directory):
         if manifest.get("platform") in ("windows", "linux-cpu") and record.get("runtime") in ("litert-lm", "litert-lm-cpu"):
