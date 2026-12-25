@@ -969,7 +969,7 @@ def _between_days(line, old, new, metric, verdict):
     if 2 * past <= len(days):
         return "small", []
     sides = _side(old, metric), _side(new, metric)
-    large = changed.thin(*sides, changed.thin_limit(line["platform"], line["processor"], THIN_METRIC[metric]))      # with few runs, only a much larger one
+    large = changed.thin(*sides, changed.thin_limit(line["platform"], line["processor"], THIN_METRIC[metric], line["device"]))      # with few runs, only a much larger one
     if not large and not changed.tells(*sides):
         return "open", [too_few([len(_runs(p, metric)) for p in (old, new)], changed.MIN_RUNS)]
     if not large and not changed.apart(*sides):

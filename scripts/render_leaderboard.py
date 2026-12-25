@@ -1521,14 +1521,13 @@ def _ends(plat, task, one, metric, beside=None, sized=False):
 
 @functools.cache
 def _sittings_differ():
-    with open(SITTINGS_DIFFER_JSON, encoding="utf-8") as fh:
-        return {(r["device"], r["place"], r["task"], r["state"]): r for r in json.load(fh)["rows"]}
+    return _other_sittings(SITTINGS_DIFFER_JSON)
 
 
 def sets_apart(device, where, task, first, metric):
     """(the largest difference between two sets of runs of one row on this device, in % of the smaller number, how many pairs of sets
     were counted at least): devices/sittings-differ.json. None where nobody counted it. first: of the first pass of a process, or of a later one."""
-    row = _sittings_differ().get((device, where, task, "first" if first else "counted"), {})
+    row = _sittings_for(device).get((device, where, task, "first" if first else "counted"), {})
     return (row[metric], row["pairs"]) if metric in row else None
 
 
@@ -1565,6 +1564,55 @@ def _order_lines(path):
             device = r["device"].removeprefix("any ") if r["platform"] == "any" else r["device_id"] or r["platform"]
             out[device, r["processor"], r["task"], r["metric"], r["state"], int(r["launches_a_side"]), r.get("models") or ""] = words[r["gap_pct"]] if r["gap_pct"] in words else float(r["gap_pct"])
     return out, {k[:n] for k in out for n in (3, 4)}
+
+
+def shared_devices():
+    """Device identifiers and displayed names with measured lines in this checkout."""
+    import memory_moves
+    devices = {k[0] for k in _conditions(CONDITIONS_TSV)}
+    devices.update(k[0] for k in _sittings_differ())
+    devices.update(k[0] for k in changed.folder_moves(changed.MOVES)[0])
+    devices.update(k[1] for k, (word, _) in memory_moves._kept(memory_moves.MOVES)[0].items() if word != memory_moves.FEW)
+    devices.update(k[0] for k in widths.state_lines())
+    devices.update(k[0] for k in widths.sampler_lines())
+    for row in widths.lines().values():
+        devices.update(row["measured_on"].split(", "))
+    return devices
+
+
+def own_device(device, shared):
+    return not {device, shown_device(device), widths.device_name(device)} & shared
+
+
+def use_results(folder):
+    """Select this folder's tables together. Changing folders in one process must not carry lines over."""
+    global ORDER_LINES_OWN
+    ORDER_LINES_OWN = os.path.join(folder, "order-lines.tsv")
+    private = os.path.isfile(os.path.join(folder, "widths.tsv"))
+    if not private and not changed.OWN_TABLES:
+        return
+    import memory_moves
+    changed.OWN_TABLES.clear()
+    for read in (_conditions, _lines_of, _other_sittings, widths.lines, widths.sampler_lines,
+                 widths.state_lines, memory_moves._kept, changed.folder_moves):
+        read.cache_clear()
+    summary = os.path.join(folder, "summary", "device-runs.csv")
+    if private and os.path.isfile(summary):
+        shared = shared_devices()
+        with open(summary, encoding="utf-8", newline="") as f:
+            for device in {r["device"] for r in csv.DictReader(f)}:
+                if own_device(device, shared):
+                    changed.OWN_TABLES[device] = folder
+
+
+@functools.cache
+def _other_sittings(path):
+    with open(path, encoding="utf-8") as f:
+        return {(r["device"], r["place"], r["task"], r["state"]): r for r in json.load(f)["rows"]}
+
+
+def _sittings_for(device):
+    return _other_sittings(changed.table_for(device, SITTINGS_DIFFER_JSON)) if device in changed.OWN_TABLES else _sittings_differ()
 
 
 def _order_lines_files():
@@ -1652,7 +1700,7 @@ def _sittings_apart(plat, task, one, other, metric):
     """How many % two sets of runs of one program have been apart here, each side by the state its own runs were in; infinite = not known.
     Where one side is from before a repair of this bench, the largest difference of all pairs counts, those from before it too (`wide`); none is enough for
     a repair that moved the number itself."""
-    rows = [_sittings_differ().get((x[1]["device"], place(plat, one[0]), task, "counted" if _reads_warm(plat, task, x[1]) else "first"), {}) for x in (one, other)]
+    rows = [_sittings_for(x[1]["device"]).get((x[1]["device"], place(plat, one[0]), task, "counted" if _reads_warm(plat, task, x[1]) else "first"), {}) for x in (one, other)]
     old = {x[1].get("before_repair") or "" for x in (one, other)} - {""}
     if any(r["moved"] == "yes" and r["name"] in old for r in _repairs(REPAIRS_TSV)):
         return math.inf
@@ -2272,7 +2320,7 @@ def _out_of_the_count(task, arm, a, metric):
     """Is the set of runs behind a number one that CONDITIONS_TSV leaves out? Then the table cannot speak for it."""
     name, arm = os.path.basename(a["campaign"]), arm.split(" ")[0]
     return bool({(name, x, y) for x in (arm, "*") for y in ("all", metric)} & _lines_of(CONDITIONS_LEFT_OUT_TSV, "campaign", "runtime", "number")
-                or (name, a["device"], arm, a["model_id"], a["model_file"], task) in _lines_of(COLLAPSED_TSV, "campaign", "device", "runtime", "model_id", "model_file", "task"))
+                or (name, a["device"], arm, a["model_id"], a["model_file"], task) in _lines_of(changed.table_for(a["device"], COLLAPSED_TSV), "campaign", "device", "runtime", "model_id", "model_file", "task"))
 
 
 def beyond_conditions(plat, task, one, other, metric="decode_tps", digits=2, why=None):
@@ -2283,7 +2331,7 @@ def beyond_conditions(plat, task, one, other, metric="decode_tps", digits=2, why
     blocked, (_, *asked) = _blocked(plat, task, one, other, metric), _needs(plat, task, one, other, metric)
     unknown, apart, gap = math.inf in asked, *(0 if x == math.inf else x for x in asked)
     names = {condition_name(w) for w in blocked if not w.startswith((*HEAVY_WORDS, WARM_WORDS))}
-    table, device = _conditions(CONDITIONS_TSV), shown_device(one[1]["device"])
+    table, device = _conditions(changed.table_for(one[1]["device"], CONDITIONS_TSV)), shown_device(one[1]["device"])
     times, seen = table.get((device, where, task, metric)) or table.get((device, where, kind_of_task(task), metric)) or (None, ())
     start, no_heat = _unread_start(plat, one, other, metric, blocked)
     if (None in ends or start is None or _warm_start_unknown(plat, task, one, other, metric) or where != place(plat, other[0]) or not times or not blocked and not unknown or not names <= set(seen) or any(n.startswith(NEVER_BEYOND) for n in names)

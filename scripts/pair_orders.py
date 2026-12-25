@@ -379,7 +379,7 @@ def main(argv=None):
     ap.add_argument("--counted", action="store_true", help="only the orders that count, with their file size class")
     ap.add_argument("--one-runtime", action="store_true", help="the pairs of two files of one runtime, in place of those of two runtimes")
     args = ap.parse_args(argv)
-    board.ORDER_LINES_OWN = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(args.summary))), "order-lines.tsv")
+    board.use_results(os.path.dirname(os.path.dirname(os.path.abspath(args.summary))))
     with open(args.summary, encoding="utf-8", newline="") as fh:
         rows = list(csv.DictReader(fh))
     questions, numbers, wrong = board.read_questions(args.questions, filters=not args.cells) if args.questions else [], [], 0

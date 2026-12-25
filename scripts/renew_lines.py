@@ -32,14 +32,50 @@ def run(root, script, *args):
     return result.stdout
 
 
-def prepare(work):
+def own_summary(folder, target):
+    """The folder's summary can name sources relative to raw/ or to the checkout."""
+    import render_leaderboard as board
+    shared = board.shared_devices()
+    count = 0
+    with (folder / "summary/device-runs.csv").open(encoding="utf-8", newline="") as f, target.open("w", encoding="utf-8", newline="") as out:
+        reader = csv.DictReader(f)
+        writer = csv.DictWriter(out, reader.fieldnames)
+        writer.writeheader()
+        for r in reader:
+            if board.own_device(r["device"], shared):
+                for field in ("source", "campaign"):
+                    value = r[field]
+                    if value:
+                        path = ROOT / value
+                        relative = (path.relative_to(folder / "raw") if path.is_relative_to(folder / "raw")
+                                    else value.removeprefix("results/raw/").removeprefix("raw/"))
+                        r[field] = str(Path("results/raw") / relative)
+                writer.writerow(r)
+                count += 1
+    return count
+
+
+def prepare(work, folder):
     """Each counter reads the files of the preceding step, including at import time."""
-    for folder in ("scripts", "methodology", "devices"):
-        shutil.copytree(ROOT / folder, work / folder, ignore=shutil.ignore_patterns("__pycache__", "*.local.json"))
-    for name in ("android", "models", "matrices", "ops", "prompts", "environment.lock.json", "schema", "results/raw"):
-        (work / name).parent.mkdir(exist_ok=True)
+    for component in ("scripts", "methodology", "devices"):
+        shutil.copytree(ROOT / component, work / component, ignore=shutil.ignore_patterns("__pycache__", "*.local.json"))
+    for name in ("android", "models", "matrices", "ops", "prompts", "environment.lock.json", "schema"):
         (work / name).symlink_to(ROOT / name, target_is_directory=(ROOT / name).is_dir())
-    run(ROOT, "build_summary.py", "--out-dir", work / "results/summary")
+    results = work / "results"
+    summary = results / "summary"
+    summary.mkdir(parents=True)
+    raw = (folder or ROOT / "results") / "raw"
+    if not raw.is_dir():
+        raise RuntimeError("The results folder needs a raw folder.")
+    (results / "raw").symlink_to(raw, target_is_directory=True)
+    if folder:
+        for name in (*TABLES, "order-lines.tsv"):
+            source = folder / Path(name).name
+            if source.is_file():
+                shutil.copyfile(source, results / source.name)
+        return own_summary(folder, summary / "device-runs.csv")
+    run(ROOT, "build_summary.py", "--out-dir", summary)
+    return True
 
 
 def orders(root):
@@ -108,24 +144,48 @@ def lines(path):
     return out
 
 
-def compare(old, new, sources):
+def compare(files, sources, morning=False):
     notes, stale = [], False
-    for name in TABLES:
-        if (old / name).exists() and (old / name).read_bytes() == (new / name).read_bytes():
-            continue
-        a, b = lines(old / name), lines(new / name)
+    if all(old.exists() and old.read_bytes() == new.read_bytes() for old, new in files):
+        return notes, stale
+    for old, new in files:
+        name = old.name
+        a, b = lines(old), lines(new)
         added, gone = b.keys() - a.keys(), a.keys() - b.keys()
         common = sorted(a.keys() & b.keys())
         wider = [k for k in common if b[k][0] > a[k][0] * 1.1]
         narrower = sum(b[k][0] < a[k][0] for k in common)
-        stale |= bool(added or wider)
-        notes.append(f"{Path(name).name}  {len(added)} new, {len(wider)} wider by over 10%, {narrower} narrower, {len(gone)} gone")
+        if name == "widths.tsv" and not old.exists():
+            with new.open(encoding="utf-8", newline="") as f:
+                # The template also supplies defaults to places with too few pairs.
+                stale |= any(int(r["sets"]) for r in csv.DictReader(f, delimiter="\t"))
+        else:
+            stale |= bool(added or wider)
+        if morning:
+            if wider:
+                devices = ", ".join(sorted({k[1] if name == "memory_moves.json" and len(k) == 6 else k[0] for k in wider}))
+                notes.append(f"{Path(name).stem} widened {len(wider)} lines for {devices}.")
+            elif added or narrower or gone:
+                notes.append(f"{Path(name).stem} had {len(added)} new, {narrower} narrower and {len(gone)} gone.")
+        else:
+            notes.append(f"{Path(name).name}  {len(added)} new, {len(wider)} wider by over 10%, {narrower} narrower, {len(gone)} gone")
         by_source = {}
         for k in wider:
             value, evidence = b[k]
-            by_source.setdefault(sources.get(k) or evidence, []).append(f"{' '.join(filter(None, k))} {a[k][0]:g} to {value:g}")
-        for evidence, changes in by_source.items():
-            notes.append(f"  {', '.join(changes)}  {evidence}".rstrip())
+            evidence = sources.get(k) or evidence
+            if morning and name == "conditions-differ.tsv":
+                evidence = k[-1] + " in " + evidence.split(", ", 1)[-1]
+            by_source.setdefault(evidence, []).append(f"{' '.join(filter(None, k))} {a[k][0]:g} to {value:g}")
+        if morning and by_source:
+            # Several metrics often come from the very same sets.
+            sets = dict.fromkeys(re.findall(r"\b\d{4}-\d\d-\d\d-[\w.-]+", " ".join(by_source)))
+            if sets and name != "conditions-differ.tsv":
+                notes.append("Sets include " + ", ".join(sets) + ".")
+            else:
+                notes.append(". ".join(by_source) + ".")
+        elif not morning:
+            for evidence, changes in by_source.items():
+                notes.append(f"  {', '.join(changes)}  {evidence}".rstrip())
     return notes, stale
 
 
@@ -152,21 +212,33 @@ def install(files):
             raise
 
 
-def renew(work, check):
+def renew(work, check, morning=False, folder=None):
     from bench_common import left_out_records
-    if left_out_records(ROOT) or not (ROOT / "results/raw").is_dir():
+    if folder is None and left_out_records(ROOT):
         raise RuntimeError("The full set of raw records is needed.")
-    prepare(work)
+    if not prepare(work, folder):
+        print(UNCHANGED)
+        return 0
     before = orders(work)
     run(work, "count_conditions.py", "--write")
     sources = {}
     for script in ("count_sittings_differ.py", "widths.py", "memory_moves.py", "count_moves.py"):
-        output = run(work, script, "--sources", *([] if script == "widths.py" else ["--write"]))
+        args = [] if script == "widths.py" else ["--write"]
+        if folder and script in ("count_sittings_differ.py", "widths.py"):
+            args.append("--own")
+        output = run(work, script, "--sources", *args)
         for line in output.splitlines():
             if line.startswith("SOURCE "):
                 *k, text = json.loads(line[7:])
                 sources[tuple(k)] = text
-    notes, stale = compare(ROOT, work, sources)
+    files = [(ROOT / f, work / f) for f in TABLES]
+    if folder:
+        # Read the new files through the same selection as the page, keeping the shared ones intact.
+        for original, counted in files:
+            counted.replace(work / "results" / counted.name)
+            shutil.copyfile(original, counted)
+        files = [(folder / f.name, work / "results" / f.name) for _, f in files]
+    notes, stale = compare(files, sources, morning)
     changes = list(moved(before, orders(work)))
     if notes and not changes:
         notes.append("No orders changed.")
@@ -174,18 +246,23 @@ def renew(work, check):
     if len(changes) > 10:
         notes.append(f"and {len(changes) - 10} more orders")
     if not check:
-        install([(ROOT / f, work / f) for f in TABLES])
-    print("\n".join(notes) or UNCHANGED)
+        install(files)
+    if morning:
+        print(" ".join(notes))
+    else:
+        print("\n".join(notes) or UNCHANGED)
     return int(check and stale)
 
 
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--check", action="store_true", help="report only")
+    parser.add_argument("--morning", action="store_true", help="write the report on one line")
+    parser.add_argument("--results", type=Path, metavar="DIR", help="count only your own devices and keep the tables in DIR")
     args = parser.parse_args(argv)
     try:
         with tempfile.TemporaryDirectory() as tmp:
-            return renew(Path(tmp), args.check)
+            return renew(Path(tmp), args.check, args.morning, args.results and args.results.resolve())
     except (OSError, ValueError, RuntimeError, KeyError, csv.Error) as error:
         print("Line renewal failed. " + re.sub(r"/[^ '\"]+/", "", str(error)), file=sys.stderr)
         return 2

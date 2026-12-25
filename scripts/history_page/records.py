@@ -72,6 +72,8 @@ def is_comparison(folder):
 def read(results, say=lambda words: None):
     """-> Folder. A record that cannot be read or used is listed in .broken or .unusable and never stops the rest. say: is told how
     far it is."""
+    import render_leaderboard
+    render_leaderboard.use_results(results)
     folder = Folder(results)
     if not os.path.isdir(folder.raw):
         return folder

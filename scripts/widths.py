@@ -87,6 +87,10 @@ def plain(place, number):
 
 
 def device_lines(platform, device, read):
+    from changed import table_for
+    path = table_for(device, WIDTHS_TSV)
+    if path != WIDTHS_TSV:
+        return read(path)
     if local_phone(platform, device):
         return read(LOCAL_TSV) if os.path.isfile(LOCAL_TSV) else {}
     return read(WIDTHS_TSV) if platform == "android" else read()
@@ -444,7 +448,11 @@ def rebuild(rows, public_path, local_path, without):
 def main(argv=None):
     with open(os.path.join(ROOT, "results", "summary", "device-runs.csv"), newline="", encoding="utf-8") as fh:
         every = list(csv.DictReader(fh))
-    if "--moves" in (sys.argv[1:] if argv is None else argv):
+    args = sys.argv[1:] if argv is None else argv
+    if "--own" in args:
+        kinds = {KIND.get(r["platform"], r["platform"]) for r in every}
+        write_group(WIDTHS_TSV, every, {k: v for k, v in lines().items() if k[0] in kinds}, left_out())
+    elif "--moves" in args:
         write(sys.stdout, [dict(x, move=f"{x['move']:.1f}") for x in state_moves(every, left_out())])
     else:
         rebuild(every, WIDTHS_TSV, LOCAL_TSV, left_out())

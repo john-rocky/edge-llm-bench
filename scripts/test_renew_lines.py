@@ -64,6 +64,43 @@ class Renew(unittest.TestCase):
         self.assertNotEqual(before, self.tables())
         self.assertEqual(self.command("--check").strip(), lines.UNCHANGED)
 
+    def test_own(self):
+        mine = self.root / "mine"
+        results = mine / "results"
+        for day in range(2, 6):
+            night(mine, day, 100 + day)
+            night(mine, day, 10 * day, device="Mac16,9", runtime="mlx-swift")
+        night(mine, 6, 160, "mlx-swift")
+        before = self.tables()
+
+        def summary():
+            subprocess.run([sys.executable, "scripts/build_summary.py", "--raw-dir", results / "raw",
+                            "--out-dir", results / "summary"], check=True, cwd=self.root, capture_output=True)
+
+        summary()
+        self.command("--results", results, "--check", code=1)
+        self.assertFalse((results / "widths.tsv").exists())
+        self.command("--results", results)
+        for name in lines.TABLES:
+            self.assertNotIn("Mac16,9", (results / Path(name).name).read_text())
+        self.assertIn("FIXTURE-MAC", (results / "conditions-differ.tsv").read_text())
+        # The page reads raw records. It must choose the same table as pair_orders --summary.
+        sys.path.insert(0, str(lines.ROOT / "scripts/history_page"))
+        self.addCleanup(sys.path.pop, 0)
+        import records
+        import render_leaderboard as board
+        self.addCleanup(board.use_results, str(lines.ROOT / "results"))
+        records.read(str(results))
+        self.assertEqual(board.sets_apart("FIXTURE-MAC", "GPU", "long-context-1024-gen256", False, "decode_tps"), (2.9, 6))
+        self.assertEqual(board.changed.table_for("Mac16,9", board.CONDITIONS_TSV), board.CONDITIONS_TSV)
+        board.use_results(str(lines.ROOT / "results"))
+        self.assertIsNone(board.sets_apart("FIXTURE-MAC", "GPU", "long-context-1024-gen256", False, "decode_tps"))
+        self.assertEqual(self.command("--results", results, "--check").strip(), lines.UNCHANGED)
+        night(mine, 1, 40)
+        summary()
+        self.assertIn("Lost lead for MLX", self.command("--results", results))
+        self.assertEqual(before, self.tables())
+
     def test_failure(self):
         before = self.tables()
         (self.root / "scripts/count_moves.py").write_text('raise SystemExit("broken count")')

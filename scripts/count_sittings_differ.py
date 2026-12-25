@@ -291,6 +291,7 @@ def main():
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     ap.add_argument("--root", default=root, help="the repository (default: this one)")
     ap.add_argument("--write", action="store_true", help="write devices/sittings-differ.json")
+    ap.add_argument("--own", action="store_true", help="use the recorded system for a device outside the repository")
     ap.add_argument("--sources", action="store_true", help="name the pairs that set the lines")
     ap.add_argument("--tables", metavar="DIR", help="write the long tables into DIR")
     ap.add_argument("--more", metavar="CSV", action="append", default=[], help="rows of a set of runs that is not in the summary yet")
@@ -308,7 +309,7 @@ def main():
             rows += list(csv.DictReader(file))
     with open(systems, newline="") as file:
         silent = {r["device"] for r in rows if r["timestamp"] >= SINCE and "(DDP" not in r["device"]} - {line["device"] for line in csv.DictReader(file, delimiter="\t")}
-    if silent:
+    if silent and not a.own:
         ap.error(f"{systems} has no line for {', '.join(sorted(silent))}")
     revisions, system, day = revisions_of(os.path.join(a.root, "results", "raw")), systems_of(systems), datetime.date.today().isoformat()
     every = all_pairs(rows, revisions, system)

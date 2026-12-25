@@ -118,7 +118,6 @@ def main(argv=None):
 
     import names
     import records
-    import render_leaderboard
     from bench_common import GET_ALL_RECORDS, atomic_write, get_records, left_out_records
     own = os.path.join(records.ROOT, "results")
     results = os.path.abspath(args.results or own)
@@ -131,7 +130,6 @@ def main(argv=None):
                     + (f". This clone leaves out the stored records: {GET_ALL_RECORDS}" if left_out else ""))
     if not left_out and not os.path.isdir(os.path.join(results, "raw")):
         return stop(f"{results} has no raw/ folder. Give the folder that holds raw/, the one a bench run writes")
-    render_leaderboard.ORDER_LINES_OWN = os.path.join(results, "order-lines.tsv")
     subject = names.runtime_named(args.subject) if args.subject else None
     if args.subject and not subject:
         return stop(f"--subject {args.subject}: give one of {', '.join(name for _, name in names.RUNTIMES)}")

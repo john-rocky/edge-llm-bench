@@ -3416,3 +3416,16 @@ or cut import, for a look more than 30 hours overdue, or for a week more than
 three days past its usual interval (`days_between_runs`, seven days by default).
 For an overdue week, the sheet gives the import check and points to the
 weekly run's Actions page on GitHub.
+
+## Renewing comparison lines
+
+Run `./bench lines` after adding records. It builds a fresh summary for the count and
+replaces the six tables together. `./bench lines --check` leaves them alone and exits
+1 for a missing line or one more than 10% too narrow, 2 on failure. Check both sets
+it names before deciding whether one belongs in `devices/conditions-left-out.tsv`.
+
+For records of your own, run `./bench lines --results DIR`. The folder must hold
+`raw/` and `summary/device-runs.csv`. Keep that summary current. The six files go
+beside `raw/` under their usual names. The page, digest and pair comparisons use
+them for devices without repository lines. For example, run `./bench page --results DIR`
+or `python3 scripts/pair_orders.py --summary DIR/summary/device-runs.csv`.

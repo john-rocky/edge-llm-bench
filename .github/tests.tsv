@@ -196,7 +196,7 @@ cells-valid	1	python scripts/test_model_bits_onnx.py	bits per weight of ONNX fil
 cells-valid	2	python scripts/test_bench_middle.py	the middle one of three llama-bench repetitions on a computer, from the record to the tables
 cells-valid	2	python scripts/test_own_file.py	one model file for each runtime and files of one size in an order, and what a table says of a file
 cells-valid	2	python scripts/test_pair_orders.py	every pair of numbers and its order, for a page to hold itself against
-page-job-selftest	20	python scripts/test_renew_lines.py	renew all comparison lines together and see which orders change
+page-job-selftest	40	python scripts/test_renew_lines.py	renew all comparison lines together and see which orders change
 cells-valid	2	python scripts/test_count_conditions.py	how far conditions that were not alike have moved one row, and which orders that allows
 cells-valid	2	python scripts/test_count_sittings_differ.py	how far two sets of runs of one program lie apart, and which runs are left out of that count
 cells-valid	2	python scripts/test_context_length.py	a LiteRT-LM file that runs with a context length of its own, and the orders beside it

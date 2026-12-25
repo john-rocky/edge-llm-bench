@@ -78,6 +78,7 @@ more than the limit. Before that it is told as not confirmed, and the next sessi
 MIN_RUNS counted runs, thin() is asked there too.
 """
 import datetime
+import functools
 import itertools
 import json
 import math
@@ -228,6 +229,25 @@ def move_limit(pairs, sizes):
     return sorted(sizes, reverse=True)[allowed] if len(sizes) > allowed else 0.0
 
 
+OWN_TABLES = {}     # device -> results folder, assigned by render_leaderboard.use_results
+
+
+def table_for(device, shared):
+    folder = OWN_TABLES.get(device)
+    if folder:
+        path = Path(folder) / Path(shared).name
+        if path.is_file():
+            return path
+    return shared
+
+
+@functools.cache
+def folder_moves(path):
+    data = json.loads(path.read_text(encoding="utf-8"))
+    return ({(p["device"], p["processor"], p["runtime"], p["prompt"], p["metric"]): p for p in data["places"]},
+            {(p["machine"], p["processor"], p["metric"]): p["limit"] for p in data.get("thin", ())})
+
+
 def own_moves():
     """The file for the counts of your own devices, beside the shared one."""
     return MOVES.with_name("version_moves.local.json")
@@ -235,16 +255,19 @@ def own_moves():
 
 def places():
     if not _places:
-        for path in (MOVES, *[own_moves()] * own_moves().exists()):
-            for p in json.loads(path.read_text(encoding="utf-8"))["places"]:
-                _places[p["device"], p["processor"], p["runtime"], p["prompt"], p["metric"]] = p
+        _places.update(folder_moves(MOVES)[0])
+        if own_moves().exists():
+            shared = {k[0] for k in _places}
+            _places.update({k: p for k, p in folder_moves(own_moves())[0].items() if k[0] not in shared})
     return _places
 
 
 def place(device, processor, runtime, task, metric):
     """The count of a place: the runtime's own before that of all runtimes; None for a place without history."""
     where = lambda who: (device, processor, who, prompt(task), metric)
-    return places().get(where(runtime)) or places().get(where(None))
+    path = table_for(device, MOVES)
+    table = places() if path == MOVES else folder_moves(path)[0]
+    return table.get(where(runtime)) or table.get(where(None))
 
 
 def known(*where):
@@ -313,14 +336,16 @@ def by_chance(share):
     return (3 * share ** 2 - 2 * share ** 3) / 4
 
 
-def thin_limit(platform, processor, metric):
+def thin_limit(platform, processor, metric, device=""):
     """The swing that a change must pass where a side has fewer than MIN_RUNS counted runs (thin); metric: "prefill", "decode" or
     "memory". A kind of machine (MACHINES) with too few comparisons of one version gets the largest limit that another kind has for
     the processor. None for a processor with too few on every kind: there such a change is never called."""
     if not _thin:
         for p in json.loads(MOVES.read_text(encoding="utf-8")).get("thin", ()):
             _thin[p["machine"], p["processor"], p["metric"]] = p["limit"]
-    own = _thin.get((MACHINES.get(platform), processor, metric))
+    path = table_for(device, MOVES)
+    at = MACHINES.get(platform), processor, metric
+    own = folder_moves(path)[1].get(at, _thin.get(at)) if path != MOVES else _thin.get(at)
     return own if own is not None else max((v for (_, *of), v in _thin.items() if of == [processor, metric]), default=None)
 
 
@@ -372,7 +397,7 @@ def verdict(measurements, platform, where, *, first=False):
     -> judged's dict and what was looked up: limit, the swing that a single night has to pass (few: thin_limit's); each, night_limit's;
     known, whether the place has a history. The memory of one version hardly moves, and has no count for each place here: ONE_NIGHT."""
     limit, each, has = (ONE_NIGHT, MORE_NIGHTS, True) if where[-1] == "memory" else (place_limit(*where), night_limit(*where), known(*where))
-    few_limit = thin_limit(platform, where[1], where[-1])
+    few_limit = thin_limit(platform, where[1], where[-1], where[0])
     found = judged(measurements, limit, few_limit, each=each, first=first)
     return dict(found, limit=few_limit if found["few"] and found["sign"] else limit, each=each, known=has)
 

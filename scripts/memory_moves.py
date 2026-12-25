@@ -83,9 +83,16 @@ def _kept(path):
     return {tuple(g[k] for k in GROUP): (g["say"], g["line"]) for g in d["groups"]}, {tuple(x[k] for k in LINE): (x["line"], x["pairs"]) for x in d["lines"]}
 
 
+def device_table(device, path):
+    if path == MOVES:
+        from changed import table_for
+        path = table_for(device, path)
+    return _kept(path)
+
+
 def said(platform, device, runtime, model_id, state, way=MIDDLE, path=MOVES):
     """May a change of memory be called more or less there, with two sessions on each side? YES, NO or FEW. With fewer the caller says FEW itself."""
-    return _kept(path)[0].get((platform, device, runtime, model_id, state, way), (FEW, None))[0]
+    return device_table(device, path)[0].get((platform, device, runtime, model_id, state, way), (FEW, None))[0]
 
 
 def limit(platform, device, runtime, model_id, task, state=None, way=MIDDLE, path=MOVES):
@@ -98,7 +105,7 @@ def line_for(platform, device, runtime, model_id, task, state=None, way=MIDDLE, 
     """(from how many percent on a change of memory has a word there, whether that was counted). (None, True) = no word, however large it is: one
     version alone moves further than WIDEST there. (UNCOUNTED, False) = too few pairs to know. A caller that does not know the state leaves it
     out, and then there is no word where the engine has more than one there."""
-    groups, lines = _kept(path)
+    groups, lines = device_table(device, path)
     if state is None:
         if any(x[:2] == (place(platform, device), runtime) and x[3] for x in lines):
             return None, True
@@ -141,13 +148,26 @@ def spoken(values, line):
     return sum(j * (n - 1 - k) for j in range(1, n - 2) for k in range(j + 1, n - 1) if v[k] > v[j] * (1 + line / 100))
 
 
-def judged(sittings):
+def source(key, versions, pair=None):
+    """The pair at the weighted limit, or the most separated two against two that can speak (spoken)."""
+    if pair is None:
+        four = [sorted(v) for v in versions if len(v) >= SITTINGS]
+        if not four:
+            return
+        v = max(four, key=lambda x: x[-2][0] / x[1][0])
+        pair = v[:2] + v[-2:]
+    print("SOURCE", json.dumps([*key, " and ".join(f"{name} {mb:g} MB" for mb, name in pair)]))
+
+
+def judged(sittings, sources=None):
     """[(group, version, day, MB)] -> the groups of the file."""
     groups = collections.defaultdict(lambda: collections.defaultdict(list))
     for group, version, day, mb in sittings:
         groups[group][version].append((day, mb))
     out = []
     for group, versions in sorted(groups.items()):
+        if sources is not None:
+            source(group, (sources[group, v] for v in versions))
         counted = [tried([mb for _, mb in v]) for v in versions.values() if len(v) >= SITTINGS]
         pairs, largest, draws_, alarms = zip(*counted) if counted else ((), (), (), ())
         four = [[mb for _, mb in v] for v in versions.values() if len(v) >= SITTINGS]
@@ -168,7 +188,7 @@ def weighted(values, share):
             return value
 
 
-def lined(sittings):
+def lined(sittings, sources=None):
     """[(group, version, day, MB)] -> the lines of the file. version[2] is the task."""
     places = collections.defaultdict(lambda: collections.defaultdict(list))
     for group, version, _, mb in sittings:
@@ -178,7 +198,13 @@ def lined(sittings):
     out = []
     for key, versions in sorted(places.items()):
         several = [v for v in versions.values() if len(v) > 1]
-        apart = [(100 * (max(a, b) / min(a, b) - 1), 1 / math.comb(len(v), 2)) for v in several for a, b in itertools.combinations(v, 2)]
+        apart, pairs = [], {}
+        for version, v in versions.items():
+            for (i, a), (j, b) in itertools.combinations(enumerate(v), 2):
+                size = 100 * (max(a, b) / min(a, b) - 1)
+                apart.append((size, 1 / math.comb(len(v), 2)))
+                if sources is not None:
+                    pairs[size] = sources[version][i], sources[version][j]
         if not apart:
             continue
         four = [v for v in several if len(v) >= SITTINGS]
@@ -186,6 +212,8 @@ def lined(sittings):
         if len(apart) >= PAIRS:
             line = next((x for x in range(max(PERCENT, math.ceil(nine)), WIDEST + 1)
                          if not four or statistics.mean(spoken(v, x) / draws(len(v)) for v in four) <= 1 / ONE_IN), None)
+            if sources is not None:
+                source(key, (sources[v] for v in versions), pairs[nine] if (line or WIDEST + 1) <= math.ceil(nine) else None)
         out.append(dict(zip(LINE, key), versions=len(several), pairs=len(apart), middle=round(weighted(apart, .5), 1), nine_of_ten=round(nine, 1),
                         largest=round(max(x for x, _ in apart), 1), line=line, draws=sum(draws(len(v)) for v in four),
                         false_alarms=None if line is None else sum(spoken(v, line) for v in four)))
@@ -219,9 +247,7 @@ def sittings(root, until=None, sources=None):
             if mb and n >= RUNS:
                 out.append(((*group, state, way), kept, day, mb))
                 if sources is not None:
-                    family = place(*group[:2]), group[2], form(version[2]), state, way
-                    for key in ((*group, state, way), family):
-                        sources[key][group, kept].append((mb, os.path.basename(campaign)))
+                    sources[(*group, state, way), kept].append((mb, os.path.basename(campaign)))
     return out
 
 
@@ -242,7 +268,7 @@ def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--root", default=ROOT, help="the checkout whose records are counted (default: this one)")
     ap.add_argument("--until", help="the last day (UTC) to count; without it the newest record's")
-    ap.add_argument("--sources", action="store_true", help="name the sessions of the widest spread")
+    ap.add_argument("--sources", action="store_true", help="name the sessions behind the limits")
     ap.add_argument("--write", action="store_true")
     ap.add_argument("--check", action="store_true")
     args = ap.parse_args()
@@ -251,16 +277,9 @@ def main():
     if not until:
         with open(os.path.join(args.root, "results", "summary", "device-runs.csv"), newline="") as fh:
             until = max(r["timestamp"][:10] for r in csv.DictReader(fh))
-    sources = collections.defaultdict(lambda: collections.defaultdict(list)) if args.sources else None
+    sources = collections.defaultdict(list) if args.sources else None
     counted = sittings(args.root, until, sources)
-    if sources is not None:
-        for key, versions in sources.items():
-            sets = [v for v in versions.values() if len(v) >= (SITTINGS if len(key) == len(GROUP) else 2)]
-            if sets:
-                widest = max(sets, key=lambda v: max(v)[0] / min(v)[0])
-                note = " and ".join(f"{name} {mb:g} MB" for mb, name in (min(widest), max(widest)))
-                print("SOURCE", json.dumps([*key, "largest spread in " + note]))
-    found, lines = judged(counted), lined(counted)
+    found, lines = judged(counted, sources), lined(counted, sources)
     for g in found:
         if g["versions"]:
             print(f"{', '.join(g[k] for k in GROUP if g[k])}: {g['say']}; {g['versions']} versions with four sessions, two against two {g['draws']} times, "
