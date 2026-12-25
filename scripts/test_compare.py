@@ -2030,6 +2030,21 @@ class CompareTest(unittest.TestCase):
             with self.assertRaises(FileNotFoundError):
                 compare.link_file(self.work / "nothing", self.work / "dangling")
 
+    def test_two_files_of_one_repository_are_staged_side_by_side(self):
+        """One list can time two files of a Hub repository on one engine, such as a GPU file beside the general one."""
+        source, files = self.work / "revision", []
+        source.mkdir()
+        for name in ("toy.litertlm", "toy-gpu.litertlm"):
+            (source / name).write_bytes(name.encode())
+            files.append({"runtime": "litert-lm", "repo": "test/toy", "ref": f"test/toy/{name}", "file": name, "shards": 1,
+                          "sha256": compare.answer_check.content_key(source / name), "source_directory": str(source)})
+        compare.stage_models(self.work / "staged", files)
+        self.assertEqual({path.name: path.read_text() for path in (self.work / "staged/litert-lm/test__toy").iterdir()},
+                         {file["file"]: file["file"] for file in files})
+        with self.assertRaisesRegex(OSError, "File exists"):    # one file twice is still refused
+            compare.stage_models(self.work / "twice", files[:1] * 2)
+        self.assertFalse((self.work / "twice").exists())
+
     def tree(self, folder):
         """Every name below a folder with its own mode, time and content; links are not followed."""
         found = {}

@@ -1495,10 +1495,9 @@ def stage_published(file, root):
         raise ValueError(f"{file['ref']}: local model missing or incomplete; run compare --fetch")
     dest = run_mac_matrix.artifact_directory(root, file)
     if file["file"]:
-        dest.mkdir(parents=True)
         for name in model_list.shards(file):
             target = dest / name
-            target.parent.mkdir(parents=True, exist_ok=True)
+            target.parent.mkdir(parents=True, exist_ok=True)    # two files of one repository lie side by side
             link_file(source / name, target)
     else:
         shutil.copytree(source, dest, copy_function=link_file)
