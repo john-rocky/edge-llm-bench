@@ -158,7 +158,7 @@ def catalog_file(model_id):
     return entry and entry[1]
 
 
-def drafter_error(plat, rt, mid, task, opts):
+def drafter_error(plat, rt, mid, task, opts, mac_week=None):
     """Why a row with drafter= (or drafter-file=) cannot run, "" = it can."""
     if "drafter" not in opts:
         return "drafter-file= goes with drafter=on|off" if "drafter-file" in opts else ""
@@ -169,10 +169,13 @@ def drafter_error(plat, rt, mid, task, opts):
         return "drafter= needs a real text: the forced token counts say nothing of a guess, and LiteRT-LM refuses them with it"
     if not drafter_build(rt, opts.get("engine-build")):
         return f"drafter=: engine-build={opts['engine-build']} is older than the engine's words for it, or names no release"
-    own, file = opts.get("drafter-file"), opts.get("file") or (catalog_file(mid) if plat == "mac" else None)
-    beside = drafter_files(rt, mid, "beside")
+    own = opts.get("drafter-file")
     if rt == "litert-lm" and own:
         return "drafter-file= is for llama.cpp: LiteRT-LM's helper model lies in the model's own file"
+    if plat == "mac" and mac_week is not None:
+        return "" if mid in mac_week else "drafter=: this file holds no helper model by models/drafters.json"
+    file = opts.get("file") or (catalog_file(mid) if plat == "mac" else None)
+    beside = drafter_files(rt, mid, "beside")
     if own and own not in beside:
         return f"drafter-file={own}: not a helper model in models/drafters.json (python3 scripts/drafters.py add {rt} {mid} {own})"
     if not file:
@@ -617,7 +620,7 @@ def mac_pair_errors(rt, mid, task, opts, above):
     return out
 
 
-def validate_file(path, catalog=None, require_anchor=False, schedule_path=DEFAULT_SCHEDULE):
+def validate_file(path, catalog=None, require_anchor=False, schedule_path=DEFAULT_SCHEDULE, *, mac_week=None, fragment=False):
     errors, warnings = [], []
     devices = None  # schedule.json devices, read at the first exclude-on= row
     seen = {}
@@ -1075,9 +1078,9 @@ def validate_file(path, catalog=None, require_anchor=False, schedule_path=DEFAUL
                     errors.append(f"{where}: ynnpack= is read for android litert-lm rows and mac / ios / windows "
                                   "litert-lm backend=cpu rows only (android/bench/run_cell.py "
                                   "--ynnpack, yardstick --litert-ynnpack)")
-            if (why := drafter_error(plat, rt, mid, task, opts)):
+            if (why := drafter_error(plat, rt, mid, task, opts, mac_week)):
                 errors.append(f"{where}: {why}")
-            elif "drafter" in opts and not opts.get("exclude"):
+            elif "drafter" in opts and not opts.get("exclude") and not fragment:
                 rest = tuple(sorted((k, v) for k, v in opts.items() if k not in ("drafter", "drafter-file")))
                 halves.setdefault((plat, rt, mid, task, rest), {})[opts["drafter"]] = where
             if opts.get("max-tokens") and plat == "mac":
@@ -1445,9 +1448,12 @@ def main():
     if not args.files:
         ap.error("provide cells files, --check-rungs, --check-builds or --check-forms")
     catalog = load_catalog(args.catalog) if args.catalog else None
+    # The Mac week checks the whole list first, then gives the runner one row (and its release twin) at a time.
+    week = os.environ.get("BENCH_WEEK_MAC_DRAFTERS")
+    helpers = json.loads(Path(week).read_text()) if week else None
     failed = False
     for path in args.files:
-        errors, warnings = validate_file(path, catalog, args.require_anchor, args.schedule)
+        errors, warnings = validate_file(path, catalog, args.require_anchor, args.schedule, mac_week=helpers, fragment=bool(week))
         errors += limit_errors(path, args.schedule)
         for w in warnings:
             print(f"WARN {w}")

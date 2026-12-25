@@ -99,9 +99,19 @@ The times come from launches on an M4 Max, from the size of the file where we ha
 bandwidth Apple gives for the other chips. They leave out the waiting for a quiet Mac. No Mac with less than 128 GB has
 run this list yet. A week that takes longer than one night goes on the next night.
 
-The week runs the published program with the LiteRT-LM release this checkout names (`environment.lock.json`), and with the
-llama.cpp and MLX (Swift package) that program holds. A newer one comes with a `git pull`. The old and the new release next to each other
-in the same night are not part of this week yet.
+By default, your Mac downloads and runs the newest program this repository publishes for a newer LiteRT-LM.
+It checks the download against the sha256 in the release index. Set `"new_releases": false` to keep running the
+program of your checkout.
+
+On the first six models that fit, the two programs take turns on each LiteRT-LM task. The extra launches and
+rests count toward the hours of the week. The page and the weekly text show what changed. A second night
+can confirm a change. If the programs measure differently, the Mac stops trying that pair after two nights,
+and after four when a pair fails for another reason. Where the hours do not hold both programs, a model runs on the old one.
+Once the comparisons are over, the new program runs all three runtimes on the whole list.
+
+The first night chooses the release for the week. A newer release takes its place next week, even if a comparison
+is still open. If the Mac cannot get or run the new program, it keeps measuring with the program of your checkout
+and says why.
 
 Where the list says "not ranked between runtimes", a runtime has no file with the same bits. Its rows show how a model
 changes from release to release, and not which runtime is faster.
@@ -128,6 +138,7 @@ what it saw.
 - the memory the model needs is free.
 
 It never stops or slows another program. At `end_by` it starts nothing more, and the next night goes on.
+A pair starts only if the estimate leaves time for both programs and their rests.
 
 After five minutes of waiting for other programs it says which ones they are, how many cores each keeps busy and since when: in
 the log, and once a week to the command of the setting `tell`. **When the load is steady** (it kept within half a core for
@@ -173,10 +184,17 @@ If a hard stop damages a state file, the next start sets it aside and names it i
 In `cloud-week.json`. What you leave out keeps the value shown here.
 
 ```json
-"this-mac": {"start": "01:00", "end_by": "07:00", "disk_gb": 200, "hours": 6, "memory_share": 0.6,
+"new_releases": true,
+"new_models": false,
+"this-mac": {"beside_models": 6, "start": "01:00", "end_by": "07:00", "disk_gb": 200, "hours": 6, "memory_share": 0.6,
              "quiet": {"start_cpu_cores": 0.5, "start_gpu_percent": 2, "start_idle_seconds": 120,
                        "drop_cpu_cores": 0, "drop_gpu_percent": 5, "drop_swapped_mb": 100, "strict": 0}}
 ```
+
+- `beside_models` sets how many models at the top of the list get both programs. Zero starts the new program alone.
+- `new_releases` lets the Mac follow published programs without updating the checkout.
+- `new_models` takes the latest weekly list and its file tables from the same commit. It is off by default.
+  If either cannot be read, the Mac uses both from your checkout. A list of your own stays as it is.
 
 `"drop_cpu_cores": 0` means one core in eight, at least one.
 `python3 scripts/cloud_week/quiet_mac.py` shows what the run would wait for now.

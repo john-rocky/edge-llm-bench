@@ -326,7 +326,7 @@ class Rehearsal(fixture.CommandTest):
                     name.parent.mkdir(parents=True, exist_ok=True)
                     os.link(self.cells, name)
 
-        for change in (patch.object(this_mac, "read_list", lambda _: deepcopy(self.plan_input)),
+        for change in (patch.object(this_mac, "read_list", lambda *_: deepcopy(self.plan_input)),
                        patch.object(week.release, "validate_file", lambda _: self.list_check),
                        patch.object(week.release, "index_for", lambda _: self.release_index),
                        patch.object(this_mac.run_mac_matrix, "screen_campaign", lambda *_: None),

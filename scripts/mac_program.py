@@ -119,7 +119,9 @@ def registered(version, root=ROOT):
 def beside_archive(runtime, tag, root=ROOT, index=None):
     """(release, archive) of the newest published Mac program that holds LiteRT-LM or llama.cpp at exactly `tag`. LiteRT-LM
     is the engine library's version, which the index names per archive ("latest"); llama.cpp is the release's."""
-    index = release_index(root) if index is None else index
+    if index is None:
+        local = os.environ.get("BENCH_RELEASES_INDEX")
+        index = read_json(local) if local and Path(local).is_file() else release_index(root)
     if runtime == "litert-lm":
         choice = index["latest"].get(PLATFORM, {}).get(tag, {}).get("standard")
         found = [(r, a) for r in index["releases"] if choice and r["tag"] == choice["tag"]

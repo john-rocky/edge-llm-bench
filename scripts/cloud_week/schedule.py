@@ -247,7 +247,8 @@ def left_behind(log):
     out = ["If you let the Mac wake up for it: sudo pmset repeat cancel",
            "That cancels every repeating wake-up of this Mac, also one of your own (pmset -g sched shows them)."]
     for what, paths in (("the model files of the list. Other programs may use them too", models),
-                        ("the benchmark programs", [ROOT / ".build/downloaded"]), ("the work folder", [this_mac.WORK]), ("the log", [log])):
+                        ("the benchmark programs", [ROOT / ".build/downloaded", this_mac.mac_program.beside_root(ROOT)]),
+                        ("the work folder", [this_mac.WORK]), ("the log", [log])):
         paths = [path for path in paths if path.exists()]
         if paths:
             size = sum(size_of(path) if path.is_dir() else path.stat().st_size for path in paths)

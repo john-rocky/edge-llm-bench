@@ -19,7 +19,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
         with:
           repository: john-rocky/edge-llm-bench
-          ref: FULL_SHA_OF_A_COMMIT     # a newer LiteRT-LM comes with a newer commit
+          ref: FULL_SHA_OF_A_COMMIT     # the weekly command follows new Mac releases by default
           persist-credentials: false
       # The settings lie on the Mac, and the results go beside them: the checkout is emptied at each start.
       - run: ./bench cloud-week --settings ~/edge-llm-bench-week/cloud-week.json

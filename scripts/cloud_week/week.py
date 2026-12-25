@@ -60,6 +60,7 @@ DAY, SLACK = 86400, 12 * 3600       # a scheduler that comes a little early does
 AGAIN_S, MORE_TRIES = 6 * 3600, 2   # a run that gave no number does not use up the week: the next tries
 LATE_S = 36 * 3600                  # a run that begins so long after its day is told as late
 MOST_NIGHTS = 4                     # so often at most the pinned build runs beside a newer one, when their pairs do not count
+UNLIKE = ("other-protocol", "other-run", "other-flavor", "other-model", "model-unknown")      # why two Mac programs never make a pair (scripts/mac_beside.py)
 MONTH = 28 * DAY                    # so often what the limit leaves out is told again
 LOOK_S = 36 * 3600                  # a look is over after this time, and none begins so short before a week
 FIRST_S = 20 * 3600                 # --first measures one phone once in this time
@@ -112,9 +113,16 @@ class Context:
         self.second_jobs = claim["kind"] == "week" and android[:1] == [device]     # those of the bench's own list run on one phone
         self.phones, older = max(1, sum(map(settings.in_cloud, claim["devices"]))), {}      # {what: why this run does not have the newest one}
         if week.s["new_models"]:
+            original = path
             path, older[MODELS] = week.newest(path)
-        if week.s["new_releases"] and claim["kind"] != "first" and settings.in_cloud(device):      # a Mac has the program of its checkout
+            if device == settings.THIS_MAC:
+                self.new_mac_list = path != original and os.path.basename(path) == "mac-weekly-v1.cells"
+        if week.s["new_releases"] and claim["kind"] != "first":
             older[RELEASES] = week.index.get("older")
+            if device == settings.THIS_MAC:
+                previous = week.driver(device).sessions(os.path.join(week.s["results"], "raw"), week.run)
+                if previous:
+                    older[RELEASES] = previous[0][1]["list"].get("older", {}).get(RELEASES)
         older = {what: why for what, why in older.items() if why}
         self.older = {"older": older} if older else {}
         if claim.get("omitted"):
@@ -306,11 +314,14 @@ class Week:
             self.failed_runs = found["failed_runs"]
             waiting |= {m["sitting"] for m in self.failed_runs if m["tell"]}
             self.worse = [c for c in cells if c["direction"] in ("slower", "more")]
+        fallback = ""
         for folder in folders:
             path = os.path.join(folder, "SESSION.json")
             if os.path.isfile(path):
                 with open(path) as fh:
                     doc = json.load(fh)
+                if doc.get("device") == settings.THIS_MAC:
+                    fallback = doc["mac"].get("release", {}).get("fallback", "")
                 doc["changed"] = [c for c in cells if c["now"]["sitting"] == os.path.basename(folder)] if told else None
                 doc["pairs_not_counted"] = sorted({c["cell"]["row"] for c in left_out if c["sitting"] == os.path.basename(folder)})
                 session.write(folder, doc, durable=isinstance(self.store, Folder))
@@ -324,6 +335,11 @@ class Week:
                 with open(os.path.join(folder, name), "w") as fh:       # a folder may be published: without the bucket
                     text = text.replace(link, f"page/{self.name}.html") if link else text
                     fh.write(text.replace(file, typed(os.path.join(folder, "changes.json"))))
+        # The digest compares numbers. A Mac that fell back to the pin can have every number.
+        if told and fallback:
+            for folder in [os.path.join(results, "page"), *(f for f in folders if settings.THIS_MAC in os.path.basename(f))]:
+                with open(os.path.join(folder, "digest.txt"), "a") as fh:
+                    fh.write(fallback + "\n")
         return kind
 
     def next_session(self):
@@ -825,11 +841,16 @@ def measured_beside(results, device):
     run, and in a second run on another night, which decides what the first left open (changed.py). On an iPhone each of the two was first
     once by then: they change places from run to run, on an Android phone within a run. A run whose pair does not count decides nothing
     (Week.pages; a row that asks for fewer starts than a pair needs never has one that does), but after MOST_NIGHTS it is over."""
-    seen = {}
+    seen, refused = {}, {}
     for path in glob.glob(os.path.join(results, "raw", f"*-cloud-*-{device}-*", "SESSION.json")):
         with open(path) as fh:
             doc = json.load(fh)
         has = with_number({os.path.dirname(path): doc}) if doc["device"] == device else {}
+        if device == settings.THIS_MAC:
+            for job in doc.get("jobs", ()):
+                for line in job.get("launches", ()):
+                    if "refusal" in line:
+                        refused.setdefault(same_row(line["row"]), []).append((doc["started"], line["refusal"]))
         void = {same_row(row) for row in doc.get("pairs_not_counted") or () if int(release.options(row).get("runs", 3)) >= changed.MIN_RUNS}
         place = {same_row(row): n for n, row in enumerate(row for job in doc.get("jobs", ()) for row in job.get("rows", ()))}
         for (what, build), number in has.items():
@@ -844,7 +865,11 @@ def measured_beside(results, device):
     def over(runs):
         good = [run for run in runs if run[2]]
         return nights(good) > 1 and len({first for _, first, _ in good}) >= orders or nights(runs) >= MOST_NIGHTS
-    return {key for key, runs in seen.items() if over(runs)}
+    def hopeless(tries):
+        """Two nights with programs that measure differently, or MOST_NIGHTS without a pair for any reason: the whole Mac would stay on the old one."""
+        unlike = [start for start, why in tries if why in UNLIKE]
+        return len(set(changed.nights(unlike))) > 1 or len(set(changed.nights([start for start, _ in tries]))) >= MOST_NIGHTS
+    return {key for key, runs in seen.items() if over(runs)} | {key for key, tries in refused.items() if hopeless(tries)}
 
 
 def alone_again(results, series, device):
@@ -1134,6 +1159,8 @@ def show(s, log, first):
                 print(f"  {part['name']:<44} {len(form['rows']):>4} {form['minutes']:>8.1f}" + (
                     "" if free else f" {form['minutes'] * week.cloud.price:>8.2f} {week.cloud.most(form):>8.2f}")
                     + f"  {', '.join(runtimes)} / {model}" + ", without the new version" * (form is not part))
+            if planned.get("program"):
+                print(f"  {planned['program']}")
             if planned["list"].get("later"):
                 print(f"  not in this week, further down in the list: {', '.join(planned['list']['later'])}")
             if models := planned["list"].get("over_limit"):

@@ -77,6 +77,18 @@ def own_index():
 
 def index_for(s):
     """The index a run goes by. With "new_releases": false nobody asks what was published after this checkout."""
+    if s.get("devices") == [settings.THIS_MAC] and "://" not in INDEX:
+        # A local copy of the published index can disappear too. The pin always has its own index.
+        if not s["new_releases"]:
+            return json.loads(Path(side_build_fetch.INDEX).read_text())
+        try:
+            index = read_index()
+            if isinstance(index["latest"], dict) and isinstance(index["releases"], list):
+                return index
+        except (OSError, *NO_FORM):
+            pass
+        return {**json.loads(Path(side_build_fetch.INDEX).read_text()),
+                "older": "The newest index of releases could not be read, so this Mac runs the pinned program."}
     return read_index() if s["new_releases"] else own_index()
 
 
@@ -252,11 +264,23 @@ def newest_list(path, folder, log):
         with open(os.path.join(folder, name), "wb") as fh:
             fh.write(text)
     newest = os.path.join(folder, os.path.basename(path))
-    if errors := validate_file(newest)[0]:
+    mac = os.path.basename(path) == "mac-weekly-v1.cells"
+    extra = {}
+    if mac:
+        import this_mac
+        try:
+            extra = this_mac.newest_tables(Path(newest), where, fetched)
+        except (OSError, http.client.HTTPException) as exc:
+            return own("could not be fetched", exc)
+        except (*NO_FORM, IndexError) as exc:
+            return own(LATER[0], exc, LATER[1])
+    if errors := validate_file(newest, **extra)[0]:
         return own(LATER[0], errors[0].replace(folder + os.sep, ""), LATER[1])
-    yours, public = ([row for line in open(p) if (row := line.partition("#")[0].strip())] for p in (path, newest))
+    yours, public = ([row for line in Path(p).read_text().splitlines() if (row := line.partition("#")[0].strip())] for p in (path, newest))
     if yours != public:
-        alone = dict.fromkeys(name for name in map(label_of, yours) if name not in set(map(label_of, public)))
+        label = (lambda row: row.split()[2]) if mac else label_of
+        there = set(map(label, public))
+        alone = dict.fromkeys(name for name in map(label, yours) if name not in there)
         log(f"{os.path.basename(path)}: the list {f'of main at its newest commit, {commit[:9]},' if commit else 'beside BENCH_RELEASES_INDEX'} counts, "
             f"not the one here{', which also has ' * bool(alone)}{', '.join(alone)}. {beside_main(path, commit) if commit else ''}"
             'To measure the one here, set "new_models": false')

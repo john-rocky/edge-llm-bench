@@ -4,7 +4,7 @@
 `./bench cloud-week` decides when a week is due and calls plan(), fetch_all() and run() here.
 
 It fetches the released program and the model files, waits until the Mac is quiet (quiet_mac.py), and starts the Mac
-runner once per row. A launch that other programs disturbed is set aside and taken again. Runtimes are compared only
+runner once per row or pair. A launch that other programs disturbed is set aside and taken again. Runtimes are compared only
 inside one session, so a model is measured whole: one that was cut starts again from its first row the next time, and
 the models that were finished are not repeated in the same week.
 
@@ -25,7 +25,9 @@ import shutil
 import signal
 import subprocess
 import sys
+import tarfile
 import time
+import zlib
 from types import SimpleNamespace
 
 HERE = Path(__file__).resolve().parent
@@ -35,6 +37,7 @@ import answer_check  # noqa: E402
 import bench_setup  # noqa: E402
 import compare  # noqa: E402
 import compare_screen  # noqa: E402
+import mac_beside  # noqa: E402
 import mac_list  # noqa: E402
 import mac_host_busy  # noqa: E402
 import mac_program  # noqa: E402
@@ -43,7 +46,9 @@ import program_names  # noqa: E402
 import model_files  # noqa: E402
 import model_list  # noqa: E402
 import quiet_mac  # noqa: E402
+import release  # noqa: E402
 import run_mac_matrix  # noqa: E402
+import version_trigger  # noqa: E402
 from session import bench_commit, less_of  # noqa: E402
 from store import Folder, aside, local_doc, sync  # noqa: E402
 
@@ -54,7 +59,7 @@ SCHEMA = "cloud-week-session.v1"  # scripts/cloud_week/week.py: one form for eve
 # memory_share: the largest model file without a record of its memory that is started, as a share of this Mac's memory
 # disk_gb, hours: what the model files of a week and its launches may take; the list is cut there, from its top
 SETTINGS = {"start": "01:00", "end_by": "07:00", "disk_gb": 200, "hours": 6, "memory_share": mac_list.MEMORY_SHARE,
-            "quiet": {}}
+            "beside_models": 6, "quiet": {}}
 SCHEDULED = "EDGE_LLM_BENCH_SCHEDULED"  # set by the schedule (schedule.py): keep to the hours of the settings
 TRIES = 3          # launches of one row that may be disturbed before it stays without a number
 REST = 30          # seconds between two launches; a row's cooldown= replaces it
@@ -104,7 +109,11 @@ class Item:
     def seconds(self, row):
         """What a row takes on an M4 Max with its rests; a smaller Mac needs longer (docs/weekly-on-your-mac.md)."""
         launch = self.launch_seconds or 10 + 3 * max((f["bytes"] for f in self.files), default=0) / 1e9
-        return launch + int(options(row).get("cooldown", REST)) + OVERHEAD
+        opts = options(row)
+        seconds = launch + int(opts.get("cooldown", REST)) + OVERHEAD
+        if "beside" in opts:
+            seconds *= len(mac_beside.turns(row.split()[1], row.split()[3], opts.get("backend", "")))
+        return seconds
 
     def minutes(self):
         return sum(self.seconds(row) for row in self.rows if not self.why_not(row)) / 60
@@ -125,6 +134,8 @@ def mac_settings(settings):
     for key in ("start", "end_by"):
         if not re.fullmatch(r"([01]\d|2[0-3]):[0-5]\d", str(out[key])):
             raise ValueError(f"{DEVICE}: {key} is a time like 01:00, not {out[key]!r}")
+    if type(out["beside_models"]) is not int or out["beside_models"] < 0:
+        raise ValueError(f"{DEVICE}: beside_models is a whole number from 0 up")
     for key in ("disk_gb", "hours"):
         if not isinstance(out[key], (int, float)) or isinstance(out[key], bool) or out[key] <= 0:
             raise ValueError(f"{DEVICE}: {key} is a number above 0, not {out[key]!r}")
@@ -134,29 +145,50 @@ def mac_settings(settings):
     return out, path if path.is_absolute() else ROOT / path
 
 
-def read_list(path):
+def newest_tables(path, where, fetch):
+    """Check that the list and the tables at this commit can make every row, including the anchor."""
+    for name in ("tracked-models.json", "file-bits.json"):
+        (path.parent / name).write_bytes(fetch(f"{where}/models/{name}", sure=True))
+    _, _, catalog = read_list(path, newest=True)
+    if "drafter=" not in path.read_text():
+        return {}
+    table = json.loads(fetch(f"{where}/models/drafters.json", sure=True))["litert-lm"]
+    helpers = [m["id"] for m in catalog["litert-lm"]
+               if table.get(m["hfRepoId"], {}).get(m["primaryFile"], {}).get("where") == "inside"]
+    write_json(path.parent / "helpers.json", helpers)
+    return {"mac_week": helpers}
+
+
+def read_list(path, newest=False):
     """(the anchor row or "", [Item], the catalog the program reads) of a cells file."""
-    data = model_list.load()
-    known = json.loads(model_files.BITS_FILE.read_text())
+    data = json.loads((path.parent / "tracked-models.json").read_text()) if newest else model_list.load()
+    known = json.loads((path.parent / "file-bits.json" if newest else model_files.BITS_FILE).read_text())
     compiled = model_list.compiled_ids()
     models, tracked = {m["base"]: m for m in data["models"]}, {}
     for model in data["models"]:
         for file in model["files"]:
             if file["runtime"] in model_files.RUNTIMES:
                 tracked.setdefault((file["runtime"], model_list.catalog_id(file, compiled)), (model, file))
-    anchor, items, catalog, seen = "", {}, {}, set()
+    anchor, anchor_file, items, catalog, seen = "", None, {}, {}, set()
     for row in run_mac_matrix.mac_rows(path):
         _, runtime, mid, task, *_ = row.split()
+        if "beside" in options(row):  # this week chooses its own release after the files have been fitted
+            continue
         if "exclude" in options(row) and mid in models:  # a runtime without a file: its row names the model alone
             items.setdefault(mid, Item(models[mid])).rows.append(row)
             continue
         if (runtime, mid) not in tracked:
-            # a list that is newer than this checkout: the other models are measured, and this one says why not
+            if newest:
+                raise ValueError(f"no file for {runtime} {mid} in tracked-models.json")
             item = items.setdefault(mid, Item({"name": mid, "base": mid}))
             item.rows.append(row)
             item.out[runtime] = "this checkout does not know the file (docs/model-list.md), git pull may help"
             continue
         model, file = tracked[runtime, mid]
+        if newest and (not re.fullmatch("[0-9a-f]{40}", file["revision"]) or not re.fullmatch("[0-9a-f]{64}", file["sha256"])
+                       or file["bytes"] <= 0 or file["shards"] < 1 or Path(file["file"]).is_absolute()
+                       or ".." in Path(file["file"]).parts):
+            raise ValueError(f"bad file for {mid} in tracked-models.json")
         if (runtime, mid) not in seen:
             seen.add((runtime, mid))
             fields = {"id": mid, "displayName": f"{model['name']} ({runtime})", "hfRepoId": file["repo"],
@@ -167,17 +199,20 @@ def read_list(path):
             if runtime != "mlx-swift" and model["thinking"] is not None:
                 fields["chatTemplateThinking"] = model["thinking"]
             catalog.setdefault(runtime, []).append(fields)
+        selected = {**file, "model_id": mid, "ref": model_list.ref_of(file)}
         if options(row).get("anchor") == "1":
-            anchor = row
+            anchor, anchor_file = row, selected
             continue
         item = items.setdefault(model["base"], Item(model))
         item.rows.append(row)
         if "exclude" not in options(row) and all(f["model_id"] != mid for f in item.files):
-            item.files.append({**file, "model_id": mid, "ref": model_list.ref_of(file)})
+            item.files.append(selected)
             if held := mac_list.HELD.get(model_list.ref_of(file)):
                 item.needs[runtime] = held
     if not items:
         raise ValueError(f"{path.name} has no mac rows")
+    for item in items.values():
+        item.anchor = anchor_file if anchor_file and anchor_file not in item.files else None
     return anchor, list(items.values()), catalog
 
 
@@ -398,11 +433,31 @@ def runner_env(folder, models, catalog):
 class Session:
     """One run of the list into one campaign folder."""
 
-    def __init__(self, mac, limits, until, folder, session, say, tell, *, durable=False):
+    def __init__(self, mac, limits, until, folder, session, say, tell, chosen, *, durable=False):
         self.mac, self.limits, self.until, self.folder = mac, limits, until, folder
         self.session, self.say, self.tell, self.log = session, say, tell, []
         self.work = WORK / folder.name
         self.durable = durable
+        self.choice = session["mac"]["release"]
+        self.failed_new, self.gave = "", False      # did the new program, running alone, give a number in this session?
+        self.pace, self.extra = chosen["pace"], {}
+        if "helpers" in chosen:
+            self.extra["BENCH_WEEK_MAC_DRAFTERS"] = str(chosen["helpers"])
+        if self.choice["tag"] and not self.choice.get("fallback"):
+            self.extra["BENCH_RELEASES_INDEX"] = str(chosen["index"])
+            if self.choice["mode"] == "beside":
+                session["engines"].setdefault("litert-lm", []).append(self.choice["tag"])
+            else:
+                self.new = chosen["program"]
+                session["engines"] = {name: [v] for name, v in mac_program.versions(self.new / "engine-pins.json").items()}
+
+    def alone(self):
+        return self.choice["mode"] == "alone" and not self.choice.get("fallback")
+
+    def unproved(self):
+        """Has the new program, running alone, given no number yet? Then a failure sends the week back to the pinned one. Once it measured a
+        row, a model that it cannot run is a result like any other."""
+        return self.alone() and not self.gave
 
     def save(self):
         write_json(self.folder / "SESSION.json", self.session, durable=self.durable)
@@ -412,7 +467,7 @@ class Session:
         return set(self.folder.glob("*.jsonl"))
 
     def start_runner(self, row, env):
-        """One call of the Mac runner for one row -> the reading after it, with the programs that used the GPU meanwhile
+        """One call of the Mac runner for one row or pair -> the reading after it, with the programs that used the GPU meanwhile
         and are gone. It gets a session of its own, so `end_session` finds the engine too: gtimeout puts it into a
         process group of its own."""
         cells = self.work / "row.cells"
@@ -474,47 +529,113 @@ class Session:
         with (self.folder / "FLAGGED.txt").open("a") as stream:
             stream.write(text + "\n")
 
-    def measure(self, row, env, need):
-        """One row until it has a capture that counts, or a reason. -> (its line for SESSION.json, the capture)"""
+    def pinned(self, why, env=None):
+        """The new program gave no number. Use the pin for the rest of the run."""
+        fallback(self.choice, why)
+        self.say(self.choice["fallback"])
+        self.session.setdefault("less", []).append(self.choice["fallback"])
+        program = mac_program.find(ROOT)
+        if env is not None:
+            env.update(kv.split("=", 1) for kv in mac_program.runner_env(program))
+        self.session["engines"] = {name: [v] for name, v in mac_program.versions(program.pins).items()}
+
+    def refusal(self, twin, capture):
+        """Read the runner's decision for this pair, including a refusal before it wrote a pair entry."""
+        tag = options(twin)["beside"]
+        name = " ".join(twin.split()[1:4]) + f" beside={tag}"
+        for pair in reversed(mac_beside.read_json(self.folder / "beside_pairs.json", {}).get("pairs", [])):
+            if capture and pair["slug"] == capture.stem and pair["tag"] == tag and not pair["counts"]:
+                return pair["reason"], pair["detail"], pair.get("failed") == "new"
+        path = self.folder / "BESIDE.txt"
+        prefix = f"REFUSED {name} reason="
+        for text in reversed(path.read_text().splitlines() if path.exists() else []):
+            if text.startswith(prefix):
+                word, _, detail = text[len(prefix):].partition(" ")
+                return word, detail, word == "program-failed"
+        return "missing", "the second program wrote no record", bool(capture)
+
+    def measure(self, row, env, need, twin="", seconds=0):
+        """One runner call per attempt. Only mac_beside decides whether a second capture counts."""
+        line, capture = self.launch(row, env, need, twin, seconds)
+        if not twin:
+            self.gave = self.gave or line["state"] == "measured"
+            if self.unproved() and line["state"] == "failed":
+                if capture:
+                    set_aside([capture], "cut")
+                self.pinned(line["reason"], env)
+                return [self.launch(row, env, need)]
+            return [(line, capture)]
+        second = {**line, "row": twin}
+        other = mac_beside.capture(self.folder, capture.stem, options(twin)["beside"]) if capture else None
+        if not other or not other.is_file():
+            other = None
+            if line["state"] != "disturbed":
+                word, detail, failed = self.refusal(twin, capture)
+                second = {"row": twin, "state": "failed", "refusal": word, "reason": detail}
+                if failed:
+                    self.failed_new = detail  # mac_beside stops a program that fails repeatedly
+        return [(line, capture), (second, other)]
+
+    def launch(self, row, env, need, twin="", seconds=0):
+        """Wait for quiet, run the unit and check the first capture as for an ordinary row."""
         _, runtime, mid, task, *_ = row.split()
         opts = options(row)
         rest, disturbed, first_gate, tries = int(opts.get("cooldown", REST)), [], "", 0
         while True:
             start, seen = quiet_mac.wait(self.mac, self.limits, rest, need, self.until, self.say, self.tell)
+            if twin and self.mac.clock() + seconds > self.until:
+                raise quiet_mac.TimeUp("the pair would pass end_by")
             before, log = self.captures(), self.folder / "runner.log"
+            legs = set((self.folder / "beside").glob("*.jsonl")) if twin else set()
             tries, logged = tries + 1, log.stat().st_size if log.exists() else 0
             self.say(f"{runtime} {mid} {task}" + (f" (launch {tries})" if tries > 1 else ""))
-            end = self.start_runner(row, env)
+            end = self.start_runner(row + ("\n" + twin if twin else ""), env)
             fresh = sorted(self.captures() - before)
             torn = [f for f in fresh if not whole(f)]
             why, told = (quiet_mac.disturbed(start, end, self.limits, named=named) for named in (False, True))
             for file in fresh if not torn else ():      # all of them; the runner's own list has only those that one look finds
                 mac_host_busy.merge_conditions(file, {"busyCoresBeforeLaunch": round(seen.cores, 3)})
-            if not why and not torn and low_power(fresh):
+            later = set((self.folder / "beside").glob("*.jsonl")) - legs if twin else set()
+            if not why and not torn and low_power([*fresh, *(f for f in later if whole(f))]):
                 why = told = ["Low Power Mode was on"]
-            self.log.append({"row": row, "launch": tries, "before": quiet_mac.record(seen, start),
-                             "during": quiet_mac.record(quiet_mac.load(start, end), end),
-                             "disturbed": why, "capture": [f.name for f in fresh]})
+            suffix = f"_beside{mac_beside.slug_of(options(twin)['beside'])}" if twin else ""
+            for current in filter(None, (row, twin)):
+                files = [f.name for f in fresh if not twin or f.stem.endswith(suffix) == (current == twin)]
+                self.log.append({"row": current, "launch": tries, "before": quiet_mac.record(seen, start),
+                                 "during": quiet_mac.record(quiet_mac.load(start, end), end),
+                                 "disturbed": why, "capture": files})
             done = {"row": row, "launches": tries, "disturbed": len(disturbed)}
             if why:
                 disturbed.append("; ".join(why))
                 done["disturbed"] = len(disturbed)
                 set_aside(fresh, "disturbed")
+                set_aside(later, "disturbed")
                 self.say(f"  set aside: {'; '.join(told)}")
                 if len(disturbed) == TRIES:
                     return {**done, "state": "disturbed", "reason": disturbed[-1]}, None
                 continue
+            if twin and torn:
+                # A cut second capture cannot take a whole pinned capture with it.
+                damaged = [f for f in torn if f.stem.endswith(suffix)]
+                set_aside(damaged, "cut")
+                fresh = [f for f in fresh if f not in damaged]
+                torn = [f for f in torn if f not in damaged]
             if torn:
                 set_aside(fresh, "cut")
                 return {**done, "state": "failed", "reason": TORN}, None
+            unit = fresh
+            if twin:
+                fresh = [f for f in fresh if not f.stem.endswith(suffix)]
             if not fresh:
                 return {**done, "state": "failed", "reason": self.last_words(logged)}, None
             if len(fresh) > 1:
                 raise ValueError(f"one row wrote {len(fresh)} captures: {', '.join(f.name for f in fresh)}")
             verdict = self.gate(fresh[0], opts.get("runs", 4))
+            if verdict.startswith("DEAD") and self.unproved():
+                return {**done, "state": "failed", "reason": verdict}, fresh[0]
             if verdict.startswith(GATE_AGAIN) and not first_gate:
                 first_gate, rest = verdict, GATE_REST
-                set_aside(fresh, "attempt1")
+                set_aside(unit, "attempt1")
                 self.say(f"  once more, its runs disagree or were hot: {verdict}")
                 continue
             if verdict.startswith("DEGENERATE"):
@@ -566,7 +687,7 @@ class Session:
 
     def model(self, item, job, anchor, catalog):
         """Every row of one model, from links to its checked files."""
-        anchor_files = [compare.anchor_file(item.files)] if anchor and not self.session["mac"]["anchor"] else []
+        anchor_files = [item.anchor] if anchor and not self.session["mac"]["anchor"] else []
         anchor_files = [f for f in anchor_files if f]
         if away(anchor_files, self.say):    # as after an anchor row that gave no record
             anchor_files, self.session["mac"]["anchor"] = [], "none"
@@ -588,29 +709,42 @@ class Session:
             job["model_files"] = checked_model_files(item.files + anchor_files)
             self.save()
             env = runner_env(self.folder, models, catalog)
+            env.update(self.extra)
+            if self.alone():
+                env.update(YS_BIN=str(self.new / "yardstick"), BENCH_ENGINE_PINS_FILE=str(self.new / "engine-pins.json"))
             if anchor and not self.session["mac"]["anchor"]:
-                _, capture = self.measure(anchor, env, 0)
+                (_, capture), = self.measure(anchor, env, 0)
                 self.session["mac"]["anchor"] = capture.name if capture else "none"
                 self.save()
             notes = {}
-            for row in item.rows:
+            for i, row in enumerate(item.rows):
+                if "beside" in options(row):
+                    continue
+                twin = item.rows[i + 1] if i + 1 < len(item.rows) and "beside" in options(item.rows[i + 1]) else ""
                 runtime = row.split()[1]
                 if not item.why_not(row) and runtime not in notes:
                     notes[runtime] = self.larger_than_free(item, runtime)
                     if notes[runtime] and (reason := self.trial(row, env, item.memory(runtime))):
-                        item.out[runtime] = f"{notes[runtime]}, and its trial run failed: {reason}"
+                        if self.unproved():
+                            self.pinned(reason, env)
+                            reason = self.trial(row, env, item.memory(runtime))
+                        if reason:
+                            item.out[runtime] = f"{notes[runtime]}, and its trial run failed: {reason}"
                 if reason := item.why_not(row):
-                    job["launches"].append({"row": row, "state": "left out", "reason": reason})
+                    job["launches"].extend({"row": r, "state": "left out", "reason": reason} for r in (row, twin) if r)
                     continue
-                line, capture = self.measure(row, env, item.memory(runtime))
-                if not capture and line["state"] == "failed":
-                    line["reason"] = away([f for f in item.files if f["runtime"] == runtime], self.say) or line["reason"]
-                if line["state"] == "measured":
-                    line["seconds_estimated"] = round(item.seconds(row))
-                if note := "; ".join(filter(None, (line.get("note"), notes[runtime]))):
-                    line["note"] = note
-                job["launches"].append(line)
-                job["captures"] += [capture.name] if capture else []
+                seconds = item.seconds(row) + (item.seconds(twin) if twin else 0)
+                remaining = seconds * self.pace - int(options(row).get("cooldown", REST))
+                for line, capture in self.measure(row, env, item.memory(runtime), twin, remaining):
+                    if line["row"] == row:
+                        if not capture and line["state"] == "failed":
+                            line["reason"] = away([f for f in item.files if f["runtime"] == runtime], self.say) or line["reason"]
+                        if line["state"] == "measured":
+                            line["seconds_estimated"] = round(seconds)
+                    if note := "; ".join(filter(None, (line.get("note"), notes[runtime]))):
+                        line["note"] = note
+                    job["launches"].append(line)
+                    job["captures"] += [capture.name] if capture else []
                 self.save()
             measured = any(line["state"] == "measured" for line in job["launches"])
             job["state"] = "complete" if measured else "failed"
@@ -733,12 +867,98 @@ def pace(earlier):
     return max(0.1, round(sum(line["seconds"] for line in done) / estimated, 1)) if estimated else 1
 
 
-def cut(items, chosen, speed):
+@contextlib.contextmanager
+def local_index(path):
+    """Only the second program reads this file. Keep the environment of other devices as it was."""
+    key = "BENCH_RELEASES_INDEX"
+    old = os.environ.get(key)
+    os.environ[key] = str(path)
+    try:
+        yield
+    finally:
+        if old is None:
+            del os.environ[key]
+        else:
+            os.environ[key] = old
+
+
+def fallback(choice, reason):
+    why = str(reason).replace(str(Path.home()), "~").split(". ", 1)[0].rstrip(".")
+    name = f"LiteRT-LM {choice['tag']}" if choice["tag"] else "the new release"
+    choice["fallback"] = f"This Mac uses the pinned program because it could not run {name} ({why})."
+
+
+def choose_program(ctx, before, chosen, setup):
+    """Keep the first night's choice and index even when another release comes out meanwhile."""
+    index_file = chosen["index"]
+    choice = {"mode": "pinned", "tag": ""}
+    if before:
+        choice = before[-1][1]["mac"].get("release", choice)
+    elif ctx.settings.get("new_releases") and getattr(ctx, "index", None):
+        if ctx.index.get("older"):
+            choice["fallback"] = ctx.index["older"]
+            return choice
+        pinned = mac_program.pinned_tag(ROOT)
+        try:
+            tags = ctx.index["latest"].get(mac_program.PLATFORM, {})
+            newest = max((t for t in tags if re.fullmatch(r"v\d+(?:\.\d+)+", t)), key=mac_program.version_key, default=pinned)
+            if mac_program.version_key(newest) > mac_program.version_key(pinned):
+                choice["tag"] = newest
+                mac_program.beside_archive("litert-lm", newest, ROOT, ctx.index)
+                choice["mode"] = "beside"
+                index_file.parent.mkdir(parents=True, exist_ok=True)
+                write_json(index_file, ctx.index)
+        except (OSError, *release.NO_FORM) as exc:
+            fallback(choice, exc)
+    if choice["tag"] and not choice.get("fallback"):
+        try:
+            if not index_file.is_file():
+                raise ValueError("the saved index of releases is missing")
+            with local_index(index_file):
+                _, archive = mac_program.beside_archive("litert-lm", choice["tag"], ROOT)
+                if not re.fullmatch(r"[a-zA-Z0-9][a-zA-Z0-9._+-]*\.tar\.gz", archive["name"]):
+                    raise ValueError("unexpected archive name")
+                if setup:
+                    bench_setup.setup_beside(choice["tag"], ROOT)
+                folder = chosen["program"] = mac_program.beside_root(ROOT) / mac_program.folder_name(archive)
+                if setup and mac_program.versions(folder / "engine-pins.json").get("litert-lm") != choice["tag"]:
+                    raise ValueError("the program names another release")
+        except (OSError, EOFError, HTTPException, tarfile.TarError, zlib.error, bench_setup.Stop, *release.NO_FORM) as exc:
+            fallback(choice, exc)
+    if choice.get("fallback") and [True, choice["fallback"]] not in ctx.less:
+        ctx.less.append([True, choice["fallback"]])
+    return choice
+
+
+def add_pairs(item, tag, lock, measured):
+    rows = []
+    for row in item.rows:
+        rows.append(row)
+        platform, runtime, model, task, opts = release.parse_line(row)
+        if runtime != "litert-lm" or item.why_not(row) or (release.same_row(row)[0], tag) in measured:
+            continue
+        more, _ = version_trigger.twin_options(platform, runtime, model, task, opts, tag, {}, {}, lock)
+        if more:
+            more, _ = version_trigger.mac_program_options(ROOT, runtime, runtime, model, task, opts, tag, lock, True)
+            if more:
+                rows.append(version_trigger.twin_of(row, more))
+    item.rows = rows
+
+
+def cut(items, chosen, speed, tag="", measured=()):
     """Leave out what the disk and the time of the settings do not hold. The list is in the order of value: each model
     takes its part before the ones below it. -> [(name, reason)] of those left out."""
     room, minutes, over = chosen["disk_gb"] * 1e9, chosen["hours"] * 60, []
+    left = chosen["beside_models"]
+    lock = mac_program.read_json(ROOT / "environment.lock.json") if tag else None
     for item in items:
+        pinned = item.rows
+        if tag and left and item.files:
+            add_pairs(item, tag, lock, measured)
         size, needs = sum(f["bytes"] for f in item.files), item.minutes() * speed
+        if needs > minutes and item.rows != pinned:     # the new release is left out before the model is
+            item.rows = pinned
+            needs = item.minutes() * speed
         if not item.files:
             continue
         if size > room:
@@ -747,6 +967,7 @@ def cut(items, chosen, speed):
             reason = f"left out: {needs:.0f} minutes do not fit into what is left of the {chosen['hours']:g} hours of a week (hours)"
         else:
             room, minutes = room - size, minutes - needs
+            left = max(0, left - 1)
             continue
         item.out.update({f["runtime"]: reason for f in item.files})
         item.files, item.later = [], True
@@ -754,18 +975,32 @@ def cut(items, chosen, speed):
     return over
 
 
-def list_for(ctx):
+def list_for(ctx, setup=False):
     """(settings, path, anchor row, [Item] with the files this Mac measures, catalog)."""
     chosen, path = mac_settings(ctx.settings)
-    anchor, items, catalog = read_list(path)
+    newest = getattr(ctx, "new_mac_list", False)
+    anchor, items, catalog = read_list(path, newest)
+    if newest and any("drafter=" in row for item in items for row in item.rows):
+        chosen["helpers"] = path.parent / "helpers.json"
     for item in items:
         item.fit(compare.memory_bytes(), chosen["memory_share"])
     # from the weeks before this one, so that a run of several nights keeps its list
-    over = cut(items, chosen, pace([one for one in sessions(Path(ctx.results) / "raw", None) if one[1]["run"] != ctx.run]))
+    history = sessions(Path(ctx.results) / "raw", None)
+    before = [one for one in history if one[1]["run"] == ctx.run]
+    chosen["pace"] = pace([one for one in history if one[1]["run"] != ctx.run])
+    index = chosen["index"] = Path(ctx.results).resolve() / "log" / f"{ctx.run}-mac-releases.json"
+    choice = chosen["release"] = choose_program(ctx, before, chosen, setup)
+    tag = choice["tag"] if choice["mode"] == "beside" and not choice.get("fallback") else ""
+    with local_index(index):
+        over = cut(items, chosen, chosen["pace"], tag, getattr(ctx, "measured", ()))
+    if tag and not before and not any("beside" in options(row) for item in items for row in item.rows):
+        choice["mode"] = "alone"
     # of a list of one's own every model was asked for; of the bench's list a Mac takes what its settings hold, and what is new
     # to that is told once (no_more in week.py)
     if over and not ctx.own_list:
-        ctx.less.append([True, f"this-mac: {'; '.join(f'{name} is {reason}' for name, reason in over)}."])
+        missing = [True, f"this-mac: {'; '.join(f'{name} is {reason}' for name, reason in over)}."]
+        if missing not in ctx.less:
+            ctx.less.append(missing)
     return chosen, path, anchor, items, catalog
 
 
@@ -778,7 +1013,8 @@ def plan(ctx, *, mac=None):
     if not ctx.dry_run and (why := not_now(chosen, mac or quiet_mac.Mac())):
         return answer("partial", why)
     parts, skips = [], []
-    for item in still_open(items, sessions(Path(ctx.results) / "raw", ctx.run)):
+    remaining = still_open(items, sessions(Path(ctx.results) / "raw", ctx.run))
+    for item in remaining:
         if item.later:  # a name each, not a line for each of its rows
             continue
         skips += [{"row": row, "reason": item.why_not(row)} for row in item.rows if item.why_not(row)]
@@ -788,7 +1024,12 @@ def plan(ctx, *, mac=None):
                           "minutes": round(item.minutes(), 1), "most_minutes": round(TRIES * item.minutes(), 1),
                           "download_gb": round(sum(f["bytes"] for f in absent) / 1e9, 1),
                           "note": away(absent, ctx.log) or disk_short(item, absent)})
-    return {"parts": parts, "skips": skips, "less": ctx.less,
+    choice, program_line = chosen["release"], ""
+    if choice["tag"] and not choice.get("fallback"):
+        extra = sum(item.seconds(row) for item in remaining if item.files for row in item.rows if "beside" in options(row))
+        how = "beside the pinned program" if choice["mode"] == "beside" else "alone"
+        program_line = f"LiteRT-LM {choice['tag']} {how}, {extra * chosen['pace'] / 60:.1f} added minutes"
+    return {"parts": parts, "skips": skips, "less": ctx.less, "program": program_line,
             "list": {"file": path.name, "sha256": answer_check.sha256(path), **ctx.older, "later": [i.name for i in items if i.later]}}
 
 
@@ -797,11 +1038,13 @@ def fetch_all(ctx):
     """Download by day what the night needs -> the models that are not complete here, with the reason."""
     with program():
         short = []
-    _, _, anchor, items, _ = list_for(ctx)
+    chosen, _, anchor, items, _ = list_for(ctx, setup=True)
+    if why := chosen["release"].get("fallback"):
+        short.append(why)
     for item in items:
         if not item.files:
             continue
-        first = compare.anchor_file(item.files) if anchor else None
+        first = item.anchor if anchor else None
         anchor = ""
         if first and away([first], ctx.log):
             first = None    # the night goes on without it
@@ -878,7 +1121,7 @@ def run(ctx, planned=None, *, mac=None):
         bench_setup.check_mac("./bench cloud-week")
     except bench_setup.Stop as exc:
         return answer("failed", str(exc))
-    chosen, path, anchor, items, catalog = list_for(ctx)
+    chosen, _ = mac_settings(ctx.settings)
     mac = mac or quiet_mac.Mac()
     limits = quiet_mac.rules(chosen["quiet"], mac.cores)
     until = end_time(chosen, mac.clock(), os.environ.get(SCHEDULED) == "1")
@@ -894,12 +1137,13 @@ def run(ctx, planned=None, *, mac=None):
             held.enter_context(awake())
             close_ended(raw, local=local)
             before = sessions(raw, ctx.run)
-            left = still_open(items, before)
-            if not left:
-                return whole_run(before)
             if why := not_now(chosen, mac):
                 return answer("partial", why)
             held.enter_context(program())
+            chosen, path, anchor, items, catalog = list_for(ctx, setup=True)
+            left = still_open(items, before)
+            if not left:
+                return whole_run(before)
             try:
                 held.enter_context(compare.timing_window("m4max", f"cloud-week {ctx.date}"))
             except ValueError as exc:
@@ -907,14 +1151,17 @@ def run(ctx, planned=None, *, mac=None):
         except (NotNow, bench_setup.Stop) as exc:  # another measurement, or no program and no network
             return answer("partial", str(exc))
         folder = new_folder(raw, mac.clock(), ctx.settings.get("name") or "week")
-        session, stopped = sit(ctx, mac, limits, until, left, anchor, catalog, path, folder, local=local)
+        session, stopped = sit(ctx, mac, limits, until, left, anchor, catalog, path, folder, chosen, local=local)
+    why = chosen["release"].get("fallback")
+    if why and [True, why] not in ctx.less:
+        ctx.less.append([True, why])
     before = sessions(raw, ctx.run)
     if still_open(items, before):
         return answer("partial", told(session["jobs"], stopped, session["problem"]), [folder])
     return whole_run(before)
 
 
-def sit(ctx, mac, limits, until, items, anchor, catalog, path, folder, *, local=False):
+def sit(ctx, mac, limits, until, items, anchor, catalog, path, folder, chosen, *, local=False):
     device = describe()
     engines = mac_program.versions(mac_program.find(ROOT).pins)
     session = {"schema": SCHEMA, "bench_commit": bench_commit(ROOT), "run": ctx.run, "device": DEVICE,
@@ -927,8 +1174,8 @@ def sit(ctx, mac, limits, until, items, anchor, catalog, path, folder, *, local=
                         for item in items],
                "rows_planned": 0, "rows_with_records": 0, "rows_without_number": [], "rows_with_note": [],
                "problem": "", "notes": NOTES,
-               "mac": {**device, "quiet_rules": limits, "anchor": ""}}
-    live = Session(mac, limits, until, folder, session, ctx.log, getattr(ctx, "tell", None) or (lambda text, goes_on: None),
+               "mac": {**device, "quiet_rules": limits, "anchor": "", "release": chosen["release"]}}
+    live = Session(mac, limits, until, folder, session, ctx.log, getattr(ctx, "tell", None) or (lambda text, goes_on: None), chosen,
                    durable=local)
     live.work.mkdir(parents=True, exist_ok=True)
     (folder / "list.cells").write_text("".join(f"{row}\n" for item in items for row in item.rows))  # week.py, history_page
@@ -961,6 +1208,9 @@ def sit(ctx, mac, limits, until, items, anchor, catalog, path, folder, *, local=
         for job in session["jobs"]:
             if job["state"] in ("waiting", "running"):
                 job.update(state="left", reason=stopped or "the session was stopped")
+        if live.failed_new and not any("beside" in options(line["row"]) and line["state"] == "measured"
+                                       for job in session["jobs"] for line in job["launches"]):
+            live.pinned(live.failed_new)
         if live.captures():
             try:
                 with (folder / "runner.log").open("a") as log:
@@ -981,6 +1231,8 @@ def stamp(mac):
 
 def show(planned):
     """The plan as --dry-run prints it."""
+    if planned.get("program"):
+        print(planned["program"])
     for part in planned["parts"]:
         print(f"{part['name']}: {len(part['rows'])} launches, about {part['minutes']:.0f} minutes on an M4 Max, "
               f"{part['download_gb']} GB to download" + (f". Not yet: {part['note']}" if part["note"] else ""))
