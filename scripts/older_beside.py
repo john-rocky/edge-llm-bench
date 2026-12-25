@@ -12,7 +12,7 @@ import regression_watch as watch
 import repeat_moved as repeat
 import switches
 from render_dashboard import arm_of
-from validate_cells import parse_exclude_on, parse_line
+from validate_cells import parse_exclude_on, parse_line, twin_of
 
 LIMITS = (60 * 60, 30 * 60)      # seconds for one sitting, then for two together
 STATE = "older-beside.json"
@@ -104,8 +104,8 @@ def due(f, found, pins, builds):
     if opts.get("engine-build", "").split("-")[0] != pin:
         words = [w for w in words if not w.startswith("engine-build=")]
     words.append(f"runs={max(changed.MIN_RUNS, int(opts.get('runs', repeat.RUNS)))}")
-    beside = [w for w in words if not w.startswith("engine-build=")] + [f"engine-build={build}", f"beside={old}"]
-    return repeat.Due(f["id"], f["model_id"], path, catalog, " ".join(beside), " ".join(words), 0,
+    beside = twin_of(" ".join(w for w in words if not w.startswith("engine-build=")), {"engine-build": build, "beside": old})
+    return repeat.Due(f["id"], f["model_id"], path, catalog, beside, " ".join(words), 0,
                       f"{old} beside {pin}", -abs(f["change_pct"]), pin)
 
 

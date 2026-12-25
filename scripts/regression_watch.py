@@ -122,7 +122,7 @@ import run_flags  # noqa: E402
 import side_by_side  # noqa: E402
 from render_leaderboard import (CPU_CAP_MAX_DROP_PCT, arm_row, cache_words, history_row, latest_session, newer_release, program_rows, run_ended_reason,  # noqa: E402
                                 run_values, would_pool)
-from validate_cells import parse_line  # noqa: E402
+from validate_cells import parse_line, twin_of  # noqa: E402
 
 DEFINITIONS = os.path.join(ROOT, "ops", "autopilot", "regression-watch.json")
 STATE_DIR = os.path.join(ROOT, "logs", "dashboard-job")
@@ -1053,7 +1053,7 @@ def pair_row(root, row, older):
     if label not in known or not re.fullmatch(r"v\d+(\.\d+)+", older):
         return None, f"android/engine-pins.json has no build {label}"
     words = [w for w in row.split("#", 1)[0].split() if w.partition("=")[0] not in ("engine-build", "beside", "anchor")]
-    return " ".join([*words, f"engine-build={label}", f"beside={older}"]), ""
+    return twin_of(" ".join(words), {"engine-build": label, "beside": older}), ""
 
 
 def builds_folder(root):

@@ -42,7 +42,7 @@ import release_road
 from render_dashboard import arm_of
 import side_build_fetch
 from validate_cells import (BESIDE_TAG, ENDURANCE_TASK, MAC_BESIDE_PROGRAMS, beside_builds, cell_key, is_release, mac_pair_errors,
-                            parse_exclude_on, parse_line)
+                            parse_exclude_on, parse_line, same_line, twin_of)
 from run_windows_matrix import LLAMA_FLAVOR, native_counts, windows_package
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -520,15 +520,6 @@ def identity(line):
     return cell_key(*parse_line(line.strip()))
 
 
-def twin_of(line, options):
-    """LINE with OPTIONS, each in the place of the one it replaces, else at the end."""
-    for key, value in options.items():
-        line, there = re.subn(rf"(?<!\S){re.escape(key)}=\S+", lambda _: f"{key}={value}", line)
-        if not there:
-            line += f" {key}={value}"
-    return line
-
-
 def with_reasons(line, reasons):
     """LINE with the phones of REASONS, {phone: why it does not run it}, in its exclude-on=, without one when there are none."""
     if not reasons:
@@ -571,8 +562,8 @@ def older_twin(line, following, name, version):
         old = parse_line(line)
     except ValueError:
         return False
-    return ((platform, runtime, model, task) == old[:4] and "beside" in opts and not at_least(name, opts["beside"], version)
-            and {k: v for k, v in opts.items() if k != "beside"} == {k: v for k, v in old[4].items() if k != "anchor"})
+    return ((platform, runtime, model, task) == old[:4] and "beside" not in old[4] and "anchor" not in opts
+            and "beside" in opts and not at_least(name, opts["beside"], version) and same_line(opts) == same_line(old[4]))
 
 
 def named_on(root, names):

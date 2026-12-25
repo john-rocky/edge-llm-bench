@@ -177,6 +177,7 @@ release-day-selftest	1	python scripts/test_release_watch.py	which runtimes have 
 release-day-selftest	1	python scripts/test_check_again.py	which lines of the table of fastest forms have to be checked again (made-up releases and pages; no network)
 release-day-selftest	1	python scripts/test_engine_defaults.py	which settings read differently in the makers' releases (made-up files, no network)
 weekly-job-selftest	101	python scripts/version_trigger_selftest.py	a request to move a pin, from the release to the patch
+release-road-selftest-1	30	python scripts/test_queued_releases.py	the weekly lists accept two successive releases beside the pin (copied lists and registers, no devices or network)
 release-day-selftest	431	python scripts/dashboard_job_forward_selftest.py	how a firing of the weekly job begins, on the newest main (its own small checkout and origin; no phone, no network)
 release-day-selftest	1	python scripts/test_pin_bump.py	the pin writer
 release-day-selftest	6	python scripts/test_pin_watch.py	the watch for newer releases

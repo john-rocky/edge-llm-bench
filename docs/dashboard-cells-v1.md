@@ -289,6 +289,8 @@ phone stands under 2,048; every device has a grid of its own, so all numbers of 
 (`scripts/regression_watch.py`) changes over with its device's row, so a speed with one context is not compared with a speed with
 the other.
 
+A line with `beside=` runs with the pinned row's current `context-tokens=`. The pinned row alone carries `context-was=`.
+
 Every reader of a table's file gets the row's context from `load_cells` (`scripts/render_dashboard.py`): `context_tokens`, and
 under `context_on` the devices where the row still stands for the older one. The files that a device runs name the new context
 alone. Without the option, a device that was not measured with the new context has an empty row.

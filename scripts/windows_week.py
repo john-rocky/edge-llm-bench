@@ -189,7 +189,10 @@ def releases_of(rows):
     for row in rows:
         _, rt, _, _, opts = rwm.validate_cells.parse_line(row)
         tag = opts.get("beside") or pins.get("litert-lm-package" if opts.get("engine") == "package" else rt)
-        if tag and "exclude" not in opts and not lacks_release(row if opts.get("beside") else f"{row} beside={tag}", pins.get("llama.cpp")):
+        if not tag or "exclude" in opts:
+            continue
+        beside = row if opts.get("beside") else rwm.validate_cells.twin_of(row, {"beside": tag})
+        if not lacks_release(beside, pins.get("llama.cpp")):
             found.setdefault(rt, set()).add(tag)
     return {rt: sorted(tags) for rt, tags in found.items()}
 
@@ -197,9 +200,10 @@ def releases_of(rows):
 def by_release(rows):
     """[{row: (runtime, release)}]: the rows that differ in nothing but the release they run, together."""
     pins, groups = read_json(rwm.PINS_PATH).get("windows_pins") or {}, {}
+    ignore = rwm.validate_cells.PAIR_MARKS | {"runs"}
     for row in rows:
         _, rt, mid, task, opts = rwm.validate_cells.parse_line(row)
-        same = (rt, mid, task, *sorted((k, v) for k, v in opts.items() if k not in ("beside", "runs")))
+        same = (rt, mid, task, *sorted((k, v) for k, v in opts.items() if k not in ignore))
         groups.setdefault(same, {})[row] = rt, opts.get("beside") or pins.get("litert-lm-package" if opts.get("engine") == "package" else rt)
     return list(groups.values())
 

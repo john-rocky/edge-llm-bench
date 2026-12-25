@@ -29,7 +29,7 @@ import run_cell
 import run_ddp
 import side_build_fetch
 from store import Bucket
-from validate_cells import parse_line, validate_file
+from validate_cells import PAIR_MARKS, parse_line, validate_file
 from version_trigger import phone_builds, twin_of, twin_options, version_key
 import turns
 
@@ -329,9 +329,10 @@ def options(line):
 
 
 def same_row(row):
-    """(a row without its builds, their step (ubatch=) and the number of its starts, the build that stands beside the pinned one or "")"""
+    """(a row without its builds, their launch settings and context history, the release it runs beside the pin or "")."""
     words = row.split()
-    return (" ".join(w for w in words if not w.startswith(("engine-build=", "ubatch=", "beside=", "runs="))),
+    skip = PAIR_MARKS | {"engine-build", "ubatch", "runs"}
+    return (" ".join([*words[:4], *(w for w in words[4:] if w.partition("=")[0] not in skip)]),
             next((w[len("beside="):] for w in words if w.startswith("beside=")), ""))
 
 

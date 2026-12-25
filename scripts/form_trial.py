@@ -88,12 +88,15 @@ def cell_of(text):
 
 
 def text_of(cell, **more):
-    opts = {**cell.opts, **more}
-    return " ".join([*cell[:4], *(f"{k}={v}" for k, v in opts.items() if v is not None)])
+    cell = with_opts(cell, **more)
+    return " ".join([*cell[:4], *(f"{k}={v}" for k, v in cell.opts.items())])
 
 
 def with_opts(cell, **more):
-    return cell._replace(opts={k: v for k, v in {**cell.opts, **more}.items() if v is not None})
+    opts = {k: v for k, v in {**cell.opts, **more}.items() if v is not None}
+    if "beside" in opts:
+        opts.pop(validate_cells.CONTEXT_WAS, None)
+    return cell._replace(opts=opts)
 
 
 def key_of(cell):
@@ -238,7 +241,8 @@ def trial_pairs(line, root, cells, sizes):
             raise No("its column `trial` does not hold the present form and the new one of a model" if len(both) != 2 else
                      "neither its column `shows` nor the weekly lists tell which of the two rows is the new form")
         pairs.append((both[fit.index(False)], both[fit.index(True)]))
-    differ = {k for a, b in pairs for k in a.opts.keys() | b.opts.keys() if a.opts.get(k) != b.opts.get(k)}
+    differ = {k for a, b in pairs for k in a.opts.keys() | b.opts.keys()
+              if k != validate_cells.CONTEXT_WAS and a.opts.get(k) != b.opts.get(k)}
     if all(a.model == b.model for a, b in pairs) and differ <= {"engine-build", "beside", "set"}:      # another build or setting: any model can show it
         change = {k: pairs[0][1].opts.get(k) for k in differ | {"engine-build", "beside"}}
         if change["engine-build"] and not change["beside"]:

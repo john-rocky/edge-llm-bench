@@ -743,7 +743,8 @@ def build(cells_path, schedule_path, stale_days, today, summary_csv=None, raw_di
     # the beside line copies leaves its release out, so a claim never empties another task's cell; and only on a
     # device where the beside cell itself is not excluded (claimed(), per device)
     def slot_key(c):
-        return (c["platform"], c.get("base_arm", c["arm"]), c["model_id"], c["task"], c["context_tokens"],
+        context = ctx_key(c["opts"].get("context-tokens", c["context_tokens"]))
+        return (c["platform"], c.get("base_arm", c["arm"]), c["model_id"], c["task"], context,
                 c["opts"].get("file") or "", c["opts"].get("sampler"))
     beside_cells = {}
     for c in cells:

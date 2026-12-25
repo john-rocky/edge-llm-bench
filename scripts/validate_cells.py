@@ -200,7 +200,9 @@ def is_release(engine_version, tag):
 
 # context-was: the context-tokens= a row had before; the tables show its older numbers under it until the first number
 # with the new one is in (render_dashboard.context_of). No runner reads it.
-INT_KEYS = {"runs", "context-tokens", "context-was", "max-tokens", "cooldown", "cool-wait",
+CONTEXT_WAS = "context-was"
+PAIR_MARKS = frozenset(("beside", CONTEXT_WAS))
+INT_KEYS = {"runs", "context-tokens", CONTEXT_WAS, "max-tokens", "cooldown", "cool-wait",
             # llama.cpp's plain Android file on the CPU: -ub, the prompt tokens of one step (android/bench/run_cell.py
             # ubatch_problem). Not part of the cell's identity: one list measures a cell in one form
             "ubatch", "battery-max", "threads", "threads-prompt", "cpu-threads"}
@@ -591,9 +593,21 @@ def rest_errors(rests):
     return out
 
 
+def twin_of(line, options):
+    """LINE with OPTIONS in place of its own. A beside line has no context history of its own."""
+    for key, value in options.items():
+        line, there = re.subn(rf"(?<!\S){re.escape(key)}=\S+", lambda _: f"{key}={value}", line)
+        if not there:
+            line += f" {key}={value}"
+    row, mark, comment = line.partition("#")
+    if re.search(r"(?<!\S)beside=", row):
+        row = re.sub(rf"\s+{CONTEXT_WAS}=\S+", "", row)
+    return row + mark + comment
+
+
 def same_line(opts):
-    """A line's options without the two that a pair's second line may add or leave out."""
-    return {k: v for k, v in opts.items() if k not in ("beside", "anchor")}
+    """The options that must agree between the two releases of a Mac row."""
+    return {k: v for k, v in opts.items() if k not in PAIR_MARKS and k != "anchor"}
 
 
 def mlx_programs():
@@ -665,8 +679,8 @@ def validate_file(path, catalog=None, require_anchor=False, schedule_path=DEFAUL
                               "no speech, picture or endurance task)")
             elif "battery-max" in opts and not 25 <= int(opts["battery-max"]) <= 45:
                 errors.append(f"{where}: battery-max={opts['battery-max']} is not between 25 and 45 (degrees C)")
-            if "context-was" in opts and ("beside" in opts or not int(opts["context-was"])
-                                          or int(opts.get("context-tokens", "0")) in (0, int(opts["context-was"]))):
+            if CONTEXT_WAS in opts and ("beside" in opts or not int(opts[CONTEXT_WAS])
+                                        or int(opts.get("context-tokens", "0")) in (0, int(opts[CONTEXT_WAS]))):
                 errors.append(f"{where}: context-was=<the row's context before> needs another context-tokens= beside it, "
                               "on a row without beside=")
             if rt == "uzu":

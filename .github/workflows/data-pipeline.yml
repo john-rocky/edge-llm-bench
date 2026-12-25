@@ -852,6 +852,9 @@ jobs:
         with:
           python-version: "3.11"
       # the tests of .github/tests.tsv, written by scripts/every_test_runs.py --write
+      - name: the weekly lists accept two successive releases beside the pin (copied lists and registers, no devices or network)
+        if: ${{ !cancelled() }}
+        run: python scripts/test_queued_releases.py
       - name: a new release from its request to the weekly lists and off again (temp git repos, stand-ins for the other computers; no device, no network)
         if: ${{ !cancelled() }}
         run: python scripts/release_road_selftest.py
