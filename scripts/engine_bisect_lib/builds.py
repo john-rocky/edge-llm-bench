@@ -178,7 +178,7 @@ class Registry:
         entry = self.pins.get(label)
         if entry is None:
             raise BuildError(f"{label}: no litert-lm entry in android/engine-pins.json "
-                             f"(there are {', '.join(sorted(x for x in self.pins if LABEL.match(x)))})")
+                             f"(there are {', '.join(sorted(x for x in self.pins if LABEL.match(x)))}); `git pull` gets the newer ones")
         tool = entry.get(f"{TOOL}_sha256")
         out = {"label": label, "own": False, "tool": tool, "folder": self.folder(label), "archive": self.archive(label),
                "ndk": None, "clang": None, "host": None, "commit": None, "gpu": gpu_kind(label, entry), "from": []}

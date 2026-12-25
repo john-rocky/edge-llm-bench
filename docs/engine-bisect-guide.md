@@ -38,6 +38,8 @@ second fall of that file, and without a number the command lists them all. After
     --campaign my-search --dry-run
 ```
 
+If the plan says a release has no entry in `android/engine-pins.json`, run `git pull` to get newer entries and try the plan again.
+
 It prints the price and the minutes of a session, the libraries that changed between the two versions, and how many sessions,
 phone minutes and builds the whole search may take. That can be more than a day of phone time: read it before you go on.
 With a phone on your own cable (`--route adb:<key>`) the same lines come before the first session too, and say that the search takes the phone.

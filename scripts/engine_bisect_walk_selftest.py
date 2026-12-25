@@ -1355,7 +1355,9 @@ def test_command(world, root):
         check(f"two commits and no clone to read them from{' (--dry-run)' if more else ''}: the reason, and the option that names the clone", code == (6 if more else 2)
               and phone.count == 0 and "--src" in out.getvalue(), f"{code} {out.getvalue()[-300:]}")
     code, out = run(f"{cells}:2", "--good", "v1.0.0", "--bad", "v9.9.0", "--metric", "prefill", "--dry-run", phone=routes.Nothing("ddp:m1q-36"))
-    check("--dry-run with a version that is not there: the reason, and an exit code that says so", code not in (0, None) and "v9.9.0" in out, f"{code} {out[-300:]}")
+    check("--dry-run names the missing version and how to get it", code == 6 and
+          "v9.9.0: no litert-lm entry in android/engine-pins.json (there are " in out and
+          "); `git pull` gets the newer ones" in out, f"{code} {out[-300:]}")
     world.tag["v1.3.1"] = world.tag["v1.3.0"]
     for more in ((), ("--dry-run",)):
         code, out = run(f"{cells}:2", "--good", "v1.3.0", "--bad", "v1.3.1", "--metric", "prefill", "--campaign", "g", *more, phone=Phone(world, slow))
