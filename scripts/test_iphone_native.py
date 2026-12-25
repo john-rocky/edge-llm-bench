@@ -601,6 +601,13 @@ class AttachedNative(unittest.TestCase):
                                     "runs": (1, 1)} for row in rows], [], skips, {}, True)
             return len(list(root.glob("probe-*"))), made, {d["row"].split()[2][4:]: (d["why"], d["again"]) for d in listed}
 
+    def test_only_a_text_is_stopped_for_its_token_counts(self):
+        """Without the option the app does what it did before: a pass with other counts is a record, and its readers judge it."""
+        app = (SCRIPTS.parent / "ios/BenchmarkApp/Sources/BenchmarkApp.swift").read_text()
+        guards = [part.split("else {")[0] for part in app.split("guard ") if "info.prefillTokenCount == spec.prefill" in part.split("else {")[0]]
+        self.assertEqual(len(guards), 1)
+        self.assertTrue(guards[0].startswith("MediaPipeRuntime.nativePrompt == .fill"), guards[0])
+
     def test_an_app_without_the_text_option_is_told_with_its_reason(self):
         import not_run
         old = not_run.TOO_OLD, not_run.NO

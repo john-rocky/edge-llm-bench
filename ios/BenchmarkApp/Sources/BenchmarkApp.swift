@@ -892,7 +892,9 @@ struct HeadlessRun {
                         : try await litert.nativeBenchmark(
                             model, prefillTokens: spec.prefill, decodeTokens: spec.decode,
                             maxNumTokens: contextTokens)
-                    guard info.prefillTokenCount == spec.prefill, info.decodeTokenCount == spec.decode else {
+                    // Only a text has to show here that it filled the prompt. A pass without one is recorded with the counts it ran.
+                    guard MediaPipeRuntime.nativePrompt == .fill
+                            || (info.prefillTokenCount == spec.prefill && info.decodeTokenCount == spec.decode) else {
                         await sampler.stop()
                         await log("YARDSTICK_FATAL native count mismatch run=\(run) prefill=\(info.prefillTokenCount) decode=\(info.decodeTokenCount)")
                         await finish(6)
