@@ -87,7 +87,13 @@ def older_file(line, runtime, sha, sizes):
 
 
 def missing(lines, models):
-    by_content = {(f["runtime"], f["sha256"]): f for m in models for f in m["files"]}
+    by_content = {}
+    for model in models:
+        for f in model["files"]:
+            rt, sha = f["runtime"], f["sha256"]
+            key = model_list.mlx_content(f["repo"], sha, f.get("revision", "")) if rt == "mlx-swift" else sha
+            if key is not None:
+                by_content[rt, key] = f
     files, seen, sizes = [], set(), stored_sizes()
     unavailable = Counter()
     for line in lines:
@@ -95,7 +101,8 @@ def missing(lines, models):
             continue
         rt = asked._runtime(line)
         for sha in sorted(asked.contents_of(line)):
-            key = rt, sha
+            content = asked.content_key(line, sha)
+            key = (rt, content) if content is not None else (rt, line["repo"].lower(), sha)
             if key in seen:
                 continue
             seen.add(key)
@@ -208,10 +215,9 @@ def measure(f, args, setup, pairs, deadline):
     path = compare.source_of(f) / f["file"]
     # The page can name the whole MLX folder. The original single-file counts name its weight file.
     if not args.missing and f["runtime"] == "mlx-swift" and (path / "model.safetensors").is_file():
-        # Some tracked folders have no separate pin for the weights. In that case
-        # publish the verified folder hash as --missing does, so checked can read it.
         weight = answer_check.sha256(path / "model.safetensors")
-        if weight in maths.known_files(maths.ROOT):
+        folder = model_list.mlx_content(f["repo"], f["sha256"], f.get("revision", ""))
+        if folder and folder == model_list.mlx_content(f["repo"], weight):
             f["weight_sha"] = weight
     setup.out = args.out
     setup.results = getattr(args, "results", maths.RESULTS)

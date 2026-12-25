@@ -127,11 +127,29 @@ def contents_of(line):
     return set.intersection(*opened) if opened else set()
 
 
+def content_key(line, sha):
+    """The identity of a checksum from a speed, using its measured commit where it says one."""
+    if _runtime(line) != "mlx-swift":
+        return sha
+    point = line["current"]
+    revisions = {rev for rev in (line.get("file"), *(row.get("_revision") for row in point.get("rows") or ()))
+                 if re.fullmatch("[0-9a-f]{40}", rev or "")}
+    if len(revisions) > 1:
+        return None
+    keys = {model_list.mlx_content(line["repo"], part, next(iter(revisions), "")) for part in sha.split(" / ")}
+    return keys.pop() if len(keys) == 1 else None
+
+
 def count(line):
     """The newest count of the school maths questions for this line's file -> {right, of, notes, record}, or None. A count belongs to a
-    content: it joins a speed only where both name the same sha256, never by the file's name."""
+    content: it joins a speed by its checksum or the shared pin of an MLX folder and its weights."""
+    runtime = _runtime(line)
     ran = contents_of(line)
-    mine = [c for c in counted().get(_runtime(line), []) if c["sha256"] in ran]
+    if runtime == "mlx-swift":
+        keys = {content_key(line, sha) for sha in ran} - {None}
+        mine = [c for c in counted().get(runtime, []) if model_list.mlx_content(repo_of(c["refs"][0]), c["sha256"]) in keys]
+    else:
+        mine = [c for c in counted().get(runtime, []) if c["sha256"] in ran]
     if not mine:
         return None
     record = max((c["record"] for c in mine), key=lambda r: (r["date"], r["path"]))

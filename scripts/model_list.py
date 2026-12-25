@@ -57,6 +57,7 @@ import litertlm_context  # noqa: E402
 import long_inputs  # noqa: E402
 import model_bits  # noqa: E402
 import model_files  # noqa: E402
+import public_files  # noqa: E402
 import newer_files  # noqa: E402
 import validate_cells  # noqa: E402
 
@@ -108,6 +109,40 @@ BASE_NAME = re.compile(r"[-_]base([-_]|$)", re.I)
 
 def load() -> dict:
     return json.loads(LIST.read_text())
+
+
+@functools.lru_cache(None)
+def mlx_pins(path, table):
+    """The revisions of each MLX checksum in a repo, and the revisions with a tracked folder."""
+    pins, folders = {}, set()
+    for model in json.loads(path.read_text())["models"]:
+        for f in model["files"]:
+            if f["runtime"] == "mlx-swift" and not f["file"] and re.fullmatch("[0-9a-f]{40}", f.get("revision") or ""):
+                repo, revision = f["repo"].lower(), f["revision"]
+                folders.add((repo, revision))
+                pins.setdefault((repo, f["sha256"]), set()).add(revision)
+    for repo, files in public_files.load(table)[1].items():
+        for f in files:
+            if f["grade"] == "1" and f["file"].endswith(".safetensors") and f["sha256"] != "-" and re.fullmatch("[0-9a-f]{40}", f["revision"]):
+                pins.setdefault((repo, f["sha256"]), set()).add(f["revision"])
+    return pins, folders
+
+
+def mlx_content(repo, sha, revision=""):
+    """Identity of a folder or a weight it contains, where both are pinned to the same commit."""
+    if not sha:
+        return None
+    repo = repo.lower()
+    pins, folders = mlx_pins(LIST, public_files.TABLE)
+    revisions = pins.get((repo, sha))
+    if not revisions:
+        return repo, revision, sha
+    if not revision:
+        if len(revisions) != 1:
+            return None
+        revision, = revisions
+    if revision in revisions:
+        return repo, revision, "" if (repo, revision) in folders else sha
 
 
 def write_if_changed(path: Path, content: str) -> None:

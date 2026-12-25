@@ -87,6 +87,8 @@ match on a reply that finished and a `0` for anything else. The 300 digits
 should match `right` exactly. Count the ones to get the score.
 
 Check the replies in the work file and run `./bench page`.
-The count belongs to speeds with the same runtime and SHA-256.
+The count belongs to speeds with the same runtime and content.
+For MLX, a tracked folder and any of its public weight shards count as
+the same content when their pins give the same repository and commit.
 Use `git status --short results/school-maths`, then `git add` with the
 new file's path and commit it. Leave the work folder out.

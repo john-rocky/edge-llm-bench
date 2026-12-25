@@ -113,6 +113,35 @@ class Answers(unittest.TestCase):
         self.assertEqual(result, code, output.getvalue())
         return output.getvalue()
 
+    def pin_mlx(self, *pins):
+        listed = self.root / "tracked-models.json"
+        listed.write_text(json.dumps({"models": [{"files": self.files}]}))
+        table = self.root / "public-files.tsv"
+        columns = answers.public_files.COLUMNS
+        with table.open("w") as out:
+            out.write("\t".join(columns) + "\n")
+            for pin in pins:
+                out.write("\t".join(pin.get(c, "-") for c in columns) + "\n")
+        for module, name, path in ((answers.model_list, "LIST", listed), (answers.public_files, "TABLE", table)):
+            change = patch.object(module, name, path)
+            change.start()
+            self.addCleanup(change.stop)
+
+    def test_mlx_missing_asks_for_each_pinned_folder_once(self):
+        rev, old = "a" * 40, "b" * 40
+        folder = dict(self.file("mlx-swift", "Small-1B", ""), revision=rev)
+        self.files = [folder]
+        first, second, earlier = "1" * 64, "2" * 64, "3" * 64
+        self.pin_mlx(*(dict(sha256=sha, repository=folder["repo"], revision=r, grade=grade, since="2026-12-01",
+                            file=f"model-0000{i}-of-00002.safetensors")
+                       for i, (sha, r, grade) in enumerate(((first, rev, "1"), (second, rev, "1"),
+                                                         (first, old, "1"), (earlier, rev, "3")), 1)))
+        self.lines = [self.line(dict(folder, sha256=sha, file=name))
+                      for sha, name in ((first, rev), (second, ""), (first, old), (earlier, ""))]
+        text = self.command("--missing", "--backend", "gpu", "--dry-run")
+        self.assertIn("mlx-swift: 2 left out: no public download with a known size", text)
+        self.assertEqual(text.count(folder["sha256"][:12]), 1)
+
     def test_mac_mlx_uses_a_publishable_hash(self):
         folder = self.root / "model"
         folder.mkdir()
@@ -120,9 +149,17 @@ class Answers(unittest.TestCase):
         weight.write_bytes(b"weights")
         (folder / "config.json").write_text("{}")
         key = check.content_key(folder)
-        self.files = [dict(self.file("mlx-swift", "Small-1B", folder.name), sha256=key)]
-        for known, expected in (({key}, key), ({key, check.sha256(weight)}, check.sha256(weight))):
-            with self.subTest(expected=expected), patch.object(maths, "known_files", return_value=known):
+        # The local folder is already selected. Its published name has no file component.
+        rev, older = "a" * 40, "b" * 40
+        file = dict(self.file("mlx-swift", "Small-1B", ""), sha256=key, revision=rev)
+        self.files = [file]
+        digest = check.sha256(weight)
+        self.pin_mlx(dict(sha256=digest, repository=file["repo"], revision=rev, grade="1",
+                          since="2026-12-01", file=weight.name))
+        known = {key, digest}
+        for revision, expected in ((rev, digest), (older, key)):
+            with self.subTest(revision=revision), patch.object(maths, "known_files", return_value=known), \
+                    patch.object(answers, "selected", return_value=[dict(file, file=folder.name, revision=revision)]):
                 self.command("small", "--backend", "gpu")
                 path, = self.results.glob("*/*.jsonl")
                 record = maths.checked(path.read_bytes(), known)
@@ -226,8 +263,8 @@ class Answers(unittest.TestCase):
         self.assertFalse(self.results.exists())
 
     def line(self, file, speed=1):
-        return dict(model=file["model"], arm=file["runtime"], current=dict(sha256=file["sha256"], decode_tps=speed,
-                    arm=file["runtime"], engine="old"))
+        return dict(model=file["model"], arm=file["runtime"], repo=file["repo"], file=file["file"],
+                    current=dict(sha256=file["sha256"], decode_tps=speed, arm=file["runtime"], engine="old"))
 
     def test_schedule_uses_the_mac_launch_agent(self):
         import plistlib

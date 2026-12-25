@@ -36,6 +36,7 @@ import history  # noqa: E402
 import names  # noqa: E402
 import news  # noqa: E402
 import page as page_module  # noqa: E402
+import public_files  # noqa: E402
 import records  # noqa: E402
 import regression_watch  # noqa: E402
 import render_leaderboard as judge  # noqa: E402
@@ -8033,6 +8034,33 @@ class ShortQuestions(unittest.TestCase):
         for runs, right in (([opened, opened], 6), ([opened, silent], None), ([], None)):
             line["current"].update(sha256="", rows=runs)
             self.assertEqual((asked.count(line) or {}).get("right"), right)
+
+    def test_an_mlx_count_joins_the_folder_and_each_pinned_shard(self):
+        repo = "mlx-community/gemma-4-12B-it-4bit"
+        folder = next(f for model in asked.model_list.load()["models"] for f in model["files"] if f["repo"] == repo)
+        first, second = [f["sha256"] for f in public_files.load(public_files.TABLE)[1][repo.lower()]
+                         if f["revision"] == folder["revision"]]
+        arm = "mlx-swift"
+        line = {"repo": repo, "file": "", "model": "Gemma 4 12B", "processor": "GPU", "arm": arm,
+                "current": {"sha256": first, "engine": "3.33.0", "arm": arm}}
+        self.count(arm, "mlx-lm 0.32.2", (repo,), folder["sha256"], "1111110000")
+        for sha in (first, second, " / ".join((first, second))):
+            with self.subTest(sha=sha):
+                line["current"]["sha256"] = sha
+                words = page_module.asked_facts(line)
+                self.assertEqual(words.count("School maths: 6 of 10 right"), 1)
+                self.assertIn("Asked with MLX's Python package 0.32.2", html.unescape(words))
+        line["current"].update(sha256="", rows=[{"_opened": [second]}])
+        self.assertEqual(asked.count(line)["right"], 6)
+        for different in (dict(line, file="b" * 40), dict(line, repo="other/gemma-4-12B-it-4bit"),
+                          dict(line, current=dict(line["current"], rows=[]))):
+            self.assertIsNone(asked.count(different))
+        self.count(arm, "mlx-lm 0.32.2", (repo,), first, "1111111100", date="2026-12-24")
+        asked.counted.cache_clear()
+        line["current"]["sha256"] = folder["sha256"]
+        self.assertEqual(asked.count(line)["right"], 8)
+        line["current"]["sha256"] = first
+        self.assertEqual(asked.count(line)["right"], 8)
 
     def test_one_count_under_two_names_is_one_count(self):
         """LiteRT-LM on the CPU and on the integrated GPU of a laptop, one file: asked once."""
