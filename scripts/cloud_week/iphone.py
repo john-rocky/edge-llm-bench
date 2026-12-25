@@ -531,11 +531,8 @@ def why_not(part, written, unused, doubts, instead, output, platform_says, fetch
         left[row["launch"]] = next((f"{name} does not count: {why}" for name, why in unused.items() if name.startswith(begins)), "")
     ran = [n for n, row in enumerate(launches) if written[row["launch"]] or left[row["launch"]]]
     empty = [(n, row) for n, row in enumerate(launches) if all(doubts.get(row["launch"], []))]     # no run with a speed, or none that counts
-    silent = [n for n, row in empty if n not in ran and row["launch"] not in instead]
-    if silent:
-        fetch_log()
-    stopped = memory_stops(output) if silent else 0
     out = {row["row"]: "" for row in launches}
+    silent = []
     for n, row in empty:
         done, console = index.get(f"{row['launch']}.yardstick.done"), index.get(f"{row['launch']}.console.txt")
         fatal = re.findall(r"^YARDSTICK_FATAL (.*)$", console.read_text(errors="replace") if console else "", re.M)
@@ -546,17 +543,29 @@ def why_not(part, written, unused, doubts, instead, output, platform_says, fetch
             "the phone started another engine's app" if fatal and re.fullmatch(r"runtime=\S+ not_available\s*", fatal[-1]) else
             fatal[-1][:200] if fatal else
             f"the app ended with code {done.read_text(errors='replace').strip()}" if done else
-            instead[row["launch"]] if row["launch"] in instead else
+            instead.get(row["launch"], ""))
+        if not out[row["row"]]:
+            silent.append(n)
+    if silent:
+        fetch_log()
+        stopped, unanswered = phone_stops(output, silent)
+    for n in silent:
+        out[launches[n]["row"]] = (
             "the app needs more memory than an iPhone gives it" if stopped >= len(silent) else
+            "the phone lab's test service did not answer when the app started. This row has no number this time" if n in unanswered else
             # a later launch ran: this app ended by itself. None did: the job may have been over, and the platform says why
             "the app ended before its first run was over" if not platform_says or ran and n < ran[-1] else platform_says)
     return out
 
 
-def memory_stops(output):
-    """How often the phone stopped the app at its memory limit."""
-    count = 0
+def phone_stops(output, silent):
+    """How often the phone stopped the app at its memory limit, and the silent launches that the lab's test service did not answer. Each of those
+    leaves one line under the app's name. The log does not say which launch a line belongs to: with fewer lines than silent launches none is named."""
+    stopped = unanswered = 0
     for path in output.rglob("system.log"):
         with open(path, errors="replace") as fh:
-            count += sum(published_app.APP in line and "exceeded mem limit" in line for line in fh)
-    return count
+            for line in fh:
+                if published_app.APP in line:
+                    stopped += "exceeded mem limit" in line
+                    unanswered += "EDOServiceGenericException" in line
+    return stopped, set(silent) if unanswered >= len(silent) else set()

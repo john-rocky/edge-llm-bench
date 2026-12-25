@@ -124,6 +124,22 @@ class Phones(fake_cloud.Fake):
 
 
 class LaunchTest(unittest.TestCase):
+    def test_launches_that_the_lab_did_not_answer(self):
+        launches = [{"row": name, "launch": name, "label": name, "model": "org/a", "task": "short-chat"}
+                    for name in ("first", "middle", "last")]
+        written = {"first": [], "middle": [{"timestamp": "2030-01-02T03:04:05Z"}], "last": []}
+        old = "the app ended before its first run was over"
+        lab = "the phone lab's test service did not answer when the app started. This row has no number this time"
+        with tempfile.TemporaryDirectory() as temp:
+            def reasons(*lines):
+                Path(temp, "system.log").write_text("".join(f"{line} EDOServiceGenericException\n" for line in lines))
+                return iphone.why_not({"launches": launches}, written, {}, {name: [""] for name, runs in written.items() if runs}, {}, Path(temp), "")
+            self.assertEqual(reasons("BenchmarkAppDDP", "BenchmarkAppDDP"), {"first": lab, "middle": "", "last": lab})
+            # one line and two silent launches: the log does not say which one it was. A line of another program does not count
+            self.assertEqual(reasons("BenchmarkAppDDP", "Other[8]"), {"first": old, "middle": "", "last": old})
+            written["first"] = [{"timestamp": "2030-01-02T03:03:05Z"}]
+            self.assertEqual(reasons("BenchmarkAppDDP"), {"first": "", "middle": "", "last": lab})
+
     def test_mlx_step_of_the_list(self):
         source = ROOT / "matrices/ddp-iphone-first-v1.cells"
         with tempfile.TemporaryDirectory() as temp:
