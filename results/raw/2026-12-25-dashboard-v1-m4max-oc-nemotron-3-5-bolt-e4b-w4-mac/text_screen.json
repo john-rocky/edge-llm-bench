@@ -1,0 +1,68 @@
+{
+ "schema": "text-screen.v1",
+ "written_at": "2026-12-25T09:13:21+09:00",
+ "written_by": "scripts/session_check.py 41f2f4b47",
+ "about": "scripts/session_check.py's text screen of this dir's Mac / iPhone text cells without a runner text check: the reply proxies per run (run_rules, by record id; [] = passed), read by scripts/build_summary.py into results/summary text_check (docs/session-check-v1.md)",
+ "rules": [
+  "reply-empty",
+  "reply-loop",
+  "reply-off-task"
+ ],
+ "cells": {
+  "litert-lm litert-community/NVIDIA-Nemotron-3.5-Bolt-E4B/NVIDIA-Nemotron-3.5-Bolt-E4B_int4 long-context-1024-gen256 (v0.21.0)": {
+   "verdict": "PASS",
+   "rules": [],
+   "runs": 4,
+   "runs_off": 0,
+   "detail": "4 of 4 replies pass the screen",
+   "sample": "1. Real-time on-device language translation can happen instantly without relying on internet connectivity. This is crucial for travelers or in areas with poor …",
+   "run_rules": {
+    "2F6E6591-03EC-41C9-80D3-8CEC5C6E53B2": [],
+    "39902E6F-CA40-4850-97FD-FAD8144C4B95": [],
+    "42B884CF-6D5C-4928-8150-C65C21F259F5": [],
+    "9D91DAA0-2384-466E-887E-930F98A3793E": []
+   }
+  },
+  "llama.cpp mlboydaisuke/edge-llm-bench-files/NVIDIA-Nemotron-3.5-Bolt-E4B-BF16/NVIDIA-Nemotron-3.5-Bolt-E4B-BF16-Q4_0-pure.gguf long-context-1024-gen256 (b13368)": {
+   "verdict": "PASS",
+   "rules": [],
+   "runs": 4,
+   "runs_off": 0,
+   "detail": "4 of 4 replies pass the screen",
+   "sample": "1. Real-time language translation without latency is possible because the model runs locally on the device's dedicated processing power. This allows for immedi…",
+   "run_rules": {
+    "2332A237-9D24-4D19-9839-66971DCCC6C1": [],
+    "3DC0FF24-22DB-4722-90AB-6E04D3A77CF1": [],
+    "64FE1726-905A-43E2-896F-FEF971E507E3": [],
+    "E67B770C-F993-4E86-A111-5818386DAEE6": []
+   }
+  },
+  "mlx-swift lmstudio-community/NVIDIA-Nemotron-3.5-Bolt-E4B-MLX-4bit long-context-1024-gen256 (ca661dc6885f8603e911746838b60d312439a368)": {
+   "verdict": "PASS",
+   "rules": [],
+   "runs": 4,
+   "runs_off": 0,
+   "detail": "4 of 4 replies pass the screen",
+   "sample": "1. Real-time voice transcription offline is possible because the processing power is local to the device. This allows for immediate captioning even without an …",
+   "run_rules": {
+    "10EBBB80-4A9F-4E92-9151-E407BA86ACE9": [],
+    "486836AF-67B8-4942-A2BA-58E55095A2AB": [],
+    "7AA7229B-9441-4969-AB6B-21B1436F9084": [],
+    "B6FAC243-9B42-460C-9903-C929695131ED": []
+   }
+  },
+  "mlx-swift mlx-community/Qwen3-0.6B-4bit short-chat (ca661dc6885f8603e911746838b60d312439a368)": {
+   "verdict": "PASS",
+   "rules": [],
+   "runs": 3,
+   "runs_off": 0,
+   "detail": "3 of 3 replies pass the screen",
+   "sample": "<think> Okay, so I need to explain on-device AI in simple terms. Let me start by recalling what I know. On-device AI is a concept where AI models are trained o…",
+   "run_rules": {
+    "016D5767-376B-4B70-9A79-37F631C6A7A0": [],
+    "8A201F3D-5AF3-4D76-8DE8-BD68D9895CC1": [],
+    "D900421E-8534-43C7-8018-768313F9BD08": []
+   }
+  }
+ }
+}
