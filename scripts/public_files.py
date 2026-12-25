@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Can anybody download the model file behind a number, and does a faster export of the same weights exist? models/public-files.tsv.
 
-  python3 scripts/public_files.py --check              # files that a stored number ran and that have no line (exit 1; CI runs it on every push)
+  python3 scripts/public_files.py --check              # files that a stored number ran and that have no line and no address in the lists named below (exit 1)
   python3 scripts/public_files.py --refresh            # ask the Hugging Face Hub about them and write their lines
   python3 scripts/public_files.py --refresh OWNER/NAME # about one repository
 
@@ -19,6 +19,11 @@ runtime alike. The table has one line for each content of a file:
                     its folder, with ", " between them
   known_by          how the file behind the records is known to be this content: its sha256, its name and day, its size, or whoever read it
 A record without a sha256 is found by its model id in run_as, else by its repository, its file's name and its day.
+
+A file whose repository, revision and sha256 stand in models/tracked-models.json or in a matrices/*.files.json counts as public without a line:
+scripts/model_list.py read them from the Hub without a login. The sha256 of an MLX model is one sum over its weight files where the repository has
+several, and over all files that decide its replies; the Hub shows no such sum. --refresh takes the address of such a model from
+models/tracked-models.json, and the line stays when that list moves to a newer revision.
 """
 import argparse
 import concurrent.futures
@@ -126,9 +131,23 @@ def download(repo, name, revision, sha):
 
 
 @functools.cache
+def followed(root):
+    """{sha256: (repository, file or "-" for a whole repository, revision)} of the files of the models in models/tracked-models.json."""
+    path, found = os.path.join(root, "models", "tracked-models.json"), {}
+    if os.path.exists(path):
+        with open(path, encoding="utf-8") as fh:
+            models = json.load(fh).get("models", [])
+        for item in (f for m in models for f in m.get("files", ())):
+            repo, name, revision = item.get("repo"), item.get("file"), item.get("revision")
+            if sha := download(repo, name or "the whole repository", revision, item.get("sha256")):
+                found[sha] = repo, name or "-", revision
+    return found
+
+
+@functools.cache
 def listed(root):
-    """The files the lists download, including the files beside an ExecuTorch model in the same repository."""
-    found = set()
+    """The files the lists download, including the files beside an ExecuTorch model in the same repository, and those of the followed models."""
+    found = set(followed(root))
     for path in glob.glob(os.path.join(root, "matrices", "*.files.json")):
         with open(path, encoding="utf-8") as fh:
             lists = json.load(fh)
@@ -282,6 +301,12 @@ def ran(summary):
     return out
 
 
+def day_of(repo, revision):
+    """The day of a commit of a repository, "" where the Hub does not say it."""
+    said, _ = _get(f"{HUB}{repo}/commits/{revision}?limit=1")
+    return said[0]["date"][:10] if said else ""
+
+
 def lines_of(repo, wanted, found):
     """The table's lines for what ran from one repository. wanted: [(model id, file, sha256, first day)]; found: history(repo)."""
     gate, contents = found
@@ -298,6 +323,10 @@ def lines_of(repo, wanted, found):
             out.append(dict(empty, sha256=sha or "-", file=path, repository=repo, since=since, revision=rev, grade=grade if sure or grade == "3" else "?", known_by=NO_SUMS))
             continue
         out += [dict(empty, sha256=s, file=path, repository=repo, revision=rev, since=since, grade=grade, known_by=known) for path, s, since, rev in mine]
+        at = followed(ROOT).get(sha)
+        if not mine and at and at[0].lower() == repo.lower() and grade == "1" and (since := day_of(repo, at[2])):
+            out.append(dict(empty, sha256=sha, file=at[1], repository=repo, revision=at[2], since=since, grade=grade, known_by="models/tracked-models.json"))
+            continue
         if not mine:    # "not published" can be said of a file with weights alone: a record that names a settings file (ONNX Runtime's genai_config.json) does not say what it ran
             told = sha or WEIGHTS.search(name) or gate is None
             out.append(dict(empty, sha256=sha or "-", file=name or "-", repository="-" if repo.split("/")[0] in OURS else repo, grade="3" if told else "?",
@@ -333,10 +362,13 @@ def main(argv=None):
     files = ran(args.summary)
     missing = [(*k, day) for k, day in sorted(files.items()) if not os.path.exists(TABLE) or find(*k, day) is None]
     if args.check:
-        for model_id, name, sha, day in missing:
+        unknown = [m for m in missing if m[2] not in listed(ROOT)]
+        for model_id, name, sha, day in unknown:
             print(f"no line: {model_id} {name or '(the repository)'} {sha[:12] or 'no sha256'} (first run {day})")
-        print(f"{len(files) - len(missing)} of {len(files)} files that a number ran have a line in {os.path.relpath(TABLE, ROOT)}")
-        return 1 if missing else 0
+        by_list = len(missing) - len(unknown)
+        print(f"{len(files) - len(unknown)} of {len(files)} files that a number ran have a line in {os.path.relpath(TABLE, ROOT)}"
+              + (f" or, {by_list} of them, an address in models/tracked-models.json or matrices/" if by_list else ""))
+        return 1 if unknown else 0
     old = [x for some in load(TABLE)[1].values() for x in some] if os.path.exists(TABLE) else []
     groups = {}
     for m in missing if not args.refresh else [(*k, day) for k, day in files.items() if repository(k[0]) == args.refresh]:

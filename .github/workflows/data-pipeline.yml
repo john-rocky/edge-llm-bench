@@ -143,7 +143,7 @@ jobs:
       - name: "the stored bits of ExecuTorch, ONNX Runtime and Core AI files: none that the file cannot hold, and every record finds its file"
         if: ${{ !cancelled() }}
         run: python scripts/test_file_bits.py
-      - name: every model file that a stored number ran has its line in models/public-files.tsv
+      - name: every model file that a stored number ran has a line in models/public-files.tsv or an address in models/tracked-models.json
         if: ${{ !cancelled() }}
         run: python scripts/test_public_file_rows.py
       - name: "LiteRT-LM on a Mac in two libraries of one release: the released one and the Metal build of its source never share a number, an order or a history"

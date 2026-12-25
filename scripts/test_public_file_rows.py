@@ -59,6 +59,32 @@ class Rows(unittest.TestCase):
                 self.assertEqual(why(sha), public_files.NOT_PUBLISHED)
                 self.assertEqual(why(sha + " / " + "6" * 64), public_files.NOT_PUBLISHED)
 
+    def test_a_followed_model_brings_the_address_of_its_files(self):
+        """One sum over a whole MLX repository, which the Hub never shows, and the sum of one file: both are known by the list, and --refresh keeps them."""
+        whole, one, other = "a" * 64, "b" * 64, "c" * 64
+        files = [{"runtime": "mlx-swift", "repo": "org/new-4bit", "file": "", "revision": "2" * 40, "sha256": whole},
+                 {"runtime": "llama.cpp", "repo": "org/new-gguf", "file": "new-Q4_0.gguf", "revision": "3" * 40, "sha256": one},
+                 {"runtime": "llama.cpp", "repo": "own-export/new", "file": "new.gguf", "revision": "4" * 40, "sha256": other}]
+        with tempfile.TemporaryDirectory() as folder, patch.object(public_files, "ROOT", folder), \
+                patch.object(public_files, "TABLE", str(Path(folder, "files.tsv"))), patch.object(public_files, "day_of", lambda repo, revision: "2026-02-01"):
+            (Path(folder) / "models").mkdir()
+            (Path(folder) / "models/tracked-models.json").write_text(json.dumps({"models": [{"files": files}]}))
+            line = dict.fromkeys(public_files.COLUMNS, "-")
+            public_files.write(public_files.TABLE, [dict(line, sha256="d" * 64, grade="3")])
+            why = lambda sha, name="": public_files.not_public("org/new-4bit", name, sha, "2026-02-03")  # noqa: E731
+            self.assertEqual([why(whole), why(one), why(other), why("e" * 64)], ["", "", public_files.NOT_KNOWN, public_files.NOT_KNOWN])
+            # the Hub shows the sum of the weights alone, never the one over the whole repository
+            shown = ("model.safetensors", "f" * 64, "2026-01-01", "1" * 40)
+            wanted = lambda sha: [("org/new-4bit", "", sha, "2026-02-03")]  # noqa: E731
+            got, = public_files.lines_of("org/new-4bit", wanted(whole), (False, [shown]))
+            self.assertEqual([got[k] for k in ("sha256", "file", "repository", "revision", "since", "grade")],
+                             [whole, "-", "org/new-4bit", "2" * 40, "2026-02-01", "1"])
+            public_files.write(public_files.TABLE, [got])
+            public_files.load.cache_clear()     # the table was read above
+            self.assertEqual(public_files.find("org/new-4bit", "", whole, "2026-02-03")["grade"], "1")
+            for sha, gate in ((whole, "manual"), (whole, None), ("e" * 64, False)):     # a closed repository, or a sum that the list does not have
+                self.assertEqual([x["grade"] for x in public_files.lines_of("org/new-4bit", wanted(sha), (gate, [shown] if gate is not None else []))], ["3"])
+
     def test_only_the_job_with_the_download_can_supply_the_checksum(self):
         import render_leaderboard as board
         sha = "7" * 64
@@ -92,7 +118,7 @@ class Rows(unittest.TestCase):
                 self.assertEqual(check("closed", sha, job, model), public_files.NOT_PUBLISHED)
                 self.assertEqual(check("closed-ios", "", ios), public_files.NOT_PUBLISHED)
 
-    def test_every_stored_number_has_the_line_of_its_file(self):
+    def test_every_stored_number_has_a_line_or_an_address_for_its_file(self):
         code, said = check(SUMMARY)
         self.assertEqual(code, 0, f"\n{said}python3 scripts/public_files.py --refresh asks the Hugging Face Hub and writes the lines. "
                                   "Commit models/public-files.tsv together with the records.")
