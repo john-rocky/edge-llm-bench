@@ -1,0 +1,13 @@
+BESIDE_TIME build=litert-lm/v0.21.0 beside=v0.21.0 run=18f4825eac277410 over=0 slower=1.03
+BESIDE_TIME build=litert-lm/v0.21.0 beside=v0.21.0 run=18f4825eac277410 over=0 slower=1.03,1.00
+BESIDE_TIME build=litert-lm/v0.21.0 beside=v0.21.0 run=18f4825eac277410 over=0 slower=1.03,1.00,1.00
+BESIDE_TIME build=litert-lm/v0.21.0 beside=v0.21.0 run=18f4825eac277410 over=0 slower=1.03,1.00,1.00,0.98
+BESIDE_TIME build=litert-lm/v0.21.0 beside=v0.21.0 run=18f4825eac277410 over=1 slower=1.03,1.00,1.00,1.01
+BESIDE_TIME build=litert-lm/v0.21.0 beside=v0.21.0 run=18f4825eac277410 over=0 slower=1.03,1.00,1.00,1.01,0.99
+BESIDE_TIME build=litert-lm/v0.21.0 beside=v0.21.0 run=18f4825eac277410 over=1 slower=1.03,1.00,1.00,1.01,0.99,1.01
+BESIDE_TIME build=litert-lm/v0.21.0 beside=v0.21.0 run=18f4825eac277410 over=0 slower=1.03,1.00,1.00,1.01,0.99,1.00
+BESIDE_TIME build=litert-lm/v0.21.0 beside=v0.21.0 run=18f4825eac277410 over=1 slower=1.03,1.00,1.00,1.01,0.99,1.00,1.03
+BESIDE_TIME build=litert-lm/v0.21.0 beside=v0.21.0 run=18f4825eac277410 over=1 slower=1.03,1.00,1.00,1.01,0.99,1.00,1.03,1.03
+BESIDE_TIME build=litert-lm/v0.21.0 beside=v0.21.0 run=18f4825eac277410 over=1 slower=1.03,1.00,1.00,1.01,0.99,1.00,1.03,1.01
+BESIDE_TIME build=litert-lm/v0.21.0 beside=v0.21.0 run=18f4825eac277410 over=0 slower=1.03,1.00,1.00,1.01,0.99,1.00,1.03,1.01,0.96
+BESIDE_WHOLE build=litert-lm/v0.21.0 beside=v0.21.0 rows=1
