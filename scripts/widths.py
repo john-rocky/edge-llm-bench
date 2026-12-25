@@ -425,8 +425,10 @@ def write(stream, rows):
 
 
 def write_group(path, rows, template, without):
-    """Only measured lines of this group can supply a neighbour's width."""
-    table = dict(zip(template, counted(list(sets(rows, without)), template)))
+    """Only measured lines of this group can supply a neighbour's width. Runs that time two samplers fill no cell. They give their own lines alone."""
+    from bench_common import in_cells
+    cells = in_cells(rows)
+    table = dict(zip(template, counted(list(sets(cells, without)), template)))
     measured = {key: r for key, r in table.items() if r["sets"]}
     for key, r in table.items():
         if not r["sets"] and (key[3] == CHAT or key[0] == "Android"):
@@ -435,7 +437,7 @@ def write_group(path, rows, template, without):
                 r["how_counted"] = PLAIN
             else:
                 r["width_percent"] = f"{percent:g}"
-    result = [*table.values(), *states_counted(state_moves(rows, without)), *states_counted(sampler_moves(rows, without))]
+    result = [*table.values(), *states_counted(state_moves(cells, without)), *states_counted(sampler_moves(rows, without))]
     with open(path, "w", newline="", encoding="utf-8") as fh:
         write(fh, result)
 
@@ -458,13 +460,13 @@ def rebuild(rows, public_path, local_path, without):
 def main(argv=None):
     from bench_common import in_cells
     with open(os.path.join(ROOT, "results", "summary", "device-runs.csv"), newline="", encoding="utf-8") as fh:
-        every = in_cells(csv.DictReader(fh))
+        every = list(csv.DictReader(fh))
     args = sys.argv[1:] if argv is None else argv
     if "--own" in args:
-        kinds = {KIND.get(r["platform"], r["platform"]) for r in every}
+        kinds = {KIND.get(r["platform"], r["platform"]) for r in in_cells(every)}
         write_group(WIDTHS_TSV, every, {k: v for k, v in lines().items() if k[0] in kinds}, left_out())
     elif "--moves" in args:
-        write(sys.stdout, [dict(x, move=f"{x['move']:.1f}") for x in state_moves(every, left_out())])
+        write(sys.stdout, [dict(x, move=f"{x['move']:.1f}") for x in state_moves(in_cells(every), left_out())])
     else:
         rebuild(every, WIDTHS_TSV, LOCAL_TSV, left_out())
 

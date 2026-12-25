@@ -465,6 +465,12 @@ class SameState(unittest.TestCase):
                         if task != SHORT or metric != "prefill_tps"}  # too few prompt tokens to compare
             self.assertEqual(len(lines), len(expected))
             self.assertEqual({(r["measured_on"], r["processor"], r["task"], r["number"]): int(r["sets"]) for r in lines}, expected)
+            # Marked in their list, the same runs give the same lines and no other.
+            marked = pathlib.Path(folder) / "marked.tsv"
+            widths.write_group(marked, [dict(r, beside="two-samplers") for r in runs], widths.lines(), frozenset())
+            again = widths._read(marked)
+            self.assertEqual([r for r in again if r["how_counted"] == "two samplers"], lines)
+            self.assertEqual({r["sets"] for r in again if r["how_counted"] != "two samplers"}, {"0"})
             one = cell("mac", "litert-lm", [100] * 3, LONG, harness_stamp="app+litert-file-sampler")
             other = cell("mac", "llama.cpp", [112] * 3, LONG, **PURE)
             with patch.object(widths, "sampler_lines", return_value={}):
@@ -2042,7 +2048,8 @@ class SameState(unittest.TestCase):
 
     def test_a_mac_cpu_number_says_how_busy_the_whole_machine_was_or_is_named(self):
         """A look at the programs misses those that live only a moment: from the evening of 2026-12-22 on up to 14 of 16 cores were busy where it saw less than one. A stored set
-        of runs on a Mac's CPU from then on has the load of the whole machine on record (beside_read), or its numbers have no order (DISTURBED_RUNS_TSV)."""
+        of runs on a Mac's CPU from then on has the load of the whole machine on record (beside_read), or its numbers have no order (DISTURBED_RUNS_TSV,
+        or they fill no cell)."""
         def missing(rows, named):
             return sorted({os.path.basename(r["campaign"]) for r in rows if r["platform"] == "mac" and board.place("mac", r["runtime"]) == "CPU"
                            and r["timestamp"] >= "2026-12-22T13:00" and r.get("beside_read") != "whole machine"} - named)
@@ -2051,7 +2058,7 @@ class SameState(unittest.TestCase):
                                               ("known", "llama.cpp-cpu", "25T09:00", "whole machine"), ("gpu", "litert-lm", "25T09:00", ""))]
         self.assertEqual((missing(made, set()), missing(made, {"look"})), (["log", "look"], ["log"]))
         with open(os.path.join(board.ROOT, "results", "summary", "device-runs.csv"), encoding="utf-8", newline="") as fh:
-            self.assertEqual(missing(csv.DictReader(fh), {name for name, where in board._disturbed_runs(board.DISTURBED_RUNS_TSV) if where == "CPU"}), [],
+            self.assertEqual(missing(board.in_cells(csv.DictReader(fh)), {name for name, where in board._disturbed_runs(board.DISTURBED_RUNS_TSV) if where == "CPU"}), [],
                              "name these sets of runs in devices/disturbed-runs.tsv (place CPU, why: how busy the computer was is not known)")
 
     def test_a_side_from_before_a_repair_is_held_to_the_wider_line(self):

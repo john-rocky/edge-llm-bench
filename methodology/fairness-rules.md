@@ -1424,7 +1424,7 @@ Not yet, our tables ask for less than this:
   If only one side drew its tokens and it is behind, allow for the time it took before asking for an order.
   Divide the reply speed ratio by 1.05. For the prompt and the first token, subtract just 5 % of the time of one reply
   token of that side. If one file ran both ways in turn, use the largest difference for this device, processor,
-  runtime, task and number in [widths.tsv](widths.tsv) in place of 5 %. A lead by the side that drew stands.
+  runtime, task and number in [widths.tsv](widths.tsv) in place of 5 %. Those runs fill no cell. A lead by the side that drew stands.
 - On Windows, each LiteRT-LM number comes from one program and one weight cache setting.
   Within a release we prefer a full set of runs of Google's package with the weight cache kept, then a full
   set with it off, then our build. A full set needs three counted launches. The trial in

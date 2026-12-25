@@ -1,25 +1,26 @@
 # Measure how much time LiteRT-LM spends drawing tokens on the iPhone 18 Pro.
 # Each pair runs file, top1, top1, file so each sampler goes first once.
+# These runs fill no cell of the tables (forms=). Keep this list beside their records as SITTING.cells.
 # Run once by hand, about 140 minutes with the models ready.
 # ./bench matrix matrices/sampler-iphone.cells --platform iphone --campaign sampler
 
-ios litert-lm litert-community/Qwen3-0.6B/dynamic_wi4b32_afp32 short-chat runs=4 context-tokens=2048 turns=q06-gpu-chat sampler=file
-ios litert-lm litert-community/Qwen3-0.6B/dynamic_wi4b32_afp32 short-chat runs=4 context-tokens=2048 turns=q06-gpu-chat sampler=top1
-ios litert-lm litert-community/Qwen3-0.6B/dynamic_wi4b32_afp32 long-context-1024-gen256 runs=4 context-tokens=2048 turns=q06-gpu-text sampler=file
-ios litert-lm litert-community/Qwen3-0.6B/dynamic_wi4b32_afp32 long-context-1024-gen256 runs=4 context-tokens=2048 turns=q06-gpu-text sampler=top1
-ios litert-lm litert-community/Qwen3-0.6B/dynamic_wi4b32_afp32 native-benchmark-1024x256 runs=4 cooldown=300 context-tokens=2048 turns=q06-gpu-forced sampler=file
-ios litert-lm litert-community/Qwen3-0.6B/dynamic_wi4b32_afp32 native-benchmark-1024x256 runs=4 cooldown=300 context-tokens=2048 turns=q06-gpu-forced sampler=top1
+ios litert-lm litert-community/Qwen3-0.6B/dynamic_wi4b32_afp32 short-chat runs=4 context-tokens=2048 turns=q06-gpu-chat sampler=file forms=two-samplers
+ios litert-lm litert-community/Qwen3-0.6B/dynamic_wi4b32_afp32 short-chat runs=4 context-tokens=2048 turns=q06-gpu-chat sampler=top1 forms=two-samplers
+ios litert-lm litert-community/Qwen3-0.6B/dynamic_wi4b32_afp32 long-context-1024-gen256 runs=4 context-tokens=2048 turns=q06-gpu-text sampler=file forms=two-samplers
+ios litert-lm litert-community/Qwen3-0.6B/dynamic_wi4b32_afp32 long-context-1024-gen256 runs=4 context-tokens=2048 turns=q06-gpu-text sampler=top1 forms=two-samplers
+ios litert-lm litert-community/Qwen3-0.6B/dynamic_wi4b32_afp32 native-benchmark-1024x256 runs=4 cooldown=300 context-tokens=2048 turns=q06-gpu-forced sampler=file forms=two-samplers
+ios litert-lm litert-community/Qwen3-0.6B/dynamic_wi4b32_afp32 native-benchmark-1024x256 runs=4 cooldown=300 context-tokens=2048 turns=q06-gpu-forced sampler=top1 forms=two-samplers
 
-ios litert-lm litert-community/Qwen3-1.7B short-chat runs=4 context-tokens=2048 turns=q17-gpu-chat sampler=file
-ios litert-lm litert-community/Qwen3-1.7B short-chat runs=4 context-tokens=2048 turns=q17-gpu-chat sampler=top1
-ios litert-lm litert-community/Qwen3-1.7B long-context-1024-gen256 runs=4 context-tokens=2048 turns=q17-gpu-text sampler=file
-ios litert-lm litert-community/Qwen3-1.7B long-context-1024-gen256 runs=4 context-tokens=2048 turns=q17-gpu-text sampler=top1
-ios litert-lm litert-community/Qwen3-1.7B native-benchmark-1024x256 runs=4 cooldown=300 context-tokens=2048 turns=q17-gpu-forced sampler=file
-ios litert-lm litert-community/Qwen3-1.7B native-benchmark-1024x256 runs=4 cooldown=300 context-tokens=2048 turns=q17-gpu-forced sampler=top1
+ios litert-lm litert-community/Qwen3-1.7B short-chat runs=4 context-tokens=2048 turns=q17-gpu-chat sampler=file forms=two-samplers
+ios litert-lm litert-community/Qwen3-1.7B short-chat runs=4 context-tokens=2048 turns=q17-gpu-chat sampler=top1 forms=two-samplers
+ios litert-lm litert-community/Qwen3-1.7B long-context-1024-gen256 runs=4 context-tokens=2048 turns=q17-gpu-text sampler=file forms=two-samplers
+ios litert-lm litert-community/Qwen3-1.7B long-context-1024-gen256 runs=4 context-tokens=2048 turns=q17-gpu-text sampler=top1 forms=two-samplers
+ios litert-lm litert-community/Qwen3-1.7B native-benchmark-1024x256 runs=4 cooldown=300 context-tokens=2048 turns=q17-gpu-forced sampler=file forms=two-samplers
+ios litert-lm litert-community/Qwen3-1.7B native-benchmark-1024x256 runs=4 cooldown=300 context-tokens=2048 turns=q17-gpu-forced sampler=top1 forms=two-samplers
 
-ios litert-lm litert-community/gemma-4-E2B-it-litert-lm short-chat runs=4 cooldown=300 context-tokens=2048 turns=e2b-gpu-chat sampler=file
-ios litert-lm litert-community/gemma-4-E2B-it-litert-lm short-chat runs=4 cooldown=300 context-tokens=2048 turns=e2b-gpu-chat sampler=top1
-ios litert-lm litert-community/gemma-4-E2B-it-litert-lm long-context-1024-gen256 runs=4 cooldown=300 context-tokens=2048 turns=e2b-gpu-text sampler=file
-ios litert-lm litert-community/gemma-4-E2B-it-litert-lm long-context-1024-gen256 runs=4 cooldown=300 context-tokens=2048 turns=e2b-gpu-text sampler=top1
-ios litert-lm litert-community/gemma-4-E2B-it-litert-lm native-benchmark-1024x256 runs=4 cooldown=300 context-tokens=2048 turns=e2b-gpu-forced sampler=file
-ios litert-lm litert-community/gemma-4-E2B-it-litert-lm native-benchmark-1024x256 runs=4 cooldown=300 context-tokens=2048 turns=e2b-gpu-forced sampler=top1
+ios litert-lm litert-community/gemma-4-E2B-it-litert-lm short-chat runs=4 cooldown=300 context-tokens=2048 turns=e2b-gpu-chat sampler=file forms=two-samplers
+ios litert-lm litert-community/gemma-4-E2B-it-litert-lm short-chat runs=4 cooldown=300 context-tokens=2048 turns=e2b-gpu-chat sampler=top1 forms=two-samplers
+ios litert-lm litert-community/gemma-4-E2B-it-litert-lm long-context-1024-gen256 runs=4 cooldown=300 context-tokens=2048 turns=e2b-gpu-text sampler=file forms=two-samplers
+ios litert-lm litert-community/gemma-4-E2B-it-litert-lm long-context-1024-gen256 runs=4 cooldown=300 context-tokens=2048 turns=e2b-gpu-text sampler=top1 forms=two-samplers
+ios litert-lm litert-community/gemma-4-E2B-it-litert-lm native-benchmark-1024x256 runs=4 cooldown=300 context-tokens=2048 turns=e2b-gpu-forced sampler=file forms=two-samplers
+ios litert-lm litert-community/gemma-4-E2B-it-litert-lm native-benchmark-1024x256 runs=4 cooldown=300 context-tokens=2048 turns=e2b-gpu-forced sampler=top1 forms=two-samplers
