@@ -876,7 +876,9 @@ first step and reply of a cell come from one pass.
   (16.2). Whatever a phone needs to wake up is in it, for every runtime alike. On Android that includes what an engine does
   before its own clock starts (`measurement.md`, "One start on Android").
 - Two programs that each time themselves have one clock only when `measurement.md` names the same start and the same end for
-  both timers. ExecuTorch's and ONNX Runtime's first tokens on the Mac have not, so they have no order.
+  both timers. Only the newest reading’s clock enters the median. A package’s prompt time without the start of the call
+  (older `mlx-lm` text runs) has no first-text order, even through an older session.
+  ExecuTorch's and ONNX Runtime's first tokens on the Mac have not, so they have no order.
 - With LiteRT-LM v0.21.0 the first text appears about two reply steps after the reply starts: the first step reads the prompt's
   last token, and the runtime shows each piece of text only when the next token is ready. Qwen3 starts with a hidden think tag,
   so there it is about four. A user waits for these steps too, so the time to the first text holds them, and so does the prompt

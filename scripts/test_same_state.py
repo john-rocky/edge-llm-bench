@@ -1061,6 +1061,34 @@ class SameState(unittest.TestCase):
         self.assertTrue(same([0, 0], [30, 30], "litert-lm-gpu"))
         self.assertTrue(same([0, 0], [30, 30], plat="mac"))
 
+    def test_python_prompt_time_cannot_rank_first_text(self):
+        old = "mlx-lm-mac-v1-2026-12-23"
+        current = prompt_clock.OUR_CLOCK_IN_PYTHON
+
+        def python(stamp, ms):
+            return cell("mac", "mlx-lm", [ms] * 3, LONG, metric="ttft_ms", harness_stamp=stamp, ttft_how="timed")
+
+        app = cell("mac", "mlx-swift", [300] * 3, LONG, metric="ttft_ms", harness_stamp="2026-07-30-protocol-r4")
+        for stamp in (old, old + "-protocol-r4", ""):
+            for rival in (python(old, 300), app):
+                args = "mac", LONG, python(stamp, 50), rival, "ttft_ms"
+                self.assertIsNone(board.order(*args))
+                self.assertEqual(board.by_numbers(*args), ("open", None, False))
+                self.assertIn(prompt_clock.NO_START, board.not_ranked(*args))
+        mixed = board.arm_row([row("mac", "mlx-lm", LONG, i % 4 == 0, minute=i, harness_stamp=stamp, ttft_ms=ms, **FOUR)
+                               for i, (stamp, ms) in enumerate([(old, "30")] * 4 + [(current, "50")] * 4)])
+        self.assertEqual(mixed["ttft"], 50)
+        self.assertEqual(board.order("mac", LONG, ("mlx-lm", mixed), app, "ttft_ms"), (0, board.SAME_BITS))
+
+        # The same late start on another runtime, even if its stamp normally means the app clock.
+        late = cell("mac", "llama.cpp", [50] * 3, LONG, metric="ttft_ms", harness_stamp="x-protocol-r4",
+                    ttft_clock=prompt_clock.PACKAGE_PROMPT)
+        args = "mac", LONG, late, app, "ttft_ms"
+        self.assertIn(prompt_clock.NO_START, board.not_ranked(*args))
+        self.assertEqual(board.by_numbers(*args), ("open", None, False))
+        self.assertIsNone(board.order(*args))
+        self.assertEqual(mixed["ttft_clock"], prompt_clock.FIRST_TEXT)
+
     def test_the_two_packages_of_mlx_are_one_runtime(self):
         """The faster one is compared for a model that the table names, else the Swift package. The other row stays, says so, and is in no order."""
         def line(model, swift, python, ours=40):

@@ -1247,6 +1247,11 @@ def _text_effect(plat, one, beside, metric):
     return 1 + REPLY_LOSS.get((plat, place(plat, arm)), math.inf) * (its - mine) / 1e4, 1
 
 
+def _different_windows(plat, a, b):
+    """Two Apple text records can name different intervals even in the same program."""
+    return plat in ("mac", "ios") and a["ttft_clock"] and b["ttft_clock"] and a["ttft_clock"] != b["ttft_clock"]
+
+
 def unlike(plat, task, one, other, metric="decode_tps"):
     """What was not alike when two numbers were timed: [(why, the words of one, the words of the other)], [] = all alike."""
     (arm, a), (other_arm, b) = one, other
@@ -1313,6 +1318,8 @@ def unlike(plat, task, one, other, metric="decode_tps"):
     if early[0] != early[1]:
         out.append((WRONG_CLOCK, *("wrong clock" if e else "" for e in early)))
     clocks = [x["first_token_clock"] for x in (a, b)]
+    if metric == "ttft_ms" and clocks[0] == clocks[1] and _different_windows(plat, a, b):
+        clocks = [x["ttft_clock"] for x in (a, b)]
     if metric == "ttft_ms" and clocks[0] != clocks[1]:
         out.append(("the first token was not timed by the same clock", *(f"timed by {c}" for c in clocks)))
     return out
@@ -1344,6 +1351,8 @@ def _asked(plat, task, arm, a, metric):
                  "words": [*asked.get("words", []), f"another public form of {runtime_name(arm)} {_form_size(form)}"]}
     if metric == "prefill_tps" and a["prompt_words"]:
         asked = {**asked, "words": [*asked.get("words", []), *a["prompt_words"]], **({"times": None} if a["prefill_ordered"] is None else {})}
+    if metric == "ttft_ms" and a["ttft_clock"] == prompt_clock.PACKAGE_PROMPT:
+        return {**asked, "times": None, "words": [*asked.get("words", []), prompt_clock.NO_START]}
     if metric == "ttft_ms" and a["ttft_words"]:
         asked = {**asked, "words": [*asked.get("words", []), *a["ttft_words"]], **({"times": None} if a["ttft_ends"] is None else {})}
     return asked
@@ -2502,6 +2511,8 @@ def read_from(plat, task, one, other, metric="decode_tps", digits=2):
     set in which both ran speaks: full on both sides, with the release, the model file and the context length that the rows show, on no side from
     before a repair of this bench. It speaks only if the numbers shown point the same way as it does."""
     (arm, a), (its, b) = one, other
+    if metric == "ttft_ms" and (prompt_clock.PACKAGE_PROMPT in (a["ttft_clock"], b["ttft_clock"]) or _different_windows(plat, a, b)):
+        return one, other, ""
     if release_mark(a) or release_mark(b) or a["campaign"] == b["campaign"] or place(plat, arm) != place(plat, its) or own_order(plat, task, one, other, metric, digits):
         return one, other, ""
     there = [{x["campaign"], *x.get("other_sets", ())} for x in (a, b)]
@@ -2864,7 +2875,7 @@ def _state_note(plat, task, one, other, metric, names=()):
 def _launch_records(launched, metric, clock):
     """The passes behind this number, grouped as its median is read. A pass without this speed, or on another clock, gives it nothing."""
     def record(r):
-        if not fnum(r.get(metric)) or metric == "ttft_ms" and (r.get("ttft_clock") or "") != clock:
+        if not fnum(r.get(metric)) or metric == "ttft_ms" and prompt_clock.clock_of(r) != clock:
             return None
         if metric == "prefill_tps" and run_flags.PROMPT_CLOCK_EARLY in run_flags.row_flags(r):
             return None
@@ -4393,10 +4404,10 @@ def arm_row(rows, include_cpu_capped=False, later=False, first=False):
         run_flags.PROMPT_CLOCK_EARLY not in run_flags.row_flags(r) else None)) if prefill else (None, "")
     # first tokens of two clocks never share a median: the clock of the newest run counts (2026-12-23)
     timed = [r for r in p_runs if fnum(r["ttft_ms"])]
-    clock = max(timed, key=lambda r: r.get("timestamp") or "").get("ttft_clock") or "" if timed else ""
+    clock = prompt_clock.clock_of(max(timed, key=lambda r: r.get("timestamp") or "")) if timed else ""
 
     def first_text(r):
-        return fnum(r["ttft_ms"]) if (r.get("ttft_clock") or "") == clock else None
+        return fnum(r["ttft_ms"]) if prompt_clock.clock_of(r) == clock else None
     # in a tuple of its own: "timed by a clock" (None) is a finding too, not a missing value
     first_token = prompt_clock.first_token_of_runs([[t for t, in found] for found in _by_launch(
         p_launched, "ttft_ms", lambda r: first_text(r) and (prompt_clock.first_token(r, prompt_speed(r)),))], p_runs)
@@ -4515,8 +4526,9 @@ def arm_row(rows, include_cpu_capped=False, later=False, first=False):
         "has_reply_rate": any(r.get("reply_tps") for r in p_runs),
         "reply_bounds": _reply_bounds(p_launched),
         "first_token_clock": " and ".join(sorted({
-            "the test app" if "-protocol-r" in (r.get("harness_stamp") or "") else
-            re.match(r"litert-lm|onnxruntime-genai|[^-]+", r["runtime"])[0] + "'s own program" for r in p_runs})),
+            "the test app" if prompt_clock.as_the_test_app(r) else
+            re.match(r"litert-lm|onnxruntime-genai|[^-]+", r["runtime"])[0] + "'s own program"
+            for r in (timed or p_runs) if not timed or prompt_clock.clock_of(r) == clock})),
         "cpu_start_drops": [min(starts), max(starts)] if starts and None not in starts else None,
         "launch_records": {m: _launch_records(p_launched, m, clock) for m in SPEEDS},
         "records": sorted({(p.get("source") or "", p.get("source_record") or "") for r in p_launched for p in r.get(COUNTED_PASSES) or [r]}),

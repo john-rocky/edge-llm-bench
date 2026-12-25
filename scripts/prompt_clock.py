@@ -112,6 +112,8 @@ class FirstToken(collections.namedtuple("FirstToken", "least value most")):
 TIMED, ESTIMATE = "timed", "estimate"       # summary column ttft_how
 # scripts/mlxlm_mac.py has a clock of its own for the first token since this stamp. The rows before it hold mlx-lm's prompt time, which leaves out the chat
 # template and the tokenizer, and nothing in them says how long those two took
+FIRST_TEXT = "call to first text"
+PACKAGE_PROMPT = "package prompt time"
 OUR_CLOCK_IN_PYTHON = "mlx-lm-mac-v2-first-text"
 
 
@@ -127,6 +129,15 @@ def as_the_test_app(r):
 def python_prompt_time(r):
     """The package's prompt time on a text task leaves out part of the call."""
     return r.get("runtime") == "mlx-lm" and not _is_forced(r) and not as_the_test_app(r)
+
+
+def clock_of(r):
+    """The recorded clock, inferred for older summaries that did not name it."""
+    if r.get("ttft_clock"):
+        return r["ttft_clock"]
+    if python_prompt_time(r):
+        return PACKAGE_PROMPT
+    return FIRST_TEXT if as_the_test_app(r) and not _is_forced(r) else ""
 
 
 def _by_a_clock(r):
@@ -376,7 +387,6 @@ def first_steps():
         return [dict(line) for line in csv.DictReader(fh, delimiter="\t")]
 
 
-FIRST_TEXT = "call to first text"       # ttft_clock of such a run (build_summary.py)
 # How the first step in a speed up to the first output token is known, from the most certain to the least (up_to_first_token)
 ONE_CLOCK, THIS_PASS, ALIKE, AT_MOST, SAME_FILE, USUAL, ONE_STEP = HOW = (
     "timed to the first text, the same way for every runtime", "timed in this pass", "timed in passes that are alike", "as long as it can have been", "timed with this file in another version or text",
