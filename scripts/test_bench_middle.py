@@ -99,7 +99,7 @@ class MiddleOfThree(unittest.TestCase):
         steady = [100.0] * 4
         self.assertIsNone(slowed(made(steady, [50.0, 50.0, 49.0, 48.0, 20.0])))        # the fifth counts for nothing
         fall, best, last = slowed(made(steady, [50.0, 50.0, 49.0, 30.0]))
-        self.assertEqual((round(fall, 3), round(best[0], 3), round(last[0], 3)), (round(30 / 49, 3), round(50 / 49, 3), round(30 / 49, 3)))
+        self.assertEqual((round(fall, 3), round(best[0], 3), round(last[0], 3)), (0.6, round(50 / 49, 3), round(30 / 49, 3)))     # the loss: against the first repetition
         self.assertEqual(round(slowed(made(steady, [50.0, 30.0, 30.0, 30.0]))[0], 3), 0.6)      # against the repetition before the first of them
         # the prompt's first counted repetition has none before it; the second and the third have
         self.assertIsNone(slowed(made([100.0, 99.0, 98.0], [50.0] * 4), "prefill_tps"))
