@@ -206,14 +206,14 @@ class FilesTest(unittest.TestCase):
 
 
 class CommandsTest(unittest.TestCase):
-    def start(self, *command, codes=(0,)):
+    def start(self, *command, codes=(0,), or_said=None):
         with tempfile.TemporaryDirectory(prefix="python39-") as home:
             environment = {name: value for name, value in os.environ.items() if not name.startswith(("BENCH_", "GOOGLE_", "CLOUDSDK_"))}
             done = subprocess.run([sys.executable, *command], cwd=ROOT, env={**environment, "HOME": home, "PYTHONDONTWRITEBYTECODE": "1"},
                                   stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, timeout=400)
         text = done.stdout.decode("utf-8", "replace")
         self.assertNotIn("Traceback", text, f"{' '.join(command)}\n{text[-3000:]}")
-        self.assertIn(done.returncode, codes, f"{' '.join(command)}\n{text[-3000:]}")
+        self.assertIn(done.returncode, (*codes, 1) if or_said and or_said in text else codes, f"{' '.join(command)}\n{text[-3000:]}")
         self.assertTrue(text.strip(), f"{' '.join(command)} says nothing")
         return text
 
@@ -237,13 +237,14 @@ class CommandsTest(unittest.TestCase):
                 self.start(script, "--help")
 
     def test_the_plans(self):
-        """Through to the end, with the files that are imported late. A sentence on what this computer lacks is an answer too."""
+        """Through to the end, with the files that are imported late. A sentence on what this computer lacks is an answer too. A week that asks
+        for the releases of today ends with 1 where nobody answers."""
         for command, codes in ((["compare", "--list"], (0, 2)), (["compare", "Qwen/Qwen3-0.6B", "--set", "w4", "--dry-run"], (0, 1, 2)), (["doctor"], (0, 1)),
                                (["doctor", "--platform", "ddp"], (0, 1)), (["cloud-week", "--dry-run"], (0,)), (["cloud-week", "--first", "--dry-run"], (0,)),
                                (["cloud-week", "--first", "--device", "iphone16pro-18-3", "--dry-run"], (0,)),
                                (["matrix", "matrices/ddp-first-run.cells", "--ddp", "akita-35", "--dry-run"], (0,))):
             with self.subTest(" ".join(command)):
-                self.start("bench", *command, codes=codes)
+                self.start("bench", *command, codes=codes, or_said="The newest index of releases could not be fetched" if command[0] == "cloud-week" else None)
 
 
 if __name__ == "__main__":
