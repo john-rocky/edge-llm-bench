@@ -3975,6 +3975,10 @@ ANDROID_QUANT_LABELS = {
     "qwen4-35b-a3b.litertlm": "Q4 (model card: about 4.1 bits per weight on average; dense layers 8-bit, MoE experts lower)",
     "LFM3-1.7B_mixed_int4_gpu_ekv2048.litertlm": "mixed: MLP gate/up INT4 block-32, other fully connected and embedding weights INT8 per channel",
     "LFM3-1.7B_mixed_int4_ekv2048.litertlm": "mixed: MLP gate/up INT4 block-32, other fully connected and embedding weights INT8 per channel",
+    "LFM3-1.7B_int4_gpu_ekv2048.litertlm": "INT4 block-32 on every fully connected weight and on the shared embedding / output table",
+    # the file tables of the two cards on 2026-12-23
+    "granite-4.0-micro_int4.litertlm": "int4 blockwise-32 + OCTAV on linears, int8 embedding",
+    "G9v3-3B_int4_gpu_composite_v0200.litertlm": "GPTQ-calibrated int4 blockwise-128 on linears, int8 lm_head + embedding; GPU-composite graph",
     # 2026-11-05 local exports, side-loaded by a file= path (not on the Hub): public litert-torch export_hf
     # --apply_gpu_composites=True. b0 / b1 / b2 = main 54b7962, cache 4096, the Hub file's prefill lengths, the same TFLite section
     # (b2 carries the Hub file's metadata and tokenizer sections and fp32 declared; b1 the metadata the exporter writes by itself, type
