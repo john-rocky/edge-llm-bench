@@ -3412,10 +3412,12 @@ def second_host(w):
     memory(first, 10)
     memory(second, 20)
     sheet = lambda: [x for x in rr.news(str(w.top), f"{TODAY} 00:00:00") if "wait for a computer" in x["what"]]     # noqa: E731
-    with mock.patch.object(rr, "START_LIMIT_S", 0):
+    out = io.StringIO()
+    with mock.patch.object(rr, "START_LIMIT_S", 0), contextlib.redirect_stdout(out):
         for _ in range(4):          # not a failure: no number of tries makes it a person's
             assert rr.main(["--root", str(w.top), "tick"]) == 0
     words = "the computer for the checks: 10 GB of memory are free there and the checks need 50; the page host: 20 GB of memory are free there"
+    assert out.getvalue().count(f"its checks wait for a computer: {words}") == 4, out.getvalue()        # when it begins, not at its end
     said = [row["reason"] for row in w.ledger() if f"nothing was prepared: {words}" in row["reason"]]
     assert len(said) == 1 and not runs(first) and not runs(second), w.ledger()
     assert len(sheet()) == 1 and not sheet()[0]["person"] and w.state["person"] is None, sheet()

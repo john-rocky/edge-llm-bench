@@ -1757,7 +1757,7 @@ class Road:
 
     def begin(self, rel, tip, run, folder, places):
         """The computer that RUN is on: the one where it was found, else the first of PLACES that is free, and it begins there."""
-        begun, limit = rel.state.get("run") or {}, time.monotonic() + START_LIMIT_S
+        begun, limit, told = rel.state.get("run") or {}, time.monotonic() + START_LIMIT_S, None
         if begun.get("name") == run:            # without an answer from that one it is not begun a second time on the other
             places = [p for p in places if p.name == begun.get("on") and p.look(run) != "absent"] or places
         while True:
@@ -1777,6 +1777,9 @@ class Road:
                     log(f"{rel.name}: preparing at {tip[:9]} on {place.words} (run {run})")
                     return place
                 why.append(f"{place.words}: {said}")
+            if steady("; ".join(why)) != told:      # it may last until the limit: said when it begins, and when the reason is another one
+                told = steady("; ".join(why))
+                log(f"{rel.name}: its checks wait for a computer: {'; '.join(why)}")
             if time.monotonic() > limit:
                 words = f"nothing was prepared: {'; '.join(why)}"
                 if all(NO_ANSWER in said for said in why):
