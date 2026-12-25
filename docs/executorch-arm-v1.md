@@ -9,9 +9,9 @@ backend. One runner process per run. The runner is picked from the model
 (`android/bench/parsers.py` `executorch_runner_for`), and the recipe.json beside the `.pte`
 must name the same exporter; a cells row never names it.
 
-The models are **own exports**: the ExecuTorch source tree's own exporters and example
-recipes, run by us. They are not published ExecuTorch artifacts, and the arm never mixes
-them with published `.pte` files. The arm id is `executorch-<backend>` on every platform
+The models are made with the ExecuTorch source tree's exporters and example recipes.
+Some of these exports are available to download. See [Get the files](#get-the-files).
+The arm id is `executorch-<backend>` on every platform
 (`executorch-xnnpack`; `executorch-mlx` on the Mac has cells since 2026-10-08, see "GPU
 delegates on the Mac"; `vulkan` / `qnn` on Android and `metal` / `coreml` on the Mac are reserved
 names, nothing runs on them yet).
@@ -87,10 +87,9 @@ run in a second build of the iPhone app with ExecuTorch's Swift package linked (
   `base.params`, `base.checkpoint` and `export.output_name`.
 - Gemma 4: `examples/models/gemma4/export_gemma4.py --quantize 8da4w+emb8 --max_seq_len 2048
   --no-audio --no-vision [--variant e4b]` (text decoder only).
-- Each `.pte` has a `<name>.recipe.json` beside it: ExecuTorch version and commit, the config
-  verbatim, the checkpoint's HF revision and file hashes, the commands, the `.pte` sha256 and
-  size, the tokenizer it was exported with, the host. The runners refuse an artifact whose
-  sha256, tokenizer or recipe facts disagree with it.
+- Each `.pte` has a `<name>.recipe.json` beside it. Export scripts record the version, config,
+  checkpoint, commands, file hashes and host. The fetch script writes the recipe facts from
+  the file list. The runners check the model hash, tokenizer hash and recipe facts.
 
 ## Several passes in one process
 
@@ -130,10 +129,9 @@ lists the recipe.json facts each label is checked against). Qwen 3: the yaml set
 `Int8DynamicActivationIntxWeightConfig` with `hqq_scale_only`. The KV cache is allocated at
 export for 2048 tokens on every run (`max_context_length` = 2048; Gemma 4 `--max_seq_len 2048`).
 
-The seven `.pte` files behind the stored Mac and Android numbers are not public. Their recipe.json files are in
+The recipes for the seven `.pte` files behind the stored Mac and Android numbers are in
 [scripts/executorch/recipes](../scripts/executorch/recipes); `<out>` and `<checkpoint>` in them stand for folders of your own. The iPhone
-ran the same three Qwen 3 files for the CPU; there the file sizes were compared, not the sha256. To make one of these files
-again:
+ran the same three Qwen 3 files for the CPU and checked their sizes. To export a file:
 
 1. Make the export venv described above, and clone ExecuTorch at the tag `v1.5.1`.
 2. Load the checkpoint into the Hugging Face cache, because the export scripts never download: `hf download HF_REPO --revision
@@ -246,22 +244,39 @@ and the backend ids compiled into the runner.
   `run_llm_hf`). This arm has not wired them, so the Mac MLX rows of Gemma 4 are excluded (the
   reason in the cells file, `gemma4-exporter-has-no-mlx-path`, speaks of `export_gemma4.py`).
 
-## Inputs and staging
+## Get the files
 
-Run `python3 scripts/executorch/fetch_models.py --cells matrices/ddp-weekly-v1.cells` to stage public exports by hash. Add `--dry-run` to see the files first.
+Run the fetch script from the repository root. Pass the cells list you want to use.
+
+```bash
+python3 scripts/executorch/fetch_models.py --cells matrices/ddp-weekly-v1.cells
+```
+
+You can also pass a `.pte` filename or its name without the extension. With no names or
+list, the script fetches all entries in [models/executorch-files.json](../models/executorch-files.json).
+It checks each download's size and SHA-256 and writes the recipe beside the model in
+`ET_MODEL_DIR`.
+Use `--dry-run` to see the plan. Export any files it reports as unavailable using the
+steps in [Recipes](#recipes).
+
+## Inputs and staging
 
 `ET_MODEL_DIR` (default `models/executorch`) holds, per model: `<name>.pte`,
 `<name>.recipe.json`, the tokenizer the recipe.json names, and — for `llama_main` — the prompts
-rendered once with the model's chat template:
+rendered with the model's chat template. For a fetched model, set `SOURCE_REPO` and
+`SOURCE_REVISION` from its `made_from` entry in the file list. Get just the tokenizer
+files. Set `NAME` to the `.pte` filename without its extension and use Python with
+`transformers` installed.
 
 ```bash
-<python with transformers> scripts/executorch/make_prompts.py \
-  --snapshot <recipe.json checkpoint.snapshot> --suffix chat \
-  --out-dir models/executorch/<name>.prompts
+SNAPSHOT=$(hf download "$SOURCE_REPO" config.json tokenizer.json tokenizer_config.json --revision "$SOURCE_REVISION")
+python3 scripts/executorch/make_prompts.py --snapshot "$SNAPSHOT" --suffix chat \
+  --out-dir "${ET_MODEL_DIR:-models/executorch}/$NAME.prompts"
 ```
 
-The runner checks that `prompts.json` was rendered from the checkpoint's revision and that the
-prompt file still has the rendered sha256. On Android the `.pte`, the tokenizer and the rendered
+For a local export, use `checkpoint.snapshot` from the recipe as `SNAPSHOT`. Native benchmark
+rows use token IDs and skip this step. The runner checks the checkpoint revision in
+`prompts.json` and the rendered prompt's SHA-256. On Android the `.pte`, the tokenizer and the rendered
 prompt are pushed beside each other under `/data/local/tmp/llmbench/models/` (the prompt and the
 tokenizer by sha256). The runner's stderr goes to a file of its own and is read after the launch:
 one stream would put a log line into the text (`llama_main` logs right after printing the first
@@ -277,7 +292,7 @@ token). The stored log keeps it after `===ENGINE_STDERR===`.
   Android: cold only, one fresh process per run.
   iPhone: run 1 cold (the model loads in the app process), runs 2..N warm in the same process,
   the runner's KV position reset before every run.
-- Own exports, not published artifacts; the label says so.
+- The recipe label records the export method.
 - Prefill includes tokenization with `llama_main` and excludes it with `gemma4_e2e_runner`.
 - On Pixel 8a, `taskset f0` allows cores 4–7. Use `--cpu_threads=4` to avoid making extra workers compete for those cores. On this phone the list skips Qwen3-4B and Gemma 4 E4B (`exclude-on=pixel8a`) to limit memory pressure. All three scheduled Android phones skip Gemma 4 E4B on this list. Check older stamps for `+threads-4` before comparing thread counts.
 - iPhone: the ExecuTorch 1.5.0 runtime (the newest release Swift package on 2026-10-08, when these
@@ -290,7 +305,7 @@ token). The stored log keeps it after `===ENGINE_STDERR===`.
 
 ## iPhone
 
-The app runs the own exports through ExecuTorch's Swift `TextRunner`
+The app runs the staged exports through ExecuTorch's Swift `TextRunner`
 (`extension/llm/apple/ExecuTorchLLM`, the binding over the C++ `TextLLMRunner` that `llama_main`
 drives) on the XNNPACK delegate (`ios/BenchmarkApp/Sources/Runtimes/ExecuTorchRuntime.swift`).
 Core AI and the ExecuTorch package cannot share the app target (both emit
@@ -350,10 +365,9 @@ The adapter's numbers, beside the `llama_main` definitions above (adapter clock:
 
 ### Side-load
 
-The catalog rows have no Hub repo behind them: the app reads
-`Documents/models/executorch/<model id with "/" as "__">/` and reports a missing file at load (no
-download). Copy a folder holding the `.pte` and `tokenizer.json` (copies or hard links), one per
-model, over USB:
+The app reads side-loaded files from `Documents/models/executorch/<model id with "/" as "__">/`.
+Copy a folder holding the `.pte` and its tokenizer, one per model, over USB. Name the
+tokenizer copy `tokenizer.json` in that folder.
 
 ```bash
 APP=com.example.CoreMLLLMChat DEV=<CoreDevice id>   # scripts/bench_matrix_iphone.sh's defaults
