@@ -27,6 +27,7 @@ sys.path.insert(0, str(ROOT / "android" / "bench"))
 import bench_common  # noqa: E402
 import build_summary  # noqa: E402
 import compare_screen  # noqa: E402
+import new_records  # noqa: E402
 import parsers  # noqa: E402
 import render_dashboard  # noqa: E402
 import render_dashboard_html  # noqa: E402
@@ -622,11 +623,15 @@ class SameState(unittest.TestCase):
                   f"{1.5 * x['move']:.1f}", f"{x['move']:.1f}", x["launches"])
                  for x in board.widths.state_moves([r for name in {n for some in sets.values() for n in some} for r in named[name]])}
         self.assertGreater(len(lines), 50)
+        gaps = []
         for key, r in lines.items():
             with self.subTest(key):
                 self.assertEqual(len(sets[key]), 2)
-                self.assertIn((*key, r["width_percent"], r["largest_percent"], r["largest_launches"]), moves)
+                if (*key, r["width_percent"], r["largest_percent"], r["largest_launches"]) not in moves:
+                    gaps.append((max((x["timestamp"][:10] for name in sets[key] for x in named[name]), default="2000-01-01"),
+                                 f"methodology/widths.tsv: the line {', '.join(key)} is not what its two sets of runs give now"))
                 self.assertLess(*(board.widths.STATES.index(state) for state in key[-2:]))
+        self.assertEqual(new_records.overdue(gaps), [])
         self.assertFalse([r for r in board.widths.lines().values() if r["how_counted"].startswith(board.widths.IN_TWO_STATES)])       # no width is read from them
 
     def test_the_places(self):

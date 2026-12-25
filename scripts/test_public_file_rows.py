@@ -4,8 +4,10 @@ import json
 from unittest.mock import patch
 import contextlib
 import csv
+import datetime
 import io
 from pathlib import Path
+import re
 import sys
 import tempfile
 import unittest
@@ -14,6 +16,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "scripts"))
 import measured_files  # noqa: E402
 import model_bits  # noqa: E402
+import new_records  # noqa: E402
 import public_files  # noqa: E402
 
 SUMMARY = ROOT / "results/summary/device-runs.csv"
@@ -146,8 +149,19 @@ class Rows(unittest.TestCase):
 
     def test_every_stored_number_has_a_line_or_an_address_for_its_file(self):
         code, said = check(SUMMARY)
-        self.assertEqual(code, 0, f"\n{said}python3 scripts/public_files.py --refresh asks the Hugging Face Hub and writes the lines. "
-                                  "Commit models/public-files.tsv together with the records.")
+        gaps = [(day, line) for line, day in re.findall(r"^(no line: .* \(first run (\S+)\))$", said, re.M)]
+        self.assertEqual(code, int(bool(gaps)), said)
+        self.assertEqual(new_records.overdue(gaps), [], f"\n{said}python3 scripts/public_files.py --refresh asks the Hugging Face Hub and writes the lines. "
+                                                        "Commit models/public-files.tsv together with the records.")
+
+    def test_a_gap_of_a_new_record_is_a_warning_first(self):
+        gaps, day = [("2026-12-21", "an old gap"), ("2026-12-22", "a new\ngap"), ("2026-12-26", "one of a clock ahead")], datetime.date(2026, 12, 25)
+        for env, begins in (({"GITHUB_ACTIONS": "true"}, "::warning title=A new record needs a person::a new gap"), ({"GITHUB_ACTIONS": ""}, "needs a person until 2026-12-25: a new")):
+            with patch.dict("os.environ", env), contextlib.redirect_stdout(io.StringIO()) as said:
+                self.assertEqual(new_records.overdue(gaps, day), ["an old gap"])
+            self.assertTrue(said.getvalue().startswith(begins + "\n"), said.getvalue())
+            self.assertNotIn("old gap", said.getvalue())
+            self.assertIn("one of a clock ahead", said.getvalue())
 
     def test_a_file_without_a_line_is_named(self):
         with open(SUMMARY, encoding="utf-8", newline="") as fh:
