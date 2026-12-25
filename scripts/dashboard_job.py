@@ -11638,12 +11638,11 @@ def main():
     for k in owing_phones(schedule, key, own if auto and args.only is None else None):
         take_owed(k, schedule["devices"][k], args, sitting)
     leave_post(key, dev, args, code, sitting)
+    if key:     # the device is free: what is left waits for this host's measurement window, and the device's next list does not wait for that
+        _unlock(f".job.lock.{key}")
     after_phone()
     if auto and not args.no_ddp and args.only is None:
-        # the lab units after the attached device's sitting: that device is free again first (the shared
-        # firing only: a phone's own firing runs none, §12)
-        if key:
-            _unlock(f".job.lock.{key}")
+        # the lab units after the attached device's sitting (the shared firing only: a phone's own firing runs none, §12)
         ddp_after(schedule, args)
     SHARED[0] = False
     if auto and args.only is None and not args.dry_run and os.path.abspath(args.schedule) == SCHEDULE:

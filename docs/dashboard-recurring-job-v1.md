@@ -1315,7 +1315,10 @@ and the iPhone 18 Pro at 05:30 (its window). The shared firing keeps 02:00 and
 **One sitting per phone stays.** Nothing here runs two jobs on one phone:
 
 - the device lock `logs/dashboard-job/.job.lock.<key>`: a sitting holds it
-  for its whole length; a choice that finds it held reads the phone busy;
+  for its whole length; a choice that finds it held reads the phone busy.
+  It goes with the phone: the tables and the post of a sitting may wait a
+  long time for this computer's own measurements, and another list on that
+  phone waits for neither;
 - the choice lock `.choose.lock`: the firings that start at the same minute
   choose one after another, and each takes its device's lock before the next
   one chooses. The choice and its report lines are written under it, and the

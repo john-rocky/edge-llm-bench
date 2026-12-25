@@ -4390,8 +4390,13 @@ def release_by_cases(tmp, dj):
     dj.admit = lambda schedule, dev, rel, platform, sitting=(): (True, "anchor nominal (selftest)", {"anchors": []})
     dj.rows_not_run = lambda *a: []     # the fake bench writes no records
     try:
-        code1, lines1 = job(sched_real, "sx", "--once", "--no-post", "--no-retake", "--release-by", at_hhmm(hours=2))
-        dj._unlock(".job.lock.sx")      # main() keeps its device lock to the process's end
+        free, after_phone = [], dj.after_phone
+        dj.after_phone = lambda more=False: (free.append(dj.device_lock_holder("sx") is None), after_phone(more=more))[1]
+        try:
+            code1, lines1 = job(sched_real, "sx", "--once", "--no-post", "--no-retake", "--release-by", at_hhmm(hours=2))
+        finally:
+            dj.after_phone = after_phone
+        ok(free == [True], "the phone's lock is free before the steps that wait for this host's measurement window: another list can begin")
         calls1 = open(os.path.join(froot, "calls.txt")).read().split("\n")
         hold_gone = not os.path.exists(sx["hold"])
         hold_calls = open(sx["hold"] + ".calls").read().split()
