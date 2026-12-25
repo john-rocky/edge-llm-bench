@@ -13,6 +13,8 @@ import unittest
 import record_conditions
 from import_iphone_native import console_name, reconcile
 
+os.environ["HF_HUB_OFFLINE"] = "1"      # the files here are made up: no run asks the Hub about one
+
 SCRIPTS = Path(__file__).resolve().parent
 TASK = "native-benchmark-1024x256"
 RUNNER = ("bench_matrix_iphone.sh", "lib/matrix_common.sh", "validate_cells.py", "cell_gate.py", "import_native_benchmark.py",
