@@ -1,0 +1,63 @@
+{
+  "conditions": {
+    "contextTokensAllocated": 2048,
+    "instrument": "llama.cpp LlamaCppRuntime.nativeBenchmark via BenchmarkApp --task native-benchmark-1024x256",
+    "run": 1,
+    "runs": 4
+  },
+  "device": {
+    "batteryLevel": 0.8,
+    "batteryState": "charging",
+    "buildConfiguration": "Release",
+    "initialThermalState": "nominal",
+    "isLowPowerModeEnabled": false,
+    "modelIdentifier": "iPhone19,2",
+    "physicalMemoryMB": 11555,
+    "processorCount": 6,
+    "systemName": "iOS",
+    "systemVersion": "27.2"
+  },
+  "engineArtifact": "llama-b13368-xcframework.zip",
+  "engineVersion": "b13368",
+  "id": "3271AA2C-1D13-4CF3-83AC-3DB5AE557379",
+  "metrics": {
+    "coldRun": true,
+    "contextTokensConfigured": 2048,
+    "decodeTokensPerSecond": 106.96752927137146,
+    "finalThermalState": "nominal",
+    "firstTokenLatencyMS": 325.2899646759033,
+    "generatedTokenCount": 256,
+    "harnessStamp": "2026-07-30-protocol-r4",
+    "initialThermalState": "nominal",
+    "loadTimeSeconds": 0.13775193691253662,
+    "memoryMedianMB": 231.55738067626953,
+    "memoryMedianResidentMB": 1097.28125,
+    "memoryPeakDuringDecodeMB": 233.09644317626953,
+    "memoryPeakResidentMB": 1097.34375,
+    "memoryPostTeardownFootprintMB": 227.15894317626953,
+    "memorySampleCount": 26,
+    "promptTokenCount": 1024,
+    "promptTokensPerSecond": 3147.9606234402086,
+    "wallSeconds": 2.70967698097229
+  },
+  "model": {
+    "chatTemplateThinking": false,
+    "displayName": "Qwen3.5 0.8B (w8)",
+    "hfFilePatterns": [
+      "Qwen3.5-0.8B-Q8_0.gguf"
+    ],
+    "hfRepoId": "ggml-org/Qwen3.5-0.8B-GGUF",
+    "id": "ggml-org/Qwen3.5-0.8B-GGUF/Qwen3.5-0.8B-Q8_0",
+    "onDiskSizeMB": 834,
+    "parameterCountB": 0.87,
+    "primaryFile": "Qwen3.5-0.8B-Q8_0.gguf",
+    "quantization": "body Q8_0; embedding Q8_0"
+  },
+  "provenance": {
+    "runnerForm": 2
+  },
+  "runtime": "llama.cpp",
+  "schemaVersion": 1,
+  "task": "native-benchmark-1024x256",
+  "timestamp": "2026-12-25T21:07:58Z"
+}

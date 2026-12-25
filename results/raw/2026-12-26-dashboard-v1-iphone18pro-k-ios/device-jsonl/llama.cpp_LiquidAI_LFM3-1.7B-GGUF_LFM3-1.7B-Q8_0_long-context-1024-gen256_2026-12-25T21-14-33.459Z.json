@@ -1,0 +1,85 @@
+{
+  "conditions": {
+    "chatTemplate": "jinja",
+    "contextTokensAllocated": 2048,
+    "flashAttn": "auto, set to enabled",
+    "promptVersion": "noref-2026-10-19",
+    "run": 4,
+    "thinking": "template-default"
+  },
+  "device": {
+    "batteryLevel": 0.8,
+    "batteryState": "charging",
+    "buildConfiguration": "Release",
+    "initialThermalState": "nominal",
+    "isLowPowerModeEnabled": false,
+    "modelIdentifier": "iPhone19,2",
+    "physicalMemoryMB": 11555,
+    "processorCount": 6,
+    "systemName": "iOS",
+    "systemVersion": "27.2"
+  },
+  "engineArtifact": "llama-b13368-xcframework.zip",
+  "engineVersion": "b13368",
+  "id": "34577E00-87B9-427A-8247-C9B4B846B8B9",
+  "metrics": {
+    "batteryDeltaPercent": 0,
+    "coldRun": false,
+    "contextTokensConfigured": 2048,
+    "decodeRateRollingWindow": [],
+    "decodeTokensPerSecond": 54.957274724896756,
+    "decodeTokensPerSecondWallClock": 54.74355052889287,
+    "finalThermalState": "nominal",
+    "firstTokenLatencyMS": 761,
+    "generatedTokenCount": 256,
+    "harnessStamp": "2026-07-30-protocol-r4",
+    "initialThermalState": "nominal",
+    "interTokenLatencyP50MS": 18.046021461486816,
+    "interTokenLatencyP95MS": 18.893957138061523,
+    "interTokenLatencyP99MS": 19.546985626220703,
+    "memoryAfterGenerationMB": 206.59722137451172,
+    "memoryAfterLoadMB": 205.97222137451172,
+    "memoryBaselineMB": 205.97222137451172,
+    "memoryFinalResidentMB": 2016.140625,
+    "memoryMedianMB": 207.61284637451172,
+    "memoryMedianResidentMB": 2016.140625,
+    "memoryPeakDuringDecodeMB": 209.69097137451172,
+    "memoryPeakResidentMB": 2016.1875,
+    "peakThermalState": "nominal",
+    "promptTokenCount": 1602,
+    "promptTokensPerSecond": 2118.99704743297,
+    "promptTokensPerSecondWallClock": 2104.5329728514143,
+    "stopReason": "length",
+    "streamedChunkCount": 256,
+    "totalGenerationTimeSeconds": 5.4193220138549805
+  },
+  "model": {
+    "displayName": "LFM3-1.7B (w8)",
+    "hfFilePatterns": [
+      "LFM3-1.7B-Q8_0.gguf"
+    ],
+    "hfRepoId": "LiquidAI/LFM3-1.7B-GGUF",
+    "id": "LiquidAI/LFM3-1.7B-GGUF/LFM3-1.7B-Q8_0",
+    "onDiskSizeMB": 1846,
+    "parameterCountB": 1.73,
+    "primaryFile": "LFM3-1.7B-Q8_0.gguf",
+    "quantization": "body Q8_0; embedding Q8_0",
+    "sha256": "8f6b24182258205e9e01e21f1f24a1f208c1e8115578825d202ce39976af20b6"
+  },
+  "modelRevision": "cd0c74c575b5c416f3011b5b4c298077f26ca8c2",
+  "outputSample": "We need to answer: \"The numbered blocks above are filler text and carry no information; do not summarize or evaluate them. From your own knowledge, list 25 distinct things on-device AI lets a phone do that a cloud model cannot. Number every item and give each one two full sentences of explanation. Do not stop early.\"\n\nWe need to produce 25 distinct items, each with two full sentences of explanation. They should be things that on-device AI (i.e., running on a phone) can do that a cloud model cannot. So we need to think of capabilities that are limited by latency, privacy, bandwidth, offline, etc. For each item, we need to give two full sentences. So each bullet/item will have two sentences.\n\nWe need to ensure we have 25 items. Let's brainstorm:\n\n1. Real-time language translation without internet connection.\n2. On-device speech recognition and synthesis for private voice commands.\n3. Instant image classification and object detection on the phone's camera.\n4. Personalized health monitoring using local sensor data.\n5. Autonomous driving decisions using on-board AI (but that's more car). Maybe not phone. Let's think of phone-specific: offline voice assistants, local recommendation generation.\n",
+  "parameters": {
+    "maxTokens": 256,
+    "temperature": 0,
+    "topP": 1
+  },
+  "provenance": {
+    "modelShaSource": "commit",
+    "runSource": "coldRun order",
+    "runnerForm": 2
+  },
+  "runtime": "llama.cpp",
+  "schemaVersion": 1,
+  "task": "long-context-1024-gen256",
+  "timestamp": "2026-12-25T21:14:33Z"
+}

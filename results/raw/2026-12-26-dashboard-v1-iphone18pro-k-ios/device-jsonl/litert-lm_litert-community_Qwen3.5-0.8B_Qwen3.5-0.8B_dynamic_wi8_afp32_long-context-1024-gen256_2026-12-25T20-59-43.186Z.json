@@ -1,0 +1,83 @@
+{
+  "conditions": {
+    "promptVersion": "noref-2026-10-19",
+    "run": 1,
+    "thinking": false
+  },
+  "device": {
+    "batteryLevel": 0.8,
+    "batteryState": "charging",
+    "buildConfiguration": "Release",
+    "initialThermalState": "nominal",
+    "isLowPowerModeEnabled": false,
+    "modelIdentifier": "iPhone19,2",
+    "physicalMemoryMB": 11555,
+    "processorCount": 6,
+    "systemName": "iOS",
+    "systemVersion": "27.2"
+  },
+  "engineArtifact": "CLiteRTLM.xcframework.zip@v0.21.0 sha256:1bc82b9f478bd4dff4435adf8c23ebf499aa1891c44240a79476b916c7fa5ec5",
+  "engineVersion": "v0.21.0",
+  "id": "6E68F4C5-67FA-40F2-995C-4A267E328E8F",
+  "metrics": {
+    "batteryDeltaPercent": 0,
+    "coldRun": true,
+    "contextTokensConfigured": 2048,
+    "decodeRateRollingWindow": [],
+    "decodeTokensPerSecond": 115.42082965835027,
+    "decodeTokensPerSecondWallClock": 116.10763280136436,
+    "finalThermalState": "nominal",
+    "firstTokenLatencyMS": 551,
+    "generatedTokenCount": 256,
+    "harnessStamp": "2026-07-30-protocol-r4+litert-cap-engine-kvfilter-off",
+    "initialThermalState": "nominal",
+    "interTokenLatencyP50MS": 8.625984191894531,
+    "interTokenLatencyP95MS": 8.846044540405273,
+    "interTokenLatencyP99MS": 9.335994720458984,
+    "loadTimeSeconds": 0.2926969528198242,
+    "memoryAfterGenerationMB": 434.4711685180664,
+    "memoryAfterLoadMB": 338.4711685180664,
+    "memoryBaselineMB": 67.42374420166016,
+    "memoryFinalResidentMB": 555.984375,
+    "memoryMedianMB": 468.1742935180664,
+    "memoryMedianResidentMB": 572.3125,
+    "memoryPeakDuringDecodeMB": 476.5961685180664,
+    "memoryPeakResidentMB": 575.109375,
+    "peakThermalState": "nominal",
+    "promptTokenCount": 1359,
+    "promptTokensPerSecond": 2619.318904730663,
+    "promptTokensPerSecondWallClock": 2465.5429397963917,
+    "stopReason": "length",
+    "streamedChunkCount": 256,
+    "totalGenerationTimeSeconds": 2.748294949531555
+  },
+  "model": {
+    "chatTemplateThinking": false,
+    "displayName": "Qwen3.5 0.8B (w8)",
+    "hfFilePatterns": [
+      "Qwen3.5-0.8B_dynamic_wi8_afp32.litertlm"
+    ],
+    "hfRepoId": "litert-community/Qwen3.5-0.8B",
+    "id": "litert-community/Qwen3.5-0.8B/Qwen3.5-0.8B_dynamic_wi8_afp32",
+    "onDiskSizeMB": 791,
+    "parameterCountB": 0.87,
+    "primaryFile": "Qwen3.5-0.8B_dynamic_wi8_afp32.litertlm",
+    "quantization": "body INT8 per channel; embedding INT8 per channel",
+    "sha256": "63f10ec01fcc6b8fbe36612658593ae99c2b369cada6558f6e18b28ca01824c4"
+  },
+  "modelRevision": "3c9bcc8abb15bb26e89ed2b046b9cc800a606760",
+  "outputSample": "1. **Real-time Neural Translation**\n   A cloud model might translate text, but it requires a human to pause, type, and re-transcribe the input, which introduces latency and potential errors. An on-device AI can instantly translate the entire document in real-time without any human intervention, ensuring the user receives the result immediately.\n\n2. **Automatic Image Captioning**\n   Cloud models often struggle with complex, high-resolution images because they lack the specific training data required to recognize fine details and textures. A phone's on-device AI can automatically generate detailed captions for every image, including identifying objects, people, and actions, even when the image is blurry or low quality.\n\n3. **Context-Aware Video Transcription**\n   While cloud models can transcribe video, they often miss subtle audio cues, background noise, or the specific context of a scene that a human might understand better. On-device AI can transcribe video with high accuracy, capturing the speaker's tone, pauses, and the surrounding environment to provide a more complete and accurate understanding of the video content.\n\n4. **Dynamic Weather Forecasting**\n   Cloud models provide static weather data based on historical averages and current conditions, which may not account for local microclimates or sudden weather shifts",
+  "parameters": {
+    "maxTokens": 256,
+    "temperature": 0,
+    "topP": 1
+  },
+  "provenance": {
+    "modelShaSource": "commit",
+    "runnerForm": 2
+  },
+  "runtime": "litert-lm",
+  "schemaVersion": 1,
+  "task": "long-context-1024-gen256",
+  "timestamp": "2026-12-25T20:59:43Z"
+}

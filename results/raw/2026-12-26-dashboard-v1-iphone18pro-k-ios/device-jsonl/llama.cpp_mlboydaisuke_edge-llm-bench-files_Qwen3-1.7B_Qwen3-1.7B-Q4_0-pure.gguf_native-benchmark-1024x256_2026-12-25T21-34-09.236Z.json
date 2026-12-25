@@ -1,0 +1,62 @@
+{
+  "conditions": {
+    "contextTokensAllocated": 2048,
+    "instrument": "llama.cpp LlamaCppRuntime.nativeBenchmark via BenchmarkApp --task native-benchmark-1024x256",
+    "run": 2,
+    "runs": 4
+  },
+  "device": {
+    "batteryLevel": 0.8,
+    "batteryState": "charging",
+    "buildConfiguration": "Release",
+    "initialThermalState": "nominal",
+    "isLowPowerModeEnabled": false,
+    "modelIdentifier": "iPhone19,2",
+    "physicalMemoryMB": 11555,
+    "processorCount": 6,
+    "systemName": "iOS",
+    "systemVersion": "27.2"
+  },
+  "engineArtifact": "llama-b13368-xcframework.zip",
+  "engineVersion": "b13368",
+  "id": "F6FC9710-BD54-4A8A-9416-4EBF963CCD6F",
+  "metrics": {
+    "coldRun": false,
+    "contextTokensConfigured": 2048,
+    "decodeTokensPerSecond": 85.68110588844976,
+    "finalThermalState": "nominal",
+    "firstTokenLatencyMS": 449.94497299194336,
+    "generatedTokenCount": 256,
+    "harnessStamp": "2026-07-30-protocol-r4",
+    "initialThermalState": "nominal",
+    "loadTimeSeconds": 0,
+    "memoryMedianMB": 365.8233833312988,
+    "memoryMedianResidentMB": 1560.59375,
+    "memoryPeakDuringDecodeMB": 366.3468322753906,
+    "memoryPeakResidentMB": 1560.890625,
+    "memoryPostTeardownFootprintMB": 365.78430938720703,
+    "memorySampleCount": 34,
+    "promptTokenCount": 1024,
+    "promptTokensPerSecond": 2275.833849616841,
+    "wallSeconds": 3.4319030046463013
+  },
+  "model": {
+    "displayName": "Qwen3-1.7B (w4)",
+    "hfFilePatterns": [
+      "Qwen3-1.7B/Qwen3-1.7B-Q4_0-pure.gguf"
+    ],
+    "hfRepoId": "mlboydaisuke/edge-llm-bench-files",
+    "id": "mlboydaisuke/edge-llm-bench-files/Qwen3-1.7B/Qwen3-1.7B-Q4_0-pure.gguf",
+    "onDiskSizeMB": 1149,
+    "parameterCountB": 2.03,
+    "primaryFile": "Qwen3-1.7B/Qwen3-1.7B-Q4_0-pure.gguf",
+    "quantization": "body Q4_0; embedding Q4_0; head Q4_0"
+  },
+  "provenance": {
+    "runnerForm": 2
+  },
+  "runtime": "llama.cpp",
+  "schemaVersion": 1,
+  "task": "native-benchmark-1024x256",
+  "timestamp": "2026-12-25T21:34:09Z"
+}

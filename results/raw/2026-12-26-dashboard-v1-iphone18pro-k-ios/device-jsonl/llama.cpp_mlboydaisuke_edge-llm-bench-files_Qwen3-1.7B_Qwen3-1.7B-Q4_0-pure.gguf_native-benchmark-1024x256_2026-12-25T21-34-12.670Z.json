@@ -1,0 +1,62 @@
+{
+  "conditions": {
+    "contextTokensAllocated": 2048,
+    "instrument": "llama.cpp LlamaCppRuntime.nativeBenchmark via BenchmarkApp --task native-benchmark-1024x256",
+    "run": 3,
+    "runs": 4
+  },
+  "device": {
+    "batteryLevel": 0.8,
+    "batteryState": "charging",
+    "buildConfiguration": "Release",
+    "initialThermalState": "nominal",
+    "isLowPowerModeEnabled": false,
+    "modelIdentifier": "iPhone19,2",
+    "physicalMemoryMB": 11555,
+    "processorCount": 6,
+    "systemName": "iOS",
+    "systemVersion": "27.2"
+  },
+  "engineArtifact": "llama-b13368-xcframework.zip",
+  "engineVersion": "b13368",
+  "id": "12C57133-E46B-461C-B88B-9E64DF9EBB6F",
+  "metrics": {
+    "coldRun": false,
+    "contextTokensConfigured": 2048,
+    "decodeTokensPerSecond": 85.67221121607282,
+    "finalThermalState": "nominal",
+    "firstTokenLatencyMS": 450.89995861053467,
+    "generatedTokenCount": 256,
+    "harnessStamp": "2026-07-30-protocol-r4",
+    "initialThermalState": "nominal",
+    "loadTimeSeconds": 0,
+    "memoryMedianMB": 366.39368438720703,
+    "memoryMedianResidentMB": 1561.15625,
+    "memoryPeakDuringDecodeMB": 366.39368438720703,
+    "memoryPeakResidentMB": 1561.15625,
+    "memoryPostTeardownFootprintMB": 366.39368438720703,
+    "memorySampleCount": 34,
+    "promptTokenCount": 1024,
+    "promptTokensPerSecond": 2271.0137369617305,
+    "wallSeconds": 3.431944966316223
+  },
+  "model": {
+    "displayName": "Qwen3-1.7B (w4)",
+    "hfFilePatterns": [
+      "Qwen3-1.7B/Qwen3-1.7B-Q4_0-pure.gguf"
+    ],
+    "hfRepoId": "mlboydaisuke/edge-llm-bench-files",
+    "id": "mlboydaisuke/edge-llm-bench-files/Qwen3-1.7B/Qwen3-1.7B-Q4_0-pure.gguf",
+    "onDiskSizeMB": 1149,
+    "parameterCountB": 2.03,
+    "primaryFile": "Qwen3-1.7B/Qwen3-1.7B-Q4_0-pure.gguf",
+    "quantization": "body Q4_0; embedding Q4_0; head Q4_0"
+  },
+  "provenance": {
+    "runnerForm": 2
+  },
+  "runtime": "llama.cpp",
+  "schemaVersion": 1,
+  "task": "native-benchmark-1024x256",
+  "timestamp": "2026-12-25T21:34:12Z"
+}

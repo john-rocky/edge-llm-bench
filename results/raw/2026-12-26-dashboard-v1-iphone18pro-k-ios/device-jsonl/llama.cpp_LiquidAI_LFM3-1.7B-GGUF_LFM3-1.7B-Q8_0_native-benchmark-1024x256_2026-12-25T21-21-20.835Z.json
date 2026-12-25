@@ -1,0 +1,65 @@
+{
+  "conditions": {
+    "contextTokensAllocated": 2048,
+    "instrument": "llama.cpp LlamaCppRuntime.nativeBenchmark via BenchmarkApp --task native-benchmark-1024x256",
+    "run": 4,
+    "runs": 4
+  },
+  "device": {
+    "batteryLevel": 0.8,
+    "batteryState": "charging",
+    "buildConfiguration": "Release",
+    "initialThermalState": "nominal",
+    "isLowPowerModeEnabled": false,
+    "modelIdentifier": "iPhone19,2",
+    "physicalMemoryMB": 11555,
+    "processorCount": 6,
+    "systemName": "iOS",
+    "systemVersion": "27.2"
+  },
+  "engineArtifact": "llama-b13368-xcframework.zip",
+  "engineVersion": "b13368",
+  "id": "9AFD79DB-2C0F-4704-8213-75152699F985",
+  "metrics": {
+    "coldRun": false,
+    "contextTokensConfigured": 2048,
+    "decodeTokensPerSecond": 54.94741157558748,
+    "finalThermalState": "nominal",
+    "firstTokenLatencyMS": 457.56804943084717,
+    "generatedTokenCount": 256,
+    "harnessStamp": "2026-07-30-protocol-r4",
+    "initialThermalState": "nominal",
+    "loadTimeSeconds": 0,
+    "memoryMedianMB": 205.62842559814453,
+    "memoryMedianResidentMB": 2013.203125,
+    "memoryPeakDuringDecodeMB": 207.65967559814453,
+    "memoryPeakResidentMB": 2013.203125,
+    "memoryPostTeardownFootprintMB": 204.62842559814453,
+    "memorySampleCount": 49,
+    "promptTokenCount": 1024,
+    "promptTokensPerSecond": 2237.9184938146745,
+    "wallSeconds": 5.098886013031006
+  },
+  "model": {
+    "displayName": "LFM3-1.7B (w8)",
+    "hfFilePatterns": [
+      "LFM3-1.7B-Q8_0.gguf"
+    ],
+    "hfRepoId": "LiquidAI/LFM3-1.7B-GGUF",
+    "id": "LiquidAI/LFM3-1.7B-GGUF/LFM3-1.7B-Q8_0",
+    "onDiskSizeMB": 1846,
+    "parameterCountB": 1.73,
+    "primaryFile": "LFM3-1.7B-Q8_0.gguf",
+    "quantization": "body Q8_0; embedding Q8_0",
+    "sha256": "8f6b24182258205e9e01e21f1f24a1f208c1e8115578825d202ce39976af20b6"
+  },
+  "modelRevision": "cd0c74c575b5c416f3011b5b4c298077f26ca8c2",
+  "provenance": {
+    "modelShaSource": "commit",
+    "runnerForm": 2
+  },
+  "runtime": "llama.cpp",
+  "schemaVersion": 1,
+  "task": "native-benchmark-1024x256",
+  "timestamp": "2026-12-25T21:21:20Z"
+}

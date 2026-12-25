@@ -1,0 +1,64 @@
+{
+  "conditions": {
+    "instrument": "litert-lm native benchmark() via BenchmarkApp --task native-benchmark-1024x256",
+    "run": 1,
+    "runs": 4
+  },
+  "device": {
+    "batteryLevel": 0.8,
+    "batteryState": "charging",
+    "buildConfiguration": "Release",
+    "initialThermalState": "nominal",
+    "isLowPowerModeEnabled": false,
+    "modelIdentifier": "iPhone19,2",
+    "physicalMemoryMB": 11555,
+    "processorCount": 6,
+    "systemName": "iOS",
+    "systemVersion": "27.2"
+  },
+  "engineArtifact": "CLiteRTLM.xcframework.zip@v0.21.0 sha256:1bc82b9f478bd4dff4435adf8c23ebf499aa1891c44240a79476b916c7fa5ec5",
+  "engineVersion": "v0.21.0",
+  "id": "1D0C6DB3-0C8D-40CC-BA64-01A5F1F00D58",
+  "metrics": {
+    "coldRun": true,
+    "contextTokensConfigured": 2048,
+    "decodeTokensPerSecond": 185.06582642887372,
+    "finalThermalState": "nominal",
+    "firstTokenLatencyMS": 155.6209415,
+    "generatedTokenCount": 256,
+    "harnessStamp": "2026-07-30-protocol-r4",
+    "initialThermalState": "nominal",
+    "loadTimeSeconds": 0.257567375,
+    "memoryMedianMB": 537.4087142944336,
+    "memoryMedianResidentMB": 489.78125,
+    "memoryPeakDuringDecodeMB": 537.4087142944336,
+    "memoryPeakResidentMB": 489.796875,
+    "memoryPostTeardownFootprintMB": 132.61181640625,
+    "memorySampleCount": 21,
+    "promptTokenCount": 1024,
+    "promptTokensPerSecond": 6816.784192841393,
+    "wallSeconds": 2.143738031387329
+  },
+  "model": {
+    "displayName": "Qwen3 0.6B (.litertlm, dynamic wi4b32 GPU build)",
+    "hfFilePatterns": [
+      "Qwen3-0.6B_dynamic_wi4b32_afp32.litertlm"
+    ],
+    "hfRepoId": "litert-community/Qwen3-0.6B",
+    "id": "litert-community/Qwen3-0.6B/dynamic_wi4b32_afp32",
+    "onDiskSizeMB": 344,
+    "parameterCountB": 0.6,
+    "primaryFile": "Qwen3-0.6B_dynamic_wi4b32_afp32.litertlm",
+    "quantization": "INT4 (dynamic, block-32 weights, FP32 act; GPU-graph build 2026-08-04)",
+    "sha256": "bf1aba9ce8d963124407353c6aa4cbf72eba78db21ae133de983eac672ce83e0"
+  },
+  "modelRevision": "8d42ab5f1db14cad987fac57aeb17d070f9e180d",
+  "provenance": {
+    "modelShaSource": "commit",
+    "runnerForm": 2
+  },
+  "runtime": "litert-lm",
+  "schemaVersion": 1,
+  "task": "native-benchmark-1024x256",
+  "timestamp": "2026-12-25T20:40:54Z"
+}

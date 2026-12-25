@@ -1,0 +1,81 @@
+{
+  "conditions": {
+    "promptVersion": "noref-2026-10-19",
+    "run": 3
+  },
+  "device": {
+    "batteryLevel": 0.8,
+    "batteryState": "charging",
+    "buildConfiguration": "Release",
+    "initialThermalState": "nominal",
+    "isLowPowerModeEnabled": false,
+    "modelIdentifier": "iPhone19,2",
+    "physicalMemoryMB": 11555,
+    "processorCount": 6,
+    "systemName": "iOS",
+    "systemVersion": "27.2"
+  },
+  "engineArtifact": "CLiteRTLM.xcframework.zip@v0.21.0 sha256:1bc82b9f478bd4dff4435adf8c23ebf499aa1891c44240a79476b916c7fa5ec5",
+  "engineVersion": "v0.21.0",
+  "id": "E6917322-E24B-4717-BB20-61BB90479534",
+  "metrics": {
+    "batteryDeltaPercent": 0,
+    "coldRun": false,
+    "contextTokensConfigured": 2048,
+    "decodeRateRollingWindow": [],
+    "decodeTokensPerSecond": 80.63843274166065,
+    "decodeTokensPerSecondWallClock": 80.94738593782212,
+    "finalThermalState": "nominal",
+    "firstTokenLatencyMS": 681,
+    "generatedTokenCount": 256,
+    "harnessStamp": "2026-07-30-protocol-r4+litert-cap-engine-kvfilter-off",
+    "initialThermalState": "nominal",
+    "interTokenLatencyP50MS": 12.395977973937988,
+    "interTokenLatencyP95MS": 12.620925903320312,
+    "interTokenLatencyP99MS": 12.771010398864746,
+    "memoryAfterGenerationMB": 683.3934097290039,
+    "memoryAfterLoadMB": 683.2059097290039,
+    "memoryBaselineMB": 683.2059097290039,
+    "memoryFinalResidentMB": 622.46875,
+    "memoryMedianMB": 683.3777847290039,
+    "memoryMedianResidentMB": 622.453125,
+    "memoryPeakDuringDecodeMB": 686.3621597290039,
+    "memoryPeakResidentMB": 622.46875,
+    "peakThermalState": "nominal",
+    "promptTokenCount": 1355,
+    "promptTokensPerSecond": 2170.7226662405624,
+    "promptTokensPerSecondWallClock": 1990.483739205979,
+    "stopReason": "length",
+    "streamedChunkCount": 254,
+    "totalGenerationTimeSeconds": 3.8067790269851685
+  },
+  "model": {
+    "displayName": "Qwen3 1.7B (.litertlm)",
+    "hfFilePatterns": [
+      "Qwen3-1.7B_dynamic_wi4b32_afp32.litertlm"
+    ],
+    "hfRepoId": "litert-community/Qwen3-1.7B",
+    "id": "litert-community/Qwen3-1.7B",
+    "onDiskSizeMB": 932,
+    "parameterCountB": 1.7,
+    "primaryFile": "Qwen3-1.7B_dynamic_wi4b32_afp32.litertlm",
+    "quantization": "INT4 (dynamic, block-32 weights, FP32 act; GPU-graph build)",
+    "sha256": "2a72330b504a6596d53a2c00923c57173b10f1b83e6a541213ffec08d1fc5de8"
+  },
+  "modelRevision": "3e71fdc616e563401dead2e0992fbf39c79390f6",
+  "outputSample": "Okay, the user wants me to list 25 distinct things that on-device AI can do that a cloud model can't. And each item needs two full sentences explaining it. Let me start by recalling what on-device AI is. It's processing data locally on the phone, not sending it to the cloud. So, the key points would be processing speed, data privacy, real-time processing, and maybe power efficiency.\n\nFirst, I need to think of specific tasks. For example, real-time language translation. The phone can process the sentence immediately, whereas the cloud might take longer. Then, local image recognition without internet. That's another point. Also, personalization since the phone has access to the user's data locally. \n\nAnother thing is predictive text. On-device AI can predict based on the user's typing habits, which the cloud can't do because it's limited to the data it has. Then there's local search, which is faster and more secure. \n\nWhat about context-aware features? Like a phone that knows the user's location based on the device's position, not the cloud. Also, local encryption for better security. \n\nThen there's real-time video processing, like object detection, which is faster and more accurate. Also, personal",
+  "parameters": {
+    "maxTokens": 256,
+    "temperature": 0,
+    "topP": 1
+  },
+  "provenance": {
+    "modelShaSource": "commit",
+    "runSource": "coldRun order",
+    "runnerForm": 2
+  },
+  "runtime": "litert-lm",
+  "schemaVersion": 1,
+  "task": "long-context-1024-gen256",
+  "timestamp": "2026-12-25T21:25:38Z"
+}

@@ -1,0 +1,432 @@
+{
+ "litert-lm litert-community/LFM3-1.7B-LiteRT/LFM3-1.7B_int8_ekv2048": {
+  "files": [
+   {
+    "bytes": 1801601024,
+    "file": "LFM3-1.7B_int8_ekv2048.litertlm",
+    "sha256": null
+   }
+  ],
+  "revision": null
+ },
+ "litert-lm litert-community/Qwen3-0.6B/dynamic_int8": {
+  "files": [
+   {
+    "bytes": 613722264,
+    "file": "Qwen3-0.6B.litertlm",
+    "sha256": "c5f39b4191926786c3e6668b62af4d6eb15248dfc7a5348252a9b406f33f2108"
+   }
+  ],
+  "revision": "8d42ab5f1db14cad987fac57aeb17d070f9e180d"
+ },
+ "litert-lm litert-community/Qwen3-0.6B/dynamic_wi4b32_afp32": {
+  "files": [
+   {
+    "bytes": 343490560,
+    "file": "Qwen3-0.6B_dynamic_wi4b32_afp32.litertlm",
+    "sha256": "bf1aba9ce8d963124407353c6aa4cbf72eba78db21ae133de983eac672ce83e0"
+   }
+  ],
+  "revision": "8d42ab5f1db14cad987fac57aeb17d070f9e180d"
+ },
+ "litert-lm litert-community/Qwen3-1.7B": {
+  "files": [
+   {
+    "bytes": 977184032,
+    "file": "Qwen3-1.7B_dynamic_wi4b32_afp32.litertlm",
+    "sha256": "2a72330b504a6596d53a2c00923c57173b10f1b83e6a541213ffec08d1fc5de8"
+   }
+  ],
+  "revision": "3e71fdc616e563401dead2e0992fbf39c79390f6"
+ },
+ "litert-lm litert-community/Qwen3-1.7B/int8": {
+  "files": [
+   {
+    "bytes": 1754890240,
+    "file": "Qwen3_1.7B.litertlm",
+    "sha256": null
+   }
+  ],
+  "revision": null
+ },
+ "litert-lm litert-community/Qwen3-4B": {
+  "files": [
+   {
+    "bytes": null,
+    "file": "qwen3_4b_mixed_int4.litertlm",
+    "sha256": null
+   }
+  ],
+  "revision": "69b011704fdc6859cee4413087e4b6487537afbc"
+ },
+ "litert-lm litert-community/Qwen3.5-0.8B/Qwen3.5-0.8B_dynamic_wi8_afp32": {
+  "files": [
+   {
+    "bytes": 790659072,
+    "file": "Qwen3.5-0.8B_dynamic_wi8_afp32.litertlm",
+    "sha256": null
+   }
+  ],
+  "revision": null
+ },
+ "llama.cpp LiquidAI/LFM3-1.7B-GGUF/LFM3-1.7B-Q8_0": {
+  "files": [
+   {
+    "bytes": 1846238496,
+    "file": "LFM3-1.7B-Q8_0.gguf",
+    "sha256": null
+   }
+  ],
+  "revision": null
+ },
+ "llama.cpp Qwen/Qwen3-0.6B-GGUF/Qwen3-0.6B-Q8_0": {
+  "files": [
+   {
+    "bytes": 639446688,
+    "file": "Qwen3-0.6B-Q8_0.gguf",
+    "sha256": null
+   }
+  ],
+  "revision": null
+ },
+ "llama.cpp Qwen/Qwen3-1.7B-GGUF/Qwen3-1.7B-Q8_0": {
+  "files": [
+   {
+    "bytes": 1834426016,
+    "file": "Qwen3-1.7B-Q8_0.gguf",
+    "sha256": null
+   }
+  ],
+  "revision": null
+ },
+ "llama.cpp ggml-org/Qwen3-0.6B-GGUF/Qwen3-0.6B-Q4_0": {
+  "files": [
+   {
+    "bytes": 428970080,
+    "file": "Qwen3-0.6B-Q4_0.gguf",
+    "sha256": null
+   }
+  ],
+  "revision": null
+ },
+ "llama.cpp ggml-org/Qwen3.5-0.8B-GGUF/Qwen3.5-0.8B-Q8_0": {
+  "files": [
+   {
+    "bytes": 833590240,
+    "file": "Qwen3.5-0.8B-Q8_0.gguf",
+    "sha256": null
+   }
+  ],
+  "revision": null
+ },
+ "llama.cpp mlboydaisuke/edge-llm-bench-files/Qwen3-1.7B/Qwen3-1.7B-Q4_0-pure.gguf": {
+  "files": [
+   {
+    "bytes": 1149231488,
+    "file": "Qwen3-1.7B/Qwen3-1.7B-Q4_0-pure.gguf",
+    "sha256": null
+   }
+  ],
+  "revision": null
+ },
+ "llama.cpp mlboydaisuke/edge-llm-bench-files/Qwen3-4B/Qwen3-4B-Q4_0-pure.gguf": {
+  "files": [
+   {
+    "bytes": 2269269408,
+    "file": "Qwen3-4B/Qwen3-4B-Q4_0-pure.gguf",
+    "sha256": null
+   }
+  ],
+  "revision": null
+ },
+ "mlx-swift LiquidAI/LFM3-1.7B-MLX-8bit": {
+  "files": [
+   {
+    "bytes": 12143,
+    "file": "chat_template.jinja",
+    "sha256": null
+   },
+   {
+    "bytes": 2423,
+    "file": "config.json",
+    "sha256": null
+   },
+   {
+    "bytes": 328,
+    "file": "generation_config.json",
+    "sha256": null
+   },
+   {
+    "bytes": 1837290805,
+    "file": "model.safetensors",
+    "sha256": null
+   },
+   {
+    "bytes": 50701,
+    "file": "model.safetensors.index.json",
+    "sha256": null
+   },
+   {
+    "bytes": 92,
+    "file": "special_tokens_map.json",
+    "sha256": null
+   },
+   {
+    "bytes": 17908634,
+    "file": "tokenizer.json",
+    "sha256": null
+   },
+   {
+    "bytes": 1859,
+    "file": "tokenizer_config.json",
+    "sha256": null
+   }
+  ],
+  "revision": null
+ },
+ "mlx-swift Qwen/Qwen3-0.6B-MLX-4bit": {
+  "files": [
+   {
+    "bytes": 988,
+    "file": "config.json",
+    "sha256": null
+   },
+   {
+    "bytes": 316825742,
+    "file": "model.safetensors",
+    "sha256": null
+   },
+   {
+    "bytes": 49731,
+    "file": "model.safetensors.index.json",
+    "sha256": null
+   },
+   {
+    "bytes": 11422654,
+    "file": "tokenizer.json",
+    "sha256": null
+   },
+   {
+    "bytes": 9689,
+    "file": "tokenizer_config.json",
+    "sha256": null
+   },
+   {
+    "bytes": 2776833,
+    "file": "vocab.json",
+    "sha256": null
+   }
+  ],
+  "revision": null
+ },
+ "mlx-swift Qwen/Qwen3-0.6B-MLX-8bit": {
+  "files": [
+   {
+    "bytes": 939,
+    "file": "config.json",
+    "sha256": null
+   },
+   {
+    "bytes": 614818196,
+    "file": "model.safetensors",
+    "sha256": null
+   },
+   {
+    "bytes": 49731,
+    "file": "model.safetensors.index.json",
+    "sha256": null
+   },
+   {
+    "bytes": 11422654,
+    "file": "tokenizer.json",
+    "sha256": null
+   },
+   {
+    "bytes": 9690,
+    "file": "tokenizer_config.json",
+    "sha256": null
+   },
+   {
+    "bytes": 2776833,
+    "file": "vocab.json",
+    "sha256": null
+   }
+  ],
+  "revision": null
+ },
+ "mlx-swift Qwen/Qwen3-1.7B-MLX-4bit": {
+  "files": [
+   {
+    "bytes": 988,
+    "file": "config.json",
+    "sha256": null
+   },
+   {
+    "bytes": 914316100,
+    "file": "model.safetensors",
+    "sha256": null
+   },
+   {
+    "bytes": 49731,
+    "file": "model.safetensors.index.json",
+    "sha256": null
+   },
+   {
+    "bytes": 11422654,
+    "file": "tokenizer.json",
+    "sha256": null
+   },
+   {
+    "bytes": 8311,
+    "file": "tokenizer_config.json",
+    "sha256": null
+   },
+   {
+    "bytes": 2776833,
+    "file": "vocab.json",
+    "sha256": null
+   }
+  ],
+  "revision": null
+ },
+ "mlx-swift Qwen/Qwen3-1.7B-MLX-8bit": {
+  "files": [
+   {
+    "bytes": 939,
+    "file": "config.json",
+    "sha256": null
+   },
+   {
+    "bytes": 1774542441,
+    "file": "model.safetensors",
+    "sha256": null
+   },
+   {
+    "bytes": 49732,
+    "file": "model.safetensors.index.json",
+    "sha256": null
+   },
+   {
+    "bytes": 11422654,
+    "file": "tokenizer.json",
+    "sha256": null
+   },
+   {
+    "bytes": 9690,
+    "file": "tokenizer_config.json",
+    "sha256": null
+   },
+   {
+    "bytes": 2776833,
+    "file": "vocab.json",
+    "sha256": null
+   }
+  ],
+  "revision": null
+ },
+ "mlx-swift Qwen/Qwen3-4B-MLX-4bit": {
+  "files": [
+   {
+    "bytes": 988,
+    "file": "config.json",
+    "sha256": null
+   },
+   {
+    "bytes": 2137326367,
+    "file": "model.safetensors",
+    "sha256": null
+   },
+   {
+    "bytes": 63924,
+    "file": "model.safetensors.index.json",
+    "sha256": null
+   },
+   {
+    "bytes": 11422654,
+    "file": "tokenizer.json",
+    "sha256": null
+   },
+   {
+    "bytes": 9732,
+    "file": "tokenizer_config.json",
+    "sha256": null
+   },
+   {
+    "bytes": 2776833,
+    "file": "vocab.json",
+    "sha256": null
+   }
+  ],
+  "revision": null
+ },
+ "mlx-swift mlx-community/Qwen3-0.6B-4bit": {
+  "files": [
+   {
+    "bytes": 335450584,
+    "file": null,
+    "sha256": "392e8d466d56100ada00eb82031fb854297fc9e389b7d303eba3af114e87bce2"
+   },
+   {
+    "bytes": 11422654,
+    "file": null,
+    "sha256": "aeb13307a71acd8fe81861d94ad54ab689df773318809eed3cbe794b4492dae4"
+   }
+  ],
+  "revision": "73e3e38d981303bc594367cd910ea6eb48349da8"
+ },
+ "mlx-swift mlx-community/Qwen3.5-0.8B-8bit": {
+  "files": [
+   {
+    "bytes": 7755,
+    "file": "chat_template.jinja",
+    "sha256": null
+   },
+   {
+    "bytes": 3112,
+    "file": "config.json",
+    "sha256": null
+   },
+   {
+    "bytes": 1001176958,
+    "file": "model.safetensors",
+    "sha256": null
+   },
+   {
+    "bytes": 71474,
+    "file": "model.safetensors.index.json",
+    "sha256": null
+   },
+   {
+    "bytes": 390,
+    "file": "preprocessor_config.json",
+    "sha256": null
+   },
+   {
+    "bytes": 1300,
+    "file": "processor_config.json",
+    "sha256": null
+   },
+   {
+    "bytes": 19989343,
+    "file": "tokenizer.json",
+    "sha256": null
+   },
+   {
+    "bytes": 1139,
+    "file": "tokenizer_config.json",
+    "sha256": null
+   },
+   {
+    "bytes": 385,
+    "file": "video_preprocessor_config.json",
+    "sha256": null
+   },
+   {
+    "bytes": 6722759,
+    "file": "vocab.json",
+    "sha256": null
+   }
+  ],
+  "revision": null
+ }
+}

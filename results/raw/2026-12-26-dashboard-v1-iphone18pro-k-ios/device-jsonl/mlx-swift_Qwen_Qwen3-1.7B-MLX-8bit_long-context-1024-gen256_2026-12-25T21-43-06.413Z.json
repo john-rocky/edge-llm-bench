@@ -1,0 +1,79 @@
+{
+  "conditions": {
+    "promptVersion": "noref-2026-10-19",
+    "run": 3
+  },
+  "device": {
+    "batteryLevel": 0.8,
+    "batteryState": "charging",
+    "buildConfiguration": "Release",
+    "initialThermalState": "nominal",
+    "isLowPowerModeEnabled": false,
+    "modelIdentifier": "iPhone19,2",
+    "physicalMemoryMB": 11555,
+    "processorCount": 6,
+    "systemName": "iOS",
+    "systemVersion": "27.2"
+  },
+  "engineVersion": "ca661dc6885f8603e911746838b60d312439a368",
+  "id": "75715FAB-7811-4E6B-A8DB-EE22A361BD48",
+  "metrics": {
+    "batteryDeltaPercent": 0,
+    "coldRun": false,
+    "contextTokensConfigured": 2048,
+    "decodeRateRollingWindow": [
+      50.7153272915301
+    ],
+    "decodeTokensPerSecond": 50.912516859935764,
+    "decodeTokensPerSecondWallClock": 50.713974087662,
+    "finalThermalState": "nominal",
+    "firstTokenLatencyMS": 588,
+    "generatedTokenCount": 256,
+    "harnessStamp": "2026-07-30-protocol-r4",
+    "initialThermalState": "nominal",
+    "interTokenLatencyP50MS": 19.711017608642578,
+    "interTokenLatencyP95MS": 19.99509334564209,
+    "interTokenLatencyP99MS": 20.187020301818848,
+    "memoryAfterGenerationMB": 2285.1753463745117,
+    "memoryAfterLoadMB": 2285.1284713745117,
+    "memoryBaselineMB": 2285.1284713745117,
+    "memoryFinalResidentMB": 1980.96875,
+    "memoryMedianMB": 2288.1753463745117,
+    "memoryMedianResidentMB": 1980.96875,
+    "memoryPeakDuringDecodeMB": 2621.0659713745117,
+    "memoryPeakResidentMB": 1980.96875,
+    "peakThermalState": "nominal",
+    "promptTokenCount": 1355,
+    "promptTokensPerSecond": 2332.571753395,
+    "promptTokensPerSecondWallClock": 2304.801893388227,
+    "stopReason": "length",
+    "streamedChunkCount": 256,
+    "totalGenerationTimeSeconds": 5.624629020690918
+  },
+  "model": {
+    "displayName": "Qwen3-1.7B (w8)",
+    "hfFilePatterns": [
+      "*"
+    ],
+    "hfRepoId": "Qwen/Qwen3-1.7B-MLX-8bit",
+    "id": "Qwen/Qwen3-1.7B-MLX-8bit",
+    "onDiskSizeMB": 1775,
+    "parameterCountB": 2.03,
+    "primaryFile": "",
+    "quantization": "body 8-bit group 128; embedding 8-bit group 128"
+  },
+  "outputSample": "<think>\nOkay, the user wants me to list 25 distinct things that on-device AI can do that a cloud model can't. They also want each item explained with two full sentences. Let me start by recalling what on-device AI entails. It's processing data locally on the device, like a smartphone or tablet, rather than sending it to the cloud.\n\nFirst, I need to think of specific capabilities. Maybe real-time processing is a key point. For example, a phone can process video streaming in real-time without delays, which a cloud model might not do because of latency. Then there's privacy. On-device AI can handle data locally, so user data isn't sent to the cloud, which is a big plus for privacy.\n\nAnother thing is battery efficiency. Processing on the device doesn't consume as much power as cloud processing, which is good for battery life. Also, local AI can make decisions without internet, like using a camera for image recognition without connecting to the cloud.\n\nI should also think about context awareness. The device can use context from the environment, like the time of day or location, to make decisions. Cloud models might not have that context available.\n\nWhat about personalization? On-device AI can adapt to the user's habits over time, like",
+  "parameters": {
+    "maxTokens": 256,
+    "temperature": 0,
+    "topP": 1
+  },
+  "provenance": {
+    "runSource": "coldRun order",
+    "runnerForm": 2
+  },
+  "runtime": "mlx-swift",
+  "schemaVersion": 1,
+  "task": "long-context-1024-gen256",
+  "timestamp": "2026-12-25T21:43:06Z"
+}

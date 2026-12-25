@@ -1,0 +1,300 @@
+Launched application with com.example.CoreMLLLMChat bundle identifier.
+Waiting for the application to terminate…
+YARDSTICK_METAL_DEVICE name=Apple A20 Pro GPU registry_id=4294968854
+ggml_metal_device_init: testing tensor API for f16 support
+ggml_metal_library_compile_pipeline: compiling pipeline: base = 'dummy_kernel', name = 'dummy_kernel'
+ggml_metal_library_compile_pipeline: loaded dummy_kernel                                  0x10eb19080 | th_max = 1024 | th_width =   32
+ggml_metal_device_init: testing tensor API for bfloat support
+ggml_metal_library_compile_pipeline: compiling pipeline: base = 'dummy_kernel', name = 'dummy_kernel'
+ggml_metal_library_compile_pipeline: loaded dummy_kernel                                  0x10eb19080 | th_max = 1024 | th_width =   32
+ggml_metal_library_init: using embedded metal library
+ggml_metal_library_compile_all: compiled 'fa_aux' library in 0.011 sec
+ggml_metal_library_compile_all: compiled 'fa_f8_e4m3' library in 0.001 sec
+ggml_metal_library_compile_all: compiled 'fa_f16' library in 0.016 sec
+ggml_metal_library_compile_all: compiled 'fa_f32' library in 0.001 sec
+ggml_metal_library_compile_all: compiled 'fa_q4_0' library in 0.001 sec
+ggml_metal_library_compile_all: compiled 'fa_q4_1' library in 0.000 sec
+ggml_metal_library_compile_all: compiled 'fa_q5_0' library in 0.005 sec
+ggml_metal_library_compile_all: compiled 'fa_q5_1' library in 0.004 sec
+ggml_metal_library_compile_all: compiled 'fa_q8_0' library in 0.004 sec
+ggml_metal_library_compile_all: compiled 'fa_tensor' library in 0.005 sec
+ggml_metal_library_compile_all: compiled 'fa_vec_f8_e4m3' library in 0.004 sec
+ggml_metal_library_compile_all: compiled 'fa_vec_f16' library in 0.003 sec
+ggml_metal_library_compile_all: compiled 'fa_vec_f32' library in 0.009 sec
+ggml_metal_library_compile_all: compiled 'fa_vec_q4_0' library in 0.014 sec
+ggml_metal_library_compile_all: compiled 'fa_vec_q4_1' library in 0.008 sec
+ggml_metal_library_compile_all: compiled 'fa_vec_q5_0' library in 0.011 sec
+ggml_metal_library_compile_all: compiled 'fa_vec_q5_1' library in 0.012 sec
+ggml_metal_library_compile_all: compiled 'fa_vec_q8_0' library in 0.012 sec
+ggml_metal_library_compile_all: compiled 'mul_mv' library in 0.009 sec
+ggml_metal_library_compile_all: compiled 'mul_mv_mma' library in 0.010 sec
+ggml_metal_library_compile_all: compiled 'mul_mm' library in 0.007 sec
+ggml_metal_library_compile_all: compiled 'mul_mm_tensor' library in 0.004 sec
+ggml_metal_library_compile_all: compiled 'quantize' library in 0.004 sec
+ggml_metal_library_compile_all: compiled 'softmax' library in 0.003 sec
+ggml_metal_library_compile_all: compiled 'norm' library in 0.012 sec
+ggml_metal_library_compile_all: compiled 'unary' library in 0.011 sec
+ggml_metal_library_compile_all: compiled 'binbcast' library in 0.011 sec
+ggml_metal_library_compile_all: compiled 'reduce' library in 0.010 sec
+ggml_metal_library_compile_all: compiled 'tri' library in 0.013 sec
+ggml_metal_library_compile_all: compiled 'ssm' library in 0.013 sec
+ggml_metal_library_compile_all: compiled 'wkv' library in 0.007 sec
+ggml_metal_library_compile_all: compiled 'gated_delta_net' library in 0.006 sec
+ggml_metal_library_compile_all: compiled 'solve_tri' library in 0.004 sec
+ggml_metal_library_compile_all: compiled 'rope' library in 0.004 sec
+ggml_metal_library_compile_all: compiled 'conv' library in 0.004 sec
+ggml_metal_library_compile_all: compiled 'upscale' library in 0.012 sec
+ggml_metal_library_compile_all: compiled 'argsort' library in 0.012 sec
+ggml_metal_library_compile_all: compiled 'pool' library in 0.002 sec
+ggml_metal_library_compile_all: compiled 'misc' library in 0.002 sec
+ggml_metal_library_compile_all: loaded 39 libraries from embedded data in 0.016 sec (max single = 0.016 sec)
+ggml_metal_rsets_init: creating a residency set collection (keep_alive = 180 s)
+ggml_metal_device_init: GPU name:   MTL0 (Apple A20 Pro GPU)
+ggml_metal_device_init: GPU family: MTLGPUFamilyApple11  (1011)
+ggml_metal_device_init: GPU family: MTLGPUFamilyMetal4  (5002)
+ggml_metal_device_init: simdgroup reduction   = true
+ggml_metal_device_init: simdgroup matrix mul. = true
+ggml_metal_device_init: has unified memory    = true
+ggml_metal_device_init: has bfloat            = true
+ggml_metal_device_init: has tensor            = true
+ggml_metal_device_init: use residency sets    = true
+ggml_metal_device_init: use shared buffers    = true
+ggml_metal_device_init: recommendedMaxWorkingSetSize  =  8589.95 MB
+YARDSTICK_BEGIN native_benchmark runtime=litert-lm model=litert-community/LFM3-1.7B-LiteRT/LFM3-1.7B_int8_ekv2048 prefill=1024 decode=256 context_tokens=2048 runs=4
+YARDSTICK_NOTE native_benchmark cold=run 1 warm=runs 2...4 (no pause between calls)
+W0000 00:00:1798233522.633116 21667332 litert_lm_loader.cc:577] TFLite model type: tf_lite_vision_encoder not found for backend constraints. Skipping.
+W0000 00:00:1798233522.633196 21667373 litert_lm_loader.cc:438] Section not found: SP_Tokenizer (tf_lite_prefill_decode)
+W0000 00:00:1798233522.633205 21667373 litert_lm_loader.cc:438] Section not found: SP_Tokenizer
+W0000 00:00:1798233522.633207 21667373 litert_lm_loader.cc:438] Section not found: HF_Tokenizer_Zlib (tf_lite_prefill_decode)
+W0000 00:00:1798233522.633201 21667332 litert_lm_loader.cc:577] TFLite model type: tf_lite_audio_encoder_hw not found for backend constraints. Skipping.
+W0000 00:00:1798233522.633213 21667332 litert_lm_loader.cc:595] TFLite model type: tf_lite_vision_encoder not found for prefer activation type. Use system's default backend activation type. System's default activation type for Text decoder is fp16. Vision encoder and audio encoder default is fp32.
+W0000 00:00:1798233522.633216 21667332 litert_lm_loader.cc:595] TFLite model type: tf_lite_audio_encoder_hw not found for prefer activation type. Use system's default backend activation type. System's default activation type for Text decoder is fp16. Vision encoder and audio encoder default is fp32.
+INFO: [environment.cc:36] Creating LiteRT environment with options
+INFO: [accelerator_registry.cc:54] RegisterAccelerator: ptr=0x1305b2a60, name=GPU Metal
+INFO: [gpu_registry.cc:121] Statically linked GPU accelerator registered.
+INFO: [accelerator_registry.cc:54] RegisterAccelerator: ptr=0x1305b2ca0, name=YNNPackAccelerator
+INFO: [cpu_registry.cc:61] YNNPACK CPU accelerator registered.
+INFO: [accelerator_registry.cc:54] RegisterAccelerator: ptr=0x1305b2880, name=CpuAccelerator
+INFO: [cpu_registry.cc:75] XNNPACK CPU accelerator registered.
+INFO: [compiled_model.cc:1277] Flatbuffer model initialized directly from incoming litert model.
+INFO: Initialized TensorFlow Lite runtime.
+I0000 00:00:1798233522.759488 21667332 delegate_metal.mm:91] Created a Metal device.
+INFO: [environment.cc:47] Adding options to the existing LiteRT environment
+INFO: [gpu_environment.cc:516] Failed to create OpenCL context.
+INFO: [gpu_environment.cc:475] Created Metal device from provided device id
+INFO: [gpu_environment.h:174] Created LiteRT GpuEnvironment.
+INFO: [environment.cc:47] Adding options to the existing LiteRT environment
+I0000 00:00:1798233522.759659 21667332 gpu_backend_metal.mm:134] Metal Residency Set successfully initialized.
+I0000 00:00:1798233522.773214 21667332 delegate_kernel.cc:455] Total 70 external tensors are used for delegate inputs and outputs
+I0000 00:00:1798233522.773227 21667332 delegate_kernel.cc:1239] Initializing Metal-based API from serialized data.
+I0000 00:00:1798233522.840829 21667332 delegate_kernel.cc:1126] Initialized InferenceContext from serialized data.
+I0000 00:00:1798233522.847494 21667332 delegate_kernel.cc:455] Total 70 external tensors are used for delegate inputs and outputs
+I0000 00:00:1798233522.847504 21667332 delegate_kernel.cc:1239] Initializing Metal-based API from serialized data.
+I0000 00:00:1798233522.900999 21667332 delegate_kernel.cc:1126] Initialized InferenceContext from serialized data.
+I0000 00:00:1798233522.907336 21667332 delegate_kernel.cc:455] Total 70 external tensors are used for delegate inputs and outputs
+I0000 00:00:1798233522.907344 21667332 delegate_kernel.cc:1239] Initializing Metal-based API from serialized data.
+I0000 00:00:1798233522.960415 21667332 delegate_kernel.cc:1126] Initialized InferenceContext from serialized data.
+I0000 00:00:1798233522.966701 21667332 delegate_kernel.cc:455] Total 70 external tensors are used for delegate inputs and outputs
+I0000 00:00:1798233522.966709 21667332 delegate_kernel.cc:1239] Initializing Metal-based API from serialized data.
+I0000 00:00:1798233523.018800 21667332 delegate_kernel.cc:1126] Initialized InferenceContext from serialized data.
+I0000 00:00:1798233523.024868 21667332 delegate_kernel.cc:455] Total 70 external tensors are used for delegate inputs and outputs
+I0000 00:00:1798233523.024874 21667332 delegate_kernel.cc:1239] Initializing Metal-based API from serialized data.
+I0000 00:00:1798233523.072516 21667332 delegate_kernel.cc:1126] Initialized InferenceContext from serialized data.
+I0000 00:00:1798233523.078297 21667332 delegate_kernel.cc:455] Total 70 external tensors are used for delegate inputs and outputs
+I0000 00:00:1798233523.078307 21667332 delegate_kernel.cc:1239] Initializing Metal-based API from serialized data.
+I0000 00:00:1798233523.114412 21667332 delegate_kernel.cc:1126] Initialized InferenceContext from serialized data.
+I0000 00:00:1798233523.120305 21667332 delegate_kernel.cc:455] Total 71 external tensors are used for delegate inputs and outputs
+I0000 00:00:1798233523.120313 21667332 delegate_kernel.cc:1239] Initializing Metal-based API from serialized data.
+I0000 00:00:1798233523.157750 21667332 delegate_kernel.cc:1126] Initialized InferenceContext from serialized data.
+INFO: [environment.cc:36] Creating LiteRT environment with options
+INFO: [accelerator_registry.cc:54] RegisterAccelerator: ptr=0x70ab978000, name=NpuAccelerator
+INFO: [npu_registry.cc:30] NPU accelerator registered.
+INFO: [accelerator_registry.cc:54] RegisterAccelerator: ptr=0x70ab978060, name=GPU Metal
+INFO: [gpu_registry.cc:121] Statically linked GPU accelerator registered.
+INFO: [accelerator_registry.cc:54] RegisterAccelerator: ptr=0x70ab9780c0, name=YNNPackAccelerator
+INFO: [cpu_registry.cc:61] YNNPACK CPU accelerator registered.
+INFO: [accelerator_registry.cc:54] RegisterAccelerator: ptr=0x70ab978120, name=CpuAccelerator
+INFO: [cpu_registry.cc:75] XNNPACK CPU accelerator registered.
+W0000 00:00:1798233523.187387 21667332 litert_lm_loader.cc:577] TFLite model type: tf_lite_vision_encoder not found for backend constraints. Skipping.
+W0000 00:00:1798233523.187390 21667332 litert_lm_loader.cc:577] TFLite model type: tf_lite_audio_encoder_hw not found for backend constraints. Skipping.
+W0000 00:00:1798233523.187391 21667332 litert_lm_loader.cc:595] TFLite model type: tf_lite_vision_encoder not found for prefer activation type. Use system's default backend activation type. System's default activation type for Text decoder is fp16. Vision encoder and audio encoder default is fp32.
+W0000 00:00:1798233523.187392 21667332 litert_lm_loader.cc:595] TFLite model type: tf_lite_audio_encoder_hw not found for prefer activation type. Use system's default backend activation type. System's default activation type for Text decoder is fp16. Vision encoder and audio encoder default is fp32.
+I0000 00:00:1798233524.127752 21667446 llm_litert_compiled_model_executor.cc:2359] Sampler handles decode input: true (can_handle_input=true, decode_takes_tokens=true, speculative_decoding_off=true, local_mask_ok=true)
+I0000 00:00:1798233524.127765 21667446 llm_litert_compiled_model_executor.cc:2365] Sampler will handle decode input tensors.
+I0000 00:00:1798233529.006291 21667332 delegate_metal.mm:78] Destroyed the Metal environment.
+INFO: [accelerator_registry.cc:43] DestroyAccelerator: ptr=0x1305b2880, name=CpuAccelerator
+INFO: [accelerator_registry.cc:43] DestroyAccelerator: ptr=0x1305b2ca0, name=YNNPackAccelerator
+INFO: [accelerator_registry.cc:43] DestroyAccelerator: ptr=0x1305b2a60, name=GPU Metal
+YARDSTICK_NOTE litert_turns prefill=[1024] decode=[256] prompt_turn=0
+YARDSTICK_NATIVE_OK runtime=litert-lm run=1 runs=4 cold=1 prefill_tokens=1024 prefill_tok_s=1141.70 decode_tokens=256 decode_tok_s=52.83 ttft_ms=915.8 init_s=0.55 context_tokens=2048 peak_mb=743 median_mb=631 median_resident_mb=741 samples=62 teardown_footprint_mb=302 thermal_initial=nominal thermal_final=nominal wall_s=6.384 harness=2026-07-30-protocol-r4
+W0000 00:00:1798233529.022043 21667351 litert_lm_loader.cc:577] TFLite model type: tf_lite_vision_encoder not found for backend constraints. Skipping.
+W0000 00:00:1798233529.022061 21667351 litert_lm_loader.cc:577] TFLite model type: tf_lite_audio_encoder_hw not found for backend constraints. Skipping.
+W0000 00:00:1798233529.022054 21667474 litert_lm_loader.cc:438] Section not found: SP_Tokenizer (tf_lite_prefill_decode)
+W0000 00:00:1798233529.022063 21667351 litert_lm_loader.cc:595] TFLite model type: tf_lite_vision_encoder not found for prefer activation type. Use system's default backend activation type. System's default activation type for Text decoder is fp16. Vision encoder and audio encoder default is fp32.
+W0000 00:00:1798233529.022065 21667474 litert_lm_loader.cc:438] Section not found: SP_Tokenizer
+W0000 00:00:1798233529.022069 21667474 litert_lm_loader.cc:438] Section not found: HF_Tokenizer_Zlib (tf_lite_prefill_decode)
+W0000 00:00:1798233529.022066 21667351 litert_lm_loader.cc:595] TFLite model type: tf_lite_audio_encoder_hw not found for prefer activation type. Use system's default backend activation type. System's default activation type for Text decoder is fp16. Vision encoder and audio encoder default is fp32.
+INFO: [environment.cc:36] Creating LiteRT environment with options
+INFO: [accelerator_registry.cc:54] RegisterAccelerator: ptr=0x1449e8d20, name=GPU Metal
+INFO: [gpu_registry.cc:121] Statically linked GPU accelerator registered.
+INFO: [accelerator_registry.cc:54] RegisterAccelerator: ptr=0x1449e8c60, name=YNNPackAccelerator
+INFO: [cpu_registry.cc:61] YNNPACK CPU accelerator registered.
+INFO: [accelerator_registry.cc:54] RegisterAccelerator: ptr=0x1449e8e40, name=CpuAccelerator
+INFO: [cpu_registry.cc:75] XNNPACK CPU accelerator registered.
+INFO: [compiled_model.cc:1277] Flatbuffer model initialized directly from incoming litert model.
+I0000 00:00:1798233529.047373 21667351 delegate_metal.mm:91] Created a Metal device.
+INFO: [environment.cc:47] Adding options to the existing LiteRT environment
+INFO: [gpu_environment.cc:516] Failed to create OpenCL context.
+INFO: [gpu_environment.cc:475] Created Metal device from provided device id
+INFO: [gpu_environment.h:174] Created LiteRT GpuEnvironment.
+INFO: [environment.cc:47] Adding options to the existing LiteRT environment
+I0000 00:00:1798233529.047603 21667351 gpu_backend_metal.mm:134] Metal Residency Set successfully initialized.
+I0000 00:00:1798233529.065424 21667351 delegate_kernel.cc:455] Total 70 external tensors are used for delegate inputs and outputs
+I0000 00:00:1798233529.065440 21667351 delegate_kernel.cc:1239] Initializing Metal-based API from serialized data.
+I0000 00:00:1798233529.116158 21667351 delegate_kernel.cc:1126] Initialized InferenceContext from serialized data.
+I0000 00:00:1798233529.123414 21667351 delegate_kernel.cc:455] Total 70 external tensors are used for delegate inputs and outputs
+I0000 00:00:1798233529.123428 21667351 delegate_kernel.cc:1239] Initializing Metal-based API from serialized data.
+I0000 00:00:1798233529.171248 21667351 delegate_kernel.cc:1126] Initialized InferenceContext from serialized data.
+I0000 00:00:1798233529.178244 21667351 delegate_kernel.cc:455] Total 70 external tensors are used for delegate inputs and outputs
+I0000 00:00:1798233529.178257 21667351 delegate_kernel.cc:1239] Initializing Metal-based API from serialized data.
+I0000 00:00:1798233529.218289 21667351 delegate_kernel.cc:1126] Initialized InferenceContext from serialized data.
+I0000 00:00:1798233529.224883 21667351 delegate_kernel.cc:455] Total 70 external tensors are used for delegate inputs and outputs
+I0000 00:00:1798233529.224891 21667351 delegate_kernel.cc:1239] Initializing Metal-based API from serialized data.
+I0000 00:00:1798233529.263337 21667351 delegate_kernel.cc:1126] Initialized InferenceContext from serialized data.
+I0000 00:00:1798233529.269507 21667351 delegate_kernel.cc:455] Total 70 external tensors are used for delegate inputs and outputs
+I0000 00:00:1798233529.269517 21667351 delegate_kernel.cc:1239] Initializing Metal-based API from serialized data.
+I0000 00:00:1798233529.306898 21667351 delegate_kernel.cc:1126] Initialized InferenceContext from serialized data.
+I0000 00:00:1798233529.312523 21667351 delegate_kernel.cc:455] Total 70 external tensors are used for delegate inputs and outputs
+I0000 00:00:1798233529.312529 21667351 delegate_kernel.cc:1239] Initializing Metal-based API from serialized data.
+I0000 00:00:1798233529.343490 21667351 delegate_kernel.cc:1126] Initialized InferenceContext from serialized data.
+I0000 00:00:1798233529.349234 21667351 delegate_kernel.cc:455] Total 71 external tensors are used for delegate inputs and outputs
+I0000 00:00:1798233529.349240 21667351 delegate_kernel.cc:1239] Initializing Metal-based API from serialized data.
+I0000 00:00:1798233529.380474 21667351 delegate_kernel.cc:1126] Initialized InferenceContext from serialized data.
+W0000 00:00:1798233529.407380 21667351 litert_lm_loader.cc:577] TFLite model type: tf_lite_vision_encoder not found for backend constraints. Skipping.
+W0000 00:00:1798233529.407386 21667351 litert_lm_loader.cc:577] TFLite model type: tf_lite_audio_encoder_hw not found for backend constraints. Skipping.
+W0000 00:00:1798233529.407387 21667351 litert_lm_loader.cc:595] TFLite model type: tf_lite_vision_encoder not found for prefer activation type. Use system's default backend activation type. System's default activation type for Text decoder is fp16. Vision encoder and audio encoder default is fp32.
+W0000 00:00:1798233529.407388 21667351 litert_lm_loader.cc:595] TFLite model type: tf_lite_audio_encoder_hw not found for prefer activation type. Use system's default backend activation type. System's default activation type for Text decoder is fp16. Vision encoder and audio encoder default is fp32.
+I0000 00:00:1798233529.815436 21667544 llm_litert_compiled_model_executor.cc:2359] Sampler handles decode input: true (can_handle_input=true, decode_takes_tokens=true, speculative_decoding_off=true, local_mask_ok=true)
+I0000 00:00:1798233529.815444 21667544 llm_litert_compiled_model_executor.cc:2365] Sampler will handle decode input tensors.
+I0000 00:00:1798233534.687725 21667351 delegate_metal.mm:78] Destroyed the Metal environment.
+INFO: [accelerator_registry.cc:43] DestroyAccelerator: ptr=0x1449e8e40, name=CpuAccelerator
+INFO: [accelerator_registry.cc:43] DestroyAccelerator: ptr=0x1449e8c60, name=YNNPackAccelerator
+INFO: [accelerator_registry.cc:43] DestroyAccelerator: ptr=0x1449e8d20, name=GPU Metal
+YARDSTICK_NOTE litert_turns prefill=[1024] decode=[256] prompt_turn=0
+YARDSTICK_NATIVE_OK runtime=litert-lm run=2 runs=4 cold=0 prefill_tokens=1024 prefill_tok_s=2685.28 decode_tokens=256 decode_tok_s=52.99 ttft_ms=400.2 init_s=0.39 context_tokens=2048 peak_mb=617 median_mb=569 median_resident_mb=744 samples=54 teardown_footprint_mb=239 thermal_initial=nominal thermal_final=nominal wall_s=5.675 harness=2026-07-30-protocol-r4
+W0000 00:00:1798233534.699312 21667331 litert_lm_loader.cc:577] TFLite model type: tf_lite_vision_encoder not found for backend constraints. Skipping.
+W0000 00:00:1798233534.699328 21667331 litert_lm_loader.cc:577] TFLite model type: tf_lite_audio_encoder_hw not found for backend constraints. Skipping.
+W0000 00:00:1798233534.699321 21667595 litert_lm_loader.cc:438] Section not found: SP_Tokenizer (tf_lite_prefill_decode)
+W0000 00:00:1798233534.699330 21667331 litert_lm_loader.cc:595] TFLite model type: tf_lite_vision_encoder not found for prefer activation type. Use system's default backend activation type. System's default activation type for Text decoder is fp16. Vision encoder and audio encoder default is fp32.
+W0000 00:00:1798233534.699335 21667595 litert_lm_loader.cc:438] Section not found: SP_Tokenizer
+W0000 00:00:1798233534.699335 21667331 litert_lm_loader.cc:595] TFLite model type: tf_lite_audio_encoder_hw not found for prefer activation type. Use system's default backend activation type. System's default activation type for Text decoder is fp16. Vision encoder and audio encoder default is fp32.
+W0000 00:00:1798233534.699337 21667595 litert_lm_loader.cc:438] Section not found: HF_Tokenizer_Zlib (tf_lite_prefill_decode)
+INFO: [environment.cc:36] Creating LiteRT environment with options
+INFO: [accelerator_registry.cc:54] RegisterAccelerator: ptr=0x1449e9980, name=GPU Metal
+INFO: [gpu_registry.cc:121] Statically linked GPU accelerator registered.
+INFO: [accelerator_registry.cc:54] RegisterAccelerator: ptr=0x1449e99e0, name=YNNPackAccelerator
+INFO: [cpu_registry.cc:61] YNNPACK CPU accelerator registered.
+INFO: [accelerator_registry.cc:54] RegisterAccelerator: ptr=0x1449e9a40, name=CpuAccelerator
+INFO: [cpu_registry.cc:75] XNNPACK CPU accelerator registered.
+INFO: [compiled_model.cc:1277] Flatbuffer model initialized directly from incoming litert model.
+I0000 00:00:1798233534.720561 21667331 delegate_metal.mm:91] Created a Metal device.
+INFO: [environment.cc:47] Adding options to the existing LiteRT environment
+INFO: [gpu_environment.cc:516] Failed to create OpenCL context.
+INFO: [gpu_environment.cc:475] Created Metal device from provided device id
+INFO: [gpu_environment.h:174] Created LiteRT GpuEnvironment.
+INFO: [environment.cc:47] Adding options to the existing LiteRT environment
+I0000 00:00:1798233534.720720 21667331 gpu_backend_metal.mm:134] Metal Residency Set successfully initialized.
+I0000 00:00:1798233534.738182 21667331 delegate_kernel.cc:455] Total 70 external tensors are used for delegate inputs and outputs
+I0000 00:00:1798233534.738209 21667331 delegate_kernel.cc:1239] Initializing Metal-based API from serialized data.
+I0000 00:00:1798233534.788536 21667331 delegate_kernel.cc:1126] Initialized InferenceContext from serialized data.
+I0000 00:00:1798233534.796671 21667331 delegate_kernel.cc:455] Total 70 external tensors are used for delegate inputs and outputs
+I0000 00:00:1798233534.796690 21667331 delegate_kernel.cc:1239] Initializing Metal-based API from serialized data.
+I0000 00:00:1798233534.839397 21667331 delegate_kernel.cc:1126] Initialized InferenceContext from serialized data.
+I0000 00:00:1798233534.846496 21667331 delegate_kernel.cc:455] Total 70 external tensors are used for delegate inputs and outputs
+I0000 00:00:1798233534.846509 21667331 delegate_kernel.cc:1239] Initializing Metal-based API from serialized data.
+I0000 00:00:1798233534.887064 21667331 delegate_kernel.cc:1126] Initialized InferenceContext from serialized data.
+I0000 00:00:1798233534.893770 21667331 delegate_kernel.cc:455] Total 70 external tensors are used for delegate inputs and outputs
+I0000 00:00:1798233534.893781 21667331 delegate_kernel.cc:1239] Initializing Metal-based API from serialized data.
+I0000 00:00:1798233534.932464 21667331 delegate_kernel.cc:1126] Initialized InferenceContext from serialized data.
+I0000 00:00:1798233534.938806 21667331 delegate_kernel.cc:455] Total 70 external tensors are used for delegate inputs and outputs
+I0000 00:00:1798233534.938813 21667331 delegate_kernel.cc:1239] Initializing Metal-based API from serialized data.
+I0000 00:00:1798233534.974350 21667331 delegate_kernel.cc:1126] Initialized InferenceContext from serialized data.
+I0000 00:00:1798233534.979916 21667331 delegate_kernel.cc:455] Total 70 external tensors are used for delegate inputs and outputs
+I0000 00:00:1798233534.979922 21667331 delegate_kernel.cc:1239] Initializing Metal-based API from serialized data.
+I0000 00:00:1798233535.009692 21667331 delegate_kernel.cc:1126] Initialized InferenceContext from serialized data.
+I0000 00:00:1798233535.015420 21667331 delegate_kernel.cc:455] Total 71 external tensors are used for delegate inputs and outputs
+I0000 00:00:1798233535.015428 21667331 delegate_kernel.cc:1239] Initializing Metal-based API from serialized data.
+I0000 00:00:1798233535.046181 21667331 delegate_kernel.cc:1126] Initialized InferenceContext from serialized data.
+W0000 00:00:1798233535.076117 21667331 litert_lm_loader.cc:577] TFLite model type: tf_lite_vision_encoder not found for backend constraints. Skipping.
+W0000 00:00:1798233535.076122 21667331 litert_lm_loader.cc:577] TFLite model type: tf_lite_audio_encoder_hw not found for backend constraints. Skipping.
+W0000 00:00:1798233535.076123 21667331 litert_lm_loader.cc:595] TFLite model type: tf_lite_vision_encoder not found for prefer activation type. Use system's default backend activation type. System's default activation type for Text decoder is fp16. Vision encoder and audio encoder default is fp32.
+W0000 00:00:1798233535.076124 21667331 litert_lm_loader.cc:595] TFLite model type: tf_lite_audio_encoder_hw not found for prefer activation type. Use system's default backend activation type. System's default activation type for Text decoder is fp16. Vision encoder and audio encoder default is fp32.
+I0000 00:00:1798233535.484025 21667663 llm_litert_compiled_model_executor.cc:2359] Sampler handles decode input: true (can_handle_input=true, decode_takes_tokens=true, speculative_decoding_off=true, local_mask_ok=true)
+I0000 00:00:1798233535.484034 21667663 llm_litert_compiled_model_executor.cc:2365] Sampler will handle decode input tensors.
+I0000 00:00:1798233540.369714 21667331 delegate_metal.mm:78] Destroyed the Metal environment.
+INFO: [accelerator_registry.cc:43] DestroyAccelerator: ptr=0x1449e9a40, name=CpuAccelerator
+INFO: [accelerator_registry.cc:43] DestroyAccelerator: ptr=0x1449e99e0, name=YNNPackAccelerator
+INFO: [accelerator_registry.cc:43] DestroyAccelerator: ptr=0x1449e9980, name=GPU Metal
+YARDSTICK_NOTE litert_turns prefill=[1024] decode=[256] prompt_turn=0
+YARDSTICK_NATIVE_OK runtime=litert-lm run=3 runs=4 cold=0 prefill_tokens=1024 prefill_tok_s=2684.92 decode_tokens=256 decode_tok_s=52.91 ttft_ms=400.3 init_s=0.38 context_tokens=2048 peak_mb=656 median_mb=562 median_resident_mb=717 samples=55 teardown_footprint_mb=238 thermal_initial=nominal thermal_final=nominal wall_s=5.680 harness=2026-07-30-protocol-r4
+W0000 00:00:1798233540.382229 21667331 litert_lm_loader.cc:577] TFLite model type: tf_lite_vision_encoder not found for backend constraints. Skipping.
+W0000 00:00:1798233540.382240 21667331 litert_lm_loader.cc:577] TFLite model type: tf_lite_audio_encoder_hw not found for backend constraints. Skipping.
+W0000 00:00:1798233540.382241 21667331 litert_lm_loader.cc:595] TFLite model type: tf_lite_vision_encoder not found for prefer activation type. Use system's default backend activation type. System's default activation type for Text decoder is fp16. Vision encoder and audio encoder default is fp32.
+W0000 00:00:1798233540.382248 21667331 litert_lm_loader.cc:595] TFLite model type: tf_lite_audio_encoder_hw not found for prefer activation type. Use system's default backend activation type. System's default activation type for Text decoder is fp16. Vision encoder and audio encoder default is fp32.
+W0000 00:00:1798233540.382238 21667791 litert_lm_loader.cc:438] Section not found: SP_Tokenizer (tf_lite_prefill_decode)
+W0000 00:00:1798233540.382266 21667791 litert_lm_loader.cc:438] Section not found: SP_Tokenizer
+W0000 00:00:1798233540.382268 21667791 litert_lm_loader.cc:438] Section not found: HF_Tokenizer_Zlib (tf_lite_prefill_decode)
+INFO: [environment.cc:36] Creating LiteRT environment with options
+INFO: [accelerator_registry.cc:54] RegisterAccelerator: ptr=0x1449e8900, name=GPU Metal
+INFO: [gpu_registry.cc:121] Statically linked GPU accelerator registered.
+INFO: [accelerator_registry.cc:54] RegisterAccelerator: ptr=0x1449e88a0, name=YNNPackAccelerator
+INFO: [cpu_registry.cc:61] YNNPACK CPU accelerator registered.
+INFO: [accelerator_registry.cc:54] RegisterAccelerator: ptr=0x1449e8840, name=CpuAccelerator
+INFO: [cpu_registry.cc:75] XNNPACK CPU accelerator registered.
+INFO: [compiled_model.cc:1277] Flatbuffer model initialized directly from incoming litert model.
+I0000 00:00:1798233540.405362 21667331 delegate_metal.mm:91] Created a Metal device.
+INFO: [environment.cc:47] Adding options to the existing LiteRT environment
+INFO: [gpu_environment.cc:516] Failed to create OpenCL context.
+INFO: [gpu_environment.cc:475] Created Metal device from provided device id
+INFO: [gpu_environment.h:174] Created LiteRT GpuEnvironment.
+INFO: [environment.cc:47] Adding options to the existing LiteRT environment
+I0000 00:00:1798233540.405585 21667331 gpu_backend_metal.mm:134] Metal Residency Set successfully initialized.
+I0000 00:00:1798233540.423851 21667331 delegate_kernel.cc:455] Total 70 external tensors are used for delegate inputs and outputs
+I0000 00:00:1798233540.423872 21667331 delegate_kernel.cc:1239] Initializing Metal-based API from serialized data.
+I0000 00:00:1798233540.474312 21667331 delegate_kernel.cc:1126] Initialized InferenceContext from serialized data.
+I0000 00:00:1798233540.482509 21667331 delegate_kernel.cc:455] Total 70 external tensors are used for delegate inputs and outputs
+I0000 00:00:1798233540.482524 21667331 delegate_kernel.cc:1239] Initializing Metal-based API from serialized data.
+I0000 00:00:1798233540.524816 21667331 delegate_kernel.cc:1126] Initialized InferenceContext from serialized data.
+I0000 00:00:1798233540.531962 21667331 delegate_kernel.cc:455] Total 70 external tensors are used for delegate inputs and outputs
+I0000 00:00:1798233540.531974 21667331 delegate_kernel.cc:1239] Initializing Metal-based API from serialized data.
+I0000 00:00:1798233540.572662 21667331 delegate_kernel.cc:1126] Initialized InferenceContext from serialized data.
+I0000 00:00:1798233540.579343 21667331 delegate_kernel.cc:455] Total 70 external tensors are used for delegate inputs and outputs
+I0000 00:00:1798233540.579351 21667331 delegate_kernel.cc:1239] Initializing Metal-based API from serialized data.
+I0000 00:00:1798233540.617843 21667331 delegate_kernel.cc:1126] Initialized InferenceContext from serialized data.
+I0000 00:00:1798233540.624159 21667331 delegate_kernel.cc:455] Total 70 external tensors are used for delegate inputs and outputs
+I0000 00:00:1798233540.624165 21667331 delegate_kernel.cc:1239] Initializing Metal-based API from serialized data.
+I0000 00:00:1798233540.659785 21667331 delegate_kernel.cc:1126] Initialized InferenceContext from serialized data.
+I0000 00:00:1798233540.665344 21667331 delegate_kernel.cc:455] Total 70 external tensors are used for delegate inputs and outputs
+I0000 00:00:1798233540.665354 21667331 delegate_kernel.cc:1239] Initializing Metal-based API from serialized data.
+I0000 00:00:1798233540.696139 21667331 delegate_kernel.cc:1126] Initialized InferenceContext from serialized data.
+I0000 00:00:1798233540.701911 21667331 delegate_kernel.cc:455] Total 71 external tensors are used for delegate inputs and outputs
+I0000 00:00:1798233540.701919 21667331 delegate_kernel.cc:1239] Initializing Metal-based API from serialized data.
+I0000 00:00:1798233540.731542 21667331 delegate_kernel.cc:1126] Initialized InferenceContext from serialized data.
+W0000 00:00:1798233540.757469 21667331 litert_lm_loader.cc:577] TFLite model type: tf_lite_vision_encoder not found for backend constraints. Skipping.
+W0000 00:00:1798233540.757476 21667331 litert_lm_loader.cc:577] TFLite model type: tf_lite_audio_encoder_hw not found for backend constraints. Skipping.
+W0000 00:00:1798233540.757477 21667331 litert_lm_loader.cc:595] TFLite model type: tf_lite_vision_encoder not found for prefer activation type. Use system's default backend activation type. System's default activation type for Text decoder is fp16. Vision encoder and audio encoder default is fp32.
+W0000 00:00:1798233540.757478 21667331 litert_lm_loader.cc:595] TFLite model type: tf_lite_audio_encoder_hw not found for prefer activation type. Use system's default backend activation type. System's default activation type for Text decoder is fp16. Vision encoder and audio encoder default is fp32.
+I0000 00:00:1798233541.165610 21667865 llm_litert_compiled_model_executor.cc:2359] Sampler handles decode input: true (can_handle_input=true, decode_takes_tokens=true, speculative_decoding_off=true, local_mask_ok=true)
+I0000 00:00:1798233541.165619 21667865 llm_litert_compiled_model_executor.cc:2365] Sampler will handle decode input tensors.
+I0000 00:00:1798233546.044088 21667331 delegate_metal.mm:78] Destroyed the Metal environment.
+INFO: [accelerator_registry.cc:43] DestroyAccelerator: ptr=0x1449e8840, name=CpuAccelerator
+INFO: [accelerator_registry.cc:43] DestroyAccelerator: ptr=0x1449e88a0, name=YNNPackAccelerator
+INFO: [accelerator_registry.cc:43] DestroyAccelerator: ptr=0x1449e8900, name=GPU Metal
+YARDSTICK_NOTE litert_turns prefill=[1024] decode=[256] prompt_turn=0
+YARDSTICK_NATIVE_OK runtime=litert-lm run=4 runs=4 cold=0 prefill_tokens=1024 prefill_tok_s=2684.25 decode_tokens=256 decode_tok_s=52.90 ttft_ms=400.4 init_s=0.38 context_tokens=2048 peak_mb=653 median_mb=588 median_resident_mb=744 samples=55 teardown_footprint_mb=238 thermal_initial=nominal thermal_final=nominal wall_s=5.671 harness=2026-07-30-protocol-r4
+INFO: [accelerator_registry.cc:43] DestroyAccelerator: ptr=0x70ab978120, name=CpuAccelerator
+INFO: [accelerator_registry.cc:43] DestroyAccelerator: ptr=0x70ab9780c0, name=YNNPackAccelerator
+INFO: [accelerator_registry.cc:43] DestroyAccelerator: ptr=0x70ab978060, name=GPU Metal
+INFO: [accelerator_registry.cc:43] DestroyAccelerator: ptr=0x70ab978000, name=NpuAccelerator
+The app terminated with the exit code 0.
+LAUNCH_TIMING first_line_s=0.3 begin_s=0.4 end_s=24.5

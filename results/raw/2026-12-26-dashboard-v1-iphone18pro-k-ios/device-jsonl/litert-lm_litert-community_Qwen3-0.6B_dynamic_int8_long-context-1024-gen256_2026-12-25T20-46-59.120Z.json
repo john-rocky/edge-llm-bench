@@ -1,0 +1,83 @@
+{
+  "conditions": {
+    "promptVersion": "noref-2026-10-19",
+    "run": 1
+  },
+  "device": {
+    "batteryLevel": 0.8,
+    "batteryState": "charging",
+    "buildConfiguration": "Release",
+    "initialThermalState": "nominal",
+    "isLowPowerModeEnabled": false,
+    "modelIdentifier": "iPhone19,2",
+    "physicalMemoryMB": 11555,
+    "processorCount": 6,
+    "systemName": "iOS",
+    "systemVersion": "27.2"
+  },
+  "engineArtifact": "CLiteRTLM.xcframework.zip@v0.21.0 sha256:1bc82b9f478bd4dff4435adf8c23ebf499aa1891c44240a79476b916c7fa5ec5",
+  "engineVersion": "v0.21.0",
+  "id": "8CB40593-3638-43DE-9394-FD7AC5EAE592",
+  "metrics": {
+    "batteryDeltaPercent": 0,
+    "coldRun": true,
+    "contextTokensConfigured": 2048,
+    "decodeRateRollingWindow": [
+      49.46812755871538
+    ],
+    "decodeTokensPerSecond": 49.42793361741167,
+    "decodeTokensPerSecondWallClock": 49.66386492403339,
+    "finalThermalState": "nominal",
+    "firstTokenLatencyMS": 908,
+    "generatedTokenCount": 256,
+    "harnessStamp": "2026-07-30-protocol-r4+litert-cap-engine-kvfilter-off",
+    "initialThermalState": "nominal",
+    "interTokenLatencyP50MS": 20.184993743896484,
+    "interTokenLatencyP95MS": 20.42388916015625,
+    "interTokenLatencyP99MS": 20.708918571472168,
+    "loadTimeSeconds": 0.4769110679626465,
+    "memoryAfterGenerationMB": 1111.6745223999023,
+    "memoryAfterLoadMB": 703.5182495117188,
+    "memoryBaselineMB": 67.72061920166016,
+    "memoryFinalResidentMB": 418.921875,
+    "memoryMedianMB": 1113.0182723999023,
+    "memoryMedianResidentMB": 419.28125,
+    "memoryPeakDuringDecodeMB": 1198.2057723999023,
+    "memoryPeakResidentMB": 460.96875,
+    "peakThermalState": "nominal",
+    "promptTokenCount": 1355,
+    "promptTokensPerSecond": 1652.5491950083456,
+    "promptTokensPerSecondWallClock": 1492.742884706632,
+    "stopReason": "length",
+    "streamedChunkCount": 254,
+    "totalGenerationTimeSeconds": 6.002851963043213
+  },
+  "model": {
+    "displayName": "Qwen3 0.6B (.litertlm, dynamic INT8)",
+    "hfFilePatterns": [
+      "Qwen3-0.6B.litertlm"
+    ],
+    "hfRepoId": "litert-community/Qwen3-0.6B",
+    "id": "litert-community/Qwen3-0.6B/dynamic_int8",
+    "onDiskSizeMB": 614,
+    "parameterCountB": 0.6,
+    "primaryFile": "Qwen3-0.6B.litertlm",
+    "quantization": "INT8 (dynamic weights, float KV; metadata for 0.18.0, 2026-10-12)",
+    "sha256": "c5f39b4191926786c3e6668b62af4d6eb15248dfc7a5348252a9b406f33f2108"
+  },
+  "modelRevision": "8d42ab5f1db14cad987fac57aeb17d070f9e180d",
+  "outputSample": "Okay, let's see. The user provided 17 numbered blocks of filler text, which are just examples. They want me to list 25 distinct things that on-device AI allows a phone to do that a cloud model can't. Each item needs two full sentences of explanation, and I shouldn't stop early.\n\nFirst, I need to think of different functionalities that a phone can perform beyond what a cloud model can. Let's start with basic things. On-device AI can handle local data processing, like image recognition or voice commands. For example, if the phone has a camera, it can take photos and process them locally, which is more efficient than sending them to the cloud.\n\nNext, maybe handling local storage. The phone can store data without relying on the internet, which is important for apps that need to save user preferences or location data. That's a good point.\n\nThen, personalization. The phone can learn user preferences and adapt to them, which cloud models can't because they need to download and store data. So, for example, adjusting settings based on user behavior.\n\nLocal storage is another thing. The phone can store data locally, which is crucial for apps that need to use the phone's features without internet access. That's a key",
+  "parameters": {
+    "maxTokens": 256,
+    "temperature": 0,
+    "topP": 1
+  },
+  "provenance": {
+    "modelShaSource": "commit",
+    "runnerForm": 2
+  },
+  "runtime": "litert-lm",
+  "schemaVersion": 1,
+  "task": "long-context-1024-gen256",
+  "timestamp": "2026-12-25T20:46:59Z"
+}

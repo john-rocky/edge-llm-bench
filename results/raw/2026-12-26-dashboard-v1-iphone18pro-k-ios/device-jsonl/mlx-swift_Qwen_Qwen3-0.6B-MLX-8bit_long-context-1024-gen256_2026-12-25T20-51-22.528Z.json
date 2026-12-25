@@ -1,0 +1,77 @@
+{
+  "conditions": {
+    "promptVersion": "noref-2026-10-19",
+    "run": 3
+  },
+  "device": {
+    "batteryLevel": 0.8,
+    "batteryState": "charging",
+    "buildConfiguration": "Release",
+    "initialThermalState": "nominal",
+    "isLowPowerModeEnabled": false,
+    "modelIdentifier": "iPhone19,2",
+    "physicalMemoryMB": 11555,
+    "processorCount": 6,
+    "systemName": "iOS",
+    "systemVersion": "27.2"
+  },
+  "engineVersion": "ca661dc6885f8603e911746838b60d312439a368",
+  "id": "151A06AC-8CC2-4EA6-B538-CEBA6FE29A2F",
+  "metrics": {
+    "batteryDeltaPercent": 0,
+    "coldRun": false,
+    "contextTokensConfigured": 2048,
+    "decodeRateRollingWindow": [],
+    "decodeTokensPerSecond": 107.63144846970471,
+    "decodeTokensPerSecondWallClock": 107.21394170406958,
+    "finalThermalState": "nominal",
+    "firstTokenLatencyMS": 240,
+    "generatedTokenCount": 256,
+    "harnessStamp": "2026-07-30-protocol-r4",
+    "initialThermalState": "nominal",
+    "interTokenLatencyP50MS": 9.334087371826172,
+    "interTokenLatencyP95MS": 9.522080421447754,
+    "interTokenLatencyP99MS": 10.414958000183105,
+    "memoryAfterGenerationMB": 1195.6119995117188,
+    "memoryAfterLoadMB": 1195.5494995117188,
+    "memoryBaselineMB": 1195.5494995117188,
+    "memoryFinalResidentMB": 873.453125,
+    "memoryMedianMB": 1195.6119995117188,
+    "memoryMedianResidentMB": 873.4375,
+    "memoryPeakDuringDecodeMB": 1198.5807495117188,
+    "memoryPeakResidentMB": 873.453125,
+    "peakThermalState": "nominal",
+    "promptTokenCount": 1355,
+    "promptTokensPerSecond": 5811.486211570347,
+    "promptTokensPerSecondWallClock": 5643.834339881399,
+    "stopReason": "length",
+    "streamedChunkCount": 256,
+    "totalGenerationTimeSeconds": 2.6224119663238525
+  },
+  "model": {
+    "displayName": "Qwen3-0.6B (w8)",
+    "hfFilePatterns": [
+      "*"
+    ],
+    "hfRepoId": "Qwen/Qwen3-0.6B-MLX-8bit",
+    "id": "Qwen/Qwen3-0.6B-MLX-8bit",
+    "onDiskSizeMB": 615,
+    "parameterCountB": 0.75,
+    "primaryFile": "",
+    "quantization": "body 8-bit group 128; embedding 8-bit group 128"
+  },
+  "outputSample": "<think>\nOkay, the user provided 25 numbered blocks of filler text, each with the same content. They want me to list 25 distinct things that on-device AI can do a phone can't, each with two sentences, and not stop early. Let me start by recalling what on-device AI does.\n\nFirst, on-device AI can process data locally without relying on cloud services. So, maybe something like \"Local data processing for real-time analytics.\" That's one sentence. Then another sentence could explain how it's efficient and secure.\n\nNext, on-device AI can handle tasks like image recognition without cloud storage. So, \"Image recognition without cloud storage for real-time processing.\" Another sentence could mention the benefits.\n\nThen, maybe something related to security. On-device AI can encrypt data on the device, so \"Data encryption on the device to protect sensitive information.\" Another sentence about security.\n\nFor user interaction, on-device AI can handle voice commands without cloud integration. \"Voice command control without cloud integration for seamless user experience.\" And another sentence about how it's more secure.\n\nI need to make sure each item is distinct and not overlapping. Let me think of other areas: maybe location-based services, personalized recommendations, or even language processing. Let me check if I have",
+  "parameters": {
+    "maxTokens": 256,
+    "temperature": 0,
+    "topP": 1
+  },
+  "provenance": {
+    "runSource": "coldRun order",
+    "runnerForm": 2
+  },
+  "runtime": "mlx-swift",
+  "schemaVersion": 1,
+  "task": "long-context-1024-gen256",
+  "timestamp": "2026-12-25T20:51:22Z"
+}

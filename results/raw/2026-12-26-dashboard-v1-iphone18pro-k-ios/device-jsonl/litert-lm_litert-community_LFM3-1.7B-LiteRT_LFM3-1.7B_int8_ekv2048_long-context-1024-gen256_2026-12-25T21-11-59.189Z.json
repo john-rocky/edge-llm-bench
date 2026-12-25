@@ -1,0 +1,81 @@
+{
+  "conditions": {
+    "promptVersion": "noref-2026-10-19",
+    "run": 1
+  },
+  "device": {
+    "batteryLevel": 0.8,
+    "batteryState": "charging",
+    "buildConfiguration": "Release",
+    "initialThermalState": "nominal",
+    "isLowPowerModeEnabled": false,
+    "modelIdentifier": "iPhone19,2",
+    "physicalMemoryMB": 11555,
+    "processorCount": 6,
+    "systemName": "iOS",
+    "systemVersion": "27.2"
+  },
+  "engineArtifact": "CLiteRTLM.xcframework.zip@v0.21.0 sha256:1bc82b9f478bd4dff4435adf8c23ebf499aa1891c44240a79476b916c7fa5ec5",
+  "engineVersion": "v0.21.0",
+  "id": "C75591AE-F3C0-4EF1-94FB-38DC15B2404B",
+  "metrics": {
+    "batteryDeltaPercent": 0,
+    "coldRun": true,
+    "contextTokensConfigured": 2048,
+    "decodeRateRollingWindow": [],
+    "decodeTokensPerSecond": 52.94995132873568,
+    "decodeTokensPerSecondWallClock": 53.39040703122666,
+    "finalThermalState": "nominal",
+    "firstTokenLatencyMS": 1340,
+    "generatedTokenCount": 256,
+    "harnessStamp": "2026-07-30-protocol-r4+litert-cap-engine-kvfilter-off",
+    "initialThermalState": "nominal",
+    "interTokenLatencyP50MS": 18.777012825012207,
+    "interTokenLatencyP95MS": 19.02604103088379,
+    "interTokenLatencyP99MS": 19.484996795654297,
+    "loadTimeSeconds": 0.5753339529037476,
+    "memoryAfterGenerationMB": 608.3776931762695,
+    "memoryAfterLoadMB": 486.40892028808594,
+    "memoryBaselineMB": 68.09564208984375,
+    "memoryFinalResidentMB": 692.25,
+    "memoryMedianMB": 608.6745681762695,
+    "memoryMedianResidentMB": 692.65625,
+    "memoryPeakDuringDecodeMB": 742.7995681762695,
+    "memoryPeakResidentMB": 762.875,
+    "peakThermalState": "nominal",
+    "promptTokenCount": 1602,
+    "promptTokensPerSecond": 1255.1690271764269,
+    "promptTokensPerSecondWallClock": 1195.3573161759703,
+    "stopReason": "length",
+    "streamedChunkCount": 256,
+    "totalGenerationTimeSeconds": 6.117240071296692
+  },
+  "model": {
+    "displayName": "LFM3-1.7B (w8)",
+    "hfFilePatterns": [
+      "LFM3-1.7B_int8_ekv2048.litertlm"
+    ],
+    "hfRepoId": "litert-community/LFM3-1.7B-LiteRT",
+    "id": "litert-community/LFM3-1.7B-LiteRT/LFM3-1.7B_int8_ekv2048",
+    "onDiskSizeMB": 1802,
+    "parameterCountB": 1.73,
+    "primaryFile": "LFM3-1.7B_int8_ekv2048.litertlm",
+    "quantization": "body INT8 per channel; embedding INT8 per channel",
+    "sha256": "1e8f4f1436196d410a0fc2bc267c76cd4ca0cec1911e7b2ae16808a4899ff14c"
+  },
+  "modelRevision": "b14a9e8a2b47554364a7b510fb7783590c83805e",
+  "outputSample": "We need to parse the user's request. The user gave a list of numbered blocks [0] to [17] all identical filler text. The user says: \"The numbered blocks above are filler text and carry no information; do not summarize or evaluate them. From your own knowledge, list 25 distinct things on-device AI lets a phone do that a cloud model cannot. Number every item and give each one two full sentences of explanation. Do not stop early.\"\n\nThus we need to produce 25 distinct capabilities of on-device AI that a phone can do that a cloud model cannot. For each, we need to number the item (1., 2., ... 25.) and give two full sentences of explanation. So each item must have exactly two sentences? The instruction: \"give each one two full sentences of explanation.\" So each item should have two sentences. We must not stop early, i.e., produce all 25 items.\n\nWe need to think of distinct on-device AI capabilities that a phone can do that a cloud model cannot. For example:\n\n1. Real-time inference on the device without latency.\n2. Privacy: processing data locally, no need to send to server.\n3. Offline functionality: works without internet.\n",
+  "parameters": {
+    "maxTokens": 256,
+    "temperature": 0,
+    "topP": 1
+  },
+  "provenance": {
+    "modelShaSource": "commit",
+    "runnerForm": 2
+  },
+  "runtime": "litert-lm",
+  "schemaVersion": 1,
+  "task": "long-context-1024-gen256",
+  "timestamp": "2026-12-25T21:11:59Z"
+}

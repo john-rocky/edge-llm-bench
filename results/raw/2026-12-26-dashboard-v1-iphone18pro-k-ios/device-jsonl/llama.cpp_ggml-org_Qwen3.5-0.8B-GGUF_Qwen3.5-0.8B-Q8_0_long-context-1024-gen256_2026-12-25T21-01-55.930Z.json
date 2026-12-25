@@ -1,0 +1,83 @@
+{
+  "conditions": {
+    "chatTemplate": "jinja",
+    "contextTokensAllocated": 2048,
+    "flashAttn": "auto, set to enabled",
+    "promptVersion": "noref-2026-10-19",
+    "run": 4,
+    "thinking": false
+  },
+  "device": {
+    "batteryLevel": 0.8,
+    "batteryState": "charging",
+    "buildConfiguration": "Release",
+    "initialThermalState": "nominal",
+    "isLowPowerModeEnabled": false,
+    "modelIdentifier": "iPhone19,2",
+    "physicalMemoryMB": 11555,
+    "processorCount": 6,
+    "systemName": "iOS",
+    "systemVersion": "27.2"
+  },
+  "engineArtifact": "llama-b13368-xcframework.zip",
+  "engineVersion": "b13368",
+  "id": "5F605089-3412-48D5-8E21-68B1DD4842AC",
+  "metrics": {
+    "batteryDeltaPercent": 0,
+    "coldRun": false,
+    "contextTokensConfigured": 2048,
+    "decodeRateRollingWindow": [],
+    "decodeTokensPerSecond": 107.62651815313593,
+    "decodeTokensPerSecondWallClock": 107.21083580239761,
+    "finalThermalState": "nominal",
+    "firstTokenLatencyMS": 381,
+    "generatedTokenCount": 256,
+    "harnessStamp": "2026-07-30-protocol-r4",
+    "initialThermalState": "nominal",
+    "interTokenLatencyP50MS": 9.225010871887207,
+    "interTokenLatencyP95MS": 9.631037712097168,
+    "interTokenLatencyP99MS": 12.024998664855957,
+    "memoryAfterGenerationMB": 221.04956817626953,
+    "memoryAfterLoadMB": 220.34644317626953,
+    "memoryBaselineMB": 220.34644317626953,
+    "memoryFinalResidentMB": 1076.640625,
+    "memoryMedianMB": 222.33081817626953,
+    "memoryMedianResidentMB": 1076.640625,
+    "memoryPeakDuringDecodeMB": 223.33081817626953,
+    "memoryPeakResidentMB": 1076.640625,
+    "peakThermalState": "nominal",
+    "promptTokenCount": 1359,
+    "promptTokensPerSecond": 3615.5820684213263,
+    "promptTokensPerSecondWallClock": 3563.9725727019413,
+    "stopReason": "length",
+    "streamedChunkCount": 256,
+    "totalGenerationTimeSeconds": 2.7598119974136353
+  },
+  "model": {
+    "chatTemplateThinking": false,
+    "displayName": "Qwen3.5 0.8B (w8)",
+    "hfFilePatterns": [
+      "Qwen3.5-0.8B-Q8_0.gguf"
+    ],
+    "hfRepoId": "ggml-org/Qwen3.5-0.8B-GGUF",
+    "id": "ggml-org/Qwen3.5-0.8B-GGUF/Qwen3.5-0.8B-Q8_0",
+    "onDiskSizeMB": 834,
+    "parameterCountB": 0.87,
+    "primaryFile": "Qwen3.5-0.8B-Q8_0.gguf",
+    "quantization": "body Q8_0; embedding Q8_0"
+  },
+  "outputSample": "1. **Real-time Neural Translation**\n   A cloud model requires a human to manually select a language pair and wait for the translation to complete, whereas a phone model can instantly translate text in real-time without any human intervention.\n\n2. **Automatic Video Editing**\n   Cloud models often struggle with complex video editing tasks like removing specific frames or adjusting video speed, while a phone model can perform these tasks instantly by analyzing the video stream and applying the changes directly to the output.\n\n3. **Advanced Image Recognition**\n   Cloud models may struggle with low-resolution images or require a human to upload the image to the cloud for processing, whereas a phone model can recognize objects and text on a smartphone screen without any external input.\n\n4. **Real-time Voice Synthesis**\n   Cloud models typically require a human to upload a voice file and wait for the synthesis to finish, while a phone model can generate a voice directly from the microphone without any human input or waiting.\n\n5. **Automatic Document Summarization**\n   Cloud models often require a human to upload a document and wait for the summarization to complete, whereas a phone model can automatically summarize a document in seconds by analyzing the text content.\n\n6. **Real-time Translation**\n   Cloud",
+  "parameters": {
+    "maxTokens": 256,
+    "temperature": 0,
+    "topP": 1
+  },
+  "provenance": {
+    "runSource": "coldRun order",
+    "runnerForm": 2
+  },
+  "runtime": "llama.cpp",
+  "schemaVersion": 1,
+  "task": "long-context-1024-gen256",
+  "timestamp": "2026-12-25T21:01:55Z"
+}
