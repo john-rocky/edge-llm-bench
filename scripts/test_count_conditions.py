@@ -52,6 +52,14 @@ class Conditions(unittest.TestCase):
             self.assertIsNone(self.times(sets(20, 21, **one) + sets(40, 41, first=2, **other)))
         self.assertEqual(self.times(sets(20, 21, context_tokens="") + sets(40, 41, first=2))[:2], (2.05, 6), "a length that is not on record may be the same")
 
+    def test_two_known_states_of_the_engine_are_no_pair(self):
+        """What a state is worth has a line of its own (render_leaderboard.state_line). With a phone's second passes beside its older first ones here too, this line would grow every week."""
+        phone, on = {"plat": "android", "arm": "litert-lm-gpu", "task": SHORT}, {"place": "GPU", "device": "FIXTURE-ANDROID", "task": SHORT}
+        first, later = ({"pass_state": state} for state in ("first pass", "after a full pass"))
+        self.assertEqual(self.times(sets(20, 21, 22, 23, **phone, **first) + sets(60, first=4, **phone, **later), **on), (1.15, 6, 1))
+        self.assertEqual(self.times(sets(20, 21, 22, 23, **phone, **first) + sets(60, first=4, **phone, **first), **on), (3.0, 10, 1))
+        self.assertEqual(self.times(sets(20, 21, 22, 23, **phone, **first) + sets(60, first=4, **phone, pass_state=""), **on), (3.0, 10, 1), "a state that is not on record may be the same")
+
     def test_the_makers_package_and_our_build_are_no_pair(self):
         """2026-12-24: one release on the laptop can be two programs. What one is ahead of the other is no change of a row."""
         laptop = {"plat": "windows", "arm": "litert-lm-cpu"}

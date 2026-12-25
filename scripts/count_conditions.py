@@ -9,7 +9,8 @@ and beside it devices/collapsed-replies.tsv, the sets in which a reply collapsed
 A row = device by the name a page shows (a lab's phone and our own of one name are one device), place, runtime, release, model id, model file and task. A set = its
 runs in one folder, on one device, with one context length; its number is the one a page would show for that set alone (render_leaderboard.cell_row). Two sets of one
 row are a pair, whatever was not alike between them. No pair: two known context lengths that differ, two checksums under one file name, Google's
-package for Windows and our own build of its release (render_leaderboard.of_package), which are never one set either.
+package for Windows and our own build of its release (render_leaderboard.of_package), which are never one set either, and two known states of the
+engine (render_leaderboard.state_line has what those are worth, and an order allows for it before it reads this table).
 
 A line of the table = a device, place, task and number with FEWEST pairs or more. `times` = the largest ratio of the two numbers of a pair. The lines "every chat task"
 and "every long task" hold all tasks of that kind, for a task with fewer pairs. `conditions` = what was not alike in those pairs (render_leaderboard.unlike), each with
@@ -79,6 +80,9 @@ def pairs(found):
         for (one, x), (other, y) in itertools.combinations(sorted(some.items(), key=lambda s: (s[1][3], s[0])), 2):
             lengths = [board.fnum(s[2]) for s in (one, other)]
             if None not in lengths and lengths[0] != lengths[1] or len(x[2]) == len(y[2]) == 1 and x[2] != y[2] or one[3] != other[3]:
+                continue
+            states = [board.headline_state(s[1]["platform"], row.task, s[1]) for s in (x, y)]
+            if all(states) and states[0] != states[1]:
                 continue
             unlike = board.unlike(x[1]["platform"], row.task, (row.runtime, x[1]), (row.runtime, y[1]), metric)
             out[row.device, row.place, metric].append(Pair(max(x[0], y[0]) / min(x[0], y[0]), row, (one[0], x[0]), (other[0], y[0]),

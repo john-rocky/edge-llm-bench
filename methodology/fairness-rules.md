@@ -1226,7 +1226,8 @@ One runtime is called faster only when all of these hold:
    difference larger than any on record is not covered by this count. Where no record says how warm an Android phone was, or how
    high its clock stood, when a launch on its CPU began, the lead also has to be larger by a tenth than what the warmest starts
    were measured to cost on that phone (9 of 10 rows lost no more, `devices/warm-start.tsv`); on a phone without that count, and
-   on an iPhone, there is no order then. The count of changes leaves out replies that failed the check, sessions that something
+   on an iPhone, there is no order then. The count of changes leaves out two sessions timed in two known states of the engine,
+   replies that failed the check, sessions that something
    disturbed, sessions from before a repair that moved the number, LiteRT-LM's sessions with the GPU library linked into the
    engine (these and others stand with their reasons in `devices/conditions-left-out.tsv`), and on a phone's CPU the sessions of
    llama.cpp in which a run fell below 0.15 of the best reply speed of that phone, release and file
