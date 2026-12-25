@@ -87,6 +87,7 @@ android-driver-selftest	3	python android/bench/test_own_passes_runner.py	the sam
 android-driver-selftest	2	python android/ddp/test_two_pass_ddp.py	two passes on a lab phone: what is pushed, the time a job needs, the records (fake gcloud)
 android-driver-selftest	5	python android/ddp/test_token_refresh.py	an access token that runs out during a long session (made-up tokens and answers)
 android-driver-selftest	8	python android/ddp/test_billing.py	who pays for a run on a lab phone, and that every command stops before it asks the cloud when nobody is named (a stand-in gcloud that is set to another project; no network)
+android-driver-selftest	2	python android/ddp/test_before_paid_job.py	approval before a paid lab job on Android, iOS and in the weekly run (stand-ins, no network)
 android-driver-selftest	57	BENCH_ANDROID_BIN_DIR="$RUNNER_TEMP/android-bin" python scripts/autopilot_selftest.py	the one command on a DDP lab unit (bench autopilot --ddp; the dry run through the real plan with gcloud, adb, xcrun and curl trapped, sittings against a fake bench in a temp git checkout; no device, no network)
 android-driver-selftest	140	python scripts/test_other_repository.py	post a week of made-up sittings to two local repositories and check each history
 android-driver-selftest	3	python android/bench/test_gpu_memory.py	the GPU memory of an Android GPU run (stand-in phone tools)

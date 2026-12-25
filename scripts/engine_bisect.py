@@ -1967,6 +1967,9 @@ def who_pays(args):
         print(billing.who_pays(args), flush=True)
     except billing.NotNamed as why:
         raise Stop("usage", str(why))
+    if args.dry_run:
+        import before_paid_job
+        before_paid_job.dry_run()
     if args.project:
         billing.hide_names(args)
 

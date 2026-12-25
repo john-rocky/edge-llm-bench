@@ -69,6 +69,7 @@ import billing  # noqa: E402
 import gpu_memory  # noqa: E402
 import run_campaign  # noqa: E402
 import run_cell  # noqa: E402
+import before_paid_job  # noqa: E402
 import measured_files  # noqa: E402  (run_cell put scripts/ on the path)
 import record  # noqa: E402
 import scrub  # noqa: E402
@@ -1253,6 +1254,14 @@ def create_session(s, campaign_dir, args):
                "ddp/creates.json and run the same command again")
         raise SystemExit(f"session {n}: {s['displayName']!r} was asked for before from {campaign_dir} and is billed if "
                          f"it exists: {how}, or start under another --campaign")
+    made = sorted((int(k), v.replace(PROJECT_PLACEHOLDER, args.project)) for k, v in sent.items() if v)
+    go_on = "" if not made else (
+        f"; sessions of this run that exist and are billed: {', '.join(str(k) for k, _ in made)}, so do not run the "
+        f"same command again but add --resume {made[0][1]} (ddp/operation-create-{made[0][0]}.json)")
+    for job in s.get("jobs", ()):
+        why = before_paid_job.ask(job["displayName"], job["executionTimeout"] / 60)
+        if why:
+            raise SystemExit(f"session {n}, {job['displayName']}: {why}{go_on}")
     sent[n] = None
     store(creates, sent, args)
     try:
@@ -1267,10 +1276,6 @@ def create_session(s, campaign_dir, args):
         with open(path, "w") as fh:
             fh.write(scrub.nameless(op if isinstance(op, str) else json.dumps(op, indent=2), args.project, args.bucket))
         answered = f"POST answered {status}" if status else "the POST got no answer, so the session may exist"
-        made = sorted((int(k), v.replace(PROJECT_PLACEHOLDER, args.project)) for k, v in sent.items() if v)
-        go_on = "" if not made else (
-            f"; sessions of this run that exist and are billed: {', '.join(str(k) for k, _ in made)}, so do not run the "
-            f"same command again but add --resume {made[0][1]} (ddp/operation-create-{made[0][0]}.json)")
         raise SystemExit(f"session {n}: {answered}; body in {path}{go_on}")
     store(os.path.join(ddp, f"operation-create-{n}.json"), op, args)
     sent[n] = op["name"]
@@ -1566,6 +1571,8 @@ def main(argv=None):
     p = plan(args.cells, args.device, campaign, args)
     print_plan(p)
     if args.dry_run:
+        if args.executor == "rest":
+            before_paid_job.dry_run()
         return 0
     if not p["jobs"]:
         print(f"no row of {args.cells} can run on {args.device} from this host: nothing was started", file=sys.stderr)

@@ -269,6 +269,8 @@ def main(argv=None):
         android = rows_mod.record_of(name)[0].get("device", {}).get("systemName") == "Android"
         if android and args.ddp:
             print(lab_account(args, legs.run_ddp), flush=True)
+            if args.dry_run:
+                legs.run_ddp.before_paid_job.dry_run()
         tool = "gcloud" if args.ddp else "adb"
         if android and not args.dry_run and not shutil.which(tool):
             return tool_missing(tool)

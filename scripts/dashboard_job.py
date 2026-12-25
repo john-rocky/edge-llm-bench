@@ -7945,6 +7945,9 @@ def ddp_sitting(schedule, key, dev, args, cells=None, suffix=None):
             log("  " + ln.strip())
     env = dict(dev.get("env", {}))
     plan = ddp_plan(cells, ddp_id, camp, env)
+    if dry:
+        import before_paid_job
+        before_paid_job.dry_run()
     log(f"ddp plan: {plan['jobs']} jobs in {plan['sessions']} Device Run sessions on {ddp_id} (engine "
         f"{plan['engine']}), {plan['skipped']} rows skipped; {plan['upload_objects']} upload candidates, "
         f"{plan['upload_bytes'] / 1e9:.2f} GB (the run uploads what the bucket lacks); run_ddp's estimate "

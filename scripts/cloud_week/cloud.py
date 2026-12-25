@@ -17,6 +17,7 @@ import time
 import uuid
 
 import settings as _  # noqa: F401  (puts the drivers' folders on the path)
+import before_paid_job
 import run_ddp
 from store import StoreError, read_doc, write_doc
 
@@ -347,7 +348,8 @@ class Cloud:
             item.went(doc if write_doc(self.store, name, doc) else read_doc(self.store, name))
             item.state, item.end, item.cancelled, item.made, item.missing, item.silent = "running", None, "", 0, 0, 0
             self.open[session] = item.sent["most_dollars"]
-            self.log(f"{item.name}: sent{' without its new versions' if item.sent.get('pinned_only') else ''}, about "
+            action = "reserved" if before_paid_job.command() else "sent"
+            self.log(f"{item.name}: {action}{' without its new versions' if item.sent.get('pinned_only') else ''}, about "
                      f"{item.job['minutes']:.0f} minutes, at most {self.most(item.job):.2f} dollars")
 
     def _ask(self, method, path, body=None):
@@ -420,6 +422,10 @@ class Cloud:
         if now - max(item.missing, self.heard) > TAKE_S:
             self.shut = f"the platform took no job for {TAKE_S / 60:.0f} minutes ({item.words})"
             self._finish(item, {}, self.shut)
+            return
+        why = before_paid_job.ask(item.name, item.job.get("limit", item.job["most_minutes"]), self.price)
+        if why:
+            self._finish(item, {}, why)
             return
         status, _, words = self._ask("POST", f"?sessionId={item.sent['session']}&requestId={item.sent['request_id']}",
                                      item.job["request"])

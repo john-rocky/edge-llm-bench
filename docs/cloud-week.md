@@ -124,6 +124,17 @@ A new release runs beside the old one for two weeks so the second week can confi
 
 A job is sent only if the most it can cost still fits. If the money is short, the second jobs are left out first, then new versions, then models, each from the end of the list. [A build of your own](#settings) is never left out while its model is measured. `--dry-run` names what is left out. This order follows the estimates: when the phones are slower than estimated, the last model can be left out although a new version was measured before it. The limit binds this program only; nothing in Google Cloud stops the bill.
 
+**A shared spending limit.** Put an executable file named `~/.config/edge-llm-bench/before-paid-job` on each computer that sends jobs. After the weekly limit check, the runner passes two arguments. The first is the lab timeout in minutes multiplied by the price per minute, in dollars with two decimals. The second is the job name. The weekly limit also allows time for file transfers. Only exit 0 within 30 seconds lets the job go ahead. A refusal or a file that cannot run ends that job and the week continues. The runner shows the command's output. A missing file changes nothing. `--dry-run` says when the file is there and never runs it.
+
+Save this four-line example as the file and run `chmod +x ~/.config/edge-llm-bench/before-paid-job`. It reserves up to ten dollars per day in a text file in your home folder. It uses `flock` on Linux so simultaneous runs sharing the file take turns. Reservations stay even if a job runs short or the lab refuses it.
+
+```sh
+#!/bin/sh -e
+file="$HOME/phone-$(date +%F)"; exec 9>>"$file.lock"; flock 9; touch "$file"
+awk -v cost="$1" '{used=$1} END {sum=used+cost; if (sum>10) exit 1; printf "%.2f\n", sum}' "$file" > "$file.tmp"
+mv "$file.tmp" "$file"
+```
+
 On an iPhone the old and the new version start one after the other, once for each row. They change places from week to week, because a phone can be slower in the second of two starts. So no change is called on an iPhone before both orders are measured, which takes two weeks.
 
 To stop a run, start `./bench cloud-week --stop` on any computer with your sign-in and the two values: it cancels the jobs that are on a phone. A job that you cancel on GitHub leaves the phones running, and its run goes on with the next start, 16 minutes later at the earliest. To end the weekly run for good, take weekly-phones.yml out of your repository, run `sign_in.sh --undo` and delete the secrets `TELL_TO` and `HF_TOKEN`. The bucket stays, and Google bills its storage until you delete it.

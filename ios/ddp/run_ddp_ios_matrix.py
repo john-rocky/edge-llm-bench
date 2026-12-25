@@ -320,6 +320,8 @@ def main(argv=None) -> int:
         return rc
 
     campaign_dir = raw_root() / args.campaign
+    if args.dry_run:
+        run_ddp_ios_lm.before_paid_job.dry_run()
     workers = 1 if args.dry_run else min(args.jobs, len(planned))
     mode_note = f", jobs={workers}" if workers > 1 else ""
     print(f"== [iOS DDP {args.device}] {len(planned)} sessions{mode_note} -> {campaign_dir}", flush=True)

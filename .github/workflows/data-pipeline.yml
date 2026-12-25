@@ -376,6 +376,9 @@ jobs:
       - name: who pays for a run on a lab phone, and that every command stops before it asks the cloud when nobody is named (a stand-in gcloud that is set to another project; no network)
         if: ${{ !cancelled() }}
         run: python android/ddp/test_billing.py
+      - name: approval before a paid lab job on Android, iOS and in the weekly run (stand-ins, no network)
+        if: ${{ !cancelled() }}
+        run: python android/ddp/test_before_paid_job.py
       - name: the one command on a DDP lab unit (bench autopilot --ddp; the dry run through the real plan with gcloud, adb, xcrun and curl trapped, sittings against a fake bench in a temp git checkout; no device, no network)
         if: ${{ !cancelled() }}
         run: BENCH_ANDROID_BIN_DIR="$RUNNER_TEMP/android-bin" python scripts/autopilot_selftest.py

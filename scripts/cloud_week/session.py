@@ -107,7 +107,8 @@ def finish(ctx, folder, planned, results, numbers, records, started):
     missing = [{"row": row, "reason": why} for row, why in numbers.items() if why] + planned["skips"] + [
         {"row": row, "reason": cloud.OVER.format(ctx.cloud.limit)} for r in fell for row in r["over_limit"]]
     ran = [row for row, why in numbers.items() if not why]
-    silent = set(numbers) - set(ran) - {row for r in cut for row in r["rows"]}      # they were started and printed no speed
+    unsent = cut + [r for r in failed if r["reason"].startswith("not sent: before-paid-job")]
+    silent = set(numbers) - set(ran) - {row for r in unsent for row in r["rows"]}
     lost = [f"{r['name']}: {r['reason']}" for r in failed] + planned.get("lost", [])
     over = planned["list"].get("over_limit", [])        # models that were not even planned: their rows are in planned["skips"]
     state = "failed" if not ran else "partial" if lost or silent else "complete"

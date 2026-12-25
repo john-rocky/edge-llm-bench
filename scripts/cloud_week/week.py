@@ -37,6 +37,7 @@ import uuid
 import zlib
 
 import settings
+import before_paid_job
 import changed
 import cloud
 import first_look
@@ -1215,6 +1216,8 @@ def main(argv=None):
                 log(f"not connected: the disk {os.path.basename(disk)}")
                 raise OSError("the results folder lies on a disk that is not connected")
             if args.dry_run:
+                if s["cloud"]:
+                    before_paid_job.dry_run()
                 code = show(s, log, first)
                 if code == 2:       # its last line is the one with which the run itself would end
                     return code

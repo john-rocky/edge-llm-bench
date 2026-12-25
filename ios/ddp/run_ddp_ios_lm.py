@@ -66,6 +66,7 @@ import uuid
 import zipfile
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "scripts"))
+import before_paid_job  # noqa: E402
 import measured_files  # noqa: E402
 import record_conditions  # noqa: E402
 
@@ -923,6 +924,8 @@ def main(argv=None) -> int:
         return EXIT_INPUT
     print_plan(p, collect=args.collect)
     if args.dry_run:
+        if _VERIFIED_OBJECTS is None and not args.collect:
+            before_paid_job.dry_run()
         return 0
 
     campaign_dir = pathlib.Path(p["campaignDir"])
@@ -948,6 +951,9 @@ def main(argv=None) -> int:
                 ensure_object(m.get("local"), m["url"])
             p["model"] = p["models"][0]
             ensure_object(p["archive"]["local"], p["archive"]["url"])
+            why = before_paid_job.ask(p["run"], p["timeoutMinutes"])
+            if why:
+                raise GcloudError(why)
             submitted = gcloud_json(*submit_command(p), project=p["project"])
             sid = session_id(submitted) or find_session(p["run"], p["project"])
             if sid is None:
