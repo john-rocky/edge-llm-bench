@@ -1536,20 +1536,20 @@ def long_answer(task):
     return bool(n) and int(n.group(1)) >= 3072
 
 
-def counts_second_pass(runtime, task):
+def counts_second_pass(runtime, task, *, two_pass=None):
     """A text task whose launch makes two passes and counts the second (same-state-rule, TWO_PASS)."""
-    return (TWO_PASS and runtime in ("litert-lm", "llama.cpp", *OWN_PASS_RUNTIMES)
+    return ((TWO_PASS if two_pass is None else two_pass) and runtime in ("litert-lm", "llama.cpp", *OWN_PASS_RUNTIMES)
             and not task.startswith(("native-", "endurance-")))
 
 
-def first_pass_only(cell, rows):
+def first_pass_only(cell, rows, *, two_pass=None):
     """Whether llama.cpp's anchor row ends its launches after the first pass: in a list with other rows (`rows`: the list's on this
     phone). The list is judged by that pass (scripts/dashboard_job.py, session_stats), and the row's own number comes from the
     anchor sitting before the list, which makes both. Both here too where a newer release of the row stands beside it: the two
     are compared in this list."""
     def same(row):
         return (row["runtime"], row["model_id"], row["task"]) == (cell["runtime"], cell["model_id"], cell["task"])
-    return bool(cell["opts"].get("anchor") and cell["runtime"] == "llama.cpp" and counts_second_pass(cell["runtime"], cell["task"])
+    return bool(cell["opts"].get("anchor") and cell["runtime"] == "llama.cpp" and counts_second_pass(cell["runtime"], cell["task"], two_pass=two_pass)
                 and any(not r["opts"].get("anchor") for r in rows) and not any(r["opts"].get("beside") and same(r) for r in rows))
 
 

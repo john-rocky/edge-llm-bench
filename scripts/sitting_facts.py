@@ -9,7 +9,7 @@ import json
 import re
 import statistics
 
-from render_leaderboard import arm_row, headline_state, text_fail_flags
+from render_leaderboard import arm_row, headline_state, program_rows, text_fail_flags
 
 # SESSION.json has the local time without a zone: no zone is further than this from UTC
 ZONE = datetime.timedelta(hours=14)
@@ -179,6 +179,7 @@ def moved_alike(plat, task, mine, before):
     looks the same after one, and an update does not explain it."""
     import same_way
     from regression_watch import point_of
+    mine, before = program_rows(mine), program_rows(before)
     found = moved(plat, task, arm_row(mine), arm_row(before))
     old, new = (point_of(before), point_of(mine)) if found else (None, None)
 

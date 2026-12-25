@@ -12,13 +12,14 @@ import io
 import json
 import os
 from pathlib import Path
+import re
 import shutil
 import stat
 import subprocess
 import sys
 import tempfile
 import unittest
-from unittest.mock import patch
+from unittest.mock import MagicMock, patch
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "scripts" / "history_page"))
@@ -226,6 +227,161 @@ class MetalArm(unittest.TestCase):
         self.assertEqual((changes["changed"], changes["cells"]), (False, []))
         self.assertIn("LiteRT-LM (Metal build)", page)
         self.assertEqual(page.count(bench_common.build_words("litert-lm-metal").replace("'", "&#x27;")), 1)
+
+    # ---------------------------------------------------------------- one runtime in two forms
+
+    TRIAL = "2026-12-25-dashboard-v1-mac"
+
+    def trial(self, *lines):
+        """The two libraries in turn on a later day, both faster than on the day before, behind an anchor of another runtime."""
+        self.sitting(self.TRIAL, ("released", 200, {}), ("built", 300, {"artifact": METAL}),
+                     ("gg", 250, {"runtime": "llama.cpp", "artifact": "llama-b13368", "version": "b13368"}), day="2026-12-25")
+        (self.raw / self.TRIAL / "SITTING.cells").write_text("".join(f"{line}\n" for line in lines))
+
+    def test_the_field_stands_on_both_forms_and_on_no_other_row(self):
+        self.both(day="2026-12-23")
+        self.trial("# mac forms=no", RIVAL, f"{LINE} forms=webgpu-and-metal  # in turn", f"{METAL_LINE} forms=webgpu-and-metal")
+        rows = self.summary()
+        self.assertEqual({(r["campaign"].split("/")[-1][:10], r["runtime"], r["beside"]) for r in rows},
+                         {("2026-12-24", arm, "") for arm in ("litert-lm", "litert-lm-metal", "llama.cpp")} | {("2026-12-25", "llama.cpp", "")}
+                         | {("2026-12-25", arm, "webgpu-and-metal") for arm in ("litert-lm", "litert-lm-metal")})
+        self.assertEqual({r["runtime"] for r in bench_common.in_cells(rows) if "2026-12-25" in r["campaign"]}, {"llama.cpp"})
+        # a list without the word changes nothing, and two settings of one arm need one line
+        self.trial(RIVAL, LINE, METAL_LINE)
+        self.assertEqual({r["beside"] for r in self.summary()}, {""})
+        self.trial(f"{RIVAL} forms=two-settings")
+        self.assertEqual({r["runtime"] for r in self.summary() if r["beside"]}, {"llama.cpp"})
+
+    def everything(self):
+        """What the bench says of these records, by every reader of the summary."""
+        import count_moves
+        import regression_diff
+        import regression_watch
+        with patch.dict(sys.modules, {"matplotlib": MagicMock(), "matplotlib.pyplot": MagicMock()}):     # the charts are not drawn here
+            import generate_charts
+        self.summary()
+        folder, path = self.root / "results/summary", str(self.root / "results/summary/device-runs.csv")
+        with patch.object(rl, "SUMMARY", str(folder)):
+            said = {"leaderboard": rl.generate(), "steps": rl.load("device-runs.csv")}
+        said["dashboard"] = self.dashboard(LINE, METAL_LINE)
+        lines, page, changes = self.history()
+        said["history"] = [(line["runtime"], len(line["points"]), line["current"]["decode_tps"]) for line in lines], changes["cells"]
+        said["points"] = render_dashboard_html.history_rows(said["dashboard"][0], summary_csv=path, raw_dirs=[str(self.raw)])
+        said["job"] = dashboard_job.load_rows(path)
+        with patch.object(generate_charts, "ROOT", str(self.root)):
+            said["charts"] = generate_charts.load_rows()
+        with patch.object(regression_diff, "SUMMARY", str(folder)):
+            said["diff"] = regression_diff.load_csv("device-runs.csv")
+        with patch.object(regression_watch, "page_rows", side_effect=lambda rows, *_: (_ for _ in ()).throw(StopAsyncIteration(rows))):
+            with self.assertRaises(StopAsyncIteration) as seen:
+                regression_watch.compute(str(self.root), path, {})
+        said["watch"] = seen.exception.args[0]
+        with patch.object(count_moves, "load_admission", lambda root: {}), patch.object(count_moves, "compared", lambda r: said.setdefault("moves", []).append(r)):
+            list(count_moves.measurements(str(self.root)))
+        import check_against
+        said["against"] = check_against.load_set(path, None, "ours")
+        # Compare every run field by value.
+        said["against"].runs = vars(said["against"].runs)
+        import coverage_table
+        with open(path, newline="") as fh:
+            said["coverage"] = coverage_table.section(csv.DictReader(fh))
+        from why_slow import rows as profile
+        every = profile.load(path)
+        said["profile"] = profile.find(profile.name_of(next(r for r in every if r["runtime"] == "litert-lm")), every)
+        return said
+
+    def test_no_reader_of_the_summary_takes_a_form_into_a_number(self):
+        """The same day with and without the two forms: every reader says the same, word for word."""
+        self.both(day="2026-12-23")
+        self.trial(RIVAL, f"{LINE} forms=webgpu-and-metal", f"{METAL_LINE} forms=webgpu-and-metal")
+        with_forms = self.everything()
+        for name in ("released", "built"):
+            (self.raw / self.TRIAL / f"{name}.jsonl").unlink()
+        without = self.everything()
+        self.assertEqual(with_forms.keys(), without.keys())
+        for reader, said in with_forms.items():
+            self.assertTrue(said, reader)
+            self.assertEqual(repr(said), repr(without[reader]), reader)
+        # and without the word every one of them would take the new day
+        self.trial(RIVAL, LINE, METAL_LINE)
+        for reader, said in self.everything().items():
+            if reader != "coverage":        # it names a runtime and a device once, and the day before has both
+                self.assertNotEqual(repr(said), repr(without[reader]), reader)
+
+    def test_every_program_that_reads_the_summary_knows_such_a_sitting(self):
+        """A new reader takes its rows through bench_common.in_cells, or it stands here with the reason why it needs none of that."""
+        without = {"autopilot.py": "the table of the job's own session", "build_summary.py": "writes them",
+                   "dashboard_post.py": "the page's cells, made without them",
+                   "beside_failures.py": "reads the saved failures of a release comparison, not speeds for the page",
+                   "litert_weekly_pin.py": "asks whether a build has ever run on this backend",
+                   "model_list.py": "identifies model files that have run on a Mac",
+                   "other_repository.py": "combines complete records by campaign before readers select their rows",
+                   "track.py": "lists the files of all stored runs",
+                   "public_files.py": "the file of every stored run needs a line, including a trial",
+                   "renew_lines.py": "copies a folder's rows for the counting scripts, which take theirs through it",
+                   "school_maths.py": "asks which model files have ever run",
+                   "fastest_forms.py": "its own table; the rows come from its callers", "night_report.py": "asks only whether the file is there",
+                   "session_check.py": "holds a session against all that ran before", "upstream_index.py": "the first day a build ran at all"}
+        scripts = Path(__file__).resolve().parent
+        found = []
+        for path in sorted(scripts.rglob("*.py")):
+            text = path.read_text(encoding="utf-8")
+            if path.name.startswith("test_") or "selftest" in path.name or "device-runs.csv" not in text:
+                continue
+            if re.search(r"csv\.(Dict)?[Rr]eader\(", text) and "in_cells(" not in text and path.name not in without:
+                found.append(str(path.relative_to(scripts)))
+        self.assertEqual(found, [], "these count the runs of a session that compared two forms of a runtime as rows of the page")
+
+    def test_the_sitting_reads_its_own_rows(self):
+        self.trial(RIVAL, f"{LINE} forms=webgpu-and-metal", f"{METAL_LINE} forms=webgpu-and-metal")
+        rel = f"results/raw/{self.TRIAL}"
+        self.summary()
+        with patch.object(dashboard_job, "ROOT", str(self.root)), patch.object(build_summary, "ROOT", str(self.root)), \
+                patch.object(dashboard_job, "SUMMARY_CSV", str(self.root / "results/summary/device-runs.csv")):
+            self.assertEqual({r["runtime"] for r in dashboard_job.load_rows()}, {"llama.cpp"})
+            self.assertEqual({r["runtime"] for r in dashboard_job.sitting_rows([rel]) if r["campaign"] == rel}, {"litert-lm", "litert-lm-metal", "llama.cpp"})
+            self.assertEqual(dashboard_job.cells_with_records(rel, f"{rel}/SITTING.cells", "mac", "Mac16,9"), (3, 3))
+
+    def test_a_comparison_of_ones_own_is_held_against_the_cell_and_not_against_a_trial(self):
+        import compare
+        self.both(day="2026-12-23")
+        self.trial(RIVAL, f"{LINE} forms=webgpu-and-metal", f"{METAL_LINE} forms=webgpu-and-metal")
+        rows = self.summary()
+        first = [r for r in rows if r["runtime"] == "litert-lm" and not r["beside"]]
+        held = []
+        with patch.object(compare, "ROOT", self.root), patch.object(compare, "another_chip", lambda record: False), \
+                patch.object(compare.render_leaderboard, "is_full_and_counted", lambda s: held.append({r["campaign"][-20:] for r in s}) or False), \
+                patch.object(compare.build_summary, "as_csv_row", lambda r: r):
+            compare.doubts([(dict(r, campaign="mine"), {"metrics": {}, "conditions": {}}) for r in first], {})
+        self.assertTrue(held)
+        self.assertFalse([names for names in held if any(self.TRIAL[-20:] in n for n in names)], held)
+
+    def test_what_only_a_trial_ran_is_not_covered(self):
+        import coverage_table
+        self.trial(RIVAL, f"{LINE} forms=webgpu-and-metal", f"{METAL_LINE} forms=webgpu-and-metal")
+        rows = self.summary()
+        self.assertEqual(coverage_table.section(rows), coverage_table.section([r for r in rows if not r["beside"]]))
+        self.assertNotEqual(coverage_table.section(rows), coverage_table.section([dict(r, beside="") for r in rows]))
+
+    def test_a_trial_is_profiled_by_the_name_of_its_file(self):
+        from why_slow import rows as profile
+        self.both(day="2026-12-23")
+        self.trial(RIVAL, f"{LINE} forms=webgpu-and-metal", f"{METAL_LINE} forms=webgpu-and-metal")
+        self.summary()
+        every = profile.load(str(self.root / "results/summary/device-runs.csv"))
+        of_trial = next(r for r in every if r["beside"])
+        self.assertEqual({r["campaign"] for r in profile.find(of_trial["source"], every)}, {of_trial["campaign"]})
+
+    def test_a_list_that_cannot_be_read_is_named(self):
+        self.trial(RIVAL, f"{LINE} forms=webgpu-and-metal colour=blue")
+        with self.assertRaisesRegex(ValueError, f"{self.TRIAL}/SITTING.cells: .*colour"):
+            self.summary()
+
+    def test_the_word_of_a_list(self):
+        for word, right in (("webgpu-and-metal", True), ("mlx-0.32.1+0.33.0", True), ("", False), ("Two", False), ("a,b", False)):
+            path = self.root / "a.cells"
+            path.write_text(f"{LINE} forms={word}\n")
+            self.assertEqual(not validate_cells.validate_file(str(path))[0], right, word)
 
     # ---------------------------------------------------------------- the session check, the lists and the runner
 

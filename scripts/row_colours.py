@@ -373,7 +373,7 @@ def _concerns(plat, task, one, other, why, metric):
     a = one[1]
     if "beside the other side" in why:      # a difference between the two: the one with more beside it
         return (a["beside_mean"] or 0) >= (other[1]["beside_mean"] or 0)
-    known = [*(w for w, *_ in board.held_back(plat, task, one, metric, other)), board.slowed_words(a, metric), board._disturbed(plat, *one), board._build_lacks(plat, one, metric),
+    known = [*(w for w, *_ in board.held_back(plat, task, one, metric, other)), board.slowed_words(a, metric), board._disturbed(plat, *one), board.gpu_shared(plat, *one), board._build_lacks(plat, one, metric),
              board._out_of_reach(a), board._older(plat, *one), *board._asked(plat, task, *one, metric).get("words", [])]
     known += [w for w, so in (("the launches of one side are not one build", a["builds"] > 1), (BUILT_CACHE, a.get("cache_launches"))) if so]
     return any(w and why.startswith(w) for w in known)

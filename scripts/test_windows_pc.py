@@ -1393,24 +1393,36 @@ class CompareTest(Temporary):
         self.assertEqual(out.count("[again] "), 8)
         self.assertNotIn("It ran once more", out)
 
+    def check_cpu_lead(self, out, *, busy_slower, busy_faster=False):
+        text, _ = out.split("| native-benchmark-1024x256 |", 1)
+        lines = [line for line in text.splitlines() if line.startswith("On the CPU, with 4 threads each, ")]
+        self.assertEqual(len(lines), 2, text)
+        for line, ratio, task in zip(lines, ("2.51", "2.00"), ("reading the prompt", "writing the answer")):
+            self.assertIn(f"llama.cpp is {ratio} times as fast as LiteRT-LM at {task}", line)
+            self.assertEqual("other programs ran beside llama.cpp; it was faster all the same" in line, busy_faster, line)
+            self.assertEqual("other programs ran beside 1 of the 3 launches of LiteRT-LM, and the order holds whatever "
+                             "they would have shown alone" in line, busy_slower, line)
+
     def test_other_programs_on_half_a_core(self):
-        """The leaderboard's own rule: with them beside both engines a number stands and nobody is called faster, and beside the faster one
-        alone it needs a larger lead."""
+        """On the CPU a busy faster engine owes nothing. One busy launch of the slower engine leaves two quiet ones
+        that still put it behind. Two busy launches can move its median beyond both quiet speeds."""
         waits = self.use(windows_pc.QuietGate, "for_an_order")
         self.use(pc, "REPEATS", 0)
         some = dict(QUIET, cpuPercent=5.0)     # 0.8 of a core
-        for starts, orders in (({3: some, 4: some}, 0), ({4: some}, 2), ({3: some}, 0)):     # start 3 is LiteRT-LM's on the CPU, 4 llama.cpp's
+        # LiteRT-LM starts third and eighth on the CPU, llama.cpp fourth and seventh.
+        for starts in ({3: some, 4: some}, {4: some}, {3: some}, {3: some, 8: some}):
             with self.subTest(starts=list(starts)):
                 self.busy_starts, self.reads = starts, 0
                 self.runs_seen.clear()
                 waits.reset_mock()
                 code, out, err = self.compare()
                 self.assertEqual((code, err, self.last(out)), (0, "", "All checks passed. Under each table stands which engine is faster, or why neither is called so."), out)
-                text, _ = out.split("| native-benchmark-1024x256 |", 1)
-                self.assertEqual(len(re.findall("On the CPU, with 4 threads each, llama.cpp is .* times as fast", text)), orders, text)
-                self.assertEqual(text.count("On the CPU, with 4 threads each, no order at "), 2 - orders)
-                held = "; other programs ran beside llama.cpp; it was faster all the same" if orders else "other programs ran beside a launch (0.8 cores, seen just before it)."
-                self.assertEqual(text.count(held), 2, text)
+                if 8 in starts:
+                    text, _ = out.split("| native-benchmark-1024x256 |", 1)
+                    self.assertEqual(text.count("On the CPU, with 4 threads each, no order at "), 2, text)
+                    self.assertEqual(text.count("other programs ran beside a launch (0.8 cores, seen just before it)."), 2, text)
+                else:
+                    self.check_cpu_lead(out, busy_slower=3 in starts, busy_faster=4 in starts)
         self.assertEqual([call.args for call in waits.call_args_list], ([(6.25, 300)] + [(6.25, 30)] + [(3.125, 30)] * 2 + (
             [(6.25, 30)] * 2 + [(3.125, 30)] * 2) * 5))
         waits.reset_mock()
@@ -1421,22 +1433,21 @@ class CompareTest(Temporary):
         """The PC is quiet right before each start. While LiteRT-LM's first one on the CPU runs, others take 3.2 cores: in two of its
         three runs that count, which moves its number, or in one."""
         self.use(pc, "REPEATS", 0)
-        for runs, orders in (((2, 4), 0), ((1, 3), 2)):
+        for runs in ((2, 4), (1, 3)):
             with self.subTest(runs=runs):
                 self.busy_runs, self.reads = {(3, run): {"quiet": True, "othersCpuPercent": 20.0} for run in runs}, 0
                 self.runs_seen.clear()
                 code, out, err = self.compare()
                 self.assertEqual((code, err), (0, ""), out)
-                text, _ = out.split("| native-benchmark-1024x256 |", 1)
-                self.assertEqual(len(re.findall("On the CPU, with 4 threads each, llama.cpp is .* times as fast", text)), orders, text)
-                self.assertEqual(text.count("other programs ran beside a launch (3.2 cores)."), 2 - orders, text)
+                # Run 1 warms up. Two busy counted runs affect this launch alone.
+                self.check_cpu_lead(out, busy_slower=1 not in runs)
 
     def test_a_round_beside_other_programs_runs_once_more(self):
         """LiteRT-LM's first start on the CPU has others beside it. Its round runs again behind the 12 starts of the task, as 13 and 14,
         and of the two tries the quieter one counts, for both engines."""
         def beside(share, *starts):
             return {(start, run): {"quiet": True, "othersCpuPercent": share} for start in starts for run in (2, 3, 4)}
-        for runs, which, orders in ((beside(20.0, 3), "second", 2), ({**beside(10.0, 3), **beside(20.0, 14)}, "first", 0)):
+        for runs, which in ((beside(20.0, 3), "second"), ({**beside(10.0, 3), **beside(20.0, 14)}, "first")):
             with self.subTest(which=which):
                 self.busy_runs, self.reads = runs, 0
                 self.runs_seen.clear()
@@ -1446,9 +1457,7 @@ class CompareTest(Temporary):
                                       r"on the CPU: long-context.*\n\[again\] llama\.cpp on the CPU: long-context")
                 self.assertEqual(out.count(f"\nRan once more: start 1 on {pc.TEXT}, both engines on the CPU. Other programs ran beside it. The "
                                            f"quieter try counts, which was the {which}.\n"), 1)
-                text, _ = out.split("| native-benchmark-1024x256 |", 1)
-                self.assertEqual(len(re.findall("On the CPU, with 4 threads each, llama.cpp is .* times as fast", text)), orders, text)
-                self.assertEqual(text.count("other programs ran beside a launch (1.6 cores)."), 2 - orders, text)
+                self.check_cpu_lead(out, busy_slower=which == "first")
                 self.assertIn("| llama.cpp | CPU, 4 threads | 1000.00 | 2.00 | 100.00 | 2.00 | 3 | 0 fail / 16 checked |", out)
                 self.assertNotIn("Not counted: ", out)
 

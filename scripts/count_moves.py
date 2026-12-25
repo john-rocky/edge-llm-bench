@@ -68,7 +68,7 @@ sys.path.insert(0, os.path.join(ROOT, "scripts"))
 import changed  # noqa: E402
 import measured_files  # noqa: E402
 import run_flags  # noqa: E402
-from bench_common import launch_rows  # noqa: E402
+from bench_common import launch_rows, in_cells  # noqa: E402
 import build_summary  # noqa: E402
 from build_summary import keyed_jsonl  # noqa: E402
 from list_copy import SPREAD  # noqa: E402
@@ -146,7 +146,7 @@ def rows_of(root, until=None, since=None):
     """Every row that counts here, from the day `since` up to the day `until`: the summary's of the admitted sessions, and spread_rows."""
     admitted = load_admission(root)
     with open(os.path.join(root, "results", "summary", "device-runs.csv"), newline="") as fh:
-        for r in itertools.chain((r for r in csv.DictReader(fh) if admitted.get(r["campaign"], True)), spread_rows(root)):
+        for r in itertools.chain((r for r in in_cells(csv.DictReader(fh)) if admitted.get(r["campaign"], True)), spread_rows(root)):
             if compared(r) and (since or "") <= r["timestamp"][:10] <= (until or "9"):
                 yield r
 

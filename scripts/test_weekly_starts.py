@@ -24,7 +24,7 @@ class Starts(unittest.TestCase):
         cls.addClassCleanup(temp.cleanup)
         cls.tree = Path(temp.name) / "tree"
         cls.tree.mkdir()
-        for name in ("android", "bench", "matrices", "models", "ops", "prompts", "scripts", "windows", "devices", "environment.lock.json"):
+        for name in ("android", "bench", "matrices", "models", "ops", "prompts", "scripts", "methodology", "windows", "devices", "environment.lock.json"):
             if (ROOT / name).is_dir():
                 shutil.copytree(ROOT / name, cls.tree / name, symlinks=True, ignore=lambda folder, names: LEFT_OUT.intersection(names))
             elif (ROOT / name).exists():

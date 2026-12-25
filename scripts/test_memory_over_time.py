@@ -221,6 +221,12 @@ class CommandTest(unittest.TestCase):
         self.assertIn("an earlier pass of the same process loaded the model", second)
         self.assertIn("the highest value of the prompt and the reply is 2,000 MB", second)
 
+    def test_the_second_record_in_a_first_capture(self):
+        path = self.write("mac.jsonl.attempt1", {"id": "first"}, {"id": "second"})
+        self.assertEqual(memory.find(path + ":2"), ({"id": "second"}, path, ""))
+        path = self.write("phone.json.attempt1", {"id": "phone"})
+        self.assertEqual(memory.find(path), ({"id": "phone"}, path, ""))
+
     def test_a_record_with_its_own_reads(self):
         """What the Linux runner writes."""
         kept = {"reads": [[0.0, 20, 20], [0.5, 700, 700], [1.0, 900, 1000], [1.5, 900, 1000]],

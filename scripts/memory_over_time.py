@@ -388,8 +388,8 @@ def stored_text(path):
 
 def find(name):
     """(record, its file, what to say about the choice) of a file, a file:number or the words of a row."""
-    path, number = (m[1], int(m[2])) if (m := re.fullmatch(r"(.+\.jsonl):(\d+)", name)) else (name, None)
-    if not path.endswith((".json", ".jsonl")):
+    path, number = (m[1], int(m[2])) if (m := re.fullmatch(r"(.+\.jsonl(?:\.attempt1)?):(\d+)", name)) else (name, None)
+    if not path.endswith(rows.JSON_RECORD + rows.JSONL_RECORD):
         runs = rows.find(name, rows.load())
         row = next((r for r in runs if r["cold_run"] == "True"), runs[0])      # the pass that has the load
         return rows.read_record(row), row["source"], ""
@@ -397,9 +397,10 @@ def find(name):
     text = stored_text(path)
     if text is None:
         raise rows.NoRow(f"no such file: {path}")
-    if path.endswith(".json"):
+    if path.endswith(rows.JSON_RECORD):
         return json.loads(text), path, ""
-    records = [json.loads(line) for line in text.split("\n") if line.strip()]
+    from build_summary import keyed_jsonl_text
+    records = list(keyed_jsonl_text(text).values())
     if not 1 <= (number or 1) <= len(records):
         raise rows.NoRow(f"{path} holds {len(records)} record{'s' * (len(records) != 1)}")
     choice = f"Record 1 of the {len(records)} in this file. For the second, put :2 behind the file name." \

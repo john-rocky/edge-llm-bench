@@ -132,21 +132,25 @@ The interval between calling the runtime's `cancel()` (or task cancellation) and
 
 ## Which records count
 
-Every number in the tables comes from files under `results/raw/`. `scripts/build_summary.py` reads two kinds of files there:
+Every number in the tables comes from files under `results/raw/`. `scripts/build_summary.py` looks in the root of that folder and one session folder down.
 
-- the `.json` records in folders whose name begins with `app-path`, and in folders named `device-jsonl`, at any depth;
-- the `.jsonl` files that lie directly in `results/raw/`, or directly in the folder of one session.
+- It reads `.json` records directly inside `app-path*` and `device-jsonl` folders.
+- It reads `.jsonl` files directly in the root or a session folder.
+- When a runner repeated a row the same night, it also reads the first launches (`build_summary.made_again`).
+  They are in `*.json.attempt1` on Android, `device-jsonl-flagged/` on an iPhone and `*.jsonl.attempt1` on a Mac.
 
 A record that is there twice (the same `id`) counts once.
 
-Nothing else is read into a number. Console logs, profiles and probes are kept as evidence. Folders such as `device-jsonl-flagged`
-hold launches that were taken out of a session; they stay in the repository so that anybody can look at them.
+Console logs, profiles and probes are not separate runs. Some logs supply missing measurements.
+Launches set aside by hand stay in the repository for inspection.
 A session made with `./bench compare` (it has a `compare.json`) gives its own report and does not change the public tables.
 
 A record that is read can still be left out of a number, for example when its launch ended badly or built the engine's caches.
 [fairness-rules.md](fairness-rules.md) says which ones.
 
-On 24 December 2026 every row of the summary rested on records that lie directly in the folder of a session, or in its `app-path-android`, `app-path-native`, `app-path-cli` or `device-jsonl`. Folders named `incomplete-*` or `quarantined-*` are kept like `device-jsonl-flagged`, and so is everything under `results/trials`: they stand behind no number of the tables.
+On 24 December 2026, 1,016 of the 19,081 summary rows had `first` in `made_again`. They came from the first attempts above.
+The other records lay directly in a session folder or in its `app-path-android`, `app-path-native`, `app-path-cli` or `device-jsonl` folder.
+No row came from `incomplete-*`, `quarantined-*` or `results/trials`.
 
 Runs on lab phones (`ddp` in the name) are never mixed with those of our own phones.
 

@@ -5,9 +5,9 @@
 platform	place	cores	state	reply	prompt	from
 mac	GPU	1.0	measured	4.1	9.0 with 1K tokens and longer	48 launches of six engines; the 4.1 is a short chat, where quiet launches lie 5.8 apart; the 9.0 is ExecuTorch, whose quiet launches lie 86 apart; the other engines lost at most 1.0
 mac	NPU	1.0	taken over from the GPU	-	-	-
-mac	CPU	0.5	provisional	3.2	7.4 with 1K tokens and longer	13 launches of two engines, five of them with 1K tokens and longer
-windows	GPU	1.0	measured	0.6	0.5 with 1K tokens	15 launches on the two GPUs of one laptop, one night
+mac	CPU	0.5	provisional	9.6	16.0 with 1K tokens and longer	7 long prompts and replies and 11 short replies of ExecuTorch. ONNX Runtime had 2 long prompts and replies and 4 short replies
+windows	GPU	1.0	measured	9.8 with 1K tokens	13.4 in a short chat	33 replies and 31 prompts with 1K tokens, and 32 of each in a short chat, all with a quiet comparison on the two GPUs of one laptop. The 1K launches were on 23 December 2026. The short chats were in the runs of 10 November (6), 23 December (22) and 24 December (4). The night session of 23 December alone showed at most 3.0 and 1.1
 windows	NPU	1.0	taken over from the GPU	-	-	-
-windows	CPU	0.5	measured	0.8 in a short chat	12.4 with 1K tokens	6 launches of two engines on one laptop
+windows	CPU	0.5	measured	5.4 with 1K tokens	12.4 with 1K tokens	6 replies and 8 prompts of llama.cpp with 16 threads on 23 December 2026
 linux	GPU	1.0	taken over from the Mac and Windows	-	-	-
-linux	CPU	0.5	provisional	8.3	20.2 with 1K tokens and longer	runs on record before 2026-12-24 on machines with 8 cores
+linux	CPU	0.5	measured	7.0 with 1K tokens and longer	20.2 with 1K tokens and longer	11 and 8 runs of llama.cpp with 8 threads on one machine with 8 cores; LiteRT-LM with 4 threads lost at most 4.4 and 1.5

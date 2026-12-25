@@ -76,7 +76,7 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.join(ROOT, "scripts"))
 import record_conditions  # noqa: E402
 import render_leaderboard as board  # noqa: E402
-from bench_common import logical_model  # noqa: E402
+from bench_common import logical_model, in_cells  # noqa: E402
 from render_dashboard import same_file  # noqa: E402
 
 SUMMARY = os.path.join(board.SUMMARY, "device-runs.csv")
@@ -314,7 +314,7 @@ def untold(line, read, shown):
 
 
 def pairs(numbers, one_runtime=False):
-    """numbers: [(cell, arm_row result)] -> the lines. one_runtime: those of two files of one runtime, in place of two runtimes."""
+    """numbers: [(cell, arm_row result)] -> the lines. one_runtime: those of one runtime with itself (two files, two settings, two forms), in place of two runtimes."""
     return (line for line, _, _ in paired_runs(numbers, one_runtime))
 
 
@@ -328,7 +328,8 @@ def paired_runs(numbers, one_runtime=False):
         found, runs = [], []
         for two in itertools.combinations(line, 2):
             sides = [(c["arm"], a) for c, a in two]
-            for metric in board.SPEEDS if (sides[0][0] == sides[1][0]) == one_runtime else ():
+            alike = board.runtime_name(sides[0][0]) == board.runtime_name(sides[1][0])       # two files, two settings or two forms of one runtime
+            for metric in board.SPEEDS if alike == one_runtime else ():
                 values = [board.ordered_number(plat, task, one, metric) for one in sides]
                 if None in values:
                     continue
@@ -377,11 +378,11 @@ def main(argv=None):
     ap.add_argument("--notes", action="store_true", help="the sentences beside the rows, in place of the pairs")
     ap.add_argument("--to-time", action="store_true", help="what has to be timed in both states, in place of the pairs")
     ap.add_argument("--counted", action="store_true", help="only the orders that count, with their file size class")
-    ap.add_argument("--one-runtime", action="store_true", help="the pairs of two files of one runtime, in place of those of two runtimes")
+    ap.add_argument("--one-runtime", action="store_true", help="the pairs of one runtime with itself (two files, settings or forms), in place of those of two runtimes")
     args = ap.parse_args(argv)
     board.use_results(os.path.dirname(os.path.dirname(os.path.abspath(args.summary))))
     with open(args.summary, encoding="utf-8", newline="") as fh:
-        rows = list(csv.DictReader(fh))
+        rows = in_cells(csv.DictReader(fh))
     questions, numbers, wrong = board.read_questions(args.questions, filters=not args.cells) if args.questions else [], [], 0
     if args.cells:
         with open(args.cells, encoding="utf-8") as fh:
@@ -424,7 +425,7 @@ def main(argv=None):
 
         print(json.dumps(line, ensure_ascii=False))
     if found:
-        print("; ".join(f"{len(lines)} pairs of {'two files of one runtime' if one else 'two runtimes'}, {sum(x['leads'] is not None for x in lines)} with an order, {sum(x['counts'] for x in lines)} that count"
+        print("; ".join(f"{len(lines)} pairs of {'one runtime with itself' if one else 'two runtimes'}, {sum(x['leads'] is not None for x in lines)} with an order, {sum(x['counts'] for x in lines)} that count"
                         for one, lines in found.items()), file=sys.stderr)
     return 1 if wrong else 0
 

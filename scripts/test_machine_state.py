@@ -23,11 +23,6 @@ MARK = "⚠ other programs ran beside a launch ({} cores, seen just before it); 
 LEADS = "⚠ other programs ran beside a launch ({} cores, seen just before it); called the slower one only where the other leads by more than {} %"     # a Mac's GPU or NPU, up to 4 cores
 
 
-def on_cpu(cores, line):
-    """The mark of a row on a Mac's CPU: a line of board.BESIDE_MAC_CPU."""
-    return f"⚠ other programs ran beside a launch ({cores} cores, seen just before it); {board.BESIDE_MAC_CPU[line][3]}"
-
-
 def launch(plat, runtime, rate, minute=0, device=None, conditions=None, **metrics):
     """One launch as a Mac or an iPhone records it: a cold pass and three counted ones."""
     ios = plat == "ios"
@@ -175,9 +170,10 @@ class OtherPrograms(unittest.TestCase):
     """mac_busy_recorded: from half a core on beside a CPU row, from one core on beside a GPU or NPU row. The rule for the order is
     held_back's (test_same_state.py); here is what a Mac record says and what stands at the number."""
 
+    @patch.object(board, "_beside_costs", lambda path: [])      # what they are known to cost: test_same_state.py
     def test_from_half_a_core_on_a_cpu_row_and_one_core_on_the_others(self):
-        for arm, busy, mark in (("litert-lm-cpu", ["a:49%"], ""), ("litert-lm-cpu", ["a:50%"], on_cpu("0.5", 0)), ("executorch-xnnpack", ["a:25%", "b:25%"], on_cpu("0.5", 0)),
-                                ("llama.cpp-cpu", ["a:130%"], on_cpu("1.3", 1)), ("llama.cpp-cpu", ["a:130%", "b:90%"], on_cpu("2.2", 2)),
+        for arm, busy, mark in (("litert-lm-cpu", ["a:49%"], ""), ("litert-lm-cpu", ["a:50%"], MARK.format("0.5")), ("executorch-xnnpack", ["a:25%", "b:25%"], MARK.format("0.5")),
+                                ("llama.cpp-cpu", ["a:130%"], MARK.format("1.3")), ("llama.cpp-cpu", ["a:130%", "b:90%"], MARK.format("2.2")),
                                 ("litert-lm", ["a:99%"], ""), ("litert-lm", ["a:60%", "b:40%"], LEADS.format("1.0", 10)), ("core-ai-ane", ["a:99%"], ""),
                                 ("mlx-swift", ["a:200%"], LEADS.format("2.0", 16)), ("core-ai-ane", ["Final Cut Pro:920%"], MARK.format("9.2")), ("mlx-swift", [], "")):
             with self.subTest(arm=arm, busy=busy):
@@ -207,6 +203,22 @@ class OtherPrograms(unittest.TestCase):
         for busy in (None, "Final Cut Pro:920%", [None], ["no number"]):
             one = number("mac", launch("mac", "llama.cpp", 100, conditions={"busyOthers": busy}))
             self.assertEqual((board.beside_mark("mac", *one), board.held_back("mac", LONG, one, "decode_tps")), ("", []))
+
+    def test_another_program_on_the_gpu_of_a_mac_takes_every_order(self):
+        """Its share of the launch decides, not the lead. A record that does not say it, and a number of the processor, keep their order."""
+        def pair(share, arm="llama.cpp", part="launch", ours=100, speed=200):
+            host = {} if share is None else {"hostGpu": {"launch": {"othersGpuPercent": 0.1}, part: {"othersGpuSeconds": share / 5, "othersGpuPercent": share}}}
+            return number("mac", launch("mac", arm, speed, conditions={"busyOthers": [], **host})), number("mac", launch("mac", "litert-lm-cpu" if arm.endswith("cpu") else "mlx-swift", ours))
+        line, words = board.BESIDE_GPU_PCT, "no order: " + board.GPU_SHARED
+        for share, arm, part, says in ((line, "llama.cpp", "launch", True), (60, "llama.cpp", "launch", True), (12, "llama.cpp", "pass", True), (line - .01, "llama.cpp", "launch", False),
+                                       (0.19, "llama.cpp", "launch", False), (0, "llama.cpp", "launch", False), (None, "llama.cpp", "launch", False), (60, "llama.cpp-cpu", "launch", False)):
+            for speed in (200, 50):         # the disturbed side ahead, and behind
+                one, other = pair(share, arm, part, speed=speed)
+                with self.subTest(share=share, arm=arm, part=part, speed=speed):
+                    self.assertEqual([board.order_words("mac", LONG, *x).startswith(words) for x in ((one, other), (other, one))], [says] * 2)
+                    self.assertEqual((words[10:] in board.beside_mark("mac", *one), bool([n for n in board.row_notes("mac", LONG, one) if words[10:].lower() in n.lower()])), (says, says))
+                    self.assertEqual(board.beside_mark("mac", *other), "")
+        self.assertEqual(board.gpu_shared("mac", *pair(14.6)[0]), "another program used the GPU beside a launch (15 % of the time)")
 
     def test_the_dashboard_says_it_where_the_number_stands_alone(self):
         cell = {"status": "measured", "decode_tps": 50.0, "regime": "warm", "platform": "mac", "state_mark": MARK.format("9.2"), "spread_pct": 0,

@@ -43,7 +43,7 @@ from urllib.parse import quote
 
 import answer_check
 import bench_common
-from bench_common import another_chip, atomic_write, build_words, logical_model, typed
+from bench_common import another_chip, atomic_write, build_words, in_cells, logical_model, typed
 import bench_setup
 import build_summary
 import cell_gate
@@ -980,7 +980,8 @@ def mac_checks(directory, manifest, records):
         file = names[arm, model_id]
         rows.append(compare_screen.Measurement(" ".join(["mac", file["runtime"], model_id, task, "runs=4", *(
             [f"backend={file['backend']}"] if file.get("backend") else [])]), file))
-    flagged, problems = flagged_cells(directory, manifest), speed_problems(manifest, records)
+    standing = list(comparison_rows(directory, manifest, run_mac_matrix.captured_hashes(directory), first_launches=False))
+    flagged, problems = flagged_cells(directory, manifest), speed_problems(manifest, standing)
     problems.update({key: f"{why}, in the repeat too" for key, (kind, why) in flagged.items()  # hot runs are recorded, not compared
                      if kind == "HOT" and problems.get(key) == UNFINISHED})
     told, found = reply_words(records), defaultdict(list)
@@ -1014,20 +1015,31 @@ def flagged_cells(directory, manifest):
             for line in found}
 
 
+def first_token_timed(row, record):
+    """The row with its first token on the clock that the orders read: the measured first step of the pass, for the check from pass to
+    pass, or the same estimate from the stored runs as in the order of prompt speeds."""
+    if row and row.get("ttft_ms") and not (record.get("conditions") or {}).get("launchPasses"):
+        row.update(prompt_clock.first_token_columns(build_summary.as_csv_row(row), render_leaderboard._first_steps))
+    return row
+
+
 def read_row(source, record, key, screens, directory):
     """build_summary.device_row with the place of the record, also of one outside this checkout: an order asks some things of the stored
     reply itself, and opens the record again (render_leaderboard._raw_file). None = a record without a measurement."""
-    row = build_summary.device_row(source, record, screens, raw_dirs=[str(directory.parent)])
-    # Use the measured first step for the pass-to-pass check. For a missing step
-    # use the same estimate from the stored runs as the order of prompt speeds.
-    if row and row.get("ttft_ms") and not (record.get("conditions") or {}).get("launchPasses"):
-        row.update(prompt_clock.first_token_columns(build_summary.as_csv_row(row), render_leaderboard._first_steps))
+    row = first_token_timed(build_summary.device_row(source, record, screens, raw_dirs=[str(directory.parent)]), record)
     return row and dict(row, source=os.path.abspath(source), source_record=key)
 
 
+def stored_rows(directory, *, first_launches=True):
+    """The campaign's measurements, with the flags that need all the launches of a row."""
+    return [(dict(first_token_timed(row, record), source=os.path.abspath(path)), record)
+            for path, record, row in build_summary.measurement_rows(directory, raw_dirs=[str(directory.parent)],
+                                                                   first_launches=first_launches)]
+
+
 def read_speed(directory, row):
-    """(runs, prefill, decode) of one measurement of the plan, from the records written so far, as the report's
-    aggregate reads them; None without a record. On Linux a measurement is one start of an engine (compare_starts.py)."""
+    """(runs, prefill, decode) of one measurement of the plan, from the final attempt so far.
+    None without a record. On Linux a measurement is one start of an engine (compare_starts.py)."""
     rows = {}
     for source, record, key in run_mac_matrix.campaign_records(directory):
         how = record.get("conditions") or {}
@@ -1069,7 +1081,8 @@ def reply_words(rows):
     (run_flags.told_words)."""
     texts = defaultdict(list)
     for row, _ in rows:
-        if (row["task"] or "").startswith(TEXT_TASKS) and not (row["text_check"] or "").startswith("FAIL"):
+        if ((row["task"] or "").startswith(TEXT_TASKS) and not (row["text_check"] or "").startswith("FAIL")
+                and run_flags.BEGAN_HOT not in run_flags.row_flags(row)):
             texts[row["runtime"], row["model_id"]].append(row)
     return {file: words for file, runs in texts.items() if (words := run_flags.told_words(runs))}
 
@@ -2175,7 +2188,7 @@ def recipe_key(record, manifest):
     return parameters, thinking, template, sampler
 
 
-def comparison_rows(directory, manifest, hashes):
+def comparison_rows(directory, manifest, hashes, *, first_launches=True):
     """Records that can be attributed to a selected comparison arm."""
     files = {run_mac_matrix.identity_of(f): f for f in manifest["files"]}
     target_set = manifest.get("set")
@@ -2186,23 +2199,23 @@ def comparison_rows(directory, manifest, hashes):
     home = f"{Path.home()}{os.sep}"
     render_leaderboard.READ_HERE.update({f["sha256"]: {**f["bits"], "read_from": f"{manifest.get('base')}/{f['ref'].removeprefix(home)}"}
                                          for f in manifest["files"] if f.get("sha256") and f.get("bits")})
-    screens, rows = {}, []
-    for source, record, key in run_mac_matrix.campaign_records(directory):
+    rows = []
+    for row, record in stored_rows(directory, first_launches=first_launches):
         if manifest.get("platform") in ("windows", "linux-cpu") and record.get("runtime") in ("litert-lm", "litert-lm-cpu"):
             if not cpu_weights.counted(record):
                 continue
         if (record.get("conditions") or {}).get("chatTemplate") == "bare":
             continue
-        row = read_row(source, record, key, screens, directory)
-        if row is None or row["task"] not in TASKS or not row["model_id"]:
+        if row["task"] not in TASKS or not row["model_id"]:
             continue
         row["runtime"] = record.get("runtime")    # one program runs a comparison, and its plan names the runtimes as that program does
         if not row["text_check"] and ((record.get("conditions") or {}).get("textCheck") or {}).get("status") == "FAIL":
             # The runner's check failed the reply and the rule on stored replies finds nothing against it (stored_reply.verdict): it
             # was checked, so its number stands. The two do not agree, so it is in no order.
             row["text_check"] = f"MARKED:{run_flags.OTHER_WORDS}"
-        # A run the runner's thermal gate calls HOT is not paired (cell_gate.py; empty states pass there too).
-        if row["thermal_initial"] not in set(cell_gate.OK_THERMAL.split(",")) | {"", None}:
+        # A repeated row is marked over both attempts before its numbers are read.
+        if (not (first_launches and row["made_again"])
+                and row["thermal_initial"] not in set(cell_gate.OK_THERMAL.split(",")) | {"", None}):
             continue
         identity = (row["runtime"], row["model_id"])
         if identity not in files:
@@ -2217,7 +2230,8 @@ def comparison_rows(directory, manifest, hashes):
             continue
         if not run_mac_matrix.matches_artifact(record, file):
             continue
-        if row["task"].startswith(render_leaderboard.LONG_CONTEXT_TASK_PREFIX) and not row["text_check"]:
+        if (row["task"].startswith(render_leaderboard.LONG_CONTEXT_TASK_PREFIX) and not row["text_check"]
+                and row["made_again"] != build_summary.FIRST):
             continue
         file_set = model_files.set_of(file["bits"])     # of two files of one runtime, one may have other bits than the set
         if (file_set != target_set and not file.get("name")
@@ -2449,14 +2463,14 @@ def doubts(records, arms):
     if android:
         phone_clocks(records, arms, found)
         return dict(found), order_doubts(found, shared, arms)
-    for _, words in sitting_facts.pass_facts([record for _, record in records]):
+    for _, words in sitting_facts.pass_facts([record for row, record in records if run_flags.BEGAN_HOT not in run_flags.row_flags(row)]):
         for cell in runs:
             if " ".join(map(str, cell)) in words:
                 found[cell].append(words)
     summary = ROOT / "results" / "summary" / "device-runs.csv"
     if summary.is_file() and not any(another_chip(record) for _, record in records):
         with open(summary, newline="", encoding="utf-8") as fh:
-            for row in csv.DictReader(fh):
+            for row in in_cells(csv.DictReader(fh)):
                 older[build_of(row)][row["campaign"]].append(row)
     for key, rows in mine.items():
         sittings = sorted((s for campaign, s in older[key].items() if campaign != rows[0]["campaign"]),
@@ -2513,6 +2527,17 @@ def starts_first(words, pair, names=()):
     rest = [reason for reason, found in zip(why, launches) if not found and not re.search(r"fewer than \d+ counted passes", reason)]
     starts = {name: len(arm["launches"]) for name, (_, arm) in zip(names or [compare_screen.called(runtime) for runtime, _ in pair], pair)}
     return "no order: " + "; ".join([*rest, compare_screen.too_few(starts, needed)])
+
+
+def ratio_words(platform, task, one, another, prompt, reply, doubted=(), passes="runs", regime="warm"):
+    """The two ratios as they stand over their orders. "—" where it would be read as a lead and is none: something speaks against one of the numbers (doubts), or the
+    launches of the two lie across each other, 21 to 53 against 48 to 50, and the middle one says which of them fell on a slow launch."""
+    def one_of(metric, value):
+        no_lead = doubted or any("of the two overlap:" in w for w in render_leaderboard.why_none(platform, task, one, another, metric))
+        if no_lead:
+            return "—"
+        return ratio(value, 1, metric, one, another, passes, regime) if one and another else f"{number(value)}x"
+    return f"prefill {one_of('prefill_tps', prompt)}, decode {one_of('decode_tps', reply)}"
 
 
 def faster_line(where, platform, task, sides, metric, names, passes="starts"):
@@ -2732,7 +2757,7 @@ def planned_runs(manifest):
     return {cell: int(rows[cell]) for cell in cells if rows.get(cell)}
 
 
-def lost_runs(platform, planned, arms, rows, regimes, table):
+def lost_runs(platform, planned, arms, rows, regimes, table, *, replies=None):
     """What a phone's records lack beside the plan, in lines for the end of its report. arms, rows: {cell: its aggregate, its rows}, of the cells
     with a number. table: how many rows the tables have."""
     short, lines = [], []
@@ -2747,9 +2772,10 @@ def lost_runs(platform, planned, arms, rows, regimes, table):
             built = {row["timestamp"] for row in rows[cell] if row["first_ever"] == "True"}
             if count + len(built) < planned.get(cell, 0):
                 short.append((name, count, planned[cell]))
-        unread = sum(not row["text_check"] for row in rows[cell]) if cell[2].startswith(TEXT_TASKS) else 0
+        text = (rows if replies is None else replies)[cell]
+        unread = sum(not row["text_check"] for row in text) if cell[2].startswith(TEXT_TASKS) else 0
         if unread:
-            lines.append(f"{unread} of the {len(rows[cell])} replies of {name} {'is' if unread == 1 else 'are'} not on record, so nobody checked "
+            lines.append(f"{unread} of the {len(text)} replies of {name} {'is' if unread == 1 else 'are'} not on record, so nobody checked "
                          f"{'it' if unread == 1 else 'them'}.")
     return compare_starts.few(short, table, told=False) + lines
 
@@ -2779,25 +2805,35 @@ def report_phone(directory, manifest):
     notes = dashboard_job.campaign_notes(str(directory)).get("flagged", []) + (state.get("flagged") or [])
     for line in dict.fromkeys(notes):
         print(f"Flagged: {line}")
-    screens, logs, rows, cells, others = {}, {}, [], defaultdict(list), set()
-    for source, record, key in run_mac_matrix.campaign_records(directory):
-        row = read_row(source, record, key, screens, directory)
-        if row is not None and not compare_extra.names_listed_file(record, manifest["files"]):
+    logs, rows, cells, others = {}, [], defaultdict(list), set()
+
+    def screen(row, record):
+        if (row["platform"] == "android" and not row["text_check"]
+                and (row["task"] or "").startswith(session_check.TEXT_TASKS)):
+            _, reply, whole = session_check.reply_text(row["source"], record, logs)
+            if reply is not None:
+                off = session_check.reply_rules(reply, whole)
+                row["text_check"] = stored_reply.verdict("FAIL:" + ",".join(off) if off else "PASS:screen",
+                                                         row["run_flags"].split(","), lambda: stored_reply.restates_the_request(reply, row["task"]))
+
+    for row, record in stored_rows(directory):
+        if not compare_extra.names_listed_file(record, manifest["files"]):
             others.add(f"Not counted: {row['runtime']} {row['model_id']}: its records do not name the listed file")
-        elif row is not None:
-            if (row["platform"] == "android" and not row["text_check"]
-                    and (row["task"] or "").startswith(session_check.TEXT_TASKS)):
-                _, reply, whole = session_check.reply_text(source, record, logs)
-                if reply is not None:
-                    off = session_check.reply_rules(reply, whole)
-                    row["text_check"] = stored_reply.verdict("FAIL:" + ",".join(off) if off else "PASS:screen",
-                                                             row["run_flags"].split(","), lambda: stored_reply.restates_the_request(reply, row["task"]))
+        else:
+            screen(row, record)
             rows.append((row, record))
-    selected = [row for row, _ in rows]
-    build_summary.mark_first_ever_launches(selected)
-    build_summary.mark_the_models_word(selected)
-    for row in selected:
+    build_summary.mark_the_models_word([row for row, _ in rows])
+    for row, _ in rows:
         cells[row["runtime"], row["model_id"], row["task"]].append(build_summary.as_csv_row(row))
+    # The plan is still accounted for by the final attempt.
+    standing, progress = [], defaultdict(list)
+    for row, record in stored_rows(directory, first_launches=False):
+        if compare_extra.names_listed_file(record, manifest["files"]):
+            screen(row, record)
+            standing.append((row, record))
+    build_summary.mark_the_models_word([row for row, _ in standing])
+    for row, _ in standing:
+        progress[row["runtime"], row["model_id"], row["task"]].append(build_summary.as_csv_row(row))
     requested = requested_cells(manifest)
     refused = refused_cells(requested, rows)
     told = reply_words(rows)
@@ -2815,7 +2851,10 @@ def report_phone(directory, manifest):
                                cell, told) for cell in requested if cells[cell]}
     local, doubted = doubts(rows, arms)
     regimes = {cell: render_leaderboard.headline_regime(manifest["platform"], cell[2], arm) for cell, arm in arms.items()}
-    missing = unmeasured_cells(manifest, rows, {cell for cell, regime in regimes.items() if regime == "cold"})
+    progress_arms = {cell: render_leaderboard.arm_row(progress[cell]) for cell in requested if progress[cell]}
+    progress_regimes = {cell: render_leaderboard.headline_regime(manifest["platform"], cell[2], arm)
+                        for cell, arm in progress_arms.items()}
+    missing = unmeasured_cells(manifest, standing, {cell for cell, regime in progress_regimes.items() if regime == "cold"})
     wrong, rough, remarks, first = [], [], [], []
     for task in dict.fromkeys(task for *_, task in requested):
         print(f"\n{manifest['base']} {manifest['set']} | {manifest['platform']} {manifest['device']} | {task} | "
@@ -2865,8 +2904,8 @@ def report_phone(directory, manifest):
             for other, other_regime, p, d, another, why_other in results:
                 if (runtime.startswith("litert-lm") and not other.startswith("litert-lm")
                         and regime == other_regime and None not in (prefill, decode, p, d)):
-                    both = one, another, PASSES[regime], regime
-                    print(f"{runtime} / {other}: prefill {ratio(prefill, p, 'prefill_tps', *both)}, decode {ratio(decode, d, 'decode_tps', *both)}"
+                    ratios = ratio_words(manifest["platform"], task, one, another, prefill / p, decode / d, why_one + why_other, PASSES[regime], regime)
+                    print(f"{runtime} / {other}: {ratios}"
                           + render_leaderboard.pair_mark(manifest["platform"], task, one, another))
                     why = starts and starts.problem(keys[runtime], keys[other])
                     print_orders(manifest["platform"], task, one, another, PASSES[regime], regime, why_one + why_other or ([why] if why else []))
@@ -2881,7 +2920,8 @@ def report_phone(directory, manifest):
         wrong += starts.missing
     planned = planned_runs(manifest)
     if not starts or starts.legacy:
-        wrong += lost_runs(manifest["platform"], planned, {cell: arms[cell] for cell in arms if cell not in missing}, cells, regimes, len(requested))
+        wrong += lost_runs(manifest["platform"], planned, {cell: progress_arms[cell] for cell in progress_arms if cell not in missing},
+                           progress, progress_regimes, len(requested), replies=cells)
     wrong += [f"A start has no number: {line.removeprefix('FAIL ')}." for line in failures]
     for line in sorted(others):
         print(line)
@@ -3009,7 +3049,7 @@ def report_campaign(directory, mac=None):
     print_failures(directory)
     print_mac_engines(records)
     compare_extra.print_notes("mac", records)
-    for line in mac_host_busy.beside_runs(record for _, record, _ in run_mac_matrix.campaign_records(directory)):
+    for line in mac_host_busy.beside_runs(record for _, record, _ in run_mac_matrix.campaign_records(directory, first_launches=True)):
         print(line)
     return mac.checks._replace(found=(*answer, *gain, *first))
 

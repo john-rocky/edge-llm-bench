@@ -310,11 +310,13 @@ def judge(device, c, nights):
         at = (telling or seen)[0]
         where = device, changed.processor(c["platform"], arm), changed.runtime(arm), c["task"], speed
         limit, first, pct = changed.place_limit(*where), changed.verdict([at], c["platform"], where), changed.percent(*at[1:])
-        if abs(pct) < MOVED and limit < changed.DOUBLED:
+        # on a computer's place without a count of its own one session cannot judge a release (docs/dashboard-recurring-job-v1.md, section 23)
+        unknown = c["platform"] in ("windows", "linux") and not changed.known(*where)
+        if abs(pct) < MOVED and limit < changed.DOUBLED and not unknown:
             continue
         if len(telling) < 2:
             why.append(f"{speed} {pct:+.1f} %" + (f" on fewer than {changed.MIN_RUNS} counted runs" if not telling else
-                                                  ", one night cannot judge it" if first["open"] else ""))
+                                                  ", one night cannot judge it" if first["open"] or unknown else ""))
         elif len(telling) == 2 and says(*telling[0][1:]) != says(*telling[1][1:]):
             why.append(f"{speed} {pct:+.1f} % and {changed.percent(*telling[1][1:]):+.1f} %: the two nights disagree")
         else:

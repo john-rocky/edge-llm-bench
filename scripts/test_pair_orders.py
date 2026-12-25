@@ -242,6 +242,18 @@ class Orders(unittest.TestCase):
         self.assertEqual((line["leads"], line["same"]), (None, ""))
         self.assertRegex(line["why"][0], r"^the runs of the two overlap: [\d.]+ to [\d.]+ against [\d.]+ to [\d.]+ tok/s$")
 
+    def test_an_order_has_to_hold_over_both_attempts(self):
+        first = [dict(r, made_again="first") for r in runs(NEW, (LITERT, 29))]
+        latest = [dict(r, made_again="again", timestamp=r["timestamp"].replace("T01:0", "T01:2"))
+                  if r["runtime"] == LITERT[0] else r for r in runs(NEW, (LITERT, 46), (LLAMA, 30))]
+        theirs = cell(NEW, LLAMA, 30.02)
+        alone = self.lines(latest, [cell(NEW, LITERT, 46.02), theirs])[0]["decode_tps"]
+        self.assertEqual((alone["leads"], alone["kind"]), (0, board.SAME_BITS))
+        together = self.lines(first + latest, [cell(NEW, LITERT, 37.52), theirs])[0]["decode_tps"]
+        self.assertEqual(together["leads"], None)
+        self.assertGreater(together["rows"][0]["value"], 1.05 * together["rows"][1]["value"])
+        self.assertTrue(any(why.startswith("the runs of the two overlap") for why in together["why"]))
+
     def test_no_order_has_its_reason(self):
         near = self.pair(NEW, (LITERT, 20), (LLAMA, 20))
         self.assertEqual((near["leads"], near["times"], near["kind"]), (None, None, ""))
@@ -262,7 +274,7 @@ class Orders(unittest.TestCase):
             line = found["decode_tps"]
             self.assertEqual(line["clocks"] is not None, leads is not None)
             self.assertEqual((line["leads"], [r["arm"] for r in line["rows"]], round(line["rows"][1]["value"])), (leads, ["llama.cpp"] * 2, 60))
-            self.assertEqual(said.splitlines()[-1], f"0 pairs of two runtimes, 0 with an order, 0 that count; {len(found)} pairs of two files of one runtime, "
+            self.assertEqual(said.splitlines()[-1], f"0 pairs of two runtimes, 0 with an order, 0 that count; {len(found)} pairs of one runtime with itself, "
                                                     f"{sum(x['leads'] is not None for x in found.values())} with an order, 0 that count")
 
     def test_two_states_are_named_and_what_is_to_be_timed(self):

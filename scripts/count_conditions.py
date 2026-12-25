@@ -30,6 +30,7 @@ import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import render_leaderboard as board  # noqa: E402
+from bench_common import in_cells  # noqa: E402
 
 FEWEST, WIDER, COLLAPSED = 5, 1.1, 0.15
 FELL = ("campaign", "device", "runtime", "release", "model_id", "model_file", "task", "lowest", "best")
@@ -136,7 +137,7 @@ def main(argv=None):
     args = ap.parse_args(argv)
     csv.field_size_limit(10 ** 9)
     with open(args.summary, encoding="utf-8", newline="") as file:
-        rows = list(csv.DictReader(file))
+        rows = in_cells(csv.DictReader(file))
     new, fell, fallen = table(pairs(numbers(rows, board._lines_of(board.CONDITIONS_LEFT_OUT_TSV, "campaign", "runtime", "number")))), collapsed(rows), os.path.join(os.path.dirname(args.table), "collapsed-replies.tsv")
     old, wide = stored(args.table), sorted(set(fell) - set(stored(fallen, FELL[:7])))
     for key in wide:

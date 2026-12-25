@@ -69,7 +69,7 @@ sys.path.insert(0, os.path.join(ROOT, "scripts"))
 sys.path.insert(0, os.path.join(ROOT, "android", "bench"))
 sys.path.insert(0, os.path.join(ROOT, "android", "ddp"))
 from build_summary import (REPLY_FELL, TEXT_SCREEN, TEXT_SCREEN_SCHEMA, as_csv_row, cell_key_of, context_tokens_of,  # noqa: E402
-                           cpu_cap_drop_of, device_row, mark_first_ever_launches, platform_of, prompt_version_of, record_arm)
+                           cpu_cap_drop_of, device_row, campaign_records, two_forms_of, mark_first_ever_launches, platform_of, prompt_version_of, record_arm)
 from bench_common import logical_model, METAL_ARM, without_metal, plain_arm, release_of_stamp  # noqa: E402
 from version_pins import (RELEASE_TAG_RE, block_applies, llama_before, registry_files, registry_pin as pin_for_arm,  # noqa: E402
                           release_of)
@@ -504,35 +504,11 @@ def repo_of(path, cache):
 # ---------------------------------------------------------------- one campaign dir
 
 def load_records(d):
-    """(path, record) of every run record build_summary.py reads from this dir: app-path*/*.json
-    and device-jsonl/*.json at any depth, the dir's own *.jsonl; deduplicated by id. Files that
-    do not parse come back as (path, None), except a Mac native-benchmark cell's .jsonl of console
-    lines only (YARDSTICK_NATIVE_OK by design, c32f470; a Core AI stock cell's opens with
-    YARDSTICK_BEGIN), which is read through the records imported to app-path-native."""
-    out, seen = [], set()
+    """Final attempts for protocol checks. Keep parse failures and verify native console imports."""
+    out = []
 
-    def add(path, rec):
-        rid = rec.get("id")
-        if rid and rid in seen:
-            return
-        if rid:
-            seen.add(rid)
-        if rec.get("metrics"):
-            out.append((path, rec))
-
-    for f in sorted(glob.glob(os.path.join(d, "**", "app-path*", "*.json"), recursive=True)
-                    + glob.glob(os.path.join(d, "**", "device-jsonl", "*.json"), recursive=True)):
-        try:
-            rec = json.load(open(f))
-        except (OSError, ValueError):
-            out.append((f, None))
-            continue
-        if isinstance(rec, dict):
-            add(f, rec)
-    for f in sorted(glob.glob(os.path.join(d, "*.jsonl"))):
-        text = (read_text(f) or "").strip()
-        if not text:
-            continue
+    def unreadable(f, error):
+        text = (read_text(f) or "").strip() if f.endswith(".jsonl") else ""
         lines = [ln for ln in text.splitlines() if ln.strip()]
         n_ok = sum(ln.startswith("YARDSTICK_NATIVE_OK") for ln in lines)
         if n_ok and all(ln.startswith("YARDSTICK_") for ln in lines):
@@ -555,19 +531,20 @@ def load_records(d):
                 if os.path.exists(os.path.join(os.path.dirname(f), "app-path-native",
                                                f"native_{stem}_{n_ok + 1}.json")):
                     out.append((f, None))
-            continue
-        try:
-            recs = [json.loads(text)]
-        except ValueError:
-            try:
-                recs = [json.loads(ln) for ln in text.splitlines() if ln.strip()]
-            except ValueError:
-                out.append((f, None))
-                continue
-        for rec in recs:
-            if isinstance(rec, dict):
-                add(f, rec)
+            return
+        out.append((f, None))
+
+    for path, rec, _ in campaign_records(d, on_error=unreadable):
+        if rec.get("metrics"):
+            out.append((path, rec))
     return out
+
+
+def measurement_rows(path, campaign, screens, *, on_duplicate=None):
+    """Use the same whole-row marks as the published table."""
+    import build_summary
+    return [(source, record, as_csv_row(row)) for source, record, row in
+            build_summary.measurement_rows(path, campaign=campaign, screens=screens, on_duplicate=on_duplicate)]
 
 
 def read_session(d):
@@ -988,7 +965,8 @@ class Check:
         # a flag no reader knows keeps its own run out of every number (run_flags.lookup); it holds the sitting only
         # where it empties a published row (check_lost_numbers)
         self.unknown_flags = run_flags.unknown((os.path.join(self.name, os.path.relpath(p, self.path)),
-                                                run_flags.flags_of(r)) for p, r in recs)
+                                                run_flags.flags_of(r)) for p, r, _ in self.measurements(self.name)
+                                               if os.path.relpath(p, self.path) not in self.incomplete)
         self.notes += self.unknown_flags
         self.check_lost_numbers()
         # the new release's half of a two-program pair is judged by itself (check_pairs): it is no pinned record,
@@ -1112,15 +1090,15 @@ class Check:
                                          f"{number:.2f} tok/s and would have no number, only because "
                                          f"scripts/run_flags.py does not know {', '.join(map(repr, flags))}")
 
-    def dir_rows(self, name):
-        """The summary rows of a dir's records, read once a check."""
+    def measurements(self, name):
+        """The records and rows of a dir, read once a check."""
         key = self.raw, name
         if key not in self.ctx["dir_rows"]:
-            rows = (device_row(p, r, self.ctx["screens"], campaign=f"results/raw/{name}")
-                    for p, r in load_records(os.path.join(self.raw, name)) if r)
-            self.ctx["dir_rows"][key] = [as_csv_row(row) for row in rows if row is not None]
-            mark_first_ever_launches(self.ctx["dir_rows"][key])
+            self.ctx["dir_rows"][key] = measurement_rows(os.path.join(self.raw, name), f"results/raw/{name}", self.ctx["screens"])
         return self.ctx["dir_rows"][key]
+
+    def dir_rows(self, name):
+        return [row for _, _, row in self.measurements(name)]
 
     def page_rows(self, rows):
         """The summary rows the page reads, as it reads them (ops/autopilot/regression-watch.json): admitted ones, of the
@@ -1482,6 +1460,12 @@ class Check:
         by_cell = collections.defaultdict(list)
         for p, r in recs:
             by_cell[cell_of(r)].append((p, r))
+        measured = collections.defaultdict(list)
+        # Keep both attempts under the same admission rules as the protocol checks.
+        attempts = [(p, r, row) for p, r, row in self.measurements(self.name)
+                    if os.path.relpath(p, self.path) not in self.incomplete and not is_pair_capture(p, r)]
+        for p, r, row in attempts:
+            measured[cell_of(r)].append((p, r, row))
         base = self.repo.top or ROOT
         asked, cells_error = self.asked_rows(recs)
         cells = [c for c in asked if c.get("base_arm")]
@@ -1539,11 +1523,6 @@ class Check:
             self.check_cell_gpu_accelerator(cell, items, plat, rt)
             self.check_cell_engine_parts(cell, items, plat, rt, task, parts_seen)
             self.check_cell_gpu_kernels(cell, items, plat, rt)
-            self.check_cell_prefill(cell, items, when)
-            if plat in ("mac", "ios"):
-                self.check_cell_moved(cell, items, when)
-            elif plat == "android":
-                self.check_phone_moved(cell, items, when)
             self.check_cell_conditions(cell, items)
             if plat == "android" and sha_fix:
                 late = [r for _, r in items if (parse_time(r.get("timestamp")) or sha_fix) >= sha_fix
@@ -1552,10 +1531,16 @@ class Check:
                     self.add("model-sha-source", f"{cell}: {len(late)} of {len(items)} records without "
                                                  f"provenance.modelShaSource device (the bytes on the "
                                                  f"phone were not hashed)", items)
-        self.check_truth(by_cell, hist, when)
+        for cell, items in measured.items():
+            self.check_cell_prefill(cell, items, when)
+            if items[0][2]["platform"] in ("mac", "ios"):
+                self.check_cell_moved(cell, items, when)
+            elif items[0][2]["platform"] == "android":
+                self.check_phone_moved(cell, items, when)
+        self.check_truth(measured, hist, when)
         self.check_release_prefill()
         self.engine_parts_of_phones(parts_seen)
-        self.check_fell(recs, when)
+        self.check_fell(attempts, when)
         if debug:
             self.add("debug-build", f"{len(debug)} records from a Debug build (first: {debug[0]})")
         if raw_missing:
@@ -1617,7 +1602,7 @@ class Check:
                 self.add("engine-stamp", f"{plat} {rt}: stamps {have}; registry {pin} ({src} at {where}){missing}")
         self.check_pin_drift(drift_stamps, pins, lock, where, day)
         self.note_caps(recs)
-        self.note_replies(recs)
+        self.note_replies([(p, r) for items in measured.values() for p, r, _ in items])
         if self.kind == JOB_DDP:
             self.note("cpu-cap: a lab unit holds its CPU clock ceilings below the line from the start "
                       "(android/ddp/devices.json): its CPU runs on a short input pool into no number, its CPU "
@@ -1639,21 +1624,25 @@ class Check:
             if r.get("model_sha256") and t and when and t < when \
                     and self.ctx["sitting_of"](self.raw, os.path.basename(r.get("campaign") or "")) != self.ctx["sitting_of"](self.raw, self.name):
                 ran[r.get("model_id"), r.get("model_file") or ""].add(r["model_sha256"])
-        cells = {}
+        cells, lists = {}, {}
         for cell, items in by_cell.items():
             cells[cell] = runs = []
-            for p, r in items:
-                if (r.get("metrics") or {}).get("firstEver") or not all(run_flags.counts(f) for f in run_flags.flags_of(r)):
+            for p, r, row in items:
+                if row["first_ever"] == "True" or run_flags.BEGAN_HOT in run_flags.row_flags(row) \
+                        or not all(run_flags.counts(f) for f in run_flags.flags_of(r)):
                     continue
                 _, found = resolve_raw_log(p, r, self.path, self.repo.top)
                 task = r.get("task") or ""
                 runs.append(record_truth.Run(p, r, cache_text(found, self.texts) if found else None,
                                              reply_text(p, r, self.texts)[1] if task.startswith(TEXT_TASKS) else None,
                                              fewest.get((logical_model((r.get("model") or {}).get("id") or ""), task, prompt_version_of(r) or "")),
-                                             ran[(r.get("model") or {}).get("id"), model_file_of(r) or ""]))
+                                             ran[(r.get("model") or {}).get("id"), model_file_of(r) or ""],
+                                             beside=two_forms_of(p, r, lists, raw_dirs=[self.raw])))
         found, unasked = record_truth.doubts(cells)
         for rule, words, runs in found:     # with its records: a doubt about a release beside the pinned one holds that release alone
             self.add(rule, words, [(run.path, run.record) for run in runs])
+        for words in record_truth.forms_in_turns([r for runs in cells.values() for r in runs]):
+            self.note(words)
         blind = collections.defaultdict(list)
         for (rule, plat, rt), n in sorted(unasked.items()):
             blind[plat, rt].append(f"{rule} x{n}")
@@ -2101,18 +2090,15 @@ class Check:
         A record without model.sha256 and a cell without such a sitting (a new file, a first sitting, a new
         prompt version) are not compared. One fall per cell; check_release_prefill says which are findings."""
         groups = collections.defaultdict(list)
-        for p, r in items:
+        for p, r, row in items:
             if not (r.get("runtime") or "").startswith(PREFILL_DROP_ARM_PREFIX):
                 continue
             # The separate Mac NPU runner already supplied hashes before the app changed.
             platform = platform_of(r)
             if platform == "ios" or (platform == "mac" and r["runtime"] != "litert-lm-npu"):
                 continue
-            row = device_row(p, r, self.ctx["screens"], campaign=f"results/raw/{self.name}")
             if row is not None:
-                row = as_csv_row(row)
                 groups[(prefill_key(row), measured_files.model_sha256((r.get("model") or {}).get("sha256")))].append((p, r, row))
-        mark_first_ever_launches([row for runs in groups.values() for _, _, row in runs])
         for (k, sha), runs in groups.items():
             mine = arm_row([row for _, _, row in runs])["prefill"]
             if mine is None or not sha:
@@ -2284,7 +2270,7 @@ class Check:
         cell; a phone = a DDP unit's execution (one unit's stay in the session), else the serial's hash."""
         if self._launches is None:
             runs = {}
-            for p, r in self.records:
+            for p, r, row in self.measurements(self.name):
                 if os.path.relpath(p, self.path) in self.incomplete:
                     continue
                 at = parse_time(r.get("timestamp")) if r is not None else None
@@ -2294,10 +2280,7 @@ class Check:
                          or (r.get("device") or {}).get("serialSha256") or "")
                 run = runs.setdefault((phone, at, cell_of(r)), {
                     "phone": phone, "at": at, "path": p, "record": r, "rows": collections.defaultdict(list)})
-                row = device_row(p, r, self.ctx["screens"], campaign=f"results/raw/{self.name}")
-                if row is not None:
-                    row = as_csv_row(row)
-                    run["rows"][(prefill_key(row), (r.get("model") or {}).get("sha256"))].append(row)
+                run["rows"][(prefill_key(row), (r.get("model") or {}).get("sha256"))].append(row)
             self._launches = [runs[key] for key in sorted(runs)]
         return self._launches
 
@@ -2329,10 +2312,8 @@ class Check:
         (sitting_facts.moved_alike). Every arm.
         A mark where the iPhone was hot the last time, is cool now, and the number is the faster one (by_heat).
         Its records name no sha256 of a LiteRT-LM, llama.cpp, MLX or Core AI file, so the file is the one of that name."""
-        rows = [as_csv_row(row) for p, r in items
-                if (row := device_row(p, r, self.ctx["screens"], campaign=f"results/raw/{self.name}")) is not None]
         groups = collections.defaultdict(list)
-        for row in rows:
+        for _, _, row in items:
             groups[prefill_key(row), row["engine_version"]].append(row)
         sitting = self.ctx["sitting_of"](self.raw, self.name)
         for (key, engine), mine in groups.items():
@@ -2360,12 +2341,9 @@ class Check:
         short chat's prompt speed is left out, as in sitting_facts.moved."""
         records = self.ctx["hist_cache"].setdefault(("records", self.raw), count_moves.Records(os.path.dirname(os.path.dirname(self.raw))))
         groups = collections.defaultdict(list)
-        for p, r in items:
-            row = device_row(p, r, self.ctx["screens"], campaign=f"results/raw/{self.name}")
-            if row is not None:
-                row = as_csv_row(row)
-                records.files[row["source"]] = r
-                groups[count_moves.cell(row)].append(row)
+        for p, r, row in items:
+            records.files[row["source"]] = r
+            groups[count_moves.cell(row)].append(row)
         for key, mine in groups.items():
             mark_first_ever_launches(mine)
             try:
@@ -2437,9 +2415,7 @@ class Check:
 
         def task_of(row):
             return row.get("task"), str(row.get("context_tokens") or ""), str(row.get("cold_run")).lower()
-        own = [(r, as_csv_row(row)) for r, row in
-               ((r, device_row(p, r, self.ctx["screens"], campaign=f"results/raw/{self.name}")) for p, r in recs) if row]
-        own = [(r, row) for r, row in own if usable(row)]
+        own = [(r, row) for _, r, row in recs if usable(row)]
         files, begin = {file_of(row) for _, row in own}, when or datetime.datetime.max.replace(tzinfo=datetime.timezone.utc)
         admitted = self.ctx["admission"](self.raw) if own else {}
         past = [h for h in (self.repo.history(self.ctx["history"]) if own else []) if file_of(h) in files and usable(h)

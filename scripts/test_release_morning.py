@@ -152,6 +152,7 @@ class LinuxTest(test_linux_week.Home):
         self.use(patch.object(job.render_dashboard, "ROOT", str(self.root)))
         self.use(patch.object(job, "load_rows", lambda *paths: [] if paths else side_by_side(self.root, LINUX, self.entry, "matrices/list.cells", self.speed)))
         self.use(patch.object(changed, "place_limit", lambda *where: self.limit))
+        self.use(patch.object(changed, "known", lambda *where: True))           # these places have a count of their own
         self.at = at(4, "05:30")
         self.result(tag="b1")
         self.assertTrue(self.fire("--timer")[1]["campaign"])        # Friday's list, on b1
@@ -244,6 +245,14 @@ class LinuxTest(test_linux_week.Home):
         self.assertTrue(self.morning(5)[1]["campaign"])
         self.assertEqual(self.morning(7)[1]["reason"], "no release waits for a morning")
         self.limit = changed.DOUBLED        # where one version alone has doubled, one session judges nothing
+        self.assertIn("(llama.cpp b2 once more)", self.morning(8)[1]["reason"])
+
+    def test_a_place_without_a_count_of_its_own_takes_the_second_morning(self):
+        """However little the release changed there, and however little one version alone does on other devices."""
+        self.engines("b1", "b2")
+        self.assertTrue(self.morning(5)[1]["campaign"])
+        self.assertEqual(self.morning(7)[1]["reason"], "no release waits for a morning")
+        self.use(patch.object(changed, "known", lambda *where: False))
         self.assertIn("(llama.cpp b2 once more)", self.morning(8)[1]["reason"])
 
     def test_a_release_has_one_second_morning(self):
@@ -760,6 +769,7 @@ class PcTest(test_linux_week.Quiet):
         self.use(patch.object(job.render_dashboard, "ROOT", str(self.root)))
         self.use(patch.object(job, "load_rows", lambda: side_by_side(self.root, PC, self.dev, None, self.speed)))
         self.use(patch.object(changed, "place_limit", lambda *where: 5.0))
+        self.use(patch.object(changed, "known", lambda *where: True))
         self.engines("b1")
         self.at = at(1, "08:30")
         self.assertEqual(self.fire()[1]["verdict"], "OK")       # Tuesday's lists, on b1

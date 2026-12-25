@@ -714,6 +714,65 @@ class WhatAStepSays(unittest.TestCase):
 class PairsAsAFile(Case):
     """results/summary/own-past.json: the answer for every two runs of a cell, for whoever does not run this code."""
 
+    def test_a_windows_list_uses_the_program_the_row_shows(self):
+        root = os.path.dirname(HERE)
+        mixed = "2026-12-24-windows-package-q06"
+        raw = os.path.join(root, "results", "raw")
+        if not os.path.isdir(raw) or not any("-windows-package-" in name for name in os.listdir(raw)):
+            self.skipTest("No records of Google's Windows package are in this repository.")
+        with open(os.path.join(root, "results", "summary", "device-runs.csv"), newline="", encoding="utf-8") as fh:
+            rows = [r for r in csv.DictReader(fh) if r["campaign"].endswith(mixed) and r["task"] == FORCED and r["runtime"] == "litert-lm-cpu"]
+        self.assertTrue(judge.of_package(judge.latest_session(rows)[0][0]))
+        ours = [r for r in rows if not judge.of_package(r)]
+        package = [r for r in rows if judge.of_package(r)]
+        self.assertEqual(watch.point_of(rows), watch.point_of(package))
+        short = sorted({r["timestamp"] for r in package})[:2]
+        self.assertEqual(watch.point_of(ours + [r for r in package if r["timestamp"] in short]), watch.point_of(ours))
+        self.assertTrue(sitting_facts.moved("windows", FORCED, judge.arm_row(rows), judge.arm_row(ours)))
+        self.assertEqual(sitting_facts.moved_alike("windows", FORCED, rows, ours), [])
+
+        def earlier(name, day, runs):
+            return [dict(r, campaign=f"results/raw/{name}", timestamp=day + r["timestamp"][10:]) for r in runs]
+
+        ours_name, package_name = "2026-12-22-our-build", "2026-12-23-package"
+        before = earlier(ours_name, "2026-12-22", ours) + earlier(package_name, "2026-12-23", package)
+        doc = same_way.own_past(before + rows)
+        cell = tuple(rows[0][k] for k in same_way.CELL)
+        self.assertEqual(doc["cells"][0]["runs"], [ours_name, package_name, mixed])
+        for metric in same_way.METRICS:
+            self.assertEqual(same_way.may_compare(doc, cell, package_name, mixed, metric), (True, ""))
+            may, why = same_way.may_compare(doc, cell, ours_name, mixed, metric)
+            self.assertFalse(may)
+            self.assertIn("Google's package for Windows", why)
+            self.assertIn("our own build", why)
+
+        arm, model, device = rows[0]["runtime"], rows[0]["model_id"], rows[0]["device"]
+        definition = {"platform": "windows", "only": [], "model_id": model, "task": FORCED, "arm": arm,
+                      "ctx_on": {}, "ctx": "", "file": "", "source": "cells", "line": 1}
+        cfg = {"models": [watch.model_row(model)], "tasks": [FORCED], "backend": {f"windows {arm}": "CPU"},
+               "metric_keys": ["decode_tps"], "better": {"decode_tps": "higher"}}
+        series, excluded = watch.build_series([definition], [{"platform": "windows", "device": device, "keys": []}], before + rows, cfg)
+        self.assertFalse(excluded)
+        old, middle, new = series[0]["points"]
+        self.assertIsNone(middle["vs_prev"]["decode_tps"]["prev_campaign"])
+        self.assertEqual(new["vs_prev"]["decode_tps"]["prev_campaign"], package_name)
+        self.assertEqual(new["decode_tps"], middle["decode_tps"])
+        self.assertEqual(new["engine_artifact"], sorted({r["engine_artifact"] for r in package}))
+        self.assertEqual(new["sources"], sorted({r["source"] for r in package}))
+        self.assertNotEqual(old["decode_tps"], new["decode_tps"])
+
+        summary = os.path.join(self.scratch, "device-runs.csv")
+        with open(summary, "w", newline="", encoding="utf-8") as fh:
+            writer = csv.DictWriter(fh, fieldnames=rows[0])
+            writer.writeheader()
+            writer.writerows(before + rows)
+        page_cell = {"platform": "windows", "device": device, "device_display": device, "arm": arm, "model_id": model,
+                     "model": watch.model_row(model), "task": FORCED, "status": "measured", "regime": "warm"}
+        entries = render_dashboard_html.history_rows([page_cell], summary, [self.scratch])
+        self.assertEqual([os.path.basename(p["campaign"]) for p in entries], [ours_name, package_name, mixed])
+        self.assertIn("Google's package for Windows", entries[1]["new_way"])
+        self.assertEqual(entries[2]["new_way"], "")
+
     def test_a_step_of_real_rows_that_another_program_and_a_shorter_reply_made(self):
         with open(os.path.join(HERE, "testdata", "own-past-rows.json"), encoding="utf-8") as fh:
             rows = [{**dict.fromkeys(build_summary.DEVICE_FIELDS, ""), **r} for r in json.load(fh)]

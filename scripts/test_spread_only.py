@@ -181,7 +181,7 @@ class Night(nights.Bench):
     def test_its_session_names_no_newer_release(self):
         """The morning check would tell of the version that is pinned as of a new one."""
         rows = [{"campaign": "c", "device": "NB", "runtime": "x", "model_id": "m", "task": "t", "source": "s"}]
-        with mock.patch.object(dj, "ROOT", self.nb.base), mock.patch.object(dj, "sitting_rows", lambda _: rows), \
+        with mock.patch.object(dj, "ROOT", self.nb.base), mock.patch.object(dj, "sitting_rows", lambda _, *, first_launches: [] if first_launches else rows), \
                 mock.patch.object(dj, "beside_cell_of", lambda cells, *_: next(c for c in cells if c["opts"].get("beside"))):
             got = [dj.measured_releases("c", f, "NB") for f in (self.a, self.b)]
         self.assertEqual(got, [[nights.NEW], []])

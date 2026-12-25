@@ -18,8 +18,7 @@ what changed between two versions is read from the records again at any time
   faster public form than the one it ran is marked, and the page counts them.
   "int4" is not a spec — Gemma-4 `.litertlm` is the wNa8o8 mobile schema and
   is labeled as such.
-- **Wide trial spread throws the cell out.** Trials that disagree give no
-  verdict.
+- **Wide trial spread triggers one more run of the row.** Both attempts count.
 - **Failed runs stay in the table.** Crashes, OOMs, and unsupported configs
   keep their row; the reason is the datum.
 - **Only one session calls a version slower or faster.** Devices drift between

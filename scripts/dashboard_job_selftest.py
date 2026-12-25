@@ -2485,6 +2485,15 @@ def beside_count_cases(tmp, dj):
     pinned = dict(campaign="results/raw/x-mac", device="Mac16,9", runtime="executorch-mlx",
                   model_id="m/A", task="short-chat", source=f"{stem}_{artifact}.jsonl")
     beside = dict(pinned, source=f"{stem}_besidev1_6_0_{artifact}.jsonl")
+    from render_dashboard import is_beside_capture
+    retry = beside["source"] + ".attempt1"
+    cells = dj.load_cells(bcells)
+    ok(dj.beside_cell_of(cells, "mac", beside["runtime"], "m/A", "short-chat", retry) is not None
+       and is_beside_capture("mac", beside["runtime"], "m/A", "short-chat", retry),
+       "a first attempt has the same beside row as the final attempt")
+    with mock.patch.object(dj, "load_rows", return_value=[dict(beside, made_again="first")]):
+        _, have = dj.recorded_cells("results/raw/x-mac", bcells, "mac", "Mac16,9")
+        ok(not have, "a first attempt in the summary cannot stand in for a planned row")
     real_rows = dj.load_rows
     try:
         counts = []
@@ -10722,7 +10731,7 @@ def release_order_cases(tmp, dj):
     said = []
     with mock.patch.object(dj, "ROOT", base):
         for n in (1, 2):
-            with mock.patch.object(dj, "sitting_rows", lambda dirs, n=n: rows[:n]):
+            with mock.patch.object(dj, "sitting_rows", lambda dirs, n=n, **_: rows[:n]):
                 dj.write_session(rel, {"cells": cells, "releases": dj.measured_releases(rel, cells, "NB")})
                 said.append(dj.load_session_gate().get(rel, {}).get("releases"))
     ok(said == [None, ["v9.0.0"]], f"SESSION.json names the releases a run has records of, the pinned line's are none ({said})")
@@ -11481,7 +11490,7 @@ def iphone_missing_case(tmp, dj):
     with open(os.path.join(base, rel, "SKIPPED.txt"), "w") as fh:
         fh.write("CELL_SKIP ios litert-lm m/A short-chat reason=its model is not on the phone\n")
     made = [{"campaign": rel, "device": "I", "runtime": "llama.cpp", "model_id": "m/C", "task": "short-chat", "decode_tps": "9"}] * 4
-    with mock.patch.object(dj, "ROOT", base), mock.patch.object(dj, "sitting_rows", lambda dirs: made):
+    with mock.patch.object(dj, "ROOT", base), mock.patch.object(dj, "sitting_rows", lambda dirs, **_: made):
         got = dj.rows_not_run(rel, "list.cells", "iphone", "I", open_rows=True)
     ok([(d["row"], d["why"]) for d in got] == [(rows[1], "no-number")]
        and dj.not_run.due({"not_run": got}, dj.not_run.ONCE) == [rows[1]] and not dj.not_run.due({"not_run": got}), f"an iPhone's row that did not start for a known reason is not due again, one that gave no number is ({got})")
@@ -12753,7 +12762,7 @@ def short_list_cases(tmp, dj):
                                 ("whole", "", beside), *[("few", "7.5", "")] * 5, ("few", "", ""), *[("once", "3", "")] * 2, *[("long", "6", "")] * 3)]
     # a launch that built the engine's cache is made once more, so its two records replace no lost launch
     have += [dict(have[0], model_id="m/built", counted_pass="2", first_ever=str(i < 2)) for i in range(6)]
-    with mock.patch.object(dj, "ROOT", nb.base), mock.patch.object(dj, "sitting_rows", lambda dirs: have):
+    with mock.patch.object(dj, "ROOT", nb.base), mock.patch.object(dj, "sitting_rows", lambda dirs, **_: have):
         lacks = dj.rows_not_run(rel, path, "android", "NB", "nb", open_rows=True)
         plain = dj.rows_not_run(rel, path, "android", "NB", "nb")
         counted = dj.cells_with_records(rel, path, "android", "NB", "nb")
@@ -12797,7 +12806,7 @@ def short_list_cases(tmp, dj):
                 for ln in lines[1:-1]))
         have = [{"campaign": rel, "device": "NB", "runtime": "llama.cpp-gpu", "model_id": "m/here", "task": "short-chat", "decode_tps": "9.5",
                  "source": ""}] * 6
-        with mock.patch.object(dj, "ROOT", nb.base), mock.patch.object(dj, "sitting_rows", lambda dirs: have):
+        with mock.patch.object(dj, "ROOT", nb.base), mock.patch.object(dj, "sitting_rows", lambda dirs, **_: have):
             rows = dj.rows_not_run(rel, "nf.cells", platform, "NB", "nb", open_rows=open_rows)
             os.unlink(os.path.join(nb.base, rel, "SKIPPED.txt"))
             none = dj.rows_not_run(rel, "nf.cells", platform, "NB", "nb")
@@ -12825,8 +12834,12 @@ def short_list_cases(tmp, dj):
                          "source": ""})
     with open(os.path.join(folder, "session_provenance.txt"), "w") as fh:
         fh.write(f"gate retry {dj.phone_campaign().cell_id(dj.load_cells(os.path.join(nb.base, 'cut.cells'))[2])} verdict=COLLAPSE 28 (block re-run, not interleaved)\n")
-    with mock.patch.object(dj, "ROOT", nb.base), mock.patch.object(dj, "sitting_rows", lambda dirs: have):
+    with mock.patch.object(dj, "ROOT", nb.base), mock.patch.object(dj, "sitting_rows", lambda dirs, **_: have):
         got = {ended: dj.rows_not_run(rel, "cut.cells", "android", "NB", "nb", None, True, ended=ended) for ended in (False, True)}
+        with open(os.path.join(folder, "session_provenance.txt"), "a") as fh:
+            fh.write("session start BENCH_TWO_PASS=0\n")
+        ok(not dj.rows_not_run(rel, "cut.cells", "android", "NB", "nb", None, True),
+           "a stored single-pass session needs three records even when the runner now makes six")
     names = {text: m for m, text in rows.items()}
     ok({e: [(names[d["row"]], d["why"], d["again"]) for d in g] for e, g in got.items()}
        == {False: [("torn", "gate-deferred", "week"), ("two", "few-runs", "once")], True: [("two", "few-runs", "once")]}

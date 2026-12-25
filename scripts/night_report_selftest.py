@@ -57,7 +57,7 @@ class Week:
     def __init__(self, nr, files=3, iphone=False, own=False, slots=("02:00",), **p1):
         self.nr, self.root = nr, nr.ROOT
         assert not os.path.exists(os.path.join(self.root, ".git")), f"{self.root} is a checkout: a case empties its folder"
-        for name in set(os.listdir(self.root)) - {"scripts", "android", "models"}:      # nothing of the case before
+        for name in set(os.listdir(self.root)) - {"scripts", "android", "models", "methodology"}:      # nothing of the case before
             path = os.path.join(self.root, name)
             shutil.rmtree(path) if os.path.isdir(path) and not os.path.islink(path) else os.remove(path)
         for d in ("logs/dashboard-job", "results/raw", "results/summary", "ops/dashboard-v1", "ops/autopilot", "matrices"):
@@ -4500,7 +4500,7 @@ def clone_cases(nr):
     os.makedirs(os.path.join(home, "Library", "LaunchAgents"), exist_ok=True)
     for name in ("scripts", "ops/dashboard-v1", "ops/autopilot"):
         shutil.copytree(os.path.join(REPO, name), os.path.join(top, name), ignore=lambda d, names: [n for n in names if n == "__pycache__" or n.endswith("local.json")])
-    for name in ("android", "models", "matrices"):
+    for name in ("android", "models", "matrices", "methodology"):
         os.symlink(os.path.join(REPO, name), os.path.join(top, name))
 
     def run(*argv):
@@ -4531,7 +4531,7 @@ def guard_cases(nr):
         if fresh:
             shutil.rmtree(top, ignore_errors=True)
             os.makedirs(os.path.join(top, "ops"))
-            for name in ("android", "models"):
+            for name in ("android", "models", "methodology"):
                 os.symlink(os.path.join(REPO, name), os.path.join(top, name))
         shutil.rmtree(os.path.join(top, "scripts"), ignore_errors=True)
         os.makedirs(os.path.join(top, "scripts"))
@@ -4729,7 +4729,7 @@ def main():
     with tempfile.TemporaryDirectory() as tmp:
         tmp = os.path.realpath(tmp)
         os.environ["BENCH_NOTICES_LOG"] = os.path.join(tmp, "release-notices.log")  # never this computer's own
-        for name in ("scripts", "android", "models"):
+        for name in ("scripts", "android", "models", "methodology"):
             os.symlink(os.path.join(REPO, name), os.path.join(tmp, name))
         sys.path.insert(0, os.path.join(tmp, "scripts"))
         sys.path[:] = [p for p in sys.path if os.path.abspath(p or ".") != HERE]

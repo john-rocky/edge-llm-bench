@@ -16,7 +16,8 @@ import os
 import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from render_leaderboard import arm_row, SPREAD_FLAG  # noqa: E402
+from bench_common import in_cells  # noqa: E402
+from render_leaderboard import apart_mark, arm_row  # noqa: E402
 
 import matplotlib
 matplotlib.use("Agg")
@@ -58,7 +59,7 @@ def load_rows():
     """The pinned lines' rows: a release measured beside one has its arm and model too."""
     from render_dashboard import is_beside_capture
     with open(os.path.join(ROOT, "results", "summary", "device-runs.csv")) as fh:
-        return [r for r in csv.DictReader(fh)
+        return [r for r in in_cells(csv.DictReader(fh))
                 if not is_beside_capture(r["platform"], r["runtime"], r["model_id"], r["task"], r.get("source"))]
 
 
@@ -152,13 +153,14 @@ HEAD_INK = "#55544f"
 
 def _cell_line(rows, color, label, plat, rt, msub, field="cold_median", note=""):
     """One arm line for a value table: (dot color, value, muted recipe label).
-    A warm value whose trial spread exceeds SPREAD_FLAG carries the same ⚠ as
-    its LEADERBOARD row — the chart must not look cleaner than the table."""
+    A value whose runs lie far apart (runs_apart) carries the same ⚠ as its
+    LEADERBOARD row — the chart must not look cleaner than the table. There the
+    mark stands at the cold value on Android and at the warm one elsewhere."""
     c = cell(rows, plat, rt, msub)
     v = c and c[field]
     lab = label + (f" · {note}" if note else "")
-    if v and field == "warm" and c["spread"] > SPREAD_FLAG:
-        lab += f" · ⚠ spread {c['spread']:.0f}%"
+    if v and field == ("cold_median" if plat == "android" else "warm") and (apart := apart_mark(plat, rt, c)):
+        lab += f" ·{apart}"
     return (color, f"{v:.1f}" if v else "—", lab)
 
 

@@ -13,8 +13,8 @@ Neutrality invariants (why cells look the way they do):
   - no trophy marks; rows sort by warm decode but the recipe is visible.
   - cold and warm are separate columns, never pooled (cold-warm-split);
     the headline is the SHORT-CHAT task; other tasks live in RESULTS.md.
-  - a warm median whose trial spread exceeds SPREAD_FLAG carries ⚠
-    (spread-rule).
+  - a number whose launches lie further apart than two numbers of one file do
+    on that kind of device carries ⚠ (spread-rule; runs_apart, widths.py).
   - a run that ended badly or was not the run the cell asks for (a flag of the
     summary's run_flags that ends the run: scripts/run_flags.py) pools into no
     number, like a firstEver run; the row says how many and why (run-ended-rule).
@@ -40,6 +40,7 @@ import datetime
 import fnmatch
 import functools
 import glob
+import itertools
 import json
 import math
 import os
@@ -52,7 +53,7 @@ sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(
 from device_probe import THERMAL_NAMES  # noqa: E402
 import version_pins  # noqa: E402
 from engine_settings import MLX_VARIABLE, mlx_variable  # noqa: E402,F401
-from bench_common import (COUNTED_PASSES, DEVICE_DISPLAY, LATER_GAIN, MIDDLE, RISE_LIMIT, VERSION_NIGHT, artifact_entry, atomic_write, engine_of,  # noqa: E402
+from bench_common import (COUNTED_PASSES, DEVICE_DISPLAY, LATER_GAIN, MIDDLE, RISE_LIMIT, VERSION_NIGHT, in_cells, artifact_entry, atomic_write, engine_of,  # noqa: E402
                           bandwidth_utilization, corrected_quant, drafter_of, file_is, fmt_bw, launch_rows, logical_model, other_pass,
                           KNOWN_WRONG, KNOWN_WRONG_HEAD, plain_arm, without_metal, without_short_launches,
                           cores_beside, engine_words, share_of_rows, SLOWED, slowed_down)
@@ -417,7 +418,15 @@ RANK_AS_PUBLISHED = False  # does the second kind name a best and a worst number
 AS_PUBLISHED_NOTE = "With each runtime's own file."
 SPEEDS = ("decode_tps", "prefill_tps", "ttft_ms")  # what is judged; memory is not
 WRONG_CLOCK = "llama.cpp's clock in the test app was wrong until 5 December 2026"
+# Another program on a Mac's GPU takes time from the engine there, and no launch on record says how much speed that costs. So from this share of the launch on (the
+# summary's beside_gpu_pct) the number has no order, whatever the lead. macOS draws the screen with the GPU too: five minutes of an M4 Max without an engine read 0.01 to
+# 0.19 %, middle 0.19 (2026-12-24). The line is about five times that, and a hundredth of the time is less than any order rests on
+BESIDE_GPU_PCT = 1.0
+GPU_SHARED = "another program used the GPU"
+
 # the legend of the mark, above every table that carries it (unlike_marks)
+APART_NOTE = ("⚠ runs A to B = the runs behind the number (its launches, or the passes of its one launch) lie that far apart, further than the numbers of one model file do on that kind of device "
+              "(methodology/widths.tsv): information, not a verdict")
 MARK_LEGEND = (
     "≠ = the numbers beside each other were not measured alike, and each names its own part. What its engine had done "
     f"before: `{FIRST_PASS}` (nothing in this process), `{START_UP_RUN}` (its own run of at most two tokens at load), "
@@ -431,17 +440,19 @@ MARK_LEGEND = (
     "Read no order into a difference between them (same-state-rule). "
     "⚠ other programs ran beside a launch = while its counted passes ran, or, where the words say so, just before it (on Windows also just "
     "after it), they kept half a core or more busy (a CPU row) "
-    "or one core or more (a GPU or NPU row). Such a number is called the faster one only with a lead of more than 10 %. It is called the slower "
+    "or one core or more (a GPU or NPU row). On a GPU or NPU such a number is called the faster one only with a lead of more than 10 %. It is called the slower "
     "one only on a Mac's GPU or Neural Engine and beside at most four cores, where the other number leads by more than 10 %, or by more than "
     "16 % from two cores on (the prompt speed and the first token of a short chat: by more than 25 %); elsewhere never, because it could have been the faster one. Where a Mac's log has both "
-    "numbers of a pair in one set of runs, the difference counts: what ran beside both asks for no larger lead. A Mac's CPU has lines of its own, for either "
-    "number: up to one core the reply is ordered as usual, and the prompt speed and the first token with a lead of more than 10 % (in a short chat never); "
-    "up to two cores the reply with a lead of more than 10 %, the other two never; from two cores on nothing is. "
-    "⚠ the phone was left to cool before the start = each launch waited until the phone was below a set temperature, which no other launch here does. Such a number may be higher "
-    "than a usual one, and it stands only where no other runs of that release and file have one. "
+    "numbers of a pair in one set of runs, the difference counts: what ran beside both asks for no larger lead. On a CPU only the slower one owes something: the most that so much other work "
+    "was seen to cost on this machine, with this engine and its number of threads, on top of the usual distance (`devices/beside-cost.tsv`). Where nobody has measured it on five launches, it is never called the slower one. "
+    "Where fewer than half of a number's launches had other programs beside them, an order also stands if it holds with those launches taken as infinitely fast on the slower side, and as "
+    "infinitely slow on the faster one. "
+    f"⚠ {GPU_SHARED} beside a launch = a Mac's GPU worked for other programs for {BESIDE_GPU_PCT:g} % of the time or more. Nobody has measured what that costs, so the number is in no order. "
+    "⚠ the phone was left to cool before the start = each launch waited until the phone was below a set temperature, which hardly any launch here does. Such a number may be higher "
+    "than a usual one, so it has an order only with another one that waited. Where the other engines of its list did not wait, it stands only where no other runs of that release and file have one. "
     "⚠ not tried with a Q4_0 file = llama.cpp may run faster here with one, and nobody has measured how much; it takes no order away. "
     "⚠ a release that reads a long prompt too slowly, ⚠ more threads than cores = what is known to hold this number down. The number stays, and is "
-    "never called the slower one.")
+    f"never called the slower one. {APART_NOTE}.")
 
 
 @functools.cache
@@ -452,7 +463,7 @@ def _raw_file(source):
     if not os.path.isfile(path):
         return None
     with open(path, encoding="utf-8") as fh:
-        if not path.endswith(".jsonl"):
+        if not path.endswith((".jsonl", ".jsonl.attempt1")):
             return {"": json.load(fh)}
         found = [(n, json.loads(line)) for n, line in enumerate(fh, 1) if line.strip()]
     return {key: d for n, d in found for key in (d.get("id"), f"line:{n}")}
@@ -853,8 +864,9 @@ def _other_sizes(plat, task, one, other, metric):
 
 def _in_turns(a, b):
     """Did the launches of two numbers of one sitting alternate, and the order change from round to round (A B, B A), so that
-    neither always ran right after the other? Not one runtime's block and then the other's (interleave-arms)."""
-    sides = [side for _, side in sorted([(t, 0) for t in a["launches"]] + [(t, 1) for t in b["launches"]])]
+    neither always ran right after the other? Not one runtime's block and then the other's (interleave-arms). A row that was made
+    twice in one night is asked by its first launches: the second time is one block behind them all (build_summary.made_again)."""
+    sides = [side for _, side in sorted((t, side) for side, x in enumerate((a, b)) for t in x["launches"] if t not in x.get("launches_again", ()))]
     rounds = [tuple(sides[i:i + 2]) for i in range(0, len(sides), 2)]
     return {(0, 1), (1, 0)} <= set(rounds) and not {(0, 0), (1, 1)} & set(rounds)
 
@@ -952,14 +964,14 @@ def unlike_states(plat, task, one, other):
 
 def state_line(plat, task, one, other, metric):
     """Of two numbers timed in two states: (0 or 1, the one in the earlier state; the line that the lead has to be past, in %; the largest effect of that
-    difference on record there, in %). widths.state_line has them, from the runs of the runtime in the earlier state that were timed in both. None = one state, or
+    difference on record there, in %). widths.state_line has them, from the runs of the program in the earlier state that were timed in both. None = one state, or
     no such runs: then the two have no order."""
     states = unlike_states(plat, task, one, other)
     if not states or not set(states) <= set(widths.STATES):
         return None
     early = min((0, 1), key=lambda n: widths.STATES.index(states[n]))
     arm, a = (one, other)[early]
-    line = widths.state_line(plat, a["device"], arm, metric, task, states[early], states[1 - early])
+    line = widths.state_line(plat, a["device"], arm, metric, task, states[early], states[1 - early], a.get("package", False))
     return line and (early, float(line["width_percent"]), float(line["largest_percent"]))
 
 
@@ -1469,11 +1481,12 @@ def clock_ends(a, metric, shown, earlier=False):
     return shown, shown
 
 
-def _ends(plat, task, one, metric, beside=None, sized=False):
+def _ends(plat, task, one, metric, beside=None, sized=False, few=False):
     """One number as ((value, [lowest, highest, count] of its runs), the same at its worst, the same at its best), where
     worst and best are how far an open question (with_questions), the state of the number it stands `beside`
     (_state_effect), its longer prompt (_text_effect), a device that slowed down within the launches (_of_each_launch), and for a prompt speed or a first token its clock (prompt_clock.of_runs, first_token) let it truly be; None = no number, or one that is
-    held against nothing. sized: only what has a size; an effect without one (0 or infinite) is left out."""
+    held against nothing. sized: only what has a size; an effect without one (0 or infinite) is left out. few: the launches with other programs beside them count as
+    the worst and the best that a launch can be (arm_row, few_beside), in the place of what so much other work was seen to cost."""
     arm, a = one
     value, runs, asked = ordered_number(plat, task, one, metric), a["ranges"][metric], _asked(plat, task, arm, a, metric)
     if value is None or asked.get("times", 1) is None:
@@ -1486,6 +1499,9 @@ def _ends(plat, task, one, metric, beside=None, sized=False):
         return middle * by, span and [span[0] * by, span[1] * by, span[2]]
     shown = value, runs
     low, high = clock_ends(a, metric, shown, most > 1)
+    if few:         # the middle one alone: its lowest and its highest launch stay those that were timed
+        found = a["few_beside"][metric]["ends"]
+        low, high = (found[0], low[1]), (found[2 if metric == "prefill_tps" and most > 1 else 1], high[1])
     if early := _hidden_tag_ms(plat, task, one, beside, metric):
         middle, span = high
         high = middle - early, span and [span[0] - early, span[1] - early, span[2]]
@@ -1495,6 +1511,9 @@ def _ends(plat, task, one, metric, beside=None, sized=False):
     slower, faster = beside and _text_effect(plat, one, beside, metric) or (1, 1)     # the longer prompt of the other side
     heat, reserve = (_heat_effect(plat, one, beside) or 1, _reserve_effect(plat, task, one, beside, metric) or 1) if beside else (1, 1)
     warm = beside and _warm_start_effect(plat, one, beside, metric) or 1
+    if beside and not few and high[1] and place(plat, arm) == "CPU" and (cost := beside_cost(plat, one, metric)):     # its fastest launch may have been faster still; held_back asks it of the medians
+        middle, (slowest, fastest, count) = high
+        high = middle, [slowest, fastest * (1 + cost / 100), count] if metric.endswith("_tps") else [slowest / (1 + cost / 100), fastest, count]
     alone = _second_pass_effect(plat, one, metric) if beside and _engine(beside[0]) != _engine(arm) else 1
     # Drawing can only cost time. Allow for it only on the side that is behind.
     # With both sides drawing there is no difference of this kind.
@@ -1906,19 +1925,15 @@ def _clocks_differ(plat, task, one, other, metric):
 BESIDE_APART = 10
 BESIDE_MANY, BESIDE_MOST, BESIDE_MANY_APART = 2.0, 4.0, 16    # beside the slower side on a Mac's GPU or Neural Engine: from this many cores on, up to this many, the lead in %
 BESIDE_FIRST_APART = 25     # the same for the prompt speed and the first token of a short chat, from one core on
-# A Mac's CPU, beside either side and whatever ran beside the other one: from how many cores on, the lead in % of a reply, that of a prompt speed or
-# a first token (None = no order), and what the mark says. Launches of ExecuTorch, ONNX Runtime and a few of LiteRT-LM against quiet ones of their row: with half a core to one
-# core beside them 19 replies were at most 3.2 % slower, and 6 prompts of 1K tokens or more at most 7.4 %; with one to two cores one reply of 77 was more than
-# 10 % slower (20.2 %), and two launches of one row with 1.28 and 1.31 cores beside them read their prompt 85 % apart. The first token of a short chat differs
-# by up to 28.9 % between quiet launches, so what other programs do to it cannot be told
-BESIDE_MAC_CPU = ((0.5, 0, BESIDE_APART, f"its prompt speed and first token are called faster or slower only with a lead of more than {BESIDE_APART} %, in a short chat never"),
-                  (1.0, BESIDE_APART, None, f"its reply is called faster or slower only with a lead of more than {BESIDE_APART} %, its prompt speed and first token never"),
-                  (2.0, None, None, "never called faster or slower"))
+# CPU losses depend on the machine, runtime and thread count. BESIDE_COST_TSV gives the largest loss for each range of loads.
+# Only lines with at least BESIDE_LAUNCHES launches count.
+BESIDE_COST_TSV, BESIDE_LAUNCHES = os.path.join(ROOT, "devices", "beside-cost.tsv"), 5
 
 BESIDE_SEEN = {"before the start": ", seen just before it", "before and after": ", seen just before or after it"}     # by one look; "" = while it ran
 
 
 COOLED_WORDS = "the phone was left to cool before the start"     # beside the number of a set of runs that waited for it (run_flags.COOLED)
+COOLED_ONE_SIDE = "the phone was left to cool before the launches of one side only"      # why such a number stands in an order only with one that waited too
 
 
 def known_low(plat, arm, a):
@@ -1957,13 +1972,34 @@ def known_wrong(plat, task, arm, a, metric):
     return f"too low, {low}" if again else ""
 
 
-def held_back(plat, task, one, metric, beside=None):
+@functools.cache
+def _beside_costs(path):
+    """The lines of BESIDE_COST_TSV with enough launches behind them."""
+    with open(path, encoding="utf-8", newline="") as fh:
+        return [r for r in csv.DictReader((x for x in fh if not x.startswith("#")), delimiter="\t") if int(r["launches"]) >= BESIDE_LAUNCHES]
+
+
+def beside_cost(plat, one, metric):
+    """How many % other programs beside its launches have cost such a number on a processor at most (BESIDE_COST_TSV); 0 = too few of them ran, None = no such loss is on
+    record for this machine, engine, number of threads and so many cores."""
+    arm, a = one
+    if a["beside_cores"] is None or a["beside_cores"] < cores_beside(plat, "CPU"):
+        return 0
+    asks = {"platform": plat, "machine": a["device"], "engine": _engine(arm), "number": "reply" if metric == "decode_tps" else "prompt",
+            "task": "1K and longer" if (a["prompt_tokens"] or 0) >= 1000 else "short chat"}
+    threads = set(a["cpu_threads"]) - {""} or {"default"}
+    return max((float(r["cost_pct"]) for r in _beside_costs(BESIDE_COST_TSV) if {r["threads"]} == threads and asks.items() <= r.items()
+                and float(r["cores_from"]) <= a["beside_cores"] < float(r["cores_to"])), default=None)
+
+
+def held_back(plat, task, one, metric, beside=None, few=False):
     """What held a number back when it was timed: [(why, what a line says of its runtime, the lead in % that an order needs where this is the
     better number, the same where it is the worse one; None = no lead is enough, because it could have been the better one)], [] = nothing.
     Each number stands by itself: a prompt that was still getting faster says nothing of the reply. Other programs are beside
     the whole launch. On a Mac's GPU and Neural Engine, where a log has the counted passes of this number and of the one it stands `beside`, in one set of
-    runs, the difference counts: what ran beside both held back both and asks for nothing. On its CPU two launches with as much beside them were far
-    apart, so there each side asks for itself (BESIDE_MAC_CPU). A login beside a launch is work beside it as well: the number says it (login_note), and what was counted beside that launch decides here."""
+    runs, the difference counts: what ran beside both held back both and asks for nothing. On a CPU, other programs beside the faster side add no margin.
+    For the slower side, combine the usual margin with the largest recorded loss (beside_cost). few: fewer than half
+    of its launches had other programs beside them, and _ends holds them at the worst and the best they can be, so they ask for no lead. A login beside a launch is work beside it as well: the number says it (login_note), and what was counted beside that launch decides here."""
     arm, a = one
     out = [(rising_reason(a, metric), "{} was still getting faster", 0, None)] if rising_reason(a, metric) else []
     cores, on_cpu, least = a["beside_cores"], place(plat, arm) == "CPU", cores_beside(plat, place(plat, arm))
@@ -1973,10 +2009,13 @@ def held_back(plat, task, one, metric, beside=None):
         return out      # a load that is not on record says nothing
     why, says, amount = "other programs ran beside a launch ({})", "other programs ran beside {}", f"{cores:.1f} cores{BESIDE_SEEN.get(a['beside_read'], '')}"
     short = task == HEADLINE_TASK and metric != "decode_tps"      # a short chat's prompt is over in a moment
-    if on_cpu and plat == "mac":
-        _, reply, prompt, _ = _beside_mac_cpu(cores)
-        lead = reply if metric == "decode_tps" else None if short else prompt
-        return out + [(why.format(amount), says, lead, lead)]
+    if few:
+        found = a["few_beside"][metric]
+        return out + [(why.format(amount), f"other programs ran beside {found['beside']} of the {found['launches']} launches of {{}}, and the order holds whatever they would have shown alone", 0, 0)]
+    if on_cpu:
+        cost, line = beside_cost(plat, one, metric), _needs(plat, task, one, beside, metric)[1] if beside else set_line(plat, "CPU", metric, task, one[1].get("device", ""))
+        together = None if cost is None else (1 + (0 if line == math.inf else line) / 100) * (1 + cost / 100) - 1
+        return out + [(why.format(amount), says, 0, together and math.ceil(1000 * together - 1e-6) / 10)]
     mine, its = a["beside_mean"], beside[1]["beside_mean"] if beside and plat == "mac" and beside[1]["campaign"] == a["campaign"] else None
     more = cores
     if None not in (mine, its):
@@ -1989,19 +2028,30 @@ def held_back(plat, task, one, metric, beside=None):
     return out + [(why.format(amount), says, BESIDE_APART, behind)]
 
 
-def _beside_mac_cpu(cores):
-    """The line of BESIDE_MAC_CPU for so many cores."""
-    return [x for x in BESIDE_MAC_CPU if cores >= x[0]][-1]
+def _beside_words(plat, arm, a):
+    """From which lead on a number on a processor is called the slower one with other programs beside its launches: its reply, then its prompt speed and first token."""
+    reply, prompt = (next((behind for why, _, _, behind in held_back(plat, "", (arm, a), m) if why.startswith("other programs")), 0) for m in ("decode_tps", "prefill_tps"))
+    if reply is None and prompt is None:
+        return f"called the slower one only {words}" if (words := _few_words(a)) else "never called the slower one"
+    than = lambda lead: "never" if lead is None else f"only where the other leads by more than {lead:g} %"  # noqa: E731
+    return f"its reply is called the slower one {than(reply)}, its prompt speed and first token {than(prompt)}" + (f", or {words}" if (words := _few_words(a)) else "")
+
+
+def _few_words(a):
+    """When a number is called the slower one of which fewer than half of the launches had other programs beside them (arm_row, few_beside), "" = more had."""
+    found = next(iter(a["few_beside"].values()), None)
+    return f"where that would hold however fast {found['beside']} of its {found['launches']} launches had been alone" if found else ""
 
 
 def beside_mark(plat, arm, a):
     """What a number says of other programs beside its launches, of what is known to hold it down and of a file that nobody tried, also where it stands alone in its row; "" =
     nothing. The rule and its words are held_back's; a launch that was still getting faster has a mark of its own (render_dashboard.rising_mark)."""
-    if why := _disturbed(plat, arm, a):
+    if why := _disturbed(plat, arm, a) or gpu_shared(plat, arm, a):
         return f"⚠ {why}; no order until it is measured again"
-    mac_cpu = plat == "mac" and place(plat, arm) == "CPU"
-    return " ".join([*(f"⚠ {why}; " + (_beside_mac_cpu(a["beside_cores"])[3] if mac_cpu and why != known_low(plat, arm, a) else "never called the slower one" if behind is None
-                                    else f"called the slower one only where the other leads by more than {behind} %")
+    on_cpu = place(plat, arm) == "CPU"
+    few = _few_words(a)
+    return " ".join([*(f"⚠ {why}; " + (_beside_words(plat, arm, a) if on_cpu and why != known_low(plat, arm, a) else f"called the slower one only {few}" if behind is None and few and why != known_low(plat, arm, a) else "never called the slower one" if behind is None
+                                    else f"called the slower one only where the other leads by more than {behind} %" + (f", or {few}" if few else ""))
                     for why, _, _, behind in held_back(plat, "", (arm, a), "decode_tps") if why != rising_reason(a, "decode_tps")),
                      *([f"⚠ {COOLED_WORDS}"] if a.get("cooled") else []), *([UNTRIED_MARK] if _untried_file(plat, arm, a) else [])])
 
@@ -2024,6 +2074,13 @@ def _phone_files(records):
     """Only the records behind this number can supply a missing iPhone checksum."""
     return {public_files.phone_file(os.path.join(ROOT, source), (_raw_file(source) or {}).get(key, {}))
             for source, key in records if source}
+
+
+def gpu_shared(plat, arm, a):
+    """Why a number of a Mac's GPU is in no order: another program used the GPU beside one of its launches. "" = it did not, or its records do not say so (made before
+    2026-12-24), or the number is of another processor."""
+    share = a["beside_gpu"] if plat == "mac" and place(plat, arm) == "GPU" else None
+    return f"{GPU_SHARED} beside a launch ({share:.0f} % of the time)" if share is not None and share >= BESIDE_GPU_PCT else ""
 
 
 def _not_public(a):
@@ -2151,6 +2208,8 @@ def _blocked(plat, task, one, other, metric):
         out.append("the two clocks of one side's reply disagree: its engine's speed and its tokens by the wall clock are more than 10 % apart")
     out += _clocks_differ(plat, task, one, other, metric)
     out += filter(None, [_length_unknown(plat, task, one, other, metric), _warm_start_unknown(plat, task, one, other, metric)])
+    if bool(a.get("cooled")) != bool(b.get("cooled")):
+        out.append(COOLED_ONE_SIDE)
     if a.get("ceiling_fell") or b.get("ceiling_fell"):
         out += dict.fromkeys(x["ceiling_fell"].replace("these launches", "the launches of one side") for x in (a, b) if x.get("ceiling_fell"))
     if a.get("cache_launches") or b.get("cache_launches"):
@@ -2158,7 +2217,7 @@ def _blocked(plat, task, one, other, metric):
     if max(a["builds"], b["builds"]) > 1:
         out.append("the launches of one side are not one build")
     out += dict.fromkeys(filter(None, (_build_lacks(plat, x, metric) for x in (one, other) if not _package_size(plat, task, x, metric))))
-    out += dict.fromkeys(filter(None, (_disturbed(plat, *x) for x in (one, other))))
+    out += dict.fromkeys(filter(None, (why(plat, *x) for why in (_disturbed, gpu_shared) for x in (one, other))))
     out += dict.fromkeys(filter(None, map(_out_of_reach, (a, b))))
     out += _other_sizes(plat, task, one, other, metric)
     if metric == "decode_tps" and None in (_bits_a_step(a, b) or ()):
@@ -2239,7 +2298,7 @@ def _holds(task, sides, ends, who, metric, digits, needs, why=None):
 # What an order never looks past, however large the lead: a reply that failed or drew its tokens at random, another number of threads than the maker's, a number
 # known to be timed another way, another context length, two states where nobody has timed one runtime in both (state_line)
 NEVER_BEYOND = (REST_APART, WARM_LAUNCH, HOT_RUN, NO_RELEASE, "not timed in the same state", "a reply repeats itself", "a reply was longer", "a reply ended before its token limit", "tokens drawn at random", "not the number of threads", "the number of threads", "the reply did not start at the same place",
-                "one side was measured by the Mac and iPhone program", "not the same kind of number", "the first token was not timed by the same clock", "not the same context length", WRONG_CLOCK)
+                "one side was measured by the Mac and iPhone program", "not the same kind of number", "the first token was not timed by the same clock", "not the same context length", WRONG_CLOCK, COOLED_ONE_SIDE)
 HEAVY_WORDS = ("a model of 12 GB or more", "the size of a model file is not known")
 
 
@@ -2324,10 +2383,15 @@ def _out_of_the_count(task, arm, a, metric):
 
 
 def beyond_conditions(plat, task, one, other, metric="decode_tps", digits=2, why=None):
+    """_beyond of the first of _ways_to_hold that gives an order."""
+    return next((got for way in _ways_to_hold(plat, task, one, other, metric) if (got := _beyond(plat, task, one, other, metric, digits, way, why))), None)
+
+
+def _beyond(plat, task, one, other, metric, digits, way, why=None):
     """The order of two rows that were not measured alike, where nobody knows what that is worth: (0 or 1, its kind, the words for it, the largest change), None = none.
     The lead, each side at the far end of what is asked about it, is larger by CONDITION_ROOM than the largest change of one row between two of its
-    sets of runs on this device, whatever was not alike between them, and all that is not alike here was not alike there either (CONDITIONS_TSV)."""
-    ends, where = [_ends(plat, task, x, metric, y) for x, y in ((one, other), (other, one))], place(plat, one[0])
+    sets of runs on this device, whatever was not alike between them, and all that is not alike here was not alike there either (CONDITIONS_TSV). way: one of _ways_to_hold."""
+    (ends, held), where = way, place(plat, one[0])
     blocked, (_, *asked) = _blocked(plat, task, one, other, metric), _needs(plat, task, one, other, metric)
     unknown, apart, gap = math.inf in asked, *(0 if x == math.inf else x for x in asked)
     names = {condition_name(w) for w in blocked if not w.startswith((*HEAVY_WORDS, WARM_WORDS))}
@@ -2338,7 +2402,7 @@ def beyond_conditions(plat, task, one, other, metric="decode_tps", digits=2, why
             or any(_out_of_the_count(task, *x, metric) for x in (one, other))
             or any(r["moved"] == "yes" and r["name"] in (one[1].get("before_repair"), other[1].get("before_repair")) for r in _repairs(REPAIRS_TSV))):
         return None
-    heavy, held = any(w.startswith(HEAVY_WORDS) for w in blocked), [held_back(plat, task, x, metric, y) for x, y in ((one, other), (other, one))]
+    heavy = any(w.startswith(HEAVY_WORDS) for w in blocked)
     for who in (0, 1):
         leads = [lead for _, _, lead, _ in held[who]] + [lead for *_, lead in held[1 - who]]
         if None in leads:
@@ -2400,21 +2464,13 @@ def set_words(campaign):
     return f"from the set of runs of {os.path.basename(campaign)[:10]}, where both ran"
 
 
-def own_order(plat, task, one, other, metric="decode_tps", digits=2):
-    """order() of the two numbers as they are, timed in one state: an order that needs no words beside it, for a mark in a table and for a page without a place for them."""
-    return None if unlike_states(plat, task, one, other) else _lead(plat, task, one, other, metric, digits)
-
-
-def _lead(plat, task, one, other, metric, digits):
-    """The order of two numbers as they are, None = none: what differs between them and has a size is taken off the lead first (_ends)."""
-    ends = [_ends(plat, task, x, metric, y) for x, y in ((one, other), (other, one))]
-    if None in ends or _blocked(plat, task, one, other, metric):
-        return None
-    held = [held_back(plat, task, x, metric, y) for x, y in ((one, other), (other, one))]
-    who = _winner(task, (one, other), ends, held, metric, digits, _needs(plat, task, one, other, metric))
-    if who is not None:
-        return who, AS_PUBLISHED if _own_files(plat, task, one, other, metric) else SAME_BITS
-    return None
+def _ways_to_hold(plat, task, one, other, metric):
+    """[(the _ends of the two numbers, what held each of them back)] that an order may be read from; it stands where one of them gives it. The first takes other programs beside a launch
+    at what they were seen to cost. Where fewer than half of a number's launches had them, the others take those launches at the worst and the best a launch can be: the middle
+    one is then still one that ran alone, and nobody has to know what the programs cost."""
+    pair = (one, other), (other, one)
+    return [([_ends(plat, task, x, metric, y, few=f) for (x, y), f in zip(pair, few)], [held_back(plat, task, x, metric, y, few=f) for (x, y), f in zip(pair, few)])
+            for few in itertools.product(*((False, True) if metric in x[1]["few_beside"] else (False,) for x, _ in pair))]
 
 
 def _winner(task, sides, ends, held, metric, digits, needs, why=None):
@@ -2425,6 +2481,31 @@ def _winner(task, sides, ends, held, metric, digits, needs, why=None):
         if None not in leads and _holds(task, sides, ends, who, metric, digits, (passes, max([apart, *leads]), gap), why):
             return who
     return None
+
+
+def _way_of_the_order(plat, task, one, other, metric, digits):
+    """The one of _ways_to_hold that gives the order of two numbers, the first where none does."""
+    ways, needs = _ways_to_hold(plat, task, one, other, metric), _needs(plat, task, one, other, metric)
+    if None in ways[0][0] or len(ways) == 1:
+        return ways[0]
+    if _blocked(plat, task, one, other, metric) or all(_winner(task, (one, other), *way, metric, digits, needs) is None for way in ways):
+        return next((way for way in ways if _beyond(plat, task, one, other, metric, digits, way)), ways[0])
+    return next(way for way in ways if _winner(task, (one, other), *way, metric, digits, needs) is not None)
+
+
+def own_order(plat, task, one, other, metric="decode_tps", digits=2):
+    """order() of the two numbers as they are, timed in one state: an order that needs no words beside it, for a mark in a table and for a page without a place for them."""
+    return None if unlike_states(plat, task, one, other) else _lead(plat, task, one, other, metric, digits)
+
+
+def _lead(plat, task, one, other, metric, digits):
+    """The order of two numbers as they are, None = none: what differs between them and has a size is taken off the lead first (_ends)."""
+    ways = _ways_to_hold(plat, task, one, other, metric)
+    if None in ways[0][0] or _blocked(plat, task, one, other, metric):
+        return None
+    needs = _needs(plat, task, one, other, metric)
+    who = next((w for way in ways if (w := _winner(task, (one, other), *way, metric, digits, needs)) is not None), None)
+    return None if who is None else (who, AS_PUBLISHED if _own_files(plat, task, one, other, metric) else SAME_BITS)
 
 
 def _speed_kept(a, metric):
@@ -2474,10 +2555,10 @@ def about_the_same(plat, task, one, other, metric="decode_tps", digits=2, steady
 def doubt(plat, task, one, other, metric="decode_tps"):
     """How many times nearer two numbers may truly lie than they are shown, by everything that has a size: how far each may be off (_ends), and what two sessions,
     a single launch or other programs beside a run are worth. None = something stands between them that has no size."""
-    one, other, _ = read_from(plat, task, one, other, metric)      # the set of runs that the order is read from
+    one, other, _ = read_from(plat, task, one, other, metric)
     pair = (one, other), (other, one)
-    ends = [_ends(plat, task, x, metric, y) for x, y in pair]
-    leads = [lead for x, y in pair for _, _, *both in held_back(plat, task, x, metric, y) for lead in both]
+    ends, held = _way_of_the_order(plat, task, one, other, metric, 2)
+    leads = [lead for side in held for _, _, *both in side for lead in both]
     far = beyond_conditions(plat, task, one, other, metric)
     if None in ends or None in leads or _blocked(plat, task, one, other, metric) and not far:
         return None
@@ -2639,7 +2720,7 @@ def not_ranked(plat, task, one, other, metric="decode_tps", digits=2, plain=Fals
         if _lead(plat, task, *without, metric, digits) or not plain and beyond_conditions(plat, task, *without, metric, digits):
             return [SAMPLER_COST, *filter(None, [_own_files(plat, task, one, other, metric)])]
     reasons, needs = _blocked(plat, task, one, other, metric), _needs(plat, task, one, other, metric)
-    reasons += clocks
+    reasons += dict.fromkeys(clocks)
     check_clocks = not reasons or reasons == [UNFIT]
     if (states := unlike_states(plat, task, one, other)) and state_line(plat, task, one, other, metric):
         reasons.append(_state_note(plat, task, one, other, metric) if not plain and _lead(plat, task, one, other, metric, digits) else _whys([("not timed in the same state", *states)])[0])
@@ -2666,10 +2747,16 @@ def not_ranked(plat, task, one, other, metric="decode_tps", digits=2, plain=Fals
                 reasons.append(f"no more than {needs[1]:g} % apart, and one program has been that far from itself here inside one set of runs")
             else:
                 reasons.append(f"measured {'with a single launch on one side' if inside else 'in different sessions'} and no more than {needs[1]:g} % apart")
-    held = [held_back(plat, task, x, metric, y) for x, y in ((one, other), (other, one))]
-    if a and b and check_clocks:
-        _winner(task, (one, other), (a, b), held, metric, digits, needs, reasons)
-    if any(held) and not _lead(plat, task, one, other, metric, digits):
+    ways = _ways_to_hold(plat, task, one, other, metric)
+    held = ways[0][1]
+    failed = []
+    if a and b and (check_clocks or any(held)):
+        if all(_winner(task, (one, other), *way, metric, digits, needs, failed) is None for way in ways):
+            if check_clocks:
+                reasons += dict.fromkeys(failed)
+        else:
+            held = ([], [])
+    if any(held):
         said = [(why, None) for why, *leads in held[0] + held[1] if leads[1:] != [0, 0]]
         for who, x, y in ((0, a, b), (1, b, a)) if a and b else ():
             if _ahead(x[1], y[2], metric, digits, needs):       # one side would be ahead: only what keeps it from being called that
@@ -2807,7 +2894,7 @@ def _bench_note(plat, task, two, names):
 
 def order_notes(plat, task, one, other, metric, names=(), files=True):
     """What an order rests on, in sentences for a reader: the bits of two unlike files (files=False: the caller says them), the context length at which both are
-    compared, and what may have held the slower side back or helped the faster one and is smaller than the lead. names: of the two runtimes, default runtime_name. [] = nothing to say, or no order."""
+    compared, what may have held the slower side back or helped the faster one and is smaller than the lead, and two prompts that were not of one length. names: of the two runtimes, default runtime_name. [] = nothing to say, or no order."""
     one, other, older = read_from(plat, task, one, other, metric)
     if not (got := order(plat, task, one, other, metric)):
         return []
@@ -2854,10 +2941,11 @@ def order_words(plat, task, one, other, metric="decode_tps", digits=2, names=())
     got = order(plat, task, one, other, metric, digits)
     counts = [x[1]["prompt_tokens"] for x in (one, other)]
     beside = f"; {names[0]}'s prompt had {counts[0]:.0f} tokens, {names[1]}'s {counts[1]:.0f}" if all(counts) and counts[0] != counts[1] else ""
+    held = got and _way_of_the_order(plat, task, one, other, metric, digits)[1]
     all_the_same = got and "".join(
-        f"; {says.format(names[who])}" + (f"; {what}" if leads != [0, 0] and (who == got[0] or place(plat, one[0]) != "CPU") else "")     # on a CPU they can cost more
+        f"; {says.format(names[who])}" + (f"; {what}" if leads != [0, 0] else "")
         for who, what in ((got[0], "it was faster all the same"), (1 - got[0], "the lead is larger than what they are known to cost"))
-        for _, says, *leads in held_back(plat, task, (one, other)[who], metric, (other, one)[who]))
+        for _, says, *leads in held[who])
     all_the_same = got and all_the_same + "".join(f"; {n} {_speed_kept(a, metric)[0]} during its runs, and the order holds for its fastest and its last pass too"
                                                   for n, (_, a) in zip(names, (one, other)) if a["slowed"].get(metric))
     if got and metric == "ttft_ms" and (found := _one_thinks(task, one[1], other[1])):
@@ -3197,7 +3285,7 @@ def load(name):
     if not os.path.exists(path):
         return []
     with open(path) as fh:
-        return list(csv.DictReader(fh))
+        return in_cells(csv.DictReader(fh))
 
 
 def fnum(v):
@@ -3317,6 +3405,20 @@ def _counts(r, include_cpu_capped=False):
             and (r.get("cpu_capped") != "true" or shallow_cap(r, include_cpu_capped=include_cpu_capped)))
 
 
+def _few_beside(launched, metric, ends, least):
+    """Of a number of which fewer than half of the launches had other programs beside them, `least` cores or more: {"ends": (at least, at most, by the engine's clock) as the
+    middle one of its launches, with those at the worst and at the best that a launch can be, "beside": how many, "launches": of how many}. A launch without a reading counts with
+    them. None = half of them or more, or none. ends(row) -> the same three of one pass."""
+    found = [(any((cores := fnum(r.get("beside_cores"))) is None or cores >= least for r in x.get(COUNTED_PASSES) or [x]), values)
+             for x in launched if fnum(x.get(metric)) and (values := [e for r in x.get(COUNTED_PASSES) or [x] if (e := ends(r))])]
+    beside = sum(held for held, _ in found)
+    if not 0 < beside < len(found) / 2:
+        return None
+    worst, best = (0, math.inf) if metric.endswith("_tps") else (math.inf, 0)
+    middles = [(worst, best, best) if held else [statistics.median(v) for v in zip(*values)] for held, values in found]
+    return {"ends": tuple(map(statistics.median, zip(*middles))), "beside": beside, "launches": len(found)}
+
+
 def _by_launch(launched, metric, value):
     """[[value(r)] of the counted passes of each launch], of rows of bench_common.launch_rows, values without one left out. A launch whose
     row has no such metric gives none."""
@@ -3346,6 +3448,15 @@ def _lengths(sess):
     return out
 
 
+def _as_planned(sess):
+    """The runs of a session as its list planned them: by context length, and each of the two times of a row that was made twice in one night by itself. All its launches
+    make the number, but having been made again, because its launches lay apart, does not set it before a newer session that ran as planned."""
+    out = {}
+    for r in sess:
+        out.setdefault((r.get("context_tokens") or "", r.get("made_again") or ""), []).append(r)
+    return list(out.values())
+
+
 # The launches that the lists plan for a row at each place (_grade)
 PLANNED_LAUNCHES = {"android": 3, "ios": 3, "linux": 3, "mac": 2, "windows": 3}
 # One round of the week's lists lies inside so many hours, two nights
@@ -3353,8 +3464,8 @@ ROUND_HOURS = 36
 
 
 def _is_full(sess, counts):
-    """Has a session, at one of its context lengths, the passes that a number takes (_has_its_passes)?"""
-    return any(_has_its_passes(runs, counts) for runs in _lengths(sess).values())
+    """Has a session, at one of its context lengths, the passes that a number takes (_has_its_passes, _as_planned)?"""
+    return any(_has_its_passes(runs, counts) for runs in _as_planned(sess))
 
 
 def _behind_number(sess, counts):
@@ -3381,6 +3492,27 @@ def is_full_and_counted(sess, include_cpu_capped=False):
     """Is a sitting full with its counted runs alone? What an earlier sitting must be to stand in for a check run, or to be the
     number that a new one is held against."""
     return _is_full(sess, lambda r: _counts(r, include_cpu_capped) and fnum(r.get("decode_tps")))
+
+
+# a text that some models answer too briefly, and the task whose text took its place
+NEWER_TEXT_TASK = {"long-context-2048-gen256": "long-context-2048-gen256-noref"}
+NEWER_TEXT_LINE = "{models}: the 2K text with a newer last paragraph. With the older one the answers were too short to time."
+
+
+def text_shown(rows, include_cpu_capped=False):
+    """Which of two texts of one length a page shows for one model on one processor of one device: (its task, the line under the table for the reader, "" =
+    the usual text). rows: the summary's rows there on both tasks (NEWER_TEXT_TASK). The newer text stands, in place of the older one, as soon as one set of runs
+    has a full number with it for every runtime that has one with the older text; a run whose reply failed its check counts for none. Never some rows of the one and some of the other."""
+    cells, full = collections.defaultdict(list), collections.defaultdict(set)
+    for r in rows:
+        cells[r["task"], r["campaign"], r["runtime"], r["model_id"], r.get("model_file") or "", r.get("context_tokens") or ""].append(r)
+    for (task, campaign, runtime, *_), runs in cells.items():
+        if is_full_and_counted(runs, include_cpu_capped):
+            full[task, campaign].add(runtime_name(runtime))
+    [older] = {task for task, newer in NEWER_TEXT_TASK.items() if {r["task"] for r in rows} <= {task, newer}}
+    newer = NEWER_TEXT_TASK[older]
+    due = {name for (task, _), names in full.items() if task == older for name in names}
+    return (newer, NEWER_TEXT_LINE) if any(task == newer and due <= names for (task, _), names in full.items()) else (older, "")
 
 
 def _reads_later(sess, include_cpu_capped=False):
@@ -3440,7 +3572,7 @@ def _grade(sess):
     """How much a session ran for its number, at the context length that has the most, whether they failed or not: 2 = the launches that the lists plan there, each with its passes; 1 = fewer,
     but three answers, launches or passes; 0 = fewer answers. The launch that built the engine's cache is none of them."""
     grades = [0]
-    for runs in _lengths(sess).values():
+    for runs in _as_planned(sess):
         passes, firsts = collections.Counter(), sum(r["cold_run"] == "True" for r in launch_rows(runs))
         for r in _behind_number(runs, lambda r: r.get("first_ever") != "True" and not _prepared_cpu_weights(r)):
             passes[r["timestamp"]] += len(r.get(COUNTED_PASSES) or [r])
@@ -3455,7 +3587,8 @@ def _launches_of_sets():
     """{(folder, device, task, model): {(runtime, package mode): when its launches began}}, of the summary."""
     found = collections.defaultdict(lambda: collections.defaultdict(set))
     for r in load("device-runs.csv"):
-        found[r["campaign"], r["device"], r["task"], logical_model(r["model_id"]).split(" (")[0]][r["runtime"], of_package(r)].add(r["timestamp"])
+        if r.get("made_again") != "again":
+            found[r["campaign"], r["device"], r["task"], logical_model(r["model_id"]).split(" (")[0]][r["runtime"], of_package(r)].add(r["timestamp"])
     return found
 
 
@@ -3463,7 +3596,7 @@ def _ran_in_turns(sess):
     """Did another runtime, no other build of the same one, run the model and the task of a session there, in turns with its launches (_in_turns)?
     Where one side has more launches, its first ones may stand before the turns, as one that built a cache does."""
     r = sess[0]
-    mine = sorted({r["timestamp"] for r in sess})
+    mine = sorted({r["timestamp"] for r in sess if r.get("made_again") != "again"})
     beside = _launches_of_sets().get((r["campaign"], r.get("device") or "", r.get("task") or "", logical_model(r["model_id"]).split(" (")[0]), {})
     for (arm, _), times in beside.items():
         if runtime_name(arm) != runtime_name(r["runtime"]):
@@ -3508,7 +3641,7 @@ def newer_set(rows, shown, include_cpu_capped=False):
     if not newest:
         return ""
     out, count = [r for r in newest if not answers(r)], len(newest) - sum(not answers(r) for r in newest)
-    why = ("its launches waited until the phone was cool" if _left_to_cool(newest) and not _left_to_cool(shown) else
+    why = ("its launches waited until the phone was cool" if _cooled_alone(newest) and not _left_to_cool(shown) else
            f"the clock's ceiling fell by more than {CPU_CAP_MAX_DROP_PCT:g} % during its launches" if _ceiling_fell(newest, include_cpu_capped) and _ceiling_fell(shown, include_cpu_capped) is False else
            "it made first passes only, and this number is one of later passes" if not _has_an_answer(newest) else
            cache_words(newest[0].get("platform") or "", newest[0]["runtime"]) if all(r.get("first_ever") == "True" for r in newest) else
@@ -3538,11 +3671,28 @@ def _left_to_cool(sess):
     return any(run_flags.COOLED in run_flags.row_flags(r) for r in sess)
 
 
+@functools.cache
+def _cooled_lists():
+    """{(folder, device, task, model)} of the summary where two runtimes or more ran on a phone's CPU and every launch of each waited until the phone was cool."""
+    found = collections.defaultdict(lambda: collections.defaultdict(set))
+    for r in load("device-runs.csv"):
+        if _on_phone_cpu(r["platform"], r["runtime"]):
+            found[r["campaign"], r["device"], r["task"], logical_model(r["model_id"]).split(" (")[0]][runtime_name(r["runtime"])].add(run_flags.COOLED in run_flags.row_flags(r))
+    return {key for key, arms in found.items() if len(arms) > 1 and all(waited == {True} for waited in arms.values())}
+
+
+def _cooled_alone(sess):
+    """Did a session wait until the phone was cool while the other engines of its list did not, or without one beside it? Where all of them did, the numbers of the list are alike
+    among themselves: they take their rows like any other, and stand in an order with each other only (COOLED_ONE_SIDE)."""
+    r = sess[0]
+    return _left_to_cool(sess) and (r["campaign"], r.get("device") or "", r.get("task") or "", logical_model(r["model_id"]).split(" (")[0]) not in _cooled_lists()
+
+
 def _without_cooled(sittings, include_cpu_capped=False):
-    """The sessions of a cell, the newest first, without those that waited until the phone was cool (_left_to_cool), where another one of the same release and file has a number
-    of that kind: nobody waits like that before he uses a phone, and no other row here did."""
-    plain = [s for s in sittings if not _left_to_cool(s) and any(_counts(r, include_cpu_capped) and fnum(r.get("decode_tps")) for r in s)]
-    return [s for s in sittings if not _left_to_cool(s) or not any(_same_engine_and_file(s, p) and _reads_later(s, include_cpu_capped) <= _reads_later(p, include_cpu_capped) for p in plain)]
+    """The sessions of a cell, the newest first, without those that alone waited until the phone was cool (_cooled_alone), where another one of the same release and file has a number
+    of that kind: nobody waits like that before he uses a phone, and no row that such a number stands beside did."""
+    plain = [s for s in sittings if not _cooled_alone(s) and any(_counts(r, include_cpu_capped) and fnum(r.get("decode_tps")) for r in s)]
+    return [s for s in sittings if not _cooled_alone(s) or not any(_same_engine_and_file(s, p) and _reads_later(s, include_cpu_capped) <= _reads_later(p, include_cpu_capped) for p in plain)]
 
 
 def _without_built(sittings, include_cpu_capped=False):
@@ -3579,7 +3729,7 @@ def latest_session(rows, include_cpu_capped=False):
     session, and an older engine or file never comes back. The launch that built the engine's cache enters no number, so it does not make
     a session full either. Passes that failed do: the row says so, and an older number would hide it. Of a session that ran LiteRT-LM's forced passes both ways, only
     those on one engine (prompt_clock.ONE_ENGINE): two ways never share a median. Between two sessions of one release
-    the one that did not wait until the phone was cool stands (_without_cooled), and the one that has a launch that did not build the engine's caches (_without_built), and
+    the one that did not wait alone until the phone was cool stands (_without_cooled), and the one that has a launch that did not build the engine's caches (_without_built), and
     the one in which the clock's ceiling held (_without_fallen), then how much stands behind each decides, then the turns (_strongest); one without a pass of the kind that its place reads stands for none (_has_an_answer). An MLX run of another way than the
     usual one stands here only where the cell has none that is nearer to it (_mlx_way). Nor do two ways of cutting a long
     prompt (_one_chunk).
@@ -3807,16 +3957,9 @@ def not_again(rows, a):
     return reason_text(whys.pop()) if len(whys) == 1 and all(whys) else ""
 
 
-# Launches of one session can read the same prompt at very different speeds, a short one on a phone above all: 34, 36 and 150
-# tok/s. The median is true and says nothing of it, and the spread mark is the reply speed's. Where the fastest run read the
-# prompt more than this many times as fast as the slowest, the prompt speed names both. Most sessions stay far below it: on the Mac and
-# the iPhones the fastest run of 19 in 20 is less than 1.3 times as fast as the slowest.
-PROMPT_APART = 1.8
-
-
-def prompt_apart(speeds):
-    """The slowest and the fastest of a session's prompt speeds in words, "" where they lie no further apart than PROMPT_APART."""
-    return f"{min(speeds):.1f} to {max(speeds):.1f}" if speeds and max(speeds) > PROMPT_APART * min(speeds) else ""
+def prompt_apart(speeds, width):
+    """The two ends of the shown prompt speed where the gap exceeds this task's width."""
+    return f"{min(speeds):.1f} to {max(speeds):.1f}" if speeds and max(speeds) - min(speeds) > min(speeds) * width / 100 else ""
 
 
 def prompt_note(apart):
@@ -3849,7 +3992,7 @@ def row_notes(plat, task, one, line=()):
         means = [(x["beside_mean"], x["campaign"]) for other_arm, x in line if x is not a and place(plat, other_arm) == where]
         alike = means and a["beside_mean"] is not None and all(m is not None and day == a["campaign"] and abs(m - a["beside_mean"]) < least for m, day in means)
         notes.append(f"other programs kept up to {cores:.1f} CPU cores busy {when}" + (", and about as many beside every number it is compared with" if alike else ""))
-    if why := _disturbed(plat, arm, a):
+    for why in filter(None, (_disturbed(plat, arm, a), gpu_shared(plat, arm, a))):
         notes.append(f"{why}, so it is in no order until it is measured again")
     if low := known_low(plat, arm, a):
         notes.append(f"this number may read too low: {low}")
@@ -3876,6 +4019,9 @@ def row_notes(plat, task, one, line=()):
     if not a.get("ceiling_fell") and _on_phone_cpu(plat, arm) and a["cpu_start_drops"] and a["cpu_start_drops"][1] > START_DROP:
         notes.append(f"the clock ceiling of the processor stood at {100 - a['cpu_start_drops'][1]:.0f} % of its maximum when a run started")
     notes += [f"left out: {why}" for why in (run_ended_reason(a), text_fail_reason(a)) if why]
+    if (again := len(a["launches_again"])) and (made := len(a["launches"])):
+        notes.append(f"{made} launches, {again} of them repeated the same night" if again < made else
+                     f"{'its launch was' if made == 1 else f'its {made} launches were'} made when the row was repeated the same night, and none of the first ones counts")
     if untried := _untried_file(plat, arm, a):
         notes.append(f"{untried}, so it takes no order away")
     notes += headline_reply(plat, task, dict(a, warm_build="", cold_build="")).split("; ")      # the program is named above
@@ -4144,13 +4290,13 @@ def arm_row(rows, include_cpu_capped=False, later=False, first=False):
     # A middle value can stand for several runs. Any of them could have been hot.
     heat_runs = [p for r in p_runs for p in r.get(COUNTED_PASSES, [r])]
     cool = COOL.get(next(iter(plats)), set()) if len(plats) == 1 else set()
-    launch_starts = [r for r in sess if r["cold_run"] == "True"] or p_runs
+    launch_starts = [r for r in sess if r["cold_run"] == "True" and run_flags.BEGAN_HOT not in run_flags.row_flags(r)] or p_runs
     # the prompt rate of a run whose prompt clock stopped early is in no number (run_flags.PROMPT_CLOCK_EARLY)
     clock_early = [run_flags.PROMPT_CLOCK_EARLY in run_flags.row_flags(r) for r in p_runs]
     prefill = [fnum(r["prefill_tps"]) for r, early in zip(p_runs, clock_early) if not early]
     prefill = [v for v in prefill if v]
-    prompt = prompt_clock.middle(_by_launch(p_launched, "prefill_tps", lambda r: fnum(r["prefill_tps"]) if run_flags.PROMPT_CLOCK_EARLY
-                                            not in run_flags.row_flags(r) else None))[0] if prefill else None
+    prompt, prompt_shown = prompt_clock.middle(_by_launch(p_launched, "prefill_tps", lambda r: fnum(r["prefill_tps"]) if run_flags.PROMPT_CLOCK_EARLY
+                                                          not in run_flags.row_flags(r) else None)) if prefill else (None, None)
     ordered = prompt_clock.of_runs(_by_launch(p_launched, "prefill_tps", prompt_speed))
     # the prompt speed as a table prints and colours it (row_colours.painted): up to the first text where every runtime's was timed the same way, and
     # LiteRT-LM's with its first step anywhere else; every other runtime's own clock ends at the first token
@@ -4170,6 +4316,25 @@ def arm_row(rows, include_cpu_capped=False, later=False, first=False):
     # one value for each counted row, like warm, cold and prefill: a caller can read these four by their names at arm_row's return
     ttft = [v for r in p_runs if (v := first_text(r))]
     ttft_number, ttft_ends = prompt_clock.middle(ttft_launches) if ttft_launches else (None, None)
+    # what each number is where fewer than half of its launches had other programs beside them, and those are taken at the worst and the best they can be
+    def reply_most(r):
+        return (v := fnum(r["decode_tps"])) and (v,) * 3
+
+    def prompt_most(r):
+        s = prompt_speed(r)
+        return s and s.value is not None and (s.least, s.most, s.engines)
+
+    def first_most(r):
+        shown, found = first_text(r), first_token["ends"] and prompt_clock.first_token(r, prompt_speed(r))
+        return shown and ((*found[::-1], found[0]) if found else (shown,) * 3)
+
+    few = {}
+    # Without a single reading every launch counts as busy, so the limit cannot change the answer.
+    if p_runs and any(fnum(r.get("beside_cores")) is not None for x in p_launched for r in x.get(COUNTED_PASSES) or [x]):
+        platform = p_runs[0].get("platform") or ""
+        least = cores_beside(platform, place(platform, p_runs[0]["runtime"]))
+        few = {metric: found for metric, ends in (("decode_tps", reply_most), ("prefill_tps", prompt_most), ("ttft_ms", first_most))
+               if (found := _few_beside(p_launched, metric, ends, least))}
     # why no time to first token is left, though runs were made (build_summary.first_text_late); .get: older summaries
     late = [r["ttft_left_out"] for r in p_runs if r.get("ttft_left_out")] if not ttft_launches else []
     # how much faster the passes after the counted ones were (bench_common.LATER_GAIN), the middle one of the same launches:
@@ -4221,6 +4386,7 @@ def arm_row(rows, include_cpu_capped=False, later=False, first=False):
     older = set(map(before_repair, p_runs))
     apple = plats <= {"mac", "ios"}
     programs = sorted({(r.get("engine_artifact") or "").rpartition("sha256:")[2] for r in p_runs})
+    reply_ends = ([min(cold), max(cold), len(cold)] if cold else None) if p_regime == "cold" else warm_ends
     return {
         "package": of_package(sess[0]) if sess else "",
         # of the runs of the headline numbers: when each launch began, how far below its maximum the CPU's clock ceiling stood
@@ -4230,10 +4396,15 @@ def arm_row(rows, include_cpu_capped=False, later=False, first=False):
         "launches": sorted({r["timestamp"] for r in p_launched}),
         # during how many of them somebody logged into the PC, of how many (login_note)
         "login_launches": tuple(len({r["timestamp"] for r in found}) for found in ([r for r in p_launched if run_flags.LOGIN in run_flags.row_flags(r)], p_launched)),
+        # those of them that were made when the row was made a second time that night (build_summary.made_again); .get: older summaries
+        "launches_again": sorted({r["timestamp"] for r in p_launched if r.get("made_again") == "again"}),
         # of the launches that count the one with the most, and what says it (build_summary.beside_of)
         **dict(zip(("beside_cores", "beside_read"), max(((v, r.get("beside_read") or "") for r in p_runs if (v := fnum(r.get("beside_cores"))) is not None), default=(None, "")))),
+        # the largest share of the time of one of them that a Mac's GPU worked for other programs (build_summary.beside_gpu_of); None = no record says it
+        "beside_gpu": max((v for r in p_runs if (v := fnum(r.get("beside_gpu_pct"))) is not None), default=None),
         # on average over them, where a log has the counted passes of every one; None = it has not
         "beside_mean": statistics.mean(fnum(r["beside_cores"]) for r in p_runs) if p_runs and all(r.get("beside_read") == "counted passes" for r in p_runs) else None,
+        "few_beside": few,      # {metric: _few_beside}
         # each pass records the heat it started at, and a launch started at that of its first pass; where none is marked as the
         # first, that of the runs behind the number
         "start_heat": sorted({r.get("thermal_initial") or ("not recorded" if r.get("platform") == "ios" else "") for r in launch_starts} - {""}),
@@ -4268,6 +4439,7 @@ def arm_row(rows, include_cpu_capped=False, later=False, first=False):
         "empty_context": any(r.get("platform") in ("android", "windows") and r["runtime"].startswith("llama.cpp")
                              and (r.get("task") or "").startswith(PROTOCOL_TASK_PREFIX)
                              and not re.search(r"\+llama-(bench-d|server)", r.get("harness_stamp") or "") for r in p_runs),
+        "task": next(iter(tasks)) if len(tasks) == 1 else "",
         "contexts": sorted({r.get("context_tokens") or "" for r in p_runs}),
         "before_repair": next((x["name"] for x in _repairs(REPAIRS_TSV) if x["name"] in older), ""),
         "older_way": any(map(_older_way, p_runs)),
@@ -4292,8 +4464,9 @@ def arm_row(rows, include_cpu_capped=False, later=False, first=False):
         **{f"{side}_build": _our_build(p_runs[0].get("platform"), (p_runs[0]["runtime"], {"model_id": p_runs[0]["model_id"], "programs": programs}))[1] if value and (p_regime or ("warm" if wmed else "cold")) == side else ""
            for side, value in (("warm", wmed), ("cold", cmed))},
         # [lowest, highest, count] of the runs behind each number an order is read from, None without a run
-        "ranges": {"decode_tps": ([min(cold), max(cold), len(cold)] if cold else None) if p_regime == "cold" else warm_ends,
-                   "ttft_ms": ttft_ends, "prefill_tps": ordered["runs"]},
+        "ranges": {"decode_tps": reply_ends, "ttft_ms": ttft_ends, "prefill_tps": ordered["runs"]},
+        # and behind each number that a table shows: an order reads a prompt speed by another clock than the engine's own (prompt_speed)
+        "shown_ranges": {"decode_tps": reply_ends, "ttft_ms": ttft_ends, "prefill_tps": prompt_shown},
         "cold_prefill": statistics.median(cold_prefill) if cold_prefill else None,
         "cold_ttft": statistics.median(cold_ttft) if cold_ttft else None,
         # the wall clock from the start of the program to the first word of the first pass, loading inside
@@ -4314,7 +4487,9 @@ def arm_row(rows, include_cpu_capped=False, later=False, first=False):
         "prefill": prompt,
         # of the same runs as prefill, as "spread" is of the warm decode
         "prefill_spread": ((max(prefill) - min(prefill)) / prompt * 100) if len(prefill) > 1 else 0.0,
-        "prefill_apart": prompt_apart(prefill),
+        "prefill_apart": prompt_apart(prompt_shown[:2], widths.width(p_runs[0].get("platform") or "", p_runs[0]["runtime"],
+                                                                     "prefill_tps", next(iter(tasks)) if len(tasks) == 1 else "", p_runs[0].get("device", "")))
+                         if prompt_shown and prompt_shown[2] > 1 else "",
         # what an order is read from (prompt_speed), how far it may truly be another, and what a reader is told about it
         "prefill_printed": printed, "first_step": first_step,       # ... and how the first step in it is known
         "prefill_ordered": ordered["value"], "prompt_ends": ordered["ends"], "prompt_words": ordered["words"],
@@ -4633,6 +4808,21 @@ def why_not_counted(r, include_cpu_capped=False):
 REPEATS_APART_PCT = 15.0
 
 
+def runs_apart(plat, arm, a, metric="decode_tps"):
+    """(lowest, highest) of the launches behind a number that is shown, or of the passes of its one launch, where they lie further apart than the numbers of
+    one file do at this place in this task from launch to launch (widths.width); a first token by more than FIRST_TOKEN_APART besides. () = they do not.
+    Every table and page that says so of a number asks here."""
+    low, high, n = a["shown_ranges"].get(metric) or (0, 0, 0)
+    width = widths.width(plat, arm, metric, a["task"], a.get("device", ""))
+    far = width is not None and n > 1 and low > 0 and high - low > low * width / 100 and (metric != "ttft_ms" or high - low > FIRST_TOKEN_APART)
+    return (low, high) if far else ()
+
+
+def apart_mark(plat, arm, a, metric="decode_tps"):
+    """The mark of such a number in a table, " ⚠ runs 21.4 to 53.0"; "" = none."""
+    return " ⚠ runs " + " to ".join(f"{v:,.0f}" if v >= 100 else f"{v:.1f}" if v >= 10 else f"{v:.2f}" for v in ends) if (ends := runs_apart(plat, arm, a, metric)) else ""
+
+
 def agreement(other, own, low, high, within=SPREAD_FLAG, max_spread=REPEATS_APART_PCT):
     """Whether two measurements of one number say the same: "agree" when `own` lies within `within` percent of `other`,
     "close" when it does not but `other` lies between low and high, the lowest and the highest of the repeated runs of `own`,
@@ -4843,9 +5033,11 @@ def generate():
                 entries.sort(key=lambda e: (e[1:3] not in last, e[:3]), reverse=True)
                 for _, rt, mid, a, qtxt in sorted(entries, key=lambda e: PLACES.index(place(plat, e[1]))):
                     warm_txt, cold_txt = (marked_value(a, a[k], fmt(a[k])) for k in ("warm", "cold_median"))
-                    if a["warm"] and a["spread"] > SPREAD_FLAG:
-                        warm_txt += f" ⚠spread {a['spread']:.0f}%"
                     headline = a["warm"] if plat != "android" else a["cold_median"]
+                    if headline and plat != "android":
+                        warm_txt += apart_mark(plat, rt, a)
+                    elif headline:
+                        cold_txt += apart_mark(plat, rt, a)
                     mark = " ".join(filter(None, (marks.get((rt, mid)), headline and beside_mark(plat, rt, a))))
                     warm_txt += note_beside(beside_words(a, "warm"), mark if plat != "android" else "")
                     cold_txt += note_beside(beside_words(a, "cold"), mark if plat == "android" else "")
@@ -4856,6 +5048,7 @@ def generate():
                             cold_txt += f" {mark}"
                     form, by = form_of(plat, rt, a) if headline else None, runtime_name(rt)
                     at = {m: forms.mark(form, by, m) for m, number in (("decode_tps", headline), ("prefill_tps", a["prefill"]), ("ttft_ms", a["ttft"])) if number}
+                    at["ttft_ms"] = apart_mark(plat, rt, a, "ttft_ms") + at.get("ttft_ms", "")
                     if plat != "android":
                         warm_txt += at.get("decode_tps", "")
                     else:
@@ -4884,15 +5077,18 @@ def generate():
                         # less wide for lacking a rival (audited 2026-08-27:
                         # three >5% cells published unmarked through this gap)
                         warm_txt = marked_value(a, a["warm"], fmt(a["warm"]))
-                        if a["warm"] and a["spread"] > SPREAD_FLAG:
-                            warm_txt += f" ⚠spread {a['spread']:.0f}%"
+                        cold_txt = marked_value(a, a["cold_median"], fmt(a["cold_median"]))
+                        if a["warm"] and plat != "android":
+                            warm_txt += apart_mark(plat, rt, a)
+                        if a["cold_median"] and plat == "android":
+                            cold_txt += apart_mark(plat, rt, a)
                         if a["warm"] and beside_mark(plat, rt, a):
                             warm_txt += f" {beside_mark(plat, rt, a)}"
                         # this table has no column for the prompt: the mark stands at the reply whatever the form is faster at, and its note says what
                         headline = a["warm"] if plat != "android" else a["cold_median"]
                         at = forms.mark(form_of(plat, rt, a), runtime_name(rt)) if headline else ""
                         warm_txt, cold_txt = _with_file_note(plat, rt, a, warm_txt + note_beside(beside_words(a, "warm")),
-                                                             marked_value(a, a["cold_median"], fmt(a["cold_median"])) + note_beside(beside_words(a, "cold")))
+                                                             cold_txt + note_beside(beside_words(a, "cold")))
                         lines.append(f"| {model} | {with_place(plat, rt)} | `{mid}`{sampler_detail(a)} | {a['quant']} | {engine_words(rt, a['engine'])} | "
                                      f"{warm_txt}{at if plat != 'android' else ''} | {cold_txt}{at if plat == 'android' else ''} | {a['date']}{note_beside(not_again(rows, a))}{left_out_note(a)} |")
                 lines.append("")

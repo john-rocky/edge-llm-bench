@@ -408,6 +408,43 @@ class RecordTruth(unittest.TestCase):
             launches[1]["model"]["sha256"] = OTHER
             self.assertIn("the model file changed in the middle", truth.changed_midway(runs)[0])
 
+    def test_two_forms_that_the_list_names_run_in_turns(self):
+        first = PINS["litert-lm"]["v0.19.0-pregpu"]["litert_lm_advanced_main_sha256"]
+        def said(files, beside):
+            launches = [copy.deepcopy(litert()[0]) for _ in files]
+            for i, (r, file) in enumerate(zip(launches, files)):
+                r.update(timestamp=f"2026-12-22T19:{20 + i}:00Z", engineArtifact=file)
+            return truth.changed_midway([truth.Run("r.json", r, beside=word) for r, word in zip(launches, beside)])
+        turns = [first, OTHER, OTHER, first]
+        self.assertEqual(said(turns, ["two-builds"] * 4), [])
+        self.assertIn("the engine changed in the middle", said(turns, [""] * 4)[0])                 # nobody named it
+        self.assertIn("the engine changed in the middle", said([first, first, OTHER, OTHER], ["two-builds"] * 4)[0])        # swapped once
+        self.assertIn("the engine changed in the middle", said([*turns, "c" * 64], ["two-builds"] * 5)[0])                  # a third file
+        self.assertEqual(said([first, *turns, first], ["", *["two-builds"] * 4, ""]), [])           # the launches without the word are a row of their own
+        self.assertIn("the engine changed in the middle", said([first, *turns, OTHER], ["", *["two-builds"] * 4, ""])[0])
+
+    def test_two_forms_differ_in_the_engine_or_in_the_file(self):
+        first = PINS["litert-lm"]["v0.19.0-pregpu"]["litert_lm_advanced_main_sha256"]
+        def runs(engines, files, builds=None, beside="two-builds"):
+            out = []
+            for i, (engine, file) in enumerate(zip(engines, files)):
+                r = copy.deepcopy(litert()[0])
+                r.update(timestamp=f"2026-12-22T19:{20 + i}:00Z", engineArtifact={"A": first, "B": OTHER}[engine])
+                r["model"]["sha256"] = file * 64
+                if builds: r["conditions"]["engineBuild"] = builds[i]
+                out.append(truth.Run("r.json", r, beside=beside))
+            return out
+        self.assertEqual(truth.changed_midway(runs("ABBA", "FFFF")), [])
+        self.assertEqual(truth.changed_midway(runs("AAAA", "FGGF")), [])
+        for files in ("FGGF", "FFGF", "FFFG", "FFGG"):       # the second build read older bytes of the same name, or one launch did
+            for builds in (None, "ABBA"):                    # the records name the build, or its sha256 alone does
+                self.assertTrue(any("differ in the engine and in the bytes of" in w for w in truth.changed_midway(runs("ABBA", files, builds))), (files, builds))
+        self.assertEqual(len(truth.changed_midway(runs("ABBA", "FGGF", beside=""))), 2)
+        # what the two forms are is told, never passed over
+        self.assertEqual([w.split(" take turns")[0].split(": ")[1] for w in truth.forms_in_turns(runs("ABBA", "FFFF"))], ["two engines"])
+        self.assertEqual([w.split(" take turns")[0].split(": ")[1] for w in truth.forms_in_turns(runs("AAAA", "FGGF"))], ["two model files"])
+        self.assertEqual(truth.forms_in_turns(runs("AAAA", "FFFF")) + truth.forms_in_turns(runs("ABBA", "FFFF", beside="")), [])
+
     def test_executorch_has_a_program_for_each_family(self):
         """llama_main for Qwen3, gemma4_e2e_runner for Gemma 4, et_native_bench for the forced counts: no change of the engine.
         Another program under one of them is."""

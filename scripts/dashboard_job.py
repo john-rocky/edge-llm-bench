@@ -173,7 +173,7 @@ import beside_turns  # noqa: E402
 import build_summary  # noqa: E402
 import run_flags  # noqa: E402
 import run_mac_matrix  # noqa: E402
-from bench_common import tilde  # noqa: E402
+from bench_common import tilde, in_cells  # noqa: E402
 import held_rows  # noqa: E402
 import list_copy  # noqa: E402
 import hold_eta  # noqa: E402
@@ -4767,7 +4767,7 @@ def load_rows(path=None):
         with open(path) as fh:
             rows = list(csv.DictReader(fh))
         if path != SUMMARY_CSV:
-            return rows
+            return in_cells(rows)
         built = os.stat(path).st_mtime
     elif path == SUMMARY_CSV and other_repository.route(ROOT):
         rows, built = [], 0
@@ -4793,7 +4793,7 @@ def load_rows(path=None):
         if rel_path in known and ended <= built or os.path.exists(os.path.join(raw, name, "compare.json")):
             continue
         rows = [r for r in rows if r["campaign"] != rel_path] + campaign_rows(rel_path)
-    return rows
+    return in_cells(rows)
 
 
 def mark_comparison(rel_path, manifest):
@@ -4804,27 +4804,23 @@ def mark_comparison(rel_path, manifest):
     shutil.copyfile(manifest, os.path.join(directory, "compare.json"))
 
 
-def campaign_rows(rel_path):
+def campaign_rows(rel_path, *, first_launches=True):
     """The rows build_summary.py writes for one campaign dir, read from the dir's records alone."""
-    screens, rows = {}, []
-    for source, record, key in run_mac_matrix.campaign_records(Path(os.path.join(ROOT, rel_path))):
-        row = build_summary.device_row(source, record, screens, campaign=rel_path)
-        if row is not None:
-            rows.append(build_summary.with_record(row, key))
-    build_summary.mark_first_ever_launches(rows)
+    rows = [row for _, _, row in build_summary.measurement_rows(os.path.join(ROOT, rel_path), campaign=rel_path,
+                                                                first_launches=first_launches)]
     return [build_summary.as_csv_row(row) for row in build_summary.with_first_tokens(rows)]
 
 
-def sitting_rows(dirs):
+def sitting_rows(dirs, *, first_launches=True):
     """The summary's rows with those of the campaign dirs in `dirs` read from the records themselves: a sitting reads
     its own anchor and cells before any summary holds them (the rebuild comes after the phone is given back, and
     leaves a comparison out)."""
     own = {}
     for rel_path in dirs:
-        rows = campaign_rows(rel_path)
+        rows = campaign_rows(rel_path, first_launches=first_launches)
         if rows:
             own[rel_path] = rows
-    return [r for r in load_rows() if r["campaign"] not in own] + [r for rows in own.values() for r in rows]
+    return [r for r in load_rows() if r["campaign"] not in own and (first_launches or r.get("made_again") != build_summary.FIRST)] + [r for rows in own.values() for r in rows]
 
 
 def session_stats(rows, regime):
@@ -5613,7 +5609,7 @@ def mac_capture_name(c):
 
 def beside_cell_of(cells, platform, arm, model, task, source):
     """The declared beside row owning a record's capture, independently of its engine stamp."""
-    name = os.path.basename(source or "")
+    name = os.path.basename(source or "").removesuffix(".attempt1")
     for c in cells:
         if not c.get("base_arm") or (c["platform"], c["base_arm"], c["model_id"], c["task"]) != (
                 platform, arm, model, task):
@@ -5724,7 +5720,7 @@ def cells_measured(rel_path, cells_file, platform, ident, key=None, numbers=Fals
         if cell["opts"].get("sampler"):
             sampled[k[:3]].append(cell)
     have = collections.Counter()
-    for r in sitting_rows([rel_path]):
+    for r in sitting_rows([rel_path], first_launches=False):
         if r["campaign"] == rel_path and r["device"] == ident:
             if numbers and (not any(float(r.get(n) or 0) > 0 for n in ("decode_tps", "prefill_tps"))
                             or r.get("counted_pass") and r.get("first_ever") == "True"):     # it built a cache: one more is made for it
@@ -5749,14 +5745,33 @@ def cells_with_records(rel_path, cells_file, platform, ident, key=None):
     return len(want), len(want.keys() & have)
 
 
-def per_launch(cell, platform, rows=()):
-    """The records one launch of a row writes: an Android launch on a long prompt has two passes, and so has one that counts its second,
-    but for the anchor row of a list with other rows (`rows`: the list's on this phone)."""
-    ctx = cell["opts"].get("context-tokens")
-    if platform == "android" and phone_runner().first_pass_only(cell, rows):
+def per_launch(cell, platform, rows=(), two_pass=None):
+    if platform != "android":
         return 1
-    return 1 + (platform == "android" and bool(phone_runner().context_prompt(cell["runtime"], cell["task"], int(ctx) if ctx else None)
-                                               or phone_runner().counts_second_pass(cell["runtime"], cell["task"])))
+    anchor = phone_runner().first_pass_only(cell, rows, two_pass=two_pass)
+    return phone_campaign().records_per_launch(dict(cell, first_pass_only=anchor), two_pass=two_pass)
+
+
+def session_two_pass(rel_path):
+    """Use this session's runner setting. Older session notes omit it. In those
+    sessions the Android text records themselves say which pass counted."""
+    folder = os.path.join(ROOT, rel_path, "app-path-android")
+    notes = read_lines(os.path.join(folder, "session_provenance.txt"))
+    for line in reversed(notes):
+        if mode := re.search(r"\bBENCH_TWO_PASS=([01])\b", line):
+            return mode[1] == "1"
+        if line.startswith("session start "):
+            break
+    session = read_session_json(rel_path)
+    mode = session.get("two_pass", session.get("BENCH_TWO_PASS"))
+    if mode in (True, False, "0", "1"):
+        return bool(int(mode))
+    if session or any(line.startswith("session start ") for line in notes):
+        for _, record, _ in build_summary.campaign_records(os.path.join(ROOT, rel_path)):
+            runtime = record.get("runtime", "").split("-cpu")[0].split("-gpu")[0]
+            if phone_runner().counts_second_pass(runtime, record.get("task") or "", two_pass=True):
+                return bool((record.get("conditions") or {}).get("countedPass"))
+    return None
 
 
 def phone_campaign():
@@ -5766,12 +5781,12 @@ def phone_campaign():
     return run_campaign
 
 
-def gate_owed(rel_path, cells):
+def gate_owed(rel_path, cells, two_pass=None):
     """[(row, the gate's verdict)] of those of `cells` ([(row, its cell)], with all their runs) that an Android list which was cut still owed
     a re-run: the runner judges a row after the last round of all rows. One that had its re-run stands in session_provenance.txt."""
     runner, folder = phone_campaign(), os.path.join(ROOT, rel_path, "app-path-android")
     had = {ln[len("gate retry "):].split(" verdict=")[0] for ln in read_lines(os.path.join(folder, "session_provenance.txt")) if ln.startswith("gate retry ")}
-    said = [(r, runner.gate_verdict(c, folder, int(c["opts"].get("runs", RUNS_OF_A_ROW["android"])))) for r, c in cells if runner.cell_id(c) not in had]
+    said = [(r, runner.gate_verdict(c, folder, int(c["opts"].get("runs", RUNS_OF_A_ROW["android"])), two_pass=two_pass)) for r, c in cells if runner.cell_id(c) not in had]
     return [(r, v) for r, v in said if v.split()[0] in runner.RETRY_VERDICTS]
 
 
@@ -5799,6 +5814,7 @@ def rows_not_run(rel_path, cells_file, platform, ident, key=None, out=None, open
     _, numbers = cells_measured(rel_path, cells_file, platform, ident, key, numbers=True)
     with open(os.path.join(ROOT, cells_file), encoding="utf-8") as fh:
         text = [ln.split("#", 1)[0].strip() for ln in fh]
+    two_pass = session_two_pass(rel_path) if platform == "android" else None
     rows, cells = [], sorted(want.values(), key=lambda c: c["line"])
     for k, c in sorted(want.items(), key=lambda kc: kc[1]["line"]):
         beside, regime = c["opts"].get("beside"), c["opts"].get("regime")
@@ -5806,10 +5822,10 @@ def rows_not_run(rel_path, cells_file, platform, ident, key=None, out=None, open
                      "cell": f"{c['runtime']} {c['model_id']} {c['task']}" + (f" beside={beside}" if beside else ""),
                      "model": c["model_id"], "task": c["task"], "beside": beside, "regime": regime,
                      "anchor": c["anchor"], "number": k in numbers, "recorded": k in recorded,
-                     "runs": (numbers[k], int(c["opts"].get("runs", RUNS_OF_A_ROW.get(platform, 0))) * per_launch(c, platform, cells))})
+                     "runs": (numbers[k], int(c["opts"].get("runs", RUNS_OF_A_ROW.get(platform, 0))) * per_launch(c, platform, cells, two_pass))})
     owed = [] if ended or platform != "android" else [
         not_run.entry(r["row"], r["cell"], not_run.DEFERRED, f"verdict {v}, the list ended before its re-run")
-        for r, v in gate_owed(rel_path, [(r, c) for r, c in zip(rows, cells) if not c["anchor"] and r["runs"][0] >= r["runs"][1]])]
+        for r, v in gate_owed(rel_path, [(r, c) for r, c in zip(rows, cells) if not c["anchor"] and r["runs"][0] >= r["runs"][1]], two_pass)]
     return not_run.made(rows, not_run.gate_lines(lines["GATE_DEFERRED.txt"]) + no_file + owed, not_run.skip_lines(lines["SKIPPED.txt"]),
                         out or {}, open_rows)
 
@@ -5883,7 +5899,7 @@ def measured_releases(rel_path, cells_file, ident):
         return []
     cells = load_cells(os.path.join(ROOT, cells_file))
     lines = [beside_cell_of(cells, "android", r["runtime"], r["model_id"], r["task"], r.get("source"))
-             for r in sitting_rows([rel_path]) if r["campaign"] == rel_path and r["device"] == ident]
+             for r in sitting_rows([rel_path], first_launches=False) if r["campaign"] == rel_path and r["device"] == ident]
     return sorted({c["opts"]["beside"] for c in lines if c})
 
 

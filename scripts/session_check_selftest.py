@@ -583,7 +583,9 @@ def check_mac_prefill(tmp):
         rec["metrics"]["promptTokensPerSecond"] = 500
         check = session_check.Check(tmp, {"repos": {}, "screens": {}, "prefill_seen": []})
         with patch.object(check, "earlier_prefill", return_value=("previous", 1000, "0.20.1")):
-            check.check_cell_prefill(arm, [(os.path.join(tmp, "run.json"), rec)], now())
+            path = os.path.join(tmp, "run.json")
+            row = session_check.device_row(path, rec, {}, campaign=f"results/raw/{check.name}")
+            check.check_cell_prefill(arm, [(path, rec, session_check.as_csv_row(row))], now())
         ok(len(check.falls) == expected, f"{arm} on {rec['device']['systemName']}: only the separate Mac NPU runner records the fall")
 
 
@@ -1765,6 +1767,11 @@ def moved_cases(tmp, raw):
 
 def phone_moved_cases(tmp):
     import build_summary
+    import changed
+    import sitting_facts
+    # Even on a very variable row a third down always counts, a quarter need not.
+    limit = sitting_facts.phone_moved(150)
+    ok(limit == 50 and 25 < changed.least(limit, -25) < 40, "a wide row keeps the one-third rule")
     print("--- a phone's row that moved further than it does by itself: a mark for every engine, never a hold")
     raw = os.path.join(tmp, "phone-moved", "results", "raw")
     os.makedirs(raw)
@@ -1798,7 +1805,8 @@ def phone_moved_cases(tmp):
              ("another number of threads", usual, fallen, dict(cpuThreads=4), dict(cpuThreads=8), None),
              ("another engine, its prompt speed too", usual, fallen, dict(runtime="executorch-xnnpack", task=long, prompt=1000),
               dict(runtime="executorch-xnnpack", task=long, prompt=100), ["reply speed 43.0", "prompt speed 100.0, 0.10 times the 1000.0"]),
-             ("the 1K text, where this engine moves by two thirds by itself, fell by a quarter", usual, (53.0, 54.0, 55.0), dict(task=long), dict(task=long), []),
+             ("the 1K text fell by a quarter, past the limit counted for its row", usual, (53.0, 54.0, 55.0), dict(task=long), dict(task=long),
+              ["reply speed 54.0, 0.76 times the 71.5"]),
              ("the same, by 40 %", usual, fallen, dict(task=long), dict(task=long), ["reply speed 43.0, 0.60 times the 71.5"]),
              ("stored records that are none", usual, fallen, {}, {}, None))
     old, new = [], []
@@ -1823,7 +1831,7 @@ def phone_moved_cases(tmp):
         said = any(n.startswith("cell-moved: ") and "not compared" in n for n in r["notes"])
         ok("cell-moved" not in rules(r) and len(marks) == len(expected or []) and all(e in m for e, m in zip(expected or [], marks)) and said == (expected is None),
            f"{what}: {marks or [n for n in r['notes'] if n.startswith('cell-moved: ')] or 'no mark'}")
-        ok(all(("is named in any case" in m) == ("by up to 67 %" in m or "by up to 54 %" in m) for m in marks), f"{what}: the line of a third is said where it is the one")
+        ok(all(("is named in any case" in m) == (float(re.search(r"by up to ([0-9.]+) %", m)[1]) > 100 / 3) for m in marks), f"{what}: the line of a third is said where it is the one")
 
 
 def pins_taken_cases(tmp, hist):
@@ -1994,6 +2002,23 @@ def main():
     check_mac_prefill(tmp)
     raw = os.path.join(tmp, "results", "raw")
     os.makedirs(raw)
+    from session_check import Check, load_records
+    path = os.path.join(tmp, "retry", "raw", "2099-01-03-fixture-android")
+    folder = os.path.join(path, "app-path-android")
+    os.makedirs(folder)
+    stem = "llama.cpp_fixture_model_short-chat_2099-01-03T00-0"
+    with open(os.path.join(folder, "session_provenance.txt"), "w") as fh:
+        fh.write("gate retry llama.cpp fixture/model short-chat verdict=HOT\n")
+    for minute, suffix, state in ((1, ".json.attempt1", "serious"), (2, ".json", "nominal")):
+        with open(os.path.join(folder, f"{stem}{minute}-00_run1{suffix}"), "w") as fh:
+            json.dump({"id": str(minute), "runtime": "llama.cpp", "task": "short-chat", "model": {"id": "fixture/model"},
+                       "device": {"systemName": "Android", "modelIdentifier": "fixture"},
+                       "timestamp": f"2099-01-03T00:0{minute}:00Z", "conditions": {},
+                       "metrics": {"decodeTokensPerSecond": 20, "promptTokensPerSecond": 100, "initialThermalState": state}}, fh)
+    checked = Check(path, {"dir_rows": {}, "screens": {}, "repos": {}}).dir_rows(os.path.basename(path))
+    ok([(r["made_again"], "began-hot" in r["run_flags"].split(",")) for r in checked] == [("first", True), ("again", False)]
+       and len(load_records(path)) == 1,
+       "the checker's published numbers see both attempts and mark the hot start, only the final attempt counts for progress")
     hist = os.path.join(tmp, "device-runs.csv")
     with open(hist, "w") as fh:
         fh.write("campaign,platform,engine_version,runtime,model_id,task,prompt_tokens,text_check,model_file,"

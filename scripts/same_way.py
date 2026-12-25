@@ -36,16 +36,16 @@ import cpu_weights
 METRICS = ("decode_tps", "prefill_tps", "mem_peak_mb", "ttft_ms")
 MEMORY = "mem"      # the start of a metric's name: the memory is that of the whole run, whichever pass counts for the speeds
 # what a run had whose record names no such option
-DEFAULTS = {"CPU weight cache": "off", "batch": "2048", "ubatch": "512", "flash": "auto", "poll": "0", "drafting": "off", "rest": "0", "cache type": "f16", "ynnpack": "default",
+DEFAULTS = {"CPU weight cache": "off", "batch": "2048", "ubatch": "512", "flash": "auto", "poll": "0", "drafting": "off", "rest": "0", "cache type": "f16", "ynnpack": "default", "cooling": "none",
             "on-chip attention": "off", "qos": "off", "app": "Release"}
-ONLY = {"weight cache": ("mem_peak_mb",), "first token": ("ttft_ms",), "reply": ("decode_tps",)}
+ONLY = {"cooling": ("decode_tps", "prefill_tps", "ttft_ms"), "weight cache": ("mem_peak_mb",), "first token": ("ttft_ms",), "reply": ("decode_tps",)}
 KEPT = ("program", "cores", "picked", "threads", "room")      # parts that stay as they are from one session to the next until the bench changes them (fill_in)
 LONGER = 2          # times: the speed of a much longer reply is the mean over a fuller cache
 # from here on the Mac's runner deleted LiteRT-LM's weight cache for the GPU after each launch, until it began to write metrics.firstEver;
 # before, a launch found what the one before it had left
 CACHE_DELETED = "2026-12-19T10:22:03Z"
 # the parts in the order in which a reader hears of them, and how the sentence about each begins; any other option comes last
-BEGINS = {"state": "what counts is ", "rest": "", "file": "", "program": "run by ", "cores": "on ", "picked": "on ", "threads": "", "ubatch": "the prompt goes in steps of ",
+BEGINS = {"state": "what counts is ", "rest": "", "cooling": "", "file": "", "program": "run by ", "cores": "on ", "picked": "on ", "threads": "", "ubatch": "the prompt goes in steps of ",
           "batch": "up to ", "flash": "flash attention: ", "cache type": "the cache holds ", "poll": "asking the NPU without a pause: ",
           "drafting": "speculative decoding: ", "on-chip attention": "attention in the GPU's on-chip memory (GGML_OPENCL_FA_GMEM): ",
           "ynnpack": "YNNPACK: ", "room": "room for ", "thinking": "the model is asked ",
@@ -209,6 +209,10 @@ def way(rows, a):
     out = {"state": headline_state(plat, task, a), "file": together(FILES.get(f, f) for f in files) if None not in files else "",
            "room": room.removeprefix("context of ") if room.startswith(("context of ", "more than one")) else "", "prompt": a.get("prompt_tokens"),
            "first token": together([a.get("first_token_clock"), *(r.get("ttft_how") for r in counted)])}
+    if a.get("package"):
+        out["Windows package"] = True
+    if a.get("cooled"):
+        out["cooling"] = "waited"
     if a.get("gen_tokens"):
         limit = task_budgets().get(task)
         out["reply"] = (a["gen_tokens"], bool(limit) and any(int(float(r.get("gen_tokens") or 0)) > limit for r in counted))
@@ -238,10 +242,12 @@ def fill_in(points):
     """The points of one cell, in time order. What one of them did not record of its settings is what the next later one that did has:
     a session from before the records held the program's name ran the program of the first session that names it. Without this a
     comparison that goes back over a change would take such a session for one that ran like today's."""
-    known = {}
+    known = collections.defaultdict(dict)
     for p in reversed(points):
-        p["way"] = {**known, **(p.get("way") or {})}
-        known = {part: p["way"][part] for part in KEPT if part in p["way"]}
+        way = p.get("way") or {}
+        package = bool(way.get("Windows package"))
+        p["way"] = {**known[package], **way}
+        known[package] = {part: p["way"][part] for part in KEPT if part in p["way"]}
     return points
 
 
@@ -309,9 +315,15 @@ def system_words(old, new):
 
 # ---------------------------------------------------------------- two numbers of one runtime
 
+def different_programs(old, new):
+    return bool((old.get("way") or {}).get("Windows package")) != bool((new.get("way") or {}).get("Windows package"))
+
+
 def changes(old, new, metric="decode_tps", but=()):
     """How two points of one runtime were measured differently, in plain words; [] = nothing on record. A point has its "way", and
     beside it "prompt" (the version of the text), "harness" (the stamp) and "regime". but: parts that the caller judges itself."""
+    if different_programs(old, new):
+        return ["one set of runs used Google's package for Windows and the other used our own build"]
     one, other, found = old.get("way") or {}, new.get("way") or {}, {}
     for name in sorted({*one, *other} - {*but, *NOTED}, key=lambda n: (list(BEGINS).index(n) if n in BEGINS else len(BEGINS), n)):
         a, b = one.get(name, DEFAULTS.get(name)), other.get(name, DEFAULTS.get(name))
@@ -477,6 +489,8 @@ def words(name, value):
         return "different numbers of tokens from run to run"
     if name == "rest":
         return "no rest between the passes" if value == "0" else f"{value} seconds of rest ahead of the pass that counts"
+    if name == "cooling":
+        return "each launch waited until the phone was below a set temperature" if value == "waited" else "no launch waited for a temperature"
     if name == "prompt":
         return f"{value:,.0f} tokens"
     if name == "reply":
@@ -538,7 +552,7 @@ NOT_CALLED = "Shown, and called neither better nor worse."
 
 def why_not(old, new, metric):
     """Why two points of one cell are not compared, in one sentence for a reader, or ''."""
-    if not same_file(old, new):
+    if not different_programs(old, new) and not same_file(old, new):
         return "Not compared: the model file was replaced between the two runs."
     return reason(old, new, metric)
 
@@ -560,10 +574,11 @@ def reason(old, new, metric):
 def own_past(rows):
     """results/summary/own-past.json from the summary's rows. For each cell its runs in time order, and which pairs of them are not
     compared: "no" holds [place of the newer run, first and last place of the older ones, place of the metrics, place of the reason].
-    Read it with may_compare."""
+    Each folder has the point of the program its row shows (point_of). Read it with may_compare."""
     from regression_watch import point_of
+    from bench_common import in_cells
     cells = collections.defaultdict(lambda: collections.defaultdict(list))
-    for r in rows:
+    for r in in_cells(rows):
         cells[tuple(r.get(k) or "" for k in CELL)][os.path.basename(r.get("campaign") or "")].append(r)
     reasons, groups, known, out = {}, {}, {}, []
     for cell, runs in sorted(cells.items()):

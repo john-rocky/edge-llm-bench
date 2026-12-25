@@ -180,7 +180,7 @@ INT_KEYS = {"runs", "context-tokens", "context-was", "max-tokens", "cooldown", "
             "ubatch", "battery-max", "threads", "threads-prompt", "cpu-threads"}
 FLAG_KEYS = {"anchor", "manual", "local", "first"}        # value must be 1
 STR_KEYS = {"exclude", "exclude-on", "file", "backend", "recipe", "thinking", "engine-counters",
-            "engine-build", "revision", "drafter", "drafter-file", "sampler",
+            "engine-build", "revision", "drafter", "drafter-file", "sampler", "forms",
             # a competitor's release newer than the bench's pin, shown beside the pinned row: the cell's slot is
             # "<arm> <tag>" and takes only records stamped engineVersion=<tag>; the standing cell of the same arm
             # and model leaves those records out (docs/dashboard-cells-v1.md, "A newer release beside the pinned row")
@@ -530,6 +530,8 @@ def parse_line(line):
                 raise ValueError(f"drafter={v!r} (want on|off)")
             if k == "engine" and v not in ENGINES:
                 raise ValueError(f"engine={v!r} (want {'|'.join(sorted(ENGINES))})")
+            if k == "forms" and not re.fullmatch(r"[a-z0-9][a-z0-9._+-]*", v):
+                raise ValueError(f"forms={v!r} (want a word for the trial: webgpu-and-metal)")
             if k == "beside" and not BESIDE_TAG.match(v):
                 raise ValueError(f"beside={v!r} (want a release tag: v1.6.0, b13368)")
         else:

@@ -767,6 +767,8 @@ def _load_line(point):
 def loads_apart(old, new):
     """Why other programs, and no version, may have moved a number between two points, or ''. A load beside both, as a service that
     always runs, moves neither against the other; one that is not on record says nothing."""
+    if shared := [name for name, p in (("newer", new), ("older", old)) if judge.gpu_shared(p["platform"], p["arm"], p["a"])]:
+        return f"{judge.GPU_SHARED} beside the {shared[0]} number"
     cores = [p["a"].get("beside_cores") for p in (old, new)]
     if None in cores or abs(cores[0] - cores[1]) < _load_line(new):
         return ""

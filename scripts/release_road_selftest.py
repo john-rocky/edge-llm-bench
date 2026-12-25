@@ -112,6 +112,7 @@ class World:
             path = root / f"matrices/{name}.cells"
             path.write_text(path.read_text().replace("mac litert-lm example/mac short-chat\n", ""))
         shutil.copy(SCRIPTS.parent / "bench", root / "bench")
+        put(root, "methodology/widths.tsv", (SCRIPTS.parent / "methodology/widths.tsv").read_text(encoding="utf-8"))
         for folder in ("scripts", "android/bench", "android/ddp", "android/scripts"):
             (root / folder).mkdir(parents=True, exist_ok=True)
             for file in (SCRIPTS.parent / folder).glob("*.py"):

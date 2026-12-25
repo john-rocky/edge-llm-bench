@@ -267,8 +267,8 @@ Debug and Release builds give different numbers. Default to Release. If a number
 
 For runs where the variance matters (sustained-generation tasks, lifecycle tasks), publish the median of N>=3 runs and note the spread. Don't publish "best" numbers.
 
-A prompt speed names its slowest and its fastest run, "36.3 (runs 34.3 to 150.5)", where the fastest read the prompt more than 1.8 times as
-fast as the slowest. Launches of one session can differ that much, a short prompt on a phone above all; the number stays the median of all of them.
+Keep the median and name the two ends when their gap exceeds the width for this processor, task and metric
+in [widths.tsv](widths.tsv). For the first token the gap must also exceed 10 ms.
 
 ## 9. Disclose hardware state  <!-- slug: disclose-hw-state -->
 
@@ -756,7 +756,9 @@ Not yet, these rows are measured the older way:
   iPhone no program can read a ceiling; there a launch waits for the heat state "nominal".
 - We ask for no start temperature: nobody waits for a cool battery before using a phone. A number of a phone that was left to
   cool first stands only where no other session of that release and file has one, with the words "the phone was left to cool
-  before the start" (`left-to-cool`, §14).
+  before the start" (`left-to-cool`, §14). It has an order only with another number that waited too, and a runtime is not held
+  against its own past across such a wait. Where every launch of every engine of a list waited, two runtimes or more, their
+  numbers take their rows like those of any other set of runs.
 - On Android phones the runner records the battery's temperature when a launch starts (`conditions.batteryTemperatureInitialC`).
   The first records with it are from 20 September 2026, and about half of all Android records have it. No iPhone record has one.
   A comparison on an Android phone's CPU takes this into account. Where the side that is behind started 3 °C or more warmer, by
@@ -818,7 +820,7 @@ Not yet:
   seconds are read from up to two seconds before them on. A program below a fifth of a core is not in the log, nor is one that
   lived for a moment only. So the number is a lower bound, and it can be far too low. Our runners on the Mac can also record the
   time of all processors less the engine's own, and how long the GPU worked for other programs (`beside_host_cores`,
-  `beside_gpu_pct`). Both are empty where a record has no such reading, and that is not zero. Not yet: no order reads them.
+  `beside_gpu_pct`). Both are empty where a record has no such reading, and that is not zero. No order reads the first. The second counts in 16.7, no. 5.
 - Every other launch on a computer has one look. On the Mac and on Linux it is just before the launch. On Windows it is the
   second before and the second after it; the counters over the whole launch hold the engine's own work too. Such a look can miss
   a program that started later, and it can name one that had ended. So the words say when a number is from a look. On Linux the
@@ -1070,8 +1072,13 @@ One runtime is called faster only when all of these hold:
      it. A newest session whose passes were all made stays the row's, also where they failed: an older number would hide the
      failure. A phone session that compares just two versions of an engine gives way to a full weekly session of the
      same version and file. The other engines took no turns in the comparison.
+   - A runner may repeat a row the same night if the launches were too far apart, began warm or failed. When the second
+     attempt leaves a record, the number uses the launches of both attempts (`made_again`). On a repeated row, a launch that began hot does not
+     count if another one of the row did not. Hot means the heat state "serious" or worse. On an Android phone whose clock
+     ceiling was read, it means that ceiling more than 5 % down instead. The extra launches give the session no more weight.
    - Where one release has two such sessions that ran in the same way, one of them gives the number (`latest_session`). A
-     session whose launches waited until the phone was cool never takes the place of one that did not (16.2). On a phone's CPU
+     session that alone waited for the phone to cool never replaces one that did not (16.2). A list of two or more runtimes
+     counts like any other if every launch of every runtime waited. On a phone's CPU
      the clock comes next: a session in which the ceiling of the clock fell by more than 15 % during a launch that counts never
      stands before one in which it held (§13). One launch with the ceiling held stands before three without, for more launches
      do not give back the speed that the phone took away. The other session stays in the history. After that the
@@ -1161,7 +1168,8 @@ One runtime is called faster only when all of these hold:
    first token they must also differ by more than 10 ms. For texts the width is 5 % outside Android. On the published Android phones it is
    10 % on the CPU and, on the GPU and NPU, 20 % for replies and 30 % for prompts and the first token. A short chat has
    widths of its own on every device. For the first token the width on the GPU is 20 % on a Mac or an iPhone and 15 % on
-   Windows. For Android the public table gives 15 % on the GPU and 40 % on the CPU. The CPU of a Mac takes 10 %.
+   Windows. For public Android records it is 15 % on the GPU and 40 % on the CPU. The CPU of a Mac or Windows PC takes 10 %.
+   On the Windows CPU the short chat widths for replies and prompts are 15 % and 10 %.
    Each group of phones has its own table (see Colors of a row). Each of these distances is read at the far end of
    the span of no. 6.
    - Where a clock timed the whole call, add to the faster side's time what its own prompt and reply leave over, the
@@ -1184,12 +1192,26 @@ One runtime is called faster only when all of these hold:
      beside both held back both. A difference of less than one core asks for no larger lead. A faster row with one core more
      beside it needs its 10 % too: it may owe its lead to the clocks that the other programs held up. Beyond four cores beside
      the slower row there is no order, whatever the other row had.
-   - On another computer than a Mac, and beyond four cores, it is not known how much they can cost. There no lead is enough
-     beside the slower row, and beside the faster one it has to be more than 10 %.
-   - A Mac's CPU has lines of its own (`BESIDE_MAC_CPU`), for either row and whatever ran beside the other one. From half a
-     core to one core, the reply speed is ordered as usual, and the prompt speed and the first token take a lead of more than
-     10 %; in a short chat those two have no order. From one to two cores, the reply speed takes more than 10 %, and the other
-     two have no order until they are measured again. From two cores on no number has one.
+   - Another program on a Mac's GPU takes time from the engine there. From 1 % of the time on, the number of a GPU row is in
+     no order, however large the lead is (`beside_gpu_pct`, `render_leaderboard.BESIDE_GPU_PCT`). What a small share costs,
+     nobody has measured. macOS draws the screen with the GPU too. On 24 December 2026 an M4 Max showed 0.01 to 0.19 % GPU use
+     over five minutes without a model running.
+     These readings are not in this repository. The
+     share is a lower bound because the time of a program that ended in between is lost. A record without a reading keeps
+     its order.
+   - On the GPU of another computer than a Mac, and beyond four cores, it is not known how much they can cost. There no lead is
+     enough beside the slower row, and beside the faster one it has to be more than 10 %.
+   - On a CPU only the slower row owes something, whatever ran beside the faster one. The order stands where the lead is
+     larger than the usual distance and the largest loss that was ever seen with so much other work, taken together: 5 % and a
+     loss of 7 % ask for 1.05 x 1.07, a lead of 12.4 %. And the slowest launch of the faster row still has to beat the fastest
+     one of the slower row with that loss added. The loss goes by the machine, the engine, its number of threads, the number
+     and the task (`devices/beside-cost.tsv`), and it counts from five launches on. Where no such loss is on record, the row is
+     never called the slower one.
+   - Where fewer than half of a number's launches had other programs beside them, nobody has to know what those cost. The order
+     also stands if it holds with those launches taken as infinitely fast on the slower side, and as infinitely slow on the
+     faster one: the number is the middle one of its launches, and with fewer than half of them taken so it is still read from
+     launches that ran alone. A launch without a reading counts among them. The lead is then the usual distance. On a CPU
+     the faster side owes nothing, as above.
    - The lines for the GPU come from launches on the Mac's GPU, each read against the quiet launches of its row. Of 79 launches
      of LiteRT-LM, MLX and llama.cpp with a prompt of 1K tokens or more and one to 2.3 cores beside them, one read its prompt
      8.6 % slower. Of 15 launches of ExecuTorch and ONNX Runtime with two to four cores beside them, one replied 10.6 % slower.
@@ -1199,11 +1221,12 @@ One runtime is called faster only when all of these hold:
      beside a launch cost at most about half a percent of the reply speed. A cost for the prompt could not be told from the
      scatter between two launches. The largest steps between two launches there (6 % in a prompt, 5 % in a reply) stood in rows
      where the load did not explain them.
-   - The lines for the Mac's CPU come from launches of ExecuTorch and ONNX Runtime and a few of LiteRT-LM. With half a core to
-     one core beside them 19 replies were at most 3.2 % slower, and 6 prompts of 1K tokens or more at most 7.4 %. With one to
-     two cores one reply of 77 was more than 10 % slower (20.2 %), and two launches of one row with 1.28 and 1.31 cores beside
-     them read their prompt 85 % apart. The first token of a short chat differs by up to 28.9 % between quiet launches (one in
-     five by more than 10 %), so nobody can tell what other programs do to it.
+   - The cost depends on the CPU, the runtime and its thread count (`devices/beside-cost.tsv`). On an eight-core Linux CPU,
+     other work used one to two cores. With six threads, LiteRT-LM read prompts up to 11.1 % faster when it ran alone.
+     With four threads it once replied 21.3 % faster alone. With eight threads, llama.cpp gained up to 21 % in prompt
+     speed and 7 % in reply speed when it ran alone.
+     The Linux runs behind these figures are not in this repository. The first token of a short chat differs
+     by up to 28.9 % between quiet launches on the Mac's CPU, so nobody can tell there what other programs do to it.
    - A phone's number that a known fault of a release or a setting of ours holds down says so. It is never called the slower
      one, because nobody knows how much faster the row would be. It may still be called the faster one. Two cases are known
      (`known_low`), both on the CPU: ONNX Runtime 1.30.0 reads a prompt of 1,024 tokens or more too slowly, and ExecuTorch ran
@@ -1258,9 +1281,10 @@ does when it is known to change one of the two numbers by more than 5 %, until t
 show that two numbers are alike. We say it only of two numbers that meet every other condition, in two cases:
 
 - **In one session,** when the gap is within the width of no. 5. For example, on the CPU of a published Android phone the reply speeds
-  must be within 10 % for a text or 5 % for a short chat. Where the width exceeds 10 %, as for a text on an Android GPU,
-  no two numbers are called the same. Every run of both sides has to lie as near to the middle between the two numbers.
-  Where a single launch or other programs beside a launch made the pair's line wider, the pair stays open.
+  must be within 10 % for a text or 5 % for a short chat. Where the width exceeds 10 %, as for a text on an Android GPU or a
+  short chat's reply speed on the Windows laptop's CPU, no two numbers are called the same. Every run of both sides has to lie
+  as near to the middle between the two numbers. Where a single launch or other programs beside a launch made the pair's line
+  wider, the pair stays open.
 - **Between two sessions,** when the gap and what one and the same program differs by between sessions there stay within 10 %
   together: "about the same speed (within 10 %)". Every run has to lie within 10 % of that middle.
 
@@ -1321,6 +1345,8 @@ Not yet, our tables ask for less than this:
 - A public flag or a public file replaces the default there when runs in turn show the whole task, prompt and reply
   together, more than 5 % faster, and no tested model or task slower. The answer must still pass its check. The row names
   the setting.
+- A setting that changes what the app gets (for example, how much of the conversation it keeps in memory) leaves the maker's
+  default in place. Trials of such settings belong under `results/trials` and change no number in the tables.
 - "In turn", in these rules, means that both sides alternate inside one session, with two starts or more for each side on a
   phone's CPU and three or more everywhere else. A pair with one start for each side, always in the same order, is read by the
   line between two sessions (16.7, no. 1).
@@ -1563,6 +1589,7 @@ which counter sees what.
   for every runtime, ahead or behind. Where nobody has timed a file of that runtime both ways there, the two have no order,
   however large the lead is. No other runtime, task or device stands in for it, and `scripts/pair_orders.py --to-time` lists
   what has to be timed.
+  On Windows, Google's package of LiteRT-LM and our build have separate lines. Neither can stand in for the other.
   - The lines stand in `methodology/widths.tsv`, each with the sets of runs behind its largest effect. The count takes both
     kinds of passes where the launches of one set of runs made both. `scripts/widths.py --moves` writes every move behind the
     lines. With 1,024 tokens in and 256 out, four files of LiteRT-LM on the GPU of the Mac with M4 Max were timed with a new
@@ -1622,13 +1649,15 @@ which counter sees what.
   For Android phones listed in `devices/unpublished.tsv` the widths come from `methodology/widths-local.tsv` in your own checkout.
   If the table or line is missing, Android phones use 10 % on the CPU. On the GPU and NPU they use 20 % for replies
   and 30 % for prompts and the first word. The default elsewhere is 5 %.
-  The count compares launches of the same model file in one session. For texts of 1,000 tokens or more it uses files
-  of LiteRT-LM and llama.cpp. The table gives the largest differences, including those beyond the width.
+  The count compares launches of the same model file in one session. It uses only the last attempt for these widths.
+  Otherwise a repeated row could qualify with six launches while a steady row with three would fall short.
+  The comparison itself uses both attempts (16.7, no. 1).
+  For texts of 1,000 tokens or more the count uses files of LiteRT-LM and llama.cpp. The table gives the largest differences, including those beyond the width.
   For the short chat the count takes the smallest multiple of 5 % that at most one set in twenty exceeds.
   In the published Android records the widths for reply speed, prompt speed and time to the first token are
   5 %, 80 % and 40 % on the CPU and 15 %, 20 % and 15 % on the Galaxy S26 GPU. The NPU uses 30 %, 25 % and 40 % respectively.
   Most devices start the short chat too seldom in one session, so the count compares one session with the next.
-  On the GPU of a Galaxy S26 the speed depends on what ran before. The Windows counts come from one night on one laptop.
+  On the GPU of a Galaxy S26 the speed depends on what ran before. The Windows counts come from one laptop and include llama.cpp on its CPU.
   Linux and most NPUs use the widest measured neighbor below 100 % when there are too few sets.
   Both `./bench page` and `./bench compare` use `scripts/row_colours.py`. An order has more conditions (16.7, no. 5).
   - Green and bold: no other number of the row is faster by more than that. Numbers that are about the same are all green. The

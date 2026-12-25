@@ -47,7 +47,7 @@ from types import SimpleNamespace
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(HERE)
 sys.path.insert(0, HERE)
-from bench_common import DEVICE_DISPLAY, MIDDLE, atomic_write, get_records, launch_rows, left_out_here, left_out_records  # noqa: E402
+from bench_common import DEVICE_DISPLAY, in_cells, MIDDLE, atomic_write, get_records, launch_rows, left_out_here, left_out_records  # noqa: E402
 from build_summary import as_csv_row, device_row, iter_device_records, keyed_jsonl, mark_first_ever_launches, with_first_tokens  # noqa: E402
 from parsers import llama_bench_rate  # noqa: E402  (android/bench, on the path since build_summary)
 from prompt_clock import TIMED, engine_sum  # noqa: E402
@@ -543,6 +543,8 @@ def load_set(path, map_name, side, fixed=None, where=None, capped=False, said=No
         records, header, semicolons = read_file(path, {})
         map_name = guess_map(header)
         m = load_map(map_name)
+    if map_name == "device-runs" and not os.path.isdir(path):
+        records = in_cells(records)
     if not {"columns", "reader"} & set(m):  # it adds to the ready map
         m = {**load_map(guess_map(header)), **m}
     whole = records
@@ -628,9 +630,10 @@ def _sessions(folder):
 
 
 def _raw_records(folder):
-    """The rows build_summary.py would write for the records below a folder."""
+    """The rows build_summary.py would write for the records of a run's folder, or of every run in a results folder (as _sessions)."""
     rows, screens = [], {}
-    for path, record, key in iter_device_records([folder], with_source_key=True):
+    below = [os.path.join(folder, *parts) for parts in (("raw",), ("results", "raw"))]
+    for path, record, key in iter_device_records([folder] + [p for p in below if os.path.isdir(p)], with_source_key=True):
         row = device_row(path, record, screens, raw_dirs=[folder])
         if row is not None:
             row["source_record"] = key
@@ -1333,7 +1336,7 @@ def collect(data, keys=None):
         if data.counting:
             row.bits = arm_row([counted[0]["source"]])["quant"].rstrip("†")
             row.record = (counted[0]["source"].get("source"), counted[0]["source"].get("source_record"))
-            row.origin_text = " ".join(filter(None, row.record if str(row.record[0]).endswith(".jsonl") else row.record[:1]))
+            row.origin_text = " ".join(filter(None, row.record if str(row.record[0]).endswith((".jsonl", ".jsonl.attempt1")) else row.record[:1]))
             if os.path.isdir(data.path) and not str(row.record[0]).startswith("results/raw/"):
                 row.origin_text = os.path.join(data.path, row.origin_text)
             down = [fnum(s["source"].get("cpu_cap_start_drop_pct")) for s in counted]
@@ -1535,7 +1538,7 @@ def _record(row, source, key):
     """(where the record of a run lies, "" when it is not here; the record, None when it cannot be read)."""
     path = next((p for p in (os.path.join(r, str(source)) for r in row.side.roots) if os.path.exists(p)), "")
     try:
-        if path.endswith(".jsonl"):
+        if path.endswith((".jsonl", ".jsonl.attempt1")):
             return path, keyed_jsonl(path).get(key) or {}
         with open(path, encoding="utf-8") as fh:
             return path, json.load(fh)

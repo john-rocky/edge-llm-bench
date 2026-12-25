@@ -25,7 +25,6 @@ import argparse
 import collections
 import csv
 import datetime
-import glob
 import itertools
 import json
 import os
@@ -34,6 +33,8 @@ import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import render_leaderboard as board  # noqa: E402
+from bench_common import in_cells  # noqa: E402
+from build_summary import iter_device_records  # noqa: E402
 
 SINCE, FEWEST, MANY, SHARE = "2026-10-01", 5, 100, 0.99
 DOC = ("How far one and the same row was from itself in two sets of runs, in % of the smaller number: what a gap between two numbers of different sets of runs has "
@@ -270,19 +271,10 @@ def long_tables(found, folder, head):
 def revisions_of(raw):
     """A reader of the model file's revisions from the stored records: (set of runs, row) -> set."""
     known = collections.defaultdict(set)
-    for path in glob.iglob(os.path.join(raw, "**", "*.json*"), recursive=True):
-        with open(path, errors="replace") as file:
-            text = file.read()
-        if '"modelRevision"' not in text:
-            continue
-        for part in [text] if path.endswith(".json") else text.splitlines():
-            try:
-                record = json.loads(part)
-            except ValueError:
-                continue
-            if isinstance(record, dict) and record.get("modelRevision") and isinstance(record.get("model"), dict):
-                name = os.path.relpath(path, raw).split(os.sep)[0]
-                known[name, record.get("runtime"), record["model"].get("id"), record.get("task")].add(record["modelRevision"])
+    for path, record in iter_device_records([raw]):
+        if record.get("modelRevision") and isinstance(record.get("model"), dict):
+            name = os.path.relpath(path, raw).split(os.sep)[0]
+            known[name, record.get("runtime"), record["model"].get("id"), record.get("task")].add(record["modelRevision"])
     return lambda name, row: known.get((name, row["runtime"], row["model_id"], row["task"]), set())
 
 
@@ -306,7 +298,7 @@ def main():
     rows = []
     for name in [os.path.join(a.root, "results", "summary", "device-runs.csv"), *a.more]:
         with open(name, newline="") as file:
-            rows += list(csv.DictReader(file))
+            rows += in_cells(csv.DictReader(file))
     with open(systems, newline="") as file:
         silent = {r["device"] for r in rows if r["timestamp"] >= SINCE and "(DDP" not in r["device"]} - {line["device"] for line in csv.DictReader(file, delimiter="\t")}
     if silent and not a.own:

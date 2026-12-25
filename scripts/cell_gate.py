@@ -69,12 +69,11 @@ the records of the pass that counts
 judged as --basis cold judges its own, SPREAD left out: each comes from a
 launch of its own, and the CPU clock can vary between launches.
 
-Runners act on the verdict by quarantining the flagged capture (mac:
-<cell>.jsonl.attempt1, outside build_summary's *.jsonl glob; iPhone:
-device-jsonl-flagged/; Android: <run>.json.attempt1) and re-running ONCE. The
-flagged capture always stays on disk in raw — replaced wholesale, never mixed
-run-by-run (no-cherry-pick). A runner judging the retry passes the quarantined
-records as --previous so LEVEL can fire; a LEVEL retry stands, flagged.
+Runners keep the flagged capture in raw (<cell>.jsonl.attempt1 on Mac,
+device-jsonl-flagged/ on iPhone, <run>.json.attempt1 on Android) and repeat
+the whole row once. The summary counts eligible launches from both attempts.
+The runner passes the first attempt as --previous to check the retry against
+it. A retry flagged LEVEL stands with that flag.
 The Android runner also passes the records of the cell's last weekly sitting
 (same phone, same engine version), for the first capture as for the retry, so
 that a capture that is slow from its first run on is measured again.
@@ -201,7 +200,7 @@ def reference_level(previous, warm_basis):
     return statistics.median([v for v in vals if v >= top / 2])
 
 
-def main():
+def main(argv=None):
     ap = argparse.ArgumentParser()
     ap.add_argument("--runs", type=int, required=True)
     ap.add_argument("--spread-flag", type=float, default=5.0)
@@ -221,7 +220,7 @@ def main():
                     help="judge warm runs by COLLAPSE's 50%% bar, never by --spread-flag (a phone's CPU cells: "
                          "the clock can vary between launches)")
     ap.add_argument("files", nargs="*")
-    a = ap.parse_args()
+    a = ap.parse_args(argv)
 
     try:
         recs = load_records(a.jsonl, a.files)

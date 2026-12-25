@@ -50,12 +50,14 @@ run, or dirs that are not this checkout's to change). 77 dirs take about
   hand). `dev`: a name ending in `-dev`. `job (stopped)`: `-stopped-`
   in the name. Everything else is a `hand run`, including hand sittings that wrote a
   `SESSION.json` with another `job` text.
-- **Records** — what `scripts/build_summary.py` reads: `app-path*/*.json` and
-  `device-jsonl/*.json` at any depth and the dir's own `*.jsonl` (a Mac native-benchmark cell's
+- **Records** — the `.json` files directly in the session's `app-path*/` and `device-jsonl/` folders
+  and the `.jsonl` files directly in the session folder (a Mac native-benchmark cell's
   `.jsonl` of console lines only, `YARDSTICK_NATIVE_OK` by design, c32f4705, or a Core AI stock
   cell's, which opens with `YARDSTICK_BEGIN`, is read through the records imported to
-  `app-path-native/`; the Mac runner imports a Core AI stock cell's lines itself since 2026-12-20); quarantined captures (`*.attempt1`, `device-jsonl-flagged/`,
-  `*.quarantine-*`) are not records here either.
+  `app-path-native/`; the Mac runner imports a Core AI stock cell's lines itself since 2026-12-20).
+  The plan and protocol checks use the last attempt. Checks of numbers and replies also read the first launches
+  of a row repeated the same night (`*.attempt1`, `device-jsonl-flagged/`), as the summary does
+  (`build_summary.made_again`). Files ending in `.quarantine-*` supply no records.
 - **Files the commit would carry** — tracked or untracked and not ignored (`git ls-files`); outside
   a git work tree every file counts.
 - **The reply of each run** — `outputSample` (Apple); the stored `*.decoded.txt` (Android
@@ -174,7 +176,7 @@ every engine alike. Runs that are in no number (`firstEver`, a run that ended ba
 | `prompt-cut` | the prompt speed, from an engine that prints no token count | the launch's clock: too short to have read the whole prompt | check the prompt file on the device |
 | `reply-count` | how many tokens were made, and with it the reply speed | the letters of the stored reply (a Mac or iPhone record must have one; it holds the first 200 letters, a Linux record holds all of it) | read the log's end; a row whose count is wrong has no reply speed |
 | `reply-cut` | that the reply is whole | its last line: a reply below its budget that ends in the middle of a sentence. Where llama.cpp's server or ONNX Runtime says that the model ended it (`stopReason` "stop"), it is whole. LiteRT-LM and ExecuTorch do not say it: there an item of a list without full stops, a heading, a table row, an emoji or a script that is not Latin may end a reply too | read the log's end |
-| `changed-midway` | one engine and one file a row | the launches in their order | the launches are no repeats of one number: retake the row |
+| `changed-midway` | one engine and one file a row. Where the session's list (`SITTING.cells`) says `forms=`: two engines in turns, or two files, not both (a note in the `--json` file names them) | the launches in their order | the launches are no repeats of one number: retake the row |
 
 How far a true record strays was read on every stored record from 2026-11-23 to 2026-12-23 (277 sittings; Android, Mac and
 iPhone); the limits stand at the top of the module. A question whose second source is missing (the Mac and iPhone records name

@@ -21,13 +21,12 @@ import os
 import re
 import statistics
 
-from build_summary import record_arm
+from build_summary import made_again, record_arm
 import changed
 import count_moves
 import lab_pairs
 import list_copy
 from names import RUNTIMES, file_label, file_name, listed_file, model_name, own_build, runtime_of, same_version, version_key, version_name
-import set_aside  # noqa: E402
 from reasons import reason_text  # noqa: E402
 from records import PLATFORMS, SPEED_TASK, beside_of, file_of, list_lines, matches_sampler, platform_of, read_json, row_of, sampler_of
 import prompt_clock
@@ -1809,6 +1808,14 @@ def lists_of(folder):
 
 
 def _set_aside(folder, sitting):
-    """[(arm, model id, task, version, why)] of the records that a sitting has set aside (set_aside.records)."""
-    return [(arm, model_id, task, version, f"its runs were set aside in the folder {place}")
-            for arm, model_id, task, version, place, _ in set_aside.records(folder.raw, sitting)]
+    """Explain exclusions in known runner folders. Never inspect unrelated subdirectories."""
+    out = []
+    root = glob.escape(os.path.join(folder.raw, sitting))
+    paths = (path for place in ("device-jsonl-flagged", "incomplete-round[0-9]*")
+             for path in glob.glob(os.path.join(root, place, "*.json")))
+    for path in sorted(paths):
+        place, record = os.path.basename(os.path.dirname(path)), read_json(path)
+        if not made_again(path) and isinstance(record, dict) and isinstance(record.get("model"), dict):
+            out.append((record_arm(record), record["model"].get("id"), record.get("task"), str(record.get("engineVersion") or ""),
+                        f"its runs were set aside in the folder {place}"))
+    return out

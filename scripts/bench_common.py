@@ -196,6 +196,11 @@ def build_words(arm: str) -> str:
     return "build of the release's source" if arm != without_metal(arm) else ""
 
 
+def in_cells(rows):
+    """A set of runs that compares two forms of a runtime fills no cell for either form (build_summary.two_forms_of)."""
+    return [r for r in rows if not r.get("beside")]
+
+
 def engine_words(arm: str, engine: str) -> str:
     """The engine column of a row: the version, and which build of it ran where that is not the released one."""
     return ", ".join(filter(None, (engine, build_words(arm))))

@@ -105,6 +105,7 @@ FIRST_TOKEN_FIELDS = ["ttft_how", "ttft_least_ms", "ttft_most_ms", "ttft_engine_
 REPLY_FIELDS = ["first_step_in_reply_ms", "reply_tps", "reply_least_tps", "reply_most_tps"]
 # appended on 2026-12-23: what an engine does with the question before its own clock starts
 QUESTION_FIELDS = ["ttft_before_ms"]
+REPEAT_FIELDS = ["made_again"]
 # appended on 2026-12-24, behind source_record: which system the device ran (scripts/test_device_system.py)
 SYSTEM_FIELDS = ["security_patch", "os_build"]
 
@@ -354,6 +355,11 @@ class LeaderboardColumns(unittest.TestCase):
             self.assertEqual(generate_charts.cell_num(other, "android", "litert-lm-gpu", "org/one"), "—")
             self.assertEqual(generate_charts._cell_line(rows, "blue", "LiteRT", "android", "litert-lm-gpu", "org/one")[1], "21.0")
             self.assertEqual(generate_charts.cell_num(rows, "android", "litert-lm-gpu", "org/one"), "21.0")
+            for plat, field in (("android", "cold_median"), ("mac", "warm")):      # the mark stands where LEADERBOARD.md has it: at the number that orders are read from
+                a = {"cold_median": 40.0, "warm": 40.0, "shown_ranges": {"decode_tps": [30.0, 60.0, 3]}, "task": "short-chat"}
+                with patch.object(generate_charts, "cell", lambda *key: a):
+                    marked = [f for f in ("cold_median", "warm") if generate_charts._cell_line([], "blue", "LiteRT", plat, "litert-lm-gpu", "org/one", f)[2].endswith("⚠ runs 30.0 to 60.0")]
+                self.assertEqual(marked, [field])
 
 
 class SummaryColumn(unittest.TestCase):
@@ -405,7 +411,7 @@ class SummaryColumn(unittest.TestCase):
                          + ["run_flags"] + BENCH_FIELDS + ["model_sha256", "model_disk_mb", "model_bytes", "mem_peak_since_start_mb", "mem_way", "mem_state"] + FIRST_STEP_FIELDS
                          + PASS_FIELDS + STATE_FIELDS + BESIDE_FIELDS + SETUP_FIELDS + GPU_MEMORY_FIELDS
                          + LIBRARY_FIELDS + LENGTH_FIELDS + WORD_FIELDS + ["session_rejected"] + CACHE_FIELDS + BEFORE_FIELDS + SETTINGS_FIELDS
-                         + FIRST_TOKEN_FIELDS + REPLY_FIELDS + QUESTION_FIELDS + ["source_record"] + SYSTEM_FIELDS)
+                         + FIRST_TOKEN_FIELDS + REPLY_FIELDS + QUESTION_FIELDS + ["beside"] + REPEAT_FIELDS + ["source_record"] + SYSTEM_FIELDS)
         by_name = {os.path.basename(r["source"]): r["text_check"] for r in got}
         self.assertEqual(by_name, {"pass.json": "PASS",
                                    "fail.json": "FAIL:text-empty-or-degenerate",
@@ -707,7 +713,7 @@ class Dashboard(unittest.TestCase):
         grid = [ln for ln in md.split("### `short-chat`")[1].split("<details>")[0].splitlines()
                 if ln.startswith("| **") and "ceiling fell" in ln]
         self.assertEqual(len(grid), 1)
-        self.assertIn(f"4.0 ⚠ not tried with a Q4_0 file ⚠ 20% {mark}", grid[0])
+        self.assertIn(f"4.0 ⚠ not tried with a Q4_0 file ⚠ runs 3.60 to 4.40 {mark}", grid[0])
         text = "3 of 5 cells measured (1 only with launches whose clock ceiling was more than 15 % down, in no order (⚠)), 1 excluded with a reason, 1 failed the text check"
         self.assertIn(text, md)
         self.assertIn(text, page)
@@ -832,7 +838,7 @@ class Dashboard(unittest.TestCase):
         # Short-chat has no long-context exemption, so these runs depend on the accelerator exemption.
         short_chat = [dict(r, task="short-chat") for r in npu]
         # Its prompt is too short for a speed (prompt_clock), so what an order of the prompt is read from differs, and nothing else.
-        prompt = ("prefill_ordered", "prompt_ends", "prompt_words", "ranges")
+        prompt = ("prefill_ordered", "prompt_ends", "prompt_words", "ranges", "task")
         self.assertEqual(*({k: v for k, v in arm.items() if k not in prompt} for arm in (arm_row(short_chat), a)))
         self.assertTrue(render_leaderboard.shallow_cap(npu[1]))
         self.assertFalse(render_leaderboard.shallow_cap(dict(npu[1], task="short-chat"), arm="llama.cpp"))

@@ -196,7 +196,7 @@ class GpuTests(unittest.TestCase):
         gpu = {"beforeLaunch": {"deviceUtilizationPercent": 37}, "launch": {"seconds": 20.0, "othersGpuSeconds": 1.0, "othersGpuPercent": 5.0, "clients": 1, "gone": 0}}
         self.assertEqual(second["conditions"], {"busyOthers": ["another app:50%"], "hostLoad": {"beforeLaunch": before}, "hostGpu": gpu})
         self.assertEqual(first["conditions"], {"busyOthers": ["another app:50%"], "hostLoad": {"beforeLaunch": before, **own}, "hostGpu": gpu})
-        self.assertNotIn("Private", json.dumps([first["conditions"][k] for k in ("hostLoad", "hostGpu")]))
+        self.assertNotIn("Private", json.dumps(first))
 
 
 @unittest.skipUnless(hasattr(os, "wait4"), "the runner starts its programs as macOS and Linux do")

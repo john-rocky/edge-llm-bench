@@ -34,7 +34,7 @@ import names  # noqa: E402
 import rows as stored_rows  # noqa: E402
 import run_flags  # noqa: E402
 import standings  # noqa: E402
-from bench_common import drafter_of, get_records, left_out_here, left_out_records  # noqa: E402
+from bench_common import drafter_of, get_records, in_cells, left_out_here, left_out_records  # noqa: E402
 from cloud_week import settings as cloud_settings  # noqa: E402
 from reasons import reason_text  # noqa: E402
 from dashboard_plan import cells_key, plan_entries, turn_began  # noqa: E402
@@ -325,14 +325,14 @@ class Page:
 
     def __init__(self, rows, lists):
         self.rows, self.lists, self.tables = rows, lists, {}
-        days = [run["timestamp"][:10] for row in rows for run in row.runs if SPEED_TASK.match(row.task)]
+        days = [run["timestamp"][:10] for row in rows for run in in_cells(row.runs) if SPEED_TASK.match(row.task)]
         self.last_day = datetime.date.fromisoformat(max(days, default="2000-01-01"))
 
     def table(self, *key):
         """(platform, device, processor, task) -> (its lines, its rows)"""
         if key not in self.tables:
             runs = [{**run, "_record": run["source"], "_build": "", "_sha256": "", "_unit": ""} for row in self.rows
-                    if (row.platform, row.device, row.processor, row.task) == key for run in row.runs]
+                    if (row.platform, row.device, row.processor, row.task) == key for run in in_cells(row.runs)]
             rejected = {run["campaign"] for run in runs if run.get("session_rejected")}       # a clone without the records has only this
             rejected |= {name for name in {run["campaign"] for run in runs} if not session_of(name, self.lists.root).get("admitted", True)}
             withdrawn = {name: why for name in rejected if (why := withdrawn_words(session_of(name, self.lists.root)))}

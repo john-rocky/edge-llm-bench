@@ -138,6 +138,27 @@ class Rows(unittest.TestCase):
         self.assertIn(f"no line: {row['model_id']} {row['model_file']} {'0' * 12}", said)
         self.assertIn("1 of 2 files", said)
 
+    def test_a_replaced_file(self):
+        line = lambda sha, file, since, **more: {**dict.fromkeys(public_files.COLUMNS, "-"), "sha256": sha * 64, "file": file, "since": since,  # noqa: E731
+                                                 "repository": "org/x", "revision": "r", "grade": "1", **more}
+        lines = [line("a", "one.bin", "2026-01-01"), line("b", "one.bin", "2026-02-01"),
+                 line("c", "back.bin", "2026-01-01"), line("d", "back.bin", "2026-02-01"), line("c", "back.bin", "2026-03-01"),
+                 line("e", "day.bin", "2026-01-01"), line("f", "day.bin", "2026-01-01"),
+                 line("0", "old.bin", "2026-01-01"), line("0", "new.bin", "2026-01-01"), line("1", "old.bin", "2026-02-01")]
+        with tempfile.TemporaryDirectory() as folder, patch.object(public_files, "TABLE", str(Path(folder) / "files.tsv")):
+            public_files.load.cache_clear()
+            self.addCleanup(public_files.load.cache_clear)
+            public_files.write(public_files.TABLE, lines)
+            told = lambda name, sha, day="2026-04-01": public_files.replaced("org/x", name, sha and sha * 64, day)  # noqa: E731
+            for name, sha, want in (("one.bin", "a", True), ("one.bin", "b", False), ("back.bin", "c", False), ("back.bin", "d", True), ("day.bin", "e", False),
+                                    ("old.bin", "0", True), ("new.bin", "0", False), ("one.bin", "", False), ("one.bin", "9", False)):
+                self.assertEqual(told(name, sha), public_files.REPLACED if want else "", (name, sha))
+            self.assertEqual(told("one.bin", "", "2026-01-15"), public_files.REPLACED)      # no sum in the record: the content of its day
+        on_hub = [("one.bin", "b" * 64, "2026-02-01", "r"), ("back.bin", "d" * 64, "2026-04-01", "s"), ("day.bin", "7" * 64, "2026-04-02", "t"),
+                  ("other.bin", "8" * 64, "2026-04-02", "u"), ("new.bin", "-", "2026-04-02", "v")]
+        new = public_files.put_since(lines, on_hub)
+        self.assertEqual([(x["file"], x["sha256"][:1], x["since"], x["revision"]) for x in new], [("back.bin", "d", "2026-04-01", "s"), ("day.bin", "7", "2026-04-02", "t")])
+
 
 if __name__ == "__main__":
     unittest.main()

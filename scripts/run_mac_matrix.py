@@ -179,46 +179,9 @@ def matches_artifact(record, file):
             and (not digest or digest == file["sha256"]))
 
 
-def campaign_records(directory, *, exclude_comparisons=False):
-    """Read the existing device record shapes using literal directory traversal."""
-    from build_summary import comparison_campaign_of, keyed_jsonl
-
-    seen = set()
-    json_files = []
-    jsonl_files = []
-    comparisons = {}
-    for parent, _, names in os.walk(directory):
-        folder = Path(parent)
-        if folder == Path(directory) / "beside":  # the launches only a pair of releases is judged on (mac_beside.py)
-            continue
-        for name in sorted(names):
-            path = folder / name
-            if name.endswith(".json") and (folder.name.startswith("app-path") or folder.name == "device-jsonl"):
-                json_files.append(path)
-            elif name.endswith(".jsonl") and (folder == directory or folder.parent == directory):
-                jsonl_files.append(path)
-    for path in sorted(json_files) + sorted(jsonl_files):
-        if exclude_comparisons and comparison_campaign_of(path, comparisons) is not None:
-            continue
-        try:
-            records = {"": json.loads(path.read_text())} if path.suffix == ".json" else keyed_jsonl(path)
-        except (OSError, ValueError, AttributeError, TypeError):
-            continue
-        for key, record in records.items():
-            if not isinstance(record, dict):
-                continue
-            rid = record.get("id")
-            if rid and rid in seen:
-                continue
-            if rid:
-                seen.add(rid)
-            if isinstance(record.get("device"), str):
-                record["device"] = {"modelIdentifier": record["device"]}
-            device = record.setdefault("device", {})
-            if (path.suffix == ".jsonl" and path.parent.name == "raw"
-                    and device.get("modelIdentifier") in ("arm64", "", None)):
-                device["modelIdentifier"] = path.name.split("-", 1)[0]
-            yield str(path), record, key
+def campaign_records(directory, **options):
+    from build_summary import campaign_records as read
+    return read(directory, **options)
 
 
 def captured_hashes(directory):
@@ -328,9 +291,12 @@ def name_core_ai_file(directory, file):
     a comparison describe the bundle it staged and checked."""
     from bench_common import atomic_write
 
+    from build_summary import SET_ASIDE_MAC, made_again
+
     entries = json.loads(Path(os.environ["BENCH_EXTRA_CATALOG"]).read_text())["core-ai"]
     entry = next(entry for entry in entries if entry["id"] == file["model_id"])
-    for path in directory.glob("core-ai_*.jsonl"):
+    first = (p for p in directory.glob("core-ai_*" + SET_ASIDE_MAC) if made_again(str(p)))
+    for path in [*directory.glob("core-ai_*.jsonl"), *first]:
         records = [json.loads(line) for line in path.read_text(encoding="utf-8").splitlines() if line.strip()]
         for record in records:
             if (record.get("runtime"), record["model"].get("id")) == ("core-ai", file["model_id"]):
@@ -405,35 +371,32 @@ def build_records_summary(directory, summary_dir, root, raw_dirs, *, comparison=
     """Use the standard summary row and text-screen readers with literal record paths.
 
     A comparison capture passes its own campaign directory and comparison=True."""
-    from build_summary import DEVICE_FIELDS, atomic_write, comparison_campaign_of, device_row, mark_first_ever_launches
+    from build_summary import DEVICE_FIELDS, atomic_write, comparison_campaign_of, measurement_rows
 
-    screens, rows = {}, []
-    captures, comparisons = {}, {}
-    for source, record, key in campaign_records(directory, exclude_comparisons=root is None and not comparison):
+    rows, captures, comparisons = [], {}, {}
+    public = raw_dirs is None or str(directory) in raw_dirs
+    for source, record, row in measurement_rows(directory, raw_dirs=raw_dirs, campaigns=not public,
+                                                exclude_comparisons=root is None and not comparison):
         campaign = comparison_campaign_of(source, comparisons)
-        row = device_row(source, record, screens, raw_dirs=raw_dirs)
-        if row is not None:
-            # Private summaries admit comparison measurements with completed sidecars.
-            if campaign and campaign not in captures:
-                path = Path(campaign) / "compare.json"
-                captures[campaign] = None
-                if path.is_file():
-                    manifest = json.loads(path.read_text())
-                    files = {identity_of(f): f for f in capture_files(manifest)}
-                    captures[campaign] = files, captured_hashes(path.parent)
-            capture = captures.get(campaign)
-            if capture is not None:
-                files, hashes = capture
-                file = files.get((record.get("runtime"), row["model_id"]))    # a manifest names the program's runtime, whichever build it has
-                if (file is None or not file.get("capture_sha256")
-                        or file["capture_sha256"] != file["sha256"]
-                        or hashes.get(record.get("id")) != file["capture_sha256"]
-                        or not matches_artifact(record, file)
-                        or ((row["task"] or "").startswith(("short-chat", "long-context-")) and not row["text_check"])):
-                    continue
-            row["source_record"] = key
-            rows.append(row)
-    mark_first_ever_launches(rows)
+        # A summary made from another folder also takes comparisons whose compare.json is complete.
+        if campaign and campaign not in captures:
+            path = Path(campaign) / "compare.json"
+            captures[campaign] = None
+            if path.is_file():
+                manifest = json.loads(path.read_text())
+                files = {identity_of(f): f for f in capture_files(manifest)}
+                captures[campaign] = files, captured_hashes(path.parent)
+        capture = captures.get(campaign)
+        if capture is not None:
+            files, hashes = capture
+            file = files.get((record.get("runtime"), row["model_id"]))    # a manifest names the program's runtime, whichever build it has
+            if (file is None or not file.get("capture_sha256")
+                    or file["capture_sha256"] != file["sha256"]
+                    or hashes.get(record.get("id")) != file["capture_sha256"]
+                    or not matches_artifact(record, file)
+                    or ((row["task"] or "").startswith(("short-chat", "long-context-")) and not row["text_check"] and row["made_again"] != "first")):
+                continue
+        rows.append(row)
     rows.sort(key=lambda row: (row["campaign"], row["timestamp"] or ""))
     path = write_target(summary_dir / "device-runs.csv", root)
     path.parent.mkdir(parents=True, exist_ok=True)
@@ -545,12 +508,18 @@ def main(argv=None):
             for file in manifest["files"]:
                 if file["runtime"] == "core-ai":
                     name_core_ai_file(campaign_dir, file)
+            from build_summary import FIRST, made_again
             for _, record, _ in campaign_records(campaign_dir):
                 rid = record.get("id")
                 identity = record.get("runtime"), record.get("model", {}).get("id")
                 if not rid or identity not in verified or not matches_artifact(record, files[identity]):
                     raise ValueError(f"record {rid} does not match the staged artifact")
                 hashes[rid] = verified[identity]
+            for source, record, _ in campaign_records(campaign_dir, first_launches=True):
+                rid = record.get("id")
+                identity = record.get("runtime"), record.get("model", {}).get("id")
+                if rid and rid not in hashes and identity in verified and made_again(source) == FIRST and matches_artifact(record, files[identity]):
+                    hashes[rid] = verified[identity]
         if args.summary_dir is not None and campaign_dir.is_dir():
             write_target(campaign_dir / "text_screen.json", root)
             write_target(campaign_dir / "text_screen.json.tmp", root)
@@ -574,7 +543,7 @@ def main(argv=None):
             print(f"Summary: {path} ({count} rows)")
         if manifest is not None:
             from compare import comparison_rows, require_measured_cells
-            require_measured_cells(manifest, comparison_rows(campaign_dir, manifest, hashes))
+            require_measured_cells(manifest, comparison_rows(campaign_dir, manifest, hashes, first_launches=False))
         return 0
     except (OSError, ValueError, KeyError, TypeError) as exc:
         print(f"run_mac_matrix: {exc}", file=sys.stderr)

@@ -288,12 +288,21 @@ round. Two versions are called slower or faster only from one session
 (`./bench digest`), same as Apple.
 
 Capture gate (mac/iPhone parity, `scripts/cell_gate.py`): every completed
-cell is judged; HOT / DEAD / COLLAPSE quarantines the capture in raw
+cell is judged; HOT / DEAD / COLLAPSE / SPREAD renames its records in raw
 (`*.json.attempt1`) and re-runs the cell ONCE after `GATE_COOLDOWN`
 (default 180 s) — anchors immediately (a contended anchor refuses the whole
 session), payload cells after their last
 round. The retry is a consecutive block, disclosed in
 `session_provenance.txt` because it deviates from per-round interleaving.
+All launches of such a night count together, the first ones and the repeated
+ones (since 2026-12-24; before, the repeated ones stood alone, and that showed the
+better half: a run is not dropped for being slow). The number says how many of
+its launches are repeats. `made_again` in `device-runs.csv` says "first" or
+"again" (`build_summary.made_again`: the ending and the runner's note have to be
+there both, so a record set aside by hand stays out). Whether two rows took turns is
+asked of the first launches alone. A launch that began under a lowered clock limit
+(more than 5 % down) does not count where another one of the night began free
+(`began-hot`). A row that was set aside and never made again (`gate deferred`) stays out.
 A flagged retry stands with a `FLAGGED.txt` note; SHORT never retries
 (failed-runs-stay). The whole path runs device-free in CI:
 `android/bench/selftest.py` (fake adb, scripted engine output, real gate).

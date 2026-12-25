@@ -225,11 +225,11 @@ class Summary(unittest.TestCase):
         self.assertIn("{marked_value(a, a['ttft'], fmt(a['ttft']))}{ttft_note(a)}{at.get('ttft_ms', '')} |", source)
 
     def test_a_prompt_speed_whose_runs_lie_far_apart_names_both_ends(self):
-        """The median stays the number. Up to 1.8 times nothing is said."""
+        """The median stays the number. The exact boundary is included. The dashboard applies the width of the device and task."""
         said, silent = "30.0 to 150.0", ""
-        self.assertEqual([render_leaderboard.prompt_apart(s) for s in ([30.0, 150.0, 36.0], [100.0, 180.1], [100.0, 180.0], [50.0], [])],
+        self.assertEqual([render_leaderboard.prompt_apart(s, 80) for s in ([30.0, 150.0, 36.0], [100.0, 180.1], [100.0, 180.0], [50.0], [])],
                          [said, "100.0 to 180.1", silent, silent, silent])
-        cases = {"org/far": (36.0, 30.0, 150.0), "org/near": (36.0, 30.0, 40.0)}
+        cases = {"org/far": (36.0, 30.0, 150.0), "org/near": (36.0, 35.5, 36.5)}
         rows = [build_summary.as_csv_row(dict(first_text_row(160, 128, 126, 48.5, model=mid, minute=i), prefill_tps=speed))
                 for mid, speeds in cases.items() for i, speed in enumerate(speeds)]
         with tempfile.TemporaryDirectory(prefix="far-apart-") as tmp:

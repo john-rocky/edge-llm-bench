@@ -20,7 +20,10 @@ import sys
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 sys.path.insert(0, os.path.join(ROOT, "scripts"))
 from release_manifest import android_litert_release  # noqa: E402
-from bench_common import DEVICE_DISPLAY, get_records, left_out_here, logical_model  # noqa: E402
+from bench_common import DEVICE_DISPLAY, get_records, in_cells, left_out_here, logical_model  # noqa: E402
+
+JSON_RECORD = (".json", ".json.attempt1")
+JSONL_RECORD = (".jsonl", ".jsonl.attempt1")
 
 RUNS = os.path.join(ROOT, "results", "summary", "device-runs.csv")
 MAC_WORKS = False         # a Mac's row is refused so far (host.check)
@@ -98,7 +101,7 @@ def command_of(row, shared=False):
     """The same for a row of device-runs.csv, or None where `profile` runs no such row or nobody else can get its engine."""
     if not can_run(row["platform"], row["runtime"]) or not row.get("source") or not published(row):
         return None
-    key = f":{row['source_record']}" if row["source"].endswith(".jsonl") and row.get("source_record") else ""
+    key = f":{row['source_record']}" if row["source"].endswith(JSONL_RECORD) and row.get("source_record") else ""
     return command(row["source"] + key, shared=shared)
 
 
@@ -180,6 +183,7 @@ def find(name, rows):
     exact = [r for r in rows if r["source"] and (r["source"] == name or os.path.join(ROOT, r["source"]) == os.path.abspath(name))]
     if exact:
         return _campaign(exact[0], rows)
+    rows = in_cells(rows)       # a session that compared two forms of a runtime is no configuration's newest one; the name of its file finds it above
     full = [r for r in rows if name_of(r).lower() == " ".join(name.lower().split())]
     words = [w for w in re.split(r"[\s·|,;]+", name.lower()) if w]
     if not words:
@@ -216,14 +220,14 @@ def _from_record(record, source):
 
 def _record_file(path, key=None):
     """The record in a file that the reader named, of a .jsonl the one of this key, else the last."""
-    with open(path, encoding="utf-8", errors="replace") as fh:
-        text = fh.read().strip()
     try:
-        if key:
+        if path.endswith(JSONL_RECORD):
             from build_summary import keyed_jsonl
-            record = keyed_jsonl(path).get(key)
+            records = keyed_jsonl(path)
+            record = records.get(key) if key else records[next(reversed(records))] if records else None
         else:
-            record = json.loads(text.splitlines()[-1] if path.endswith(".jsonl") and text else text)
+            with open(path, encoding="utf-8", errors="replace") as fh:
+                record = json.load(fh)
     except ValueError:
         record = None
     parts = [record.get(k) for k in ("runtime", "task")] if isinstance(record, dict) else [None]
@@ -235,10 +239,9 @@ def _record_file(path, key=None):
 def record_of(name, rows=None):
     """(record, stored speeds) of a name. The speeds are those of every run of that campaign, so that the page can show
     the number the reader came from."""
-    path, dot, key = os.path.expanduser(name), "", ""
-    if ".jsonl:" in path:                                 # one record of a file that holds many, as command_of() writes it
-        path, dot, key = path.partition(".jsonl:")
-        path += ".jsonl"
+    path = os.path.expanduser(name)
+    match = re.fullmatch(r"(.+\.jsonl(?:\.attempt1)?):(.*)", path)
+    path, key = match.groups() if match else (path, "")
     rel = os.path.relpath(os.path.abspath(path), ROOT)
     if key:
         rows = load() if rows is None else rows
@@ -247,10 +250,10 @@ def record_of(name, rows=None):
             raise NoRow(f"{name}: no such record")
         record = _record_file(path, key) if os.path.isfile(path) else read_record(runs[0])
         return record, _stored(_campaign(runs[0], rows), rows) if runs else stored([_from_record(record, name)])
-    if os.path.isfile(path) and path.endswith(".jsonl"):
+    if os.path.isfile(path) and path.endswith(JSONL_RECORD):
         record = _record_file(path)
         return record, stored([_from_record(record, path)])
-    if os.path.isfile(path) and path.endswith(".json"):
+    if os.path.isfile(path) and path.endswith(JSON_RECORD):
         record = _record_file(path)
         rows = load() if rows is None else rows
         runs = [r for r in rows if r["source"] == rel]
@@ -274,11 +277,13 @@ def read_record(row):
         except (OSError, subprocess.SubprocessError):
             raise CannotProfile(f"the row's record is not in this clone, and git did not get it: {source}: "
                                 + get_records([source])) from None
-    if not source.endswith(".jsonl"):
+    if not source.endswith(JSONL_RECORD):
         return json.loads(text)
-    records = [json.loads(line) for line in text.split("\n") if line.strip()]
-    mine = [r for r in records if r.get("id") and r["id"] == row.get("source_record")]
-    return mine[0] if mine else next((r for r in records if r.get("timestamp") == row["timestamp"]), records[-1])
+    from build_summary import keyed_jsonl_text
+    records = keyed_jsonl_text(text)
+    if row.get("source_record") in records:
+        return records[row["source_record"]]
+    return next((r for r in records.values() if r.get("timestamp") == row["timestamp"]), records[next(reversed(records))])
 
 
 def _stored(runs, rows):
@@ -380,7 +385,7 @@ def in_same_folder(name, record, runtime):
     runs one model (each runtime's file lies in a repository with a name of its own); a campaign's folder has many models."""
     from build_summary import comparison_campaign_of
     path = os.path.expanduser(name)
-    if not (os.path.isfile(path) and path.endswith((".json", ".jsonl"))):
+    if not (os.path.isfile(path) and path.endswith(JSON_RECORD + JSONL_RECORD)):
         return None
     found, folder = [], os.path.dirname(os.path.abspath(path))
     for other in sorted(os.path.join(folder, f) for f in os.listdir(folder) if f.endswith((".json", ".jsonl"))):

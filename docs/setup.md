@@ -125,7 +125,8 @@ from its published release. [`windows/README.md`](../windows/README.md) has the 
 ## What the harness checks while it measures
 
 On the Mac and the iPhone, a run that starts hot, whose trials spread widely, or that records no decoding is set aside
-and repeated once (`scripts/cell_gate.py`). What still fails is marked ⚠ in the leaderboard and the charts.
+and repeated once (`scripts/cell_gate.py`). Both attempts count, except one that began at the heat state "serious" or worse when the
+other did not. What still fails is marked ⚠ in the leaderboard and the charts.
 
 On Android, a run waits until the phone reports its normal temperature, and only one benchmark at a time can use a phone
 ([methodology](../methodology/android.md)). The engine starts on the cores that this bench uses on that phone, and each launch

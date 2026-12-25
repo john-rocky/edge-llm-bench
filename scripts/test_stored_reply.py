@@ -965,11 +965,11 @@ class StoredRecords(unittest.TestCase):
               "reply-in-portuguese": 5,
               "reply-not-an-answer": 1,
               "reply-not-checked": 8,
-              "reply-not-kept-whole": 920,
+              "reply-not-kept-whole": 1064,
               "reply-off-task": 3,
-              "reply-over": 156,
+              "reply-over": 158,
               "reply-repeats-itself": 9,
-              "reply-stopped": 46,
+              "reply-stopped": 54,
               "reply-without-its-prompt": 4}
 
     def test_two_launches_with_only_the_beginning_of_their_reply_keep_their_number(self):
@@ -1004,11 +1004,15 @@ class StoredRecords(unittest.TestCase):
         found, replies = collections.Counter(), set()
         for source in sources:
             path = os.path.join(build_summary.ROOT, source)
-            with open(path, encoding="utf-8") as fh:
-                records = [json.loads(line) for line in fh if line.strip()] if path.endswith(".jsonl") else [json.load(fh)]
+            if path.endswith((".jsonl", build_summary.SET_ASIDE_MAC)):
+                records = build_summary.keyed_jsonl(path).values()
+            else:
+                with open(path, encoding="utf-8") as fh:
+                    records = [json.load(fh)]
             for rec in records:
                 found.update(re.sub(r"-\d+-of-\d+$", "", flag) for flag in stored_reply.flags(path, rec))
                 replies.add(stored_reply.stored(path, rec)[1] or "")
+        self.maxDiff = None
         self.assertEqual(dict(found), self.COUNTS)
         for reply in replies:       # letter by letter, as the two rules say it
             letters = [ch for ch in reply if ch.isalpha()]

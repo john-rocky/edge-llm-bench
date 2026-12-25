@@ -51,7 +51,7 @@ READERS = ["android/bench/run_campaign.py", "scripts/beside_guard.py", "scripts/
            "scripts/llama_release_check.py", "scripts/pair.py",
            "scripts/run_flags.py", "scripts/session_check.py"]
 # one flag of each line of the table that ends the run, and of each that tells something
-ENDING = ["low-power-mode", "engine-exit-1", "engine-exit-None", "engine-exit--9", "engine-timeout", "timeout", "host-adb-failure",
+ENDING = ["low-power-mode", "began-hot", "engine-exit-1", "engine-exit-None", "engine-exit--9", "engine-timeout", "timeout", "host-adb-failure",
           "run raised", "warm-up raised", "stop-error", "stop-cancelled", "stop-hang",
           "stop-max_length", "status-failed", "withdrawn", "cloud-week-incomplete",
           "endurance-crash", "benchmark-iteration-count-1-expected-2", "iteration-1-incomplete-metrics",
@@ -279,7 +279,7 @@ class Table(unittest.TestCase):
         # and those scripts/stored_reply.py reads off the stored reply
         every |= {f for f in OFF_TEXT + TELLING if f.startswith("reply-")}
         for pattern, *_ in run_flags.TABLE:
-            if not pattern.startswith(("stop-", "status-", "endurance-", "reply-fell-", "drafter-", run_flags.PROMPT_CLOCK_EARLY, run_flags.LOGIN, run_flags.COOLED, "low-power-mode", run_flags.BATTERY_LOW, run_flags.SAMPLED, run_flags.WITHDRAWN, run_flags.INCOMPLETE)):
+            if not pattern.startswith(("stop-", "status-", "endurance-", "reply-fell-", "drafter-", run_flags.PROMPT_CLOCK_EARLY, run_flags.LOGIN, run_flags.COOLED, run_flags.BEGAN_HOT, "low-power-mode", run_flags.BATTERY_LOW, run_flags.SAMPLED, run_flags.WITHDRAWN, run_flags.INCOMPLETE)):
                 self.assertTrue([flag for flag in every if re.fullmatch(pattern, flag)], f"no runner writes {pattern}")
 
     def test_every_file_that_names_the_flags_is_known_here(self):
@@ -539,7 +539,7 @@ class Pool(unittest.TestCase):
         for host, cores in (({**before, **launch, **one}, 12.0), ({**before, **launch}, 10.0), (before, None), (None, None), ([], None), ({"pass": None}, None), ({"pass": {}}, None)):
             self.assertEqual(its(host), (0.9, "before the start", cores), host)
 
-    def test_the_gpu_of_others_is_a_number_of_the_row_and_no_reason(self):
+    def test_the_gpu_of_others_is_a_number_of_the_row_and_the_largest_one_counts(self):
         def row(i, host):
             made = record(i, 20.0 + i)
             made["conditions"].update({} if host is None else {"hostGpu": host})
@@ -548,7 +548,7 @@ class Pool(unittest.TestCase):
         hosts = {"pass": one, "launch": launch}, {"launch": launch}, {"beforeLaunch": {"deviceUtilizationPercent": 99}}, None
         with_it, without = rows_of([row(i, h) for i, h in enumerate(hosts)]), rows_of([row(i, None) for i in range(4)])
         self.assertEqual([r["beside_gpu_pct"] for r in with_it], ["60.0", "5.0", "", ""])
-        self.assertEqual(arm_row(with_it), arm_row(without))
+        self.assertEqual({**arm_row(without), "beside_gpu": 60.0}, arm_row(with_it))       # no other number moves
 
     def test_a_run_whose_flag_tells_something_counts(self):
         for flag in TELLING:
@@ -692,7 +692,7 @@ class Surfaces(unittest.TestCase):
         c = by_model["org/model"]
         self.assertEqual((c["status"], c["decode_tps"], c["n"], c["run_ended"]),
                          ("measured", 21.0, 2, "engine-timeout (1 of 3 runs)"))
-        self.assertIn("| 21.0 ⚠ 10% ✕ left out: engine-timeout (1 of 3 runs) |", md)
+        self.assertIn("| 21.0 ✕ left out: engine-timeout (1 of 3 runs) |", md)
         for mid, why in (("org/all", "engine-exit-1 (2 of 2 runs)"), ("org/off", "backend-not-registered (1 of 1 runs)")):
             c = by_model[mid]
             self.assertEqual((c["status"], c["reason"], c["decode_tps"], c["n"]), ("run-ended", why, None, 0))

@@ -20,6 +20,7 @@ sys.path.insert(0, SCRIPTS)
 import build_summary  # noqa: E402
 import lab_pairs  # noqa: E402
 import list_copy  # noqa: E402
+from bench_common import in_cells  # noqa: E402
 import measured_files  # noqa: E402
 import run_flags  # noqa: E402
 from render_dashboard import arm_of, load_admission, withdrawn_words  # noqa: E402
@@ -122,6 +123,7 @@ def read(results, say=lambda words: None):
     build_summary.mark_first_ever_launches(folder.rows)     # as in the summary: a launch that built the cache is out with every pass
     build_summary.mark_the_models_word(folder.rows)
     build_summary.cpu_library.fill(folder.rows)
+    folder.rows[:] = in_cells(folder.rows)
     say("looking for files that cannot be read")
     folder.broken += [(_rel(folder, p), why) for p, why in _unreadable(folder.raw, seen)]
     for name in sorted(set(os.listdir(folder.raw))):
@@ -233,25 +235,25 @@ def _unreadable(raw, seen):
     """Record files that iter_device_records passed over without a word, with the reason. A file it dropped as a
     copy of a record it had read is not one of them."""
     out = []
-    patterns = (("**", "app-path*", "*.json"), ("**", "device-jsonl", "*.json"), ("*.jsonl",), ("*", "*.jsonl"))
-    for pattern in patterns:
-        for path in sorted(glob.glob(os.path.join(raw, *pattern), recursive=True)):
-            if path in seen or build_summary.comparison_campaign_of(path, {}) is not None:
-                continue
-            try:
-                if path.endswith(".jsonl"):
-                    with open(path, encoding="utf-8", errors="replace") as fh:
-                        if not any(line.lstrip().startswith("{") for line in fh):
-                            continue        # a console log under that name: it holds no record, and none is lost with it
-                    build_summary.keyed_jsonl(path)
-                    continue
-                with open(path, encoding="utf-8") as fh:
-                    if not isinstance(json.load(fh), dict):
-                        raise ValueError("not a JSON object")
-            except AttributeError:
-                out.append((path, "a line in it is not a JSON object"))
-            except (OSError, ValueError) as error:
-                out.append((path, f"not readable as JSON ({str(error)[:80]})"))
+    comparisons = {}
+    for path in build_summary.record_paths([raw]):
+        if path in seen or build_summary.comparison_campaign_of(path, comparisons) is not None:
+            continue
+        first = build_summary.first_file(path)
+        # Android notes identify a retry even if its JSON was damaged. On
+        # Apple devices the gate needs readable data to establish a retry.
+        if path.endswith(build_summary.SET_ASIDE) and not build_summary.made_again(path):
+            continue
+        try:
+            if path.endswith(".jsonl"):
+                with open(path, encoding="utf-8", errors="replace") as fh:
+                    if not any(line.lstrip().startswith("{") for line in fh):
+                        continue        # native console log
+            if not build_summary.file_records(path) and first:
+                raise ValueError("empty file")
+        except (OSError, ValueError, AttributeError, TypeError) as error:
+            reason = "unreadable first attempt" if first else "not readable as JSON"
+            out.append((path, f"{reason} ({str(error)[:80]})"))
     return out
 
 

@@ -65,6 +65,7 @@ import render_leaderboard as board  # noqa: E402
 import validate_cells  # noqa: E402
 import fastest_forms  # noqa: E402
 import form_answers  # noqa: E402
+from bench_common import in_cells  # noqa: E402
 from fastest_forms import METRICS, OTHER_WORK, TABLE, Broken, cells_of, engine, factors, fits, in_form, numbers, older, on_device, pinned, place_of  # noqa: E402
 from form_answers import width  # noqa: E402
 
@@ -133,9 +134,9 @@ def newest_rows(summary, schedule):
     sessions that a page takes (SHOWN, and those the schedule names), with its model by the name the tables have, its device as the pages show it."""
     displays = {d["identifier"]: d["display"] for d in schedule["devices"].values() if d.get("identifier") and d.get("display")}
     out, named = {}, json.dumps(schedule.get("page_only_campaigns", []))
-    for r in summary:
+    for r in in_cells(summary):
         campaign = os.path.basename(r["campaign"].rstrip("/"))
-        if not campaign or r.get("beside") or not SHOWN.search(campaign) and campaign not in named:      # beside: a session that compares two forms of one runtime fills no table
+        if not campaign or not SHOWN.search(campaign) and campaign not in named:
             continue
         if OTHER_WORK.match(r["task"]) or engine(r["runtime"]) in NOT_COMPARED or not (r["decode_tps"] or r["prefill_tps"]):
             continue

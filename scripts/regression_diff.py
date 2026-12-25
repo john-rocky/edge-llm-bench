@@ -33,6 +33,7 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 SUMMARY = os.path.join(ROOT, "results", "summary")
 sys.path.insert(0, os.path.join(ROOT, "scripts"))
 import gone  # noqa: E402
+from bench_common import in_cells  # noqa: E402
 
 
 def rebuild_summary():
@@ -43,7 +44,7 @@ def rebuild_summary():
 
 def load_csv(name):
     with open(os.path.join(SUMMARY, name)) as fh:
-        return list(csv.DictReader(fh))
+        return in_cells(csv.DictReader(fh))
 
 
 # ---------------- quality ----------------

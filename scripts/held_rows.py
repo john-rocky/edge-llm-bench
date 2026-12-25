@@ -163,13 +163,14 @@ class Dir:
 
     def __init__(self, name, session, members, cells=(), files=()):
         self.name, self.session = name, session or {}
+        self.owners = members          # all physical files, including repeated record IDs
         self.members = members          # [{"group", "key", "build", "record" (path in the dir), "raw_log", "row"}]
         self.cells = list(cells)        # [{"group", "text", "have", "runs", "launches"}] the runnable rows of the cells file; empty: not read
         self.files = list(files)        # the paths in the dir a commit would carry
 
     @property
     def groups(self):
-        return {m["group"] for m in self.members}
+        return {m["group"] for m in self.owners}
 
     def anchor_group(self):
         a = next((a for a in ((self.session.get("anchor") or {}).get("anchors") or []) if a.get("primary")), None) or {}
@@ -206,10 +207,10 @@ class Dir:
 
 def read_dir(top, name, files, screens=None):
     """The Dir of results/raw/<name>. `files`: the paths of the checkout a commit of it would carry."""
-    from build_summary import as_csv_row, device_row, mark_first_ever_launches
+    from build_summary import device_row
     from dashboard_job import MAC_BESIDE_RUNTIMES, PLATFORM_TOKEN, beside_cell_of
     import list_copy
-    from session_check import cells_of, list_ran, load_records, prefill_key, read_session
+    from session_check import cells_of, list_ran, load_records, measurement_rows, prefill_key, read_session
     path = os.path.join(top, "results", "raw", name)
     session = read_session(path) or {}
     screens = {} if screens is None else screens
@@ -224,21 +225,33 @@ def read_dir(top, name, files, screens=None):
         listed = [c for c in listed if c["platform"] == plat and not c["exclude"] and key not in c["exclude_on"]
                   and not (plat == "mac" and c.get("base_arm") and c["runtime"] not in MAC_BESIDE_RUNTIMES)]
     members, owner, ran = [], collections.defaultdict(set), collections.defaultdict(set)
+    duplicates = []
+    measured = measurement_rows(path, f"results/raw/{name}", screens,
+                                on_duplicate=lambda p, rec, key: duplicates.append((p, rec)))
+    by_source = {(p, rec.get("id")): row for p, rec, row in measured}
     for p, rec in recs:
-        row = device_row(p, rec, screens, campaign=f"results/raw/{name}") if rec else None
+        if rec is None:
+            continue
+        row = by_source.get((p, rec.get("id"))) or device_row(p, rec, screens, campaign=f"results/raw/{name}")
         if row is None:
             continue
-        row = as_csv_row(row)
         what = (row["runtime"], row["model_id"], row["task"])
         c = beside_cell_of(listed, plat, *what, p)
         owner[what].add(c["line"] if c else None)
         ran[(*what, c["line"] if c else None)].add((p, rec.get("id")) if p.endswith(".jsonl") else re.sub(r"_iter\d+\.json$", "", p))
+    owners = []
+    for p, rec in duplicates:
+        row = device_row(p, rec, screens, campaign=f"results/raw/{name}")
+        if row is not None:
+            owners.append((p, rec, row))
+    for p, rec, row in [*measured, *owners]:
+        what = (row["runtime"], row["model_id"], row["task"])
+        c = beside_cell_of(listed, plat, *what, p)
         tag = c["opts"]["beside"] if c else ""
         members.append({"group": row_group(*what, tag), "row": row, "build": row.get("engine_version") or "",
                         "key": (*prefill_key(row)[2:], (rec.get("model") or {}).get("sha256") or "", tag),
                         "record": os.path.relpath(p, path), "raw_log": (rec.get("provenance") or {}).get("rawLog"),
                         "exit": (rec.get("conditions") or {}).get("exitCode")})
-    mark_first_ever_launches([m["row"] for m in members])
     cells, runs = [], collections.Counter()
 
     def owner_of(c):        # the pinned rows of one runtime, model and task share their captures' names here
@@ -252,13 +265,15 @@ def read_dir(top, name, files, screens=None):
                       "have": (c["line"] if c.get("base_arm") else None) in owner.get((arm, c["model_id"], c["task"]), ()),
                       "runs": runs[owner_of(c)], "launches": len(ran.get(owner_of(c), ()))})
     base = f"results/raw/{name}/"
-    return Dir(name, session, members, cells, [f[len(base):] for f in files if f.startswith(base)])
+    directory = Dir(name, session, members[:len(measured)], cells, [f[len(base):] for f in files if f.startswith(base)])
+    directory.owners = members
+    return directory
 
 
 def record_files(record, files, raw_log=None):
     """The files of one record: itself, its log, and what carries its name. A capture is named <row>_<time>[_run<n>]
     [_iter<n>].<ext>; a Mac row's runs are the lines of one <row>.jsonl; an iPhone row has one console_<row>.txt."""
-    base = os.path.basename(record)
+    base = os.path.basename(record).removesuffix(".attempt1")
     folder = os.path.dirname(record)
     stem = re.sub(r"(?:_iter\d+)?\.(?:json|jsonl)$", "", base)
     row = re.sub(r"_\d{4}-\d\d-\d\dT.*$", "", stem)
@@ -303,7 +318,7 @@ def plan(results, dirs):
             rule, detail, records = f["rule"], f["detail"], set(f.get("records") or ())
             if rule == "flagged" and "DEGENERATE" in detail:
                 rule = "flagged-text"
-            about = [m for m in d.members if m["record"] in records]
+            about = [m for m in d.owners if m["record"] in records]
             if rule == "runner-exit" and d.exit_of_releases(r["findings"]):
                 continue        # the lines of FAILURES.txt say the same, each with its row
             if rule == "partial":
@@ -399,7 +414,7 @@ def held_files(d, groups, all_groups):
     """The files of `groups` in a dir, relative to the checkout; one that a row outside `all_groups` needs too (a log two
     rows share) is not among them."""
     out, others = set(), set()
-    for m in d.members:
+    for m in d.owners:
         if m["group"] in groups:
             out |= record_files(m["record"], d.files, m.get("raw_log"))
         elif m["group"] not in all_groups:

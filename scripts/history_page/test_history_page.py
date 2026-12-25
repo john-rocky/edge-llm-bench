@@ -562,6 +562,48 @@ class HistoryPage(unittest.TestCase):
             self.assertNotIn("it has not been measured here yet", page)
             self.assertIn("See LiteRT-LM in the LFM3-1.7B 4-bit row on the Galaxy S26 (cloud), GPU, 1,024 tokens in, 256 tokens out.", page)
 
+
+    def test_an_unreadable_first_attempt_is_listed_if_the_runner_made_it_again(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            results = Results(tmp)
+            folder = Path(results.path, "raw", "night", "app-path-android")
+            folder.mkdir(parents=True)
+            stem = "llama.cpp_org_model_short-chat_2026-12-23T00-0"
+            (folder / "session_provenance.txt").write_text("gate retry llama.cpp org/model short-chat verdict=SPREAD 12\n")
+            first = folder / f"{stem}1-00_run1.json.attempt1"
+            first.write_text("cut off")
+            (folder / f"{stem}2-00_run1.json").write_text("{}")
+            (folder / "set-aside-by-hand.json.attempt1").write_text("cut off")
+            self.assertEqual([Path(path).name for path, _ in records.read(results.path).broken], [first.name])
+
+    def test_a_damaged_mac_first_attempt_is_unreadable_even_without_gate_evidence(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            results = Results(tmp)
+            folder = Path(results.path, "raw", "night-mac")
+            folder.mkdir(parents=True)
+            (folder / "cell.jsonl").write_text('{"id":"retry"}')
+            first = folder / "cell.jsonl.attempt1"
+            for damaged in ('{"id":"broken"', "", '{"id":"earlier"}\n{'):
+                first.write_text(damaged)
+                found = records.read(results.path)
+                self.assertEqual([(Path(path).name, why.split(" (")[0]) for path, why in found.broken],
+                                 [(first.name, "unreadable first attempt")])
+                self.assertFalse(found.rows)
+                self.assertEqual([r["id"] for _, r in records.build_summary.iter_device_records([found.raw])], ["retry"])
+
+    def test_the_first_attempt_of_a_repeated_iphone_row_is_not_reported_as_missing(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            folder = records.Folder(tmp)
+            path = Path(folder.raw, "night", "device-jsonl-flagged")
+            path.mkdir(parents=True)
+            quarantine = path.parent / "quarantine"
+            quarantine.mkdir()
+            (quarantine / "other.json").write_text(json.dumps({"runtime": "llama.cpp", "model": {"id": "other"}}))
+            for model in ("repeated", "set-aside"):
+                (path / f"{model}.json").write_text(json.dumps({"runtime": "llama.cpp", "model": {"id": model}}))
+            with unittest.mock.patch.object(news, "made_again", lambda p: str(p).endswith("/repeated.json"), create=True):
+                self.assertEqual([r[1] for r in news._set_aside(folder, "night")], ["set-aside"])
+
     def test_a_number_says_what_is_known_to_hold_it_down(self):
         """Each speed of the release that is known for it, in the first tables and in those of the device, and no other number."""
         for day, phone, ort in (("2026-10-08", "SM-S942Q", "1.30.0"), ("2026-10-15", "Pixel 8a", "1.30.0"), ("2026-10-16", "Pixel 9", "1.31.0")):
@@ -4426,6 +4468,14 @@ class HistoryPage(unittest.TestCase):
         self.assertEqual(page.count("The runs of this number lie far apart: runs 0.4 to 0.9."), 1)
         self.assertIn("<li>※ its runs lie far apart: Qwen3-0.6B (LiteRT-LM)</li>", page)
         self.assertNotIn("runs 99", page)
+        self.assertNotIn("±", page)
+
+    def test_runs_beyond_the_width_have_their_ends_in_the_entry_alone(self):
+        wide = {"each": [(50.0, 1000.0), (66.0, 1001.0), (52.0, 999.0)]}
+        self.results.session("2026-12-23", [("litert-lm-gpu", "v0.21.0", 1, 100, wide), ("llama.cpp-gpu", "b13500", 13, 800)], run="0001")
+        page = self.page()
+        self.assertEqual(page.count("runs 50.0 to 66.0"), 1)        # in the entry alone
+        self.assertIn("Runs that lie far apart include decode, runs 50.0 to 66.0.", page)
 
     def test_the_run_range_and_colours_are_the_same_with_both_tables(self):
         task = {"task": "native-benchmark-20x128"}
@@ -5093,6 +5143,14 @@ class HistoryPage(unittest.TestCase):
                                 ("1.0.0-10-gbd3c539", False), ("main-5dcf06020", False), ("main@1dadd00c (LiteRT-LM main 2026-09-17)", False), ("f" * 40, False),
                                 ("0.2.0+static-inputs-patch", False), ("own-head-12345678", False)):
             self.assertEqual(judge.by_number(engine), fetched, engine)
+
+    def test_runs_in_two_folders_keep_their_paths(self):
+        runs = [{"record": f"raw/day/{folder}/run.json", "gpu": None, **dict.fromkeys(page_module.S.METRICS, 1)}
+                for folder in ("device-jsonl-flagged", "device-jsonl")]
+        shown = page_module.runs_table({"runs": runs, "gpu_mem": None, "ttft_ms": 1, "a": {"engine": "v0.21.0"}})
+        self.assertIn("Record in <code>raw/day</code>", shown)
+        for run in runs:
+            self.assertIn(run["record"].removeprefix("raw/day/"), shown)
 
     def test_a_table_prints_the_number_that_its_colour_goes_by(self):
         """LiteRT-LM's own clock stops one step before the first output token. With that step on record the number is lower than the engine's own. Else it is an

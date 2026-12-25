@@ -12,6 +12,11 @@ the pages count, and a launch gives one number, whatever passes it made. On the 
 engine's file cache is in the count too (WITH_THE_BUILDER; the column with_the_launch_that_built_the_cache), because few sets would be left without it.
 The Windows CPU package still needs a load when caching is on. A launch that wrote the weights never counts.
 
+When the runner made a row twice in one night, the count takes its last attempt. Pooling both would admit an unsteady row with six launches while
+leaving out a steady one with three. The second attempt runs as a block after the first attempts of both engines, so the two attempts do not run in
+turn in one session. The row's number still takes both attempts, and whether an unsteady row can be called faster is decided by fairness-rules.md,
+16.7, no. 5.
+
 The short chat has fewer than FEWEST sets on most devices, because a session starts it once or twice there. Those places are counted from one session to the
 next: the same program, version, file and context, measured in the same way on another day (since NEXT_SINCE). That holds what changes from day to day too, so
 it is rather too wide than too narrow. A place with too few of both, and one of the texts with fewer than FEWEST sets, has the widest width of its neighbours
@@ -20,10 +25,10 @@ stand in for no neighbour. The widths of the texts are set by hand beside their 
 column `note` says why where the two are far apart. Sessions that devices/conditions-left-out.tsv or devices/disturbed-runs.tsv names are in no count.
 
 Two numbers that were timed in two states (render_leaderboard.pass_state: in the first run of a program, say, and after a full one) lie apart by that as well. The
-file has a second kind of line for them, "timed in two states": one for each device, processor, runtime, number, task and pair of states in which one model file
-of that runtime, in one version, was timed both ways. width_percent is STATE_ROOM times the largest move among them, faster over slower and whichever way it went.
+file has a second kind of line for them, "timed in two states": one for each device, processor, program, number, task and pair of states in which one model file
+of that program, in one version, was timed both ways. width_percent is STATE_ROOM times the largest move among them, faster over slower and whichever way it went.
 Both are written to one decimal after the line is worked out. largest_launches names the sets of runs of that move. A lead made smaller by it has to be an order
-still (render_leaderboard.state_line). A runtime that nobody timed both ways there has no line, and nothing stands in for it: no other runtime, no other task,
+still (render_leaderboard.state_line). A program that nobody timed both ways there has no line, and nothing stands in for it: no other program, no other task,
 no other device.
 
 For LiteRT-LM the line "two samplers" is the largest difference measured with the file's sampler and with top-1 in turn. Only the side
@@ -113,17 +118,20 @@ def lines(path=None):
 
 @functools.lru_cache(maxsize=None)
 def state_lines(path=None):
-    """{(device, processor, runtime, number, task, the earlier state, the later one): its line of the file}"""
+    """{(device, processor, program, number, task, the earlier state, the later one): its line of the file}"""
     return {(r["measured_on"], r["processor"], r["runtimes"], r["number"], r["task"], *r["how_counted"][len(IN_TWO_STATES):].split(", ")): r
             for r in _read(path or WIDTHS_TSV) if r["how_counted"].startswith(IN_TWO_STATES)}
 
 
-def state_line(platform, device, arm, metric, task, earlier, later):
-    """The line for a lead between two numbers of which the one of this arm (runtime of device-runs.csv) was timed in the earlier of two states; None = nobody timed
-    a file of that runtime both ways for this task and number on this device."""
+def _state_program(arm, package):
     from changed import runtime
+    return "Google's package for Windows" if package else runtime(arm) or arm
+
+
+def state_line(platform, device, arm, metric, task, earlier, later, package=False):
+    """The line for the program timed in the earlier state; None = nobody timed a file of that program both ways for this task and number on this device."""
     from render_leaderboard import place
-    return device_lines(platform, device, state_lines).get((device_name(device), place(platform, arm), runtime(arm) or arm, NUMBER[metric], task, earlier, later))
+    return device_lines(platform, device, state_lines).get((device_name(device), place(platform, arm), _state_program(arm, package), NUMBER[metric], task, earlier, later))
 
 
 @functools.cache
@@ -237,11 +245,14 @@ def left_out(root=ROOT):
 
 
 def sets(rows, without=frozenset()):
-    """One dict for each number of each set of four launches or more, and for each step of the short chat from one session to the next. without: left_out()."""
+    """One dict for each number of each set of four launches or more, and for each step of the short chat from one session to the next.
+    A row made twice gives its last attempt. without: left_out()."""
     from changed import processor, runtime
     import render_leaderboard as board
     groups, days = collections.defaultdict(list), collections.defaultdict(list)
     for r in rows:
+        if r.get("made_again") == "first":
+            continue
         name = os.path.basename(r["campaign"])
         if r["timestamp"] and r["engine_version"] and not without & {(name, "*"), (name, r["runtime"]), (name, processor(r["platform"], r["runtime"]))}:
             groups[tuple(r[k] or "" for k in SET), board.of_package(r)].append(r)
@@ -334,13 +345,12 @@ def state_moves(rows, without=frozenset()):
     state, in two sets of runs or in one whose launches made both kinds of passes. Each set gives the number the tables show and the other pass where its launches
     made one. without: left_out()."""
     import render_leaderboard as board
-    from changed import runtime
     alike, groups = tuple(k for k in (*SET, *WAY) if k not in ("campaign", "harness_stamp")), collections.defaultdict(lambda: collections.defaultdict(list))
     for r in rows:
         name = os.path.basename(r["campaign"])
         if r["timestamp"] and r["engine_version"] and not without & {(name, "*"), (name, r["runtime"]), (name, board.place(r["platform"], r["runtime"]))}:
             groups[tuple(_settings(r) if k == "run_settings" else r.get(k) or "" for k in alike), board.of_package(r)][name].append(r)
-    for (key, _), campaigns in groups.items():
+    for (key, package), campaigns in groups.items():
         at, timed = dict(zip(alike, key)), []
         plat, arm, task = at["platform"], at["runtime"], at["task"]
         for name, some in campaigns.items():
@@ -358,7 +368,7 @@ def state_moves(rows, without=frozenset()):
             for metric, number in NUMBER.items() if one != other else ():
                 if before[metric] and after[metric]:
                     yield {"device_kind": KIND.get(plat, plat), "processor": board.place(plat, arm), "number": number, "task": task, "states": f"{one}, {other}", "device": device_name(at["device"]),
-                           "runtime": runtime(arm) or arm, "file": at["model_file"].split("/")[-1], "day": day, "move": apart(before[metric], after[metric]),
+                           "runtime": _state_program(arm, package), "file": at["model_file"].split("/")[-1], "day": day, "move": apart(before[metric], after[metric]),
                            "launches": " against ".join(f"{v:.{0 if v >= 1000 else 1 if v >= 10 else 2}f} in {where}" for v, where in ((before[metric], name), (after[metric], its)))}
 
 
@@ -446,8 +456,9 @@ def rebuild(rows, public_path, local_path, without):
 
 
 def main(argv=None):
+    from bench_common import in_cells
     with open(os.path.join(ROOT, "results", "summary", "device-runs.csv"), newline="", encoding="utf-8") as fh:
-        every = list(csv.DictReader(fh))
+        every = in_cells(csv.DictReader(fh))
     args = sys.argv[1:] if argv is None else argv
     if "--own" in args:
         kinds = {KIND.get(r["platform"], r["platform"]) for r in every}

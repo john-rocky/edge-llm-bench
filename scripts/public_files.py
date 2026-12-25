@@ -2,11 +2,12 @@
 """Can anybody download the model file behind a number, and does a faster export of the same weights exist? models/public-files.tsv.
 
   python3 scripts/public_files.py --check              # files that a stored number ran and that have no line and no address in the lists named below (exit 1)
-  python3 scripts/public_files.py --refresh            # ask the Hugging Face Hub about them and write their lines
+  python3 scripts/public_files.py --refresh            # ask the Hugging Face Hub about them and write their lines, and see which files it has replaced
   python3 scripts/public_files.py --refresh OWNER/NAME # about one repository
 
 An order between two numbers needs both files in reach of any reader (methodology/fairness-rules.md, public-file-rule), for every
-runtime alike. The table has one line for each content of a file:
+runtime alike. The table has a line for each content of a file that a stored number ran, for the content that --refresh found in its place under the same name, and for
+files that the next lists run.
   sha256, file      the content, and its path in the repository
   repository, revision, since   where that content can be fetched, and since when; of a content that another one has replaced, a day on which it stood there
   grade             1  anybody can fetch it: from an open repository, or from one that opens after a click on its licence
@@ -17,7 +18,8 @@ runtime alike. The table has one line for each content of a file:
                     run in turns of the two, and how many times as fast it read the prompt and replied there. Without such a run the columns stay "-"
   run_as            the model ids of records that name no repository of the Hub (Core AI, own exports), or id/file where they name another file of
                     its folder, with ", " between them
-  known_by          how the file behind the records is known to be this content: its sha256, its name and day, its size, or whoever read it
+  known_by          how the file behind the records is known to be this content: its sha256, its name and day, its size, or whoever read it;
+                    "the Hub" = found there in the place of an older content, before any number ran it
 A record without a sha256 is found by its model id in run_as, else by its repository, its file's name and its day.
 
 A file whose repository, revision and sha256 stand in models/tracked-models.json or in a matrices/*.files.json counts as public without a line:
@@ -46,6 +48,7 @@ FASTER = 1.05       # a newer export counts from this gain on
 NOT_PUBLISHED, NOT_KNOWN = "this file is not published", "whether anybody can download this file is not known"
 HUB = "https://huggingface.co/api/models/"
 WEIGHTS = re.compile(r"\.(litertlm|gguf|safetensors|onnx|pte|task|tflite|bin|mlirb)$", re.I)
+REPLACED = "an older file; its repository has a newer one under the same name"
 NO_SUMS = "name and day: its repository shows no sums without a login"
 OURS = ("own-export", "litert-local")      # the owners that our records give to files of our own; --refresh writes these lines as grade 3
 NO_HUB_NAME = ("core-ai",)                 # ids that say nothing of where the file is: their lines are written by hand
@@ -207,6 +210,26 @@ def not_public(model_id, model_file, sha256, day, downloads=()):
     return NOT_PUBLISHED if "3" in grades else NOT_KNOWN if "?" in grades else ""
 
 
+def replaced(model_id, model_file, sha256, day):
+    """What a reader is told of a number whose file has another content by now in its repository, under the same name; "" = nothing. This note appears once
+    the newer file has been seen on Hugging Face (--refresh). Of two contents of one day the table does not say which is the newer one."""
+    for s in (sha256 or "").split(" / "):
+        x = find(model_id, model_file, s, day)
+        if x and x["grade"] == "1":
+            there = load(TABLE)[1][x["repository"].lower()]
+            same = [y for y in there if y["sha256"] == x["sha256"]]      # one content can stand under two names: the record's own name counts
+            same = [y for y in same if _named(x["repository"], named_file(model_file), y["file"])] or same
+            if all(y["sha256"] not in _newest(there, y["file"]) for y in same):
+                return REPLACED
+    return ""
+
+
+def _newest(lines, file):
+    """{sha256} of the last day on which one path of a repository got a new content."""
+    mine = [x for x in lines if x["file"] == file]
+    return {x["sha256"] for x in mine if x["since"] == max(x["since"] for x in mine)}
+
+
 def older_export(model_id, model_file, sha256, day, place):
     """What a reader is told of a number whose file is an older export, "" = nothing: a run in turns at this place of compute has to have shown that
     a newer export of the same weights is more than 5 % faster."""
@@ -334,6 +357,16 @@ def lines_of(repo, wanted, found):
     return out
 
 
+def put_since(lines, contents):
+    """Lines for the contents that a repository has today in the place of those in its lines. contents: _contents(repo, "main", expand=True)."""
+    out = []
+    for path, sha, since, rev in contents:
+        mine = [x for x in lines if x["file"] == path and x["grade"] == "1"]
+        if mine and sha != "-" and "-" not in {x["sha256"] for x in mine} and sha not in _newest(mine, path):
+            out.append(dict(dict.fromkeys(COLUMNS, "-"), sha256=sha, file=path, repository=mine[0]["repository"], revision=rev, since=since, grade="1", known_by="the Hub"))
+    return out
+
+
 def write(path, lines):
     reached = [x for x in lines if x["grade"] in ("1", "2")]
     open_to_all, named = {x["sha256"] for x in reached}, {name for x in reached for name in x["run_as"].split(", ")} - {"-"}
@@ -378,7 +411,15 @@ def main(argv=None):
         for done in concurrent.futures.as_completed([pool.submit(lambda g: lines_of(*g, history(*g)), g) for g in groups.items()]):
             old += done.result()
             write(TABLE, old)       # a run that is cut off goes on where it stopped
-    print(f"{len(old)} lines in {os.path.relpath(TABLE, ROOT)}; asked about {len(groups)} repositories")
+        there = {}
+        for x in old:
+            if x["grade"] == "1" and args.refresh in ("", x["repository"]):
+                there.setdefault(x["repository"], []).append(x)
+        new = [x for some in pool.map(lambda r: put_since(there[r], _contents(r, "main", expand=True)), there) for x in some]
+    write(TABLE, old + new)
+    for x in new:
+        print(f"replaced on {x['since']}: {x['repository']} {x['file']}, now {x['sha256'][:12]}")
+    print(f"{len(old + new)} lines in {os.path.relpath(TABLE, ROOT)}; asked about {len(groups.keys() | there.keys())} repositories")
     return 0
 
 

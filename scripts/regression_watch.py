@@ -108,7 +108,7 @@ import tempfile
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.join(ROOT, "scripts"))
 import same_way  # noqa: E402
-from bench_common import other_pass  # noqa: E402
+from bench_common import other_pass, in_cells  # noqa: E402
 import gone_runs  # noqa: E402
 import list_copy  # noqa: E402
 from regression_rule import (RULE_VERSION, SPREAD_FLAG, UNCONFIRMED, VERDICTS, apply_verdicts, confirmed,  # noqa: E402
@@ -527,7 +527,7 @@ def compute(root, summary, cfg):
     """-> the document --json writes: meta, series, red points."""
     try:
         with open(summary, newline="") as fh:
-            all_rows = list(csv.DictReader(fh))
+            all_rows = in_cells(csv.DictReader(fh))
     except OSError as e:
         raise Config(f"summary unreadable: {summary}: {e}")
     admitted = load_admission(root)

@@ -2331,7 +2331,8 @@ class Road:
         if getattr(self, "_rows", (None,))[0] != tip:
             import csv
             text = self.show(tip, "results/summary/device-runs.csv") or ""
-            self._rows = tip, list(csv.DictReader(text.splitlines(keepends=True)))
+            from bench_common import in_cells
+            self._rows = tip, in_cells(csv.DictReader(text.splitlines(keepends=True)))
         return [r for r in self._rows[1] if platform in (None, r["platform"])]
 
     def of_rel(self, rel, r):

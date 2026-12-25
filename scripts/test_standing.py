@@ -192,7 +192,7 @@ class Sheet(Case):
         with tempfile.TemporaryDirectory(prefix="standing-") as top:
             root = os.path.join(top, "checkout")
             os.makedirs(root)
-            for name in ("scripts", "android", "models"):
+            for name in ("scripts", "android", "models", "methodology"):
                 os.symlink(os.path.join(selftest.REPO, name), os.path.join(root, name))
             code = "\n".join(["import sys, json, os", f"sys.path.insert(0, {os.path.join(root, 'scripts')!r})", "import standing, night_report as nr, night_report_selftest as st",
                               "week = st.Week(nr, files=3)", f"os.environ['HOME'] = {top!r}",

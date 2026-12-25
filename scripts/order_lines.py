@@ -253,7 +253,7 @@ def main():
         ap.error("these are the results of the repository, and their table is devices/order-lines.tsv: name a file with --out")
     csv.field_size_limit(10 ** 9)
     with open(summary, newline="") as file:
-        records = list(csv.DictReader(file))
+        records = bench_common.in_cells(csv.DictReader(file))
     rows = list(rows_of(records))
     systems = differ.systems_of(os.path.join(root, "methodology", "device-systems.tsv"))
     lines = table(rows, differ.revisions_of(os.path.join(a.folder, "raw")), systems)

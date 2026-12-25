@@ -10,6 +10,7 @@ import re
 import shutil
 import subprocess
 import sys
+import tempfile
 import unittest
 from unittest.mock import patch
 
@@ -1210,6 +1211,22 @@ sys.exit("--runtime" in sys.argv and "core-ai" in sys.argv and "--runs" in sys.a
                              (CORE_ID, "mlboydaisuke/Qwen3-toy-CoreAI-w8", compare.bit_label(self.bits)))
             self.assertEqual(record["model"]["sha256"], answer_check.content_key(
                 self.hub("mlboydaisuke/Qwen3-toy-CoreAI-w8", "e" * 40) / "bundle", "core-ai"))
+
+    def test_core_ai_first_capture_names_the_staged_file(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            folder = Path(tmp)
+            path = folder / "core-ai_retry.jsonl.attempt1"
+            aside = folder / "core-ai_manual.jsonl.attempt1"
+            catalog = folder / "catalog.json"
+            catalog.write_text(json.dumps({"core-ai": [{"id": CORE_ID, "hfRepoId": "example/model"}]}))
+            record = json.dumps({"runtime": "core-ai", "model": {"id": CORE_ID}}) + "\n"
+            path.write_text(record)
+            aside.write_text(record)
+            with patch.dict(os.environ, BENCH_EXTRA_CATALOG=str(catalog)), \
+                    patch("build_summary.made_again", side_effect=lambda p: "first" if Path(p) == path else None):
+                run_mac_matrix.name_core_ai_file(folder, {"runtime": "core-ai", "model_id": CORE_ID, "sha256": "recorded-artifact"})
+            self.assertEqual(json.loads(path.read_text())["model"]["sha256"], "recorded-artifact")
+            self.assertEqual(aside.read_text(), record)
 
     def failed_reply(self, arm, mid):
         rc, directory, error = self.capture(fail={arm})

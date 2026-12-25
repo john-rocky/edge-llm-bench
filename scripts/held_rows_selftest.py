@@ -162,7 +162,7 @@ class Bench:
         self.top, self.remote = os.path.join(tmp, name), os.path.join(tmp, name + ".git")
         new_repo(self.top, self.remote)
         write(os.path.join(self.top, ".gitignore"), "/logs/\n__pycache__/\n")
-        for f in (*with_imports("scripts/build_summary.py"), "methodology/first-steps.tsv", "methodology/widths.tsv"):
+        for f in (*with_imports("scripts/build_summary.py"), "methodology/first-steps.tsv", "methodology/widths.tsv", "devices/unpublished.tsv"):
             os.makedirs(os.path.dirname(os.path.join(self.top, f)), exist_ok=True)
             shutil.copy(os.path.join(ROOT, f), os.path.join(self.top, f))
         shutil.copytree(os.path.join(ROOT, "prompts", "text"), os.path.join(self.top, "prompts", "text"))
@@ -179,7 +179,7 @@ class Bench:
         write(os.path.join(self.top, CELLS), cells_text())
         os.makedirs(os.path.join(self.top, "results", "summary"))
         sh(self.top, sys.executable, "scripts/build_summary.py")
-        commit_paths(self.top, "initial", ".gitignore", "scripts", "methodology", "android", "prompts", "environment.lock.json", "ops", "matrices",
+        commit_paths(self.top, "initial", ".gitignore", "scripts", "methodology", "devices/unpublished.tsv", "android", "prompts", "environment.lock.json", "ops", "matrices",
                      "results/summary")
         self.switch = {}
         for on in (True, False):
@@ -289,6 +289,42 @@ def found(r):
 
 
 def checker_cases(tmp):
+    top = os.path.join(tmp, "retry")
+    _, rel = sitting(top, "2026-11-02", rows=(A,))
+    path = os.path.join(top, rel)
+    files = os.path.join(path, "app-path-android")
+    first = "litert-lm-cpu_fake_ma_short-chat_2026-11-02T01-00-00_run1.json.attempt1"
+    standing = next(n for n in os.listdir(files) if n.startswith("litert-lm-cpu_") and n.endswith(".json"))
+    with open(os.path.join(files, standing)) as fh:
+        record = json.load(fh)
+    record.update(id="first", timestamp="2026-11-02T01:00:00Z")
+    write(os.path.join(files, first), json.dumps(record))
+    write(os.path.join(files, "session_provenance.txt"), "gate retry litert-lm-cpu fake/ma short-chat verdict=COLLAPSE 40\n")
+    candidates = [rel + "/app-path-android/" + f for f in os.listdir(files)]
+    name = os.path.basename(path)
+    read = held.read_dir(top, name, candidates)
+    ok(len([m for m in read.members if m["group"] == A]) == 4 and
+       next(c["launches"] for c in read.cells if c["group"] == A) == 3 and
+       rel + "/app-path-android/" + first in held.held_files(read, {A}, {A}),
+       "held rows carry both attempts while the plan counts the three launches of the repeat")
+    with open(os.path.join(files, standing)) as fh:
+        record["id"] = json.load(fh)["id"]
+    write(os.path.join(files, first), json.dumps(record))
+    logs = [file.split(".json")[0] + "_logcat.txt" for file in (first, standing)]
+    for log in logs:
+        write(os.path.join(files, log), "log")
+        candidates.append(rel + "/app-path-android/" + log)
+    retry = held.read_dir(top, name, candidates)
+    records = ["app-path-android/" + file for file in (first, standing)]
+    finding = dict(rule="prefill-drop", severity="HOLD", detail="slow", records=records)
+    plan = held.plan([dict(name=name, findings=[finding])], {name: retry})
+    ok(len(plan.rows) == 1 and len([m for m in retry.members if m["group"] == A]) == 3 and
+       all(rel + "/app-path-android/" + file in plan.rows[0].files[name] for file in (first, standing, *logs)),
+       "a hold keeps both files and logs when two attempts share one record ID")
+    ok(next(c["launches"] for c in retry.cells if c["group"] == A) == 3,
+       "even a record ID shared by both attempts leaves the final attempt's plan count alone")
+
+
     print("--- the checker: a release measured beside the pinned one has its own prompt speed")
     b = Bench(tmp, "releases")
     b.post(sitting(b.top, "2026-11-01"))

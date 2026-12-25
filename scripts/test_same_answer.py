@@ -23,7 +23,6 @@ import news  # noqa: E402
 import records  # noqa: E402
 import render_dashboard  # noqa: E402
 import render_leaderboard as board  # noqa: E402
-import run_mac_matrix  # noqa: E402
 import standings  # noqa: E402
 from bench_common import left_out_records  # noqa: E402
 from validate_cells import stamped_release  # noqa: E402
@@ -107,13 +106,12 @@ def page(results):
 
 def report(directory):
     """bench compare on one set of runs, as compare.report_phone and compare.report_campaign read it."""
-    out, screens, rows, cells = {}, {}, [], collections.defaultdict(list)
-    for source, record, key in run_mac_matrix.campaign_records(directory):
-        row = compare.read_row(source, record, key, screens, directory)
-        if row and row["model_id"] and not (row["platform"] == "mac" and row["thermal_initial"] not in {*compare.cell_gate.OK_THERMAL.split(","), "", None}):
+    out, rows, cells = {}, [], collections.defaultdict(list)
+    for row, record in compare.stored_rows(directory):
+        if row["model_id"] and not (row["platform"] == "mac" and not row["made_again"]
+                                    and row["thermal_initial"] not in {*compare.cell_gate.OK_THERMAL.split(","), "", None}):
             rows.append((row, record))
             cells[row["platform"], row["device"], render_dashboard.model_row(row["model_id"]) or row["model_id"], row["task"]].append(build_summary.as_csv_row(row))
-    build_summary.mark_first_ever_launches([row for cell in cells.values() for row in cell])
     told = compare.reply_words(rows)
     for (platform, _, _, task), found in cells.items():
         arms = collections.defaultdict(list)

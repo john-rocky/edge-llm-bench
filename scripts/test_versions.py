@@ -155,7 +155,11 @@ class VersionsTest(unittest.TestCase):
         env = {"PATH": f"{self.work / 'bin'}{os.pathsep}{os.environ['PATH']}", "BENCH_LOCK_DIR": str(self.work), "THERMAL_WAIT": "1", "CPUCAP_WAIT": "1",
                "EDGE_LLM_BENCH_DEVICE_IDS": str(self.work / "device_ids.json"), "BENCH_VERSIONS_POLL": "0.2", "HF_HUB_OFFLINE": "1"}
         gone = {"BENCH_EXTRA_PINS": "", "BENCH_ANDROID_SERIAL": ""}
-        for patched in (mock.patch.dict(os.environ, {**env, **gone}), mock.patch.object(run_cell, "ANDROID_BIN_DIR", str(self.bin)),
+        # The stand-in has no history. Give its neighbours fixed swings so a recount
+        # cannot change which verdicts the same eight percent has to exercise.
+        places = {("other", processor, None, "long", metric): dict(processor=processor, prompt="long", metric=metric, pairs=1, sizes=[swing])
+                  for processor, metric, swing in (("GPU", "decode", 5), ("GPU", "prefill", 20), ("CPU", "decode", 150))}
+        for patched in (mock.patch.object(versions.changed, "places", lambda: places), mock.patch.dict(os.environ, {**env, **gone}), mock.patch.object(run_cell, "ANDROID_BIN_DIR", str(self.bin)),
                         mock.patch.object(release, "INDEX", str(path)), mock.patch.object(pin_bump, "urlopen", self.urlopen),
                         mock.patch.object(versions, "POLL_S", 0.2)):
             patched.start()

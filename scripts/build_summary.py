@@ -5,6 +5,9 @@ condition 2: machine-readable accumulation, kept separate from the raw logs).
 Inputs (read-only):
   results/quality/*.json                 six historical schema variants (see gap audit)
   results/raw/**/app-path*/*.json        device per-run records (BenchmarkResult shape)
+  results/raw/**/app-path*/*.json.attempt1, **/device-jsonl-flagged/*.json, */*.jsonl.attempt1
+                                         the first launches of a row that its runner made once more the
+                                         same night (made_again); nothing else that was set aside
   results/raw/**/device-jsonl/*.json     warm-matrix campaign pulls (same shape)
   results/raw/*.jsonl                    flat records behind RESULTS.md (same shape;
                                          single pretty JSON or one record per line)
@@ -23,13 +26,15 @@ Outputs (overwritten each run — derived data, raw stays canonical):
 Stdlib only. Idempotent. New writers should emit schema/result.v1.json natively;
 this script is the bridge for pre-v1 records.
 """
-import argparse, csv, functools, glob, hashlib, io, json, os, re, subprocess, sys
+import argparse, contextlib, csv, functools, glob, hashlib, io, json, os, re, subprocess, sys
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.join(ROOT, "android", "bench"))
 sys.path.insert(0, os.path.join(ROOT, "scripts"))
 from bench_common import (GET_ALL_RECORDS, METAL_FLAG, MIDDLE, size_by_sha256, arm_of_record, plain_arm, KNOWN_WRONG, KNOWN_WRONG_HEAD, logical_model, engine_of, atomic_write, corrected_engine,  # noqa: E402
                           current_label, left_out_records)
+import cell_gate  # noqa: E402
+import changed  # noqa: E402
 import cpu_library  # noqa: E402
 import beside_failures  # noqa: E402
 import device_system  # noqa: E402
@@ -282,6 +287,38 @@ def session_flags(f, cache, raw_dirs=None):
     return flags
 
 
+# the list a session ran, kept beside its records
+SITTING_LIST = "SITTING.cells"
+
+
+def two_forms_of(f, d, cache, raw_dirs=None):
+    """The word behind forms= on the line of the session's own list (SITTING_LIST) that this record ran, "" for every other record: its
+    session ran the runtime in two forms to compare them, and none of the two fills a cell (bench_common.in_cells)."""
+    camp = campaign_dir_of(f, raw_dirs=raw_dirs)
+    if camp is None:
+        return ""
+    key = camp, SITTING_LIST
+    if key not in cache:
+        try:
+            with open(os.path.join(camp, SITTING_LIST), encoding="utf-8") as fh:
+                lines = [line.split("#", 1)[0].strip() for line in fh if " forms=" in line.split("#", 1)[0]]
+        except OSError:
+            lines = []
+        cache[key] = {}
+        if lines:
+            from render_dashboard import arm_of    # here: render_dashboard's own imports need this module
+            from validate_cells import parse_line
+            for line in lines:
+                try:
+                    platform, runtime, model, task, opts = parse_line(line)
+                except ValueError as e:
+                    raise ValueError(f"{os.path.basename(camp)}/{SITTING_LIST}: {e}: {line}") from None
+                cache[key][platform, arm_of(platform, runtime, opts), model, task] = opts["forms"]
+    if not cache[key]:
+        return ""
+    return cache[key].get((platform_of(d), record_arm(d), (d.get("model") or {}).get("id"), d.get("task")), "")
+
+
 def first_token_clock(d, platform):
     """What `firstTokenLatencyMS` of a Windows, Mac or iPhone text record spans: the clock the record names, else the one its program
     had. None on every other record. ExecuTorch's runner opens its window at the call (the tokenizer is in it) and closes it
@@ -479,16 +516,20 @@ THREAD_FLAG = re.compile(r"(?:^|\s)(?:-t|--threads|--num_threads|--num_cpu_threa
 
 
 def cpu_setup_of(d):
-    """(cpu_mask, cpu_threads) of an Android record: how the bench started the engine on the phone's cores.
+    """(cpu_mask, cpu_threads) of a record on a processor: how the bench started the engine on the cores. A computer's has the threads alone: the number of its
+    conditions, "default" where they say that the engine took its own; "" when they say nothing. An Android record:
     cpu_mask: the core mask of conditions.cpuAffinity, "f0" or "none"; "" when the record does not say. An engine that never binds
     itself (picks_its_cores) and yet ran on other cores than that gives (cpusAllowedList) was bound by somebody else, and
     the cores follow: "none, ran on 0-3". One that does bind itself chose them: "none, picked 2-5", and then our mask did not count.
     cpu_threads: the number in the command, or in each launch's; else what the engine said it took (cpuThreads); "default" when a
     command names none; "" when the record has neither. Two launches that differ give both: "1 / 4".
     "not recorded" in place of "": the runner that wrote the record names both (conditions.cpuSetupForm), and here it is missing."""
-    c = d.get("conditions")
-    if platform_of(d) != "android" or not isinstance(c, dict):
+    c, platform = d.get("conditions"), platform_of(d)
+    if not isinstance(c, dict) or platform == "ios":
         return "", ""
+    if platform != "android":
+        said = c.get("threads") or c.get("cpuThreads") or ""
+        return "", "" if changed.processor(platform, d.get("runtime") or "") != "CPU" else "default" if said == "engine default" else str(said)
     said = str(c.get("cpuAffinity") or "").split()
     mask = ""
     if said[:1] == ["none"]:
@@ -568,9 +609,9 @@ def beside_host_of(d):
 
 
 def beside_gpu_of(d):
-    """How long the GPU worked for other programs beside the launch of record d, in % of the time: at least so much (conditions.hostGpu, a Mac's
-    since 2026-12-24). For the pass where the record has it, else for the whole launch. None = not on record. No order reads it yet: what a quiet
-    Mac uses by itself, to draw its screen, has to be known first."""
+    """How long the GPU worked for other programs beside the launch of record d, in % of the time: at least so much (conditions.hostGpu, a
+    Mac's). For the pass where the record has it, else for the whole launch. None = not on record. From a line on it takes the
+    number out of every order (render_leaderboard.gpu_shared)."""
     c = d.get("conditions") if isinstance(d.get("conditions"), dict) else {}
     host = c.get("hostGpu") if isinstance(c.get("hostGpu"), dict) else {}
     found = [x for part in ("pass", "launch") if isinstance(x := (host.get(part) or {}).get("othersGpuPercent"), (int, float))]
@@ -688,14 +729,154 @@ DEVICE_FIELDS = [
     "pass_state", "ttft_clock", "beside_cores", "beside_read", "beside_host_cores", "beside_gpu_pct", "cpu_mask", "cpu_threads",
     "gpu_mem_counter", "gpu_mem_peak_mb", "gpu_mem_not_resident_mb", "cpu_library", "prompt_tokens_from", "gen_tokens_from",
     "start_to_first_word_ms", "session_rejected", "engine_cache", "engine_cache_from", "decode_tps_before", "prefill_tps_counted", "decode_tps_counted", "run_settings",
-    "ttft_how", "ttft_least_ms", "ttft_most_ms", "ttft_engine_ms", "first_step_in_reply_ms", "reply_tps", "reply_least_tps", "reply_most_tps", "ttft_before_ms", "source_record", "security_patch", "os_build",
+    "ttft_how", "ttft_least_ms", "ttft_most_ms", "ttft_engine_ms", "first_step_in_reply_ms", "reply_tps", "reply_least_tps", "reply_most_tps", "ttft_before_ms", "beside", "made_again", "source_record", "security_patch", "os_build",
 ]
+
+# The runners make all launches of a row once more when the first ones lie too far apart, began warm or failed (scripts/cell_gate.py). Then
+# the night has the row twice, and all its launches count: a run is not dropped for being slow. The first ones lie beside the others:
+#   Android  <record>.json.attempt1, the night's session_provenance.txt names the row (run_campaign.py, apply_gate), and the row stands there from later on;
+#   iPhone   device-jsonl-flagged/<record>.json (bench_matrix_iphone.sh, quarantine_cell);
+#   Mac      <row>.jsonl.attempt1 (bench_matrix_mac.sh, post_capture_gate).
+# The last two leave no note. There a set of launches comes back where the same row stands beside it from later that night, and the gate, asked again,
+# says that it had to be made once more: whoever sets records aside by hand has another reason (another build, another program beside the runs).
+SET_ASIDE, SET_ASIDE_MAC, SET_ASIDE_IOS = ".json.attempt1", ".jsonl.attempt1", "device-jsonl-flagged"
+REPEATED_ROW = re.compile(r"^gate retry (\S+) (\S+) (\S+)((?: [\w-]+=\S+)*) verdict=", re.M)
+MAKES_AGAIN = ("HOT", "SPREAD", "DEAD", "COLLAPSE")
+FIRST, AGAIN = "first", "again"
+
+
+@functools.lru_cache(maxsize=None)
+def _repeated_rows(folder):
+    """How the record names of the rows begin that an Android's runner made once more in this folder (run_cell.capture_stem, before the time)."""
+    try:
+        with open(os.path.join(folder, "session_provenance.txt"), encoding="utf-8", errors="replace") as fh:
+            notes = REPEATED_ROW.findall(fh.read())
+    except OSError:
+        return ()
+    names = []
+    for arm, model, task, options in notes:
+        given = dict(option.split("=", 1) for option in options.split())
+        name = f"{arm}_{model.replace('/', '_')}_{task}"
+        if "context-tokens" in given:
+            name += f"__ctx{given['context-tokens']}_file{hashlib.sha256(given['file'].encode()).hexdigest()}"
+        names.append(name + (f"__beside{given['beside']}" if "beside" in given else "") + ("__warm" if given.get("regime") == "warm" else ""))
+    return tuple(dict.fromkeys(names))
+
+
+@functools.lru_cache(maxsize=None)
+def _records_of(folder, name, ending):
+    """The records of that row in the folder whose names end so, the earliest first: SET_ASIDE = those set aside before the runner made the row again, ".json" = those that stand."""
+    return tuple(sorted(f for f in os.listdir(folder) if f.endswith(ending) and _is_of(f, name)))
+
+
+def _is_of(file, name):
+    return re.match(re.escape(name) + r"_\d{4}-\d\d-\d\dT", file) is not None
+
+
+def _gate_says_again(runs, *files):
+    """Does the gate say of these launches, today, that the row has to be made once more?"""
+    said = io.StringIO()
+    with contextlib.redirect_stdout(said):
+        cell_gate.main(["--runs", str(runs), *files])
+    return said.getvalue().split(" ")[0].strip() in MAKES_AGAIN
+
+
+@functools.lru_cache(maxsize=None)
+def _twice_on_iphone(session):
+    """{how the record names of a row begin: the last record of its first time} of the rows that an iPhone's runner made once more in this folder."""
+    def records(place):
+        try:
+            names = os.listdir(os.path.join(session, place))
+        except OSError:
+            return {}
+        rows = {}
+        for m in filter(None, (re.fullmatch(r"(.+)_\d{4}-\d\d-\d\dT.+\.json", n) for n in sorted(names))):
+            rows.setdefault(m[1], []).append(m[0])
+        return rows
+    standing = records("device-jsonl")
+    return {row: files[-1] for row, files in records(SET_ASIDE_IOS).items() if standing.get(row, [""])[-1] > files[-1]
+            and _gate_says_again(len(files), *(os.path.join(session, SET_ASIDE_IOS, f) for f in files))}
+
+
+@functools.lru_cache(maxsize=None)
+def _twice_on_mac(standing):
+    """Did a Mac's runner make the row of this file once more? A file that FLAGGED.txt names was set aside for another reason: another program beside it."""
+    aside = standing.removesuffix(".jsonl") + SET_ASIDE_MAC
+    if not (os.path.isfile(standing) and os.path.isfile(aside)):
+        return False
+    try:
+        with open(os.path.join(os.path.dirname(standing), "FLAGGED.txt"), encoding="utf-8", errors="replace") as fh:
+            if os.path.basename(aside) in fh.read():
+                return False
+    except OSError:
+        pass
+    try:
+        with open(aside, encoding="utf-8") as fh:
+            records = [json.loads(line) for line in fh if line.strip()]
+        return bool(records) and all(platform_of(d) == "mac" for d in records) and _gate_says_again(len(records), "--jsonl", aside)
+    except (OSError, ValueError, AttributeError, TypeError, KeyError):       # lines of a console, or a record cut short
+        return False
+
+
+def made_again(path):
+    """Of a row that its runner made twice in one night: "first" or "again", which of the two this record is from. None for every other
+    record, also for one that somebody set aside by hand."""
+    folder, file = os.path.split(path)
+    session, place = os.path.split(folder)
+    if place in ("device-jsonl", SET_ASIDE_IOS):
+        if not file.endswith(".json"):      # the turns of an endurance run lie beside its record
+            return None
+        row = re.sub(r"_\d{4}-\d\d-\d\dT.+", "", file)
+        last = _twice_on_iphone(session).get(row)
+        return None if last is None else FIRST if place == SET_ASIDE_IOS else AGAIN if file > last else None
+    if file.endswith((".jsonl", SET_ASIDE_MAC)):
+        first = file.endswith(SET_ASIDE_MAC)
+        return (FIRST if first else AGAIN) if _twice_on_mac(path.removesuffix(".attempt1") if first else path) else None
+    name = next((n for n in _repeated_rows(folder) if _is_of(file, n)), None)
+    if name is None:
+        return None
+    if file.endswith(SET_ASIDE):    # the note says that the runner began it: a second time that left no record is none
+        return FIRST if _records_of(folder, name, ".json")[-1:] > (file,) else None
+    first = _records_of(folder, name, SET_ASIDE)
+    return AGAIN if first and file > first[-1] else None    # the names end in the time
+
+
+HOT_STATES = ("serious", "critical", "severe", "emergency", "shutdown")
+
+
+def mark_launches_that_began_hot(rows):
+    """Of a row that was made twice in one night a launch counts only if it began free: on an Android under a clock limit no more than START_DROP
+    percent down, elsewhere, and where that was not read, below the heat states of HOT_STATES. The others get the flag run_flags.BEGAN_HOT, first and
+    repeated ones alike; it was known before the launch ran, so nothing is left out for its speed. Where none began free, all stay. rows as for
+    mark_first_ever_launches."""
+    from render_leaderboard import START_DROP
+    sets = {}
+    for r in rows:
+        if r.get("made_again"):
+            row = tuple(str(r.get(k) or "") for k in ("campaign", "device", "runtime", "engine_version", "model_id", "model_file", "task", "context_tokens"))
+            # an Android's launch is a process with one start time; an iPhone's and a Mac's runner makes all passes of a set one after the other
+            launch = r["made_again"], r["timestamp"] if r["platform"] == "android" else ""
+            sets.setdefault(row, {}).setdefault(launch, []).append(r)
+
+    def began_hot(launch):
+        first = min(launch, key=lambda r: r["timestamp"] or "")
+        drop = first.get("cpu_cap_start_drop_pct") if first["platform"] == "android" else None
+        return float(drop) > START_DROP if drop not in (None, "") else first.get("thermal_initial") in HOT_STATES
+    for launches in sets.values():
+        hot = [launch for launch in launches.values() if began_hot(launch)]
+        for r in (r for launch in hot for r in launch) if len(hot) < len(launches) else ():
+            if run_flags.BEGAN_HOT not in run_flags.row_flags(r):
+                r["run_flags"] = ",".join([*run_flags.row_flags(r), run_flags.BEGAN_HOT])
 
 
 def keyed_jsonl(path):
     """Map each original object to its ID, or to its physical line if IDs cannot identify this file."""
     with open(path, encoding="utf-8") as stream:
-        text = stream.read()
+        return keyed_jsonl_text(stream.read())
+
+
+def keyed_jsonl_text(text):
+    """The same keys when the file is read from git in a sparse checkout."""
     if not text.strip():
         return {}
     try:
@@ -711,80 +892,103 @@ def keyed_jsonl(path):
     return {f"line:{n}": record for n, record in entries}
 
 
-def iter_device_records(raw_dirs=None, *, with_source_key=False, exclude_comparisons=False):
-    """Yield (path, record) across the three raw shapes, campaign shapes first
-    so UUID dedup drops the flat re-imports, not the campaign originals.
-    Public summaries exclude comparison campaigns before reading their records."""
-    seen_ids = set()
-    comparisons = {}
-    roots = [os.path.join(ROOT, "results", "raw")] if raw_dirs is None else list(raw_dirs)
-    campaign_files = []
-    for rdir in roots:
-        if os.path.isfile(rdir) and rdir.endswith(".json"):
-            campaign_files.append(rdir)
-        else:
-            campaign_files.extend(glob.glob(os.path.join(rdir, "**", "app-path*", "*.json"), recursive=True))
-            campaign_files.extend(glob.glob(os.path.join(rdir, "**", "device-jsonl", "*.json"), recursive=True))
-    for f in sorted(set(campaign_files)):
+def record_paths(roots, *, campaigns=False, first_launches=True):
+    """Candidate files in summary order, before checking retry evidence. A raw root
+    holds flat files and campaign directories. A campaign never contains campaigns."""
+    phones, flat, computers, first = set(), [], [], []
+    for root in map(os.fspath, roots):
+        if os.path.isfile(root):
+            if root.endswith(".json"):
+                phones.add(root)
+            elif root.endswith(".jsonl"):
+                flat.append(root)
+            continue
+        def matches(*parts):
+            return glob.glob(os.path.join(glob.escape(root), *parts))
+
+        flat.extend(matches("*.jsonl"))
+        for prefix in [()] if campaigns else [(), ("*",)]:
+            if prefix:
+                computers.extend(matches(*prefix, "*.jsonl"))
+            phones.update(matches(*prefix, "app-path*", "*.json"))
+            phones.update(matches(*prefix, "device-jsonl", "*.json"))
+            if first_launches:
+                phones.update(matches(*prefix, "app-path*", "*" + SET_ASIDE))
+                phones.update(matches(*prefix, SET_ASIDE_IOS, "*.json"))
+                first.extend(matches(*prefix, "*" + SET_ASIDE_MAC))
+    return dict.fromkeys(sorted(phones) + sorted(flat) + sorted(computers) + sorted(first))
+
+
+def first_file(path):
+    return path.endswith((SET_ASIDE, SET_ASIDE_MAC)) or os.path.basename(os.path.dirname(path)) == SET_ASIDE_IOS
+
+
+def file_records(path):
+    if path.endswith((".jsonl", SET_ASIDE_MAC)):
+        return keyed_jsonl(path)
+    with open(path, encoding="utf-8") as stream:
+        record = json.load(stream)
+    if not isinstance(record, dict):
+        raise ValueError("not a JSON object")
+    return {"": record}
+
+
+def iter_device_records(raw_dirs=None, *, with_source_key=False, exclude_comparisons=False,
+                        campaigns=False, first_launches=True, on_error=None, on_duplicate=None, accept=None):
+    """Read each ID once. Campaign records precede flat re-imports. on_duplicate gets the
+    records whose ID an earlier file has, on_error the files that cannot be read."""
+    seen_ids, comparisons = set(), {}
+    roots = [os.path.join(ROOT, "results", "raw")] if raw_dirs is None else raw_dirs
+    for f in record_paths(roots, campaigns=campaigns, first_launches=first_launches):
+        if accept is not None and not accept(f):
+            continue
         if exclude_comparisons and comparison_campaign_of(f, comparisons) is not None:
             continue
         try:
-            d = json.load(open(f))
-        except Exception:
-            continue
-        if not isinstance(d, dict):  # a file cut short can still be valid JSON
-            continue
-        check_engine_settings(d, f)
-        rid = d.get("id")
-        if rid:
-            if rid in seen_ids:
+            records = file_records(f)
+            if first_file(f) and not made_again(f):
                 continue
-            seen_ids.add(rid)
-        yield (f, d, "") if with_source_key else (f, d)
-    # flat top-level jsonl (RESULTS.md pipeline) + campaign-dir jsonl (the Mac
-    # and Windows matrix/protocol runners append one JSONL per cell inside the campaign dir)
-    jsonl_files = []
-    for rdir in roots:
-        if os.path.isfile(rdir) and rdir.endswith(".jsonl"):
-            jsonl_files.append(rdir)
-        else:
-            jsonl_files.extend(sorted(glob.glob(os.path.join(rdir, "*.jsonl"))))
-            jsonl_files.extend(sorted(glob.glob(os.path.join(rdir, "*", "*.jsonl"))))
-    if raw_dirs is not None:
-        jsonl_files = list(dict.fromkeys(jsonl_files))
-    for f in jsonl_files:
-        if exclude_comparisons and comparison_campaign_of(f, comparisons) is not None:
-            continue
-        try:
-            records = keyed_jsonl(f)
-        except (ValueError, AttributeError):  # not JSON, not text, or a line that is no object
+        except (OSError, ValueError, AttributeError, TypeError) as error:
+            if on_error:
+                on_error(f, error)
             continue
         for key, d in records.items():
-            check_engine_settings(d, f"{f}:{key}")
+            check_engine_settings(d, f"{f}:{key}" if key else f)
             rid = d.get("id")
+            if rid and rid in seen_ids:
+                if on_duplicate:
+                    on_duplicate(f, d, key)
+                continue
             if rid:
-                if rid in seen_ids:
-                    continue
                 seen_ids.add(rid)
-            # Some older campaign jsonls record device as a bare label string —
-            # normalize to the dict shape, keeping the label as the identifier.
             if isinstance(d.get("device"), str):
                 d["device"] = {"modelIdentifier": d["device"]}
-            # Early flat Mac records carry the degenerate modelIdentifier
-            # "arm64" (all Macs would pool). The flat TOP-LEVEL filename
-            # convention (<device>-<rest>, same rule render_results.py uses)
-            # carries the real label — restore it from there, never by
-            # guessing. Campaign-dir jsonl names start with the runtime, so
-            # the restore is scoped to flat files only; a degenerate campaign
-            # row keeps "arm64" honestly (fixed at the writer: DeviceSnapshot
-            # now records hw.model on macOS).
-            dev = d.setdefault("device", {})
-            if (dev.get("modelIdentifier") in ("arm64", "", None)
-                    and os.path.basename(os.path.dirname(f)) == "raw"):
-                label = os.path.basename(f).split("-", 1)[0]
-                if label:
-                    dev["modelIdentifier"] = label
+            # Only flat Mac filenames identify the device of an early arm64 record.
+            if f.endswith(".jsonl") and os.path.basename(os.path.dirname(f)) == "raw":
+                dev = d.setdefault("device", {})
+                if dev.get("modelIdentifier") in ("arm64", "", None):
+                    dev["modelIdentifier"] = os.path.basename(f).split("-", 1)[0]
             yield (f, d, key) if with_source_key else (f, d)
+
+
+def campaign_records(directory, *, first_launches=False, **options):
+    """Read one campaign. Only the final attempt counts toward progress."""
+    return iter_device_records([directory], campaigns=True, first_launches=first_launches, with_source_key=True, **options)
+
+
+def measurement_rows(directory, *, screens=None, campaign=None, raw_dirs=None, first_launches=True,
+                     campaigns=True, exclude_comparisons=False, on_duplicate=None):
+    """(path, original record, summary row), marked together before any caller selects a cell."""
+    screens = {} if screens is None else screens
+    rows = []
+    for path, record, key in iter_device_records([directory], campaigns=campaigns, first_launches=first_launches,
+                                                 with_source_key=True, exclude_comparisons=exclude_comparisons,
+                                                 on_duplicate=on_duplicate):
+        row = device_row(path, record, screens, campaign=campaign, raw_dirs=raw_dirs)
+        if row is not None:
+            rows.append((path, record, with_record(row, key)))
+    mark_first_ever_launches([row for _, _, row in rows])
+    return rows
 
 
 def _source_and_campaign(f, raw_dirs):
@@ -807,7 +1011,7 @@ def _source_and_campaign(f, raw_dirs):
                 src = os.path.relpath(abs_f, abs_r)
                 break
     leaf = os.path.basename(parent)
-    camp_dir = os.path.dirname(parent) if (leaf.startswith("app-path") or leaf == "device-jsonl") else parent
+    camp_dir = os.path.dirname(parent) if (leaf.startswith("app-path") or leaf in ("device-jsonl", SET_ASIDE_IOS)) else parent
     for rdir in raw_dirs:
         abs_r = os.path.abspath(rdir)
         if os.path.abspath(camp_dir) == abs_r:
@@ -1434,6 +1638,9 @@ def device_row(f, d, screens, campaign=None, raw_dirs=None):
         "reply_least_tps": None, "reply_most_tps": None,
         # from the handing over of the question to the start of the clock that the record's own first token was read by, appended last
         "ttft_before_ms": before_its_clock(f, d),
+        "beside": two_forms_of(f, d, screens, raw_dirs=raw_dirs),
+        # "first" / "again": the runner made this row twice in one night, and all its launches count (2026-12-24)
+        "made_again": made_again(f),
         **(dict(zip(("reply_least_tps", "reply_tps", "reply_most_tps"), ours)) if (ours := reply_by_our_clock(d, version)) else {}),
     }
 
@@ -1496,6 +1703,7 @@ def mark_first_ever_launches(rows):
     for r in text:
         if launch(r) in built:
             r["first_ever"] = "True" if isinstance(r["first_ever"], str) else True      # arm_row compares the text of a row that was in a file
+    mark_launches_that_began_hot(rows)      # the other mark that a launch can only get beside the others of its row
 
 
 def mark_the_models_word(rows):
@@ -1828,7 +2036,9 @@ def main(argv=None):
             "none). `, ran on 0-3` after the mask: an engine that never picks its cores was held on others than the mask gives.\n"
             "`, picked 2-5`: LiteRT-LM chose these cores itself (it does on Google's chips), so the mask did not count and is not compared.\n"
             "Empty = not recorded. An order on a phone's CPU asks for the same mask on both sides and for the engine's own number\n"
-            "of threads (`render_leaderboard.THREADS`).\n\n"
+            "of threads (`render_leaderboard.THREADS`).\n"
+            "Since 2026-12-24 `cpu_threads` also stands on the CPU rows of a Mac, a Windows PC and a Linux PC whose record names it: what other\n"
+            "programs beside a launch can have cost goes by it (`devices/beside-cost.tsv`).\n\n"
             "`cpu_library` (before `source_record`, 2026-12-23), LiteRT-LM on the CPU only: which library did the arithmetic, XNNPACK or\n"
             "its successor YNNPACK. `xnnpack` or `ynnpack`: that one alone. `both`: YNNPACK first, XNNPACK what is left. Behind it the\n"
             "operations they took of the graph that writes the answer, where the log has them: `both 1921/2091 113/312` = YNNPACK 1,921\n"
@@ -1875,6 +2085,11 @@ def main(argv=None):
             "(`methodology/measurement.md` \"Decode tok/s\"). `decode_tps` stays what the record holds. `reply_least_tps` and\n"
             "`reply_most_tps` stand where LiteRT-LM's first step, which its reply clock holds, is not known to the millisecond.\n"
             "`first_step_in_reply_ms`: the part of the first step that is sure to lie inside that clock.\n"
+            "`made_again` (2026-12-24): of a row that the runner made twice in one night, because its first launches lay too far apart, began\n"
+            "warm or failed, `first` for a launch of the first time and `again` for a repeated one; empty on every other row. All of them\n"
+            "count, but for one that began on a hot device while another began free (`began-hot` in `run_flags`). So a record that the runner\n"
+            "set aside before it made the row again is a row here (Android `*.json.attempt1`, iPhone `device-jsonl-flagged/`, Mac `*.jsonl.attempt1`).\n"
+            "One that was set aside by hand is not (`scripts/build_summary.py`, made_again).\n"
             "`ttft_before_ms` (Android): from the handing over of the question to the start of the engine's own clock. `ttft_ms` holds it,\n"
             "`ttft_engine_ms` does not.\n\n"
             "`launch_index` (before `source_record`, 2026-12-23) is the place of the run's launch in its job or campaign, from 1,\n"
@@ -1886,6 +2101,8 @@ def main(argv=None):
             "of it can be in both. `gpu_mem_not_resident_mb` = `memoryGpuNotInResidentMB`, the part that is not. All three are\n"
             "empty where there is no number; the record says why. `methodology/android.md` \"GPU memory and VmRSS\".\n\n"
             f"{KNOWN_WRONG_HEAD}\n\n" + "".join(f"- {line}\n" for line in KNOWN_WRONG) + "\n"
+            "`beside` is the word after `forms=` in the set of runs' `SITTING.cells`. It marks the runs that compare two forms of a runtime.\n"
+            "Neither form fills a cell. The field is empty for every other run.\n\n"
             "`beside_cores` (before `source_record`, 2026-12-23), Windows, Mac and Linux rows: how many cores other programs kept busy\n"
             "beside the launch, and `beside_read` what says it. `counted passes`: on average while the counted passes ran\n"
             "(`devices/beside-counted.tsv`, a log of a Mac with one line a second; for seconds that it misses the larger of its average\n"
@@ -1896,7 +2113,7 @@ def main(argv=None):
             "`conditions.hostLoad`, or in `conditions.hostGpu`. A look before the launch alone does not fill them. `beside_host_cores` (Mac): the time of all processors less the engine's own, for the pass, or for a launch\n"
             "that makes one pass and ends (`conditions.hostLoad`). No order reads it. It has every program in it and can be above\n"
             "`beside_cores`. `beside_gpu_pct`: how long a Mac's GPU worked for other programs, in % of the pass or of the launch, at least\n"
-            "(`conditions.hostGpu`).\n\n"
+            "(`conditions.hostGpu`); from `render_leaderboard.BESIDE_GPU_PCT` on the number of a GPU row is in no order.\n\n"
             "`prompt_tokens_from`, `gen_tokens_from` (before `source_record`, 2026-12-23): where `prompt_tokens` and `gen_tokens` come\n"
             "from; empty = the record itself. Filled on llama.cpp's text runs on Android and Windows, where the record has no lengths.\n"
             "`the run's log`: `llama-cli` printed the number in this run (GPU and NPU).\n"

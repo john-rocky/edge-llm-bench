@@ -10,6 +10,7 @@ import sys
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path[:0] = [os.path.join(HERE, "history_page"), HERE]
 import names  # noqa: E402
+from bench_common import in_cells  # noqa: E402
 from records import PLATFORMS, SPEED_TASK  # noqa: E402
 from render_leaderboard import on_lab_phone, place, why_not_counted  # noqa: E402
 
@@ -68,7 +69,7 @@ def section(rows):
     """The section, from the rows of device-runs.csv. A lab phone and an own phone of the same name are one device. A run counts here
     where it counts on the week's page: a capped run of a lab phone does, a build without a release number does not where a release ran
     the same file in the same test. A build of one's own has a line of its own there, so it counts."""
-    rows = list(rows)
+    rows = in_cells(rows)
     released = {_line(row) for row in rows if names.version_key(row["engine_version"])}
     models, newest, other = collections.defaultdict(set), {}, collections.defaultdict(lambda: collections.defaultdict(set))
     for row in rows:

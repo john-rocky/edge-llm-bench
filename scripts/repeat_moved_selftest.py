@@ -14,6 +14,7 @@ import functools
 import glob
 import json
 import os
+import pathlib
 import re
 import shutil
 import statistics
@@ -2010,6 +2011,11 @@ def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("case", nargs="*", choices=[*CASES, []], help="default: every case but weekdays")
     names = ap.parse_args().case or [c for c in CASES if c != "weekdays"]
+    # How far a place moves by itself is counted anew with every week's records, and which rows are due hangs on it. These made-up
+    # weeks keep the counts of one day, so a new week cannot change what they expect.
+    changed.MOVES = pathlib.Path(ROOT, "scripts", "testdata", "version-moves.json")
+    changed._places.clear()
+    changed._thin.clear()
     with tempfile.TemporaryDirectory(prefix="repeat-moved-selftest-") as tmp:
         for name in names:
             CASES[name](os.path.realpath(tmp))

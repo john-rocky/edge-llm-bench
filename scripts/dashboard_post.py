@@ -3208,7 +3208,7 @@ class Rows:
 
 def gone_files(top, entry):
     """The records of a held row that are not on the disk any more."""
-    return [f for x in entry["sittings"] for f in x["files"] if f.endswith((".json", ".jsonl")) and not os.path.exists(os.path.join(top, f))]
+    return [f for x in entry["sittings"] for f in x["files"] if f.removesuffix(".attempt1").endswith((".json", ".jsonl")) and not os.path.exists(os.path.join(top, f))]
 
 
 def rows_would(the_plan, dirs_of):

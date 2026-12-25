@@ -151,7 +151,9 @@ never by the speed it gave. A launch is set aside when
 - macOS moved more than 100 MB of memory to the disk,
 - the Mac slept, lost its power cable, or went into Low Power Mode.
 
-It is then taken again, at most twice. After that the row has a reason and no number.
+If a record shows that other programs used at least 1 % of GPU time, its GPU row gets no order.
+
+A launch set aside is taken again, at most twice. After that the row has a reason and no number.
 
 A launch on a quiet Mac is repeated once when its runs disagree or the Mac was hot. If the second one is no better, its
 number stays and carries a note (`rows_with_note` in `SESSION.json`).
@@ -219,7 +221,8 @@ has a folder `<results>/raw/<date>-cloud-week-this-mac-mac/`:
 | `SESSION.json` | what ran, the versions, and a reason for each row without a number |
 | `list.cells` | the rows of this night |
 | `quiet_log.json` | how busy the Mac was before and during each launch |
-| `*.disturbed`, `*.attempt1`, `*.cut`, `*.trial` | runs that do not count: disturbed, repeated because they disagreed, cut, a trial |
+| `*.attempt1` | the first runs of a row that was made again, because they disagreed or began warm; they count together with the repeated ones |
+| `*.disturbed`, `*.cut`, `*.trial` | runs that do not count: disturbed, cut, a trial |
 | `runner.log` | everything the programs printed |
 
 These files name neither your programs nor your home folder, so you can pass the folder on. The log of the schedule does

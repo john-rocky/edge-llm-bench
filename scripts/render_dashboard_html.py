@@ -44,11 +44,11 @@ from reasons import reason_text  # noqa: E402
 from render_dashboard import (ONCE_HEAD, ONCE_NOTE, grid_text, measured_once, on_grid, aside_mark, CAP_LINE, MEM_NOTE, SUMMARY_CSV, cache_mark, cap_mark,  # noqa: E402
                               cap_marked_text, ctx_key, FORM_LEGEND, form_mark, form_notes, grid_sections, is_beside_capture, left_out_mark, last_measured, admission, pass_mark,
                               rel, rising_mark, same_file, size_words)
-from bench_common import KNOWN_WRONG, KNOWN_WRONG_HEAD, engine_words, bandwidth_beside  # noqa: E402
+from bench_common import KNOWN_WRONG, in_cells, KNOWN_WRONG_HEAD, engine_words, bandwidth_beside  # noqa: E402
 import fastest_forms  # noqa: E402
 import same_way  # noqa: E402
 from regression_watch import point_of  # noqa: E402
-from render_leaderboard import (marked_value, table_notes, CACHE_NOTE, CEILING_NOTE, cache_words, history_row, program_rows, mem_note, MARK_LEGEND, PROMPT_APART, SPREAD_FLAG, arm_row, beside_words, note_beside,  # noqa: E402
+from render_leaderboard import (marked_value, table_notes, CACHE_NOTE, CEILING_NOTE, cache_words, history_row, program_rows, mem_note, MARK_LEGEND, arm_row, beside_words, note_beside,  # noqa: E402
                                 prompt_note, run_ended_reason, text_fail_reason, ttft_note, with_place, would_pool)
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -102,7 +102,7 @@ def history_rows(cells, summary_csv=None, raw_dirs=None, include_cpu_capped=Fals
     csv_path = SUMMARY_CSV if summary_csv is None else summary_csv
     if not os.path.exists(csv_path):
         return []
-    rows = list(csv.DictReader(open(csv_path)))
+    rows = in_cells(csv.DictReader(open(csv_path)))
     admitted = admission(rows, raw_dirs)
     rows = [r for r in rows if admitted.get(r["campaign"], True)]
     out, points = [], {}
@@ -296,8 +296,8 @@ def grid_entry(c, dmax):
              f"<div class=\"bar\"><span style=\"width:{pct:.1f}%\"></span></div>",
              f"<div class=\"meta\">{esc(' · '.join(b for b in meta_bits if b))}</div>"]
     flags = []
-    if (c["spread_pct"] or 0) > SPREAD_FLAG:
-        flags.append(f"<span class=\"flag warn\">spread {c['spread_pct']:.0f}%</span>")
+    if c.get("apart_mark"):
+        flags.append(f"<span class=\"flag warn\">{c['apart_mark'].lstrip(' ⚠')}</span>")
     cm = cap_mark(c)
     if cm:
         if cm.startswith("⚠"):
@@ -373,8 +373,7 @@ def render(cells, bandwidth, generated, stale_days, history, open_details, head,
     L.append("<p><b>Bar</b> = the same number, scaled to the largest cell of its grid (one device, one task). Columns are "
              "alphabetical and rows are light → heavy, one row per KV allocation where the cells pin one; nothing is ranked. "
              "Runtimes compare only within one device, one task and one model.</p>")
-    L.append(f"<p><b>Flags</b>: ▲ spread = the session's runs spread more than {SPREAD_FLAG:.0f}% around the median "
-             f"(information, not a verdict; Android cold runs legitimately spread wider) · last measured N days ago = the session of the number is more than {stale_days} days old "
+    L.append(f"<p><b>Flags</b>: last measured N days ago = older than {stale_days} days "
              "· bw = decode tok/s × bytes read per token ÷ the device's memory-bandwidth ceiling (an estimate, cited per device) "
              "· not counted = every run that could have given the number failed the text check (an empty "
              "or broken reply, a prompt that never reached the model, or a kept beginning that never mentions what was asked), so none "
@@ -524,7 +523,7 @@ def render(cells, bandwidth, generated, stale_days, history, open_details, head,
                         f"<td class=\"n\">{fmt(c['spread_pct'])}</td>"
                         f"<td class=\"n\">{c['n']}</td><td class=\"n\">{esc(c['text_fail'] or '—')}</td>"
                         f"<td class=\"n\">{marked_value(c, c['prefill_tps'], fmt(c['prefill_tps']))}{esc(prompt_note(c.get('prefill_apart')))}{form_mark(c, 'prefill_tps') if c['prefill_tps'] else ''}</td>"
-                        f"<td class=\"n\">{marked_value(c, c['ttft_ms'], fmt(c['ttft_ms'], 0))}{esc(ttft_note(c))}{form_mark(c, 'ttft_ms') if c['ttft_ms'] else ''}</td>"
+                        f"<td class=\"n\">{marked_value(c, c['ttft_ms'], fmt(c['ttft_ms'], 0))}{esc(ttft_note(c))}{esc(c.get('ttft_mark', ''))}{form_mark(c, 'ttft_ms') if c['ttft_ms'] else ''}</td>"
                         f"<td class=\"n\">{marked_value(c, c['mem_mb'], fmt(c['mem_mb'], 0))}{esc(mem_note(c.get('mem_left_out')) + mem_note(c.get('mem_apart')))}</td>"
                         f"<td class=\"n\">{marked_value(c, c['mem_peak_mb'], fmt(c['mem_peak_mb'], 0))}{esc(mem_note(c.get('mem_peak_left_out')) + mem_note(c.get('mem_apart')))}</td>"
                         f"<td class=\"n\">{esc(bwc)}</td><td>{esc(c['thermal_initial'])}</td>"
@@ -539,7 +538,7 @@ def render(cells, bandwidth, generated, stale_days, history, open_details, head,
                      "recorded at that KV allocation; — = the cell pins none). "
                      "bw = decode tok/s × bytes a decode step reads (the artifact minus per-token-gathered tables) ÷ this device's ceiling; "
                      "~ marks a ceiling that is a derivation or an estimate, not a vendor figure. "
-                     f"prefill (runs A to B) = the fastest run read the prompt more than {PROMPT_APART:g} times as fast as the slowest. "
+                     f"runs A to B = the gap exceeds the task's width on this processor. "
                      "text fail = the session's runs whose decoded text failed the text check (kept out of every number) / the runs "
                      "that would have pooled, cold and warm; — = the text was not checked.</p>")
             L.append("</details>")

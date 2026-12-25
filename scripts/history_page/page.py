@@ -1275,12 +1275,19 @@ OTHER = ("At least one of these runtimes has a newer version here than in the ta
          "one that gave no number. Each number stands with its version and day.")
 
 
+def spread(point, metric):
+    """Ranges of displayed speeds, using the width for this device and task."""
+    return judge.runs_apart(point["platform"], point["arm"], point["a"], metric) if metric in judge.SPEEDS else ()
+
+
+def range_words(metric, ends):
+    return f"runs {number(metric, ends[0])} to {number(metric, ends[1])}"
+
+
 def runs_apart(point, metric):
-    """'runs 0.4 to 0.9' where the counted runs of one speed lie two fold apart or more, as on a phone that stalled; else ""."""
-    values = [run[metric] for run in point["runs"] if run.get(metric)]
-    if len(values) < 2 or max(values) < 2 * min(values):
-        return ""
-    return f"runs {number(metric, min(values))} to {number(metric, max(values))}"
+    """Keep a twofold difference beside every copy of the number."""
+    ends = spread(point, metric)
+    return range_words(metric, ends) if ends and ends[1] >= 2 * ends[0] else ""
 
 
 def low_words(point):
@@ -1320,7 +1327,7 @@ def own_notes(point, metric, newest):
     out = [(f"older version {version_name(point['engine'])}",) * 2] if newest and point["engine"] != newest else []
     if metric not in S.SPEEDS and metric != "ttft_ms":
         return out
-    if said := runs_apart(point, metric) if metric in S.SPEEDS else "":
+    if said := runs_apart(point, metric):
         out.append(("its runs lie far apart", f"The runs of this number lie far apart: {said}"))
     if cores := S.load_beside(point):
         out.append((judge.note_words("other programs ran beside"), f"Other programs kept up to {cores:.1f} processor cores busy beside this number"))
@@ -2220,6 +2227,10 @@ def run_block(data, rt, line, older=False):
         if text:
             of_it = [r.get("_means", ()) for r in p["rows"] if r.get("bench_pass") == text]
             facts.append(esc(pass_words(text, [speed for speed in ("prefill", "decode") if all(speed in means for means in of_it)])))
+    far = [f"{METRIC[m][0].lower()}, {range_words(m, ends)}" for m in judge.SPEEDS
+           if (ends := spread(p, m)) and ends[1] < 2 * ends[0]]
+    if far:
+        facts.append(esc("Runs that lie far apart include " + listing(far) + "."))
     if S.cap_text(p):
         facts.append(esc(S.cap_text(p)))
     if cores := S.load_beside(p):
@@ -2303,11 +2314,11 @@ def runs_table(p):
         files = "".join(f"<li><code>{esc(r['_record'])}</code></li>" for r in p["rows"])
         return f"<p>Records:</p><ul>{files}</ul>"
     rows = []
+    folder = os.path.commonpath([os.path.dirname(run["record"]) for run in p["runs"]])
     for i, run in enumerate(p["runs"], 1):
         cells = "".join(log_value(p, m, run[m]) for m in S.METRICS) + gpu_cell(p, p["gpu_mem"], run["gpu"] and run["gpu"][1])
         note = f'<small>{esc(run["sampler"])}</small>' if run.get("sampler") else ""
-        rows.append(f'<tr><td>{i}</td>{cells}<td class="left"><code>{esc(os.path.basename(run["record"]))}</code>{note}</td></tr>')
-    folder = os.path.dirname(p["runs"][0]["record"])
+        rows.append(f'<tr><td>{i}</td>{cells}<td class="left"><code>{esc(os.path.relpath(run["record"], folder or "."))}</code>{note}</td></tr>')
     head = "".join(f"<th>{esc(METRIC[m][0])}</th>" for m in S.METRICS) + ("<th>GPU memory</th>" if p["gpu_mem"] else "")
     return (f'<div class="scroll"><table class="log"><thead><tr><th>Run</th>{head}<th class="left">Record in <code>{esc(folder)}</code></th></tr></thead>'
             f'<tbody>{"".join(rows)}</tbody></table>' + measurement_notes([p]) + '</div>')

@@ -291,7 +291,7 @@ class PinBumpTest(unittest.TestCase):
         change has to pass."""
         with TemporaryDirectory() as folder:
             root = Path(folder).resolve()
-            for name in ("matrices", "models", "ops", "scripts", "results/answer-check", "ios/BenchmarkApp/Sources/Models", "android/bench"):
+            for name in ("matrices", "models", "ops", "scripts", "methodology", "results/answer-check", "ios/BenchmarkApp/Sources/Models", "android/bench"):
                 shutil.copytree(ROOT / name, root / name, ignore=shutil.ignore_patterns("__pycache__"))
             pins = json.loads((ROOT / pin_bump.PINS).read_text())
             old = pins["android_pins"]["litert-lm"]

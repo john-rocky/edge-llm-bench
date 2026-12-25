@@ -1,6 +1,8 @@
 """Tests of count_sittings_differ.py: python3 -m unittest scripts/test_count_sittings_differ.py"""
 import csv
+import json
 import os
+from pathlib import Path
 import sys
 import tempfile
 import unittest
@@ -26,6 +28,17 @@ def of(rows, revisions=NONE, metric="decode_tps", kind="counted", place="GPU", d
 
 
 class Pairs(unittest.TestCase):
+    def test_file_revisions_follow_the_summary_capture_selection(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            folder = Path(tmp, "night", "app-path-android")
+            folder.mkdir(parents=True)
+            (folder / "session_provenance.txt").write_text("gate retry llama.cpp a/one short-chat verdict=SPREAD 10\n")
+            row = {"runtime": "llama.cpp", "model_id": "a/one", "task": "short-chat"}
+            for i, ending, revision in ((1, ".json.attempt1", "first"), (2, ".json", "again"), (3, ".json.quarantine-manual", "ignored")):
+                path = folder / f"llama.cpp_a_one_short-chat_2026-12-10T00-0{i}-00_run1{ending}"
+                path.write_text(json.dumps({"runtime": "llama.cpp", "model": {"id": "a/one"}, "task": "short-chat", "modelRevision": revision}, indent=2))
+            self.assertEqual(count.revisions_of(tmp)("night", row), {"first", "again"})
+
     def test_a_pair_is_the_same_row_in_two_sets_of_runs(self):
         self.assertEqual(of(sets("s", 100, 110)), [10.0])
         self.assertEqual(of(sets("s", 100) + sets("t", 110, engine_version="2")), [])

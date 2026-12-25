@@ -6,6 +6,7 @@ from pathlib import Path
 import sys
 import tempfile
 import unittest
+from unittest.mock import patch
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import published_devices
@@ -98,6 +99,31 @@ def row(platform, at, cold, runtime="litert-lm", n="", source="one file"):
 
 
 class TheCount(unittest.TestCase):
+    def test_two_states_of_each_windows_program_have_their_own_line(self):
+        raw = os.path.join(widths.ROOT, "results", "raw")
+        if not os.path.isdir(raw) or not any("-windows-package-" in name for name in os.listdir(raw)):
+            self.skipTest("No records of Google's Windows package are in this repository.")
+        import render_leaderboard as board
+
+        with open(os.path.join(widths.ROOT, "results", "summary", "device-runs.csv"), newline="", encoding="utf-8") as fh:
+            rows = [r for r in csv.DictReader(fh) if r["campaign"].endswith("2026-12-24-windows-package-q06")
+                    and r["task"] == "native-benchmark-1024x256" and r["runtime"] == "litert-lm-cpu"]
+        moves = [r for r in widths.state_moves(rows) if r["number"] == "reply speed"]
+        lines = list(widths.states_counted(moves))
+        self.assertEqual({r["runtimes"] for r in lines}, {"LiteRT-LM", "Google's package for Windows"})
+        self.assertEqual([r["sets"] for r in lines], [1, 1])
+        self.assertEqual(len(lines), 2)
+        own, package = [board.arm_row([r for r in rows if bool(board.of_package(r)) == official]) for official in (False, True)]
+        task = rows[0]["task"]
+        later = "llama.cpp", {"state": widths.STATES[-1]}
+        with patch.object(widths, "state_lines", return_value={
+            (r["measured_on"], r["processor"], r["runtimes"], r["number"], r["task"], *r["how_counted"][len(widths.IN_TWO_STATES):].split(", ")): r
+            for r in lines if r["runtimes"] == "LiteRT-LM"
+        }), patch.object(board, "headline_state", side_effect=lambda plat, task, a: a["state"]):
+            for a, available in ((own, True), (package, False)):
+                earlier = "litert-lm-cpu", dict(a, state=widths.STATES[0])
+                self.assertEqual(board.state_line("windows", task, later, earlier, "decode_tps") is not None, available)
+
     def test_the_launches_are_dealt_in_turn(self):
         self.assertAlmostEqual(widths.move([1969, 1741, 1898, 1489, 1985, 1457]), 32.23, places=1)
         self.assertEqual(widths.move([100, 100, 100, 100]), 0)
@@ -131,6 +157,20 @@ class TheCount(unittest.TestCase):
         self.assertEqual(len(widths.launches([row("mac", 1, True, "executorch"), row("mac", 2, False, "executorch")])), 2)
         passes = [row("android", at, at in (1, 11), source=f"folder/{name}_iter{n}.json") for name, begin in (("r1", 0), ("r2", 10)) for n, at in ((1, begin + 1), (2, begin + 2), (3, begin + 3))]
         self.assertEqual([len(x) for x in widths.launches(passes)], [3, 3])
+
+    def test_only_the_last_attempt_counts_toward_a_set(self):
+        first = [dict(row("android", at, True), made_again="first", decode_tps=5) for at in (1, 2, 3)]
+        again = [dict(row("android", at, True), made_again="again", decode_tps=10) for at in (4, 5, 6, 7)]
+        for launch in first + again:
+            launch.update({key: launch.get(key, "") for key in widths.SET})
+            launch.update(engine_version="v1", task="long-context-1024-gen256", campaign="night")
+        # Without the column, older summaries count every launch.
+        old = [{key: value for key, value in launch.items() if key != "made_again"} for launch in first + again[:3]]
+        with patch.object(widths, "numbers", side_effect=lambda at, runs: ("", {"decode_tps": runs[0]["decode_tps"]})):
+            self.assertEqual(len(list(widths.sets(old))), 1)
+            self.assertEqual(list(widths.sets(first + again[:3])), [])
+            counted, = widths.sets(first + again)
+        self.assertEqual((counted["how"], counted["move"], counted["launches"]), (widths.WITHIN, 0.0, "10, 10 against 10, 10"))
 
     def test_a_step_needs_two_sessions_measured_alike_and_neither_left_out(self):
         said, real = [], widths.numbers

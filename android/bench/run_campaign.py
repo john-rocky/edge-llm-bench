@@ -46,10 +46,9 @@ Order and discipline (fairness rules as code):
     (scripts/beside_guard.py has the rules). BENCH_BESIDE_OUT (the dashboard job's word)
     names builds left out from the first round on. BESIDE.txt names each build that ran whole.
   - capture gate (scripts/cell_gate.py; mac/iPhone parity): a flagged cell is
-    quarantined in raw (*.json.attempt1, outside build_summary's glob) and
-    re-runs ONCE as a block after GATE_COOLDOWN s, or the row's cooldown=
-    where that is longer, which it also keeps between its runs
-    (block_rest); a flagged retry stands
+    set aside in raw (*.json.attempt1) and re-runs ONCE as a block after
+    GATE_COOLDOWN s or the row's longer cooldown (also between runs); the summary counts both (build_summary.made_again reads the
+    ending and the note "gate retry <cell>" in session_provenance.txt); a flagged retry stands
     with a FLAGGED.txt note. SHORT never retries (failed-runs-stay), nor does a row
     that is launched in turns with a newer release, or that release's row (in_turns).
     GATE_RETRY=0 turns the re-runs off and not the look: the verdict of a flagged
@@ -579,13 +578,13 @@ def cell_records(cell, out_dir):
     return sorted(paths)
 
 
-def records_per_launch(cell):
+def records_per_launch(cell, *, two_pass=None):
     """2 for a launch of two passes (PASSES in a trial) — a text task of LiteRT-LM or llama.cpp, one record per
     pass (run_cell.counts_second_pass and context_prompt decide, as they do for the launch) —
     else 1."""
     opts = cell["opts"]
     ctx = int(opts["context-tokens"]) if opts.get("context-tokens") else None
-    if counts_second_pass(cell["runtime"], cell["task"]):
+    if counts_second_pass(cell["runtime"], cell["task"], two_pass=two_pass):
         return 1 if cell.get("first_pass_only") else PASSES
     return 2 if context_prompt(cell["runtime"], cell["task"], ctx) else 1
 
@@ -638,13 +637,13 @@ def last_sitting(cell, out_dir):
     return []
 
 
-def gate_verdict(cell, out_dir, runs, previous=()):
+def gate_verdict(cell, out_dir, runs, previous=(), *, two_pass=None):
     cmd = [sys.executable, os.path.join(ROOT, "scripts", "cell_gate.py"),
            "--runs", str(runs)]
     once = cell.get("first_pass_only")
-    if counts_second_pass(cell["runtime"], cell["task"]) and not once:
+    if counts_second_pass(cell["runtime"], cell["task"], two_pass=two_pass) and not once:
         cmd += ["--basis", "counted"]  # the record of each launch that a number reads (same-state-rule)
-    elif once or records_per_launch(cell) == 2:
+    elif once or records_per_launch(cell, two_pass=two_pass) == 2:
         # one cold record per launch is the judged set (Android's headline
         # regime is cold; the warm iteration is information)
         cmd += ["--basis", "cold"]
@@ -680,7 +679,7 @@ def defer_rerun(cell, out_dir, runs, verdict, quarantined, need_s, deadline):
     sitting that takes the cell later (scripts/dashboard_job.py, the week's plan)."""
     if not quarantined:
         for f in cell_records(cell, out_dir)[-runs * records_per_launch(cell):]:
-            os.rename(f, f + ".attempt1")  # stays in raw for audit, outside the *.json glob
+            os.rename(f, f + ".attempt1")  # stays in raw for audit, in no number: nothing is made in its place
             quarantined.append(f + ".attempt1")
     end = time.time() + need_s
     why = (f"~{need_s / 60:.0f} min would end {time.strftime('%H:%M:%S', time.localtime(end))}, past the "
@@ -755,7 +754,7 @@ def apply_gate(cell, out_dir, runs, deadline=None):
             return
     print(f"gate: {verdict} — quarantine + cooldown {rest}s, re-run once")
     for f in cell_records(cell, out_dir)[-runs * records_per_launch(cell):]:
-        os.rename(f, f + ".attempt1")  # stays in raw for audit, outside the *.json glob
+        os.rename(f, f + ".attempt1")  # the first launches: the summary counts them with the repeated ones, by the note below
         quarantined.append(f + ".attempt1")
     note(out_dir, "session_provenance.txt",
          f"gate retry {cell_id(cell)} verdict={verdict} (block re-run, not interleaved)")
@@ -1088,7 +1087,7 @@ def main():
     named = list_copy.lay(os.path.abspath(cells_file), os.path.dirname(out_dir), ROOT, more=True)
     with open(os.path.join(out_dir, "session_provenance.txt"), "a") as fh:
         fh.write(f"session start {time.strftime('%F %T')} cells={named} "
-                 f"cooldown={COOLDOWN}s\n")
+                 f"cooldown={COOLDOWN}s BENCH_TWO_PASS={int(run_cell.TWO_PASS)}\n")
     kept = keep_ortgenai_folders(anchors + payload, SERIAL)
     if kept:
         note(out_dir, "session_provenance.txt", "onnxruntime-genai folders kept on the phone until the campaign "

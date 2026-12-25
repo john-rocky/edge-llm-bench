@@ -2407,6 +2407,11 @@ def main():
         print(f"NOT AS LISTED: {', '.join(lost)}: in this file or in MUST_RUN alone, or nothing uses it; nothing was run")
         return 2
     lists_hold(text)
+    from dashboard_post import gone_files
+    with tempfile.TemporaryDirectory() as folder:
+        first = {"sittings": [{"files": ["first.jsonl.attempt1", "final.jsonl"]}]}
+        write(os.path.join(folder, "final.jsonl"), "")
+        ok(gone_files(folder, first) == ["first.jsonl.attempt1"], "a missing file from the first attempt is a missing held record")
     tmp = tempfile.mkdtemp(prefix="dashboard-post-selftest-")
     local_phone(tmp)
     write(os.path.join(tmp, "bin", "ps"), STUB_PS.format(ps=shutil.which("ps"), top=os.getpid()))

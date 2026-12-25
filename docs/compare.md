@@ -126,17 +126,31 @@ a core or more. A program that starts later is not in it.
 With [two files of one runtime](#an-old-and-a-new-file), each file is measured like a runtime of its own, with the second round in reverse order.
 When the numbers decide it, the last line says which file is faster.
 
-Under each table stands which engine is faster, or why none is called so. Two of these reasons come from the Mac or from a clock:
+Under each table stands which engine is faster, or why none is called so. Three of these reasons come from the Mac or from a clock:
 
 - Other programs were busy beside a run. A program that takes a few percent of one processor core, such as an open browser, does
   not matter.
+- Another program used the GPU while an engine ran on it, a video or another model for example. From 1 % of the time on no engine is
+  called faster, however large the difference is. Close that program and measure again. What macOS itself needs to draw the screen is
+  far less (0.2 % on the Mac where we counted it).
 - An engine's speeds do not fit the time its runs took, or the engine with the higher prompt speed was not ahead with its first
   text. Then the engine reads its clock wrongly, or the Mac stood still.
 
-An engine that had other programs beside it is called the faster one only when it leads by more than 10 %. It is called the slower
-one only on a Mac's GPU or Neural Engine, when the other one leads by more than 10 %, or by more than 16 % where the programs took two
-to four cores. Where they took more than four cores, the start does not count. A run that was made in Low Power
-Mode has no speed at all.
+On a Mac's GPU or Neural Engine, a runtime needs a lead of more than 10 % to be called faster if other programs kept one
+processor core or more busy beside it.
+To call it slower, the other runtime must lead by more than 10 %, or more than 16 % for two to four cores of other work.
+For a short chat's prompt speed and first token, the other runtime must lead by more than 25 %.
+Where other programs took more than four cores, the start does not count.
+
+On a CPU, other programs add no margin to the faster runtime. To call a runtime slower, the lead must exceed the usual
+margin combined with the largest loss measured for that CPU, runtime, thread count, task and load (`devices/beside-cost.tsv`).
+The loss must come from at least five launches. So far the table covers some runtimes on three computers, with up to two
+cores of other work. Everywhere else a runtime with other programs beside it is never called slower on the CPU, unless the
+next rule allows it.
+
+On any processor, if fewer than half the launches had other programs beside them, an order can also stand without
+these margins or a measured loss. It must hold however fast those launches would have been alone. A run that was made in
+Low Power Mode has no speed at all.
 
 The report cannot show whether an engine kept the prompt of an earlier run and did not read it again. Each run starts with an empty
 context, but all runs of a measurement read the same text.

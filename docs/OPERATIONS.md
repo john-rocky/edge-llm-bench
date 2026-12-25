@@ -710,16 +710,14 @@ the summary containing only this Mac. Review the counts before publishing them.
   read a change from the absolute numbers of two sittings. `./bench digest`
   calls a version slower or faster only from one session that ran both.
 - **HOT and wide-spread captures auto-retry once** (`scripts/cell_gate.py`,
-  wired into the mac and iPhone runners): the flagged capture is quarantined
-  in raw (mac: `<cell>.jsonl.attempt1`; iPhone: `device-jsonl-flagged/` —
-  kept for audit, outside build_summary's globs, never pooled into the
-  session median) and the cell re-runs after a real cooldown. A flagged
-  retry stands, with a `FLAGGED.txt` note; SHORT (crash/timeout) never
-  retries — failed-runs-stay owns that path. The Android runner is wired
-  too (quarantine: `*.json.attempt1` beside the record): its cold-only
-  regime can never trip the 5% warm-spread bar, so the gate's COLLAPSE
-  verdict fires instead — slowest cold decode under half the cold median,
-  a possible sign of contention.
+  on Mac, iPhone and Android). After cooling down, the runner repeats the whole row.
+  It keeps the first attempt in `<cell>.jsonl.attempt1` on Mac, `device-jsonl-flagged/` on iPhone
+  and `*.json.attempt1` on Android (see `methodology/android.md`). Since 24 December 2026,
+  both attempts count. If any launch started cool, only cool starts count.
+  A flagged retry stands with a `FLAGGED.txt` note. SHORT (crash or timeout) never triggers a retry.
+  SPREAD can flag warm runs.
+  Cold runs, CPU rows and the counted passes of two-pass text tasks use COLLAPSE instead.
+  It flags a minimum below half the median or a median below half the maximum.
   Between two versions wide trials give no verdict (`./bench digest`).
 - **litert cells can stall ~10 min at teardown** — the iPhone runner's
   gtimeout is load-bearing; keep `CELL_TIMEOUT=3600` for litert cells.

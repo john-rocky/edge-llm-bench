@@ -3122,6 +3122,15 @@ class CompareTest(unittest.TestCase):
         self.assertIn("the model itself repeats this word", output)
         self.assertIn("0 fail / 4 checked", output)
 
+
+    def test_a_ratio_that_is_no_lead_is_left_out(self):
+        """Two of three starts at 40 % of the speed: the middle one says 0.43, and nobody is slower by that."""
+        why = {"prefill_tps": ["measured on different days"], "decode_tps": ["the starts of the two overlap: 21.0 to 53.0 against 48.0 to 50.0 tok/s"]}
+        with patch.object(render_leaderboard, "why_none", lambda platform, task, one, another, metric: why[metric]):
+            self.assertEqual(compare.ratio_words("android", "short-chat", None, None, 1.18, 0.43), "prefill 1.18x, decode —")
+            self.assertEqual(compare.ratio_words("mac", "short-chat", None, None, 1.18, 0.43, ["mlx-swift org/mlx: prompt speed 113585.0, but 9465.0 on the same build"]),
+                             "prefill —, decode —")
+
     def test_report_uses_arm_row(self):
         campaign = self.report_fixture()
         (self.private / "unprepared/raw/unprepared").mkdir(parents=True)
@@ -4413,7 +4422,9 @@ class CompareTest(unittest.TestCase):
         # Other programs beside one start of the faster engine, and of the slower one: every speed counts, and the order is the leaderboard's.
         for quiet, said in (([True, 0.6], "On the CPU, LiteRT-LM is 2.00 times as fast as llama.cpp at writing the answer; other programs ran beside "
                                           "LiteRT-LM; it was faster all the same."),
-                            ([True, True, 0.6], "On the CPU, no order at writing the answer: other programs ran beside a launch (0.6 cores, seen just before it).")):
+                            ([True, True, 0.6], "On the CPU, LiteRT-LM is 2.00 times as fast as llama.cpp at writing the answer; other programs ran beside 1 of the 3 "
+                                                "launches of llama.cpp, and the order holds whatever they would have shown alone."),
+                            ([True, True, 0.6, 0.6], "On the CPU, no order at writing the answer: other programs ran beside a launch (0.6 cores, seen just before it).")):
             output, lines = self.linux_order(quiet=quiet)
             self.assertIn("| llama.cpp | 300.00 | 0.00 | 3413.33 | 30.00 | 0.00 | 3 |", output)
             self.assertEqual(lines[1], said)
@@ -5664,6 +5675,38 @@ class PhoneCompareTest(unittest.TestCase):
         self.assertIn("llama.cpp v1, our own build, CPU threads 6, swa_full=false", output)
         self.assertNotIn("n_ubatch=", output)
         self.assertIn("mlx-swift-lm not recorded, build not recorded", output)
+
+    def test_phone_report_counts_the_first_launch_but_the_plan_still_lacks_a_start(self):
+        folder = self.phone_records()
+        raw = folder / "app-path-android"
+        runtime, model, task = next(cell for cell in json.loads((folder / "compare.json").read_text())["requested_cells"]
+                                    if cell[0] == "litert-lm-gpu")
+        stem = f"{runtime}_{model.replace('/', '_')}_{task}"
+        (raw / "session_provenance.txt").write_text(f"gate retry {runtime} {model} {task} verdict=COLLAPSE 40\n")
+        for n in range(3):
+            path = raw / f"{runtime}-{task}-{n}.json"
+            record = json.loads(path.read_text())
+            path.unlink()
+            record["timestamp"] = f"2026-12-23T08:0{n}:00Z"
+            if n < 2:
+                (raw / f"{stem}_2026-12-23T08-0{n}-00_run{n}.json").write_text(json.dumps(record))
+            record["id"] += "-first"
+            record["timestamp"] = f"2026-12-23T07:0{n}:00Z"
+            record["metrics"].update(decodeTokensPerSecond=25 if n < 2 else 1,
+                                     initialThermalState="nominal" if n < 2 else "serious")
+            (raw / f"{stem}_2026-12-23T07-0{n}-00_run{n}.json.attempt1").write_text(json.dumps(record))
+        rc, output, error = self.cli("--report", str(folder))
+        self.assertEqual((rc, error), (2, ""), output)
+        self.assertRegex(output, r"\| litert-lm-gpu \| \S+ \| cold \| .* \| 32\.50(?: \(rough\))? \| 4 \|")
+        self.assertIn("2 of the 3 starts count", output)
+        self.assertIn("began-hot (1 of 5 runs)", output)
+
+    def test_a_hot_first_capture_does_not_question_the_speed_of_the_repeat(self):
+        import sitting_facts
+        row = {"platform": "ios", "runtime": "litert-lm", "model_id": "org/model", "task": "short-chat", "engine_version": "v1"}
+        with patch.object(compare, "ROOT", self.work), patch.object(sitting_facts, "pass_facts", return_value=[]) as facts:
+            compare.doubts([(dict(row, run_flags="began-hot"), {"id": "first"}), (row, {"id": "again"})], {})
+        facts.assert_called_once_with([{"id": "again"}])
 
     def test_phone_report(self):
         folder = self.phone_records()

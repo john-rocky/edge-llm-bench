@@ -14,11 +14,11 @@ is each allocation against the smallest one of the same (arm, model) — the
 "does decode track the allocated KV" reading. Nothing
 here pools across campaigns (one sitting per call).
 """
-import argparse, csv, glob, json, os, statistics, sys
+import argparse, csv, json, os, statistics, sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from bench_common import current_label, plain_arm  # noqa: E402
-from build_summary import cpu_cap_drop_of  # noqa: E402
+from build_summary import campaign_records, cpu_cap_drop_of  # noqa: E402
 from render_leaderboard import CPU_CAP_EXEMPT_ARMS  # noqa: E402
 import run_flags  # noqa: E402
 import stored_reply  # noqa: E402
@@ -32,54 +32,56 @@ CAP_FLAGS = {"cpu-capped", "cpu-capped-at-start"}
 
 def load(campaign, task, review=None):
     rows = []
-    files = (glob.glob(os.path.join(campaign, "*.jsonl")) +
-             glob.glob(os.path.join(campaign, "app-path-android", "*.json")))
-    for f in sorted(files):
-        with open(f) as fh:
-            records = ([json.load(fh)] if f.endswith(".json") else
-                       [json.loads(line) for line in fh if line.strip()])
-        for d in records:
-            if d.get("schemaVersion") != 1:
-                continue
-            if task and d.get("task") != task:
-                continue
-            m = d.get("metrics", {})
-            c = d.get("conditions", {})
-            android = d.get("device", {}).get("systemName") == "Android" or f.endswith(".json")
-            regime = c.get("regime") or ("cold-process" if android and m.get("coldRun")
-                                         else "cold" if m.get("coldRun") else "warm")
-            # Invalid engine evidence never becomes a reported rate. Keep the
-            # row and its flags visible for the round admission.
-            reviewed = set((review or {}).get(d.get("id"), []))
-            own = set(stored_reply.run_flags_of(f, d))
-            flags = sorted(own | reviewed)
-            voided = reviewed or not all(map(run_flags.counts, own)) or run_flags.parts_words([own])
-            rows.append({
-                "arm": d.get("runtime"), "model": d.get("model", {}).get("id"),
-                "quant": current_label(d.get("model", {}).get("quantization")),
-                "task": d.get("task"), "ctx": m.get("contextTokensConfigured", c.get("contextTokens")),
-                "cold": bool(m.get("coldRun")), "decode": m.get("decodeTokensPerSecond"),
-                "prefill": m.get("promptTokensPerSecond"), "ttft_ms": m.get("firstTokenLatencyMS"),
-                "p": m.get("promptTokenCount"), "g": m.get("generatedTokenCount"),
-                "stop": m.get("stopReason"),
-                "mem_peak": m.get("memoryPeakResidentMB"),
-                "mem_basis": "sampled launch VmHWM, MiB" if android else "resident peak (memoryPeakResidentMB), MiB",
-                "ts": d.get("timestamp"), "record_id": d.get("id"), "source": f,
-                "engine": d.get("engineVersion"), "file": os.path.basename(f),
-                "artifact": d.get("model", {}).get("file") or d.get("model", {}).get("primaryFile", ""),
-                "regime": regime, "round": c.get("roundIndex"),
-                "launch": c.get("launchIndex"), "firstEver": m.get("firstEver", False),
-                "flags": flags, "budget": c.get("outputTokenBudget", 256),
-                "thermal": m.get("peakThermalState") or m.get("initialThermalState"),
-                "thermal_flag": c.get("initialThermalNonNominal", False),
-            })
-            capped = own & CAP_FLAGS
-            if capped and not voided and plain_arm(d.get("runtime")) in CPU_CAP_EXEMPT_ARMS:
-                rows[-1]["flags"] = ["◇" + f if f in capped else f for f in flags]   # pooled, marked
-                rows[-1]["cap_drop"] = cpu_cap_drop_of(d)
-            elif voided or capped:
-                for metric in ("decode", "prefill", "ttft_ms", "mem_peak"):
-                    rows[-1][metric] = None
+    # Round mode has no gate retries. Keep its file types and report parse errors.
+    def ladder_file(path):
+        return path.endswith(".jsonl") or os.path.basename(os.path.dirname(path)) == "app-path-android"
+
+    def unreadable(path, error):
+        raise error
+
+    records = campaign_records(campaign, accept=ladder_file, on_error=unreadable)
+    for f, d, _ in sorted(records, key=lambda item: item[0]):
+        if d.get("schemaVersion") != 1:
+            continue
+        if task and d.get("task") != task:
+            continue
+        m = d.get("metrics", {})
+        c = d.get("conditions", {})
+        android = d.get("device", {}).get("systemName") == "Android" or f.endswith(".json")
+        regime = c.get("regime") or ("cold-process" if android and m.get("coldRun")
+                                     else "cold" if m.get("coldRun") else "warm")
+        # Invalid engine evidence never becomes a reported rate. Keep the
+        # row and its flags visible for the round admission.
+        reviewed = set((review or {}).get(d.get("id"), []))
+        own = set(stored_reply.run_flags_of(f, d))
+        flags = sorted(own | reviewed)
+        voided = reviewed or not all(map(run_flags.counts, own)) or run_flags.parts_words([own])
+        rows.append({
+            "arm": d.get("runtime"), "model": d.get("model", {}).get("id"),
+            "quant": current_label(d.get("model", {}).get("quantization")),
+            "task": d.get("task"), "ctx": m.get("contextTokensConfigured", c.get("contextTokens")),
+            "cold": bool(m.get("coldRun")), "decode": m.get("decodeTokensPerSecond"),
+            "prefill": m.get("promptTokensPerSecond"), "ttft_ms": m.get("firstTokenLatencyMS"),
+            "p": m.get("promptTokenCount"), "g": m.get("generatedTokenCount"),
+            "stop": m.get("stopReason"),
+            "mem_peak": m.get("memoryPeakResidentMB"),
+            "mem_basis": "sampled launch VmHWM, MiB" if android else "resident peak (memoryPeakResidentMB), MiB",
+            "ts": d.get("timestamp"), "record_id": d.get("id"), "source": f,
+            "engine": d.get("engineVersion"), "file": os.path.basename(f),
+            "artifact": d.get("model", {}).get("file") or d.get("model", {}).get("primaryFile", ""),
+            "regime": regime, "round": c.get("roundIndex"),
+            "launch": c.get("launchIndex"), "firstEver": m.get("firstEver", False),
+            "flags": flags, "budget": c.get("outputTokenBudget", 256),
+            "thermal": m.get("peakThermalState") or m.get("initialThermalState"),
+            "thermal_flag": c.get("initialThermalNonNominal", False),
+        })
+        capped = own & CAP_FLAGS
+        if capped and not voided and plain_arm(d.get("runtime")) in CPU_CAP_EXEMPT_ARMS:
+            rows[-1]["flags"] = ["◇" + f if f in capped else f for f in flags]   # pooled, marked
+            rows[-1]["cap_drop"] = cpu_cap_drop_of(d)
+        elif voided or capped:
+            for metric in ("decode", "prefill", "ttft_ms", "mem_peak"):
+                rows[-1][metric] = None
     return rows
 
 

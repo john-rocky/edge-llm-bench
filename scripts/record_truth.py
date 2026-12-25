@@ -71,10 +71,12 @@ class Run:
     """One record with what its log and its reply say; `floor` = the fewest tokens any engine ever counted for its prompt
     with the same model, `ran` = the sha256 of every file that ran under this name in an earlier set of runs. `ordered`: the caller also asks
     the order of two numbers, which reads the prompt's second clock itself (render_leaderboard._second_clock); then two_clocks leaves the
-    prompt to it, and the first token has the same room as there. A sitting is held by the narrower limits here: a person looks at it."""
-    def __init__(self, path, record, log=None, reply=None, floor=None, ran=(), ordered=False):
+    prompt to it, and the first token has the same room as there. A set of runs has narrower limits here.
+    `beside` is the word after forms= on the line for this row."""
+    def __init__(self, path, record, log=None, reply=None, floor=None, ran=(), ordered=False, beside=""):
         self.ordered = ordered
         self.path, self.record, self.log, self.reply, self.floor, self.ran = path, record, log or "", reply, floor, set(ran)
+        self.beside = beside
         if reply and record.get("runtime", "").startswith("llama"): self.reply = reply.rsplit("(truncated)", 1)[-1]     # llama-cli's echo of the prompt
         self.metrics, self.conditions = record.get("metrics") or {}, record.get("conditions") or {}
         self.model = record.get("model") or {}
@@ -475,28 +477,56 @@ def two_clocks(runs):
     return out
 
 
+def _midway(runs):
+    """(may it be, words, runs) for every row of a session that ran more than one engine file or more than one model file. The launches are read
+    in their order.
+
+    It may be on a row that the session's list runs in two forms (forms=), when the two take turns: one swap for good is a change. The two
+    forms may differ in the engine or in the model file, not in both: then the session cannot say which of them made a difference."""
+    def engine(r): return str(r.record.get("engineArtifact") or "")
+    def build(r): return r.stamp, str(r.conditions.get("engineBuild") or "")
+    def file(r): return str(r.model.get("sha256") or r.record.get("modelRevision") or "")
+    for what, value, row in (("engine", engine, lambda r: (r.runtime, *build(r), _tool(r))),
+                             ("model file", file, lambda r: (r.runtime, r.model.get("id"), r.file[1], r.model.get("quantization")))):
+        rows = collections.defaultdict(list)
+        for r in runs:
+            if value(r): rows[row(r) + ((r.model.get("id"), r.record.get("task"), r.beside) if r.beside else ())].append(r)
+        for key, rs in rows.items():
+            rs.sort(key=lambda r: str(r.record.get("timestamp") or ""))
+            turns = [r for i, r in enumerate(rs) if not i or value(r) != value(rs[i - 1])]
+            steps = ", then ".join(f"{value(r)[-64:][:12]} from {str(r.record.get('timestamp'))[:19]}" for r in turns[:3])
+            name = " ".join(str(k) for k in key[:2] if k)
+            if rs[0].beside and len(turns) > 2 and len({value(r) for r in rs}) == 2:
+                yield True, f"{name}: two {what}s take turns, as forms={rs[0].beside} in the session's list says ({steps})", rs
+            elif len(turns) > 1:
+                yield False, (f"{name}: the {what} changed in the middle of the session ({steps}): "
+                              f"these launches are no repeats of one number; retake the row"), rs
+    forms = collections.defaultdict(list)
+    for r in runs:
+        if r.beside: forms[r.model.get("id"), r.record.get("task"), r.beside].append(r)
+    for (model, task, word), rs in forms.items():
+        files = collections.defaultdict(set)
+        for r in rs:
+            if file(r): files[r.file[1]].add(file(r))
+        both = [name for name, some in files.items() if len(some) > 1]
+        if both and len({(engine(r), *build(r)) for r in rs}) > 1:
+            yield False, (f"{model} {task}: the two forms (forms={word}) differ in the engine and in the bytes of {both[0] or 'the model file'}: "
+                          f"nobody can say which of them made a difference; retake the row with one file"), rs
+
+
 def changed_midway(runs):
-    """One row of a sitting runs one engine file and one model file -> [words]. The launches are read in their order."""
+    """One row of a session runs one engine file and one model file, or two in turns where its list says so -> [words]."""
     return [words for words, _ in turns_midway(runs)]
 
 
 def turns_midway(runs):
     """changed_midway() with the runs of the row beside each: [(words, [Run])]."""
-    out = []
-    for what, value, row in (
-            ("engine", lambda r: str(r.record.get("engineArtifact") or ""), lambda r: (r.runtime, r.stamp, str(r.conditions.get("engineBuild") or ""), _tool(r))),
-            ("model file", lambda r: str(r.model.get("sha256") or r.record.get("modelRevision") or ""), lambda r: (r.runtime, r.model.get("id"), r.file[1], r.model.get("quantization")))):
-        rows = collections.defaultdict(list)
-        for r in runs:
-            if value(r): rows[row(r)].append(r)
-        for key, rs in rows.items():
-            rs.sort(key=lambda r: str(r.record.get("timestamp") or ""))
-            turns = [r for i, r in enumerate(rs) if not i or value(r) != value(rs[i - 1])]
-            if len(turns) > 1:
-                steps = ", then ".join(f"{value(r)[-64:][:12]} from {str(r.record.get('timestamp'))[:19]}" for r in turns[:3])
-                out.append((f"{' '.join(str(k) for k in key[:2] if k)}: the {what} changed in the middle of the sitting ({steps}): "
-                            f"these launches are no repeats of one number; retake the row", rs))
-    return out
+    return [(words, rs) for may, words, rs in _midway(runs) if not may]
+
+
+def forms_in_turns(runs):
+    """What the two forms of a row are, by the records -> [words], for a person to hold against the list."""
+    return [words for may, words, _ in _midway(runs) if may]
 
 
 def doubts(cells):

@@ -225,13 +225,14 @@ def sittings(root, until=None, sources=None):
     own name only."""
     sys.path.insert(0, os.path.join(ROOT, "scripts"))       # only the count needs the bench around this file
     from count_moves import Records, alike, timestamp
+    from bench_common import in_cells
     from regression_watch import load_admission
     from render_dashboard import ctx_key
     from render_leaderboard import CACHE_BUILT, arm_row
     admitted, records = load_admission(root), Records(root)
     found = collections.defaultdict(list)
     with open(os.path.join(root, "results", "summary", "device-runs.csv"), newline="") as fh:
-        for r in csv.DictReader(fh):
+        for r in in_cells(csv.DictReader(fh)):
             if (admitted.get(r["campaign"], True) and r["engine_version"] and timestamp(r) is not None and (not until or r["timestamp"][:10] <= until)
                     and ("ddp" not in os.path.basename(r["campaign"]) or "(DDP" in r["device"])):
                 version = (r["engine_version"], r["engine_artifact"], r["task"], ctx_key(r["context_tokens"]), r["prompt_version"], r["harness_stamp"],

@@ -497,6 +497,17 @@ class Rows(unittest.TestCase):
         passes = [dict(first, counted_pass="2", launch_pass="1", cold_run="True"), dict(second, counted_pass="2", launch_pass="2", cold_run="False")]
         self.assertEqual((rows_mod.stored(passes)["decode"], rows_mod.stored(passes)["runs"]), (18, 1))
 
+    def test_a_summary_source_can_name_a_pass_in_a_first_capture(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = os.path.join(tmp, "run.jsonl.attempt1")
+            record = {"device": {"modelIdentifier": "fixture"}, "runtime": "litert-lm", "task": "short-chat",
+                      "model": {"id": "fixture/model"}}
+            with open(path, "w", encoding="utf-8") as fh:
+                fh.write(json.dumps(dict(record, id="first")) + "\n\n" + json.dumps(dict(record, id="second")) + "\n")
+            row = {"source": path, "source_record": "second", "timestamp": ""}
+            self.assertEqual(rows_mod.read_record(row)["id"], "second")
+            self.assertEqual(rows_mod.record_of(path + ":second", [])[0]["id"], "second")
+
     def test_a_full_name_finds_its_own_row(self):
         for row in self.table:
             found = rows_mod.find(rows_mod.name_of(row), self.table)
