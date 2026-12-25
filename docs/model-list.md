@@ -381,6 +381,12 @@ In a GGUF repo it reads a file named as the model, an optional bits word (`-INT4
 then `Q4_0`, `Q8_0` or `Q4_K`. Running it again refreshes the files; an answer stays with a file only while its content hash
 is the same.
 
+`python3 scripts/model_files.py --propose OUT.tsv [ORG/NAME ...]` lists other GGUF files for review. Without names it
+checks every listed model. It accepts version spellings such as `1_0` for 1.0 and the suffixes `-QAD` and `-QAT`.
+For models without a listed GGUF it also checks prithivMLmods. Each row gives the revision, SHA-256, size and any
+picture files. Check the bits, answers and licence before adding a file. The command leaves the lists alone and
+refuses output under `models/`.
+
 ## Making a same-bits file
 
 `gaps` lists the GGUF and MLX files this bench would make: for a model of interest (a `why` other than `pipeline`

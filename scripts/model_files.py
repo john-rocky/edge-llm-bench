@@ -4,6 +4,7 @@ same bits in every group.
 
     python3 scripts/model_files.py Qwen/Qwen3.5-2B                # print what exists and which sets are complete
     python3 scripts/model_files.py Qwen/Qwen3.5-2B --json out.json
+    python3 scripts/model_files.py --propose out.tsv              # GGUF files that the name rule passes over, for a person to decide on
 
 Looks in: litert-community and mlboydaisuke (LiteRT-LM), the model's own publisher, ggml-org, unsloth, bartowski and
 lmstudio-community (GGUF), the model's own publisher and mlx-community (MLX), mlboydaisuke (made MLX, ExecuTorch and
@@ -36,11 +37,13 @@ import model_bits  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[1]
 BITS_FILE = ROOT / "models" / "file-bits.json"
+TRACKED = ROOT / "models" / "tracked-models.json"
 MLX_TYPES = ROOT / "models" / "mlx-swift-types.json"    # the types of model that the pinned mlx-swift-lm has code for
 RUNTIMES = ("litert-lm", "llama.cpp", "mlx-swift")
 EXTRA_RUNTIMES = ("executorch", "core-ai")
 LITERT_ORGS = ("litert-community", "mlboydaisuke")
 GGUF_ORGS = ("ggml-org", "unsloth", "bartowski", "lmstudio-community")
+MORE_GGUF_ORGS = ("prithivMLmods",)  # asked for proposals only, and only for a model without a GGUF file in the list
 MADE_REPO = "mlboydaisuke/edge-llm-bench-files"  # GGUF files made for this bench, a folder per model
 MADE_PTE_REPO = "mlboydaisuke/edge-llm-bench-executorch"  # ExecuTorch files made for this bench, a folder per model
 MADE_MLX_OWNER = "mlboydaisuke"
@@ -145,6 +148,67 @@ def gguf_name(file: str, base: str) -> bool:
         return "/" not in file
     # the exact name first, so a model whose own name ends in a bits word keeps it
     return same_model(f"x/{m[1]}", base, "$") or same_model(f"x/{m[1]}", base, r"[-_](int[48]|[48]-?bit)$")
+
+
+def spelled(name: str) -> str:
+    """MiniCPM-OCR-1_0 -> MiniCPM-OCR-1.0: some accounts write the point of a version as an underscore."""
+    return re.sub(r"(?<=\d)_(?=\d)", ".", name)
+
+
+def proposed_gguf(file: str, base: str) -> bool:
+    """True for a GGUF that may be the base model's although gguf_name() passes over it: the point of a version written as
+    an underscore, a word like VL that the model's own name has too, or a word for training at few bits (-QAD, -QAT)."""
+    m = re.fullmatch(r"(.+)[-_.](q4_0|q8_0|q4_k)(-00001-of-\d+)?\.gguf", Path(file).name, re.I)
+    words = [{w[1].lower() for w in TARGETED.finditer(x)} for x in (file, base.split("/")[1])]
+    if not m or words[0] - words[1]:
+        return False
+    return any(same_model(f"x/{spelled(m[1])}", base, s) for s in ("$", r"[-_](int[48]|[48]-?bit)$", r"[-_]qa[dt]$"))
+
+
+PROPOSAL = ("model", "runtime", "repo", "file", "revision", "sha256", "bytes", "picture_part", "state")
+
+
+def proposals(base: str, refs=(), shas=(), more=True) -> list[dict]:
+    """The GGUF files of a model that candidates() does not find, one row each. `refs` and `shas`: what the model list has
+    already; `more`: ask MORE_GGUF_ORGS too. A row is a question to a person: nothing here writes to a list, and no file's bits,
+    answer or licence was read."""
+    org, name = base.split("/")
+    short, out = short_name(base), []
+    for author in dict.fromkeys((org, *GGUF_ORGS, *(MORE_GGUF_ORGS if more else ()))):
+        # as in candidates(): the card has to name this base when the name was shortened; in the further accounts it may not name another
+        for repo in search(author, short, **({"base": base, "declared": short != name} if short != name or author in MORE_GGUF_ORGS else {})):
+            if "gguf" not in repo.lower() or not same_model(spelled(repo), base, r"[-_]gguf$"):
+                continue
+            try:
+                commit, files = model_bits.hub_files(repo)
+            except urllib.error.HTTPError as e:
+                if e.code in (401, 403):
+                    continue
+                raise
+            for f in sorted(files):
+                if not proposed_gguf(f, base):
+                    continue
+                if author in (org, *GGUF_ORGS) and own_name("llama.cpp", repo, base) and gguf_name(f, base):
+                    continue
+                parts = {n: files[n] for n in model_bits.shard_names(f, files)}
+                key = identity(repo, commit, parts)
+                if f"{repo}/{f}" not in refs and key not in shas:
+                    out.append(dict(zip(PROPOSAL, (base, "llama.cpp", repo, f, commit, key, sum(x["size"] for x in parts.values()),
+                                                   " ".join(n for n in sorted(files) if "mmproj" in n.lower()), "not in a list yet"))))
+    return out
+
+
+def propose(bases: list[str], out: Path) -> int:
+    """Write the proposals for these models, or for every model of the list, into a file of their own."""
+    listed = {m["base"]: m for m in json.loads(TRACKED.read_text(encoding="utf-8"))["models"]}
+    rows = []
+    for base in bases or listed:
+        m = listed.get(base, {})
+        rows += proposals(base, {f"{f['repo']}/{f['file']}" for f in m.get("files", [])} | {u["ref"] for u in m.get("unread", [])},
+                          {f["sha256"] for f in m.get("files", [])}, not any(f["runtime"] == "llama.cpp" for f in m.get("files", [])))
+    write_text(out, "".join("\t".join(map(str, line)) + "\n" for line in (PROPOSAL, *(r.values() for r in rows))))
+    print(f"{len(rows)} files proposed for {len({r['model'] for r in rows})} of {len(bases or listed)} models: {out}. No list was changed.")
+    return 0
 
 
 def made_file(path: str, base: str) -> bool:
@@ -480,9 +544,19 @@ def line_up(base: str, known: dict, log=lambda s: None, litert_repos=(), keep=()
 
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
-    ap.add_argument("base", nargs="+", help="the model's own Hub repo, ORG/NAME")
-    ap.add_argument("--json", type=Path, help="write the whole result here")
+    ap.add_argument("base", nargs="*", help="the model's own Hub repo, ORG/NAME")
+    output = ap.add_mutually_exclusive_group()
+    output.add_argument("--propose", type=Path, metavar="OUT.tsv",
+                        help="list other GGUF files for review (default: all tracked models)")
+    output.add_argument("--json", type=Path, help="write the whole result here")
     a = ap.parse_args()
+    if a.propose:
+        if any(p.resolve().is_relative_to(BITS_FILE.parent.resolve())
+               for p in (a.propose, a.propose.parent, a.propose.with_name(a.propose.name + ".tmp"))):
+            ap.error("--propose writes no file under models/, where the lists are")
+        return propose(a.base, a.propose)
+    if not a.base:
+        ap.error("name a model, or --propose")
     known = json.loads(BITS_FILE.read_text()) if BITS_FILE.exists() else {}
     out = []
     for base in a.base:

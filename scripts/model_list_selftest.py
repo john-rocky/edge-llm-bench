@@ -1324,6 +1324,51 @@ def token_limit_cases() -> None:
     asked_litert_cases()
 
 
+def proposal_cases() -> None:
+    """Files that the name rule passes over are proposed, and nothing but the file of proposals is written."""
+    for name, base, want in (("MiniCPM-OCR-1_0-Q8_0.gguf", "openbmb/MiniCPM-OCR-1.0", True), ("LFM3-VL-2B-QAD-Q4_0.gguf", "LiquidAI/LFM3-VL-2B", True),
+                             ("LFM3-VL-2B-Q8_0.gguf", "LiquidAI/LFM3-VL-2B", True), ("Xiaomi-OCR-0.Q8_0.gguf", "xiaomi-research/Xiaomi-OCR-0", True),
+                             ("MiniCPM-OCR-10-Q8_0.gguf", "openbmb/MiniCPM-OCR-1.0", False), ("mmproj-LFM3-VL-2B-Q8_0.gguf", "LiquidAI/LFM3-VL-2B", False),
+                             ("LFM3-VL-2B-Q8_0.gguf", "LiquidAI/LFM3-2B", False), ("LFM3-VL-2B-Extract-Q8_0.gguf", "LiquidAI/LFM3-VL-2B", False),
+                             ("LFM3-VL-2B-Q4_K_M.gguf", "LiquidAI/LFM3-VL-2B", False), ("Q8_0.gguf", "LiquidAI/LFM3-VL-2B", False)):
+        eq(mf.proposed_gguf(name, base), want, f"a proposal for {base}: {name}")
+    base, file = "openbmb/MiniCPM-OCR-1.0", lambda n, sha: {n: {"size": 7, "sha256": sha * 64}}
+    hub = {"openbmb/MiniCPM-OCR-1.0-gguf": {**file("MiniCPM-OCR-1_0-Q8_0.gguf", "a"), **file("MiniCPM-OCR-1_0-Q4_0.gguf", "b"), **file("mmproj-f16.gguf", "c"),
+                                            **file("MiniCPM-OCR-1.0-Q8_0.gguf", "d")},
+           "prithivMLmods/MiniCPM-OCR-1.0-GGUF": {**file("MiniCPM-OCR-1.0.Q8_0.gguf", "e"), **file("MiniCPM-OCR-1.0.Q4_0.gguf", "a")},
+           "openbmb/MiniCPM-OCR-1.0-Extract-gguf": file("MiniCPM-OCR-1_0-Q8_0.gguf", "f")}
+    with tempfile.TemporaryDirectory() as tmp, patch.object(mf, "search", lambda author, *a, **k: [r for r in hub if r.startswith(author + "/")]), \
+            patch.object(mb, "hub_files", lambda repo, *a: ("9" * 40, hub[repo])), contextlib.redirect_stdout(io.StringIO()) as said:
+        eq([(r["repo"].split("/")[0], r["file"], r["sha256"][0], r["picture_part"]) for r in mf.proposals(base)],
+           [("openbmb", "MiniCPM-OCR-1_0-Q4_0.gguf", "b", "mmproj-f16.gguf"), ("openbmb", "MiniCPM-OCR-1_0-Q8_0.gguf", "a", "mmproj-f16.gguf"),
+            ("prithivMLmods", "MiniCPM-OCR-1.0.Q4_0.gguf", "a", ""), ("prithivMLmods", "MiniCPM-OCR-1.0.Q8_0.gguf", "e", "")],
+           "what `add` finds by itself, a projector and another model's repo are not proposed")
+        lists = [mf.TRACKED, mf.BITS_FILE]
+        before = [p.read_bytes() for p in lists]
+        out = Path(tmp) / "out.tsv"
+        wrote = []
+        real = mf.write_text
+        with patch.object(mf, "write_text", lambda p, t: (wrote.append(p), real(p, t))), \
+                patch.object(mf, "TRACKED", Path(tmp) / "list.json"), patch.object(sys, "argv", ["model_files.py", "--propose", str(out)]):
+            mf.TRACKED.write_text(json.dumps({"models": [{"base": base, "files": [{"runtime": "mlx-swift", "repo": "x/y", "file": "z", "sha256": "a" * 64}],
+                                                          "unread": [{"ref": "prithivMLmods/MiniCPM-OCR-1.0-GGUF/MiniCPM-OCR-1.0.Q8_0.gguf"}]}]}))
+            eq(mf.main(), 0, "--propose runs without a model")
+        rows = [line.split("\t") for line in out.read_text().splitlines()]
+        eq((rows[0], [r[3] for r in rows[1:]], {r[-1] for r in rows[1:]}), (list(mf.PROPOSAL), ["MiniCPM-OCR-1_0-Q4_0.gguf"], {"not in a list yet"}),
+           "a file that the list has by content or by name is not proposed again")
+        eq((wrote, [p.read_bytes() for p in lists] == before), ([out], True), "a proposal writes its own file and no list")
+        eq("No list was changed." in said.getvalue(), True, "it says so")
+        for path in lists:
+            asked = []
+            with patch.object(mf, "propose", lambda *a: asked.append(a)), patch.object(sys, "argv", ["model_files.py", "--propose", str(path)]), \
+                    contextlib.redirect_stderr(io.StringIO()) as told:
+                try:
+                    mf.main()
+                except SystemExit as e:
+                    asked.append(e.code)
+            eq((asked, "no file under models/" in told.getvalue()), ([2], True), f"--propose does not write over {path.name}")
+
+
 def main() -> int:
     with tempfile.TemporaryDirectory() as t:
         tmp = Path(t)
@@ -1692,6 +1737,7 @@ def main() -> int:
     for name, want in (("Ling-3.0-tiny-int4-Q4_0.gguf", True), ("Ling-3.0-tiny-int4-int4-Q4_0.gguf", True),
                        ("Ling-3.0-tiny-Q4_0.gguf", False)):
         eq(mf.gguf_name(name, "inclusionAI/Ling-3.0-tiny-int4"), want, f"a model named with a bits word: {name}")
+    proposal_cases()
     # files made for this bench: a GGUF one folder deep, in the folder named as the base model's own name
     for path, want in (("Qwen3-0.6B/a-Q4_0.gguf", True), ("Qwen3-0.6B-Base/a.gguf", False), ("Qwen3/a.gguf", False),
                        ("Qwen3-0.6B/x/a.gguf", False), ("Qwen3-0.6B/LICENSE", False), ("a.gguf", False)):
