@@ -503,6 +503,18 @@ class HistoryPage(unittest.TestCase):
                 self.assertIn(sentence, details)
                 self.assertNotIn(sentence, front)
 
+    def test_two_prompts_of_one_set_of_runs_share_no_point(self):
+        def runs(version, fill, text):
+            return [("litert-lm-gpu", version, fill, 10 * fill, {}), ("litert-lm-gpu", version, text, 8 * text, {"way": "+text-prompt"})]
+        rival = ("llama.cpp-gpu", "b13368", 80, 900)
+        self.results.session("2026-12-02", [*runs("v0.21.0", 100, 60), rival], run="0000")
+        line, = [x for x in standings.build_lines(records.read(self.results.path)) if x["arm"].startswith("litert")]
+        self.assertEqual((line["current"]["decode_tps"], len(line["current"]["run_values"]["decode_tps"])), (60, 3))
+        self.assertIn("The program read a text.", self.page().split('<details class="runs"', 1)[1])
+        # Both prompts fall by a quarter. The gap between them hides nothing.
+        self.results.session("2026-12-16", [*runs("v0.21.0", 100, 60), *runs("v0.22.0", 75, 45), rival], run="0001")
+        self.assertIn(("decode_tps", "slower"), {(c["metric"], c["direction"]) for c in self.digest()[1]["cells"]})
+
     def test_the_file_sampler_takes_the_rank_and_leaves_the_colours(self):
         self.results.session("2026-12-23", [("litert-lm-gpu", "v0.21.0", 100, 1000, {"sampler": "model file: temperature 0.6"}),
                                            ("llama.cpp-gpu", "b13500", 108, 1000)], run="0001")

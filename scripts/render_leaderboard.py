@@ -3807,13 +3807,28 @@ def _of_two_versions(sess):
     return bool(VERSION_NIGHT.search(sess[0]["campaign"] or ""))
 
 
-def _sets(rows):
+def _prompt_that_stands(text, fill, include_cpu_capped=False):
+    """Where LiteRT-LM read a text in some sets of runs and its repeated token in others: the sets that stand. Those with the text, unless only the others are
+    whole, or only they give a number."""
+    def worth(sets):
+        return (any(is_full_and_counted(s, include_cpu_capped) for s in sets),
+                any(_counts(r, include_cpu_capped) and fnum(r.get("decode_tps")) is not None for s in sets for r in s))
+    return text if text and worth(text) >= worth(fill) else fill
+
+
+def one_prompt(rows, include_cpu_capped=False):
+    """The runs of one set that share a prompt. Two prompts never share a median (_prompt_that_stands)."""
+    text, fill = [r for r in rows if text_prompt(r)], [r for r in rows if not text_prompt(r)]
+    return _prompt_that_stands([text], [fill], include_cpu_capped)[0] if text and fill else rows
+
+
+def _sets(rows, include_cpu_capped=False):
     """The sets of runs of one cell, the newest first, each with the runs that can share a number at one context length. A list that ran Google's
-    package and our build splits by program and cache mode. Of one set with both prompts the text gives the number."""
+    package and our build splits by program and cache mode. Of one set with both prompts one stands (one_prompt)."""
     sittings = {}
     for r in rows:
-        sittings.setdefault((r["campaign"] or (r["timestamp"] or "")[:10], of_package(r), text_prompt(r)), []).append(r)
-    sittings = {key: s for key, s in sittings.items() if key[2] or (*key[:2], True) not in sittings}
+        sittings.setdefault((r["campaign"] or (r["timestamp"] or "")[:10], of_package(r)), []).append(r)
+    sittings = {key: one_prompt(s, include_cpu_capped) for key, s in sittings.items()}
 
     def one_way(s):
         # The top-1 control measures the cost of the file sampler. It must not enter that sampler's median.
@@ -4044,8 +4059,9 @@ def latest_session(rows, include_cpu_capped=False):
         newest = max(releases.values())
         rows = [r for r in rows if releases.get(r["engine_version"]) == newest]
 
-    # Of one release a mixture of experts shows its text prompt. The other models keep the usual rules.
-    sets = _sets([r for r in rows if expert_text_prompt(r)] or rows)
+    sets = _sets(rows, include_cpu_capped)
+    if any(map(expert_text_prompt, rows)):      # of one release a mixture of experts shows its text prompt, from an older set too; the other models keep the usual rules
+        sets = _prompt_that_stands([s for s in sets if text_prompt(s[0])], [s for s in sets if not text_prompt(s[0])], include_cpu_capped)
     # The first reply of an Android launch never replaces a later reply of the same release.
     # An opaque version has no release number, so its name has to match.
     due = [s for s in sets if s[0].get("platform") == "android" and _later_pass_due(s)]

@@ -209,7 +209,7 @@ def build_lines(folder):
         family, processor, variant = runtime_of(platform, arm)
         general = not (own or special) and (platform, device, arm) in both and "general build"
         variant = ", ".join(filter(None, (variant, own and f"own build {own}", general, top1 and "top-1")))
-        points = [make_point(sitting, engine, not_against_itself(rows)) for (sitting, engine, _), rows in sittings.items()]
+        points = [make_point(sitting, engine, not_against_itself(judge.one_prompt(rows, on_lab_phone(rows[0])))) for (sitting, engine, _), rows in sittings.items()]
         # a build under a label (a nightly, a side build) never stands in for a release (latest_session)
         if any(version_key(p["engine"]) for p in points):
             points = [p for p in points if version_key(p["engine"])]
