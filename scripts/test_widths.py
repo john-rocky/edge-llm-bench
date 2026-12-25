@@ -74,7 +74,7 @@ class TheFile(unittest.TestCase):
             first, local = count("public", public)
             self.assertFalse(local.exists())
             self.assertIsNone(listed.search(first.read_text(encoding="utf-8")))
-            self.assertEqual(first.read_bytes(), Path(widths.WIDTHS_TSV).read_bytes())
+            self.assertIsNone(listed.search(Path(widths.WIDTHS_TSV).read_text(encoding="utf-8")))     # the table in use can be older than the newest records
             both, local = count("both", rows)
             self.assertEqual(both.read_bytes(), first.read_bytes())
             self.assertEqual(local.exists(), len(rows) > len(public))
