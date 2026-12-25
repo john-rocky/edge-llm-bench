@@ -33,8 +33,8 @@ no other device.
 
 For LiteRT-LM the line "two samplers" is the largest difference measured with the file's sampler and with top-1 in turn. Only the side
 that drew can have lost time. Without a measurement there, SAMPLER_PERCENT stands in for it (§16.8).
-The "two prompts" line measures how much the repeated token can help. A prompt speed or a time to the first token that comes from it keeps
-colour and order only where it has the same place without that gain.
+The "two prompts" line measures how much the repeated token can help. An order or a tie of a prompt speed or a time to the first token that
+comes from it holds only where it does without that gain too.
 
     python3 scripts/widths.py          writes the tables from results/summary/device-runs.csv
     python3 scripts/widths.py --moves  prints every move between two states behind those lines, with the sets of runs it came from
@@ -159,21 +159,11 @@ def prompt_lines(path=None):
 
 
 def prompt_line(platform, device, arm, metric, task, package=False):
-    """The measured allowance here, even zero. Else the largest for this number and task on the same kind of processor, then any."""
+    """The gain measured with this program on this processor of the device, 0 where nobody measured it. No other device stands in for it."""
     from render_leaderboard import place
     if metric not in ("prefill_tps", "ttft_ms"):
         return 0
-    processor = place(platform, arm)
-    key = device_name(device), processor, _state_program(arm, package), NUMBER[metric], task
-    table = device_lines(platform, device, prompt_lines)
-    if key in table:
-        return table[key]
-    # A device with its own table can also use the table of this repository.
-    shared = prompt_lines()
-    tables = (table,) if shared is table else (table, shared)
-    choices = [(p, width) for lines in tables for (_, p, _, n, t), width in lines.items() if (n, t) == (NUMBER[metric], task)]
-    same = [w for p, w in choices if p.split()[-1] == processor.split()[-1]]
-    return max(same or [w for _, w in choices], default=0)
+    return device_lines(platform, device, prompt_lines).get((device_name(device), place(platform, arm), _state_program(arm, package), NUMBER[metric], task), 0)
 
 
 def device_name(device):

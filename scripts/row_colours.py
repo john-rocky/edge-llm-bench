@@ -326,20 +326,15 @@ def _green_and_red(keys, value, metric, percent):
 
 
 def _moved_by_the_prompt(plat, task, judged, keys, value, metric, percent):
-    """The numbers that LiteRT-LM read from its repeated token and that would have another place in the row without what that gains
-    (render_leaderboard.repeated_token_gain): another colour, or ahead of, level with or behind the best of the others where they were not."""
+    """The numbers that LiteRT-LM read from its repeated token and that, without what that gains (render_leaderboard.repeated_token_gain), would be ahead of,
+    level with or behind another number of the row where they are not. The colours of the row need every one of these places."""
+    def moves(k, gain):
+        times = 1 + Fraction(str(gain)) / 100
+        without = value[k] / times if metric.endswith("_tps") else value[k] * times
+        return any((_better(value[k], v, metric, percent), _better(v, value[k], metric, percent)) != (_better(without, v, metric, percent), _better(v, without, metric, percent))
+                   for v in (value[o] for o in keys if o not in gains))
     gains = {k: gain for k in keys if (gain := board.repeated_token_gain(plat, task, judged[k], metric))}
-    if not gains or len(gains) == len(keys):
-        return []
-
-    def place(k, value):
-        green, red = _green_and_red(keys, value, metric, percent)
-        others = [value[o] for o in keys if o != k]
-        best = max(others) if metric.endswith("_tps") else min(others)
-        return k in green, k in red, _better(value[k], best, metric, percent), _better(best, value[k], metric, percent)
-    times = {k: 1 + Fraction(str(gain)) / 100 for k, gain in gains.items()}
-    without = {k: v if k not in times else v / times[k] if metric.endswith("_tps") else v * times[k] for k, v in value.items()}
-    return [k for k in gains if place(k, value) != place(k, without)]
+    return [k for k, gain in gains.items() if moves(k, gain)]
 
 
 def _better(one, other, metric, percent):

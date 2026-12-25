@@ -144,13 +144,13 @@ class TheCount(unittest.TestCase):
         moves = {x["number"]: x["move"] for x in widths.prompt_moves(inside)}
         self.assertAlmostEqual(moves["time to the first word"], 10)
 
-    def test_prompt_allowance_uses_the_device_then_the_processor_then_any_processor(self):
+    def test_a_gain_counts_only_where_it_was_measured(self):
         task = "native-benchmark-1024x256"
         measured = {(device, place, "LiteRT-LM", "prompt speed", task): value
                     for device, place, value in (("A", "GPU", 0), ("B", "GPU", 4), ("C", "GPU", 9), ("A", "CPU", 12))}
         with patch.object(widths, "prompt_lines", return_value=measured):
-            for device, arm, expected in (("A", "litert-lm", 0), ("B", "litert-lm", 4), ("D", "litert-lm", 9),
-                                          ("D", "litert-lm-gpu-igpu", 9), ("B", "litert-lm-cpu", 12), ("D", "litert-lm-npu", 12)):
+            for device, arm, expected in (("A", "litert-lm", 0), ("B", "litert-lm", 4), ("D", "litert-lm", 0), ("A", "litert-lm-cpu", 12),
+                                          ("D", "litert-lm-gpu-igpu", 0), ("B", "litert-lm-cpu", 0), ("D", "litert-lm-npu", 0)):
                 self.assertEqual(widths.prompt_line("mac", device, arm, "prefill_tps", task), expected)
             self.assertEqual(widths.prompt_line("mac", "A", "litert-lm", "ttft_ms", task), 0)
             self.assertEqual(widths.prompt_line("mac", "A", "litert-lm", "prefill_tps", "native-benchmark-20x128"), 0)

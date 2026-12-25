@@ -1461,22 +1461,22 @@ Not yet, our tools still add:
   LiteRT-LM's own number is 4, and it did the whole 1,024 / 256 task faster with 6: alternating on one machine with 8 cores in
   7.8 s in place of 8.7 with Qwen3 0.6B, and in 8.8 s in place of 9.2 with Gemma 4 E2B; with 8 it took 7.9 and 8.7 s
   (2026-12-23; these records are not in this repository). A weekly Linux list with 6 threads is prepared;
-- a text as the prompt of LiteRT-LM's `native-benchmark-PxD` (`native-prompt=text`). Without it LiteRT-LM fills the message
-  "How are you" up to P tokens with token zero. A mixture of experts sends that one token to the same few experts and reads it
-  faster than a text. With it LiteRT-LM gets the text of `long-context-N-gen256` and cuts it at P tokens. N is the smallest
-  length of the catalog that is at least P. The text is repeated until it has 2P words, so even a tokenizer that puts two words
-  into a token has enough. Check a new tokenizer before adding one, because LiteRT-LM's count cannot tell a cut text from a
-  filled one. `conditions.nativePrompt` is `text` and the stamp ends in `+text-prompt`. The two prompts are two ways of measuring,
-  for every model: they never share a median, and a difference between them is never told as a change of the version. Where one
-  set of runs has both, the text gives the number. A mixture of experts takes its text prompt even from an older set of runs of
-  the same release. Without the text the prompt speed and the time to its first token stay grey and have no order against another
-  runtime (`render_leaderboard.one_token_prompt`). For other models we run both prompts in turns and take 1.5 times the
-  largest gain from repetition for each device, processor, program, task and number, counting at least the wider spread of
-  the two sets of passes unless the text was faster, when we count zero (`two prompts` in [widths.tsv](widths.tsv)).
-  A prompt speed or a time to the first token that comes from the repeated token keeps its colour and its order only where it
-  stays ahead, level or behind with that percentage taken off. Elsewhere it is grey and has no order. The reply speed is left
-  alone. Where the line is missing use the largest for that task and number on the same kind of processor, then on any
-  processor, then zero.
+- a text as the prompt of LiteRT-LM's `native-benchmark-PxD` (`native-prompt=text`). Without it LiteRT-LM fills the message "How
+  are you" up to P tokens with token zero. A mixture of experts sends that one token to the same few experts and reads it faster
+  than a text. With it LiteRT-LM gets the text of `long-context-N-gen256` and cuts it at P tokens. N is the smallest length of
+  the catalog that is at least P, or its longest one. The text is repeated until it has 2P words, so even a tokenizer that puts
+  two words into a token has enough. Check a new tokenizer before adding one, because LiteRT-LM's count cannot tell a cut text
+  from a filled one. `conditions.nativePrompt` is `text` and the stamp ends in `+text-prompt`. The two prompts are two ways of
+  measuring, for every model: they never share a median, and a difference between them is never told as a change of the version.
+  Where one set of runs has both, the text gives the number. A mixture of experts takes its text prompt even from an older set
+  of runs of the same release. A text without a whole set of runs takes no number away. Without the text the prompt speed and
+  the time to its first token stay grey and have no order against another runtime (`render_leaderboard.one_token_prompt`). For
+  other models we run both prompts in turns and take 1.5 times the largest gain from repetition for each device, processor,
+  program, task and number, counting at least the wider spread of the two sets of passes unless the text was faster, when we
+  count zero (`two prompts` in [widths.tsv](widths.tsv)). An order or a tie of a prompt speed or a time to the first token that
+  comes from the repeated token holds only where it does with that percentage taken off too. A number that would be ahead of,
+  level with or behind another one of its row where it is not is grey. The reply speed is left alone. Without such a line for
+  the device nothing is taken off.
 - in our Mac and iPhone app a prompt step for MLX in `native-benchmark`. The usual row of the 1,024 / 256 task is the one whose
   stamp says `+mlx-default-step`: the prompt read in the package's own step, 512 tokens for most models. A row whose stamp names
   no step was read in a step that our program set: 1,024 tokens as 1,023+1 on the Mac; on the iPhone at once by a text class,

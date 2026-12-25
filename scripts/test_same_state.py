@@ -352,6 +352,14 @@ class SameState(unittest.TestCase):
             with gain(2):                                                   # level with and without the gain
                 self.assertTrue(board.about_the_same(*pair))
                 self.assertEqual(painted(metric, *pair[2:4], far), ("ggr", ""))
+            fast, slow = side("mlx-swift", 150), side("llama.cpp", 100)
+            with gain(9):                                                   # level with the slowest, and behind it without the gain
+                self.assertEqual(painted(metric, side("litert-lm", 98), fast, slow), ("-gr", board.PROMPT_COST))
+            with gain(25):                                                  # in the middle, and level with the slowest without the gain
+                self.assertEqual(painted(metric, side("litert-lm", 120), fast, slow), ("-gr", board.PROMPT_COST))
+            with gain(14):                                                  # two files: neither stays ahead of the others
+                two = side("litert-lm", 142), side("litert-lm", 128), side("mlx-swift", 120), side("llama.cpp", 80)
+                self.assertEqual(row_colours.row_marks("mac", NATIVE, dict(zip("abcd", two)), metric).marks, {"a": "grey", "b": "grey", "c": "best", "d": "worst"})
 
     def test_mlx_prompt_step_with_a_pass_state(self):
         reason = "one side read the prompt in a step that our program set, the usual rows read it in MLX's own steps"
@@ -1443,6 +1451,26 @@ class SameState(unittest.TestCase):
         fill, text, later = runs("one", 10, 80), runs("one", 0, 40, "+text-prompt"), runs("two", 20, 90)
         self.assertEqual([board.arm_row(rows)["warm"] for rows in (fill, fill + text, fill + text + later)], [80, 40, 90])
         self.assertEqual([board.reads_text(board.arm_row(rows)) for rows in (fill, fill + text, fill + text + later)], [False, True, False])
+
+    def test_a_text_without_a_whole_set_takes_no_number_away(self):
+        def runs(campaign, start, speed, text=False, n=4, **more):
+            return [dict(row("mac", "litert-lm", NATIVE, i == 0, speed + i, minute=start + i, campaign=campaign, model_id=model,
+                             harness_stamp="cli" + ("+text-prompt" if text else "")), **more) for i in range(n)]
+
+        for model, experts in (("org/Model-26B-A4B", True), ("org/Model-E4B", False)):
+            fill = runs("fill", 20, 80)
+            for name, start in (("fill", 30), ("older", 10), ("newer", 30)):
+                with self.subTest(model=model, text_in=name):
+                    for broken in (dict(n=2), dict(decode_tps=""), dict(first_ever="True")):
+                        if (name, experts, "decode_tps" in broken) == ("newer", False, True):
+                            continue        # the newest set of runs failed as a whole: the row says so, as after every such set
+                        a = board.arm_row(fill + runs(name, start, 40, True, **broken))
+                        self.assertEqual((a["warm"], a["warm_n"], board.reads_text(a)), (82, 3, False), broken)
+                    a = board.arm_row(fill + runs(name, start, 40, True))
+                    whole = name != "older" or experts
+                    self.assertEqual((a["warm"], a["warm_n"], board.reads_text(a)), (42, 3, True) if whole else (82, 3, False))
+            cut = board.arm_row(runs("fill", 20, 80, n=2) + runs("fill", 30, 40, True, n=2))      # neither is whole
+            self.assertEqual((cut["warm"], cut["warm_n"], board.reads_text(cut)), (41, 1, True))
 
     def test_windows_package_cache_modes_never_share_a_number(self):
         def runs(name, start, speed, stamp):
