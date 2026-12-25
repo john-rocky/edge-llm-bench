@@ -210,6 +210,7 @@ ORDER_COLUMN = {"#", "rank", "ranking", "place", "position", "standing", "standi
 # an operation in progress: a commit now would land in the middle of it
 GIT_BUSY = ("MERGE_HEAD", "rebase-merge", "rebase-apply", "CHERRY_PICK_HEAD", "REVERT_HEAD")
 REVIEW = "REVIEW.md"
+REVIEW_CHECK = "<!-- checked with "
 REVIEW_MARK = "<!-- written by scripts/dashboard_post.py for a person; removed when the dir is committed -->"
 # --allow-subset lets these findings through when the dir they name is a left-out dir of the
 # same sitting (the details are session_check.py check_pair's); a payload without its anchor
@@ -827,6 +828,30 @@ def persons_review(top, d):
     return os.path.exists(os.path.join(top, d, REVIEW)) and not own_review(top, d)
 
 
+def review_check(top):
+    """The scripts tree and the contents of the checkout's switch files."""
+    path = os.path.join(top, SWITCH_REL)
+    digest = hashlib.sha256()
+    for name in (path, switches.own_path(path)):
+        try:
+            data = Path(name).read_bytes()
+        except OSError:
+            digest.update(b"-")
+        else:
+            digest.update(str(len(data)).encode() + b":" + data)
+    return f"{REVIEW_CHECK}{rev(top, 'HEAD:scripts') or '-'} {digest.hexdigest()} -->"
+
+
+def reviewed_with(top, d):
+    """What review_check() said when this program wrote the dir's REVIEW.md, "" for any other file and for one without that line."""
+    try:
+        with open(os.path.join(top, d, REVIEW), errors="replace") as fh:
+            first, second = fh.readline().strip(), fh.readline().strip()
+    except OSError:
+        return ""
+    return second if first == REVIEW_MARK and second.startswith(REVIEW_CHECK) else ""
+
+
 def write_reviews(top, dirs, results, verdicts, why, said=None):
     """REVIEW.md in every dir of a sitting that was not committed: its findings with what a
     person does, the other dirs' verdicts, how to post again. A person's own REVIEW.md stays as it is.
@@ -834,19 +859,20 @@ def write_reviews(top, dirs, results, verdicts, why, said=None):
     by_name = {r["name"]: r for r in results}
     stamp = datetime.datetime.now().astimezone().strftime("%Y-%m-%d %H:%M %Z")
     names = [os.path.basename(d) for d in dirs]
+    mark = review_check(top)
     for d, name in zip(dirs, names):
         if persons_review(top, d):
             continue
         r = by_name.get(name, {"findings": []})
         v = verdicts.get(name, "?")
-        L = [REVIEW_MARK, f"# REVIEW: {name} — {v}", "",
+        L = [REVIEW_MARK, mark, f"# REVIEW: {name} — {v}", "",
              f"Held by scripts/dashboard_post.py at {stamp}: nothing of this sitting was committed.",
              "", "Why: " + why, "", "The dirs of this post: " + ", ".join(f"{n} {verdicts.get(n, '?')}" for n in names),
              ""]
         if said:
             L += ["What the pre-push check said:", "", *("    " + ln for ln in said.splitlines()), "",
-                  "While this file is here, the post step tries the sitting again by itself, once a day, after another one went",
-                  "out. Take the file away, or put a note of your own in its place, and the sitting stays back.", ""]
+                  "While this file is here, the post step also tries the sitting again once a day after another one goes out.",
+                  "Take the file away, or put a note of your own in its place, and the sitting stays back.", ""]
         live = [f for f in r["findings"] if not f.get("allowed_by") and not f.get("waived")]
         if live:
             L += ["| severity | rule | detail | what a person does |", "|---|---|---|---|"]
@@ -1717,7 +1743,7 @@ def held_retakes(top, names, rules):
 # ---------------------------------------------------------------- what the pre-push hook stops
 
 STEPS_NAME = "held-rows-steps.json"      # what the commits that origin does not have yet changed in the rows' state
-AGAIN_S = 1200      # the daily tries of the held sittings begin no other one once they took this long
+AGAIN_S = 1200      # start no more posts of held sittings once the retries took this long
 
 
 def off_main(top, branch, own=()):
@@ -1821,31 +1847,42 @@ def own_review(top, d):
 
 
 def stopped_sittings(top):
-    """[(its dirs' names, the day of its last post)]: the sittings the pre-push hook stopped at their last post, that no
-    commit of this checkout holds and that no person keeps back (own_review), the one that waits longest first."""
-    path, last = os.path.join(top, LOG_REL, LEDGER_NAME), {}
-    if os.path.exists(path):
-        with open(path) as fh:
-            for r in csv.DictReader(fh, delimiter="\t"):
-                if (r.get("note") or "").startswith("busy: "):
-                    continue        # that post had no turn: its line says nothing of the sitting
-                last.pop(r["dirs"], None)
-                last[r["dirs"]] = r
-    return [(names, r["started"][:10]) for names, r in last.items() if names and HOOK_STOPS in (r.get("note") or "")
-            and all(own_review(top, f"results/raw/{n}") for n in names.split())
-            and not git(top, "ls-tree", "--name-only", "HEAD", "--", *(f"results/raw/{n}" for n in names.split()))[1].strip()]
+    """Held sittings with their own review and no commit, oldest last post first. One of the last OPEN_DAYS days whose review
+    names other checks or switches can be tried at once; an older one, and one whose review names none, waits for a person.
+    The hook can also change outside the checkout, so its stops still get a daily try."""
+    last = {}
+    for r in ledger_rows(top):
+        if (r.get("note") or "").startswith("busy: "):
+            continue        # that post had no turn: its line says nothing of the sitting
+        last.pop(r["dirs"], None)
+        last[r["dirs"]] = r
+    mark, oldest = review_check(top), (datetime.date.today() - datetime.timedelta(days=held.OPEN_DAYS)).isoformat()
+    kept = {frozenset(e["dirs"]) for e in held.load(top) if e["kind"] == "sitting" and e["status"] == "back"}
+    for names, r in last.items():
+        note = r.get("note") or ""
+        hook = HOOK_STOPS in note
+        if not names or not (hook or "held: " in note and not r.get("bench_commit")) or frozenset(names.split()) in kept:
+            continue
+        dirs = [f"results/raw/{n}" for n in names.split()]
+        if not all(own_review(top, d) for d in dirs):
+            continue
+        marks = {reviewed_with(top, d) for d in dirs}
+        changed = "" not in marks and marks != {mark} and r["started"][:10] >= oldest
+        if (changed or hook) and not any(rev(other.destination(top, d), f"HEAD:{d}") for d in dirs):
+            yield names, r["started"][:10], changed, hook
 
 
-def post_again(top, args, today):
-    """After a post that went out: the sittings the pre-push hook stopped, each by a post of its own, once a day (`args.now`:
-    at once). One that is stopped again holds no other, and has its ledger line."""
+def post_again(top, args, today, after_push):
+    """Post the sittings that can be tried again. One that is stopped again holds no other."""
     t0 = time.monotonic()
-    for names, day in stopped_sittings(top):
-        if names in args.now or day != today and time.monotonic() - t0 < AGAIN_S:
-            log(f"the pre-push check stopped {names}: posted again")
+    for names, day, changed, hook in stopped_sittings(top):
+        now = names in args.now
+        if now or time.monotonic() - t0 < AGAIN_S and (changed or hook and after_push and day != today):
+            log(f"{'the checks or switches changed for' if changed else 'the pre-push check stopped'} {names}: posted again")
             subprocess.run([sys.executable, os.path.abspath(__file__), *(os.path.join(top, "results", "raw", n) for n in names.split()),
-                            "--allow-subset", "--alone", "--user", args.user, *(["--switch", args.switch] if args.switch else [])],
-                           cwd=top)
+                            "--alone", "--user", args.user, *(["--allow-subset"] if hook else []),
+                            *(["--review-again"] if changed and not now else []),
+                            *(["--switch", args.switch] if args.switch else [])], cwd=top)
 
 
 # ---------------------------------------------------------------- the switch
@@ -3516,7 +3553,7 @@ def look_again(top, sw, args, started):
         entries = held.load(top)
         mine = [e for e in entries if e["id"] in ids and e["status"] in held.OPEN]
         dirs = ["results/raw/" + d for d in names]
-        if not mine or not all(os.path.isdir(os.path.join(top, d)) for d in dirs):
+        if not mine or not all(os.path.isdir(os.path.join(top, d)) for d in dirs) or any(persons_review(top, d) for d in dirs):
             continue
         since = min(e["since"] for e in mine)
         at = held.parse_now(since)
@@ -3779,6 +3816,9 @@ def post_checked(top, dirs, sw, args, row, tmp, notes, check_user, busy, branch,
         if args.dry_run:
             log("would hold: " + why + " [dry-run: no REVIEW.md]")
         elif again:
+            mark = review_check(top)
+            if all(own_review(top, d) for d in dirs) and any(reviewed_with(top, d) != mark for d in dirs):
+                write_reviews(top, dirs, results, verdicts, why)
             log("still held: " + why)
         else:
             write_reviews(top, dirs, results, verdicts, why)
@@ -3794,9 +3834,11 @@ def post_checked(top, dirs, sw, args, row, tmp, notes, check_user, busy, branch,
     def hold_git(why, said=None):
         notes.append("held: " + why)
         row["note"] = "; ".join(notes)
-        # REVIEW.md marks a sitting that waits for a decision by hand: a second look leaves the one that is there
-        if not args.dry_run and not (again and not said and all(os.path.exists(os.path.join(top, d, REVIEW)) for d in dirs)):
-            write_reviews(top, dirs, results, verdicts, why + " (every dir passed the checker)" * (not held_dirs), said)
+        row["retry_held"] = why.startswith("not committed:")
+        if not args.dry_run:
+            mark = review_check(top)
+            if not again or said or any(reviewed_with(top, d) != mark for d in dirs):
+                write_reviews(top, dirs, results, verdicts, why + " (every dir passed the checker)" * (not held_dirs), said)
         log("held: " + why)
         if not said or again:       # what the pre-push hook stops is tried again by post_again, once a day
             hold_whole([why], always=True)
@@ -4065,7 +4107,8 @@ def main(argv=None):
                     help="by hand, after a page check failed and was fixed: with nothing to commit, build, check, push and "
                          "publish the page from HEAD (no retake is queued); with a page host: scripts/page_job.py --again")
     ap.add_argument("--alone", action="store_true",
-                    help="after this post, try none of the sittings again that the pre-push hook stopped earlier")
+                    help="after this post, try none of the sittings held earlier")
+    ap.add_argument("--review-again", action="store_true", help=argparse.SUPPRESS)
     ap.add_argument("--user", default=getpass.getuser(),
                     help="the account name the scrub replaces and the checker looks for (default: this account)")
     ap.add_argument("--page-lock-timeout", type=float, default=PAGE_LOCK_TIMEOUT,
@@ -4120,6 +4163,11 @@ def main(argv=None):
     tmp = tempfile.mkdtemp(prefix="dashboard-post-")
     before = rev(top, "HEAD")
     try:
+        # Another post may have tried this sitting while the retry was waiting for the lock.
+        if args.review_again and not any(names == row["dirs"] and changed for names, _, changed, _ in stopped_sittings(top)):
+            if lock:
+                lock.close()
+            return 0
         if args.left and sw["push_bench"] and other.route(top):
             dirs = other.waiting(top, ledger_rows(top))
             row["dirs"] = " ".join(map(os.path.basename, dirs))
@@ -4161,7 +4209,7 @@ def main(argv=None):
     if not args.dry_run:
         if dirs or word or row.get("note"):
             write_ledger(top, row)
-        if code != 2 and not args.left and not args.answers:
+        if code != 2 and not (args.left or args.answers or args.alone):
             try:
                 look_again(top, sw, args, started)
             except Exception:  # noqa: BLE001 — an old sitting's trouble is not this one's
@@ -4172,8 +4220,9 @@ def main(argv=None):
     log(f"exit {code}" + (f": {'bench commit' if 'nothing to commit' in row.get('note', '') else 'committed'} "
                                f"{row['bench_commit'][:8]}" if row.get("bench_commit") else "")
         + (f"; {NO_DROPS}: {fell[-1][1]}" if fell else "") + (f"; {row['note']}" if row.get("note") else ""))
-    if not args.dry_run and not args.alone and (args.now or (row.get("push_bench") or "").startswith("pushed")):
-        post_again(top, args, started[:10])
+    after_push = (row.get("push_bench") or "").startswith("pushed")
+    if not (args.dry_run or args.alone) and (args.now or after_push or row.get("bench_commit") and not code or row.get("retry_held")):
+        post_again(top, args, started[:10], after_push or bool(args.now))
     return code
 
 

@@ -456,6 +456,11 @@ only. A later post that commits the dir removes a `REVIEW.md` with that mark fir
 own `REVIEW.md` stays. A dir that cannot pass is committed by hand with the reason in the
 message, as before, or stays uncommitted.
 
+The review also records the scripts tree and the contents of the two switch files as a digest.
+A later post tries the sitting again when those have changed, for 14 days after its last post.
+An older sitting, one whose review has no such line, one kept back with `--keep-back` and one with
+a handwritten review stay back.
+
 ## 6. Where a person is needed
 
 - With `held_rows` on: `python3 scripts/dashboard_post.py --held` lists what is held, since when, what comes next, and

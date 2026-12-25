@@ -495,6 +495,72 @@ def checkout_tools(tmp):
             post_in, last_row, rows_of, at, porcelain, untracked, page_fixture)
 
 
+def review_again_cases(tmp, tools):
+    import dashboard_post as dp
+    print("--- the post: a whole sitting is tried again when the checks or switches change")
+    _, _, _, _, repo, _, _, post_in, _, rows_of, _, _, _, _ = tools
+    b, _, _, raw = repo("review-again")
+    switch = os.path.join(b, dp.SWITCH_REL)
+    write(switch, "{}")
+    names = lambda dirs: " ".join(map(os.path.basename, dirs))  # noqa: E731
+    files = lambda dirs: [os.path.join(b, d, dp.REVIEW) for d in dirs]  # noqa: E731
+
+    fixed, waiting, hand, legacy, old = (sitting(raw, n, failures=True) for n in (1, 2, 3, 4, 10))
+    for dirs in (fixed, waiting, hand, legacy, old):
+        rc, _ = post_in(b, dirs, switch)
+        ok(rc == 1 and all(dp.reviewed_with(b, d) == dp.review_check(b) for d in dirs),
+           f"{names(dirs)} was held with the checks and switches marked (exit {rc})")
+    review = files(hand)[0]
+    write(review, "Review the records first.\n")
+    for path in files(legacy):
+        with open(path) as fh:
+            first, _, rest = fh.readline(), fh.readline(), fh.read()
+        write(path, first + rest)
+    ledger = os.path.join(b, dp.LOG_REL, dp.LEDGER_NAME)
+    with open(ledger) as fh:
+        head, *lines = fh.read().splitlines()
+    long_ago = (datetime.date.today() - datetime.timedelta(days=dp.held.OPEN_DAYS + 1)).isoformat()
+    at = head.split("\t").index("started")
+    cells = [ln.split("\t") for ln in lines]
+    for c in cells:
+        if names(old) in c:
+            c[at] = long_ago + c[at][10:]
+    write(ledger, "\n".join([head, *map("\t".join, cells)]) + "\n")
+
+    def next_post(n):
+        before = len(rows_of(b))
+        dirs = sitting(raw, n)
+        rc, out = post_in(b, dirs, switch)
+        return rc, [r["dirs"] for r in rows_of(b)[before:]][1:], out
+
+    rc, retried, _ = next_post(5)
+    ok(rc == 0 and not retried, f"the unchanged findings are left alone ({retried})")
+
+    # The check's new exception applies to one sitting. The other failures still hold.
+    rule = os.path.join(b, dp.ALLOW_REL)
+    write(rule, f"failures\t{os.path.basename(fixed[1])}\t*\t0123abcd\tthe logged run was outside this sitting\n")
+    write(os.path.join(b, "scripts", "checks.py"), "# The failures check uses the new exception.\n")
+    commit_paths(b, "Correct the failures check for the logged run", dp.ALLOW_REL, "scripts/checks.py")
+    rc, retried, _ = next_post(6)
+    ok(rc == 0 and retried == [names(d) for d in (fixed, waiting)] and all(map(os.path.exists, files(legacy) + files(old)))
+       and all(not os.path.exists(p) for p in files(fixed)) and open(review).read() == "Review the records first.\n",
+       f"the repaired sitting goes out, unchanged failures still hold; a handwritten review, one that names no checks and a "
+       f"sitting of {dp.held.OPEN_DAYS + 1} days ago stay as they are ({retried})")
+    rc, retried, _ = next_post(7)
+    ok(rc == 0 and not retried, f"the same causes are not tried a second time ({retried})")
+
+    # Break the commit for the next post too. The older holds still get their turn once for the switch change.
+    write(os.path.join(b, "ops", "autopilot", "switch.local.json"), '{"push_bench": false}')
+    hook = os.path.join(b, ".git", "hooks", "commit-msg")
+    write(hook, "#!/bin/sh\nexit 1\n")
+    os.chmod(hook, 0o755)
+    rc, retried, out = next_post(8)
+    ok(rc == 1 and "not committed:" in out and retried == [names(waiting)],
+       f"a commit refusal still tries the earlier holds when the local switch changes ({retried})")
+    rc, retried, out = next_post(9)
+    ok(rc == 1 and "not committed:" in out and not retried, f"the next refusal does not start another retry ({retried})")
+
+
 def ff_cases(tmp, tools):
     """(ix): dashboard_post.fast_forward, each case in a bench checkout of its own with a bare remote and
     a second clone of it (another checkout whose pushes put origin/main ahead of this one's main: a
@@ -2366,6 +2432,7 @@ job_message_case
 no_ranking_cases
 page_lock_cases
 public_message_case
+review_again_cases
 untracked_page_file_case
 """.split()
 
@@ -2424,6 +2491,7 @@ def main():
     os.environ["PATH"] = os.path.join(tmp, "bin") + os.pathsep + os.environ["PATH"]
     _warm.append(warm_python.Warm(POST, also=[os.path.join(ROOT, "scripts", "session_check.py")], asked_once=ROOT))
     tools = checkout_tools(tmp)
+    review_again_cases(tmp, tools)
     sides = [warm_python.beside(lambda tmp, cases=cases: cases(tmp, tools), tmp, _fails, cases.__name__)
              for cases in (ff_cases, brought_cases, page_lock_cases, no_ranking_cases)]
     bench, page = os.path.join(tmp, "bench"), os.path.join(tmp, "page")
