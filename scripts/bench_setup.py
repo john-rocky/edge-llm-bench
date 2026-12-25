@@ -257,7 +257,7 @@ def place_program(release, archive, releases, root, again):
     return folder
 
 
-def setup_beside(tag, root=ROOT):
+def setup_beside(tag, root=ROOT, index=None):
     """A second program beside the pinned one: the published one that holds this release of its runtime. It lies in
     .build/beside, where no other command looks for the program to run."""
     again = f"{mac_program.SETUP} --beside {tag}"
@@ -269,7 +269,7 @@ def setup_beside(tag, root=ROOT):
                    f"python3 scripts/build_mac_beside.py {tag} --register")
     check_mac(again)
     try:
-        release, archive = mac_program.beside_archive(runtime, tag, root)
+        release, archive = mac_program.beside_archive(runtime, tag, root, index)
     except ValueError as exc:
         build = f" Or build it here: python3 scripts/build_mac_beside.py {tag} --register" if runtime in mac_program.OWN_BUILDS else ""
         raise Stop(f"{exc}: run `git pull` for the newest list of files, then {again} again.{build}") from exc

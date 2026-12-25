@@ -32,6 +32,7 @@ import argparse
 import datetime
 import itertools
 import json
+import os
 from pathlib import Path
 import re
 import statistics
@@ -193,6 +194,11 @@ def second_program(runtime, tag, root=ROOT, pinned=None):
     """(the second program, the release it was published in or None): for MLX the one built here; for llama.cpp the one built
     here when the pinned program was built here too, so that both are of one kind; else `./bench setup mac --beside <tag>`,
     whole as published."""
+    # The weekly command has already checked and unpacked the archive of the public index. This checkout may
+    # not know it yet, and a local build of llama.cpp would be a different program.
+    if named := os.environ.get("BENCH_MAC_LOOK"):
+        folder, release = json.loads(named)
+        return published_program(Path(folder), release, tag)
     ours = runtime in mac_program.OWN_BUILDS and mac_program.registered(tag, root) and mac_program.own_builds(tag, root)
     if runtime == "mlx-swift" or (ours and (pinned is None or mac_build.read(pinned))):
         return own_program(runtime, tag, root, pinned)
@@ -204,6 +210,11 @@ def second_program(runtime, tag, root=ROOT, pinned=None):
         build = f", and none was built here: run {OWN} {tag} --register" if runtime in mac_program.OWN_BUILDS else ""
         raise Refused("not-published", f"{exc}{build}") from exc
     folder = mac_program.beside_root(root) / mac_program.folder_name(archive)
+    return published_program(folder, release["tag"], tag)
+
+
+def published_program(folder, release, tag):
+    """Check the files again before using a downloaded program."""
     again = f"{mac_program.SETUP} --beside {tag}"
     if not (folder / "yardstick").is_file():
         raise Refused("not-here", f"run {again}")
@@ -211,7 +222,7 @@ def second_program(runtime, tag, root=ROOT, pinned=None):
     if broken:
         raise Refused("damaged", f"{broken} in {folder} differs from the published archive: delete that folder, then "
                                  f"run {again}")
-    return folder / "yardstick", release["tag"]
+    return folder / "yardstick", release
 
 
 def look(args, root=ROOT):

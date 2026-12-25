@@ -802,6 +802,12 @@ drop_left_beside_caches(){ # a runner that was killed left its folder, as large 
   return 0
 }
 
+# A look on this Mac waits for quiet before every launch. The parent takes a reading at each end.
+look_reading(){
+  local reply
+  printf '%s' "$1" >&"$BENCH_LOOK_FD" && read -r reply && [ "$reply" = go ]
+}
+
 run_beside_pair(){
   # The beside= line of a runtime of the yardstick, right after its pinned line: old (that line) new new old, and for some
   # lines old new once more (mac_beside.py turns).
@@ -827,7 +833,11 @@ run_beside_pair(){
     caches="$(mktemp -d "$(beside_cache_home)/beside-caches.$$.XXXXXX")" || {
       beside_step refuse --why no-folder --text "no folder for the new version's caches"; return; }
     for leg in "${legs[@]}"; do
-      log "cooldown ${cool}s"; sleep "$cool"
+      if [ -n "${BENCH_LOOK_FD:-}" ]; then
+        look_reading B || break
+      else
+        log "cooldown ${cool}s"; sleep "$cool"
+      fi
       bound=$(( BESIDE_LEFT - (SECONDS - began) ))
       [ "$bound" -gt 0 ] || { rc=1; break; }   # `close` says which launch is missing
       # A program that hangs costs its own pair: without this it would take the time of every other runtime's pairs too.
@@ -839,6 +849,7 @@ run_beside_pair(){
         *) beside_leg "$name.$leg" "$bound" "YS=$program" "BENCH_ENGINE_PINS_FILE=$stamp" \
              "BENCH_LITERT_CACHE_DIR=$caches" || rc=1 ;;
       esac
+      if [ -n "${BENCH_LOOK_FD:-}" ]; then look_reading E || break; fi
       [ "$rc" = 0 ] || break
     done
     beside_step close "${programs[@]}"
@@ -1366,6 +1377,7 @@ run_cell(){
     return
   fi
   log "CELL $rt / $mid / $task${backend:+ backend=$backend}${sampler:+ sampler=$sampler}${ctx:+ ctx=$ctx} ${build:+engine-build=$build }runs=$runs round=$round ($(date +%H:%M:%S))"
+  if [ -n "${BENCH_LOOK_FD:-}" ]; then look_reading B || return; fi
   took=$SECONDS
   if run_capture; then
     LAST_SLUG="$slug"
@@ -1373,6 +1385,7 @@ run_cell(){
     echo "FAIL $rt $mid $task${backend:+ backend=$backend}${sampler:+ sampler=$sampler}${ctx:+ ctx=$ctx} round=$round" >> "$OUT/FAILURES.txt"
   fi
   LAST_SECS=$(( SECONDS - took ))
+  if [ -n "${BENCH_LOOK_FD:-}" ]; then look_reading E || return; fi
   post_capture_gate
   case "$(capture_kind)" in core-ai:native-benchmark-*) native_import ;; esac
 }
@@ -1503,7 +1516,7 @@ cmd_run(){
     case " $line " in *" beside="*) release_list=1 ;; esac
   done
   drop_left_beside_caches
-  beside_programs "$cells_file"
+  [ -n "${BENCH_MAC_LOOK:-}" ] || beside_programs "$cells_file"
   plan_launches
   for ((p = 0; p < ${#at[@]}; p++)); do
     round="${in_round[$p]}"
