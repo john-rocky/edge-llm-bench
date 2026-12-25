@@ -1,0 +1,99 @@
+{
+ "campaign": "results/raw/2026-12-25-dashboard-v1-m4max-oc-qwen3-5-4b-w8-anchor-mac",
+ "phase": "anchor",
+ "cells": "matrices/anchors.cells",
+ "device_key": "m4max",
+ "device_display": "Mac Studio (M4 Max)",
+ "device_identifier": "Mac16,9",
+ "platform": "mac",
+ "attempt": 1,
+ "started": "2026-12-25 09:16:15",
+ "ended": "2026-12-25 09:17:36",
+ "admitted": true,
+ "verdict": "ADMITTED",
+ "reason": "anchor nominal, ratio 1.007 vs reference (ca661dc6885f8603e911746838b60d312439a368)",
+ "anchor": {
+  "regime": "warm",
+  "anchors": [
+   {
+    "cell": "mlx-swift mlx-community/Qwen3-0.6B-4bit short-chat",
+    "primary": true,
+    "median": 516.2558504151671,
+    "n": 2,
+    "thermal": [
+     "nominal"
+    ],
+    "engine_version": "ca661dc6885f8603e911746838b60d312439a368",
+    "reference": {
+     "campaign": "results/raw/2026-12-25-dashboard-v1-m4max-oc-nemotron-3-5-bolt-e4b-w4-mac",
+     "median": 512.7296410878973,
+     "n": 2,
+     "thermal": [
+      "nominal"
+     ],
+     "engine_version": "ca661dc6885f8603e911746838b60d312439a368"
+    },
+    "reference_nominal": {
+     "campaign": "results/raw/2026-12-25-dashboard-v1-m4max-oc-nemotron-3-5-bolt-e4b-w4-mac",
+     "median": 512.7296410878973,
+     "n": 2,
+     "thermal": [
+      "nominal"
+     ],
+     "engine_version": "ca661dc6885f8603e911746838b60d312439a368"
+    },
+    "reference_any_version": {
+     "campaign": "results/raw/2026-12-25-dashboard-v1-m4max-oc-nemotron-3-5-bolt-e4b-w4-mac",
+     "median": 512.7296410878973,
+     "n": 2,
+     "thermal": [
+      "nominal"
+     ],
+     "engine_version": "ca661dc6885f8603e911746838b60d312439a368"
+    },
+    "ratio": 1.006877326849659
+   },
+   {
+    "cell": "litert-lm litert-community/Qwen3-0.6B/dynamic_wi4b32_afp32 short-chat",
+    "primary": false,
+    "median": 432.0054069343321,
+    "n": 2,
+    "thermal": [
+     "nominal"
+    ],
+    "engine_version": "v0.21.0",
+    "reference": {
+     "campaign": "results/raw/2026-12-25-dashboard-v1-m4max-oc-nemotron-3-5-bolt-e4b-w4-anchor-mac",
+     "median": 427.06994371123534,
+     "n": 2,
+     "thermal": [
+      "nominal"
+     ],
+     "engine_version": "v0.21.0"
+    },
+    "reference_nominal": {
+     "campaign": "results/raw/2026-12-25-dashboard-v1-m4max-oc-nemotron-3-5-bolt-e4b-w4-anchor-mac",
+     "median": 427.06994371123534,
+     "n": 2,
+     "thermal": [
+      "nominal"
+     ],
+     "engine_version": "v0.21.0"
+    },
+    "reference_any_version": {
+     "campaign": "results/raw/2026-12-25-dashboard-v1-m4max-oc-nemotron-3-5-bolt-e4b-w4-anchor-mac",
+     "median": 427.06994371123534,
+     "n": 2,
+     "thermal": [
+      "nominal"
+     ],
+     "engine_version": "v0.21.0"
+    },
+    "ratio": 1.0115565688847301
+   }
+  ]
+ },
+ "runner_exit": 0,
+ "schema": "dashboard-job-session.v1",
+ "job": "dashboard-v1"
+}

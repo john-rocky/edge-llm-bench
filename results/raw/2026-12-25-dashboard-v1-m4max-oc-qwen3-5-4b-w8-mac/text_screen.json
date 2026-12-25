@@ -1,0 +1,68 @@
+{
+ "schema": "text-screen.v1",
+ "written_at": "2026-12-25T09:27:57+09:00",
+ "written_by": "scripts/session_check.py 41f2f4b47",
+ "about": "scripts/session_check.py's text screen of this dir's Mac / iPhone text cells without a runner text check: the reply proxies per run (run_rules, by record id; [] = passed), read by scripts/build_summary.py into results/summary text_check (docs/session-check-v1.md)",
+ "rules": [
+  "reply-empty",
+  "reply-loop",
+  "reply-off-task"
+ ],
+ "cells": {
+  "litert-lm litert-community/Qwen3.5-4B/Qwen3.5-4B_int8_gpu_composite_v0200 long-context-1024-gen256 (v0.21.0)": {
+   "verdict": "PASS",
+   "rules": [],
+   "runs": 4,
+   "runs_off": 0,
+   "detail": "4 of 4 replies pass the screen",
+   "sample": "1. **Real-time voice transcription with zero latency** On-device AI can transcribe spoken words into text instantly while the user is speaking, eliminating the…",
+   "run_rules": {
+    "7B2BCA56-1D5B-4FCC-BC0A-D169F70E3400": [],
+    "A7428635-453C-4F01-8477-CE953EF0E246": [],
+    "D530F066-6464-4C55-8081-E5BA00C8ACD0": [],
+    "F10E354D-4223-4EA4-889E-4BF3EBABAEE1": []
+   }
+  },
+  "llama.cpp ggml-org/Qwen3.5-4B-GGUF/Qwen3.5-4B-Q8_0 long-context-1024-gen256 (b13368)": {
+   "verdict": "PASS",
+   "rules": [],
+   "runs": 4,
+   "runs_off": 0,
+   "detail": "4 of 4 replies pass the screen",
+   "sample": "1. **Real-time voice transcription with zero latency** On-device AI can transcribe spoken words into text instantly while the user is speaking, eliminating the…",
+   "run_rules": {
+    "210A5787-10A5-49A0-B6E8-D343B00831EF": [],
+    "338AC3AB-33AE-4DF1-B073-4E9B09C9D83E": [],
+    "3B1B5953-BA54-4BB6-87A5-785221B637BA": [],
+    "80E19431-7D9B-4282-B056-F134257FD954": []
+   }
+  },
+  "mlx-swift mlx-community/Qwen3-0.6B-4bit short-chat (ca661dc6885f8603e911746838b60d312439a368)": {
+   "verdict": "PASS",
+   "rules": [],
+   "runs": 3,
+   "runs_off": 0,
+   "detail": "3 of 3 replies pass the screen",
+   "sample": "<think> Okay, so I need to explain on-device AI in simple terms. Let me start by recalling what I know. On-device AI is a concept where AI models are trained o…",
+   "run_rules": {
+    "3C7869D5-C80C-4876-916D-CDD3F3F6940E": [],
+    "4EEC9224-CDB6-4B1E-85C5-C47B1FA684CF": [],
+    "A1C604E0-874C-4247-91CF-ED57B4E8067D": []
+   }
+  },
+  "mlx-swift mlx-community/Qwen3.5-4B-MLX-8bit long-context-1024-gen256 (ca661dc6885f8603e911746838b60d312439a368)": {
+   "verdict": "PASS",
+   "rules": [],
+   "runs": 4,
+   "runs_off": 0,
+   "detail": "4 of 4 replies pass the screen",
+   "sample": "1. **Real-time voice transcription with zero latency** On-device AI can transcribe spoken words into text instantly while the user is speaking, eliminating the…",
+   "run_rules": {
+    "204C972B-311A-40EE-9595-91D1774FCE16": [],
+    "5CD5D036-3D26-4593-9C44-627C8E5327A7": [],
+    "5D5B8A97-1D04-48B6-A288-BF600D024F67": [],
+    "A796A9BA-509A-4794-91C8-D2E3AD2D811D": []
+   }
+  }
+ }
+}

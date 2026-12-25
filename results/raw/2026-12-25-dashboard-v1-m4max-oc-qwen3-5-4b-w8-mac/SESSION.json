@@ -1,0 +1,100 @@
+{
+ "campaign": "results/raw/2026-12-25-dashboard-v1-m4max-oc-qwen3-5-4b-w8-mac",
+ "phase": "payload",
+ "cells": "/Users/USER/code/standup/drafts/2026-12-19-bench-weekly/weekly-mac/onchange/cells/08-qwen3.5-4b-w8.cells",
+ "device_key": "m4max",
+ "device_display": "Mac Studio (M4 Max)",
+ "device_identifier": "Mac16,9",
+ "platform": "mac",
+ "attempt": 1,
+ "started": "2026-12-25 09:16:15",
+ "ended": "2026-12-25 09:27:53",
+ "admitted": true,
+ "verdict": "COMPLETED",
+ "reason": "anchor nominal, ratio 0.995 vs reference (ca661dc6885f8603e911746838b60d312439a368)",
+ "anchor": {
+  "regime": "warm",
+  "anchors": [
+   {
+    "cell": "mlx-swift mlx-community/Qwen3-0.6B-4bit short-chat",
+    "primary": true,
+    "median": 513.5467755885186,
+    "n": 2,
+    "thermal": [
+     "nominal"
+    ],
+    "engine_version": "ca661dc6885f8603e911746838b60d312439a368",
+    "reference": {
+     "campaign": "results/raw/2026-12-25-dashboard-v1-m4max-oc-qwen3-5-4b-w8-anchor-mac",
+     "median": 516.2558504151671,
+     "n": 2,
+     "thermal": [
+      "nominal"
+     ],
+     "engine_version": "ca661dc6885f8603e911746838b60d312439a368"
+    },
+    "reference_nominal": {
+     "campaign": "results/raw/2026-12-25-dashboard-v1-m4max-oc-qwen3-5-4b-w8-anchor-mac",
+     "median": 516.2558504151671,
+     "n": 2,
+     "thermal": [
+      "nominal"
+     ],
+     "engine_version": "ca661dc6885f8603e911746838b60d312439a368"
+    },
+    "reference_any_version": {
+     "campaign": "results/raw/2026-12-25-dashboard-v1-m4max-oc-qwen3-5-4b-w8-anchor-mac",
+     "median": 516.2558504151671,
+     "n": 2,
+     "thermal": [
+      "nominal"
+     ],
+     "engine_version": "ca661dc6885f8603e911746838b60d312439a368"
+    },
+    "ratio": 0.9947524568981255
+   },
+   {
+    "cell": "litert-lm litert-community/Qwen3-0.6B/dynamic_wi4b32_afp32 short-chat",
+    "primary": false,
+    "median": null,
+    "n": 0,
+    "thermal": [],
+    "engine_version": null,
+    "reference": {
+     "campaign": "results/raw/2026-12-25-dashboard-v1-m4max-oc-qwen3-5-4b-w8-anchor-mac",
+     "median": 432.0054069343321,
+     "n": 2,
+     "thermal": [
+      "nominal"
+     ],
+     "engine_version": "v0.21.0"
+    },
+    "reference_nominal": {
+     "campaign": "results/raw/2026-12-25-dashboard-v1-m4max-oc-qwen3-5-4b-w8-anchor-mac",
+     "median": 432.0054069343321,
+     "n": 2,
+     "thermal": [
+      "nominal"
+     ],
+     "engine_version": "v0.21.0"
+    },
+    "reference_any_version": {
+     "campaign": "results/raw/2026-12-25-dashboard-v1-m4max-oc-qwen3-5-4b-w8-anchor-mac",
+     "median": 432.0054069343321,
+     "n": 2,
+     "thermal": [
+      "nominal"
+     ],
+     "engine_version": "v0.21.0"
+    },
+    "ratio": null
+   }
+  ]
+ },
+ "anchor_phase": "results/raw/2026-12-25-dashboard-v1-m4max-oc-qwen3-5-4b-w8-anchor-mac",
+ "runner_exit": 0,
+ "cells_expected": 7,
+ "cells_with_records": 7,
+ "schema": "dashboard-job-session.v1",
+ "job": "dashboard-v1"
+}
