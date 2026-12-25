@@ -35,7 +35,8 @@ In this order; the first step that says no ends it, and nothing is written befor
            nothing is noted, and the check reads this checkout's pins, whatever main has)
   bring    the known files are copied beside results/raw and moved in with one rename. The originals of scrubbed logs
            (ddp-raw/), an execution's whole logcat.txt, the system log of each launch (run1_logcat.txt; two thirds of a week's
-           bytes, and no number is read from it), system.log and an iPhone's crash reports never come along. SESSION.json is written in the
+           bytes, and no number is read from it), system.log and an iPhone's crash reports never come along, nor does the script
+           that a unit ran (turns.sh: each record names its own command, wrapper.log has the order). SESSION.json is written in the
            form the job's own sessions have (dashboard-job-session.v1, platform ddp), with the run's own account of
            its jobs and of the rows without a number under `cloud_week`; amounts of money stay behind
   post     scripts/dashboard_post.py over the dir: session_check, the commit with results/summary, and each later step as
@@ -92,6 +93,7 @@ OS_NAME = {"android": "android", "ios": "ios"}      # the folder's last word -> 
 TOP_FILES = re.compile(r"(?:SESSION\.json|list\.cells|extra-pins\.json|FAILURES\.txt|FLAGGED\.txt|SKIPPED\.txt|console_[^/]+\.txt)")
 TOP_DIRS = re.compile(r"app-path-[\w-]+|device-jsonl|ddp")
 LAUNCH_LOG = r"(?:^|/)run\d+(?:_p\d+)?_logcat\.txt$"      # what the whole phone wrote during one launch
+JOB_SCRIPT = r"(?:^|/)ddp-out/turns\.sh$"            # made from list.cells for the unit; each record names its own command
 RECORDS = ("app-path-*", "device-jsonl")           # where scripts/build_summary.py reads them
 POST_WRITES = {"REVIEW.md", "text_screen.json", "reply_fell.json"}     # files the post adds to a dir
 HOURS = datetime.timedelta(hours=1)
@@ -398,7 +400,7 @@ def counted_before(repo, name, records):
 # ---------------------------------------------------------------- what comes along
 
 def stays_behind():
-    return re.compile(f"{archives.LEFT_OUT.pattern}|{LAUNCH_LOG}")
+    return re.compile(f"{archives.LEFT_OUT.pattern}|{LAUNCH_LOG}|{JOB_SCRIPT}")
 
 
 def files_of(folder):

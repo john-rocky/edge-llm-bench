@@ -587,6 +587,7 @@ def brought(top, good, start):
     user, run = "somebody", os.path.join("ddp", "session-1", "j01", "execution-000")
     for name, data in (("ddp/plan-1.json", '{"cells": "/Users/somebody/code/x.cells"}'), ("ddp-raw/run1_logcat.txt", "TESTPHONE0001"), ("ddp/._plan-1.json", b"\x00\x05"),
                        (f"{run}/logcat.txt", "TESTPHONE0001 and the lab's network"), (f"{run}/system.log", "TESTPHONE0001"),
+                       (f"{run}/artifacts/ddp-out/turns.sh", "ARMS='a b'\n"),
                        (f"{run}/BenchmarkApp-2026-12-20.ips", '{"crashReporterKey": "TESTPHONE0001"}'), ("notes.md", "not ours")):
         write(name, data)(good)
     rc, last, text = call(top, good, "--no-post", "--user", user)
@@ -595,7 +596,7 @@ def brought(top, good, start):
     ok(rc == 0 and names and all(p.startswith(f"results/raw/{ULTRA}/") for p in names) and all(now[p] == h for p, h in start.items()),
        "the folder is in results/raw and nothing else changed", text)
     ok(not any(re.search(r"ddp-raw|execution-000|\.ips|\._|notes\.md", p) for p in names) and "left behind: ddp-raw, notes.md" in text,
-       "originals of scrubbed logs, whole logs and unknown files stay behind, and the output says so", text)
+       "originals of scrubbed logs, whole logs, the script of a unit and unknown files stay behind, and the output says so", text)
     ok(load(os.path.join(there, "ddp", "plan-1.json"))["cells"] == "/Users/USER/code/x.cells", "the account name is replaced")
     ok(len(records_of(there)) == len(records_of(good)) and all(
         load(p) == load(os.path.join(there, "app-path-android", os.path.basename(p))) for p in records_of(good)), "every record arrives with the same values")
