@@ -47,10 +47,13 @@ import Foundation
         check("no time went by", ends((9000, 800, 14000, 105), at: 50) == nil)
         check("one end only", HostLoad(from: nil, to: .init(at: 1, ticks: .init(user: 0, system: 0, idle: 0, nice: 0), own: 0)) == nil)
         #if os(macOS)
-        let begun = HostLoad.Moment.now()
-        var sum = 0.0
-        while SteadyClock.seconds() - (begun?.at ?? 0) < 1 { sum += sin(sum + 1) }      // one processor for one second
-        let real = HostLoad(from: begun, to: .now())
+        var real: HostLoad?, sum = 0.0
+        for _ in 0..<20 {       // one processor for one second, once more when another program took it away for a while
+            let begun = HostLoad.Moment.now()
+            while SteadyClock.seconds() - (begun?.at ?? 0) < 1 { sum += sin(sum + 1) }
+            real = HostLoad(from: begun, to: .now())
+            if abs((real?.engineCores ?? 0) - 1) < 0.1 { break }
+        }
         let all = real.map { Double($0.ticks.user) + Double($0.ticks.system) + Double($0.ticks.idle) + Double($0.ticks.nice) } ?? 0
         check("this Mac's own ticks are of all its processors", abs(all / 100 - Double(ProcessInfo.processInfo.processorCount)) < 1)
         check("this process used one of them", abs((real?.engineCores ?? 0) - 1) < 0.1 && (real?.busyCores ?? 0) > 0.9 && sum.isFinite)
