@@ -1,0 +1,68 @@
+{
+ "schema": "text-screen.v1",
+ "written_at": "2026-12-26T02:53:17+09:00",
+ "written_by": "scripts/session_check.py c5845413a",
+ "about": "scripts/session_check.py's text screen of this dir's Mac / iPhone text cells without a runner text check: the reply proxies per run (run_rules, by record id; [] = passed), read by scripts/build_summary.py into results/summary text_check (docs/session-check-v1.md)",
+ "rules": [
+  "reply-empty",
+  "reply-loop",
+  "reply-off-task"
+ ],
+ "cells": {
+  "litert-lm litert-community/LFM2-700M/LFM2-700M_int8_v0200 long-context-1024-gen256 (v0.21.0)": {
+   "verdict": "PASS",
+   "rules": [],
+   "runs": 4,
+   "runs_off": 0,
+   "detail": "4 of 4 replies pass the screen",
+   "sample": "Certainly! Here are 25 distinct things that a phone's on-device AI can do, which a cloud model cannot, along with detailed explanations for each: 1. **Real-Tim…",
+   "run_rules": {
+    "28F6E961-6ADC-44A6-A679-A9B6FF942512": [],
+    "319345D0-A499-4239-AFB5-F3009282368C": [],
+    "62F2DABB-91D9-4D66-9615-81B524EE7744": [],
+    "6A1449C6-F4B5-4880-8511-B2F3B619DED1": []
+   }
+  },
+  "llama.cpp LiquidAI/LFM2-700M-GGUF/LFM2-700M-Q8_0 long-context-1024-gen256 (b13368)": {
+   "verdict": "PASS",
+   "rules": [],
+   "runs": 4,
+   "runs_off": 0,
+   "detail": "4 of 4 replies pass the screen",
+   "sample": "Certainly! Here are 25 distinct things that a phone's on-device AI can do, which are not cloud models but can be performed locally: 1. **Real-Time Translation*…",
+   "run_rules": {
+    "29B49490-8130-4EA9-986D-CFE25E44BBD1": [],
+    "8CD4F934-4835-477F-B22C-8E1C236B9C7E": [],
+    "BAE77E7E-E6CC-48DC-89E0-A10C9B33638D": [],
+    "BC0E53E3-31C3-45B6-994B-21F24F240563": []
+   }
+  },
+  "mlx-swift mlx-community/LFM2-700M-8bit long-context-1024-gen256 (ca661dc6885f8603e911746838b60d312439a368)": {
+   "verdict": "PASS",
+   "rules": [],
+   "runs": 4,
+   "runs_off": 0,
+   "detail": "4 of 4 replies pass the screen",
+   "sample": "Certainly! Here are 25 distinct things that a phone's on-device AI can do, which are not cloud models but can be performed locally: 1. **Real-Time Translation*…",
+   "run_rules": {
+    "1C6365DB-EA16-4C1E-8F37-22B7195B1B85": [],
+    "67DE78CB-2F5F-45F7-A418-D7143FDE9B46": [],
+    "C1694677-0B41-43E7-8886-D5F50ABE62B0": [],
+    "C40D7164-A485-4C64-9A8D-70BFEB017E44": []
+   }
+  },
+  "mlx-swift mlx-community/Qwen3-0.6B-4bit short-chat (ca661dc6885f8603e911746838b60d312439a368)": {
+   "verdict": "PASS",
+   "rules": [],
+   "runs": 3,
+   "runs_off": 0,
+   "detail": "3 of 3 replies pass the screen",
+   "sample": "<think> Okay, so I need to explain on-device AI in simple terms. Let me start by recalling what I know. On-device AI is a concept where AI models are trained o…",
+   "run_rules": {
+    "1CA70CBD-91A0-4CDE-A8F4-58B9287130AA": [],
+    "3AC9131C-0855-427A-827B-3589057BA1ED": [],
+    "BF47B75B-D90D-40D2-A60D-46EB390A55AC": []
+   }
+  }
+ }
+}
