@@ -67,10 +67,14 @@ def answers(platform, task, line):
         if board.place(platform, one[0]) == board.place(platform, other[0]) and number(*one) != number(*other):
             for metric in board.SPEEDS:
                 if None not in (shown(platform, task, x[1], metric) for x in (one, other)):
-                    out[number(*one), number(*other), task, metric] = (board.order(platform, task, one, other, metric),
-                                                                       plain(board.not_ranked(platform, task, one, other, metric)))
-                    PLAIN[number(*one), number(*other), task, metric] = (board.own_order(platform, task, one, other, metric),
-                                                                         plain(board.not_ranked(platform, task, one, other, metric, plain=True)))
+                    asked = one, other
+                    if any(words.startswith(OF_THE_LINE) for words in board.not_ranked(platform, task, one, other, metric)):
+                        # these words keep the order back and leave the clocks unasked: what is compared is what stands without them
+                        asked = [(arm, dict(a, warm_told="", cold_told="")) for arm, a in asked]
+                    out[number(*one), number(*other), task, metric] = (board.order(platform, task, *asked, metric),
+                                                                       plain(board.not_ranked(platform, task, *asked, metric)))
+                    PLAIN[number(*one), number(*other), task, metric] = (board.own_order(platform, task, *asked, metric),
+                                                                         plain(board.not_ranked(platform, task, *asked, metric, plain=True)))
     return out
 
 

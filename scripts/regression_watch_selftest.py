@@ -1179,23 +1179,24 @@ def main():
 
     def index(lines, needle):
         return next((i for i, ln in enumerate(lines) if needle in ln), None)
+
+    def free(stem):
+        """The name that the job gives: the first -r<n> whose anchor phase is not on disk. A real run of this day has its records in results/raw."""
+        n = 1
+        while os.path.isdir(os.path.join(dj.ROOT, dj.campaign_rel(stem + (f"-r{n}" if n > 1 else "") + "-anchor", "android"))):
+            n += 1
+        return stem + (f"-r{n}" if n > 1 else "")
+    wbase, chat, proto = free(base), free(f"{base}-retake-gemma4e2b-cpu-short-chat"), free(f"{base}-retake-qwen306b-gpu-protocol-1024")
     rw.save_state(dj.LOG_DIR, rw.RETAKES, [cpu_entry])
     code, lines = job("s26", "--dry-run", "--once")
     gen = os.path.relpath(os.path.join(dj.LOG_DIR, f"retake-{today}-s26.cells"), ROOT)
-    r_m = index(lines, f"bench matrix {gen} --platform android --campaign {base}-retake-gemma4e2b-cpu-short-chat ")
-    r_a = index(lines, f"--campaign {base}-retake-gemma4e2b-cpu-short-chat-anchor ")
-    # the weekly set's base: the first -r<n> whose anchor phase is not on disk (a real S26 sitting of the day has
-    # its dirs in results/raw: 2026-11-02 JST made this read -r2); the retake's --cells sitting keeps the day's base
-    wbase, n = base, 1
-    while os.path.isdir(os.path.join(dj.ROOT, dj.campaign_rel(wbase + (f"-r{n}" if n > 1 else "") + "-anchor",
-                                                              "android"))):
-        n += 1
-    wbase += f"-r{n}" if n > 1 else ""
+    r_m = index(lines, f"bench matrix {gen} --platform android --campaign {chat} ")
+    r_a = index(lines, f"--campaign {chat}-anchor ")
     w_a = index(lines, f"--campaign {wbase}-anchor ")
     ok(code == 0 and None not in (r_m, r_a, w_a) and r_a < r_m < w_a,
        f"dry run: the retake sitting's anchor and its bench matrix line (…-retake-<slug>) before the weekly set's (exit {code})")
     posts = [i for i, ln in enumerate(lines) if "post: $ " in ln]
-    ok(len(posts) == 2 and posts[0] < w_a and f"results/raw/{base}-retake-gemma4e2b-cpu-short-chat-android" in lines[posts[0]],
+    ok(len(posts) == 2 and posts[0] < w_a and f"results/raw/{chat}-android" in lines[posts[0]],
        "the retake sitting closes with its own post line, before the weekly set starts")
     with open(os.path.join(ROOT, "matrices", "anchors.cells")) as fh:
         real_anchors = [ln.rstrip("\n") for ln in fh if ln.split("#", 1)[0].strip().startswith("android ")]
@@ -1209,8 +1210,8 @@ def main():
                        task="native-benchmark-1024x256", arm="litert-lm-gpu")
     rw.save_state(dj.LOG_DIR, rw.RETAKES, [proto_entry])
     code, lines = job("s26", "--dry-run", "--once")
-    pm = index(lines, f"bench matrix {gen} --platform android --campaign {base}-retake-qwen306b-gpu-protocol-1024 ")
-    pp = index(lines, f"bench profile {gen} --campaign {base}-retake-qwen306b-gpu-protocol-1024")
+    pm = index(lines, f"bench matrix {gen} --platform android --campaign {proto} ")
+    pp = index(lines, f"bench profile {gen} --campaign {proto}")
     ok(code == 0 and None not in (pm, pp) and pm < pp < index(lines, f"--campaign {wbase}-anchor "),
        "an android native-benchmark retake: ./bench profile over the same file into the payload campaign, after its matrix line")
     rw.save_state(dj.LOG_DIR, rw.RETAKES, [])
@@ -1240,7 +1241,7 @@ def main():
     rw.save_state(dj.LOG_DIR, rw.RETAKES, [cpu_entry])
     code, lines = job("auto", "--dry-run")
     ok(code == 0 and index(lines, "auto chose s26") is not None
-       and index(lines, f"--campaign {base}-retake-gemma4e2b-cpu-short-chat ") is not None
+       and index(lines, f"--campaign {chat} ") is not None
        and index(lines, f"--campaign {wbase}-anchor ") is None
        and index(lines, "=== done: OK (the retake sitting only: the weekly set is done this week)") is not None,
        "auto, the weekly set done this week and a retake pending: the firing runs the retake sitting only")
