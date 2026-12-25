@@ -184,6 +184,7 @@ def script(cells, order):
         a = LETTERS[i]
         lines += [f"# {a} = {c['cellId']}",
                   f"ARM_{a}_ENV={shlex.quote(c['env'])}",
+                  f"ARM_{a}_MASK={shlex.quote(c['mask'] or 'none')}",
                   f"ARM_{a}_BIN={shlex.quote(c['binname'])}",
                   f"ARM_{a}_ERR={shlex.quote(c.get('errFile') or '')}",
                   f"ARM_{a}_LIMIT={c['perRunTimeout']}",

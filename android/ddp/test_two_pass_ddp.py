@@ -8,6 +8,7 @@ import copy
 import json
 import os
 import pathlib
+import subprocess
 import sys
 import tempfile
 import unittest
@@ -115,6 +116,20 @@ class LabPhones(unittest.TestCase):
         with patch.object(cell, "load_pins", lambda serial=None: copy.deepcopy(self.pins)):
             written, notes = record.records_for_execution(job, str(unit), str(folder), meta)
         return written, notes, [json.loads(p.read_text()) for p in sorted(folder.glob("*.json"))]
+
+    def test_turns_use_each_engines_mask(self):
+        def mask(runtime, phone, default):
+            return "" if runtime == "litert-lm" else "f0"
+
+        with patch.object(cell.phone_settings, "cpu_mask", side_effect=mask):
+            job, = self.plan("android litert-lm o/m short-chat backend=cpu file=m.litertlm turns=a\n"
+                             "android llama.cpp o/q short-chat file=q.gguf turns=a\n")
+        self.assertEqual([c["mask"] for c in job["cells"]], ["", "f0"])
+        script = self.tmp / "turns.sh"
+        script.write_text(next(f["text"] for f in job["push"] if f["kind"] == "turns"))
+        args = [a for a in job["args"] if not a.startswith("--turns=")]
+        shown = subprocess.check_output(["sh", run_ddp.WRAPPER, "--print_shell=1", *args, f"--turns={script}"], text=True)
+        self.assertEqual(["taskset f0 " in line for line in shown.splitlines()], [False, True])
 
     def test_a_job_carries_the_command_of_an_attached_phone_and_what_it_needs(self):
         jobs = self.plan()

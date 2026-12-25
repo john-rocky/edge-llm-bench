@@ -633,10 +633,7 @@ def plan(cells_file, device_id, campaign, args):
             print(f"{run_campaign.cell_id(cell)}: {exc}", file=sys.stderr)
             skips.append((cell, "engine-build-without-script-settings", None))
             continue
-        # as on an attached phone; the rows of a pair or of a turns= job run under one mask, which an engine that sets its own
-        # cores leaves
-        mask = (dev["cpuMask"] if opts.get("pair") or opts.get("turns")
-                else run_cell.phone_settings.cpu_mask(rt, dev["identifier"], dev["cpuMask"]))
+        mask = run_cell.phone_settings.cpu_mask(rt, dev["identifier"], dev["cpuMask"])
         if mask:
             choices["taskset"] = mask
         err_file = None

@@ -137,10 +137,6 @@ done
 
 # run_cell.sampler_shell(cmd, binname, f"{DEV_DIR}/run_out.txt", env, taskset_prefix, timeout_prefix),
 # piece for piece (android/ddp/selftest.py compares the two strings byte for byte)
-case "$MASK" in
-  none|"") TASKSET_PREFIX="" ;;
-  *) TASKSET_PREFIX="taskset $MASK " ;;
-esac
 TIMEOUT_PREFIX="timeout -k 5 $TIMEOUT "
 OUT_FILE="$DIR/run_out.txt"
 CPUFREQ=/sys/devices/system/cpu/cpufreq
@@ -166,6 +162,12 @@ BESIDE_READ='beside_list() { ps -A -o PID,UID,PSR,TIME+,NAME 2> /dev/null; }; be
 BESIDE_START='epid=; beside_start; beside_tick; '
 BESIDE_ENGINE='beside_engine; '
 build_shell() {
+  ROW_MASK=$MASK
+  [ -z "$ARMS" ] || eval "ROW_MASK=\${ARM_${ROW}_MASK:-$MASK}"
+  case "$ROW_MASK" in
+    none|"") TASKSET_PREFIX="" ;;
+    *) TASKSET_PREFIX="taskset $ROW_MASK " ;;
+  esac
   case "$GPU_ROWS" in *",$ROW,"*) MEM_TICK=$GPU_TICK ;; *) MEM_TICK= ;; esac
   case "$3" in
     llama-*) PART_HEAD=$LLAMA_HEAD; PART_TICK=$LLAMA_TICK ;;
