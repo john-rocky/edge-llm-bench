@@ -126,6 +126,7 @@ NOTHING_TO_RUN = 11             # version_trigger.py run: a release was found, a
 DAYS = ("Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday")      # of no_push, whatever this computer's language
 WISH = "DROP.json"              # in a release's folder: `drop`, typed while a tick worked
 LOG_CHARS = 200000              # of a failed preparation's log that are kept
+BY_COMMAND = "taken out with the drop command"
 TRIES = 3                       # the first and two more for one cause, then a person
 A_VERSION_EACH = datetime.timedelta(days=7)     # a runtime gets another version beside the pin this long after the last one
 WANTED_REL = os.path.join(STATES_REL, "WANTED.tsv")
@@ -2090,6 +2091,10 @@ class Road:
 
     # ------------------------------------------------------------ take back
 
+    def reason(self, why, by):
+        """What stands after "The reason" in the commit message."""
+        return why if not self.other else BY_COMMAND if by == "a person" else by
+
     def drop(self, rel, why, by, platform=None):
         """The lines of the release out of the lists, in one commit; PLATFORM: the lines of this one alone."""
         only = platform and {platform}
@@ -2107,7 +2112,7 @@ class Road:
                 gone = [label for labels in builds.values() for label in labels]
                 commit = self.changed(tip, files, (
                     f"Weekly lists: {rel.runtime} {rel.version} " + (f"leaves the {platform} lists" if platform else "no longer runs beside the pin")
-                    + f"\n\nThe reason ({rel.runtime}): {by if self.other else why}.\n"
+                    + f"\n\nThe reason ({rel.runtime}): {self.reason(why, by)}.\n"
                     f"Lines: {lines}. Files: {len(found)}. The pinned lines and the records do not change.\n"
                     + (f"Its builds go too, no record names them: {', '.join(gone)}.\n" if gone else "")), tmp)
             self.beside_only(rel, commit, tip, {*files})        # read backwards it is lines beside the pin again, and nothing else
@@ -3229,7 +3234,7 @@ def main(argv=None):
     sub.add_parser("status", help="one line per release, and per prepared pin move that waits")
     d = sub.add_parser("drop", help="take a release's lines beside the pin out, in one commit")
     d.add_argument("release")
-    d.add_argument("--why", default="taken out with the drop command", help="the reason, word for word in the commit message; "
+    d.add_argument("--why", default=BY_COMMAND, help="the reason, word for word in the commit message; "
                    "leave it out when the lines have to go at once (default: %(default)s)")
     d.add_argument("--platform", choices=AUTO_NAMES, help="only the lines of this one")
     d.add_argument("--dry-run", action="store_true")

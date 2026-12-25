@@ -404,6 +404,7 @@ def readers(tmp):
                           request_dir=tmp, save=lambda **kw: None)
     tip = w.b.head()
     assert road.vt is version_trigger
+    assert [road.reason("a row is slower", by) for by in ("a person", "the first nights")] == ["taken out with the drop command", "the first nights"]
     assert "ORCHID" in road.show(tip, other.SUMMARY)
     assert road.show(tip, f"{d}/app-path-android/FAILURES.txt") == f"lost beside={version}\n"
     assert road.rows(tip)[0]["device"] == "ORCHID" and road.admitted(tip, d)
