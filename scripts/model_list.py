@@ -2615,7 +2615,7 @@ def validate(d: dict, known: dict | None = None) -> list[str]:
             if f["runtime"] == "core-ai" and not re.fullmatch(r"[^/]+", f["file"]):
                 errors.append(f"{where}: {r}: expected a Core AI bundle folder")
             others = [x["base"] for x in d["models"] if x is not m and model_files.own_name(f["runtime"], f["repo"], x["base"])]
-            named = model_files.own_name(f["runtime"], f["repo"], m["base"])
+            named = f.get("by_hand") or model_files.own_name(f["runtime"], f["repo"], m["base"])
             if f["repo"] == model_files.MADE_REPO:  # made for this bench: the folder carries the model's name
                 if not (f["runtime"] == "llama.cpp" and model_files.made_file(f["file"], m["base"])):
                     errors.append(f"{where}: {r}: a file of {model_files.MADE_REPO} must be a GGUF in the folder "

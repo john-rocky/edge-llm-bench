@@ -10603,6 +10603,18 @@
      }
     },
     {
+     "runtime": "llama.cpp",
+     "repo": "unsloth/gemma-4-E2B-it-qat-mobile-GGUF",
+     "file": "gemma-4-E2B-it-qat-UD-Q2_K_XL.gguf",
+     "revision": "46af839dc23aceb4b965ab640dae7fc1bea39bba",
+     "shards": 1,
+     "bytes": 2186186784,
+     "sha256": "0a5bbc20f91f92da96ab4870fa71b356c45b8500a7b8b9c3e0eb48359b72da28",
+     "set": null,
+     "answers": {},
+     "by_hand": "the search skips it, because its repository has words more than the model's (qat, mobile)"
+    },
+    {
      "runtime": "mlx-swift",
      "repo": "mlx-community/gemma-4-e2b-it-4bit",
      "file": "",
@@ -10660,7 +10672,8 @@
        "ggml-org/gemma-4-E2B-it-GGUF/gemma-4-E2B-it-Q4_0.gguf (body 4, embedding 8, ple 4)",
        "unsloth/gemma-4-E2B-it-GGUF/gemma-4-E2B-it-Q4_0.gguf (body mixed, embedding 4, ple 5)",
        "unsloth/gemma-4-E2B-it-GGUF/gemma-4-E2B-it-Q8_0.gguf (body mixed, embedding 8, ple 8)",
-       "bartowski/google_gemma-4-E2B-it-GGUF/google_gemma-4-E2B-it-Q4_0.gguf (body mixed, embedding 6, ple 6)"
+       "bartowski/google_gemma-4-E2B-it-GGUF/google_gemma-4-E2B-it-Q4_0.gguf (body mixed, embedding 6, ple 6)",
+       "unsloth/gemma-4-E2B-it-qat-mobile-GGUF/gemma-4-E2B-it-qat-UD-Q2_K_XL.gguf (body mixed, embedding 2, ple 4)"
       ]
      },
      "mlx-swift": [
@@ -10696,7 +10709,8 @@
        "ggml-org/gemma-4-E2B-it-GGUF/gemma-4-E2B-it-Q4_0.gguf (body 4, embedding 8, ple 4)",
        "unsloth/gemma-4-E2B-it-GGUF/gemma-4-E2B-it-Q4_0.gguf (body mixed, embedding 4, ple 5)",
        "unsloth/gemma-4-E2B-it-GGUF/gemma-4-E2B-it-Q8_0.gguf (body mixed, embedding 8, ple 8)",
-       "bartowski/google_gemma-4-E2B-it-GGUF/google_gemma-4-E2B-it-Q4_0.gguf (body mixed, embedding 6, ple 6)"
+       "bartowski/google_gemma-4-E2B-it-GGUF/google_gemma-4-E2B-it-Q4_0.gguf (body mixed, embedding 6, ple 6)",
+       "unsloth/gemma-4-E2B-it-qat-mobile-GGUF/gemma-4-E2B-it-qat-UD-Q2_K_XL.gguf (body mixed, embedding 2, ple 4)"
       ]
      },
      "mlx-swift": {
@@ -10717,7 +10731,8 @@
        "ggml-org/gemma-4-E2B-it-GGUF/gemma-4-E2B-it-Q4_0.gguf (body 4, embedding 8, ple 4)",
        "unsloth/gemma-4-E2B-it-GGUF/gemma-4-E2B-it-Q4_0.gguf (body mixed, embedding 4, ple 5)",
        "unsloth/gemma-4-E2B-it-GGUF/gemma-4-E2B-it-Q8_0.gguf (body mixed, embedding 8, ple 8)",
-       "bartowski/google_gemma-4-E2B-it-GGUF/google_gemma-4-E2B-it-Q4_0.gguf (body mixed, embedding 6, ple 6)"
+       "bartowski/google_gemma-4-E2B-it-GGUF/google_gemma-4-E2B-it-Q4_0.gguf (body mixed, embedding 6, ple 6)",
+       "unsloth/gemma-4-E2B-it-qat-mobile-GGUF/gemma-4-E2B-it-qat-UD-Q2_K_XL.gguf (body mixed, embedding 2, ple 4)"
       ]
      },
      "mlx-swift": {
@@ -11492,6 +11507,18 @@
      }
     },
     {
+     "runtime": "llama.cpp",
+     "repo": "unsloth/gemma-4-E4B-it-qat-mobile-GGUF",
+     "file": "gemma-4-E4B-it-qat-UD-Q2_K_XL.gguf",
+     "revision": "6a6e7121b977cefd85daa8fbc538fa485e7e8b1b",
+     "shards": 1,
+     "bytes": 3219532192,
+     "sha256": "79dde517866cfbb5c00230b530de17910fc7fc78f8827554d0e14281ce5faf03",
+     "set": null,
+     "answers": {},
+     "by_hand": "the search skips it, because its repository has words more than the model's (qat, mobile)"
+    },
+    {
      "runtime": "mlx-swift",
      "repo": "mlx-community/gemma-4-e4b-it-4bit",
      "file": "",
@@ -11540,7 +11567,8 @@
        "ggml-org/gemma-4-E4B-it-GGUF/gemma-4-E4B-it-Q4_0.gguf (body 4, embedding 8, ple 4)",
        "unsloth/gemma-4-E4B-it-GGUF/gemma-4-E4B-it-Q4_0.gguf (body mixed, embedding 4, ple 5)",
        "unsloth/gemma-4-E4B-it-GGUF/gemma-4-E4B-it-Q8_0.gguf (body mixed, embedding 8, ple 8)",
-       "bartowski/google_gemma-4-E4B-it-GGUF/google_gemma-4-E4B-it-Q4_0.gguf (body mixed, embedding 6, ple 6)"
+       "bartowski/google_gemma-4-E4B-it-GGUF/google_gemma-4-E4B-it-Q4_0.gguf (body mixed, embedding 6, ple 6)",
+       "unsloth/gemma-4-E4B-it-qat-mobile-GGUF/gemma-4-E4B-it-qat-UD-Q2_K_XL.gguf (body mixed, embedding 2, ple 2)"
       ]
      },
      "mlx-swift": [
@@ -11574,7 +11602,8 @@
        "ggml-org/gemma-4-E4B-it-GGUF/gemma-4-E4B-it-Q4_0.gguf (body 4, embedding 8, ple 4)",
        "unsloth/gemma-4-E4B-it-GGUF/gemma-4-E4B-it-Q4_0.gguf (body mixed, embedding 4, ple 5)",
        "unsloth/gemma-4-E4B-it-GGUF/gemma-4-E4B-it-Q8_0.gguf (body mixed, embedding 8, ple 8)",
-       "bartowski/google_gemma-4-E4B-it-GGUF/google_gemma-4-E4B-it-Q4_0.gguf (body mixed, embedding 6, ple 6)"
+       "bartowski/google_gemma-4-E4B-it-GGUF/google_gemma-4-E4B-it-Q4_0.gguf (body mixed, embedding 6, ple 6)",
+       "unsloth/gemma-4-E4B-it-qat-mobile-GGUF/gemma-4-E4B-it-qat-UD-Q2_K_XL.gguf (body mixed, embedding 2, ple 2)"
       ]
      },
      "mlx-swift": {
@@ -11595,7 +11624,8 @@
        "ggml-org/gemma-4-E4B-it-GGUF/gemma-4-E4B-it-Q4_0.gguf (body 4, embedding 8, ple 4)",
        "unsloth/gemma-4-E4B-it-GGUF/gemma-4-E4B-it-Q4_0.gguf (body mixed, embedding 4, ple 5)",
        "unsloth/gemma-4-E4B-it-GGUF/gemma-4-E4B-it-Q8_0.gguf (body mixed, embedding 8, ple 8)",
-       "bartowski/google_gemma-4-E4B-it-GGUF/google_gemma-4-E4B-it-Q4_0.gguf (body mixed, embedding 6, ple 6)"
+       "bartowski/google_gemma-4-E4B-it-GGUF/google_gemma-4-E4B-it-Q4_0.gguf (body mixed, embedding 6, ple 6)",
+       "unsloth/gemma-4-E4B-it-qat-mobile-GGUF/gemma-4-E4B-it-qat-UD-Q2_K_XL.gguf (body mixed, embedding 2, ple 2)"
       ]
      },
      "mlx-swift": {

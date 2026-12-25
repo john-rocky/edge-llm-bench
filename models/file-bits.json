@@ -999,6 +999,53 @@
    }
   }
  },
+ "0a5bbc20f91f92da96ab4870fa71b356c45b8500a7b8b9c3e0eb48359b72da28": {
+  "read_from": "unsloth/gemma-4-E2B-it-qat-mobile-GGUF/gemma-4-E2B-it-qat-UD-Q2_K_XL.gguf",
+  "format": "gguf",
+  "bpw": 3.75,
+  "tied_head": true,
+  "groups": {
+   "body": {
+    "weights": 1876819968,
+    "bpw": 3.172,
+    "width": "mixed",
+    "widths": {
+     "2": 0.6034,
+     "4": 0.3746,
+     "8": 0.0147,
+     "16": 0.0073
+    },
+    "forms": {
+     "TQ2_0": 0.6034,
+     "Q4_0": 0.3746,
+     "Q8_0": 0.0147,
+     "F16": 0.0073
+    }
+   },
+   "embedding": {
+    "weights": 402653184,
+    "bpw": 2.062,
+    "width": "2",
+    "widths": {
+     "2": 1.0
+    },
+    "forms": {
+     "TQ2_0": 1.0
+    }
+   },
+   "ple": {
+    "weights": 2348810240,
+    "bpw": 4.5,
+    "width": "4",
+    "widths": {
+     "4": 1.0
+    },
+    "forms": {
+     "Q4_0": 1.0
+    }
+   }
+  }
+ },
  "0ad885ffd4bb022fc4f0d33a3308fa108ef8613159d3b3a67e23abca056b7a6c": {
   "read_from": "unsloth/Qwen3.5-0.8B-GGUF/Qwen3.5-0.8B-Q8_0.gguf",
   "format": "gguf",
@@ -11140,6 +11187,51 @@
    }
   },
   "model_type": "lfm3_vl"
+ },
+ "79dde517866cfbb5c00230b530de17910fc7fc78f8827554d0e14281ce5faf03": {
+  "read_from": "unsloth/gemma-4-E4B-it-qat-mobile-GGUF/gemma-4-E4B-it-qat-UD-Q2_K_XL.gguf",
+  "format": "gguf",
+  "bpw": 3.432,
+  "tied_head": true,
+  "groups": {
+   "body": {
+    "weights": 3972792320,
+    "bpw": 4.635,
+    "width": "mixed",
+    "widths": {
+     "4": 0.9792,
+     "8": 0.0139,
+     "16": 0.0069
+    },
+    "forms": {
+     "Q4_0": 0.9792,
+     "Q8_0": 0.0139,
+     "F16": 0.0069
+    }
+   },
+   "embedding": {
+    "weights": 671088640,
+    "bpw": 2.062,
+    "width": "2",
+    "widths": {
+     "2": 1.0
+    },
+    "forms": {
+     "TQ2_0": 1.0
+    }
+   },
+   "ple": {
+    "weights": 2818572288,
+    "bpw": 2.062,
+    "width": "2",
+    "widths": {
+     "2": 1.0
+    },
+    "forms": {
+     "TQ2_0": 1.0
+    }
+   }
+  }
  },
  "7a1324a45ad578012305ede8910177606f058d400c0eb1f4bd339ede77d2c730": {
   "read_from": "mlboydaisuke/MiniTranslator-2B-MLX-w8",
