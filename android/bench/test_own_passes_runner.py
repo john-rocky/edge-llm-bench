@@ -122,6 +122,8 @@ class Records(unittest.TestCase):
         folder = pathlib.Path(tmp.name)
         (folder / "model.bin").write_bytes(b"offline fixture")
         ort = runtime == "onnxruntime-genai"
+        if not ort:
+            console += "\n===ENGINE_STDERR===\n" + stderr
         argv = ["run_cell.py", "--runtime", runtime, "--model-id", "fixture/model", "--task", "short-chat", "--runs", "1",
                 "--file", "x", "--out", str(folder), "--serial", "NEVER-CONNECT", "--backend", "cpu" if ort else "xnnpack",
                 "--context-tokens", "2048", *([] if ort else ["--recipe", "alias"])]
@@ -133,7 +135,7 @@ class Records(unittest.TestCase):
                     ("push_ortgenai_folder", {}), ("remove_ortgenai_folder", {}),
                     ("ensure_model", {"return_value": (f"{cell.DEV_DIR}/models/fixture_Qwen3-0.6B-x.pte", str(folder / "model.bin"))}),
                     ("push_prompt", {"return_value": (f"{cell.DEV_DIR}/prompts/short-chat.txt", 128)}), ("push_exact", {}),
-                    ("executorch_binary_on_device", {}), ("executorch_stderr", {"return_value": stderr}),
+                    ("executorch_binary_on_device", {}),
                     ("observed_engine", {"return_value": ("fixture-tag", "fixture-sha")}), ("adb", {"return_value": "present"}),
                     ("device_info", {"return_value": {"systemName": "Android", "modelIdentifier": "OFFLINE-FIXTURE"}}),
                     ("thermal_status", {"return_value": (0, "nominal")}),

@@ -335,7 +335,7 @@ EXECUTORCH_TAG = os.environ.get("BENCH_EXECUTORCH_TAG", "v1.6.0")
 EXECUTORCH_BACKENDS = ("xnnpack", "vulkan", "qnn")
 EXECUTORCH_MODEL_DIR = os.environ.get("ET_MODEL_DIR", os.path.join(ROOT, "models", "executorch"))
 ANDROID_BIN_DIR = os.environ.get("BENCH_ANDROID_BIN_DIR", os.path.join(ROOT, "android", "bin"))
-# the runner's stderr, read and removed after each launch (executorch_stderr)
+# the runner's stderr, read and removed after each launch (run_once)
 EXECUTORCH_STDERR = f"{DEV_DIR}/run_err.txt"
 # harnessStamp suffix: run_cell's launch protocol, the runner's own stats read by parsers
 EXECUTORCH_STAMP = "+executorch-runner-stats"
@@ -1977,13 +1977,6 @@ def executorch_binary_on_device(binname, serial):
                          "(android/scripts/build_executorch_llama_main.sh builds it)")
 
 
-def executorch_stderr(serial):
-    """The runner's stderr of the launch that just ended, read and removed from the device
-    (a launch that never started the runner leaves none)."""
-    return adb(["shell", f"cat {EXECUTORCH_STDERR} 2>/dev/null; rm -f {EXECUTORCH_STDERR}"],
-               serial, retries=1)
-
-
 def executorch_streams(console):
     """The runner's (stdout, stderr) out of a launch's console (executorch_fields)."""
     engine = console.split("===ENGINE_OUTPUT===\n", 1)[-1]
@@ -2153,9 +2146,8 @@ GPU_READ = ("gpu_state() { for d in " + GPU_NODES + "; do for f in max_clock_mhz
 # beside_mark: which programs took 1 % of a core or more since the last list of all processes (about 0.1 s on a Galaxy S26, one ps
 # and the comparison), the core each last ran on, "bench" for a helper of this launch, and what those took together. The log is public, and what
 # is installed on a phone does not belong there: the list itself is not printed, and a process of an app, whoever made it, is
-# "another app" (Android gives apps the user ids from 10000 on, in each hundred thousand of a further user). The list is made after
-# the engine ended and once in the rest between two passes, when neither the engine nor the GPU driver has worked for ten ticks
-# (a helper that is gone at the end is still there to be named then). An engine that waits as long inside a pass gets it there.
+# "another app" (Android gives apps user ids from 10000 on). Compare lists only across the launch. An idle engine
+# can still be in a timed pass, and a process that ends before the second list contributes only to the totals.
 # beside_engine: names the process the sampler watches when it is one of this launch (its session). The sampler takes the newest
 # process with the tool's name in its command line, and one that somebody else runs can carry that name too.
 # Nothing here may end a launch: a value that is missing counts as 0, and the list is worked through in a shell of its own.
@@ -2180,10 +2172,8 @@ BESIDE_READ = (
     "case $k in cpu*) set -- $l 0 0 0 0 0 0 0 0; c=\"$c ${k#cpu}:$(($1 + $2 + $3 + $6 + $7 + $8))\";; *) break;; esac; done; } < /proc/stat; "
     "[ -n \"$epid\" ] && read -r l < /proc/$epid/stat && { set -- ${l##*\\) } 0 0 0 0 0 0 0 0 0 0 0 0 0; o=$((${12} + ${13})); f=${10}; }; "
     "for p in $gpu_stats; do read -r l < $p && { set -- ${l##*\\) } 0 0 0 0 0 0 0 0 0 0 0 0 0; g=$((g + ${12} + ${13})); }; done; "
-    "echo \"BUSY $EPOCHREALTIME $u $n $s $q $r $t $o $g $f$c\"; [ $o = - ] && return; "
-    "if [ $((o + g - bo)) -le 1 ]; then bi=$((bi + 1)); else bi=0; bw=1; fi; bo=$((o + g)); "
-    "[ $bi -lt 10 ] || [ -z \"$bw\" ] || { bw=; beside_mark; }; } 2> /dev/null; ")
-BESIDE_START = "epid=; bo=0; bi=0; bw=; beside_start; beside_tick; "
+    "echo \"BUSY $EPOCHREALTIME $u $n $s $q $r $t $o $g $f$c\"; } 2> /dev/null; ")
+BESIDE_START = "epid=; beside_start; beside_tick; "
 BESIDE_ENGINE = "beside_engine; "
 
 
@@ -2261,6 +2251,9 @@ def run_once(cmd, binname, serial, timeout, env="LD_LIBRARY_PATH=.", sockets=Fal
         timeout_prefix = f"timeout -k 2 {max(1, int(min(timeout, remaining - 8)))} "
         timeout = min(timeout, max(1, remaining - 2))
     shell = sampler_shell(cmd, binname, output_file, env, taskset_prefix, timeout_prefix, sockets, kernels)
+    if binname.startswith("executorch-"):
+        # Keep the streams separate, as in the lab, without a second trip to the phone.
+        shell += f"; echo ===ENGINE_STDERR===; cat {EXECUTORCH_STDERR} 2>/dev/null; rm -f {EXECUTORCH_STDERR}"
     shell = gpu_memory.with_reads(shell)
     if STRICT_SMOKE:
         shell = "set -C; " + shell  # refuse even an accidental output-path collision
@@ -2292,7 +2285,7 @@ def run_once(cmd, binname, serial, timeout, env="LD_LIBRARY_PATH=.", sockets=Fal
     rss_kb = [int(x) for x in
               (line.split()[1] for line in out.splitlines() if line.startswith("VmRSS"))]
     exit_code = 1
-    for line in out.splitlines():
+    for line in out.partition("\n===ENGINE_STDERR===\n")[0].splitlines():
         if line.startswith("EXIT_CODE="):
             exit_code = int(line.split("=", 1)[1])
     return out, exit_code, (statistics.median(rss_kb) / 1024 if rss_kb else None)
@@ -3374,8 +3367,6 @@ def main():
                 # a script that gave up had all its time: only a launch that its caller cut can have met the night's end
                 return end_of_cut(args.serial, t0, limit if console is None else time.time() - t0)
             elapsed = time.time() - t0
-            if et:
-                console += "\n===ENGINE_STDERR===\n" + executorch_stderr(args.serial)
             cpu_cond, cpu_capped = cpu_conditions(console, mask)
             launches.append({"phase": phase, "command": launch_cmd, "pauseBefore": pause,
                              "cool": cool, "startCapped": start_capped, "clockWait": clock_wait, "thermal": (raw_status, thermal_name),

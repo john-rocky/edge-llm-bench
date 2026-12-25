@@ -467,6 +467,12 @@ def engine(cmd):
             print("Decode Speed: %%s tokens/sec" %% rate)
     elif "exec ./executorch-" in cmd:
         print("EXIT_CODE=%%d" %% et_engine(cmd))
+        assert "; gpu_state end; beside_mark; " in cmd and cmd.count("beside_mark;") == 1
+        assert "; echo ===ENGINE_STDERR===; cat " in cmd
+        print("===ENGINE_STDERR===")
+        err = mp(re.search(r"===ENGINE_STDERR===; cat (\\S+)", cmd).group(1))
+        sys.stdout.write(open(err).read())
+        os.remove(err)
         return 0
     else:
         broken = os.path.join(STATE, "broken_engine")       # "<part of the command> <exit code>": that engine ends so and says nothing
@@ -655,13 +661,6 @@ def shell(cmd):
         for pat in cmd.split()[2:]:
             for p in _g.glob(mp(pat)):
                 os.remove(p)
-        return 0
-    if cmd.startswith("cat ") and "; rm -f " in cmd:
-        # executorch: the runner's stderr file, read and removed after a launch
-        p = mp(cmd.split()[1])
-        if os.path.exists(p):
-            sys.stdout.write(open(p).read())
-            os.remove(p)
         return 0
     sys.stderr.write("fake-adb: unhandled shell: " + cmd + "\\n")
     return 1

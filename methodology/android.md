@@ -245,7 +245,7 @@ records have none and get none.
   `conditions.besideCores` gives the average number of cores other programs used during
   the pass or launch (`besideOver`). `besideEngineCores` counts only cores the engine could use.
   Missing readings say nothing about how quiet the phone was. The phone compares process lists
-  around a launch and during rests. It reports the busiest programs, calling apps “another app”
+  before and after the launch. It reports the busiest programs, calling apps “another app”
   and marking the runner's helpers “bench”. The lists stay on the phone.
 - `conditions.gpuState` gives the GPU clock limit and heat level before launch, temperatures
   before and after, and time at each clock where available. Counters that include idle time
