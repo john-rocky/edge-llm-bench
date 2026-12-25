@@ -168,7 +168,7 @@ def rows(m: dict, s: str, platform: str, n: Length, ml, no_sitting: bool = False
                 model = ml.catalog_id(f, ml.compiled_ids())
             if why:
                 o.append(f"exclude={why}")
-            out.append(" ".join([platform, runtime, model, task, *o]))
+            out.append(" ".join([platform, runtime, model, task, *o, *ml.native_prompt(runtime, task, ml.ref_of(f))]))
     return out
 
 

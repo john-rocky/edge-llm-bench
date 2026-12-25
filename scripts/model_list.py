@@ -1075,6 +1075,12 @@ def left_out(f: dict, task: str) -> list[str]:
     return [f"exclude={why}" for why in too_short(f, task)]
 
 
+def native_prompt(runtime, task, ref):
+    """Use exactly the file-name rule that marks a filled prompt on the leaderboard."""
+    from render_leaderboard import _EXPERTS
+    return ["native-prompt=text"] if runtime == "litert-lm" and task.startswith("native-benchmark-") and _EXPERTS.search(ref) else []
+
+
 def platform_rows(d: dict, platform: str, weekly: bool | None = None,
                   by_model: dict[str, list[str]] | None = None, every_pair: bool = False) -> tuple[list[str], list[dict]]:
     """(the lines of one platform's table, the files they run). `weekly`: only the models in, or not in, the weekly
@@ -1204,7 +1210,7 @@ def platform_rows(d: dict, platform: str, weekly: bool | None = None,
                     model = f["repo"] if platform == "android" and r != "executorch" else catalog_id(f, compiled)
                     if short := left_out(f, task):      # pin_bump.py moves no excluded row: it names no build
                         o = [x for x in o if not x.startswith("engine-build=")]
-                    lines.append(" ".join([platform, r, model, task, *o, *short]))
+                    lines.append(" ".join([platform, r, model, task, *o, *short, *native_prompt(r, task, ref_of(f))]))
                     used.append(f)
                     if task in TASKS[platform]:
                         text_refs.add(ref_of(f))
@@ -1224,7 +1230,7 @@ def first_lines(m: dict, refs: list[str]) -> list[str]:
         return []
     rest = ["cooldown=60"] if (m["params_b"] or 0) >= 3 else []
     return ["", f"# --- {m['name']}: a LiteRT-LM file for a Mac's GPU, until it has its first speed ---",
-            *(" ".join(["mac", "litert-lm", follow_id(ref), task, "runs=4", *rest, "context-tokens=2048"]) for task in TASKS["mac"] for ref in refs)]
+            *(" ".join(["mac", "litert-lm", follow_id(ref), task, "runs=4", *rest, "context-tokens=2048", *native_prompt("litert-lm", task, ref)]) for task in TASKS["mac"] for ref in refs)]
 
 
 def beside_rows(d: dict, whole: dict, m: dict, older: dict[str, dict], lines: list[str]) -> list[str]:
@@ -1344,10 +1350,10 @@ def follow_rows(m: dict, platform: str, taken: frozenset = frozenset(), devices:
                 off = sorted(k for k, x in (devices or {}).items() if x["platform"] == "android" and size.get(ref, 0) > x["max_file_bytes"]
                              and not validate_cells.let_through(named, k, "litert-lm", "gpu", ref, size.get(ref, 0)))
                 lines.append(" ".join(["android", "litert-lm", repo, task, "backend=gpu", f"engine-build={gpu_build()}",
-                                       *rest, f"file={file}", "context-tokens=2048",
+                                       *rest, f"file={file}", "context-tokens=2048", *native_prompt("litert-lm", task, ref),
                                        *([f"exclude-on={','.join(off)}:file-over-this-device-limit-models-tracked-models-json"] if off else [])]))
             else:
-                lines.append(" ".join([platform, "litert-lm", follow_id(ref), task, "runs=4", *rest, "context-tokens=2048"]))
+                lines.append(" ".join([platform, "litert-lm", follow_id(ref), task, "runs=4", *rest, "context-tokens=2048", *native_prompt("litert-lm", task, ref)]))
     return lines
 
 
@@ -1862,7 +1868,7 @@ def week_rows(where: str, label: str, arms: dict, missing: dict[str, str], base:
                  *(["regime=warm"] if runtime == "litert-lm" and task != WEEK_TEXT else []), f"file={f['file']}", *o]
         elif backend == "cpu":
             o.insert(0, "backend=cpu")
-        return " ".join([where, runtime, f["repo"] if where == "android" else catalog_id(f, compiled), task, *o, *last, *left_out(f, task)])
+        return " ".join([where, runtime, f["repo"] if where == "android" else catalog_id(f, compiled), task, *o, *last, *left_out(f, task), *native_prompt(runtime, task, ref_of(f))])
 
     order, out = list(arms), []
     if where == "android":

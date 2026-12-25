@@ -109,6 +109,26 @@ def faster_forms(folder):
 FASTER = "A faster public form of llama.cpp is known; "
 
 
+class NativePromptRows(unittest.TestCase):
+    def test_native_prompt_rows(self):
+        from cloud_week import mac_list
+
+        for name in ("Gemma-26B-A4B-it", "qwen-35b_a3b", "Inkling-2-Mini", "Some-MoE"):
+            self.assertEqual(model_list.native_prompt("litert-lm", compare.TASKS[1], name), ["native-prompt=text"])
+        for text in (mac_list.text(), *[s for path, s in model_list.generated(model_list.load()).items() if path.suffix == ".cells"]):
+            for line in text.splitlines():
+                if not line or line.startswith("#"):
+                    continue
+                platform, runtime, model, task, *opts = line.split()
+                applies = runtime == "litert-lm" and task.startswith("native-benchmark-")
+                name = model + "/" + next((x[5:] for x in opts if x.startswith("file=")), "")
+                self.assertEqual(opts.count("native-prompt=text"), int(applies and bool(render_leaderboard._EXPERTS.search(name))), line)
+                self.assertEqual(compare.native_prompt_row(line, None), line)
+                forced = compare.native_prompt_row(line, "text")
+                self.assertEqual(forced.count("native-prompt=text"), int(applies))
+                self.assertNotIn("native-prompt=", compare.native_prompt_row(forced, "fill"))
+
+
 class CompareTest(unittest.TestCase):
     def setUp(self):
         self.temp = tempfile.TemporaryDirectory()

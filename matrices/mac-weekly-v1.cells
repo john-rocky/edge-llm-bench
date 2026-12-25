@@ -92,7 +92,7 @@ mac llama.cpp mlboydaisuke/edge-llm-bench-files/MiniCPM5-2B/MiniCPM5-2B-Q4_0-emb
 #   litert-community/gemma-4-26B-A4B-it-litert-lm/gemma-4-26B-A4B-it.litertlm revision 788bd329d7d4
 #   mlboydaisuke/edge-llm-bench-files/gemma-4-26B-A4B-it/gemma-4-26B-A4B-it-Q4_0-pure.gguf revision ce8c9ba8f94d
 #   mlx-community/gemma-4-26b-a4b-it-4bit revision 0d77464eeb23
-mac litert-lm litert-community/gemma-4-26B-A4B-it-litert-lm native-benchmark-1024x256 runs=4 cooldown=60 context-tokens=2048
+mac litert-lm litert-community/gemma-4-26B-A4B-it-litert-lm native-benchmark-1024x256 runs=4 cooldown=60 context-tokens=2048 native-prompt=text
 mac llama.cpp mlboydaisuke/edge-llm-bench-files/gemma-4-26B-A4B-it/gemma-4-26B-A4B-it-Q4_0-pure.gguf native-benchmark-1024x256 runs=4 cooldown=60 context-tokens=2048
 mac mlx-swift mlx-community/gemma-4-26b-a4b-it-4bit native-benchmark-1024x256 runs=4 cooldown=60 context-tokens=2048
 mac llama.cpp mlboydaisuke/edge-llm-bench-files/gemma-4-26B-A4B-it/gemma-4-26B-A4B-it-Q4_0-pure.gguf long-context-1024-gen256 runs=4 cooldown=60 context-tokens=2048
@@ -133,7 +133,7 @@ mac mlx-swift meta-models/Muse-Glimmer-1.5-30B native-benchmark-1024x256 exclude
 # From a Mac with 48 GB, 55.6 GB of files:
 #   litert-community/Inkling-2-Mini/Inkling-2-Mini_int8.litertlm revision c8fa508a323b
 #   ggml-org/Inkling-2-Mini-GGUF/Inkling-2-Mini-Q8_0.gguf revision 0bdc580634ce
-mac litert-lm litert-community/Inkling-2-Mini/Inkling-2-Mini_int8 native-benchmark-1024x256 runs=4 cooldown=60 context-tokens=2048
+mac litert-lm litert-community/Inkling-2-Mini/Inkling-2-Mini_int8 native-benchmark-1024x256 runs=4 cooldown=60 context-tokens=2048 native-prompt=text
 mac llama.cpp ggml-org/Inkling-2-Mini-GGUF/Inkling-2-Mini-Q8_0 native-benchmark-1024x256 runs=4 cooldown=60 context-tokens=2048
 mac llama.cpp ggml-org/Inkling-2-Mini-GGUF/Inkling-2-Mini-Q8_0 long-context-1024-gen256 runs=4 cooldown=60 context-tokens=2048
 mac litert-lm litert-community/Inkling-2-Mini/Inkling-2-Mini_int8 long-context-1024-gen256 runs=4 cooldown=60 context-tokens=2048

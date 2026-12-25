@@ -1832,7 +1832,7 @@ def main() -> int:
     gpu_file = "litert-community/gemma-4-26B-A4B-it-litert-lm/gemma-4-26B-A4B-it-gpu"
     heavy["follow"] = [{"ref": gpu_file + ".litertlm", "on": ["mac"]}]
     mine = [x for x in ml.platform_rows(c2, "mac", True)[0] if x.startswith(f"mac litert-lm {gpu_file} ")]
-    eq([x.split(" turns=")[1] for x in mine], ["gemma-4-26b-a4b-it-w4-1k", "gemma-4-26b-a4b-it-w4-forced"],
+    eq([x.split(" turns=")[1].split()[0] for x in mine], ["gemma-4-26b-a4b-it-w4-1k", "gemma-4-26b-a4b-it-w4-forced"],
        "a followed file with the bits of a set that runs in turns runs in the same turns, once a task")
     # an id of the app's catalog that names a file other than its own last part (Qwen3-0.6B/dynamic_int8 -> Qwen3-0.6B.litertlm)
     clash = [(f"{r}/{f}", i) for (r, f), i in ml.compiled_ids().items()
