@@ -375,9 +375,9 @@ class TheFile(Case):
         self.assertIn("repository owner's computer", row)
         cloud = (ROOT / "docs/cloud-week.md").read_text().splitlines()
         self.assertIn("](weekly-on-your-mac.md)", next(line for line in cloud if "your Mac alone" in line))
-        step = next(line for line in cloud if line.startswith("5. "))
+        before = "\n".join(cloud).split("git commit -m")[0]
         for key in ("user.name", "user.email"):
-            self.assertIn(f"git config --global {key}", step)
+            self.assertIn(f"git config --global {key}", before, "before the first commit")
 
     def test_both_programs_name_the_same_files(self):
         self.assertEqual(heartbeat.LINES, run_lines.FILES)

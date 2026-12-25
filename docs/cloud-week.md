@@ -53,7 +53,7 @@ Do fifteen things once. You have 1, 2, 4, 6 and 8 from the first result, and 12 
 2. Install [`gcloud`](https://docs.cloud.google.com/sdk/docs/install).
 3. Install [`gh`](https://cli.github.com), GitHub's own program.
 4. Sign in to Google: `gcloud auth login`.
-5. Sign in to GitHub with `gh auth login`. If Git does not know your name and email yet, set them once for the commit in step 15 with `git config --global user.name "Your Name"` and `git config --global user.email "you@example.com"`.
+5. Sign in to GitHub with `gh auth login`.
 6. Get this repository: `git clone --depth 1 --filter=blob:none --sparse https://github.com/john-rocky/edge-llm-bench && git -C edge-llm-bench sparse-checkout set --no-cone '/*' '!/results/raw/'`
 7. Go to the folder that holds `edge-llm-bench` (after the first result: `cd ..`). Make your repository there and go into it: `gh repo create <owner/name> --private --add-readme --clone && cd <name>`. One that you have does too: clone it into the same folder. The workflow has to lie on its branch `main`.
 8. Make a bucket: `gcloud storage buckets create gs://<bucket> --project=<Cloud project>`.
@@ -63,7 +63,14 @@ Do fifteen things once. You have 1, 2, 4, 6 and 8 from the first result, and 12 
 12. In your chat, make an incoming webhook that takes `{"text": "..."}` (Slack's does).
 13. Copy [tell-chat.sh](examples/tell-chat.sh), which posts to it, and name it in the settings: `cp ../edge-llm-bench/docs/examples/tell-chat.sh . && echo '{"tell": "sh tell-chat.sh"}' > cloud-week.json`
 14. Store the webhook's address as a secret: `gh secret set TELL_TO --repo=<owner/name>` asks for it.
-15. Commit and push: `git add -f .github/workflows/weekly-phones.yml tell-chat.sh cloud-week.json && git commit -m "Weekly run on cloud phones" && git push`. Without a chat, name the workflow alone.
+15. Git needs a name and email address for the commit. If you have not set them on this computer, do it once. Replace the examples with your own details.
+
+    ```bash
+    git config --global user.name "Example Author"
+    git config --global user.email "author@example.com"
+    ```
+
+    Commit and push: `git add -f .github/workflows/weekly-phones.yml tell-chat.sh cloud-week.json && git commit -m "Weekly run on cloud phones" && git push`. Without a chat, name the workflow alone.
 
 To start the first run at once, open your repository on github.com, go to the Actions tab, choose "LLM speed on cloud phones" and press "Run workflow". Else wait for the schedule.
 

@@ -260,7 +260,8 @@ Do not use a public repository: a pull request from a stranger could run its cod
 
 2. Copy `docs/examples/week-on-your-own-mac.yml` to `.github/workflows/` of that repository. Write the full sha of a commit
    of this repository into it, and a time between `start` and `end_by` of your settings. GitHub counts in UTC, so choose a
-   time that fits in summer and in winter.
+   time that fits in summer and in winter. Commit and push the workflow to your private repository.
+   For your first commit on this Mac, [set your Git name and email](cloud-week.md#every-week) first (step 15).
 3. If the Mac has the schedule from above, take it out: `./bench cloud-week --remove-schedule`.
 
 A start by the clock keeps to the hours of your settings, like the schedule on the Mac. A start with the button "Run
