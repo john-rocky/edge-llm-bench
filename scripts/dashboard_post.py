@@ -404,14 +404,23 @@ def paragraphs(lines):
     return out
 
 
+def without_old(row, gone):
+    """A row of the summary without the sentences that a row it replaces had already (GONE: the cells of the rows that went). Every
+    run that is added reckons numbers of older rows anew, and such a row brings the old words of its record along."""
+    cells = next(csv.reader([row]), [])
+    return ",".join("" if c in gone and (ORDER_OF_ALL.search(c) or ORDER_OF_TWO.search(c)) else c for c in cells)
+
+
 def added_texts(repo, sha, paths):
-    """[(path, text)] of what the commit adds to PATHS and of its message: paragraphs in Markdown, lines elsewhere."""
+    """[(path, text)] of what the commit adds to PATHS and of its message: paragraphs in Markdown, lines elsewhere, and of a row of the
+    summary what it did not say before."""
     def said(*args):
         p = subprocess.run(["git", "-C", repo, "-c", "core.quotePath=false", "--literal-pathspecs", *args], capture_output=True, env=git_env(), timeout=300)
         if p.returncode:
             raise RuntimeError(f"git {args[0]}: {short(p.stderr.decode('utf-8', 'replace'), 120)}")
         return p.stdout.decode("utf-8", "replace")
     out, path, inside, block = [("the message", t) for t in paragraphs(said("show", "-s", "--format=%B", sha).splitlines())], "", False, []
+    gone = {}
     diff = said("diff-tree", "--root", "-m", "-p", "-r", "--no-commit-id", "--no-renames", "--no-ext-diff", "--no-color", "--text", "--unified=0", sha,
                 "--", *paths) if paths else ""
     for ln in [*diff.split("\n"), "@@"]:
@@ -419,10 +428,12 @@ def added_texts(repo, sha, paths):
             block.append(ln[1:])
             continue
         out += [(path, t) for t in (paragraphs(block) if path.lower().endswith((".md", ".markdown")) else block)]
+        if inside and ln.startswith("-") and os.path.dirname(path) == SUMMARY_REL and path.endswith(".csv"):
+            gone.setdefault(path, set()).update(next(csv.reader([ln[1:]]), []))
         block, inside = [], inside and not ln.startswith("diff --git ") or ln.startswith("@@")
         if not inside and ln.startswith("+++ "):
             path = ln[6:].rstrip("\t")
-    return out
+    return [(path, without_old(t, gone[path]) if path in gone else t) for path, t in out]
 
 
 def ranks_runtimes(repo, commits):

@@ -1978,6 +1978,21 @@ def no_ranking_cases(tmp, tools):
     ok("(the message: " in (dp.ranks_runtimes(b, [at(b)]) or ""), "ranking: the message is read as well")
     ok("could not be read" in (dp.ranks_runtimes(b, ["0" * 40]) or ""), "ranking: a commit that cannot be read is not pushed")
 
+    # a run that is added reckons numbers of older rows anew: what such a row said before is no new sentence
+    def summary(*rows):
+        write(os.path.join(b, "results", "summary", "device-runs.csv"), "source,runtime,decode_tps,first_step_ms,session_rejected\n" + "".join(rows))
+        sh(b, "git", "add", "results/summary/device-runs.csv")
+        sh(b, "git", "commit", "-q", "-m", "results: the summary rebuilt")
+        return dp.ranks_runtimes(b, [at(b)]) or ""
+    why = '"an operator\'s slip: llama.cpp gave 3.1 tok/s against 30.5, the litert-lm-gpu anchor (20.4 vs 20.6) was as ever"'
+    first = summary(f"old/run1.json,litert-lm-gpu,20.5,73.7,{why}\n", "old/run2.json,llama.cpp,30.1,,\n")
+    again = summary(f"old/run1.json,litert-lm-gpu,20.5,65.3,{why}\n", "old/run2.json,llama.cpp,30.1,12.5,\n", "new/run1.json,llama.cpp,31.0,12.6,\n")
+    moved = summary("new/run1.json,llama.cpp,31.0,12.6,\n", "old/run2.json,llama.cpp,30.1,12.5,\n", f"old/run1.json,litert-lm-gpu,,65.3,{why}\n")
+    ok("device-runs.csv" in first and not again and not moved,
+       f"ranking: a row whose numbers alone were reckoned anew goes out with the words it had, also at another place ({first[:60]!r}, {again!r}, {moved!r})")
+    other_words = summary("new/run1.json,llama.cpp,31.0,12.6,\n", "old/run2.json,llama.cpp,30.1,12.5,\n", 'old/run1.json,litert-lm-gpu,,65.3,"faster than llama.cpp"\n')
+    ok("device-runs.csv" in other_words, f"ranking: a new sentence in an old row is read, with the runtime beside it ({other_words[:60]!r})")
+
 
 def brought_cases(tmp, tools):
     """(ix) d: files that lie here untracked and that origin/main brings with the same bytes, as a sitting does that was measured here and
