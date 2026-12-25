@@ -92,7 +92,7 @@ class Lease:
 
     def _next(self, seconds):
         self.n += 1
-        self.until = round(self.store.now() + seconds)
+        self.until = int(self.store.now() + seconds)       # never later than now for a lease that is given back
         return write_doc(self.store, f"{self.folder}{self.n:05d}.json", {"holder": self.holder, "until": self.until})
 
     def keep(self):
