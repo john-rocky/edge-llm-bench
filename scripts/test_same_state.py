@@ -1675,7 +1675,31 @@ class SameState(unittest.TestCase):
             self.assertEqual([row_colours.width("android", "NPU", "decode_tps", task) for task in ("short-chat", NATIVE)], [50, 5])       # the GPU's
         with patch.object(row_colours.widths, "line", return_value=None):
             self.assertEqual(row_colours.width("a new system", "GPU", "decode_tps"), 5)
-        self.assertRegex(board.row_legend("short-chat"), r"^About the same in the short chat: within \d+ to \d+ % \(Android phones: \d+ to \d+ %\), because .* Green and bold: ")
+        legend = board.row_legend(SHORT)
+        self.assertIn("within 5 to 25 % (Android phones: 5 to 80 %)", legend)
+        self.assertIn("Android CPU: 5 % for replies, 80 % for prompts, 40 % for the first token.", legend)
+
+    def test_three_different_notes_for_the_clock_at_the_start(self):
+        def note(drops, lab=False):
+            a, b = ({"cpu_start_drops": start, "lab_phone": lab} for start in ((0, 0), drops))
+            (reason, _, _), = board._start_unlike("android", a, b, one_job=False)
+            return row_colours.note_words(reason)
+        self.assertEqual([note(None), note((10, 10)), note((10, 10), lab=True)],
+                         ["CPU clock at the start not recorded", "CPU clock already lowered at the start", "CPU clock not held alike"])
+
+    def test_the_short_chat_colours_include_the_edge_of_each_width(self):
+        arms = ("litert-lm-cpu", "llama.cpp", "onnxruntime-genai")
+        self.assertEqual({board.place("android", arm) for arm in arms}, {"CPU"})
+        self.assertEqual([row_colours.width("android", "CPU", metric, "short-chat") for metric in ("prefill_tps", "ttft_ms")], [80, 40])
+        for metric, values, letters, wide in (("prefill_tps", (181, 181, 100), "ggr", False), ("prefill_tps", (180, 180, 100), "ggg", True), ("prefill_tps", (179, 179, 100), "ggg", True), ("prefill_tps", (181, 104, 100), "gg.", True),
+                                              ("ttft_ms", (100, 100, 141), "ggr", False), ("ttft_ms", (100, 100, 140), "ggg", True), ("ttft_ms", (100, 100, 139), "ggg", True)):
+            line = {arm: cell("android", arm, (v - .1, v, v + .1), NATIVE, cold=False, metric=metric) for arm, v in zip(arms, values)}
+            got = board.row_marks("android", "short-chat", line, metric, estimate=dict(zip(arms, values)))      # the values as they are: the test is about the width
+            with self.subTest(metric=metric, values=values):
+                self.assertEqual("".join({"best": "g", "worst": "r"}.get(got.marks.get(arm), ".") for arm in arms), letters)
+                self.assertEqual(bool(got.wide), wide)
+                self.assertNotIn("not compared", board.table_note({"A": got, "B": got})[0])
+                self.assertIn("worst", board.row_marks("android", NATIVE, line, metric, estimate=dict(zip(arms, values))).marks.values())       # a long text has the small width
 
     def test_where_one_file_moves_by_more_than_twice_nothing_is_compared(self):
         def row_of(arms, metric, task="short-chat", change=None):
@@ -1687,8 +1711,8 @@ class SameState(unittest.TestCase):
         known, usual = row_colours.widths.width, row_colours.widths.line
         self.assertEqual({board.place("android", arm) for arm in cpu}, {"CPU"})
         there = lambda plat, at, metric, task: (plat, at, task) == ("android", "CPU", "short-chat") and metric != "decode_tps"  # noqa: E731
-        none = lambda plat, at, metric, task="", device="": None if there(plat, at, metric, task) else known(plat, at, metric, task)  # noqa: E731
-        far = lambda plat, at, metric, task="", device="": dict(usual(plat, at, metric, task), width_percent="101") if there(plat, at, metric, task) else usual(plat, at, metric, task)  # noqa: E731
+        none = lambda plat, at, metric, task="", device="": None if there(plat, at, metric, task) else known(plat, at, metric, task, device)  # noqa: E731
+        far = lambda plat, at, metric, task="", device="": dict(usual(plat, at, metric, task, device), width_percent="101") if there(plat, at, metric, task) else usual(plat, at, metric, task, device)  # noqa: E731
         for name, new in (("width", none), ("line", far)):       # the reader says that there is none, or the file has more than twice
             with patch.object(row_colours.widths, name, new):
                 for metric, words in (("prefill_tps", "prompt speeds"), ("ttft_ms", "times to the first word")):

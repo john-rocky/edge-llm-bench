@@ -1,0 +1,33 @@
+# The order of the places (device and processor) here is the order of the tables and the printed lines.
+# The rows of the first screen: one model in files of the same bits on one processor of one device, 1,024 tokens in and 256 out.
+# scripts/history_page/first_screen.py counts in how many of them a runtime is the fastest. A row stays here while nobody has measured it.
+# device = the identifier that the records have, model = its name on the page of ./bench page. bits = what most of the file's weights have: w4 (files that
+# mix 4 bits with others too), w8, and w4h8 (4 bits, the output layer 8) where a model has a row for each of the two kinds.
+platform	device	processor	model	bits
+mac	Mac16,9	GPU	Qwen 3 0.6B	w4
+mac	Mac16,9	GPU	Qwen 3 0.6B	w8
+mac	Mac16,9	GPU	Qwen 3.5 0.8B	w4
+mac	Mac16,9	GPU	Qwen 3.5 0.8B	w8
+mac	Mac16,9	GPU	MiniCPM5 1B	w8
+mac	Mac16,9	GPU	LFM3 1.7B	w4
+mac	Mac16,9	GPU	Qwen 3 1.7B	w4
+mac	Mac16,9	GPU	Qwen 3 1.7B	w8
+mac	Mac16,9	GPU	MiniCPM5 2B	w4
+mac	Mac16,9	GPU	MiniCPM5 2B	w8
+mac	Mac16,9	GPU	Gemma 4 E2B	w4
+mac	Mac16,9	GPU	Gemma 4 E4B	w4
+mac	Mac16,9	GPU	Qwen 3.5 9B	w8
+mac	Mac16,9	GPU	Gemma 4 12B	w4
+mac	Mac16,9	GPU	Gemma 4 26B A4B	w4
+mac	Mac16,9	GPU	Qwen 3.8 27B	w4
+mac	Mac16,9	GPU	Qwen 3.8 27B	w4h8
+android	SM-S942Q	GPU	Qwen 3 0.6B	w4
+android	SM-S942Q	GPU	LFM3 1.7B	w4
+android	SM-S942Q	GPU	Qwen 3 1.7B	w4
+android	SM-S942Q	GPU	MiniCPM5 2B	w4
+android	SM-S942Q	GPU	Qwen 3 4B	w4
+android	SM-S942Q	GPU	Gemma 4 E2B	w4
+ios	iPhone19,2	GPU	Qwen 3 0.6B	w4
+ios	iPhone19,2	GPU	LFM3 1.7B	w4
+ios	iPhone19,2	GPU	MiniCPM5 2B	w4
+ios	iPhone19,2	GPU	Gemma 4 E2B	w4

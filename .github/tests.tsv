@@ -126,6 +126,7 @@ cloud-week-selftest	580	python scripts/cloud_week/test_week.py	bench cloud-week 
 cloud-week-selftest	5	python scripts/cloud_week/test_sign_in.py	the sign-in of the cloud week without a key (gcloud and gh that only remember)
 own-computer-selftest	13	python scripts/test_bench_setup.py	bench setup, the choice of the Mac program and the clone without raw records (stand-in archives, program and adb; no network)
 own-computer-selftest	15	python scripts/test_where.py	where a row stands and when it is measured next (a made-up schedule, lists and records; no device, no network)
+cells-valid	25	python scripts/test_own_place.py	the page and the tables in the README's clone, and why a place has no number (made-up records in a small repository; no network)
 own-computer-selftest	32	python scripts/test_compare.py	bench compare from the choice of files to the report (stand-in engines)
 own-computer-selftest	4	python scripts/test_compare_screen.py	what a person reads while bench compare runs, and that Ctrl-C leaves no engine running (stand-in runner and engine)
 own-computer-selftest	1	python scripts/test_no_winner.py	what bench compare says before a run about who will not be called faster, held against the report's own rules
@@ -136,6 +137,7 @@ own-computer-selftest	17	python scripts/run_windows_matrix_selftest.py	the Windo
 own-computer-selftest	62	python scripts/test_versions.py	bench versions, two versions of an engine in turns from the fetch to the verdict (stand-in phone and builds; no network)
 own-computer-selftest	34	python scripts/why_slow/test_why_slow.py	bench profile: timers, stacks and the page (stand-in phone, lab and engines)
 own-computer-selftest	67	python scripts/history_page/test_history_page.py	bench page and bench digest, one page and five lines from a results folder (made-up records; no device, no network)
+own-computer-selftest	8	python scripts/test_answers.py	count school maths answers and continue unfinished runs with stand-ins for all three programs
 own-computer-selftest	15	python scripts/test_withdraw.py	a published session is taken out of every table with its reason, and back again
 own-computer-selftest	10	python scripts/test_mac_marks.py	every capture of the Mac runner holds its mark (stand-in drivers and mark helper; no Mac program, no model, no network)
 release-morning-selftest	477	python scripts/test_mac_beside.py	two Mac programs in one session, the pinned release and a new one (stand-in programs and release index; no Mac program, no model, no network)

@@ -42,7 +42,7 @@ import sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from reasons import reason_text  # noqa: E402
 from render_dashboard import (ONCE_HEAD, ONCE_NOTE, grid_text, measured_once, on_grid, aside_mark, CAP_LINE, MEM_NOTE, SUMMARY_CSV, cache_mark, cap_mark,  # noqa: E402
-                              cap_marked_text, ctx_key, FORM_LEGEND, form_mark, form_notes, grid_sections, is_beside_capture, left_out_mark, last_measured, load_admission, pass_mark,
+                              cap_marked_text, ctx_key, FORM_LEGEND, form_mark, form_notes, grid_sections, is_beside_capture, left_out_mark, last_measured, admission, pass_mark,
                               rel, rising_mark, same_file, size_words)
 from bench_common import KNOWN_WRONG, KNOWN_WRONG_HEAD, engine_words, bandwidth_beside  # noqa: E402
 import fastest_forms  # noqa: E402
@@ -103,7 +103,7 @@ def history_rows(cells, summary_csv=None, raw_dirs=None, include_cpu_capped=Fals
     if not os.path.exists(csv_path):
         return []
     rows = list(csv.DictReader(open(csv_path)))
-    admitted = load_admission() if raw_dirs is None else load_admission(raw_dirs=raw_dirs)
+    admitted = admission(rows, raw_dirs)
     rows = [r for r in rows if admitted.get(r["campaign"], True)]
     out, points = [], {}
     for c in cells:
@@ -279,9 +279,8 @@ def grid_entry(c, dmax):
         why = f"no valid run: {c['reason']}" if c["status"] in ("cpu-capped", "run-ended") else reason_text(c["reason"]) if c["status"] == "excluded" else c["reason"]
         return "", f"<span class=\"gap\">—<span class=\"why\">{esc(why)}</span></span>"
     if c["status"] != "measured":
-        if c["status"] == "missing" and c.get("reason"):
-            return "", f"<span class=\"gap\">—<span class=\"why\">{esc(reason_text(c['reason']))}</span></span>"
-        return "", "<span class=\"gap\">not yet measured</span>"
+        why = f"<span class=\"why\">{esc(reason_text(c['reason']))}</span>" if c.get("reason") else ""
+        return "", f"<span class=\"gap\">not yet measured{why}</span>"
     pct = max(1.5, 100.0 * (c["decode_tps"] or 0) / dmax)
     meta_bits = [short_quant(c["quant"]), short_engine(c["engine"]), c["captured"]]
     if c.get("bw_util_pct") is not None:

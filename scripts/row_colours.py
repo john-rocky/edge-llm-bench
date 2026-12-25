@@ -5,6 +5,7 @@ import collections
 import itertools
 from fractions import Fraction
 
+import prompt_clock
 import run_flags
 import widths
 
@@ -12,9 +13,11 @@ NUMBERS = widths.NUMBER     # memory has no colours
 CLEAR = 5       # % between two numbers of one colour that need no word
 WIDE = "the same file moves this much from launch to launch on this kind of device"
 UNTIMED, NOT_TIMED = "estimated: the first word was not timed in this run", "first output token was not timed"
+ONE_STEP = "estimated with one reply step"       # the same where nobody ever timed the first step of such a run
 # A few words for a note below a table: the beginning of a reason (not_ranked, undecided) and what the note says of it
 NOTE_WORDS = (
     ("one side read the prompt in a step that our program set", "different MLX prompt step"),
+    ("MLX_SDPA_D512_MIN_KL=", "MLX with one non-default setting"),
     ("other programs ran beside", "other programs ran beside it"), ("the model files are not known", "bits not known"),
     ("measured on different days", "measured on different days"), ("measured in different sessions", "measured in different sets of runs"),
     ("not the same context length", "different context lengths"), ("the context length was not recorded", "context length not recorded"),
@@ -41,7 +44,10 @@ NOTE_WORDS = (
     ("a reply ended before", "a reply ended early"), ("a reply was longer", "a reply ran too long"), ("the prompt had not the same number", "prompts of different lengths"),
     ("it is not known where this runtime's prompt clock stops", "prompt clock not known"), ("the number of the", "token count not recorded"), ("the first token was not timed by the same clock", "timed by different clocks"),
     ("the phone was already hot when a counted run began", "phone was hot"),
-    ("a launch did not start at the heat state nominal", "started warm"), ("the processor's clock", "clock at the start"))
+    ("a launch did not start at the heat state nominal", "started warm"),
+    ("the processor's clock at the start was not recorded", "CPU clock at the start not recorded"),
+    ("the processor's clock was already lowered at the start", "CPU clock already lowered at the start"),
+    ("the lab phone did not hold the processor's clock alike", "CPU clock not held alike"))
 BUILT_CACHE = "each of the launches of one side also built the engine's file cache"
 # Reasons between two numbers that _of_itself says of the one they concern
 SAID_OF_ONE = ("a reply repeats itself", "one reply went", "the clock's ceiling fell", "older version")
@@ -50,7 +56,7 @@ RowMarks = collections.namedtuple("RowMarks", "marks why notes note pairs wide u
 
 
 def note_words(why):
-    """The three to five words of a note below the table for one reason of row_marks; the whole reason belongs to the end of the page."""
+    """The short words of a note below the table for one reason of row_marks; the whole reason belongs to the end of the page."""
     if _of_bits(why):
         return "files of different bits"
     known = (*NOTE_WORDS, (board.OVERLAP, "the runs overlap"), (board.SCATTER, "the runs lie far apart"), (board.NEAR_FIRST, "too near to tell"))
@@ -58,9 +64,8 @@ def note_words(why):
 
 
 def width(plat, where, metric, task="", device=""):
-    """How many % two numbers of a row may be apart and still have one colour: how far the same file moves from launch to launch on that kind of device
-    (methodology/widths.tsv; the short chat has lines of its own), in one set of runs or in two: what two days may do is said by the ※. None = the same
-    file can be more than twice as fast as itself there: such numbers are not compared. A public NPU without a line uses the GPU line."""
+    """Return the largest percentage difference that counts as a tie for colour.
+    An NPU of a published phone without its own line uses the GPU line. Skip comparisons without a width or above 100 %."""
     at = "GPU" if where == "NPU" and not widths.local_phone(plat, device) and widths.line(plat, where, metric, task, device) is None else where
     percent = widths.width(plat, at, metric, task, device)
     return None if percent is None or percent > 100 else Fraction(str(percent))
@@ -72,16 +77,17 @@ def row_legend(task="", device=""):
         some = [percent for plat in plats for at in places for m in NUMBERS if (percent := width(plat, at, m, task, device)) is not None]
         if not some:
             return "no comparison"
-        return " to ".join(dict.fromkeys(f"{float(x):g}" for x in (min(some), max(some))))
+        return " to ".join(dict.fromkeys(f"{float(x):g}" for x in (min(some), max(some)))) + " %"
     others = [plat for plat in widths.KIND if plat != "android"]
     if widths.task_kind(task) == widths.CHAT:
-        reply = width("android", "CPU", "decode_tps", task, device)
-        same = (f"About the same in the short chat: within {span(others, ('CPU', 'GPU', 'NPU'))} % (Android phones: {span(['android'], ('CPU', 'GPU', 'NPU'))} %), because the same "
-                "run differs that much from launch to launch. ")
-        if reply is not None:
-            same += f"Android CPU: {float(reply):g} % for replies. "
+        same = (f"About the same in the short chat: within {span(others, ('CPU', 'GPU', 'NPU'))} "
+                f"(Android phones: {span(['android'], ('CPU', 'GPU', 'NPU'))}), because the same file varies between runs. ")
+        cpu = [f"{float(percent):g} % for {what}" for metric, what in zip(NUMBERS, ("replies", "prompts", "the first token"))
+               if (percent := width("android", "CPU", metric, task, device)) is not None]
+        if cpu:
+            same += "Android CPU: " + ", ".join(cpu) + ". "
     else:
-        same = (f"About the same: within {span(others, ('CPU', 'GPU'))} % (Android phones: {span(['android'], ['CPU'])} % on the CPU, {span(['android'], ['GPU'])} % on the GPU, where "
+        same = (f"About the same: within {span(others, ('CPU', 'GPU'))} (Android phones: {span(['android'], ['CPU'])} on the CPU, {span(['android'], ['GPU'])} on the GPU, where "
                 "the same run differs that much from launch to launch). ")
     return (same + "Green and bold: nobody on this processor is faster by more than that (numbers that are about the same are all green). Red: nobody is "
             "clearly slower. No colour: in between. ※: not measured the same way as the others; the note stands below the table. Grey: left out of the colours; the "
@@ -160,17 +166,19 @@ def row_marks(plat, task, line, metric="decode_tps", digits=2, outside=None, unl
     return RowMarks(marks, why, notes, most and (note_words(most), most), pairs, wide, uncompared, reasons)
 
 
-def table_note(rows):
+def table_note(rows, covered=None):
     """rows: {name of the row: its RowMarks}, one table -> (sentences, {name: a few words}). Where one reason for a whole row holds for more than half of the
-    rows, one sentence says it and names the others, and no row keeps a ※ beside its name for it; "" = no reason does. That numbers are not compared is said once, however few
-    rows it holds for."""
+    rows, one sentence names the exceptions. Keep a single row's own note. Explain each skipped comparison once.
+    If given, covered collects the row names each sentence covers, by reason, so a shorter note can omit those names."""
     sentences = list(dict.fromkeys(itertools.chain(*(got.uncompared for got in rows.values()))))
     rows = {name: got for name, got in rows.items() if not got.uncompared or {"best", "worst"} & set(got.marks.values())}
     said = {name: [pair[0] for pair in (got.note, got.wide) if pair] for name, got in rows.items()}
     for words in dict.fromkeys(itertools.chain(*said.values())):
         others = [name for name, got in rows.items() if words not in (*said[name], *got.reasons)]
-        if len(others) * 2 >= len(rows):
+        if len(rows) == 1 or len(others) * 2 >= len(rows):
             continue
+        if covered is not None:
+            covered.setdefault(words, set()).update(rows.keys() - set(others))
         what = (f"green numbers of one row lie more than {CLEAR} % apart: " if words == WIDE else "the numbers in this table were "
                 if words.startswith(("measured", "not measured", "timed")) else "this holds for every row of this table: ") + words
         listed = " and ".join(filter(None, (", ".join(others[:-1]), *others[-1:])))
@@ -186,10 +194,12 @@ def _better(one, other, metric, percent):
 
 
 def painted(plat, task, one, metric, estimate=None):
-    """The value that a number is coloured by, and so the one that a table prints large: the caller's estimate, else the number its orders are read
-    from, else the one on record; None = there is none."""
+    """The value that a number is coloured by, and so the one that a table prints large: the caller's estimate, else LiteRT-LM's prompt speed up to
+    the first output token (prompt_clock.up_to_first_token), else the number its orders are read from, else the one on record; None = there is none."""
     if estimate is not None:
         return estimate
+    if metric == "prefill_tps" and one[1].get("prefill_printed"):
+        return one[1]["prefill_printed"]
     value = board.ordered_number(plat, task, one, metric)
     return one[1]["prefill"] if value is None and metric == "prefill_tps" else value
 
@@ -218,7 +228,12 @@ def _of_itself(plat, task, one, metric, estimated):
     if a.get("ceiling_fell") or a["slowed"].get(metric):
         out.append(("slowed down by heat in this run", a["ceiling_fell"]) if a.get("ceiling_fell") else ("slowed down in this run", board.slowed_words(a, metric)))
     untimed = [w for w in {"prefill_tps": a["prompt_words"], "ttft_ms": a["ttft_words"]}.get(metric) or [] if NOT_TIMED in w] + [UNTIMED] * estimated
-    return out + [(UNTIMED, w) for w in untimed[:1]]
+    how = a.get("first_step") if metric == "prefill_tps" else ""
+    if how == prompt_clock.ONE_CLOCK:
+        untimed = []
+    if how in (prompt_clock.AT_MOST, prompt_clock.SAME_FILE, prompt_clock.USUAL, prompt_clock.ONE_STEP):
+        untimed = untimed or [UNTIMED]
+    return out + [(ONE_STEP if how == prompt_clock.ONE_STEP else UNTIMED, w) for w in untimed[:1]]
 
 
 def _of_bits(why):

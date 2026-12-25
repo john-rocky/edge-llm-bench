@@ -17,6 +17,7 @@ import build_summary  # noqa: E402
 import compare  # noqa: E402
 import prompt_clock  # noqa: E402
 import render_leaderboard as board  # noqa: E402
+import row_colours  # noqa: E402
 
 
 
@@ -192,7 +193,7 @@ class PromptClock(unittest.TestCase):
                                          run(run_settings="CPU weight cache=built", step=200)], board.pass_state, board.logical_model)
         for example, want in ((run("cli"), 80), (run(), 20), (run("cli+package+weight-cache-kept"), 60),
                               (run("compare-windows", run_settings="CPU weight cache=loaded"), 60)):
-            self.assertEqual((steps.median(example), steps.longest(example)), (want, want))
+            self.assertEqual((steps.median(example), steps.of_file(example), steps.longest(example)), (want, want, want))
 
         # The Windows package records can lack every timed first step. Other programs cannot bound one.
         missing = run(run_settings="CPU weight cache=loaded")
@@ -228,6 +229,76 @@ class PromptClock(unittest.TestCase):
         # the value is the estimate with an average step, inside its own bound
         self.assertAlmostEqual(board.prompt_speed(row("mac", "litert-lm", 1000, task=LONG, most=60)).value, 1000 / 1.01)
         self.assertAlmostEqual(board.prompt_speed(row("mac", "litert-lm", 1000, task=LONG, most=6)).value, 1000 / 1.006)
+
+    def test_the_table_of_first_steps(self):
+        kinds = [tuple(line[k] for k in ("device", "processor", "pass", "task")) for line in prompt_clock.first_steps()]
+        self.assertEqual(len(kinds), len(set(kinds)))
+        for line in prompt_clock.first_steps():
+            self.assertEqual((line["unit"] in ("steps", "ms"), line["processor"] in ("CPU", "GPU", "integrated GPU", "NPU"),
+                              line["pass"] in ("first", "later", "new engine"), bool(line["measured on"])), (True,) * 4, line)
+            for size in ["whole"] + ["in_reply"] * bool(line["in_reply"]):
+                value, low, high = (float(line[k] or 0) for k in (size, f"{size}_lowest", f"{size}_highest"))
+                self.assertTrue(0 < value and low <= value <= (high or value), line)
+            self.assertLessEqual(float(line["in_reply"] or 0), float(line["whole"]), line)
+            # a phone and the laptop log when the prompt was read; the Mac and the iPhones give an upper bound of the step and no part of it
+            self.assertEqual(bool(line["in_reply"]), not line["device"].startswith(("Mac", "iPhone")), line)
+
+    def test_a_table_prints_an_untimed_speed_with_the_first_step_of_its_kind(self):
+        """1,000 tokens in 1,000 ms by the engine's clock and 10 ms a step, so 1,000 / the number is that time and the first step."""
+        lines = [dict(dict.fromkeys(("device", "task", "in_reply"), ""), processor=where, unit=unit, whole=whole, **{"pass": before}, **more) for where, before, unit, whole, more in (
+            ("GPU", "first", "ms", "242", dict(in_reply="200", device="Galaxy S26")), ("GPU", "first", "ms", "300", dict(device="Galaxy S26", task=LONG)), ("GPU", "first", "ms", "400", {}),
+            ("GPU", "later", "steps", "3", dict(in_reply="2")), ("GPU", "new engine", "steps", "1.5", dict(device="Mac Studio (M4 Max)")), ("CPU", "first", "steps", "3", {}), ("CPU", "later", "steps", "1.2", {}))]
+        phone, mac = {"device": "SM-S942Q"}, {"device": "Mac16,9"}
+        def step(plat, arm, **more):  # noqa: E301
+            with patch.object(prompt_clock, "first_steps", lambda: lines):
+                speed, how = prompt_clock.up_to_first_token(row(plat, arm, 1000, **more), board._first_steps)
+            return round(1e6 / speed - 1000, 2), how
+        gpu, usual, one = "litert-lm-gpu", prompt_clock.USUAL, prompt_clock.ONE_STEP
+        for plat, arm, more, want in (
+                ("android", gpu, dict(phone, cold=True), (200, usual)), ("android", gpu, dict(phone, cold=True, task=LONG), (300, usual)),
+                ("android", gpu, dict(cold=True), (400, usual)), ("android", gpu, phone, (20, usual)), ("android", "litert-lm-cpu", dict(phone, cold=True), (30, usual)),
+                ("mac", "litert-lm", mac, (15, usual)), ("android", "litert-lm-npu", phone, (10, one)), ("mac", "litert-lm-cpu", mac, (12, usual)),
+                ("android", gpu, dict(phone, cold=True, step=77), (77, prompt_clock.THIS_PASS)), ("mac", "litert-lm", dict(mac, most=6), (6, prompt_clock.AT_MOST))):
+            self.assertEqual(step(plat, arm, **more), want, (plat, arm, more))
+        # the longest on record is a limit; the file's own step in another version goes before the usual one, that of passes that are alike before both
+        self.records = [row("android", gpu, 1000, cold=True, step=120, model_file="another", **phone)]
+        self.assertEqual(step("android", gpu, cold=True, **phone), (120, usual))
+        self.records = [row("android", gpu, 1000, cold=True, step=250, engine_version="v0.20.0", **phone)]
+        self.assertEqual(step("android", gpu, cold=True, **phone), (250, prompt_clock.SAME_FILE))
+        self.assertEqual(step("android", gpu, cold=False, **phone), (20, usual))
+        self.records += [row("android", gpu, 1000, cold=True, step=260, **phone)]
+        self.assertEqual(step("android", gpu, cold=True, **phone), (260, prompt_clock.ALIKE))
+        self.assertEqual(prompt_clock.up_to_first_token(row("windows", gpu, 1000, cold=True), board._first_steps), (None, ""))
+        # a number is as sure as its least sure run
+        self.assertEqual(prompt_clock.up_to_first_token_of_runs([[(100, prompt_clock.THIS_PASS)], [(120, usual)], [(90, prompt_clock.ALIKE)]]), (100, usual))
+        self.assertEqual(prompt_clock.up_to_first_token_of_runs([[(100, usual)], [(None, "")]]), (None, ""))
+
+    def test_a_first_text_that_was_timed_alike_is_the_clock_of_every_runtime(self):
+        """1,000 tokens. By their own clocks 366 and 250 tokens a second; the first text came after 5 s from the one and after 4 s from the other."""
+        text = dict(task=SHORT, device="iPhone19,2", ttft_how="timed", ttft_clock=prompt_clock.FIRST_TEXT)
+        one, two = (row("ios", arm, rate, ttft_ms=ms, **text) for arm, rate, ms in (("onnxruntime-genai-cpu", 366, "5000"), ("litert-lm-cpu", 255, "4000")))
+        self.assertEqual([prompt_clock.up_to_first_token(r, board._first_steps) for r in (one, two)], [(200, prompt_clock.ONE_CLOCK), (250, prompt_clock.ONE_CLOCK)])
+        # by another clock, or without a time: the runtime's own number, and an estimate for LiteRT-LM's
+        for change in (dict(ttft_clock="prompt pass and first pick"), dict(ttft_ms="")):
+            self.assertEqual(prompt_clock.up_to_first_token({**one, **change}, board._first_steps), (None, ""))
+            speed, how = prompt_clock.up_to_first_token({**two, **change}, board._first_steps)
+            self.assertEqual((254 < speed < 255, how), (True, prompt_clock.USUAL))
+        # the number, its colour and its note
+        pair = {arm: number("ios", arm, [rate] * 3, ttft_ms=ms, **text)[1] for arm, rate, ms in (("onnxruntime-genai-cpu", 366, "5000"), ("litert-lm-cpu", 255, "4000"))}
+        self.assertEqual({arm: (a["prefill_printed"], a["first_step"]) for arm, a in pair.items()}, {"onnxruntime-genai-cpu": (200, prompt_clock.ONE_CLOCK), "litert-lm-cpu": (250, prompt_clock.ONE_CLOCK)})
+        got = row_colours.row_marks("ios", SHORT, {arm: (arm, a) for arm, a in pair.items()}, "prefill_tps", 0)
+        self.assertEqual(got.marks, {"litert-lm-cpu": "best", "onnxruntime-genai-cpu": "worst"})
+        self.assertNotIn(row_colours.UNTIMED, [few for some in got.notes.values() for few, _ in some])
+
+    def test_a_colour_is_read_from_the_usual_step(self):
+        """The Mac's GPU, 3,072 tokens: with one average reply step the other runtime was more than 5 % behind and red, with the usual 1.24 it is about as fast."""
+        ours = number("mac", "litert-lm", [10550] * 3, tokens=3072, reply=128, device="Mac16,9")
+        rival = number("mac", "llama.cpp", [9760] * 3, tokens=3072, device="Mac16,9")
+        paint = lambda: row_colours.row_marks("mac", NATIVE, {x[0]: x for x in (ours, rival)}, "prefill_tps", 0)  # noqa: E731
+        self.assertEqual((round(row_colours.painted("mac", NATIVE, ours, "prefill_tps")), ours[1]["first_step"]), (10209, prompt_clock.USUAL))
+        self.assertEqual((paint().marks.get("llama.cpp"), paint().notes["litert-lm"][0][0]), ("best", row_colours.UNTIMED))
+        ours[1].update(prefill_printed=3072 / (3072 / 10550 + 1 / 128), first_step=prompt_clock.ONE_STEP)
+        self.assertEqual((paint().marks.get("llama.cpp"), paint().notes["litert-lm"][0][0]), ("worst", row_colours.ONE_STEP))
 
     def test_the_first_token_of_a_forced_pass_is_a_span(self):
         # 1,000 tokens in 500 ms and an average step of 10 ms: the engine reports 510 ms, the first token came after 500 to 560

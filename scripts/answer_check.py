@@ -75,25 +75,25 @@ def content_key(path: Path, runtime: str = "") -> str:
     return model_bits.content_key({f.name: sha256(f) for f in files})
 
 
-def reply_tokens(chat) -> int:
-    """How many tokens LiteRT-LM wrote in the first reply of a conversation, a hidden thought included."""
+def reply_tokens(chat, phase="decode") -> int:
+    """How many tokens LiteRT-LM read or wrote in the first turn, a hidden thought included."""
     from litert_lm import _ffi
     info = _ffi.create_checked(chat._lib, "litert_lm_conversation_get_benchmark_info", chat._ptr)
     try:
-        return _ffi.get_checked(chat._lib, "litert_lm_benchmark_info_get_decode_token_count_at", ctypes.c_size_t, info, 0)
+        return _ffi.get_checked(chat._lib, f"litert_lm_benchmark_info_get_{phase}_token_count_at", ctypes.c_size_t, info, 0)
     finally:
         chat._lib.litert_lm_benchmark_info_delete(info)
 
 
-def ask_litert(path: Path, a) -> tuple[str, list[dict]]:
+def ask_litert(path: Path, a, questions=QUESTIONS, limit=LIMIT, context=2048, receive=None) -> tuple[str, list[dict]]:
     import litert_lm
-    plan = settings("package", litert_lm, a.backend, 2048, api="check")
+    plan = settings("package", litert_lm, a.backend, context, api="check")
     a.conditions = {"engineSettings": plan.record}
     out = []
     # the engine's benchmark switch makes it count the tokens of a reply; its finish reason is "stop" at the limit too
     with litert_lm.Engine(str(path), **plan.options) as engine:
-        for q, _ in QUESTIONS:
-            turn = settings("conversation", litert_lm, LIMIT, "check")
+        for q, _ in questions:
+            turn = settings("conversation", litert_lm, limit, "check")
             plan.record.update(turn.record)
             with engine.create_conversation(**turn.options) as c:
                 text = thought = ""
@@ -103,18 +103,27 @@ def ask_litert(path: Path, a) -> tuple[str, list[dict]]:
                     thought += "".join((part.get("channels") or {}).values())  # a thought the engine keeps out of the text
                 seconds = time.monotonic() - began
                 tokens = reply_tokens(c)
-                out.append({"text": text, "full": tokens >= LIMIT, "tokens": tokens, "seconds": round(seconds, 3),
+                full = tokens >= limit
+                if context <= limit:
+                    full |= tokens + reply_tokens(c, "prefill") >= context - 1
+                out.append({"text": text, "full": full, "tokens": tokens, "seconds": round(seconds, 3),
                             **({"thought": thought} if thought else {})})
+                if receive:
+                    receive(out[-1])
     return "litert-lm " + importlib.metadata.version("litert-lm-api"), out
 
 
-def ask_llama(path: Path, a) -> tuple[str, list[dict]]:
+def llama_version(server):
+    version = subprocess.run([server, "--version"], capture_output=True, text=True)
+    return next((x for x in (version.stdout + version.stderr).splitlines() if x.startswith("version")), "unknown")
+
+
+def ask_llama(path: Path, a, questions=QUESTIONS, limit=LIMIT, context=2048, receive=None) -> tuple[str, list[dict]]:
     with socket.socket() as s:
         s.bind(("127.0.0.1", 0))
         port = s.getsockname()[1]
-    version = subprocess.run([a.llama_server, "--version"], capture_output=True, text=True)
-    version = next((x for x in (version.stdout + version.stderr).splitlines() if x.startswith("version")), "unknown")
-    plan = settings("server", "check", str(path), "127.0.0.1", str(port), a.threads, gpu=a.backend == "gpu")
+    version = llama_version(a.llama_server)
+    plan = settings("server", "check", str(path), "127.0.0.1", str(port), a.threads, context=context, gpu=a.backend == "gpu")
     a.conditions = {"engineSettings": plan.record}
     p = subprocess.Popen([a.llama_server, *plan.args],
                          stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
@@ -131,8 +140,8 @@ def ask_llama(path: Path, a) -> tuple[str, list[dict]]:
         else:
             raise RuntimeError("llama-server was not ready after 10 minutes")
         out = []
-        for q, _ in QUESTIONS:
-            request = settings("request", "check", q, LIMIT)
+        for q, _ in questions:
+            request = settings("request", "check", q, limit)
             plan.record.update(request.record)
             body = request.options
             req = urllib.request.Request(f"http://127.0.0.1:{port}/v1/chat/completions", json.dumps(body).encode(),
@@ -143,25 +152,32 @@ def ask_llama(path: Path, a) -> tuple[str, list[dict]]:
             choice = said["choices"][0]
             out.append({"text": choice["message"].get("content") or "", "full": choice["finish_reason"] == "length",
                         "tokens": said["usage"]["completion_tokens"], "seconds": round(time.monotonic() - began, 3)})
+            if receive:
+                receive(out[-1])
         return f"llama.cpp {version}", out
     finally:
         p.terminate()
         p.wait(30)
 
 
-def ask_mlx(path: Path, a) -> tuple[str, list[dict]]:
+def ask_mlx(path: Path, a, questions=QUESTIONS, limit=LIMIT, context=2048, receive=None) -> tuple[str, list[dict]]:
     from mlx_lm import load, stream_generate
-    plan = settings("mlx", LIMIT, trust=a.trust_remote_code)
+    plan = settings("mlx", limit, trust=a.trust_remote_code)
     a.conditions = {"engineSettings": plan.record}
     model, tok = load(str(path), **plan.load)
     out = []
-    for q, _ in QUESTIONS:
+    for q, _ in questions:
         prompt = tok.apply_chat_template([{"role": "user", "content": q}], **plan.template)
         text, reason = "", None
         for part in stream_generate(model, tok, prompt, **plan.options):
             text, reason = text + part.text, part.finish_reason
         out.append({"text": text, "full": reason == "length"})
+        if receive:
+            receive(out[-1])
     return "mlx-lm " + importlib.metadata.version("mlx-lm"), out
+
+
+ASK = {"litert-lm": ask_litert, "llama.cpp": ask_llama, "mlx-swift": ask_mlx}
 
 
 # the LaTeX spellings of the water formula that count as the formula itself (spaces removed; one subscript form each)
@@ -302,7 +318,7 @@ def main() -> int:
     a = ap.parse_args()
     if a.trust_remote_code and a.runtime != "mlx-swift":
         ap.error("--trust-remote-code is for mlx-swift folders only")
-    ask = {"litert-lm": ask_litert, "llama.cpp": ask_llama, "mlx-swift": ask_mlx}[a.runtime]
+    ask = ASK[a.runtime]
     record = {"ref": a.ref, "runtime": a.runtime, "sha256": content_key(a.path, a.runtime), "on": a.on, "backend": a.backend,
               "date": datetime.date.today().isoformat(), "time": datetime.datetime.now().strftime("%H%M%S.%f"), "token_limit": LIMIT}
     if a.trust_remote_code:  # the folder's own code ran: name it, with its content, so the record says what was run

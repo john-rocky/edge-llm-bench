@@ -2754,7 +2754,7 @@ def fastest(plat, task, line, metric="decode_tps", digits=2):
     line = settled(plat, task, line)
 
     def shown(one):
-        value = painted(plat, task, one, metric)
+        value = one[1]["prefill"] if metric == "prefill_tps" and one[1]["prefill_ordered"] is None else painted(plat, task, one, metric)
         return value and round(value, digits) * (1 if metric.endswith("_tps") else -1)
 
     def why(arm, a):
@@ -4000,6 +4000,11 @@ def arm_row(rows, include_cpu_capped=False, later=False, first=False):
     prompt = prompt_clock.middle(_by_launch(p_launched, "prefill_tps", lambda r: fnum(r["prefill_tps"]) if run_flags.PROMPT_CLOCK_EARLY
                                             not in run_flags.row_flags(r) else None))[0] if prefill else None
     ordered = prompt_clock.of_runs(_by_launch(p_launched, "prefill_tps", prompt_speed))
+    # the prompt speed as a table prints and colours it (row_colours.painted): up to the first text where every runtime's was timed the same way, and
+    # LiteRT-LM's with its first step anywhere else; every other runtime's own clock ends at the first token
+    printed, first_step = prompt_clock.up_to_first_token_of_runs(_by_launch(
+        p_launched, "prefill_tps", lambda r: prompt_clock.up_to_first_token(r, _first_steps) if fnum(r["prefill_tps"]) and
+        run_flags.PROMPT_CLOCK_EARLY not in run_flags.row_flags(r) else None)) if prefill else (None, "")
     # first tokens of two clocks never share a median: the clock of the newest run counts (2026-12-23)
     timed = [r for r in p_runs if fnum(r["ttft_ms"])]
     clock = max(timed, key=lambda r: r.get("timestamp") or "").get("ttft_clock") or "" if timed else ""
@@ -4157,6 +4162,7 @@ def arm_row(rows, include_cpu_capped=False, later=False, first=False):
         "prefill_spread": ((max(prefill) - min(prefill)) / prompt * 100) if len(prefill) > 1 else 0.0,
         "prefill_apart": prompt_apart(prefill),
         # what an order is read from (prompt_speed), how far it may truly be another, and what a reader is told about it
+        "prefill_printed": printed, "first_step": first_step,       # ... and how the first step in it is known
         "prefill_ordered": ordered["value"], "prompt_ends": ordered["ends"], "prompt_words": ordered["words"],
         "ttft": ttft_number,
         # the same for a time to the first token that no clock timed: its longest and its shortest (prompt_clock.first_token)

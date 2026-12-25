@@ -1299,9 +1299,16 @@ class SmallCloneTest(unittest.TestCase):
             self.assertEqual(misses("engine:v1.4"), "")                 # another place has no summary to ask
 
     def test_the_dashboard_asks_for_the_records(self):
-        err = io.StringIO()
+        """Where the summary does not say which sessions count, as one from before that column."""
+        table, err = self.small / "results/summary/device-runs.csv", io.StringIO()
+        with table.open(newline="") as stream:
+            rows = [{key: value for key, value in row.items() if key != "session_rejected"} for row in csv.DictReader(stream)]
+        with table.open("w", newline="") as stream:
+            out = csv.DictWriter(stream, rows[0])
+            out.writeheader()
+            out.writerows(rows)
         with patch.object(render_dashboard, "ROOT", str(self.small)), contextlib.redirect_stderr(err):
-            self.assertEqual(render_dashboard.main(["--check"]), 2)
+            self.assertEqual(render_dashboard.main(["--check", "--summary-csv", str(table)]), 2)
         self.assertIn("git sparse-checkout disable", err.getvalue())
 
 

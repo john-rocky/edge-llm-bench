@@ -407,17 +407,19 @@ def _asked(point):
 def printed(point, metric):
     """-> (the number that a table prints large, the range (from, to) that it may lie in, or None). It is the one that the colour of the cell goes by
     (row_colours.painted). A prompt speed therefore counts up to the first output token, one step longer than LiteRT-LM's own clock. Where nobody timed that
-    step the number is an estimate, and the engine's own number is the upper end of its range. An end that nobody knows is None: then the estimate
-    takes one average reply step. What changed between two versions is read from the engine's own number on both sides (news.changes)."""
+    step the number is an estimate with the usual first step of such a run (prompt_clock.up_to_first_token), and the engine's own number is the
+    upper end of its range. An end that nobody knows is None. What changed between two versions is read from the engine's own number on both sides (news.changes)."""
     if metric == "mem_peak_mb" or regression_value(point, metric) is None:
         return regression_value(point, metric), None
     a, where = point["a"], (point["platform"], point["task"])
+    if metric == "prefill_tps" and a.get("first_step") == judge.prompt_clock.ONE_CLOCK:       # a clock read all of it
+        return a["prefill_printed"], None
     value, words = painted(*where, _asked(point), metric), {"prefill_tps": a["prompt_words"], "ttft_ms": a["ttft_words"]}.get(metric, [])
     if NO_STEP in words and a["prompt_tokens"] and a["prefill"]:
         reading = a["prompt_tokens"] / a["prefill"]     # seconds
         if metric == "ttft_ms":
             return value, (reading * 1e3, None)
-        return a["prompt_tokens"] / (reading + 1 / point["decode_tps"]), (None, a["prefill"])
+        return a.get("prefill_printed") or a["prompt_tokens"] / (reading + 1 / point["decode_tps"]), (None, a["prefill"])
     ends = a["prompt_ends" if metric == "prefill_tps" else "ttft_ends"] if words else None
     low, high = sorted(end for end, _ in ends[:2]) if ends else (None, None)
     return value, (min(low, value), max(high, value)) if low != high else None     # the engine's own time may be rounded to 10 ms
@@ -500,7 +502,8 @@ def marks(row, metric, runtimes=None):
         return judge.RowMarks(dict.fromkeys(why, "grey"), why, notes, None, {}, None)
     return judge.row_marks(*where, line, metric, decimals((points[rt] for rt in cells), metric),
                            estimate={rt: value for rt, (value, span) in shown.items() if span and None in span},
-                           unlike={rt: f"older version {version_name(x['current']['engine'])}" for rt, x in cells.items() if x["outdated"]})
+                           unlike={rt: f"older version {version_name(x['current']['engine'])}" for rt, x in cells.items()
+                                   if x["outdated"] and not judge.release_mark(x["current"]["a"])})
 
 
 def _of_the_line(rule, row, metric, colours=False):

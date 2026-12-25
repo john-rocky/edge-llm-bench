@@ -1,0 +1,69 @@
+# How many answers were right?
+
+`./bench answers Qwen/Qwen3-0.6B --set w4`
+
+This chooses the files of [the comparison](compare.md), downloads missing files
+and checks their contents. Use a short name from `./bench compare --list` or
+a full model name. Add `--dry-run` to see the files, sizes and time first.
+To ask just one program, add `--runtime litert-lm`, `--runtime llama.cpp` or
+`--runtime mlx-swift`. You can give that option more than once.
+
+Use the programs for [the four short questions](model-list.md#adding-a-model).
+On Linux the downloads from `./bench setup` work too. Otherwise put
+`llama-server` on your path or install `litert-lm-api` in the Python that runs
+the command. On a Mac, MLX folders take `mlx-lm`, the Python package.
+MLX defaults to the GPU and the others to the CPU. To choose, add
+`--backend cpu` or `--backend gpu`.
+
+The number is how many of the first 300 questions of the GSM8K test set
+the file answered with the right number. Each starts a new conversation.
+The prompt asks for the steps and a final line beginning with `####`.
+The program takes the most likely token each time and switches thinking
+off where it can. A reply cut at 2,048 tokens counts as wrong. Some files
+also have to fit the question into that space. The record says when.
+
+This checks the final number. It says nothing about whether the steps were
+sound, how well the file writes, or how fast it runs on another device.
+For two files with the same room, only questions that one alone got right
+can tell them apart. The page's exact two-sided sign test calls a gap
+when the chance of a split that uneven or worse is below 5%.
+
+## How long to allow
+
+Budget about 30 minutes on a laptop for a 1 GB file at six seconds per
+question. This is a rough estimate. Long replies can take much longer.
+The command prints the path to a local `.work` file in `.dashboard/answers/`
+or the folder you give with `--out`. It saves each full reply there before
+asking the next question and keeps the file when the run finishes.
+Stop with Ctrl-C and repeat the command to continue. To ask again from
+the start, use `--out` with a fresh folder.
+For a quick trial, add `--questions 5`. Short counts stay in the work folder.
+
+`./bench answers --missing --hours 3 --max-gb 2` asks files up to 2 GB
+whose speeds have no count. It keeps each model's files together, smallest
+model first. Add `--dry-run` to see the list. Without the limits it tries
+every file that fits this computer. A size missing from the lists is
+estimated at one byte per weight and checked before download.
+After ten questions the command estimates the time left from those replies.
+Run the command again for the rest.
+
+## Add a count to the results
+
+A full run writes one `.jsonl` file per model file in `results/school-maths/`
+under the day it finished. Its single line says what ran and gives the results
+in question order. The `said` list has 300 strings, one for each question.
+Each string gives the number the [scoring rule](../scripts/gsm8k_answer.py)
+found in the reply, or `""` if it found none. The `no_number` field counts
+the empty strings. Only the local work file holds the replies.
+
+To check the count, compare each entry in `said` with the number after
+`####` in the corresponding answer in the [test set](../evaldata/gsm8k_test.jsonl).
+Ignore commas and trailing zeros after the decimal point. Check
+`cut_replies` too, where `0` means the first question. Write a `1` for a
+match on a reply that finished and a `0` for anything else. The 300 digits
+should match `right` exactly. Count the ones to get the score.
+
+Check the replies in the work file and run `./bench page`.
+The count belongs to speeds with the same runtime and SHA-256.
+Use `git status --short results/school-maths`, then `git add` with the
+new file's path and commit it. Leave the work folder out.

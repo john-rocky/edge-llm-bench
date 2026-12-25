@@ -69,6 +69,11 @@ class Made(unittest.TestCase):
     def look(self, lines, records=(), pins=PINS, upstream=None):
         return forms.look(self.table(*lines), self.root, list(records), SCHEDULE, pins, LOCK, {}, {}, upstream)
 
+    def test_a_fastest_form_needs_an_answer_for_every_kind_of_trial(self):
+        for column in forms.TRIED:
+            with self.subTest(column=column), self.assertRaisesRegex(forms.Broken, column):
+                self.table(line(**{column: ""}))
+
     def test_a_table_that_is_not_whole_is_refused(self):
         for bad in ([line(), line()], [line(), line(id="b")], [line(devices="Phone S"), line(id="b")], [line(proof="heard")], [line(status="best")],
                     [line(times="any: decode_tps 0.9")], [line(times="any: speed 2")], [line(times="decode_tps 2")], [line(shows="engine_version b200")],
@@ -404,6 +409,9 @@ class TheTableOfThisRepository(unittest.TestCase):
         self.assertIsNone(board.widths.line("mac", "GPU", "ttft_ms", "short-chat", new))
         self.assertEqual(board._reserved_line("mac", ("llama.cpp", {"device": new}), "ttft_ms")["how"], "by its design")
         self.assertEqual(board._reserved_line("mac", ("llama.cpp", {"device": "Mac16,9"}), "ttft_ms")["how"], "measured")
+        for device in (new, "Mac16,9"):
+            line = board.prompt_clock.usual_step(record(platform="mac", runtime="litert-lm", device=device), "")
+            self.assertEqual(line["whole"] == "1.2448", device == "Mac16,9")
 
     def test_the_leads_that_the_trials_of_2026_12_23_are_about(self):
         _, found = forms.run(forms.ROOT)

@@ -218,7 +218,7 @@ def _versions_on_devices(data):
 
 
 def device(data, ident):
-    name, note = device_name(ident, data["folder"].sessions.values())
+    name, note = device_name(ident, data["folder"].named())
     return f"{name} (cloud)" if note.startswith("cloud") else name
 
 
@@ -240,7 +240,10 @@ def headline(data):
         return f"With {task}: {' '.join(case_words(data, row) + '.' for row in rows)}"
     groups = collections.defaultdict(list)
     for row in rows:
-        groups[S.matching_file(row)].append(row)
+        counted = dict(row, cells=releases(row))
+        counted["against"] = S.reference(counted)
+        if S.shows(counted) and S.rivals(counted):
+            groups[S.matching_file(counted)].append(counted)
     same = groups[True]
     text = (_count_cases(data, same, subject, task) if same else
             f"With {task}, no case had two runtimes with files of the same bits." if not groups[None] else
@@ -322,21 +325,34 @@ def _number(row, runtime, metric):
     return f"{'about ' if span else ''}{number(metric, value)}"
 
 
+def releases(row, runtimes=None):
+    """Only numbered releases can contribute to a comparison count."""
+    return {rt: line for rt, line in row["cells"].items()
+            if (runtimes is None or rt in runtimes) and not judge.release_mark(line["current"]["a"])}
+
+
+def green(row, metric, mine=None, runtimes=None):
+    """(the runtimes whose number is green in a row, does the row carry a ※), by the function that paints it (standings.marks). mine: the runtime that the
+    row is read from; no runtime is named where its number is held against no other, for a number alone has no colour and a grey one is left out."""
+    found = S.marks(row, metric, releases(row, runtimes))
+    held = not mine or any(mine in pair for pair in found.pairs)
+    return [rt for rt, rank in found.marks.items() if rank == "best" and held], bool(found.note or found.wide or found.notes)
+
+
 def painted(rows, subject, runtimes=None):
     """'In decode, LiteRT-LM is the fastest in 12 rows, level with the fastest in 9 and behind in 7; 20 of these 28 rows carry ※.': what the colours of
-    these rows add up to, counted by the function that paints them (standings.marks), "" = they have none. It counts what a reader sees. Which
+    these rows add up to, counted by the function that paints them (standings.marks), "" = they have none. Only numbered releases enter the count. Which
     runtime is faster is another question, and only the rows with an order answer it (who_counts)."""
     out = []
     for metric in S.SPEEDS:
         count, noted = collections.Counter(), 0
         for row in rows:
-            eligible = [rt for rt, line in row["cells"].items() if (runtimes is None or rt in runtimes) and not judge.release_mark(line["current"]["a"])]
-            found, mine = S.marks(row, metric, eligible), row["against"]
-            green = [rt for rt, rank in found.marks.items() if rank == "best"]
-            if not green or subject and not any(mine in pair for pair in found.pairs):
-                continue        # a number alone has no colour, and a grey one is held against no other
-            count[("ahead" if green == [mine] else "level" if mine in green else "behind") if subject else green[0] if len(green) == 1 else "level"] += 1
-            noted += bool(found.note or found.wide or found.notes)
+            mine = row["against"]
+            best, marked = green(row, metric, mine if subject else None, runtimes)
+            if not best:
+                continue
+            count[("ahead" if best == [mine] else "level" if mine in best else "behind") if subject else best[0] if len(best) == 1 else "level"] += 1
+            noted += marked
         if not count:
             continue
         every, level = sum(count.values()), 0 if subject else count.pop("level", 0)
@@ -464,11 +480,11 @@ NO_DIFFERENCE = "no clear difference"
 WAYS = {"ahead": "ahead of", "behind": "behind"}
 
 
-def common_reason(rows):
+def common_reason(rows, metrics=S.SPEEDS):
     """What stands in the way of an order most often, in short words."""
     count = collections.Counter()
     for row in rows:
-        for metric in S.SPEEDS:
+        for metric in metrics:
             for rt in S.named(row)[1:]:
                 way, why = S.stands(row, rt, metric)
                 count.update([words for words, _, _ in why] or [f"their numbers show {NO_DIFFERENCE}"] * (way == "level"))
@@ -856,7 +872,7 @@ def own_lines(data):
         worse, better = ([c for c in items if (c["pct"] < 0) is side] for side in (True, False))
         parts = [missing_words(data, lost)] if lost else []
         parts.append(change_line(data, worse, "worse"))
-        parts.append(f"{plural(numbers(better), 'number')} got better." if worse and better else change_line(data, better, "better"))
+        parts.append(f"{plural(numbers(better), 'number')} got better ({by_runtime(data, better)})." if worse and better else change_line(data, better, "better"))
         parts += [moved_line(data, [c for c in moved[label] if (c["pct"] < 0) is side]) for side in (True, False)]
         parts.append(archives_line(data, labels - {label}))
         out.append(" ".join(filter(None, parts)))
@@ -1186,7 +1202,7 @@ def falls(data):
 
 
 def _plain_name(data, ident):
-    return device_name(ident, data["folder"].sessions.values())[0]
+    return device_name(ident, data["folder"].named())[0]
 
 
 def _where(data, row):

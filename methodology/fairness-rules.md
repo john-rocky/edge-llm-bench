@@ -13,7 +13,9 @@ with the proof, what was tried to find it (§16.8), and what is still to be meas
 lists and the records against it. It names the rows that run another form, and the forms that are to be checked again because a
 newer release is pinned or out.
 
-Not yet: some rows run an older or a slower form; the program names them, and §16.8 and §16.9 give the reasons.
+Not yet: some rows run an older or a slower form; the program names them, and §16.8 and §16.9 give the reasons. On `./bench page`,
+every speed measured with an older release or a different file, thread count or setting than the one listed
+carries ※ and has a note below the comparison table.
 
 The full rules:
 
@@ -456,7 +458,7 @@ the thermal status stays at 0. The ceiling can recover before the next check. Sa
   `llama.cpp-gpu` (Adreno GPU through OpenCL), `litert-lm-npu` (NPU through the Qualcomm
   dispatch), `litert-lm-gpu` (GPU), `executorch-vulkan` (Vulkan delegate, GPU) and
   `executorch-qnn` (QNN delegate, NPU), the set `render_leaderboard.CPU_CAP_EXEMPT_ARMS` — a
-  flagged run pools, counted, however far the ceiling fell, and the number carries
+  flagged run counts however far the ceiling fell. The dashboard shows
   `◇ cpu-capped, counted (accelerator arm), max drop D % (k of N runs)`, D the largest
   `cpu_cap_drop_pct` among those runs. The CPU arms (`llama.cpp`, `litert-lm-cpu`,
   `executorch-xnnpack`, `onnxruntime-genai-cpu`, `litert-cpu`) keep the line for short-chat
@@ -479,7 +481,7 @@ the thermal status stays at 0. The ceiling can recover before the next check. Sa
   `native-benchmark-*` entries on 2026-12-23). A long-input task is one whose fixed input is
   1,024 tokens or more (`render_leaderboard.LONG_INPUT_TOKENS`, `is_long_input_task`): the
   `long-context-<P>-gen<D>` prompts and `native-benchmark-<P>x<D>` with P at or above it. On
-  Android, a capped CPU run of such a task pools at any fall subject to the release limits below. The cell carries
+  Android, a capped CPU run of such a task counts at any fall subject to the release limits below. The dashboard shows
   `◇ cpu-capped, counted (long input), max drop D % (k of N runs)`, where D is the
   deepest clock-ceiling fall among the counted runs. For shorter CPU tasks the 15 % line applies unless the start was free.
   - A `native-benchmark-*` run counts so only from a fixed release of its engine on: LiteRT-LM v0.21.0, llama.cpp b13368,
@@ -511,7 +513,7 @@ the thermal status stays at 0. The ceiling can recover before the next check. Sa
   Re-render the surfaces with the default options using the existing summary, which depends
   on neither exemption.
 - A launch that starts under a free ceiling counts at any fall (2026-12-23): `cpu_cap_start_drop_pct` of 5 or less. How far the ceiling
-  falls afterwards is the engine's own work, and its user gets exactly that speed. The number carries
+  falls afterwards is the engine's own work, and its user gets exactly that speed. The dashboard shows
   `◇ cpu-capped, counted (free at the start), max drop D % (k of N runs)`. The line stays for launches whose start is not on record or was lowered.
 - In the tables that our scripts write, no cell stays empty for this line alone (2026-12-23). When no launch of its newest set
   of runs counts and some are out only for the 15 % line, it shows the middle of those (`render_leaderboard.cell_row`), with the
@@ -524,10 +526,15 @@ the thermal status stays at 0. The ceiling can recover before the next check. Sa
   be excluded by the 15 % line and marks them with a warning and the deepest fall.
 - Phones of a shared lab (2026-12-23): the page of `./bench page` counts every capped CPU
   run of a phone whose device name carries its lab unit (`(DDP <unit>)`,
-  `render_leaderboard.on_lab_phone`), with ◇ and the deepest fall beside the number. Such a
+  `render_leaderboard.on_lab_phone`). Such a
   phone holds its clock below the maximum from the start of every run (28 % on the Galaxy S26
   unit of 2026-12-23), so past the line its CPU would never have a number. The dashboard and
   the leaderboard keep the line.
+- In the comparison tables of `./bench page`, ※ beside a number refers to a note below the table. If the CPU clock limit
+  fell more than 15 % from its starting level in a counted launch (`render_leaderboard._ceiling_fell`), the note names
+  the model, runtime and largest fall. The accelerator arms above are exempt. When most rows of a table with several
+  rows have such a number, one sentence names the exceptions. The fall changes neither colours nor order. A limit
+  already low at the start has its own note and can prevent an order. The folded runs give the clock readings in words.
 - Charging is not stopped to avoid the cap: the weekly job is unattended and a session
   outlasts the battery. A CPU arm's cell subject to the 15 % line whose every run is capped
   past it keeps its note, and has no order, until a session gives it a run that counts. The GPU
@@ -1012,14 +1019,16 @@ Not yet:
 - In LiteRT-LM's text rows on the Mac and the iPhones from before 2026-12-23 our app set the sampler (top-k 40 at temperature
   0; §1).
 
-### 16.6 A short chat has no prompt speed
+### 16.6 Comparing a short chat
 
-A prompt of fewer than 128 tokens is too short for a speed, and the short chat has about 20. With most model files LiteRT-LM
-fills a step of 128 tokens, so 2 tokens take as long as 100, and a single reply step is up to half of the prompt's time. The
-number stays visible, without an order, and where an order is asked for the answer is "too few prompt tokens for a speed". What
-can be compared is the time to the first token.
+The page colors the numbers using the short chat lines in [widths.tsv](widths.tsv).
+On the CPU of a published Android phone the widths are 5 % for replies, 80 % for prompts and 40 % for the first token.
 
-For the public Android CPU records the short-chat widths correspond to ratios of 1.80 for prompt speed
+A short chat has about 20 prompt tokens. With most model files LiteRT-LM fills a step of 128 tokens, so 2 tokens take
+as long as 100, and a single reply step can take half the prompt's time. Below 128 tokens, the prompt speed alone cannot
+prove one runtime faster. An order then says "too few prompt tokens for a speed". The first token can still give an order.
+
+For the published records of Android CPUs the short-chat widths correspond to ratios of 1.80 for prompt speed
 and 1.40 for time to the first token. On the Galaxy S26 GPU the ratios are 1.15 for reply speed, 1.20 for
 prompt speed and 1.15 for time to the first token. The prompt width describes variation only (16.11).
 
@@ -1146,9 +1155,9 @@ One runtime is called faster only when all of these hold:
      order and no place in a count until the file is published, or the row is measured again with a file that readers can get.
      This is the same for every runtime, LiteRT-LM too. `./bench compare` on your own machine asks nothing about files.
 5. **A real gap.** The slowest launch of the faster side is above the fastest launch of the slower side (a side with one launch:
-   its counted passes), and the medians are more than 5 % apart; for the time to the first token also more than 10 ms. On an
-   Android phone one program was further than that from itself in one session. There the medians have to lie more than 10 %
-   apart on the CPU, and on the GPU more than 20 % in the reply and 30 % in the prompt and the first token. A short chat has
+   its counted passes). In one session the medians must differ by more than the width for that test. For the time to the
+   first token they must also differ by more than 10 ms. For texts the width is 5 % outside Android. On the published Android phones it is
+   10 % on the CPU and, on the GPU and NPU, 20 % for replies and 30 % for prompts and the first token. A short chat has
    widths of its own on every device. For the first token the width on the GPU is 20 % on a Mac or an iPhone and 15 % on
    Windows. For Android the public table gives 15 % on the GPU and 40 % on the CPU. The CPU of a Mac takes 10 %.
    Each group of phones has its own table (see Colors of a row). Each of these distances is read at the far end of
@@ -1241,10 +1250,10 @@ does when it is known to change one of the two numbers by more than 5 %, until t
 "About the same speed" is a result, not an open question, and it needs a proof of its own: that no order is possible does not
 show that two numbers are alike. We say it only of two numbers that meet every other condition, in two cases:
 
-- **In one session,** when the gap is within the plain line of no. 5: "about the same speed (within 5 %)", on an Android phone's
-  CPU within 10 %. Where that line is wider than 10 %, as with a long text on an Android GPU, no two numbers are called the
-  same. Every run of both sides has to lie as near to the middle between the two numbers. Where a single launch or other
-  programs beside a launch made the pair's line wider, the pair stays open.
+- **In one session,** when the gap is within the width of no. 5. For example, on the CPU of a published Android phone the reply speeds
+  must be within 10 % for a text or 5 % for a short chat. Where the width exceeds 10 %, as for a text on an Android GPU,
+  no two numbers are called the same. Every run of both sides has to lie as near to the middle between the two numbers.
+  Where a single launch or other programs beside a launch made the pair's line wider, the pair stays open.
 - **Between two sessions,** when the gap and what one and the same program differs by between sessions there stay within 10 %
   together: "about the same speed (within 10 %)". Every run has to lie within 10 % of that middle.
 
@@ -1314,13 +1323,17 @@ Not yet, our tables ask for less than this:
   recommends; and the file that the maker publishes for this place of compute. When a place of compute is measured again, every
   runtime there gets the same kinds. Where only one side of a pair was tried, the pair says so.
   [fastest-forms.tsv](fastest-forms.tsv) names for each fastest form what was tried of each kind, with the day and the records,
-  or "not tried". Not yet: no pair says it.
+  or "not tried". On the page, "What was tried to find each runtime's fastest form" links to the records, and the folded
+  reasons under each model name the trials made for one side only.
 - Which of the maker's forms of one release runs is a setting too: the released binary, a package, or a build of the release tag
   after the maker's own recipe. The form that people get first is the default. Another one that people can download replaces it
   by the same test, and the slower form then keeps a row under a name of its own. A form that is in no released file never
   replaces the released one, however fast it is: a nightly build, our own build with an option that the maker documents, a
   repair that no release has yet. It is measured in one session with the released form, in turn, and stands beside it under its
-  own name. This is the same for every runtime.
+  own name. On `./bench page` the full comparison folds away when a numbered release stands beside an unnumbered
+  build or when a column forces the default CPU library. The open table colours the remaining numbers together.
+  If the unnumbered build beats the release by the table's margin for that measure, the release gets ※ and the note
+  "another form measured faster". Forcing the default library does not count as another form.
 - <a id="second-form-rule"></a>A runtime whose maker publishes it as two programs is one runtime, and one of the two forms is
   the counted one. For MLX on the Mac that is the Swift package. Where a pair run in turn has shown the other form more than 5 %
   faster on the whole task for one model, both forms count for that model (`methodology/second-forms.tsv`), and the comparison
@@ -1598,20 +1611,19 @@ which counter sees what.
   Two GPUs on one computer have separate rows. The colors go by the numbers. Two numbers within the width for that
   kind of device, processor, task and number count as about the same. Every runtime in the row uses the same width.
   A width over 100 % gives no green or red.
-  The public widths and counts are in `methodology/widths.tsv`. A public NPU without a line there uses the GPU line.
+  The public widths and counts are in `methodology/widths.tsv`. An NPU of a published phone without a line there uses the GPU line.
   For Android phones listed in `devices/unpublished.tsv` the widths come from `methodology/widths-local.tsv` in your own checkout.
   If the table or line is missing, Android phones use 10 % on the CPU. On the GPU and NPU they use 20 % for replies
   and 30 % for prompts and the first word. The default elsewhere is 5 %.
   The count compares launches of the same model file in one session. For texts of 1,000 tokens or more it uses files
   of LiteRT-LM and llama.cpp. The table gives the largest differences, including those beyond the width.
   For the short chat the count takes the smallest multiple of 5 % that at most one set in twenty exceeds.
-  In the public Android records the widths for reply speed, prompt speed and time to the first token are
-  5 %, 80 % and 40 % on the CPU and 15 %, 20 % and 15 % on the Galaxy S26 GPU. The NPU uses 40 % for the first token.
+  In the published Android records the widths for reply speed, prompt speed and time to the first token are
+  5 %, 80 % and 40 % on the CPU and 15 %, 20 % and 15 % on the Galaxy S26 GPU. The NPU uses 30 %, 25 % and 40 % respectively.
   Most devices start the short chat too seldom in one session, so the count compares one session with the next.
   On the GPU of a Galaxy S26 the speed depends on what ran before. The Windows counts come from one night on one laptop.
   Linux and most NPUs use the widest measured neighbor below 100 % when there are too few sets.
-  An order has more conditions (16.7, no. 5). `./bench compare` uses `scripts/row_colours.py`.
-  The history page uses the ranking rule below.
+  Both `./bench page` and `./bench compare` use `scripts/row_colours.py`. An order has more conditions (16.7, no. 5).
   - Green and bold: no other number of the row is faster by more than that. Numbers that are about the same are all green. The
     bold print is for readers who cannot tell the colors apart.
   - Red: no other number of the row is slower by more than that, and it is not about the same as a green number.
@@ -1636,17 +1648,16 @@ which counter sees what.
 - A number that was typed in from a report, for every runtime alike: where nobody can download the report's file, a stored
   record with a public file takes its place. A record of an older version takes it only when it is faster. A typed number that
   stays says "its file is not public" where that is so.
-- Not yet, the colors of today: `ranks` calls a number the best of its row when it has an order ahead of every other number of
+- In the Markdown tables, `ranks` calls a number the best of its row when it has an order ahead of every other number of
   the same place of compute, and the worst when it is behind every one of them. An order that is read from an older session, or
   that holds only by the counted size of 16.7, no. 6, gives no color there. A number whose reply fails the check of §12 is left
-  out first, and so is a second file of the same runtime. No note beside the number says which ones were left out. Our history
-  page colors only among the files with the same bits.
+  out first, and so is a second file of the same runtime. No note beside the number says which ones were left out.
 - A program can hand over open questions in a file (`read_questions` has the format, `question_cell` the words for a cell). A
   line, key or filter that is not known here stops the reader. A line that asks what a rule of this section answers from the
   records (`ANSWERED_BY_A_RULE`: the state, the clocks, the launches in turns) has no say there. What nobody has measured takes
   no order away. On a phone's CPU llama.cpp may be faster with a Q4_0 file than with the file of the row: the row and the order
   say that this file was not tried (`UNTRIED_FILE`).
-- A number has the mark `⇡` in the tables and dashboards that our scripts write when its runtime has a faster public form than
+- A number has the mark `⇡` in the leaderboard and dashboard when its runtime has a faster public form than
   the one it ran in, and a note names that form (`faster_form`). A form counts when somebody measured its gain or its maker
   names it. The forms come from `methodology/fastest-forms.tsv`. The mark itself changes no order. The measured size of the form
   behind it can (16.7, no. 6).

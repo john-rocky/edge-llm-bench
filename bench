@@ -20,6 +20,8 @@
                   # (docs/memory-of-one-run.md)
   ./bench where <model> <device> [runtime]  # of one row: its records, its place on the page, when it is measured next, and
                   # the command that measures it now (docs/profiling-subcommand-design.md)
+  ./bench answers <model> [--set w4] [--dry-run]   # count right answers to 300 school maths questions
+  ./bench answers --missing [--hours H] [--max-gb G] [--dry-run]
   ./bench compare --list
   ./bench compare <model> [--set w8|w4|...] [--device s26|...] [--dry-run | --fetch] [--now] [--verbose]
                   # one model's files of the same bits across runtimes, on this computer (a Mac, the CPU of a
@@ -531,11 +533,12 @@ def main():
         return subprocess.call([PY, os.path.join(ROOT, "scripts", "where_row.py"), *forwarded[1:]])
 
     sub.add_parser("compare", help="measure one model in several runtimes, on this computer or a phone")
-    if forwarded[:1] == ["compare"]:
-        # This process becomes compare.py. Waiting for it as a child, bench would kill it 0.25 s after a Ctrl-C, before
+    sub.add_parser("answers", help="count right answers to school maths questions")
+    if forwarded and forwarded[0] in ("compare", "answers"):
+        # This process becomes the command. Waiting for it as a child, bench would kill it 0.25 s after a Ctrl-C, before
         # it has stopped the engine and removed the links to the model files.
         # Windows has no such step: there os.execv starts a second process and ends this one, and the shell goes on.
-        command = [PY, os.path.join(ROOT, "scripts", "compare.py"), *forwarded[1:]]
+        command = [PY, os.path.join(ROOT, "scripts", forwarded[0] + ".py"), *forwarded[1:]]
         if sys.platform == "win32":
             return subprocess.call(command)
         os.execv(PY, command)

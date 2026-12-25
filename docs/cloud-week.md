@@ -216,7 +216,7 @@ They are in `cloud-week-results/` beside your settings, and in the bucket under 
 
 | | |
 |---|---|
-| `page/index.html` | the page |
+| `page/index.html` | the page: the speeds of the runtimes side by side and, where two files were asked the same 300 school maths questions, how many each solved. A file that got one of the four short questions of the [check of the model list](model-list.md) wrong is named at the end |
 | `page/digest.txt` | the short text |
 | `page/changes.json` | what changed, as data |
 | `raw/` | the records of every phone and run; in the bucket one `.tar.gz` each |

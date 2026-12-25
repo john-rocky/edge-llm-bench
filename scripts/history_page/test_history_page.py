@@ -14,6 +14,7 @@ import io
 import itertools
 import json
 import os
+import pathlib
 import re
 import shlex
 import shutil
@@ -28,18 +29,23 @@ from pathlib import Path
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path[:0] = [HERE, os.path.dirname(HERE)]
+import asked  # noqa: E402
 import digest  # noqa: E402
+import first_screen  # noqa: E402
 import history  # noqa: E402
+import names  # noqa: E402
 import news  # noqa: E402
 import page as page_module  # noqa: E402
 import records  # noqa: E402
 import regression_watch  # noqa: E402
 import render_leaderboard as judge  # noqa: E402
 import same_way  # noqa: E402
+import school_maths  # noqa: E402
 import standings  # noqa: E402
 from reasons import reason_text  # noqa: E402
 import build_summary  # noqa: E402
 from build_summary import DEVICE_FIELDS  # noqa: E402
+from gsm8k_answer import extract  # noqa: E402
 
 SET_LINE, judge.set_line = judge.set_line, lambda plat, where, metric, task="", device="": judge.APART
 judge.fastest_forms.TABLE = "none"      # the records here are made up, and the repository's own table says nothing of them
@@ -408,13 +414,16 @@ class HistoryPage(unittest.TestCase):
                 self.assertEqual(page.count("Raise dollars_per_week."), 1)
 
     def test_a_row_that_is_not_measured_again_keeps_its_numbers(self):
-        """Its reason stands under the reply speed; no number, order or count moves."""
+        """The reason stands under the table. The numbers, order and counts stay the same."""
         self.results.weeks(["v0.20.0", "v0.21.0"])
         plain, told, words = self.page(), self.digest()[0], "not measured on this phone since 7 October 2026"
         with unittest.mock.patch.object(judge, "not_again", return_value=words):
             page = self.page()
-            self.assertGreaterEqual(page.count(f"<small>{words}</small>"), 2)          # the first table and the device's own
-            self.assertEqual((page.replace(f"<small>{words}</small>", ""), self.digest()[0]), (plain, told))
+            self.assertIn(f"※ {words}: Qwen3-0.6B", page)
+            def numbers(text):
+                return re.findall(r'(<td[^>]*>)(?:<a [^>]+>)?([0-9.,]+|—)', text)
+            self.assertTrue(numbers(plain))
+            self.assertEqual((numbers(page), self.digest()[0]), (numbers(plain), told))
 
     def test_what_the_text_check_looks_for(self):
         for task in ("short-chat", LONG):
@@ -423,7 +432,7 @@ class HistoryPage(unittest.TestCase):
 
     def test_a_row_of_one_day_waits_for_its_chart(self):
         self.results.weeks(["v0.21.0"])
-        self.assertIn("1 model without a chart: not measured a second time yet.", self.page().replace("\xa0", " "))
+        self.assertIn("A model without a chart was not measured a second time yet.", self.page().replace("\xa0", " "))
 
     subject = ("--subject", "litert-lm")
 
@@ -470,33 +479,59 @@ class HistoryPage(unittest.TestCase):
         self.results.session("2026-12-23", [("litert-lm-gpu", "v0.21.0", 100, 1000, {"sampler": "model file: temperature 0.6"}),
                                            ("llama.cpp-gpu", "b13500", 108, 1000)], run="0001")
         page = self.page()
-        self.assertEqual(self.ranked(page), (["108"], ["100"]))
-        self.assertNotIn('108<span class="sr"> fastest', page)
-        self.assertNotIn('100<span class="sr"> slowest', page)
-        self.assertNotIn("108<sup", page)
+        # Both numbers are green within the GPU's width. The allowance for drawing takes away the order.
+        self.assertEqual(self.ranked(page), (["100", "108"], []))
+        self.assertIn(judge.SAMPLER_COST, self.digest()[0])
+        first = page.split('<table class="lead">', 1)[1].split("</table>", 1)[0]
+        self.assertEqual(first.count('<span class="sr"> green</span>'), first.count('class="sr"'))     # the colour, no order
+        self.assertNotIn(judge.DRAW_NOTE, first)
 
     def test_file_sampler_under_the_table_and_in_the_run_details(self):
         how = "top-k 20, top-p 0.95, temperature 0.6"
         self.results.session("2026-10-08", [("litert-lm-cpu", "v0.21.0", 40.0, 400.0, {"sampler": "model file: " + how}),
                                            ("llama.cpp", "b9000", 30.0, 300.0)])
         page = self.page()
-        self.assertIn('</table><p class="soft">Some replies were drawn at random', page)
+        self.assertIn('</table><ul class="under"><li>' + judge.DRAW_NOTE + '</li>', page)
         self.assertIn("<small>tokens drawn as the model file asks: " + how + "</small>", page)
         self.assertNotIn("※ tokens drawn", page)
 
+    def test_only_tables_showing_the_build_and_draw_have_their_notes(self):
+        how = {"sampler": "model file: temperature 0.6", "gpu": ("dumpsys-gpu-gpumem", 1900.0, 300.0, 1500.0)}
+        self.results.session("2026-12-23", [("litert-lm-gpu", "main-1234", 100, 1000, how), self.theirs], run="0001")
+        page = self.page()
+        self.assertIn('best">100*', page)
+        self.assertIn("GPU 1,900*", page)
+        self.assertIn("<td>1,900*</td>", page)
+        self.assertFalse(digest.painted([self.marks()[2]], "LiteRT-LM"))
+        tables = re.findall(r'(<table.*?</table>)(<ul class="under">.*?</ul>)?', page, re.S)
+        for table, notes in tables:
+            marked = "*" in table
+            for text in (judge.BUILD_NOTE, judge.DRAW_NOTE):
+                self.assertNotIn(text, table)
+                self.assertEqual(notes.count(text), int(marked), table)
+            if marked:
+                self.assertNotIn("among the", table)     # a hidden word gives the colour, no order
+        self.assertNotIn("※ " + judge.NO_RELEASE, page)
+
+    def test_the_digest_counts_only_pairs_of_numbered_releases(self):
+        rows = [self.ours, self.theirs]
+        for model in ("Tiny-1B", "Other-2B"):
+            rows.extend([(self.ours[0], "main-1234", 100, 1000, {"model": model}), (*self.theirs, {"model": model})])
+        self.results.session("2026-12-23", rows, run="0001")
+        text = self.digest()[0]
+        self.assertIn("in 1 case (model and processor): decode faster in 1", text)
+        self.assertNotIn("not ranked in 2", text)
+
     def test_a_file_made_for_the_gpu_on_a_cpu(self):
-        """The words stand at each speed of the CPU, in the first tables and in those of the device, never at the GPU's; the first tables lose
-        them with the first run of the other file."""
+        """The short note and the full reason name the affected CPU run until the other file is measured."""
         wrong, right = (("litert-community/LFM3-1.7B-LiteRT", f"LFM3-1.7B_mixed_int4_{x}ekv2048.litertlm") for x in ("gpu_", ""))
-        for day, file, times in (("2026-10-08", wrong, (2, 6)), ("2026-10-15", right, (0, None))):    # both speeds; the two and the first token, twice
+        for day, file in (("2026-10-08", wrong), ("2026-10-15", right)):
             self.results.session(day, [("litert-lm-cpu", "v0.21.0", 40.0, 400.0, {"source": file}), ("litert-lm-gpu", "v0.21.0", 60.0, 900.0, {"source": wrong}),
                                        ("llama.cpp", "b9000", 30.0, 300.0, {"source": ("LiquidAI/LFM3-1.7B-GGUF", "LFM3-1.7B-Q4_K_M.gguf")})])
             page = self.page()
-            front, device = page.split('<section id="changed">')[0], re.search(r'<section id="sm-[^"]*">(.*?)</section>', page, re.S).group(1)
-            found = [[c for c in re.findall(r"<td[^>]*>(.*?)</td>", text, re.S) if "ran with the file made for the GPU" in c] for text in (front, device)]
-            for cells, count in zip(found, times):
-                self.assertIn(count, (None, len(cells)), day)
-                self.assertFalse([c for c in cells if re.search(r"\b([36]0\.0|[39]00)\b", c)], "at a number of the GPU or of llama.cpp")
+            self.assertEqual(page.count("※ ran with the file made for the GPU: LFM3-1.7B"), int(file == wrong), day)
+            reasons = re.findall(r"Ran with the file made for the GPU. <small>(.*?)</small>", page)
+            self.assertEqual(reasons, ["LiteRT-LM, LFM3-1.7B, Galaxy S26 CPU"] if file == wrong else [], day)
 
     def test_a_version_against_itself_keeps_the_number_of_its_own_row(self):
         """A list may run the pinned version a second time from another folder (beside= names it): that is no run of the pinned row."""
@@ -525,7 +560,7 @@ class HistoryPage(unittest.TestCase):
             self.results.session("2026-12-24", [file_row("mixed_int4_gpu"), file_row("int4_gpu")], run="0002")
             page = self.page()
             self.assertNotIn("it has not been measured here yet", page)
-            self.assertIn("See LiteRT-LM in the LFM3 1.7B 4-bit row on the Galaxy S26 (cloud), GPU, 1,024 tokens in, 256 tokens out.", page)
+            self.assertIn("See LiteRT-LM in the LFM3-1.7B 4-bit row on the Galaxy S26 (cloud), GPU, 1,024 tokens in, 256 tokens out.", page)
 
     def test_a_number_says_what_is_known_to_hold_it_down(self):
         """Each speed of the release that is known for it, in the first tables and in those of the device, and no other number."""
@@ -537,11 +572,12 @@ class HistoryPage(unittest.TestCase):
         with open(os.path.join(self.results.path, "page", "index.html")) as fh:
             text = fh.read()
         sections = [("front", text.split('<section id="changed">')[0]), *re.findall(r'<section id="([^"]+)">(.*?)</section>', text, re.S)]
-        cells = {name: [re.sub(r"(<[^>]*>|\s)+", " ", c) for c in re.findall(r"<td[^>]*>(.*?)</td>", text, re.S)] for name, text in sections}
-        words = "a release that reads a long prompt too slowly on this phone"
-        at = {name: sum(words in c for c in found) for name, found in cells.items()}
-        self.assertEqual({name: n for name, n in at.items() if n}, {"front": 2, "sm-s942q": 6})     # both speeds; the two and the first token, twice
-        self.assertFalse([c for found in cells.values() for c in found if words in c and not re.search(r"\b(4[01]|24,976)\b", c)])     # at ONNX Runtime's numbers only
+        words, whole = "slow release for long prompts", "a release that reads a long prompt too slowly on this phone"
+        at = {name: [note for notes in re.findall(r'<ul class="under">(.*?)</ul>', found, re.S) for note in re.findall(r"<li>(.*?)</li>", notes) if words in note] for name, found in sections}
+        self.assertEqual({name for name, notes in at.items() if notes}, {"front", "pixel-8a", "sm-s942q"})
+        self.assertEqual({note for notes in at.values() for note in notes}, {f"※ {words}: Qwen3-0.6B (ONNX Runtime)"})
+        places = re.search(rf"<li>{whole.capitalize()}[^<]*<small>(.*?)</small></li>", html.unescape(text))[1]
+        self.assertEqual(sorted(places.split("; ")), ["ONNX Runtime, Qwen3-0.6B, Galaxy S26 CPU"])     # ONNX Runtime's numbers only
 
     def run_command(self, *args):
         """-> (exit code, what the command printed)."""
@@ -569,6 +605,9 @@ class HistoryPage(unittest.TestCase):
         with open(os.path.join(self.results.path, "page", "index.html")) as fh:
             text = fh.read()
         for outside in re.findall(r'(?:src|href)="(https?:[^"]*)"|url\(|@import|<link', text):
+            if outside in {page_module.trial_cell(x[k]).split('"')[1] for x in judge.fastest_forms.table() for k, _ in page_module.TRIALS
+                           if re.match(r"\d{4}-", x[k])}:
+                continue
             self.assertIn(outside, ("https://github.com/john-rocky/edge-llm-bench",
                                     "https://github.com/john-rocky/edge-llm-bench/blob/main/methodology/memory.md#peak-memory",
                                     "https://github.com/john-rocky/edge-llm-bench/blob/main/docs/what-the-numbers-mean.md",
@@ -579,8 +618,16 @@ class HistoryPage(unittest.TestCase):
     def ranked(self, page):
         """(the numbers called the fastest, the ones called the slowest) in the first tables for decode. Whether a prompt speed has an
         order is the judge's matter: test_a_pair_has_the_answer_of_the_judge."""
-        tables = "".join(t for t in re.findall(r'<table class="small">.*?</table>', page, re.S) if "<b>Decode</b>" in t)
-        return tuple(re.findall(rf'<td class="{rank}">([\d,.]+)', tables) for rank in ("best", "worst"))
+        out = {"best": [], "worst": []}
+        for table in re.findall(r'<table class="lead">.*?</table>', page, re.S):
+            if 'class="metric">Decode' not in table:
+                continue
+            many = table.count('class="rt"') // table.count('class="metric"')
+            for row in re.findall(r"<tr>.*?</tr>", table.split("<tbody>")[1], re.S):
+                for cell in re.findall(r"<td.*?</td>", row, re.S)[:many]:
+                    if found := re.match(r'<td class="(?:first )?(best|worst)">([\d,.]+)', cell):
+                        out[found[1]].append(found[2])
+        return out["best"], out["worst"]
 
     # ---------------------------------------------------------------- a version against another
 
@@ -661,8 +708,9 @@ class HistoryPage(unittest.TestCase):
                          ["adb:s26", "ddp:m1q-36", "ddp:caiman-35", None])
 
     def test_what_a_reason_says_of_another_build_links_to_its_runs(self):
-        # A reason in an older report. Current build gains come from the table of public forms.
-        said = "the Snapdragon build of the same release read a 1K prompt more than three times as fast"
+        with open(os.path.join(records.ROOT, "methodology", "fastest-forms.tsv"), encoding="utf-8") as fh:
+            trial = next(line.split("\t")[0] for line in fh if line.startswith("android-s26-cpu-llama.cpp\t"))
+        said = f"measured in turns; {trial} in methodology/fastest-forms.tsv"
         self.assertEqual(said.count(page_module.BUILD_WORDS), 1, said)
         self.assertEqual(page_module.linked(said + " <b>"), said.replace(page_module.BUILD_WORDS, f'<a href="{page_module.BUILD_PAGE}">{page_module.BUILD_WORDS}</a>') + " &lt;b&gt;")
         self.assertEqual(page_module.linked("not timed in the same state"), "not timed in the same state")
@@ -1017,7 +1065,7 @@ class HistoryPage(unittest.TestCase):
             text, changes = self.digest()
             page = self.page()
         self.assertIn("decode with Qwen 3 0.6B (text only) on the Galaxy S26", text)
-        self.assertIn("Qwen 3 0.6B (text only)", page)
+        self.assertIn(">Qwen3-0.6B (text only)</a>", page)
         self.assertNotRegex(html.unescape(re.sub(r"<[^>]*>", " ", page)), r"Qwen 3 0\.6B(?! \(text only\))")
         self.assertEqual([c["model"] for c in changes["cells"]], ["Qwen 3 0.6B"])
 
@@ -1058,7 +1106,6 @@ class HistoryPage(unittest.TestCase):
         self.assertEqual((changes["tell"], changes["open"]), (False, []))
         page = self.page()
         self.assertIn("<h3>Slower than before with the same version: 1</h3>", page)
-        self.assertIn("1 number fell with the same version</a>, in more than one run in a row.", page)
         self.assertRegex(page, "50.% vs 8 Oct, same version</small>")
         self.assertIn("by this much. Same version: its own number of that day.", page)
         text, changes = self.again(200)
@@ -1087,11 +1134,12 @@ class HistoryPage(unittest.TestCase):
         self.assertEqual([c["direction"] for c in changes["cells"]], ["lower"], text)
         self.assertRegex(text, r"50 % lower with the same version in 2 runs in a row \(other programs kept up to [23]\.\d processor cores busy meanwhile\)\.")
         page = self.page()
-        self.assertEqual(page.count("<small>beside other programs: 2.7 cores busy</small>"), 4)     # both speeds, the wide table, the narrow one
+        self.assertEqual(page.count("<li>※ other programs ran beside it: Qwen3-0.6B (LiteRT-LM)</li>"), 2)     # under the table and in the entry
+        self.assertEqual(page.count("<li>Other programs kept up to 2.7 processor cores busy beside this number."), 1)      # the whole reason, at the end
         self.assertIn("Other programs kept up to 2.7 processor cores busy beside these runs.", page)
         self.week = 10
         self.again(200)
-        self.assertNotIn("beside other programs", self.page())       # a load that is not on record is none
+        self.assertNotIn("ran beside it", self.page())       # a load that is not on record is none
 
     def test_a_night_that_measured_nothing_is_a_night_of_the_same_device(self):
         """A Mac's session names its device only in the records. Two starts that wrote none, then one that measured a row of three."""
@@ -1142,7 +1190,6 @@ class HistoryPage(unittest.TestCase):
             self.assertEqual((len(changes["open"]), len(changes["cannot_tell"]), changes["changed"], changes["tell"]), (*counts, False, False))
             self.assertEqual("othing changed" in text + page, runs == 3)
             self.assertEqual((" about the same<small>Decode, " in page, "</b> no change<small>" in page), (runs < 3 and speeds[0] == speeds[1], False))
-            self.assertEqual(f"Cannot tell for {counts[1]} numbers</a>: too few runs." in page.split('<section id="changed">')[0], runs < 3)
             self.assertEqual(f"<summary>Cannot tell: {counts[1]}. Too few runs to say that a number changed, or that it did not</summary>" in page, runs < 3)
 
     def test_too_few_runs_beside_a_change_that_is_called(self):
@@ -1283,7 +1330,6 @@ class HistoryPage(unittest.TestCase):
         self.assertIn("30 % slower in decode than v1.4.0", text)
         self.assertNotIn("more number", text)
         page = self.page()
-        self.assertIn("1 number worse</b>, 1 better</a>, all with both versions side by side.", page)
         for heading in ("Slower, or more memory: 1", "Faster, or less memory: 1"):
             self.assertIn(f"<h3>{heading}</h3>", page)
         # with a second model, and the lines so full that the good news is only counted
@@ -1303,7 +1349,7 @@ class HistoryPage(unittest.TestCase):
         self.assertNotIn("like this", text)
         self.assertIn("1 more number is not decided; the page says why.", text)
         page = self.page()
-        self.assertIn("2 numbers moved by more than 5 %, but cannot be decided yet</a>: 1 for the worse, 1 for the better.", page)
+        self.assertEqual(page.count("<h3>Not decided yet, a second session is missing: 1</h3>"), 1)
         self.assertIn("<h3>Not decided yet, a second session is missing: 1</h3>", page)
         self.assertIn("allow a verdict; 0 for the worse, 1 for the better</summary>", page)
         # the same fall a second night is certain, and said once
@@ -1520,13 +1566,9 @@ class HistoryPage(unittest.TestCase):
         self.assertIn(said, text)
         self.assertIn(f"<small>{said}</small>", page)
         self.assertIn("v0.19.0 → v0.21.0, another library on the CPU", page)
-        for table in ("small", "wide"):     # the first tables, and those of the device
-            found = re.findall(rf'<table class="{table}">.*?</table>', page, re.S)
-            self.assertTrue(found and all("<small>both (1,921 of 2,091 operations on YNNPACK)</small>" in t for t in found), table)
         self.assertIn("The library that does the arithmetic on the CPU: both (1,921 of 2,091 operations on YNNPACK).", page)
         self.assertRegex(page, r'<td class="left">v0\.19\.0<small>XNNPACK</small></td>')
-        self.assertEqual(page.count("Below each number of LiteRT-LM: which library did the arithmetic on the CPU: XNNPACK or its successor YNNPACK; "
-                                    "LiteRT-LM chooses by model since v0.21.0."), 2)      # above the first tables and above the device's own
+        self.assertEqual(page.count("Each entry names which library did the arithmetic on the CPU: XNNPACK or its successor YNNPACK; LiteRT-LM chooses by model since v0.21.0."), 1)
 
     def test_another_library_is_told_before_a_verdict_too(self):
         said = "The library that does the arithmetic on the CPU changed too: XNNPACK before, YNNPACK now."
@@ -1572,13 +1614,13 @@ class HistoryPage(unittest.TestCase):
         self.assertNotIn("changed too", self.digest()[0] + self.page())
         self.results.session("2026-12-30", [("litert-lm-cpu", "v0.19.0", 20.0, 100.0), ("litert-lm-cpu", "v0.21.0", 10.0, 50.0)], run="0002")
         self.assertNotIn("changed too", self.digest()[0] + self.page())
-        self.assertIn("<small>library not recorded</small>", self.page())
+        self.assertIn("The library that does the arithmetic on the CPU: not recorded.", self.page())
         # a later run of the same version and file kept its log: the engine chooses by the file, so the earlier run had YNNPACK on too
         took = {"backendRegistered": ["Replacing 2034 out of 2091 node(s) with delegate (YNNPackDelegate) node, yielding 59 partitions for subgraph 2 (decode)."]}
         self.results.session("2027-01-06", [("litert-lm-cpu", "v0.21.0", 10.0, 50.0, took)], run="0003")
         page = self.page()
-        self.assertNotIn("library not recorded", page)
-        self.assertIn("<small>YNNPACK on, share not recorded</small>", page)
+        self.assertNotIn("The library that does the arithmetic on the CPU: not recorded.", page)
+        self.assertIn("YNNPACK on, share not recorded", page)
 
     def test_the_gpu_has_no_word_about_the_library(self):
         self.results.session("2026-12-23", [("litert-lm-gpu", "v0.21.0", 100, 1000), ("llama.cpp-gpu", "b13500", 90, 900)], run="0001")
@@ -2333,8 +2375,8 @@ class HistoryPage(unittest.TestCase):
         self.assertIn("Not comparable with v0.20.0: LiteRT-LM v0.21.0 on the Galaxy S26 (cloud), CPU, 3 numbers: the phone's CPU clock stood lower.", text)
         page = self.page()
         self.assertIn("Not comparable with v0.20.0: LiteRT-LM v0.21.0 on the Galaxy S26 (cloud), CPU: the phone&#x27;s CPU clock stood lower. "
-                      "3 numbers: Qwen 3 0.6B.", page)
-        self.assertIn("3 numbers could not be compared with the version before</a>", page)
+                                    "3 numbers: Qwen3-0.6B.", page)
+        self.assertIn("<h3>Not comparable with the version before: 3</h3>", page)
         for words in ("v0.19.0", "igher", "nothing changed"):
             self.assertNotIn(words, text)
         self.assertNotIn("othing changed", page)
@@ -2396,9 +2438,9 @@ class HistoryPage(unittest.TestCase):
                          {("LiteRT-LM", metric, before, now, "one version, run after run", why) for metric, before, now in (("decode_tps", 40, 40), ("prefill_tps", 1300, 910))})
         page = self.page()
         self.assertIn("<b>Nothing changed among the numbers that could be compared.</b> (4 comparisons with earlier runs of the same version)", page)
-        self.assertIn("4 numbers could not be compared with earlier runs of the same version</a>", page)
+        self.assertIn("Not comparable with earlier runs of the same version: 4</h3>", page)
         self.assertIn(f"<h3>Not comparable with earlier runs of the same version: 4</h3><ul><li>Not comparable with earlier runs: {row}: {why}. "
-                      "4 numbers: Qwen 3 0.6B and Qwen 3 1.7B.</li></ul>", page)
+                      "4 numbers: Qwen3-0.6B and Qwen3-1.7B.</li></ul>", page)
         self.assertNotIn("the version before", page.split('<section id="changed">')[1].split("Not comparable")[1])
         # told from one runtime's side: nothing of it was compared, or nothing is to be said of the other one's
         self.assertIn(f"No number of LiteRT-LM could be compared with an earlier one. Not comparable with earlier runs: {row}, 4 numbers: {why}.",
@@ -2488,8 +2530,6 @@ class HistoryPage(unittest.TestCase):
         self.assertEqual((fall["metric"], fall["before"]["version"], fall["before"]["sha256"], fall["now"]["sha256"], fall["now"]["file"], fall["tell"]),
                          ("decode_tps", "v0.21.0", "a" * 64, "b" * 64, FILES["litert-lm"][1], True))
         page = self.page()
-        self.assertIn('<p><a href="#changed">Another model file than before</a>: 1 number more than 5 % lower, 0 higher. Against older versions: <a href="#changed">nothing else changed</a>.</p>',
-                      page)
         self.assertRegex(page, r"(?s)<h3>The model file is another one than before: 2</h3>.*40.% lower.*no change.*<b>Nothing else changed\.</b>")
         self.assertNotIn("not decided yet:", page)
         # said and not told: small, inside what this place moves by itself, higher
@@ -2542,7 +2582,7 @@ class HistoryPage(unittest.TestCase):
         self.assertEqual((cell["before"]["sha256"][0], cell["now"]["sha256"][0], cell["now"]["version"], changes["new_versions"]), ("a", "b", "v0.21.0", []))
         page = self.page()
         self.assertIn("40\u00a0% vs file aaaaaaaa", page)
-        self.assertRegex(page, r"Against older versions and model files: <a href=.#changed.><b>1 number worse</b>, 0 better</a>, all with both versions side by side\.</p>")
+        self.assertIn("<h3>Slower, or more memory: 1</h3>", page)
         self.assertNotIn("The model file changed", text)     # its other numbers stand in changes.json
         self.assertEqual({c["metric"] for c in changes["other_files"]}, {"prefill_tps", "mem_peak_mb"})
         text = self.files({"a": 100}, {"a": 100, "b": 60}, {"a": 100, "b": 60})[0]
@@ -2592,9 +2632,11 @@ class HistoryPage(unittest.TestCase):
         self.assertEqual((changes["cells"], changes["new_versions"]), ([], []))
         page = self.page()
         self.assertIn("the last run has no number of LiteRT-LM in its newest version that stands beside another runtime's.", html.unescape(page))
-        self.assertEqual(self.ranked(page.split('<section id="changed">')[0]), ([], []))        # of two runs, and not of one phone of the lab
+        front = page.split('<section id="changed">')[0]
+        self.assertEqual((self.ranked(front), '<span class="note">※</span>' in front), ((["120"], ["80.0"]), True))        # of two runs, and not of one phone of the lab
         self.assertIn("v1.4.0", page)       # among the earlier numbers
-        self.assertRegex(page, r"LiteRT-LM and llama.cpp: programs that run .* Last run: <b>23 December 2026</b> on ")
+        self.assertIn("Last measured: <b>23 December 2026</b>, on ", page)
+        self.assertIn("LiteRT-LM and llama.cpp are programs that run a language model on the device itself.", page)
         # the newest version is measured again, and none of its runs counts: no older version takes its place
         self.results.session("2026-12-30", [old, (*new, {"protocolFlags": ["engine-timeout"]}), self.theirs], run="0004")
         self.assertEqual(stands(), ("v1.5.0", None))
@@ -2721,7 +2763,7 @@ class HistoryPage(unittest.TestCase):
         text, changes = self.digest()
         page = self.page()
         self.assertEqual(self.ranked(page), (["100"], ["80.0"]), "the older numbers stand again")
-        self.assertIn("Last run: 16 December 2026", re.sub(r"\s+", " ", re.sub(r"<[^>]+>", "", page).replace("\u00a0", " ")))
+        self.assertIn("Last measured: 16 December 2026", re.sub(r"\s+", " ", re.sub(r"<[^>]+>", "", page).replace("\u00a0", " ")))
         self.assertEqual((changes["cells"], changes["new_versions"]), ([], []), text)
         self.assertIn(f"No number: {words}.", re.sub(r"<[^>]+>", "", page), "where no other sitting has the number")
         self.assertIn("1 session withdrawn after it was published", page)
@@ -2734,7 +2776,7 @@ class HistoryPage(unittest.TestCase):
         self.results.session(day, rows + ([("litert-lm-gpu", label, decode, prompt)] if decode else []), run=run, **more)
         return self.digest()
 
-    def test_a_build_of_ones_own_stands_beside_the_release(self):
+    def test_a_build_of_ones_own_stays_in_the_entry_and_the_changes(self):
         text, changes = self.own_build(120.0)
         (cell,) = changes["cells"]
         self.assertEqual((cell["metric"], cell["direction"], cell["measured"], cell["own_build"], cell["now"]["engine"], changes["new_versions"], changes["open"]),
@@ -2743,10 +2785,11 @@ class HistoryPage(unittest.TestCase):
                                         "(cloud), GPU: 100 to 120 tokens per second, measured side by side, one session so far.\nLiteRT-LM v0.21.0 on "), text)
         self.assertEqual(self.own_build(120.0, day="2026-12-30", run="0002")[1]["cells"], [], "the next run says it again")
         page = self.page()
-        self.assertIn('<span class="nb">(own</span> <span class="nb">build</span> <span class="nb">main-0a1b2c3)</span><small>1234abcd</small>', page)
-        self.assertIn("20\u00a0% vs v0.21.0", page)
-        self.assertEqual(self.ranked(page), (["100", "120"], ["80.0"]))
-        self.assertIn("120*", page)
+        for table in re.findall(r'<table class="lead(?: wide)?">.*?</table>', page, re.S):
+            self.assertNotIn("own build", table)
+        self.assertIn("<h4>LiteRT-LM (own build main-0a1b2c3) 1234abcd</h4>", page)
+        self.assertIn('<td class="left">1234abcd</td><td>120*</td>', page)
+        self.assertEqual(self.ranked(page), (["100"], ["80.0"]))
 
     def test_a_build_of_ones_own_that_got_slower_is_told(self):
         text, changes = self.own_build(10.0, 100.0)
@@ -2754,7 +2797,12 @@ class HistoryPage(unittest.TestCase):
                          [("decode_tps", "slower", -90.0, "main-0a1b2c3"), ("prefill_tps", "slower", -90.0, "main-0a1b2c3")])
         self.assertEqual(len(text.splitlines()), 2)
         self.assertRegex(text, r"^Slower: LiteRT-LM \(own build main-0a1b2c3\) is 90 % slower in \w+( speed)? than v0\.21\.0 .* 1 more number got worse")
-        self.assertIn("Your own build against the release beside it</a>: 2 numbers worse, 0 better.", self.page())
+        self.assertIn("<h3>Slower, or more memory: 2</h3>", self.page())
+        self.assertRegex(self.fallen()[0], r"^2 numbers got slower, the largest fall: LiteRT-LM \(own build main-0a1b2c3\), Qwen3-0.6B, .* 0.10 times the speed with v0.21.0. All of them.$")
+
+    def test_a_gain_beside_a_fall_names_the_build_too(self):
+        text, _ = self.own_build(10.0, 1300.0)
+        self.assertIn("1 number got better (LiteRT-LM (own build main-0a1b2c3) 1).", text)
 
     def test_a_build_of_ones_own_without_a_number_is_told(self):
         row = f"android litert-lm {self.head} backend=gpu file=Qwen3-0.6B_dynamic_wi4b32_afp32.litertlm beside=own-main-0a1b2c3-1234abcd"
@@ -2789,7 +2837,6 @@ class HistoryPage(unittest.TestCase):
         self.assertEqual(changes["other_archives"], [{"own_build": "nightly", "build": "bbbb2222", "before": "aaaa1111", "seen_on": "2026-12-09"}])
         page = self.page()
         self.assertIn("<h3>Your own build against the one of the run before: 1</h3>", page)
-        self.assertIn("Your own build against the one of the run before</a>: 1 number lower, 0 higher.", page)
         self.assertIn("The own build nightly is another archive than on 9 December 2026 (bbbb2222, before aaaa1111).</p>", page)
 
     def test_when_a_build_of_ones_own_has_not_moved(self):
@@ -2902,7 +2949,6 @@ class HistoryPage(unittest.TestCase):
         said = "6 numbers fell on another day, not decided yet (LiteRT-LM 6)."
         self.assertNotRegex(text, "slower|nothing changed")
         page = self.page()
-        self.assertIn("6 numbers moved by more than 5 %, but cannot be decided</a>: 6 for the worse, 0 for the better.", page)
         self.assertIn("Not decided: 6. More than 5 % apart, but the runs do not allow a verdict; 6 for the worse, 0 for the better", page)
         lines = {"change_line": lambda data, items, word: f"[{word}]", "own_lines": lambda data: ["[one]", "[other]"], "unlike_line": lambda data, same=False: "" if same else "[unlike]",
                  "versions": lambda data: "[versions]", "not_run": lambda data: "[missing]"}
@@ -3134,7 +3180,6 @@ class HistoryPage(unittest.TestCase):
         self.assertIn("16 December 2026: nothing new (3 comparisons with an older version, 4 with earlier runs of the same version). Not confirmed: the 20 % fall of 9 Dec "
                       "did not come back. LiteRT-LM decode with Qwen 3 0.6B on the Galaxy S26 (cloud), GPU: 100 with v1.4.0, 100 tokens per second with v1.5.0.", text)
         page = self.page()
-        self.assertIn('Against older versions: <a href="#changed">nothing new</a>. <a href="#changed">1 number is no longer what an earlier run said</a>.', page)
         self.assertIn("An earlier run said it, and the last one does not show it any more: 1</h3>", page)
         self.assertIn("the 20\u00a0% fall of 9 Dec did not come back</small>", page)
         self.assertEqual((self.weeks_of_two((100.0,))[1]["back"], self.digest()[1]["tell"]), ([], False), "said once")
@@ -3305,7 +3350,6 @@ class HistoryPage(unittest.TestCase):
             self.assertEqual((changes["changed"], changes["tell"], changes["back"], [(c["metric"], c["now"]["day"], c["in_this_run"]) for c in changes["still"]]),
                              (False, False, [], [("decode_tps", "2026-12-16", False)]))
             page = self.page()
-            self.assertIn('<a href="#changed">1 number was worse than v1.4.0 when last measured side by side</a>', page)
             self.assertIn("Worse when both versions last ran side by side, which this run did not measure: 1</summary>", page)
             self.assertRegex(page, rf">{speed:.3g}\.?0?</a>[^\n]*?<small>16 Dec: 40.% slower than v1\.4\.0</small>")
             self.assertIn("both ran side by side on that day, and this number is newer", page)
@@ -3639,7 +3683,7 @@ class HistoryPage(unittest.TestCase):
             text, changes = self.digest()
             self.assertEqual(([c["direction"] for c in changes["still"]], changes["tell"]), (["slower"] * listed, False), week)
             self.assertEqual("Still" in text, bool(listed), text)
-            self.assertEqual("still worse" in self.page(), bool(listed))
+            self.assertEqual("Still worse, as an earlier run said" in self.page(), bool(listed))
 
     def test_the_second_night_answers_whoever_was_told_after_the_first(self):
         """Three weeks with the same slower release: told, confirmed, then named without a message."""
@@ -3654,8 +3698,7 @@ class HistoryPage(unittest.TestCase):
         self.assertEqual((changes["changed"], changes["tell"], [(c["tell"], c["said"], c["times"]) for c in changes["still"]]),
                          (False, True, [(True, "40 % slower, confirmed by a second session", 2)]))
         page = self.page()
-        self.assertIn('<p>Against older versions: <a href="#changed"><b>1 number worse, confirmed by a second session</b></a>; '
-                      '<a href="#changed">nothing else is new</a>.</p>', page)
+        self.assertEqual(page.count("<h3>Confirmed by a second session: 1</h3>"), 1)
         self.assertLess(page.index("<h3>Confirmed by a second session: 1</h3>"), page.index("<b>Nothing else is new.</b>"))
         self.assertIn("measured side by side, in 2 sessions at least 12 hours apart; a change counts from 3\u00a0%</small>", page)
         self.assertNotRegex(text + page, "[Nn]othing changed|Still worse, as|not decided yet:|one session so far</small>")
@@ -3688,7 +3731,55 @@ class HistoryPage(unittest.TestCase):
         first = text.splitlines()[0]
         self.assertTrue(first.startswith("Confirmed by a second session: LiteRT-LM v1.5.0 is 40 % slower in decode than v1.4.0 "), text)
         self.assertNotIn("Still", text)
-        self.assertIn('Known before: <a href="#changed"><b>1 number worse, confirmed by a second session</b></a>.', self.page())
+        self.assertIn("<h3>Confirmed by a second session: 1</h3>", self.page())
+        self.assertEqual(len(self.fallen(above=True)), 1)
+
+    def fallen(self, above=False):
+        """The line that says what got slower, where it stands and where it leads."""
+        page = self.page()
+        found = re.findall(r'<p class="fell">(.*?)</p>', page)
+        for text in found:
+            if above:
+                self.assertLess(page.index("</h1>"), page.index('<p class="fell">'))
+                self.assertLess(page.index('<p class="fell">'), page.index('<section id="changed">'))
+                self.assertLess(page.index('<p class="fell">'), page.index("<table"))
+            else:
+                self.assertIn('<h2>Against older versions</h2>\n<p class="fell">', page)
+            self.assertIn('id="' + re.search(r'href="#([^"]+)"', text)[1] + '"', page)
+        return [" ".join(re.sub("<[^>]+>", "", text).split()) for text in found]
+
+    def test_only_the_newest_version_of_the_subject_can_head_the_page(self):
+        rows = [("litert-lm-gpu", "v1.4.0", 100, 1000), ("litert-lm-gpu", "v1.5.0", 60, 1000),
+                ("litert-lm-gpu", "v1.3.0", 100, 1000, {"model": "Mid-1B"}),
+                ("litert-lm-gpu", "v1.4.0", 20, 1000, {"model": "Mid-1B"}), self.theirs]
+        self.results.session("2026-12-23", rows, run="0001")
+        (line,) = self.fallen(above=True)
+        self.assertIn("GPU, decode, 0.60 times", line)
+        self.subject = ()
+        (line,) = self.fallen()
+        self.assertIn("GPU, decode, 0.20 times", line)
+        self.fresh()
+        self.subject = ("--subject", "litert-lm")
+        self.results.session("2026-12-23", [rows[0], (*rows[1][:2], 100, 1000), *rows[2:]], run="0001")
+        (line,) = self.fallen()
+        self.assertIn("GPU, decode, 0.20 times", line)
+
+    def test_a_number_that_got_slower_heads_the_changes(self):
+        self.subject = ()
+        """One line, against the older version beside it; nothing in a week in which no number fell."""
+        self.weeks_of_two((60.0,))
+        self.assertEqual(self.fallen(), ["1 number got slower: LiteRT-LM, Qwen3-0.6B, Galaxy S26 (cloud) GPU, decode, 0.60 times the speed with v1.4.0."])
+
+    def test_that_line_says_whether_a_second_night_decides(self):
+        """First that a second night decides, then that it did."""
+        self.lab_phone()
+        self.weeks_of_two((100.0,))
+        self.assertEqual(self.fallen(), [])
+        self.weeks_of_two((60.0,))
+        end = "slower; a second session decides: LiteRT-LM, Qwen3-0.6B, Galaxy S26 (cloud) GPU, decode, 0.60 times the speed with v1.4.0."
+        self.assertEqual(self.fallen(), ["1 number may have got " + end])
+        self.weeks_of_two((60.0,))
+        self.assertEqual(self.fallen(above=True), ["1 number got " + end.replace("; a second session decides", "")])      # the certain one
 
     def test_a_version_that_is_still_slower_is_still_named(self):
         for speed in (60.0, 60.0, 60.0):
@@ -3698,7 +3789,7 @@ class HistoryPage(unittest.TestCase):
         self.assertIn(": nothing new (3 comparisons with an older version, 4 with earlier runs of the same version). Still slower: LiteRT-LM v1.5.0 is 40 % slower in decode than "
                       "v1.4.0 with Qwen 3 0.6B on the Galaxy S26 (cloud), GPU: 100 to 60.0 tokens per second, measured side by side, in 3 sessions at least 12 hours apart.", text)
         page = self.page()
-        self.assertIn('nothing new</a>. <a href="#changed">1 number is still worse than v1.4.0, as an earlier run said</a>.', page)
+        self.assertIn("Still worse, as an earlier run said, with no newer version measured: 1</summary>", page)
         self.assertNotRegex(text + page, "[Nn]othing changed")
         # beside other news it is counted
         self.results.session("2026-12-30", [self.theirs, ("llama.cpp-gpu", "b13700", 90, 800), ("litert-lm-gpu", "v1.4.0", 100, 1000), ("litert-lm-gpu", "v1.5.0", 60, 1000)], run="0009")
@@ -3713,7 +3804,7 @@ class HistoryPage(unittest.TestCase):
             self.assertIn(f"Not decided: LiteRT-LM decode with Qwen 3 0.6B on the Galaxy S26 (cloud), GPU: 100 with v1.4.0, 60.0 tokens per second with v1.5.0, 40 % lower; {words}", text)
             self.assertIn("o change is certain (3 comparisons with an older version", text)
             page = self.page()
-            self.assertIn('Against older versions: <a href="#changed">no change is certain</a>.', page)
+            self.assertIn("<b>No change is certain.</b>", page)
             self.assertNotRegex(text + page, "[Nn]othing changed")
         # sessions that say nothing do not stand against one that does
         self.assertEqual([(c["direction"], c["times"]) for c in self.weeks_of_two((60.0,))[1]["cells"]], [("slower", 1)])
@@ -3748,14 +3839,15 @@ class HistoryPage(unittest.TestCase):
         self.results.session("2026-12-02", [("litert-lm-gpu", "v1.4.0", 100, 1000), self.theirs], run="0001")
         text, page = self.digest()[0], self.page()
         self.assertIn("There is no older version to compare with yet.", text)
-        self.assertIn('Against older versions: <a href="#changed">there is no older version to compare with yet</a>.', page)
+        self.assertIn("<h3>Against older versions</h3><ul><li>There is no older version to compare with yet.", page)
+        self.assertNotIn('<section id="changed">', page)
         # a new version that reads the same: a release week says so too
         self.results.session("2026-12-09", [("litert-lm-gpu", "v1.4.0", 100, 1000), ("litert-lm-gpu", "v1.5.0", 100, 1000), self.theirs], run="0002")
         self.assertIn("). Nothing changed (3 comparisons with an older version, 2 with earlier runs of the same version).", self.digest()[0])
         # its file has a new name: nothing it could stand beside, whatever the other runtime has
         self.results.session("2026-12-16", [("litert-lm-gpu", "v1.5.0", 50, 500, {"source": ("org/Qwen3-0.6B", "another_int4.litertlm")}), self.theirs], run="0003")
         self.assertIn(f"N{none}.", self.digest()[0])
-        self.assertIn(f"n{none}</a>.", self.page())
+        self.assertIn(f"N{none}.", self.page())
         # nothing ran
         name = "2026-12-23-cloud-week-m1q-36-android"
         os.makedirs(os.path.join(self.results.path, "raw", name, "app-path-android"))
@@ -3803,7 +3895,7 @@ class HistoryPage(unittest.TestCase):
         if not found:
             return [], [], ""
         board = found.group(0)
-        self.assertLess(page.index('<div class="board">'), page.index("Against older versions"))
+        self.assertLess(page.index('<h2>Against older versions</h2>'), page.index('<div class="board">'))
         for target in re.findall(r'href="#([^"]+)"', board):
             self.assertIn(f' id="{target}"', page)
         heads = [html.unescape(re.sub(r"<[^>]+>", "", head)).strip() for head in re.findall(r"<h2>(.*?)</h2>", board)]
@@ -3866,7 +3958,7 @@ class HistoryPage(unittest.TestCase):
 
     def changed_part(self, page):
         """The page's list of changes. The day on which a row came to a new way of measuring stands beside its numbers further down, too."""
-        return page.split('<section id="changed">')[1].split("</section>")[0]
+        return page.partition('<section id="changed">')[2].split("</section>")[0]
 
     def test_that_nothing_is_compared_is_said_once(self):
         """Two runtimes come to the new way in one night: one sentence for both among the changes. Each row has it beside its own number, too."""
@@ -4019,8 +4111,8 @@ class HistoryPage(unittest.TestCase):
         for week, (version, held) in enumerate([("v0.20.0", 900.0)] * 6 + [("v0.21.0", 1400.0)] * 2):
             self.results.session(str(datetime.date(2026, 10, 1) + datetime.timedelta(days=7 * week)), [("litert-lm-cpu", version, 100, 1000, {"memory": held})], run=f"{week + 1:04d}")
         page = self.page()
-        self.assertIn("<b>1 number worse</b>, of memory, 0 better", page)
-        self.assertIn("56 % more peak memory", page.replace("\u00a0", " "))
+        self.assertIn("<h3>Lower than on an earlier day, or more memory: 1</h3>", page)
+        self.assertEqual(self.fallen(), [])      # more memory is not slower
 
     def test_without_a_change_of_speed_there_is_no_picture(self):
         self.results.weeks(["v0.20.0"] * 3)
@@ -4040,34 +4132,298 @@ class HistoryPage(unittest.TestCase):
         self.assertIn("A number stands at the newest point of its line", page)
         self.assertNotIn("lower than the version before", page)     # no chart has the mark
 
-    def test_with_three_runtimes_the_memory_stands_in_a_table_of_its_own(self):
-        def heads(page):
-            return [re.findall(r'<th colspan="\d+" class="first left">(?:<a [^>]+>)?([^<]+)', table) for table in re.findall(r'<table class="wide">.*?</table>', page, re.S)]
+    def test_a_table_below_repeats_no_speed_of_a_first_table(self):
+        """The first tables have the two speeds and the right answers; the ones below what is new: the first token and the memory."""
+        def heads(page, css):
+            return [[re.sub("<[^>]+>", "", head) for head in re.findall(r'class="metric">(.*?) <small>', table)] for table in re.findall(rf'<table class="{css}">.*?</table>', page, re.S)]
         rows = [("litert-lm-gpu", "v0.21.0", 100, 1000), ("llama.cpp-gpu", "b13500", 80, 800)]
         self.results.session("2026-12-23", rows, run="0001")
-        self.assertEqual(heads(self.page()), [["Decode", "Prompt speed", "First token", "Peak memory"]])
-        self.results.session("2026-12-24", rows + [("executorch-vulkan", "v1.6.0", 60, 600)], run="0002")
+        page = self.page()
+        self.assertEqual(heads(page, "lead")[0][:2], ["Decode", "Prompt speed"])
+        self.assertEqual(heads(page, "lead wide"), [["First token", "Peak memory"]])
+        # a short question has no first table: all four stand below, with three runtimes in two tables
+        self.results.session("2026-12-24", [(*row, {"task": "native-benchmark-20x128"}) for row in rows + [("executorch-vulkan", "v1.6.0", 60, 600)]], run="0002", tag="chat")
         page = self.page()
         self.assertIn("thead a { overflow-wrap: normal; }", page)       # the head that is a link: "Mem / ory" on a phone's width
-        self.assertEqual(heads(page), [["Decode", "Prompt speed"], ["First token", "Peak memory"]])
-        self.assertEqual(page.count('<p class="soft">LiteRT-LM v0.21.0; ExecuTorch v1.6.0; llama.cpp b13500.</p>'), 1)
+        self.assertEqual(heads(page, "lead wide"), [["First token", "Peak memory"], ["Decode", "Prompt speed"], ["First token", "Peak memory"]])
+
+    def test_a_runtime_that_ran_without_a_speed_has_its_reason(self):
+        """The table below leaves the speeds out, so the reason has to stand at the empty place in the first one."""
+        self.results.session("2026-12-23", [("litert-lm-gpu", "v0.21.0", 100, 1000), ("llama.cpp-gpu", "b13500", 80, 800),
+                                            ("executorch-vulkan", "v1.6.0", 60, 600, {"protocolFlags": ["engine-timeout"]})], run="0001")
+        page = html.unescape(self.page())
+        first = re.search(r'<table class="lead">.*?</table>', page, re.S)[0]
+        for number in set(re.findall(r"—<sup>(\d+)</sup>", first)):
+            self.assertRegex(page, rf"<li><sup>{number}</sup> \w")
+        self.assertEqual((first.count(">—<sup>"), first.count(">—<")), (2, 2))      # its two speeds: no dash without a note
+
+    def test_the_file_stays_after_the_figures_wide_and_narrow(self):
+        cells = {rt: {"current": {"bits": {"text": f"{bits}-bit"}}} for rt, bits in (("A", 4), ("B", 8))}
+        row = {"id": "x", "model": "Gemma 4 E2B", "label": "4-bit, second.litertlm", "cells": cells}
+        for columns in (["A", "B"], ["A", "B", "C"]):
+            self.assertIn("bits, second.litertlm</small>", page_module.row_name(row, columns))
+
+    def test_the_bits_stand_in_the_order_of_the_columns(self):
+        cells = {rt: {"current": {"bits": {"text": f"{bits} bits on average"}}} for rt, bits in (("llama.cpp", "4.6"), ("LiteRT-LM", "5.2"))}
+        row = {"id": "x", "model": "Qwen 3 0.6B", "label": "", "cells": cells}
+        for columns, words in ((["LiteRT-LM", "llama.cpp"], "5.2 / 4.6 bits"), (["LiteRT-LM", "MLX", "llama.cpp"], "5.2 / — / 4.6 bits"),
+                               (["llama.cpp", "LiteRT-LM", "MLX"], "4.6 / 5.2 / — bits")):
+            self.assertIn(f"<small>{words}</small>", page_module.row_name(row, columns))
+        self.assertIn("<small>4.6 / 5.2 bits</small>", page_module.row_name(row, ["MLX"]))      # a part without its runtimes: all it has
+        # one figure a file, whatever words the entry has for its parts
+        parts = {"LiteRT-LM": {"width": "mixed", "bpw": 5.17}, "llama.cpp": {"width": "4", "bpw": 4.5}}
+        for rt, line in cells.items():
+            line["current"] = {"a": rt, "bits": {"text": "body mixed, output 4, embedding 4 bits", "class": "mixed"}}
+        with unittest.mock.patch.object(judge, "_bits", lambda rt: {"groups": {"body": parts[rt]}}):
+            self.assertIn("<small>5.2 / 4 bits</small>", page_module.row_name(row, ["LiteRT-LM", "llama.cpp"]))
+        with unittest.mock.patch.object(judge, "_bits", return_value=None):
+            self.assertIn("<small>bits not known</small>", page_module.row_name(row, ["LiteRT-LM", "llama.cpp"]))
+
+    def test_a_row_can_have_none_of_the_runtimes_of_a_part(self):
+        """With more runtimes than fit beside each other a device has several tables, and a model stands in all of them."""
+        rows = [("litert-lm-gpu", "v0.21.0", 100, 1000), ("llama.cpp-gpu", "b13500", 80, 800), ("executorch-vulkan", "v1.6.0", 60, 600)]
+        self.results.session("2026-12-23", [*rows, ("executorch-vulkan", "v1.6.0", 50, 500, {"model": "Mid-1B"})], run="0001")
+        with unittest.mock.patch.object(page_module, "RIVALS_PER_TABLE", 1):
+            self.assertIn("Mid-1B", self.page())
+
+    def test_a_reason_stands_once_with_every_place_it_belongs_to(self):
+        end = page_module.End()
+        for text, where in (("measured on two days", "one"), ("Measured on two days.", "two"), ("another reason", "one")):
+            end.reason(text, where)
+        self.assertEqual({text: list(places) for text, places in end.reasons.items()}, {"Measured on two days.": ["one", "two"], "Another reason.": ["one"]})
+
+    def trials_page(self, *extra, litert=None, llama=None):
+        """One CPU row on the lab phone. The GPU and the other phone have no numbers."""
+        self.results.session("2026-12-23", [("litert-lm-cpu", "v0.21.0", 20, 100), ("llama.cpp", "b13500", 25, 50), *extra], run="0001")
+        base = dict(platform="android", processor="CPU", status="fastest", devices=None, since="always", release="1", shows=[], times=[],
+                    proof="not measured", tried_release="not tried", tried_threads="not tried", tried_flags="open", tried_file="not tried")
+        date = "2026-12-23 " + page_module.BUILD_PAGE.split("/main/")[1]
+        forms = [dict(base, id="a", name="v1 & v2", runtime="litert-lm", tried_file=date),
+                 dict(base, id="b", name="b13500", runtime="llama.cpp", devices=["Galaxy S26"], tried_threads=date),
+                 dict(base, id="c", name="b13600", runtime="llama.cpp", devices=["Pixel 8a"]),
+                 dict(base, id="d", name="gpu", runtime="litert-lm", processor="GPU", tried_threads="-"),
+                 dict(base, id="e", name="v1", runtime="executorch", tried_threads=date)]
+        forms[0].update(litert or {})
+        forms[1].update(llama or {})
+        with unittest.mock.patch.object(judge.fastest_forms, "table", return_value=forms):
+            return self.page()
+
+    def test_older_release_and_different_settings_mark_both_speeds(self):
+        page = self.trials_page(litert=dict(release="v0.22.0"), llama=dict(release="b13500", shows=[[("engine_command", True, "-t 8")]]))
+        first = page.split('<ul class="under">', 1)
+        self.assertIn("※ older version v0.21.0: Qwen3-0.6B (LiteRT-LM)", first[1].split("</ul>")[0])
+        self.assertIn("※ not in its fastest known form: Qwen3-0.6B (llama.cpp)", first[1].split("</ul>")[0])
+        speeds = re.findall(r"<td[^>]*>(.*?)</td>", first[0])
+        self.assertEqual([cell.count("※") for cell in speeds], [1] * 8)   # wide table and cards
+
+    def test_matching_form_and_newer_release_need_no_note(self):
+        page = self.trials_page(litert=dict(release="0.21.0", shows=[[("model_file", True, "wi4b32")]]),
+                                llama=dict(release="b13400", shows=[[("engine_version", True, "snapdragon")]]))
+        self.assertNotIn("not in its fastest known form", page)
+        self.assertNotIn("older version b13500", page)
+
+    def test_a_measured_gain_covers_only_its_own_speed(self):
+        for metrics in (standings.SPEEDS, ["prefill_tps"]):
+            self.fresh()
+            form = types.SimpleNamespace(gains=dict.fromkeys(metrics, 1.5), line={"name": "other build", "proof": "measured in turns"})
+            with unittest.mock.patch.object(standings, "faster_form", side_effect=lambda p: form if p["arm"] == "llama.cpp" else None), \
+                    unittest.mock.patch.object(judge.fastest_forms, "sentence", return_value="Another build was faster."):
+                page = self.trials_page(llama=dict(release="b13500", shows=[[("engine_version", True, "snapdragon")]]))
+            notes = page.split('<ul class="under">')[1].split("</ul>")[0]
+            self.assertEqual(notes.count("another form measured faster"), 1)
+            self.assertEqual(notes.count("not in its fastest known form"), int("decode_tps" not in metrics))
+
+    def test_a_release_named_by_its_commit_can_have_different_flags(self):
+        commit = "abc12345" * 5
+        form = dict(release="3.33.0=" + commit[:12], shows=[[("harness_stamp", True, "fast")]])
+        for version, stamp, expected in ((commit, "default", "not in its fastest known form"), (commit, "fast", ""),
+                                         ("main-abc1234", "default", ""), ("0.2.0+patch", "default", ""),
+                                         ("library:0.17.0", "default", ""), ("litertlm-android:0.17.0", "default", "older version litertlm-android:0.17.0")):
+            record = dict(engine_version=version, harness_stamp=stamp)
+            point = dict(engine=version, platform="mac", task=HEAD, arm="mlx-swift", a={})
+            with unittest.mock.patch.object(judge, "form_row", return_value=(record, [])):
+                self.assertEqual(page_module.form_note(point, form), expected, version)
+
+    def test_the_form_note_names_each_model_once_or_sums_up_the_table(self):
+        other = [(arm, version, 22, 105, {"model": model}) for model in ("Two-2B", "Three-3B")
+                 for arm, version in (("litert-lm-cpu", "v0.21.0"), ("llama.cpp", "b13500"))]
+        for count in (1, 2):
+            self.fresh()
+            forms = dict(shows=[[("model_id", False, "qwen")]], release="v0.21.0")
+            if count == 2:
+                forms["shows"] = [[("model_id", True, "three")]]
+            page = self.trials_page(*other, litert=forms, llama=dict(release="b13500", shows=[[("model_file", False, "qwen")]]))
+            notes = page.split('<ul class="under">')[1].split("</ul>")[0]
+            self.assertEqual(notes.count("not in its fastest known form"), 1)
+            if count == 1:
+                self.assertIn("※ not in its fastest known form: Qwen3-0.6B (LiteRT-LM, llama.cpp)", notes)
+            else:
+                self.assertIn("In every row except Three-3B, at least one runtime is not in its fastest known form.", notes)
+
+    def test_trials_table_only_has_forms_with_numbers(self):
+        page = self.trials_page()
+        self.assertIn("<summary>What was tried to find each runtime's fastest form</summary>", page)
+        table = page.split('<details id="tried">')[1].split('</details>')[0]
+        self.assertIn("the fastest public form we know for each runtime on each kind of device", table)
+        self.assertIn("what we tried to find it", table)
+        self.assertIn("Every speed measured with an older release or a different file, thread count or setting carries ※", table)
+        self.assertNotIn("A missing ※", table)
+        self.assertIn("<th>fastest known form</th>", table)
+        self.assertNotIn("Every runtime runs", page)
+        self.assertEqual(re.findall(r'<tr id="tried-(.*?)">', table), ["a", "b"])
+        self.assertIn("v1 &amp; v2", table)
+        self.assertIn("Galaxy S26", table)
+        self.assertEqual(table.count('href="' + page_module.BUILD_PAGE + '">23 Dec</a>'), 2)
+        self.assertEqual(table.count("being checked"), 2)
+        self.assertNotIn("results/", re.sub("<[^>]+>", "", table))
+        self.assertEqual(page_module.trial_cell("-"), "—")
+
+    def test_trials_links_name_the_side_in_the_reason(self):
+        for reason, target in [("another public form of llama.cpp was measured here, up to 2 times as fast", "b"),
+                               ("another public form of LiteRT-LM may be faster (v2); not measured here yet", "a")]:
+            self.fresh()
+            with unittest.mock.patch.object(standings, "no_order", return_value=[(reason, "", "")]):
+                page = self.trials_page()
+            link = '">what was tried for each runtime</a>'
+            self.assertEqual(page.count('href="#tried' + link), 1)
+            intro = page.split("<table")[0]
+            self.assertIn('href="#tried' + link, intro)
+            self.assertNotIn("older release", intro)        # the long sentence stands with the table
+            self.assertEqual(re.findall(r'href="#tried-([^"]+)" title="[^"]+' + link, page), [target])
+
+    def test_trials_for_one_side_are_said_once_even_with_three_runtimes(self):
+        page = self.trials_page(("executorch", "v1", 15, 80))
+        self.assertNotIn("Tried for one side only", page.split('<details class="runs"')[0])
+        self.assertEqual(page.count("Tried for one side only"), 1)
+        self.assertIn("threads (ExecuTorch: 23 Dec, LiteRT-LM: not tried, llama.cpp: 23 Dec)", page)
+        self.assertIn("model file (ExecuTorch: not tried, LiteRT-LM: 23 Dec, llama.cpp: not tried)", page)
+        self.assertNotIn("settings (", page)
+
+    def test_trials_rule_points_to_the_page(self):
+        rules = " ".join((pathlib.Path(records.ROOT) / "methodology/fairness-rules.md").read_text(encoding="utf-8").split())
+        self.assertNotIn("Not yet: no pair says it.", rules)
+        self.assertIn("every runtime is compared at its fastest public form", rules)
+        self.assertIn("Not yet: some rows run an older or a slower form", rules)
+        for text in (rules, " ".join((pathlib.Path(records.ROOT) / "docs/what-the-numbers-mean.md").read_text().split())):
+            self.assertIn("speed measured with an older release or a different file, thread count or setting", text)
+            self.assertNotIn("A missing ※", text)
+        self.assertIn("What was tried to find each runtime's fastest form", rules)
+
+    def test_trials_have_labelled_cards_at_phone_width(self):
+        page = self.trials_page()
+        mobile = page.split("@media (max-width: 999px)")[1].split("@media")[0]
+        self.assertIn(".trials thead { display: none;", mobile)
+        self.assertIn(".trials tr { display: block;", mobile)
+        self.assertIn("content: attr(data-label)", mobile)
+        self.assertIn("overflow-wrap: anywhere", mobile.split(".trials td {")[1].split("}")[0])
+        table = page.split('<table class="trials">')[1].split("</table>")[0]
+        self.assertEqual(re.findall('data-label="(.*?)"', table), re.findall("<th>(.*?)</th>", table) * 2)
+
+    def test_each_number_with_a_fall_names_its_runtime_once(self):
+        def fall(mhz):
+            return {"cpuMaxFreqMHz": {"policy0": {"start": 3240, "min": mhz, "hw": 3600, "cpus": "0-5"}},
+                    "protocolFlags": ["cpu-capped"], "cpusAllowedList": "0-5"}
+        self.results.session("2026-12-23", [("litert-lm-cpu", "v0.21.0", 20, 100, fall(1800)), ("llama.cpp", "b13500", 25, 50, fall(2520)),
+                                           ("litert-lm-cpu", "v0.21.0", 22, 105, {"model": "Mid-1B", **fall(2700)}),
+                                           ("llama.cpp", "b13500", 23, 55, {"model": "Mid-1B"})], run="0001")
+        page = self.page().replace("\xa0", " ")
+        self.assertNotIn("◇", page)
+        note = "※ the phone lowered its CPU clock limit during the runs: Qwen3-0.6B (LiteRT-LM by up to 40 %, llama.cpp by up to 20 %)"
+        self.assertEqual(page.count(f"<li>{note}</li>"), 2)
+        first = page.split('<ul class="under">')[0]
+        for value in ("20.0", "25.0"):
+            self.assertEqual(first.count(">" + value + page_module.MARK), 2)
+        self.assertNotIn(page_module.MARK * 2, page)
+
+    def test_clock_sentence_names_the_rows_without_a_fall(self):
+        held = {"cpuMaxFreqMHz": {"policy0": {"start": 3600, "min": 1800, "hw": 3600, "cpus": "0-5"}},
+                "protocolFlags": ["cpu-capped"], "cpusAllowedList": "0-5"}
+        rows = []
+        for model in ("One-1B", "Two-2B", "Three-3B"):
+            rows.extend([("litert-lm-cpu", "v0.21.0", 20, 100, {"model": model}),
+                         ("llama.cpp", "b13500", 25, 50, dict(held if model != "Three-3B" else {}, model=model))])
+        self.results.session("2026-12-23", rows, run="0001")
+        page = self.page().replace("\xa0", " ")
+        self.assertIn("Except for Three-3B, every row has a number measured while the phone lowered its CPU clock limit by more than 15 %.", page)
+        self.assertNotIn("※ the phone lowered its CPU clock limit during the runs:", page)
+
+    def test_short_notes_leave_out_what_the_table_already_says(self):
+        rows = [dict(id=name, device="Phone", processor="CPU", task=HEAD, model=name, cells={}) for name in "ABC"]
+        for words in ("not measured the same way", "measured on different days", "other number of threads"):
+            def marks(row, metric, runtimes):
+                return judge.RowMarks({}, {}, {}, (words, words) if row["id"] != "C" else None, {}, None)
+            with unittest.mock.patch.object(standings, "marks", marks):
+                colours = page_module.Colours({"folder": types.SimpleNamespace(named=list)}, rows, [], standings.SPEEDS)
+            colours.words[words] = {("A", ""): None, ("B", ""): None}
+            self.assertEqual(colours.html().count(words), 1)
+            colours.words[words]["C", ""] = None
+            self.assertIn(f"※ {words}: C</li>", colours.html())
+
+    def test_a_note_names_a_model_once_with_all_its_runtimes(self):
+        colours = page_module.Colours({}, [], [], ())
+        colours.name = {"a": "A", "b": "B", "c": "C"}
+        colours.words = {"replies cut": {("a", " (LiteRT-LM)"): None, ("b", ""): None, ("a", " (LiteRT-LM (XNNPACK))"): None, ("c", " (llama.cpp)"): None}}
+        self.assertIn("<li>※ replies cut: A (LiteRT-LM, LiteRT-LM (XNNPACK)), B, C (llama.cpp)</li>", colours.html())
+        colours.words = {"replies cut": {("a", " (LiteRT-LM)"): None, ("a", ""): None}}      # the whole row says more than one runtime of it
+        self.assertIn("<li>※ replies cut: A</li>", colours.html())
+
+    def test_a_combined_note_keeps_only_the_unsaid_reason(self):
+        colours = page_module.Colours({}, [], [], ())
+        colours.name = {"a": "A", "b": "B"}
+        colours.covered["measured on different days"].add("a")
+        colours.at_row["a"] = {"other bits; measured on different days": None, "other bits; too few runs": None}
+        self.assertEqual(colours.row({"id": "a"}), page_module.MARK)
+        self.assertNotIn("measured on different days", colours.html())
+        self.assertEqual(colours.html().count("other bits"), 1)
+        self.assertIn("too few runs", colours.html())
+
+    def test_clock_fall_counts_only_the_launches_of_the_number(self):
+        self.results.session("2026-12-23", [("litert-lm-cpu", "v0.21.0", 20, 100)], run="0001")
+        point = self.marks(where="CPU")[2]["cells"]["LiteRT-LM"]["current"]
+        first, second, third = point["rows"]
+        for run, drop in zip(point["rows"], ("25", "65", "90")):
+            run.update(cpu_capped="true", cpu_cap_drop_pct=drop, cpu_cap_start_drop_pct="10")
+        third["source"] = "another launch"
+        second["runtime"] = "litert-lm-gpu"
+        self.assertFalse(page_module.clock_fall(point))
+        first["cpu_cap_drop_pct"] = "25.1"
+        self.assertTrue(page_module.clock_fall(point))
+        second["runtime"] = first["runtime"]
+        self.assertEqual(page_module.clock_fall(point), "by up to 55 %")
+
+    def test_the_colours_are_explained_above_the_tables_only_where_one_occurs(self):
+        """Two numbers that are about the same are both green; a number alone has no colour."""
+        for rows, explained in (([("litert-lm-gpu", "v0.21.0", 100, 1000), ("llama.cpp-gpu", "b13500", 100, 1000)], True), ([("litert-lm-gpu", "v0.21.0", 100, 1000)], False)):
+            self.fresh()
+            self.results.session("2026-12-23", rows, run="0001")
+            page = self.page()
+            self.assertEqual(('<table class="lead">' in page, "is the fastest in the row" in page), (explained, explained))
+            self.assertEqual("<p>Tokens per second, higher is faster.</p>" in page, not explained)
+
+    def test_every_head_names_its_runtimes_and_stays_in_sight(self):
+        self.results.session("2026-12-23", [self.ours, self.theirs], run="0001")
+        page = self.page()
+        for table in re.findall(r'<table class="lead[^"]*">.*?</table>', page, re.S):
+            metrics = table.count('class="metric"')
+            self.assertEqual([table.count(f'<span class="rt">{rt}</span>') for rt in ("LiteRT-LM", "llama.cpp")], [metrics, metrics])
+        self.assertRegex(page, r"\.lead thead \{[^}]*position: sticky; top: var\(--top, 0\)")
+        for card in re.findall(r'<table class="by-model">.*?</table>', page, re.S):     # on a phone the name stands beside its numbers
+            self.assertEqual([re.sub("<[^>]+>", "", x) for x in re.findall(r'<th scope="row"[^>]*>(.*?)</th>', card)], ["LiteRT-LM", "llama.cpp"])
+
+    def test_above_the_first_table_stand_the_title_and_one_line(self):
+        self.results.session("2026-12-23", [self.ours, self.theirs], run="0001")
+        page = self.page()
+        above = html.unescape(re.sub("<[^>]+>", " ", page[page.index("<h1>"):page.index('<table class="lead">')])).replace("\u00a0", " ")
+        self.assertEqual(" ".join(above.split()), "LiteRT-LM beside other runtimes: speed on real devices Tokens per second, higher is faster. Green is the fastest "
+                                                  "in the row, with all that are about the same; red the slowest.")
 
     def test_runs_two_fold_apart_stand_beside_their_number(self):
         stalled = {"each": [(0.5, 100.0), (0.9, 101.0), (0.4, 99.0)]}
         self.results.session("2026-12-23", [("litert-lm-gpu", "v0.21.0", 1, 100, stalled), ("llama.cpp-gpu", "b13500", 13, 800)], run="0001")
         page = self.page()
-        self.assertIn("runs 0.4 to 0.9", page)
-        self.assertEqual(page.count("runs 0.4 to 0.9"), page.count(">0.5</"))     # beside every place the number stands
+        self.assertEqual(page.count("The runs of this number lie far apart: runs 0.4 to 0.9."), 1)
+        self.assertIn("<li>※ its runs lie far apart: Qwen3-0.6B (LiteRT-LM)</li>", page)
         self.assertNotIn("runs 99", page)
-
-    def test_the_top_links_to_a_test_that_has_an_order(self):
-        rows = [("litert-lm-gpu", "v0.21.0", 100, 1000), ("llama.cpp-gpu", "b13500", 50, 500)]
-        self.results.session("2026-12-23", rows, run="0001")
-        self.assertNotIn("in these tests further down", self.page())
-        self.results.session("2026-12-23", [(*row, {"task": "native-benchmark-20x128"}) for row in rows], run="0002", at="12:00", tag="chat")
-        page = self.page()
-        (link,) = re.findall(r'in these tests further down: <a href="#([^"]+)">Galaxy S26 \(cloud phone m1q-36\), GPU, 20 tokens in, 128 out</a>\.', page)
-        self.assertIn(f'<details class="task" id="{link}">', page)
 
     def test_the_run_range_and_colours_are_the_same_with_both_tables(self):
         task = {"task": "native-benchmark-20x128"}
@@ -4082,6 +4438,32 @@ class HistoryPage(unittest.TestCase):
             with open(local, "w", encoding="utf-8", newline="") as fh:
                 judge.widths.write(fh, [dict(judge.widths.line("android", "GPU", "decode_tps", "short-chat"), width_percent="125")])
             self.assertEqual(self.page(), first)
+
+    def test_a_local_phone_uses_its_own_width_for_the_colour_and_the_legend(self):
+        chat = {"task": "native-benchmark-20x128"}
+        self.results.session("2026-12-23", [("litert-lm-gpu", "v0.21.0", 125, 100, chat),
+                                            ("llama.cpp-gpu", "b13500", 100, 800, chat)], run="0001",
+                             phone=dict(OWN, modelIdentifier="Pixel 8a"))
+        local = os.path.join(self.results.path, "widths-local.tsv")
+        with unittest.mock.patch.object(judge.widths, "LOCAL_TSV", local):
+            self.assertIn("more than 20 % for replies and 30 % for the first token", self.page())
+            self.assertEqual(self.marks()[0], {"LiteRT-LM": "g", "llama.cpp": "r"})
+            with open(local, "w", encoding="utf-8", newline="") as fh:
+                judge.widths.write(fh, [dict(judge.widths.line("android", "GPU", "decode_tps", "short-chat"), width_percent="35")])
+            self.assertIn("more than 35 % for replies and 30 % for the first token", self.page())
+            self.assertEqual(self.marks()[0], {"LiteRT-LM": "g", "llama.cpp": "g"})
+
+    def test_a_width_over_100_leaves_the_reply_uncoloured_and_explains_it_once(self):
+        chat = {"task": "native-benchmark-20x128"}
+        self.results.session("2026-12-23", [("litert-lm-gpu", "v0.21.0", 300, 100, chat),
+                                            ("llama.cpp-gpu", "b13500", 100, 800, chat)], run="0001",
+                             phone=dict(OWN, modelIdentifier="Pixel 8a"))
+        local = os.path.join(self.results.path, "widths-local.tsv")
+        with open(local, "w", encoding="utf-8", newline="") as fh:
+            judge.widths.write(fh, [dict(judge.widths.line("android", "GPU", "decode_tps", "short-chat"), width_percent="125")])
+        with unittest.mock.patch.object(judge.widths, "LOCAL_TSV", local):
+            self.assertEqual(self.marks()[1].marks, {})
+            self.assertEqual(self.page().count("The reply speeds on the GPU are not compared"), 1)
 
     def test_a_console_log_under_a_record_name_is_not_a_lost_record(self):
         self.results.session("2026-12-23", [("litert-lm-gpu", "v0.21.0", 100, 1000)], run="0001")
@@ -4222,11 +4604,9 @@ class HistoryPage(unittest.TestCase):
         self.results.session("2026-12-23", [("litert-lm-gpu", "v0.21.0", 100, 1000), ("llama.cpp-gpu", "b13500", 80, 800),
                                             ("executorch-vulkan", "v1.5.1", 200, 400)], run="0001")
         page = self.page()
-        stand = page[page.index("Where LiteRT-LM stands"):page.index('<section id="changed">')]
-        self.assertEqual(self.ranked(stand), (["100"], ["80.0"]))    # LiteRT-LM, not the 200 of a file with a label only
-        self.assertIn("LiteRT-LM and ExecuTorch are not ranked:</p><ul><li><sup>1</sup> The files are not known to have the same bits; "
-                      "each with its own file, ExecuTorch has the higher number.", stand)
-        self.assertRegex(page, "<p>LiteRT-LM and ExecuTorch are not ranked for decode( and prompt speed)?: the files are not known to have the same bits[.;]")
+        self.assertEqual(self.ranked(page), (["200"], ["80.0"]))    # green is the highest number that is shown; the 200 of a file with a label only has its ※
+        self.assertIn('<span class="note">※</span>', page)
+        self.assertRegex(page, "LiteRT-LM and ExecuTorch have no certain order for decode( and prompt speed)?: [^<]*the files are not known to have the same bits[.;]")
         self.assertRegex(self.digest()[0], r"decode LiteRT-LM 100, ExecuTorch 200 and llama\.cpp 80\.0.*ExecuTorch not ranked: the files are not known to have the same bits")
         self.assertNotIn("higher number", self.digest()[0])     # the five lines say how runtimes stand: an order of own files says nothing there
 
@@ -4256,7 +4636,9 @@ class HistoryPage(unittest.TestCase):
         folder lies outside this checkout: two jobs have no order, one has."""
         rows = [("litert-lm-cpu", "v0.21.0", 20, 100), ("llama.cpp", "b13500", 40, 400)]
         self.results.session("2026-12-23", [(*row, {"ddp": {"jobId": job}}) for row, job in zip(rows, ("one", "two"))], run="0001")
-        self.assertEqual(self.ranked(self.page().split('<section id="changed">')[0]), ([], []))
+        page = self.page()
+        self.assertEqual(self.ranked(page.split('<section id="changed">')[0]), (["40.0"], ["20.0"]))
+        self.assertIn("ot known to have run on the same phone of the lab", page)
         self.assertIn("not ranked: not known to have run on the same phone of the lab", self.digest()[0])
         self.results.session("2026-12-24", [(*row, {"ddp": {"jobId": job}}) for row, job in zip(rows, ("one", "one"))], run="0002")
         self.assertEqual(self.ranked(self.page().split('<section id="changed">')[0]), (["40.0"], ["20.0"]))
@@ -4312,7 +4694,8 @@ class HistoryPage(unittest.TestCase):
         self.results.session("2026-12-20", [("litert-lm-gpu", "v0.21.0", 100, 1000)], run="0001")
         self.results.session("2026-12-21", [("llama.cpp-gpu", "b13500", 50, 500, {"build": build}) for build in "yz"], run="0001")
         self.assertIn("not ranked: the runs of one side are not all of one build", self.digest()[0])
-        self.assertEqual(self.ranked(self.page()), ([], []))
+        page = self.page()
+        self.assertEqual((self.ranked(page), '<span class="note">※</span>' in page), ((["100"], ["50.0"]), True))
 
     def windows(self, day, versions):
         """One sitting of the short chat on a PC, three launches a version: versions = {version: the speeds of a launch's passes}. A
@@ -4380,7 +4763,6 @@ class HistoryPage(unittest.TestCase):
         count = "in 3 cases (model and processor): decode faster in 3; prompt speed not ranked in 3."
         beside = " ExecuTorch's decode number is higher in 3 of them, but it is not ranked: the files are not known to have the same bits."
         self.assertIn(f"LiteRT-LM against the fastest other runtime with a file of the same bits {count}{beside}", self.digest()[0])
-        self.assertIn(f"LiteRT-LM against the fastest other runtime with a file of the same bits {count}", self.page())
         self.subject = ()
         self.assertIn(f"the fastest runtime among files of the same bits in 3 cases (model and processor): decode LiteRT-LM 3; prompt speed not ranked in 3.{beside}",
                       self.digest()[0])
@@ -4406,7 +4788,7 @@ class HistoryPage(unittest.TestCase):
         for ours, words in (
                 ([self.ours] * 3, "decode LiteRT-LM 3; prompt speed not ranked in 3. LiteRT-LM has the highest prompt speed number in 3 of them, "
                                   "but it is not ranked: its first output token was not timed."),
-                ([self.ours, timed, timed], "decode LiteRT-LM 3; prompt speed LiteRT-LM 2, not ranked in 1. " + case + "prompt speed LiteRT-LM about 990 and llama.cpp "
+                ([self.ours, timed, timed], "decode LiteRT-LM 3; prompt speed LiteRT-LM 2, not ranked in 1. " + case + "prompt speed LiteRT-LM about 987 and llama.cpp "
                                             "800 tokens per second, LiteRT-LM not ranked: its first output token was not timed."),
                 ([loop, timed, timed], "decode LiteRT-LM 2, not ranked in 1; prompt speed LiteRT-LM 2, not ranked in 1. " + case + "decode LiteRT-LM 100 and "
                                        "llama.cpp 80.0 tokens per second, LiteRT-LM not ranked: the reply repeats itself. " + case + "prompt speed LiteRT-LM "
@@ -4421,14 +4803,14 @@ class HistoryPage(unittest.TestCase):
             self.assertIn(words.strip(), html.unescape(self.page()))
 
     def test_a_number_that_may_be_as_high_as_the_best_one(self):
-        """LiteRT-LM's own clock says 1,000, and nobody timed its first output token: it may be ahead of 995, and the tables print about 990. With 300 ms on
+        """LiteRT-LM's own clock says 1,000, and nobody timed its first output token: it may be ahead of 995, and the tables print about 987. With 300 ms on
         record for that token it is 773 and in nobody's way."""
         self.same_bits(FILES["onnxruntime"][:2])
         self.subject = ()
         near, late, untimed = (*self.theirs[:2], 80, 995), (*self.ours, {"first_step": 300}), "LiteRT-LM not ranked: its first output token was not timed."
         loop = (*self.ours, {"first_step": 300, "protocolFlags": ["text-repetition-loop"]})
         for ours, theirs, said, never in (
-                ([self.ours, late, late], near, "prompt speed llama.cpp 995 and LiteRT-LM about 990 tokens per second, " + untimed, "the highest prompt speed"),
+                ([self.ours, late, late], near, "prompt speed llama.cpp 995 and LiteRT-LM about 987 tokens per second, " + untimed, "the highest prompt speed"),
                 ([self.ours] * 3, near, "LiteRT-LM may have the highest prompt speed number in 3 of them, but it is not ranked: ", "LiteRT-LM has the highest prompt"),
                 ([loop] * 3, self.theirs, "prompt speed llama.cpp 3.", "the highest prompt speed|prompt speed LiteRT-LM")):
             self.fresh()
@@ -4438,7 +4820,7 @@ class HistoryPage(unittest.TestCase):
             self.assertIn(said, text)
             self.assertNotRegex(text, never)
 
-    def test_the_count_above_a_table_names_nobody_beside_a_higher_number_in_no_order(self):
+    def test_the_legend_of_the_charts_calls_nobody_the_fastest(self):
         rows = []
         own = unittest.mock.patch.object(judge, "own_length", lambda *_: 0)      # the made-up files take the context length that is asked
         own.start()
@@ -4450,8 +4832,7 @@ class HistoryPage(unittest.TestCase):
             self.results.session(day, rows, run=f"000{run}")
         self.subject = ()
         page = self.page()
-        self.assertIn("<p>The fastest runtime among files of the same bits, 2 models: decode LiteRT-LM on 2; prompt speed not ranked on 2.</p>", page)
-        # nor does the legend of the charts, which show the highest number and not the fastest runtime
+        # they show the highest number, which need not be of the fastest runtime
         self.assertIn("Each chart shows the runtime with the highest decode number and, of the other runtimes in the last run, ", page)
 
     def test_an_order_without_a_fastest_one_is_not_denied(self):
@@ -4486,7 +4867,7 @@ class HistoryPage(unittest.TestCase):
                 ((78, 600, step), "LiteRT-LM is behind llama.cpp in prompt speed (600 to 800 tokens per second); "
                                   "decode LiteRT-LM 78.0 and llama.cpp 80.0 (no clear difference)"),
                 ((100, 1000, {}), "LiteRT-LM is ahead of llama.cpp in decode (100 to 80.0 tokens per second); "
-                                  "prompt speed LiteRT-LM about 990 and llama.cpp 800 (not ranked: LiteRT-LM's first output token was not timed)"),
+                                  "prompt speed LiteRT-LM about 987 and llama.cpp 800 (not ranked: LiteRT-LM's first output token was not timed)"),
                 # LiteRT-LM's own clock says 840, and it stops before the first output token
                 ((100, 840, {"first_step": 300}), "LiteRT-LM is ahead of llama.cpp in decode (100 to 80.0 tokens per second) and behind in prompt speed (674 to 800)")):
             for self.subject in ((), ("--subject", "litert-lm")):
@@ -4494,7 +4875,7 @@ class HistoryPage(unittest.TestCase):
                 self.results.session("2026-12-23", [(*self.ours[:2], *ours), self.theirs], run="0001")
                 said = words if self.subject else from_no_side.get(ours[:2], words)
                 self.assertIn(f"With 1,024 tokens in, 256 tokens out: {case}{said}. There is no older version", self.digest()[0])
-                self.assertIn(f"{case}{said}.</p>", html.unescape(self.page()))
+                self.assertIn(f"<li>With 1,024 tokens in, 256 tokens out: {case}{said}.</li>", html.unescape(self.page()))
         # two cases: a list on the page, with the same words
         self.fresh()
         self.results.session("2026-12-23", [(*self.ours, step), self.theirs, ("litert-lm-cpu", "v0.21.0", 20, 100), ("llama.cpp", "b13500", 40, 400)], run="0001")
@@ -4509,6 +4890,148 @@ class HistoryPage(unittest.TestCase):
         ((row,),) = [rows for (_, _, processor, _), rows in tables.items() if processor == where]
         found = standings.marks(row, metric, runtimes)
         return {rt: {"best": "g", "worst": "r", "grey": "x", None: "-"}[found.marks.get(rt)] for rt in row["cells"]}, found, row
+
+    def test_the_default_cpu_library_is_shown_once_even_if_a_colour_changes(self):
+        for library in ("xnnpack", "ynnpack"):
+            self.fresh()
+            self.results.session("2026-12-23", [
+                ("litert-lm-cpu", "v0.21.0", 40, 400, {"cpuLibrary": library + " 13/15"}),
+                ("litert-lm-cpu-" + library, "v0.21.0", 50, 500),
+                ("llama.cpp", "b13500", 60, 600)], run="0001")
+            row = self.marks(where="CPU")[2]
+            rt = f"LiteRT-LM ({library.upper()})"
+            self.subject = ()
+            first = self.page().split('<table class="lead">', 1)[1].split('</table>', 1)[0]
+            self.assertNotIn(">50.0<", first)
+            self.assertIn(">40.0<", first)
+            def shown():
+                return page_module.without_repeat(row, list(row["cells"]))["cells"]
+            self.assertNotIn(rt, shown())
+            self.assertIn(rt, row["cells"])  # the entry keeps every form
+            point = row["cells"]["LiteRT-LM"]["current"]
+            point["cpu_library"] = "not recorded"
+            self.assertIn(rt, shown())
+            point["cpu_library"] = library
+            point["decode_tps"] = None
+            self.assertIn(rt, shown())
+            point["decode_tps"] = 40
+            del row["cells"]["llama.cpp"]
+            self.assertNotIn(rt, shown())
+            self.assertFalse(standings.marks(dict(row, cells=shown()), "decode_tps").marks)
+
+    def test_folded_cpu_library_keeps_its_number_colour_and_mark(self):
+        self.subject = ()
+        self.results.session("2026-12-23", [
+            ("litert-lm-cpu", "v0.21.0", 40, 400, {"cpuLibrary": "xnnpack"}),
+            ("litert-lm-cpu-xnnpack", "v0.21.0", 80, 800, {"protocolFlags": ["text-repetition-loop"]})], run="0001")
+        page = self.page()
+        opened, _, folded = page.partition('<details class="other-forms">')
+        self.assertTrue(folded)
+        self.assertNotIn(">80.0<", opened)
+        self.assertNotIn("another form measured faster", opened)
+        self.assertNotIn("worst", opened.split("<main>")[1])
+        self.assertRegex(folded.split("</details>")[0], r'best"><a [^>]+>80.0</a><span class="note">※</span>')
+        data = news.compute(records.read(self.results.path), None)
+        rows = next(iter(data["tables"].values()))
+        rows[0]["id"] = "one"
+        with unittest.mock.patch.object(page_module, "END", page_module.End()):
+            dated = page_module.number_tables(data, rows, dated=True, unfolded=True)
+        self.assertIn(">80.0<", dated)
+        self.assertNotIn("other-forms", dated)
+
+
+    def test_cpu_library_in_the_heading_or_one_note(self):
+        self.subject = ()
+        def pair(model, library):
+            return [("litert-lm-cpu", "v0.21.0", 40, 400, {"model": model, "cpuLibrary": library}),
+                    ("llama.cpp", "b13500", 60, 600, {"model": model})]
+        self.results.session("2026-12-23", pair("One-1B", "ynnpack 12/14"), run="0001")
+        self.assertIn("<small>v0.21.0, default: YNNPACK</small>", self.page())
+        self.results.session("2026-12-23", pair("Two-2B", "xnnpack") + pair("Three-3B", "not recorded")
+                             + pair("Four-4B", "both 12/14 2/2"), run="0001", tag="more")
+        first = self.page().split('<div class="wide-only">', 2)[1]
+        self.assertNotIn("default:", first.split("</thead>")[0])
+        self.assertIn("LiteRT-LM</span><small>v0.21.0</small>", first)
+        self.assertRegex(html.unescape(first), r"CPU library of LiteRT-LM's default: YNNPACK for One.1B; XNNPACK for Two.2B; both for Four.4B; not recorded for Three.3B\.")
+
+    def test_first_and_later_passes_name_the_smaller_group(self):
+        self.results.session("2026-12-23", [self.ours, self.theirs, self.third], run="0001")
+        row = self.marks()[2]
+        row["id"] = "one"
+        names = list(row["cells"])
+        for states, want, words in (((1, 0), [0], "timed in the first pass"), ((1, 1, 0), [2], "timed after a full pass"),
+                                    ((0, 0, 0), [], ""), ((1, 1, 1), [], "")):
+            for rt, first in zip(names, states):
+                state = judge.FIRST_PASS if first else judge.FULL_PASS
+                row["cells"][rt]["current"]["a"].update(warm_state=state, cold_state=state)
+            shown = names[:len(states)]
+            data = {"folder": records.read(self.results.path)}
+            with unittest.mock.patch.object(page_module, "END", page_module.End()):
+                colours = page_module.Colours(data, [row], shown, standings.SPEEDS)
+                for i, rt in enumerate(shown):
+                    mark = colours.number(row, rt, "decode_tps")[1]
+                    if i in want:
+                        self.assertEqual(mark, page_module.MARK)
+                if want:
+                    self.assertIn(f"※ {words}: Qwen3-0.6B ({names[want[0]]})", colours.html())
+                else:
+                    self.assertNotRegex(colours.html(), "timed in the first pass|timed after a full pass")
+                self.assertEqual(page_module.pass_notes(row, shown, "decode_tps"), {names[i]: words for i in want})
+
+    def test_the_mlx_setting_stays_in_the_long_reason_only(self):
+        setting = "MLX_SDPA_D512_MIN_KL=1000000"
+        self.results.session("2026-12-23", [self.ours, self.theirs], run="0001")
+        with unittest.mock.patch.object(page_module, "low_words", return_value=setting):
+            page = self.page()
+        note = page.split('<ul class="under">', 1)[1].split("</ul>")[0]
+        self.assertIn("※ MLX with one non-default setting", note)
+        self.assertNotIn(setting, note)
+        self.assertIn(setting, page[page.rindex('<ul class="under">'):].split("</ul>", 1)[1])
+
+    def test_unnumbered_build_needs_a_numbered_peer(self):
+        self.results.session("2026-12-23", [self.ours, self.theirs, self.third], run="0001")
+        row = self.marks()[2]
+        cells = row["cells"]
+        rt = "llama.cpp (test)"
+        cells[rt] = dict(cells["llama.cpp"], current=dict(cells["llama.cpp"]["current"], engine="main-5dcf06020"))
+        def visible(*rows):
+            return page_module.displayed(rows, list(cells))
+        self.assertNotIn(rt, visible(row)[1])
+        alone = dict(row, cells={rt: cells[rt]})
+        shown, columns = visible(row, alone)
+        self.assertIn(rt, columns)
+        self.assertNotIn(rt, shown[0]["cells"])
+        self.assertIn(rt, shown[1]["cells"])
+        tie = dict(row, cells={k: cells[k] for k in (rt, "llama.cpp")})
+        short = visible(tie)[0][0]
+        self.assertNotIn(rt, short["cells"])
+        self.assertFalse(standings.marks(short, "decode_tps").marks)
+        self.assertIn(rt, row["cells"])
+
+    def test_a_folded_unnumbered_build_gives_no_order(self):
+        self.results.session("2026-12-23", [self.ours, self.theirs], run="0001")
+        row = self.marks()[2]
+        row["id"] = "one"
+        rt = "llama.cpp (test)"
+        other = row["cells"]["llama.cpp"]
+        point = dict(other["current"], engine="main-5dcf06020")
+        point["a"] = dict(point["a"], engine=point["engine"], warm=160, cold=160)
+        point["decode_tps"] = 160
+        row["cells"][rt] = dict(other, current=point)
+        rows, names = page_module.displayed([row], list(row["cells"]))
+        self.assertNotIn(rt, names)
+        self.assertIn(rt, row["cells"])
+        with unittest.mock.patch.object(page_module, "END", page_module.End()):
+            colours = page_module.Colours({"folder": records.read(self.results.path)}, rows, names, standings.SPEEDS)
+            self.assertEqual(colours.number(rows[0], "llama.cpp", "decode_tps")[1], "")
+            self.assertNotIn("another form measured faster", colours.html())
+
+    def test_one_row_names_the_side_with_the_missing_clock(self):
+        self.results.session("2026-12-23", [("litert-lm-cpu", "v0.21.0", 40, 400, {"cpuMaxFreqMHz": {}}),
+                                           ("llama.cpp", "b13500", 60, 600)], run="0001")
+        note = self.page().split('<ul class="under">', 1)[1].split("</ul>")[0]
+        self.assertNotIn("this table", note)
+        self.assertIn("※ CPU clock at the start not recorded: Qwen3-0.6B (LiteRT-LM)</li>", note)
 
     def test_a_row_has_the_colours_of_the_one_painting_function(self):
         """Numbers that are about the same are all green, on a phone's GPU up to 20 % in decode, and one between green and red has no colour."""
@@ -4563,7 +5086,7 @@ class HistoryPage(unittest.TestCase):
         page = self.page()
         self.assertIn("200*", page)
         self.assertIn(judge.BUILD_NOTE, page)
-        self.assertNotIn('200*<span class="sr"> fastest', page)
+        self.assertNotIn('200*<span class="sr"> among the fastest', page)
         for engine, fetched in (("v0.21.0", True), ("ca661dc6885f8603e911746838b60d312439a368", True), ("b11469-snapdragon", True), ("0.22.0.dev20261222", False), ("onnxruntime-genai 0.17.1 + onnxruntime 1.30.0", True), ("", False),
                                 ("1.0.0-10-gbd3c539", False), ("main-5dcf06020", False), ("main@1dadd00c (LiteRT-LM main 2026-09-17)", False), ("f" * 40, False),
                                 ("0.2.0+static-inputs-patch", False), ("own-head-12345678", False)):
@@ -4571,9 +5094,9 @@ class HistoryPage(unittest.TestCase):
 
     def test_a_table_prints_the_number_that_its_colour_goes_by(self):
         """LiteRT-LM's own clock stops one step before the first output token. With that step on record the number is lower than the engine's own. Else it is an
-        estimate with one average step of the reply, and the engine's own number is the most that it may be."""
+        estimate, with the usual first step of such a pass or the longest that this one can have been, and the engine's own number is the most that it may be."""
         rounded = lambda ends: ends and tuple(end and round(end) for end in ends)  # noqa: E731
-        for step, longest, value, span, time in ((300, None, 773, None, None), (None, None, 990, (None, 1000), (1024, None)), (None, 100, 990, (911, 1000), (1024, 1124))):
+        for step, longest, value, span, time in ((300, None, 773, None, None), (None, None, 987, (None, 1000), (1024, None)), (None, 100, 911, (911, 1000), (1024, 1124))):
             self.fresh()
             self.results.session("2026-12-23", [(*self.ours, {"first_step": step}), (*self.theirs[:2], 80, 1295)], run="0001")
             with unittest.mock.patch.object(judge.prompt_clock, "own_bound", lambda r: longest if r["runtime"].startswith("litert") else None):
@@ -4584,6 +5107,36 @@ class HistoryPage(unittest.TestCase):
             # 1,295 is within 30 % of the engine's own 1,000, and not of the number up to the first output token
             self.assertEqual((said, [few for few, _ in found.notes.get("LiteRT-LM", [])]), ({"LiteRT-LM": "r", "llama.cpp": "g"}, [judge.UNTIMED] * bool(span)))
             self.assertRegex(text, rf"prompt speed (\(|LiteRT-LM ){'about ' * bool(span)}{value} (to|and llama.cpp) 1,295")
+
+    def test_a_first_token_is_the_one_of_the_summary(self):
+        """LiteRT-LM's own time to the first token is the prompt and an average step. Where a clock read the first step, the page prints the prompt and that step, and a reply speed
+        without it: every such column of a run is the one that results/summary/device-runs.csv has."""
+        import csv
+        import records
+        raw, prompt = os.path.join(self.results.path, "raw"), 1024        # ms: 1,024 tokens at 1,000 a second
+        self.results.session("2026-12-23", [(*self.ours, {"first_step": 300}), self.theirs], run="0001")
+        said, found, row = self.marks("ttft_ms")
+        self.assertEqual(standings.printed(row["cells"]["LiteRT-LM"]["current"], "ttft_ms"), (prompt + 300, None))
+        with tempfile.TemporaryDirectory() as out:
+            with open(records.build_summary.build_device(raw_dirs=[raw], out_dir=out)[0], encoding="utf-8", newline="") as fh:
+                summary = {r["source"].split("/")[-1]: r for r in csv.DictReader(fh)}
+        rows, columns = records.read(self.results.path).rows, [k for k in records.build_summary.DEVICE_FIELDS if k.startswith(("ttft_", "reply_"))]
+        self.assertEqual((len(rows), len(columns) > 5), (len(summary), True))
+        for r in rows:
+            there = summary[r["source"].split("/")[-1]]
+            self.assertEqual({k: r[k] for k in columns}, {k: there[k] for k in columns}, r["runtime"])
+
+    def test_a_table_says_where_its_prompt_speeds_end(self):
+        """In the text tasks on the Mac and the iPhones the first text of every runtime was timed the same way: those speeds have no range, and one sentence says it."""
+        import page
+        one, usual = judge.prompt_clock.ONE_CLOCK, judge.prompt_clock.USUAL
+        def row(**how):  # noqa: E301
+            return {"cells": {rt.replace("_", " "): {"current": {"a": {"prefill": 1000, "prefill_printed": 800, "first_step": x}}} for rt, x in how.items()}}
+        self.assertEqual(standings.printed({"platform": "mac", "task": "short-chat", "status": "measured", "prefill_tps": 1000, "a": row(MLX=one)["cells"]["MLX"]["current"]["a"]}, "prefill_tps"), (800, None))
+        every = "Prompt speed: up to the first text, timed the same way for every runtime."
+        for rows, said in (([row(MLX=one, Core_AI=one)], every), ([row(MLX=""), row(MLX="")], ""), ([row(MLX=one, LiteRT_LM=one), row(MLX=one, LiteRT_LM=usual)], every), ([row(MLX=one, Core_AI="")] * 2, "Prompt speed: up to the first text, timed the same way for MLX; "
+                            "for Core AI up to the first token, by its own clock."), ([row(MLX=one), row(MLX="")], "")):
+            self.assertEqual(page.one_clock_words(rows), said)
 
     def test_a_memory_that_is_known_to_be_wrong_is_grey(self):
         """Only on a Mac's GPU was it measured what building the weight cache adds. Any other memory of that kind has a note."""
@@ -4659,7 +5212,7 @@ class HistoryPage(unittest.TestCase):
             ("litert-lm-cpu", "v0.21.0", 20, 100, {"start_mhz": 2592.0}),
             ("llama.cpp", "b13500", 40, 50, {"start_mhz": 1692.0, "protocolFlags": ["clock-not-back-at-start", "second-program-clock-34-percent-lower"]})], run="0001")
         page = self.page().replace("\u00a0", " ")
-        self.assertIn("LiteRT-LM and llama.cpp are not ranked for decode: the CPU clock at the start was not the same in all runs "
+        self.assertIn("LiteRT-LM and llama.cpp have no certain order for decode: the CPU clock at the start was not the same in all runs "
                       "(LiteRT-LM began at 72 % of the maximum, llama.cpp at 47 %); for prompt speed: ", page)
         self.assertEqual(page.count("Before 3 of 3 counted runs the phone was still too warm for its usual CPU clock when the wait of up to two minutes ended. One program times the prompt, "
                                     "and a second one right after it the reply: in 3 of 3 counted runs the second began with the CPU clock up to 34 % lower."), 1)
@@ -4669,11 +5222,11 @@ class HistoryPage(unittest.TestCase):
         self.results.session("2026-12-24", [("litert-lm-cpu", "v0.21.0", 20, 100)], run="0001")
         self.results.session("2026-12-24", [("llama.cpp", "b13500", 40, 50)], run="0001", tag="later")
         self.assertIn("not ranked: measured in different sessions", self.digest()[0])
-        self.assertIn("LiteRT-LM and llama.cpp are not ranked:", self.page())
+        self.assertRegex(self.page(), "LiteRT-LM and llama.cpp have no certain order for decode( and prompt speed)?: measured in different sessions")
 
     def test_a_pair_has_the_answer_of_the_judge(self):
-        """Every pair of the first tables against render_leaderboard.order on the same records: green and red where it names a
-        runtime, no colour anywhere else; and a note exactly where it may name none."""
+        """Every pair of the first tables has the colours of standings.marks on the same records; the number of a runtime that render_leaderboard.order
+        calls the faster one is green, and where it may name none a ※ stands in the row or a sentence below the table."""
         def pair(model, processor, ours, theirs, **theirs_too):
             arms = ("litert-lm-cpu", "llama.cpp") if processor == "cpu" else ("litert-lm-gpu", "llama.cpp-gpu")
             return [(arms[0], "v0.21.0", *ours, {"model": model}), (arms[1], "b13500", *theirs, {"model": model, **theirs_too})]
@@ -4698,22 +5251,26 @@ class HistoryPage(unittest.TestCase):
         self.results.session(day, pair("Apart-7B", "cpu", (20, 100), (40, 400))[1:], run="0001", tag="two")
         page = self.page().split('<section id="changed">')[0]
         import records
-        rows, seen = records.read(self.results.path).rows, 0
-        for processor, tables in zip(("cpu", "gpu"), re.split(r"<h3>", page)[1:]):
-            for metric, table in zip(("decode_tps", "prefill_tps"), re.findall(r"<table class=\"small\">.*?</table>", tables, re.S)):
-                for model, ours, theirs in re.findall(r'<th scope="row"><a [^>]*>([\w-]+)</a>.*?</th><td(.*?)</td><td(.*?)</td>', table, re.S):
+        folder, seen = records.read(self.results.path), 0
+        rows, tables = folder.rows, news.compute(folder, "LiteRT-LM")["tables"]
+        for processor, block in zip(("cpu", "gpu"), re.findall(r'<div class="wide-only"><table class="lead">.*?(?=<div class="wide-only"><table class="lead">|$)', page, re.S)):
+            table, under = block.split("</table>")[0], (re.findall(r'<ul class="under">(.*?)</ul>', block) or [""])[0]
+            for name, *cells in re.findall(r'<tr><th scope="row">(.*?)</th>' + "<td(.*?)</td>" * 4 + "</tr>", table, re.S):
+                model = re.sub("<small>.*|<[^>]+>|[※◇]", "", name)
+                (row,) = [r for (_, _, where, _), found in tables.items() if where == processor.upper() for r in found if r["model"].replace(" ", "-") == model.replace(" ", "-")]
+                for metric, ours, theirs in (("decode_tps", *cells[:2]), ("prefill_tps", *cells[2:])):
                     arms = ("litert-lm-cpu", "llama.cpp") if processor == "cpu" else ("litert-lm-gpu", "llama.cpp-gpu")
                     sides = [(arm, judge.arm_row([r for r in rows if r["runtime"] == arm and model in r["model_id"]])) for arm in arms]
-                    got = judge.order("android", HEAD, *sides, metric, 1)
-                    want = {(0, judge.SAME_BITS): ("best", "worst"), (1, judge.SAME_BITS): ("worst", "best")}.get(got, ("", ""))
-                    shown = tuple((re.match(r' class="(\w+)"', cell) or [None, ""])[1] for cell in (ours, theirs))
-                    self.assertEqual(shown, want, (model, metric, got))
-                    self.assertEqual("<sup>" in theirs, bool(judge.not_ranked("android", HEAD, *sides, metric, 1)), (model, metric))
+                    got, marks = judge.order("android", HEAD, *sides, metric, 1), standings.marks(row, metric)
+                    shown = tuple((re.match(r' class="(?:first ?)?(\w*)"', cell) or [None, ""])[1] for cell in (ours, theirs))
+                    self.assertEqual(shown, tuple(marks.marks.get(rt, "") for rt in ("LiteRT-LM", "llama.cpp")), (model, metric))
+                    if got and got[1] == judge.SAME_BITS:
+                        self.assertEqual(shown[got[0]], "best", (model, metric))
+                    elif judge.not_ranked("android", HEAD, *sides, metric, 1):
+                        self.assertTrue("※" in name + ours + theirs or under, (model, metric))
                     seen += 1
         self.assertEqual(seen, 14)
-        colours = re.findall(r'<td class="(best|worst)">', page)
-        self.assertEqual(colours.count("best"), colours.count("worst"))
-        self.assertGreaterEqual(colours.count("best"), 2)       # Ahead-1B and Turns-5B in decode; the prompt speeds as the judge has it
+        self.assertGreaterEqual(len(re.findall(r'<td class="(?:first )?best">', page)), 14)
 
     def test_every_reason_of_the_judge_is_told_in_plain_words(self):
         """What the judge says to those who know the bench: a sitting, a launch, a pass."""
@@ -4746,7 +5303,7 @@ class HistoryPage(unittest.TestCase):
 
     def standing(self, page):
         """The first table of a page with one device, as text, and what is folded under it."""
-        stand = html.unescape(re.sub(r"<[^>]+>", " ", page.split("<h2>Where LiteRT-LM stands</h2>")[1].split("</section>")[0]))
+        stand = html.unescape(re.sub(r"<[^>]+>", " ", page.split("<section>")[1].split("</section>")[0]))
         first, _, folded = re.sub(r"\s+", " ", stand).partition(" without two numbers of the last 8 weeks")
         return first, folded
 
@@ -4763,18 +5320,18 @@ class HistoryPage(unittest.TestCase):
         with self.pinned("b13642"):
             page, (text, changes) = self.page(), self.digest()
         first, folded = self.standing(page)
-        self.assertRegex(first, r"llama\.cpp b13368 .*Qwen 3 0\.6B .*51\.0.*Mid-1B .*31\.0")
+        self.assertRegex(first, r"llama\.cpp b13368 .*Qwen3-0\.6B .*51\.0.*Mid-1B .*31\.0")
         self.assertNotIn("b13642", first + folded)
         self.assertNotIn("70.0", first + folded)
         self.assertIn("LiteRT-LM is ahead of llama.cpp b13368 in decode (60.0 to 51.0 tokens per second)", text)     # the text has numbers of two versions: each has its own
         self.assertIn("decode LiteRT-LM 40.0 and llama.cpp b13368 31.0 tokens per second", text)
         self.assertIn("New versions: llama.cpp b13642 (before: b13368).", text)
-        self.assertRegex(html.unescape(page.split("<b>Other versions.</b>", 1)[1]), r"70\.0(?:(?!Mid-1B).)*b13642")      # the newer one stands below, with its version
+        self.assertRegex(html.unescape(page.split('<h4 class="more-versions">Other versions</h4>', 1)[1]), r"70\.0(?:(?!Mid-1B).)*b13642")      # the newer one stands below, with its version
         # the pin moves: the new one stands where it has a number, the older one where it is the only one, and no title names one version for both
         with self.pinned():
             page, (text, changes) = self.page(), self.digest()
         first, folded = self.standing(page)
-        self.assertRegex(first, r"Qwen 3 0\.6B .*70\.0 (?:fastest \D*)?b13642.*Mid-1B .*31\.0 \d b13368")
+        self.assertRegex(first, r"Qwen3-0\.6B .*70\.0 [^0-9]*b13642.*Mid-1B .*31\.0 [^0-9]*b13368")
         self.assertNotRegex(first, r"Model LiteRT-LM v0\.21\.0 llama\.cpp b13")
         self.assertEqual(folded, "")
         self.assertIn("llama.cpp b13642", text)
@@ -4823,9 +5380,9 @@ class HistoryPage(unittest.TestCase):
         with self.pinned():
             page = self.page()
         first, folded = self.standing(page)
-        self.assertRegex(first, r"Qwen 3 0\.6B .*50\.0 \d b13368, 22 Dec.*Mid-1B")
-        self.assertRegex(first, r"Mid-1B .*45\.0 \d b13642")
-        self.assertIn("one that gave no number", page.split("<b>Other versions.</b>", 1)[1])
+        self.assertRegex(first, r"Qwen3-0\.6B .*50\.0 [^0-9]*b13368, 22 Dec.*Mid-1B")
+        self.assertRegex(first, r"Mid-1B .*45\.0 [^0-9]*b13642")
+        self.assertIn("one that gave no number", page.split('<h4 class="more-versions">Other versions</h4>', 1)[1])
 
     def test_a_row_has_the_newest_version_that_ran_it(self):
         """The first table must not open with a pair of October under a title with the versions of December: a pair with a number that is more
@@ -4836,9 +5393,9 @@ class HistoryPage(unittest.TestCase):
         self.results.session("2026-10-05", [("litert-lm-cpu", "v0.16.0", 31, 72, big), ("llama.cpp", "b11000", 25, 50, big), ("llama.cpp", "b11000", 26, 52, mid)], run="0001")
         self.results.session("2026-12-22", [("litert-lm-cpu", "v0.21.0", 60, 360), ("llama.cpp", "b13500", 36, 100), ("litert-lm-cpu", "v0.21.0", 44, 340, mid), ("litert-lm-cpu", "v0.21.0", 41, 330, small)], run="0002")
         page = self.page()
-        stand = page.split("<h2>Where LiteRT-LM stands</h2>")[1].split("</section>")[0]
+        stand = page.split("<section>")[1].split("</section>")[0]
         first, older = stand.split("<summary>2 more models without two numbers of the last 8 weeks</summary>")
-        for words, new in (("v0.21.0", True), ("b13500", True), ("Qwen 3 0.6B", True), ("Small-1B", True), ("b13368, 30 Nov", True),
+        for words, new in (("v0.21.0", True), ("b13500", True), ("Qwen3-0.6B", True), ("Small-1B", True), ("b13368, 30 Nov", True),
                            ("v0.16.0", False), ("b11000", False), ("Big-2B", False), ("Mid-1B", False)):
             self.assertEqual(words in first, new, words)
         self.assertIn("<small>v0.21.0</small></th>", first)
@@ -4846,15 +5403,15 @@ class HistoryPage(unittest.TestCase):
         for words in ("Big-2B", "v0.16.0, 5 Oct", "b11000, 5 Oct", "Mid-1B", "v0.21.0, 22 Dec"):
             self.assertIn(words, older)
         # the same below, where the old pair has a table of its own, with its versions in the title
-        self.assertNotIn("<b>Other versions.</b>", page)
-        self.assertRegex(page, r"(?s)1 model last measured more than 8 weeks before the last run.*LiteRT-LM v0\.16\.0; llama\.cpp b11000\..*31\.0")
+        self.assertNotIn('<h4 class="more-versions">Other versions</h4>', page)
+        self.assertRegex(page, r"(?s)1 model last measured more than 8 weeks before the last run.*LiteRT-LM</span><small>v0\.16\.0.*llama\.cpp</span><small>b11000.*31\.0")
         text = self.digest()[0]
         self.assertIn("LiteRT-LM is ahead of llama.cpp b13500 in decode (60.0 to 36.0 tokens per second)", text)
         self.assertIn("decode LiteRT-LM 41.0 and llama.cpp b13368 (30 Nov) 28.0 tokens per second", text)
         self.assertNotIn("Mid-1B", text)
         # an old number of the newest version stays: nothing newer has taken its place
         self.results.session("2027-03-02", [("litert-lm-cpu", "v0.21.0", 61, 361)], run="0004")
-        self.assertRegex(self.standing(self.page())[0], r"Qwen 3 0\.6B .*61\.0 .*36\.0 \d? ?22 Dec")
+        self.assertRegex(self.standing(self.page())[0], r"Qwen3-0\.6B .*61\.0 .*36\.0 .*measured on different days")
 
     def test_a_note_about_the_folder_stands_at_the_head_of_the_page(self):
         self.results.session("2026-12-23", [self.ours, self.theirs], run="0001")
@@ -4869,7 +5426,7 @@ class HistoryPage(unittest.TestCase):
         """Without it, a page on which nothing is called faster or slower reads as if nobody had looked."""
         self.pair((100.0, 1000.0), (101.0, 1010.0), "litert-lm-cpu", day="2026-12-09", run="0001")
         page = self.page()
-        top = page[page.index('<section id="changed">'):]
+        top = page[page.index("<h3>Against older versions</h3>"):]
         for words in ("on two nights of each version, 12 hours or more apart", "with both versions run in turn in one session", "stands here with both numbers and the reason"):
             self.assertIn(words, top[:top.index("<details>")])
 
@@ -4894,10 +5451,9 @@ class HistoryPage(unittest.TestCase):
         self.assertEqual(self.run_command("page")[0], 0)
         with open(os.path.join(self.results.path, "page", "index.html")) as fh:
             page = fh.read()
-        self.assertIn("<h2>Which runtime is the fastest</h2>", page)
         self.assertNotIn('class="ours"', page)
         self.assertNotIn("Where LiteRT-LM stands", page)
-        stand = page[page.index("<h2>Which"):page.index('<section id="changed">')]
+        stand = page.split('<section id="changed">')[0]
         self.assertEqual(self.ranked(stand), (["100"], ["80.0"]))
         self.assertIn("LiteRT-LM and llama.cpp on Galaxy S26 (cloud)", self.digest()[0])
         # the other one is ahead after its new version: both changes are told, each for the runtime itself
@@ -5017,7 +5573,7 @@ class HistoryPage(unittest.TestCase):
                          [("prefill_tps", "lower", -28.0, "first")])
         page = self.page()
         self.assertIn("<h3>Slower in the first answer after the start only: 1</h3>", page)
-        self.assertIn('<a href="#changed">nothing changed except first answers</a>', page)
+        self.assertIn("<b>Nothing changed except first answers.</b>", page)
         text, changes = self.beside((300, 216), **level)
         self.assertIn("The first answer after the start is 28 to 30 % slower than before, in all 3 sessions; the later ones are not. ", text)
         self.assertFalse(changes["tell"])
@@ -5087,7 +5643,7 @@ class HistoryPage(unittest.TestCase):
         self.assertIn("LiteRT-LM v1.4.0 is 40 % faster in prompt speed of the later answers than v1.3.0 with ", text)
         self.assertIn("The first answer after the start is 30 % slower than before, in both sessions; the later ones are not. ", text)
         page = self.page()
-        self.assertIn(">210</a>", page)      # the table keeps the first answer
+        self.assertRegex(page, r">\d+</a>.{0,200}<small>estimate, at most 210</small>")      # the table keeps the first answer
         self.assertRegex(page, "40.% vs v1.3.0, the later answers</small>")
         # the night after, one version has none: the first answers are compared, and only with nights that compared them too
         for tell in (True, False):
@@ -5327,7 +5883,7 @@ class HistoryPage(unittest.TestCase):
         """The memory of every row, in the wide table and in the narrow cards: the cell's own number and the line under it."""
         text = re.sub(r"<sup>.*?</sup>", "", page)
         return [re.findall(r"<td[^>]*>(?:<a [^>]*>)?([\d,—]+)(?:</a>)?<small[^>]*>(GPU [^<]*)</small></td>", table)
-                for table in re.findall(r'<table class="wide">.*?</table>|<div class="card"><h4>.*?</table>', text, re.S)]
+                for table in re.findall(r'<table class="lead wide">.*?</table>|<div class="card"><h4>.*?</table>', text, re.S)]
 
     def test_the_gpus_memory_is_a_second_number(self):
         """1,300 the program held, 1,900 the GPU at its peak and 1,500 for most of the time, 300 of these outside the 1,300: neither 3,200 nor
@@ -5339,7 +5895,8 @@ class HistoryPage(unittest.TestCase):
         self.assertEqual(self.memory_cells(page), [[("1,300", "GPU 1,900"), ("700", "GPU not measured")]] * 2)
         for added in ("3,200", "1,600"):
             self.assertNotIn(added, page)
-        self.assertIn("The two numbers are never added: for most of the run 80 % of what the GPU held was already in the program\'s number.", html.unescape(page))
+        self.assertIn("The two numbers are never added: for most of the run 80 % of what the GPU held was already in the program's number.",
+                      html.unescape(page).replace("\u00a0", " "))
         self.assertNotIn("is left out here", page)
         # the runs behind it have a column for it where one of them read it, and only there
         logs = re.findall(r'<table class="log">.*?</table>', page, re.S)
@@ -5548,15 +6105,15 @@ class HistoryPage(unittest.TestCase):
         rows = [("litert-lm-cpu", "v0.21.0", 20, 100), ("llama.cpp", "b13500", 25, 50), ("litert-lm-gpu", "v0.21.0", 30, 900), ("llama.cpp-gpu", "b13500", 20, 300)]
         self.results.session("2026-12-23", rows, run="0001", tag="first")
         page = self.page()
-        self.assertIn("Galaxy S26 (cloud phone m1q-36), CPU", page)
+        self.assertEqual(re.findall(r'<th rowspan="2" class="device">(.*?)<small>', page)[:2], ["Galaxy S26 · CPU", "Galaxy S26 · GPU"])
         self.assertIn("System: Android 16.", page)
         self.assertIn("./litert-lm-cpu --fixture", page)
         text, changes = self.digest()
         self.assertEqual((len(text.splitlines()), changes["changed"], changes["run"]), (1, False, "0001"))
         self.assertIn("no older version", text)
 
-    def test_a_reply_that_repeats_itself_takes_its_number_out_of_the_order(self):
-        loop, words = {"protocolFlags": ["text-repetition-loop"]}, "<small>the reply repeats itself</small>"
+    def test_a_reply_that_repeats_itself_has_a_note_at_its_number(self):
+        loop, words = {"protocolFlags": ["text-repetition-loop"]}, "The reply repeats itself."
         for day, (mine, theirs) in enumerate((({}, {}), (loop, {}), ({}, loop), (loop, loop)), 20):
             with self.subTest(mine=mine, theirs=theirs):
                 results = Results(tempfile.mkdtemp(dir=os.path.dirname(self.results.path)))
@@ -5564,11 +6121,13 @@ class HistoryPage(unittest.TestCase):
                 results.session(f"2026-12-{day}", [("litert-lm-gpu", "v0.21.0", 20, 100, mine), ("llama.cpp-gpu", "b13500", 25, 50, theirs)], run="0001")
                 page = self.page()
                 first = page.split("<table")[1].split("</table>")[0]
-                self.assertIn(">20.0<", first)      # the numbers stand
-                self.assertIn(">25.0<", first)
-                self.assertEqual(first.count(words), sum(map(bool, (mine, theirs))))
+                self.assertRegex(first, r">20\.0<")      # the numbers stand
+                self.assertRegex(first, r">25\.0<")
+                self.assertEqual(len(re.findall(r'>2[05]\.0<span class="note">※</span>', first)), sum(map(bool, (mine, theirs))))
+                self.assertEqual(words in page, bool(mine or theirs))
+                self.assertNotIn(words + ".", page)
                 alike = bool(mine) == bool(theirs)       # where every runtime repeats itself the model does it, and the order stands
-                self.assertEqual(sorted(re.findall(r"class=\"[^\"]*(best|worst)\"", first)), ["best", "worst"] if alike else [])
+                self.assertEqual(sorted(re.findall(r"class=\"[^\"]*(best|worst)\"", first)), ["best", "best", "worst", "worst"])
                 self.assertEqual("a reply repeats itself or does not address the question" in page, not alike)
 
     def test_a_version_whose_reply_repeats_itself_is_named_with_that_reason(self):
@@ -5603,13 +6162,15 @@ class HistoryPage(unittest.TestCase):
         self.assertEqual((page.count("the reply repeats itself"), page.count(": in the run of 16 Dec, the reply repeats itself. 2 numbers: ")), (3, 1))
 
     def test_a_lab_phone_that_holds_its_clock_down_has_numbers(self):
-        """Its CPU runs count, with the mark and the fall; on a phone of one's own the 15 % line leaves them out."""
+        """Its CPU runs count, with a record of the low start; on a phone of one's own the 15 % line leaves them out."""
         held = {"start_mhz": 2600.0, "protocolFlags": ["cpu-capped", "cpu-capped-at-start"], "cpusAllowedList": "0-5"}
         self.results.session("2026-12-23", [("litert-lm-cpu", "v0.21.0", 20, 100, held), ("llama.cpp", "b13500", 25, 50, held)], run="0001")
         stand = self.page().split('<section id="changed">')[0]
-        self.assertIn('<td class="worst">20.0 <span class="cap">◇ 28 %</span>', stand)      # held alike on both sides: an order
-        self.assertIn('<td class="best">25.0 <span class="cap">◇ 28 %</span>', stand)
-        self.assertIn('<td>50.0<sup>1</sup> <span class="cap">◇ 28 %</span>', stand)         # the prompt speeds have none
+        self.assertEqual(self.ranked(stand), (["25.0"], ["20.0"]))      # held alike on both sides: an order
+        self.assertRegex(stand, r'<td class="first">100<|<td>50\.0<')         # the prompt speeds have none
+        self.assertNotIn("◇", stand)
+        self.assertNotIn("lowered its CPU clock limit during the runs", stand)
+        self.assertIn("below its maximum from the start in 3 of 3 counted runs.", stand)
         self.assertIn("CPU (clock up to 28 % down): LiteRT-LM is behind llama.cpp in decode (20.0 to 25.0 tokens per second); ", self.digest()[0])
 
     def test_a_run_past_the_clock_line_is_held_against_nothing(self):
@@ -5618,7 +6179,7 @@ class HistoryPage(unittest.TestCase):
         self.results.session("2026-12-16", [("litert-lm-cpu", "v0.21.0", 20, 100, chat), ("llama.cpp", "b13500", 25, 50, chat)], phone=own)
         self.results.session("2026-12-23", [("litert-lm-cpu", "v0.21.0", 20, 100, {**chat, **held}), ("llama.cpp", "b13500", 25, 50, chat)], phone=own)
         self.assertIn("LiteRT-LM (no new number), 23 December 2026: no number of LiteRT-LM could be compared with an earlier one.", self.digest()[0])
-        self.assertIn("Qwen 3 0.6B", self.page())
+        self.assertIn("Qwen3-0.6B", self.page())
 
     def test_one_runtime_only(self):
         self.results.session("2026-12-23", [("litert-lm-cpu", "v0.21.0", 20, 100)], run="0001")
@@ -5629,7 +6190,7 @@ class HistoryPage(unittest.TestCase):
         self.results.session("2026-12-09", [("litert-lm-gpu", "v0.21.0", 100, 1000), ("llama.cpp-gpu", "b13500", 80, 800)], run="0000")
         self.assertIn(none, self.digest()[0])
         page = self.page()
-        self.assertIn("Where LiteRT-LM stands", page)
+        self.assertIn('<table class="lead">', page)
         self.assertIn("the last run has no number of LiteRT-LM", page)
 
     def test_no_litert_lm_number(self):
@@ -5711,7 +6272,7 @@ class HistoryPage(unittest.TestCase):
             self.assertIn(f"Not measured in the last run, {why}: {shown} on the Galaxy S26 (cloud)." if n > len(cases) else
                           f"1 sent row gave no number. LiteRT-LM with {shown} on the Galaxy S26 (cloud), CPU{' (a long text)' if task else ''}: {why}.", text)
             self.assertEqual([(m["model"], m["file"]) for m in changes["without_number"]], [(shown, file)])
-            self.assertIn(f"<tr><td>{shown}<small>", self.page())
+            self.assertIn(f"<tr><td>{page_module.model_words(shown)}<small>", self.page())
 
     ours, theirs = ("litert-lm-gpu", "v0.21.0", 100, 1000), ("llama.cpp-gpu", "b13500", 80, 800)
 
@@ -5751,8 +6312,8 @@ class HistoryPage(unittest.TestCase):
         why = "Not measured in the last run: over the limit of 36 dollars"
         self.assertEqual(sorted(" ".join(row).replace("\u00a0", " ") for row in table), [
             f"Other-1B {self.where(page)} LiteRT-LM and llama.cpp 2 rows {why} by the estimate.",
-            f"Qwen 3 0.6B {self.where(page)} LiteRT-LM v0.22.0 1 row {why}.",
-            f"Qwen 3 0.6B {self.where(page)}, with each runtime's own file LiteRT-LM 1 row {why}."])
+            f"Qwen3-0.6B {self.where(page)} LiteRT-LM v0.22.0 1 row {why}.",
+            f"Qwen3-0.6B {self.where(page)}, with each runtime's own file LiteRT-LM 1 row {why}."])
         self.assertEqual(len(self.digest()[1]["without_number"]), 4, "a program gets every row")
         with open(os.path.join(self.results.path, "raw", name, "SESSION.json")) as fh:
             doc = json.load(fh)
@@ -5773,7 +6334,7 @@ class HistoryPage(unittest.TestCase):
         self.results.session("2026-12-23", [], run="0001", tag="mac", at="10:00", device="this-mac", device_name="Mac16,5 (Apple M4 Max, 128 GB)", platform="mac",
                              device_identifier="Mac16,5", rows_without_number=rows)
         text, page = self.digest()[0], self.page()
-        top, table = page.split('<section id="changed">')[0], page.split('<section id="not-measured">')[1]
+        top, table = re.split('<section id="[^"]+">', page)[0], page.split('<section id="not-measured">')[1]
         mac = " on the Mac16,5 (Apple M4 Max, 128 GB)"
         for where, limit, model, words in (("", "36 dollars", "Other-1B on the Galaxy S26 (cloud)", "over the limit of 36 dollars"),
                                            (mac, "200 GB of files a week", "Big-7B", "19 GB of files do not fit into what is left of the 200 GB of a week"),
@@ -5795,6 +6356,8 @@ class HistoryPage(unittest.TestCase):
             row["ttft_ms"] = ""
         point["a"].update(run_ended_n=1, run_ended_flags="engine-exit-124")
         self.assertEqual(standings.why_empty(point, "ttft_ms"), "this llama.cpp test does not report time to the first token")
+        cell = page_module.log_value(point, "ttft_ms", None)
+        self.assertIn('title="This llama.cpp test does not report time to the first token."', cell)
         point["status"] = "run-ended:engine-timeout"
         self.assertIn("ended early", standings.why_empty(point, "decode_tps"))
 
@@ -6233,7 +6796,7 @@ class HistoryPage(unittest.TestCase):
                 with open(os.path.join(checkout.name, "week.cells"), "w") as fh:
                     fh.write("\n".join(listed) + "\n")
             with unittest.mock.patch("records.ROOT", checkout.name):
-                return self.missing(), "Qwen 3 4B" in self.page()
+                return self.missing(), "Qwen3-4B" in self.page()
         self.assertEqual(in_a_checkout_with(), (gap, True))
         self.assertEqual(in_a_checkout_with(*rows), (gap, True))
         self.assertEqual(in_a_checkout_with(rows[0]), ([], False))
@@ -6507,12 +7070,15 @@ class HistoryPage(unittest.TestCase):
         os.makedirs(os.path.join(self.results.path, "summary"))
         with open(os.path.join(self.results.path, "summary", "device-runs.csv"), "w") as fh:
             fh.write("source\n")
+        os.makedirs(os.path.join(full, "ops", "dashboard-v1"))
+        with open(os.path.join(full, "ops", "dashboard-v1", "schedule.json"), "w") as fh:
+            json.dump({"cells": "matrices/none.cells", "devices": {}}, fh)
         git("init", "-q", cwd=full)
-        git("add", "results", cwd=full)
+        git("add", "results", "ops", cwd=full)
         git("commit", "-q", "-m", "x", cwd=full)
         git("clone", "-q", "--sparse", full, small, cwd=full)
-        for left_out in ("!/results/raw/", "!/results/"):       # the README's clone, and the cloud week's
-            git("sparse-checkout", "set", "--no-cone", "/*", left_out, cwd=small)
+        for left_out in (["!/results/raw/"], ["!/results/", *(f"/{folder}/" for folder in asked.STORED)]):       # the README's clone, and the cloud week's
+            git("sparse-checkout", "set", "--no-cone", "/*", *left_out, cwd=small)
             for name in ("page", "digest"):
                 code, said = command(name)
                 self.assertEqual((code, f"`{line}` first" in said, len(said.splitlines())), (2, True, 1), said)
@@ -6548,27 +7114,27 @@ class HistoryPage(unittest.TestCase):
                      and e.get("platform") in (None, "", "android") and FILES["litert-lm"][1] in (e.get("files") or [])]
         entry = max(found, key=lambda e: e.get("since") or "")
         share = 100.0 * (entry.get("streamed_bytes") or entry["bytes"]) / (gbps * 1e9) * 100
-        said = f'<span class="share">bandwidth ~{share:.1f}%</span>'
-        # in the first table, the wide one and the card of a narrow screen, each under a head that says how to read it
-        self.assertEqual(page.count(said), 3, said)
-        self.assertEqual(page.count("Far below 100\u00a0%, it may still get faster"), 3)
+        about = html.unescape(page.split("<h2>About these tables</h2>")[1])
+        self.assertEqual(page.count("How much of the memory's bandwidth") + html.unescape(page).count("How much of the memory's bandwidth"), 1)
+        self.assertRegex(about, rf"<b>Qwen3-0.6B</b>, Galaxy S26, CPU, 1,024 tokens in, 256 tokens out: LiteRT-LM ~{share:.1f}%")
+        self.assertEqual(about.count("Far below 100\u00a0%, a speed may still get faster"), 1)
 
     def test_a_speed_without_a_share_has_nothing_at_it_and_one_line_below_says_why(self):
         nbsp = "\u00a0"
         for phone, model, said in (
                 (PHONE, "Made-Up-1B", "The size of the model file here is not recorded"),
                 (PHONE, "Qwen4-35B-A3B", "A mixture-of-experts model reads only a part of its file for one token"),
-                ({"modelIdentifier": "Pixel 8a", "ddp": None}, "", "The memory bandwidth of this device is not known"),
-                ({"modelIdentifier": "Pixel 8a", "ddp": None}, "Made-Up-1B", "The memory bandwidth of this device is not known")):
+                ({"modelIdentifier": "Pixel 8a", "ddp": None}, "", "The memory bandwidth of some devices here is not known"),
+                ({"modelIdentifier": "Pixel 8a", "ddp": None}, "Made-Up-1B", "The memory bandwidth of some devices here is not known")):
             with self.subTest(said=said, model=model):
                 self.setUp()
                 self.results.session("2026-12-23", [("litert-lm-gpu", "v0.21.0", 20.0, 200.0, {"model": model} if model else {})],
                                      run="0001", phone=phone)
                 page = html.unescape(self.page()).replace(nbsp, " ")
                 self.assertIn(said, page)
-                self.assertNotIn('class="share"', page)
+                self.assertNotIn("How much of the memory's bandwidth a decode speed uses</h3><ul><li>An estimate", page)
                 self.assertNotIn("<small></small>", page)
-                if "this device" in said:     # no size of a file helps there, so no count of them stands beside it
+                if "some devices" in said:     # no size of a file helps there, so no count of them stands beside it
                     self.assertNotIn("size of the model file", page)
                 # no head that explains a share where no share stands
                 self.assertNotIn("Far below 100 %", page)
@@ -6578,7 +7144,7 @@ class HistoryPage(unittest.TestCase):
                                             ("litert-lm-cpu", "v0.21.0", 100.0, 1000.0, {"model": "Made-Up-1B"})], run="0001")
         page = html.unescape(self.page())
         self.assertIn("is recorded for 1 of the 2 files here; a speed of another file stands without one.", page)
-        self.assertIn('class="share">bandwidth ', page)
+        self.assertIn("How much of the memory's bandwidth a decode speed uses", page)
 
     def test_the_line_below_a_table_without_any_recorded_size_says_so(self):
         notes = page_module.Notes()
@@ -6595,6 +7161,546 @@ class HistoryPage(unittest.TestCase):
             self.assertEqual(page_module.share_of_bandwidth(point, notes), "")
         self.assertEqual(notes.share_line(), "With a helper model one pass over the file gives several tokens, "
                                              "so those speeds say nothing of the bandwidth.")
+
+
+    # ---------------------------------------------------------------- the first lines: the rows of the first screen
+
+    def first_lines(self, rows, subject=None):
+        """What the first lines say of this list: {speed: [{words: rows} of each place, then of all, the marked rows, {word: rows} proven]}. self.more: the lines of
+        a speed after these; self.last: those at the end, with the names of the rows without a comparison."""
+        with unittest.mock.patch.object(first_screen, "listed", lambda root=None: rows):
+            lines = first_screen.lines(news.compute(records.read(self.results.path), subject))
+        blocks = [block.splitlines() for block in re.split(r"\n(?! )", "\n".join(lines))]
+        self.last, self.more, out = blocks.pop(), {}, {}
+        self.assertEqual(self.last[0], "These lines count the runs stored in this repository.")
+        for speed, (head, *said) in zip(("reply speed", "prompt speed"), blocks):
+            self.assertEqual(head, f"{subject or 'LiteRT-LM'}, {speed}, 1,024 tokens in, 256 tokens out. Each row is read by the rule that colours the tables:")
+            found = [match.groups() for line in said if (match := re.match(r"  (?:.*, |All )(\d+) rows?: (.*)$", line))]
+            counts = [{words: int(n) for words, n in re.findall(r"([a-z][a-z' ]*) (\d+)", words)} for _, words in found]
+            for (rows_there, _), count in zip(found, counts):
+                self.assertEqual(sum(count.values()), int(rows_there), said)
+            self.assertEqual([int(found[-1][0]), sum(int(n) for n, _ in found[:-1])], [len(rows)] * 2, said)
+            marked, orders, *self.more[speed] = said[len(found):]
+            out[speed] = [*counts, int(re.fullmatch(r"  Rows in which a note \(※\) says that an order is not proven: (\d+)", marked)[1]),
+                          {word: int(n) for word, n in re.findall(r"(ahead|behind|about the same) in (\d+)", orders)}]
+            self.assertTrue(orders.startswith("  Proven orders only, against every other runtime of a row: "), orders)
+        self.assertEqual(list(out), ["reply speed", "prompt speed"])
+        return out
+
+    PHONE_ROW = dict(platform="android", device="SM-S942U1 (DDP m1q-36)", processor="GPU", model="Qwen 3 0.6B", bits="w4")
+
+    def test_the_first_lines_count_what_the_tables_show_out_of_the_list(self):
+        rows = [self.PHONE_ROW, dict(self.PHONE_ROW, model="Qwen 3.5 0.8B"), dict(self.PHONE_ROW, processor="CPU"),
+                dict(platform="mac", device="Mac16,9", processor="GPU", model="Gemma 4 E2B", bits="w4")]
+        kinds = "fastest", "level with the fastest", "behind", "no run stored"
+
+        def reply(subject=None):
+            said = self.first_lines(rows, subject)["reply speed"]
+            return [[place.get(kind, 0 if "fastest" in place and kind == kinds[-1] else None) for kind in kinds] for place in said[:-2]], *said[-2:]
+        self.results.session("2026-12-21", [("litert-lm-gpu", "v0.21.0", 100, 1000), ("llama.cpp-gpu", "b13368", 40, 400)], run="0001")
+        first = reply()
+        nothing = [None] * 3 + [1]
+        self.assertEqual(first, ([[1, 0, 0, 1], nothing, nothing, [1, 0, 0, 3]], 0, {"ahead": 1, "behind": 0, "about the same": 0}))
+        self.assertEqual(reply("LiteRT-LM"), first)
+        self.assertEqual(self.ranked(self.page())[0], ["100"])      # the number that is counted is the one that the table colours
+        self.assertEqual(self.last[1:], ["  LiteRT-LM has no stored run of this test for: Qwen 3.5 0.8B on the GPU of the Galaxy S26 (cloud); Qwen 3 0.6B on the CPU of "
+                                         "the Galaxy S26 (cloud); Gemma 4 E2B on the GPU of the Mac Studio (M4 Max)."])
+        self.assertEqual(reply("llama.cpp"), ([[0, 0, 1, 1], nothing, nothing, [0, 0, 1, 3]], 0, {"ahead": 0, "behind": 1, "about the same": 0}))
+        # what the list does not name moves nothing: another model, a model of the list in 8 bits. With a row of its own that one counts there
+        eight = (("litert-community/Qwen3.5-0.8B", "Qwen3.5-0.8B_int8.litertlm"), ("ggml-org/Qwen3.5-0.8B-GGUF", "Qwen3.5-0.8B-Q8_0.gguf"))
+        self.results.session("2026-12-22", [(arm, version, speed, speed * 10, more) for arm, version, speed, source in (
+            ("litert-lm-gpu", "v0.21.0", 90, eight[0]), ("llama.cpp-gpu", "b13368", 30, eight[1])) for more in ({"model": "Tiny-2B"}, {"source": source})], run="0002")
+        self.assertEqual(reply(), first)
+        self.assertEqual(self.first_lines([dict(rows[1], bits="w8")])["reply speed"][0], {"fastest": 1, "level with the fastest": 0, "behind": 0})
+        # one runtime alone has nothing beside it; with the other one it is level
+        self.results.session("2026-12-23", [("litert-lm-cpu", "v0.21.0", 20, 100)], run="0003")
+        self.assertEqual(self.first_lines(rows)["reply speed"][1], {"no other runtime's number": 1})
+        self.assertEqual(self.last[1:], ["  LiteRT-LM has no stored run of this test for: Qwen 3.5 0.8B on the GPU of the Galaxy S26 (cloud); Gemma 4 E2B on the GPU of "
+                                         "the Mac Studio (M4 Max).", "  No other runtime has a number in this test for: Qwen 3 0.6B on the CPU of the Galaxy S26 (cloud)."])
+        self.assertEqual(self.first_lines(rows, "llama.cpp")["reply speed"][1], {"no run stored": 1})
+        self.assertIn("  llama.cpp has no stored run of this test for: Qwen 3.5 0.8B on the GPU of the Galaxy S26 (cloud); Qwen 3 0.6B on the CPU", self.last[1])
+        self.results.session("2026-12-24", [("litert-lm-cpu", "v0.21.0", 20, 100), ("llama.cpp", "b13368", 20, 100)], run="0004")
+        self.assertEqual(reply()[0][1:], [[0, 1, 0, 0], nothing, [1, 1, 0, 2]])
+        self.assertEqual(reply()[1:], (0, {"ahead": 1, "behind": 0, "about the same": 1}))
+        # files of different bits: the tables colour the numbers and a note says so, and the second line names the kind
+        four = (("litert-community/Qwen3.5-0.8B", "Qwen3.5-0.8B_mixed48_h1024.litertlm"), ("bartowski/Qwen_Qwen3.5-0.8B-GGUF", "Qwen_Qwen3.5-0.8B-Q4_K_M.gguf"))
+        self.results.session("2026-12-25", [("litert-lm-gpu", "v0.21.0", 100, 1000, {"source": four[0]}), ("llama.cpp-gpu", "b13368", 40, 400, {"source": four[1]})],
+                             run="0005")
+        self.assertEqual(reply()[0][0], [2, 0, 0, 0])
+        self.assertEqual(reply()[1:], (1, {"ahead": 1, "behind": 0, "about the same": 1}))
+        self.assertIn("  Rows in which the order is one of the files, which have not the same bits: 1", self.more["reply speed"])
+
+    def test_a_number_of_an_older_version_counts_as_the_tables_colour_it(self):
+        """The number of LiteRT-LM is the lower one and of an older version: the row is behind, with a note, and never not measured."""
+        self.results.session("2026-11-03", [("litert-lm-gpu", "v0.19.0", 40, 400), ("llama.cpp-gpu", "b13368", 100, 1000)], run="0001")
+        self.results.session("2026-12-22", [("litert-lm-gpu", "v0.21.0", 90, 900, {"model": "Tiny-2B"})], run="0002")
+        table, _, marked, orders = self.first_lines([self.PHONE_ROW])["reply speed"]
+        self.assertEqual((table, marked, orders), ({"fastest": 0, "level with the fastest": 0, "behind": 1}, 1, {"ahead": 0, "behind": 0, "about the same": 0}))
+
+    def test_a_row_without_a_number_says_whether_runs_of_it_are_stored(self):
+        source = {"source": ("litert-community/Qwen3-0.6B", "Qwen3-0.6B.litertlm")}
+        self.results.session("2026-12-21", [("litert-lm-gpu", "v0.21.0", 100, 1000, source), ("llama.cpp-gpu", "b13368", 40, 400)], run="0001")
+        self.assertEqual(self.first_lines([self.PHONE_ROW])["reply speed"][0], {"no run stored": 1})        # its number is one of another file
+        self.results.session("2026-12-22", [("litert-lm-gpu", "v0.21.0", 100, 1000)], run="0002", admitted=False, reason="the phone was warm")
+        self.assertEqual(self.first_lines([self.PHONE_ROW])["reply speed"][0], {"no usable run": 1})
+        self.assertEqual(self.first_lines([self.PHONE_ROW, dict(self.PHONE_ROW, bits="w8")])["reply speed"][1], {"no usable run": 1, "no other runtime's number": 1})
+        self.assertEqual(self.last[1:], ["  LiteRT-LM has stored runs of this test, but no number, for: Qwen 3 0.6B in 4 bits on the GPU of the Galaxy S26 (cloud).",
+                                         "  No other runtime has a number in this test for: Qwen 3 0.6B in 8 bits on the GPU of the Galaxy S26 (cloud)."])
+
+    def test_a_model_with_two_kinds_of_4_bit_files_has_two_rows(self):
+        rows = [dict(self.PHONE_ROW, bits=bits) for bits in ("w4", "w4h8", "w8")]
+        four, head = ({"class": 4, "text": f"body 4, output {n}, embedding {n} bits"} for n in (4, 8))
+        found = [{**row, "apart": True} for row in rows]
+        self.assertEqual([[first_screen.fits(row, bits) for row in found] for bits in (four, head, {"class": 8, "text": "body 8, output 8, embedding 8 bits"})],
+                         [[True, False, False], [False, True, False], [False, False, True]])
+        for bits in (four, head, {"class": "mixed", "text": ""}, {"class": None, "text": "bits not known"}):       # one row: all of them are its files
+            self.assertEqual([first_screen.fits(row, bits) for row in (rows[0], rows[2])], [True, False])
+        with unittest.mock.patch.object(first_screen, "listed", lambda root=None: rows + [dict(rows[0], device="another phone")]):
+            count = first_screen.count(news.compute(records.read(self.results.path)), "LiteRT-LM", "decode_tps")
+        self.assertEqual([row["apart"] for row, *_ in count], [True, True, True, False])
+        with unittest.mock.patch.object(first_screen.digest, "device", lambda data, device: "phone"):
+            self.assertEqual(first_screen.row_names({}, found, rows), "Qwen 3 0.6B in 4 bits without an 8-bit output layer on the GPU of the phone; Qwen 3 0.6B in "
+                             "4 bits with an 8-bit output layer on the GPU of the phone; Qwen 3 0.6B in 8 bits on the GPU of the phone")
+
+    def test_the_first_line_counts_both_forms_of_a_runtime_and_the_orders_the_one_that_the_comparison_reads(self):
+        def line(family, arm, speed, other="", bits=4):
+            return {"family": family, "arm": arm, "own": "", "current": {"decode_tps": speed, "bits": {"class": bits, "text": ""}, "a": {"other_file": other} if other else {}}}
+
+        def held(*pages):
+            data = {"tables": {("mac", "Mac16,9", "GPU", standings.HEAD_TASK): [{"model": "M", "cells": cells} for cells in pages]}}
+            with unittest.mock.patch.object(standings, "regression_value", lambda point, metric: point[metric]):
+                found = first_screen.on_page(data, dict(platform="mac", device="Mac16,9", processor="GPU", model="M", bits="w4"), "LiteRT-LM", "decode_tps")
+            return found and (found["against"], found["cells"][found["against"]]["current"]["decode_tps"], sorted(found["cells"]),
+                              sorted(first_screen.one_form(found)["cells"]))
+        swift, python = line("MLX (Swift package)", "mlx-swift", 90, "a slower form"), line("MLX (Python package)", "mlx-lm", 80)
+        mine, eight = line("LiteRT-LM", "litert-lm", 50), line("llama.cpp", "llama.cpp", 70, bits=8)
+        both = {"LiteRT-LM": mine, "S": swift, "P": python}
+        want = ("LiteRT-LM", 50, ["LiteRT-LM", "P", "S"], ["LiteRT-LM", "P"])
+        self.assertEqual(held(both), want)
+        self.assertEqual(held({"LiteRT-LM": mine, "S": swift, "8": eight}), ("LiteRT-LM", 50, *[["LiteRT-LM", "S"]] * 2))      # the form that is read is not here
+        slower = line("LiteRT-LM", "litert-lm", 60, "a file that is not read")
+        self.assertEqual(held({"LiteRT-LM": slower}, both), want)
+        two = [{"LiteRT-LM": mine, name: line("llama.cpp", "llama.cpp", 70, other)} for name, other in (("L", "a slower file"), ("L2", ""))]
+        for pages in (two, two[::-1]):       # another runtime's two files stand in two rows of the page
+            self.assertEqual(held(*pages), ("LiteRT-LM", 50, *[["L2", "LiteRT-LM"]] * 2))
+        branch = line("LiteRT-LM", "litert-lm-gpu", 99)
+        self.assertEqual(held({"LiteRT-LM (main)": branch, **both}), want)
+        self.assertEqual(held({"LiteRT-LM (main)": branch, "LiteRT-LM": line("LiteRT-LM", "litert-lm", 60, bits=8)}), ("LiteRT-LM (main)", 99, *[["LiteRT-LM (main)"]] * 2))
+        self.assertIsNone(held({"P": python}))
+
+    def test_an_order_is_asked_of_one_form_of_a_runtime_only(self):
+        def line(family, arm, other=""):
+            return {"family": family, "arm": arm, "own": "", "outdated": False, "current": {"engine": "v1.2.0", "a": {"other_file": other}}}
+        cells = {"LiteRT-LM": line("LiteRT-LM", "litert-lm"), "S": line("MLX (Swift package)", "mlx-swift", "a slower form"), "P": line("MLX (Python package)", "mlx-lm")}
+        found, asked = {"subject": "LiteRT-LM", "against": "LiteRT-LM", "cells": cells}, []
+        with unittest.mock.patch.multiple(first_screen, listed=lambda root=None: [dict(self.PHONE_ROW)], on_page=lambda *_: found, shown=lambda *_: ("behind", True)), \
+                unittest.mock.patch.object(standings, "stands", lambda row, rt, metric: asked.append(rt) or ("ahead", [])):
+            count = first_screen.count({}, "LiteRT-LM", "decode_tps")
+        self.assertEqual(([said[2:] for said in count], asked), ([("behind", True, "ahead")], ["P"]))
+
+    def test_two_numbers_that_are_alike_are_level_in_both_first_lines(self):
+        self.results.session("2026-12-21", [("litert-lm-gpu", "v0.21.0", 100, 1000), ("llama.cpp-gpu", "b13368", 100.2, 1002)], run="0001")
+        table, _, marked, orders = self.first_lines([self.PHONE_ROW])["reply speed"]
+        self.assertEqual(table, {"fastest": 0, "level with the fastest": 1, "behind": 0})
+        self.assertEqual((marked, orders), (0, {"ahead": 0, "behind": 0, "about the same": 1}))
+
+    def test_the_first_line_asks_the_function_that_colours_the_tables(self):
+        self.results.session("2026-12-21", [("litert-lm-gpu", "v0.21.0", 100, 1000), ("llama.cpp-gpu", "b13368", 40, 400)], run="0001")
+        pairs = dict.fromkeys((("LiteRT-LM", "llama.cpp"), ("llama.cpp", "LiteRT-LM")), "numbers")
+        for colours, note, held, want in (({"LiteRT-LM": "best", "llama.cpp": "worst"}, None, pairs, "fastest"),
+                                          ({"LiteRT-LM": "best", "llama.cpp": "best"}, ("few words", "a reason"), pairs, "level with the fastest"),
+                                          ({"LiteRT-LM": "worst", "llama.cpp": "best"}, None, pairs, "behind"), ({"llama.cpp": "best"}, None, pairs, "behind"),
+                                          ({"LiteRT-LM": "grey"}, None, {}, "left out of the colours")):
+            said = judge.RowMarks(colours, {}, {}, note, held, None)
+            with unittest.mock.patch.object(standings, "marks", lambda row, metric, runtimes=None, said=said: said):
+                table, _, marked, _ = self.first_lines([self.PHONE_ROW])["reply speed"]
+            self.assertEqual(([words for words, n in table.items() if n], marked), ([want], int(bool(note))))
+
+    def test_an_order_is_proven_against_every_other_runtime_or_not_at_all(self):
+        row = {"subject": "A", "against": "A", "cells": {rt: {"family": rt, "own": False, "outdated": False, "current": {"engine": "v1.2.0"}} for rt in "ABC"}}
+        no, files = (None, [("why", "", "")]), (None, [("why", "", standings.HIGHER)])
+        for b, c, want in ((("behind", []), no, "behind"), (("ahead", []), no, None), (("ahead", []), ("ahead", []), "ahead"), (("ahead", []), ("level", []), "level"),
+                           (("level", []), no, None), (("ahead", []), files, "files"), (files, no, None), (no, no, None)):
+            with unittest.mock.patch.object(standings, "stands", lambda row, rt, metric: {"B": b, "C": c}[rt]):
+                self.assertEqual(first_screen.proven(row, "decode_tps"), want, (b, c))
+        for change in ({"outdated": True}, {"current": {"engine": "main-0123456"}}):       # the same order, of a number that is no release of today
+            for rt, want in (("A", None), ("B", None), ("C", "behind")):
+                cells = {**row["cells"], rt: {**row["cells"][rt], **change}}
+                with unittest.mock.patch.object(standings, "stands", lambda row, rt, metric: {"B": ("behind", []), "C": ("ahead", [])}[rt]):
+                    self.assertEqual(first_screen.proven({**row, "cells": cells}, "decode_tps"), want, (rt, change))
+
+    def test_the_first_lines_stand_before_the_page_and_only_for_the_repositorys_records(self):
+        self.results.session("2026-12-21", [("litert-lm-gpu", "v0.21.0", 100, 1000), ("llama.cpp-gpu", "b13368", 40, 400)], run="0001")
+        root = os.path.dirname(self.results.path)
+        for mine in (True, False):
+            out, seen = io.StringIO(), []
+            with unittest.mock.patch("page.render", lambda *_: seen.append(out.getvalue()) or "a page"), contextlib.redirect_stdout(out), \
+                    contextlib.redirect_stderr(io.StringIO()), unittest.mock.patch.object(records, "ROOT", root if mine else records.ROOT):
+                self.assertEqual(history.main(["page", "--results", self.results.path]), 0)
+            self.assertEqual([text.count("Each row is read by the rule that colours the tables:\n") for text in seen], [2 if mine else 0])
+            self.assertTrue(seen[0].startswith("LiteRT-LM, reply speed, 1,024 tokens in") if mine else not seen[0], seen)
+
+    def test_first_tables_and_printed_lines_follow_the_same_list(self):
+        runs = [("litert-lm-gpu", "v0.21.0", 22, 100), ("llama.cpp-gpu", "b13500", 30, 120)]
+        for ident in ("Alpha", "Zulu"):
+            self.results.session("2026-12-23", runs, phone=dict(OWN, modelIdentifier=ident), tag=ident)
+        data = news.compute(records.read(self.results.path))
+        for order in (["Zulu", "Alpha"], ["Alpha", "Zulu"]):
+            rows = [dict(self.PHONE_ROW, device=device) for device in order]
+            with unittest.mock.patch.object(first_screen, "listed", return_value=rows):
+                page = page_module.render(data)
+                lines = first_screen.lines(data)
+            printed = [match[1] for line in lines if (match := re.match(r"  (.*), GPU, \d+ rows?:", line))]
+            self.assertEqual(printed, order * 2)
+            for tag in ("th", "h3"):
+                self.assertEqual(re.findall(fr'<{tag} [^>]*class="device">([^<]+) · GPU<', page.split("</section>", 1)[0]), printed[:2])
+
+    def test_listed_places_come_before_the_other_processors_and_devices(self):
+        runs = [(arm + "-" + processor, version, 22, 100) for processor in ("cpu", "gpu")
+                for arm, version in (("litert-lm", "v0.21.0"), ("llama.cpp", "b13500"))]
+        for ident in ("Zulu", "Bravo", "alpha", "Tango", "Victor"):
+            date = "2026-12-23" if ident in ("Victor", "Tango") else "2026-12-13"
+            self.results.session(date, runs, phone=dict(OWN, modelIdentifier=ident), tag=ident)
+        rows = [dict(self.PHONE_ROW, device=device) for device in ("Zulu", "Victor")]
+        with unittest.mock.patch.object(first_screen, "listed", return_value=rows):
+            data = news.compute(records.read(self.results.path))
+            page = page_module.render(data)
+            lines = first_screen.lines(data)
+        expected = ["Victor · GPU", "Zulu · GPU", "Victor · CPU", "Tango · CPU", "Tango · GPU",
+                    "Zulu · CPU", "alpha · CPU", "alpha · GPU", "Bravo · CPU", "Bravo · GPU"]
+        self.assertEqual(re.findall(r'<h3 class="device">([^<]+)<', page), expected)
+        details = re.findall(r'<h3 class="t" id="[^"]+">([^<]+) <small>', page)
+        self.assertEqual(details, [place.replace(" · ", ", ") for place in expected])
+        self.assertEqual([line.split(",")[0].strip() for line in lines if ", GPU, 1 row:" in line], ["Victor", "Zulu"] * 2)
+        self.assertEqual(page.count('id="victor"'), 1)
+
+    def test_place_key_accepts_record_names_and_unlisted_places(self):
+        listed = list(dict.fromkeys((r["platform"], r["device"], r["processor"]) for r in first_screen.listed()))
+        others = [("linux", device, processor) for device in ("alpha", "Bravo") for processor in ("CPU", "GPU", "NPU")]
+        expected = listed + others
+        self.assertEqual(sorted(reversed(expected), key=lambda place: first_screen.place_key(*place)), expected)
+
+    def test_the_list_of_the_first_screen_names_what_the_page_names(self):
+        rows = first_screen.listed()
+        models = set(names.MODEL_NAMES.values()) | {names.model_row(pattern) for pattern, _ in names.LOGICAL_MODELS}
+        for row in rows:        # a name written in another way would stand as "no run of this test stored" for ever
+            self.assertIn(row["model"], models)
+            self.assertIn(row["device"], names.DEVICE_DISPLAY)
+            self.assertIn(row["platform"], records.PLATFORMS)
+            self.assertIn(row["processor"], ("CPU", "GPU", "NPU"))
+        self.assertEqual(len({tuple(row.values()) for row in rows}), len(rows))
+        for row in rows:        # one kind of 4-bit files is w4, whatever its output layer has
+            self.assertTrue(row["bits"] != "w4h8" or dict(row, bits="w4") in rows, row)
+
+
+class ShortQuestions(unittest.TestCase):
+    """What the stored answer checks say about the files of the page: the records of this repository until 22 December 2026, so that
+    a later check changes nothing here."""
+    place, subject = HistoryPage.place, HistoryPage.subject
+    run_command, page = HistoryPage.run_command, HistoryPage.page
+    THINKING = ("litert-community/LFM2.5-1.2B-Thinking", "LFM2.5-1.2B-Thinking_int4_v0200.litertlm")
+    THINKING_SHA = "8cf87a5596a01012dced29a32fce46f301802e7b92384aa30ad3955ac3d01da9"
+    OLMO = ("litert-community/Olmo-3-7B-Think", "Olmo-3-7B-Think_int8.litertlm")
+    OLMO_SHA = "62cb69ea46f2dc1fca7a82289f63858a8bdf081387617c6d2981331b2aa1f403"
+
+    def setUp(self):
+        HistoryPage.setUp(self)
+        scratch = tempfile.TemporaryDirectory()
+        self.addCleanup(scratch.cleanup)
+        kept = os.path.join(scratch.name, "results", "answer-check")
+        os.makedirs(kept)
+        for day in ("2026-12-19", "2026-12-20", "2026-12-21", "2026-12-22"):
+            os.symlink(os.path.join(records.ROOT, "results", "answer-check", day), os.path.join(kept, day))
+        self.stored = scratch.name
+        for module, root in ((asked.model_list, pathlib.Path(scratch.name)), (asked, scratch.name)):
+            patched = unittest.mock.patch.object(module, "ROOT", root)
+            patched.start()
+            self.addCleanup(patched.stop)
+        self.forget()
+        self.addCleanup(self.forget)
+
+    def forget(self):
+        for cached in (asked.model_list.records, asked.checked, asked.counted, asked._load):
+            cached.cache_clear()
+
+    def count(self, runtime, engine, source, sha, right, **more):
+        """A stored count of ten school maths questions."""
+        folder = os.path.join(self.stored, "results", "school-maths", "2026-12-23")
+        os.makedirs(folder, exist_ok=True)
+        with open(os.path.join(folder, f"{runtime}-{len(os.listdir(folder))}.jsonl"), "w") as fh:
+            json.dump({"ref": "/".join(source), "runtime": runtime, "sha256": sha, "engine": engine, "on": "Linux x86_64", "machine": "Some CPU", "backend": "cpu",
+                       "date": "2026-12-23", "questions": {"set": "made up", "words": "ten questions"}, "how": "Greedy.", "token_limit": 2048,
+                       "cut": 0, "right": right, **more}, fh)
+
+    def answers(self, *rows):
+        """The page of one sitting with these rows -> the cells under "Right answers" of its first table, [] where it has no such column."""
+        self.results.session("2026-12-23", list(rows), run="0001")
+        self.text = html.unescape(self.page())
+        found = re.search(r'<table class="lead">.*?</table>', self.text, re.S)
+        if not found or ">Right answers <small>" not in found[0]:
+            return []
+        cells = re.findall(r"<td[^>]*>(.*?)</td>", found[0], re.S)
+        many = found[0].count('class="rt"') // found[0].count('class="metric"')
+        return [re.sub("<[^>]+>", "", re.sub(r"<sup>(\w)</sup>", r"[\1]", cell)) for cell in cells[-many:]]
+
+    def test_the_answers_of_the_file_that_was_timed(self):
+        self.assertEqual(self.answers(("litert-lm-cpu", "v0.21.0", 100, 1000, {"source": self.THINKING, "sha": self.THINKING_SHA})), [])
+        self.assertIn("Short questions: 4 of 4 right. Asked on 21 December 2026 on Linux x86_64, CPU, with LiteRT-LM 0.21.0. Record: "
+                      "<code>results/answer-check/2026-12-21/litert-lm__litert-community_LFM2.5-1.2B-Thinking_", self.text)
+        self.assertIn("four questions with one right answer each", self.text)
+        self.assertIn("They show whether a file answers at all, not which one answers better", self.text)
+        self.assertNotIn("Files that got one of the four short questions wrong", self.text)
+
+    def test_a_reply_that_the_limit_ended_is_told_as_cut(self):
+        self.answers(("litert-lm-gpu", "v0.21.0", 100, 1000, {"source": self.OLMO, "sha": self.OLMO_SHA}))
+        self.assertIn("Short questions: 3 of 4 right, 1 cut at the token limit.", self.text)
+        self.assertIn("<h3>Files that got one of the four short questions wrong</h3><ul><li>LiteRT-LM, Olmo 3 7B Think: ", self.text)
+        self.assertIn("To “What is 12 plus 30? Answer with the number only.” it said nothing.", self.text)
+
+    def test_another_version_or_another_file_is_never_taken_over(self):
+        self.answers(("litert-lm-gpu", "v0.21.0", 100, 1000, {"source": self.THINKING, "sha": "f" * 64}))
+        self.assertRegex(self.text, r"LiteRT-LM on Galaxy S26, LFM2\.5-1\.2B-Thinking: another version of this file was checked: 4 of 4 right\.")
+        self.assertRegex(self.text, r"LiteRT-LM on Galaxy S26, LFM2\.5-1\.2B-Thinking: not asked yet\.")
+        self.results = Results(tempfile.mkdtemp(dir=os.path.dirname(self.results.path)))
+        self.answers(("litert-lm-gpu", "v0.21.0", 100, 1000, {"source": (self.THINKING[0], "LFM2.5-1.2B-Thinking_new.litertlm"), "sha": "f" * 64}))
+        self.assertRegex(self.text, r"Short questions: not checked\. Another file of this model was: litert-community/LFM2\.5-1\.2B-Thinking/\S+, 4 of 4 right")
+
+    def test_a_check_with_another_program_and_a_match_by_name_say_so(self):
+        """The runs of a file without its hash, and an engine version that did not ask."""
+        self.answers(("litert-lm-gpu", "v0.20.0", 100, 1000, {"source": self.THINKING}))
+        self.assertIn("LiteRT-LM on Galaxy S26, LFM2.5-1.2B-Thinking: asked with LiteRT-LM 0.21.0, another version than the one timed here.", self.text)
+        self.assertIn("Matched by the file's name, not by its content.", self.text)
+        mlx = {"arm": "mlx-swift", "processor": "GPU", "repo": "mlx-community/LFM2.5-1.2B-Thinking-4bit", "file": "", "model": "LFM2.5-1.2B-Thinking",
+               "current": {"sha256": "", "engine": "3.33.0", "arm": "mlx-swift"}}
+        said = asked.of(mlx)
+        self.assertEqual(said["right"], "4 of 4 right")
+        self.assertEqual(said["notes"], ["asked with MLX's Python package 0.32.2, not with the program timed here", asked.BY_NAME])
+
+    def test_no_check_is_said_for_every_runtime(self):
+        made_up = {"model": "Made-Up-1B"}
+        self.assertEqual(self.answers(("litert-lm-gpu", "v0.21.0", 100, 1000, made_up), ("llama.cpp-gpu", "b12986", 80, 900, made_up)), [])
+        for runtime in ("LiteRT-LM", "llama.cpp"):
+            self.assertIn(f"{runtime} on Galaxy S26, Made-Up-1B: not asked yet.", self.text)
+        self.assertIn("Short questions: not checked.</p>", self.text)
+
+    GGUF = ("ggml-org/Qwen3-0.6B-GGUF", "Qwen3-0.6B-Q4_0.gguf")
+    LITERT = ("litert-community/Qwen3-0.6B", "Qwen3-0.6B_dynamic_wi4b32_afp32.litertlm")
+
+    def pair(self):
+        return (("litert-lm-cpu", "v0.21.0", 100, 1000, {"source": self.LITERT, "sha": "a" * 64}),
+                ("llama.cpp", "b13368", 80, 900, {"source": self.GGUF, "sha": "b" * 64}))
+
+    def test_two_counts_of_the_same_questions_stand_in_place_of_the_four(self):
+        self.count("litert-lm", "litert-lm 0.21.0", self.LITERT, "a" * 64, "1111100000")
+        self.count("llama.cpp", "llama.cpp version: 1.2.0-dev (build 13368, commit 7b923e60a)", self.GGUF, "b" * 64, "0111111000")
+        self.assertEqual(self.answers(*self.pair()), ["5 of 10", "6 of 10"])
+        self.assertIn("<h3>The 300 questions: whose files, and how sure a distance is</h3>", self.text)
+        self.assertIn("Qwen3-0.6B: LiteRT-LM 5 with litert-community/Qwen3-0.6B/Qwen3-0.6B_dynamic_wi4b32_afp32.litertlm on Some CPU (CPU); llama.cpp 6 with "
+                      "ggml-org/Qwen3-0.6B-GGUF/Qwen3-0.6B-Q4_0.gguf on Some CPU (CPU). "
+                      "LiteRT-LM and llama.cpp: too close to tell apart. 1 question only LiteRT-LM had right, 2 only llama.cpp; if both were equally good, chance "
+                      "alone would split them this unevenly about 100 times in 100 (exact McNemar test, p = 1). Replies that had not ended: LiteRT-LM 0, llama.cpp 0.", self.text)
+        self.assertIn("A reply that had not ended by itself within the room both programs had counts as wrong. The same file asked twice can differ by a few questions. The number read from each reply is stored with the count.", self.text)
+        self.assertIn("These counts compare these files, not the runtimes with every file.", self.text)
+        self.assertIn('<div id="word-right-answers">', self.text)
+        self.assertIn("School maths: 5 of 10 right, ten questions. Asked on 23 December 2026 on Linux x86_64, CPU, with LiteRT-LM 0.21.0.", self.text)
+
+    def test_the_number_a_reply_is_judged_by(self):
+        for reply, number in (("so 6 x 3 = 18\n#### 18", "18"), ("#### $1,200.00", "1200"), ("\\boxed{70{,}000}", "70000"), ("#### **18** eggs, not 20", "18"), ("#### \\boxed{18} in 7 days", "18"),
+                              ("The total is 15.\n\\boxed{15 + 9 + 8 = 32}", "32"), ("#### Step 2: subtract\n\\boxed{6}", "6"), ("#### <number> 25", "25"),
+                              ("The result is 1.5 a pen, for 8 pens $12.00", "12"), ("30 - 5 = 25", "25"), ("#### -15", "-15"), ("I do not know.", None)):
+            self.assertEqual(extract(reply), number, reply)
+
+    def test_every_stored_count_can_be_counted_again(self):
+        answers = [v for _, v in school_maths.questions(school_maths.COUNT)]
+        for path in Path(records.ROOT, "results/school-maths").glob("*/*.jsonl"):
+            with self.subTest(path=path):
+                lines = path.read_bytes().splitlines()
+                self.assertEqual(len(lines), 1, "Store one line per count. Run gsm8k_answer.extract on each reply in order, "
+                                 'add the list as said ("" for None), set judged to school_maths.JUDGED and keep only the first line.')
+                record = json.loads(lines[0])
+                self.assertFalse({"reply", "replies", "text", "numbers"} & record.keys())
+                self.assertEqual(record["questions"]["sha256"], school_maths.SHA)
+                self.assertRegex(record["sha256"], "^[0-9a-f]{64}$")
+                self.assertNotIn("counted", record)       # the hash is the one of the file that answered
+                said, cuts = record["said"], record["cut_replies"]
+                self.assertIsInstance(said, list)
+                self.assertEqual(len(said), school_maths.COUNT)
+                for i, value in enumerate(said, 1):
+                    self.assertIsInstance(value, str, f"question {i}")
+                    self.assertTrue(value == "" or school_maths.NUMBER.fullmatch(value), f"question {i}")
+                self.assertEqual(said.count(""), record["no_number"])
+                self.assertEqual(len(cuts), record["cut"])
+                self.assertEqual(len(set(cuts)), len(cuts))
+                self.assertTrue(all(i in range(len(said)) for i in cuts))
+                right = "".join("01"[i not in cuts and value == answers[i]] for i, value in enumerate(said))
+                self.assertEqual(right, record["right"])
+
+    def test_a_table_of_counts_leaves_out_the_models_without_one(self):
+        """Where the counts have no room beside the speeds they are a table of their own: only the rows with a count, and one line for the others."""
+        self.count("litert-lm", "litert-lm 0.21.0", self.LITERT, "a" * 64, "1111100000")
+        self.count("llama.cpp", "llama.cpp version: 1.2.0-dev (build 13368, commit 7b923e60a)", self.GGUF, "b" * 64, "0111111000")
+        others = [(arm, version, *speeds, {"model": model}) for model in ("Near-2B", "Far-3B") for arm, version, *speeds in (("litert-lm-cpu", "v0.21.0", 50, 500), ("llama.cpp", "b13368", 40, 450))]
+        self.results.session("2026-12-23", [*self.pair(), *others], run="0001")
+        line = "<li>Right answers: 2 of the 3 rows of this list have no count yet.</li>"
+        together = self.page()
+        with unittest.mock.patch.object(page_module, "MOST_COLUMNS", 4):
+            apart = self.page()
+        for page, rows, cards, said in ((together, [3], 3, 0), (apart, [3, 1], 1, 1)):
+            first = page[page.index('<div class="wide-only">'):page.index("</ul>", page.index('<ul class="under">'))]
+            tables = re.findall(r'<table class="lead">.*?</table>', first, re.S)
+            self.assertEqual([table.count('<th scope="row">') for table in tables], rows)
+            self.assertIn("5 of 10", tables[-1])
+            self.assertEqual((first.count("<th>right answers</th>"), first.count(line)), (cards, said))
+            self.assertNotRegex(first, r'class="(best|worst|grey)">\d of 10')
+
+    def test_built_in_gpu_has_its_own_table_and_single_runtime_fold(self):
+        self.subject = ()
+        rows = [("litert-lm-gpu", "v0.21.0", 100, 1000), ("litert-lm-gpu-igpu", "v0.21.0", 20, 200), ("llama.cpp-gpu", "b13368", 50, 500)]
+        self.results.session("2026-12-23", rows, run="0001")
+        text = self.page()
+        self.assertEqual(text.count('<table class="lead">'), 2)
+        separate, own = re.findall(r'<table class="lead">.*?</table>', text, re.S)
+        self.assertNotIn("integrated GPU", separate)
+        self.assertIn('class="worst">50.0', separate)
+        self.assertIn(' · built-in GPU<small>', own)
+        self.assertIn('>20.0<', own)
+        self.assertIn(' · built-in GPU: 1 model with a number of one runtime only</summary>', text)
+        self.assertIn(' · built-in GPU<small>', text.split('<table class="lead wide">')[-1])
+
+    def test_a_gap_that_chance_hardly_gives_is_not_called_zero_times(self):
+        self.count("litert-lm", "litert-lm 0.21.0", self.LITERT, "a" * 64, "1111111111")
+        self.count("llama.cpp", "llama.cpp version: 1.2.0-dev (build 13368, commit 7b923e60a)", self.GGUF, "b" * 64, "0000000000")
+        self.assertEqual(self.answers(*self.pair()), ["10 of 10", "0 of 10"])
+        self.assertIn("chance alone would split them this unevenly fewer than 1 time in 100 (exact McNemar test, p = 0.002)", self.text)
+
+    def test_two_sentences_with_one_reason_name_their_speeds(self):
+        reason = "this holds for every row of this table: files of different bits."
+        for texts, said in (((f"Except for A, {reason}", f"Except for B and A, {reason}"), [f"Decode: except for A, {reason}", f"Prompt speed: except for B and A, {reason}"]),
+                            ((f"T{reason[1:]}", f"Except for A, {reason}"), [f"Decode: {reason}", f"Prompt speed: except for A, {reason}"]),
+                            ((f"Except for A, {reason}",) * 2, [f"Except for A, {reason}"]), ((f"Except for A, {reason}", ""), [f"Except for A, {reason}"])):
+            with unittest.mock.patch.object(judge, "table_note", side_effect=[(text, {}) for text in texts]):
+                self.assertEqual(list(page_module.Colours({}, [], [], standings.SPEEDS).sentences), said)
+
+    def test_a_sentence_names_every_speed_it_is_about(self):
+        reason = "this holds for every row of this table: other number of threads."
+        with unittest.mock.patch.object(judge, "table_note", side_effect=[(text, {}) for text in (f"Except for A, {reason}", f"Except for A, {reason}", f"T{reason[1:]}", "")]):
+            self.assertEqual(list(page_module.Colours({}, [], [], standings.METRICS).sentences), [f"Decode and prompt speed: except for A, {reason}", f"First token: {reason}"])
+
+    def test_a_whole_reason_is_kept_where_its_few_words_are_there(self):
+        """And its place names the test, where it is not the one of the first tables."""
+        colours, end = page_module.Colours({}, [], [], standings.SPEEDS), page_module.End()
+        colours.of["r", "decode_tps"] = types.SimpleNamespace(notes={"MLX": [("ended early", "one side ended early")]}, why={}, marks={})
+        colours.name["r"], colours.place["r"] = "A-1B", "Some phone GPU"
+        with unittest.mock.patch.object(page_module, "END", end):
+            self.assertEqual(colours.number({"id": "r", "model": "A 1B", "label": ""}, "MLX", "decode_tps", [("ended early", "the reply ended after 23 tokens (limit 128)")]), ("", page_module.MARK))
+        self.assertEqual([list(places) for places in end.reasons.values()], [["MLX, A 1B, Some phone GPU"]] * 2)
+        self.assertIn("The reply ended after 23 tokens (limit 128).", end.reasons)
+        self.assertEqual(list(colours.words), ["ended early"])
+        rows = [{"id": task, "device": "Some phone", "processor": "GPU", "task": task, "model": "A 1B", "label": task, "cells": {}} for task in (standings.HEAD_TASK, "short-chat")]
+        place = page_module.Colours({"folder": types.SimpleNamespace(named=list)}, rows, [], ()).place
+        self.assertEqual([place[row["id"]] for row in rows], ["Some phone GPU", "Some phone GPU (a short question)"])
+
+    def test_a_count_of_one_side_or_of_another_file_is_not_shown(self):
+        self.count("litert-lm", "litert-lm 0.21.0", self.LITERT, "a" * 64, "1111100000")
+        self.count("llama.cpp", "llama.cpp version: 1.2.0-dev (build 13368, commit 7b923e60a)", self.GGUF, "c" * 64, "0111111000")
+        self.assertEqual(self.answers(*self.pair()), [])
+
+    def test_a_count_joins_a_speed_by_the_content_of_the_file_only(self):
+        """The names of both files are right, and the runs of one of them did not record which content they used."""
+        self.count("litert-lm", "litert-lm 0.21.0", self.LITERT, "a" * 64, "1111100000")
+        self.count("llama.cpp", "llama.cpp version: 1.2.0-dev (build 13368, commit 7b923e60a)", self.GGUF, "b" * 64, "0111111000")
+        self.assertEqual(self.answers(self.pair()[0], ("llama.cpp", "b13368", 80, 900, {"source": self.GGUF})), [])
+        self.assertNotIn("6 of 10", self.text)
+        line = {"arm": "llama.cpp", "processor": "CPU", "repo": self.GGUF[0], "file": self.GGUF[1], "model": "Qwen 3 0.6B",
+                "current": {"sha256": "", "engine": "b13368", "arm": "llama.cpp"}}
+        self.assertIsNone(asked.count(line))
+        self.assertIn("does not say which content (sha256) it ran", page_module.why_no_answers(line))
+        self.assertEqual(page_module.asked_when({"date": "2026-12-23", "days": {"2026-12-17": 7, "2026-12-23": 3}, "on": "Linux x86_64", "backend": "cpu", "engine": "litert-lm 0.21.0"}),
+                         "Asked on 17 December 2026 and 23 December 2026 on Linux x86_64, CPU, with LiteRT-LM 0.21.0.")
+        line["current"]["sha256"] = "c" * 64
+        self.assertIn("is not the one recorded for this row", page_module.why_no_answers(line))
+        line["current"]["sha256"] = "b" * 64
+        self.assertEqual(asked.count(line)["right"], 6)
+        # a record that names the files its run opened: every counted run has to have opened the file that was asked
+        record = {"model": {"file": self.GGUF[1]}, "conditions": {"openedFiles": [{"file": "config.json", "sha256": None}, {"file": self.GGUF[1], "sha256": "b" * 64}]}}
+        opened, silent = (records._details(types.SimpleNamespace(results=self.stored, raw=self.stored), os.path.join(self.stored, "x.json"), one, "") for one in (record, {}))
+        self.assertEqual((opened["_opened"], opened["_sha256"], silent["_opened"]), (("b" * 64,), "", ()))
+        for runs, right in (([opened, opened], 6), ([opened, silent], None), ([], None)):
+            line["current"].update(sha256="", rows=runs)
+            self.assertEqual((asked.count(line) or {}).get("right"), right)
+
+    def test_one_count_under_two_names_is_one_count(self):
+        """LiteRT-LM on the CPU and on the integrated GPU of a laptop, one file: asked once."""
+        self.count("litert-lm", "litert-lm 0.21.0", self.LITERT, "a" * 64, "1111100000")
+        line = {"arm": "litert-lm-gpu", "processor": "GPU", "repo": self.LITERT[0], "file": self.LITERT[1], "model": "Qwen 3 0.6B",
+                "current": {"sha256": "a" * 64, "engine": "v0.21.0", "arm": "litert-lm-gpu"}}
+        other = {**line, "arm": "llama.cpp-gpu", "repo": self.GGUF[0], "file": self.GGUF[1],
+                 "current": {"sha256": "b" * 64, "engine": "b13368", "arm": "llama.cpp-gpu"}}
+        cells = {"LiteRT-LM": line, "LiteRT-LM (integrated GPU)": line, "llama.cpp": other}
+
+        row = {"processor": "GPU", "cells": cells}
+        self.assertEqual(page_module.answer_numbers(row, list(cells)), {})
+        self.count("llama.cpp", "llama.cpp version: 1.2.0-dev (build 13368, commit 7b923e60a)", self.GGUF, "b" * 64, "0111111000")
+        self.forget()
+        self.assertEqual(page_module.answer_numbers(row, list(cells)), {"LiteRT-LM": "5 of 10", "LiteRT-LM (integrated GPU)": "5 of 10", "llama.cpp": "6 of 10"})
+        self.assertEqual(page_module.by_record(asked.counts(cells)), [["LiteRT-LM", "LiteRT-LM (integrated GPU)"], ["llama.cpp"]])
+        self.assertEqual([gap[:2] for gap in page_module.gaps(asked.counts(cells))], [("LiteRT-LM", "llama.cpp")])
+
+    def test_how_sure_a_gap_is_has_one_rule_for_every_pair(self):
+        """Only the questions that one of the two had right say anything: 20 against 36 is rare by chance, 18 against 20 is not."""
+        def pair(first, second, both=100, neither=20):
+            return ("1" * first + "0" * second + "1" * both + "0" * neither, "0" * first + "1" * second + "1" * both + "0" * neither)
+
+        for first, second, p, words in ((20, 36, 0.044, 0), (36, 20, 0.044, 0), (18, 20, 0.87, 1), (0, 0, 1, 1), (0, 5, 0.0625, 1), (0, 6, 0.03125, 0)):
+            found = asked.gap(*pair(first, second))
+            self.assertEqual(found[:2], (first, second))
+            self.assertAlmostEqual(found[2], p, 2)
+            self.assertEqual(found[3], asked.GAP_WORDS[words])
+
+    def test_three_counts_say_it_for_each_pair(self):
+        right = {"LiteRT-LM": "1" * 10 + "0" * 10, "llama.cpp": "1" * 9 + "0" * 11, "MLX": "0" * 20}
+        counts = {rt: {"record": {"path": rt, "right": text}} for rt, text in right.items()}
+        self.assertEqual([(one, two, said[-1]) for one, two, said in page_module.gaps(counts)], [
+            ("LiteRT-LM", "llama.cpp", "too close to tell apart"), ("LiteRT-LM", "MLX", "a gap that chance alone would rarely give"),
+            ("llama.cpp", "MLX", "a gap that chance alone would rarely give")])
+
+    def test_counts_of_different_questions_are_not_put_side_by_side(self):
+        self.count("litert-lm", "litert-lm 0.21.0", self.LITERT, "a" * 64, "1111100000")
+        self.count("llama.cpp", "llama.cpp version: 1.2.0-dev (build 13368, commit 7b923e60a)", self.GGUF, "b" * 64, "0111111000", questions={"set": "others", "words": "x"})
+        self.assertEqual(self.answers(*self.pair()), [])
+
+    def test_a_copy_without_the_checks_calls_nothing_unchecked(self):
+        """A sparse checkout, as a weekly run on GitHub has it: the line is left out, and the page says once why."""
+        os.remove(os.path.join(self.stored, "results", "answer-check", "2026-12-19"))
+        for day in ("2026-12-20", "2026-12-21", "2026-12-22"):
+            os.remove(os.path.join(self.stored, "results", "answer-check", day))
+        self.results.session("2026-12-23", list(self.pair()), run="0001")
+        page = self.page()
+        self.assertNotIn("not checked", page)
+        self.assertNotIn('class="asked"', page)
+        self.assertEqual(page.count("does not have the stored checks of what each file answers (results/answer-check)"), 1)
+
+    def test_the_weekly_run_on_github_checks_out_what_the_page_reads(self):
+        with open(os.path.join(records.ROOT, ".github", "workflows", "cloud-week.yml")) as fh:
+            patterns = re.search(r"sparse-checkout: \|\n((?: {12}\S+\n)+)", fh.read())[1].split()
+        with open(os.path.join(records.ROOT, "docs", "cloud-week.md")) as fh:
+            guide = re.search(r"git sparse-checkout set --no-cone ((?:'[^']+' ?)+)", fh.read())[1].replace("'", "").split()
+        repo = os.path.join(self.stored, "repo")
+        kept, left = [f"{folder}/2026-12-23/a.json" for folder in asked.STORED] + ["bench"], ["results/raw/one/a.json", "results/summary/runs.csv"]
+        for path in kept + left:
+            os.makedirs(os.path.dirname(os.path.join(repo, path)), exist_ok=True)
+            open(os.path.join(repo, path), "w").close()
+        git = ["git", "-C", repo, "-c", "user.name=t", "-c", "user.email=t@example.org"]
+        for command in (["init", "-q"], ["add", "."], ["commit", "-q", "-m", "all"]):
+            subprocess.run([*git, *command], check=True, capture_output=True)
+        for some, gone in ((patterns, left), (guide, left[:1])):        # the job's checkout, and the one that the guide shows to a person
+            subprocess.run([*git, "sparse-checkout", "set", "--no-cone", *some], check=True, capture_output=True)
+            self.assertEqual([os.path.exists(os.path.join(repo, path)) for path in kept + gone], [True] * len(kept) + [False] * len(gone), some)
+
+    def test_the_words_of_a_reply_without_an_end(self):
+        """A loop is no cut: the record of LFM2-2.6B-Exp says Tuesday again and again until the limit."""
+        found = [c for c in asked.checked()["litert-lm"] if any(r.endswith("LFM2-2.6B-Exp_int4_v0200.litertlm") for r in c["refs"])]
+        self.assertEqual([asked.words(asked._load(c["answers"]["cpu"]["record"])) for c in found], ["4 of 4 right, 1 without an end"])
 
 
 if __name__ == "__main__":

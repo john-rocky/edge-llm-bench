@@ -162,7 +162,7 @@ class Bench:
         self.top, self.remote = os.path.join(tmp, name), os.path.join(tmp, name + ".git")
         new_repo(self.top, self.remote)
         write(os.path.join(self.top, ".gitignore"), "/logs/\n__pycache__/\n")
-        for f in with_imports("scripts/build_summary.py"):
+        for f in (*with_imports("scripts/build_summary.py"), "methodology/first-steps.tsv", "methodology/widths.tsv"):
             os.makedirs(os.path.dirname(os.path.join(self.top, f)), exist_ok=True)
             shutil.copy(os.path.join(ROOT, f), os.path.join(self.top, f))
         shutil.copytree(os.path.join(ROOT, "prompts", "text"), os.path.join(self.top, "prompts", "text"))
@@ -179,7 +179,7 @@ class Bench:
         write(os.path.join(self.top, CELLS), cells_text())
         os.makedirs(os.path.join(self.top, "results", "summary"))
         sh(self.top, sys.executable, "scripts/build_summary.py")
-        commit_paths(self.top, "initial", ".gitignore", "scripts", "android", "prompts", "environment.lock.json", "ops", "matrices",
+        commit_paths(self.top, "initial", ".gitignore", "scripts", "methodology", "android", "prompts", "environment.lock.json", "ops", "matrices",
                      "results/summary")
         self.switch = {}
         for on in (True, False):

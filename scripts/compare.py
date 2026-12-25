@@ -64,6 +64,7 @@ import no_winner
 import profile_next
 import render_dashboard
 import render_leaderboard
+import prompt_clock
 import row_colours
 import run_flags
 import stored_reply
@@ -947,6 +948,10 @@ def read_row(source, record, key, screens, directory):
     """build_summary.device_row with the place of the record, also of one outside this checkout: an order asks some things of the stored
     reply itself, and opens the record again (render_leaderboard._raw_file). None = a record without a measurement."""
     row = build_summary.device_row(source, record, screens, raw_dirs=[str(directory.parent)])
+    # Use the measured first step for the pass-to-pass check. For a missing step
+    # use the same estimate from the stored runs as the order of prompt speeds.
+    if row and row.get("ttft_ms") and not (record.get("conditions") or {}).get("launchPasses"):
+        row.update(prompt_clock.first_token_columns(build_summary.as_csv_row(row), render_leaderboard._first_steps))
     return row and dict(row, source=os.path.abspath(source), source_record=key)
 
 
@@ -1529,10 +1534,10 @@ def not_here(missing, args, programs=()):
             f"Download first: {bench_command(args, '--fetch')}")
 
 
-def fetch_missing(files, args, screen, anchor=None):
+def fetch_missing(files, args, screen, anchor=None, again=None):
     """Download the model files that are not here. What stops a download is one line that says what to do; the files
     that are complete stay."""
-    again = bench_command(args, "--fetch")
+    again = again or bench_command(args, "--fetch")
     missing = missing_models(files, anchor)
     chosen = [file["ref"] for file in files]
     if missing:

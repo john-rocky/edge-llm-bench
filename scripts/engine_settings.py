@@ -135,7 +135,7 @@ def server(platform, model=None, host=None, port=None, threads=None, context=Non
     if port is not None:
         s.args.extend(["--port", port])
     if platform == "check":
-        s.flag("-c", "2048")
+        s.flag("-c", str(context or 2048))
         s.flag("-np", "1")
         s.flag("-t", str(threads))
         s.flag("--jinja")

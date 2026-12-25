@@ -122,6 +122,9 @@ jobs:
       - name: a newer file of a model beside the older one (a made-up Hub answer, no network)
         if: ${{ !cancelled() }}
         run: python scripts/test_newer_files.py
+      - name: the page and the tables in the README's clone, and why a place has no number (made-up records in a small repository; no network)
+        if: ${{ !cancelled() }}
+        run: python scripts/test_own_place.py
       - name: bits per weight of ONNX files (small files made by the test)
         if: ${{ !cancelled() }}
         run: python scripts/test_model_bits_onnx.py
@@ -625,6 +628,9 @@ jobs:
       - name: bench page and bench digest, one page and five lines from a results folder (made-up records; no device, no network)
         if: ${{ !cancelled() }}
         run: python scripts/history_page/test_history_page.py
+      - name: count school maths answers and continue unfinished runs with stand-ins for all three programs
+        if: ${{ !cancelled() }}
+        run: python scripts/test_answers.py
       - name: a published session is taken out of every table with its reason, and back again
         if: ${{ !cancelled() }}
         run: python scripts/test_withdraw.py

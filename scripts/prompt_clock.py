@@ -11,7 +11,8 @@ GPU in a new process, where the first step also sets the sampler up. The step co
      first token holds it, the prompt speed does not. Where the log cannot part the two, the step is an average one and the speed an
      estimate (_step);
   2. the median of the measured steps of the same device, runtime, model file, engine version and task, in the same state;
-  3. nobody measured it. The speed is then an estimate with an average reply step, and it is a span: at most the engine's own
+  3. nobody measured it. The speed is then an estimate, and it is a span: a table prints it with the usual first step of such a pass
+     (methodology/first-steps.tsv, up_to_first_token), or with an average reply step where nobody ever timed one; it is at most the engine's own
      rate, at least the rate with the longest first step the records allow. That is the run's own upper bound (first_step_max_ms,
      on the Mac, the iPhone, Linux and Windows; own_bound), else the longest step or bound on record for the device, runtime and model (FirstSteps.longest).
      With none on record there is no speed: nobody knows.
@@ -23,10 +24,14 @@ The time to the first output token is read by the same step (shown_first_token).
 adds one average reply step to the prompt's time (runtime/engine/io_types.cc GetTimeToFirstToken, v0.16.0 to v0.21.0).
 """
 import collections
+import csv
+import functools
 import math
+import os
 import statistics
 
 import cpu_weights
+from bench_common import DEVICE_DISPLAY
 
 FEWEST_TOKENS = 128     # LiteRT-LM reads a prompt in steps of 128 tokens and fills the last one up, so 2 tokens take as long as 100
 ONE_ENGINE = "+litert-one-engine"   # harness stamp of the Mac and iPhone programs: all forced passes of a launch ran on one engine
@@ -76,7 +81,7 @@ def _number(text):
     return n if math.isfinite(n) and n > 0 else None
 
 
-def _is_litert(r):
+def is_litert(r):
     return (r.get("runtime") or "").startswith("litert-lm")
 
 
@@ -126,7 +131,7 @@ def python_prompt_time(r):
 
 def _by_a_clock(r):
     """Was the first token or first text timed, including Windows package calls with a named clock?"""
-    return (not _is_litert(r) or (r.get("task") or "").startswith("endurance")
+    return (not is_litert(r) or (r.get("task") or "").startswith("endurance")
             or not _is_forced(r) and (r.get("platform") in ("mac", "ios")
                                       or r.get("platform") == "windows" and r.get("ttft_clock") in ("call to first text", "call to first token")))
 
@@ -136,7 +141,7 @@ def _clock_starts_late(r):
     each engine's own program reads it: ONNX Runtime's starts when the generator is made, that of ExecuTorch's Gemma 4 runner when the
     question is cut into tokens. A record that says how long that took has it in ttft_before_ms (build_summary.before_its_clock)."""
     runtime = r.get("runtime") or ""
-    return r.get("platform") == "android" and not _is_litert(r) and (
+    return r.get("platform") == "android" and not is_litert(r) and (
         r.get("ttft_before_ms") not in (None, "") or runtime.startswith("onnxruntime-genai")
         or runtime.startswith("executorch") and "gemma-4" in (r.get("model_id") or "").lower())
 
@@ -195,7 +200,7 @@ def reply_speed(r, steps):
     ends = [_number(r.get(k)) for k in ("reply_least_tps", "reply_most_tps")]
     if right and all(ends):
         return ends[0], right, ends[1]
-    if right or not _is_litert(r) or (r.get("task") or "").startswith("endurance") or not tokens or tokens < 2:
+    if right or not is_litert(r) or (r.get("task") or "").startswith("endurance") or not tokens or tokens < 2:
         return (right or rate,) * 3
     clock = tokens / rate * 1e3
 
@@ -296,7 +301,7 @@ def state_copy_words(rows):
     """How much of LiteRT-LM's time to the first token goes into a copy of the model's state for a later message (conversation.cc:1295-1302),
     where it is 20 ms or more: phones' GPUs. It is the engine's default and a person waits for it, so it stays in the time. "Up to":
     the copy back after a reply with a thinking part is in the figure too (_inside)."""
-    copies = [_number(r["first_step_ms"]) - _step(r)[0] for r in rows if _is_litert(r) and _step(r) and r.get("first_step_in_reply_ms") not in (None, "")
+    copies = [_number(r["first_step_ms"]) - _step(r)[0] for r in rows if is_litert(r) and _step(r) and r.get("first_step_in_reply_ms") not in (None, "")
               and any(name in (r.get("model_id") or "").lower() for name in COPIED_STATE)]
     ms = statistics.median(copies) if copies else 0
     return f"up to {ms:,.0f} ms of it copy the model's state for a later message" if ms >= 20 else ""
@@ -309,7 +314,8 @@ class FirstSteps:
     def __init__(self, rows, state, model):
         self._state, self._model = state, model
         steps, alone, self._longest = collections.defaultdict(list), collections.defaultdict(list), collections.defaultdict(float)
-        for r in filter(_is_litert, rows):
+        of_file = collections.defaultdict(list)
+        for r in filter(is_litert, rows):
             if cpu_weights.excluded(r):
                 continue
             step, bound = _number(r.get("first_step_ms")), own_bound(r)
@@ -318,21 +324,36 @@ class FirstSteps:
                 least, _, most = _step(r)
                 if least == most:       # an estimate is no measured step for the others
                     alone[self._alike(r)].append(least)
+                    for place in self._files(r):
+                        of_file[place].append(least)
             if step or bound:
                 for place in self._places(r, state(r)) + ([] if _is_forced(r) else self._places(r, None)):
                     self._longest[place] = max(self._longest[place], step or bound)
-        self._median, self._alone = ({k: statistics.median(v) for k, v in found.items()} for found in (steps, alone))
+        self._median, self._alone, self._of_file = ({k: statistics.median(v) for k, v in found.items()} for found in (steps, alone, of_file))
 
     def _alike(self, r):
         return tuple(r.get(k) for k in ("device", "runtime", "model_file", "engine_version", "task")) + (self._state(r), cpu_weights.windows_package(r))
+
+    def _files(self, r):
+        """The keys of a step that any version of the engine took with the file: with the same task first, a text task then with any text."""
+        return [tuple(r.get(k) for k in ("device", "runtime", "model_file", "cold_run")) + (self._state(r) == NEW_ENGINE, cpu_weights.windows_package(r), task)
+                for task in ((r.get("task"),) if _is_forced(r) else (r.get("task"), None))]
 
     def _places(self, r, state):
         """The keys of a longest step: the engine's own version first, then any (None). The state None = any pass of the text tasks."""
         return [(r.get("device"), r["runtime"], self._model(r.get("model_id") or ""), state, cpu_weights.windows_package(r), v) for v in (r.get("engine_version"), None)]
 
+    def state(self, r):
+        """What the engine had done before the pass."""
+        return self._state(r)
+
     def median(self, r, alone=False):
         """The median measured step of runs like `r`, in ms, or None. alone: without what lies before the reply's clock (_step)."""
         return (self._alone if alone else self._median).get(self._alike(r))
+
+    def of_file(self, r):
+        """The median measured step of passes like `r` with the same file, of any version of the engine, in ms, or None."""
+        return next((self._of_file[p] for p in self._files(r) if p in self._of_file), None)
 
     def longest(self, r):
         """The longest step or bound on record for the device, runtime and model of `r`, in ms, or None. For the first pass of a process:
@@ -342,6 +363,87 @@ class FirstSteps:
         alike, any_text = self._places(r, self._state(r)), self._places(r, None)
         places = alike if r.get("cold_run") == "True" else any_text if self._state(r) == NEW_ENGINE else alike + any_text
         return next((self._longest[p] for p in places if p in self._longest), None)
+
+
+# How long the first step of a LiteRT-LM reply takes as a rule: in average reply steps, or in ms where the start of the sampler fills it (unit). By device,
+# processor, what came before the pass, and task; an empty field = any. Counted on the runs that timed it. Two sizes that are not to be mixed: `whole`, from the
+# end of the prompt's clock to the first token, which a time to the first token holds; `in_reply`, the part of it in the reply's clock, which a prompt speed
+# holds (_step). The Mac and the iPhones have no such part: their lines are an upper bound of both.
+@functools.lru_cache(maxsize=None)
+def first_steps():
+    """The lines of methodology/first-steps.tsv."""
+    with open(os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "methodology", "first-steps.tsv"), encoding="utf-8") as fh:
+        return [dict(line) for line in csv.DictReader(fh, delimiter="\t")]
+
+
+FIRST_TEXT = "call to first text"       # ttft_clock of such a run (build_summary.py)
+# How the first step in a speed up to the first output token is known, from the most certain to the least (up_to_first_token)
+ONE_CLOCK, THIS_PASS, ALIKE, AT_MOST, SAME_FILE, USUAL, ONE_STEP = HOW = (
+    "timed to the first text, the same way for every runtime", "timed in this pass", "timed in passes that are alike", "as long as it can have been", "timed with this file in another version or text",
+    "the usual one of such a pass", "one average reply step")
+
+
+def processor(r):
+    """Where a LiteRT-LM run computed, as first_steps() names it. The Mac's and the iPhone's names say it only where it is not the GPU."""
+    said = r["runtime"].split("-")
+    known = {"npu": "NPU", "igpu": "integrated GPU", "gpu": "GPU", "cpu": "CPU"}
+    return next((name for word, name in known.items() if word in said), "GPU" if r.get("platform") in ("mac", "ios") else "CPU")
+
+
+def usual_step(r, state):
+    """The line of first_steps() for a LiteRT-LM run, None = nobody timed that kind. A line that names the device goes before one for any, then one
+    that names the task. state: what the engine had done before the pass. A new engine in a used process has lines where it was looked at (the GPU of
+    the Mac and the iPhone); elsewhere its pass is a later one."""
+    device = DEVICE_DISPLAY.get(r.get("device"), r.get("device") or "")
+    if r.get("platform") != "mac":
+        device = device.split(" (")[0]
+    before = ("new engine", "later") if state == NEW_ENGINE else ("first",) if r.get("cold_run") == "True" else ("later",)
+    fits = [x for x in first_steps() if x["processor"] == processor(r) and x["pass"] in before
+            and x["device"] in ("", device) and x["task"] in ("", r.get("task"))]
+    return max(fits, key=lambda x: (x["pass"] == before[0], x["device"] != "", x["task"] != ""), default=None)
+
+
+def up_to_first_token(r, steps):
+    """-> (one run's prompt speed up to its first output token, how its end is known: HOW). A table prints this number and colours it; an order asks
+    speed(). In the text tasks on the Mac and the iPhones the first text of every runtime was timed the same way (ttft_clock), from the call on: there it is
+    the prompt over that time, whoever ran. Any other runtime's own clock ends at the first token (None, ""). Of LiteRT-LM's the first step is missing,
+    and the number with it lies between the two ends that speed() gives. The step is the run's own, else that of runs that are alike, else the
+    longest that its own can have been, else that of any version with the same file, else the usual one (usual_step), no shorter than an average
+    reply step and no longer than the longest on record; else one average reply step. A short prompt has such a number too: only an order is not read from it. (None, ""): the run lacks a
+    number, or its prompt clock holds the start of the program (Windows)."""
+    rate, tokens, reply = (_number(r.get(k)) for k in ("prefill_tps", "prompt_tokens", "decode_tps"))
+    first = _number(r.get("ttft_ms"))
+    if first and tokens and rate and r.get("ttft_clock") == FIRST_TEXT:
+        return tokens / first * 1e3, ONE_CLOCK
+    if not is_litert(r):
+        return None, ""
+    own = _step(r)
+    if not (rate and tokens and reply) or r.get("platform") == "windows" and r.get("cold_run") == "True" and not own:
+        return None, ""
+    average = 1e3 / reply
+    if own:
+        step, how = own[1], THIS_PASS if own[0] == own[2] else ONE_STEP
+    elif alike := steps().median(r, alone=True):
+        step, how = alike, ALIKE
+    elif most := own_bound(r):
+        step, how = most, AT_MOST
+    elif same_file := steps().of_file(r):
+        step, how = max(average, same_file), SAME_FILE
+    elif line := usual_step(r, steps().state(r)):
+        usual = float(line["in_reply"] or line["whole"]) * (1 if line["unit"] == "ms" else average)
+        step, how = max(average, min(usual, steps().longest(r) or usual)), USUAL
+    else:
+        step, how = average, ONE_STEP
+    return tokens / (tokens / rate + step / 1e3), how
+
+
+def up_to_first_token_of_runs(launches):
+    """up_to_first_token of a number's runs, launch by launch -> (the number, as `middle` gives it; how the least certain of its steps is known).
+    (None, "") where one of the runs has none."""
+    found = [x for launch in launches for x in launch]
+    if not found or any(value is None for value, _ in found):
+        return None, ""
+    return middle([[value for value, _ in launch] for launch in launches])[0], max((how for _, how in found), key=HOW.index)
 
 
 def speed(r, steps):
@@ -358,7 +460,7 @@ def speed(r, steps):
         return tokens / (tokens / rate + ms / 1e3)
     if r.get("task") == "short-chat" or tokens and tokens < FEWEST_TOKENS:      # llama.cpp's tool prints no count
         return none(TOO_FEW)
-    if not _is_litert(r):
+    if not is_litert(r):
         known = (r.get("runtime") or "").startswith(AT_THE_FIRST_TOKEN.get(r.get("platform"), ()))
         if not known:
             return none(UNKNOWN_CLOCK)
@@ -389,7 +491,7 @@ def first_token(r, s):
     if r.get("ttft_how") == ESTIMATE:
         least, most = _number(r.get("ttft_least_ms")), _number(r.get("ttft_most_ms"))
         return (least, most) if least and most else (None, None)
-    if not (_is_litert(r) and _is_forced(r)) or s is None:
+    if not (is_litert(r) and _is_forced(r)) or s is None:
         return None
     return (None, None) if s.value is None else tuple(_number(r["prompt_tokens"]) / v * 1e3 for v in (s.most, s.least))
 
@@ -409,7 +511,7 @@ def first_token_of_runs(launches, runs=()):
     if not found or None in found:
         return {"ends": None, "words": []}
     if (None, None) in found:
-        return {"ends": None, "words": [NO_START if runs and not _is_litert(runs[0]) else NO_STEP]}
+        return {"ends": None, "words": [NO_START if runs and not is_litert(runs[0]) else NO_STEP]}
     least, most = (middle([[t[i] for t in launch] for launch in launches]) for i in (0, 1))
     return {"ends": (most, least), "words": [] if least == most else [
         f"LiteRT-LM's first output token was not timed: its time is an estimate, between {least[0]:,.0f} and {most[0]:,.0f} ms"]}

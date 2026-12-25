@@ -198,7 +198,7 @@ def pin(top, engine, label):
 def checkout(tmp, name="bench"):
     """The code, the registries and one campaign of this checkout, committed on main in a repository of its own."""
     top = os.path.join(tmp, name)
-    for d in ("scripts", "devices", "android/bench", "android/ddp", "models", "ops", "schema", "matrices", "prompts/text"):
+    for d in ("scripts", "android/bench", "android/ddp", "models", "ops", "schema", "matrices", "devices", "methodology", "prompts/text"):
         shutil.copytree(os.path.join(ROOT, d), os.path.join(top, d), ignore=shutil.ignore_patterns("__pycache__", "local-paths.json"))
     for f in ("environment.lock.json", "android/engine-pins.json", ".gitignore"):
         shutil.copy(os.path.join(ROOT, f), os.path.join(top, f))

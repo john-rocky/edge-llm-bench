@@ -466,6 +466,14 @@ def pair_cases(tmp, root, cfg, doc, sitting, now):
     ok("https://" in rw.get_build(root, "v0.21.0") and "android/README.md" in rw.get_build(root, "v0.0.1"), "a published build: the finished command; another one: where it says how to build it")
     again = rw.respond(doc, sitting, root, state, cfg, now=now)
     ok(not again["queued"] and "covers it" in again["notes"][0], "the same sitting again: no second pair")
+    for kind, what in (("system", "an update of the device's system"), ("both", "builds of two kinds")):
+        other = json.loads(json.dumps(doc))
+        for vp in point(next(x for x in other["series"] if rw.series_key(x) == tuple(e["series"])), os.path.basename(sitting[-1]))["vs_prev"].values():
+            vp["note"] = {"kind": kind, "said": "why; and what before"}
+        got = rw.respond(other, sitting, root, os.path.join(tmp, f"state-pair-{kind}"), cfg, now=now)
+        ok(not got["queued"] and got["notes"] and all(": why; and what before, no retake" in n
+           and ("on this system to know" in n) == (kind == "system") for n in got["notes"]),
+           f"another file and {what}: no retake, only a system change asks for the older build ({got['notes'][0][:140]})")
     os.makedirs(os.path.join(bins, "v0.16.0"))
     note = rw.respond(doc, sitting, root, os.path.join(tmp, "state-pair-here"), cfg, now=now)["notes"][0]
     ok("once the build" not in note and not rw.missing_build(root, e) and rw.pending_counts(state, root=root) == {"s26": 1}, "with the older build here it runs in the next session")
@@ -489,11 +497,11 @@ def pair_cases(tmp, root, cfg, doc, sitting, now):
         ok(expected in note and ("./bench bisect matrices/st-text.cells:3 --good v0.16.0 --bad v0.19.0" in note) == (word != "no change"), f"the pair's note: {note[:150]}")
     # one version left no number: the pair runs once more, then no more; without an answer of the digest nobody can say that a number is missing
     half = dict(json.loads(json.dumps(e)), status="done", retake_campaign=f"results/raw/{payload}", attempts=[{"exit": 0, "reason": "ok"}])
-    for ask, point, words, status in ((None, payload, "./bench digest gave no answer, started by hand", "done"),
+    for ask, attempted, words, status in ((None, payload, "./bench digest gave no answer, started by hand", "done"),
                                       (lambda *about: None, payload, "v0.16.0 left no number in its session, measured again in the device's next session, started by hand", "pending"),
                                       (lambda *about: None, "no-such-session", "v0.19.0 left no number in its session, measured again", "pending")):
-        one = dict(json.loads(json.dumps(half)), retake_campaign=f"results/raw/{point}")
-        note = rw.judge_pair(one, s, point, ask, now)
+        one = dict(json.loads(json.dumps(half)), retake_campaign=f"results/raw/{attempted}")
+        note = rw.judge_pair(one, s, attempted, ask, now)
         ok(f"came of it: {words}" in note and one["status"] == status, f"no pair came of it, now {status}: {note[:190]}")
     # the first session was held and is posted after the second one was judged
     late, st_late = "2026-09-16-dashboard-v1-s26-retake-pair-android", os.path.join(tmp, "state-pair-late")

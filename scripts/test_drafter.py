@@ -335,7 +335,8 @@ class Apart(Fixture):
         shutil.copytree(full, self.results.path, ignore=lambda folder, names: [n for n in names if "drafter" in n])
         alone = page.render(news.compute(records.read(self.results.path)))
         self.assertGreater(len(records.read(full).rows), len(records.read(self.results.path).rows))
-        said = [re.sub(r"[0-9]+ runs since", "runs since", text) for text in (shown, alone)]
+        # The shared notes now describe the helper runs too. Compare all tables and their local notes.
+        said = [text.split('<section id="meaning">')[0] for text in (shown, alone)]
         self.assertEqual(*said)
         self.assertNotIn(page.HELPER, said[0])
 

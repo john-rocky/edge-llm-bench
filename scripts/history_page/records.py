@@ -5,6 +5,7 @@ SKIPPED.txt and FAILURES.txt. The records are read by build_summary.py, so a run
 results/summary/device-runs.csv. Stdlib only, no network.
 """
 import collections
+import csv
 import functools
 import glob
 import json
@@ -48,6 +49,11 @@ class Folder:
         self.copied = set()                        # the sittings that keep a copy of their list beside the records
         # what a reader has to know of this folder, for example that some runs are not in it: it stands at the head of the page
         self.note = " ".join(_lines(os.path.join(self.results, "page-note.txt")))
+        self.devices = []                          # what else names a device, in the form of a SESSION.json
+
+    def named(self):
+        """What names the devices; a session says it last."""
+        return [*self.devices, *self.sessions.values()]
 
 
 def only_comparisons(results):
@@ -107,17 +113,10 @@ def read(results, say=lambda words: None):
         except (AttributeError, TypeError, ValueError, LookupError) as error:
             folder.unusable.append((_rel(folder, path), f"its fields do not have the expected form ({error})"))
             continue
-        if not all(row[k] for k in ("device", "runtime", "model_id", "task", "timestamp")):
-            folder.unusable.append((_rel(folder, path), "it does not name its device, runtime, model, task and time"))
-        elif not re.fullmatch(r"\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d+)?(Z|[+-]\d{2}:\d{2})?", row["timestamp"]):
-            folder.unusable.append((_rel(folder, path), f"its time is {row['timestamp'][:30]!r}"))
-        elif not SPEED_TASK.match(row["task"]):
-            folder.other_tasks[row["task"]] += 1
-        else:
-            row["campaign"] = os.path.normpath(row["campaign"]).split(os.sep)[0]
-            if run_flags.lost_question(row) and not row["text_check"].startswith("FAIL"):
-                row["text_check"] = "FAIL:" + run_flags.NO_QUESTION     # the text check rule then leaves the run out
-            folder.rows.append(row)
+        _take(folder, row, _rel(folder, path))
+    # LiteRT-LM's time to the first token as the summary has it: the measured step in place of the average one that the engine adds
+    folder.rows = [{**row, **{k: v for k, v in build_summary.as_csv_row(full).items() if k.startswith(("ttft_", "reply_"))}}
+                   for row, full in zip(folder.rows, build_summary.with_first_tokens(folder.rows))]
     build_summary.mark_first_ever_launches(folder.rows)     # as in the summary: a launch that built the cache is out with every pass
     build_summary.mark_the_models_word(folder.rows)
     build_summary.cpu_library.fill(folder.rows)
@@ -127,6 +126,48 @@ def read(results, say=lambda words: None):
         if os.path.isdir(os.path.join(folder.raw, name)):
             _read_notes(folder, name)
     return folder
+
+
+def _take(folder, row, name):
+    """One run into .rows, or into the list that says why the page does not show it."""
+    if not all(row[k] for k in ("device", "runtime", "model_id", "task", "timestamp")):
+        folder.unusable.append((name, "it does not name its device, runtime, model, task and time"))
+    elif not re.fullmatch(r"\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d+)?(Z|[+-]\d{2}:\d{2})?", row["timestamp"]):
+        folder.unusable.append((name, f"its time is {row['timestamp'][:30]!r}"))
+    elif not SPEED_TASK.match(row["task"]):
+        folder.other_tasks[row["task"]] += 1
+    else:
+        row["campaign"] = os.path.normpath(row["campaign"]).split(os.sep)[0]
+        if run_flags.lost_question(row) and not row["text_check"].startswith("FAIL"):
+            row["text_check"] = "FAIL:" + run_flags.NO_QUESTION     # the text check rule then leaves the run out
+        folder.rows.append(row)
+
+
+def add_from_summary(folder, left_out):
+    """The runs whose records this clone keeps off the disk (left_out, bench_common.left_out_records) from the summary beside them:
+    every number, and which sessions do not count. -> how many; None where the summary does not say which count."""
+    path, before = os.path.join(folder.results, "summary", "device-runs.csv"), len(folder.rows)
+    try:
+        with open(path, encoding="utf-8", newline="") as fh:
+            read = csv.DictReader(fh)
+            if not {"source", "session_rejected"} <= set(read.fieldnames or ()):
+                return None
+            rows = [row for row in read if row["source"] in left_out]
+    except OSError:
+        return None
+    for row in rows:
+        name, row["campaign"] = (row[key].split("results/", 1)[-1] for key in ("source", "campaign"))
+        row["campaign"] = row["campaign"].split("raw/", 1)[-1]
+        key = row.get("source_record") or ""
+        row.update({"_record": name + (f" ({'record ' + key if not key.startswith('line:') else key})" if key else ""), "_command": "",
+                    "_build": "", "_sha256": row.get("model_sha256") or "", "_revision": "", "_unit": "", "_input_file": ""})
+        sitting = row["campaign"].split("/")[0]
+        if row["session_rejected"]:
+            folder.rejected[sitting] = row["session_rejected"]
+        known = folder.sessions.setdefault(sitting, {"started": row["timestamp"]})
+        known["started"] = min(known["started"], row["timestamp"])
+        _take(folder, row, name)
+    return len(folder.rows) - before
 
 
 def _rel(folder, path):
@@ -162,6 +203,8 @@ def _details(folder, path, record, key):
             "_command": str(conditions.get("engineCommand") or ""),
             "_build": str(conditions.get("engineBuild") or ""),
             "_sha256": measured_files.model_sha256(str(model.get("sha256") or "")),
+            # the contents of the files that the run opened, for a record that keeps them there and not at the model
+            "_opened": tuple(f["sha256"] for f in conditions.get("openedFiles") or [] if isinstance(f, dict) and measured_files.is_sha256(f.get("sha256"))),
             # what memoryGpuNotInResidentMB is a part of: the state the launch stayed in longest, not the peak
             "_gpu_steady_mb": (conditions.get("gpuMemory") or {}).get("steadyMB"),
             "_revision": str(record.get("modelRevision") or model.get("hfRevision") or ""),

@@ -24,7 +24,7 @@ limits the first pass taught (`docs/OPERATIONS.md`, "Known limits").
 ```bash
 ./bench dashboard-job auto [--dry-run]            # the pending device whose last admitted session is oldest (§3)
 ./bench dashboard-job <m4max|s26|pixel8a|pixel11pro|iphone17pro|iphone18pro> [--dry-run] [--once] [--no-post]   # that device, whatever the week
-./bench dashboard                       # re-render DASHBOARD.md (local) any time
+./bench dashboard                       # re-render DASHBOARD.md (local) any time: every list of the schedule; --cells FILE for one list
 ```
 
 ## 1. What one sitting does
@@ -770,8 +770,14 @@ committed by the post step with a generated one-line message of that kind
 before. Nothing is pushed while the switch is off.
 
 The dashboard renderer (`scripts/render_dashboard.py`) is the display
-surface's skeleton: the cells file is its authority (a cell with no rows
-says why it is empty, as far as the lists say it, an `exclude=` cell renders its reason), rows
+surface's skeleton: the cells files are its authority. Without `--cells`
+these are the standing list, every other list of the schedule on the devices
+it runs on, and the lists for a new model or version
+(`matrices/dashboard-tracked-onchange-v1-*.cells`). A cell with no rows
+renders "not yet measured" with a numbered note: its next turn, or that no
+schedule runs it. An `exclude=` cell renders its reason, a place no list asks
+for says so, and a followed model without a row stands under its device with
+the reason (`scripts/gaps.py`). Rows
 keep cells-file order and columns are alphabetical (nothing is ranked),
 the recipe sits next to every number, cold and warm are named per platform,
 and a cell older than `stale_days` (10) says "last measured N days ago", so a missed slot is

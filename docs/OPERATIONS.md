@@ -271,7 +271,7 @@ or `<device-id>` in their place.
 ```
 ./bench dashboard-job auto [--dry-run]                       # what launchd runs at 02:00 and 05:30 every night
 ./bench dashboard-job <m4max|s26|pixel8a|pixel11pro|iphone17pro|iphone18pro|s26-ddp> [--dry-run] [--once] [--no-post]   # that device, regardless of the week
-./bench dashboard                       # re-render DASHBOARD.md (local) any time
+./bench dashboard                       # re-render DASHBOARD.md (local) any time: every list of the schedule; --cells FILE for one list
 ```
 
 One invocation is one sitting on one device. `auto` chooses it: among the

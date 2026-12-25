@@ -160,6 +160,12 @@ class Where(unittest.TestCase):
                          "and 3 more in the same folder; 3 of its 4 runs count")
         self.assertEqual(self.line("Others", *self.CHAT), "1 other session since Tuesday 5 January")
 
+    def test_an_estimate_stands_with_its_range_as_on_the_page(self):
+        """LiteRT-LM's own prompt speed leaves the first output token out. Where nobody timed that step, the page prints an estimate below it."""
+        self.measured("2027-01-12-new", "2027-01-12", [20, 21, 22], task="long-context-1024-gen256", context="2048", prompt_tokens="1000", gen_tokens="256")
+        self.assertRegex(self.line("Number", "Tiny-1B", "Phone One", "litert-lm-cpu", "long-context-1024-gen256"),
+                         r"^21\.0 tok/s decode, 20\d tok/s prompt \(estimate, at most 210\), from 3 runs: ")
+
     def test_a_session_that_failed_its_check_does_not_count(self):
         self.measured("2027-01-05-old", "2027-01-05", [30, 31, 32])
         self.measured("2027-01-12-new", "2027-01-12", [20, 21, 22], cells="matrices/set-a.cells", admitted=False)

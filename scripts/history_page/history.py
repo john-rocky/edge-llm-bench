@@ -6,9 +6,12 @@
                  [--run FOLDER ... [--baseline engine:VERSION|campaign:PART [--version VERSION] [--cells FILE]]]
 
 DIR is a results folder (default: this checkout's results/); only DIR/raw is read. Python 3.9 or newer, no network.
+A clone that leaves this checkout's results/raw out (the README's) gives its page too: those runs come from
+results/summary/device-runs.csv, and the page and the last line say what is missing then.
 
 page    writes one HTML file that needs no other file: DIR/page/index.html. --include puts an HTML fragment from
-        another tool at its end.
+        another tool at its end. For this checkout's own results/ its first lines on the terminal say how LiteRT-LM (or --subject) stands
+        in the rows of the first screen (methodology/first-screen.tsv); first_screen.py counts them.
 digest  writes DIR/page/digest.txt (at most five lines for a chat, one line when nothing changed; for this checkout's own results one
         more where the weekly job runs two versions side by side, or has found one of them slower) and
         DIR/page/changes.json (the changed cells for a program). Three more things are to be said now, as "said" has them, and
@@ -114,50 +117,93 @@ def main(argv=None):
     args = parser.parse_args(argv)
 
     import names
-    import news
     import records
     import render_leaderboard
-    from bench_common import GET_ALL_RECORDS, atomic_write, left_out_records
+    from bench_common import GET_ALL_RECORDS, atomic_write, get_records, left_out_records
     own = os.path.join(records.ROOT, "results")
     results = os.path.abspath(args.results or own)
     mine = os.path.realpath(results) == os.path.realpath(own)
-    if mine and not os.path.isdir(os.path.join(results, "raw")) and left_out_records(records.ROOT):
-        return stop(f"this clone leaves out the records in results/raw, which ./bench {args.command} reads: {GET_ALL_RECORDS}. "
-                    "For a results folder of your own, add --results <folder>")
-    if not os.path.isdir(results):
+    left_out = left_out_records(records.ROOT) if mine else set()
+    if not left_out and not os.path.isdir(results):
         return stop(f"there is no folder {results}")
     if compared := records.only_comparisons(results):
         return stop(own_report(compared, results, args.command)
-                    + (f". This clone leaves out the stored records: {GET_ALL_RECORDS}" if mine and left_out_records(records.ROOT) else ""))
-    if not os.path.isdir(os.path.join(results, "raw")):
+                    + (f". This clone leaves out the stored records: {GET_ALL_RECORDS}" if left_out else ""))
+    if not left_out and not os.path.isdir(os.path.join(results, "raw")):
         return stop(f"{results} has no raw/ folder. Give the folder that holds raw/, the one a bench run writes")
-    if mine and left_out_records(records.ROOT):
-        print(f"bench: this clone leaves out records of results/raw; ./bench {args.command} reads only those that are on the disk. "
-              f"For all of them: {GET_ALL_RECORDS}.", file=sys.stderr)
     render_leaderboard.ORDER_LINES_OWN = os.path.join(results, "order-lines.tsv")
     subject = names.runtime_named(args.subject) if args.subject else None
     if args.subject and not subject:
         return stop(f"--subject {args.subject}: give one of {', '.join(name for _, name in names.RUNTIMES)}")
     target = os.path.join(records.ROOT, ".dashboard", "history") if mine else os.path.join(results, "page")
     if args.command == "page":
+        args.mine = mine
         with Progress() as say:
-            return write_page(args, compute(results, subject, args, say), target, atomic_write, say)
+            return tell(args, results, subject, target, left_out, mine, atomic_write, say)
+    for name in args.run:       # the summary does not say which rows of a run failed, so its own records have to be here
+        away = [path for path in left_out if path.startswith(f"results/raw/{name}/")]
+        if away:
+            return stop(f"--run {name}: this clone leaves out its records: {get_records(away)}")
     away = [name for name in args.run if not os.path.isdir(os.path.join(results, "raw", name))]
     if away and (not args.cells or away == args.run):       # with the list, a device that left nothing is told by its rows
         return stop(f"--run {away[0]}: {results}/raw has no folder of that name")
     if args.baseline and not (args.run and subject):
         return stop("--baseline needs --run and --subject")
-    if args.baseline:
-        try:
-            with Progress() as say:
-                return against_older(args, results, subject, target, atomic_write, say)
-        except Exception:  # noqa: BLE001 - its traceback would end with 1, which says that the new version failed
-            traceback.print_exc()
-            return stop("the comparison itself broke, and says nothing about the new version")
-    said = None if args.link or args.next or args.next_of else as_it_said(results, args.run, subject)
-    with Progress() as say:
-        return write_digest(args, compute(results, said[1]["subject"] if said else subject, args, say, set(args.run)), target, atomic_write, said,
-                            side_by_side(records.ROOT) if mine and not args.run else "")
+    try:
+        with Progress() as say:
+            return tell(args, results, subject, target, left_out, mine, atomic_write, say)
+    except Exception:  # noqa: BLE001 - its traceback would end with 1, which says that the new version failed
+        if not args.baseline:
+            raise
+        traceback.print_exc()
+        return stop("the comparison itself broke, and says nothing about the new version")
+
+
+def tell(args, results, subject, target, left_out, mine, atomic_write, say):
+    """Reads the folder, and writes its page or its digest. With --baseline: the digest of one run against the version that it names, with
+    the records as they stood then."""
+    import news
+    import records
+    from bench_common import GET_ALL_RECORDS
+    folder, short = records.read(results, say), ""
+    if left_out:
+        taken = records.add_from_summary(folder, left_out)
+        if taken is None and not folder.rows:
+            return stop(f"this clone leaves results/raw out, and no summary here says which sessions count: {GET_ALL_RECORDS}. "
+                        "For a results folder of your own, add --results <folder>")
+        if taken is None:
+            print(f"bench: this clone leaves out records of results/raw; ./bench {args.command} reads only those that are on the disk. "
+                  f"For all of them: {GET_ALL_RECORDS}.", file=sys.stderr)
+        short = "" if taken is None else (f"{taken:,} of the runs come from results/summary/device-runs.csv, for their records are not in this clone. No run is missing. "
+                 "In this clone missing are the commands that were run, the labels of builds, what a run's record alone says of the file it opened, "
+                 "without which some counts of right answers are not shown, which rows failed or were skipped in a session and why, and the "
+                 "whole replies and the second clock of a run, so no ranking here knows whether a reply went round in circles or whether the "
+                 "two clocks agree. "
+                 "`git sparse-checkout disable` brings them (about 1 GB).")
+        folder.note = " ".join(filter(None, (folder.note, short)))
+    gaps = None     # why a place is empty; it reads the summary, which a small clone may leave out too
+    if mine and os.path.isfile(os.path.join(results, "summary", "device-runs.csv")):
+        from gaps import Gaps
+        gaps = Gaps(records.ROOT, datetime.date.today())
+        folder.devices = [{"device_identifier": dev["identifier"], "device_display": dev.get("display")} for dev in gaps.lists.devices.values()]
+    run = set(args.run) if args.command == "digest" else set()
+    if run and args.baseline:
+        args.older, why = news.older_version(folder, run, subject, args.baseline)
+        if why:
+            return stop(why)
+        news.as_it_stood(folder, run, subject, args.older, args.cells)
+    elif run:
+        news.up_to(folder, run)
+    said = None if args.command == "page" or args.baseline or args.link or args.next or args.next_of else as_it_said(results, args.run, subject)
+    say(f"read {len(folder.rows):,} runs, now each version against the ones before")
+    data = {**news.compute(folder, said[1]["subject"] if said else subject, args.next or "", run, dict(args.next_of)), "gaps": gaps}
+    if args.command == "page":
+        code = write_page(args, data, target, atomic_write, say)
+    else:
+        code = write_digest(args, data, target, atomic_write, said, side_by_side(records.ROOT) if mine and not run else "")
+    if short and code != 2:
+        print(short.replace("`", ""))
+    return code
 
 
 def side_by_side(root):
@@ -194,16 +240,6 @@ def as_it_said(results, run, subject):
     return (text, found) if fits else None
 
 
-def compute(results, subject, args, say, run=()):
-    import news
-    import records
-    folder = records.read(results, say)
-    if run:
-        news.up_to(folder, run)
-    say(f"read {len(folder.rows):,} runs, now each version against the ones before")
-    return news.compute(folder, subject, args.next or "", run, dict(args.next_of))
-
-
 def own_report(folders, results, command):
     """Where the runs of ./bench compare are told, for somebody who gave their folder to a command that takes none of them."""
     from build_summary import iter_device_records
@@ -214,18 +250,6 @@ def own_report(folders, results, command):
     where = [results] if len(folders) == 1 else folders
     return (f"{results} holds {plural(count, 'record')} of ./bench compare. What they say: "
             f"{listing(f'`./bench compare --report {shlex.quote(folder)}`' for folder in where)}. ./bench {command} takes only the runs of a list")
-
-
-def against_older(args, results, subject, target, atomic_write, say):
-    """The digest of one run against the version that --baseline names, with the records as they stood then."""
-    import news
-    import records
-    folder = records.read(results, say)
-    args.older, why = news.older_version(folder, set(args.run), subject, args.baseline)
-    if why:
-        return stop(why)
-    news.as_it_stood(folder, set(args.run), subject, args.older, args.cells)
-    return write_digest(args, news.compute(folder, subject, args.next or "", set(args.run), dict(args.next_of)), target, atomic_write)
 
 
 def moment(text):
@@ -260,6 +284,9 @@ def write_page(args, data, target, atomic_write, say):
             return stop(f"--include {args.include} cannot be read ({error.__class__.__name__})")
     out = os.path.abspath(args.out) if args.out else os.path.join(target, "index.html")
     os.makedirs(os.path.dirname(out), exist_ok=True)
+    if args.mine:
+        import first_screen
+        print("\n".join(first_screen.lines(data)), flush=True)      # nobody has to wait for the page to read them
     say("writing the page")
     write(out, render(data, extra), atomic_write)
     print(f"wrote {out} ({summary(data)})")
@@ -311,7 +338,7 @@ def summary(data):
         parts.append(f"{plural(len(folder.unusable), 'file')} without a usable number left out")
     if folder.broken:
         parts.append(f"{plural(len(folder.broken), 'unreadable file')} left out")
-    if compared := sum(is_comparison(os.path.join(folder.raw, name)) for name in os.listdir(folder.raw)):
+    if os.path.isdir(folder.raw) and (compared := sum(is_comparison(os.path.join(folder.raw, name)) for name in os.listdir(folder.raw))):
         parts.append(f"{plural(compared, 'folder')} of ./bench compare left out: see ./bench compare --report")
     return ", ".join(parts)
 

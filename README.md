@@ -5,7 +5,8 @@ A neutral, reproducible benchmark harness for local LLM engines on real devices.
 | Your question | What to type or open |
 |---|---|
 | Which runtime is fastest on my machine? | the six lines below, for one model. Other models and your own files: [docs/compare.md](docs/compare.md) |
-| Is LiteRT-LM faster than the best of the others, and where? | `./bench page --subject litert-lm` writes one page, device by device, and ranks only runs that can be compared (one to three minutes) |
+| How many school maths questions does a file answer correctly? | [Count right answers](docs/right-answers.md) with `./bench answers` |
+| Is LiteRT-LM faster than the best of the others, and where? | `./bench page --subject litert-lm` shows the [listed processors](methodology/first-screen.tsv) first, then the others by device, and ranks only comparable runs (one to three minutes) |
 | Where are your newest numbers? Is the new release in them? | `./bench dashboard` writes `DASHBOARD.md`: a table for each Mac and phone, with the engine version and the day of every number |
 | Is my model in the weekly run? If not, why? | `./bench track <model> --dry-run`, with the name it has on Hugging Face. It counts planned rows, not stored numbers |
 | Which operation takes the time when a model is slow? | `./bench profile "<row>"` reruns an Android LiteRT-LM CPU or GPU row and shows time by operation. Read [a saved profile](results/raw/2026-09-11-catalog-x13-s26-android/profiles/PROFILE.md) offline. |
@@ -14,7 +15,7 @@ A neutral, reproducible benchmark harness for local LLM engines on real devices.
 | Will I be told when a speed falls? | yes, by that weekly run: its job turns red, or your own command gets the text ([Every week](docs/cloud-week.md#every-week)) |
 | Can it measure by itself, and how do I see that it ran? | yes, once you switch it on: a [nightly job](docs/OPERATIONS.md#runbook-the-dashboard-recurring-job-each-device-once-a-week-first-free-device-first) on the computer with your devices. Each run leaves a line in `logs/dashboard-job/ledger.tsv` ([what stays by hand](docs/OPERATIONS.md#what-stays-manual-and-why)). [GitHub's watch](https://github.com/john-rocky/edge-llm-bench/actions/workflows/still-measuring.yml) turns red if our computer falls silent, and [the log](https://github.com/john-rocky/edge-llm-bench/tree/heartbeat) lists each night and cloud week. |
 
-`page` and `dashboard` read the raw records: first run `git sparse-checkout disable` in the clone (1 GB). `dashboard` ranks nothing: each runtime there runs its own model file and settings.
+`page` and `dashboard` work in the clone that the six lines make, and say why a number is missing. `dashboard` ranks nothing: each runtime there runs its own model file and settings.
 
 ## Compare one model on your own machine
 
@@ -42,7 +43,7 @@ When a line cannot go on, it says what to do. If macOS offers to install its com
 
 `./bench compare --list` prints the models to choose from. [docs/compare.md](docs/compare.md) explains the report. [docs/what-the-numbers-mean.md](docs/what-the-numbers-mean.md) says what each number is, which runs count and which way is better.
 
-This clone leaves out the raw records, which take about 1 GB of disk space. `git sparse-checkout disable` downloads them later. To have everything from the start, use `git clone https://github.com/john-rocky/edge-llm-bench`.
+This clone leaves out the raw records, which take about 1 GB of disk space. `dashboard` writes the same table without them. `page` has every run too, and says below its first tables what is missing and which numbers differ from a full clone's. `git sparse-checkout disable` downloads them later. To have everything from the start, use `git clone https://github.com/john-rocky/edge-llm-bench`.
 
 ## Compare on cloud phones, every week
 
@@ -77,7 +78,7 @@ python3 scripts/build_summary.py && python3 scripts/render_leaderboard.py
 
 `./bench memory <record>` says where one stored run's memory goes: the load, the prompt or the reply ([docs/memory-of-one-run.md](docs/memory-of-one-run.md)).
 
-`./bench page` writes one HTML file with the newest numbers, their history and what changed. `./bench digest --print` shows what changed in at most five lines, and the commands that look into it: [from a lower number to the commits behind it](docs/from-a-change-to-its-commits.md). Both read the raw records, so they need a full clone, or the results folder of a list you ran: `--results <folder>` ([what they write](docs/cloud-week.md#where-the-results-are)).
+`./bench page` shows the newest numbers, their history and what changed in one HTML file, starting with the GPUs of the Mac Studio (M4 Max), Galaxy S26 and iPhone 18 Pro. `./bench digest --print` shows what changed in at most five lines, and the commands that look into it: [from a lower number to the commits behind it](docs/from-a-change-to-its-commits.md). `--results <folder>` reads a results folder of your own ([what they write](docs/cloud-week.md#where-the-results-are)).
 
 ## Setup
 

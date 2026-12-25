@@ -30,6 +30,7 @@ import test_history_page  # noqa: E402
 
 patch.object(board.public_files, "not_public", return_value="").start()      # the made-up records name files that no table has
 
+TRIED = ("tried_release", "tried_threads", "tried_flags", "tried_file")
 SHORT, LONG, NATIVE = "short-chat", "long-context-1024-gen256", "native-benchmark-1024x256"
 CELL = "android llama.cpp unsloth/Qwen3-0.6B-GGUF short-chat"
 QWEN = {"model_id": "unsloth/Qwen3-0.6B-GGUF", "model_file": "Qwen3-0.6B-Q4_K_M.gguf"}
@@ -38,6 +39,9 @@ QWEN = {"model_id": "unsloth/Qwen3-0.6B-GGUF", "model_file": "Qwen3-0.6B-Q4_K_M.
 def line(id, platform, devices, processor, runtime, status, form, **x):
     base = {"package": "-", "proof": "measured in turns", "found": "as the source has it", "source": "results", "times": "-", "shows": "-", "release": "b200", "since": "-",
             "name": form, "against": "-", "checked_on": "2026-12-01", "trial": CELL, "joins": "replaces" if status in ("fastest", "open") else "-", "watch": "github:owner/engine"}
+    base.update(dict.fromkeys(TRIED, "not tried" if status == "fastest" else "-"))
+    if processor != "CPU":
+        base["tried_threads"] = "-"
     return {"id": id, "platform": platform, "devices": devices, "processor": processor, "runtime": runtime, "status": status, "form": form, **base, **x}
 
 
@@ -61,7 +65,7 @@ TEN = [
 def written(folder, lines, name="forms.tsv"):
     path = os.path.join(folder, name)
     with open(path, "w", encoding="utf-8") as fh:
-        columns = [*forms.COLUMNS, *(c for c in ("name", "against", "package") if c not in forms.COLUMNS)]
+        columns = [*forms.COLUMNS, *(c for c in ("name", "against", "package", *TRIED) if c not in forms.COLUMNS)]
         fh.write("# made up\n" + "\t".join(columns) + "\n" + "".join("\t".join(x[c] for c in columns) + "\n" for x in lines))
     return path
 
@@ -336,12 +340,15 @@ class TheWeek(test_history_page.HistoryPage):
     def test_the_week_s_page_and_digest(self):
         text, page = self.both("b299")
         self.assertIn("; a faster public form of llama.cpp is known.", text)
-        self.assertIn("Not measured in the fastest public form:", page)
+        self.assertIn('<tr id="tried-s26">', page)
+        self.assertIn('<td data-label="threads">—</td>', page)
+        self.assertIn("<li>※ another form measured faster: Qwen3-0.6B (llama.cpp)</li>", page)
         self.assertRegex(page, r"A faster public form of llama\.cpp is known; this number was not measured in it\. The form: b300, the Snapdragon file\. Where it was measured, it was up to 2\.1 times as fast at the prompt")
-        note = re.search(r"Not measured in the fastest public form:</p><ul><li>(<sup>\d</sup>)", page)[1]
-        self.assertRegex(page, rf">500</a>(<sup>\d</sup>)*{note}", "in the large table")
-        self.assertRegex(page, rf">500(<sup>\d</sup>)*{note}", "in the small one at the top")
-        self.assertNotRegex(page, r">40\.0(</a>)?<sup>\d</sup>")
+        self.assertRegex(page, r'>500(</a>)?<span class="note">')
+        # The older release is marked even at decode, where this trial reported no gain.
+        self.assertRegex(page, r'>40\.0(</a>)?<span class="note">')
+        self.assertIn("older version b299", page)
+        self.assertNotIn("times as fast at the reply", page)
         for version, table in (("b300-snapdragon", self.TABLE), ("b299", None)):
             text, page = self.both(version, table)
             self.assertNotIn("faster public form", text + page, version)

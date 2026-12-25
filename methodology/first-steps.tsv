@@ -1,0 +1,15 @@
+device	processor	pass	task	unit	whole	whole_lowest	whole_highest	in_reply	in_reply_lowest	in_reply_highest	models	measured on
+Galaxy S26	GPU	first	native-benchmark-1024x256	ms	210	188	246	205	179	245	5	33 timed runs, v0.21.0
+Galaxy S26	GPU	first	long-context-1024-gen256	ms	257	194	341	223	172	329	15	105 timed runs on two phones, v0.21.0
+Galaxy S26	GPU	first	short-chat	ms	249	208	309	217	205	306	7	78 timed runs on two phones, v0.21.0
+	CPU	first		steps	1.37	1.08	9.74	1.21	0.91	9.66	14	112 timed runs of the 1K text on two Galaxy S26, v0.21.0
+	CPU	first	short-chat	steps	3.48	1.33	23.17	3.46	1.10	22.98	7	54 timed runs on two Galaxy S26, v0.21.0
+	CPU	later		steps	1.11	0.98	1.46	0.97	0.89	1.15	14	112 timed runs of the 1K text on two Galaxy S26, v0.21.0
+	GPU	later		steps	1.83	1.16	3.14	1.37	0.92	2.39	12	171 timed fixed-length runs of a Galaxy S26 and a laptop, v0.21.0
+	GPU	later	long-context-1024-gen256	steps	1.64	1.26	13.16	1.07	0.96	1.42	15	111 timed runs of the 1K text on two Galaxy S26, v0.21.0
+	integrated GPU	later		steps	1.16	1.08	1.58	1.15	1.07	1.47	5	174 timed runs of a laptop, v0.21.0
+iPhone 18 Pro	GPU	later		steps	1.09	1.05	1.13				2	6 runs, 2026-12-23, v0.21.0: at most, up to the first text
+iPhone 17 Pro	GPU	new engine		steps	2		2.68				2	2 runs, 2026-12-23, iPhone 18 Pro, v0.21.0: the first pass of a process takes at most 1.86 and 2.68, a new engine no longer than that
+iPhone 18 Pro	GPU	new engine		steps	2		2.68				2	2 runs, 2026-12-23, iPhone 18 Pro, v0.21.0: the first pass of a process takes at most 1.86 and 2.68, a new engine no longer than that
+Mac Studio (M4 Max)	GPU	later		steps	1.2448	0.109	1.579				9	the median of nine files whose own runs hold a limit, 2026-12-24, v0.21.0: at most 0.109, 0.142, 1.067, 1.133, 1.245, 1.256, 1.387, 1.465 and 1.579 average steps; a number whose own runs hold one takes that
+Mac Studio (M4 Max)	GPU	new engine		steps	1.2448	0.109	1.579				9	the median of nine files whose own runs hold a limit, 2026-12-24, v0.21.0: at most 0.109, 0.142, 1.067, 1.133, 1.245, 1.256, 1.387, 1.465 and 1.579 average steps; a number whose own runs hold one takes that; a pass on a new engine of the same process was not timed

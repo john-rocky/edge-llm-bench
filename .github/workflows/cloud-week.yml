@@ -66,6 +66,8 @@ jobs:
           sparse-checkout: |
             /*
             !/results/
+            /results/answer-check/
+            /results/school-maths/
       - name: Is it the bench?
         if: ${{ !cancelled() && steps.bench.outcome != 'skipped' }}
         env:

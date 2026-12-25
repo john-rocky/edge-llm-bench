@@ -69,9 +69,8 @@ def load_q(n):
     return out
 
 def _trim_num(v):
-    """'26.00'->'26', '10.0'->'10', '0.9'->'0.9'. The old inline `rstrip(".0")` stripped
-    CHARACTERS, mangling trailing-zero integers ('20.00'->'2') — it scored LiteRT's correct
-    "#### 20.00" as wrong (found 2026-07-20; LiteRT 85->86 after the fix)."""
+    """'26.00'->'26', '10.0'->'10', '0.9'->'0.9'. Stripping with `rstrip(".0")` would remove
+    characters, not a suffix, and turn '20.00' into '2', so a correct "#### 20.00" would count as wrong."""
     try:
         f = float(v)
         return str(int(f)) if f == int(f) else str(f)

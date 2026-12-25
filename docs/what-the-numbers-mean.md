@@ -1,8 +1,11 @@
 # What the numbers mean
 
-For anyone who reads a table or a page of this repository: what each number is, which runs stand behind it, and which way
-is better. `LEADERBOARD.md` and `DASHBOARD.md` are not in the repository: `python3 scripts/render_leaderboard.py` and
-`./bench dashboard` write them. `./bench page` makes one HTML page.
+To read the tables, generate `LEADERBOARD.md` with `python3 scripts/render_leaderboard.py` and `DASHBOARD.md`
+with `./bench dashboard` (neither file is in the repository).
+The HTML page and printed lines from `./bench page` start with the devices and processors in
+[list order](../methodology/first-screen.tsv).
+The remaining tables follow by device (listed devices in order, then others by name ignoring case) and processor
+(CPU, GPU, NPU), with devices measured in the last run first in each group.
 
 ## Each number
 
@@ -25,12 +28,15 @@ is better. `LEADERBOARD.md` and `DASHBOARD.md` are not in the repository: `pytho
   that ended badly (a crash, a timeout, a wrong number of tokens), a run on another processor than the one asked for, and a
   run that failed the text check.
 - On the CPU of an Android phone, a run does not count when the phone lowered the CPU's clock limit by more than 15 % during
-  it, unless its record shows that the limit was free when the launch began (95 % of the maximum or more). It also counts,
-  with the fall shown, for an input of 1,024 tokens or more (in an engine's own benchmark from LiteRT-LM
+  it, unless its record shows that the limit was free when the launch began (95 % of the maximum or more). It also counts
+  for an input of 1,024 tokens or more (in an engine's own benchmark from LiteRT-LM
   v0.21.0, llama.cpp b13368, ExecuTorch v1.5.1 and ONNX Runtime GenAI 0.17.0 on) and, on the page of `./bench page`, on a
   phone of a device lab. Runs on the GPU and the NPU count at any fall. An iPhone lets no program read the limit.
-  For runs that count, a lower clock limit during the run alone leaves the order intact. A fall in speed
-  from pass to pass can take it away.
+- On `./bench page`, a CPU clock limit that fell more than 15 % from the start in a counted launch puts ※ beside
+  the number. The note below the table gives the model, runtime and largest fall, or names the exceptions when
+  most rows are affected. GPU and NPU runs are exempt. For runs that count, a lower clock limit during the run
+  alone leaves the order intact. A fall in speed from pass to pass can take it away. A clock already low at the
+  start has a separate note and can prevent a comparison.
 - A cell of LEADERBOARD.md or DASHBOARD.md in which no run counts shows the middle of the runs that are out only for that
   limit. Without any of those it shows the middle of the launches that built the caches, but only if no other launch failed.
   If one did, the cell has no number and says why. If every launch failed, it has none either. Where it shows one of these two
@@ -57,19 +63,34 @@ is better. `LEADERBOARD.md` and `DASHBOARD.md` are not in the repository: `pytho
 [The rule](../methodology/fairness-rules.md#2-cold-and-warm-runs-are-reported-separately--). Load time is not part of any
 speed or time above.
 
+## Reading the colors on the page
+
+The page compares the numbers in each row using the [width for the device, processor, metric and task](../methodology/widths.tsv).
+Two numbers within that width count as about the same for color. A width over 100 % gives no green or red.
+A note explains why a colored number may still leave the order of the runtimes uncertain.
+
+In short chats on the published Android phones the widths for reply speed, prompt speed and time to the first token are
+5 %, 80 % and 40 % on the CPU, 15 %, 20 % and 15 % on the Galaxy S26 GPU, and 30 %, 25 % and 40 % on the NPU.
+The prompt width describes how much the speed varies. The table gives the counts.
+Phones listed in [unpublished.tsv](../devices/unpublished.tsv) use a separate table that your own runs write in your own checkout.
+
 ## Before you call one faster
 
-Two numbers side by side are not yet an order. The tools say that a runtime is faster only when both numbers come from the
-same place (CPU, GPU or NPU), the same work, the same state before the counted pass (or the lead is larger than 1.5 times what
-that difference was measured to do at most, and the words say so) and model files of the same bits, when
-their runs do not overlap, and when the medians are more than 5 % apart (more between two run folders; for the first token
-also more than 10 ms). With files of other bits they only say whose number is the better one. The prompt speed of a short
-chat gets no order. In the public Android short chats the widths for reply speed, prompt speed and time to the first token
-are 5 %, 80 % and 40 % on the CPU and 15 %, 20 % and 15 % on the Galaxy S26 GPU. The prompt width describes how much the
-speed varies. The [width table](../methodology/widths.tsv) gives the counts. All conditions:
+To call a runtime faster, the tools require the same kind of processor (CPU, GPU or NPU), the same work and model
+files of the same bits. If the state before the counted pass differs, the lead must still hold after allowing for
+1.5 times the largest measured effect of that difference. The comparison says when this applies.
+
+The runs must not overlap. In one session the gap between the medians must exceed the width for that test.
+Across sessions the gap must exceed 10 % and the variation between sessions. First-token times must also differ
+by more than 10 ms. With files of different bits the tools only say which number is better. A short chat's prompt
+speed can get a color but cannot prove which runtime is faster. See the
 [rules](../methodology/fairness-rules.md#1611-how-our-tables-read-these-rules).
 
-`⇡` beside a number: the runtime has a faster public form (another build, model file or setting that somebody measured, or that
+On the leaderboard and dashboard, `⇡` means the runtime has a faster public form (another build, model file or setting that somebody measured, or that
 its maker names), and this number was not measured in it. A note names the form and, where that is known, how much faster it was where it was measured.
-`./bench page` has a numbered note for it, `./bench compare` a sentence. The forms are listed in `methodology/fastest-forms.tsv`. A
-number without the mark is not proven to be the fastest one: a form that nobody has measured gives no mark.
+`./bench compare` describes it beside the numbers.
+
+On `./bench page`, follow “what was tried for each runtime” to see its fastest known public form on each kind of device,
+with records of the releases, thread counts, settings and model files tried. Every speed measured with an older release or a
+different file, thread count or setting carries ※ and has a note below the comparison table. Open a model's entry to see which trials
+were made for one side only. The forms are listed in [fastest-forms.tsv](../methodology/fastest-forms.tsv).

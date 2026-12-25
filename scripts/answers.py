@@ -1,0 +1,328 @@
+#!/usr/bin/env python3
+"""Count right answers for one model or fill the gaps beside the speeds on the results page."""
+import argparse
+from collections import Counter
+import importlib.util
+import itertools
+import json
+import math
+import os
+from pathlib import Path
+import shlex
+import shutil
+import sys
+import tempfile
+import time
+
+import answer_check
+import bench_common
+import compare
+import compare_screen
+import measured_files
+import model_bits
+import model_files
+import model_list
+import public_files
+import school_maths as maths
+
+sys.path.insert(0, str(Path(__file__).resolve().parent / "history_page"))
+import asked
+import names
+
+
+def selected(args):
+    _, model, known = compare.resolve_model(args.model)
+    platform = "mac" if args.device == compare.DEVICE else args.device
+    files = compare.select_files(model, known, args.set, {}, platform)
+    if platform == "mac":
+        extra, _ = compare.compare_extra.select(model, known, args.set, {}, files, compare.size_limit(None, None))
+        files += extra
+    return [dict(f, model=model["name"]) for f in files
+            if not args.runtime or f["runtime"] in args.runtime]
+
+
+def page_lines():
+    import records
+    import standings
+    folder = records.read(compare.ROOT / "results")
+    absent = bench_common.left_out_records(records.ROOT)
+    if absent and records.add_from_summary(folder, absent) is None:
+        raise ValueError(f"no summary of the missing records here: {bench_common.GET_ALL_RECORDS}")
+    lines = standings.build_lines(folder)
+    last, _, _ = standings.last_run(folder, lines)
+    standings.mark_standing(lines)
+    standings.mark_newest(lines, last)
+    for tables in (standings.build_rows(lines, last), standings.build_pairs(lines, last)):
+        for rows in tables.values():
+            for row in rows:
+                shown = standings.now(row)
+                if shown:
+                    yield from shown["cells"].values()
+
+
+def stored_sizes():
+    data = json.loads(Path(bench_common.ARTIFACT_BYTES_JSON).read_text())
+    entries = data["artifacts"] + data["contents"] + list(measured_files.load_record().values())
+    return {f["sha256"]: f["bytes"] for f in entries if f.get("sha256") and f.get("bytes")}
+
+
+def older_file(line, runtime, sha, sizes):
+    """Some speeds are for a public revision that has left the weekly list."""
+    pin = public_files.load(public_files.TABLE)[0].get(sha)
+    if not pin or pin["grade"] != "1" or runtime not in ("llama.cpp", "litert-lm"):
+        return None
+    point = line["current"]
+    size = sizes.get(sha) or bench_common.size_by_sha256(sha)
+    if not size:
+        size = next((int(r["model_bytes"]) for r in point["rows"] if r.get("model_bytes")), None)
+    if not size:
+        entry = bench_common.artifact_entry(line["arm"], point["model_id"], line["platform"], line["file"],
+                                            point["captured"], sha256=sha)
+        size = entry and entry.get("bytes")
+    if not size and names.model_size(line["model"]) >= 1e9:
+        return None
+    return dict(runtime=runtime, sha256=sha, repo=pin["repository"], file=pin["file"], revision=pin["revision"],
+                shards=1, suffix="__" + sha[:12], approximate=not size, bytes=size or int(names.model_size(line["model"]) * 1e9))
+
+
+def missing(lines, models):
+    by_content = {(f["runtime"], f["sha256"]): f for m in models for f in m["files"]}
+    files, seen, sizes = [], set(), stored_sizes()
+    unavailable = Counter()
+    for line in lines:
+        if not line["current"]["decode_tps"] or asked.count(line):
+            continue
+        rt = asked._runtime(line)
+        for sha in sorted(asked.contents_of(line)):
+            key = rt, sha
+            if key in seen:
+                continue
+            seen.add(key)
+            f = by_content.get(key) or older_file(line, rt, sha, sizes)
+            if f:
+                files.append(dict(f, ref=model_list.ref_of(f), model=line["model"]))
+            else:
+                unavailable[rt] += 1
+    for rt, n in sorted(unavailable.items()):
+        why = "no public download with a known size" if rt in answer_check.ASK else "no program here asks these files questions"
+        print(f"{rt}: {n} left out: {why}")
+    files.sort(key=lambda f: (names.model_size(f["model"]), f["model"], f["bytes"]))
+    return files, bool(seen)
+
+
+def installed(runtime):
+    if runtime == "llama.cpp":
+        return shutil.which(os.environ.get("LLAMA_SERVER", "llama-server"))
+    return importlib.util.find_spec("mlx_lm" if runtime == "mlx-swift" else "litert_lm")
+
+
+def unavailable(file, args):
+    rt = file["runtime"]
+    if rt not in answer_check.ASK:
+        return "no program here asks this file questions"
+    if rt == "mlx-swift" and args.device != compare.DEVICE:
+        return "it is measured on a Mac only"
+    if args.missing and rt == "litert-lm" and model_files.TARGETED.search(file["file"]):
+        return "this file is for a different processor or program"
+    if file["bytes"] > args.max_gb * 1e9:
+        return f"larger than --max-gb {args.max_gb:g}"
+    try:
+        compare.require_memory([file])
+    except ValueError as exc:
+        return str(exc)
+    if installed(rt):
+        return None
+    if args.device == "linux-cpu":
+        import linux_engines
+        asset = linux_engines.releases()[rt]
+        if not linux_engines.missing([asset]) and (rt != "litert-lm" or sys.version_info >= linux_engines.LITERT_PYTHON):
+            file["asset"] = asset
+            return None
+    package = {"llama.cpp": "llama-server", "litert-lm": "litert-lm-api", "mlx-swift": "mlx-lm"}[rt]
+    return f"{package} is missing (docs/right-answers.md)"
+
+
+def program(file, directory, backend):
+    rt = file["runtime"]
+    server = installed(rt) if rt == "llama.cpp" else None
+    if "asset" in file:
+        import linux_engines
+        path, _ = linux_engines.install(rt, file["asset"], directory)
+        if rt == "llama.cpp":
+            server = str(path)
+        else:
+            sys.path.insert(0, str(path))
+    return argparse.Namespace(engine=maths.engine(rt, server), backend=backend or ("gpu" if rt == "mlx-swift" else "cpu"),
+                              threads=4, llama_server=server, trust_remote_code=False)
+
+
+def time_needed(file, args):
+    progress = maths.progress_path(file, args.out)
+    backend = args.backend or ("gpu" if file["runtime"] == "mlx-swift" else "cpu")
+    key = dict(sha256=file["sha256"], prompt=maths.PROMPT, backend=backend, token_limit=maths.LIMIT)
+    rows = maths.previous(progress, key, report=False)
+    return maths.estimate(file, rows, args.questions)
+
+
+def plan(files, args):
+    compiled = model_list.compiled_ids()
+    skipped = Counter()
+    for f in files:
+        f["model_id"] = model_list.catalog_id(f, compiled)
+        why = unavailable(f, args)
+        if why:
+            if args.missing:
+                skipped[why] += 1
+            else:
+                print(f"{f['runtime']}: {f['ref']} left out: {why}")
+            continue
+        source = compare.source_of(f)
+        if source:
+            f["source_directory"] = source
+        download = "already here" if f.get("source_directory") else "download needed"
+        f["estimate"] = time_needed(f, args)
+        minutes = math.ceil(f["estimate"] / 60)
+        program_name = compare_screen.NAMES.get(f["runtime"], f["runtime"])
+        size_note = " (estimated size)" if f.get("approximate") else ""
+        print(f"{f['model']}, {program_name}: {compare_screen.name_of(f)}{size_note}, {f['sha256'][:12]}, "
+              f"{download}, about {minutes} min", flush=True)
+        yield f
+    for why, n in skipped.items():
+        print(f"{n} left out: {why}")
+
+
+def measure(f, args, setup, pairs, deadline):
+    if f.get("approximate"):
+        if "source_directory" in f:
+            f["bytes"] = (f["source_directory"] / f["file"]).stat().st_size
+        else:
+            _, available = model_bits.hub_files(f["repo"], f["revision"])
+            f["bytes"] = available[f["file"]]["size"]
+        if why := unavailable(f, args):
+            raise ValueError(why)
+        if time.monotonic() + time_needed(f, args) > deadline:
+            raise maths.OutOfTime
+    if "source_directory" not in f:
+        compare.fetch_missing([f], args, compare_screen.Screen(), again=args.again)
+    path = compare.source_of(f) / f["file"]
+    # The page can name the whole MLX folder. The original single-file counts name its weight file.
+    if not args.missing and f["runtime"] == "mlx-swift" and (path / "model.safetensors").is_file():
+        f["weight_sha"] = answer_check.sha256(path / "model.safetensors")
+    setup.out = args.out
+    return maths.measure(f, path, setup, pairs, deadline)
+
+
+def summary(model, record):
+    right = record["right"]
+    label = f"{model}, {' '.join(asked.version(record))}, {record['backend'].upper()}"
+    note = "" if len(right) == maths.COUNT else f" (short run, fewer than {maths.COUNT} questions)"
+    replies = "reply" if record["cut"] == 1 else "replies"
+    print(f"{label}: {right.count('1')} of {len(right)} right, {record['cut']} {replies} cut{note}", flush=True)
+
+
+def differences(records):
+    for a, b in itertools.combinations(records, 2):
+        label = f"{a['ref']} ({a['sha256'][:12]}) vs {b['ref']} ({b['sha256'][:12]})"
+        if a.get("room") != b.get("room"):
+            print(f"{label}: different room for a reply")
+            continue
+        first, second, p, words = asked.gap(a["right"], b["right"])
+        print(f"{label}: {first} right only in the first, {second} only in the second, p = {p:.4g} — {words}")
+
+
+def run(files, args, deadline, directory):
+    pairs = maths.questions(args.questions)
+    programs, left = {}, []
+    done = 0
+    timed_out = False
+    for model, group in itertools.groupby(files, lambda f: f["model"]):
+        records = []
+        for f in group:
+            rt = f["runtime"]
+            try:
+                if time.monotonic() + f["estimate"] > deadline:
+                    raise maths.OutOfTime
+                if rt not in programs:
+                    programs[rt] = program(f, directory, args.backend)
+                result = measure(f, args, programs[rt], pairs, deadline)
+            except maths.OutOfTime:
+                timed_out = True
+                left.append(f["ref"] + " (" + f["sha256"][:12] + ")")
+            except Exception as exc:
+                print(f"{f['ref']}: {type(exc).__name__}: {exc}", file=sys.stderr)
+                left.append(f["ref"] + " (" + f["sha256"][:12] + ")")
+            else:
+                summary(model, result)
+                records.append(result)
+                done += 1
+        if args.questions == maths.COUNT:
+            differences(records)
+    if done:
+        asked.counted.cache_clear()
+    if left:
+        print("Left to ask:\n  " + "\n  ".join(left))
+    return 0 if done or timed_out else 2
+
+
+def arguments(argv):
+    parser = argparse.ArgumentParser(prog="./bench answers", description=__doc__)
+    mode = parser.add_mutually_exclusive_group(required=True)
+    mode.add_argument("model", nargs="?")
+    mode.add_argument("--missing", action="store_true")
+    parser.add_argument("--set", choices=model_files.SETS, default="w4")
+    parser.add_argument("--runtime", action="append", choices=model_files.RUNTIMES + model_files.EXTRA_RUNTIMES)
+    parser.add_argument("--backend", choices=("cpu", "gpu"))
+    parser.add_argument("--questions", type=int, default=maths.COUNT)
+    parser.add_argument("--out", type=Path, default=compare.ROOT / ".dashboard/answers",
+                        help="work files and short runs (default: .dashboard/answers)")
+    parser.add_argument("--dry-run", action="store_true")
+    parser.add_argument("--hours", type=float, help="time for --missing, in hours")
+    parser.add_argument("--max-gb", type=float, help="largest file for --missing, in GB")
+    args = parser.parse_args(argv)
+    args.again = shlex.join(["./bench", "answers", *(sys.argv[1:] if argv is None else argv)])
+    if args.missing and args.runtime:
+        parser.error("--runtime selects files of a named model")
+    if not 1 <= args.questions <= maths.COUNT or args.missing and args.questions != maths.COUNT:
+        parser.error("give 1 to 300 questions for a model, 300 for --missing")
+    for value in (args.hours, args.max_gb):
+        if value is not None and (not args.missing or not math.isfinite(value) or value < 0):
+            parser.error("--hours and --max-gb take non-negative numbers with --missing")
+    if maths.RESULTS.resolve() in (args.out.resolve(), *args.out.resolve().parents):
+        parser.error("keep work files outside results/school-maths")
+    if args.max_gb is None:
+        args.max_gb = math.inf
+    args.device = compare.this_computer()
+    return args
+
+
+def main(argv=None):
+    args = arguments(argv)
+    deadline = time.monotonic() + args.hours * 3600 if args.hours is not None else math.inf
+    try:
+        if not args.device:
+            raise ValueError("this computer is not one that compare can measure")
+        if args.missing:
+            asked.counted.cache_clear()
+            files, any_missing = missing(page_lines(), model_list.load()["models"])
+            if not any_missing:
+                print("No counts missing.")
+                return 0
+        else:
+            files = selected(args)
+        ready = list(plan(files, args))
+        if not ready:
+            raise ValueError("no selected file can run here")
+        if args.dry_run:
+            return 0
+        with tempfile.TemporaryDirectory() as temp:
+            return run(ready, args, deadline, Path(temp))
+    except (ValueError, KeyError, OSError) as exc:
+        print(f"answers: {exc}", file=sys.stderr)
+        return 2
+    except KeyboardInterrupt:
+        print("answers: stopped. Run the same command to continue.", file=sys.stderr)
+        return 130
+
+
+if __name__ == "__main__":
+    sys.exit(main())

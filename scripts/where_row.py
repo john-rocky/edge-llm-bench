@@ -38,10 +38,11 @@ from bench_common import drafter_of, get_records, left_out_here, left_out_record
 from cloud_week import settings as cloud_settings  # noqa: E402
 from reasons import reason_text  # noqa: E402
 from dashboard_plan import cells_key, plan_entries, turn_began  # noqa: E402
+from page import speed  # noqa: E402
 from records import SPEED_TASK  # noqa: E402
 from render_dashboard import arm_of, ctx_key, same_file, withdrawn_words  # noqa: E402
 from validate_cells import parse_exclude_on, parse_line, sampler_of  # noqa: E402
-from words import day, number, plural, task_words  # noqa: E402
+from words import day, plural, task_words  # noqa: E402
 
 WHOLE = 4      # so many rows are told in full
 NAMED = 12     # so many are named when more fit
@@ -93,13 +94,13 @@ class Lists:
     """The schedule's devices and the lines of the lists they run."""
 
     def __init__(self, root, at=None):
-        self.root, self.read = root, {}
+        self.root, self.read, self.absent = root, {}, set()
         with open(os.path.join(root, "ops", "dashboard-v1", "schedule.json"), encoding="utf-8") as fh:
             self.schedule = json.load(fh)
         self.devices = self.schedule["devices"]
         self.active = {}
         if self.schedule.get("for_now"):
-            from dashboard_job import for_now_until, schedule_at
+            from dashboard_plan import for_now_until, schedule_at
             self.until = for_now_until(self.schedule["for_now"])
             at = at or datetime.datetime.now()
             if at < self.until:
@@ -146,7 +147,10 @@ class Lists:
         found += [dict(e, every="month", by_hand=not dev.get("parts")) for e in dev.get("monthly") or []]
         if not dev.get("parts") and not dev.get("split"):
             found.insert(0, {"cells": dev.get("cells") or self.schedule["cells"]})
-        return found
+        for name in {e["cells"] for e in found if not os.path.isfile(os.path.join(self.root, e["cells"]))} - self.absent:
+            self.absent.add(name)
+            print(f"The schedule names the list {name}, and there is no such file: its rows are left out.", file=sys.stderr)
+        return [e for e in found if e["cells"] not in self.absent]
 
     def scheduled(self):
         """Every line that the schedule runs on a device: (device key, entry, line)"""
@@ -374,6 +378,13 @@ def its_records(source, *more):
     return "\n".join([source, *(x for x in more if x), *absent])
 
 
+def printed(point, metric, what):
+    """A speed as the page prints it, "" without one: '425 tok/s prompt', with the range where it is an estimate."""
+    value, span = standings.printed(point, metric)
+    large, _, small = speed(point, metric, value, span).partition("<small>") if value else ("", "", "")
+    return large and f"{large} tok/s {what}" + (f" ({small[:-len('</small>')]})" if small else "")
+
+
 def number_lines(row, place, today):
     """The number and the records behind it."""
     if not row.runs:
@@ -386,10 +397,9 @@ def number_lines(row, place, today):
         return [("Number", f"none that counts: the check before the run failed in every session ({plural(len(row.runs), 'run')})")]
     now = place.line["current"]
     when = f"{said(datetime.date.fromisoformat(now['captured']), today)}, {row.runtime} {names.version_name(now['engine'])}"
-    decode, prompt = (standings.regression_value(now, metric) for metric in standings.SPEEDS)
+    decode, prompt = (printed(now, metric, what) for metric, what in (("decode_tps", "decode"), ("prefill_tps", "prompt")))
     if decode:
-        prompt = f", {number('prefill_tps', prompt)} tok/s prompt" if prompt else ""
-        text = f"{number('decode_tps', decode)} tok/s decode{prompt}, from {plural(len(now['runs']), 'run')}: {when}"
+        text = f"{decode}{prompt and f', {prompt}'}, from {plural(len(now['runs']), 'run')}: {when}"
     else:
         text = f"none: {standings.why_empty(now, 'decode_tps')}; {when}"
     first = min(now["rows"], key=lambda r: r["timestamp"])["source"]

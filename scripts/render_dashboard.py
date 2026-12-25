@@ -2,7 +2,7 @@
 """Render the dashboard table — the display surface behind the recurring job.
 
   ./bench dashboard                       # -> DASHBOARD.md + .dashboard/dashboard-v1.{csv,json}
-  python3 scripts/render_dashboard.py --cells matrices/dashboard-text-v1.cells --stale-days 10
+  python3 scripts/render_dashboard.py --cells matrices/dashboard-text-v1.cells --stale-days 10   # one list alone
   python3 scripts/render_dashboard.py --check      # CI: render into a temp dir, exit 1 on error
 
 One row per (device, model, arm, task, context-tokens) cell of the cells FILE,
@@ -12,6 +12,12 @@ sessions, firstEver rows excluded) — so the dashboard, LEADERBOARD.md and the
 charts cannot show two numbers for one cell. A cell with context-tokens= reads
 only the rows recorded at that allocation (the long-context ladder is three
 cells, not one pooled cell); a cell without it reads every row of its key.
+
+Without --cells the table holds every list of the schedule, each on the devices it runs on, and the lists that run when a model
+or a version is new. A place without a number says why (scripts/gaps.py): left out with the reason, not measured yet with
+the next turn, or in no list. The last lines say what is not in it.
+
+A clone without results/raw (the README's) gives the same table: the summary says which sessions do not count.
 
 What this adds over LEADERBOARD.md:
   - the cells file is the authority: a cell with no rows renders "not yet
@@ -256,7 +262,8 @@ def context_of(plat, arm, mid, task, opts, rows=None):
                 before.add(r["device"])
     changed = set()
     for (device, campaign), mine in since.items():
-        a = arm_row(mine) if device not in changed and session_admitted(campaign) else None
+        counts = not mine[0].get("session_rejected") and session_admitted(campaign)     # a clone without the records has only the first
+        a = arm_row(mine) if device not in changed and counts else None
         if a and a["warm" if headline_regime(plat, task, a) == "warm" else "cold_median"]:
             changed.add(device)
     return (new, dict.fromkeys(before - changed, was)) if changed else (was, {})
@@ -340,6 +347,13 @@ def load_admission(raw_dirs=None):
                     out[os.path.basename(abs_r) or "flat"] = admitted
                 elif abs_c.startswith(abs_r + os.sep):
                     out[os.path.relpath(abs_c, abs_r)] = admitted
+    return out
+
+
+def admission(rows, raw_dirs=None):
+    """campaign -> admitted?: its SESSION.json where the records are here, else what the summary says (session_rejected)."""
+    out = {r["campaign"]: False for r in rows if r.get("session_rejected")}
+    out.update(load_admission() if raw_dirs is None else load_admission(raw_dirs=raw_dirs))
     return out
 
 
@@ -643,16 +657,21 @@ def last_measured(c):
     return f"last measured {days} day{'' if days == 1 else 's'} ago"
 
 
-def grid_text(c):
-    """A grid cell's text: the headline decode with its flags, or why there is none."""
-    if c["status"] == "excluded":
-        return f"— ({reason_text(c['reason'])})"
+def page_model(c):
+    """The model of a row whatever its file: two files of one model are two rows of one model."""
+    return logical_model(c["model_id"])
+
+
+def grid_text(c, notes=None):
+    """A grid cell's text: the headline decode with its flags, or why there is none. notes: where a long reason goes."""
     if c["status"] == "text-fail":
         return f"— ({c['reason']})"
+    if c["status"] == "excluded":
+        return f"— ({notes.words(c['reason']) if notes else reason_text(c['reason'])})"
     if c["status"] in ("cpu-capped", "run-ended"):
         return f"— (no valid run: {c['reason']})"
     if c["status"] == "missing":
-        return f"— ({reason_text(c['reason'])})" if c.get("reason") else "not yet measured"
+        return "not yet measured" + (f" {notes.mark(c['reason'])}" if notes is not None and c["reason"] else "")
     if c["status"] == "no-decode" and c.get("reason"):
         return f"— ({c['reason']})"
     if c["status"] == "no-decode":
@@ -695,13 +714,24 @@ def same_file(platform, model_id, cell_file, model_file):
     return model_file in (name, f"{model_id.replace('/', '_')}_{name}")
 
 
-def build(cells_path, schedule_path, stale_days, today, summary_csv=None, raw_dirs=None,
-          include_cpu_capped=False):
+def read_rows(summary_csv=None):
     csv_path = SUMMARY_CSV if summary_csv is None else summary_csv
-    rows = list(csv.DictReader(open(csv_path))) if os.path.exists(csv_path) else []
-    admitted = load_admission() if raw_dirs is None else load_admission(raw_dirs=raw_dirs)
+    if not os.path.exists(csv_path):
+        return []
+    with open(csv_path) as fh:
+        return list(csv.DictReader(fh))
+
+
+def build(cells_path, schedule_path, stale_days, today, summary_csv=None, raw_dirs=None,
+          include_cpu_capped=False, cells=None):
+    """cells: the rows of the table where they come from more than one list (gaps.Gaps.cells), in the place of cells_path."""
+    rows = read_rows(summary_csv)
+    admitted = admission(rows, raw_dirs)
     rows = [r for r in rows if admitted.get(r["campaign"], True)]
-    cells = load_cells(cells_path, rows)
+    cells = load_cells(cells_path, rows) if cells is None else cells
+    of_place = {}
+    for r in rows:
+        of_place.setdefault((r["platform"], r["device"], r["runtime"], r["model_id"], r["task"]), []).append(r)
     schedule = load_schedule(schedule_path)
     keys_of = device_keys(schedule)
     listed = {}
@@ -721,7 +751,10 @@ def build(cells_path, schedule_path, stale_days, today, summary_csv=None, raw_di
             beside_cells.setdefault(slot_key(c), []).append(c)
 
     def claimed(c, keys):
-        return {b["opts"]["beside"] for b in beside_cells.get(slot_key(c), ()) if not exclusion(b, keys)}
+        # A comparison from an extra list can name today's pin. It must not take
+        # the standing list's measurement away when the dashboard includes both.
+        return {b["opts"]["beside"] for b in beside_cells.get(slot_key(c), ())
+                if (c.get("more") or not b.get("more")) and not exclusion(b, keys)}
     out_cells, read, failed = [], {}, {}
     aside = set_aside.whole_rows([os.path.join(ROOT, "results", "raw")] if raw_dirs is None else raw_dirs, rows)
     for plat in ("mac", "ios", "android", "windows", "linux"):
@@ -730,22 +763,21 @@ def build(cells_path, schedule_path, stale_days, today, summary_csv=None, raw_di
             continue
         for ident, display in devices_for(plat, schedule, rows):
             for c in plat_cells:
-                why = exclusion(c, keys_of.get(ident, ()))
+                why = None if ident in c.get("runs", ()) else exclusion(c, keys_of.get(ident, ()))
                 context = c["context_on"].get(ident, c["context_tokens"])
                 # on the Mac the capture's name says it (is_beside_capture): the pin can move to a release that a
                 # beside= line still names
                 taken = set() if c.get("base_arm") or plat == "mac" else claimed(c, keys_of.get(ident, ()))
-                sel = [r for r in rows
-                       if r["platform"] == plat and r["device"] == ident
-                       and r["runtime"] == c.get("base_arm", c["arm"]) and r["model_id"] == c["model_id"]
-                       and (is_release(release_of_stamp(plat, r.get("engine_version")), c["opts"]["beside"]) if c.get("base_arm")
+                sel = [r for r in of_place.get((plat, ident, c.get("base_arm", c["arm"]), c["model_id"], c["task"]), ())
+                       if (is_release(release_of_stamp(plat, r.get("engine_version")), c["opts"]["beside"]) if c.get("base_arm")
                             else not any(is_release(release_of_stamp(plat, r.get("engine_version")), tag) for tag in taken)
                             and not newer_than_pin(r)
                             and not is_beside_capture(plat, c["arm"], c["model_id"], c["task"], r.get("source")))
-                       and r["task"] == c["task"]
                        and (not c["opts"].get("sampler") or c["opts"]["sampler"] == sampler_of(r))
                        and (not context or ctx_key(r.get("context_tokens")) == context)
                        and same_file(plat, r["model_id"], c["opts"].get("file"), r.get("model_file"))]
+                if not sel and ident not in c.get("asked", (ident,)):
+                    continue        # no list runs it on this device, and nobody measured it here
                 rec = {
                     "platform": plat, "device": ident, "device_display": display,
                     # a device of the schedule; without a schedule every device counts as one
@@ -886,6 +918,9 @@ def build(cells_path, schedule_path, stale_days, today, summary_csv=None, raw_di
                         # cold-warm-split: the launches make a second pass and none is valid. The first pass is another
                         # state and never stands in for it (it stays beside the cell as the cold number)
                         rec.update(spread_pct=None, reason=f"no valid later pass: {a['cold_n']} launches have a valid first one")
+                    elif not dec and a["cold_n"] and regime == "warm":
+                        # launches of one run each where the number is a later run's: the words of the page (standings.why_empty)
+                        rec.update(spread_pct=None, reason="only a first run after a start gave a number, and this table reads it from later runs here")
                     arm, file = c.get("base_arm", c["arm"]), c["opts"].get("file") or ""
                     if a.get("package") and a["model_file"]:
                         file = os.path.basename(a["model_file"])
@@ -900,13 +935,15 @@ def build(cells_path, schedule_path, stale_days, today, summary_csv=None, raw_di
                                    bw_util_pct=u["pct"])
                 if rec["status"] == "missing":
                     rec["reason"] = no_row_reason(listed.get(ident), held.get(ident), c)
+                if c.get("more"):
+                    rec["more"] = True      # not of the standing list: it stands in a table of its own
                 out_cells.append(rec)
     # same-state-rule: one device, model and task is one comparison, whatever the arms' allocations
     beside = {}
     for i, rec in enumerate(out_cells):
         if rec["status"] == "measured":
-            beside.setdefault((rec["platform"], rec["device"], rec["model"], rec["task"]), {})[i] = read[i]
-    for (plat, device, _, task), line in beside.items():
+            beside.setdefault((rec["platform"], rec["device"], rec["model"], rec["task"], bool(rec.get("more"))), {})[i] = read[i]
+    for (plat, device, _, task, _), line in beside.items():
         line = read_files(plat, task, line, failed.get((plat, device), ()))
         for i, one in line.items():
             out_cells[i]["file_note"] = file_note(plat, *one)
@@ -941,10 +978,40 @@ def _cells_title(cells_path):
     return ", ".join(f"`{rel(p)}`" for p in cells_path)
 
 
-def render_md(out_cells, cells_path, stale_days, today, include_cpu_capped=False):
+class Notes:
+    """The reasons under one table, each with a number that stands at every place it explains."""
+
+    def __init__(self, words=str):
+        self.said, self.words = {}, words
+
+    def mark(self, why):
+        return f"[{self.said.setdefault(why, len(self.said) + 1)}]"
+
+    def lines(self):
+        return [f"[{number}] {why[:1].upper()}{why[1:]}{'' if why.endswith('.') else '.'}" for why, number in self.said.items()]
+
+
+def rows_without_number(dcells):
+    """The rows beside the standing list in which nothing was measured and nothing is left out for a reason of its own ->
+    ({(task, model, context)}, {why: {model: [task]}})."""
+    rows, waiting = {}, {}
+    for c in dcells:
+        if c.get("more"):
+            rows.setdefault((c["task"], c["model"], c["context_tokens"]), []).append(c)
+    empty = {key: cs for key, cs in rows.items() if all(c["status"] == "missing" for c in cs)}
+    for (task, model, _), cs in empty.items():
+        for why in dict.fromkeys(c["reason"] for c in cs):
+            tasks = waiting.setdefault(why, {}).setdefault(model, [])
+            tasks += [task] if task not in tasks else []
+    return set(empty), waiting
+
+
+def render_md(out_cells, cells_path, stale_days, today, include_cpu_capped=False, gaps=None, after=(), title=None):
+    """gaps: scripts/gaps.py's Gaps where every place without a number says why; after: lines on what is not in the table."""
     L = []
-    L.append(f"# Dashboard v1 — {_cells_title(cells_path)}")
+    L.append(f"# Dashboard v1 — {title or _cells_title(cells_path)}")
     L.append("")
+    L += [line for text in after for line in (text, "")]
     L.append(f"Rendered {today.isoformat()} by `scripts/render_dashboard.py` from "
              "`results/summary/device-runs.csv` (the same `arm_row` aggregation as "
              "LEADERBOARD.md: latest admitted capture session per cell, never pooled "
@@ -1075,8 +1142,13 @@ def render_md(out_cells, cells_path, stale_days, today, include_cpu_capped=False
         else:
             L.append(f"Memory-bandwidth ceiling for `bw`: n/a ({basis}) — {source or 'no entry in devices/memory-bandwidth.json'}")
         L.append("")
-        for task, arms, grid in grid_sections(dcells):
-            L.append(f"### `{task}`")
+        empty, waiting = rows_without_number(dcells)
+        shown = [c for c in dcells if not (c.get("more") and (c["task"], c["model"], c["context_tokens"]) in empty)]
+        sections = [(section, more) for more in (False, True) for section in grid_sections([c for c in shown if bool(c.get("more")) is more])]
+        for (task, arms, grid), more in sections:
+            notes = Notes(gaps.words) if gaps else None
+            of_model = {(c["arm"], page_model(c)) for c in shown if c["task"] == task} if gaps else ()
+            L.append(f"### `{task}`{', more files and models' if more else ''}")
             L.append("")
             L.append("| model | " + " | ".join(f"{with_place(plat, a)}, {REGIME[plat]} tok/s" for a in arms) + " |")
             L.append("|---|" + "---|" * len(arms))
@@ -1084,17 +1156,22 @@ def render_md(out_cells, cells_path, stale_days, today, include_cpu_capped=False
                 line = [f"**{m}**" + (f" · ctx {ctx}" if ctx else "")]
                 for a in arms:
                     group = slots[a]
-                    if not group:
+                    if not group and gaps:
+                        near = {page_model(c) for other in slots.values() for c in other}
+                        beside = [(c["model_id"], c["file"]) for other in slots.values() for c in other]
+                        line.append("· " + notes.mark(gaps.no_line(a, any((a, model) in of_model for model in near), beside)))
+                    elif not group:
                         line.append("·")
                     elif len(group) == 1:
-                        line.append(grid_text(group[0]))
+                        line.append(grid_text(group[0], notes))
                     else:
-                        line.append("<br>".join(f"`{c['artifact_tag']}`: {grid_text(c)}"
+                        line.append("<br>".join(f"`{c['artifact_tag']}`: {grid_text(c, notes)}"
                                                 for c in group))
                 L.append("| " + " | ".join(line) + " |")
             L.append("")
-            under = table_notes(c for c in dcells if c["task"] == task and c["status"] == "measured")
-            for note in under:
+            section = [c for c in shown if c["task"] == task and bool(c.get("more")) is more]
+            under = table_notes(c for c in section if c["status"] == "measured")
+            for note in (notes.lines() if notes else []) + under:
                 L.extend([note, ""])
             L.append("<details><summary>per-cell detail (recipe, session, memory, prefill, bandwidth)</summary>")
             L.append("")
@@ -1105,12 +1182,10 @@ def render_md(out_cells, cells_path, stale_days, today, include_cpu_capped=False
                       "thermal at start", "captured", "session"]
             L.append("| " + " | ".join(header) + " |")
             L.append("|" + "---|" * len(header))
-            for c in dcells:
-                if c["task"] != task:
-                    continue
+            for c in section:
                 head = [c["model"], with_place(plat, c["arm"]), c["context_tokens"] or "—", f"`{c['model_id']}`" + sampler_detail(c)]
                 if c["status"] in ("excluded", "missing"):
-                    why = f"— ({reason_text(c['reason'])})" if c["reason"] else "not yet measured"
+                    why = grid_text(c, notes) if notes else (f"— ({reason_text(c['reason'])})" if c["reason"] else "not yet measured")
                     row = head + ["", "", why] + [""] * (len(header) - len(head) - 3)
                 else:
                     mb = f"{c['artifact_bytes'] / 1e6:.0f}" if c["artifact_bytes"] else size_words(c) or "—"
@@ -1163,6 +1238,14 @@ def render_md(out_cells, cells_path, stale_days, today, include_cpu_capped=False
                      "caps were not read (records before 2026-10-07).")
             L.append("")
             L.append("</details>")
+            L.append("")
+        nowhere = gaps.without_rows(ident, {c["model"].split(", ")[0] for c in dcells}) if gaps else {}
+        if waiting or nowhere:
+            L += ["### Followed, without a number here", ""]
+            for why, models in waiting.items():
+                L.append(f"- **{why[:1].upper()}{why[1:]}** " + "; ".join(f"{model} ({', '.join(f'`{t}`' for t in tasks)})" for model, tasks in models.items()) + ".")
+            for why, models in nowhere.items():
+                L.append(f"- **In no list: {why.rstrip('.')}.** " + "; ".join(models) + ".")
             L.append("")
     L += fastest_forms.listed(form_notes(out_cells))
     once = measured_once(out_cells)
@@ -1226,11 +1309,25 @@ def no_row_line(out_cells):
             f"{', '.join(absent)}")
 
 
+def left_out_lines(rows, out_cells, scheduled, some_lists):
+    """What the table does not hold, one line each. some_lists: only the lists that --cells names were asked for."""
+    shown = {(c["device"], c["arm"].split(" ")[0], c["model_id"], c["task"]) for c in out_cells}
+    others = {key for r in rows if r["decode_tps"] and (key := (r["device"], r["runtime"], r["model_id"], r["task"])) not in shown}
+    out = []
+    if others:
+        out.append(f"Not in this table: {len(others)} measured rows that {'--cells does' if some_lists else 'its lists do'} not name. "
+                   "`./bench page` shows every row, `./bench where <model> <device>` tells of one.")
+    by_hand = sorted({c["device_display"] for c in out_cells if c["device"] not in scheduled})
+    if by_hand and not some_lists:
+        out.append(f"No schedule measures {', '.join(by_hand)}: of these devices the table holds only what somebody measured there.")
+    return out
+
+
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__,
                                  formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--cells", action="append", default=None,
-                    help=f"cells file(s) (repeatable; default: {DEFAULT_CELLS})")
+                    help="cells file(s), one list alone or several (repeatable; default: every list of the schedule)")
     ap.add_argument("--summary-csv", default=None,
                     help="summary device-runs.csv path (default: <repo>/results/summary/device-runs.csv)")
     ap.add_argument("--raw-dir", action="append", default=None,
@@ -1245,10 +1342,12 @@ def main(argv=None):
     ap.add_argument("--check", action="store_true",
                     help="render into a temp dir only (CI: the script runs on the shipped raw)")
     args = ap.parse_args(argv)
-    if args.raw_dir is None and any(path.endswith("/SESSION.json") for path in left_out_records(ROOT)):
+    summary = read_rows(args.summary_csv)
+    if args.raw_dir is None and not (summary and "session_rejected" in summary[0]) and any(
+            path.endswith("/SESSION.json") for path in left_out_records(ROOT)):
         # Without these files a sitting that failed its admission would read as admitted.
-        print(f"render_dashboard: the page needs each session's SESSION.json in results/raw: {GET_ALL_RECORDS}",
-              file=sys.stderr)
+        print("render_dashboard: no summary here says which sessions count, and the files that do are not in this clone: "
+              f"{GET_ALL_RECORDS}", file=sys.stderr)
         return 2
     cells_arg = args.cells if args.cells else os.path.join(ROOT, DEFAULT_CELLS)
     for path in args.cells or ():
@@ -1261,11 +1360,18 @@ def main(argv=None):
     if stale_days is None:
         stale_days = load_schedule(args.schedule).get("stale_days", 10)
     today = datetime.date.today()
+    from gaps import Gaps       # here: it reads the lists through this module
+    gaps = Gaps(ROOT, today)
     out_cells, cells = build(cells_arg, args.schedule, stale_days, today,
                              summary_csv=args.summary_csv, raw_dirs=args.raw_dir,
-                             include_cpu_capped=args.include_cpu_capped)
+                             include_cpu_capped=args.include_cpu_capped, cells=None if args.cells else gaps.cells(cells_arg, summary))
+    for c in out_cells:
+        if c["status"] == "missing":
+            c["reason"] = gaps.cell(c)
+    after = left_out_lines(summary, out_cells, gaps.lists.keys, bool(args.cells))
     md = render_md(out_cells, cells_arg, stale_days, today,
-                   include_cpu_capped=args.include_cpu_capped)
+                   include_cpu_capped=args.include_cpu_capped, gaps=gaps, after=after,
+                   title=None if args.cells else f"every list of `{rel(args.schedule)}`, each on the devices it runs on")
     if args.check:
         tmp = tempfile.mkdtemp(prefix="dashboard-check-")
         write_outputs(out_cells, md, os.path.join(tmp, "DASHBOARD.md"), tmp,
@@ -1276,12 +1382,12 @@ def main(argv=None):
                   include_cpu_capped=args.include_cpu_capped)
     n_meas = sum(1 for c in out_cells if c["status"] == "measured")
     n_stale = sum(1 for c in out_cells if c["stale"])
+    no_row = None if args.cells else no_row_line(out_cells)
+    for text in after + ([no_row] if no_row else []):       # before the line that says what was written: a program that starts this one reads the last line
+        print(text.replace("`", ""))
     print(f"wrote {rel(args.md)} and {rel(args.out_dir)}/dashboard-v1.{{csv,json}}: "
           f"{n_meas} measured of {len(out_cells)} device-cells"
-          f"{f', {n_stale} last measured more than {stale_days} days ago' if n_stale else ''}")
-    line = None if args.cells else no_row_line(out_cells)
-    if line:
-        print(line)
+          f"{f', {n_stale} last measured more than {stale_days} days ago' if n_stale else ''}; every other one says why")
     return 0
 
 
