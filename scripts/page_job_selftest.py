@@ -121,6 +121,10 @@ mkdir "$b/dist" "$b/checks"
 git clone -q "$FAKE_BENCH" "$b/bench" && git -C "$b/bench" checkout -q "$bench" || { echo "host-build error: no bench"; exit 4; }
 export EDGE_LLM_BENCH=$b/bench
 step build "$t/build.py" --out-dir "$b/dist"
+if [ "$PAGE_BUILD_WORDS_RC" = 1 ]; then
+  echo "rc new_words 0 0.1"
+  [ "$FAKE_SSH" = no-words ] || "$FAKE_PY" "$t/tools/new_words.py" > "$b/checks/new_words.txt"
+fi
 for c in check_against_bench_dashboard check_regression check_aa render_check; do step $c "$t/tools/$c.py" --dist "$b/dist"; done
 [ ! -e "$t/tools/check_independent.py" ] || step check_independent "$t/tools/check_independent.py" --dist "$b/dist"
 if [ "$FAKE_PAGE_FAIL" = rule ]; then echo "rc regression_watch 1 0.1"; worst=1; else echo "rc regression_watch 0 0.1"; fi
@@ -410,6 +414,85 @@ def new_record_cases(tmp):
     rc, out, calls = w.run()
     ok(rc == 0 and w.is_out(c) and sh(w.page_remote, "git", "show", "main:README.md") == "more words", "the next start builds on the new one")
     os.remove(os.path.join(w.env["FAKE_HOST"], "go"))
+
+
+def last_look_cases(tmp):
+    print("--- the last look at the new words")
+    w = World(tmp, "look")
+    program = os.path.join(w.dir, "read-words")
+    output = w.clone + ".work/last_look.txt"
+    write(program, """#!/bin/sh
+[ "$#" = 1 ] && [ "$1" = "$FAKE_WORDS" ] && [ "$(cat "$1")" = "new words" ] || exit 2
+if read line; then exit 3; fi
+echo ran >> "$0.calls"
+echo first-line
+echo second-line >&2
+exit "${FAKE_LOOK:-0}"
+""")
+    w.env["FAKE_WORDS"] = w.clone + ".work/build/checks/new_words.txt"
+    w.sitting("one")
+    for value in (program, program + "-missing", w.dir, None, False, "", "relative"):
+        w.set_keys(dict(w.keys, page_last_look=value))
+        rc, out, calls = w.run()
+        ok(rc == 1 and not calls and "page_last_look in ops/local-paths.json cannot be used" in out,
+           "an unusable program holds the page before the build")
+    os.chmod(program, 0o755)
+    w.set_keys(dict(w.keys, page_last_look="~/read-words"))
+    with patch.dict(os.environ, HOME=w.dir):
+        ok(dp.page_host(w.bench)[0]["last_look"] == program, "a program in the home folder")
+    w.set_keys(dict(w.keys, page_last_look=program))
+    rc, out, calls = w.run()
+    ok(rc == 1 and "without checks/new_words.txt" in out and not w.published(), "an older build without the file is held")
+
+    write(os.path.join(w.page, "tools/new_words.py"), 'print("new words")\n')
+    commit_paths(w.page, "list the new words", "tools/new_words.py")
+    pages, rows = w.pages(), len(w.rows())
+    rc, out, calls = w.run(FAKE_LOOK="1")
+    ok(rc == 1 and w.pages() == pages and not w.published() and "the last look stopped the page (exit 1)" in out
+       and w.state()["builds"][-1]["failed"] and len(w.rows()) == rows + 1 and "last_look.txt" in w.rows()[-1]["note"],
+       "exit 1 holds the page before commit and counts as a failed build")
+    rc, again, calls = w.run()
+    ok(rc == 1 and not calls and len(w.rows()) == rows + 1 and read(program + ".calls") == "ran\n",
+       "the same inputs within the hour are held without a second build or ledger line")
+    kept = out + again + read(os.path.join(w.bench, dp.LOG_REL, dp.LEDGER_NAME)) + json.dumps(w.state())
+    ok(read(output) == "first-line\nsecond-line\n" and "first-line" not in kept and "second-line" not in kept,
+       "both streams stay only in the work folder")
+
+    rc, out, calls = w.run("--again", FAKE_SSH="no-words")
+    ok(rc == 1 and "without checks/new_words.txt" in out and read(program + ".calls") == "ran\n", "the file must come back")
+    rc, out, calls = w.run("--again", FAKE_SSH="differs")
+    ok(rc == 1 and "sha256 list" in out and read(program + ".calls") == "ran\n", "the comparison comes first")
+    with patch.object(pj.Job, "step", autospec=True, side_effect=pj.Job.step) as step:
+        rc, out, calls = w.run("--again")
+    steps = [c.args[1] for c in step.call_args_list]
+    ok(rc == 0 and w.is_out(w.at()) and steps[steps.index("commit") - 1] == "last look" and "new_words 0" in w.rows()[-1]["page"],
+       "exit 0 lets the page go out after the last look")
+
+    last = w.sitting("two")
+    rc, out, calls = w.run(FAKE_PUBLISH="fail")
+    good = rc == 1 and w.state().get("publish")
+    rc, out, calls = w.run("--again", FAKE_LOOK="1")
+    ok(good and rc == 0 and not calls and w.is_out(last) and len(read(program + ".calls").splitlines()) == 3,
+       "publication after the push is tried again without a second look")
+
+    w.sitting("three")
+    real = subprocess.run
+
+    def slow(args, **kw):
+        if args[0] == program:
+            assert kw["timeout"] == 600 and kw["stdin"] == subprocess.DEVNULL
+            raise subprocess.TimeoutExpired(args, 600)
+        return real(args, **kw)
+
+    with patch.object(subprocess, "run", slow):
+        rc, out, calls = w.run()
+    ok(rc == 1 and "exit 124" in out and "600 seconds" in read(output), "the time limit holds the page")
+    write(program, "#!/no/such/program\n")
+    rc, out, calls = w.run("--again")
+    ok(rc == 1 and "exit 126" in out and "could not start" in read(output), "a program that cannot start holds the page")
+    w.set_keys(w.keys)
+    rc, out, calls = w.run("--again", FAKE_SSH="no-words")
+    ok(rc == 0 and w.is_out(w.at()), "without the key the job needs no file or program")
 
 
 def records_cases(tmp):
@@ -1004,7 +1087,7 @@ def own_switch_cases(tmp):
 
 
 # four processes; what is in one of them runs one after the other
-SIDES = ((new_record_cases, switch_cases, independent_cases), (held_cases, records_cases), (gap_cases, own_switch_cases, other_page_cases), (killed_cases,))
+SIDES = ((new_record_cases, switch_cases, independent_cases), (held_cases, records_cases), (gap_cases, own_switch_cases, other_page_cases), (killed_cases, last_look_cases))
 
 
 def main():

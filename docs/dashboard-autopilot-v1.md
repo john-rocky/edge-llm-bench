@@ -199,13 +199,14 @@ dashboard_post.py main()                       one at a time (logs/dashboard-job
   | `page_host_dir` | a folder there, `~/…` or absolute |
   | `page_clone` | where the job keeps its own clone of the page repo on this machine; it makes it from the origin of the switch's `page_repo` |
   | `page_records` | local checkout of another repository with records, or `false` to build without it |
+  | `page_last_look` | Optional path to an executable file on this computer, absolute or `~/…`. An unusable path holds the page. |
   | `page_host_min_gap_minutes` | optional: minutes between two builds, 170 without the key, so that no day has more than 8; 0 for none |
   | `page_host_limit_minutes` | optional: minutes one build may take there, 180 without the key |
   | `page_host_jobs` | optional: how many steps of a build run there at a time, 1 to 8, 4 without the key; above 4 the build takes as many cores and up to 16 GiB |
   | `page_host_quiet` | optional: a file on the host; no build starts while it exists |
   | `mac_timing_lock` | optional: a file here that holds a line while a timing run uses this computer |
 
-  One of `page_host`, `page_host_dir`, `page_clone`, `page_records` and `page_host_quiet` is enough to say that the page is built there. A
+  One of `page_host`, `page_host_dir`, `page_clone`, `page_records`, `page_last_look` and `page_host_quiet` is enough to say that the page is built there. A
   missing required key or an unusable setting stops the page. The morning report names the key. No other key counts,
   also not one that begins with `page_` (`page_cells` belongs to `scripts/gap_fill.py`).
 
@@ -232,8 +233,8 @@ dashboard_post.py main()                       one at a time (logs/dashboard-job
     load of 40 or more, below 95 GiB of free disk or while the file of `page_host_quiet` is there: it looks again every
     10 minutes, three times, and then the ledger says `waits for the host` and the job's next start tries again. That
     wait is not a build: the gap does not count it.
-  - **On this machine.** Only the archive, the copy back, the commit, the push and the publication, and none of them
-    begins while a timing run uses this computer (`mac_timing_lock`).
+  - **On this machine.** Each step waits for timing runs to finish (`mac_timing_lock`).
+  - **Last look.** After comparison and before commit, `page_last_look` gets `checks/new_words.txt` as its only argument. A missing file or failure to exit 0 within 600 seconds holds the page. Both output streams go only to `last_look.txt` in the job's work folder. Retrying publication skips this step.
   - **What was compared is what goes out.** Every file that comes back is compared with the host's sha256 list. The page
     commit is made of the listed files, then read back out of the repository and compared again before the push, and the
     publication uploads those files after one more comparison. Right before the upload, after every wait, the page repo's

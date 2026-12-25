@@ -167,12 +167,13 @@ PAGE_INDEPENDENT = "tools/check_independent.py"
 # this machine's own paths and names, untracked. The page host's keys (page_host): "page_host", the ssh name of a Linux
 # machine that builds and checks the page; "page_host_dir", a folder there; "page_clone", where the page job keeps its
 # own clone of the page repo here; optional "page_records", a checkout of another repository with records,
+# "page_last_look", a program to read the new words before the commit,
 # "page_host_min_gap_minutes" between two builds (PAGE_HOST_GAP_MIN without it),
 # "page_host_limit_minutes" for one build (PAGE_HOST_LIMIT_MIN without it), "page_host_jobs", how many of its steps run at a time
 # there (PAGE_HOST_JOBS without it), "page_host_quiet", a file there that keeps a build from starting, and "mac_timing_lock", the file that holds a line while a timing run uses this computer
 # with one of these the page is built there and by no post. By name: another key may begin with page_ and say nothing of it
 # (page_cells, scripts/gap_fill.py)
-PAGE_HOST_KEYS = "page_host", "page_host_dir", "page_clone", "page_records", "page_host_quiet"
+PAGE_HOST_KEYS = "page_host", "page_host_dir", "page_clone", "page_records", "page_last_look", "page_host_quiet"
 PAGE_HOST_GAP_MIN = 170         # no day has more than 8 builds
 PAGE_HOST_LIMIT_MIN = 180       # a whole build with every check and test takes about 5 hours of one core
 PAGE_HOST_JOBS = 4
@@ -1344,6 +1345,14 @@ def page_host(top):
             return None, f"{key} in {LOCAL_PATHS_REL} " + ("is missing" if value is None else "cannot be used")
         else:
             host[name] = os.path.expanduser(value) if name in ("clone", "timing", "records") else value
+    if "page_last_look" in doc:
+        program = doc["page_last_look"]
+        if not isinstance(program, str) or not re.fullmatch(folder, program) or ".." in program:
+            return None, f"page_last_look in {LOCAL_PATHS_REL} cannot be used"
+        program = os.path.expanduser(program)
+        if not os.path.isfile(program) or not os.access(program, os.X_OK):
+            return None, f"page_last_look in {LOCAL_PATHS_REL} cannot be used"
+        host["last_look"] = program
     for name, key, default, least, most in (("gap", "page_host_min_gap_minutes", PAGE_HOST_GAP_MIN, 0, 1440),
                                             ("limit", "page_host_limit_minutes", PAGE_HOST_LIMIT_MIN, 1, 360),
                                             ("jobs", "page_host_jobs", PAGE_HOST_JOBS, 1, 8)):

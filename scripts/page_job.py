@@ -17,14 +17,14 @@ sitting. Without them it does nothing.
   build    the page repo's commit and any records go to the host as separate git archives; tools/host_build.sh builds the page
            and runs every check, the regression comparison and every unit test there
   compare  the build comes back with its sha256 list, and every file must be as listed
+  last look  when page_last_look names a program here, it reads checks/new_words.txt and must exit 0 within 600 seconds
   commit   the listed files over the page repo's commit, on its origin/main. The files are read back out of the new commit and
            compared with the list again
   push     when the switch push_page is on (this checkout's own switch.local.json, scripts/switches.py), as a fast-forward only
   publish  when the switch publish is on, from the files read back out of the commit, compared once more right before, and only
            while this commit is still the newest page on the page repo's origin/main
 
-This machine only packs, unpacks, commits, pushes and publishes, and it does each of these steps only while no timing run uses
-it (the key mac_timing_lock; without the key it does not wait).
+Each step on this machine begins only while no timing run uses it (the key mac_timing_lock; without the key it does not wait).
 
 Its clone of the page repo (the key page_clone; made on the first run) has no working tree and no branch of its own, so a run
 that was killed leaves nothing to clean up: the next run starts from origin/main. What it remembers is in
@@ -133,7 +133,7 @@ class Job:
         self.top, self.host, self.sw = top, host, sw
         self.other = None
         self.clone = host["clone"] if host else ""
-        self.work = self.clone + ".work"            # emptied at the start of a run
+        self.work = self.clone + ".work"            # emptied before a build or a publication retry
         self.began, self.waited, self.away, self.queued = time.monotonic(), 0.0, 0.0, 0
         self.row, self.built = {"started": dp.now_text()}, False
         try:
@@ -413,6 +413,10 @@ class Job:
         self.save(step="build on the page host", builds=[b for b in builds if now - b["at"] < DAY_S] + [{"at": now, "failed": True}])
         t0 = time.monotonic()
         settings = f"PAGE_BUILD_LIMIT={self.host['limit']} JOBS={self.host['jobs']} " + (f"PAGE_BUILD_QUIET={self.host['quiet']} " if self.host["quiet"] else "")
+        # Older page trees have no new_words step. Older callers reject an extra step line.
+        has_words = os.path.isfile(os.path.join(tree, "tools", "new_words.py"))
+        if has_words:
+            settings += "PAGE_BUILD_WORDS_RC=1 "
         code, out, err = self.ssh(f"{settings}bash {there}/tree/{HOST_SCRIPT} {base} {run} {page} {bench}",
                                   HOST_WAITS_S + self.host["limit"])
         self.away = time.monotonic() - t0
@@ -455,6 +459,8 @@ class Job:
         if code != 0 or end[2] != "0":
             raise Held(f"the page host's run ended with exit {code}, rc={end[2]}")
         wanted = {"build", "regression_watch", "unit_tests", *(os.path.splitext(os.path.basename(c))[0] for c in checks)}
+        if has_words:
+            wanted.add("new_words")
         if set(results) != wanted:
             raise Held("the steps that ran there are not the page repo's: " + ", ".join(sorted(wanted ^ set(results))))
         if why:
@@ -492,6 +498,27 @@ class Job:
         if any(w and w.encode() in index for w in (getpass.getuser(), os.path.expanduser("~"))):
             return {}, "the page names this machine's account or home folder"
         return listed, None
+
+    def last_look(self):
+        self.step("last look")
+        words = os.path.join(self.work, "build", "checks", "new_words.txt")
+        if not os.path.isfile(words):
+            raise Held("the build came back without checks/new_words.txt for the last look")
+        try:
+            with open(os.path.join(self.work, "last_look.txt"), "xb", opener=lambda p, flags: os.open(p, flags, 0o600)) as out:
+                try:
+                    code = subprocess.run([self.host["last_look"], words], stdin=subprocess.DEVNULL,
+                                          stdout=out, stderr=subprocess.STDOUT, timeout=600).returncode
+                except subprocess.TimeoutExpired:
+                    out.write(b"\nThe last look ran out of time after 600 seconds.\n")
+                    code = 124
+                except OSError:
+                    out.write(b"The last look could not start.\n")
+                    code = 126
+        except OSError:
+            raise Held("cannot write last_look.txt in the job's work folder")
+        if code:
+            raise Held(f"the last look stopped the page (exit {code}); what it found is in last_look.txt of the job's work folder")
 
     # ------------------------------------------------------------ commit, push, publish
 
@@ -563,13 +590,16 @@ class Job:
         pending = {"commit": build["commit"]} if build.pop("publish") else None
         self.save(good=build, local=None, pushing=None, held=None, publish=pending)
 
+    def prepare_work(self):
+        # Leave the last look's output in place while the same inputs wait for another try.
+        shutil.rmtree(self.work, ignore_errors=True)
+        os.makedirs(self.work)
+
     def run(self, again):
         """-> what was done, in a few words."""
-        shutil.rmtree(self.work, ignore_errors=True)
         records = self.read_records()
         self.step("fetch")
         bench, page = self.fetch()
-        os.makedirs(self.work)
         newest = self.newest(page)
         pushing = self.state.get("pushing")
         if pushing and pushing["commit"] == newest:
@@ -588,6 +618,7 @@ class Job:
         stale = left and good.get("records") != records
         retry = left and not stale and self.sw["publish"] and (again or time.time() - left.get("failed", 0) >= RETRY_S)
         if retry:
+            self.prepare_work()
             if records:
                 self.pack_records(records)
             dp.log(f"publishing {newest[:8]}, which was pushed before")
@@ -621,12 +652,16 @@ class Job:
             if not self.state["builds"][-1]["failed"] and not self.state.get("publish"):
                 self.save(trouble=None)             # the last page is out, the next one only waits for its time
             return "waits for the next build"
-        if records and not retry:
-            self.pack_records(records)
+        if not retry:
+            self.prepare_work()
+            if records:
+                self.pack_records(records)
         dp.log(f"building: {words} (bench {bench[:8]}, page {page[:8]})")
         self.step("send")
         try:
             listed = self.build(bench, page, records)
+            if self.host.get("last_look"):
+                self.last_look()
             self.step("commit")
             sha = self.commit(bench, page, listed, words)
             build = {**inputs, "commit": sha}
