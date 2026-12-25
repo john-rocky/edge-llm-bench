@@ -1567,6 +1567,17 @@ class CommandTest(WeekTest):
         self.assertEqual(told, "this-mac gave no number for what had one before: all rows of qwen3.5-0.8b (left out: 4 GB of "
                                "files do not fit into what is left of the 5 GB of a week (disk_gb)).\n")
 
+    def test_new_models_over_the_same_limit_are_told_in_one_line(self):
+        """Each has a size of its own. A first week with the bench's list leaves out two dozen of them."""
+        for file, size in (("Qwen3.5-0.8B-Q8_0.gguf", 3), ("LFM3-1.7B-Q8_0.gguf", 5)):
+            self.size(file, size)
+        self.write(tell=self.tell, new_models=False, **{"this-mac": {"disk_gb": 2}})
+        with patch.object(self.week.release, "ours", lambda path: True):
+            self.command()
+        text = "".join(self.told())
+        self.assertIn("all rows of qwen3.5-0.8b, lfm3-1.7b (over the limit of 2 GB of files a week (disk_gb))", text)
+        self.assertNotIn("left out: ", text)
+
     def test_a_row_that_was_started_and_gave_no_number_is_told_once(self):
         """And the row that the list itself leaves out (exclude=) is not named beside it."""
         self.write(tell=self.tell)

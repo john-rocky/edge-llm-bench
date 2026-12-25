@@ -59,6 +59,8 @@ BENCH = os.path.join(settings.ROOT, "bench")
 DAY, SLACK = 86400, 12 * 3600       # a scheduler that comes a little early does not lose a day
 AGAIN_S, MORE_TRIES = 6 * 3600, 2   # a run that gave no number does not use up the week: the next tries
 LATE_S = 36 * 3600                  # a run that begins so long after its day is told as late
+# the limits of a Mac's week leave this model for a later one (this_mac.py, cut)
+LATER = re.compile(r"left out: \S+ (GB of files|minutes) do not fit into what is left of the (\S+) (?:GB|hours) of a week")
 MOST_NIGHTS = 4                     # so often at most the pinned build runs beside a newer one, when their pairs do not count
 UNLIKE = ("other-protocol", "other-run", "other-flavor", "other-model", "model-unknown")      # why two Mac programs never make a pair (scripts/mac_beside.py)
 MONTH = 28 * DAY                    # so often what the limit leaves out is told again
@@ -516,7 +518,7 @@ class Week:
                 gone.append((row, why))
             elif key not in had and "exclude" not in release.options(row) and (
                     row in started or had.get((what, "")) or has.get((what, ""))):
-                new.append((row, why))
+                new.append((row, LATER.sub(limit_in_words, why)))
             elif why.startswith("over the limit") and (fourth and not lately.get(key) or
                                                        key in had and key not in before and why.endswith("by the estimate")):
                 left.append((row, why))
@@ -822,6 +824,11 @@ def tell_again(s, log, store, runs):
     good = all([sent for run in runs for sent in once(run)])
     all(sent for run in older for sent in once(run))      # all() stops at the first that did not go out
     return good
+
+
+def limit_in_words(found):
+    """The same words for every model that a limit of the week leaves out. With the size of each, the first week of a Mac names a dozen reasons."""
+    return f"over the limit of {found[2]} {'hours' if found[1] == 'minutes' else found[1]} a week"
 
 
 def in_words(rows, has):
