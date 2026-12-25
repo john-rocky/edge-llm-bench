@@ -3047,7 +3047,7 @@ class WhyNotTest(unittest.TestCase):
             if exit_code is not None:
                 (Path(folder) / "s1/x/ddp-out/a").mkdir(parents=True)
                 (Path(folder) / "s1/x/ddp-out/a/run1.exit").write_text(f"{exit_code}\n")
-            cell = {"stem": "cell"}
+            cell = {"stem": "cell", "cell": {"opts": {}}}
             return android.why_not(cell, {"session": {"jobs": [{"cells": [cell]}]}},
                                    {"session": "s1", "state": "complete", "reason": ""}, records, folder)
 
