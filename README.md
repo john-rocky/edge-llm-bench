@@ -56,7 +56,7 @@ export BENCH_CLOUD_PROJECT=<Cloud project> BENCH_CLOUD_BUCKET=<bucket>
 ./bench cloud-week --first
 ```
 
-This first run costs about 0.81 dollars. An ordinary week measures six models on a Galaxy S26 and four each on an iPhone 16 Pro and a Pixel 9. We estimate 32.45 dollars for the week, which costs at most 36 dollars.
+This first run costs about 0.81 dollars. An ordinary week measures six models on a Galaxy S26 and four each on an iPhone 16 Pro and a Pixel 9. The estimate is about 33 dollars. The week costs at most 36 dollars.
 
 A new LiteRT-LM release is measured beside the old one for two weeks, or for up to four when the two could not be compared, and each of these weeks costs at most 55. The same rule applies to llama.cpp. The weekly estimates are 50.07 dollars for LiteRT-LM and 48.84 for llama.cpp. [The weekly guide](docs/cloud-week.md) explains how to set other limits and run the measurements automatically.
 

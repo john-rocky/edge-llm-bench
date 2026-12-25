@@ -718,6 +718,7 @@ def standing(d: dict, m: dict, written: bool, before: dict | None = None) -> tup
         else:
             out.append(f"{names.get(key, key)}: no row. " + (model_list.holds(d, m, key, m["files"]) or why
                                                               if not why or "over this" in why else why))
+    dropped = []
     for where, what in WEEKS.items():
         week = model_list.week(where, d)
         jobs = model_list.as_taken(d, where, week["jobs"])
@@ -731,9 +732,11 @@ def standing(d: dict, m: dict, written: bool, before: dict | None = None) -> tup
             if where != "mac" and at > MEASURED[where]:
                 more = f"; a week measures the first {MEASURED[where]}, so give it a place: --place {last_place(d, where)}"
             elif where != "mac" and before:
-                now = measured_first(d, where)
-                gone = [name for i, name in measured_first(before, where).items() if i not in now]
-                more = f"; a week measures the first {MEASURED[where]}, and now no longer {', '.join(gone)}" if gone else ""
+                previous = jobs_of(before, where)
+                limits = {"Galaxy S26": MEASURED[where], **FEWER} if where == "android" else {"iPhone 16 Pro": MEASURED[where]}
+                for phone, limit in limits.items():
+                    now = {job["model"] for job in jobs[:limit]}
+                    dropped.extend(f"{phone} drops {job['name']}" for job in previous[:limit] if job["model"] not in now)
             if where == "ios" and at > MEASURED[where]:
                 omitted = NOT_MEASURED.get(("iPhone 16 Pro", jobs[at - 1]["label"]))
                 if omitted:
@@ -745,6 +748,8 @@ def standing(d: dict, m: dict, written: bool, before: dict | None = None) -> tup
                         omitted = NOT_MEASURED.get((phone, jobs[at - 1]["label"]))
                         more += f". It skips {omitted[0]} because {omitted[1]}." if omitted else ", so not this one"
             out.append(f"{what}: place {at} of {len(week['jobs'])}{more}")
+    if dropped:
+        out.append("Full lists in the default week: " + ", ".join(dropped) + ".")
     return out, "" if included else "; ".join(dict.fromkeys(reasons))
 
 

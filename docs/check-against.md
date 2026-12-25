@@ -168,7 +168,9 @@ The report ends with the answer to "Do the two sides agree?": how many compared 
 | `differ` | Neither |
 | `not compared` | A condition differs or is not known, and the first such condition is named. The numbers say nothing about agreement |
 
-LiteRT-LM on one Galaxy S26, on two nights:
+Both examples below show the output from the day this guide was written. The numbers can change as the command changes.
+
+The first compares LiteRT-LM on one Galaxy S26 on two nights.
 
 ```bash
 ./bench check-against results/raw/2026-12-20-dashboard-v1-s26-t-android --ours results/raw/2026-12-23-dashboard-v1-s26-t-android \

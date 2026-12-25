@@ -153,8 +153,8 @@ On any processor, if fewer than half the launches had other programs beside them
 these margins or a measured loss. It must hold however fast those launches would have been alone. A run that was made in
 Low Power Mode has no speed at all.
 
-The report cannot show whether an engine kept the prompt of an earlier run and did not read it again. Each run starts with an empty
-context, but all runs of a measurement read the same text.
+What this cannot see is whether an engine reused a prompt it had already read. Each run starts with an empty
+context, but the text stays the same. The list of other programs also misses any that start after the check.
 
 `compare.log` holds everything the programs print. `--verbose` prints it on the screen too. If a step fails, the command
 prints the last lines of the log and stops with that step's exit code. After Ctrl-C, start the command again: a
@@ -488,6 +488,9 @@ unrecognized state. The order line gives the reason. Heat that comes during a ru
 the order stands and its line names the heat at the end.
 The line marks a CPU clock limit as on the results page. A clock limit that falls after a free start can still count. A phone that started with its CPU
 clock already held down can have speeds without an order.
+
+What this cannot see is which other apps used the phone's processor during a run. A cool start alone cannot tell
+you whether an app slowed the engine down. If a speed surprises you, close other apps and run the comparison again.
 
 The phone run starts in the background. The command prints its process id, its log file, and the `--report` command for
 the end. MLX does not run on Android, so an Android report has LiteRT-LM and llama.cpp. ExecuTorch joins them when the

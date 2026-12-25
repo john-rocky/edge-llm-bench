@@ -2756,6 +2756,12 @@ class DefaultWeek(DryPlans, unittest.TestCase):
             for runtime, label in (("litert-lm", "LiteRT-LM"), ("llama.cpp", "llama.cpp"), ("mlx-swift", "MLX"), ("executorch", "ExecuTorch")):
                 self.assertEqual(label in line, any(r.split()[1] == runtime for r in job["rows"]), line)
 
+    def test_the_default_dry_run_stays_under_the_readme_estimate(self):
+        text, _, _ = self.plan("normal")
+        dollars = re.search(r"(?m)^about \d+ minutes, ([\d.]+) dollars", text)[1]
+        self.assertIn("about 33 dollars", Path(settings.ROOT, "README.md").read_text())
+        self.assertLess(float(dollars), 33)
+
     def test_default_weeks_fit_and_cost_what_the_guide_says(self):
         guide = Path(settings.ROOT, "docs/cloud-week.md").read_text().split("## What it costs")[1].split("\n## ")[0]
         table = {name: (minutes, dollars) for name, minutes, dollars in re.findall(r"^\| (.+?) \| (\d+) \| (\d+\.\d\d) \|$", guide, re.M)}

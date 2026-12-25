@@ -764,12 +764,17 @@ class Command(Case):
         for line in track.too_long(self.d, self.m):
             print(f"NOTE today's schedule waits for {line}", file=sys.stderr)
 
-    def test_a_model_that_a_new_place_moves_out_of_the_cloud_week_is_named(self):
-        jobs = track.jobs_of(self.d, "android")
-        late, last = jobs[7], jobs[track.MEASURED["android"] - 1]
-        with hub([]):
-            _, out, _ = self.main(late["model"], "--place", "3", "--dry-run")
-        self.assertRegex(out, f"cloud Android phones: place 3 of .*, and now no longer {last['name']}\n")
+    def test_a_new_place_names_each_full_phone_list_and_the_model_it_drops(self):
+        android, ios = (track.jobs_of(self.d, where) for where in track.CLOUD)
+        expected = (f"Full lists in the default week: Galaxy S26 drops {android[5]['name']}, "
+                    f"Pixel 9 drops {android[3]['name']}, iPhone 16 Pro drops {ios[3]['name']}.")
+        with hub([]), mock.patch.object(model_list, "write"), mock.patch.object(model_list, "check", return_value=[]), \
+                mock.patch.object(track, "too_long", return_value=[]):
+            for args in (("--dry-run",), ()):
+                code, out, _ = self.main(android[7]["model"], "--place", "1", *args)
+                self.assertEqual(code, 0, out)
+                self.assertEqual([line.strip() for line in out.splitlines() if " drops " in line], [expected])
+            self.assertNotIn(" drops ", self.main("LFM3-1.7B", "--place", "1", "--dry-run")[1])
 
     def test_android_phones_take_gemma_early_and_the_galaxy_takes_two_more_models(self):
         """Gemma 4 E4B stands behind the others in the list and is taken second, on Android phones alone. The place that the command names
@@ -783,8 +788,8 @@ class Command(Case):
         self.assertRegex(waits, r"cloud Android phones: place 7 of \d+; a week measures the first 6, so give it a place: --place 5\n")
         self.assertRegex(waits, r"cloud iPhones: place 6 of \d+; a week measures the first 4, so give it a place: --place 4\n")
         out = next(m["name"] for m in self.d["models"] if m["id"] == five[4])
-        self.assertRegex(moved, rf"cloud Android phones: place 6 of \d+; a week measures the first 6, and now no longer {out}; the Pixel 9 measures the "
-                                r"first 4, so not this one\n")
+        self.assertIn(f"Full lists in the default week: Galaxy S26 drops {out}.\n", moved)
+        self.assertRegex(moved, r"cloud Android phones: place 6 of \d+; the Pixel 9 measures the first 4, so not this one\n")
         self.assertRegex(moved, r"cloud iPhones: place 5 of \d+; a week measures the first 4, so give it a place: --place 4\n")
 
     def test_a_phone_whose_week_is_full_is_named(self):
