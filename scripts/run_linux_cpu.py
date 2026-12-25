@@ -26,6 +26,7 @@ import datetime
 import functools
 import hashlib
 import http.client
+import itertools
 import json
 from engine_settings import reported, settings
 import math
@@ -1165,13 +1166,13 @@ def read_starts(records):
         how = record["conditions"]
         key = (row["runtime"], row["model_id"], row["task"]), how.get("start", 1), bool(how.get("repeated"))
         found.setdefault(key, {})[how["run"]] = build_summary.as_csv_row(row), how
-    starts = []
-    for (cell, number, again), runs in found.items():
-        runs = dict(sorted(runs.items()))
+    places = compare_starts.start_places({key: {n: row.get("timestamp") for n, (row, _) in runs.items()} for key, runs in found.items()})
+    starts = {}
+    for key, place in places.items():
+        runs = dict(sorted(found[key].items()))
         rows, hows = {run: row for run, (row, _) in runs.items()}, [how for _, how in runs.values()]
-        starts.append(Start(cell, number, again, hows[0].get("startPlace", 1), rows, compare_starts.start_row(rows), why_busy(hows),
-                            clock_apart(hows)))
-    return {(start.cell, start.number, start.again): start for start in sorted(starts, key=lambda start: start.place)}
+        starts[key] = Start(*key, place, rows, compare_starts.start_row(rows), why_busy(hows), clock_apart(hows))
+    return starts
 
 
 def read_results(directory, manifest):
@@ -1233,6 +1234,8 @@ def engine_name(found, cell):
 
 def slower_and_slower(starts, name):
     """A line when an engine wrote or read slower from each start to the next, by more than the limit in all."""
+    if any(start.place is None for start in starts):
+        return
     starts = sorted(starts, key=lambda start: start.place)
     for doing, metric in (("reading the prompt", "prefill_tps"), ("writing the answer", "decode_tps")):
         read = [float(start.row[metric]) for start in starts]
@@ -1255,6 +1258,12 @@ def contexts(rows):
     return ", ".join(f"{' and '.join(sorted(lengths))} ({runtime})" for runtime, lengths in sorted(made.items()))
 
 
+def side_for(found, cell, name=""):
+    starts = found.counts[cell]
+    return compare_starts.Side(cell[0], [start.row for start in starts], "", found.files[cell[:2]], True,
+                               [start.place for start in starts], name, [start.runs for start in starts])
+
+
 def order_of(found, one, other, cells):
     """(may these two be ranked, the lines that say which is faster or why neither is), on the engines' own benchmark. cells: every side
     that ran it. Two files of one engine are called by their names, two engines by theirs."""
@@ -1262,9 +1271,7 @@ def order_of(found, one, other, cells):
     names = [found.files[cell[:2]]["name"] if one[0] == other[0] else engine_name(found, cell) for cell in pair]
     if found.marked:
         return False, [f"{' / '.join(names)}: {compare_screen.NOT_A_RESULT}"]
-    a, b = (compare_starts.Side(cell[0], [start.row for start in found.counts[cell]], "", found.files[cell[:2]], True,
-                                [start.place for start in found.counts[cell]], name, [start.runs for start in found.counts[cell]])
-            for cell, name in zip(pair, names))
+    a, b = (side_for(found, cell, name) for cell, name in zip(pair, names))
     # Under these the numbers cannot be set against each other, however often an engine starts.
     made, once = contexts(a.runs + b.runs), found.manifest.get("starts", 1) < STARTS
     apart = short_text_reply(found) or told_reply(pair, cells, found) or (
@@ -1421,7 +1428,10 @@ def notes(directory, found):
             for line in slower_and_slower(starts, engine_name(found, cell)):
                 print(line)
     compare.print_named(found.files.values())
-    print(compare_starts.foot(found.manifest.get("starts", 1), "file" if any(file.get("name") for file in found.files.values()) else "engine"))
+    native = [side_for(found, cell) for cell in found.requested if cell[2] == NATIVE]
+    turned = len(native) > 1 and all(compare_starts.took_turns(a, b, len(native)) for a, b in itertools.combinations(native, 2))
+    what = "file" if any(file.get("name") for file in found.files.values()) else "engine"
+    print(compare_starts.foot(found.manifest.get("starts", 1) if turned else 1, what))
     if found.manifest.get("starts", 1) >= STARTS and any(cell[2] == TEXT and cell not in found.left_out for cell in found.requested):
         print(f"{TEXT} ran in one start: only one engine reads a text on Linux, so there is nobody to take turns with.")
     how, ran = {}, {}      # the conditions of each engine, and of each of LiteRT-LM's files, in the benchmark where it ran

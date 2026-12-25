@@ -884,7 +884,7 @@ class AppleStarts:
         if self.legacy:  # Older folders count runs and have no numbered starts to check.
             return
         files = {run_mac_matrix.identity_of(f): f for f in manifest["files"] if "model_id" in f}
-        times = set()
+        times = {}
         for cell in requested_cells(manifest):
             runtime, mid, task = cell
             file = files.get((runtime, mid), {})
@@ -900,7 +900,6 @@ class AppleStarts:
                 if number in starts or not 1 <= number <= self.rounds:
                     self.missing.append(f"{name}, unexpected start {number}.")
                     continue
-                times.add(when)
                 busy = any(float(row.get("beside_cores") or 0) > render_leaderboard.BESIDE_MOST for _, row in passes)
                 if busy and first["platform"] == "mac":
                     self.missing.append(f"{name}, start {number} did not count because the Mac was busy.")
@@ -914,6 +913,7 @@ class AppleStarts:
                 if start := compare_starts.start_row(runs):
                     starts[number] = dict(start, timestamp=when)
                     kept.extend(runs.values())
+                    times[cell, len(launches)] = {n: row.get("timestamp") for n, row in runs.items()}
                     launches.append(runs)
             for number in range(1, self.rounds + 1):
                 if number not in starts:
@@ -922,9 +922,9 @@ class AppleStarts:
             self.rows[cell] = kept
             known = all(row["platform"] != "mac" or row.get("beside_cores") not in (None, "") for row in kept)
             self.sides[cell] = compare_starts.Side(runtime, good, "", file, known, [], file.get("name", ""), launches)
-        places = {when: i for i, when in enumerate(sorted(times))}
-        for side in self.sides.values():
-            side.places.extend(places[r["timestamp"]] for r in side.runs)
+        places = compare_starts.start_places(times)
+        for cell, side in self.sides.items():
+            side.places.extend(places[cell, i] for i in range(len(side.launches)))
 
     def arm(self, cell, rows):
         """Keep all the passes of complete starts. arm_row takes their medians and checks the clocks of the original runs."""

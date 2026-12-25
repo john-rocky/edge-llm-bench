@@ -2,7 +2,8 @@
 which runs make a number, when one engine may be called faster, which answers take the speed away, and the sentences that
 say so. Nothing here belongs to one platform.
 """
-from collections import defaultdict, namedtuple
+from collections import Counter, defaultdict, namedtuple
+import datetime
 import json
 import re
 import statistics
@@ -116,9 +117,27 @@ def speeds(side, reading):
     return [1000 * float(row["prompt_tokens"]) / ms for row, ms in zip(side.runs, first_token_ms(side))]
 
 
+def start_places(starts):
+    """{start: place in time order}, from {start: {run number: timestamp}}. A missing first run, unreadable clock
+    or simultaneous starts leave the place unknown."""
+    def began(times):
+        try:
+            read = {n: datetime.datetime.fromisoformat(str(t).replace("Z", "+00:00")) for n, t in times.items()}
+        except ValueError:
+            return None
+        return read.get(1) if all(t.tzinfo for t in read.values()) else None
+
+    times = {key: began(runs) for key, runs in starts.items()}
+    counts = Counter(times.values())
+    ordered = sorted(times, key=lambda key: (times[key] is None, times[key]))
+    return {key: i if times[key] and counts[times[key]] == 1 else None for i, key in enumerate(ordered)}
+
+
 def took_turns(one, other, sides=2):
     """Whether the starts that count ran in rounds, one of each side in every round, and not always the same one first. sides: of a round.
     Side by side with two of them; with three, the first and the last of a round have the other one between them."""
+    if None in one.places or None in other.places:
+        return False
     pairs = list(zip(sorted(one.places), sorted(other.places)))
     return all(0 < abs(a - b) < sides for a, b in pairs) and len({a < b for a, b in pairs}) == 2
 

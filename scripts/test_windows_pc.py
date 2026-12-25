@@ -1882,9 +1882,17 @@ class OrderTest(unittest.TestCase):
             self.assertIn(why, compare_starts.no_order(good, other))
             self.assertIn(why, compare_starts.no_order(other, good))
 
+    def test_start_places_need_distinct_readable_times(self):
+        times = {1: {1: "2026-01-01T10:00:00Z"}, 2: {1: "2026-01-01T11:00:00+02:00"}}
+        self.assertEqual(compare_starts.start_places(times), {1: 1, 2: 0})
+        for bad in (None, "", "2026-01-01", "not a time", "2026-01-01T09:00:00Z"):
+            times[1][1] = bad
+            self.assertIsNone(compare_starts.start_places(times)[1])
+
     def test_the_starts_that_count_took_turns(self):
         for one, other, right in (((0, 3, 4), (1, 2, 5), True), ((3, 4, 12), (13, 2, 5), True),  # round 1 ran again as 12 and 13
-                                  ((3, 4, 12), (1, 2, 5), False), ((0, 2, 4), (1, 3, 5), False), ((0, 1, 2), (3, 4, 5), False)):
+                                  ((3, 4, 12), (1, 2, 5), False), ((0, 2, 4), (1, 3, 5), False), ((0, 1, 2), (3, 4, 5), False),
+                                  ((0, None, 4), (1, 2, 5), False)):
             sides = (self.side("llama.cpp", (1, 2, 3), places=places) for places in (one, other))
             self.assertIs(compare_starts.took_turns(*sides), right)
 

@@ -41,7 +41,7 @@ import cpu_weights
 from compare_starts import (
     COUNTED, NO_CONTEXT, NUMBER, ONE_START, RUNS, STARTS, TO_THE_FIRST_TOKEN, ClockApart, Side, answer_lines, answer_starts,
     answers_kept, check_clock, few, foot, in_turns, judged_answers, missed, no_order, not_counted, not_known, not_run,
-    reading_named, said, start_row, took_turns, wrong_answer)
+    reading_named, said, start_places, start_row, took_turns, wrong_answer)
 import gen_task_prompts
 import model_bits
 import model_list
@@ -908,14 +908,16 @@ def beside(ran, facts):
 def starts_of(records, facts):
     """{raw log: Start} of a comparison, in the order they ran."""
     runs, found = defaultdict(dict), {}
-    for row, record in sorted(records, key=lambda pair: pair[1]["timestamp"]):
+    for row, record in records:
         cell = row["runtime"], row["model_id"], row["task"]
         runs[record["provenance"]["rawLog"], cell][record["conditions"]["run"]] = row, record["conditions"]
-    for (log, cell), ran in runs.items():
+    places = start_places({key: {n: row.get("timestamp") for n, (row, _) in ran.items()} for key, ran in runs.items()})
+    for (log, cell), place in places.items():
+        ran = dict(sorted(runs[log, cell].items()))
         cores, read = beside({number: how for number, (_, how) in ran.items()}, facts)
         rows = {number: dict(build_summary.as_csv_row(row), beside_cores=str(cores), beside_read=read) for number, (row, _) in ran.items()}
         how = busiest([ran[number][1] for number in COUNTED if number in ran] or [ran[max(ran)][1]])
-        found[log] = Start(cell, start_row(rows), how, windows_pc.busy(how), len(found), list(rows.values()))
+        found[log] = Start(cell, start_row(rows), how, windows_pc.busy(how), place, list(rows.values()))
     return found
 
 

@@ -4350,6 +4350,23 @@ class CompareTest(unittest.TestCase):
                 shutil.rmtree(self.private_campaign())
         self.linux_order("--quick", code=0)  # one start each: nobody is called faster, and nothing is wrong
 
+    def test_linux_reads_the_order_from_the_first_run_of_each_start(self):
+        self.on_linux()
+        code, text, error, _ = self.linux_run("test/toy")
+        self.assertEqual((code, error), (0, ""))
+        self.assertIn("LiteRT-LM is 2.00 times as fast", text)
+        directory = self.private_record_dir()
+        for path in directory.glob(f"llama.cpp-{linux.NATIVE}-*.jsonl"):
+            runs = [json.loads(line) for line in path.read_text().splitlines()]
+            for run in runs:
+                run["timestamp"] = "2099" + run["timestamp"][4:]
+            path.write_text("\n".join(map(json.dumps, runs)) + "\n")
+        code, text, error = self.cli("--report", str(directory))
+        self.assertEqual((code, error), (0, ""))
+        self.assertIn("the starts that count did not take turns", text)
+        self.assertNotIn("the engines in turns", text)
+        self.assertNotIn("times as fast", text)
+
     def test_who_is_faster_on_linux(self):
         """Three starts of each, in turns: apart in every start and by more than 5 %, or nobody is called faster."""
         self.on_linux()
