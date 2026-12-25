@@ -74,11 +74,14 @@ is insufficient.
 
 1. Set up the weekly job and its timing queue as below. Keep the same
    `quiet_lock` and queue in both checkouts if the shared firing runs elsewhere.
-2. Install the pinned program and the matching second programs in the measuring
-   checkout. Run `./bench setup mac --beside TAG` for a published one, or
-   follow [the build steps](../releases/README.md) for a local build. Prefetch
-   the models of the weekly parts first. A missing program or model leaves a
-   line saying why the pair waits. The weekly list can still run.
+2. Install the pinned program in the measuring checkout. A published second
+   program, as for LiteRT-LM, comes by itself: the sitting downloads it before
+   its first line, and the plan keeps five minutes for it. One that is built on
+   the Mac, for MLX Swift or llama.cpp, has to be there first: follow
+   [the build steps](../releases/README.md). Prefetch the models of the weekly
+   parts first. A missing local build or model leaves a line saying why the pair
+   waits, and so does a download that failed twice the same way. The weekly list
+   can still run.
 3. Add `"release_sitting": {"hours": 1, "a_week": 3}` to
    `devices.m4max` in `ops/dashboard-v1/schedule.json`. The key is absent
    by default. Check `./bench dashboard-job m4max --dry-run --no-retake`.

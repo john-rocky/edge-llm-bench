@@ -3559,6 +3559,20 @@ def release_sitting_cases(tmp, dj):
             ok(pending["tag"] == "b" and buf.getvalue().count("waits:") == 1 and absent in buf.getvalue(),
                f"one line for the missing {absent} and the week goes ahead")
         staged.return_value = True
+        program.side_effect = rs.mac_beside.Refused("not-here", "run ./bench setup mac --beside b99999")
+        ok(generated(choose()[0]) == [anchor, native, beside(native), chat, beside(chat)],
+           "a published program that is not here yet comes with the sitting: nothing waits for a person")
+        switch["hours"] = 0.75
+        ok(generated(choose()[0]) == [anchor, native, beside(native)], "its download takes five minutes of the plan once")
+        switch["hours"] = 1.5
+        failed = rs.mac_beside.failed_fetches(root)
+        failed.parent.mkdir(parents=True)
+        failed.write_text(json.dumps({tag: dict(cause="no answer", tries=rs.mac_beside.FETCH_TRIES)}))
+        with contextlib.redirect_stdout(io.StringIO()) as buf:
+            pending = choose()[0]
+        ok(pending["tag"] == "b" and "setup mac --beside" in buf.getvalue(), "after two failed downloads it waits and says the command")
+        failed.unlink()
+        program.side_effect = None
         path.write_text("\n".join([anchor, chat, beside(chat)]) + "\n")
         dev["parts"][0]["expected_hours"] = 0.1
         measured(wed, part["cells"])

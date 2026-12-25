@@ -493,10 +493,20 @@ def close(args, root=ROOT):
     return 0
 
 
+def failed_fetches(root=ROOT):
+    """{release: how fetching its program ended the last times} is in this file."""
+    return mac_program.beside_root(root) / ".failed.json"
+
+
+def fetches(tag, root=ROOT):
+    """Whether a session still fetches this release's published program before its first line (fetch)."""
+    return read_json(failed_fetches(root), {}).get(tag, {}).get("tries", 0) < FETCH_TRIES
+
+
 def fetch(args, root=ROOT):
     """The second programs that are not here yet, each by the setup command. The same failure twice waits for a person.
     Prints how many were downloaded."""
-    log = mac_program.beside_root(root) / ".failed.json"
+    log = failed_fetches(root)
     failed, got = read_json(log, {}), 0
     for tag in dict.fromkeys(args.tags):
         runtime = mac_program.runtime_of_tag(tag)

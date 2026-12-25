@@ -105,7 +105,8 @@ def due(job, schedule, key, dev, now, pending, rows, admitted):
 
 
 def missing(job, dev, pair, programs, models):
-    """Check the same program and staged or cached files as the runner, without a download."""
+    """Check the same program and staged or cached files as the runner, without a download. A published program that is not
+    here yet is None in `programs` and no reason to wait: the sitting fetches it before its first line (mac_beside.fetch)."""
     c = pair.cell
     program = c["runtime"], c["opts"]["beside"]
     path = pair.part["cells"]
@@ -115,7 +116,9 @@ def missing(job, dev, pair, programs, models):
                 mac_beside.second_program(*program, root=Path(job.ROOT))
                 programs[program] = ""
             except mac_beside.Refused as exc:
-                programs[program] = str(exc.args[1])
+                word, text = exc.args
+                comes = word == "not-here" and mac_beside.fetches(program[1], Path(job.ROOT))
+                programs[program] = None if comes else str(text)
         if programs[program]:
             return programs[program]
         if path not in models:
@@ -141,7 +144,7 @@ def sitting(job, schedule, key, dev, now, pending, rows, admitted):
         return None
     hours = switch["hours"]
     spent, extra, room = 300, 0, hours * 3600
-    chosen, programs, models, warned, costs = [], {}, {}, set(), {}
+    chosen, programs, models, warned, costs, fetched = [], {}, {}, set(), {}, set()
     for pair in plan.first + plan.second:
         c, part = pair.cell, pair.part
         why = missing(job, dev, pair, programs, models)
@@ -159,11 +162,14 @@ def sitting(job, schedule, key, dev, now, pending, rows, admitted):
         seconds, limit, anchors = costs[part["tag"]]
         turns = mac_beside.turns(c["runtime"], c["task"], c["opts"].get("backend"))
         more = seconds * len(turns)
-        if spent + seconds + extra + more > hours * 3600 or extra + more > min(room, limit) or not anchors:
+        program = c["runtime"], c["opts"]["beside"]
+        download = mac_beside.FETCH_SECONDS if programs[program] is None and program not in fetched else 0
+        if spent + download + seconds + extra + more > hours * 3600 or extra + more > min(room, limit) or not anchors:
             continue
         chosen.append(pair)
+        fetched.add(program)
         room = min(room, limit)
-        spent += seconds
+        spent += download + seconds
         extra += more
     if not chosen:
         return None
