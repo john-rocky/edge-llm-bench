@@ -296,6 +296,8 @@ def plan(ctx):
         ctx.less.append([False, f"{', '.join(unknown)} cannot be measured on {ctx.device}: {release.AHEAD}."])
     refused = [f"{' '.join(row['row'].split()[1:4])}: {row['skip']}" for row in every if row.get("refused")]
     if ctx.dry_run:
+        if any(row.get("nativePrompt") for row in that_run(every)):     # the app is not at hand here: without_text judged nothing
+            ctx.less.append([False, "Rows that ask for a text (native-prompt=text) are left out, and cost nothing, where the app does not know them."])
         missing = {} if ctx.own_list else files.unreadable(once(that_run(every)))
     else:
         for words in refused:

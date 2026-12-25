@@ -605,8 +605,14 @@ class IphoneTest(unittest.TestCase):
     def test_an_app_without_the_text_option_costs_only_its_text_rows(self):
         rows = [form.format(rt, model) for form in (TEXT, FORCED) for rt, model in QWEN.items()]
         asks = FORCED.format("litert-lm", QWEN["litert-lm"]) + " native-prompt=text"
+        words = "Rows that ask for a text (native-prompt=text) are left out, and cost nothing, where the app does not know them."
+        self.write(rows)
+        self.assertNotIn(words, self.week("--dry-run"))
         self.write([asks if row in asks else row for row in rows])
+        self.assertIn(words, self.week("--dry-run"))        # it has no app at hand, so it counts the row
+        self.assertEqual((self.fake.paid, self.fake.objects), ([], {}))
         said = self.week(code=1)
+        self.assertNotIn(words, said)
         doc, records = self.results()
         self.assertEqual(doc["rows_without_number"], [{"row": asks, "reason": iphone.published_app.NO_TEXT}])
         self.assertEqual((len(self.fake.paid), doc["rows_with_records"], doc["records"]), (1, 5, 10))
