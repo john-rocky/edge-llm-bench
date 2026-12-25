@@ -1,0 +1,62 @@
+{
+ "litert-lm litert-community/Qwen3-4B": {
+  "files": [
+   {
+    "bytes": null,
+    "file": "qwen3_4b_mixed_int4.litertlm",
+    "sha256": null
+   }
+  ],
+  "revision": "69b011704fdc6859cee4413087e4b6487537afbc"
+ },
+ "llama.cpp unsloth/Qwen3-4B-GGUF/Q4_K_M": {
+  "files": [
+   {
+    "bytes": 2497281312,
+    "file": "Qwen3-4B-Q4_K_M.gguf",
+    "sha256": "f6f851777709861056efcdad3af01da38b31223a3ba26e61a4f8bf3a2195813a"
+   }
+  ],
+  "revision": "22c9fc8a8c7700b76a1789366280a6a5a1ad1120"
+ },
+ "mlx-swift mlx-community/Qwen3-0.6B-4bit": {
+  "files": [
+   {
+    "bytes": 335450584,
+    "file": null,
+    "sha256": "392e8d466d56100ada00eb82031fb854297fc9e389b7d303eba3af114e87bce2"
+   },
+   {
+    "bytes": 11422654,
+    "file": null,
+    "sha256": "aeb13307a71acd8fe81861d94ad54ab689df773318809eed3cbe794b4492dae4"
+   }
+  ],
+  "revision": "73e3e38d981303bc594367cd910ea6eb48349da8"
+ },
+ "mlx-swift mlx-community/Qwen3-4B-4bit": {
+  "files": [
+   {
+    "bytes": 11422654,
+    "file": null,
+    "sha256": "aeb13307a71acd8fe81861d94ad54ab689df773318809eed3cbe794b4492dae4"
+   },
+   {
+    "bytes": 2263022529,
+    "file": null,
+    "sha256": "e240c0bdc0ebb0681bf0da0f98d9719fd6ebe269a3633f81542c13e81345651d"
+   }
+  ],
+  "revision": "4dcb3d101c2a062e5c1d4bb173588c54ea6c4d25"
+ },
+ "onnxruntime-genai onnx-community/Qwen3-4B-ONNX": {
+  "files": [
+   {
+    "bytes": 2885434880,
+    "file": "onnxruntime/cpu_and_mobile/cpu-int4-kld-block-128/genai_config.json",
+    "sha256": "d6003acd70841b99a44ce4c21d13dc42244e3ec3b7c12d70919f9b55440bbc45"
+   }
+  ],
+  "revision": "98ddba15d05dede4435afb63f13280abcdbc2a48"
+ }
+}

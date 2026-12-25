@@ -1,0 +1,89 @@
+{
+  "conditions" : {
+    "promptVersion" : "noref-2026-10-19"
+  },
+  "device" : {
+    "batteryLevel" : 0.8,
+    "batteryState" : "charging",
+    "buildConfiguration" : "Release",
+    "initialThermalState" : "nominal",
+    "isLowPowerModeEnabled" : false,
+    "modelIdentifier" : "iPhone19,2",
+    "physicalMemoryMB" : 11555,
+    "processorCount" : 6,
+    "systemName" : "iOS",
+    "systemVersion" : "27.2"
+  },
+  "engineArtifact" : "onnxruntime-genai-ios-0.17.0.zip sha256:699697a1cf0699978083478a028857c188814f027a41b100dad1116cf45ce6cb, ios-arm64 binary sha256:4cd60814bdcb86cff4cac7109874e7daefb9b69decab5f0171b9deb164780ebf",
+  "engineVersion" : "onnxruntime-genai 0.17.0 (release ios xcframework)",
+  "id" : "5AA7BC84-1309-4082-AF98-0761EA470D90",
+  "metrics" : {
+    "batteryDeltaPercent" : 0,
+    "coldRun" : true,
+    "contextTokensConfigured" : 2048,
+    "decodeRateRollingWindow" : [
+      15.604322314659399,
+      15.512559241461448,
+      15.361215885714639,
+      15.167930159384081,
+      15.011834778862626,
+      14.84992409390962,
+      14.702789253897313,
+      14.558389491678813,
+      14.42638740680751,
+      14.333398246909875,
+      14.244872117048285,
+      14.138797601635046,
+      14.062742308531341
+    ],
+    "decodeTokensPerSecond" : 14.77269972081434,
+    "decodeTokensPerSecondWallClock" : 14.77031808659093,
+    "finalThermalState" : "nominal",
+    "firstTokenLatencyMS" : 27785,
+    "generatedTokenCount" : 255,
+    "harnessStamp" : "2026-07-30-protocol-r4",
+    "initialThermalState" : "nominal",
+    "interTokenLatencyP50MS" : 67.96395778656006,
+    "interTokenLatencyP95MS" : 72.78001308441162,
+    "interTokenLatencyP99MS" : 79.73003387451172,
+    "loadTimeSeconds" : 1.9987680912017822,
+    "memoryAfterGenerationMB" : 3589.1151123046875,
+    "memoryAfterLoadMB" : 2796.7548904418945,
+    "memoryBaselineMB" : 67.76747131347656,
+    "memoryFinalResidentMB" : 4133.984375,
+    "memoryMedianMB" : 4073.7560806274414,
+    "memoryMedianResidentMB" : 4301.765625,
+    "memoryPeakDuringDecodeMB" : 4861.991004943848,
+    "memoryPeakResidentMB" : 4760.171875,
+    "peakThermalState" : "nominal",
+    "promptTokenCount" : 1355,
+    "promptTokensPerSecond" : 48.80569873933209,
+    "promptTokensPerSecondWallClock" : 48.76764507661156,
+    "stopReason" : "length",
+    "streamedChunkCount" : 256,
+    "totalGenerationTimeSeconds" : 45.04934501647949
+  },
+  "model" : {
+    "displayName" : "Qwen3-4B (ORT GenAI CPU)",
+    "hfFilePatterns" : [
+      "onnxruntime\/cpu_and_mobile\/cpu-int4-kld-block-128\/*"
+    ],
+    "hfRepoId" : "onnx-community\/Qwen3-4B-ONNX",
+    "id" : "onnx-community\/Qwen3-4B-ONNX",
+    "onDiskSizeMB" : 2897,
+    "parameterCountB" : 4,
+    "primaryFile" : "onnxruntime\/cpu_and_mobile\/cpu-int4-kld-block-128\/genai_config.json",
+    "quantization" : "int4 + int8 mixed MatMulNBits (143 int4 \/ 110 int8 of 253; per-layer int8 overrides as published), block 128, asymmetric uint8 zero points, fp32 scales, accuracy_level 4; int8 block-128 GatherBlockQuantized embedding; fp32 activations and KV (onnx-community cpu-int4-kld-block-128, Olive 0.11.0.dev0 + ORT GenAI model builder, PR #3 2026-04-20)"
+  },
+  "modelRevision" : "98ddba15d05dede4435afb63f13280abcdbc2a48",
+  "outputSample" : "<think>\nOkay, the user wants me to list 25 distinct things that on-device AI can do that a cloud model can't. Each item needs two full sentences of explanation. And I need to number every item.\n\nFirst, I need to recall what on-device AI can do. On-device AI processes data locally on the phone, without sending it to the cloud. This has several advantages, like privacy, reduced latency, and lower data usage.\n\nSo, the things that on-device AI can do that cloud models can't would be things that require real-time processing, local data storage, or features that are not feasible with cloud-based models.\n\nNow, I need to think of 25 distinct things. Let me start brainstorming.\n\n1. Real-time language translation without internet. On-device AI can process and translate text in real-time, even without an internet connection. Cloud models would require an internet connection to perform the translation.\n\n2. Localized voice recognition for privacy. On-device AI can process voice recognition locally on the phone, without sending the audio data to the cloud. This ensures that the user's voice data is processed locally, maintaining privacy.\n\n3. On-device AI can perform real-time image processing for privacy. For example, a phone's on-device AI",
+  "parameters" : {
+    "maxTokens" : 256,
+    "temperature" : 0,
+    "topP" : 1
+  },
+  "runtime" : "onnxruntime-genai-cpu",
+  "schemaVersion" : 1,
+  "task" : "long-context-1024-gen256",
+  "timestamp" : "2026-12-25T13:07:17Z"
+}

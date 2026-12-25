@@ -1,0 +1,166 @@
+Launched application with com.example.CoreMLLLMChat bundle identifier.
+Waiting for the application to terminate…
+YARDSTICK_METAL_DEVICE name=Apple A20 Pro GPU registry_id=4294968854
+ggml_metal_device_init: testing tensor API for f16 support
+ggml_metal_library_compile_pipeline: compiling pipeline: base = 'dummy_kernel', name = 'dummy_kernel'
+ggml_metal_library_compile_pipeline: loaded dummy_kernel                                  0x10ecfbde0 | th_max = 1024 | th_width =   32
+ggml_metal_device_init: testing tensor API for bfloat support
+ggml_metal_library_compile_pipeline: compiling pipeline: base = 'dummy_kernel', name = 'dummy_kernel'
+ggml_metal_library_compile_pipeline: loaded dummy_kernel                                  0x10ecfbde0 | th_max = 1024 | th_width =   32
+ggml_metal_library_init: using embedded metal library
+ggml_metal_library_compile_all: compiled 'fa_aux' library in 0.000 sec
+ggml_metal_library_compile_all: compiled 'fa_f8_e4m3' library in 0.002 sec
+ggml_metal_library_compile_all: compiled 'fa_f16' library in 0.005 sec
+ggml_metal_library_compile_all: compiled 'fa_f32' library in 0.001 sec
+ggml_metal_library_compile_all: compiled 'fa_q4_0' library in 0.000 sec
+ggml_metal_library_compile_all: compiled 'fa_q4_1' library in 0.002 sec
+ggml_metal_library_compile_all: compiled 'fa_q5_0' library in 0.001 sec
+ggml_metal_library_compile_all: compiled 'fa_q5_1' library in 0.014 sec
+ggml_metal_library_compile_all: compiled 'fa_q8_0' library in 0.002 sec
+ggml_metal_library_compile_all: compiled 'fa_tensor' library in 0.013 sec
+ggml_metal_library_compile_all: compiled 'fa_vec_f8_e4m3' library in 0.015 sec
+ggml_metal_library_compile_all: compiled 'fa_vec_f16' library in 0.015 sec
+ggml_metal_library_compile_all: compiled 'fa_vec_f32' library in 0.013 sec
+ggml_metal_library_compile_all: compiled 'fa_vec_q4_0' library in 0.011 sec
+ggml_metal_library_compile_all: compiled 'fa_vec_q4_1' library in 0.012 sec
+ggml_metal_library_compile_all: compiled 'fa_vec_q5_0' library in 0.006 sec
+ggml_metal_library_compile_all: compiled 'fa_vec_q5_1' library in 0.005 sec
+ggml_metal_library_compile_all: compiled 'fa_vec_q8_0' library in 0.004 sec
+ggml_metal_library_compile_all: compiled 'mul_mv' library in 0.008 sec
+ggml_metal_library_compile_all: compiled 'mul_mv_mma' library in 0.002 sec
+ggml_metal_library_compile_all: compiled 'mul_mm' library in 0.010 sec
+ggml_metal_library_compile_all: compiled 'mul_mm_tensor' library in 0.007 sec
+ggml_metal_library_compile_all: compiled 'quantize' library in 0.006 sec
+ggml_metal_library_compile_all: compiled 'softmax' library in 0.008 sec
+ggml_metal_library_compile_all: compiled 'norm' library in 0.005 sec
+ggml_metal_library_compile_all: compiled 'unary' library in 0.011 sec
+ggml_metal_library_compile_all: compiled 'binbcast' library in 0.011 sec
+ggml_metal_library_compile_all: compiled 'reduce' library in 0.011 sec
+ggml_metal_library_compile_all: compiled 'tri' library in 0.011 sec
+ggml_metal_library_compile_all: compiled 'ssm' library in 0.013 sec
+ggml_metal_library_compile_all: compiled 'wkv' library in 0.013 sec
+ggml_metal_library_compile_all: compiled 'gated_delta_net' library in 0.007 sec
+ggml_metal_library_compile_all: compiled 'solve_tri' library in 0.007 sec
+ggml_metal_library_compile_all: compiled 'rope' library in 0.011 sec
+ggml_metal_library_compile_all: compiled 'conv' library in 0.011 sec
+ggml_metal_library_compile_all: compiled 'upscale' library in 0.013 sec
+ggml_metal_library_compile_all: compiled 'argsort' library in 0.011 sec
+ggml_metal_library_compile_all: compiled 'pool' library in 0.007 sec
+ggml_metal_library_compile_all: compiled 'misc' library in 0.007 sec
+ggml_metal_library_compile_all: loaded 39 libraries from embedded data in 0.017 sec (max single = 0.015 sec)
+ggml_metal_rsets_init: creating a residency set collection (keep_alive = 180 s)
+ggml_metal_device_init: GPU name:   MTL0 (Apple A20 Pro GPU)
+ggml_metal_device_init: GPU family: MTLGPUFamilyApple11  (1011)
+ggml_metal_device_init: GPU family: MTLGPUFamilyMetal4  (5002)
+ggml_metal_device_init: simdgroup reduction   = true
+ggml_metal_device_init: simdgroup matrix mul. = true
+ggml_metal_device_init: has unified memory    = true
+ggml_metal_device_init: has bfloat            = true
+ggml_metal_device_init: has tensor            = true
+ggml_metal_device_init: use residency sets    = true
+ggml_metal_device_init: use shared buffers    = true
+ggml_metal_device_init: recommendedMaxWorkingSetSize  =  8589.95 MB
+YARDSTICK_BEGIN runtime=onnxruntime-genai model=onnx-community/Qwen3-4B-ONNX task=short-chat runs=4 context_tokens=2048
+YARDSTICK_NOTE ortgenai_load model=onnx-community/Qwen3-4B-ONNX revision=98ddba15d05dede4435afb63f13280abcdbc2a48 folder=onnxruntime/cpu_and_mobile/cpu-int4-kld-block-128 device_type=CPU ort=1.26.0 load_s=3.597 eos=151643,151645 max_length=2048 threads=engine-default processors=6 engine_default_threads=3(min(max(1,processors/2),16)) folder_intra_op_num_threads=none telemetry=ORT_DISABLE_TELEMETRY=1,api-disabled
+YARDSTICK_NOTE ortgenai_run prompt_tokens=19 picked_tokens=128 decode_tokens=127 generator_ms=48.313 prefill_ms=575.217 first_step_ms=0.069 decode_ms=5202.023 prefill_tok_s=33.03 decode_tok_s=24.41 engine_ttft_ms=575.286 stop=length max_length=2048 sampler=greedy templated_sha256=9d2fe60da55b75283dbd26cd6f8db55bf12e5c3c0c1f37670067623f6461074d
+YARDSTICK_NOTE ortgenai_text ["<think>\nOkay, the user is asking for an explanation of on-device AI in simple terms. Let me start by recalling what on-device AI means. \n\nSo, on-device AI refers to artificial intelligence that runs directly on a user's device, like a smartphone or a tablet. \n\nThe key point here is that the AI processing happens on the device itself, rather than relying on a remote server. \n\nThis is important because it has several implications. First, it can improve privacy because the data doesn't have to be sent to a server. Second, it can improve performance because the AI can process data faster on the device itself. Third"]
+YARDSTICK_RUN_OK run=1 cold=1 decode_tok_s=24.41 decode_tok_s_wall=24.41 ttft_ms=624 prefill_tok_s=33.0 prefill_tok_s_wall=30.4 prompt_tokens=19 peak_mb=3395 median_mb=3395 median_resident_mb=3576 ctx=2048 tokens=127 thermal_initial=nominal thermal_final=nominal harness=2026-07-30-protocol-r4
+YARDSTICK_ENERGY run=1 state=charging battery_delta_pct=0.0 joules=nil (run too short, or plugged in/charging)
+YARDSTICK_NOTE ortgenai_run prompt_tokens=19 picked_tokens=128 decode_tokens=127 generator_ms=98.306 prefill_ms=366.089 first_step_ms=0.081 decode_ms=5626.763 prefill_tok_s=51.90 decode_tok_s=22.57 engine_ttft_ms=366.170 stop=length max_length=2048 sampler=greedy templated_sha256=9d2fe60da55b75283dbd26cd6f8db55bf12e5c3c0c1f37670067623f6461074d
+YARDSTICK_NOTE ortgenai_text ["<think>\nOkay, the user is asking for an explanation of on-device AI in simple terms. Let me start by recalling what on-device AI means. \n\nSo, on-device AI refers to artificial intelligence that runs directly on a user's device, like a smartphone or a tablet. \n\nThe key point here is that the AI processing happens on the device itself, rather than relying on a remote server. \n\nThis is important because it has several implications. First, it can improve privacy because the data doesn't have to be sent to a server. Second, it can improve performance because the AI can process data faster on the device itself. Third"]
+YARDSTICK_RUN_OK run=2 cold=0 decode_tok_s=22.57 decode_tok_s_wall=22.57 ttft_ms=465 prefill_tok_s=51.9 prefill_tok_s_wall=40.9 prompt_tokens=19 peak_mb=3400 median_mb=3400 median_resident_mb=3608 ctx=2048 tokens=127 thermal_initial=nominal thermal_final=nominal harness=2026-07-30-protocol-r4
+YARDSTICK_ENERGY run=2 state=charging battery_delta_pct=0.0 joules=nil (run too short, or plugged in/charging)
+YARDSTICK_NOTE ortgenai_run prompt_tokens=19 picked_tokens=128 decode_tokens=127 generator_ms=63.261 prefill_ms=358.162 first_step_ms=0.082 decode_ms=6054.909 prefill_tok_s=53.05 decode_tok_s=20.97 engine_ttft_ms=358.244 stop=length max_length=2048 sampler=greedy templated_sha256=9d2fe60da55b75283dbd26cd6f8db55bf12e5c3c0c1f37670067623f6461074d
+YARDSTICK_NOTE ortgenai_text ["<think>\nOkay, the user is asking for an explanation of on-device AI in simple terms. Let me start by recalling what on-device AI means. \n\nSo, on-device AI refers to artificial intelligence that runs directly on a user's device, like a smartphone or a tablet. \n\nThe key point here is that the AI processing happens on the device itself, rather than relying on a remote server. \n\nThis is important because it has several implications. First, it can improve privacy because the data doesn't have to be sent to a server. Second, it can improve performance because the AI can process data faster on the device itself. Third"]
+YARDSTICK_RUN_OK run=3 cold=0 decode_tok_s=20.97 decode_tok_s_wall=20.97 ttft_ms=422 prefill_tok_s=53.0 prefill_tok_s_wall=45.0 prompt_tokens=19 peak_mb=3400 median_mb=3400 median_resident_mb=3609 ctx=2048 tokens=127 thermal_initial=nominal thermal_final=nominal harness=2026-07-30-protocol-r4
+YARDSTICK_ENERGY run=3 state=charging battery_delta_pct=0.0 joules=nil (run too short, or plugged in/charging)
+YARDSTICK_NOTE ortgenai_run prompt_tokens=19 picked_tokens=128 decode_tokens=127 generator_ms=53.709 prefill_ms=366.329 first_step_ms=0.081 decode_ms=6253.641 prefill_tok_s=51.87 decode_tok_s=20.31 engine_ttft_ms=366.411 stop=length max_length=2048 sampler=greedy templated_sha256=9d2fe60da55b75283dbd26cd6f8db55bf12e5c3c0c1f37670067623f6461074d
+YARDSTICK_NOTE ortgenai_text ["<think>\nOkay, the user is asking for an explanation of on-device AI in simple terms. Let me start by recalling what on-device AI means. \n\nSo, on-device AI refers to artificial intelligence that runs directly on a user's device, like a smartphone or a tablet. \n\nThe key point here is that the AI processing happens on the device itself, rather than relying on a remote server. \n\nThis is important because it has several implications. First, it can improve privacy because the data doesn't have to be sent to a server. Second, it can improve performance because the AI can process data faster on the device itself. Third"]
+YARDSTICK_RUN_OK run=4 cold=0 decode_tok_s=20.31 decode_tok_s_wall=20.30 ttft_ms=421 prefill_tok_s=51.9 prefill_tok_s_wall=45.2 prompt_tokens=19 peak_mb=3401 median_mb=3401 median_resident_mb=3609 ctx=2048 tokens=127 thermal_initial=nominal thermal_final=nominal harness=2026-07-30-protocol-r4
+YARDSTICK_ENERGY run=4 state=charging battery_delta_pct=0.0 joules=nil (run too short, or plugged in/charging)
+YARDSTICK_ALL_DONE
+The app terminated with the exit code 0.
+LAUNCH_TIMING first_line_s=0.3 begin_s=0.4 end_s=30.7
+Launched application with com.example.CoreMLLLMChat bundle identifier.
+Waiting for the application to terminate…
+YARDSTICK_METAL_DEVICE name=Apple A20 Pro GPU registry_id=4294968854
+ggml_metal_device_init: testing tensor API for f16 support
+ggml_metal_library_compile_pipeline: compiling pipeline: base = 'dummy_kernel', name = 'dummy_kernel'
+ggml_metal_library_compile_pipeline: loaded dummy_kernel                                  0x10ca5c3d0 | th_max = 1024 | th_width =   32
+ggml_metal_device_init: testing tensor API for bfloat support
+ggml_metal_library_compile_pipeline: compiling pipeline: base = 'dummy_kernel', name = 'dummy_kernel'
+ggml_metal_library_compile_pipeline: loaded dummy_kernel                                  0x10ca5c3d0 | th_max = 1024 | th_width =   32
+ggml_metal_library_init: using embedded metal library
+ggml_metal_library_compile_all: compiled 'fa_aux' library in 0.001 sec
+ggml_metal_library_compile_all: compiled 'fa_f8_e4m3' library in 0.001 sec
+ggml_metal_library_compile_all: compiled 'fa_f16' library in 0.005 sec
+ggml_metal_library_compile_all: compiled 'fa_f32' library in 0.002 sec
+ggml_metal_library_compile_all: compiled 'fa_q4_0' library in 0.000 sec
+ggml_metal_library_compile_all: compiled 'fa_q4_1' library in 0.001 sec
+ggml_metal_library_compile_all: compiled 'fa_q5_0' library in 0.001 sec
+ggml_metal_library_compile_all: compiled 'fa_q5_1' library in 0.002 sec
+ggml_metal_library_compile_all: compiled 'fa_q8_0' library in 0.004 sec
+ggml_metal_library_compile_all: compiled 'fa_tensor' library in 0.001 sec
+ggml_metal_library_compile_all: compiled 'fa_vec_f8_e4m3' library in 0.013 sec
+ggml_metal_library_compile_all: compiled 'fa_vec_f16' library in 0.010 sec
+ggml_metal_library_compile_all: compiled 'fa_vec_f32' library in 0.001 sec
+ggml_metal_library_compile_all: compiled 'fa_vec_q4_0' library in 0.013 sec
+ggml_metal_library_compile_all: compiled 'fa_vec_q4_1' library in 0.014 sec
+ggml_metal_library_compile_all: compiled 'fa_vec_q5_0' library in 0.012 sec
+ggml_metal_library_compile_all: compiled 'fa_vec_q5_1' library in 0.011 sec
+ggml_metal_library_compile_all: compiled 'fa_vec_q8_0' library in 0.007 sec
+ggml_metal_library_compile_all: compiled 'mul_mv' library in 0.003 sec
+ggml_metal_library_compile_all: compiled 'mul_mv_mma' library in 0.006 sec
+ggml_metal_library_compile_all: compiled 'mul_mm' library in 0.005 sec
+ggml_metal_library_compile_all: compiled 'mul_mm_tensor' library in 0.001 sec
+ggml_metal_library_compile_all: compiled 'quantize' library in 0.009 sec
+ggml_metal_library_compile_all: compiled 'softmax' library in 0.007 sec
+ggml_metal_library_compile_all: compiled 'norm' library in 0.007 sec
+ggml_metal_library_compile_all: compiled 'unary' library in 0.009 sec
+ggml_metal_library_compile_all: compiled 'binbcast' library in 0.006 sec
+ggml_metal_library_compile_all: compiled 'reduce' library in 0.008 sec
+ggml_metal_library_compile_all: compiled 'tri' library in 0.005 sec
+ggml_metal_library_compile_all: compiled 'ssm' library in 0.005 sec
+ggml_metal_library_compile_all: compiled 'wkv' library in 0.005 sec
+ggml_metal_library_compile_all: compiled 'gated_delta_net' library in 0.005 sec
+ggml_metal_library_compile_all: compiled 'solve_tri' library in 0.007 sec
+ggml_metal_library_compile_all: compiled 'rope' library in 0.005 sec
+ggml_metal_library_compile_all: compiled 'conv' library in 0.007 sec
+ggml_metal_library_compile_all: compiled 'upscale' library in 0.007 sec
+ggml_metal_library_compile_all: compiled 'argsort' library in 0.005 sec
+ggml_metal_library_compile_all: compiled 'pool' library in 0.005 sec
+ggml_metal_library_compile_all: compiled 'misc' library in 0.004 sec
+ggml_metal_library_compile_all: loaded 39 libraries from embedded data in 0.016 sec (max single = 0.014 sec)
+ggml_metal_rsets_init: creating a residency set collection (keep_alive = 180 s)
+ggml_metal_device_init: GPU name:   MTL0 (Apple A20 Pro GPU)
+ggml_metal_device_init: GPU family: MTLGPUFamilyApple11  (1011)
+ggml_metal_device_init: GPU family: MTLGPUFamilyMetal4  (5002)
+ggml_metal_device_init: simdgroup reduction   = true
+ggml_metal_device_init: simdgroup matrix mul. = true
+ggml_metal_device_init: has unified memory    = true
+ggml_metal_device_init: has bfloat            = true
+ggml_metal_device_init: has tensor            = true
+ggml_metal_device_init: use residency sets    = true
+ggml_metal_device_init: use shared buffers    = true
+ggml_metal_device_init: recommendedMaxWorkingSetSize  =  8589.95 MB
+YARDSTICK_BEGIN runtime=onnxruntime-genai model=onnx-community/Qwen3-4B-ONNX task=short-chat runs=4 context_tokens=2048
+YARDSTICK_NOTE ortgenai_load model=onnx-community/Qwen3-4B-ONNX revision=98ddba15d05dede4435afb63f13280abcdbc2a48 folder=onnxruntime/cpu_and_mobile/cpu-int4-kld-block-128 device_type=CPU ort=1.26.0 load_s=1.104 eos=151643,151645 max_length=2048 threads=engine-default processors=6 engine_default_threads=3(min(max(1,processors/2),16)) folder_intra_op_num_threads=none telemetry=ORT_DISABLE_TELEMETRY=1,api-disabled
+YARDSTICK_NOTE ortgenai_run prompt_tokens=19 picked_tokens=128 decode_tokens=127 generator_ms=21.647 prefill_ms=331.241 first_step_ms=0.066 decode_ms=5131.352 prefill_tok_s=57.36 decode_tok_s=24.75 engine_ttft_ms=331.307 stop=length max_length=2048 sampler=greedy templated_sha256=9d2fe60da55b75283dbd26cd6f8db55bf12e5c3c0c1f37670067623f6461074d
+YARDSTICK_NOTE ortgenai_text ["<think>\nOkay, the user is asking for an explanation of on-device AI in simple terms. Let me start by recalling what on-device AI means. \n\nSo, on-device AI refers to artificial intelligence that runs directly on a user's device, like a smartphone or a tablet. \n\nThe key point here is that the AI processing happens on the device itself, rather than relying on a remote server. \n\nThis is important because it has several implications. First, it can improve privacy because the data doesn't have to be sent to a server. Second, it can improve performance because the AI can process data faster on the device itself. Third"]
+YARDSTICK_RUN_OK run=1 cold=1 decode_tok_s=24.75 decode_tok_s_wall=24.74 ttft_ms=353 prefill_tok_s=57.4 prefill_tok_s_wall=53.8 prompt_tokens=19 peak_mb=3400 median_mb=3399 median_resident_mb=3695 ctx=2048 tokens=127 thermal_initial=nominal thermal_final=nominal harness=2026-07-30-protocol-r4
+YARDSTICK_ENERGY run=1 state=charging battery_delta_pct=0.0 joules=nil (run too short, or plugged in/charging)
+YARDSTICK_NOTE ortgenai_run prompt_tokens=19 picked_tokens=128 decode_tokens=127 generator_ms=55.008 prefill_ms=350.970 first_step_ms=0.077 decode_ms=5607.948 prefill_tok_s=54.14 decode_tok_s=22.65 engine_ttft_ms=351.048 stop=length max_length=2048 sampler=greedy templated_sha256=9d2fe60da55b75283dbd26cd6f8db55bf12e5c3c0c1f37670067623f6461074d
+YARDSTICK_NOTE ortgenai_text ["<think>\nOkay, the user is asking for an explanation of on-device AI in simple terms. Let me start by recalling what on-device AI means. \n\nSo, on-device AI refers to artificial intelligence that runs directly on a user's device, like a smartphone or a tablet. \n\nThe key point here is that the AI processing happens on the device itself, rather than relying on a remote server. \n\nThis is important because it has several implications. First, it can improve privacy because the data doesn't have to be sent to a server. Second, it can improve performance because the AI can process data faster on the device itself. Third"]
+YARDSTICK_RUN_OK run=2 cold=0 decode_tok_s=22.65 decode_tok_s_wall=22.64 ttft_ms=407 prefill_tok_s=54.1 prefill_tok_s_wall=46.7 prompt_tokens=19 peak_mb=3401 median_mb=3401 median_resident_mb=3699 ctx=2048 tokens=127 thermal_initial=nominal thermal_final=nominal harness=2026-07-30-protocol-r4
+YARDSTICK_ENERGY run=2 state=charging battery_delta_pct=0.0 joules=nil (run too short, or plugged in/charging)
+YARDSTICK_NOTE ortgenai_run prompt_tokens=19 picked_tokens=128 decode_tokens=127 generator_ms=54.814 prefill_ms=359.224 first_step_ms=0.074 decode_ms=6011.646 prefill_tok_s=52.89 decode_tok_s=21.13 engine_ttft_ms=359.298 stop=length max_length=2048 sampler=greedy templated_sha256=9d2fe60da55b75283dbd26cd6f8db55bf12e5c3c0c1f37670067623f6461074d
+YARDSTICK_NOTE ortgenai_text ["<think>\nOkay, the user is asking for an explanation of on-device AI in simple terms. Let me start by recalling what on-device AI means. \n\nSo, on-device AI refers to artificial intelligence that runs directly on a user's device, like a smartphone or a tablet. \n\nThe key point here is that the AI processing happens on the device itself, rather than relying on a remote server. \n\nThis is important because it has several implications. First, it can improve privacy because the data doesn't have to be sent to a server. Second, it can improve performance because the AI can process data faster on the device itself. Third"]
+YARDSTICK_RUN_OK run=3 cold=0 decode_tok_s=21.13 decode_tok_s_wall=21.12 ttft_ms=415 prefill_tok_s=52.9 prefill_tok_s_wall=45.8 prompt_tokens=19 peak_mb=3402 median_mb=3402 median_resident_mb=3700 ctx=2048 tokens=127 thermal_initial=nominal thermal_final=nominal harness=2026-07-30-protocol-r4
+YARDSTICK_ENERGY run=3 state=charging battery_delta_pct=0.0 joules=nil (run too short, or plugged in/charging)
+YARDSTICK_NOTE ortgenai_run prompt_tokens=19 picked_tokens=128 decode_tokens=127 generator_ms=51.541 prefill_ms=365.734 first_step_ms=0.077 decode_ms=6216.913 prefill_tok_s=51.95 decode_tok_s=20.43 engine_ttft_ms=365.812 stop=length max_length=2048 sampler=greedy templated_sha256=9d2fe60da55b75283dbd26cd6f8db55bf12e5c3c0c1f37670067623f6461074d
+YARDSTICK_NOTE ortgenai_text ["<think>\nOkay, the user is asking for an explanation of on-device AI in simple terms. Let me start by recalling what on-device AI means. \n\nSo, on-device AI refers to artificial intelligence that runs directly on a user's device, like a smartphone or a tablet. \n\nThe key point here is that the AI processing happens on the device itself, rather than relying on a remote server. \n\nThis is important because it has several implications. First, it can improve privacy because the data doesn't have to be sent to a server. Second, it can improve performance because the AI can process data faster on the device itself. Third"]
+YARDSTICK_RUN_OK run=4 cold=0 decode_tok_s=20.43 decode_tok_s_wall=20.42 ttft_ms=418 prefill_tok_s=52.0 prefill_tok_s_wall=45.5 prompt_tokens=19 peak_mb=3403 median_mb=3403 median_resident_mb=3700 ctx=2048 tokens=127 thermal_initial=nominal thermal_final=nominal harness=2026-07-30-protocol-r4
+YARDSTICK_ENERGY run=4 state=charging battery_delta_pct=0.0 joules=nil (run too short, or plugged in/charging)
+YARDSTICK_ALL_DONE
+The app terminated with the exit code 0.
+LAUNCH_TIMING first_line_s=0.2 begin_s=0.4 end_s=27.6

@@ -1,0 +1,74 @@
+{
+  "device" : {
+    "batteryLevel" : 0.8,
+    "batteryState" : "charging",
+    "buildConfiguration" : "Release",
+    "initialThermalState" : "nominal",
+    "isLowPowerModeEnabled" : false,
+    "modelIdentifier" : "iPhone19,2",
+    "physicalMemoryMB" : 11555,
+    "processorCount" : 6,
+    "systemName" : "iOS",
+    "systemVersion" : "27.2"
+  },
+  "engineArtifact" : "onnxruntime-genai-ios-0.17.0.zip sha256:699697a1cf0699978083478a028857c188814f027a41b100dad1116cf45ce6cb, ios-arm64 binary sha256:4cd60814bdcb86cff4cac7109874e7daefb9b69decab5f0171b9deb164780ebf",
+  "engineVersion" : "onnxruntime-genai 0.17.0 (release ios xcframework)",
+  "id" : "349D6286-5E71-4875-8088-A40E70016FD8",
+  "metrics" : {
+    "batteryDeltaPercent" : 0,
+    "coldRun" : false,
+    "contextTokensConfigured" : 2048,
+    "decodeRateRollingWindow" : [
+      20.68670623196553,
+      20.018611351258123
+    ],
+    "decodeTokensPerSecond" : 20.42814426981567,
+    "decodeTokensPerSecondWallClock" : 20.42454074733904,
+    "finalThermalState" : "nominal",
+    "firstTokenLatencyMS" : 418,
+    "generatedTokenCount" : 127,
+    "harnessStamp" : "2026-07-30-protocol-r4",
+    "initialThermalState" : "nominal",
+    "interTokenLatencyP50MS" : 49.64292049407959,
+    "interTokenLatencyP95MS" : 54.08906936645508,
+    "interTokenLatencyP99MS" : 58.29298496246338,
+    "memoryAfterGenerationMB" : 2943.427017211914,
+    "memoryAfterLoadMB" : 2943.380142211914,
+    "memoryBaselineMB" : 2943.380142211914,
+    "memoryFinalResidentMB" : 3700.203125,
+    "memoryMedianMB" : 3402.6930084228516,
+    "memoryMedianResidentMB" : 3700.203125,
+    "memoryPeakDuringDecodeMB" : 3402.6930084228516,
+    "memoryPeakResidentMB" : 3700.203125,
+    "peakThermalState" : "nominal",
+    "promptTokenCount" : 19,
+    "promptTokensPerSecond" : 51.95030097351639,
+    "promptTokensPerSecondWallClock" : 45.458358812416144,
+    "stopReason" : "length",
+    "streamedChunkCount" : 128,
+    "totalGenerationTimeSeconds" : 6.636053085327148
+  },
+  "model" : {
+    "displayName" : "Qwen3-4B (ORT GenAI CPU)",
+    "hfFilePatterns" : [
+      "onnxruntime\/cpu_and_mobile\/cpu-int4-kld-block-128\/*"
+    ],
+    "hfRepoId" : "onnx-community\/Qwen3-4B-ONNX",
+    "id" : "onnx-community\/Qwen3-4B-ONNX",
+    "onDiskSizeMB" : 2897,
+    "parameterCountB" : 4,
+    "primaryFile" : "onnxruntime\/cpu_and_mobile\/cpu-int4-kld-block-128\/genai_config.json",
+    "quantization" : "int4 + int8 mixed MatMulNBits (143 int4 \/ 110 int8 of 253; per-layer int8 overrides as published), block 128, asymmetric uint8 zero points, fp32 scales, accuracy_level 4; int8 block-128 GatherBlockQuantized embedding; fp32 activations and KV (onnx-community cpu-int4-kld-block-128, Olive 0.11.0.dev0 + ORT GenAI model builder, PR #3 2026-04-20)"
+  },
+  "modelRevision" : "98ddba15d05dede4435afb63f13280abcdbc2a48",
+  "outputSample" : "<think>\nOkay, the user is asking for an explanation of on-device AI in simple terms. Let me start by recalling what on-device AI means. \n\nSo, on-device AI refers to artificial intelligence that runs directly on a user's device, like a smartphone or a tablet. \n\nThe key point here is that the AI processing happens on the device itself, rather than relying on a remote server. \n\nThis is important because it has several implications. First, it can improve privacy because the data doesn't have to be sent to a server. Second, it can improve performance because the AI can process data faster on the device itself. Third",
+  "parameters" : {
+    "maxTokens" : 128,
+    "temperature" : 0,
+    "topP" : 1
+  },
+  "runtime" : "onnxruntime-genai-cpu",
+  "schemaVersion" : 1,
+  "task" : "short-chat",
+  "timestamp" : "2026-12-25T12:53:21Z"
+}

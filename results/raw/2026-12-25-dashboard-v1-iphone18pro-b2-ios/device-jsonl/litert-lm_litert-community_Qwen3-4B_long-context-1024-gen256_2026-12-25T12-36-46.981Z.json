@@ -1,0 +1,84 @@
+{
+  "conditions": {
+    "promptVersion": "noref-2026-10-19",
+    "run": 1
+  },
+  "device": {
+    "batteryLevel": 0.8,
+    "batteryState": "charging",
+    "buildConfiguration": "Release",
+    "initialThermalState": "nominal",
+    "isLowPowerModeEnabled": false,
+    "modelIdentifier": "iPhone19,2",
+    "physicalMemoryMB": 11555,
+    "processorCount": 6,
+    "systemName": "iOS",
+    "systemVersion": "27.2"
+  },
+  "engineArtifact": "CLiteRTLM.xcframework.zip@v0.21.0 sha256:1bc82b9f478bd4dff4435adf8c23ebf499aa1891c44240a79476b916c7fa5ec5",
+  "engineVersion": "v0.21.0",
+  "id": "973595AF-1FD8-4226-A791-298807EF7D4F",
+  "metrics": {
+    "batteryDeltaPercent": 0,
+    "coldRun": true,
+    "contextTokensConfigured": 2048,
+    "decodeRateRollingWindow": [
+      40.55873037513776,
+      40.35441675533644
+    ],
+    "decodeTokensPerSecond": 40.453349570283876,
+    "decodeTokensPerSecondWallClock": 40.63741292794629,
+    "finalThermalState": "nominal",
+    "firstTokenLatencyMS": 1928,
+    "generatedTokenCount": 256,
+    "harnessStamp": "2026-07-30-protocol-r4+litert-cap-engine-kvfilter-off",
+    "initialThermalState": "nominal",
+    "interTokenLatencyP50MS": 24.789929389953613,
+    "interTokenLatencyP95MS": 25.084972381591797,
+    "interTokenLatencyP99MS": 25.354981422424316,
+    "loadTimeSeconds": 1.0718400478363037,
+    "memoryAfterGenerationMB": 883.0348358154297,
+    "memoryAfterLoadMB": 800.0660858154297,
+    "memoryBaselineMB": 66.78311920166016,
+    "memoryFinalResidentMB": 880.546875,
+    "memoryMedianMB": 923.4879608154297,
+    "memoryMedianResidentMB": 917.28125,
+    "memoryPeakDuringDecodeMB": 982.4410858154297,
+    "memoryPeakResidentMB": 938.015625,
+    "peakThermalState": "nominal",
+    "promptTokenCount": 1355,
+    "promptTokensPerSecond": 743.2114763449338,
+    "promptTokensPerSecondWallClock": 702.62046258642,
+    "stopReason": "length",
+    "streamedChunkCount": 254,
+    "totalGenerationTimeSeconds": 8.15764605998993
+  },
+  "model": {
+    "displayName": "Qwen3 4B (.litertlm)",
+    "hfFilePatterns": [
+      "qwen3_4b_mixed_int4.litertlm"
+    ],
+    "hfRepoId": "litert-community/Qwen3-4B",
+    "id": "litert-community/Qwen3-4B",
+    "onDiskSizeMB": 2300,
+    "parameterCountB": 4,
+    "primaryFile": "qwen3_4b_mixed_int4.litertlm",
+    "quantization": "INT4 (mixed, blockwise gs32)",
+    "sha256": "4877b236f09c0b519958612afeb3c6fc6575c7ce56080d0d3a5406150e0ff9ce"
+  },
+  "modelRevision": "69b011704fdc6859cee4413087e4b6487537afbc",
+  "outputSample": "Okay, the user wants a list of 25 distinct things that on-device AI can do that cloud models can't. Let me start by recalling what on-device AI entails. It's processing data locally on the phone, right? So, no internet connection needed. That's a key point.\n\nFirst, local processing means no need for an internet connection. So, things like real-time language translation without a cloud service. That's one. Then, maybe privacy because data isn't sent to the cloud. So, sensitive information like voice notes or health data can be processed locally, keeping it private.\n\nNext, low-latency tasks. On-device AI can respond faster because it doesn't have to wait for cloud servers. For example, instant photo editing or real-time object detection. That's another point.\n\nThen, offline functionality. If the phone is in an area with no internet, on-device AI can still work. So, things like voice assistants or predictive text when there's no connectivity.\n\nBattery efficiency is another aspect. Processing on the phone reduces the need to send data over the network, which saves battery. So, features like background voice recognition or location tracking without constant internet.\n\nAlso, customization. On-device AI can be tailored to the user's preferences without",
+  "parameters": {
+    "maxTokens": 256,
+    "temperature": 0,
+    "topP": 1
+  },
+  "provenance": {
+    "modelShaSource": "commit",
+    "runnerForm": 2
+  },
+  "runtime": "litert-lm",
+  "schemaVersion": 1,
+  "task": "long-context-1024-gen256",
+  "timestamp": "2026-12-25T12:36:46Z"
+}

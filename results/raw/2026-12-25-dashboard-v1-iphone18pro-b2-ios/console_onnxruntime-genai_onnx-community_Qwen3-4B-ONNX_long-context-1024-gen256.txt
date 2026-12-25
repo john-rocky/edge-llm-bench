@@ -1,0 +1,174 @@
+Launched application with com.example.CoreMLLLMChat bundle identifier.
+Waiting for the application to terminate…
+YARDSTICK_METAL_DEVICE name=Apple A20 Pro GPU registry_id=4294968854
+ggml_metal_device_init: testing tensor API for f16 support
+ggml_metal_library_compile_pipeline: compiling pipeline: base = 'dummy_kernel', name = 'dummy_kernel'
+ggml_metal_library_compile_pipeline: loaded dummy_kernel                                  0x10b6d14e0 | th_max = 1024 | th_width =   32
+ggml_metal_device_init: testing tensor API for bfloat support
+ggml_metal_library_compile_pipeline: compiling pipeline: base = 'dummy_kernel', name = 'dummy_kernel'
+ggml_metal_library_compile_pipeline: loaded dummy_kernel                                  0x10b6d14e0 | th_max = 1024 | th_width =   32
+ggml_metal_library_init: using embedded metal library
+ggml_metal_library_compile_all: compiled 'fa_aux' library in 0.001 sec
+ggml_metal_library_compile_all: compiled 'fa_f8_e4m3' library in 0.001 sec
+ggml_metal_library_compile_all: compiled 'fa_f16' library in 0.005 sec
+ggml_metal_library_compile_all: compiled 'fa_f32' library in 0.001 sec
+ggml_metal_library_compile_all: compiled 'fa_q4_0' library in 0.002 sec
+ggml_metal_library_compile_all: compiled 'fa_q4_1' library in 0.001 sec
+ggml_metal_library_compile_all: compiled 'fa_q5_0' library in 0.001 sec
+ggml_metal_library_compile_all: compiled 'fa_q5_1' library in 0.014 sec
+ggml_metal_library_compile_all: compiled 'fa_q8_0' library in 0.002 sec
+ggml_metal_library_compile_all: compiled 'fa_tensor' library in 0.001 sec
+ggml_metal_library_compile_all: compiled 'fa_vec_f8_e4m3' library in 0.001 sec
+ggml_metal_library_compile_all: compiled 'fa_vec_f16' library in 0.005 sec
+ggml_metal_library_compile_all: compiled 'fa_vec_f32' library in 0.015 sec
+ggml_metal_library_compile_all: compiled 'fa_vec_q4_0' library in 0.013 sec
+ggml_metal_library_compile_all: compiled 'fa_vec_q4_1' library in 0.011 sec
+ggml_metal_library_compile_all: compiled 'fa_vec_q5_0' library in 0.010 sec
+ggml_metal_library_compile_all: compiled 'fa_vec_q5_1' library in 0.007 sec
+ggml_metal_library_compile_all: compiled 'fa_vec_q8_0' library in 0.008 sec
+ggml_metal_library_compile_all: compiled 'mul_mv' library in 0.009 sec
+ggml_metal_library_compile_all: compiled 'mul_mv_mma' library in 0.006 sec
+ggml_metal_library_compile_all: compiled 'mul_mm' library in 0.014 sec
+ggml_metal_library_compile_all: compiled 'mul_mm_tensor' library in 0.005 sec
+ggml_metal_library_compile_all: compiled 'quantize' library in 0.001 sec
+ggml_metal_library_compile_all: compiled 'softmax' library in 0.013 sec
+ggml_metal_library_compile_all: compiled 'norm' library in 0.011 sec
+ggml_metal_library_compile_all: compiled 'unary' library in 0.011 sec
+ggml_metal_library_compile_all: compiled 'binbcast' library in 0.013 sec
+ggml_metal_library_compile_all: compiled 'reduce' library in 0.013 sec
+ggml_metal_library_compile_all: compiled 'tri' library in 0.013 sec
+ggml_metal_library_compile_all: compiled 'ssm' library in 0.013 sec
+ggml_metal_library_compile_all: compiled 'wkv' library in 0.011 sec
+ggml_metal_library_compile_all: compiled 'gated_delta_net' library in 0.010 sec
+ggml_metal_library_compile_all: compiled 'solve_tri' library in 0.010 sec
+ggml_metal_library_compile_all: compiled 'rope' library in 0.010 sec
+ggml_metal_library_compile_all: compiled 'conv' library in 0.011 sec
+ggml_metal_library_compile_all: compiled 'upscale' library in 0.011 sec
+ggml_metal_library_compile_all: compiled 'argsort' library in 0.013 sec
+ggml_metal_library_compile_all: compiled 'pool' library in 0.011 sec
+ggml_metal_library_compile_all: compiled 'misc' library in 0.008 sec
+ggml_metal_library_compile_all: loaded 39 libraries from embedded data in 0.017 sec (max single = 0.015 sec)
+ggml_metal_rsets_init: creating a residency set collection (keep_alive = 180 s)
+ggml_metal_device_init: GPU name:   MTL0 (Apple A20 Pro GPU)
+ggml_metal_device_init: GPU family: MTLGPUFamilyApple11  (1011)
+ggml_metal_device_init: GPU family: MTLGPUFamilyMetal4  (5002)
+ggml_metal_device_init: simdgroup reduction   = true
+ggml_metal_device_init: simdgroup matrix mul. = true
+ggml_metal_device_init: has unified memory    = true
+ggml_metal_device_init: has bfloat            = true
+ggml_metal_device_init: has tensor            = true
+ggml_metal_device_init: use residency sets    = true
+ggml_metal_device_init: use shared buffers    = true
+ggml_metal_device_init: recommendedMaxWorkingSetSize  =  8589.95 MB
+YARDSTICK_BEGIN runtime=onnxruntime-genai model=onnx-community/Qwen3-4B-ONNX task=long-context-1024-gen256 runs=4 context_tokens=2048
+YARDSTICK_WARN context_tokens_forced=2048 below_estimate=2554
+YARDSTICK_NOTE ortgenai_load model=onnx-community/Qwen3-4B-ONNX revision=98ddba15d05dede4435afb63f13280abcdbc2a48 folder=onnxruntime/cpu_and_mobile/cpu-int4-kld-block-128 device_type=CPU ort=1.26.0 load_s=1.428 eos=151643,151645 max_length=2048 threads=engine-default processors=6 engine_default_threads=3(min(max(1,processors/2),16)) folder_intra_op_num_threads=none telemetry=ORT_DISABLE_TELEMETRY=1,api-disabled
+YARDSTICK_NOTE ortgenai_run prompt_tokens=1355 picked_tokens=256 decode_tokens=255 generator_ms=21.113 prefill_ms=27012.216 first_step_ms=0.079 decode_ms=16671.169 prefill_tok_s=50.16 decode_tok_s=15.30 engine_ttft_ms=27012.294 stop=length max_length=2048 sampler=greedy templated_sha256=e8cfb3f021c4ce7c00b3ea24d91950ad3f5dd8f64dceb58a5058be68539b0fd9
+YARDSTICK_NOTE ortgenai_text ["<think>\nOkay, the user wants me to list 25 distinct things that on-device AI can do that a cloud model can't. Each item needs two full sentences of explanation. And I need to number every item.\n\nFirst, I need to recall what on-device AI can do. On-device AI processes data locally on the phone, without sending it to the cloud. This has several advantages, like privacy, reduced latency, and lower data usage.\n\nSo, the things that on-device AI can do that cloud models can't would be things that require real-time processing, local data storage, or features that are not feasible with cloud-based models.\n\nNow, I need to think of 25 distinct things. Let me start brainstorming.\n\n1. Real-time language translation without internet. On-device AI can process and translate text in real-time, even without an internet connection. Cloud models would require an internet connection to perform the translation.\n\n2. Localized voice recognition for privacy. On-device AI can process voice recognition locally on the phone, without sending the audio data to the cloud. This ensures that the user's voice data is processed locally, maintaining privacy.\n\n3. On-device AI can perform real-time image processing for privacy. For example, a phone's on-device AI"]
+YARDSTICK_RUN_OK run=1 cold=1 decode_tok_s=15.30 decode_tok_s_wall=15.29 ttft_ms=27034 prefill_tok_s=50.2 prefill_tok_s_wall=50.1 prompt_tokens=1355 peak_mb=4863 median_mb=4076 median_resident_mb=3416 ctx=2048 tokens=255 thermal_initial=nominal thermal_final=nominal harness=2026-07-30-protocol-r4
+YARDSTICK_ENERGY run=1 state=charging battery_delta_pct=0.0 joules=nil (run too short, or plugged in/charging)
+YARDSTICK_WARN context_tokens_forced=2048 below_estimate=2554
+YARDSTICK_NOTE ortgenai_run prompt_tokens=1355 picked_tokens=256 decode_tokens=255 generator_ms=43.303 prefill_ms=29743.390 first_step_ms=0.084 decode_ms=23608.880 prefill_tok_s=45.56 decode_tok_s=10.80 engine_ttft_ms=29743.474 stop=length max_length=2048 sampler=greedy templated_sha256=e8cfb3f021c4ce7c00b3ea24d91950ad3f5dd8f64dceb58a5058be68539b0fd9
+YARDSTICK_NOTE ortgenai_text ["<think>\nOkay, the user wants me to list 25 distinct things that on-device AI can do that a cloud model can't. Each item needs two full sentences of explanation. And I need to number every item.\n\nFirst, I need to recall what on-device AI can do. On-device AI processes data locally on the phone, without sending it to the cloud. This has several advantages, like privacy, reduced latency, and lower data usage.\n\nSo, the things that on-device AI can do that cloud models can't would be things that require real-time processing, local data storage, or features that are not feasible with cloud-based models.\n\nNow, I need to think of 25 distinct things. Let me start brainstorming.\n\n1. Real-time language translation without internet. On-device AI can process and translate text in real-time, even without an internet connection. Cloud models would require an internet connection to perform the translation.\n\n2. Localized voice recognition for privacy. On-device AI can process voice recognition locally on the phone, without sending the audio data to the cloud. This ensures that the user's voice data is processed locally, maintaining privacy.\n\n3. On-device AI can perform real-time image processing for privacy. For example, a phone's on-device AI"]
+YARDSTICK_RUN_OK run=2 cold=0 decode_tok_s=10.80 decode_tok_s_wall=10.80 ttft_ms=29788 prefill_tok_s=45.6 prefill_tok_s_wall=45.5 prompt_tokens=1355 peak_mb=5204 median_mb=4419 median_resident_mb=4682 ctx=2048 tokens=255 thermal_initial=nominal thermal_final=nominal harness=2026-07-30-protocol-r4
+YARDSTICK_ENERGY run=2 state=charging battery_delta_pct=0.0 joules=nil (run too short, or plugged in/charging)
+YARDSTICK_WARN context_tokens_forced=2048 below_estimate=2554
+YARDSTICK_NOTE ortgenai_run prompt_tokens=1355 picked_tokens=256 decode_tokens=255 generator_ms=43.496 prefill_ms=33221.490 first_step_ms=0.112 decode_ms=27422.116 prefill_tok_s=40.79 decode_tok_s=9.30 engine_ttft_ms=33221.602 stop=length max_length=2048 sampler=greedy templated_sha256=e8cfb3f021c4ce7c00b3ea24d91950ad3f5dd8f64dceb58a5058be68539b0fd9
+YARDSTICK_NOTE ortgenai_text ["<think>\nOkay, the user wants me to list 25 distinct things that on-device AI can do that a cloud model can't. Each item needs two full sentences of explanation. And I need to number every item.\n\nFirst, I need to recall what on-device AI can do. On-device AI processes data locally on the phone, without sending it to the cloud. This has several advantages, like privacy, reduced latency, and lower data usage.\n\nSo, the things that on-device AI can do that cloud models can't would be things that require real-time processing, local data storage, or features that are not feasible with cloud-based models.\n\nNow, I need to think of 25 distinct things. Let me start brainstorming.\n\n1. Real-time language translation without internet. On-device AI can process and translate text in real-time, even without an internet connection. Cloud models would require an internet connection to perform the translation.\n\n2. Localized voice recognition for privacy. On-device AI can process voice recognition locally on the phone, without sending the audio data to the cloud. This ensures that the user's voice data is processed locally, maintaining privacy.\n\n3. On-device AI can perform real-time image processing for privacy. For example, a phone's on-device AI"]
+YARDSTICK_RUN_OK run=3 cold=0 decode_tok_s=9.30 decode_tok_s_wall=9.30 ttft_ms=33267 prefill_tok_s=40.8 prefill_tok_s_wall=40.7 prompt_tokens=1355 peak_mb=5205 median_mb=4419 median_resident_mb=4683 ctx=2048 tokens=255 thermal_initial=nominal thermal_final=nominal harness=2026-07-30-protocol-r4
+YARDSTICK_ENERGY run=3 state=charging battery_delta_pct=0.0 joules=nil (run too short, or plugged in/charging)
+YARDSTICK_WARN context_tokens_forced=2048 below_estimate=2554
+YARDSTICK_NOTE ortgenai_run prompt_tokens=1355 picked_tokens=256 decode_tokens=255 generator_ms=49.657 prefill_ms=34563.064 first_step_ms=0.115 decode_ms=29436.574 prefill_tok_s=39.20 decode_tok_s=8.66 engine_ttft_ms=34563.179 stop=length max_length=2048 sampler=greedy templated_sha256=e8cfb3f021c4ce7c00b3ea24d91950ad3f5dd8f64dceb58a5058be68539b0fd9
+YARDSTICK_NOTE ortgenai_text ["<think>\nOkay, the user wants me to list 25 distinct things that on-device AI can do that a cloud model can't. Each item needs two full sentences of explanation. And I need to number every item.\n\nFirst, I need to recall what on-device AI can do. On-device AI processes data locally on the phone, without sending it to the cloud. This has several advantages, like privacy, reduced latency, and lower data usage.\n\nSo, the things that on-device AI can do that cloud models can't would be things that require real-time processing, local data storage, or features that are not feasible with cloud-based models.\n\nNow, I need to think of 25 distinct things. Let me start brainstorming.\n\n1. Real-time language translation without internet. On-device AI can process and translate text in real-time, even without an internet connection. Cloud models would require an internet connection to perform the translation.\n\n2. Localized voice recognition for privacy. On-device AI can process voice recognition locally on the phone, without sending the audio data to the cloud. This ensures that the user's voice data is processed locally, maintaining privacy.\n\n3. On-device AI can perform real-time image processing for privacy. For example, a phone's on-device AI"]
+YARDSTICK_RUN_OK run=4 cold=0 decode_tok_s=8.66 decode_tok_s_wall=8.66 ttft_ms=34614 prefill_tok_s=39.2 prefill_tok_s_wall=39.1 prompt_tokens=1355 peak_mb=5206 median_mb=4420 median_resident_mb=4683 ctx=2048 tokens=255 thermal_initial=nominal thermal_final=fair harness=2026-07-30-protocol-r4
+YARDSTICK_ENERGY run=4 state=charging battery_delta_pct=0.0 joules=nil (run too short, or plugged in/charging)
+YARDSTICK_ALL_DONE
+The app terminated with the exit code 0.
+LAUNCH_TIMING first_line_s=0.3 begin_s=0.4 end_s=225.3
+Launched application with com.example.CoreMLLLMChat bundle identifier.
+Waiting for the application to terminate…
+YARDSTICK_METAL_DEVICE name=Apple A20 Pro GPU registry_id=4294968854
+ggml_metal_device_init: testing tensor API for f16 support
+ggml_metal_library_compile_pipeline: compiling pipeline: base = 'dummy_kernel', name = 'dummy_kernel'
+ggml_metal_library_compile_pipeline: loaded dummy_kernel                                  0x10d864f50 | th_max = 1024 | th_width =   32
+ggml_metal_device_init: testing tensor API for bfloat support
+ggml_metal_library_compile_pipeline: compiling pipeline: base = 'dummy_kernel', name = 'dummy_kernel'
+ggml_metal_library_compile_pipeline: loaded dummy_kernel                                  0x10d864f50 | th_max = 1024 | th_width =   32
+ggml_metal_library_init: using embedded metal library
+ggml_metal_library_compile_all: compiled 'fa_aux' library in 0.002 sec
+ggml_metal_library_compile_all: compiled 'fa_f8_e4m3' library in 0.000 sec
+ggml_metal_library_compile_all: compiled 'fa_f16' library in 0.001 sec
+ggml_metal_library_compile_all: compiled 'fa_f32' library in 0.001 sec
+ggml_metal_library_compile_all: compiled 'fa_q4_0' library in 0.004 sec
+ggml_metal_library_compile_all: compiled 'fa_q4_1' library in 0.003 sec
+ggml_metal_library_compile_all: compiled 'fa_q5_0' library in 0.001 sec
+ggml_metal_library_compile_all: compiled 'fa_q5_1' library in 0.008 sec
+ggml_metal_library_compile_all: compiled 'fa_q8_0' library in 0.006 sec
+ggml_metal_library_compile_all: compiled 'fa_tensor' library in 0.013 sec
+ggml_metal_library_compile_all: compiled 'fa_vec_f8_e4m3' library in 0.005 sec
+ggml_metal_library_compile_all: compiled 'fa_vec_f16' library in 0.005 sec
+ggml_metal_library_compile_all: compiled 'fa_vec_f32' library in 0.005 sec
+ggml_metal_library_compile_all: compiled 'fa_vec_q4_0' library in 0.015 sec
+ggml_metal_library_compile_all: compiled 'fa_vec_q4_1' library in 0.002 sec
+ggml_metal_library_compile_all: compiled 'fa_vec_q5_0' library in 0.014 sec
+ggml_metal_library_compile_all: compiled 'fa_vec_q5_1' library in 0.010 sec
+ggml_metal_library_compile_all: compiled 'fa_vec_q8_0' library in 0.012 sec
+ggml_metal_library_compile_all: compiled 'mul_mv' library in 0.005 sec
+ggml_metal_library_compile_all: compiled 'mul_mv_mma' library in 0.009 sec
+ggml_metal_library_compile_all: compiled 'mul_mm' library in 0.011 sec
+ggml_metal_library_compile_all: compiled 'mul_mm_tensor' library in 0.007 sec
+ggml_metal_library_compile_all: compiled 'quantize' library in 0.005 sec
+ggml_metal_library_compile_all: compiled 'softmax' library in 0.004 sec
+ggml_metal_library_compile_all: compiled 'norm' library in 0.004 sec
+ggml_metal_library_compile_all: compiled 'unary' library in 0.004 sec
+ggml_metal_library_compile_all: compiled 'binbcast' library in 0.005 sec
+ggml_metal_library_compile_all: compiled 'reduce' library in 0.005 sec
+ggml_metal_library_compile_all: compiled 'tri' library in 0.005 sec
+ggml_metal_library_compile_all: compiled 'ssm' library in 0.003 sec
+ggml_metal_library_compile_all: compiled 'wkv' library in 0.003 sec
+ggml_metal_library_compile_all: compiled 'gated_delta_net' library in 0.008 sec
+ggml_metal_library_compile_all: compiled 'solve_tri' library in 0.005 sec
+ggml_metal_library_compile_all: compiled 'rope' library in 0.004 sec
+ggml_metal_library_compile_all: compiled 'conv' library in 0.004 sec
+ggml_metal_library_compile_all: compiled 'upscale' library in 0.004 sec
+ggml_metal_library_compile_all: compiled 'argsort' library in 0.008 sec
+ggml_metal_library_compile_all: compiled 'pool' library in 0.005 sec
+ggml_metal_library_compile_all: compiled 'misc' library in 0.004 sec
+ggml_metal_library_compile_all: loaded 39 libraries from embedded data in 0.017 sec (max single = 0.015 sec)
+ggml_metal_rsets_init: creating a residency set collection (keep_alive = 180 s)
+ggml_metal_device_init: GPU name:   MTL0 (Apple A20 Pro GPU)
+ggml_metal_device_init: GPU family: MTLGPUFamilyApple11  (1011)
+ggml_metal_device_init: GPU family: MTLGPUFamilyMetal4  (5002)
+ggml_metal_device_init: simdgroup reduction   = true
+ggml_metal_device_init: simdgroup matrix mul. = true
+ggml_metal_device_init: has unified memory    = true
+ggml_metal_device_init: has bfloat            = true
+ggml_metal_device_init: has tensor            = true
+ggml_metal_device_init: use residency sets    = true
+ggml_metal_device_init: use shared buffers    = true
+ggml_metal_device_init: recommendedMaxWorkingSetSize  =  8589.95 MB
+YARDSTICK_BEGIN runtime=onnxruntime-genai model=onnx-community/Qwen3-4B-ONNX task=long-context-1024-gen256 runs=4 context_tokens=2048
+YARDSTICK_WARN context_tokens_forced=2048 below_estimate=2554
+YARDSTICK_NOTE ortgenai_load model=onnx-community/Qwen3-4B-ONNX revision=98ddba15d05dede4435afb63f13280abcdbc2a48 folder=onnxruntime/cpu_and_mobile/cpu-int4-kld-block-128 device_type=CPU ort=1.26.0 load_s=1.992 eos=151643,151645 max_length=2048 threads=engine-default processors=6 engine_default_threads=3(min(max(1,processors/2),16)) folder_intra_op_num_threads=none telemetry=ORT_DISABLE_TELEMETRY=1,api-disabled
+YARDSTICK_NOTE ortgenai_run prompt_tokens=1355 picked_tokens=256 decode_tokens=255 generator_ms=21.155 prefill_ms=27763.151 first_step_ms=0.081 decode_ms=17261.571 prefill_tok_s=48.81 decode_tok_s=14.77 engine_ttft_ms=27763.233 stop=length max_length=2048 sampler=greedy templated_sha256=e8cfb3f021c4ce7c00b3ea24d91950ad3f5dd8f64dceb58a5058be68539b0fd9
+YARDSTICK_NOTE ortgenai_text ["<think>\nOkay, the user wants me to list 25 distinct things that on-device AI can do that a cloud model can't. Each item needs two full sentences of explanation. And I need to number every item.\n\nFirst, I need to recall what on-device AI can do. On-device AI processes data locally on the phone, without sending it to the cloud. This has several advantages, like privacy, reduced latency, and lower data usage.\n\nSo, the things that on-device AI can do that cloud models can't would be things that require real-time processing, local data storage, or features that are not feasible with cloud-based models.\n\nNow, I need to think of 25 distinct things. Let me start brainstorming.\n\n1. Real-time language translation without internet. On-device AI can process and translate text in real-time, even without an internet connection. Cloud models would require an internet connection to perform the translation.\n\n2. Localized voice recognition for privacy. On-device AI can process voice recognition locally on the phone, without sending the audio data to the cloud. This ensures that the user's voice data is processed locally, maintaining privacy.\n\n3. On-device AI can perform real-time image processing for privacy. For example, a phone's on-device AI"]
+YARDSTICK_RUN_OK run=1 cold=1 decode_tok_s=14.77 decode_tok_s_wall=14.77 ttft_ms=27785 prefill_tok_s=48.8 prefill_tok_s_wall=48.8 prompt_tokens=1355 peak_mb=4862 median_mb=4074 median_resident_mb=4302 ctx=2048 tokens=255 thermal_initial=nominal thermal_final=nominal harness=2026-07-30-protocol-r4
+YARDSTICK_ENERGY run=1 state=charging battery_delta_pct=0.0 joules=nil (run too short, or plugged in/charging)
+YARDSTICK_WARN context_tokens_forced=2048 below_estimate=2554
+YARDSTICK_NOTE ortgenai_run prompt_tokens=1355 picked_tokens=256 decode_tokens=255 generator_ms=37.549 prefill_ms=30457.399 first_step_ms=0.084 decode_ms=21768.348 prefill_tok_s=44.49 decode_tok_s=11.71 engine_ttft_ms=30457.482 stop=length max_length=2048 sampler=greedy templated_sha256=e8cfb3f021c4ce7c00b3ea24d91950ad3f5dd8f64dceb58a5058be68539b0fd9
+YARDSTICK_NOTE ortgenai_text ["<think>\nOkay, the user wants me to list 25 distinct things that on-device AI can do that a cloud model can't. Each item needs two full sentences of explanation. And I need to number every item.\n\nFirst, I need to recall what on-device AI can do. On-device AI processes data locally on the phone, without sending it to the cloud. This has several advantages, like privacy, reduced latency, and lower data usage.\n\nSo, the things that on-device AI can do that cloud models can't would be things that require real-time processing, local data storage, or features that are not feasible with cloud-based models.\n\nNow, I need to think of 25 distinct things. Let me start brainstorming.\n\n1. Real-time language translation without internet. On-device AI can process and translate text in real-time, even without an internet connection. Cloud models would require an internet connection to perform the translation.\n\n2. Localized voice recognition for privacy. On-device AI can process voice recognition locally on the phone, without sending the audio data to the cloud. This ensures that the user's voice data is processed locally, maintaining privacy.\n\n3. On-device AI can perform real-time image processing for privacy. For example, a phone's on-device AI"]
+YARDSTICK_RUN_OK run=2 cold=0 decode_tok_s=11.71 decode_tok_s_wall=11.71 ttft_ms=30498 prefill_tok_s=44.5 prefill_tok_s_wall=44.4 prompt_tokens=1355 peak_mb=5204 median_mb=4418 median_resident_mb=4642 ctx=2048 tokens=255 thermal_initial=nominal thermal_final=fair harness=2026-07-30-protocol-r4
+YARDSTICK_ENERGY run=2 state=charging battery_delta_pct=0.0 joules=nil (run too short, or plugged in/charging)
+YARDSTICK_WARN context_tokens_forced=2048 below_estimate=2554
+YARDSTICK_NOTE ortgenai_run prompt_tokens=1355 picked_tokens=256 decode_tokens=255 generator_ms=46.564 prefill_ms=33828.312 first_step_ms=0.130 decode_ms=29622.004 prefill_tok_s=40.06 decode_tok_s=8.61 engine_ttft_ms=33828.442 stop=length max_length=2048 sampler=greedy templated_sha256=e8cfb3f021c4ce7c00b3ea24d91950ad3f5dd8f64dceb58a5058be68539b0fd9
+YARDSTICK_NOTE ortgenai_text ["<think>\nOkay, the user wants me to list 25 distinct things that on-device AI can do that a cloud model can't. Each item needs two full sentences of explanation. And I need to number every item.\n\nFirst, I need to recall what on-device AI can do. On-device AI processes data locally on the phone, without sending it to the cloud. This has several advantages, like privacy, reduced latency, and lower data usage.\n\nSo, the things that on-device AI can do that cloud models can't would be things that require real-time processing, local data storage, or features that are not feasible with cloud-based models.\n\nNow, I need to think of 25 distinct things. Let me start brainstorming.\n\n1. Real-time language translation without internet. On-device AI can process and translate text in real-time, even without an internet connection. Cloud models would require an internet connection to perform the translation.\n\n2. Localized voice recognition for privacy. On-device AI can process voice recognition locally on the phone, without sending the audio data to the cloud. This ensures that the user's voice data is processed locally, maintaining privacy.\n\n3. On-device AI can perform real-time image processing for privacy. For example, a phone's on-device AI"]
+YARDSTICK_RUN_OK run=3 cold=0 decode_tok_s=8.61 decode_tok_s_wall=8.61 ttft_ms=33877 prefill_tok_s=40.1 prefill_tok_s_wall=40.0 prompt_tokens=1355 peak_mb=5205 median_mb=4419 median_resident_mb=4641 ctx=2048 tokens=255 thermal_initial=fair thermal_final=fair harness=2026-07-30-protocol-r4
+YARDSTICK_ENERGY run=3 state=charging battery_delta_pct=0.0 joules=nil (run too short, or plugged in/charging)
+YARDSTICK_WARN context_tokens_forced=2048 below_estimate=2554
+YARDSTICK_NOTE ortgenai_run prompt_tokens=1355 picked_tokens=256 decode_tokens=255 generator_ms=46.836 prefill_ms=35425.339 first_step_ms=0.130 decode_ms=30496.340 prefill_tok_s=38.25 decode_tok_s=8.36 engine_ttft_ms=35425.469 stop=length max_length=2048 sampler=greedy templated_sha256=e8cfb3f021c4ce7c00b3ea24d91950ad3f5dd8f64dceb58a5058be68539b0fd9
+YARDSTICK_NOTE ortgenai_text ["<think>\nOkay, the user wants me to list 25 distinct things that on-device AI can do that a cloud model can't. Each item needs two full sentences of explanation. And I need to number every item.\n\nFirst, I need to recall what on-device AI can do. On-device AI processes data locally on the phone, without sending it to the cloud. This has several advantages, like privacy, reduced latency, and lower data usage.\n\nSo, the things that on-device AI can do that cloud models can't would be things that require real-time processing, local data storage, or features that are not feasible with cloud-based models.\n\nNow, I need to think of 25 distinct things. Let me start brainstorming.\n\n1. Real-time language translation without internet. On-device AI can process and translate text in real-time, even without an internet connection. Cloud models would require an internet connection to perform the translation.\n\n2. Localized voice recognition for privacy. On-device AI can process voice recognition locally on the phone, without sending the audio data to the cloud. This ensures that the user's voice data is processed locally, maintaining privacy.\n\n3. On-device AI can perform real-time image processing for privacy. For example, a phone's on-device AI"]
+YARDSTICK_RUN_OK run=4 cold=0 decode_tok_s=8.36 decode_tok_s_wall=8.36 ttft_ms=35474 prefill_tok_s=38.2 prefill_tok_s_wall=38.2 prompt_tokens=1355 peak_mb=5205 median_mb=4419 median_resident_mb=4641 ctx=2048 tokens=255 thermal_initial=fair thermal_final=fair harness=2026-07-30-protocol-r4
+YARDSTICK_ENERGY run=4 state=charging battery_delta_pct=0.0 joules=nil (run too short, or plugged in/charging)
+YARDSTICK_ALL_DONE
+The app terminated with the exit code 0.
+LAUNCH_TIMING first_line_s=0.4 begin_s=0.5 end_s=230.9
