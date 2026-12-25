@@ -58,7 +58,7 @@ def esc(text):
 
 def column(metric):
     """The name over a column of numbers. Memory's says on a page of its own what it counts."""
-    name = esc(METRIC[metric][0])
+    name = esc(HEADINGS[metric][0])
     return f'<a href="{MEMORY_PAGE}">{name}</a>' if metric == "mem_peak_mb" else name
 
 
@@ -83,6 +83,13 @@ def render(data, extra=""):
     for (_, device, processor, task), rows in data["pairs"].items():
         for count, row in enumerate(rows, 1):
             row["id"] = slug(device, processor, task, "helper", count)
+    for tables in (data["tables"], data["pairs"]):
+        for rows in tables.values():
+            for row in rows:
+                for n, other in enumerate(row.get("fold", ()), 1):
+                    other["id"] = slug(row["id"], "file", n)
+                for other in row.get("files", ()):
+                    other["id"] = row["id"]
     trials = trials_table(data)
     body = [top(data, bool(trials))]
 
@@ -125,7 +132,7 @@ def trials_table(data):
     for (platform, device, processor, _), rows in data["tables"].items():
         key = data["order"].key((platform, device, processor))
         shown = device_name(device, data["folder"].named())[0]
-        for row in rows:
+        for row in rows + [other for r in rows for other in r.get("fold", ())]:
             row["forms"] = {}
             row["untried"] = set()
             for rt, line in row["cells"].items():
@@ -362,7 +369,15 @@ class End:
         self.data = data
         self.texts, self.reasons, self.notes = {}, {}, Notes()
         self.place = ()
+        self.colours = {}
         self.shown = set()      # the rows whose speeds stand in a first table
+
+    def marks(self, row, metric, runtimes):
+        """A first table and a device table often show the same speeds. Paint those cells once."""
+        key = metric, tuple((rt, id(line["current"]), rt in runtimes) for rt, line in row["cells"].items()), row.get("folded", False)
+        if key not in self.colours:
+            self.colours[key] = S.visible_marks(row, metric, runtimes)
+        return self.colours[key]
 
     def file_row(self, point, metric, name):
         """Look for this exact file on the device, preferring the same test and processor."""
@@ -449,7 +464,8 @@ class Colours:
     def __init__(self, data, rows, runtimes, metrics, keep_row_marks=False):
         self.place = {row["id"]: f"{device_name(row['device'], data['folder'].named())[0]} {row['processor']}"
                       + (f" ({task})" if (task := task_name(row["task"])) else "") for row in rows}
-        self.of = {(row["id"], m): S.marks(row, m, runtimes) for row in rows for m in metrics}
+        paint = END.marks if END and END.data is data else S.visible_marks
+        self.of = {(row["id"], m): paint(row, m, runtimes) for row in rows for m in metrics}
         self.ranks = {}
         self.words, self.sentences, self.at_row = {}, {}, {}
         self.library = {}
@@ -718,13 +734,13 @@ def answers_entries(data):
 
 
 def answer_numbers(row, runtimes):
-    """{runtime: '138 of 300'} where two files of the row were asked the same 300 questions."""
+    """{runtime: '138 of 300'} for the files with a count."""
     return {rt: f"{one['right']} of {one['of']}" for rt, one in asked.counts({rt: row["cells"][rt] for rt in runtimes if rt in row["cells"]}).items()}
 
 
 def why_no_answers(line):
     """The note of a runtime that ran and has no number under the right answers."""
-    return ("Right answers: no other file of this row was asked the same 300 questions; its own count stands in its entry." if asked.count(line) else
+    return ("These counts used different questions or reply limits. Each count stands in its entry." if asked.count(line) else
             "Right answers: a file with this name was asked the 300 questions, but " + (
                 "its content (sha256) is not the one recorded for this row." if asked.contents_of(line) else "the record of this number does not say which content (sha256) it ran.")
             if asked.counted_by_name(line) else "Right answers: this file was not asked the 300 questions.")
@@ -734,7 +750,7 @@ def wrong_answers(data):
     """The files that got one of the four short questions wrong, each with the question and what it said."""
     out = {}
     for rows in data["tables"].values():
-        for row in rows:
+        for row in S.all_files(rows):
             for rt, line in row["cells"].items():
                 record = asked.of(line)["record"]
                 if record and (missed := asked.wrong(record)):
@@ -860,8 +876,8 @@ def word_entries(data):
                        "weights it reads straight from a file (a few programs on a Mac, ExecuTorch among them: what they "
                        "held in RAM, loading included). Android and Windows: what it held in RAM, loading included; on Android "
                        "part of the GPU's memory is missing. What a GPU held is a second number, never added to the first."),
-            ("Bits", "how finely the model file stores each weight. Fewer bits: a smaller file, usually faster, less exact. They stand beside the model's "
-                     "name; where the files of a row differ, one figure for each file, in the order of the columns."),
+            ("Bits", "how finely the model file stores each weight. Fewer bits: a smaller file, usually faster, less exact. Each model's entry names the file and its bits for each runtime. "
+                     "Open Other files below a table to see the other sizes."),
             *answers_entries(data))
 
 
@@ -1157,10 +1173,30 @@ def stand_tables(data, rows, alone, before, name):
                 f'</summary><p>{", ".join(f"""<a href="#{r["id"]}">{esc(row_label(r))}</a>""" for r in alone)}</p></details>')
     if before:
         out += f'<details><summary>{plural(len(before), "more model")} without two numbers of the last {S.STALE_WEEKS} weeks</summary>{first_table(data, before, name, dated=True)}</details>'
-    return out
+    return out + other_files(data, rows + before, name)
+
+
+def other_files(data, rows, name=None):
+    """One fold per table. Links in the fold go to the model entry in the device section."""
+    others = [other for row in rows for other in row.get("fold", ())]
+    current = [r for r in map(S.now, others) if r]
+    if not current:
+        return ""
+    if name:
+        content = first_table(data, current, name)
+    else:
+        content = number_tables(data, current)
+        before = [r for r in others if any(line["stands"] or line["own"] and not line["newest"] for line in r["cells"].values())]
+        if before:
+            content += '<h4 class="more-versions">Other versions</h4>' + number_tables(data, before, dated=True)
+        charts = "".join(chart(row, data["last"]) for row in others)
+        if charts:
+            content += f'<div class="charts">{charts}</div>'
+    return f'<details><summary>Other files of these models ({plural(len(current), "row")})</summary>{content}</details>'
 
 
 OF_WHICH = "of 300 school maths questions"
+HEADINGS = {**METRIC, "answers": ("Right answers", OF_WHICH, "of 300")}
 MOST_COLUMNS = 12      # of numbers beside each other on a laptop
 
 
@@ -1206,13 +1242,15 @@ def library_of(point):
 
 
 def without_repeat(row, runtimes):
-    """Leave out the column that forces the default CPU library."""
+    """Leave out the column that forces the default CPU library. With another model file it is no repeat."""
     library = default_library(row)
     forced = f"LiteRT-LM ({library})"
     cells = row["cells"]
     if library not in ("XNNPACK", "YNNPACK") or forced not in runtimes or forced not in cells:
         return row
     if not cells[forced]["current"]["decode_tps"]:
+        return row
+    if len({judge.file_of(cells[rt]["current"]["a"]) for rt in ("LiteRT-LM", forced)}) > 1:
         return row
     return without_column(row, forced)
 
@@ -1244,6 +1282,24 @@ def displayed(rows, runtimes):
     return shown, [rt for rt in runtimes if rt not in hidden or any(rt in r["cells"] and r["cells"][rt]["current"]["decode_tps"] for r in shown)]
 
 
+def answer_line(row, rt, colours, counts):
+    """The count and its own mark, under the reply speed only."""
+    if count := counts.get(rt):
+        count = count.replace(" of ", "/")
+        return f'<small class="right">{esc(count)} right{colours.answer(row, rt)}</small>'
+    return ""
+
+
+def missing_counts(rows, runtimes, answers):
+    """Each displayed reply speed counts once. Empty cells do not count."""
+    shown = [rt in answers[row["id"]] for row in rows for rt in runtimes
+             if rt in row["cells"] and S.printed(row["cells"][rt]["current"], "decode_tps")[0]]
+    if not shown:
+        return ""
+    n = shown.count(False)
+    return f'<p class="notes">Right answers: {OF_WHICH}, under the reply speed. {n} of {len(shown)} {"has" if n == 1 else "have"} no count yet.</p>'
+
+
 def first_table(data, rows, name, dated=False):
     """One table for a laptop, the runtimes at the head of each group of columns, and for a phone's width the same numbers with the
     runtime's name beside them. dated: every number with its version and day, because the columns hold several."""
@@ -1258,24 +1314,18 @@ def first_table(data, rows, name, dated=False):
     colours = Colours(data, rows, runtimes, S.SPEEDS)
     if not dated:
         colours.cpu_heading(rows, runtimes)
-    # where the counts are a table of their own on a laptop, it has the rows with a count, and one line says how many have none
-    bare = set() if "answers" not in groups or (len(groups) - 1) % size else {row["id"] for row in rows if not any(map(asked.count, row["cells"].values()))}
-    if bare:
-        colours.sentences[f"Right answers: {len(bare)} of the {len(rows)} rows of this list have no count yet."] = None
 
     def groups_of(row):
-        return [g for g in groups if g != "answers" or row["id"] not in bare]
+        return groups if answers[row["id"]] else S.SPEEDS
 
-    def number_cell(row, rt, group, css=""):
+    def number_cell(row, rt, group, css="", wide=False):
+        counts = answers[row["id"]]
         if group == "answers":
-            said = answers[row["id"]].get(rt)
-            if said:
-                classes, inner = "", esc(said) + colours.answer(row, rt)
-            else:
-                why = why_no_answers(row["cells"][rt]) if rt in row["cells"] else why_missing(data, row, rt)
-                classes, inner = "soft", "—" + END.notes.mark(why)
+            classes, inner = "", esc(counts[rt]) + colours.answer(row, rt) if rt in counts else ""
         else:
             classes, inner = small_cell(row, rt, group, versions, colours, dated)
+            if wide and group == "decode_tps" and classes != "soft":
+                inner += answer_line(row, rt, colours, counts)
         classes = " ".join(filter(None, (css, classes)))
         return f'<td class="{classes}">{inner}</td>' if classes else f"<td>{inner}</td>"
 
@@ -1283,14 +1333,16 @@ def first_table(data, rows, name, dated=False):
         return f'<th scope="col"{marked(rt, css)}>{band(rt, "" if dated else colours.version(rt, versions[rt]))}</th>'
 
     wide = ""
-    for at in range(0, len(groups), size):
-        some = groups[at:at + size]
+    for at in range(0, len(S.SPEEDS), size):
+        some = S.SPEEDS[at:at + size]
         over = "".join(f'<th colspan="{len(runtimes)}" class="metric">{esc(title[g][0])} <small>{esc(title[g][1])}</small></th>' for g in some)
         names = "".join(runtime_head(rt, "first" if not i else "") for _ in some for i, rt in enumerate(runtimes))
         body = "".join(f'<tr><th scope="row">{row_name(row, runtimes, colours.row(row))}</th>'
-                       + "".join(number_cell(row, rt, g, "first" if not i else "") for g in some for i, rt in enumerate(runtimes)) + "</tr>" for row in rows if some != ["answers"] or row["id"] not in bare)
+                       + "".join(number_cell(row, rt, g, "first" if not i else "", wide=True) for g in some for i, rt in enumerate(runtimes)) + "</tr>" for row in rows)
         wide += (f'<table class="lead"><thead><tr><th rowspan="2" class="device">{esc(name[0])}<small>{esc(name[1])}</small></th>{over}</tr>'
                  f'<tr>{names}</tr></thead><tbody>{body}</tbody></table>' + shown_notes(rows, runtimes, some))
+        if "decode_tps" in some:
+            wide += missing_counts(rows, runtimes, answers)
     over = {g: f"<th>{esc({'prompt_tps': 'prompt'}.get(g, lower(title[g][0]).split(' speed')[0]))}</th>" for g in groups}
     cards = "".join(f'<div class="one"><h4>{row_name(row, [rt for rt in runtimes if rt in row["cells"]], colours.row(row))}</h4>'
                     f'<table class="by-model"><thead><tr><th></th>{"".join(over[g] for g in groups_of(row))}</tr></thead><tbody>'
@@ -1376,6 +1428,8 @@ def own_notes(point, metric, newest):
     out = [(f"older version {version_name(point['engine'])}",) * 2] if newest and point["engine"] != newest else []
     if metric not in S.SPEEDS and metric != "ttft_ms":
         return out
+    if metric != "decode_tps" and (why := point["a"].get("other_file")) and point["a"].get("replaced"):
+        out.append((judge.note_words(why), why))
     if said := runs_apart(point, metric):
         out.append(("its runs lie far apart", f"The runs of this number lie far apart: {said}"))
     if cores := S.load_beside(point):
@@ -1649,7 +1703,7 @@ def device_sections(data):
 def device_tables(data, platform, device):
     tables = {(processor, task): rows for (p, d, processor, task), rows in data["tables"].items() if (p, d) == (platform, device)}
     pairs = {(processor, task): rows for (p, d, processor, task), rows in data["pairs"].items() if (p, d) == (platform, device)}
-    points = [p for rows in (*tables.values(), *pairs.values()) for row in rows for line in row["cells"].values() for p in line["points"]]
+    points = [p for rows in (*tables.values(), *pairs.values()) for row in S.all_files(rows) for line in row["cells"].values() for p in line["points"]]
     fresh = [p for p in points if p["sitting"] in data["last"]]
     newest = max(points, key=lambda p: p["time"])
     systems = sorted({system_name(platform, o) for p in (fresh or [newest]) for o in p["os"]})
@@ -1743,6 +1797,7 @@ def task_block(data, rows, unfolded=False):
     if before:
         END.add("The tests", OTHER)
         out += ['<h4 class="more-versions">Other versions</h4>', number_tables(data, before, dated=True, unfolded=unfolded)]
+    out.append(other_files(data, rows))
     drawn = [c for c in (chart(row, data["last"]) for row in rows) if c]
     if drawn:
         shown = dict.fromkeys(rt for row in rows for rt in chart_pair(row, data["last"]))
@@ -1864,8 +1919,13 @@ def memory_words(rows):
 def cell(data, row, rt, metric, versions, notes, colours):
     """-> (css class, inner HTML) of one number."""
     line = row["cells"].get(rt)
+    if metric == "answers":
+        count = answer_numbers(row, row["cells"]).get(rt)
+        return "", esc(count) + colours.answer(row, rt) if count else ""
     if line is None:
         return "soft", f"—{notes.mark(why_missing(data, row, rt))}"
+    if line.get("unavailable"):
+        return "soft", "—" + notes.mark(line["current"]["unavailable"])
     point = line["current"]
     value, span = S.printed(point, metric)
     old = point["sitting"] not in data["last"]
@@ -1933,6 +1993,7 @@ def why_missing(data, row, rt):
 
 def wide_table(data, rows, runtimes, notes, colours, dated=False, metrics=S.METRICS):
     versions = {} if dated else newest_versions(rows, runtimes)
+    answers = {row["id"]: answer_numbers(row, row["cells"]) for row in rows} if "decode_tps" in metrics else {}
     headings = colours.cpu_versions if dated else versions
     second = "".join(f'<th scope="col"{marked(rt, "first" if i == 0 else "")}>{band(rt, colours.version(rt, headings[rt]) if rt in headings else "")}</th>'
                      for _ in metrics for i, rt in enumerate(runtimes))
@@ -1942,14 +2003,17 @@ def wide_table(data, rows, runtimes, notes, colours, dated=False, metrics=S.METR
         for metric in metrics:
             for i, rt in enumerate(runtimes):
                 classes, inner = cell(data, row, rt, metric, versions, notes, colours)
+                if metric == "decode_tps" and classes != "soft":
+                    inner += answer_line(row, rt, colours, answers[row["id"]])
                 classes = " ".join(c for c in ("first" if i == 0 else "", classes) if c)
                 cells.append(f'<td class="{classes}">{inner}</td>' if classes else f"<td>{inner}</td>")
         body.append(f'<tr><th scope="row">{row_name(row, runtimes, colours.row(row))}</th>{"".join(cells)}</tr>')
-    first = "".join(f'<th colspan="{len(runtimes)}" class="metric">{column(m)} <small>{esc(METRIC[m][1])}</small></th>' for m in metrics)
+    first = "".join(f'<th colspan="{len(runtimes)}" class="metric">{column(m)} <small>{esc(HEADINGS[m][1])}</small></th>' for m in metrics)
     name = f"{device_name(rows[0]['device'], data['folder'].named())[0]} · {rows[0]['processor']}"
     return (f'<div><table class="lead wide"><thead><tr><th rowspan="2" class="device">{esc(name)}'
             f'<small>{esc(lower(task_words(rows[0]["task"], rows)[0]))}</small></th>{first}</tr><tr>{second}</tr></thead>'
-            f'<tbody>{"".join(body)}</tbody></table>' + shown_notes(rows, runtimes, metrics) + '</div>')
+            f'<tbody>{"".join(body)}</tbody></table>'
+            + (missing_counts(rows, runtimes, answers) if answers else "") + shown_notes(rows, runtimes, metrics) + '</div>')
 
 
 def figure(point):
@@ -1977,13 +2041,18 @@ def bits_of(row, runtimes):
 def row_name(row, runtimes, star=""):
     """The model, the marks of its row and small its bits: where the files differ, one figure for each of these runtimes, the columns or
     lines beside the name, in their order; a dash where a runtime has no number."""
-    bits = bits_of(row, runtimes)
+    bits = bits_of(row, runtimes) if row.get("folded") else ""
+    if bits:
+        files = [S.file_title(row["cells"][rt]) for rt in runtimes if rt in row["cells"]]
+        bits += "".join(f", {name}" for name in dict.fromkeys(files) if name not in bits)
     return f'<a href="#{row["id"]}">{esc(model_words(row["model"]))}</a>{star}' + (f"<small>{esc(bits)}</small>" if bits else "")
 
 
 def narrow_card(data, row, runtimes, notes, colours, dated=False, metrics=S.METRICS):
     here = [rt for rt in runtimes if rt in row["cells"]]
     versions = newest_versions([row], here)
+    if "decode_tps" in metrics and answer_numbers(row, here):
+        metrics = (*metrics, "answers")
     lines = []
     for rt in here:
         cells = []
@@ -1992,7 +2061,7 @@ def narrow_card(data, row, runtimes, notes, colours, dated=False, metrics=S.METR
             cells.append(f'<td class="{classes}">{inner}</td>' if classes else f"<td>{inner}</td>")
         when = f"{colours.version(rt, versions[rt])}{', ' + day(row['cells'][rt]['current']['captured'], short=True) if dated and row['cells'][rt]['current']['sitting'] in data['last'] else ''}"
         lines.append(f'<tr><th scope="row"{marked(rt)}>{name_html(rt)}<small>{esc(when)}</small></th>{"".join(cells)}</tr>')
-    head = "".join(f"<th>{column(m)}<small>{esc(METRIC[m][2])}</small></th>" for m in metrics)
+    head = "".join(f"<th>{column(m)}<small>{esc(HEADINGS[m][2])}</small></th>" for m in metrics)
     return (f'<div class="card"><h4>{row_name(row, here, colours.row(row))}</h4><table><thead><tr><th></th>{head}</tr></thead>'
             f'<tbody>{"".join(lines)}</tbody></table>' + shown_notes([row], here, metrics) + '</div>')
 
@@ -2316,8 +2385,20 @@ def reasons_block(row):
 
 
 def run_details(data, row):
-    parts = [reasons_block(row)]
-    parts += [run_block(data, rt, line) for rt, line in sorted(row["cells"].items(), key=lambda kv: (kv[0] != data["subject"], kv[0]))]
+    parts = []
+    contexts = {line["context"] for one in (row, *row.get("fold", ())) for line in one["cells"].values()}
+    for rt, line in sorted(row["cells"].items()):
+        if rt in row.get("eligible", ()):
+            point = (line["stands"] or line)["current"]
+            name = S.file_title(line)
+            context = f", context of {int(line['context']):,} tokens" if line["context"] else ", context not recorded"
+            parts.append(f'<p>Front file for {esc(rt)} is <code>{esc(name)}</code> ({esc(point["bits"]["text"])}){context if len(contexts) > 1 else ""}.</p>')
+        for other, _, _, why in row.get("waiting", {}).get(rt, ()):
+            parts.append(f'<p>A faster file ({esc(S.file_title(other))}) waits. It is {esc(why)}.</p>')
+    parts.append(reasons_block(row))
+    for other in row.get("fold", ()):
+        parts.append(f'<div id="{other["id"]}">{esc(row_label(other))}{reasons_block(other)}</div>')
+    parts += [run_block(data, rt, line) for rt, line in sorted(row["cells"].items(), key=lambda kv: (kv[0] != data["subject"], kv[0])) if not line.get("unavailable")]
     parts += [run_block(data, line["runtime"], line, older=True) for line in row["older"]]
     return (f'<details class="runs" id="{row["id"]}"><summary>{esc(row_label(row))}: commands, runs and earlier numbers</summary>'
             + "".join(parts) + "</details>")

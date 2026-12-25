@@ -7,6 +7,27 @@ The HTML page and printed lines from `./bench page` start with the devices and p
 The remaining tables follow by device (listed devices in order, then others by name ignoring case) and processor
 (CPU, GPU, NPU), with devices measured in the last run first in each group.
 
+## One row per model on the results page
+
+Each device, processor and task has one row per model. The first screen counts each listed model once
+at each place, even when it has no runs yet. Each runtime shows one file across all sizes. The prompt
+speed, reply speed, first token, memory and [right answers](right-answers.md) come from that file.
+Open the model's entry to see the file names and bits, and the context length where a model was measured with more than one. Open **Other files of these models** under
+the table to see the other rows with their colours.
+
+Only public files that pass the text check can take the front place.
+An earlier file can lead too. When its repository has put another content under the same name,
+the number keeps its place with a mark until the new content has a number of its own there.
+For each file take its line from the last run, or its newest line if it missed that run.
+Compare all numbered releases together. If only builds between releases have numbers,
+keep the former cell. An older release carries its version and day.
+Add the time to read the prompt, the time to write the reply and the wait for the first token.
+Use the same lengths for all files of a runtime. Leave out a time if any of them lacks it.
+The smallest sum wins among files that meet the rule for right answers.
+If none can lead, the previous number and its note stay in the table.
+[Files described as tests](../models/public-files.tsv) appear only under **Other files of these models**.
+They have no order or colour.
+
 ## Each number
 
 | Number | What it is | Unit | Better | Detail |

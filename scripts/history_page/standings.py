@@ -21,9 +21,11 @@ import os
 import re
 import statistics
 
+import asked
 import changed
 import cpu_library
 import lab_pairs
+import public_files
 import render_leaderboard as judge
 import run_flags
 import same_way
@@ -521,6 +523,16 @@ def marks(row, metric, runtimes=None):
                                    if x["outdated"] and not judge.release_mark(x["current"]["a"])})
 
 
+def visible_marks(row, metric, runtimes=None):
+    """Keep the colours and order. The file sizes are in the entry and the folded rows."""
+    found = marks(row, metric, runtimes)
+    if "eligible" not in row:
+        return found
+    note = found.note if not found.note or found.note[0] != "files of different bits" else None
+    notes = {rt: rest for rt, values in found.notes.items() if (rest := [pair for pair in values if pair[0] != "other bits"])}
+    return found._replace(note=note, notes=notes)
+
+
 def _of_the_line(rule, row, metric, colours=False):
     points = {rt: p for rt, p in equals(row).items() if regression_value(p, metric)}
     if metric == "mem_peak_mb" or len(points) < 2:
@@ -602,9 +614,22 @@ def build_pairs(lines, last, subject=None):
 
 
 def build_rows(lines, last, subject=None):
-    """Lines -> {(platform, device, processor, task): [row]}. A row holds one line per runtime; the files of one model
-    get rows of their own when a runtime ran it at two sizes. Without the runs of build_pairs."""
+    """Lines -> {(platform, device, processor, task): [row]}. Each model has one row. Other files go below it. Without the runs of build_pairs."""
     return _rows([line for line in lines if not drafter_of(line["arm"])], last, subject)
+
+
+def file_title(line):
+    """MLX uses a whole repository. Its file field can be a revision."""
+    if line.get("arm") in ("mlx-swift", "mlx-lm"):
+        return line["repo"]
+    return line["file"] or line["repo"]
+
+
+def _test_only(line):
+    """Keep a link to the folded test file without putting its speed in the front row."""
+    why = "Only a test file ran here. See Other files of these models."
+    point = dict(line["current"], **dict.fromkeys(METRICS), gpu_mem=None, unavailable=why, status="unavailable", not_again=why)
+    return dict(line, current=point, points=[], every=[], stands=None, steps={}, files={}, again={}, unavailable=True)
 
 
 def _rows(lines, last, subject):
@@ -616,29 +641,124 @@ def _rows(lines, last, subject):
         key = line["platform"], line["arm"], judge.file_of(line["current"]["a"])
         runs[key] = max(runs[key], *(p["captured"] for p in line["points"]))
         slots[(line["platform"], line["device"], line["processor"], line["task"], line["model"])][line["runtime"]].append(line)
-    for (platform, device, processor, task, model), columns in slots.items():
-        live, older = {}, []
-        for runtime, found in columns.items():
+    for key, columns in slots.items():
+        platform, device, processor, task, model = key
+        base = dict(platform=platform, device=device, processor=processor, task=task, model=model, subject=subject)
+        for found in columns.values():
             found.sort(key=lambda x: x["current"]["time"], reverse=True)
-            live[runtime] = []
-            for size in {x["current"]["bits"]["class"] for x in found}:
-                same = [x for x in found if x["current"]["bits"]["class"] == size]
-                live[runtime] += [x for x in same if x["current"]["sitting"] in last] or same[:1]
-            older += [x for x in found if not any(x is y for y in live[runtime])]
-        # of several files of one runtime and size, the comparison reads the one with the fastest whole task (render_leaderboard.read_files)
-        shown = [x for found in live.values() for x in found]
-        read = judge.read_files(platform, task, {n: _asked(x["current"]) for n, x in enumerate(shown) if x["current"]["decode_tps"]},
-                                failed[platform, device], runs)
-        for n, x in enumerate(shown):
-            x["current"]["a"] = read[n][1] if n in read else x["current"]["a"]
-        for number, (label, cells, spare) in enumerate(_split(live, subject or PIVOT)):
-            row = {"model": model, "label": label, "cells": cells, "older": (spare + older) if number == 0 else spare,
-                   "platform": platform, "device": device, "processor": processor, "task": task, "subject": subject}
-            row["against"] = reference(row)
-            tables[(platform, device, processor, task)].append(row)
+        previous_rows = _fold(base, columns, last, failed[platform, device], runs)
+        cells, waiting, eligible = {}, {}, set()
+        for runtime, found in columns.items():
+            chosen, waits = judge.front_file(platform, task, found, failed[platform, device], asked.identity, last)
+            if chosen:
+                eligible.add(runtime)
+            else:
+                # Keep the first former number, with its own notes, even when it cannot lead.
+                former = [x for row in previous_rows if (x := row["cells"].get(runtime)) and not public_files.test_file(x["current"]["model_id"])]
+                chosen = next((x for x in former if (x["stands"] or x)["current"]["decode_tps"]), None)
+                if not chosen:
+                    chosen = former[0] if former else _test_only(found[0])
+            cells[runtime] = chosen
+            if waits:
+                waiting[runtime] = waits
+        _mark_other_files(platform, task, columns, cells, last, failed[platform, device], runs)
+        others = [x for rt, found in columns.items() for x in found if x["every"] is not cells[rt]["every"]]
+        row = dict(base, label="", cells=cells, older=others, waiting=waiting, eligible=eligible)
+        row["against"] = reference(row)
+        row["fold"] = [old for old in previous_rows if old["cells"].keys() != cells.keys()
+                       or any(x["every"] is not cells[rt]["every"] for rt, x in old["cells"].items())]
+        # A file may occur in several old rows. Give its news one home.
+        row["files"] = []
+        for line in others:
+            label = bits_label(line["current"]["bits"]["class"])
+            name = file_title(line)
+            other = dict(base, label=f"{label}, {name}", cells={line["runtime"]: line}, older=[])
+            other["against"] = reference(other)
+            row["files"].append(other)
+        tables[key[:4]].append(row)
     for rows in tables.values():
-        rows.sort(key=lambda r: (model_size(r["model"]), r["model"], r["label"]))
+        rows.sort(key=lambda r: (model_size(r["model"]), r["model"]))
     return dict(tables)
+
+
+def _mark_other_files(platform, task, columns, cells, last, failed, runs):
+    """Read the whole comparison, including the alternatives behind the front row.
+    A front number for another file keeps its colour and reason but proves no order, even at equal bits."""
+    numbers = {}
+    for rt, found in columns.items():
+        for line in judge.newest_files(found, asked.identity, last):
+            point = (line["stands"] or line)["current"]
+            if point["decode_tps"]:
+                numbers[rt, asked.identity(line["stands"] or line)] = _asked(point)
+    read = judge.read_files(platform, task, numbers, failed, runs)
+    for rt, line in cells.items():
+        shown = line["stands"] or line
+        point = shown["current"]
+        if not point["decode_tps"]:
+            continue
+        _, a = read.get((rt, asked.identity(shown)), _asked(point))
+        if a.get("other_file"):
+            # Give only this row the stricter mark. The fold still has the original comparison.
+            marked = dict(shown, current=dict(point, a=dict(point["a"], other_file=a["other_file"], replaced=True)))
+            cells[rt] = dict(line, stands=marked) if line["stands"] else marked
+
+
+def previous(lines, last, subject):
+    """The same front rows before the last post. Reuse its points without reading any records again."""
+    earlier = []
+    for line in lines:
+        points = [p for p in line["every"] if p["sitting"] not in last]
+        if not points:
+            continue
+        old = dict(line, every=points, points=[p for p in line["points"] if p["sitting"] not in last])
+        newest = max(version_key(p["engine"]) or () for p in points)
+        _stand(old, [p for p in points if (version_key(p["engine"]) or ()) == newest])
+        earlier.append(old)
+    mark_standing(earlier)
+    mark_newest(earlier, set())
+    return build_rows(earlier, set(), subject)
+
+
+def _fold(base, columns, last, failed, runs):
+    """Keep the former comparisons and their colours. Their file notes belong to them alone."""
+    live = {}
+    for runtime, found in columns.items():
+        live[runtime] = []
+        for size in sorted({x["current"]["bits"]["class"] for x in found}, key=str):
+            same = [x for x in found if x["current"]["bits"]["class"] == size]
+            ordinary = [x for x in same if not public_files.test_file(x["current"]["model_id"])]
+            live[runtime] += [x for x in ordinary if x["current"]["sitting"] in last] or ordinary[:1]
+            live[runtime] += [x for x in same if public_files.test_file(x["current"]["model_id"])]
+    shown = [x for found in live.values() for x in found]
+    read = judge.read_files(base["platform"], base["task"], {id(x): _asked(x["current"]) for x in shown if x["current"]["decode_tps"]},
+                            failed, runs)
+
+    def marked(line):
+        point = line["current"]
+        if id(line) in read and point["a"] is not read[id(line)][1]:
+            return dict(line, current=dict(point, a=read[id(line)][1]))
+        return dict(line)
+
+    copies = {rt: [marked(x) for x in found] for rt, found in live.items()}
+    split = _split(copies, base["subject"] or PIVOT)
+    used = {id(x) for _, cells, _ in split for x in cells.values()}
+    for rt, found in copies.items():
+        for x in found:
+            if id(x) not in used:
+                split.append((bits_label(x["current"]["bits"]["class"]), {rt: x}, []))
+    out = []
+    for label, cells, _ in sorted(split, key=lambda part: part[0]):
+        row = dict(base, label=label, cells=cells, older=[], folded=True)
+        row["against"] = reference(row)
+        out.append(row)
+    return out
+
+
+def all_files(rows):
+    """Each line once, with the front numbers together and the rest named by file."""
+    for row in rows:
+        yield row
+        yield from row.get("files", ())
 
 
 def _split(live, pivot):
@@ -659,7 +779,7 @@ def _split(live, pivot):
             if main:
                 cells[pivot] = main
             used = {id(x) for x in cells.values()} | {id(x) for x in part.get(pivot) or []}
-            name = f"{label}, {main['file']}" if number and main["file"] != mains[0]["file"] else label
+            name = f"{label}, {file_title(main)}" if number and file_title(main) != file_title(mains[0]) else label
             if len(contexts) > 1:
                 name += f", context of {int(main['context']):,} tokens" if main["context"] else ", context not recorded"
             out.append((name, cells, [x for found in part.values() for x in found if id(x) not in used] if not number else []))
@@ -731,6 +851,8 @@ def head_task(tables, platform, device, processor):
 
 def why_empty(point, metric):
     """Why a point has no number for a metric, in words."""
+    if point.get("unavailable"):
+        return point["unavailable"]
     if gone := next((r["_withdrawn"] for r in point["rows"] if r.get("_withdrawn")), ""):
         return gone
     kind, _, detail = point["status"].partition(":")

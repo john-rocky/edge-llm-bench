@@ -31,8 +31,9 @@ def text(data, link="", at=""):
         return _with_link(_joined(empty_reason(data), missing_words(data, data["missing"]), cut_line(data)), link) + "\n"
     found, own = data["changes"], own_lines(data)
     said = {c["line"]["own"] for c in (*found["new"], *found["moved"])} | {own_build(m["version"]) for m in data["missing"]}
-    archives = archives_line(data, said)        # the others stand in the line of their build
-    files, heard = file_line(data), any(c["tell"] for c in found["files"])
+    switches = front_changes(data)
+    archives = _joined(*switches.values(), archives_line(data, said))        # the others stand in the line of their build
+    files, heard = file_line(data, switches), any(c["tell"] for c in found["files"] if id(c["line"]) not in switches)
     own, archives = own + [files] * heard, _joined(archives, "" if heard else files)
     released, step = [c for c in found["new"] if not c["line"]["own"]], step_line(data, at) if at else ""
     if not released and not found["versions"]:
@@ -335,7 +336,7 @@ def releases(row, runtimes=None):
 def green(row, metric, mine=None, runtimes=None):
     """(the runtimes whose number is green in a row, does the row carry a ※), by the function that paints it (standings.marks). mine: the runtime that the
     row is read from; no runtime is named where its number is held against no other, for a number alone has no colour and a grey one is left out."""
-    found = S.marks(row, metric, releases(row, runtimes))
+    found = S.visible_marks(row, metric, releases(row, runtimes))
     held = not mine or any(mine in pair for pair in found.pairs)
     return [rt for rt, rank in found.marks.items() if rank == "best" and held], bool(found.note or found.wide or found.notes)
 
@@ -879,6 +880,28 @@ def moved_line(data, items):
             + (f" {plural(numbers(more), 'more number')} like this." if more else ""))
 
 
+def front_changes(data):
+    """One sentence per switch. A change of file says nothing about a change of runtime speed."""
+    if not any(row["older"] for rows in data["tables"].values() for row in rows):
+        return {}
+    previous = S.previous(data["lines"], data["last"], data["subject"])
+    out = {}
+    for key, rows in data["tables"].items():
+        before = {row["model"]: row for row in previous.get(key, ())}
+        for row in rows:
+            old = before.get(row["model"])
+            if not old:
+                continue
+            for rt in sorted(row["eligible"] & old["eligible"]):
+                line = row["cells"][rt]
+                one, two = [(x["stands"] or x)["current"] for x in (old["cells"][rt], line)]
+                names = [S.file_title(x) for x in (old["cells"][rt], line)]
+                if names[0] == names[1] or one["sha256"] and one["sha256"] == two["sha256"]:
+                    continue
+                out[id(line)] = f"The front file of {rt} {_row_where(data, row)} changed from {names[0]} to {names[1]}."
+    return out
+
+
 def other_files(data):
     """The numbers of the rows whose model file is another one than in the run before, without the rows whose two files a verdict names."""
     found = data["changes"]
@@ -886,10 +909,10 @@ def other_files(data):
     return [c for c in found["files"] if id(c["line"]) not in said]
 
 
-def file_line(data):
+def file_line(data, switches=()):
     """The rows whose model file is another one than in the run before: the largest fall or else the largest change with both numbers, the
     others counted."""
-    items = other_files(data)
+    items = [c for c in other_files(data) if id(c["line"]) not in switches]
     if not items:
         return ""
     c = max(items, key=lambda c: (c["tell"], c["line"]["family"] == data["subject"], c["pct"] < -SPREAD_FLAG, abs(c["pct"])))
@@ -1173,10 +1196,17 @@ def _as_measured(data):
     return [line["older"] or line for line in data["lines"]]
 
 
+def _labels(data):
+    """The folded files keep their names in reports against a chosen version too."""
+    return {id(line["older"] or line): other["label"] for rows in data["tables"].values() for row in rows
+            for other in row.get("files", ()) for line in other["cells"].values()}
+
+
 def _measured(data):
     """[(line, its row as news.missing names one)] of what the last run measured."""
+    labels = _labels(data)
     return [(line, {**{k: line[k] for k in ("device", "runtime", "processor", "task", "family")}, "version": line["current"]["engine"],
-                    "model": model_name(line["current"]["model_id"], line["current"]["file"])})
+                    "model": model_name(line["current"]["model_id"], line["current"]["file"]), "label": labels.get(id(line), "")})
             for line in _as_measured(data) if line["current"]["sitting"] in data["last"]]
 
 
@@ -1190,12 +1220,12 @@ def without_older(data, old):
 
 def first_tokens(data):
     """[(row, {before, version_before, now, version})] in ms, of each row that the last run compares with an older version. No rule judges it."""
-    out = []
+    out, labels = [], _labels(data)
     for line in _as_measured(data):
         steps = [step for metric in S.SPEEDS for step in line["steps"][metric][:1] if step["verdict"] != "unlike" and step["point"]["sitting"] in data["last"]]
         if line["family"] == data["subject"] and steps and all(steps[0][side]["ttft_ms"] for side in ("prev", "point")):
             old, new = steps[0]["prev"], steps[0]["point"]
-            row = {**{k: line[k] for k in ("device", "runtime", "processor", "task")}, "version": "", "model": model_name(new["model_id"], new["file"])}
+            row = {**{k: line[k] for k in ("device", "runtime", "processor", "task")}, "version": "", "model": model_name(new["model_id"], new["file"]), "label": labels.get(id(line), "")}
             out.append((_row_words(data, row) + (f", {ANSWERS[steps[0]['answer']]}" if steps[0]["answer"] else ""),
                         {"before": round(old["ttft_ms"], 1), "version_before": version_name(old["engine"]), "now": round(new["ttft_ms"], 1),
                          "version": version_name(new["engine"])}))

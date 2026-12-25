@@ -37,7 +37,7 @@ from regression_rule import SPREAD_FLAG, THIN_METRIC, apply_verdicts, change_ver
 from regression_watch import OTHER_FILE, compares, diff_pct, link_previous, measured_beside, regression_value, version_before
 from render_leaderboard import CACHE_BUILT, NEW_ENGINE_MEMORY, first_full_pass, headline_state, on_lab_phone, same_start, slowed_start
 from run_flags import told_words
-from standings import BETTER, METRICS, SPEEDS, as_measured, at_version, build_lines, build_pairs, build_rows, last_run, later_answers, loads_apart, mark_newest, mark_standing, order, order_of, why_empty
+from standings import BETTER, METRICS, SPEEDS, all_files, as_measured, at_version, build_lines, build_pairs, build_rows, last_run, later_answers, loads_apart, mark_newest, mark_standing, order, order_of, why_empty
 from words import METRIC, day, limit_of, number, shorter, size_of, too_few
 
 JUDGED = ("decode_tps", "prefill_tps", "mem_peak_mb")   # regression_watch's three; the first token follows from them
@@ -1238,9 +1238,9 @@ def open_falls(data):
       cut                  the day from which newer was measured in another way, or None: until both have run in the new way, or side by side
                            again, nothing answers the loss"""
     out, seen = [], set()
-    for row in (row for rows in data["tables"].values() for row in rows):
+    for row in (row for rows in data["tables"].values() for row in all_files(rows)):
         for line in row["cells"].values():
-            if id(line) in seen or line["own"] or data["subject"] and line["family"] != data["subject"]:
+            if line.get("unavailable") or id(line) in seen or line["own"] or data["subject"] and line["family"] != data["subject"]:
                 continue
             seen.add(id(line))
             for metric in JUDGED:
@@ -1378,13 +1378,13 @@ def changes(tables, last, subject=None):
            "versions": new_versions(tables, last)}
     seen = set()
     for rows in tables.values():
-        for row in rows:
+        for row in all_files(rows):
             # a line of which the last run measured an older version only: what that version did is told, too
             # and what an older version did that ran beside the newer one is told of its own past alone
             for runtime, line, too in [*((runtime, line["older"] or line, False) for runtime, line in row["cells"].items()),
                                        *((runtime, older, True) for runtime, line in row["cells"].items() for older in line["too"])]:
                 current, own = line["current"], subject is None or line["family"] == subject
-                if id(line) in seen:
+                if line.get("unavailable") or id(line) in seen:
                     continue
                 seen.add(id(line))
                 if current["sitting"] not in last:

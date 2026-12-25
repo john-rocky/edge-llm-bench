@@ -343,6 +343,7 @@ class Page:
                     if run_flags.WITHDRAWN not in flags:
                         run["run_flags"] = ",".join([run_flags.WITHDRAWN, *flags])
             lines = standings.build_lines(types.SimpleNamespace(rows=runs, rejected=rejected, withdrawn=withdrawn))
+            standings.mark_standing(lines)
             since = (self.last_day - datetime.timedelta(days=standings.WEEK)).isoformat()
             tables = standings.build_rows(lines, {run["campaign"] for run in runs if run["timestamp"] >= since})
             self.tables[key] = lines, tables.get(key, [])
@@ -365,10 +366,10 @@ class Page:
         line = next((x for x in lines if any((run["source"], run["timestamp"]) in mine for p in x["every"] for run in p["rows"])), None)
         if not line:
             return None
-        shown = next(r for r in table if any(x is line for x in (*r["cells"].values(), *r["older"])))
+        shown = next(r for r in table if any(x["every"] is line["every"] for x in (*r["cells"].values(), *r["older"])))
         newest = max(datetime.date.fromisoformat(x["current"]["captured"]) for x in shown["cells"].values())
         return types.SimpleNamespace(
-            line=line, row=shown, inside=any(x is line for x in shown["cells"].values()), old=(self.last_day - newest).days > 7 * standings.STALE_WEEKS,
+            line=line, row=shown, inside=any(x["every"] is line["every"] for x in shown["cells"].values()), old=(self.last_day - newest).days > 7 * standings.STALE_WEEKS,
             heading=task_words(row.task, table)[0], device=self.device_words(row.device))
 
 

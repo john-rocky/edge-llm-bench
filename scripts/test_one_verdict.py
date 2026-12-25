@@ -130,8 +130,16 @@ class Stored:
 
     @functools.cached_property
     def row_of(self):
-        """{id of a line: the row of the page that shows it}"""
-        return {id(line): row for rows in self.week["tables"].values() for row in rows for line in row["cells"].values()}
+        """A question can be about one file. Use its row by size where the results page has one.
+        A folded copy shares the original line's runs. A newer file of another size can make the front row recent."""
+        out = {}
+        for rows in self.week["tables"].values():
+            for row in rows:
+                # The front line may also be a copy with a mark about the file the order reads.
+                for shown in (row, *row["fold"]):
+                    for line in shown["cells"].values():
+                        out[id(line["every"])] = shown
+        return out
 
     @functools.cached_property
     def dashboard(self):
@@ -360,7 +368,7 @@ def answers(s):
 def old(s):
     """Is a number an old one?"""
     for name, c, line, why in s.cells():
-        row = s.row_of.get(id(line))
+        row = s.row_of.get(id(line["every"])) if line else None
         yield name, {"dashboard": "old" if c["stale"] else "not old", "week": "old" if page.stale(row, s.week) else "not old"} if row else why or "in no table of the week's page"
 
 
@@ -581,6 +589,17 @@ class OneVerdict(unittest.TestCase):
                 gone = [record for record in listed[kind] if record in same]
                 self.assertEqual(len(gone), 0, f"{kind}: every place says the same now of {len(gone)} records of the open list, the first: {gone[:1]}. "
                                                "Take them out: python3 scripts/test_one_verdict.py --write")
+
+    def test_a_copy_with_a_file_mark_still_has_the_row_of_its_runs(self):
+        stored = Stored.__new__(Stored)
+        original = {"every": []}
+        front = {"cells": {"runtime": dict(original)}, "fold": []}
+        folded = {"cells": {"runtime": dict(original)}}
+        stored.week = {"tables": {"table": [front]}}
+        self.assertIs(stored.row_of[id(original["every"])], front)
+        front["fold"].append(folded)
+        del stored.row_of
+        self.assertIs(stored.row_of[id(original["every"])], folded)
 
     def test_a_different_file_of_the_model_does_not_fill_an_empty_cell(self):
         stored = Stored.__new__(Stored)

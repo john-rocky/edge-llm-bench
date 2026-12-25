@@ -234,7 +234,10 @@ vendor numbers.
 
 ## 3. Quantization is explicit  <!-- slug: quant-explicit -->
 
-Every result row shows model size, quantization, runtime format, and backend. We never compare a 4-bit GGUF and an FP16 CoreML model as if they were the same model running on different runtimes. They are different deployment profiles.
+The results page shows one row per model for each device, processor and task.
+Each runtime has one [front file](../docs/what-the-numbers-mean.md#one-row-per-model-on-the-results-page).
+The model entry gives its name and bits. The other files appear below the table with their bits.
+Other tables show model size, quantization, runtime format and backend. We never compare a 4-bit GGUF and an FP16 CoreML model as if they were the same model running on different runtimes. They are different deployment profiles.
 
 To put a speed gap down to the runtimes, run both with the weights quantized to the same number of bits in every part of the model, embedding tables and output layer included. With the same bits, part by part, no accuracy figure is needed first; the answers of both must still pass the text check (§12). With different bits a speed gap may come from the model files, not the runtimes. The row then gives the accuracy of both files, measured the same way (same questions, prompt, chat-template settings, decoding and scoring), or says that it was not measured (§16.7).
 
@@ -1137,13 +1140,15 @@ One runtime is called faster only when all of these hold:
      in a newer export for the same engine and place of compute. Where the newer one is not published, the row says so, without
      its number.
    - *With each runtime's own file*: the bits differ, because each runtime runs the file published for it or, where nobody
-     publishes one (Core AI, ExecuTorch), the file we exported with the maker's own tool. The row shows the bits of both and
-     gives the accuracy of both, or says that it was not measured. Such a pair has an order by the same six conditions, but it
+     publishes one (Core AI, ExecuTorch), the file we exported with the maker's own tool. The results page lists both files and their bits in the model entry.
+     The row gives the accuracy of both, or says that it was not measured. Such a pair has an order by the same six conditions, but it
      says which pair of file and runtime is faster, not which runtime. Where a reply step reads more than 1.25 times as many
      bits a weight from the one file as from the other, the order names the heavier file. 16.11 says how the two kinds are
      counted.
-   - <a id="own-file-rule"></a>*Several public files of one runtime.* Every file of one model in one size class (4 bits, 8 bits)
-     keeps a row of its own. An order of the second kind then reads the file that does the whole task, prompt and reply, in the
+   - <a id="own-file-rule"></a>*Several public files of one runtime.* The results page shows one file per runtime across all sizes.
+     The fastest whole task plus the first token wait wins among files that pass the
+     [rule for right answers](../docs/right-answers.md#right-answers-beside-the-speeds).
+     Open Other files to see the rows by size. Elsewhere each file keeps a row of its own. An order of the second kind then reads the file that does the whole task, prompt and reply, in the
      least time, among those that any reader can get and whose replies pass the text check (§12). Where one of the two parts was
      not measured, the other part alone counts, and the row says so. It is the same for every runtime. Where that file has no
      order, no other one stands in for it. The other files say which one is read, for example "a heavier file of this model; the
@@ -1693,6 +1698,7 @@ which counter sees what.
     repeats itself, a run that heat slowed down). A short note right below the table gives the reason in a few words, with the
     models it belongs to; for other bits it names both. A reason that holds for more than half of the rows of a table is said in
     one sentence below it, with the exceptions, and not at the rows. The color stays.
+    On the results page a difference in bits alone adds no mark to a front row.
   - Gray, and out of the colors, with the reason in a note below the table: the reply was broken (it is empty, it is no
     language, or it does not come from the question at all), or the number is known to belong to another file or to be another
     number than the row says. A gray number takes no color from the others.

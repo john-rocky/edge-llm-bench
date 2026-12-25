@@ -21,6 +21,7 @@ import answer_check
 import right_answers
 from right_answers import GAP_WORDS, RARE, comparable, comparison_count, gap, is_full  # noqa: F401  (also for the page and ./bench answers)
 import model_list
+import public_files
 import school_maths as maths
 from names import model_name, own_build, repo_of, same_version
 from records import ROOT
@@ -144,6 +145,8 @@ def count(line):
     program's newest version, and of one version the one of all questions. A count belongs to a content: it joins a speed by its
     checksum or the shared pin of an MLX folder and its weights."""
     runtime = _runtime(line)
+    if line.get("unavailable"):
+        return None
     ran = contents_of(line)
     if runtime == "mlx-swift":
         keys = {content_key(line, sha) for sha in ran} - {None}
@@ -193,14 +196,29 @@ def no_difference(first, second, n):
 def counts(cells):
     """The counts that can be compared on the same questions and with the same room for a reply."""
     found = {rt: one for rt, line in cells.items() if (one := count(line))}
+    if len(found) < 2:
+        return found
     records = {one["record"]["path"]: one["record"] for one in found.values()}
-    if len(records) < 2:
-        return {}
+    if len(records) == 1:
+        return found
     if not any(map(is_full, records.values())):
         first = next(iter(records.values()))
         return found if all(comparable(first, r) for r in records.values()) else {}
     return {rt: one for rt, one in found.items()
             if any(path != one["record"]["path"] and comparable(one["record"], other) for path, other in records.items())}
+
+
+def identity(line):
+    """A measured content, or the repository and file where no content is known."""
+    p = line["current"]
+    sha = p["sha256"]
+    if not sha:
+        a = p["a"]
+        item = public_files.find(a["model_id"], a["model_file"], "", a["date"])
+        sha = item and item["sha256"]
+    if sha and sha != "-":
+        return content_key(line, sha) or sha
+    return line["repo"], line["file"]
 
 
 @functools.lru_cache(None)

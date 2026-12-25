@@ -176,6 +176,7 @@ td a, thead a { overflow-wrap: normal; }
 .lead tbody td { font-weight: 450; padding: 6px 20px 6px 4px; }
 .lead td small { white-space: normal; font-size: 12px; }
 .lead td small { font-weight: 400; }
+.lead td small.right { white-space: nowrap; }
 .lead td a, .narrow td a { text-decoration: none; }
 .lead td a:hover, .narrow td a:hover { text-decoration: underline; }
 .lead tbody tr:last-child > * { border-bottom: 1px solid var(--grid); }
@@ -184,12 +185,21 @@ td.best, td.worst { background: linear-gradient(var(--tint), var(--tint)) center
 td.worst { --tint: var(--worst); }
 .note { font-size: 11px; font-weight: 400; margin-left: 2px; color: var(--mark); }
 td .note { position: absolute; }
-.under { list-style: none; margin: 6px 0 24px; padding: 0 4px; font-size: 12.5px; color: var(--soft); }
+.under, p.notes { list-style: none; margin: 6px 0 24px; padding: 0 4px; font-size: 12.5px; color: var(--soft); }
 .under li { margin: 0; max-width: none; }
 details.marks { margin: 6px 0 24px; padding: 0 4px; font-size: 12.5px; color: var(--soft); }
 details.marks .under { margin: 4px 0 0; padding: 0; }
 p, li, .lead tbody th { overflow-wrap: break-word; }     /* a long file name breaks and the page keeps its width */
-@media (min-width: 1301px) { .lead:has(thead tr:last-child th:nth-child(11)) .rt { font-size: 13px; padding: 4px 1px; } }     /* eleven columns of numbers and more */
+@media (min-width: 1000px) and (max-width: 1300px) {
+  .lead:has(thead tr:last-child th:nth-child(9)) td small.right { font-size: clamp(10px, 1vw, 12px); letter-spacing: -.02em; }
+}
+/* Leave room for the mark after a count even with twelve columns. */
+.lead:has(thead tr:last-child th:nth-child(11)) td small.right { font-size: clamp(9px, .9vw, 11px); letter-spacing: -.03em; }
+.lead td small.right .note { font-size: .85em; margin-left: 1px; }
+@media (min-width: 1301px) {
+  .lead:has(thead tr:last-child th:nth-child(11)) .rt { font-size: 13px; padding: 4px 1px; }
+  .lead:has(thead tr:last-child th:nth-child(11)) td small.right { margin-right: -9px; }
+}
 .one { border-top: 2px solid var(--grid); padding: 8px 0 4px; }
 .one h4 { font-size: 16px; }
 .one h4 a { text-decoration: none; }
@@ -250,7 +260,7 @@ h3.t small { display: inline; font-size: 14px; font-weight: 400; margin-left: 6p
   .lead:has(thead tr:last-child th:nth-child(11)) tbody td { padding-left: 2px; }
 }
 @media (min-width: 1000px) {
-  .under, details.marks { margin-top: -14px; }
+  .under, p.notes, details.marks { margin-top: -14px; }
   h3.t { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }   /* the table's own head says it */
 }
 .fell { margin: 4px 0 10px; }

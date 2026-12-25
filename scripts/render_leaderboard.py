@@ -803,6 +803,60 @@ def read_files(plat, task, line, failed=(), runs=None):
     return _one_form(plat, task, _one_file(plat, task, line, failed, runs))
 
 
+def _file_reasons(plat, task, arm, rows, failed):
+    """What keeps each file out of the choice, apart from age and the count of right answers."""
+    return {k: "whose replies fail the text check" if a["text_fail_n"] or task.startswith(PROTOCOL_TASK_PREFIX) and (arm, file_of(a)) in failed or headline_reply(plat, task, a, "told") and not a.get("every_reply")
+           else {public_files.TEST_FILE: "published only for testing", public_files.NOT_PUBLISHED: "that is not published", public_files.NOT_KNOWN: "that is not known to be published"}.get(_not_public(a), "") for k, a in rows.items()}
+
+
+def _replaced(a):
+    return public_files.replaced(a["model_id"], a["model_file"], a["model_sha256"], a["date"])
+
+
+def newest_files(lines, identity, last):
+    """One line per content. Choose the run before reading any speed."""
+    newest = {}
+    for line in sorted(lines, key=lambda x: (x["current"]["sitting"] in last, x["current"]["time"])):
+        shown = line.get("stands") or line
+        if not public_files.test_file(shown["current"]["model_id"]):
+            newest[identity(shown)] = line
+    return list(newest.values())
+
+
+def front_file(plat, task, lines, failed, identity, last=()):
+    """One runtime column, across all sizes. Return one line and any faster files waiting for a count.
+    Each line keeps its own history. Read the version that supplies its numbers in the table."""
+    lines = newest_files(lines, identity, last)
+    shown = [line.get("stands") or line for line in lines]
+    points = [line["current"] for line in shown]
+    rows = {k: p["a"] for k, p in enumerate(points) if p["decode_tps"] and by_number(p["engine"])}
+    if not rows:
+        return None, []
+    # An earlier public file can still lead. When its repository has another content under its name, the number keeps its place with a mark
+    # until that content has a number of its own here.
+    arm = lines[0]["arm"]
+    why = _file_reasons(plat, task, arm, rows, failed)
+    now = {file_of(a) for k, a in rows.items() if not why[k] and not _replaced(a)}
+    good = {k: a for k, a in rows.items() if not why[k] and not (file_of(a) in now and _replaced(a))}
+    if not good:
+        return None, []
+    # Use the same lengths and clocks for every file. Omit a missing part for all.
+    prompt = max(a["prompt_tokens"] or 0 for a in good.values()) or 1
+    reply = max(a["gen_tokens"] or 0 for a in good.values()) or 1
+    read = all(a["prefill"] for a in good.values())
+    wait = all(a["ttft"] for a in good.values())
+    seconds = {k: (prompt / a["prefill"] if read else 0) + reply / points[k]["decode_tps"] +
+               (a["ttft"] / 1000 if wait else 0) for k, a in good.items()}
+    ranked = sorted(good, key=lambda k: (seconds[k], file_of(good[k])))
+    waiting = []
+    for k in ranked:
+        if reason := _lighter_file(arm, good[k], size_class(good[k])):
+            waiting.append((k, reason))
+        else:
+            return lines[k], [(shown[i], seconds[i], seconds[k], why) for i, why in waiting if seconds[i] < seconds[k]]
+    return None, []
+
+
 def _one_file(plat, task, line, failed=(), runs=None):
     """line: {key: (arm, arm_row result)}, the numbers of one comparison (one device, task and model) -> the same, where one runtime has several files of one
     size at one place of compute (CPU, GPU, NPU). An order of the second kind reads one of them, the file with the fastest whole task among those
@@ -823,8 +877,7 @@ def _one_file(plat, task, line, failed=(), runs=None):
             out[k] = arm, dict(rows[k], other_file=words, replaced=True)
         if len({file_of(a) for a in rows.values()}) < 2:
             continue
-        why = {k: "whose replies fail the text check" if a["text_fail_n"] or task.startswith(PROTOCOL_TASK_PREFIX) and (arm, file_of(a)) in failed or headline_reply(plat, task, a, "told") and not a.get("every_reply")
-               else {public_files.TEST_FILE: "published only for testing", public_files.NOT_PUBLISHED: "that is not published", public_files.NOT_KNOWN: "that is not known to be published"}.get(_not_public(a), "") for k, a in rows.items()}
+        why = _file_reasons(plat, task, arm, rows, failed)
         good = {k: a for k, a in rows.items() if k not in held and not why[k]}
 
         def last(a):
@@ -2234,7 +2287,7 @@ def file_note(plat, arm, a):
 
 def file_notes(plat, arm, a):
     """Separate notes for the marks beneath the table. None of these marks decides an order."""
-    replaced = public_files.replaced(a["model_id"], a["model_file"], a["model_sha256"], a["date"])
+    replaced = _replaced(a)
     return [note for note in (_not_public(a), _older(plat, arm, a), a.get("other_file"), replaced) if note]
 
 

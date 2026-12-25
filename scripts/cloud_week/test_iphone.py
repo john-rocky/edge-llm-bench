@@ -527,17 +527,20 @@ class IphoneTest(unittest.TestCase):
         self.assertEqual((doc["state"], doc["rows_with_records"], doc["records"]), ("partial", 6, 11))
         self.assertIn(why, doc["jobs"][0]["reason"])
 
-    def test_two_context_sizes_are_two_rows(self):
+    def test_two_context_sizes_are_both_on_the_page(self):
+        """The faster one stands in front, and the model's entry names its size. The other one stands under "Other files of these models"."""
         listed = [form.format(runtime, QWEN[runtime]).replace("context-tokens=2048", f"context-tokens={size}") for size in (2048, 4096)
                   for form in (TEXT, FORCED) for runtime in ("litert-lm", "llama.cpp")]
         self.write(listed)
         self.week()
-        shown = set()       # (the size a row of the page names, the decode speeds of its two runtimes)
-        for row in re.findall(r"<tr.*?</tr>", (self.folder / "cloud-week-results/page/index.html").read_text(), re.S):
-            words = re.sub(r"<[^>]+>|\s", " ", row)
-            if (size := re.search(r"context of ([\d,]+) tokens", words)) and (speeds := re.findall(r" (\d\d\.\d) ", words)):
-                shown.add((size[1], *speeds))
-        self.assertEqual(shown, {("2,048", "67.2", "68.2"), ("2,048", "69.2", "70.2"), ("4,096", "71.2", "72.2"), ("4,096", "73.2", "74.2")})
+        page = (self.folder / "cloud-week-results/page/index.html").read_text()
+        rows = [re.sub(r"<[^>]+>|\s", " ", row) for row in re.findall(r"<tr.*?</tr>", page, re.S)]
+
+        def speeds(of):     # the decode speeds of the two runtimes in the rows that begin like this or name this size
+            return {two for words in rows if re.search(of, words) and (two := tuple(re.findall(r" (\d\d\.\d) ", words)))}
+        self.assertEqual(speeds(r"context of 2,048 tokens"), {("67.2", "68.2"), ("69.2", "70.2")})
+        self.assertEqual(speeds(r"^\s*Qwen3-1\.7B\s+\d\d\.\d"), {("71.2", "72.2"), ("73.2", "74.2")})
+        self.assertEqual(len(re.findall(r"Front file for [^<]*<code>[^<]*</code> \([^)]*\), context of 4,096 tokens\.", page)), 4)
         self.fake.crash = {4: ""}           # a week later the first app with the larger context ends early
         self.fake.ahead += 7 * 86400
         self.week(code=1)

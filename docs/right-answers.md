@@ -27,14 +27,29 @@ also have to fit the question into that space. The record says when.
 This checks the final number. It says nothing about whether the steps were
 sound, how well the file writes, or how fast it runs on another device.
 For two files with the same room, only questions that one alone got right
-can tell them apart. The page's exact two-sided sign test uses all 1,319
+can tell them apart. The results page's exact two-sided sign test uses all 1,319
 questions when both files have that count, and the first 300 otherwise.
 It calls a gap when the chance of a split that uneven or worse is below 5%.
 For comparisons with a whole-set count, a result with no gap gives a 95%
 interval for the difference in percentage points.
 
-When a file was counted more than once, the page takes the newest version
+When a file was counted more than once, the results page takes the newest version
 of the program, and of that version the count of all 1,319 questions.
+
+## Right answers beside the speeds
+
+The results page shows a count even if no other file in the row has one.
+On a wide screen the count sits under the reply speed. On a phone it sits beside the speeds.
+The line below a wide table counts the reply speeds that still lack a count.
+The same rule applies to the front file and the orders. Files first measured before
+2026-12-25 keep their place. For newer files, compare the bits read per weight for
+one reply token with the lightest tracked MLX file of the same model and size class.
+A lighter file waits for a count that is higher or shows no gap by the test above.
+Both files need the same room for a reply. A count of 300 or 1,319 questions serves.
+A file at least as heavy can lead at once. So can a file without an MLX reference.
+
+Run `python3 scripts/front_files.py` to see which faster files are waiting and why.
+This reads stored runs.
 
 ## How long to allow
 

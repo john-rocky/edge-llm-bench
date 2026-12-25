@@ -3,8 +3,8 @@
 
   python3 scripts/history_page/first_screen.py [--results DIR] [--subject NAME]
 
-methodology/first-screen.tsv names the rows: one model on one processor of one device, with 1,024 tokens in and 256 out, in files of the
-same bits. The list is what the numbers are out of: a row in which nothing can be compared stays in it and says why, and a record of
+methodology/first-screen.tsv names the rows: one model on one processor of one device, with 1,024 tokens in and 256 out.
+The list is what the numbers are out of: a row in which nothing can be compared stays in it and says why, and a record of
 anything else moves nothing. A block of lines for each speed: each row read from the runtime's side by the colours of the tables, place by
 place and for all rows, then the orders that are proven. At the end the names of the rows without a comparison. Nothing is compared here: the
 colours come from the function that paints a row (standings.marks), the orders from the one that names an order (standings.order). ./bench page
@@ -25,14 +25,12 @@ from records import ROOT, read  # noqa: E402
 from words import listing, plural, task_words  # noqa: E402
 
 LIST = os.path.join("methodology", "first-screen.tsv")
-COLUMNS = ("platform", "device", "processor", "model", "bits")
-BITS = ("w4", "w8", "w4h8")
+COLUMNS = ("platform", "device", "processor", "model")
 SPEED = {"decode_tps": "reply speed", "prefill_tps": "prompt speed"}
 SHOWN = {"fastest": "fastest", "level": "level with the fastest", "behind": "behind"}
 OTHER = {None: "left out of the colours", "alone": "no other runtime's number", "unusable": "no usable run", "open": "no run stored"}
 NAMED = {"open": "{} has no stored run of this test for", "unusable": "{} has stored runs of this test, but no number, for",
          "alone": "No other runtime has a number in this test for"}
-BIT_WORDS = {"w4": "4 bits", "w8": "8 bits", "w4h8": "4 bits with an 8-bit output layer"}
 
 
 def listed(root=ROOT):
@@ -41,8 +39,8 @@ def listed(root=ROOT):
         head, *rows = [line.rstrip("\n").split("\t") for line in fh if line.strip() and not line.startswith("#")]
     if tuple(head) != COLUMNS or any(len(row) != len(COLUMNS) or not all(row) for row in rows):
         raise ValueError(f"{LIST}: want the columns {', '.join(COLUMNS)}, all of them filled")
-    if wrong := [row for row in rows if row[-1] not in BITS]:
-        raise ValueError(f"{LIST}: {' '.join(wrong[0])}: bits are one of {', '.join(BITS)}")
+    if len(set(map(tuple, rows))) != len(rows):
+        raise ValueError(f"{LIST} repeats a model at one place")
     return [dict(zip(COLUMNS, row)) for row in rows]
 
 
@@ -73,34 +71,22 @@ def last_devices(data):
     """A device counts as measured if any processor ran, including a run with a helper model."""
     return {(platform, device) for tables in (data["tables"], data["pairs"])
             for (platform, device, _, _), rows in tables.items()
-            if any(p["sitting"] in data["last"] for row in rows for line in row["cells"].values() for p in line["every"])}
-
-
-def fits(row, bits):
-    """Is a file with these bits (names.bits_of) one of this row of the list? A file with an output layer of 8 bits has a row of its own only where the
-    list has one for that model ("apart", set by count)."""
-    if bits["class"] == 8:
-        return row["bits"] == "w8"
-    if row.get("apart"):
-        return row["bits"] == ("w4h8" if "output 8" in bits["text"] else "w4")
-    return row["bits"] == "w4"
+            if any(p["sitting"] in data["last"] for row in S.all_files(rows) for line in row["cells"].values() for p in line["every"])}
 
 
 def on_page(data, row, who, metric):
-    """The page's row for one of the list, read from the side of this runtime, None where it has no number. It holds the numbers in files with the bits of
-    the list's row, whatever their version, and of another runtime with two forms or files both, as the table that is painted. Where a second build of
-    this runtime alone has a number, as one of its main branch, the row is read from that one."""
-    found = []
-    for r in data["tables"].get((row["platform"], row["device"], row["processor"], S.HEAD_TASK), []):
-        if r["model"] != row["model"]:
-            continue
-        cells = {rt: line for rt, line in r["cells"].items() if fits(row, line["current"]["bits"]) and S.regression_value(line["current"], metric) is not None}
-        for mine in (rt for rt, line in cells.items() if line["family"] == who and not line["own"]):
-            read = dict(r, subject=who, against=mine)
-            found.append(dict(read, cells={rt: line for rt, line in cells.items() if rt == mine or S.compared(read, line)}))
-    # the released build before another one, the file that the comparison reads, the others with theirs, then the one with the faster reply
-    return max(found, default=None, key=lambda r: (r["against"] == who, not unread(r["cells"][r["against"]]), -sum(map(unread, r["cells"].values())),
-                                                   r["cells"][r["against"]]["current"]["decode_tps"] or 0))
+    """Read the front row, with the version in use. Prefer the release to a second build."""
+    key = row["platform"], row["device"], row["processor"], S.HEAD_TASK
+    front = next((r for r in data["tables"].get(key, ()) if r["model"] == row["model"]), None)
+    if not front or not (shown := S.now(front)):
+        return None
+    cells = {rt: line for rt, line in shown["cells"].items() if S.regression_value(line["current"], metric) is not None}
+    mine = [rt for rt, line in cells.items() if line["family"] == who and not line["own"]]
+    if not mine:
+        return None
+    rt = min(mine, key=lambda rt: (rt != who, unread(cells[rt]), rt))
+    read = dict(shown, subject=who, against=rt)
+    return dict(read, cells={name: line for name, line in cells.items() if name == rt or S.compared(read, line)})
 
 
 def unread(line):
@@ -124,7 +110,7 @@ def ran(data, row, who):
     """Is any run of this runtime stored for a row of the list, whatever became of its number?"""
     return any(r["task"] == S.HEAD_TASK and (r["platform"], r["device"]) == (row["platform"], row["device"])
                and names.runtime_of(r["platform"], r["runtime"])[:2] == (who, row["processor"])
-               and names.model_name(r["model_id"], names.file_name(r)) == row["model"] and fits(row, names.bits_of(r)) for r in data["folder"].rows)
+               and names.model_name(r["model_id"], names.file_name(r)) == row["model"] for r in data["folder"].rows)
 
 
 def shown(row, metric):
@@ -161,7 +147,6 @@ def count(data, who, metric, root=ROOT, *, rows=None):
     if rows is None:
         rows = listed(root)
     for row in rows:
-        row["apart"] = any(r["bits"] == "w4h8" and all(r[k] == row[k] for k in COLUMNS[:-1]) for r in rows)
         found = on_page(data, row, who, metric)
         if found and len(found["cells"]) > 1:
             out.append((row, found, *shown(found, metric), proven(one_form(found), metric)))
@@ -177,15 +162,11 @@ def in_words(found):
     return ", ".join([f"{words} {n[key]}" for key, words in SHOWN.items() if compared] + [f"{words} {n[key]}" for key, words in OTHER.items() if n[key]])
 
 
-def row_names(data, rows, every):
-    """'MiniCPM5 2B on the GPU of the Galaxy S26 and iPhone 18 Pro; Qwen 3 0.6B in 8 bits on the GPU of the Mac Studio (M4 Max)': rows of the list by their
-    models, with the processor, because the same test may have numbers on another one of that device, and with the bits where the list, `every`, has the
-    model with others in that place too."""
+def row_names(data, rows):
+    """Group unmeasured models by processor and name each device once."""
     models = collections.defaultdict(list)
     for row in rows:
-        several = sum(all(r[k] == row[k] for k in COLUMNS[:-1]) for r in every) > 1
-        bits = "4 bits without an 8-bit output layer" if row["bits"] == "w4" and row["apart"] else BIT_WORDS[row["bits"]]
-        models[row["model"] + (f" in {bits}" if several else ""), row["processor"]].append(digest.device(data, row["device"]))
+        models[row["model"], row["processor"]].append(digest.device(data, row["device"]))
     return "; ".join(f"{model} on the {processor} of the {listing(dict.fromkeys(devices))}" for (model, processor), devices in models.items())
 
 
@@ -217,7 +198,7 @@ def lines(data, root=ROOT):
     out.append("These lines count the runs stored in this repository.")
     for said, text in NAMED.items():
         if without[said]:
-            out.append(f"  {text.format(who)}: {row_names(data, sorted(without[said], key=by_place), every)}.")
+            out.append(f"  {text.format(who)}: {row_names(data, sorted(without[said], key=by_place))}.")
     return out
 
 
