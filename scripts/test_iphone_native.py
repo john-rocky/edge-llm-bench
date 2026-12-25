@@ -607,6 +607,12 @@ class AttachedNative(unittest.TestCase):
         self.assertEqual(self.text_rows("old"), (1, {"fill"}, {"a": old, "b": old, "c": old}))
         self.assertEqual(self.text_rows("new"), (1, {"fill", "a", "b", "c"}, {}))
 
+    def test_a_launch_that_did_not_start_says_nothing_about_the_app(self):
+        import not_run
+        once, old = (not_run.NO_NUMBER, not_run.ONCE), (not_run.TOO_OLD, not_run.NO)
+        self.assertEqual(self.text_rows("locked new"), (2, {"fill", "b", "c"}, {"a": once}))
+        self.assertEqual(self.text_rows("slow locked old"), (3, {"fill"}, {"a": once, "b": once, "c": old}))
+
     def test_the_app_gets_the_list_of_the_models_its_build_does_not_name(self):
         """The rows of such models run once the app has the list; when the phone does not take it they stay out and the others
         run; a run without them sends nothing. What the phone said stays out of the campaign folder, which is committed."""

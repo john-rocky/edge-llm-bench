@@ -16,7 +16,7 @@
                       or no time was left for it (SESSION.json left_out)                             when recorded
     gate-deferred     ran; its gate re-run was not made: no room before release_by, or    week     excused, counted
                       the list was cut before it (then its runs are on record)                     when recorded
-    no-number         has no number, and nothing says why                                 once     missing
+    no-number         has no number, and nothing says why, or the app did not answer      once     missing
     few-runs          has a number, from fewer runs than its line asks for                once     counted
 
 A row with two reasons has the first of this table, and is due again when one of them says so. A row of a newer release
@@ -39,7 +39,8 @@ WEEK, ONCE, NO = "week", "once", "no"
 AGAIN = {NO_MODEL: NO, NO_FILE: WEEK, TOO_LARGE: NO, NO_TOOL: WEEK, TOO_OLD: NO, LEFT_OUT: NO, TOO_WARM: NO, DEFERRED: WEEK, NO_NUMBER: ONCE, FEW_RUNS: ONCE}
 SKIPPED = "skipped"         # skip_lines' word for a row that is in no list
 WITHOUT_PROMPT = "program-without-native-prompt"        # the runners' reason=, where their program does not know --native-prompt
-NAMED = {WITHOUT_PROMPT: TOO_OLD}       # the reasons of a runner's skip that put its row into the list
+NO_ANSWER = "app-did-not-answer"    # the iPhone runner's: nobody knows whether the app has the option
+NAMED = {WITHOUT_PROMPT: TOO_OLD, NO_ANSWER: NO_NUMBER}       # the reasons of a runner's skip that put its row into the list
 TEXT = "-prompt-text"       # after the name of a row that asks LiteRT-LM for a text
 
 FILE_LINE = re.compile(r"^(CELL_NO_FILE|CELL_TOO_LARGE) (\S+(?:\s+\S+){3}.*?) \| (.+)$")

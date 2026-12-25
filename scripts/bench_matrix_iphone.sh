@@ -274,7 +274,8 @@ core_ai_bundle(){ # <model-id> -> which bundle the phone holds, in session_prove
     echo "error: session_check.py will refuse the records of $1: nothing names its bundle" >&2
 }
 
-# Probe the installed app once without giving it a model. An older app exits at "missing --runtime".
+# Ask the installed app without giving it a model: 0 = it knows the option, 1 = it answered and does not (an older app exits at
+# "missing --runtime"), 2 = no answer: a locked phone, no cable, 60 seconds over. The next row asks again after a 2 only.
 supports_native_prompt(){
   if [ "${DRY_RUN:-0}" = 1 ]; then
     [ -z "${IPHONE_APP_BIN:-}" ] || LC_ALL=C grep -qa -- --native-prompt "$IPHONE_APP_BIN"
@@ -284,8 +285,11 @@ supports_native_prompt(){
     local reply
     reply="$(gtimeout 60 xcrun devicectl device process launch --console --terminate-existing --device "$DEV" "$APP" \
       -- --yardstick-autorun --check-native-prompt 2>&1)" || true
-    prompt_support=no
-    [[ "$reply" = *"YARDSTICK_SUPPORT native-prompt"* ]] && prompt_support=yes
+    case "$reply" in
+      *"YARDSTICK_SUPPORT native-prompt"*) prompt_support=yes ;;
+      *YARDSTICK_FATAL*) prompt_support=no ;;
+      *) return 2 ;;
+    esac
   fi
   [ "$prompt_support" = yes ]
 }
@@ -542,8 +546,12 @@ cmd_run(){
         extra+=(--mlx-native-step "$(cell_opt mlx-native-step package ${opts[@]+"${opts[@]}"})")
       fi
       if [ "$rt" = litert-lm ] && [ -n "$native_prompt" ]; then
-        if ! supports_native_prompt; then
-          echo "SKIPPED $rt $mid $task native-prompt=$native_prompt reason=program-without-native-prompt (update BenchmarkApp on the iPhone to a build supporting --native-prompt)" | tee -a "$OUT/SKIPPED.txt" >&2
+        local support=0 why_not
+        supports_native_prompt || support=$?
+        if [ "$support" != 0 ]; then
+          why_not="program-without-native-prompt (update BenchmarkApp on the iPhone to a build supporting --native-prompt)"
+          [ "$support" = 1 ] || why_not="app-did-not-answer (the launch that asks for --native-prompt did not start)"
+          echo "SKIPPED $rt $mid $task native-prompt=$native_prompt reason=$why_not" | tee -a "$OUT/SKIPPED.txt" >&2
           continue
         fi
         extra+=(--native-prompt "$native_prompt")
