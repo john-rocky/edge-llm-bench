@@ -133,9 +133,22 @@ def download(repo, name, revision, sha):
         return sha
 
 
+def as_fetched(repo, revision):
+    """The sum of an MLX folder as the lists fetch it: without merges.txt, which MLX does not read (scripts/prefetch_models.py). A record that ran such a
+    folder names another content than the whole repository has. None where models/measured-files.json does not have the folder at that revision."""
+    import measured_files
+    import model_bits
+    shas = {name: entry["sha256"] for name, entry in measured_files.names_at(repo, revision).items() if name != "merges.txt"}
+    try:
+        return model_bits.content_key({name: shas[name] for name in model_bits.mlx_shards(shas) + [n for n in model_bits.MLX_SIDE_FILES if n in shas]})
+    except ValueError:
+        return None
+
+
 @functools.cache
 def followed(root):
-    """{sha256: (repository, file or "-" for a whole repository, revision)} of the files of the models in models/tracked-models.json."""
+    """{sha256: (repository, file or "-" for a whole repository, revision)} of the files of the models in models/tracked-models.json; an MLX folder also
+    under its sum as the lists fetch it."""
     path, found = os.path.join(root, "models", "tracked-models.json"), {}
     if os.path.exists(path):
         with open(path, encoding="utf-8") as fh:
@@ -144,6 +157,8 @@ def followed(root):
             repo, name, revision = item.get("repo"), item.get("file"), item.get("revision")
             if sha := download(repo, name or "the whole repository", revision, item.get("sha256")):
                 found[sha] = repo, name or "-", revision
+                if not name and (fetched := as_fetched(repo, revision)):
+                    found.setdefault(fetched, (repo, "-", revision))
     return found
 
 

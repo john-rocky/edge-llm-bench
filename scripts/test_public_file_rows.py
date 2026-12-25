@@ -12,6 +12,8 @@ import unittest
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "scripts"))
+import measured_files  # noqa: E402
+import model_bits  # noqa: E402
 import public_files  # noqa: E402
 
 SUMMARY = ROOT / "results/summary/device-runs.csv"
@@ -93,6 +95,21 @@ class Rows(unittest.TestCase):
             self.assertEqual(public_files.find("org/new-4bit", "", whole, "2026-02-03")["grade"], "1")
             for sha, gate in ((whole, "manual"), (whole, None), ("e" * 64, False)):     # a closed repository, or a sum that the list does not have
                 self.assertEqual([x["grade"] for x in public_files.lines_of("org/new-4bit", wanted(sha), (gate, [shown] if gate is not None else []))], ["3"])
+
+    def test_an_mlx_folder_without_the_merges_file_is_the_public_one(self):
+        """The lists do not fetch merges.txt, so a Mac's folder has another sum than the whole repository."""
+        repo, revision, whole = "org/new-4bit", "2" * 40, "a" * 64
+        shas = {"model.safetensors": "b" * 64, "config.json": "c" * 64, "tokenizer.json": "d" * 64}
+        here = {name: {"sha256": sha} for name, sha in {**shas, "merges.txt": "e" * 64, "README.md": "f" * 64}.items()}
+        fetched = model_bits.content_key(shas)
+        with tempfile.TemporaryDirectory() as folder, patch.object(measured_files, "names_at", lambda *at: here if at == (repo, revision) else {}):
+            (Path(folder) / "models").mkdir()
+            file = {"runtime": "mlx-swift", "repo": repo, "file": "", "revision": revision, "sha256": whole}
+            for changed, known in (({}, {whole, fetched}), ({"revision": "3" * 40}, {whole})):      # no file of that other revision is on record
+                (Path(folder) / "models/tracked-models.json").write_text(json.dumps({"models": [{"files": [{**file, **changed}]}]}))
+                public_files.followed.cache_clear()
+                self.assertEqual(public_files.followed(folder), dict.fromkeys(known, (repo, "-", changed.get("revision", revision))))
+        public_files.followed.cache_clear()
 
     def test_only_the_job_with_the_download_can_supply_the_checksum(self):
         import render_leaderboard as board
