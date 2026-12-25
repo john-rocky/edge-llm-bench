@@ -217,6 +217,14 @@ class WorkflowTextTest(unittest.TestCase):
     """What the example says in its comments has to work once the # is away."""
     caller = (EXAMPLES / "weekly-phones.yml").read_text()
 
+    def test_another_clock_can_name_the_settings_file(self):
+        self.assertIn("  workflow_dispatch:\n    inputs:\n      settings:\n", self.caller)
+        self.assertIn("        type: string\n        default: cloud-week.json", self.caller)
+        value = "${{ inputs.settings || 'cloud-week.json' }}"
+        self.assertIn(f"\nrun-name: LLM speed on cloud phones ({value})\n", self.caller)
+        self.assertIn(f"    with:\n      settings: {value}\n", self.caller)
+        self.assertEqual(self.caller.count("\n    with:\n"), 1)
+
     def test_the_lines_for_a_daily_run(self):
         self.assertIn("# strategy: {fail-fast: false, matrix: {settings: [cloud-week.json, cloud-daily.json]}}", self.caller)
         self.assertIn("#   settings: ${{ matrix.settings }}", self.caller)

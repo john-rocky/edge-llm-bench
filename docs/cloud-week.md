@@ -80,7 +80,9 @@ A run that was cut off goes on at the next start, and its jobs are not paid agai
 
 If a number changed, for better or worse, is missing or came late, the job ends red. It also ends red when only the next run can decide: a number of LiteRT-LM (the setting `subject`) is more than 5 % lower, or any other number moved by more than 20 %, up or down, of every engine. The two limits only say when you are called; whether a number changed follows one rule for every engine and both directions. When the next run shows it again, the job ends red once more. If that run does not show it, the text says so and the job stays green. A loss that a run with both versions showed is ended only by a later run that has both again. Once the new release runs alone, the report gives its number and the day. A further drop turns the job red again. GitHub can send a mail about a red job to the person who wrote or last changed the schedule. The log says that there is news, never a speed.
 
-In a public repository GitHub switches a schedule off after 60 days without activity in the repository. The workflow runs every day: if its newest run in the Actions tab is older than two days, the schedule is off, and `gh workflow enable weekly-phones.yml --repo=<owner/name>` turns it on again. GitHub can start a scheduled run late, and when it is busy it can drop one: the start of the next day then measures what is due.
+GitHub can start a scheduled run hours late or skip it entirely. The next day's start picks up any work that was due. A monitor that expects the daily `alive` signal can tell you when no run came. Another scheduler can start the workflow by name with `gh workflow run weekly-phones.yml -f settings=cloud-week.json`. GitHub treats this as a manual start, so it sends no `alive` signal.
+
+In a public repository GitHub switches a schedule off after 60 days without activity in the repository. If the Actions tab shows no recent run, check whether the schedule is still on. To turn it back on, run `gh workflow enable weekly-phones.yml --repo=<owner/name>`.
 
 **If your company does not allow a workflow of another owner,** copy [cloud-week.yml](../.github/workflows/cloud-week.yml) too and call the copy; the lines for it are in weekly-phones.yml. The copy still uses two actions, one of GitHub and one of Google.
 
@@ -174,7 +176,7 @@ We build LiteRT-LM for Android from the tag of its release. A new release is mea
 
 ## Settings
 
-A file `cloud-week.json` changes the defaults. It lies where you start the command, or at the top of the repository that holds the workflow. Without it a run measures the default week. If nothing may start when the file is missing, give it another name, for example `phones.json`, and write that name into weekly-phones.yml, below `uses:`, as `with: {settings: phones.json}`. A run that does not find it then ends with exit code 2 and costs nothing. In a fork of this repository git ignores the file, and `cloud-daily.json` too, so that the names of your project and bucket do not become public by accident: leave these two out of it and add it with `git add -f cloud-week.json`.
+A file `cloud-week.json` changes the defaults. It lies where you start the command, or at the top of the repository that holds the workflow. Without it a run measures the default week. If nothing may start when the file is missing, give it another name, for example `phones.json`, and replace `cloud-week.json` with that name in the input default, run name and settings expression in weekly-phones.yml. A run that does not find it then ends with exit code 2 and costs nothing. In a fork of this repository git ignores the file, and `cloud-daily.json` too, so that the names of your project and bucket do not become public by accident: leave these two out of it and add it with `git add -f cloud-week.json`.
 
 | Setting | Default | |
 |---|---|---|

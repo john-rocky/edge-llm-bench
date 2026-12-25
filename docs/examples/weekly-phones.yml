@@ -1,11 +1,17 @@
 # Copy this file to .github/workflows/weekly-phones.yml of your repository. Before the first run, once: the sign-in
 # (docs/cloud-week-sign-in.md). A cloud-week.json at the top of your repository changes what the defaults say.
 name: LLM speed on cloud phones
+run-name: LLM speed on cloud phones (${{ inputs.settings || 'cloud-week.json' }})
 
 on:
   schedule:
     - cron: "17 3 * * *"        # every day; a day on which nothing is due ends within minutes and costs nothing
   workflow_dispatch:
+    inputs:
+      settings:
+        description: Settings file in this repository
+        type: string
+        default: cloud-week.json
 
 permissions: {}
 
@@ -18,10 +24,11 @@ jobs:
     #   bench-repository: john-rocky/edge-llm-bench
     #   bench-ref: FULL_SHA_OF_A_COMMIT
     uses: john-rocky/edge-llm-bench/.github/workflows/cloud-week.yml@FULL_SHA_OF_A_COMMIT
-    # A daily run beside the weekly one: copy docs/examples/cloud-daily.json to the top of your repository, and take the #
-    # away here.
+    # For a daily run too, copy docs/examples/cloud-daily.json to the top of your repository.
+    # Uncomment strategy and replace the settings line below with the commented one.
     # strategy: {fail-fast: false, matrix: {settings: [cloud-week.json, cloud-daily.json]}}
-    # with:
+    with:
+      settings: ${{ inputs.settings || 'cloud-week.json' }}
     #   settings: ${{ matrix.settings }}
     secrets:
       DDP_PROJECT: ${{ secrets.DDP_PROJECT }}
