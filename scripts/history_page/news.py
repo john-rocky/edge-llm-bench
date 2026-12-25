@@ -382,12 +382,16 @@ def _other_way(line, old, new, metric):
     return why_unlike(line, old, new, metric) != OTHER_FILE and bool(same_way.changes(old, new, metric))
 
 
+def _whole(line, point):
+    """The full session behind a point that may contain only later answers."""
+    return next((p for p in line["every"] if (p["sitting"], p["engine"]) == (point["sitting"], point["engine"])), point)
+
+
 def _cut(line, before, metric):
     """The day on which the newest version of a line was measured in another way for the first time after the session `before` of it, or None:
     a number of the new way cannot be held against one of the old way."""
     new = line["current"]
-    # the point of a step can hold the later answers alone
-    before = next((p for p in line["every"] if (p["sitting"], p["engine"]) == (before["sitting"], before["engine"])), before)
+    before = _whole(line, before)
     if before["began"] >= new["began"] or not _other_way(line, before, new, metric):
         return None
     return next(p["captured"] for p in line["points"] if p["engine"] == new["engine"] and p["began"] > before["began"] and _other_way(line, before, p, metric))
@@ -405,7 +409,77 @@ def _before_cut(line, metric, judge):
     return dict({k: v for k, v in step.items() if k != "back"}, past=True, waits=0, news=False, cut=_cut(line, old[-1], metric))
 
 
+def _alone(line, step, metric):
+    """The sessions of the newest version without the older one in them, after the one that showed the loss `step`: measured in its way, each
+    with the number of the same answer."""
+    newest, fell = line["current"]["engine"], _whole(line, step["point"])
+    both = {p["sitting"] for p in line["every"] if p["engine"] == step["prev_engine"]}      # also where it was measured in another way
+    found = [p for p in line["points"] if p["engine"] == newest and p["began"] > fell["began"] and p["sitting"] not in both and not why_unlike(line, fell, p, metric)]
+    return [p for p in (later_answers(p) if step["answer"] == "later" else p for p in found) if p and regression_value(p, metric)]
+
+
+def _back_since(step, alone, metric):
+    """The first of the sessions `alone` from which on, up to the newest one, the speed is back within SPREAD_FLAG of the older version's, or None.
+    It ends nothing: only a session with both versions says which of the two was the exception. A memory can end so (_ends_alone)."""
+    old, back = step["prev"], None
+    for p in reversed(alone if metric in SPEEDS else []):
+        if not changed.tells(_side(old, metric), _side(p, metric)) or _step(old, p, metric)["pct"] < -SPREAD_FLAG:
+            break
+        back = p
+    return back
+
+
+def _lost(step):
+    """Does this step say that a version lost something, be it called or not decided yet?"""
+    return not step["cut"] and step["pct"] < 0 and (step["verdict"] in CALLED or bool(step.get("undecided")))
+
+
+def _last_back(step, alone, metric):
+    """The newest of the sessions `alone` that read the old speed again, None where a later one lies nearer to the loss `step` than to the old speed:
+    what they said last. A session in between, or one with too few runs, says nothing."""
+    back = None
+    for p in alone:
+        pct = _step(step["prev"], p, metric)["pct"]
+        if changed.tells(_side(step["prev"], metric), _side(p, metric)):
+            back = p if pct >= -SPREAD_FLAG else None if 2 * pct <= step["pct"] else back
+    return back
+
+
+def _said_back(line, step, metric, last):
+    """_last_back as the runs before the last one left it: what was heard last of this loss. None = the loss itself, or nothing."""
+    mine = [p for p in line["points"] if p["engine"] == line["current"]["engine"] and p["sitting"] not in last]
+    if not mine:
+        return None
+    then = dict(_as_of(line, mine[-1]), every=[p for p in line["every"] if p["sitting"] not in last])
+    was = next((s for s in _against_older(then, metric, {mine[-1]["sitting"]}) if s["prev_engine"] == step["prev_engine"]), None)
+    return _last_back(was, _alone(then, was, metric), metric) if was and _lost(was) else None
+
+
+def _told_alone(line, step, metric, last):
+    """A loss of a speed, and what the newer version reads without the older one. It settles nothing, and it is told: whoever heard of the loss hears that
+    the old speed is back, and whoever heard that hears that it is gone again, each time once.
+    alone: the last run did not measure both, and the newer one is back at the old speed: that number, held against the one of the older version. since: its
+    first such day in a row; tell: the loss is what was heard last. down: that old speed (was) is what was heard last, and the last run shows the loss
+    again, beside the older version or alone: the number that shows it."""
+    if metric not in SPEEDS or not _lost(step):
+        return step
+    heard, alone = _said_back(line, step, metric, last), _alone(line, step, metric) if step["past"] else []
+    if since := _back_since(step, alone, metric):
+        was = dict(_was(step["prev"], step["point"], metric, called=step["verdict"] in CALLED, times=step["times"]), ratio=step["ratio"])
+        return dict(step, alone=dict(_step(step["prev"], alone[-1], metric, beside=False, times=1, verdict="small", limit=None), since=since["captured"],
+                                     paired=step["beside"], back=was, tell=not heard))
+    now = alone[-1] if alone else step["point"]
+    if not heard or now["sitting"] not in last or _last_back(step, alone, metric):
+        return step
+    was = {"day": heard["captured"], "value": regression_value(heard, metric)}
+    return dict(step, down=dict(_step(step["prev"], now, metric, beside=not alone, times=1, verdict="small" if alone else step["verdict"], limit=None), was=was, tell=True))
+
+
 def _steps(line, metric, last):
+    return [_told_alone(line, step, metric, last) for step in _against_older(line, metric, last)]
+
+
+def _against_older(line, metric, last):
     found = [_since(line, _side_by_side(line, engine, metric, last), metric, last) for engine in older_versions(line)]
     found = [step and dict(step, cut=_cut(line, step["point"], metric)) if step and step["past"] else step for step in found]
     out = [step for step in found if step]
@@ -515,7 +589,7 @@ def _side_by_side(line, engine, metric, last):
     first, earlier = _first_seen(line, pairs), [two for two in pairs if two[1]["sitting"] not in last]
     step = _answered(_read(line, pairs, metric, first), _read(line, earlier, metric, first) if earlier else None, metric, last)
     over = _taken_back(line, pairs, metric, first)
-    if step["verdict"] not in CALLED and not step.get("waits"):      # else the last thing that these two said is a change, and it stands
+    if step["pct"] > 0 or step["verdict"] not in CALLED and not step.get("waits"):      # else the last thing that these two said is a loss, and it stands
         step["over"] = over
     elif over and step["pct"] < 0:
         step["recovered"] = over[-1]["recovered"]
@@ -1147,7 +1221,8 @@ def open_falls(data):
       told                 the day of the first session that showed the loss
       step                 the comparison that shows it: "prev" and "point", the two sessions, "pct", and "why", what keeps it from being called
       pairs                in how many sessions both were measured so far
-      alone                {"value", "day"} of the newest session of newer without older after it, measured in the way of the loss, or None
+      alone                {"value", "day", "back"} of the newest session of newer without older after it, measured in the way of the loss, or
+                           None. back: the day from which it has been at the old speed again without a break, None where it is not
       cut                  the day from which newer was measured in another way, or None: until both have run in the new way, or side by side
                            again, nothing answers the loss"""
     out, seen = [], set()
@@ -1248,10 +1323,10 @@ def _open_fall(line, metric):
             if metric not in SPEEDS and not named or _ends_alone(line, old, step["point"], later, metric):
                 continue
             pairs = {b["sitting"] for _, b in measured_beside(line["every"], older, versions[0], metric)}
-            alone = [p for p in line["points"] if p["engine"] == versions[0] and regression_value(p, metric) and p["began"] > step["point"]["began"]
-                     and p["sitting"] not in pairs and not why_unlike(line, step["point"], p, metric)]
+            alone = _alone(line, step, metric)
+            back = _back_since(step, alone, metric)
             return {"older": older, "newer": versions[0], "point": line["current"], "told": step["told"], "pairs": len(pairs), "step": step,
-                    "alone": {"value": regression_value(alone[-1], metric), "day": alone[-1]["captured"]} if alone else None, "cut": _cut(line, step["point"], metric)}
+                    "alone": {"value": regression_value(alone[-1], metric), "day": alone[-1]["captured"], "back": back and back["captured"]} if alone else None, "cut": _cut(line, step["point"], metric)}
     return None
 
 
@@ -1265,6 +1340,8 @@ def changes(tables, last, subject=None):
            run did not measure the two versions side by side, so it cannot say that it is still so, nor that it is over
            tell: a fall that an earlier run called after one night, and the last run is the second night that shows it
     back   what an earlier run told and the last one does not show any more. tell: it was a fall, and whoever heard of it hears its end
+    alone  the newer version reached the old speed alone, leaving the loss open
+    down   it fell again after that, alone or with the older version
     open   past 5 %, but nothing may be said: why says what is missing, in every run until it is decided. tell: a number moved in one
            session, every run or every pair the same way, and only the second night is missing: whoever reads the text hears of it in the
            run that saw it first (_told_now)
@@ -1285,7 +1362,7 @@ def changes(tables, last, subject=None):
     compared, again: how many numbers met one of an older version, and one of an earlier run of the same version, with runs enough. checked: both, for
     the subject alone (without one, for every runtime): at 0 nobody can say that nothing changed.
     """
-    out = {"new": [], "still": [], "back": [], "open": [], "moved": [], "first_only": [], "files": [], "few": [], "unlike": [], "ways": [], "updates": [], "gaps": [], "unjudged": 0, "unsure": 0, "compared": 0, "again": 0, "checked": 0,
+    out = {"new": [], "still": [], "back": [], "alone": [], "down": [], "open": [], "moved": [], "first_only": [], "files": [], "few": [], "unlike": [], "ways": [], "updates": [], "gaps": [], "unjudged": 0, "unsure": 0, "compared": 0, "again": 0, "checked": 0,
            "versions": new_versions(tables, last)}
     seen = set()
     for rows in tables.values():
@@ -1333,6 +1410,9 @@ def changes(tables, last, subject=None):
                         sure = "confirmed" in step and step["pct"] < 0 and own
                         item = {**{k: v for k, v in step.items() if k != "back" or ends}, "row": row, "runtime": runtime, "line": line, "worse": (step["pct"] < 0) == own,
                                 "tell": waits or sure or gone and not risen}
+                        for kind in ("alone", "down"):
+                            if own and step.get(kind):
+                                out[kind].append({**step[kind], "row": row, "runtime": runtime, "line": line, "worse": kind == "down"})
                         if own and step.get("first_only"):
                             out["first_only"].append({**step["first_only"], "row": row, "runtime": runtime, "line": line, "worse": True})
                         if step["verdict"] == "unlike":
@@ -1377,7 +1457,7 @@ def changes(tables, last, subject=None):
                                              "tell": bool(step["waits"]) and step["pct"] < 0})
             if any(line["current"]["sitting"] in last for line in row["cells"].values()):
                 out["gaps"] += _gaps(row, subject)
-    for key in ("new", "still", "back", "open", "moved", "first_only", "files", "few"):
+    for key in ("new", "still", "back", "alone", "down", "open", "moved", "first_only", "files", "few"):
         out[key].sort(key=lambda c: (not c["worse"], c["runtime"] != subject, JUDGED.index(c["metric"]), -abs(c["pct"])))
     out["gaps"].sort(key=lambda g: (not g["grew"], g["metric"], -abs(g["now_pct"] - g["before_pct"])))
     return out

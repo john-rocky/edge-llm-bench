@@ -49,7 +49,7 @@ NO_STEP = judge.prompt_clock.NO_STEP
 def _read(rows, later, built=True):
     """-> (arm_row's result, regime, decode, spread, how many) of these rows. A lab phone's capped CPU runs count, and so do runs that built the
     engine's caches where there are no others (render_leaderboard.history_row). built: False = not even there."""
-    a = (history_row if built else arm_row)(rows, include_cpu_capped=on_lab_phone(rows[0]), later=later)
+    a = dict((history_row if built else arm_row)(rows, include_cpu_capped=on_lab_phone(rows[0]), later=later), open=rows[0].get("_open") or {})
     return (a, "warm", a["warm"], a["spread"], a["warm_n"]) if later else (a, *headline(rows[0]["platform"], rows[0]["task"], a))
 
 
@@ -100,7 +100,7 @@ def gpu_inside(row):
 
 def number_notes(p):
     """What stands beside the reply speed of a newest number: what its replies say of it, and why its row is not measured again."""
-    return [p["reply_note"], p["not_again"], p["cache_words"], judge.file_note(p["platform"], p["arm"], p["a"])]
+    return [p["reply_note"], p["not_again"], p["cache_words"], *judge.file_notes(p["platform"], p["arm"], p["a"])]
 
 
 def later_answers(p):
@@ -187,6 +187,7 @@ def build_lines(folder):
     # where no other sitting has the number, its place says why it is gone (why_empty)
     counted = {key for key, _ in keyed}
     keyed += [(key, r) for key, r in gone if key not in counted]
+    answers = judge.long_answers(r for _, r in keyed if r["campaign"] not in folder.rejected)
     sizes = collections.defaultdict(set)
     for key, r in keyed:
         sizes[(key, r["campaign"])].add(r["context_tokens"])
@@ -194,6 +195,11 @@ def build_lines(folder):
     apart = {key for (key, _), found in sizes.items() if len(found) > 1}
     for key, r in keyed:
         context = r["context_tokens"] if r["task"] != "short-chat" or key in apart else ""
+        # Ask after loading the whole selection, including records from a sparse checkout.
+        if said := judge.long_answer([r], answers):
+            r = dict(r, _open=said["open"])
+            if not said["shown"]:
+                r.update(text_check="FAIL:" + ",".join(said["failed"]), _answer=said["answer"])
         groups[(*key, context)][(r["campaign"], r["engine_version"], judge.of_package(r))].append(r)
     lines, both = [], {key[:3] for key in groups if key[7]}
     for (platform, device, arm, repo, name, task, own, special, top1, context), sittings in groups.items():
@@ -718,6 +724,8 @@ def why_empty(point, metric):
         return gone
     kind, _, detail = point["status"].partition(":")
     lost = [r for r in point["rows"] if run_flags.lost_question(r)]
+    if kind == "text-fail" and (answer := point["rows"][0].get("_answer")):
+        return f"the answer at this length failed the text check ({answer.removeprefix('answer failed: ')})"
     if kind == "text-fail" and lost:
         read = " or ".join(str(n) for n in sorted({int(float(r["prompt_tokens"])) for r in lost}))
         return f"the question did not reach the model, which read {read} tokens ({len(lost)} of {len(point['rows'])} runs)"

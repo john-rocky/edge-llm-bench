@@ -22,6 +22,7 @@ import time
 
 import bench_setup
 import compare_extra
+import exit_codes
 import mac_program
 import model_list
 import render_leaderboard
@@ -712,7 +713,7 @@ Checks = namedtuple("Checks", "wrong rough notes device found", defaults=((), "c
 def exit_code(checks):
     """The one rule for the exit code of a comparison that ran to its end, on every device, measured now or read again with --report:
     2 when a number is missing or must not be used, else 0. A rough speed is no such number, nor is one that is in no order."""
-    return 2 if checks.wrong else 0
+    return exit_codes.NO_ANSWER if checks.wrong else exit_codes.DONE
 
 
 def percent(apart):

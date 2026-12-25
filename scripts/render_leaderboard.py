@@ -525,8 +525,8 @@ def _first_steps():
 
 def prompt_speed(r):
     """The prompt speed of one run that an order is read from (order, ranks), a prompt_clock.Speed: every runtime by one clock,
-    up to the first output token. The tables show the rate each engine reports, so another clock for the order goes here
-    and nowhere else. None for a run whose prompt clock stopped early (run_flags.PROMPT_CLOCK_EARLY): no table shows its rate,
+    up to the first output token. DASHBOARD.md and the table for long inputs show it, the other tables of LEADERBOARD.md the rate each
+    engine reports, so another clock for the order goes here and nowhere else. None for a run whose prompt clock stopped early (run_flags.PROMPT_CLOCK_EARLY): no table shows its rate,
     so no order is read from it."""
     return None if run_flags.PROMPT_CLOCK_EARLY in run_flags.row_flags(r) else prompt_clock.speed(r, _first_steps)
 
@@ -605,6 +605,15 @@ def _repository_and_file(model_id, model_file):
     return "/".join(model_id.split("/")[:2]).lower(), "" if re.fullmatch("[0-9a-f]{40}", name) else name
 
 
+@functools.cache
+def _onnx_graph(model_id, label):
+    """All folders call their configuration genai_config.json. Only a unique recipe identifies the phone's graph."""
+    import ortgenai_recipe
+    graphs = {r["model_onnx_sha256"] for r in ortgenai_recipe.load_registry()["recipes"]
+              if r["model_id"] == model_id and r["label"] == label}
+    return next(iter(graphs)) if len(graphs) == 1 else None
+
+
 def _bits(a):
     """What is known of the bits of a number's model file, None = nothing. A name that says "4 bit" is not enough: it speaks
     of the model's body, and the embedding or the output often has other bits. Where the record has the sha256 of its file, that
@@ -612,7 +621,10 @@ def _bits(a):
     by_sha, by_name = _known_bits()
     if a.get("model_sha256"):
         return by_sha.get(measured_files.model_sha256(a["model_sha256"])) or READ_HERE.get(a["model_sha256"])
-    return by_name.get(_file_name(a))
+    name = _file_name(a)
+    if name[1] == "genai_config.json":
+        return by_sha.get(_onnx_graph(a["model_id"], a.get("quant") or a.get("quantization")))
+    return by_name.get(name)
 
 
 def bits_words(a):
@@ -2103,7 +2115,13 @@ def _out_of_reach(a):
 def file_note(plat, arm, a):
     """The words beside the number of a row whose model file no reader can get, is an older export of the model, or is not the one of its runtime that the
     comparison reads (read_files, before this); "" for every other row."""
-    return "; ".join(filter(None, (_not_public(a), _older(plat, arm, a), a.get("other_file"))))
+    return "; ".join(file_notes(plat, arm, a))
+
+
+def file_notes(plat, arm, a):
+    """Separate notes for the marks beneath the table. None of these marks decides an order."""
+    replaced = public_files.replaced(a["model_id"], a["model_file"], a["model_sha256"], a["date"])
+    return [note for note in (_not_public(a), _older(plat, arm, a), a.get("other_file"), replaced) if note]
 
 
 def _older(plat, arm, a):
@@ -3943,6 +3961,38 @@ def left_out_note(a):
         f" ⚠ {note}, no order" for note in (a.get("ceiling_fell"), a.get("cache_launches") and CACHE_NOTE) if note) + (f" ⚠ {login_note(a)}" if login_note(a) else "")
 
 
+def range_text(low, high):
+    """'5,660–8,607' or '584.9–753.0'; one number where both read alike."""
+    low, high = (f"{v:,.{0 if low >= 1000 else 1}f}" for v in (low, high))
+    return low if low == high else f"{low}–{high}"
+
+
+def prompt_fields(a, first=False):
+    """Bounds by the common clock, alongside prefill_tps (the engine's rate). A first pass keeps its own clock (§16.4)."""
+    ends, words = a["prompt_ends"], a["prompt_words"]
+    low = high = None
+    note = ""
+    if a["prefill"] and prompt_clock.TOO_FEW not in words:
+        if first:
+            note = "the engine's own, first pass"
+        elif not ends:
+            note = ", ".join(["the engine's own", *words])
+        else:
+            low, high = (end[0] for end in ends[:2])
+            if a["first_step"] == prompt_clock.ONE_CLOCK:
+                low = high = a["prefill_printed"]
+            if low != high or fmt(high) != fmt(a["prefill"]):
+                note = f"engine reports {fmt(a['prefill'])}"
+    return {"prefill_low": low, "prefill_high": high, "prefill_note": note}
+
+
+def prompt_text(c, unit=""):
+    """The prompt speed of a dashboard cell (its "prefill_tps" and prompt_fields) as its tables write it."""
+    low, high = c.get("prefill_low"), c.get("prefill_high")
+    value = (fmt(high) if low == high else range_text(low, high)) if high else fmt(c["prefill_tps"])
+    return value + unit + note_beside(c.get("prefill_note") or "") + prompt_note(c.get("prefill_apart"))
+
+
 def note_beside(words, mark=""):
     """What the replies say of a number (headline_reply) as it stands behind it, without what its mark (unlike_marks) says."""
     words = "; ".join(w for w in words.split("; ") if w and w not in mark)
@@ -4558,15 +4608,35 @@ def arm_row(rows, include_cpu_capped=False, later=False, first=False):
     }
 
 
+def long_answers(rows):
+    """{tokens: [the summary rows of the replies to a real text of that length]}, for long_answer."""
+    out = {}
+    for r in rows:
+        if m := re.match(rf"{LONG_CONTEXT_TASK_PREFIX}(\d+)-gen256$", r["task"] or ""):
+            out.setdefault(int(m[1]), []).append(r)
+    return out
+
+
+def long_answer(rows, answers):
+    """long_context_answer for the runs of one number, None where they are no benchmark at a long input. The leaderboard, `bench page`
+    and `bench compare` ask this and put its "open" into the arm_row result. answers: long_answers of everything that the place has read."""
+    m = re.match(r"native-benchmark-(\d+)x\d+$", rows[0]["task"] or "") if rows else None
+    if not m or int(m[1]) < LONG_CONTEXT_TOKENS:
+        return None
+    # (N-1)K tokens in: the text has as many, or fills the N K of the same context
+    return long_context_answer(rows, answers.get(int(m[1]), []) + answers.get(int(m[1]) + 1024, []))
+
+
 def long_context_answer(speed_rows, answer_rows):
     """What is open about the answer behind a speed at a long input (long-context-rule), nothing about who is faster.
     `speed_rows`: the summary rows of one native-benchmark cell; `answer_rows`: rows of a long-context text task at that
     length. An answer speaks for a speed of the same device, arm, model file, engine version and context only.
-    -> {"shown": False when the answer failed (the speed is not shown), "answer": what a reader sees, "open": {} after a sound
-    answer, else {metric: {"times": None, "words": [...]}}: the speed may be held against nothing}. "open" has the form in
-    which the one function that orders reads an open question (same-state-rule: the key "open" of an arm_row result)."""
+    -> {"shown": False when the answer failed (the speed is not shown), "failed": the flags of its text check then, "answer": what a
+    reader sees, "open": {} after a sound answer, else {metric: {"times": None, "words": [...]}}: the speed may be held against
+    nothing}. "open" has the form in which the one function that orders reads an open question (same-state-rule: the key "open"
+    of an arm_row result)."""
     if not speed_rows:
-        return {"shown": False, "answer": "not measured", "open": {}}
+        return {"shown": False, "failed": [], "answer": "not measured", "open": {}}
     r = latest_session(speed_rows)[0][-1]
     same = [a for a in answer_rows
             if all((a.get(k) or "") == (r.get(k) or "") for k in ("platform", "device", "runtime", "model_id"))]
@@ -4575,11 +4645,13 @@ def long_context_answer(speed_rows, answer_rows):
     if fixed and r["runtime"].startswith("llama.cpp") and context in ("", str(int(fixed[1]) + int(fixed[2]))):
         # llama-bench sizes its own context to the test; the other runtimes of the row have (N-1)K + 1K
         context = str(int(fixed[1]) + 1024)
-    shown, words = True, "no answer at this length"
+    flags, shown, words = [], True, "no answer at this length"
     for key, want, other in (("model_file", r.get("model_file") or "", "another model file"),
                              ("context_tokens", context, "a context of {} tokens"),
                              ("engine_version", r.get("engine_version") or "", "another version ({})")):
         left = [a for a in same if (a.get(key) or "") == want]
+        if key == "model_file" and r.get("model_sha256"):
+            left = [a for a in left if not a.get("model_sha256") or a["model_sha256"] == r["model_sha256"]]
         if same and not left:
             words = "the only answer is from " + other.format(", ".join(sorted({a.get(key) or "?" for a in same})))
         same = left
@@ -4596,10 +4668,10 @@ def long_context_answer(speed_rows, answer_rows):
         elif told := run_flags.told_words(same):
             words = f"its answer: {told}"
         elif all(verdicts):
-            return {"shown": True, "answer": "answer passed" + note_beside(run_flags.noted_words(same)), "open": {}}
+            return {"shown": True, "failed": [], "answer": "answer passed" + note_beside(run_flags.noted_words(same)), "open": {}}
         else:
             words = "its answer was not checked"
-    return {"shown": shown, "answer": words,
+    return {"shown": shown, "failed": flags, "answer": words,
             "open": {metric: {"times": None, "words": [words]} for metric in ("decode_tps", "prefill_tps", "ttft_ms")}}
 
 
@@ -4906,6 +4978,100 @@ def drafter_lines(device_rows):
     return out + ["", *table_notes(details)]
 
 
+def long_input_rows(device_rows):
+    """The speeds at inputs of LONG_CONTEXT_TOKENS and more, for every page that shows them (long-context-rule): one dict a device, model,
+    length, runtime and artifact. A number is None where the answer at that length failed; `answer` is long_context_answer's word on it.
+    Prompt speed and first token are the ones the order is read from: up to the first output token for every runtime (prompt_clock), not the
+    rate and the time LiteRT-LM reports, which leave its first step out. None too where nobody timed that step: then `between` has
+    {metric: (low, high)}, the bounds used by the order. `why` {metric: words} says why a number is None or
+    has fewer runs. `rank` is {metric: "best" or "worst"} by the one function that orders (ranks), `mark` what stands beside the row's
+    numbers, `note` what beside its reply speed, as in the other tables. `number` is (runtime, arm_row result with the open questions), as
+    order() and order_words() take it."""
+    from render_dashboard import cap_fields, cap_mark, is_beside_capture    # here: render_dashboard imports this module
+    lines, answers = {}, long_answers(device_rows)
+    for r in device_rows:
+        plat = r.get("platform") or "?"
+        if not r["model_id"] or not r["device"]:
+            continue
+        if (m := re.match(r"native-benchmark-(\d+)x\d+$", r["task"])) and int(m[1]) >= LONG_CONTEXT_TOKENS:
+            if not is_beside_capture(plat, r["runtime"], r["model_id"], r["task"], r.get("source")):
+                key = plat, r["device"], logical_model(r["model_id"]), int(m[1]), r["task"]
+                lines.setdefault(key, {}).setdefault((r["runtime"], r["model_id"]), []).append(r)
+    out = []
+    for (plat, device, model, tokens, task), cells in sorted(lines.items()):
+        said, line = {}, {}
+        for key, rows in cells.items():
+            said[key] = long_answer(rows, answers)
+            line[key] = key[0], dict(cell_row(rows, on_lab_phone(rows[0])), open=said[key]["open"])
+        seen = {k: one for k, one in line.items() if said[k]["shown"] and _headline(cells[k][0], one[1])}
+        marks = unlike_marks(plat, task, seen)
+        rank = {metric: ranks(plat, task, seen, metric, digits=1) for metric in SPEEDS}      # one decimal, as fmt() shows
+        for key, (runtime, a) in sorted(line.items()):
+            shown, between = said[key]["shown"], {}
+            why = {} if shown else dict.fromkeys(SPEEDS, "answer failed")
+            timed = {"prefill_tps": a["prefill_ordered"], "ttft_ms": a["ttft_ends"][0][0] if a["ttft_ends"] else a["ttft"]}
+            for metric, ends, words in (("prefill_tps", "prompt_ends", "prompt_words"), ("ttft_ms", "ttft_ends", "ttft_words")):
+                if shown and a[words] and a[ends]:
+                    between[metric] = tuple(sorted(end[0] for end in a[ends][:2]))
+                elif shown and a[words]:
+                    why[metric] = "; ".join(a[words])
+                elif shown and timed[metric] is None:
+                    why[metric] = a["ttft_left_out"] if metric == "ttft_ms" and a["ttft_left_out"] else "no clock reading on record"
+            untimed, warm = {*between, *why}, _reads_warm(plat, task, a)
+            if shown and a["ttft_left_out"]:      # some of its runs have no first token: the number of the others stands
+                why.setdefault("ttft_ms", a["ttft_left_out"])
+            # A clock may give a speed without establishing a lead. Keep the order's own reason beside it.
+            if key in seen and "prefill_tps" not in untimed and key not in rank["prefill_tps"] and not said[key]["open"]:
+                reasons = []
+                for other, rival in seen.items():
+                    if other != key and place(plat, runtime) == place(plat, rival[0]) and not said[other]["open"] and rival[1]["prefill_ordered"]:
+                        if not order(plat, task, line[key], rival, "prefill_tps", digits=1):
+                            reasons.extend(not_ranked(plat, task, line[key], rival, "prefill_tps", digits=1))
+                if reasons:
+                    why["prefill_tps"] = "no order because " + "; ".join(dict.fromkeys(reasons))
+            cap = cap_mark(dict(cap_fields(a), arm=runtime, platform=plat, task=task, engine=a["engine"],
+                                include_cpu_capped=on_lab_phone(cells[key][0])))
+            mark = " ".join(filter(None, (marks.get(key), cap, beside_mark(plat, runtime, a)))) if key in seen else ""
+            wide = f" ⚠spread {a['spread']:.0f}%" if warm and a["warm"] and a["spread"] > SPREAD_FLAG else ""
+            out.append({
+                "platform": plat, "device": device, "model": model, "tokens_in": tokens, "task": task, "runtime": runtime, "model_id": key[1],
+                "context": context_words(plat, task, (runtime, a)), "quant": a["quant"], "engine": a["engine"], "captured": a["date"],
+                **{metric: v if shown and metric not in untimed else None for metric, v in timed.items()}, "between": between, "why": why,
+                "decode_tps": _headline(cells[key][0], a) if shown else None, "answer": said[key]["answer"],
+                "rank": {metric: r[key] for metric, r in rank.items() if key in r},
+                "mark": mark, "note": wide + note_beside(beside_words(a, "warm" if warm else "cold"), mark) if key in seen else "",
+                "left_out": left_out_note(a).strip(), "number": (runtime, a)})
+    return out
+
+
+def long_input_lines(device_rows):
+    """The table of long_input_rows, [] where nothing was measured."""
+    rows = long_input_rows(device_rows)
+    if not rows:
+        return []
+    out = ["## Long inputs", "",
+           f"Prompts of {LONG_CONTEXT_TOKENS:,} tokens and more, with 256 tokens of reply. Such a run forces its token counts and prints no text, so "
+           "each speed stands with what the same file, engine and context answered to a real text of that length (long-context-rule). Where the answer "
+           "failed, no speed is shown; where it says anything but \"answer passed\", the speed is held against nothing. `fastest` and `slowest` stand "
+           "only where the difference is certain and the model files have the same bits (same-state-rule); the rows are in alphabetical order. "
+           "Prompt speed and first token count up to the first output token for every runtime, as the order does, so LiteRT-LM's prompt speed is lower here than the "
+           "rate it reports. A range gives the two bounds the order has to hold over. A missing clock leaves the number without an order.", "",
+           "| device | model | tokens in | runtime | artifact | quant | engine | context | prompt tok/s | reply tok/s | first token ms | answer at this length | captured |",
+           "|---|---|---|---|---|---|---|---|---|---|---|---|---|"]
+    for r in rows:
+        prompt, reply, first = ((range_text(*r["between"][k])
+                                 if k in r["between"] else fmt(r[k])) + {"best": " fastest", "worst": " slowest", None: ""}[r["rank"].get(k)]
+                                + (", first token not timed" if k in r["between"] else "") + note_beside(r["why"].get(k, ""))
+                                for k in ("prefill_tps", "decode_tps", "ttft_ms"))
+        engine = r["number"][1]["prefill"]
+        if engine and ("prefill_tps" in r["between"] or r["prefill_tps"] and fmt(r["prefill_tps"]) != fmt(engine)):
+            prompt += f" (engine reports {fmt(engine)})"
+        out.append(f"| {device_name(r['device'])} | {r['model']} | {r['tokens_in']:,} | {with_place(r['platform'], r['runtime'])} | `{r['model_id']}` | {r['quant']} | {r['engine']} | "
+                   f"{r['context'].removeprefix('context ').removeprefix('of ')} | {prompt} | {reply}{r['note']}{r['mark'] and ' ' + r['mark']} | {first} | "
+                   f"{r['answer']} | {r['captured']}{r['left_out'] and ' ' + r['left_out']} |")
+    return out + [""]
+
+
 def generate():
     device_rows = load("device-runs.csv")
     qlook = quality_lookup(load("quality.csv"))
@@ -5105,6 +5271,7 @@ def generate():
     lines += forms.lines()
     if said := fastest_forms.count_words(states):
         lines[head:head] = [said, ""]
+    lines += long_input_lines(device_rows)
     lines += drafter_lines(device_rows)
     lines.append(END)
     return "\n".join(lines) + "\n"

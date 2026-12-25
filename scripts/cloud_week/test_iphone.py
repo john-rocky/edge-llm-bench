@@ -137,6 +137,17 @@ class LaunchTest(unittest.TestCase):
                 self.assertEqual(args[args.index("--mlx-native-step") + 1], step)
 
 
+class ExtraComparison(unittest.TestCase):
+    def test_the_extra_release_alternates_and_yields_to_the_budget(self):
+        old, new = "v0.21.0", "v0.22.0"
+        row = {"runtime": "litert-lm", "row": "ios litert-lm a/b short-chat turns=x", "turns": "x", "argv": ["x"]}
+        group, = iphone.jobs_of([row], old, new, {(row["row"], new)}, again={row["row"]: old})
+        self.assertEqual([(one["release"], one["row"].split()[-1]) for one in group], [(new, "turns=x"), (old, "beside=v0.21.0")])
+        self.assertEqual([[one["release"] for one in iphone.in_turns(group, first)] for first in (False, True)], [[old, new], [new, old]])
+        self.assertEqual([one["release"] for one in iphone.that_run(group, beside=False)], [new])
+        self.assertEqual(iphone.jobs_of([row], new, None, (), again={row["row"]: old})[0], [{**row, "release": new}], "the newer one is the pinned one by now")
+
+
 class IphoneTest(unittest.TestCase):
     maxDiff = None
 
@@ -407,6 +418,42 @@ class IphoneTest(unittest.TestCase):
             pairs = [any("beside=v0.22.0" in row for row in doc["jobs"][0]["rows"] if f" {task} " in row) for task in ("short-chat", "native-benchmark-1024x256")]
             self.assertEqual((pairs, doc["rows_with_records"]), (beside, 6 + sum(beside)))
         self.assertEqual((doc["engines"]["litert-lm"], doc["beside"], doc["money"]["limit"]), (["v0.22.0"], {}, settings.LIMITS["normal"]))
+
+    def course(self, old, new, *parts):
+        """One week for each part of the older release's speed that the newer one reads -> [(the releases that ran, in their order, what was told, was the job red)]."""
+        self.publish({old: self.apps / f"bundle-{old}.tar.gz", new: self.bundle(new)})
+        self.write([FORCED.format("litert-lm", QWEN["litert-lm"]).replace("runs=2", "runs=4")])
+        (self.folder / "tell.sh").write_text('cat "$1" >> told.txt\n')
+        self.settings(tell="sh tell.sh")
+        out, news = [], lambda: len(list(self.folder.glob("*/log/*-news-*.txt")))
+        for part in parts:
+            self.fake.slower, before = {new: part}, news()
+            (self.folder / "told.txt").write_text("")
+            self.week()
+            _, records = self.results()
+            places = [key[2] for key, found in sorted(records.items(), key=lambda one: one[1][0]["conditions"]["launchIndex"])]
+            out.append((places, (self.folder / "told.txt").read_text(), news() > before))
+            self.fake.ahead += 7 * 86400
+        return out
+
+    def test_a_newer_release_that_is_slower_again_beside_the_older_one(self):
+        """It was back at the old speed alone, and that was told. The run with both says that it is not, once, and ends the job red."""
+        old, new = "v0.21.0", "v0.22.0"
+        places, told, red = zip(*self.course(old, new, 0.7, 0.7, 1.05, 0.7, 0.7, 0.7))
+        self.assertEqual((list(places), red), ([[old, new], [new, old], [new], [old, new], [new], [new]], (True, True, False, True, False, False)), told)
+        self.assertIn("alone it is back at the old speed since ", told[2])
+        self.assertRegex(told[3], r"^Still slower: LiteRT-LM v0\.22\.0 is 30 % slower .*\. Alone it had read ")
+        self.assertEqual(told[4:], ("", ""))
+
+    def test_an_older_release_runs_once_more_beside_a_newer_one(self):
+        """The newer one was slower beside it in two runs, ran alone and is back at the old speed. They change places as before, and with less
+        money the newer one alone is left."""
+        old, new = "v0.21.0", "v0.22.0"
+        places, told, _ = zip(*self.course(old, new, 0.7, 0.7, 1.05, 1.05, 1.05))
+        self.assertEqual(list(places), [[old, new], [new, old], [new], [old, new], [new]], told)
+        self.assertIn("alone it is back at the old speed since ", told[2])
+        self.assertRegex(told[3], "No longer slower: LiteRT-LM .* with ")
+        self.assertEqual(told[4], "")
 
     def test_the_money_is_short_for_a_newer_release(self):
         """The pinned rows get their numbers, in a job without the newer app."""

@@ -99,7 +99,8 @@ def row_counts(ran, planned, silent, skipped):
 def finish(ctx, folder, planned, results, numbers, records, started):
     """Write the file and give the driver's answer. numbers = {row: "" or why it has no number}, records = the records
     of the folder, planned["lost"] = sentences for the files and builds that could not be had. What the limit cut off, a model,
-    a job or the new versions of one, does not make the run less complete: it says so itself."""
+    a job or the new versions of one, does not make the run less complete: it says so itself. An older version that was to run once more beside
+    a release is an extra: where only that was left out, the run did all it had to."""
     started = min([started, *(r["sent"] for r in results if r.get("sent"))])
     cut = [r for r in results if r["reason"].startswith("over the limit")]
     failed = [r for r in results if r["state"] != "complete" and r not in cut]
@@ -123,7 +124,8 @@ def finish(ctx, folder, planned, results, numbers, records, started):
            "device_identifier": identifier and f"{identifier} (DDP {ctx.device})", "platform": os.path.basename(folder).rsplit("-", 1)[-1],
            "campaign": os.path.basename(folder), "started": iso(started), "ended": iso(ctx.store.now()), "state": state,
            "engines": {name: sorted(found) for name, found in sorted(engines.items())}, "list": planned["list"],
-           **less_of(planned.get("less")), "beside": planned.get("beside") or {}, "jobs": results, "rows_planned": len(planned["rows"]),
+           **less_of(planned.get("less")), "beside": planned.get("beside") or {}, **({"again": planned["again"]} if planned.get("again") else {}),
+           "jobs": results, "rows_planned": len(planned["rows"]),
            "rows_with_records": len(ran), "records": len(records), "rows_without_number": missing, "changed": None,
            "money": {"price_per_minute": money.price, "estimated": round(sum(p["minutes"] for p in planned["parts"]) * money.price, 2),
                      "most": round(sum(money.most(p) for p in planned["parts"]), 2),
@@ -136,16 +138,17 @@ def finish(ctx, folder, planned, results, numbers, records, started):
             f"{minutes:.1f} minutes, {doc['money']['billed']:.2f} dollars")
     # with a build of one's own the limit takes a new release first, then the pinned one and the build together: the last line names what fell
     build = release.own_builds(row for part in planned["parts"] for row in part["rows"])
-    names = {release.WITHOUT: [r["name"] for r in fell],
+    extra = {part["name"]: part["without"] for part in planned["parts"] if "without" in part}
+    names = {release.WITHOUT: [r["name"] for r in fell if r["name"] not in extra],
              release.NEITHER: [r["name"] for r in cut if release.own_builds(r["rows"])] + [cloud.slug(f"{ctx.device}-{model}") for model in over]}
     if cut:
         line += "; over the limit, not measured: " + ", ".join(r["name"] for r in cut)
-    if fell:
-        line += "; over the limit, without the new version: " + ", ".join(r["name"] for r in fell)
+    for what in dict.fromkeys(extra.get(r["name"], "without the new version") for r in fell):
+        line += f"; over the limit, {what}: " + ", ".join(r["name"] for r in fell if extra.get(r["name"], "without the new version") == what)
     if over:
         line += f"; not measured, over the limit by the estimate: {', '.join(over)}"
     line = "; ".join([line, *lost])
     why = "" if ran else next((r["reason"] for r in [*failed, *cut] if r["reason"]), "") or next(iter(missing), {}).get("reason", "")
-    return {"state": state, "folders": [folder], "line": line, "cut": len(cut) + len(fell), "over": len(over), "why": why, "lost": lost,
+    return {"state": state, "folders": [folder], "line": line, "cut": len(cut) + sum(r["name"] not in extra for r in fell), "over": len(over), "why": why, "lost": lost,
             "silent": len(silent - {row for r in failed for row in r["rows"]}),      # the rows of a failed job are told with it
             "fell": {words.format(build): of for words, of in names.items() if build and of}}

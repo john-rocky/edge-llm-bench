@@ -45,6 +45,7 @@ for _folder in ("scripts", "scripts/cloud_week", "scripts/history_page", "androi
 import bench_setup  # noqa: E402
 import changed  # noqa: E402
 import device_ids  # noqa: E402
+import exit_codes  # noqa: E402
 import model_list  # noqa: E402
 import run_campaign  # noqa: E402
 import run_cell  # noqa: E402
@@ -56,7 +57,8 @@ SUFFIX = {"litert-lm": ".litertlm", "llama.cpp": ".gguf"}
 TOOL = {"litert-lm": "litert_lm_advanced_main", "llama.cpp": "bin/llama-bench"}
 METRICS = (("prefill_tps", "Prompt speed, tokens per second"), ("decode_tps", "Reply speed, tokens per second"),
            ("mem_peak_mb", "Memory, MB"))
-NO_CHANGE, BROKEN, REFUSED, OPEN, CHANGED, STOPPED = 0, 1, 2, 3, 10, 130
+NO_CHANGE, BROKEN, REFUSED = exit_codes.DONE, exit_codes.TROUBLE, exit_codes.NO_ANSWER
+OPEN, CHANGED, STOPPED = exit_codes.OPEN, exit_codes.CHANGED, exit_codes.STOPPED
 GIVE_UP = 3     # so many first launches of a version without a number, and no more are made
 POLL_S = float(os.environ.get("BENCH_VERSIONS_POLL") or 3)
 NOT_OURS = "BENCH_SESSION_DEADLINE", "BENCH_STRICT_SMOKE", "BENCH_REVIEW_AFTER_LAUNCH", "BENCH_RESERVATION", "BENCH_ACCURACY_WITNESS"

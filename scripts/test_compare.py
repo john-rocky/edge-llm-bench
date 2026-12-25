@@ -4676,6 +4676,26 @@ exist in English, and"""
         self.assertEqual(lines, ["On the CPU, no order between LiteRT-LM and llama.cpp: llama.cpp: the reply never mentions what was asked."])
         self.assertIn("| 30.00 (the reply never mentions what was asked) |", output)
 
+    def test_a_long_input_without_a_sound_answer_has_no_order(self):
+        """long-context-rule, as in the leaderboard: the reply can be of this set of runs or of a stored one."""
+        def row(arm, task, **more):
+            return dict(dict.fromkeys(compare.build_summary.DEVICE_FIELDS), platform="mac", device="Mac16,9", runtime=arm, model_id="org/m", model_file="m",
+                        context_tokens=8192, engine_version="v1", campaign="results/raw/x", timestamp="2026-12-24T01:00:00Z", cold_run=False, task=task, **more)
+        long, reply = "native-benchmark-7168x256", "long-context-8192-gen256"
+        rows = [(row(arm, task, decode_tps=9.0), {}) for arm in ("litert-lm", "mlx-swift") for task in (long, "native-benchmark-1024x256")]
+        rows.append((row("litert-lm", reply, text_check="PASS"), {}))
+
+        def words(stored=()):
+            with patch.object(compare.render_leaderboard, "load", lambda name: [compare.build_summary.as_csv_row(r) for r in stored]):
+                told = compare.reply_words(rows)
+            return {cell: {w for q in arm["open"].values() for w in q["words"]} for r, _ in rows if "open" in (
+                arm := compare.with_replies({}, cell := (r["runtime"], r["model_id"], r["task"]), told))}
+        none = {"no answer at this length"}
+        self.assertEqual(words(), {("litert-lm", "org/m", long): set(), ("mlx-swift", "org/m", long): none})
+        self.assertEqual(words([row("mlx-swift", reply, text_check="PASS")])["mlx-swift", "org/m", long], set())
+        self.assertEqual(words([row("mlx-swift", reply, text_check="FAIL:reply-broken")])["mlx-swift", "org/m", long],
+                         {"answer failed: the reply was empty or only broken characters, so the model did not run correctly here (1 of 1 runs)"})
+
     def test_two_short_replies_have_no_order(self):
         """The shared rule, for two engines that both read a text."""
         def side(runtime, tokens):

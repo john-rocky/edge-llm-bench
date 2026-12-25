@@ -2647,6 +2647,9 @@ class SameState(unittest.TestCase):
                     self.assertEqual(want in board.order_words("mac", SHORT, *pair, names=("A", "B")), True)
                     self.assertEqual("1.4" in board.order_words("mac", SHORT, *pair, names=("A", "B")), False)
             # a record without a sha256: by the repository, the name and the day
+            for key, day, changed in (("e", "2026-12-21", True), ("f", "2026-10-10", False), ("", "2026-12-19", True),
+                                      ("", "2026-12-20", False), ("a", "2026-10-10", False), ("9", "2026-12-19", False)):
+                self.assertEqual(public_files.replaced("org/open", "named.bin", sha.get(key, ""), day), public_files.REPLACED if changed else "")
             named = lambda model, name, day: (public_files.find(model, name, "", day) or {}).get("sha256", "")[:1]  # noqa: E731
             self.assertEqual([named("org/open/a_name_of_ours", "named.bin", d) for d in ("2026-09-30", "2026-10-01", "2026-12-19", "2026-12-20")], ["", "e", "e", "f"])
             self.assertEqual([named("org/open", n, "2026-12-01") for n in ("org_open_named.bin", "sub", "other.bin")], ["e", "e", ""])

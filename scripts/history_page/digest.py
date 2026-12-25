@@ -13,9 +13,10 @@ from engine_bisect_lib import digest_falls
 from changed import MIN_RUNS
 from names import device_name, model_name, own_build, runtime_of, same_version, shown_model, version_key, version_name
 from news import CALLED, FIRST_ANSWERS, before_run, list_row, newest, nights_of, not_counted, open_falls, speed_before_fall, versions_here
+from records import lines_behind
 from regression_rule import SPREAD_FLAG
 from run_flags import told_words
-from words import (ANSWERS, METRIC, change_words, day, days, few_runs, how_measured, listing, lower, natural_change, not_decided_yet, number, plural, recovered, sentence, sessions,
+from words import (ANSWERS, METRIC, change_words, day, days, down_words, few_runs, how_measured, listing, lower, natural_change, not_decided_yet, number, plural, recovered, sentence, sessions,
                    shorter, size_of, speed_name, standing_words, task_name, task_words, why_no_order, processor_of, with_version, cut_name, who)
 
 LINES = 5
@@ -35,14 +36,14 @@ def text(data, link="", at=""):
     own, archives = own + [files] * heard, _joined(archives, "" if heard else files)
     released, step = [c for c in found["new"] if not c["line"]["own"]], step_line(data, at) if at else ""
     if not released and not found["versions"]:
-        sure, failed = confirmed_line(data), failed_line(data, True)
+        sure, failed = _joined(confirmed_line(data), down_line(data), alone_line(data)), failed_line(data, True)
         sure, failed = (_joined(sure, failed), "") if step else (sure, failed)
         first = list(filter(None, (sure, step, failed, " ".join(own))))
         quiet = _joined(quiet_line(data), archives)
         return "\n".join(filter(None, (*first, quiet, link))) + "\n" if first else _with_link(quiet, link) + "\n"
     worse, better = ([c for c in released if (c["pct"] < 0) is side] for side in (True, False))
-    changes_ = [_joined(change_line(data, worse, "worse"), confirmed_line(data), failed_line(data, True)), change_line(data, better, "better")]
-    waits, back = told(data), back_line(data)
+    changes_ = [_joined(change_line(data, worse, "worse"), confirmed_line(data), down_line(data), failed_line(data, True)), change_line(data, better, "better")]
+    waits, back = told(data), _joined(back_line(data), alone_line(data))
     open_, rest = _joined(open_line(data), few_line(data), first_line(data), still_line(data, short=True)), [_joined(ways_line(data), unlike_line(data), archives), versions(data), _joined(load_line(data), unlike_line(data, True), not_run(data), failed_line(data, False))]
     standing = _joined(f"{opening(data)}. {headline(data)}", "" if released else sentence(_joined(*state(data))))
 
@@ -95,7 +96,7 @@ def state(data):
         return f"no number{whose} could be compared with an earlier one" if earlier else FIRST_RUN, ""
     older = f"{plural(found['compared'], 'comparison')} with an older version" if found["compared"] else ""
     again = f"{found['again']} with earlier runs of the same version" if older else f"{plural(found['again'], 'comparison')} with earlier runs of the same version"
-    known, sure, undecided = found["still"] or found["back"], confirmed(data), found["open"] or found["unsure"]
+    known, sure, undecided = found["still"] or found["back"], confirmed(data) or down_again(data) or told_alone(data), found["open"] or found["unsure"]
     yet = " yet" if any(c.get("waits") for c in found["open"]) else ""        # only where a later night can decide it
     nothing = "no number changed" if data["failed_runs"] else "nothing changed"
     words = f"{'nothing else' if sure else 'nothing new' if known else 'no change'} is certain{yet}" if undecided else (
@@ -683,7 +684,7 @@ def open_line(data, short=False):
     """What nobody can call yet. What is told now and waits for a second session comes first. Without one: the largest fall that the runs do not allow
     to call, or else the largest rise of two versions side by side, with its numbers. The others are counted, and with `short` all of
     them. A number that differs between two days and rests on first answers is counted, never named: there a first answer decides nothing."""
-    waits, found = told(data), [c for c in data["changes"]["open"] if not c["tell"]]
+    waits, found = told(data), others([c for c in data["changes"]["open"] if not c["tell"]], [*told_alone(data), *down_again(data)])
     beside, worse = [c for c in found if c["beside"]], [c for c in data["changes"]["new"] if c["pct"] < 0]
     between = others([c for c in found if not c["beside"] and c["pct"] < 0], [*waits, *beside, *worse])
     falls = [c for c in beside if c["pct"] < 0] + [c for c in between if FIRST_ANSWERS not in c["why"]]
@@ -750,6 +751,48 @@ def back_line(data):
         f" The same goes for {plural(numbers(turned), 'number')} that had moved the other way ({by_runtime(data, turned)})." if turned else "")
 
 
+def told_alone(data):
+    return [c for c in data["changes"]["alone"] if c["tell"]]
+
+
+def old_speed(c):
+    """'at the old speed', and 'or above it' where the newer version alone reads more than SPREAD_FLAG percent more than the older one did."""
+    return "at the old speed" + " or above it" * (natural_change(c["prev_value"], c["value"]) > SPREAD_FLAG)
+
+
+def alone_words(c):
+    """'alone it is back at the old speed since 30 Dec; on 16 Dec it read 60.0 beside v1.4.0 with 100, and no session with both versions has decided it since'"""
+    was, before, old = number(c["metric"], c["back"]["value"]), number(c["metric"], c["prev_value"]), version_name(c["prev_engine"])
+    then = f" beside {old} with {before}" if c["paired"] else f", and {old} {before} on {day(c['prev']['captured'], short=True)}"
+    return (f"alone it is back {old_speed(c)} since {day(c['since'], short=True)}; on {day(c['back']['day'], short=True)} it read {was}{then}, "
+            "and no session with both versions has decided it since")
+
+
+def alone_line(data):
+    """A loss that only a session with both versions can end, and the newer one reads the old speed again without the other: whoever heard of the
+    loss hears that, once."""
+    items = told_alone(data)
+    if not items:
+        return ""
+    c = max(items, key=lambda c: (c["line"]["family"] == data["subject"], abs(natural_change(*size_of(c["back"])))))
+    row, more = c["row"], numbers(others(items, [c]))
+    task = f" ({task_name(row['task'])})" if task_name(row["task"]) else ""
+    return (f"{c['runtime']} {version_name(c['point']['engine'])} reads {number(c['metric'], c['value'])} {METRIC[c['metric']][1]} in {speed_name(c).lower()} with "
+            f"{(row['model'] + ' ' + row['label']).strip()} on the {device(data, row['device'])}, {row['processor']}{task}: {alone_words(c)}.{_library(c)}"
+            + (f" {plural(more, 'more number')} like this." if more else ""))
+
+
+def down_again(data):
+    """The losses that are there again after the newer version alone had read the old speed, without those that are told as confirmed or as waiting."""
+    return [c for c in (*data["changes"]["still"], *data["changes"]["open"]) if c.get("down") and c["worse"] and not c["tell"]]
+
+
+def down_line(data):
+    """Whoever heard that a release alone is back at the old speed hears that it is not, once."""
+    beside, gone = ([c for c in down_again(data) if c["past"] is side] for side in (False, True))
+    return _joined(_still_line(data, beside, False), _gone_line(data, gone, False))
+
+
 def confirmed(data):
     """The falls that an earlier run called after one session and that a second one, on another night, shows now."""
     return [c for c in data["changes"]["still"] if c["tell"]]
@@ -768,13 +811,15 @@ def confirmed_line(data):
     more, was = numbers(others(items, [c])), c["confirmed"]
     before, now = (natural_change(*size_of(x)) for x in (was, c))
     said = f" On {day(was['day'], short=True)} it was {abs(before):.0f} %." if abs(before - now) > SPREAD_FLAG else ""      # nights of different size
+    if c.get("down"):
+        said += fell_again(c)
     return f"Confirmed by a second session: {change_sentence(data, c, said)}" + (f" {plural(more, 'more number')} like this." if more else "")
 
 
 def still_line(data, short=False):
     """What an earlier run said already, with no newer version out: what holds in this one too, and what this one did not measure side
     by side, as it was on the last day that had both versions. short: counted only."""
-    items, gone = ([c for c in data["changes"]["still"] if not c["tell"] and c["past"] is side] for side in (False, True))
+    items, gone = ([c for c in others(data["changes"]["still"], [*told_alone(data), *down_again(data)]) if not c["tell"] and c["past"] is side] for side in (False, True))
     return _joined(_still_line(data, items, short), _gone_line(data, gone, short or bool(items)))
 
 
@@ -782,14 +827,18 @@ def _gone_line(data, items, short):
     if not items:
         return ""
     if short:
-        said = [("Worse when last measured side by side", [c for c in items if c["beside"] and not c["cut"]]),
-                ("Waiting for a session with both versions", [c for c in items if not c["beside"] and not c["cut"]]),
+        said = [("Worse when last measured side by side", [c for c in items if c["beside"] and not c["cut"] and "alone" not in c]),
+                ("Waiting for a session with both versions", [c for c in items if (not c["beside"] or "alone" in c) and not c["cut"]]),
                 ("Worse before the way of measuring changed", [c for c in items if c["cut"]])]
         return " ".join(f"{words}: {plural(numbers(some), 'number')} ({by_runtime(data, some)})." for words, some in said if some)
     c = _largest(data, items)
     more, now = others(items, [c]), c["line"]["current"]
     value = S.regression_value(S.later_answers(now) if c["answer"] == "later" else now, c["metric"])
     alone = f" Alone it read {number(c['metric'], value)} on {day(now['captured'], short=True)}." if value and not c["cut"] else ""
+    if alone and "alone" in c:
+        alone = alone[:-1] + f": back {old_speed(c['alone'])} since {day(c['alone']['since'], short=True)}, and no session with both versions has decided it since."
+    if c.get("down"):
+        alone = fell_again(c)
     head = (f"Worse until the way of measuring changed on {day(c['cut'], short=True)}, and the new numbers cannot show yet whether it still is" if c["cut"] else
             f"When last measured side by side, on {day(c['point']['captured'])}" if c["beside"] else
             f"{'Higher' if c['metric'] == 'mem_peak_mb' else 'Lower'} since {day(c['told'], short=True)}, until a session with both versions decides")
@@ -804,7 +853,7 @@ def _still_line(data, items, short):
         return f"Still worse, as an earlier run said: {plural(numbers(items), 'number')} ({by_runtime(data, items)})."
     c = _largest(data, items)
     head, more = "more memory" if c["metric"] == "mem_peak_mb" else "slower" if c["beside"] else "lower", others(items, [c])
-    return (f"Still {head}: {change_sentence(data, c)}"
+    return (f"Still {head}: {change_sentence(data, c, fell_again(c) if c.get('down') else '')}"
             + (f" {plural(numbers(more), 'more number')} {'is' if numbers(more) == 1 else 'are'} still worse ({by_runtime(data, more)})." if more else ""))
 
 
@@ -1143,17 +1192,20 @@ def first_tokens(data):
 
 def changes(data):
     found = data["changes"] if data["lines"] else {
-        "new": [], "still": [], "back": [], "open": [], "moved": [], "first_only": [], "files": [], "few": [], "unlike": [], "ways": [], "updates": [], "gaps": [], "unsure": 0, "versions": {}}
+        "new": [], "still": [], "back": [], "alone": [], "down": [], "open": [], "moved": [], "first_only": [], "files": [], "few": [], "unlike": [], "ways": [], "updates": [], "gaps": [], "unsure": 0, "versions": {}}
     runs = {str(data["folder"].sessions[n].get("run")) for n in data["last"] if data["folder"].sessions.get(n, {}).get("run")}
     return {"schema": "bench-changes.v1", "run": max(runs) if runs else None, "subject": data["subject"],
             "first_day": data["first_day"], "last_day": data["last_day"], "sittings": sorted(data["last"]),
             "next_session": data["next_session"] or None,
-            "tell": any(c["tell"] for c in (*found["open"], *found["still"], *found["back"], *found["moved"], *found["files"], *data["failed_runs"])),
+            "tell": any(c["tell"] for c in (*found["open"], *found["still"], *found["back"], *found["alone"], *found["down"], *found["moved"], *found["files"], *data["failed_runs"])),
             "changed": bool(found["new"]), "cells": [_cell(data, c) for c in found["new"]],
             "open": [{**_cell(data, c), "tell": c["tell"], **({"said": not_decided(data, c)} if c["tell"] else {})}
                      for c in found["open"]], "gaps": [_gap(data, g) for g in found["gaps"]],
             "still": [{**_cell(data, c), "tell": c["tell"], **({"said": confirmed_words(c)} if c["tell"] else {})} for c in found["still"]],
             "back": [{**_cell(data, c), "tell": c["tell"], "said": was_words(c), "was": c["back"]} for c in found["back"]],
+            "back_alone": [{**_cell(data, c), "tell": c["tell"], "said": alone_words(c), "since": c["since"], "was": c["back"],
+                            "row": next((one["line"] for one in lines_behind(data["folder"], c["point"]) if "beside" not in one["opts"]), None)} for c in found["alone"]],
+            "slower_again": [{**_cell(data, c), "tell": c["tell"], "said": down_words({**c, "down": c}), "had_read": c["was"]} for c in found["down"]],
             "moved": [{**_cell(data, c), "tell": c["tell"]} for c in found["moved"]],
             "cannot_tell": [{**{k: v for k, v in _cell(data, c).items() if k not in ("direction", "worse")}, "runs_needed": c["need"]} for c in found["few"]],
             "first_answer_only": [_cell(data, c) for c in found["first_only"]],
@@ -1224,7 +1276,7 @@ def _cell(data, c):
             "measured": "side by side" if c["beside"] else "one version, run after run" if c["same"] else apart, "times": c["times"],
             "limit_pct": None if c["limit"] is None else round(c["limit"], 1),
             "usual_spread_pct": None if c["spread"] is None else round(c["spread"], 1), "why_open": c["why"],
-            "in_this_run": not c["past"], **({"measured_in_another_way_since": c["cut"]} if c["cut"] else {}), **({"recovered": c["recovered"]} if recovered(c) else {}), "answer": c["answer"] or None, "own_build": c["line"]["own"] or None, "cell": list_row(data["folder"], c["line"], c["point"])}
+            "in_this_run": not c["past"], **({"measured_in_another_way_since": c["cut"]} if c["cut"] else {}), **({"recovered": c["recovered"]} if c.get("recovered") and c["pct"] < 0 else {}), "answer": c["answer"] or None, "own_build": c["line"]["own"] or None, "cell": list_row(data["folder"], c["line"], c["point"])}
 
 
 def _gap(data, g):

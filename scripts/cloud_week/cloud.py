@@ -273,7 +273,7 @@ class Cloud:
     def run_all(self, jobs):
         """Run each job once, in this order, at most AT_ONCE side by side. A job: name (unique in the run), rows, minutes,
         most_minutes (its time limit), request (the session's body); and, if it has rows beside the pinned ones, pinned_only:
-        the same job without them; and second, if it is a model's second job."""
+        the same job without them, and without: what that is, in words, where it is no new version; and second, if it is a model's second job."""
         items = [Item(job) for job in jobs]
         sent = {name for name, _ in self.store.list(f"state/{self.run}/jobs/")}
         for item in items:
@@ -349,7 +349,7 @@ class Cloud:
             item.state, item.end, item.cancelled, item.made, item.missing, item.silent = "running", None, "", 0, 0, 0
             self.open[session] = item.sent["most_dollars"]
             action = "reserved" if before_paid_job.command() else "sent"
-            self.log(f"{item.name}: {action}{' without its new versions' if item.sent.get('pinned_only') else ''}, about "
+            self.log(f"{item.name}: {action}{' ' + item.planned.get('without', 'without its new versions') if item.sent.get('pinned_only') else ''}, about "
                      f"{item.job['minutes']:.0f} minutes, at most {self.most(item.job):.2f} dollars")
 
     def _ask(self, method, path, body=None):

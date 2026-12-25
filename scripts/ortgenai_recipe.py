@@ -19,7 +19,7 @@ ORT GenAI model builder, PR #3 2026-04-20)". "int4" alone would be wrong: more t
 those MatMulNBits are 8-bit.
 
 --register writes the entry into models/ortgenai-recipes.json (it also reads the Hub commit of
-the revision for the provenance tail). The drivers (scripts/ortgenai_mac.py,
+the revision for the provenance tail) and the graph’s weight widths into models/file-bits.json. The drivers (scripts/ortgenai_mac.py,
 android/bench/run_cell.py) look the label up there by (model id, folder, model.onnx sha256)
 with lookup(), which is stdlib only, and refuse a folder the registry does not know, printing
 the command that registers it. BENCH_ORTGENAI_RECIPES points lookup() at another registry
@@ -198,6 +198,21 @@ def folder_files(model_dir, *, digest=sha256):
     return out
 
 
+def keep_bits(model_dir, entry):
+    """Read the graph before changing either registry. Keep the names recorded by earlier phone runs."""
+    import model_bits
+    import model_files
+    graph = os.path.join(model_dir, "model.onnx")
+    bits = model_bits.read_model(graph, entry["revision"])
+    known = json.loads(model_files.BITS_FILE.read_text()) if model_files.BITS_FILE.exists() else {}
+    key = entry["model_onnx_sha256"]
+    aliases = known.get(key, {}).get("run_as")
+    model_files.remember(known, key, f"{entry['model_id']}/{entry['folder']}/model.onnx", bits)
+    if aliases:
+        known[key]["run_as"] = aliases
+    model_files.keep_bits(known)
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("model_dir")
@@ -224,10 +239,11 @@ def main():
         reg["recipes"] = [e for e in reg.get("recipes", [])
                           if (e.get("model_id"), e.get("folder")) != (args.model_id, args.folder)] + [entry]
         reg["recipes"].sort(key=lambda e: (e["model_id"], e["folder"]))
-        with open(REGISTRY, "w") as fh:
-            json.dump(reg, fh, indent=1, ensure_ascii=False)
-            fh.write("\n")
-        print(f"registered in {os.path.relpath(REGISTRY, ROOT)}", file=sys.stderr)
+        from pathlib import Path
+        import model_files
+        keep_bits(args.model_dir, entry)
+        model_files.write_text(Path(REGISTRY), json.dumps(reg, indent=1, ensure_ascii=False) + "\n")
+        print(f"registered in {os.path.relpath(REGISTRY, ROOT)}, its bits in models/file-bits.json", file=sys.stderr)
     return 0
 
 

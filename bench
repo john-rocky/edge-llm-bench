@@ -257,7 +257,7 @@ def cells_platforms(cells_file):
     return toks
 
 
-NOTHING = 2     # nothing was measured
+NOTHING = 2     # NO_ANSWER in scripts/exit_codes.py. The launcher also runs on its own.
 
 
 def records(campaign_dir):

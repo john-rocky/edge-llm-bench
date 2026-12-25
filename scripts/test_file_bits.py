@@ -80,6 +80,16 @@ class Entries(unittest.TestCase):
                             self.assertNotEqual(wrong(key, made), "")
         self.assertGreater(seen, 200)
 
+    def test_a_phone_names_an_onnx_folder_by_its_recipe(self):
+        for recipe in RECIPES:
+            graph = recipe["model_onnx_sha256"]
+            point = dict(model_id=recipe["model_id"], model_file="genai_config.json", quant=recipe["label"])
+            self.assertEqual(board._bits(point), BITS[graph])
+            self.assertEqual(BITS[graph]["read_from"], f"{recipe['model_id']}/{recipe['folder']}/model.onnx")
+            self.assertIsNone(board._bits(dict(point, quant="int4")))
+            self.assertIsNone(board._bits(dict(point, quant=point["quant"] + " / another folder")))
+            self.assertIsNone(board._bits(dict(point, model_sha256="b" * 64)))
+
     def test_records_find_their_file(self):
         labels, named = {(r["model_id"], r["label"]): r["model_onnx_sha256"] for r in RECIPES}, 0
         for r in board.load("device-runs.csv"):

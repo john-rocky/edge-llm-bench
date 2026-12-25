@@ -120,6 +120,14 @@ NEITHER = "neither the release nor your build {}"
 WITHOUT = "without the new release, because your build {} comes first"
 
 
+OLDER = "without the older version beside the new one"
+
+
+def again_in(rows, again):
+    """{a row: the older version that runs beside it once more} of these rows; again = week.alone_again."""
+    return {what: build for what, build in map(same_row, rows) if build and again.get(what) == build}
+
+
 def own_builds(lines):
     """The builds of one's own in these rows, in words."""
     return " and ".join(dict.fromkeys(filter(None, map(own_build, lines))))
@@ -428,7 +436,12 @@ def alone(lines):
     return out
 
 
-def with_twins(lines, versions, labels, pins, log, measured=(), own_list=False, phone=None, absent=(), alone_versions=None):
+def older_beside(line, older):
+    """Match the kind of build on the main row, including LiteRT-LM's GPU library."""
+    return {"engine-build": older + "-pregpu" * options(line).get("engine-build", "").endswith("-pregpu"), "beside": older}
+
+
+def with_twins(lines, versions, labels, pins, log, measured=(), own_list=False, phone=None, absent=(), alone_versions=None, again=None):
     """(the list with the row of each newer release, and of each build the settings name, right after the pinned row, the rows for which
     their job has no place, [(row, why)] of those that the newer release cannot stand beside, unless the same row has it elsewhere). On the
     CPU these rows start once more. The phone sets the clock of its CPU as it likes, so two starts side by side count only when both began at
@@ -468,6 +481,10 @@ def with_twins(lines, versions, labels, pins, log, measured=(), own_list=False, 
             else:
                 left.append((line, why))
             has.update([same_row(line)[0]] if more else [])
+        if len(group) == 1 and (older := (again or {}).get(same_row(line)[0])):
+            build = older_beside(group[0], older)
+            if build["engine-build"] != (options(group[0]).get("engine-build") or pins["android_pins"].get(runtime)):
+                group.append(twin_of(group[0], build))
         if runtime == "litert-lm" and not {"anchor", "manual", "exclude", "beside"} & set(opts):
             group += [twin_of(line, {"engine-build": label, "beside": label}) for label in labels]
     for why, count in collections.Counter(why for _, why in left).items():
@@ -605,8 +622,29 @@ def prepare(lines, ctx, bin_dir):
                                     f"counts it like LiteRT-LM {tag}, and its archive is not checked."])
         add("litert-lm", label, entry)
         labels.append(label)
-    rows, dropped, left = with_twins(lines, versions, labels, pins, ctx.log, ctx.measured, ctx.own_list, phone,
-                                     absent=absent, alone_versions=ctx.alone_versions)
+    again = dict(ctx.again)
+    while True:
+        rows, dropped, left = with_twins(lines, versions, labels, pins, ctx.log, ctx.measured, ctx.own_list, phone,
+                                         absent=absent, alone_versions=ctx.alone_versions, again=again)
+        extras = again_in(rows, again)
+        missing = False
+        for row in rows:
+            key, older = same_row(row)
+            if not older or extras.get(key) != older:
+                continue
+            runtime, label = build_of(row, pins, phone)
+            try:
+                add(runtime, label, fetch(bin_dir, runtime, label, index, ctx.log))
+            except (OSError, ValueError, RuntimeError, SystemExit) as exc:
+                # Restore the normal row and launch count. A missing extra must never cancel a week.
+                ctx.less.append([False, f"{NAMES.get(runtime, runtime)} {older} was to run once more beside the newer release, but its build could not be "
+                                        f"fetched ({str(exc)[:160]})."])
+                again.pop(key, None)
+                missing = True
+        if not missing:
+            break
+    for older, count in collections.Counter(extras.values()).items():
+        ctx.log(f"{older} runs once more beside the newer release in {count} row{'s' * (count > 1)}, so that one run has both")
     skips = [{"row": row, "reason": absent.get(build_of(row, pins, phone)[1], f"a job has at most {len(turns.LETTERS)} rows")} for row in dropped]
     for why, count in collections.Counter(skip["reason"] for skip in skips if skip["reason"] in absent.values()).items():
         lost.append(why)
@@ -616,7 +654,8 @@ def prepare(lines, ctx, bin_dir):
     versions = {runtime: tag for runtime, tag in versions.items() if any(rt == runtime and build.startswith(tag) for rt, build in beside)}
     for runtime, tag in versions.items():
         ctx.log(f"{runtime} {tag} is newer than {pins['android_pins'][runtime]}: measured beside it until two runs can compare them, in four runs at most, then alone")
-    for runtime, label in sorted({b for b in (build_of(row, pins, phone) for row in rows) if b}):
+    required = [row for row in rows if not options(row).get("beside") or same_row(row)[0] not in extras]
+    for runtime, label in sorted({b for b in (build_of(row, pins, phone) for row in required) if b}):
         if "dir" in pins.get(runtime, {}).get(label, {}):      # priced without its own files (unread_build)
             continue
         try:

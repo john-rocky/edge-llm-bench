@@ -1076,7 +1076,20 @@ class Dashboard(unittest.TestCase):
         self.assertFalse(answer(speed, self.long_answer("litert-lm-cpu", context="16384"))["open"])
         self.assertEqual(answer(speed, self.long_answer("litert-lm-cpu"))["answer"], "the only answer is from a context of 8192 tokens")
         self.assertTrue(answer(self.long_speed("litert-lm-cpu", context="7424"), self.long_answer("litert-lm-cpu"))["open"])
-        self.assertEqual(answer([], self.long_answer()), {"shown": False, "answer": "not measured", "open": {}})
+        self.assertEqual(answer([], self.long_answer()), {"shown": False, "failed": [], "answer": "not measured", "open": {}})
+
+    def test_long_answer_is_asked_of_a_benchmark_at_a_long_input_alone(self):
+        speed, replies = self.long_speed(), self.long_answer()
+        ask, answers = render_leaderboard.long_answer, render_leaderboard.long_answers(speed + replies)
+        self.assertEqual(answers, {8192: replies})      # 7K in, and the text that fills the 8K
+        self.assertEqual(ask(speed, answers)["answer"], "answer passed")
+        mismatch = {8192: [dict(r, model_sha256="b" * 64) for r in replies]}
+        self.assertEqual(ask([dict(r, model_sha256="a" * 64) for r in speed], mismatch)["answer"], "the only answer is from another model file")
+        self.assertEqual(ask(speed, {7168: replies})["answer"], "answer passed")     # a text of as many tokens
+        self.assertEqual(ask(speed, {4096: replies})["answer"], "no answer at this length")
+        for task in ("native-benchmark-1024x256", "short-chat", "long-context-8192-gen256"):
+            self.assertIsNone(ask([dict(r, task=task) for r in speed], answers), task)
+        self.assertIsNone(ask([], answers))
 
     def test_long_context_answer_reaches_the_one_order(self):
         def numbers(answers):
@@ -1097,6 +1110,118 @@ class Dashboard(unittest.TestCase):
             with self.subTest(words=words):
                 self.assertIsNone(render_leaderboard.order(*numbers(answers)))
                 self.assertIn(words, render_leaderboard.not_ranked(*numbers(answers)))
+
+    def long_line(self, answers, speed=2, **more):
+        """Two runtimes with the same file at one length, the first one `speed` times as fast."""
+        rows = []
+        for runtime, by in (("litert-lm-gpu", speed), ("llama.cpp-gpu", 1)):
+            rows += [dict(r, decode_tps=str(float(r["decode_tps"]) * by), prefill_tps=str(300 * by), ttft_ms=str(9000 / by), gen_tokens="256",
+                          prompt_tokens="7168", harness_stamp=f"cli+llama-bench-d{7168}", model_disk_mb="600", model_sha256="a" * 64, **more)
+                     for r in self.long_speed(runtime, context="8192")] + answers(runtime)
+        return rows
+
+    def test_dashboard_checks_the_answer_before_showing_a_long_speed(self):
+        cells = "android litert-lm org/long native-benchmark-7168x256 backend=gpu context-tokens=8192 regime=warm\n"
+        speed = self.long_speed("litert-lm-gpu", context="8192", prompt_tokens="7168")
+        for check, words in (("PASS", "answer passed"), (OFF, "answer failed"), ("", "no answer at this length")):
+            reply = self.long_answer("litert-lm-gpu", text=check) if check else []
+            out, md, history, page = self.render(cells, [dict(r, model_id="org/long", engine_version="v0.21.0") for r in speed + reply])
+            cell = out["litert-lm-gpu", "org/long"]
+            self.assertEqual(cell["decode_tps"], None if check == OFF else 21.0)
+            self.assertEqual(any(h["model_id"] == "org/long" for h in history), check != OFF)
+            self.assertIn(words, md)
+            self.assertIn(words, page)
+
+    def test_long_input_table_orders_by_the_one_function(self):
+        rows = self.long_line(self.long_answer)
+        one, other = render_leaderboard.long_input_rows(rows)
+        self.assertEqual([(r["runtime"], r["tokens_in"], r["decode_tps"], r["prefill_tps"], r["ttft_ms"], r["answer"]) for r in (one, other)],
+                         [("litert-lm-gpu", 7168, 42.0, None, None, "answer passed"), ("llama.cpp-gpu", 7168, 21.0, 300.0, 9000.0, "answer passed")])
+        self.assertEqual(render_leaderboard.order(one["platform"], one["task"], one["number"], other["number"], digits=1), (0, render_leaderboard.SAME_BITS))
+        # LiteRT-LM's prompt speed and first token have no number here: its first token was not timed, nothing says how long it took
+        self.assertEqual((one["rank"], other["rank"]), ({"decode_tps": "best"}, {"decode_tps": "worst"}))
+        text = "\n".join(render_leaderboard.long_input_lines(rows))
+        why = "LiteRT-LM's first output token was not timed, and nothing on record says how long it took"
+        self.assertIn(f"| — ({why}) | 42.0 fastest ⚠spread 10% | — ({why}) | answer passed |", text)
+        self.assertIn("| 300.0 | 21.0 slowest ⚠spread 10% | 9000.0 | answer passed |", text)
+        # files that are not known to have the same bits: no runtime is called faster
+        self.assertEqual([r["rank"] for r in render_leaderboard.long_input_rows([dict(r, model_sha256="") for r in rows])], [{}, {}])
+
+    def test_long_input_table_shows_no_speed_beside_a_failed_answer(self):
+        failed = "answer failed: the reply was empty or only broken characters, so the model did not run correctly here (1 of 1 runs)"
+        rows = self.long_line(lambda runtime: self.long_answer(runtime, text=OFF if runtime == "litert-lm-gpu" else "PASS"))
+        rows = [dict(r, gen_tokens="200") if r["runtime"] == "litert-lm-gpu" else r for r in rows]      # no number, so nothing is unlike it
+        one, other = render_leaderboard.long_input_rows(rows)
+        self.assertEqual((one["decode_tps"], one["prefill_tps"], one["ttft_ms"], one["answer"], one["mark"]), (None, None, None, failed, ""))
+        self.assertEqual((other["decode_tps"], other["rank"], other["answer"], other["mark"]), (21.0, {}, "answer passed", ""))
+        line = next(x for x in render_leaderboard.long_input_lines(rows) if f"| {render_leaderboard.with_place('android', 'litert-lm-gpu')} |" in x)
+        self.assertIn(f"| — (answer failed) | — (answer failed) | — (answer failed) | {failed} |", line)
+        self.assertEqual((one["between"], set(one["why"].values())), ({}, {"answer failed"}))
+        # no answer: the speed stands with the words, and nobody is called faster
+        for r in render_leaderboard.long_input_rows(self.long_line(lambda runtime: [])):
+            self.assertEqual((bool(r["decode_tps"]), r["rank"], r["answer"]), (True, {}, "no answer at this length"))
+
+    def test_long_input_table_never_shows_the_best_end_of_a_range_alone(self):
+        """A prompt speed that the engine did not time lies between two values: the row has both, and no single number that a page could take."""
+        rows = self.long_line(self.long_answer)
+        ends = {"prompt_ends": ((5659.6, [5640, 5680, 3]), (8683.8, [8600, 8700, 3]), (8683.8, [8600, 8700, 3])), "ttft_ends": ((542.8, [1, 2, 3]), (353.8, [1, 2, 3])),
+                "prompt_words": ["between 5,659.6 and 8,683.8"], "ttft_words": ["between 354 and 543"], "prefill": 8683.8, "prefill_ordered": 8607.0, "ttft": 356.9}
+        read = render_leaderboard.cell_row
+        with patch.object(render_leaderboard, "cell_row", lambda rs, *more: {**read(rs, *more), **(ends if rs[0]["runtime"] == "litert-lm-gpu" else {})}):
+            one, other = render_leaderboard.long_input_rows(rows)
+            line = next(x for x in render_leaderboard.long_input_lines(rows) if f"| {render_leaderboard.with_place('android', 'litert-lm-gpu')} |" in x)
+        self.assertEqual((one["prefill_tps"], one["ttft_ms"], one["between"]), (None, None, {"prefill_tps": (5659.6, 8683.8), "ttft_ms": (353.8, 542.8)}))
+        self.assertEqual((other["prefill_tps"], other["ttft_ms"], other["between"]), (300.0, 9000.0, {}))
+        self.assertIn("| 5,660–8,684 fastest, first token not timed (engine reports 8683.8) |", line)
+        self.assertIn("| 353.8–542.8, first token not timed |", line)
+
+    def test_long_input_table_shows_the_prompt_speed_its_order_is_read_from(self):
+        """LiteRT-LM reports 5,000 tok/s and a first token after 1,454 ms; with its first step, 300 ms by the record, it is 4,134.7 and 1,733.6. Every phone
+        record from v0.21.0 on times that step."""
+        rows = [r if not r["task"].startswith("native-benchmark") else
+                dict(r, prefill_tps="5000", ttft_ms="1454", first_step_ms="300") if r["runtime"].startswith("litert-lm") else
+                dict(r, prefill_tps="4600", ttft_ms="1558.3") for r in self.long_line(self.long_answer)]
+        one, other = render_leaderboard.long_input_rows(rows)
+        self.assertEqual([(round(r["prefill_tps"], 1), round(r["ttft_ms"], 1), r["between"]) for r in (one, other)],
+                         [(4134.7, 1733.6, {}), (4600.0, 1558.3, {})])
+        # These speeds are closer than the limit for this task. The reason must travel with the numbers.
+        for r in (one, other):
+            self.assertNotIn("prefill_tps", r["rank"])
+            self.assertIn("no more than 30 % apart", r["why"]["prefill_tps"])
+        text = "\n".join(render_leaderboard.long_input_lines(rows))
+        self.assertIn("| 4134.7 (no order because", text)
+        self.assertIn("(engine reports 5000.0) | 42.0 fastest", text)
+        self.assertIn("| 4600.0 (no order because", text)
+
+    def test_long_input_table_names_an_unknown_prompt_clock(self):
+        rows = [dict(r, runtime="fixture-gpu") for r in self.long_line(self.long_answer) if r["runtime"] == "llama.cpp-gpu"]
+        one, = render_leaderboard.long_input_rows(rows)
+        self.assertIsNone(one["prefill_tps"])
+        self.assertNotIn("prefill_tps", one["rank"])
+        self.assertIn(render_leaderboard.prompt_clock.UNKNOWN_CLOCK, "\n".join(render_leaderboard.long_input_lines(rows)))
+
+    def test_long_input_table_says_what_the_other_tables_say_beside_a_reply_speed(self):
+        rows, read = self.long_line(self.long_answer), render_leaderboard.cell_row
+        for more, word in (({"spread": 9.0}, " ⚠spread 9%"), ({"warm_noted": "a note", "cold_noted": "a note"}, " (a note)")):
+            for runtime in ("litert-lm-gpu", "llama.cpp-gpu"):
+                with patch.object(render_leaderboard, "cell_row", lambda rs, *x: {**read(rs, *x), "spread": 0, **(more if rs[0]["runtime"] == runtime else {})}):
+                    found = [x.split(" | ")[9] for x in render_leaderboard.long_input_lines(rows) if x.startswith("| FIXTURE") and word in x]
+                self.assertEqual(found, ["42.0 fastest" + word if runtime == "litert-lm-gpu" else "21.0 slowest" + word])
+
+    def test_long_input_table_has_every_length_of_the_lists_and_no_shorter_one(self):
+        import long_inputs
+        for n in long_inputs.LENGTHS:
+            rows = [dict(r, task=n.speed, context_tokens=str(n.context)) for r in self.long_speed("litert-lm-gpu")]
+            rows += [dict(r, task=n.answers, context_tokens=str(n.context)) for r in self.long_answer("litert-lm-gpu")]
+            self.assertEqual([(r["task"], r["answer"]) for r in render_leaderboard.long_input_rows(rows)], [(n.speed, "answer passed")])
+        self.assertEqual(render_leaderboard.long_input_lines([dict(r, task="native-benchmark-1024x256") for r in rows]), [])
+
+    def test_long_input_table_says_how_far_the_clock_fell(self):
+        # such a run counts at any fall, with the deepest one beside the number (cpu-cap-rule)
+        rows = [dict(r, engine_version="v0.21.0", cpu_capped="true", cpu_cap_drop_pct="41.0") for r in self.long_speed("litert-lm-cpu", context="8192")]
+        got, = render_leaderboard.long_input_rows(rows + self.long_answer("litert-lm-cpu", engine="v0.21.0"))
+        self.assertEqual((got["decode_tps"], got["answer"]), (21.0, "answer passed"))
+        self.assertIn("counted (long input), max drop 41.0 % (3 of 3 runs)", got["mark"])
 
     def test_long_input_exception_is_android_only(self):
         capped = dict(row(20.0, runtime="llama.cpp"), cpu_capped="true", cpu_cap_drop_pct="50.0")
@@ -1135,6 +1260,48 @@ class Dashboard(unittest.TestCase):
         self.assertEqual([said({"stale": True, "age_days": 1}), said({"stale": False, "age_days": 1})], ["last measured 1 day ago", ""])
         self.assertEqual(said({"stale": True, "captured": "2026-10-06"}), "last measured on 2026-10-06")    # a file from before age_days
 
+    def test_prompt_speed_of_a_cell_runs_to_the_first_token(self):
+        """One number where a clock read the first output token, two where nobody timed it, the engine's own with that word where no step is on
+        record, and a short chat's number as it was. The rate that LiteRT-LM itself reports, 1,000, leaves the token out."""
+        def runs(model, **more):
+            return [dict(r, pass_state=render_leaderboard.FULL_PASS, **more) for r in session([30.0] * 3, [31.0] * 3, ["PASS"] * 3, model_id=model)]
+        cells = "".join(f"android litert-lm org/{name} {task} backend=gpu context-tokens=2048\n" for name, task in (
+            ("timed", "long-context-1024-gen256"), ("between", "long-context-1024-gen256"), ("unknown", "long-context-1024-gen256"), ("chat", "short-chat")))
+        more = [f for f in ("first_step_ms", "first_step_max_ms", "pass_state") if f not in FIELDS]
+        with patch.dict(globals(), FIELDS=FIELDS + more):
+            out, md, history, page = self.render(cells, runs("org/timed", first_step_ms="300") + runs("org/between", first_step_max_ms="300", engine_version="v0.17.0")
+                                                 + runs("org/unknown") + runs("org/chat", task="short-chat", prompt_tokens="20"))
+        got = {name: out["litert-lm-gpu", f"org/{name}"] for name in ("timed", "between", "unknown", "chat")}
+        self.assertEqual({c["prefill_tps"] for c in got.values()}, {1000.0}, "the old field keeps its meaning")
+        self.assertEqual([round(got["timed"][k], 1) for k in ("prefill_low", "prefill_high")], [817.0, 817.0])      # 1,339 tokens in 1,339 + 300 ms
+        low, high = got["between"]["prefill_low"], got["between"]["prefill_high"]
+        self.assertEqual(round(low, 1), 817.0)
+        self.assertEqual(high, 1000.0, "the upper bound is the rate without any first step")
+        for name, words in (("timed", "817.0 (engine reports 1000.0)"), ("between", f"817.0–{high:,.1f} (engine reports 1000.0)"),
+                            ("unknown", f"1000.0 (the engine's own, {render_leaderboard.prompt_clock.NO_STEP})"), ("chat", "1000.0")):
+            with self.subTest(name=name):
+                line = next(x for x in md.splitlines() if f"| `org/{name}` |" in x)
+                self.assertIn(f" | {words} | ", line)
+                self.assertIn(f"<td class=\"n\">{render_dashboard_html.esc(words)}</td>", next(x for x in page.splitlines() if f"<code>org/{name}</code>" in x))
+                (past,) = [h for h in history if h["model_id"] == f"org/{name}"]
+                self.assertEqual((past["prefill_low"], past["prefill_high"], past["prefill_note"]),
+                                 tuple(round(v, 2) if isinstance(v, float) else v or "" for v in (got[name][k] for k in ("prefill_low", "prefill_high", "prefill_note"))))
+        tip, _ = render_dashboard_html.grid_entry(got["unknown"], got["unknown"]["decode_tps"])
+        self.assertIn("the engine's own", tip)
+        for text in (md, page):
+            self.assertEqual(text.count("the prompt has too few tokens for a speed"), 1, "once, under the short chat's table")
+        self.assertIn(" | 1000.0 (the engine's own, first pass) | ", next(x for x in md.splitlines() if "| `org/gguf` |" in x))
+
+    def test_a_replaced_file_is_named_beside_its_number(self):
+        words = render_leaderboard.public_files.REPLACED
+        plain = self.render()
+        with patch.object(render_leaderboard.public_files, "replaced", lambda model_id, *file: words if model_id == "org/gguf" else ""):
+            out, md, _, page = self.render()
+        self.assertEqual([c["file_note"] for c in out.values()].count(words), 1)
+        self.assertEqual(md.count(f" ({words})"), 2)                                    # in the grid and in the detail table
+        self.assertEqual(md.replace(f" ({words})", ""), plain[1])                      # and nothing else moves
+        self.assertEqual((page.count(f'<span class="flag">{words}</span>'), page.count(f" ({words})")), (1, 1))
+
     def test_csv_carries_the_status_and_the_column(self):
         out, md, _, _ = self.render()
         with tempfile.TemporaryDirectory(prefix="render-rules-csv-") as tmp:
@@ -1145,11 +1312,11 @@ class Dashboard(unittest.TestCase):
         # runs that ended badly, why a cell has no time to first token, the first passes' prefill and TTFT, what was still getting faster,
         # what the replies say of the number, the time from the program's start to the first word, the highest memory value since the start and
         # why the memory is compared with nothing, that nobody timed the first token, and what it is
-        self.assertEqual(render_dashboard.CSV_FIELDS[-21:], ["text_fail", "cpu_capped", "cpu_capped_counted", "cold_tps",
+        self.assertEqual(render_dashboard.CSV_FIELDS[-24:], ["text_fail", "cpu_capped", "cpu_capped_counted", "cold_tps",
                                                              "run_ended", "pass_state", "state_mark", "ttft_left_out",
                                                              "cold_prefill_tps", "cold_ttft_ms", "still_rising",
                                                              "reply_note", "text_left_out", "faster_form", "start_to_first_word_ms", "prefill_apart", "file_note",
-                                                             "mem_peak_since_start_mb", "mem_apart", "ttft_estimate", "ttft_about"])
+                                                             "mem_peak_since_start_mb", "mem_apart", "ttft_estimate", "ttft_about", "prefill_low", "prefill_high", "prefill_note"])
         self.assertEqual(got[("litert-lm-gpu", "org/model")]["status"], "text-fail")
         self.assertEqual(got[("litert-lm-gpu", "org/model")]["decode_tps"], "")
         self.assertEqual(got[("litert-lm-cpu", "org/model")]["text_fail"], "2/5")

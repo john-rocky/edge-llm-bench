@@ -106,8 +106,18 @@ def not_decided_yet(c, next_session):
             + (f"the next session is {when(next_session)}" if next_session else "no session is planned"))
 
 
+def down_words(c):
+    """A loss that was heard of last as over, read by the newer version alone, and that is there again (news._told_alone): 'alone it had read 101 on 23
+    Dec', and where it is this version alone again 'alone it read 62.0 on 30 Dec, after 101 on 23 Dec'."""
+    now, was = c["down"], c["down"]["was"]
+    read = f"{number(c['metric'], was['value'])} on {day(was['day'], short=True)}"
+    return f"alone it had read {read}" if now["beside"] else f"alone it read {number(c['metric'], now['value'])} on {day(now['point']['captured'], short=True)}, after {read}"
+
+
 def recovered(c):
-    """A fall that is told again: the day on which the one before it was over."""
+    """A fall that is told again: the day on which the one before it was over, or what the newer version alone had read."""
+    if c.get("down"):
+        return down_words(c)
     return f"it had recovered on {day(c['recovered'], short=True)}" if c.get("recovered") and c["pct"] < 0 else ""
 
 

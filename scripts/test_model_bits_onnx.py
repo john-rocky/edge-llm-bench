@@ -1,12 +1,17 @@
 """ONNX reader checks on small files made here (stdlib only, no network)."""
+import contextlib
+import io
 import json
 import struct
 import sys
 import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+import model_files
+import ortgenai_recipe as recipe
 import model_bits as mb
 from test_model_bits_pte import Memory, qwen3
 
@@ -195,6 +200,37 @@ class Refused(unittest.TestCase):
 
 
 class Reference(unittest.TestCase):
+    def test_register_reads_the_graph_and_preserves_other_folders_and_aliases(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            model, graph = Model(outside=True), root / "model.onnx"
+            graph.write_bytes(model.bytes())
+            key = recipe.sha256(graph)
+            (root / "config.json").write_text(json.dumps(TINY))
+            bits, registry = root / "bits.json", root / "recipes.json"
+            alias = ["org/m/genai_config.json"]
+            other = {"model_id": "org/another", "folder": "gpu"}
+            registry.write_text(json.dumps({"recipes": [other]}))
+            bits.write_text(json.dumps({"other": {"read_from": "old"}, key: {"run_as": alias}}))
+            args = ["recipe", tmp, "--model-id", "org/m", "--folder", "cpu/tiny", "--revision", "abc", "--register"]
+            with mock.patch.object(recipe, "REGISTRY", str(registry)), mock.patch.object(model_files, "BITS_FILE", bits), \
+                    mock.patch.object(recipe, "describe", return_value={}), mock.patch.object(recipe, "label", return_value="tiny"), \
+                    mock.patch.object(recipe, "source_commit", return_value={"id": "abc", "date": "2026-01-01"}), mock.patch.object(sys, "argv", args), \
+                    contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(io.StringIO()):
+                original = bits.read_bytes(), registry.read_bytes()
+                with self.assertRaises(ValueError):
+                    recipe.main()
+                self.assertEqual((bits.read_bytes(), registry.read_bytes()), original)
+                (root / "model.onnx.data").write_bytes(bytes(model.data))
+                self.assertEqual(recipe.main(), 0)
+            self.assertIn(other, recipe.load_registry(registry)["recipes"])
+            self.assertTrue(recipe.lookup("org/m", "cpu/tiny", key, registry))
+            saved = json.loads(bits.read_text())
+            self.assertEqual(saved["other"], {"read_from": "old"})
+            self.assertEqual(saved[key]["run_as"], alias)
+            self.assertEqual(saved[key]["read_from"], "org/m/cpu/tiny/model.onnx")
+            self.assertEqual(saved[key]["groups"], mb.read_model(str(graph))["groups"])
+
     def test_folder(self):
         with tempfile.TemporaryDirectory() as tmp:
             model, path = Model(outside=True), Path(tmp) / "model.onnx"

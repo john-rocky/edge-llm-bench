@@ -762,6 +762,10 @@ def top(data, trials=False):
     out[0] = f'<div class="title">{out[0]}<p>Tokens per second, higher is faster.{key}</p></div>'
     if not digest.cases(data):      # no first table, or only one of an earlier run
         out.append(f"<p>{esc(digest.headline(data))}</p>")
+    for items, words in ((digest.down_again(data), "slower again, after the newer version alone had read the old speed"),
+                         (data["changes"]["alone"], "back at the old speed, measured without the older version")):
+        if count := digest.numbers(items):
+            out.append(f'<p><a href="#changed">{plural(count, "number")} {"is" if count == 1 else "are"} {words}</a>.</p>')
     return "\n".join(filter(None, out))
 
 
@@ -994,7 +998,7 @@ def board_row(data, c):
                    f'<span class="track"><span class="bar {when}" style="width:{100 * value / max(old, new):.1f}%"></span></span>'
                    f'<span class="n">{number(metric, value)}</span>'
                    for point, value, when in ((c["prev"], old, "then"), (c["point"], new, "now")))
-    said = ("confirmed" if c.get("tell") else "said before") if c.get("before") else ""     # as the text says it
+    said = ("confirmed" if c.get("tell") else "slower again" if c.get("down") else "said before") if c.get("before") else ""     # as the text says it
     state = ", ".join(filter(None, (said, BOARD_KINDS[kind][0])))
     return (f'<li class="{kind}"><a href="#{row["id"]}">'
             f'<span class="by">{by}{f"<span class=state>{state}</span>" if state else ""}</span>'
@@ -1391,6 +1395,8 @@ def changed(data, fall):
     told = digest.told(data)
     if sure := digest.confirmed(data):
         out.append(change_block(data, f"Confirmed by a second session: {digest.numbers(sure)}", sure))
+    if again := digest.down_again(data):
+        out.append(change_block(data, f"Slower again, after the newer version alone had read the old speed: {digest.numbers(again)}", again))
     others = []
     if found["files"]:
         others.append(change_block(data, f"The model file is another one than before: {digest.numbers(found['files'])}", found["files"]))
@@ -1414,6 +1420,9 @@ def changed(data, fall):
         out.append(change_block(data, f"Not decided yet, a second session is missing: {digest.numbers(told)}", told))
     if found["back"]:
         out.append(change_block(data, f"An earlier run said it, and the last one does not show it any more: {digest.numbers(found['back'])}", found["back"]))
+    if found["alone"]:
+        out.append(change_block(data, f"Back at the old speed, measured without the older version: {digest.numbers(found['alone'])}", found["alone"])
+                   + "<p>Only a session with both versions says whether the new one is as fast as the old one again.</p>")
     headings = {(True, True): "Slower, or more memory", (True, False): "Faster, or less memory",
                 (False, True): "Lower than on an earlier day, or more memory", (False, False): "Higher than on an earlier day, or less memory"}
     said = False
@@ -1439,7 +1448,7 @@ def changed(data, fall):
     if found["gaps"]:
         out.append(f"<h3>{f'Distance to the other runtimes, where it moved' if data['subject'] else 'Another runtime is ahead now'}: "
                    f"{len(found['gaps'])}</h3>{gap_table(data, found['gaps'])}")
-    rest = [c for c in found["open"] if not c["tell"]]
+    rest = digest.others([c for c in found["open"] if not c["tell"]], [*found["alone"], *again])
     if rest:
         down, up = (digest.numbers([c for c in rest if (c["pct"] < 0) is side]) for side in (True, False))
         out.append(f"<details><summary>Not decided: {digest.numbers(rest)}. More than {SPREAD_FLAG:g} % apart, but the runs do not allow a verdict; "
@@ -1454,7 +1463,7 @@ def changed(data, fall):
                        ("pair", "Worse when both versions last ran side by side, which this run did not measure"),
                        ("day", "Lower, or more memory, than the version before on an earlier day; a session with both versions decides it"),
                        ("cut", "Worse before the way of measuring changed; numbers of the new way alone cannot answer it")):
-        if still := [c for c in found["still"] if not c["tell"] and why_past(c) == why]:
+        if still := [c for c in digest.others(found["still"], [*found["alone"], *again]) if not c["tell"] and why_past(c) == why]:
             out.append(f"<details><summary>{words}: {digest.numbers(still)}</summary>{change_table(data, still)}</details>")
     out.append("</section>")
     return "\n".join(out)
@@ -1505,6 +1514,8 @@ def change_table(data, items):
 
 
 def limit_words(data, c):
+    if "since" in c:
+        return digest.alone_words(c)
     if "back" in c:
         return digest.was_words(c)
     if c["tell"] and c["verdict"] == "open" and (c["beside"] or c["same"]):      # a later session decides it
@@ -1652,8 +1663,9 @@ def task_block(data, rows, unfolded=False):
     if drawn:
         shown = dict.fromkeys(rt for row in rows for rt in chart_pair(row, data["last"]))
         keys = " &nbsp; ".join(f'<span class="key {colour(rt)}"></span>{esc(rt)}' for rt in shown)
-        first = esc(data["subject"]) if data["subject"] else "the runtime with the highest decode number"
-        said = [f"Each chart shows {first} and, of the other runtimes in the last run, the one measured on the most days: "
+        first = esc(data["subject"]) if data["subject"] else "the runtime with the highest decode number among those with two days that can be compared"
+        said = [f"Each chart shows {first} and one other runtime: one with two days that can be compared before one with a single day, "
+                "then one of the last run, then the one with the most measurements. The numbers are "
                 "decode, tokens per second, by date. A version is written at the large dot where it starts."]
         said += [words for mark, words in (('class="value end', "A number stands at the newest point of its line, with its day when that was not the last run."),
                                            ('class="break', "A line stops where the numbers before and after cannot be compared: another model file, test text or way of running."),
@@ -1663,7 +1675,7 @@ def task_block(data, rows, unfolded=False):
         out.append(f'<p class="soft">Decode, tokens per second, by date: {keys}</p>')
         out.append(f'<div class="charts">{"".join(drawn)}</div>')
     if len(drawn) < len(rows):
-        END.add("The charts", "A model without a chart was not measured a second time yet.")
+        END.add("The charts", "A model without a chart has fewer than two comparable days of reply speeds.")
     out += [run_details(data, row) for row in rows]
     return "\n".join(out)
 
@@ -1954,14 +1966,14 @@ GAP = 13   # two points of one line stand at least this far apart, also on one d
 
 def chart_pair(row, last=()):
     """The runtimes a chart shows: the subject (without one the highest in decode) and, of the other families, the one of the
-    last run with the most days of its own; among equals the faster."""
-    numbers = sorted(((line["current"]["decode_tps"], rt) for rt, line in row["cells"].items() if line["current"]["decode_tps"]), reverse=True)
-    first = row["subject"] if row["subject"] in row["cells"] else numbers[0][1] if numbers else None
-    others = [rt for _, rt in numbers if first and row["cells"][rt]["family"] != row["cells"][first]["family"]]
+    last run with the most days of its own; among equals the faster. A line that joins two days comes before one that does not."""
+    numbers = sorted(((joined(line["points"]) > 1, line["current"]["decode_tps"], rt) for rt, line in row["cells"].items() if line["current"]["decode_tps"]), reverse=True)
+    first = row["subject"] if row["subject"] in row["cells"] else numbers[0][2] if numbers else None
+    others = [rt for *_, rt in numbers if first and row["cells"][rt]["family"] != row["cells"][first]["family"]]
 
     def history(rt):
         line = row["cells"][rt]
-        return line["current"]["sitting"] in last, sum(1 for point in line["points"] if point["decode_tps"])
+        return joined(line["points"]) > 1, line["current"]["sitting"] in last, sum(1 for point in line["points"] if point["decode_tps"])
 
     return [first, *sorted(others, key=history, reverse=True)[:1]] if first else []
 
@@ -2000,7 +2012,7 @@ def chart(row, last=()):
     series = [(rt, row["cells"][rt], colour(rt)) for rt in pair]
     series = [(rt, line, css, [p for p in line["points"] if p["decode_tps"]]) for rt, line, css in series]
     series = [x for x in series if x[3]]
-    if not any(len(x[3]) > 1 for x in series):
+    if not any(joined(x[3]) > 1 for x in series):
         return ""
     dates = [ordinal(p["captured"]) for _, _, _, points in series for p in points]
     end = max(dates)
@@ -2095,6 +2107,16 @@ def breaks(before, p):
     mark = p["mark"].get("decode_tps") or {}
     return bool(mark.get("way_changed") or mark.get("harness_changed")
                 or (p["sha256"] and before["sha256"] and p["sha256"] != before["sha256"]))
+
+
+def joined(points):
+    """The most distinct days one line can join without a cut (breaks)."""
+    most, here, before = 0, 0, None
+    for p in points:
+        if p["decode_tps"]:
+            here = 1 if before is None or breaks(before, p) else here + (p["captured"][:10] != before["captured"][:10])
+            most, before = max(most, here), p
+    return most
 
 
 def segments(spots):
@@ -2275,10 +2297,7 @@ def command_block(data, p):
     """The command of the last run as its record holds it, and the line of the list that made it. A command for the whole list only
     where it runs as it stands: the list lies in this checkout, and the device is one that can hang on the reader's computer."""
     commands = [r["_command"] for r in p["rows"] if r["_command"]]
-    listed = [c for c in data["folder"].commands.get(p["sitting"], []) if c["arm"] == p["arm"] and c["model_id"] == p["model_id"]
-              and c["task"] == p["task"] and records.matches_sampler(c, p) and os.path.basename(c["opts"].get("file", p["file"])) == os.path.basename(p["file"])]
-    listed.sort(key=lambda c: c["opts"].get("context-tokens") != p["rows"][-1]["context_tokens"])
-    out = ""
+    listed, out = records.lines_behind(data["folder"], p), ""
     if commands:
         out += f"<p>The command, as the device ran it:</p><pre>{esc(commands[-1])}</pre>"
     if listed:

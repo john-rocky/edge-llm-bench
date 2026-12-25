@@ -309,7 +309,7 @@ class ThePages(Table):
         self.assertEqual({arm: (c["faster_form"], c["faster_form_at"]) for arm, c in by.items()}, {"llama.cpp": ("cpu", ["prefill_tps"]), "litert-lm-gpu": ("", [])})
         grid, detail = (next(x for x in md.splitlines() if x.startswith(start)) for start in ("| **Qwen 3 0.6B**", "| Qwen 3 0.6B | llama.cpp "))
         self.assertRegex(grid, r"30\.5[^|⇡]*\| 20\.5[^|]* ⇡1[^|]*\|")
-        self.assertRegex(detail, r"\| 20\.5[^|⇡]*\|.*\| 100\.0 ⇡1 \| 300 \|")
+        self.assertRegex(detail, r"\| 20\.5[^|⇡]*\|.*\| 100\.0 \(the engine's own, first pass\) ⇡1 \| 300 \|")
         self.assertRegex(md, r"\n- ⇡1 A faster public form of llama\.cpp is known; .*Where it was measured, it was up to 3 times as fast at the prompt \(measured in turns; cpu in ")
         self.assertEqual(page.count("⇡1 a faster public form is known</span>"), 1)
         self.assertEqual(page.count("<li>⇡1 A faster public form of llama.cpp is known; "), 1)

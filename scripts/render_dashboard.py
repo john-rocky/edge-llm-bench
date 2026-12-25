@@ -86,7 +86,7 @@ from bench_common import (DEVICE_DISPLAY, GET_ALL_RECORDS, in_cells, METAL_ARM, 
 # regression_watch.py, the dashboard page's build.py) reads the one rule as before
 from render_leaderboard import (CPU_CAP_EXEMPT_ARMS, CPU_CAP_MAX_DROP_PCT,  # noqa: E402,F401
                                 PROTOCOL_TASK_PREFIX, REGIME, SECOND_PASS_PLATFORMS, arm_row,
-                                counts_at_any_fall, headline_regime, rising_reason, run_ended_reason, prompt_note, ttft_note,
+                                counts_at_any_fall, headline_regime, rising_reason, run_ended_reason, first_full_pass, prompt_fields, prompt_text, ttft_note, long_answers, long_answer,
                                 would_pool)
 import set_aside  # noqa: E402
 from reasons import LIST_ONLY, reason_text  # noqa: E402
@@ -727,6 +727,7 @@ def build(cells_path, schedule_path, stale_days, today, summary_csv=None, raw_di
     rows = read_rows(summary_csv)
     admitted = admission(rows, raw_dirs)
     rows = [r for r in rows if admitted.get(r["campaign"], True)]
+    answers = long_answers(rows)
     cells = load_cells(cells_path, rows) if cells is None else cells
     of_place = {}
     for r in rows:
@@ -826,6 +827,8 @@ def build(cells_path, schedule_path, stale_days, today, summary_csv=None, raw_di
                     "cold_tps": None, "cold_prefill_tps": None, "cold_ttft_ms": None,
                     # the wall clock from the start of the program to the first word of the first pass, loading inside
                     "start_to_first_word_ms": None,
+                    # the prompt speed by the time to the first token (render_leaderboard.prompt_fields); prefill_tps is the engine's own rate
+                    "prefill_low": None, "prefill_high": None, "prefill_note": "",
                     # what the engine had done before the counted pass, and the mark it makes beside the
                     # row's other numbers (render_leaderboard.unlike_marks); "" = no number, no mark
                     "pass_state": "", "state_mark": "",
@@ -847,8 +850,12 @@ def build(cells_path, schedule_path, stale_days, today, summary_csv=None, raw_di
                 }
                 if why and not (sel and why in KEEPS_LAST_NUMBER):  # no new run, the last number stays
                     rec.update(status="excluded", reason=why)
+                elif sel and (answer := long_answer(sel, answers)) and not answer["shown"]:
+                    rec.update(status="text-fail", reason=answer["answer"])
                 elif sel:
                     a = cell_row(sel, include_cpu_capped=include_cpu_capped)
+                    if answer:
+                        a["open"] = answer["open"]
                     if include_cpu_capped:
                         rec["include_cpu_capped"] = True
                     if a["text_fail_n"]:
@@ -865,6 +872,8 @@ def build(cells_path, schedule_path, stale_days, today, summary_csv=None, raw_di
                         rec.update(sampler=a["sampler"])
                         rec["pass_state"] = headline_state(plat, c["task"], a)
                         rec["reply_note"], rec["text_left_out"] = headline_reply(plat, c["task"], a), text_fail_reason(a)
+                        if answer:
+                            rec["reply_note"] = "; ".join(filter(None, (rec["reply_note"], answer["answer"])))
                         read[len(out_cells)] = c.get("base_arm", c["arm"]), a
                     captured = a["date"]
                     stale, age = False, None
@@ -883,6 +892,7 @@ def build(cells_path, schedule_path, stale_days, today, summary_csv=None, raw_di
                                captured=captured, campaign=a["campaign"],
                                thermal_initial=",".join(a["thermal_initial"]),
                                stale=stale, age_days=age)
+                    rec.update(prompt_fields(a, first_full_pass(c["platform"], c["task"], a)))
                     # same-pass-rule, only where it has something to say (pass_mark)
                     rec.update({k: a[k] for k in ("bench_other", "bench_left_out_n", "reply_fell_n") if a[k]})
                     # the session's runs that would have pooled (cache-build runs aside)
@@ -1006,6 +1016,11 @@ def rows_without_number(dcells):
     return set(empty), waiting
 
 
+PROMPT_NOTE = ("Prompt speed counts the tokens up to the first output token. A range gives the lower and upper bounds used to compare speeds. "
+               "Where no common clock is known, the table labels the engine's own rate and says why it cannot be compared.")
+SHORT_PROMPT = "In short chat the prompt has too few tokens for a speed. The engine's own rate is shown without an order."
+
+
 def render_md(out_cells, cells_path, stale_days, today, include_cpu_capped=False, gaps=None, after=(), title=None):
     """gaps: scripts/gaps.py's Gaps where every place without a number says why; after: lines on what is not in the table."""
     L = []
@@ -1085,6 +1100,7 @@ def render_md(out_cells, cells_path, stale_days, today, include_cpu_capped=False
              "On Android a text-task launch of LiteRT-LM and llama.cpp makes two passes in one process: "
              "the second one counts, marked `(warm)`, with the first beside it as the cold number; a cell whose records "
              "have one pass, and every other engine there, stays `(cold)`. "
+             f"{PROMPT_NOTE} "
              "Short-chat prefill is "
              "overhead-dominated and does "
              "not compare across arms (docs/OPERATIONS.md); it is listed, not headlined. "
@@ -1208,7 +1224,7 @@ def render_md(out_cells, cells_path, stale_days, today, include_cpu_capped=False
                         str(c["n"]), c["run_ended"] or "—", c["text_fail"] or "—", c["cpu_capped"] or "—",
                         c["cpu_capped_counted"] or "—", mb, tok,
                         fmt_bw(bw_of(c)) if c["bw_util_pct"] is not None else "n/a",
-                        marked_value(c, c["prefill_tps"], fmt(c["prefill_tps"])) + prompt_note(c["prefill_apart"]) + (form_mark(c, "prefill_tps") if c["prefill_tps"] else ""),
+                        marked_value(c, c["prefill_tps"], prompt_text(c)) + (form_mark(c, "prefill_tps") if c["prefill_tps"] else ""),
                         marked_value(c, c["ttft_ms"], fmt(c["ttft_ms"], 0)) + ttft_note(c) + c.get("ttft_mark", "") + (form_mark(c, "ttft_ms") if c["ttft_ms"] else ""),
                         marked_value(c, c["mem_mb"], fmt(c["mem_mb"], 0)) + mem_note(c["mem_left_out"]) + mem_note(c["mem_apart"]),
                         marked_value(c, c["mem_peak_mb"], fmt(c["mem_peak_mb"], 0)) + mem_note(c["mem_peak_left_out"]) + mem_note(c["mem_apart"]), c["thermal_initial"] or "—",
@@ -1218,6 +1234,8 @@ def render_md(out_cells, cells_path, stale_days, today, include_cpu_capped=False
             L.append("")
             for note in under:
                 L.extend([note, ""])
+            if task == "short-chat":
+                L += [SHORT_PROMPT, ""]
             L.append(MEM_NOTE + " ctx = the cell's context-tokens= (its rows are the runs "
                      "recorded at that KV allocation; — = the cell pins none). artifact MB = "
                      "decimal megabytes of the whole artifact; MB/token = the bytes a decode step "
@@ -1265,7 +1283,7 @@ CSV_FIELDS = ["platform", "device", "device_display", "regime", "model", "arm", 
               "mem_peak_mb", "context_tokens", "text_fail", "cpu_capped", "cpu_capped_counted",
               "cold_tps", "run_ended", "pass_state", "state_mark", "ttft_left_out",
               "cold_prefill_tps", "cold_ttft_ms", "still_rising", "reply_note", "text_left_out", "faster_form", "start_to_first_word_ms", "prefill_apart", "file_note", "mem_peak_since_start_mb",
-              "mem_apart", "ttft_estimate", "ttft_about"]
+              "mem_apart", "ttft_estimate", "ttft_about", "prefill_low", "prefill_high", "prefill_note"]
 
 
 def write_outputs(out_cells, md, md_path, out_dir, include_cpu_capped=False):
@@ -1280,7 +1298,7 @@ def write_outputs(out_cells, md, md_path, out_dir, include_cpu_capped=False):
         for c in out_cells:
             row = {k: c.get(k) for k in csv_fields}
             row["reply_note"] = "; ".join(filter(None, (row["reply_note"], c.get("sampler"))))
-            for k in ("decode_tps", "spread_pct", "prefill_tps", "ttft_ms", "mem_mb", "bw_util_pct",
+            for k in ("decode_tps", "spread_pct", "prefill_tps", "prefill_low", "prefill_high", "ttft_ms", "mem_mb", "bw_util_pct",
                       "mem_peak_mb", "mem_peak_since_start_mb", "cold_tps", "cold_prefill_tps", "cold_ttft_ms", "start_to_first_word_ms",
                       "cpu_capped_counted_max_drop"):
                 if k in row and isinstance(row[k], float):

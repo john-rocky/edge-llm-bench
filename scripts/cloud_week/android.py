@@ -125,10 +125,13 @@ def plan(ctx):
                 break
             leave_out({cloud.plain(c["cell"]["row"]): missing[f["object"]] for j in p["jobs"] for c in j.get("cells", [j]) for f in c["push"]
                        if f["object"] in missing}, missing.values())
-    parts, short = parts_of(p, ctx.device), {part["name"]: part for part in parts_of(alone, ctx.device)}
+    parts, short, again = parts_of(p, ctx.device), {part["name"]: part for part in parts_of(alone, ctx.device)}, release.again_in(rows, ctx.again)
     for part in parts:
         if part["name"] in short and len(short[part["name"]]["rows"]) < len(part["rows"]):
             part["pinned_only"] = short[part["name"]]
+            kept = set(map(release.same_row, part["pinned_only"]["rows"]))
+            if all(row in kept or again.get(row[0]) == row[1] for row in map(release.same_row, part["rows"])):
+                part["without"] = release.OLDER
     unpaid = [row for lines in over.values() for row in lines]
     notes = [row for row in rows_of(path, ctx.settings["executorch"], notes=True) if release.label_of(row) in set(map(release.label_of, rows))
              and requested(row)]
@@ -137,7 +140,7 @@ def plan(ctx):
     if crowded:
         ctx.less.append([False, f"{len(crowded)} row{'s' * (len(crowded) > 1)} with a new release or a build of your own cannot be measured on {ctx.device}: "
                                 f"{crowded[0]['reason']}."])
-    planned = {"parts": parts, "device_name": p["device"].get("display", ctx.device), "pins": pins, "extra_pins": extra, "beside": versions,
+    planned = {"parts": parts, "device_name": p["device"].get("display", ctx.device), "pins": pins, "extra_pins": extra, "beside": versions, "again": again,
                "skips": [*dropped, *({"row": cell["row"], "reason": REASONS.get(why, why.replace("-", " "))} for cell, why, _ in p["skips"]),
                          *({"row": row, "reason": gone[cloud.plain(row)]} for row in rows if cloud.plain(row) in gone),
                          *({"row": row, "reason": cloud.OVER_BEFORE.format(ctx.cloud.limit)} for row in unpaid),

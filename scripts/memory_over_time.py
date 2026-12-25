@@ -27,6 +27,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(HERE)
 sys.path[:0] = [HERE, os.path.join(HERE, "why_slow")]
 from bench_common import DEVICE_DISPLAY, plain_arm  # noqa: E402
+import exit_codes  # noqa: E402
 import rows  # noqa: E402
 
 FIRST_READ = 1.0    # android/bench/run_cell.py sampler_shell: "sleep 1" before the first read, "sleep 0.5" after each
@@ -419,10 +420,10 @@ def main(argv=None):
             raise rows.NoRow(f"{path} is no record of a run")
     except (rows.NoRow, rows.CannotProfile) as exc:
         print(f"./bench memory: {str(exc).replace('./bench profile', './bench memory')}", file=sys.stderr)
-        return 2
+        return exit_codes.NO_ANSWER
     except ValueError as exc:
         print(f"./bench memory: {name} cannot be read: {exc}", file=sys.stderr)
-        return 2
+        return exit_codes.NO_ANSWER
     print(name_of(record))
     full = os.path.join(ROOT, path)
     print(os.path.relpath(full, ROOT) if full.startswith(ROOT + os.sep) else path)
@@ -433,9 +434,9 @@ def main(argv=None):
     if log and (record.get("device") or {}).get("systemName") == "Android":
         text = stored_text(os.path.join(os.path.dirname(path), log))
         if text is not None and tell_reads(record, *android_run(record, text)):
-            return 0
+            return exit_codes.DONE
         print("Its log is not here." if text is None else "Its log holds no reads.")
-    return 0 if tell_reads(record, *linux_run(record)) or tell_apple(record) or tell_highest(record) else 3
+    return exit_codes.DONE if tell_reads(record, *linux_run(record)) or tell_apple(record) or tell_highest(record) else exit_codes.OPEN
 
 
 if __name__ == "__main__":

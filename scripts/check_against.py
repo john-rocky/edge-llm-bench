@@ -53,6 +53,7 @@ from parsers import llama_bench_rate  # noqa: E402  (android/bench, on the path 
 from prompt_clock import TIMED, engine_sum  # noqa: E402
 from render_leaderboard import (MEM_APART, PROTOCOL_TASK_PREFIX, REGIME, REPEATS_APART_PCT, SPREAD_FLAG, agreement,  # noqa: E402
                                 arm_row, file_words, ceilings_alike, fnum, memory_apart, why_not_counted, place, reply_counted, sets_apart)
+import exit_codes  # noqa: E402
 import hub_history  # noqa: E402
 import measured_files  # noqa: E402
 import record_conditions  # noqa: E402
@@ -2843,11 +2844,20 @@ def exit_code(result, need_all=False):
     """0 says that something agrees and nothing differs; a set of which no row can be compared never gives it."""
     numbers = [n for p in result.pairs for n in p.numbers]
     if any(n.verdict == "differ" and not n.known for n in numbers):
-        return 1
+        return exit_codes.TROUBLE
     if not any(n.verdict in ("agree", "close") for n in numbers):
-        return 3
+        return exit_codes.OPEN
     whole = not result.alone and not result.theirs.left_out and all(p.comparable and p.numbers for p in result.pairs)
-    return 0 if whole or not need_all else 2
+    return exit_codes.DONE if whole or not need_all else exit_codes.NO_ANSWER
+
+
+def last_words(result, code):
+    """What the last line says of this exit code."""
+    compared = any(p.comparable and p.numbers for p in result.pairs)
+    return {exit_codes.DONE: "Nothing new differs.",
+            exit_codes.TROUBLE: "Something differs that is not on the list of known differences.",
+            exit_codes.NO_ANSWER: "Some rows of theirs were not compared.",
+            exit_codes.OPEN: "No number agrees: what was compared is on the list of known differences." if compared else "Nothing to compare."}[code]
 
 
 def _pairs(items, what):
@@ -2959,10 +2969,7 @@ def run(argv):
               + ". Each needs a reason before --known accepts it.")
     code = exit_code(result, args.need_all)
     alone = len(result.alone) + len(result.theirs.left_out) + sum(not p.comparable or not p.numbers for p in result.pairs)
-    compared = any(p.comparable and p.numbers for p in result.pairs)
-    words = {0: "Nothing new differs.", 1: "Something differs that is not on the list of known differences.",
-             2: "Some rows of theirs were not compared.",
-             3: "No number agrees: what was compared is on the list of known differences." if compared else "Nothing to compare."}[code]
+    words = last_words(result, code)
     if args.table:
         words = f"Exit code {code}: {words[0].lower()}{words[1:]}" + (" Without --table the report says what." if code == 1 else "")
     print("\n" + words + (f" {alone} of their rows {'was' if alone == 1 else 'were'} not compared." if alone and code < 2 else ""))
@@ -2974,11 +2981,11 @@ def main(argv=None):
         return run(sys.argv[1:] if argv is None else argv)
     except CannotCompare as e:
         print(f"could not compare: {e}", file=sys.stderr)
-        return 2
+        return exit_codes.NO_ANSWER
     except Exception:  # an exit code of 1 would read as "the numbers differ"
         traceback.print_exc()
         print("could not compare: this program failed", file=sys.stderr)
-        return 2
+        return exit_codes.NO_ANSWER
 
 
 if __name__ == "__main__":

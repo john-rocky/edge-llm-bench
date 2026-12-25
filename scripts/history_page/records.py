@@ -389,6 +389,13 @@ def row_of(text):
     return arm_of(platform, runtime, opts), model_id, task
 
 
+def lines_behind(folder, p):
+    """The lines of the list that gave this point (standings.make_point): its runtime, model, file and task, first the one with its context."""
+    found = [c for c in folder.commands.get(p["sitting"], []) if c["arm"] == p["arm"] and c["model_id"] == p["model_id"]
+             and c["task"] == p["task"] and matches_sampler(c, p) and os.path.basename(c["opts"].get("file", p["file"])) == os.path.basename(p["file"])]
+    return sorted(found, key=lambda c: c["opts"].get("context-tokens") != p["rows"][-1]["context_tokens"])
+
+
 def list_lines(path):
     """The lines of a cells file, as _cells reads them."""
     return _cells(path, os.path.basename(path))

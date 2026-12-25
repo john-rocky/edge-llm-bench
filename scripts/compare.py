@@ -1078,18 +1078,26 @@ def warm_arm(rows):
 
 def reply_words(rows):
     """{(runtime, model): words} of the files whose replies to the long text repeat themselves or are off the question
-    (run_flags.told_words)."""
-    texts = defaultdict(list)
+    (run_flags.told_words), plus open questions by (runtime, model, task) for long benchmarks."""
+    texts, long = defaultdict(list), defaultdict(list)
     for row, _ in rows:
         if ((row["task"] or "").startswith(TEXT_TASKS) and not (row["text_check"] or "").startswith("FAIL")
                 and run_flags.BEGAN_HOT not in run_flags.row_flags(row)):
             texts[row["runtime"], row["model_id"]].append(row)
-    return {file: words for file, runs in texts.items() if (words := run_flags.told_words(runs))}
+        elif render_leaderboard.long_answer([row], {}):
+            long[row["runtime"], row["model_id"], row["task"]].append(build_summary.as_csv_row(row))
+    told = {file: words for file, runs in texts.items() if (words := run_flags.told_words(runs))}
+    if long:
+        answers = render_leaderboard.long_answers([*(build_summary.as_csv_row(row) for row, _ in rows), *render_leaderboard.load("device-runs.csv")])
+        told.update({cell: render_leaderboard.long_answer(runs, answers)["open"] for cell, runs in long.items()})
+    return told
 
 
 def with_replies(arm, cell, words, starts=False):
     """A benchmark number has no reply of its own: the words of its file's replies stand beside it, so it is in no order either. starts:
     the arm is over one number for each start, so the words of its text count starts, and those of the file every run."""
+    if cell in words:
+        arm = dict(arm, open=words[cell])
     if cell[2].startswith(TEXT_TASKS) and not starts or cell[:2] not in words:
         return arm
     return dict(arm, warm_told=words[cell[:2]], cold_told=words[cell[:2]])

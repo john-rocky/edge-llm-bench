@@ -59,7 +59,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 sys.path.insert(0, os.path.dirname(HERE))
 
-CHANGED, FAILED = 10, 1
+from exit_codes import CHANGED, DONE, NO_ANSWER, TROUBLE as FAILED  # noqa: E402
 
 
 class Progress:
@@ -268,7 +268,7 @@ def sitting_moment(text):
 
 def stop(reason):
     print(f"bench: {reason}.", file=sys.stderr)
-    return 2
+    return NO_ANSWER
 
 
 def write_page(args, data, target, atomic_write, say):
@@ -288,7 +288,18 @@ def write_page(args, data, target, atomic_write, say):
     say("writing the page")
     write(out, render(data, extra), atomic_write)
     print(f"wrote {out} ({summary(data)})")
-    return 0
+    return DONE
+
+
+def exit_code(found):
+    """What digest ends with, from its changes.json."""
+    return FAILED if found.get("failed") else CHANGED if found["changed"] else DONE
+
+
+def counted(found):
+    """The start of digest's own line: how many cells changed."""
+    n = len(found["cells"])
+    return f"{n or 'no'} changed cell{'' if n == 1 else 's'}"
 
 
 def write_digest(args, data, target, atomic_write, said=None, last=""):
@@ -306,8 +317,7 @@ def write_digest(args, data, target, atomic_write, said=None, last=""):
         write(os.path.join(out, name), content, atomic_write)
     if args.falls:
         write(os.path.abspath(args.falls), json.dumps(digest.falls(data), indent=1, ensure_ascii=False) + "\n", atomic_write)
-    count = len(found["cells"])
-    print(f"{count or 'no'} changed cell{'' if count == 1 else 's'}; wrote {out}/digest.txt and changes.json "
+    print(f"{counted(found)}; wrote {out}/digest.txt and changes.json "
           f"({summary(data)}{'; in the words that this run left' if said else ''})")
     # words that a run left keep the command they had; an older run's have none
     step = next((line for line in text.splitlines() if "./bench bisect " in line), "") if said else digest.step_line(data, at, still=True)
@@ -315,7 +325,7 @@ def write_digest(args, data, target, atomic_write, said=None, last=""):
         print(step)
     if args.show:
         print("not shown: this log may be public" if os.environ.get("CI") else "\n" + text + digest.next_steps(data, at if step or not said else ""), end="" if not os.environ.get("CI") else "\n")
-    return FAILED if found.get("failed") else CHANGED if found["changed"] else 0
+    return exit_code(found)
 
 
 def write(path, content, atomic_write):

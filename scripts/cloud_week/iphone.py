@@ -162,7 +162,7 @@ def job(name, group):
             "minutes": round((around + launches) / 60, 1), "most_minutes": math.ceil(around / 60 + limit), "limit": limit, "launches": group}
 
 
-def jobs_of(listed, base, newer, measured=(), finished=False):
+def jobs_of(listed, base, newer, measured=(), finished=False, again=None):
     """The launches of each job, in the order of the list. A LiteRT-LM row runs with the newer release too, until it is in measured
     (week.measured_beside); then with the newer one alone."""
     jobs = {}
@@ -172,6 +172,8 @@ def jobs_of(listed, base, newer, measured=(), finished=False):
         jobs.setdefault(row["turns"] or row["row"], []).append({**row, "release": newer if alone else base})
         if both and not alone:
             jobs[row["turns"] or row["row"]].append({**row, "row": twin_of(row["row"], {"beside": newer}), "release": newer, "beside": True})
+        elif alone and (again or {}).get(release.same_row(row["row"])[0]) == base:
+            jobs[row["turns"] or row["row"]].append({**row, "row": twin_of(row["row"], {"beside": base}), "release": base, "beside": True, "older": True})
     return list(jobs.values())
 
 
@@ -186,7 +188,7 @@ def in_turns(runs, newer_first):
     out = []
     for row in runs:
         if "beside" in row and out and out[-1]["argv"] == row["argv"]:      # the same row with the pinned release
-            out.insert(len(out) - newer_first, row)
+            out.insert(len(out) - (newer_first != ("older" in row)), row)
             newer_first = not newer_first
         else:
             out.append(row)
@@ -198,7 +200,7 @@ def newer_goes_first(ctx):
     row has both orders after two runs."""
     for run in ctx.earlier:
         last = read_doc(ctx.store, f"state/{run}/plan-{ctx.device}.json") or {}
-        if last.get("beside"):
+        if last.get("beside") or last.get("again"):
             return not last.get("newer_first", False)
     return False
 
@@ -225,12 +227,16 @@ def plan(ctx):
     base, newer = versions(ctx.index, ctx.settings["new_releases"])
     if base != (pin := run_cell.load_pins()["android_pins"]["litert-lm"]):
         ctx.less.append([False, f"No iPhone app of LiteRT-LM {pin} is published, so the iPhone runs {base}."])
-    apps, bundles, lost = {}, {}, []
+    apps, bundles, lost, base_error = {}, {}, [], None
     for tag in () if ctx.dry_run else tuple(filter(None, (base, newer))):
         app = published_app.find(tag, ctx.index)
         try:
             apps[tag], bundles[tag] = app, published_app.fetch(app)
         except (published_app.AppError, OSError) as exc:
+            if tag == base and newer and ctx.again:
+                # The older app may be optional. Check the jobs before asking the week to wait for it.
+                base_error = exc
+                continue
             if tag == base:
                 if ctx.patient and isinstance(exc, OSError):
                     raise StoreError(f"{app['name']}: {exc}")       # the next call may get it
@@ -242,12 +248,19 @@ def plan(ctx):
     for row in listed if ctx.own_list else ():      # the newest list can be ahead of this checkout
         if row.pop("unknown", False):
             row.update(refused=False, skip=release.AHEAD)
-    jobs, later, over = jobs_of(listed, base, newer, ctx.measured, ctx.alone_versions.get("iphone") == newer), [], {}
+    jobs, later, over = jobs_of(listed, base, newer, ctx.measured, ctx.alone_versions.get("iphone") == newer, ctx.again), [], {}
     if not jobs:
         raise SystemExit(f"{path}: no iPhone row")
     if ctx.own_list:
         ahead = [group for group in jobs if not that_run(group) and release.AHEAD in [row["skip"] for row in group]]
         jobs, later, over = first_jobs(ctx, [group for group in jobs if group not in ahead])
+    if base_error:
+        if any(row["release"] == base and "older" not in row for group in jobs for row in that_run(group)):
+            if ctx.patient and isinstance(base_error, OSError):
+                raise StoreError(str(base_error))
+            raise base_error
+        ctx.less.append([False, f"LiteRT-LM {base} could not run beside the newer release because its iPhone app could not be fetched ({str(base_error)[:160]})."])
+        jobs = [[row for row in group if "older" not in row] for group in jobs]
     for row in (row for group in over.values() for row in group):
         row["skip"] = cloud.OVER_BEFORE.format(ctx.cloud.limit)
     every = [row for group in [*jobs, *over.values(), *ahead] for row in group]
@@ -272,11 +285,14 @@ def plan(ctx):
         parts.append(job(name, in_turns(runs, newer_first)))
         if 0 < len(pinned) < len(runs):         # what cloud.py sends when the money gets short
             parts[-1]["pinned_only"] = job(name, [{**row} for row in pinned])
+            if all("older" in row for row in runs if "beside" in row):
+                parts[-1]["without"] = release.OLDER
     if not parts:
         raise SystemExit("; ".join(dict.fromkeys(row["skip"] for row in every)))
     planned = {"parts": parts, "device_name": device_name(ctx.device), "pins": pins, "rows": [row["row"] for row in every], "lost": lost, "less": ctx.less,
                "skips": [{"row": row["row"], "reason": row["skip"]} for row in every if "skip" in row],
-               "beside": {"litert-lm": newer} if any("beside" in row for row in every) else {}, "newer_first": newer_first, "apps": apps,
+               "beside": {"litert-lm": newer} if any("beside" in row and "older" not in row for row in every) else {}, "newer_first": newer_first,
+               "again": release.again_in([row["row"] for row in every], ctx.again), "apps": apps,
                "list": {"file": os.path.basename(path), "sha256": run_cell.sha256_file(path), **ctx.older, **({"later": later} if later else {}),
                         **({"over_limit": list(over)} if over else {})}}
     if ctx.dry_run:

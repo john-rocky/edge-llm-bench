@@ -237,15 +237,15 @@ class VersionsTest(unittest.TestCase):
 
     # ---------------------------------------------------------------- the verdict
 
-    def test_a_fall_of_eight_percent_is_found_and_none_is_invented(self):
-        self.speeds(**{self.OLD: (1000, 50), self.NEW: (1000, 46)})
+    def test_a_fall_of_twenty_percent_is_found_and_none_is_invented(self):
+        self.speeds(**{self.OLD: (1000, 50), self.NEW: (1000, 40)})
         text = self.run_it(code=10)
         self.assertRegex(text, r"(?m)^Reply speed, tokens per second: v9\.1\.0 50\.0 \(49\.\d to 50\.\d, 5 runs\), "
-                               r"v9\.2\.0 46\.0 \(45\.\d to 46\.\d, 5 runs\): 8 % slower, one session so far\.$")
+                               r"v9\.2\.0 40\.0 \(39\.\d to 40\.\d, 5 runs\): 20 % slower, one session so far\.$")
         self.assertRegex(text, r"(?m)^Prompt speed, tokens per second: .*: no change of more than 5 %, one session so far\.$")
         self.assertRegex(text, r"(?m)^Memory, MB: .*: no change of more than 5 %, one session so far\.$")
         self.assertRegex(text, r"What to do now: to confirm it on a second night, the same command again after \d\d:\d\d on \d+ \w+\.")
-        self.assertIn("  10 of 10  v9.2.0: prompt 995, reply 45.8 tokens per second\n", text)
+        self.assertIn("  10 of 10  v9.2.0: prompt 995, reply 39.8 tokens per second\n", text)
         order = (self.sittings()[0] / "app-path-android/launch_order.jsonl").read_text().splitlines()
         self.assertEqual([json.loads(line)["cell"].split("beside=")[1].split()[0] for line in order],
                          [self.OLD, self.NEW, self.NEW, self.OLD] * 2 + [self.OLD, self.NEW])
@@ -254,7 +254,7 @@ class VersionsTest(unittest.TestCase):
         self.speeds(**{self.OLD: (1000, 50), self.NEW: (1000, 50)})
         text = self.run_it(code=0, runs=3)
         self.assertEqual(text.count(": no change."), 3)
-        self.assertIn("\nNot confirmed: the 8 % fall of ", text)
+        self.assertIn("\nNot confirmed: the 20 % fall of ", text)
         self.assertNotIn("What to do now", text)
         self.assertEqual(len(self.records()), 16)
         self.assertEqual(text.count("already on the phone"), 2)
@@ -262,6 +262,12 @@ class VersionsTest(unittest.TestCase):
         self.speeds(**{self.OLD: (700, 20), self.NEW: (700, 20)})
         text = self.run_it(self.OLD, self.NEW, "--backend", "cpu", code=0, runs=3)
         self.assertRegex(text, r"Reply speed, tokens per second: v9\.1\.0 (19\.9|20\.\d) .*: no change of more than 5 %, one session so far\.")
+
+    def test_one_night_can_decide_reply_speed_but_leave_prompt_speed_open(self):
+        self.speeds(**{self.OLD: (1000, 50), self.NEW: (920, 46)})
+        text = self.run_it(code=10, runs=3)
+        self.assertRegex(text, r"Reply speed.*: 8 % slower, one session so far")
+        self.assertRegex(text, r"Prompt speed.*: not decided yet: 8 % lower")
 
     def test_what_one_night_cannot_decide_a_second_one_does(self):
         self.speeds(**{self.OLD: (1000, 50), self.NEW: (920, 50)})
@@ -311,9 +317,9 @@ class VersionsTest(unittest.TestCase):
         mine = build(self.work / "mine", "my change", gpu=True)
         name, sha = versions.own_name(versions.packed(mine))
         label = f"own-{name}-{sha[:8]}"
-        self.set("speeds.json", {f"{self.OLD}-pregpu": (1000, 50), label: (1000, 46)})
+        self.set("speeds.json", {f"{self.OLD}-pregpu": (1000, 50), label: (1000, 40)})
         text = self.run_it(self.OLD, str(mine), code=10, runs=3)
-        self.assertRegex(text, r"Reply speed.*: v9\.1\.0 50\.\d .*, the own build 4[56]\.\d .*: 8 % slower, one session so far\.")
+        self.assertRegex(text, r"Reply speed.*: v9\.1\.0 50\.\d .*, the own build (39|40)\.\d .*: 20 % slower, one session so far\.")
         self.assertEqual({r["engineVersion"] for r in self.records()}, {self.OLD, label})
         self.assertEqual(list(json.loads((self.work / "results/pins.json").read_text())["litert-lm"]), [label, f"{self.OLD}-pregpu"])
         os.utime(mine / "litert_lm_main", (1, 1))
@@ -385,17 +391,17 @@ class VersionsTest(unittest.TestCase):
 
     def test_the_cable_goes(self):
         self.set("lost_after", 7)
-        self.speeds(**{self.OLD: (1000, 50), self.NEW: (1000, 46)})
+        self.speeds(**{self.OLD: (1000, 50), self.NEW: (1000, 40)})
         text = self.run_it(code=1)
         self.assertIn("Ended before its time: the phone was lost: check the cable. 6 of 10 launches are measured and kept.", text)
-        self.assertRegex(text, r"Reply speed.*3 runs.*3 runs\): 8 % slower, one session so far\.")
+        self.assertRegex(text, r"Reply speed.*3 runs.*3 runs\): 20 % slower, one session so far\.")
         self.assertEqual(len(self.records()), 6, "the seventh ended without the phone")
         self.a_day_earlier()
         self.set("launches", 0)
         self.set("lost_after", 3)
         text = self.run_it(code=1)
         self.assertIn("2 of 10 launches are measured and kept", text)
-        self.assertRegex(text, r"Reply speed.*3 runs.*3 runs\): 8 % slower, one session so far \(measured on \d+ \w+ \d{4}; this run has too few\)\.")
+        self.assertRegex(text, r"Reply speed.*3 runs.*3 runs\): 20 % slower, one session so far \(measured on \d+ \w+ \d{4}; this run has too few\)\.")
         self.assertRegex(text, r"What to do now: to confirm it on a second night, the same command again\.\n")
 
     def test_the_phone_stays_warm(self):

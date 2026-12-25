@@ -1660,6 +1660,52 @@ class WeekTest(unittest.TestCase):
                         ended = ended or n
                 self.assertEqual(ended, over)
 
+    def test_a_release_that_is_back_alone_runs_beside_the_older_one_once_more(self):
+        """The new one first, within the limit of every week. The older one is an extra: a short limit leaves it out, which is told once and
+        ends no job red, and the next run tries again."""
+        self.fake.litert("v0.22.0-pregpu", 2501.25, 85.75, pinned=False)
+        # with minutes between two launches a launch more or less counts; this phone does not wait them out
+        self.write_list([LITERT.format(CPU, "tiny").replace("runs=1 cooldown=0", "runs=4 cooldown=300") + " turns=cpu"])
+        (self.fake.tools / "sleep").write_text('#!/bin/sh\n[ "$1" = 300 ] || exec /bin/sleep "$1"\n')
+        (self.fake.tools / "sleep").chmod(0o755)
+        self.settings(devices=["m1q-36"])
+        most = float(re.search(r"\n  m1q-36-cpu +1 +\S+ +\S+ +(\S+)", self.fake.week(self.folder / "cloud-week.json", "--dry-run")[1])[1])
+        self.index(litert=["v0.21.0", "v0.22.0"])
+        old, new, short, seen, said = "v0.21.0", "v0.22.0", round(most + 0.02, 2), [], []
+        for speed, limit in ((120.0, 30), (120.0, 30), (402.0, 30), (402.0, short), (402.0, 30)):
+            self.fake.litert(new, speed, 31.75, pinned=False)
+            self.settings(devices=["m1q-36"], dollars_per_week=limit)
+            before, red = len(self.lines("told.txt")), len(list(self.folder.glob("*/log/*-news-*.txt")))
+            text = self.week()
+            doc, rows = self.session("m1q-36"), [release.options(row) for row in self.listed()]
+            seen.append((doc["engines"]["litert-lm"], [(row.get("engine-build"), row.get("beside"), row["runs"]) for row in rows], doc["rows_with_records"],
+                         [*doc.get("again", {}).values()], doc["money"]["limit"], "sent without the older version beside the new one, about " in text,
+                         len(list(self.folder.glob("*/log/*-news-*.txt"))) - red))
+            said.append("\n".join(self.lines("told.txt")[before:]))
+            self.fake.ahead += 7 * DAY
+        first, alone, again = [(None, None, "5"), (new, new, "5")], [(new, None, "4")], [(new, None, "5"), (old, old, "5")]
+        self.assertEqual(seen, [([old, new], first, 2, [], 30, False, 1), ([old, new], first, 2, [], 30, False, 1), ([new], alone, 1, [], 30, False, 0),
+                                ([new], again, 1, [old], short, True, 0), ([old, new], again, 2, [old], 30, False, 0)])
+        self.assertIn("alone it is back at the old speed since ", said[2])
+        left = f"litert-lm v0.21.0 org/Tiny native-benchmark-1024x256 backend=cpu (over the limit of {short} dollars)"
+        self.assertEqual(said[3], f"m1q-36 gave no number for an older version that was to run once more beside a release: {left}.")
+        self.assertIn("No longer slower: LiteRT-LM prompt speed with ", said[4])
+        results = self.folder / "cloud-week-results"
+        *_, cut, last = sorted(results.glob("raw/*"))
+        self.assertEqual(week.alone_again(str(results), "week", "m1q-36"), {}, "a run with both has settled it")
+        shutil.rmtree(last)
+        self.assertEqual([*week.alone_again(str(results), "week", "m1q-36").values()], [old], "the limit left it out, so the next run tries again")
+        # what the text of that run says, and of one more after it with the same limit
+        ask, more = SimpleNamespace(s=settings.load(self.folder / "cloud-week.json"), series="week", older={}, claim={"kind": "week"}), cut.with_name(f"more-{cut.name}")
+        shutil.copytree(cut, more)
+        doc = json.loads((cut / "SESSION.json").read_text())
+        (more / "SESSION.json").write_text(json.dumps({**doc, "run": "0005", "started": session.iso(cloud.when(doc["started"]) + DAY)}))
+        self.assertEqual([week.Week.no_more(ask, "m1q-36", {"folders": [str(folder)]}) for folder in (cut, more)], [([], [], [], [], [left]), ([], [], [], [], [])])
+        shutil.rmtree(more)
+        self.settings(devices=["m1q-36"], dollars_per_week=short)
+        self.assertIn("over the limit, without the older version beside the new one: m1q-36-cpu",
+                      self.fake.week(self.folder / "cloud-week.json", "--dry-run")[1])
+
     def test_a_folder_without_its_last_file(self):
         """A run that broke off left it: the dry run does not end there."""
         (self.folder / "cloud-week-results/raw/2026-12-01-cloud-week-m1q-36-android").mkdir(parents=True)
@@ -1831,7 +1877,7 @@ class WeekTest(unittest.TestCase):
             said = []
             device = "m1q-36" if setting else "tokay-35"        # a phone with a Snapdragon chip runs that file whatever its setting says
             ctx = SimpleNamespace(device=device, own_list=False, index={}, settings={"new_releases": True, "engines": []},
-                                  log=said.append, measured=(), alone_versions={}, less=[])
+                                  log=said.append, measured=(), alone_versions={}, again={}, less=[])
             phone = release.run_ddp.device_entry(device)["identifier"]
             with mock.patch.object(release, "fetch", fetch), mock.patch.object(release, "newer", lambda *_: {"llama.cpp": new}), \
                     mock.patch.object(release, "half_there", lambda *_: None), \
@@ -2013,7 +2059,9 @@ class WeekTest(unittest.TestCase):
         self.write_list([LITERT.format(CPU, "tiny").replace("runs=1", "runs=4") + " turns=cpu"])
         once = "Not decided yet: 70 % lower in one session (4 of 4 pairs the same way); "
         for name, course in (("holds", ((120.0, once, True), (120.0, "Slower: LiteRT-LM v0.22.0 is 70 % slower ", True), (120.0, "", False),
-                                        (402.0, "", False))),     # without the older release nobody can say that it is over
+                                        # without the older release nobody can say that it is over; the week after this one has both once more
+                                        (402.0, "alone it is back at the old speed since ", False),
+                                        (120.0, ". Alone it had read 402 on ", True), (120.0, "", False))),
                              ("gone", ((120.0, once, True), (402.0, "Not confirmed: the 70 % fall of ", False), (402.0, "", False))),
                              # the older release has left the run in the third week
                              ("again", ((120.0, once, True), (402.0, "Not confirmed: the 70 % fall of ", False), (120.0, ". It had recovered on ", True)))):
@@ -2871,6 +2919,68 @@ class PhoneArchives(unittest.TestCase):
                     found = {m.name.partition("/")[2]: tar.extractfile(m).read().decode() for m in tar if m.isfile()}
                 self.assertEqual(found, {rel: rel for rel in keep})
                 self.assertEqual({rel for rel in found if not rel.endswith("_logcat.txt")}, set(cloud_week_import.files_of(str(folder))[0]))
+
+
+class ExtraComparison(unittest.TestCase):
+    def test_only_the_last_solo_row_of_this_device_is_retried(self):
+        row = LITERT.format(CPU, "tiny")
+        with tempfile.TemporaryDirectory() as root:
+            for n in (1, 2):
+                folder = Path(root) / "raw" / f"day{n}-cloud-week-m1q-36-android"
+                folder.mkdir(parents=True)
+                (folder / "SESSION.json").write_text(json.dumps({"started": str(n), "device": "m1q-36"}))
+                def item(sitting):
+                    return {"row": row, "before": {"engine": "v0.21.0"}, "now": {"sitting": sitting}, "tell": False}
+                found = {"back_alone": [item("another-phone"), *([item(folder.name)] if n == 1 else [])]}
+                (folder / "changes.json").write_text(json.dumps(found))
+                self.assertEqual(week.alone_again(root, "week", "m1q-36"), {release.same_row(row)[0]: "v0.21.0"} if n == 1 else {})
+
+
+    def newer_pins(self):
+        """The builds this repository pins, with LiteRT-LM v99.0.0 and llama.cpp b99999 beside them: other files, the same kinds of builds."""
+        pins = json.loads((Path(settings.ROOT) / "android" / "engine-pins.json").read_text())
+        pins["android_pins"].update({"litert-lm": "v0.21.0", "llama.cpp": "b13368"})
+        for runtime, was, now in (("litert-lm", "v0.21.0", "v99.0.0"), ("llama.cpp", "b13368", "b99999")):
+            for label in [one for one in pins[runtime] if one in (was, f"{was}-pregpu", f"{was}-snapdragon")]:
+                newer = label.replace(was, now)
+                entry = re.sub(r'"[0-9a-f]{64}"', f'"{len(label):064x}"', json.dumps(pins[runtime][label]).replace(was, now))
+                pins[runtime][newer] = {**json.loads(entry), "engine_version": newer.removesuffix("-pregpu")}
+        return pins
+
+    def test_the_row_of_an_older_version_that_runs_once_more(self):
+        """Behind the newer one that runs alone, on the build of the same kind. Without it the list is that of any other week."""
+        rows = [LITERT.format(CPU, "tiny"), LITERT.format(GPU, "tiny"), LLAMA.format("backend=gpu engine-build=b13368-snapdragon", "tiny")]
+        same = [release.same_row(row)[0] for row in rows]
+        both = {(same[0], "v99.0.0"), (same[1], "v99.0.0"), (same[2], "b99999-snapdragon")}
+        again = {same[0]: "v0.21.0", same[1]: "v0.21.0", same[2]: "b13368-snapdragon"}
+
+        def twins(versions={"litert-lm": "v99.0.0", "llama.cpp": "b99999"}, measured=both, **more):
+            return release.with_twins(rows, versions, [], self.newer_pins(), self.fail, measured, **more)[0]
+        got = twins(again=again)
+        self.assertEqual([(w["engine-build"], w.get("beside"), w["runs"]) for w in map(release.options, got)], [
+            ("v99.0.0", None, "2"), ("v0.21.0", "v0.21.0", "2"), ("v99.0.0-pregpu", None, "1"), ("v0.21.0-pregpu", "v0.21.0", "1"),
+            ("b99999-snapdragon", None, "1"), ("b13368-snapdragon", "b13368-snapdragon", "1")])
+        self.assertEqual((release.alone(got), release.again_in(got, again)), (twins(), again))
+        for older in (again, {same[0]: "v0.20.0"}):
+            self.assertEqual(twins(measured=(), again=older), twins(measured=()), "two run anyway, and no third one beside them")
+        self.assertEqual(twins(versions={}, again=again), rows, "the row runs the older one itself")
+
+    def test_an_older_version_that_cannot_be_had_does_not_end_the_week(self):
+        row, pins = LITERT.format(CPU, "tiny"), json.dumps(self.newer_pins())
+        what, why = release.same_row(row)[0], "litert-lm v0.21.0: no published archive of this build"
+        for gone, builds, less, said in (((), ["v99.0.0", "v0.21.0"], [], ["v0.21.0 runs once more beside the newer release in 1 row, so that one run has both"]),
+                                         (("v0.21.0",), ["v99.0.0"], [[False, "LiteRT-LM v0.21.0 was to run once more beside the newer release, but its build "
+                                                                              f"could not be fetched ({why})."]], [])):
+            def fetch(bin_dir, runtime, label, index, log, gone=gone):
+                if label in gone:
+                    raise SystemExit(why)
+            log = []
+            ctx = SimpleNamespace(own_list=False, device="m1q-36", index={}, settings={"new_releases": True, "engines": []}, less=[], log=log.append,
+                                  measured={(what, "v99.0.0")}, alone_versions={}, again={what: "v0.21.0"})
+            with mock.patch.multiple(release, newer=lambda *_: {"litert-lm": "v99.0.0"}, half_there=lambda *_: "", fetch=fetch), \
+                    mock.patch.object(release.run_cell, "load_pins", lambda *_: json.loads(pins)):
+                rows, *_ = release.prepare([row], ctx, "/nowhere")
+            self.assertEqual(([release.options(one)["engine-build"] for one in rows], ctx.less, log), (builds, less, said))
 
 
 class EarlierRun(unittest.TestCase):

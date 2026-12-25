@@ -41,7 +41,7 @@ import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from reasons import reason_text  # noqa: E402
-from render_dashboard import (ONCE_HEAD, ONCE_NOTE, grid_text, measured_once, on_grid, aside_mark, CAP_LINE, MEM_NOTE, SUMMARY_CSV, cache_mark, cap_mark,  # noqa: E402
+from render_dashboard import (ONCE_HEAD, ONCE_NOTE, grid_text, measured_once, on_grid, aside_mark, CAP_LINE, MEM_NOTE, PROMPT_NOTE, SHORT_PROMPT, SUMMARY_CSV, cache_mark, cap_mark,  # noqa: E402
                               cap_marked_text, ctx_key, FORM_LEGEND, form_mark, form_notes, grid_sections, is_beside_capture, left_out_mark, last_measured, admission, pass_mark,
                               rel, rising_mark, same_file, size_words)
 from bench_common import KNOWN_WRONG, in_cells, KNOWN_WRONG_HEAD, engine_words, bandwidth_beside  # noqa: E402
@@ -49,7 +49,7 @@ import fastest_forms  # noqa: E402
 import same_way  # noqa: E402
 from regression_watch import point_of  # noqa: E402
 from render_leaderboard import (marked_value, table_notes, CACHE_NOTE, CEILING_NOTE, cache_words, history_row, program_rows, mem_note, MARK_LEGEND, arm_row, beside_words, note_beside,  # noqa: E402
-                                prompt_note, run_ended_reason, text_fail_reason, ttft_note, with_place, would_pool)
+                                first_full_pass, long_answer, long_answers, prompt_fields, prompt_text, run_ended_reason, text_fail_reason, ttft_note, with_place, would_pool)
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 DEFAULT_JSON = os.path.join(ROOT, ".dashboard", "dashboard-v1.json")
@@ -61,7 +61,7 @@ HISTORY_FIELDS = ["platform", "device", "device_display", "regime", "model", "ar
                   "task", "campaign", "captured", "decode_tps", "spread_pct", "n",
                   "prefill_tps", "ttft_ms", "mem_mb", "quant", "engine", "thermal_initial",
                   "context_tokens", "mem_peak_mb", "text_fail", "cpu_capped_counted", "run_ended", "ttft_left_out",
-                  "reply_note", "text_left_out", "new_way", "prefill_apart", "ttft_estimate", "ttft_about"]
+                  "reply_note", "text_left_out", "new_way", "prefill_apart", "ttft_estimate", "ttft_about", "prefill_low", "prefill_high", "prefill_note"]
 
 
 def esc(s):
@@ -105,6 +105,7 @@ def history_rows(cells, summary_csv=None, raw_dirs=None, include_cpu_capped=Fals
     rows = in_cells(csv.DictReader(open(csv_path)))
     admitted = admission(rows, raw_dirs)
     rows = [r for r in rows if admitted.get(r["campaign"], True)]
+    answers = long_answers(rows)
     out, points = [], {}
     for c in cells:
         if c["status"] == "excluded":
@@ -123,6 +124,8 @@ def history_rows(cells, summary_csv=None, raw_dirs=None, include_cpu_capped=Fals
             by_campaign.setdefault(r["campaign"], []).append(r)
         for camp, group in by_campaign.items():
             group = program_rows(group, include_cpu_capped)
+            if (answer := long_answer(group, answers)) and not answer["shown"]:
+                continue
             a = history_row(group, include_cpu_capped=include_cpu_capped)
             if c["regime"] == "warm":
                 dec, spread, n = a["warm"], a["spread"], a["warm_n"]
@@ -158,6 +161,7 @@ def history_rows(cells, summary_csv=None, raw_dirs=None, include_cpu_capped=Fals
                 # the dashboard's reply_note and text_left_out
                 "reply_note": "; ".join(filter(None, (beside_words(a, "warm" if c["regime"] == "warm" else "cold"), a.get("cache_launches") and cache_words(c["platform"], c["arm"])))),
                 "text_left_out": text_fail_reason(a),
+                **{k: round(v, 2) if isinstance(v, float) else v or "" for k, v in prompt_fields(a, first_full_pass(c["platform"], c["task"], a)).items()},
             }
             if include_cpu_capped:
                 entry["cpu_capped_counted_max_drop"] = (
@@ -287,7 +291,7 @@ def grid_entry(c, dmax):
         approx = "~" if c.get("bw_basis") not in ("vendor",) else ""
         meta_bits.append(f"bw {approx}{c['bw_util_pct']:.0f}%")
     tip = (f"{c['model_id']} · {c['quant']} · engine {engine_words(c['arm'], c['engine'])} · n={c['n']} · "
-           f"prefill {marked_value(c, c['prefill_tps'], fmt(c['prefill_tps']))} tok/s{prompt_note(c.get('prefill_apart'))} · TTFT {marked_value(c, c['ttft_ms'], fmt(c['ttft_ms'], 0))} ms{ttft_note(c)} · "
+           f"prefill {marked_value(c, c['prefill_tps'], prompt_text(c, ' tok/s'))} · TTFT {marked_value(c, c['ttft_ms'], fmt(c['ttft_ms'], 0))} ms{ttft_note(c)} · "
            f"mem {marked_value(c, c['mem_mb'], fmt(c['mem_mb'], 0))} MB{mem_note(c.get('mem_left_out'))} · peak {marked_value(c, c['mem_peak_mb'], fmt(c['mem_peak_mb'], 0))} MB{mem_note(c.get('mem_peak_left_out'))}{mem_note(c.get('mem_apart'))} · "
            + (f"ctx {c['context_tokens']} · " if c["context_tokens"] else "")
            + "".join(f"{mark} · " for mark in (cap_mark(c), cache_mark(c), rising_mark(c), left_out_mark(c), aside_mark(c), pass_mark(c)) if mark)
@@ -522,7 +526,7 @@ def render(cells, bandwidth, generated, stale_days, history, open_details, head,
                         f"<td class=\"n\">{esc(' '.join(filter(None, (marked_value(c, c['decode_tps'], fmt(c['decode_tps'])), pass_mark(c)))) + note_beside(c.get('reply_note') or '') + note_beside(c.get('file_note') or '') + form_mark(c, 'decode_tps'))}</td>"
                         f"<td class=\"n\">{fmt(c['spread_pct'])}</td>"
                         f"<td class=\"n\">{c['n']}</td><td class=\"n\">{esc(c['text_fail'] or '—')}</td>"
-                        f"<td class=\"n\">{marked_value(c, c['prefill_tps'], fmt(c['prefill_tps']))}{esc(prompt_note(c.get('prefill_apart')))}{form_mark(c, 'prefill_tps') if c['prefill_tps'] else ''}</td>"
+                        f"<td class=\"n\">{marked_value(c, c['prefill_tps'], esc(prompt_text(c)))}{form_mark(c, 'prefill_tps') if c['prefill_tps'] else ''}</td>"
                         f"<td class=\"n\">{marked_value(c, c['ttft_ms'], fmt(c['ttft_ms'], 0))}{esc(ttft_note(c))}{esc(c.get('ttft_mark', ''))}{form_mark(c, 'ttft_ms') if c['ttft_ms'] else ''}</td>"
                         f"<td class=\"n\">{marked_value(c, c['mem_mb'], fmt(c['mem_mb'], 0))}{esc(mem_note(c.get('mem_left_out')) + mem_note(c.get('mem_apart')))}</td>"
                         f"<td class=\"n\">{marked_value(c, c['mem_peak_mb'], fmt(c['mem_peak_mb'], 0))}{esc(mem_note(c.get('mem_peak_left_out')) + mem_note(c.get('mem_apart')))}</td>"
@@ -534,7 +538,9 @@ def render(cells, bandwidth, generated, stale_days, history, open_details, head,
                     L.append(lead + f"<td colspan=\"14\" class=\"gap\">— {esc(why)}</td><td class=\"n\">{ns}</td></tr>")
             L.append("</tbody></table>")
             L.extend(under)
-            L.append(f"<p class=\"devmeta\">{esc(MEM_NOTE)} ctx = the cell's context-tokens= (its rows are the runs "
+            if tcells[0]["task"] == "short-chat":
+                L.append(f'<p class="devmeta">{esc(SHORT_PROMPT)}</p>')
+            L.append(f"<p class=\"devmeta\">{esc(MEM_NOTE)} {esc(PROMPT_NOTE.replace('`', ''))} ctx = the cell's context-tokens= (its rows are the runs "
                      "recorded at that KV allocation; — = the cell pins none). "
                      "bw = decode tok/s × bytes a decode step reads (the artifact minus per-token-gathered tables) ÷ this device's ceiling; "
                      "~ marks a ceiling that is a derivation or an estimate, not a vendor figure. "

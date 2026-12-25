@@ -133,7 +133,7 @@ class Results:
                 (f"ggml-org/{model}-GGUF", f"{model}-{bits or 'Q4_0'}.gguf")
         repo, name = source or (repo, name)
         forced = re.fullmatch(r"native-benchmark-(\d+)x(\d+)", task)
-        asked, given = map(int, forced.groups()) if forced else (19, 100) if task == "short-chat" else (1010, 256)
+        asked, given = map(int, forced.groups()) if forced else (19, 100) if task == "short-chat" else (7000 if "-8192-" in task else 1010, 256)
         counter, *parts = gpu or ("",)      # (counter, MB the GPU held at its peak, MB outside the resident memory or None, MB it held most of the time)
         held = {k: v for k, v in zip(("memoryPeakGpuMB", "memoryGpuNotInResidentMB"), parts) if v is not None}
         conditions = {**conditions, **({"gpuMemory": {"counter": counter, "steadyMB": parts[2]}} if gpu else {})}
@@ -430,9 +430,21 @@ class HistoryPage(unittest.TestCase):
             self.assertIn("The text check looks for empty or broken replies, repetition and missing topic words.",
                           page_module.task_words(task)[1])
 
+    def test_a_replacement_is_a_mark_with_words_only_below_the_table(self):
+        self.results.weeks(["v0.20.0"] * 3 + ["v0.21.0"])
+        words = judge.public_files.REPLACED
+        with unittest.mock.patch.object(judge.public_files, "replaced", return_value=""):
+            plain, told = self.page(), self.digest()[0]
+        self.assertNotIn(words, plain)
+        with unittest.mock.patch.object(judge.public_files, "replaced", return_value=words):
+            page = self.page()
+            self.assertIn(f"<li>※ {words}", page)
+            self.assertNotIn(words, "".join(re.findall(r"<table.*?</table>", page, re.S)))
+            self.assertEqual((self.ranked(page), self.digest()[0]), (self.ranked(plain), told))
+
     def test_a_row_of_one_day_waits_for_its_chart(self):
         self.results.weeks(["v0.21.0"])
-        self.assertIn("A model without a chart was not measured a second time yet.", self.page().replace("\xa0", " "))
+        self.assertIn("A model without a chart has fewer than two comparable days of reply speeds.", self.page().replace("\xa0", " "))
 
     subject = ("--subject", "litert-lm")
 
@@ -1648,7 +1660,7 @@ class HistoryPage(unittest.TestCase):
             self.results, self.week = Results(tempfile.mkdtemp(dir=os.path.dirname(self.results.path))), 0
             self.weeks_of_two((60.0,), (60.0,))
             self.results.session("2026-12-23", [("litert-lm-gpu", "v1.5.0", 101.0, 1000)], run="0003")
-            self.assertIn(f"in 2 sessions at least 12 hours apart. Alone it read 101 on 23 Dec.{library}\n", self.digest()[0])
+            self.assertIn(f"and no session with both versions has decided it since.{library}\n", self.digest()[0])
 
     def test_a_library_that_stayed_or_is_not_known_is_no_change(self):
         rows = [("litert-lm-cpu", "v0.18.0", 20.0, 100.0), ("litert-lm-cpu", "v0.19.0", 10.0, 50.0)]
@@ -2640,6 +2652,32 @@ class HistoryPage(unittest.TestCase):
         self.assertIn("Faster: LiteRT-LM with file bbbbbbbb", text)
         self.assertNotIn("back at the speed of", text)
 
+    def test_two_runs_on_one_day_are_not_two_days(self):
+        point = dict(captured="2026-12-19T10:00", decode_tps=10, mark={}, sha256="")
+        self.assertEqual(page_module.joined([point, dict(point, captured="2026-12-19T18:00")]), 1)
+
+    def test_a_chart_takes_the_line_with_two_days_of_one_kind_of_reply(self):
+        """Qwen 3.5 0.8B on a phone's CPU: two days with the first reply after the start, one with the second, and two faster lines of a single day."""
+        phone, short = {"modelIdentifier": "SM-S942Q"}, "A model without a chart has fewer than two comparable days of reply speeds."
+        ours = {"source": ("litert-community/Qwen3.5-0.8B", "Qwen3.5-0.8B_dynamic_wi4b32_afp32.litertlm")}
+        theirs = {"source": ("bartowski/Qwen_Qwen3.5-0.8B-GGUF", "Qwen_Qwen3.5-0.8B-Q4_K_M.gguf")}
+        days = {"2026-12-19": [("litert-lm-cpu", "v0.21.0", 46.98, 500, {**ours, "cold": True})],
+                "2026-12-20": [(arm, "v0.21.0", speed, 500, {**ours, "cold": True}) for arm, speed in (("litert-lm-cpu", 43.83), ("litert-lm-cpu-xnnpack", 68.41), ("litert-lm-cpu-ynnpack", 45.61))],
+                "2026-12-22": [("litert-lm-cpu", "v0.21.0", 36.72, 500, ours), ("llama.cpp-cpu", "b13368", 48.46, 500, theirs)]}
+        for subject in ((), ("--subject", "litert-lm")):
+            for left_out in ((), ("2026-12-19",)):          # without the first day no kind of reply has two
+                with self.subTest(subject=subject, left_out=left_out):
+                    self.subject = subject
+                    self.fresh()
+                    for day, rows in days.items():
+                        if day not in left_out:
+                            self.results.session(day, rows, phone=phone, tag="own")
+                    page = self.page()
+                    figures = re.findall(r'<figure class="chart">.*?</figure>', page, re.S)
+                    self.assertEqual([[path.count("L") for path in re.findall(r'<path d="(M[^z"]*)" fill="none"', figure)] for figure in figures], [] if left_out else [[1]])
+                    self.assertEqual(short in page, bool(left_out))
+                    self.assertNotIn("lower than the version before", page)
+
     def test_a_line_in_the_chart_joins_only_what_may_be_compared(self):
         for n, sha in enumerate("aaabb"):
             self.results.session(f"2026-12-{n + 1:02d}", [("litert-lm-gpu", "v0.21.0", 100, 1000, {"sha": sha * 64})], run=f"{n + 1:04d}")
@@ -3290,7 +3328,7 @@ class HistoryPage(unittest.TestCase):
             found = [c for key in ("cells", "open") for c in self.changes[key] if c["metric"] == "decode_tps" and "recovered" in c]
             self.assertEqual("It had recovered on " in self.text, bool(found), self.text)
             self.assertLessEqual(sum(self.text.count(words) for words in ("Slower: ", "Lower: ", "Not decided yet: ", "Still ", "When last measured")), 1, self.text)
-            got.append(next((words for words in ("Not confirmed", "No longer", "Confirmed", "Not decided yet", "Slower", "Lower", "Still", "When last measured")
+            got.append(next((words for words in ("Not confirmed", "No longer", "Confirmed", "Not decided yet", "Slower", "Lower", "alone it is back", "Still", "When last measured")
                              if words in self.text), "") + "*" * (self.changes["changed"] or self.changes["tell"]) + "+" * bool(found))
         return got
 
@@ -3380,14 +3418,14 @@ class HistoryPage(unittest.TestCase):
     def test_a_release_that_runs_alone_is_told_as_it_was_beside_the_older_version(self):
         """The older version ran beside it for two weeks. Without it no run can say that the release is still slower, nor that it is not."""
         self.weeks_of_two((60.0,), (60.0,))
-        for speed in (60.0, 101.0):
+        for speed in (60.0, 80.0):
             self.week += 1
             day = datetime.date(2026, 12, 2) + datetime.timedelta(days=7 * self.week)
             self.results.session(str(day), [("litert-lm-gpu", "v1.5.0", speed, 1000)], run=f"{self.week:04d}")
             text, changes = self.digest()
             self.assertIn(": nothing new (2 comparisons with earlier runs of the same version). When last measured side by side, on 16 December 2026: LiteRT-LM v1.5.0 "
                           "was 40 % slower in decode than v1.4.0 with Qwen 3 0.6B on the Galaxy S26 (cloud), GPU: 100 to 60.0 tokens per second, in 2 sessions at least 12 hours apart. "
-                          f"Alone it read {'60.0' if speed == 60 else '101'} on {day.day} Dec.\n", text)
+                          f"Alone it read {speed:.1f} on {day.day} Dec.\n", text)
             self.assertNotRegex(text, "[Ss]till|[Nn]o longer|confirmed")
             self.assertEqual((changes["changed"], changes["tell"], changes["back"], [(c["metric"], c["now"]["day"], c["in_this_run"]) for c in changes["still"]]),
                              (False, False, [], [("decode_tps", "2026-12-16", False)]))
@@ -3401,6 +3439,160 @@ class HistoryPage(unittest.TestCase):
         self.assertIn("Still slower: LiteRT-LM v1.5.0 is 40 % slower in decode than v1.4.0 ", text)
         self.assertEqual([c["in_this_run"] for c in changes["still"]], [True])
 
+    def alone(self, *speeds, **options):
+        """More weeks of v1.5.0 with nothing beside it -> (text, changes) of the last one."""
+        for speed in speeds:
+            self.week += 1
+            self.results.session(str(datetime.date(2026, 12, 2) + datetime.timedelta(days=7 * self.week)), [("litert-lm-gpu", "v1.5.0", speed, 1000)],
+                                 run=f"{self.week:04d}", **options)
+        return self.digest()
+
+    def test_a_release_that_is_back_at_the_old_speed_alone_is_told_once(self):
+        """Whoever heard "slower" hears it. It settles nothing: the loss stays open until both versions run in one session."""
+        self.weeks_of_two((60.0,), (60.0,))
+        words = ("alone it is back at the old speed since 30 Dec; on 16 Dec it read 60.0 beside v1.4.0 with 100, and no session with both versions has decided it since")
+        text, changes = self.alone(80.0, 101.0)
+        self.assertTrue(text.startswith(f"LiteRT-LM v1.5.0 reads 101 tokens per second in decode with Qwen 3 0.6B on the Galaxy S26 (cloud), GPU: {words}.\n"
+                                        "LiteRT-LM v1.5.0 on Galaxy S26 (cloud), 30 December 2026: nothing else is new ("), text)
+        self.assertNotRegex(text, "[Ss]lower|When last measured")
+        (told,) = changes["back_alone"]
+        self.assertEqual((changes["changed"], changes["tell"], changes["back"], len(changes["still"]), told["tell"], told["said"], told["since"]),
+                         (False, True, [], 1, True, words, "2026-12-30"))
+        self.assertIsNone(told["row"], "this folder does not hold the list")
+        self.assertEqual((told["before"]["value"], told["before"]["version"], told["now"]["value"], told["now"]["sitting"], told["was"]["value"], told["worse"]),
+                         (100.0, "v1.4.0", 101.0, "2026-12-30-cloud-week-m1q-36-android", 60.0, False))
+        page = self.page()
+        self.assertIn('<a href="#changed">1 number is back at the old speed, measured without the older version</a>', page)
+        self.assertIn("<h3>Back at the old speed, measured without the older version: 1</h3>", page)
+        self.assertIn(words, page)
+        self.assertNotRegex(page, "Worse when both versions last ran side by side|was worse than v1.4.0 when last measured")
+        # the weeks after it: no message, and the number stands with what is missing. Nor when it swings: once a loss
+        for speeds, said in (((99.0,), "Alone it read 99.0 on 6 Jan: back at the old speed since 30 Dec, and no session with both versions has decided it since."),
+                             ((85.0,), "Alone it read 85.0 on 13 Jan."), ((100.0,), "Alone it read 100 on 20 Jan: back at the old speed since 20 Jan, and no session ")):
+            text, changes = self.alone(*speeds)
+            self.assertIn("When last measured side by side, on 16 December 2026: LiteRT-LM v1.5.0 was 40 % slower in decode than v1.4.0 ", text)
+            self.assertIn(said, text)
+            self.assertEqual((changes["tell"], [c["tell"] for c in changes["back_alone"]]), (False, [] if speeds == (85.0,) else [False]), text)
+        for speed, back, said in ((100.0, 1, "No longer slower: LiteRT-LM decode with "), (60.0, 0, "Still slower: LiteRT-LM v1.5.0 is 40 % slower in decode than v1.4.0 ")):
+            with self.subTest(both=speed), self.other_course():
+                text, changes = self.weeks_of_two((speed,))         # a run with both again
+                self.assertEqual((len(changes["back"]), changes["back_alone"], len(changes["slower_again"]), changes["tell"]), (back, [], 1 - back, True), text)
+                self.assertIn(said, text)
+
+    @contextlib.contextmanager
+    def other_course(self):
+        """The weeks go on in a copy of the folder, and after it in the folder itself."""
+        kept, week = self.results.path, self.week
+        self.results.path = shutil.copytree(kept, os.path.join(tempfile.mkdtemp(dir=os.path.dirname(kept)), "results"))
+        yield
+        self.results.path, self.week = kept, week
+
+    def test_a_release_that_is_slower_again_after_it_was_back_alone(self):
+        """Whoever heard "back at the old speed" hears that it is not, in the run that shows it, and once. A session that decides nothing says nothing."""
+        both, alone = self.weeks_of_two, self.alone
+        lapped = 60.0, {"spread": 0.3}, {"spread": 0.3}
+        both((60.0,), (60.0,))
+        text, changes = alone(101.0)
+        self.assertEqual(([c["tell"] for c in changes["back_alone"]], changes["slower_again"]), ([True], []))
+        where = "is 40 % slower in decode than v1.4.0 with Qwen 3 0.6B on the Galaxy S26 (cloud), GPU: 100 to 60.0 tokens per second, "
+        for name, before, week, said in (
+                ("beside the older one", (), lambda: both((60.0,)), "Still slower: LiteRT-LM v1.5.0 " + where + "measured side by side, in 3 sessions at least 12 hours apart. Alone it had read 101 on 23 Dec."),
+                ("beside it, after a session that decided nothing", (lapped,), lambda: both((60.0,)), "Still slower: LiteRT-LM v1.5.0 " + where),
+                ("alone", (), lambda: alone(62.0), "When last measured side by side, on 16 December 2026: LiteRT-LM v1.5.0 " + where.replace("is", "was", 1))):
+            with self.subTest(name), self.other_course():
+                for options in before:
+                    text, changes = both(options)
+                    self.assertEqual((changes["tell"], changes["slower_again"]), (False, []), text)
+                text, changes = week()
+                self.assertTrue(text.startswith(said), text)
+                (again,) = changes["slower_again"]
+                now, day = (62.0, "30 Dec") if name == "alone" else (60.0, "")
+                self.assertIn(f". Alone it read 62.0 on {day}, after 101 on 23 Dec.\n" if day else ". Alone it had read 101 on 23 Dec.\n", text)
+                self.assertEqual((changes["tell"], changes["changed"], changes["back_alone"], again["tell"], again["worse"], again["now"]["value"], again["now"]["sitting"], again["had_read"]),
+                                 (True, False, [], True, True, now, changes["sittings"][0], {"day": "2026-12-23", "value": 101.0}))
+                self.assertIn("nothing else is new (", text)
+                self.assertEqual(text.count("40 % slower in decode"), 1, text)
+                page = self.page()
+                self.assertIn('<a href="#changed">1 number is slower again, after the newer version alone had read the old speed</a>', page)
+                self.assertIn("<h3>Slower again, after the newer version alone had read the old speed: 1</h3>", page)
+                self.assertIn(again["said"], page)
+                self.assertNotRegex(page, "Still worse, as an earlier run said|Worse when both versions last ran side by side|is still worse|was worse than v1.4.0 when")
+                self.assertEqual("<span class=state>slower again</span>" in page, name != "alone", "the picture has what both versions did")
+                # once, and whoever heard it hears the next turn too
+                text, changes = week()
+                self.assertEqual((changes["tell"], changes["slower_again"]), (False, []), text)
+                text, changes = alone(100.0)
+                self.assertEqual((changes["tell"], [c["tell"] for c in changes["back_alone"]]), (True, [True]), text)
+        # nearer to the old speed than to the loss is neither of the two, and so is a number of two runs
+        for speed, more in ((85.0, {}), (60.0, {"runs": 2})):
+            with self.subTest(speed=speed), self.other_course():
+                for each, options in ((speed, more), (100.0, {})):
+                    text, changes = alone(each, **options)
+                    self.assertEqual((changes["tell"], changes["slower_again"]), (False, []), text)
+        # a run with both had ended the loss: the fall after it is a new one, with the day of that run
+        with self.other_course():
+            both((100.0,))
+            alone(100.0)
+            text, changes = both((60.0,))
+            self.assertEqual((changes["changed"], changes["slower_again"]), (True, []), text)
+            self.assertIn(". It had recovered on 30 Dec.\n", text)
+        # another runtime's loss calls nobody
+        both((60.0,))
+        for subject, called, first in (("LiteRT-LM", 1, "Still slower: "), ("llama.cpp", 0, "llama.cpp (no new number)")):
+            self.run_command("digest", "--subject", subject)
+            with open(os.path.join(self.results.path, "page", "changes.json")) as fh, open(os.path.join(self.results.path, "page", "digest.txt")) as words:
+                found, text = json.load(fh), words.read()
+            self.assertEqual((len(found["slower_again"]), found["tell"]), (called, bool(called)), subject)
+            self.assertTrue(text.startswith(first), text)
+
+    def test_a_session_with_both_that_decides_nothing_is_not_denied(self):
+        """And a number far above the old speed is not called the old speed alone."""
+        lapped = 60.0, {"spread": 0.3}, {"spread": 0.3}
+        for weeks, speed, said in ((((60.0,), lapped), 101.0, "back at the old speed since 23 Dec; on 9 Dec it read 60.0 beside v1.4.0 with 100, and no session with both versions has decided it since."),
+                                   (((60.0,), (60.0,)), 135.0, "back at the old speed or above it since 23 Dec; on 16 Dec it read 60.0 beside v1.4.0 with 100, and no session ")):
+            self.results, self.week = Results(tempfile.mkdtemp(dir=os.path.dirname(self.results.path))), 0
+            self.weeks_of_two(*weeks)
+            self.assertIn(f"alone it is {said}", self.alone(speed)[0])
+            self.assertIn(f"Alone it read {speed - 1:.0f} on 30 Dec: {said.split(';')[0]}, and no session ", self.alone(speed - 1)[0])
+
+    def test_when_a_release_alone_is_not_called_back(self):
+        self.weeks_of_two((60.0,))
+        text, changes = self.alone(94.0)
+        self.assertEqual((changes["tell"], changes["back_alone"]), (False, []), "6 % are left of the loss")
+        text, changes = self.alone(100.0, runs=2)
+        self.assertEqual((changes["tell"], changes["back_alone"]), (False, []), "two runs are too few to say so")
+        text, changes = self.alone(100.0)
+        self.assertEqual((changes["tell"], [c["since"] for c in changes["back_alone"]]), (True, ["2026-12-30"]), text)
+        # another runtime than the one the text is about, and a number of another way of measuring
+        for subject, way, told in (("llama.cpp", {}, []), ("litert-lm", {"way": "+three-pass"}, [])):
+            self.results, self.week = Results(tempfile.mkdtemp(dir=os.path.dirname(self.results.path))), 0
+            self.weeks_of_two((60.0,), (60.0,))
+            self.results.session("2026-12-23", [("litert-lm-gpu", "v1.5.0", 100.0, 1000, way)], run="0003")
+            self.run_command("digest", "--subject", subject)
+            with open(os.path.join(self.results.path, "page", "changes.json")) as fh:
+                self.assertEqual([c["said"] for c in json.load(fh)["back_alone"]], told, (subject, way))
+        # a session that has the older version too, measured in another way, is none without it
+        self.results, self.week = Results(tempfile.mkdtemp(dir=os.path.dirname(self.results.path))), 0
+        text, changes = self.weeks_of_two((60.0,), (60.0,), (100.0, {}, {"way": "+three-pass"}))
+        self.assertEqual((changes["tell"], changes["back_alone"], len(changes["still"])), (False, [], 1), text)
+        # and when the way changes after the sentence, the numbers of before it are not told as those of today
+        self.results, self.week = Results(tempfile.mkdtemp(dir=os.path.dirname(self.results.path))), 0
+        self.weeks_of_two((60.0,), (60.0,))
+        self.assertEqual(len(self.alone(100.0)[1]["back_alone"]), 1)
+        self.results.session("2026-12-30", [("litert-lm-gpu", "v1.5.0", 100.0, 1000, {"way": "+three-pass"})], run="0004")
+        text, changes = self.digest()
+        self.assertEqual((changes["tell"], changes["back_alone"], len(changes["still"])), (False, [], 1), text)
+
+    def test_a_release_that_is_back_alone_beside_a_loss_of_the_same_run(self):
+        self.weeks_of_two((60.0,), (60.0,))
+        self.results.session("2026-12-23", [("litert-lm-gpu", "v1.5.0", 100.0, 1000), ("llama.cpp-gpu", "b13000", 90.0, 1000), ("llama.cpp-gpu", "b13100", 45.0, 1000)],
+                             run="0003")
+        text, changes = self.digest()
+        self.assertTrue(text.startswith("Slower: llama.cpp b13100 is 50 % slower in decode than b13000 "), text)
+        self.assertEqual((changes["changed"], len(changes["back_alone"])), (True, 1))
+        self.assertEqual(text.count("alone it is back at the old speed since 23 Dec; on 16 Dec it read 60.0 beside v1.4.0 with 100, "), 1, text)
+        self.assertNotIn("When last measured side by side", text)
+
     def test_what_the_release_reads_alone_comes_from_the_same_answer(self):
         self.beside((300, 300), (300, 300), old={"later": 400}, new={"later": 280})
         for day, later, said in (("2026-12-09", 281, True), ("2026-12-16", None, False)):
@@ -3409,6 +3601,9 @@ class HistoryPage(unittest.TestCase):
             self.assertIn("LiteRT-LM v1.4.0 was 30 % slower in prompt speed of the later answers than v1.3.0 with ", text)
             self.assertEqual("in 2 sessions at least 12 hours apart. Alone it read 281 on 9 Dec." in text, said, text)
             self.assertEqual("Alone" in text, said, "the first answer is another number")
+        self.assertEqual(self.digest()[1]["back_alone"], [], "the first answer reads 300 as ever, and says nothing of the later ones")
+        self.results.session("2026-12-23", [("litert-lm-cpu", "v1.4.0", 20, speed, {"task": LONG, "cold": speed == 300}) for speed in (300, 398)], run="1223")
+        self.assertIn("LiteRT-LM v1.4.0 reads 398 tokens per second in prompt speed of the later answers with ", self.digest()[0])
 
     def test_what_a_pair_that_has_left_the_run_leaves_behind(self):
         """A gain and a fall that one session showed: no run will decide them, so nothing is awaited."""
@@ -3430,6 +3625,10 @@ class HistoryPage(unittest.TestCase):
         self.beside((300, 210))
         self.results.session("2026-12-09", [("litert-lm-cpu", "v1.4.0", 20, 300, {"cold": True, "task": LONG})], run="0009")
         text, changes = self.digest("--next", "2026-12-16")
+        self.assertIn("alone it is back at the old speed since 9 Dec; on 1 Dec it read 210 beside v1.3.0 with 300, and no session with both ", text)
+        self.assertNotIn("30 % lower", text)        # not as undecided too
+        self.results.session("2026-12-16", [("litert-lm-cpu", "v1.4.0", 20, 300, {"cold": True, "task": LONG})], run="0010")
+        text, changes = self.digest("--next", "2026-12-23")
         self.assertIn("o change is certain (", text)
         self.assertIn("300 with v1.3.0 (1 Dec), 210 tokens per second with v1.4.0 (1 Dec), 30 % lower; one session so far, ", text)
         self.assertEqual((changes["tell"], [(c["metric"], c["in_this_run"]) for c in changes["open"]]), (False, [("prefill_tps", False)]))
@@ -3454,6 +3653,20 @@ class HistoryPage(unittest.TestCase):
             self.assertEqual((changes["changed"], changes["tell"]), (said.startswith("Lower"), said.startswith("Not decided yet")), text)
             self.assertIn(said, text)
 
+    def test_down_again_alone_after_the_two_were_level_or_the_newer_one_ahead(self):
+        """It was slower, and the last session with both ended that, by a rise above the older version too. What it reads alone after that is held
+        against this session and not against the slow ones: the first run says it, the second ends the job red, the third has nothing new."""
+        for slow, high in (((60.0,), 100.0), ((60.0,), 107.0), ((60.0, 60.0), 107.0), ((60.0, 60.0), 130.0)):
+            self.results, self.week, got = Results(tempfile.mkdtemp(dir=os.path.dirname(self.results.path))), 0, []
+            self.weeks_of_two(*((speed,) for speed in (*slow, high)))
+            for n, day in enumerate(("2027-02-03", "2027-02-10", "2027-02-17")):
+                self.results.session(day, [("litert-lm-gpu", "v1.5.0", 60, 1000)], run=f"{n + 10:04d}")
+                text, changes = self.digest()
+                got.append((changes["tell"], changes["changed"]))
+                self.assertIn(("Not decided yet: ", "Lower: LiteRT-LM v1.5.0 decode ", "Still lower: ")[n], text)
+                self.assertEqual("It had recovered on " in text, n < 2, text)
+            self.assertEqual(got, [(True, False), (False, True), (False, False)], (slow, high))
+
     def test_one_high_session_at_the_start_is_no_fall_of_the_later_ones(self):
         """The sessions after it read alike, and the one right before the last two is no higher than they are."""
         self.again(400)
@@ -3471,7 +3684,8 @@ class HistoryPage(unittest.TestCase):
                 self.week += 1
                 self.results.session(str(datetime.date(2026, 12, 2) + datetime.timedelta(days=7 * self.week)), [("litert-lm-gpu", "v1.5.0", speed, 1000)], run=f"{self.week:04d}")
                 text, changes = self.digest()
-                self.assertEqual((changes["changed"], changes["tell"], len(changes["back"]), len(changes["still"])), (False, False, 0, 1), text)
+                # the first of them at the former speed is told, and ends nothing
+                self.assertEqual((changes["changed"], changes["tell"], len(changes["back"]), len(changes["still"])), (False, speed in (101.0, 98.0), 0, 1), text)
             self.week += 1
             text, changes = self.weeks_of_two((100.0,))
             self.assertEqual((len(changes["back"]), changes["still"]), (1, []), text)
@@ -3503,17 +3717,16 @@ class HistoryPage(unittest.TestCase):
                 text, changes = self.lower(80.0, *((speed, {}) for speed in alone))
                 self.assertEqual((len(changes["cells"]), len(changes["back"]), [(c["metric"], c["direction"]) for c in changes["still"]]),
                                  (1, 0, []) if not alone else (0, 0, [] if alone == (100.0, 80.0) else [("decode_tps", "lower")]), text)
-                self.assertEqual(changes["changed"] or changes["tell"], not alone or alone == (100.0, 80.0), text)
+                self.assertEqual(changes["changed"] or changes["tell"], not alone or alone in ((100.0,), (100.0, 80.0)), text)
                 day = str(datetime.date(2026, 11, 12) + datetime.timedelta(days=7 * len(alone)))
-                self.assertEqual(self.falls(), [("decode_tps", "v1.4.0", "v1.5.0", "2026-11-12", 0, {"value": alone[-1], "day": day} if alone and alone[-1] > 90 or alone[1:] else None, day if alone else "2026-11-13")])
+                self.assertEqual(self.falls(), [("decode_tps", "v1.4.0", "v1.5.0", "2026-11-12", 0, {"value": alone[-1], "day": day, "back": "2026-11-19" if back else None} if alone and alone[-1] > 90 or alone[1:] else None, day if alone else "2026-11-13")])
                 self.assertNotRegex(text, "slower|did not come back")       # no two versions ran together, so none is called slower
                 if back:
-                    self.assertIn("Lower since 12 Nov, until a session with both versions decides: LiteRT-LM decode with Qwen 3 0.6B on the Galaxy S26 (cloud), GPU: "
-                                  "101 with v1.4.0 (5 Nov), 80.0 tokens per second with v1.5.0 (13 Nov), 21 % lower, not confirmed side by side yet. "
-                                  f"Alone it read {alone[-1]:.0f} on {19 if len(alone) == 1 else 26} Nov.", text)
+                    self.assertIn("alone it is back at the old speed since 19 Nov; on 13 Nov it read 80.0, and v1.4.0 101 on 5 Nov, "
+                                  "and no session with both versions has decided it since." if len(alone) == 1 else
+                                  "Alone it read 101 on 26 Nov: back at the old speed since 19 Nov, and no session with both versions has decided it since.", text)
                     page = self.page()
-                    self.assertRegex(page, r"<small>13 Nov: 21.% lower than v1\.4\.0</small>")
-                    self.assertIn("Lower, or more memory, than the version before on an earlier day; a session with both versions decides it: 1</summary>", page)
+                    self.assertIn("<h3>Back at the old speed, measured without the older version: 1</h3>", page)
                     self.assertNotIn("Worse when both versions last ran side by side", page)
         self.weeks_of_two()
         self.results.session("2026-12-30", [("litert-lm-gpu", "v1.4.0", 100.0, 1000), ("litert-lm-gpu", "v1.5.0", 100.0, 1000)], run="0099")
@@ -3681,7 +3894,7 @@ class HistoryPage(unittest.TestCase):
             self.results.session(day, [("litert-lm-gpu", version, speed, 1000) for version, speed in rows], run=day[5:].replace("-", ""))
         self.lower(80.0)
         add("2026-11-19", ("v1.6.0", 100.0))
-        self.assertEqual(self.falls(), [("decode_tps", "v1.4.0", "v1.6.0", "2026-11-12", 0, {"value": 100.0, "day": "2026-11-19"}, "2026-11-19")])
+        self.assertEqual(self.falls(), [("decode_tps", "v1.4.0", "v1.6.0", "2026-11-12", 0, {"value": 100.0, "day": "2026-11-19", "back": "2026-11-19"}, "2026-11-19")])
         self.results.session("2026-11-26", [("llama.cpp-gpu", "b13000", 100.0, 1000)], run="1126")
         self.assertEqual([f[1:3] for f in self.falls()], [("v1.4.0", "v1.6.0")])
         self.assertEqual(self.falls("llama.cpp"), [])
@@ -4587,7 +4800,7 @@ class HistoryPage(unittest.TestCase):
         first = fall["id"]
         self.lower(80.0, (100.0, {}), nights=1)
         (fall,) = self.asked()
-        self.assertEqual((fall["id"], fall["alone"], fall["newer"]["value"], fall["fell"]["value"]), (first, {"value": 100.0, "day": "2026-11-19"}, 100.0, 80.0))
+        self.assertEqual((fall["id"], fall["alone"], fall["newer"]["value"], fall["fell"]["value"]), (first, {"value": 100.0, "day": "2026-11-19", "back": "2026-11-19"}, 100.0, 80.0))
         self.lower(80.0, (100.0, {}), (101.0, {}), nights=1)
         self.assertEqual(self.asked(), [], "two nights that are not lower settle what one low night left open")
         self.lower(80.0, (100.0, {}), (101.0, {}))
@@ -4885,7 +5098,7 @@ class HistoryPage(unittest.TestCase):
         self.subject = ()
         page = self.page()
         # they show the highest number, which need not be of the fastest runtime
-        self.assertIn("Each chart shows the runtime with the highest decode number and, of the other runtimes in the last run, ", page)
+        self.assertIn("Each chart shows the runtime with the highest decode number among those with two days that can be compared and one other runtime: ", page)
 
     def test_an_order_without_a_fastest_one_is_not_denied(self):
         """Two are as fast as each other and the third is behind both: "the runtimes cannot be ranked" would be wrong."""
@@ -5843,6 +6056,37 @@ class HistoryPage(unittest.TestCase):
         self.assertFalse(records.run_flags.lost_question({"task": "native-benchmark-8x128", "prompt_tokens": "8"}))
         self.assertFalse(records.run_flags.lost_question({"task": "short-chat", "prompt_tokens": ""}))
 
+    def test_a_long_input_has_no_order_without_a_sound_answer(self):
+        """long-context-rule: the page asks what the leaderboard asks. A benchmark of 7,168 tokens in stands with the reply to a text of 8K."""
+        speed = [("litert-lm-gpu", "v0.21.0", 100, 1000, {"task": "native-benchmark-7168x256", "contextTokens": 8192}),
+                 ("llama.cpp-gpu", "b13500", 50, 500, {"task": "native-benchmark-7168x256", "contextTokens": 7424})]
+
+        def ways(**checks):
+            """The order of the two, measured together, with these replies, the words in its way, and the two speeds."""
+            self.fresh()
+            replies = [(arm, version, 90, 900, {"task": "long-context-8192-gen256", "contextTokens": 8192, "textCheck": check})
+                       for arm, version, *_ in speed if (check := checks.get(arm[:5]))]
+            self.results.session("2026-12-24", speed + replies, run="0001")
+            tables = news.compute(records.read(self.results.path), "LiteRT-LM")["tables"]
+            row, = next(rows for (*_, task), rows in tables.items() if task == "native-benchmark-7168x256")
+            way, why = standings.stands(row, "llama.cpp", "decode_tps")
+            return way, [words for words, *_ in why], [line["current"]["decode_tps"] for _, line in sorted(row["cells"].items())]
+        passed, failed = {"status": "PASS"}, {"status": "FAIL", "flags": ["reply-broken"]}
+        self.assertEqual(ways(liter=passed, llama=passed), ("ahead", [], [100, 50]))
+        self.assertEqual(ways(), (None, ["no answer at this length"], [100, 50]))
+        self.assertIn("have no certain order for decode: no answer at this length", self.page())
+        self.assertEqual(ways(liter=passed), (None, ["no answer at this length"], [100, 50]))
+        self.assertEqual(ways(liter=passed, llama=failed), (None, [], [100, None]))      # a fast wrong answer is no result
+        self.assertIn("the answer at this length failed the text check (the reply was empty or only broken characters, so the model did not run correctly here (3 of 3 runs))", self.page().replace("\xa0", " "))
+        # one answer, three runs of the speed: the count is the answer's, as in the leaderboard
+        self.fresh()
+        self.results.session("2026-12-24", speed, run="0001")
+        self.results.session("2026-12-24", [("litert-lm-gpu", "v0.21.0", 90, 900, {"task": "long-context-8192-gen256", "contextTokens": 8192, "textCheck": failed})],
+                             run="0002", runs=1, tag="answer", at="11:00")
+        shown = self.page().replace("\xa0", " ")
+        self.assertIn("the answer at this length failed the text check (the reply was empty or only broken characters, so the model did not run correctly here (1 of 1 runs))", shown)
+        self.assertNotIn("(3 of 3 runs)", shown)
+
     def test_a_short_question_has_no_prompt_speed_to_compare(self):
         """On a Mac or an iPhone it is no first answer, so that rule does not keep it out."""
         with unittest.mock.patch.object(news, "first_full_pass", lambda *_: False):
@@ -6214,12 +6458,14 @@ class HistoryPage(unittest.TestCase):
 
     def test_an_earlier_number_keeps_the_words_on_its_reply(self):
         self.results.session("2026-12-16", [("litert-lm-gpu", "v0.21.0", 19, 100, {"protocolFlags": ["text-repetition-loop"]})], run="0001")
-        self.results.session("2026-12-23", [("litert-lm-gpu", "v0.21.0", 20, 100)], run="0002")
+        self.results.session("2026-12-22", [("litert-lm-gpu", "v0.21.0", 21, 100)], run="0002")
+        self.results.session("2026-12-23", [("litert-lm-gpu", "v0.21.0", 20, 100)], run="0003")
         page = self.page()
         earlier = page.split("All measurements of this file:")[1].split("</table>")[0].split("<tr>")
         self.assertEqual(["the reply repeats itself" in row for row in earlier if ">19.0<" in row or ">20.0<" in row], [False, True])
-        # the table, the chart, and why the newest number is compared with nothing; not the newest number itself
-        self.assertEqual((page.count("the reply repeats itself"), page.count(": in the run of 16 Dec, the reply repeats itself. 2 numbers: ")), (3, 1))
+        # The table and chart keep the warning. The two later days can be compared.
+        self.assertIn("the reply repeats itself", page.split('<figure class="chart">')[1].split("</figure>")[0])
+        self.assertEqual(page.count("the reply repeats itself"), 2)
 
     def test_a_lab_phone_that_holds_its_clock_down_has_numbers(self):
         """Its CPU runs count, with a record of the low start; on a phone of one's own the 15 % line leaves them out."""

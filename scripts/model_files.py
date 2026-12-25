@@ -269,6 +269,10 @@ def remember(known: dict, key: str, ref: str, bits: dict) -> None:
         known[key]["model_type"] = bits["architecture"]     # of its config.json: which code of the runtime loads it
 
 
+def keep_bits(known: dict) -> None:
+    write_text(BITS_FILE, json.dumps(dict(sorted(known.items())), indent=1) + "\n")
+
+
 @functools.lru_cache(maxsize=None)
 def pinned_mlx_types() -> frozenset[str]:
     return frozenset(json.loads(MLX_TYPES.read_text(encoding="utf-8"))["model_types"])
@@ -484,7 +488,7 @@ def main() -> int:
     for base in a.base:
         r = line_up(base, known, lambda s: print(s, file=sys.stderr, flush=True))
         out.append(r)
-        write_text(BITS_FILE, json.dumps(dict(sorted(known.items())), indent=1) + "\n")
+        keep_bits(known)
         print(f"{base}: complete sets: {', '.join(r['complete']) or 'none'}")
         for s, slots in r["sets"].items():
             for runtime, v in slots.items():

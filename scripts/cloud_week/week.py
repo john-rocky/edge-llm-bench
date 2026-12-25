@@ -132,6 +132,7 @@ class Context:
         self.alone_versions = {rt: tag for rt, tag in claim.get("newer", {}).items()
                                if "aside" in claim and rt not in claim["releases"]}
         self.measured = measured_beside(self.results, device)
+        self.again = alone_again(self.results, week.series, device) if claim["kind"] == "week" and self.settings["new_releases"] else {}
         again = any(run != week.run and c["epoch"] <= claim["epoch"] and c["started"][:10] == self.date
                     and c["kind"] == claim["kind"] and device in c["devices"] for run, c in week.runs.items())
         # the runs before this one that measured on this device and gave numbers, the last one first
@@ -301,7 +302,7 @@ class Week:
             with open(os.path.join(results, "page", "changes.json")) as fh:
                 found = json.load(fh)
             cells, left_out = found["cells"], [c for c in found["not_counted"] if c["cell"]]
-            waiting, over = ({c["now"]["sitting"] for key in keys for c in found[key] if c["tell"]} for keys in (("open", "still", "moved", "other_files"), ("back",)))
+            waiting, over = ({c["now"]["sitting"] for key in keys for c in found[key] if c["tell"]} for keys in (("open", "still", "moved", "other_files", "slower_again"), ("back", "back_alone")))
             self.failed_runs = found["failed_runs"]
             waiting |= {m["sitting"] for m in self.failed_runs if m["tell"]}
             self.worse = [c for c in cells if c["direction"] in ("slower", "more")]
@@ -384,6 +385,7 @@ class Week:
         changed and waits for a second run, or is not there, the page could not be made, the run began late or did not end in its week, or it did
         without something it was asked for, every time. A change that did not come back is told too, and what nobody has to do anything about, in a
         file of another name: a file *-news-* ends the job of cloud-week.yml red."""
+        extras = []
         began, lines, look = day(self.claim["epoch"]), [], self.claim["kind"] == "release"
         if self.claim.get("due") and self.claim["epoch"] - self.claim["due"] > LATE_S:
             lines.append(f"The run that was due on {day(self.claim['due'])} began on {began}.")
@@ -405,7 +407,9 @@ class Week:
         for device in () if self.stopped() else (d for d in closed if answers[d]["state"] != "failed"):
             if lost := answers[device].get("lost"):
                 lines.append(f"The run of {began} is not complete on {device}: {'; '.join(lost)}.")
-            *no_longer, silent = self.no_more(device, answers[device])
+            *no_longer, silent, extra = self.no_more(device, answers[device])
+            if extra:
+                extras.append(f"{device} gave no number for an older version that was to run once more beside a release: {'; '.join(extra)}.")
             for what, rows in zip(("what had one before", "what is new in the list", "what the limit leaves out week after week"), no_longer):
                 if rows:
                     lines.append(f"{device} gave no number for {what}: {'; '.join(rows)}.")
@@ -418,6 +422,7 @@ class Week:
         if self.unhooked:
             lines.append(f"The command of the setting hook failed for {', '.join(self.unhooked)}. It gets a folder once: this one is for you to repeat.")
         kind = "news" if lines or changed == "news" else "over"
+        lines += extras
         quiet = {words for d in closed for words in answers[d].get("said_before", ())}
         lines += [words for words, needs in less.items() if not needs and words not in quiet]
         if changed:
@@ -441,14 +446,14 @@ class Week:
         """The rows without a number that are news, in words with the reason: (those that had one in the device's run before this one, those
         that are there for the first time and were started, or could have been: the pinned build beside them has a number, those that the limit
         leaves out: in their second week, and then every fourth, and those of the pinned build in a first look at a release: without
-        them the numbers of the new one say nothing)."""
+        them the numbers of the new one say nothing, and a missed extra comparison, told just once)."""
         docs = {}
         for path in glob.glob(os.path.join(self.s["results"], "raw", f"*-cloud-{self.series}-{device}-*", "SESSION.json")):
             with open(path) as fh:
                 docs[os.path.dirname(path)] = json.load(fh)
         now = {folder: docs[folder] for folder in answer["folders"] if folder in docs}
         if not now:
-            return [], [], [], []
+            return [], [], [], [], []
         began = min(doc["started"] for doc in now.values())
         earlier = {folder: doc for folder, doc in docs.items() if doc["device"] == device and doc["started"] < began
                    and os.path.isfile(os.path.join(folder, "list.cells"))}
@@ -461,12 +466,17 @@ class Week:
         fourth = times and int((cloud.when(began) - times[0] + SLACK) // MONTH) > int((times[-1] - times[0] + SLACK) // MONTH)
         lately = with_number({folder: doc for folder, doc in earlier.items() if cloud.when(began) - cloud.when(doc["started"]) < MONTH + SLACK})
         started = {row for doc in now.values() for job in doc.get("jobs", ()) for row in job.get("rows", ())}
-        gone, new, left, silent = [], [], [], []
+        gone, new, left, silent, extra = [], [], [], [], []
+        again = {key for doc in now.values() for key in (doc.get("again") or {}).items()}
         told = [*answer.get("lost", ()), *(words for _, words in answer.get("less") or ())]
         for row, why in {r["row"]: r["reason"] for doc in now.values() for r in doc["rows_without_number"]}.items():
             what, build = key = same_row(row)
             # measured in another of its nights, told already, or left out of a look on purpose
             if has.get(key) or any(why in words for words in told) or why in first_look.LEFT_OUT:
+                continue
+            if key in again:
+                if key not in had:
+                    extra.append((row, why))
                 continue
             if own := [b.removeprefix("own-").rpartition("-")[0] for w, b in has if w == what and b.startswith("own-") and has[w, b]] if not build else []:
                 why += f", so nothing stands beside your build {' and '.join(own)}"
@@ -489,7 +499,7 @@ class Week:
                         continue  # the week deliberately asks for fewer models and says so
                     gone.append((what, f"it is no longer one of the first {settings.models_of(self.s, device)} models of the list" if name in later
                                  else "it is no longer in the list"))
-        return tuple(in_words(rows, has) for rows in (gone, new, left, silent))
+        return tuple(in_words(rows, has) for rows in (gone, new, left, silent, extra))
 
     def failures(self, device, names, answer):
         """Keep the failures with this device until the week ends. Repeat a first alert in week two and every four weeks from week one."""
@@ -825,6 +835,23 @@ def measured_beside(results, device):
     return {key for key, runs in seen.items() if over(runs)}
 
 
+def alone_again(results, series, device):
+    """{same_row: the older version} of the rows in which a release that had been slower ran alone in the last run of this series on this device,
+    and read the old speed again, as the short text of that run says. Only a run with both settles it, so the older one runs beside it once more."""
+    runs = []
+    for path in glob.glob(os.path.join(results, "raw", f"*-cloud-{series}-{device}-*", "SESSION.json")):
+        with open(path) as fh:
+            doc = json.load(fh)
+        runs += [(doc["started"], os.path.dirname(path))] if doc["device"] == device else []
+    folder = max(runs, default=("", ""))[1]
+    path = os.path.join(folder, "changes.json")
+    if not folder or not os.path.isfile(path):
+        return {}
+    with open(path) as fh:
+        found = json.load(fh).get("back_alone") or []
+    return {same_row(c["row"])[0]: c["before"]["engine"] for c in found if c["row"] and c["now"]["sitting"] == os.path.basename(folder)}
+
+
 def still_beside(newer, device, results, folders):
     """The newer releases, by their names in newer, that this phone has to run beside the pinned one once more: in these folders of its last
     run a row has a number from the pinned build, and is not in measured_beside(). Without a number in them: all."""
@@ -1119,7 +1146,7 @@ def show(s, log, first):
             fell = {}
             for job in (job for job, form in zip(jobs, forms) if form and form is not job):
                 build = builds[job["name"]]
-                fell.setdefault(release.WITHOUT.format(build) if build else "without the new version", []).append(job["name"])
+                fell.setdefault(release.WITHOUT.format(build) if build else job.get("without", "without the new version"), []).append(job["name"])
             for name, build in [*((job["name"], builds[job["name"]]) for job, form in zip(jobs, forms) if not form), *over]:
                 fell.setdefault(f"not measured, {release.NEITHER.format(build)}" if build else "not measured", []).append(name)
             for what in filter(fell.get, fell):
