@@ -6324,7 +6324,8 @@ def owed_posts(key):
         elsewhere = other_repository.owed(ROOT, rel, len(until) > 1)
         if elsewhere is not None:
             return elsewhere and os.path.isdir(os.path.join(ROOT, rel))
-        return os.path.isdir(os.path.join(ROOT, rel)) and not all(subprocess.run(
+        exists = os.path.isfile if rel.startswith("results/school-maths/") else os.path.isdir
+        return exists(os.path.join(ROOT, rel)) and not all(subprocess.run(
             ["git", "-C", ROOT, "ls-tree", "--name-only", rev, "--", rel], capture_output=True, text=True).stdout.strip() for rev in until)
     try:
         with open(os.path.join(LOG_DIR, f"{key}-post.json")) as fh:
@@ -6349,7 +6350,7 @@ def own_up(key):
     for dirs in tried:
         names = [os.path.basename(d) for d in dirs]
         rc, sha = post.git(post.other.destination(ROOT, dirs[0]), "log", "-1", "--format=%H", "--", *dirs)
-        if dirs in owed or told & set(names) or rc != 0 or not sha.strip():
+        if dirs in owed or dirs[0].startswith("results/school-maths/") or told & set(names) or rc != 0 or not sha.strip():
             continue
         now = time.strftime("%F %T")
         try:
@@ -6403,7 +6404,7 @@ def owed_words(owed):
     """What a firing's ledger line says about the lists earlier firings still owe."""
     if NO_POST:
         return ""
-    names = lambda some: " ".join(d for o in some for d in o["dirs"])
+    names = lambda some: " ".join(("--answers " if "--answers" in o.get("extra", ()) else "") + " ".join(o["dirs"]) for o in some)
     late, stuck = [o for o in owed if o["tries"] < POST_TRIES], [o for o in owed if o["tries"] >= POST_TRIES]
     return (f"; the post of {names(late)} had not ended, it follows now" if late else "") + (
         f"; NOT PUBLIC after {POST_TRIES} posts, a person runs: python3 scripts/dashboard_post.py {names(stuck)}" if stuck else "")

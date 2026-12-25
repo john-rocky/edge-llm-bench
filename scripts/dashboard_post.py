@@ -4,6 +4,7 @@
   python3 scripts/dashboard_post.py <campaign dir>... [--dry-run] [--switch SWITCH]
                                     [--page-out DIR] [--no-page-commit] [--allow-subset]
   python3 scripts/dashboard_post.py results/raw/2026-10-14-dashboard-v1-s26{-anchor,-b2}-android --allow-subset
+  python3 scripts/dashboard_post.py --answers results/school-maths/DATE/FILE.jsonl ...
   python3 scripts/dashboard_post.py --held | --let-out ID --why REASON | --keep-back ID --why REASON
 
 Design: docs/dashboard-autopilot-v1.md. scripts/dashboard_job.py main() runs it after its ledger
@@ -1958,10 +1959,63 @@ BENCH_SUMMARY_SUFFIX = re.compile(
     r"; results/summary (?:rebuilt from the git index \(\d+ -> \d+ lines\)|rebuild deferred to the final replay commit)$")
 
 
+COUNT_SUBJECT = "Record school maths answers for the Linux CPU list"
+
+
+def count_path(path):
+    import school_maths
+    return path.startswith("results/school-maths/") and school_maths.COUNT_PATH.fullmatch(path.split("/", 2)[2])
+
+
+def post_counts(top, paths, sw, args, row, tmp):
+    """A count changes no speed or summary. Check the exact blobs in a fresh index under the usual post lock."""
+    import school_maths as maths
+
+    head, branch = rev(top, "HEAD"), branch_of(top)
+    if not branch or not head or git_busy(top):
+        row["note"] = "held: the checkout needs a branch with no Git operation in progress"
+        return 1
+    index = os.path.join(tmp, "counts")
+    known = maths.known_files(top)
+    for words in (["read-tree", head], ["add", "--", *paths]):
+        code, out = git(top, *words, index=index)
+        if code:
+            raise RuntimeError(short(out, 200))
+    for rel in paths:
+        path = Path(top) / rel
+        if not path.is_file() or path.resolve() != path:
+            raise Usage(f"expected a regular file at {rel}")
+        code, data = git(top, "show", ":" + rel, index=index)
+        if code or maths.checked(data.encode(), known)["date"] != path.parent.name:
+            raise Usage(f"invalid count at {rel}")
+        if rev(top, f"{head}:{rel}") and git(top, "diff", "--cached", "--quiet", head, "--", rel, index=index)[0]:
+            raise Usage(f"will not replace {rel}")
+    if not git(top, "diff", "--cached", "--quiet", head, index=index)[0]:
+        row["note"] = "these counts are already committed"
+        return 0
+    if args.dry_run:
+        row["note"] = f"would commit {len(paths)} counts"
+        return 0
+    message = Path(tmp) / "message.txt"
+    message.write_text(COUNT_SUBJECT + "\n")
+    sha, why, _ = commit_index(top, index, head, branch, str(message), paths, sw["push_bench"])
+    if not sha:
+        row["note"] = f"held: {why}"
+        return 1
+    row["bench_commit"] = sha
+    notes = ["red: skipped (counts alone)"]
+    push_bench(top, branch, sha, None, sw, row, notes, tmp)
+    row["note"] = "; ".join(notes + [sw["not_sent"]] if sw.get("not_sent") else notes)
+    return 0
+
+
 def results_commit(repo, sha):
     """Recognize a post's results-only commit by its generated subject and paths."""
     rc, subject = git(repo, "show", "-s", "--format=%s", sha)
     subject = subject.strip()
+    if rc == 0 and subject == COUNT_SUBJECT:
+        paths = commit_paths_changed(repo, sha)
+        return (subject, paths) if paths and all(map(count_path, paths)) else None
     if (rc != 0 or not subject.startswith("results ") or "; text check " not in subject
             or "; cpu-capped counted " not in subject or "; FAILURES: " not in subject
             or not BENCH_SUMMARY_SUFFIX.search(subject)):
@@ -2070,6 +2124,7 @@ def replay(top, base, commits, take, target, work):
     index, tree = os.path.join(work, "index"), os.path.join(work, "tree")
     parent, original_parent = target, base
     replayed, made, last = set(), {}, take[-1][0] if take else None
+    last_speed = next((c for c, subject, _ in reversed(take) if subject != COUNT_SUBJECT), None)
     for commit, subject, _ in commits:
         if all(commit != c for c, _, _ in take):
             original_parent = commit
@@ -2082,7 +2137,13 @@ def replay(top, base, commits, take, target, work):
         rc, out = git(top, "ls-files", "-u", index=index)
         if rc != 0 or out:
             return None, "the recovery index has unresolved paths"
-        if commit == last:
+        if subject == COUNT_SUBJECT:
+            suffix = ""
+            if commit == last:
+                lines_a = lines_b = git(top, "show", f"{parent}:{SUMMARY_CSV}")[1].count("\n")
+                if git(top, "checkout-index", "-a", "-f", f"--prefix={tree}/", index=index)[0]:
+                    return None, "cannot export the counts"
+        elif commit == last_speed:
             lines_a, lines_b = rebuild_summary(top, index, tree, target)
             suffix = f"; results/summary rebuilt from the git index ({lines_a} -> {lines_b} lines)"
         else:
@@ -3920,6 +3981,7 @@ def post_commit(top, dirs, sw, args, row, tmp, notes, results, waived, branch, r
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("dirs", nargs="*", help="the sitting's campaign dirs (results/raw/<campaign>)")
+    ap.add_argument("--answers", action="store_true", help="post only the named school maths counts")
     ap.add_argument("--held", action="store_true", help="print what is held now, what comes next and a person's command")
     ap.add_argument("--let-out", metavar="ID", help="by hand: the held row's readings go in (with --why)")
     ap.add_argument("--keep-back", metavar="ID", help="by hand: the held row or sitting stays out for good (with --why)")
@@ -3952,6 +4014,8 @@ def main(argv=None):
     if any(not math.isfinite(t) or t < 0 for t in (args.lock_timeout, args.page_lock_timeout)):
         ap.error("lock timeouts must be finite nonnegative seconds")
     word = args.let_out or args.keep_back
+    if args.answers and (not args.dirs or not all(map(count_path, args.dirs))):
+        ap.error("--answers needs results/school-maths/DATE/FILE.jsonl paths")
     if bool(args.dirs) + args.left + bool(args.held) + bool(args.let_out) + bool(args.keep_back) != 1:
         ap.error("give the campaign dirs, or one of --left, --held, --let-out ID, --keep-back ID")
     if word and not (args.why or "").strip():
@@ -3962,7 +4026,10 @@ def main(argv=None):
         return 0
     started, args.now = now_text(), []
     try:
-        top, dirs = resolve(args.dirs) if args.dirs else (checkout_here() if args.left else os.path.realpath(ROOT), [])
+        if args.answers:
+            top, dirs = checkout_here(), args.dirs
+        else:
+            top, dirs = resolve(args.dirs) if args.dirs else (checkout_here() if args.left else os.path.realpath(ROOT), [])
         sw = load_switch(args.switch or os.path.join(top, SWITCH_REL))
         if args.page_again and any(page_host(top)):
             raise Usage("--page-again builds no page where a page host is named: run python3 scripts/page_job.py --again")
@@ -3982,7 +4049,7 @@ def main(argv=None):
     if not args.dry_run:
         lock, holder = take_lock(top, args.lock_timeout)
         if lock is None:
-            if dirs and other.route(top):
+            if dirs and not args.answers and other.route(top):
                 other.remember(top, dirs, args.allow_subset)
             row.update(ended=now_text(), note=f"busy: another post holds {LOG_REL}/{LOCK_NAME} (pid {holder})")
             write_ledger(top, row)
@@ -3995,6 +4062,7 @@ def main(argv=None):
             dirs = other.waiting(top, ledger_rows(top))
             row["dirs"] = " ".join(map(os.path.basename, dirs))
         code = (decide(top, word, bool(args.let_out), args.why.strip(), sw, args, row, tmp) if word else
+                post_counts(top, dirs, sw, args, row, tmp) if args.answers else
                 post(top, dirs, sw, args, row, tmp) if dirs else 0)
     except Usage as e:
         row["note"] = (row.get("note", "") + f"; usage: {e}").strip("; ")
@@ -4031,7 +4099,7 @@ def main(argv=None):
     if not args.dry_run:
         if dirs or word or row.get("note"):
             write_ledger(top, row)
-        if code != 2 and not args.left:
+        if code != 2 and not args.left and not args.answers:
             try:
                 look_again(top, sw, args, started)
             except Exception:  # noqa: BLE001 — an old sitting's trouble is not this one's

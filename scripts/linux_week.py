@@ -12,6 +12,10 @@ file against the folder's own manifest, judges it and hands it to scripts/dashbo
 The host works without this machine: a firing that dies leaves logs/dashboard-job/linux-week.json, and the next one goes
 on from there.
 
+With "answers": {"hours": 8, "max_gb": 4} in the linux-cpu entry, a third row counts answers after the measurement.
+It shares the machine. The next look brings home completed counts, even when no list is due. Replies stay on the host
+in ~/bench-linux/answers until someone deletes the work files or a change of settings starts them again.
+
 The device entry of ops/dashboard-v1/schedule.json holds the column: the CPU model it stands for (identifier), the list, the
 limits. Private keys of ops/local-paths.json name the machine:
   linux_host    the ssh name of the host. Neither it nor its address reaches a record.
@@ -40,6 +44,7 @@ import datetime
 from fnmatch import fnmatchcase
 import hashlib
 import json
+import math
 import os
 from pathlib import Path
 import re
@@ -60,6 +65,8 @@ KEY = "linux-cpu"
 SCHEDULE = ROOT / "ops/dashboard-v1/schedule.json"
 HOST_FOLDER = "bench-linux"         # in the account's home on the host
 KIT = ("android", "devices", "environment.lock.json", "matrices", "models", "ops", "prompts", "scripts")
+ANSWER_INPUTS = ("methodology", "evaldata/gsm8k_test.jsonl", "ios/BenchmarkApp/Sources/Models/ModelCatalog.swift",
+                 "results/summary/device-runs.csv", "results/answer-check", "results/school-maths")
 MANIFEST, SCHEMA = "MANIFEST.json", "linux-week.v1"
 SPEEDS = {"promptTokensPerSecond": "prefill", "decodeTokensPerSecond": "decode"}
 TRIES = 3                           # firings that may fail for one cause before a person has to look
@@ -116,15 +123,16 @@ class Host:
             raise OSError(f"ssh exit {done.returncode}: {job.one_line(done.stderr.decode(errors='replace'), 200)}")
         return done.stdout
 
-    def send_kit(self, commit):
+    def send_kit(self, commit, answers=False):
         """The commit's files under their final name only when they are all there -> the folder, from the home."""
-        kit = f"{HOST_FOLDER}/kit-{commit[:12]}"
+        kit = f"{HOST_FOLDER}/kit-{commit[:12]}" + ("-answers" if answers else "")
+        files = KIT + ANSWER_INPUTS if answers else KIT
         if self.run(f"test -d {kit} && echo there || true").strip() == b"there":
             return kit
         git = ["git", "-C", str(ROOT)]
-        count = len(subprocess.run([*git, "ls-tree", "-r", "--name-only", commit, "--", *KIT], capture_output=True, text=True,
+        count = len(subprocess.run([*git, "ls-tree", "-r", "--name-only", commit, "--", *files], capture_output=True, text=True,
                                    check=True).stdout.splitlines())
-        archive = subprocess.Popen([*git, "archive", commit, "--", *KIT], stdout=subprocess.PIPE)
+        archive = subprocess.Popen([*git, "archive", commit, "--", *files], stdout=subprocess.PIPE)
         try:
             self.run(f"set -e; mkdir -p {HOST_FOLDER}/out; rm -rf {kit}.part; mkdir {kit}.part; "
                      f"tar -x -C {kit}.part; "     # a stream cut between two files ends well for tar
@@ -205,6 +213,10 @@ def sha256(path):
     return digest.hexdigest()
 
 
+def names_host(text, private):
+    return any(re.search(r"(?<![\w.])" + re.escape(word) + r"(?!\w)", text) for word in private)
+
+
 def check_folder(folder, campaign, private):
     """The manifest of a folder that is whole and names no host; ValueError otherwise."""
     try:
@@ -220,7 +232,7 @@ def check_folder(folder, campaign, private):
         raise ValueError(f"{len(wrong)} files are not what {MANIFEST} names (first: {wrong[0]})")
     for name, path in have.items():
         text = path.read_text(errors="replace")
-        if any(re.search(r"(?<![\w.])" + re.escape(word) + r"(?!\w)", text) for word in private):
+        if names_host(text, private):
             raise ValueError(f"{name} names the host")
     return manifest
 
@@ -292,6 +304,7 @@ class Firing:
             raise Failed("config", job.EXIT_CONFIG, f"ops/local-paths.json has no {' and no '.join(lacks)}")
         self.host, self.queue, self.clear = Host(paths["linux_host"]), Queue(paths["linux_queue"]), paths.get("linux_clear")
         self.cells = entry["parts"][0]["cells"]
+        self.answer_notes, self.counts = [], False
         self.renamed = ""       # what the line says when the slot's name was taken
         self.uncleared = ""     # what it says when the list ran although linux_clear did not keep the machine clear for it
         self.until = None       # the end of the clear_hours this list begins in
@@ -344,6 +357,9 @@ class Firing:
         cleared = self.clear and until and now() < datetime.datetime.fromisoformat(until) and self.queue.state(self.state["names"]["fetch"]) == "done"
         left = [name for name in self.state["names"].values()
                 if not self.queue.withdraw(name) and self.queue.state(name) in ("waiting", "running", None)]
+        count = self.state["campaign"] + "-answers"
+        if "answers" in self.entry and count in self.state.get("answers", {}) and not left:
+            self.queue.withdraw("bench-" + count)
         if cleared and not left:        # the end of the second row would have said it
             try:
                 self.host.run(f"[ -e {self.mark(self.state['campaign'])} ] || {self.clear} stop")
@@ -430,16 +446,28 @@ class Firing:
         campaign = self.name()
         names = dict(fetch=f"bench-{campaign}-fetch", measure=f"bench-{campaign}")
         self.until = self.clear_end()
-        fetch, measure = self.commands(f"{HOST_FOLDER}/kit-{commit[:12]}", campaign)
+        counts = "answers" in self.entry and not (self.new or self.again or self.rehearse)
+        kit = f"{HOST_FOLDER}/kit-{commit[:12]}" + ("-answers" if counts else "")
         if self.args.dry_run:
+            fetch, measure = self.commands(kit, campaign)
             job.log(f"would send {commit[:12]} and enter:\n  {names['fetch']}: {fetch}\n  {names['measure']} "
                     f"({'beside others' if self.rehearse else 'alone'}): {measure}")
+            if counts:
+                job.log(f"  {names['measure']}-answers (beside others, after the measurement): {self.entry['answers']}")
             return False
         try:
             with job.host_stage("send the code", env=job.phone_gate_env(self.entry, self.args, after_release=True), logger=job.log):
-                self.host.send_kit(commit)
+                if counts:
+                    try:
+                        self.host.send_kit(commit, answers=True)
+                    except (OSError, subprocess.SubprocessError) as exc:
+                        self.answer_notes.append(f"could not send the files for counting ({exc})")
+                        counts = False
+                if not counts:
+                    kit = self.host.send_kit(commit)
         except (OSError, subprocess.SubprocessError) as exc:
             raise Failed("machine", job.EXIT_DEVICE, f"the machine did not take the code ({exc}); nothing is entered") from exc
+        fetch, measure = self.commands(kit, campaign)
         try:
             releases = named_releases(self.cells)
         except (OSError, ValueError, KeyError):     # not known: that costs the list nothing
@@ -458,8 +486,99 @@ class Firing:
             raise Failed("queue", job.EXIT_BUSY, f"{exc}; {self.take_back()[1]}", keep=True) from exc
         if self.new:
             self.new.take()
+        elif counts:
+            try:
+                self.enter_answers(kit, campaign, names["measure"])
+            except Exception as exc:
+                self.answer_notes.append(f"could not start the count ({exc})")
         job.log(f"sent {commit[:12]}, entered {names['fetch']} and {names['measure']}")
         return True
+
+    @staticmethod
+    def answer_command(kit, name):
+        return f"cd $HOME/{kit} && python3 -B scripts/linux_answers.py $HOME/{HOST_FOLDER}/out/{name}"
+
+    def enter_answers(self, kit, campaign, measure):
+        """A third row after the list. Its absence or failure never takes back either earlier row."""
+        settings = self.entry["answers"]
+        hours, gb = settings["hours"], settings["max_gb"]
+        if not all(type(n) in (float, int) and 0 < n < float("inf") for n in (hours, gb)):
+            raise ValueError("hours and max_gb must be positive numbers")
+        name = campaign + "-answers"
+        command = self.answer_command(kit, name)
+        self.save(answers={**self.state.get("answers", {}), name: kit})
+        limits = dict(self.entry["measure"], minutes=math.ceil(hours * 60))
+        self.queue.enter("bench-" + name, f"{command} --hours {hours} --max-gb {gb}", limits, after=measure)
+
+    def collect_answers(self):
+        """Look once, including at a firing with no speeds due. Keep unfinished rows for the next firing."""
+        pending = dict(self.state.get("answers", {}))
+        for name, kit in list(pending.items()):
+            state = self.queue.state("bench-" + name)
+            if state in ("waiting", "running", None):
+                self.answer_notes.append(f"{name} still pending")
+                continue
+            if state == "failed":
+                self.answer_notes.append(f"{name} failed")
+                del pending[name]
+                self.save(answers=pending)
+                continue
+            try:
+                # The queue can forget a finished row before the next firing. Its manifest still stands.
+                report = json.loads(self.host.run(self.answer_command(kit, name) + " --read", timeout=60))
+                if report is None:
+                    self.answer_notes.append(f"{name} {state} without a manifest")
+                elif report["campaign"] != name:
+                    raise ValueError("wrong folder")
+                else:
+                    self.take_counts(report)
+            except Exception as exc:
+                self.answer_notes.append(f"could not read {name} ({exc})")
+                continue
+            del pending[name]
+            self.save(answers=pending)
+
+    def take_counts(self, report):
+        """Accept each file on its own. Never replace a count that is already here."""
+        import school_maths as maths
+
+        self.answer_notes.extend(report["notes"])
+        if not report["files"]:
+            return
+        known = maths.known_files(ROOT)
+        private = self.host.private_words()
+        paths = []
+        for name, digest in report["files"].items():
+            try:
+                if not maths.COUNT_PATH.fullmatch(name):
+                    raise ValueError("unexpected path")
+                line = report["records"].get(name)
+                if not isinstance(line, str):
+                    raise ValueError("did not pass on the host")
+                data = line.encode()
+                if hashlib.sha256(data).hexdigest() != digest:
+                    raise ValueError("missing or changed")
+                record = maths.checked(data, known)
+                if record["date"] != name.split("/")[0] or names_host(line, private):
+                    raise ValueError("wrong date or private name")
+                rel = "results/school-maths/" + name
+                target = ROOT / rel
+                if target.resolve() != target or target.is_symlink():
+                    raise ValueError("unexpected link")
+                if target.exists():
+                    if target.read_bytes() != data:
+                        raise ValueError("name already in use")
+                else:
+                    target.parent.mkdir(parents=True, exist_ok=True)
+                    with maths.atomic_write(target, "wb") as out:
+                        out.write(data)
+                paths.append(rel)
+            except (ValueError, TypeError, OSError) as exc:
+                self.answer_notes.append(f"{name} stayed on the host ({exc})")
+        if paths:
+            job.note_posts(KEY, [(paths, ["--answers"])])
+            self.answer_notes.append("brought home one count" if len(paths) == 1 else f"brought home {len(paths)} counts")
+            self.counts = True
 
     def ask(self, here, blocked):
         """This morning for a new release: release_morning.Nothing when none is due or this is not its hour, Failed when
@@ -714,15 +833,22 @@ def firing(schedule, key, entry, args):
         fault = Failed("fault", job.EXIT_CONFIG, f"{type(exc).__name__}: {exc}", keep=True)
         words = one.failed(fault) if one else str(fault)
         code, verdict = fault.code, fault.verdict
+    if real and one and "answers" in entry and one.state.get("answers"):
+        try:
+            one.collect_answers()
+        except Exception as exc:
+            one.answer_notes.append(f"could not bring home the counts ({exc})")
+    if one and one.answer_notes:
+        words += "; " + "; ".join(one.answer_notes)
     if one and one.uncleared:   # behind a number, before a reason: the end of a line is what the morning report shows
         words = f"{words}; {one.uncleared}" if code == job.EXIT_OK else f"{one.uncleared}; {words}"
     verdict, words = verdict or job.VERDICT_NAME[code], words + (one.renamed if one else "") + job.owed_words(owed)
     if real:
         job.ledger(dict(started=f"{started:%F %T}", ended=time.strftime("%F %T"), device=KEY, campaign=campaign,
-                        verdict=verdict, reason=job.one_line(words), exit=code,
+                        verdict=verdict, reason=job.one_line(words, len(words) if one and one.answer_notes else 400), exit=code,
                         minutes=round((time.monotonic() - clock) / 60, 1), attempt=1))
     job.log(f"=== done: {verdict} ({words}) exit {code}")
-    if real and (campaign or owed):
+    if real and (campaign or owed or one and one.counts):
         job.post_owed(KEY, [campaign] if campaign else [],
                       gate={} if args.no_post else job.phone_gate_env(entry, args, after_release=True))
     return code

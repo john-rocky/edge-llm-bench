@@ -41,12 +41,13 @@ def selected(args):
             if not args.runtime or f["runtime"] in args.runtime]
 
 
-def page_lines():
+def page_lines(results=None):
     import records
     import standings
-    folder = records.read(compare.ROOT / "results")
-    absent = bench_common.left_out_records(records.ROOT)
-    if absent and records.add_from_summary(folder, absent) is None:
+    folder = records.read(results or compare.ROOT / "results")
+    # The Linux queue gets a summary and the new week, without the older raw folders.
+    absent = None if results else bench_common.left_out_records(records.ROOT)
+    if (results or absent) and records.add_from_summary(folder, absent) is None:
         raise ValueError(f"no summary of the missing records here: {bench_common.GET_ALL_RECORDS}")
     lines = standings.build_lines(folder)
     last, _, _ = standings.last_run(folder, lines)
@@ -209,6 +210,7 @@ def measure(f, args, setup, pairs, deadline):
     if not args.missing and f["runtime"] == "mlx-swift" and (path / "model.safetensors").is_file():
         f["weight_sha"] = answer_check.sha256(path / "model.safetensors")
     setup.out = args.out
+    setup.results = getattr(args, "results", maths.RESULTS)
     return maths.measure(f, path, setup, pairs, deadline)
 
 
@@ -230,7 +232,7 @@ def differences(records):
         print(f"{label}: {first} right only in the first, {second} only in the second, p = {p:.4g} — {words}")
 
 
-def run(files, args, deadline, directory):
+def run(files, args, deadline, directory, history=None):
     pairs = maths.questions(args.questions)
     programs, left = {}, []
     done = 0
@@ -244,14 +246,20 @@ def run(files, args, deadline, directory):
                     raise maths.OutOfTime
                 if rt not in programs:
                     programs[rt] = program(f, directory, args.backend)
+                if history and history.blocked(f, programs[rt].engine):
+                    continue
                 result = measure(f, args, programs[rt], pairs, deadline)
             except maths.OutOfTime:
                 timed_out = True
                 left.append(f["ref"] + " (" + f["sha256"][:12] + ")")
             except Exception as exc:
+                if history:
+                    history.failed(f, programs[rt].engine if rt in programs else f.get("asset", {}).get("tag"), exc)
                 print(f"{f['ref']}: {type(exc).__name__}: {exc}", file=sys.stderr)
                 left.append(f["ref"] + " (" + f["sha256"][:12] + ")")
             else:
+                if history:
+                    history.completed(f)
                 summary(model, result)
                 records.append(result)
                 done += 1
@@ -275,11 +283,16 @@ def arguments(argv):
     parser.add_argument("--questions", type=int, default=maths.COUNT)
     parser.add_argument("--out", type=Path, default=compare.ROOT / ".dashboard/answers",
                         help="work files and short runs (default: .dashboard/answers)")
+    schedule = parser.add_mutually_exclusive_group()
+    schedule.add_argument("--install-schedule", action="store_true", help="on a Mac, run --missing each night at 01:00")
+    schedule.add_argument("--remove-schedule", action="store_true", help="remove the Mac schedule for counts")
     parser.add_argument("--dry-run", action="store_true")
     parser.add_argument("--hours", type=float, help="time for --missing, in hours")
     parser.add_argument("--max-gb", type=float, help="largest file for --missing, in GB")
     args = parser.parse_args(argv)
     args.again = shlex.join(["./bench", "answers", *(sys.argv[1:] if argv is None else argv)])
+    if (args.install_schedule or args.remove_schedule) and (not args.missing or args.dry_run or sys.platform != "darwin"):
+        parser.error("use the schedule with --missing on a Mac, without --dry-run")
     if args.missing and args.runtime:
         parser.error("--runtime selects files of a named model")
     if not 1 <= args.questions <= maths.COUNT or args.missing and args.questions != maths.COUNT:
@@ -299,6 +312,19 @@ def main(argv=None):
     args = arguments(argv)
     deadline = time.monotonic() + args.hours * 3600 if args.hours is not None else math.inf
     try:
+        if args.install_schedule or args.remove_schedule:
+            from cloud_week.schedule import LaunchAgent
+            command = [str(compare.ROOT / "bench"), "answers", "--missing", "--out", str(args.out.absolute())]
+            for option, value in (("--hours", args.hours), ("--max-gb", args.max_gb), ("--backend", args.backend)):
+                if value not in (None, math.inf):
+                    command += [option, str(value)]
+            agent = LaunchAgent(command)
+            if args.remove_schedule:
+                print("Schedule removed." if agent.remove() else "There was no schedule.")
+            else:
+                notes = agent.install(None, 1, 0)
+                print(f"Counts start every night at 01:00. Read {agent.log}.", *notes, sep="\n")
+            return 0
         if not args.device:
             raise ValueError("this computer is not one that compare can measure")
         if args.missing:

@@ -63,15 +63,17 @@ def command(settings):
 class LaunchAgent:
     name = "a launch agent of this user"
 
-    def __init__(self):
-        self.file = Path.home() / "Library/LaunchAgents" / f"{LABEL}.plist"
-        self.log = Path.home() / "Library/Logs/edge-llm-bench/cloud-week.log"
+    def __init__(self, answers=None):
+        self.answers = answers
+        self.label = "com.edge-llm-bench.answers" if answers else LABEL
+        self.file = Path.home() / "Library/LaunchAgents" / f"{self.label}.plist"
+        self.log = Path.home() / "Library/Logs/edge-llm-bench" / ("answers.log" if answers else "cloud-week.log")
         self.domain = f"gui/{os.getuid()}"
 
     def content(self, settings, hour, minute):
         # Interactive: macOS slows the processor and the disk for every other kind of job, and this one is timed.
         return plistlib.dumps({
-            "Label": LABEL, "ProgramArguments": command(settings), "WorkingDirectory": str(ROOT),
+            "Label": self.label, "ProgramArguments": self.answers or command(settings), "WorkingDirectory": str(ROOT),
             "EnvironmentVariables": carried(), "StartCalendarInterval": {"Hour": hour, "Minute": minute},
             "ProcessType": "Interactive", "RunAtLoad": False,
             "StandardOutPath": str(self.log), "StandardErrorPath": str(self.log)}).decode()
@@ -80,7 +82,7 @@ class LaunchAgent:
         text = self.content(settings, hour, minute)
         self.log.parent.mkdir(parents=True, exist_ok=True)
         self.file.parent.mkdir(parents=True, exist_ok=True)
-        run("launchctl", "bootout", f"{self.domain}/{LABEL}")  # an earlier one; nothing to say when there is none
+        run("launchctl", "bootout", f"{self.domain}/{self.label}")  # an earlier one; nothing to say when there is none
         old = self.file.read_text() if self.file.exists() else None
         self.file.write_text(text)
         code, said = run("launchctl", "bootstrap", self.domain, str(self.file))
@@ -104,12 +106,12 @@ class LaunchAgent:
 
     def remove(self):
         there = self.file.exists()
-        run("launchctl", "bootout", f"{self.domain}/{LABEL}")
+        run("launchctl", "bootout", f"{self.domain}/{self.label}")
         self.file.unlink(missing_ok=True)
         return there
 
     def status(self):
-        code, said = run("launchctl", "print", f"{self.domain}/{LABEL}")
+        code, said = run("launchctl", "print", f"{self.domain}/{self.label}")
         if code or not self.file.exists():
             return None
         last = re.search(r"last exit code = (.*)", said)

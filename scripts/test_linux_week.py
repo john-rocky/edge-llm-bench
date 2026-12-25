@@ -881,7 +881,7 @@ path = os.environ["FAKE"] + "/queue.json"
 data = json.load(open(path))
 verb, name = sys.argv[1:3]
 data["calls"].append(sys.argv[1:])
-kind = "fetch" if name.endswith("-fetch") else "measure"
+kind = "answers" if name.endswith("-answers") else "fetch" if name.endswith("-fetch") else "measure"
 code, said = 0, ""
 if verb == "enter":
     code = 1 if kind in data["refuses"] else 0
@@ -951,9 +951,9 @@ class Home(Quiet):
         self.clock += 600   # ten minutes pass between two looks at the clock
         return self.clock
 
-    def queue(self, fetch=("done",), measure=("waiting", "running", "done"), refuses=(), withdraws=True, free=(0, "nobody has it")):
+    def queue(self, fetch=("done",), measure=("waiting", "running", "done"), refuses=(), withdraws=True, free=(0, "nobody has it"), answers=("done",)):
         (self.host / "queue.json").write_text(json.dumps(dict(
-            fetch=list(fetch), measure=list(measure), refuses=list(refuses), withdraws=withdraws, free=list(free), calls=[])))
+            fetch=list(fetch), measure=list(measure), answers=list(answers), refuses=list(refuses), withdraws=withdraws, free=list(free), calls=[])))
 
     def calls(self, verb):
         return [c for c in json.loads((self.host / "queue.json").read_text())["calls"] if c[0] == verb]
@@ -1000,6 +1000,147 @@ class Home(Quiet):
 
     def raw(self):
         return sorted(p.name for p in (self.root / "results/raw").iterdir())
+
+
+class CountTest(Home):
+    def setUp(self):
+        super().setUp()
+        self.entry = self.schedule["devices"]["linux-cpu"]
+        self.entry["answers"] = {"hours": 8, "max_gb": 4}
+        self.folder = self.result()
+        self.name = self.folder.name + "-answers"
+        self.record = json.loads(next((engines.ROOT / "results/school-maths").glob("*/llama.cpp*.jsonl")).read_text())
+        self.rel = self.record["date"] + "/count.jsonl"
+        self.path = "results/school-maths/" + self.rel
+        # The stand-in host sends the report we give it, even a bad count with a matching digest.
+        for rel in home.ANSWER_INPUTS:
+            path = self.root / rel
+            path.parent.mkdir(parents=True, exist_ok=True)
+            if path.suffix:
+                path.touch()
+            else:
+                path.mkdir()
+                (path / "file").touch()
+        for name in ("public-files.tsv", "tracked-models.json"):
+            shutil.copy(engines.ROOT / "models" / name, self.root / "models")
+        (self.root / "scripts/linux_answers.py").write_text(
+            "import os, sys\nassert sys.argv[2] == '--read'\nprint(open(os.environ['FAKE'] + '/report').read())\n")
+        subprocess.run("git add . && git -c user.name=t -c user.email=t@t commit -qm inputs", shell=True,
+                       cwd=self.root, check=True)
+        self.report(self.record)
+        self.queue()
+
+    def report(self, record, notes=()):
+        line = json.dumps(record) + "\n"
+        (self.host / "report").write_text(json.dumps(dict(campaign=self.name, notes=notes, records={self.rel: line},
+                                                         files={self.rel: sha(line.encode())})))
+
+    def test_without_the_key_only_the_original_kit_and_two_rows(self):
+        del self.entry["answers"]
+        self.assertEqual(self.fire()[0], 0)
+        self.assertEqual(len(self.calls("enter")), 2)
+        kit, = (self.host / home.HOST_FOLDER).glob("kit-*")
+        self.assertEqual(set(p.name for p in kit.iterdir()), set(home.KIT))
+        self.assertNotIn("answers", (self.logs / "linux-week.json").read_text())
+        self.assertNotIn("answers", self.lines[0])
+
+    def test_the_queue_keeps_counts_behind_the_exclusive_measurement(self):
+        self.queue(answers=["running", "done"])
+        code, line = self.fire()
+        self.assertEqual(code, 0)
+        fetch, measure, count = self.calls("enter")
+        self.assertEqual(measure[measure.index("--after") + 1], fetch[1])
+        self.assertIn("--alone", measure)
+        self.assertNotIn("--alone", count)
+        self.assertEqual(count[count.index("--after") + 1], measure[1])
+        self.assertEqual(count[1], measure[1] + "-answers")
+        self.assertIn("--hours 8 --max-gb 4", count[-1])
+        self.assertEqual(self.post.call_args.args[1], [line["campaign"]])
+        self.assertFalse((self.root / self.path).exists())
+        self.later(days=1)
+        code, line = self.fire()
+        self.assertEqual((code, line["campaign"], len(self.calls("enter"))), (0, "", 3))
+        self.assertIn("brought home", line["reason"])
+        self.assertEqual(self.post.call_args.args, (0, [self.path], False, ["--answers"]))
+        self.assertEqual(json.loads((self.root / self.path).read_text()), self.record)
+        self.fire()
+        self.assertEqual(self.post.call_count, 2)
+
+    def rejected(self, **changes):
+        self.report(dict(self.record, **changes))
+        code, line = self.fire()
+        self.assertEqual(code, 0)
+        self.assertFalse((self.root / self.path).exists())
+        self.assertIn(self.rel, line["reason"])
+        self.assertEqual(self.post.call_args.args[1], [line["campaign"]])
+
+    def test_changed_digit_of_right_is_left_on_the_host(self):
+        self.rejected(right=self.record["right"].replace("1", "0", 1))
+
+    def test_changed_number_in_said_is_left_on_the_host(self):
+        said = list(self.record["said"])
+        said[self.record["right"].index("1")] = "123456789"
+        self.rejected(said=said)
+
+    def test_a_missing_count_input_does_not_cost_the_week_its_turn(self):
+        send = home.Host.send_kit
+
+        def without_questions(host, commit, answers=False):
+            if answers:
+                raise OSError("questions missing")
+            return send(host, commit)
+
+        with patch.object(home.Host, "send_kit", without_questions):
+            code, line = self.fire()
+        self.assertEqual((code, line["verdict"], self.raw()), (0, "OK", [self.folder.name]))
+        self.assertIn("could not send the files for counting", line["reason"])
+        self.assertEqual(len(self.calls("enter")), 2)
+
+    def test_refusing_the_third_row_does_not_withdraw_the_week(self):
+        self.queue(answers=["gone"], refuses=["answers"])
+        (self.host / "report").write_text("null")
+        code, line = self.fire()
+        self.assertEqual((code, self.raw(), self.calls("withdraw")), (0, [self.folder.name], []))
+        self.assertIn("could not start the count", line["reason"])
+
+    def test_count_failure_cannot_fail_the_week(self):
+        self.queue(answers=["failed"])
+        code, line = self.fire()
+        self.assertEqual((code, line["verdict"], self.raw()), (0, "OK", [self.folder.name]))
+        self.assertIn(self.name + " failed", line["reason"])
+        self.assertEqual(self.post.call_args.args[1], [line["campaign"]])
+        self.assertEqual(json.loads((self.logs / "linux-week.json").read_text())["failures"], {})
+
+    def test_count_post_uses_the_real_post_lock_index_and_hooks(self):
+        self.post.side_effect = lambda *a, **k: None
+        self.report(self.record, ["one file failed three times"])
+        self.assertIn("one file failed three times", self.fire()[1]["reason"])
+        self.assertEqual(self.post.call_count, 2)
+        self.assertEqual(self.post.call_args.args[1], [self.path])
+        git = lambda *args: subprocess.check_output(["git", *args], cwd=self.root, text=True).strip()
+        git("config", "user.name", "test")
+        git("config", "user.email", "test@localhost")
+        (self.root / "other").touch()
+        git("add", "other")
+        hook = self.root / ".git/hooks/pre-commit"
+        hook.write_text("#!/bin/sh\nexit 1\n")
+        hook.chmod(0o755)
+        command = [sys.executable, dashboard_post.__file__, "--answers", self.path]
+        self.assertEqual(subprocess.run(command, cwd=self.root, capture_output=True).returncode, 1)
+        hook.unlink()
+        result = subprocess.run(command, cwd=self.root, capture_output=True, text=True)
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        subject, paths = dashboard_post.results_commit(self.root, "HEAD")
+        self.assertEqual(paths, {self.path})
+        self.assertEqual(git("diff", "--cached", "--name-only"), "other")
+        # A later post can still send a count after the upstream branch moves.
+        head, base = git("rev-parse", "HEAD"), git("rev-parse", "HEAD^")
+        commits = [(head, subject, paths)]
+        upstream = git("commit-tree", base + "^{tree}", "-p", base, "-m", "New upstream commit")
+        replay, why = dashboard_post.replay(str(self.root), base, commits, commits, upstream, str(self.temp / "replay"))
+        self.assertIsNone(why)
+        self.assertEqual(dashboard_post.results_commit(self.root, replay[0]), (subject, paths))
+        self.assertEqual(git("rev-parse", "HEAD"), head)
 
 
 class HomeTest(Home):

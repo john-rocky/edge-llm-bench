@@ -28,6 +28,7 @@ JUDGED = ('The answer is the number directly behind the last "####", or the resu
           'Replies are not stored here, but ./bench answers asks again and keeps them on the computer that asked.')
 # extract strips commas and normalizes decimals before comparing answers.
 NUMBER = re.compile(r"-?[0-9]+(?:\.[0-9]+)?")
+COUNT_PATH = re.compile(r"\d{4}-\d{2}-\d{2}/[A-Za-z0-9][A-Za-z0-9._-]*\.jsonl")
 COUNT = 300
 LIMIT = 2048
 RESULTS = ROOT / "results/school-maths"
@@ -79,10 +80,83 @@ def identity(file, args, context):
                 backend=args.backend, prompt=PROMPT, how=HOW, token_limit=LIMIT, context=context, data=SHA)
 
 
+def question_info(n):
+    return dict(set="GSM8K, test split", source=SOURCE, sha256=SHA, lines=f"1-{n}",
+                words=f"the first {n} questions of the GSM8K test set")
+
+
+def known_files(root):
+    """Model contents named by this checkout, independently of any count being offered."""
+    import csv
+    import measured_files
+    import public_files
+
+    models = Path(root) / "models"
+    known = set(public_files.load(models / "public-files.tsv")[0])
+    tracked = json.loads((models / "tracked-models.json").read_text())
+    known.update(f["sha256"] for model in tracked["models"] for f in model["files"])
+    known.update(f.get("sha256") for f in measured_files.load_record(models / "measured-files.json").values())
+    table = Path(root) / "results/summary/device-runs.csv"
+    if table.exists():
+        with table.open(encoding="utf-8", newline="") as stream:
+            known.update(row.get("model_sha256") for row in csv.DictReader(stream))
+    return known
+
+
+def checked(data, known):
+    """Read one public count and repeat the scoring from the pinned questions. Never accept extra fields."""
+    def unique(pairs):
+        if len(dict(pairs)) != len(pairs):
+            raise ValueError("duplicate key")
+        return dict(pairs)
+
+    lines = data.decode("utf-8").splitlines()
+    if len(lines) != 1:
+        raise ValueError("expected one line")
+    r = json.loads(lines[0], object_pairs_hook=unique)
+    required = set("ref runtime sha256 engine on machine backend date questions prompt how token_limit cut "
+                   "cut_replies no_number judged reader_sha256 right said".split())
+    if not isinstance(r, dict) or not required <= r.keys() <= required | {"days", "room", "sha256_of"}:
+        raise ValueError("unexpected or missing fields")
+    for key in ("ref", "runtime", "engine", "on", "machine", "date", "sha256", "reader_sha256"):
+        if not isinstance(r[key], str) or not r[key].strip() or not r[key].isprintable():
+            raise ValueError(f"missing or invalid {key}")
+    digest = r"[0-9a-f]{64}"
+    if not re.fullmatch(digest, r["sha256"]) or r["sha256"] not in known:
+        raise ValueError("unknown model file")
+    if (r["runtime"] not in answer_check.ASK or r["backend"] not in ("cpu", "gpu")
+            or not re.fullmatch(digest, r["reader_sha256"]) or r["questions"] != question_info(COUNT)
+            or (r["prompt"], r["how"], r["token_limit"], r["judged"]) != (PROMPT, HOW, LIMIT, JUDGED)):
+        raise ValueError("wrong program or questions")
+    if ("room" in r and not re.fullmatch(r"[0-9,]+ tokens for the prompt and the reply together", r["room"])
+            or r.get("sha256_of", "model.safetensors") != "model.safetensors"):
+        raise ValueError("unexpected file or token limit")
+    datetime.date.fromisoformat(r["date"])
+    if "days" in r:
+        days = r["days"]
+        if not isinstance(days, dict) or any(type(n) is not int or n < 1 for n in days.values()):
+            raise ValueError("invalid daily counts")
+        for day in days:
+            datetime.date.fromisoformat(day)
+        if sum(days.values()) != COUNT or r["date"] not in days:
+            raise ValueError("daily counts do not cover the run")
+    said, cuts = r["said"], r["cut_replies"]
+    if (not isinstance(said, list) or len(said) != COUNT or type(r["no_number"]) is not int
+            or said.count("") != r["no_number"] or any(x != "" and (not isinstance(x, str) or not NUMBER.fullmatch(x)) for x in said)):
+        raise ValueError("expected 300 numbers or empty strings")
+    if (not isinstance(cuts, list) or type(r["cut"]) is not int or len(cuts) != r["cut"]
+            or any(type(i) is not int or i not in range(COUNT) for i in cuts) or len(set(cuts)) != len(cuts)):
+        raise ValueError("invalid list of cut replies")
+    answers = [v for _, v in questions(COUNT)]
+    right = "".join("01"[i not in cuts and value == answers[i]] for i, value in enumerate(said))
+    if right != r["right"]:
+        raise ValueError("the numbers do not give this score")
+    return r
+
+
 def record(file, key, rows, numbers):
     n = len(rows)
-    info = dict(set="GSM8K, test split", source=SOURCE, sha256=SHA, lines=f"1-{n}",
-                words=f"the first {n} questions of the GSM8K test set")
+    info = question_info(n)
     cuts = [i for i, row in enumerate(rows) if row["full"]]
     said = [gsm8k_answer.extract(row["text"]) or "" for row in rows]
     for i, value in enumerate(said, 1):
@@ -209,7 +283,7 @@ def measure(file, path, args, pairs, deadline):
 
 def publish(file, args, result):
     full = len(result["right"]) == COUNT
-    folder = RESULTS / result["date"] if full else args.out
+    folder = getattr(args, "results", RESULTS) / result["date"] if full else args.out
     name = f"{stem(file)}{file.get('suffix', '')}__{args.backend}"
     target = folder / (name + ".jsonl")
     if full and target.exists():

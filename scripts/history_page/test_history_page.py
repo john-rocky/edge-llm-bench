@@ -7511,29 +7511,10 @@ class ShortQuestions(unittest.TestCase):
             self.assertEqual(extract(reply), number, reply)
 
     def test_every_stored_count_can_be_counted_again(self):
-        answers = [v for _, v in school_maths.questions(school_maths.COUNT)]
+        known = school_maths.known_files(records.ROOT)
         for path in Path(records.ROOT, "results/school-maths").glob("*/*.jsonl"):
             with self.subTest(path=path):
-                lines = path.read_bytes().splitlines()
-                self.assertEqual(len(lines), 1, "Store one line per count. Run gsm8k_answer.extract on each reply in order, "
-                                 'add the list as said ("" for None), set judged to school_maths.JUDGED and keep only the first line.')
-                record = json.loads(lines[0])
-                self.assertFalse({"reply", "replies", "text", "numbers"} & record.keys())
-                self.assertEqual(record["questions"]["sha256"], school_maths.SHA)
-                self.assertRegex(record["sha256"], "^[0-9a-f]{64}$")
-                self.assertNotIn("counted", record)       # the hash is the one of the file that answered
-                said, cuts = record["said"], record["cut_replies"]
-                self.assertIsInstance(said, list)
-                self.assertEqual(len(said), school_maths.COUNT)
-                for i, value in enumerate(said, 1):
-                    self.assertIsInstance(value, str, f"question {i}")
-                    self.assertTrue(value == "" or school_maths.NUMBER.fullmatch(value), f"question {i}")
-                self.assertEqual(said.count(""), record["no_number"])
-                self.assertEqual(len(cuts), record["cut"])
-                self.assertEqual(len(set(cuts)), len(cuts))
-                self.assertTrue(all(i in range(len(said)) for i in cuts))
-                right = "".join("01"[i not in cuts and value == answers[i]] for i, value in enumerate(said))
-                self.assertEqual(right, record["right"])
+                school_maths.checked(path.read_bytes(), known)
 
     def test_a_table_of_counts_leaves_out_the_models_without_one(self):
         """Where the counts have no room beside the speeds they are a table of their own: only the rows with a count, and one line for the others."""

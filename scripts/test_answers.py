@@ -212,6 +212,80 @@ class Answers(unittest.TestCase):
         return dict(model=file["model"], arm=file["runtime"], current=dict(sha256=file["sha256"], decode_tps=speed,
                     arm=file["runtime"], engine="old"))
 
+    def test_schedule_uses_the_mac_launch_agent(self):
+        import plistlib
+        from cloud_week import schedule
+        with patch.object(schedule, "run", return_value=(0, "")), patch.object(Path, "home", return_value=self.root), \
+                patch.object(sys, "platform", "darwin"):
+            self.command("--missing", "--hours", "8", "--max-gb", "4", "--install-schedule")
+            path = self.root / "Library/LaunchAgents/com.edge-llm-bench.answers.plist"
+            agent = plistlib.loads(path.read_bytes())
+            self.assertEqual(agent["ProgramArguments"][1:], ["answers", "--missing", "--out", str(self.out),
+                                                           "--hours", "8.0", "--max-gb", "4.0"])
+            self.assertEqual(agent["StartCalendarInterval"], dict(Hour=1, Minute=0))
+            self.assertTrue(agent["StandardErrorPath"].endswith("/answers.log"))
+            self.command("--missing", "--remove-schedule")
+            self.assertFalse(path.exists())
+
+    def test_queue_keeps_replies_and_resumes_across_weeks(self):
+        import linux_answers as linux
+        file = self.files[0]
+        self.lines = [self.line(file)]
+        self.cost = 10
+        with patch.object(answers, "page_lines", lambda results: self.lines), \
+                patch.object(asked, "checked", return_value=dict.fromkeys(check.ASK)), \
+                patch.object(maths, "known_files", return_value={file["sha256"]}), \
+                contextlib.redirect_stdout(io.StringIO()):
+            for name, hours in (("one", "0.51"), ("two", "2")):
+                folder = self.root / "out" / (name + "-answers")
+                linux.count(folder, ["--hours", hours, "--max-gb", "4"])
+                report = linux.export(folder)
+                if name == "one":
+                    self.assertFalse(report["files"])
+                    self.assertEqual(len(self.prompts), 10)
+            self.assertEqual(len(self.prompts), 300)
+            self.assertTrue(next((self.root / "answers").glob("*.work")).is_file())
+            self.assertEqual(len(report["records"]), 1)
+            path, = report["files"]
+            self.assertEqual(json.loads(report["records"][path])["right"], "0" + "1" * 299)
+            (folder / path).write_text('{"reply": "private text"}\n')
+            self.assertFalse(linux.export(folder)["records"])
+
+    def test_three_failures_of_one_cause_skip_only_that_file_until_a_change(self):
+        import linux_answers as linux
+        file = self.files[0]
+        args = answers.arguments(["--missing", "--hours", "8"])
+        with patch.object(answers, "measure", side_effect=ValueError("private diagnostic")) as measure, \
+                contextlib.redirect_stderr(io.StringIO()), contextlib.redirect_stdout(io.StringIO()):
+            def run(f):
+                history = linux.History(self.root)
+                answers.run([dict(f, estimate=1)], args, 9999, self.root, history)
+                return " ".join(history.notes)
+            notes = [run(file) for _ in range(5)]
+            self.assertEqual(measure.call_count, 3)
+            self.assertNotIn("private diagnostic", str(notes))
+            self.assertEqual(sum("three times" in note for note in notes), 1)
+            self.assertEqual(notes[3:], ["", ""])
+            run(dict(file, sha256="d" * 64))
+            self.assertEqual(measure.call_count, 4)
+            self.version = "2.0"
+            run(file)
+            self.assertEqual(measure.call_count, 5)
+
+    def test_recount_rejects_bad_scores_extra_fields_and_unknown_files(self):
+        self.command("small")
+        record = json.loads(next(self.results.glob("*/*.jsonl")).read_text())
+        known = {record["sha256"]}
+        line = maths.line(record).encode()
+        maths.checked(line, known)
+        for changes in (dict(right="1" * 300), dict(said=["1"] * 300), dict(sha256="0" * 64),
+                        dict(machine=""), dict(engine=" "), dict(cut_replies=[1, 1], cut=2), dict(reply="secret"),
+                        dict(said=record["said"][:-1]), dict(cut_replies=[False])):
+            with self.subTest(field=next(iter(changes))), self.assertRaises(ValueError):
+                maths.checked(maths.line(dict(record, **changes)).encode(), known)
+        with self.assertRaises(ValueError):
+            maths.checked(line + line, known)
+
     def test_missing_and_hours(self):
         big = self.file("llama.cpp", "Large-2B", "large")
         counted = self.file("litert-lm", "Small-1B", "counted")

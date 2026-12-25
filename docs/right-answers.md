@@ -47,6 +47,29 @@ estimated at one byte per weight and checked before download.
 After ten questions the command estimates the time left from those replies.
 Run the command again for the rest.
 
+## Every night by itself
+
+Try the command with `--dry-run` first. Choose hours when the computer is
+free. On Linux, put this line in `crontab -e`, replacing the path to the checkout.
+
+```cron
+0 1 * * * cd /path/to/bench-checkout && ./bench answers --missing --hours 8 --max-gb 4 >> "$HOME/answers.log" 2>&1
+```
+
+On a Mac, run this once from the checkout.
+
+```sh
+./bench answers --missing --hours 8 --max-gb 4 --install-schedule
+```
+
+Both start at 01:00 local time. Cron misses a start during sleep. On a
+logged-in Mac the launch agent can start on waking, even in the daytime.
+The budget runs from the start. With nothing missing the command prints
+`No counts missing.` and exits successfully. After a failure read
+`~/answers.log` on Linux or `~/Library/Logs/edge-llm-bench/answers.log` on
+a Mac. The next run can use the saved replies. Counts stay in this checkout.
+To stop, delete the cron line or run `./bench answers --missing --remove-schedule`.
+
 ## Add a count to the results
 
 A full run writes one `.jsonl` file per model file in `results/school-maths/`

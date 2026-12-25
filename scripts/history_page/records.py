@@ -152,7 +152,7 @@ def add_from_summary(folder, left_out):
             read = csv.DictReader(fh)
             if not {"source", "session_rejected"} <= set(read.fieldnames or ()):
                 return None
-            rows = [row for row in read if row["source"] in left_out]
+            rows = [row for row in read if left_out is None or row["source"] in left_out]
     except OSError:
         return None
     for row in rows:

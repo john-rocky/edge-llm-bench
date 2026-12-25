@@ -592,10 +592,10 @@ class AtWork(ValueError):
 
 
 @contextlib.contextmanager
-def alone(campaign):
+def alone(campaign, path=None):
     """The machine's one list: two at once would measure each other and write into one folder -> the minutes it waited for another
     start of itself. The lock ends with its process, however that ends, so no file has to be cleared by hand."""
-    path = MODELS.with_name(MODELS.name + ".lock")
+    path = path or MODELS.with_name(MODELS.name + ".lock")
     path.parent.mkdir(parents=True, exist_ok=True)
     waited = 0
     with path.open("a+") as lock:
