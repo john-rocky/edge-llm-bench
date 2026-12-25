@@ -93,6 +93,23 @@ class OneEngine(unittest.TestCase):
                          ["prompt in MLX's own steps; MLX_SDPA_D512_MIN_KL=1000000", "prompt in MLX's own steps",
                           "prompt in steps set by the test app", "prompt in steps of 256", ""])
 
+    def test_a_newer_set_by_an_older_program_replaces_none_of_the_usual_way(self):
+        def runs(records, campaign, day, **more):
+            return [{**r, "campaign": campaign, "timestamp": r["timestamp"].replace("12-23", f"12-{day}"), **more} for r in rows(records)]
+        usual, older = runs(NEW, "usual", "24"), runs(OLD, "older", "30")
+        for order in (usual + older, older + usual):
+            self.assertEqual(rl.latest_session(order)[0], usual)
+        for cut in (usual[:2], [{**r, "decode_tps": ""} for r in usual]):                 # not whole: it stands for none
+            self.assertEqual(rl.latest_session(cut + older)[0], older)
+        for other in ({"engine_version": "v0.20.1"}, {"model_file": "n.litertlm"}):       # an older release, or another file
+            self.assertEqual(rl.latest_session(runs(NEW, "usual", "24", **other) + older)[0], older)
+        # LiteRT-LM's text tasks and llama.cpp's Gemma rows of that program had other settings, and its records name no pass
+        for more in (dict(task="long-context-1024-gen256"), dict(runtime="llama.cpp", model_id="google/gemma-4-E2B-it")):
+            usual, older = runs(NEW, "usual", "24", **more), runs(OLD, "older", "30", **more)
+            self.assertEqual(rl.latest_session(older + usual)[0], usual, more)
+        plain = dict(runtime="llama.cpp", model_id="Qwen/Qwen3-0.6B")                     # both programs ran it alike: the newer one stands
+        self.assertEqual(rl.latest_session(runs(NEW, "usual", "24", **plain) + runs(OLD, "older", "30", **plain))[0][0]["campaign"], "older")
+
     def test_a_long_prompt_that_mlx_read_in_other_chunks_is_another_measurement(self):
         def mlx(records, split, tokens=3072):
             return rows([{**r, "runtime": "mlx-swift", "task": f"native-benchmark-{tokens}x256",

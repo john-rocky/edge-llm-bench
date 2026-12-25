@@ -3890,6 +3890,15 @@ def _without_cooled(sittings, include_cpu_capped=False):
     return [s for s in sittings if not _cooled_alone(s) or not any(_same_engine_and_file(s, p) and _reads_later(s, include_cpu_capped) <= _reads_later(p, include_cpu_capped) for p in plain)]
 
 
+def _without_older_way(sittings, include_cpu_capped=False):
+    """The sessions of a cell, the newest first, without those that an older program of ours measured another way (_older_way, or LiteRT-LM with an engine for each forced pass),
+    where a whole one of the same release and file ran the way that the programs do now. An old program can still be at work. MLX's ways: _mlx_way."""
+    def older(s):
+        return any(_older_way(r) or pass_state(r) == NEW_ENGINE for r in s)
+    usual = [s for s in sittings if not older(s) and is_full_and_counted(s, include_cpu_capped)]
+    return [s for s in sittings if not older(s) or not any(_same_engine_and_file(s, u) and _reads_later(s, include_cpu_capped) <= _reads_later(u, include_cpu_capped) for u in usual)]
+
+
 def _without_built(sittings, include_cpu_capped=False):
     """The sessions of a cell, the newest first, without those of which every launch built the engine's caches, where another one of the same release and file has a launch that counts:
     such a number stands only where there is no other (cell_row, history_row)."""
@@ -3924,7 +3933,7 @@ def latest_session(rows, include_cpu_capped=False):
     session, and an older engine or file never comes back. The launch that built the engine's cache enters no number, so it does not make
     a session full either. Passes that failed do: the row says so, and an older number would hide it. Of a session that ran LiteRT-LM's forced passes both ways, only
     those on one engine (prompt_clock.ONE_ENGINE): two ways never share a median. Between two sessions of one release
-    the one that did not wait alone until the phone was cool stands (_without_cooled), and the one that has a launch that did not build the engine's caches (_without_built), and
+    the one that ran the way of today's programs stands (_without_older_way), the one that did not wait alone until the phone was cool (_without_cooled), the one that has a launch that did not build the engine's caches (_without_built), and
     the one in which the clock's ceiling held (_without_fallen), then how much stands behind each decides, then the turns (_strongest); one without a pass of the kind that its place reads stands for none (_has_an_answer). An MLX run of another way than the
     usual one stands here only where the cell has none that is nearer to it (_mlx_way). Nor do two ways of cutting a long
     prompt (_one_chunk).
@@ -3966,6 +3975,7 @@ def latest_session(rows, include_cpu_capped=False):
         sets = [s for s in sets if _reads_warm("android", s[0]["task"] or "", {"warm_n": sum(r["cold_run"] == "False" for r in s),
                                                                               "second_pass_due": _later_pass_due(s)})
                 or not releases and ran.isdisjoint(r["engine_version"] for r in s)]
+    sets = _without_older_way(sets, include_cpu_capped)
     sets = _without_fallen(_without_built(_without_cooled(sets, include_cpu_capped), include_cpu_capped), include_cpu_capped)
     if any(of_package(s[0]) for s in sets):
         full = {of_package(s[0]) for s in sets if of_package(s[0]) and is_full_and_counted(s, include_cpu_capped)}
