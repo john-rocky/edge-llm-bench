@@ -184,7 +184,7 @@ class CheckAgain(unittest.TestCase):
             self.assertEqual(sorted(again.again(self.root)), ["a", "b"])
             short, whole = again.report(self.root), again.report(self.root, whole=True)
             path = os.path.join(self.root, "again.json")
-            with patch("builtins.print"), patch.object(again, "look", lambda left: LOOK(self.root, left=left)):
+            with patch("builtins.print"), patch.object(again, "look", lambda left: LOOK(self.root, today=TODAY, left=left)):
                 self.assertEqual(again.main(["--json", path]), 2)
         self.assertTrue(short[0].startswith("lines older than 7 days: "))
         self.assertIn("because something came out: 2 of 2 lines, 1 things", short[1])
