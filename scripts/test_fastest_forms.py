@@ -403,7 +403,9 @@ class TheTrialFolders(unittest.TestCase):
 class TheTableOfThisRepository(unittest.TestCase):
     def test_mac_file_bound(self):
         lines = forms.load(os.path.join(forms.ROOT, forms.TABLE))
-        change = next(x for x in lines if x["id"] == "mac-gpu-llama.cpp-q4_0")
+        change = dict(next(x for x in lines if x["id"] == "mac-gpu-llama.cpp-q4_0"), most="Qwen3 4B: decode_tps 1.101",
+                      times=fastest_forms.read_times("Qwen3 0.6B @ native-benchmark-1024x256: decode_tps 1.08; "
+                                                     "Qwen3 4B @ long-context-1024-gen256: decode_tps any", "a line whose file ran with another model"))
         row = dict(record(), model="Qwen3-4B", model_file="Qwen3-4B-Q4_K_M.gguf", shown="Mac Studio (M4 Max)",
                    place=("mac", "GPU", "llama.cpp"), task="long-context-1024-gen256")
         for other in (dict(shown="another Mac"), dict(place=("mac", "CPU", "llama.cpp")),

@@ -1488,7 +1488,9 @@ Known faster forms that are not settled yet, so each of these numbers is a span 
   How large the gain in the reply is stays open. These are two launches a side. Those on the Galaxy S26 ran on a lowered clock,
   and in this phone's records of that morning the general file replied at 20.6, 14.5 and 20.1 tok/s with Gemma 4 E2B.
 - Gemma 4 E2B and E4B with llama.cpp: public GGUF files made from the mobile checkpoint of the model
-  (`unsloth/gemma-4-E2B-it-qat-mobile-GGUF` and its E4B sibling) are lighter than the files we run. We have not run them.
+  (`unsloth/gemma-4-E2B-it-qat-mobile-GGUF` and its E4B sibling) are lighter than the other files we run. They first ran on
+  25 December 2026, on an M4 Max. They have no order until their right answers are counted
+  ([several public files of one runtime](#own-file-rule)).
 
 In older rows ExecuTorch ran with its own count of threads on the phones, 8 on the Galaxy S26.
 Since 23 December 2026 the Android CPU runner asks for 4. An older number stays, with its date, and has no order (16.7, no. 2). Beside a
