@@ -69,6 +69,7 @@ class Follows(unittest.TestCase):
                                     "lists": {} if new_models else {mac.DEVICE: str(self.cells)}, mac.DEVICE: settings}))
         s = week.settings.load(path, env={})
         w = week.outside_a_run(s, self.log.append, week.Folder(s["results"]), s["devices"])
+        self.week = w
         w.run = run
         ctx = week.Context(w, mac.DEVICE)
         ctx.dry_run = True
@@ -78,7 +79,7 @@ class Follows(unittest.TestCase):
     def night(self, run="0001", **settings):
         ctx = self.context(run, **settings)
         ctx.dry_run = False
-        result = mac.run(ctx, mac=self.mac)
+        result = self.result = mac.run(ctx, mac=self.mac)
         self.mac.pass_time(7 * week.DAY)
         self.folder = Path(result["folders"][-1])
         self.doc = self.session(self.folder)
@@ -221,6 +222,28 @@ class Follows(unittest.TestCase):
             self.assertEqual(self.night("0002")[0]["state"], "measured")
         self.assertIn("no network", self.doc["less"][0])
         self.assertEqual(len(self.calls()), 2)
+
+    def test_an_older_program_cannot_open_one_file(self):
+        self.cells.write_text(f"{ROW}\n{fixture.CELLS.splitlines()[2]}\n{OTHER}\n")
+        old = mac.mac_program.pinned_tag()
+        name = self.data["models"][0]["files"][0]["file"]
+        message = f"LiteRT-LM {old} cannot open {name}"
+        program = self.top / "yardstick"
+        for n, failure in enumerate(('sys.exit("missing tensor: projection")', 'sys.exit(17)'), 1):
+            program.write_text(fixture.PROGRAM.replace('if act == "crash":',
+                               f'if model == "{ROW.split()[2]}":\n    {failure}\nif act == "crash":'))
+            self.log.clear()
+            lines = self.night(f"{n:04d}")
+            self.assertEqual(self.result["state"], "partial")
+            self.assertFalse(self.result["open"])
+            self.assertEqual(self.doc["state"], "partial")
+            self.assertEqual([line["state"] for line in lines], ["failed", "failed", "measured"])
+            self.assertEqual([line["state"] for line in self.doc["jobs"][1]["launches"]], ["measured", "measured"])
+            self.assertEqual(len([s for s in self.log if message in s]), 1, self.log)
+            self.assertIn(message, " ".join(self.result["lost"]))
+            self.week.pages(self.result["folders"])
+            self.assertIn(message, (self.folder / "digest.txt").read_text())
+            self.assertNotIn("fallback", self.doc["mac"]["release"])
 
     def test_program_ends(self):
         self.publish("v9.2.0", crash=True)

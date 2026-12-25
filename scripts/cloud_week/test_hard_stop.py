@@ -423,6 +423,11 @@ class Rehearsal(fixture.CommandTest):
         with self.start_night(day, cut, record, arguments) as child:
             return finish(child)
 
+    @property
+    def complete(self):
+        """The code of a complete week. The full table has a row that never gives a number: the week says so and ends with 1."""
+        return 0 if self.quick else 1
+
     def closed(self):
         ends = list(self.results.glob("state/*/end.json"))
         return bool(ends) and all(loaded(p) for p in ends) and all(
@@ -479,9 +484,9 @@ class Rehearsal(fixture.CommandTest):
             code, log, _ = self.night(day)
             notes.append(night_words(code, log))
             logs.append(log)
-            if code == 0 and not has_traceback(log) and self.closed():
+            if code == self.complete and not has_traceback(log) and self.closed():
                 break
-        if code or has_traceback("\n".join(logs)) or not self.closed():
+        if code != self.complete or has_traceback("\n".join(logs)) or not self.closed():
             errors.append("week did not close cleanly")
         now = self.count_launches()
         if any(now[row] > fast[row] for row in settled):
@@ -504,7 +509,7 @@ class Rehearsal(fixture.CommandTest):
             code, log, _ = self.night(9)
             following = night_words(code, log)
             page = self.results / "page/index.html"
-            if code or has_traceback(log) or not self.closed() or not page.exists():
+            if code != self.complete or has_traceback(log) or not self.closed() or not page.exists():
                 errors.append("following week failed")
             if not set(self.results.glob("state/*/end.json")) - previous:
                 errors.append("following week did not begin")
@@ -602,7 +607,7 @@ def steps(models, *, quick=False):
         test = one(models, quick=quick)
         stack.callback(test.doCleanups)
         code, log, trace = test.night(0, record=True)
-        if code or has_traceback(log) or not test.closed():
+        if code != test.complete or has_traceback(log) or not test.closed():
             raise AssertionError(log[-6000:])
         return trace
 
@@ -729,7 +734,7 @@ class HardStopTest(unittest.TestCase):
         code, logs, _ = mac.night(0, (writes[2], "after"))
         self.assertEqual(code, CUT, logs)
         code, logs, _ = mac.night(1)
-        self.assertEqual(code, 0, logs)
+        self.assertEqual(code, mac.complete, logs)
         self.assertEqual(mac.count_launches()[mac.rows[0]], 2)
         self.assertEqual(mac.settlements()[0][mac.rows[0]], 1)
         self.assertIn("the launch wrote no record and gave no reason", (mac.results / "page/digest.txt").read_text())

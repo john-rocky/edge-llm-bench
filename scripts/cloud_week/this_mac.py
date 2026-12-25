@@ -311,7 +311,8 @@ def summed(session):
     session.update(rows_planned=sum(len(job["rows"]) for job in jobs), rows_without_number=without, rows_with_note=notes,
                    rows_with_records=sum(line["state"] == "measured" for job in jobs for line in job["launches"]),
                    admitted="complete" in states and not session["problem"])
-    session["state"] = ("partial" if "left" in states else
+    gaps = any(line["state"] in ("failed", "disturbed") for job in jobs for line in job["launches"])
+    session["state"] = ("partial" if "left" in states or session["admitted"] and gaps else
                         "failed" if not session["admitted"] and set(states) != {"skipped"} else "complete")
 
 
@@ -667,7 +668,7 @@ class Session:
             if twin:
                 fresh = [f for f in fresh if not f.stem.endswith(suffix)]
             if not fresh:
-                return {**done, "state": "failed", "reason": self.last_words(logged)}, None
+                return {**done, "state": "failed", "reason": self.last_words(logged), "no_record": True}, None
             if len(fresh) > 1:
                 raise ValueError(f"one row wrote {len(fresh)} captures: {', '.join(f.name for f in fresh)}")
             verdict = self.gate(fresh[0], opts.get("runs", 4))
@@ -816,6 +817,7 @@ class Session:
             gone = away([f for f in item.files if f["runtime"] == runtime], self.say)
             if gone:
                 first["reason"] = gone
+                first.pop("no_record", None)
             elif not retry and "refusal" not in first:  # a first look already retries the whole pair
                 self.retries.append((job, functools.partial(self.measure_row, item, job, i, row, twin, env, note, retry=True)))
         elif first["state"] == "measured":
@@ -831,6 +833,30 @@ class Session:
         if retry:
             self.finish_model(job)
         self.save()
+
+    def older_program(self, item, job):
+        """A missing tensor, or no first record in any pinned launch of this file, explains only this model."""
+        if self.choice["mode"] != "beside" or self.choice.get("fallback"):
+            return
+        for file in item.files:
+            if file["runtime"] != "litert-lm":
+                continue
+            lines = [line for line in job["launches"] if line["row"].split()[2] == file["model_id"]]
+            old = [line for line in lines if "beside" not in options(line["row"]) and line["state"] != "left out"]
+            if not old or len(lines) == len(old):
+                continue
+            failed = [line for line in old if line["state"] == "failed"]
+            tensor = any(re.search(r"missing.*tensor|tensor.*(missing|not found)|cannot find.*tensor", line["reason"], re.I)
+                         for line in failed)
+            if not tensor and not all(line.get("no_record") for line in old):
+                continue
+            version = self.session["engines"]["litert-lm"][0]
+            message = f"LiteRT-LM {version} cannot open {file['file']}"
+            self.say(message + ".")
+            for line in lines:
+                if line in failed or line.get("refusal") == "pinned-line":
+                    line["detail"], line["reason"] = line["reason"], message
+            self.finish_model(job)
 
     def retry_failed(self):
         """One more try after the last model. Running out of time leaves the first answer intact."""
@@ -1246,11 +1272,15 @@ def whole_run(before):
                 job = {**job, "state": "failed", "reason": session["problem"]}
             last[job["base"]] = {**job, "state": "failed"} if job["state"] == "left" else job
     states = {job["state"] for job in last.values()}
-    disturbed = shaken(last.values())
-    state = "partial" if disturbed else "complete"
+    lost = without(last.values()) + shaken(last.values())
+    failed = [line for job in last.values() if job["state"] == "complete"
+              for line in job["launches"] if line["state"] == "failed"]
+    lost.extend(dict.fromkeys(line["reason"] for line in failed if "detail" in line))
+    state = "partial" if lost or failed else "complete"
     if "failed" in states:
         state = "partial" if "complete" in states else "failed"
-    return {**answer(state, told(last.values()), [folder for folder, _ in before], more=False), "lost": [*without(last.values()), *disturbed]}
+    return {**answer(state, told(last.values()), [folder for folder, _ in before], more=False),
+            "lost": lost, "silent": sum("detail" not in line for line in failed), "why": "; ".join(lost)}
 
 
 def timing_window(held, date):
@@ -1354,6 +1384,9 @@ def sit(ctx, mac, limits, until, items, anchor, catalog, path, folder, chosen, d
         for job in session["jobs"]:
             if job["state"] in ("waiting", "running"):
                 job.update(state="left", reason=stopped or "the session was stopped")
+        for item, job in zip(items, session["jobs"]):
+            if job["state"] in ("complete", "failed"):
+                live.older_program(item, job)
         if live.failed_new and not any("beside" in options(line["row"]) and line["state"] == "measured"
                                        for job in session["jobs"] for line in job["launches"]):
             live.pinned(live.failed_new)

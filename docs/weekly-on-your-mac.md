@@ -188,6 +188,11 @@ A launch set aside is taken again, at most twice. After that the row has a reaso
 In the week a launch on a quiet Mac is repeated once when its runs disagree or the Mac was hot. If the second one is no better, its
 number stays and carries a note (`rows_with_note` in `SESSION.json`).
 
+If a weekly launch fails to write a usable record, the Mac tries it once more after the last model if time and
+the files allow. This includes the anchor. A first look between weeks already repeats the whole pair.
+When some rows still have no number, the week reports what failed. If the pinned LiteRT-LM cannot open a
+file, the report names the version and the file. Other models can still run.
+
 The processor lines come from tests on an M4 Max. With other programs below half a core, as many launches were off by
 more than 1 % as with nothing beside them (7 %). Above two cores it was 30 %. A second program that kept the GPU busy took
 70 % off the speed of writing the answer. The 5 % line for the GPU and the 100 MB line are not measured. They are

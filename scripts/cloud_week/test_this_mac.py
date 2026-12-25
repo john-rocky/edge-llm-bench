@@ -726,7 +726,7 @@ class WeekTest(unittest.TestCase):
     def test_a_disk_taken_away_between_two_rows_of_a_model(self):
         self.during = [(None, None, None)] * 3 + [(None, None, self.on_a_disk("LiquidAI/LFM3-1.7B-GGUF")[0])]
         result, folder = self.go()
-        self.assertEqual((result["state"], result["line"]), ("complete", "2 models measured, 1 row without a number"), self.log)
+        self.assertEqual((result["state"], result["line"]), ("partial", "2 models measured, 1 row without a number"), self.log)
         before, after = self.session(folder)["jobs"][1]["launches"]
         self.assertEqual((before["state"], after["state"], after["reason"]), (
             "measured", "failed", "LiquidAI/LFM3-1.7B-GGUF/LFM3-1.7B-Q8_0.gguf lies on a disk that is not connected"))
@@ -1572,7 +1572,10 @@ class CommandTest(WeekTest):
         self.write(tell=self.tell)
         for run, go in (("0001", self.command), ("0002", self.a_week_later)):
             (self.fake / "llama.cpp").write_text("crash\n" * 9)
-            self.assertIn(f"run {run}: complete", go()[1], self.printed)
+            code, line = go()
+            self.assertEqual(code, 1, line)
+            self.assertIn(f"run {run}: a part is missing: this-mac: 2 rows ran and gave no number", line)
+            self.assertIn("error: the engine ended", (self.top / "results/page/digest.txt").read_text())
             self.assertEqual((self.top / "told").read_text(), "this-mac gave no number for what is new in the list: "
                              "llama.cpp ggml-org/Qwen3.5-0.8B-GGUF/Qwen3.5-0.8B-Q8_0 short-chat (error: the engine ended); "
                              "llama.cpp LiquidAI/LFM3-1.7B-GGUF/LFM3-1.7B-Q8_0 native-benchmark-1024x256 (error: the engine ended).\n")
