@@ -3,14 +3,14 @@ run-name: ${{ (inputs.trial || vars.WATCH_PAUSED_UNTIL == 'trial') && 'still mea
 
 # Is the computer that measures alive, and do its phones still measure? Asked from outside, because a computer that is off tells
 # nobody. It leaves a small file, heartbeat.json, on a branch of its own: {"form": 1, "check_ended": when its morning check last ended, "call_sent": whether that check could send its
-# call to a person ("Y", "N", "-" = nothing to send, "W" = sent, but the same thing has been waiting for days: it shows on one day and
-# then on every seventh, so a single look has to turn red), "night_started": when a night last began}, times like
-# 2026-12-24T08:31:07+09:00. The run is red, with a sentence that says what to look at first, when
+# call to a person ("Y", "N", "-" = nothing to send, "W" = a finding is at least three days old or four of the last seven mornings needed a person;
+# at most once in seven days, once per request or release, and repeated if no reading began), "night_started": when a night last began}.
+# Times look like 2026-12-24T08:31:07+09:00. The run is red, with a sentence that says what to look at first, when
 #   - one of the two times is older than HOURS;
 #   - no device has a new record on main for DAYS, by the records' own dates (longer than any pause a living computer makes);
 #   - no phone has one for PHONE_DAYS, although the computer has: it measures itself every day, also when every phone is gone, or when the
 #     phones answer and their nights give no number;
-#   - a call could not be sent, or nobody answers it;
+#   - a call could not be sent, or something waits for a person (W);
 #   - the file or the records cannot be read, or a time lies ahead (a wrong clock must not look alive).
 # A single device that is silent for more than a week is named in a warning: the morning check calls a person about it.
 # A planned pause: the repository variable WATCH_PAUSED_UNTIL with a date at most 14 days ahead (Settings, Secrets and variables,
@@ -65,7 +65,7 @@ jobs:
           PHONES = ("android", "iphone")  # the platforms of the phones on the computer; a lab's phones are none of them
           # every phone has its turn once a week, so a week without a record of any is a stop (1 of 167 looks from 1 October to 23 December 2026, in a real one)
           PHONE_DAYS = 7
-          WAITED = 72                     # hours: with something waiting for a person, the job's name says so of the phones from here on
+          WAITED = 72                     # hours before a quiet phone is named beside W
           DAYS, WEEK, SPARE = 6, 7, 2     # a device with interval_days may be silent for those and SPARE days, if that is more than WEEK
           FRESH, LONGEST_PAUSE = 24, 14   # hours, days
           BRANCH, FILE = os.environ["HEARTBEAT"].split()
@@ -205,11 +205,11 @@ jobs:
                               "asks for, then repair the sending."))
               if call == "W" and not before:
                   quiet = phones and not paused and older(phones[0], hours=WAITED) and not older(phones[0], days=PHONE_DAYS)
-                  red.append(("something has waited for a person for days"
+                  red.append(("something waits for a person"
                               + (f", and no phone has a new record for {(NOW - phones[0]).total_seconds() / 3600:.0f} hours" if quiet else ""),
-                              f"The morning check has called a person for days about the same thing (it {ended}): first run {REPORT} and do what "
-                              f"it asks for. {f'The newest record of a phone on main is from {phones[1]}, {since(phones[0])}. ' if quiet else ''}"
-                              "This shows on one day and then on every seventh: a green look tomorrow does not mean that it is done."))
+                              f"Something waits for a person (the morning check {ended}): first run {REPORT} and do what it asks for. "
+                              f"{f'The newest record of a phone on main is from {phones[1]}, {since(phones[0])}. ' if quiet else ''}"
+                              "This shows on one day in seven at most: a green look tomorrow does not mean that it is done."))
           except UNREADABLE as error:
               if getattr(error, "code", None) == 404:
                   # before the sign of life is switched on, or after somebody deleted the branch: the answer is the same

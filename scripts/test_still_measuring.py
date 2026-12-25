@@ -4,6 +4,7 @@ GitHub: when the run is red, what it says, and what the red job is called. No ne
 
   python3 scripts/test_still_measuring.py
 """
+import contextlib
 import csv
 import datetime
 import http.server
@@ -18,6 +19,7 @@ import tempfile
 import textwrap
 import threading
 import unittest
+from unittest.mock import patch
 import urllib.parse
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -26,6 +28,8 @@ SCRIPT, VERDICT = (textwrap.dedent(text) for text in re.findall(r"^        run: 
 JAPAN = datetime.timezone(datetime.timedelta(hours=9))
 NOW = datetime.datetime(2027, 1, 20, 13, 7, tzinfo=JAPAN)
 REPORT = "`./bench night-report` on the computer that measures"
+W_SENTENCE = "Something waits for a person (the morning check last ended "      # how it begins
+NOT_DONE = "This shows on one day in seven at most: a green look tomorrow does not mean that it is done."
 SCHEDULE = {"devices": {
     "mac": {"platform": "mac", "display": "The Mac", "identifier": "M-1"},
     "one": {"platform": "android", "display": "Phone One", "identifier": "P-1"},
@@ -172,12 +176,13 @@ class Look(unittest.TestCase):
     def test_the_letter_of_the_call(self):
         self.green(heartbeat(call="Y"))
         self.one(r"^The morning check needed a person and could not send its call \(it last ended ", heartbeat(call="N"))
-        self.one(r"^The morning check has called a person for days about the same thing \(it last ended ", heartbeat(call="W"))
+        self.one(rf"^{re.escape(W_SENTENCE)}", heartbeat(call="W"))
         self.assertEqual(len(self.look(heartbeat(49, 49, call="N"))[0]), 2)
 
     def test_one_look_at_the_letter_w_is_enough_and_green_is_not_done(self):
-        """The letter shows on one day and then on every seventh."""
-        self.one("This shows on one day and then on every seventh: a green look tomorrow does not mean that it is done", heartbeat(call="W"))
+        """The letter shows on one day in seven at most."""
+        self.one(f"first run {REPORT} and do what it asks for", heartbeat(call="W"))
+        self.one(re.escape(NOT_DONE), heartbeat(call="W"))
         self.assertIn(f"OK: the computer that measures is alive. Whether something waits for a person there, only {REPORT} says.\n",
                       self.green(heartbeat(call="-")))
 
@@ -204,7 +209,7 @@ class Look(unittest.TestCase):
                 ("no new record for 6 days", {"beat": heartbeat(), "ages": silent}),
                 ("no phone has a new record for 7 days", {"beat": heartbeat(), "ages": {"M-1": 2, "P-1": 170, "P-2": 170}}),
                 ("a call to a person could not be sent", {"beat": heartbeat(call="N")}),
-                ("something has waited for a person for days", {"beat": heartbeat(call="W")}),
+                ("something waits for a person", {"beat": heartbeat(call="W")}),
                 ("the sign of life could not be read", {"beat": "no json"}),
                 ("no morning check for 48 hours; a call to a person could not be sent", {"beat": heartbeat(check=49, call="N")})):
             with self.subTest(name):
@@ -290,7 +295,7 @@ class Look(unittest.TestCase):
 
     def test_what_waits_for_a_person_and_the_phones_are_silent(self):
         """The letter comes from the third day on, the line of the phones after a week: in between the name says so of the phones too."""
-        waits = "something has waited for a person for days"
+        waits = "something waits for a person"
         for age, name in ((71, waits), (75, f"{waits}, and no phone has a new record for 75 hours"), (167, f"{waits}, and no phone has a new record for 167 hours"),
                           (169, f"{waits}; no phone has a new record for 7 days")):
             with self.subTest(age):
@@ -342,7 +347,7 @@ class Look(unittest.TestCase):
                 self.assertIn("OK: a planned pause", printed)
         # what is no age counts in a pause too
         self.one("could not send its call", heartbeat(5, 200, call="N"), long, paused="2027-01-21")
-        self.one("has called a person for days", heartbeat(5, 200, call="W"), long, paused="2027-01-21")
+        self.one(rf"^{re.escape(W_SENTENCE)}", heartbeat(5, 200, call="W"), long, paused="2027-01-21")
         self.one("^There is no ", None, long, paused="2027-01-21")
         self.green(heartbeat("-", "-"), long, paused="2027-01-21")
         # a call from before the pause waits until it is over
@@ -375,6 +380,28 @@ class Look(unittest.TestCase):
 
 
 class ThisRepository(unittest.TestCase):
+    def test_the_letter_w_gives_one_sentence(self):
+        files = {value("HEARTBEAT").split()[1]: heartbeat(call="W"), "ops/dashboard-v1/schedule.json": json.dumps(SCHEDULE),
+                 "results/summary/device-runs.csv": records(ALIVE)}
+
+        def read(request, timeout):
+            path = urllib.parse.urlsplit(request.full_url).path.split("/contents/", 1)[1]
+            return io.BytesIO(files[path].encode())
+
+        with tempfile.NamedTemporaryFile("r", encoding="utf-8") as output:
+            env = {"GITHUB_OUTPUT": output.name, "HEARTBEAT": value("HEARTBEAT"), "HOURS": value("HOURS"), "NOW": NOW.isoformat(),
+                   "PAUSED_UNTIL": "", "TOKEN": "test", "GITHUB_API_URL": "https://example.com", "GITHUB_REPOSITORY": "somebody/bench"}
+            with patch.dict(os.environ, env), patch("urllib.request.urlopen", side_effect=read), contextlib.redirect_stdout(io.StringIO()):
+                exec(SCRIPT, {})
+            outputs = dict(line.split("=", 1) for line in output.read().splitlines())
+        said = json.loads(outputs["red"])
+        self.assertEqual((len(said), said[0].startswith(W_SENTENCE)), (1, True))
+        with patch.dict(os.environ, {"RED": outputs["red"]}), contextlib.redirect_stdout(io.StringIO()) as printed:
+            with self.assertRaises(SystemExit) as end:
+                exec(VERDICT, {})
+        self.assertEqual(end.exception.code, 1)
+        self.assertTrue(printed.getvalue().rstrip().endswith("::" + said[0]))
+
     def test_its_own_records_and_schedule(self):
         """The columns and keys the look reads are those of the files here."""
         schedule = json.loads((ROOT / "ops/dashboard-v1/schedule.json").read_text(encoding="utf-8"))["devices"]

@@ -327,17 +327,18 @@ one has to say in its ledger line what it left (`by a person: <the exact step>` 
 
 ## What nobody takes up
 
-`morning/last.json` says for every report whether the call went out (`sent`: true, false, or null when there was nothing
-to tell) and whether something waits that nobody has taken up (`standing`). A thing is one captured session, one name of a
-finding, or the finding itself. `morning/since.json` keeps the day each one was first there; that day stays when the call
-is made again, when a number in its words changes and when a session is listed under another cause. One that was away for
-more than two days starts anew. `standing` is true three days after the first one, and every seven days after that; for things of the same
-cause once in seven days. Left
-out are the kinds that stand by their nature or that nobody here can end: a release and its request, a pin, a date, a week
-without room, the nights a week has lost while the phone is away or other work holds it, and a phone somebody has taken:
-its hold file names other work that runs, or it stands in `phones_lent`. A phone that does not answer and that nobody has
-taken counts. A check that broke or did not start leaves `morning/broken.json` (`at`, `sent`), which the next whole report
-removes.
+`morning/last.json` keeps whether the call went out (`sent`: true, false, or null), the weekly record and whether
+the report wrote `W` (`standing`). On a morning that needs a person, it writes `W` if a finding is at least three days old
+or four of the last seven mornings needed a person, including today. A missing sheet adds nothing. An unsent
+call gives `N`. At least seven days separate new letters of `W`. If no reading began between a `W` and the
+next sheet, the sheet repeats it in the same week. The morning check reads the public list of starts on GitHub.
+If the list cannot be read, the letter repeats on at most two mornings in a row.
+
+`morning/since.json` keeps each finding's first day across calls, changes of wording and changes of cause. After
+more than two days away it starts anew (seven for a computer's turn of the week). Findings that stand by their
+nature and silent findings such as phones held or lent out are left out. Requests and releases that nobody
+takes up have one `W` each, three days after they first appear or the first morning the weekly limit allows.
+A failed check leaves `morning/broken.json` (`at`, `sent`), which the next whole report removes.
 
 ## An input that cannot be read
 
@@ -414,7 +415,7 @@ A computer that is off tells nobody, so one small file is kept where it can be r
 branch `heartbeat` of this repository, which holds nothing of main. It holds the number of its form, when the check last ran to its end
 (`check_ended`), how that run's call to a person stands (`call_sent`) and when a firing of the night last began
 (`night_started`; a start by hand in the day is none), each time with its offset. The call is one letter: `Y` it went out,
-`N` it did not, `W` it went out and a finding has stood for days (it shows for one day, and again every week), `-` nothing
+`N` it did not, `W` something waits for a person, `-` nothing
 new to tell. A refused push leaves a `W` in the local outbox. An `N` goes first and leaves the `W` pending. A `W` goes ahead
 of a `Y`. When two weekly findings wait, the newest covers the older one and the sender logs both. A delivered `W` stays
 visible for that check. A time only moves forward: after a check that broke, the old one stays, and that is the sign. Either

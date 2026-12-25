@@ -114,7 +114,7 @@ def one_line(text, n=300):
 
 
 def letter(last, broken):
-    """N: a call that was needed did not go out, or nobody knows that it did. W: told, and the same finding has stood too long.
+    """N: a call that was needed did not go out, or nobody knows that it did. W: something waits for a person.
     Y: told. "-": nothing new to tell."""
     sent = last.get("sent", False if last.get("called") else None)
     if sent is False or broken.get("sent", True) is False:

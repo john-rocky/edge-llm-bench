@@ -173,7 +173,9 @@ TOO_LATE = "no run left fits before the phone is given back"
 NOT_SENT = "not sent out"
 SIGNED_OUT = re.compile(r"gh auth login|HTTP 401|Bad credentials")
 STANDING_DAYS = 3       # so many mornings after its first one a finding that a person was called for counts as taken up by nobody
-STANDS = ("iphone-app", "date", "hand", "held", "newer", "pin", "plan", "release", "request", "word")     # kinds that stand by their nature, or that nobody here can end
+MAIL_ONCE = ("release", "request")
+WATCH_RUNS = "repos/{owner}/{repo}/actions/workflows/still-measuring.yml/runs?per_page=100"     # gh puts in the repository of this checkout
+STANDS = ("iphone-app", "date", "hand", "held", "newer", "pin", "plan", "word", *MAIL_ONCE)
 PUSH_CHECK = "the pre-push check stops it: "
 NO_START = "job does not start with it"      # its words, and its post's, for a checkout on a commit it refuses
 MARKED = re.compile(r"marked, not held: ([^;]*)")     # a post's words for what the session check says of a sitting it does not hold for it
@@ -355,7 +357,7 @@ class Probes:
     read. `given` (--probes FILE) answers in their place: {"launchd": {label: bool}, "phones": {key: {"state": word,
     "free_gb": number}}, "on_main": {campaign dir name: epoch or true}, "page_at": epoch, "main_at": epoch,
     "mac_free_gb": number, "releases": {repo: {"tag": .., "at": epoch}}, "running": [device keys], "pins": text,
-    "cloud_bucket": a copy of the cloud week's folder}."""
+    "cloud_bucket": a copy of the cloud week's folder, "watch_runs": workflow runs (omitted when the last W was seen)}."""
 
     def __init__(self, given=None):
         self.given, self.tree, self.lists, self.spent, self.silent = given, None, {}, 0, []
@@ -586,6 +588,17 @@ class Probes:
         elif out is None and self.refused:
             self.unread[repo] = self.refused
         return (f[0], int(f[1])) if len(f) == 2 and f[1].isdigit() else None
+
+    def watched(self, after, before):
+        """Whether the reader started between these times, or None when its list could not be read."""
+        if self.given is not None and "watch_runs" not in self.given:
+            return True
+        try:
+            runs = self.given["watch_runs"] if self.given is not None else json.loads(self.run(["gh", "api", WATCH_RUNS]) or "")["workflow_runs"]
+            return any(after < datetime.datetime.fromisoformat(r["run_started_at"].replace("Z", "+00:00")) < before
+                       for r in runs if r.get("status") not in ("queued", "requested", "waiting", "pending"))
+        except (ValueError, LookupError, TypeError, AttributeError):
+            return None
 
     def lock(self):
         """{engine: {platform: (version, the day it was pinned)}} of environment.lock.json, as origin/main has it."""
@@ -4015,36 +4028,91 @@ def to_call(findings, state, now):
 
 def things(f):
     """What a finding is about, as names that stay the same from day to day: its captured sessions, its `names`, else its id without the week."""
+    if f.id.startswith("release:"):
+        return [f"{f.id} {version}" for version in f.print.split("; ")]
     if f.id.startswith("unposted:"):
         return re.findall(r"(?<![/\w])\d{4}-\d\d-\d\d-[\w-]+", f"{f.id} {f.what}") or [f.id]
     return [re.sub(r":\d{4}-\d\d-\d\d$", "", f.id)] if f.id.startswith("behind:") else [f"{f.id} {n}" for n in f.names or ()] or [f.id]
 
 
-def standing(findings, notes, now, told=True, silent=()):
-    """(whether something a person was called for is taken up by nobody, the new notes). `notes`: {thing: {"since", "seen", "said"}}, days.
-    A thing keeps its first day when it was called for again, when a number in its words changed and when it is listed under another
-    cause; one that comes new beside it has its own day. After more than RETURN_DAYS away it starts anew (a computer's turn of
-    the week: QUIET_DAYS). It is said STANDING_DAYS after its first day and every QUIET_DAYS after that, by each report of that day; not
-    on a day when the call itself reached nobody (`told`). What comes from a cause for which another thing was said in the last QUIET_DAYS
-    waits for its turn. `silent`: ids that are none of these today, and whose days do not count."""
-    today, new, out = now.date(), {}, False
+def standing(findings, notes, now, told=True, silent=(), *, week=None, carry=False):
+    """Whether to write W, and the new notes of each thing's first and latest days.
+    With the report's weekly record, also count days that needed a person and remember which releases and requests had their W.
+    Without that record only the days of individual findings are known."""
+    today = now.date()
+    date = str(today)
+    recent = str(today - datetime.timedelta(days=QUIET_DAYS - 1))
 
     def since(text):
         return (today - datetime.date.fromisoformat(text)).days
+
+    once = dict(week.get("once", {})) if week is not None and isinstance(week.get("once"), dict) else {}
+    new, old_enough, waiting = {}, [], []
+    needs_help = False
     for f in findings:
-        if not f.person or f.id in silent or f"{f.id}:".startswith(tuple(f"{x}:" for x in STANDS)):
+        if not f.person or f.id in silent:
             continue
-        said = [c for o in notes.values() if o.get("said") and 0 < since(o["said"]) < QUIET_DAYS for c in o.get("causes") or ()]
-        again = bool(f.causes) and set(f.causes) <= set(said)
+        kind = f.id.split(":", 1)[0]
+        mail_once = week is not None and kind in MAIL_ONCE
+        if kind in STANDS and not mail_once:
+            continue
+        needs_help |= not mail_once
         for k in things(f):
             old = notes.get(k)
-            n = dict(old if old and since(old["seen"]) <= (QUIET_DAYS if k.startswith("behind:") and not f.names else RETURN_DAYS) else {"since": f"{today}"}, seen=f"{today}")
-            if f.causes:
-                n["causes"] = list(f.causes)
-            if told and not again and since(n["since"]) >= STANDING_DAYS and (not n.get("said") or since(n["said"]) == 0 or since(n["said"]) >= QUIET_DAYS):
-                n["said"], out = f"{today}", True
-            new[k] = n
+            gap = QUIET_DAYS if k.startswith("behind:") and not f.names else RETURN_DAYS
+            kept = old and since(old["seen"]) <= gap
+            n = new[k] = dict(old if kept else {"since": date}, seen=date)
+            if since(n["since"]) >= STANDING_DAYS:
+                if not mail_once:
+                    old_enough.append(k)
+                elif k not in once:
+                    waiting.append(k)
+
+    said = max((n["said"] for n in notes.values() if recent <= n.get("said", "") <= date), default="")
+    busy = False
+    if week is not None:
+        last = week.get("day")
+        if isinstance(last, str) and recent <= last <= date:
+            said = max(said, last)
+        calls = week.get("calls")
+        calls = {d for d in calls if isinstance(d, str) and recent <= d < date} if isinstance(calls, list) else set()
+        if needs_help:
+            calls.add(date)
+        week["calls"] = sorted(calls)
+        busy = needs_help and len(calls) >= 4
+
+    out = told and carry
+    if told and not out and not said and (old_enough or busy or waiting):
+        out = True
+        for k in old_enough:
+            new[k]["said"] = date
+        if week is not None:
+            week["day"] = date
+            once.update(dict.fromkeys(waiting, date))
+            week["once"] = once
+    elif told and not out and said == date:
+        out = (busy or any(new[k].get("said") == date for k in old_enough)
+               or any(once.get(k) == date for k in new))
     return out, {**{k: n for k, n in notes.items() if since(n["seen"]) <= QUIET_DAYS}, **new}
+
+
+def carry_week(week, now, sheet_at, probes):
+    """Keep an unread W for the next sheet without changing the day that began its week."""
+    try:
+        after = datetime.datetime.fromisoformat(week.get("pending"))
+    except (TypeError, ValueError):
+        return False
+    if after.astimezone().date() >= now.date():
+        return week.get("day") != f"{now:%F}"     # another report of a morning that already carried it
+    seen = probes.watched(after, sheet_at.astimezone())
+    if seen is None:
+        unread = week.get("unread")
+        week["unread"] = 2 if unread in (1, 2) else 1
+        return unread != 2
+    week.pop("unread", None)
+    if seen:
+        week.pop("pending", None)
+    return not seen
 
 
 def lent_out():
@@ -4296,6 +4364,7 @@ def main(argv=None):
         if args.print_only:
             print(text, end="")
             return 0
+        sheet_at = now if args.at else datetime.datetime.now()
         write_whole(os.path.join(MORNING, f"{now:%F}.md"), text)
         sent = None         # there was nothing to tell
         if calls:
@@ -4308,21 +4377,29 @@ def main(argv=None):
                     fh.write(f"{now:%F %H:%M}\tnobody was told of {len(calls)} finding{'s' if len(calls) > 1 else ''}: {words}\n")
         write_whole(os.path.join(MORNING, "state.json"), json.dumps(state, indent=1))
         own = [f for f in facts["findings"] if not (f.after and state.get(f.id, {}).get("by"))]      # what follows from another one waits with it
-        stands, notes = standing(own, day_notes(), now, sent is not False, facts["silent"])
+        week = dict(last["week"]) if isinstance(last.get("week"), dict) else {}
+        if not week and before and last.get("standing"):
+            week["day"] = f"{before:%F}"
+        carry = sent is not False and carry_week(week, now, sheet_at, probes)
+        stands, notes = standing(own, day_notes(), now, sent is not False, facts["silent"], week=week, carry=carry)
         seconds = round(time.monotonic() - t0, 1)
+        if stands and str(week.get("pending"))[:10] != f"{now:%F}":
+            week["pending"] = (now + datetime.timedelta(seconds=seconds)).astimezone().isoformat(timespec="seconds")
+            if not carry:
+                week.pop("unread", None)
         if stands and not args.at:
-            # Save the weekly letter before since.json postpones the next reminder.
+            # Keep the letter before recording that this week has had its reminder.
             # The report can die before the separate sender ever sees last.json.
             try:
                 import heartbeat
                 heartbeat.queue_week(now, seconds)
             except (ImportError, OSError, ValueError) as error:
                 print(f"weekly heartbeat could not be queued: {error}", file=sys.stderr)
-                notes = day_notes()  # retry on the next report
+                notes, week = day_notes(), last.get("week", {})  # retry on the next report
         write_whole(os.path.join(MORNING, "since.json"), json.dumps(first_days(notes, facts["since"], now), indent=1))
         write_whole(os.path.join(MORNING, "last.json"), json.dumps({"at": now.isoformat(timespec="seconds"), "left_out": facts["left_out"], "left_out_before": earlier,
                                                                    "seconds": seconds, "called": len(calls) if sent else 0,
-                                                                   "sent": sent, "standing": stands, **({"untold": len(calls)} if sent is False else {})}))
+                                                                   "sent": sent, "standing": stands, "week": week, **({"untold": len(calls)} if sent is False else {})}))
         if not job.LOCAL_PATHS.startswith(MORNING) and read_json(job.LOCAL_PATHS, {}):      # what the next one uses if this file cannot be read then
             write_whole(os.path.join(MORNING, "local-paths.json"), json.dumps(read_json(job.LOCAL_PATHS, {}), indent=1))
         if os.path.exists(os.path.join(MORNING, "broken.json")):

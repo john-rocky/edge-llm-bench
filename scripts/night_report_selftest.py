@@ -2017,6 +2017,124 @@ def one_event_cases(nr):
         ok(got == want, f"the same rule night after night on {len(phones)} phone{'s' * (len(phones) > 1)}, let out each day: {'one thing, and one call more' if len(phones) > 1 else 'a call for each row'} {got}")
 
 
+def mail_mornings(nr, mornings, *, start=None, silent=(), fail=(), runs=None):
+    """Run the morning check and read its letter for each of the supplied days."""
+    import heartbeat
+
+    w = Week(nr)
+    if start:
+        for name, value in start.items():
+            w.write(f"logs/dashboard-job/morning/{name}.json", json.dumps(value))
+    got = {}
+    for d, things in mornings.items():
+        w.given = {"watch_runs": runs[d]} if runs is not None and d in runs else {}
+        findings = [nr.Finding(i, True, i, "look", version) for i, version in things]
+        facts = collections.defaultdict(list, first="", head=["the night"], findings=findings, silent=silent, left_out={})
+        w.write("ops/local-paths.json", json.dumps({"morning_call": "exit 1" if d in fail else "cat > /dev/null"}))
+        with mock.patch.object(nr, "build", return_value=facts), mock.patch.object(heartbeat, "ROOT", w.root):
+            rc, words = w.main_run(at(d))
+            if rc != int(d in fail):
+                ok(False, f"the sheet of day {d} ({words.strip()})")
+            got[d] = heartbeat.on_disk()[heartbeat.CALL]
+    return got
+
+
+def weekly_mail_cases(nr):
+    days = range(1, 32)
+
+    def month(name, findings, want):
+        mornings = {d: [(i, i) for i in findings(d)] for d in days}
+        got = [d for d, letter in mail_mornings(nr, mornings).items() if letter == "W"]
+        ok(got == want, f"{name} gives W on {', '.join(map(str, got)) or 'no days'}")
+
+    month("nothing broken", lambda d: [], [])
+    for start in range(5, 10):
+        month(f"one thing since day {start}", lambda d: ["phone:x"] if d >= start else [], list(range(start + 3, 32, 7)))
+    for start in (5, 6):
+        month(f"five things, one more each day from day {start}", lambda d: [f"phone:{x}" for x in range(start, min(start + 5, d + 1))],
+              list(range(start + 3, 32, 7)))
+    month("another thing every day", lambda d: [f"phone:{d}"] if 5 <= d <= 30 else [], [8, 15, 22, 29])
+    month("one thing every second day", lambda d: ["phone:x"] if d >= 5 and d % 2 else [], [9, 17, 25])
+    month("another thing every second day", lambda d: [f"phone:{d}"] if d >= 5 and d % 2 else [], [11, 19, 27])
+    month("one thing, then another", lambda d: ["phone:x" if d < 10 else "phone:y"] if d >= 5 else [], [8, 15, 22, 29])
+    month("one thing that stays and one that comes twice", lambda d: (["phone:x"] if d >= 5 else []) + (["phone:y"] if d in (12, 20) else []), [8, 15, 22, 29])
+    month("three things at once", lambda d: [i for i, there in (("phone:p", d >= 5), ("phone:q", d >= 6), ("phone:r", 14 <= d <= 16)) if there],
+          [8, 15, 22, 29])
+    month("another thing on two days of three", lambda d: [f"phone:{d}"] if 5 <= d <= 30 and d % 3 != 1 else [], [9, 17, 24])
+    month("another thing on five days, then none", lambda d: [f"phone:{d}"] if d in (5, 6, 7, 9, 10) else [], [9])
+    month("another thing on every second day or so", lambda d: [f"phone:{d}"] if d in (3, 4, 6, 9, 10, 13, 15, 16, 18, 21, 22, 24, 27, 28, 30, 31) else [],
+          [9, 16, 24, 31])
+    month("a road step that waits for a person", lambda d: ["person:versions:build"] if d >= 5 else [], [8, 15, 22, 29])
+    month("a plan that has no room", lambda d: ["plan:phone"] if d >= 5 else [], [])
+    for kind in ("request", "release"):
+        month(f"{kind} by itself", lambda d: [f"{kind}:x"] if d >= 5 else [], [8])
+
+
+def weekly_mail_state_cases(nr):
+    def weeks(mornings, **more):
+        return [d for d, letter in mail_mornings(nr, mornings, **more).items() if letter == "W"]
+
+    rolling = {d: [(f"phone:{d}", "stopped")] for d in (1, 2, 3, 9, 10, 11, 12)}
+    ok(weeks(rolling) == [12], "a day without a sheet gives no call")
+    ok(weeks({d: [(f"phone:{d}", "stopped"), (f"part:{d}", "stopped")] for d in (1, 2, 3, 4)},
+             silent=("phone:1", "part:1")) == [], "two findings on one day count once, and a silent day counts for nothing")
+    letters = mail_mornings(nr, {d: [(f"phone:{d}", "stopped")] for d in range(1, 6)}, fail=(4,))
+    ok(letters == {1: "Y", 2: "Y", 3: "Y", 4: "N", 5: "W"}, "a call that reached nobody takes precedence over a week of calls")
+
+    mornings = {d: ([("phone:x", "stopped")] if d <= 4 else []) + ([("request:x", "waits")] if 3 <= d <= 12 or d >= 19 else [])
+                for d in range(1, 24)}
+    ok(weeks(mornings) == [4, 11], "a request waits its turn, and the same request can come back without another mail")
+    releases = {d: [("release:new", "a 1" if d < 8 else "a 1; b 1" if d < 16 else "b 1; a 2")] for d in range(1, 26)}
+    ok(weeks(releases) == [4, 11, 19], "new versions have their own days even when they share a line")
+
+    old = {"last": {"at": at(5).isoformat(), "sent": None, "standing": False},
+           "since": {"phone:x": {"since": f"{at(2):%F}", "seen": f"{at(5):%F}", "said": f"{at(5):%F}", "causes": ["stopped"]}}}
+    still = {d: [("phone:x", "stopped")] for d in range(6, 14)}
+    ok(weeks(still, start=old) == [12], "the day in old notes still puts off the next mail")
+    del old["since"]["phone:x"]["said"]
+    old["last"]["standing"] = True
+    ok(weeks(still, start=old) == [12], "the last whole sheet can keep the day of the mail by itself")
+    old["last"]["standing"] = False
+    old["since"]["phone:x"]["since"] = f"{at(3):%F}"
+    ok(weeks(still, start=old) == [6, 13], "the first day in the old notes still counts")
+
+
+def unread_weekly_mail_cases(nr):
+    def run(t, **more):
+        return {"run_started_at": t.astimezone(datetime.timezone.utc).isoformat().replace("+00:00", "Z"), **more}
+
+    mornings = {d: [("phone:x", "stopped")] if d not in (5, 6) else [] for d in range(1, 14)}
+
+    def weeks(runs, **more):
+        return [d for d, letter in mail_mornings(nr, mornings, runs=runs, **more).items() if letter == "W"]
+
+    ok(weeks({5: []}) == [4, 5, 11], "an unread W repeats even with no finding that morning")
+    ok(weeks({5: [], 6: []}) == [4, 5, 6, 11], "a second unread W repeats without moving the week")
+    late = run(at(4, "23:45"), created_at=run(at(4, "06:30"))["run_started_at"])
+    ok(weeks({5: [late]}) == [4, 11], "a reading that began late counts by its start")
+    ok(weeks({5: [run(at(4, "08:29")), run(at(5, "08:30")), run(at(4, "22:00"), status="queued")]}) == [4, 5, 11],
+       "a run outside the interval or still queued has not read the letter")
+    ok(weeks({5: None, 6: None, 7: None, 8: None, 9: []}) == [4, 5, 6, 9, 11],
+       "an unreadable list allows two repeats and a readable list can show that a letter still waits")
+    ok(weeks({5: None, 6: [], 7: None, 8: None, 9: None}) == [4, 5, 6, 7, 8, 11],
+       "a readable list starts the count of unreadable lists over")
+
+    mornings[5] = [("part:y", "stopped")]
+    letters = mail_mornings(nr, mornings, runs={5: [], 6: []}, fail=(5,))
+    ok(letters[5] == "N" and letters[6] == "W", "an unsent call comes first and the unread letter can still repeat")
+    ok(weeks({5: None, 6: None, 7: None, 8: None}, fail=(5,)) == [4, 6, 7, 11],
+       "a morning whose call reached nobody uses neither repeat for an unreadable list")
+
+    after, before = (at(d).astimezone() for d in (4, 5))
+    with mock.patch.object(nr.Probes, "run", return_value=json.dumps({"workflow_runs": [late]})) as read:
+        ok(nr.Probes().watched(after, before) is True and read.call_args == mock.call(["gh", "api", nr.WATCH_RUNS])
+           and nr.WATCH_RUNS.startswith("repos/{owner}/{repo}/actions/workflows/still-measuring.yml/runs?"), "gh is asked for the runs of this checkout's repository")
+    for said, words in ((None, "no answer"), ("<html>", "an answer that is no list"), ('{"workflow_runs": 3}', "a number for the list"),
+                        ('{"workflow_runs": [{}]}', "a list without a start time")):
+        with mock.patch.object(nr.Probes, "run", return_value=said):
+            ok(nr.Probes().watched(after, before) is None, f"{words} leaves the reading unknown")
+
+
 def standing_cases(nr):
     """Something a person was called for, and nobody takes it up: last.json says so, by its first day."""
     def finding(what, i="sign:p1:x", names=(), person=True):
@@ -4619,7 +4737,7 @@ def main():
         assert nr.ROOT == tmp == nr.job.ROOT, (nr.ROOT, nr.job.ROOT)
         nr.load_sessions = (lambda real: lambda *a, **k: {n: Record(d) for n, d in real(*a, **k).items()})(nr.load_sessions)
         cases = (week_cases, computer_release_cases, machine_repeat_cases, machine_cases, forecast_now_cases, for_now_case, beside_cases, held_repeat_cases, firing_cases, gone_list_cases, cause_cases, main_cases, page_off_cases, public_files_cases, asked_programs_cases, switch_cases, for_ever_cases, own_turn_cases, too_long_cases, shared_firing_cases, held_row_cases, later_post_cases, versions_block_cases, upstream_cases, follow_cases, newer_cases, one_event_cases, standing_cases, no_room_cases, unread_cases, silent_cases, pair_cases, closing_cases, own_lists_cases, one_cause_cases, left_out_cases, new_lists_cases, missing_setup_cases, release_cases, release_watch_cases, untold_cases, program_cases, phone_cases, call_cases, call_deadline_cases, sheet_cases, job_cases, second_firing_cases, cut_night_cases, clone_cases, guard_cases, unanswered_cases, under_way_cases, other_runs_cases, one_state_cases, join_cases, count_cases, besides_cases, typed_cases, cloud_cases, stands_once_cases, passed_cases, cut_list_cases, together_cases, left_row_cases, failed_run_cases, young_cut_cases, record_name_cases)
-        for case in [c for c in (*cases, cloud_import_cases, iphone_app_cases) if c.__name__ in sys.argv[1:] or not sys.argv[1:]]:
+        for case in [c for c in (*cases, cloud_import_cases, iphone_app_cases, weekly_mail_cases, weekly_mail_state_cases, unread_weekly_mail_cases) if c.__name__ in sys.argv[1:] or not sys.argv[1:]]:
             print(f"-- {case.__name__}")
             case(nr)
         p = subprocess.run([sys.executable, os.path.join(tmp, "scripts", "night_report.py"), "--at", "2026-03-02 08:30"], capture_output=True, text=True)
