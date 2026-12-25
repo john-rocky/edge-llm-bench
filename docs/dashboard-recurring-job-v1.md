@@ -3420,7 +3420,7 @@ weekly run's Actions page on GitHub.
 ## Renewing comparison lines
 
 Run `./bench lines` after adding records. It builds a fresh summary for the count and
-replaces the six tables together. `./bench lines --check` leaves them alone and exits
+replaces the tables together. `./bench lines --check` leaves them alone and exits
 1 for a missing line or one more than 10% too narrow, 2 on failure. Check both sets
 it names before deciding whether one belongs in `devices/conditions-left-out.tsv`.
 

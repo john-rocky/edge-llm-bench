@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Renew the six tables used to compare runtimes, from this checkout's records.
+"""Renew the tables used to compare runtimes, from this checkout's records.
 
 With --check, leave the files alone and exit 1 for a missing line or one
 more than a tenth too narrow. Exit 2 if a step failed.
@@ -17,9 +17,13 @@ import sys
 import tempfile
 
 ROOT = Path(__file__).resolve().parents[1]
-TABLES = ("devices/conditions-differ.tsv", "devices/collapsed-replies.tsv", "devices/sittings-differ.json",
-          "methodology/widths.tsv", "scripts/data/memory_moves.json", "scripts/data/version_moves.json")
+SYSTEMS = "methodology/device-systems.tsv"
+LINES = ("devices/conditions-differ.tsv", "devices/collapsed-replies.tsv", "devices/sittings-differ.json",
+         "methodology/widths.tsv", "scripts/data/memory_moves.json", "scripts/data/version_moves.json")
+TABLES = (SYSTEMS, *LINES)
 UNCHANGED = "No lines or orders changed."
+# Tables of what was seen, without a limit. The last day of a system changes every night and moves no count.
+SEEN = {"collapsed-replies.tsv": "campaign device runtime release model_id model_file task", "device-systems.tsv": "platform device first_day os_version os_build security_patch gpu_driver"}
 
 
 def run(root, script, *args):
@@ -69,7 +73,7 @@ def prepare(work, folder):
         raise RuntimeError("The results folder needs a raw folder.")
     (results / "raw").symlink_to(raw, target_is_directory=True)
     if folder:
-        for name in (*TABLES, "order-lines.tsv"):
+        for name in (*LINES, "order-lines.tsv"):
             source = folder / Path(name).name
             if source.is_file():
                 shutil.copyfile(source, results / source.name)
@@ -116,9 +120,9 @@ def lines(path):
         for r in rows:
             out[key(r, "device place task number")] = (float(r["times"]),
                 "{runtime} {release} {model_file}, {set_a} {value_a} and {set_b} {value_b}".format(**r))
-    elif path.name == "collapsed-replies.tsv":
+    elif path.name in SEEN:
         for r in rows:
-            out[key(r, "campaign device runtime release model_id model_file task")] = (0, "")
+            out[key(r, SEEN[path.name])] = (0, "")
     elif path.name == "sittings-differ.json":
         for r in rows["rows"]:
             for metric, wide in r["wide"].items():
@@ -220,6 +224,12 @@ def renew(work, check, morning=False, folder=None):
         print(UNCHANGED)
         return 0
     before = orders(work)
+    if not folder:
+        # The counts keep the time before and after an update apart, so they need a line for every device and system.
+        systems, fresh = work / SYSTEMS, work / "device-systems.tsv"
+        fresh.write_text(run(work, "device_systems.py", "."), encoding="utf-8")
+        if lines(fresh).keys() != lines(systems).keys():
+            shutil.copyfile(fresh, systems)
     run(work, "count_conditions.py", "--write")
     sources = {}
     for script in ("count_sittings_differ.py", "widths.py", "memory_moves.py", "count_moves.py"):
@@ -231,7 +241,7 @@ def renew(work, check, morning=False, folder=None):
             if line.startswith("SOURCE "):
                 *k, text = json.loads(line[7:])
                 sources[tuple(k)] = text
-    files = [(ROOT / f, work / f) for f in TABLES]
+    files = [(ROOT / f, work / f) for f in (LINES if folder else TABLES)]
     if folder:
         # Read the new files through the same selection as the page, keeping the shared ones intact.
         for original, counted in files:

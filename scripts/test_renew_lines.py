@@ -33,8 +33,6 @@ class Renew(unittest.TestCase):
             shutil.copytree(lines.ROOT / folder, self.root / folder, ignore=shutil.ignore_patterns("__pycache__"))
         for name in ("android", "models", "matrices", "ops", "prompts", "environment.lock.json", "schema", "bench"):
             (self.root / name).symlink_to(lines.ROOT / name)
-        with (self.root / "methodology/device-systems.tsv").open("a") as f:
-            f.write("mac\tFIXTURE-MAC\t2026-12-01\t2026-12-25\t16\t\t\t\ttest\n")
         for day in range(2, 6):
             night(self.root, day, day + 98)
         night(self.root, 6, 160, "mlx-swift")
@@ -64,6 +62,19 @@ class Renew(unittest.TestCase):
         self.assertNotEqual(before, self.tables())
         self.assertEqual(self.command("--check").strip(), lines.UNCHANGED)
 
+    def test_a_new_device_gets_its_lines(self):
+        """Nobody writes the system of a new computer down first. A day more on a known system changes no table."""
+        report = self.command("--check", code=1)
+        self.assertIn("device-systems.tsv  1 new", report)
+        self.command()
+        systems = self.root / "methodology/device-systems.tsv"
+        self.assertIn("mac\tFIXTURE-MAC\t2026-12-02\t2026-12-06\t16\t", systems.read_text())
+        self.assertIn("FIXTURE-MAC", (self.root / "devices/conditions-differ.tsv").read_text())
+        was = systems.read_bytes()
+        night(self.root, 7, 101)
+        self.command()
+        self.assertEqual(systems.read_bytes(), was)
+
     def test_own(self):
         mine = self.root / "mine"
         results = mine / "results"
@@ -81,7 +92,7 @@ class Renew(unittest.TestCase):
         self.command("--results", results, "--check", code=1)
         self.assertFalse((results / "widths.tsv").exists())
         self.command("--results", results)
-        for name in lines.TABLES:
+        for name in lines.LINES:
             self.assertNotIn("Mac16,9", (results / Path(name).name).read_text())
         self.assertIn("FIXTURE-MAC", (results / "conditions-differ.tsv").read_text())
         # The page reads raw records. It must choose the same table as pair_orders --summary.
