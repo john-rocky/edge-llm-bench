@@ -5,6 +5,10 @@ hangs, crashes or is not on the phone is left out by these rules, and the rest o
 They are kept per build, "<runtime>/<engine-build>": one LiteRT-LM release has two on a phone, one for the CPU and one for
 the GPU, and one of them can be well while the other is not.
 
+  the week    Before each newer launch the pinned launches still to come and that launch must end by END_ENV. At the
+              start of a round the remaining rounds needed for pairs must fit too. Otherwise the pinned rows go on
+              alone and the release keeps its turn (NO_WEEK).
+
   the hang    A reply has a limit of its own (launch_limit): LIMIT_FACTOR times what a reply of the pinned row's newest good
               launch of this run took, at least LIMIT_MIN_S (LIMIT_MIN_LONG_S for a slow_row) and at most LIMIT_MAX_S;
               LIMIT_MAX_S while the pinned row has none. A launch of two passes may take twice that and its rest
@@ -53,6 +57,7 @@ else, so a sitting nobody can read costs one more try and never a release its pl
 import datetime
 import itertools
 import json
+import math
 import re
 import statistics
 import time
@@ -86,6 +91,7 @@ NO_TRY = (SPENT, NOT_THERE, NO_ROOM, NO_TURN, NO_WEEK, *OF_ROWS)
 # launched), the launch reached its limit and the engine is gone, and the same with an engine that is still there
 PIN_MISMATCH, CUT, ENGINE_STAYS = 5, 124, 125
 ENV = "BENCH_BESIDE_OUT"    # the job's word to the runner: {build: {"cause", "exit", "since", "short"}} left out from the first round on
+END_ENV = "BENCH_BESIDE_END"        # [latest end in epoch seconds, {launch label: seconds with rest}]
 USED_ENV = "BENCH_BESIDE_USED"      # and what the builds used of the night's budget before this run: used_before
 LINE = re.compile(r"^CELL_LEFT_OUT (\S+) (\S+) (\S+) beside=(\S+)((?: [\w-]+=\S*)*)\s*$")
 WHOLE = re.compile(r"^BESIDE_WHOLE build=(\S+) beside=\S+ rows=\d+\s*$")
@@ -158,6 +164,9 @@ class Guard:
     and USED_ENV."""
 
     def __init__(self, rows, write, arm_of, same, before=None, used=None):
+        self.epoch = time.time() - time.monotonic()
+        self.launch_end = self.wait_until = None
+        self.short_limit = False
         self.rows = [r for r in rows if build_of(r)]
         self.write, self.arm_of, self.same = write, arm_of, same
         self.outs = {}          # build -> the cause
@@ -193,6 +202,53 @@ class Guard:
             return {b: said for b, said in named.items() if isinstance(said, dict) and said.get("cause") in CAUSES}
         except (ValueError, AttributeError):
             return {}
+
+    def plan(self, text, rows, label, rest):
+        """Read END_ENV. With no readable plan the launches run as before."""
+        self.end = self.launch_by = None
+        if text is None:
+            return
+        try:
+            end, lengths = json.loads(text)
+            if type(end) in (int, float) and math.isfinite(end) and all(type(n) in (int, float) and n > 0 and math.isfinite(n) for n in lengths.values()):
+                self.expected = {id(r): max(lengths[label(r)] - rest(r), 0.0) for r in rows if not self.out(r)}
+                self.end = end
+                return
+        except (ValueError, KeyError, TypeError, OverflowError, AttributeError):
+            pass
+        print(f"WARN cannot read {END_ENV}, running without a time check for newer releases", flush=True)
+
+    def check(self, now, remaining, before, rest, took, start):
+        """At a round's start keep its lines through MIN_RUNS, to the end of each row's runs=. At a launch
+        keep only that line and the pinned rows. The longest wall time of each row excludes the preceding rest."""
+        if self.end is None or not any(build_of(row) for *_, row in remaining):
+            return
+        from changed import MIN_RUNS
+        first = remaining[0][3]
+        through = MIN_RUNS if start else 0
+        ratios = [seconds / self.expected[k] for k, seconds in took.items() if self.expected.get(k)]
+        pace = statistics.median(ratios) if ratios else 1
+        ready, need = now + max(before, rest(first)), 0.0
+        for i, (n, _, _, row) in enumerate(remaining):
+            if i and build_of(row) and n > through:
+                continue
+            own = rest(row)
+            need += (max(before, own) if i else 0) + took.get(id(row), self.expected[id(row)] * pace)
+            before = own
+        self.launch_by = self.end - need
+        # Even a hung engine must leave the remaining launches their time.
+        self.launch_end = self.launch_by + took.get(id(first), self.expected[id(first)] * pace)
+        self.late(ready)
+
+    def late(self, ready):
+        """Check again after the rest and any wait for a cool phone."""
+        if self.launch_by is None or ready <= self.launch_by:
+            return False
+        self.end = self.launch_by = None
+        print("no time this week: the pinned rows run on alone", flush=True)
+        for build in dict.fromkeys(build_of(r) for r in self.rows if not self.out(r) and id(r) not in self.finished):
+            self._leave_out(build, NO_WEEK)
+        return True
 
     def out(self, row):
         """Whether this row runs no more."""
@@ -254,7 +310,10 @@ class Guard:
         if build in self.outs:
             return
         if rc in (CUT, ENGINE_STAYS):
-            self._leave_out(build, HUNG, limit=limit)
+            if rc == CUT and self.short_limit:
+                self._leave_out(build, NO_WEEK)
+            else:
+                self._leave_out(build, HUNG, limit=limit)
         elif crashed:
             self.unwell.add(build)
         elif self.made[id(row)] >= int(row["opts"].get("runs", "3")):

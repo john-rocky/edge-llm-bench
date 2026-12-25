@@ -12,6 +12,7 @@ import datetime
 import io
 import json
 import os
+from pathlib import Path
 import re
 import sys
 import tempfile
@@ -614,6 +615,7 @@ class Nights(Bench):
             session(cause, skipped=[line.format(cause)])
         session("records", releases=["v9.9.8"], skipped=["CELL_SKIP x", line.format("hung")])
         session("nothing", skipped=["CELL_SKIP x"])
+        session("partial", releases=[NEW], skipped=[line.format(bg.NO_WEEK).replace("launches=0", "launches=1")])
         with mock.patch.object(dj, "ROOT", self.nb.base):
             got = {os.path.basename(k): v.get("releases") for k, v in dj.load_session_gate().items()}
         self.assertEqual({k: v for k, v in got.items() if v}, {
@@ -656,6 +658,63 @@ class Turns(Bench):
         self.nb.dev["release_by"] = f"{MONDAY + datetime.timedelta(seconds=anchor + seconds):%H:%M}"
         return anchor
 
+    def test_a_launch_estimate_no_longer_than_the_rest(self):
+        with self.nb.on(MONDAY), mock.patch.object(rc, "COOLDOWN", 60):
+            plan = {rc.launch_label(c): 60 for c, _ in dj.part_rows(self.b, self.nb.dev)}
+            env = {bg.END_ENV: json.dumps([MONDAY.timestamp() + 600, plan])}
+            self.nb.takes = lambda cells, out: 240
+            self.assertEqual(bench.WeekBench.rounds(self.nb, self.b, {}, env, 480), 480)
+
+    def test_a_day_keeps_the_pinned_time_of_b_and_x(self):
+        seen, run = {}, self.matrix
+
+        def matrix(cells, platform, camp, env, *a, **k):
+            if bg.END_ENV in env:
+                seen[cells] = json.loads(env[bg.END_ENV])
+            return run(cells, platform, camp, env, *a, **k)
+        self.nb.dev["release_by"] = "16:00"
+        with mock.patch.object(self, "matrix", matrix):
+            self.assertEqual(self.night(day=6, hour=11), (dj.EXIT_OK, "ok"))
+        self.assertNotIn("WARN the turns", self.nb.said.getvalue())
+        self.assertEqual(self.limits[self.a], 5 * 3600 - 3630)
+        end = D(2099, 1, 11, 16).timestamp()
+        self.assertEqual({f: end - at for f, (at, _) in seen.items()}, {self.a: 3630, self.b: 1815})
+        self.assertEqual(len(seen[self.a][1]), 8)
+        self.assertGreater(min(seen[self.a][1].values()), 300)
+
+    def test_once_keeps_time_for_the_extra_list_after_the_whole_set(self):
+        with open(self.nb.whole, "a") as fh:
+            fh.write(self.row("a1", beside="v9.1.0"))
+        sunday = MONDAY + datetime.timedelta(days=6)
+        seen = {}
+
+        def record(cells, platform, camp, env, *a, **k):
+            seen[cells] = env.get(bg.END_ENV)
+            return self.nb.run(cells, platform, camp, env, *a, **k)
+        args = argparse.Namespace(suffix=None, dry_run=False, cells=None, part=None, one_part=False, line=False, started_at=sunday, once=True)
+        result, ran = self.nb.sit(sunday, own=False, args=args, run_matrix=record,
+                                  hold_acquire=lambda schedule, dev, line=None: self.nb.join(schedule, dev, sunday, 0, "once"))
+        self.assertEqual(ran, ["anchors", "whole", "x"], result)
+        self.assertTrue(seen[self.nb.whole])
+        self.assertEqual(json.loads(seen[self.nb.whole])[0], sunday.replace(hour=8).timestamp() - 1815)
+        self.assertIsNone(seen[self.x])
+
+    def test_a_run_never_gets_the_end_of_the_run_before_it(self):
+        rotate, run, told = dj.rotation_of, self.matrix, []
+
+        def settle(*a, **k):
+            if k.get("current") == self.b:
+                raise ValueError("no estimate")
+            return rotate(*a, **k)
+
+        def matrix(cells, platform, camp, env, *a, **k):
+            if bg.END_ENV in env:
+                told.append(cells)
+            return run(cells, platform, camp, env, *a, **k)
+        with mock.patch.object(self, "matrix", matrix):
+            self.assertEqual(self.night(rotation_of=settle), (dj.EXIT_OK, "ok"))
+        self.assertEqual(told, [self.a])
+
     def test_the_evening_keeps_the_copies_in_the_order_the_nights_use(self):
         """Only a fits on Monday. When x cannot come first for a release, its copy goes before Tuesday's b."""
         self.short(4200)
@@ -692,6 +751,41 @@ class Turns(Bench):
         self.assertEqual(self.night(day=7), (dj.EXIT_OK, "ok"))
         self.assertEqual([name for name, *_ in self.runs][0], "a")
         self.assertEqual(self.orders(), self.WHOLE)
+
+    def test_an_unsplit_weekly_list_counts_its_turn(self):
+        """A sitting of the whole list counts toward the next turn on a phone without split lists."""
+        cells = Path(self.nb.base) / "whole.cells"
+        tag = "v9.1.0"
+        cells.write_text(self.row("b1", beside=tag))
+        known = dict(session_cells={"one": str(cells)}, session_gate={"one": {"releases": [tag]}},
+                     rows=[], admitted={}, skip=set())
+        with mock.patch.object(dj, "device_sessions", return_value={"nb": [(MONDAY, "one")]}):
+            got = dj.beside_turns_had({"cells": str(cells)}, "nb", {"platform": "android"}, known)
+        self.assertEqual(got, {str(cells): {tag: 1}})
+
+    def test_the_build_that_waited_gets_the_next_night(self):
+        """When a release had only its CPU build, the GPU build gets the next turn."""
+        release = "v9.1.0"
+        cpu, gpu = f"litert-lm/{release}", f"litert-lm/{release}-pregpu"
+        with open(self.b, "w") as fh:
+            for tag in (None, release):
+                row = self.row("b1", beside=tag)
+                fh.write(row)
+                fh.write(row.replace("backend=cpu", "backend=gpu")
+                         .replace(f"engine-build={release}", f"engine-build={release}-pregpu"))
+        anchor = self.short(4700)
+        info = {"window_halves": True, "beside_space": (False, {}, {})}
+        args = argparse.Namespace(cells=None, one_part=True, week_left=None, part_entry=None, skip_tonight={self.a})
+        skipped = f"CELL_LEFT_OUT litert-lm-gpu m/b1 short-chat beside={release} cause={bg.NO_WEEK} build={release}-pregpu launches=0"
+        with self.nb.on(MONDAY, load_session_gate=dj.load_session_gate), mock.patch.multiple(
+                dj, session_docs=lambda: {"one": {"releases": [release], "skipped": [skipped]}},
+                device_sessions=lambda *a: {"nb": [(MONDAY, "one")]}):
+            known = dict(session_cells={"one": self.b}, session_gate=dj.load_session_gate(), rows=[], admitted={}, skip=set())
+            args.beside_turns = dj.beside_turns_had(self.nb.schedule, "nb", self.nb.dev, known)
+            dj.planned_sitting(self.nb.schedule, "nb", self.nb.dev, args, info,
+                               MONDAY + datetime.timedelta(seconds=anchor + 4700), send=False)
+        self.assertEqual({name: args.beside_turns[self.b].get(name, 0) for name in (cpu, gpu)}, {cpu: 1, gpu: 0})
+        self.assertNotIn(gpu, info["beside_rest"][self.b])
 
     def test_a_line_counts_as_measured_in_whichever_list(self):
         day = os.path.join(self.nb.base, "matrices", "day.cells")

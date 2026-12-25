@@ -28,7 +28,7 @@ import night_plan
 import dashboard_post
 
 ROOT = Path(__file__).resolve().parents[1]
-FOLDERS = ("scripts", "android/bench", "android/ddp", "android/scripts", "ops", "matrices")
+FOLDERS = ("scripts", "android/bench", "android/ddp", "android/scripts", "ops", "matrices", "devices")
 FILES = ("android/engine-pins.json", "android/phone-settings.json", "environment.lock.json", ".gitignore", "bench")
 EVENING = ("auto", "--only", "s26", "--evening-send")
 CELLS_REL = "matrices/dashboard-text-v1.cells"

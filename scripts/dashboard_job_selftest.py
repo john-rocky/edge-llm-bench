@@ -2428,6 +2428,7 @@ def lists_hold(text):
 def run_group(name):
     """One group of cases in this process -> the exit code."""
     tmp, dj, state = set_up()
+    dj.gone_runs.nowhere = lambda top, campaigns: set()     # runs made up without a folder are runs by hand here (the real one: scripts/test_gone_runs.py)
     for cases in GROUPS[name]:
         cases(tmp, dj, *([state] if cases in (choice_cases, own_firing_cases) else []))
     if _fails:
@@ -8637,7 +8638,9 @@ class WeekBench(NightBench):
         if out and cells in self.tags and name not in self.need:
             s = self.sittings[cells]
             st = next(st for st in s.stages if st.cells == cells)
-            one = self.dj.hold_eta.Sitting([s.stages[0], st.with_rows([r for r in st.rows or () if r.beside not in out] or st.rows)], s.hist)
+            # The other lists still supply rest times for launches in the history.
+            kept = st.with_rows([r for r in st.rows or () if r.beside not in out] or st.rows)
+            one = self.dj.hold_eta.Sitting([kept if x is st else x for x in s.stages], s.hist)
             self.need[name] = self.dj.first_need(one, cells)[1]
         return self.need.get(name if out else cells, 900)
 
@@ -8736,6 +8739,7 @@ class WeekBench(NightBench):
                 for c, (_, at) in self.done.items()]
         stack = self.on(now, **{"load_rows": lambda path=None: [dict(r) for r in rows],
                                 "load_session_cells": lambda: {c: f for c, (f, _) in self.done.items()},
+                                "load_admission": lambda: dict.fromkeys(self.done, True),       # their folders go with each night (a_night)
                                 "load_session_gate": lambda: dict(self.gates), "measured_releases": self.releases,
                                 "SEND_LIMIT": self.dj.check_send_limit(self.schedule.get("pc_send_limit")), **patches})
         stack.enter_context(mock.patch.object(self.rc, "cell_copies", self.copies))
@@ -8772,6 +8776,37 @@ class WeekBench(NightBench):
             raise self.dj.NoRoom(f"line: no room left: {what}: the latest start {until:%H:%M} has passed")
         return super().join(schedule, dev, until, minutes, what)
 
+    def rounds(self, cells, out, env, need):
+        """Spend the pinned and extra time of takes() in the runner's order, in proportion to each launch's estimate."""
+        import run_campaign as rc
+        bg = self.dj.beside_guard
+        rows = [c for c, _ in self.dj.part_rows(cells, self.dev) if not c["anchor"] and bg.build_of(c) not in out]
+        builds = {bg.build_of(r) for r in rows if bg.build_of(r)}
+        if not builds:
+            return need
+        guard = bg.Guard(rows, lambda line: None, rc.arm_of, rc.launch_label)
+        guard.plan(env[bg.END_ENV], rows, rc.launch_label, rc.own_rest)
+        schedule = list(rc.payload_schedule(rows))
+        pinned = self.takes(cells, builds | set(out))
+        elapsed, before, took = 0.0, 0, {}
+        seconds = {}
+        for side, total in ((False, pinned), (True, need - pinned)):
+            launches = [r for *_, r in schedule if bool(bg.build_of(r)) == side]
+            work = total - sum(map(rc.own_rest, launches))
+            # A launch estimate can be all rest. Give it a share of the work even when every estimate is that short.
+            weights = {id(r): max(guard.expected[id(r)], 1) for r in launches}
+            pace = work / sum(weights[id(r)] for r in launches)
+            seconds.update({k: weight * pace for k, weight in weights.items()})
+        for i, (_, place, _, row) in enumerate(schedule):
+            if place == 1 or bg.build_of(row) and not guard.out(row):
+                guard.check(self.clock.now().timestamp() + elapsed, schedule[i:], before, rc.own_rest, took, place == 1)
+            if not guard.out(row):
+                before = rc.own_rest(row)
+                took[id(row)] = seconds[id(row)]
+                elapsed += before + took[id(row)]
+        out.update({b: {"cause": why} for b, why in guard.outs.items()})
+        return elapsed
+
     def run(self, cells, platform, camp, env, timeout_s, dry, ddp=None, watch=None, hold=None):
         begin, rel = self.clock.now(), self.dj.campaign_rel(camp, platform)
         if self.cut and self.tags.get(cells) == self.cut[0] and begin >= self.cut[1]:
@@ -8784,6 +8819,8 @@ class WeekBench(NightBench):
         missing = [c for c in self.dj.part_copies(cells, self.dev) if c.path not in self.phone.files]
         out = json.loads(env.get(self.dj.beside_guard.ENV) or "{}")
         need = self.takes(cells, out)
+        if self.dj.beside_guard.END_ENV in env:
+            need = self.rounds(cells, out, env, need)
         self.pass_time(min(need, timeout_s))
         if cells in self.tags:
             self.with_lines.extend(((self.tags[cells], v), self.time_for) for v in self.ran_releases(cells, out))
@@ -10061,7 +10098,10 @@ def whole_weeks(tmp, dj, share=0, shares=1):
         for n in range(4 if released and released[1][key].get("releases", 1) > 1 else 3):
             had, ran_with = turns_before(w.lines, w.with_lines), len(w.with_lines)
             gone = () if lost is None else ((lost + 2 * n) % 7,)
-            ran = w.week(sunday + datetime.timedelta(days=7 * n), lost=gone)
+            # Here the lengths are exact. The log sample predates passes= and some of the lists, so tell
+            # the job they ran in this form without changing the lengths on record. short_estimates_case uses the log as is.
+            with mock.patch.object(dj.hold_eta, "ran_so", return_value=True):
+                ran = w.week(sunday + datetime.timedelta(days=7 * n), lost=gone)
             left = [t for t in w.tags.values() if t not in ran]
             said = [f"{t} {a:%a %H:%M}-{b:%H:%M}" for t, runs in w.took.items() for a, b, _ in runs[-1:] if t in ran]
             got.append((ran, left))
@@ -10121,6 +10161,50 @@ def whole_weeks(tmp, dj, share=0, shares=1):
                and w.took[retake[0]][0][1] < again[0][0] < w.took[retake[0]][0][1] + datetime.timedelta(days=1, hours=6),
                f"week: {name}: the retake of a point of the part {retake[0]} runs the same night or the next one, once, with its file there "
                f"({w.took[retake[0]][0][1]:%a %H:%M}, {again[0][0]:%a %H:%M})")
+
+
+def last_night_case(tmp, dj):
+    """The last night still holds all three weekly lists when the first estimate is 40 percent short."""
+    monday = datetime.datetime(2099, 1, 5)
+    due = ("native-e2b", "native-t", "native-a-cpu")
+    ran = {}
+    for name, tree in (("pinned", str(pinned_tree(tmp, "last-pinned"))), ("released", released_tree(tmp, "last-released")[0])):
+        w = WeekBench(tmp, dj, "pixel8a", "last-" + name + "-week", 41.9, due, tree)
+        for n, (cells, tag) in enumerate((f, t) for f, t in w.tags.items() if t not in due):
+            at = monday + datetime.timedelta(days=n // 2, hours=2 + 3 * (n % 2))
+            w.done[dj.campaign_rel(f"{at:%F}-dashboard-v1-pixel8a-{tag}", "android")] = (cells, at)
+        # Only the clock sees the overrun. Both releases slow down by the same factor.
+        takes = w.takes
+        with mock.patch.object(w, "takes", lambda f, out: takes(f, out) / 0.6 if w.tags.get(f) == due[0] else takes(f, out)):
+            ran[name] = w.week(monday + datetime.timedelta(days=5), nights=1)
+    ok(all(sorted(tags) == sorted(due) for tags in ran.values()),
+       f"last night: the same weekly lists with and without lines beside ({ran}, ran beside {[p for p, _ in w.with_lines]})")
+
+
+def short_estimates_case(tmp, dj):
+    """The same weekly lists with and without lines beside when the first two runs take longer than reckoned."""
+    # Omitting a build that is not there must leave every pinned run exactly as long as before.
+    w = WeekBench(tmp, dj, "s26", "same-pins", 75, ("t",), str(pinned_tree(tmp, "same-pins-tree")))
+    changed = [tag for f, tag in w.tags.items() if w.takes(f, {}) != w.takes(f, {"litert-lm/v99.0.0"})]
+    ok(not changed, f"leaving out an absent build changes no pinned length ({changed})")
+    monday = datetime.datetime(2099, 1, 5)
+    due = ("native-e2b", "native-t", "native-a-cpu")
+    trees = (str(pinned_tree(tmp, "short-pinned")), released_tree(tmp, "short-released")[0])
+    for key, free in (("s26", 86.2), ("pixel8a", 41.9), ("pixel11pro", 232.6)):
+        for nights in (1, 2):
+            for slow in (due[:1], due[1:2], due[:2]):
+                for short in (10, 25, 40, 60):
+                    name = f"{key}-{nights}-{'-'.join(slow)}-{short}"
+                    ran = []
+                    for i, tree in enumerate(trees):
+                        w = WeekBench(tmp, dj, key, f"short-{name}-{i}", free, due, tree)
+                        for n, (cells, tag) in enumerate((f, t) for f, t in w.tags.items() if t not in due):
+                            at = monday + datetime.timedelta(days=n // 4, hours=2 + n % 4)
+                            w.done[dj.campaign_rel(f"{at:%F}-dashboard-v1-{key}-{tag}", "android")] = (cells, at)
+                        takes = w.takes
+                        with mock.patch.object(w, "takes", lambda f, out: takes(f, out) / (1 - short / 100) if w.tags.get(f) in slow else takes(f, out)):
+                            ran.append(sorted(w.week(monday + datetime.timedelta(days=6 - nights), nights=nights)))
+                    ok(ran[0] and ran[0] == ran[1], f"short estimate {name}: pinned and with lines {ran}")
 
 
 def lost_nights_cases(tmp, dj):
@@ -11059,7 +11143,7 @@ def iphone_evening_cases(tmp, dj):
 
     # the morning of a part whose models do not all fit: the rows that do run, the others are named
     t_cells = "matrices/dashboard-text-v1-ios-t.cells"
-    w = IPhoneWeek(tmp, dj, "ipm-room", free=3.0, there=("b1", "b2", "a", "native"))
+    w = IPhoneWeek(tmp, dj, "ipm-room", free=3.0, there=("b1", "b2", "a"))
     all_t = {(i.runtime, i.model, "short-chat", None) for i in w.items[t_cells]}
     code, said = w.a_night(morning, recorded_cells=lambda rel, f, *a: (all_t, set()) if "-t-" in rel else (set(), set()))
     out = [line.split(" its model does not fit")[0] for line in w.missed["t"][0]]
@@ -11074,7 +11158,7 @@ def iphone_evening_cases(tmp, dj):
 
     # ... passed over when only its anchors would run, or when the evening made the morning ready for another run
     for name, free, ready in (("none", 0.6, None), ("evening", 3.0, "matrices/dashboard-text-v1-ios-b1.cells"), ("old", 3.0, "old")):
-        w = IPhoneWeek(tmp, dj, "ipm-" + name, free=free, there=("b1", "b2", "a", "native"))
+        w = IPhoneWeek(tmp, dj, "ipm-" + name, free=free, there=("b1", "b2", "a"))
         if name == "none":      # nothing of part t is there
             own = [i for i in w.items[t_cells] if i not in w.items[w.schedule["anchors"]]]
             w.iphone.files = {p: n for p, n in w.iphone.files.items() if not p.startswith(tuple(i.folder for i in own if i.repo))}
@@ -12970,6 +13054,7 @@ line_cases
 list_limit_cases
 long_list_cases
 long_night_cases
+last_night_case
 lost_nights_cases
 missing_id_cases
 native_hours_case
@@ -12987,6 +13072,7 @@ release_order_cases
 retake_cases
 room_cases
 schedule_hours_case
+short_estimates_case
 short_list_cases
 side_build_cases
 told_cases
@@ -13017,7 +13103,7 @@ GROUPS = {
     "short": (short_list_cases, cut_cases, lost_nights_cases),
     "iphone": (iphone_weeks_cases, iphone_evening_cases, iphone_reason_cases, iphone_missing_case, iphone_neural_cases,
                iphone_model_file_cases, iphone_list_cases, iphone_length_cases, iphone_time_cases),
-    "order": (release_order_cases,),
+    "order": (last_night_case, short_estimates_case, release_order_cases),
     "by-day": (day_cases, one_version_nights, public_files_case),
 }
 

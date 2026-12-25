@@ -230,6 +230,8 @@ def wait_nominal(out_dir):
     t0 = time.time()
     name = "unavailable"
     deadline = float(os.environ.get("BENCH_SESSION_DEADLINE", "inf"))
+    if GUARD is not None and GUARD.wait_until is not None:
+        deadline = min(deadline, GUARD.wait_until)
     while time.time() - t0 < THERMAL_WAIT and time.time() < deadline:
         raw, name = thermal_status(SERIAL)
         if raw == 0:
@@ -252,20 +254,40 @@ def cool_enough(cell, out_dir, made):
         return True
     first = 600.0 if llama_bench_two_launch(cell["runtime"], cell["task"]) else 300.0      # two launches and the rest between
     need = max(LAUNCH_WALL.get(cell_id(cell, True)) or [first])
-    why = battery_wait(int(limit), SERIAL, until=GATE_DEADLINE - need)
+    until = GATE_DEADLINE - need
+    if GUARD is not None and GUARD.wait_until is not None:
+        until = min(until, GUARD.wait_until)
+    why = battery_wait(int(limit), SERIAL, until=until)
     if why:
         drop_row(cell, out_dir, why, made)
     return not why
 
 
+def campaign_time():
+    """Seconds since the epoch. Setting the clock back during a run must give it no more time."""
+    return max(time.time(), GUARD.epoch + time.monotonic()) if GUARD is not None and GUARD.rows else time.time()
+
+
 def run_payload_once(cell, out_dir, made):
     """One run of a payload row, `made` of its runs being there: after its look at the battery and the thermal wait -> the
     launch's exit code (TOO_WARM: none was made, and the row is out; 1 also for a launch the battery stop held back)."""
-    if not cool_enough(cell, out_dir, made):
-        return TOO_WARM
-    wait_nominal(out_dir)
-    if not battery_room(cell, out_dir):
-        return 1
+    newer = cell["opts"].get("beside")
+    if newer:
+        GUARD.wait_until = GUARD.launch_by
+    try:
+        if not cool_enough(cell, out_dir, made):
+            return TOO_WARM
+        wait_nominal(out_dir)
+        if newer and GUARD.late(campaign_time()):
+            return TOO_WARM
+        ready = battery_room(cell, out_dir)
+        if newer and GUARD.late(campaign_time()):
+            return TOO_WARM
+        if not ready:
+            return 1
+    finally:
+        if newer:
+            GUARD.wait_until = None
     rc = run_cell_once(cell, out_dir, 1)
     battery_rise()
     if rc == TOO_WARM:
@@ -286,6 +308,8 @@ def battery_room(cell, out_dir):
     if BATTERY_STOP_C == float("inf"):
         return True
     limit, end = BATTERY_STOP_C - BATTERY["rise"], min(time.time() + BATTERY_WAIT, GATE_DEADLINE)
+    if GUARD is not None and GUARD.wait_until is not None:
+        end = min(end, GUARD.wait_until)
     while True:
         temp = battery(SERIAL)["temperatureC"]
         if temp is not None and temp <= limit:
@@ -357,12 +381,18 @@ def run_cell_once(cell, out_dir, runs, rnd=None, launch=None, gate_timed_out=Fal
     limit, rests, before = None, 0, set(cell_records(cell, out_dir))
     if cell["opts"].get("beside"):
         reply_limit = beside_limit(cell, out_dir)
-        cmd += ["--beside", cell["opts"]["beside"], "--timeout", str(reply_limit)]
         two_pass = counts_second_pass(cell["runtime"], cell["task"])
         rest = second_pass_rest(cell["runtime"], cell["opts"].get("backend"), cell["opts"]["engine-build"]) if two_pass else 0
-        limit = longest_launch(reply_limit, two_pass, rest)
         rests = ((PASSES - 1) * rest if two_pass else
                  launch_cooldown(cell) if llama_bench_two_launch(cell["runtime"], cell["task"]) else 0)
+        if GUARD is not None and rnd is None and isinstance(GUARD.launch_end, (float, int)):
+            replies = PASSES if two_pass else 2 if llama_bench_two_launch(cell["runtime"], cell["task"]) else 1
+            seconds = GUARD.launch_end - campaign_time() - rests
+            allowed = max(1, int(seconds / replies))
+            GUARD.short_limit = allowed < reply_limit
+            reply_limit = min(reply_limit, allowed)
+        cmd += ["--beside", cell["opts"]["beside"], "--timeout", str(reply_limit)]
+        limit = longest_launch(reply_limit, two_pass, rest)
     ynnpack = ynnpack_option(cell["opts"])
     if ynnpack is not None:
         cmd += ["--ynnpack" if ynnpack else "--no-ynnpack"]
@@ -397,12 +427,13 @@ def run_cell_once(cell, out_dir, runs, rnd=None, launch=None, gate_timed_out=Fal
         cmd += ["--gate-timed-out"]
     # hold_eta.py counts the launches of the rounds by this line, and a launch before them is none of those
     print(f"\n=== {launch_label(cell)}{' to fill a cache' if builder else ''} ({time.strftime('%H:%M:%S')})")
-    t0 = time.time()
+    t0, start = time.time(), time.monotonic() if GUARD is not None and GUARD.rows else None
     rc = subprocess.call(cmd)
     if rc == TOO_WARM:
         return rc
+    elapsed = max(time.time() - t0, time.monotonic() - start if start is not None else 0)
     if runs == 1:
-        LAUNCH_WALL.setdefault(cell_id(cell, True), []).append(time.time() - t0)
+        LAUNCH_WALL.setdefault(cell_id(cell, True), []).append(elapsed)
     if rc:
         with open(os.path.join(out_dir, "FAILURES.txt"), "a") as fh:
             # a side build's line names its arm (llama.cpp-npu …), every other line keeps
@@ -413,7 +444,7 @@ def run_cell_once(cell, out_dir, runs, rnd=None, launch=None, gate_timed_out=Fal
                         f"{cell['model_id']} {cell['task']}")
             fh.write(f"{identity} rc={rc}\n")
     if GUARD is not None and rnd is None:
-        beside_after(cell, out_dir, rc, before, limit, max(time.time() - t0 - rests, 0))
+        beside_after(cell, out_dir, rc, before, limit, max(elapsed - rests, 0))
     return rc
 
 
@@ -719,7 +750,7 @@ def apply_gate(cell, out_dir, runs, deadline=None):
     rest = max(GATE_COOLDOWN, block_rest(cell))
     if deadline is not None and deadline != float("inf"):
         need = rest + rerun_block_s(cell, runs)
-        if time.time() + need > deadline:
+        if campaign_time() + need > deadline:
             defer_rerun(cell, out_dir, runs, verdict, quarantined, need, deadline)
             return
     print(f"gate: {verdict} — quarantine + cooldown {rest}s, re-run once")
@@ -732,7 +763,7 @@ def apply_gate(cell, out_dir, runs, deadline=None):
     wait_nominal(out_dir)
     if deadline is not None and deadline != float("inf"):
         need = rerun_block_s(cell, runs)
-        if time.time() + need > deadline:
+        if campaign_time() + need > deadline:
             # the cooldown and the thermal wait left too little
             defer_rerun(cell, out_dir, runs, verdict, quarantined, need, deadline)
             return
@@ -1165,16 +1196,23 @@ def main():
     schedule = list(payload_schedule(payload))
     before = own_rest(anchors[-1]) if anchors else 0
     made = 0        # the launches of this round so far
-    for rnd, place, of, cell in schedule:
+    GUARD.plan(os.environ.get(beside_guard.END_ENV), payload, launch_label, own_rest)
+    retry_by = GATE_DEADLINE if GUARD.end is None else min(GATE_DEADLINE, GUARD.end)
+    took = {}
+    for i, (rnd, place, of, cell) in enumerate(schedule):
         made = 0 if place == 1 else made
         if rnd == 1:        # the window may have opened since the run began
             no_file(cell, out_dir)
+        if GUARD.end is not None and not left_out(cell) and (not made or cell["opts"].get("beside")):
+            GUARD.check(campaign_time(), [x for x in schedule[i:] if not left_out(x[3])], before, own_rest, took, not made)
         if not left_out(cell):
             rest, whose = rest_before(cell, before)
             time.sleep(rest)
             os.environ["BENCH_ROUND_PLACE"] = json.dumps(round_place(schedule, rnd, place, of, made))  # conditions.roundPlace
             os.environ["BENCH_REST_BEFORE"] = json.dumps({"seconds": rest, "from": whose})  # conditions.restBeforeLaunch
             rc = run_payload_once(cell, out_dir, rnd - 1)
+            if GUARD.end is not None and (times := LAUNCH_WALL.get(cell_id(cell, True))):
+                took[id(cell)] = max(times)
             made += rc != TOO_WARM
             # a launch that failed may have stopped before the engine ran, and one the battery stop held back never did: then the
             # heat of the one before it still counts
@@ -1192,7 +1230,7 @@ def main():
             continue
         # no block re-run under the battery stop: nothing would hold its launches apart
         apply_gate(cell, out_dir, int(cell["opts"].get("runs", "3")),
-                   deadline=GATE_DEADLINE if BATTERY_STOP_C == float("inf") else 0.0)
+                   deadline=retry_by if BATTERY_STOP_C == float("inf") else 0.0)
     for line in GUARD.whole():
         note(out_dir, "BESIDE.txt", line)
     print(f"\ncampaign dir: {os.path.dirname(out_dir)}")

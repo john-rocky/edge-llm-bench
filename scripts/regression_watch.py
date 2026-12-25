@@ -109,6 +109,7 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.join(ROOT, "scripts"))
 import same_way  # noqa: E402
 from bench_common import other_pass  # noqa: E402
+import gone_runs  # noqa: E402
 import list_copy  # noqa: E402
 from regression_rule import (RULE_VERSION, SPREAD_FLAG, UNCONFIRMED, VERDICTS, apply_verdicts, confirmed,  # noqa: E402
                              beyond_spread, build_changed)
@@ -1225,7 +1226,7 @@ def retake_sitting_dirs(root=ROOT):
             continue
         if isinstance(d, dict) and d.get("retake"):
             out.add(os.path.relpath(os.path.dirname(f), root))
-    return out
+    return out | {camp for camp, d in gone_runs.of_commit(root).items() if d.get("retake")}
 
 
 # ---------------------------------------------------------------- --respond (the post step's red segment)

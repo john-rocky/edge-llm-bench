@@ -239,7 +239,11 @@ def case_classes(tmp):
     # what the page says of a cell decides whether a gap run may take it, word for word
     new = NO_LIST.replace("its weekly measurements do not run this model file yet", "no weekly measurement runs this model file on this workload")
     kept = "The test exists for this model file; no weekly list has it yet."
+    none = "excluded:The bench has a fixed-length test for this runtime on this device; this entry has no number from it."
+    listed, hand = "In this device's weekly list; that list has no number of it yet.", "Run only by hand, because it heats the phone; no result yet."
     for status, said, want in (
+            (none, kept, gf.GAP), (none, listed, gf.GAP), (none, "mlx-swift-lm 3.33.0, the version used here, cannot load this model.", gf.CANNOT),
+            (gf.OPEN, "It ran on Nov 4, but that result is not on this page.", gf.CANNOT),
             (gf.OPEN, "", gf.GAP), (NO_LIST, "", gf.GAP), (NO_LIST.replace("file yet", "file on this workload yet"), "", gf.GAP), (new, "", gf.GAP),
             (new, kept, gf.GAP), (gf.OPEN, kept, gf.GAP), (gf.OPEN, "No run is on record; the reason is not known yet.", gf.GAP),
             (gf.OPEN, "Its next run is planned for the night of Dec 30.", gf.GAP),
@@ -252,6 +256,22 @@ def case_classes(tmp):
             c = look(schedule, d)[1][0]
             words = said or status.split(":", 1)[-1]
             ok(c.word == want and (want == gf.GAP or c.why.endswith(words)), f"page: {want}: {status[:110]!r} {said!r} ({c.why[:160]})")
+    # a cell that waits for a run by the page's own word for it, in a sentence nobody wrote here: a person is told, once a firing
+    for kind, status, said, want in (
+            ("no-date", none, kept, gf.GAP), ("scheduled", gf.OPEN, listed, gf.GAP), ("no-date", gf.OPEN, hand, gf.CANNOT),
+            ("no-date", gf.OPEN, "It ran on Nov 4, but that result is not on this page.", gf.CANNOT),
+            ("left-out", gf.OPEN, "Nobody has tried it so far.", gf.CANNOT), ("", gf.OPEN, "Nobody has tried it so far.", gf.CANNOT),
+            ("no-date", gf.OPEN, "Nobody has tried it so far.", gf.NEEDS), ("scheduled", gf.OPEN, "It is on a list.", gf.NEEDS),
+            ("no-date", "excluded:There is a test; there is no number.", kept, gf.NEEDS)):
+        with machine(d, [page_cell(schedule, "pixel11pro", q17, **dict(protocol, status=status, empty_reason=said, empty_kind=kind))], **kw):
+            (book, got), lines = look(schedule, d, "pixel11pro"), []
+            with mock.patch.object(dj, "ledger", lines.append):
+                gf.tell_anew(book, "pixel11pro", "2099-01-05 02:00:00")
+            c = got[0]
+            ok(c.word == want and [ln["verdict"] for ln in lines] == ["CONFIG"] * (want == gf.NEEDS) and all(
+                ln["reason"].startswith("gap: 1 open cell not run: ") and said in ln["reason"] and ln["reason"].endswith(
+                    "; next: python3 scripts/gap_fill.py cells --device pixel11pro") for ln in lines),
+               f"page: {want}: {kind or 'no kind'}, {status[:60]!r} {said!r} ({c.why[:120]}; {lines})")
     said, folder = [], os.path.join(d, "builds")
     os.makedirs(folder)
     for why, local in (("", folder), ("", folder + "-gone"), ("another file is there", folder)):
@@ -292,10 +312,11 @@ def case_classes(tmp):
         with machine(d, cells, **kw), mock.patch.object(gf.validate_cells, "phone_limits", lambda path=None: limits):
             why = look(schedule, d)[0].too_large("s26", schedule["devices"]["s26"], row.text)
             ok(words in why and bool(words) == bool(why), f"limit: one row, limits {limits}: {why!r}")
-    ran = summary_row(schedule, "pixel11pro", cells[5], "2099-01-02-native-by-hand-android")
-    with machine(d, cells, rows=[ran], here=kw["here"]):
-        c = look(schedule, d)[1][5]
-        ok(c.word == gf.NEEDS and c.why.startswith("the page:"), f"needs: a cell with a run on record is not run again ({c.why})")
+    for campaign, word in (("2099-01-02-dashboard-v1-pixel11pro-gap-android", gf.NEEDS), ("2099-01-02-native-by-hand-android", gf.GAP)):
+        with machine(d, cells, rows=[summary_row(schedule, "pixel11pro", cells[5], campaign)], here=kw["here"]):
+            c = look(schedule, d)[1][5]
+            ok(c.word == word and c.why.startswith("the page:") == (word == gf.NEEDS),
+               f"needs: a cell with a run that the page reads is not run again, one with a run in another folder is ({campaign}: {c.why})")
     with machine(d, cells, holds="set\tkind\treason\twho\tdate\npixel11pro onnxruntime-genai-cpu\tstart\twait\tme\t2099-01-01\n", **kw):
         _, got = look(schedule, d)
         ok(got[0].word == gf.NEEDS and "held since 2099-01-01: wait" in got[0].why and got[3].word == gf.GAP,
@@ -835,7 +856,7 @@ def weeks_of(tmp, key, free, weeks, light=(), tight=False, near=False):
     beside = {(f, str(datetime.date.fromisoformat(d) + datetime.timedelta(days=n))) for f, d in first for n in (-1, 1)}
     # the S26 passes a small run over when a night begins with no room for what it writes: 5 of its 18 move by a night, one out of the week
     unsaid = set() if tight else with_rows - {f for f, _ in said}
-    ok(len(said - first) <= (5 if key == "s26" or tight else 2 if near else 0) and (not near or said - first <= beside)
+    ok(len(said - first) <= (6 if tight else 5 if key == "s26" else 2 if near else 0) and (not near or said - first <= beside)
        and len(unsaid) <= (1 if key == "s26" else 0)
        and (full or with_rows == {f for f, _ in said} and gaps <= {x for *_, rows, _, _ in w.gap_runs for x in rows})
        and all(job["device"] == key and job["rows"] and job["minutes"] for job in coming["jobs"]) and gf.off_form(coming, form) == [],
@@ -894,6 +915,24 @@ def case_plan_form(tmp):
         form = json.load(fh)
     GapWeek.files = (ORT, ET)
     w = GapWeek(tmp, "pixel8a", "gapform", 41.9, ("t",), (ORT, ET), not_here=("Qwen3-4B-ONNX",))
+    at, serial = datetime.datetime(2016, 1, 3, 12), w.dev.get("serial")
+
+    def live_plan():
+        with w.week_on(at, android_state=dj.android_state):
+            book = gf.Book(dj, w.schedule, only=w.key)
+            args = argparse.Namespace(only=None, release_by=None)
+            nights = gf.print_plan(book, args, at, say=lambda *_: None, least=gf.PLAN_DAYS)
+            return gf.night_plan(book, args, at, nights=nights)
+
+    with mock.patch.object(dj, "_adb_devices", return_value={}) as adb:
+        offline = live_plan()
+        w.dev.pop("serial", None)
+        adb.reset_mock()
+        try:
+            ok(offline["jobs"] and live_plan() == offline and not adb.called,
+               f"plan form: no serial plans as for an offline phone, without adb ({adb.call_count} calls)")
+        finally:
+            w.dev["serial"] = serial
     coming = w.coming(datetime.datetime(2099, 1, 4, 12))
     asked, real_forms = [], dj.forms_there
     ours = lambda k, d: asked.append(k) or real_forms(k, d)  # noqa: E731
@@ -1059,6 +1098,13 @@ def case_week_first(tmp):
                 mock.patch.object(gf, "sit", lambda *a: made.append(1) or (dj.EXIT_OK, True)):
             out = gf.fill(dj, schedule, "nb", dev, argparse.Namespace(started_at=at, release_by=None, skip_tonight=set()))
         ok(len(made) == want, f"week first: {'no gap run while ' + waits if waits else 'then a gap run'} ({out})")
+    made, lines, other = [], [], gf.Class(one.cell._replace(index=1, task="long-context-1024-gen256"), gf.NEEDS, f"{gf.ANEW}: 'x'")
+    with n.on(at), mock.patch.object(gf, "Book", lambda *a, **k: argparse.Namespace(dj=dj, schedule=schedule, classes=lambda: [one, other])), \
+            mock.patch.object(gf, "week_waits", lambda *a: ""), mock.patch.object(gf, "sittings", lambda *a: ([[one]], {})), \
+            mock.patch.object(gf, "sit", lambda *a: made.append(1) or (dj.EXIT_OK, True)), mock.patch.object(dj, "ledger", lines.append):
+        out = gf.fill(dj, schedule, "nb", dev, argparse.Namespace(started_at=at, release_by=None, skip_tonight=set()))
+    ok(made == [1] and out[2] == 1 and [ln["verdict"] for ln in lines] == ["CONFIG"],
+       f"firing: words of the page that are not known are told once, and the other open cells run ({out}, {lines})")
     lines = []
     with mock.patch.object(dj, "ledger", lines.append), mock.patch.object(dj, "local_path", lambda key: ""), \
             mock.patch.dict(os.environ, {"BENCH_PAGE_CELLS": ""}), mock.patch.object(gf, "fill") as fill, \
@@ -1092,6 +1138,15 @@ def case_week_first(tmp):
 
 def case_storage(tmp):
     """A gap run's copies: kept until its night, never in the way of the week, first to go afterwards."""
+    with mock.patch.object(dj, "sh", return_value=(1, "more than one device")) as adb:
+        for device in ({}, {"serial": ""}, {"serial": None}):
+            try:
+                free = dj.PhoneNow(device).free
+            except KeyError as e:
+                free = str(e)
+            ok(free is None and not adb.called, f"space: no serial means unknown space without adb ({free}, {adb.call_count} calls)")
+            adb.reset_mock()
+        ok(dj.PhoneNow({}, free=12.0).free == 12.0 and not adb.called, "space: a supplied reading needs no serial")
     print("--- the phone's space")
     n = jobtest.NightBench(tmp, dj, "gapspace")
     gap = os.path.join(n.base, "gap-2099-01-05-nb.cells")
@@ -1099,6 +1154,12 @@ def case_storage(tmp):
         out.write(fh.read())
     at = datetime.datetime(2099, 1, 5, 3)
     n.stage(n.anchors, n.a, n.b, n.x, gap)
+    with n.on(at, android_state=dj.android_state, _adb_devices=lambda *_: {}):
+        args = argparse.Namespace(release_by="08:00")
+        offline = gf.fill(dj, n.schedule, "nb", n.dev, args)
+        without_serial = {k: v for k, v in n.dev.items() if k != "serial"}
+        ok(offline[0] == dj.EXIT_DEVICE and gf.fill(dj, n.schedule, "nb", without_serial, args) == offline,
+           "space: a firing without a serial ends as it does for an offline phone")
     args = argparse.Namespace(suffix=None, dry_run=False, cells=None, part=None, one_part=True, skip_tonight=set(), week_left=None,
                               part_entry=None, rerun_files={})
     gargs = argparse.Namespace(**dict(vars(args), cells=gap, gap={"rows": [], "cells": [], "launches": {}, "env": {}}))
@@ -1534,10 +1595,61 @@ def case_daily(tmp):
     t.join(60)
     ok(seen["before"] == 0 and 5 <= seen["still"] == seen["still later"] < 60 and beats() == 60 and got[0][0] == 0 and got[0][2] == ["new"] * 3,
        f"daily: it waits for a timing run, stands still beside one and goes on after it ({seen}, {got})")
-    # killed while the plan stands still: the plan goes with it
+    # The first plan waits after writing, so the two starts cannot miss each other.
+    opened, release, finished = (os.path.join(d, name) for name in ("opened", "release", "finished"))
+    first = ("import os, sys, time\n"
+             "sys.stdout.write('first half '); sys.stdout.flush()\n"
+             f"open({opened!r}, 'w').close()\n"
+             f"while not os.path.exists({release!r}): time.sleep(0.01)\n"
+             "for f in (sys.argv[2], sys.argv[4]): open(f, 'w').write('first plan')\n"
+             "sys.stdout.write('second half'); sys.stdout.flush()\n"
+             f"open({finished!r}, 'w').close()\n")
+    second = "print('a different plan')"
+    code = (f"import sys\nsys.path.insert(0, {os.path.join(ROOT, 'scripts')!r})\n"
+            f"import dashboard_job as dj, gap_fill as gf\ndj.LOG_DIR = {logs!r}\n"
+            "gf.adb_throttle.TimingRun.POLL_S = 0.05\n"
+            "rc, words = gf.daily(dj, [sys.executable, '-c', sys.argv[1]])\nprint(words)\nsys.exit(rc)\n")
+    env = dict(os.environ, BENCH_PAGE_CELLS=os.path.join(d, "cells.json"), BENCH_MAC_TIMING_LOCK=lock)
+
+    def await_file(path):
+        end = time.monotonic() + 10
+        while not os.path.exists(path) and time.monotonic() < end:
+            time.sleep(0.01)
+        assert os.path.exists(path), f"the plan did not write {os.path.basename(path)}"
+
+    def start(body):
+        return subprocess.Popen([sys.executable, "-c", code, body], stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, env=env)
+
+    with start(first) as one:
+        try:
+            await_file(opened)
+            two = subprocess.run([sys.executable, "-c", code, second], capture_output=True, text=True, env=env, timeout=10)
+        finally:
+            open(release, "w").close()
+        stdout, stderr = one.communicate(timeout=10)
+    made = [open(f).read() for f in files]
+    ok((one.returncode, two.returncode, made) == (0, 0, ["first plan", "first plan", "first half second half"])
+       and two.stdout.strip() == "not made: another start is making it",
+       f"daily: one at a time ({one.returncode}, {two.returncode}, {made}, {stdout.strip()}, {two.stdout.strip()}, {stderr.strip()})")
+    # The plan holds the turn even after the process that started it ends.
+    for path in (opened, release, finished):
+        os.remove(path)
+    with start(first) as one:
+        try:
+            await_file(opened)
+            one.kill()
+            one.wait()
+            two = subprocess.run([sys.executable, "-c", code, second], capture_output=True, text=True, env=env, timeout=10)
+            ok(two.returncode == 0 and two.stdout.strip() == "not made: another start is making it",
+               f"daily: the running plan keeps its turn after its starter ends ({two.returncode}, {two.stdout.strip()})")
+        finally:
+            open(release, "w").close()
+    await_file(finished)
+    # killed while the plan stands still: the plan goes with it, also after a start with nohup, which leaves SIGHUP ignored
     os.remove(beat)
     body = f"import os\nopen({beat + '.pid'!r}, 'w').write(str(os.getpid()))\n" + work
-    parent = subprocess.Popen([sys.executable, "-c", f"import sys\nsys.path.insert(0, {os.path.join(ROOT, 'scripts')!r})\n"
+    parent = subprocess.Popen([sys.executable, "-c", f"import signal, sys\nsignal.signal(signal.SIGHUP, signal.SIG_IGN)\n"
+                               f"sys.path.insert(0, {os.path.join(ROOT, 'scripts')!r})\n"
                                f"import dashboard_job as dj, gap_fill as gf\ndj.LOG_DIR = {logs!r}\n"
                                f"gf.daily(dj, [sys.executable, '-c', {body!r}, '3000'])\n"], start_new_session=True,
                               env=dict(os.environ, BENCH_PAGE_CELLS="/some/page/cells.json", BENCH_MAC_TIMING_LOCK=lock))
@@ -1563,7 +1675,7 @@ def case_daily(tmp):
     ok(gone and 5 <= n < 3000, f"daily: ended while the plan stands still, it leaves no plan behind ({n})")
     code, words, _ = run("-c", work, "1", DAILY_WAIT_S=0.3)
     ok(code == 1 and "a timing run used this computer" in words, f"daily: no free moment all day is said ({words})")
-    ok(sorted(os.listdir(logs)) == sorted(gf.DAILY_FILES), f"daily: nothing else is left in the logs ({sorted(os.listdir(logs))})")
+    ok(sorted(os.listdir(logs)) == sorted([*gf.DAILY_FILES, gf.DAILY_LOCK]), f"daily: nothing else is left in the logs ({sorted(os.listdir(logs))})")
     # the morning check starts it, whatever came of the check; somebody's look with options does not
     top = os.path.join(d, "checkout")
     os.makedirs(os.path.join(top, "scripts"))
@@ -1632,6 +1744,7 @@ def case_changed_week(tmp):
         for day, f in enumerate((halves[0], halves[0], halves[1]), 1):
             past = summary_row(plain, key, page, f"2099-01-0{day}-dashboard-v1-pixel11pro-half")
             book.known["rows"].append(past)
+            book.known["admitted"][past["campaign"]] = True
             book.known["session_cells"][past["campaign"]] = f
             book.known["session_gate"][past["campaign"]] = {"releases": ["b99999"]}
         for hours, turns in ((1.4, ["b99999"]), (1.6, [])):

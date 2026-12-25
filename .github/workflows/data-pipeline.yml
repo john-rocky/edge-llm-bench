@@ -95,6 +95,9 @@ jobs:
       - name: "the examples of the cloud week: the workflow's last step around the real command, a message to a chat, a daily run beside the weekly one (stand-in cloud and chat; no account, no network)"
         if: ${{ !cancelled() }}
         run: python scripts/cloud_week/test_examples.py
+      - name: "a run whose folder is not in this checkout: the week, the job's log and the morning check say the same (temp git checkouts; no network, no device)"
+        if: ${{ !cancelled() }}
+        run: python scripts/test_gone_runs.py
       - name: the monthly long-input lists (no network, no device)
         if: ${{ !cancelled() }}
         run: python scripts/test_long_inputs.py
@@ -331,6 +334,9 @@ jobs:
       - name: the one command on a DDP lab unit (bench autopilot --ddp; the dry run through the real plan with gcloud, adb, xcrun and curl trapped, sittings against a fake bench in a temp git checkout; no device, no network)
         if: ${{ !cancelled() }}
         run: BENCH_ANDROID_BIN_DIR="$RUNNER_TEMP/android-bin" python scripts/autopilot_selftest.py
+      - name: post a week of made-up sittings to two local repositories and check each history
+        if: ${{ !cancelled() }}
+        run: python scripts/test_other_repository.py
       - name: the GPU memory of an Android GPU run (stand-in phone tools)
         if: ${{ !cancelled() }}
         run: python android/bench/test_gpu_memory.py
@@ -382,6 +388,12 @@ jobs:
         with:
           python-version: "3.11"
       # the tests of .github/tests.tsv, written by scripts/every_test_runs.py --write
+      - name: the content of every model file of the lists is on record (no network)
+        if: ${{ !cancelled() }}
+        run: python scripts/model_files_ahead.py check
+      - name: the daily step that fetches them (a made-up Hub in a temp folder; no network)
+        if: ${{ !cancelled() }}
+        run: python scripts/test_model_files_ahead.py
       - name: a row above the size limit this bench sets for a phone needs an exception, the rest of its list stands (no device, no network)
         if: ${{ !cancelled() }}
         run: python scripts/test_rows_too_large.py

@@ -205,7 +205,7 @@ without a person, then ends. It can be started at any time and twice. Its state 
    named release does not wait for it, and the next newest build does.
    A version that was taken out leaves its week to one more, which may land the same day; when that one is taken out too,
    the next waits until the week is over. After a `drop`, `beside_auto` off is what keeps the next one away.
-2. It prepares the request with `scripts/version_trigger.py`, on the page host where `ops/local-paths.json` names one.
+2. It prepares the request with `scripts/version_trigger.py`, on `road_host` or, without it, `page_host` where `ops/local-paths.json` names one.
 3. It puts the lines beside the pin onto main, in one commit, when a person approved the request or the switch
    `beside_auto` is on in this checkout's own `ops/autopilot/switch.local.json`. The switch covers less than a person
    can: every check of the workflow ran and passed (one that is red by chance, with the lines or without them, counts for
@@ -296,13 +296,14 @@ Keys of the untracked `ops/local-paths.json`, all optional:
 
 | Key | What it names |
 |---|---|
-| `page_host`, `page_host_dir` | the machine that prepares and checks, by ssh, and a folder there; without them it runs here |
+| `road_host`, `road_host_dir`, `road_host_quiet` | the main host and folder for the road alone, with an optional quiet file. These replace all three page keys together and leave page builds alone |
+| `page_host`, `page_host_dir` | the main host and folder for preparations and checks by ssh without the road keys. Without either pair the road runs here |
 | `page_host_quiet` | a file there: while it exists nothing starts. While the checks run it holds a line of theirs, which goes at their end |
 | `quiet_hours` | a file there with the hours in which something is measured, a line `START END words` each, in seconds since 1970: the checks begin only when none of them meets their own time. They add a line of their own that begins with `#`, for people only |
 | `quiet_mark` | a file there that exists while something is measured. For either of the two the checks end at once, a minute and a half before a booked hour at the latest, and begin again when they can |
-| `checks_host` | a computer that is asked for the checks before the page host, with the same folders and files. It gets a clone of this repository and the lengths of the phones' runs, nothing else. When the checks had to end there for a measurement, they begin again on the page host |
-| `checks_free_gb` | so much memory has to be free before the checks begin; without it nobody looks |
-| `checks_host_minutes`, `checks_minutes` | how long the checks take on `checks_host` (60 without it) and on the page host (240) |
+| `checks_host` | a computer that is asked for the checks before the main host, with the same folders and files. It gets a clone of this repository and the lengths of the phones' runs, nothing else. When the checks had to end there for a measurement, they begin again on the main host |
+| `checks_free_gb`, `checks_disk_gb` | so much memory, and so much room on the disk of that folder, has to be free before the checks begin; without them nobody looks |
+| `checks_host_minutes`, `checks_minutes` | how long the checks take on `checks_host` (60 without it) and on the main host (240) |
 | `checks_at_once` | how many steps of the checks run side by side there, a number from 1 to 64; without it one after the other |
 | `mac_timing_lock` | a file here: while it holds a line, git and the reading of numbers wait |
 | `pending_moves` | a folder of prepared pin moves: `NAME.ready` with the lines `patch FILE` and, when it has a day, `monday YYYY-MM-DD` (or a JSON object of the two), and `NAME.landed` or `NAME.restored` once it is on main or taken back |

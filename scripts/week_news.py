@@ -215,6 +215,11 @@ def collect(store, now, facts):
         done = [c for c in known if c["kind"] != "first" and c["end"] and c["end"]["numbers"]]
         news = max(done, key=lambda c: c["end"]["ended"], default=None)
         facts.update(weeks=weeks, news=news)
+        import other_repository
+        route = other_repository.route(ROOT)
+        if route:
+            runs = [run for run, claim in zip(runs, claims) if claim and claim.get("devices")
+                    and not (route.cloud | route.keys) & set(claim["devices"])]
         facts["lines"] = [data.decode("utf-8", "replace").strip() for data in pool.map(store.read, [f"state/{r}/line.tsv" for r in runs]) if data]
         if weeks and not weeks[-1]["end"]:
             run = f"state/{weeks[-1]['run']}/"

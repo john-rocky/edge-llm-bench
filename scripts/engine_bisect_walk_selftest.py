@@ -464,8 +464,8 @@ def test_home(world, root):
           and "Permission denied (publickey)." in told[0] and "port 22: Connection refused" in told[1], str(told))
     plain = ("kex_exchange_identification: read: Connection reset by peer", "Connection closed by remote host")
     check("... and an error that names nobody stays as it is", [str(alias.error("copying x", x)) for x in plain] == [f"copying x: {x}" for x in plain])
-    real = os.path.join(root, "var", "home", "ann")
-    os.makedirs(real)
+    os.makedirs(os.path.join(root, "var", "home", "ann"))
+    real = os.path.realpath(os.path.join(root, "var", "home", "ann"))     # the temporary folder may itself be reached by a link
     os.symlink(os.path.join(root, "var", "home"), os.path.join(root, "home"))
     with patch.dict(os.environ, {"HOME": os.path.join(root, "home", "ann")}):
         h = os.environ["HOME"]

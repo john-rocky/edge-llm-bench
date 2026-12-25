@@ -28,7 +28,7 @@ whose lines stand in the sheet and whose silence is a finding (other_programs). 
 logs/dashboard-job/morning/<date>.md.
 
 Reads only: it takes no hold and no lock, starts nothing on a phone that somebody holds, gives every probe PROBE_S
-(adb ADB_S), all of them PROBES_S and itself BUDGET_S; what did not answer is one line of the sheet. Its own failure: exit 1, a line in morning/FAILED and no
+(adb ADB_S), all of them LOOK_S and itself BUDGET_S; what did not answer is one line of the sheet. Its own failure: exit 1, a line in morning/FAILED and no
 new morning/last.json, which `--if-missed` (the shared firing's last step) reads, and a person is called about it the same
 morning, once.
 
@@ -219,7 +219,7 @@ DIRECTION_DAYS = 30     # changed.leans reads 14 nights of them
 MISSED_H = 26           # --if-missed: a report younger than this was not missed
 PROBE_S = 8             # a question to the machine, at most
 ADB_S = 5               # one to an adb server or a phone
-PROBES_S = 25           # all of them together: the rest of BUDGET_S is the sheet's
+LOOK_S = 50             # all of them together: the rest of BUDGET_S is for the sheet and the call
 BUDGET_S = 300          # over it there is no sheet, so it is far above what one takes; night_report_guard.LIMIT_S is longer
 SLOW_S = 60             # a sheet that takes longer says so, and where it was then
 # words of a device's own log that say more than the ledger's reason: (pattern, words, the step). The job's note about a
@@ -366,7 +366,7 @@ class Probes:
 
     def run(self, cmd, cwd=ROOT, limit=None):
         """What the command printed, or None. What gave no answer in its time, or had none left, stands in `silent`."""
-        left, t = min(limit or PROBE_S, PROBES_S - self.spent), time.monotonic()
+        left, t = min(limit or PROBE_S, LOOK_S - self.spent), time.monotonic()
         try:
             if left <= 0:
                 raise subprocess.TimeoutExpired(cmd, 0)
@@ -427,6 +427,8 @@ class Probes:
         if self.tree is None:       # asked once for every checkout
             out = self.run(["git", "ls-tree", "-d", "--name-only", "origin/main", "results/raw/"])
             self.tree = None if out is None else {os.path.basename(p) for p in out.splitlines()}
+            if self.tree is not None and dashboard_post.other.route(ROOT):
+                self.tree.update(dashboard_post.other.folders(ROOT, switch_state(ROOT)[0].get("push_bench")))
         return None if self.tree is None else set(names) & self.tree
 
     def pins(self):
@@ -851,6 +853,9 @@ def parts_of(now, cut, rows, sessions, posts, plan, planned, lost, there, asked,
     out, good, named = [], collections.defaultdict(set), collections.defaultdict(set)
     posted, held = {n: p for p in posts for n in (p.get("dirs") or "").split()}, {x["what"]: x for x in waiting}
 
+    def where(k):
+        return "in the other repository" if k in dashboard_post.other.keys(ROOT) else "on main"
+
     def name(k, n, d):       # a run by hand has a campaign name of its own
         return plan[k]["tags"].get(d.get("cells")) or run_tag(n, d)
 
@@ -870,7 +875,7 @@ def parts_of(now, cut, rows, sessions, posts, plan, planned, lost, there, asked,
         if there is None:
             return next_of(n)
         if n in there:
-            return "nothing, what it has is on main"
+            return "nothing, what it has is " + where(k)
         if not d.get("admitted") or any(m != n and s.get("admitted") and s.get("device_key") == k and s.get("cells") == f and s["at"] > d["at"] for m, s in sessions.items()):
             return "nothing, it was measured since"
         return "nothing yet, its post waits or runs; when none comes, the next sheet names it"
@@ -890,7 +895,7 @@ def parts_of(now, cut, rows, sessions, posts, plan, planned, lost, there, asked,
                 held_in = min([of - out_of_it] * bool(out_of_it) + ([] if less is None else [have - less]), default=None)
                 share = "whole" if not of else f"not all of its {of} rows" if held_in is None else f"{max(held_in, 0)} of {of} rows" if held_in < of else f"all {of} rows"
                 out.append(f"{k} {name(k, n, d)}: kept, {share}{', a later firing measures the others again' if have < of else ''}, "
-                           + ("on main" if n in (there or ()) else f"not on main yet; next: {next_of(n)}")
+                           + (where(k) if n in (there or ()) else f"not {where(k)} yet; next: {next_of(n)}")
                            + (f"; kept back: {', '.join(back[:3])}{f' and {len(back) - 3} more' if len(back) > 3 else ''}" if back else ""))
                 continue
             words, cause = cut_words(r, sessions, n, d)
@@ -918,7 +923,7 @@ def parts_of(now, cut, rows, sessions, posts, plan, planned, lost, there, asked,
             good[k].add(f)
             named[k].add(f)
             have, of = rows_of(n, d)
-            out.append(f"{k} {name(k, n, d)}: kept, {f'{have} of {of} rows' if of else 'whole'}, on main; its sitting left no line in the ledger")
+            out.append(f"{k} {name(k, n, d)}: kept, {f'{have} of {of} rows' if of else 'whole'}, {where(k)}; its sitting left no line in the ledger")
     for k, files in planned.items():       # planned, and no sitting says anything of it
         rest = [f for f in files if f in plan[k]["left"] and f not in named[k]]
         if rest:
@@ -1351,8 +1356,29 @@ def known_now():
             forms[key] = hold_eta.built_forms(rows, dev["identifier"], hold_eta.files_gone(job.LOG_DIR, key))
         return forms[key]
     job.forms_there = forms_there
-    return dict(rows=rows, admitted=(job.regression_watch.load_admission(ROOT) if dumb else job.load_admission()),
+    # (render_dashboard's own reader stops at a SESSION.json that holds something else than an object)
+    return dict(rows=rows, admitted=(job.load_admission(job.regression_watch.load_admission(ROOT)) if dumb else job.load_admission()),
                 skip=job.regression_watch.retake_sitting_dirs(ROOT), session_cells=job.load_session_cells(), session_gate=job.load_session_gate())
+
+
+def without_records(week, monday):
+    """The lines about this week's runs whose folder is not in this checkout, `week`: Forecast. One for those the last commit has
+    (gone_runs.taken_away: no clone that was made without them), one for those that are nowhere."""
+    def of_week(runs):
+        return {c: f"{naive(t):%m-%d}" for got in runs.values() for t, c in got if naive(t) >= naive(monday)}
+
+    def line(kind, runs, days, then):
+        names = ", ".join(os.path.basename(c) for c in runs)
+        what = f"a run of {days[runs[0]]} has" if len(runs) == 1 else f"{len(runs)} runs of this week have"
+        return Finding(f"gone:{kind}", False, f"{what} no records here: {names}{then}", "", "")
+    out, lost, days = [], of_week(week.lost), of_week(week.sessions)
+    away = sorted(job.gone_runs.taken_away(ROOT, list(days)))
+    if lost:
+        why = job.gone_runs.unavailable(ROOT, lost) or "the last commit has none either"
+        out.append(line("nowhere", sorted(lost), lost, f"; {why}, so no list counts as done by it and the week runs what it lacks"))
+    if away:
+        out.append(line("here", away, days, f"; the week counts by the last commit, which has them: `git checkout HEAD -- {' '.join(away)}` brings them back"))
+    return out
 
 
 def night_runs(schedule, key, dev, start, known, made):
@@ -1395,7 +1421,8 @@ class Forecast:
         self.schedule, self.devices = schedule, schedule["devices"]
         self.now = now
         self.known = dict(known, session_gate={c: {"releases": g["releases"]} for c, g in known["session_gate"].items() if g.get("releases")})
-        self.sessions = job.device_sessions(schedule, known["rows"], known["admitted"], known["skip"])
+        self.lost = {}
+        self.sessions = job.device_sessions(schedule, known["rows"], known["admitted"], known["skip"], lost=self.lost)
         self.own = own if own is not None else {
             k: v["loaded"] for k, v in job.own_firings(schedule, loaded=lambda label: bool(probes.loaded(label))).items()}
         self.probes, self.new = probes, set()       # new: the lists that came into this checkout since the week began
@@ -1584,13 +1611,17 @@ class Forecast:
 def load_sessions(since, top=None):
     """{campaign dir name: its SESSION.json, "at": when it ended} of the sittings that ended since `since`."""
     out = {}
-    raw, first = os.path.join(top or ROOT, "results", "raw"), f"{since - datetime.timedelta(days=1):%F}"
+    first = f"{since - datetime.timedelta(days=1):%F}"
     own = job.own_lists()       # the list as the schedule spells it: the plan is asked by that name
-    for name in sorted(os.listdir(raw)) if os.path.isdir(raw) else []:
-        f = os.path.join(raw, name, "SESSION.json")
-        if name[:10] < first or job.DASHBOARD_CAMPAIGN not in name or not os.path.isfile(f):
+    local = job.gone_runs.sessions(top or ROOT)
+    committed = job.gone_runs.of_commit(ROOT) if top is None else {}
+    for camp in sorted(local.keys() | committed.keys()):
+        name = os.path.basename(camp)
+        if name[:10] < first or job.DASHBOARD_CAMPAIGN not in name:
             continue
-        d = read_json(f, {})
+        d = read_json(local[camp], {}) if camp in local else committed[camp]
+        if d.get("campaign") in committed and d["campaign"] != camp:
+            continue   # the same sitting under a new name
         if when(d.get("ended")) and when(d["ended"]) >= since:
             # a list that is only for the spread by chance has run, though no table takes its numbers
             out[name] = dict(d, at=when(d["ended"]), cells=own.get(f"results/raw/{name}", d.get("cells")), admitted=bool(d.get("admitted") or d.get("spread_only")))
@@ -1845,7 +1876,17 @@ def held_now(schedule, now, sessions, rows, posts, probes, seen=(), top=None, cu
                                                   and s.get("device_key") == row["device"] and row["started"] <= s["at"] <= row["ended"])
         x = {"device": d.get("device_key"), "what": name, "since": d["at"], "next": "nothing before a person", "person": True}
         owed = post is None and top is None and next((o for o in job.owed_posts(d.get("device_key")) if f"results/raw/{name}" in o["dirs"]), None)
-        if owed and owed["tries"] < job.POST_TRIES:
+        route = dashboard_post.other.route(top or ROOT)
+        key = route and route.matches(d)
+        if key and not (post and re.search(r"=(HOLD|FAIL)\b", post.get("check") or "")):
+            if name in listed:
+                continue
+            owed = next((o for o in job.owed_posts(key) if f"results/raw/{name}" in o["dirs"]), None)
+            retry = owed and owed["tries"] < job.POST_TRIES
+            x.update(why="waiting for the other repository", person=not retry,
+                     next="the next firing tries again" if retry else "check the other repository and post again",
+                     step=here(f"python3 scripts/dashboard_post.py {raw(dirs)}", top))
+        elif owed and owed["tries"] < job.POST_TRIES:
             x.update(why="its post did not end", person=False, next="nothing, the next firing posts it by itself")
         elif post is None:
             ended = f": its sitting ended {row['verdict']}" if row and row["verdict"] != "OK" else ""
@@ -2399,6 +2440,11 @@ def versions(rows, sessions, devices, plan, now, cut, lines, found, off, came=()
     return [ln for tag, got in sorted(out.items()) for ln in [*got, f"{tag}: next: {turn[tag]}"]], calls
 
 
+def older_answers(rows, cut, before=None):
+    """A pair has one final ledger line. Only the first sheet after it carries the answer."""
+    return [r["words"] for r in rows if r["device"].startswith("older-") and r["ended"] >= cut and (not before or r["ended"] > before)]
+
+
 def open_falls():
     """[line] of the falls between two versions that no session has settled yet, from the file the news leave here. A fall in memory is not stated as one."""
     out = []
@@ -2822,7 +2868,7 @@ def build(schedule, now, probes, before=None, earlier=None):
     for r in known["rows"]:
         if job.DASHBOARD_CAMPAIGN in r["campaign"] and r["campaign"] not in known["admitted"]:
             young[r["campaign"]] = max(filter(None, (young[r["campaign"]], job.parse_ts(r["timestamp"]))), default=None)
-    young = {c for c, t in young.items() if t and now - naive(t) < datetime.timedelta(hours=12)}
+    young = {c for c, t in young.items() if t and now - naive(t) < datetime.timedelta(hours=12) and job.gone_runs.is_here(ROOT, c)}
     known["rows"] = [r for r in known["rows"] if r["campaign"] not in young]
     week = Forecast(schedule, known, probes, now)
     with_change, schedule = schedule, job.schedule_at(schedule, now)        # `with_change`: the lists for some days in it too
@@ -2851,7 +2897,7 @@ def build(schedule, now, probes, before=None, earlier=None):
     planned = week.planned(max(cut, monday), now)
     should = [f"firing {k or 'shared'} {due:%H:%M}: {what}, {words}" for k, got in fires.items() for due, what, words in got if due >= cut]
     should += [f"{k}: {', '.join(plan[k]['tags'][f] for f in files)}" for k, files in planned.items() if files]
-    findings += timer_findings(schedule, probes) + each('"morning_asks" in ops/local-paths.json', programs, other=[])
+    findings += timer_findings(schedule, probes) + without_records(week, monday) + each('"morning_asks" in ops/local-paths.json', programs, other=[])
     for k, got in fires.items():
         last = [f for f in got if f[0] >= cut]
         machine = k is not None and devices.get(k, {}).get("platform") not in job.FIRING_PLATFORMS
@@ -2948,6 +2994,7 @@ def build(schedule, now, probes, before=None, earlier=None):
                    + (f"; {begin(r['words'][4:], 200)}" if r["words"].startswith("ok; ") else ""))
     of = {(k, f) for k, files in planned.items() for f in files}
 
+    ran += older_answers(rows, cut, before)
     ran += [line for k, dev in devices.items() if dev.get("platform") == "android" for line in no_lines_beside(k, dev, sessions, monday)]
     more, f = each("what works beside the phones' job", other_programs, devices, rows, now, cut, other=([], []))
     ran, findings = ran + more, findings + f + each('"morning_marks" in ops/local-paths.json', standing_marks, now, other=[])
@@ -2969,6 +3016,7 @@ def build(schedule, now, probes, before=None, earlier=None):
     pages = [f"{len(mine)} posts: {len(held)} held by the session check, {sum((p.get('push_bench') or '').startswith('pushed') for p in mine)} pushed, "
              f"{len(built_now)} pages built, {len(out)} published" + (f" (last {out[-1]['at']:%m-%d %H:%M})" if out else ""),
              f"the page is of {datetime.datetime.fromtimestamp(built):%m-%d %H:%M}" if built else "the page's age was not read"]
+    pages += [f"{p['dirs']}: {p['push_bench']}" for p in mine if re.search("other repository|not published here", p.get("push_bench") or "")]
     pages += dict.fromkeys(f"marked by the session check, not held for it: {job.one_line(text, 300)}"
                            for p in mine for text in MARKED.findall(p.get("note") or ""))
     gone = probes.loaded(PAGE_JOB) is False and PAGE_JOB.rpartition(".")[2] not in job.local_path("timers_off").replace(",", " ").split()
@@ -3023,7 +3071,7 @@ def build(schedule, now, probes, before=None, earlier=None):
     blocked = {}
     for k, dev in devices.items():
         if dev.get("platform") == "ddp":
-            if case := lab_case(k, job.ddp_tried(k, job.ddp_window(dev, now.astimezone())[1])):
+            if case := lab_case(k, job.ddp_tried(k, job.ddp_window(dev, now.astimezone())[1], rows=known["rows"])):
                 findings.append(case)
         mine = [r for r in rows if r["device"] == k]
         if not mine:
@@ -3937,7 +3985,7 @@ def call_out(text):
         print(text, end="")
         return sys.stdout.isatty(), "printed (no morning_call in ops/local-paths.json)"      # into a log: nobody was told
     try:
-        p = subprocess.run(["/bin/sh", "-c", cmd], input=text, text=True, capture_output=True, timeout=20)
+        p = subprocess.run(["/bin/sh", "-c", cmd], input=text, text=True, capture_output=True, timeout=60)
     except (OSError, subprocess.SubprocessError) as e:
         return False, f"the call-out command did not end: {type(e).__name__}"
     return p.returncode == 0, f"called (exit {p.returncode})" + (f": {job.one_line(p.stderr, 160)}" if p.returncode else "")
@@ -4033,9 +4081,19 @@ def main(argv=None):
         write_whole(os.path.join(MORNING, "state.json"), json.dumps(state, indent=1))
         own = [f for f in facts["findings"] if not (f.after and state.get(f.id, {}).get("by"))]      # what follows from another one waits with it
         stands, notes = standing(own, day_notes(), now, sent is not False, facts["silent"])
+        seconds = round(time.monotonic() - t0, 1)
+        if stands and not args.at:
+            # Save the weekly letter before since.json postpones the next reminder.
+            # The report can die before the separate sender ever sees last.json.
+            try:
+                import heartbeat
+                heartbeat.queue_week(now, seconds)
+            except (ImportError, OSError, ValueError) as error:
+                print(f"weekly heartbeat could not be queued: {error}", file=sys.stderr)
+                notes = day_notes()  # retry on the next report
         write_whole(os.path.join(MORNING, "since.json"), json.dumps(first_days(notes, facts["since"], now), indent=1))
         write_whole(os.path.join(MORNING, "last.json"), json.dumps({"at": now.isoformat(timespec="seconds"), "left_out": facts["left_out"], "left_out_before": earlier,
-                                                                   "seconds": round(time.monotonic() - t0, 1), "called": len(calls) if sent else 0,
+                                                                   "seconds": seconds, "called": len(calls) if sent else 0,
                                                                    "sent": sent, "standing": stands, **({"untold": len(calls)} if sent is False else {})}))
         if not job.LOCAL_PATHS.startswith(MORNING) and read_json(job.LOCAL_PATHS, {}):      # what the next one uses if this file cannot be read then
             write_whole(os.path.join(MORNING, "local-paths.json"), json.dumps(read_json(job.LOCAL_PATHS, {}), indent=1))

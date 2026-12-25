@@ -22,6 +22,7 @@ import time
 from unittest import mock
 
 import beside_failures  # noqa: E402
+import published_devices  # noqa: E402
 import release_road as rr
 import version_trigger_selftest as vts
 from version_trigger_selftest import CPU, GPU, commit, git, put, read
@@ -112,6 +113,8 @@ class World:
             for file in (SCRIPTS.parent / folder).glob("*.py"):
                 shutil.copyfile(file, root / folder / file.name)
         shutil.copyfile(SCRIPTS.parent / "android/phone-settings.json", root / "android/phone-settings.json")
+        (root / "devices").mkdir()
+        shutil.copyfile(SCRIPTS.parent / "devices/unpublished.tsv", root / "devices/unpublished.tsv")
         put(root / "scripts/data", "version_moves.json", dict(places=MOVES))
         recorded = put(temp, "recorded.json", vts.engine_pins(NEW))
         self.newest = put(temp, "newest.json", {"llama.cpp": "b100", "executorch": "v1.5.1", "mlx-swift": "0.33.0", "mlx-swift-lm": "3.33.0"})
@@ -368,6 +371,21 @@ def two_phones(w):
     schedule["devices"]["second"] = {**schedule["devices"]["phone"], "display": "Second"}
     w.push({SCHEDULE: schedule})
     git(w.top, "pull", "-q")
+
+
+@case()
+def phone_without_public_numbers(w):
+    """a phone whose numbers are not published gets its lines like every other, and the commit names it"""
+    named = published_devices.names()[0]
+    schedule = json.loads(w.on_main(SCHEDULE))
+    schedule["devices"]["phone"]["display"] = named
+    w.push({SCHEDULE: schedule})
+    git(w.top, "pull", "-q")
+    w.switch(beside_auto=["android"])
+    said = w.tick()
+    assert "went onto main" in said and w.beside() == 3, said
+    message = git(w.origin, "log", "-1", "--format=%B", "main")
+    assert f"Phone: {named}\n" in message, message
 
 
 @case()
@@ -3058,6 +3076,9 @@ def free(w):
     say = lambda **more: rr.free_here({**ask, **more}).get("why")       # noqa: E731
     assert say() is None and not quiet.exists() and not hours.exists()
     assert say(gb=41) == "40 GB of memory are free there and the checks need 41"
+    with mock.patch.object(rr.shutil, "disk_usage", return_value=mock.Mock(free=30 * 1024 ** 3 - 1)) as looked:
+        assert say(disk=30) == "29 GB of disk are free there and the checks need 30" and say(disk=29) is None and say() is None
+    assert looked.call_args_list == [mock.call(str(SCRIPTS))] * 2
     for text, words in (("", "it is kept quiet"), ("a measurement\n", "it is kept quiet"), (f"{runs}\n", None), (f"{runs}\nx\n", "it is kept quiet")):
         quiet.write_text(text)
         assert say() == words and quiet.read_text() == text, (text, say())
@@ -3105,6 +3126,72 @@ def free(w):
 TWO_HOSTS = dict(page_host="stand-in", page_host_dir="~/page", checks_host="other", checks_free_gb=50)
 
 
+@case()
+def road_host(w):
+    """the road can name its own computer without handing the page to a job"""
+    import dashboard_post
+    here = dashboard_post.page_host(w.top)
+    keys = dict(road_host="stand-in", road_host_dir="~/work", road_host_quiet="/quiet")
+    w.paths(**keys)
+    assert dashboard_post.page_host(w.top) == here == (None, None)
+    rel = rr.Release(str(w.top), "litert-lm", NEW)
+    road = rr.Road(str(w.top))
+    place, = road.places(rel)
+    assert place.name == keys["road_host"] and place.words == "the road host" and road.needs(rel, place)["quiet"] == "/quiet"
+    w.paths(**{**TWO_HOSTS, "page_host": "bad name", "page_host_dir": "..", "page_host_quiet": "bad", **keys})
+    road = rr.Road(str(w.top))
+    first, second = road.places(rel)
+    assert [p.name for p in (first, second)] == [TWO_HOSTS["checks_host"], keys["road_host"]]
+    assert first.home == second.home == '"$HOME"/work/road'
+    assert [road.needs(rel, p) for p in (first, second)] == [dict(quiet="/quiet", minutes=m, gb=50) for m in (60, 240)]
+    w.paths(**TWO_HOSTS, page_host_quiet="/page", road_host="third", road_host_dir="~/work")
+    road = rr.Road(str(w.top))
+    assert all("quiet" not in road.needs(rel, p) for p in road.places(rel))
+
+
+@case()
+def road_keys(w):
+    """a part of the road's address stops for a person even with a page host"""
+    def stopped(keys, why):
+        w.paths(**TWO_HOSTS, **keys)
+        try:
+            rr.Road(str(w.top))
+        except rr.Held as e:
+            assert e.person and str(e) == why, e
+        else:
+            raise AssertionError(keys)
+    stopped(dict(road_host="third"), "road_host_dir in ops/local-paths.json is missing")
+    for keys in (dict(road_host_dir="~/work"), dict(road_host_quiet="/quiet"), dict(road_host_quiet=None)):
+        stopped(keys, "road_host in ops/local-paths.json is missing")
+    for key, bad in (("road_host", "bad name"), ("road_host_dir", "~/.."), ("road_host_quiet", "relative"), ("road_host_quiet", 1)):
+        stopped({**dict(road_host="third", road_host_dir="~/work"), key: bad}, f"{key} in ops/local-paths.json cannot be used")
+
+
+@case()
+def road_words(w):
+    """the road names the computer that takes over the checks and sends the request back"""
+    os.environ.update(w.env)
+    w.paths(checks_host=TWO_HOSTS["checks_host"], road_host="stand-in", road_host_dir="~/work")
+    with mock.patch.object(rr.There, "look", side_effect=[dict(kind=rr.GAVE_WAY, why="busy", ended=1), None]), \
+            mock.patch.object(rr.Road, "begin", lambda self, rel, tip, run, folder, places: places[0]), mock.patch.object(rr, "TICK_S", 0):
+        assert rr.main(["--root", str(w.top), "tick"]) == 0
+    assert "all of them begin again on the road host" in " ".join(row["reason"] for row in w.ledger())
+    rel = rr.Release(str(w.top), "litert-lm", "v0.22.0")
+    checks, main = rr.Road(str(w.top)).places(rel)
+    w.paths(**TWO_HOSTS)
+    old, _ = rr.Road(str(w.top)).places(rel)
+    for n, (place, words) in enumerate(((old, "did not come back from the page host"), (checks, "did not come back from the computer for the checks"),
+                                       (main, "did not come back from the road host"), (main, "the road host sent"))):
+        if n == 3:
+            put(w.bin / "host", "work/road/runs/test/back/bad name", "")
+        try:
+            place.bring("test", str(w.temp / str(n)))
+        except rr.Held as e:
+            assert words in str(e), e
+        else:
+            raise AssertionError(words)
+
+
 def two_hosts(w):
     """A computer for the checks beside the page host -> (their folders, how much memory one has, its runs)."""
     first, second = w.bin / "other", w.bin / "host"
@@ -3125,6 +3212,7 @@ def second_host(w):
         print("SKIP second_host: no setsid here (the hosts are Linux machines)")
         return
     for wrong, words in ((dict(checks_free_gb="50"), "checks_free_gb in ops/local-paths.json is no number from 0 to 1024"),
+                         (dict(checks_disk_gb=-1), "checks_disk_gb in ops/local-paths.json is no number from 0 to 1024"),
                          (dict(checks_minutes=901), "checks_minutes in ops/local-paths.json is no number from 0 to 900"),
                          (dict(checks_host="a b"), "checks_host in ops/local-paths.json cannot be used"),
                          (dict(quiet_hours="hours"), "quiet_hours in ops/local-paths.json cannot be used")):

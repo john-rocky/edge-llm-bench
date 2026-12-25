@@ -462,7 +462,11 @@ def bundle_lacks(store, item, source, sent=False):
 
 
 def send_bundle(dev, item, source, timeout):
-    """Copy a bundle of this host into the app -> '' or what went wrong."""
+    """Copy a bundle of this host into the app -> '' or what went wrong. A link is copied as the link itself, with exit
+    code 0, and leads nowhere on the phone: a bundle that holds one is not sent."""
+    links = sorted(p.relative_to(source).as_posix() for p in Path(source).rglob("*") if p.is_symlink())
+    if links:
+        return f"{len(links)} of its entries on this host are links, not files, the first {links[0]}"
     rc, out = call(["xcrun", "devicectl", "device", "copy", "to", *container(dev), "--source", str(source),
                     "--destination", BUNDLES + item.bundle], timeout=timeout)
     return "" if rc == 0 else " ".join(out.split())[-160:] or f"exit {rc}"

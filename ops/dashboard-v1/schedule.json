@@ -655,6 +655,13 @@
           "_rungs_doc": "Since 2026-12-20: as part b."
         },
         {
+          "tag": "n",
+          "cells": "matrices/dashboard-native-v1-mac.cells",
+          "own_set": "matrices/dashboard-native-v1-mac.cells",
+          "expected_hours": 0.6,
+          "_doc": "The 1,024 / 256 task for the files of Gemma 4 and Qwen3 4B and of the two large models that parts t, u, b and a run, behind them as on the iPhone. 17 rows of 4 runs with a 60 s rest each. expected_hours is an estimate (no run has used the file yet)."
+        },
+        {
           "tag": "k",
           "cells": "matrices/dashboard-tracked-v1-mac.cells",
           "own_set": "models/tracked-models.json",
@@ -1322,7 +1329,7 @@
           "tag": "native",
           "cells": "matrices/dashboard-native-v1-ios.cells",
           "own_set": "matrices/dashboard-native-v1-ios.cells",
-          "expected_hours": 1.1
+          "expected_hours": 2.1
         },
         {
           "tag": "k",

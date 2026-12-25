@@ -3,11 +3,11 @@
 measure?
 
 find(repo, name) answers it from the content, whatever snapshot of the Hub cache holds it, and not from the cache's
-`refs/main`: a download of any other file of the same repo moves that to a snapshot folder that lacks the first file
-(2026-12-23, two files of a night's lists). What is measured is what models/measured-files.json names (one entry per file: its sha256,
-its size, the date since which it is measured, and a commit of the repo that has it), so a file replaced on the Hub under
-the same name does not change the measured thing by itself. A row that names a commit means the content at that commit:
-the same bytes under another commit are the same file. For a file no entry names, `refs/main` still says which one it is.
+`refs/main`: a download of any other file of the same repo moves that to a snapshot folder that lacks the first file.
+models/measured-files.json records the sha256, size, effective date and source commit of each pinned file. A file
+replaced on the Hub under the same name keeps its existing pin. A row that names a commit means
+the content at that commit: the same bytes under another commit are the same file. For a file no entry names,
+`refs/main` still says which one it is.
 
 Nothing here writes, downloads or asks the Hub. Standard library only.
 
@@ -24,7 +24,8 @@ import re
 import sys
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-RECORD = os.path.join(ROOT, "models", "measured-files.json")
+# BENCH_MEASURED_FILES names another record: the tests' made-up files, or a trial of a new file beside the measured one
+RECORD = os.environ.get("BENCH_MEASURED_FILES") or os.path.join(ROOT, "models", "measured-files.json")
 TRACKED = os.path.join(ROOT, "models", "tracked-models.json")    # the files followed over time, each with its commit
 RECIPES = os.path.join(ROOT, "models", "ortgenai-recipes.json")  # the ONNX folders, every file of them, by commit
 
@@ -143,6 +144,15 @@ def content_at(repo, name, revision):
     """The content of a file at a commit as our own lists have it (the record, the tracked files, the ONNX recipes) ->
     an entry with sha256 and bytes, None when none of them names that commit of it. `name` None: an MLX folder, whose
     sha256 is model_bits.content_key of its files."""
+    return _by_commit().get((repo, name, revision))
+
+
+def names_at(repo, revision):
+    """{name: entry} of every file of a repo whose content at a commit our own lists have."""
+    return {name: entry for (r, name, commit), entry in _by_commit().items() if (r, commit) == (repo, revision) and name}
+
+
+def _by_commit():
     stamps = tuple(os.stat(path).st_mtime_ns if os.path.exists(path) else None for path in (RECORD, TRACKED, RECIPES))
     key = (RECORD, TRACKED, RECIPES)
     if _COMMITS.get(key, (None,))[0] != stamps:
@@ -170,7 +180,7 @@ def content_at(repo, name, revision):
         walk(docs.get(TRACKED))
         walk(docs.get(RECORD))
         _COMMITS[key] = (stamps, known)
-    return _COMMITS[key][1].get((repo, name, revision))
+    return _COMMITS[key][1]
 
 
 def recorded(repo, name):
@@ -246,6 +256,8 @@ def missing_volume(path):
 def size_of(path):
     """The bytes behind a path, None when it leads to no file."""
     try:
+        if os.path.realpath(path).endswith(".incomplete"):
+            return None
         return os.path.getsize(path) if os.path.isfile(path) else None
     except OSError:
         return None
@@ -259,9 +271,10 @@ def hub_name(name, revision=None):
     return m[1] + m[3] if m and (revision or "").startswith(m[2]) else name
 
 
-def find(repo, name, revision=None, sha256=None, size=None, hub=None):
+def find(repo, name, revision=None, sha256=None, size=None, hub=None, read_bytes=True):
     """Where this computer has the file `name` of `repo` that is measured -> Found.
 
+    With read_bytes=False the caller checks unnamed copies later, outside timing runs.
     Which content that is, first that applies: `sha256` (and `size`) of the caller; the content at `revision` (a commit,
     for a row that names one), under whatever commit it is here, or that commit's own snapshot when no list of ours has
     its content; the record's entry; with none of them, the snapshot the cache's own refs/main names (_unrecorded)."""
@@ -290,7 +303,7 @@ def find(repo, name, revision=None, sha256=None, size=None, hub=None):
         have = size_of(path)
         if have is None or want.get("bytes") not in (None, have):
             continue
-        if have > SMALL:
+        if not read_bytes or have > SMALL:
             return Found(UNREAD, path, None, want, "its name in the cache does not tell its sha256", path)
         if sha256_of(path) == want["sha256"]:
             return Found(HERE, path, want["sha256"], want, "", path)
@@ -364,7 +377,7 @@ def find_folder(repo, revision, hub=None):
     content (content_at) -> its path; the commit's own path when none is here."""
     own = os.path.join(repo_dir(repo, hub), "snapshots", revision)
     want = content_at(repo, None, revision)
-    if want and not os.path.exists(os.path.join(own, "config.json")):
+    if want and folder_key(own) != want["sha256"]:
         return next((folder for folder in snapshots(repo, hub) if folder_key(folder) == want["sha256"]), own)
     return own
 

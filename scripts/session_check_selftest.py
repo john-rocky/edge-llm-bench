@@ -1481,6 +1481,64 @@ def named_build_cases(tmp, raw, hist):
            f"a release beside the pin, {'with its row' if line else 'which no row asked for'}: {said or 'no engine-stamp'}")
 
 
+def named_build_note_cases(tmp, hist):
+    # Use a pin with more digits than one older build, so sorting the labels would put them in the wrong order.
+    top = os.path.join(tmp, "named-pins")
+    raw_pins = os.path.join(top, "results", "raw")
+    os.makedirs(raw_pins)
+    subprocess.run(["git", "init", "-q", top], check=True)
+    os.makedirs(os.path.join(top, "android"))
+    pin, older, second, equal, newer, beside = "b12986", "b11469-snapdragon", "b8999", "b12986-snapdragon", "b13368", "b10903"
+    registry = os.path.join(top, "android", "engine-pins.json")
+    with open(registry, "w") as fh:
+        json.dump({"android_pins": {"llama.cpp": pin}, "llama.cpp": {b: {} for b in (older, second, equal, newer, beside)}}, fh)
+    long = "native-benchmark-1024x256"
+    small = "fake/Small-GGUF"
+    unpinned = [ddp_record(i, "llama.cpp", pin, small) for i in range(3)]
+
+    def runs(model, label):
+        rows = [ddp_record(i, "llama.cpp", label, model, long, 1024) for i in range(3)]
+        for row in rows:
+            row["conditions"]["engineBuild"] = label
+            row["metrics"]["generatedTokenCount"] = row["parameters"]["maxTokens"] = 256
+        return rows
+
+    units = []
+    for n, builds in enumerate(((older, older, second, equal, newer, beside), (older,), (equal, newer, beside)), 1):
+        path = os.path.join(top, f"builds-{n}.cells")
+        text, records = f"android llama.cpp {small} short-chat anchor=1 runs=3 file=small.gguf\n", [unpinned]
+        for j, label in enumerate(builds):
+            model = f"fake/Model-{j}-GGUF"
+            option = f" beside={beside}" if label == beside else ""
+            text += f"android llama.cpp {model} {long} file=weights.gguf engine-build={label}{option}\n"
+            if label != beside:
+                records.append(runs(model, label))
+        text += f"mac llama.cpp fake/Mac-GGUF {long} engine-build={beside}\n"
+        text += f"android litert-lm fake/Lite {long} engine-build={beside}\n"
+        with open(path, "w") as fh:
+            fh.write(text)
+        unit = ddp_unit(raw_pins, f"2016-07-{n:02d}-dashboard-v1-s26-named-android", cells=records)
+        session = os.path.join(unit, "SESSION.json")
+        with open(session) as fh:
+            doc = json.load(fh)
+        with open(session, "w") as fh:
+            json.dump(dict(doc, cells=path), fh)
+        units.append(unit)
+    rc, res, out = run(units, history=hist, plain=True)
+    for unit, names in zip(units, ((older, second), (older,), ())):
+        r = res[os.path.basename(unit)]
+        notes = sorted(note for note in r["notes"] if note.startswith("llama.cpp build: "))
+        want = sorted(f"llama.cpp build: names {b}, the pin is {pin}" for b in names)
+        ok(rc == 0 and r["verdict"] == "PASS" and not r["findings"] and notes == want,
+           f"named llama.cpp builds: {r['verdict']}, {notes}, expected {want} ({sorted(rules(r))})")
+
+    with open(registry, "w") as fh:
+        json.dump({"llama.cpp": {older: {}}}, fh)
+    _, res, _ = run([units[1]], history=hist, plain=True)
+    r = res.get(os.path.basename(units[1]))
+    ok(r and not any(note.startswith("llama.cpp build: ") for note in r["notes"]), "named llama.cpp builds: no note without a pin")
+
+
 def beside_stamp_cases(tmp, raw, hist):
     print("--- engine-stamp: a beside release has its own slot, identified by the capture")
     et_pin = LOCK["arms"]["executorch"]["tag"]
@@ -1967,6 +2025,7 @@ def main():
        "a sample per cell is listed for a person to read")
 
     named_build_cases(tmp, raw, hist)
+    named_build_note_cases(tmp, hist)
     beside_stamp_cases(tmp, raw, hist)
     asked_cells_cases(tmp, raw, hist)
     another_bundle_cases(tmp, raw, hist)

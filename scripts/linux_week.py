@@ -37,6 +37,7 @@ for the same cause; then the line says what a person has to do. Exit codes are d
 """
 import argparse
 import datetime
+from fnmatch import fnmatchcase
 import hashlib
 import json
 import os
@@ -50,6 +51,7 @@ import tarfile
 import time
 
 import dashboard_job as job
+import gone_runs
 import release_morning
 from validate_cells import parse_line
 
@@ -312,11 +314,27 @@ class Firing:
     def done_this_week(self):
         """This week's admitted list when each of its rows has a number, or, unless a person calls, its second one; else None."""
         lists = self.lists_this_week()
-        whole = [name for name, session in lists if session["cells_with_records"] >= session["cells_expected"]]
+        whole = [name for name, session in lists if session.get("records_missing") or session["cells_with_records"] >= session["cells_expected"]]
         return whole[-1] if whole else lists[-1][0] if len(lists) > 1 and self.args.device == "auto" else None
 
     def lists_this_week(self):
-        return [(name, session) for name, session, _ in admitted(self.raw) if session["started"][:10] >= monday(self.at)]
+        first = monday(self.at)
+        lists = {name: session for name, session, _ in admitted(self.raw) if session["started"][:10] >= first}
+        pattern = f"*-dashboard-v1-{KEY}-*-linux"
+        trees, missing = gone_runs.folders(ROOT), object()
+        for name, tree in trees.items():
+            if fnmatchcase(name, pattern) and not (self.raw / name).is_dir():
+                session = gone_runs.read(ROOT, [tree])[tree]
+                if (session.get("admitted") is True and session["started"][:10] >= first
+                        and gone_runs.json_in(ROOT, tree, "HOST.json", missing) is not missing):
+                    lists[name] = session
+        for row in job.load_rows(str(ROOT / "results/summary/device-runs.csv")):
+            camp, name = row["campaign"], os.path.basename(row["campaign"])
+            if (row["platform"] == "linux" and row["device"] == self.entry["identifier"] and fnmatchcase(name, pattern)
+                    and name[:10] >= first and not gone_runs.answered(trees.get(name)) and not gone_runs.is_here(ROOT, camp)):
+                # The summary cannot say how many rows the list owed. Treat it as complete to avoid a duplicate run.
+                lists[name] = {"admitted": True, "started": name[:10], "records_missing": True}
+        return sorted(lists.items())
 
     def take_back(self):
         """Withdraw both rows -> the names of those that wait or run all the same, and what the line says about it."""

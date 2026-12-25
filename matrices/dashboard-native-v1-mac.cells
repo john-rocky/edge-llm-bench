@@ -1,0 +1,36 @@
+# The 1,024 / 256 protocol task on the Mac for the files of Gemma 4 and Qwen3 4B and of the two large models that its weekly text
+# lists run (matrices/dashboard-text-v1-mac-*.cells): each runtime's own benchmark with the counts forced, 1,024 tokens in and 256
+# out (methodology/protocol-gemma4.md), 4 runs of one process, the first cold and the rest warm. The runtimes of one model stand
+# together, so that one sitting measures them all. matrices/dashboard-tracked-v1-mac.cells has the same task for its own files and for the
+# smaller models. LiteRT-LM and llama.cpp allocate 2,048 tokens; MLX has no such setting here.
+#   ./bench matrix matrices/dashboard-native-v1-mac.cells --platform mac --campaign <date>-dashboard-native-v1-m4max
+
+# ---- session anchor ----
+mac mlx-swift mlx-community/Qwen3-0.6B-4bit short-chat anchor=1 runs=3
+
+# --- Gemma-4-E2B ---
+mac litert-lm litert-community/gemma-4-E2B-it-litert-lm native-benchmark-1024x256 runs=4 cooldown=60 context-tokens=2048
+mac mlx-swift mlx-community/gemma-4-e2b-it-4bit native-benchmark-1024x256 runs=4 cooldown=60
+mac mlx-swift mlx-community/gemma-4-e2b-it-qat-OptiQ-4bit native-benchmark-1024x256 runs=4 cooldown=60
+mac llama.cpp unsloth/gemma-4-E2B-it-GGUF/Q4_K_M native-benchmark-1024x256 runs=4 cooldown=60 context-tokens=2048
+
+# --- Gemma-4-E4B ---
+mac litert-lm litert-community/gemma-4-E4B-it-litert-lm native-benchmark-1024x256 runs=4 cooldown=60 context-tokens=2048
+mac mlx-swift mlx-community/gemma-4-e4b-it-4bit native-benchmark-1024x256 runs=4 cooldown=60
+mac mlx-swift mlx-community/gemma-4-e4b-it-qat-OptiQ-4bit native-benchmark-1024x256 runs=4 cooldown=60
+mac llama.cpp unsloth/gemma-4-E4B-it-GGUF/Q4_K_M native-benchmark-1024x256 runs=4 cooldown=60 context-tokens=2048
+
+# --- Qwen3-4B ---
+mac litert-lm litert-community/Qwen3-4B native-benchmark-1024x256 runs=4 cooldown=60 context-tokens=2048
+mac mlx-swift mlx-community/Qwen3-4B-4bit native-benchmark-1024x256 runs=4 cooldown=60
+mac llama.cpp unsloth/Qwen3-4B-GGUF/Q4_K_M native-benchmark-1024x256 runs=4 cooldown=60 context-tokens=2048
+
+# --- Gemma-4-26B-A4B ---
+mac litert-lm litert-community/gemma-4-26B-A4B-it-litert-lm native-benchmark-1024x256 runs=4 cooldown=60 context-tokens=2048
+mac mlx-swift mlx-community/gemma-4-26b-a4b-it-4bit native-benchmark-1024x256 runs=4 cooldown=60
+mac llama.cpp unsloth/gemma-4-26B-A4B-it-GGUF/UD-Q4_K_M native-benchmark-1024x256 runs=4 cooldown=60 context-tokens=2048
+
+# --- Qwen3.8-27B ---
+mac litert-lm litert-community/Qwen3.8-27B/wi4b32_32k native-benchmark-1024x256 runs=4 cooldown=60 context-tokens=2048
+mac mlx-swift mlx-community/Qwen3.8-27B-4bit native-benchmark-1024x256 runs=4 cooldown=60
+mac llama.cpp unsloth/Qwen3.8-27B-GGUF/UD-Q4_K_M native-benchmark-1024x256 runs=4 cooldown=60 context-tokens=2048

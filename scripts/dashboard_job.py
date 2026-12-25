@@ -139,6 +139,7 @@ import copy
 import csv
 import datetime
 import fcntl
+import fnmatch
 import functools
 import glob
 import hashlib
@@ -165,7 +166,8 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.join(ROOT, "scripts"))
 sys.path.append(os.path.join(ROOT, "android", "ddp"))
 import billing  # noqa: E402
-from render_dashboard import CSV_PLATFORM, REGIME, is_beside_capture, load_admission, load_cells  # noqa: E402
+import render_dashboard  # noqa: E402
+from render_dashboard import CSV_PLATFORM, REGIME, is_beside_capture, load_cells  # noqa: E402
 import beside_guard  # noqa: E402
 import beside_turns  # noqa: E402
 import build_summary  # noqa: E402
@@ -193,7 +195,9 @@ from phone_host_gate import MIN_TRANSFER, RELEASE_BY, WAIT_TOOL, host_stage, lig
 from phone_line import pid_alive, same_pid  # noqa: E402
 from validate_cells import MAC_BESIDE_PROGRAMS, MAC_BESIDE_RUNTIMES, canonical_cell_line, measured_mac_rows  # noqa: E402
 import gap_fill  # noqa: E402
+import gone_runs  # noqa: E402
 import repeat_moved  # noqa: E402
+import older_beside  # noqa: E402
 import switches  # noqa: E402
 
 PY = sys.executable
@@ -854,7 +858,7 @@ def no_send_until(now=None):
 def android_state(serial):
     """adb's state word for the serial ('device', 'unauthorized', ...) or None, from the Mac's
     server or the PC's."""
-    return android_server(serial)[1]
+    return android_server(serial)[1] if serial else None
 
 
 def android_uptime_hours(serial):
@@ -2334,6 +2338,9 @@ def night_began(schedule, args):
         due = next_firing(slot_times(schedule, args.only), at - NIGHT_LATE)
         if args.dry_run or os.path.abspath(args.schedule) != SCHEDULE or not due or due > at:
             return
+        import other_repository
+        if args.only in other_repository.keys(ROOT):
+            return
         path = os.path.join(LOG_DIR, NIGHT_BEGAN)
         with open(f"{path}.{os.getpid()}", "w") as fh:
             fh.write(at.isoformat(timespec="seconds") + "\n")
@@ -2750,7 +2757,7 @@ class PhoneNow:
     run. `free`: the free GB, when the caller has it (a dry run: the preflight's)."""
 
     def __init__(self, dev, mine=False, free=None):
-        self.dev, self.serial, self.mine = dev, dev["serial"], mine
+        self.dev, self.serial, self.mine = dev, dev.get("serial"), mine
         self._got = {} if free is None else {"free": free}
 
     def _once(self, name, read):
@@ -2766,7 +2773,7 @@ class PhoneNow:
 
     @property
     def free(self):
-        return self._once("free", lambda: android_free_gb(self.serial))
+        return self._once("free", lambda: android_free_gb(self.serial) if self.serial else None)
 
     @property
     def sizes(self):
@@ -3547,21 +3554,44 @@ def beside_turns_had(schedule, key, dev, known=None):
     """{cells file: {newer release: how often it had its try in all its lines there}} of every list of the phone's week that has
     lines of one beside the pinned rows: in how many admitted sessions (load_session_gate), and of whichever list, so that lines
     that a list of its own measured by day need no turn at night."""
-    halves, whole = [h["cells"] for h in dev.get("split") or []], (schedule.get("cells"), None)
-    lines = {f: beside_lines(f, dev) for f in [*halves, *(e["cells"] for e in dev.get("extra_cells") or [])]}
+    halves = [h["cells"] for h in dev.get("split") or []]
+    whole = schedule.get("cells")
+    main = halves + ([whole] if whole else [])
+    weekly = [*main, *(e["cells"] for e in dev.get("extra_cells") or [])]
+    lines = {f: beside_lines(f, dev) for f in weekly}
+    if not any(lines.values()):
+        return {}
+
+    def build(line):
+        return beside_guard.build_of(dict(runtime=line[0], opts=dict(line[3])))
+
     had = collections.Counter()
-    if any(lines.values()):
-        known = known or dict(rows=load_rows(), admitted=load_admission(), skip=regression_watch.retake_sitting_dirs(ROOT),
-                              session_cells=load_session_cells(), session_gate=load_session_gate())
-        cells, gate = known["session_cells"], known["session_gate"]
-        for _, camp in device_sessions({"devices": {key: dev}}, known["rows"], known["admitted"], known["skip"])[key]:
-            releases, f = (gate.get(camp) or {}).get("releases") or (), cells.get(camp)
-            files = (halves if f in whole else [f]) if releases else []
-            for x in files:
-                lines.setdefault(x, beside_lines(x, dev))
-            had.update({(release, line) for x in files for release in releases for line in lines[x].get(release, ())})
-    return {f: {release: min(had[release, line] for line in mine) for release, mine in lines[f].items()}
-            for f in [*halves, *(e["cells"] for e in dev.get("extra_cells") or [])] if lines[f]}
+    known = known or dict(rows=load_rows(), admitted=load_admission(), skip=regression_watch.retake_sitting_dirs(ROOT),
+                          session_cells=load_session_cells(), session_gate=load_session_gate())
+    cells, gate = known["session_cells"], known["session_gate"]
+    for _, camp in device_sessions({"devices": {key: dev}}, known["rows"], known["admitted"], known["skip"])[key]:
+        run, f = gate.get(camp) or {}, cells.get(camp)
+        releases = run.get("releases", [])
+        partial = run.get("partial_builds", {})
+        if not releases and not partial:
+            continue
+        files = main if f in (whole, None) else [f]
+        for x in files:
+            if x not in lines:
+                lines[x] = beside_lines(x, dev)
+        had.update({line for x in files for tag, group in lines[x].items() for line in group
+                    if tag in releases or tag in partial and build(line) not in partial[tag]})
+    turns = {}
+    for f in weekly:
+        for tag, group in lines[f].items():
+            counts = turns.setdefault(f, {})
+            counts[tag] = min(had[line] for line in group)
+            # When only one build fit, the next turn belongs to the one that waited.
+            builds = {build(line) for line in group}
+            if len(builds) > 1:
+                for name in builds:
+                    counts[name] = min(had[line] for line in group if build(line) == name)
+    return turns
 
 
 def beside_space(schedule, dev, files, info):
@@ -3592,7 +3622,7 @@ def beside_rotation(*a, **k):
         log(f"WARN the turns of the lines beside were not settled: {type(e).__name__}: {one_line(e)}")
 
 
-def rotation_of(schedule, key, dev, args, info, sittings, night, left, deadline, before=None, ran=None, gone=()):
+def rotation_of(schedule, key, dev, args, info, sittings, night, left, deadline, before=None, ran=None, gone=(), current=None):
     """Which runs left of the week go without lines of a newer release tonight (scripts/beside_turns.py), into info
     "beside_rest" {cells file: {build: cause}} for beside_out; the stages of `sittings` (hold_eta.Sitting, the first one is
     measured) then count the rows that stay. When the lists that owe a release numbers cannot go first (release_first) without
@@ -3604,6 +3634,7 @@ def rotation_of(schedule, key, dev, args, info, sittings, night, left, deadline,
         return
     s, before = sittings[0], before if before is not None else getattr(args, "beside_out", None) or {}
     weekly = {e["cells"] for e in (*(dev.get("split") or []), *(dev.get("extra_cells") or []))}
+    weekly.add(schedule.get("cells"))
     # a list that this night passed over (its files are not there yet) has its run later in the week: it keeps its turn and its time
     over = {*info.get("long", ()), *(ran or ())}
     stages = {st.cells: st for st in s.stages[1:] if st.kind == "matrix" and st.start is None and st.cells not in over}
@@ -3641,18 +3672,28 @@ def rotation_of(schedule, key, dev, args, info, sittings, night, left, deadline,
                 st.rows, st.skipped = kept
         return sizes[f, out]
     tight = {f: tags.get(f, {}) for f in tight}
-    lists = [(f, {} if f in tight else {r.beside: had.get(f, {}).get(tags[f][r.beside], 0) for r in rows[f] or () if r.beside and f in tags})
-             for f in stages if f not in never]
+
+    def counts(f):
+        turns = had.get(f, {})
+        return {r.beside: turns.get(r.beside, turns.get(tags[f][r.beside], 0))
+                for r in rows[f] or () if r.beside and f in tags}
+
+    lists = [(f, {} if f in tight else counts(f)) for f in stages if f not in never]
     # a list that has this night because it waited (release_first) goes first for its own sake
     stands = ran is not None or (not roomy and (getattr(args, "week_left", None) or {}).get("moved"))
     plan = [f for f, _ in lists] if stands else [p.cells for p in payload_plan(schedule, dev, args, dict(info, beside_order="usual"))]
-    order, out = beside_turns.week(
-        lists, sorted(lists, key=lambda x: plan.index(x[0]) if x[0] in plan else -1),
-        lambda f, out: length(f, set(tight.get(f, {})) | out),
-        # which lists a night holds depends on the files the evenings before it had room for, on a phone that has not room for
-        # those of the whole week: there each night by itself holds the lists it would have without any lines
-        beside_turns.Nights(left, night, 6 - deadline.weekday(), hold_eta.GATE_RESERVE_S, hold_eta.CAP_WAIT_S, here, bool(ran), not roomy,
-                            {b: tag for builds in tags.values() for b, tag in builds.items()}))
+    # Where the files of the whole week do not fit, each night by itself keeps the lists it holds without the lines.
+    nights = beside_turns.Nights(left, night, 6 - deadline.weekday(), hold_eta.GATE_RESERVE_S, hold_eta.CAP_WAIT_S, here,
+                                 bool(ran), not roomy, {b: tag for builds in tags.values() for b, tag in builds.items()})
+    usual = sorted(lists, key=lambda x: plan.index(x[0]) if x[0] in plan else -1)
+
+    def pinned(f):
+        return length(f, tags.get(f, {}))
+
+    def allow(f):
+        return pinned(f) * (1 if hold_eta.ran_so(s.hist, stages[f]) else hold_eta.NOT_RUN_YET)
+
+    order, out = beside_turns.week(lists, usual, lambda f, out: length(f, set(tight.get(f, {})) | out), nights)
     if ran is None and order != [f for f, _ in lists]:
         info["beside_order"] = "usual"
         for x in sittings:
@@ -3663,6 +3704,18 @@ def rotation_of(schedule, key, dev, args, info, sittings, night, left, deadline,
     for st in [st for x in sittings for st in x.stages[1:]]:
         if st.kind == "matrix" and tags.get(st.cells) and st.start is None:
             st.rows = [r for r in rows[st.cells] if r.beside not in info["beside_rest"].get(st.cells, {})]
+
+    if tags.get(current) and current in order and any(r.beside for r in stages[current].rows or ()):
+        keep = beside_turns.keep([current, *(f for f in order if f != current)], pinned, nights,
+                                 lambda f: pinned(f) if f == current else allow(f))
+        st, own = stages[current], s.own_lengths()
+        launches = {r.label: s.length((r.label, 1), own, st) for r in st.rows if not r.anchor}
+        if not hold_eta.ran_so(s.hist, st) and not any(s.hist["launches"].get(f"{label}|1") for label in launches):
+            # With no measured launch to go by, allow for the whole entry, including its expected hours.
+            counted = sum(launches[r.label] * r.runs for r in st.rows if not r.anchor)
+            scale = hold_eta.NOT_RUN_YET * max(1, s.run_lengths(st, own)[0] / counted)
+            launches = {label: seconds * scale for label, seconds in launches.items()}
+        info["beside_end"] = (deadline.timestamp() - keep, launches)
 
 
 def long_lists(sitting, night, first, day=None):
@@ -4819,17 +4872,27 @@ def load_rows(path=None):
     """The summary's rows, plus those of the job's own sittings of the last days that it does not hold: its rebuild
     waits for this host's measurement window (after_phone), and a firing that is ended before it leaves none."""
     path = SUMMARY_CSV if path is None else path
-    if not os.path.exists(path):
+    import other_repository
+    if os.path.exists(path):
+        with open(path) as fh:
+            rows = list(csv.DictReader(fh))
+        if path != SUMMARY_CSV:
+            return rows
+        built = os.stat(path).st_mtime
+    elif path == SUMMARY_CSV and other_repository.route(ROOT):
+        rows, built = [], 0
+    else:
         return []
-    with open(path) as fh:
-        rows = list(csv.DictReader(fh))
-    if path != SUMMARY_CSV:
-        return rows
-    known, built = {r["campaign"] for r in rows}, os.stat(path).st_mtime
+    known = {r["campaign"] for r in rows}
+    missing = other_repository.missing(ROOT, known)
     raw = os.path.join(ROOT, "results", "raw")
     since = (datetime.date.today() - datetime.timedelta(days=UNSUMMARIZED_DAYS)).isoformat()
     for name in sorted(os.listdir(raw)) if os.path.isdir(raw) else ():
         rel_path = f"results/raw/{name}"
+        if rel_path in missing:
+            if not os.path.exists(os.path.join(raw, name, "compare.json")):
+                rows.extend(campaign_rows(rel_path))
+            continue
         if "-dashboard-v1-" not in name or name < since:
             continue
         try:
@@ -4944,7 +5007,10 @@ def tracked_campaign_dirs():
     """The campaign dirs that origin/main tracks, with push_bench off the index (dashboard_post.public_dirs), or None if Git cannot
     list them."""
     import dashboard_post as post
-    names = post.public_dirs(ROOT, post.load_switch(os.path.join(ROOT, post.SWITCH_REL))["push_bench"])
+    push = post.load_switch(os.path.join(ROOT, post.SWITCH_REL))["push_bench"]
+    names = post.public_dirs(ROOT, push)
+    if names is not None:
+        names.update(post.other.folders(ROOT, push))
     if names is None:
         log("WARN could not list tracked campaigns in results/raw; using unfiltered admission references")
     return names
@@ -5884,7 +5950,10 @@ def mac_rung_records(rel_path, cells, ident):
 
 
 def read_session_json(rel_path):
-    """A campaign dir's SESSION.json as a dict ({} when it is missing or does not parse)."""
+    """A campaign dir's SESSION.json as a dict ({} when it is missing or does not parse); of a dir that is not in this checkout,
+    the one of the last commit (gone_runs)."""
+    if not gone_runs.is_here(ROOT, rel_path):
+        return gone_runs.session(ROOT, rel_path)
     try:
         with open(os.path.join(ROOT, rel_path, "SESSION.json")) as fh:
             d = json.load(fh)
@@ -6117,7 +6186,7 @@ def move_forward(cut, unread, left):
     branch = post.branch_of(ROOT)
     on = post.load_switch(os.path.join(ROOT, "ops", "autopilot", "switch.json"))["push_bench"]
     note, saved = post.fast_forward(ROOT, branch, on, False, first=does_not_start)
-    if saved or cut:        # they were built here: again on what main brought, with the runs that lie here and are on no main yet
+    if saved or cut or post.other.route(ROOT):        # they were built here: again on what main brought, with the runs that lie here and are on no main yet
         summary_again()
     rc, out = left()
     if (rc, out) == (0, "0\n"):
@@ -6250,6 +6319,9 @@ def sitting_posts(args, code, dirs):
     part did (came_whole) or none. Else the anchor phase goes with the whole parts and each other part by itself: the check
     holds together what it is given together, and a part that was cut would hold the others' numbers. After another exit
     than 0 only the whole parts go; the others stay for a person."""
+    # A successful single run has only one possible post. A planned run has no session to look up.
+    if code == EXIT_OK and len(dirs) == 1:
+        return [(list(dirs), post_args(args, dirs))]
     short = [d for d in payload_dirs(dirs) if not came_whole(d)]
     whole = [d for d in dirs if d not in short]
     if not payload_dirs(whole):
@@ -6334,6 +6406,10 @@ def owed_posts(key):
         until += ["refs/remotes/origin/main"] * switches.read(SWITCH).values["push_bench"]
 
     def open_still(rel):
+        import other_repository
+        elsewhere = other_repository.owed(ROOT, rel, len(until) > 1)
+        if elsewhere is not None:
+            return elsewhere and os.path.isdir(os.path.join(ROOT, rel))
         return os.path.isdir(os.path.join(ROOT, rel)) and not all(subprocess.run(
             ["git", "-C", ROOT, "ls-tree", "--name-only", rev, "--", rel], capture_output=True, text=True).stdout.strip() for rev in until)
     try:
@@ -6358,7 +6434,7 @@ def own_up(key):
     told = {d for r in post.ledger_rows(ROOT) if r.get("bench_commit") for d in (r.get("dirs") or "").split()}
     for dirs in tried:
         names = [os.path.basename(d) for d in dirs]
-        rc, sha = post.git(ROOT, "log", "-1", "--format=%H", "--", *dirs)
+        rc, sha = post.git(post.other.destination(ROOT, dirs[0]), "log", "-1", "--format=%H", "--", *dirs)
         if dirs in owed or told & set(names) or rc != 0 or not sha.strip():
             continue
         now = time.strftime("%F %T")
@@ -6482,9 +6558,14 @@ def try_beside_path(key):
 def phone_sittings(key, now=None):
     """The SESSION.json of this phone's sittings of the last BESIDE_DAYS days as they lie in this checkout, on main or held,
     and what was given another try (--try-beside)."""
-    first, raw = ((now or datetime.datetime.now()) - datetime.timedelta(days=BESIDE_DAYS)).date().isoformat(), "results/raw"
-    names = os.listdir(os.path.join(ROOT, raw)) if os.path.isdir(os.path.join(ROOT, raw)) else []
-    out = [read_session_json(f"{raw}/{n}") for n in names if n[:10] >= first and f"-dashboard-v1-{key}" in n]
+    first = ((now or datetime.datetime.now()) - datetime.timedelta(days=BESIDE_DAYS)).date().isoformat()
+    def recent(camp):
+        name = os.path.basename(camp)
+        return name[:10] >= first and f"-dashboard-v1-{key}" in name
+
+    out = [read_session_json(c) for c in sorted(gone_runs.sessions(ROOT)) if recent(c)]
+    # A renamed folder may still be under results/raw. Charge its time only once.
+    out.extend(d for c, d in gone_runs.of_commit(ROOT).items() if recent(c) and d and d not in out)
     try:
         with open(try_beside_path(key), encoding="utf-8") as fh:
             tries = json.load(fh)
@@ -6561,6 +6642,8 @@ def beside_env(args, info, cells_file, dev, st, dry):
            for b, said in beside_out(args, info, cells_file, dev, st.no_room).items() if b in mine}
     used = getattr(args, "beside_used", None) or {}
     env = {beside_guard.USED_ENV: json.dumps(used)} if used and mine - {None} else {}
+    if info.get("beside_end") and mine - {None} - out.keys():
+        env[beside_guard.END_ENV] = json.dumps(info["beside_end"])
     if not out:
         return env
     log(f"the rows of {', '.join(out)} are left out of {cells_file} from its first round on: "
@@ -7031,11 +7114,12 @@ def sitting_of(schedule, key, dev, attempt_no, args, desk):
                 # launches; a dry run's clock is the plan's
                 at = clock if dry else datetime.datetime.now()
                 # what is left of the night is known better now: asked again before each run
+                info.pop("beside_end", None)
                 rest = info.get("beside_rest", {}).get(cells_file, {})
                 beside_rotation(schedule, key, dev, args, info, [x for x in (eta.sitting if eta is not None else None, fit) if x is not None],
                                 None if fit is None or (whole := whole_night(schedule, key, dev, fit)) is None else whole + hold_eta.GATE_RESERVE_S,
                                 (deadline - at).total_seconds(), deadline,
-                                ran=() if last_rel is None else {q.cells for q in plan[:i] if not any(q in held for held in out.values())})
+                                current=cells_file, ran=() if last_rel is None else {q.cells for q in plan[:i] if not any(q in held for held in out.values())})
                 if phone is not None and info.get("beside_rest", {}).get(cells_file, {}) != rest:
                     # lines that the run takes along after all need the room of their caches
                     st = part_state(schedule, key, dev, args, info, p, plan[i + 1:], phone)
@@ -7083,7 +7167,11 @@ def sitting_of(schedule, key, dev, attempt_no, args, desk):
             if platform == "android" and not dry:
                 leave_idle_out(cells_file, dev, gone)
             rel_path = campaign_rel(camp, platform)
-            session_timeout = run_limit(schedule, key, dev, args, info, cells_file, list_limit(dev, p, plan))
+            ordinary = list_limit(dev, p, plan)
+            session_timeout = run_limit(schedule, key, dev, args, info, cells_file, ordinary)
+            if info.get("beside_end") and info["beside_end"][0] < deadline.timestamp():
+                # The lines may extend a run's time limit only into spare time. Never shorten the pinned limit.
+                session_timeout = min(session_timeout, max(ordinary, info["beside_end"][0] - at.timestamp()))
             if gap and deadline is not None and not dry:
                 # its lengths may be estimates: it is stopped when the phone is due back, whatever it is doing
                 session_timeout = min(session_timeout, max((deadline - datetime.datetime.now()).total_seconds(), 1.0))
@@ -7650,13 +7738,55 @@ def ddp_asked(d):
 WITHDRAWN = "WITHDRAWN"         # in the verdict's place: a person took the sitting out (scripts/withdraw.py)
 
 
-def ddp_tried(key, monday, root=None):
+def ddp_committed(top, tree, name):
+    """Evidence of a lab attempt in a folder present only in the last commit."""
+    s = gone_runs.read(top, [tree])[tree]
+    if s and s.get("admitted", True):
+        return None
+    if not s and gone_runs.git(top, "ls-tree", "--name-only", tree, "SESSION.json"):
+        return None
+    posted = []
+    if not (s.get("ddp") or {}).get("sessions"):
+        files = gone_runs.git(top, "ls-tree", "-z", "--name-only", f"{tree}:ddp").decode().split("\0")
+        posted = [f for f in files if fnmatch.fnmatchcase(f, "operation-create-*.json")]
+        if not posted and "creates.json" in files:
+            # As in ddp_asked, a request with an unreadable reply may have started a session.
+            creates = gone_runs.json_in(top, tree, "ddp/creates.json", missing=True)
+            posted = ["creates.json"] if creates else []
+    if s:
+        if (s.get("ddp") or {}).get("sessions") or posted:
+            return datetime.datetime.strptime(s.get("started") or "", "%Y-%m-%d %H:%M:%S").astimezone(), s
+    elif posted:
+        times = []
+        for f in posted:
+            d = gone_runs.json_in(top, tree, f"ddp/{f}")
+            stamp = (d.get("metadata") or {}).get("createTime", "") if isinstance(d, dict) else ""
+            if isinstance(stamp, str):
+                stamp = re.sub(r"\.(\d+)Z$", lambda m: "." + m[1][:6].ljust(6, "0") + "+00:00", stamp)
+                t = parse_ts(stamp)
+                if t:
+                    times.append(t)
+        # Git cannot give the operation file's mtime. Without its own time keep the named day in the attempt window.
+        t = max(times) if times else datetime.datetime.combine(datetime.date.fromisoformat(name[:10]), datetime.time.max).astimezone()
+        return t, {"verdict": "CUT OFF", "reason": "it started Device Run sessions and wrote no SESSION.json"}
+    return None
+
+
+def ddp_tried(key, monday, root=None, rows=None):
     """The newest sitting of lab unit `key` started since `monday` (the window's start, ddp_window) that
-    ran Device Run sessions and was not admitted (its SESSION.json; without one, a stored operation in
-    ddp/) -> (dir name, verdict, reason), or None: one billed attempt a window, the next waits for a person. One that was
-    withdrawn was billed too: (dir name, WITHDRAWN, why)."""
+    ran Device Run sessions and was not admitted -> (dir name, verdict, reason), or None. One that was
+    withdrawn still counts as attempted. A summary row without a folder also holds off another attempt."""
+    top = root or ROOT
+    pattern = f"*-dashboard-v1-{key}-*"
     best = None
-    for d in glob.glob(os.path.join(root or ROOT, "results", "raw", f"*-dashboard-v1-{key}-*")):
+
+    def count(name, t, s):
+        nonlocal best
+        if t >= monday and (best is None or t > best[0]):
+            gone = s.get("withdrawn")
+            best = (t, name, *((WITHDRAWN, gone.get("why")) if gone else (s.get("verdict"), s.get("reason"))))
+
+    for d in glob.glob(os.path.join(top, "results", "raw", pattern)):
         # a session is billed from its POST on, whatever became of the sitting: killed, it left no SESSION.json
         posted = ddp_asked(d)
         try:
@@ -7672,11 +7802,28 @@ def ddp_tried(key, monday, root=None):
                 continue
         except (OSError, ValueError, AttributeError):
             continue
-        if s.get("admitted", True) or not ((s.get("ddp") or {}).get("sessions") or posted) or t < monday:
-            continue
-        if best is None or t > best[0]:
-            gone = s.get("withdrawn")
-            best = (t, os.path.basename(d), *((WITHDRAWN, gone.get("why")) if gone else (s.get("verdict"), s.get("reason"))))
+        if not s.get("admitted", True) and ((s.get("ddp") or {}).get("sessions") or posted):
+            count(os.path.basename(d), t, s)
+
+    trees = gone_runs.folders(top)
+    for name, tree in trees.items():
+        if fnmatch.fnmatchcase(name, pattern) and not os.path.isdir(os.path.join(top, "results", "raw", name)):
+            try:
+                tried = ddp_committed(top, tree, name)
+            except (TypeError, ValueError, AttributeError):
+                continue
+            if tried:
+                count(name, *tried)
+
+    if rows is None:
+        rows = load_rows(os.path.join(top, "results", "summary", "device-runs.csv")) if root is not None else load_rows()
+    for r in rows:
+        camp, name = r["campaign"], os.path.basename(r["campaign"])
+        if (r["platform"] == "android" and fnmatch.fnmatchcase(name, pattern)
+                and not gone_runs.answered(trees.get(name)) and not gone_runs.is_here(top, camp)):
+            t = parse_ts(r["timestamp"])
+            if t:
+                count(name, t, {"verdict": "RECORDS MISSING", "reason": "the summary has records but the folder is missing"})
     return best[1:] if best else None
 
 
@@ -7854,7 +8001,7 @@ def ddp_after(schedule, args, now=None, rows=None, admitted=None, tried=None):
     sessions = device_sessions({"devices": units}, rows, admitted, regression_watch.retake_sitting_dirs(ROOT))
     out = {}
     for key, dev in units.items():
-        t = tried.get(key) if tried is not None else ddp_tried(key, ddp_window(dev, now)[1])
+        t = tried.get(key) if tried is not None else ddp_tried(key, ddp_window(dev, now)[1], rows=rows)
         due, why = ddp_due(key, dev, now, sessions.get(key) or [], on, t)
         log(f"ddp: {key} ({dev['display']}): {why}")
         if not due:
@@ -7905,13 +8052,15 @@ def cut_sitting(rel_path, key, dev):
     not a run by hand, which writes none either: a sitting's anchor folder lies beside its own, and a lab unit's sitting
     has the name the job gives it."""
     folder, name = os.path.join(ROOT, rel_path), os.path.basename(rel_path)
-    if not os.path.isdir(folder) or read_session_json(rel_path):
+    here = os.path.isdir(folder)
+    if not (here or gone_runs.tree_of(ROOT, rel_path)) or read_session_json(rel_path):
         return False
     if dev.get("platform") == "ddp":
         return bool(re.match(rf"\d{{4}}-\d\d-\d\d{re.escape(DASHBOARD_CAMPAIGN)}{re.escape(key)}-{re.escape(str(dev.get('ddp_id')))}-", name))
     words = name.split("-")
-    return any(os.path.isdir(os.path.join(os.path.dirname(folder), "-".join(words[:n] + ["anchor", words[-1]])))
-               for n in range(6, len(words)))
+    anchors = ["-".join(words[:n] + ["anchor", words[-1]]) for n in range(6, len(words))]
+    return any(os.path.isdir(os.path.join(os.path.dirname(folder), anchor))
+               or gone_runs.tree_of(ROOT, anchor) for anchor in anchors)
 
 
 def cuts_untold(key, dev, monday):
@@ -8006,7 +8155,7 @@ def last_counted(schedule, dev, sessions, session_cells):
     return last
 
 
-def device_sessions(schedule, rows, admitted, skip=()):
+def device_sessions(schedule, rows, admitted, skip=(), lost=None):
     """key -> [(ended, campaign)] of the device's admitted dashboard sessions,
     newest first. A session is a `-dashboard-v1-` campaign that is not the
     anchor probe, matched on the device's identifier and platform, whose
@@ -8015,7 +8164,10 @@ def device_sessions(schedule, rows, admitted, skip=()):
     list has run; its time is its last record's. Hand-run first passes
     count the same way as the job's own sittings; the autopilot's retake
     sittings (`skip`: their SESSION.json names the retakes) do not, and neither
-    does a sitting that ended before its SESSION.json (cut_sitting)."""
+    does a sitting that ended before its SESSION.json (cut_sitting). A run with
+    no folder here or in the last commit covers no desk list. For a lab unit its
+    summary row still counts to prevent a duplicate attempt. `lost` gets
+    the desk runs left out, key -> [(ended, campaign)]."""
     out = {}
     in_no_table = functools.lru_cache(None)(lambda camp: bool(read_session_json(camp).get("spread_only")))
     for key, dev in schedule.get("devices", {}).items():
@@ -8030,7 +8182,10 @@ def device_sessions(schedule, rows, admitted, skip=()):
             t = parse_ts(r["timestamp"])
             if t and (camp not in ended or t > ended[camp]):
                 ended[camp] = t
-        out[key] = sorted(((t, c) for c, t in ended.items() if not cut_sitting(c, key, dev)), reverse=True)
+        gone = gone_runs.nowhere(ROOT, [c for c in ended if c not in admitted]) if dev["platform"] != "ddp" else set()
+        if lost is not None:
+            lost[key] = sorted(((ended[c], c) for c in gone), reverse=True)
+        out[key] = sorted(((t, c) for c, t in ended.items() if c not in gone and not cut_sitting(c, key, dev)), reverse=True)
     return out
 
 
@@ -8050,21 +8205,31 @@ def own_lists():
     return dict(line.split("\t", 1) for line in read_lines(os.path.join(LOG_DIR, OWN_LISTS)) if "\t" in line)
 
 
+def session_docs():
+    """campaign (results/raw/<name>) -> its SESSION.json as it lies here, or as the last commit has it when it is not here."""
+    out = {camp: d for camp, d in gone_runs.of_commit(ROOT).items() if d}
+    for camp, f in gone_runs.sessions(ROOT).items():
+        try:
+            with open(f) as fh:
+                d = json.load(fh)
+        except (OSError, ValueError):
+            continue
+        if isinstance(d, dict):
+            out[camp] = d
+    return out
+
+
+def load_admission(here=None):
+    """render_dashboard.load_admission (`here`: its answer, read by the caller), and for the runs that are not here what the last commit says."""
+    return {**{camp: bool(d.get("admitted", True)) for camp, d in gone_runs.of_commit(ROOT).items() if d},
+            **(render_dashboard.load_admission() if here is None else here)}
+
+
 def load_session_cells():
     """campaign (results/raw/<name>) -> the cells file its SESSION.json names (the job's sittings; a
     hand run has no SESSION.json), as the schedule spells it."""
     own = own_lists()
-    out = {}
-    for f in glob.glob(os.path.join(ROOT, "results", "raw", "*", "SESSION.json")):
-        try:
-            with open(f) as fh:
-                cells = json.load(fh).get("cells")
-        except (OSError, ValueError, AttributeError):
-            continue
-        if cells:
-            rel = os.path.relpath(os.path.dirname(f), ROOT)
-            out[rel] = own.get(rel, cells)
-    return out
+    return {camp: own.get(camp, d["cells"]) for camp, d in session_docs().items() if d.get("cells")}
 
 
 def load_session_gate():
@@ -8074,18 +8239,18 @@ def load_session_gate():
     the rows a rerun run took (carries), and "releases": the newer releases it has records of (measured_releases), or that
     had their try in it and were left out for what they did or for the time they need (not for the time others took)."""
     out = {}
-    for f in glob.glob(os.path.join(ROOT, "results", "raw", "*", "SESSION.json")):
-        try:
-            with open(f) as fh:
-                d = json.load(fh)
-        except (OSError, ValueError):
-            continue
-        if not isinstance(d, dict) or d.get("gap") or d.get("spread_only") or not (not_run.of(d) or d.get("carries") or d.get("releases") or d.get("skipped")):
+    for camp, d in session_docs().items():
+        if d.get("gap") or d.get("spread_only") or not (not_run.of(d) or d.get("carries") or d.get("releases") or d.get("skipped")):
             continue    # what a gap run left is the next gap run's, never a rerun run of the week; in one, a row of a list for the spread would be in the tables
-        left_out = filter(None, (beside_guard.read_line(ln) for ln in d.get("skipped") or [] if isinstance(ln, str)))
+        left_out = [said for ln in beside_guard.lines_of(d, "skipped") if (said := beside_guard.read_line(ln))]
+        # A run that ran out of time can have records of the release without having had its turn.
+        partial = {said["beside"] for said in left_out if said["cause"] in (beside_guard.NO_WEEK, beside_guard.NO_TURN)}
         releases = sorted({*(r for r in d.get("releases") or [] if isinstance(r, str)),
-                           *(said["beside"] for said in left_out if said["cause"] not in beside_guard.NO_TRY)})
-        out[os.path.relpath(os.path.dirname(f), ROOT)] = {
+                           *(said["beside"] for said in left_out if said["cause"] not in beside_guard.NO_TRY)} - partial)
+        missed = {tag: sorted({s["build"] for s in left_out if s["beside"] == tag and s["cause"] in beside_guard.NO_TRY})
+                  for tag in partial if tag in (d.get("releases") or [])}
+        out[camp] = {
+            **({"partial_builds": missed} if missed else {}),
             "deferred": not_run.due(d),
             "carries": [r for r in d.get("carries") or [] if isinstance(r, str)],
             "missing": not_run.due(d, not_run.ONCE),
@@ -8665,7 +8830,8 @@ def resolve_device(schedule, key, exclude=None, now=None, rows=None, admitted=No
     skip = regression_watch.retake_sitting_dirs(ROOT) if skip is None else skip
     session_cells = load_session_cells() if session_cells is None else session_cells
     session_gate = load_session_gate() if session_gate is None else session_gate
-    sessions = device_sessions(schedule, rows, admitted, skip)
+    lost = {}
+    sessions = device_sessions(schedule, rows, admitted, skip, lost=lost)
     monday = week_start(now)
     report, ranked = [], []
     for i, (k, dev) in enumerate(devices.items()):
@@ -8699,12 +8865,18 @@ def resolve_device(schedule, key, exclude=None, now=None, rows=None, admitted=No
         week_done, todo, said = week_state(schedule, dev, sessions[k], session_cells, monday, session_gate)
         if said:
             entry["detail"] += f"; {said} pending this week"
+        gone = [camp for t, camp in lost[k] if t >= monday]
+        why = gone_runs.unavailable(ROOT, gone)
+        where = f"here ({why})" if why else "here or in the last commit"
+        lost_words = (f"; no folder {where} for {', '.join(gone)}: what {'they' if len(gone) > 1 else 'it'} "
+                      "measured is not known, and no list counts as done by it") if gone else ""
+        entry["detail"] += lost_words
         if week_done:
             if not pending:
-                entry.update(state="done", detail=f"admitted {last[0]:%F %H:%M} {last[1]}")
+                entry.update(state="done", detail=f"admitted {last[0]:%F %H:%M} {last[1]}{lost_words}")
                 continue
             entry.update(weekly_done=True,
-                         detail=f"{retake_text}; weekly set done ({last[0]:%F %H:%M} {last[1]})")
+                         detail=f"{retake_text}; weekly set done ({last[0]:%F %H:%M} {last[1]}){lost_words}")
         elif pending:
             entry["detail"] += f"; {retake_text}"
         if k in exclude:
@@ -9959,6 +10131,7 @@ def evening_send(schedule, args):
     end = min(end, no_send_start(now) or end)
     first = next_firing(slot_times(schedule, key) or slot_times(schedule), now.astimezone())
     start = first.replace(tzinfo=None) if first is not None else now
+    args.older_schedule = schedule
     schedule = schedule_at(schedule, start)
     dev = schedule["devices"][key]
     poll = float(schedule.get("retry", {}).get("busy_poll_minutes", 15)) * 60
@@ -10140,8 +10313,8 @@ def evening_turns(schedule, key, dev, args, start, end):
     first = repeat_moved.first_evening(sys.modules[__name__], schedule, key, dev, args, start, runs, lambda part, seconds: evening_next(
         schedule, key, dev, [(part, seconds), *runs], week, builds, PhoneNow(dev), start, end)[:2], can=lambda f: f not in cannot)
     runs = first + runs     # it is made before the week's, so a list that has no time beside it is another night's
-    # the night's repeat (repeat_moved.evening), then its gap runs (gap_fill.evening), once the week has all it gets this evening
-    repeats = gaps = None
+    # Once the week has all it gets this evening, send for the repeat, the older release and then the open cells.
+    repeats = older = gaps = None
     plan, stuck = [], {}
     while True:
         if not dry and not phone_back(serial, end, poll, tell):
@@ -10208,6 +10381,11 @@ def evening_turns(schedule, key, dev, args, start, end):
             repeats = repeat_moved.evening(sys.modules[__name__], schedule, key, dev, args, start, runs, ask_repeat)
             if repeats:
                 runs = runs + repeats       # with its seconds: the gap runs get what it leaves of the night
+                continue
+        if send is None and older is None:
+            older = older_beside.evening(sys.modules[__name__], schedule, key, dev, args, start, runs)
+            if older:
+                runs = runs + older
                 continue
         if send is None and gaps is None:
             def ask(more, ph=phone):
@@ -10647,15 +10825,16 @@ def newer_app(schedule, key):
 def own_sittings(schedule, args):
     """A phone's own firing in the phone's line (§13): `auto --only <key>`, not a dry run -> its exit code: the week's
     (week_firing). Before the week come the pairs of a new version that no night has measured and no list of tonight has
-    (repeat_moved.firing, first; §20). What the week leaves of the night goes to the repeats first (repeat_moved.firing, §20), then, unless one ended
-    badly, to the page's open cells (gap_fill.firing, §21). The sittings of both have their own ledger lines and change
+    (repeat_moved.firing, first; §20). What the week leaves of the night goes to the repeats first (repeat_moved.firing, §20), then to open falls
+    (older_beside.firing), then to the page's open cells (gap_fill.firing, §21). They have their own ledger lines and change
     nothing of the week's exit code."""
     largs = argparse.Namespace(**dict(vars(args), line=True, one_part=True, skip_tonight=set()))
     if not args.cells:
         repeat_moved.firing(sys.modules[__name__], schedule, largs, True, first=True)
     code, over = week_firing(schedule, args, largs)
     if not args.cells and repeat_moved.firing(sys.modules[__name__], schedule, largs, over) and over:
-        gap_fill.firing(sys.modules[__name__], schedule, largs)
+        if older_beside.firing(sys.modules[__name__], schedule, largs):
+            gap_fill.firing(sys.modules[__name__], schedule, largs)
     return code
 
 
@@ -11099,6 +11278,7 @@ def main():
         if not args.dry_run:
             ask_public_files()
         return code
+    args.older_schedule = schedule
     schedule = schedule_at(schedule, args.started_at)
     if args.day_waits:
         print(day_waits())

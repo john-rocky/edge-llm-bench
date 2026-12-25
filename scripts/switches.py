@@ -23,7 +23,7 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 SWITCH_REL = "ops/autopilot/switch.json"
 OFF = {"push_bench": False, "push_page": False, "publish": False, "held_rows": False, "page_repo": None,
        "ddp_weekly": False, "ddp_max_sessions": 0, "beside_auto": False, "export_versions": False, "repeat_minutes": 0,
-       "first_night_minutes": 0, "first_day_minutes": 0}
+       "first_night_minutes": 0, "first_day_minutes": 0, "older_beside": False}
 NUMBERS = ("ddp_max_sessions", "repeat_minutes", "first_night_minutes", "first_day_minutes")      # 0 is off
 
 # values: every key of OFF; source: {key: the file that set it, None = no file did}; state: "" when the checkout's
@@ -73,6 +73,14 @@ def read(path):
         if not isinstance(mine, dict):
             raise ValueError("not a JSON object")
         for key, value in mine.items():
+            if key == "other_repository":
+                import other_repository
+                top = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(path))))
+                r = other_repository.route(top, mine)
+                if not r or r.error:
+                    raise ValueError(r.error if r else "other_repository belongs in the checkout's own switch file")
+                mine[key] = dict(value, path=str(r.path or ""), broken=r.broken)
+                continue
             if key not in OFF:
                 raise ValueError(f"unknown key {key}")
             if not fits(key, value):
@@ -117,9 +125,10 @@ def main(argv=None):
     args = ap.parse_args(argv)
     top = os.path.realpath(os.path.expanduser(args.checkout))
     wanted = [k for k in args.own.split(",") if k]
-    if not os.path.isfile(os.path.join(top, "bench")) or set(wanted) - set(OFF):
-        ap.error(f"not a checkout of the bench: {top}" if not set(wanted) - set(OFF)
-                 else f"--own: {', '.join(sorted(set(wanted) - set(OFF)))}: the keys are {', '.join(OFF)}")
+    unknown = set(wanted) - set(OFF) - {"other_repository"}
+    if not os.path.isfile(os.path.join(top, "bench")) or unknown:
+        ap.error(f"not a checkout of the bench: {top}" if not unknown
+                 else f"--own: {', '.join(sorted(unknown))}: the keys are {', '.join(OFF)}")
     path = os.path.join(top, SWITCH_REL)
     try:
         sw = read(path)
@@ -129,8 +138,11 @@ def main(argv=None):
     print(f"switches of {top}")
     for key in OFF:
         print(f"  {key:<16}  {text(sw.values[key]):<4}  {sw.source[key] or 'set by no file'}")
+    if "other_repository" in sw.values:
+        print("  other_repository  " + ", ".join(sw.values["other_repository"]["devices"]) + "  " + sw.source["other_repository"]
+              + (sw.values["other_repository"]["broken"] and f"  NOT USABLE, their runs wait: {sw.values['other_repository']['broken']}"))
     print(sw.state or f"{os.path.basename(own_path(path))} is valid")
-    missing = [k for k in wanted if not sw.values[k] or sw.source[k] != os.path.basename(own_path(path))]
+    missing = [k for k in wanted if not sw.values.get(k) or sw.source[k] != os.path.basename(own_path(path))]
     if wanted:
         print(f"MISSING, not turned on by {os.path.basename(own_path(path))}: {', '.join(missing)}" if missing
               else f"OK, turned on by {os.path.basename(own_path(path))}: {', '.join(wanted)}")

@@ -37,6 +37,7 @@ import pin_bump
 import mac_program
 import pin_watch
 from release_manifest import read_json, require, write_json
+import release_road
 from render_dashboard import arm_of
 import side_build_fetch
 from validate_cells import (BESIDE_TAG, ENDURANCE_TASK, MAC_BESIDE_PROGRAMS, beside_builds, cell_key, is_release, mac_pair_errors,
@@ -1070,15 +1071,20 @@ def unended(status):
     return status.startswith(("FAIL(timeout", "FAIL(signal"))
 
 
+def as_in_ci():
+    """In a step's process, before the step begins. A run started in the background (nohup) has SIGINT and SIGHUP ignored, and so has
+    all that it starts; bash cannot undo that. CI steps start with the default: tests that end a program by one of them need it."""
+    for number in (signal.SIGINT, signal.SIGHUP):
+        signal.signal(number, signal.SIG_DFL)
+
+
 def run_step(step, cwd, env, limits, used=None):
     """One step as CI starts it -> (PASS, FAIL(its exit code), FAIL(timeout: which limit ended it) or FAIL(signal N), its output). The
     list USED gets the seconds of processor time of its last reading."""
-    # A job started in the background (nohup) inherits SIGINT ignored, which bash
-    # cannot undo and which fails the release tests' interrupt case; CI steps start with the default.
     with subprocess.Popen(["bash", "--noprofile", "--norc", "-eo", "pipefail", "-c", step],
                           cwd=cwd, env=env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
                           start_new_session=True,
-                          preexec_fn=lambda: signal.signal(signal.SIGINT, signal.SIG_DFL)) as process:
+                          preexec_fn=as_in_ci) as process:
         RUNNING.add(process)
         began, before, idle, busy, why = time.monotonic(), None, 0, 0, None
         try:
@@ -1111,6 +1117,13 @@ def run_step(step, cwd, env, limits, used=None):
         # bash says 128 + N when a signal N ended the program it ran, and ends by it when it had become that program
         by = -code if code < 0 else code - 128
         return ("PASS" if code == 0 else f"FAIL(signal {by})" if code < 0 or by in FROM_OUTSIDE else f"FAIL({code})"), output
+
+
+def own_tmp():
+    """A step's TMPDIR: a new folder right in /tmp, as on a fresh machine (release_road.short_tmp). The address of a socket holds 107
+    characters, and the way to a folder in a run's own can be longer than that; a short link to such a folder is no way out, as some
+    checks refuse links. The name holds the number of this process, for release_road.clear_tmp."""
+    return tempfile.mkdtemp(prefix=f"bench-check-{os.getpid()}-", dir=release_road.short_tmp())
 
 
 def red_lines(output):
@@ -1288,19 +1301,18 @@ class Tree:
         cwd, env = self.places[job]
         self.limits = limits
         for i in range(1 + AGAIN):
-            own = self.temp / f"tmp-{number}{name}{f'-{i}' if i else ''}"
-            own.mkdir()
-            began, used = time.monotonic(), []
+            began, used, own = time.monotonic(), [], own_tmp()
             if self.name:
                 print(f"{self.name}: at work: {title(step)}", flush=True)
-            status, output = run_step(step, cwd, dict(env, TMPDIR=str(own)), limits, used)
+            try:
+                status, output = run_step(step, cwd, dict(env, TMPDIR=own), limits, used)
+            finally:
+                shutil.rmtree(own, ignore_errors=True)      # a later step takes what it needs from RUNNER_TEMP
             took = round(time.monotonic() - began), used[0]
             self.took[number] = max(self.took.get(number, took), took)
             self.said[number].append(status)
             if self.name:       # several trees: what has ended is said at once, the reports come at the end
                 print(f"{self.name}: {status} in {took[0]} s ({took[1]} s of processor time): {title(step)}", flush=True)
-            if status == "PASS":
-                shutil.rmtree(own, ignore_errors=True)      # a later step takes what it needs from RUNNER_TEMP
             if not status.startswith("FAIL(signal") or self.ended.is_set():
                 break
             self.lines[number] += [f"ended from outside: {status} {title(step)}", *red_lines(output)]
@@ -1503,6 +1515,7 @@ def check_trees(scratch, refs, directory, folder, at_once=1, lengths=None):
     {name: its result}. What the base says tells which failures a part brings ("new_failures") and which were there before. They
     run in two waves: first the steps that took less than SHORT seconds by LENGTHS (last_lengths), then the others, one without a
     length among them. A part that is red in the first wave does not begin the second, and without a part main does not either."""
+    release_road.clear_tmp()
     trees = {}
     for name, ref in refs.items():
         temp = directory / f"checks-{name}"

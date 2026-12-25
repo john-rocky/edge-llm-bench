@@ -1150,6 +1150,19 @@ def _as_of(line, last):
     return then
 
 
+def speed_before_fall(change):
+    """The earlier version whose speed this gain returns to, if the intervening version had fallen from it."""
+    line, metric = change["line"], change["metric"]
+    older = at_version(line, order_of(line, change["prev_engine"]))
+    then = _as_of(older, older["current"])
+    for fall in _steps(then, metric, set()):
+        if (fall["verdict"] == "slower"
+                and not why_unlike(line, fall["prev"], change["point"], metric)
+                and abs(diff_pct(change["value"], fall["prev_value"], True)) <= SPREAD_FLAG):
+            return fall["prev_engine"]
+    return None
+
+
 def _lower_between_days(line, engine, metric):
     """_different_days for `engine`, as its last session says that shows a loss; None where it shows none, or where changed.NIGHTS_EACH nights
     after that one say that there is none. One such night settles as little as one low night calls. A file that was replaced since then settles

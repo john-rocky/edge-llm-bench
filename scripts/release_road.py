@@ -16,7 +16,7 @@ one runs at a time, and each step is done once. Design: releases/README.md, "The
            was found less than seven days ago and still has to get there, a newer one waits (turn). A build of llama.cpp that a
            person named (`take`) does not wait, and nothing waits for lines that a person put onto main: those are followed from the
            next tick on as they stand, without checks, and nothing is added to them
-  prepare  scripts/version_trigger.py run at origin/main: on the page host (ops/local-paths.json, page_host and page_host_dir),
+  prepare  scripts/version_trigger.py run at origin/main: on road_host or, without it, page_host (ops/local-paths.json),
            or here without those keys. The request comes back whole, with a list of its files' sums, or not at all. A connection
            that is cut costs nothing: the next look, or the next tick, finds the same run there. A build of llama.cpp is tried
            first: the phones' own launch script around its server and the pinned one (scripts/llama_release_check.py)
@@ -62,14 +62,16 @@ The same cause is tried again at the next two ticks; then the release waits for 
 STATE.json is what a person has to do now, or null.
 
 The checks take half an hour to four hours, and other work goes on where they run. A computer of their own (checks_host) is asked
-first, the page host after it: has it the memory for them (checks_free_gb), does somebody keep it quiet (page_host_quiet), is
+first, the main host after it: has it the memory and the disk for them (checks_free_gb, checks_disk_gb), does somebody keep it quiet
+(road_host_quiet or page_host_quiet), is
 something measured there (quiet_mark), or has somebody booked it for an hour that they would reach (quiet_hours)? The first that is
 free gets them, and they book their time there. When neither is they wait, the firing's line says for what, and the morning sheet says
-it once. A measurement goes before them at any time: they end at once, and begin again on the page host. Checks that take longer
+it once. A measurement goes before them at any time: they end at once, and begin again on the main host. Checks that take longer
 than one tick go on at the commit that they were begun at, whatever comes onto main meanwhile (made_at).
 
-Keys of ops/local-paths.json it reads: page_host, page_host_dir, page_host_quiet, quiet_hours, quiet_mark, checks_host,
-checks_host_minutes, checks_minutes, checks_free_gb, mac_timing_lock (git and the reading of the
+Keys of ops/local-paths.json it reads: road_host, road_host_dir, road_host_quiet (in place of the three page keys),
+page_host, page_host_dir, page_host_quiet, quiet_hours, quiet_mark, checks_host,
+checks_host_minutes, checks_minutes, checks_free_gb, checks_disk_gb, mac_timing_lock (git and the reading of the
 numbers wait while that file holds a line), pending_moves (a folder of <name>.ready files, each naming a prepared patch, with
 <name>.landed or <name>.restored beside it once it is on main or taken back), version_exporter, checks_at_once, no_push (a list
 of "Sunday 10:00-12:00", for every week, and of ["YYYY-MM-DD HH:MM", "YYYY-MM-DD HH:MM"]: from the first to the second nothing is
@@ -85,7 +87,6 @@ import fcntl
 import glob
 import hashlib
 import html
-import glob
 import json
 import os
 import re
@@ -266,6 +267,26 @@ def booked(ask, seconds):
     return None
 
 
+def short_tmp():
+    """Where the temporary folders of the checks' steps lie (version_trigger.own_tmp): right in /tmp, as on a fresh machine, or right in
+    /dev/shm when this run's own are in there, so that they leave a slow disk alone."""
+    shm = "/dev/shm"
+    return shm if os.path.realpath(tempfile.gettempdir()).startswith(shm + "/") else os.path.realpath("/tmp")
+
+
+def clear_tmp():
+    """Take away those that runs left there which were ended by force: the process whose number the name holds is gone."""
+    for left in glob.glob("/tmp/bench-check-*-*") + glob.glob("/dev/shm/bench-check-*-*"):
+        number = os.path.basename(left).split("-")[2]
+        try:
+            if number.isdigit() and not os.path.islink(left) and os.stat(left).st_uid == os.getuid():
+                os.kill(int(number), 0)
+        except ProcessLookupError:
+            shutil.rmtree(left, ignore_errors=True)
+        except (OSError, OverflowError):
+            pass        # gone in this moment, or the process is another user's
+
+
 def measured(ask):
     """Whether something is measured on this computer, or begins in a moment."""
     return bool(ask.get("mark") and os.path.lexists(ask["mark"]) or booked(ask, MEASURED_BEFORE_S))
@@ -274,7 +295,7 @@ def measured(ask):
 def free_here(ask):
     """What keeps the checks from beginning on this computer now -> {} or {"why": words, "from": .., "to": ..}. ASK: three files (`quiet`:
     while it is there nothing begins; `mark`: it is there while something is measured; `hours`: booked()), the `minutes` that the checks
-    take, `gb` of free memory. The line of checks that were cut off is taken out of `quiet` first."""
+    take, `gb` of free memory, `disk`: GB free where this file lies. The line of checks that were cut off is taken out of `quiet` first."""
     take_out(ask.get("quiet"), lambda line: own_run(line) is False)
     quiet = lines_in(ask.get("quiet"))
     if quiet is not None and (not quiet or any(own_run(line) is None for line in quiet)):
@@ -289,6 +310,10 @@ def free_here(ask):
             free = int(re.search(r"^MemAvailable:\s+(\d+) kB", fh.read(), re.M)[1]) // 1024 ** 2
         if free < ask["gb"]:
             return dict(why=f"{free} GB of memory are free there and the checks need {ask['gb']}")
+    if ask.get("disk"):
+        room = shutil.disk_usage(os.path.dirname(os.path.abspath(__file__))).free // 1024 ** 3
+        if room < ask["disk"]:
+            return dict(why=f"{room} GB of disk are free there and the checks need {ask['disk']}")
     return {}
 
 
@@ -418,6 +443,9 @@ def watch(folder, kept, parent):
 def look_here(folder):
     """There.look, on that computer. "gone" only when nothing of the preparation is left there."""
     home, run = os.path.dirname(os.path.dirname(folder)), os.path.basename(folder)
+    ask = os.path.join(folder, "free.json")
+    if not (os.path.exists(ask) and measured(read(ask))):
+        clear_tmp()
     found = Here(home).look(run)
     if found not in ("runs", "gone") or not os.path.exists(os.path.join(folder, "pid")):
         return found
@@ -429,7 +457,7 @@ def look_here(folder):
     return Here(home).look(run)         # its END can have come since the first look
 
 
-# ---------------------------------------------------------------- the preparation, on the page host or here
+# ---------------------------------------------------------------- the preparation, on the main host or here
 
 def give_way():
     """This process and what it starts take the processor after everybody else's."""
@@ -437,7 +465,7 @@ def give_way():
 
 
 def prepare_there(folder):
-    """The part that runs on the page host (or here without one), in FOLDER with job.json and the inputs: a clean checkout of the
+    """The part that runs on the main host (or here without one), in FOLDER with job.json and the inputs: a clean checkout of the
     base commit in a clone of its own, the version trigger, the checks. Leaves back/ with SUMS.json, then END."""
     job = read(os.path.join(folder, "job.json"))
     home = os.path.dirname(os.path.dirname(folder))
@@ -477,7 +505,7 @@ def prepare_there(folder):
     try:
         if ask:
             kept = Kept(ask, folder)
-            taken = free_here({**ask, "gb": 0})         # looked at again: two that ask in the same moment both see it free
+            taken = free_here({**ask, "gb": 0, "disk": 0})      # looked at again: two that ask in the same moment both see it free
             if taken:
                 end = dict(rc=1, kind=GAVE_WAY, why=taken["why"], ended=0)
                 return 0
@@ -660,10 +688,10 @@ class Here:
 
 
 class There(Here):
-    """The page host, over ssh. Every question is a short connection of its own."""
+    """A remote computer, over ssh. Every question is a short connection of its own."""
 
-    def __init__(self, name, folder, words="the page host"):
-        self.name, self.words = name, words
+    def __init__(self, name, folder, words="the page host", sender=None):
+        self.name, self.words, self.sender = name, words, sender or words
         self.home = '"$HOME"' + folder[1:] if folder.startswith("~") else folder
 
     def ssh(self, command, limit=120, **kw):
@@ -716,7 +744,7 @@ class There(Here):
         with tempfile.TemporaryFile() as fh:
             rc, _, err = self.ssh(f"tar -czf - -C {self.home}/runs/{run}/back .", 600, stdout=fh)
             if rc != 0:
-                raise Held(f"the request did not come back from the page host (exit {rc}: {err})")
+                raise Held(f"the request did not come back from {self.sender} (exit {rc}: {err})")
             fh.seek(0)
             try:
                 with tarfile.open(fileobj=fh, mode="r:gz") as tar:
@@ -725,7 +753,7 @@ class There(Here):
                         if member.isdir() and n in ("", "."):
                             continue
                         if not member.isfile() or not REQUEST_FILE.fullmatch(n):
-                            raise Held(f"the page host sent {member.name!r}, no file of a request")
+                            raise Held(f"{self.sender} sent {member.name!r}, no file of a request")
                         with open(os.path.join(to, n), "xb") as out:
                             shutil.copyfileobj(tar.extractfile(member), out)
             except (tarfile.TarError, EOFError, OSError) as e:
@@ -959,6 +987,7 @@ class Road:
         import dashboard_post
         import version_trigger
         self.dp, self.vt = dashboard_post, version_trigger
+        self.other = dashboard_post.other.route(top)
         self.paths = self.local_paths()
         switch = os.path.join(top, "ops", "autopilot", "switch.json")
         self.sw, on = self.dp.load_switch(switch), self.dp.switches.read(switch).values     # this checkout's own file on top
@@ -1007,15 +1036,20 @@ class Road:
                        "the first before the second", person=True) from None
         folder = r"(?:~|/[A-Za-z0-9._-]+)(?:/[A-Za-z0-9._-]+)+"
         name, file = r"[A-Za-z0-9][A-Za-z0-9._@-]*", r"(?:/[A-Za-z0-9._-]+)+"
-        for key, form in (("page_host", name), ("page_host_dir", folder), ("page_host_quiet", file), ("quiet_hours", file), ("quiet_mark", file),
-                          ("checks_host", name)):
-            if key in out and (not re.fullmatch(form, out[key]) or ".." in out[key]):
+        road = doc.keys() & {"road_host", "road_host_dir", "road_host_quiet"}
+        host = "road_host" if road else "page_host"
+        if road and host not in doc:
+            raise Held("road_host in ops/local-paths.json is missing", person=True)
+        self.host, self.host_words = host, "the road host" if road else "the page host"
+        for key, form in ((host, name), (host + "_dir", folder), (host + "_quiet", file), ("quiet_hours", file), ("quiet_mark", file), ("checks_host", name)):
+            if (key in out or key in road) and (key not in out or not re.fullmatch(form, out[key]) or ".." in out[key]):
                 raise Held(f"{key} in ops/local-paths.json cannot be used", person=True)
-        if "page_host" in out and "page_host_dir" not in out:
-            raise Held("page_host_dir in ops/local-paths.json is missing", person=True)
-        if "checks_host" in out and "page_host" not in out:
+        if host in out and host + "_dir" not in out:
+            raise Held(f"{host}_dir in ops/local-paths.json is missing", person=True)
+        if "checks_host" in out and host not in out:
             raise Held("checks_host in ops/local-paths.json has the folders of page_host, which is missing", person=True)
-        for key, usual, most in (("checks_free_gb", 0, 1024), ("checks_minutes", 240, 900), ("checks_host_minutes", 60, 900)):
+        for key, usual, most in (("checks_free_gb", 0, 1024), ("checks_disk_gb", 0, 1024), ("checks_minutes", 240, 900),
+                                 ("checks_host_minutes", 60, 900)):
             out[key] = doc.get(key, usual)
             if type(out[key]) is not int or not 0 <= out[key] <= most:
                 raise Held(f"{key} in ops/local-paths.json is no number from 0 to {most}", person=True)
@@ -1055,13 +1089,23 @@ class Road:
 
     def show(self, commit, path=None):
         """The text of a file in a commit (or of a blob), None when it is not there. Line ends stay as they are."""
-        p = subprocess.run(["git", "-C", self.top, "cat-file", "blob", f"{commit}:{path}" if path else commit], capture_output=True, env=self.dp.git_env())
-        return p.stdout.decode("utf-8") if p.returncode == 0 else None
+        route, repo = getattr(self, "other", None), self.top
+        if route and not route.lost and path and path.startswith("results/raw/") and path.split("/")[2] in self.other_names():
+            repo, commit = route.path, route.ref()
+        p = subprocess.run(["git", "-C", repo, "cat-file", "blob", f"{commit}:{path}" if path else commit], capture_output=True, env=self.dp.git_env())
+        text = p.stdout.decode("utf-8") if p.returncode == 0 else None
+        if route and path in (self.dp.other.SUMMARY, "results/summary/beside-failures.csv"):
+            return self.dp.other.table(self.top, path, text)
+        return text
 
     def fetch(self):
         self.gap()
         self.git("fetch", "-q", "--no-tags", "--no-write-fetch-head", "--refmap=", "origin", f"+refs/heads/main:{OWN_REF}",
                  what="cannot fetch origin/main")
+        if self.other and not self.other.lost and self.dp.other.origins(self.other.path):
+            self.dp.other.git(self.other.path, "fetch", "-q", "--no-tags", "origin")
+            self._other_names = self.dp.other.folders(self.top, True)
+            self._rows = (None,)
         return self.dp.rev(self.top, OWN_REF)
 
     # ------------------------------------------------------------ read
@@ -1198,21 +1242,23 @@ class Road:
     # ------------------------------------------------------------ prepare
 
     def places(self, rel):
-        """The computers a preparation may run on, the first that is free takes it. One without checks is short, and the page host's.
-        Where the checks of this release had to give way they do not begin a second time, but on the page host."""
-        if "page_host" not in self.paths:
+        """The computers a preparation may run on, the first that is free takes it. One without checks is short, and the main host's.
+        Where the checks of this release had to give way they do not begin a second time, but on the main host."""
+        if self.host not in self.paths:
             return [Here(os.environ.get("BENCH_ROAD_HOME") or "~/.cache/edge-llm-bench/release-road")]
-        home, own = self.paths["page_host_dir"] + "/road", self.paths.get("checks_host")
+        home, own = self.paths[self.host + "_dir"] + "/road", self.paths.get("checks_host")
         first = own and not rel.state.get("theirs") and own not in rel.state.get("gave_way", [])
-        return [There(own, home, "the computer for the checks")] * bool(first) + [There(self.paths["page_host"], home)]
+        main = There(self.paths[self.host], home, self.host_words)
+        checks = There(own, home, "the computer for the checks", "the page host" if self.host == "page_host" else None)
+        return [checks] * bool(first) + [main]
 
     def needs(self, rel, place):
         """What PLACE is asked before a preparation begins on it (free_here), {} for this computer and for a host that nobody keeps quiet."""
-        files = {key: self.paths[name] for key, name in (("quiet", "page_host_quiet"), ("hours", "quiet_hours"), ("mark", "quiet_mark")) if name in self.paths}
+        files = {key: self.paths[name] for key, name in (("quiet", self.host + "_quiet"), ("hours", "quiet_hours"), ("mark", "quiet_mark")) if name in self.paths}
         light = bool(rel.state.get("theirs"))
-        gb = 0 if light else self.paths["checks_free_gb"]
-        minutes = LIGHT_MINUTES if light else self.paths["checks_minutes" if place.name == self.paths.get("page_host") else "checks_host_minutes"]
-        return dict(files, minutes=minutes, gb=gb) if place.name and (files or gb) else {}
+        gb, disk = (0 if light else self.paths[key] for key in ("checks_free_gb", "checks_disk_gb"))
+        minutes = LIGHT_MINUTES if light else self.paths["checks_minutes" if place.name == self.paths.get(self.host) else "checks_host_minutes"]
+        return dict(files, minutes=minutes, gb=gb, **({"disk": disk} if disk else {})) if place.name and (files or gb or disk) else {}
 
     def programs(self, tip, runtime, version):
         """{platform: {label: entry}} of the release's programs for the machines of PROGRAM_PINS that the switch names, {} for a program
@@ -1338,7 +1384,7 @@ class Road:
         return self.without(rel, tip)
 
     def without(self, rel, tip):
-        """A commit on TIP that takes REL's lines out of the lists and leaves its builds: for this computer and the page host alone, it is
+        """A commit on TIP that takes REL's lines out of the lists and leaves its builds: for this computer and the remote computer alone, it is
         never pushed. The commit before the lines would do as well, had the lists and the scripts not changed since then."""
         made = rel.state.get("without") or {}
         if made.get("tip") != tip:
@@ -1414,7 +1460,7 @@ class Road:
                 words = f"the checks gave way on {place.words}: {found['why']} ({plural(found['ended'], 'check')} had ended)"
                 if not own:
                     raise Waits(f"{words}; all of them begin again when it is free")
-                self.events.append(f"{words}; all of them begin again on the page host")
+                self.events.append(f"{words}; all of them begin again on {self.host_words}")
                 return self.run(rel, tip, folder, approved)
             if isinstance(found, dict):
                 break
@@ -1687,7 +1733,7 @@ class Road:
                 if (self.dp.rev(self.top, f"{tip}:{name}"), self.dp.rev(self.top, f"{tree}:{name}")) != (before, after):
                     raise Held(f"{name} is not the file the patch was made from")
             self.beside_only(rel, tip, tree, set(blobs), over=request["beside"].get("over"))
-            phones = [p["display"] for p in request["beside"]["phones"].values() if p["lines"]]
+            phones = [p["display"] for k, p in request["beside"]["phones"].items() if p["lines"] and k not in self.dp.other.keys(self.top)]
             # every release gets the same sentences: a number stands behind a colon, a version behind the name of its runtime
             message = (f"Weekly lists: {rel.runtime} {rel.version} beside the pinned {request['pinned']}\n\n"
                        f"Lines: {request['beside']['twins']}. Files: {len(request['beside']['files'])}.\n"
@@ -1924,7 +1970,9 @@ class Road:
         import dashboard_job
         note, saved = self.dp.fast_forward(self.top, self.dp.branch_of(self.top), True, False,
                                            first=lambda commit: dashboard_job.does_not_start(commit, ["auto"]))
-        if saved:       # a sitting's rebuild of results/summary, as it was
+        if self.other:
+            self.dp.other.rebuild(self.top)
+        elif saved:       # a sitting's rebuild of results/summary, as it was
             self.dp.put_back(self.top, saved)
         if self.dp.git(self.top, "merge-base", "--is-ancestor", s["commit"], "HEAD")[0] != 0:
             self.events.append("this checkout does not have it yet" + (f" ({note})" if note else "") + ", the next firing of a night takes it")
@@ -1993,7 +2041,7 @@ class Road:
                 gone = [label for labels in builds.values() for label in labels]
                 commit = self.changed(tip, files, (
                     f"Weekly lists: {rel.runtime} {rel.version} " + (f"leaves the {platform} lists" if platform else "no longer runs beside the pin")
-                    + f"\n\nThe reason ({rel.runtime}): {why}.\n"
+                    + f"\n\nThe reason ({rel.runtime}): {by if self.other else why}.\n"
                     f"Lines: {lines}. Files: {len(found)}. The pinned lines and the records do not change.\n"
                     + (f"Its builds go too, no record names them: {', '.join(gone)}.\n" if gone else "")), tmp)
             self.beside_only(rel, commit, tip, {*files})        # read backwards it is lines beside the pin again, and nothing else
@@ -2016,6 +2064,15 @@ class Road:
 
     # ------------------------------------------------------------ follow
 
+    def other_names(self):
+        if not hasattr(self, "_other_names"):
+            self._other_names = self.dp.other.folders(self.top, True) if getattr(self, "other", None) else set()
+        return self._other_names
+
+    def campaigns(self, tip):
+        names = self.git("ls-tree", "-d", "--name-only", tip, "results/raw/").split("\n")[:-1]
+        return sorted(set(names) | {f"results/raw/{n}" for n in self.other_names()})
+
     def nights(self, rel, tip):
         """{phone: [(day, campaign or None, records of the release, launches of it that failed)]} since the lines landed, oldest
         first. The lists of one night are one entry, with the first one's campaign and the morning's day. Campaign None: a night whose
@@ -2023,7 +2080,7 @@ class Road:
         and no record."""
         phones = {k: {} for k, p in rel.request["beside"]["phones"].items() if p["lines"]}
         since = rel.step("landed")["at"][:10]
-        names = [n.rsplit("/", 1)[1] for n in self.git("ls-tree", "-d", "--name-only", tip, "results/raw/").split("\n")[:-1]]
+        names = [os.path.basename(n) for n in self.campaigns(tip)]
         records = {}
         for row in self.rows(tip):
             if of_release(row["engine_version"], rel.version) and f"__beside{rel.version}" in os.path.basename(row["source"]) \
@@ -2074,7 +2131,7 @@ class Road:
         about the release, and neither is a night of it. After NO_ROOM_NIGHTS in a row it is said, once for each phone."""
         import beside_guard
         since, seen = rel.step("landed")["at"][:10], {}
-        for name in self.git("ls-tree", "-d", "--name-only", tip, "results/raw/").split("\n")[:-1]:
+        for name in self.campaigns(tip):
             if os.path.basename(name)[:10] < since or not name.endswith("-android"):
                 continue
             session = json.loads(self.show(tip, f"{name}/SESSION.json") or "{}")
@@ -2751,8 +2808,11 @@ class Road:
             return
         self.gap()
         try:
-            p = subprocess.run([sys.executable, "-B", os.path.expanduser(tool), "--repo", page["repo"], "--bench", self.top], timeout=1800,
-                               stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, errors="replace")
+            with (tempfile.TemporaryDirectory() if self.other else contextlib.nullcontext(self.top)) as bench:
+                if self.other:      # the page is made from the committed tables, not from those on this disk
+                    self.dp.other.git(self.top, "clone", "-q", "--shared", "--single-branch", self.top, bench)
+                p = subprocess.run([sys.executable, "-B", os.path.expanduser(tool), "--repo", page["repo"], "--bench", bench], timeout=1800,
+                                   stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, errors="replace")
             rc, out = p.returncode, p.stdout
         except (OSError, subprocess.TimeoutExpired) as e:
             rc, out = type(e).__name__, ""

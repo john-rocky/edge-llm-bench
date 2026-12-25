@@ -37,6 +37,42 @@ class Time(unittest.TestCase):
         self.assertEqual(bt.held("abc", lambda f: 1150, nights, False), ["a", "b", "c"])
         self.assertEqual(bt.held("abc", lambda f: 1250, nights, False), ["a", "b"])
 
+    def test_the_latest_end_keeps_only_the_lists_the_nights_need(self):
+        for order, tonight, after, keep in (("a", 4500, 0, 0), ("abc", 4500, 0, 2840), ("abc", 3600, 0, 2300),
+                                            ("abcd", 3600, 0, 2300), ("abc", 4500, 1, 1420), ("ab", 4500, 1, 0)):
+            nights = bt.Nights(tonight, 1500, after, reserve=120, wait=300)
+            self.assertEqual(bt.keep(order, lambda f: 1000, nights), keep, (order, nights))
+
+    def test_only_the_files_here_and_the_shorter_list_that_fits(self):
+        need = dict(a=100, b=500, c=60, d=90)
+        nights = bt.Nights(200, 800, 1, apart=True, here=set("abd"))
+        self.assertEqual(bt.keep("abcd", need.get, nights), 90)
+        self.assertEqual(bt.keep("abcd", need.get, nights._replace(apart=False)), 0)
+        self.assertEqual(bt.keep("abcd", need.get, nights._replace(here=None)), 60)
+
+    def test_a_short_list_can_use_the_time_behind_one_that_cannot_fit(self):
+        """Today's first run leaves time for the shorter list behind the one that has to wait."""
+        nights = bt.Nights(3, 5, 0)
+        self.assertEqual(bt.keep("abc", dict(a=2, b=4, c=1).get, nights), 1)
+
+    def test_a_turn_cannot_trade_one_pinned_list_for_another(self):
+        """Bringing a release's list forward preserves every list that would fit in the usual order."""
+        needs = dict(a=2, b=2, c=1)
+        first = [(f, {"v9.1.0": 0}) for f in "cab"]
+        nights = bt.Nights(4, 4, 0)
+        order, _ = bt.week(first, sorted(first), lambda f, out: needs[f], nights)
+        self.assertEqual(bt.held(order, needs.get, nights, False), ["a", "b"])
+
+    def test_a_wait_before_this_run_and_the_wait_after_it(self):
+        nights = bt.Nights(2650, 3000, 0, reserve=100, wait=300)
+        self.assertEqual(bt.keep("ab", lambda f: 1000, nights), 1400)
+        self.assertEqual(bt.keep("ab", lambda f: 1000, nights._replace(ran=True)), 1300)
+
+    def test_extra_time_for_a_slow_list_cannot_cost_it_its_place(self):
+        # The next list fits in 1,200 seconds. Allowing 1,500 for it must keep the newer rows out.
+        night = bt.Nights(2200, 2200, 0)
+        self.assertEqual(bt.keep("ab", lambda f: 1000, night, lambda f: 1500), 1500)
+
     def test_two_builds_of_one_release_share_a_turn(self):
         lists = [("a", {"cpu": 0}), ("b", {"gpu": 1})]
         nights = bt.Nights(5 * H, 5 * H, 0, releases={"cpu": NEW, "gpu": NEW})
@@ -104,6 +140,31 @@ class Turns(unittest.TestCase):
 
     def test_a_list_whose_lines_no_night_holds_keeps_nobody_waiting(self):
         self.assertEqual(asked("ab", had={"b": 1}, needs={"a": 4.5, "b": 1.0})[1], {"a": bt.TIME})
+
+    def test_the_waiting_build_gets_its_turn_and_every_list_runs_each_week(self):
+        """A build that waited goes first and the same weekly lists run with tight or ample time."""
+        release, cpu, gpu = "v9.1.0", "v9.1.0-cpu", "v9.1.0-pregpu"
+        counts = [("a", {cpu: 1, gpu: 0}), ("b", {})]
+        nights = bt.Nights(5, 5, 0, releases={cpu: release, gpu: release})
+        _, out = bt.week(counts, counts, lambda f, off: 2 + (2 - len(off) if f == "a" else 0), nights)
+        self.assertEqual(out, {"a": {cpu: bt.TURN}})
+
+        pinned = dict(a=2, b=2, c=1)
+        for room, expected in ((6, dict(a=4, b=3, c=3)), (8, dict(a=10, b=10, c=10))):
+            with self.subTest(room=room):
+                nights = bt.Nights(room, room, 0)
+                ran_beside = dict.fromkeys(pinned, 0)
+                for _ in range(10):
+                    usual = [(f, {release: n}) for f, n in ran_beside.items()]
+                    first = sorted(usual, key=lambda pair: pair[1][release])
+                    lengths = lambda f, off: pinned[f] + (release not in off)  # noqa: E731
+                    order, out = bt.week(first, usual, lengths, nights)
+                    ran = bt.held(order, lambda f: lengths(f, out.get(f, {})), nights, False)
+                    self.assertCountEqual(ran, pinned.keys())
+                    for f in ran:
+                        if f not in out:
+                            ran_beside[f] += 1
+                self.assertEqual(ran_beside, expected)
 
     def test_each_release_has_its_own_turns(self):
         lists = [("a", {"v1": 1, "b2": 0}), ("b", {"v1": 0, "b2": 1})]

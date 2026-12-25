@@ -32,6 +32,11 @@ def sha(data):
 class Cache(unittest.TestCase):
     """A Hub cache in a temp folder, and a record beside it."""
 
+    def enterContext(self, manager):
+        value = manager.__enter__()
+        self.addCleanup(manager.__exit__, None, None, None)
+        return value
+
     def setUp(self):
         self.top = Path(os.path.realpath(self.enterContext(tempfile.TemporaryDirectory(prefix="measured-files-"))))
         self.hub = self.top / "hub"
@@ -82,6 +87,11 @@ class Cache(unittest.TestCase):
 
 
 class Lookup(Cache):
+    def test_unfinished_blob_is_never_a_hit(self):
+        self.measure(OLD)
+        self.put(R1, OLD, blob=self.repo() / "blobs" / (sha(OLD) + ".incomplete"))
+        self.assertIsNone(mf.find(REPO, NAME).path)
+
     def test_a_moved_refs_main_hides_nothing(self):
         entry = self.put(R1, OLD, main=True)
         self.put(R2, b"another file", name="other.litertlm", main=True)
@@ -187,6 +197,7 @@ class Lookup(Cache):
             self.put("0" * 40, body if name != "model.safetensors" else b"others", name=name)
         self.tracked.write_text(json.dumps([{"repo": REPO, "file": "", "revision": R1, "bytes": 1,   # as the lists write it
                                              "sha256": model_bits.content_key({n: sha(b) for n, b in data.items()})}]))
+        self.put(R1, b"{}", name="config.json")   # a partial snapshot must not hide a complete one
         self.assertEqual(mf.find_folder(REPO, R1), str(self.repo() / "snapshots" / R2))
         import mlxlm_mac
         self.assertEqual(str(mlxlm_mac.model_folder(REPO, None, R1)[0]), str(self.repo() / "snapshots" / R2))
@@ -629,6 +640,12 @@ class Prefetch(Cache):
         self.p = prefetch_models
         self.target = prefetch_models.Target(REPO, (NAME,), NAME)
 
+    def test_offline_unknown_hash_is_no_hit(self):
+        self.measure(OLD)
+        self.put(R1, b"x" * len(OLD), blob=self.repo() / "blobs" / "unknown")
+        with mock.patch.object(mf, "SMALL", 1):
+            self.assertEqual(self.p.offline_status(self.hub, self.target, {NAME: len(OLD)}, None)[0], "missing")
+
     def test_offline(self):
         self.put(R1, OLD, main=True)
         ask = lambda: self.p.offline_status(self.hub, self.target, {NAME: len(OLD)}, None)  # noqa: E731
@@ -672,11 +689,11 @@ class Prefetch(Cache):
                                              "bytes": len(OLD)}]))
         self.assertEqual(self.p.offline_status(self.hub, target, {NAME: len(OLD)}, None)[0], "cached (recorded sizes)")
 
-    def prefetch(self, moved=None, cut=False):
+    def prefetch(self, moved=None, cut=False, again=None):
         """A whole prefetch of one row with two files: NAME is missing here and config.json is here at R1 (cut: NAME is here
         too short, and config.json has its bytes here and no link in R1's folder).
         `moved`: {file: bytes} of the commit R2 made on the Hub during the download -> [(names, forced)] asked."""
-        hub = {R1: {NAME: OLD, "config.json": b"settings"}, R2: moved}
+        hub = {R1: {NAME: OLD, "config.json": b"settings"}, R2: moved, R3: again}
         self.head, asked = R1, []
 
         def info(repo, revision, files_metadata, timeout):
@@ -689,7 +706,7 @@ class Prefetch(Cache):
                 b"blob %d\0" % len(data) + data).hexdigest())
 
         def download(repo_id, revision, cache_dir, allow_patterns, force_download):
-            self.head = R2 if moved else R1
+            self.head = R3 if again and asked else R2 if moved else R1
             asked.append((sorted(allow_patterns), force_download))
             for name in allow_patterns:
                 data = hub[self.head][name]
@@ -704,7 +721,8 @@ class Prefetch(Cache):
             self.put(R1, OLD)
             blob(NAME, OLD).write_bytes(OLD[:3])
         row = types.SimpleNamespace(target=self.p.Target(REPO, (NAME, "config.json"), NAME))
-        with contextlib.redirect_stdout(io.StringIO()), mock.patch.multiple(
+        self.said = io.StringIO()
+        with contextlib.redirect_stdout(self.said), mock.patch.multiple(
                 self.p, runtime_cache=lambda *a, **k: None, runner_cache=lambda row, cache: self.hub,
                 print_row=lambda *a: None, report_volumes=lambda *a: True):
             self.assertEqual(self.p.prefetch([row], self.hub, types.SimpleNamespace(model_info=info), download, [None]), 0)
@@ -712,6 +730,41 @@ class Prefetch(Cache):
 
     def test_a_prefetch_with_no_commit_meanwhile(self):
         self.assertEqual(self.prefetch(), [([NAME], False)])
+        self.assertNotIn("NOT THE RECORDED FILE", self.said.getvalue())
+
+    def test_the_app_loads_another_file_than_the_recorded(self):
+        self.measure(NEW)
+        self.assertEqual(self.prefetch(), [([NAME], False)])   # the sitting measures what the app loads, and says so
+        said = self.said.getvalue()
+        self.assertEqual(said.count("NOT THE RECORDED FILE"), 1)
+        self.assertIn(f"NOT THE RECORDED FILE: {REPO} {NAME}: the app loads the Hub's main, so this sitting measures sha256 "
+                      f"{sha(OLD)[:8]}…; the record names sha256 {sha(NEW)[:8]}…", said)
+        self.assertIn("All Hub inputs present.", said)
+
+    def test_the_app_loads_the_recorded_file(self):
+        self.measure(OLD)
+        self.prefetch()
+        self.assertNotIn("NOT THE RECORDED FILE", self.said.getvalue())
+
+    def test_which_files_are_not_the_recorded_ones(self):
+        small = hashlib.sha1(b"blob 2\0{}").hexdigest()
+        self.measure(OLD)
+        self.measure(b"{}", name="config.json", git_id=small)
+        target = self.p.Target(REPO, (NAME, "config.json"), NAME)
+        sizes = {NAME: 1, "config.json": 2, "README.md": 3}
+        same = R2, sizes, {NAME: sha(OLD), "config.json": small, "README.md": R3}
+        self.assertEqual(self.p.replaced(target, same), [])
+        line, = self.p.replaced(target, (R2, sizes, {**same[2], NAME: sha(NEW)}))
+        self.assertIn(f"{NAME}: the app loads", line)
+        line, = self.p.replaced(target, (R2, sizes, {**same[2], "config.json": R1}))
+        self.assertIn("config.json: the app loads the Hub's main, so this sitting measures git id 11111111…", line)
+        self.assertIn(f"git id {small[:8]}…", line)
+        self.assertEqual(self.p.replaced(self.p.Target(REPO, (NAME,), NAME, revision=R1), (R2, sizes, {NAME: sha(NEW)})), [])
+
+    def test_a_second_commit_meanwhile(self):
+        same = {NAME: OLD, "config.json": b"settings"}
+        with self.assertRaisesRegex(RuntimeError, "revision changed during prefetch"):
+            self.prefetch({**same, "README.md": b"more"}, again={**same, "README.md": b"still more"})
 
     def test_a_commit_meanwhile_that_leaves_the_files_as_they_are(self):
         self.assertEqual(self.prefetch({NAME: OLD, "config.json": b"settings", "README.md": b"more"})[-1],

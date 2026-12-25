@@ -1175,6 +1175,38 @@ def as_on_github(temp, case):
     case("a step runs with CI and GITHUB_ACTIONS set, as on GitHub")
 
 
+def a_socket_in_its_folder(temp, case):
+    """A step opens a socket in its temporary folder, however long the way to the run's folder is, and nothing of it is left behind."""
+    for root in ("/tmp", "/dev/shm")[:1 + os.path.isdir("/dev/shm")]:      # /dev/shm: for a run whose own folder is in there
+        with mock.patch.object(tempfile, "tempdir", root + "/a-run"):
+            in_its_folder(temp, Path(root))
+    case("a step has a folder of its own right in /tmp, or in /dev/shm beside its run's, with room for a socket's address; what a run "
+         "left that was ended by force goes")
+
+
+def in_its_folder(temp, root):
+    repo, place = temp / f"checks-socket-{root.name}", temp / f"{'a-long-way-' * 12}{root.name}"
+    put(repo, "ask.py", "import os, socket\n\nown = os.environ['TMPDIR']\nassert own == os.path.realpath(own) and not os.listdir(own)\n"
+        f"socket.socket(socket.AF_UNIX).bind(own + '/one-socket')\nassert os.path.dirname(own) == {str(root.resolve())!r}\n")
+    put(repo, ".github/workflows/data-pipeline.yml", "jobs:\n  one:\n    steps:\n      - run: python3 ask.py\n")
+    git(repo, "init", "-q", "-b", "main")
+    commit(repo, "A step with a socket")
+    (place / "said").mkdir(parents=True)
+    ended = subprocess.Popen(["true"])
+    ended.wait()
+    old, others = (Path(tempfile.mkdtemp(prefix=f"bench-check-{number}-", dir=root)) for number in (ended.pid, os.getppid()))
+    (old / "left").write_text("by a run that was ended by force")
+    try:
+        with contextlib.redirect_stdout(io.StringIO()):
+            got = version_trigger.check_trees(repo, {"base": "HEAD", "beside": "HEAD"}, place, place / "said")
+        assert [got[name]["passed"] for name in ("base", "beside")] == [1, 1], got
+        left = [str(path) for path in root.glob(f"bench-check-{os.getpid()}-*")]
+        assert not left and not old.exists() and others.exists(), (left, old, others)
+    finally:
+        shutil.rmtree(old, ignore_errors=True)
+        others.rmdir()
+
+
 def without_powershell(temp, root, case):
     repo, which = temp / "powershell", shutil.which
     git(temp, "clone", "-q", str(root), str(repo))
@@ -2024,6 +2056,7 @@ if '--beside' in sys.argv:
                 assert (told in said) == (system == "linux"), said
         case("a red step of a Mac's job says nothing on another computer, and counts there too when it is red with the part alone")
         as_on_github(temp, case)
+        a_socket_in_its_folder(temp, case)
         without_powershell(temp, root, case)
         mains_own_red(temp, root, case)
         groups_of_a_step(temp, case)
@@ -2034,12 +2067,12 @@ if '--beside' in sys.argv:
         assert "continued on the next line" in trigger("checks", root, "--workflow", continued, expected=2)
         case("checks refuse a plain run value continued on the next line")
         interrupt = put(temp, "interrupt.yml", "jobs:\n  t:\n    steps:\n      - run: python3 -c 'import signal, sys; "
-                        "sys.exit(signal.getsignal(signal.SIGINT) is signal.SIG_IGN)'\n")
+                        "sys.exit(signal.SIG_IGN in (signal.getsignal(signal.SIGINT), signal.getsignal(signal.SIGHUP)))'\n")
         ignored = subprocess.run([sys.executable, str(TRIGGER), "checks", str(root), "--workflow", str(interrupt)],
                                  cwd=temp, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True,
-                                 preexec_fn=lambda: signal.signal(signal.SIGINT, signal.SIG_IGN))
+                                 preexec_fn=lambda: [signal.signal(n, signal.SIG_IGN) for n in (signal.SIGINT, signal.SIGHUP)])
         assert ignored.returncode == 0 and "checks: 1 passed" in ignored.stdout, ignored.stdout
-        case("checks give each step the default SIGINT even when started with it ignored")
+        case("checks give each step the default SIGINT and SIGHUP even when started with them ignored")
         before = settle(root)
         result = trigger("run", "--root", root, "--index", index, "--out", temp / "tmpdir-requests", "--date", DAY,
                          "--pin-bump", fake, "--no-checks", expected=2, env=dict(os.environ, TMPDIR=str(root)))

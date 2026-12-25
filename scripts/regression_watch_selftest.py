@@ -1111,6 +1111,7 @@ def main():
     print("--- (c) the job: a pending retake before the weekly set; a retake sitting is not the week's")
     import dashboard_job as dj
     import dashboard_job_selftest as djs
+    dj.gone_runs.nowhere = lambda top, campaigns: set()     # runs made up without a folder are runs by hand here (the real one: scripts/test_gone_runs.py)
     dj.LOG_DIR = os.path.join(tmp, "joblogs")
     dj.ANDROID_LOCK_DIR = tmp
     bin_dir, fstate = os.path.join(tmp, "bin"), os.path.join(tmp, "adbstate")

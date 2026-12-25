@@ -242,6 +242,19 @@ def week_cases(nr):
     f = w.facts(at(0, "02:35"))
     ok(dict((k, v) for k, v, _ in f["verdicts"])["p1"] == "to come" and any("no SESSION.json" in x for x in f["stopped"]),
        "records of a sitting that still runs are not a done week")
+    shutil.move(os.path.join(w.root, "results", "raw", name), os.path.join(w.root, "elsewhere"))
+    for now in (at(0, "02:35"), at(1, "08:00")):        # the same morning and the next one
+        f = w.facts(now)
+        said = [x for x in f["stopped"] + [g.what for g in f["findings"] if not g.person] if "has no records here" in x]
+        ok(len(said) == 1 and name in said[0] and not any(g.person and name in g.what for g in f["findings"]),
+           f"its folder is gone from here and from the commit: one line names it, and nobody is called ({said})")
+        ok("r1" in str(week_left(nr, w, now)), f"... and its list is not taken for done ({week_left(nr, w, now)})")
+
+
+def week_left(nr, w, now, key="p1"):
+    """The lists of the phone's week that the look ahead still sees to come."""
+    week = nr.Forecast(w.schedule, nr.known_now(), nr.Probes(w.save()), now)
+    return week.left(key, nr.job.week_start(now.astimezone()))
 
 
 def forecast_now_cases(nr):
@@ -3111,6 +3124,49 @@ def call_cases(nr):
     ok(n == 1 and open(got).read().count("the morning check itself") == 1, "broken on the next mornings too: the call about itself is made once")
 
 
+def call_deadline_cases(nr):
+    """A slow call is counted by its exit status before the deadline."""
+    import night_report_guard as guard
+
+    for seconds in (45, 59, 61):
+        w = Week(nr)
+        w.write("ops/local-paths.json", '{"morning_call": "cat"}')
+        w.night(0, "r1")
+        facts = w.build(at(0))
+        finding = nr.Finding("letter", True, "a made-up finding", "", "letter")
+        facts["findings"] = [finding]
+        clock, limits = [0], []
+        real = nr.subprocess.run
+
+        def run(cmd, **kwargs):
+            if cmd != ["/bin/sh", "-c", "cat"]:
+                return real(cmd, **kwargs)
+            timeout = kwargs["timeout"]
+            limits.append(timeout)
+            clock[0] += min(seconds, timeout)
+            if seconds > timeout:
+                raise subprocess.TimeoutExpired(cmd, timeout)
+            return subprocess.CompletedProcess(cmd, 0, stdout="", stderr="")
+
+        def build(*_):
+            clock[0] += 240        # the probes and the rest of the sheet have used this much
+            return facts
+
+        with mock.patch.object(nr.subprocess, "run", run), mock.patch.object(nr, "build", build), mock.patch.object(nr.time, "monotonic", lambda: clock[0]):
+            rc, _ = w.main_run(at(0))
+        sent = seconds <= 60
+        last, state = (json.load(open(w.saved(name))) for name in ("last.json", "state.json"))
+        ok((rc, last["sent"], finding.id in state) == (int(not sent), sent, sent), f"a {seconds}-second report call {'counts as told' if sent else 'leaves the finding untold'}")
+        if seconds == 59:
+            ok(last["seconds"] == 299 < nr.BUDGET_S, "240 seconds for the sheet and 59 for a call fit the report's budget")
+
+        with mock.patch.multiple(guard, ROOT=w.root, MORNING=w.saved("")), mock.patch.object(guard.subprocess, "run", run), contextlib.redirect_stderr(io.StringIO()):
+            guard.call("a made-up error", at(0))
+        broken, state = (json.load(open(w.saved(name))) for name in ("broken.json", "state.json"))
+        ok((broken["sent"], "self" in state) == (sent, sent), f"a {seconds}-second guard call {'counts as told' if sent else 'leaves the finding untold'}")
+        ok(limits == [60, 60], "both commands get a 60-second deadline")
+
+
 def sheet_cases(nr):
     """How the sheet reads: what a person has to do, then what the night measured, then the rest, folded."""
     call = lambda i, what="it broke", **more: nr.Finding(i, True, what, *more.get("step", ("cd /x && ./bench y", i, "then z")))       # noqa: E731
@@ -3652,9 +3708,12 @@ def passed_cases(nr):
         for serial in ("A", "B", "C"):
             p.phone("p1", {"platform": "android", "serial": serial})
         ok(len(asked) == 2, "an adb server is asked once, not once for each phone")
-    clock = [0.0]
+    clock, git = [0.0], []
 
     def hang(cmd, timeout, **k):
+        if "ls-tree" in cmd or "ls-files" in cmd:       # not a question of Probes: gone_runs has a limit of its own, and asks once
+            git.append(timeout)
+            raise nr.subprocess.TimeoutExpired(cmd, timeout)
         asked.append((cmd, timeout))
         clock[0] += timeout
         raise nr.subprocess.TimeoutExpired(cmd, timeout)
@@ -3670,7 +3729,9 @@ def passed_cases(nr):
            "adb hangs: five seconds for each server, one line in the sheet, and no phone is called gone for it")
         for _ in range(9):
             live.run(["x"])
-        ok(clock[0] == 25 and len(live.silent) == 11, "all questions together get 25 seconds, then none is asked")
+        ok(clock[0] == 50 and len(live.silent) == 11, "all questions together get 50 seconds, then none is asked")
+        ok(git == [5], f"git hangs: five seconds, once, for what the last commit has of the runs ({git})")
+    nr.job.gone_runs._SILENT.clear()
 
     # a loss that grows is told again, not every morning
     w, state, told = Week(nr, files=7), {}, []
@@ -3925,7 +3986,7 @@ def unanswered_cases(nr):
     for word, state in (("connected", "device"), ("available (paired)", "device"), ("unavailable", "unavailable"), ("disconnected", "disconnected")):
         ok(asked(listing.format(word))[0]["state"] == state, f"devicectl says {word}: {state}")
     ok(asked("Name\n")[0]["state"] is None, "a phone that is not in the list is not there")
-    for how, (got, p) in (("it took too long", asked()), ("no time was left for it", asked("", spent=nr.PROBES_S)), ("it ended with an error", asked("", code=1))):
+    for how, (got, p) in (("it took too long", asked()), ("no time was left for it", asked("", spent=nr.LOOK_S)), ("it ended with an error", asked("", code=1))):
         ok(got is None and p.unknown == {"p2"} and any("devicectl" in x for x in p.silent), f"devicectl gave no answer, {how}: not known, and never called gone")
 
     w = Week(nr, files=2, iphone=True, slots=("02:00", "05:30"))
@@ -4286,7 +4347,7 @@ def main():
         import night_report as nr
         assert nr.ROOT == tmp == nr.job.ROOT, (nr.ROOT, nr.job.ROOT)
         nr.load_sessions = (lambda real: lambda *a, **k: {n: Record(d) for n, d in real(*a, **k).items()})(nr.load_sessions)
-        cases = (week_cases, machine_cases, forecast_now_cases, for_now_case, beside_cases, held_repeat_cases, firing_cases, gone_list_cases, cause_cases, main_cases, page_off_cases, public_files_cases, asked_programs_cases, switch_cases, for_ever_cases, own_turn_cases, too_long_cases, shared_firing_cases, held_row_cases, later_post_cases, versions_block_cases, upstream_cases, follow_cases, newer_cases, one_event_cases, standing_cases, no_room_cases, unread_cases, silent_cases, pair_cases, closing_cases, own_lists_cases, one_cause_cases, left_out_cases, new_lists_cases, missing_setup_cases, release_cases, release_watch_cases, untold_cases, program_cases, phone_cases, call_cases, sheet_cases, job_cases, second_firing_cases, cut_night_cases, clone_cases, guard_cases, unanswered_cases, under_way_cases, other_runs_cases, one_state_cases, join_cases, count_cases, besides_cases, typed_cases, cloud_cases, stands_once_cases, passed_cases, cut_list_cases, together_cases, left_row_cases, failed_run_cases, young_cut_cases, record_name_cases)
+        cases = (week_cases, machine_cases, forecast_now_cases, for_now_case, beside_cases, held_repeat_cases, firing_cases, gone_list_cases, cause_cases, main_cases, page_off_cases, public_files_cases, asked_programs_cases, switch_cases, for_ever_cases, own_turn_cases, too_long_cases, shared_firing_cases, held_row_cases, later_post_cases, versions_block_cases, upstream_cases, follow_cases, newer_cases, one_event_cases, standing_cases, no_room_cases, unread_cases, silent_cases, pair_cases, closing_cases, own_lists_cases, one_cause_cases, left_out_cases, new_lists_cases, missing_setup_cases, release_cases, release_watch_cases, untold_cases, program_cases, phone_cases, call_cases, call_deadline_cases, sheet_cases, job_cases, second_firing_cases, cut_night_cases, clone_cases, guard_cases, unanswered_cases, under_way_cases, other_runs_cases, one_state_cases, join_cases, count_cases, besides_cases, typed_cases, cloud_cases, stands_once_cases, passed_cases, cut_list_cases, together_cases, left_row_cases, failed_run_cases, young_cut_cases, record_name_cases)
         for case in [c for c in cases if c.__name__ in sys.argv[1:] or not sys.argv[1:]]:
             print(f"-- {case.__name__}")
             case(nr)

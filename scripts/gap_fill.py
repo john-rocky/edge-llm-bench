@@ -61,6 +61,7 @@ import collections
 import contextlib
 import datetime
 import difflib
+import fcntl
 import functools
 import glob
 import json
@@ -88,18 +89,26 @@ WEEKLY, GAP, NEEDS, LEFT, NO_TEST, CANNOT = "weekly", "gap", "needs", "left out"
 MONTHLY = "monthly"             # no empty cell: its number comes with a list of its own once a month (read_monthly)
 WORDS = {NEEDS: "needs something first", LEFT: "excluded on this phone alone",
          NO_TEST: "no test here", CANNOT: "cannot run"}
+ANEW = "the page says why it is empty in words that scripts/gap_fill.py does not know (NO_RUN_YET, SAID_NO_RUN_YET, SAID_NO_GAP_RUN)"
 OPEN = "not measured"           # the page's status of a cell with no record and no exclusion
 CAPPED = "cpu-capped"           # ... and of one whose runs all fell past the CPU clock line
 LONG_INPUT_TOKENS = 1024        # an Android CPU run with a fixed input of this many tokens counts at any clock fall
 # the page's words for a cell that is empty because no run of it came yet: its status, and the sentence a page may give beside it
-# (empty_reason). Every other word there is a reason against a run (it does not fit, there is no file, it is left out on purpose),
-# and so is one these two do not know: a page that words it anew gets no gap run for such a cell until its words are here.
+# (empty_reason). Every other word there is a reason against a run (it does not fit, there is no file, it is left out on purpose).
 NO_RUN_YET = re.compile(
-    r"not measured|excluded:The bench has a forced-prefill entry for this runtime on this device; (?:its weekly measurements do not run "
-    r"this model file(?: on this workload)? yet|no weekly measurement runs this model file on this workload)\.")
+    r"not measured|excluded:The bench has a (?:forced-prefill entry|fixed-length test) for this runtime on this device; (?:its weekly "
+    r"measurements do not run this model file(?: on this workload)? yet|no weekly measurement runs this model file on this workload"
+    r"|this entry has no number from it)\.")
 SAID_NO_RUN_YET = re.compile(
     r"|The test exists for this model file; no weekly list has it yet\.|No run is on record; the reason is not known yet\."
-    r"|In this device's weekly list; no number on this page yet\.|Its next run is planned for the night of [^.;]+\.")
+    r"|In this device's weekly list; (?:no number on this page yet|that list has no number of it yet)\."
+    r"|Its next run is planned for the night of [^.;]+\.")
+# The page also names the kind of each empty cell (empty_kind). These two say that it waits for a run. Of such a cell its sentence is
+# either one of the above, or one of these, after which no gap run is made, or worded anew: then a person is called (worded_anew),
+# because no gap run would ever take the cell and nothing else would say so.
+WAITS_FOR_A_RUN = ("no-date", "scheduled")
+SAID_NO_GAP_RUN = re.compile(
+    r"Run only by hand, because it heats the phone; no result yet\.|It ran on [A-Z][a-z]+ \d{1,2}, but that result is not on this page\.")
 FAILED_NIGHTS = 2               # a cell that failed on this many nights is not tried again
 TRIES_A_WEEK = 2                # gap runs of a cell that left no number, whatever ended them, before it waits for the next week
 SITTINGS_A_NIGHT = 4            # the gap sittings one firing makes at most
@@ -108,6 +117,7 @@ HOLD_COLUMNS = ["set", "kind", "reason", "who", "date"]
 FIRST_FILE = os.path.join("ops", "dashboard-v1", "gap-first.tsv")
 FIRST_COLUMNS = ["cell", "reason"]
 TASKS_FILE = os.path.join("ops", "dashboard-v1", "gap-tasks.tsv")
+PAGE_READS = "dashboard"     # the page reads the runs whose folder has this in its name, and no other
 TASKS_COLUMNS = ["task", "from", "reason"]
 TEXT_TASK, PROTOCOL_TASK = "long-context-1024-gen256", "native-benchmark-1024x256"     # derive: from, to
 TASK_LISTS = "dashboard-native-v1-android*.cells"      # of matrices/: the 1,024 / 256 rows as the phones measure them (listed_rows)
@@ -139,8 +149,8 @@ class Broken(Exception):
     """An input cannot be read: nothing runs."""
 
 
-# `said`: the page's sentence on why it is empty, "" where the page has none
-Cell = collections.namedtuple("Cell", "index key platform arm model_id task ctx file model status said", defaults=("",))
+# `said`: the page's sentence on why it is empty, `kind`: its word for that; "" where the page has none
+Cell = collections.namedtuple("Cell", "index key platform arm model_id task ctx file model status said kind", defaults=("", ""))
 Row = collections.namedtuple("Row", "list line text cells")     # a row of matrices/: where, as written, as load_cells reads it
 
 
@@ -216,6 +226,11 @@ def other_reason(cell):
     return cell.said or cell.status.removeprefix("excluded:")
 
 
+def worded_anew(cell):
+    """Whether the page counts an open cell among those that wait for a run, in words that are not known here."""
+    return cell.kind in WAITS_FOR_A_RUN and bool(other_reason(cell)) and not SAID_NO_GAP_RUN.fullmatch(cell.said)
+
+
 def page_path(dj):
     """The page's cells.json on this machine: "page_cells" of ops/local-paths.json, else, where the switches name the page's
     folder (page_repo, scripts/switches.py), the clone in which the page's own job keeps the newest page ("page_clone",
@@ -276,7 +291,8 @@ def read_page(dj, schedule):
     try:
         page = json.loads(page_text(path)[0])
         cells = [Cell(i, keys.get((c["platform"], c["device"]), c["device"]), c["platform"], c["arm"], c["model_id"], c["task"],
-                      str(c["context_tokens"] or ""), c["artifact_file"] or "", c["model"], c["status"], c.get("empty_reason") or "")
+                      str(c["context_tokens"] or ""), c["artifact_file"] or "", c["model"], c["status"], c.get("empty_reason") or "",
+                      c.get("empty_kind") or "")
                  for i, c in enumerate(page["cells"]) if is_open(c)]
         arms, models = collections.defaultdict(set), {}
         for c in sorted(page["cells"], key=lambda c: bool(c.get("quant"))):     # one with its precision has the last word
@@ -749,9 +765,9 @@ class Book:
         # what the phones' records name: a file by its name there, a model in a folder by its id and the folder's last part
         self.ran = {k for r in mine if r.get("model_file") for k in (
             (idents[r["device"]], r["model_file"]), (idents[r["device"]], r["model_id"], r["model_file"]))}
-        self.measured = {}      # (phone, arm, model id, task): the newest campaign with a run that kept its text
+        self.measured = {}      # (phone, arm, model id, task): the newest campaign that the page reads with a run that kept its text
         for r in sorted(mine, key=lambda r: r.get("timestamp") or ""):
-            if r.get("runtime") and not (r.get("text_check") or "").startswith("FAIL"):
+            if r.get("runtime") and PAGE_READS in os.path.basename(r["campaign"]) and not (r.get("text_check") or "").startswith("FAIL"):
                 self.measured[idents[r["device"]], r["runtime"], r["model_id"], r["task"]] = r["campaign"]
         self.quants = {(r["runtime"], r["model_id"], r["model_file"]): r["quantization"] for r in self.known["rows"]
                        if r.get("quantization") and r.get("model_file")}
@@ -846,8 +862,7 @@ class Book:
             made = f"no list has a row for it: written from {row.list}:{row.line}"
             ran = self.measured.get((cell.key, cell.arm, cell.model_id, cell.task))
             if ran and cell not in self.judged.waits and not exclusion(row.cells, {cell.key}):
-                return say(NEEDS, "the page: a run of it is on record, and the page reads none for a cell whose row stands in no "
-                           "file of its own; no run is made for it", row, ran)
+                return say(NEEDS, "the page: a run of it is on record, and the page shows no number of it; no run is made for it", row, ran)
             listed = [(f, r) for f, rows in week for k, r in rows.items() if without(r.text, "runs", "exclude-on") == without(
                 row.text, "runs", "exclude-on")]
             if listed:
@@ -879,6 +894,8 @@ class Book:
             return say(NEEDS, "every run fell past the CPU clock line, and no weekly list has it", row)
         if cell.platform != "android":
             return say(NEEDS, "a run by hand: gap runs are made on the Android phones only", row)
+        if worded_anew(cell):
+            return say(NEEDS, f"{ANEW}: {other_reason(cell)!r} (status {cell.status!r})", row)
         if other_reason(cell):
             return say(CANNOT, f"the page has another reason for it: {other_reason(cell)}", row)
         if self.tasks and cell.task not in self.tasks:
@@ -993,7 +1010,7 @@ class Book:
                 return (f"{big[1]} is {big[0] / 1e9:.2f} GB, no record of this phone names it, and "
                         + ("this machine has no size line for the phone (\"phone_size_line\" in ops/local-paths.json)"
                            if line is None else f"the largest file that ran on this phone is {line / 1e9:.2f} GB"))
-        if self.phone and dj.android_state(dev["serial"]) == "device":
+        if self.phone and dj.android_state(dev.get("serial")) == "device":
             tools = {t: why for t, why in (dj.android_side_builds_missing(dev["serial"], [path], dev=dev).get(path) or {}).items()
                      if why or not os.path.isdir(dj.phone_runner().side_build(t).local)}    # one that is here is sent
             if tools:
@@ -1333,6 +1350,17 @@ def evening_runs(dj, schedule, key, dev, args, start, plan, ask, log):
     return []
 
 
+def tell_anew(book, key, started):
+    """One ledger line when the page words the reason of open cells anew: no gap run takes them, and the morning check calls a person."""
+    anew = [c for c in book.classes() if c.why.startswith(ANEW)]
+    if anew:
+        words = f"gap: {len(anew)} open cell{'s' if len(anew) > 1 else ''} not run: {anew[0].why}{next_step(key, 'cells')}"
+        book.dj.log(words)
+        book.dj.ledger({"started": started, "ended": time.strftime("%F %T"), "device": key, "campaign": "", "attempt": 1, "minutes": 0.0,
+                        "verdict": book.dj.VERDICT_NAME.get(book.dj.EXIT_CONFIG, str(book.dj.EXIT_CONFIG)), "exit": book.dj.EXIT_CONFIG,
+                        "reason": book.dj.one_line(words)})
+
+
 def firing(dj, schedule, largs):
     """The gap sittings of a phone's own firing, after its week (dashboard_job.own_firing). One ledger line a sitting, or
     one that says why there was none. No fault here reaches the firing."""
@@ -1385,12 +1413,14 @@ def fill(dj, schedule, key, dev, args):
     deadline = dj.release_deadline(dev, getattr(args, "started_at", None) or now, getattr(args, "release_by", None))
     if late or deadline is None:
         return dj.EXIT_OK, f"nothing run: {late or 'the phone has no release_by, so no time is free'}", 0
-    if dj.android_state(dev["serial"]) != "device":
+    if dj.android_state(dev.get("serial")) != "device":
         return dj.EXIT_DEVICE, "nothing run: the phone is not ready; the next firing asks again", 0
     dj.use_adb_server(dev["serial"], key)
     made, tried, words, code = 0, set(), {}, dj.EXIT_OK
     while made < SITTINGS_A_NIGHT:
         book = Book(dj, schedule, only=key)
+        if not tried:
+            tell_anew(book, key, time.strftime("%F %T"))
         now = dj.datetime.datetime.now()
         nxt = dj.next_firing(dj.slot_times(schedule, key), now.astimezone())
         again = nxt is not None and nxt.replace(tzinfo=None) < deadline
@@ -1619,7 +1649,7 @@ def forecast_nights(book, key, args, classes, now, nights, least):
     no-send window one whose files the night has to send does too;
     what is left is the gap runs'. Every run is taken to go well and to take as long as it did before."""
     dj, known = book.dj, dict(book.known, rows=list(book.known["rows"]), session_cells=dict(book.known["session_cells"]),
-                              session_gate=dict(book.known["session_gate"]))
+                              session_gate=dict(book.known["session_gate"]), admitted=dict(book.known.get("admitted") or {}))
     first = dj.next_firing(dj.slot_times(book.schedule, key) or dj.slot_times(book.schedule), now.astimezone())
     standing, weeks = book.schedule, {}     # the week changes at one moment at most: {its cells files: the schedule}
     for n in range(nights):
@@ -1630,7 +1660,7 @@ def forecast_nights(book, key, args, classes, now, nights, least):
     dev = book.schedule["devices"][key]
     todo, waiting = [c for c in classes if c.word == GAP], [c for c in classes if c.word == WEEKLY]
     phone = None
-    if book.phone and dev["platform"] == "android" and dj.android_state(dev["serial"]) == "device":
+    if book.phone and dev["platform"] == "android" and dj.android_state(dev.get("serial")) == "device":
         phone = dj.PhoneNow(dev)
         if phone.free is None:
             phone = None
@@ -1761,7 +1791,7 @@ def forecast_nights(book, key, args, classes, now, nights, least):
                 known["rows"].append({"campaign": camp, "platform": dj.CSV_PLATFORM[dj.PLATFORM_TOKEN[dev["platform"]]],
                                       "device": dev["identifier"], "timestamp": end.astimezone(datetime.timezone.utc)
                                       .strftime("%Y-%m-%dT%H:%M:%SZ")})
-                known["session_cells"][camp] = cells
+                known["session_cells"][camp], known["admitted"][camp] = cells, True
                 # the newer releases whose lines it ran have their numbers then: the list goes first for them no more
                 known["session_gate"][camp] = {"deferred": [], "carries": [], "missing": [],
                                                "releases": [] if dj.one_version(cells) else sorted(releases[cells])}
@@ -1801,7 +1831,7 @@ def no_room(book, key, dev):
         return out
     if key in book.free:
         room = book.free[key]
-    elif not book.phone or dj.android_state(dev["serial"]) != "device":
+    elif not book.phone or dj.android_state(dev.get("serial")) != "device":
         return out
     else:
         phone = dj.PhoneNow(dev)
@@ -2027,13 +2057,21 @@ def jobs_text(jobs):
 
 
 DAILY_FILES = "night-plan.json", "open-cells.tsv", "night-plan.txt"     # in the job's logs: night_plan, plan_lines, print_plan
+DAILY_LOCK = ".night-plan.lock"
 DAILY_WORK_S, DAILY_WAIT_S = 1800, 36000            # what the plan may take of a processor's time; how long it waits for its turn
+
+
+def own_group():
+    """In a new process: a process group of its own, and SIGHUP as it is by default; a start with nohup leaves it ignored."""
+    os.setpgrp()
+    signal.signal(signal.SIGHUP, signal.SIG_DFL)
 
 
 def daily(dj, command=()):
     """DAILY_FILES made new, once a day after the morning check (scripts/night_report_guard.py) -> (exit code, words; "" where this
     machine makes no gap runs). The plan takes minutes of one processor, so it is a process of its own that begins when no timing
-    run uses this computer and stands still while one does. A plan that failed or took too long leaves the files of the day before."""
+    run uses this computer and stands still while one does. A plan that failed or took too long leaves the files of the day before.
+    One at a time: a morning check that somebody starts by hand comes here too."""
     try:
         page_path(dj)
     except Off:
@@ -2041,17 +2079,21 @@ def daily(dj, command=()):
     files = [os.path.join(dj.LOG_DIR, n) for n in DAILY_FILES]
     text = files[2] + ".new"      # one name: what a killed one left goes with the next
     timing, p, still, worked, end = adb_throttle.TimingRun(dj.timing_run_file()), None, False, 0.0, time.monotonic() + DAILY_WAIT_S
-    with tempfile.TemporaryFile("w+", encoding="utf-8", errors="replace") as said:
+    with open(os.path.join(dj.LOG_DIR, DAILY_LOCK), "a") as turn, tempfile.TemporaryFile("w+", encoding="utf-8", errors="replace") as said:
+        try:
+            fcntl.flock(turn, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except BlockingIOError:
+            return 0, "not made: another start is making it"
         try:
             while timing.on() and time.monotonic() < end:
                 time.sleep(timing.POLL_S)
             if timing.on():
                 return 1, f"not made: a timing run used this computer for {DAILY_WAIT_S / 3600:g} hours"
-            # in a process group of its own the system ends it when this process is killed while the plan stands still
+            # in a process group of its own the system ends it, by SIGHUP, when this process is killed while the plan stands still
             with open(text, "w", encoding="utf-8") as out:
                 p = subprocess.Popen([*(command or (sys.executable, os.path.abspath(__file__), "plan", "--no-phone")),
                                       "--json", files[0], "--tsv", files[1]], stdin=subprocess.DEVNULL, stdout=out, stderr=said,
-                                     preexec_fn=os.setpgrp)
+                                     preexec_fn=own_group, pass_fds=(turn.fileno(),))      # the turn lasts as long as the plan, also without us
             while p.poll() is None:
                 if timing.on() != still:
                     still = not still

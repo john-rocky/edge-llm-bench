@@ -23,25 +23,26 @@ def identity(obj):
     if not isinstance(obj, dict):
         return ""
     return " ".join(str(obj.get(key, "")) for key in
-                    ("device", "deviceId", "deviceName", "modelIdentifier", "product", "phone", "deviceKey", "device_key", "device_id", "model_identifier", "codename", "displayName"))
+                    ("device", "deviceId", "deviceName", "modelIdentifier", "product", "phone", "deviceKey", "device_key", "device_id", "model_identifier", "codename", "displayName", "device_identifier"))
 
 
 def records(data):
     """One JSON document, or one per line (including archived attempts)."""
     try:
-        obj = json.loads(data)
+        found = [json.loads(data)]
     except ValueError:
+        found = []
         for line in data.splitlines():
             try:
-                yield json.loads(line)
+                found.append(json.loads(line))
             except ValueError:
                 continue
-    else:
+    for obj in found:
         yield from obj if isinstance(obj, list) else [obj]
 
 
-def unpublished_sitting(folder):
-    blocked = pattern()
+def unpublished_sitting(folder, blocked=None):
+    blocked = blocked or pattern()
     if blocked.search(folder.name):
         return True
     for path in folder.rglob("*"):

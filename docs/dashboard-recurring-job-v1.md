@@ -2013,6 +2013,16 @@ whole plan, by the anchor folder beside it, and at a lab unit by the campaign's 
 A lab unit's sitting that was cut after it had started cloud sessions waits for a
 person, as one that was not admitted does.
 
+**A run whose folder is not here.** The numbers of a run stand in `results/summary` too, its list only in its `SESSION.json`. When
+its folder was renamed or moved, or the clone was made without `results/raw`, the job reads the `SESSION.json` of the last commit
+instead (`scripts/gone_runs.py`): the week counts as if the folder were here, a finished one stays finished, and a run that was
+withdrawn stays out of the measured lists. The lab unit also reads evidence of prior attempts from the commit, and the Linux firing
+reads how many rows its list covered. When the last commit has no such folder either, a run of a phone on this host counts for no
+list. Its line in the job's log names it, and what the week lacks runs again. For a lab unit or the Linux host, a
+summary row still holds off another automatic run. The morning check names the missing folders it finds and gives the command that
+restores tracked folders missing from a full checkout. If Git times out, the log and morning check say so. A gap run (§21)
+counts only cells with records in this checkout.
+
 **A sitting that owes its post.** Before the ledger says that a sitting is done, the job notes in `logs/dashboard-job/<key>-post.json` that its post is still to
 come. The note goes when `origin/main` holds the sitting's dirs (with `push_bench` off: when a commit does), or a post gave them to a
 person (`REVIEW.md`; one that only names the rows which stayed out of a commit does not count), or the post step holds the
@@ -2350,6 +2360,15 @@ evening check takes them. What cannot be told is `null`.
 **A week.** The iPhone makes one part a morning, so its six parts take six of the seven
 mornings. With one lost morning a week every part still comes every week. With two, the
 part that is missed comes first in the next week (§16).
+
+For each weekly Android list with a newer release, the job estimates when it
+must finish to leave time for the pinned rows in later lists. It allows half
+as much time again for lists without a complete run in their current form.
+Before each round and each launch of a newer release,
+the runner checks how long the remaining launches and rests should take.
+If they would run past the estimate, only pinned rows continue. The records
+stay and the release keeps its turn (§18). A launch already under way can
+still run long.
 
 ## 18. A newer release that is sick or not there (2026-12-23)
 
@@ -3010,7 +3029,10 @@ The ledger lines of gap runs begin with `gap: ` and the day of the page their ce
 (`page of 2026-12-24`): an old page is taken like a new one, and the line shows it. They follow the week's line, and the morning
 report (`scripts/night_report.py`) judges a phone's nights without them: it shows them, and
 calls a person for one only when it names a step for a person or says `CONFIG`: then the gap
-runs themselves are broken, and the open cells stay open until somebody looks.
+runs themselves are broken, and the open cells stay open until somebody looks. One such line
+is about the page: it gives each empty cell a kind (`empty_kind`) and a sentence
+(`empty_reason`). When a cell waits for a run (`no-date`, `scheduled`) and its sentence is not
+known to `scripts/gap_fill.py`, no gap run takes the cell, and the line says which words to add there.
 
 **Reading and setting it.**
 
@@ -3220,3 +3242,65 @@ weekly list waits for a person.
 
 `python3 scripts/test_release_morning.py` drives both machines through weeks
 with a release on each weekday.
+
+## 24. Model files before a sitting
+
+`models/measured-files.json` records the SHA-256, byte count and source commit of
+each file. Keep the history when changing a file. Append a line with a later
+`since` and update `models/artifact-bytes.json`. A small file can also have a
+Git blob ID. The ONNX recipes and the tracked model list supply content for
+rows pinned to a commit.
+
+```bash
+python3 scripts/measured_files.py find litert-community/Qwen3-0.6B Qwen3-0.6B.litertlm
+python3 scripts/model_files_ahead.py check
+python3 scripts/model_files_ahead.py --dry-run
+```
+
+The plan, launcher and comparison use the same lookup. A copy at another
+commit counts if it has the measured content. A row without a known hash uses
+its pinned snapshot or the cache's `refs/main`. The Apple app loads the Hub's
+current branch. The prefetch in `scripts/weekly_mac/part.sh` prints
+`NOT THE RECORDED FILE` when it detects different content. Resolve that
+warning before comparing runs.
+
+The daily step covers the standing week and active temporary phone lists.
+It includes separate anchors and rungs. The iPhone, Windows and Linux fetch
+their own inputs. The host supplies its own runs, attached Android phones
+and Android lab runs. CI checks the lists against the record.
+
+### Before enabling the daily step
+
+- Reserve a window in the timing queue with no measurements. Polling alone
+  permits overlap until the next poll. Set `mac_timing_lock` in
+  `ops/local-paths.json` to the readable timing file described in §13.
+  The step waits for a quiet minute before transfers. A write between
+  polls restarts that wait. An interruption discards private scratch data
+  and a later attempt starts the file again.
+- Set `BENCH_PREFETCH_MIN_FREE` in bytes (default 50 GB). A higher volume
+  floor in `volume_floors_gb` also applies. Allow space for the remaining
+  files and an extra copy of the largest file, with room for other writers.
+  The step checks free space before and during a download. It cannot reserve
+  space against other processes.
+- Check that the cache supports hard links on the blob volume and symlinks
+  in snapshots. A download uses a private directory on the blob volume.
+  The step checks size and hash before publishing through exclusive links.
+  A conflicting path stays in place and needs inspection. Existing cache
+  hits are read and hashed during quiet time too.
+- The launchd template in `ops/dashboard-v1` is inactive until installed.
+  `--until` stops work at the local cutoff that day. Without it the default
+  window is four hours. The step also limits each download by file size.
+
+### Reading a firing
+
+Under `logs/dashboard-job`, `model-files-keep.tsv` lists the paths to retain
+for two weeks. `model-files-proposed.json` lists changes on the Hub for review.
+Proposals never change the record. After three failures the file waits for
+`--again` or a change of content or source commit. A pause or lack of space
+costs no attempt.
+
+The `model-files` line in `ledger.tsv` reports OK, BUSY or PERSON. BUSY
+covers a concurrent firing, interruption or unavailable service. PERSON
+includes unresolved files and incomplete comparisons. Repeated failures
+retain a nonzero exit even when the ledger gives only their count. Consult
+`model-files-state.json` for the reasons for exhausted tries.

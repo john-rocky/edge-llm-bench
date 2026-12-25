@@ -1769,7 +1769,239 @@ def bookings_cases(tmp):
 
 
 
-CASES = {"whole": whole_pair_cases, "first-day": first_day_cases, "bookings": bookings_cases, "first": first_cases, "night-for": night_for_cases, "first-nights": first_night_cases, "full": full_night_cases, "due": due_cases, "wanted": wanted_cases, "wanted-nights": wanted_night_cases, "order": order_cases, "list": list_cases, "switch": switch_cases, "room": room_cases, "rules": rule_cases, "nights": night_cases, "three": three_nights, "weeks-s26": functools.partial(week_cases, key="s26"),
+def older_cases(tmp):
+    """The other direction of a pair: a previous release beside the pin."""
+    import night_report
+    import older_beside as ob
+    import render_dashboard
+    import render_leaderboard
+
+    pin, old, sha = "v0.21.0", "v0.19.0", "a" * 64
+    line = OLD + " runs=1 cooldown=180"
+    other = OLD.replace("m/a ", "m/b ")
+    desk = Desk(tmp, "older", NEW, OLD + " exclude-on=q:x;p:y", OLD + " context-tokens=512", line, other, device="Phone")
+    os.makedirs(os.path.join(desk.root, "releases"))
+    desk.write("android/engine-pins.json", json.dumps({"android_pins": {"litert-lm": pin}, "litert-lm": {old: {}}}))
+    desk.write("releases/index.json", json.dumps({"latest": {"android-arm64": {old: {"standard": {"tag": old}}}}}))
+    f = dict(id="first", arm="litert-lm-cpu", device_key=None, device="Phone", model_id="m/a", file="a.litertlm", context="",
+             task="short-chat", metric="decode_tps", cell=None, alone=None, change_pct=-20, sha256=dict(older="b" * 64, newer=sha),
+             older=dict(engine=old, value=100, sitting="before"), newer=dict(engine="v0.20.0", sitting="after", day="day two"))
+    small = dict(f, id="small", model_id="m/b", change_pct=-8)
+    args = argparse.Namespace(only="p", cells=None)
+    ledger = []
+    switch = os.path.join(desk.root, "switch.json")
+    with mock.patch.multiple(dj, ROOT=desk.root, SWITCH=switch, LOG_DIR=desk.root, ledger=ledger.append), mock.patch.object(render_leaderboard, "_pin", return_value=pin):
+        def ask(*falls):
+            return ob.queue(dj, desk.schedule, "p", falls, {})
+        got, closed = ask(small, dict(f, id="other metric", change_pct=12), f)
+        ok([d.id for d, group in got] == ["first", "small"] and len(got[0][1]) == 2, "largest fall first, once per row")
+        d = got[0][0]
+        ok(not closed and d.old == OLD + " cooldown=180 runs=3" and d.new == d.old + f" engine-build={old} beside={old}"
+           and d.release == pin, "null copy uses eligible row and current pin")
+        path = rm.write_list(dj, desk.schedule, "p-older-0", desk.dev, "day", [d])
+        dj.phone_runner()
+        import run_campaign
+        _, payload, _ = run_campaign.parse_cells(os.path.join(desk.root, path))
+        ok([(i, c["opts"].get("beside")) for i, _, _, c in run_campaign.payload_schedule(payload)] ==
+           [(1, None), (1, old), (2, old), (2, None), (3, None), (3, old)], "three rounds in turns")
+        saved = dict(f, cell=dict(row=OLD + " runs=5", list="saved"))
+        with mock.patch.object(ob, "lists", side_effect=AssertionError("saved row needs no scan")):
+            ok("runs=5" in ask(saved)[0][0][0].new, "saved row keeps its longer run")
+        changed_pin = ob.due(f, ob.find(f, "p", [("list", None, OLD + f" engine-build={old}")]),
+                             {"android_pins": {"litert-lm": pin}, "litert-lm": {old: {}}}, {old: {"standard": {"tag": old}}})
+        ok("engine-build" not in changed_pin.old, "an old list cannot override the pin")
+        ok(not ask(dict(f, file="not on record"))[0] and "not on record" in ask(dict(f, file="not on record"))[1][0][1], "missing file name")
+        gpu = OLD.replace("cpu", "gpu") + f" engine-build={pin}-pregpu"
+        found = ob.find(dict(f, arm="litert-lm-gpu"), "p", [("list", None, gpu)])
+        pins = {"android_pins": {"litert-lm": pin}, "litert-lm": {old: {}, old + "-pregpu": {}}}
+        version = ob.due(f, found, pins, {old: {"pregpu": {"tag": old}}})
+        ok(version and f"engine-build={pin}-pregpu" in version.old and f"engine-build={old}-pregpu" in version.new, "use the GPU builds when available")
+        ok(not ob.due(f, found, pins, {}) and not ob.due(f, found, dict(pins, **{"litert-lm": {}}), {old: {"standard": {"tag": old}}}),
+           "the archive and registered build are both required")
+        ok(not ob.due(f, found, dict(pins, android_pins={"litert-lm": old}), {old: {"standard": {"tag": old}}}), "no pair against itself")
+        with mock.patch.dict(desk.schedule["devices"], {"other": dict(desk.dev, identifier="Other")}):
+            ok(ask(dict(f, device_key="other")) == ([], []), "another phone keeps its turn")
+        ok(ob.queue(dj, desk.schedule, "p", [f], {"first": {"done": True}}) == ([], []), "an answered entry stays closed")
+        for field, value in (("model_id", "m/c"), ("task", "long-context"), ("arm", "litert-lm-gpu"), ("file", "other")):
+            ok(not ask(dict(f, **{field: value}))[0], "no match on " + field)
+        for side in (0, 1):
+            plans = [desk.schedule, dict(desk.schedule, devices={"p": dict(desk.dev, extra_cells=[])})]
+            with mock.patch.object(dj, "schedule_at", lambda s, at: plans[0 if (at == datetime.datetime.min) == (side == 0) else 1]):
+                ok(bool(ask(f)[0]), f"row only in schedule {side}")
+        for why, overrides in (("back within", dict(alone=dict(value=95))), ("not on record", dict(sha256=dict(newer="not on record"))),
+                               ("older build", dict(older=dict(engine="v0.20.1"))), ("llama.cpp", dict(arm="llama.cpp"))):
+            ok(any(why in words for _, words in ask(dict(f, **overrides))[1]), "no pair for " + why)
+        for platform, why in (("mac", "Mac"), ("ddp", "lab"), ("cloud", "rented")):
+            ok(why in ob.reason(f, dict(platform=platform)), "leave out " + platform)
+        ok(ob.room([]) == 3600 and ob.room([1000]) == 800 and ob.room([800, 900]) == 0, "one hour or two within half an hour")
+        now = desk.night
+        with mock.patch.object(ob, "night", return_value=True) as night, mock.patch.object(ob, "plan", return_value=[]) as plan:
+            for on in (False, True):
+                if on:
+                    desk.write("switch.json", '{"older_beside": true}')
+                ob.evening(dj, desk.schedule, "p", desk.dev, args, now, [])
+                ob.firing(dj, desk.schedule, args)
+                ok(plan.called == night.called == on, "only when switched on " + str(on))
+        order = []
+        with mock.patch.object(rm, "firing", lambda *a, first=False: order.append("first" if first else "repeat") or True), \
+                mock.patch.object(dj, "week_firing", lambda *a: (order.append("week") or 0, True)), \
+                mock.patch.object(ob, "night", lambda *a: order.append("older") or True), \
+                mock.patch.object(dj.gap_fill, "firing", lambda *a: order.append("gap")):
+            dj.own_sittings(desk.schedule, args)
+        ok(order == ["first", "week", "repeat", "older", "gap"], "ordinary repeat keeps its turn")
+        camp = "2016-01-05-dashboard-v1-p-repeat-android"
+        current = rows_for(desk.cell(3), "Phone", camp, now, pin, 90, 500)
+        past = rows_for(desk.cell(3), "Phone", camp, now + datetime.timedelta(minutes=1), old, 100, 500, tag=old)
+        here = current[0]["campaign"]
+        desk.records(current + past, model={"sha256": sha})
+        before = rows_for(desk.cell(3), "Phone", "before", now, old, 100, 500)
+        desk.records(before, system=("16", "patch one"))
+        both = {here: current + past, "before": before}
+        with mock.patch.object(changed, "verdict", wraps=changed.verdict) as judge, \
+                mock.patch.object(ob.watch, "measured_beside", wraps=ob.watch.measured_beside) as pairs:
+            text = ob.result(dj, d, f, both)
+        ok(judge.called and pairs.called and text.startswith(f"On the present model file ({sha[:12]}), {pin} against {old}, in turns, 3 starts each:"),
+           "pair with today's pin answers intermediate entry")
+        ok("the model file changed on day two" in text and "security patch" in text and "patch one" in text and
+           not re.search("confirm|explain|slower since", text), "file and patch changes named")
+        for digest in ("", "b" * 64):
+            desk.records(past[:1], model={"sha256": digest})
+            ok(not ob.result(dj, d, f, both, here), "every start needs the same checksum " + digest[:1])
+        desk.records(past, model={"sha256": sha})
+        ok("security patch" in ob.result(dj, d, dict(f, why=["security patch changed"]), {here: current + past}), "patch noted without older records")
+        desk.records(past, model={"sha256": "not on record"})
+        desk.records(current, model={"sha256": "not on record"})
+        ok(not ob.result(dj, d, f, both, here), "two unknown checksums never match")
+        desk.records(current + past, model={"sha256": sha})
+        with mock.patch.object(ob.watch, "measured_beside", return_value=[]):
+            ok(not ob.result(dj, d, f, both), "the watcher has the last word")
+        wrong = [dict(r, model_file="b.litertlm") for r in past]
+        ok(not ob.result(dj, d, f, {here: current + wrong}), "another file cannot answer")
+        ok(not ob.result(dj, d, dict(f, context="2048"), both), "another context cannot answer")
+        switched = dict(f, sha256=dict(older=sha, newer="c" * 64), newer=dict(f["newer"], engine=pin))
+        ok(not ob.result(dj, d, switched, both), "a pair before the file change is stale")
+        day = min(r["timestamp"][:10] for r in current + past)      # the records' day, UTC
+        ok("the model file changed on " + day in ob.result(dj, d, switched, both, here), "a new file in these runs is named")
+        ok(not ob.result(dj, d, f, {here: current + past[:2]}), "two starts cannot answer")
+        ok(not ob.result(dj, d, f, {here: current, "other": past}), "different nights cannot answer")
+        desk.write(here + "/FAILURES.txt", f"litert-lm-cpu m/a short-chat file=a.litertlm beside={old} rc=69")
+        ok("did not start" in ob.result(dj, d, f, {}, here), "failed load is an answer")
+        ok(not dj.device_sessions(desk.schedule, current + past, {})["p"], "no weekly credit")
+        ok(render_leaderboard.latest_session(past + current)[0] == current, "old side finishes last but never heads the table")
+        desk.write("single.cells", OLD)
+        desk.write("schedule.json", json.dumps(desk.schedule))
+        summary = os.path.join(desk.root, "summary.csv")
+        with open(summary, "w", encoding="utf-8") as fh:
+            writer = csv.DictWriter(fh, fieldnames=COLUMNS)
+            writer.writeheader()
+            writer.writerows(past)
+        table, _ = render_dashboard.build(os.path.join(desk.root, "single.cells"), os.path.join(desk.root, "schedule.json"), 7,
+                                          now.date(), summary_csv=summary, raw_dirs=[])
+        ok(table[0]["status"] == "missing", "old side alone gives the dashboard no number")
+        desk.write("open-falls.json", json.dumps(dict(schema="bench-open-falls.v1", falls=[f, small])))
+        with mock.patch.multiple(dj, load_rows=lambda: current + past, load_admission=lambda: {}), mock.patch.object(rm, "seconds_of", return_value=(300, path)):
+            waiting = list(ob.choices(dj, desk.schedule, "p", desk.dev, args, now, True))
+            ok([x[0].id for x in waiting] == ["small"], "an existing pair with the pin is never requested again")
+
+        def choose():
+            return list(ob.choices(dj, desk.schedule, "p", desk.dev, args, now, False))
+        with mock.patch.multiple(dj, load_rows=lambda: [], load_admission=lambda: {}), \
+                mock.patch.object(rm, "seconds_of", side_effect=lambda *a: (3481 if a[5][0].id == "small" else 3480, path)):
+            ok([x[0].id for x in choose()] == ["first"] and len(ledger) == 1 and "over the 60" in ledger[0]["reason"], "reserve counts toward sixty")
+            ob.reserve(dj, "p", dj.night_of(now), [f], 3600)
+            with mock.patch.object(ob, "room", return_value=3600):
+                ok(not choose(), "one try in a night even when time remains")
+            ok(not choose() and len(ledger) == 1, "same night never retries")
+            ob.finish(dj, "p", [([small], "already closed")])
+            ok(len(ledger) == 1, "a second reader writes nothing")
+            now += datetime.timedelta(days=1)
+            ok(len(choose()) == 1, "another night gets the last try")
+            ob.reserve(dj, "p", dj.night_of(now), [f], 3600)
+            now += datetime.timedelta(days=1)
+            ok(not choose() and not choose() and len(ledger) == 2 and "asked twice, no answer" in ledger[-1]["reason"], "two tries then one line")
+            rows = [dict(device="older-p", ended=now, words=ledger[-1]["reason"])]
+            ok(night_report.older_answers(rows, now) == [rows[0]["words"]] and not night_report.older_answers(rows, now + datetime.timedelta(days=1)),
+               "only one morning carries exhaustion")
+            ok(not night_report.older_answers(rows, now, now), "overlapping sheets never repeat exhaustion")
+            ok(not night_report.older_answers([dict(rows[0], device="p")], now), "a weekly ledger line stays in its own report")
+
+        # Two losses on a row may need different pairs, or different readings of the same pair.
+        earlier = "v0.17.0"
+        desk.write("android/engine-pins.json", json.dumps({"android_pins": {"litert-lm": pin}, "litert-lm": {old: {}, earlier: {}}}))
+        desk.write("releases/index.json", json.dumps({"latest": {"android-arm64": {tag: {"standard": {"tag": tag}} for tag in (old, earlier)}}}))
+        loss = dict(f, id="speed", change_pct=-12, newer=dict(f["newer"], value=88))
+        prompt = dict(loss, id="prompt", metric="prefill_tps")
+        pairs, _ = ask(loss, dict(prompt, older=dict(f["older"], engine=earlier)))
+        ok(len(pairs) == 2, f"different older releases need separate pairs ({len(pairs)})")
+        desk.write("open-falls.json", json.dumps(dict(schema="bench-open-falls.v1", falls=[loss, prompt])))
+        with mock.patch.multiple(dj, load_rows=lambda: current + past, load_admission=lambda: {}):
+            list(ob.choices(dj, desk.schedule, "p", desk.dev, args, now, False))
+        ok(any("prefill_tps" in r["reason"] and "prompt" in r["reason"] for r in ledger),
+           f"each answer names its own metric ({ledger[-1]['reason']})")
+
+        # A later firing still has first claim on the phone for a weekly list.
+        start = desk.night
+        end = start + datetime.timedelta(hours=3)
+        part = dj.Part("week", 0, "w", dj.WHOLE)
+        phone = types.SimpleNamespace(lacks=lambda path: [])
+
+        def candidates(*a):
+            used = []
+            for run in (d, got[1][0]):
+                if ob.room(used) >= 900:
+                    yield run, [f], 900, path, used
+
+        class Clock(datetime.datetime):
+            at = start
+
+            @classmethod
+            def now(cls, tz=None):
+                return cls.at
+
+        real_choices = ob.choices
+        with mock.patch.object(ob, "choices", candidates), mock.patch.object(rm, "week_open", return_value=True), \
+                mock.patch.object(dj.datetime, "datetime", Clock), mock.patch.object(rm, "sit", return_value=(0, "", "", True, False, False, {})) as sit, \
+                mock.patch.multiple(dj, behind=lambda: "", outside_window=lambda *a: "", late_firing=lambda *a: "",
+                                    next_firing=lambda *a: (start + datetime.timedelta(minutes=16)).astimezone(),
+                                    release_deadline=lambda *a: end, android_state=lambda *a: "device", use_adb_server=lambda *a: None,
+                                    android_side_builds_missing=lambda *a, **k: {}, PhoneNow=lambda *a: phone, load_rows=lambda: [],
+                                    load_admission=lambda: {}, beside_out_before=lambda k: {}, beside_used=lambda k: {},
+                                    part_state=lambda *a, **k: types.SimpleNamespace(word=dj.RUNS)):
+            desk.write("open-falls.json", json.dumps(dict(schema="bench-open-falls.v1", falls=[dict(loss, id="twelve")])))
+            with mock.patch.object(ob, "choices", real_choices), mock.patch.object(rm, "week_open", return_value=False), \
+                    mock.patch.object(rm, "seconds_of", return_value=(18 * 60, path)):
+                for minutes in (10, 50):
+                    with mock.patch.object(dj, "release_deadline", return_value=start + datetime.timedelta(minutes=minutes)):
+                        planned = ob.evening(dj, desk.schedule, "p", desk.dev, args, start, [])
+                        ran = ob.firing(dj, desk.schedule, args)
+                        ok(ran and bool(planned) == sit.called == (minutes == 50),
+                           f"12 percent fall with {minutes} minutes left, 20 needed: plan {bool(planned)}, sit {sit.called}")
+            sit.reset_mock()
+            ok(not ob.plan(dj, desk.schedule, "p", desk.dev, args, start, [(part, 10000)]), "evening reserves weekly minutes")
+            with mock.patch.object(ob, "choices") as choose:
+                for serial in ("", None):
+                    offline = dict(desk.dev, serial=serial)
+                    if serial is None:
+                        del offline["serial"]
+                    ok(not ob.plan(dj, desk.schedule, "p", offline, args, start, [])
+                       and ob.night(dj, dict(desk.schedule, devices={"p": offline}), args) and not choose.called,
+                       "no older comparison without a serial")
+            ob.night(dj, desk.schedule, args)
+            ok(not sit.called, "no minute of the next weekly firing")
+            with mock.patch.object(dj, "late_firing", return_value="late"), mock.patch.object(rm, "week_open", return_value=False):
+                ok(ob.night(dj, desk.schedule, args) and not sit.called, "late firing keeps its hands off the phone")
+            with mock.patch.object(rm, "week_open", return_value=False), mock.patch.object(ob, "reserve", return_value=1):
+                ob.night(dj, desk.schedule, args)
+            ok([x.args[6] for x in sit.call_args_list] == [60, 15], "second sitting has only the balance of thirty minutes")
+            with mock.patch.object(rm, "week_open", return_value=False), mock.patch.object(ob, "reserve", return_value=1):
+                for missing in (path, desk.schedule["anchors"]):
+                    sit.reset_mock()
+                    phone.lacks = lambda p: None if p == missing else []
+                    ob.night(dj, desk.schedule, args)
+                    ok(not sit.called, "both files must be staged " + ("anchor" if missing != path else "payload"))
+
+
+CASES = {"older": older_cases, "whole": whole_pair_cases, "first-day": first_day_cases, "bookings": bookings_cases, "first": first_cases, "night-for": night_for_cases, "first-nights": first_night_cases, "full": full_night_cases, "due": due_cases, "wanted": wanted_cases, "wanted-nights": wanted_night_cases, "order": order_cases, "list": list_cases, "switch": switch_cases, "room": room_cases, "rules": rule_cases, "nights": night_cases, "three": three_nights, "weeks-s26": functools.partial(week_cases, key="s26"),
          "weeks-pixel8a": functools.partial(week_cases, key="pixel8a"), "order-s26": functools.partial(week_cases, key="s26", order=True),
          "order-pixel11pro": functools.partial(week_cases, key="pixel11pro", order=True), "weekdays": weekdays}
 

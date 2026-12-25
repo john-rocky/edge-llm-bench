@@ -302,6 +302,15 @@ else:
 
 
 class Old(unittest.TestCase):
+    def test_commit_identifies_the_whole_split_model(self):
+        repo = "ggml-org/Qwen4-35B-A3B-GGUF"
+        first = "Qwen4-35B-A3B-Q4_K_M-00001-of-00003.gguf"
+        old = record("llama.cpp", repo=repo, file=first)
+        old["modelRevision"] = "3491e7cd686ae33d406931faf76db98fc6cb9c06"
+        bits = json.loads((ROOT / "models/file-bits.json").read_text())
+        expected, = [sha for sha, row in bits.items() if row.get("read_from") == f"{repo}/{first}"]
+        self.assertEqual(rc.model_file(old).sha256, expected)
+
     def test_what_the_notes_of_a_session_say_is_there(self):
         data = json.loads(Path(rc.OLD_FILES).read_text())
         for e in data["sessions"]:
