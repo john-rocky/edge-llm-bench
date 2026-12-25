@@ -39,6 +39,16 @@ if "files" in args:
     pathlib.Path(arg("-j")).write_text(json.dumps(dict(result=dict(files=rows))))
 elif "info" in args:
     print("OS Version: fixture")
+elif "--check-native-prompt" in args:
+    turn = len(list(phone.parent.glob("probe-*")))
+    (phone.parent / f"probe-{turn}").touch()
+    said = {"old": (2, "YARDSTICK_FATAL missing --runtime"), "new": (0, "YARDSTICK_SUPPORT native-prompt"),
+            "locked": (1, "ERROR: The operation couldn't be completed. (com.apple.dt.CoreDeviceError error 4016.)"),
+            "slow": (124, "Launched application with app.of.the.test bundle identifier.")}
+    answers = os.environ.get("FAKE_PROBES", "new").split()
+    code, words = said[answers[min(turn, len(answers) - 1)]]
+    print(words)
+    sys.exit(code)
 elif "launch" in args:
     rt, task, model = arg("--runtime"), arg("--task"), arg("--model-id")
     assert "--litert-native-benchmark" not in args
@@ -561,6 +571,41 @@ class AttachedNative(unittest.TestCase):
                 self.assertEqual(f"DEVICE_LOST after {lost}: the app was launched and began nothing in 3 s" in said, bool(lost), said)
                 self.assertEqual(bool(said), bool(lost), said)
                 self.assertTrue((root / "results/raw/fixture/summary.md").is_file(), "the session ends as any other")
+
+    def text_rows(self, probes):
+        """Three rows that ask for a text and one that does not, on a phone whose app answers the question so -> (how often it was asked, the
+        models with a record, not_run's list of the others as {model: (why, when again)})"""
+        import not_run
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            (root / "scripts/lib").mkdir(parents=True)
+            (root / "android/bench").mkdir(parents=True)
+            for f in RUNNER:
+                shutil.copy2(SCRIPTS / f, root / "scripts" / f)
+            (root / "phone").mkdir()
+            for exe, body in (("xcrun", f"#!{sys.executable}\n" + FAKE_DEVICE), ("gtimeout", "#!/bin/sh\nwhile [ \"$1\" != xcrun ]; do shift; done\nexec \"$@\"\n")):
+                (root / exe).write_text(body)
+                (root / exe).chmod(0o755)
+            rows = [f"ios litert-lm org/{m} {TASK} runs=1" + " native-prompt=text" * (m != "fill") for m in ("fill", "a", "b", "c")]
+            (root / "test.cells").write_text("\n".join(rows) + "\n")
+            env = dict(os.environ, PATH=str(root) + os.pathsep + os.environ["PATH"], BENCH_UDID="fixture", CAMPAIGN="fixture",
+                       TMPDIR=temp, DRY_RUN="0", FAKE_LISTED=str(root / "listed"), BASE_COOLDOWN="0", THERMAL_COOLDOWN="0",
+                       FAKE_RESULTS=str(root / "phone"), BENCH_PHONE_WAIT_TOOL="", BENCH_PHONE_RELEASE_BY="", FAKE_PROBES=probes)
+            r = subprocess.run(["bash", str(root / "scripts/bench_matrix_iphone.sh"), "run", str(root / "test.cells")], env=env,
+                               cwd="/", capture_output=True, text=True, timeout=120)
+            self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+            made = {json.loads(p.read_text())["model"]["id"][4:] for p in (root / "results/raw/fixture/device-jsonl").glob("*.json")}
+            skips = not_run.skip_lines((root / "results/raw/fixture/SKIPPED.txt").read_text().splitlines())
+            listed = not_run.made([{"row": row, "cell": row, "names": ("litert-lm", "litert-lm-prompt-text"), "model": row.split()[2], "task": TASK,
+                                    "beside": None, "regime": None, "anchor": False, "number": row.split()[2][4:] in made, "recorded": False,
+                                    "runs": (1, 1)} for row in rows], [], skips, {}, True)
+            return len(list(root.glob("probe-*"))), made, {d["row"].split()[2][4:]: (d["why"], d["again"]) for d in listed}
+
+    def test_an_app_without_the_text_option_is_told_with_its_reason(self):
+        import not_run
+        old = not_run.TOO_OLD, not_run.NO
+        self.assertEqual(self.text_rows("old"), (1, {"fill"}, {"a": old, "b": old, "c": old}))
+        self.assertEqual(self.text_rows("new"), (1, {"fill", "a", "b", "c"}, {}))
 
     def test_the_app_gets_the_list_of_the_models_its_build_does_not_name(self):
         """The rows of such models run once the app has the list; when the phone does not take it they stay out and the others

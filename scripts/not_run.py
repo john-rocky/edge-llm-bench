@@ -9,6 +9,8 @@
     file-too-large    did not start: its model file is above the size limit this bench    no       excused
                       sets for the phone (models/tracked-models.json)
     no-tool           did not start: the engine it starts is not on the phone             week     excused
+    program-too-old   did not start: the program (on a phone the app) does not know an    no       excused
+                      option of the row. The next week's list asks again
     release-left-out  of a newer release beside the pinned one, which was left out        no       excused
     battery-stop      left out: the phone's battery was too warm for a row with battery-max=,     no       excused, counted
                       or no time was left for it (SESSION.json left_out)                             when recorded
@@ -31,11 +33,14 @@ same (its launch ended without a number, or its release was left out after a lau
 import collections
 import re
 
-NO_MODEL, NO_FILE, TOO_LARGE, NO_TOOL, LEFT_OUT, TOO_WARM, DEFERRED, NO_NUMBER, FEW_RUNS = REASONS = (
-    "no-model", "no-file", "file-too-large", "no-tool", "release-left-out", "battery-stop", "gate-deferred", "no-number", "few-runs")
+NO_MODEL, NO_FILE, TOO_LARGE, NO_TOOL, TOO_OLD, LEFT_OUT, TOO_WARM, DEFERRED, NO_NUMBER, FEW_RUNS = REASONS = (
+    "no-model", "no-file", "file-too-large", "no-tool", "program-too-old", "release-left-out", "battery-stop", "gate-deferred", "no-number", "few-runs")
 WEEK, ONCE, NO = "week", "once", "no"
-AGAIN = {NO_MODEL: NO, NO_FILE: WEEK, TOO_LARGE: NO, NO_TOOL: WEEK, LEFT_OUT: NO, TOO_WARM: NO, DEFERRED: WEEK, NO_NUMBER: ONCE, FEW_RUNS: ONCE}
+AGAIN = {NO_MODEL: NO, NO_FILE: WEEK, TOO_LARGE: NO, NO_TOOL: WEEK, TOO_OLD: NO, LEFT_OUT: NO, TOO_WARM: NO, DEFERRED: WEEK, NO_NUMBER: ONCE, FEW_RUNS: ONCE}
 SKIPPED = "skipped"         # skip_lines' word for a row that is in no list
+WITHOUT_PROMPT = "program-without-native-prompt"        # the runners' reason=, where their program does not know --native-prompt
+NAMED = {WITHOUT_PROMPT: TOO_OLD}       # the reasons of a runner's skip that put its row into the list
+TEXT = "-prompt-text"       # after the name of a row that asks LiteRT-LM for a text
 
 FILE_LINE = re.compile(r"^(CELL_NO_FILE|CELL_TOO_LARGE) (\S+(?:\s+\S+){3}.*?) \| (.+)$")
 GATE_LINE = re.compile(r"^GATE_DEFERRED (.*?) verdict=(\S+(?: [\d.]+)?) (.*?): row=(.*)$")
@@ -74,15 +79,16 @@ def file_lines(lines):
 
 def skip_lines(lines):
     """{(name, model, task, newer release or None, regime or None): (why, words)} of SKIPPED.txt. `name` is the runtime or
-    the runtime with its processor, as the runner wrote it. The first line of a row counts."""
+    the runtime with its processor, as the runner wrote it, and TEXT where the line says native-prompt=text. The first line of a row counts."""
     out = {}
     for m in filter(None, map(SKIP_LINE.match, lines)):
         said = dict(kv.split("=", 1) for kv in m[5].split())
         left = m[1] == "CELL_LEFT_OUT"
         words = (f"{said['beside']}: {said.get('cause', 'left out')}" if left and "beside" in said else
                  (m[5] + m[6]).partition("reason=")[2] or (m[5] + m[6]).strip())
-        out.setdefault((m[2], m[3], m[4], said.get("beside"), said.get("regime")),
-                       (LEFT_OUT if left else SKIPPED, words))
+        name = m[2] + (TEXT if said.get("native-prompt") == "text" and not m[2].endswith(TEXT) else "")
+        out.setdefault((name, m[3], m[4], said.get("beside"), said.get("regime")),
+                       (LEFT_OUT if left else NAMED.get(said.get("reason"), SKIPPED), words))
     return out
 
 
@@ -106,6 +112,8 @@ def made(rows, named, skips, out, open_rows):
                 why, said = skips.get((name, r["model"], r["task"], r["beside"], regime), (None, ""))
                 if why == LEFT_OUT and regime == r["regime"]:
                     found.append(entry(r["row"], r["cell"], LEFT_OUT, said))
+                if why in NAMED.values():
+                    found.append(entry(r["row"], r["cell"], why, said))
                 skipped = skipped or why == SKIPPED
             if not found and not skipped and open_rows and not r["anchor"]:
                 found.append(entry(r["row"], r["cell"], NO_NUMBER, "no number"))
@@ -174,6 +182,7 @@ WORDS = {NO_MODEL: "{n} did not start",
          NO_FILE: "{n} did not start, the model file is not on this host",
          TOO_LARGE: "{n} left out, the model file is above the size limit this bench sets for the phone",
          NO_TOOL: "{n} not run, the engine was not on the phone (a pinned row is left for a later sitting this week)",
+         TOO_OLD: "{n} not run, the program does not know an option of the row",
          LEFT_OUT: "{n} of a newer release left out",
          TOO_WARM: "{n} left out for the phone's battery or for want of time",
          DEFERRED: "the gate deferred {n} re-run{s} at release_by (quarantined, a pinned row is left for a later sitting this "

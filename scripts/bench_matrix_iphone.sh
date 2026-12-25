@@ -543,7 +543,7 @@ cmd_run(){
       fi
       if [ "$rt" = litert-lm ] && [ -n "$native_prompt" ]; then
         if ! supports_native_prompt; then
-          echo "SKIPPED $rt $mid $task: update BenchmarkApp on the iPhone to a build supporting --native-prompt." | tee -a "$OUT/SKIPPED.txt" >&2
+          echo "SKIPPED $rt $mid $task native-prompt=$native_prompt reason=program-without-native-prompt (update BenchmarkApp on the iPhone to a build supporting --native-prompt)" | tee -a "$OUT/SKIPPED.txt" >&2
           continue
         fi
         extra+=(--native-prompt "$native_prompt")

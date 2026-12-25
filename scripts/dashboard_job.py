@@ -5834,8 +5834,9 @@ def rows_not_run(rel_path, cells_file, platform, ident, key=None, out=None, open
         beside, regime = c["opts"].get("beside"), c["opts"].get("regime")
         prompt = c["opts"].get("native-prompt") == "text"
         names = (c["runtime"], c.get("base_arm") or c["arm"], c["arm"])
-        if prompt and platform == "android":
-            names = tuple(name + "-prompt-text" for name in names)
+        if prompt:      # the other runners name such a row with its option, and only in the skips that are about it
+            asking = tuple(name + not_run.TEXT for name in names)
+            names = asking if platform == "android" else names + asking
         rows.append({"row": text[c["line"] - 1], "names": names,
                      "cell": f"{c['runtime']} {c['model_id']} {c['task']}" + (" native-prompt=text" if prompt else "")
                              + (f" beside={beside}" if beside else ""),
