@@ -36,7 +36,7 @@ ios mlx-swift mlx-community/Qwen3-1.7B-4bit native-benchmark-1024x256 runs=4 coo
 ios llama.cpp unsloth/Qwen3-1.7B-GGUF/Q4_K_M native-benchmark-1024x256 runs=4 cooldown=300 context-tokens=2048
 
 # --- LFM3-1.7B ---
-ios litert-lm litert-community/LFM3-1.7B-LiteRT/mixed_int4_gpu_ekv2048 native-benchmark-1024x256 runs=4 cooldown=300 context-tokens=2048
+ios litert-lm litert-community/LFM3-1.7B-LiteRT/LFM3-1.7B_int4_gpu_ekv2048 native-benchmark-1024x256 runs=4 cooldown=300 context-tokens=2048
 ios mlx-swift LiquidAI/LFM3-1.7B-MLX-4bit native-benchmark-1024x256 runs=4 cooldown=300
 ios llama.cpp LiquidAI/LFM3-1.7B-GGUF/Q4_K_M native-benchmark-1024x256 runs=4 cooldown=300 context-tokens=2048
 

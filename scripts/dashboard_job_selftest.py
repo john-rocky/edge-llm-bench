@@ -11338,7 +11338,7 @@ def iphone_evening_cases(tmp, dj):
         w2.iphone.files = {p: n for p, n in w2.iphone.files.items() if not p.startswith(tuple(i.folder for i in t_only))}
         code, said = w2.an_evening(D(2099, 1, 4, 20, 30))
         calls = w2.iphone.calls
-        got[name] = (code, said, calls.count("screenshot"), calls.count("swiftc"), "launch" in calls, calls.count("to"))
+        got[name] = (code, said, calls.count("screenshot"), calls.count("swiftc"), "launch" in calls, calls.count("to") - w2.iphone.lists)
     ok(got["home"][0] == dj.EXIT_OK and got["home"][2:5] == (1, 1, True) and "box" not in got["home"][1][0],
        f"evening: a screen without a box: one picture, its reader compiled once, the downloads go on ({got['home']})")
     ok(got["box"][0] == dj.EXIT_DEVICE and got["box"][1][0].startswith(
@@ -11641,9 +11641,13 @@ def iphone_list_cases(tmp, dj):
     print("--- the iPhone's models that the app's build does not name")
     D, st = datetime.datetime, dj.iphone_store
 
+    def needing(w):
+        return {t for f, t in w.tags.items() if any(i.name in w.iphone.beyond for i in w.items[f])}
+
     def week(name, first="k", free=60):
-        """A week in which `first` comes before the other parts (it alone was missed the week before)."""
+        """A week in which `first` comes before the other parts (it alone was missed the week before). None = a part with no such model."""
         w = IPhoneWeek(tmp, dj, "ipl-" + name, free=free)
+        first = first or next(t for f, t in w.tags.items() if t not in needing(w))
         w.done.update({f"results/raw/2098-12-{29 + n % 3}-dashboard-v1-iphone18pro-{t}-ios": (f, D(2098, 12, 29 + n % 3, 7, n))
                        for n, (f, t) in enumerate(w.tags.items()) if t != first})
         return w, next(f for f, t in w.tags.items() if t == "k")
@@ -11672,18 +11676,20 @@ def iphone_list_cases(tmp, dj):
        f"evening: the app does not take the list: said once, no download is begun that would end as unknown ({code}; {said})")
     w.ran(k)    # its models are on the phone, the list is not
     code, said = w.a_night(morning)
-    ok("k" not in w.took and len(w.took) == 1 and said[0].startswith(f"k: {st.UNTOLD} (") and "--evening-send --part k" in said[0]
-       and len(said) == 2 and not [t for t in w.missed if t == "k"],
-       f"morning: the part waits, the ledger has the command, the next part gets the morning ({code}; {sorted(w.took)}; {said})")
+    waited = [s.split(":")[0] for s in said if st.UNTOLD in s]
+    ok(len(w.took) == 1 and not set(w.took) & needing(w) and said[0].startswith(f"k: {st.UNTOLD} (") and "--evening-send --part k" in said[0]
+       and set(waited) <= needing(w) and len(said) == len(waited) + 1 and not set(waited) & set(w.missed),
+       f"morning: the part waits, the ledger has the command, the next part that needs no list gets the morning ({code}; {sorted(w.took)}; {said})")
     w.iphone.refuses = 0
     w.an_evening(evening + datetime.timedelta(days=1))
     w.a_night(morning + datetime.timedelta(days=1))
     ok("k" in w.took and not w.missed["k"][0], f"the morning after: the part is made whole ({sorted(w.took)})")
 
-    w, k = week("none", first="t")
+    w, k = week("none", first=None)
     w.an_evening(evening)
     w.a_night(morning)
-    ok(list(w.took) == ["t"] and w.iphone.lists == 0, f"a part that needs no such model sends no list ({w.took.keys()}; {w.iphone.lists})")
+    ok(len(w.took) == 1 and not set(w.took) & needing(w) and w.iphone.lists == 0,
+       f"a part that needs no such model sends no list ({w.took.keys()}; {w.iphone.lists})")
 
     # the runner could not send it (the phone took it minutes before): the rows that need it stay out, the others stand
     w, k = week("runner")

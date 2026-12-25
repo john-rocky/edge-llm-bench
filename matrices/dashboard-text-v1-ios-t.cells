@@ -1,7 +1,7 @@
 # iPhone 18 Pro part t of dashboard-text-v1.cells. The anchor is shared with the anchor phase.
-# New downloads in bytes (2026-12-19 Hub listing), MLX weights and tokenizer counted, no XNNPACK cache
-# 486,539,264 + 579,615,840 + (625,229,487 + 19,989,343) + 1,443,627,008 + 1,099,627,808 + (973,083,386 + 17,908,634)
-# = 5,245,620,770 bytes, rounded up to 5.3 GB. The job enforces storage floors only on Android.
+# New downloads in bytes (Hub listing of 2026-12-19, LFM3's LiteRT-LM file of 2026-12-25), MLX weights and tokenizer counted, no XNNPACK cache
+# 486,539,264 + 579,615,840 + (625,229,487 + 19,989,343) + 989,282,304 + 1,099,627,808 + (973,083,386 + 17,908,634)
+# = 4,791,276,066 bytes, rounded up to 4.8 GB. The job enforces storage floors only on Android.
 # Time estimate from scripts/testdata/hold-eta/2026-11-07-iphone18pro-a-plan.tsv, first captures
 # of the anchor and Qwen3 0.6B and 1.7B in task order, 85 s (the longest of them) for each LFM3 MLX row.
 # With preflight and anchor phase (schedule.json, 2026-11-04) and twelve 100 s cooldowns
@@ -20,8 +20,8 @@ ios llama.cpp bartowski/Qwen_Qwen3.5-0.8B-GGUF/Q4_K_M long-context-1024-gen256 c
 
 # --- LFM3-1.7B ---
 ios mlx-swift LiquidAI/LFM3-1.7B-MLX-4bit short-chat context-tokens=2048
-ios litert-lm litert-community/LFM3-1.7B-LiteRT/mixed_int4_gpu_ekv2048 short-chat
+ios litert-lm litert-community/LFM3-1.7B-LiteRT/LFM3-1.7B_int4_gpu_ekv2048 short-chat
 ios llama.cpp LiquidAI/LFM3-1.7B-GGUF/Q4_K_M short-chat context-tokens=2048
 ios mlx-swift LiquidAI/LFM3-1.7B-MLX-4bit long-context-1024-gen256
-ios litert-lm litert-community/LFM3-1.7B-LiteRT/mixed_int4_gpu_ekv2048 long-context-1024-gen256 context-tokens=2048
+ios litert-lm litert-community/LFM3-1.7B-LiteRT/LFM3-1.7B_int4_gpu_ekv2048 long-context-1024-gen256 context-tokens=2048
 ios llama.cpp LiquidAI/LFM3-1.7B-GGUF/Q4_K_M long-context-1024-gen256 context-tokens=2048

@@ -189,7 +189,7 @@ class ModelList(unittest.TestCase):
                 if not i.bundle and f'id: "{i.model}"' not in swift:
                     self.assertIn(i.name, names)
                     only.add(part["tag"])
-        self.assertEqual(only, {"k"})       # the parts that wait when the app does not take the list
+        self.assertEqual(only, {"k", "native", "t"})       # the parts that wait when the app does not take the list
 
     def test_which_file(self):
         with mock.patch.dict(os.environ):

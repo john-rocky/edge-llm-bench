@@ -192,10 +192,10 @@ ios llama.cpp unsloth/Qwen3-1.7B-GGUF/Q4_K_M long-context-1024-gen256 context-to
 
 # --- LFM3-1.7B ---
 ios mlx-swift LiquidAI/LFM3-1.7B-MLX-4bit short-chat context-tokens=2048 context-was=672
-ios litert-lm litert-community/LFM3-1.7B-LiteRT/mixed_int4_gpu_ekv2048 short-chat
+ios litert-lm litert-community/LFM3-1.7B-LiteRT/LFM3-1.7B_int4_gpu_ekv2048 short-chat
 ios llama.cpp LiquidAI/LFM3-1.7B-GGUF/Q4_K_M short-chat context-tokens=2048 context-was=672
 ios mlx-swift LiquidAI/LFM3-1.7B-MLX-4bit long-context-1024-gen256
-ios litert-lm litert-community/LFM3-1.7B-LiteRT/mixed_int4_gpu_ekv2048 long-context-1024-gen256 context-tokens=2048
+ios litert-lm litert-community/LFM3-1.7B-LiteRT/LFM3-1.7B_int4_gpu_ekv2048 long-context-1024-gen256 context-tokens=2048
 ios llama.cpp LiquidAI/LFM3-1.7B-GGUF/Q4_K_M long-context-1024-gen256 context-tokens=2048
 
 # --- Gemma 4 E2B ---
