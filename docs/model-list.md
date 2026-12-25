@@ -294,6 +294,7 @@ command lists them. Or write the name on a line of `models/wanted.txt` and run
 1. finds the model's files on the Hub and reads their bits and the licence (`add`, below);
 2. asks one file of each runtime the four questions of the answer check. This runs on Linux on x86-64 only, installs the
    pinned engines by itself, and fetches the files one at a time (it prints their size first) and deletes them afterwards.
+   Before downloading a model for these checks it looks for the Python tools MLX needs (Ubuntu or Debian: `sudo apt install python3-venv`).
    Under a wrong answer stand the question, what was expected and what came, and after the last file whether the other
    runtimes' files got it wrong too, and whether the lists may run the file.
    On another computer the model is listed, and the last lines say what to run where. Where a repository has a file for GPUs beside
@@ -303,6 +304,7 @@ command lists them. Or write the name on a line of `models/wanted.txt` and run
    lists, the app's catalog;
 4. says for each phone and each weekly run how many rows the model has, in which night they come, or why it has none.
 
+If no list takes a model, the last line names it and says why, and the command ends with exit code 3.
 It ends with exit code 0 when nothing waits. What can wait for a person: a licence that is no standard text (the line names
 the command to run after reading it), a model without a LiteRT-LM file in the list, and a phone whose week is now longer than
 its seven nights and its hours by day on this computer (the line names the lists that no longer fit). They are counted by hours

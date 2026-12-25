@@ -404,7 +404,7 @@ class HistoryPage(unittest.TestCase):
                 self.assertTrue(why.strip(), (phone, label))
                 self.assertTrue(any(all(x in line for x in (name, phone, why)) for line in guide.splitlines()))
                 model = next(m for m in models["models"] if m["id"] == job["model"])
-                self.assertTrue(any(all(x in line for x in (name, phone, why)) for line in track.standing(models, model, False)))
+                self.assertTrue(any(all(x in line for x in (name, phone, why)) for line in track.standing(models, model, False)[0]))
                 self.fresh()
                 self.results.session("2026-12-23", [("litert-lm-cpu", "v0.21.0", 40, 400)], run="0001",
                                      phone={**PHONE, "modelIdentifier": phone, "ddp": {"deviceId": device}},

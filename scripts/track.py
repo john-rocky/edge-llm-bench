@@ -31,6 +31,7 @@ import csv
 import datetime
 import functools
 import http.client
+import importlib.util
 import json
 import os
 import platform
@@ -401,14 +402,22 @@ def download(f: dict, folder: Path) -> Path:
     return path
 
 
+def mlx_python() -> Path:
+    return WORK.parent / "linux-cpu" / MLX[0].replace("==", "-") / "bin" / "python"
+
+
+def mlx_ready() -> bool:
+    python = mlx_python()
+    return python.exists() and not subprocess.run([python, "-c", "import mlx_lm"], capture_output=True).returncode
+
+
 def engine(runtime: str, folder: Path) -> tuple[list[str], dict, list[str]]:
     """(the Python to run answer_check.py with, its environment, more arguments) for a runtime on this machine."""
     if runtime == "mlx-swift":
-        home = WORK.parent / "linux-cpu" / MLX[0].replace("==", "-")
-        python = home / "bin" / "python"
-        if subprocess.run([python, "-c", "import mlx_lm"], capture_output=True).returncode if python.exists() else True:
+        python = mlx_python()
+        if not mlx_ready():
             print("  mlx-lm: installing it into an environment of its own", flush=True)
-            subprocess.run([sys.executable, "-m", "venv", "--clear", home], check=True)
+            subprocess.run([sys.executable, "-m", "venv", "--clear", python.parent.parent], check=True)
             subprocess.run([python, "-m", "pip", "install", "-q", *MLX], check=True)
         return [str(python)], dict(os.environ, PYTHONPATH=""), []
     program, _ = linux_engines.install(runtime, linux_engines.releases()[runtime], folder)
@@ -679,9 +688,11 @@ def last_place(d: dict, where: str) -> int:
     return next(model_list.week_plan(m, where).get("order", MEASURED[where]) for m in d["models"] if m["id"] == last)
 
 
-def standing(d: dict, m: dict, written: bool, before: dict | None = None) -> list[str]:
+def standing(d: dict, m: dict, written: bool, before: dict | None = None) -> tuple[list[str], str]:
     """One line for each run the model is in, or is not in, with the reason. `written`: the lists on the disk have it.
-    `before`: the list without this change, to name a model that the new place moves out of the cloud week."""
+    `before`: the list without this change, to name a model that the new place moves out of the cloud week.
+    Return the lines and the reason if no list took the model."""
+    included, reasons = False, []
     out, schedule = [], json.loads(model_list.SCHEDULE.read_text())
     names = {k: v.get("display", k) for k, v in schedule["devices"].items()}
     rows = {p: [x for x in model_list.platform_rows({**d, "models": [m]}, p, True)[0]] for p in model_list.PLATFORMS}
@@ -690,6 +701,7 @@ def standing(d: dict, m: dict, written: bool, before: dict | None = None) -> lis
         mine = part_rows_of(d, m, key)
         why = "; ".join(x.partition(": ")[2].removeprefix("no rows, ") for x in lines if x.startswith("# --- ") and ": " in x)
         if mine:
+            included = True
             more = f", about {model_list.part_hours(mine, key):.1f} hours a week" if dev["platform"] == "android" else ""
             if written and dev["platform"] == "android":
                 parts = {p.relative_to(ROOT).as_posix() for p, text in model_list.android_cuts(d).items() if set(mine) & set(text.splitlines())}
@@ -704,8 +716,10 @@ def standing(d: dict, m: dict, written: bool, before: dict | None = None) -> lis
         jobs = model_list.as_taken(d, where, week["jobs"])
         at = next((n for n, j in enumerate(jobs, 1) if j["model"] == m["id"]), None)
         if at is None:
-            out.append(f"{what}: not in the list: " + next(x["reason"] for x in week["not_yet"] if x["model"] == m["id"]))
+            reasons.append(next(x["reason"] for x in week["not_yet"] if x["model"] == m["id"]))
+            out.append(f"{what}: not in the list: {reasons[-1]}")
         else:
+            included = True
             more = ""
             if where != "mac" and at > MEASURED[where]:
                 more = f"; a week measures the first {MEASURED[where]}, so give it a place: --place {last_place(d, where)}"
@@ -724,7 +738,7 @@ def standing(d: dict, m: dict, written: bool, before: dict | None = None) -> lis
                         omitted = NOT_MEASURED.get((phone, jobs[at - 1]["label"]))
                         more += f". It skips {omitted[0]} because {omitted[1]}." if omitted else ", so not this one"
             out.append(f"{what}: place {at} of {len(week['jobs'])}{more}")
-    return out
+    return out, "" if included else "; ".join(dict.fromkeys(reasons))
 
 
 def named_by_card(base: str) -> tuple[list[str], list[str]]:
@@ -820,6 +834,9 @@ def follow(d: dict, name: str, place: int | None, known: dict, a) -> list[str]:
         size = f"{len(left)} files, {sum(f['bytes'] for f in left) / 1e9:.1f} GB"
         if asks:
             print(f"  the answer check: {size}, one at a time", flush=True)
+            if (any(f["runtime"] == "mlx-swift" for f in left)
+                    and not all(importlib.util.find_spec(module) for module in ("venv", "ensurepip")) and not mlx_ready()):
+                raise Stop("The MLX answer check needs python3-venv. On Ubuntu or Debian run: sudo apt install python3-venv")
             ask_all(d, m, a.threads)
         else:
             waits.append(f"the answer check of {size}: ./bench track {m['base']} on a Linux x86-64 computer")
@@ -1089,6 +1106,7 @@ def main(argv=None) -> int:
             return 0
     known = json.loads(model_files.BITS_FILE.read_text())
     code, first, taken, answered = 0, copy.deepcopy(d), 0, records()
+    omitted = []
     for name, place in asked:
         before = copy.deepcopy(d)
         try:
@@ -1116,7 +1134,10 @@ def main(argv=None) -> int:
             print("  " + "in the weekly lists it would have, " * (not weekly) + "once its files have passed the answer check and its licence is read:")
         else:
             model_list.write(d, known)
-        for line in standing(d, shown, not a.dry_run, before):
+        lines, why = standing(d, shown, not a.dry_run, before)
+        if why and not a.dry_run:
+            omitted.append(f"{base}: {why}")
+        for line in lines:
             print(f"  {line}")
         for line in waits + ([] if a.dry_run else too_long(d, m)):
             print(f"  WAITS for {line}" if not line.startswith(NO_FILE) else f"  {line}")
@@ -1124,14 +1145,18 @@ def main(argv=None) -> int:
             print(f"  To ask for this {without} to be measured: open an issue with its Hugging Face link, {bench_setup.ISSUES}")
         if not a.dry_run and (away := not_here(d, m)):
             print(f"  then, on the computer the phones hang on: ./bench track {m['base']} --fetch ({len(away)} files are not on this one)")
-        code = code or bool(waits or not a.dry_run and too_long(d, m))
+        if not why or a.dry_run:
+            code = code or bool(waits or not a.dry_run and too_long(d, m))
     if a.dry_run or not taken:
         more = len(records() - answered)    # of files that were asked before the one that stopped the command
         print("nothing was written" + " (--dry-run)" * a.dry_run if not more else
               f"no list was changed. The answers of {more} file{'s' * (more > 1)} stay in results/answer-check and are not asked for again")
         return code
     recut(first, d)
-    return written(d, code, a.settings)
+    result = written(d, code or (3 if omitted else 0), a.settings)
+    if omitted:
+        print("Left out of every list: " + "; ".join(omitted))
+    return result
 
 
 if __name__ == "__main__":

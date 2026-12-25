@@ -698,6 +698,29 @@ class Command(Case):
         write.assert_not_called()
         self.assertEqual((code, out), (1, "no list was changed. The answers of 1 file stay in results/answer-check and are not asked for again\n"))
 
+    def test_no_list_took_the_model(self):
+        self.m.pop("follow", None)
+        self.m.pop("by_processor", None)
+        self.m["week"] = {"order": 2}
+        for f in self.m["files"]:
+            f["answers"] = FAIL
+        with mock.patch.multiple(model_list, validate=lambda *_: [], check=lambda _: [], write=mock.DEFAULT), \
+                mock.patch.object(track, "refresh"), hub([]):
+            code, out, err = self.main(self.m["base"], "--no-answers")
+        self.assertEqual(code, 3, out + err)
+        self.assertIn(self.m["base"], out.splitlines()[-1])
+        self.assertIn("no LiteRT-LM file that passed the answer check", out.splitlines()[-1])
+
+    def test_missing_venv_stops_before_the_first_download(self):
+        self.unanswered()
+        with mock.patch.multiple(track, refresh=mock.DEFAULT, gpu_files=lambda *_: [], mlx_ready=lambda: False, ask_all=mock.DEFAULT) as calls, \
+                mock.patch.multiple(track.platform, system=lambda: "Linux", machine=lambda: "x86_64"), \
+                mock.patch.object(track.importlib.util, "find_spec", side_effect=lambda name: name != "ensurepip"), hub([]):
+            code, _, err = self.main(self.m["base"])
+        calls["ask_all"].assert_not_called()
+        self.assertEqual(code, 1)
+        self.assertIn("sudo apt install python3-venv", err)
+
     def test_a_closed_repository_is_not_called_empty(self):
         """The Hub names the files and does not give them: "found none" would be false."""
         for unread, words in (([], "; the search of the Hub just now found none"),
