@@ -14,6 +14,7 @@ from pathlib import Path
 import re
 import shutil
 import ssl
+import statistics
 import subprocess
 import sys
 import tempfile
@@ -1849,6 +1850,24 @@ class OrderTest(unittest.TestCase):
         self.assertEqual(compare_starts.no_order(litert, llama._replace(launches=climbs)),
                          "llama.cpp still gets faster from run to run at writing the answer, in each of its starts")
         self.assertIsNone(compare_starts.no_order(self.side("litert-lm-cpu", (60, 60, 60)), llama._replace(launches=climbs)))     # behind to the end
+
+    def test_the_last_runs_of_both_sides_on_the_clock_of_the_order(self):
+        """Up to the first token LiteRT-LM reads slower than its own prompt speed says, and two engines can move at once."""
+        def ran(runtime, prompts, replies=(30, 30, 30), step=0):
+            rows = [{"prompt_tokens": "20", "gen_tokens": "256", "prefill_tps": str(prompt), "decode_tps": str(reply),
+                     "ttft_ms": str(20000 / prompt + step)} for prompt, reply in zip(prompts, replies)]
+            middle = {name: str(statistics.median(float(row[name]) for row in rows)) for name in rows[0]}
+            return self.side(runtime, (1, 1, 1))._replace(runs=[middle] * 3, launches=[dict(zip(compare_starts.COUNTED, rows))] * 3)
+
+        # its own clock says 600, 660 and 720 tokens a second, up to the first token it is 375, 397 and 419
+        reads = "LiteRT-LM still gets faster from run to run at reading the prompt, in each of its starts"
+        self.assertEqual(compare_starts.unsteady(ran("litert-lm-cpu", (600, 660, 720), step=20), ran("llama.cpp", (430,) * 3)), reads)
+        self.assertIsNone(compare_starts.unsteady(ran("litert-lm-cpu", (600, 660, 720), step=20), ran("llama.cpp", (480,) * 3)))
+        flat = (500, 500, 500)
+        ahead, behind = ran("litert-lm-cpu", flat, (110, 104, 98)), ran("llama.cpp", flat, (84, 90, 96))
+        self.assertIn("still gets slower from run to run at writing the answer", compare_starts.unsteady(ahead, behind))
+        both = ran("litert-lm-cpu", flat, (24, 27, 33)), ran("llama.cpp", flat, (20, 22.5, 26.5))
+        self.assertIsNone(compare_starts.unsteady(*both))     # both climb, and the last runs say the same
 
     def test_what_leaves_no_order(self):
         good = self.side("llama.cpp", (1, 2, 3))

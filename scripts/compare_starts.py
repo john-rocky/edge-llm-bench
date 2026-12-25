@@ -128,20 +128,33 @@ def short_reply(name, tokens):
     return f"a reply of {name} is only {tokens:.0f} tokens long" if tokens < REPLY_TOKENS else None
 
 
+def run_speed(side, row, reading):
+    """One run's tokens per second on the clock that the order reads (speeds). Where nobody timed LiteRT-LM's first token, its own prompt speed."""
+    if reading and not float(row.get("ttft_ms") or 0):
+        return float(row["prefill_tps"])
+    return speeds(side._replace(runs=[row]), reading)[0]
+
+
 def unsteady(one, other):
     """Why the numbers of two engines do not decide, or None: in every start of one of them the last run is far above the first
-    one that counts, or far below it, and by its last runs it would not be ahead, or behind, as its numbers say."""
+    one that counts, or far below it, and the last runs of the two do not say the same about who is ahead as their numbers."""
     def stands(speed, rival):     # 1 ahead, -1 behind, 0 about the same
         return (speed > rival * (1 + MEDIANS_APART)) - (rival > speed * (1 + MEDIANS_APART))
 
-    for doing, metric in (("reading the prompt", "prefill_tps"), ("writing the answer", "decode_tps")):
+    def number(side, reading):
+        return statistics.median(run_speed(side, row, reading) for row in side.runs)
+
+    def last(side, reading):      # without the runs of its starts a side is as fast as its number
+        return statistics.median([run_speed(side, runs[RUNS], reading) for runs in side.launches] or [number(side, reading)])
+
+    for doing, reading in (("reading the prompt", True), ("writing the answer", False)):
         for side, rival in ((one, other), (other, one)):
-            ends = [(float(runs[COUNTED[0]][metric]), float(runs[RUNS][metric])) for runs in side.launches]
+            ends = [[run_speed(side, runs[run], reading) for run in (COUNTED[0], RUNS)] for runs in side.launches]
             for sign, word in ((1, "faster"), (-1, "slower")):
-                if not ends or not all(sign * (last / first - 1) > MEDIANS_APART for first, last in ends):
+                if not ends or not all(sign * (end / first - 1) > MEDIANS_APART for first, end in ends):
                     continue
-                number, against = (statistics.median(float(row[metric]) for row in each.runs) for each in (side, rival))
-                if not (now := stands(number, against)) or now != stands(statistics.median(last for _, last in ends), against):
+                now = stands(number(side, reading), number(rival, reading))
+                if not now or now != stands(last(side, reading), last(rival, reading)):
                     return f"{side_name(side)} still gets {word} from run to run at {doing}, in each of its starts"
     return None
 

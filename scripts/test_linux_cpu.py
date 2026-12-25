@@ -411,7 +411,7 @@ class LinuxTest(unittest.TestCase):
         """No run comes after the last one, so it shows whether the numbers still climb. Where the last runs say the same as the
         numbers about who is ahead, the order stands."""
         def start(*speeds):
-            runs = {run: {"prefill_tps": "500", "decode_tps": str(speed), "ttft_ms": "9", "text_check": "", "run_flags": ""}
+            runs = {run: {"prompt_tokens": "1024", "prefill_tps": "500", "decode_tps": str(speed), "ttft_ms": "2060", "text_check": "", "run_flags": ""}
                     for run, speed in enumerate(speeds, 1)}
             with patch.object(cpu.compare_starts.render_leaderboard, "run_ended_flags", return_value=[]):
                 return cpu.Start(("llama.cpp", "m", cpu.NATIVE), 1, False, 1, runs, cpu.compare_starts.start_row(runs), "")
