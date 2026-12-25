@@ -238,6 +238,13 @@ struct YardstickApp {
                     exit(2)
                 }
                 MediaPipeRuntime.engineOutputCap = (raw == "engine")
+            case "--native-prompt":
+                let raw = argv.value(after: &i)
+                guard let prompt = MediaPipeRuntime.NativePrompt(rawValue: raw) else {
+                    FileHandle.standardError.write(Data("bad --native-prompt '\(raw)' — expected text|fill\n".utf8))
+                    exit(2)
+                }
+                MediaPipeRuntime.nativePrompt = prompt
             case "--litert-native-engine":
                 let raw = argv.value(after: &i).lowercased()
                 guard let way = MediaPipeRuntime.NativeEngine(rawValue: raw) else {
@@ -663,6 +670,7 @@ struct YardstickApp {
                         instrument: "litert-lm \(oneEngine ? "forced benchmark on one engine" : "native benchmark()") via yardstick",
                         run: run, runs: runs, passState: passState,
                         sampler: tokenPick,
+                        nativePrompt: MediaPipeRuntime.nativePrompt == .text ? "text" : nil,
                         enginePackage: MediaPipeRuntime.nativePackageNote(engineArtifact: EnginePins.artifact(for: runtime.kind)),
                         hostLoad: hostLoad))
                 try writeNativeOutput(outputPath: outputPath, rawLine: line, record: record)

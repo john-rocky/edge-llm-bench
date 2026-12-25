@@ -112,13 +112,13 @@ _DRAFTER = _re.compile(r"-drafter-(on|off)(?= |$)")
 
 def drafter_of(arm):
     """"on" or "off" for the arm of such a half, None for every other arm."""
-    half = _DRAFTER.search(arm or "")
+    half = _DRAFTER.search((arm or "").removesuffix("-prompt-text"))
     return half and half[1]
 
 
 def plain_arm(arm):
     """An arm without these words: the engine and the processor it ran on."""
-    return _DRAFTER.sub("", arm or "")
+    return _DRAFTER.sub("", (arm or "").removesuffix("-prompt-text"))
 
 
 def arm_of_record(record):
@@ -716,6 +716,31 @@ RISE_LIMIT = 1.05
 VERSION_NIGHT = _re.compile(r"-dashboard-v1-.+-repeat(-first|-day)?(-r\d+)?(-anchor)?-(android|ios|windows)$")
 
 
+TEXT_PROMPT = "+text-prompt"
+
+
+def text_prompt(row):
+    """Read the prompt from either a raw record or a summary row."""
+    stamp = row.get("harness_stamp") or (row.get("metrics") or {}).get("harnessStamp") or ""
+    return (row.get("native_prompt") == "text" or row.get("native-prompt") == "text"
+            or (row.get("conditions") or {}).get("nativePrompt") == "text"
+            or TEXT_PROMPT in stamp or (row.get("runtime") or "").endswith("-prompt-text"))
+
+
+def prompt_of_record(row):
+    """Optional component of a record key, matching prompt_key for a list row."""
+    return ("native-prompt=text",) if text_prompt(row) else ()
+
+
+def matches_prompt(opts, row):
+    return (opts.get("native-prompt") == "text") == text_prompt(row)
+
+
+def prompt_key(opts):
+    """Append to existing cell keys without changing any default key."""
+    return ("native-prompt=text",) if opts.get("native-prompt") == "text" else ()
+
+
 def launch_rows(rows, counted=None):
     """The rows a number reads, of summary rows of which each is one pass of a launch: the one place that puts the passes of a
     launch together. The first pass stays (the cold number), and one more row stands for the launch (_middle_row).
@@ -734,7 +759,7 @@ def launch_rows(rows, counted=None):
         if not last:
             out.append((None, r))
             continue
-        key = (r.get("source"), r.get("timestamp"))
+        key = (r.get("source"), r.get("timestamp"), text_prompt(r))
         if key not in launches or n in launches[key]:
             launches[key] = {}
             out.append((last, launches[key]))
@@ -772,7 +797,7 @@ def _places(rows):
     of a launch its start time; on a Mac, an iPhone and Linux the first pass, a cold one, begins a launch. (0, row) = a run that
     stands for itself: a launch's row; on Android, where the phone rests before the one pass that counts; ExecuTorch on the Mac, where
     its program is started for every run (_alone)."""
-    out, began = [], None
+    out, began, prompt = [], None, None
     # In a Mac JSONL file the passes are appended in order. The next launch can start in the
     # same second as the previous one's last pass. Sorting cold passes first would move that pass.
     def key(r):
@@ -786,8 +811,8 @@ def _places(rows):
             out.append((when, [(0, r)]))
             began = None
             continue
-        if began is None or (when != began if plat == "windows" else cold):
-            began = when
+        if began is None or (when != began if plat == "windows" else cold) or text_prompt(r) != prompt:
+            began, prompt = when, text_prompt(r)
             out.append((when, []))
         passes = out[-1][1]
         # a launch whose first pass is not there begins with its second

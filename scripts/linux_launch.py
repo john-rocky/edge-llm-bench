@@ -491,8 +491,11 @@ def launch(directory, stem, runtime, arm, path, model, task, conditions, device,
         instrument = program.name
     else:
         cmd = [*pinned, sys.executable, str(INSTRUMENT), "--model", str(path), "--threads", threads]
-        weights = cpu_weights.Launch(cpu_weights.folder(version, asset["artifact_sha256"], model["sha256"]))
+        weights = cpu_weights.Launch(cpu_weights.folder(version, asset["artifact_sha256"], model["sha256"],
+                                                        conditions.get("nativePrompt")))
         cmd += ["--cache-dir", str(weights.directory)]
+        if conditions.get("nativePrompt") == "text":
+            cmd += ["--native-prompt", "text"]
         runs = litert_runs(cmd, env, log, max_wait, cpus, until, task, thinking)
         sampler = "engine-default"
         instrument = INSTRUMENT.name
@@ -509,6 +512,8 @@ def launch(directory, stem, runtime, arm, path, model, task, conditions, device,
     for i, (metrics, reply, alone, cold) in enumerate(runs, 1):
         metrics.update(coldRun=cold, prefillTokensPerSecond=metrics["promptTokensPerSecond"],
                        contextTokensConfigured=CONTEXT, harnessStamp=STAMP if runtime == engines.LITERT else LLAMA_STAMP)
+        if conditions.get("nativePrompt") == "text":
+            metrics["harnessStamp"] += "+text-prompt"
         record = dict(schemaVersion=1, id=str(uuid.uuid4()), platform=RECORD_PLATFORM, device=device,
                       timestamp=datetime.datetime.now(datetime.timezone.utc).isoformat(),
                       runtime=arm, engineVersion=version, engineArtifact="sha256:" + asset["artifact_sha256"],

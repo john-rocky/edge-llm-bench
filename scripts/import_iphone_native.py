@@ -10,6 +10,7 @@ from collections import Counter, defaultdict
 from pathlib import Path
 
 import record_conditions
+from bench_common import TEXT_PROMPT, text_prompt
 from import_native_benchmark import ONE_ENGINE, family_of, parse, to_schema_v1
 
 INSTRUMENT = {
@@ -98,12 +99,13 @@ def reconcile(campaign, last=False, catalog=None):
         # ResultStore's timestamp is UTC ISO8601 at whole-second precision.
         # Require the cell, launch interval, and per-call index; counts for
         # unrelated or earlier captures cannot satisfy a missing run.
+        text = log.endswith("_prompt-text.txt")
         present, peers = set(), []
         for _, row in records:
             conditions = row.get("conditions", {})
             run = conditions.get("run")
             if (row.get("runtime") == arm and row.get("model", {}).get("id") == model
-                    and row.get("task") == task and start <= row.get("timestamp", "") <= end
+                    and row.get("task") == task and text_prompt(row) == text and start <= row.get("timestamp", "") <= end
                     and (not device_id or row.get("device", {}).get("modelIdentifier") == device_id)
                     and conditions.get("runs") == runs and isinstance(run, int) and 1 <= run <= runs):
                 present.add(run)
@@ -118,6 +120,7 @@ def reconcile(campaign, last=False, catalog=None):
             f = rec["fields"]
             # a line without runtime= is LiteRT-LM's on the GPU (the builds before 2026-11, import_native_benchmark.py)
             if (family_of(rec) == arm and rec["model"] == model
+                    and (TEXT_PROMPT in (f.get("harness") or "")) == text
                     and task == f"native-benchmark-{rec['prefill_cfg']}x{rec['decode_cfg']}"
                     and f.get("runs") == str(runs) and f.get("run", "").isdigit()):
                 by_run[int(f["run"])].append((i, rec))

@@ -146,6 +146,7 @@ def main():
     parser.add_argument("--cache-dir", help="the CPU weight cache folder for this package and model")
     parser.add_argument("--backend", choices=("cpu", "gpu"), default="cpu")
     parser.add_argument("--threads", type=int, help="CPU threads (cpu; default: the engine's own number)")
+    parser.add_argument("--native-prompt", choices=("text", "fill"))
     what = parser.add_mutually_exclusive_group(required=True)
     what.add_argument("--prefill", type=int, help="the benchmark: this many synthetic prompt tokens")
     what.add_argument("--prompt-file", help="a text prompt, answered through the chat API")
@@ -159,8 +160,14 @@ def main():
         parser.error("the CPU needs --cache-dir")
     # The lines that name the delegate each part of the model runs on are printed at this level only.
     litert_lm.set_min_log_severity(litert_lm.LogSeverity.VERBOSE)
+    prompt = None
+    if args.native_prompt == "text":
+        if not args.prefill:
+            parser.error("--native-prompt text needs --prefill")
+        from gen_task_prompts import native_text
+        prompt = native_text(args.prefill)
     plan = settings("package", litert_lm, args.backend, args.context, args.cache_dir, args.threads,
-                    prefill=args.prefill, decode=args.decode)
+                    prefill=args.prefill, decode=args.decode, prompt=prompt)
     before = windows_pc.processor_times()
     for row in (replies if args.prompt_file is not None or args.prompt is not None else benchmark)(args, plan):
         after = windows_pc.processor_times()

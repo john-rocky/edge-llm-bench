@@ -670,6 +670,7 @@ public struct NativeBenchmarkRecord: Encodable, Sendable {
         /// What our copy of the runtime's package changes for this run (`MediaPipeRuntime.nativePackageNote`);
         /// `nil` (no key) = nothing.
         public let enginePackage: String?
+        public let nativePrompt: String?
 
         public let mlxModelClass: String?
         public let mlxPrefillSplit: String?
@@ -681,7 +682,7 @@ public struct NativeBenchmarkRecord: Encodable, Sendable {
         public let hostLoad: [String: HostLoad]?
 
         public init(instrument: String, run: Int, runs: Int, passState: PassState, restBeforeSeconds: Int? = nil, sampler: String? = nil,
-                    enginePackage: String? = nil,
+                    nativePrompt: String? = nil, enginePackage: String? = nil,
                     mlxModelClass: String? = nil, mlxPrefillSplit: String? = nil,
                     contextTokensAllocated: Int? = nil, mlxWiredLimitBytes: Int? = nil, coreAIExport: String? = nil, hostLoad: HostLoad? = nil) {
             self.coreAIExport = coreAIExport
@@ -690,6 +691,7 @@ public struct NativeBenchmarkRecord: Encodable, Sendable {
             self.sampler = sampler
             self.restBeforeSeconds = restBeforeSeconds
             self.enginePackage = enginePackage
+            self.nativePrompt = nativePrompt
             self.mlxWiredLimitBytes = mlxWiredLimitBytes
             self.contextTokensAllocated = contextTokensAllocated
             self.mlxModelClass = mlxModelClass

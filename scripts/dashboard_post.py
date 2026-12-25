@@ -115,7 +115,7 @@ import traceback
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.join(ROOT, "scripts"))
-from bench_common import DEVICE_DISPLAY  # noqa: E402
+from bench_common import DEVICE_DISPLAY, prompt_of_record  # noqa: E402
 from build_summary import cpu_cap_drop_of, platform_of  # noqa: E402
 from render_leaderboard import shallow_cap  # noqa: E402
 from session_check import (ALLOW_LIST, HOST_PLATFORMS, load_allow_list, load_records, parse_time, read_session, short)  # noqa: E402
@@ -1584,7 +1584,8 @@ def cell_numbers(text):
     rows = list(csv.DictReader(io.StringIO(text or "")))
     if not rows or "status" not in rows[0]:
         return None
-    base = [tuple(r.get(k) or "" for k in ("device", "arm", "model_id", "task", "artifact_file")) for r in rows]
+    base = [tuple(r.get(k) or "" for k in ("device", "arm", "model_id", "task", "artifact_file"))
+            + prompt_of_record(r) for r in rows]
     many = {k for k, n in collections.Counter(base).items() if n > 1}
     out = {}
     for k, r in zip(base, rows):

@@ -43,6 +43,14 @@ class Pairs(unittest.TestCase):
         self.assertEqual(of(sets("s", 100, 110)), [10.0])
         self.assertEqual(of(sets("s", 100) + sets("t", 110, engine_version="2")), [])
 
+    def test_litert_native_prompt(self):
+        """A text and a filled prompt are two ways of measuring: their difference says nothing about two sets of runs."""
+        for model in ("org/dense", "org/Inkling-2-Mini"):
+            fixed = dict(runtime="litert-lm", task="native-benchmark-1024x256", model_id=model)
+            before = sets("s", 100, harness_stamp="cli+litert-one-engine", **fixed)
+            after = sets("t", 110, harness_stamp="cli+litert-one-engine+text-prompt", **fixed)
+            self.assertEqual(of(before + after), [])
+
     def test_one_pass_is_no_median(self):
         self.assertEqual(of(sets("s", 100) + [run("t", 150)]), [])
 

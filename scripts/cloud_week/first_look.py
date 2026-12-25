@@ -19,6 +19,7 @@ import statistics
 
 import settings
 import run_cell
+from bench_common import text_prompt
 from validate_cells import parse_line
 
 # the rows of a look: this task of these models (turns= in the weekly list), with each release where it computes here
@@ -111,7 +112,7 @@ def short(rows, runtime):
         _, name, _, task, opts = parse_line(row)
         model, where = opts.get("turns"), opts.get("backend", "cpu")
         if (name, task) == (runtime, TASK) and model in MODELS and where in RUNTIMES[runtime]:
-            out.append((MODELS.index(model), re.sub(r" turns=\S+", f" turns={model}-{where}", row)))
+            out.append((MODELS.index(model), re.sub(r" turns=\S+", f" turns={model}-{where}" + ("-text" if opts.get("native-prompt") else ""), row)))
     return [row for _, row in sorted(out, key=lambda one: one[0])]
 
 
@@ -119,7 +120,7 @@ def listed(s, phone, runtime):
     """The rows of a look, as key() writes them."""
     with open(settings.list_of({**s, "lists": {"android": settings.LISTS["android"]}}, phone)) as fh:
         rows = [parse_line(row) for row in short([line.strip() for line in fh if line.startswith("android ")], runtime)]
-    return {key(run_cell.arm_name(runtime, opts.get("backend")), f"{model.replace('/', '_')}_{opts['file']}", task)
+    return {key(run_cell.arm_name(runtime, opts.get("backend"), native_prompt=opts.get("native-prompt")), f"{model.replace('/', '_')}_{opts['file']}", task)
             for _, _, model, task, opts in rows}
 
 
@@ -133,7 +134,8 @@ def moved(records, old, new):
         versions = [name for name, given in (("old", old), ("new", new)) if build in given.values()]
         for speed in ("promptTokensPerSecond", "decodeTokensPerSecond"):
             if versions and not flags and r["conditions"].get("exitCode") == 0 and r["metrics"].get(speed):
-                name = key(r["runtime"], r["model"]["file"], r["task"])
+                arm = r["runtime"].removesuffix("-prompt-text") + ("-prompt-text" if text_prompt(r) else "")
+                name = key(arm, r["model"]["file"], r["task"])
                 sides.setdefault((name, speed), {}).setdefault(versions[0], []).append(r["metrics"][speed])
     return sorted({name for (name, _), runs in sides.items() if moved_apart(*both(runs))})
 

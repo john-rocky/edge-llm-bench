@@ -665,6 +665,10 @@ def records_for_execution(job, exec_dir, out_dir, meta):
         stamp_suffix = (run_cell.executorch_stamp(job["backend"]) + (run_cell.TWO_PASS_STAMP if two_pass else "") if et
                         else run_cell.LLAMA_BENCH_STAMP.format(depth=native[0]) if two_launch
                         else run_cell.TWO_PASS_STAMP if two_pass else "")
+        if job.get("nativePrompt") == "text":
+            stamp_suffix += "+text-prompt"
+            if not warm:
+                launch_checks["protocolFlags"].extend(parsers.litert_native_counts(console, *native)["flags"])
         metrics.update({"coldRun": cold, "harnessStamp": HARNESS_STAMP + stamp_suffix,
                         "initialThermalState": thermal_name, "finalThermalState": end_name})
         if rss_mb is not None:
@@ -721,6 +725,7 @@ def records_for_execution(job, exec_dir, out_dir, meta):
                            **({} if two_launch else {"engineCommand": shown_cmd if engine_dir else shown_bare}),  # as run_cell
                            **cpu_cond,
                            "contextTokens": job["ctxNote"],
+                           **({"nativePrompt": "text"} if job.get("nativePrompt") == "text" else {}),
                            **({"promptVersion": job["promptVersion"]} if job.get("promptVersion") else {}),
                            **(run_cell.llama_chat_conditions(model_dev, two_pass)
                               if two_pass and runtime == "llama.cpp" else
@@ -735,7 +740,7 @@ def records_for_execution(job, exec_dir, out_dir, meta):
             "metrics": metrics,
             "provenance": {"rawLog": console_name, "harness": HARNESS,
                            "rssBasis": run_cell.RSS_BASIS + (run_cell.SIDE_RSS_NOTE if engine_dir
-                                                             else run_cell.LITERT_GPU_RSS_NOTE if job["arm"] == "litert-lm-gpu"
+                                                             else run_cell.LITERT_GPU_RSS_NOTE if plain_arm(job["arm"]) == "litert-lm-gpu"
                                                              else ""),
                            "modelShaSource": "device",
                            "ddpSessionDir": meta["ddpSessionDir"], "wrapper": WRAPPER_REL,

@@ -78,7 +78,7 @@ import sys
 import tempfile
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from bench_common import (DEVICE_DISPLAY, GET_ALL_RECORDS, in_cells, METAL_ARM, engine_words, share_of_rows, artifact_entry, atomic_write, bandwidth_beside, bandwidth_ceiling,  # noqa: E402
+from bench_common import (matches_prompt, prompt_key, text_prompt, DEVICE_DISPLAY, GET_ALL_RECORDS, in_cells, METAL_ARM, engine_words, share_of_rows, artifact_entry, atomic_write, bandwidth_beside, bandwidth_ceiling,  # noqa: E402
                           bandwidth_utilization, fmt_bw, left_out_records, logical_model, plain_arm, KNOWN_WRONG, KNOWN_WRONG_HEAD, release_of_stamp)
 # REGIME, PROTOCOL_TASK_PREFIX and headline_regime live in render_leaderboard since 2026-11-06
 # (arm_row reads prefill and TTFT by the same rule); imported here under the same names,
@@ -220,10 +220,11 @@ def is_beside_capture(platform, arm, model, task, source):
         return "__beside" in name and name.endswith(".json")
     if platform == "android":
         stem = f"{arm}_{model.replace('/', '_')}_{task}"
-        return name.startswith(stem) and "__beside" in name[len(stem):] and name.endswith(".json")
+        text_stem = f"{arm}-prompt-text_{model.replace('/', '_')}_{task}"
+        return name.startswith((stem, text_stem)) and "__beside" in name[len(stem):] and name.endswith(".json")
     if platform in ("windows", "linux"):
         stem = f"{arm}_{model.replace('/', '_')}_{task}"
-        return name.startswith(stem + "__beside") and name.endswith(".jsonl")
+        return name.startswith((stem + "__beside", stem + "__prompt-text__beside")) and name.endswith(".jsonl")
     return False
 
 
@@ -253,7 +254,7 @@ def context_of(plat, arm, mid, task, opts, rows=None):
     before, since = set(), {}
     for r in rows:
         if ((r["platform"], r["runtime"], r["model_id"], r["task"]) == (plat, arm, mid, task)
-                and (not opts.get("sampler") or opts["sampler"] == sampler_of(r))
+                and matches_prompt(opts, r) and (not opts.get("sampler") or opts["sampler"] == sampler_of(r))
                 and same_file(plat, mid, opts.get("file"), r.get("model_file"))
                 and not is_beside_capture(plat, arm, mid, task, r.get("source"))):
             if ctx_key(r.get("context_tokens")) == new:
@@ -400,7 +401,7 @@ def left_out(r):
     slots, keys_of = _left_out()
     found = [exclusion(c, keys_of.get(r["device"], ())) for c in slots.get((r["platform"], r["runtime"], r["model_id"], r["task"]), ())
              if (not c.get("base_arm") or (r.get("engine_version") or "") == c["opts"]["beside"])
-             and (not c["opts"].get("sampler") or c["opts"]["sampler"] == sampler_of(r))
+             and matches_prompt(c["opts"], r) and (not c["opts"].get("sampler") or c["opts"]["sampler"] == sampler_of(r))
              and (not c["context_tokens"] or ctx_key(r.get("context_tokens")) == c["context_tokens"])
              and same_file(r["platform"], r["model_id"], c["opts"].get("file"), r.get("model_file"))]
     return found[0] if found and all(found) and not LIST_ONLY.intersection(found) else None
@@ -426,7 +427,7 @@ def devices_for(plat, schedule, rows):
 
 def list_key(c):
     """What makes a row of a list the same place in another list: runtime with its processor, model, task, file, allocation."""
-    return (c["platform"], c.get("base_arm", c["arm"]), c["model_id"], c["task"], c["opts"].get("file") or "", c["context_tokens"])
+    return (c["platform"], c.get("base_arm", c["arm"]), c["model_id"], c["task"], c["opts"].get("file") or "", c["context_tokens"]) + prompt_key(c["opts"])
 
 
 def held_rows(schedule, dev):
@@ -745,7 +746,7 @@ def build(cells_path, schedule_path, stale_days, today, summary_csv=None, raw_di
     def slot_key(c):
         context = ctx_key(c["opts"].get("context-tokens", c["context_tokens"]))
         return (c["platform"], c.get("base_arm", c["arm"]), c["model_id"], c["task"], context,
-                c["opts"].get("file") or "", c["opts"].get("sampler"))
+                c["opts"].get("file") or "", c["opts"].get("sampler")) + prompt_key(c["opts"])
     beside_cells = {}
     for c in cells:
         if c.get("base_arm"):
@@ -774,7 +775,7 @@ def build(cells_path, schedule_path, stale_days, today, summary_csv=None, raw_di
                             else not any(is_release(release_of_stamp(plat, r.get("engine_version")), tag) for tag in taken)
                             and not newer_than_pin(r)
                             and not is_beside_capture(plat, c["arm"], c["model_id"], c["task"], r.get("source")))
-                       and (not c["opts"].get("sampler") or c["opts"]["sampler"] == sampler_of(r))
+                       and matches_prompt(c["opts"], r) and (not c["opts"].get("sampler") or c["opts"]["sampler"] == sampler_of(r))
                        and (not context or ctx_key(r.get("context_tokens")) == context)
                        and same_file(plat, r["model_id"], c["opts"].get("file"), r.get("model_file"))]
                 if not sel and ident not in c.get("asked", (ident,)):
@@ -783,9 +784,10 @@ def build(cells_path, schedule_path, stale_days, today, summary_csv=None, raw_di
                     "platform": plat, "device": ident, "device_display": display,
                     # a device of the schedule; without a schedule every device counts as one
                     "listed": not listed or ident in listed,
-                    "regime": REGIME[plat], "model": c["model"], "arm": c["arm"],
+                    "regime": REGIME[plat], "model": c["model"] + (" (text prompt)" if prompt_key(c["opts"]) else ""), "arm": c["arm"],
                     "model_id": c["model_id"], "task": c["task"], "anchor": c["anchor"],
                     "file": c["opts"].get("file") or "",
+                    **({"native_prompt": "text"} if prompt_key(c["opts"]) else {}),
                     "status": "missing", "reason": "", "decode_tps": None,
                     "spread_pct": None, "n": 0, "prefill_tps": None, "ttft_ms": None,
                     "ttft_left_out": "",  # why a measured cell has no time to first token
@@ -1293,6 +1295,8 @@ def write_outputs(out_cells, md, md_path, out_dir, include_cpu_capped=False):
     with atomic_write(md_path, "w") as fh:
         fh.write(md)
     csv_fields = CSV_FIELDS + (["cpu_capped_counted_max_drop"] if include_cpu_capped else [])
+    if any(c.get("native_prompt") for c in out_cells):
+        csv_fields.append("native_prompt")
     with atomic_write(os.path.join(out_dir, "dashboard-v1.csv"), "w", newline="") as fh:
         w = csv.DictWriter(fh, fieldnames=csv_fields)
         w.writeheader()
@@ -1327,8 +1331,8 @@ def no_row_line(out_cells):
 
 def left_out_lines(rows, out_cells, scheduled, some_lists):
     """What the table does not hold, one line each. some_lists: only the lists that --cells names were asked for."""
-    shown = {(c["device"], c["arm"].split(" ")[0], c["model_id"], c["task"]) for c in out_cells}
-    others = {key for r in rows if r["decode_tps"] and (key := (r["device"], r["runtime"], r["model_id"], r["task"])) not in shown}
+    shown = {(c["device"], c["arm"].split(" ")[0], c["model_id"], c["task"], c.get("native_prompt") == "text") for c in out_cells}
+    others = {(r["device"], r["runtime"], r["model_id"], r["task"], text_prompt(r)) for r in rows if r["decode_tps"]} - shown
     out = []
     if others:
         out.append(f"Not in this table: {len(others)} measured rows that {'--cells does' if some_lists else 'its lists do'} not name. "

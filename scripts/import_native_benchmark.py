@@ -174,6 +174,8 @@ def to_result(rec, source: Path, device_id: str, model_id: str | None):
     # Only lines from the 2026-10-07 build on carry these; an older line adds nothing.
     if (run := num("run", int)) is not None:
         result["conditions"] = {"run": run, "runs": num("runs", int)}
+    if "+text-prompt" in (f.get("harness") or ""):
+        result.setdefault("conditions", {})["nativePrompt"] = "text"
     if "thermal_initial" in f:
         result["metrics"]["initialThermalState"] = f.get("thermal_initial")
         result["metrics"]["finalThermalState"] = f.get("thermal_final")
@@ -485,6 +487,8 @@ def to_schema_v1(rec, source: Path, like: dict, launch_time: str, index: int, in
     if f.get("harness"):
         metrics["harnessStamp"] = f["harness"]
     conditions = {"instrument": instrument, "launchIndex": index}
+    if "+text-prompt" in (f.get("harness") or ""):
+        conditions["nativePrompt"] = "text"
     for key in ("run", "runs") + (("trial", "trials", "seed") if core_ai else ()):
         if (v := num(key, int)) is not None:
             conditions[key] = v

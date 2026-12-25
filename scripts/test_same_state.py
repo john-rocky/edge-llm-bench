@@ -156,6 +156,136 @@ class SameState(unittest.TestCase):
         phone = [cell("android", arm, v, SHORT, pass_state=s) for arm, v, s in (("litert-lm-gpu", [90, 91, 92], ""), ("llama.cpp-gpu", [30, 31, 32], FIRST))]
         self.assertNotIn("23 December", " ".join(board.not_ranked("android", SHORT, *phone)))
 
+    def check_prompt_pair(self, platform, extra, names):
+        import dashboard_job
+        import validate_cells
+
+        runner = "iphone" if platform == "ios" else platform
+        with tempfile.TemporaryDirectory() as temp:
+            path = pathlib.Path(temp) / "both.cells"
+            base = f"{platform} litert-lm org/m {NATIVE} runs=4 context-tokens=2048{extra}"
+            path.write_text(f"{base}\n{base} native-prompt=text\n")
+            self.assertEqual(validate_cells.validate_file(path)[0], [])
+            cells = render_dashboard.load_cells(path)
+            first, second = names(path, cells)
+            self.assertNotEqual(first, second)
+            self.assertNotIn("prompt-text", first)
+            self.assertIn("prompt-text", second)
+            runs = [[row(platform, c["arm"], NATIVE, False, speed + i, minute=2 * i + n, model_id="org/m",
+                         model_file="m.litertlm", pass_state=FULL, harness_stamp="cli+litert-one-engine" + suffix)
+                     for i in range(3)] for n, (c, speed, suffix) in enumerate(zip(cells, (30, 80), ("", "+text-prompt")))]
+            for halves in ([0], [1], [1, 0]):
+                some = [r for h in halves for r in runs[h]]
+                with patch.object(dashboard_job, "sitting_rows", return_value=some):
+                    want, have = dashboard_job.cells_measured(some[0]["campaign"], str(path), runner, some[0]["device"], numbers=True)
+                self.assertEqual(len(want), 2)
+                self.assertEqual({want[k]["line"] for k in want.keys() - have.keys()}, {1, 2} - {h + 1 for h in halves})
+                with patch.object(render_dashboard, "read_rows", return_value=some):
+                    out, _ = render_dashboard.build(path, str(path) + ".missing", 10, datetime.date(2026, 12, 23), raw_dirs=[temp])
+                self.assertEqual([c["decode_tps"] for c in out], [31 if 0 in halves else None, 81 if 1 in halves else None])
+
+    def test_native_prompt_records_and_status(self):
+        import dashboard_job
+        import dashboard_post
+        import run_cell
+
+        raw = dict(runtime="litert-lm-cpu", task=NATIVE, model={"id": "org/m"})
+        described = dict(raw, conditions={"nativePrompt": "text"})
+        stamped = dict(raw, metrics={"harnessStamp": "cli+text-prompt"})
+        android = dict(raw, runtime="litert-lm-cpu-prompt-text")
+        for record in (described, stamped, android):
+            self.assertEqual(build_summary.record_arm(record), raw["runtime"])
+            self.assertEqual(build_summary.cell_key_of(record), build_summary.cell_key_of(raw) + " native-prompt=text")
+        markers = [os.path.basename(run_cell.litert_marker("m", r["runtime"], None)) for r in (raw, android)]
+        for idx, mode in enumerate((None, "text")):
+            cache = run_cell.prompt_model_path("m", mode) + "_1_2.xnnpack_cache"
+            self.assertEqual(dashboard_job.cache_markers(cache, markers), [markers[idx]])
+        csv_text = ("device,arm,model_id,task,artifact_file,status,native_prompt\n"
+                    f"phone,litert-lm,org/m,{NATIVE},m,measured,\n"
+                    f"phone,litert-lm,org/m,{NATIVE},m,missing,text\n")
+        self.assertCountEqual(dashboard_post.cell_numbers(csv_text).values(), ["number", "missing"])
+
+    def test_native_prompt_mac(self):
+        import dashboard_job
+        self.check_prompt_pair("mac", "", lambda path, cells: list(map(dashboard_job.mac_capture_name, cells)))
+
+    def test_native_prompt_iphone(self):
+        with patch.object(sys, "path", [str(ROOT / "ios/ddp"), *sys.path]):
+            import run_ddp_ios_matrix as ios
+
+            def names(path, cells):
+                pair = [ios.IosCell(c["runtime"], c["model_id"], c["task"], c["opts"], ()) for c in cells]
+                self.assertNotEqual(pair[0].name, pair[1].name)
+                return [ios.run_ddp_ios_lm.console_name(c.model_id, c.task, c.runtime, c.app_args) for c in pair]
+            self.check_prompt_pair("ios", "", names)
+
+    def test_native_prompt_android(self):
+        import run_campaign
+        with patch.object(sys, "path", [str(ROOT / "android/ddp"), *sys.path]):
+            import run_ddp
+
+            def names(path, cells):
+                stems = [stem for _, stem in run_ddp.capture_names(cells)]
+                files = [str(path.parent / (s + "_2026-01-01T01-00-00_run1.json")) for s in stems]
+                for file, cell in zip(files, cells):
+                    pathlib.Path(file).write_text(json.dumps({"runtime": run_campaign.arm_of(cell)}))
+                legacy = pathlib.Path(files[0].replace("_run1", "_run2"))
+                legacy.write_text(json.dumps({"conditions": {"nativePrompt": "text"}}))
+                self.assertNotEqual(*map(run_campaign.cell_id, cells))
+                for cell, file in zip(cells, files):
+                    self.assertEqual(run_campaign.cell_records(cell, str(path.parent)), [file])
+                return stems
+            self.check_prompt_pair("android", " backend=cpu file=m.litertlm", names)
+
+    def test_native_prompt_linux(self):
+        import run_linux_week as linux
+
+        def names(path, cells):
+            return [linux.capture_stem(rt, mid, task, native_prompt=o.get("native-prompt"))
+                    for rt, mid, task, o in linux.read_cells(path)]
+        self.check_prompt_pair("linux", " backend=cpu file=m.litertlm revision=" + "a" * 40, names)
+
+    def test_native_prompt_windows(self):
+        import run_windows_matrix as windows
+        self.check_prompt_pair("windows", " backend=cpu regime=warm", lambda path, cells: [r.stem for r in windows.load_rows([path])])
+
+    def test_native_text_prompt(self):
+        import regression_watch
+        import same_way
+
+        for model, experts in (("org/Model-26B-A4B", True), ("org/Model-E4B", False)):
+            def runs(text):
+                return [row("mac", "litert-lm", NATIVE, False, 30 if text else 90, minute=i,
+                            model_id=model, harness_stamp="cli+litert-one-engine" + ("+text-prompt" if text else ""),
+                            pass_state=FULL, os_build="fixture", model_file=FOUR["model_file"]) for i in range(3)]
+            before, after = runs(False), runs(True)
+            for mixed in (before + after, after + before):
+                self.assertEqual(board.program_rows(mixed), after)
+                self.assertEqual(board.run_values(mixed, "warm")["decode_tps"], [30] * 3)
+                number = board.arm_row(mixed)
+                self.assertEqual((number["warm"], number["warm_n"]), (30, 3))
+                self.assertEqual(number["stamps"], ["cli+litert-one-engine+text-prompt"])
+            launches = board.launch_rows(before + after, before + after)
+            for launch in launches:
+                passes = launch.get(board.COUNTED_PASSES) or [launch]
+                self.assertEqual(len({board.text_prompt(r) for r in passes}), 1)
+            newer = [dict(r, campaign="new", timestamp="2026-12-24T01:00:00Z") for r in before]
+            self.assertEqual(board.latest_session(after + newer)[0], after if experts else newer)
+            old, new = map(regression_watch.point_of, (before, after))
+            one, two = (("litert-lm", board.arm_row(side)) for side in (before, after))
+            for metric in ("prefill_tps", "ttft_ms", "decode_tps", "mem_peak_mb"):
+                self.assertTrue(same_way.changes(old, new, metric))      # another way of measuring, never a change of the version
+                self.assertFalse(board.one_token_prompt(NATIVE, *two, metric))
+                self.assertEqual(bool(board.one_token_prompt(NATIVE, *one, metric)), experts and metric in ("prefill_tps", "ttft_ms"))
+            self.assertEqual(board.order("mac", NATIVE, one, two) is None, experts)
+            for arm in ("litert-lm-cpu", "litert-lm-gpu", "litert-lm-npu", "litert-lm-gpu-igpu"):
+                self.assertEqual(bool(board.one_token_prompt(NATIVE, arm, one[1], "prefill_tps")), experts)
+                self.assertFalse(board.one_token_prompt(NATIVE, arm, two[1], "prefill_tps"))
+                blocked = board._blocked("mac", NATIVE, (arm, one[1]), (arm, two[1]), "decode_tps")
+                self.assertEqual(any("filled the prompt" in why for why in blocked), experts)
+            rival = cell("mac", "mlx-swift", [30] * 3, NATIVE, pass_state=FULL, harness_stamp="cli+mlx-default-step", model_id=model)
+            self.assertNotIn(board.ONE_TOKEN_PROMPT, board._blocked("mac", NATIVE, two, rival, "prefill_tps"))
+
     def test_mlx_prompt_step_with_a_pass_state(self):
         reason = "one side read the prompt in a step that our program set, the usual rows read it in MLX's own steps"
         self.assertEqual(row_colours.note_words(reason), "different MLX prompt step")
@@ -1238,6 +1368,14 @@ class SameState(unittest.TestCase):
                             self.assertTrue([w for w in board.not_ranked("mac", LONG, *pair) if "Google's package" in w], v)
                         notes = [n for n in board.order_notes("mac", LONG, *pair, "decode_tps", ("LiteRT-LM", "llama.cpp")) if "package" in n]
                         self.assertEqual(notes, ["the maker's own package replies 1.5 times as fast as our build here; llama.cpp is ahead even so"] if who == 1 else [], v)
+
+    def test_of_one_set_of_runs_with_both_prompts_the_text_gives_the_number(self):
+        def runs(campaign, start, speed, stamp=""):
+            return [row("mac", "litert-lm", NATIVE, n == 0, speed, minute=start + n, campaign=campaign, harness_stamp="cli" + stamp) for n in range(4)]
+
+        fill, text, later = runs("one", 10, 80), runs("one", 0, 40, "+text-prompt"), runs("two", 20, 90)
+        self.assertEqual([board.arm_row(rows)["warm"] for rows in (fill, fill + text, fill + text + later)], [80, 40, 90])
+        self.assertEqual([board.reads_text(board.arm_row(rows)) for rows in (fill, fill + text, fill + text + later)], [False, True, False])
 
     def test_windows_package_cache_modes_never_share_a_number(self):
         def runs(name, start, speed, stamp):

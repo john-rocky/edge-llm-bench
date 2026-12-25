@@ -31,7 +31,7 @@ import argparse, contextlib, csv, functools, glob, hashlib, io, json, os, re, su
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.join(ROOT, "android", "bench"))
 sys.path.insert(0, os.path.join(ROOT, "scripts"))
-from bench_common import (GET_ALL_RECORDS, METAL_FLAG, MIDDLE, size_by_sha256, arm_of_record, plain_arm, KNOWN_WRONG, KNOWN_WRONG_HEAD, logical_model, engine_of, atomic_write, corrected_engine,  # noqa: E402
+from bench_common import (TEXT_PROMPT, text_prompt, GET_ALL_RECORDS, METAL_FLAG, MIDDLE, size_by_sha256, arm_of_record, plain_arm, KNOWN_WRONG, KNOWN_WRONG_HEAD, logical_model, engine_of, atomic_write, corrected_engine,  # noqa: E402
                           current_label, left_out_records)
 import cell_gate  # noqa: E402
 import changed  # noqa: E402
@@ -175,7 +175,7 @@ def cell_key_of(d):
     """A cell as scripts/session_check.py names it in its findings and keys it in text_screen.json:
     arm, model, task and the engine build the record stamps."""
     return (f"{record_arm(d)} {(d.get('model') or {}).get('id')} {d.get('task')} "
-            f"({d.get('engineVersion') or 'unstamped'})")
+            f"({d.get('engineVersion') or 'unstamped'})" + (" native-prompt=text" if text_prompt(d) else ""))
 
 
 def prompt_version_of(d):
@@ -314,10 +314,10 @@ def two_forms_of(f, d, cache, raw_dirs=None):
                     platform, runtime, model, task, opts = parse_line(line)
                 except ValueError as e:
                     raise ValueError(f"{os.path.basename(camp)}/{SITTING_LIST}: {e}: {line}") from None
-                cache[key][platform, arm_of(platform, runtime, opts), model, task] = opts["forms"]
+                cache[key][platform, arm_of(platform, runtime, opts), model, task, opts.get("native-prompt") == "text"] = opts["forms"]
     if not cache[key]:
         return ""
-    return cache[key].get((platform_of(d), record_arm(d), (d.get("model") or {}).get("id"), d.get("task")), "")
+    return cache[key].get((platform_of(d), record_arm(d), (d.get("model") or {}).get("id"), d.get("task"), text_prompt(d)), "")
 
 
 def first_token_clock(d, platform):
@@ -689,6 +689,9 @@ def record_arm(d):
     """A record's arm, the summary's runtime: what the record writes, but "litert-lm-metal" for LiteRT-LM on a Mac where the library is a
     build of the release's source with the Metal backend (bench_common.METAL_FLAG), which the record names in engineArtifact alone."""
     runtime = arm_of_record(d)
+    if runtime:
+        # Android names the capture arm too. Keep the same engine/backend as older text records.
+        runtime = runtime.removesuffix("-prompt-text")
     if (str(runtime or "").startswith("litert-lm") and METAL_FLAG.search(str(d.get("engineArtifact") or ""))
             and (not isinstance(d.get("device"), dict) or platform_of(d) == "mac")):
         return f"{runtime}-metal"
@@ -859,7 +862,7 @@ def mark_launches_that_began_hot(rows):
             row = tuple(str(r.get(k) or "") for k in ("campaign", "device", "runtime", "engine_version", "model_id", "model_file", "task", "context_tokens"))
             # an Android's launch is a process with one start time; an iPhone's and a Mac's runner makes all passes of a set one after the other
             launch = r["made_again"], r["timestamp"] if r["platform"] == "android" else ""
-            sets.setdefault(row, {}).setdefault(launch, []).append(r)
+            sets.setdefault((row, text_prompt(r)), {}).setdefault(launch, []).append(r)
 
     def began_hot(launch):
         first = min(launch, key=lambda r: r["timestamp"] or "")
@@ -1468,6 +1471,8 @@ def device_row(f, d, screens, campaign=None, raw_dirs=None):
     late, (first_step, first_step_warm, first_step_max) = first_text_late(d), first_step_of(f, d)
     text_check = text_check_of(d, text_screen_of(f, screens, raw_dirs=raw_dirs))
     flags, stamp = stored_reply.run_flags_of(f, d) + reply_fell_of(f, d, raw_dirs=raw_dirs), m.get("harnessStamp")
+    if text_prompt(d) and TEXT_PROMPT not in (stamp or ""):
+        stamp = (stamp or "") + TEXT_PROMPT
     # the runner's own check, where it has one, compares whole lines only and counts no prompt tokens
     text_check = stored_reply.verdict(text_check, flags, lambda: stored_reply.restates_the_request(stored_reply.stored(f, d)[1] or "", d.get("task")))
     flags = session + flags

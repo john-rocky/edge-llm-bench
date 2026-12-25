@@ -173,7 +173,7 @@ import beside_turns  # noqa: E402
 import build_summary  # noqa: E402
 import run_flags  # noqa: E402
 import run_mac_matrix  # noqa: E402
-from bench_common import tilde, in_cells  # noqa: E402
+from bench_common import tilde, in_cells, matches_prompt, text_prompt  # noqa: E402
 import held_rows  # noqa: E402
 import list_copy  # noqa: E402
 import hold_eta  # noqa: E402
@@ -2723,8 +2723,8 @@ def files_footprint(cells_file, dev, *more):
         for copy in row_copies(c, repo):
             sizes[copy.path] = os.path.getsize(copy.local) / 1e9 if copy.local else 0.0
             if c["runtime"] == "litert-lm" and c["opts"].get("backend", "cpu") == "cpu":
-                cpu.add(copy.path)
-    return sum(sizes.values()) + sum(sizes[p] for p in cpu)
+                cpu.add((copy.path, c["opts"].get("native-prompt")))
+    return sum(sizes.values()) + sum(sizes[p] for p, _ in cpu)
 
 
 def beside_caches_gb(cells_file, dev, without=()):
@@ -2734,7 +2734,7 @@ def beside_caches_gb(cells_file, dev, without=()):
     sizes = {}
     for c, repo in part_rows(cells_file, dev):
         if c.get("base_arm") and beside_guard.build_of(c) not in without and c["runtime"] == "litert-lm" and c["opts"].get("backend", "cpu") == "cpu":
-            sizes.update({(copy.path, c["opts"]["engine-build"]): os.path.getsize(copy.local) / 1e9
+            sizes.update({(copy.path, c["opts"]["engine-build"], c["opts"].get("native-prompt")): os.path.getsize(copy.local) / 1e9
                           for copy in row_copies(c, repo) if copy.local})
     return sum(sizes.values())
 
@@ -5225,7 +5225,9 @@ def cache_markers(cache, markers):
     if not file:
         return []
     of_build = rf"\.{re.escape(build)}\.sidecache(\..+)?" if build else r"(?!.*\.sidecache)(\..+)?"
-    return [m for m in markers if re.fullmatch(rf"{re.escape(file[1])}\.cpu(-\w+)?{of_build}\.cachebuilt", m)]
+    model = file[1].removesuffix("_prompt-text.litertlm")
+    prompt = "-prompt-text" if model != file[1] else ""
+    return [m for m in markers if re.fullmatch(rf"{re.escape(model)}\.cpu(-\w+)?{prompt}{of_build}\.cachebuilt", m)]
 
 
 def phone_markers(serial):
@@ -5592,6 +5594,8 @@ def mac_capture_name(c):
         stem += "_ynnpack"
     if opts.get("sampler"):
         stem += "_sampler-" + opts["sampler"]
+    if opts.get("native-prompt") == "text":
+        stem += "_prompt-text"
     if opts.get("drafter"):
         stem += "_drafter-" + opts["drafter"]
     if opts.get("context-tokens"):
@@ -5622,15 +5626,17 @@ def beside_cell_of(cells, platform, arm, model, task, source):
             continue
         opts = c["opts"]
         tag = opts["beside"]
+        prompt = "__prompt-text" if opts.get("native-prompt") == "text" else ""
         if platform == "mac" and c["runtime"] in MAC_BESIDE_RUNTIMES + MAC_BESIDE_PROGRAMS:
             if name == mac_capture_name(c):
                 return c
         elif platform == "linux":
-            if name == f"{arm}_{model.replace('/', '_')}_{task}__beside{tag}.jsonl":   # run_linux_week.capture_stem
+            if name == f"{arm}_{model.replace('/', '_')}_{task}{prompt}__beside{tag}.jsonl":   # run_linux_week.capture_stem
                 return c
         elif platform == "android":
             # run_cell.capture_stem: allocation/file hash in round mode or with an explicit context.
-            stem = f"{arm}_{model.replace('/', '_')}_{task}"
+            capture_arm = arm + ("-prompt-text" if prompt else "")
+            stem = f"{capture_arm}_{model.replace('/', '_')}_{task}"
             ctx = opts.get("context-tokens")
             artifact = hashlib.sha256(opts.get("file", "auto").encode()).hexdigest()
             allocated = f"{stem}__ctx{int(ctx) if ctx else 'default'}_file{artifact}"
@@ -5643,15 +5649,16 @@ def beside_cell_of(cells, platform, arm, model, task, source):
                 return c
         elif platform == "windows":
             # run_windows_matrix.WinRow.stem
-            if name == (f"{arm}_{model.replace('/', '_')}_{task}__beside{tag}"
-                        + ("__warm" if opts.get("regime") == "warm" else "") + ".jsonl"):
+            if name == (f"{arm}_{model.replace('/', '_')}_{task}{prompt}__beside{tag}"
+                        + ("__warm" if opts.get("regime") == "warm" else "")
+                        + ("__package" if opts.get("engine") == "package" else "") + ".jsonl"):
                 return c
     return None
 
 
 def measured_cell_key(c):
-    """Beside and sampler rows of one arm, model and task each have a separate capture."""
-    line = c["line"] if c.get("base_arm") or c["opts"].get("sampler") else None
+    """Beside, sampler and native prompt rows of one arm, model and task each have a separate capture."""
+    line = c["line"] if c.get("base_arm") or c["opts"].get("sampler") or c["opts"].get("native-prompt") else None
     return c["arm"], c["model_id"], c["task"], line
 
 
@@ -5668,17 +5675,18 @@ def failed_cells(rel_path, cells_file, dev, out=()):
         arm, model, task, _ = key
         runtime = rows[key]["runtime"]
         pick = rows[key]["opts"].get("sampler")
+        text = rows[key]["opts"].get("native-prompt") == "text"
         cell = f"{runtime} {model} {task}"
         if f"{runtime} {model}" in out or cell in later:
             continue
         said = ""
         for name in dict.fromkeys((runtime, arm)):
-            suffix = f"_sampler-{pick}" if pick else ""
+            suffix = (f"_sampler-{pick}" if pick else "") + ("_prompt-text" if text else "")
             path = os.path.join(d, "console_" + re.sub(r"[/.]", "_", f"{name}_{model}_{task}") + suffix + ".txt")
             if os.path.exists(path):
                 with open(path, encoding="utf-8", errors="replace") as fh:
                     said = iphone_store.error_words(fh.read()) or "the app printed no error"
-        failed.append((cell + (f" sampler={pick}" if pick else ""), said or "not started"))
+        failed.append((cell + (f" sampler={pick}" if pick else "") + (" native-prompt=text" if text else ""), said or "not started"))
     return failed
 
 
@@ -5721,10 +5729,9 @@ def cells_measured(rel_path, cells_file, platform, ident, key=None, numbers=Fals
     plat = PLATFORM_TOKEN[platform]
     cells = load_cells(os.path.join(ROOT, cells_file))
     want = cells_wanted(cells, plat, key)
-    sampled = collections.defaultdict(list)
+    planned = collections.defaultdict(list)
     for k, cell in want.items():
-        if cell["opts"].get("sampler"):
-            sampled[k[:3]].append(cell)
+        planned[k[:3], cell["opts"].get("native-prompt") == "text"].append(cell)
     have = collections.Counter()
     for r in sitting_rows([rel_path], first_launches=False):
         if r["campaign"] == rel_path and r["device"] == ident:
@@ -5735,13 +5742,14 @@ def cells_measured(rel_path, cells_file, platform, ident, key=None, numbers=Fals
             if c is None and is_beside_capture(plat, r["runtime"], r["model_id"], r["task"], r.get("source")):
                 continue
             slot = c["arm"] if c else r["runtime"], r["model_id"], r["task"]
-            if slot in sampled:
-                matches = [cell for cell in sampled[slot] if cell["opts"]["sampler"] == sampler_of(r)
-                           and (not cell["context_tokens"] or cell["context_tokens"] == r.get("context_tokens"))]
-                if len(matches) != 1:
-                    continue
-                c = matches[0]
-            have[(*slot, c["line"] if c else None)] += 1
+            candidates = planned[slot, text_prompt(r)]
+            matches = [cell for cell in candidates
+                       if (not c or c["line"] == cell["line"])
+                       and (not cell["opts"].get("sampler") or cell["opts"]["sampler"] == sampler_of(r))
+                       and (not cell["context_tokens"] or cell["context_tokens"] == r.get("context_tokens")
+                            or len(candidates) == 1 and not cell["opts"].get("sampler"))]
+            if len(matches) == 1:
+                have[measured_cell_key(matches[0])] += 1
     return want, have
 
 
@@ -5824,8 +5832,13 @@ def rows_not_run(rel_path, cells_file, platform, ident, key=None, out=None, open
     rows, cells = [], sorted(want.values(), key=lambda c: c["line"])
     for k, c in sorted(want.items(), key=lambda kc: kc[1]["line"]):
         beside, regime = c["opts"].get("beside"), c["opts"].get("regime")
-        rows.append({"row": text[c["line"] - 1], "names": (c["runtime"], c.get("base_arm") or c["arm"], c["arm"]),
-                     "cell": f"{c['runtime']} {c['model_id']} {c['task']}" + (f" beside={beside}" if beside else ""),
+        prompt = c["opts"].get("native-prompt") == "text"
+        names = (c["runtime"], c.get("base_arm") or c["arm"], c["arm"])
+        if prompt and platform == "android":
+            names = tuple(name + "-prompt-text" for name in names)
+        rows.append({"row": text[c["line"] - 1], "names": names,
+                     "cell": f"{c['runtime']} {c['model_id']} {c['task']}" + (" native-prompt=text" if prompt else "")
+                             + (f" beside={beside}" if beside else ""),
                      "model": c["model_id"], "task": c["task"], "beside": beside, "regime": regime,
                      "anchor": c["anchor"], "number": k in numbers, "recorded": k in recorded,
                      "runs": (numbers[k], int(c["opts"].get("runs", RUNS_OF_A_ROW.get(platform, 0))) * per_launch(c, platform, cells, two_pass))})
@@ -5881,7 +5894,7 @@ def mac_rung_records(rel_path, cells, ident):
         # Options such as runs= are part of the row, but not the capture name.
         # A shared capture cannot establish which of two distinct rows ran.
         if len(matches) == 1:
-            have.update(matches)
+            have.update(line for line in matches if matches_prompt(cells[line]["opts"], r))
     return have
 
 

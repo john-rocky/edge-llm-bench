@@ -18,6 +18,7 @@ import tempfile
 
 import settings
 import build_summary
+from bench_common import text_prompt
 import cloud
 import files
 from parsers import text_integrity
@@ -45,7 +46,7 @@ TEXT_TOKENS = {"short-chat": (20, 128)}
 NATIVE = lab.NATIVE_TASK_PREFIX
 SIZES = {"pro": " Pro", "promax": " Pro Max", "plus": " Plus", "air": " Air", "e": "e", "": ""}
 # The app's settings and the table's note of a row's old context.
-OPTIONS = {"runs", "context-tokens", "cool-wait", "turns", "backend", "mlx-native-step", validate_cells.CONTEXT_WAS}
+OPTIONS = {"runs", "context-tokens", "cool-wait", "turns", "backend", "mlx-native-step", "native-prompt", validate_cells.CONTEXT_WAS}
 # what a record has to say to be a number of a row, and in which form
 NEEDS = {"timestamp": str, "runtime": str, "task": str, "engineVersion": str, "model": dict, "device": dict, "metrics": dict}
 SPEEDS = ("decodeTokensPerSecond", "promptTokensPerSecond")
@@ -113,8 +114,10 @@ def rows(path):
                 f"cannot do {' '.join(wrong)}" if wrong else "does not know this model, and models/extra-catalog.json has no entry for it"))
             continue
         backend = opts.get("backend", "gpu") if lab.RUNTIMES[runtime]["backends"] else None
+        if opts.get("native-prompt") == "text":
+            row["nativePrompt"] = "text"
         row["label"] = lab.record_runtime_label(runtime, backend, model)
-        step = ["--mlx-native-step", opts["mlx-native-step"]] if "mlx-native-step" in opts else []
+        step = [word for key in ("mlx-native-step", "native-prompt") if key in opts for word in ("--" + key, opts[key])]
         row["argv"] = lab.yardstick_args(model, task, row["runs"], row["context"], backend, runtime, step)
         if row["rest"]:
             row["argv"] += ["--native-cool-wait", str(row["rest"])]
@@ -135,7 +138,7 @@ def rows(path):
 
 def same_but_context(row, other):
     """Are these two launches of one job that only their context size can tell apart?"""
-    return bool(row["turns"]) and all(row[k] == other[k] for k in ("turns", "label", "model", "task"))
+    return bool(row["turns"]) and row.get("nativePrompt") == other.get("nativePrompt") and all(row[k] == other[k] for k in ("turns", "label", "model", "task"))
 
 
 # ---------------------------------------------------------------- the plan
@@ -422,6 +425,7 @@ def belongs(record, row):
     """Did this launch write this record? Two launches of a job can differ in the release alone, or in the context size."""
     return ((record["runtime"], record["model"]["id"], record["task"]) == (row["label"], row["model"], row["task"])
             and (row["runtime"] != "litert-lm" or record["engineVersion"] == row["release"])
+            and text_prompt(record) == (row.get("nativePrompt") == "text")
             and row["context"] in (0, context_of(record)))
 
 

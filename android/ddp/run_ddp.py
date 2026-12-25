@@ -187,7 +187,9 @@ def validate_pairs(cells):
                 raise SystemExit(f"pair={label}: {field} must be >= {minimum}")
         if not all(c["opts"].get("file") for c in rows):
             raise SystemExit(f"pair={label}: both rows need file=")
-        # exactly one thing may differ: the model file, or the engine build
+        # Exactly one of prompt, file or engine build may differ.
+        if two_prompts(a, b):
+            continue
         if not two_builds(a, b):
             if a["opts"]["file"] == b["opts"]["file"]:
                 raise SystemExit(f"pair={label}: requires two different file= values, or one file with two "
@@ -202,6 +204,12 @@ def validate_pairs(cells):
         if a["opts"].get("beside") == b["opts"].get("beside"):
             raise SystemExit(f"pair={label}: two builds of one file need beside=<tag> on the row that is not the "
                              "pinned release; without it their records carry one name")
+
+
+def two_prompts(a, b):
+    return (a["opts"].get("native-prompt") != b["opts"].get("native-prompt")
+            and {k: v for k, v in a["opts"].items() if k != "native-prompt"}
+            == {k: v for k, v in b["opts"].items() if k != "native-prompt"})
 
 
 def two_builds(a, b):
@@ -480,7 +488,8 @@ def elapsed_basis(cell, stem, identifier, tag, expect, held=None):
     ctx = int(opts["context-tokens"]) if opts.get("context-tokens") else None
     stems = {stem, run_cell.capture_stem(cell["runtime"], opts.get("backend"), cell["model_id"],
                                          cell["task"], opts.get("file"), ctx, round_mode=True,
-                                         ynnpack=run_campaign.ynnpack_option(opts), drafter=opts.get("drafter"))}
+                                         ynnpack=run_campaign.ynnpack_option(opts), drafter=opts.get("drafter"),
+                                         native_prompt=opts.get("native-prompt"))}
     found = []
     for s in sorted(stems):
         for path in (os.path.join(folder, n) for folder, names in held.items() for n in names if n.startswith(s + "_")):
@@ -513,7 +522,7 @@ def capture_names(cells):
         return run_cell.capture_stem(cell["runtime"], opts.get("backend"), cell["model_id"], cell["task"],
                                      filename, ctx, round_mode=round_mode,
                                      ynnpack=run_campaign.ynnpack_option(opts), regime=opts.get("regime", "cold"),
-                                     beside=opts.get("beside"), drafter=opts.get("drafter"))
+                                     beside=opts.get("beside"), drafter=opts.get("drafter"), native_prompt=opts.get("native-prompt"))
 
     names, sets = [], {}
     for i, cell in enumerate(cells):
@@ -616,6 +625,7 @@ def plan(cells_file, device_id, campaign, args):
         own_link = (rt == "litert-lm" and engine_dir is not None
                     and bool(opts.get("turns") or opts.get("pair") in links))
         model_cmd = run_cell.side_model_path(engine_dir, model_dev) if own_link else model_dev
+        model_cmd = run_cell.prompt_model_path(model_cmd, opts.get("native-prompt"))
         try:
             environment = run_cell.settings("android-env", run_cell, engine_dir, opts.get("backend"), rt, dev["identifier"])
             env, choices = environment.command, environment.record
@@ -698,7 +708,7 @@ def plan(cells_file, device_id, campaign, args):
             raise SystemExit(f"{run_campaign.cell_id(cell)}: {runs} runs + cooldowns leave {per_run} s per launch "
                              f"in {'pair job timeout' if paired_job else '--job-timeout'} {job_timeout}")
         ynnpack = run_campaign.ynnpack_option(opts)
-        arm = run_cell.arm_name(rt, opts.get("backend"), ynnpack, opts.get("drafter"))
+        arm = run_cell.arm_name(rt, opts.get("backend"), ynnpack, opts.get("drafter"), opts.get("native-prompt"))
         if rt == "executorch":
             def here(path, of):
                 """Where a file is: on this computer, or, named by the list, on the Hub."""
@@ -740,9 +750,8 @@ def plan(cells_file, device_id, campaign, args):
                              "device": run_campaign.drafter_dev(cell),
                              "object": f"{INPUTS}/models/{d['sha256'] or 'UNCACHED'}/{opts['drafter-file']}",
                              **{key: d[key] for key in ("uncached", "hub") if d.get(key)}})
-            # a native-benchmark row forces its token counts and reads no prompt file (run_cell.engine_command)
-            if not cell["task"].startswith("native-benchmark-"):
-                prompt_local = os.path.join(ROOT, "prompts", "text", f"{cell['task']}.txt")
+            if opts.get("native-prompt") == "text" or not cell["task"].startswith("native-benchmark-"):
+                prompt_local = run_cell.prompt_file(cell["task"], opts.get("native-prompt"))
                 psha = sha256_file(prompt_local)
                 push.append({"kind": "prompt", "name": f"{cell['task']}.txt", "local": prompt_local,
                              "bytes": os.path.getsize(prompt_local), "sha256": psha, "device": prompt_dev,
@@ -756,7 +765,7 @@ def plan(cells_file, device_id, campaign, args):
         err_args = [f"--err_file={err_file}"] if err_file else []
         cmd2_args = [f"--launch_cooldown={cooldown}", f"--command2={core2}"] if core2 else []
         wargs = ([f"--runs={runs}", f"--cooldown={cooldown}", f"--mask={mask or 'none'}"]
-                 + env_args + err_args +
+                 + env_args + err_args + (["--prompt_links=1"] if opts.get("native-prompt") == "text" else []) +
                  [f"--binname={binname}", f"--dir={run_cell.DEV_DIR}", f"--output_dir={OUTPUT_DIR}",
                   f"--timeout={per_run}", f"--thermal_wait={run_campaign.THERMAL_WAIT}",
                   f"--cpucap_wait={dev['cpucapWait']}", f"--budget={job_timeout - PULL_MARGIN}",
@@ -795,6 +804,7 @@ def plan(cells_file, device_id, campaign, args):
             "budget": budget, "maxTokens": max_tokens,
             # the version of the pushed prompt's text (prompts/text/versions.tsv); record.py writes it
             "promptVersion": run_cell.prompt_version(cell["task"]),
+            **({"nativePrompt": "text"} if opts.get("native-prompt") == "text" else {}),
             "paired": two_pass or run_cell.context_prompt(rt, cell["task"], ctx),
             **({"twoPass": True, "secondPassRest": rest, "passes": run_cell.PASSES} if two_pass else {}),
             **({"regime": regime} if regime == "warm" else {}),
@@ -862,7 +872,7 @@ def merge_pairs(cell_jobs):
         if len(j["cells"]) != 2:
             raise SystemExit(f"pair={label}: only one of its rows can run from this host")
         a, b = j["cells"]
-        if a["modelDevice"] == b["modelDevice"] and not two_builds(a["cell"], b["cell"]):
+        if a["modelDevice"] == b["modelDevice"] and not (two_builds(a["cell"], b["cell"]) or two_prompts(a["cell"], b["cell"])):
             raise SystemExit(f"pair={label}: model files have the same device path")
         # A single destination must have a single source. Shared engines/prompts push once.
         push = {}
@@ -877,6 +887,8 @@ def merge_pairs(cell_jobs):
         args = [arg for arg in a["args"] if not arg.startswith(("--command=", "--command2="))]
         if any(c.get("modelLink") for c in (a, b)):
             args.append("--model_links=1")
+        if b.get("nativePrompt") and not a.get("nativePrompt"):
+            args.append("--prompt_links=1")
         args.extend(f"--pair_env={tok}" for tok in b["env"].split())
         args.append(f"--pair_binname={b['binname']}")
         args.extend(arg.replace("--err_file=", "--pair_err_file=", 1)
@@ -971,6 +983,8 @@ def with_file(job, order, name, more):
             f"--dir={run_cell.DEV_DIR}", f"--output_dir={OUTPUT_DIR}", f"--thermal_wait={run_campaign.THERMAL_WAIT}",
             f"--cpucap_wait={job['cpucapWait']}", f"--budget={job['executionTimeout'] - PULL_MARGIN}",
             f"--cell={name}"] + (["--model_links=1"] if links else []) + more
+    if any(c.get("nativePrompt") for c in job["cells"]):
+        args.append("--prompt_links=1")
     return {**job, "push": push, "args": args}
 
 

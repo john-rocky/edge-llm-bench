@@ -32,7 +32,7 @@ import time
 import uuid
 
 import answer_check
-from bench_common import atomic_write
+from bench_common import atomic_write, prompt_of_record
 import bench_setup
 import build_summary
 import compare
@@ -97,6 +97,8 @@ def command_line(args, *extra):
         words += ["--file", file]
     if args.quick:
         words.append("--quick")
+    if getattr(args, "native_prompt", None) == "text":
+        words += ["--native-prompt", "text"]
     if args.threads:
         words += ["--threads", str(args.threads)]
     return r".\bench.cmd " + subprocess.list2cmdline([*words, *extra])
@@ -225,17 +227,29 @@ def prepare(args):
         raise ValueError(f"--threads: this PC runs 1 to {os.cpu_count()} threads at a time, not {args.threads}")
     end = time.monotonic() + 60 * args.minutes if args.minutes else None
     model, files = choose_files(args)
+
+    def plan_caches(engine, fetch=False):
+        # The long text uses the original cache even when the native benchmark reads text.
+        def text_cache(file):
+            return cache_for(file, engine, "text")
+        return compare.cpu_cache_plan(files, lambda f: cache_for(f, engine), args.dry_run and not fetch, fetch=fetch,
+                                      extra_cache=text_cache if getattr(args, "native_prompt", None) == "text" else None)
+
     if args.fetch:
-        compare.cpu_cache_plan(files, lambda f: cache_for(f, engines.engines()[engines.LITERT]), False, fetch=True)
+        plan_caches(engines.engines()[engines.LITERT], fetch=True)
         fetch(files, args)
         print(f"All model files are here. Next, measure: {command_line(args)}")
         return 0
     notes = require_memory(files)
     found = ready_engines()
-    builds = compare.cpu_cache_plan(files, lambda f: cache_for(f, found[engines.LITERT]), args.dry_run)
+    builds = plan_caches(found[engines.LITERT])
     facts = windows_pc.powershell("facts")
     rounds = 1 if args.quick else STARTS
     starts, devices, left_out = plan_starts(found, facts, rounds, args.threads, fixed_for(files))
+    if getattr(args, "native_prompt", None) == "text":
+        for start in starts:
+            if start["file"] == "litert-lm" and start["task"] == NATIVE:
+                start["nativePrompt"] = "text"
     rows = [start for start in starts if start["number"] == 1]
     for line in left_out:
         print(line)
@@ -271,7 +285,7 @@ def prepare(args):
         file = dict(sources[start["file"]], runtime=start["runtime"], capture_sha256=sources[start["file"]]["sha256"])
         if file not in manifest["files"]:
             manifest["files"].append(file)
-        manifest["requested_cells"].append([start["runtime"], file["model_id"], start["task"]])
+        manifest["requested_cells"].append([start["runtime"], file["model_id"], start["task"], *prompt_of_record({"conditions": start})])
     directory.mkdir(parents=True)
     program_names.log_beside(directory)
     (directory / "compare.json").write_text(json.dumps(manifest, indent=2) + "\n", encoding="utf-8")
@@ -372,6 +386,8 @@ def litert_runs(engine, model, start, thinking, log, gate, ask=False):
                "--context", context_of(start), "--decode", BUDGET, "--runs", RUNS]
     if start["task"] == NATIVE:
         command += ["--prefill", 1024]
+        if start.get("nativePrompt"):
+            command += ["--native-prompt", "text"]
     else:
         prompt = log.with_suffix(".prompt.txt")
         prompt.write_bytes(run_linux_cpu.PROMPT.encode())
@@ -534,6 +550,8 @@ def records_of(start, file, engine, runs, manifest, log, device):
     if task == NATIVE:
         # Synthetic tokens on both sides: what each engine used is recorded, and there is no text to sample alike.
         conditions.update(syntheticPromptTokens=1024, nativeSampler=sampler)
+        if start.get("nativePrompt"):
+            conditions["nativePrompt"] = "text"
     else:
         conditions.update(sampler=sampler, promptVersion=gen_task_prompts.VERSIONS[task], chatTemplate="jinja",
                           thinking="template-default" if thinking is None else thinking)
@@ -554,7 +572,7 @@ def records_of(start, file, engine, runs, manifest, log, device):
                   "runtime": start["runtime"], "engineVersion": engine.tag,
                   # the file's name too: by it methodology/fastest-forms.tsv knows the maker's own package from a build of ours
                   "engineArtifact": f"{engine.assets[0]['artifact']} sha256:{engine.assets[0]['sha256']}", "task": task, "model": model,
-                  "metrics": dict(metrics, coldRun=cold, harnessStamp=HARNESS[start["file"]],
+                  "metrics": dict(metrics, coldRun=cold, harnessStamp=HARNESS[start["file"]] + ("+text-prompt" if start.get("nativePrompt") else ""),
                                   prefillTokensPerSecond=metrics["promptTokensPerSecond"],
                                   contextTokensConfigured=context_of(start)),
                   "conditions": dict(conditions, **launch, run=number, runs=RUNS, warm=not cold, start=start["number"],
@@ -625,8 +643,8 @@ def keep(directory, manifest):
         stream.write(json.dumps(manifest, indent=2) + "\n")
 
 
-def cache_for(file, engine):
-    return cpu_weights.folder(engine.tag, engine.assets[0]["sha256"], file["sha256"])
+def cache_for(file, engine, native_prompt=None):
+    return cpu_weights.folder(engine.tag, engine.assets[0]["sha256"], file["sha256"], native_prompt)
 
 
 def measure(directory, manifest, starts, sources, found, devices, end=None):
@@ -639,13 +657,20 @@ def measure(directory, manifest, starts, sources, found, devices, end=None):
     pause = PAUSE_HEAVY_SECONDS if max(f["bytes"] for f in sources.values()) > model_list.HEAVY_BYTES else PAUSE_SECONDS
     began = ended = time.monotonic()
     begun, took = [], defaultdict(list)
-    weights = cache_for(sources[engines.LITERT], found[engines.LITERT])
-    cpu_weights.remember(weights, paths[engines.LITERT])
-    previous = {weights: cpu_weights.snapshot(weights)}
-    first = next(s for s in starts if s["runtime"] == LITERT_CPU and s["task"] == NATIVE)
-    extra = [dict(first, number=0)] if cpu_weights.missing(weights, paths[engines.LITERT]) else []
+    previous, extra = {}, []
+    # Prefer the native task for a cache build. Text tasks may need the default cache too.
+    for first in sorted(starts, key=lambda s: s["task"] != NATIVE):
+        if first["runtime"] != LITERT_CPU or left_out(manifest, first["task"]):
+            continue
+        weights = cache_for(sources[engines.LITERT], found[engines.LITERT], first.get("nativePrompt"))
+        if weights in previous:
+            continue
+        cpu_weights.remember(weights, paths[engines.LITERT])
+        previous[weights] = cpu_weights.snapshot(weights)
+        if cpu_weights.missing(weights, paths[engines.LITERT]):
+            extra.append(dict(first, task=NATIVE, number=0))
     if extra:
-        cpu_weights.require_space(sources[engines.LITERT]["bytes"], compare.SPARE_BYTES)
+        cpu_weights.require_space(len(extra) * sources[engines.LITERT]["bytes"], compare.SPARE_BYTES)
     for start in itertools.chain(extra, turns(starts, busy)):
         file, engine, runtime = sources[start["file"]], found[start["engine"]], start["runtime"]
         preparing = start["number"] == 0
@@ -669,7 +694,8 @@ def measure(directory, manifest, starts, sources, found, devices, end=None):
             gate.for_an_order(100 * most / facts["logicalProcessors"], run_linux_cpu.FOR_AN_ORDER[len(begun) > 1])
         turn = "weight cache" if preparing else "again" if start.get("repeated") else f"{starts.index(start) + 1}/{len(starts)}"
         print(f"[{turn}] {runtime} on the {start['on']}: {start['task']}", flush=True)
-        log = directory / (f"{runtime}-{'text' if start['task'] == TEXT else 'native'}-{start['number']}"
+        prompt = "-prompt-text" if start.get("nativePrompt") == "text" else ""
+        log = directory / (f"{runtime}-{'text' if start['task'] == TEXT else 'native'}{prompt}-{start['number']}"
                            f"{'-again' if start.get('repeated') else ''}.log")
         path, since = paths[start["file"]], ended
         # once for each engine and processor, behind the timed runs of the first task
@@ -677,6 +703,7 @@ def measure(directory, manifest, starts, sources, found, devices, end=None):
         try:
             if start["file"] == "litert-lm":
                 if runtime == LITERT_CPU:
+                    weights = cache_for(file, engine, start.get("nativePrompt"))
                     cache = cpu_weights.Launch(weights, previous)
                 launch_start = dict(start, weights=weights) if runtime == LITERT_CPU else start
                 runs, texts = litert_runs(engine, path, launch_start, manifest["thinking"], log, gate, ask)
@@ -770,7 +797,7 @@ def report(directory, manifest):
     turns_seen = []
     every = defaultdict(list)
     for row, _ in records:
-        every[row["runtime"], row["model_id"], row["task"]].append(dict(build_summary.as_csv_row(row), **ALONE))
+        every[compare.record_cell(row)].append(dict(build_summary.as_csv_row(row), **ALONE))
     kept, gone = answers_kept(directory), logs_gone(directory, records)
     wrong = {runtime: wrong_answer(answers, kept.get(LITERT_CPU if runtime == LITERT_GPU else LLAMA_CPU, {})
                                    if runtime not in (LITERT_CPU, LLAMA_CPU) else {}) for runtime, answers in kept.items()}
@@ -787,7 +814,7 @@ def report(directory, manifest):
         print("|---|---|---:|---:|---:|---:|---:|---|---|---|")
         sides, settings, passes = {}, {}, {}
         for cell in cells:
-            runtime, mid, _ = cell
+            runtime, mid, *_ = cell
             mine = [start for start in starts.values() if start.cell == cell]
             file, how = files[runtime, mid], [start.how for start in mine]
             tail = f"{file['ref']} | {compare.bit_label(file['bits'])}"
@@ -914,7 +941,7 @@ def starts_of(records, facts):
     """{raw log: Start} of a comparison, in the order they ran."""
     runs, found = defaultdict(dict), {}
     for row, record in records:
-        cell = row["runtime"], row["model_id"], row["task"]
+        cell = compare.record_cell(row)
         runs[record["provenance"]["rawLog"], cell][record["conditions"]["run"]] = row, record["conditions"]
     places = start_places({key: {n: row.get("timestamp") for n, (row, _) in ran.items()} for key, ran in runs.items()})
     for (log, cell), place in places.items():

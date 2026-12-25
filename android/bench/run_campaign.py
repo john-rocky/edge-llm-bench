@@ -103,6 +103,7 @@ import run_cell  # noqa: E402
 import beside_guard  # noqa: E402  (what a newer release beside the pinned row may cost)
 import device_ids  # noqa: E402  (the schedule's ids live on this host: scripts/device_ids.py)
 import list_copy  # noqa: E402
+from bench_common import matches_prompt, prompt_key  # noqa: E402
 from held_rows import WITHHELD, group_text, row_group  # noqa: E402
 from validate_cells import parse_exclude_on  # noqa: E402
 COOLDOWN = int(os.environ.get("COOLDOWN", "120"))
@@ -429,6 +430,8 @@ def run_cell_once(cell, out_dir, runs, rnd=None, launch=None, gate_timed_out=Fal
         cmd += ["--set", cell["opts"]["set"]]
     if cell["opts"].get("ubatch"):
         cmd += ["--ubatch", cell["opts"]["ubatch"]]
+    if cell["opts"].get("native-prompt"):
+        cmd += ["--native-prompt", cell["opts"]["native-prompt"]]
     if cell["opts"].get("regime"):
         # regime=warm|cold (scripts/validate_cells.py: warm only on a litert-lm native-benchmark row on
         # cpu / gpu); run_cell.py refuses warm on any other row before a device call
@@ -458,7 +461,7 @@ def run_cell_once(cell, out_dir, runs, rnd=None, launch=None, gate_timed_out=Fal
             # the bare runtime it always had
             # a newer release's line says which of a model's files it means (scripts/beside_failures.py)
             identity = (cell_id(cell, True) if rnd is not None or cell["opts"].get("beside") or cell["opts"].get("set") else
-                        f"{arm_of(cell) if {'engine-build', 'drafter'} & set(cell['opts']) else cell['runtime']} "
+                        f"{arm_of(cell) if {'engine-build', 'drafter', 'native-prompt'} & set(cell['opts']) else cell['runtime']} "
                         f"{cell['model_id']} {cell['task']}")
             fh.write(f"{identity} rc={rc}\n")
     if GUARD is not None and rnd is None:
@@ -552,14 +555,15 @@ def launch_label(cell):
     """Launch label with the full arm for an explicit CPU override, runtime[/backend] otherwise; a
     beside= row says its release."""
     tail = f" beside={cell['opts']['beside']}" if cell["opts"].get("beside") else ""
-    if "ynnpack" in cell["opts"] or "drafter" in cell["opts"]:
+    if {"ynnpack", "drafter", "native-prompt"} & cell["opts"].keys():
         return f"{arm_of(cell)} {cell['model_id']} {cell['task']}{tail}"
     backend = cell["opts"].get("backend")
     return f"{cell['runtime']}{'/' + backend if backend else ''} {cell['model_id']} {cell['task']}{tail}"
 
 
 def arm_of(cell):
-    return arm_name(cell["runtime"], cell["opts"].get("backend"), ynnpack_option(cell["opts"]), cell["opts"].get("drafter"))
+    return arm_name(cell["runtime"], cell["opts"].get("backend"), ynnpack_option(cell["opts"]),
+                    cell["opts"].get("drafter"), cell["opts"].get("native-prompt"))
 
 
 def cell_id(cell, round_mode=False):
@@ -588,7 +592,8 @@ def cell_records(cell, out_dir):
     regime = opts.get("regime", "cold")
     stem = capture_stem(cell["runtime"], opts.get("backend"), cell["model_id"],
                         cell["task"], opts.get("file"), ctx, ynnpack=ynnpack_option(opts),
-                        regime=regime, beside=opts.get("beside"), drafter=opts.get("drafter"), settings=opts.get("set"))
+                        regime=regime, beside=opts.get("beside"), drafter=opts.get("drafter"), settings=opts.get("set"),
+                        native_prompt=opts.get("native-prompt"))
     paths = glob.glob(os.path.join(out_dir, stem + "_*.json"))
     if regime != "warm":
         # the cold pattern <stem>_*.json also matches the warm captures <stem>__warm_*.json
@@ -598,6 +603,16 @@ def cell_records(cell, out_dir):
         paths = [p for p in paths if not os.path.basename(p)[len(stem):].startswith("__beside")]
     if not opts.get("set"):
         paths = [p for p in paths if not os.path.basename(p)[len(stem):].startswith("__set-")]
+    if cell["runtime"] == "litert-lm" and cell["task"].startswith("native-benchmark-"):
+        # Older text runs had the default filename. Leave a damaged record to the gate.
+        def same_prompt(path):
+            try:
+                with open(path) as fh:
+                    record = json.load(fh)
+            except (OSError, ValueError):
+                return True
+            return not isinstance(record, dict) or matches_prompt(opts, record)
+        paths = [path for path in paths if same_prompt(path)]
     return sorted(paths)
 
 
@@ -886,7 +901,7 @@ def cache_builders(payload):
         opts, litert = c["opts"], c["runtime"] == "litert-lm"
         if counts_second_pass(c["runtime"], c["task"]) and (opts.get("backend") != "npu" if litert else opts.get("backend") == "gpu"):
             rows.setdefault((c["runtime"], c["model_id"], *map(opts.get, ("file", "backend", "engine-build")),
-                             opts.get("context-tokens") if litert else None), c)
+                             opts.get("context-tokens") if litert else None) + prompt_key(opts), c)
     return list(rows.values())
 
 
@@ -954,6 +969,7 @@ def planned_command(cell, own_link=True, bench_phase=None, flat_build=None, phon
     if own_link and cell["runtime"] == "litert-lm" and engine_dir and opts.get("backend") in ("cpu", "gpu"):
         model = side_model_path(engine_dir, model)  # the build's own link to the model (run_cell.side_model_path)
     import run_cell
+    model = run_cell.prompt_model_path(model, opts.get("native-prompt"))
     plan = run_cell.settings("android", run_cell,
         cell["runtime"], opts.get("backend"), model, cell["task"], prompt,
         int(budgets[cell["task"]]) if cell["task"] in budgets else None, limit, ctx,
@@ -961,7 +977,7 @@ def planned_command(cell, own_link=True, bench_phase=None, flat_build=None, phon
         engine_build=opts.get("engine-build") or flat_build, bench_phase=bench_phase, regime=opts.get("regime", "cold"),
         drafter=opts.get("drafter"), drafter_dev=drafter_dev(cell),
         two_pass=counts_second_pass(cell["runtime"], cell["task"]), ubatch=int(opts["ubatch"]) if opts.get("ubatch") else None,
-        settings=opts.get("set"), phone=phone, passes=1 if cell.get("first_pass_only") else None)
+        native_prompt=opts.get("native-prompt"), settings=opts.get("set"), phone=phone, passes=1 if cell.get("first_pass_only") else None)
     command, binary, sampler, _ = plan.command
     if record is not None:
         record.update(plan.record)
@@ -1078,7 +1094,7 @@ def main():
     os.makedirs(out_dir, exist_ok=True)
     for cell, reason in skipped:
         beside = f" beside={cell['opts']['beside']}" if cell["opts"].get("beside") else ""
-        line = (f"CELL_SKIP {arm_of(cell) if {'ynnpack', 'drafter'} & set(cell['opts']) else cell['runtime']} {cell['model_id']} "
+        line = (f"CELL_SKIP {arm_of(cell) if {'ynnpack', 'drafter', 'native-prompt'} & set(cell['opts']) else cell['runtime']} {cell['model_id']} "
                 f"{cell['task']}{beside} reason={reason}")
         print(line)
         with open(os.path.join(out_dir, "SKIPPED.txt"), "a") as fh:

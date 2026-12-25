@@ -219,7 +219,7 @@ launch_app(){ # <command of one launch>: ended when the app has begun nothing in
 
 console_path(){ # <runtime> <model-id> <task>
   local stem="${1}_${2}_${3}"
-  printf '%s/console_%s%s.txt\n' "$OUT" "${stem//[\/.]/_}" "${sampler:+_sampler-$sampler}"
+  printf '%s/console_%s%s.txt\n' "$OUT" "${stem//[\/.]/_}" "${sampler:+_sampler-$sampler}${native_prompt:+_prompt-$native_prompt}"
 }
 
 run_cell(){ # <runtime> <model-id> <task> <runs> [extra launch args...]
@@ -272,6 +272,22 @@ core_ai_bundle(){ # <model-id> -> which bundle the phone holds, in session_prove
   [ "${DRY_RUN:-0}" = 1 ] || grep -qF "core-ai bundle $1: " "$OUT/session_provenance.txt" 2>/dev/null && return 0
   light "Core AI bundle hash" python3 "$REPO/scripts/record_conditions.py" bundle "$1" "$DEV" "$APP" >> "$OUT/session_provenance.txt" ||
     echo "error: session_check.py will refuse the records of $1: nothing names its bundle" >&2
+}
+
+# Probe the installed app once without giving it a model. An older app exits at "missing --runtime".
+supports_native_prompt(){
+  if [ "${DRY_RUN:-0}" = 1 ]; then
+    [ -z "${IPHONE_APP_BIN:-}" ] || LC_ALL=C grep -qa -- --native-prompt "$IPHONE_APP_BIN"
+    return
+  fi
+  if [ -z "${prompt_support:-}" ]; then
+    local reply
+    reply="$(gtimeout 60 xcrun devicectl device process launch --console --terminate-existing --device "$DEV" "$APP" \
+      -- --yardstick-autorun --check-native-prompt 2>&1)" || true
+    prompt_support=no
+    [[ "$reply" = *"YARDSTICK_SUPPORT native-prompt"* ]] && prompt_support=yes
+  fi
+  [ "$prompt_support" = yes ]
 }
 
 native_cell(){ # <runtime> <model-id> <task> <runs> [extra launch args...] — one native-benchmark launch
@@ -459,7 +475,7 @@ cmd_run(){
   fi
   # cells_for prints anchors first and logs CELL_SKIP lines to stderr.
   local -a cell_lines=() at=() in_round=() labels=()
-  local rounds=1 sampler
+  local rounds=1 sampler native_prompt
   while IFS= read -r line; do cell_lines+=("$line"); done < <(cells_for ios "$cells_file" 2> >(tee -a "$OUT/SKIPPED.txt" >&2))
   plan_launches iphone
   ALL_CELLS=()
@@ -479,6 +495,7 @@ cmd_run(){
     [ -n "$ctx" ] && extra+=(--context-tokens "$ctx")
     [ -n "$maxtok" ] && extra+=(--max-tokens "$maxtok")
     [ -n "$counters" ] && extra+=(--litert-engine-counters "$counters")
+    native_prompt="$(cell_opt native-prompt "" ${opts[@]+"${opts[@]}"})"
     sampler="$(cell_opt sampler "" ${opts[@]+"${opts[@]}"})"
     [ -n "$sampler" ] && extra+=(--litert-sampler "$sampler")
     local outcap
@@ -523,6 +540,13 @@ cmd_run(){
       # The app pauses before each call, up to twice as long while thermal state stays elevated.
       if [ "$rt" = mlx-swift ]; then
         extra+=(--mlx-native-step "$(cell_opt mlx-native-step package ${opts[@]+"${opts[@]}"})")
+      fi
+      if [ "$rt" = litert-lm ] && [ -n "$native_prompt" ]; then
+        if ! supports_native_prompt; then
+          echo "SKIPPED $rt $mid $task: update BenchmarkApp on the iPhone to a build supporting --native-prompt." | tee -a "$OUT/SKIPPED.txt" >&2
+          continue
+        fi
+        extra+=(--native-prompt "$native_prompt")
       fi
       local coolwait; coolwait="$(cell_opt cool-wait "" ${opts[@]+"${opts[@]}"})"
       case "$rt" in litert-lm|llama.cpp|mlx-swift)
@@ -635,13 +659,15 @@ cmd_report(){
 import json, glob, os, statistics, collections, sys
 sys.path.insert(0, sys.argv[1])
 from validate_cells import sampler_of
+from bench_common import text_prompt
 out = os.environ["OUT"]
 samplers = glob.glob(os.path.join(out, "console_*_sampler-*.txt"))
 cells = collections.defaultdict(list)
 for f in sorted(glob.glob(os.path.join(out, "device-jsonl", "*.json"))):
     d = json.load(open(f))
     pick = sampler_of(d) if samplers else ""
-    key = (d["runtime"] + (f" sampler={pick}" if pick else ""), d["model"]["id"], d["task"])
+    prompt = " native-prompt=text" if text_prompt(d) else ""
+    key = (d["runtime"] + (f" sampler={pick}" if pick else "") + prompt, d["model"]["id"], d["task"])
     cells[key].append(d)
 lines = ["| runtime | model | task | cold (run1) | warm (med r2-4) | n | thermal |",
          "|---|---|---|---|---|---|---|"]

@@ -56,7 +56,7 @@ from engine_settings import MLX_VARIABLE, mlx_variable  # noqa: E402,F401
 from bench_common import (COUNTED_PASSES, DEVICE_DISPLAY, LATER_GAIN, MIDDLE, RISE_LIMIT, VERSION_NIGHT, in_cells, artifact_entry, atomic_write, engine_of,  # noqa: E402
                           bandwidth_utilization, corrected_quant, drafter_of, file_is, fmt_bw, launch_rows, logical_model, other_pass,
                           KNOWN_WRONG, KNOWN_WRONG_HEAD, plain_arm, without_metal, without_short_launches,
-                          cores_beside, engine_words, share_of_rows, SLOWED, slowed_down)
+                          cores_beside, engine_words, share_of_rows, SLOWED, slowed_down, TEXT_PROMPT, text_prompt)
 from regression_rule import SPREAD_FLAG as SPREAD_FLAG  # noqa: E402
 from reasons import reason_text  # noqa: E402
 import cpu_weights  # noqa: E402
@@ -2122,11 +2122,22 @@ def known_low(plat, arm, a):
 ONE_TOKEN_PROMPT = "LiteRT-LM's own benchmark repeats one token as the prompt, which a mixture of experts reads faster than a text"
 
 
+def reads_text(row):
+    """Either a summary row or the number built from its passes."""
+    return text_prompt(row) or any(TEXT_PROMPT in stamp for stamp in row.get("stamps", ()))
+
+
+def expert_text_prompt(row):
+    return reads_text(row) and bool(_EXPERTS.search("/".join(file_of(row))))
+
+
 def one_token_prompt(task, arm, a, metric):
     """Why a prompt speed or a first token is not what a text would give, "" = nothing known. LiteRT-LM's own benchmark is asked for a length and fills its
     prompt up to it with one token (runtime/core/session_utils.cc, v0.21.0); the other programs get random token ids. A mixture of experts sends the same
     token to the same few experts. The reply is not touched, nor is a text task."""
-    if metric not in ("prefill_tps", "ttft_ms") or plain_arm(arm) != "litert-lm" or not task.startswith(PROTOCOL_TASK_PREFIX):
+    if metric not in ("prefill_tps", "ttft_ms") or engine_of(arm) != "litert-lm" or not task.startswith(PROTOCOL_TASK_PREFIX):
+        return ""
+    if reads_text(a):
         return ""
     return ONE_TOKEN_PROMPT if _EXPERTS.search("/".join(file_of(a))) else ""
 
@@ -2423,6 +2434,9 @@ def _blocked(plat, task, one, other, metric):
     out += dict.fromkeys(filter(None, map(_out_of_reach, (a, b))))
     out += _other_sizes(plat, task, one, other, metric)
     prompts = [one_token_prompt(task, *x, metric) for x in (one, other)]
+    if (metric not in ("prefill_tps", "ttft_ms") and engine_of(one[0]) == engine_of(other[0]) == "litert-lm"
+            and reads_text(a) != reads_text(b) and (expert_text_prompt(a) or expert_text_prompt(b))):
+        out.append("LiteRT-LM read a text on one side and filled the prompt on the other")
     if any(prompts) and not all(prompts):
         out.append(ONE_TOKEN_PROMPT)
     if a["campaign"] != b["campaign"] and (a["systems"] != b["systems"] or len(a["systems"]) != 1 or not a["systems"][0]):
@@ -3765,10 +3779,12 @@ def _of_two_versions(sess):
 
 def _sets(rows):
     """The sets of runs of one cell, the newest first, each with the runs that can share a number at one context length. A list that ran Google's
-    package and our build splits by program and cache mode."""
+    package and our build splits by program and cache mode. Of one set with both prompts the text gives the number."""
     sittings = {}
     for r in rows:
-        sittings.setdefault((r["campaign"] or (r["timestamp"] or "")[:10], of_package(r)), []).append(r)
+        sittings.setdefault((r["campaign"] or (r["timestamp"] or "")[:10], of_package(r), text_prompt(r)), []).append(r)
+    sittings = {key: s for key, s in sittings.items() if key[2] or (*key[:2], True) not in sittings}
+
     def one_way(s):
         # The top-1 control measures the cost of the file sampler. It must not enter that sampler's median.
         s = [r for r in s if "+litert-top1" not in (r.get("harness_stamp") or "")] or s
@@ -3785,7 +3801,7 @@ def other_sets(shown, rows, include_cpu_capped=False):
     """{folder: (its runs, include_cpu_capped)} of the other full sets of a row that shows the runs `shown`: its release, its model file, its context length,
     and MLX run in the same way. rows: of the row's other sets, or of all. {} where `shown` holds several lengths: each is a row of its own (one_sitting)."""
     lengths, way, found = list(_lengths(shown)), {_mlx_way(r) for r in shown}, {}
-    for s in _sets([r for r in rows if _mlx_way(r) in way]) if len(lengths) == 1 else ():
+    for s in _sets([r for r in rows if _mlx_way(r) in way and text_prompt(r) == text_prompt(shown[0])]) if len(lengths) == 1 else ():
         runs = _lengths(s).get(lengths[0])
         if runs and runs[0]["campaign"] not in ("", shown[0]["campaign"]) and _same_engine_and_file(runs, shown) and is_full_and_counted(runs, include_cpu_capped):
             found[runs[0]["campaign"]] = runs, include_cpu_capped
@@ -3849,7 +3865,7 @@ def _with_an_answer(rows):
     """The rows of a cell without the sessions that have no such pass (_has_an_answer): they can give it no number, and as the newest version they would empty it. All rows, where none has one."""
     sittings = {}
     for r in rows:
-        sittings.setdefault((r["campaign"] or (r["timestamp"] or "")[:10], of_package(r)), []).append(r)
+        sittings.setdefault((r["campaign"] or (r["timestamp"] or "")[:10], of_package(r), text_prompt(r)), []).append(r)
     return [r for s in sittings.values() if _has_an_answer(s) for r in s] or rows
 
 
@@ -3998,7 +4014,8 @@ def latest_session(rows, include_cpu_capped=False):
         newest = max(releases.values())
         rows = [r for r in rows if releases.get(r["engine_version"]) == newest]
 
-    sets = _sets(rows)
+    # Of one release a mixture of experts shows its text prompt. The other models keep the usual rules.
+    sets = _sets([r for r in rows if expert_text_prompt(r)] or rows)
     # The first reply of an Android launch never replaces a later reply of the same release.
     # An opaque version has no release number, so its name has to match.
     due = [s for s in sets if s[0].get("platform") == "android" and _later_pass_due(s)]
@@ -4029,10 +4046,12 @@ def latest_session(rows, include_cpu_capped=False):
 
 
 def program_rows(rows, include_cpu_capped=False):
-    """The settings and individual runs of a mixed Windows list must belong to the program that gave its number."""
-    if len({of_package(r) for r in rows}) > 1:
-        chosen = of_package(latest_session(rows, include_cpu_capped)[0][0])
-        return [r for r in rows if of_package(r) == chosen]
+    """The settings and individual runs must belong to the program and prompt that gave the number."""
+    def program(r):
+        return of_package(r), text_prompt(r)
+    if len({program(r) for r in rows}) > 1:
+        chosen = program(latest_session(rows, include_cpu_capped)[0][0])
+        return [r for r in rows if program(r) == chosen]
     return rows
 
 
@@ -4044,7 +4063,7 @@ def one_sitting(rows, include_cpu_capped=False):
     smallest that holds the question and the answer."""
     newest = latest_session(rows, include_cpu_capped)[0]
     campaign, day, package = newest[0]["campaign"], (newest[0]["timestamp"] or "")[:10], of_package(newest[0])
-    found = _lengths(r for r in rows if r["campaign"] == campaign and of_package(r) == package and (campaign or (r["timestamp"] or "")[:10] == day))
+    found = _lengths(r for r in rows if r["campaign"] == campaign and of_package(r) == package and text_prompt(r) == text_prompt(newest[0]) and (campaign or (r["timestamp"] or "")[:10] == day))
     found = {length: runs for length, runs in found.items() if length in _lengths(newest)}
 
     def holds(length):
@@ -4934,7 +4953,7 @@ def run_values(rows, regime):
     speeds of `regime`. arm_row is given each run alone, of a launch of several passes the row that stands for it (launch_rows), so no
     second selection is written here."""
     out = {"decode_tps": [], "prefill_tps": [], "mem_peak_mb": []}
-    for r in launch_rows(without_short_launches(rows)):
+    for r in launch_rows(without_short_launches(program_rows(rows))):
         a = arm_row([r])
         if r["cold_run"] == ("False" if regime == "warm" else "True"):
             out["decode_tps"].append(a["warm" if regime == "warm" else "cold_median"])

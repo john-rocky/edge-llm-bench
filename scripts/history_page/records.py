@@ -21,7 +21,7 @@ import build_summary  # noqa: E402
 import record_conditions  # noqa: E402
 import lab_pairs  # noqa: E402
 import list_copy  # noqa: E402
-from bench_common import in_cells  # noqa: E402
+from bench_common import in_cells, matches_prompt  # noqa: E402
 import measured_files  # noqa: E402
 import run_flags  # noqa: E402
 from render_dashboard import arm_of, load_admission, withdrawn_words  # noqa: E402
@@ -299,11 +299,13 @@ def _read_notes(folder, name):
             backend = re.search(r"\bbackend=(\S+)", line)
             code, context = re.search(r"\brc=(-?\d+)", line), re.search(r"\b(?:ctx|context-tokens)=(\d+)", line)
             pick = next((w[8:] for w in words[3:] if w.startswith("sampler=")), "")
-            failures[(_with_backend(words[0], backend), words[1], file_of(line), words[2], code.group(1) if code else "", beside_of(line),
-                      _stopped(line, code and int(code.group(1))), context.group(1) if context else "", pick)] += 1
-        for (arm, model_id, file, task, code, beside, why, context, pick), times in failures.items():
+            text = "native-prompt=text" in words or words[0].endswith("-prompt-text")
+            failures[(_with_backend(words[0].removesuffix("-prompt-text"), backend), words[1], file_of(line), words[2], code.group(1) if code else "", beside_of(line),
+                      _stopped(line, code and int(code.group(1))), context.group(1) if context else "", pick, text)] += 1
+        for (arm, model_id, file, task, code, beside, why, context, pick, text), times in failures.items():
             folder.failed.append({"sitting": name, "arm": arm, "model_id": model_id, "file": file, "task": task,
-                                  "code": code, "times": times, "beside": beside, "why": why, "context": context, **({"sampler": pick} if pick else {})})
+                                  "code": code, "times": times, "beside": beside, "why": why, "context": context, **({"sampler": pick} if pick else {}),
+                                  **({"native-prompt": "text"} if text else {})})
     session = folder.sessions.get(name, {})
     listed = session.get("list")
     cells = session.get("cells") or (listed.get("file") if isinstance(listed, dict) else None)
@@ -317,7 +319,7 @@ def _read_notes(folder, name):
         shown = os.path.basename(cells) if os.path.isabs(cells) else cells      # a place on somebody's computer is not for a page
         if manual:
             rows = _cells(copy if own else os.path.join(ROOT, cells), shown)
-            if not any(c["opts"].get("sampler") for c in rows):
+            if not any(c["opts"].get("sampler") or c["opts"].get("native-prompt") for c in rows):
                 return
             folder.commands[name] = rows
             folder.planned[name] = [c for c in rows if not c["opts"].get("manual")]
@@ -380,7 +382,7 @@ def _parse(text):
 def matches_sampler(cell, point):
     """Match the list option to the program's stamp, even when the file itself specifies greedy decoding."""
     pick = cell["opts"].get("sampler")
-    return not pick or all(sampler_of(r) == pick for r in point["rows"])
+    return all(matches_prompt(cell["opts"], r) and (not pick or sampler_of(r) == pick) for r in point["rows"])
 
 
 def row_of(text):

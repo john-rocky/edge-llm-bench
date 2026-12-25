@@ -24,6 +24,7 @@ from collections import Counter
 from itertools import groupby
 from pathlib import Path
 
+
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 DEFAULT_SCHEDULE = os.path.join(ROOT, "ops", "dashboard-v1", "schedule.json")
 MODELS_PATH = os.path.join(ROOT, "models", "tracked-models.json")
@@ -458,7 +459,7 @@ def cell_key(plat, rt, mid, task, opts):
     # context-tokens is part of the cell identity: the Mac runner keys the
     # capture file on it, so one cell at two allocations is two cells; so is a
     # windows GPU row's adapter= (another arm, another capture file)
-    return (plat, rt, mid, task, opts.get("backend", ""),
+    key = (plat, rt, mid, task, opts.get("backend", ""),
             opts.get("context-tokens", ""), opts.get("file", ""), opts.get("recipe", ""),
             opts.get("thinking", "model-default") if rt == "uzu" else "",
             opts.get("ynnpack", ""), opts.get("adapter", ""),
@@ -473,7 +474,8 @@ def cell_key(plat, rt, mid, task, opts):
             # a beside= line is another slot of the same cell (the newer release's records)
             opts.get("beside", ""),
             # a thread count that was asked for (another arm)
-            opts.get("cpu-threads", "")) + ((opts["sampler"],) if "sampler" in opts else ()) + ((opts["set"],) if "set" in opts else ())
+            opts.get("cpu-threads", ""))
+    return key + tuple(opts[k] for k in ("sampler", "set") if k in opts) + (("native-prompt=text",) if opts.get("native-prompt") == "text" else ())
 
 
 # the processors of the bench's Windows PC (Core Ultra 9 386H, no second thread on any of its cores)
@@ -519,7 +521,10 @@ def parse_line(line):
                 raise ValueError("backend= needs a value")
             opts[k] = v
             continue
-        if k == "mlx-native-step":
+        if k == "native-prompt":
+            if plat not in ("mac", "ios", "android", "windows", "linux", "linux-cpu") or rt != "litert-lm" or not NATIVE_TASK.fullmatch(task) or v != "text":
+                raise ValueError("native-prompt=text needs a LiteRT-LM native benchmark")
+        elif k == "mlx-native-step":
             if plat not in ("mac", "ios") or rt != "mlx-swift" or not NATIVE_TASK.fullmatch(task):
                 raise ValueError("mlx-native-step= needs a Mac or iPhone mlx-swift native benchmark")
             if v != "package" and not (re.fullmatch(r"[1-9][0-9]{0,3}", v) and int(v) <= 1023):
@@ -634,6 +639,19 @@ def mac_pair_errors(rt, mid, task, opts, above):
     return out
 
 
+def iphone_turns(rows):
+    """Attached phones alternate sampler rows and pairs differing in prompt.
+    Other turns labels schedule lab jobs, which may span several tasks.
+    """
+    modes, keys = {}, []
+    for rt, mid, task, opts in rows:
+        key = (opts.get("turns"), rt, mid, task, opts.get("backend"), opts.get("context-tokens"))
+        modes.setdefault(key, set()).add(opts.get("native-prompt"))
+        keys.append((key, opts))
+    for key, opts in keys:
+        yield opts.get("turns") if opts.get("sampler") or len(modes[key]) > 1 else None
+
+
 def validate_file(path, catalog=None, require_anchor=False, schedule_path=DEFAULT_SCHEDULE, *, mac_week=None, fragment=False):
     errors, warnings = [], []
     devices = None  # schedule.json devices, read at the first exclude-on= row
@@ -643,7 +661,7 @@ def validate_file(path, catalog=None, require_anchor=False, schedule_path=DEFAUL
     platforms_in_file = set()
     rests = []  # (where, model id, cool-wait) of the ios CPU text rows
     halves = {}  # {(a row without its drafter=, its other options): {on or off: where}}
-    apple_rows = {"mac": [], "ios": []}  # line number, turns label and task in launch order
+    apple_rows = {"mac": [], "ios": []}  # line number and row in launch order
     with open(path) as fh:
         for lineno, raw in enumerate(fh, 1):
             line = raw.split("#", 1)[0].strip()
@@ -1116,11 +1134,7 @@ def validate_file(path, catalog=None, require_anchor=False, schedule_path=DEFAUL
             if "first" in opts and (plat != "android" or opts.get("anchor") == "1"):
                 errors.append(f"{where}: first=1 is an option of android payload rows (android/bench/run_campaign.py round_order)")
             if plat in apple_rows and not opts.get("exclude") and opts.get("manual") != "1":
-                # On an attached iPhone only sampler rows take turns. Lab lists use turns= across tasks.
-                label = opts.get("turns") if plat == "mac" or "sampler" in opts else None
-                apple_rows[plat].append((lineno, label, task))
-                if label and opts.get("anchor") == "1":
-                    errors.append(f"{where}: the anchor cell runs once, first: no turns=")
+                apple_rows[plat].append((lineno, (rt, mid, task, opts)))
             if "exclude-on" in opts:
                 if plat != "android":
                     errors.append(f"{where}: exclude-on= is read by the Android runner only "
@@ -1156,7 +1170,14 @@ def validate_file(path, catalog=None, require_anchor=False, schedule_path=DEFAUL
     errors.extend(f"{where}: drafter={half} stands alone: the same row with drafter={'off' if half == 'on' else 'on'} belongs into this file"
                   for found in halves.values() if len(found) == 1 for half, where in found.items())
     errors.extend(rest_errors(rests))
-    for plat, launches in apple_rows.items():
+    for plat, listed in apple_rows.items():
+        rows = [row for _, row in listed]
+        labels = iphone_turns(rows) if plat == "ios" else (opts.get("turns") for *_, opts in rows)
+        launches = []
+        for (n, (_, _, task, opts)), label in zip(listed, labels):
+            if label and opts.get("anchor") == "1":
+                errors.append(f"{path}:{n}: the anchor cell runs once, first: no turns=")
+            launches.append((n, label, task))
         blocks = [(label, list(rows)) for label, rows in groupby(launches, key=lambda r: r[1]) if label]
         for label in dict.fromkeys(label for label, _ in blocks):
             mine = [rows for other, rows in blocks if other == label]

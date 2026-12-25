@@ -71,6 +71,7 @@ PAIR_ENV=""
 PAIR_BINNAME=""
 PAIR_ERR_FILE=""
 MODEL_LINKS=0
+PROMPT_LINKS=0
 TURNS=""
 WAIT_LEFT=""
 IN_CMD=0
@@ -109,6 +110,7 @@ for ARG in "$@"; do
     --pair_env=*) PAIR_ENV="${PAIR_ENV:+$PAIR_ENV }${ARG#*=}" ;;
     --pair_binname=*) PAIR_BINNAME="${ARG#*=}" ;;
     --pair_err_file=*) PAIR_ERR_FILE="${ARG#*=}" ;;
+    --prompt_links=*) PROMPT_LINKS="${ARG#*=}" ;;
     --model_links=*) MODEL_LINKS="${ARG#*=}" ;;
     --turns=*) TURNS="${ARG#*=}" ;;
     --wait_total=*) WAIT_LEFT="${ARG#*=}" ;;
@@ -291,6 +293,13 @@ PROV="$OUTPUT_DIR/provenance.txt"
 } > "$PROV"
 [ -n "$TURNS" ] && cp "$TURNS" "$OUTPUT_DIR/turns.sh"
 say "provenance written"
+
+# Match run_cell.prompt_model_path, after hashing the original file once.
+if [ "$PROMPT_LINKS" = 1 ]; then
+  for F in "$DIR"/models/* "$DIR"/engines/*/models/*; do
+    [ -f "$F" ] && ln -s "$F" "${F}_prompt-text.litertlm"
+  done
+fi
 
 thermal_now() {
   dumpsys thermalservice 2>/dev/null | grep -m1 'Thermal Status:' | tr -cd '0-9'

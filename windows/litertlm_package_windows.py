@@ -55,6 +55,7 @@ def main():
     parser.add_argument("--context", type=int, required=True)
     parser.add_argument("--passes", type=int, required=True)
     parser.add_argument("--prefill", type=int)
+    parser.add_argument("--native-prompt-file")
     parser.add_argument("--decode", type=int)
     parser.add_argument("--chat")
     parser.add_argument("--max-output", type=int, default=128)
@@ -81,8 +82,12 @@ def main():
     import litert_lm
     # Only at this level the engine names the GPU, and the library each part of the model runs on.
     litert_lm.set_min_log_severity(litert_lm.LogSeverity.VERBOSE)
+    prompt = None
+    if args.native_prompt_file:
+        with open(args.native_prompt_file, encoding="utf-8") as f:
+            prompt = f.read()
     plan = settings("package", litert_lm, args.backend, args.context, args.cache_dir, threads,
-                    args.ynnpack, args.prefill, args.decode, api="windows")
+                    args.ynnpack, args.prefill, args.decode, api="windows", prompt=prompt)
     if args.chat:
         with open(args.chat, encoding="utf-8") as f:
             text = f.read()

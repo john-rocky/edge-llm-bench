@@ -69,6 +69,7 @@ import linux_launch as cpu
 import cpu_weights
 import model_bits
 import validate_cells
+from bench_common import matches_prompt, prompt_key
 
 sys.path.insert(0, str(engines.ROOT / "android" / "bench"))
 import run_cell  # noqa: E402
@@ -76,7 +77,7 @@ import run_cell  # noqa: E402
 PLATFORM = "linux"
 SHORT = "short-chat"
 ARMS = {engines.LITERT: "litert-lm-cpu", engines.LLAMA: "llama.cpp"}   # runtime -> the records' arm
-OPTIONS = {"runs", "file", "context-tokens", "backend", "anchor", "revision", "exclude", "beside", "cpu-threads"}
+OPTIONS = {"native-prompt", "runs", "file", "context-tokens", "backend", "anchor", "revision", "exclude", "beside", "cpu-threads"}
 SPEEDS = ("promptTokensPerSecond", "decodeTokensPerSecond")
 SMALLEST = "Qwen3-0.6B"
 OTHERS_LIMIT = 0.25   # cores of other work, for every launch of the list
@@ -120,7 +121,7 @@ def read_cells(path):
         if wrong:
             raise ValueError(f"{path}:{number}: {wrong}: {line}")
         rows.append((runtime, model, task, opts))
-    names = [capture_stem(*row[:3], row[3].get("beside")) for row in rows]
+    names = [capture_stem(*row[:3], row[3].get("beside"), row[3].get("native-prompt")) for row in rows]
     if twice := sorted({name for name in names if names.count(name) > 1}):
         raise ValueError(f"{path}: two rows would share the files of one launch: {', '.join(twice)}")
     if all("beside" in row[3] for row in rows):
@@ -128,12 +129,16 @@ def read_cells(path):
     return rows
 
 
+def row_key(row):
+    return row[:3] + prompt_key(row[3])
+
+
 def split(rows):
     """(the pinned rows, {(runtime, model id, task): [the release tags beside that row]})."""
     pinned, tags = [row for row in rows if "beside" not in row[3]], {}
     for row in rows:
         if "beside" in row[3]:
-            tags.setdefault(row[:3], []).append(row[3]["beside"])
+            tags.setdefault(row_key(row), []).append(row[3]["beside"])
     return pinned, tags
 
 
@@ -151,9 +156,9 @@ def engine_files(tags):
 def pairs(rows, names):
     """The rows that these names mean (runtime:model:task, and :release for one beside the pinned row), with the pinned row of each beside
     row; the anchor rows stay. None when no row of a new release is among them."""
-    found = [row for row in rows if ":".join(filter(None, (*row[:3], row[3].get("beside")))) in names]
-    old = {row[:3] for row in found if "beside" in row[3]}
-    return [row for row in rows if row in found or "beside" not in row[3] and (row[3].get("anchor") or row[:3] in old)] if old else []
+    found = [row for row in rows if ":".join(filter(None, (*row_key(row), row[3].get("beside")))) in names]
+    old = {row_key(row) for row in found if "beside" in row[3]}
+    return [row for row in rows if row in found or "beside" not in row[3] and (row[3].get("anchor") or row_key(row) in old)] if old else []
 
 
 def of_models(rows, words):
@@ -297,8 +302,9 @@ def scrub(folder):
 
 
 # ---------------------------------------------------------------- the list
-def capture_stem(runtime, model, task, beside=None):
-    return f"{ARMS[runtime]}_{model.replace('/', '_')}_{task}" + (f"__beside{beside}" if beside else "")
+def capture_stem(runtime, model, task, beside=None, native_prompt=None):
+    prompt = "__prompt-text" if native_prompt == "text" else ""
+    return f"{ARMS[runtime]}_{model.replace('/', '_')}_{task}{prompt}" + (f"__beside{beside}" if beside else "")
 
 
 def order(rows, tags, versions):
@@ -307,7 +313,7 @@ def order(rows, tags, versions):
     plan, turn = [], {}
     for row in sorted(rows, key=lambda row: row[2] != cpu.NATIVE):
         pinned, *others = versions[row[0]]
-        files = [pinned, *(asset for asset in others if asset["tag"] in tags.get(row[:3], ()))]
+        files = [pinned, *(asset for asset in others if asset["tag"] in tags.get(row_key(row), ()))]
         if len(files) > 1:
             files = files[::-1] if turn.get(row[0]) else files
             turn[row[0]] = not turn.get(row[0])
@@ -346,8 +352,8 @@ class Week:
         self.expected, self.done, self.done_new = len(self.rows), 0, 0
         self.failures, self.new_failures, self.digests = [], [], {}
         self.anchors, self.retries = {}, []
-        self.pending = {}   # row[:3] -> (mark of the missing launch, why it is missing)
-        self.took, self.broke = {}, []   # row[:3] -> (its longest launch so far, model file bytes); the tag of each launch that failed
+        self.pending = {}   # row_key(row) -> (mark of the missing launch, why it is missing)
+        self.took, self.broke = {}, []   # row_key(row) -> (its longest launch so far, model file bytes); the tag of each launch that failed
         self.started, self.deadline = utc_now(), time.monotonic() + args.minutes * 60
         for log in self.folder.glob("*.log"):   # of a launch that was cut
             if not log.with_suffix(".jsonl").exists():
@@ -359,10 +365,13 @@ class Week:
     def measure(self, row, asset, mark="", pinned_left=(), retry=False):
         """The records of one launch of a row that ran alone; those an earlier call of this run left are taken."""
         runtime, model, task, opts = row
-        stem = capture_stem(runtime, model, task, asset["tag"] if self.is_new(row, asset) else None) + mark
+        stem = capture_stem(runtime, model, task, asset["tag"] if self.is_new(row, asset) else None, opts.get("native-prompt")) + mark
         records = self.folder / f"{stem}.jsonl"
         if records.exists():
-            return [json.loads(line) for line in records.read_text().splitlines()]
+            saved = [json.loads(line) for line in records.read_text().splitlines()]
+            if any(not matches_prompt(opts, r) for r in saved):
+                raise ValueError(f"{records.name} used another native prompt. Take another campaign name.")
+            return saved
         if time.monotonic() >= self.deadline:
             raise cpu.HostBusy(f"the list did not end in its {self.args.minutes} minutes")
         path = model_path(model, opts)
@@ -373,6 +382,8 @@ class Week:
         if runtime == engines.LITERT and not run_cell.litert_thinking_flag(model):
             thinking = None   # its file does so by itself, and nothing is said on the other machines either
         conditions = dict(self.conditions, cpuThreads=int(opts.get("cpu-threads", self.conditions["cpuThreads"])))
+        if opts.get("native-prompt") == "text":
+            conditions["nativePrompt"] = "text"
         size, begun, new = record_model["onDiskSizeBytes"], time.monotonic(), self.is_new(row, asset)
         wait, end = self.args.max_wait, {}
         if new or retry or runtime == engines.LITERT:
@@ -402,22 +413,22 @@ class Week:
             return records
         finally:
             if done or not new:   # a new release that hung says nothing about how long the others take
-                self.took[row[:3]] = max(self.took.get(row[:3], (0, size)), (time.monotonic() - begun, size))
+                self.took[row_key(row)] = max(self.took.get(row_key(row), (0, size)), (time.monotonic() - begun, size))
 
     def expected_s(self, row):
         """How long a launch of this row may take: as long as its longest one so far. Before its first: the longest one of the largest
         file so far, of its own task where there is one, more for a larger file. A short chat asks for half the tokens."""
         if not self.took:
             return 0
-        if row[:3] in self.took:
-            return self.took[row[:3]][0]
-        (*_, task), (seconds, largest) = max(self.took.items(), key=lambda at: (at[0][2] == row[2], at[1][1], at[1][0]))
-        return (seconds * (0.5 if row[2] == SHORT != task else 1)
+        if row_key(row) in self.took:
+            return self.took[row_key(row)][0]
+        longest, (seconds, largest) = max(self.took.items(), key=lambda at: (at[0][2] == row[2], at[1][1], at[1][0]))
+        return (seconds * (0.5 if row[2] == SHORT != longest[2] else 1)
                 * max(1, model_path(row[1], row[3]).stat().st_size / largest))
 
     def cache(self, row, asset):
         path = model_path(row[1], row[3])
-        return cpu_weights.folder(asset["tag"], asset["artifact_sha256"], self.digests[path])
+        return cpu_weights.folder(asset["tag"], asset["artifact_sha256"], self.digests[path], row[3].get("native-prompt"))
 
     def builds(self, plan):
         """One extra launch per missing file and release, even if two tasks and the closing rows need it."""
@@ -472,7 +483,7 @@ class Week:
     def fail(self, row, asset, why):
         runtime, model, task, _ = row
         new = asset is not None and self.is_new(row, asset)
-        line = (f"FAIL {ARMS[runtime]} {model} {task}" + (f" beside={asset['tag']}" if new else "") + ": "
+        line = (f"FAIL {ARMS[runtime]} {model} {task}" + (" native-prompt=text" if prompt_key(row[3]) else "") + (f" beside={asset['tag']}" if new else "") + ": "
                 + " ".join(str(why).split()))
         (self.new_failures if new else self.failures).append(line)
         print(line, flush=True)
@@ -482,14 +493,14 @@ class Week:
 
     def launch_failed(self, row, mark, why):
         if mark == TURN:
-            if row[:3] in self.anchors:
-                self.anchors[row[:3]]["why"] = why
+            if row_key(row) in self.anchors:
+                self.anchors[row_key(row)]["why"] = why
             why = f"second launch: {why}"
         self.fail(row, None, why)
 
     def pinned(self, row, mark, pinned_left=(), retry=False):
         """Keep a first launch or finish its pair. Only a disturbance can wait for another round."""
-        key = row[:3]
+        key = row_key(row)
         try:
             records = self.measure(row, self.versions[row[0]][0], mark, pinned_left, retry=retry)
             if row[3].get("anchor"):
@@ -509,7 +520,7 @@ class Week:
         if not mark:
             self.done += 1
             if row[3].get("anchor"):
-                self.anchors[key] = dict(runtime=ARMS[row[0]], model=row[1], task=row[2], start=speeds, end=None, ratio=None)
+                self.anchors[key] = dict(runtime=ARMS[row[0]], model=row[1], task=row[2], **({"nativePrompt": "text"} if prompt_key(row[3]) else {}), start=speeds, end=None, ratio=None)
                 if retry:
                     self.anchors[key]["note"] = "The first launch came after the list."
         elif key in self.anchors:
@@ -520,10 +531,10 @@ class Week:
     def retry_disturbed(self, rows):
         """Try the missing launches in list order. Close newly started pairs at the end of that round."""
         for number in range(1, EXTRA_ROUNDS + 1):
-            todo = deque(row for row in rows if row[:3] in self.pending)
+            todo = deque(row for row in rows if row_key(row) in self.pending)
             while todo:
                 row = todo.popleft()
-                key = row[:3]
+                key = row_key(row)
                 mark, why = self.pending[key]
                 if not self.fits(row, []):
                     del self.pending[key]
@@ -572,7 +583,7 @@ class Week:
             else:
                 self.done_new += 1
         for at, row in enumerate(closing):
-            if not (self.folder / f"{capture_stem(*row[:3])}.jsonl").exists():
+            if not (self.folder / f"{capture_stem(*row[:3], native_prompt=row[3].get('native-prompt'))}.jsonl").exists():
                 continue
             if not row[3].get("anchor") and not self.fits(row, closing[at + 1:]):
                 self.fail(row, None, "second launch: left out, the closing rows need the time that is left")
@@ -580,7 +591,7 @@ class Week:
             print(f"== second launch: {row[0]} {row[1]} {row[2]}", flush=True)
             self.pinned(row, TURN, closing[at + 1:])
         self.retry_disturbed(pinned)
-        return [self.anchors[row[:3]] for row in pinned if row[:3] in self.anchors]
+        return [self.anchors[row_key(row)] for row in pinned if row_key(row) in self.anchors]
 
     def steady(self):
         """The same rows pass after pass -> no drift entry; STEADY.json holds the passes."""
@@ -597,22 +608,23 @@ class Week:
                 except CELL_ERRORS as exc:
                     self.fail(row, None, f"pass {number}: {exc}")
                     continue
-                seen.setdefault((ARMS[row[0]], row[1], row[2]), []).append(dict(
+                seen.setdefault((ARMS[row[0]], *row_key(row)[1:]), []).append(dict(
                     warm(records), at=records[0]["timestamp"],
                     othersCores=max(r["conditions"][f"othersCores{phase}"] for r in records for phase in ("Prefill", "Decode")),
                     cpuMHz=records[-1]["conditions"].get("cpuMHzMedian")))
             print(f"pass {number} of {self.args.steady} done", flush=True)
             write_json(self.folder / "STEADY.json", [
                 dict(runtime=arm, model=model, task=task, **{key: spread([v[key] for v in values]) for key in SPEEDS},
-                     passes=values) for (arm, model, task), values in seen.items()])
+                     passes=values, **({"nativePrompt": "text"} if prompt else {}))
+                for (arm, model, task, *prompt), values in seen.items()])
         self.done = len(seen)
         return []
 
     def close(self, state, reason="", drift=()):
         """What the folder says about itself, then the scrub, then the manifest."""
         for row in self.rows:
-            if row[:3] in self.pending:
-                self.launch_failed(row, *self.pending[row[:3]])
+            if row_key(row) in self.pending:
+                self.launch_failed(row, *self.pending[row_key(row)])
         failures = self.folder / "FAILURES.txt"
         if self.failures:
             failures.write_text("\n".join(self.failures) + "\n")
@@ -689,7 +701,8 @@ def same_way(folder):
         with path.open() as records:
             record = json.loads(records.readline())
             way = record["metrics"].get("harnessStamp")
-        if way != (cpu.LLAMA_STAMP if record.get("runtime") == engines.LLAMA else cpu.STAMP):
+        suffix = "+text-prompt" if record.get("conditions", {}).get("nativePrompt") == "text" else ""
+        if way != (cpu.LLAMA_STAMP if record.get("runtime") == engines.LLAMA else cpu.STAMP + suffix):
             raise ValueError(f"{folder.name}/{path.name} was measured in another way ({way}, now {cpu.STAMP}): take another campaign name")
 
 

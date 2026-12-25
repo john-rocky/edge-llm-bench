@@ -625,6 +625,7 @@ ys_args(){
       extra+=(--llama-native-benchmark "${task#native-benchmark-}")
     else
       extra+=(--litert-native-benchmark "${task#native-benchmark-}")
+      [ -z "$native_prompt" ] || extra+=(--native-prompt "$native_prompt")
     fi
     task_arg="short-chat" ;;
   esac
@@ -830,6 +831,10 @@ run_beside_pair(){
   local -a programs=(--runs "$runs" --program "$YS" --pins "$BENCH_ENGINE_PINS_FILE")
   if stamp="$(beside_step plan "${programs[@]}")"; then
     program="${stamp%%$'\n'*}" stamp="${stamp#*$'\n'}"   # its two lines: the second program, the versions file it stamps from
+    if [ -n "$native_prompt" ] && ! LC_ALL=C grep -qa -- --native-prompt "$program"; then
+      beside_step refuse --why native-prompt --text "Update the second yardstick to a build supporting --native-prompt."
+      return
+    fi
     # The new version builds its own caches, in a folder of its own: neither version reads the other's.
     caches="$(mktemp -d "$(beside_cache_home)/beside-caches.$$.XXXXXX")" || {
       beside_step refuse --why no-folder --text "no folder for the new version's caches"; return; }
@@ -1065,6 +1070,8 @@ run_cell(){
   backend="$(cell_opt backend "" ${opts[@]+"${opts[@]}"})"
   ynnpack="$(cell_opt ynnpack "" ${opts[@]+"${opts[@]}"})"
   outcap="$(cell_opt output-cap "" ${opts[@]+"${opts[@]}"})"
+  local native_prompt
+  native_prompt="$(cell_opt native-prompt "" ${opts[@]+"${opts[@]}"})"
   sampler="$(cell_opt sampler "" ${opts[@]+"${opts[@]}"})"
   drafter="$(cell_opt drafter "" ${opts[@]+"${opts[@]}"})"   # with or without the helper model that guesses the next tokens
   build="$(cell_opt engine-build "" ${opts[@]+"${opts[@]}"})"
@@ -1077,6 +1084,7 @@ run_cell(){
   [ -n "$backend" ] && slug="${slug}_${backend}"
   [ "$ynnpack" = "1" ] && slug="${slug}_ynnpack"
   [ -n "$sampler" ] && slug="${slug}_sampler-$sampler"
+  [ "$native_prompt" = text ] && slug="${slug}_prompt-text"
   [ -n "$drafter" ] && slug="${slug}_drafter-${drafter}"
   [ -n "$ctx" ] && slug="${slug}_ctx${ctx}"
   local start
@@ -1140,6 +1148,13 @@ run_cell(){
       return 0
     fi
   fi
+  if [[ "$rt" = litert-lm* && "$task" = native-benchmark-* ]]; then
+    if [ "$rt" = litert-lm ] && [ -n "$native_prompt" ] && { [ -f "$YS" ] || [ "$DRY_RUN" != 1 ]; } &&
+        ! LC_ALL=C grep -qa -- --native-prompt "$YS"; then
+      echo "SKIPPED $rt $mid $task: update yardstick to a build supporting --native-prompt." >&2
+      return 0
+    fi
+  fi
   if [ "$rt" = "litert-lm-npu" ]; then
     local npu_file npu_rev check rc
     local -a npu_args
@@ -1148,6 +1163,13 @@ run_cell(){
     slug="${slug}_$(printf '%s' "$npu_file|$npu_rev" | shasum -a 256 | cut -c1-12)"
     npu_args=(--model-id "$mid" --file "$npu_file" --revision "$npu_rev" --backend "$backend"
               --task "$task" --context-tokens "$ctx" --runs "$runs" --pause "${LITERTLM_NPU_PAUSE:-0}")
+    if [ -n "$native_prompt" ]; then
+      if ! LC_ALL=C grep -qa -- --native-prompt "$REPO/scripts/litertlm_npu_mac.py"; then
+        echo "SKIPPED $rt $mid $task: update litertlm_npu_mac.py for --native-prompt." >&2
+        return 0
+      fi
+      npu_args+=(--native-prompt "$native_prompt")
+    fi
     if [ "$DRY_RUN" = 1 ]; then
       run_npu_cell --dry-run
       rc=$?
@@ -1237,6 +1259,18 @@ run_cell(){
     return
   fi
 
+  # Before prompt-specific slugs, text launches could land in the default file.
+  # Never resume that file as a fill run or append the other prompt to it.
+  if [[ "$rt" = litert-lm && "$task" = native-benchmark-* && -s "$OUT/${slug}.jsonl" ]]; then
+    python3 - "$REPO/scripts" "$OUT/${slug}.jsonl" "$native_prompt" <<'CHECK_PROMPT' || return 1
+import json, sys
+sys.path.insert(0, sys.argv[1])
+from bench_common import text_prompt
+with open(sys.argv[2]) as capture:
+    if any(text_prompt(json.loads(line)) != (sys.argv[3] == "text") for line in capture if line.strip()):
+        sys.exit(f"{capture.name} used another native prompt. Use a new campaign.")
+CHECK_PROMPT
+  fi
   local extra=() task_arg="$task"
   if weight_cache_ours && ys_args && ! captured; then build_weight_cache || return; fi
   # a pair has a cooldown before each of its launches (run_beside_pair)
@@ -1377,13 +1411,13 @@ run_cell(){
     LAST_SLUG=""
     return
   fi
-  log "CELL $rt / $mid / $task${backend:+ backend=$backend}${sampler:+ sampler=$sampler}${ctx:+ ctx=$ctx} ${build:+engine-build=$build }runs=$runs round=$round ($(date +%H:%M:%S))"
+  log "CELL $rt / $mid / $task${backend:+ backend=$backend}${sampler:+ sampler=$sampler}${native_prompt:+ native-prompt=$native_prompt}${ctx:+ ctx=$ctx} ${build:+engine-build=$build }runs=$runs round=$round ($(date +%H:%M:%S))"
   if [ -n "${BENCH_LOOK_FD:-}" ]; then look_reading B || return; fi
   took=$SECONDS
   if run_capture; then
     LAST_SLUG="$slug"
   else
-    echo "FAIL $rt $mid $task${backend:+ backend=$backend}${sampler:+ sampler=$sampler}${ctx:+ ctx=$ctx} round=$round" >> "$OUT/FAILURES.txt"
+    echo "FAIL $rt $mid $task${backend:+ backend=$backend}${sampler:+ sampler=$sampler}${native_prompt:+ native-prompt=$native_prompt}${ctx:+ ctx=$ctx} round=$round" >> "$OUT/FAILURES.txt"
   fi
   LAST_SECS=$(( SECONDS - took ))
   if [ -n "${BENCH_LOOK_FD:-}" ]; then look_reading E || return; fi
@@ -1403,7 +1437,7 @@ captured(){
 # stands. The tables keep the number with the reason beside it, in no order (scripts/stored_reply.py). rt/mid/task are run_cell's.
 flag_loop(){ # <verdict>
   case "$1" in DEGENERATE*)
-    echo "GATE_FAIL $rt $mid $task${sampler:+ sampler=$sampler} verdict='$1' (the reply repeats itself — not retried, a re-run repeats it too)" \
+    echo "GATE_FAIL $rt $mid $task${sampler:+ sampler=$sampler}${native_prompt:+ native-prompt=$native_prompt} verdict='$1' (the reply repeats itself — not retried, a re-run repeats it too)" \
       | tee -a "$OUT/FLAGGED.txt" ;;
   esac
 }
@@ -1421,10 +1455,10 @@ post_capture_gate(){
       log "gate: $gate — quarantine + cooldown ${GATE_COOLDOWN:-180}s, re-run once"
       mv "$OUT/${slug}.jsonl" "$OUT/${slug}.jsonl.attempt1"
       sleep "${GATE_COOLDOWN:-180}"
-      run_capture || echo "FAIL $rt $mid $task${sampler:+ sampler=$sampler}${build:+ engine-build=$build} (gate retry)" >> "$OUT/FAILURES.txt"
+      run_capture || echo "FAIL $rt $mid $task${sampler:+ sampler=$sampler}${native_prompt:+ native-prompt=$native_prompt}${build:+ engine-build=$build} (gate retry)" >> "$OUT/FAILURES.txt"
       gate2="$(python3 "$REPO/scripts/cell_gate.py" --runs "$runs" --jsonl "$OUT/${slug}.jsonl" 2>/dev/null)" || true
       case "$gate2" in HOT*|SPREAD*|DEAD*|COLLAPSE*)
-        echo "GATE_FAIL $rt $mid $task${sampler:+ sampler=$sampler}${build:+ engine-build=$build} first='$gate' retry='$gate2' (retry kept; ⚠ downstream)" \
+        echo "GATE_FAIL $rt $mid $task${sampler:+ sampler=$sampler}${native_prompt:+ native-prompt=$native_prompt}${build:+ engine-build=$build} first='$gate' retry='$gate2' (retry kept; ⚠ downstream)" \
           | tee -a "$OUT/FLAGGED.txt" ;;
       esac
       gate="$gate2" ;;

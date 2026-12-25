@@ -228,7 +228,8 @@ def validate_capture_manifest(manifest, cells):
             requested.add((runtime, model_id))
             if (runtime, model_id) in selected:
                 # Only the start number may change between rounds of one measurement.
-                key = runtime, model_id, task
+                prompt = ("native-prompt=text",) if "native-prompt=text" in options else ()
+                key = (runtime, model_id, task) + prompt
                 row, _, start = line.partition(" start=")
                 starts = selected_cells.setdefault(key, [])
                 if (starts and row != starts[0] or (start or "1") != str(len(starts) + 1)
@@ -237,7 +238,7 @@ def validate_capture_manifest(manifest, cells):
                 starts.append(row)
                 if "anchor=1" not in options:
                     backend = next((option[8:] for option in options if option.startswith("backend=")), None)
-                    requested_cells.add((arm_of(runtime, backend), model_id, task))
+                    requested_cells.add((arm_of(runtime, backend), model_id, task) + prompt)
     if any(len(group) != manifest.get("starts", 1) for group in selected_cells.values() if "anchor=1" not in group[0]):
         raise ValueError("the comparison plan lacks a start")
     if requested != identities:

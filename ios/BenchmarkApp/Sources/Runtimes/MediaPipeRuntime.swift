@@ -121,6 +121,8 @@ public actor MediaPipeRuntime: LLMRuntime {
     /// rows before 2026-12-23, `nativeHarnessSuffix` "").
     public enum NativeEngine: String, Sendable { case one, new }
     public nonisolated(unsafe) static var nativeEngine: NativeEngine = .one
+    public enum NativePrompt: String, Sendable { case fill, text }
+    public nonisolated(unsafe) static var nativePrompt: NativePrompt = .fill
     /// `--litert-sampler file|top1`: how each token is picked, in the forced passes and the text tasks. `file` (the
     /// default) passes no sampler, so the engine uses the one the model file names, or the most likely token where
     /// it names none; it is seeded anew for each conversation (the file's seed, 0 without one).
@@ -132,10 +134,11 @@ public actor MediaPipeRuntime: LLMRuntime {
     /// flag) says nothing, and the engine's default holds: off. With `on` a file without a helper model fails to load.
     public enum Drafter: String, Sendable { case on, off }
     public nonisolated(unsafe) static var drafter: Drafter?
-    /// The two switches in a native record's harness stamp: rows of two settings never read as one series, and a
-    /// row without either suffix is `benchmark()` with the model file's sampler.
+    /// The switches in a native record's harness stamp: rows of two settings never read as one series, and a
+    /// row without any suffix is `benchmark()` with the model file's sampler.
     public nonisolated static var nativeHarnessSuffix: String {
         (nativeEngine == .one ? "+litert-one-engine" : "") + (samplerPick == .top1 ? "+litert-top1" : "")
+            + (nativePrompt == .text ? "+text-prompt" : "")
     }
     /// `conditions.enginePackage` of a native record: what our copy of LiteRT-LM's Swift package changes so that
     /// the passes can share an engine; `nil` where `benchmark()` ran. The patches touch the Swift wrapper only
@@ -221,6 +224,7 @@ public actor MediaPipeRuntime: LLMRuntime {
     /// The engine of the forced passes (`loadNativeBenchmark`); never the task runs' engine.
     private var nativeEngineLoaded: Engine?
     private var nativeOpening: EngineOpening?
+    private var nativeMessage = "How are you"
     private var modelPath: String?
     /// What the helper model did in the last task run, by the engine's own counters; `nil` where it guessed nothing.
     private var drafted: DrafterReport?
@@ -381,10 +385,24 @@ public actor MediaPipeRuntime: LLMRuntime {
             prefillTokens: prefillTokens,
             decodeTokens: decodeTokens,
             cacheDir: cacheDirectory,
+            prompt: try Self.nativeText(prefillTokens),
             maxNumTokens: maxNumTokens,  // as upstream added it (and the patch for older tags)
             samplerConfig: try Self.samplerConfig()
         )
         return Self.nativeInfo(info) { EngineOpening.firstStepAtMost(afterOpeningThatTook: $0.initTimeInSecond, span: $0.initToFirstTokenTimeInSecond, promptTook: $1) }
+    }
+
+    private nonisolated static func nativeText(_ prefillTokens: Int) throws -> String {
+        guard nativePrompt == .text else { return "How are you" }
+        // Mirror gen_task_prompts.native_text. Only LiteRT-LM tokenizes and truncates the message.
+        let lengths = [1024, 2048, 3072, 4096, 7168, 8192, 15360, 16384, 31744, 32768]
+        let target = lengths.first { $0 >= prefillTokens } ?? 32768
+        guard let task = BenchmarkTaskCatalog.all.first(where: { $0.id == "long-context-\(target)-gen256" }) else {
+            throw LLMRuntimeError.modelNotLoaded
+        }
+        let text = task.prompt
+        let words = text.split(whereSeparator: \.isWhitespace).count
+        return Array(repeating: text, count: (2 * prefillTokens + words - 1) / words).joined(separator: "\n")
     }
 
     /// The model file and the engine-wide flags, the same for both ways of running the forced passes.
@@ -420,6 +438,7 @@ public actor MediaPipeRuntime: LLMRuntime {
         maxNumTokens: Int
     ) async throws {
         let modelFile = try await prepareNativeBenchmark(model)
+        nativeMessage = try Self.nativeText(prefillTokens)
         // `Conversation.getBenchmarkInfo()` refuses without it; `benchmark()` sets it for its own call.
         ExperimentalFlags.enableBenchmark = true
         let engine = Engine(engineConfig: try EngineConfig(
@@ -439,19 +458,19 @@ public actor MediaPipeRuntime: LLMRuntime {
     /// One forced pass on the engine `loadNativeBenchmark` left, in a conversation of its own.
     public func nativeBenchmarkPass() async throws -> NativeBenchmarkInfo {
         guard let engine = nativeEngineLoaded, let opening = nativeOpening else { throw LLMRuntimeError.modelNotLoaded }
-        return try await Self.nativePass(on: engine, opening: opening)
+        return try await Self.nativePass(on: engine, opening: opening, message: nativeMessage)
     }
 
-    /// The body of `benchmark()` after its engine is up (v0.21.0 `swift/Benchmark.swift`): the same message, a new
+    /// The body of `benchmark()` after its engine is up (v0.21.0 `swift/Benchmark.swift`): the chosen message, a new
     /// conversation, the counters. The conversation ends with this function, before the next one opens: the engine
     /// then starts from an empty context instead of keeping this one's beside it, and its counters are this pass's
     /// alone (`runtime/core/engine_advanced_impl.cc`, "Each session will have its own benchmark info").
     /// Nonisolated for the reason `conversationConfig` is.
-    private nonisolated static func nativePass(on engine: Engine, opening: EngineOpening) async throws -> NativeBenchmarkInfo {
+    private nonisolated static func nativePass(on engine: Engine, opening: EngineOpening, message: String) async throws -> NativeBenchmarkInfo {
         let conversation = try await engine.createConversation(
             with: ConversationConfig(samplerConfig: try samplerConfig()))
         let sent = SteadyClock.seconds()
-        _ = try await conversation.sendMessage(Message("How are you"))
+        _ = try await conversation.sendMessage(Message(message))
         return nativeInfo(try conversation.getBenchmarkInfo()) {
             opening.firstStepAtMost(sent: sent, span: $0.initToFirstTokenTimeInSecond, openingTook: $0.initTimeInSecond, promptTook: $1)
         }
@@ -981,6 +1000,8 @@ public final class MediaPipeRuntime: LLMRuntime, @unchecked Sendable {
     public nonisolated(unsafe) static var engineOutputCap = true
     public enum NativeEngine: String, Sendable { case one, new }
     public nonisolated(unsafe) static var nativeEngine: NativeEngine = .one
+    public enum NativePrompt: String, Sendable { case fill, text }
+    public nonisolated(unsafe) static var nativePrompt: NativePrompt = .fill
     public enum SamplerPick: String, Sendable { case file, top1 }
     public nonisolated(unsafe) static var samplerPick: SamplerPick = .file
     public enum Drafter: String, Sendable { case on, off }

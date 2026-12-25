@@ -17,6 +17,7 @@ for folder in ("why_slow", "history_page", ""):
 import names  # noqa: E402
 import where_row as where  # noqa: E402
 from reasons import reason_text  # noqa: E402
+from bench_common import prompt_key
 from render_dashboard import ctx_key, load_cells  # noqa: E402
 
 ONCHANGE = "matrices/dashboard-tracked-onchange-v1-{}.cells"
@@ -30,7 +31,7 @@ PLATFORM = {"iphone": "ios", "ddp": "android"}      # the schedule's word -> the
 def key_of(cell):
     """What makes two lines of two lists the same row."""
     opts = cell["opts"]
-    return (cell["platform"], cell["arm"], cell["model_id"], cell["task"], cell["context_tokens"], os.path.basename(opts.get("file") or ""), opts.get("beside"))
+    return (cell["platform"], cell["arm"], cell["model_id"], cell["task"], cell["context_tokens"], os.path.basename(opts.get("file") or ""), opts.get("beside")) + prompt_key(opts)
 
 
 def headings(path):
@@ -175,16 +176,17 @@ class Gaps:
 
         def is_row(r):      # by its records or by its lines: a record can name a file inside the folder that the list names
             lines = [opts for _, _, _, opts in r.lists]
-            return (context in ("", r.context, *(ctx_key(opts.get("context-was")) for opts in lines))
+            return (r.text == (cell.get("native_prompt") == "text")
+                    and context in ("", r.context, *(ctx_key(opts.get("context-was")) for opts in lines))
                     and (not file or not r.file or file in (r.file, *(os.path.basename(opts.get("file") or "") for opts in lines))))
 
         fits = [r for r in self.of_arm.get((cell["device"], arm, cell["model_id"], cell["task"]), ()) if is_row(r)]
         row = max(fits, key=lambda r: bool(r.lists), default=None)
         if not row:
             row = where.Row(cell["platform"], cell["device"], arm, cell["model_id"], os.path.basename(cell["file"]), cell["task"],
-                            ctx_key(cell["context_tokens"]), cell["device_display"])
+                            ctx_key(cell["context_tokens"]), cell["device_display"], text=cell.get("native_prompt") == "text")
         if beside and row.lists:    # the row's own lines come first; this is the one of the other version
-            row = where.Row(row.platform, row.device, row.arm, row.model_id, row.file, row.task, row.context, row.shown_device)
+            row = where.Row(row.platform, row.device, row.arm, row.model_id, row.file, row.task, row.context, row.shown_device, row.top1, row.text)
             row.lists = [x for r in fits for x in r.lists if x[3].get("beside") == beside]
         return self.next_turn(row)
 

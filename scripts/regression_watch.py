@@ -108,7 +108,7 @@ import tempfile
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.join(ROOT, "scripts"))
 import same_way  # noqa: E402
-from bench_common import other_pass, in_cells  # noqa: E402
+from bench_common import other_pass, in_cells, prompt_key, prompt_of_record, text_prompt  # noqa: E402
 import gone_runs  # noqa: E402
 import list_copy  # noqa: E402
 from regression_rule import (RULE_VERSION, SPREAD_FLAG, UNCONFIRMED, VERDICTS, apply_verdicts, confirmed,  # noqa: E402
@@ -237,6 +237,10 @@ def page_rows(rows, admitted, cfg):
     return out, stood
 
 
+def prompt_fields(row):
+    return {"native_prompt": "text"} if text_prompt(row) else {}
+
+
 def cell_defs(root, cfg, rows=None):
     """build.py load_cell_defs (l.400) for the subject's arms -> (definitions, optional files not in
     the tree): per (file, task, only), the file's cells of that task in file order, the first
@@ -255,12 +259,12 @@ def cell_defs(root, cfg, rows=None):
             if c["arm"] not in arms or c["task"] != task:
                 continue
             ctx, fname = c["context_tokens"], c["opts"].get("file", "")
-            key = (c["platform"], c["arm"], c["model_id"], c["task"], ctx, fname)
+            key = (c["platform"], c["arm"], c["model_id"], c["task"], ctx, fname) + prompt_key(c["opts"])
             if key in seen:
                 continue
             seen.add(key)
             out.append({"platform": c["platform"], "arm": c["arm"], "model_id": c["model_id"], "file": fname,
-                        "task": c["task"], "ctx": ctx, "ctx_on": c["context_on"], "exclude": c["exclude"] or "",
+                        **prompt_fields(c["opts"]), "task": c["task"], "ctx": ctx, "ctx_on": c["context_on"], "exclude": c["exclude"] or "",
                         "only": set(only) if only else None, "exclude_on": c.get("exclude_on") or {},
                         "source": f"matrices/{name}", "line": c["line"]})
     return out, sorted(set(skipped))
@@ -473,7 +477,7 @@ def build_series(defs, devices, rows, cfg):
             # a newer release measured beside the cell (beside=<tag>) is no point of its series, after the pin
             # has moved to it either: its session has the pinned release's runs for that
             sel = [r for r in by_key.get((plat, ident, d["arm"], d["model_id"], d["task"]), [])
-                   if (not ctx or ctx_key(r["context_tokens"]) == ctx)
+                   if text_prompt(d) == text_prompt(r) and (not ctx or ctx_key(r["context_tokens"]) == ctx)
                    and not is_beside_capture(plat, d["arm"], d["model_id"], d["task"], r.get("source"))]
             sittings = {}
             for r in sel:
@@ -517,7 +521,7 @@ def build_series(defs, devices, rows, cfg):
             link_previous(shown, metrics, cfg["better"], comparable)
             # the sitting the page's cell shows now (cells.json: arm_row over every row of the cell)
             current = os.path.basename(latest_session(sel)[0][0]["campaign"]) if sel else None
-            series.append({"device": ident, "platform": plat, "model": model, "model_id": d["model_id"],
+            series.append({**prompt_fields(d), "device": ident, "platform": plat, "model": model, "model_id": d["model_id"],
                            "arm": d["arm"], "backend": backend, "task": d["task"], "ctx": ctx,
                            "artifact_file": d["file"], "source": d["source"], "line": d["line"],
                            "current": current, "points": points})
@@ -562,7 +566,7 @@ def compute(root, summary, cfg):
 
 
 def series_key(s):
-    return (s["device"], s["arm"], s["model_id"], s["task"], s.get("ctx") or "", s.get("artifact_file") or "")
+    return (s["device"], s["arm"], s["model_id"], s["task"], s.get("ctx") or "", s.get("artifact_file") or "") + prompt_of_record(s)
 
 
 # what apply_verdicts writes into a comparison
@@ -628,7 +632,7 @@ def drop_points(series, verdicts=VERDICTS):
         for p in s["points"]:
             for metric, vp in p["vs_prev"].items():
                 if vp and vp.get("verdict") in verdicts:
-                    yield {"device": s["device"], "model": s["model"], "task": s["task"], "backend": s["backend"],
+                    yield {**prompt_fields(s), "device": s["device"], "model": s["model"], "task": s["task"], "backend": s["backend"],
                            "arm": s["arm"], "model_id": s["model_id"], "ctx": s["ctx"],
                            "artifact_file": s["artifact_file"], "campaign": p["campaign"],
                            "captured": p["captured"], "metric": metric, "pct": vp["pct"], "value": vp["value"],
@@ -682,8 +686,7 @@ def way_breaks(series):
 
 
 def red_key(x):
-    return (x["device"], x["arm"], x["model_id"], x["task"], x.get("ctx") or "", x.get("artifact_file") or "",
-            x["campaign"], x["metric"])
+    return series_key(x) + (x["campaign"], x["metric"])
 
 
 # ---------------------------------------------------------------- --compare
@@ -730,7 +733,7 @@ def page_red(doc, older_rule=False):
         for p in s.get("points", []):
             for metric, vp in (p.get("vs_prev") or {}).items():
                 if vp and (vp.get("regression") if older_rule else vp.get("verdict") == "regression"):
-                    out.append({"device": s.get("device"), "model": s.get("model"), "task": s.get("task"),
+                    out.append({**prompt_fields(s), "device": s.get("device"), "model": s.get("model"), "task": s.get("task"),
                                 "backend": s.get("backend"), "arm": s.get("arm"), "model_id": s.get("model_id"),
                                 "ctx": s.get("ctx") or "", "artifact_file": s.get("artifact_file") or "",
                                 "campaign": p.get("campaign"), "metric": metric, "pct": vp.get("pct"),
@@ -1035,7 +1038,7 @@ def cell_key_of(line):
     """validate_cells' duplicate-cell key of a cells row (validate_file): one file holds a key once."""
     plat, rt, mid, task, opts = parse_line(line.split("#", 1)[0].strip())
     return (plat, rt, mid, task, opts.get("backend", ""), opts.get("context-tokens", ""), opts.get("file", ""),
-            opts.get("recipe", ""), opts.get("thinking", "model-default") if rt == "uzu" else "")
+            opts.get("recipe", ""), opts.get("thinking", "model-default") if rt == "uzu" else "") + prompt_key(opts)
 
 
 def pair_row(root, row, older):
@@ -1257,7 +1260,7 @@ def slug_of(s):
 def row_for(root, s, red_session):
     """(cells file, line, row byte for byte) of the cell in the cells file its red sitting ran
     (SESSION.json cells; the copy of its rows beside the records first), else in the file the page's definition comes from."""
-    want = (s["platform"], s["arm"], s["model_id"], s["task"], s["ctx"], s["artifact_file"])
+    want = (s["platform"], s["arm"], s["model_id"], s["task"], s["ctx"], s["artifact_file"]) + prompt_of_record(s)
     ran, folder = red_session.get("cells"), red_session.get("campaign")
     for rel in (os.path.join(folder, list_copy.COPY) if ran and folder else None, ran, s["source"]):
         path = os.path.join(root, rel) if rel else None
@@ -1265,7 +1268,7 @@ def row_for(root, s, red_session):
             continue
         for c in load_cells(path):
             if (c["platform"], c["arm"], c["model_id"], c["task"], c["context_tokens"],
-                    c["opts"].get("file", "")) == want:
+                    c["opts"].get("file", "")) + prompt_key(c["opts"]) == want:
                 with open(path) as fh:
                     return rel, c["line"], fh.read().split("\n")[c["line"] - 1].rstrip("\r")
     return None, None, None
@@ -1669,7 +1672,7 @@ def respond(doc, sitting, root, state_dir, cfg, now=None, dry=False, device=None
             target_keys = {tuple(e["series"]) for e in targets}
             reds = [x for x in mine if x["verdict"] == "regression" and not x["file_changed"]]
             for x in reds:
-                if tuple(red_key(x)[:6]) not in target_keys:
+                if series_key(x) not in target_keys:
                     out["notes"].append(f"a drop in this retake sitting on a cell it did not target: {x['device']} "
                                         f"{x['model']} {x['backend']} {x['task']} {drop_note(x)}, logged: a retake sitting queues no retake")
             if not retake_ids and reds:
@@ -1755,7 +1758,7 @@ def respond(doc, sitting, root, state_dir, cfg, now=None, dry=False, device=None
                         fh.write(draft_text(e, req, judged, payload, profile))
         else:
             for x in mine:
-                if x["build_changed"] is False and (back := fell_again(x, by_key[tuple(red_key(x)[:6])], retakes, cfg["better"])):
+                if x["build_changed"] is False and (back := fell_again(x, by_key[series_key(x)], retakes, cfg["better"])):
                     x["recovered"], x["first"] = back
             mine = [x for x in mine if x["build_changed"] is not False or x.get("recovered")]
             for x in mine:
@@ -1780,7 +1783,7 @@ def respond(doc, sitting, root, state_dir, cfg, now=None, dry=False, device=None
             grouped = collections.OrderedDict()
             for x in mine:
                 if x["current"]:
-                    grouped.setdefault((tuple(red_key(x)[:6]), x["campaign"], bool(x["file_changed"])), []).append(x)
+                    grouped.setdefault((series_key(x), x["campaign"], bool(x["file_changed"])), []).append(x)
             for (skey, camp, other_file), drops in grouped.items():
                 s = by_key[skey]
                 desc = f"{s['device']} {s['model']} {s['backend']} {s['task']} " + ", ".join(map(drop_note, drops))

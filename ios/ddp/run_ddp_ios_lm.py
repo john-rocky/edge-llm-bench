@@ -343,6 +343,8 @@ def console_name(model_id: str, task: str, runtime: str = RUNTIME, app_args=()) 
     """Use the attached phone runner's name for each sampler."""
     suffix = next((f"_sampler-{v}" for k, v in zip(app_args, app_args[1:])
                    if k == "--litert-sampler" and v in ("file", "top1")), "")
+    if ("--native-prompt", "text") in zip(app_args, app_args[1:]):
+        suffix += "_prompt-text"
     return "console_" + re.sub(r"[/.]", "_", f"{runtime}_{model_id}_{task}") + suffix + ".txt"
 
 
@@ -397,6 +399,10 @@ def plan(args) -> dict:
     if not archive_path.is_file():
         raise InputError(f"no test archive at {shown(archive_path)}; run ios/ddp/build_xctest.sh first")
     archive = read_archive(archive_path)
+    if "--native-prompt" in (args.app_arg or ()):
+        with zipfile.ZipFile(archive_path) as zf:
+            if not any(b"--native-prompt" in zf.read(n) for n in zf.namelist() if n.endswith(".app/BenchmarkAppDDP")):
+                raise InputError("Update BenchmarkApp and rebuild the iPhone test archive for --native-prompt.")
     archive["object"] = f"{INPUTS}/ios-xctest/{archive['sha256']}/{archive_path.name}"
     archive["url"] = f"{args.bucket}/{archive['object']}"
     bundle = archive["bundleId"]
@@ -794,6 +800,9 @@ def lay_out(session_dir: pathlib.Path) -> dict:
         cond.update(thermalGateWaitedSeconds=int(waited) if waited.isdigit() else None,
                     thermalGateTimedOut=gate.get("timed_out") == "1", thermalGateState=gate.get("state"))
     out = campaign_dir / "device-jsonl"
+    from bench_common import text_prompt
+    args = p.get("args") or []
+    text = ("--native-prompt", "text") in zip(args, args[1:])
     ynnpack_arm = p["recordRuntime"] == "litert-lm-cpu" and has_litert_ynnpack(p.get("args") or [])
     records = []
     for name in names:
@@ -814,6 +823,9 @@ def lay_out(session_dir: pathlib.Path) -> dict:
         got = (rec.get("runtime"), (rec.get("model") or {}).get("id"), rec.get("task"))
         if got != (p["recordRuntime"], p["modelId"], p["task"]):
             notes.append(f"{name}: runtime / model / task {got} is not this cell's; not written")
+            continue
+        if text_prompt(rec) != text:
+            notes.append(f"{name}: wrong native prompt, not written")
             continue
         if ynnpack_arm:
             rec["runtime"] = "litert-lm-cpu-ynnpack"

@@ -285,7 +285,7 @@ def job_for_host(plan: rwm.Plan, root_dir: str, litert_label: str = "") -> dict:
 
 
 def write_job(plan: rwm.Plan, job_dir: pathlib.Path, litert_label: str = "") -> None:
-    """job.json + prompts\\<task>.txt, what run_job.ps1 reads (a native-benchmark row has no prompt)."""
+    """job.json + prompts\\<task>.txt, what run_job.ps1 reads (including native-prompt=text)."""
     (job_dir / "job.json").write_text(json.dumps(job_for_host(plan, root(), litert_label), indent=1), encoding="utf-8")
     if plan.job.get("cpuWeights"):
         shutil.copy2(rwm.REPO / "scripts" / "cpu_weights.py", job_dir)
@@ -294,6 +294,9 @@ def write_job(plan: rwm.Plan, job_dir: pathlib.Path, litert_label: str = "") -> 
     prompts.mkdir(parents=True, exist_ok=True)
     for row in plan.rows:
         if row.native:
+            if row.native_prompt:
+                from gen_task_prompts import native_text
+                (prompts / f"{row.task}.txt").write_bytes(native_text(row.native[0]).encode())
             continue
         (prompts / f"{row.task}.txt").write_bytes(rwm.prompt_file(row.task).read_bytes())
         if row.server:
@@ -601,6 +604,13 @@ def run(plan: rwm.Plan, campaign_dir: pathlib.Path, args) -> int:
         return 0
     invocation = env("BENCH_WINDOWS_INVOCATION") or (
         datetime.datetime.now().strftime("%Y%m%d-%H%M%S") + "-" + uuid.uuid4().hex[:6])
+    # A caller may reuse an invocation when resuming. Keep the host run markers,
+    # raw logs and local import marker tied to the same prompt choices.
+    text_rows = [(row.row_id, row.stem) for row in plan.rows if row.native_prompt]
+    if text_rows:
+        suffix = "-prompt-" + hashlib.sha256(json.dumps(text_rows).encode()).hexdigest()[:12]
+        if not invocation.endswith(suffix):
+            invocation += suffix
     logs_local = campaign_dir / "host-logs" / invocation
     marker = logs_local / ".records-written"
     if marker.exists():

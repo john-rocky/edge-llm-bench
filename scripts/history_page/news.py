@@ -29,6 +29,7 @@ import list_copy
 from names import RUNTIMES, file_label, file_name, listed_file, model_name, own_build, runtime_of, same_version, version_key, version_name
 import measured_files
 from reasons import reason_text  # noqa: E402
+from bench_common import matches_prompt, text_prompt
 from records import PLATFORMS, SPEED_TASK, beside_of, file_of, list_lines, matches_sampler, platform_of, read_json, row_of, sampler_of
 import prompt_clock
 import run_flags
@@ -1728,6 +1729,8 @@ def _failed(folder, line, point, here):
     beside = _beside(folder, point["sitting"], line["arm"])
 
     def means(f):
+        if any(not matches_prompt(f, r) for r in point["rows"]):
+            return False
         if f.get("sampler") and any(sampler_of(r) != f["sampler"] for r in point["rows"]):
             return False
         fit = {(file, engine, context) for file, engine, context in here[point["sitting"], line["arm"], point["model_id"], line["task"]]
@@ -1841,14 +1844,15 @@ def _vanished(folder, sitting):
     are here as its SESSION.json expected: it may have run a part of the list, and the list may be another one today.
     [(arm, model id, file, task, beside, why)]"""
     def ran(name):
-        return {(r["runtime"], r["model_id"], r["task"], os.path.basename(file_name(r)), r["engine_version"], sampler_of(r))
+        return {(r["runtime"], r["model_id"], r["task"], os.path.basename(file_name(r)), r["engine_version"], sampler_of(r), text_prompt(r))
                 for r in folder.rows if r["campaign"] == name}
 
     here, expected = ran(sitting), folder.sessions.get(sitting, {}).get("cells_expected")
-    if sitting not in folder.copied and expected is not None and len({(*row[:3], row[4]) for row in here}) >= expected:
+    if sitting not in folder.copied and expected is not None and len({(*row[:3], row[4], row[6]) for row in here}) >= expected:
         return []
     if sitting in folder.planned:
-        rows = [(c["arm"], c["model_id"], os.path.basename(c["opts"].get("file", "")), c["task"], c["opts"].get("beside", PINNED), c["opts"].get("sampler"))
+        rows = [(c["arm"], c["model_id"], os.path.basename(c["opts"].get("file", "")), c["task"], c["opts"].get("beside", PINNED), c["opts"].get("sampler"),
+                 c["opts"].get("native-prompt") == "text")
                 for c in folder.planned[sitting] if not c["opts"].get("exclude")]      # a note of the list is never run
         why = "no record of it was found, although it was in the list"
     else:
@@ -1858,22 +1862,23 @@ def _vanished(folder, sitting):
                   and started[n] < started[sitting] and n not in folder.rejected]
         if not before:
             return []
-        rows = sorted({(arm, model_id, file, task, None, None) for arm, model_id, task, file, _, _ in ran(max(before, key=started.get))})
+        rows = sorted({(arm, model_id, file, task, None, None, text) for arm, model_id, task, file, _, _, text in ran(max(before, key=started.get))})
         why = "no record of it was found, although the run before had it"
     files, versions = collections.defaultdict(set), collections.defaultdict(set)
-    for arm, model_id, file, task, beside, _ in rows:
+    for arm, model_id, file, task, beside, _, text in rows:
         files[arm, model_id, task].add(file)
-        versions[arm, model_id, file, task].add(beside)
+        versions[arm, model_id, file, task, text].add(beside)
 
-    def left(arm, model_id, file, task, beside, pick):    # the file, and then the version, tells two rows apart where a list has both
+    def left(arm, model_id, file, task, beside, pick, text):    # the file, and then the version, tells two rows apart where a list has both
         engines = {row[4] for row in here if row[:3] == (arm, model_id, task) and (len(files[row[:3]]) < 2 or row[3] == file)
-                   and (not pick or row[5] == pick)}
-        both = versions[arm, model_id, file, task]
+                   and row[6] == text and (not pick or row[5] == pick)}
+        both = versions[arm, model_id, file, task, text]
         return bool(engines) if len(both) < 2 or len(engines) >= len(both) else any(_is_row(beside, engine, both) for engine in engines)
     gone = [row for row in rows if SPEED_TASK.match(row[3]) and not left(*row)]
     aside = _set_aside(folder, sitting) if gone else []
     return [(*row[:5], next((words for arm, model_id, task, engine, words in aside if (arm, model_id, task) == (row[0], row[1], row[3])
-                         and _is_row(row[4], engine, versions[row[:4]])), why + (f" (sampler={row[5]})" if row[5] else ""))) for row in gone]
+                         and _is_row(row[4], engine, versions[row[:4] + (row[6],)])), why + (f" (sampler={row[5]})" if row[5] else "")
+                         + (" (native-prompt=text)" if row[6] else ""))) for row in gone]
 
 
 def _is_row(beside, engine, both):
@@ -1888,7 +1893,8 @@ def list_row(folder, line, point):
             and os.path.basename(c["opts"].get("file") or point["file"]) == os.path.basename(point["file"])
             and matches_sampler(c, point)
             and (c["opts"].get("context-tokens", line["context"]) == line["context"]
-                 or c["opts"].get("sampler") and not line["context"] and c["opts"]["context-tokens"] == point["rows"][-1]["context_tokens"])]
+                 or (c["opts"].get("sampler") or c["opts"].get("native-prompt")) and not line["context"]
+                 and c["opts"].get("context-tokens") == point["rows"][-1]["context_tokens"])]
     versions = {c["opts"].get("beside", PINNED) for c in rows}
     fit = [c for c in rows if _is_row(c["opts"].get("beside", PINNED), point["engine"], versions)]
     return {"list": fit[0]["file"], "line": fit[0]["number"], "row": fit[0]["line"]} if len(fit) == 1 else None

@@ -50,15 +50,22 @@ plan_launches(){ # [iphone] Read cell_lines and rounds, fill at, in_round and la
   local -a opts=()
   local k last idx round n=${#cell_lines[@]}
   if [ "$rounds" -eq 1 ]; then
-    for ((k = 0; k < n; k++)); do
-      read -r -a opts <<<"${cell_lines[$k]}"
-      # An attached phone leaves the lab's own turns alone.
-      if [ "${1:-}" = iphone ] && [ -z "$(cell_opt sampler "" "${opts[@]}")" ]; then
-        labels+=("")
-      else
+    if [ "${1:-}" = iphone ]; then
+      local label
+      while IFS= read -r label; do labels+=("$label"); done < <(
+        printf '%s\n' ${cell_lines[@]+"${cell_lines[@]}"} | python3 -c '
+import sys
+sys.path.insert(0, sys.argv[1])
+from validate_cells import iphone_turns, parse_line
+for label in iphone_turns([parse_line("ios " + line.strip())[1:] for line in sys.stdin if line.strip()]):
+    print(label or "")
+' "$REPO/scripts")
+    else
+      for ((k = 0; k < n; k++)); do
+        read -r -a opts <<<"${cell_lines[$k]}"
         labels+=("$(cell_opt turns "" "${opts[@]}")")
-      fi
-    done
+      done
+    fi
     for ((k = 0; k < n; k = last + 1)); do
       last=$k
       while [ -n "${labels[$k]}" ] && [ $((last + 1)) -lt "$n" ] && [ "${labels[$((last + 1))]}" = "${labels[$k]}" ]; do

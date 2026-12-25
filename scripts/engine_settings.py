@@ -44,7 +44,7 @@ def settings(route, *args, **kwargs):
 
 
 def package(lm, backend, context, cache=None, threads=None, ynnpack="auto",
-            prefill=None, decode=None, api="shared", device=None):
+            prefill=None, decode=None, api="shared", device=None, prompt=None):
     """The three package interfaces take different backend objects and drafting switches."""
     s = Settings(dict(backend=backend))
     if device is None:
@@ -58,6 +58,11 @@ def package(lm, backend, context, cache=None, threads=None, ynnpack="auto",
         s.record["thread_count"] = threads
     s.options = dict(backend=device)
     native = prefill is not None
+    if prompt is not None:
+        if not native:
+            raise ValueError("a native prompt needs --prefill")
+        s.options["prompt"] = prompt
+        s.record["prompt"] = "text"
     if native and api == "shared":
         s.options.update(s.keywords(prefill_tokens=prefill, decode_tokens=decode))
     s.options.update(s.keywords(max_num_tokens=context))
@@ -435,7 +440,7 @@ def _guessing(make):
 @_guessing
 def _phone(d, runtime, backend, model_dev, task, prompt_dev, budget, max_tokens,
                    context_tokens, engine_dir=None, ynnpack=None, engine_build=None, bench_phase=None,
-                   regime="cold", two_pass=False, ubatch=None, side_threads=None, phone=None, passes=None):
+                   regime="cold", two_pass=False, ubatch=None, side_threads=None, phone=None, passes=None, native_prompt=None):
     """The on-device command line for one run. Returns (cmd, binname, sampler, ctx_note).
     engine_dir = a side build ({ENGINES_DIR}/<tag>): the tool by absolute path; llama.cpp
     with every layer on the backend's device, LiteRT-LM on the NPU, or LiteRT-LM on cpu / gpu
@@ -449,6 +454,11 @@ def _phone(d, runtime, backend, model_dev, task, prompt_dev, budget, max_tokens,
     LiteRT-LM's iterations as before; passes = how many it makes, None = PASSES. ubatch = -ub of llama.cpp's plain file on the CPU (ubatch_problem);
     None = no flag, the engine's own 512. side_threads = the -t of a build that is no Snapdragon one (a Windows row, which
     drops the flag); None = what the Snapdragon build's own script passes."""
+    prompt_flag = ""
+    if native_prompt == "text":
+        if runtime != "litert-lm" or not task.startswith("native-benchmark-") or not prompt_dev:
+            raise ValueError("native-prompt=text needs a LiteRT-LM native benchmark and a prompt file")
+        prompt_flag = f"--input_prompt_file={prompt_dev} "
     passes = passes or d.PASSES
     if ubatch and d.ubatch_problem(runtime, backend, engine_build):
         raise SystemExit(d.ubatch_problem(runtime, backend, engine_build))
@@ -480,7 +490,7 @@ def _phone(d, runtime, backend, model_dev, task, prompt_dev, budget, max_tokens,
             # is the 2026-08-21 build's, below). No text: none is printed with P > 0.
             p, decode = task[len("native-benchmark-"):].split("x")
             core = (f"{engine_dir}/{d.LITERT_NPU_TOOL} --backend={backend} --model_path={model_dev} "
-                    f"--benchmark --benchmark_prefill_tokens={p} --benchmark_decode_tokens={decode} "
+                    f"{prompt_flag}--benchmark --benchmark_prefill_tokens={p} --benchmark_decode_tokens={decode} "
                     "--async=false --use_hw_cache_update_for_npu=true "
                     f"--litert_dispatch_lib_dir={engine_dir}")
             return core, d.LITERT_NPU_TOOL, "engine-default", "aot-fixed"
@@ -513,7 +523,7 @@ def _phone(d, runtime, backend, model_dev, task, prompt_dev, budget, max_tokens,
             rest = f" --sleep_between_iterations={d.WARM_REST}s" if d.WARM_REST and backend == "cpu" else ""
             iters = f" --num_iterations={d.WARM_ITERATIONS}{rest}" if regime == "warm" else ""
             core = (f"{tools}/litert_lm_advanced_main --backend={backend} --model_path={model_dev} "
-                    f"--benchmark --benchmark_prefill_tokens={p} "
+                    f"{prompt_flag}--benchmark --benchmark_prefill_tokens={p} "
                     f"--benchmark_decode_tokens={decode} --async=false{ctx}{ynn}{iters}")
             return core, "litert_lm_advanced_main", "engine-default", ctx_note
         # Zero synthetic counts keep the real prompt. advanced_main prints the thought
@@ -731,7 +741,7 @@ def _windows(d, row, model_filename, budget, gpu_substr, bench_phase, passes, na
         side_threads=d.CPU_THREADS_DROPPED,
         ynnpack=row.ynnpack or None,
         bench_phase=bench_phase,
-        regime=row.regime,
+        regime=row.regime, native_prompt=row.native_prompt,
     )[0]
     for shell, dos in d.THINKING_WORDS.items():
         cmd = cmd.replace(shell, dos)

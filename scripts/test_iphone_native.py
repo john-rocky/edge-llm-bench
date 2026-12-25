@@ -115,6 +115,124 @@ else:
 
 
 class TaskBackend(unittest.TestCase):
+    def test_native_prompt_commands(self):
+        """Compare the same row with and without the option, stopping at each program launch."""
+        from unittest.mock import patch
+        import linux_launch
+        import run_campaign
+        import run_windows_matrix as windows
+        import run_windows_pc
+        import validate_cells
+        import windows_package
+        sys.path.insert(0, str(SCRIPTS.parent / "ios/ddp"))
+        self.addCleanup(sys.path.pop, 0)
+        import run_ddp_ios_matrix as ios
+
+        for bad in (f"mac llama.cpp org/m {TASK} native-prompt=text", "ios litert-lm org/m short-chat native-prompt=text",
+                    f"android litert-lm org/m {TASK} native-prompt=other"):
+            with self.assertRaisesRegex(ValueError, "native-prompt="):
+                validate_cells.parse_line(bad)
+        with tempfile.TemporaryDirectory() as temp:
+            path = Path(temp)
+            matrix, program = path / "test.cells", path / "app"
+            env = dict(os.environ, BENCH_UDID="fixture", CAMPAIGN="fixture", TMPDIR=temp, ROUNDS="1",
+                       DRY_RUN="1", DRY_RUN_PLAN="", BENCH_GATE_DEADLINE="", CATALOG_JSON="",
+                       YS_BIN=str(program), IPHONE_APP_BIN=str(program))
+            for runner, plat in (("iphone", "ios"), ("mac", "mac")):
+                head = f"{plat} litert-lm org/m {TASK} runs=4 context-tokens=2048"
+                matrix.write_text(f"{head}\n{head} native-prompt=text\n")
+                cmd = ["bash", str(SCRIPTS / f"bench_matrix_{runner}.sh"), "run", str(matrix)]
+                for supported in (True, False):
+                    program.write_text("#!/bin/sh\n" + ("# --native-prompt\n" if supported else ""))
+                    program.chmod(0o755)
+                    result = subprocess.run(cmd + (["--dry-run"] if plat == "mac" else []), env=env, capture_output=True, text=True, timeout=120)
+                    self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+                    launches = [line.split(" --output ")[0] for line in result.stdout.splitlines()
+                                if line.startswith("DRY-RUN ") and "--runtime " in line]
+                    self.assertEqual(len(launches), 1 + supported, result.stdout + result.stderr)
+                    self.assertNotIn("--native-prompt", launches[0])
+                    if supported:
+                        self.assertEqual(launches[1], launches[0] + " --native-prompt text")
+                        if plat == "mac":
+                            import dashboard_job
+                            names = [Path(line.split("--output ")[1]).name for line in result.stdout.splitlines() if "--output " in line]
+                            self.assertEqual(names, [dashboard_job.mac_capture_name(c) for c in dashboard_job.load_cells(matrix)])
+                        else:
+                            self.assertIn(f"console_litert-lm_org_m_{TASK}.txt", result.stdout)
+                            self.assertIn(f"console_litert-lm_org_m_{TASK}_prompt-text.txt", result.stdout)
+                    else:
+                        self.assertIn("update " + ("yardstick" if plat == "mac" else "BenchmarkApp"), result.stderr)
+
+                matrix.write_text(f"{head} turns=pair\n{head} turns=pair native-prompt=text\n")
+                program.write_text("#!/bin/sh\n# --native-prompt\n")
+                result = subprocess.run(cmd + (["--dry-run"] if plat == "mac" else []), env=env, capture_output=True, text=True, timeout=120)
+                self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+                modes = ["--native-prompt text" in line for line in result.stdout.splitlines()
+                         if line.startswith("DRY-RUN ") and "--runtime " in line]
+                self.assertEqual(modes, [False, True, True, False])
+
+            def commands(text):
+                opt = {"native-prompt": "text"} if text else {}
+                cell = ios.IosCell("litert-lm", "org/m", TASK, opt, ())
+                yield ios.run_ddp_ios_lm.yardstick_args("org/m", TASK, 4, 2048, "gpu", cell.runtime, cell.app_args)
+                android = dict(runtime=cell.runtime, model_id=cell.model_id, task=TASK,
+                               opts={"backend": "gpu", "context-tokens": "2048", "file": "m.litertlm", **opt})
+                yield run_campaign.planned_command(android)[0].split()
+                matrix.write_text(f"windows litert-lm org/m {TASK} backend=cpu context-tokens=2048 regime=warm"
+                                  + (" native-prompt=text" if text else "") + "\n")
+                win, = windows.load_rows([matrix])
+                yield windows.lab_args(win, "m.litertlm", None)
+                yield windows_package.launch(win, "m.litertlm", None, 4, {"folder": "pkg"}, "cache")["args"]
+                how = {"nativePrompt": "text"} if text else {}
+                with patch.object(run_windows_pc, "start_engine", side_effect=InterruptedError) as launch:
+                    with self.assertRaises(InterruptedError):
+                        run_windows_pc.litert_runs(None, path / "m", dict(task=TASK, on="GPU", **how),
+                                                   None, path / f"pc{text}", None)
+                    yield launch.call_args.args[0]
+                with patch.object(linux_launch, "gate"), patch.object(linux_launch, "program_ticks"), \
+                        patch.object(linux_launch.cpu_weights, "folder", return_value=path), \
+                        patch.object(linux_launch, "Popen", side_effect=InterruptedError) as launch:
+                    with self.assertRaises(InterruptedError):
+                        linux_launch.launch(path, f"linux{text}", "litert-lm", "litert-lm-cpu", path / "m", {"sha256": "a"},
+                                            TASK, dict(cpusAllowedList="0", cpuThreads=1, **how), {}, None,
+                                            {"artifact_sha256": "b"}, (path, "v0.21.0"), 1)
+                    yield launch.call_args.args[0]
+
+            cache = linux_launch.cpu_weights.folder
+            key = ("v1", "engine", "a" * 64)
+            self.assertEqual(cache(*key), cache(*key, None))
+            self.assertNotEqual(cache(*key), cache(*key, "text"))
+            package = ({"sha256": "a" * 64}, "m.litertlm")
+            self.assertNotEqual(windows_package.cache_name(*package), windows_package.cache_name(*package, native_prompt="text"))
+            before, after = list(commands(False)), list(commands(True))
+            for i, (old, new) in enumerate(zip(before, after)):
+                if i in (1, 2):
+                    file, = [word for word in new if word.startswith("--input_prompt_file=")]
+                    self.assertTrue(file.endswith(TASK + ".txt"))
+                    new.remove(file)
+                    if i == 1:   # a link to the same Android model, with its own weight cache
+                        model, = [word for word in new if word.startswith("--model_path=")]
+                        self.assertTrue(model.endswith("_prompt-text.litertlm"))
+                        new[new.index(model)] = model.removesuffix("_prompt-text.litertlm")
+                else:
+                    at = new.index("--native-prompt-file" if i == 3 else "--native-prompt")
+                    self.assertEqual(new[at + 1], f"{{job}}\\prompts\\{TASK}.txt" if i == 3 else "text")
+                    del new[at:at + 2]
+                self.assertEqual(old, new)
+
+    def test_native_prompt_records(self):
+        import import_native_benchmark as native
+        with tempfile.TemporaryDirectory() as temp:
+            log = Path(temp) / "native.log"
+            for suffix in ("", "+text-prompt"):
+                log.write_text("YARDSTICK_NATIVE_OK runtime=litert-lm run=1 runs=1 prefill_tokens=1024 decode_tokens=256 "
+                               f"harness=r4+litert-one-engine+litert-top1{suffix}\n")
+                rec, = native.parse(log)
+                like = {"runtime": "litert-lm", "model": {"id": "org/m"}}
+                row = native.to_schema_v1(rec, log, like, "2026-01-01T00:00:00Z", 1, "test")
+                self.assertEqual(row["conditions"].get("nativePrompt"), "text" if suffix else None)
+                self.assertEqual(row["metrics"]["harnessStamp"], "r4+litert-one-engine+litert-top1" + suffix)
+
     def test_mlx_prompt_step(self):
         import validate_cells
 

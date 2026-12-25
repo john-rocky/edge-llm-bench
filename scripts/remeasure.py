@@ -28,6 +28,8 @@ import re
 import statistics
 import sys
 
+from bench_common import text_prompt
+
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 sys.path.insert(0, os.path.join(HERE, "history_page"))
@@ -201,6 +203,10 @@ def model_of(line_of_a_list, model_name):
     return model_name(f"{mid.split('/')[0]}/{file.split('/')[0]}" if "/" in file else mid)
 
 
+def reads_text(line):
+    return text_prompt(line) or any(text_prompt(r) for r in line["current"].get("rows", ()))
+
+
 def same_bits_line(row, kept, replaced, judge, lists, q4_0):
     """A line for the runtime of `replaced` (same processor, model and task) with a file of the same bits as `kept`'s, where
     a new sitting would time both in one state; None where no list names one. q4_0: only a llama.cpp file of that kind."""
@@ -214,6 +220,7 @@ def same_bits_line(row, kept, replaced, judge, lists, q4_0):
     for c in lists:
         file = os.path.basename(c["opts"].get("file", ""))
         if not (file and c["platform"] == plat and c["arm"] == replaced["arm"] and c["task"] == task
+                and (c["opts"].get("native-prompt") == "text") == reads_text(replaced)
                 and file != os.path.basename(replaced["file"]) and model_of(c, model_name) == row["model"]):
             continue
         if (q4_0 and "q4_0" not in file.lower()) or \
@@ -312,6 +319,7 @@ def cells_line(line, commands, lists=()):
 
     def fits(c):
         return (c["platform"] == line["platform"] and c["arm"] == line["arm"] and c["model_id"] == point["model_id"]
+                and (c["opts"].get("native-prompt") == "text") == reads_text(line)
                 and c["task"] == line["task"] and os.path.basename(c["opts"].get("file", "") or line["file"]) == os.path.basename(line["file"]))
     sittings = [point["sitting"]] + sorted(commands, reverse=True)
     text = next((c["line"] for c in lists if re.search(r"native-v1-android|protocol1024", c["file"]) and fits(c)), "") or \
@@ -320,7 +328,8 @@ def cells_line(line, commands, lists=()):
     if not text:
         arm, _, backend = line["arm"].rpartition("-") if line["arm"].endswith(("-gpu", "-npu", "-cpu")) else (line["arm"], "", "")
         text = " ".join(filter(None, (line["platform"], arm, point["model_id"], line["task"],
-                                      backend and f"backend={backend}", line["file"] and f"file={line['file']}")))
+                                      backend and f"backend={backend}", line["file"] and f"file={line['file']}",
+                                      "native-prompt=text" if reads_text(line) else "")))
     return written(text, line)
 
 

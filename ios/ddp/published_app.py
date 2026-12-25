@@ -175,7 +175,8 @@ def make(launches, out):
             if not source:
                 raise AppError(f"{os.path.basename(bundle)} has no app for {runtime}")
             with open(os.path.join(source, APP), "rb") as fh:
-                if WORDS.encode() not in fh.read():
+                program = fh.read()
+                if WORDS.encode() not in program:
                     raise AppError(f"{os.path.basename(bundle)}: its {runtime} app takes no words from the test manifest, so two launches "
                                    "could be mixed up: not used. A newer release has one that does")
             with open(os.path.join(source, "Info.plist"), "rb") as fh:
@@ -188,6 +189,8 @@ def make(launches, out):
             adhoc_sign.sign_bundle(path)
             for launch in group:
                 args = engine_settings.settings("mlx-native", runtime, launch["args"]).args
+                if "--native-prompt" in args and b"--native-prompt" not in program:
+                    raise AppError("Update the published iPhone BenchmarkApp for --native-prompt.")
                 targets.append((app, {WORDS: json.dumps(args), "YARDSTICK_DDP_LAUNCH": launch["name"],
                                       "YARDSTICK_DDP_WAIT": str(THERMAL_WAIT), "BENCH_FULL_OUTPUT_SAMPLE": "1"}))
         if len(bundle_ids) != 1:

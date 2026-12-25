@@ -300,6 +300,22 @@ class Unit(Lab):
     def starts(rec):
         return rec["conditions"]["cpuMaxFreqMHz"]["policy6"]["start"]
 
+    def test_native_prompt_turns(self):
+        row = self.ROWS[0]
+        job = self.plan([row, row + " native-prompt=text"])
+        flat, text = job["cells"]
+        self.assertEqual(flat["modelDevice"], text["modelDevice"])
+        self.assertNotEqual(flat["stem"], text["stem"])
+        self.assertIn("--model_path=" + flat["modelDevice"] + " ", flat["command"])
+        link = flat["modelDevice"] + "_prompt-text.litertlm"
+        self.assertIn("--model_path=" + link + " ", text["command"])
+        records = self.run_job(job, 50, budget=9000)
+        self.assertTrue(os.path.samefile(self.root + "/phone" + link, self.root + "/phone" + flat["modelDevice"]))
+        for cell, mode in ((flat, None), (text, "text")):
+            runs = [r for r in records if r["runtime"] == cell["arm"]]
+            self.assertEqual(len(runs), cell["runs"])
+            self.assertEqual({r["conditions"].get("nativePrompt") for r in runs}, {mode})
+
     def test_every_launch_on_the_cpu_starts_with_the_clock_back(self):
         # the phone came warm from another job: its first launch waits until the clock is where the lab has held it so far
         recs = self.run_job(self.plan(self.ROWS), 50, warm=(2745600, 100), budget=9000)

@@ -261,6 +261,13 @@ enum HeadlessAutoRun {
             fflush(stdout)
             exit(2)
         }
+        #if canImport(LiteRTLM)
+        if args.contains("--check-native-prompt") {
+            print("YARDSTICK_SUPPORT native-prompt")
+            fflush(stdout)
+            exit(0)
+        }
+        #endif
         guard let runtimeRaw = value("--runtime") else { fatal("missing --runtime") }
         guard let runtime = RuntimeKind(rawValue: runtimeRaw) else {
             fatal("unknown runtime '\(runtimeRaw)' — expected one of "
@@ -314,6 +321,12 @@ enum HeadlessAutoRun {
         }
         // `--litert-native-engine one|new`: how LiteRT-LM's forced benchmark runs its passes; `--litert-sampler
         // file|top1`: how LiteRT-LM picks its tokens (see MediaPipeRuntime.nativeEngine and samplerPick).
+        if args.contains("--native-prompt") {
+            guard let raw = value("--native-prompt"), let prompt = MediaPipeRuntime.NativePrompt(rawValue: raw) else {
+                fatal("bad --native-prompt — expected text or fill")
+            }
+            MediaPipeRuntime.nativePrompt = prompt
+        }
         if let raw = value("--litert-native-engine") {
             guard let way = MediaPipeRuntime.NativeEngine(rawValue: raw) else { fatal("bad --litert-native-engine '\(raw)' — expected one or new") }
             MediaPipeRuntime.nativeEngine = way
@@ -879,6 +892,12 @@ struct HeadlessRun {
                         : try await litert.nativeBenchmark(
                             model, prefillTokens: spec.prefill, decodeTokens: spec.decode,
                             maxNumTokens: contextTokens)
+                    guard info.prefillTokenCount == spec.prefill, info.decodeTokenCount == spec.decode else {
+                        await sampler.stop()
+                        await log("YARDSTICK_FATAL native count mismatch run=\(run) prefill=\(info.prefillTokenCount) decode=\(info.decodeTokenCount)")
+                        await finish(6)
+                        return
+                    }
                     outcomeOpt = CallOutcome(
                         prefillTokenCount: info.prefillTokenCount,
                         prefillTokensPerSecond: info.prefillTokensPerSecond,
@@ -984,6 +1003,7 @@ struct HeadlessRun {
                         conditions: .init(
                             instrument: outcome.instrument,
                             run: run, runs: runs, passState: passState, restBeforeSeconds: rested, sampler: outcome.sampler,
+                            nativePrompt: harness.contains("+text-prompt") ? "text" : nil,
                             enginePackage: outcome.enginePackage,
                             mlxModelClass: outcome.mlxModelClass,
                             mlxPrefillSplit: outcome.mlxPrefillSplit, contextTokensAllocated: contextTokensAllocated))

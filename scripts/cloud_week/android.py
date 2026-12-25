@@ -17,6 +17,7 @@ import run_cell
 import run_ddp
 import session
 import settings
+from bench_common import matches_prompt
 from store import StoreError, read_doc, write_doc
 
 HALF = "the other row of its pair= cannot be measured"
@@ -264,6 +265,7 @@ def why_not(cell, part, result, records, ddp):
     every number is none. Rows of two jobs may write records of one name (two files of one model): the session in the record
     tells them apart, and in one job the names differ."""
     mine = {name: r for name, r in records if r["conditions"]["ddp"]["sessionId"] == result["session"]
+            and matches_prompt(cell["cell"]["opts"], r)
             and re.match(re.escape(cell["stem"]) + r"_\d{4}-\d\d-\d\dT", name)}
     runs = [(os.path.join(os.path.dirname(ddp), "app-path-android", name), r) for name, r in mine.items()]
     why = no_number(runs)

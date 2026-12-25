@@ -14,11 +14,13 @@ def root():
     return Path.home() / ".cache/edge-llm-bench/cpu-weights"
 
 
-def folder(version, artifact, digest):
+def folder(version, artifact, digest, native_prompt=None):
     """The full model digest and a short path on Windows, even with the engine's long file name."""
     if not re.fullmatch("[0-9a-f]{64}", digest):
         raise ValueError("missing model SHA-256 for the CPU weight cache")
     key = f"package/{version}/{artifact}/{digest}"
+    if native_prompt == "text":
+        key += "/native-prompt=text"
     return root() / hashlib.sha256(key.encode()).hexdigest()
 
 

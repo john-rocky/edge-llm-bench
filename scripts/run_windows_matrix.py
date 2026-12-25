@@ -67,7 +67,7 @@ RSS_BASIS = "PeakWorkingSet64 of the engine process, read every 0.5 s while it r
 NAMESPACE = uuid.UUID("5d3f8a2e-1c47-4b8e-9a51-7e2c0f6b9d14")
 GPU_SUBSTR = "NVIDIA"
 ROW_KEYS = {"backend", "context-tokens", "runs", "ynnpack", "local", "file", "exclude", "manual", "adapter", "regime",
-            "beside", "cpu-threads", "threads", "threads-prompt", "engine", "passes"}
+            "beside", "cpu-threads", "threads", "threads-prompt", "engine", "passes", "native-prompt"}
 # A LiteRT-LM GPU row's adapter= (validate_cells.ADAPTERS) -> what the host is told and what the run's log has to show.
 # LiteRT-LM's WebGPU path asks Dawn by a power preference (use_low_power=0, from the GPU priority) and reads no device
 # flag, so a row without adapter= runs on the discrete GPU (the run's `Selected adapter:` line has to name NVIDIA,
@@ -205,6 +205,7 @@ class WinRow:
     threads_prompt: int = 0  # llama.cpp's for the prompt (threads-prompt=)
     engine: str = ""
     passes: int = 0  # 0 takes the job default
+    native_prompt: str = ""
 
     def asked_threads(self, phase: str | None = None) -> int:
         """The count this row, or one launch of its llama-bench run, was told; 0: none, the engine's own."""
@@ -218,6 +219,7 @@ class WinRow:
     def stem(self) -> str:
         # a warm row's captures keep a name of their own, as run_cell.capture_stem's do
         return (f"{self.arm}_{self.model_id.replace('/', '_')}_{self.task}"
+                + ("__prompt-text" if self.native_prompt == "text" else "")
                 + (f"__beside{self.beside}" if self.beside else "")
                 + ("__warm" if self.regime == "warm" else "") + ("__package" if self.package else ""))
 
@@ -467,7 +469,7 @@ def load_rows(cells_files: list, engines: list | None = None) -> list:
                    + (f"-threads{cpu_threads}" if cpu_threads else ""))
             runs = int(opts.get("runs", "3"))
             rows.append(WinRow(len(rows), rt, backend, mid, task, runs, int(ctx or 0),
-                               ynnpack, arm, opts.get("file", ""), adapter, regime, opts.get("beside", ""), cpu_threads, *threads, engine, int(opts.get("passes", 0))))
+                               ynnpack, arm, opts.get("file", ""), adapter, regime, opts.get("beside", ""), cpu_threads, *threads, engine, int(opts.get("passes", 0)), opts.get("native-prompt", "")))
     seen = {}
     for row in rows:
         if row.stem in seen:
@@ -633,9 +635,10 @@ def plan_job(cells_files: list, campaign: str, pins: dict, model_specs: dict,
         if key not in models:
             models[key] = resolve_model(row, model_specs)
         name = models[key][0].name
-        if row.beside and row.runtime == "litert-lm" and not row.package:
+        if (row.beside or row.native_prompt) and row.runtime == "litert-lm" and not row.package:
             # the engine writes its caches beside the model file: another release gets the file under a folder of its own
-            name = f"@{row.beside}\\{name}"
+            folder = row.beside + ("__prompt-text" if row.native_prompt else "")
+            name = f"@{folder}\\{name}"
             links[name] = {"name": name, "bytes": models[key][1], "parts": [], "link": models[key][0].name}
         if row.runtime == "llama.cpp":
             labels[row.tool] = pinned_label(pins, row.backend, llama_tag=row.beside or llama_tag)
@@ -662,7 +665,7 @@ def plan_job(cells_files: list, campaign: str, pins: dict, model_specs: dict,
         budget = None if row.native else task_budget(row.task)
         if row.package:
             pin = packages[row.beside]
-            cache = windows_package.cache_name(pin, name, row.task if private_weights else "")
+            cache = windows_package.cache_name(pin, name, row.task if private_weights else "", row.native_prompt)
             if row.backend == "cpu":
                 weights[cache] = dict(folder=cache, model=name, bytes=models[key][1])
             launch = {"id": row.row_id, "stem": row.stem, "runs": row.runs, **windows_package.launch(
@@ -1094,6 +1097,11 @@ def check_runs(plan: Plan, logs: pathlib.Path, litert_dir: str = "") -> int:
                 wanted = [("model file", command_file(command, ("--model_path=", "-m", "--model")),
                            plan.models[model_key(row)][0].name),
                           ("engine folder", folder, plan.packages[row.beside]["folder"] if row.package else engine_folder(row.tool, litert_dir))]
+                if row.native and row.runtime == "litert-lm":
+                    actual = command_file(command, ("--native-prompt-file", "--input_prompt_file="))
+                    expected = f"{row.task}.txt" if row.native_prompt else ""
+                    if actual.lower() != expected.lower():
+                        differences.append(f"{name}: native prompt file {actual!r}, expected {expected!r} ({row.stem})")
                 if row.package:
                     wanted += [("pass count", command_file(command, ("--passes",)), str(plan.passes_for(row))),
                                ("context size", command_file(command, ("--context",)), str(row.ctx))]
@@ -1256,7 +1264,7 @@ def write_native_records(row: WinRow, campaign_dir: pathlib.Path, log_rel: str, 
     (samples_ts), metrics.coldRun is false and conditions carries no regime, as on the phones. Both consoles of such a run are
     joined in one log, which provenance.rawLog names. No text: the engines print none."""
     ran = clean = 0
-    key = (row.arm, row.engine, common["model"]["file"], row.ctx, row.beside)
+    key = (row.arm, row.engine, common["model"]["file"], row.ctx, row.beside) + (("native-prompt=text",) if row.native_prompt else ())
     logs = campaign_dir / log_rel
     for run_idx, launches in runs_of(row, logs, key, built):
         first, last = launches[0]["meta"], launches[-1]["meta"]
@@ -1296,6 +1304,9 @@ def write_native_records(row: WinRow, campaign_dir: pathlib.Path, log_rel: str, 
         named, told = model_identity([launch["meta"] for launch in launches], common["model"]["file"], common.get("device_sha"))
         run_stamp = (stamp + (PACKAGE_STAMP if row.package else "") + (run_cell.LLAMA_BENCH_STAMP.format(depth=row.native[0]) if row.two_launch else "")
                      + (NATIVE_STAMP if passes is not None else "") + thread_stamp(row))
+        if row.native_prompt:
+            run_stamp += "+text-prompt"
+            fields["nativePrompt"] = "text"
         if passes is not None:
             fields["launchFirstEver"] = first_ever
             if not flags:
@@ -1464,7 +1475,7 @@ def write_records(plan: Plan, campaign_dir: pathlib.Path, invocation: str, *,
             "model": path.name,
         }
         prompt_ver = run_cell.prompt_version(row.task)
-        key = (row.arm, row.engine, path.name, row.ctx, row.beside)
+        key = (row.arm, row.engine, path.name, row.ctx, row.beside) + (("native-prompt=text",) if row.native_prompt else ())
         for run_idx, (launch,) in runs_of(row, logs, key, built):
             name, meta, console = launch["name"], launch["meta"], launch["console"]
             named, told = model_identity([meta], path.name, (model_shas or {}).get(path.name))

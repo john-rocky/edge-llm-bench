@@ -234,6 +234,7 @@ class Case(unittest.TestCase):
             for line in path.read_text(encoding="utf-8").splitlines():
                 rec = json.loads(line)
                 self.assertEqual(path.name, f"{rec['runtime']}_{rec['model']['id'].replace('/', '_')}_{TASK}"
+                                 + ("__prompt-text" if rec["conditions"].get("nativePrompt") == "text" else "")
                                  + ("__warm" if rec["runtime"].startswith("litert") else "") + ".jsonl")
                 by_arm.setdefault(rec["runtime"], []).append(rec)
         self.campaign = campaign
@@ -753,6 +754,18 @@ class AccountName(Case):
 
 
 class Records(Case):
+    def test_native_prompt_records(self):
+        for text in (False, True):
+            rows = SIX.replace("regime=warm", "regime=warm native-prompt=text") if text else SIX
+            clean, total, planned, by_arm = self.records(rows, name=f"prompt-{text}")
+            self.assertEqual((clean, total, planned), (18, 18, 18), self.said)
+            self.check_numbers(by_arm)
+            for arm, records in by_arm.items():
+                reads = text and arm.startswith("litert-lm")
+                for record in records:
+                    self.assertEqual(record["conditions"].get("nativePrompt"), "text" if reads else None)
+                    self.assertEqual("+text-prompt" in record["metrics"]["harnessStamp"], reads)
+
     def test_every_arm(self):
         clean, total, planned, by_arm = self.records()
         self.assertEqual((clean, total, planned), (18, 18, 18), self.said)

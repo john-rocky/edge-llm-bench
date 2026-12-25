@@ -159,6 +159,7 @@ def launch_seconds(cell, arm, file_bytes, speeds, bench, iterations):
     {arm: [prompt tokens/s, reply tokens/s]} for a file of 1 GB. A larger file reads more bytes per token: the rates
     fall with its size. bench = the two commands of a llama-bench run (-r says how often each test repeats, five times
     when it says nothing), None for one launch of `iterations` prompts and replies."""
+    arm = arm.removesuffix("-prompt-text")
     prefill, decode = speeds.get(arm) or speeds.get(arm.rsplit("-", 1)[0]) or min(speeds.values())
     gb = max(file_bytes or 1e9, 1e8) / 1e9
     p, d = token_counts(cell["task"])

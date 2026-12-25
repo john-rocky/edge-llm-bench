@@ -75,7 +75,8 @@ NO_CHANGE = ("short prompt",)      # kinds of step_note that name no change betw
 UPDATED = re.compile(r"the (phone|Mac|PC)'s system was updated in between|another phone of this kind ran")
 # parts of the harness stamp: the parts of the way that tell the same, and what the others mean
 TOLD = {"CPU weight cache": ("cpu-weight-cache",), "state": ("two-pass", "three-pass", "four-pass", "five-pass", "litert-one-engine"), "threads": ("threads-",), "room": ("chat-ctx-",)}
-STAMPS = (("mlx-default-step", "MLX reads the prompt in steps of its package's own size"), ("mlx-step-", "MLX reads the prompt in steps of a size of our own"),
+STAMPS = (("text-prompt", "LiteRT-LM reads a text instead of filling the prompt with one token"),
+          ("mlx-default-step", "MLX reads the prompt in steps of its package's own size"), ("mlx-step-", "MLX reads the prompt in steps of a size of our own"),
           ("mlx-chunk-", "MLX reads the prompt in chunks of another size"), ("mlx-text-class", "MLX loads the model with its class for text"),
           ("mlx-sdpa", "MLX runs with another attention kernel"), ("litert-file-sampler", "LiteRT-LM picks the next token the way the model file says"),
           ("litert-top1", "LiteRT-LM always takes the most likely token"), ("litert-cap-engine", "the engine stops by itself after the set number of tokens; before, our app stopped it"),

@@ -198,8 +198,8 @@ class LaunchTest(unittest.TestCase):
                         found.update(" ".join(lines[n - 1].split()).encode())
         self.assertLessEqual(measuring | limits, seen)
         found = found.hexdigest()[:12]
-        # The local log and the names of files set aside change no reading or record.
-        self.assertEqual((cpu.STAMP, found), ("2026-12-linux-alone-v4+cpu-weight-cache", "d2927ef5050e"))
+        # The optional text input carries its own +text-prompt stamp. Default launches are unchanged.
+        self.assertEqual((cpu.STAMP, found), ("2026-12-linux-alone-v4+cpu-weight-cache", "71f4f84636cb"))
 
     @unittest.skipUnless(sys.platform == "linux", "reads /proc")
     def test_other_work_on_this_host_is_seen(self):
@@ -414,6 +414,9 @@ class Engine:
     def __enter__(self): return self
     def __exit__(self, *_): print("closed")
     def create_conversation(self, **options): return Conversation(**options)
+class Benchmark(Engine):
+    def _get_or_create_engine(self): pass
+    def run(self): return Info(1024)
 '''
         with tempfile.TemporaryDirectory() as temp:
             (Path(temp) / "litert_lm").mkdir()
@@ -426,6 +429,14 @@ def get_checked(lib, name, kind, info): print(name, kind.__name__); return 1
                                                 "2048", "--prompt", "What is it?", "--decode", "128", "--runs", "2", *more],
                                                env=engines.engine_env(engines.LITERT, Path(temp)), capture_output=True, text=True)
             done = ask()
+            for extra in ([], ["--native-prompt", "text"]):
+                native = subprocess.run([sys.executable, str(cpu.INSTRUMENT), "--model", "m", "--cache-dir", "weights",
+                                         "--threads", "4", "--context", "2048", "--prefill", "1024", "--decode", "256",
+                                         "--runs", "1", *extra], env=engines.engine_env(engines.LITERT, Path(temp)), capture_output=True, text=True)
+                self.assertEqual(native.returncode, 0, native.stderr)
+                options = json.loads(native.stdout.splitlines()[0].removeprefix("asked "))[1]
+                self.assertEqual((options["prefill_tokens"], options["decode_tokens"]), (1024, 256))
+                self.assertEqual(options.get("prompt"), cpu.gen_task_prompts.native_text(1024) if extra else None)
             told = [ask("--thinking", word).stdout.splitlines()[1] for word in ("true", "false")]
         self.assertEqual(done.returncode, 0, done.stderr)
         self.assertEqual(told, [f'conversation {{"max_output_tokens": 128, "thinking_config": {word}}}' for word in ("true", "false")])

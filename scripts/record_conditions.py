@@ -31,7 +31,7 @@ from types import SimpleNamespace
 import measured_files
 from measured_files import one_hash, parts  # noqa: F401  (the Windows runner imports parts)
 import model_bits
-from bench_common import LITERT_CPU_THREADS, atomic_write, engine_of, plain_arm
+from bench_common import LITERT_CPU_THREADS, atomic_write, engine_of, plain_arm, text_prompt
 
 ENGINE_DEFAULT = "engine default"   # conditions.threads of a run that set no number (the Android runner's word)
 OLD_FILES = measured_files.OLD_FILES
@@ -508,7 +508,7 @@ def fill_folder(folder):
         except ValueError:
             continue    # session_check.py names it
         if isinstance(record, dict) and asks(record):
-            key = record["runtime"], record["model"].get("id"), record["task"]
+            key = record["runtime"], record["model"].get("id"), record["task"], text_prompt(record)
             cells.setdefault(key, []).append((str(record.get("timestamp") or ""), str(path), record, json.dumps(record)))
     for cell in cells.values():
         cell.sort(key=lambda r: r[:2])

@@ -82,7 +82,9 @@ class IosCell:
         arm = f"{self.runtime}-{backend}" if backend else self.runtime
         if self.opts.get("ynnpack") == "1":
             arm += "-ynnpack"
-        return f"{arm}-sampler-{self.opts['sampler']}" if self.opts.get("sampler") else arm
+        if self.opts.get("sampler"):
+            arm += f"-sampler-{self.opts['sampler']}"
+        return arm + ("-prompt-text" if self.opts.get("native-prompt") == "text" else "")
 
     @property
     def app_args(self) -> tuple:
@@ -93,6 +95,8 @@ class IosCell:
             args += ["--litert-output-cap", self.opts["output-cap"]]
         if self.opts.get("sampler"):
             args += ["--litert-sampler", self.opts["sampler"]]
+        if "native-prompt" in self.opts:
+            args += ["--native-prompt", self.opts["native-prompt"]]
         if "mlx-native-step" in self.opts:
             args += ["--mlx-native-step", self.opts["mlx-native-step"]]
         return tuple(args)

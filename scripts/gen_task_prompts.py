@@ -76,6 +76,15 @@ PROMPTS = {
     "long-context-31744-gen256": (long_context(31744, True, blocks=435, tail=NOREF_TAIL), 256),
 }
 
+def native_text(prefill):
+    """The shortest catalog length covering the request, repeated in whole copies, as in MediaPipeRuntime."""
+    lengths = sorted(int(k.split("-")[2]) for k in PROMPTS if k.endswith("-gen256"))
+    target = next((p for p in lengths if p >= prefill), lengths[-1])
+    text = PROMPTS[f"long-context-{target}-gen256"][0]
+    words = len(text.split())
+    return "\n".join([text] * ((2 * prefill + words - 1) // words))
+
+
 # task id -> the version of its text (the Swift tasks' promptVersion, byte for byte): every driver
 # writes it into its records as conditions.promptVersion and results/summary carries it as
 # prompt_version, so a series across a text change under one id is marked, never compared

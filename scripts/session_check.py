@@ -70,7 +70,7 @@ sys.path.insert(0, os.path.join(ROOT, "android", "bench"))
 sys.path.insert(0, os.path.join(ROOT, "android", "ddp"))
 from build_summary import (REPLY_FELL, TEXT_SCREEN, TEXT_SCREEN_SCHEMA, as_csv_row, cell_key_of, context_tokens_of,  # noqa: E402
                            cpu_cap_drop_of, device_row, campaign_records, two_forms_of, mark_first_ever_launches, platform_of, prompt_version_of, record_arm)
-from bench_common import logical_model, METAL_ARM, without_metal, plain_arm, release_of_stamp  # noqa: E402
+from bench_common import prompt_of_record, text_prompt, logical_model, METAL_ARM, without_metal, plain_arm, release_of_stamp  # noqa: E402
 from version_pins import (RELEASE_TAG_RE, block_applies, llama_before, registry_files, registry_pin as pin_for_arm,  # noqa: E402
                           release_of)
 from cell_gate import fell  # noqa: E402
@@ -251,7 +251,7 @@ def prefill_key(row):
     task, context, prompt version and file name ('' where the row names none); the model sha256 is
     matched beside it."""
     return (row.get("platform"), row.get("device"), row.get("runtime"), row.get("model_id"), row.get("task"),
-            str(row.get("context_tokens") or ""), row.get("prompt_version") or "", row.get("model_file") or "")
+            str(row.get("context_tokens") or ""), row.get("prompt_version") or "", row.get("model_file") or "") + prompt_of_record(row)
 
 
 def page_slot(row):
@@ -259,7 +259,7 @@ def page_slot(row):
     release of a beside capture, which is a row of its own."""
     cell = tuple(row.get(k) or "" for k in ("platform", "device", "runtime", "model_id", "task"))
     beside = is_beside_capture(cell[0], *cell[2:], row.get("source"))
-    return (*cell, (row.get("engine_version") or "") if beside else "")
+    return (*cell, (row.get("engine_version") or "") if beside else "") + prompt_of_record(row)
 
 
 def unknown_of(row):
@@ -1077,7 +1077,7 @@ class Check:
             if page_slot(h) in slots and os.path.basename(h["campaign"]) not in self.ctx["names"] | {self.name}:
                 shown[page_slot(h)].append(h)
         for (slot, file, context), new in cells.items():
-            platform, device, arm, model, task, _ = slot
+            platform, device, arm, model, task, *_ = slot
             name = file.removeprefix(model.replace("/", "_") + "_")
             before = [h for h in shown[slot] if same_file(platform, model, name, h.get("model_file"))]
             if len({ctx_key(h.get("context_tokens")) for h in before} - {""}) > 1:
@@ -1304,9 +1304,10 @@ class Check:
 
         def named(arm):
             of_build = arm != without_metal(arm)    # LiteRT-LM's Metal build: its line names it, and no other line means it
-            return of_build == build and (build or arm == rt or arm.startswith(rt + "-") and arm not in side_only)
+            return of_build == build and (build or arm == rt.removesuffix("-prompt-text") or arm.startswith(rt + "-") and arm not in side_only)
         return [(p, r) for p, r in recs if named(record_arm(r) or "")
                 and (not pick or sampler_of(r) == pick)
+                and text_prompt(r) == ("native-prompt=text" in parts or rt.endswith("-prompt-text"))
                 and (r.get("model") or {}).get("id") == model and r.get("task") == task
                 and (of_release(p, tag) if tag else not is_beside_capture(platform_of(r), r["runtime"], model, task, p))]
 

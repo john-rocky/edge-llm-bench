@@ -21,6 +21,7 @@ import sys
 import time
 
 import bench_setup
+from bench_common import prompt_key
 import compare_extra
 import exit_codes
 import mac_program
@@ -151,6 +152,7 @@ class Measurement:
         self.file = file
         _, self.runtime, self.model_id, self.task, *options = row.split()
         options = dict(option.split("=", 1) for option in options)
+        self.prompt = prompt_key(options)
         self.reference = options.get("anchor") == "1"
         self.runs = int(options.get("runs", os.environ.get("RUNS", 4)))
         self.pause = int(options.get("cooldown", os.environ.get("BASE_COOLDOWN", model_list.MAC_COOLDOWN_SECONDS)))
@@ -169,7 +171,7 @@ class Measurement:
     @property
     def key(self):
         """What its records and the report call it: ExecuTorch's name there has the delegate too."""
-        return self.arm, self.model_id, self.task
+        return (self.arm, self.model_id, self.task) + self.prompt
 
     def expect(self, size):
         """The usual seconds on an M4 Max, for a file of `size` GB."""
@@ -486,7 +488,8 @@ class Screen:
             cell, start = found.groups()[:3], int(found[4] or 0) or None
             if start is None and (number := re.search(r" round=(\d+)", line)) and any(row.cell == cell and row.start for row in self.rows):
                 start = int(number[1])
-            self.now = next((row for row in self.rows if (row.cell, row.start) == (cell, start)), None)
+            self.now = next((row for row in self.rows if (row.cell, row.start) == (cell, start)
+                             and bool(row.prompt) == ("native-prompt=text" in line)), None)
             if self.now is None:
                 return
             loaded, self.loading = self.loading, None

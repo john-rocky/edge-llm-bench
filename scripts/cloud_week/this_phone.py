@@ -14,7 +14,7 @@ import time
 import settings
 import android
 import bench_setup as setup
-from bench_common import atomic_write
+from bench_common import atomic_write, matches_prompt
 import files
 import release
 import run_campaign
@@ -365,7 +365,7 @@ def measure(ctx, planned, part, folder, serial, lock, until):
         for cell in run_campaign.parse_cells(scratch / "list.cells")[1]:
             paths = run_campaign.cell_records(cell, str(captures))
             runs = [(p, json.loads(Path(p).read_text())) for p in paths]
-            why = android.no_number(runs)
+            why = android.no_number([(p, r) for p, r in runs if matches_prompt(cell["opts"], r)])
             if why is None:
                 why = "the runner printed no speed for the counted pass, see runner.log"
             if why:

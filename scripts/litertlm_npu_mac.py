@@ -23,7 +23,7 @@ import uuid
 import measured_files
 import program_names
 from asr_rtf_mac import device_info, host_snapshot, sha256
-from gen_task_prompts import PROMPTS, VERSIONS
+from gen_task_prompts import PROMPTS, VERSIONS, native_text
 from import_native_benchmark import ONE_ENGINE
 import stored_reply
 
@@ -193,6 +193,8 @@ def start_record(args, k, model, device, log_path):
     before = host_snapshot()
     # until 2026-12-23 every native-benchmark pass built a new engine
     stamp = STAMP + ONE_ENGINE if native else STAMP
+    if getattr(args, "native_prompt", None) == "text":
+        stamp += "+text-prompt"
     metrics = {"coldRun": k == 1, "firstEver": k == 1 and args.first_ever,
                "contextTokensConfigured": CONTEXT, "harnessStamp": stamp,
                "initialThermalState": before["thermal"]}
@@ -216,6 +218,8 @@ def start_record(args, k, model, device, log_path):
               "model": model, "task": args.task, "device": device, "metrics": metrics,
               "harnessStamp": stamp, "conditions": conditions, "provenance": provenance}
     if native:
+        if getattr(args, "native_prompt", None) == "text":
+            conditions["nativePrompt"] = "text"
         conditions["nativeBenchmark"] = {"prefillTokens": 1024, "decodeTokens": 256}
     else:
         conditions.update(sampler="greedy", thinking=False)
@@ -257,7 +261,8 @@ def run_cell(args, path):
                     conditions.update(cachePopulatedBefore=hit, cacheHit=hit)
                     metrics["firstEver"] = metrics["firstEver"] or not hit
                     plan = settings("package", lm, "npu", CONTEXT, str(args.cache_dir), api="mac",
-                                    prefill=1024 if native else None, decode=256)
+                                    prefill=1024 if native else None, decode=256,
+                                    prompt=native_text(1024) if conditions.get("nativePrompt") else None)
                     start = time.perf_counter()
                     if native:
                         engine = stack.enter_context(lm.Benchmark(str(path), **plan.options))
@@ -335,7 +340,10 @@ def main(argv=None):
     ap.add_argument("--output", type=Path, required=True)
     ap.add_argument("--dry-run", action="store_true")
     ap.add_argument("--check", action="store_true", help="check staging and package versions before cooldown")
+    ap.add_argument("--native-prompt", choices=("text", "fill"))
     args = ap.parse_args(argv)
+    if args.native_prompt and args.task != NATIVE:
+        ap.error("--native-prompt requires a native benchmark")
     program_names.log_beside(Path(args.output).parent)
     if args.runs < 1 or not math.isfinite(args.pause) or args.pause < 0:
         ap.error("runs must be positive and pause nonnegative")

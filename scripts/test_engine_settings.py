@@ -332,6 +332,50 @@ class Rules(unittest.TestCase):
         self.assertTrue(saved == now, "\nReview " + "\n".join(changed) +
                          "\nThen run python3 -B scripts/test_engine_settings.py --renew")
 
+    def test_native_prompt_text(self):
+        import gen_task_prompts as prompts
+        import run_windows_matrix as windows
+        import windows_ssh_executor
+        lengths = sorted(int(k.split("-")[2]) for k in prompts.PROMPTS if k.endswith("-gen256"))
+        swift = (ROOT / "ios/BenchmarkApp/Sources/Runtimes/MediaPipeRuntime.swift").read_text()
+        self.assertIn(f"let lengths = {lengths}", swift)
+        self.assertIn("prompt: try Self.nativeText(prefillTokens)", swift)
+        self.assertIn("nativeMessage = try Self.nativeText(prefillTokens)", swift)
+        self.assertIn("conversation.sendMessage(Message(message))", swift)
+        for p in (20, 1025, *lengths, 65536):
+            target = next((size for size in lengths if size >= p), max(lengths))
+            base = (ROOT / f"prompts/text/long-context-{target}-gen256.txt").read_text()
+            message = prompts.native_text(p)
+            self.assertGreaterEqual(len(message.split()), 2 * p)
+            self.assertEqual(message, "\n".join([base] * message.count(base)))
+            task = f"native-benchmark-{p}x256"
+            self.assertEqual(Path(run_cell.prompt_file(task, "text")).read_text(), message)
+            for backend in ("cpu", "gpu", "npu"):
+                arguments = ("litert-lm", backend, "/model", task, "/prompt", None, None, None)
+                options = {"engine_dir": "/build"} if backend == "npu" else {}
+                plain = run_cell.engine_command(*arguments, **options)
+                text = run_cell.engine_command(*arguments, native_prompt="text", **options)
+                self.assertEqual(text[0], plain[0].replace("--benchmark ", "--input_prompt_file=/prompt --benchmark "))
+                self.assertIn(f"--benchmark_prefill_tokens={p} --benchmark_decode_tokens=256", text[0])
+                self.assertEqual(text[1:], plain[1:])
+        task = "native-benchmark-1024x256"
+        with tempfile.TemporaryDirectory() as folder, patch.object(windows_ssh_executor, "root", return_value="job"), \
+                patch.object(windows_ssh_executor, "job_for_host", return_value={}):
+            row = windows.WinRow(0, "litert-lm", "cpu", "org/m", task, 1, 2048, False, "litert-lm-cpu", native_prompt="text")
+            windows_ssh_executor.write_job(SimpleNamespace(rows=[row], job={}), Path(folder))
+            self.assertEqual((Path(folder) / "prompts" / f"{task}.txt").read_text(), prompts.native_text(1024))
+
+        lm = SimpleNamespace(interfaces=SimpleNamespace(CPU=dict), Backend=SimpleNamespace(CPU=dict),
+                             SpeculativeDecodingMode=SimpleNamespace(OFF="OFF"), SpeculativeDecodingConfig=dict)
+        for api in ("shared", "windows", "mac"):
+            args = dict(api=api, prefill=1024, decode=256)
+            fill = settings("package", lm, "cpu", 2048, **args)
+            plan = settings("package", lm, "cpu", 2048, prompt=prompts.native_text(1024), **args)
+            self.assertNotIn("prompt", fill.options)
+            self.assertEqual(plan.options, {**fill.options, "prompt": prompts.native_text(1024)})
+            self.assertEqual(plan.record, {**fill.record, "prompt": "text"})
+            build_summary.check_engine_settings({"conditions": {"engineSettings": plan.record}}, "package")
+
     def test_package(self):
         lm = SimpleNamespace(interfaces=SimpleNamespace(CPU=dict, GPU=dict),
                              SpeculativeDecodingMode=SimpleNamespace(OFF="OFF"), SpeculativeDecodingConfig=dict)

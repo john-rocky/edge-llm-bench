@@ -552,6 +552,11 @@ def observed_engine(binname, pins, serial, engine_dir=None):
     return f"unknown (on-device {binname} sha unmatched in android/engine-pins.json)", sha
 
 
+def prompt_model_path(model, native_prompt):
+    """Use a second link to the same bytes. LiteRT-LM keys its weights on the path (side_model_path)."""
+    return model + "_prompt-text.litertlm" if native_prompt == "text" else model
+
+
 def side_model_path(engine_dir, model_dev):
     """The path a LiteRT-LM cpu / gpu side build reads the model through: a link in the build's
     own dir to the pushed copy in {DEV_DIR}/models. LiteRT-LM names its caches after the model
@@ -1375,8 +1380,21 @@ def engine_sockets(console):
     return counts
 
 
-def push_prompt(task, serial):
-    local = os.path.join(ROOT, "prompts", "text", f"{task}.txt")
+def prompt_file(task, native_prompt=None):
+    if native_prompt != "text":
+        return os.path.join(ROOT, "prompts", "text", f"{task}.txt")
+    from gen_task_prompts import native_text
+    data = native_text(int(task.split("-")[-1].split("x")[0])).encode()
+    local = os.path.join(tempfile.gettempdir(), f"litert-prompt-{hashlib.sha256(data).hexdigest()}.txt")
+    if not os.path.isfile(local) or sha256_file(local) != hashlib.sha256(data).hexdigest():
+        with tempfile.NamedTemporaryFile(dir=tempfile.gettempdir(), delete=False) as part:
+            part.write(data)
+        os.replace(part.name, local)
+    return local
+
+
+def push_prompt(task, serial, native_prompt=None):
+    local = prompt_file(task, native_prompt)
     if not os.path.exists(local):
         raise SystemExit(f"no canonical prompt for task {task!r} "
                          "(scripts/gen_task_prompts.py; same-budget rule)")
@@ -1619,14 +1637,15 @@ def llama_two_pass_command(tool_dir, flags, prompt_dev, model_dev, backend, pass
             f"{second_pass_rest('llama.cpp', backend)} {PASS_LIMIT} {tool_dir} {flags} {parsers.LLAMA_SERVER_FLAGS}")
 
 
-def arm_name(runtime, backend, ynnpack=None, drafter=None):
+def arm_name(runtime, backend, ynnpack=None, drafter=None, native_prompt=None):
     """The recorded runtime = arm identity: litert-lm-<backend> (suffix -ynnpack or -xnnpack
     for explicit CPU requests), llama.cpp-<backend> for a llama.cpp side build on the npu / gpu device,
     the bare runtime otherwise (the CPU llama.cpp arm stays `llama.cpp`). A row with drafter= ends in -drafter-on or
     -drafter-off: neither half of such a pair is the row without the word (bench_common.plain_arm)."""
     half = f"-drafter-{drafter}" if drafter else ""
     if runtime == "litert-lm":
-        return f"litert-lm-{backend}" + {None: "", True: "-ynnpack", False: "-xnnpack"}[ynnpack] + half
+        prompt = "-prompt-text" if native_prompt == "text" else ""
+        return f"litert-lm-{backend}" + {None: "", True: "-ynnpack", False: "-xnnpack"}[ynnpack] + half + prompt
     return (f"{runtime}-{backend}" if backend else runtime) + half
 
 
@@ -1641,8 +1660,9 @@ def litert_marker(model_dev, arm, side_build):
 
 
 def capture_stem(runtime, backend, model_id, task, file_hint=None,
-                 context_tokens=None, round_mode=False, ynnpack=None, regime="cold", beside=None, drafter=None, settings=None):
-    arm = arm_name(runtime, backend, ynnpack, drafter)
+                 context_tokens=None, round_mode=False, ynnpack=None, regime="cold", beside=None, drafter=None, settings=None,
+                 native_prompt=None):
+    arm = arm_name(runtime, backend, ynnpack, drafter, native_prompt)
     stem = f"{arm}_{model_id.replace('/', '_')}_{task}"
     # Preserve legacy filenames, including native/endurance captures. The new
     # round path keys both allocation and the exact explicit artifact choice.
@@ -2001,10 +2021,11 @@ def dry_run(args, arm, engine_dir):
     prompt_dev = f"{DEV_DIR}/prompts/{args.task}.txt"
     model_cmd = (side_model_path(engine_dir, model_dev)
                  if args.runtime == "litert-lm" and engine_dir and args.backend in ("cpu", "gpu") else model_dev)
+    model_cmd = prompt_model_path(model_cmd, args.native_prompt)
     cmd, binname, sampler, _ = engine_command(args.runtime, args.backend, model_cmd, args.task, prompt_dev,
                                               budget, args.max_tokens, args.context_tokens,
                                               engine_dir=engine_dir, ynnpack=args.ynnpack,
-                                              engine_build=args.engine_build, regime=args.regime,
+                                              engine_build=args.engine_build, regime=args.regime, native_prompt=args.native_prompt,
                                               drafter=args.drafter, drafter_dev=drafter_path(args),
                                               two_pass=counts_second_pass(args.runtime, args.task), settings=args.set, ubatch=args.ubatch,
                                               phone=phone_settings.phone_of(args.serial), passes=passes_asked(args))
@@ -2562,6 +2583,7 @@ def main():
                     help="HF commit to take --file at (cells revision=); onnxruntime-genai needs it, any other Hub "
                          "file is measured as models/measured-files.json names it, else as the Hub has it now")
     ap.add_argument("--task", required=True)
+    ap.add_argument("--native-prompt", choices=("text", "fill"))
     ap.add_argument("--runs", type=int, default=3)
     ap.add_argument("--max-tokens", type=int, default=None)
     ap.add_argument("--context-tokens", type=int, default=None)
@@ -2619,6 +2641,8 @@ def main():
                  f"{ENGINES_DIR}/<tag>)")
     if args.ynnpack is not None and endurance_cell.ENDURANCE_TASK.match(args.task):
         ap.error("endurance-chat takes neither --ynnpack nor --no-ynnpack")
+    if args.native_prompt and (args.runtime != "litert-lm" or not args.task.startswith("native-benchmark-")):
+        ap.error("--native-prompt requires a LiteRT-LM native benchmark")
     if args.drafter and (args.runtime not in ("litert-lm", "llama.cpp") or args.task.startswith(("native-", "endurance-"))):
         ap.error("--drafter is for a text task of litert-lm or llama.cpp")
     if args.drafter_file and not (args.drafter and args.runtime == "llama.cpp"):
@@ -2671,7 +2695,7 @@ def main():
     # and its log is checked against (onnxruntime-genai: model_benchmark's own lines)
     native = (tuple(int(n) for n in args.task[len("native-benchmark-"):].split("x"))
               if args.task.startswith("native-benchmark-") else None)
-    arm = arm_name(args.runtime, args.backend, args.ynnpack, args.drafter)
+    arm = arm_name(args.runtime, args.backend, args.ynnpack, args.drafter, args.native_prompt)
     # an executorch build label names its runner dirs (executorch-<label>[-<backend>]/ under
     # DEV_DIR, as EXECUTORCH_TAG does), not an {ENGINES_DIR} side build
     engine_dir = (f"{ENGINES_DIR}/{args.engine_build}"
@@ -2774,7 +2798,9 @@ def main():
     # there (an ORT folder's record has its own, ort_model)
     model_bytes = device_bytes(model_dev, args.serial) if not ort and model_sha_source == "device" else None
     prompt_dev = budget = prompt_text = prompt_ver = None
-    if not args.task.startswith("native-benchmark-"):
+    if args.native_prompt == "text":
+        prompt_dev, _ = push_prompt(args.task, args.serial, args.native_prompt)
+    elif not args.task.startswith("native-benchmark-"):
         prompt_dev, budget = push_prompt(args.task, args.serial)
         prompt_ver = prompt_version(args.task)
         if engine_dir and args.backend:  # the text the chat tool echoes before its reply (llama_cli_reply)
@@ -2790,11 +2816,12 @@ def main():
     pass_stamp = "" if not two_pass else FIRST_PASS_STAMP if args.first_pass_only else TWO_PASS_STAMP
     if litert_side:
         model_cmd = side_model_path(engine_dir, model_dev)
+    model_cmd = prompt_model_path(model_cmd, args.native_prompt)
     dev = device_info(args.serial)
     plan = settings("android", sys.modules[__name__],
         args.runtime, args.backend, model_cmd, args.task,
         prompt_dev, budget, args.max_tokens, args.context_tokens, engine_dir=engine_dir,
-        ynnpack=args.ynnpack, engine_build=args.engine_build, regime=args.regime,
+        ynnpack=args.ynnpack, engine_build=args.engine_build, regime=args.regime, native_prompt=args.native_prompt,
         drafter=args.drafter, drafter_dev=drafter_path(args), two_pass=two_pass, settings=args.set, ubatch=args.ubatch,
         phone=dev.get("modelIdentifier"), passes=passes_asked(args))
     cmd, binname, sampler, ctx_note = plan.command
@@ -2895,7 +2922,7 @@ def main():
                   f"(expected {expected_version or 'no android_pins entry for ' + args.runtime} "
                   f"{expected_field} {pinned})", flush=True)
             return 5
-    if litert_side:     # after the witness: a folder made for a build that is not there would keep the build from being sent
+    if model_cmd != model_dev:     # after the witness: a folder made for a build that is not there would keep the build from being sent
         adb(["shell", f"mkdir -p {os.path.dirname(model_cmd)} && ln -sf {model_dev} {model_cmd}"], args.serial)
     paired = two_pass or context_prompt(args.runtime, args.task, args.context_tokens)
     litert_chat = args.runtime == "litert-lm" and not (paired or native or litert_npu)
@@ -2915,7 +2942,7 @@ def main():
         if paired and not litert_npu:  # the caches of a launch that names its context
             marker = marker.replace(".cachebuilt", f".{engine_artifact}.ctx{ctx_note}.cachebuilt")
         cache_there = (f" && ls {model_cmd}_*_mldrift_program_cache.bin >/dev/null 2>&1"
-                       if litert_side and args.backend == "gpu" else "")
+                       if model_cmd != model_dev and args.backend == "gpu" else "")
         out = adb(["shell", f"ls {marker} >/dev/null 2>&1{cache_there} && echo present || echo absent"],
                   args.serial)
         cache_built = "present" in out
@@ -3160,6 +3187,8 @@ def main():
             part_cond = {"engineParts": parsers.llama_engine_parts(console)}
             part_flags, part_why = parsers.llama_part_flags(console, exit_code, args.engine_build if engine_dir else None,
                                                             engine_version, beside=bool(args.beside))
+        if args.native_prompt == "text" and not warm and not litert_npu:
+            launch_checks.setdefault("protocolFlags", []).extend(parsers.litert_native_counts(console, *native)["flags"])
         if warm_flags:
             # after the round-mode block above, which starts launch_checks afresh: a warm launch's
             # iteration count and counts stay flagged in either mode, the run is not OK and writes no
@@ -3221,7 +3250,8 @@ def main():
         stamp = now.strftime("%Y-%m-%dT%H-%M-%S.%f")
         stem = capture_stem(args.runtime, args.backend, args.model_id, args.task,
                             args.file, args.context_tokens, args.round_index is not None,
-                            ynnpack=args.ynnpack, regime=args.regime, beside=args.beside, drafter=args.drafter, settings=args.set)
+                            ynnpack=args.ynnpack, regime=args.regime, beside=args.beside, drafter=args.drafter,
+                            settings=args.set, native_prompt=args.native_prompt)
         console_name = f"{stem}_{stamp}_run{i}.log"
         with open(os.path.join(args.out, console_name), "w") as fh:
             fh.write(console)
@@ -3273,10 +3303,15 @@ def main():
                            "rssBasis": RSS_BASIS + (LITERT_NPU_RSS_NOTE if litert_npu
                                                     else SIDE_RSS_NOTE if engine_dir and args.backend
                                                     and not litert_side
-                                                    else LITERT_GPU_RSS_NOTE if arm == "litert-lm-gpu"
+                                                    else LITERT_GPU_RSS_NOTE if plain_arm(arm) == "litert-lm-gpu"
                                                     else ""),
                            "modelShaSource": model_sha_source, **pass_files},
         }
+        if args.native_prompt == "text":
+            rec["conditions"]["nativePrompt"] = "text"
+            if launch_checks.get("protocolFlags"):
+                rec["conditions"]["protocolFlags"] = list(launch_checks["protocolFlags"])
+            metrics["harnessStamp"] += "+text-prompt"
         gpu_memory.into_record(rec, console)
         if et:
             rec["model"].update(et_fields["model"])
@@ -3327,7 +3362,8 @@ def main():
                 # which the NPU executor splits over the bundle's prefill signatures
                 "prefillTurns": npu_counts["prefillTurns"], "loggedPrefillTokens": npu_counts["prefillTokens"],
                 "decodeTurns": npu_counts["decodeTurns"], "loggedDecodeTokens": npu_counts["decodeTokens"],
-                "promptSource": ("the engine's default prompt text tokenized without a template, its "
+                "promptSource": ("long-context text truncated to the prefill count" if args.native_prompt == "text" else
+                                 "the engine's default prompt text tokenized without a template, its "
                                  "ids resized to the prefill count (zeros after them), no prompt file"),
                 "decodeStop": "the benchmark decode count: stop tokens are not read while it is set",
                 "countsMatch": not npu_counts["flags"]}

@@ -33,7 +33,7 @@ from types import SimpleNamespace
 
 HERE = Path(__file__).resolve().parent
 sys.path[:0] = [str(HERE), str(HERE.parent)]
-from bench_common import atomic_write  # noqa: E402
+from bench_common import atomic_write, matches_prompt  # noqa: E402
 import answer_check  # noqa: E402
 import bench_setup  # noqa: E402
 import compare  # noqa: E402
@@ -664,6 +664,10 @@ class Session:
             if torn:
                 set_aside(fresh, "cut")
                 return {**done, "state": "failed", "reason": TORN}, None
+            if runtime == "litert-lm" and task.startswith("native-benchmark-") and any(
+                    not matches_prompt(opts, json.loads(line)) for f in fresh for line in f.read_text().splitlines()):
+                set_aside(fresh, "cut")
+                return {**done, "state": "failed", "reason": "the record used another native prompt"}, None
             unit = fresh
             if twin:
                 fresh = [f for f in fresh if not f.stem.endswith(suffix)]

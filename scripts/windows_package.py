@@ -63,10 +63,12 @@ def files(pin):
     return {pin["artifact"]: pin["sha256"], f"package\\litert_lm\\{pin['library']}": pin["library_sha256"]}
 
 
-def cache_name(pin, file, task=""):
+def cache_name(pin, file, task="", native_prompt=None):
     """Weekly retries can put both tasks in one job. Each still starts with empty weights."""
     if task:
         file = f"{task}/{file}"
+    if native_prompt == "text":
+        file = f"native-prompt=text/{file}"
     key = hashlib.sha256(f"{pin['sha256']}/{file}".encode()).hexdigest()[:20]
     return "weights-" + key
 
@@ -80,6 +82,8 @@ def launch(row, file: str, budget: int | None, passes: int, pin: dict, cache: st
     args += ["--context", str(row.ctx), "--passes", str(passes)]
     if row.native:
         args += ["--prefill", str(row.native[0]), "--decode", str(row.native[1])]
+        if row.native_prompt:
+            args += ["--native-prompt-file", f"{{job}}\\prompts\\{row.task}.txt"]
     else:
         args += ["--chat", f"{{job}}\\prompts\\{row.task}.txt", "--max-output", str(budget)]
     if row.adapter:
