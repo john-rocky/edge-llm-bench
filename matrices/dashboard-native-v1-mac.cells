@@ -32,7 +32,7 @@ mac mlx-swift mlx-community/Qwen3-4B-4bit native-benchmark-1024x256 runs=4 coold
 mac llama.cpp unsloth/Qwen3-4B-GGUF/Q4_K_M native-benchmark-1024x256 runs=4 cooldown=60 context-tokens=2048
 
 # --- Gemma-4-26B-A4B ---
-mac litert-lm litert-community/gemma-4-26B-A4B-it-litert-lm native-benchmark-1024x256 runs=4 cooldown=60 context-tokens=2048
+mac litert-lm litert-community/gemma-4-26B-A4B-it-litert-lm native-benchmark-1024x256 runs=4 cooldown=60 context-tokens=2048 native-prompt=text
 mac mlx-swift mlx-community/gemma-4-26b-a4b-it-4bit native-benchmark-1024x256 runs=4 cooldown=60
 mac llama.cpp unsloth/gemma-4-26B-A4B-it-GGUF/UD-Q4_K_M native-benchmark-1024x256 runs=4 cooldown=60 context-tokens=2048
 

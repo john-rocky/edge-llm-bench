@@ -584,6 +584,18 @@ def native_cases(d: dict) -> None:
     eq(any("native_rows" in e for e in ml.validate(wrong)), True, "native_rows is for Android")
 
 
+def text_cases() -> None:
+    row, experts = "mac litert-lm {} native-benchmark-1024x256 runs=4{}", "org/Some-26B-A4B-it-litert-lm"
+    with tempfile.TemporaryDirectory() as temp:
+        (Path(temp) / "matrices/rungs").mkdir(parents=True)
+        (Path(temp) / "matrices/rungs/a.cells").write_text("\n".join((
+            "# " + row.format(experts, ""), row.format(experts, " native-prompt=text"), row.format(experts, " forms=two-prompts"),
+            row.format("org/gemma-E4B", ""), row.format(experts, "").replace("litert-lm", "llama.cpp", 1),
+            f"mac litert-lm {experts} short-chat runs=4", row.format(experts, ""), row.format("org/plain", " file=x_moe.litertlm"))) + "\n")
+        eq([e.split(": ")[0] for e in ml.without_text(Path(temp) / "matrices")], ["matrices/rungs/a.cells:7", "matrices/rungs/a.cells:8"],
+           "a list that asks a mixture of experts for the repeated token is named, with its line")
+
+
 def cut_cases(d: dict) -> None:
     """The Android table in parts by the size of their files."""
     outputs = ml.android_cuts(d)
@@ -1627,6 +1639,7 @@ def main() -> int:
             eq(ml.standard_licence(real.read_bytes() + extra.encode()), None, "a term after a standard text")
 
     d = ml.load()
+    text_cases()
     eq(ml.check(d), [], "the committed list passes its check")
     rows = ml.export(d)
     by_id = {m["id"]: m for m in d["models"]}

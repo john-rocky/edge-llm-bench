@@ -4,8 +4,8 @@
 # The text groups put Swift beside both Python MLX versions on the same file.
 
 # google/gemma-4-26B-A4B-it
-mac litert-lm litert-community/gemma-4-26B-A4B-it-litert-lm native-benchmark-1024x256 runs=4 context-tokens=2048 turns=g26-native
-mac litert-lm litert-community/gemma-4-26B-A4B-it-litert-lm/gemma-4-26B-A4B-it-gpu native-benchmark-1024x256 runs=4 context-tokens=2048 turns=g26-native
+mac litert-lm litert-community/gemma-4-26B-A4B-it-litert-lm native-benchmark-1024x256 runs=4 context-tokens=2048 turns=g26-native native-prompt=text
+mac litert-lm litert-community/gemma-4-26B-A4B-it-litert-lm/gemma-4-26B-A4B-it-gpu native-benchmark-1024x256 runs=4 context-tokens=2048 turns=g26-native native-prompt=text
 mac llama.cpp unsloth/gemma-4-26B-A4B-it-GGUF/UD-Q4_K_M native-benchmark-1024x256 runs=4 context-tokens=2048 turns=g26-native
 mac llama.cpp mlboydaisuke/edge-llm-bench-files/gemma-4-26B-A4B-it/gemma-4-26B-A4B-it-Q4_0-pure.gguf native-benchmark-1024x256 runs=4 context-tokens=2048 turns=g26-native
 mac mlx-swift mlx-community/gemma-4-26b-a4b-it-4bit native-benchmark-1024x256 runs=4 context-tokens=2048 turns=g26-native

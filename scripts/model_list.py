@@ -1085,6 +1085,22 @@ def native_prompt(runtime, task, ref):
     return ["native-prompt=text"] if runtime == "litert-lm" and task.startswith("native-benchmark-") and (TEXT_FOR_ALL or _EXPERTS.search(ref)) else []
 
 
+def without_text(folder: Path) -> list[str]:
+    """The rows of all lists in a folder that ask LiteRT-LM's fixed-length benchmark of a mixture of experts for the repeated token. A list that
+    times both prompts (forms=two-prompts) is meant to."""
+    from render_leaderboard import _EXPERTS
+    found = []
+    for path in sorted(folder.rglob("*.cells")):
+        for number, line in enumerate(path.read_text().splitlines(), 1):
+            words = line.partition("#")[0].split()
+            if len(words) < 4 or words[1] != "litert-lm" or not words[3].startswith("native-benchmark-"):
+                continue
+            file = next((w[5:] for w in words[4:] if w.startswith("file=")), "")
+            if _EXPERTS.search(f"{words[2]}/{file}") and not {"native-prompt=text", "forms=two-prompts"} & set(words):
+                found.append(f"{path.relative_to(folder.parent)}:{number}: a mixture of experts reads one repeated token here: add native-prompt=text")
+    return found
+
+
 def platform_rows(d: dict, platform: str, weekly: bool | None = None,
                   by_model: dict[str, list[str]] | None = None, every_pair: bool = False) -> tuple[list[str], list[dict]]:
     """(the lines of one platform's table, the files they run). `weekly`: only the models in, or not in, the weekly
@@ -2697,6 +2713,7 @@ def check(d: dict) -> list[str]:
     errors += [f"{m['id']}: `shown` is {m.get('shown')!r}, not {text_only(m)!r}: run scripts/model_list.py write"
                for m in d["models"] if m.get("shown") != text_only(m)]
     errors += cuts_unscheduled(android_cuts(d))
+    errors += without_text(ROOT / "matrices")
     cloud = {j["model"]: [j["set"]] for j in week("android", d)["jobs"]}
     errors += [f"{m['id']}: cloud_sets names the set the cloud phones' week runs" for m in d["models"]
                if "cloud_sets" in m and not m.get("retired") and m["cloud_sets"] != cloud.get(m["id"])]
