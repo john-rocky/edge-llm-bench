@@ -3098,7 +3098,7 @@ def main(argv=None):
                                      formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("model", nargs="?", help="a short name of --list, or ORG/NAME of a model on the Hugging Face Hub. With a "
                                                  "--file for each runtime, any name of your own")
-    parser.add_argument("--default-forms", action="store_true", help="use the usual files and settings even after ./bench forms")
+    parser.add_argument("--default-forms", action="store_true", help="use the usual files and settings, not those that a trial on this Mac found fastest")
     parser.add_argument("--list", action="store_true", help="print the models that this computer can compare")
     parser.add_argument("--set", choices=list(model_files.SETS), default="w8",
                         help="the bits of the weights: w4 = 4, w8 = 8; w4e8 = 4 with an 8-bit token embedding; w4h8 = the same "
