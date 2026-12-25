@@ -34,7 +34,8 @@ In this order; the first step that says no ends it, and nothing is written befor
            for its first record than main: by the old ones an older program's numbers would pass. (Main cannot be fetched:
            nothing is noted, and the check reads this checkout's pins, whatever main has)
   bring    the known files are copied beside results/raw and moved in with one rename. The originals of scrubbed logs
-           (ddp-raw/), an execution's whole logcat.txt, system.log and an iPhone's crash reports never come along. SESSION.json is written in the
+           (ddp-raw/), an execution's whole logcat.txt, the system log of each launch (run1_logcat.txt; two thirds of a week's
+           bytes, and no number is read from it), system.log and an iPhone's crash reports never come along. SESSION.json is written in the
            form the job's own sessions have (dashboard-job-session.v1, platform ddp), with the run's own account of
            its jobs and of the rows without a number under `cloud_week`; amounts of money stay behind
   post     scripts/dashboard_post.py over the dir: session_check, the commit with results/summary, and each later step as
@@ -90,6 +91,7 @@ OS_NAME = {"android": "android", "ios": "ios"}      # the folder's last word -> 
 # what a campaign dir of results/raw holds; anything else in the folder stays where it is and is named in the output
 TOP_FILES = re.compile(r"(?:SESSION\.json|list\.cells|extra-pins\.json|FAILURES\.txt|FLAGGED\.txt|SKIPPED\.txt|console_[^/]+\.txt)")
 TOP_DIRS = re.compile(r"app-path-[\w-]+|device-jsonl|ddp")
+LAUNCH_LOG = r"(?:^|/)run\d+(?:_p\d+)?_logcat\.txt$"      # what the whole phone wrote during one launch
 RECORDS = ("app-path-*", "device-jsonl")           # where scripts/build_summary.py reads them
 POST_WRITES = {"REVIEW.md", "text_screen.json", "reply_fell.json"}     # files the post adds to a dir
 HOURS = datetime.timedelta(hours=1)
@@ -395,6 +397,10 @@ def counted_before(repo, name, records):
 
 # ---------------------------------------------------------------- what comes along
 
+def stays_behind():
+    return re.compile(f"{archives.LEFT_OUT.pattern}|{LAUNCH_LOG}")
+
+
 def files_of(folder):
     """-> ({path in the folder: its file}, the top names left behind). A link is never followed."""
     out, left = {}, []
@@ -411,7 +417,7 @@ def files_of(folder):
                 rel = os.path.relpath(file, folder)
                 if os.path.islink(file):
                     raise Refused(f"{rel} is a link")
-                if not archives.LEFT_OUT.search(rel.replace(os.sep, "/")):
+                if not stays_behind().search(rel.replace(os.sep, "/")):
                     out[rel] = file
     return out, left
 
@@ -659,7 +665,7 @@ def from_archive(args, name, source, bucket=None):
         import run_ddp
         try:
             for sid in sorted(missing):
-                cloud.pull_outputs(bucket, os.path.join(folder, "ddp"), sid, sid, limits=limits, left_out=archives.LEFT_OUT)
+                cloud.pull_outputs(bucket, os.path.join(folder, "ddp"), sid, sid, limits=limits, left_out=stays_behind())
         except archives.Invalid as exc:
             raise Refused(f"session outputs: {exc}") from exc
         except (cloud.StoreError, OSError, SystemExit) as exc:

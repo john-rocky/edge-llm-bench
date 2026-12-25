@@ -2794,17 +2794,16 @@ class ImportWeeks(unittest.TestCase):
         self.fake.objects[base + "/../../../../outside"] = b"bad"
         self.assertIn("not taken", self.take("--check", code=1)[0])
         del self.fake.objects[base + "/../../../../outside"]
-        # The log of the whole phone stays in the bucket and does not count toward the limit.
+        # The logs of the whole phone stay in the bucket and do not count toward the limit.
         with mock.patch.object(cloud_week_import.archives, "MAX_BYTES", 1 << 20):
             with mock.patch.object(cloud_week_import.archives, "LEFT_OUT", re.compile("no such name")):
                 self.assertIn("not taken: session outputs: too many", self.take("--check", code=1)[0])
             self.assertEqual(self.take("--no-post"), [f"cloud-week import: {fixtures.ULTRA}: taken (--no-post)"])
         taken = self.raw / fixtures.ULTRA
         self.assertFalse((taken / "ddp-raw").exists())
-        self.assertEqual(json.loads((taken / "ddp/scrub.json").read_text())["total"]["files"], 2)
+        self.assertEqual(json.loads((taken / "ddp/scrub.json").read_text())["total"]["files"], 0)
         self.assertIn("ro.serialnoSha256", next(taken.rglob("provenance.txt")).read_text())
-        self.assertNotRegex(next(taken.rglob("run1_logcat.txt")).read_text(), "TESTPHONE|192.168")
-        self.assertFalse(any(name.endswith(("/system.log", "/logcat.txt")) for name in self.fake.fetched))
+        self.assertFalse(any(name.endswith(("/system.log", "logcat.txt")) for name in self.fake.fetched))
 
     def test_an_unpublished_phone_with_and_without_another_repository(self):
         name = fixtures.ULTRA.replace("pa3q-35", "tokay-35")
@@ -2861,7 +2860,7 @@ class PhoneArchives(unittest.TestCase):
                 with tarfile.open(fileobj=io.BytesIO(run.store.read(f"raw/{folder.name}.tar.gz"))) as tar:
                     found = {m.name.partition("/")[2]: tar.extractfile(m).read().decode() for m in tar if m.isfile()}
                 self.assertEqual(found, {rel: rel for rel in keep})
-                self.assertEqual(set(found), set(cloud_week_import.files_of(str(folder))[0]))
+                self.assertEqual({rel for rel in found if not rel.endswith("_logcat.txt")}, set(cloud_week_import.files_of(str(folder))[0]))
 
 
 class EarlierRun(unittest.TestCase):
