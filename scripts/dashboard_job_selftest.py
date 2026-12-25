@@ -9862,6 +9862,15 @@ def turns_case(tmp, dj):
     kept = end.timestamp() - info["beside_end"][0]
     ok(kept == 3600 + dj.hold_eta.GATE_RESERVE_S + dj.hold_eta.CAP_WAIT_S,
        f"the runner leaves time for one more list after the first numbers ({kept} s)")
+    # Two lists behind them fit, a long and a short one. The plan gives the long one up; the runner must not keep its time all the same.
+    lengths = {path: 7200, "b": 7200, "c": 7200, "d": 3600}
+    info = {"beside_space": (True, {}, {}), "beside_here": {path, "b", "c", "d"}}
+    with mock.patch.object(dj, "first_need", lambda s, f: (0, 14400 if f == path and any(r.beside for r in s.stages[1].rows) else lengths[f])), \
+            mock.patch.object(dj.hold_eta, "ran_so", return_value=True):
+        dj.rotation_of({}, "one", phone, args, info, [sitting], 19200, 19200, end, ran=set(), current=path)
+    kept = end.timestamp() - info["beside_end"][0]
+    ok(info["beside_rest"] == {} and round(kept) == 19200 - 15840,
+       f"first numbers have the time in the run that the plan gave them, and a tenth more ({kept} s, {info['beside_rest']})")
     with mock.patch.object(dj.side_by_side, "in_turns", side_effect=ImportError("no names")), contextlib.redirect_stdout(io.StringIO()) as said:
         s26 = schedule["devices"]["s26"]
         rough = [dj.turns_env("s26", s26, f, {**e, "A": "1"}, {"A": "1"}) for f, e in (

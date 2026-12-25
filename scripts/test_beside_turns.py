@@ -116,6 +116,21 @@ class Time(unittest.TestCase):
         self.assertEqual(bt.keep("abc", need, nights, first_numbers=True), 4)
         self.assertEqual(bt.keep("abcd", need, nights._replace(apart=True), first_numbers=True), 4)
 
+    def test_the_run_leaves_first_numbers_the_time_the_plan_gave_them(self):
+        build, nights = "engine/b99999", bt.Nights(5, 5, 0)
+        for need, more, slow, without in ((dict(a=2, b=2, c=2, d=1), 2, 1, 2), (dict(a=2, b=2, c=1, d=1), 1, 2, 4)):
+            with self.subTest(need=need, slow=slow):
+                allow = {**need, "b": need["b"] * slow}
+                lists = [(f, {build: 0} if f == "a" else {}) for f in need]
+                planned = need["a"] + more
+                self.assertEqual(bt.week(lists, lists, lambda f, off: planned if f == "a" and build not in off else need[f], nights)[1], {})
+                self.assertEqual(bt.keep("abcd", need.get, nights, allow.get, True), without)
+                self.assertGreater(planned, 5 - without)        # it would end before its plan does
+                self.assertAlmostEqual(bt.keep("abcd", need.get, nights, allow.get, True, planned), 5 - bt.LATE * planned)
+                self.assertEqual(bt.keep("abcd", need.get, nights, allow.get, True, 5), 0)
+                self.assertEqual(bt.keep("abcd", need.get, nights, allow.get, False, planned), bt.keep("abcd", need.get, nights, allow.get))
+        self.assertEqual(bt.keep("abcd", lambda f: 1, nights, None, True, 1), 3)      # a later end stays
+
     def test_first_numbers_take_both_builds_of_a_list_before_the_next_list(self):
         cpu, gpu = "engine/cpu", "engine/gpu"
         lists = [(f, {gpu: 0, cpu: 0}) for f in "ba"]

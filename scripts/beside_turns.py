@@ -18,6 +18,7 @@ import re
 
 TURN, TIME = "turn", "time"
 FIRST_NUMBERS = 1       # so many lists may give way for first numbers, in all: they come first in the next week
+LATE = 1.1              # a run with first numbers may take so many times its planned length before its newer rows give way
 
 # the nights that count for the lists of a phone. tonight, night: seconds this night and a whole one have after the anchor
 # phase; after: how many whole ones follow; reserve: what the evening keeps free for each run, wait: how long a
@@ -58,13 +59,18 @@ def enough_lists(got, due, total, first_numbers):
     return set(due).issubset(got)
 
 
-def keep(order, need, nights, allow=None, first_numbers=False):
+def keep(order, need, nights, allow=None, first_numbers=False, planned=None):
     """Seconds to leave tonight after the first run for the same lists as with pinned rows alone, one fewer when its lines are first
     numbers (enough_lists). Only an end just before a list would no longer fit can matter: try zero, then the lengths of tonight's successive lists.
-    Also try the longer estimates for unfamiliar lists. Never let the allowance itself rule out a list that fits."""
+    Also try the longer estimates for unfamiliar lists. Never let the allowance itself rule out a list that fits.
+    `planned`: the seconds `week` gave the first run with its lines. First numbers have them whatever those estimates say, and a tenth
+    more (LATE): what the plan gave, the run does not take back."""
+    spare = _keep(order, need, nights, allow or need, first_numbers)
     if allow:
-        return max(_keep(order, allow, nights, allow, first_numbers), _keep(order, need, nights, allow, first_numbers))
-    return _keep(order, need, nights, need, first_numbers)
+        spare = max(_keep(order, allow, nights, allow, first_numbers), spare)
+    if first_numbers and planned:
+        spare = min(spare, max(nights.tonight - LATE * planned, 0.0))
+    return spare
 
 
 def _keep(order, need, nights, allow, first_numbers):

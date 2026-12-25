@@ -2521,7 +2521,8 @@ spare for all of them. So before each run the job settles which lists take their
   (the Galaxy S26), the rows that would give a list its first numbers of a runtime's newest
   release may cost one list, one in all at each look. They go list by list, each with all
   the builds that fit. The list that gives way comes first in the next week. Without this
-  a full week has no time for most first numbers, week after week.
+  a full week has no time for most first numbers, week after week. Such rows stay in as
+  long as their run takes no more than a tenth longer than planned.
 - **The evening sends as if there were no such rows.** It counts each list by its pinned
   rows, so the night has the files of every list it would have them of otherwise, and
   settles then which one gives way.
