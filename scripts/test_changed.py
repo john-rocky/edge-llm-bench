@@ -446,6 +446,14 @@ class Tree(unittest.TestCase):
         return {when: [(a["median"], b["median"], a["n"]) for a, b in pairs]
                 for when, pairs in found.get(("Phone", "GPU", "LiteRT-LM", "short", "decode"), {}).items()}
 
+    def test_same_release_with_a_different_fixed_prompt_is_no_move(self):
+        for day, speed, suffix in ((1, 100, ""), (2, 50, "+text-prompt"), (3, 60, "+text-prompt")):
+            self.sitting(f"2026-12-0{day}-dashboard-a", day, 1, speed, task="native-benchmark-1024x256", harness_stamp="cli" + suffix)
+        self.counted()
+        found = count_moves.count(count_moves.measurements(self.root))
+        self.assertEqual([(a["median"], b["median"]) for a, b in found["Phone", "GPU", "LiteRT-LM", "long", "prefill"]["next night"]],
+                         [(500, 600)])
+
     def test_alike_measurements_are_compared_and_only_their_counted_runs(self):
         self.sitting("2026-12-01-dashboard-a", 1, 1, 100)
         self.sitting("2026-12-01-dashboard-b", 1, 5, 90)

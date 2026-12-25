@@ -52,6 +52,14 @@ class Conditions(unittest.TestCase):
             self.assertIsNone(self.times(sets(20, 21, **one) + sets(40, 41, first=2, **other)))
         self.assertEqual(self.times(sets(20, 21, context_tokens="") + sets(40, 41, first=2))[:2], (2.05, 6), "a length that is not on record may be the same")
 
+    def test_fixed_prompts_are_named_and_never_paired_across_kinds(self):
+        task = "native-benchmark-1024x256"
+        fill = sets(20, 21, 22, 23, task=task)
+        text = sets(200, 201, 202, 203, task=task, harness_stamp="cli+litert-cap-engine+text-prompt")
+        for rows, label in ((fill, "one token, repeated"), (text, "a text"), (sets(20, 21, 22, 23, task=task, arm="mlx-swift"), "random tokens")):
+            self.assertEqual(of(rows)["FIXTURE-MAC", "GPU", task, "decode_tps"]["prompt"], label)
+        self.assertEqual(self.times(fill + text, task=task), (1.15, 12, 2))
+
     def test_two_known_states_of_the_engine_are_no_pair(self):
         """What a state is worth has a line of its own (render_leaderboard.state_line). With a phone's second passes beside its older first ones here too, this line would grow every week."""
         phone, on = {"plat": "android", "arm": "litert-lm-gpu", "task": SHORT}, {"place": "GPU", "device": "FIXTURE-ANDROID", "task": SHORT}

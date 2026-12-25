@@ -1087,6 +1087,13 @@ def week_cases(d: dict) -> None:
     eq([ml.week(where, without) == ml.week(where, d) for where in ("android", "ios", "mac")], [False, True, True], "week: ... and changes no other list")
     for where in ml.WEEK:
         got = ml.week(where, d)
+        with patch.object(ml, "TEXT_FOR_ALL", True):
+            switched = ml.week(where, d)
+        rows = [r for job in got["jobs"] for r in job["rows"]]
+        expected = [r + (" native-prompt=text" if r.split()[1] == "litert-lm" and r.split()[3].startswith("native-benchmark-")
+                         and " native-prompt=text" not in r else "") for r in rows]
+        eq(expected != rows, True, f"week {where}: the usual list still has filled prompts")
+        eq([r for job in switched["jobs"] for r in job["rows"]], expected, f"week {where}: text for every fixed LiteRT-LM prompt")
         names = [j["model"] for j in got["jobs"]]
         placed = {m["id"]: ml.week_plan(m, where)["order"] for m in d["models"] if "order" in ml.week_plan(m, where)}
         first = [n for n in sorted(placed, key=placed.get) if n in names]

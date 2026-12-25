@@ -40,6 +40,8 @@ FORCED, CHAT = "native-benchmark-1024x256", "short-chat"
 
 # what the bench changed: (arm, task, the record before, the record after, what a reader is told)
 CHANGES = {
+    "fixed prompt": ("litert-lm-gpu", FORCED, {}, {"metrics.harnessStamp": STAMP + "+text-prompt", "conditions.nativePrompt": "text"},
+                     "LiteRT-LM reads a text instead of filling the prompt with one token."),
     "cores": ("litert-lm-cpu", FORCED, {"conditions.cpuAffinity": "taskset 7c"}, {"conditions.cpuAffinity": "none"},
               "On any core; before, cores 2 to 6 only."),
     "file of the release": ("llama.cpp", FORCED, {"engineVersion": "b13368"}, {"engineVersion": "b13368-snapdragon"},
@@ -296,6 +298,19 @@ class EveryPlace(Case):
         self.assertEqual(same_way.changes(new, rested), ["120 seconds of rest ahead of the pass that counts; before, no rest between the passes"])
         self.assertTrue(same_way.changes(stamped, {**new, "harness": STAMP + "+four-pass"}))      # the middle of passes 2 to 4 is another number
 
+    def test_the_same_release_with_a_text_has_no_drop(self):
+        import drops
+        arm, task, before, after, _ = CHANGES["fixed prompt"]
+        names = self.history(arm, task, before, after, nights=1)
+        row = self.rows()[-1]
+        series = dict(device=row["device"], model_id=row["model_id"], arm=arm, task=task)
+        ask = drops.reader(self.results.path)
+        for metric, value in (("prefill_tps", 500), ("decode_tps", 50)):
+            result = ask(series, names[-1], "v0.21.0", metric, value, "v0.21.0")
+            self.assertFalse(result["worse"])
+            self.assertNotIn("no such number", result["words"])
+            self.assertIn(result["word"], (drops.NONE, "not compared"))
+
     def test_the_weekly_watch_compares_across_no_change(self):
         metrics = {"decode_tps": "higher", "prefill_tps": "higher", "mem_peak_mb": "lower"}
         for name, (arm, task, before, after, words) in CHANGES.items():
@@ -304,6 +319,8 @@ class EveryPlace(Case):
                 names = self.history(arm, task, before, after, nights=1)
                 points = self.points()
                 watch.link_previous(points, tuple(metrics), metrics)
+                if name == "fixed prompt":
+                    self.assertIsNone(points[-1]["vs_prev"]["prefill_tps"]["pct"])
                 step = points[-1]["vs_prev"]["decode_tps"]
                 self.assertEqual((step["pct"], step["prev_campaign"], points[-2]["vs_prev"]["decode_tps"]["prev_campaign"]), (None, None, names[-3]))
                 series = [{"device": "d", "model": "m", "task": task, "backend": "b", "points": points}]

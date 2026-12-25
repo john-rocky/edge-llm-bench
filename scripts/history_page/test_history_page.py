@@ -492,6 +492,17 @@ class HistoryPage(unittest.TestCase):
         patch.start()
         self.addCleanup(patch.stop)
 
+    def test_fixed_prompt_in_run_details(self):
+        for text, words in ((False, "one token, repeated"), (True, "a text")):
+            self.fresh()
+            self.results.session("2026-12-23", [("litert-lm-gpu", "v0.21.0", 100, 1000, {"way": "+text-prompt" if text else ""}),
+                                                ("llama.cpp-gpu", "b13368", 80, 900)], run="0001")
+            front, details = self.page().split('<details class="runs"', 1)
+            for prompt in (words, "random tokens"):
+                sentence = f"The program read {prompt}."
+                self.assertIn(sentence, details)
+                self.assertNotIn(sentence, front)
+
     def test_the_file_sampler_takes_the_rank_and_leaves_the_colours(self):
         self.results.session("2026-12-23", [("litert-lm-gpu", "v0.21.0", 100, 1000, {"sampler": "model file: temperature 0.6"}),
                                            ("llama.cpp-gpu", "b13500", 108, 1000)], run="0001")

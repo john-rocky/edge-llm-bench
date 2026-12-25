@@ -39,6 +39,14 @@ class Folders(unittest.TestCase):
         variables.start()
         self.addCleanup(variables.stop)
 
+    def test_fixed_length_prompt(self):
+        task = "native-benchmark-1024x256"
+        self.assertEqual(rc.read(record()).prompt, "")
+        self.assertEqual(rc.read(record(task=task)).prompt, "one token, repeated")
+        self.assertEqual(rc.read(record(task=task, nativePrompt="text")).prompt, "a text")
+        for arm in ("llama.cpp", "mlx-swift", "core-ai-ane"):
+            self.assertEqual(rc.read(record(runtime=arm, task=task)).prompt, "random tokens")
+
     def test_a_weekly_mac_file_fills_a_missing_checksum_and_reports_a_disagreement(self):
         path = self.home / "speeds.jsonl"
         ran = record(runtime="mlx-swift", file="")

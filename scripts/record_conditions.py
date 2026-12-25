@@ -31,7 +31,7 @@ from types import SimpleNamespace
 import measured_files
 from measured_files import one_hash, parts  # noqa: F401  (the Windows runner imports parts)
 import model_bits
-from bench_common import LITERT_CPU_THREADS, atomic_write, engine_of, plain_arm, text_prompt
+from bench_common import LITERT_CPU_THREADS, TEXT_PROMPT, atomic_write, engine_of, plain_arm, text_prompt
 
 ENGINE_DEFAULT = "engine default"   # conditions.threads of a run that set no number (the Android runner's word)
 OLD_FILES = measured_files.OLD_FILES
@@ -67,6 +67,18 @@ def core_ai(record):
 
 def on_cpu(record):
     return CPU.search(plain_arm(record.get("runtime"))) is not None
+
+
+def prompt_words(row):
+    """What a fixed-length run read, from a record or a summary row."""
+    if not (row.get("task") or "").startswith("native-benchmark-"):
+        return ""
+    if engine_of(row["runtime"]) != "litert-lm":
+        return "random tokens"
+    stamp = (row.get("metrics") or {}).get("harnessStamp") or row.get("harnessStamp")
+    if (row.get("conditions") or {}).get("nativePrompt") == "text" or text_prompt(row) or TEXT_PROMPT in (stamp or ""):
+        return "a text"
+    return "one token, repeated"
 
 
 def clock_words(platform, task, arm, name, metric, row):
@@ -265,11 +277,11 @@ def session_folder(path):
 
 
 def read(record, path=None):
-    """The conditions of a stored record -> threads, sha256, repo, revision, context, run, runs, and why: {name: its source}."""
+    """The conditions of a stored record -> threads, sha256, repo, revision, context, prompt, run, runs, and why: {name: its source}."""
     conditions = (record.get("conditions") or {}) if is_app(record) else {}
     count, count_why = threads(record)
     file = model_file(record, path and session_folder(path))
-    return SimpleNamespace(threads=count, sha256=file.sha256, repo=file.repo, revision=file.revision, context=context(record),
+    return SimpleNamespace(threads=count, sha256=file.sha256, repo=file.repo, revision=file.revision, context=context(record), prompt=prompt_words(record),
                            run=conditions.get("run"), runs=conditions.get("runs"), why={"threads": count_why, "file": file.why})
 
 

@@ -20,6 +20,7 @@ import first_screen
 import measured_files
 import records
 import profile_next
+from record_conditions import prompt_words
 import render_leaderboard as judge
 from bench_common import (KNOWN_WRONG, KNOWN_WRONG_AT, KNOWN_WRONG_HEAD, build_words, bandwidth_ceiling, share_of_rows, bandwidth_utilization,
                           fmt_bw, logical_model)
@@ -2409,6 +2410,8 @@ def run_block(data, rt, line, older=False):
     out = [f"<h4>{esc(rt)} {esc(version_name(p['engine']))}{' (another model file)' if older else ''}</h4>"]
     facts = [f"File: <code>{esc(p['file'] or p['model_id'])}</code> from <code>{esc(line['repo'])}</code>, {esc(p['bits']['text'])}.",
              esc(f"Measured {day(p['captured'])}, {plural(len(p['runs']), 'run')} counted of {len(p['rows'])}.")]
+    if prompt := prompt_words(p["rows"][0]):
+        facts.append(esc(f"The program read {prompt}."))
     if build_words(p["arm"]):
         facts.append(esc(f"{build_words(p['arm'])}."))
     if p["build"] and p["build"] != p["engine"]:

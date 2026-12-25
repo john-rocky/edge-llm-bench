@@ -6,7 +6,7 @@ and beside it devices/collapsed-replies.tsv, the sets in which a reply collapsed
     scripts/count_conditions.py --write      write the table; exit 3 where a line became more than a tenth wider: somebody has to look at that pair
     scripts/count_conditions.py --check      exit 1 where the records make a line more than a tenth wider than the stored table has it, or a line or a collapsed reply is not in it
 
-A row = device by the name a page shows (a lab's phone and our own of one name are one device), place, runtime, release, model id, model file and task. A set = its
+A row = device by the name a page shows (a lab's phone and our own of one name are one device), place, runtime, release, model id, model file, task and kind of prompt. A set = its
 runs in one folder, on one device, with one context length; its number is the one a page would show for that set alone (render_leaderboard.cell_row). Two sets of one
 row are a pair, whatever was not alike between them. No pair: two known context lengths that differ, two checksums under one file name, Google's
 package for Windows and our own build of its release (render_leaderboard.of_package), which are never one set either, and two known states of the
@@ -29,13 +29,14 @@ import statistics
 import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from record_conditions import prompt_words  # noqa: E402
 import render_leaderboard as board  # noqa: E402
 from bench_common import in_cells  # noqa: E402
 
 FEWEST, WIDER, COLLAPSED = 5, 1.1, 0.15
 FELL = ("campaign", "device", "runtime", "release", "model_id", "model_file", "task", "lowest", "best")
-FIELDS = ("device", "place", "task", "number", "times", "pairs", "rows", "middle", "runtime", "release", "model_id", "model_file", "set_a", "value_a", "set_b", "value_b", "conditions")
-Row = collections.namedtuple("Row", "device place runtime release model_id model_file task")
+FIELDS = ("device", "place", "task", "number", "times", "pairs", "rows", "middle", "runtime", "release", "model_id", "model_file", "set_a", "value_a", "set_b", "value_b", "conditions", "prompt")
+Row = collections.namedtuple("Row", "device place runtime release model_id model_file task prompt")
 Pair = collections.namedtuple("Pair", "times row a b conditions")
 
 
@@ -58,7 +59,7 @@ def numbers(rows, out=frozenset()):
     for r in rows:
         name, where = os.path.basename(r["campaign"].rstrip("/")), board.place(r["platform"], r["runtime"])
         if (name, where) not in disturbed and board.before_repair(r) not in moved and not {(name, r["runtime"], "all"), (name, "*", "all")} & out:
-            row = Row(board.shown_device(r["device"]), where, r["runtime"], r["engine_version"], r["model_id"], os.path.basename(r["model_file"].rstrip("/")), r["task"])
+            row = Row(board.shown_device(r["device"]), where, r["runtime"], r["engine_version"], r["model_id"], os.path.basename(r["model_file"].rstrip("/")), r["task"], prompt_words(r))
             sets[row, (name, r["device"], r["context_tokens"], board.of_package(r))].append(r)
     found, fell = collections.defaultdict(dict), collapsed(rows)       # the whole set of a collapsed reply gives its row no number
     for (row, one), runs in sets.items():
@@ -109,7 +110,7 @@ def table(found):
             words = " | ".join(f"{name} ({len(its)} pairs, {len(set(its))} rows)" for name, its in sorted(seen.items(), key=lambda s: (-len(s[1]), s[0])))
             lines[device, place, task, metric] = dict(zip(FIELDS, (
                 device, place, task, metric, f"{top.times:.4f}", len(these), len(rows), f"{statistics.median(p.times for p in these):.4f}", top.row.runtime, top.row.release, top.row.model_id,
-                top.row.model_file, top.a[0], f"{top.a[1]:.6g}", top.b[0], f"{top.b[1]:.6g}", words)))
+                top.row.model_file, top.a[0], f"{top.a[1]:.6g}", top.b[0], f"{top.b[1]:.6g}", words, top.row.prompt)))
     return lines
 
 

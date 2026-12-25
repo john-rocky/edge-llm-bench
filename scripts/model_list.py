@@ -1075,10 +1075,14 @@ def left_out(f: dict, task: str) -> list[str]:
     return [f"exclude={why}" for why in too_short(f, task)]
 
 
+# Turn this on to give every fixed-length LiteRT-LM run a text, including models without experts.
+TEXT_FOR_ALL = False
+
+
 def native_prompt(runtime, task, ref):
     """Use exactly the file-name rule that marks a filled prompt on the leaderboard."""
     from render_leaderboard import _EXPERTS
-    return ["native-prompt=text"] if runtime == "litert-lm" and task.startswith("native-benchmark-") and _EXPERTS.search(ref) else []
+    return ["native-prompt=text"] if runtime == "litert-lm" and task.startswith("native-benchmark-") and (TEXT_FOR_ALL or _EXPERTS.search(ref)) else []
 
 
 def platform_rows(d: dict, platform: str, weekly: bool | None = None,
@@ -1906,10 +1910,10 @@ def week_rows(where: str, label: str, arms: dict, missing: dict[str, str], base:
                 out.append(f"mac mlx-lm {python['repo']} {task} runs=3{rest} revision={python['revision']}")
     for r, why in missing.items():
         for place in (["backend=cpu"], ["backend=gpu"]) if (where, r) == ("android", "litert-lm") else ([],):  # its rows there name one
-            out.append(" ".join([where, r, base, WEEK_FORCED, *place, f"exclude={re.sub(r'[^A-Za-z0-9]+', '-', why)}", *last]))
+            out.append(" ".join([where, r, base, WEEK_FORCED, *place, f"exclude={re.sub(r'[^A-Za-z0-9]+', '-', why)}", *last, *native_prompt(r, WEEK_FORCED, "")]))
     if no_gpu:
         on = ["backend=gpu"] if where == "android" else []
-        out.append(" ".join([where, "litert-lm", base, WEEK_FORCED, *on, f"exclude={re.sub(r'[^A-Za-z0-9]+', '-', no_gpu)}", *last]))
+        out.append(" ".join([where, "litert-lm", base, WEEK_FORCED, *on, f"exclude={re.sub(r'[^A-Za-z0-9]+', '-', no_gpu)}", *last, *native_prompt("litert-lm", WEEK_FORCED, "")]))
     return out
 
 
