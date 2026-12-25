@@ -567,11 +567,20 @@ Show measurements under the new name right away. For each runtime and processor
 without a trial here, say “not tried on this Mac”. Leave off speed factors and
 faster-form marks. Use the provisional 5% width and say it has not been measured.
 
-Stage the public files and both Python MLX versions. Run each list once by hand.
-One round runs each group in both directions.
+After `./bench setup`, install both Python MLX versions and ONNX Runtime GenAI
+as described in `dashboard-cells-v1.md` and `ortgenai-arm-v1.md`. Stage the
+public models in a folder reserved for these lists. The staging command checks
+the files against this checkout and keeps 25 GB free. Give it `--check` to
+check them offline. Run each list once by hand in the same shell. One round
+runs each group in both directions.
 
 ```sh
 catalog=matrices/new-mac-forms.catalog.json
+stage="$HOME/.cache/edge-llm-bench/new-mac"
+BENCH_EXTRA_CATALOG=$catalog python3 scripts/stage_mac.py --root "$stage" \
+  matrices/new-mac-forms.cells matrices/new-mac-forms-large.cells matrices/sampler-mac.cells
+export BENCH_MODELS_DIR="$stage/models" BENCH_COREAI_MODELS_DIR="$stage/core-ai"
+export HF_HUB_CACHE="$stage/hub" HF_HUB_OFFLINE=1
 BENCH_EXTRA_CATALOG=$catalog ./bench matrix matrices/new-mac-forms.cells --platform mac --campaign new-mac-forms
 BENCH_EXTRA_CATALOG=$catalog ./bench matrix matrices/new-mac-forms-large.cells --platform mac --campaign new-mac-forms-large
 ./bench matrix matrices/sampler-mac.cells --platform mac --campaign new-mac-sampler
