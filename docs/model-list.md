@@ -227,6 +227,10 @@ name when the older one leaves.
 
 `python3 scripts/newest_files.py` is `newer` with the answer check, made for a daily job. It compares sha256, never names.
 
+On a Mac, `python3 scripts/newest_files.py --install-schedule [HH:MM]` starts the search every day at the time you give (default 02:00), and `python3 scripts/newest_files.py --remove-schedule` stops the schedule.
+On Linux, put `0 2 * * * cd /path/to/edge-llm-bench && python3 scripts/newest_files.py --commit` in your crontab.
+Both use `--commit`, which asks you to put aside changes to the lists or answer records first, then commits only the lists and records in `results/answer-check` it changed, with the news lines as its message, and never pushes.
+
 | What happened | What it does | Its line |
 |---|---|---|
 | a file is new | starts the file's answer check, here or in a queue | `found: ...` |
@@ -257,7 +261,7 @@ repository: `left out: ...`. It reads the accounts named in `scripts/left_out.py
 program reads the result with `newest_files.left_out()`, which asks no Hub.
 
 The lines are printed and added to `newest-files-news.txt`, each once: `newest-files.json` holds what earlier starts did. The
-command commits nothing. `git status` shows what a person or a job has to commit: the lists and, in `results/answer-check`, the records.
+command by itself commits nothing. `git status` shows what a person or a job has to commit: the lists and, in `results/answer-check`, the records.
 It ends with 0 when all steps worked, also when a file did not pass.
 
 Without a setting the check runs where the command runs: it downloads the file, asks four questions and deletes it. A check that has not

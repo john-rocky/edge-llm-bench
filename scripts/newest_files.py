@@ -17,7 +17,7 @@ so: model_list.gpu_form) that has no speed from a Mac yet, new or not, it
      (scripts/left_out.py), and prints a line when new ones come.
 
 A second start tells and queues nothing twice (newest-files.json remembers). When Hugging Face does not answer it says so, and
-ends with 1. It commits nothing: `git status` shows the changed lists and the new answer records.
+ends with 1. Without --commit it commits nothing: `git status` shows the changed lists and the new answer records.
 
 Settings, in ops/local-paths.json or as environment variables. Without the first two the check runs here.
 
@@ -176,12 +176,12 @@ def ask(runtime: str, ref: str, revision: str, sha256: str, server: str, backend
 
 
 # ---------------------------------------------------------------- the day
-def bring(pending: dict[str, dict]) -> int:
-    """Take the finished records of the files that wait for one into results/answer-check -> how many."""
+def bring(pending: dict[str, dict]) -> list[Path]:
+    """Take the finished records of the files that wait for one into results/answer-check -> their new paths."""
     command = setting("answer_collect")
     if not command or not pending:
-        return 0
-    count = 0
+        return []
+    made = []
     with tempfile.TemporaryDirectory(prefix="newest-files-") as tmp:
         run(command, "answer_collect", folder=tmp)
         for path in sorted(Path(tmp).rglob("*.json")):
@@ -197,8 +197,8 @@ def bring(pending: dict[str, dict]) -> int:
             if not to.exists():
                 to.parent.mkdir(parents=True, exist_ok=True)
                 to.write_text(path.read_text())
-                count += 1
-    return count
+                made.append(to)
+    return made
 
 
 def left_out_path() -> Path:
@@ -258,7 +258,7 @@ def unended(f: dict) -> str:
     return f", {'one answer was' if count == 1 else f'{count} answers were'} cut at the limit of {answer_check.LIMIT} tokens" if count else ""
 
 
-def start_check(f: dict, one: dict, today: str, server: str) -> None:
+def start_check(f: dict, one: dict, today: str, server: str) -> Path | None:
     """Queue the check of a file, or run it here."""
     ref, queue = newer_files.ref_of(f), setting("answer_queue")
     if not REF.fullmatch(ref):
@@ -267,8 +267,7 @@ def start_check(f: dict, one: dict, today: str, server: str) -> None:
         raise Failed(f"{ref}: a file in {len(ml.shards(f))} parts is asked by hand: scripts/answer_check.py")
     if not queue:
         print(f"asks {ref} here", flush=True)
-        ask(f["runtime"], ref, f["revision"], f["sha256"], server, minutes=CHECK_MINUTES)
-        return
+        return ask(f["runtime"], ref, f["revision"], f["sha256"], server, minutes=CHECK_MINUTES)
     gb = f["bytes"] / 1e9
     run(queue, "answer_queue", name=f"answer-check-{f['sha256'][:12]}", memory_gb=math.ceil(1.5 * gb + 4), disk_gb=math.ceil(2.3 * gb + 1),
         command=shlex.join(["python3", "scripts/newest_files.py", "ask", f["runtime"], ref, "--revision", f["revision"], "--sha256", f["sha256"]]))
@@ -283,7 +282,31 @@ def context_of(f: dict) -> tuple[int, int, tuple[int, ...]]:
     return r["limit"], r["kv_bytes_per_token"], tuple(r["prefill"])
 
 
-def day(a, today: str) -> int:
+def git(*args: str) -> str:
+    done = subprocess.run(["git", "--literal-pathspecs", *args], cwd=ROOT, capture_output=True, text=True)
+    if done.returncode:
+        raise Failed(f"git {args[0]}: {done.stderr.strip() or done.stdout.strip()}")
+    return done.stdout
+
+
+def changed(paths: set[Path]) -> list[str]:
+    if not paths:
+        return []
+    names = sorted(str(p.relative_to(ROOT)) for p in paths)
+    status = git("status", "--porcelain", "--no-renames", "-z", "--untracked-files=all", "--", *names)
+    return [entry[3:] for entry in status.split("\0") if entry]
+
+
+def clean(paths: set[Path]) -> None:
+    if dirty := changed(paths):
+        raise Failed("commit or put aside your changes first: " + ", ".join(dirty))
+
+
+def day(a, today: str, commit=False) -> int:
+    lists, records = set(), set()
+    if commit:
+        clean({ml.LIST, model_files.BITS_FILE, long_inputs.FILES_FILE, ANSWERS})
+
     kept = json.loads(a.state.read_text()) if a.state.exists() else {}
     state = copy.deepcopy(kept)
     known, d = json.loads(model_files.BITS_FILE.read_text()), ml.load()
@@ -302,7 +325,9 @@ def day(a, today: str) -> int:
     if not a.dry_run:
         try:
             answered = {sha for _, sha, _ in ml.records()}      # and not what was told: a list that was not committed lost its records
-            if n := bring({sha: x for sha, x in state.items() if x.get("asked") and sha not in answered}):
+            if brought := bring({sha: x for sha, x in state.items() if x.get("asked") and sha not in answered}):
+                records.update(brought)
+                n = len(brought)
                 print(f"{n} answer record{'s' if n > 1 else ''} came in")
                 ml.records.cache_clear()
         except Failed as e:
@@ -357,7 +382,8 @@ def day(a, today: str) -> int:
                 continue
             asks += 1
         try:
-            start_check(f, one, today, a.llama_server)
+            if path := start_check(f, one, today, a.llama_server):
+                records.add(path)
             if one.get("asked"):    # remembered at once: whatever happens below, it is not queued a second time
                 kept[f["sha256"]] = {**one, "found": kept.get(f["sha256"], {}).get("found")}
                 save(a.state, kept)
@@ -415,7 +441,15 @@ def day(a, today: str) -> int:
             lengths += 1
         except (OSError, ValueError, struct.error, IndexError, http.client.HTTPException) as e:
             stopped(f"the context length of {newer_files.ref_of(f)} was not read ({type(e).__name__}: {str(e)[:160]}): the long-input lists leave it out")
-    if errors := ml.store(d, known):
+
+    def before_write(paths):
+        lists.update(paths)
+        if lengths:
+            lists.add(long_inputs.FILES_FILE)
+        clean(lists)
+
+    errors = ml.store(d, known, before_write) if commit else ml.store(d, known)
+    if errors:
         print("\n".join(["not done: the list was not written, and nothing below is told as news yet:", *errors, *news]))
         return 1
     if lengths:
@@ -429,12 +463,21 @@ def day(a, today: str) -> int:
         with open(a.news, "a", encoding="utf-8") as out:
             out.write("".join(f"{today} {x}\n" for x in late_news))
         print("\n".join(late_news))
+    if commit and (paths := changed(lists | records)):
+        message = "\n".join(news + late_news) or "Update the tracked model files and their answer checks"
+        if present := [path for path in paths if (ROOT / path).exists()]:
+            git("add", "-N", "--", *present)
+        print(git("commit", "--only", "-m", message, "--", *paths).strip())
     return 0 if well else 1
 
 
-def main() -> int:
+def main(argv=None) -> int:
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
-    ap.add_argument("--dry-run", action="store_true", help="say what is new; ask, queue and write nothing")
+    mode = ap.add_mutually_exclusive_group()
+    mode.add_argument("--install-schedule", nargs="?", const="02:00", metavar="HH:MM", help="on a Mac run daily with --commit (default 02:00)")
+    mode.add_argument("--remove-schedule", action="store_true", help="remove the Mac schedule for new files")
+    mode.add_argument("--commit", action="store_true", help="commit only the lists and answer records written here, without pushing")
+    mode.add_argument("--dry-run", action="store_true", help="say what is new; ask, queue and write nothing")
     ap.add_argument("--raw", type=Path, default=ROOT / "results" / "raw", help="the folder of the stored runs (default: results/raw)")
     ap.add_argument("--state", type=Path, default=ROOT / "newest-files.json", help="what earlier starts did")
     ap.add_argument("--news", type=Path, default=ROOT / "newest-files-news.txt", help="the file the lines for a person are added to")
@@ -446,7 +489,32 @@ def main() -> int:
     p.add_argument("--revision", required=True)
     p.add_argument("--sha256", required=True)
     p.add_argument("--backend", choices=("cpu", "gpu"), default="cpu", help="where the file runs (default: cpu)")
-    a = ap.parse_args()
+    a = ap.parse_args(argv)
+    if a.cmd and (a.install_schedule is not None or a.remove_schedule or a.commit):
+        ap.error("the schedule and --commit are for the daily search only")
+    if a.install_schedule is not None or a.remove_schedule:
+        if sys.platform != "darwin":
+            ap.error("the schedule needs a Mac. For Linux see docs/model-list.md")
+        from cloud_week.schedule import LaunchAgent
+        command = [sys.executable, str(Path(__file__).resolve()), "--commit"]
+        for option, path, default in (("--state", a.state, ROOT / "newest-files.json"), ("--news", a.news, ROOT / "newest-files-news.txt"),
+                                      ("--raw", a.raw, ROOT / "results/raw")):
+            if path != default:
+                command += [option, str(path.absolute())]
+        if a.llama_server != "llama-server":
+            command += ["--llama-server", a.llama_server]
+        agent = LaunchAgent(command, "newest-files")
+        try:
+            if a.remove_schedule:
+                print("Schedule removed." if agent.remove() else "There was no schedule.")
+            else:
+                if not re.fullmatch(r"([01]\d|2[0-3]):[0-5]\d", a.install_schedule):
+                    ap.error("give a time like 02:00")
+                notes = agent.install(None, *map(int, a.install_schedule.split(":")))
+                print(f"New files are checked daily at {a.install_schedule}. Read {agent.log}.", *notes, sep="\n")
+            return 0
+        except (ValueError, OSError) as exc:
+            ap.error(str(exc))
     if a.cmd == "ask":
         try:
             path = ask(a.runtime, a.ref, a.revision, a.sha256, a.llama_server, a.backend)
@@ -461,7 +529,11 @@ def main() -> int:
         except BlockingIOError:
             print("another start of this command is at work: this one did nothing")
             return 1
-        return day(a, datetime.datetime.now(datetime.timezone.utc).date().isoformat())  # the Hub's day
+        try:
+            return day(a, datetime.datetime.now(datetime.timezone.utc).date().isoformat(), a.commit)  # the Hub's day
+        except (Failed, OSError) as exc:
+            print(f"newest files: {exc}", file=sys.stderr)
+            return 1
 
 
 if __name__ == "__main__":

@@ -63,17 +63,17 @@ def command(settings):
 class LaunchAgent:
     name = "a launch agent of this user"
 
-    def __init__(self, answers=None):
-        self.answers = answers
-        self.label = "com.edge-llm-bench.answers" if answers else LABEL
+    def __init__(self, program=None, job="answers"):
+        self.program = program
+        self.label = f"com.edge-llm-bench.{job}" if program else LABEL
         self.file = Path.home() / "Library/LaunchAgents" / f"{self.label}.plist"
-        self.log = Path.home() / "Library/Logs/edge-llm-bench" / ("answers.log" if answers else "cloud-week.log")
+        self.log = Path.home() / "Library/Logs/edge-llm-bench" / (f"{job}.log" if program else "cloud-week.log")
         self.domain = f"gui/{os.getuid()}"
 
     def content(self, settings, hour, minute):
         # Interactive: macOS slows the processor and the disk for every other kind of job, and this one is timed.
         return plistlib.dumps({
-            "Label": self.label, "ProgramArguments": self.answers or command(settings), "WorkingDirectory": str(ROOT),
+            "Label": self.label, "ProgramArguments": self.program or command(settings), "WorkingDirectory": str(ROOT),
             "EnvironmentVariables": carried(), "StartCalendarInterval": {"Hour": hour, "Minute": minute},
             "ProcessType": "Interactive", "RunAtLoad": False,
             "StandardOutPath": str(self.log), "StandardErrorPath": str(self.log)}).decode()

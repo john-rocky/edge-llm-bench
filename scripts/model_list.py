@@ -2337,7 +2337,7 @@ def with_beside(outputs: dict[Path, str]) -> tuple[dict[Path, str], list[str]]:
     return out, left
 
 
-def write(d: dict, known: dict | None = None) -> None:
+def write(d: dict, known: dict | None = None, before_write=None) -> None:
     """Prepare all generated files and check for collisions before saving the list."""
     d["models"].sort(key=lambda m: (m["params_b"] or 0, m["base"].lower()))
     bits = known or json.loads(model_files.BITS_FILE.read_text())
@@ -2356,6 +2356,9 @@ def write(d: dict, known: dict | None = None) -> None:
     outputs, left = with_beside(outputs)
     obsolete = [path for path in (ROOT / "matrices" / "rungs").glob(RUNG_GLOB)
                 if path not in outputs and marked_rung(path)]
+    obsolete += [path for path in (ROOT / "matrices").glob(CUT_GLOB) if path not in outputs]
+    if before_write:
+        before_write({LIST, CATALOG, SCHEDULE, PHONE_WEEK, model_files.BITS_FILE, *outputs, *filter(marked_rung, obsolete)})
     if known is not None:
         write_if_changed(model_files.BITS_FILE, json.dumps(dict(sorted(known.items())), indent=1) + "\n")
     save(d)
@@ -2363,7 +2366,6 @@ def write(d: dict, known: dict | None = None) -> None:
         write_if_changed(path, content)
     write_if_changed(SCHEDULE, schedule)
     write_if_changed(PHONE_WEEK, phone_week)
-    obsolete += [path for path in (ROOT / "matrices").glob(CUT_GLOB) if path not in outputs]
     for path in obsolete:
         if marked_rung(path):
             path.unlink()
@@ -2695,12 +2697,12 @@ def read_answers(d: dict) -> None:
         prune_extras(m)
 
 
-def store(d: dict, known: dict | None) -> list[str]:
+def store(d: dict, known: dict | None, before_write=None) -> list[str]:
     """Write the list and all that is made from it. What is wrong with it, and then nothing is written."""
     if errors := validate(d, known):
         return errors
     try:
-        write(d, known)
+        write(d, known, before_write)
     except ValueError as e:
         return [str(e)]
     return []

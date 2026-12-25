@@ -109,6 +109,79 @@ class NewestFiles(test_newer_files.MadeUpHub):
         return [x for x in ml.platform_rows(self.d, "android")[0] if x.startswith("android litert-lm ") and f" {task} " in x]
 
     # ------------------------------------------------------------ nothing, and no Hub
+    def test_schedule_and_help(self):
+        import plistlib
+        from cloud_week import schedule
+        with mock.patch.object(schedule, "run", return_value=(0, "")), mock.patch.object(Path, "home", return_value=self.top), \
+                mock.patch.object(sys, "platform", "darwin"), redirect_stdout(io.StringIO()) as out, redirect_stderr(io.StringIO()):
+            plist = self.top / "Library/LaunchAgents/com.edge-llm-bench.newest-files.plist"
+            for args, hour, minute in (([], 2, 0), (["23:45"], 23, 45)):
+                self.assertEqual(nf.main(["--install-schedule", *args]), 0)
+                job = plistlib.loads(plist.read_bytes())
+                self.assertEqual(job["StartCalendarInterval"], dict(Hour=hour, Minute=minute))
+                self.assertEqual(job["ProgramArguments"], [sys.executable, str(Path(nf.__file__).resolve()), "--commit"])
+                self.assertTrue(job["StandardOutPath"].endswith("/newest-files.log"))
+            with self.assertRaises(SystemExit):
+                nf.main(["--install-schedule", "24:00"])
+            self.assertEqual(nf.main(["--remove-schedule"]), 0)
+            self.assertFalse(plist.exists())
+            with self.assertRaises(SystemExit):
+                nf.main(["--help"])
+            guide = (nf.ROOT / "docs/model-list.md").read_text().split("### Every day, without a person")[1]
+            for option in ("--install-schedule", "--remove-schedule", "--commit"):
+                self.assertIn(option, out.getvalue())
+                self.assertIn(option, guide)
+
+    def test_commit_just_this_search(self):
+        listing, old = self.top / "tracked.json", self.top / "old.cells"
+        self.records = self.top / "results/answer-check"
+        for target, key, value in ((nf, "ROOT", self.top), (nf, "ANSWERS", self.records), (ml, "LIST", listing),
+                                   (nf.model_files, "BITS_FILE", self.top / "bits.json")):
+            self.enterContext(mock.patch.object(target, key, value))
+        nf.model_files.BITS_FILE.write_text(json.dumps(self.known))
+        nf.git("init", "-q")
+        nf.git("config", "user.name", "Test")
+        nf.git("config", "user.email", "test@localhost")
+        for path in (listing, old, self.top / "notes"):
+            path.write_text("before")
+        nf.git("add", ".")
+        nf.git("commit", "-qm", "before")
+        (self.top / "notes").write_text("staged")
+        nf.git("add", "notes")
+        (self.top / "notes").write_text("more")
+        sha = self.publish(self.name, "b", "c")
+        self.settings = {}
+
+        def ask(runtime, ref, *args, **kwargs):
+            path = self.records / "day/result.json"
+            path.parent.mkdir(parents=True)
+            path.write_text(json.dumps(record(ref, sha)))
+            return path
+
+        def store(d, known, before_write):
+            before_write({listing, old})
+            listing.write_text(json.dumps(d))
+            old.unlink(missing_ok=True)
+            return self.store(d, known)
+
+        self.leaves.side_effect = [["left out: another file"], []]
+        with mock.patch.object(ml, "store", store), mock.patch.object(nf, "ask", ask), redirect_stdout(io.StringIO()):
+            self.assertEqual(nf.main(["--commit"]), 0)
+            self.assertEqual(set(nf.git("diff", "--name-only", "HEAD^", "HEAD").splitlines()),
+                             {"tracked.json", "old.cells", "context-lengths.json", "results/answer-check/day/result.json"})
+            lines = (self.top / "newest-files-news.txt").read_text().splitlines()
+            self.assertEqual(nf.git("log", "-1", "--format=%B").strip().splitlines(), [x.split(" ", 1)[1] for x in lines])
+            self.assertEqual(len(lines), 3)
+            self.assertEqual(nf.git("show", ":notes"), "staged")
+            self.assertEqual((self.top / "notes").read_text(), "more")
+            self.assertEqual(nf.main(["--commit"]), 0)
+            self.assertEqual(nf.git("rev-list", "--count", "HEAD").strip(), "2")
+            listing.write_text("mine")
+            with redirect_stderr(io.StringIO()) as err:
+                self.assertEqual(nf.main(["--commit"]), 1)
+            self.assertIn("tracked.json", err.getvalue())
+            self.assertEqual(listing.read_text(), "mine")
+
     def test_nothing_new(self):
         self.hub[self.repo][0] = "a" * 40       # a commit that leaves the file as it is
         before = copy.deepcopy(self.d)
