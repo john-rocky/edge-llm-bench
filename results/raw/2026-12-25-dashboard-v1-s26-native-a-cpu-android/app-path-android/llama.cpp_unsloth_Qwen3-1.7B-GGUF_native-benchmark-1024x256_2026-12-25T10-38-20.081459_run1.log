@@ -1,0 +1,417 @@
+===LAUNCH 1/2 prefill===
+CPUPOLICY policy0 3628800 0 1 2 3 4 5
+CPUPOLICY policy6 4742400 6 7
+CPUMAX 3628800 4742400
+CPUTIME 1798194937.602795
+CPUPART /data/local/tmp/llmbench/engines/b13368-snapdragon/lib/libggml-cpu.so 
+VmHWM:	 2389016 kB
+VmRSS:	 2389016 kB
+Cpus_allowed_list:	0-7
+CPUMAX 3628800 3974400
+CPUTIME 1798194938.640736
+VmHWM:	 2389016 kB
+VmRSS:	 2389016 kB
+Cpus_allowed_list:	0-7
+CPUMAX 3628800 3859200
+CPUTIME 1798194939.153258
+VmHWM:	 2389016 kB
+VmRSS:	 2389016 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 2389016 kB
+VmRSS:	 2389016 kB
+Cpus_allowed_list:	0-7
+CPUMAX 3628800 4742400
+CPUTIME 1798194940.171788
+VmHWM:	 2389016 kB
+VmRSS:	 2389016 kB
+Cpus_allowed_list:	0-7
+CPUMAX 3628800 3648000
+CPUTIME 1798194940.680612
+VmHWM:	 2390040 kB
+VmRSS:	 2390040 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 2390040 kB
+VmRSS:	 2390040 kB
+Cpus_allowed_list:	0-7
+CPUMAX 3628800 3859200
+CPUTIME 1798194941.698200
+VmHWM:	 2390040 kB
+VmRSS:	 2390040 kB
+Cpus_allowed_list:	0-7
+CPUMAX 3628800 3648000
+CPUTIME 1798194942.207315
+VmHWM:	 2390040 kB
+VmRSS:	 2390040 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 2390040 kB
+VmRSS:	 2390040 kB
+Cpus_allowed_list:	0-7
+CPUMAX 3398400 3859200
+CPUTIME 1798194943.226079
+VmHWM:	 2390040 kB
+VmRSS:	 2390040 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 2390288 kB
+VmRSS:	 2390288 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 2390288 kB
+VmRSS:	 2390288 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 2390288 kB
+VmRSS:	 2390288 kB
+Cpus_allowed_list:	0-7
+CPUMAX 3187200 3129600
+CPUTIME 1798194945.263060
+VmHWM:	 2390288 kB
+VmRSS:	 2390288 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 2390288 kB
+VmRSS:	 2390288 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 2390288 kB
+VmRSS:	 2390288 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 2390288 kB
+VmRSS:	 2390288 kB
+Cpus_allowed_list:	0-7
+CPUMAX 2745600 2668800
+CPUTIME 1798194947.302557
+VmHWM:	 2390288 kB
+VmRSS:	 2390288 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 2390288 kB
+VmRSS:	 2390288 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 2390288 kB
+VmRSS:	 2390288 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 2390288 kB
+VmRSS:	 2390288 kB
+Cpus_allowed_list:	0-7
+CPUMAX 2496000 2438400
+CPUTIME 1798194949.349083
+VmHWM:	 2390288 kB
+VmRSS:	 2390288 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 2390288 kB
+VmRSS:	 2390288 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 2390288 kB
+VmRSS:	 2390288 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 2390288 kB
+VmRSS:	   72532 kB
+Cpus_allowed_list:	0-7
+CPUMAX 2227200 2227200
+CPUTIME 1798194951.402555
+===ENGINE_OUTPUT===
+ggml_opencl: selected platform: 'QUALCOMM Snapdragon(TM)'
+
+ggml_opencl: device: 'QUALCOMM Adreno(TM) 840 (OpenCL 3.0 Adreno(TM) 840)'
+ggml_opencl: default device: 'QUALCOMM Adreno(TM) 840 (OpenCL 3.0 Adreno(TM) 840)'
+ggml-hex: Loading driver libcdsprpc.so
+ggml-hex: using CDSP domain: instance-id 0 id 1000 name 'nsp1000'
+ggml-hex: Hexagon backend (experimental) : allocating new registry : ndev 1
+ggml-hex: Hexagon Arch version v81, DMA64 enabled
+ggml-hex: device 0: HTP0 (phys=0, virt=0, domain=nsp1000:1000)
+[
+  {
+    "build_commit": "7b923e60a",
+    "build_number": 13368,
+    "cpu_info": "CPU",
+    "gpu_info": "QUALCOMM Adreno(TM) 840, Hexagon",
+    "backends": "OpenCL,HTP",
+    "model_filename": "/data/local/tmp/llmbench/models/unsloth_Qwen3-1.7B-GGUF_Qwen3-1.7B-Q4_K_M.gguf",
+    "model_type": "qwen3 1.7B Q4_K - Medium",
+    "model_size": 1101457408,
+    "model_n_params": 1720574976,
+    "n_batch": 2048,
+    "n_ubatch": 512,
+    "n_threads": 4,
+    "cpu_mask": "0x0",
+    "cpu_strict": false,
+    "poll": 50,
+    "type_k": "f16",
+    "type_v": "f16",
+    "n_gpu_layers": 0,
+    "n_cpu_moe": 0,
+    "split_mode": "layer",
+    "main_gpu": 0,
+    "no_kv_offload": false,
+    "flash_attn": -1,
+    "devices": "none",
+    "tensor_split": "0.00",
+    "tensor_buft_overrides": "none",
+    "load_mode": "auto",
+    "lazy_mode": "auto",
+    "embeddings": false,
+    "no_op_offload": 0,
+    "no_host": false,
+    "repack": true,
+    "fit_target": 0,
+    "fit_min_ctx": 0,
+    "n_prompt": 1024,
+    "n_gen": 0,
+    "n_depth": 0,
+    "test_time": "2026-12-25T10:35:38Z",
+    "avg_ns": 7134663330,
+    "stddev_ns": 0,
+    "avg_ts": 143.524642,
+    "stddev_ts": 0.000000,
+    "samples_ns": [ 7134663330 ],
+    "samples_ts": [ 143.525 ]
+  }
+]
+EXIT_CODE=0
+
+===LAUNCH 2/2 decode===
+CPUPOLICY policy0 3628800 0 1 2 3 4 5
+CPUPOLICY policy6 4742400 6 7
+CPUMAX 3628800 4742400
+CPUTIME 1798195072.193410
+CPUPART /data/local/tmp/llmbench/engines/b13368-snapdragon/lib/libggml-cpu.so 
+VmHWM:	 2418548 kB
+VmRSS:	 2418548 kB
+Cpus_allowed_list:	0-7
+CPUMAX 3628800 3974400
+CPUTIME 1798195073.230526
+VmHWM:	 2418548 kB
+VmRSS:	 2418548 kB
+Cpus_allowed_list:	0-7
+CPUMAX 3628800 4185600
+CPUTIME 1798195073.743216
+VmHWM:	 2418548 kB
+VmRSS:	 2418548 kB
+Cpus_allowed_list:	0-7
+CPUMAX 3628800 3763200
+CPUTIME 1798195074.251295
+VmHWM:	 2418548 kB
+VmRSS:	 2418548 kB
+Cpus_allowed_list:	0-7
+CPUMAX 3628800 3648000
+CPUTIME 1798195074.760293
+VmHWM:	 2418548 kB
+VmRSS:	 2418548 kB
+Cpus_allowed_list:	0-7
+CPUMAX 3628800 3974400
+CPUTIME 1798195075.268768
+VmHWM:	 2419060 kB
+VmRSS:	 2419060 kB
+Cpus_allowed_list:	0-7
+CPUMAX 3628800 3648000
+CPUTIME 1798195075.777156
+VmHWM:	 2419060 kB
+VmRSS:	 2419060 kB
+Cpus_allowed_list:	0-7
+CPUMAX 3628800 4512000
+CPUTIME 1798195076.285903
+VmHWM:	 2419060 kB
+VmRSS:	 2419060 kB
+Cpus_allowed_list:	0-7
+CPUMAX 3628800 3648000
+CPUTIME 1798195076.794659
+VmHWM:	 2419060 kB
+VmRSS:	 2419060 kB
+Cpus_allowed_list:	0-7
+CPUMAX 3628800 3763200
+CPUTIME 1798195077.305132
+VmHWM:	 2419060 kB
+VmRSS:	 2419060 kB
+Cpus_allowed_list:	0-7
+CPUMAX 3398400 3859200
+CPUTIME 1798195077.814375
+VmHWM:	 2419060 kB
+VmRSS:	 2419060 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 2533560 kB
+VmRSS:	 2533560 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 2533560 kB
+VmRSS:	 2533560 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 2533560 kB
+VmRSS:	 2533560 kB
+Cpus_allowed_list:	0-7
+CPUMAX 3187200 3129600
+CPUTIME 1798195079.854405
+VmHWM:	 2533560 kB
+VmRSS:	 2533560 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 2533560 kB
+VmRSS:	 2533560 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 2533560 kB
+VmRSS:	 2533560 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 2533560 kB
+VmRSS:	 2533560 kB
+Cpus_allowed_list:	0-7
+CPUMAX 2745600 2668800
+CPUTIME 1798195081.900889
+VmHWM:	 2533560 kB
+VmRSS:	 2533560 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 2533560 kB
+VmRSS:	 2533560 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 2533560 kB
+VmRSS:	 2533560 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 2533560 kB
+VmRSS:	 2533560 kB
+Cpus_allowed_list:	0-7
+CPUMAX 2227200 2227200
+CPUTIME 1798195083.951883
+VmHWM:	 2533560 kB
+VmRSS:	 2533560 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 2533560 kB
+VmRSS:	 2533560 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 2533560 kB
+VmRSS:	 2533560 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 2533560 kB
+VmRSS:	 2533560 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 2533560 kB
+VmRSS:	 2533560 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 2533560 kB
+VmRSS:	 2533560 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 2533560 kB
+VmRSS:	 2533560 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 2533560 kB
+VmRSS:	 2533560 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 2533560 kB
+VmRSS:	 2533560 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 2533560 kB
+VmRSS:	 2533560 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 2533560 kB
+VmRSS:	 2533560 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 2533560 kB
+VmRSS:	 2533560 kB
+Cpus_allowed_list:	0-7
+CPUMAX 2112000 2112000
+CPUTIME 1798195090.134487
+VmHWM:	 2533560 kB
+VmRSS:	 2533560 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 2533560 kB
+VmRSS:	 2533560 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 2533560 kB
+VmRSS:	 2533560 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 2533560 kB
+VmRSS:	 2533560 kB
+Cpus_allowed_list:	0-7
+CPUMAX 1996800 1977600
+CPUTIME 1798195092.198607
+VmHWM:	 2533560 kB
+VmRSS:	 2533560 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 2533560 kB
+VmRSS:	 2533560 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 2533560 kB
+VmRSS:	 2533560 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 2533560 kB
+VmRSS:	 2533560 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 2533560 kB
+VmRSS:	 2533560 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 2533560 kB
+VmRSS:	 2533560 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 2533560 kB
+VmRSS:	 2533560 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 2533560 kB
+VmRSS:	 2533560 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 2533560 kB
+VmRSS:	 2533560 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 2533560 kB
+VmRSS:	 2533560 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 2533560 kB
+VmRSS:	 2533560 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 2533560 kB
+VmRSS:	 2533560 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 2533560 kB
+VmRSS:	 2533560 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 2533560 kB
+VmRSS:	 2533560 kB
+Cpus_allowed_list:	0-7
+===ENGINE_OUTPUT===
+ggml_opencl: selected platform: 'QUALCOMM Snapdragon(TM)'
+
+ggml_opencl: device: 'QUALCOMM Adreno(TM) 840 (OpenCL 3.0 Adreno(TM) 840)'
+ggml_opencl: default device: 'QUALCOMM Adreno(TM) 840 (OpenCL 3.0 Adreno(TM) 840)'
+ggml-hex: Loading driver libcdsprpc.so
+ggml-hex: using CDSP domain: instance-id 0 id 1000 name 'nsp1000'
+ggml-hex: Hexagon backend (experimental) : allocating new registry : ndev 1
+ggml-hex: Hexagon Arch version v81, DMA64 enabled
+ggml-hex: device 0: HTP0 (phys=0, virt=0, domain=nsp1000:1000)
+[
+  {
+    "build_commit": "7b923e60a",
+    "build_number": 13368,
+    "cpu_info": "CPU",
+    "gpu_info": "QUALCOMM Adreno(TM) 840, Hexagon",
+    "backends": "OpenCL,HTP",
+    "model_filename": "/data/local/tmp/llmbench/models/unsloth_Qwen3-1.7B-GGUF_Qwen3-1.7B-Q4_K_M.gguf",
+    "model_type": "qwen3 1.7B Q4_K - Medium",
+    "model_size": 1101457408,
+    "model_n_params": 1720574976,
+    "n_batch": 2048,
+    "n_ubatch": 512,
+    "n_threads": 4,
+    "cpu_mask": "0x0",
+    "cpu_strict": false,
+    "poll": 50,
+    "type_k": "f16",
+    "type_v": "f16",
+    "n_gpu_layers": 0,
+    "n_cpu_moe": 0,
+    "split_mode": "layer",
+    "main_gpu": 0,
+    "no_kv_offload": false,
+    "flash_attn": -1,
+    "devices": "none",
+    "tensor_split": "0.00",
+    "tensor_buft_overrides": "none",
+    "load_mode": "auto",
+    "lazy_mode": "auto",
+    "embeddings": false,
+    "no_op_offload": 0,
+    "no_host": false,
+    "repack": true,
+    "fit_target": 0,
+    "fit_min_ctx": 0,
+    "n_prompt": 0,
+    "n_gen": 256,
+    "n_depth": 1024,
+    "test_time": "2026-12-25T10:37:52Z",
+    "avg_ns": 10449159136,
+    "stddev_ns": 1437989187,
+    "avg_ts": 24.733791,
+    "stddev_ts": 3.403807,
+    "samples_ns": [ 9432347236, 11465971037 ],
+    "samples_ts": [ 27.1406, 22.3269 ]
+  }
+]
+EXIT_CODE=0
