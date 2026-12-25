@@ -120,7 +120,10 @@ class Checkout(unittest.TestCase):
                 self.assertIn("\tsent: ", line)
                 return
             time.sleep(0.1)
-        self.fail(f"no completed send in {log}")
+        said = self.logs / "morning-check.out"
+        alive = subprocess.run(["ps", "-eo", "pid,etime,stat,args"], capture_output=True, text=True).stdout.splitlines()
+        self.fail(f"no completed send in {log}\n" + "\n".join([line for line in alive if self.tmp.name in line] or ["no sender lives"])
+                  + "\n" + (said.read_text()[-2000:] if said.exists() else "nothing was written"))
 
     def at_push(self, body):
         """A hook of this computer that does BODY when the heartbeat's branch is pushed, and nothing for main."""

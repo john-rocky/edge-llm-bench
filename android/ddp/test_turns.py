@@ -312,7 +312,7 @@ class Unit(Lab):
         waits = [rec["conditions"]["ddp"]["clockWaitSeconds"] for rec in cpu]
         self.assertEqual(waits[0], 100)
         # of the 50 s a launch on the GPU took 10 s, or 20 s where it has two programs, and the launch on the CPU itself 10 s
-        self.assertEqual(waits[1:], [30, 30, 20, 20, 30, 30])
+        self.assertEqual(waits[1:], [30, 30, 20, 20, 30, 30], [rec["conditions"]["ddp"] for rec in recs])
         self.assertFalse([rec for rec in recs if rec not in cpu and "clockBack" in rec["conditions"]["ddp"]], "a launch on the GPU does not wait")
         for rec in cpu:
             flags = [flag for flag in rec["conditions"]["protocolFlags"] if flag.startswith("second-program")]
