@@ -5,6 +5,7 @@
   python3 scripts/validate_cells.py --require-anchor matrices/release-regression-litert.cells
   python3 scripts/validate_cells.py --catalog catalog.json matrices/apple-warm-matrix.cells
   python3 scripts/validate_cells.py --check-rungs b a c g k
+  python3 scripts/validate_cells.py --check-forms
 
 --catalog: output of `yardstick list --json`; model ids are checked against it (and against
 BENCH_EXTRA_CATALOG's ids, when that env names an extra catalog file)
@@ -1156,6 +1157,109 @@ def validate_file(path, catalog=None, require_anchor=False, schedule_path=DEFAUL
     return errors, warnings
 
 
+FORM_REASON = re.compile(r"^# runs (\S+(?: \S+)*) instead of (\S+): \S")
+PINNED = "the pinned build"      # what a row runs that names no build
+
+
+ON_PURPOSE = {"exclude", "anchor", "beside", "pair"}      # the words of a row that needs no reason for its form (check_forms)
+
+
+def form_of_row(x, row, version):
+    """What a list row runs in place of a `fastest` line of the table: a model file, a build label or PINNED; None where it runs that form or a list cannot
+    tell. version: the release behind the row, None where no registry names one. A list tells the file, the model, the task and, for
+    the engines whose labels say which of a release's builds it is (PIN_KINDS), the build; what else a line asks for only a record can say."""
+    import fastest_forms
+    plat, rt, mid, task, opts = row
+    label = opts.get("engine-build")
+    whole = rt in PIN_KINDS or " + " in (version or "")      # "onnxruntime-genai 0.17.0 (release aar) + onnxruntime-android 1.30.0 (Maven)" is what a record has too
+    told = {"model_file": opts.get("file", ""), "model_id": mid, "task": task, **({"engine_version": version} if version and whole else {})}
+    missed = [[c for c in group if c[0] in told and (c[2] in told[c[0]].lower()) != c[1]] for group in x["shows"]]
+    if missed and all(missed):
+        file = all(any(column == "model_file" for column, _, _ in group) for group in missed)
+        return told["model_file"] if file and told["model_file"] else label or PINNED
+    return (label or PINNED) if version and fastest_forms.older(version, x["release"]) else None
+
+
+def check_forms(root=ROOT, schedule_path=DEFAULT_SCHEDULE):
+    """The rows of the lists that run which run another build or file than the fastest public form of their runtime for that device and processor
+    (methodology/fastest-forms.tsv) -> (errors, one a list, build or file and form; warnings; what all rows run, form_count). A list may keep them with a line
+    `# runs <build, file or "the pinned build"> instead of <id>: <why>`, where <id> is the form's first column. A row that says by itself that it is
+    there for a comparison (beside=, pair=), a session's anchor, and a row that a `kept` line of the table covers need none. The first two are not counted
+    either."""
+    import fastest_forms as forms
+    import render_dashboard
+    import render_leaderboard
+    table = forms.table(os.path.join(root, forms.TABLE))
+    read = lambda *parts: json.loads(Path(root, *parts).read_text(encoding="utf-8"))  # noqa: E731
+    pins, lock, windows = read("android", "engine-pins.json"), read("environment.lock.json"), read("windows", "engine-pins.json")
+    with open(schedule_path, encoding="utf-8") as fh:
+        schedule = json.load(fh)
+    sys.path.insert(0, os.path.join(ROOT, "android", "bench"))
+    try:
+        import phone_settings
+    finally:
+        sys.path.pop(0)
+    phones = {dev.get("display"): dev.get("identifier") for dev in schedule["devices"].values()}
+    planned = [*schedule.get("devices", {}).items(), *schedule.get("for_now", {}).get("devices", {}).items()]
+    errors, warnings, rows = [], [], {}
+    for name in lists_that_run(schedule_path, root) if table else ():
+        # the phones that the schedule runs the list on; a list that it does not name may run on every one
+        here = {key: schedule["devices"].get(key, {}).get("display") for key, dev in planned if f'"{name}"' in json.dumps(dev)}
+        lines = (Path(root) / name).read_text(encoding="utf-8").splitlines()
+        reasons, used, other = {(m[1], m[2]) for line in lines if (m := FORM_REASON.match(line))}, set(), Counter()
+        for line in filter(None, (line.split("#", 1)[0].strip() for line in lines)):
+            plat, rt, mid, task, opts = row = parse_line(line)
+            if ON_PURPOSE & set(opts) or forms.OTHER_WORK.match(task):
+                continue
+            arm = render_dashboard.arm_of(plat, rt, opts)
+            devices = {display for key, display in here.items() if key not in parse_exclude_on(opts["exclude-on"])} if "exclude-on" in opts else set(here.values())
+            near = [x for x in table if forms.place_of(x) == (plat, render_leaderboard.place(plat, arm), rt)]
+            mine = [x for x in near if x["devices"] is None or not here or devices & set(x["devices"])]
+            version = opts.get("engine-build") or forms.pinned(plat, rt, pins, lock, windows, pins["android_pins"])
+            if plat == "windows" and rt == "llama.cpp":
+                import run_windows_matrix
+                version = run_windows_matrix.pinned_label(windows[rt], opts.get("backend", ""), windows["windows_pins"][rt])
+            if plat == "android" and rt not in PIN_KINDS:
+                version = pins.get(rt, {}).get(version, {}).get("engine_version") or version
+            def other_form(x):
+                if plat == "android" and rt == "llama.cpp" and x["devices"] and not task.startswith("endurance-"):
+                    for display in x["devices"]:
+                        if here and display not in devices:
+                            continue
+                        own = phone_settings.row_options(rt, opts, phones.get(display), version)
+                        runs = form_of_row(x, row, own.get("engine-build", version))
+                        if runs:
+                            return runs
+                    return None
+                return form_of_row(x, row, version)
+
+            # a generated list has the reasons for all phones, also for one that does not run it
+            used |= reasons & {(form_of_row(x, row, version), x["id"]) for x in near if x["status"] == "fastest" and x not in mine}
+            seen = {"model_file": opts.get("file", ""), "model_id": mid, "task": task, "runtime": arm, "engine_version": version or ""}
+            found = [(runs, x) for x in mine if x["status"] == "fastest" and (runs := other_form(x))]
+            rows[line] = rows.get(line) or found and (rt, render_leaderboard.place(plat, arm)) or None      # a row of a whole list stands in its part too
+            if any(x["status"] == "kept" and forms.fits(x["shows"], seen) for x in mine):
+                continue
+            for runs, x in found:
+                if (runs, x["id"]) in reasons:
+                    used.add((runs, x["id"]))
+                else:
+                    other[rt, runs, x["id"], x["form"]] += 1
+        errors += [f"{name}: {n} {rt} row{'' if n == 1 else 's'} run{'s' if n == 1 else ''} {runs}, and the fastest public form is {form} ({id} in {forms.TABLE}): move "
+                   f"the row{'' if n == 1 else 's'} to it, or write into the list why not: # runs {runs} instead of {id}: ..."
+                   for (rt, runs, id, form), n in sorted(other.items())]
+        warnings += [f"{name}: no row needs this line any more: # runs {runs} instead of {id}: ..." for runs, id in sorted(reasons - used)]
+    return errors, warnings, Counter(rows.values())
+
+
+def form_count(count, lists):
+    """The last line of --check-forms: how many rows of the lists run another form than the fastest public one, with a reason or without."""
+    behind = {where: n for where, n in count.items() if where}
+    said = "; ".join(f"{n} {rt} on the {processor}" for (rt, processor), n in sorted(behind.items(), key=lambda kv: (-kv[1], kv[0])))
+    return (f"{sum(behind.values())} of {sum(count.values())} different rows in {lists} lists run another form than the fastest public one that is known"
+            + (f": {said}." if said else "."))
+
+
 def load_catalog(path):
     """yardstick list --json -> {runtime: [model ids]}, plus the ids of BENCH_EXTRA_CATALOG (the
     extra catalog ModelCatalog.swift appends at load, {runtime: [ModelInfo]}): a yardstick that read
@@ -1303,6 +1407,8 @@ def main():
     ap.add_argument("--check-builds", action="store_true",
                     help="every list that runs names builds of the pinned releases (android/engine-pins.json), or says why not")
     ap.add_argument("--write", action="store_true", help="with --check-builds: move the rows to the pinned builds")
+    ap.add_argument("--check-forms", action="store_true",
+                    help="every list that runs has the fastest public form of each runtime (methodology/fastest-forms.tsv), or says why not")
     ap.add_argument("--catalog", help="yardstick list --json output")
     ap.add_argument("--require-anchor", action="store_true")
     ap.add_argument("--schedule", default=DEFAULT_SCHEDULE,
@@ -1322,8 +1428,22 @@ def main():
         if not errors:
             print(f"OK builds of {len(lists_that_run(args.schedule))} lists")
         return bool(errors)
+    if args.check_forms:
+        errors, warnings, count = check_forms(schedule_path=args.schedule)
+        for w in warnings:
+            print(f"WARN {w}")
+        for e in errors:
+            print(f"ERROR {e}")
+        if not count:
+            print("ERROR nothing was checked: methodology/fastest-forms.tsv is not here, or it names no form")
+            return True
+        lists = len(lists_that_run(args.schedule))
+        if not errors:
+            print(f"OK forms of {lists} lists")
+        print(form_count(count, lists))
+        return bool(errors)
     if not args.files:
-        ap.error("provide cells files, --check-rungs or --check-builds")
+        ap.error("provide cells files, --check-rungs, --check-builds or --check-forms")
     catalog = load_catalog(args.catalog) if args.catalog else None
     failed = False
     for path in args.files:

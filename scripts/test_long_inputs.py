@@ -118,6 +118,7 @@ class Lists(unittest.TestCase):
         def builds(texts):
             return {(r[1], opts(r)["engine-build"]) for t in texts for r in rows_of(t) if "engine-build" in opts(r)}
         want = {(rt, pins["android_pins"][rt] + tail) for rt, tail in (("litert-lm", "-pregpu"), ("llama.cpp", "-snapdragon"))}
+        want.add(("llama.cpp", li.llama_gpu_build(pins)))
         self.assertEqual(builds(self.lists.values()), want)
         self.assertTrue(all(label in pins[rt] for rt, label in want))
         with tempfile.TemporaryDirectory() as td:

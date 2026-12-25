@@ -1777,7 +1777,7 @@ def week_files(d: dict, m: dict, where: str) -> tuple[str | None, dict[tuple[str
 
 
 def llama_gpu_build() -> str:
-    """The llama.cpp build for Adreno GPUs at the pinned release (android/engine-pins.json)."""
+    """The llama.cpp build for Adreno GPUs at the pinned release (android/engine-pins.json), which is what a cloud week installs."""
     pins = json.loads(ENGINE_PINS.read_text())
     build = pins["android_pins"]["llama.cpp"] + "-snapdragon"
     if build not in pins["llama.cpp"]:
@@ -2058,7 +2058,26 @@ def generated(d: dict, known: dict | None = None, fetch: bool = False) -> dict[P
     out.update(long_inputs.lists(d, sys.modules[__name__]))
     from cloud_week import mac_list   # it reads this module
     out[ROOT / "matrices" / mac_list.CELLS.name] = mac_list.text(d)
-    return out
+    return {path: with_reasons(d, text) if path.suffix == ".cells" else text for path, text in out.items()}
+
+
+def with_reasons(d: dict, text: str) -> str:
+    """A generated list with the lines of `runs_instead` that its rows need, under its head: why they run another build than the fastest public
+    form (scripts/validate_cells.py --check-forms)."""
+    lines = text.splitlines(keepends=True)
+    rows = [validate_cells.parse_line(line.split("#", 1)[0].strip()) for line in lines if line.split("#", 1)[0].strip()]
+    runs = {(plat, runtime, opts.get("engine-build") or validate_cells.PINNED) for plat, runtime, _, _, opts in rows if not validate_cells.ON_PURPOSE & set(opts)}
+    why = [f"# runs {x['runs']} instead of {x['instead_of']}: {x['why']}\n" for x in d.get("runs_instead", [])
+           if (x["instead_of"].split("-")[0], x["runtime"], x["runs"]) in runs]
+    for build in sorted({opts.get("engine-build") or "" for plat, runtime, _, _, opts in rows
+                         if (plat, runtime, opts.get("backend")) == ("android", "llama.cpp", "gpu") and not validate_cells.ON_PURPOSE & set(opts)}):
+        pinned, fastest = llama_gpu_build(), long_inputs.llama_gpu_build(json.loads(ENGINE_PINS.read_text()))
+        if build == fastest != pinned:
+            why.append(f"# engine-build {build} stays: the fastest public Snapdragon GPU build (android-gpu-llama.cpp) is ahead of the pin\n")
+        elif build == pinned != fastest:
+            why.append(f"# runs {build} instead of android-gpu-llama.cpp: a cloud week installs the pinned release\n")
+    head = next((n for n, line in enumerate(lines) if not line.startswith("#")), len(lines))
+    return "".join([*lines[:head], *why, *lines[head:]])
 
 
 def k_rung_groups(m: dict, rows: list[str]) -> list[tuple[list[str], int | None]]:
@@ -2423,6 +2442,8 @@ def validate(d: dict, known: dict | None = None) -> list[str]:
     errors += [f"{b}: two models of one base" for b in twice(m["base"].lower() for m in d["models"])]
     errors += [f"make_skip {k}: needs the reason as text" for k, v in d.get("make_skip", {}).items()
                if not isinstance(v, str) or not v.strip()]
+    errors += [f"runs_instead {x}: needs runtime, runs, instead_of and why, each a text" for x in d.get("runs_instead", [])
+               if set(x) != {"runtime", "runs", "instead_of", "why"} or not all(isinstance(v, str) and v.strip() == v and v for v in x.values())]
     errors += [f"{r}: a file listed twice" for r in twice(ref_of(f) for m in d["models"] if not m.get("retired")
                                                           for f in m["files"])]
     keys = set(json.loads(SCHEDULE.read_text())["devices"])

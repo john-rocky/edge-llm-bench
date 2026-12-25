@@ -4,6 +4,7 @@
 # llama.cpp's build for Snapdragon needs an Adreno GPU: such a phone runs it on the GPU and on the CPU. Other phones leave the GPU row out
 # and run the general build for Android on the CPU.
 # The model files, by repository, sha256 and size: ddp-first-v1.files.json.
+# runs b13368-snapdragon instead of android-gpu-llama.cpp: a cloud week installs the pinned release
 android litert-lm litert-community/Qwen3.5-0.8B native-benchmark-1024x256 backend=gpu engine-build=v0.21.0-pregpu regime=warm file=Qwen3.5-0.8B_dynamic_wi8_afp32.litertlm context-tokens=2048 runs=4 cooldown=15 turns=first
 android llama.cpp unsloth/Qwen3.5-0.8B-GGUF native-benchmark-1024x256 backend=gpu engine-build=b13368-snapdragon file=Qwen3.5-0.8B-Q8_0.gguf context-tokens=2048 runs=3 cooldown=15 turns=first
 android litert-lm litert-community/Qwen3.5-0.8B native-benchmark-1024x256 backend=cpu regime=warm file=Qwen3.5-0.8B_dynamic_wi8_afp32.litertlm context-tokens=2048 runs=4 cooldown=15 turns=first

@@ -68,11 +68,21 @@ def asked(task: str) -> int:
 BATTERY_MAX = 36
 
 
-def gpu_build(runtime: str) -> tuple[str, bool]:
-    """(the phone's GPU build of the release the pin table pins for this runtime, whether that table has the build). Both
-    runtimes and LiteRT-LM's CPU rows, which run the pinned build itself, are so at the releases of one table."""
+def llama_gpu_build(pins):
+    """The public Snapdragon GPU release if it is ahead of the Android pin."""
+    import fastest_forms
+    release = pins["android_pins"]["llama.cpp"]
+    for form in fastest_forms.table():
+        if form["id"] == "android-gpu-llama.cpp" and form["status"] == "fastest" and fastest_forms.older(release, form["release"]):
+            release = form["release"]
+    return release + GPU_BUILD["llama.cpp"]
+
+
+def gpu_build(runtime: str, backend="gpu") -> tuple[str, bool]:
+    """The build of this arm and whether the pin table has it."""
     pins = json.loads(PINS.read_text())
-    label = pins["android_pins"][runtime] + GPU_BUILD[runtime]
+    label = (llama_gpu_build(pins) if (runtime, backend) == ("llama.cpp", "gpu")
+             else pins["android_pins"][runtime] + GPU_BUILD[runtime])
     return label, label in pins[runtime]
 
 
@@ -112,8 +122,8 @@ def left_out(runtime: str, backend: str, n: Length) -> str:
 
 def why_not(runtime: str, backend: str, f: dict, platform: str, task: str) -> str:
     """Why a row cannot run, "" = it can."""
-    if platform == "android" and own_build(runtime, backend) and not gpu_build(runtime)[1]:
-        return f"no-{gpu_build(runtime)[0]}-in-android-engine-pins.json"
+    if platform == "android" and own_build(runtime, backend) and not gpu_build(runtime, backend)[1]:
+        return f"no-{gpu_build(runtime, backend)[0]}-in-android-engine-pins.json"
     if runtime == "litert-lm":
         held = FILES.get(f["sha256"], (None,))[0]
         if held is None:
@@ -138,7 +148,8 @@ def rows(m: dict, s: str, platform: str, n: Length, ml, no_sitting: bool = False
                 if backend == "gpu" or runtime == "litert-lm":
                     o.append(f"backend={backend}")
                 if own_build(runtime, backend) and not (why and runtime == "litert-lm"):    # pin_bump.py moves no excluded row's build
-                    o.append(f"engine-build={gpu_build(runtime)[0]}")
+                    build = gpu_build(runtime, backend if not no_sitting else "")[0]
+                    o.append(f"engine-build={build}")
                 if native and runtime == "litert-lm":
                     o.append("regime=warm")     # llama-bench is warm by itself
                 if not native:

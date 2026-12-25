@@ -3,6 +3,7 @@
 # The order: A model without `week` stands behind the models that have it, the newest first, and a limit of money or time drops from the end.
 # The files, by repository, revision, sha256 and size: ddp-weekly-v1.files.json
 # Taken first, and left out last: gemma-4-e2b, gemma-4-e4b
+# runs b13368-snapdragon instead of android-gpu-llama.cpp: a cloud week installs the pinned release
 
 # --- Gemma 4 E2B: followed from release to release, not ranked between runtimes
 #   With each runtime's own file, about 4 bits: the files do not store each weight group at the same number of bits
