@@ -1266,9 +1266,8 @@ The file was written again on 23 December 2026: sha256
 `89b441f8526cae115a3df25929ccb29bd290229160554e116ff5347411adc7f0`, the same
 size. Its five sections are the same bytes as those of the measured file; the
 header holds another time and id, so the sha256 of the whole file differs.
-The stored numbers were measured with the first file, which is no longer kept.
-The file written again has not been run on a phone yet; the list names it for the
-next run.
+The numbers stored before 25 December 2026 were measured with the first file, which
+is no longer kept. The runs of 25 December 2026 used the file written again.
 The sha256 of each section, as `python3 scripts/measured_files.py sections
 <file>` prints it:
 
