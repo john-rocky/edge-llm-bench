@@ -815,6 +815,8 @@ def records_for_execution(job, exec_dir, out_dir, meta):
                     "memoryMedianResidentMB", "memoryPeakResidentMB", *gpu_memory.METRICS, "firstEver")}
                 row["metrics"].update(sample)
                 row["metrics"]["coldRun"] = iteration == 1
+                if et:
+                    row["conditions"]["warm"] = iteration > 1
                 if iteration > 1 and not two_pass and not meta.get("turnsLabel"):     # there, the whole launch does not count
                     row["metrics"].pop("firstEver", None)
             row_cpu_flags = cpu_flags

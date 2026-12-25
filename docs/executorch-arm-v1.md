@@ -198,6 +198,20 @@ cold = one generation in a fresh gemma4_e2e_runner process; the runner has no wa
 Clock: std::chrono::steady_clock; the report prints ms with one decimal under 1 s and seconds with two decimals from 1 s on (10 ms resolution).
 ```
 
+A pass of a launch of several (`conditions.passProgram` names the program) has the same definitions, with these lines in place of
+the runner's on cold, warm and, for Gemma 4, the clock:
+
+```
+cold = pass 1 of an et_llama_passes process, the first after the model is loaded. warm = a later pass of that process: the whole prompt again on the loaded model, from an empty cache (android/executorch/passes.h). Every pass is measured.
+questionToFirstTokenMS = from the generate call to the first token, the prompt's tokenization included.
+```
+
+```
+cold = pass 1 of an et_gemma4_passes process, the first after the model is loaded. warm = a later pass of that process: the whole prompt again on the loaded model, from an empty cache (android/executorch/passes.h). Every pass is measured.
+questionToFirstTokenMS = from the generate call to the first token, the prompt's tokenization included.
+Clock: std::chrono::steady_clock; et_gemma4_passes prints the library's times unrounded, and those are taken.
+```
+
 | Field | Meaning |
 |---|---|
 | `runtime`, `engineVersion`, `engineArtifact` | `executorch-<backend>`; the tag whose pin holds the runner binary's sha256; the sha256 (Mac: `<runner> sha256:<hex>`) |

@@ -1650,6 +1650,7 @@ def executorch_pass_fields(passes, et, budget, declared_context, cpu_threads=Non
         fields[-1]["flags"] = [flag for flag in fields[-1]["flags"] if flag not in parsed["flags"]] if one["read"] else []
     counted = fields[1]
     counted["conditions"]["passProgram"] = parsers.EXECUTORCH_PASS_PROGRAMS[et["runner"]]
+    counted["provenance"]["definitions"] = parsers.EXECUTORCH_DEFINITIONS[counted["conditions"]["passProgram"]]
     counted["flags"] = list(dict.fromkeys(flag for one in fields for flag in one["flags"]))
     return counted
 
@@ -3830,6 +3831,8 @@ def main():
                     "memoryMedianResidentMB", "memoryPeakResidentMB", *gpu_memory.METRICS, "firstEver")}
                 row["metrics"].update(sample)
                 row["metrics"]["coldRun"] = iteration == 1
+                if et:
+                    row["conditions"]["warm"] = iteration > 1
                 if iteration > 1 and not two_pass:
                     row["metrics"]["firstEver"] = False
             if two_pass:

@@ -2114,6 +2114,22 @@ EXECUTORCH_PASS_PROGRAMS = {"llama_main": "et_llama_passes", "gemma4_e2e_runner"
                             EXECUTORCH_NATIVE_RUNNER: "et_native_warm"}
 
 
+def _pass_definitions(runner, program):
+    """Keep the library's rate definitions. The pass program controls the reset and reports its own times."""
+    rates, clock = EXECUTORCH_DEFINITIONS[runner].split("cold = ", 1)
+    if runner == "gemma4_e2e_runner":
+        clock = f"Clock: std::chrono::steady_clock; {program} prints the library's times unrounded, and those are taken."
+    else:
+        clock = clock.splitlines()[-1]
+    return (rates + f"cold = pass 1 of an {program} process, the first after the model is loaded. warm = a later pass of "
+            "that process: the whole prompt again on the loaded model, from an empty cache (android/executorch/passes.h). Every pass "
+            "is measured.\nquestionToFirstTokenMS = from the generate call to the first token, the prompt's tokenization included.\n" + clock)
+
+
+EXECUTORCH_DEFINITIONS.update({program: _pass_definitions(runner, program)
+                              for runner, program in EXECUTORCH_PASS_PROGRAMS.items() if runner != EXECUTORCH_NATIVE_RUNNER})
+
+
 def native_program(regime):
     return EXECUTORCH_PASS_PROGRAMS[EXECUTORCH_NATIVE_RUNNER] if regime == "warm" else EXECUTORCH_NATIVE_RUNNER
 

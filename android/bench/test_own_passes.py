@@ -119,5 +119,20 @@ class ExecuTorch(unittest.TestCase):
         self.assertTrue(checks["protocolFlags"])
 
 
+class Definitions(unittest.TestCase):
+    def test_a_pass_is_not_described_as_the_makers_warm_up(self):
+        doc = (pathlib.Path(__file__).resolve().parents[2] / "docs/executorch-arm-v1.md").read_text(encoding="utf-8")
+        for runner, program in parsers.EXECUTORCH_PASS_PROGRAMS.items():
+            if runner == parsers.EXECUTORCH_NATIVE_RUNNER:
+                continue  # the warm-up is unmeasured
+            maker, own = (parsers.EXECUTORCH_DEFINITIONS[name].split("\n") for name in (runner, program))
+            changed = [line for line in own if line not in maker]
+            self.assertEqual([line.split(" ")[0] for line in changed],
+                             ["cold", "questionToFirstTokenMS"] + ["Clock:"] * (runner == "gemma4_e2e_runner"), program)
+            self.assertIn(f"pass 1 of an {program} process", changed[0])
+            self.assertFalse([word for word in ("--warmup", "no warm regime", "10 ms resolution") if word in "\n".join(own)])
+            self.assertEqual([line for line in maker + own if line not in doc], [], "docs/executorch-arm-v1.md holds them word for word")
+
+
 if __name__ == "__main__":
     unittest.main(verbosity=2)

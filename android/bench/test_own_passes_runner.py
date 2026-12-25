@@ -217,6 +217,8 @@ class Records(unittest.TestCase):
             self.assertAlmostEqual(m["decodeTokensPerSecond"], 127 / 1.020, delta=0.01)
             self.assertAlmostEqual(m["promptTokensPerSecond"], 19 / 0.057, delta=0.01)
             self.assertEqual((c["executorchRunner"], c["passProgram"], c["cpuThreads"]), ("llama_main", "et_llama_passes", 4))
+            self.assertEqual(r["provenance"]["definitions"], parsers.EXECUTORCH_DEFINITIONS["et_llama_passes"])
+            self.assertEqual(c["warm"], not m["coldRun"])
             self.assertAlmostEqual(m["questionToFirstTokenMS"], 57, delta=1)    # the call to the first token
             self.assertGreater(m["memoryPeakEngineReportedMB"], 1000)
         self.assertAlmostEqual(ran.rows[0]["metrics"]["startToFirstWordMS"], 2102.0, delta=1)
