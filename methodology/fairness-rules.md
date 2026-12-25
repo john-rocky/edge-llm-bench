@@ -1273,11 +1273,10 @@ One runtime is called faster only when all of these hold:
    tokens at random against the task, another number of threads, another context length, a number timed in another way, or a build of our own
    that lacks something. A heavy model that was not measured in turn has to pass its own cost too. A file or a build that may be
    faster by nobody knows how much is no such condition: it takes no order away. It is said beside the number and behind the
-   order. The forms that we know stand in `methodology/fastest-forms.tsv`. The size of a form counts only where it was measured
-   with this very model and task, on this device and against the release that the number ran. Then an order has to hold with
-   that size (`form_answer`). A size that is the maker's word, or that comes from another model, text, phone or release, does
-   not count, and a sentence right below the number says that this was not measured here yet (`form_notes`). The same holds for
-   a number of an older release.
+   order. An order must hold against gains in `methodology/fastest-forms.tsv` measured on this device, model, task and release.
+   For a lighter public file, `most` also covers unmeasured replies if the same file change gained here. It uses the ratio of
+   bytes read per step or a larger gain measured on this model. With no gain measured on this model, say only that the file is untried in this task.
+   Other estimates and newer releases get a note only.
 
 Where the rows do not say it already, the words beside an order give the number of launches and counted passes on each side when they differ,
 and the two context lengths when llama-bench took its length from the task. They also give different starting battery levels on an iPhone

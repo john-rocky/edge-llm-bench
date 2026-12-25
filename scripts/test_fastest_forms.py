@@ -404,17 +404,18 @@ class TheTableOfThisRepository(unittest.TestCase):
     def test_mac_file_bound(self):
         lines = forms.load(os.path.join(forms.ROOT, forms.TABLE))
         change = next(x for x in lines if x["id"] == "mac-gpu-llama.cpp-q4_0")
-        # Try a proposed bound on a copy. The published line uses only its measured models.
-        change = dict(change, most="Qwen3 4B: decode_tps 1.101",
-                      shows=[[("model_file", True, "q4_0")], [("model_file", False, "-q4_k_m.gguf")]])
         row = dict(record(), model="Qwen3-4B", model_file="Qwen3-4B-Q4_K_M.gguf", shown="Mac Studio (M4 Max)",
                    place=("mac", "GPU", "llama.cpp"), task="long-context-1024-gen256")
         for other in (dict(shown="another Mac"), dict(place=("mac", "CPU", "llama.cpp")),
                       dict(place=("mac", "GPU", "litert-lm")), dict(model_file="Qwen3-4B-Q5_K_M.gguf"),
-                      dict(model_file="Qwen3-4B-Q4_0-pure.gguf")):
+                      dict(model_file="Qwen3-4B-Q4_0-pure.gguf"), dict(task="short-chat"), dict(task="native-benchmark-1024x256")):
             self.assertFalse(form_answers.answer(dict(row, **other), [change], "decode_tps").foreign)
         got = form_answers.answer(row, [change], "decode_tps")
         self.assertEqual((got.foreign, got.factor), (True, 1.101))
+        self.assertIsNone(fastest_forms.known(row, [change]))
+        self.assertEqual(board.note_words("another public form of llama.cpp " + board._form_size(got)), "lighter file not run here")
+        self.assertIn("lighter file", board._form_size(got))
+        self.assertNotRegex(board._form_size(got), r"\d|times|faster")
         self.assertEqual([form_answers.kind(got, lead) for lead in (1.065, 1.088, 1.153, 1.16)], [2, 2, 2, 3])
 
     def test_mac_measurements_belong_to_one_chip(self):

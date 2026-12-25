@@ -138,6 +138,7 @@ NOTE_WORDS = tuple(sorted(NOTE_WORDS, key=lambda pair: -len(pair[0])))
 NOTE_PATTERNS = (
     (r"a faster public form of .+? is known; it has not been measured here yet", "a faster form not measured here"),
     (r"a faster public form of .+? is known; this number was not measured in it", "another form measured faster"),
+    (r"another public form of .+? is a lighter file that has not been run here", "lighter file not run here"),
     (r"another public form of .+? may be ", "another form may be faster"),
     (r"no more than \d+(?:\.\d+)?\s*% apart", "too near to tell"),
     (r"(?:measured )?with \d+ launch(?:es)? on one side", "too few starts"),

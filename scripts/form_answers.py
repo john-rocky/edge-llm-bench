@@ -16,8 +16,8 @@ The line does that only for models whose file the engine runs the same way as th
 one place where an order gets that size from.
 
 A form that was measured here in one task and did not run in another has no size there. For a lighter file the column `most` says how much it may gain there: the larger of what
-was measured and of how many times fewer bytes a step of the reply reads. For a model whose lighter file ran in no task here, it is those bytes alone, where the line
-measured the same change of file with another model. It counts like a measured size in the tasks that are not measured: a lead that the form may turn is no order
+was measured and of how many times fewer bytes a step of the reply reads. Without a measured gain for this model, only those bytes count, only in tasks named in `times`,
+where the same change of file gained on another model. It counts like a measured size in the tasks that are not measured: a lead that the form may turn is no order
 until it ran. The bytes of a step do not depend on the release, so it counts for a number of another release too, even in the task that was measured, where the measured
 size itself makes only a note. A lead that is larger even so stays, with the note. Answer.most says that the size is of this kind, so that a page does not call it measured.
 
@@ -97,7 +97,7 @@ def at_most(x, row, metric):
     bound = next((got[metric] for models, _, got in read_times(x.get("most") or "-", x["id"])
                   if models and metric in got and one_model(row["model"]) in map(one_model, models)), None)
     if bound and not has_a_size(x, row["model"], metric):
-        if not file_transfer(x, row["model"], metric) or fits(x["shows"], row):
+        if metric not in factors(x, row) or not file_transfer(x, row["model"], metric) or fits(x["shows"], row):
             return None
     return bound
 

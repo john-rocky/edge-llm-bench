@@ -2995,7 +2995,8 @@ def order_notes(plat, task, one, other, metric, names=(), files=True):
         out.append(f"{names[behind]}'s first token may have come {ms:.0f} ms before its first text: the lead is larger")
     slower = (one, other)[behind]
     if (form := form_answer(plat, task, slower, metric)).factor > 1 and any(x.get("package", "-") == "-" for x in form.used):     # a package has its own sentence
-        out.append(f"another public form of {names[behind]} {_form_size(form)}{'; ' if form.most else ': '}the lead is larger")
+        extra = "" if form.foreign else ("; " if form.most else ": ") + "the lead is larger"
+        out.append(f"another public form of {names[behind]} {_form_size(form)}{extra}")
     return out + form_notes(plat, task, slower, metric, names[ahead]) + list(filter(None, [_untried_file(plat, *slower)]))
 
 
@@ -3301,8 +3302,10 @@ def _form_size(form):
     """How the words go on after "another public form of X": the size of an Answer, infinity where it is faster and by how much is not said. most: the form ran in another task
     alone, and no word calls the size measured here."""
     names = ", ".join((x.get("name") or x["form"]) for x in form.used)
+    if form.foreign:
+        return "is a lighter file that has not been run here"
     if form.most:
-        return f"may be up to {form.factor:g} times as fast here ({names}): it was measured {'with another model' if form.foreign else 'in another task'}"
+        return f"may be up to {form.factor:g} times as fast here ({names}): it was measured in another task"
     return f"was measured here, up to {form.factor:g} times as fast ({names})" if form.factor < math.inf else f"was measured to be faster here ({names})"
 
 
@@ -3314,6 +3317,9 @@ def form_notes(plat, task, one, metric, ahead=""):
     said = {x["id"] for x in form.used} if ahead and form.most else ()
     for note in form.notes:
         if untried and "Q4_0" in note.name or note.line["id"] in said:
+            continue
+        if form.foreign and note.line in form.used:
+            out.append(f"another public form of {name} {_form_size(form)}")
             continue
         if says := getattr(note, "says", ""):
             out.append(says + (f"; {ahead} is ahead even so" if ahead and note.size else ""))

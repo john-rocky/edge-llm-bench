@@ -339,10 +339,16 @@ def known(row, lines):
     the fastest of its place, then the best proven, then the one with the larger gain."""
     if untried_mac(row["place"], row["shown"], lines):
         return None
+    from form_answers import at_most, has_a_size
+
+    # A bound from another model can leave an order open, but does not establish a faster form.
+    def untried_file(x):
+        return x.get("most", "-") != "-" and not has_a_size(x, row["model"], "decode_tps") and at_most(x, row, "decode_tps")
+
     mine = for_device(row, lines)
     found = [Form(x, gains, next((k for k in mine if k["status"] == "kept" and fits(k["shows"], row)), None)) for x in mine
              if x["proof"] in KNOWN and (x["status"] == "fastest" and not in_form(x, row) or x["status"] == "open" and not (x["shows"] and fits(x["shows"], row)))
-             and (gains := {m: v for m, v in factors(x, row).items() if not isinstance(v, AtMost)})]
+             and (gains := {m: v for m, v in factors(x, row).items() if not isinstance(v, AtMost)}) and not untried_file(x)]
     return min(found, key=lambda f: (f.line["status"] != "fastest", KNOWN.index(f.line["proof"]), -max(v or 1 for v in f.gains.values())), default=None)
 
 

@@ -45,7 +45,7 @@ builds, the number and place of threads (CPU), the flags that the maker recommen
 day and the folder of the records, or "not tried", or "open, not stated here yet"; "-" where the kind does not exist. Without it nobody could tell a runtime that was tuned from one that ran as shipped.
 watch: where a newer form would come out: github:owner/name (its releases; with @branch its newest commits), pypi:name, maven:group:name, hub:owner/name (the files of a model).
 most: for a lighter file that was measured here in one task, how much it may gain in a task where it did not run, "Gemma 4 E4B: decode_tps 1.157": the larger of the measured size and of how many
-times fewer bytes a step of the reply reads (scripts/form_answers.py); for a model that ran in no task with this file, those bytes alone, where the line has a size of another
+times fewer bytes a step of the reply reads (scripts/form_answers.py); without a measured gain for this model, those bytes alone in the tasks named in times, where the line has a size of another
 model measured here. Such a line names the device, lists both models in times, and has joins "adds, another file". Its shows
 names the new file and excludes files outside the baseline with a separate model_file!~ alternative. Of the reply alone, since those bytes say nothing about the prompt; "-" for every other line.
 trial: the rows of a list, or what to do by hand. scripts/fastest_forms.py reads the table, for this program and for the pages.
@@ -383,7 +383,7 @@ def main(argv=None):
     told = leads(found)
     count = collections.Counter(k for *_, k, _ in told)
     print(f"\nLeads of more than 5 % between two runtimes, files of one size class: {len(told)}. In {count[1]} no faster form of the slower one is known; {count[2]} have no order, because a "
-          f"faster form was measured here and could turn it; {count[3]} keep the order with a note.\nNo order, by the runtime that is ahead:")
+          f"public form could turn it; {count[3]} keep the order with a note.\nNo order, by the runtime that is ahead:")
     for ahead in ("litert-lm", None):
         mine = [t for t in told if (t[0]["place"][2] == "litert-lm") == bool(ahead)]
         held = collections.Counter(f"{b['shown']}, {b['place'][1]}, over {b['place'][2]}" for _, b, _, _, k, _ in mine if k == 2)
@@ -392,7 +392,7 @@ def main(argv=None):
         for a, b, metric, lead, k, got in told:
             if k != 1:
                 print(f"    {'no order' if k == 2 else 'note'}: {b['shown']}, {b['place'][1]}, {b['model']}, {b['task']}, {metric}: {a['runtime']} {a['engine_version'][:20]} {float(a[metric]):g} is {lead:.2f} times as fast as "
-                      f"{b['runtime']} {b['engine_version'][:20]} {float(b[metric]):g}." + (f" {'Measured with another model, here it may be up to' if got.foreign else 'Measured in another task, here it may be up to' if got.most else 'Measured here:'} {got.factor:g} times with {' and '.join(x['name'] for x in got.used)}." if got.used else "")
+                      f"{b['runtime']} {b['engine_version'][:20]} {float(b[metric]):g}." + (f" {'Measured in another task, here it may be up to' if got.most else 'Measured here:'} {got.factor:g} times with {' and '.join(x['name'] for x in got.used)}." if got.used and not got.foreign else "")
                       + "".join(f" Known: {note_words(n)}." for n in got.notes))
     print("\nNumbers that are not in the fastest form:")
     for x, rows in sorted(behind, key=lambda t: -len(t[1])):
