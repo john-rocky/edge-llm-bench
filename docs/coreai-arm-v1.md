@@ -163,6 +163,10 @@ line says this launch's load specialized the bundle (`PreparedModel.isCached`, 4
 load), and the importer marks that launch's first record `firstEver` (fairness rule 2: a cache
 build is never the engine's speed).
 
+For `core-ai/gemma4-e2b-stock-ctxdefault`, the default context is 131,072 tokens. Stage the
+[public export](https://huggingface.co/mikedoise/gemma-4-E2B-it-coreai-4bit-128k-text)
+as `stock_gemma4_e2b_ctxdefault` under `BENCH_COREAI_MODELS_DIR`.
+
 **Exports for the Mac that a catalog entry names (since 2026-12-23).** An entry with `coreAIAppleExport`
 (`ModelInfo`) says that Apple's tool made the export unmodified and names its folder under
 `BENCH_COREAI_MODELS_DIR`. It is loaded on the same stock path and has the same forced task; every other own

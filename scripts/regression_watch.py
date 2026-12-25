@@ -1092,7 +1092,10 @@ def retake_cells_text(root, anchors_rel, platform_token, entries, date=None):
     On a phone a row takes along what it
     is compared with in its home list, launch by launch in turn as there (scripts/side_by_side.py): the engine beside it would keep
     the number of another night. One in an anchor row's place runs before the others, so it stays alone. On the night of `date` the
-    rows may wait for room for all when that is the first night since the retake was queued."""
+    rows may wait for room for all when that is the first night since the retake was queued. A Mac retake runs alone.
+    Its turns= label needs the other rows of its group, so it applies only in the home list."""
+    if platform_token == "mac":
+        entries = [dict(e, row=re.sub(r"\s+turns=\S+", "", e["row"])) for e in entries]
     with open(os.path.join(root, anchors_rel)) as fh:
         raw = [ln.rstrip("\n") for ln in fh]
     anchors = [ln for ln in raw if ln.split("#", 1)[0].strip()

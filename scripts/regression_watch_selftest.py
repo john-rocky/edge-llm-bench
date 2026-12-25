@@ -1238,6 +1238,14 @@ def main():
     text, rows_written = rw.retake_cells_text(ROOT, "matrices/anchors.cells", "android", twice)
     ok(rows_written == real_anchors + [cpu_entry["row"]] and "# again: the same cell as another retake row" in text,
        "two retakes of one cell: one row (validate_cells refuses a cell twice in a file)")
+    in_turns = dict(cpu_entry, id="mac", row="mac llama.cpp unsloth/Qwen3-4B-GGUF/Q4_K_M short-chat turns=k1 runs=4 context-tokens=2048")
+    text, rows_written = rw.retake_cells_text(ROOT, "matrices/anchors.cells", "mac", [in_turns])
+    alone = os.path.join(dj.LOG_DIR, "mac-retake.cells")
+    with open(alone, "w") as fh:
+        fh.write(text)
+    checked = subprocess.run([sys.executable, os.path.join(ROOT, "scripts/validate_cells.py"), alone], capture_output=True, text=True)
+    ok(checked.returncode == 0 and rows_written[-1] == in_turns["row"].replace(" turns=k1", ""),
+       f"a Mac row that ran in turns is taken again alone, without turns= {checked.stdout[-200:]}")
     real_rows, real_adm = dj.load_rows, dj.load_admission
     # the job's auto path reads the real clock: a row 40 min old is "done this week" except in the first 40 min
     # after Monday 00:00 local, so the row is stamped no earlier than one minute into this week (found 2026-10-19 00:02)
