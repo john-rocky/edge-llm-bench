@@ -5507,6 +5507,23 @@ class PhoneCompareTest(unittest.TestCase):
         self.assertEqual(rc, 0, error)
         self.assertIn("reply: no order: no more than 10 % apart", output)
 
+    def test_a_phone_clock_jump_cannot_hide_a_false_speed(self):
+        for factor in (1, 2):
+            folder = self.two_pass_records({"litert-lm-cpu": 30, "litert-lm-gpu": 30, "llama.cpp": 30})
+            for path in (folder / "app-path-android").glob("llama.cpp*.json"):
+                record = json.loads(path.read_text())
+                how, metrics = record["conditions"], record["metrics"]
+                if how["iterationIndex"] == 2:
+                    start = datetime.datetime.fromisoformat(how["passStartedAt"].removesuffix("Z"))
+                    how["passStartedAt"] = (start + datetime.timedelta(seconds=6.5)).isoformat() + "Z"
+                metrics["promptTokensPerSecond"] *= factor
+                metrics["decodeTokensPerSecond"] *= factor
+                path.write_text(json.dumps(record))
+            code, output, error = self.phone_order(folder)
+            self.assertEqual(code, 2, output + error)
+            self.assertNotIn("is faster", output)
+            self.assertIn("for the first answer" if factor == 2 else "for the second answer", output)
+
     def test_a_single_counted_answer_that_does_not_fit_the_launch(self):
         for field in ("elapsedSeconds", "passStartedAt", "loadSeconds", "decodeTokensPerSecond"):
             with self.subTest(field=field):

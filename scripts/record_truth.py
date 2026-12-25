@@ -286,7 +286,7 @@ ANDROID_ROUNDING = 0.052    # elapsed to tenths, load and the two starts to mill
 
 
 def android_pass_time(first, run):
-    """(room for a close order, doubt) for the second answer. The record's timestamp is written after the launch."""
+    """(room for a close order, doubt) for the counted answer after checking both passes of the launch."""
     def start(r):
         try:
             t = datetime.datetime.fromisoformat(str(r.conditions.get("passStartedAt")).replace("Z", "+00:00"))
@@ -297,24 +297,32 @@ def android_pass_time(first, run):
     began, counted = first and start(first), start(run)
     if not began or not counted:
         return None, "cannot check the second answer without a valid passStartedAt for both passes"
-    for field in ("elapsedSeconds", "loadSeconds", "promptTokenCount", "promptTokensPerSecond",
-                  "generatedTokenCount", "decodeTokensPerSecond"):
-        value = run.number(field)
-        if value is None or not math.isfinite(value) or value < 0 or value == 0 and field != "loadSeconds":
-            return None, f"cannot check the second answer without a valid {field}"
-    elapsed, load = run.number("elapsedSeconds"), run.number("loadSeconds")
-    # The interval already includes the actual rest. restBeforeSecondPassSeconds is only the requested rest.
+    for answer, name in ((first, "first"), (run, "second")):
+        clock = () if answer is first else ("elapsedSeconds", "loadSeconds")
+        for field in (*clock, "promptTokenCount", "promptTokensPerSecond", "generatedTokenCount", "decodeTokensPerSecond"):
+            value = answer.number(field)
+            if value is None or not math.isfinite(value) or value < 0 or value == 0 and field != "loadSeconds":
+                return None, f"cannot check the {name} answer without a valid {field}"
     interval = (counted - began).total_seconds()
     rest = run.number("restBeforePassSeconds")
-    if interval <= 0 or rest is not None and (not 0 <= rest <= interval + ANDROID_ROUNDING):
+    if interval <= 0 or rest is not None and not 0 <= rest <= interval + ANDROID_ROUNDING:
         return None, "passStartedAt and restBeforePassSeconds leave no time for the first answer"
-    left = elapsed - load - interval
-    prompt, reply = run.speeds
-    need = run.number("promptTokenCount") / prompt + run.number("generatedTokenCount") / reply
-    room = ANDROID_SHORT if need < 10 and run.record["task"].startswith("long-context-") else ANDROID_ROOM
-    if left <= 0 or left + ANDROID_ROUNDING < need or left > need * room + ANDROID_ROUNDING:
-        return None, (f"the reported speeds need {need:.2f} s for the second answer, but the launch clock leaves "
-                      f"{left:.2f} s after loading and the first pass with its rest")
+    asked = run.number("restBeforeSecondPassSeconds")
+    if asked is None:
+        asked = first.number("restBeforeSecondPassSeconds")
+    if asked is None or not math.isfinite(asked) or asked < 0:
+        return None, "cannot check the first answer without a valid restBeforeSecondPassSeconds"
+
+    # Loading ends before the first start. Only the requested rest belongs inside the interval between starts.
+    remaining = run.number("elapsedSeconds") - run.number("loadSeconds") - interval
+    for answer, name, left, after in ((first, "first", interval - asked, "the requested rest"),
+                                      (run, "second", remaining, "loading and the first pass with its rest")):
+        prompt, reply = answer.speeds
+        need = answer.number("promptTokenCount") / prompt + answer.number("generatedTokenCount") / reply
+        room = ANDROID_SHORT if need < 10 and answer.record["task"].startswith("long-context-") else ANDROID_ROOM
+        if left <= 0 or left + ANDROID_ROUNDING < need or left > need * room + ANDROID_ROUNDING:
+            return None, (f"the reported speeds need {need:.2f} s for the {name} answer, but the launch clock leaves "
+                          f"{left:.2f} s after {after}")
     return room, ""
 
 

@@ -213,6 +213,11 @@ class RecordTruth(unittest.TestCase):
             def check():
                 return truth.android_pass_time(first, second)
             self.assertEqual(check(), (truth.ANDROID_SHORT, ""))
+            # After the requested rest the interval leaves 10.5 seconds, independent of the second answer.
+            for rate, need in ((20, "13.00"), (50, "7.00")):
+                first.metrics["decodeTokensPerSecond"] = rate
+                self.assertIn(f"need {need} s for the first answer, but the launch clock leaves 10.50 s", check()[1])
+            first.metrics["decodeTokensPerSecond"] = 40
             for seconds in (138, 146):
                 second.conditions["elapsedSeconds"] = seconds
                 self.assertIn("need 8.00 s", check()[1])
