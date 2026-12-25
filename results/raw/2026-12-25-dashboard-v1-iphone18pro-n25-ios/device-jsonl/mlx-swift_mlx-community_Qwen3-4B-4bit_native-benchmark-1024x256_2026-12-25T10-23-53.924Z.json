@@ -1,0 +1,65 @@
+{
+  "conditions": {
+    "instrument": "mlx-swift MLXRuntime.nativeBenchmark via BenchmarkApp --task native-benchmark-1024x256",
+    "mlxModelClass": "MLXLLM.Qwen3Model",
+    "mlxPrefillSplit": "1024",
+    "run": 3,
+    "runs": 4
+  },
+  "device": {
+    "batteryLevel": 0.8,
+    "batteryState": "charging",
+    "buildConfiguration": "Release",
+    "initialThermalState": "nominal",
+    "isLowPowerModeEnabled": false,
+    "modelIdentifier": "iPhone19,2",
+    "physicalMemoryMB": 11555,
+    "processorCount": 6,
+    "systemName": "iOS",
+    "systemVersion": "27.2"
+  },
+  "engineVersion": "ca661dc6885f8603e911746838b60d312439a368",
+  "id": "65410985-3EBD-4E69-9A1D-E904B948EE0F",
+  "metrics": {
+    "coldRun": false,
+    "contextTokensConfigured": 1056,
+    "decodeTokensPerSecond": 39.92289919457192,
+    "finalThermalState": "nominal",
+    "firstTokenLatencyMS": 923.3169555664062,
+    "generatedTokenCount": 256,
+    "harnessStamp": "2026-07-30-protocol-r4",
+    "initialThermalState": "nominal",
+    "loadTimeSeconds": 0,
+    "memoryMedianMB": 2590.6287231445312,
+    "memoryMedianResidentMB": 2463.484375,
+    "memoryPeakDuringDecodeMB": 3234.4568481445312,
+    "memoryPeakResidentMB": 2463.484375,
+    "memoryPostTeardownFootprintMB": 2588.6287231445312,
+    "memorySampleCount": 71,
+    "promptTokenCount": 1024,
+    "promptTokensPerSecond": 1109.0449426132654,
+    "wallSeconds": 7.344064950942993
+  },
+  "model": {
+    "displayName": "Qwen3-4B (4-bit)",
+    "hfFilePatterns": [
+      "*"
+    ],
+    "hfRepoId": "mlx-community/Qwen3-4B-4bit",
+    "id": "mlx-community/Qwen3-4B-4bit",
+    "onDiskSizeMB": 2300,
+    "parameterCountB": 4,
+    "primaryFile": "",
+    "quantization": "Q4",
+    "sha256": "d8b96ea0746a26ff458e902341b144473761790c4fbdddea87f0a659f7ed425f"
+  },
+  "modelRevision": "4dcb3d101c2a062e5c1d4bb173588c54ea6c4d25",
+  "provenance": {
+    "modelShaSource": "commit",
+    "runnerForm": 2
+  },
+  "runtime": "mlx-swift",
+  "schemaVersion": 1,
+  "task": "native-benchmark-1024x256",
+  "timestamp": "2026-12-25T10:23:53Z"
+}

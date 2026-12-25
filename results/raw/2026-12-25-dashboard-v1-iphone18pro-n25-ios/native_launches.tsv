@@ -1,0 +1,13 @@
+2026-12-25T09:27:51Z	2026-12-25T09:28:01Z	litert-lm	litert-community/Qwen3.5-0.8B/mixed48_h1024	native-benchmark-1024x256	4	4	0	console_litert-lm_litert-community_Qwen3_5-0_8B_mixed48_h1024_native-benchmark-1024x256.txt
+2026-12-25T09:33:11Z	2026-12-25T09:33:12Z	mlx-swift	mlx-community/Qwen3.5-0.8B-MLX-4bit	native-benchmark-1024x256	4	0	0	console_mlx-swift_mlx-community_Qwen3_5-0_8B-MLX-4bit_native-benchmark-1024x256.txt
+2026-12-25T09:38:23Z	2026-12-25T09:38:33Z	llama.cpp	bartowski/Qwen_Qwen3.5-0.8B-GGUF/Q4_K_M	native-benchmark-1024x256	4	4	0	console_llama_cpp_bartowski_Qwen_Qwen3_5-0_8B-GGUF_Q4_K_M_native-benchmark-1024x256.txt
+2026-12-25T09:43:43Z	2026-12-25T09:44:01Z	litert-lm	litert-community/Qwen3-1.7B	native-benchmark-1024x256	4	4	0	console_litert-lm_litert-community_Qwen3-1_7B_native-benchmark-1024x256.txt
+2026-12-25T09:49:11Z	2026-12-25T09:50:01Z	mlx-swift	mlx-community/Qwen3-1.7B-4bit	native-benchmark-1024x256	4	4	0	console_mlx-swift_mlx-community_Qwen3-1_7B-4bit_native-benchmark-1024x256.txt
+2026-12-25T09:55:11Z	2026-12-25T09:56:12Z	llama.cpp	unsloth/Qwen3-1.7B-GGUF/Q4_K_M	native-benchmark-1024x256	4	4	0	console_llama_cpp_unsloth_Qwen3-1_7B-GGUF_Q4_K_M_native-benchmark-1024x256.txt
+2026-12-25T10:01:22Z	2026-12-25T10:01:44Z	litert-lm	litert-community/LFM3-1.7B-LiteRT/mixed_int4_gpu_ekv2048	native-benchmark-1024x256	4	4	0	console_litert-lm_litert-community_LFM3-1_7B-LiteRT_mixed_int4_gpu_ekv2048_native-benchmark-1024x256.txt
+2026-12-25T10:06:54Z	2026-12-25T10:07:08Z	mlx-swift	LiquidAI/LFM3-1.7B-MLX-4bit	native-benchmark-1024x256	4	4	0	console_mlx-swift_LiquidAI_LFM3-1_7B-MLX-4bit_native-benchmark-1024x256.txt
+2026-12-25T10:12:19Z	2026-12-25T10:12:35Z	llama.cpp	LiquidAI/LFM3-1.7B-GGUF/Q4_K_M	native-benchmark-1024x256	4	4	0	console_llama_cpp_LiquidAI_LFM3-1_7B-GGUF_Q4_K_M_native-benchmark-1024x256.txt
+2026-12-25T10:17:45Z	2026-12-25T10:18:19Z	litert-lm	litert-community/Qwen3-4B	native-benchmark-1024x256	4	4	0	console_litert-lm_litert-community_Qwen3-4B_native-benchmark-1024x256.txt
+2026-12-25T10:23:30Z	2026-12-25T10:24:01Z	mlx-swift	mlx-community/Qwen3-4B-4bit	native-benchmark-1024x256	4	4	0	console_mlx-swift_mlx-community_Qwen3-4B-4bit_native-benchmark-1024x256.txt
+2026-12-25T10:29:12Z	2026-12-25T10:29:46Z	llama.cpp	unsloth/Qwen3-4B-GGUF/Q4_K_M	native-benchmark-1024x256	4	4	0	console_llama_cpp_unsloth_Qwen3-4B-GGUF_Q4_K_M_native-benchmark-1024x256.txt
+2026-12-25T10:34:57Z	2026-12-25T10:35:22Z	mlx-swift	mlx-community/gemma-4-e2b-it-qat-OptiQ-4bit	native-benchmark-1024x256	4	4	0	console_mlx-swift_mlx-community_gemma-4-e2b-it-qat-OptiQ-4bit_native-benchmark-1024x256.txt

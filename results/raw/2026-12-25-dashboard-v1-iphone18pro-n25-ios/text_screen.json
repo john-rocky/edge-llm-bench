@@ -1,0 +1,26 @@
+{
+ "schema": "text-screen.v1",
+ "written_at": "2026-12-25T19:36:49+09:00",
+ "written_by": "scripts/session_check.py c5845413a",
+ "about": "scripts/session_check.py's text screen of this dir's Mac / iPhone text cells without a runner text check: the reply proxies per run (run_rules, by record id; [] = passed), read by scripts/build_summary.py into results/summary text_check (docs/session-check-v1.md)",
+ "rules": [
+  "reply-empty",
+  "reply-loop",
+  "reply-off-task"
+ ],
+ "cells": {
+  "mlx-swift mlx-community/Qwen3-0.6B-4bit short-chat (ca661dc6885f8603e911746838b60d312439a368)": {
+   "verdict": "PASS",
+   "rules": [],
+   "runs": 3,
+   "runs_off": 0,
+   "detail": "3 of 3 replies pass the screen",
+   "sample": "<think> Okay, so I need to explain on-device AI in simple terms. Let me start by recalling what I know. On-device AI is a concept where AI models are trained o…",
+   "run_rules": {
+    "23DF0D1E-C5A7-4C35-92A7-720DCBB3AA19": [],
+    "661076F4-3336-4848-9BD4-16AA6D051F9B": [],
+    "C002B220-914C-4A6E-8AB6-FA0780472033": []
+   }
+  }
+ }
+}
