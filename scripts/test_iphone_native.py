@@ -620,6 +620,22 @@ class AttachedNative(unittest.TestCase):
         self.assertEqual(self.text_rows("locked new"), (2, {"fill", "b", "c"}, {"a": once}))
         self.assertEqual(self.text_rows("slow locked old"), (3, {"fill"}, {"a": once, "b": once, "c": old}))
 
+    def test_a_row_with_two_lines_has_the_first_reason_of_the_table(self):
+        """The app did not answer in one round and was too old in the other, whichever came first: excused, and one more try."""
+        import not_run
+        row = f"ios litert-lm org/a {TASK} runs=4 native-prompt=text"
+        silent, old = (f"SKIPPED litert-lm org/a {TASK} native-prompt=text reason={why} (x)" for why in (not_run.NO_ANSWER, not_run.WITHOUT_PROMPT))
+        for lines, why, again in (([silent, old], not_run.TOO_OLD, not_run.ONCE), ([old, silent], not_run.TOO_OLD, not_run.ONCE),
+                                  ([old, old], not_run.TOO_OLD, not_run.NO), ([silent, silent], not_run.NO_NUMBER, not_run.ONCE),
+                                  ([f"SKIPPED litert-lm org/a {TASK} native-prompt=text reason=other", old], None, None)):
+            with self.subTest(lines):
+                got = not_run.made([{"row": row, "cell": "c", "names": ("litert-lm", "litert-lm-prompt-text"), "model": "org/a", "task": TASK, "beside": None,
+                                     "regime": None, "anchor": False, "number": False, "recorded": False, "runs": (0, 4)}], [], not_run.skip_lines(lines), {}, True)
+                self.assertEqual([(d["why"], d["again"]) for d in got], [(why, again)] if why else [])
+                session = {"not_run": got, "cells_expected": 1, "cells_with_records": 0}
+                self.assertEqual(not_run.due(session, not_run.ONCE), [row] if again == not_run.ONCE else [])
+                self.assertEqual(not_run.unsaid(session), 0 if why == not_run.TOO_OLD else 1)
+
     def test_the_app_gets_the_list_of_the_models_its_build_does_not_name(self):
         """The rows of such models run once the app has the list; when the phone does not take it they stay out and the others
         run; a run without them sends nothing. What the phone said stays out of the campaign folder, which is committed."""

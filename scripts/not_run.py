@@ -80,8 +80,9 @@ def file_lines(lines):
 
 
 def skip_lines(lines):
-    """{(name, model, task, newer release or None, regime or None): (why, words)} of SKIPPED.txt. `name` is the runtime or
-    the runtime with its processor, as the runner wrote it, and TEXT where the line says native-prompt=text. The first line of a row counts."""
+    """{(name, model, task, newer release or None, regime or None): [(why, words)]} of SKIPPED.txt. `name` is the runtime or
+    the runtime with its processor, as the runner wrote it, and TEXT where the line says native-prompt=text. The first line of a row
+    counts, and beside a reason of NAMED each further one: the app did not answer in one round and was too old in the next."""
     out = {}
     for m in filter(None, map(SKIP_LINE.match, lines)):
         said = dict(kv.split("=", 1) for kv in m[5].split())
@@ -89,8 +90,10 @@ def skip_lines(lines):
         words = (f"{said['beside']}: {said.get('cause', 'left out')}" if left and "beside" in said else
                  (m[5] + m[6]).partition("reason=")[2] or (m[5] + m[6]).strip())
         name = m[2] + (TEXT if said.get("native-prompt") == "text" and not m[2].endswith(TEXT) else "")
-        out.setdefault((name, m[3], m[4], said.get("beside"), said.get("regime")),
-                       (LEFT_OUT if left else NAMED.get(said.get("reason"), SKIPPED), words))
+        why = LEFT_OUT if left else NAMED.get(said.get("reason"), SKIPPED)
+        there = out.setdefault((name, m[3], m[4], said.get("beside"), said.get("regime")), [])
+        if not there or {why, there[0][0]} <= {*NAMED.values()}:
+            there.append((why, words))
     return out
 
 
@@ -110,8 +113,8 @@ def made(rows, named, skips, out, open_rows):
             if model in out:
                 found.append(entry(r["row"], r["cell"], NO_MODEL, out[model]))
             # a skip may leave the regime out, the line of a release that was left out names it
-            for name, regime in ((n, g) for g in dict.fromkeys((r["regime"], None)) for n in r["names"]):
-                why, said = skips.get((name, r["model"], r["task"], r["beside"], regime), (None, ""))
+            for regime, why, said in ((g, *line) for g in dict.fromkeys((r["regime"], None)) for n in r["names"]
+                                      for line in skips.get((n, r["model"], r["task"], r["beside"], g), ())):
                 if why == LEFT_OUT and regime == r["regime"]:
                     found.append(entry(r["row"], r["cell"], LEFT_OUT, said))
                 if why in NAMED.values():

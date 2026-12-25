@@ -310,7 +310,7 @@ class Pair(Checkout):
         self.assertEqual([x["runtime"] for x in self.run_cells(*rows)], ["litert-lm"], self.output)
         said = self.told("SKIPPED.txt")
         name = "litert-lm" + not_run.TEXT, MODELS["litert-lm"], task
-        self.assertEqual({key: why for key, (why, _) in not_run.skip_lines(said).items()},
+        self.assertEqual({key: why for key, [(why, _)] in not_run.skip_lines(said).items()},
                          {(*name, None, None): not_run.TOO_OLD, (*name, "v1.1.0", None): not_run.TOO_OLD}, said)
         self.assertEqual(self.told("FAILURES.txt"), [])
         with patch.object(dashboard_job, "ROOT", str(self.work)), patch.object(dashboard_job, "cells_measured", self.count(rows)):

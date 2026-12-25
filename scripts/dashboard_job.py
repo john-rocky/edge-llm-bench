@@ -5824,7 +5824,7 @@ def rows_not_run(rel_path, cells_file, platform, ident, key=None, out=None, open
              for name in ("GATE_DEFERRED.txt", "SKIPPED.txt")}
     no_file = not_run.file_lines(lines["SKIPPED.txt"])
     skips = not_run.skip_lines(lines["SKIPPED.txt"])
-    if platform not in FIRING_PLATFORMS and not no_file and not any(why == not_run.TOO_OLD for why, _ in skips.values()):
+    if platform not in FIRING_PLATFORMS and not no_file and not any(why == not_run.TOO_OLD for lines_of in skips.values() for why, _ in lines_of):
         return []
     want, recorded = cells_measured(rel_path, cells_file, platform, ident, key)
     _, numbers = cells_measured(rel_path, cells_file, platform, ident, key, numbers=True)
