@@ -181,6 +181,29 @@ def jobs_of(listed, base, newer, measured=(), finished=False, again=None):
     return list(jobs.values())
 
 
+def without_text(ctx, jobs, bundles):
+    """Leave out the rows that ask for a text (native-prompt=text) where the app of their release does not know the option: they alone
+    have no number then. The newer release goes with the pinned one, for its number says something only beside that."""
+    apps = {(row["release"], row["runtime"]) for group in jobs for row in group if row.get("nativePrompt") and "skip" not in row}
+    old = {app for app in apps if app[0] in bundles and not published_app.knows(bundles[app[0]], app[1], "--native-prompt")}
+    without = 0
+    for group in jobs:
+        alone = False       # the last row of the list, which its other release follows, was left out
+        for row in list(group):
+            lacks = bool(row.get("nativePrompt")) and "skip" not in row and (row["release"], row["runtime"]) in old
+            if "beside" not in row:
+                alone = lacks
+            elif "older" in row and lacks:
+                group.remove(row)
+                without += 1
+                continue
+            if lacks or alone and "beside" in row and "skip" not in row:
+                row.update(refused=True, skip=published_app.NO_TEXT)
+    if without:
+        ctx.less.append([False, f"The older LiteRT-LM release did not run beside the newer one in {without} "
+                                f"row{'s' * (without > 1)}: {published_app.NO_TEXT}"])
+
+
 def that_run(group, beside=True):
     """The rows of a job without those that cannot run; or without the rows of the newer release too."""
     return [row for row in group if "skip" not in row and (beside or "beside" not in row)]
@@ -255,6 +278,7 @@ def plan(ctx):
     jobs, later, over = jobs_of(listed, base, newer, ctx.measured, ctx.alone_versions.get("iphone") == newer, ctx.again), [], {}
     if not jobs:
         raise SystemExit(f"{path}: no iPhone row")
+    without_text(ctx, jobs, bundles)
     if ctx.own_list:
         ahead = [group for group in jobs if not that_run(group) and release.AHEAD in [row["skip"] for row in group]]
         jobs, later, over = first_jobs(ctx, [group for group in jobs if group not in ahead])

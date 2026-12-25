@@ -49,6 +49,9 @@ PRODUCTS = "Release-iphoneos"
 THERMAL_WAIT = 300
 
 
+NO_TEXT = "Update the published iPhone BenchmarkApp for --native-prompt."
+
+
 class AppError(Exception):
     """The published bundle cannot be used; the message says why."""
 
@@ -137,6 +140,18 @@ def _unpack(bundle, folder):
     return apps
 
 
+def knows(bundle, runtime, option):
+    """Does the app of a runtime in a published bundle know an option? An app that is not there is make()'s to name."""
+    with tempfile.TemporaryDirectory(prefix="published-app-") as work:
+        app = _unpack(bundle, work).get(runtime)
+        return not app or option.encode() in open_bytes(os.path.join(app, APP))
+
+
+def open_bytes(path):
+    with open(path, "rb") as fh:
+        return fh.read()
+
+
 def _manifest(targets, bundle_id):
     """The .xctestrun: one test target per launch, [(app folder, environment)], run in this order."""
     out = []
@@ -190,7 +205,7 @@ def make(launches, out):
             for launch in group:
                 args = engine_settings.settings("mlx-native", runtime, launch["args"]).args
                 if "--native-prompt" in args and b"--native-prompt" not in program:
-                    raise AppError("Update the published iPhone BenchmarkApp for --native-prompt.")
+                    raise AppError(NO_TEXT)
                 targets.append((app, {WORDS: json.dumps(args), "YARDSTICK_DDP_LAUNCH": launch["name"],
                                       "YARDSTICK_DDP_WAIT": str(THERMAL_WAIT), "BENCH_FULL_OUTPUT_SAMPLE": "1"}))
         if len(bundle_ids) != 1:

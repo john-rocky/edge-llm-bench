@@ -118,6 +118,8 @@ class Phones(fake_cloud.Fake):
                                 "promptTokensPerSecond": (1234.5 + n) * part, "decodeTokensPerSecond": (67.25 + n) * part, "firstTokenLatencyMS": 12.5}}
                 if not task.startswith("native-"):
                     record["outputSample"] = SAID
+                elif said.get("--native-prompt") == "text":
+                    record["conditions"]["nativePrompt"] = "text"
                 file = f"{label}_{model.replace('/', '_')}_{task}_{n}-{run}.json"
                 done[file] = next((change for end, change in self.damage.items() if file.endswith(end)), json.dumps)(record)
         self.objects.update({f"{out}/{file}": text if isinstance(text, bytes) else text.encode() for file, text in done.items()})
@@ -599,6 +601,44 @@ class IphoneTest(unittest.TestCase):
         self.fake.ahead += 7 * 86400
         self.assertIn("cannot do ynnpack=1", self.week(code=4))
         self.assertEqual(len(self.fake.paid), 1, "nothing is left to measure, nothing is paid")
+
+    def test_an_app_without_the_text_option_costs_only_its_text_rows(self):
+        rows = [form.format(rt, model) for form in (TEXT, FORCED) for rt, model in QWEN.items()]
+        asks = FORCED.format("litert-lm", QWEN["litert-lm"]) + " native-prompt=text"
+        self.write([asks if row in asks else row for row in rows])
+        said = self.week(code=1)
+        doc, records = self.results()
+        self.assertEqual(doc["rows_without_number"], [{"row": asks, "reason": iphone.published_app.NO_TEXT}])
+        self.assertEqual((len(self.fake.paid), doc["rows_with_records"], doc["records"]), (1, 5, 10))
+        self.assertLess(said.index(iphone.published_app.NO_TEXT), said.index("qwen: "), "before the first job")
+        self.assertNotIn(("litert-lm", "native-benchmark-1024x256", "v0.21.0"), records)
+        self.fake.ahead += 7 * 86400
+        self.publish({"v0.21.0": self.bundle("v0.21.0", text=b"\0YARDSTICK_DDP_ARGS\0--native-prompt\0")})
+        self.week()
+        doc, records = self.results()
+        self.assertEqual((doc["rows_without_number"], len(records["litert-lm", "native-benchmark-1024x256", "v0.21.0"])), ([], 2))
+
+    def test_a_release_without_the_text_option_beside_another(self):
+        """Which launches a job keeps, and what is said, when one of the two releases does not know the option."""
+        text = b"\0YARDSTICK_DDP_ARGS\0--native-prompt\0"
+        old, new = "v0.21.0", "v0.22.0"
+        asks, other = FORCED.format("litert-lm", QWEN["litert-lm"]) + " native-prompt=text", TEXT.format("litert-lm", QWEN["litert-lm"])
+        self.write([asks, other])
+        listed = iphone.rows(str(self.folder / "my.cells"))
+        both = [(old, True), (new, True)]
+        for knows, course, runs, skipped, less in (
+                ((), {}, [], [old, new], 0), ((new,), {}, [], [old, new], 0), ((old,), {}, [old], [new], 0), ((old, new), {}, [old, new], [], 0),
+                ((new,), {"finished": True, "again": {iphone.release.same_row(asks)[0]: old}}, [new], [], 1),
+                ((old,), {"finished": True, "again": {iphone.release.same_row(asks)[0]: old}}, [], [new, old], 0)):
+            with self.subTest(knows=knows, course=course):
+                bundles = {tag: self.bundle(tag, **({"text": text} if tag in knows else {})) for tag, _ in both}
+                jobs, ctx = iphone.jobs_of(listed, old, new, **course), types.SimpleNamespace(less=[])
+                iphone.without_text(ctx, jobs, bundles)
+                mine = [row for group in jobs for row in group if row.get("nativePrompt")]
+                self.assertEqual([row["release"] for row in mine if "skip" not in row], runs)
+                self.assertEqual([row["release"] for row in mine if row.get("skip") == iphone.published_app.NO_TEXT], skipped)
+                self.assertEqual(len(ctx.less), less)
+                self.assertFalse([row for group in jobs for row in group if "skip" in row and not row.get("nativePrompt")])
 
     def test_one_command_for_an_android_phone_and_an_iphone(self):
         android = [test_week.counted(row) + " turns=tiny" for row in (test_week.LITERT.format(test_week.CPU, "tiny"), test_week.LLAMA.format("", "tiny"))]
