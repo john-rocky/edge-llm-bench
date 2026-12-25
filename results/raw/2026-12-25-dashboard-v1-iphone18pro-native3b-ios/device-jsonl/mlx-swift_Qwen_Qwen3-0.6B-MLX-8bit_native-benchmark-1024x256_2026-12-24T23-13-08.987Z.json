@@ -1,0 +1,63 @@
+{
+  "conditions": {
+    "instrument": "mlx-swift MLXRuntime.nativeBenchmark via BenchmarkApp --task native-benchmark-1024x256",
+    "mlxModelClass": "MLXLLM.Qwen3Model",
+    "mlxPrefillSplit": "512+511+1",
+    "passState": "after a full pass",
+    "run": 3,
+    "runs": 4
+  },
+  "device": {
+    "batteryLevel": 0.8,
+    "batteryState": "charging",
+    "buildConfiguration": "Release",
+    "initialThermalState": "nominal",
+    "isLowPowerModeEnabled": false,
+    "modelIdentifier": "iPhone19,2",
+    "physicalMemoryMB": 11555,
+    "processorCount": 6,
+    "systemName": "iOS",
+    "systemVersion": "27.2"
+  },
+  "engineVersion": "ca661dc6885f8603e911746838b60d312439a368",
+  "id": "54E686FC-BFFF-44CB-A792-341962C3BBC4",
+  "metrics": {
+    "coldRun": false,
+    "contextTokensConfigured": 2048,
+    "decodeTokensPerSecond": 114.9782518386086,
+    "finalThermalState": "nominal",
+    "firstTokenLatencyMS": 155.23600578308105,
+    "generatedTokenCount": 256,
+    "harnessStamp": "2026-07-30-protocol-r4+mlx-default-step",
+    "initialThermalState": "nominal",
+    "loadTimeSeconds": 0,
+    "memoryMedianMB": 962.5649871826172,
+    "memoryMedianResidentMB": 871.6875,
+    "memoryPeakDuringDecodeMB": 1097.9243621826172,
+    "memoryPeakResidentMB": 871.71875,
+    "memoryPostTeardownFootprintMB": 960.5649871826172,
+    "memorySampleCount": 23,
+    "promptTokenCount": 1024,
+    "promptTokensPerSecond": 6596.407803940059,
+    "wallSeconds": 2.3861430883407593
+  },
+  "model": {
+    "displayName": "Qwen3-0.6B (w8)",
+    "hfFilePatterns": [
+      "*"
+    ],
+    "hfRepoId": "Qwen/Qwen3-0.6B-MLX-8bit",
+    "id": "Qwen/Qwen3-0.6B-MLX-8bit",
+    "onDiskSizeMB": 615,
+    "parameterCountB": 0.75,
+    "primaryFile": "",
+    "quantization": "body 8-bit group 128; embedding 8-bit group 128"
+  },
+  "provenance": {
+    "runnerForm": 2
+  },
+  "runtime": "mlx-swift",
+  "schemaVersion": 1,
+  "task": "native-benchmark-1024x256",
+  "timestamp": "2026-12-24T23:13:08Z"
+}

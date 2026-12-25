@@ -1,0 +1,63 @@
+{
+  "conditions": {
+    "instrument": "mlx-swift MLXRuntime.nativeBenchmark via BenchmarkApp --task native-benchmark-1024x256",
+    "mlxModelClass": "MLXLLM.Qwen3Model",
+    "mlxPrefillSplit": "512+511+1",
+    "passState": "first pass",
+    "run": 1,
+    "runs": 4
+  },
+  "device": {
+    "batteryLevel": 0.8,
+    "batteryState": "charging",
+    "buildConfiguration": "Release",
+    "initialThermalState": "nominal",
+    "isLowPowerModeEnabled": false,
+    "modelIdentifier": "iPhone19,2",
+    "physicalMemoryMB": 11555,
+    "processorCount": 6,
+    "systemName": "iOS",
+    "systemVersion": "27.2"
+  },
+  "engineVersion": "ca661dc6885f8603e911746838b60d312439a368",
+  "id": "6675E32F-66D2-4969-BB74-C671A5598533",
+  "metrics": {
+    "coldRun": true,
+    "contextTokensConfigured": 2048,
+    "decodeTokensPerSecond": 52.62950136997044,
+    "finalThermalState": "nominal",
+    "firstTokenLatencyMS": 407.5859785079956,
+    "generatedTokenCount": 256,
+    "harnessStamp": "2026-07-30-protocol-r4+mlx-default-step",
+    "initialThermalState": "nominal",
+    "loadTimeSeconds": 0.5358269214630127,
+    "memoryMedianMB": 2079.3785400390625,
+    "memoryMedianResidentMB": 1986.890625,
+    "memoryPeakDuringDecodeMB": 2307.441017150879,
+    "memoryPeakResidentMB": 1987.3125,
+    "memoryPostTeardownFootprintMB": 2075.8472900390625,
+    "memorySampleCount": 51,
+    "promptTokenCount": 1024,
+    "promptTokensPerSecond": 2512.353353637047,
+    "wallSeconds": 5.280987977981567
+  },
+  "model": {
+    "displayName": "Qwen3-1.7B (w8)",
+    "hfFilePatterns": [
+      "*"
+    ],
+    "hfRepoId": "Qwen/Qwen3-1.7B-MLX-8bit",
+    "id": "Qwen/Qwen3-1.7B-MLX-8bit",
+    "onDiskSizeMB": 1775,
+    "parameterCountB": 2.03,
+    "primaryFile": "",
+    "quantization": "body 8-bit group 128; embedding 8-bit group 128"
+  },
+  "provenance": {
+    "runnerForm": 2
+  },
+  "runtime": "mlx-swift",
+  "schemaVersion": 1,
+  "task": "native-benchmark-1024x256",
+  "timestamp": "2026-12-24T23:30:18Z"
+}

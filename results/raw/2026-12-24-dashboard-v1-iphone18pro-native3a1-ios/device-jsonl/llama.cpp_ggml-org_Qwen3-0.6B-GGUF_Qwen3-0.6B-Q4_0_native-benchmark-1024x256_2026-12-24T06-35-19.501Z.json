@@ -1,0 +1,60 @@
+{
+  "conditions" : {
+    "contextTokensAllocated" : 2048,
+    "instrument" : "llama.cpp LlamaCppRuntime.nativeBenchmark via BenchmarkApp --task native-benchmark-1024x256",
+    "passState" : "after a full pass",
+    "run" : 3,
+    "runs" : 4
+  },
+  "device" : {
+    "batteryLevel" : 0.8,
+    "batteryState" : "charging",
+    "buildConfiguration" : "Release",
+    "initialThermalState" : "nominal",
+    "isLowPowerModeEnabled" : false,
+    "modelIdentifier" : "iPhone19,2",
+    "physicalMemoryMB" : 11555,
+    "processorCount" : 6,
+    "systemName" : "iOS",
+    "systemVersion" : "27.2"
+  },
+  "engineArtifact" : "llama-b13368-xcframework.zip",
+  "engineVersion" : "b13368",
+  "id" : "FB383D9E-4177-4473-AF6F-B4D9896CED13",
+  "metrics" : {
+    "coldRun" : false,
+    "contextTokensConfigured" : 2048,
+    "decodeTokensPerSecond" : 179.37106694629085,
+    "finalThermalState" : "nominal",
+    "firstTokenLatencyMS" : 184.66508388519287,
+    "generatedTokenCount" : 256,
+    "harnessStamp" : "2026-07-30-protocol-r4",
+    "initialThermalState" : "nominal",
+    "loadTimeSeconds" : 0,
+    "memoryMedianMB" : 359.5650329589844,
+    "memoryMedianResidentMB" : 868.078125,
+    "memoryPeakDuringDecodeMB" : 359.7525329589844,
+    "memoryPeakResidentMB" : 868.328125,
+    "memoryPostTeardownFootprintMB" : 359.4400329589844,
+    "memorySampleCount" : 16,
+    "promptTokenCount" : 1024,
+    "promptTokensPerSecond" : 5545.173881580264,
+    "wallSeconds" : 1.6100839376449585
+  },
+  "model" : {
+    "displayName" : "Qwen3-0.6B (w4)",
+    "hfFilePatterns" : [
+      "Qwen3-0.6B-Q4_0.gguf"
+    ],
+    "hfRepoId" : "ggml-org\/Qwen3-0.6B-GGUF",
+    "id" : "ggml-org\/Qwen3-0.6B-GGUF\/Qwen3-0.6B-Q4_0",
+    "onDiskSizeMB" : 429,
+    "parameterCountB" : 0.75,
+    "primaryFile" : "Qwen3-0.6B-Q4_0.gguf",
+    "quantization" : "body Q4_0; embedding Q4_0; head Q4_0"
+  },
+  "runtime" : "llama.cpp",
+  "schemaVersion" : 1,
+  "task" : "native-benchmark-1024x256",
+  "timestamp" : "2026-12-24T06:35:19Z"
+}

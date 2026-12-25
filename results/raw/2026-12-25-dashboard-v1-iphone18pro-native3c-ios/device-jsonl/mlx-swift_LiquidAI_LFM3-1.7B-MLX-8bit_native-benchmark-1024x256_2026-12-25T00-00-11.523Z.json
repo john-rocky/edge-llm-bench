@@ -1,0 +1,63 @@
+{
+  "conditions": {
+    "instrument": "mlx-swift MLXRuntime.nativeBenchmark via BenchmarkApp --task native-benchmark-1024x256",
+    "mlxModelClass": "MLXLLM.LFM3Model",
+    "mlxPrefillSplit": "512+511+1",
+    "passState": "after a full pass",
+    "run": 3,
+    "runs": 4
+  },
+  "device": {
+    "batteryLevel": 0.8,
+    "batteryState": "charging",
+    "buildConfiguration": "Release",
+    "initialThermalState": "nominal",
+    "isLowPowerModeEnabled": false,
+    "modelIdentifier": "iPhone19,2",
+    "physicalMemoryMB": 11555,
+    "processorCount": 6,
+    "systemName": "iOS",
+    "systemVersion": "27.2"
+  },
+  "engineVersion": "ca661dc6885f8603e911746838b60d312439a368",
+  "id": "64E30FA1-8460-4B72-918D-83A6F987E13E",
+  "metrics": {
+    "coldRun": false,
+    "contextTokensConfigured": 2048,
+    "decodeTokensPerSecond": 56.23611250083962,
+    "finalThermalState": "nominal",
+    "firstTokenLatencyMS": 420.10390758514404,
+    "generatedTokenCount": 256,
+    "harnessStamp": "2026-07-30-protocol-r4+mlx-default-step",
+    "initialThermalState": "nominal",
+    "loadTimeSeconds": 0,
+    "memoryMedianMB": 1940.2691650390625,
+    "memoryMedianResidentMB": 2079.21875,
+    "memoryPeakDuringDecodeMB": 2292.4722900390625,
+    "memoryPeakResidentMB": 2079.21875,
+    "memoryPostTeardownFootprintMB": 1937.2691650390625,
+    "memorySampleCount": 48,
+    "promptTokenCount": 1024,
+    "promptTokensPerSecond": 2437.4922049313764,
+    "wallSeconds": 4.98048996925354
+  },
+  "model": {
+    "displayName": "LFM3-1.7B (w8)",
+    "hfFilePatterns": [
+      "*"
+    ],
+    "hfRepoId": "LiquidAI/LFM3-1.7B-MLX-8bit",
+    "id": "LiquidAI/LFM3-1.7B-MLX-8bit",
+    "onDiskSizeMB": 1837,
+    "parameterCountB": 1.73,
+    "primaryFile": "",
+    "quantization": "body 8-bit group 64; embedding 8-bit group 64"
+  },
+  "provenance": {
+    "runnerForm": 2
+  },
+  "runtime": "mlx-swift",
+  "schemaVersion": 1,
+  "task": "native-benchmark-1024x256",
+  "timestamp": "2026-12-25T00:00:11Z"
+}

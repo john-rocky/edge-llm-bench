@@ -1,0 +1,60 @@
+{
+  "conditions" : {
+    "instrument" : "mlx-swift MLXRuntime.nativeBenchmark via BenchmarkApp --task native-benchmark-1024x256",
+    "mlxModelClass" : "MLXLLM.Qwen3Model",
+    "mlxPrefillSplit" : "512+511+1",
+    "passState" : "after a full pass",
+    "run" : 2,
+    "runs" : 4
+  },
+  "device" : {
+    "batteryLevel" : 0.8,
+    "batteryState" : "charging",
+    "buildConfiguration" : "Release",
+    "initialThermalState" : "nominal",
+    "isLowPowerModeEnabled" : false,
+    "modelIdentifier" : "iPhone19,2",
+    "physicalMemoryMB" : 11555,
+    "processorCount" : 6,
+    "systemName" : "iOS",
+    "systemVersion" : "27.2"
+  },
+  "engineVersion" : "ca661dc6885f8603e911746838b60d312439a368",
+  "id" : "53B1452C-2EED-4C6C-B98B-805E24DFC8FC",
+  "metrics" : {
+    "coldRun" : false,
+    "contextTokensConfigured" : 2048,
+    "decodeTokensPerSecond" : 148.27402186904848,
+    "finalThermalState" : "nominal",
+    "firstTokenLatencyMS" : 140.47586917877197,
+    "generatedTokenCount" : 256,
+    "harnessStamp" : "2026-07-30-protocol-r4+mlx-default-step",
+    "initialThermalState" : "nominal",
+    "loadTimeSeconds" : 0,
+    "memoryMedianMB" : 691.2367248535156,
+    "memoryMedianResidentMB" : 592.828125,
+    "memoryPeakDuringDecodeMB" : 799.5492248535156,
+    "memoryPeakResidentMB" : 592.828125,
+    "memoryPostTeardownFootprintMB" : 679.0023498535156,
+    "memorySampleCount" : 19,
+    "promptTokenCount" : 1024,
+    "promptTokensPerSecond" : 7289.508198001183,
+    "wallSeconds" : 1.870365023612976
+  },
+  "model" : {
+    "displayName" : "Qwen3-0.6B (w4)",
+    "hfFilePatterns" : [
+      "*"
+    ],
+    "hfRepoId" : "Qwen\/Qwen3-0.6B-MLX-4bit",
+    "id" : "Qwen\/Qwen3-0.6B-MLX-4bit",
+    "onDiskSizeMB" : 317,
+    "parameterCountB" : 0.75,
+    "primaryFile" : "",
+    "quantization" : "body 4-bit group 128; embedding 4-bit group 128"
+  },
+  "runtime" : "mlx-swift",
+  "schemaVersion" : 1,
+  "task" : "native-benchmark-1024x256",
+  "timestamp" : "2026-12-24T06:33:24Z"
+}

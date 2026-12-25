@@ -1,0 +1,6 @@
+2026-12-24T23:13:01Z	2026-12-24T23:13:12Z	mlx-swift	Qwen/Qwen3-0.6B-MLX-8bit	native-benchmark-1024x256	4	4	0	console_mlx-swift_Qwen_Qwen3-0_6B-MLX-8bit_native-benchmark-1024x256.txt
+2026-12-24T23:14:59Z	2026-12-24T23:15:09Z	llama.cpp	Qwen/Qwen3-0.6B-GGUF/Qwen3-0.6B-Q8_0	native-benchmark-1024x256	4	4	0	console_llama_cpp_Qwen_Qwen3-0_6B-GGUF_Qwen3-0_6B-Q8_0_native-benchmark-1024x256.txt
+2026-12-24T23:16:57Z	2026-12-24T23:17:22Z	litert-lm	litert-community/Qwen3-0.6B/dynamic_int8	native-benchmark-1024x256	4	4	0	console_litert-lm_litert-community_Qwen3-0_6B_dynamic_int8_native-benchmark-1024x256.txt
+2026-12-24T23:25:51Z	2026-12-24T23:26:13Z	litert-lm	litert-community/Qwen3-1.7B/int8	native-benchmark-1024x256	4	4	0	console_litert-lm_litert-community_Qwen3-1_7B_int8_native-benchmark-1024x256.txt
+2026-12-24T23:28:01Z	2026-12-24T23:28:24Z	llama.cpp	Qwen/Qwen3-1.7B-GGUF/Qwen3-1.7B-Q8_0	native-benchmark-1024x256	4	4	0	console_llama_cpp_Qwen_Qwen3-1_7B-GGUF_Qwen3-1_7B-Q8_0_native-benchmark-1024x256.txt
+2026-12-24T23:30:12Z	2026-12-24T23:30:35Z	mlx-swift	Qwen/Qwen3-1.7B-MLX-8bit	native-benchmark-1024x256	4	4	0	console_mlx-swift_Qwen_Qwen3-1_7B-MLX-8bit_native-benchmark-1024x256.txt

@@ -1,0 +1,72 @@
+{
+ "litert-lm litert-community/Qwen3-1.7B": {
+  "files": [
+   {
+    "bytes": 977184032,
+    "file": "Qwen3-1.7B_dynamic_wi4b32_afp32.litertlm",
+    "sha256": "2a72330b504a6596d53a2c00923c57173b10f1b83e6a541213ffec08d1fc5de8"
+   }
+  ],
+  "revision": "3e71fdc616e563401dead2e0992fbf39c79390f6"
+ },
+ "llama.cpp mlboydaisuke/edge-llm-bench-files/Qwen3-1.7B/Qwen3-1.7B-Q4_0-pure.gguf": {
+  "files": [
+   {
+    "bytes": 1149231488,
+    "file": "Qwen3-1.7B/Qwen3-1.7B-Q4_0-pure.gguf",
+    "sha256": null
+   }
+  ],
+  "revision": null
+ },
+ "mlx-swift Qwen/Qwen3-1.7B-MLX-4bit": {
+  "files": [
+   {
+    "bytes": 988,
+    "file": "config.json",
+    "sha256": null
+   },
+   {
+    "bytes": 914316100,
+    "file": "model.safetensors",
+    "sha256": null
+   },
+   {
+    "bytes": 49731,
+    "file": "model.safetensors.index.json",
+    "sha256": null
+   },
+   {
+    "bytes": 11422654,
+    "file": "tokenizer.json",
+    "sha256": null
+   },
+   {
+    "bytes": 8311,
+    "file": "tokenizer_config.json",
+    "sha256": null
+   },
+   {
+    "bytes": 2776833,
+    "file": "vocab.json",
+    "sha256": null
+   }
+  ],
+  "revision": null
+ },
+ "mlx-swift mlx-community/Qwen3-0.6B-4bit": {
+  "files": [
+   {
+    "bytes": 335450584,
+    "file": null,
+    "sha256": "392e8d466d56100ada00eb82031fb854297fc9e389b7d303eba3af114e87bce2"
+   },
+   {
+    "bytes": 11422654,
+    "file": null,
+    "sha256": "aeb13307a71acd8fe81861d94ad54ab689df773318809eed3cbe794b4492dae4"
+   }
+  ],
+  "revision": "73e3e38d981303bc594367cd910ea6eb48349da8"
+ }
+}

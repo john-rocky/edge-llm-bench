@@ -1,0 +1,64 @@
+{
+  "conditions": {
+    "contextTokensAllocated": 2048,
+    "instrument": "llama.cpp LlamaCppRuntime.nativeBenchmark via BenchmarkApp --task native-benchmark-1024x256",
+    "passState": "after a full pass",
+    "run": 3,
+    "runs": 4
+  },
+  "device": {
+    "batteryLevel": 0.8,
+    "batteryState": "charging",
+    "buildConfiguration": "Release",
+    "initialThermalState": "nominal",
+    "isLowPowerModeEnabled": false,
+    "modelIdentifier": "iPhone19,2",
+    "physicalMemoryMB": 11555,
+    "processorCount": 6,
+    "systemName": "iOS",
+    "systemVersion": "27.2"
+  },
+  "engineArtifact": "llama-b13368-xcframework.zip",
+  "engineVersion": "b13368",
+  "id": "034E7A4B-BE9E-4C60-80C9-EC13CC759479",
+  "metrics": {
+    "coldRun": false,
+    "contextTokensConfigured": 2048,
+    "decodeTokensPerSecond": 108.09491008787943,
+    "finalThermalState": "nominal",
+    "firstTokenLatencyMS": 279.0789604187012,
+    "generatedTokenCount": 256,
+    "harnessStamp": "2026-07-30-protocol-r4",
+    "initialThermalState": "nominal",
+    "loadTimeSeconds": 0,
+    "memoryMedianMB": 220.95581817626953,
+    "memoryMedianResidentMB": 1098.21875,
+    "memoryPeakDuringDecodeMB": 221.48706817626953,
+    "memoryPeakResidentMB": 1098.21875,
+    "memoryPostTeardownFootprintMB": 219.20581817626953,
+    "memorySampleCount": 26,
+    "promptTokenCount": 1024,
+    "promptTokensPerSecond": 3669.2124639696826,
+    "wallSeconds": 2.638521909713745
+  },
+  "model": {
+    "chatTemplateThinking": false,
+    "displayName": "Qwen3.5 0.8B (w8)",
+    "hfFilePatterns": [
+      "Qwen3.5-0.8B-Q8_0.gguf"
+    ],
+    "hfRepoId": "ggml-org/Qwen3.5-0.8B-GGUF",
+    "id": "ggml-org/Qwen3.5-0.8B-GGUF/Qwen3.5-0.8B-Q8_0",
+    "onDiskSizeMB": 834,
+    "parameterCountB": 0.87,
+    "primaryFile": "Qwen3.5-0.8B-Q8_0.gguf",
+    "quantization": "body Q8_0; embedding Q8_0"
+  },
+  "provenance": {
+    "runnerForm": 2
+  },
+  "runtime": "llama.cpp",
+  "schemaVersion": 1,
+  "task": "native-benchmark-1024x256",
+  "timestamp": "2026-12-24T23:45:06Z"
+}

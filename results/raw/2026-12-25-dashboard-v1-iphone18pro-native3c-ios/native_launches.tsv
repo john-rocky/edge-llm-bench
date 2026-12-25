@@ -1,0 +1,6 @@
+2026-12-24T23:42:59Z	2026-12-24T23:43:10Z	mlx-swift	mlx-community/Qwen3.5-0.8B-8bit	native-benchmark-1024x256	4	4	0	console_mlx-swift_mlx-community_Qwen3_5-0_8B-8bit_native-benchmark-1024x256.txt
+2026-12-24T23:44:57Z	2026-12-24T23:45:09Z	llama.cpp	ggml-org/Qwen3.5-0.8B-GGUF/Qwen3.5-0.8B-Q8_0	native-benchmark-1024x256	4	4	0	console_llama_cpp_ggml-org_Qwen3_5-0_8B-GGUF_Qwen3_5-0_8B-Q8_0_native-benchmark-1024x256.txt
+2026-12-24T23:46:56Z	2026-12-24T23:47:07Z	litert-lm	litert-community/Qwen3.5-0.8B/Qwen3.5-0.8B_dynamic_wi8_afp32	native-benchmark-1024x256	4	4	0	console_litert-lm_litert-community_Qwen3_5-0_8B_Qwen3_5-0_8B_dynamic_wi8_afp32_native-benchmark-1024x256.txt
+2026-12-24T23:55:34Z	2026-12-24T23:55:57Z	litert-lm	litert-community/LFM3-1.7B-LiteRT/LFM3-1.7B_int8_ekv2048	native-benchmark-1024x256	4	4	0	console_litert-lm_litert-community_LFM3-1_7B-LiteRT_LFM3-1_7B_int8_ekv2048_native-benchmark-1024x256.txt
+2026-12-24T23:57:45Z	2026-12-24T23:58:07Z	llama.cpp	LiquidAI/LFM3-1.7B-GGUF/LFM3-1.7B-Q8_0	native-benchmark-1024x256	4	4	0	console_llama_cpp_LiquidAI_LFM3-1_7B-GGUF_LFM3-1_7B-Q8_0_native-benchmark-1024x256.txt
+2026-12-24T23:59:55Z	2026-12-25T00:00:17Z	mlx-swift	LiquidAI/LFM3-1.7B-MLX-8bit	native-benchmark-1024x256	4	4	0	console_mlx-swift_LiquidAI_LFM3-1_7B-MLX-8bit_native-benchmark-1024x256.txt

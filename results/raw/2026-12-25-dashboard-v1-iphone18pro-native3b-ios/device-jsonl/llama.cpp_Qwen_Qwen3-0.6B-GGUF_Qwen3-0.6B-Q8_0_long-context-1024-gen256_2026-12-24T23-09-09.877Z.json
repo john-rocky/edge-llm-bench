@@ -1,0 +1,83 @@
+{
+  "conditions": {
+    "chatTemplate": "jinja",
+    "contextTokensAllocated": 2048,
+    "flashAttn": "auto, set to enabled",
+    "passState": "after a full pass",
+    "promptVersion": "noref-2026-10-19",
+    "run": 2,
+    "thinking": "template-default"
+  },
+  "device": {
+    "batteryLevel": 0.8,
+    "batteryState": "charging",
+    "buildConfiguration": "Release",
+    "initialThermalState": "nominal",
+    "isLowPowerModeEnabled": false,
+    "modelIdentifier": "iPhone19,2",
+    "physicalMemoryMB": 11555,
+    "processorCount": 6,
+    "systemName": "iOS",
+    "systemVersion": "27.2"
+  },
+  "engineArtifact": "llama-b13368-xcframework.zip",
+  "engineVersion": "b13368",
+  "id": "BE14405E-8E7C-4650-B638-B0422C1AD8CB",
+  "metrics": {
+    "batteryDeltaPercent": 0,
+    "coldRun": false,
+    "contextTokensConfigured": 2048,
+    "decodeRateRollingWindow": [],
+    "decodeTokensPerSecond": 116.94282435271857,
+    "decodeTokensPerSecondWallClock": 116.49074876370904,
+    "finalThermalState": "nominal",
+    "firstTokenLatencyMS": 290,
+    "generatedTokenCount": 256,
+    "harnessStamp": "2026-07-30-protocol-r4",
+    "initialThermalState": "nominal",
+    "interTokenLatencyP50MS": 8.510947227478027,
+    "interTokenLatencyP95MS": 9.127974510192871,
+    "interTokenLatencyP99MS": 9.974956512451172,
+    "memoryAfterGenerationMB": 360.5964889526367,
+    "memoryAfterLoadMB": 361.0652618408203,
+    "memoryBaselineMB": 361.0652618408203,
+    "memoryFinalResidentMB": 1054.0625,
+    "memoryMedianMB": 360.7839889526367,
+    "memoryMedianResidentMB": 1054.21875,
+    "memoryPeakDuringDecodeMB": 361.1902618408203,
+    "memoryPeakResidentMB": 1054.609375,
+    "peakThermalState": "nominal",
+    "promptTokenCount": 1355,
+    "promptTokensPerSecond": 4811.806094595601,
+    "promptTokensPerSecondWallClock": 4668.838931404004,
+    "stopReason": "length",
+    "streamedChunkCount": 256,
+    "totalGenerationTimeSeconds": 2.479243040084839
+  },
+  "model": {
+    "displayName": "Qwen3-0.6B (w8)",
+    "hfFilePatterns": [
+      "Qwen3-0.6B-Q8_0.gguf"
+    ],
+    "hfRepoId": "Qwen/Qwen3-0.6B-GGUF",
+    "id": "Qwen/Qwen3-0.6B-GGUF/Qwen3-0.6B-Q8_0",
+    "onDiskSizeMB": 639,
+    "parameterCountB": 0.75,
+    "primaryFile": "Qwen3-0.6B-Q8_0.gguf",
+    "quantization": "body Q8_0; embedding Q8_0"
+  },
+  "outputSample": "<think>\nOkay, the user wants me to list 25 distinct things that a phone's on-device AI can do that a cloud model can't. Each item needs two full sentences, and I have to make sure not to stop early. Let me start by recalling what on-device AI is. It's AI that runs on the device itself, not the cloud. So, the phone's AI can process data locally, which cloud models can't because they're on the server.\n\nFirst, I need to think of different tasks. Maybe things like image recognition, but on-device AI can do that without relying on cloud servers. Also, handling real-time data, like streaming videos or live updates. Then there's personalization, like adjusting settings based on user preferences without cloud syncing.\n\nWait, the user mentioned \"distinct things,\" so I need to make sure each point is unique. Let me brainstorm. For example, on-device AI can process data locally, so maybe tasks like facial recognition, but also handling data encryption. Also, maybe using local databases instead of cloud storage. Oh, and maybe handling user data without cloud access, which is important for privacy.\n\nI should check if I'm covering different aspects. Let me think of more categories. Maybe voice recognition, but on",
+  "parameters": {
+    "maxTokens": 256,
+    "temperature": 0,
+    "topP": 1
+  },
+  "provenance": {
+    "runSource": "coldRun order",
+    "runnerForm": 2
+  },
+  "runtime": "llama.cpp",
+  "schemaVersion": 1,
+  "task": "long-context-1024-gen256",
+  "timestamp": "2026-12-24T23:09:09Z"
+}

@@ -1,0 +1,63 @@
+{
+  "conditions": {
+    "instrument": "mlx-swift MLXRuntime.nativeBenchmark via BenchmarkApp --task native-benchmark-1024x256",
+    "mlxModelClass": "MLXVLM.Qwen35",
+    "mlxPrefillSplit": "512+511+1",
+    "passState": "after a full pass",
+    "run": 2,
+    "runs": 4
+  },
+  "device": {
+    "batteryLevel": 0.8,
+    "batteryState": "charging",
+    "buildConfiguration": "Release",
+    "initialThermalState": "nominal",
+    "isLowPowerModeEnabled": false,
+    "modelIdentifier": "iPhone19,2",
+    "physicalMemoryMB": 11555,
+    "processorCount": 6,
+    "systemName": "iOS",
+    "systemVersion": "27.2"
+  },
+  "engineVersion": "ca661dc6885f8603e911746838b60d312439a368",
+  "id": "7B0BE24F-4925-4CEA-A34D-C06E0ADA99A6",
+  "metrics": {
+    "coldRun": false,
+    "contextTokensConfigured": 2048,
+    "decodeTokensPerSecond": 114.28041044833704,
+    "finalThermalState": "nominal",
+    "firstTokenLatencyMS": 201.38907432556152,
+    "generatedTokenCount": 256,
+    "harnessStamp": "2026-07-30-protocol-r4+mlx-default-step",
+    "initialThermalState": "nominal",
+    "loadTimeSeconds": 0,
+    "memoryMedianMB": 995.2761764526367,
+    "memoryMedianResidentMB": 952.9140625,
+    "memoryPeakDuringDecodeMB": 1461.4089889526367,
+    "memoryPeakResidentMB": 958.953125,
+    "memoryPostTeardownFootprintMB": 988.0183639526367,
+    "memorySampleCount": 24,
+    "promptTokenCount": 1024,
+    "promptTokensPerSecond": 5084.684973250447,
+    "wallSeconds": 2.445844888687134
+  },
+  "model": {
+    "displayName": "Qwen3.5 0.8B (w8)",
+    "hfFilePatterns": [
+      "*"
+    ],
+    "hfRepoId": "mlx-community/Qwen3.5-0.8B-8bit",
+    "id": "mlx-community/Qwen3.5-0.8B-8bit",
+    "onDiskSizeMB": 1001,
+    "parameterCountB": 0.87,
+    "primaryFile": "",
+    "quantization": "body 8-bit group 64; embedding 8-bit group 64"
+  },
+  "provenance": {
+    "runnerForm": 2
+  },
+  "runtime": "mlx-swift",
+  "schemaVersion": 1,
+  "task": "native-benchmark-1024x256",
+  "timestamp": "2026-12-24T23:43:04Z"
+}

@@ -1,0 +1,75 @@
+{
+  "conditions" : {
+    "passState" : "after a full pass",
+    "promptVersion" : "noref-2026-10-19"
+  },
+  "device" : {
+    "batteryLevel" : 0.8,
+    "batteryState" : "charging",
+    "buildConfiguration" : "Release",
+    "initialThermalState" : "nominal",
+    "isLowPowerModeEnabled" : false,
+    "modelIdentifier" : "iPhone19,2",
+    "physicalMemoryMB" : 11555,
+    "processorCount" : 6,
+    "systemName" : "iOS",
+    "systemVersion" : "27.2"
+  },
+  "engineVersion" : "ca661dc6885f8603e911746838b60d312439a368",
+  "id" : "CDC115FD-3B56-43AD-A7C7-D628171892B6",
+  "metrics" : {
+    "batteryDeltaPercent" : 0,
+    "coldRun" : false,
+    "contextTokensConfigured" : 2048,
+    "decodeRateRollingWindow" : [
+
+    ],
+    "decodeTokensPerSecond" : 141.322235247146,
+    "decodeTokensPerSecondWallClock" : 140.7771898172663,
+    "finalThermalState" : "nominal",
+    "firstTokenLatencyMS" : 234,
+    "generatedTokenCount" : 256,
+    "harnessStamp" : "2026-07-30-protocol-r4",
+    "initialThermalState" : "nominal",
+    "interTokenLatencyP50MS" : 7.061004638671875,
+    "interTokenLatencyP95MS" : 7.555961608886719,
+    "interTokenLatencyP99MS" : 7.860064506530762,
+    "memoryAfterGenerationMB" : 917.5180206298828,
+    "memoryAfterLoadMB" : 918.0805206298828,
+    "memoryBaselineMB" : 918.0805206298828,
+    "memoryFinalResidentMB" : 581.578125,
+    "memoryMedianMB" : 917.7055206298828,
+    "memoryMedianResidentMB" : 581.8515625,
+    "memoryPeakDuringDecodeMB" : 919.8773956298828,
+    "memoryPeakResidentMB" : 582.09375,
+    "peakThermalState" : "nominal",
+    "promptTokenCount" : 1355,
+    "promptTokensPerSecond" : 5951.647664856023,
+    "promptTokensPerSecondWallClock" : 5788.125124441573,
+    "stopReason" : "length",
+    "streamedChunkCount" : 256,
+    "totalGenerationTimeSeconds" : 2.0481990575790405
+  },
+  "model" : {
+    "displayName" : "Qwen3-0.6B (w4)",
+    "hfFilePatterns" : [
+      "*"
+    ],
+    "hfRepoId" : "Qwen\/Qwen3-0.6B-MLX-4bit",
+    "id" : "Qwen\/Qwen3-0.6B-MLX-4bit",
+    "onDiskSizeMB" : 317,
+    "parameterCountB" : 0.75,
+    "primaryFile" : "",
+    "quantization" : "body 4-bit group 128; embedding 4-bit group 128"
+  },
+  "outputSample" : "<think>\nOkay, so I need to list 25 distinct things that a phone can do a cloud model can't, with explanations. The user provided 16 blocks of filler text, so I can't use any of them. Let me think of common phone features and cloud capabilities.\n\nFirst, maybe the phone can handle real-time processing, but clouds can't? Like, maybe the phone can do something like image recognition or processing data that's too big or too fast. Wait, but clouds can't process that. So maybe the phone can do something like running apps or processing data that's too large. But I need to make sure each point is distinct and not overlapping with the filler text.\n\nAnother thought: phones can handle local storage, but clouds can't? Or maybe the phone can do things like running apps that require local resources. Wait, but the cloud can't process that. So maybe the phone can do something like running apps that need local storage. But I need to make sure each point is unique.\n\nWait, the user wants 25 distinct things. Let me brainstorm:\n\n1. Real-time processing (phone can do it, cloud can't)\n2. Image processing (phone can, cloud can't)\n3. Running apps (phone can",
+  "parameters" : {
+    "maxTokens" : 256,
+    "temperature" : 0,
+    "topP" : 1
+  },
+  "runtime" : "mlx-swift",
+  "schemaVersion" : 1,
+  "task" : "long-context-1024-gen256",
+  "timestamp" : "2026-12-24T06:29:31Z"
+}

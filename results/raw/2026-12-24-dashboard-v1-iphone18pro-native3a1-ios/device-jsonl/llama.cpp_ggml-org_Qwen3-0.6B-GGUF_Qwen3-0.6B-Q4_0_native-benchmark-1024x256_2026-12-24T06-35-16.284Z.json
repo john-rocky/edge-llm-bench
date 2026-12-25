@@ -1,0 +1,60 @@
+{
+  "conditions" : {
+    "contextTokensAllocated" : 2048,
+    "instrument" : "llama.cpp LlamaCppRuntime.nativeBenchmark via BenchmarkApp --task native-benchmark-1024x256",
+    "passState" : "first pass",
+    "run" : 1,
+    "runs" : 4
+  },
+  "device" : {
+    "batteryLevel" : 0.8,
+    "batteryState" : "charging",
+    "buildConfiguration" : "Release",
+    "initialThermalState" : "nominal",
+    "isLowPowerModeEnabled" : false,
+    "modelIdentifier" : "iPhone19,2",
+    "physicalMemoryMB" : 11555,
+    "processorCount" : 6,
+    "systemName" : "iOS",
+    "systemVersion" : "27.2"
+  },
+  "engineArtifact" : "llama-b13368-xcframework.zip",
+  "engineVersion" : "b13368",
+  "id" : "CD8CD029-090D-4D5E-8FE2-ABD9163671EC",
+  "metrics" : {
+    "coldRun" : true,
+    "contextTokensConfigured" : 2048,
+    "decodeTokensPerSecond" : 174.94440016733068,
+    "finalThermalState" : "nominal",
+    "firstTokenLatencyMS" : 211.22801303863525,
+    "generatedTokenCount" : 256,
+    "harnessStamp" : "2026-07-30-protocol-r4",
+    "initialThermalState" : "nominal",
+    "loadTimeSeconds" : 0.0985710620880127,
+    "memoryMedianMB" : 371.4400329589844,
+    "memoryMedianResidentMB" : 873.5,
+    "memoryPeakDuringDecodeMB" : 371.4556579589844,
+    "memoryPeakResidentMB" : 873.546875,
+    "memoryPostTeardownFootprintMB" : 371.4556579589844,
+    "memorySampleCount" : 16,
+    "promptTokenCount" : 1024,
+    "promptTokensPerSecond" : 4847.8418428937375,
+    "wallSeconds" : 1.6716070175170898
+  },
+  "model" : {
+    "displayName" : "Qwen3-0.6B (w4)",
+    "hfFilePatterns" : [
+      "Qwen3-0.6B-Q4_0.gguf"
+    ],
+    "hfRepoId" : "ggml-org\/Qwen3-0.6B-GGUF",
+    "id" : "ggml-org\/Qwen3-0.6B-GGUF\/Qwen3-0.6B-Q4_0",
+    "onDiskSizeMB" : 429,
+    "parameterCountB" : 0.75,
+    "primaryFile" : "Qwen3-0.6B-Q4_0.gguf",
+    "quantization" : "body Q4_0; embedding Q4_0; head Q4_0"
+  },
+  "runtime" : "llama.cpp",
+  "schemaVersion" : 1,
+  "task" : "native-benchmark-1024x256",
+  "timestamp" : "2026-12-24T06:35:16Z"
+}

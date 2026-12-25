@@ -1,0 +1,60 @@
+{
+  "conditions" : {
+    "instrument" : "mlx-swift MLXRuntime.nativeBenchmark via BenchmarkApp --task native-benchmark-1024x256",
+    "mlxModelClass" : "MLXLLM.Qwen3Model",
+    "mlxPrefillSplit" : "512+511+1",
+    "passState" : "after a full pass",
+    "run" : 4,
+    "runs" : 4
+  },
+  "device" : {
+    "batteryLevel" : 0.8,
+    "batteryState" : "charging",
+    "buildConfiguration" : "Release",
+    "initialThermalState" : "nominal",
+    "isLowPowerModeEnabled" : false,
+    "modelIdentifier" : "iPhone19,2",
+    "physicalMemoryMB" : 11555,
+    "processorCount" : 6,
+    "systemName" : "iOS",
+    "systemVersion" : "27.2"
+  },
+  "engineVersion" : "ca661dc6885f8603e911746838b60d312439a368",
+  "id" : "255C59FF-BAB2-45EE-B3AF-2420758C2451",
+  "metrics" : {
+    "coldRun" : false,
+    "contextTokensConfigured" : 2048,
+    "decodeTokensPerSecond" : 148.27222006457745,
+    "finalThermalState" : "nominal",
+    "firstTokenLatencyMS" : 140.64395427703857,
+    "generatedTokenCount" : 256,
+    "harnessStamp" : "2026-07-30-protocol-r4+mlx-default-step",
+    "initialThermalState" : "nominal",
+    "loadTimeSeconds" : 0,
+    "memoryMedianMB" : 680.2367248535156,
+    "memoryMedianResidentMB" : 582.265625,
+    "memoryPeakDuringDecodeMB" : 819.8148498535156,
+    "memoryPeakResidentMB" : 582.265625,
+    "memoryPostTeardownFootprintMB" : 678.2367248535156,
+    "memorySampleCount" : 18,
+    "promptTokenCount" : 1024,
+    "promptTokensPerSecond" : 7280.796428568401,
+    "wallSeconds" : 1.8702739477157593
+  },
+  "model" : {
+    "displayName" : "Qwen3-0.6B (w4)",
+    "hfFilePatterns" : [
+      "*"
+    ],
+    "hfRepoId" : "Qwen\/Qwen3-0.6B-MLX-4bit",
+    "id" : "Qwen\/Qwen3-0.6B-MLX-4bit",
+    "onDiskSizeMB" : 317,
+    "parameterCountB" : 0.75,
+    "primaryFile" : "",
+    "quantization" : "body 4-bit group 128; embedding 4-bit group 128"
+  },
+  "runtime" : "mlx-swift",
+  "schemaVersion" : 1,
+  "task" : "native-benchmark-1024x256",
+  "timestamp" : "2026-12-24T06:33:27Z"
+}

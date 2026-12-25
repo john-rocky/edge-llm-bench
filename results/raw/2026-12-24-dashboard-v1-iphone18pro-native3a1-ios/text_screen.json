@@ -1,0 +1,82 @@
+{
+ "schema": "text-screen.v1",
+ "written_at": "2026-12-25T20:46:15+09:00",
+ "written_by": "scripts/session_check.py c5845413a",
+ "about": "scripts/session_check.py's text screen of this dir's Mac / iPhone text cells without a runner text check: the reply proxies per run (run_rules, by record id; [] = passed), read by scripts/build_summary.py into results/summary text_check (docs/session-check-v1.md)",
+ "rules": [
+  "reply-empty",
+  "reply-loop",
+  "reply-off-task"
+ ],
+ "cells": {
+  "litert-lm litert-community/Qwen3-0.6B/dynamic_wi4b32_afp32 long-context-1024-gen256 (v0.21.0)": {
+   "verdict": "PASS",
+   "rules": [],
+   "runs": 4,
+   "runs_off": 0,
+   "detail": "4 of 4 replies pass the screen",
+   "sample": "Okay, the user wants me to list 25 distinct things on-device AI can do that a cloud model can't, each with two full sentences of explanation. Let me start by r…",
+   "run_rules": {
+    "550C248B-94D6-4D46-B716-E23C94FF91DA": [],
+    "5C31F1FD-1A1A-47A1-82DC-4E81772A5B8B": [],
+    "A0C83EEC-F916-46A9-BDA0-2A9C891E273B": [],
+    "F8A3D800-0872-41C6-949A-A0E2B496F67A": []
+   }
+  },
+  "llama.cpp ggml-org/Qwen3-0.6B-GGUF/Qwen3-0.6B-Q4_0 long-context-1024-gen256 (b13368)": {
+   "verdict": "PASS",
+   "rules": [],
+   "runs": 4,
+   "runs_off": 0,
+   "detail": "4 of 4 replies pass the screen",
+   "sample": "<think> Okay, so the user provided a list of 17 numbered blocks, all of which are filler text with no information. They want me to list 25 distinct things that…",
+   "run_rules": {
+    "2037A7AE-A2AD-4C80-AA72-EE308DC72E7B": [],
+    "506CFA92-D117-479D-9834-8A18EAD9C74C": [],
+    "EA97F8B4-F4E5-477F-BA28-6F1344568E03": [],
+    "F516D44A-8FBA-435B-9C0E-7941DC0D57A5": []
+   }
+  },
+  "mlx-swift Qwen/Qwen3-0.6B-MLX-4bit long-context-1024-gen256 (ca661dc6885f8603e911746838b60d312439a368)": {
+   "verdict": "PASS",
+   "rules": [],
+   "runs": 4,
+   "runs_off": 0,
+   "detail": "4 of 4 replies pass the screen",
+   "sample": "<think> Okay, so I need to list 25 distinct things that a phone can do a cloud model can't, with explanations. The user provided 16 blocks of filler text, so I…",
+   "run_rules": {
+    "3AC49FD9-E3F9-4718-8FF9-A858FBBB1718": [],
+    "5B59BA6E-3839-4626-B796-43FA32935BFC": [],
+    "CDC115FD-3B56-43AD-A7C7-D628171892B6": [],
+    "DC41EE9B-7516-489F-B078-C9DADC9C8107": []
+   }
+  },
+  "mlx-swift mlx-community/Qwen3-0.6B-4bit long-context-1024-gen256 (ca661dc6885f8603e911746838b60d312439a368)": {
+   "verdict": "PASS",
+   "rules": [],
+   "runs": 4,
+   "runs_off": 0,
+   "detail": "4 of 4 replies pass the screen",
+   "sample": "<think> Okay, the user wants me to list 25 distinct things on-device AI that a phone can do a cloud model can't. Each item needs two full sentences of explanat…",
+   "run_rules": {
+    "0E471FC0-13A8-4A58-80FD-3554C3BF1B38": [],
+    "386508C2-ED3A-4A89-8AA7-80FF68F9818E": [],
+    "642C0CFF-9FEF-48B5-82FD-D15BCFCD9CD8": [],
+    "AFAAA97D-16FE-4359-8682-9BDBB72217B5": []
+   }
+  },
+  "mlx-swift mlx-community/Qwen3-0.6B-4bit short-chat (ca661dc6885f8603e911746838b60d312439a368)": {
+   "verdict": "PASS",
+   "rules": [],
+   "runs": 3,
+   "runs_off": 0,
+   "detail": "3 of 3 replies pass the screen",
+   "sample": "<think> Okay, so I need to explain on-device AI in simple terms. Let me start by recalling what I know. On-device AI is a concept where AI models are trained o…",
+   "run_rules": {
+    "26165372-C099-485C-ADBA-EAB92F84F3D9": [],
+    "50438800-415B-4690-A361-7D29A55A0206": [],
+    "76E7953B-9412-4C71-AF6A-4FE6CEB855EE": []
+   }
+  }
+ }
+}

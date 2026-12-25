@@ -1,0 +1,86 @@
+{
+  "conditions": {
+    "chatTemplate": "jinja",
+    "contextTokensAllocated": 2048,
+    "flashAttn": "auto, set to enabled",
+    "passState": "after a full pass",
+    "promptVersion": "noref-2026-10-19",
+    "run": 4,
+    "thinking": "template-default"
+  },
+  "device": {
+    "batteryLevel": 0.8,
+    "batteryState": "charging",
+    "buildConfiguration": "Release",
+    "initialThermalState": "nominal",
+    "isLowPowerModeEnabled": false,
+    "modelIdentifier": "iPhone19,2",
+    "physicalMemoryMB": 11555,
+    "processorCount": 6,
+    "systemName": "iOS",
+    "systemVersion": "27.2"
+  },
+  "engineArtifact": "llama-b13368-xcframework.zip",
+  "engineVersion": "b13368",
+  "id": "711446E7-4CDC-4CEC-BC88-6B72319CCF72",
+  "metrics": {
+    "batteryDeltaPercent": 0,
+    "coldRun": false,
+    "contextTokensConfigured": 2048,
+    "decodeRateRollingWindow": [
+      40.39406138782096,
+      40.410279118274666
+    ],
+    "decodeTokensPerSecond": 40.5198705580756,
+    "decodeTokensPerSecondWallClock": 40.36217013387588,
+    "finalThermalState": "nominal",
+    "firstTokenLatencyMS": 1613,
+    "generatedTokenCount": 256,
+    "harnessStamp": "2026-07-30-protocol-r4",
+    "initialThermalState": "nominal",
+    "interTokenLatencyP50MS": 24.74796772003174,
+    "interTokenLatencyP95MS": 25.26402473449707,
+    "interTokenLatencyP99MS": 25.925040245056152,
+    "memoryAfterGenerationMB": 432.6757125854492,
+    "memoryAfterLoadMB": 432.6288375854492,
+    "memoryBaselineMB": 432.6288375854492,
+    "memoryFinalResidentMB": 2630.796875,
+    "memoryMedianMB": 433.6757125854492,
+    "memoryMedianResidentMB": 2630.796875,
+    "memoryPeakDuringDecodeMB": 433.6757125854492,
+    "memoryPeakResidentMB": 2630.796875,
+    "peakThermalState": "nominal",
+    "promptTokenCount": 1355,
+    "promptTokensPerSecond": 844.5092894757117,
+    "promptTokensPerSecondWallClock": 839.9017202648271,
+    "stopReason": "length",
+    "streamedChunkCount": 256,
+    "totalGenerationTimeSeconds": 7.93109405040741
+  },
+  "model": {
+    "displayName": "Qwen3-4B (w4)",
+    "hfFilePatterns": [
+      "Qwen3-4B/Qwen3-4B-Q4_0-pure.gguf"
+    ],
+    "hfRepoId": "mlboydaisuke/edge-llm-bench-files",
+    "id": "mlboydaisuke/edge-llm-bench-files/Qwen3-4B/Qwen3-4B-Q4_0-pure.gguf",
+    "onDiskSizeMB": 2269,
+    "parameterCountB": 4.02,
+    "primaryFile": "Qwen3-4B/Qwen3-4B-Q4_0-pure.gguf",
+    "quantization": "body Q4_0; embedding Q4_0"
+  },
+  "outputSample": "<think>\nOkay, the user wants me to list 25 distinct things that on-device AI can do that a cloud model can't. Let me start by recalling what on-device AI means. It's AI that runs directly on the phone, not relying on cloud servers. So, the key points here are local processing, no internet connection, privacy, and maybe lower latency.\n\nFirst, I need to think of tasks that require real-time processing. For example, real-time language translation. If the phone does it locally, it doesn't need an internet connection. That's one. Then, maybe things like voice commands without a network. But wait, the user said not to summarize the filler text, so I need to focus on actual AI capabilities.\n\nAnother point is privacy. On-device AI doesn't send data to the cloud, so it's better for privacy. That's a good one. Then, maybe things like augmented reality features that don't need a server. Or processing images for object detection without cloud.\n\nWait, but the user wants 25 distinct things. Let me brainstorm. Maybe things like real-time video analysis, local data processing, offline functionality, privacy, low latency, energy efficiency, personalization, etc. Also, things that require immediate action,",
+  "parameters": {
+    "maxTokens": 256,
+    "temperature": 0,
+    "topP": 1
+  },
+  "provenance": {
+    "runSource": "coldRun order",
+    "runnerForm": 2
+  },
+  "runtime": "llama.cpp",
+  "schemaVersion": 1,
+  "task": "long-context-1024-gen256",
+  "timestamp": "2026-12-24T22:37:33Z"
+}

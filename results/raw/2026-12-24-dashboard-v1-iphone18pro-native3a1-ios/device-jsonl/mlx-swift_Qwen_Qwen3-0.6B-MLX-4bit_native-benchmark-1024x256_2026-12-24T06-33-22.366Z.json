@@ -1,0 +1,60 @@
+{
+  "conditions" : {
+    "instrument" : "mlx-swift MLXRuntime.nativeBenchmark via BenchmarkApp --task native-benchmark-1024x256",
+    "mlxModelClass" : "MLXLLM.Qwen3Model",
+    "mlxPrefillSplit" : "512+511+1",
+    "passState" : "first pass",
+    "run" : 1,
+    "runs" : 4
+  },
+  "device" : {
+    "batteryLevel" : 0.8,
+    "batteryState" : "charging",
+    "buildConfiguration" : "Release",
+    "initialThermalState" : "nominal",
+    "isLowPowerModeEnabled" : false,
+    "modelIdentifier" : "iPhone19,2",
+    "physicalMemoryMB" : 11555,
+    "processorCount" : 6,
+    "systemName" : "iOS",
+    "systemVersion" : "27.2"
+  },
+  "engineVersion" : "ca661dc6885f8603e911746838b60d312439a368",
+  "id" : "0293A866-A064-4CFC-B50E-5845AC7068EF",
+  "metrics" : {
+    "coldRun" : true,
+    "contextTokensConfigured" : 2048,
+    "decodeTokensPerSecond" : 145.81119428391324,
+    "finalThermalState" : "nominal",
+    "firstTokenLatencyMS" : 168.67387294769287,
+    "generatedTokenCount" : 256,
+    "harnessStamp" : "2026-07-30-protocol-r4+mlx-default-step",
+    "initialThermalState" : "nominal",
+    "loadTimeSeconds" : 0.09916210174560547,
+    "memoryMedianMB" : 704.4085998535156,
+    "memoryMedianResidentMB" : 591.46875,
+    "memoryPeakDuringDecodeMB" : 785.424201965332,
+    "memoryPeakResidentMB" : 591.484375,
+    "memoryPostTeardownFootprintMB" : 701.5492248535156,
+    "memorySampleCount" : 19,
+    "promptTokenCount" : 1024,
+    "promptTokensPerSecond" : 6070.886866500959,
+    "wallSeconds" : 1.9274779558181763
+  },
+  "model" : {
+    "displayName" : "Qwen3-0.6B (w4)",
+    "hfFilePatterns" : [
+      "*"
+    ],
+    "hfRepoId" : "Qwen\/Qwen3-0.6B-MLX-4bit",
+    "id" : "Qwen\/Qwen3-0.6B-MLX-4bit",
+    "onDiskSizeMB" : 317,
+    "parameterCountB" : 0.75,
+    "primaryFile" : "",
+    "quantization" : "body 4-bit group 128; embedding 4-bit group 128"
+  },
+  "runtime" : "mlx-swift",
+  "schemaVersion" : 1,
+  "task" : "native-benchmark-1024x256",
+  "timestamp" : "2026-12-24T06:33:22Z"
+}

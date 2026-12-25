@@ -1,0 +1,79 @@
+{
+  "conditions": {
+    "passState": "after a full pass",
+    "promptVersion": "noref-2026-10-19",
+    "run": 4,
+    "thinking": false
+  },
+  "device": {
+    "batteryLevel": 0.8,
+    "batteryState": "charging",
+    "buildConfiguration": "Release",
+    "initialThermalState": "nominal",
+    "isLowPowerModeEnabled": false,
+    "modelIdentifier": "iPhone19,2",
+    "physicalMemoryMB": 11555,
+    "processorCount": 6,
+    "systemName": "iOS",
+    "systemVersion": "27.2"
+  },
+  "engineVersion": "ca661dc6885f8603e911746838b60d312439a368",
+  "id": "FF02359D-22B7-4A06-9889-C880F5F5F52C",
+  "metrics": {
+    "batteryDeltaPercent": 0,
+    "coldRun": false,
+    "contextTokensConfigured": 2048,
+    "decodeRateRollingWindow": [],
+    "decodeTokensPerSecond": 113.07151096965232,
+    "decodeTokensPerSecondWallClock": 112.63554248032665,
+    "finalThermalState": "nominal",
+    "firstTokenLatencyMS": 299,
+    "generatedTokenCount": 256,
+    "harnessStamp": "2026-07-30-protocol-r4",
+    "initialThermalState": "nominal",
+    "interTokenLatencyP50MS": 8.862018585205078,
+    "interTokenLatencyP95MS": 9.055018424987793,
+    "interTokenLatencyP99MS": 9.302020072937012,
+    "memoryAfterGenerationMB": 1017.2058410644531,
+    "memoryAfterLoadMB": 1012.7683410644531,
+    "memoryBaselineMB": 1012.7683410644531,
+    "memoryFinalResidentMB": 957.015625,
+    "memoryMedianMB": 1021.2214660644531,
+    "memoryMedianResidentMB": 957.015625,
+    "memoryPeakDuringDecodeMB": 1426.0495910644531,
+    "memoryPeakResidentMB": 957.015625,
+    "peakThermalState": "nominal",
+    "promptTokenCount": 1359,
+    "promptTokensPerSecond": 4651.991122134312,
+    "promptTokensPerSecondWallClock": 4544.785917688402,
+    "stopReason": "length",
+    "streamedChunkCount": 256,
+    "totalGenerationTimeSeconds": 2.5668400526046753
+  },
+  "model": {
+    "displayName": "Qwen3.5 0.8B (w8)",
+    "hfFilePatterns": [
+      "*"
+    ],
+    "hfRepoId": "mlx-community/Qwen3.5-0.8B-8bit",
+    "id": "mlx-community/Qwen3.5-0.8B-8bit",
+    "onDiskSizeMB": 1001,
+    "parameterCountB": 0.87,
+    "primaryFile": "",
+    "quantization": "body 8-bit group 64; embedding 8-bit group 64"
+  },
+  "outputSample": "1. **Automatic Video Analysis**\n   A cloud model cannot process video streams in real-time without a dedicated server, whereas a phone's built-in camera and AI engine can instantly detect objects, people, or traffic patterns on the fly.\n2. **Real-time Translation**\n   Cloud models require a massive, expensive server farm to run their translation algorithms, making them incredibly slow and expensive for immediate use, while a phone's neural network can translate text instantly without waiting for data transfer.\n3. **Automatic Document Summarization**\n   Cloud models are limited by their memory and processing power, often summarizing only the most recent few sentences or failing to capture complex, long-form narratives, whereas a phone's AI can read entire documents and generate a concise summary in seconds.\n4. **Automatic Image Recognition**\n   Cloud models struggle with low-resolution images or blurry photos due to computational constraints, while a phone's camera can accurately identify faces, objects, and even text on a wide variety of image formats.\n5. **Automatic Speech Recognition (ASR)**\n   Cloud models are often restricted to specific languages or require a large number of training samples to achieve high accuracy, whereas a phone's ASR can understand and translate spoken language in over 1",
+  "parameters": {
+    "maxTokens": 256,
+    "temperature": 0,
+    "topP": 1
+  },
+  "provenance": {
+    "runSource": "coldRun order",
+    "runnerForm": 2
+  },
+  "runtime": "mlx-swift",
+  "schemaVersion": 1,
+  "task": "long-context-1024-gen256",
+  "timestamp": "2026-12-24T23:41:10Z"
+}

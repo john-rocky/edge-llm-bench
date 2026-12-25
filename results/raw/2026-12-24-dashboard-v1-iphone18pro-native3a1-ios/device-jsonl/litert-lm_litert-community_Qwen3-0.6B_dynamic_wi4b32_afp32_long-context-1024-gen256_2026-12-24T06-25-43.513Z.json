@@ -1,0 +1,80 @@
+{
+  "conditions" : {
+    "passState" : "after a full pass",
+    "promptVersion" : "noref-2026-10-19",
+    "sampler" : "model file: top-k 20, top-p 0.95, temperature 0.6"
+  },
+  "device" : {
+    "batteryLevel" : 0.8,
+    "batteryState" : "charging",
+    "buildConfiguration" : "Release",
+    "initialThermalState" : "nominal",
+    "isLowPowerModeEnabled" : false,
+    "modelIdentifier" : "iPhone19,2",
+    "physicalMemoryMB" : 11555,
+    "processorCount" : 6,
+    "systemName" : "iOS",
+    "systemVersion" : "27.2"
+  },
+  "engineArtifact" : "CLiteRTLM.xcframework.zip@v0.21.0 sha256:1bc82b9f478bd4dff4435adf8c23ebf499aa1891c44240a79476b916c7fa5ec5",
+  "engineVersion" : "v0.21.0",
+  "id" : "F8A3D800-0872-41C6-949A-A0E2B496F67A",
+  "metrics" : {
+    "batteryDeltaPercent" : 0,
+    "coldRun" : false,
+    "contextTokensConfigured" : 2048,
+    "decodeRateRollingWindow" : [
+
+    ],
+    "decodeTokensPerSecond" : 172.14807255940391,
+    "decodeTokensPerSecondWallClock" : 172.06227332641046,
+    "finalThermalState" : "nominal",
+    "firstTokenDecodedMS" : 254.0886248461902,
+    "firstTokenDecodedSlackMS" : 4.168667018954297,
+    "firstTokenLatencyMS" : 271,
+    "generatedTokenCount" : 256,
+    "harnessStamp" : "2026-07-30-protocol-r4+litert-cap-engine-kvfilter-off+litert-file-sampler",
+    "initialThermalState" : "nominal",
+    "interTokenLatencyP50MS" : 5.835056304931641,
+    "interTokenLatencyP95MS" : 6.0509443283081055,
+    "interTokenLatencyP99MS" : 6.119012832641602,
+    "memoryAfterGenerationMB" : 460.4086227416992,
+    "memoryAfterLoadMB" : 460.2367477416992,
+    "memoryBaselineMB" : 460.2367477416992,
+    "memoryFinalResidentMB" : 452.828125,
+    "memoryMedianMB" : 460.4867477416992,
+    "memoryMedianResidentMB" : 452.8125,
+    "memoryPeakDuringDecodeMB" : 460.5023727416992,
+    "memoryPeakResidentMB" : 452.828125,
+    "peakThermalState" : "nominal",
+    "promptTokenCount" : 1355,
+    "promptTokensPerSecond" : 5638.109334973519,
+    "promptTokensPerSecondWallClock" : 5004.285456416976,
+    "stopReason" : "length",
+    "streamedChunkCount" : 253,
+    "totalGenerationTimeSeconds" : 1.7358689308166504
+  },
+  "model" : {
+    "displayName" : "Qwen3 0.6B (.litertlm, dynamic wi4b32 GPU build)",
+    "hfFilePatterns" : [
+      "Qwen3-0.6B_dynamic_wi4b32_afp32.litertlm"
+    ],
+    "hfRepoId" : "litert-community\/Qwen3-0.6B",
+    "id" : "litert-community\/Qwen3-0.6B\/dynamic_wi4b32_afp32",
+    "onDiskSizeMB" : 344,
+    "parameterCountB" : 0.6,
+    "primaryFile" : "Qwen3-0.6B_dynamic_wi4b32_afp32.litertlm",
+    "quantization" : "INT4 (dynamic, block-32 weights, FP32 act; GPU-graph build 2026-08-04)"
+  },
+  "modelRevision" : "8d42ab5f1db14cad987fac57aeb17d070f9e180d",
+  "outputSample" : "Okay, the user wants me to list 25 distinct things on-device AI can do that a cloud model can't, each with two full sentences of explanation. Let me start by recalling what on-device AI does. On-device AI typically refers to applications that run locally without needing to connect to the cloud, like in-app features. \n\nFirst, I need to think of different tasks that a cloud can't handle. Let's brainstorm: image recognition in a smartphone without using cloud services. Then, voice recognition in a device without cloud. Also, processing complex tasks like natural language processing or sentiment analysis locally. \n\nWait, the user mentioned \"on-device AI\" and \"cloud model\". So maybe examples include local processing for tasks like data analysis, sentiment analysis, or image processing. Each of these should have a detailed explanation. Let me check if I can come up with 25 examples. Let me structure each example with two sentences. Make sure not to stop early and each explanation is thorough.\n\n1. **On-device AI**  \n   - **Explanation 1**: On-device AI enables local image processing tasks, such as facial recognition or object detection, without relying on cloud services. This allows for seamless interaction in applications without data transfer.  \n  ",
+  "parameters" : {
+    "maxTokens" : 256,
+    "temperature" : 0,
+    "topP" : 1
+  },
+  "runtime" : "litert-lm",
+  "schemaVersion" : 1,
+  "task" : "long-context-1024-gen256",
+  "timestamp" : "2026-12-24T06:25:43Z"
+}

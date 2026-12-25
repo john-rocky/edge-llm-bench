@@ -1,0 +1,5 @@
+    • OS Build Update: 24B5099f
+    • OS Version: 27.2
+session start 2026-12-24 15:23:43
+cells: logs/dashboard-job/2026-12-24-iphone18pro-qwen3-0.6b-4bit-1k-text-and-1024x256.cells
+gate deadline 15:45:00 (BENCH_GATE_DEADLINE): a payload cell's re-run starts only when it and the cells after it end by then

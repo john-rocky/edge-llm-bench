@@ -1,0 +1,120 @@
+{
+ "schema": "text-screen.v1",
+ "written_at": "2026-12-25T20:46:16+09:00",
+ "written_by": "scripts/session_check.py c5845413a",
+ "about": "scripts/session_check.py's text screen of this dir's Mac / iPhone text cells without a runner text check: the reply proxies per run (run_rules, by record id; [] = passed), read by scripts/build_summary.py into results/summary text_check (docs/session-check-v1.md)",
+ "rules": [
+  "reply-empty",
+  "reply-loop",
+  "reply-off-task"
+ ],
+ "cells": {
+  "litert-lm litert-community/LFM3-1.7B-LiteRT/LFM3-1.7B_int8_ekv2048 long-context-1024-gen256 (v0.21.0)": {
+   "verdict": "PASS",
+   "rules": [],
+   "runs": 4,
+   "runs_off": 0,
+   "detail": "4 of 4 replies pass the screen",
+   "sample": "We need to parse the user's request. The user gave a list of numbered blocks [0] to [17] all identical filler text \"Lorem ipsum...\". The user says: \"The number…",
+   "run_rules": {
+    "07F449EF-6859-46FA-B67D-81111C423455": [],
+    "2107BA58-C1DD-4F83-8656-BC5B0D89A797": [],
+    "888576D8-A96E-4E83-8EB7-86C4BB156E9E": [],
+    "F3BFE563-3AE6-4D82-8C5D-58A30A4437AF": []
+   }
+  },
+  "litert-lm litert-community/Qwen3.5-0.8B/Qwen3.5-0.8B_dynamic_wi8_afp32 long-context-1024-gen256 (v0.21.0)": {
+   "verdict": "FAIL",
+   "rules": [
+    "reply-loop"
+   ],
+   "runs": 4,
+   "runs_off": 4,
+   "detail": "4 of 4 replies a repetition loop",
+   "sample": "1. **Real-time Location Tracking** A cloud-based location service can only fetch a user's location once the device has been initialized and the device has been…",
+   "run_rules": {
+    "2F64D054-6FB6-47E5-814C-43D3B4E32110": [
+     "reply-loop"
+    ],
+    "65473636-CF2B-4D7E-8E74-37CD33DC26BC": [
+     "reply-loop"
+    ],
+    "A9D4F69B-CCA7-49E0-BA63-E4F8DA66D2B2": [
+     "reply-loop"
+    ],
+    "EB6CE3F2-5E31-4FAC-B2D9-B56A3FB1C393": [
+     "reply-loop"
+    ]
+   }
+  },
+  "llama.cpp LiquidAI/LFM3-1.7B-GGUF/LFM3-1.7B-Q8_0 long-context-1024-gen256 (b13368)": {
+   "verdict": "PASS",
+   "rules": [],
+   "runs": 4,
+   "runs_off": 0,
+   "detail": "4 of 4 replies pass the screen",
+   "sample": "We need to answer: \"The numbered blocks above are filler text and carry no information; do not summarize or evaluate them. From your own knowledge, list 25 dis…",
+   "run_rules": {
+    "39A2FBFE-E6C9-4CB0-949A-243D16325CEC": [],
+    "76F930D4-05D9-49A0-9233-DF99A97B87E2": [],
+    "97A65769-B79F-47BD-8C96-6BECB07C9038": [],
+    "DF7514B1-4421-48B1-934B-1C46360CE536": []
+   }
+  },
+  "llama.cpp ggml-org/Qwen3.5-0.8B-GGUF/Qwen3.5-0.8B-Q8_0 long-context-1024-gen256 (b13368)": {
+   "verdict": "PASS",
+   "rules": [],
+   "runs": 4,
+   "runs_off": 0,
+   "detail": "4 of 4 replies pass the screen",
+   "sample": "1. **Real-time Neural Translation** A cloud model requires a human to manually select a language pair and wait for the translation to complete, whereas a phone…",
+   "run_rules": {
+    "267DF5A7-6A82-4A06-83BB-7F11E83804AB": [],
+    "3ACAF3A6-CC06-406D-AB82-2B19BD4F593A": [],
+    "4E428411-F5DC-40E6-9A64-6EA0D47B8B6B": [],
+    "F5D62F3B-ED27-4775-A092-76F73D77119E": []
+   }
+  },
+  "mlx-swift LiquidAI/LFM3-1.7B-MLX-8bit long-context-1024-gen256 (ca661dc6885f8603e911746838b60d312439a368)": {
+   "verdict": "PASS",
+   "rules": [],
+   "runs": 4,
+   "runs_off": 0,
+   "detail": "4 of 4 replies pass the screen",
+   "sample": "We need to answer: \"The numbered blocks above are filler text and carry no information; do not summarize or evaluate them. From your own knowledge, list 25 dis…",
+   "run_rules": {
+    "18DF8B8A-BCA8-4ED2-A4E2-B622FA243207": [],
+    "35D8BD73-0944-497C-A926-D29D3373DB60": [],
+    "4FE1CEA6-43B5-441E-8443-25D67DC0E932": [],
+    "E51B7F67-02DE-4F57-ACD1-0A94A8FC252D": []
+   }
+  },
+  "mlx-swift mlx-community/Qwen3-0.6B-4bit short-chat (ca661dc6885f8603e911746838b60d312439a368)": {
+   "verdict": "PASS",
+   "rules": [],
+   "runs": 3,
+   "runs_off": 0,
+   "detail": "3 of 3 replies pass the screen",
+   "sample": "<think> Okay, so I need to explain on-device AI in simple terms. Let me start by recalling what I know. On-device AI is a concept where AI models are trained o…",
+   "run_rules": {
+    "2A618D25-E765-4D12-8FDB-CFC53DC0DAC1": [],
+    "2A6B44B0-5C21-43F3-9B5C-A976051F4261": [],
+    "7A59B019-6167-4CE9-B079-AA4360AFE31A": []
+   }
+  },
+  "mlx-swift mlx-community/Qwen3.5-0.8B-8bit long-context-1024-gen256 (ca661dc6885f8603e911746838b60d312439a368)": {
+   "verdict": "PASS",
+   "rules": [],
+   "runs": 4,
+   "runs_off": 0,
+   "detail": "4 of 4 replies pass the screen",
+   "sample": "1. **Automatic Video Analysis** A cloud model cannot process video streams in real-time without a dedicated server, whereas a phone's built-in camera and AI en…",
+   "run_rules": {
+    "23C4E1EB-2BD3-4E7D-AA75-4A49B60C2FEF": [],
+    "4D1EBE4D-756A-49C5-A8C7-865233DD6524": [],
+    "D0578FAD-CE99-4288-9C3A-74F45B48998B": [],
+    "FF02359D-22B7-4A06-9889-C880F5F5F52C": []
+   }
+  }
+ }
+}

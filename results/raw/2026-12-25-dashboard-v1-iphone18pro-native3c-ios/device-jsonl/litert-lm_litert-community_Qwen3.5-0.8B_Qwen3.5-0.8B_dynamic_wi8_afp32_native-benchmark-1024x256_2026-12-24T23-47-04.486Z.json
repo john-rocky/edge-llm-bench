@@ -1,0 +1,69 @@
+{
+  "conditions": {
+    "enginePackage": "LiteRT-LM's Swift package with one method made public (Engine.initializeForBenchmark) and every turn's counters added to BenchmarkInfo; the engine is the released binary",
+    "instrument": "litert-lm forced benchmark on one engine via BenchmarkApp --task native-benchmark-1024x256",
+    "passState": "after a full pass",
+    "run": 3,
+    "runs": 4,
+    "sampler": "model file: top-k 20, top-p 0.95, temperature 0.6"
+  },
+  "device": {
+    "batteryLevel": 0.8,
+    "batteryState": "charging",
+    "buildConfiguration": "Release",
+    "initialThermalState": "nominal",
+    "isLowPowerModeEnabled": false,
+    "modelIdentifier": "iPhone19,2",
+    "physicalMemoryMB": 11555,
+    "processorCount": 6,
+    "systemName": "iOS",
+    "systemVersion": "27.2"
+  },
+  "engineArtifact": "CLiteRTLM.xcframework.zip@v0.21.0 sha256:1bc82b9f478bd4dff4435adf8c23ebf499aa1891c44240a79476b916c7fa5ec5",
+  "engineVersion": "v0.21.0",
+  "id": "D38CB620-3653-4D06-AEA0-51240477BCBF",
+  "metrics": {
+    "coldRun": false,
+    "contextTokensConfigured": 2048,
+    "decodeTokensPerSecond": 118.54225896574546,
+    "finalThermalState": "nominal",
+    "firstStepAtMostMS": 15.904167380699164,
+    "firstTokenLatencyMS": 168.50385099999997,
+    "generatedTokenCount": 256,
+    "harnessStamp": "2026-07-30-protocol-r4+litert-one-engine",
+    "initialThermalState": "nominal",
+    "loadTimeSeconds": 0,
+    "memoryMedianMB": 381.1429748535156,
+    "memoryMedianResidentMB": 514.203125,
+    "memoryPeakDuringDecodeMB": 381.1429748535156,
+    "memoryPeakResidentMB": 514.296875,
+    "memoryPostTeardownFootprintMB": 381.0335998535156,
+    "memorySampleCount": 23,
+    "promptTokenCount": 1024,
+    "promptTokensPerSecond": 6397.27951690244,
+    "wallSeconds": 2.3422850370407104
+  },
+  "model": {
+    "chatTemplateThinking": false,
+    "displayName": "Qwen3.5 0.8B (w8)",
+    "hfFilePatterns": [
+      "Qwen3.5-0.8B_dynamic_wi8_afp32.litertlm"
+    ],
+    "hfRepoId": "litert-community/Qwen3.5-0.8B",
+    "id": "litert-community/Qwen3.5-0.8B/Qwen3.5-0.8B_dynamic_wi8_afp32",
+    "onDiskSizeMB": 791,
+    "parameterCountB": 0.87,
+    "primaryFile": "Qwen3.5-0.8B_dynamic_wi8_afp32.litertlm",
+    "quantization": "body INT8 per channel; embedding INT8 per channel",
+    "sha256": "63f10ec01fcc6b8fbe36612658593ae99c2b369cada6558f6e18b28ca01824c4"
+  },
+  "modelRevision": "3c9bcc8abb15bb26e89ed2b046b9cc800a606760",
+  "provenance": {
+    "modelShaSource": "commit",
+    "runnerForm": 2
+  },
+  "runtime": "litert-lm",
+  "schemaVersion": 1,
+  "task": "native-benchmark-1024x256",
+  "timestamp": "2026-12-24T23:47:04Z"
+}

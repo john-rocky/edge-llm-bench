@@ -1,0 +1,85 @@
+{
+  "conditions": {
+    "passState": "first pass",
+    "promptVersion": "noref-2026-10-19",
+    "run": 1,
+    "sampler": "model file: top-k 50, top-p 1, temperature 0.1"
+  },
+  "device": {
+    "batteryLevel": 0.8,
+    "batteryState": "charging",
+    "buildConfiguration": "Release",
+    "initialThermalState": "nominal",
+    "isLowPowerModeEnabled": false,
+    "modelIdentifier": "iPhone19,2",
+    "physicalMemoryMB": 11555,
+    "processorCount": 6,
+    "systemName": "iOS",
+    "systemVersion": "27.2"
+  },
+  "engineArtifact": "CLiteRTLM.xcframework.zip@v0.21.0 sha256:1bc82b9f478bd4dff4435adf8c23ebf499aa1891c44240a79476b916c7fa5ec5",
+  "engineVersion": "v0.21.0",
+  "id": "07F449EF-6859-46FA-B67D-81111C423455",
+  "metrics": {
+    "batteryDeltaPercent": 0,
+    "coldRun": true,
+    "contextTokensConfigured": 2048,
+    "decodeRateRollingWindow": [],
+    "decodeTokensPerSecond": 52.761865087808744,
+    "decodeTokensPerSecondWallClock": 53.032237978275795,
+    "finalThermalState": "nominal",
+    "firstTokenDecodedMS": 794.6088751778007,
+    "firstTokenDecodedSlackMS": 0.745457968881702,
+    "firstTokenLatencyMS": 814,
+    "generatedTokenCount": 256,
+    "harnessStamp": "2026-07-30-protocol-r4+litert-cap-engine-kvfilter-off+litert-file-sampler",
+    "initialThermalState": "nominal",
+    "interTokenLatencyP50MS": 18.908023834228516,
+    "interTokenLatencyP95MS": 19.160985946655273,
+    "interTokenLatencyP99MS": 19.418954849243164,
+    "loadTimeSeconds": 4.042708992958069,
+    "memoryAfterGenerationMB": 631.2538604736328,
+    "memoryAfterLoadMB": 441.8163375854492,
+    "memoryBaselineMB": 66.73626708984375,
+    "memoryFinalResidentMB": 2378.921875,
+    "memoryMedianMB": 631.2069854736328,
+    "memoryMedianResidentMB": 2378.90625,
+    "memoryPeakDuringDecodeMB": 690.2695083618164,
+    "memoryPeakResidentMB": 2409.8125,
+    "peakThermalState": "nominal",
+    "promptTokenCount": 1602,
+    "promptTokensPerSecond": 2094.8365785424885,
+    "promptTokensPerSecondWallClock": 1969.1983583554013,
+    "stopReason": "length",
+    "streamedChunkCount": 256,
+    "totalGenerationTimeSeconds": 5.62286102771759
+  },
+  "model": {
+    "displayName": "LFM3-1.7B (w8)",
+    "hfFilePatterns": [
+      "LFM3-1.7B_int8_ekv2048.litertlm"
+    ],
+    "hfRepoId": "litert-community/LFM3-1.7B-LiteRT",
+    "id": "litert-community/LFM3-1.7B-LiteRT/LFM3-1.7B_int8_ekv2048",
+    "onDiskSizeMB": 1802,
+    "parameterCountB": 1.73,
+    "primaryFile": "LFM3-1.7B_int8_ekv2048.litertlm",
+    "quantization": "body INT8 per channel; embedding INT8 per channel",
+    "sha256": "1e8f4f1436196d410a0fc2bc267c76cd4ca0cec1911e7b2ae16808a4899ff14c"
+  },
+  "modelRevision": "b14a9e8a2b47554364a7b510fb7783590c83805e",
+  "outputSample": "We need to parse the user's request. The user gave a list of numbered blocks [0] to [17] all identical filler text \"Lorem ipsum...\". The user says: \"The numbered blocks above are filler text and carry no information; do not summarize or evaluate them. From your own knowledge, list 25 distinct things on-device AI lets a phone do that a cloud model cannot. Number every item and give each one two full sentences of explanation. Do not stop early.\"\n\nThus we need to produce 25 distinct things that on-device AI (i.e., running AI models locally on a phone) can do that a cloud model cannot. For each item, we need to number it (1., 2., ... 25.) and give each one two full sentences of explanation. So each bullet point must have exactly two sentences? It says \"two full sentences of explanation.\" So we need to write two sentences per item. Ensure they are full sentences (i.e., end with a period). Also we need to avoid summarizing or evaluating the filler text. So we just ignore them.\n\nWe need to think of 25 distinct capabilities of on-device AI on a phone that cloud models cannot provide. These could include:\n\n",
+  "parameters": {
+    "maxTokens": 256,
+    "temperature": 0,
+    "topP": 1
+  },
+  "provenance": {
+    "modelShaSource": "commit",
+    "runnerForm": 2
+  },
+  "runtime": "litert-lm",
+  "schemaVersion": 1,
+  "task": "long-context-1024-gen256",
+  "timestamp": "2026-12-24T23:53:29Z"
+}

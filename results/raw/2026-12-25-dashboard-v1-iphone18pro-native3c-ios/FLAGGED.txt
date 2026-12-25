@@ -1,0 +1,1 @@
+GATE_FAIL litert-lm litert-community/Qwen3.5-0.8B/Qwen3.5-0.8B_dynamic_wi8_afp32 long-context-1024-gen256 verdict='DEGENERATE 4' (output is a repetition loop — not retried; the rate is not a measurement)

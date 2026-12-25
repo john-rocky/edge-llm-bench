@@ -1,0 +1,68 @@
+{
+  "conditions": {
+    "enginePackage": "LiteRT-LM's Swift package with one method made public (Engine.initializeForBenchmark) and every turn's counters added to BenchmarkInfo; the engine is the released binary",
+    "instrument": "litert-lm forced benchmark on one engine via BenchmarkApp --task native-benchmark-1024x256",
+    "passState": "after a full pass",
+    "run": 4,
+    "runs": 4,
+    "sampler": "model file: top-k 20, top-p 0.95, temperature 0.6"
+  },
+  "device": {
+    "batteryLevel": 0.8,
+    "batteryState": "charging",
+    "buildConfiguration": "Release",
+    "initialThermalState": "nominal",
+    "isLowPowerModeEnabled": false,
+    "modelIdentifier": "iPhone19,2",
+    "physicalMemoryMB": 11555,
+    "processorCount": 6,
+    "systemName": "iOS",
+    "systemVersion": "27.2"
+  },
+  "engineArtifact": "CLiteRTLM.xcframework.zip@v0.21.0 sha256:1bc82b9f478bd4dff4435adf8c23ebf499aa1891c44240a79476b916c7fa5ec5",
+  "engineVersion": "v0.21.0",
+  "id": "3A6CCFE4-EBB4-43D7-8A4A-5E81CE20DBCA",
+  "metrics": {
+    "coldRun": false,
+    "contextTokensConfigured": 2048,
+    "decodeTokensPerSecond": 52.095632012735344,
+    "finalThermalState": "nominal",
+    "firstStepAtMostMS": 20.00295812625122,
+    "firstTokenLatencyMS": 258.43105025,
+    "generatedTokenCount": 256,
+    "harnessStamp": "2026-07-30-protocol-r4+litert-one-engine",
+    "initialThermalState": "nominal",
+    "loadTimeSeconds": 0,
+    "memoryMedianMB": 485.7523498535156,
+    "memoryMedianResidentMB": 444.109375,
+    "memoryPeakDuringDecodeMB": 485.9867248535156,
+    "memoryPeakResidentMB": 444.109375,
+    "memoryPostTeardownFootprintMB": 485.7523498535156,
+    "memorySampleCount": 50,
+    "promptTokenCount": 1024,
+    "promptTokensPerSecond": 4280.299724477023,
+    "wallSeconds": 5.155516028404236
+  },
+  "model": {
+    "displayName": "Qwen3 1.7B (.litertlm, dynamic INT8)",
+    "hfFilePatterns": [
+      "Qwen3_1.7B.litertlm"
+    ],
+    "hfRepoId": "litert-community/Qwen3-1.7B",
+    "id": "litert-community/Qwen3-1.7B/int8",
+    "onDiskSizeMB": 1962,
+    "parameterCountB": 1.7,
+    "primaryFile": "Qwen3_1.7B.litertlm",
+    "quantization": "INT8 (dynamic)",
+    "sha256": "e40599625f3e446d6522674586a40566d6a3a117af608f6e9ea46ac86d326461"
+  },
+  "modelRevision": "3e71fdc616e563401dead2e0992fbf39c79390f6",
+  "provenance": {
+    "modelShaSource": "commit",
+    "runnerForm": 2
+  },
+  "runtime": "litert-lm",
+  "schemaVersion": 1,
+  "task": "native-benchmark-1024x256",
+  "timestamp": "2026-12-24T23:26:12Z"
+}

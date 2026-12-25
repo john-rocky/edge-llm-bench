@@ -1,0 +1,6 @@
+NATIVE_PULL 2026-12-24T22:17:15Z mlx-swift Qwen/Qwen3-1.7B-MLX-4bit native-benchmark-1024x256 records=4/4 missing=0
+NATIVE_PULL 2026-12-24T22:19:17Z llama.cpp mlboydaisuke/edge-llm-bench-files/Qwen3-1.7B/Qwen3-1.7B-Q4_0-pure.gguf native-benchmark-1024x256 records=4/4 missing=0
+NATIVE_PULL 2026-12-24T22:21:19Z litert-lm litert-community/Qwen3-1.7B native-benchmark-1024x256 records=4/4 missing=0
+NATIVE_PULL 2026-12-24T22:17:15Z mlx-swift Qwen/Qwen3-1.7B-MLX-4bit native-benchmark-1024x256 records=4/4 missing=0
+NATIVE_PULL 2026-12-24T22:19:17Z llama.cpp mlboydaisuke/edge-llm-bench-files/Qwen3-1.7B/Qwen3-1.7B-Q4_0-pure.gguf native-benchmark-1024x256 records=4/4 missing=0
+NATIVE_PULL 2026-12-24T22:21:19Z litert-lm litert-community/Qwen3-1.7B native-benchmark-1024x256 records=4/4 missing=0

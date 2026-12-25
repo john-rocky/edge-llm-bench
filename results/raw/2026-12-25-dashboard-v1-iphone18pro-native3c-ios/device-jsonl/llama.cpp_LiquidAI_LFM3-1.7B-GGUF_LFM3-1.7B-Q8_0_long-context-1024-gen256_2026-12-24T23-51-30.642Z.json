@@ -1,0 +1,86 @@
+{
+  "conditions": {
+    "chatTemplate": "jinja",
+    "contextTokensAllocated": 2048,
+    "flashAttn": "auto, set to enabled",
+    "passState": "after a full pass",
+    "promptVersion": "noref-2026-10-19",
+    "run": 4,
+    "thinking": "template-default"
+  },
+  "device": {
+    "batteryLevel": 0.8,
+    "batteryState": "charging",
+    "buildConfiguration": "Release",
+    "initialThermalState": "nominal",
+    "isLowPowerModeEnabled": false,
+    "modelIdentifier": "iPhone19,2",
+    "physicalMemoryMB": 11555,
+    "processorCount": 6,
+    "systemName": "iOS",
+    "systemVersion": "27.2"
+  },
+  "engineArtifact": "llama-b13368-xcframework.zip",
+  "engineVersion": "b13368",
+  "id": "97A65769-B79F-47BD-8C96-6BECB07C9038",
+  "metrics": {
+    "batteryDeltaPercent": 0,
+    "coldRun": false,
+    "contextTokensConfigured": 2048,
+    "decodeRateRollingWindow": [],
+    "decodeTokensPerSecond": 54.9447124823005,
+    "decodeTokensPerSecondWallClock": 54.73106072807908,
+    "finalThermalState": "nominal",
+    "firstTokenLatencyMS": 765,
+    "generatedTokenCount": 256,
+    "harnessStamp": "2026-07-30-protocol-r4+llama-swa-window",
+    "initialThermalState": "nominal",
+    "interTokenLatencyP50MS": 18.069982528686523,
+    "interTokenLatencyP95MS": 18.83399486541748,
+    "interTokenLatencyP99MS": 19.1420316696167,
+    "memoryAfterGenerationMB": 191.42532348632812,
+    "memoryAfterLoadMB": 192.37844848632812,
+    "memoryBaselineMB": 192.37844848632812,
+    "memoryFinalResidentMB": 1999.953125,
+    "memoryMedianMB": 192.42532348632812,
+    "memoryMedianResidentMB": 1999.953125,
+    "memoryPeakDuringDecodeMB": 195.45657348632812,
+    "memoryPeakResidentMB": 1999.984375,
+    "peakThermalState": "nominal",
+    "promptTokenCount": 1602,
+    "promptTokensPerSecond": 2107.4537919129025,
+    "promptTokensPerSecondWallClock": 2094.7365804318333,
+    "stopReason": "length",
+    "streamedChunkCount": 256,
+    "totalGenerationTimeSeconds": 5.423956990242004
+  },
+  "model": {
+    "displayName": "LFM3-1.7B (w8)",
+    "hfFilePatterns": [
+      "LFM3-1.7B-Q8_0.gguf"
+    ],
+    "hfRepoId": "LiquidAI/LFM3-1.7B-GGUF",
+    "id": "LiquidAI/LFM3-1.7B-GGUF/LFM3-1.7B-Q8_0",
+    "onDiskSizeMB": 1846,
+    "parameterCountB": 1.73,
+    "primaryFile": "LFM3-1.7B-Q8_0.gguf",
+    "quantization": "body Q8_0; embedding Q8_0",
+    "sha256": "8f6b24182258205e9e01e21f1f24a1f208c1e8115578825d202ce39976af20b6"
+  },
+  "modelRevision": "cd0c74c575b5c416f3011b5b4c298077f26ca8c2",
+  "outputSample": "We need to answer: \"The numbered blocks above are filler text and carry no information; do not summarize or evaluate them. From your own knowledge, list 25 distinct things on-device AI lets a phone do that a cloud model cannot. Number every item and give each one two full sentences of explanation. Do not stop early.\"\n\nWe need to produce 25 distinct items, each with two full sentences of explanation. They should be things that on-device AI (i.e., running on a phone) can do that a cloud model cannot. So we need to think of capabilities that are limited by latency, privacy, bandwidth, offline, etc. For each item, we need to give two full sentences. So each bullet/item will have two sentences.\n\nWe need to ensure we have 25 items. Let's brainstorm:\n\n1. Real-time language translation without internet connection.\n2. On-device speech recognition and synthesis for private voice commands.\n3. Instant image classification and object detection on the phone's camera.\n4. Personalized health monitoring using local sensor data.\n5. Autonomous driving decisions using on-board AI (but that's more car). Maybe not phone. Let's think of phone-specific: offline voice assistants, local recommendation generation.\n",
+  "parameters": {
+    "maxTokens": 256,
+    "temperature": 0,
+    "topP": 1
+  },
+  "provenance": {
+    "modelShaSource": "commit",
+    "runSource": "coldRun order",
+    "runnerForm": 2
+  },
+  "runtime": "llama.cpp",
+  "schemaVersion": 1,
+  "task": "long-context-1024-gen256",
+  "timestamp": "2026-12-24T23:51:30Z"
+}

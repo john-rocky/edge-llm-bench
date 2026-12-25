@@ -1,0 +1,87 @@
+{
+  "conditions": {
+    "passState": "after a full pass",
+    "promptVersion": "noref-2026-10-19",
+    "run": 4,
+    "sampler": "model file: top-k 20, top-p 0.95, temperature 0.6",
+    "thinking": false
+  },
+  "device": {
+    "batteryLevel": 0.8,
+    "batteryState": "charging",
+    "buildConfiguration": "Release",
+    "initialThermalState": "nominal",
+    "isLowPowerModeEnabled": false,
+    "modelIdentifier": "iPhone19,2",
+    "physicalMemoryMB": 11555,
+    "processorCount": 6,
+    "systemName": "iOS",
+    "systemVersion": "27.2"
+  },
+  "engineArtifact": "CLiteRTLM.xcframework.zip@v0.21.0 sha256:1bc82b9f478bd4dff4435adf8c23ebf499aa1891c44240a79476b916c7fa5ec5",
+  "engineVersion": "v0.21.0",
+  "id": "65473636-CF2B-4D7E-8E74-37CD33DC26BC",
+  "metrics": {
+    "batteryDeltaPercent": 0,
+    "coldRun": false,
+    "contextTokensConfigured": 2048,
+    "decodeRateRollingWindow": [],
+    "decodeTokensPerSecond": 117.214784434642,
+    "decodeTokensPerSecondWallClock": 117.68392481503153,
+    "finalThermalState": "nominal",
+    "firstTokenDecodedMS": 276.4382087625563,
+    "firstTokenDecodedSlackMS": 0.58129199102952,
+    "firstTokenLatencyMS": 285,
+    "generatedTokenCount": 256,
+    "harnessStamp": "2026-07-30-protocol-r4+litert-cap-engine-kvfilter-off+litert-file-sampler",
+    "initialThermalState": "nominal",
+    "interTokenLatencyP50MS": 8.509993553161621,
+    "interTokenLatencyP95MS": 8.771896362304688,
+    "interTokenLatencyP99MS": 8.98897647857666,
+    "memoryAfterGenerationMB": 389.4872512817383,
+    "memoryAfterLoadMB": 389.3935012817383,
+    "memoryBaselineMB": 389.3935012817383,
+    "memoryFinalResidentMB": 1248.65625,
+    "memoryMedianMB": 389.4247512817383,
+    "memoryMedianResidentMB": 1248.59375,
+    "memoryPeakDuringDecodeMB": 389.4872512817383,
+    "memoryPeakResidentMB": 1248.65625,
+    "peakThermalState": "nominal",
+    "promptTokenCount": 1359,
+    "promptTokensPerSecond": 5523.810176470371,
+    "promptTokensPerSecondWallClock": 4771.19961027237,
+    "stopReason": "length",
+    "streamedChunkCount": 256,
+    "totalGenerationTimeSeconds": 2.4521669149398804
+  },
+  "model": {
+    "chatTemplateThinking": false,
+    "displayName": "Qwen3.5 0.8B (w8)",
+    "hfFilePatterns": [
+      "Qwen3.5-0.8B_dynamic_wi8_afp32.litertlm"
+    ],
+    "hfRepoId": "litert-community/Qwen3.5-0.8B",
+    "id": "litert-community/Qwen3.5-0.8B/Qwen3.5-0.8B_dynamic_wi8_afp32",
+    "onDiskSizeMB": 791,
+    "parameterCountB": 0.87,
+    "primaryFile": "Qwen3.5-0.8B_dynamic_wi8_afp32.litertlm",
+    "quantization": "body INT8 per channel; embedding INT8 per channel",
+    "sha256": "63f10ec01fcc6b8fbe36612658593ae99c2b369cada6558f6e18b28ca01824c4"
+  },
+  "modelRevision": "3c9bcc8abb15bb26e89ed2b046b9cc800a606760",
+  "outputSample": "1. **Real-time Location Tracking**\nA cloud-based location service can only fetch a user's location once the device has been initialized and the device has been authenticated. A phone model can provide real-time location tracking because it can access the device's GPS coordinates directly.\n\n2. **Social Media Feed Updates**\nA cloud model cannot provide real-time updates to a user's social media feed because it is bound to a specific cloud server and cannot communicate with individual user devices. A phone model can provide real-time updates to a user's social media feed because it can access the device's social media app.\n\n3. **Video Streaming**\nA cloud-based video streaming service cannot provide real-time video streaming because it cannot access the device's video stream. A phone model can provide real-time video streaming because it can access the device's video stream.\n\n4. **Voice Commands**\nA cloud voice assistant cannot provide real-time voice commands because it cannot access the device's microphone. A phone model can provide real-time voice commands because it can access the device's microphone.\n\n5. **Face Recognition**\nA cloud face recognition system cannot provide real-time face recognition because it cannot access the device's camera. A phone model can provide real-time face recognition because it can",
+  "parameters": {
+    "maxTokens": 256,
+    "temperature": 0,
+    "topP": 1
+  },
+  "provenance": {
+    "modelShaSource": "commit",
+    "runSource": "coldRun order",
+    "runnerForm": 2
+  },
+  "runtime": "litert-lm",
+  "schemaVersion": 1,
+  "task": "long-context-1024-gen256",
+  "timestamp": "2026-12-24T23:37:09Z"
+}

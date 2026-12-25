@@ -1,0 +1,157 @@
+{
+ "litert-lm litert-community/LFM3-1.7B-LiteRT/LFM3-1.7B_int8_ekv2048": {
+  "files": [
+   {
+    "bytes": 1801601024,
+    "file": "LFM3-1.7B_int8_ekv2048.litertlm",
+    "sha256": null
+   }
+  ],
+  "revision": null
+ },
+ "litert-lm litert-community/Qwen3.5-0.8B/Qwen3.5-0.8B_dynamic_wi8_afp32": {
+  "files": [
+   {
+    "bytes": 790659072,
+    "file": "Qwen3.5-0.8B_dynamic_wi8_afp32.litertlm",
+    "sha256": null
+   }
+  ],
+  "revision": null
+ },
+ "llama.cpp LiquidAI/LFM3-1.7B-GGUF/LFM3-1.7B-Q8_0": {
+  "files": [
+   {
+    "bytes": 1846238496,
+    "file": "LFM3-1.7B-Q8_0.gguf",
+    "sha256": null
+   }
+  ],
+  "revision": null
+ },
+ "llama.cpp ggml-org/Qwen3.5-0.8B-GGUF/Qwen3.5-0.8B-Q8_0": {
+  "files": [
+   {
+    "bytes": 833590240,
+    "file": "Qwen3.5-0.8B-Q8_0.gguf",
+    "sha256": null
+   }
+  ],
+  "revision": null
+ },
+ "mlx-swift LiquidAI/LFM3-1.7B-MLX-8bit": {
+  "files": [
+   {
+    "bytes": 12143,
+    "file": "chat_template.jinja",
+    "sha256": null
+   },
+   {
+    "bytes": 2423,
+    "file": "config.json",
+    "sha256": null
+   },
+   {
+    "bytes": 328,
+    "file": "generation_config.json",
+    "sha256": null
+   },
+   {
+    "bytes": 1837290805,
+    "file": "model.safetensors",
+    "sha256": null
+   },
+   {
+    "bytes": 50701,
+    "file": "model.safetensors.index.json",
+    "sha256": null
+   },
+   {
+    "bytes": 92,
+    "file": "special_tokens_map.json",
+    "sha256": null
+   },
+   {
+    "bytes": 17908634,
+    "file": "tokenizer.json",
+    "sha256": null
+   },
+   {
+    "bytes": 1859,
+    "file": "tokenizer_config.json",
+    "sha256": null
+   }
+  ],
+  "revision": null
+ },
+ "mlx-swift mlx-community/Qwen3-0.6B-4bit": {
+  "files": [
+   {
+    "bytes": 335450584,
+    "file": null,
+    "sha256": "392e8d466d56100ada00eb82031fb854297fc9e389b7d303eba3af114e87bce2"
+   },
+   {
+    "bytes": 11422654,
+    "file": null,
+    "sha256": "aeb13307a71acd8fe81861d94ad54ab689df773318809eed3cbe794b4492dae4"
+   }
+  ],
+  "revision": "73e3e38d981303bc594367cd910ea6eb48349da8"
+ },
+ "mlx-swift mlx-community/Qwen3.5-0.8B-8bit": {
+  "files": [
+   {
+    "bytes": 7755,
+    "file": "chat_template.jinja",
+    "sha256": null
+   },
+   {
+    "bytes": 3112,
+    "file": "config.json",
+    "sha256": null
+   },
+   {
+    "bytes": 1001176958,
+    "file": "model.safetensors",
+    "sha256": null
+   },
+   {
+    "bytes": 71474,
+    "file": "model.safetensors.index.json",
+    "sha256": null
+   },
+   {
+    "bytes": 390,
+    "file": "preprocessor_config.json",
+    "sha256": null
+   },
+   {
+    "bytes": 1300,
+    "file": "processor_config.json",
+    "sha256": null
+   },
+   {
+    "bytes": 19989343,
+    "file": "tokenizer.json",
+    "sha256": null
+   },
+   {
+    "bytes": 1139,
+    "file": "tokenizer_config.json",
+    "sha256": null
+   },
+   {
+    "bytes": 385,
+    "file": "video_preprocessor_config.json",
+    "sha256": null
+   },
+   {
+    "bytes": 6722759,
+    "file": "vocab.json",
+    "sha256": null
+   }
+  ],
+  "revision": null
+ }
+}

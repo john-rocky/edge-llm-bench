@@ -1,0 +1,85 @@
+{
+  "conditions": {
+    "passState": "after a full pass",
+    "promptVersion": "noref-2026-10-19",
+    "run": 2,
+    "sampler": "model file: top-k 20, top-p 0.95, temperature 0.6"
+  },
+  "device": {
+    "batteryLevel": 0.8,
+    "batteryState": "charging",
+    "buildConfiguration": "Release",
+    "initialThermalState": "nominal",
+    "isLowPowerModeEnabled": false,
+    "modelIdentifier": "iPhone19,2",
+    "physicalMemoryMB": 11555,
+    "processorCount": 6,
+    "systemName": "iOS",
+    "systemVersion": "27.2"
+  },
+  "engineArtifact": "CLiteRTLM.xcframework.zip@v0.21.0 sha256:1bc82b9f478bd4dff4435adf8c23ebf499aa1891c44240a79476b916c7fa5ec5",
+  "engineVersion": "v0.21.0",
+  "id": "BDBB622B-142E-4D18-AA1D-8E9BE7E6C0B5",
+  "metrics": {
+    "batteryDeltaPercent": 0,
+    "coldRun": false,
+    "contextTokensConfigured": 2048,
+    "decodeRateRollingWindow": [],
+    "decodeTokensPerSecond": 81.18375105636987,
+    "decodeTokensPerSecondWallClock": 81.50051170202038,
+    "finalThermalState": "nominal",
+    "firstTokenDecodedMS": 699.1645833477378,
+    "firstTokenDecodedSlackMS": 1.2693749958574418,
+    "firstTokenLatencyMS": 736,
+    "generatedTokenCount": 256,
+    "harnessStamp": "2026-07-30-protocol-r4+litert-cap-engine-kvfilter-off+litert-file-sampler",
+    "initialThermalState": "nominal",
+    "interTokenLatencyP50MS": 12.305021286010742,
+    "interTokenLatencyP95MS": 12.544989585876465,
+    "interTokenLatencyP99MS": 12.685060501098633,
+    "memoryAfterGenerationMB": 691.2062301635742,
+    "memoryAfterLoadMB": 690.9406051635742,
+    "memoryBaselineMB": 690.9406051635742,
+    "memoryFinalResidentMB": 1460.78125,
+    "memoryMedianMB": 691.2062301635742,
+    "memoryMedianResidentMB": 1460.765625,
+    "memoryPeakDuringDecodeMB": 694.2062301635742,
+    "memoryPeakResidentMB": 1460.78125,
+    "peakThermalState": "nominal",
+    "promptTokenCount": 1355,
+    "promptTokensPerSecond": 1993.037852513275,
+    "promptTokensPerSecondWallClock": 1841.48283371454,
+    "stopReason": "length",
+    "streamedChunkCount": 254,
+    "totalGenerationTimeSeconds": 3.8405039310455322
+  },
+  "model": {
+    "displayName": "Qwen3 1.7B (.litertlm)",
+    "hfFilePatterns": [
+      "Qwen3-1.7B_dynamic_wi4b32_afp32.litertlm"
+    ],
+    "hfRepoId": "litert-community/Qwen3-1.7B",
+    "id": "litert-community/Qwen3-1.7B",
+    "onDiskSizeMB": 932,
+    "parameterCountB": 1.7,
+    "primaryFile": "Qwen3-1.7B_dynamic_wi4b32_afp32.litertlm",
+    "quantization": "INT4 (dynamic, block-32 weights, FP32 act; GPU-graph build)",
+    "sha256": "2a72330b504a6596d53a2c00923c57173b10f1b83e6a541213ffec08d1fc5de8"
+  },
+  "modelRevision": "3e71fdc616e563401dead2e0992fbf39c79390f6",
+  "outputSample": "Okay, the user wants me to list 25 distinct things that on-device AI can do on a phone that a cloud model can't. And I need to number them and give two sentences each. Let me start by recalling what on-device AI is. It's processing data locally on the phone, not sending it to the cloud. So, the things it can do are things that require local processing, maybe real-time decisions, or something that can't be done off the device.\n\nFirst, I need to think of specific functions. Like, real-time language translation. If the phone processes the language locally, it can do it instantly, whereas the cloud might take longer. Then there's image recognition. If the phone processes the image locally, it can identify objects faster. Then there's local voice recognition, like a voice assistant that doesn't need internet. \n\nAnother thing is personalization. If the phone uses on-device AI, it can adapt to the user's behavior in real time, like adjusting the screen brightness based on the time of day. Then there's local data processing, like filtering out ads or making decisions based on local data without sending it to the cloud.\n\nI should make sure each item is distinct and not overlapping. For example, real-time",
+  "parameters": {
+    "maxTokens": 256,
+    "temperature": 0,
+    "topP": 1
+  },
+  "provenance": {
+    "modelShaSource": "commit",
+    "runSource": "coldRun order",
+    "runnerForm": 2
+  },
+  "runtime": "litert-lm",
+  "schemaVersion": 1,
+  "task": "long-context-1024-gen256",
+  "timestamp": "2026-12-24T22:11:13Z"
+}
