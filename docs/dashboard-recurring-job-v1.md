@@ -1798,7 +1798,8 @@ for it:
 - A line that names a process (`pid N`) which is gone does not count.
 - A run that only checks answers and times nothing does not hold a send up: its
   line stands in a second file as well, the first one's name with `.accuracy`
-  added. Another line in that file says nothing.
+  added, or `.gpu-alone` when it wants the GPU for itself. Another line in that
+  file says nothing.
 - The pause does not count as the send's own time. A send that needs more than
   45 minutes of its own time is stopped as stuck. One that still waits at 01:50
   is stopped there like any other, and its part of the file leaves the phone.

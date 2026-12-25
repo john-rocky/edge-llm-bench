@@ -83,8 +83,10 @@ class Bucket:
 class TimingRun:
     """The file that says a timing run is using this computer: one is on while the file holds a line. A line that names a
     process ("pid N") which is gone says nothing any more. A run that only checks answers and times nothing has its line
-    in a second file too, the first one's name with ".accuracy" added: then none is on."""
+    in a second file too, the first one's name with ".accuracy" added, or ".gpu-alone" when it wants the GPU for itself:
+    then none is on."""
 
+    ANSWERS = (".accuracy", ".gpu-alone")
     POLL_S = 1.0
 
     def __init__(self, path):
@@ -115,7 +117,7 @@ class TimingRun:
                 return False
             except OSError:
                 pass    # it lives, another user's
-        return bool(line) and self._line(self.path + ".accuracy") != line
+        return bool(line) and line not in [self._line(self.path + end) for end in self.ANSWERS]
 
 
 def parse_socket(spec):
