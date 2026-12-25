@@ -267,8 +267,9 @@ For a daily import on the dashboard job's computer, set `cloud_week_settings` in
 
 | Exit code | |
 |---|---|
+| 0 | `open: N rows, the next call goes on` means N rows are left for the next start. Until an attached phone can be planned, the run says it goes on without giving a count. |
 | 0 | complete, or nothing was due. If the last line says "less than was asked", the run did without something, for example the iPhone ran an older LiteRT-LM because no app with the new one is published; you need not do anything |
-| 1 | a part is missing, for example the page or the number of a row; or the run did without something that you can put right, for example it could not read the newest index of engine programs; or a new LiteRT-LM release was not measured, because only one of its two Android builds is published; or it is not finished, and the next start goes on with it; or the command of `hook` or `tell` failed; the text of `tell` is sent again by the next start. The last line says which |
+| 1 | a part is missing, for example the page or the number of a row; or the run did without something that you can put right, for example it could not read the newest index of engine programs; or a new LiteRT-LM release was not measured, because only one of its two Android builds is published; or an error interrupted the run; or the command of `hook` or `tell` failed; the text of `tell` is sent again by the next start. The last line says which |
 | 2 | a setting, the sign-in, the bucket or a right is wrong, or the results folder lies on a disk that is not connected; nothing was billed |
 | 3 | the limit cut the list |
 | 4 | no number at all; it is tried again after six hours, twice at most |
@@ -281,7 +282,7 @@ whether the week runs without you. Its columns, with tabs, are these:
 | column | what it says |
 |---|---|
 | `day` | the day the run ended, in UTC |
-| `machine` | `cloud phone`, `Mac` (a Mac of your own), or both with a comma |
+| `machine` | `cloud phone`, `Mac` or `phone` (an Android phone over USB), separated by commas when a run uses several kinds |
 | `started_by` | `schedule`: a timer made every start of the run. `person`: somebody started it, went on with it (also with "Re-run jobs" on GitHub) or stopped it |
 | `ended` | `complete`, or `stopped: ` and one of `a part is missing`, `the limit cut the list`, `no number`, `by hand` |
 | `rows` | how many rows of the lists got a number |

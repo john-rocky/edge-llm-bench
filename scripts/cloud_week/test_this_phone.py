@@ -212,6 +212,7 @@ class Week(StandIn):
         self.assertIn("stopped", self.doc()["rows_without_number"][0]["reason"])
         before = path.read_text().splitlines()
         self.assertEqual(before[-1], "other")
+        self.assertIn("open: 1 rows", self.week(FLAT="1"))
         self.assertIn("complete", self.week())
         self.assertEqual(path.read_text().splitlines(), before + ["other", "other"])
         self.assertEqual(len(self.doc()["jobs"]), 2)
@@ -224,6 +225,7 @@ class Week(StandIn):
                 text = self.week(**env)
                 self.assertIn("partial", text)
                 self.assertIn(why, text)
+                self.assertIn("open: 3 rows" if "HOT" in env or "FLAT" in env else "goes on at the next call", text)
         with (self.top / "edge-llm-bench-android-FAKESELF.lock").open("a") as lock:
             fcntl.flock(lock, fcntl.LOCK_EX)
             self.assertIn("benchmark is running", self.week())

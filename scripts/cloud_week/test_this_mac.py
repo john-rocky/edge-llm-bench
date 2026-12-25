@@ -1111,9 +1111,9 @@ class CommandTest(WeekTest):
         self.assertNotIn("v0.22.0", self.printed)
         self.mac.pass_time(36 * 3600)
         self.mac.state = {"mains": False}
-        self.assertIn("run 0002 goes on", self.command()[1])
+        self.assertIn("open: 6 rows, the next call goes on", self.command()[1])
         self.assertEqual(json.loads((self.results / "state/0002/claim.json").read_text())["releases"], {})
-        self.assertIn("run 0002 goes on", self.command()[1])
+        self.assertIn("open: 6 rows, the next call goes on", self.command()[1])
         self.assertFalse(self.calls())
 
     def test_another_measurement_leaves_the_look_for_later(self):
@@ -1341,7 +1341,7 @@ class CommandTest(WeekTest):
     def test_alive_after_each_start_even_between_weeks(self):
         signs = self.scheduled(days_between_runs=3)
         self.mac.pass_time(9 * 3600)  # slept through the night
-        self.assertEqual(self.command()[0], 0)
+        self.assertEqual(self.command(), (0, "cloud-week: open: 4 rows, the next call goes on"))
         self.assertIn("measures from", self.printed)
         self.mac = FakeMac()
         time.sleep(1)  # the lease is given back in whole seconds
@@ -1485,7 +1485,7 @@ class CommandTest(WeekTest):
         self.during = [(None, None, None)] * 3 + [(None, None, lambda: self.mac.pass_time(6 * 3600))]
         code, line = self.command()
         self.assertEqual(code, 0)
-        self.assertIn("run 0001 goes on at the next call", line)
+        self.assertEqual(line, "cloud-week: open: 2 rows, the next call goes on")
         time.sleep(1)  # the command gives its run back with a time in whole seconds
         code, line = self.command()
         self.assertIn("run 0001: complete", line)
@@ -1531,7 +1531,7 @@ class CommandTest(WeekTest):
         self.write(tell=self.tell)
         self.assertIn("run 0001: complete", self.command()[1])
         self.during = [(None, None, None)] * 3 + [(None, None, lambda: self.mac.pass_time(6 * 3600))]
-        self.assertIn("run 0002 goes on at the next call", self.a_week_later()[1])
+        self.assertEqual(self.a_week_later()[1], "cloud-week: open: 2 rows, the next call goes on")
         time.sleep(1)  # as above
         self.assertIn("run 0002: complete", self.a_week_later()[1])
         self.assertFalse((self.top / "told").exists())

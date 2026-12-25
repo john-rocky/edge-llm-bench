@@ -243,6 +243,10 @@ def still_open(items, before):
     return [item for item in items if item.base not in settled and held.count(item.base) < HELD_NIGHTS]
 
 
+def open_rows(items):
+    return sum(1 for item in items for row in item.rows if not item.why_not(row))
+
+
 def write_json(path, value, *, durable=False):
     with atomic_write(path, "w") as stream:
         json.dump(value, stream, indent=1, ensure_ascii=False)
@@ -1079,10 +1083,10 @@ def plan(ctx, *, mac=None):
     downloaded and nothing starts. A start that cannot measure now is answered before any file is read: they are up to
     200 GB."""
     chosen, path, _, items, _ = list_for(ctx)
-    if not ctx.dry_run and (why := not_now(chosen, mac or quiet_mac.Mac())):
-        return answer("partial", why)
-    parts, skips = [], []
     remaining = still_open(items, sessions(Path(ctx.results) / "raw", ctx.run))
+    if not ctx.dry_run and (why := not_now(chosen, mac or quiet_mac.Mac())):
+        return {**answer("partial", why), "open_rows": open_rows(remaining)}
+    parts, skips = [], []
     for item in remaining:
         if item.later:  # a name each, not a line for each of its rows
             continue
@@ -1230,8 +1234,8 @@ def run(ctx, planned=None, *, mac=None):
     if why and [True, why] not in ctx.less:
         ctx.less.append([True, why])
     before = sessions(raw, ctx.run)
-    if still_open(items, before):
-        return answer("partial", told(session["jobs"], stopped, session["problem"]), [folder])
+    if left := still_open(items, before):
+        return {**answer("partial", told(session["jobs"], stopped, session["problem"]), [folder]), "open_rows": open_rows(left)}
     return whole_run(before)
 
 

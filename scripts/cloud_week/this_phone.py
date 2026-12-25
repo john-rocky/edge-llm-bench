@@ -415,7 +415,7 @@ def save(ctx, folder, planned, started, jobs, reason):
     why = reason or next((r["reason"] for r in without), "")
     line = f"{state}, " + (reason or session.row_counts(count, doc["rows_planned"], len(missing), len(planned["skips"])))
     return {"state": state, "line": line, "why": why, "open": bool(remaining), "folders": [str(folder)],
-            "lost": planned["lost"], "silent": len(missing)}
+            "lost": planned["lost"], "silent": len(missing), "open_rows": len(pending)}
 
 
 def check_time(ctx, until):

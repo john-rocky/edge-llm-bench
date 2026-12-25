@@ -240,6 +240,8 @@ class Week:
         answers = {device: self.answer(device, plans[device] if "state" in plans[device] else
                                        self.ask(device, lambda d=device: self.driver(d).run(ctx[d], plans[d]))) for device in devices}
         for device, answer in answers.items():
+            if answer.get("open") and "open_rows" not in answer and "parts" in plans[device]:  # the run could not start after planning
+                answer["open_rows"] = sum(len(part["rows"]) for part in plans[device]["parts"])
             answer["less"] = [*plans[device].get("less", ctx[device].less), *answer.get("less", [])]
         return answers
 
@@ -631,6 +633,12 @@ class Week:
 
     def end(self, answers):
         """(exit code, the last line)"""
+        pending = [a for a in answers.values() if a["open"]]
+        if pending:
+            if any("open_rows" not in a for a in pending):  # an attached phone is needed to choose its rows
+                return 0, f"run {self.run} goes on at the next call"
+            rows = sum(a["open_rows"] for a in pending)
+            return 0, f"open: {rows} rows, the next call goes on"
         states = {a["state"] for a in answers.values()}
         paid = f"; {self.cloud.minutes:.1f} minutes, {self.cloud.paid:.2f} of {self.cloud.limit:g} dollars" if self.cloud else ""
         page = f"; not made: {', '.join(self.unmade)}" if self.unmade else ""
@@ -638,8 +646,6 @@ class Week:
             there = self.page_link() if self.cloud and os.environ.get("CI") else os.path.relpath(os.path.join(self.s["results"], "page/index.html"))
             text = f"{there.removesuffix('.html')}.txt" if "://" in there else os.path.join(os.path.dirname(there), "digest.txt")
             page += f"; page: {self.s['page_url'] or there}" + (f"; text: {text}" if "page/digest.txt" in self.made else "")
-        if any(a["open"] for a in answers.values()):
-            return 0, f"run {self.run} goes on at the next call{paid}{page}"
         cut, over = (any(a.get(key) for a in answers.values()) for key in ("cut", "over"))     # jobs, models before the plan
         numbers, less = states != {"failed"}, self.without(answers)
         code = (3 if cut else 4) if not numbers else 1 if states != {"complete"} or self.unmade or any(less.values()) else 3 if cut or over else 0
