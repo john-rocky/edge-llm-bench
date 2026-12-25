@@ -1,0 +1,24 @@
+# Measure how much faster LiteRT-LM reads its own benchmark's prompt (one token, repeated) than a real text of the same length, on the Mac's GPU.
+# Each pair runs text, fill, fill, text so each prompt goes first once. Both rows run the same file with the same engine settings.
+# These runs fill no cell of the tables (forms=). Keep this list beside their records as SITTING.cells.
+# Models without experts: for a mixture of experts the tables already give such a number no order.
+# Run once by hand, about 25 minutes with the models ready.
+# ./bench matrix matrices/two-prompts-mac.cells --platform mac --campaign two-prompts
+
+mac litert-lm litert-community/Qwen3-0.6B/dynamic_wi4b32_afp32 native-benchmark-1024x256 runs=4 cooldown=30 context-tokens=2048 turns=q06-prompt native-prompt=text forms=two-prompts
+mac litert-lm litert-community/Qwen3-0.6B/dynamic_wi4b32_afp32 native-benchmark-1024x256 runs=4 cooldown=30 context-tokens=2048 turns=q06-prompt forms=two-prompts
+
+mac litert-lm litert-community/Qwen3-1.7B native-benchmark-1024x256 runs=4 cooldown=30 context-tokens=2048 turns=q17-prompt native-prompt=text forms=two-prompts
+mac litert-lm litert-community/Qwen3-1.7B native-benchmark-1024x256 runs=4 cooldown=30 context-tokens=2048 turns=q17-prompt forms=two-prompts
+
+mac litert-lm litert-community/Qwen3-4B native-benchmark-1024x256 runs=4 cooldown=60 context-tokens=2048 turns=q4-prompt native-prompt=text forms=two-prompts
+mac litert-lm litert-community/Qwen3-4B native-benchmark-1024x256 runs=4 cooldown=60 context-tokens=2048 turns=q4-prompt forms=two-prompts
+
+mac litert-lm litert-community/LFM3-1.7B-LiteRT/LFM3-1.7B_int4_gpu_ekv2048 native-benchmark-1024x256 runs=4 cooldown=30 context-tokens=2048 turns=lfm3-prompt native-prompt=text forms=two-prompts
+mac litert-lm litert-community/LFM3-1.7B-LiteRT/LFM3-1.7B_int4_gpu_ekv2048 native-benchmark-1024x256 runs=4 cooldown=30 context-tokens=2048 turns=lfm3-prompt forms=two-prompts
+
+mac litert-lm litert-community/gemma-4-E2B-it-litert-lm/gemma-4-E2B-it-gpu native-benchmark-1024x256 runs=4 cooldown=60 context-tokens=2048 turns=e2b-prompt native-prompt=text forms=two-prompts
+mac litert-lm litert-community/gemma-4-E2B-it-litert-lm/gemma-4-E2B-it-gpu native-benchmark-1024x256 runs=4 cooldown=60 context-tokens=2048 turns=e2b-prompt forms=two-prompts
+
+mac litert-lm litert-community/gemma-4-E4B-it-litert-lm/gemma-4-E4B-it-gpu native-benchmark-1024x256 runs=4 cooldown=60 context-tokens=2048 turns=e4b-prompt native-prompt=text forms=two-prompts
+mac litert-lm litert-community/gemma-4-E4B-it-litert-lm/gemma-4-E4B-it-gpu native-benchmark-1024x256 runs=4 cooldown=60 context-tokens=2048 turns=e4b-prompt forms=two-prompts

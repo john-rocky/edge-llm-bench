@@ -100,6 +100,7 @@ REASONS = (
     (r"one reply went round in circles", "cannot", "one model's reply repeats itself"),
     (r"the two clocks of one side's reply disagree", "sitting", "a run whose two clocks agree"),
     (r"tokens drawn at random", "sitting", "both with the most likely token at each step"),
+    (r"LiteRT-LM read one repeated token here", "cannot", "a repeated token may account for its place"),
     (r"after allowing for the extra time of the side that drew its tokens", "cannot", "the lead is no larger than the time that drawing the tokens can take"),
     (r"clock in the test app was wrong", "sitting", "the fixed test app"),
     (r"still rising", "maybe", "still getting faster after the counted passes; more passes may be needed"),

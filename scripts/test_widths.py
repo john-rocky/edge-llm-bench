@@ -99,6 +99,62 @@ def row(platform, at, cold, runtime="litert-lm", n="", source="one file"):
 
 
 class TheCount(unittest.TestCase):
+    def test_two_prompts_count_only_alternating_runs_of_one_file(self):
+        from test_same_state import row, FOUR, NATIVE, FULL, FIRST
+        from bench_common import in_cells, text_prompt
+
+        def runs(name, speed, wait):
+            return [row("mac", "litert-lm", NATIVE, cold, 100, i * 2 + int(not cold), model_id=FOUR["model_id"],
+                        model_file=name, beside="two-prompts", pass_state=FIRST if cold else FULL,
+                        harness_stamp="cli+litert-one-engine" + ("+text-prompt" if text else ""),
+                        prefill_tps=str(100 if text else speed), ttft_ms=str(1100 if text else wait), first_step_ms="1")
+                    for i, text in enumerate((True, False, False, True)) for cold in (True, False)]
+
+        rows = runs("a.litertlm", 106, 1000) + runs("b.litertlm", 110, 1080)
+        self.assertFalse(in_cells(rows))
+        for key in ("campaign", "engine_version", "engine_artifact", "context_tokens", "run_settings", "model_file", "pass_state"):
+            unlike = [dict(r, **{key: FIRST if key == "pass_state" else "another"}) if text_prompt(r) else r for r in rows]
+            self.assertFalse(list(widths.prompt_moves(unlike)), key)
+        blocked = sorted(rows, key=text_prompt)
+        self.assertFalse(list(widths.prompt_moves([dict(r, timestamp=str(100 + i)) for i, r in enumerate(blocked)])))
+        self.assertFalse(list(widths.prompt_moves(rows, {("2026-12-23-fixture-mac", "GPU")})))
+        self.assertFalse(list(widths.prompt_moves([dict(r, model_id="org/MoE") for r in rows])))
+        with tempfile.TemporaryDirectory() as folder:
+            path = Path(folder) / "widths.tsv"
+            widths.write_group(path, rows, widths.lines(), frozenset())
+            lines = {r["number"]: r for r in widths._read(path) if r["how_counted"] == "two prompts"}
+            self.assertEqual(set(lines), set(widths.NUMBER.values()))
+            self.assertEqual({(r["sets"], r["model_files"]) for r in lines.values()}, {("2", "2")})
+            for metric, file in (("prefill_tps", "b.litertlm"), ("ttft_ms", "a.litertlm")):
+                line = lines[widths.NUMBER[metric]]
+                self.assertEqual((line["largest_file"], line["largest_percent"], line["width_percent"]), (file, "10.0", "15.0"))
+            self.assertEqual(lines["reply speed"]["width_percent"], "0.0")
+            self.assertEqual(set(widths.lines(path)), set(widths.lines()))
+            self.assertFalse(widths.state_lines(path))
+            self.assertFalse(widths.sampler_lines(path))
+            self.assertEqual(len(widths.prompt_lines(path)), 3)
+
+        faster = runs("a", 95, 1200)
+        self.assertEqual([x["move"] for x in widths.prompt_moves(faster)], [0, 0, 0])
+        self.assertFalse(list(widths.sets(faster)))
+        self.assertFalse(list(widths.state_moves([r for r in faster if text_prompt(r) == (r["cold_run"] == "True")])))
+        inside = runs("a", 101, 1090)
+        for r, wait in zip((r for r in inside if text_prompt(r) and r["cold_run"] == "False"), (1045, 1155)):
+            r["ttft_ms"] = str(wait)
+        moves = {x["number"]: x["move"] for x in widths.prompt_moves(inside)}
+        self.assertAlmostEqual(moves["time to the first word"], 10)
+
+    def test_prompt_allowance_uses_the_device_then_the_processor_then_any_processor(self):
+        task = "native-benchmark-1024x256"
+        measured = {(device, place, "LiteRT-LM", "prompt speed", task): value
+                    for device, place, value in (("A", "GPU", 0), ("B", "GPU", 4), ("C", "GPU", 9), ("A", "CPU", 12))}
+        with patch.object(widths, "prompt_lines", return_value=measured):
+            for device, arm, expected in (("A", "litert-lm", 0), ("B", "litert-lm", 4), ("D", "litert-lm", 9),
+                                          ("D", "litert-lm-gpu-igpu", 9), ("B", "litert-lm-cpu", 12), ("D", "litert-lm-npu", 12)):
+                self.assertEqual(widths.prompt_line("mac", device, arm, "prefill_tps", task), expected)
+            self.assertEqual(widths.prompt_line("mac", "A", "litert-lm", "ttft_ms", task), 0)
+            self.assertEqual(widths.prompt_line("mac", "A", "litert-lm", "prefill_tps", "native-benchmark-20x128"), 0)
+
     def test_two_states_of_each_windows_program_have_their_own_line(self):
         raw = os.path.join(widths.ROOT, "results", "raw")
         if not os.path.isdir(raw) or not any("-windows-package-" in name for name in os.listdir(raw)):

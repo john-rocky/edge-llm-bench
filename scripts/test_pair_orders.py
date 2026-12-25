@@ -123,6 +123,23 @@ class Orders(unittest.TestCase):
             self.assertEqual((got["leads"], got["counts"], got["step"]), (None, False, "open"))
             self.assertIn(board.NO_RELEASE, got["why"])
 
+    def test_a_prompt_allowance_is_named_once_even_when_the_order_uses_older_runs(self):
+        task = "native-benchmark-1024x256"
+        measured = {("FIXTURE-MAC", "GPU", "LiteRT-LM", "prompt speed", task): 9}
+        def pair(speed):
+            rows = [dict(r, task=task, harness_stamp="2026-07-30-protocol-r4" + ("+litert-one-engine" if r["runtime"] == "litert-lm" else "+mlx-default-step"),
+                         prefill_tps=str(speed if r["runtime"] == "litert-lm" else 100), first_step_ms="1")
+                    for r in runs(OLD, (LITERT, 40), (("mlx-swift", FOUR), 30)) + runs(NEW, (LITERT, 40))]
+            return self.lines(rows)[0]["prefill_tps"]
+
+        with mock.patch.object(board, "_sittings_differ", return_value={}), mock.patch.object(board.widths, "prompt_lines", return_value=measured):
+            lead = pair(130)
+            self.assertEqual(lead["set"], os.path.basename(OLD))
+            self.assertEqual(len([s for s in lead["notes"] if "repeated token" in s]), 1)
+            self.assertEqual(len([s for s in lead["notes"] if board.set_words(OLD) == s]), 1)
+            lost = pair(110)
+            self.assertEqual((lost["leads"], lost["counts"], lost["why"]), (None, False, [board.PROMPT_COST]))
+
     def test_only_the_draw_takes_the_order_away(self):
         drawn = ("litert-lm", {**FOUR, "run_settings": "sampler=model file: temperature 0.6"})
         self.assertEqual(self.pair(NEW, (LITERT, 100), (LLAMA, 108))["leads"], 1)

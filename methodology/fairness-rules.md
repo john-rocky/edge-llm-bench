@@ -1470,7 +1470,13 @@ Not yet, our tools still add:
   for every model: they never share a median, and a difference between them is never told as a change of the version. Where one
   set of runs has both, the text gives the number. A mixture of experts takes its text prompt even from an older set of runs of
   the same release. Without the text the prompt speed and the time to its first token stay grey and have no order against another
-  runtime (`render_leaderboard.one_token_prompt`);
+  runtime (`render_leaderboard.one_token_prompt`). For other models we run both prompts in turns and take 1.5 times the
+  largest gain from repetition for each device, processor, program, task and number, counting at least the wider spread of
+  the two sets of passes unless the text was faster, when we count zero (`two prompts` in [widths.tsv](widths.tsv)).
+  A prompt speed or a time to the first token that comes from the repeated token keeps its colour and its order only where it
+  stays ahead, level or behind with that percentage taken off. Elsewhere it is grey and has no order. The reply speed is left
+  alone. Where the line is missing use the largest for that task and number on the same kind of processor, then on any
+  processor, then zero.
 - in our Mac and iPhone app a prompt step for MLX in `native-benchmark`. The usual row of the 1,024 / 256 task is the one whose
   stamp says `+mlx-default-step`: the prompt read in the package's own step, 512 tokens for most models. A row whose stamp names
   no step was read in a step that our program set: 1,024 tokens as 1,023+1 on the Mac; on the iPhone at once by a text class,

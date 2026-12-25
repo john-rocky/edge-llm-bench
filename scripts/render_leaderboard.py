@@ -1645,6 +1645,24 @@ def clock_ends(a, metric, shown, earlier=False):
     return shown, shown
 
 
+PROMPT_COST = "LiteRT-LM read one repeated token here, and with a text its place could be another one"
+
+
+def repeated_token_gain(plat, task, one, metric):
+    """How many % faster LiteRT-LM may have read its repeated token than a text (widths.prompt_line). 0 for every other number, and where nobody measured it."""
+    arm, a = one
+    if (metric not in ("prefill_tps", "ttft_ms") or not task.startswith(PROTOCOL_TASK_PREFIX) or engine_of(arm) != "litert-lm"
+            or a.get("ignore_prompt_cost") or reads_text(a) or one_token_prompt(task, arm, a, metric)):
+        return 0
+    return widths.prompt_line(plat, a["device"], arm, metric, task, a.get("package", False))
+
+
+def prompt_allowance(plat, task, one, other, metric):
+    """The gain to take off the slow end of a repeated-token number beside a text or random tokens. So a lead or a tie has to hold without it. A loss can only grow."""
+    alike = engine_of(other[0]) == "litert-lm" and not reads_text(other[1])
+    return 0 if alike else repeated_token_gain(plat, task, one, metric)
+
+
 def _ends(plat, task, one, metric, beside=None, sized=False, few=False):
     """One number as ((value, [lowest, highest, count] of its runs), the same at its worst, the same at its best), where
     worst and best are how far an open question (with_questions), the state of the number it stands `beside`
@@ -1676,6 +1694,8 @@ def _ends(plat, task, one, metric, beside=None, sized=False, few=False):
         middle, (slowest, fastest, count) = high
         high = middle, [slowest, fastest * (1 + cost / 100), count] if metric.endswith("_tps") else [slowest / (1 + cost / 100), fastest, count]
     alone = _second_pass_effect(plat, one, metric) if beside and _engine(beside[0]) != _engine(arm) else 1
+    if beside and (percent := prompt_allowance(plat, task, one, beside, metric)):
+        slower *= 1 + percent / 100
     # Drawing can only cost time. Allow for it only on the side that is behind.
     # With both sides drawing there is no difference of this kind.
     if beside and a.get("sampler") and not beside[1].get("sampler"):
@@ -1755,6 +1775,7 @@ def shared_devices():
     devices.update(k[1] for k, (word, _) in memory_moves._kept(memory_moves.MOVES)[0].items() if word != memory_moves.FEW)
     devices.update(k[0] for k in widths.state_lines())
     devices.update(k[0] for k in widths.sampler_lines())
+    devices.update(k[0] for k in widths.prompt_lines())
     for row in widths.lines().values():
         devices.update(row["measured_on"].split(", "))
     return devices
@@ -1774,7 +1795,7 @@ def use_results(folder):
         return
     import memory_moves
     changed.OWN_TABLES.clear()
-    for read in (_conditions, _lines_of, _other_sittings, widths.lines, widths.sampler_lines,
+    for read in (_conditions, _lines_of, _other_sittings, widths.lines, widths.sampler_lines, widths.prompt_lines,
                  widths.state_lines, memory_moves._kept, changed.folder_moves):
         read.cache_clear()
     summary = os.path.join(folder, "summary", "device-runs.csv")
@@ -2654,7 +2675,7 @@ def _in_set(a, campaign):
     if campaign not in a["set_rows"]:       # a set is read once, whatever the number of pairs
         rows, capped = a["other_sets"][campaign]
         a["set_rows"][campaign] = arm_row(rows, capped)
-    return {**a["set_rows"][campaign], **{k: a[k] for k in ("open", "older_export", "every_reply", "other_file", "replaced") if k in a}}
+    return {**a["set_rows"][campaign], **{k: a[k] for k in ("open", "older_export", "every_reply", "other_file", "replaced", "ignore_prompt_cost") if k in a}}
 
 
 def read_from(plat, task, one, other, metric="decode_tps", digits=2):
@@ -2898,7 +2919,7 @@ def by_numbers(plat, task, one, other, metric="decode_tps", digits=2):
     def holds(apart, gap):
         return _holds(task, bare, ends, who, metric, digits, (1, max(apart, *leads, 0), gap))
     lacking = [w for w in not_ranked(plat, task, one, other, metric, digits) if not w.startswith("the model files ")]
-    if SAMPLER_COST in lacking:
+    if SAMPLER_COST in lacking or PROMPT_COST in lacking:
         return "open", None, False
     sitting = bool(lacking) and all(w.startswith(ONE_SITTING) for w in lacking) and min(r[2] for _, r in shown) >= needs[0] and holds(APART, 0)
     line = [_place_line(plat, task, one, other, metric) if n == math.inf else n for n in needs[1:]]     # where the order's own table does not know the line
@@ -2934,8 +2955,14 @@ def not_ranked(plat, task, one, other, metric="decode_tps", digits=2, plain=Fals
     clocks = []
     if far := None if plain else beyond_conditions(plat, task, one, other, metric, digits, clocks):
         return [far[2], *filter(None, [_state_note(plat, task, one, other, metric), _own_files(plat, task, one, other, metric)])]
-    # Give the reason only where this allowance alone took away an order, including one
-    # between two sets of runs whose conditions differed.
+    # Give the reason only where this allowance alone took away an order or a tie, including
+    # an order between two sets of runs whose conditions differed.
+    if any(prompt_allowance(plat, task, x, y, metric) for x, y in ((one, other), (other, one))) and not _lead(plat, task, one, other, metric, digits):
+        without = [(arm, dict(a, ignore_prompt_cost=True)) for arm, a in (one, other)]
+        # An older set where both ran may have supplied the lost order.
+        if (own_order if plain else order)(plat, task, *without, metric, digits) or (
+                about_the_same(plat, task, *without, metric, digits) and not about_the_same(plat, task, one, other, metric, digits)):
+            return [PROMPT_COST, *filter(None, [_own_files(plat, task, one, other, metric)])]
     if bool(one[1].get("sampler")) != bool(other[1].get("sampler")) and not _lead(plat, task, one, other, metric, digits):
         without = [(arm, dict(a, sampler="")) for arm, a in (one, other)]
         if _lead(plat, task, *without, metric, digits) or not plain and beyond_conditions(plat, task, *without, metric, digits):
@@ -3119,6 +3146,8 @@ def order_notes(plat, task, one, other, metric, names=(), files=True):
     if not (got := order(plat, task, one, other, metric)):
         return []
     names, out, (ahead, behind) = names or [runtime_name(x[0]) for x in (one, other)], [set_words(older)] if older else [], (got[0], 1 - got[0])
+    if percent := prompt_allowance(plat, task, (one, other)[ahead], (one, other)[behind], metric):
+        out.append(f"LiteRT-LM read one repeated token here and up to {percent:g} % was taken off its lead for that")
     # the rows beside an order from an older set are of other runs: they do not say how that set chose its tokens
     out += [f"{name}: {a['sampler']}" for name, (_, a), (_, row) in zip(names, (one, other), beside) if older and a.get("sampler") and a["sampler"] != row.get("sampler")]
     if plat == "android":

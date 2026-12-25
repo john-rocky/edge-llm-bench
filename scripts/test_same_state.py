@@ -286,6 +286,73 @@ class SameState(unittest.TestCase):
             rival = cell("mac", "mlx-swift", [30] * 3, NATIVE, pass_state=FULL, harness_stamp="cli+mlx-default-step", model_id=model)
             self.assertNotIn(board.ONE_TOKEN_PROMPT, board._blocked("mac", NATIVE, two, rival, "prefill_tps"))
 
+    def test_only_a_repeated_token_lead_pays_for_the_easier_prompt(self):
+        def side(arm, speed, text=False):
+            way = "+mlx-default-step" if arm == "mlx-swift" else "+litert-one-engine"
+            return cell("mac", arm, [speed] * 3, NATIVE, pass_state=FULL, prefill_tps=str(speed),
+                        ttft_ms=str(1024000 / speed), first_step_ms="", first_step_max_ms="0.001",
+                        harness_stamp="2026-07-30-protocol-r4" + way + ("+text-prompt" if text else ""))
+
+        measured = {("FIXTURE-MAC", "GPU", "LiteRT-LM", number, NATIVE): 9 for number in board.widths.NUMBER.values()}
+        fill, far, text = side("litert-lm", 110), side("litert-lm", 120), side("litert-lm", 110, True)
+        rival = side("mlx-swift", 100)
+        with patch.object(board.widths, "prompt_lines", return_value=measured):
+            for metric in ("prefill_tps", "ttft_ms"):
+                for other in (rival, side("litert-lm", 100, True)):
+                    for a, b in ((fill, other), (other, fill)):
+                        args = "mac", NATIVE, a, b, metric
+                        self.assertIsNone(board.order(*args))
+                        self.assertEqual(board.not_ranked(*args), [board.PROMPT_COST])
+                        self.assertEqual(board.by_numbers(*args)[0], "open")
+                        self.assertFalse(board.order_notes(*args))
+                args = "mac", NATIVE, rival, far, metric
+                self.assertEqual(board.order(*args)[0], 1)
+                self.assertEqual(len([s for s in board.order_notes(*args) if "9 %" in s and "repeated token" in s]), 1)
+                for a, b in ((text, rival), (fill, side("litert-lm", 100)), (side("mlx-swift", 121), fill)):
+                    args = "mac", NATIVE, a, b, metric
+                    self.assertEqual(board.order(*args)[0], 0)
+                    self.assertNotIn("repeated token", " ".join(board.order_notes(*args)))
+            self.assertEqual(board.order("mac", NATIVE, fill, rival, "decode_tps")[0], 0)
+            self.assertFalse(board.prompt_allowance("mac", LONG, fill, rival, "prefill_tps"))
+        with patch.object(board.widths, "prompt_lines", return_value={}):
+            self.assertEqual(board.order("mac", NATIVE, fill, rival, "prefill_tps")[0], 0)
+
+    def test_a_repeated_token_number_keeps_its_place_only_where_it_has_it_without_the_gain(self):
+        """Two numbers level because of the repeated token are not called level, and a row paints no number that would stand elsewhere."""
+        def side(arm, speed, text=False):
+            way = {"mlx-swift": "+mlx-default-step", "litert-lm": "+litert-one-engine"}.get(arm, "")
+            return cell("mac", arm, [speed] * 3, NATIVE, pass_state=FULL, prefill_tps=str(speed), ttft_ms=str(1024000 / speed), first_step_ms="",
+                        first_step_max_ms="0.001", harness_stamp="2026-07-30-protocol-r4" + way + ("+text-prompt" if text else ""))
+
+        def gain(percent):
+            lines = {("FIXTURE-MAC", "GPU", "LiteRT-LM", number, NATIVE): percent for number in board.widths.NUMBER.values()} if percent else {}
+            return patch.object(board.widths, "prompt_lines", return_value=lines)
+
+        def painted(metric, *sides):
+            some = row_colours.row_marks("mac", NATIVE, dict(zip("abc", sides)), metric)
+            return "".join({"best": "g", "worst": "r", "grey": "-"}.get(some.marks.get(k), ".") for k in "abc"[:len(sides)]), some.why.get("a", "")
+
+        rival, far = side("mlx-swift", 100), side("llama.cpp", 70)
+        for metric in ("prefill_tps", "ttft_ms"):
+            pair = "mac", NATIVE, side("litert-lm", 98), rival, metric
+            with gain(0):
+                self.assertTrue(board.about_the_same(*pair))
+                self.assertEqual(painted(metric, *pair[2:4], far), ("ggr", ""))
+            with gain(9):                                                   # level, and behind without the gain
+                self.assertFalse(board.about_the_same(*pair))
+                self.assertEqual((board.order(*pair), board.not_ranked(*pair), board.by_numbers(*pair)[0]), (None, [board.PROMPT_COST], "open"))
+                self.assertEqual(painted(metric, *pair[2:4], far), ("-gr", board.PROMPT_COST))
+                self.assertEqual(painted(metric, *pair[2:4]), ("-.", board.PROMPT_COST))     # one number alone has no colour
+                self.assertEqual(painted(metric, side("litert-lm", 98, True), rival, far), ("ggr", ""))
+                self.assertEqual(painted(metric, side("litert-lm", 110), rival, far), ("-gr", board.PROMPT_COST))     # ahead, and level without it
+                self.assertEqual(painted(metric, side("litert-lm", 130), rival, far), ("g.r", ""))
+                self.assertEqual(painted(metric, side("litert-lm", 60), rival, far), ("rg.", ""))      # the slowest with and without it
+                self.assertEqual(painted(metric, side("litert-lm", 78), rival, far), ("-gr", board.PROMPT_COST))      # neither, and red without it
+                self.assertEqual(painted("decode_tps", side("litert-lm", 98), rival, far), ("ggr", ""))
+            with gain(2):                                                   # level with and without the gain
+                self.assertTrue(board.about_the_same(*pair))
+                self.assertEqual(painted(metric, *pair[2:4], far), ("ggr", ""))
+
     def test_mlx_prompt_step_with_a_pass_state(self):
         reason = "one side read the prompt in a step that our program set, the usual rows read it in MLX's own steps"
         self.assertEqual(row_colours.note_words(reason), "different MLX prompt step")

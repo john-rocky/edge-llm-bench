@@ -98,6 +98,7 @@ NOTE_WORDS = (
     ("the reply did not start at the same place", "only one reply followed a prompt"),
     ("one side had a helper model", "only one side used a helper model"),
     ("one side took the likeliest token", "tokens chosen differently"), ("tokens drawn at random", "tokens drawn at random"),
+    ("LiteRT-LM read one repeated token here", "read a repeated token"),
     ("after allowing for the extra time of the side that drew", "too near after allowing for the draw"),
     # The machine and what else ran on it
     ("heat at the start", "started warm"), ("heat at the end", "ended warm"),
@@ -253,9 +254,12 @@ def row_marks(plat, task, line, metric="decode_tps", digits=2, outside=None, unl
                 pairs.update(dict.fromkeys(itertools.permutations(keys, 2), "numbers"))
                 notes.update({k: said for k, said in own.items() if said})
                 continue
-            ahead = {(k, o) for k, o in itertools.permutations(keys, 2) if _better(value[k], value[o], metric, percent)}
-            green = [k for k in keys if not any((o, k) in ahead for o in keys)]
-            red = [k for k in keys if k not in green and not any((k, o) in ahead for o in keys) and all((g, k) in ahead for g in green)]
+            if moved := _moved_by_the_prompt(plat, task, judged, keys, value, metric, percent):
+                why.update(dict.fromkeys(moved, board.PROMPT_COST))
+                marks.update(dict.fromkeys(moved, "grey"))
+                keys = [k for k in keys if k not in moved]
+                own = {k: own[k] for k in keys}
+            green, red = _green_and_red(keys, value, metric, percent) if len(keys) > 1 else ([], [])
             marks.update({**dict.fromkeys(green, "best"), **dict.fromkeys(red, "worst")})
             if any(_better(value[k], value[o], metric, CLEAR) for k, o in itertools.permutations(green, 2)):
                 low, high = (f"{float(some(value[k] for k in green)):,g}" for some in (min, max))
@@ -313,6 +317,29 @@ def table_note(rows, covered=None):
         sentences.append(f"Except for {listed}, {what}." if others else f"{what[0].upper()}{what[1:]}.")
         said = {name: [w for w in some if w != words] for name, some in said.items()}
     return " ".join(sentences), {name: "; ".join(some) for name, some in said.items() if some}
+
+
+def _green_and_red(keys, value, metric, percent):
+    ahead = {(k, o) for k, o in itertools.permutations(keys, 2) if _better(value[k], value[o], metric, percent)}
+    green = [k for k in keys if not any((o, k) in ahead for o in keys)]
+    return green, [k for k in keys if k not in green and not any((k, o) in ahead for o in keys) and all((g, k) in ahead for g in green)]
+
+
+def _moved_by_the_prompt(plat, task, judged, keys, value, metric, percent):
+    """The numbers that LiteRT-LM read from its repeated token and that would have another place in the row without what that gains
+    (render_leaderboard.repeated_token_gain): another colour, or ahead of, level with or behind the best of the others where they were not."""
+    gains = {k: gain for k in keys if (gain := board.repeated_token_gain(plat, task, judged[k], metric))}
+    if not gains or len(gains) == len(keys):
+        return []
+
+    def place(k, value):
+        green, red = _green_and_red(keys, value, metric, percent)
+        others = [value[o] for o in keys if o != k]
+        best = max(others) if metric.endswith("_tps") else min(others)
+        return k in green, k in red, _better(value[k], best, metric, percent), _better(best, value[k], metric, percent)
+    times = {k: 1 + Fraction(str(gain)) / 100 for k, gain in gains.items()}
+    without = {k: v if k not in times else v / times[k] if metric.endswith("_tps") else v * times[k] for k, v in value.items()}
+    return [k for k in gains if place(k, value) != place(k, without)]
 
 
 def _better(one, other, metric, percent):

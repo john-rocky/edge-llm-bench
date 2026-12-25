@@ -132,7 +132,7 @@ def lines(path):
     elif path.name == "widths.tsv":
         for r in rows:
             k = key(r, "device_kind processor number task")
-            if r["how_counted"].startswith((widths.IN_TWO_STATES, widths.TWO_SAMPLERS)):
+            if r["how_counted"].startswith(widths.SPECIAL):
                 k += key(r, "measured_on runtimes how_counted")
             out[k] = float(r["width_percent"]), "{largest_device} {largest_day} {largest_file} {largest_launches}".format(**r)
     elif path.name == "memory_moves.json":

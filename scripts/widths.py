@@ -33,6 +33,8 @@ no other device.
 
 For LiteRT-LM the line "two samplers" is the largest difference measured with the file's sampler and with top-1 in turn. Only the side
 that drew can have lost time. Without a measurement there, SAMPLER_PERCENT stands in for it (§16.8).
+The "two prompts" line measures how much the repeated token can help. A prompt speed or a time to the first token that comes from it keeps
+colour and order only where it has the same place without that gain.
 
     python3 scripts/widths.py          writes the tables from results/summary/device-runs.csv
     python3 scripts/widths.py --moves  prints every move between two states behind those lines, with the sets of runs it came from
@@ -74,6 +76,8 @@ BESIDE = {"Linux PC": ("Mac", "Windows PC")}    # whose lines of the same proces
 IN_TWO_STATES = "timed in two states: "      # how_counted of the second kind of line, before the two states
 STATES = ("first pass", "after a start-up run", "new engine in a used process", "after a full pass")      # render_leaderboard.pass_state, by how much had run before
 TWO_SAMPLERS = "two samplers"
+TWO_PROMPTS = "two prompts"
+SPECIAL = (IN_TWO_STATES, TWO_SAMPLERS, TWO_PROMPTS)
 SAMPLER_PERCENT = 5.0       # §16.8, where nobody has measured both ways in turn
 STATE_ROOM = 1.5       # times the largest move on record: so far a lead has to go beyond it
 
@@ -113,7 +117,7 @@ def _read(path):
 @functools.lru_cache(maxsize=None)
 def lines(path=None):
     """{(kind of device, processor, number, task): its line of the file}, the widths alone"""
-    return {(r["device_kind"], r["processor"], r["number"], r["task"]): r for r in _read(path or WIDTHS_TSV) if not r["how_counted"].startswith((IN_TWO_STATES, TWO_SAMPLERS))}
+    return {(r["device_kind"], r["processor"], r["number"], r["task"]): r for r in _read(path or WIDTHS_TSV) if not r["how_counted"].startswith(SPECIAL)}
 
 
 @functools.lru_cache(maxsize=None)
@@ -146,6 +150,30 @@ def sampler_line(platform, device, arm, metric, task):
     from render_leaderboard import place
     key = device_name(device), place(platform, arm), runtime(arm) or arm, NUMBER[metric], task
     return device_lines(platform, device, sampler_lines).get(key, SAMPLER_PERCENT)
+
+
+@functools.cache
+def prompt_lines(path=None):
+    return {(r["measured_on"], r["processor"], r["runtimes"], r["number"], r["task"]): float(r["width_percent"])
+            for r in _read(path or WIDTHS_TSV) if r["how_counted"] == TWO_PROMPTS}
+
+
+def prompt_line(platform, device, arm, metric, task, package=False):
+    """The measured allowance here, even zero. Else the largest for this number and task on the same kind of processor, then any."""
+    from render_leaderboard import place
+    if metric not in ("prefill_tps", "ttft_ms"):
+        return 0
+    processor = place(platform, arm)
+    key = device_name(device), processor, _state_program(arm, package), NUMBER[metric], task
+    table = device_lines(platform, device, prompt_lines)
+    if key in table:
+        return table[key]
+    # A device with its own table can also use the table of this repository.
+    shared = prompt_lines()
+    tables = (table,) if shared is table else (table, shared)
+    choices = [(p, width) for lines in tables for (_, p, _, n, t), width in lines.items() if (n, t) == (NUMBER[metric], task)]
+    same = [w for p, w in choices if p.split()[-1] == processor.split()[-1]]
+    return max(same or [w for _, w in choices], default=0)
 
 
 def device_name(device):
@@ -255,8 +283,8 @@ def sets(rows, without=frozenset()):
             continue
         name = os.path.basename(r["campaign"])
         if r["timestamp"] and r["engine_version"] and not without & {(name, "*"), (name, r["runtime"]), (name, processor(r["platform"], r["runtime"]))}:
-            groups[tuple(r[k] or "" for k in SET), board.of_package(r)].append(r)
-    for (key, mode), some in groups.items():
+            groups[tuple(r[k] or "" for k in SET), board.of_package(r), board.text_prompt(r)].append(r)
+    for (key, mode, _), some in groups.items():
         at = dict(zip(SET, key))
         kind, place, task = KIND.get(at["platform"], at["platform"]), processor(at["platform"], at["runtime"]), task_kind(at["task"])
         day = min(r["timestamp"] for r in some)[:10]
@@ -349,8 +377,8 @@ def state_moves(rows, without=frozenset()):
     for r in rows:
         name = os.path.basename(r["campaign"])
         if r["timestamp"] and r["engine_version"] and not without & {(name, "*"), (name, r["runtime"]), (name, board.place(r["platform"], r["runtime"]))}:
-            groups[tuple(_settings(r) if k == "run_settings" else r.get(k) or "" for k in alike), board.of_package(r)][name].append(r)
-    for (key, package), campaigns in groups.items():
+            groups[tuple(_settings(r) if k == "run_settings" else r.get(k) or "" for k in alike), board.of_package(r), board.text_prompt(r)][name].append(r)
+    for (key, package, _), campaigns in groups.items():
         at, timed = dict(zip(alike, key)), []
         plat, arm, task = at["platform"], at["runtime"], at["task"]
         for name, some in campaigns.items():
@@ -405,15 +433,53 @@ def sampler_moves(rows, without=frozenset()):
                        "launches": f"file {v:g} against top-1 {w:g} in {os.path.basename(r['campaign'])}"}
 
 
+def prompt_moves(rows, without=frozenset()):
+    """One file and build, the same counted state, with only the fixed-length prompt changed between turns."""
+    import render_leaderboard as board
+    groups = collections.defaultdict(lambda: ([], []))
+    for r in rows:
+        arm, plat, task = r["runtime"], r["platform"], r["task"]
+        if not task.startswith(board.PROTOCOL_TASK_PREFIX) or board.engine_of(arm) != "litert-lm":
+            continue
+        name = os.path.basename(r["campaign"])
+        if without & {(name, "*"), (name, arm), (name, board.place(plat, arm))}:
+            continue
+        stamp = (r.get("harness_stamp") or "").replace(board.TEXT_PROMPT, "")
+        alike = dict(r, harness_stamp=stamp, run_settings=_settings(r))
+        key = tuple(alike.get(k) for k in (*SET, *WAY)), board.of_package(r)
+        groups[key][board.text_prompt(r)].append(r)
+    for (_, package), (fill, text) in groups.items():
+        if not fill or not text:
+            continue
+        r = fill[0]
+        plat, arm, task = r["platform"], r["runtime"], r["task"]
+        a, b = board.arm_row(fill), board.arm_row(text)
+        if board.one_token_prompt(task, arm, a, "prefill_tps") or board.unlike_states(plat, task, (arm, a), (arm, b)) or not board._in_turns(a, b):
+            continue
+        for metric, number in NUMBER.items():
+            v, w = (board.ordered_number(plat, task, (arm, x), metric) for x in (a, b))
+            if not v or not w:
+                continue
+            # As for a row's spread, take the full range of the counted passes as a percentage of their median.
+            spreads = [100 * (span[1] - span[0]) / value for x, value in ((a, v), (b, w)) if (span := x["ranges"][metric])]
+            text_faster = w < v if metric == "ttft_ms" else w > v
+            yield {"device_kind": KIND.get(plat, plat), "device": device_name(r["device"]), "processor": board.place(plat, arm),
+                   "runtime": _state_program(arm, package), "task": task, "states": "", "how": TWO_PROMPTS, "number": number,
+                   "move": 0 if text_faster else max([apart(v, w), *spreads]),
+                   "file": os.path.basename(r["model_file"]), "day": r["timestamp"][:10],
+                   "launches": f"repeated {v:g} against text {w:g} in {os.path.basename(r['campaign'])}"}
+
+
 def states_counted(moves):
-    """The lines for two states or two samplers, with the largest move and its line written to one decimal."""
+    """The largest move and its line, both written to one decimal."""
     groups = collections.defaultdict(list)
     for x in moves:
-        groups[x["device_kind"], x["device"], x["processor"], x["runtime"], x["task"], x["states"], x["number"]].append(x)
-    for (kind, device, place, name, task, states, number), some in sorted(groups.items()):
+        how = IN_TWO_STATES + x["states"] if x["states"] else x.get("how", TWO_SAMPLERS)
+        groups[x["device_kind"], x["device"], x["processor"], x["runtime"], x["task"], how, x["number"]].append(x)
+    for (kind, device, place, name, task, how, number), some in sorted(groups.items()):
         top = max(some, key=lambda x: (x["move"], x["day"], x["file"], x["launches"]))
-        yield {"device_kind": kind, "processor": place, "number": number, "task": task, "width_percent": f"{(STATE_ROOM if states else 1) * top['move']:.1f}", "sets": len(some), "sets_past_the_width": 0,
-               "how_counted": IN_TWO_STATES + states if states else TWO_SAMPLERS, "measured_on": device, "runtimes": name, "model_files": len({x["file"] for x in some}), "days": len({x["day"] for x in some}),
+        yield {"device_kind": kind, "processor": place, "number": number, "task": task, "width_percent": f"{(1 if how == TWO_SAMPLERS else STATE_ROOM) * top['move']:.1f}", "sets": len(some), "sets_past_the_width": 0,
+               "how_counted": how, "measured_on": device, "runtimes": name, "model_files": len({x["file"] for x in some}), "days": len({x["day"] for x in some}),
                "largest_percent": f"{top['move']:.1f}", **{f"largest_{k}": top[k] for k in ("file", "device", "day", "launches")}}
 
 
@@ -425,7 +491,7 @@ def write(stream, rows):
 
 
 def write_group(path, rows, template, without):
-    """Only measured lines of this group can supply a neighbour's width. Runs that time two samplers fill no cell. They give their own lines alone."""
+    """Only measured lines of this group can supply a neighbour's width. Runs marked with forms= fill no cell. They give their own lines alone."""
     from bench_common import in_cells
     cells = in_cells(rows)
     table = dict(zip(template, counted(list(sets(cells, without)), template)))
@@ -437,7 +503,7 @@ def write_group(path, rows, template, without):
                 r["how_counted"] = PLAIN
             else:
                 r["width_percent"] = f"{percent:g}"
-    result = [*table.values(), *states_counted(state_moves(cells, without)), *states_counted(sampler_moves(rows, without))]
+    result = [*table.values(), *states_counted(state_moves(cells, without)), *states_counted(sampler_moves(rows, without)), *states_counted(prompt_moves(rows, without))]
     with open(path, "w", newline="", encoding="utf-8") as fh:
         write(fh, result)
 
@@ -455,6 +521,7 @@ def rebuild(rows, public_path, local_path, without):
     lines.cache_clear()
     state_lines.cache_clear()
     sampler_lines.cache_clear()
+    prompt_lines.cache_clear()
 
 
 def main(argv=None):

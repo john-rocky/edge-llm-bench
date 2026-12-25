@@ -52,6 +52,7 @@ class Reasons(unittest.TestCase):
                           ("a release that reads a long prompt too slowly on this phone (microsoft/onnxruntime#33196)", "cannot"),
                           ("more threads than cores (9 on 4)", "cannot"),
                           (judge.ONE_TOKEN_PROMPT, "cannot"),
+                          (judge.PROMPT_COST, "cannot"),
                           ("not known to be measured inside one job on one phone of the lab (another job / another job)", "sitting"),
                           ("the lab's phone started with its big cores' clock ceiling at 80 % of the maximum", "sitting"),
                           ("one side had a helper model (a / b)", "cannot"),
