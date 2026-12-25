@@ -1448,6 +1448,11 @@ Not yet, our tools still add:
   LiteRT-LM's own number is 4, and it did the whole 1,024 / 256 task faster with 6: alternating on one machine with 8 cores in
   7.8 s in place of 8.7 with Qwen3 0.6B, and in 8.8 s in place of 9.2 with Gemma 4 E2B; with 8 it took 7.9 and 8.7 s
   (2026-12-23; these records are not in this repository). A weekly Linux list with 6 threads is prepared;
+- the words of the prompt in `native-benchmark`. LiteRT-LM's own benchmark is asked for a length and repeats one token up to it;
+  the other programs get random token ids. A mixture of experts sends the same token to the same few experts and reads such a
+  prompt faster than a text. Until LiteRT-LM reads a text here too, its prompt speed and its time to the first token of such a
+  model stand in grey and have no order against another runtime (`render_leaderboard.one_token_prompt`). The reply speed and
+  the text tasks are not touched;
 - in our Mac and iPhone app a prompt step for MLX in `native-benchmark`. The usual row of the 1,024 / 256 task is the one whose
   stamp says `+mlx-default-step`: the prompt read in the package's own step, 512 tokens for most models. A row whose stamp names
   no step was read in a step that our program set: 1,024 tokens as 1,023+1 on the Mac; on the iPhone at once by a text class,

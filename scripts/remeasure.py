@@ -72,6 +72,7 @@ REASONS = (
     (r"more threads than cores", "cannot", "the runner here starts more threads than it gives cores"),
     (r"[Oo]ur own build\b", "maybe", "with the maker's own package"),
     (r"mixture of experts with weights of more than one width", "cannot", "how many bits a step of this model reads is not known"),
+    (r"repeats one token as the prompt", "cannot", "one side's prompt repeats one token, and this model reads that faster than a text"),
     (r"inside one job on one phone of the lab", "sitting", "both in one job on one phone"),
     (r"clock ceiling", "sitting", "a start with a free clock, on record"),
     (r"the clock's ceiling fell", "maybe", "launches in which the clock's ceiling does not fall"),

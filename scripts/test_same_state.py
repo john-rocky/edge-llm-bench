@@ -1913,6 +1913,24 @@ class SameState(unittest.TestCase):
         self.assertEqual((self.letters((300, 200, 40, 20), arms=arms), ("a", "c") in self.colours((300, 200, 40, 20), arms=arms).pairs), ("grgr", False))
         self.assertEqual(self.letters((300, 200, 40), arms=arms), "gr-")
 
+    def test_a_prompt_of_one_token_has_no_order_with_a_mixture_of_experts(self):
+        """LiteRT-LM's own benchmark repeats one token. A model without experts reads that like any other prompt, and a text task has a text."""
+        experts, dense = "org/Some-26B-A4B-it", "org/Some-E4B-it"
+        for model, task, known in ((experts, NATIVE, True), (dense, NATIVE, False), (experts, LONG, False)):
+            for metric, values, word in (("prefill_tps", (1600, 1000, 990), "too high"), ("ttft_ms", (600, 1000, 1010), "too short"), ("decode_tps", (160, 100, 99), "")):
+                mine, *others = (cell("mac", arm, [v] * 3, task, metric=metric, model_id=model) for arm, v in zip(("litert-lm", "mlx-swift", "llama.cpp"), values))
+                wrong = known and bool(word)
+                self.assertEqual(board.known_wrong("mac", task, *mine, metric), f"{word}, {board.ONE_TOKEN_PROMPT}" if wrong else "", (model, task, metric))
+                self.assertEqual([board.known_wrong("mac", task, *x, metric) for x in others], ["", ""])
+                self.assertEqual(board.ONE_TOKEN_PROMPT in board._blocked("mac", task, mine, others[0], metric), wrong)
+                self.assertNotIn(board.ONE_TOKEN_PROMPT, board._blocked("mac", task, *others, metric))
+                self.assertNotIn(board.ONE_TOKEN_PROMPT, board._blocked("mac", task, mine, mine, metric))      # two versions of one program read the same prompt
+                got = board.row_marks("mac", task, dict(zip("abc", (mine, *others))), metric)
+                self.assertEqual((got.marks.get("a"), "a" in got.why), ("grey", True) if wrong else (got.marks.get("a"), False), (model, task, metric))
+                if wrong:
+                    self.assertIsNone(board.order("mac", task, mine, others[0], metric))
+                    self.assertNotIn("grey", (got.marks.get("b"), got.marks.get("c")))
+
     def test_a_number_that_is_known_to_be_wrong_is_grey(self):
         """ExecuTorch with more threads than cores: two rows were run again with as many threads as cores, so they are known to read too low. The others may."""
         crowd = {"cpu_threads": "9", "cpu_mask": "f0", "device": "Pixel 8a", "engine_version": "v1.5.1"}

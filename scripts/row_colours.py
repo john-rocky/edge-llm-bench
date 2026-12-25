@@ -28,6 +28,7 @@ NOTE_WORDS = (
     ("llama.cpp ran its general Android build", "another build not tried"), ("llama.cpp may be faster here with", "another file not tried"),
     ("a model file runs with the context length", "different context lengths"), ("the context length that a model file runs with", "context length not recorded"),
     ("a mixture of experts with weights", "bits not known"),
+    *((f"{start}LiteRT-LM's own benchmark repeats one token", "its prompt repeats one token") for start in ("", "too high, ", "too short, ")),
     ("more threads than cores", "more threads than cores"), ("a release that reads a long prompt", "slow release for long prompts"),
     ("still rising", "still getting faster"),
     ("whether anybody can download", "file perhaps not public"), ("each of the launches of one side also built", "built its cache each time"),

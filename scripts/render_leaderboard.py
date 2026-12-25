@@ -1971,6 +1971,18 @@ def known_low(plat, arm, a):
     return ""
 
 
+ONE_TOKEN_PROMPT = "LiteRT-LM's own benchmark repeats one token as the prompt, which a mixture of experts reads faster than a text"
+
+
+def one_token_prompt(task, arm, a, metric):
+    """Why a prompt speed or a first token is not what a text would give, "" = nothing known. LiteRT-LM's own benchmark is asked for a length and fills its
+    prompt up to it with one token (runtime/core/session_utils.cc, v0.21.0); the other programs get random token ids. A mixture of experts sends the same
+    token to the same few experts. The reply is not touched, nor is a text task."""
+    if metric not in ("prefill_tps", "ttft_ms") or plain_arm(arm) != "litert-lm" or not task.startswith(PROTOCOL_TASK_PREFIX):
+        return ""
+    return ONE_TOKEN_PROMPT if _EXPERTS.search("/".join(file_of(a))) else ""
+
+
 # The rows with more threads than cores that were run again with as many threads as cores, in turns with the old way: how the file's name begins, the tasks
 RUN_AGAIN = "Qwen3-0.6B-ET", ("short-chat", "long-context-1024-gen256")
 
@@ -1981,6 +1993,8 @@ def known_wrong(plat, task, arm, a, metric):
     (known_low, memory_note). bench_common.KNOWN_WRONG says by how much."""
     if metric == "mem_peak_mb":
         return "too high, the launch built its weight cache" if a["mem_apart"] == CACHE_BUILT and (plat, place(plat, arm)) == ("mac", "GPU") else ""
+    if why := one_token_prompt(task, arm, a, metric):
+        return f"{'too high' if metric == 'prefill_tps' else 'too short'}, {why}"
     low, (name, tasks) = known_low(plat, arm, a), RUN_AGAIN
     again = metric != "ttft_ms" and low.startswith("more threads") and task in tasks and file_of(a)[1].startswith(name)
     return f"too low, {low}" if again else ""
@@ -2259,6 +2273,9 @@ def _blocked(plat, task, one, other, metric):
     out += dict.fromkeys(filter(None, (why(plat, *x) for why in (_disturbed, gpu_shared) for x in (one, other))))
     out += dict.fromkeys(filter(None, map(_out_of_reach, (a, b))))
     out += _other_sizes(plat, task, one, other, metric)
+    prompts = [one_token_prompt(task, *x, metric) for x in (one, other)]
+    if any(prompts) and not all(prompts):
+        out.append(ONE_TOKEN_PROMPT)
     if metric == "decode_tps" and None in (_bits_a_step(a, b) or ()):
         out.append("a mixture of experts with weights of more than one width: how many bits a step reads is not known")
     if a["campaign"] != b["campaign"] and (a["systems"] != b["systems"] or len(a["systems"]) != 1 or not a["systems"][0]):
