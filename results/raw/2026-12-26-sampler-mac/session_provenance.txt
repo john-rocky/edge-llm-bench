@@ -1,0 +1,20 @@
+ProductName:		macOS
+ProductVersion:		27.0
+BuildVersion:		26A428
+session start 2026-12-26 00:03:46
+cells: matrices/sampler-mac.cells
+turns: q06-gpu-chat rows=2 launches-per-row=2 gate=off
+turns: q06-gpu-text rows=2 launches-per-row=2 gate=off
+turns: q06-gpu-forced rows=2 launches-per-row=2 gate=off
+turns: q17-gpu-chat rows=2 launches-per-row=2 gate=off
+turns: q17-gpu-text rows=2 launches-per-row=2 gate=off
+turns: q17-gpu-forced rows=2 launches-per-row=2 gate=off
+turns: e2b-gpu-chat rows=2 launches-per-row=2 gate=off
+turns: e2b-gpu-text rows=2 launches-per-row=2 gate=off
+turns: e2b-gpu-forced rows=2 launches-per-row=2 gate=off
+turns: q06-cpu-chat rows=2 launches-per-row=2 gate=off
+turns: q06-cpu-text rows=2 launches-per-row=2 gate=off
+turns: q06-cpu-forced rows=2 launches-per-row=2 gate=off
+turns: e2b-cpu-chat rows=2 launches-per-row=2 gate=off
+turns: e2b-cpu-text rows=2 launches-per-row=2 gate=off
+turns: e2b-cpu-forced rows=2 launches-per-row=2 gate=off
