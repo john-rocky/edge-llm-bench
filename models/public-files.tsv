@@ -292,6 +292,7 @@ e6ea1c916e1ba4d20f974417b441519ef0aa855971ea6b52e0e4599a63fa0a13	-	mlx-community
 ddd2c786225f414a1cc2ae9342d9e4eaf785604b08b0fde9f083cf8a2f3b7c00	-	mlx-community/Qwen3-0.6B-4bit	73e3e38d981303bc594367cd910ea6eb48349da8	2025-04-28	1	-	models/tracked-models.json	-	-	-	-	-	-	-
 392e8d466d56100ada00eb82031fb854297fc9e389b7d303eba3af114e87bce2	model.safetensors	mlx-community/Qwen3-0.6B-4bit	73e3e38d981303bc594367cd910ea6eb48349da8	2025-04-28	1	-	name and day	-	-	-	-	-	-	-
 269c957e7fa9059431ef67b6702d3780f470851ef0838c49f2486a34ebc7f7d9	-	mlx-community/Qwen3-1.7B-4bit	3b1b1768f8f8cf8351c712464f906e86c2b8269e	2025-04-28	1	-	models/tracked-models.json	-	-	-	-	-	-	-
+620d58a88d9b4debdbd95bba74b11a4d77a4d733a7523958954e1c1dc7c5d2e2	-	mlx-community/Qwen3-1.7B-4bit	3b1b1768f8f8cf8351c712464f906e86c2b8269e	2025-04-28	1	-	models/tracked-models.json	-	-	-	-	-	-	-
 0e86d9677e519323849eac1bc272caae88567a481ff188c431f70be543d9995f	model.safetensors	mlx-community/Qwen3-1.7B-4bit	3b1b1768f8f8cf8351c712464f906e86c2b8269e	2025-04-28	1	-	name and day	-	-	-	-	-	-	-
 d8b96ea0746a26ff458e902341b144473761790c4fbdddea87f0a659f7ed425f	-	mlx-community/Qwen3-4B-4bit	4dcb3d101c2a062e5c1d4bb173588c54ea6c4d25	2025-04-28	1	-	models/tracked-models.json	-	-	-	-	-	-	-
 e240c0bdc0ebb0681bf0da0f98d9719fd6ebe269a3633f81542c13e81345651d	model.safetensors	mlx-community/Qwen3-4B-4bit	4dcb3d101c2a062e5c1d4bb173588c54ea6c4d25	2025-04-28	1	-	name and day	-	-	-	-	-	-	-
