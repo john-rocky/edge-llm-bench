@@ -45,7 +45,8 @@ EXPECTED = "Paris", "42", "Tuesday", "H2O"  # the same four for a reader
 # The four are what the unquantized (BF16) Qwen3-0.6B, the smallest model of the list, answers right out of a pool of ten:
 # a wrong answer then points at the file, not at the size of the model.
 LIMIT = 1024  # tokens of one reply, a thought included
-THOUGHT_END = r"</(?:[A-Za-z0-9_]+\|)?think>"  # </think>, or a model's own form of it such as </ifm|think> (K2-Horizon)
+# </think>, a model's own form of it such as </ifm|think> (K2-Horizon), or the marks between Muse Glimmer's thought and its answer
+THOUGHT_END = r"</(?:[A-Za-z0-9_]+\|)?think>|<\|eom\|><\|start\|>assistant to=user<\|message\|>"
 # Inkling writes its message marks out as text, and its card tells an app to remove them. Only these: any other mark in an
 # answer may be a wrong chat template, and stays.
 MARKS = re.compile(r"<\|(?:message_model|content_text|end_message)\|>")

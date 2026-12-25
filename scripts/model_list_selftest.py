@@ -1441,6 +1441,21 @@ def main() -> int:
     eq([ac.judge(x, ac.QUESTIONS[1][1]) for x in ("12 + 30 = 42, so 42.</ifm|think>42", "So 42.</ifm|think>",
                                                   "<ifm|think>42")],
        [True, False, False], "a model's own form of the thought tags (</ifm|think>) ends the thought too")
+    glimmer_end = "<|eom|><|start|>assistant to=user<|message|>"
+    glimmer_replies = (("We need to respond with one short sentence.", "The capital of France is Paris."),
+                       ("12+30 = 42. We must follow instruction.", "42"),
+                       ('Probably just "Tuesday". One word.', "Tuesday"),
+                       ("Probably safest: H2O.", "H2O"))
+    eq([ac.judge(f"to=self<|message|>{thought}{glimmer_end}{answer}", want)
+        for (thought, answer), (_, want) in zip(glimmer_replies, ac.QUESTIONS)],
+       [True] * 4, "Muse Glimmer's user message starts the answer")
+    eq([ac.judge(f"to=self<|message|>{thought}{glimmer_end}{answer}", ac.QUESTIONS[0][1])
+        for thought, answer in (("The question asks for a capital.", "Lyon"), ("The capital is Paris.", ""))],
+       [False, False], "a wrong user message or a right word only in the thought fails")
+    other_marks = ("<|start|><|eom|>assistant to=user<|message|>", "<|eom|><|start|>assistant to=self<|message|>",
+                   "<|eom|>", "<|start|>", "<|message|>")
+    eq([re.split(ac.THOUGHT_END, f"thought{glimmer_end}4{mark}2") for mark in other_marks],
+       [["thought", f"4{mark}2"] for mark in other_marks], "only the full transition to the user ends a thought")
     eq([ac.judge(x, ac.QUESTIONS[1][1]) for x in ("42.", "**42**", "-42", "42.5", "142", "42,000", "42/7", "- 42", "42 / 7", "42e+3", "42 + 1", "42%", "12 + 30 = 42.",
                                                       "12 + 30 = 42  Answer: 42", "12 + 30 = 42\n\n42", "\\boxed{42}")],
        [True, True, False, False, False, False, False, False, False, False, False, False, True, True, True, True],
