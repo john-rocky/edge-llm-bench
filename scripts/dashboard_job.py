@@ -7147,8 +7147,11 @@ def sitting_of(schedule, key, dev, attempt_no, args, desk):
             minutes = (part if release else plan_entry(dev, cells_file) or {}).get("beside_minutes")
             if minutes:    # what this part's new releases beside the pinned ones may take (bench_matrix_mac.sh)
                 run_env["BENCH_BESIDE_MINUTES"] = str(int(minutes))
+            if release and part.get("beside_seconds") is not None:
+                run_env["BENCH_BESIDE_SECONDS"] = str(part["beside_seconds"])
             if getattr(args, "no_beside", False):
                 run_env["BENCH_BESIDE_MINUTES"] = "0"      # the runner refuses each pair, for want of time (BESIDE.txt)
+                run_env["BENCH_BESIDE_SECONDS"] = "0"
             camp = base if kind in (WHOLE, GAP, REPEAT) else f"{base}-{tag}"
             if deadline is not None:
                 # release_by (§11): a run expected to end past it is not started, a shorter one after it is;

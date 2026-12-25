@@ -114,7 +114,7 @@ ET_PYTHON="${ET_PYTHON:-python3}"
 # parts (matrices/dashboard-text-v1-mac-{t,u,a,b}.cells: 46.6 minutes at most) and 10 % more. The lists with prompts up to
 # 31,744 tokens or cooldowns of 300 s would take hours: there the pairs run that fit. The sitting's place in the queue has the
 # same number (dashboard_job.py BESIDE_MINUTES).
-BESIDE_LEFT=$(( ${BENCH_BESIDE_MINUTES:-51} * 60 ))
+BESIDE_LEFT="${BENCH_BESIDE_SECONDS:-$(( ${BENCH_BESIDE_MINUTES:-51} * 60 ))}"
 LAST_SLUG="" LAST_SECS=0   # the yardstick line that ran last in this run and passed, and how long its launch took
 ORTGENAI_PYTHON="${ORTGENAI_PYTHON:-$HOME/.venvs/ortgenai-0.17.1/bin/python}"
 LITERTLM_NPU_PYTHON="${LITERTLM_NPU_PYTHON:-/Volumes/NVWORK/work/lm021-npu/bin/python}"

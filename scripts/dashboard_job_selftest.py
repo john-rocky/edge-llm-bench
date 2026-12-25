@@ -3545,6 +3545,19 @@ def release_sitting_cases(tmp, dj):
         ok(code == 0 and len(runs) == 2 and "anchors.cells" in runs[0] and "-desk-release" in runs[1]
            and "BENCH_BESIDE_MINUTES='51'" in runs[1] and "-desk.cells" in runs[1],
            f"the job runs the anchors and then the generated list with its pair budget ({runs})")
+        # With 75 seconds estimated for the three extra turns, a 105-second allowance
+        # must reach the runner as 105, rather than the 60 seconds from its minute field.
+        switch["hours"] = 430 / 3600
+        dev["parts"][0]["expected_hours"] = 50 / 3600
+        precise, _ = choose()
+        ok(precise.get("beside_seconds") == 105, f"the release keeps the fractional minute for its pair ({precise})")
+        with mock.patch.object(dj, "sitting_part", lambda *a: (precise, "")), \
+                mock.patch.dict(dj.PREFLIGHT, {"mac": lambda *a: {}}), mock.patch.object(dj, "load_rows", return_value=rows), \
+                mock.patch.object(dj, "load_admission", return_value=known()["admitted"]), \
+                mock.patch.object(dj, "sitting_left", return_value=None), contextlib.redirect_stdout(io.StringIO()) as buf:
+            dj.attempt(schedule, "desk", dev, 1, named)
+        ok("BENCH_BESIDE_SECONDS='105'" in buf.getvalue(), "the job passes the release's pair budget in seconds")
+        dev["parts"][0]["expected_hours"] = 0.2
         switch["hours"] = 0.5
         ok(generated(choose()[0]) == [anchor, native, beside(native)], "only the first whole pair fits the half hour")
         switch["hours"] = 1.5
@@ -3562,8 +3575,19 @@ def release_sitting_cases(tmp, dj):
         program.side_effect = rs.mac_beside.Refused("not-here", "run ./bench setup mac --beside b99999")
         ok(generated(choose()[0]) == [anchor, native, beside(native), chat, beside(chat)],
            "a published program that is not here yet comes with the sitting: nothing waits for a person")
-        switch["hours"] = 0.75
-        ok(generated(choose()[0]) == [anchor, native, beside(native)], "its download takes five minutes of the plan once")
+        switch["hours"] = 55 / 60
+        ok(generated(choose()[0]) == [anchor, native, beside(native)], "the download costs five minutes in the plan")
+        switch["hours"] = 1
+        ok(generated(choose()[0]) == [anchor, native, beside(native), chat, beside(chat)],
+           "two pairs can share a single download in the plan")
+        distinct = f"{chat} beside=b99998"
+        path.write_text("\n".join([anchor, chat, distinct, native, beside(native)]) + "\n")
+        ok(generated(choose()[0]) == [anchor, native, beside(native)], "two archives cost two downloads in the plan")
+        path.write_text("\n".join([anchor, chat, beside(chat), native, beside(native)]) + "\n")
+        program.side_effect = None
+        switch["hours"] = 55 / 60
+        ok(generated(choose()[0]) == [anchor, native, beside(native), chat, beside(chat)], "an installed program costs no download time")
+        program.side_effect = rs.mac_beside.Refused("not-here", "run ./bench setup mac --beside b99999")
         switch["hours"] = 1.5
         with mock.patch.object(rs.mac_beside, "fetch_wait", return_value="run ./bench setup mac --beside b99999"), \
                 contextlib.redirect_stdout(io.StringIO()) as buf:

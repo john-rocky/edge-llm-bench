@@ -167,12 +167,14 @@ def sitting(job, schedule, key, dev, now, pending, rows, admitted):
         more = seconds * len(turns)
         program = c["runtime"], c["opts"]["beside"]
         download = mac_beside.FETCH_SECONDS if programs[program] is None and program not in fetched else 0
-        if spent + download + seconds + extra + more > hours * 3600 or extra + more > min(room, limit) or not anchors:
+        after = spent + download + seconds
+        available = int(min(room, limit, hours * 3600 - after))
+        if extra + more > available or not anchors:
             continue
         chosen.append(pair)
         fetched.add(program)
         room = min(room, limit)
-        spent += download + seconds
+        spent = after
         extra += more
     if not chosen:
         return None
@@ -182,6 +184,7 @@ def sitting(job, schedule, key, dev, now, pending, rows, admitted):
     with atomic_write(path, "w", encoding="utf-8") as out:
         for line in anchors + [line for p in chosen for line in (p.old, p.new)]:
             print(line, file=out)
+    beside_seconds = int(min(room, 3600 * hours - spent))
     return dict(tag=TAG, cells=os.path.relpath(path, job.ROOT), expected_hours=hours,
-                beside_minutes=int(min(room, 3600 * hours - spent) / 60), first=not chosen[0].second,
+                beside_minutes=beside_seconds // 60, beside_seconds=beside_seconds, first=not chosen[0].second,
                 number=(switch.get("numbers") or [None, None])[chosen[0].second])

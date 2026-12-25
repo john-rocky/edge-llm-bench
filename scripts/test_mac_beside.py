@@ -267,6 +267,11 @@ def pins(releases):
 
 
 class Pair(Checkout):
+    def test_the_release_runner_uses_seconds_when_given(self):
+        # No beside budget in whole minutes. The remaining seconds allow this pair.
+        ran = self.run_cells(*lines("llama.cpp"), BENCH_BESIDE_MINUTES="0", BENCH_BESIDE_SECONDS="59")
+        self.assertEqual([x["program"] for x in ran], ["pinned", "second", "second", "pinned"], self.told())
+
     def test_old_new_new_old_and_where_each_record_lands(self):
         ran = self.run_cells(*lines())
         self.assertEqual([(x["program"], x["runtime"]) for x in ran],
