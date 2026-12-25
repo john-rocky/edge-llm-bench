@@ -6,8 +6,8 @@ for querying, regression tracking, and leaderboard export — regenerate any
 time with `python3 scripts/build_summary.py`.
 
 - `quality.csv` — 0 GSM8K report rows (all historical schema variants normalized)
-- `device-runs.csv` — 18450 per-run device records (speed / memory / energy cells)
-- `own-past.json` — for 1008 cells, which of a runtime's own runs may be compared with each other, and why the others may not
+- `device-runs.csv` — 18483 per-run device records (speed / memory / energy cells)
+- `own-past.json` — for 1014 cells, which of a runtime's own runs may be compared with each other, and why the others may not
 - `beside-failures.csv` (omitted with `--raw-dir`) — 0 rows of a newer release that failed beside a pinned run that counts
   (`scripts/beside_failures.py`; what a phone's campaign says of it, in fixed words)
 - `history.csv` — 26 pairs of numbers of an older and a newer version, flattened from
@@ -33,7 +33,7 @@ there. A device without a line has no stored run that counts. "Newest run" is th
 | iPhone 16 Pro | CPU 2, GPU 2 | – | – | – | – | – | – | 2026-10-16 |
 | iPhone 17 Pro | GPU 27 | GPU 6 | GPU 5 | – | – | – | GPU 3, NPU 3 | 2026-12-10 |
 | iPhone 18 Pro | CPU 4, GPU 7 | CPU 7, GPU 11 | GPU 7 | – | CPU 3 | CPU 3 | GPU 3, NPU 4 | 2026-12-24 |
-| Mac Studio (M4 Max) | CPU 6, GPU 27, NPU 1 | GPU 17 | GPU 19 | GPU 6 | CPU 3, GPU 3 | CPU 3, GPU 3 | GPU 3, NPU 5 | 2026-12-25 |
+| Mac Studio (M4 Max) | CPU 6, GPU 27, NPU 1 | GPU 18 | GPU 19 | GPU 6 | CPU 3, GPU 3 | CPU 3, GPU 3 | GPU 3, NPU 5 | 2026-12-25 |
 | Stealth 16 AI+ B3WI (Core Ultra 9 386H / RTX 5080 Laptop) | CPU 5, GPU 5, integrated GPU 5, NPU 1 | CPU 5, GPU 5 | – | – | – | – | – | 2026-12-23 |
 
 ### Other tasks
