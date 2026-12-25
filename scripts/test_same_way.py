@@ -659,6 +659,29 @@ class WhatAStepSays(unittest.TestCase):
         self.assertEqual(said([100, 101], [80]), no)
         self.assertEqual(said([60, 100, 101, 102], [80, 81]), ("regression", True))   # the newest three of a version decide
 
+    def test_only_comparable_nights_count(self):
+        for metric, mark, wanted in (("decode_tps", {}, 2), ("decode_tps", {"cache_words": "built the cache"}, 1),
+                                     ("decode_tps", {"mem_apart": "new engine"}, 2), ("mem_peak_mb", {}, 2),
+                                     ("mem_peak_mb", {"cache_words": "built the cache"}, 1), ("mem_peak_mb", {"mem_apart": "new engine"}, 1)):
+            points = [self.point(day, "v2", **{metric: v}) for day, v in (("2026-11-01", 80), ("2026-11-08", 81))]
+            points[0].update(mark)
+            self.assertEqual(len(regression_rule.numbers_by_night(points, points[1], metric)), wanted, (metric, mark))
+
+    def test_alternating_versions_can_compare_speed_without_comparing_memory(self):
+        points = [dict(self.point("2026-11-02", version, sitting="one", mem_peak_mb=v, decode_tps=v),
+                       runs=[dict(time=h, mem_peak_mb=v, decode_tps=v) for h in hours])
+                  for version, v, hours in (("v1", 700, (1, 3, 5)), ("v2", 900, (2, 4, 6)))]
+
+        def confirmed(metric):
+            return regression_rule.confirmed(points, *points, metric, 20, 5)
+
+        self.assertTrue(confirmed("mem_peak_mb"))
+        for side in points:
+            side["mem_apart"] = "new engine"
+            self.assertFalse(confirmed("mem_peak_mb"))
+            self.assertTrue(confirmed("decode_tps"))
+            side["mem_apart"] = ""
+
     def test_both_versions_in_turn_in_one_sitting_say_it_at_once(self):
         """In turn: three starts or more of each, and they alternate. Anything else is two measurements, one after the other."""
         def said(old, new, speeds=((100, 100, 100, 100), (80, 80, 80, 80))):

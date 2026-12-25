@@ -91,13 +91,18 @@ def lies_beyond(old, new, limit, higher):
     return 1 if min(moves) > limit else -1 if max(moves) < -limit else 0
 
 
+def comparable(point, metric):
+    """A session that only built caches confirms no change. A separate memory reading still allows speed comparisons."""
+    return not point.get("cache_words") and not (metric.startswith(same_way.MEMORY) and point.get("mem_apart"))
+
+
 def numbers_by_night(points, like, metric, unlike=None):
     """The numbers of the version of point `like` in its series, [those of one night, ...] in time order: of the same model file, and
     measured in the same way, by the same kind of build. unlike(q, like, metric): the caller's own rule for that. A point that does not say
     when it began is of its day."""
     unlike = unlike or (lambda q, p, m: not same_way.same_file(q, p) or same_way.apart(q, p, m))
     found = [q for q in points if q["engine"] == like["engine"] and q.get("shown", True) and q.get("status", "measured") == "measured" and q.get(metric)
-             and (q is like or not unlike(q, like, metric))]
+             and comparable(q, metric) and (q is like or not unlike(q, like, metric))]
     of = nights([q["began"] for q in found]) if all(q.get("began") for q in found) else [q.get("captured") or q.get("campaign") for q in found]
     out = defaultdict(list)
     for night, q in zip(of, found):
@@ -126,7 +131,7 @@ def uncounted(point, metric):
 def confirmed(points, prev, point, metric, pct, limit, unlike=None):
     """Whether the move of `pct` percent (+ = better) from `prev` to `point` of one series is the versions': seen in one session that
     measured both in turn, every run of the one beyond every run of the other, or on every one of the newest nights of the two versions."""
-    if not prev.get(metric) or not point.get(metric):
+    if not all(p.get(metric) and comparable(p, metric) for p in (prev, point)):
         return False
     if in_turn(prev, point, metric):
         old, new = ([r[metric] for r in p["runs"] if r.get(metric)] for p in (prev, point))
