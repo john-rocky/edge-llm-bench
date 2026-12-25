@@ -223,8 +223,12 @@ def is_beside_capture(platform, arm, model, task, source):
 
 @functools.lru_cache(maxsize=2)
 def _summary(path, _stamp):
+    """{(platform, runtime, model_id, task): its rows}. The weekly job loads the cells thousands of times while it plans."""
+    rows = {}
     with open(path) as fh:
-        return list(csv.DictReader(fh))
+        for r in csv.DictReader(fh):
+            rows.setdefault((r["platform"], r["runtime"], r["model_id"], r["task"]), []).append(r)
+    return rows
 
 
 def context_of(plat, arm, mid, task, opts, rows=None):
@@ -238,7 +242,8 @@ def context_of(plat, arm, mid, task, opts, rows=None):
     if not was or opts.get("exclude"):
         return new, {}
     if rows is None:
-        rows = _summary(SUMMARY_CSV, os.stat(SUMMARY_CSV).st_mtime_ns) if os.path.exists(SUMMARY_CSV) else []
+        rows = (_summary(SUMMARY_CSV, os.stat(SUMMARY_CSV).st_mtime_ns).get((plat, arm, mid, task), [])
+                if os.path.exists(SUMMARY_CSV) else [])
     before, since = set(), {}
     for r in rows:
         if ((r["platform"], r["runtime"], r["model_id"], r["task"]) == (plat, arm, mid, task)
