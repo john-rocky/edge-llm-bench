@@ -27,7 +27,7 @@ With only `"this-mac"` in `devices`, the week needs no cloud project and costs n
 
 **A week by hand** begins at any hour and lasts as long as a night has, six hours if you change nothing. When it was
 stopped or its hours are over, the same command goes on with the models that are left. When the week is complete, the
-next one may begin six and a half days after its start. Until then the command says "nothing due" and measures nothing.
+next one may begin six and a half days after its start. In between, the command can take a first look at a [new release](#a-new-release).
 
 **Every week, at night:** `--install-schedule` prints the one file it writes, the time it starts, and the command that
 shows the last run. It asks nothing and needs no administrator. If a system of your own already starts your Macs, you do
@@ -48,8 +48,7 @@ a run ends when its connection closes. Press Control-A, then D, before you leave
 wake-up (`sudo pmset repeat cancel`, which also cancels one of your own), up to 200 GB of model files, the benchmark
 programs, the work folder and the log.
 
-The first night downloads the model files, which can take most of it. To see what your Mac would run, and to download by
-day:
+Downloading model files can take most of the first night. These commands show what is due and download the files for the next measurement by day. If a first look is due, they use its plan.
 
 ```bash
 ./bench cloud-week --dry-run
@@ -57,7 +56,7 @@ day:
 ```
 
 To stop a run that is going on: `kill $(cat ~/.cache/edge-llm-bench/week/running)`. The engine ends too, and the models
-that were finished keep their results. `./bench cloud-week` goes on with the others.
+or pairs that were finished keep their results. `./bench cloud-week` goes on with the others.
 
 To compare the runtimes on one model now, without a week: `./bench compare Qwen/Qwen3-0.6B --set w4 --fetch`, then the same line
 without `--fetch` ([docs/compare.md](compare.md)). Each `--set` has model files of its own, so `--set w8` needs its own `--fetch`
@@ -99,20 +98,6 @@ The times come from launches on an M4 Max, from the size of the file where we ha
 bandwidth Apple gives for the other chips. They leave out the waiting for a quiet Mac. No Mac with less than 128 GB has
 run this list yet. A week that takes longer than one night goes on the next night.
 
-By default, your Mac downloads and runs the newest program this repository publishes for a newer LiteRT-LM.
-It checks the download against the sha256 in the release index. Set `"new_releases": false` to keep running the
-program of your checkout.
-
-On the first six models that fit, the two programs take turns on each LiteRT-LM task. The extra launches and
-rests count toward the hours of the week. The page and the weekly text show what changed. A second night
-can confirm a change. If the programs measure differently, the Mac stops trying that pair after two nights,
-and after four when a pair fails for another reason. Where the hours do not hold both programs, a model runs on the old one.
-Once the comparisons are over, the new program runs all three runtimes on the whole list.
-
-The first night chooses the release for the week. A newer release takes its place next week, even if a comparison
-is still open. If the Mac cannot get or run the new program, it keeps measuring with the program of your checkout
-and says why.
-
 Where the list says "not ranked between runtimes", a runtime has no file with the same bits. Its rows show how a model
 changes from release to release, and not which runtime is faster.
 
@@ -125,12 +110,46 @@ A model with a file of 12 GB or more heats the Mac. This week runs each of its t
 a runtime changes from release to release, but gives no order between the runtimes. For smaller models the same holds for
 the speed of reading the real text when two runtimes are less than 10 % apart.
 
+## A new release
+
+Your Mac checks the public release index and verifies each download against its SHA-256.
+At first the pinned program is the one your checkout names. A separate look at MLX would need a build by hand.
+
+**The first night between weeks.** When a Mac program with a newer LiteRT-LM or llama.cpp comes out,
+your Mac tries the newest release of each, one at a time, LiteRT-LM first. It starts with the pinned
+program and runs the two in turns. It takes as many whole pairs as fit in `hours`, first the native
+benchmarks, then long contexts, then short chats. It waits for quiet before every launch. If another
+program disturbs one launch, the whole pair starts over.
+
+The text for `tell` and the file `look.tsv` say what changed. A second night checks just what moved or
+gave no number, at least 12 hours later and on another UTC day. The week comes first, so no automatic
+look starts in the last 36 hours before it. A look costs nothing and needs no cloud account.
+After two failures of the same kind during download, it waits for a new release. To try again by hand,
+use `./bench cloud-week --release litert-lm=v0.22.0` with the release you want.
+
+**In the week.** On the first night your Mac chooses the newest published program for a newer LiteRT-LM.
+Even if the Mac already took a look, it runs both programs on each LiteRT-LM task of the first six models
+that fit. The extra launches and rests count toward the hours of the week. If a pair would put the model
+over the limit, the Mac leaves out the pair first. The page and the weekly text show what changed.
+Once the week has measured a pair, there is no further look at that release. If a look was underway,
+`tell` gets one line saying why it ended.
+
+**After two weeks.** The second week repeats the comparisons to check what changed. Once the comparisons are over, the new
+program runs all three runtimes on the whole list and becomes the pin for the next look. If the programs
+measure differently, the Mac stops trying that pair after two nights. Other failures can take four nights.
+A newer release takes its place next week even if a comparison is still open. If the Mac cannot get
+the new program or it fails before giving a number, the week uses the program of your checkout and says why.
+
+Set `"first_look": false` to turn off looks between weeks and keep the weekly comparisons.
+Set `"new_releases": false` to turn both off and keep running the program of your checkout.
+
 ## When it starts, and which runs count
 
 Other programs change the numbers, and at night nobody is there to look. So the run decides by itself and writes down
 what it saw.
 
-**Before each launch** it waits until
+**Before a launch** the Mac checks for quiet. In the week it checks a pair as a whole. Between weeks
+it checks each launch in the pair separately. It waits until
 
 - other programs used less than half a processor core and less than 2 % of the GPU's time over the last 30 seconds,
 - nobody touched the keyboard or the mouse for two minutes,
@@ -138,10 +157,10 @@ what it saw.
 - the memory the model needs is free.
 
 It never stops or slows another program. At `end_by` it starts nothing more, and the next night goes on.
-A pair starts only if the estimate leaves time for both programs and their rests.
+In the week a pair starts only if the estimate leaves time for both programs and their rests.
 
 After five minutes of waiting for other programs it says which ones they are, how many cores each keeps busy and since when: in
-the log, and once a week to the command of the setting `tell`. **When the load is steady** (it kept within half a core for
+the log, and once per run to the command of the setting `tell`. **When the load is steady** (it kept within half a core for
 those five minutes: a service that does not go away) and takes no more than a quarter of the processor's cores, the run goes on
 beside it. Above the quarter it waits. The quarter is a first estimate and no measured limit: in one night's runs on one Mac
 with 16 cores, whose records are not published, the runs of a launch nearly always agreed beside about 3 busy cores, and less
@@ -153,7 +172,7 @@ counts these rows. The page and the weekly text say it too, from half a core on 
 **there a number from such a week is not called slower or faster than one from a quiet week.** The names of your own programs stand
 only in the folder `log` of the results. With `"strict": 1` the run keeps waiting until `end_by`, and says so then. It always waits for a program that uses the GPU.
 
-**After each launch** it reads the totals macOS keeps for every program. During the launch it looks at the GPU every 10
+**After the launch or weekly pair** it reads the totals macOS keeps for every program. It also checks the GPU every 10
 seconds, because macOS forgets a program that has ended. Whether a run counts is decided by what other programs used,
 never by the speed it gave. A launch is set aside when
 
@@ -166,7 +185,7 @@ If a record shows that other programs used at least 1 % of GPU time, its GPU row
 
 A launch set aside is taken again, at most twice. After that the row has a reason and no number.
 
-A launch on a quiet Mac is repeated once when its runs disagree or the Mac was hot. If the second one is no better, its
+In the week a launch on a quiet Mac is repeated once when its runs disagree or the Mac was hot. If the second one is no better, its
 number stays and carries a note (`rows_with_note` in `SESSION.json`).
 
 The processor lines come from tests on an M4 Max. With other programs below half a core, as many launches were off by
@@ -174,7 +193,7 @@ more than 1 % as with nothing beside them (7 %). Above two cores it was 30 %. A 
 70 % off the speed of writing the answer. The 5 % line for the GPU and the 100 MB line are not measured. They are
 estimates.
 
-A model is measured whole or not at all, because runtimes can only be compared inside one night. If the night ends in the
+The week measures a whole model in one night so the runtimes can be compared. If the night ends in the
 middle of a model, that model starts again the next night. The models that were finished are not repeated. A model that
 finds too little free memory or disk gets two nights. After that the week ends without it and names it.
 If a hard stop damages a state file, the next start sets it aside and names it in the log.
@@ -216,8 +235,8 @@ mac llama.cpp ggml-org/Qwen3-0.6B-GGUF/Qwen3-0.6B-Q4_0 long-context-1024-gen256 
 mac mlx-swift Qwen/Qwen3-0.6B-MLX-4bit long-context-1024-gen256 runs=4 context-tokens=2048
 ```
 
-The first row, with `anchor=1`, is the same small model in every session, so that you can see whether the Mac was as fast as
-usual. Each other row is one launch: `mac`, the runtime, the file, the task, and options. `runs=4` is one warm-up run and three
+The first row, with `anchor=1`, is the same small model in every weekly session, so that you can see whether the Mac was as fast as
+usual. Each other row gives `mac`, the runtime, the file, the task and its options. `runs=4` is one warm-up run and three
 counted runs, `context-tokens` is the room for text and answer, and `cooldown=60` before a launch waits 60 seconds instead of 30.
 
 - The simplest way is to copy rows from `matrices/mac-weekly-v1.cells`: the first one, and those under the headings of your
@@ -226,20 +245,20 @@ counted runs, `context-tokens` is the room for text and answer, and `cooldown=60
   row with another file is left out: "this checkout does not know the file".
 - Write each row once. A second one that is the same stops the week before it begins: "duplicate cell".
 
-`./bench cloud-week --dry-run` shows what your list would run. After a complete week your list waits too ("nothing due").
+`./bench cloud-week --dry-run` shows what your list would run. A list of your own follows the same schedule.
 To measure it at once, name another folder in the setting `results`.
 
 ## The results
 
 `<results>` is the folder `cloud-week-results` beside `cloud-week.json`, or the one that the setting `results` names. Each night
-has a folder `<results>/raw/<date>-cloud-week-this-mac-mac/`:
+has a folder `<results>/raw/<date>-cloud-week-this-mac-mac/`. A look adds `-look` to the folder name.
 
 | File | What it holds |
 |---|---|
 | `*.jsonl` | the records of the runs that count |
 | `SESSION.json` | what ran, the versions, and a reason for each row without a number |
 | `list.cells` | the rows of this night |
-| `quiet_log.json` | how busy the Mac was before and during each launch |
+| `quiet_log.json` | how busy the Mac was before and during each launch or weekly pair |
 | `*.attempt1` | the first runs of a row that was made again, because they disagreed or began warm; they count together with the repeated ones |
 | `*.disturbed`, `*.cut`, `*.trial` | runs that do not count: disturbed, cut, a trial |
 | `runner.log` | everything the programs printed |

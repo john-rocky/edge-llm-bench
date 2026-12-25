@@ -35,7 +35,7 @@ echo '{"devices":["this-phone"]}' > cloud-week.json
 ./bench cloud-week --schedule-status
 ```
 
-The fetch is optional. It gets files by day without running anything on the phone.
+The fetch is optional. It caches programs and files on the computer without installing them or starting a measurement on the phone.
 The schedule checks every night for work due. Leave the computer awake and logged in.
 To change the hours or choose among several phones, add a `this-phone` object beside `devices`.
 These are its defaults. Set only the fields you need, then install the schedule again.
@@ -53,7 +53,7 @@ below 20% battery that is not charging. A manual start can begin at any hour.
 ## What runs
 
 The [Android list](../matrices/ddp-weekly-v1.cells) and the [weekly settings](cloud-week.md#settings)
-choose the models and new releases. Use `executorch` to include its rows.
+choose the models and new releases for the week. Use `executorch` to include its rows.
 The plan explains omissions. The llama.cpp GPU rows need Adreno. Each file must fit the chosen
 share of RAM. The phone keeps a tenth of its storage free, dropping finished models as needed.
 
