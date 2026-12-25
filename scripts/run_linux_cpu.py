@@ -1428,7 +1428,7 @@ def checked(found):
     rows = planned_rows(found)
     more = compare_starts.few([(row.subject(), len(found.counts[row.key]), found.planned[row.key]) for row in rows
                                if row.key in lacking_cells(found) and row.key not in problems
-                               and found.refused.get(row.key) != compare.TEXT_FAILED], len(rows))
+                               and row.key not in found.text_failed and found.refused.get(row.key) != compare.TEXT_FAILED], len(rows))
     checks = compare_screen.checked(rows, arms, problems, runs, busy=found.marked, more=more, passes="starts", text_failed=found.text_failed)
     return checks._replace(text_failed=compare.text_failure_lines(found.text_failed, found.files))
 

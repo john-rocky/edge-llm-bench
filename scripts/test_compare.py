@@ -4881,7 +4881,9 @@ exist in English, and"""
         # One answer of the three that count is empty: the start has no number, and the command says so.
         output, _ = self.linux_order(replies=("fits", "fits", "", "fits"), code=2)
         self.assertIn("| llama.cpp | — | — | — | — | — | 0 | 1 fail / 4 checked", output)
-        self.assertIn("For llama.cpp on the long text, 0 of the 1 starts counts.", self.last)
+        # as where every answer is broken: the last line names the reply, and the orders of the other task stand behind it
+        self.assertIn("gave a broken reply on the long text. Its speed there is not a result. On the CPU, ", self.last)
+        self.assertNotIn("0 of the 1 starts counts", self.last)
         self.assertIn("Not counted: llama.cpp, long-context-1024-gen256, start 1. An answer failed the text check.\n", output)
 
     def test_a_linux_start_that_is_no_measurement(self):
