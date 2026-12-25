@@ -237,7 +237,7 @@ def side(rows):
     return dict(out, runs={metric: values[column] for metric, column in THIN_METRICS})
 
 
-def measurements(root, until=None):
+def measurements(root, until=None, sources=None):
     """(configuration at one version, its measurements, oldest first), for every configuration measured more than once."""
     records, groups = Records(root), collections.defaultdict(lambda: collections.defaultdict(list))
     for r in rows_of(root, until):
@@ -245,6 +245,13 @@ def measurements(root, until=None):
     for key, by_campaign in groups.items():
         if len(by_campaign) > 1:
             found = [dict(at=min(map(timestamp, rows)), alike=alike(rows, records), side=side(rows)) for rows in by_campaign.values()]
+            if sources is not None:
+                for m, (campaign, _) in zip(found, by_campaign):
+                    for metric, values in m["side"]["runs"].items():
+                        name = os.path.basename(campaign)
+                        sources[id(values)] = f"{name} {values}"
+                        if m["side"][metric]:
+                            sources[id(m["side"][metric])] = f"{name} {m['side'][metric]['median']:g}"
             yield key, sorted(found, key=lambda m: m["at"])
 
 
@@ -286,17 +293,19 @@ def thin_moves(older, newer):
     return [(changed.swing(x, y), 1 / (len(a) * len(b))) for x in a for y in b if changed.apart(x, y, changed.THIN_RUNS)]
 
 
-def thin_limits(pairs_of):
+def thin_limits(pairs_of, sources=None):
     out = []
     for (machine, processor, metric), pairs in sorted(pairs_of.items()):
         if len(pairs) * changed.THIN_WRONG < 1:
             continue
-        moves = sorted((move for pair in pairs for move in thin_moves(*pair)), reverse=True)
+        moves = sorted(((move, i) for i, pair in enumerate(pairs) for move in thin_moves(*pair)), reverse=True)
         passed, limit = 0.0, 2 * changed.ONE_NIGHT
-        for size, part in moves:
+        for (size, part), i in moves:
             passed += part
             if passed > changed.THIN_WRONG * len(pairs) + 1e-9:
                 limit = max(limit, math.ceil(round(size, 6)))
+                if sources is not None:
+                    print("SOURCE", json.dumps([machine, processor, metric, " and ".join(sources[id(x)] for x in pairs[i])]))
                 break
         out.append(dict(machine=machine, processor=processor, metric=metric, pairs=len(pairs), limit=int(limit)))
     return out
@@ -401,15 +410,18 @@ def slowed(one, percent):
     return dict(one, **{k: one[k] * (1 - percent / 100) for k in ("median", "low", "high")})
 
 
-def places(counted):
+def places(counted, sources=None):
     out = []
     for (device, on, who, prompt, speed), by_when in sorted(counted.items(), key=lambda x: tuple(map(str, x[0]))):
         for when in ("one night", "next night"):
             pairs = by_when.get(when, [])
             if len(pairs) >= changed.MIN_PAIRS:
-                fell = sorted((math.ceil(changed.swing(x, y) * 10) / 10 for x, y in pairs if changed.apart(x, y)),
-                              reverse=True)
+                swings = [(math.ceil(changed.swing(x, y) * 10) / 10, x, y) for x, y in pairs if changed.apart(x, y)]
+                fell = sorted((s for s, _, _ in swings), reverse=True)
                 limit = changed.move_limit(len(pairs), fell)
+                if limit and sources is not None:
+                    a, b = next((x, y) for s, x, y in swings if s == limit)
+                    print("SOURCE", json.dumps([device, on, who or "", prompt, speed, f"{sources[id(a)]} and {sources[id(b)]}"]))
                 each = limit if limit > changed.RESTLESS else changed.MORE_NIGHTS
                 seen, lie = {}, {}
                 for loss in (10, 20):
@@ -426,6 +438,7 @@ def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--root", default=ROOT, help="the checkout whose records are counted (default: this one)")
     ap.add_argument("--until", help="the last day (UTC) to count; without it the newest record's")
+    ap.add_argument("--sources", action="store_true", help="name the pairs that set the lines")
     ap.add_argument("--write", action="store_true")
     ap.add_argument("--check", action="store_true")
     ap.add_argument("--own", action="append", default=[], metavar="DEVICE", help="a device of your own, as the summary names it (repeat for more): it counts in no "
@@ -436,9 +449,10 @@ def main():
     if not until:
         with open(os.path.join(args.root, "results", "summary", "device-runs.csv"), newline="") as fh:
             until = max(r["timestamp"][:10] for r in itertools.chain(csv.DictReader(fh), spread_rows(args.root)))
-    every = list(measurements(args.root, until))
+    sources = {} if args.sources else None
+    every = list(measurements(args.root, until, sources))
     mine, every = ([m for m in every if (m[0][1] in args.own) is own] for own in (True, False))
-    found, thin = places(count(every)), thin_limits(thin_pairs(every))
+    found, thin = places(count(every), sources), thin_limits(thin_pairs(every), sources)
     print("device, processor, runtime, prompt, speed: comparisons (counted), runs apart, over 1 %, over 5 %, limit of one night | "
           "a real loss of 10 and of 20 % is called on one night in; of 20 % on two nights in about")
     for p in found:

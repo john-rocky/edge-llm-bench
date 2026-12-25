@@ -166,7 +166,10 @@ def all_pairs(rows, revisions, system=lambda row: None):
 
 def pairs(rows, revisions, system=lambda row: None):
     """The pairs that count, without the CPUs of phones: {(device, place, task, state, metric): [(difference in %, the program)]}."""
-    found = all_pairs([r for r in rows if not phone_cpu(r)], revisions, system)
+    return kept_pairs(all_pairs([r for r in rows if not phone_cpu(r)], revisions, system))
+
+
+def kept_pairs(found):
     kept = {cell: [(p.apart, p.program) for p in some if not p.older and not p.system] for cell, some in found.items()}
     return {cell: some for cell, some in kept.items() if some}
 
@@ -288,6 +291,7 @@ def main():
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     ap.add_argument("--root", default=root, help="the repository (default: this one)")
     ap.add_argument("--write", action="store_true", help="write devices/sittings-differ.json")
+    ap.add_argument("--sources", action="store_true", help="name the pairs that set the lines")
     ap.add_argument("--tables", metavar="DIR", help="write the long tables into DIR")
     ap.add_argument("--more", metavar="CSV", action="append", default=[], help="rows of a set of runs that is not in the summary yet")
     a = ap.parse_args()
@@ -308,15 +312,22 @@ def main():
         ap.error(f"{systems} has no line for {', '.join(sorted(silent))}")
     revisions, system, day = revisions_of(os.path.join(a.root, "results", "raw")), systems_of(systems), datetime.date.today().isoformat()
     every = all_pairs(rows, revisions, system)
-    new = table(pairs(rows, revisions, system), day, widest(every))
+    phones = {r["device"] for r in rows if phone_cpu(r)}
+    counted = kept_pairs({k: v for k, v in every.items() if k[0] not in phones or k[1] != "CPU"})
+    new = table(counted, day, widest(every))
     key = lambda r: (r["device"], r["place"], r["task"], r["state"])
     before, after = ({key(r): r for r in some} for some in (stored["rows"], new))
+    moved = {r["name"] for r in repairs() if r["moved"] == "yes"}
     for k in sorted(set(before) | set(after)):
         for m in METRICS:
             was, now = (some.get(k, {}).get(m) for some in (before, after))
             if was != now:
                 r = after.get(k, {})
                 print(*k, m, f"{was} -> {now}", f"largest {r.get('largest', {}).get(m)}, {r.get('pairs')} pairs, {r.get('programs')} programs", sep=" | ")
+            if a.sources and now is not None:
+                for label, size in (("", now), ("before repair", after[k]["wide"][m])):
+                    pair = next(p for p in every[(*k, m)] if not p.system and (not p.older or label and p.older not in moved) and round(p.apart, 1) == size)
+                    print("SOURCE", json.dumps([*k, m, label, named(pair)]))
     if a.tables:
         head = [f"How far one program differs from itself between two sets of runs, in % of the smaller number. Counted {day} by scripts/count_sittings_differ.py.",
                 "LEFT OUT, do not put back (the numbers: OWN_DIFFERENCE_LEFT_OUT.tsv): runs from before a repair of this benchmark:",
@@ -325,7 +336,7 @@ def main():
                 "with_a_run_from_before_a_repair_pct: the line for an order where one side is older than a repair; it is the largest difference with those runs in.",
                 "the_value_pct is empty = fewer than five pairs: no value. CPUs of phones stand here to be seen only; no order there goes across two sets of runs."]
         long_tables(every, a.tables, head)
-    if a.write:
+    if a.write and (not a.sources or [dict(r, counted=day) for r in stored["rows"]] != new):
         with open(path, "w") as file:
             json.dump({**stored, "_doc": DOC.format(since=SINCE, many=MANY, fewest=FEWEST), "rows": new}, file, indent=1)
             file.write("\n")

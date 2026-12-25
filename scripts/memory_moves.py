@@ -192,7 +192,7 @@ def lined(sittings):
     return out
 
 
-def sittings(root, until=None):
+def sittings(root, until=None, sources=None):
     """[(group, version, day, MB)] of every admitted session, once for its steady memory and once for its peak. A lab phone counts under its
     own name only."""
     sys.path.insert(0, os.path.join(ROOT, "scripts"))       # only the count needs the bench around this file
@@ -210,7 +210,7 @@ def sittings(root, until=None):
                            "_beside" in os.path.basename(r["source"]))
                 found[(r["platform"], r["device"], r["runtime"], r["model_id"]), version, r["campaign"]].append(r)
     out = []
-    for (group, version, _), rows in found.items():
+    for (group, version, campaign), rows in found.items():
         a = arm_row(rows)
         if a["mem_apart"] and a["mem_apart"] != CACHE_BUILT:
             continue
@@ -218,6 +218,10 @@ def sittings(root, until=None):
         for way, mb, n in ((MIDDLE, a["mem"], a["mem_n"]), (PEAK, a["mem_peak"], a["mem_peak_n"])):
             if mb and n >= RUNS:
                 out.append(((*group, state, way), kept, day, mb))
+                if sources is not None:
+                    family = place(*group[:2]), group[2], form(version[2]), state, way
+                    for key in ((*group, state, way), family):
+                        sources[key][group, kept].append((mb, os.path.basename(campaign)))
     return out
 
 
@@ -238,6 +242,7 @@ def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--root", default=ROOT, help="the checkout whose records are counted (default: this one)")
     ap.add_argument("--until", help="the last day (UTC) to count; without it the newest record's")
+    ap.add_argument("--sources", action="store_true", help="name the sessions of the widest spread")
     ap.add_argument("--write", action="store_true")
     ap.add_argument("--check", action="store_true")
     args = ap.parse_args()
@@ -246,7 +251,15 @@ def main():
     if not until:
         with open(os.path.join(args.root, "results", "summary", "device-runs.csv"), newline="") as fh:
             until = max(r["timestamp"][:10] for r in csv.DictReader(fh))
-    counted = sittings(args.root, until)
+    sources = collections.defaultdict(lambda: collections.defaultdict(list)) if args.sources else None
+    counted = sittings(args.root, until, sources)
+    if sources is not None:
+        for key, versions in sources.items():
+            sets = [v for v in versions.values() if len(v) >= (SITTINGS if len(key) == len(GROUP) else 2)]
+            if sets:
+                widest = max(sets, key=lambda v: max(v)[0] / min(v)[0])
+                note = " and ".join(f"{name} {mb:g} MB" for mb, name in (min(widest), max(widest)))
+                print("SOURCE", json.dumps([*key, "largest spread in " + note]))
     found, lines = judged(counted), lined(counted)
     for g in found:
         if g["versions"]:

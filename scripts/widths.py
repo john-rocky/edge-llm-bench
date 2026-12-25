@@ -36,6 +36,7 @@ import collections
 import csv
 import functools
 import itertools
+import json
 import os
 import re
 import statistics
@@ -245,7 +246,7 @@ def sets(rows, without=frozenset()):
         kind, place, task = KIND.get(at["platform"], at["platform"]), processor(at["platform"], at["runtime"]), task_kind(at["task"])
         day = min(r["timestamp"] for r in some)[:10]
         one = {"device_kind": kind, "processor": place, "task": task, "runtime": runtime(at["runtime"]) or at["runtime"], "file": at["model_file"].split("/")[-1], "day": day,
-               "device": device_name(at["device"])}
+               "device": device_name(at["device"]), "set": os.path.basename(at["campaign"])}
         if task == CHAT and day >= NEXT_SINCE:
             days[(mode,) + key[:-1] + tuple(" / ".join(sorted({r.get(k) or "" for r in some})) for k in WAY)].append((day, numbers(at, some)[1], one))
         if task == CHAT and day < CHAT_SINCE.get(kind, ""):
@@ -268,9 +269,9 @@ def sets(rows, without=frozenset()):
         some.sort(key=lambda x: x[0])
         for metric, name in NUMBER.items():
             shown = [(day, float(got[metric]), one) for day, got, one in some if got[metric]]
-            for (day, a, _), (then, b, one) in zip(shown, shown[1:]):
+            for (day, a, prior), (then, b, one) in zip(shown, shown[1:]):
                 if day != then:
-                    yield {**one, "how": NEXT, "number": name, "move": round(apart(a, b), 1), "launches": f"{a:.4g} on {day}, then {b:.4g}"}
+                    yield {**one, "set": prior["set"] + " and " + one["set"], "how": NEXT, "number": name, "move": round(apart(a, b), 1), "launches": f"{a:.4g} on {day}, then {b:.4g}"}
 
 
 def beside(key, table):
@@ -296,6 +297,9 @@ def counted(found, old):
         if key[3] == CHAT:
             fallback = plain(key[1], key[2]) if key[0] == "Android" else ELSEWHERE
             percent = limit or fallback
+        if some and "--sources" in sys.argv:
+            source = sorted(some, key=lambda x: -x["move"])[len(some) // 20]
+            print("SOURCE", json.dumps([*key, "{runtime} {set} {launches}".format(**source)]))
         past = [x for x in some if x["move"] > float(percent)]
         note = "" if key[0] == "Android" else was.get("note") or ""
         # Keep the written explanations for texts. Refresh any note made from the count.

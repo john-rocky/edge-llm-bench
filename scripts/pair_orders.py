@@ -376,6 +376,7 @@ def main(argv=None):
     ap.add_argument("--untold", action="store_true", help="list orders that count and leave a difference unsaid, then their number")
     ap.add_argument("--notes", action="store_true", help="the sentences beside the rows, in place of the pairs")
     ap.add_argument("--to-time", action="store_true", help="what has to be timed in both states, in place of the pairs")
+    ap.add_argument("--counted", action="store_true", help="only the orders that count, with their file size class")
     ap.add_argument("--one-runtime", action="store_true", help="the pairs of two files of one runtime, in place of those of two runtimes")
     args = ap.parse_args(argv)
     board.ORDER_LINES_OWN = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(args.summary))), "order-lines.tsv")
@@ -404,6 +405,11 @@ def main(argv=None):
                      else board.with_questions(a, board.question_cell(c["platform"], c["task"], c["arm"], a), questions))
             numbers.append((c, a, runs))
     numbers = with_sets(numbers, rows, cells if args.cells else ())
+    if args.counted:
+        for line, _, shown in paired_runs(numbers):
+            if line["counts"]:
+                print(json.dumps(dict(line, size=_size(shown))))
+        return int(bool(wrong))
     if args.untold:
         total = 0
         for n, (line, read, shown) in enumerate(paired_runs(numbers, args.one_runtime), 1):

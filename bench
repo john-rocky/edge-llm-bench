@@ -48,6 +48,7 @@
   ./bench dashboard                         # render DASHBOARD.md (local) from results/summary
   ./bench page    [--results DIR]           # one HTML file: the newest numbers, their history, what changed
   ./bench digest  [--results DIR] [--link URL]   # the same in at most five lines, and changes.json for a program
+  ./bench lines [--check]                   # renew the lines used to compare runtimes
   ./bench remeasure [--why] [--device NAME] [--tsv FILE] [--cells DIR]
                   # which sessions would give more pairs of numbers an order, and which reasons no session can settle
   ./bench dashboard-job <device-key|auto>   # one slot of the recurring job (docs/dashboard-recurring-job-v1.md)
@@ -576,6 +577,9 @@ def main():
     if forwarded[:1] in (["page"], ["digest"]):
         return call([PY, os.path.join(ROOT, "scripts", "history_page", "history.py"), *forwarded])
 
+    sub.add_parser("lines", help="renew the lines used to compare runtimes")
+    if forwarded[:1] == ["lines"]:
+        return subprocess.call([PY, os.path.join(ROOT, "scripts", "renew_lines.py"), *forwarded[1:]])
     sub.add_parser("remeasure", help="which sessions would give more pairs of numbers an order")
     if forwarded[:1] == ["remeasure"]:
         return subprocess.call([PY, os.path.join(ROOT, "scripts", "remeasure.py"), *forwarded[1:]])
