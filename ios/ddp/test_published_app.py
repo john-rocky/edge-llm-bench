@@ -115,6 +115,12 @@ class ArchiveTest(unittest.TestCase):
                 out.append((target, {n[len(top):]: z.read(n) for n in z.namelist() if n.startswith(top)}))
         return out
 
+    def test_native_mlx_launch(self):
+        task = "native-benchmark-1024x256"
+        made = self.make(("mlx-swift", task), ("mlx-swift", "short-chat"), ("llama.cpp", task))
+        args = [json.loads(t["TestingEnvironmentVariables"][published_app.WORDS]) for t, _ in self.targets(made)]
+        self.assertEqual(args, [["--task", task, "--mlx-native-step", "package"], ["--task", "short-chat"], ["--task", task]])
+
     def test_a_download_with_a_wrong_hash_is_not_used(self):
         entry = published_app.find("v0.21.0", index_of({"v0.21.0": self.old}))
         entry["url"] = self.old.as_uri()

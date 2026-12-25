@@ -230,6 +230,13 @@ def runner_argv(tmp):
 
 
 def check_dry_runs(tmp, shas):
+    import run_ddp_ios_matrix as mat
+
+    for opts, expected in (({}, "package"), ({"mlx-native-step": "128"}, "128")):
+        cell = mat.IosCell("mlx-swift", "org/m", NATIVE_TASK, opts, ())
+        words = mat.run_ddp_ios_lm.yardstick_args(cell.model_id, cell.task, 2, None, None, cell.runtime, cell.app_args)
+        ok(words.count("--mlx-native-step") == 1 and words[words.index("--mlx-native-step") + 1] == expected,
+           f"MLX native prompt step {expected} in the app launch")
     print("--- 2. --dry-run: the command, the app's argv, the refusals; gcloud never runs")
     fake = os.path.join(tmp, "fake")
     write(os.path.join(fake, "gcloud"), "#!/bin/bash\necho \"$*\" >> \"$FAKE_GCLOUD_LOG\"\nexit 1\n", 0o755)

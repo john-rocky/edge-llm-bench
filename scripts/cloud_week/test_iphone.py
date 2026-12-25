@@ -123,6 +123,20 @@ class Phones(fake_cloud.Fake):
         self.objects.update({f"{out}/{file}": text if isinstance(text, bytes) else text.encode() for file, text in done.items()})
 
 
+class LaunchTest(unittest.TestCase):
+    def test_mlx_step_of_the_list(self):
+        source = ROOT / "matrices/ddp-iphone-first-v1.cells"
+        with tempfile.TemporaryDirectory() as temp:
+            path = Path(temp) / "my.cells"
+            path.with_suffix(".files.json").write_bytes(source.with_suffix(".files.json").read_bytes())
+            for suffix, step in (("", "package"), (" mlx-native-step=512", "512")):
+                path.write_text(source.read_text().rstrip() + suffix + "\n")
+                rows = iphone.rows(str(path))
+                self.assertEqual([r["argv"].count("--mlx-native-step") for r in rows], [0, 0, 1])
+                args = rows[-1]["argv"]
+                self.assertEqual(args[args.index("--mlx-native-step") + 1], step)
+
+
 class IphoneTest(unittest.TestCase):
     maxDiff = None
 

@@ -93,6 +93,8 @@ class IosCell:
             args += ["--litert-output-cap", self.opts["output-cap"]]
         if self.opts.get("sampler"):
             args += ["--litert-sampler", self.opts["sampler"]]
+        if "mlx-native-step" in self.opts:
+            args += ["--mlx-native-step", self.opts["mlx-native-step"]]
         return tuple(args)
 
 

@@ -156,7 +156,9 @@ has one as well: `--mlx-native-benchmark <P>x<D>` (`MLXRuntime.nativeBenchmark`,
 benchmark on the Swift engine: P token ids from a fixed seed below the model's vocab_size into one
 `TokenIterator` prefill, then decode to `maxTokens` = D, which no EOS check
 on that path can end; one load, `--runs` calls, run 1 cold; `--context-tokens` is refused because
-the MLX KV cache grows with the sequence). Since 2026-12-03 a prompt of up to
+the MLX KV cache grows with the sequence). For MLX the Mac and iPhone runners pass `--mlx-native-step package`
+unless the list names a trial step. Most models read 1,024 tokens as `512+511+1`. The following splits apply
+when the program runs without the option. Since 2026-12-03 a prompt of up to
 1,024 tokens on the Mac is one chunk and its last token (`1023+1`). A longer one is cut into equal chunks: of at most 1,024 tokens from
 2026-12-17 to 2026-12-22, of at most 1,023 since 2026-12-23 (2,048 tokens: `1024+1023+1`, then `683+683+681+1`; 3,072
 tokens: `1024+1024+1023+1`, then `768+768+768+767+1`); before that it was not cut. The iPhone's program cuts a longer

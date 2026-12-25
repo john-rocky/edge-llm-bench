@@ -490,7 +490,12 @@ def parse_line(line):
                 raise ValueError("backend= needs a value")
             opts[k] = v
             continue
-        if k == "start" and plat in ("mac", "ios"):
+        if k == "mlx-native-step":
+            if plat not in ("mac", "ios") or rt != "mlx-swift" or not NATIVE_TASK.fullmatch(task):
+                raise ValueError("mlx-native-step= needs a Mac or iPhone mlx-swift native benchmark")
+            if v != "package" and not (re.fullmatch(r"[1-9][0-9]{0,3}", v) and int(v) <= 1023):
+                raise ValueError(f"mlx-native-step={v!r} (want package or 1 to 1023)")
+        elif k == "start" and plat in ("mac", "ios"):
             if not v.isdigit() or int(v) < 1:
                 raise ValueError(f"start={v!r} must be a positive number")
         elif k == "passes" and plat == "windows":

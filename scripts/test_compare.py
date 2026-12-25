@@ -1623,6 +1623,30 @@ class CompareTest(unittest.TestCase):
                 shutil.rmtree(self.private)
         self.assertEqual(self.measured()[0], 0)
 
+    def test_native_mlx_prompt_step(self):
+        self.published_mlx()
+        original = self.mac_record
+        task = compare.TASKS[1]
+
+        def record(runtime, model, name, i, speed, revision=""):
+            row = original(runtime, model, name, i, speed, revision)
+            if name == task:
+                row["conditions"]["passState"] = "after a full pass" if i else "first pass"
+                if runtime == "litert-lm":
+                    row["metrics"].update(harnessStamp="r4+litert-one-engine", firstStepAtMostMS=1000 / speed)
+                elif runtime == "mlx-swift":
+                    row["metrics"]["harnessStamp"] = "r4+mlx-default-step"
+                    row["conditions"]["mlxPrefillSplit"] = "512+511+1"
+            return row
+
+        known = next(e for e in render_leaderboard._known_bits()[0].values() if e["read_from"].endswith("Qwen3-0.6B-Q8_0.gguf"))
+        with patch.object(self, "mac_record", record), patch.object(render_leaderboard, "_bits", return_value=known):
+            code, out, error, _ = self.measured("--private", "--verbose")
+        self.assertEqual((code, error), (0, ""), out)
+        native = out.split(f"| {task} |")[1].split("LiteRT-LM / mlx-swift")[1]
+        self.assertIn("prompt: mlx-swift is faster (same bits)", native)
+        self.assertIn("reply: mlx-swift is faster (same bits)", native)
+
     def test_a_mac_that_slows_after_the_first_file_of_each_round(self):
         self.published_mlx()
         original, launches = self.mac_record, []

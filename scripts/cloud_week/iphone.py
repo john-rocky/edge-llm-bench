@@ -44,7 +44,7 @@ PROMPT_TPS, REPLY_TPS = 300, 20         # for the estimate only: tokens per seco
 TEXT_TOKENS = {"short-chat": (20, 128)}
 NATIVE = lab.NATIVE_TASK_PREFIX
 SIZES = {"pro": " Pro", "promax": " Pro Max", "plus": " Plus", "air": " Air", "e": "e", "": ""}
-OPTIONS = {"runs", "context-tokens", "cool-wait", "turns", "backend"}      # what a row of the list can set here
+OPTIONS = {"runs", "context-tokens", "cool-wait", "turns", "backend", "mlx-native-step"}      # what a row of the list can set here
 # what a record has to say to be a number of a row, and in which form
 NEEDS = {"timestamp": str, "runtime": str, "task": str, "engineVersion": str, "model": dict, "device": dict, "metrics": dict}
 SPEEDS = ("decodeTokensPerSecond", "promptTokensPerSecond")
@@ -113,7 +113,8 @@ def rows(path):
             continue
         backend = opts.get("backend", "gpu") if lab.RUNTIMES[runtime]["backends"] else None
         row["label"] = lab.record_runtime_label(runtime, backend, model)
-        row["argv"] = lab.yardstick_args(model, task, row["runs"], row["context"], backend, runtime)
+        step = ["--mlx-native-step", opts["mlx-native-step"]] if "mlx-native-step" in opts else []
+        row["argv"] = lab.yardstick_args(model, task, row["runs"], row["context"], backend, runtime, step)
         if row["rest"]:
             row["argv"] += ["--native-cool-wait", str(row["rest"])]
         repo, file = (row["entry"]["hfRepoId"], row["entry"]["primaryFile"]) if row["entry"] else compiled[model]

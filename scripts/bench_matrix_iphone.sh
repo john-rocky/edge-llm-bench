@@ -521,6 +521,9 @@ cmd_run(){
     case "$task" in native-benchmark-*)
       # the engine's own benchmark: one launch, its console lines imported, no capture gate
       # The app pauses before each call, up to twice as long while thermal state stays elevated.
+      if [ "$rt" = mlx-swift ]; then
+        extra+=(--mlx-native-step "$(cell_opt mlx-native-step package ${opts[@]+"${opts[@]}"})")
+      fi
       local coolwait; coolwait="$(cell_opt cool-wait "" ${opts[@]+"${opts[@]}"})"
       case "$rt" in litert-lm|llama.cpp|mlx-swift)
         [ -n "$coolwait" ] && extra+=(--native-cool-wait "$coolwait") ;;

@@ -1397,8 +1397,8 @@ Not yet, our tools still add:
   no step was read in a step that our program set: 1,024 tokens as 1,023+1 on the Mac; on the iPhone at once by a text class,
   and as 1,023+1 by Gemma's class with pictures (`conditions.mlxPrefillSplit`). Such a row stays in the tables until a newer one
   replaces it. A step of n tokens (`--mlx-native-step <n>`, `+mlx-step-<n>`) is a trial. The three never share a median
-  (`render_leaderboard.latest_session`), and every table says beside the number which one it is. But our programs still take our
-  step when nothing is passed, and no weekly list or runner passes the package's (`--mlx-native-step package`);
+  (`render_leaderboard.latest_session`), and every table says beside the number which one it is. The Mac and iPhone runners
+  pass `--mlx-native-step package` unless the list names a step. Invoked without this option, our programs use our step.
 - in the rows of that app from before 2026-12-23 a sampler for LiteRT-LM's text tasks and a full-size cache for llama.cpp's
   Gemma 4 (§1).
 
@@ -1447,7 +1447,7 @@ And LiteRT-LM on the Galaxy S26's NPU and two cells at 1,024 / 256 run builds of
 | llama.cpp | flash attention | on for Snapdragon GPU and NPU chat | auto in tools, on in script | maker - follow the Snapdragon chat command |
 | llama.cpp | flash attention | on for Windows Vulkan and CUDA chat | auto | open - not compared yet with auto |
 | llama.cpp | micro-batch | Snapdragon accelerator chat and NPU bench 1024, Swift 512, GPU bench keeps 512 | 512, Snapdragon script 1024 for chat and NPU bench | maker - follow the Snapdragon script and Swift library defaults |
-| MLX | prompt step | Swift up to 1023 on Mac or 1024 on iPhone, package or trial override | model chooses step, balanced chunks | place - balance chunks and avoid large steps on affected GPUs |
+| MLX | prompt step | Swift package step unless a trial names 1 to 1023 tokens | model chooses step, balanced chunks | maker - let each model choose its prompt step |
 | ONNX Runtime | passes and rest | Android CPU normally 2 passes with 120 s rest | local runner 1 pass, no rest | same for all - let the CPU cool before repeating the prompt |
 | ExecuTorch | CPU threads | Android CPU 4 since 23 December 2026 (before: automatic, 8 on Galaxy S26), optional Mac override | -1 (automatic: v1.5.1 one per core, v1.6.0 one per performance core) | maker - follow the mobile recommendation on Android |
 

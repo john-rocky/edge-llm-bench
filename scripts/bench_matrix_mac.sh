@@ -602,6 +602,11 @@ ys_args(){
       extra+=(--coreai-native-benchmark "${task#native-benchmark-}")
     elif [ "$rt" = "mlx-swift" ]; then
       extra+=(--mlx-native-benchmark "${task#native-benchmark-}")
+      # A program built before the option existed stops at a word it does not know. Its row keeps the program's own step, and the record shows it.
+      local step; step="$(cell_opt mlx-native-step "" ${opts[@]+"${opts[@]}"})"
+      if [ -n "$step" ] || [ ! -f "$YS" ] || LC_ALL=C grep -q -a -- --mlx-native-step "$YS"; then
+        extra+=(--mlx-native-step "${step:-package}")
+      fi
     elif [ "$rt" = "llama.cpp" ]; then
       extra+=(--llama-native-benchmark "${task#native-benchmark-}")
     else

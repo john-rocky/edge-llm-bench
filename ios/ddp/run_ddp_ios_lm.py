@@ -67,6 +67,7 @@ import zipfile
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "scripts"))
 import before_paid_job  # noqa: E402
+import engine_settings  # noqa: E402
 import measured_files  # noqa: E402
 import record_conditions  # noqa: E402
 
@@ -327,13 +328,15 @@ def model_file(hf_repo: str, filename: str, offline: bool) -> dict:
     return {"local": real, "bytes": os.path.getsize(real), "sha256": sha}
 
 
-def yardstick_args(model_id: str, task: str, runs: int, context_tokens, backend, runtime: str = RUNTIME) -> list:
+def yardstick_args(model_id: str, task: str, runs: int, context_tokens, backend, runtime: str = RUNTIME, extra=()) -> list:
     """The app's argv after `--`, in scripts/bench_matrix_iphone.sh's order."""
     args = ["--yardstick-autorun", "--runtime", runtime, "--model-id", model_id, "--task", task, "--runs", str(runs)]
     if context_tokens:
         args += ["--context-tokens", str(context_tokens)]
     flag = RUNTIMES[runtime]["flag"]
-    return args + ([flag, backend] if flag and backend else [])
+    if flag and backend:
+        args += [flag, backend]
+    return engine_settings.settings("mlx-native", runtime, [*args, *extra]).args
 
 
 def console_name(model_id: str, task: str, runtime: str = RUNTIME, app_args=()) -> str:
@@ -443,8 +446,8 @@ def plan(args) -> dict:
             "contextTokens": args.context_tokens, "timeout": timeout, "timeoutMinutes": minutes,
             "xcodeVersion": args.xcode_version, "project": args.project, "bucket": args.bucket,
             "campaign": args.campaign, "campaignDir": str(campaign_dir), "argsFile": str(args_file),
-            "args": yardstick_args(args.model_id, args.task, args.runs, args.context_tokens, args.backend, runtime)
-            + list(args.app_arg or []),
+            "args": yardstick_args(args.model_id, args.task, args.runs, args.context_tokens, args.backend, runtime,
+                                   args.app_arg or ()),
             "bundleId": bundle, "archive": archive, "model": model, "models": model_list, "labels": labels,
             "run": run,
             "extraCatalog": extra_info,

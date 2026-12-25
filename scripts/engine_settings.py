@@ -208,6 +208,18 @@ def mlx(budget, step=None, trust=None):
     return s
 
 
+def mlx_native(runtime, args):
+    """Complete an iPhone launch, keeping an explicit step from the list or --app-arg."""
+    s = Settings(args=list(args))
+    task = next((v for k, v in zip(args, args[1:]) if k == "--task"), "")
+    if runtime == "mlx-swift" and task.startswith("native-benchmark-"):
+        if "--mlx-native-step" in args:
+            s.record["--mlx-native-step"] = next((v for k, v in zip(args, args[1:]) if k == "--mlx-native-step"), "")
+        else:
+            s.flag("--mlx-native-step", "package")
+    return s
+
+
 def mlx_template():
     s = Settings()
     s.template = s.keywords(tokenize=False, add_generation_prompt=True)
@@ -812,6 +824,6 @@ ROUTES = {"quality": quality, "endurance": endurance, "asr": asr, "vision": visi
           "android": android, "android-env": android_env, "ddp-et": ddp_et, "adapter": adapter, "phases": phases,
           "windows": lambda *a: flags(_windows(*a)),
           "windows-server": lambda *a: flags(_server_args(*a)),
-          "mlx": mlx, "mlx-template": mlx_template, "ort": ort, "ort-host": ort_host,
+          "mlx": mlx, "mlx-native": mlx_native, "mlx-template": mlx_template, "ort": ort, "ort-host": ort_host,
           "executorch": executorch, "uzu": uzu,
           "server": server, "request": request, "package": package, "conversation": conversation}

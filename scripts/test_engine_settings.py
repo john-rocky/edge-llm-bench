@@ -51,7 +51,8 @@ def function(site):
     assert match, site
     lines = source[match.start():].splitlines()
     for i, line in enumerate(lines):
-        if line.startswith(match[1] + "}") or (i == 0 and "{" in line and line.endswith("}")):
+        # A shell parameter expansion can also end at the start of a line.
+        if (line == match[1] + "}" if name.endswith(".sh") else line.startswith(match[1] + "}")) or (i == 0 and "{" in line and line.endswith("}")):
             return "\n".join(lines[:i + 1])
     raise ValueError(f"Cannot find end of {site}")
 
