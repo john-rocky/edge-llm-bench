@@ -1,0 +1,7 @@
+mac mlx-swift mlx-community/Qwen3-0.6B-4bit short-chat anchor=1 runs=3
+mac litert-lm litert-community/Nemotron-3-Nano-4B/Nemotron-3-Nano-4B_int8 long-context-1024-gen256 runs=4 cooldown=60 context-tokens=2048
+mac llama.cpp ggml-org/Nemotron-3-Nano-4B-GGUF/Nemotron-3-Nano-4B-Q8_0 long-context-1024-gen256 runs=4 cooldown=60 context-tokens=2048
+mac mlx-swift mlx-community/NVIDIA-Nemotron-3-Nano-4B-8bit long-context-1024-gen256 runs=4 cooldown=60 context-tokens=2048
+mac litert-lm litert-community/Nemotron-3-Nano-4B/Nemotron-3-Nano-4B_int8 native-benchmark-1024x256 runs=4 cooldown=60 context-tokens=2048
+mac llama.cpp ggml-org/Nemotron-3-Nano-4B-GGUF/Nemotron-3-Nano-4B-Q8_0 native-benchmark-1024x256 runs=4 cooldown=60 context-tokens=2048
+mac mlx-swift mlx-community/NVIDIA-Nemotron-3-Nano-4B-8bit native-benchmark-1024x256 runs=4 cooldown=60 context-tokens=2048

@@ -1,0 +1,78 @@
+{
+ "schema": "text-screen.v1",
+ "written_at": "2026-12-25T19:16:13+09:00",
+ "written_by": "scripts/session_check.py c5845413a",
+ "about": "scripts/session_check.py's text screen of this dir's Mac / iPhone text cells without a runner text check: the reply proxies per run (run_rules, by record id; [] = passed), read by scripts/build_summary.py into results/summary text_check (docs/session-check-v1.md)",
+ "rules": [
+  "reply-empty",
+  "reply-loop",
+  "reply-off-task"
+ ],
+ "cells": {
+  "litert-lm litert-community/Nemotron-3-Nano-4B/Nemotron-3-Nano-4B_int8 long-context-1024-gen256 (v0.21.0)": {
+   "verdict": "PASS",
+   "rules": [],
+   "runs": 4,
+   "runs_off": 0,
+   "detail": "4 of 4 replies pass the screen",
+   "sample": "We need to list 25 distinct things on-device AI lets a phone do that a cloud model cannot. Provide number, two full sentences each. Must not stop early. So pro…",
+   "run_rules": {
+    "43416228-B9C1-4A8E-9676-2B88AB2D3256": [],
+    "86638413-D21A-4987-B30E-CE823E6ED578": [],
+    "8E43EB1C-70FB-442A-84EE-A10DED0CE793": [],
+    "BF400D63-B724-47C5-B104-A3626A65DABE": []
+   }
+  },
+  "llama.cpp ggml-org/Nemotron-3-Nano-4B-GGUF/Nemotron-3-Nano-4B-Q8_0 long-context-1024-gen256 (b13368)": {
+   "verdict": "PASS",
+   "rules": [],
+   "runs": 4,
+   "runs_off": 0,
+   "detail": "4 of 4 replies pass the screen",
+   "sample": "We need to list 25 distinct things on-device AI lets a phone do that a cloud model cannot. Provide number, two full sentences each. Must not stop early. So pro…",
+   "run_rules": {
+    "C768F9E6-1A1C-4934-92D9-374B085512C3": [],
+    "D8634E36-BBC5-4DA8-9B86-2E7F8E61BE90": [],
+    "DF3DFD7D-8DC9-43E1-88CC-ED6BD439C551": [],
+    "E9EF1F89-2BE3-4D05-8026-2A63D7668D67": []
+   }
+  },
+  "mlx-swift mlx-community/NVIDIA-Nemotron-3-Nano-4B-8bit long-context-1024-gen256 (ca661dc6885f8603e911746838b60d312439a368)": {
+   "verdict": "FAIL",
+   "rules": [
+    "reply-loop"
+   ],
+   "runs": 4,
+   "runs_off": 4,
+   "detail": "4 of 4 replies a repetition loop",
+   "sample": "We need to list 25 distinct things on-device AI lets a phone do that a cloud model cannot. Provide number, two full sentences each. Must not stop early. So pro…",
+   "run_rules": {
+    "C3E94C77-01F0-442E-9696-C2D14E3C9CA1": [
+     "reply-loop"
+    ],
+    "CDB2ACFF-68BF-4615-A33C-C6854B4F523C": [
+     "reply-loop"
+    ],
+    "F0ED3AAF-7799-4318-A0EB-265016F38BAD": [
+     "reply-loop"
+    ],
+    "F4037CA5-948D-480F-BFBD-96E29D41E9DD": [
+     "reply-loop"
+    ]
+   }
+  },
+  "mlx-swift mlx-community/Qwen3-0.6B-4bit short-chat (ca661dc6885f8603e911746838b60d312439a368)": {
+   "verdict": "PASS",
+   "rules": [],
+   "runs": 3,
+   "runs_off": 0,
+   "detail": "3 of 3 replies pass the screen",
+   "sample": "<think> Okay, so I need to explain on-device AI in simple terms. Let me start by recalling what I know. On-device AI is a concept where AI models are trained o…",
+   "run_rules": {
+    "417C7900-ED65-4C22-9EEC-92E42BDE82FD": [],
+    "ABC41B42-3024-4432-8101-D18C8AD53B43": [],
+    "C3AF61F6-5E4B-4F35-9125-D399B0EBF4C1": []
+   }
+  }
+ }
+}
