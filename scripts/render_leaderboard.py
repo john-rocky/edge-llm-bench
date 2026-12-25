@@ -355,7 +355,7 @@ FRAME_TOKENS = 100
 # How much slower a reply gets after a longer text, in % for every 100 tokens more: the largest loss found between the short chat and the 1K text of one
 # session, one runtime and one file in this repository (three counted passes a side or more; the context was the same or, with the longer
 # text, larger or not on record, and then the loss holds that too). A place that is not in it has no figure: there the side with the shorter prompt never leads in the reply.
-REPLY_LOSS = {("mac", "GPU"): 2.6, ("mac", "CPU"): 5.9, ("ios", "GPU"): 8.9, ("ios", "CPU"): 12.5, ("android", "GPU"): 2.3, ("android", "CPU"): 70.2}
+REPLY_LOSS = {("mac", "GPU"): 2.6, ("mac", "CPU"): 5.8, ("ios", "GPU"): 8.8, ("ios", "CPU"): 12.5, ("android", "GPU"): 2.3, ("android", "CPU"): 23.1}
 OTHER_PROMPT, OTHER_WORDING = "the prompt had not the same number of tokens", "not the same wording of the text"
 # the versions of a task's text that are one text: the 1K text got another last sentence on 19 October 2026, 17 tokens longer (prompts/text/versions.tsv)
 ONE_TEXT = {"long-context-1024-gen256": {"", "noref-2026-10-19"}}
@@ -378,8 +378,8 @@ DISTURBED_RUNS_TSV = os.path.join(ROOT, "devices", "disturbed-runs.tsv")
 ROW_NOTES_TSV = os.path.join(ROOT, "devices", "row-notes.tsv")   # what a reader has to know of one row and no column holds
 # How far one row has moved between two of its sets of runs that were not measured alike (scripts/count_conditions.py writes it). An order of two rows
 # that were not measured alike takes a lead larger than that by CONDITION_ROOM, and conditions that differed so in CONDITION_ROWS rows or more. With 1.2, two sets of
-# one row would have been called faster and slower in about 2 of 10,000 pairs (15 of 74,778), in 6 of more than 1,500 rows at
-# least once, each row held against the others (24 December 2026). A model of 12 GB or more, or of unknown size, not measured in turns, takes HEAVY_COST at least
+# one row would have been called faster and slower in about 1 of 10,000 pairs (9 of 67,343), in 3 of 1,502 rows at least
+# once, each row held against the others (25 December 2026). A model of 12 GB or more, or of unknown size, not measured in turns, takes HEAVY_COST at least
 CONDITIONS_TSV = os.path.join(ROOT, "devices", "conditions-differ.tsv")
 CONDITION_ROOM, CONDITION_ROWS = 1.2, 2
 # the sets of runs that this count leaves out, because they move a row further than anything else here: by hand with the reason, and the replies that collapsed

@@ -948,8 +948,8 @@ of the template, and the row then names both counts. Beyond that the difference 
 no. 6). In the first token and the reply, the side that read the longer prompt and is ahead keeps its order: it had more to do.
 The side with the shorter prompt keeps it only when the gap is larger than the missing tokens can explain: for the first token
 the ratio of the two lengths, rounded up to a whole number, because an engine can read a prompt in steps of one length, and 9 %
-more; for the reply the largest loss that we measured. For each 100 tokens more that is 2.3 % on the Android GPUs, 70.2 % on
-their CPUs, 2.6 % and 5.9 % on the Mac's GPU and CPU, 8.9 % and 12.5 % on the iPhones'. A prompt speed is the other way round.
+more; for the reply the largest loss that we measured. For each 100 tokens more that is 2.3 % on the Android GPUs, 23.1 % on
+their CPUs, 2.6 % and 5.8 % on the Mac's GPU and CPU, 8.8 % and 12.5 % on the iPhones'. A prompt speed is the other way round.
 It can grow with the length of the prompt, by the ratio of the two lengths at most, so there the side with the longer prompt
 needs the larger gap. The speed of the side with the shorter one is read 9 % lower, as it might be with more to read. That holds
 for one wording whose two prompts are fewer than 100 tokens apart. LiteRT-LM and Core AI have files with graphs for several
@@ -1220,8 +1220,8 @@ One runtime is called faster only when all of these hold:
    engine (these and others stand with their reasons in `devices/conditions-left-out.tsv`), and on a phone's CPU the sessions of
    llama.cpp in which a run fell below 0.15 of the best reply speed of that phone, release and file
    (`devices/collapsed-replies.tsv`). A number from a session that this count leaves out has no order of this kind either. Held
-   against itself in this way, one and the same file got an order in about 2 of 10,000 pairs of its own sessions (24 December
-   2026). These were in fewer than 10 of more than 1,500 rows, nearly all of them on Android phones. The order says what was not
+   against itself in this way, one and the same file got an order in about 1 of 10,000 pairs of its own sessions (25 December
+   2026). These were in 3 of 1,502 rows, all on the CPU of the Galaxy S26. The order says what was not
    alike and how large that change was. It is never given past a reply that repeats itself, ended early, ran longer or drew its
    tokens at random against the task, another number of threads, another context length, a number timed in another way, or a build of our own
    that lacks something. A heavy model that was not measured in turn has to pass its own cost too. A file or a build that may be
@@ -1259,7 +1259,7 @@ The numbers in no. 1 and no. 5 come from our own records of October to December 
 row, which no rule should order. On the GPUs of the Mac and the iPhone 18 Pro one launch for each side gave no false order
 of the reply speed in 77 such pairs of one day (1K text and 1,024 / 256). On the iPhone 17 Pro it gave 8 in 60 (short chat).
 For the first token of the short chat 5 % alone gave 79 false orders in 318 pairs on the Mac's GPU, with the 10 ms none.
-On the CPUs of three Android phones two sessions of the same row read more than 10 % apart in 50 of 156 pairs
+On the CPU of the Galaxy S26 two sessions of the same row read more than 10 % apart in 46 of 161 pairs
 (reply, 1K text, first passes), so different days say nothing there.
 
 How far two sessions of one and the same row have lain apart in those records stands in `devices/sittings-differ.json`, by
