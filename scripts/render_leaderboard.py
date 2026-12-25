@@ -51,6 +51,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "android", "bench"))
 from device_probe import THERMAL_NAMES  # noqa: E402
 import version_pins  # noqa: E402
+from engine_settings import MLX_VARIABLE, mlx_variable  # noqa: E402,F401
 from bench_common import (COUNTED_PASSES, DEVICE_DISPLAY, LATER_GAIN, MIDDLE, RISE_LIMIT, VERSION_NIGHT, artifact_entry, atomic_write, engine_of,  # noqa: E402
                           bandwidth_utilization, corrected_quant, drafter_of, file_is, fmt_bw, launch_rows, logical_model, other_pass,
                           KNOWN_WRONG, KNOWN_WRONG_HEAD, plain_arm, without_metal, without_short_launches,
@@ -3198,9 +3199,6 @@ def newer_than_pin(r):
 
 # The prompt step of MLX's forced benchmark in the usual rows of the Mac and the iPhone since 23 December 2026, as the stamp names it.
 MLX_STEP = "+mlx-default-step"
-# The variable of MLX's own core that a model's usual rows are run with, as the stamp names it: Gemma 4 E2B's reply is about 10 % faster
-# with it on a Mac (methodology/fairness-rules.md, section 15).
-MLX_VARIABLE = {"gemma-4-e2b": "+mlx-sdpa-d512-min-kl-1000000"}
 # What a stamp names of an MLX run of these programs: a prompt step (--mlx-native-step), the package's class for text (MLX_TEXT_CLASS),
 # the length from which MLX takes its other attention kernel (MLX_SDPA_D512_MIN_KL).
 _MLX_ASKED = re.compile(r"\+mlx-(?:default-step|step-\d+|text-class|sdpa-d512-min-kl-[^+]*)")
@@ -3211,7 +3209,7 @@ def _mlx_way(r):
     forced benchmark in a step that our program set, whose stamp names none, (3, what was asked for) a trial."""
     words = _MLX_ASKED.findall(r.get("harness_stamp") or "")
     takes_it = _mlx_app(r) or r["runtime"] == "mlx-lm"      # MLX's Python package reads the same variable
-    variable = next((v for name, v in MLX_VARIABLE.items() if name in r["model_id"].lower()), None) if takes_it else None
+    variable = mlx_variable(r["model_id"]) if takes_it else None
     if asked := "".join(w for w in words if w not in (MLX_STEP, variable)):
         return 3, asked
     if _mlx_forced(r) and MLX_STEP not in words:

@@ -365,16 +365,29 @@ except (ValueError, OSError) as exc:
 PYTHON
 }
 
+mlx_mac_setting(){ # one NAME=VALUE for this Mac launch, or none
+  python3 - "$REPO/scripts" "$mid" <<'PYTHON'
+import sys
+sys.path.insert(0, sys.argv[1])
+from engine_settings import mlx_mac
+for key, value in mlx_mac(sys.argv[2]).env.items():
+    print(f"{key}={value}")
+PYTHON
+}
+
 model_launch_env(){
   # Foundation's Documents lookup and HubClient's home-based cache paths
   # may be used even by builds that ignore the explicit model/cache variables.
   # Only yardstick gets this home, including on gate retries.
   launch_env=()
+  if [ -n "$mlx_setting" ] || [ -n "${BENCH_MODEL_HOME:-}" ]; then
+    launch_env=(env ${mlx_setting:+"$mlx_setting"})
+  fi
   [ -n "${BENCH_MODEL_HOME:-}" ] || return 0
   local home="$BENCH_MODEL_HOME" hf_home="$HF_HOME" hub="$HF_HUB_CACHE"
   # The staged cache layout links existing non-Hub caches to the real home.
   # All MLX arms (including local overrides and the anchor) share its pinned Hub view.
-  launch_env=(env "HOME=$home" "CFFIXED_USER_HOME=$home" "XDG_CACHE_HOME=$home/.cache"
+  launch_env+=("HOME=$home" "CFFIXED_USER_HOME=$home" "XDG_CACHE_HOME=$home/.cache"
               "HF_HOME=$hf_home" "HF_HUB_CACHE=$hub" "HUGGINGFACE_HUB_CACHE=$hub" "HF_HUB_OFFLINE=1")
 }
 
@@ -847,7 +860,7 @@ run_mlxlm_cell(){
   # One capture attempt of an mlx-lm cell: mlx_py and mlx_args are run_cell locals. One process:
   # the model loads once, one warm-up generation, then the cell's runs. Exit 75 = not the
   # registered environment or the folder is not staged (nothing ran); 1 = a run failed.
-  "$mlx_py" "$REPO/scripts/mlxlm_mac.py" "${mlx_args[@]}" --pause "${MLXLM_PAUSE:-0}" \
+  env ${mlx_setting:+"$mlx_setting"} "$mlx_py" "$REPO/scripts/mlxlm_mac.py" "${mlx_args[@]}" --pause "${MLXLM_PAUSE:-0}" \
     --output "$OUT/${slug}.jsonl" --campaign-dir "$OUT"
 }
 
@@ -1018,8 +1031,15 @@ run_cell(){
   # `first` and OUT/YS come from cmd_run; rt/mid/task/task_arg/runs/extra/slug
   # are read by run_ys_cell.
   local round="$1" line="$2" pair=0 took
-  local rt mid task rest coreai_copy=""
+  local rt mid task rest coreai_copy="" mlx_setting=""
   read -r rt mid task rest <<<"$line"
+  case "$rt" in
+    mlx-swift|mlx-lm) mlx_setting="$(mlx_mac_setting)" || return 1 ;;
+  esac
+  # A program built before its records named this variable runs without it, or its rows would pass for the usual ones.
+  if [ "$rt" = mlx-swift ] && [ -z "${MLX_SDPA_D512_MIN_KL:-}" ] && [ -f "$YS" ] && ! LC_ALL=C grep -q -a mlx-sdpa-d512-min-kl "$YS"; then
+    mlx_setting=""
+  fi
   read -r -a opts <<<"${rest:-}"
   local runs cool ctx maxtok backend ynnpack outcap drafter sampler slug beside is_local build
   # a row in turns (turns=, cmd_run) has two launches in one capture file: no gate that would move the file away
@@ -1175,14 +1195,14 @@ run_cell(){
     mlx_py="$(python3 "$REPO/scripts/mlxlm_mac.py" --print-python ${beside:+--beside "$beside"} 2>&1)"
     mlx_rc=$?
     if [ "$mlx_rc" = 0 ] && [ -x "$mlx_py" ]; then
-      mlx_check="$("$mlx_py" "$REPO/scripts/mlxlm_mac.py" "${mlx_args[@]}" --output "$OUT/${slug}.jsonl" --dry-run 2>&1)"
+      mlx_check="$(env ${mlx_setting:+"$mlx_setting"} "$mlx_py" "$REPO/scripts/mlxlm_mac.py" "${mlx_args[@]}" --output "$OUT/${slug}.jsonl" --dry-run 2>&1)"
       mlx_rc=$?
     else
       mlx_check="mlx-lm venv missing (${mlx_py})"
       mlx_rc=75
     fi
     if [ "$DRY_RUN" = 1 ]; then
-      printf 'DRY-RUN %s%s -> %s.jsonl\n' "$rt" "${beside:+ beside=$beside}" "$slug"
+      printf 'DRY-RUN %s%s%s -> %s.jsonl\n' "$rt" "${beside:+ beside=$beside}" "${mlx_setting:+ $mlx_setting}" "$slug"
       [ "$mlx_rc" = 0 ] && echo "$mlx_check" \
         || echo "DRY-RUN SKIPPED $rt $mid $task${beside:+ beside=$beside} reason=mlx-lm-not-staged ($mlx_check)"
       return

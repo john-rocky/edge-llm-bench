@@ -194,8 +194,27 @@ def request(kind, prompt, budget=None, thinking=None, stream=True, top_1=False):
     return s
 
 
-def mlx(budget, step=None, trust=None):
+# The Mac runners and the leaderboard use the same model names and harness suffixes (fairness-rules.md §15).
+MLX_SDPA_STAMP = "+mlx-sdpa-d512-min-kl-"
+MLX_VARIABLE = {"gemma-4-e2b": MLX_SDPA_STAMP + "1000000"}
+
+
+def mlx_variable(model_id):
+    return next((stamp for name, stamp in MLX_VARIABLE.items() if name in model_id.lower()), None)
+
+
+def mlx_mac(model_id):
+    """The MLX core reads this environment at launch. Keep an explicit trial value."""
     s = Settings()
+    stamp = mlx_variable(model_id)
+    value = os.environ.get("MLX_SDPA_D512_MIN_KL", stamp.removeprefix(MLX_SDPA_STAMP) if stamp else None)
+    if value is not None:
+        s.environment(MLX_SDPA_D512_MIN_KL=value)
+    return s
+
+
+def mlx(budget, step=None, trust=None, model_id=None):
+    s = mlx_mac(model_id) if model_id and trust is None else Settings()
     if trust is not None:
         s.load = s.keywords(trust_remote_code=trust)
         s.template = s.keywords(add_generation_prompt=True, enable_thinking=False)

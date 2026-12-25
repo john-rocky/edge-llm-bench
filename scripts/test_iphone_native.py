@@ -124,11 +124,12 @@ class TaskBackend(unittest.TestCase):
             matrix = Path(temp) / "test.cells"
             env = dict(os.environ, BENCH_UDID="fixture", CAMPAIGN="fixture", TMPDIR=temp, ROUNDS="1",
                        DRY_RUN="1", DRY_RUN_PLAN="", BENCH_GATE_DEADLINE="", CATALOG_JSON="")
+            env.pop("MLX_SDPA_D512_MIN_KL", None)
             for runner, plat in (("iphone", "ios"), ("mac", "mac")):
-                matrix.write_text(f"{plat} mlx-swift org/m {TASK}\n"
+                matrix.write_text(f"{plat} mlx-swift org/Gemma-4-E2B-it-4bit {TASK}\n"
                                   f"{plat} mlx-swift org/m native-benchmark-2048x256 mlx-native-step=256\n"
                                   f"{plat} mlx-swift org/m short-chat\n"
-                                  f"{plat} llama.cpp org/m {TASK}\n")
+                                  f"{plat} llama.cpp org/Gemma-4-E2B-it-4bit {TASK}\n")
                 cmd = ["bash", str(SCRIPTS / f"bench_matrix_{runner}.sh"), "run", str(matrix)]
                 result = subprocess.run(cmd + (["--dry-run"] if plat == "mac" else []), env=env, capture_output=True, text=True, timeout=120)
                 self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
@@ -137,6 +138,8 @@ class TaskBackend(unittest.TestCase):
                 self.assertEqual([line.count("--mlx-native-step") for line in launches], [1, 1, 0, 0])
                 self.assertIn("--mlx-native-step package", launches[0])
                 self.assertIn("--mlx-native-step 256", launches[1])
+                setting = "MLX_SDPA_D512_MIN_KL=1000000"
+                self.assertEqual([setting in line for line in launches], [plat == "mac", False, False, False])
                 if plat == "mac":
                     self.assertIn("--mlx-native-benchmark 1024x256", launches[0])
             # a program from before the option takes it only where the list names a step
@@ -147,6 +150,10 @@ class TaskBackend(unittest.TestCase):
                 result = subprocess.run([*cmd, "--dry-run"], env=dict(env, YS_BIN=str(program)), capture_output=True, text=True, timeout=120)
                 launches = [line for line in result.stdout.splitlines() if line.startswith("DRY-RUN ") and "--runtime " in line]
                 self.assertEqual([line.count("--mlx-native-step") for line in launches], passed, result.stdout + result.stderr)
+                self.assertNotIn("MLX_SDPA_D512_MIN_KL", result.stdout)        # its records could not name the variable
+            program.write_text("#!/bin/sh\n# mlx-sdpa-d512-min-kl-\n")
+            result = subprocess.run([*cmd, "--dry-run"], env=dict(env, YS_BIN=str(program)), capture_output=True, text=True, timeout=120)
+            self.assertIn("MLX_SDPA_D512_MIN_KL=1000000", result.stdout, result.stderr)
 
     def test_sampler_turns(self):
         import dashboard_job

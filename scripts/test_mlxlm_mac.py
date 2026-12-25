@@ -33,6 +33,9 @@ CACHED = f"{MODEL}/{REV}"
 LIBS = ("mlx/core.cpython-314-darwin.so", "mlx/lib/libmlx.dylib", "mlx/lib/mlx.metallib")
 
 CORE_STUB = '''
+import os
+if "STUB_EXPECT_SDPA" in os.environ:
+    assert os.environ.get("MLX_SDPA_D512_MIN_KL") == os.environ["STUB_EXPECT_SDPA"]
 _peak = [0]
 def _allocate(n):  # the stand-in engine allocates while it generates
     _peak[0] += n
@@ -462,6 +465,32 @@ class Runner(unittest.TestCase):
         # the interpreter the registry names
         r = self.instrument(sys.executable, "--print-python", "--beside", "0.33.0")
         self.assertEqual(r.stdout.strip(), str(self.venv_b / "bin" / "python"))
+
+    def test_mac_attention_setting(self):
+        import prompt_clock
+        import render_leaderboard as board
+
+        model, key = "mlx-community/Gemma-4-E2B-it-4bit", "MLX_SDPA_D512_MIN_KL"
+        task = "long-context-1024-gen256"
+        cells = Path(self.tmp.name) / "attention.cells"
+        cells.write_text(f"mac mlx-lm {model} {task} file={self.folder} runs=1\n")
+        env = dict(self.env, CAMPAIGN="attention", STUB_EXPECT_SDPA="1000000")
+        env.pop(key, None)
+        cmd = ["bash", str(self.repo / "scripts/bench_matrix_mac.sh"), "run", str(cells), "--dry-run"]
+        dry = subprocess.run(cmd, capture_output=True, text=True, env=env)
+        self.assertEqual(dry.returncode, 0, dry.stdout + dry.stderr)
+        self.assertIn(f"{key}=1000000", dry.stdout)
+        out = Path(self.tmp.name) / "attention.jsonl"
+        args = ["--model-id", model, "--file", str(self.folder), "--task", task, "--runs", "1", "--output", str(out)]
+        run = subprocess.run([str(self.venv_a / "bin/python"), str(self.repo / "scripts/mlxlm_mac.py"), *args],
+                             capture_output=True, text=True, env=env)
+        self.assertEqual(run.returncode, 0, run.stdout + run.stderr)
+        first, later = map(json.loads, out.read_text().splitlines())
+        for rec in (first, later):
+            stamp = mlxlm_mac.STAMP + board.MLX_VARIABLE["gemma-4-e2b"]
+            self.assertEqual(rec["conditions"]["engineSettings"][key], "1000000")
+            self.assertEqual((rec["harnessStamp"], rec["metrics"]["harnessStamp"]), (stamp, stamp))
+            self.assertTrue(prompt_clock.as_the_test_app(dict(runtime="mlx-lm", task=task, harness_stamp=stamp)))
 
     def test_matrix_in_turns(self):
         """Neighbouring rows with one turns= label run forwards and then backwards, the rows around them once."""

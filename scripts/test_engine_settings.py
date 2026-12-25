@@ -291,6 +291,15 @@ class Rules(unittest.TestCase):
                     if choices.get(row["runtime"], set()).intersection(row["names"].split())]
         self.assertEqual(lines[2:], expected)
 
+    def test_mac_mlx_uses_the_leaderboard_table(self):
+        import render_leaderboard as board
+        with patch.dict(board.MLX_VARIABLE, {"org/other": "+mlx-sdpa-d512-min-kl-4096"}, clear=True):
+            with patch.dict("os.environ", {}, clear=True):
+                key = "MLX_SDPA_D512_MIN_KL"
+                plan = settings("mlx", 256, 2048, model_id="Org/Other-it")
+                self.assertEqual((plan.env[key], plan.record[key]), ("4096", "4096"))
+                self.assertNotIn(key, settings("mlx", 256, 2048, model_id="org/gemma-4-e2b").env)
+
     def test_launch_settings_and_clocks(self):
         # The matrix uses the phone server flags. The separate PC comparison disables warm-up.
         matrix = settings("windows-server", SimpleNamespace(parsers=parsers), ["-m", "file"], None)

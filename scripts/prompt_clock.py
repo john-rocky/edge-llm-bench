@@ -120,7 +120,7 @@ def as_the_test_app(r):
     set length hold the package's prompt time in every program of ours for MLX's Python package."""
     stamp = r.get("harness_stamp") or ""
     if r.get("runtime") == "mlx-lm":
-        return not _is_forced(r) and stamp == OUR_CLOCK_IN_PYTHON
+        return not _is_forced(r) and stamp.partition("+")[0] == OUR_CLOCK_IN_PYTHON
     return "-protocol-r" in stamp
 
 

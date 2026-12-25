@@ -36,7 +36,7 @@ Exit: 0 = every run ok, 1 = a run failed (its record stays), 75 = not staged or 
 registered environment (nothing ran), 2 = usage. --print-python prints the registered
 interpreter of the pinned or --beside environment (stdlib only; the Mac runner asks it).
 """
-from engine_settings import settings
+from engine_settings import MLX_SDPA_STAMP, settings
 import argparse
 import datetime as dt
 import hashlib
@@ -306,6 +306,8 @@ def text_check(text):
 
 def build_record(args, ctx, index, res, text, first_stop, wall, before, after):
     budget, first = ctx["budget"], index == 0
+    threshold = ctx.get("engineSettings", {}).get("MLX_SDPA_D512_MIN_KL")
+    stamp = STAMP + (MLX_SDPA_STAMP + threshold if threshold is not None else "")
     verdict = text_check(text)
     flags = list(verdict.get("flags") or [])
     if res["generation_tokens"] != budget:
@@ -325,7 +327,7 @@ def build_record(args, ctx, index, res, text, first_stop, wall, before, after):
                "decodeTokensPerSecondWallClock": later / reply_s if reply_s > 0 and later else None,
                "memoryPeakAllocatedMB": res["peak_memory_bytes"] / 1e6 if res["peak_memory_bytes"] else None,
                "coldRun": first,
-               "harnessStamp": STAMP, "initialThermalState": before["thermal"], "finalThermalState": after["thermal"]}
+               "harnessStamp": stamp, "initialThermalState": before["thermal"], "finalThermalState": after["thermal"]}
     metrics = {k: v for k, v in metrics.items() if v is not None}
     conditions = {"warm": not first, "regime": "cold" if first else "warm", "warmupGenerations": 0, "runIndex": index,
                   "firstTokenClock": "call to first text",
@@ -364,7 +366,7 @@ def build_record(args, ctx, index, res, text, first_stop, wall, before, after):
             "engineArtifact": (f"mlx {versions['mlx']} + mlx-metal {versions['mlx-metal']} + mlx-lm {versions['mlx-lm']} "
                                f"(libmlx.dylib sha256:{ctx['libraries'].get('mlx/lib/libmlx.dylib', '?')})"),
             "model": model, "task": args.task, "device": ctx["device"], "conditions": conditions,
-            "metrics": metrics, "harnessStamp": STAMP, "decodedText": text, "outputSample": text[:4000],
+            "metrics": metrics, "harnessStamp": stamp, "decodedText": text, "outputSample": text[:4000],
             "provenance": {"harness": "scripts/mlxlm_mac.py", "rawLog": rel(ctx["log"]), "campaign": rel(args.campaign_dir),
                            "command": shlex.join([sys.executable] + sys.argv), "definitions": DEFINITIONS,
                            "memoryBasis": MEMORY_BASIS, "modelFolder": str(ctx["folder"]),
@@ -441,10 +443,8 @@ def prepare_prompt(tokenizer, text, plan=None):
     return tokenizer.encode(text), "bare"
 
 
-def run(args, entry, pinned_version, versions, libraries, folder, weights):
-    budget = task_budget(args.task)
-    plan = settings("mlx", budget, PREFILL_STEP)
-    os.environ.update(plan.env)
+def run(args, entry, pinned_version, versions, libraries, folder, weights, plan):
+    budget = plan.options["max_tokens"]
     import mlx.core as mx
     from mlx_lm import load, stream_generate
 
@@ -573,6 +573,8 @@ def main(argv=None):
     args.output = args.output.resolve()
     args.campaign_dir = (args.campaign_dir or args.output.parent).resolve()
     program_names.log_beside(args.campaign_dir)
+    plan = settings("mlx", task_budget(args.task), PREFILL_STEP, model_id=args.model_id)
+    os.environ.update(plan.env)  # even checking the distribution can import the parent package
     try:
         versions, libraries = check_environment(entry)
         folder, weights = model_folder(args.model_id, args.file, args.revision)
@@ -580,12 +582,14 @@ def main(argv=None):
         print(f"NOT STAGED {RUNTIME} {entry['engine_version']} {args.model_id} {args.task}: {e}", file=sys.stderr)
         return EXIT_NOT_STAGED
     if args.dry_run:
+        attention = "MLX_SDPA_D512_MIN_KL"
+        setting = f" {attention}={plan.env[attention]}" if attention in plan.env else ""
         print(f"DRY-RUN {RUNTIME} {entry['engine_version']} ({'beside' if args.beside else 'pinned'}) {args.model_id} "
               f"{args.task} runs=1+{args.runs} budget={task_budget(args.task)} folder={folder} "
               f"python={sys.executable} mlx={versions['mlx']} mlx-metal={versions['mlx-metal']} "
-              f"mlx-lm={versions['mlx-lm']} -> {args.output}")
+              f"mlx-lm={versions['mlx-lm']}{setting} -> {args.output}")
         return 0
-    return run(args, entry, pinned_version, versions, libraries, folder, weights)
+    return run(args, entry, pinned_version, versions, libraries, folder, weights, plan)
 
 
 if __name__ == "__main__":
