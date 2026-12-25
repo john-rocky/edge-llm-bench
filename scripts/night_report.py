@@ -27,7 +27,7 @@ says changes, or after QUIET_DAYS. It leaves by itself when its cause is gone. "
 whose lines stand in the sheet and whose silence is a finding (other_programs). The whole report of every day is
 logs/dashboard-job/morning/<date>.md.
 
-After the optional daily renewal the check reads only. It takes no hold and no lock, starts nothing on a phone that somebody holds, gives every probe PROBE_S
+The check reads only. It takes no hold and no lock, starts nothing on a phone that somebody holds, gives every probe PROBE_S
 (adb ADB_S), all of them LOOK_S and itself BUDGET_S; what did not answer is one line of the sheet. Its own failure: exit 1, a line in morning/FAILED and no
 new morning/last.json, which `--if-missed` (the shared firing's last step) reads, and a person is called about it the same
 morning, once.
@@ -3735,6 +3735,15 @@ def build(schedule, now, probes, before=None, earlier=None):
     besides = {k: [t for f, t in plan[k]["tags"].items() if f in got_runs[k] and (k, f) not in of] for k in plan}
     if any(besides.values()):       # another phone's turn, because the one planned was held
         head += "; made besides: " + "; ".join(f"{k} {', '.join(tags)}" for k, tags in besides.items() if tags)
+    # Today's note is written after the sheet. Keep it on a second report, and carry yesterday's to this one.
+    renewals = []
+    for i in range(4):
+        path = os.path.join(job.LOG_DIR, f"lines-{now - datetime.timedelta(days=i):%F}.txt")
+        line = " ".join(each(path, read_lines, path, other=[]))
+        renewals.append(line or ("Line renewal failed. It did not finish." if i and os.path.exists(path) else ""))
+    if all(line.startswith("Line renewal failed.") for line in renewals[1:]):
+        findings.append(Finding("renew_lines", True, "comparison line renewal failed three mornings in a row",
+                                here("./bench lines --check"), "failed", "check the count and the last renewal below"))
     days = day_notes()
     findings, unsure = unread_findings(findings, days, now)
     files = each("scripts/public_files.py", files, other="")
@@ -3766,7 +3775,7 @@ def build(schedule, now, probes, before=None, earlier=None):
     away = {f.id.split(":", 1)[1] for f in findings if f.id.startswith("phone:")}
     silent += [i for i, ks in whose.items() if ks <= away]       # the same nights once more: the phone's own finding counts, or is left out
     return {"since": sorted([*unsure, *(f"lent {k}" for k in lent)]), "silent": silent, "left_out": left_out, "first": first, "page_off": idle, "files": files, "head": head, "parts": parts, "versions": block, "falls": each("logs/dashboard-job/open-falls.json", open_falls, other=[]), "should": should, "ran": ran, "pages": pages, "stopped": stopped, "verdicts": verdicts, "next": nxt + waiting_pairs,
-            "findings": findings, "counts": counts}
+            "findings": findings, "counts": counts, "renewal": renewals[1], "renewed_today": renewals[0]}
 
 
 GOOD, HAND, LOST, UNKNOWN = "good", "hand", "lost", "not known"
@@ -4237,7 +4246,7 @@ def render(facts, calls, state, now, untold=""):
     out += ["## Falls between two versions, not settled yet", "", *(f"- {x}" for x in facts["falls"]), ""] if facts["falls"] else []
     out += (["## What the night measured", ""] if person or facts["versions"] or facts["falls"] else []) + [f"{sentence(facts['head'], 2000)}.", ""]
     if facts.get("renewal"):
-        out += [facts["renewal"], ""]
+        out += [f"The comparison tables, yesterday: {facts['renewal']}", ""]
     short = night_lines(facts["parts"], person)
     out += [*(f"- {x}" for x in short), ""] if short else []
     week = {v: [k for k, w, _ in facts["verdicts"] if w == v] for v in order if v != "by hand"}
@@ -4257,7 +4266,10 @@ def render(facts, calls, state, now, untold=""):
     out += part("Counts", [f"{k}: {v}" for k, v in facts["counts"]], "")
     if facts.get("forms"):
         out += part("The fastest public form of each runtime", facts["forms"], "")
-    return "\n".join([*out, "", "</details>"]) + "\n"
+    out += ["", "</details>"]
+    if facts.get("renewed_today"):
+        out += ["", facts["renewed_today"]]
+    return "\n".join(out) + "\n"
 
 
 def told_before():
@@ -4332,7 +4344,6 @@ def main(argv=None):
     before = when(str(last.get("at", "")).replace("T", " "))
     if args.if_missed and before and now - before < datetime.timedelta(hours=MISSED_H):
         return 0
-    renewal = "" if args.at else job.morning_lines(now, read_only=args.print_only or args.if_missed)
     t0 = time.monotonic()
 
     slow = []
@@ -4356,7 +4367,6 @@ def main(argv=None):
         out = last.get("left_out") if isinstance(last.get("left_out"), dict) else {}
         earlier = last.get("left_out_before") if out.get("week") == f"{job.week_start(now):%F}" else out        # of the week before, whichever day it is
         facts = build(schedule, now, probes, before, earlier)
-        facts["renewal"] = renewal
         if slow:
             facts["stopped"].insert(0, f"this check itself was slow: {time.monotonic() - t0:.0f} s; after {SLOW_S} s it was at {slow[0]} (over {BUDGET_S} s there is no sheet)")
         if before and now - before > datetime.timedelta(hours=MISSED_H):

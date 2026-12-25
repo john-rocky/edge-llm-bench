@@ -382,6 +382,11 @@ budget leaves 191 seconds for the rest of the report. The guard allows the repor
 seconds for its own call if the report fails without making one. The check in turn sees a shared firing that never came: each
 watches the other. What neither sees is a computer that is off; GitHub does (next part).
 
+After the sheet is written, the call made and the heartbeat started, the guard runs
+the optional comparison table renewal once a day (`renew_lines`, off by default).
+It has two hours of its own. Its line closes the sheet and appears again the next
+morning. Three failed mornings in a row call for a person.
+
 ## From outside: is the computer alive?
 
 GitHub looks twice a day, at 04:07 and 12:07 UTC. It starts such runs when it has room, sometimes hours later; what a late

@@ -4522,6 +4522,91 @@ def clone_cases(nr):
         os.remove(path)
 
 
+def renewal_cases(nr):
+    import night_report_guard as guard
+    from pathlib import Path
+
+    class Clock(datetime.datetime):
+        @classmethod
+        def now(cls, tz=None):
+            return at(4)
+
+    today = at(4).date()
+    for outcome in ("off", "success", "failure", "hang"):
+        w = Week(nr)
+        probes = nr.Probes(w.save())
+        w.write("ops/autopilot/switch.local.json", json.dumps({"renew_lines": outcome != "off"}))
+        sheet = Path(w.saved(f"{today}.md"))
+        last = Path(w.saved("last.json"))
+        events = Path(w.root, "events")
+        run = subprocess.run
+        limits = []
+
+        def check(cmd, **kwargs):
+            if cmd[1] != guard.CHECK:
+                return run(cmd, **kwargs)
+            limits.append(kwargs["timeout"])
+            return subprocess.CompletedProcess(cmd, nr.main(cmd[2:]), stderr="")
+
+        def mark(word):
+            with events.open("a") as out:
+                out.write(word + " ")
+            return True, ""
+
+        worker = f"""
+import sys
+sys.path.insert(0, "scripts")
+import dashboard_post as post, dashboard_job as job, time, subprocess
+from pathlib import Path
+def count(*args):
+    assert Path({str(sheet)!r}).exists() and Path({str(last)!r}).exists()
+    with open({str(events)!r}, 'a') as out:
+        out.write('renew ')
+    if '{outcome}' == 'hang':
+        subprocess.Popen([sys.executable, '-c', "import time; open('child', 'w').close(); time.sleep(2); open('escaped', 'w').close()"], cwd={w.root!r})
+        time.sleep(30)
+    if '{outcome}' == 'failure':
+        raise RuntimeError('count stopped')
+    return 'new lines'
+job.host_gate_env = lambda: {{}}
+post.running_drivers = lambda top: []
+post.post_lines = count
+"""
+        with mock.patch.object(datetime, "datetime", Clock), mock.patch.object(subprocess, "run", check), \
+                mock.patch.object(nr, "Probes", return_value=probes), \
+                mock.patch.object(nr, "send_heartbeat", lambda: mark("beat")), mock.patch.object(nr, "call_out", lambda _: mark("call")), \
+                mock.patch.object(nr.job, "morning_lines", lambda *a, **k: (outcome != "off" and mark("early")) and ""), \
+                mock.patch.multiple(guard, ROOT=w.root, MORNING=nr.MORNING, LOGS=nr.job.LOG_DIR,
+                                    create=True, RENEW=worker + getattr(guard, "RENEW", ""), RENEW_S=2):
+            code = guard.main([])
+            guard.renew_lines()
+            report = json.loads(last.read_text())
+            report.pop("seconds")
+            if outcome == "off":
+                baseline = (sheet.read_text(), report, code)
+                ok(events.read_text() == "call beat " and report["called"] > 0, "the ordinary morning calls and starts the heartbeat")
+                continue
+            text = sheet.read_text()
+            ok(events.read_text() == "call beat renew " and limits == [guard.LIMIT_S] and not Path(w.saved("FAILED")).exists()
+               and (text.startswith(baseline[0]) and (report, code) == baseline[1:]),
+               f"{outcome}: the whole morning before the renewal, with its own limit and exit code ({events.read_text()})")
+            words = dict(success="new lines", failure="count stopped", hang="timed out")[outcome]
+            ok(words in text.splitlines()[-1], f"{outcome}: the last line says {words}")
+            guard.main([])
+            guard.renew_lines()
+            ok(events.read_text().count("renew") == 1 and words in sheet.read_text().splitlines()[-1], "the second sheet keeps the line and starts no second renewal")
+    time.sleep(2.1)
+    ok(Path(w.root, "child").exists() and not Path(w.root, "escaped").exists(), "the child of a hung renewal ended too")
+    w.write(f"logs/dashboard-job/lines-{at(3):%F}.txt", "")
+    ok("did not finish" in w.main_run(at(4), "--print-only")[1], "the guard itself died with the count still running")
+    for days in (1, 2, 3):
+        w.write(f"logs/dashboard-job/lines-{at(4-days):%F}.txt", "Line renewal failed. Still waiting.")
+        facts = w.facts(at(4))
+        ok("Still waiting." in nr.render(facts, [], {}, at(4)) and
+           any(f.person and "renewal" in f.what for f in facts["findings"]) == (days == 3),
+           f"the next sheet carries yesterday's line, a finding after three failures ({days})")
+
+
 def guard_cases(nr):
     """scripts/night_report_guard.py: a check that does not start. The scripts are this checkout's own, one of them broken at a time."""
     top = os.path.join(nr.ROOT, "guarded")
@@ -4736,7 +4821,7 @@ def main():
         import night_report as nr
         assert nr.ROOT == tmp == nr.job.ROOT, (nr.ROOT, nr.job.ROOT)
         nr.load_sessions = (lambda real: lambda *a, **k: {n: Record(d) for n, d in real(*a, **k).items()})(nr.load_sessions)
-        cases = (week_cases, computer_release_cases, machine_repeat_cases, machine_cases, forecast_now_cases, for_now_case, beside_cases, held_repeat_cases, firing_cases, gone_list_cases, cause_cases, main_cases, page_off_cases, public_files_cases, asked_programs_cases, switch_cases, for_ever_cases, own_turn_cases, too_long_cases, shared_firing_cases, held_row_cases, later_post_cases, versions_block_cases, upstream_cases, follow_cases, newer_cases, one_event_cases, standing_cases, no_room_cases, unread_cases, silent_cases, pair_cases, closing_cases, own_lists_cases, one_cause_cases, left_out_cases, new_lists_cases, missing_setup_cases, release_cases, release_watch_cases, untold_cases, program_cases, phone_cases, call_cases, call_deadline_cases, sheet_cases, job_cases, second_firing_cases, cut_night_cases, clone_cases, guard_cases, unanswered_cases, under_way_cases, other_runs_cases, one_state_cases, join_cases, count_cases, besides_cases, typed_cases, cloud_cases, stands_once_cases, passed_cases, cut_list_cases, together_cases, left_row_cases, failed_run_cases, young_cut_cases, record_name_cases)
+        cases = (week_cases, computer_release_cases, machine_repeat_cases, machine_cases, forecast_now_cases, for_now_case, beside_cases, held_repeat_cases, firing_cases, gone_list_cases, cause_cases, main_cases, page_off_cases, public_files_cases, asked_programs_cases, switch_cases, for_ever_cases, own_turn_cases, too_long_cases, shared_firing_cases, held_row_cases, later_post_cases, versions_block_cases, upstream_cases, follow_cases, newer_cases, one_event_cases, standing_cases, no_room_cases, unread_cases, silent_cases, pair_cases, closing_cases, own_lists_cases, one_cause_cases, left_out_cases, new_lists_cases, missing_setup_cases, release_cases, release_watch_cases, untold_cases, program_cases, phone_cases, call_cases, call_deadline_cases, sheet_cases, job_cases, second_firing_cases, cut_night_cases, clone_cases, guard_cases, renewal_cases, unanswered_cases, under_way_cases, other_runs_cases, one_state_cases, join_cases, count_cases, besides_cases, typed_cases, cloud_cases, stands_once_cases, passed_cases, cut_list_cases, together_cases, left_row_cases, failed_run_cases, young_cut_cases, record_name_cases)
         for case in [c for c in (*cases, cloud_import_cases, iphone_app_cases, weekly_mail_cases, weekly_mail_state_cases, unread_weekly_mail_cases) if c.__name__ in sys.argv[1:] or not sys.argv[1:]]:
             print(f"-- {case.__name__}")
             case(nr)

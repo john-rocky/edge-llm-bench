@@ -1761,7 +1761,8 @@ def off_main(top, branch, own=()):
     while branch in ff_branches() and branch_of(top) == branch and not git_busy(top):
         head, target = rev(top, "HEAD"), rev(top, f"refs/remotes/origin/{PUSH_BRANCH}")
         commits = local_results(top, target, head)[1] if head and target else None
-        words = hook_says(top, head) if commits else None
+        # Only the replay, without any stranded renewal, can say whether these results pass.
+        words = hook_says(top, head) if commits and all(title != LINES_SUBJECT for _, title, _ in commits) else None
         if not words:
             break
         dirs = sorted({"/".join(p.split("/")[:3]) for p in commits[-1][2] if p.startswith("results/raw/")})
@@ -2113,7 +2114,7 @@ def written(repo, sha):
     return {(path, what.split()[3]) for what, path in zip(words[::2], words[1::2]) if not path.startswith(SUMMARY_REL + "/")}
 
 
-def not_sent_yet(repo, base, target, commits):
+def not_sent_yet(repo, base, target, commits, renewal=None):
     """(those of a local results chain that origin/main lacks, what each of main's commits since BASE wrote). A post pushes its
     commit replayed onto main and leaves the checkout on the one it made, so main can hold every file of a local commit under
     another hash: that one is sent."""
@@ -2122,7 +2123,8 @@ def not_sent_yet(repo, base, target, commits):
         raise RuntimeError("cannot enumerate origin/main's new commits")
     news = {commit: written(repo, commit) for commit in out.split()}
     there = set().union(*news.values())
-    return [c for c in commits if not written(repo, c[0]) <= there], news
+    # Keep old renewals in the chain as diff parents, never among the commits to send.
+    return [c for c in commits if (c[1] != LINES_SUBJECT or c[0] == renewal) and not written(repo, c[0]) <= there], news
 
 
 def held_since(top, names):
@@ -2142,7 +2144,7 @@ def staying(top, commits):
     return stay
 
 
-def bench_rebase(top, branch, sha, target, work):
+def bench_rebase(top, branch, sha, target, work, renewal=None):
     """The local results commits that main lacks and nobody holds (staying), replayed onto TARGET in order, the summary rebuilt for the last one alone. The
     checkout stays where it is, so this is done under a running sitting too: what it measured is public the same night, and the
     lists and the code the next one starts with are those it began with (settle moves the checkout when nobody works from it)."""
@@ -2153,9 +2155,9 @@ def bench_rebase(top, branch, sha, target, work):
     base, commits, why = local_results(top, target, sha)
     if why:
         return None, why
-    news, remote = not_sent_yet(top, base, target, commits)
+    news, remote = not_sent_yet(top, base, target, commits, renewal)
     stay = staying(top, news)
-    if not commits or target == base and not stay:
+    if not commits or target == base and not stay and len(news) == len(commits):
         return None, "origin/main is not an advance of the old base"
     if stay and len(stay) == len(news):
         return None, "nothing else waits"
@@ -2228,12 +2230,13 @@ def replay(top, base, commits, take, target, work):
     return (parent, tree, lines_a, lines_b, replayed), None
 
 
-def push_bench(top, branch, sha, tree, sw, row, notes, tmp):
+def push_bench(top, branch, sha, tree, sw, row, notes, tmp, renewal=None):
     """At most three push attempts, replaying the local results chain after an origin advance -> (the commit that is on main, its
     tree), or the local ones when none of them went through. What is held since its commit is not sent: the others are replayed
     without it, also when origin/main did not move. The push_bench column speaks of the post's own dirs: when they stay, the note
     says what went out."""
     local = sha, tree
+    stale = False
     mine = ledger_commits(top, "bench_commit")
     earlier, stay = set(), []       # the results of earlier posts that go with this push; those that are held
     # Earlier recovery attempts may have rewritten several commits, of which the ledger
@@ -2244,7 +2247,8 @@ def push_bench(top, branch, sha, tree, sw, row, notes, tmp):
             base, commits, why = local_results(top, target, sha)
             if not why:
                 mine.update(commit for commit, _, _ in commits)
-                lacks = not_sent_yet(top, base, target, commits)[0]
+                stale = any(title == LINES_SUBJECT and c != renewal for c, title, _ in commits)
+                lacks = not_sent_yet(top, base, target, commits, renewal)[0]
                 stay = staying(top, lacks)
                 earlier = campaigns_of(c for c in lacks if c not in stay) - set((row.get("dirs") or "").split())
     if stay:
@@ -2261,18 +2265,22 @@ def push_bench(top, branch, sha, tree, sw, row, notes, tmp):
                 pending = [d for d in dirs if route.owns(d) and other.owed(top, d, True)]
                 if pending:
                     other.remember(top, pending, True)
-        recovered, why = bench_rebase(top, branch, sha, target, os.path.join(tmp, "bench-without-the-held"))
+    if stay or stale:
+        recovered, why = bench_rebase(top, branch, sha, target, os.path.join(tmp, "bench-without-the-held"), renewal)
         if not recovered:
-            row["push_bench"] = (f"push refused: {said}, and the others could not be sent without {'them' if len(kept) > 1 else 'it'} ({why})" if len(stay) < len(lacks) else
+            row["push_bench"] = (f"push refused: {why}" if not stay else
+                                 f"push refused: {said}, and the others could not be sent without {'them' if len(kept) > 1 else 'it'} ({why})" if len(stay) < len(lacks) else
                                  f"not pushed: {said}")
-            notes.append(again)
+            if stay:
+                notes.append(again)
             log(row["push_bench"])
             return local
         sha, tree, lines_a, lines_b, replayed = recovered
         mine.update(replayed)
         row.update(bench_commit=sha, summary_lines=f"{lines_a} -> {lines_b}")
-        notes.append(f"{said}: stays on this host; {again}")
-        log(notes[-1])
+        if stay:
+            notes.append(f"{said}: stays on this host; {again}")
+            log(notes[-1])
     for attempt in range(1, 4):
         status = push(top, sha, mine | {sha}, sw["push_bench"], "bench", reads=ranks_runtimes)
         row["push_bench"] = status
@@ -2288,7 +2296,7 @@ def push_bench(top, branch, sha, tree, sw, row, notes, tmp):
         if not target or git(top, "merge-base", "--is-ancestor", target, sha)[0] != 1:
             break
         recovered, why = bench_rebase(top, branch, local[0], target,
-                                      os.path.join(tmp, f"bench-recovery-{attempt}"))
+                                      os.path.join(tmp, f"bench-recovery-{attempt}"), renewal)
         if not recovered:
             notes.append(f"bench recovery refused: {why}")
             row["note"] = "; ".join(notes)
@@ -2358,16 +2366,32 @@ def post_lines(top, sw, tmp):
         raise RuntimeError("the count changed other files")
     if git(top, "status", "--porcelain", "--", *paths) != (0, "") or branch_of(top) != branch:
         raise RuntimeError("the checkout or a comparison table changed locally")
+    if not sw["push_bench"]:
+        return "Comparison tables counted. Nothing sent (push_bench off)."
     Path(message).write_text(LINES_SUBJECT + "\n")
     sha, why, _ = commit_index(top, index, head, branch, message, sorted(paths), sw["push_bench"])
     if not sha:
         raise RuntimeError(why)
-    renew_lines.install([(Path(top, f), Path(tree, f)) for f in paths])
-    if sw["push_bench"]:
+    try:
+        if paths_of(top, head, "--", *paths):
+            raise RuntimeError("a comparison table changed during the commit")
+        renew_lines.install([(Path(top, f), Path(tree, f)) for f in paths])
         row = {}
-        push_bench(top, branch, sha, tree, sw, row, [], tmp)
+        push_bench(top, branch, sha, tree, sw, row, [], tmp, sha)
         if not row["push_bench"].startswith("pushed"):
             raise RuntimeError(row["push_bench"])
+    except BaseException:
+        if branch_of(top) != branch or git(top, "update-ref", f"refs/heads/{branch}", head, sha)[0]:
+            raise
+        # An unstaged edit stays on disk, a staged one in both places.
+        ours = paths - paths_of(top, "--cached", sha, "--", *paths)
+        edited = ours & paths_of(top, sha, "--", *paths)
+        for action, files in (("checkout", ours - edited), ("reset", edited)):
+            if files:
+                rc, out = git(top, action, "-q", head, "--", *files)
+                if rc:
+                    raise RuntimeError(f"could not restore the comparison tables: {short(out, 160)}")
+        raise
     return p.stdout.strip()
 
 
@@ -2932,7 +2956,8 @@ def fast_forward(top, branch, on, dry, first=None):
         log(f"fast-forward: not tried (rev-list failed: {short(out1 if rc1 else out2, 120)})")
         return None, None
     behind, ahead = out1.split(), out2.split()
-    if not behind:
+    # A stranded renewal alone can put the checkout ahead even after all the results went out.
+    if not behind and git(top, "show", "-s", "--format=%s", head)[1].strip() != LINES_SUBJECT:
         log(f"fast-forward: not needed ({PUSH_BRANCH} holds {len(ahead)} commit{'' if len(ahead) == 1 else 's'} "
             f"origin/{PUSH_BRANCH} lacks, and origin/{PUSH_BRANCH} none it lacks)")
         return None, None

@@ -10,12 +10,15 @@ repository; it runs the check, passes its output and its exit code on, and when 
 line in FAILED it writes that line and makes the call (ops/local-paths.json "morning_call", the text on its standard
 input; while that file cannot be read, as the last whole report found it: morning/local-paths.json). The call is made once in QUIET_DAYS, as the check's own about itself is; the two keep one note of it, "self" in
 morning/state.json. morning/broken.json then holds when it was and whether the call stands; the next whole report removes it. With --print-only or --at nobody is called.
-When the check is over it starts the plan of the coming nights (scripts/gap_fill.py daily), and waits for nothing of it.
+When the check is over it starts the plan of the coming nights (scripts/gap_fill.py daily), and waits for nothing of it. Last it renews the comparison tables, where the switch asks for that.
 """
+import contextlib
 import datetime
 import json
 import os
+from pathlib import Path
 import re
+import signal
 import subprocess
 import sys
 
@@ -24,6 +27,12 @@ CHECK = os.path.join(ROOT, "scripts", "night_report.py")
 LOGS = os.path.join(ROOT, "logs", "dashboard-job")
 MORNING = os.path.join(LOGS, "morning")
 LIMIT_S = 420           # the check can spend its 300 s and still make its own call before the guard takes over
+RENEW_S = 7200
+RENEW = """import datetime, sys
+sys.path.insert(0, "scripts")
+import dashboard_job
+dashboard_job.morning_lines(datetime.date.fromisoformat(sys.argv[1]), claimed=True)
+"""
 CALL_S = 60
 OWN_WORDS = re.compile(r"^night_report failed: ", re.MULTILINE)      # the check broke, and called by itself: on a full disk FAILED does not grow
 QUIET_DAYS = 7
@@ -130,14 +139,37 @@ def plan_the_nights():
         print(f"the plan of the coming nights was not started ({type(e).__name__})", file=sys.stderr)
 
 
+def renew_lines():
+    """The comparison tables once a day, where the switch asks for it: after a whole sheet of today, with a limit of their own. One line about it closes the sheet."""
+    day = datetime.datetime.now().date()
+    note = Path(LOGS, f"lines-{day}.txt")
+    if read_json(os.path.join(ROOT, "ops/autopilot/switch.local.json")).get("renew_lines") is not True \
+            or not str(read_json(os.path.join(MORNING, "last.json")).get("at")).startswith(str(day)) or note.exists():
+        return
+    try:
+        note.touch()        # this day is taken, even if this process dies
+        try:
+            with subprocess.Popen([sys.executable, "-c", RENEW, str(day)], cwd=ROOT, start_new_session=True) as child:
+                try:
+                    status = child.wait(timeout=RENEW_S)
+                finally:        # it, or what it started, may still run
+                    with contextlib.suppress(ProcessLookupError):
+                        os.killpg(child.pid, signal.SIGKILL)
+            if status or not size(note):
+                note.write_text(f"Line renewal failed. Exit {status} without a complete note.")
+        except subprocess.TimeoutExpired:
+            note.write_text(f"Line renewal failed. It timed out after {RENEW_S:g} s.")
+        with open(os.path.join(MORNING, f"{day}.md"), "a", encoding="utf-8") as out:
+            out.write("\n" + note.read_text() + "\n")
+    except OSError as e:
+        print(f"the renewal of the comparison tables: {e}", file=sys.stderr)
+
+
 def main(argv):
     failed = os.path.join(MORNING, "FAILED")
     before = size(failed)
     try:
-        # Waiting for the last session and the host, then counting, precedes the sheet's own time budget.
-        switch = read_json(os.path.join(ROOT, "ops/autopilot/switch.local.json"))
-        extra = 7200 if switch.get("renew_lines") is True and not argv else 0
-        p = subprocess.run([sys.executable, CHECK, *argv], stderr=subprocess.PIPE, text=True, errors="replace", timeout=LIMIT_S + extra)
+        p = subprocess.run([sys.executable, CHECK, *argv], stderr=subprocess.PIPE, text=True, errors="replace", timeout=LIMIT_S)
         code, said = p.returncode, p.stderr
         sys.stderr.write(said)
     except subprocess.TimeoutExpired as e:
@@ -162,4 +194,5 @@ if __name__ == "__main__":
     ended = main(sys.argv[1:])
     if not sys.argv[1:]:        # the morning's own start; with options it is somebody's look
         plan_the_nights()
+        renew_lines()
     sys.exit(ended)

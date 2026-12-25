@@ -122,6 +122,102 @@ class Renew(unittest.TestCase):
         self.assertEqual(before, self.tables())
 
 
+class Sending(unittest.TestCase):
+    def setUp(self):
+        import dashboard_post as post
+        from dashboard_post_selftest import checkout_tools, commit_paths, sh
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.post, self.sw = post, dict(push_bench=True, page_repo=None)
+        _, _, _, _, repo, self.advance, *_ = checkout_tools(tmp.name)
+        self.top, self.remote, self.other, _ = repo("bench")
+        self.git = lambda *args: sh(self.top, "git", *args)
+        self.table = Path(self.top, lines.LINES[0])
+        for path in lines.TABLES:
+            file = Path(self.top, path)
+            file.parent.mkdir(exist_ok=True)
+            file.write_text("old")
+        Path(self.top, "scripts/renew_lines.py").write_text(
+            f"from pathlib import Path\nPath('{lines.LINES[0]}').write_text('fresh')\nprint('renewed')")
+        commit_paths(self.top, "tables", *lines.TABLES, "scripts")
+        sh(self.other, "git", "pull", "-q", "--ff-only")
+        self.base = self.git("rev-parse", "HEAD")
+
+    def renew(self):
+        with tempfile.TemporaryDirectory() as work:
+            return self.post.post_lines(self.top, self.sw, work)
+
+    def send_night(self, expected="old", left=True):
+        record = Path(self.top, "results/raw/night/run.jsonl")
+        record.parent.mkdir(parents=True)
+        record.write_text("{}\n")
+        self.git("add", "results/raw")
+        self.git("commit", "-qm", "results night; text check OK; cpu-capped counted 0; FAILURES: none; "
+                 "results/summary rebuilt from the git index (1 -> 2 lines)")
+        if left:
+            self.assertTrue(self.post.push_left(self.top, self.sw, {}))
+        else:
+            with tempfile.TemporaryDirectory() as tmp:
+                row = {}
+                self.post.push_bench(self.top, "main", self.git("rev-parse", "HEAD"), None, self.sw, row, [], tmp)
+                self.assertTrue(row["push_bench"].startswith("pushed"), row)
+        self.post.settle(self.top, True)
+        self.assertEqual(self.git("show", "origin/main:results/raw/night/run.jsonl"), "{}")
+        self.assertNotIn(self.post.LINES_SUBJECT, self.git("log", "--format=%s", self.base + "..origin/main"))
+        self.assertEqual(self.table.read_text(), expected)
+        self.assertEqual(self.git("rev-parse", "HEAD"), self.git("rev-parse", "origin/main"))
+
+    def test_interrupted(self):
+        self.table.write_text("LiteRT-LM beats llama.cpp")
+        self.git("commit", "-qam", self.post.LINES_SUBJECT)
+        self.send_night(left=False)
+
+    def test_interrupted_at_tip(self):
+        self.table.write_text("stale")
+        self.git("commit", "-qam", self.post.LINES_SUBJECT)
+        self.post.push_left(self.top, self.sw, {})
+        self.post.settle(self.top, True)
+        self.assertEqual(self.git("rev-parse", "origin/main"), self.base)
+        self.assertEqual(self.table.read_text(), "old")
+
+    def test_changed_on_main(self):
+        self.table.write_text("stale")
+        self.git("commit", "-qam", self.post.LINES_SUBJECT)
+        self.advance(self.other, "new table", {lines.LINES[0]: "main"})
+        self.send_night("main")
+
+    def test_refused(self):
+        hook = Path(self.remote, "hooks/pre-receive")
+        hook.write_text("#!/bin/sh\nexit 1\n")
+        hook.chmod(0o755)
+        with self.assertRaises(RuntimeError):
+            self.renew()
+        hook.unlink()
+        self.assertEqual(self.git("rev-parse", "HEAD"), self.base)
+        self.assertEqual(self.git("status", "--porcelain"), "")
+        self.send_night()
+
+    def test_offline(self):
+        with mock.patch.object(self.post, "fetch_main", return_value=(1, "offline")), self.assertRaisesRegex(RuntimeError, "offline"):
+            self.renew()
+        self.assertEqual(self.git("rev-parse", "HEAD"), self.base)
+        self.assertEqual(self.git("status", "--porcelain"), "")
+        self.send_night()
+        self.assertEqual(self.renew(), "renewed")
+        self.assertEqual(self.git("show", "origin/main:" + lines.LINES[0]), "fresh")
+
+    def test_edit(self):
+        def refused(*args):
+            self.table.write_text("mine")
+            raise RuntimeError("stopped")
+
+        with mock.patch.object(self.post, "push_bench", refused), self.assertRaisesRegex(RuntimeError, "stopped"):
+            self.renew()
+        self.assertEqual(self.table.read_text(), "mine")
+        self.assertEqual(self.git("show", ":" + lines.LINES[0]), "old")
+        self.assertEqual(self.git("rev-parse", "HEAD"), self.base)
+
+
 class Morning(unittest.TestCase):
     def test_table_guard(self):
         import dashboard_post as post

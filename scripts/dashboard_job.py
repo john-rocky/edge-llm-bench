@@ -11134,7 +11134,7 @@ def day_waits():
             f"all together {sum(every)} min")
 
 
-def morning_lines(now, read_only=False):
+def morning_lines(now, claimed=False):
     """Once at the morning firing, after the night's posts. A second report reads the same note."""
     from bench_common import atomic_write
     import dashboard_post as post
@@ -11143,11 +11143,11 @@ def morning_lines(now, read_only=False):
     try:
         if not switches.read(SWITCH).values["renew_lines"]:
             return ""
-        if note.exists() or read_only:
-            return note.read_text() if note.exists() else ""
+        if not claimed and note.exists():
+            return note.read_text()
         note.parent.mkdir(parents=True, exist_ok=True)
         with line_lock(note, wait_s=2100):
-            if note.exists():
+            if not claimed and note.exists():
                 return note.read_text()
             try:
                 end = time.monotonic() + 1800
@@ -11163,7 +11163,7 @@ def morning_lines(now, read_only=False):
                     if lock is None:
                         raise RuntimeError("another post still holds the checkout")
                     with lock, tempfile.TemporaryDirectory() as tmp:
-                        text = post.post_lines(ROOT, post.load_switch(SWITCH), tmp)
+                        text = post.post_lines(ROOT, post.load_switch(SWITCH), tmp) or post.renew_lines.UNCHANGED
             except Exception as e:  # the records are already posted and the morning sheet must still go out
                 text = "Line renewal failed. " + one_line(str(e).removeprefix("Line renewal failed. "), 320)
             text = re.sub(r"/[^ '\n]+/", "", text)
