@@ -1,0 +1,13 @@
+[thought] Okay, the user wants me to list 25 distinct things that on-device AI can do that a cloud model can't. They also want each item explained with two full sentences. Let me start by recalling what I know about on-device AI versus cloud-based AI.
+
+First, on-device AI processes data locally, so it doesn't rely on the cloud. That means things like real-time processing without internet. For example, a phone can analyze camera footage on the device, not sending it to the cloud. Then there's local data storage, which is important for privacy. Also, low-power operations since the device doesn't need to constantly send data to the cloud.
+
+I need to think of each of these points. Let me brainstorm:
+
+1. Real-time processing: On-device AI can handle tasks like facial recognition or voice commands instantly without delays.
+2. Privacy: Data stays on the device, so user privacy is maintained.
+3. Low power consumption: No constant data transmission, saving battery.
+4. Local data storage: Not relying on cloud storage, so no data loss if network is down.
+5. Customization: Tailored models for specific device needs.
+6. Immediate responses: Like voice assistants responding instantly.
+7. No internet dependency: Works even without[/thought]

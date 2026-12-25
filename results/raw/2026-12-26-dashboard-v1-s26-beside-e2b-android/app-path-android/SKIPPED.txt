@@ -1,0 +1,2 @@
+CELL_LEFT_OUT llama.cpp unsloth/gemma-4-E2B-it-GGUF short-chat beside=b13642 cause=no-time-this-week launches=0 build=b13642-snapdragon
+CELL_LEFT_OUT llama.cpp unsloth/gemma-4-E2B-it-GGUF long-context-1024-gen256 beside=b13642 cause=no-time-this-week launches=0 build=b13642-snapdragon
