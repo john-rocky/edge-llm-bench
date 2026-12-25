@@ -110,6 +110,7 @@ REASONS = (
     (r"the file of .* is heavier: a reply step reads", "cannot", "the lead is no larger than the difference between the two files' sizes"),
     (r"a slower file of this model; the comparison reads", "cannot", "the table compares the faster file of this model"),
     (r"another form of .*; for this model the comparison reads|a slower form of .*; the comparison reads", "cannot", "the table compares the other form of this runtime"),
+    (r"the comparison reads", "cannot", "the table compares another file or form of this runtime"),
     (r"the slower side started warmer", "sitting", "both started equally warm"),
     (r"reply is that of the second pass alone", "sitting", "with four passes a launch"),
 )

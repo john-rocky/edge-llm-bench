@@ -49,6 +49,9 @@ class Reasons(unittest.TestCase):
                           ("one reply went round in circles", "cannot"),
                           ("the heavier file reads 12.3 % more bits per step (4.50 against 4.01)", "cannot"),
                           ("the two clocks of one side's reply disagree: its engine's speed and its tokens by the wall clock are more than 10 % apart", "sitting"),
+                          ("an earlier file of this model; the comparison reads new.gguf", "cannot"),
+                          ("a heavier file of this model; the comparison reads small.gguf", "cannot"),
+                          ("a file of this model whose replies fail the text check; the comparison reads ok.gguf", "cannot"),
                           ("a reason nobody has written down", "unknown")):
             self.assertEqual(remeasure.classify(why)[0], kind, why)
 

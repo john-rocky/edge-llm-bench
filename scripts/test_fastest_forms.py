@@ -145,6 +145,16 @@ class Made(unittest.TestCase):
         self.assertEqual(self.look(lines)["yellow"], [])
         self.assertEqual(self.look([line(release="b999")])["yellow"], [], "checked with a newer one than the pin")
 
+    def test_a_measured_release_needs_no_second_trial(self):
+        tried = line(id="k", status="slower", release="b201")
+        other = line(id="m", status="open", since="-", release="b201", proof="not measured", trial="by hand: x")
+        pins = {"android_pins": {"llama.cpp": "b201"}}
+        for extra, asked in (([tried], False), ([dict(tried, proof="not measured")], True),
+                             ([dict(tried, release="b202")], True), ([dict(tried, devices="Another phone")], True),
+                             ([tried, other], True)):
+            found = self.look([line(), *extra], pins=pins)
+            self.assertEqual(any("checked with b200" in text for _, text in found["yellow"]), asked, extra)
+
     def test_a_source_is_a_link_or_a_file_and_a_measured_form_names_its_records(self):
         os.makedirs(os.path.join(self.root, "results", "trials", "one"))
         for source, proof, wrong in (("results/trials/one; https://example.org", "measured in turns", 0), ("https://example.org", "measured in turns", 1),

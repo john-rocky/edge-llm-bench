@@ -1,11 +1,12 @@
 # MiniCPM5-2B with 8-bit weights on every runtime, Android, v1 (2026-12-19). Public files only.
 # Bits per weight with the scales counted, read from the files (layers / output head / token embedding):
-#   litert-community/MiniCPM5-2B MiniCPM5-2B_int8_v0200.litertlm (sha256 b7e9f597d5)  8.013 / 8.016 / 8.016  one scale per channel
+#   litert-community/MiniCPM5-2B MiniCPM5-2B_int8.litertlm       (sha256 61dafe8840)  8.013 / 8.016 / 8.016  one scale per channel (CPU, 2,546,937,984 bytes)
+#   litert-community/MiniCPM5-2B MiniCPM5-2B_int8_v0200.litertlm (sha256 b7e9f597d5)  8.013 / 8.016 / 8.016  one scale per channel (GPU)
 #   openbmb/MiniCPM5-2B-GGUF     MiniCPM5-2B-Q8_0.gguf           (sha256 c5415f8989)  8.5   / 8.5   / 8.5    blocks of 32
 # The weights are 8 bits in every group on every runtime; the files differ in how many weights share a scale.
 # Accuracy on one common yardstick is not measured yet: until it is, a speed gap here may come from the files
 # (methodology/fairness-rules.md, section 3).
-# The LiteRT-LM file is declared dynamic int8 (litertlm_manifest.json in its repo); how each CPU kernel computes the
+# The LiteRT-LM files are declared dynamic int8 (litertlm_manifest.json in its repo); how each CPU kernel computes the
 # activations is not read here.
 # The text row of each file comes first; its answer is read before any rate is used.
 #   ./bench matrix matrices/dashboard-samebits-v1-android.cells --platform android --campaign <date>-dashboard-samebits-v1-<device>
@@ -15,5 +16,5 @@ android llama.cpp unsloth/Qwen3-0.6B-GGUF short-chat anchor=1 runs=3 file=Qwen3-
 
 # ---- 8 bit ----
 android litert-lm litert-community/MiniCPM5-2B long-context-1024-gen256 backend=gpu engine-build=v0.21.0-pregpu cooldown=300 file=MiniCPM5-2B_int8_v0200.litertlm context-tokens=2048
-android litert-lm litert-community/MiniCPM5-2B long-context-1024-gen256 backend=cpu engine-build=v0.21.0 cooldown=300 file=MiniCPM5-2B_int8_v0200.litertlm context-tokens=2048
+android litert-lm litert-community/MiniCPM5-2B long-context-1024-gen256 backend=cpu engine-build=v0.21.0 cooldown=300 file=MiniCPM5-2B_int8.litertlm context-tokens=2048
 android llama.cpp openbmb/MiniCPM5-2B-GGUF long-context-1024-gen256 cooldown=300 file=MiniCPM5-2B-Q8_0.gguf context-tokens=2048

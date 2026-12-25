@@ -10,7 +10,7 @@ device and place of compute (CPU, GPU, NPU); this program holds the lists and th
 
 Red (exit 1): a runtime that the lists run has no line; a record made after its form was written down ran an older or slower
 form, or a list that the weekly job runs names an older build, and no `kept` line gives the reason.
-Yellow (exit 0): a newer release is pinned, or is out, than the one a form was checked with; a form that no row runs yet; a
+Yellow (exit 0): a newer release is pinned, or is out, than the one a form was checked with and its trials are incomplete; a form that no row runs yet; a
 form that is known and not measured. Each comes with the trial that decides it. Exit 2: the table is not whole.
 
 A lead of one runtime over another gets one of three answers, by what the table knows above the slower one (scripts/form_answers.py): 1, nothing faster is known, the
@@ -228,6 +228,10 @@ def look(lines, root, summary, schedule, pins, lock, windows, linux, upstream=No
         out = (upstream or {}).get(x["runtime"])
         for words, tag in (("pinned", pin), ("out", out if isinstance(out, str) else None)):
             if tag and older(x["release"], tag):
+                tried = [y for y in lines if y["status"] in ("open", "slower") and place_of(y) == place_of(x)
+                         and y["devices"] == x["devices"] and numbers(y["release"]) == numbers(tag)]
+                if tried and all(y["proof"] in form_answers.MEASURED for y in tried):
+                    continue
                 yellow.append((x, f"checked with {x['release']}, {words}: {tag}. To be checked again: "
                                   + (" ; ".join(command(y, x) for y in first) or "read what changed for this place between the two "
                                      "(./bench release-watch), then write the new release and the day into the line")))
