@@ -10,6 +10,7 @@ import re
 import sys
 import tempfile
 import unittest
+import unittest.mock
 
 sys.dont_write_bytecode = True
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -333,6 +334,15 @@ class Made(unittest.TestCase):
         for bad in (package(package="new"), package(shows="-"), package(package="faster"), paired("Qwen3 0.6B")):
             with self.subTest(bad=bad), self.assertRaises(ValueError):
                 self.table(line(), bad)
+
+    def test_a_number_asks_the_table_once(self):
+        row, first, second = {"model": "Qwen3 0.6B"}, [line()], [line(id="o", status="open")]
+        asked = ((row, first, "decode_tps"), (dict(row), first, "decode_tps"), (row, first, "ttft_ms"), (dict(row, model="Qwen3 4B"), first, "decode_tps"), (row, second, "decode_tps"))
+        with unittest.mock.patch.object(board, "_FORM_ANSWERS", {}), unittest.mock.patch.object(form_answers, "answer", side_effect=lambda *x: x) as table:
+            for *of, metric in asked:
+                with unittest.mock.patch.object(board, "form_row", return_value=of):
+                    self.assertEqual(board.form_answer("android", "short-chat", ("llama.cpp", {}), metric), (*of, metric))
+        self.assertEqual([x.args for x in table.call_args_list], [asked[0], *asked[2:]], "only the second question was the same")
 
     def test_joined_gives_the_factor_and_the_lines_it_comes_from(self):
         def of(*lines, metric="decode_tps"):

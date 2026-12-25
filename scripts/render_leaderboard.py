@@ -3419,10 +3419,17 @@ def form_row(plat, task, arm, a):
     return row, lines
 
 
+_FORM_ANSWERS = {}      # what form_answer said: every order, size and note asks again about the same number
+
+
 def form_answer(plat, task, one, metric):
     """What methodology/fastest-forms.tsv knows above one number (form_answers.Answer): how many times faster another public form of its runtime was measured to
     be with this very model and task, on this device and against this release, and the forms whose size nobody measured here."""
-    return form_answers.answer(*form_row(plat, task, *one), metric)
+    row, lines = form_row(plat, task, *one)
+    key = metric, tuple(row.items()), tuple(map(id, lines))
+    if key not in _FORM_ANSWERS:
+        _FORM_ANSWERS[key] = form_answers.answer(row, lines, metric), lines     # with its lines, so that no other line gets the id of one of them
+    return _FORM_ANSWERS[key][0]
 
 
 def _by_package(form):
