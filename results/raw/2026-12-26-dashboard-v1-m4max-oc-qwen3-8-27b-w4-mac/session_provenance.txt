@@ -1,0 +1,7 @@
+ProductName:		macOS
+ProductVersion:		27.0
+BuildVersion:		26A428
+session start 2026-12-26 01:30:40
+cells: results/raw/2026-12-26-dashboard-v1-m4max-oc-qwen3-8-27b-w4-mac/list.cells
+turns: qwen3.8-27b-w4-1k rows=3 launches-per-row=2 gate=off
+turns: qwen3.8-27b-w4-forced rows=3 launches-per-row=2 gate=off
