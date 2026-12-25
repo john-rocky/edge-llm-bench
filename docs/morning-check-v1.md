@@ -70,7 +70,11 @@ is not on the computer of the nights. There the check says so and ends with exit
 
 The newest version of every engine (`scripts/release_watch.py`) is asked in a process of its own, which the sheet waits for 30
 seconds at most; so are the lines of the table of fastest forms that have to be checked again (`scripts/check_again.py`: under
-"Counts"). A release that a step brings onto the lists by itself, or that a pin or a request names, is a line. Those that no step
+"Counts").
+Under "the makers' defaults" the sheet names settings whose passages read differently or could not be read, so read them with
+`python3 scripts/engine_defaults.py`, correct any changed value in `methodology/engine-settings.tsv` and take the row with
+`python3 scripts/engine_defaults.py --take ROW`.
+A release that a step brings onto the lists by itself, or that a pin or a request names, is a line. Those that no step
 has picked up a day after they came out are one call together, and another one only when a further release joins them (or after 14 days).
 
 While a newer version of an engine is on a phone's lists, or one waits for something, everything about it stands in one place

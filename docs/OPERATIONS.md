@@ -47,6 +47,8 @@ and in `LEADERBOARD.md`.
    (`scripts/release_watch.py`). For Core AI it also names the commits on main that touch the export of our model files.
    `python3 scripts/check_again.py` says which lines of `methodology/fastest-forms.tsv` a release, a file or a changed guide of a
    maker puts back to "check again", and how many nobody has looked at for more than 7 days.
+   `python3 scripts/engine_defaults.py` shows which of the makers' passages read differently, so read them side by side,
+   correct the value in `methodology/engine-settings.tsv` wherever it changed and take the row with `python3 scripts/engine_defaults.py --take ROW`.
 2. Bump the pin where the arm is acquired:
    - iOS/Mac: `LITERTLM_TAG` in `ios/BenchmarkApp/scripts/bootstrap.sh`, then
      rebuild the app (`bootstrap.sh` + the xcodebuild command in `CLAUDE.md`)

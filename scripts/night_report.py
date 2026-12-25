@@ -2041,6 +2041,8 @@ print(json.dumps({"releases": [dict(f._asdict(), places=places[f.name]) for f in
 import check_again
 check_again.watch.look = lambda: found      # asked once
 print(json.dumps({"again": check_again.report(sys.argv[1], False)}), flush=True)
+import engine_defaults
+print(json.dumps({"defaults": engine_defaults.report(sys.argv[1], found)}), flush=True)
 """
 
 
@@ -2111,20 +2113,30 @@ def ask_programs(probes):
 
 
 def ask_upstream(probes):
-    """Asks for the newest versions of all engines (release_watch.look) and which lines of the table of fastest forms have to be checked again (check_again.report), in a
-    process of its own: both ask the network for some ten seconds, and the sheet goes on meanwhile -> a function that gives {"releases": [Found as an object, with its
-    places], "again": [sentence]} and never waits beyond UPSTREAM_S."""
+    """Ask for releases, the table of fastest forms and the makers' defaults in one process.
+    Keep each answer as it comes, even if the next one takes us past UPSTREAM_S."""
     if probes.given is not None:        # as of another time
         return lambda: probes.given.get("upstream") or {}
     if not hasattr(release_watch, "look") or not hasattr(check_again, "report"):
-        return lambda: {"again": ["not looked at: this checkout has no scripts/check_again.py yet"]}
+        missing = ["not looked at: this checkout has no scripts/check_again.py yet"]
+        return lambda: {"again": missing, "defaults": missing}
     asked = beside([sys.executable, "-c", UPSTREAM, ROOT, str(UPSTREAM_S + 5)], UPSTREAM_S)
 
     def answer():
-        (lines, _, why), got = asked(), {}
+        (lines, code, why), got = asked(), {}
+        last = ""
         for ln in lines:
-            got.update(json.loads(ln) if ln.startswith('{"') else {})
-        return {"again": [f"not looked at: {why or job.one_line(lines[-1] if lines else 'it said nothing', 200)}"], **got}
+            if ln.startswith('{"'):
+                try:
+                    got.update(json.loads(ln))
+                    last = ""
+                    continue
+                except ValueError:      # stopped in the middle of a line
+                    pass
+            last = job.one_line(ln, 200)
+        reason = why or last or f"the process ended (exit {code}) before answering"
+        missing = [f"not looked at: {reason}"]
+        return {"again": missing, "defaults": missing, **got}
     return answer
 
 
@@ -3694,6 +3706,8 @@ def build(schedule, now, probes, before=None, earlier=None):
               ("whole rehearsals passed", rehearsals())]
     line, turned = pair_directions(now)
     counts.append(("the directions of pairs of launches decide", line))
+    counts += [("the table of fastest forms", x) for x in again[:4] + ([f"{len(again) - 4} more like it"] if len(again) > 4 else [])]
+    counts += [("the makers' defaults", x) for x in up.get("defaults") or []]
     stopped += turned
     if probes.silent:
         stopped.append(f"did not answer in time: {'; '.join(dict.fromkeys(probes.silent))}"
@@ -3739,7 +3753,7 @@ def build(schedule, now, probes, before=None, earlier=None):
     away = {f.id.split(":", 1)[1] for f in findings if f.id.startswith("phone:")}
     silent += [i for i, ks in whose.items() if ks <= away]       # the same nights once more: the phone's own finding counts, or is left out
     return {"since": sorted([*unsure, *(f"lent {k}" for k in lent)]), "silent": silent, "left_out": left_out, "first": first, "page_off": idle, "files": files, "head": head, "parts": parts, "versions": block, "falls": each("logs/dashboard-job/open-falls.json", open_falls, other=[]), "should": should, "ran": ran, "pages": pages, "stopped": stopped, "verdicts": verdicts, "next": nxt + waiting_pairs,
-            "findings": findings, "counts": counts + [("the table of fastest forms", x) for x in again[:4] + ([f"{len(again) - 4} more like it"] if len(again) > 4 else [])]}
+            "findings": findings, "counts": counts}
 
 
 GOOD, HAND, LOST, UNKNOWN = "good", "hand", "lost", "not known"

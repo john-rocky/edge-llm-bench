@@ -1705,6 +1705,7 @@ def upstream_cases(nr):
     swift = found("mlx-swift", ["1.6.0"], "1.7.0", places=["github:ml-explore/mlx-swift"])
     w.given = {"upstream": {"releases": [swift, found("uzu", ["0.4"], "0.5"), found("core-ai", ["2.0"], "2.0", behind=False), found("core-ai main", ["abc"], "def", places=["github:x/core-ai@main"]),
                                          found("litert-lm", ["v0.2.0"], "v0.3.0", places=["github:google-ai-edge/LiteRT-LM"])],
+                            "defaults": ["llama.cpp b3: prompt reuse"],
                             "again": ["lines older than 90 days: 2 of 40", *(f"not looked at: place {i}" for i in range(5))]}}
     with mock.patch.object(nr.Probes, "release", lambda self, repo: asked.append(repo) or whole(self, repo)):
         f = w.facts(at(2))
@@ -1714,6 +1715,10 @@ def upstream_cases(nr):
     ok("google-ai-edge/LiteRT-LM" not in asked and "pytorch/executorch" in asked, "a repository that was read is not asked again, one that was not is")
     ok("mlx-swift 1.7.0: next: a person's step, its request" in f["versions"], "... and each stands in the block on newer versions")
     ok([v for k, v in f["counts"] if k == "the table of fastest forms"] == ["lines older than 90 days: 2 of 40", *(f"not looked at: place {i}" for i in range(3)), "2 more like it"], "the table of fastest forms: a few lines")
+    ok(f["counts"][-2:] == [("the table of fastest forms", "2 more like it"), ("the makers' defaults", "llama.cpp b3: prompt reuse")],
+       "the makers' defaults follow all the counts of fastest forms")
+    w.given["upstream"]["defaults"] = []
+    ok("the makers' defaults" not in dict(w.facts(at(2))["counts"]), "all the same: no line")
     if hasattr(nr.release_road, "PHONE_RUNTIMES"):
         w.row(nr.release_road.NAME, at(2, "06:00"), at(2, "06:01"), words="nothing to do")
         f = w.facts(at(2))
@@ -1740,8 +1745,8 @@ def upstream_cases(nr):
     top = os.path.join(nr.ROOT, "asks")
     os.makedirs(os.path.join(top, "scripts"))
 
-    def answer(watch, again, limit=5):
-        for name, text in (("release_watch", watch), ("check_again", again)):
+    def answer(watch, again, limit=5, defaults="def report(root, found): return [found[0].newest, root[-4:]]"):
+        for name, text in (("release_watch", watch), ("check_again", again), ("engine_defaults", defaults)):
             with open(os.path.join(top, "scripts", f"{name}.py"), "w", encoding="utf-8") as fh:
                 fh.write(text)
         live = nr.Probes()
@@ -1758,13 +1763,21 @@ def look():
 """
     again = "import release_watch as watch\ndef report(root, whole):\n    return [f'{len(watch.look())} places, {whole}', root[-4:]]\n"
     got, _ = answer(watch, again)
-    ok(got == {"releases": [{"name": "uzu", "newest": "0.5", "places": ["pypi:uzu"]}], "again": ["2 places, False", "asks"]}, f"both are asked, the network once ({got})")
+    first = {"releases": [{"name": "uzu", "newest": "0.5", "places": ["pypi:uzu"]}], "again": ["2 places, False", "asks"]}
+    ok(got == dict(first, defaults=["0.5", "asks"]), f"all three are asked, the network once ({got})")
+    got, _ = answer(watch, again, defaults="def report(root, found): return []")
+    ok(got == dict(first, defaults=[]), "a complete answer with no changes")
+    got, _ = answer(watch, again, defaults="raise ValueError('no settings')")
+    ok(got == dict(first, defaults=["not looked at: ValueError: no settings"]), f"the first two answers stand ({got})")
+    got, _ = answer(watch, again, defaults="raise SystemExit(3)")
+    ok(got["again"] == first["again"] and "exit 3" in got["defaults"][0], "a silent exit before the last answer")
     got, took = answer(watch, again.replace("def report(root, whole):", "import time\ndef report(root, whole):\n    time.sleep(60)"), 2)
-    ok(took < 8 and got["releases"] and got["again"] == ["not looked at: no answer in 2 s"], f"one that does not answer: what was said stands, and the sheet goes on ({took:.1f} s)")
+    ok(took < 8 and got["releases"] and got["again"] == got["defaults"] == ["not looked at: no answer in 2 s"], f"one that does not answer: what was said stands, and the sheet goes on ({took:.1f} s)")
     got, _ = answer("raise ValueError('no table')", again)
-    ok(got == {"again": ["not looked at: ValueError: no table"]}, f"one that breaks: its error ({got})")
+    ok(got["again"] == got["defaults"] == ["not looked at: ValueError: no table"], f"one that breaks: its error ({got})")
     with mock.patch.multiple(nr, release_watch=mock.Mock(spec=[]), check_again=None):
-        ok(nr.ask_upstream(nr.Probes())() == {"again": ["not looked at: this checkout has no scripts/check_again.py yet"]}, "a checkout without them: one line")
+        got = nr.ask_upstream(nr.Probes())()
+        ok(got["again"] == got["defaults"] == ["not looked at: this checkout has no scripts/check_again.py yet"], "a checkout without them")
 
 
 def follow_cases(nr):

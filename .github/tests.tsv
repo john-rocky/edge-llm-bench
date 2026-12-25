@@ -166,6 +166,7 @@ release-day-selftest	2	python scripts/test_release_litert_lm_android.py	the Andr
 release-day-selftest	2	python scripts/test_third_party_licenses.py	the third-party notices of the Android archives
 release-day-selftest	1	python scripts/test_release_watch.py	which runtimes have a newer release, and where it is looked for (made-up answers; no network)
 release-day-selftest	1	python scripts/test_check_again.py	which lines of the table of fastest forms have to be checked again (made-up releases and pages; no network)
+release-day-selftest	1	python scripts/test_engine_defaults.py	which settings read differently in the makers' releases (made-up files, no network)
 weekly-job-selftest	101	python scripts/version_trigger_selftest.py	a request to move a pin, from the release to the patch
 release-day-selftest	431	python scripts/dashboard_job_forward_selftest.py	how a firing of the weekly job begins, on the newest main (its own small checkout and origin; no phone, no network)
 release-day-selftest	1	python scripts/test_pin_bump.py	the pin writer
