@@ -56,6 +56,7 @@ import traceback
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.join(ROOT, "scripts"))
+import adb_throttle  # noqa: E402
 import dashboard_post as dp  # noqa: E402
 import switches  # noqa: E402
 from session_check import short  # noqa: E402
@@ -99,22 +100,8 @@ class Held(Exception):
 
 
 def timing_run(path):
-    """Whether a timing run uses this computer: the file holds a line, and the process the line names ("pid N"), if it
-    names one, lives. The evening sends read the same key the same way."""
-    try:
-        with open(path, encoding="utf-8", errors="replace") as fh:
-            line = fh.read(4096).strip()
-    except (OSError, TypeError):
-        return False
-    pid = re.search(r"\bpid[ =](\d+)\b", line)
-    if pid:
-        try:
-            os.kill(int(pid[1]), 0)
-        except (ProcessLookupError, OverflowError):
-            return False
-        except OSError:
-            pass                # it lives, another user's
-    return bool(line)
+    """Whether a timing run uses this computer, as the evening sends see it: a run that only checks answers is none."""
+    return bool(path) and adb_throttle.TimingRun(path).on()
 
 
 def sums(folder, *, regular=False):

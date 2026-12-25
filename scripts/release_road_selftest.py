@@ -3140,7 +3140,7 @@ def twice(w):
 
 @case()
 def timing(w):
-    """git and the reading of numbers wait while a timing run uses this computer; a dead holder holds nothing"""
+    """git and the reading of numbers wait while a timing run uses this computer; a dead holder holds nothing, nor does a run that only checks answers"""
     lock = put(w.temp, "timing", f"a run pid {os.getpid()} since now\n")
     w.paths(mac_timing_lock=str(lock))
     os.environ.update(w.env)
@@ -3157,6 +3157,19 @@ def timing(w):
         for text in ("", f"a run pid {gone.pid} since then\n"):
             lock.write_text(text)
             road.fetch()
+        line = f"another run pid {os.getpid()} since now\n"
+        for end in (".accuracy", ".gpu-alone"):
+            lock.write_text(line)
+            beside = put(w.temp, "timing" + end, line)
+            road.fetch()
+            beside.write_text("an older run\n")
+            try:
+                road.fetch()
+            except rr.Waits as e:
+                assert "a timing run used this computer" in str(e)
+            else:
+                raise AssertionError(f"the line of another run in {end} let it go on")
+            beside.unlink()
 
 
 @case()

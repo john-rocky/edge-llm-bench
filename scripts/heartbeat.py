@@ -37,6 +37,7 @@ import time
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.join(ROOT, "scripts"))
+import adb_throttle  # noqa: E402
 import switches  # noqa: E402
 
 LOGS = "logs/dashboard-job"
@@ -325,19 +326,9 @@ def why_off():
 
 
 def timing_run():
-    """Whether a timing run uses this computer: the file named by mac_timing_lock holds a line, and the process the line names
-    ("pid N"), if it names one, lives. The page job and the evening sends read the same key."""
+    """Whether a timing run uses this computer, by the file that mac_timing_lock names, as the page job and the evening sends see it."""
     path = read_json("ops", "local-paths.json").get("mac_timing_lock")
-    line = read(os.path.expanduser(path)) if isinstance(path, str) and path else ""
-    pid = re.search(r"\bpid[ =](\d+)\b", line)
-    if pid:
-        try:
-            os.kill(int(pid[1]), 0)
-        except (ProcessLookupError, OverflowError):
-            return False
-        except OSError:
-            pass                # it lives, another user's
-    return bool(line)
+    return isinstance(path, str) and bool(path) and adb_throttle.TimingRun(os.path.expanduser(path)).on()
 
 
 def run_after(end):

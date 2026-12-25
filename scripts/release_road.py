@@ -1099,31 +1099,15 @@ class Road:
         return out
 
     def gap(self):
-        """Wait while a timing run uses this computer: the file holds a line, and the process it names ("pid N") lives. One that
+        """Wait while a timing run uses this computer (adb_throttle.TimingRun: a run that only checks answers is none). One that
         goes on for longer than this waits is no failure of the release: it costs none of its tries."""
+        import adb_throttle
         path, limit = os.path.expanduser(self.paths.get("mac_timing_lock", "")), time.monotonic() + START_LIMIT_S
-        while path:
-            try:
-                with open(path, encoding="utf-8", errors="replace") as fh:
-                    line = fh.read(4096).strip()
-            except OSError:
-                return
-            pid = re.search(r"\bpid[ =](\d+)\b", line)
-            if not line or (pid and not self.alive(int(pid[1]))):
-                return
+        run = adb_throttle.TimingRun(path)
+        while path and run.on():
             if time.monotonic() > limit:
                 raise Waits(f"a timing run used this computer for {START_LIMIT_S // 60} minutes; the next tick asks again")
             time.sleep(2)
-
-    @staticmethod
-    def alive(pid):
-        try:
-            os.kill(pid, 0)
-        except ProcessLookupError:
-            return False
-        except OSError:
-            pass
-        return True
 
     def git(self, *args, what="git", index=None, ok=(0,)):
         rc, out = self.dp.git(self.top, "-c", "gc.auto=0", "-c", "maintenance.auto=false", *args, index=index, timeout=900)
@@ -3130,9 +3114,9 @@ class Road:
             self.export()
         parts, held = [], False
 
-        def place(rel):     # what is on main already needs no landing: it comes behind what does
+        def place(rel):     # what is on main already needs no landing: it comes behind what does, whose turn a timing run may cut short
             laid = rel.round == 1 and not rel.step("prepared") and bool(self.lines_on(rel, tip))
-            return laid, rel.runtime, self.vt.version_key(rel.runtime, rel.version), rel.round
+            return bool(rel.step("landed")) or laid, laid, rel.runtime, self.vt.version_key(rel.runtime, rel.version), rel.round
         for rel in sorted(known.values(), key=place):
             if rel.state.get("closed"):
                 continue

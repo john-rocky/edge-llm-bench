@@ -1253,6 +1253,9 @@ def killed_cases(tmp):
        "a line of a process that is gone, no key, no file: no timing run")
     write(w.lock, "a sitting without a pid\n")
     ok(pj.timing_run(w.lock), "a line that names no process counts")
+    write(w.lock + ".accuracy", "a sitting without a pid\n")
+    ok(not pj.timing_run(w.lock), "a run that only checks answers holds nothing up: its line stands in a second file too")
+    os.remove(w.lock + ".accuracy")
     os.remove(w.lock)
 
 
