@@ -228,6 +228,8 @@ def select_cells(cells_file, device_id, key, all_runtimes=False, gpu=None):
             skips.append((cell, "llama.cpp-opencl-needs-an-adreno-gpu", None))
         elif opts.get("anchor"):
             skips.append((cell, "no-session-anchor-on-ddp", None))
+        elif opts.get("set"):
+            skips.append((cell, "settings-not-wired-on-ddp", None))
         elif opts.get("battery-max"):
             skips.append((cell, "battery-stop-not-wired-on-ddp", None))
         elif (cell["runtime"] != "executorch" and not cell["task"].startswith("native-benchmark-")   # it pushes this file

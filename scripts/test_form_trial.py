@@ -248,6 +248,81 @@ class Plan(Repository):
         self.assertGreater(ft.trials(self.root)["cpu-b200"]["minutes"], (12 * 300 + 12 * 120) / 60)
 
 
+class Settings(Repository):
+    """set= in a list: another flag of the engine."""
+    ROW = "android llama.cpp org/Tiny-1B-GGUF {task} file=Tiny-1B-Q4_K_M.gguf{more}"
+
+    def test_a_trial_of_a_setting(self):
+        """The difference between the two rows of the column `trial` is tried with two models, the lists' own setting beside it."""
+        rows = " | ".join(self.ROW.format(task="short-chat", more=more) for more in ("", " set=threads:6"))
+        self.write([line("cpu"), line("six", status="open", form="6 threads", since="-", release="-", proof="not measured", trial=rows)])
+        self.assertEqual(self.plan("six")[:2], (["six-forms"], {}))
+        cells = [ft.cell_of(x) for x in self.cells("six-forms")]
+        self.assertEqual(([c.opts.get("set") for c in cells], len({c.model for c in cells})), ([None, "threads:6"] * 4, 2))
+        self.assertEqual(self.plan("six", lab="lab-1")[1], {"six": "the driver of the rented phones takes no set= yet"})
+        trial = ft.trials(self.root)["six-forms"]
+        self.assertEqual(ft.list_patch(self.root, line("cpu"), trial), ("", ["every row of the place gets its settings from android/bench/run_cell.py: enter threads:6 there"]))
+
+    def test_the_command(self):
+        import run_cell
+        base = ("llama.cpp", None, "/m.gguf", "short-chat", "/p.txt", 128, None, None)
+        plain, new = run_cell.engine_command(*base)[0], run_cell.engine_command(*base, settings="threads:6+ubatch:60")[0]
+        self.assertEqual(new, plain.replace(" -t 4 ", " -t 6 ") + " -ub 60")
+        gpu = ("llama.cpp", "gpu", "/m.gguf", "short-chat", "/p.txt", 128, None, None)
+        with patch.object(run_cell, "script_settings", return_value={"threads": 4}):
+            side = run_cell.engine_command(*gpu, engine_dir="/e/b1-snapdragon", settings="ubatch:512")[0]
+        self.assertEqual((side.count("-ub "), "-ub 512" in side), (1, True))
+        pte = ("executorch", "xnnpack", "/m/org_Qwen3-0.6B-x-ctx2048_Qwen3-0.6B-x-ctx2048.pte", "short-chat", "/p.txt", 128, None, 2048)
+        plain, new = run_cell.engine_command(*pte)[0], run_cell.engine_command(*pte, settings="threads:6")[0]
+        self.assertEqual(new, plain.replace("--cpu_threads=4", "--cpu_threads=6"))
+        self.assertEqual(new.count("--cpu_threads="), 1)
+        self.assertLess(new.index("--cpu_threads=6"), new.index("2>"))
+        with patch.object(run_cell, "executorch_threads_flag", return_value=""):
+            self.assertEqual(run_cell.engine_command(*pte, settings="threads:6")[0], new)
+        for wrong in (dict(runtime="litert-lm", task="short-chat", text="threads:4"), dict(runtime="llama.cpp", task="short-chat", text="threads:4+threads:6"),
+                      dict(runtime="llama.cpp", task="native-benchmark-1024x256", text="checkpoints:0"), dict(runtime="executorch", task="native-benchmark-1024x256", text="threads:4"),
+                      dict(runtime="llama.cpp", task="short-chat", text="threads:4;reboot"), dict(runtime="llama.cpp", task="short-chat", text="threads:0"),
+                      dict(runtime="llama.cpp", task="short-chat", text="threads:99999"), dict(runtime="executorch", task="short-chat", text="threads:0")):
+            with self.assertRaises(ValueError, msg=wrong):
+                ft.validate_cells.settings_of("android", **wrong)
+
+    def test_a_setting_that_the_row_has_already(self):
+        """The two sides of a trial would be one form."""
+        import run_cell
+        for text in ("threads:4", "threads:04"):
+            with self.assertRaisesRegex(SystemExit, "nothing to compare"):
+                run_cell.engine_command("llama.cpp", None, "/m.gguf", "short-chat", "/p.txt", 128, None, None, settings=text)
+        run_cell.engine_command("llama.cpp", None, "/m.gguf", "short-chat", "/p.txt", 128, None, None, settings="threads:4+ubatch:60")
+
+    def test_its_captures_stay_apart(self):
+        import run_campaign
+        out = self.root / "out"
+        out.mkdir()
+        cells = [dict(runtime="llama.cpp", model_id="org/Tiny", task="short-chat", opts=dict(file="x.gguf", **more)) for more in ({}, {"set": "threads:6"})]
+        for cell in cells:
+            stem = run_campaign.capture_stem("llama.cpp", None, "org/Tiny", "short-chat", "x.gguf", settings=cell["opts"].get("set"))
+            (out / f"{stem}_2026-12-03T01-00-00.000000_run1.json").write_text("{}")
+        self.assertEqual([len(run_campaign.cell_records(cell, str(out))) for cell in cells], [1, 1])
+        self.assertEqual(len({run_campaign.cell_id(cell) for cell in cells}), 2)
+
+    def test_a_list_of_the_regular_runs_has_none(self):
+        for name, wants in (("trial.cells", ""), ("dashboard-x.cells", "set= is for a trial")):
+            path = self.root / name
+            path.write_text(self.ROW.format(task="short-chat", more=" set=threads:6") + "\n")
+            self.assertIn(wants, str(ft.validate_cells.validate_file(str(path))))
+            self.assertEqual("set=" in str(ft.validate_cells.validate_file(str(path))), bool(wants))
+
+    def test_no_summary_counts_it(self):
+        """The same record twice, once with a setting."""
+        import build_summary
+        records = [({"conditions": more}, str(i)) for i, more in enumerate(({}, {"settings": "threads:6"}))]
+        seen = []
+        with patch.object(build_summary, "iter_device_records", lambda **kw: [("f", record, key) for record, key in records]), \
+                patch.object(build_summary, "device_row", lambda f, d, *a, **kw: seen.append(d) and None):
+            build_summary.build_device(raw_dirs=["x"], out_dir=str(self.root / "summary"))
+        self.assertEqual(seen, [{"conditions": {}}])
+
+
 class Run(Repository):
     def said(self, *args, **more):
         out = io.StringIO()

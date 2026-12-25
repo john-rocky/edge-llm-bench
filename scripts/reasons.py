@@ -4,6 +4,7 @@ import re
 
 REASONS = {     # any other one is shown as it is written, without its hyphens
     "runtime-not-wired-on-ddp": "this runtime was not started on the cloud phone",
+    "settings-not-wired-on-ddp": "this setting of the engine cannot be given on the cloud phone",
     "side-build-not-wired-on-ddp": "this build was not started on the cloud phone",
     "warm-regime-not-supported": "this row needs a second run in one process, which the runtime cannot do here",
     "model-file-not-staged": "the model file was not on the machine",

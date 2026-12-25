@@ -87,6 +87,28 @@ METAL_BUILD = re.compile(r"v\d+(\.\d+)+-metal")
 BESIDE_TAG = re.compile(r"^(v?\d+(\.\d+)+|b\d+(-snapdragon)?|own-[a-z0-9][a-z0-9._-]*)$")
 
 
+# set=: settings of an engine other than the ones that the lists run it with, for a trial of them (scripts/form_trial.py): names and
+# whole numbers, "threads:6" or "threads:6+ubatch:512". {(platform, runtime): {name: (the engine's flag, the smallest number, the largest)}}
+SETTINGS = {("android", "llama.cpp"): {"threads": ("-t {}", 1, 16), "ubatch": ("-ub {}", 1, 8192), "checkpoints": ("--ctx-checkpoints {}", 0, 1024)},
+            ("android", "executorch"): {"threads": ("--cpu_threads={}", 1, 16)}}
+
+
+def settings_of(platform, runtime, task, text):
+    """The flags that set=<text> asks for, {name: flag}; ValueError where the runner, the engine's tool or the text has none."""
+    known, out = SETTINGS.get((platform, runtime), {}), {}
+    for part in text.split("+"):
+        m = re.fullmatch(r"([a-z]+):(\d{1,5})", part)
+        if not m or m[1] not in known or m[1] in out:
+            raise ValueError(f"set={text}: {part!r} is no setting of a {platform} {runtime} row (it takes {', '.join(known) or 'none'}, each once, as name:number)")
+        flag, low, high = known[m[1]]
+        if not low <= int(m[2]) <= high:
+            raise ValueError(f"set={text}: {m[1]} is a number from {low} to {high}")
+        out[m[1]] = flag.format(int(m[2]))
+    if task.startswith("native-benchmark-") and (runtime == "executorch" or "checkpoints" in out) or ENDURANCE_TASK.match(task):
+        raise ValueError(f"set={text}: the tool of {task} has no such flag")
+    return out
+
+
 def beside_builds(runtime, backend, tag):
     """The engine-build= labels an Android row with beside=<tag> can name: the side build of that release, and on the
     GPU of LiteRT-LM its GPU build <tag>-pregpu too, the kind the pinned GPU rows run. llama.cpp's Snapdragon file
@@ -185,6 +207,7 @@ STR_KEYS = {"exclude", "exclude-on", "file", "backend", "recipe", "thinking", "e
             # "<arm> <tag>" and takes only records stamped engineVersion=<tag>; the standing cell of the same arm
             # and model leaves those records out (docs/dashboard-cells-v1.md, "A newer release beside the pinned row")
             "beside",
+            "set",      # SETTINGS
             # DDP only: two rows with one pair=<label> (an old and a new file of one model, or one file on two engine
             # builds) run as one lab job on one unit, launches alternating, so their timing compares
             # (android/ddp/run_ddp.py; other routes run the rows as usual); with turns= as two rows of that job
@@ -444,7 +467,7 @@ def cell_key(plat, rt, mid, task, opts):
             # a beside= line is another slot of the same cell (the newer release's records)
             opts.get("beside", ""),
             # a thread count that was asked for (another arm)
-            opts.get("cpu-threads", "")) + ((opts["sampler"],) if "sampler" in opts else ())
+            opts.get("cpu-threads", "")) + ((opts["sampler"],) if "sampler" in opts else ()) + ((opts["set"],) if "set" in opts else ())
 
 
 # the processors of the bench's Windows PC (Core Ultra 9 386H, no second thread on any of its cores)
@@ -969,6 +992,13 @@ def validate_file(path, catalog=None, require_anchor=False, schedule_path=DEFAUL
                                         f"(registered: {', '.join(sorted(mlx_programs())) or 'none'}), so this line does not "
                                         "run: scripts/build_mac_beside.py builds its Mac program and registers it")
                 mac_line = (rt, mid, task, opts)
+            if "set" in opts:
+                try:
+                    settings_of(plat, rt, task, opts["set"])
+                except ValueError as e:
+                    errors.append(f"{where}: {e}")
+                if os.path.basename(path).startswith("dashboard-"):
+                    errors.append(f"{where}: set= is for a trial only")
             if opts.get("beside") and plat == "ios":
                 errors.append(f"{where}: an ios row takes no beside=: the phone holds one app, and the runner would measure its "
                               "version under the other's name (scripts/iphone_beside.py runs two apps from a list without beside=)")

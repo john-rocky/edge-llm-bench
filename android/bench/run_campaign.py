@@ -410,6 +410,8 @@ def run_cell_once(cell, out_dir, runs, rnd=None, launch=None, gate_timed_out=Fal
         cmd += ["--context-tokens", cell["opts"]["context-tokens"]]
     if cell["opts"].get("battery-max"):
         cmd += ["--battery-max", cell["opts"]["battery-max"]]     # before the second launch of a llama-bench run
+    if cell["opts"].get("set"):
+        cmd += ["--set", cell["opts"]["set"]]
     if cell["opts"].get("ubatch"):
         cmd += ["--ubatch", cell["opts"]["ubatch"]]
     if cell["opts"].get("regime"):
@@ -438,7 +440,7 @@ def run_cell_once(cell, out_dir, runs, rnd=None, launch=None, gate_timed_out=Fal
             # a side build's line names its arm (llama.cpp-npu …), every other line keeps
             # the bare runtime it always had
             # a newer release's line says which of a model's files it means (scripts/beside_failures.py)
-            identity = (cell_id(cell, True) if rnd is not None or cell["opts"].get("beside") else
+            identity = (cell_id(cell, True) if rnd is not None or cell["opts"].get("beside") or cell["opts"].get("set") else
                         f"{arm_of(cell) if {'engine-build', 'drafter'} & set(cell['opts']) else cell['runtime']} "
                         f"{cell['model_id']} {cell['task']}")
             fh.write(f"{identity} rc={rc}\n")
@@ -552,6 +554,8 @@ def cell_id(cell, round_mode=False):
     if cell["opts"].get("beside"):
         # a beside= row is another cell than the pinned row it copies (its own captures, capture_stem)
         legacy += f" beside={cell['opts']['beside']}"
+    if cell["opts"].get("set"):
+        legacy += f" set={cell['opts']['set']}"
     if not round_mode and (not cell["opts"].get("context-tokens") or cell["task"].startswith(("native-", "endurance-"))):
         return legacy
     return (legacy + " " +
@@ -567,7 +571,7 @@ def cell_records(cell, out_dir):
     regime = opts.get("regime", "cold")
     stem = capture_stem(cell["runtime"], opts.get("backend"), cell["model_id"],
                         cell["task"], opts.get("file"), ctx, ynnpack=ynnpack_option(opts),
-                        regime=regime, beside=opts.get("beside"), drafter=opts.get("drafter"))
+                        regime=regime, beside=opts.get("beside"), drafter=opts.get("drafter"), settings=opts.get("set"))
     paths = glob.glob(os.path.join(out_dir, stem + "_*.json"))
     if regime != "warm":
         # the cold pattern <stem>_*.json also matches the warm captures <stem>__warm_*.json
@@ -575,6 +579,8 @@ def cell_records(cell, out_dir):
     if not opts.get("beside"):
         # ... and a beside row's captures <stem>__beside<tag>[__warm]_*.json (capture_stem)
         paths = [p for p in paths if not os.path.basename(p)[len(stem):].startswith("__beside")]
+    if not opts.get("set"):
+        paths = [p for p in paths if not os.path.basename(p)[len(stem):].startswith("__set-")]
     return sorted(paths)
 
 
@@ -938,7 +944,7 @@ def planned_command(cell, own_link=True, bench_phase=None, flat_build=None, phon
         engine_build=opts.get("engine-build") or flat_build, bench_phase=bench_phase, regime=opts.get("regime", "cold"),
         drafter=opts.get("drafter"), drafter_dev=drafter_dev(cell),
         two_pass=counts_second_pass(cell["runtime"], cell["task"]), ubatch=int(opts["ubatch"]) if opts.get("ubatch") else None,
-        phone=phone, passes=1 if cell.get("first_pass_only") else None)
+        settings=opts.get("set"), phone=phone, passes=1 if cell.get("first_pass_only") else None)
     command, binary, sampler, _ = plan.command
     if record is not None:
         record.update(plan.record)

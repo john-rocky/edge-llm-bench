@@ -140,7 +140,7 @@ import ortgenai_recipe  # noqa: E402  (stdlib lookup of the recipe registry)
 from bench_common import plain_arm  # noqa: E402
 from phone_host_gate import WAIT_TOOL, host_stage, report  # noqa: E402
 import validate_cells  # noqa: E402
-from validate_cells import beside_builds, drafter_build, named_on_phone, size_exceptions, stamped_release  # noqa: E402
+from validate_cells import beside_builds, settings_of, drafter_build, named_on_phone, size_exceptions, stamped_release  # noqa: E402
 
 DEV_DIR = "/data/local/tmp/llmbench"
 # ONNX Runtime GenAI: ortgenai_run + model_benchmark + the AAR's libonnxruntime-genai.so
@@ -1641,7 +1641,7 @@ def litert_marker(model_dev, arm, side_build):
 
 
 def capture_stem(runtime, backend, model_id, task, file_hint=None,
-                 context_tokens=None, round_mode=False, ynnpack=None, regime="cold", beside=None, drafter=None):
+                 context_tokens=None, round_mode=False, ynnpack=None, regime="cold", beside=None, drafter=None, settings=None):
     arm = arm_name(runtime, backend, ynnpack, drafter)
     stem = f"{arm}_{model_id.replace('/', '_')}_{task}"
     # Preserve legacy filenames, including native/endurance captures. The new
@@ -1653,6 +1653,8 @@ def capture_stem(runtime, backend, model_id, task, file_hint=None,
     # cell on another build: a name of its own, so its captures never mix with the pinned row's
     if beside:
         stem += f"__beside{beside}"
+    if settings:      # a set= row: the same cell with other settings of the engine
+        stem += f"__set-{settings.replace(':', '')}"
     # A warm row's captures keep a name of their own, so run_campaign.cell_records (and the gate's
     # quarantine) never mix them with the cold captures of the same cell; cold names are unchanged.
     if regime == "warm":
@@ -2004,7 +2006,7 @@ def dry_run(args, arm, engine_dir):
                                               engine_dir=engine_dir, ynnpack=args.ynnpack,
                                               engine_build=args.engine_build, regime=args.regime,
                                               drafter=args.drafter, drafter_dev=drafter_path(args),
-                                              two_pass=counts_second_pass(args.runtime, args.task), ubatch=args.ubatch,
+                                              two_pass=counts_second_pass(args.runtime, args.task), settings=args.set, ubatch=args.ubatch,
                                               phone=phone_settings.phone_of(args.serial), passes=passes_asked(args))
     mask = phone_settings.cpu_mask(args.runtime, phone_settings.phone_of(args.serial), CPU_MASK)
     affinity = f"taskset {mask} " if mask else ""
@@ -2019,7 +2021,7 @@ def dry_run(args, arm, engine_dir):
         launches = [{"phase": phase, "command": shell(engine_command(
             args.runtime, args.backend, model_cmd, args.task, prompt_dev, budget, args.max_tokens,
             args.context_tokens, engine_dir=engine_dir, ynnpack=args.ynnpack, engine_build=args.engine_build,
-            bench_phase=phase, ubatch=args.ubatch)[0])} for phase in LLAMA_BENCH_PHASES]
+            bench_phase=phase, settings=args.set, ubatch=args.ubatch)[0])} for phase in LLAMA_BENCH_PHASES]
     plan.update(command=launches[0]["command"] if launches else shell(cmd),
                 binary=(side_path(engine_dir, SIDE_DIRS[args.runtime][0], binname) if engine_dir
                         else f"{DEV_DIR}/{binname}"), sampler=sampler)
@@ -2534,6 +2536,9 @@ def main():
                     help="a cells line's beside=<tag>: the newer release beside the pinned row; needs "
                          "--engine-build <tag> (the same label; or <tag>-pregpu for litert-lm on the GPU), and its "
                          "captures get a name of their own")
+    ap.add_argument("--set", default=None, metavar="NAME:NUMBER[+...]",
+                    help="a cells line's set=: settings of the engine for a trial of them (validate_cells.SETTINGS); the record "
+                         "names them (conditions.settings) and stands in no table")
     ap.add_argument("--engine-build", default=None,
                     help=f"side build on the device, {ENGINES_DIR}/<tag> (an android/engine-pins.json "
                          "key): llama.cpp's {bin,lib}, a LiteRT-LM build flat (the NPU build, or a "
@@ -2620,6 +2625,11 @@ def main():
         ap.error("--drafter-file names llama.cpp's helper model for --drafter")
     if args.beside and args.task.startswith("endurance-"):
         ap.error("--beside takes no endurance task: its driver runs the flat pinned build")
+    if args.set:
+        try:
+            settings_of("android", args.runtime, args.task, args.set)
+        except ValueError as e:
+            ap.error(str(e))
     if args.beside and args.engine_build not in beside_builds(args.runtime, args.backend, args.beside):
         ap.error("--beside <tag> runs a side build of that release: pass --engine-build <tag> with the same "
                  "label, <tag>-pregpu for litert-lm on the GPU or <tag>-snapdragon for llama.cpp on the CPU (its android/engine-pins.json entry; the session's "
@@ -2771,7 +2781,7 @@ def main():
         args.runtime, args.backend, model_cmd, args.task,
         prompt_dev, budget, args.max_tokens, args.context_tokens, engine_dir=engine_dir,
         ynnpack=args.ynnpack, engine_build=args.engine_build, regime=args.regime,
-        drafter=args.drafter, drafter_dev=drafter_path(args), two_pass=two_pass, ubatch=args.ubatch,
+        drafter=args.drafter, drafter_dev=drafter_path(args), two_pass=two_pass, settings=args.set, ubatch=args.ubatch,
         phone=dev.get("modelIdentifier"), passes=passes_asked(args))
     cmd, binname, sampler, ctx_note = plan.command
     if model_bytes is not None:     # a file above this phone's limit that runs by name: only the content its line names
@@ -2797,7 +2807,7 @@ def main():
     if two_launch:
         phases = [settings("android", sys.modules[__name__], args.runtime, args.backend, model_cmd, args.task,
                            prompt_dev, budget, args.max_tokens, args.context_tokens, engine_dir=engine_dir,
-                           ynnpack=args.ynnpack, engine_build=args.engine_build, bench_phase=phase, ubatch=args.ubatch)
+                           ynnpack=args.ynnpack, engine_build=args.engine_build, bench_phase=phase, settings=args.set, ubatch=args.ubatch)
                   for phase in LLAMA_BENCH_PHASES]
         phase_cmds = [(name, part.command[0]) for name, part in zip(LLAMA_BENCH_PHASES, phases)]
         plan = settings("phases", phases)
@@ -3197,7 +3207,7 @@ def main():
         stamp = now.strftime("%Y-%m-%dT%H-%M-%S.%f")
         stem = capture_stem(args.runtime, args.backend, args.model_id, args.task,
                             args.file, args.context_tokens, args.round_index is not None,
-                            ynnpack=args.ynnpack, regime=args.regime, beside=args.beside, drafter=args.drafter)
+                            ynnpack=args.ynnpack, regime=args.regime, beside=args.beside, drafter=args.drafter, settings=args.set)
         console_name = f"{stem}_{stamp}_run{i}.log"
         with open(os.path.join(args.out, console_name), "w") as fh:
             fh.write(console)
@@ -3230,6 +3240,7 @@ def main():
                            **({"contextTokensBasis": LLAMA_BENCH_CONTEXT_BASIS}
                               if binname == "llama-bench" else {}),
                            **({"deviceReservation": reservation} if reservation else {}),
+                           **({"settings": args.set} if args.set else {}),
                            **({"promptVersion": prompt_ver} if prompt_ver else {}),
                            **(llama_chat_conditions(model_dev, two_pass)
                               if args.runtime == "llama.cpp"

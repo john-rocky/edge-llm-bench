@@ -13,8 +13,9 @@
 
 A trial is a list of rows: two models in two tasks, each once in the present form and once in the new one, three counted launches
 of each (A B, B A, A B). A model file belongs to one model, so its trial has that model alone. The new form can be another
-release, another build of the same release, or another file of the model. `plan` measures nothing. It says how long the
-trial takes and what it costs, and names every row that gets none, with the reason.
+release, another build of the same release, another file of the model, or on an attached Android phone another setting of the engine
+(set= in a list). `plan` measures nothing. It says how long the trial takes and what it costs, and names every row that gets none, with
+the reason.
 A trial that by this estimate would hold an attached phone for more than 90 minutes is cut into pieces of at most that, which can run on
 different days. The estimate counts the anchor rows that every sitting on a phone runs first, and no wait for the phone. The two
 forms of a model and task stay in one piece, in turns, also where the anchor rows then bring it above the 90 minutes.
@@ -238,11 +239,13 @@ def trial_pairs(line, root, cells, sizes):
                      "neither its column `shows` nor the weekly lists tell which of the two rows is the new form")
         pairs.append((both[fit.index(False)], both[fit.index(True)]))
     differ = {k for a, b in pairs for k in a.opts.keys() | b.opts.keys() if a.opts.get(k) != b.opts.get(k)}
-    if all(a.model == b.model for a, b in pairs) and differ <= {"engine-build", "beside"}:      # another build: any model can show it
-        change = {k: pairs[0][1].opts.get(k) for k in ("engine-build", "beside")}
+    if all(a.model == b.model for a, b in pairs) and differ <= {"engine-build", "beside", "set"}:      # another build or setting: any model can show it
+        change = {k: pairs[0][1].opts.get(k) for k in differ | {"engine-build", "beside"}}
         if change["engine-build"] and not change["beside"]:
             change["beside"] = change["engine-build"].removesuffix("-pregpu") if line["runtime"] == "litert-lm" else change["engine-build"]
-        rows = four([c for c in cells if c.opts.get("engine-build") != change["engine-build"]], sizes) or [a for a, _ in pairs]
+        if "set" in differ and "engine-build" not in differ:
+            change = {"set": change["set"]}
+        rows = four([c for c in cells if any(c.opts.get(k) != v for k, v in change.items() if k != "beside")], sizes) or [a for a, _ in pairs]
         return [(c, with_opts(c, **change)) for c in rows]
     return [(with_opts(a, runs=None), with_opts(b, runs=None)) for a, b in pairs]
 
@@ -371,6 +374,8 @@ def make(line, due, root, device=None, lab=None):
     pairs = pairs_of(line, due, root, key)
     if line["platform"] == "ios" and any("beside" in b.opts for _, b in pairs):
         raise No("the iPhone's runner reads no beside=")
+    if lab and any("set" in c.opts for pair in pairs for c in pair):
+        raise No("the driver of the rented phones takes no set= yet")
     runs = RUNS + any(builds_cache(c) for pair in pairs for c in pair)
     named = {"runs": runs, **({"cooldown": LAB_REST, "turns": "trial"} if lab else {})}
     texts = [text_of(c, **named) for pair in pairs for c in pair]
@@ -603,7 +608,8 @@ def launches_of(root, trial, folders):
             a, b = found[0]
             sides = [side for side, c in ((PRESENT, a), (NEW, b)) if (row["model_id"], row["runtime"]) == (c.model, arm(c))
                      and (a.opts.get("file") == b.opts.get("file") or render_dashboard.same_file(c.platform, c.model, c.opts.get("file"), row["model_file"]))
-                     and (row["engine_version"] == b.opts.get("beside")) == ("beside" in c.opts)]
+                     and (row["engine_version"] == b.opts.get("beside")) == ("beside" in c.opts)
+                     and ((record.get("conditions") or {}).get("settings") or None) == c.opts.get("set")]
             if len(sides) != 1:
                 raise No(f"{source}: it is not to be told which of the two forms it ran")
             why = render_leaderboard.why_not_counted(row) or ("the engine built its cache" if row["first_ever"] == "True" else "")
@@ -754,7 +760,10 @@ def list_patch(root, line, trial):
     """(the patch that gives the weekly rows of the place the new form, [what it cannot do])."""
     if trial["kind"] == "file":
         return "", ["the model list (models/tracked-models.json) names the files of the weekly rows: enter the new one there"]
-    change = {k: v for k, v in cell_of(trial["pairs"][0][1]).opts.items() if k == "engine-build"}
+    present, new = (cell_of(text).opts for text in trial["pairs"][0])
+    if "set" in new:
+        return "", [f"every row of the place gets its settings from android/bench/run_cell.py: enter {new['set']} there"]
+    change = {k: v for k, v in new.items() if k == "engine-build" and v != present.get(k)}
     if not change:
         return "", ["the weekly rows run the pinned release: move the pin (docs/OPERATIONS.md)"]
     patches, no = {}, []

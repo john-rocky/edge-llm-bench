@@ -335,8 +335,35 @@ def phases(parts):
     return s
 
 
-def android(d, *args, **kwargs):
+def with_settings(d, cmd, runtime, task, settings):
+    """A command of engine_command with the flags of set=<settings>: a flag that is there gets the new number, another one is added."""
+    flags, before = d.settings_of("android", runtime, task, settings), cmd
+    same = f"set={settings}: the row runs with that already, so there is nothing to compare"
+    if runtime == "executorch":
+        end = f" 2>{d.EXECUTORCH_STDERR}"
+        if "/llama_main " not in cmd or cmd.count(end) != 1:
+            raise SystemExit(f"set={settings}: only ExecuTorch's llama_main takes it")
+        for flag in flags.values():
+            cmd, n = re.subn(rf" {flag.partition('=')[0]}=\d+(?= )", f" {flag}", cmd)
+            cmd = cmd if n else cmd.replace(end, f" {flag}{end}")
+        if cmd == before:
+            raise SystemExit(same)
+        return cmd
+    for flag in flags.values():
+        name = re.escape(flag.split()[0])
+        cmd, n = re.subn(rf"(?<= ){name} \d+(?= |$)", flag, cmd)
+        cmd += "" if n else f" {flag}"
+    if cmd == before:
+        raise SystemExit(same)
+    return cmd
+
+
+def android(d, *args, settings=None, **kwargs):
     command = _phone(d, *args, **kwargs)
+    if settings:
+        runtime = args[0] if args else kwargs["runtime"]
+        task = args[3] if len(args) > 3 else kwargs["task"]
+        command = (with_settings(d, command[0], runtime, task, settings), *command[1:])
     words = shlex.split(command[0])
     if words[:2] == ["sh", "-c"]:
         words = shlex.split(words[2])

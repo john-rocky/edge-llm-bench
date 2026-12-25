@@ -1776,6 +1776,8 @@ def build_device(raw_dirs=None, out_dir=None, every=False):
     rows = committed_rows(left_out_records(ROOT)) if raw_dirs is None else []
     screens = {}    # campaign dir -> its text_screen.json (text_screen_of)
     for f, d, key in iter_device_records(raw_dirs=raw_dirs, with_source_key=True, exclude_comparisons=not every):
+        if (d.get("conditions") or {}).get("settings"):
+            continue
         row = device_row(f, d, screens, raw_dirs=raw_dirs)
         if row is not None:
             rows += launch_pass_rows(with_record(row, key), f, d)
