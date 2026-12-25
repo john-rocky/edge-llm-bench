@@ -176,8 +176,11 @@ def shown_first_token(r, steps):
     prompt = tokens / rate * 1e3
     if own:
         return FirstToken(*[before + prompt + own] * 3)
-    alike, longest = steps().median(r), own_bound(r) or steps().longest(r)
+    bound = own_bound(r)
+    alike, longest = steps().median(r), bound or steps().longest(r)
     value = prompt + alike if alike else shown
+    if bound:       # an average step can be longer than the engine's own clock allows this first one
+        value = min(value, prompt + bound)
     return FirstToken(min(prompt, value), value, max(before + prompt + longest, value) if longest else None)
 
 

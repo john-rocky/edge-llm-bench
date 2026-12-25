@@ -406,6 +406,10 @@ class FirstToken(unittest.TestCase):
         # one engine for all passes, on the Mac: the pass has a bound of its own
         got, = self.summary(self.run_of("mac", "litert-lm", 510, cold=False, most=45, harness_stamp="yardstick" + prompt_clock.ONE_ENGINE))
         self.assertEqual([got[k] for k in ("ttft_ms", "ttft_how", "ttft_least_ms", "ttft_most_ms")], ["510", "estimate", "500.0", "545.0"])
+        # and that bound is shorter than a mean step where the prompt's last step already gives the first token
+        got, = self.summary(self.run_of("mac", "litert-lm", 510, cold=False, most=2, harness_stamp="yardstick" + prompt_clock.ONE_ENGINE))
+        self.assertEqual([got[k] for k in ("ttft_ms", "ttft_how", "ttft_least_ms", "ttft_most_ms", "ttft_engine_ms")],
+                         ["502.0", "estimate", "500.0", "502.0", "510"])
 
     def test_every_engine_counts_from_the_question(self):
         keys = ("ttft_ms", "ttft_how", "ttft_least_ms", "ttft_most_ms", "ttft_engine_ms")
