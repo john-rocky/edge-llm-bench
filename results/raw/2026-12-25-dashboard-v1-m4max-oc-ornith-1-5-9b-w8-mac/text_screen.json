@@ -1,0 +1,68 @@
+{
+ "schema": "text-screen.v1",
+ "written_at": "2026-12-25T16:13:15+09:00",
+ "written_by": "scripts/session_check.py 956ec3579",
+ "about": "scripts/session_check.py's text screen of this dir's Mac / iPhone text cells without a runner text check: the reply proxies per run (run_rules, by record id; [] = passed), read by scripts/build_summary.py into results/summary text_check (docs/session-check-v1.md)",
+ "rules": [
+  "reply-empty",
+  "reply-loop",
+  "reply-off-task"
+ ],
+ "cells": {
+  "litert-lm litert-community/Ornith-1.5-9B/Ornith-1.5-9B_int8_gpu_composite_v0200 long-context-1024-gen256 (v0.21.0)": {
+   "verdict": "PASS",
+   "rules": [],
+   "runs": 4,
+   "runs_off": 0,
+   "detail": "4 of 4 replies pass the screen",
+   "sample": "# 25 Distinct Capabilities of On-Device AI **1. Offline operation.** On-device AI functions without any network connection, allowing the phone to perform tasks…",
+   "run_rules": {
+    "03DED8F9-5EF1-449D-B68F-23963B1276DA": [],
+    "3A8E335C-97E1-40F3-9870-F21051C509D6": [],
+    "928C82CE-2A71-4A99-A917-320757559B3A": [],
+    "9D517F3D-AC34-42B6-919F-E5BB2D404114": []
+   }
+  },
+  "llama.cpp ornith-ai/Ornith-1.5-9B-GGUF/Ornith-1.5-9B-Q8_0 long-context-1024-gen256 (b13368)": {
+   "verdict": "PASS",
+   "rules": [],
+   "runs": 4,
+   "runs_off": 0,
+   "detail": "4 of 4 replies pass the screen",
+   "sample": "1. **Offline translation of documents and conversations.** A phone can translate text or speech without any network connection, which is impossible for a cloud…",
+   "run_rules": {
+    "25217D38-3603-44E3-BEB1-6CFA0FE16E88": [],
+    "78AEF838-DD01-4AD7-B4B6-7337A7700020": [],
+    "932BD0F5-9C1D-4040-BB14-9D71CC5D01E8": [],
+    "DE535D04-066D-4C88-B9AD-7E78DCB092F0": []
+   }
+  },
+  "mlx-swift mlx-community/Qwen3-0.6B-4bit short-chat (ca661dc6885f8603e911746838b60d312439a368)": {
+   "verdict": "PASS",
+   "rules": [],
+   "runs": 3,
+   "runs_off": 0,
+   "detail": "3 of 3 replies pass the screen",
+   "sample": "<think> Okay, so I need to explain on-device AI in simple terms. Let me start by recalling what I know. On-device AI is a concept where AI models are trained o…",
+   "run_rules": {
+    "B8A595D8-969A-4B37-AAF9-60C382C8B39C": [],
+    "DFF5C342-89D2-4FF2-A1D1-B2E4F44BA139": [],
+    "EB7CB3B6-547C-414C-B4D4-3E5FB7D6D7A4": []
+   }
+  },
+  "mlx-swift ornith-ai/Ornith-1.5-9B-MLX-8bit long-context-1024-gen256 (ca661dc6885f8603e911746838b60d312439a368)": {
+   "verdict": "PASS",
+   "rules": [],
+   "runs": 4,
+   "runs_off": 0,
+   "detail": "4 of 4 replies pass the screen",
+   "sample": "# 25 Distinct Capabilities of On-Device AI **1. Offline operation.** On-device AI functions without any network connection, allowing the phone to perform tasks…",
+   "run_rules": {
+    "041D2ADD-AC43-45E3-AD80-20C81979BD26": [],
+    "4BA2AD17-2E12-4809-9ED4-D025EAEEE23F": [],
+    "7895B94D-C90D-433B-87BE-ECEA10CD730F": [],
+    "79170B84-248E-44BE-AACD-9025B8F9CDE9": []
+   }
+  }
+ }
+}
