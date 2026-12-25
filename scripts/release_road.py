@@ -1081,7 +1081,8 @@ class Road:
         return out
 
     def gap(self):
-        """Wait while a timing run uses this computer: the file holds a line, and the process it names ("pid N") lives."""
+        """Wait while a timing run uses this computer: the file holds a line, and the process it names ("pid N") lives. One that
+        goes on for longer than this waits is no failure of the release: it costs none of its tries."""
         path, limit = os.path.expanduser(self.paths.get("mac_timing_lock", "")), time.monotonic() + START_LIMIT_S
         while path:
             try:
@@ -1093,7 +1094,7 @@ class Road:
             if not line or (pid and not self.alive(int(pid[1]))):
                 return
             if time.monotonic() > limit:
-                raise Held(f"a timing run used this computer for {START_LIMIT_S // 60} minutes")
+                raise Waits(f"a timing run used this computer for {START_LIMIT_S // 60} minutes; the next tick asks again")
             time.sleep(2)
 
     @staticmethod

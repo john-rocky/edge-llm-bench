@@ -3136,7 +3136,7 @@ def timing(w):
     with mock.patch.object(rr, "START_LIMIT_S", 0):
         try:
             road.fetch()
-        except rr.Held as e:
+        except rr.Waits as e:
             assert "a timing run used this computer" in str(e)
         else:
             raise AssertionError("it did not wait")
