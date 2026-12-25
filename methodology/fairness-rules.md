@@ -1153,6 +1153,11 @@ One runtime is called faster only when all of these hold:
      label or its name says, and one that says none is held against either. A file that a newer row of the same runtime and size
      has replaced is in no order at all: it had not been run on that platform for more than 7 days before that row
      (`read_files`). All these numbers stay.
+     A file first measured on any device on or after 2026-12-25 that reads more than 1 % fewer bits per weight in a reply step
+     than the lightest MLX file of the same model and size in the model list keeps its row but has no order until both files
+     have answered the same questions with the same token limit and room, and the exact McNemar test finds no gap or favours
+     the lighter file. Two files whose weights all have 8 bits count as equally heavy: only the scales beside the weights
+     differ. This holds even for a runtime's only file and does not apply to `./bench compare`.
    - The bits of a file stand beside its number and take no order away. Counting the scales, a weight takes
      8.01 bits in LiteRT-LM's 8-bit files, 8.25 or 8.50 in MLX's and 8.50 in llama.cpp's Q8_0. In 4-bit files it takes 4.0 to
      4.5 bits. A reply step reads every weight of the body and the output head. A mixture of experts uses only a few

@@ -20,6 +20,8 @@ from test_same_state import EIGHT, FOUR, LONG, NATIVE, PURE, Q4_0, SHORT, UNREAD
 PLAIN, SECOND = ({"model_id": f"mlx-community/gemma-4-e2b-it-{x}", "model_file": ""} for x in ("4bit", "qat-OptiQ-4bit"))
 OURS = {"model_id": "litert-community/gemma-4-E2B-it-litert-lm", "model_file": "gemma-4-E2B-it.litertlm"}
 THEIRS = {"model_id": "unsloth/gemma-4-E2B-it-GGUF/Q4_K_M", "model_file": "gemma-4-E2B-it-Q4_K_M.gguf"}
+LIGHT = {"model_id": "unsloth/gemma-4-E2B-it-qat-mobile-GGUF", "model_file": "gemma-4-E2B-it-qat-UD-Q2_K_XL.gguf"}
+INT8 = {"model_id": "litert-community/Qwen3.5-4B", "model_file": "Qwen3.5-4B_int8_gpu_composite_v0200.litertlm"}
 HEAVIER = "a heavier file of this model; the comparison reads gemma-4-e2b-it-4bit"
 NO_RUNS = {}
 
@@ -90,6 +92,80 @@ class OwnFile(unittest.TestCase):
             self.assertEqual(board.file_note("mac", *out["fast"]), "this file is not published; a file of this model that is not published" + other)
         # no file is left: nothing is chosen
         self.assertEqual(read({"fast": fast, "slow": slow}, NATIVE, failed=bad | {("mlx-swift", board.file_of(slow[1]))})[0], {})
+
+    def test_a_new_lighter_file_needs_its_own_answers(self):
+        def sha(file):
+            return next(key for key, entry in board._known_bits()[0].items() if entry is board._bits(file))
+
+        def count(file, right, **more):
+            record = dict(path=file["model_id"], date="2026-12-25", questions={"set": "ten"}, token_limit=128, room=512, right=right)
+            return {"sha256": sha(file), "refs": [file["model_id"]], "record": {**record, **more}}
+
+        for runtime, file in (("llama.cpp", LIGHT), ("litert-lm", OURS)):
+            with self.subTest(runtime=runtime), patch.object(board, "_first_runs", return_value={}), \
+                    patch.object(board.answer_counts, "counted", return_value={}) as stored:
+                fast = number(runtime, 250, file, day="2026-12-25", model_sha256=sha(file))
+                rival = number("mlx-swift", 150, PLAIN, day="2026-12-25")
+                words, out = read({"fast": fast, "mlx": rival})
+                self.assertEqual(list(words), ["fast"])
+                self.assertIn("right answers are not counted", board.file_note("mac", *out["fast"]))
+                self.assertEqual(board.note_words(words["fast"]), "right answers not yet compared")
+                self.assertIsNone(board.order("mac", LONG, out["fast"], rival))
+                self.assertEqual(read({"fast": (runtime, dict(fast[1], own_run=True))})[0], {})
+
+                counts = stored.return_value
+                counts["mlx-swift"] = [count(PLAIN, "1111111111")]
+                for right, why in (("1111111111", ""), ("1111111110", ""), ("0000000000", "fewer right answers than MLX's")):
+                    counts[runtime] = [count(file, right)]
+                    words, out = read({"fast": fast})
+                    self.assertEqual(board.note_words(words["fast"]) if words else "", why)
+                    self.assertEqual(board.order("mac", LONG, out["fast"], rival), None if why else (0, board.AS_PUBLISHED))
+                counts["mlx-swift"] = [count(PLAIN, "0000000000")]
+                counts[runtime] = [count(file, "1111111111")]
+                self.assertEqual(read({"fast": fast})[0], {})
+                for other in ({"questions": {"set": "other"}}, {"token_limit": 256}, {"room": 1024}):
+                    counts[runtime] = [count(file, "1111111111", **other)]
+                    self.assertIn("fast", read({"fast": fast})[0])
+                counts[runtime] = [dict(count(file, "1111111111"), sha256="0" * 64)]
+                self.assertIn("fast", read({"fast": fast})[0])
+
+    def test_the_slower_file_is_read_until_the_lighter_one_has_answers(self):
+        fast = number("llama.cpp", 250, LIGHT, day="2026-12-25")
+        slow = number("llama.cpp", 150, THEIRS, day="2026-12-25")
+        line = {"fast": fast, "slow": slow}
+        earlier = row("android", "llama.cpp-cpu", SHORT, True, 50, **LIGHT)
+        board._first_runs.cache_clear()
+        self.addCleanup(board._first_runs.cache_clear)
+        with patch.object(board, "load", return_value=[dict(earlier, decode_tps="")]):
+            words, out = read(line)
+            self.assertEqual(list(words), ["fast"])
+            self.assertIn("the comparison reads " + THEIRS["model_file"], words["fast"])
+        board._first_runs.cache_clear()
+        with patch.object(board, "load", return_value=[earlier]):
+            self.assertEqual(list(read(line)[0]), ["slow"])
+
+    def test_a_file_as_heavy_as_mlxs_or_without_one(self):
+        fast = number("llama.cpp", 250, LIGHT, day="2026-12-25")
+        with patch.object(board, "_first_runs", return_value={}), patch.object(board, "_mlx_files") as files:
+            step = board._step_bits(board._bits(LIGHT))
+            for ratio in (1, .99, .98):
+                files.return_value = ({board._file_name(LIGHT): "m"}, {("m", 4): (step / ratio, "a" * 64, "org/mlx-4bit", "")})
+                self.assertEqual(bool(read({"fast": fast})[0]), ratio < .99)
+            files.return_value = ({}, {})
+            self.assertEqual(read({"fast": fast})[0], {})
+
+    def test_eight_bits_beside_eight_bits(self):
+        """8.01 bits in LiteRT-LM's file and 8.50 in MLX's: only the scales beside the weights differ, so the new file waits for no answers."""
+        ours = number("litert-lm", 100, INT8, day="2026-12-25")
+        name = board._one_model("Qwen3.5 4B")
+        with patch.object(board, "_first_runs", return_value={}):
+            step, sha, *_ = board._mlx_files()[1][name, 8]
+            self.assertLess(board._step_bits(board._bits(INT8)), .99 * step)
+            self.assertEqual(read({"ours": ours})[0], {})
+            body = dict(board._known_bits()[0][sha]["groups"]["body"], width="mixed")
+            mixed = dict(board._known_bits()[0][sha], groups=dict(board._known_bits()[0][sha]["groups"], body=body))
+            with patch.object(board, "_known_bits", return_value=({**board._known_bits()[0], sha: mixed}, board._known_bits()[1])):
+                self.assertEqual(list(read({"ours": ours})[0]), ["ours"])
 
     def test_the_whole_task_decides(self):
         # 256 tokens at 200 and at 180 a second are 1.28 and 1.42 s; the first token after 0.5 and 0.1 s

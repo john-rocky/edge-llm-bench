@@ -12,19 +12,20 @@ said with the public answers and scores every entry in cut_replies (counting fro
 ./bench answers keeps the full replies in a work file on the computer that asked.
 """
 import functools
-import glob
 import json
 import math
 import os
 import re
 
 import answer_check
+import answer_counts
+from answer_counts import GAP_WORDS, RARE, comparable, comparison_count, gap, is_full  # noqa: F401  (also for the page and ./bench answers)
 import model_list
 import school_maths as maths
-from names import model_name, own_build, repo_of, same_version, version_key
+from names import model_name, own_build, repo_of, same_version
 from records import ROOT
 
-STORED = ("results/answer-check", "results/school-maths")     # what this module reads; cloud-week.yml checks both out
+STORED = ("results/answer-check", answer_counts.FOLDER)     # what this module reads; cloud-week.yml checks both out
 RUNTIMES = {"mlx-lm": "mlx-swift"}     # an arm of the page -> the runtime its files are checked for, where the two names differ
 FOLDERS = ("mlx-swift", "core-ai")     # their files are folders: a run names no content for them that a check could be held against
 PROGRAMS = {"litert-lm": "LiteRT-LM", "mlx-lm": "MLX's Python package", "mlx-vlm": "the Python package mlx-vlm"}
@@ -108,15 +109,12 @@ def of(line):
     return said
 
 
-@functools.lru_cache(None)
 def counted():
     """{runtime: [a counted content]} from results/school-maths, in the form of checked()."""
-    out = {}
-    for path in sorted(glob.glob(os.path.join(ROOT, STORED[1], "*", "*.jsonl"))):
-        with open(path, encoding="utf-8") as fh:
-            record = dict(json.loads(fh.readline()), path=os.path.relpath(path, ROOT))
-        out.setdefault(record["runtime"], []).append({"sha256": record["sha256"], "refs": [record["ref"]], "record": record})
-    return out
+    return answer_counts.counted(ROOT)
+
+
+counted.cache_clear = answer_counts.counted.cache_clear
 
 
 def contents_of(line):
@@ -152,9 +150,8 @@ def count(line):
         mine = [c for c in counted().get(runtime, []) if model_list.mlx_content(repo_of(c["refs"][0]), c["sha256"]) in keys]
     else:
         mine = [c for c in counted().get(runtime, []) if c["sha256"] in ran]
-    if not mine:
+    if not (record := answer_counts.newest(mine)):
         return None
-    record = max((c["record"] for c in mine), key=lambda r: (version_key(version(r)[1]) or (), is_full(r), r["date"], r["path"]))
     right = record["right"][:maths.COUNT]
     cut = sum(i < maths.COUNT for i in record["cut_replies"]) if is_full(record) else record.get("cut", 0)
     return {"right": right.count("1"), "of": len(right), "cut": cut, "notes": _notes(record, line, True), "record": record}
@@ -163,32 +160,6 @@ def count(line):
 def counted_by_name(line):
     """Was a file with this line's name counted? For the words at an empty place only."""
     return any((line["repo"].lower(), line["file"].lower()) == _name(ref) for c in counted().get(_runtime(line), []) for ref in c["refs"])
-
-
-RARE = 0.05
-GAP_WORDS = ("a gap that chance alone would rarely give", "too close to tell apart")
-
-
-def is_full(record):
-    return len(record["right"]) == maths.ALL
-
-
-def comparison_count(one, two):
-    common = min(len(one), len(two))
-    return maths.ALL if common == maths.ALL else min(common, maths.COUNT)
-
-
-@functools.lru_cache(maxsize=256)
-def gap(one, two):
-    """Two counts of the same questions -> (how many only the first had right, how many only the second, the chance p of a split at
-    least as uneven if both were equally good, the page's words for it). The exact McNemar test, two-sided: only the questions
-    that one of the two had right say anything. One rule for every pair: below RARE it is a gap, else it is none."""
-    count = comparison_count(one, two)
-    one, two = one[:count], two[:count]
-    alone = [sum(x == "1" and y == "0" for x, y in zip(*pair)) for pair in ((one, two), (two, one))]
-    n = sum(alone)
-    p = min(1.0, 2 * sum(math.comb(n, k) for k in range(min(alone) + 1)) / 2 ** n)
-    return (*alone, p, GAP_WORDS[0] if p < RARE else GAP_WORDS[1])
 
 
 def binomial_bound(k, n, tail, upper):
@@ -217,14 +188,6 @@ def no_difference(first, second, n):
     upper = 100 * (binomial_bound(first, n, tail, True) - binomial_bound(second, n, tail, False))
     return (f"no difference was seen (95 % interval for the first minus the second, "
             f"{lower:+.1f} to {upper:+.1f} percentage points)")
-
-
-def comparable(one, two):
-    if any(one.get(key) != two.get(key) for key in ("token_limit", "room")):
-        return False
-    if is_full(one) == is_full(two):
-        return one.get("questions") == two.get("questions")
-    return all(r.get("questions") == maths.question_info(len(r["right"])) for r in (one, two))
 
 
 def counts(cells):
@@ -257,11 +220,8 @@ def words(record):
 
 def version(record):
     """The program that asked, as the record names it -> (its name, its version)."""
-    engine = record.get("engine") or ""
-    build = re.search(r"\(build (\d+)", engine)
-    number = re.search(r"\d+(?:\.\d+)+", engine)
-    program = engine.split(" ")[0]
-    return PROGRAMS.get(program, program), f"b{build[1]}" if build else number[0] if number else ""
+    program = (record.get("engine") or "").split(" ")[0]
+    return PROGRAMS.get(program, program), answer_counts.version(record)
 
 
 def _notes(record, line, sure):

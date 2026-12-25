@@ -63,6 +63,7 @@ import cpu_weights  # noqa: E402
 import fastest_forms  # noqa: E402
 import widths  # noqa: E402
 import form_answers  # noqa: E402
+import answer_counts  # noqa: E402
 from fastest_forms import one_model as _one_model  # noqa: E402
 import changed  # noqa: E402
 import measured_files  # noqa: E402
@@ -576,12 +577,16 @@ READ_HERE = {}      # sha256: the bits of a file that a comparison read itself a
 
 
 @functools.cache
+def _tracked_models():
+    with open(os.path.join(ROOT, "models", "tracked-models.json"), encoding="utf-8") as fh:
+        return json.load(fh)["models"]
+
+
+@functools.cache
 def _known_bits():
     """What models/file-bits.json read from the files, the bits of each group of weights, twice: by the sha256 of a file, and by
     (repo, file) in small letters. A folder of files (MLX) has the file name "". By name, the file the model list names wins
     over another version. `run_as`: the names under which records without a sha256 ran the file, where they are not its own."""
-    with open(os.path.join(ROOT, "models", "tracked-models.json"), encoding="utf-8") as fh:
-        models = json.load(fh)["models"]
     with open(os.path.join(ROOT, "models", "file-bits.json"), encoding="utf-8") as fh:
         bits = json.load(fh)
     out = {}
@@ -590,7 +595,7 @@ def _known_bits():
             repo = "/".join(name.split("/")[:2])
             out[repo.lower(), os.path.basename(name.removeprefix(repo)).lower()] = entry
     out.update({(f["repo"].lower(), os.path.basename(f["file"]).lower()): bits[f["sha256"]]
-                for m in models for f in m["files"] if f.get("sha256") in bits})
+                for m in _tracked_models() for f in m["files"] if f.get("sha256") in bits})
     return bits, out
 
 
@@ -704,6 +709,77 @@ def _last_runs(summary):
     return out
 
 
+ANSWERS_FROM = "2026-12-25"
+
+
+@functools.lru_cache(maxsize=4)
+def _first_runs(summary):
+    """First day with a number on any device. A known content can run under several names, and a name can change hands."""
+    out = {}
+    for r in load("device-runs.csv"):
+        if r["decode_tps"]:
+            name = file_of(r)
+            for key in (name, r.get("model_sha256") or (name, None)):
+                out[key] = min(out.get(key, "9"), r["timestamp"][:10])
+    return out
+
+
+@functools.cache
+def _mlx_files():
+    """The lightest MLX file of each tracked model and size, by bits a step. A shared repository needs the file's name too."""
+    names, lightest = {}, {}
+    bits = _known_bits()[0]
+    for model in _tracked_models():
+        name = _one_model(model["name"].split(" (")[0])
+        for f in model["files"]:
+            sha = f.get("sha256")
+            repo = f["repo"].lower()
+            names[repo] = name if names.get(repo, name) == name else None
+            names[repo, os.path.basename(f["file"]).lower()] = name
+            if sha:
+                names[sha] = name
+            if f["runtime"] == "mlx-swift" and sha in bits and (step := _step_bits(bits[sha])):
+                key = name, model_bits.size_class(bits[sha])
+                lightest[key] = min(lightest.get(key, (math.inf,)), (step, sha, f["repo"], f.get("revision") or ""))
+    return names, lightest
+
+
+def _answer_contents(a):
+    """As on the page, the record's sha256 or the files that every run behind the number opened."""
+    if a["model_sha256"]:
+        return {a["model_sha256"]}
+    records = _records(a)
+    if len(records) != len(a["records"]):
+        return set()
+    opened = [{f.get("sha256") for f in (r.get("conditions") or {}).get("openedFiles") or [] if isinstance(f, dict)} for r in records]
+    return set.intersection(*opened) if opened else set()
+
+
+def _lighter_file(arm, a, size):
+    """Why a new lighter file has to wait for answers, or "" if the comparison may read it."""
+    if a.get("own_run") or a["date"] < ANSWERS_FROM or not (entry := _bits(a)) or not (step := _step_bits(entry)):
+        return ""
+    names, files = _mlx_files()
+    sha, file = a["model_sha256"], _file_name(a)
+    name = names.get(sha) or names.get(file) or names.get(file[0]) or _one_model(_form_model(a))
+    mlx = files.get((name, size))
+    if not mlx or step >= .99 * mlx[0] or size == 8 and not model_bits.differences(entry, _known_bits()[0][mlx[1]]):
+        return ""
+    first = _first_runs(SUMMARY)
+    # Fall back to the name only where one of the two measurements lacks a hash.
+    keys = (sha, (file_of(a), None)) if sha else (file_of(a),)
+    if any(first.get(key, a["date"]) < ANSWERS_FROM for key in keys):
+        return ""
+    runtime = engine_of(arm)
+    ran = _answer_contents(a)
+    mine = answer_counts.newest(c for c in answer_counts.counted(ROOT).get(SECOND_FORMS.get(runtime, runtime), ()) if c["sha256"] in ran)
+    theirs = answer_counts.newest(answer_counts.of_folder(ROOT, mlx[2], mlx[1], mlx[3]))
+    if not mine or not theirs or mine["path"] == theirs["path"] or not answer_counts.comparable(mine, theirs):
+        return "a lighter file of this model than MLX's, whose right answers are not counted yet"
+    one, two, p, _ = answer_counts.gap(mine["right"], theirs["right"])
+    return "a lighter file of this model with fewer right answers than MLX's" if one < two and p < answer_counts.RARE else ""
+
+
 def _task_seconds(plat, task, rows):
     """({key: seconds of the whole task}, the words for what was left out) of numbers of one runtime and one task: the time to the first token, or the
     prompt at its speed, and the reply at its speed. A part that one of them lacks counts for none of them."""
@@ -730,9 +806,9 @@ def read_files(plat, task, line, failed=(), runs=None):
 def _one_file(plat, task, line, failed=(), runs=None):
     """line: {key: (arm, arm_row result)}, the numbers of one comparison (one device, task and model) -> the same, where one runtime has several files of one
     size at one place of compute (CPU, GPU, NPU). An order of the second kind reads one of them, the file with the fastest whole task among those
-    that anybody can get and whose replies passed the text check. Every other one carries `other_file`, the words for its row, and is in no such order; an
-    order between equal bits it keeps. `replaced`: an earlier file, in no order at all: another one has a newer number here, and this one was not run on the platform for
-    REPLACED_AFTER days before it. failed: {(arm, file_of)} that failed the text check in a text task of this device; asked where the task forces the
+    that anybody can get and whose replies passed the text check. Every other one carries `other_file`, the words for its row, and keeps only orders
+    between equal bits. `replaced` keeps a file out of every order: a new lighter file waiting for answers (_lighter_file), or an earlier file that
+    was not run on the platform for REPLACED_AFTER days before another one's newer number. failed: {(arm, file_of)} that failed the text check in a text task of this device; asked where the task forces the
     length of the reply, for such a reply is not checked. runs: the last days as _last_runs gives them, from the caller's own records."""
     groups, runs = {}, runs if runs is not None else _last_runs(SUMMARY)
     for key, (arm, a) in line.items():
@@ -740,13 +816,16 @@ def _one_file(plat, task, line, failed=(), runs=None):
         if size:
             groups.setdefault((arm, a["lab_phone"], size), []).append(key)
     out = dict(line)
-    for (arm, *_), keys in groups.items():
+    for (arm, _, size), keys in groups.items():
         rows = {k: line[k][1] for k in keys}
+        held = {k: words for k, a in rows.items() if (words := _lighter_file(arm, a, size))}
+        for k, words in held.items():
+            out[k] = arm, dict(rows[k], other_file=words, replaced=True)
         if len({file_of(a) for a in rows.values()}) < 2:
             continue
         why = {k: "whose replies fail the text check" if a["text_fail_n"] or task.startswith(PROTOCOL_TASK_PREFIX) and (arm, file_of(a)) in failed or headline_reply(plat, task, a, "told") and not a.get("every_reply")
                else {public_files.NOT_PUBLISHED: "that is not published", public_files.NOT_KNOWN: "that is not known to be published"}.get(_not_public(a), "") for k, a in rows.items()}
-        good = {k: a for k, a in rows.items() if not why[k]}
+        good = {k: a for k, a in rows.items() if k not in held and not why[k]}
 
         def last(a):
             return max(a["date"], runs.get((plat, arm, file_of(a)), ""))
@@ -758,11 +837,11 @@ def _one_file(plat, task, line, failed=(), runs=None):
         read = min(seconds, key=lambda k: (seconds[k], file_of(rows[k])))
         weight = {k: entry and _step_bits(entry) for k, entry in ((k, _bits(a)) for k, a in rows.items())}
         for k, a in rows.items():
-            if file_of(a) == file_of(rows[read]):
+            if k not in held and file_of(a) == file_of(rows[read]):
                 continue
-            what = ("an earlier file of this model" if k in old else f"a file of this model {why[k]}" if why[k] else
+            what = held.get(k) or ("an earlier file of this model" if k in old else f"a file of this model {why[k]}" if why[k] else
                     "a heavier file of this model" if weight[k] and weight[read] and weight[k] > 1.05 * weight[read] else "a slower file of this model")
-            out[k] = arm, dict(a, other_file=f"{what}; the comparison reads {file_of(rows[read])[1] or file_of(rows[read])[0].split('/')[-1]}{words}", replaced=k in old)
+            out[k] = arm, dict(a, other_file=f"{what}; the comparison reads {file_of(rows[read])[1] or file_of(rows[read])[0].split('/')[-1]}{words}", replaced=k in old or k in held)
     return out
 
 

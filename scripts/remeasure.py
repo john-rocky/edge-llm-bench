@@ -107,6 +107,8 @@ REASONS = (
     (r"whether anybody can download the model file", "read", "where the public file is has to be looked up"),
     (r"the model file of one side is not published", "maybe", "with a file that anybody can download"),
     (r"the file of .* is heavier: a reply step reads", "cannot", "a reply step reads more bits in one file"),
+    (r"a lighter file of this model with fewer right answers", "cannot", "the lighter file gave fewer right answers than MLX's"),
+    (r"a lighter file of this model", "cannot", "count the right answers of both files with ./bench answers"),
     (r"a slower file of this model; the comparison reads", "cannot", "the table compares the faster file of this model"),
     (r"another form of .*; for this model the comparison reads|a slower form of .*; the comparison reads", "cannot", "the table compares the other form of this runtime"),
     (r"the comparison reads", "cannot", "the table compares another file or form of this runtime"),

@@ -56,6 +56,8 @@ NOTE_WORDS = (
     ("a faster public form of ", "a faster form is known"), ("a newer public version of ", "newer version not measured"),
     ("the two model files are not alike", "different or unknown bits"),
     ("the faster file is ", "another file runs faster"), ("a slower file of this model", "another file runs faster"),
+    ("a lighter file of this model with fewer right answers", "fewer right answers than MLX's"),
+    ("a lighter file of this model", "right answers not yet compared"),
     ("a heavier file of this model", "a heavier model file"), ("an earlier file of this model", "an older model file"),
     ("a file of this model whose replies fail", "replies failed the text check"),
     ("a file of this model that is not published", "a file nobody can download"),

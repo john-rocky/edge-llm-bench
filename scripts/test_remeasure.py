@@ -50,10 +50,13 @@ class Reasons(unittest.TestCase):
                           ("one reply went round in circles", "cannot"),
                           ("the two clocks of one side's reply disagree: its engine's speed and its tokens by the wall clock are more than 10 % apart", "sitting"),
                           ("an earlier file of this model; the comparison reads new.gguf", "cannot"),
+                          ("a lighter file of this model than MLX's, whose right answers are not counted yet", "cannot"),
+                          ("a lighter file of this model with fewer right answers than MLX's", "cannot"),
                           ("a heavier file of this model; the comparison reads small.gguf", "cannot"),
                           ("a file of this model whose replies fail the text check; the comparison reads ok.gguf", "cannot"),
                           ("a reason nobody has written down", "unknown")):
             self.assertEqual(remeasure.classify(why)[0], kind, why)
+        self.assertIn("./bench answers", remeasure.classify("a lighter file of this model than MLX's, whose right answers are not counted yet")[1])
 
     def test_the_notes_of_the_judge_are_known(self):
         """What render_leaderboard keeps as a sentence of its own: a new one needs a line in REASONS."""
