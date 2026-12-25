@@ -1529,7 +1529,8 @@ class TextRows(Case):
         # the fifth pass is in no number, and the cell says that its prompt was still getting faster
         self.assertIn("prompt 22 %", cell["still_rising"])
         self.assertNotIn("reply", cell["still_rising"])
-        self.assertEqual(render_dashboard.grid_text(cell), "470.0 (warm) (whether anybody can download this file is not known) ↗")
+        # its records have a fixed day: how long ago that was is no matter of this test
+        self.assertEqual(render_dashboard.grid_text({**cell, "stale": False}), "470.0 (warm) (whether anybody can download this file is not known) ↗")
 
     def test_a_launch_that_lost_its_last_pass_gives_no_number(self):
         plan = self.text_plan(runs=2, passes=3)
