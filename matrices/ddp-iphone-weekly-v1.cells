@@ -56,14 +56,6 @@ ios mlx-swift mlboydaisuke/MiniCPM5-2B-MLX-w4e8 native-benchmark-1024x256 runs=4
 ios llama.cpp mlboydaisuke/edge-llm-bench-files/MiniCPM5-2B/MiniCPM5-2B-Q4_0-emb-Q8_0.gguf native-benchmark-1024x256 runs=4 cool-wait=30 context-tokens=2048 turns=minicpm5-2b
 ios litert-lm litert-community/MiniCPM5-2B/int4 native-benchmark-1024x256 runs=4 cool-wait=30 context-tokens=2048 turns=minicpm5-2b
 
-# --- Spark-X2.6-4B (Q4_K_M) w4e8: followed from release to release, not ranked between runtimes
-#   llama.cpp: no file with the same bits is in the model list
-#   MLX: no file with the same bits is in the model list
-ios litert-lm litert-community/Spark-X2.6-4B/Spark-X2.6-4B_int4 short-chat runs=4 context-tokens=2048 turns=spark-x2.6-4b
-ios litert-lm litert-community/Spark-X2.6-4B/Spark-X2.6-4B_int4 native-benchmark-1024x256 runs=4 cool-wait=30 context-tokens=2048 turns=spark-x2.6-4b
-ios llama.cpp XHToken/Spark-X2.6-4B native-benchmark-1024x256 exclude=no-file-with-the-same-bits-is-in-the-model-list context-tokens=2048 turns=spark-x2.6-4b
-ios mlx-swift XHToken/Spark-X2.6-4B native-benchmark-1024x256 exclude=no-file-with-the-same-bits-is-in-the-model-list context-tokens=2048 turns=spark-x2.6-4b
-
 # --- Bonsai 2 2B (Q2_0) w4e8: followed from release to release, not ranked between runtimes
 #   llama.cpp: no file with the same bits is in the model list
 #   MLX: no file with the same bits is in the model list

@@ -109,11 +109,6 @@
   "fixed": true,
   "read_from": "litert-community/LFM3-1.7B-LiteRT/LFM3-1.7B_int8_ekv2048.litertlm"
  },
- "1ef3208c84df4c4d8dfbee4b30208cc6ef61d8038aa58ff351125e07c5ece59a": {
-  "tokens": 2048,
-  "fixed": true,
-  "read_from": "litert-community/Spark-X2.6-4B/Spark-X2.6-4B_int8-kv2048.litertlm"
- },
  "205d91f525baf236c25adef4a1e3bfe23785a5e5dec72d906fe97e598548380b": {
   "tokens": 4096,
   "fixed": true,
@@ -429,11 +424,6 @@
   "fixed": false,
   "read_from": "litert-community/LFM2.5-1.2B-Instruct/LFM2.5-1.2B-Instruct_int4_gpu.litertlm"
  },
- "8d533f72ca539739f403d392cbf12d07c3801e2c5d962908f643980ba236eefa": {
-  "tokens": 4096,
-  "fixed": true,
-  "read_from": "litert-community/Spark-X2.6-4B/Spark-X2.6-4B_int4.litertlm"
- },
  "8ff356115e7d4704e1798af5b0f94af1bfe2d788efae25369aac63e31086269e": {
   "tokens": 4096,
   "fixed": true,
@@ -528,11 +518,6 @@
   "tokens": 2048,
   "fixed": true,
   "read_from": "litert-community/MiniTranslator-2B/MiniTranslator-2B_int8_v0200.litertlm"
- },
- "a97c3b2e48ebbb5f7b0bcbcff5e7ce835f92f877852702f10704f7f8e3311fb3": {
-  "tokens": 4096,
-  "fixed": true,
-  "read_from": "litert-community/Spark-X2.6-4B/Spark-X2.6-4B_int8.litertlm"
  },
  "aaa6f232d03ead39a799296b31b68f6f281a5ed443e692cc5bc5228af817a2c8": {
   "tokens": 2048,

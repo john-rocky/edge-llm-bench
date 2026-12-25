@@ -150,18 +150,6 @@ mac litert-lm litert-community/Inkling-2-Mini/Inkling-2-Mini_int8 short-chat run
 mac llama.cpp ggml-org/Inkling-2-Mini-GGUF/Inkling-2-Mini-Q8_0 short-chat runs=4 cooldown=60 context-tokens=2048
 mac mlx-swift thinkingmachines/Inkling-2-Mini native-benchmark-1024x256 exclude=no-file-with-the-same-bits-is-in-the-model-list context-tokens=2048
 
-# --- Spark-X2.6-4B (Q4_K_M) w8: followed from release to release, not ranked between runtimes ---
-# From a Mac with 8 GB, 8.6 GB of files:
-#   litert-community/Spark-X2.6-4B/Spark-X2.6-4B_int8-kv2048.litertlm revision 992dbbe8809f
-#   XHToken/Spark-X2.6-4B-GGUF/Spark-X2.6-4B-Q8_0.gguf revision 0e4e6b125496
-mac litert-lm litert-community/Spark-X2.6-4B/Spark-X2.6-4B_int8-kv2048 native-benchmark-1024x256 runs=4 cooldown=60 context-tokens=2048
-mac llama.cpp XHToken/Spark-X2.6-4B-GGUF/Spark-X2.6-4B-Q8_0 native-benchmark-1024x256 runs=4 cooldown=60 context-tokens=2048
-mac llama.cpp XHToken/Spark-X2.6-4B-GGUF/Spark-X2.6-4B-Q8_0 long-context-1024-gen256 runs=4 cooldown=60 context-tokens=2048
-mac litert-lm litert-community/Spark-X2.6-4B/Spark-X2.6-4B_int8-kv2048 long-context-1024-gen256 runs=4 cooldown=60 context-tokens=2048
-mac litert-lm litert-community/Spark-X2.6-4B/Spark-X2.6-4B_int8-kv2048 short-chat runs=4 cooldown=60 context-tokens=2048
-mac llama.cpp XHToken/Spark-X2.6-4B-GGUF/Spark-X2.6-4B-Q8_0 short-chat runs=4 cooldown=60 context-tokens=2048
-mac mlx-swift XHToken/Spark-X2.6-4B native-benchmark-1024x256 exclude=no-file-with-the-same-bits-is-in-the-model-list context-tokens=2048
-
 # --- Nemotron 3.5 Bolt E4B w4 ---
 # From a Mac with 8 GB, 12.9 GB of files:
 #   litert-community/NVIDIA-Nemotron-3.5-Bolt-E4B/NVIDIA-Nemotron-3.5-Bolt-E4B_int4.litertlm revision f6dc96112135

@@ -538,18 +538,6 @@
    "parameterCountB": 26.39
   },
   {
-   "id": "litert-community/Spark-X2.6-4B/Spark-X2.6-4B_int8-kv2048",
-   "displayName": "Spark-X2.6-4B (Q4_K_M) (w8)",
-   "quantization": "body INT8 per channel; embedding INT8 per channel",
-   "hfRepoId": "litert-community/Spark-X2.6-4B",
-   "hfFilePatterns": [
-    "Spark-X2.6-4B_int8-kv2048.litertlm"
-   ],
-   "primaryFile": "Spark-X2.6-4B_int8-kv2048.litertlm",
-   "onDiskSizeMB": 4238,
-   "parameterCountB": 4.11
-  },
-  {
    "id": "litert-community/Ternary-Bonsai-2-2B/Ternary-Bonsai-2-2B_int4",
    "displayName": "Bonsai 2 2B (Q2_0) (w4e8)",
    "quantization": "body INT4 block 128; embedding INT8 per channel; head INT4 block 128",
@@ -787,18 +775,6 @@
    "primaryFile": "Qwen3.5-4B-3D-Coder_mixed_int4_ekv16384.litertlm",
    "onDiskSizeMB": 2711,
    "parameterCountB": 4.54
-  },
-  {
-   "id": "litert-community/Spark-X2.6-4B/Spark-X2.6-4B_int4",
-   "displayName": "Spark-X2.6-4B (Q4_K_M) (w4e8)",
-   "quantization": "body INT4 block 128; embedding INT8 per channel; head INT4 block 128",
-   "hfRepoId": "litert-community/Spark-X2.6-4B",
-   "hfFilePatterns": [
-    "Spark-X2.6-4B_int4.litertlm"
-   ],
-   "primaryFile": "Spark-X2.6-4B_int4.litertlm",
-   "onDiskSizeMB": 2483,
-   "parameterCountB": 4.11
   },
   {
    "id": "litert-community/Xiaomi-OCR-0/Xiaomi-OCR-0_int8_gpu_composite_litert-lm-0.20.1",
@@ -1536,18 +1512,6 @@
    "primaryFile": "Inkling-2-Mini-Q8_0.gguf",
    "onDiskSizeMB": 27820,
    "parameterCountB": 26.39
-  },
-  {
-   "id": "XHToken/Spark-X2.6-4B-GGUF/Spark-X2.6-4B-Q8_0",
-   "displayName": "Spark-X2.6-4B (Q4_K_M) (w8)",
-   "quantization": "body Q8_0; embedding Q8_0",
-   "hfRepoId": "XHToken/Spark-X2.6-4B-GGUF",
-   "hfFilePatterns": [
-    "Spark-X2.6-4B-Q8_0.gguf"
-   ],
-   "primaryFile": "Spark-X2.6-4B-Q8_0.gguf",
-   "onDiskSizeMB": 4375,
-   "parameterCountB": 4.11
   },
   {
    "id": "IFM/K2-Horizon-7B-GGUF/K2-Horizon-7B-Q8_0",

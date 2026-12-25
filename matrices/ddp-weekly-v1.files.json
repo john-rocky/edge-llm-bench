@@ -214,20 +214,6 @@
    "revision": "e3e9d26e21d7a8d9a8a7c42c6db73b2072d25da0"
   }
  },
- "litert-community/Spark-X2.6-4B": {
-  "Spark-X2.6-4B_int8-kv2048.litertlm": {
-   "bytes": 4238163968,
-   "sha256": "1ef3208c84df4c4d8dfbee4b30208cc6ef61d8038aa58ff351125e07c5ece59a",
-   "revision": "992dbbe8809f40bf43625667138701a0ecfc645d"
-  }
- },
- "XHToken/Spark-X2.6-4B-GGUF": {
-  "Spark-X2.6-4B-Q8_0.gguf": {
-   "bytes": 4375021824,
-   "sha256": "145c2aa606820663f26ad530b8fc141ed885e2e9ca29f9be7c3bfe8931d58b81",
-   "revision": "0e4e6b12549606d1612300293597d7ed7bb285c4"
-  }
- },
  "litert-community/NVIDIA-Nemotron-3.5-Bolt-E4B": {
   "NVIDIA-Nemotron-3.5-Bolt-E4B_int4.litertlm": {
    "bytes": 4404805632,

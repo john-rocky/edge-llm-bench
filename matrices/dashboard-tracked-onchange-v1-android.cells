@@ -212,8 +212,6 @@ android litert-lm litert-community/Nemotron-3-Nano-4B long-context-1024-gen256 b
 android litert-lm litert-community/Nemotron-3-Nano-4B long-context-1024-gen256 backend=gpu engine-build=v0.21.0-pregpu cooldown=300 file=Nemotron-3-Nano-4B_int8.litertlm context-tokens=2048 exclude-on=pixel11pro,pixel8a:file-over-this-device-limit-models-tracked-models-json
 android llama.cpp ggml-org/Nemotron-3-Nano-4B-GGUF long-context-1024-gen256 cooldown=300 file=Nemotron-3-Nano-4B-Q8_0.gguf context-tokens=2048 exclude-on=pixel11pro,pixel8a:file-over-this-device-limit-models-tracked-models-json
 
-# --- Spark-X2.6-4B (Q4_K_M): no complete set. w4 no file: litert-lm, llama.cpp, mlx-swift; w8 no file: mlx-swift; w4e8 no file: llama.cpp, mlx-swift; w4h8 no file: litert-lm, llama.cpp, mlx-swift
-
 # --- Nanbeige4.2-3B (Q4_K_M): no complete set. w4 no file: litert-lm, llama.cpp, mlx-swift; w8 no file: litert-lm, mlx-swift; w4e8 no file: llama.cpp, mlx-swift; w4h8 no file: litert-lm, llama.cpp, mlx-swift
 
 # --- Qwen3.5-4B-3D-Coder w4h8 ---

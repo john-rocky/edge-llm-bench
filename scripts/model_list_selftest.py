@@ -1515,7 +1515,7 @@ def main() -> int:
     eq(ml.standard_licence(("MIT License\n\n" + real_mit_terms()).encode()), None, "an MIT text that names no holder")
     eq(ml.standard_licence(("Copyright 2024 Alibaba Cloud\n\n" + real_mit_terms().replace("publish, distribute",
        "~~publish, distribute~~")).encode()), None, "struck-out words in an MIT text")
-    for line in ("Copyright 2024 Alibaba Cloud", "Copyright 2026 XHToken."):
+    for line in ("Copyright 2024 Alibaba Cloud", "Copyright 2026 Alibaba Cloud."):
         eq(ml.standard_licence((line + "\n\n" + real_mit_terms()).encode()), "mit", "a plain MIT copyright line")
     mit = "MIT License\n\nCopyright (c) 2026 Someone\n\nPermission is hereby granted, free of charge, without restriction"
     eq(ml.standard_licence((mit + "\nUse limited to educational institutions.").encode()), None, "an MIT text with a term added")

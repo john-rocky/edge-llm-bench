@@ -346,13 +346,6 @@
    "revision": "5631f9bcee58a9716fd6cf05b8ff6060eeff944b"
   }
  },
- "litert-community/Spark-X2.6-4B": {
-  "Spark-X2.6-4B_int4.litertlm": {
-   "bytes": 2483077120,
-   "sha256": "8d533f72ca539739f403d392cbf12d07c3801e2c5d962908f643980ba236eefa",
-   "revision": "992dbbe8809f40bf43625667138701a0ecfc645d"
-  }
- },
  "litert-community/Ternary-Bonsai-2-2B": {
   "Ternary-Bonsai-2-2B_int4.litertlm": {
    "bytes": 2149400576,

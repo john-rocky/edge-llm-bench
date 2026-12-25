@@ -96,7 +96,7 @@ LICENCE_FILE = re.compile(r"licen[sc]|copying|copyright|terms|polic|eula|accepta
                           r"(^|[/_-])use([/._-]|$)", re.I)
 # Copyright holders whose licence lines a person has read; a line naming any other holder sends the text to a person,
 # who adds the holder here after reading it.
-KNOWN_HOLDERS = {"alibaba cloud", "xhtoken"}
+KNOWN_HOLDERS = {"alibaba cloud"}
 STANDARD_LICENCES = {
     "apache-2.0": "9d6ffee88fef15058256aa822373d159664de97cc7f3b5de14dfde903d7278f3",
     "mit": "0cf21bdfd1964a97a8615e128534845826afbc887edc95aa5c925cbf64386b5c",

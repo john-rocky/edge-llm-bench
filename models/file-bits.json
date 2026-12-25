@@ -1721,37 +1721,6 @@
    }
   }
  },
- "11cb688da063865c23bf8e0a40e2ad1e30af26ba5545e8e3c4d48367a76edc26": {
-  "read_from": "bartowski/Spark-X2.6-4B-GGUF/Spark-X2.6-4B-Q4_0.gguf",
-  "format": "gguf",
-  "bpw": 4.681,
-  "tied_head": true,
-  "groups": {
-   "body": {
-    "weights": 3774873600,
-    "bpw": 4.514,
-    "width": "4",
-    "widths": {
-     "4": 1.0
-    },
-    "forms": {
-     "Q4_0": 0.9722,
-     "Q4_1": 0.0278
-    }
-   },
-   "embedding": {
-    "weights": 335544320,
-    "bpw": 6.562,
-    "width": "6",
-    "widths": {
-     "6": 1.0
-    },
-    "forms": {
-     "Q6_K": 1.0
-    }
-   }
-  }
- },
  "1265ad3b888ca0b8b312c4f51358514fd49d4f7ad2f608f141ea9596b641d576": {
   "read_from": "lmstudio-community/gemma-4-E2B-it-GGUF/gemma-4-E2B-it-Q8_0.gguf",
   "format": "gguf",
@@ -1873,36 +1842,6 @@
     },
     "forms": {
      "INT8 per channel": 1.0
-    }
-   }
-  }
- },
- "145c2aa606820663f26ad530b8fc141ed885e2e9ca29f9be7c3bfe8931d58b81": {
-  "read_from": "XHToken/Spark-X2.6-4B-GGUF/Spark-X2.6-4B-Q8_0.gguf",
-  "format": "gguf",
-  "bpw": 8.5,
-  "tied_head": true,
-  "groups": {
-   "body": {
-    "weights": 3774873600,
-    "bpw": 8.5,
-    "width": "8",
-    "widths": {
-     "8": 1.0
-    },
-    "forms": {
-     "Q8_0": 1.0
-    }
-   },
-   "embedding": {
-    "weights": 335544320,
-    "bpw": 8.5,
-    "width": "8",
-    "widths": {
-     "8": 1.0
-    },
-    "forms": {
-     "Q8_0": 1.0
     }
    }
   }
@@ -2600,36 +2539,6 @@
    "embedding": {
     "weights": 262144000,
     "bpw": 8.016,
-    "width": "8",
-    "widths": {
-     "8": 1.0
-    },
-    "forms": {
-     "INT8 per channel": 1.0
-    }
-   }
-  }
- },
- "1ef3208c84df4c4d8dfbee4b30208cc6ef61d8038aa58ff351125e07c5ece59a": {
-  "read_from": "litert-community/Spark-X2.6-4B/Spark-X2.6-4B_int8-kv2048.litertlm",
-  "format": "litertlm",
-  "bpw": 8.01,
-  "tied_head": true,
-  "groups": {
-   "body": {
-    "weights": 3774873600,
-    "bpw": 8.01,
-    "width": "8",
-    "widths": {
-     "8": 1.0
-    },
-    "forms": {
-     "INT8 per channel": 1.0
-    }
-   },
-   "embedding": {
-    "weights": 335544320,
-    "bpw": 8.012,
     "width": "8",
     "widths": {
      "8": 1.0
@@ -12157,47 +12066,6 @@
    }
   }
  },
- "8d533f72ca539739f403d392cbf12d07c3801e2c5d962908f643980ba236eefa": {
-  "read_from": "litert-community/Spark-X2.6-4B/Spark-X2.6-4B_int4.litertlm",
-  "format": "litertlm",
-  "bpw": 4.418,
-  "tied_head": false,
-  "groups": {
-   "body": {
-    "weights": 3774873600,
-    "bpw": 4.125,
-    "width": "4",
-    "widths": {
-     "4": 1.0
-    },
-    "forms": {
-     "INT4 block 128": 1.0
-    }
-   },
-   "embedding": {
-    "weights": 335544320,
-    "bpw": 8.012,
-    "width": "8",
-    "widths": {
-     "8": 1.0
-    },
-    "forms": {
-     "INT8 per channel": 1.0
-    }
-   },
-   "head": {
-    "weights": 335544320,
-    "bpw": 4.125,
-    "width": "4",
-    "widths": {
-     "4": 1.0
-    },
-    "forms": {
-     "INT4 block 128": 1.0
-    }
-   }
-  }
- },
  "8e30dff3ac4c8434c49a7036fa15564bdbb6044e42bf04550bf1a096ad7e6a52": {
   "read_from": "ggml-org/gemma-4-E2B-it-GGUF/gemma-4-E2B-it-Q4_0.gguf",
   "format": "gguf",
@@ -14930,36 +14798,6 @@
   },
   "model_type": "qwen3"
  },
- "a97c3b2e48ebbb5f7b0bcbcff5e7ce835f92f877852702f10704f7f8e3311fb3": {
-  "read_from": "litert-community/Spark-X2.6-4B/Spark-X2.6-4B_int8.litertlm",
-  "format": "litertlm",
-  "bpw": 8.01,
-  "tied_head": true,
-  "groups": {
-   "body": {
-    "weights": 3774873600,
-    "bpw": 8.01,
-    "width": "8",
-    "widths": {
-     "8": 1.0
-    },
-    "forms": {
-     "INT8 per channel": 1.0
-    }
-   },
-   "embedding": {
-    "weights": 335544320,
-    "bpw": 8.012,
-    "width": "8",
-    "widths": {
-     "8": 1.0
-    },
-    "forms": {
-     "INT8 per channel": 1.0
-    }
-   }
-  }
- },
  "a9d6baac1726fbc7828926c22c55b3814af9f55e7115cff5e0c5dbbec032a220": {
   "read_from": "lmstudio-community/LFM2.5-1.2B-Thinking-GGUF/LFM2.5-1.2B-Thinking-Q8_0.gguf",
   "format": "gguf",
@@ -15536,36 +15374,6 @@
     },
     "forms": {
      "INT8 per channel": 1.0
-    }
-   }
-  }
- },
- "af4779ec3bff8776e191fe82c3ecc338bdadea94c3e236f5948ea355349285ee": {
-  "read_from": "bartowski/Spark-X2.6-4B-GGUF/Spark-X2.6-4B-Q8_0.gguf",
-  "format": "gguf",
-  "bpw": 8.5,
-  "tied_head": true,
-  "groups": {
-   "body": {
-    "weights": 3774873600,
-    "bpw": 8.5,
-    "width": "8",
-    "widths": {
-     "8": 1.0
-    },
-    "forms": {
-     "Q8_0": 1.0
-    }
-   },
-   "embedding": {
-    "weights": 335544320,
-    "bpw": 8.5,
-    "width": "8",
-    "widths": {
-     "8": 1.0
-    },
-    "forms": {
-     "Q8_0": 1.0
     }
    }
   }
