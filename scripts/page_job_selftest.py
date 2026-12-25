@@ -153,7 +153,7 @@ def then_kill(real):
         return got
     return call
 if at.startswith("after "):
-    owner = {"push": dp, "publish": dp, "commit": pj.Job, "unpack": pj.Job, "fetch": pj.Job}[at[6:]]
+    owner = {"push": dp, "publish": dp, "commit": pj.Job, "unpack": pj.Job, "fetch": pj.Job, "bring_back": pj.Job}[at[6:]]
     setattr(owner, at[6:], then_kill(getattr(owner, at[6:])))
 else:
     real = pj.Job.save
@@ -211,7 +211,8 @@ class World:
         self.set_keys(self.keys)
         self.env = {"PATH": os.path.join(d, "bin") + os.pathsep + os.environ["PATH"], "FAKE_HOST": os.path.join(d, "host"),
                     "FAKE_BENCH": self.bench_remote, "FAKE_PY": sys.executable, "FAKE_PUBLISHED": os.path.join(d, "published.txt"),
-                    "FAKE_SSH": "", "FAKE_PAGE_FAIL": "", "FAKE_PUBLISH": ""}
+                    "FAKE_SSH": "", "FAKE_PAGE_FAIL": "", "FAKE_PUBLISH": "",
+                    "COPYFILE_DISABLE": "1"}       # the stand-in host may be a Mac, whose tar adds "._" files; the real one is Linux
 
     def switch(self, **on):
         write(os.path.join(self.bench, "ops", "autopilot", "switch.json"),
@@ -451,17 +452,28 @@ exit "${FAKE_LOOK:-0}"
     ok(rc == 1 and w.pages() == pages and not w.published() and "the last look stopped the page (exit 1)" in out
        and w.state()["builds"][-1]["failed"] and len(w.rows()) == rows + 1 and "last_look.txt" in w.rows()[-1]["note"],
        "exit 1 holds the page before commit and counts as a failed build")
-    rc, again, calls = w.run()
-    ok(rc == 1 and not calls and len(w.rows()) == rows + 1 and read(program + ".calls") == "ran\n",
-       "the same inputs within the hour are held without a second build or ledger line")
+    rc, again, calls = w.run(FAKE_LOOK="1")
+    ok(rc == 1 and not calls and "is used again" in again and len(w.rows()) == rows + 1 and read(program + ".calls") == "ran\n" * 2,
+       "the same inputs are looked at again without a second build or ledger line")
     kept = out + again + read(os.path.join(w.bench, dp.LOG_REL, dp.LEDGER_NAME)) + json.dumps(w.state())
     ok(read(output) == "first-line\nsecond-line\n" and "first-line" not in kept and "second-line" not in kept,
        "both streams stay only in the work folder")
 
+    index = os.path.join(w.clone + ".work", "build", "dist", "index.html")
+    whole = read(index)
+    write(index, whole + "changed here")
+    rc, out, calls = w.run()
+    ok(rc == 1 and not calls and "is used again" not in out and read(program + ".calls") == "ran\n" * 2 and w.pages() == pages,
+       "a kept build with a changed file is not used, and the hour holds")
+    write(index, whole)
+    words = w.env["FAKE_WORDS"]
+    write(words, "other words\n")
+    rc, out, calls = w.run()
+    ok(rc == 1 and not calls and "is used again" not in out and read(program + ".calls") == "ran\n" * 2, "nor one with other words")
     rc, out, calls = w.run("--again", FAKE_SSH="no-words")
-    ok(rc == 1 and "without checks/new_words.txt" in out and read(program + ".calls") == "ran\n", "the file must come back")
+    ok(rc == 1 and "without checks/new_words.txt" in out and read(program + ".calls") == "ran\n" * 2, "the file must come back")
     rc, out, calls = w.run("--again", FAKE_SSH="differs")
-    ok(rc == 1 and "sha256 list" in out and read(program + ".calls") == "ran\n", "the comparison comes first")
+    ok(rc == 1 and "sha256 list" in out and read(program + ".calls") == "ran\n" * 2, "the comparison comes first")
     with patch.object(pj.Job, "step", autospec=True, side_effect=pj.Job.step) as step:
         rc, out, calls = w.run("--again")
     steps = [c.args[1] for c in step.call_args_list]
@@ -472,27 +484,290 @@ exit "${FAKE_LOOK:-0}"
     rc, out, calls = w.run(FAKE_PUBLISH="fail")
     good = rc == 1 and w.state().get("publish")
     rc, out, calls = w.run("--again", FAKE_LOOK="1")
-    ok(good and rc == 0 and not calls and w.is_out(last) and len(read(program + ".calls").splitlines()) == 3,
+    ok(good and rc == 0 and not calls and w.is_out(last) and len(read(program + ".calls").splitlines()) == 4,
        "publication after the push is tried again without a second look")
 
+    last = w.sitting("words")
+    rc, out, calls = w.run(FAKE_LOOK="1")
+    builds = w.state()["builds"]
+    rc, out, calls = w.run()
+    ok(rc == 0 and not calls and w.is_out(last) and len(w.state()["builds"]) == len(builds) and not w.state()["builds"][-1]["failed"]
+       and not w.state()["held"] and not w.state()["trouble"],
+       "a held page goes out at the next start once the last look passes, with the build it was held with")
+    last = w.sitting("refused")
+    hook = os.path.join(w.page_remote, "hooks", "pre-receive")
+    write(hook, "#!/bin/sh\nexit 1\n")
+    os.chmod(hook, 0o755)
+    rc, out, calls = w.run()
+    refused = rc == 1 and calls and "push" in out and not w.is_out(last)
+    os.remove(hook)
+    rc, out, calls = w.run()
+    ok(refused and rc == 0 and not calls and w.is_out(last), "after a push that was refused the same build is pushed at the next start")
+
     w.sitting("three")
-    real = subprocess.run
-
-    def slow(args, **kw):
-        if args[0] == program:
-            assert kw["timeout"] == 600 and kw["stdin"] == subprocess.DEVNULL
-            raise subprocess.TimeoutExpired(args, 600)
-        return real(args, **kw)
-
-    with patch.object(subprocess, "run", slow):
+    write(program, '#!/bin/sh\nsleep 2 &\necho $! > "$0.pid"\nwait\n')
+    with patch.object(pj, "LOOK_LIMIT_S", 0.3, create=True):
         rc, out, calls = w.run()
-    ok(rc == 1 and "exit 124" in out and "600 seconds" in read(output), "the time limit holds the page")
+    child = int(read(program + ".pid"))
+
+    def gone():
+        try:
+            os.kill(child, 0)
+        except ProcessLookupError:
+            return True
+        status = f"/proc/{child}/stat"
+        try:
+            return read(status).split()[2] == "Z"
+        except FileNotFoundError:
+            return False
+
+    try:
+        ok(rc == 1 and "exit 124" in out and "ran out of time" in read(output) and until(gone, 1),
+           "the time limit holds the page and stops the checker child")
+    finally:
+        if not gone():
+            os.kill(child, signal.SIGKILL)
     write(program, "#!/no/such/program\n")
     rc, out, calls = w.run("--again")
     ok(rc == 1 and "exit 126" in out and "could not start" in read(output), "a program that cannot start holds the page")
+    for script, reason in (('rm "$1"', "changed or removed checks/new_words.txt"),
+                           ('head -c 50000000 /dev/zero', "wrote more than 1 MiB")):
+        write(program, "#!/bin/sh\n" + script + "\nexit 0\n")
+        before, published = remote_main(w.page_remote), w.published()
+        rc, out, calls = w.run("--again")
+        ok(rc == 1 and reason in out and before == remote_main(w.page_remote) and published == w.published(),
+           f"the checker holds the page when it {reason}")
+    for command, reason in (('touch "$b/checks/other"; ln -s other "$b/checks/new_words.txt"', "as a regular file"),
+                            ('printf "\\377" > "$b/checks/new_words.txt"', "is not UTF-8")):
+        sh(w.page, "git", "pull", "-q", "--ff-only", "origin", "main")
+        write(os.path.join(w.page, "tools/host_build.sh"), STUB_HOST_BUILD.replace(
+            '  echo "rc new_words 0 0.1"', '  ' + command + '\n  echo "rc new_words 0 0.1"'))
+        commit_paths(w.page, "return unusual words", "tools/host_build.sh")
+        before = remote_main(w.page_remote)
+        write(program, "#!/bin/sh\nexit 0\n")
+        rc, out, calls = w.run("--again", FAKE_SSH="no-words")
+        ok(rc == 1 and reason in out and before == remote_main(w.page_remote), f"unreadable words hold the page ({reason})")
     w.set_keys(w.keys)
     rc, out, calls = w.run("--again", FAKE_SSH="no-words")
     ok(rc == 0 and w.is_out(w.at()), "without the key the job needs no file or program")
+
+
+def look_world(tmp, name):
+    w = World(tmp, name)
+    write(os.path.join(w.page, "tools/new_words.py"), 'print("new words")\n')
+    commit_paths(w.page, "list the new words", "tools/new_words.py")
+    w.sitting(name)
+    w.program = os.path.join(w.dir, "look")
+    write(w.program, '#!/bin/sh\nexit "${FAKE_LOOK:-0}"\n')
+    os.chmod(w.program, 0o755)
+    w.keys.update(page_last_look=w.program)
+    w.set_keys(w.keys)
+    return w
+
+
+def reuse_cases(tmp):
+    w = World(tmp, "repeat-refusal")
+    w.sitting("refused")
+    hook = os.path.join(w.page_remote, "hooks", "pre-receive")
+    write(hook, "#!/bin/sh\nexit 1\n")
+    os.chmod(hook, 0o755)
+    for second in ("1000000000", "1000000001"):
+        w.run(GIT_COMMITTER_DATE=second + " +0000")
+    ok(len(w.rows()) == 1 and "rejected" in w.state()["trouble"]["why"] and not w.calls(),
+       "the same push refusal with a different commit id gets one ledger line")
+
+    w = look_world(tmp, "reuse")
+    work = w.clone + ".work"
+    w.run(FAKE_LOOK="1")
+    rows = len(w.rows())
+    w.run(FAKE_LOOK="124")
+    ok(len(w.rows()) == rows + 1 and "exit 124" in w.rows()[-1]["note"] and "exit 124" in w.state()["trouble"]["why"],
+       "a changed last look exit is visible in both places")
+    step = pj.Job.step
+    words = os.path.join(work, "build", "checks", "new_words.txt")
+
+    def change(self, name):
+        step(self, name)
+        if name == "last look":
+            write(words, "another build\n")
+
+    with patch.object(pj.Job, "step", change):
+        rc, out, calls = w.run("--again")
+    ok(rc == 1 and not calls and not w.published() and "changed before" in out,
+       "different words after the timing wait cannot stand in for the compared ones")
+    write(words, "new words\n")
+    transcript = os.path.join(work, "last_look.txt")
+    if os.path.exists(transcript):
+        os.unlink(transcript)
+    os.mkdir(transcript)
+    write(os.path.join(work, "index.lock"), "")
+    write(os.path.join(work, "index"), "cut")
+    w.set_keys(dict(w.keys, page_host_min_gap_minutes=170))
+    builds = w.state()["builds"]
+    rc, out, calls = w.run()
+    ok(rc == 0 and not calls and w.is_out(w.at()) and w.state()["builds"] == [dict(builds[0], failed=False)],
+       "a leftover index and lock do not block retries or move the build time")
+    w.sitting("more")
+    ok("waits for the next build" in w.run()[1], "the recovered build now enforces the gap")
+    w.set_keys(w.keys)
+    w.run(FAKE_LOOK="1")
+    os.symlink("gone", os.path.join(work, "build", "dist", "broken"))
+    rc, out, calls = w.run("--again")
+    ok(rc == 0 and calls and w.is_out(w.at()), "an unreadable kept build can be replaced")
+
+    w.sitting("two builds")
+    w.run(FAKE_LOOK="1")
+    write(os.path.join(work, "build", "dist", "index.html"), "changed")
+    w.ahead += 2 * pj.RETRY_S
+    killed = w.spawn("after bring_back", FAKE_PAGE_FAIL="rule").wait()
+    pages = w.pages()
+    rc, out, calls = w.run(FAKE_PAGE_FAIL="rule")
+    ok(killed == -signal.SIGKILL and rc == 1 and calls and pages == w.pages() and "regression_watch" in out
+       and all(b["failed"] for b in w.state()["builds"][-3:]),
+       "a killed replacement with identical bytes and a failed check cannot inherit an earlier pass")
+    old = w.state()["held"]
+    old.pop("whole", None)
+    w.change_state(held=old)
+    ok(w.run()[0] == 1 and not w.calls() and w.run("--again")[2] and w.is_out(w.at()),
+       "a hold from before whole builds waits, then rebuilds")
+
+
+def retry_cases(tmp):
+    w = look_world(tmp, "pending-and-held")
+    w.run(FAKE_PUBLISH="fail")
+    w.sitting("newer")
+    w.run(FAKE_LOOK="1")
+    rc, out, calls = w.run("--again")
+    ok(rc == 0 and not calls and w.is_out(w.at()) and len(w.state()["builds"]) == 2,
+       "retrying an older publication leaves the newer compared build available")
+    w.sitting("program")
+    w.run(FAKE_PUBLISH="fail")
+    published = w.published()
+    write(w.program, "#!/bin/sh\nexit 1\n")
+    rc, out, calls = w.run("--again")
+    ok(rc == 1 and calls and "last look stopped" in out and w.published() == published,
+       "a replacement program must approve a pending publication")
+    write(w.program, "#!/bin/sh\nexit 0\n")
+    ok(w.run("--again")[0] == 0 and w.is_out(w.at()), "the new program approves the kept build")
+
+    w = look_world(tmp, "local-retry")
+    w.run(FAKE_LOOK="1")
+    w.switch(push_page=False)
+    pages = w.pages()
+    failed = w.run(FAKE_PUBLISH="fail")[0]
+    w.run()
+    visible = w.state()["trouble"]
+    rc, out, calls = w.run("--again")
+    ok(failed == 1 and visible and rc == 0 and not calls and len(w.published()) == 1 and w.pages() == pages
+       and not w.state()["trouble"], "a failed upload with push off stays visible and retries the local commit")
+
+    w = look_world(tmp, "skip")
+    repo = os.path.join(w.dir, "records")
+    new_repo(repo, repo + ".git")
+    write(os.path.join(repo, "results/raw/one/row"), "one")
+    commit_paths(repo, "record", "results")
+    w.set_keys(dict(w.keys, page_records=repo))
+    w.run(FAKE_LOOK="1")
+    lock = os.path.join(repo, ".git", "index.lock")
+    write(lock, "")
+    quiet = w.run()
+    os.remove(lock)
+    rc, out, calls = w.run()
+    ok(quiet == (0, "", []) and rc == 0 and not calls and w.is_out(w.at()),
+       "a quiet start while a record is committed preserves the held build")
+
+
+def reuse_settings_cases(tmp):
+    w = look_world(tmp, "reuse-settings")
+    w.run(FAKE_LOOK="1")
+    other = w.program + "-new"
+    write(other, "#!/bin/sh\nexit 2\n")
+    os.chmod(other, 0o755)
+    w.set_keys(dict(w.keys, page_last_look=other))
+    rc, out, calls = w.run("--again")
+    ok(rc == 1 and not calls and "exit 2" in out and not w.published(), "the replacement checker sees the kept words")
+    w.set_keys({k: v for k, v in w.keys.items() if k != "page_last_look"})
+    w.switch(publish=False)
+    rc, out, calls = w.run("--again")
+    ok(rc == 0 and calls and w.shown() == w.at()[:8] and not w.published(),
+       "removing the last look rebuilds and the publication switch applies")
+
+    w.switch()
+    w.set_keys(w.keys)
+    w.sitting("move")
+    w.run(FAKE_LOOK="1")
+    main = w.person_page(w.at(), "another page")
+    rc, out, calls = w.run("--again")
+    ok(rc == 0 and not calls and remote_main(w.page_remote) == main and len(w.published()) == 1,
+       "a page put on main between starts supersedes the kept build")
+
+    w.sitting("records")
+    w.run(FAKE_LOOK="1")
+    for folder in ("first", "second"):
+        repo = os.path.join(w.dir, folder)
+        new_repo(repo, repo + ".git")
+        write(os.path.join(repo, "results/raw/one/row"), folder)
+        commit_paths(repo, folder, "results")
+        w.set_keys(dict(w.keys, page_records=repo))
+        rc, out, calls = w.run(FAKE_LOOK="1")
+        ok(rc == 1 and "records" in calls and w.state()["held"]["records"] == dp.rev(repo, "HEAD"),
+           f"the {folder} records commit needs its own build")
+    w.set_keys(dict(w.keys, page_records=False))
+    rc, out, calls = w.run()
+    ok(rc == 0 and calls == ["send", "run", "fetch"] and w.is_out(w.at()),
+       "turning records off does not reuse a held build with other records")
+
+
+def group_cases(tmp):
+    w = look_world(tmp, "group")
+    with patch.object(os, "killpg", side_effect=PermissionError):
+        rc, out, calls = w.run()
+        ok(rc == 0 and w.is_out(w.at()), "EPERM for an ended checker group is harmless")
+        w.sitting("child")
+        write(w.program, '#!/bin/sh\n(sleep 1; echo survived > "$0.late") >/dev/null 2>&1 &\nexit 0\n')
+        rc, out, calls = w.run()
+        ok(rc == 0 and not until(lambda: os.path.exists(w.program + ".late"), 1.3),
+           "even after the checker exits, a live child is stopped on a group signal error")
+        write(w.program, '#!/bin/sh\nsleep 1\necho survived > "$0.late"\n')
+        w.sitting("timeout")
+        with patch.object(pj, "LOOK_LIMIT_S", 0.1):
+            rc, out, calls = w.run()
+        ok(rc == 1 and "exit 124" in out and not os.path.exists(w.program + ".late"),
+           "a group signal error cannot make the job wait for a live checker to finish")
+
+
+def lock_failure_cases(tmp):
+    w = World(tmp, "lock-failure")
+    w.sitting("lock")
+    w.run()
+    lock = w.clone + ".lock"
+    os.unlink(lock)
+    os.mkdir(lock)
+    rc, out, calls = w.run()
+    why = "cannot use the page job lock"
+    ok(rc == 1 and not calls and why in out and why in w.state()["trouble"]["why"] and why in w.rows()[-1]["note"],
+       "a lock that cannot be opened is reported in the log, state and ledger")
+    os.rmdir(lock)
+    ok(w.run()[0] == 0 and not w.state()["trouble"], "fixing the lock path lets the job recover")
+
+
+def pending_look_cases(tmp):
+    w = World(tmp, "pending-look")
+    write(os.path.join(w.page, "tools/new_words.py"), 'print("new words")\n')
+    commit_paths(w.page, "list the new words", "tools/new_words.py")
+    bench = w.sitting("pending")
+    rc, out, calls = w.run(FAKE_PUBLISH="fail")
+    ok(rc == 1 and w.state().get("publish") and not w.published(), "the page was pushed and publication failed")
+    program = os.path.join(w.dir, "look")
+    write(program, "#!/bin/sh\nexit 1\n")
+    os.chmod(program, 0o755)
+    w.set_keys(dict(w.keys, page_last_look=program))
+    rc, out, calls = w.run("--again")
+    ok(rc == 1 and "the last look stopped the page" in out and not w.published(),
+       "a pending page cannot bypass a newly configured last look")
+    write(program, "#!/bin/sh\nexit 0\n")
+    rc, out, calls = w.run("--again")
+    ok(rc == 0 and w.is_out(bench), "the pending page goes out once the new check passes")
 
 
 def records_cases(tmp):
@@ -553,7 +828,7 @@ def records_cases(tmp):
        and "records" in w.rows()[-1]["note"] and "one-other-folder" not in out + str(w.rows()),
        "a new records commit ends the wait; a cut copy leaves no records folder, counts no build and names no file")
     rc, out, calls = w.run(FAKE_SSH="held-rows")
-    ok(rc == 1 and calls == send[:3] and "The first is a folder of the other records" in out
+    ok(rc == 1 and calls == send[:3] and "The first" not in out
        and all(name not in out + str(w.rows()) + str(w.state()) for name in (repo, "one-other-folder"))
        and w.rows()[-1]["note"].endswith("held_rows: 2 of the listed records are neither in the bench nor in a second folder"),
        "retried at once; the host line and the ledger do not name the folder")
@@ -636,6 +911,8 @@ row = os.path.join(a.out_dir, '..', 'records', {path!r})
 if os.path.isfile(row):
     with open(os.path.join(a.out_dir, 'index.html'), 'a') as f:
         f.write('overlay=' + open(row).read())
+    with open(os.path.join(a.out_dir, 'overlay.txt'), 'w') as f:
+        f.write(open(row).read())
 """
     with patch.dict(globals(), STUB_PAGE_BUILD=build):
         w = World(tmp, "overlay")
@@ -663,21 +940,45 @@ if os.path.isfile(row):
     msg = sh(w.page_remote, "git", "log", "-1", "--format=%B", "main")
     ok(rc == 0 and calls and shown() == "one" and len(w.published()) == 1 and w.is_out(w.at()),
        "only the rebuilt page goes out")
-    ok("the other records a folder of the other records is a row" in msg
-       and all(n not in out + msg + str(w.state()) + str(w.rows()) for n in (repo, name)), "the names stay out of all four places")
+    ok("is a row" not in msg and all(n not in out + msg + str(w.state()) + str(w.rows()) for n in (repo, name)),
+       "builds with other records keep arbitrary cell status text out of all four places")
 
     sh(w.page, "git", "pull", "-q", "--ff-only", "origin", "main")
     write(os.path.join(w.page, dp.PAGE_INDEPENDENT), STUB_INDEPENDENT.replace("results/raw/a", repo + "/" + name))
     commit_paths(w.page, "check", dp.PAGE_INDEPENDENT)
     rc, out, calls = w.run(FAKE_PAGE_FAIL="check_independent")
     kept = [out, w.rows()[-1]["note"], (w.state().get("trouble") or {}).get("why", ""), (w.state().get("held") or {}).get("why", "")]
-    ok(rc == 1 and all("the other records/a folder of the other records" in text and repo not in text and name not in text
+    ok(rc == 1 and all("failed on the page host: check_independent" in text and repo not in text and name not in text
                        for text in kept), "a check's full path stays out of the log, the ledger and both state reasons")
+    secret = "sample-value-from-a-record"
+    real_ssh = pj.Job.ssh
+
+    def diagnostic(self, command, limit, **kw):
+        rc, stdout, stderr = real_ssh(self, command, limit, **kw)
+        if "host_build.sh" in command:
+            stdout = "log build | " + secret + "\n" + stdout.replace("3 of 3 tests", secret)
+        return rc, stdout, stderr
+
+    save("diagnostics")
+    with patch.object(pj.Job, "ssh", diagnostic), patch.object(dp, "number_changes", return_value=secret):
+        rc, out, calls = w.run("--again")
+    msg = sh(w.page_remote, "git", "log", "-1", "--format=%B", "main")
+    ok(rc == 0 and all(secret not in text for text in (out, str(w.rows()), str(w.state()), msg)),
+       "unstructured host output and cell status text stay out of diagnostics and the commit")
+    save("hook")
+    hook = os.path.join(w.clone, ".git", "hooks", "pre-commit")
+    write(hook, f"#!/bin/sh\necho {secret}\nexit 1\n")
+    os.chmod(hook, 0o755)
+    rc, out, calls = w.run("--again")
+    os.remove(hook)
+    ok(rc == 1 and "cannot make the page commit" in out and all(secret not in text for text in (out, str(w.rows()), str(w.state()))),
+       "refusing Git hooks cannot copy their output to diagnostics")
+    published_after_diagnostics = len(w.published()) - 1
     save("two")
     w.run(FAKE_PUBLISH="fail")
     save("three")
     rc, out, calls = w.run("--again")
-    ok(rc == 0 and calls and shown() == "three" and len(w.published()) == 2 and w.is_out(w.at()),
+    ok(rc == 0 and calls and shown() == "three" and len(w.published()) == published_after_diagnostics + 2 and w.is_out(w.at()),
        "a pending page with other records is replaced before publication")
     w.switch(push_page=False, publish=False)
     save("four")
@@ -705,13 +1006,38 @@ if os.path.isfile(row):
     w.run(FAKE_PAGE_FAIL="rule")
     w.set_keys(dict(w.keys, page_records=False))
     rc, out, calls = w.run()
+    files = sh(w.page_remote, "git", "ls-tree", "-r", "--name-only", "main")
     ok(rc == 0 and calls == ["send", "run", "fetch"] and not shown() and w.is_out(w.at()) and not w.run()[2],
        "false ends the wait before a retry and rebuilds once without records")
+    ok("dist/overlay.txt" not in files and "dist/kept.png" in files,
+       "the rebuild without records retires previously generated files and preserves the page repository's static files")
     for value in (None, ""):
         w.set_keys(dict(w.keys, page_records=value))
         w.sitting("more")
         rc, out, calls = w.run()
         ok(rc == 0 and calls == ["send", "run", "fetch"], f"a page without other records stays that way with {value!r}")
+
+
+def other_local_cases(tmp):
+    w = World(tmp, "other-local")
+    repo = os.path.join(w.dir, "other-input")
+    new_repo(repo, repo + ".git")
+    record = "results/raw/fixture/row"
+    write(os.path.join(repo, record), "fixture\n")
+    commit_paths(repo, "add fixture input", record)
+    w.sitting("local")
+    w.switch(push_page=False, publish=True)
+    w.set_keys(dict(w.keys, page_records=repo))
+    rc, out, calls = w.run()
+    ok(rc == 0 and len(w.published()) == 1, "a page with other records can be uploaded with push off")
+    w.set_keys(w.keys)
+    rc, out, calls = w.run()
+    ok(rc == 1 and not calls and "the last page had other records" in out,
+       "removing the setting holds even after a publication with push off")
+    w.set_keys(dict(w.keys, page_records=False))
+    rc, out, calls = w.run()
+    ok(rc == 0 and calls == ["send", "run", "fetch"] and len(w.published()) == 2,
+       "explicit false replaces the page with other records")
 
 
 def held_cases(tmp):
@@ -1087,7 +1413,10 @@ def own_switch_cases(tmp):
 
 
 # four processes; what is in one of them runs one after the other
-SIDES = ((new_record_cases, switch_cases, independent_cases), (held_cases, records_cases), (gap_cases, own_switch_cases, other_page_cases), (killed_cases, last_look_cases))
+SIDES = ((new_record_cases, switch_cases, independent_cases, retry_cases, group_cases),
+         (held_cases, records_cases, reuse_cases),
+         (gap_cases, own_switch_cases, other_page_cases, other_local_cases, reuse_settings_cases),
+         (killed_cases, last_look_cases, pending_look_cases, lock_failure_cases))
 
 
 def main():

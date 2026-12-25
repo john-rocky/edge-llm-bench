@@ -234,15 +234,25 @@ dashboard_post.py main()                       one at a time (logs/dashboard-job
     10 minutes, three times, and then the ledger says `waits for the host` and the job's next start tries again. That
     wait is not a build: the gap does not count it.
   - **On this machine.** Each step waits for timing runs to finish (`mac_timing_lock`).
-  - **Last look.** After comparison and before commit, `page_last_look` gets `checks/new_words.txt` as its only argument. A missing file or failure to exit 0 within 600 seconds holds the page. Both output streams go only to `last_look.txt` in the job's work folder. Retrying publication skips this step.
-  - **What was compared is what goes out.** Every file that comes back is compared with the host's sha256 list. The page
+  - **Last look.** After comparison and before commit, `page_last_look` gets `checks/new_words.txt` as its only
+    argument. A missing or changed file, more than 1 MiB of output or failure to exit 0 within 600 seconds holds
+    the page. Both output streams go only to `last_look.txt` in the job's work folder. A publication retry skips
+    this step if the same program already passed. Adding or replacing the program requires a new review.
+  - **Reusing a build.** After a hold at the last look, commit or push, the next start tries those steps again
+    with the compared build. This works while the bench, page and records commits match, the files in `dist/`
+    still match and the last look still has the same words. Turning the last look on or off requires a fresh
+    build. Replacing the program runs the new one on the kept words. The current push and publish switches apply.
+    Reuse counts as the original build, even with `--again`. To force a fresh build, remove `<page_clone>.work/build`
+    while the job is stopped and run with `--again`.
+  - **What was compared is what goes out.** Every file in the returned `dist/` is compared with the host's sha256 list. The page
     commit is made of the listed files, then read back out of the repository and compared again before the push, and the
     publication uploads those files after one more comparison. Right before the upload, after every wait, the page repo's
     `origin/main` is read again: when a newer page is there, this one is not published, on the first try and on a later one.
   - **What holds a page.** Any step there that exits with anything but 0 (no list excuses a known failure), a step that did
     not run, no end mark, a file that differs, a push that is refused. The ledger says it once and again when it changes
-    (`dirs` = `page job`). After a build that failed the job waits for a new commit or an hour (`--again` does not); when
-    no build came about, the next start tries again. `logs/dashboard-job/page-job.json` has it for a watcher: `at`, when
+    (`dirs` = `page job`). Without a reusable build, a failed build waits for a new commit or an hour and the
+    gap rules still apply. A failed publication waits an hour. `--again` skips these waits. When no build came
+    about, the next start tries again. `logs/dashboard-job/page-job.json` has it for a watcher. `at` is when
     the job last wrote, and `trouble`, what holds the page (`why`) and since when (`since`), null when nothing does; both
     times are seconds since 1970.
   - **Killed.** The clone has no working tree and no branch of its own, so there is nothing to clean: the next start
