@@ -1,0 +1,4 @@
+CELL_SKIP litert-lm-gpu litert-community/Qwen3-0.6B short-chat reason=anchor-row
+CELL_SKIP llama.cpp unsloth/Qwen3-0.6B-GGUF short-chat reason=anchor-row
+CELL_SKIP llama.cpp-gpu unsloth/Qwen3-0.6B-GGUF native-benchmark-1024x256 reason=llama.cpp-gpu-build-has-no-timers
+CELL_SKIP llama.cpp-gpu ggml-org/Qwen3-0.6B-GGUF native-benchmark-1024x256 reason=llama.cpp-gpu-build-has-no-timers

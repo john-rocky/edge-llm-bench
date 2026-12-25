@@ -1,0 +1,8 @@
+ro.product.model: SM-S942Q
+ro.product.device: m1q
+ro.build.version.release: 16
+ro.soc.model: SM8850
+ro.build.fingerprint: samsung/m1qjpnx/m1q:16/BP4A.251205.006/S942QOPS1AZH9_SJP1AZH9:user/release-keys
+kernel: 6.12.30-android16-5-pd30ff70-abogkiS942QOPS1AZH9-4k
+simpleperf: simpleperf I command.cpp:261] Simpleperf version 1.build.S942QOPS1AZH9
+event: cpu-clock:u

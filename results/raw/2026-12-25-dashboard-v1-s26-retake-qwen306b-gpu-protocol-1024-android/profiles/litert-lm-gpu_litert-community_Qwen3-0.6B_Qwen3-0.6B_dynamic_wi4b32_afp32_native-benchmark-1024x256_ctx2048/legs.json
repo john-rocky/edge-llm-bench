@@ -1,0 +1,100 @@
+{
+ "sides": [
+  {
+   "label": "litert-lm-gpu v0.21.0-pregpu",
+   "arm": "litert-lm-gpu",
+   "runtime": "litert-lm",
+   "backend": "gpu",
+   "ynnpack": null,
+   "engine": "v0.21.0-pregpu",
+   "modelId": "litert-community/Qwen3-0.6B",
+   "repo": null,
+   "file": "Qwen3-0.6B_dynamic_wi4b32_afp32.litertlm",
+   "phone": "SM-S942Q",
+   "mask": "",
+   "modelSha256": "bf1aba9ce8d963124407353c6aa4cbf72eba78db21ae133de983eac672ce83e0",
+   "modelBytes": 343490560,
+   "task": "native-benchmark-1024x256",
+   "context": 2048,
+   "cores": "none",
+   "promptTokens": 1024,
+   "generatedTokens": 256,
+   "key": "a",
+   "modelDevice": "/data/local/tmp/llmbench/models/litert-community_Qwen3-0.6B_Qwen3-0.6B_dynamic_wi4b32_afp32.litertlm",
+   "modelName": "litert-community_Qwen3-0.6B_Qwen3-0.6B_dynamic_wi4b32_afp32.litertlm"
+  }
+ ],
+ "legs": [
+  {
+   "name": "01-warm-a",
+   "kind": "warm",
+   "side": "a",
+   "phase": null,
+   "tokens": null,
+   "dir": "/data/local/tmp/llmbench/why/a",
+   "cool": 0,
+   "limit": 150,
+   "mask": "none",
+   "env": "LD_LIBRARY_PATH=.",
+   "link": "/data/local/tmp/llmbench/models/litert-community_Qwen3-0.6B_Qwen3-0.6B_dynamic_wi4b32_afp32.litertlm=litert-community_Qwen3-0.6B_Qwen3-0.6B_dynamic_wi4b32_afp32.litertlm",
+   "command": "./litert_lm_advanced_main --backend=gpu --model_path=/data/local/tmp/llmbench/why/a/litert-community_Qwen3-0.6B_Qwen3-0.6B_dynamic_wi4b32_afp32.litertlm --benchmark --benchmark_prefill_tokens=1024 --benchmark_decode_tokens=8 --async=false --max_num_tokens=2048 --speculative_decoding=off"
+  },
+  {
+   "name": "02-control-a",
+   "kind": "control",
+   "side": "a",
+   "phase": null,
+   "tokens": null,
+   "dir": "/data/local/tmp/llmbench/why/a",
+   "cool": 20,
+   "limit": 150,
+   "mask": "none",
+   "env": "LD_LIBRARY_PATH=.",
+   "link": "/data/local/tmp/llmbench/models/litert-community_Qwen3-0.6B_Qwen3-0.6B_dynamic_wi4b32_afp32.litertlm=litert-community_Qwen3-0.6B_Qwen3-0.6B_dynamic_wi4b32_afp32.litertlm",
+   "command": "./litert_lm_advanced_main --backend=gpu --model_path=/data/local/tmp/llmbench/why/a/litert-community_Qwen3-0.6B_Qwen3-0.6B_dynamic_wi4b32_afp32.litertlm --benchmark --benchmark_prefill_tokens=1024 --benchmark_decode_tokens=256 --async=false --max_num_tokens=2048 --speculative_decoding=off",
+   "round": 0
+  },
+  {
+   "name": "03-functions-a",
+   "kind": "functions",
+   "side": "a",
+   "phase": null,
+   "tokens": null,
+   "dir": "/data/local/tmp/llmbench/why/a",
+   "cool": 20,
+   "limit": 150,
+   "mask": "none",
+   "env": "LD_LIBRARY_PATH=.",
+   "link": "/data/local/tmp/llmbench/models/litert-community_Qwen3-0.6B_Qwen3-0.6B_dynamic_wi4b32_afp32.litertlm=litert-community_Qwen3-0.6B_Qwen3-0.6B_dynamic_wi4b32_afp32.litertlm",
+   "command": "./litert_lm_advanced_main --backend=gpu --model_path=/data/local/tmp/llmbench/why/a/litert-community_Qwen3-0.6B_Qwen3-0.6B_dynamic_wi4b32_afp32.litertlm --benchmark --benchmark_prefill_tokens=1024 --benchmark_decode_tokens=256 --async=false --max_num_tokens=2048 --speculative_decoding=off"
+  },
+  {
+   "name": "04-timers-a-2",
+   "kind": "timers",
+   "side": "a",
+   "phase": null,
+   "tokens": 2,
+   "dir": "/data/local/tmp/llmbench/why/a",
+   "cool": 20,
+   "limit": 150,
+   "mask": "none",
+   "env": "LD_LIBRARY_PATH=.",
+   "link": "/data/local/tmp/llmbench/models/litert-community_Qwen3-0.6B_Qwen3-0.6B_dynamic_wi4b32_afp32.litertlm=litert-community_Qwen3-0.6B_Qwen3-0.6B_dynamic_wi4b32_afp32.litertlm",
+   "command": "./litert_lm_advanced_main --backend=gpu --model_path=/data/local/tmp/llmbench/why/a/litert-community_Qwen3-0.6B_Qwen3-0.6B_dynamic_wi4b32_afp32.litertlm --benchmark --benchmark_prefill_tokens=1024 --benchmark_decode_tokens=2 --async=false --max_num_tokens=2048 --speculative_decoding=off --enable_profiling"
+  },
+  {
+   "name": "05-timers-a-66",
+   "kind": "timers",
+   "side": "a",
+   "phase": null,
+   "tokens": 66,
+   "dir": "/data/local/tmp/llmbench/why/a",
+   "cool": 20,
+   "limit": 150,
+   "mask": "none",
+   "env": "LD_LIBRARY_PATH=.",
+   "link": "/data/local/tmp/llmbench/models/litert-community_Qwen3-0.6B_Qwen3-0.6B_dynamic_wi4b32_afp32.litertlm=litert-community_Qwen3-0.6B_Qwen3-0.6B_dynamic_wi4b32_afp32.litertlm",
+   "command": "./litert_lm_advanced_main --backend=gpu --model_path=/data/local/tmp/llmbench/why/a/litert-community_Qwen3-0.6B_Qwen3-0.6B_dynamic_wi4b32_afp32.litertlm --benchmark --benchmark_prefill_tokens=1024 --benchmark_decode_tokens=66 --async=false --max_num_tokens=2048 --speculative_decoding=off --enable_profiling"
+  }
+ ]
+}
