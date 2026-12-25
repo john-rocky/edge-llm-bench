@@ -86,6 +86,85 @@ class Follows(unittest.TestCase):
             self.fail((self.log, (self.folder / "runner.log").read_text()))
         return self.doc["jobs"][0]["launches"]
 
+    def look(self, fetch=False, **switches):
+        """Start between weeks, with the same files as the week. Keep the text that would go to tell."""
+        path = self.top / "cloud-week.json"
+        mac.write_json(path, {"devices": [mac.DEVICE], "results": "results", "lists": {mac.DEVICE: str(self.cells)}, **switches})
+        self.settings = week.settings.load(path, env={})
+        runs = {"0000": {"kind": "week", "epoch": self.mac.now - week.DAY, "devices": [mac.DEVICE],
+                         "started": week.session.iso(self.mac.now - week.DAY), "end": {"numbers": True}}}
+
+        def tell(w, device, path):
+            self.notices.extend(Path(path).read_text().splitlines())
+
+        with patch.object(week.Folder, "now", lambda store: self.mac.now), patch.object(mac.quiet_mac, "Mac", lambda: self.mac), \
+                patch.object(week.Week, "pages"), patch.object(week.Week, "tell", tell):
+            return week.mac_look(self.settings, week.Log(self.settings), self.index, runs, fetch=fetch)
+
+    def test_a_look_runs_the_program_the_week_now_runs_alone(self):
+        self.index["releases"] = self.index["releases"][-1:]
+        self.night(beside_models=0)
+        self.assertIsNone(self.look())
+        self.publish("v9.2.0")
+        self.assertEqual(self.look()[0], 0, self.notices)
+        folder, = (self.results / "raw").glob("*-mac-look")
+        pair, = json.loads((folder / "beside_pairs.json").read_text())["pairs"]
+        self.assertEqual((pair["pinned"], pair["tag"]), (TAG, "v9.2.0"))
+        self.assertEqual(self.session(folder)["engines"]["litert-lm"], [TAG, "v9.2.0"])
+
+    def test_a_weekly_pair_ends_only_a_look_that_began(self):
+        self.night()
+        self.assertIsNone(self.look())
+        self.assertFalse(self.notices)
+        path = self.results / "state/mac-week/looks.json"
+        path.parent.mkdir(parents=True, exist_ok=True)
+        mac.write_json(path, {TAG: {"runtime": "litert-lm", "tag": TAG, "night": 2, "first": "earlier"}})
+        self.assertEqual(self.look(), (0, f"The look at {TAG} ends here because the week measured it beside the pinned program."))
+        self.assertIsNone(self.look())
+        line, = self.notices
+        self.assertIn(TAG, line)
+        self.assertIn("week", line)
+        self.assertEqual(len(self.calls()), 4)
+
+    def test_a_download_alone_begins_no_look(self):
+        self.assertEqual(self.look(fetch=True)[0], 0)
+        self.night()
+        self.assertIsNone(self.look())
+        self.assertFalse(self.notices)
+        self.assertEqual(len(self.calls()), 4)
+
+    def test_a_refused_weekly_pair_still_needs_a_look(self):
+        self.publish("v9.2.0", harness="other")
+        self.assertEqual(self.night()[1]["state"], "failed")
+        result = self.look()
+        self.assertIsNotNone(result)
+        self.assertEqual(result[0], 4)
+        self.assertIn("measurement code", self.notices[0])
+
+    def test_a_look_leaves_both_weeks_of_pairs_to_run(self):
+        self.assertEqual(self.look()[0], 0, self.notices)
+        self.mac.pass_time(week.DAY)
+        for run in ("0001", "0002"):
+            self.assertEqual([line["state"] for line in self.night(run)], ["measured", "measured"])
+        self.assertIn(TAG + " alone", mac.plan(self.context("0003"))["program"])
+
+    def weekly_plan(self):
+        s = self.settings
+        run = week.outside_a_run(s, self.log.append, week.Folder(s["results"]), s["devices"], dry_run=True)
+        return week.Context(run, mac.DEVICE)
+
+    def test_first_look_off_keeps_the_weekly_pair(self):
+        self.assertIsNone(self.look(first_look=False))
+        self.assertFalse(self.calls())
+        ctx = self.weekly_plan()
+        self.assertEqual(mac.plan(ctx)["parts"][0]["rows"], [ROW, ROW + " beside=" + TAG])
+
+    def test_new_releases_off_stops_both_comparisons(self):
+        self.assertIsNone(self.look(new_releases=False))
+        self.assertFalse(self.calls())
+        ctx = self.weekly_plan()
+        self.assertEqual(mac.plan(ctx)["parts"][0]["rows"], [ROW])
+
     def test_pair_then_alone(self):
         self.cells.write_text("\n".join(fixture.CELLS.splitlines()[1:4]).replace(" exclude=no-reader-for-it", "") + "\n")
         ctx = self.context()
