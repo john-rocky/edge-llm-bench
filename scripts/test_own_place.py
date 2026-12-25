@@ -134,7 +134,8 @@ class OwnPlace(unittest.TestCase):
                 record(root, name, number, 10.5, 0, self.mac, MAC, version="v10.0.0")
             run = bench(root, "digest", "--subject", "llama.cpp", "--run", name, "--baseline", "engine:v9.9.9", "--version", "v10.0.0")
             self.assertIn(run.returncode, (0, 10), run.stderr)
-            told[kind] = run.returncode, (root / ".dashboard/history/digest.txt").read_text(encoding="utf-8"), run.stderr
+            said = re.sub(r"^bench: .* \(\d+ s\)\n", "", run.stderr, flags=re.M)      # a slow computer hears how far the command is
+            told[kind] = run.returncode, (root / ".dashboard/history/digest.txt").read_text(encoding="utf-8"), said
         self.assertEqual(told["full"], told["small"])
         for text in ("43.2 with v9.9.9", "10.5 tokens per second with v10.0.0"):
             self.assertIn(text, told["small"][1])
