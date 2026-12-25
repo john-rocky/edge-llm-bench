@@ -238,6 +238,17 @@ def was_cut(record: dict, answer: dict, want: str) -> bool:
         or not (re.search(r"[.!?]$", last) or re.fullmatch(want, last, re.I))
 
 
+def thoughts(record: dict) -> int:
+    """How many answers began with a thought although the check turns thinking off: some chat templates have no switch for it.
+    A closing mark alone ends one too ("Monday, Tuesday</think>Tuesday"); an empty thought is none."""
+    n = 0
+    for x in record.get("answers") or []:
+        before, *after = re.split(THOUGHT_END, x.get("text") or "")
+        bare = re.sub(r"^\s*<(?:[A-Za-z0-9_]+\|)?think>", "", before)
+        n += bool((x.get("thought") or "").strip() or ((after or bare != before) and bare.strip()))
+    return n
+
+
 def verdict(record: dict) -> str:
     """Recomputed from the stored texts, so a record cannot claim a pass its answers do not show. "cut": the limit ended at
     least one reply before the model was done, and every other answer is right. A reply that ran to the limit in a loop is

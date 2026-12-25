@@ -227,7 +227,7 @@ def records() -> dict:
             continue
         out.setdefault((r.get("ref"), r.get("sha256"), r.get("runtime")), {})[r.get("backend")] = {
             "result": answer_check.verdict(r), **not_judged(r), "right": answer_check.right(r), "usable": answer_check.usable(r),
-            "on": r.get("on"), "date": r.get("date"),
+            **({"thoughts": n} if (n := answer_check.thoughts(r)) else {}), "on": r.get("on"), "date": r.get("date"),
             "record": str(path.relative_to(ROOT))}
     return out
 

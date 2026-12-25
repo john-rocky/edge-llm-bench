@@ -3747,6 +3747,7 @@
        "result": "pass",
        "right": 4,
        "usable": true,
+       "thoughts": 1,
        "on": "Linux x86_64",
        "date": "2026-12-21",
        "record": "results/answer-check/2026-12-21/litert-lm__litert-community_LFM2.5-1.2B-Thinking_LFM2.5-1.2B-Thinking_int4_v0200.litertlm__cpu.json"
@@ -3858,6 +3859,7 @@
        "result": "pass",
        "right": 4,
        "usable": true,
+       "thoughts": 1,
        "on": "Linux x86_64 (WSL)",
        "date": "2026-12-19",
        "record": "results/answer-check/2026-12-19/llama.cpp__LiquidAI_LFM2.5-1.2B-Thinking-GGUF_LFM2.5-1.2B-Thinking-Q8_0.gguf__cpu.json"
@@ -3889,6 +3891,7 @@
        "result": "pass",
        "right": 4,
        "usable": true,
+       "thoughts": 4,
        "on": "Linux x86_64",
        "date": "2026-12-21",
        "record": "results/answer-check/2026-12-21/llama.cpp__unsloth_LFM2.5-1.2B-Thinking-GGUF_LFM2.5-1.2B-Thinking-Q8_0.gguf__cpu.json"
@@ -3909,6 +3912,7 @@
        "result": "pass",
        "right": 4,
        "usable": true,
+       "thoughts": 4,
        "on": "Linux x86_64",
        "date": "2026-12-21",
        "record": "results/answer-check/2026-12-21/llama.cpp__lmstudio-community_LFM2.5-1.2B-Thinking-GGUF_LFM2.5-1.2B-Thinking-Q8_0.gguf__cpu.json"
@@ -3949,6 +3953,7 @@
        "result": "pass",
        "right": 4,
        "usable": true,
+       "thoughts": 4,
        "on": "Linux x86_64",
        "date": "2026-12-22",
        "record": "results/answer-check/2026-12-22/mlx-swift__LiquidAI_LFM2.5-1.2B-Thinking-MLX-4bit__cpu.json"
@@ -3970,6 +3975,7 @@
        "result": "pass",
        "right": 4,
        "usable": true,
+       "thoughts": 4,
        "on": "Linux x86_64 (WSL)",
        "date": "2026-12-19",
        "record": "results/answer-check/2026-12-19/mlx-swift__LiquidAI_LFM2.5-1.2B-Thinking-MLX-8bit__cpu.json"
@@ -3991,6 +3997,7 @@
        "result": "pass",
        "right": 4,
        "usable": true,
+       "thoughts": 4,
        "on": "Linux x86_64",
        "date": "2026-12-22",
        "record": "results/answer-check/2026-12-22/mlx-swift__mlx-community_LFM2.5-1.2B-Thinking-4bit__cpu.json"
@@ -4012,6 +4019,7 @@
        "result": "pass",
        "right": 4,
        "usable": true,
+       "thoughts": 4,
        "on": "Linux x86_64",
        "date": "2026-12-22",
        "record": "results/answer-check/2026-12-22/mlx-swift__mlx-community_LFM2.5-1.2B-Thinking-8bit__cpu.json"
@@ -4033,6 +4041,7 @@
        "result": "pass",
        "right": 4,
        "usable": true,
+       "thoughts": 4,
        "on": "Linux x86_64",
        "date": "2026-12-21",
        "record": "results/answer-check/2026-12-21/mlx-swift__mlboydaisuke_LFM2.5-1.2B-Thinking-MLX-w4h8__cpu.json"
@@ -4439,6 +4448,7 @@
        "result": "pass",
        "right": 4,
        "usable": true,
+       "thoughts": 2,
        "on": "Linux aarch64",
        "date": "2026-12-23",
        "record": "results/answer-check/2026-12-23/litert-lm__litert-community_LFM3-1.7B-LiteRT_LFM3-1.7B_int4_gpu_ekv2048.litertlm__cpu__2026-12-23T184358.499250.json"
@@ -4499,6 +4509,7 @@
        "result": "pass",
        "right": 4,
        "usable": true,
+       "thoughts": 2,
        "on": "Linux x86_64",
        "date": "2026-12-22",
        "record": "results/answer-check/2026-12-22/litert-lm__litert-community_LFM3-1.7B-LiteRT_LFM3-1.7B_mixed_int4_ekv2048.litertlm__cpu__2026-12-22T000817.367067.json"
@@ -4519,6 +4530,7 @@
        "result": "pass",
        "right": 4,
        "usable": true,
+       "thoughts": 2,
        "on": "Linux x86_64",
        "date": "2026-12-22",
        "record": "results/answer-check/2026-12-22/litert-lm__litert-community_LFM3-1.7B-LiteRT_LFM3-1.7B_mixed_int4_ekv4096.litertlm__cpu__2026-12-22T000807.322363.json"
@@ -4539,6 +4551,7 @@
        "result": "pass",
        "right": 4,
        "usable": true,
+       "thoughts": 2,
        "on": "Linux x86_64",
        "date": "2026-12-22",
        "record": "results/answer-check/2026-12-22/litert-lm__litert-community_LFM3-1.7B-LiteRT_LFM3-1.7B_mixed_int4_gpu_ekv2048.litertlm__cpu__2026-12-22T000729.100495.json"
@@ -4559,6 +4572,7 @@
        "result": "pass",
        "right": 4,
        "usable": true,
+       "thoughts": 2,
        "on": "Linux x86_64",
        "date": "2026-12-23",
        "record": "results/answer-check/2026-12-23/llama.cpp__LiquidAI_LFM3-1.7B-GGUF_LFM3-1.7B-QAD-Q4_0.gguf__cpu__2026-12-23T103233.748222.json"
@@ -4580,6 +4594,7 @@
        "result": "pass",
        "right": 4,
        "usable": true,
+       "thoughts": 2,
        "on": "Linux x86_64 (WSL)",
        "date": "2026-12-19",
        "record": "results/answer-check/2026-12-19/llama.cpp__LiquidAI_LFM3-1.7B-GGUF_LFM3-1.7B-Q8_0.gguf__cpu.json"
@@ -4600,6 +4615,7 @@
        "result": "pass",
        "right": 4,
        "usable": true,
+       "thoughts": 2,
        "on": "Linux x86_64",
        "date": "2026-12-21",
        "record": "results/answer-check/2026-12-21/llama.cpp__ggml-org_LFM3-1.7B-GGUF_LFM3-1.7B-Q8_0.gguf__cpu.json"
@@ -4620,6 +4636,7 @@
        "result": "pass",
        "right": 4,
        "usable": true,
+       "thoughts": 2,
        "on": "Linux x86_64",
        "date": "2026-12-22",
        "record": "results/answer-check/2026-12-22/llama.cpp__bartowski_LFM3-1.7B-GGUF_LFM3-1.7B-Q4_0.gguf__cpu.json"
@@ -4640,6 +4657,7 @@
        "result": "pass",
        "right": 4,
        "usable": true,
+       "thoughts": 2,
        "on": "Linux x86_64",
        "date": "2026-12-21",
        "record": "results/answer-check/2026-12-21/llama.cpp__bartowski_LFM3-1.7B-GGUF_LFM3-1.7B-Q8_0.gguf__cpu.json"
@@ -4660,6 +4678,7 @@
        "result": "pass",
        "right": 4,
        "usable": true,
+       "thoughts": 2,
        "on": "Linux x86_64",
        "date": "2026-12-21",
        "record": "results/answer-check/2026-12-21/llama.cpp__lmstudio-community_LFM3-1.7B-GGUF_LFM3-1.7B-Q8_0.gguf__cpu.json"
@@ -4681,6 +4700,7 @@
        "result": "pass",
        "right": 4,
        "usable": true,
+       "thoughts": 1,
        "on": "Linux x86_64",
        "date": "2026-12-23",
        "record": "results/answer-check/2026-12-23/mlx-swift__LiquidAI_LFM3-1.7B-MLX-4bit__cpu__2026-12-23T200528.167208.json"
@@ -4702,6 +4722,7 @@
        "result": "pass",
        "right": 4,
        "usable": true,
+       "thoughts": 2,
        "on": "Linux x86_64",
        "date": "2026-12-23",
        "record": "results/answer-check/2026-12-23/mlx-swift__LiquidAI_LFM3-1.7B-MLX-8bit__cpu__2026-12-23T203859.851874.json"
@@ -5491,6 +5512,7 @@
        "result": "pass",
        "right": 4,
        "usable": true,
+       "thoughts": 3,
        "on": "Linux x86_64",
        "date": "2026-12-22",
        "record": "results/answer-check/2026-12-22/mlx-swift__Qwen_Qwen3-1.7B-MLX-4bit__cpu.json"
@@ -7717,6 +7739,7 @@
        "result": "pass",
        "right": 4,
        "usable": true,
+       "thoughts": 4,
        "on": "Linux x86_64 (WSL)",
        "date": "2026-12-19",
        "record": "results/answer-check/2026-12-19/mlx-swift__LiquidAI_LFM2.5-2.6B-MLX-8bit__cpu.json"
@@ -7762,6 +7785,7 @@
        "result": "pass",
        "right": 4,
        "usable": true,
+       "thoughts": 4,
        "on": "Linux x86_64",
        "date": "2026-12-21",
        "record": "results/answer-check/2026-12-21/mlx-swift__mlboydaisuke_LFM2.5-2.6B-MLX-w4h8__cpu.json"
@@ -10855,6 +10879,7 @@
        "result": "pass",
        "right": 4,
        "usable": true,
+       "thoughts": 4,
        "on": "Linux x86_64 (WSL)",
        "date": "2026-12-19",
        "record": "results/answer-check/2026-12-19/llama.cpp__unsloth_Olmo-3-7B-Think-GGUF_Olmo-3-7B-Think-Q8_0.gguf__cpu.json"
@@ -10886,6 +10911,7 @@
        "result": "pass",
        "right": 4,
        "usable": true,
+       "thoughts": 4,
        "on": "Linux x86_64",
        "date": "2026-12-21",
        "record": "results/answer-check/2026-12-21/llama.cpp__bartowski_allenai_Olmo-3-7B-Think-GGUF_allenai_Olmo-3-7B-Think-Q8_0.gguf__cpu.json"
@@ -10906,6 +10932,7 @@
        "result": "pass",
        "right": 4,
        "usable": true,
+       "thoughts": 4,
        "on": "Linux x86_64",
        "date": "2026-12-21",
        "record": "results/answer-check/2026-12-21/llama.cpp__lmstudio-community_Olmo-3-7B-Think-GGUF_Olmo-3-7B-Think-Q8_0.gguf__cpu.json"
@@ -11943,6 +11970,7 @@
        "result": "pass",
        "right": 4,
        "usable": true,
+       "thoughts": 4,
        "on": "Linux x86_64",
        "date": "2026-12-22",
        "record": "results/answer-check/2026-12-22/mlx-swift__LiquidAI_LFM2.5-8B-A1B-MLX-8bit__cpu__2026-12-22T055400.919150.json"
@@ -12445,6 +12473,7 @@
        "result": "pass",
        "right": 4,
        "usable": true,
+       "thoughts": 4,
        "on": "Linux x86_64",
        "date": "2026-12-21",
        "record": "results/answer-check/2026-12-21/mlx-swift__mlboydaisuke_NVIDIA-Nemotron-Nano-9B-v2-MLX-w4h8__cpu.json"
@@ -12466,6 +12495,7 @@
        "result": "pass",
        "right": 4,
        "usable": true,
+       "thoughts": 4,
        "on": "Linux x86_64",
        "date": "2026-12-21",
        "record": "results/answer-check/2026-12-21/mlx-swift__mlboydaisuke_NVIDIA-Nemotron-Nano-9B-v2-MLX-w8__cpu.json"
@@ -12976,6 +13006,7 @@
        "result": "pass",
        "right": 4,
        "usable": true,
+       "thoughts": 4,
        "on": "Linux x86_64",
        "date": "2026-12-22",
        "record": "results/answer-check/2026-12-22/mlx-swift__mlx-community_K2-Horizon-7B-8bit__cpu__2026-12-22T042803.162475.json"

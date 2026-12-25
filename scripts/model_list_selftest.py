@@ -1241,6 +1241,10 @@ def week_cases(d: dict) -> None:
 
 def asked_litert_cases() -> None:
     """answer_check.py from its command line with a stand-in for the LiteRT-LM package: what the record keeps of a reply."""
+    said = ({"text": "<think>\nIt is Paris.</think>Paris"}, {"text": "<think>\n</think>\n\nParis"}, {"text": "Paris"},
+            {"text": "Paris", "thought": "It is Paris."}, {"text": "<ifm|think>It is"},
+            {"text": "Monday, Tuesday</think>Tuesday"}, {"text": "</think>Tuesday"})
+    eq([ac.thoughts({"answers": [x]}) for x in said], [1, 0, 0, 1, 1, 1, 0], "a thought counts in the text and beside it, an empty one does not")
     replies, chats = {}, []
 
     class Chat:
