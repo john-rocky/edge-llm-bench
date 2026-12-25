@@ -2467,15 +2467,25 @@ class WeekTest(unittest.TestCase):
             self.week()
         self.assertEqual(self.told(), "", "said once")
 
-    def test_a_version_that_crashes_in_some_runs_is_told_once(self):
+    def test_a_version_that_keeps_crashing_in_some_runs(self):
         """The other runs give its number, so no row is lost and no number changed."""
         self.settings(devices=["m1q-36"])
         self.write_list([LITERT.format(CPU, "flaky").replace("runs=1", "runs=4") + " turns=cpu"])
-        for said in (r"(?m)^Some runs ended with an error: LiteRT-LM v0\.21\.0 with .*, CPU, 1 of 4 runs \(exit code 139\)\.", ""):
-            self.week()
+        for number in range(1, 7):
+            if number == 6:
+                (self.fake.out / "recovered").touch()
+            last = self.week().splitlines()[-1]
             self.assertEqual((self.session("m1q-36")["state"], self.session("m1q-36")["rows_without_number"]), ("complete", []))
+            if number < 6:
+                self.assertRegex(last, r"less than was asked: 1 of 4 runs of LiteRT-LM v0\.21\.0 with .*, CPU failed \(exit code 139\)")
+            else:
+                self.assertIn("complete", last)
+                self.assertNotIn("failed", last)
             told = self.told()
-            self.assertRegex(told, said) if said else self.assertEqual(told, "")
+            if number in (1, 2, 5):
+                self.assertRegex(told, r"Some runs ended with an error: LiteRT-LM v0\.21\.0 with .*, CPU, 1 of 4 runs \(exit code 139\)\.")
+            else:
+                self.assertEqual(told, "")
             self.fake.ahead += 7 * DAY
 
     def test_a_row_that_the_list_leaves_out_has_its_reason(self):

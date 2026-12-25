@@ -77,6 +77,8 @@ In a public repository GitHub switches a schedule off after 60 days without acti
 
 **If your company does not allow a workflow of another owner,** copy [cloud-week.yml](../.github/workflows/cloud-week.yml) too and call the copy; the lines for it are in weekly-phones.yml. The copy still uses two actions, one of GitHub and one of Google.
 
+If some runs fail but every row still has a number, the last line names the failures each week without changing the exit code. A crash that makes news in week one makes news again in weeks two, five, nine and every fourth week after that while it continues.
+
 **A daily run beside the weekly one** needs a second settings file with its own `name`. The name keeps runs, money and page apart: the limits of both files add up. Take [cloud-daily.json](examples/cloud-daily.json): the measurements of the first result, each day, about 6 dollars a week and 8 at most. On warm phones the waits can use the limit up before the seven days are over; the days that are left then measure nothing and end with exit code 3. From April 2027, at 0.20 dollars a minute, that is 14 and 18 dollars a week: set `dollars_per_week` to 18 then. Both runs belong in the one file weekly-phones.yml, because the sign-in lets only that file in; the lines for it are there. To stop a daily run, add `--settings cloud-daily.json` to `./bench cloud-week --stop`.
 
 **Without GitHub,** let any scheduler start the command once a day. As a line of a crontab:

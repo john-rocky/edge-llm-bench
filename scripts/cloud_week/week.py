@@ -180,6 +180,7 @@ class Week:
         paid = any(settings.in_cloud(d) for d in claim["devices"])
         self.cloud = cloud.Cloud(self.s, store, run, claim, lease, others, log) if paid else None
         self.late = store.now() - claim["epoch"] > lifetime(s, claim)
+        self.failed_runs = []  # rows with a number despite some failed runs
         self.worse = []      # the numbers of the page that got worse, as changes.json has them
         if self.late and self.cloud:
             self.cloud.shut = cloud.LEFT
@@ -301,7 +302,8 @@ class Week:
                 found = json.load(fh)
             cells, left_out = found["cells"], [c for c in found["not_counted"] if c["cell"]]
             waiting, over = ({c["now"]["sitting"] for key in keys for c in found[key] if c["tell"]} for keys in (("open", "still", "moved", "other_files"), ("back",)))
-            waiting |= {m["sitting"] for m in found["failed_runs"] if m["tell"]}      # some runs of a version crashed, for the first time
+            self.failed_runs = found["failed_runs"]
+            waiting |= {m["sitting"] for m in self.failed_runs if m["tell"]}
             self.worse = [c for c in cells if c["direction"] in ("slower", "more")]
         for folder in folders:
             path = os.path.join(folder, "SESSION.json")
@@ -489,6 +491,28 @@ class Week:
                                  else "it is no longer in the list"))
         return tuple(in_words(rows, has) for rows in (gone, new, left, silent))
 
+    def failures(self, device, names, answer):
+        """Keep the failures with this device until the week ends. Repeat a first alert in week two and every four weeks from week one."""
+        rows = [m for m in self.failed_runs if m["sitting"] in names]
+        if not rows:
+            return False
+        previous = next((r for r, c in reversed(self.runs.items()) if c["kind"] == "week" and device in c["devices"]
+                         and c["epoch"] < self.claim["epoch"]), None) if self.claim["kind"] == "week" else None
+        before = (read_doc(self.store, f"state/{previous}/device-{device}.json") or {}).get("crashes", {}) if previous else {}
+        now, remind = self.claim["epoch"], False
+        for m in rows:
+            name = f"{m['runtime']} {m['version']} with {m['model']} on the {m['device_name']}, {m['processor'] or 'processor not recorded'}"
+            codes = ", ".join(map(str, m["exit_codes"]))
+            words = f"{m['failed']} of {m['runs']} runs of {name} failed" + (f" (exit code {codes})" if codes else "")
+            answer.setdefault("failures", []).append(words)
+            key = f"{name} {m['task']}"
+            if m["tell"] or key in before:
+                since = answer.setdefault("crashes", {})[key] = before.get(key, now)
+                if key in before:
+                    last = self.runs[previous]["epoch"]
+                    remind |= last == since or (now - since + SLACK) // MONTH > (last - since + SLACK) // MONTH
+        return remind
+
     def stuck(self, words):
         """A run that does not get on: told once, from its second day on. On the first the next call may heal it."""
         if self.store.now() - self.claim["epoch"] > DAY - SLACK:
@@ -528,6 +552,8 @@ class Week:
         changed = any(answers[d]["folders"] for d in new) and self.pages(folders)
         for device in closed:       # kept with the device's answer: the run may end at a later start
             names = {os.path.basename(f) for f in answers[device]["folders"]}
+            if self.failures(device, names, answers[device]):
+                changed = "news"
             if worse := [[c["direction"], fallen(c)] for c in self.worse if c["now"]["sitting"] in names]:
                 answers[device]["worse"] = worse
         if self.s["cloud"]:
@@ -587,10 +613,11 @@ class Week:
                                                              "moved": {d: a["moved"] for d, a in answers.items() if a.get("moved")},
                                                              "states": {d: a["state"] for d, a in answers.items()}})
         self.run_line(answers, code, stopped)
-        for words in less:
+        failures = [words for a in answers.values() for words in a.get("failures", ())]
+        for words in [*failures, *less]:
             self.log(words)
         missing = [] if stopped or code not in (1, 4) else [*missing_of(answers), *(words for words, needs in less.items() if needs)]
-        less = [words for words in less if words not in missing]
+        less = failures + [words for words in less if words not in missing]
         worse = {words: direction for a in answers.values() for direction, words in a.get("worse", ())}
         ended = [("stopped" if stopped else WORDS[code]) + (f": {in_short(missing)}" if missing else "")] if code or stopped or worse or not less else []
         if worse:       # said beside "complete", for a start by hand or by cron has nothing else that says it
