@@ -811,7 +811,7 @@ SLOWED = .9     # a counted pass under this share of the pass right before it in
 
 
 def slowed_down(rows, counted, metric, least_ms=0):
-    """Did the device slow down within its launches? -> (how much speed a counted pass kept from the preceding pass or, on Linux and Windows, from the first, the middle one of the
+    """Did the device slow down within its launches? -> (how much speed a counted pass kept from the preceding pass or, on Linux and Windows, from the first or the first counted one, the middle one of the
     launches; the best pass of each launch; the last counted pass of each, or the launch's number where that is lower), the last two as (middle, lowest, highest) in multiples of the number's
     own speed. None = it held its speed (SLOWED), or no counted pass has one before it.
 
@@ -839,22 +839,25 @@ def slowed_down(rows, counted, metric, least_ms=0):
         value = float(r.get(metric) or 0)
         launches[-1].append((1000 / value if metric == "ttft_ms" else value, id(r) in mine) if value else (0, False))
     computer = any(row.get("platform") in ("linux", "windows") for row in rows)
+    # On Linux even a smaller loss matters when the counted passes of every start are slower one after the other. The first pass is slow for reasons of its own.
+    gradual = any(row.get("platform") == "linux" for row in rows) and metric != "ttft_ms"
     falls, best, last, numbers = [], [], [], []
     for passes in launches:
         used = [v for v, counts in passes if counts]
         if not used:
             continue
         pairs = [(before, now) for (before, _), (now, counts) in zip(passes, passes[1:]) if counts and before]
-        # Small steps can add up to a tenth of the first pass by the last counted one.
-        if computer and passes[0][0]:
-            pairs.append((passes[0][0], used[-1]))
+        gradual = gradual and len(used) > 2 and all(now < before for before, now in zip(used, used[1:])) and used[-1] <= .97 * used[0]
+        # Small steps can add up to a tenth by the last counted pass.
+        if computer:
+            pairs += [(before, used[-1]) for before in (passes[0][0], used[0]) if before]
         if pairs:
             falls.append(min(now / before if metric != "ttft_ms" or 1000 / now - 1000 / before > least_ms else 1 for before, now in pairs))
         best.append(max(used + [before for before, _ in pairs]))
         numbers.append(_statistics.median(used))
         last.append(min(used[-1], numbers[-1]))     # a phone that recovered on its last pass: the number itself is the lower end
     fall = _statistics.median(falls) if falls else 1
-    if fall > SLOWED or (fall == SLOWED and not computer):
+    if not best or (not gradual and (fall > SLOWED or fall == SLOWED and not computer)):
         return None
     number = _statistics.median(numbers)
     return (fall, *(tuple(f(speeds) / number for f in (_statistics.median, min, max)) for speeds in (best, last)))

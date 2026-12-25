@@ -3783,7 +3783,7 @@ class CompareTest(unittest.TestCase):
 
     RIGHT = ("The capital of France is Paris.", "42", "Tuesday", "H2O")
 
-    def linux_run(self, *args, cached=True, rebuilt=(), quiet=(), others=(), litert=(), llama=(), reply_rates=(), made=(), log=None, replies=("fits",) * 4,
+    def linux_run(self, *args, cached=True, rebuilt=(), quiet=(), others=(), litert=(), llama=(), reply_rates=(), prompt_rates=(), made=(), log=None, replies=("fits",) * 4,
                   thinking={"enable_thinking": False}, answers={}, server_log="", dies={}, context=2048, written=256, tokens=1355, files=(1, 1),
                   answer="A phone can run an on-device AI model to interpret a spoken command without sending any recordings to a cloud "
                          "service. It can sort the pictures of a holiday by the place where they were taken, even in a tunnel or on a plane. "
@@ -3793,7 +3793,7 @@ class CompareTest(unittest.TestCase):
         """compare.py on Linux from the plan to the report, with stand-ins for the engines. Of each start, in the order they run:
         quiet: was the machine quiet before it? others: what other programs took of the engine's cores in its last run, in %.
         Of each start of an engine's own benchmark: litert, llama: how fast it is, against 600 and 60 or 300 and 30 tokens per
-        second. reply_rates: llama.cpp reply speeds by pass instead. made: the context length each start of llama.cpp makes. log: LiteRT-LM's lines before its runs. replies: to
+        second. reply_rates, prompt_rates: llama.cpp speeds by pass instead. made: the context length each start of llama.cpp makes. log: LiteRT-LM's lines before its runs. replies: to
         the long text, of the four runs. answers: {runtime: its answers to the short questions}. server_log: what llama.cpp
         writes when it starts. dies: {place of a start: how many of its runs the engine finishes before it ends}. context: the
         length both engines have to be asked for. answer: the reply that fits. written: its tokens. tokens: what the model's own
@@ -3865,6 +3865,8 @@ class CompareTest(unittest.TestCase):
                 self.assertEqual(payload["messages"][0]["content"], linux.PROMPT)
                 self.assertEqual(payload.get("chat_template_kwargs"), thinking)
             p, d = (speed[0] * one[i] for one in ((1, 300, 312, 300), (1, 30, 31.2, 30)))
+            if native and prompt_rates:
+                p = prompt_rates[i]
             if native and reply_rates:
                 d = reply_rates[i]
             read, wrote = (1024, 256) if native else (tokens or 1355, written)
@@ -4450,6 +4452,22 @@ class CompareTest(unittest.TestCase):
         self.assertTrue(output.endswith("Nothing was measured. To measure: ./bench compare test/toy --set w8 --quick\n"), output)
         rc, _, error = self.cli("test/toy", "--quick", "--device", "m4max", "--dry-run")
         self.assertEqual((rc, error), (0, ""))
+
+    def test_linux_reports_a_steady_fall_in_each_start(self):
+        self.on_linux()
+        for rate in (60, 30):
+            speeds = [rate * factor for factor in (1, .94, .92, .90)]
+            _, lines = self.linux_order(reply_rates=speeds, prompt_rates=[10 * v for v in speeds])
+            self.assertEqual(len(lines), 2)
+            for line in lines:
+                if rate == 60:
+                    self.assertIn("no order", line)
+                else:
+                    self.assertIn("LiteRT-LM is", line)
+                    self.assertIn("llama.cpp slowed down during its runs, and the order holds for its fastest and its last pass too", line)
+        _, lines = self.linux_order(reply_rates=(32, 39, 38, 37))
+        self.assertIn("llama.cpp slowed down during its runs", lines[1])
+        self.assertNotIn("slowed down", lines[0])
 
     def test_the_clock_and_the_passes_of_a_linux_comparison(self):
         self.on_linux()

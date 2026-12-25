@@ -2382,12 +2382,29 @@ class SameState(unittest.TestCase):
 
     def test_a_computer_that_loses_a_tenth_in_small_steps(self):
         for plat in ("linux", "windows"):
-            for last, expected in ((90, .90), (91, None)):
+            for last, expected in ((90, .90), (91, .91 if plat == "linux" else None)):
                 rows = [row(plat, "llama.cpp", NATIVE, n == 0, speed, n if plat == "linux" else 0,
                             launch_pass=str(n + 1)) for n, speed in enumerate((100, 94, 92, last))]
                 got = bench_common.slowed_down(rows, rows[1:], "decode_tps")
                 self.assertEqual(got and got[0], expected)
                 self.assertIsNone(bench_common.slowed_down(rows, rows[1:3], "decode_tps"))
+
+    def test_a_smaller_fall_on_linux_takes_every_run_of_every_start(self):
+        def read(third):
+            rows = [row("linux", "llama.cpp", NATIVE, n == 0, speed, timestamp=f"2026-12-23T0{i}:0{n}:00Z")
+                    for i, speeds in enumerate([(100, 98, 97, 95)] * 2 + [third]) for n, speed in enumerate(speeds)]
+            return bench_common.slowed_down(rows, [r for r in rows if r["cold_run"] == "False"], "decode_tps")
+        self.assertEqual(read((100, 98, 97, 95))[0], .95)
+        self.assertIsNone(read((100, 98, 97, 95.1)))
+        for speeds in ((100, 97, 97, 94), (100, 97, 98, 94), (80, 98, 99, 95)):
+            self.assertIsNone(read(speeds), speeds)
+
+    def test_the_slow_first_run_of_a_start_does_not_hide_a_steady_fall_on_linux(self):
+        for plat, found in (("linux", .957), ("mac", None), ("windows", None)):
+            rows = [row(plat, "llama.cpp", NATIVE, n == 0, speed, timestamp=f"2026-12-23T0{i}:0{n if plat != 'windows' else 0}:00Z")
+                    for i in range(3) for n, speed in enumerate((80, 94, 92, 90))]
+            got = bench_common.slowed_down(rows, [r for r in rows if r["cold_run"] == "False"], "decode_tps")
+            self.assertEqual(got and round(got[0], 3), found, plat)
 
     def test_a_device_that_slowed_down_within_its_launches(self):
         """An order holds for the best and for the last counted pass of a launch in which one of them read below 0.9 of the pass before it."""

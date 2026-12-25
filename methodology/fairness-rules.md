@@ -799,6 +799,8 @@ Not yet, these rows are measured the older way:
   and the row says that the device slowed down. An order has to hold for the best pass of each launch and for the last counted
   pass of each (`bench_common.slowed_down`). Where it does not, there is none. llama-bench's repetitions are the passes of its
   launch.
+- On Linux, if the counted runs of every start are each slower than the one before and the last is at least 3 % slower than the first of them,
+  the report names the slowdown and keeps an order only if it holds for both the fastest and the last runs.
 - How far the ceiling falls during a launch is recorded and shown. It is not a condition: the engine's own work makes it fall,
   and its user gets exactly that speed. The older line of 15 % (§13) stays only for launches whose start was not recorded or was
   lowered.

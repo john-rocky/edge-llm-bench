@@ -2382,8 +2382,9 @@ def _winner(task, sides, ends, held, metric, digits, needs, why=None):
 def _speed_kept(a, metric):
     """(what the words call it, "the" or "a" counted pass) where a pass of each launch was slower than the one before it (arm_row, slowed): "slowed down" where the last counted
     pass is a slow one, "did not hold its speed" where the engine was as fast again by then."""
-    _, best, last = a["slowed"][metric]
-    return ("did not hold its speed", "a") if last[0] >= SLOWED * best[0] else ("slowed down", "the")
+    fall, best, last = a["slowed"][metric]
+    # A loss of a tenth or less qualifies only through the drop from the first pass to the last.
+    return ("did not hold its speed", "a") if fall < SLOWED and last[0] >= SLOWED * best[0] else ("slowed down", "the")
 
 
 def slowed_words(a, metric, plat=None):
