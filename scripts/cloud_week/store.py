@@ -1,10 +1,12 @@
 """Where a run keeps its state and its results: a Cloud Storage bucket, or a folder when no cloud device is used.
 
-Both only read, list and create. Nothing is overwritten or deleted, so the account needs no more than
+The bucket only reads, lists and creates. Nothing is overwritten or deleted there, so the account needs no more than
 storage.objects.get, storage.objects.list and storage.objects.create. A name that exists cannot be created again: that
 refusal decides which of two starts owns a run, and it keeps a job or a hook from starting twice.
 """
+from contextlib import suppress
 from email.utils import parsedate_to_datetime
+from glob import escape, glob
 import json
 import os
 import re
@@ -169,11 +171,75 @@ class Bucket:
         return True
 
 
+def sync(fh):
+    """Put a small local document on disk before giving it its final name."""
+    import fcntl
+
+    fh.flush()
+    os.fsync(fh.fileno())
+    if hasattr(fcntl, "F_FULLFSYNC"):
+        fcntl.fcntl(fh, fcntl.F_FULLFSYNC)
+
+
+def aside(path, log, reason, *, label=None):
+    """Keep the original bytes with a name the readers do not use."""
+    target, n = f"{path}.damaged", 1
+    while os.path.lexists(target):
+        n += 1
+        target = f"{path}.{n}.damaged"
+    try:
+        os.rename(path, target)
+    except FileNotFoundError:
+        return
+    log(f"{label or path}: {reason}, set aside as {os.path.basename(target)}")
+
+
+def local_doc(path):
+    """A missing file is normal. A damaged one is for the caller to handle."""
+    try:
+        with open(path, "rb") as fh:
+            doc = json.load(fh)
+    except FileNotFoundError:
+        return None
+    if not isinstance(doc, dict) or not doc:
+        raise ValueError("expected a JSON document")
+    return doc
+
+
 class Folder:
     """The same calls on a folder of this computer."""
 
-    def __init__(self, path):
+    def __init__(self, path, log=lambda _: None):
         self.path = self.url = os.path.abspath(path)
+        self.log = log
+
+    def damaged(self, name):
+        return bool(glob(escape(self._file(name)) + "*.damaged"))
+
+    def mtime(self, name):
+        return os.path.getmtime(self._file(name))
+
+    def aside(self, name, reason="unreadable document"):
+        aside(self._file(name), self.log, reason, label=name)
+
+    def document(self, name):
+        path = self._file(name)
+        try:
+            return local_doc(path)
+        except ValueError:
+            import fcntl
+
+            # Another reader may already have moved the bad file and made room for a new one.
+            fd = os.open(os.path.dirname(path), os.O_RDONLY)
+            try:
+                fcntl.flock(fd, fcntl.LOCK_EX)
+                try:
+                    return local_doc(path)
+                except ValueError:
+                    self.aside(name)
+                    return None
+            finally:
+                os.close(fd)
 
     def now(self):
         return time.time()
@@ -193,8 +259,14 @@ class Folder:
 
     def list(self, prefix):
         top = self._file(prefix)
-        return sorted((os.path.relpath(os.path.join(folder, f), self.path), os.path.getsize(os.path.join(folder, f)))
-                      for folder, _, files in os.walk(top) for f in files)
+        found = []
+        for folder, _, files in os.walk(top):
+            for file in files:
+                if not file.endswith((".part", ".damaged")):
+                    path = os.path.join(folder, file)
+                    with suppress(FileNotFoundError):  # another start can set a file aside
+                        found.append((os.path.relpath(path, self.path), os.path.getsize(path)))
+        return sorted(found)
 
     def folders(self, prefix):
         try:
@@ -208,6 +280,8 @@ class Folder:
         part = f"{path}.{os.getpid()}.part"
         with open(part, "wb") as fh:
             fh.write(data)
+            if name.endswith(".json"):
+                sync(fh)
         try:
             os.link(part, path)     # fails when the name is taken: of two starts one wins
         except FileExistsError:
@@ -223,5 +297,7 @@ def write_doc(store, name, doc):
 
 
 def read_doc(store, name):
+    if isinstance(store, Folder):
+        return store.document(name)
     data = store.read(name)
     return None if data is None else json.loads(data)

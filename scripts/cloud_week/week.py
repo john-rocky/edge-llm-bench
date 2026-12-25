@@ -313,7 +313,7 @@ class Week:
                     doc = json.load(fh)
                 doc["changed"] = [c for c in cells if c["now"]["sitting"] == os.path.basename(folder)] if told else None
                 doc["pairs_not_counted"] = sorted({c["cell"]["row"] for c in left_out if c["sitting"] == os.path.basename(folder)})
-                session.write(folder, doc)
+                session.write(folder, doc, durable=isinstance(self.store, Folder))
                 if doc["changed"] or os.path.basename(folder) in waiting:
                     kind = "news"
                 elif os.path.basename(folder) in over:
@@ -545,6 +545,8 @@ class Week:
     # ------------------------------------------------------------ the whole run
     def go(self):
         self.fetch_earlier()
+        if isinstance(self.store, Folder):
+            self.driver(settings.THIS_MAC).repair_sessions(os.path.join(self.s["results"], "raw"), self.log)
         if self.claim.get("omitted"):
             self.log(self.claim["omitted"])
         answers = {}
@@ -692,11 +694,16 @@ def tries(store, run):
     found, out = {}, {}
     for path, _ in store.list(f"state/{run}/tell/"):
         name, n, end = os.path.basename(path).split(".", 2)
-        found.setdefault(name, {}).setdefault(int(n), []).append(end)
+        ends = found.setdefault(name, {}).setdefault(int(n), [])
+        if not isinstance(store, Folder) or read_doc(store, path) is not None:
+            ends.append(end)
     for name, numbers in found.items():
         n, ends = max(numbers.items())
-        out[name] = n, "failed.json" in ends or "sent.json" not in ends and (
-            read_doc(store, f"state/{run}/tell/{name}.{n}.json")["at"] + 2 * CALL_S < store.now())
+        if isinstance(store, Folder) and "json" not in ends:
+            out[name] = n, "sent.json" not in ends
+        else:
+            out[name] = n, "failed.json" in ends or "sent.json" not in ends and (
+                read_doc(store, f"state/{run}/tell/{name}.{n}.json")["at"] + 2 * CALL_S < store.now())
     return out
 
 
@@ -729,7 +736,7 @@ def unsent(store):
         if found := re.search(r"([^/]+)/tell/([^./]+)\.(\d+)\.(.+)$", path):
             run, name, number, end = found.groups()
             last[run, name] = max(int(number), last.get((run, name), 0))
-            if end == "sent.json":
+            if end == "sent.json" and (not isinstance(store, Folder) or read_doc(store, path) is not None):
                 sent.add((run, name, int(number)))
     return {run for (run, name), number in last.items() if (run, name, number) not in sent and name not in OF_THAT_TIME}
 
@@ -743,10 +750,15 @@ def tell_again(s, log, store, runs):
         """For each text of this run that has to go out again: did it?"""
         for name, (n, again) in tries(store, run).items():
             if again and name not in OF_THAT_TIME:
+                note = f"state/{run}/tell/{name}.{n}.json"
+                local = isinstance(store, Folder)
+                doc = read_doc(store, note) if local else None
+                if local and doc is None:
+                    continue
                 path = os.path.join(s["results"], "log", f"{run}-again-{name}.txt")
                 os.makedirs(os.path.dirname(path), exist_ok=True)
                 with open(path, "w") as fh:
-                    fh.write(read_doc(store, f"state/{run}/tell/{name}.{n}.json")["text"])
+                    fh.write((doc if local else read_doc(store, note))["text"])
                 yield tell(s, log, store, run, name, path)
 
     if not s["tell"]:
@@ -879,6 +891,13 @@ def known_runs(store, s):
     since, runs = store.now() - (max(7, s["days_between_runs"]) + 1) * DAY, {}
     for run in sorted((n for n in store.folders("state/") if re.fullmatch(r"\d{4}|f[0-9a-f]{6}", n)), reverse=True):
         claim = read_doc(store, f"state/{run}/claim.json")
+        if isinstance(store, Folder) and not claim:
+            # A damaged claim still owns its number. The sessions remain in raw/.
+            if store.damaged(f"state/{run}/claim.json"):
+                end = f"state/{run}/end.json"
+                if read_doc(store, end) is None:
+                    write_doc(store, end, {"code": 0, "numbers": False, "ended": round(store.now()),
+                                          "reason": "the run's claim was unreadable"})
         if claim:
             runs[run] = {**claim, "end": read_doc(store, f"state/{run}/end.json")}
             if run.isdigit() and claim["epoch"] < since:
@@ -930,7 +949,10 @@ def choose(store, s, runs, index, first=None):
         check_lists(given, kind == "first")
         if any(map(settings.in_cloud, given["devices"])):
             cloud.may_start(s["project"])
-        run = run or f"{int(max((r for r in runs if r.isdigit()), default='0')) + 1:04d}"
+        numbered = set(runs)
+        if isinstance(store, Folder):
+            numbered.update(r for r in store.folders("state/") if store.damaged(f"state/{r}/claim.json"))
+        run = run or f"{int(max((r for r in numbered if r.isdigit()), default='0')) + 1:04d}"
         claim = {"kind": kind, "started": session.iso(now), "epoch": round(now), "nonce": uuid.uuid4().hex,
                  "devices": given["devices"], "lists": given["lists"], "due": due and round(due),
                  "limit": settings.limit_of(given, bool(releases)), "releases": given.get("releases", releases), "newer": newer,
@@ -1282,7 +1304,7 @@ def main(argv=None):
             if not seen:
                 if s["cloud"]:
                     run_ddp.access_token()
-                store = Bucket(s["bucket"], s["name"]) if s["cloud"] else Folder(s["results"])
+                store = Bucket(s["bucket"], s["name"]) if s["cloud"] else Folder(s["results"], log)
                 runs, index = known_runs(store, s), release.index_for(s)
                 untold = not (args.stop or tell_again(s, log, store, runs))
             known = set(runs)

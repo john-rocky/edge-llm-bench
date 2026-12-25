@@ -127,6 +127,7 @@ iphone-and-bisect-selftest	12	python scripts/engine_bisect_selftest.py	engine bi
 iphone-and-bisect-selftest	132	python scripts/engine_bisect_walk_selftest.py	engine bisect, a slower speed (two temporary git repos, a made-up phone; no device, no build, no network)
 iphone-and-bisect-selftest	23	python android/ddp/test_unattended_names.py	the slot, the autopilot and the bisect with their own command lines: each passes on the Cloud project it is given (a stand-in gcloud and lab; no network)
 cloud-week-selftest	580	python scripts/cloud_week/test_week.py	bench cloud-week from its first call through import from the bucket (stand-ins for the lab and the bucket; no account, no network)
+cloud-week-selftest	60	python scripts/cloud_week/test_hard_stop.py	a Mac week starts again after a hard stop (stand-in Mac, no network)
 cloud-week-selftest	5	python scripts/cloud_week/test_sign_in.py	the sign-in of the cloud week without a key (gcloud and gh that only remember)
 own-computer-selftest	13	python scripts/test_bench_setup.py	bench setup, the choice of the Mac program and the clone without raw records (stand-in archives, program and adb; no network)
 own-computer-selftest	15	python scripts/test_where.py	where a row stands and when it is measured next (a made-up schedule, lists and records; no device, no network)

@@ -1628,8 +1628,18 @@ def missing(folder, lines, last):
 
     lost = []
     for sitting in sorted(last):
-        for entry in folder.sessions.get(sitting, {}).get("rows_without_number") or []:
+        session = folder.sessions.get(sitting, {})
+        retried = set()
+        if session.get("interrupted"):
+            # A row of a cut model takes its reason from the night that finished it.
+            retried = {row for other in folder.sessions.values() if other.get("run") == session["run"]
+                       and other.get("device") == session["device"] and (other.get("started") or "") > session["started"]
+                       for job in other.get("jobs", ()) if job["state"] in ("complete", "skipped", "failed")
+                       for row in job["rows"]}
+        for entry in session.get("rows_without_number") or []:
             text = str(entry.get("row") or "") if isinstance(entry, dict) else ""
+            if text in retried:
+                continue
             if not text.startswith(tuple(f"{platform} " for platform in PLATFORMS)):
                 text = f"{platform_of(folder.sessions[sitting])} {text}"
             if row := row_of(text):

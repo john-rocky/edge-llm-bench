@@ -45,6 +45,7 @@ import model_list  # noqa: E402
 import quiet_mac  # noqa: E402
 import run_mac_matrix  # noqa: E402
 from session import bench_commit, less_of  # noqa: E402
+from store import Folder, aside, local_doc, sync  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[2]
 WORK = Path.home() / ".cache/edge-llm-bench/week"
@@ -220,10 +221,12 @@ def still_open(items, before):
     return [item for item in items if item.base not in settled and held.count(item.base) < HELD_NIGHTS]
 
 
-def write_json(path, value):
+def write_json(path, value, *, durable=False):
     with atomic_write(path, "w") as stream:
         json.dump(value, stream, indent=1, ensure_ascii=False)
         stream.write("\n")
+        if durable:
+            sync(stream)
 
 
 def set_aside(files, mark):
@@ -250,12 +253,17 @@ def low_power(captures):
     return any((record.get("device") or {}).get("isLowPowerModeEnabled") for record in records)
 
 
-def no_names(folder):
+def no_names(folder, *, durable=False):
     """The folder may be shown to others: in what the programs printed, the path of the home folder becomes ~."""
     home = str(Path.home()).encode()
     for file in folder.rglob("*"):
         if file.suffix in (".log", ".txt", ".json") and file.is_file() and home in (data := file.read_bytes()):
-            file.write_bytes(data.replace(home, b"~"))
+            if durable and file.name == "SESSION.json":
+                with atomic_write(file, "wb") as stream:
+                    stream.write(data.replace(home, b"~"))
+                    sync(stream)
+            else:
+                file.write_bytes(data.replace(home, b"~"))
 
 
 def summed(session):
@@ -274,7 +282,17 @@ def summed(session):
                         "failed" if not session["admitted"] and set(states) != {"skipped"} else "complete")
 
 
-def close_ended(raw):
+def repair_sessions(raw, say):
+    for path in sorted(Path(raw).glob(f"*-cloud-*-{DEVICE}-*mac/SESSION.json")):
+        try:
+            local_doc(path)
+        except ValueError:
+            for record in path.parent.glob("*.jsonl"):
+                aside(record, say, "records without a readable session")
+            aside(path, say, "unreadable session")
+
+
+def close_ended(raw, *, local=False):
     """A session that a power cut or a kill ended wrote no end: set its unfinished model aside and close it."""
     for folder, session in sessions(raw, None):
         if session["ended"]:
@@ -285,9 +303,11 @@ def close_ended(raw):
             if job["state"] in ("running", "waiting"):
                 job.update(state="left", captures=[], launches=[], reason="the session was ended (power, or a kill)")
         session["ended"] = session["started"]
+        if local:
+            session["interrupted"] = True
         summed(session)
-        write_json(folder / "SESSION.json", session)
-        no_names(folder)
+        write_json(folder / "SESSION.json", session, durable=local)
+        no_names(folder, durable=local)
     if WORK.is_dir():
         for left in WORK.iterdir():
             if left.is_dir() and not left.is_symlink():
@@ -378,13 +398,14 @@ def runner_env(folder, models, catalog):
 class Session:
     """One run of the list into one campaign folder."""
 
-    def __init__(self, mac, limits, until, folder, session, say, tell):
+    def __init__(self, mac, limits, until, folder, session, say, tell, *, durable=False):
         self.mac, self.limits, self.until, self.folder = mac, limits, until, folder
         self.session, self.say, self.tell, self.log = session, say, tell, []
         self.work = WORK / folder.name
+        self.durable = durable
 
     def save(self):
-        write_json(self.folder / "SESSION.json", self.session)
+        write_json(self.folder / "SESSION.json", self.session, durable=self.durable)
         write_json(self.folder / "quiet_log.json", self.log)
 
     def captures(self):
@@ -864,13 +885,14 @@ def run(ctx, planned=None, *, mac=None):
     if until is None:
         return answer("partial", not_now(chosen, mac))
     raw = Path(ctx.results) / "raw"
+    local = isinstance(getattr(ctx, "store", None), Folder)
     with contextlib.ExitStack() as held:
         try:
             held.enter_context(alone())
             if signal.getsignal(signal.SIGTERM) == signal.SIG_DFL:  # else `./bench cloud-week` ends a run its own way
                 held.enter_context(compare.ended_by_signals())
             held.enter_context(awake())
-            close_ended(raw)
+            close_ended(raw, local=local)
             before = sessions(raw, ctx.run)
             left = still_open(items, before)
             if not left:
@@ -885,14 +907,14 @@ def run(ctx, planned=None, *, mac=None):
         except (NotNow, bench_setup.Stop) as exc:  # another measurement, or no program and no network
             return answer("partial", str(exc))
         folder = new_folder(raw, mac.clock(), ctx.settings.get("name") or "week")
-        session, stopped = sit(ctx, mac, limits, until, left, anchor, catalog, path, folder)
+        session, stopped = sit(ctx, mac, limits, until, left, anchor, catalog, path, folder, local=local)
     before = sessions(raw, ctx.run)
     if still_open(items, before):
         return answer("partial", told(session["jobs"], stopped, session["problem"]), [folder])
     return whole_run(before)
 
 
-def sit(ctx, mac, limits, until, items, anchor, catalog, path, folder):
+def sit(ctx, mac, limits, until, items, anchor, catalog, path, folder, *, local=False):
     device = describe()
     engines = mac_program.versions(mac_program.find(ROOT).pins)
     session = {"schema": SCHEMA, "bench_commit": bench_commit(ROOT), "run": ctx.run, "device": DEVICE,
@@ -906,7 +928,8 @@ def sit(ctx, mac, limits, until, items, anchor, catalog, path, folder):
                "rows_planned": 0, "rows_with_records": 0, "rows_without_number": [], "rows_with_note": [],
                "problem": "", "notes": NOTES,
                "mac": {**device, "quiet_rules": limits, "anchor": ""}}
-    live = Session(mac, limits, until, folder, session, ctx.log, getattr(ctx, "tell", None) or (lambda text, goes_on: None))
+    live = Session(mac, limits, until, folder, session, ctx.log, getattr(ctx, "tell", None) or (lambda text, goes_on: None),
+                   durable=local)
     live.work.mkdir(parents=True, exist_ok=True)
     (folder / "list.cells").write_text("".join(f"{row}\n" for item in items for row in item.rows))  # week.py, history_page
     catalog_file = live.work / "catalog.json"
@@ -947,7 +970,7 @@ def sit(ctx, mac, limits, until, items, anchor, catalog, path, folder):
         session["ended"] = stamp(mac)
         summed(session)
         live.save()
-        no_names(folder)
+        no_names(folder, durable=local)
         run_mac_matrix.remove_staged(live.work.resolve())
     return session, stopped
 

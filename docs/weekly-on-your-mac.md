@@ -166,6 +166,7 @@ estimates.
 A model is measured whole or not at all, because runtimes can only be compared inside one night. If the night ends in the
 middle of a model, that model starts again the next night. The models that were finished are not repeated. A model that
 finds too little free memory or disk gets two nights. After that the week ends without it and names it.
+If a hard stop damages a state file, the next start sets it aside and names it in the log.
 
 ## Settings
 

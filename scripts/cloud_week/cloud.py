@@ -19,7 +19,7 @@ import uuid
 import settings as _  # noqa: F401  (puts the drivers' folders on the path)
 import before_paid_job
 import run_ddp
-from store import StoreError, read_doc, write_doc
+from store import Folder, StoreError, local_doc, read_doc, write_doc
 
 API = os.environ.get("BENCH_DEVICERUN_ENDPOINT", "https://devicerun.googleapis.com/v1alpha")
 PROJECTS = os.environ.get("BENCH_PROJECTS_ENDPOINT", "https://cloudresourcemanager.googleapis.com/v1")
@@ -57,11 +57,37 @@ class Lease:
     def take(self):
         """False while another start holds the run."""
         names = self.store.list(self.folder)
+        if isinstance(self.store, Folder) and names:
+            return self._take_local(names)
         if names:
             self.n = int(re.search(r"(\d+)\.json$", names[-1][0]).group(1))
             newest = read_doc(self.store, names[-1][0])
             if newest["holder"] != self.holder and newest["until"] > self.store.now():
                 return False
+        return self._next(LEASE_S)
+
+    def _take_local(self, names):
+        numbered = [(int(m[1]), name) for name, _ in names
+                    if (m := re.fullmatch(r"(\d+)\.json", name.removeprefix(self.folder)))]
+        if not numbered:
+            return self._next(LEASE_S)
+        self.n, name = max(numbered)
+        try:
+            newest = local_doc(self.store._file(name))
+            if newest is None:
+                return False
+            if newest["holder"] != self.holder and newest["until"] > self.store.now():
+                return False
+        except (ValueError, KeyError, TypeError):
+            try:
+                if self.store.mtime(name) + LEASE_S > self.store.now():
+                    return False
+            except FileNotFoundError:
+                return False
+            if self._next(LEASE_S):
+                self.store.aside(name, "unreadable lease has expired")
+                return True
+            return False
         return self._next(LEASE_S)
 
     def _next(self, seconds):

@@ -6,6 +6,7 @@ import subprocess
 import time
 
 from settings import ROOT
+from store import sync
 
 import build_summary
 import cloud
@@ -67,11 +68,13 @@ def why_no_cell(runs):
     return "it printed a speed in no launch that was whole"
 
 
-def write(folder, doc):
+def write(folder, doc, *, durable=False):
     path = os.path.join(folder, "SESSION.json")
     with open(path + ".part", "w") as fh:
         json.dump(doc, fh, indent=1)
         fh.write("\n")
+        if durable:
+            sync(fh)
     os.replace(path + ".part", path)
 
 

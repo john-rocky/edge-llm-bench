@@ -604,6 +604,9 @@ jobs:
       - name: bench cloud-week from its first call through import from the bucket (stand-ins for the lab and the bucket; no account, no network)
         if: ${{ !cancelled() }}
         run: python scripts/cloud_week/test_week.py
+      - name: a Mac week starts again after a hard stop (stand-in Mac, no network)
+        if: ${{ !cancelled() }}
+        run: python scripts/cloud_week/test_hard_stop.py
       - name: the sign-in of the cloud week without a key (gcloud and gh that only remember)
         if: ${{ !cancelled() }}
         run: python scripts/cloud_week/test_sign_in.py
