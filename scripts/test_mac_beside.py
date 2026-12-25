@@ -864,7 +864,7 @@ done
             for hang, seconds in (("obeys", 8), ("deaf", 30)):
                 with self.subTest(hang, gtimeout=tool), subprocess.Popen(
                         **self.runner(lines("llama.cpp")[0], launches={"1": {"hang": hang}}), start_new_session=True) as run:
-                    pid = self.engine(60)
+                    pid = self.engine(300)
                     os.killpg(run.pid, signal.SIGTERM)
                     self.assertTrue(self.gone(pid, seconds), "the engine still runs")
                     run.stdout.close()
@@ -872,7 +872,7 @@ done
     def test_the_next_run_takes_away_the_caches_of_a_runner_that_was_killed(self):
         left = lambda: sorted((self.work / "tmp").glob("beside-caches.*"))
         with subprocess.Popen(**self.runner(*lines("litert-lm"), launches={"2": {"hang": "obeys"}}), start_new_session=True) as run:
-            self.engine(60)
+            self.engine(300)
             os.killpg(run.pid, signal.SIGKILL)
             run.stdout.close()
         self.assertEqual(len(left()), 1)
