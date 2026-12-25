@@ -85,7 +85,9 @@ class Checkout(unittest.TestCase):
 
     def keys(self, **more):
         keys = {k: v for k, v in {"heartbeat_branch": "heartbeat", **more}.items() if v is not None}
-        (self.top / "ops" / "local-paths.json").write_text(json.dumps(keys))
+        new = self.top / "ops" / "local-paths.json.new"
+        new.write_text(json.dumps(keys))
+        new.replace(self.top / "ops" / "local-paths.json")     # a sender that starts now never reads an empty file: it would take that for "off"
 
     def check_ended(self, at, sent=None, **more):
         (self.logs / "morning" / "last.json").write_text(json.dumps(
