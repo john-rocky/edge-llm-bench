@@ -3106,7 +3106,8 @@ def starts_apart(loads):
     return None not in loads and max(loads) >= 1 and (min(loads) < 1 or max(loads) >= min(loads) + 1)
 
 
-def _launch_notes(plat, task, two, metric, names, notes):
+def _launch_notes(plat, task, two, metric, names, notes, older=False):
+    """older: the rows beside the order are of other runs, so they do not say what held these back."""
     counts = [pass_counts(a, metric) for _, a in two]
     if all(counts) and counts[0] != counts[1] and not any("one side has a single launch" in n for n in notes):
         if not all(c[-1] == 1 and runs_said(c, " ".join(row_notes(plat, task, x, two))) for c, x in zip(counts, two)):
@@ -3120,7 +3121,7 @@ def _launch_notes(plat, task, two, metric, names, notes):
     loads = [before_launch(a, metric) for _, a in two]
     if starts_apart(loads):
         high = loads.index(max(loads))
-        if not any("other programs" in why for why, *_ in held_back(plat, task, two[high], metric, two[1 - high])):
+        if older or not any("other programs" in why for why, *_ in held_back(plat, task, two[high], metric, two[1 - high])):
             less = "less than one" if min(loads) < 1 else f"up to {min(loads):.1f}"
             start.append(f"other programs used up to {max(loads):.1f} cores just before a launch of {names[high]}, {less} before {names[1 - high]}'s")
     if start:
@@ -3161,7 +3162,7 @@ def order_notes(plat, task, one, other, metric, names=(), files=True):
     out += filter(None, [_state_note(plat, task, one, other, metric, names)])
     # The launches and passes behind this metric, and the looks just before them, explain the order without deciding it.
     labels = names if names[0] != names[1] else ("the first row", "the second row")
-    out += _launch_notes(plat, task, (one, other), metric, labels, out)
+    out += _launch_notes(plat, task, (one, other), metric, labels, out, older)
     if note := _bench_note(plat, task, (one, other), labels):
         out.append(note)
     prompts = [x[1]["prompt_tokens"] for x in (one, other)]

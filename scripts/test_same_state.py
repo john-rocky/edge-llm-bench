@@ -2341,6 +2341,12 @@ class SameState(unittest.TestCase):
             notes = board.order_notes("mac", LONG, *pair(there), "prefill_tps", ("A", "B")) + board.order_notes("mac", LONG, *pair(there), "decode_tps", ("A", "B"))
             self.assertIn(f"A: {board.FILE_PICK}: top-k 20", notes)
             self.assertFalse([x for x in notes if x.startswith("B: ")])
+        # other programs ran just before a launch of the older set, and the row beside the order is of newer, quiet runs
+        ours = rows(runs("litert-lm", "05", 20, beside_cores="1.5", beside_read="before the start"), runs("litert-lm", "20", 21))
+        self.assertEqual(read(pair(runs("mlx-swift", "05", 60), ours=ours)), (1, "2026-12-05"))
+        with patch.object(board, "before_launch", lambda a, metric: a["beside_cores"] or 0), patch.object(board, "_sittings_differ", lambda: {}):
+            self.assertIn("other programs used up to 1.5 cores just before a launch of A, less than one before B's",
+                          board.order_notes("mac", LONG, *pair(runs("mlx-swift", "05", 60), ours=ours), "decode_tps", ("A", "B")))
         self.assertEqual(read(pair(runs("mlx-swift", "05", 20.5))), (None, ""))      # that set has no order itself
         self.assertEqual(read(pair(runs("mlx-swift", "05", 20.9), ours=rows(runs("litert-lm", "05", 19), runs("litert-lm", "20", 21)))), (None, ""))      # the newer number points the other way
         # another file, another release, another context length, or a set that is not full, is not what the rows show
