@@ -14,6 +14,7 @@ WIDE = "the same file moves this much from launch to launch on this kind of devi
 UNTIMED, NOT_TIMED = "estimated: the first word was not timed in this run", "first output token was not timed"
 # A few words for a note below a table: the beginning of a reason (not_ranked, undecided) and what the note says of it
 NOTE_WORDS = (
+    ("one side read the prompt in a step that our program set", "different MLX prompt step"),
     ("other programs ran beside", "other programs ran beside it"), ("the model files are not known", "bits not known"),
     ("measured on different days", "measured on different days"), ("measured in different sessions", "measured in different sets of runs"),
     ("not the same context length", "different context lengths"), ("the context length was not recorded", "context length not recorded"),

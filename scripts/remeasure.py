@@ -59,6 +59,7 @@ REASONS = (
     (r"the reply had not the same number of tokens", "cannot", "the replies have different lengths"),
     (r"a reply was longer than its task allows", "sitting", "both stopped at the length the task allows"),
     (r"a reply ended before its token limit", "cannot", "the replies have different lengths"),
+    (r"one side read the prompt in a step that our program set", "sitting", "run MLX with its own prompt step"),
     (r"the Mac and iPhone program of before 23 December 2026", "sitting", "both with today's program"),
     (r"one of the two phones is in a device lab", "sitting", "both on one phone"),
     (r"the size of a model file is not known", "sitting", "the runtimes in turns"),

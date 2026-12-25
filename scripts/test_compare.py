@@ -1647,6 +1647,25 @@ class CompareTest(unittest.TestCase):
         self.assertIn("prompt: mlx-swift is faster (same bits)", native)
         self.assertIn("reply: mlx-swift is faster (same bits)", native)
 
+        # Read the very same three starts without the package step.
+        folder = self.private_record_dir()
+        changed = 0
+        for path in folder.glob("*.jsonl"):
+            rows = [json.loads(line) for line in path.read_text().splitlines()]
+            if (rows[0]["runtime"], rows[0]["task"]) == ("mlx-swift", task):
+                for row in rows:
+                    row["metrics"]["harnessStamp"] = "r4"
+                    row["conditions"]["mlxPrefillSplit"] = "1023+1"
+                path.write_text("".join(json.dumps(r) + "\n" for r in rows))
+                changed += 1
+        self.assertEqual(changed, 3)
+        with patch.object(render_leaderboard, "_bits", return_value=known):
+            code, out, error = self.cli("--report", str(folder), "--verbose")
+        self.assertEqual((code, error), (0, ""), out)
+        native = out.split(f"| {task} |")[1].split("LiteRT-LM / mlx-swift")[1]
+        self.assertIn("no order: one side read the prompt in a step that our program set, the usual rows read it in MLX's own steps", native)
+        self.assertNotIn("before 23 December", native)
+
     def test_a_mac_that_slows_after_the_first_file_of_each_round(self):
         self.published_mlx()
         original, launches = self.mac_record, []

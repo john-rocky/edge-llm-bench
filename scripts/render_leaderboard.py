@@ -1242,7 +1242,11 @@ def unlike(plat, task, one, other, metric="decode_tps"):
         out.append((OTHER_WORDING, _wording(a), _wording(b)))
     # rows of before that day keep their orders among themselves
     old = [x["older_way"] and y["names_its_state"] for x, y in ((a, b), (b, a))]
-    if any(old):
+    # Only MLX can still use the earlier method in a program that records its pass state.
+    if any(old) and a["names_its_state"] and b["names_its_state"]:
+        out.append(("one side read the prompt in a step that our program set, the usual rows read it in MLX's own steps",
+                    *("prompt step set by our program" if x else "" for x in old)))
+    elif any(old):
         out.append(("one side was measured by the Mac and iPhone program of before 23 December 2026, which ran it another way",
                     *("measured by the program of before 23 December 2026" if x else "" for x in old)))
     contexts = [context_words(plat, task, x) for x in (one, other)]
@@ -3133,7 +3137,7 @@ def _older_way(r):
     """Is this a Mac or iPhone row of a kind that the programs run another way since 23 December 2026 (the table in
     methodology/fairness-rules.md, section 1), from before that day, and nothing else here tells it apart? LiteRT-LM's text
     tasks had another sampler, llama.cpp's Gemma rows a longer cache; every record of a newer program names its pass_state.
-    MLX's forced benchmark read the prompt in another step."""
+    MLX's forced benchmark can still read the prompt in the earlier step with a newer program."""
     if _mlx_forced(r):
         return _mlx_way(r)[0] == 2
     if r.get("platform") not in ("mac", "ios") or r.get("pass_state"):

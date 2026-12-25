@@ -155,6 +155,20 @@ class SameState(unittest.TestCase):
         phone = [cell("android", arm, v, SHORT, pass_state=s) for arm, v, s in (("litert-lm-gpu", [90, 91, 92], ""), ("llama.cpp-gpu", [30, 31, 32], FIRST))]
         self.assertNotIn("23 December", " ".join(board.not_ranked("android", SHORT, *phone)))
 
+    def test_mlx_prompt_step_with_a_pass_state(self):
+        reason = "one side read the prompt in a step that our program set, the usual rows read it in MLX's own steps"
+        self.assertEqual(row_colours.note_words(reason), "different MLX prompt step")
+        for plat in ("mac", "ios"):
+            one = cell(plat, "litert-lm", [90, 91, 92], NATIVE, pass_state=FULL, harness_stamp="cli+litert-one-engine")
+            two = cell(plat, "mlx-swift", [30, 31, 32], NATIVE, pass_state=FULL)
+            for pair in ((one, two), (two, one)):
+                self.assertIsNone(board.order(plat, NATIVE, *pair))
+                self.assertIn(reason, board.not_ranked(plat, NATIVE, *pair))
+            self.assertEqual(board.unlike_marks(plat, NATIVE, {"a": one, "b": two}),
+                             {"a": "", "b": "≠ prompt step set by our program"})
+            earlier = cell(plat, "mlx-swift", [30, 31, 32], NATIVE)
+            self.assertIn("program of before 23 December", " ".join(board.not_ranked(plat, NATIVE, one, earlier)))
+
     def test_marks(self):
         full, again = cell("mac", "mlx-swift", [20, 21], NATIVE), cell("mac", "llama.cpp", [30, 31], NATIVE)
         new = cell("mac", "litert-lm", [40, 41], NATIVE)
