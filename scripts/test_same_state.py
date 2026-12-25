@@ -2847,6 +2847,10 @@ class SameState(unittest.TestCase):
                         for arm, v, n, w in ((other.get("short_arm", "mlx-swift"), short, counts[0], ""), ("llama.cpp", long, counts[1], other.get("wording", ""))))
             got, back = board.order(plat, task, one, two, metric), board.order(plat, task, two, one, metric)
             self.assertEqual(got and got[0], back and 1 - back[0])
+            # an order says that the two prompts were not of one length
+            said = [w for w in board.order_notes(plat, task, one, two, metric) if "prompt tokens and" in w]
+            self.assertEqual(len(said), int(bool(got) and "" not in counts and board.prompts_unlike(*counts)), (got, counts, said))
+            self.assertTrue(all(f"{n:,}" in w for w in said for n in counts), said)
             return got and got[0], any("prompt of 21 tokens" in w or f"prompt of {counts[0]} tokens" in w for w in board.not_ranked(plat, task, one, two, metric))
         # 1. the first token: later by at most the ratio of the lengths, here 3; of 30 and 34 tokens it is 2, for they may be one step of 32 and two
         for short, long, want in ((100, 235, (0, False)), (100, 220, (None, True)), (100, 120, (None, True)), (100, 85, (1, False))):

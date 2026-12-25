@@ -250,7 +250,8 @@ def pair_notes(task, one, other, metric, leads):
         names = ["First row", "Second row"]
     a, b = one[1], other[1]
     notes = []
-    if leads is not None and metric == "ttft_ms" and a["prompt_tokens"] != b["prompt_tokens"]:
+    if leads is not None and metric == "ttft_ms" and a["prompt_tokens"] != b["prompt_tokens"] and not (
+            a["prompt_tokens"] and b["prompt_tokens"] and board.prompts_unlike(a["prompt_tokens"], b["prompt_tokens"])):       # order_notes says that one
         notes.append(f'{names[0]} read {a["prompt_tokens"]:g} prompt tokens and {names[1]} read {b["prompt_tokens"]:g}')
     if board._one_thinks(task, a, b):
         notes.extend(f"{name} ({note})" for name, row in zip(names, (a, b)) if (note := board.thinking_note(row)))

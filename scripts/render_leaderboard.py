@@ -3121,6 +3121,9 @@ def order_notes(plat, task, one, other, metric, names=(), files=True):
     out += _launch_notes(plat, task, (one, other), metric, labels, out)
     if note := _bench_note(plat, task, (one, other), labels):
         out.append(note)
+    prompts = [x[1]["prompt_tokens"] for x in (one, other)]
+    if all(prompts) and prompts_unlike(*prompts):
+        out.append(f"{labels[0]} read {prompts[0]:,.0f} prompt tokens and {labels[1]} read {prompts[1]:,.0f}: the lead is larger than that can be worth")
     if any(lengths := _asked_lengths(plat, task, one, other)):
         free = next((i for i in (1, 0) if _any_length(plat, (one, other)[i], metric)), None)
         against = f"({lengths[ahead]:,} against {lengths[behind]:,} tokens)"

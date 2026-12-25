@@ -144,8 +144,9 @@ class Orders(unittest.TestCase):
             self.assertIn("LiteRT-LM read 21 prompt tokens and MLX read 23", accepted["ttft_ms"]["notes"])
         # who read more and is ahead had more to do and stays ahead, and the note has both counts
         self.assertEqual(plain["ttft_ms"]["leads"], 1)
-        self.assertIn("LiteRT-LM read 21 prompt tokens and MLX read 63", plain["ttft_ms"]["notes"])
-        self.assertFalse(plain["decode_tps"]["notes"])
+        for metric in ("ttft_ms", "decode_tps"):
+            self.assertEqual([n for n in plain[metric]["notes"] if "prompt tokens" in n], ["LiteRT-LM read 21 prompt tokens and MLX read 63: the lead is larger than that can be worth"], metric)
+        self.assertFalse([n for n in accepted["decode_tps"]["notes"] if "prompt tokens" in n])
         for arm in ("mlx-swift", "litert-lm"):
             with mock.patch.object(board, "_reply_starts", lambda records: {"tag"} if records[0][0] == arm else {"answer"}):
                 self.assertIsNone(self.lines(rows)[0]["ttft_ms"]["leads"])     # one side thinks and the prompts differ: 16.11
