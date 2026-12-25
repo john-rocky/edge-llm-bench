@@ -761,6 +761,8 @@ def report(directory, manifest):
     build_summary.mark_the_models_word([row for row, _ in records])
     model_word = {(row["runtime"], row["model_id"]) for row, _ in records if run_flags.BY_THE_MODEL in run_flags.row_flags(row)}
     refused, told = compare.refused_cells(requested, records), compare.reply_words(records)
+    text_failed = compare.failed_replies((row, record) for row, record in records
+                                         if record["conditions"].get("run") in COUNTED) & set(requested)
     files = {(f["runtime"], f["model_id"]): f for f in manifest["files"]}
     rounds = manifest.get("starts", 1)  # a comparison made before this field had one start
     starts = starts_of(records, manifest["pc"])
@@ -801,10 +803,11 @@ def report(directory, manifest):
                 continue
             whole = render_leaderboard.arm_row(every[cell]) if every[cell] else None
             if whole is None or cell in refused:
-                own = whole and task == TEXT and whole["text_checked_n"]
+                own = whole and (refused.get(cell) == compare.TEXT_FAILED or task == TEXT and whole["text_checked_n"])
                 why = compare.text_label(whole, flags=True) if own else refused.get(cell, "no number: it did not run")
                 print(f"| {runtime} | {where} | - | - | - | - | 0 | {why} | {tail} |")
-                problems.setdefault(cell, compare.UNFINISHED)
+                if refused.get(cell) != compare.TEXT_FAILED:
+                    problems.setdefault(cell, compare.UNFINISHED)
                 continue
             check = compare.text_label(whole, flags=True) if task == TEXT else "no text"
             if lost := missed(kept.get(runtime, {})):
@@ -849,7 +852,8 @@ def report(directory, manifest):
                         turns_seen.append(took_turns(sides[first], sides[other]))
             lines = list(orders(task, sides, settings, facts, elsewhere, lambda *pair: compare.told_apart(  # noqa: B023 (called at once)
                 [shown[runtime] for runtime in pair], told, shown.values()), {  # noqa: B023
-                    runtime: (runtime, arm, arms[shown[runtime]]) for runtime, arm in passes.items()}))
+                    runtime: (runtime, arm, arms[shown[runtime]]) for runtime, arm in passes.items()},
+                broken={cell[0] for cell in text_failed if cell[2] == task}))
             print("".join(f"{line}\n" for line in lines), end="")
             if reading_named(lines):
                 print(TO_THE_FIRST_TOKEN)
@@ -870,8 +874,9 @@ def report(directory, manifest):
     unread = sum(not judged(start) for start in starts.values())
     doubts = [*(manifest.get("warnings") or []),
               *([f"How busy the PC was could not be read for {unread} of {len(starts)} starts."] if unread else [])]
-    checks = compare_screen.checked(rows, arms, problems, dict.fromkeys(arms, RUNS), more=more, passes="starts")
-    return checks._replace(notes=[*checks.notes, *doubts], found=(ONE_START if rounds < STARTS else "Under each table stands which engine is faster, or why neither is called so.",))
+    checks = compare_screen.checked(rows, arms, problems, dict.fromkeys(arms, RUNS), more=more, passes="starts", text_failed=text_failed)
+    return checks._replace(notes=[*checks.notes, *doubts], text_failed=compare.text_failure_lines(text_failed, files),
+                           found=(ONE_START if rounds < STARTS else "Under each table stands which engine is faster, or why neither is called so.",))
 
 
 def is_gpu(cell):
@@ -950,10 +955,11 @@ def route(runtime, how):
     return f"WebGPU on {below[1].strip()}" if below else "WebGPU"
 
 
-def orders(task, sides, settings, facts, elsewhere, replies, numbers):
+def orders(task, sides, settings, facts, elsewhere, replies, numbers, broken=frozenset()):
     """The lines under a table: which engine is faster, the CPU beside the CPU and the GPU beside the same GPU. settings: {runtime: its
     threads on the CPU, or its route to the GPU}. elsewhere: not_comparable of LiteRT-LM's starts on each. replies:
-    compare.told_apart of two runtimes. numbers: {runtime: a side of compare.faster_line}."""
+    compare.told_apart of two runtimes. numbers: {runtime: a side of compare.faster_line}. broken: the runtimes with a reply
+    that failed the text check on this task: another start does not mend that."""
     for litert, others, on in ((LITERT_GPU, LLAMA_GPU.values(), "GPU"), (LITERT_CPU, (LLAMA_CPU,), "CPU")):
         for other in others:
             if litert not in sides or other not in sides:
@@ -963,7 +969,7 @@ def orders(task, sides, settings, facts, elsewhere, replies, numbers):
                     a.gpu and b.gpu and same_gpu(a.gpu, engines.Device("", b.gpu, 0, 0)))):
                 yield f"On the GPU, no order: {litert} ran on {a.gpu}, {other} on {b.gpu}."
                 continue
-            why = no_order(a, b) or elsewhere[on]
+            why = compare.TEXT_ORDER_REASON if broken & {litert, other} else no_order(a, b) or elsewhere[on]
             if on == "CPU":
                 why = why or uneven(other, settings[litert], settings[other])
             elif not (settings[litert] and settings[other]):

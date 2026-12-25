@@ -348,6 +348,7 @@ that passed every timing check.
   of every metric pool, as it keeps `firstEver` runs out, and a dashboard cell left without a number
   shows `— (not counted: <reason> (k of N runs))`, never the rate. `MARKED` is a run whose
   number stands with the reason beside it, in no order (a loop, or a reply off the question).
+  In `./bench compare`, a failed reply takes away the order on its own task. The other tasks keep their own checks.
 - The screen is lexical: PASS means on the subject, not correct. A FAIL on a text a person
   reads as a good answer is a defect of the screen, fixed in `parsers.py` — never a reason to
   quote the rate. Android's launches of two passes are checked pass by pass. LiteRT-LM's short chats and llama-cli on the GPU and

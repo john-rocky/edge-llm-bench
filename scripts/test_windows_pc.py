@@ -741,6 +741,7 @@ class CompareTest(Temporary):
     ONE_WORD = "the the the the " * 60
     WORD_FAILURE = "the reply was the same word over and over, so the model did not run correctly here"
     FEW = "On the CPU, no order between LiteRT-LM and llama.cpp: too few starts. An order needs 3 of each engine that count: "
+    BROKEN = "On the CPU, no order between LiteRT-LM and llama.cpp: a reply failed the text check."
 
     def setUp(self):
         super().setUp()
@@ -1024,11 +1025,11 @@ class CompareTest(Temporary):
         os.environ["STAND_IN_ANSWER"] = "!" * 240
         code, out, _ = self.compare("--quick")
         self.assertEqual(code, 2)
-        for line in out.splitlines():
-            if line.startswith("| llama.cpp") or line.startswith("| litert") and " no text " not in line:
-                self.assertRegex(line, r"\| - \| - \| - \| - \| 0 \| (4 fail / 4 checked|no number: )")
+        text, native = out.split(f" | {pc.NATIVE} |", 1)
+        self.assertRegex(text, r"\| - \| - \| - \| - \| 0 \| 4 fail / 4 checked")
+        self.assertIn("| no text |", native)
+        self.assertIn("gave a broken reply on the long text", self.last(out))
         self.assertNotIn("times as fast", out)
-        self.assertRegex(self.last(out), r"^Not all checks passed\. LiteRT-LM \(GPU\) has no speed: ")
 
     def test_one_word_from_each_of_two_different_models(self):
         os.environ["STAND_IN_ANSWER"] = self.ONE_WORD
@@ -1036,8 +1037,8 @@ class CompareTest(Temporary):
         self.assertEqual((code, err), (2, ""), out)
         empty = "| - | - | - | - | 0 | "
         self.assertEqual(out.count(f"{empty}4 fail / 4 checked ({self.WORD_FAILURE}) |"), 4, out)
-        self.assertEqual(out.count(f"{empty}no number: long-context-1024-gen256 has 4 fail / 4 checked |"), 4)
-        self.assertEqual(self.last(out).count("has no speed"), 4)
+        self.assertEqual(out.count("| no text |"), 4)
+        self.assertIn("gave a broken reply on the long text", self.last(out))
         self.assertNotIn("times as fast", out)
 
     def test_every_engine_repeats_one_word_on_the_same_model(self):
@@ -1264,11 +1265,13 @@ class CompareTest(Temporary):
         self.wrong = dict.fromkeys((1, 6, 9), salad)
         code, out, err = self.compare()
         self.assertEqual(code, 2)
-        self.assertEqual(out.count(f"| litert-lm-gpu | {NVIDIA} | - | - | - | - | 0 | "), 2)
-        self.assertIn(f"| litert-lm-gpu | {NVIDIA} | - | - | - | - | 0 | 12 fail / 12 checked", out)
-        self.assertNotRegex(out, "On the GPU.* times as fast")
+        text, native = out.split(f" | {pc.NATIVE} |", 1)
+        self.assertEqual(out.count(f"| litert-lm-gpu | {NVIDIA} | - | - | - | - | 0 | "), 1)
+        self.assertIn(f"| litert-lm-gpu | {NVIDIA} | - | - | - | - | 0 | 12 fail / 12 checked", text)
+        self.assertNotRegex(text, "On the GPU.* times as fast")
+        self.assertRegex(native, "On the GPU.* times as fast")
         self.assertEqual(out.count("On the CPU, with 4 threads each, llama.cpp is "), 4)  # the CPU keeps its order
-        self.assertRegex(self.last(out), r"^Not all checks passed\. LiteRT-LM \(GPU\) has no speed: ")
+        self.assertRegex(self.last(out), r"^Not all checks passed\. .* gave a broken reply on the long text\. Its speed there is not a result\.")
         self.assertEqual(err, "")
 
     def test_a_start_off_the_clock_twice(self):
@@ -1292,16 +1295,16 @@ class CompareTest(Temporary):
         code, out, err = self.compare()
         self.assertEqual((code, err), (2, ""), out)
         self.assertIn("| llama.cpp | CPU, 4 threads | 1005.00 | 1.00 | 100.50 | 1.00 | 2 | 4 fail / 12 checked", out)
-        self.assertEqual(out.count(self.FEW + "1 more of llama.cpp."), 1)
+        self.assertEqual(out.count(self.BROKEN), 1)
         self.assertEqual(self.last(out), "Not all checks passed. For llama.cpp on the long text, 2 of the 3 starts count. The lines under the "
-                                         "tables say why.")
+                                         "tables say why. Qwen3-0.6B-Q4_0.gguf gave a broken reply on the long text. Its speed there is not a result.")
 
     def test_one_word_over_and_over_leaves_two_starts(self):
         self.wrong = {4: self.ONE_WORD}
         code, out, err = self.compare()
         self.assertEqual((code, err), (2, ""), out)
         self.assertIn(f"| llama.cpp | CPU, 4 threads | 1005.00 | 1.00 | 100.50 | 1.00 | 2 | 4 fail / 12 checked ({self.WORD_FAILURE}) |", out)
-        self.assertEqual(out.count(self.FEW + "1 more of llama.cpp."), 1)
+        self.assertEqual(out.count(self.BROKEN), 1)
         self.assertIn("For llama.cpp on the long text, 2 of the 3 starts count.", self.last(out))
 
     def test_a_reply_that_repeats_itself(self):

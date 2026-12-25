@@ -612,7 +612,7 @@ class Screen:
             print(*lines, sep="\n", file=self.out, flush=True)      # with --verbose too: the exit code follows from it
         with contextlib.redirect_stdout(self.out):
             checks = tables()
-        if self.ended and not checks.wrong:
+        if self.ended and not (checks.wrong or checks.text_failed):
             print(f"\nThe program that measures ended with exit code {self.ended} after every number was there. The log has the reason.",
                   file=self.out)
         print(ending(checks, self.log_path), file=self.out, flush=True)
@@ -706,14 +706,14 @@ def comparable(rows, alike=True, under="ratio"):
 EARLIER = " on the same build in "     # in the words of a number that is far from an earlier one (compare.doubts)
 # What a comparison that ran to its end leaves to say, as phrases. wrong: a number is missing or must not be used. rough: a speed whose
 # runs, or starts, lie too far apart. notes: what changes no number. device: what has to be quiet for a better one. found: what the
-# comparison found, in whole sentences.
-Checks = namedtuple("Checks", "wrong rough notes device found", defaults=((), "computer", ()))
+# comparison found, in whole sentences. text_failed: text check failures that concern one task each.
+Checks = namedtuple("Checks", "wrong rough notes device found text_failed", defaults=((), "computer", (), ()))
 
 
 def exit_code(checks):
     """The one rule for the exit code of a comparison that ran to its end, on every device, measured now or read again with --report:
     2 when a number is missing or must not be used, else 0. A rough speed is no such number, nor is one that is in no order."""
-    return exit_codes.NO_ANSWER if checks.wrong else exit_codes.DONE
+    return exit_codes.NO_ANSWER if checks.wrong or checks.text_failed else exit_codes.DONE
 
 
 def percent(apart):
@@ -752,10 +752,10 @@ def rough_phrase(subject, rough):
     return f"{subject}, {' and '.join(DOING[metric] for metric in rough)}, {' and '.join([first, *more])}"
 
 
-def reply_lines(runtime, task, arm, regime="warm", file=None):
+def reply_lines(runtime, task, arm, regime="warm", file=None, text_failure_reported=False):
     """(what the checks of the replies say against a number, what they only remark). The number stays in the table with its note."""
     wrong, told = [], arm.get(f"{regime}_told")
-    if arm["text_fail_n"]:
+    if arm["text_fail_n"] and not text_failure_reported:
         wrong.append(f"{arm['text_fail_n']} of the {arm['text_checked_n']} answers of {subject(runtime, task, file)} failed the text check. "
                      "Those runs are not counted.")
     if not told or arm.get("every_reply"):
@@ -793,7 +793,7 @@ def short_runs(name, planned, finished, counted=None):
         return f"Only {counted} of the {planned - 1} runs that count for {name} gave a speed."
 
 
-def checked(rows, arms, problems, runs, failed=(), flagged={}, busy=False, more=(), passes="runs", check_runs=True):
+def checked(rows, arms, problems, runs, failed=(), flagged={}, busy=False, more=(), passes="runs", check_runs=True, text_failed=()):
     """-> Checks. rows: the plan's measurements. arms: {key: the report's own aggregate}. problems: {key: why it has no speed}. runs:
     {key: runs with a record}. failed: the keys whose program ended with an error. flagged: {key: (the
     kind, the words)} of what the runner's check found in the repeat too. busy: a measurement started on a busy machine (--now), so none of the speeds is a result. more: lines of the caller
@@ -825,7 +825,7 @@ def checked(rows, arms, problems, runs, failed=(), flagged={}, busy=False, more=
                          "Mac was as fast as usual.")
         elif row.reference and row.key in flagged and flagged[row.key][0] != "DEGENERATE":     # what it answers says nothing about the Mac
             notes.append(f"This Mac was not steady: for the reference, {flagged[row.key][1]}, in the repeat too.")
-        counted = arm["warm_n"] if arm and passes == "runs" else None
+        counted = arm["warm_n"] if arm and passes == "runs" and row.key not in text_failed else None
         if (row.reference or check_runs) and (short := short_runs(row.subject(), row.runs, runs.get(row.key, 0), counted)):
             wrong.append(short)
         elif row.key in failed and runs.get(row.key):
@@ -835,7 +835,7 @@ def checked(rows, arms, problems, runs, failed=(), flagged={}, busy=False, more=
         if arm:
             if unlike := rough_speeds(arm, passes):
                 rough.append(rough_phrase(row.subject(), unlike))
-            told, remarks = reply_lines(row.runtime, row.task, arm, file=row.file)
+            told, remarks = reply_lines(row.runtime, row.task, arm, file=row.file, text_failure_reported=row.key in text_failed)
             notes.extend(remarks)
             kind, why = flagged.get(row.key, ("", ""))
             if kind == "DEAD":
@@ -861,8 +861,8 @@ def last_line(checks):
 def warning(checks):
     """What a reader has to know before the numbers are used; "" when every one can be used and none is rough."""
     rough = rough_line(checks.rough)
-    if checks.wrong:
-        said = [NOT_ALL, *checks.wrong, *checks.notes, *([f"{rough}."] if rough else [])]
+    if checks.wrong or checks.text_failed:
+        said = [NOT_ALL, *checks.wrong, *checks.text_failed, *checks.notes, *([f"{rough}."] if rough else [])]
     elif rough or checks.notes:
         said = [MEASURED, *checks.notes, *([f"{rough}; run it again when the {checks.device} is quiet."] if rough else [])]
     else:
@@ -880,10 +880,13 @@ def verdict(rows, checks, repeats=0, alike=True, under="ratio", passes="runs", s
     """What was found, before the report, and what it means for the numbers. alike: may the runtimes of each task that ran
     on one part of the machine be called faster and slower by these numbers (render_leaderboard.not_ranked)? under: what the lines on
     who is faster stand under. single: each engine started once, so there is nothing to agree with. -> lines"""
-    if checks.wrong:
-        rough = rough_line(checks.rough)
-        return [NOT_ALL, *(f"  {line}" for line in (*checks.wrong, *checks.notes, *([f"{rough}."] if rough else [])))]
     compared = [row for row in rows if not row.reference]
+    if checks.wrong or checks.text_failed:
+        rough = rough_line(checks.rough)
+        lines = [NOT_ALL, *(f"  {line}" for line in (*checks.wrong, *checks.text_failed, *checks.notes, *([f"{rough}."] if rough else [])))]
+        if not checks.wrong:
+            lines.append(comparable(compared, alike=False, under=under))
+        return lines
     read = {row.runtime for row in compared if row.task.startswith("long-context-")}
     answers = "every answer" if read >= {row.runtime for row in compared} else "every answer that was checked"
     lines = [warning(checks) or (

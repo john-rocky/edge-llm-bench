@@ -915,6 +915,9 @@ class AppleStarts:
                     kept.extend(runs.values())
                     times[cell, len(launches)] = {n: row.get("timestamp") for n, row in runs.items()}
                     launches.append(runs)
+                elif compare_starts.start_row({i: dict(row, text_check="") if failed_reply(row["text_check"]) else row
+                                              for i, row in runs.items()}):
+                    starts[number] = None  # the start finished, but its reply gives its task no speed
             for number in range(1, self.rounds + 1):
                 if number not in starts:
                     self.missing.append(f"{name}, start {number} is missing or incomplete.")
@@ -968,7 +971,7 @@ class AppleStarts:
             print(compare_starts.NUMBER, "The speeds are the medians of the starts.")
 
 
-MacReport = namedtuple("MacReport", "checks records arms told flagged reasons starts")
+MacReport = namedtuple("MacReport", "checks records arms told flagged reasons starts text_failed")
 
 
 def mac_checks(directory, manifest, records):
@@ -993,17 +996,19 @@ def mac_checks(directory, manifest, records):
     arms = {key: arm for task in {key[2] for key in arms} for key, (_, arm) in render_leaderboard.settled(
         records[0][0]["platform"], task, {key: (key[0], arm) for key, arm in arms.items() if key[2] == task}).items()}
     ended = {tuple(line.split()[1:4]) for line in failures}
+    local, reasons = doubts(records, arms)
+    replies = failed_replies([*records, *standing], local) & set(requested_cells(manifest))
     checks = compare_screen.checked(
         rows, arms, problems, {row.key: speed[0] for row in rows if (speed := read_speed(directory, row))},
         {row.key for row in rows if row.cell in ended}, flagged,
-        check_runs=starts.legacy)
-    local, reasons = doubts(records, arms)
-    said = [compare_screen.doubt_lines(key, words, names.get(key[:2])) for key, words in local.items() if key not in problems]
+        check_runs=starts.legacy, text_failed=replies)
+    said = [compare_screen.doubt_lines(key, [word for word in words if word != GARBLED_REPLY], names.get(key[:2]))
+            for key, words in local.items() if key not in problems]
     checks = checks._replace(wrong=[*checks.wrong, *(line for false, _ in said for line in false), *starts.missing],
                              notes=[*checks.notes, *(line for _, moved in said for line in moved)])
     if failures and not starts.legacy and not starts.missing:
         checks = checks._replace(wrong=[*checks.wrong, *[f"Failed start: {line.removeprefix('FAIL ')}." for line in failures]])
-    return MacReport(checks, records, arms, told, flagged, reasons, starts)
+    return MacReport(checks._replace(text_failed=text_failure_lines(replies, names)), records, arms, told, flagged, reasons, starts, replies)
 
 
 def flagged_cells(directory, manifest):
@@ -1137,19 +1142,13 @@ def ratio(mine, other, metric, one, another, passes="runs", regime="warm"):
 
 def speed_problems(manifest, records):
     """{requested cell without a number: why, in a reader's words}. The cells are unmeasured_cells' own."""
-    checks, ran = defaultdict(list), defaultdict(int)
-    for row, _ in records:
-        ran[row["runtime"], row["model_id"], row["task"]] += 1
-        if (row["task"] or "").startswith(TEXT_TASKS):
-            checks[row["runtime"], row["model_id"]].append(row["text_check"] or "")
+    ran = {(row["runtime"], row["model_id"], row["task"]) for row, _ in records}
     refused = refused_cells(requested_cells(manifest), records)
     problems = {}
     for cell in unmeasured_cells(manifest, records):
-        answers = checks[cell[:2]]
-        if answers and all(answer.startswith("FAIL") for answer in answers):
-            why = (f"all {len(answers)} answers to the long text are empty or meaningless, or the text never reached the model, "
-                   "and a fast wrong answer is not a result")
-        elif not ran[cell]:
+        if refused.get(cell) == TEXT_FAILED:
+            continue
+        if cell not in ran:
             why = UNFINISHED
         elif cell in refused:
             ended = {flag for row, _ in records if (row["runtime"], row["model_id"], row["task"]) == cell for flag in render_leaderboard.run_ended_flags(row)}
@@ -2265,8 +2264,8 @@ def requested_cells(manifest):
 def refused_cells(requested, rows):
     """{requested cell: why it has no number, however fast its runs were}.
 
-    A file with a requested text task and no passing reply to it has no number in any task: a fast wrong answer is not
-    a result. A native benchmark whose engine did not run exactly the token counts the task names has none either, nor
+    When every reply fails the text check, the file has no number on that task. If the required reply could not be checked,
+    the file still has no number on any task. A native benchmark with other token counts has none either, nor
     has a cell whose runs all ended badly; a run that did is not read for the rest."""
     runs, ended, counted = defaultdict(list), defaultdict(list), defaultdict(list)
     for row, _ in rows:
@@ -2289,17 +2288,47 @@ def refused_cells(requested, rows):
             if wrong:
                 refused[cell] = f"no number: ran {', '.join(wrong)} tokens, not {counts[1]}x{counts[2]}"
     for cell in requested:
-        runtime, mid, task = cell
+        task = cell[2]
         checks = [row["text_check"] or "" for row in runs[cell]]
+        if checks and all(failed_reply(check) for check in checks):
+            refused.setdefault(cell, TEXT_FAILED)
+            continue
         if not task.startswith(TEXT_TASKS) or any(check.startswith(READ) for check in checks):
             continue
         checked = [check for check in checks if check]
         why = (f"{len(checked)} fail / {len(checked)} checked" if checked else
                "no reply was checked" if checks else "no run that counts")
         for other in requested:
-            if other[:2] == (runtime, mid):
+            if other[:2] == cell[:2]:
                 refused.setdefault(other, f"no number: {task} has {why}")
     return refused
+
+
+TEXT_FAILED = "no number: a reply failed the text check"
+TEXT_ORDER_REASON = "a reply failed the text check"
+NO_TEXT_ORDER = f"No order: {TEXT_ORDER_REASON}."
+GARBLED_REPLY = "the words of the reply are out of order"
+
+
+def failed_reply(check):
+    """A check that found a bad reply. An unchecked reply still has its own rule."""
+    return bool(check and check.startswith("FAIL") and check != f"FAIL:{run_flags.UNCHECKED}")
+
+
+def failed_replies(rows, doubts=()):
+    """The (runtime, file, task) of every broken reply in the report."""
+    return ({(row["runtime"], row["model_id"], row["task"]) for row, _ in rows
+             if failed_reply(row["text_check"]) and not render_leaderboard.run_ended_flags(row)}
+            | {cell for cell in doubts if GARBLED_REPLY in doubts[cell]})
+
+
+def text_failure_lines(cells, files):
+    lines = []
+    for runtime, mid, task in sorted(cells):
+        file = files.get((runtime, mid), {})
+        name = file.get("name") or Path(file.get("file") or "").name or compare_screen.named(runtime)
+        lines.append(f"{name} gave a broken reply on {compare_screen.on_task(task)}. Its speed there is not a result.")
+    return list(dict.fromkeys(lines))
 
 
 # what the summary's text_check says of a reply that was read and leaves its run in the number (stored_reply.verdict)
@@ -2322,6 +2351,14 @@ def print_left_out(arms):
 def text_label(arm, flags=False):
     text = f"{arm['text_fail_n']} fail / {arm['text_checked_n']} checked" if arm["text_checked_n"] else "unchecked"
     return text + (f" ({arm['text_fail_flags']})" if flags and arm["text_fail_flags"] else "")
+
+
+def refused_text_label(arm, task, why):
+    if why == TEXT_FAILED:
+        return text_label(arm, flags=True) if arm["text_fail_n"] else why
+    if task.startswith(TEXT_TASKS) and only_text_failed(arm):
+        return text_label(arm, flags=True)
+    return why
 
 
 def print_failures(directory):
@@ -2448,7 +2485,8 @@ def doubts(records, arms):
             for flag in (run_flags.BROKEN, run_flags.ONE_WORD, run_flags.REPEATS):
                 if flag in flags:
                     found[cell].append(run_flags.said(flag))
-                    shared.setdefault(cell, run_flags.said(flag))
+                    if flag == run_flags.REPEATS or not failed_reply(row["text_check"]):
+                        shared.setdefault(cell, run_flags.said(flag))
         else:
             mine[build_of(row)].append(build_summary.as_csv_row(row))
         if run_flags.left_out(row):
@@ -2459,8 +2497,7 @@ def doubts(records, arms):
             if raw := (record.get("provenance") or {}).get("rawLog"):
                 log = session_check.cache_text(str(Path(source).with_name(os.path.basename(raw))), logs)
         if reply and cell[2].startswith(TEXT_TASKS) and stored_reply.garbled(reply):
-            shared[cell] = "the words of the reply are out of order"
-            found[cell].append(shared[cell])
+            found[cell].append(GARBLED_REPLY)
         runs[cell].append(record_truth.Run(source, record, log, reply=reply, ordered=True))
     for cell, cell_runs in runs.items():
         for rule, words, _ in record_truth.doubts({" ".join(map(str, cell)): cell_runs})[0]:
@@ -2857,11 +2894,15 @@ def report_phone(directory, manifest):
     arms = {cell: with_replies(starts.arm(cell, cells[cell]) if starts else dict(render_leaderboard.cell_row(cells[cell]), own_run=True),
                                cell, told) for cell in requested if cells[cell]}
     local, doubted = doubts(rows, arms)
+    text_failed = failed_replies([*rows, *standing], local) & set(requested)
+    failed_tasks = {cell[2] for cell in text_failed}
+    files = {(row["runtime"], row["model_id"]): {"file": row["model_file"]} for row, _ in rows}
     regimes = {cell: render_leaderboard.headline_regime(manifest["platform"], cell[2], arm) for cell, arm in arms.items()}
     progress_arms = {cell: render_leaderboard.arm_row(progress[cell]) for cell in requested if progress[cell]}
     progress_regimes = {cell: render_leaderboard.headline_regime(manifest["platform"], cell[2], arm)
                         for cell, arm in progress_arms.items()}
     missing = unmeasured_cells(manifest, standing, {cell for cell, regime in progress_regimes.items() if regime == "cold"})
+    missing = [cell for cell in missing if refused.get(cell) != TEXT_FAILED]
     wrong, rough, remarks, first = [], [], [], []
     for task in dict.fromkeys(task for *_, task in requested):
         print(f"\n{manifest['base']} {manifest['set']} | {manifest['platform']} {manifest['device']} | {task} | "
@@ -2876,10 +2917,9 @@ def report_phone(directory, manifest):
                 print(f"| {runtime} | {mid} | — | — | — | 0 | — | {refused.get(cell, '—')} | — |")
                 continue
             arm, regime = arms[cell], regimes[cell]
-            if cell in refused:
-                own = task.startswith(TEXT_TASKS) and only_text_failed(arm)
-                print(f"| {runtime} | {mid} | {regime} | — | — | 0 | — | "
-                      f"{text_label(arm, flags=True) if own else refused[cell]} | — |")
+            if why := refused.get(cell):
+                text = refused_text_label(arm, task, why)
+                print(f"| {runtime} | {mid} | {regime} | — | — | 0 | — | {text} | — |")
                 continue
             prefill = arm["prefill"]
             decode, count, spread = ((arm["warm"], arm["warm_n"], arm["spread"]) if regime == "warm" else
@@ -2888,8 +2928,11 @@ def report_phone(directory, manifest):
             unlike = compare_screen.rough_speeds(arm, PASSES[regime], regime)
             shown_rows.append(arm)
             shown = marked_speeds(arm, decode, unlike)
+            text = text_label(arm, flags=cell in missing)
+            if cell in text_failed and not arm["text_fail_n"]:
+                text = TEXT_ORDER_REASON
             print(f"| {runtime} | {mid}{render_leaderboard.sampler_detail(arm)} | {regime} | {shown[0]} | {shown[1]}{words} | {count} | "
-                  f"{number(spread if count else None)} | {text_label(arm, flags=cell in missing)} | "
+                  f"{number(spread if count else None)} | {text} | "
                   f"{arm['cpu_capped_counted_n']} counted, {arm['cpu_capped_n']} left out |")
             if cell in missing and arm.get("ceiling_fell"):
                 print(f"{runtime}: {arm['ceiling_fell']}, no order")
@@ -2903,10 +2946,13 @@ def report_phone(directory, manifest):
         judged = render_leaderboard.settled(manifest["platform"], task, {r[0]: r[4] for r in results})
         results = [(*r[:4], judged[r[0]], r[5]) for r in results]
         for runtime, regime, _, _, (_, arm), _ in results:
-            for lines, more in zip((wrong, remarks), compare_screen.reply_lines(runtime, task, arm, regime)):
+            replies = compare_screen.reply_lines(runtime, task, arm, regime, text_failure_reported=keys[runtime] in text_failed)
+            for lines, more in zip((wrong, remarks), replies):
                 lines += more
             wrong += compare_screen.clock_lines(runtime, task, arm)
             wrong += hot_runs(manifest["platform"], compare_screen.subject(runtime, task), arm)
+        if task in failed_tasks:
+            print(NO_TEXT_ORDER)
         for runtime, regime, prefill, decode, one, why_one in results:
             for other, other_regime, p, d, another, why_other in results:
                 if (runtime.startswith("litert-lm") and not other.startswith("litert-lm")
@@ -2915,19 +2961,23 @@ def report_phone(directory, manifest):
                     print(f"{runtime} / {other}: {ratios}"
                           + render_leaderboard.pair_mark(manifest["platform"], task, one, another))
                     why = starts and starts.problem(keys[runtime], keys[other])
-                    print_orders(manifest["platform"], task, one, another, PASSES[regime], regime, why_one + why_other or ([why] if why else []))
-        if not starts or starts.whole(task):
+                    blocked = why_one + why_other or ([why] if why else [])
+                    if task in failed_tasks and not blocked:
+                        blocked = [TEXT_ORDER_REASON]
+                    print_orders(manifest["platform"], task, one, another, PASSES[regime], regime, blocked)
+        if task not in failed_tasks and (not starts or starts.whole(task)):
             first += print_whole_table(manifest["platform"], task, [(runtime, regime, prefill, decode, one[1], why)
                                                                     for runtime, regime, prefill, decode, one, why in results])
     for cell in (cell for cell in arms if cell not in missing):
-        false, moved = compare_screen.doubt_lines(cell, local.get(cell, []))
+        false, moved = compare_screen.doubt_lines(cell, [word for word in local.get(cell, []) if word != GARBLED_REPLY])
         wrong, remarks = wrong + false, remarks + moved
     if starts:
         starts.explain()
         wrong += starts.missing
     planned = planned_runs(manifest)
     if not starts or starts.legacy:
-        wrong += lost_runs(manifest["platform"], planned, {cell: progress_arms[cell] for cell in progress_arms if cell not in missing},
+        wrong += lost_runs(manifest["platform"], planned, {cell: progress_arms[cell] for cell in progress_arms
+                                                            if cell not in missing and refused.get(cell) != TEXT_FAILED},
                            progress, progress_regimes, len(requested), replies=cells)
     wrong += [f"A start has no number: {line.removeprefix('FAIL ')}." for line in failures]
     for line in sorted(others):
@@ -2944,7 +2994,8 @@ def report_phone(directory, manifest):
             print("\n".join(starts.missing))
         raise ValueError("incomplete comparison cells: " + ", ".join(" ".join(cell) for cell in missing))
     return compare_screen.Checks(list(dict.fromkeys(wrong)), rough, list(dict.fromkeys(remarks)), "phone", (*first, *(() if planned.keys() >= arms.keys() else (
-        "How many starts were planned is not on record, so a start that left nothing behind is not missed here.",))))
+        "How many starts were planned is not on record, so a start that left nothing behind is not missed here.",))),
+                                 text_failure_lines(text_failed, files))
 
 
 def print_mac_engines(records):
@@ -2987,6 +3038,7 @@ def report_campaign(directory, mac=None):
         mac = mac_checks(directory, manifest, records)
     records, told, doubted, flagged = mac.records, mac.told, mac.reasons, mac.flagged
     refused = refused_cells(requested_cells(manifest), records)
+    failed_tasks = {cell[2] for cell in mac.text_failed}
     groups, asked, first = defaultdict(lambda: defaultdict(list)), [], []
     for row, record in records:
         identity = row["runtime"], row["model_id"]
@@ -3011,11 +3063,12 @@ def report_campaign(directory, mac=None):
             file = files[runtime, mid]
             bits, ref = bit_label(file["bits"]), file["ref"]
             name = compare_screen.column(file) if file.get("name") else runtime     # which names an engine's backend too
+            cell = runtime, mid, task
             text = text_label(arm, flags=True)
-            why = refused.get((runtime, mid, task))
-            if why:
-                own = task.startswith(TEXT_TASKS) and only_text_failed(arm)
-                print(f"| {name} | — | — | 0 | — | {text if own else why} | {ref} | {bits} |")
+            if cell in mac.text_failed and not arm["text_fail_n"]:
+                text = TEXT_ORDER_REASON
+            if why := refused.get(cell):
+                print(f"| {name} | — | — | 0 | — | {refused_text_label(arm, task, why)} | {ref} | {bits} |")
                 continue
             words = render_leaderboard.note_beside(render_leaderboard.beside_words(arm, "warm"))
             words += f" {mark}" if (mark := render_leaderboard.beside_mark(platform, runtime, arm)) else ""
@@ -3026,6 +3079,8 @@ def report_campaign(directory, mac=None):
         print_table_notes([a for _, (_, a), _ in results])
         print_left_out(read)
         print_slower_forms(platform, task, {n: side for n, (_, side, _) in enumerate(results)})
+        if task in failed_tasks:
+            print(NO_TEXT_ORDER)
         judged = render_leaderboard.settled(platform, task, {n: side for n, (_, side, _) in enumerate(results)})
         results = [(file, judged[n], why) for n, (file, _, why) in enumerate(results)]
         for file, one, why_one in results:
@@ -3042,12 +3097,15 @@ def report_campaign(directory, mac=None):
                 why = mac.starts.problem((*run_mac_matrix.identity_of(file), task), (*run_mac_matrix.identity_of(their), task))
                 if any(len(side[1]["launches"]) < mac.starts.rounds for side in (one, other)):
                     why = "too few starts"
-                print_orders(platform, task, one, other, doubted=why_one + why_other or ([why] if why else []),
-                             names=names if file.get("name") or their.get("name") else ())
-                if own and not (why or why_one or why_other):
+                blocked = why_one + why_other or ([why] if why else [])
+                if task in failed_tasks and not blocked:
+                    blocked = [TEXT_ORDER_REASON]
+                print_orders(platform, task, one, other, doubted=blocked, names=names if file.get("name") or their.get("name") else ())
+                if own and not blocked:
                     asked += [(f"On {compare_screen.on_task(task)}", platform, task, [(*side, side[1]) for side in (one, other)],
                                metric, names, "runs") for metric in ("prefill_tps", "decode_tps")]
-        if mac.starts.whole(task) and all(len(arm["launches"]) >= mac.starts.rounds for _, (_, arm), _ in results):
+        if task not in failed_tasks and mac.starts.whole(task) and all(
+                len(arm["launches"]) >= mac.starts.rounds for _, (_, arm), _ in results):
             first += print_whole_table(platform, task, [(rt, "warm", arm["prefill"], arm["warm"], arm, why) for _, (rt, arm), why in results])
     mac.starts.explain()
     answer, gain = [faster_line(*one) for one in asked], small_gain(asked)

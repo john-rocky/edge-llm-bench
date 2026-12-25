@@ -1156,7 +1156,7 @@ Start = namedtuple("Start", "cell number again place runs row why apart", defaul
 # marked: --now measured on a busy machine, so every start is shown and none is a result. answers: each engine's answers to the
 # short questions (compare_starts.answers_kept). left_out: {cell: why it was not measured} (too_long); the manifest here is without them.
 # files: files_by_cell.
-Results = namedtuple("Results", "manifest records requested refused starts counts planned marked answers left_out files")
+Results = namedtuple("Results", "manifest records requested refused starts counts planned marked answers left_out files text_failed")
 
 
 def read_starts(records):
@@ -1183,7 +1183,7 @@ def read_results(directory, manifest):
     files = files_by_cell(manifest)
     left_out = too_long(directory, files, requested)
     manifest = dict(manifest, requested_cells=[cell for cell in requested if cell not in left_out])
-    refused = compare.refused_cells(compare.requested_cells(manifest), records)  # a file whose answers all failed has no number on any task
+    refused = compare.refused_cells(compare.requested_cells(manifest), records)
     marked = bool(manifest.get("now")) and any(start.why for start in starts.values())
     planned = {cell: 1 if cell[2] == TEXT else manifest.get("starts", 1) for cell in requested}
     counts = {cell: [] for cell in requested}
@@ -1195,7 +1195,9 @@ def read_results(directory, manifest):
                        and cell not in refused and not start.apart and (marked or not start.why)] for again in (False, True)]
             for start in max(passes, key=len):
                 counts[start.cell].append(start)
-    return Results(manifest, records, requested, refused, starts, counts, planned, marked, compare_starts.answers_kept(directory), left_out, files)
+    failed = compare.failed_replies((row, record) for row, record in records if record["conditions"]["run"] in compare_starts.COUNTED)
+    return Results(manifest, records, requested, refused, starts, counts, planned, marked, compare_starts.answers_kept(directory),
+                   left_out, files, failed & set(requested))
 
 
 def lacking_cells(found):
@@ -1301,6 +1303,8 @@ def order_of(found, one, other, cells):
 def orders(found):
     """(may the sides be ranked, for each two of them the lines that say which is faster or why neither is): the two files of one engine
     first, then LiteRT-LM against llama.cpp."""
+    if any(cell[2] == NATIVE for cell in found.text_failed):
+        return False, [[compare.NO_TEXT_ORDER]]
     cells = [cell for cell in found.requested if cell[2] == NATIVE and found.counts[cell]]
     pairs = [(one, other) for n, one in enumerate(cells) for other in cells[n + 1:] if one[0] == other[0]]
     pairs += [(one, other) for one in cells for other in cells if (one[0], other[0]) == (engines.LITERT, engines.LLAMA)]
@@ -1357,8 +1361,8 @@ def report(directory, manifest):
             text, tail = compare.text_label(arm, flags=True), f"{file['ref']} | {compare.bit_label(file['bits'])} |"
             name = compare_screen.column(file)
             if cell in found.refused:
-                own = task == TEXT and compare.only_text_failed(arm)
-                print(f"| {name} | — | — | — | — | — | 0 | {text if own else found.refused[cell]} | {tail}")
+                text = compare.refused_text_label(arm, task, found.refused[cell])
+                print(f"| {name} | — | — | — | — | — | 0 | {text} | {tail}")
                 continue
             counts = found.counts[cell]
             if not counts:
@@ -1378,6 +1382,8 @@ def report(directory, manifest):
         compare.print_table_notes(shown)
         compare.print_left_out(whole)
         compare.print_slower_forms("linux", task, {name: (name.split(" ")[0], arm) for name, arm in whole.items()})
+        if task == TEXT and any(cell[2] == task for cell in found.text_failed):
+            print(compare.NO_TEXT_ORDER)
         if task == NATIVE:
             pairs = orders(found)[1]
             said = list(dict.fromkeys(line for lines in pairs for line in lines))
@@ -1405,8 +1411,10 @@ def checked(found):
             for cell in {start.cell for start in found.starts.values()}}
     rows = planned_rows(found)
     more = compare_starts.few([(row.subject(), len(found.counts[row.key]), found.planned[row.key]) for row in rows
-                               if row.key in lacking_cells(found) and row.key not in problems], len(rows))
-    return compare_screen.checked(rows, arms, problems, runs, busy=found.marked, more=more, passes="starts")
+                               if row.key in lacking_cells(found) and row.key not in problems
+                               and found.refused.get(row.key) != compare.TEXT_FAILED], len(rows))
+    checks = compare_screen.checked(rows, arms, problems, runs, busy=found.marked, more=more, passes="starts", text_failed=found.text_failed)
+    return checks._replace(text_failed=compare.text_failure_lines(found.text_failed, found.files))
 
 
 def notes(directory, found):

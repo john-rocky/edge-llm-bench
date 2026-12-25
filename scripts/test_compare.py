@@ -1034,15 +1034,16 @@ class CompareTest(unittest.TestCase):
         for metric in ("prefill_tps", "decode_tps"):
             self.assertIsNone(compare_starts.start_row({**rows, 3: dict(rows[3], **{metric: ""})}))
 
-    def test_a_garbled_answer_rules_out_the_same_file_on_its_own_benchmark(self):
+    def test_a_garbled_answer_leaves_the_other_task_in_order(self):
         broken = "The phone of of cloud the was battery seven green to into local an ran quickly beside memory chair about offline."
         rc, output, error, _ = self.measured("--private", replies={"llama.cpp": broken})
         self.assertEqual((rc, error), (2, ""), output)
         text, benchmark = output.split(f"| {compare.TASKS[1]} |")
         why = "the words of the reply are out of order"
         self.assertIn(f"  no order: {why}", text)
-        self.assertIn(f"  no order: llama.cpp on the long text: {why}", benchmark)
-        self.assertNotIn("is faster", output)
+        self.assertIn("LiteRT-LM / llama.cpp", benchmark)
+        self.assertNotIn(why, benchmark)
+        self.assertIn("toy.gguf gave a broken reply on the long text.", benchmark)
         self.assert_read_again(self.private_campaign(), output, rc)
 
     def test_only_the_same_engine_and_file_share_a_finding(self):
@@ -1219,6 +1220,88 @@ class CompareTest(unittest.TestCase):
                 patch.object(compare_screen, "this_mac", return_value="Apple M4 Max, 128 GB, macOS 27.0"):
             rc, output, error = self.cli("test/toy", *args)
         return rc, output, error, logs[0].read_text() if logs else ""
+
+    def planted_reports(self, faults):
+        """Two tasks with a clear speed gap, with one fault planted at a time."""
+        text, native = compare.TASKS
+        runtime = "llama.cpp"
+        record, write_screen = self.mac_record, self.write_screen
+        for fault in faults:
+            if self.private.is_dir():
+                shutil.rmtree(self.private)
+            seen = {}
+
+            def run(engine, model, task, i, speed, revision=""):
+                sample = record(engine, model, task, i, speed, revision)
+                of = seen.setdefault(engine, model["id"])
+                rate = 90 if engine == runtime and model["id"] == of else 230 if engine == runtime else 350
+                if fault == "rough spread" and engine == runtime and task == text:
+                    rate = (90, 90, 90, 350)[i]
+                metrics, how = sample["metrics"], sample["conditions"]
+                metrics.update(promptTokensPerSecond=10 * rate, decodeTokensPerSecond=rate,
+                               firstStepAtMostMS=1000 / rate, harnessStamp="r4+litert-one-engine")
+                if task == text:
+                    metrics.update(promptTokensPerSecondWallClock=9.9 * rate, decodeTokensPerSecondWallClock=rate)
+                else:
+                    metrics["wallSeconds"] = 1024 / (10 * rate) + 256 / rate + .004
+                metrics["timeToFirstTokenMS"] = 1000 * (102.4 / rate + 1 / rate)
+                if engine == runtime and task == native:
+                    if fault == "broken replies in both tasks":
+                        how["textCheck"] = {"status": "FAIL", "flags": ["reply-empty"]}
+                    if fault == "error exit":
+                        how["protocolFlags"] = ["engine-exit-7"]
+                    if fault == "clock doubt":
+                        metrics["wallSeconds"] *= 10
+                    if fault == "busy machine":
+                        how["busyOthers"] = ["compiler:780%"]
+                return sample
+
+            def screen(directory, records, failures):
+                if fault == "unchecked reply":
+                    records = [row for row in records if row["runtime"] != runtime]
+                if fault == "one failed pass":
+                    failures = {next(row["id"] for row in records if row["runtime"] == runtime and not row["metrics"]["coldRun"])}
+                if fault == "one of two files":
+                    failures = {row["id"] for row in records if row["model"]["id"] == seen[runtime]}
+                write_screen(directory, records, failures)
+
+            flags = self.two_files(runtime, "old.gguf", "new.gguf")[1] if fault == "one of two files" else ()
+            broken = (runtime,) if fault in ("broken reply", "broken replies in both tasks") else ()
+            lost = ((runtime, native, 2),) if fault == "missing launch" else ()
+            replies = {runtime: None} if fault == "unchecked reply" else {}
+            with patch.object(self, "mac_record", run), patch.object(self, "write_screen", screen), \
+                    patch.object(render_leaderboard, "_bits", return_value=self.bits):
+                rc, output, error, _ = self.measured("--private", *flags, looping=broken, lost=lost, replies=replies)
+                self.assertEqual(error, "", output)
+                saved = self.assert_read_again(self.private_campaign(), output, rc)
+            order = {}
+            for task in compare.TASKS:
+                table = next(part for part in output.split("\n\n") if f" | {task} | ctx=" in part)
+                self.assertIn(table, saved)
+                order[task] = bool(re.search(r"^  (?:prompt|reply): .*\b(is faster|is the fastest|gives more)", table, re.M))
+            yield fault, rc, order, output
+
+    def test_only_a_broken_reply_leaves_an_order_in_the_other_task(self):
+        outcomes = {
+            "control": (0, True, True),
+            "one failed pass": (2, False, True),
+            "broken reply": (2, False, True),
+            "broken replies in both tasks": (2, False, False),
+            "one of two files": (2, False, True),
+            "missing launch": (2, False, False),
+            "error exit": (2, False, False),
+            "unchecked reply": (2, False, False),
+            "clock doubt": (2, False, False),
+            "busy machine": (2, False, False),
+            "rough spread": (0, False, True),
+        }
+        for fault, code, order, output in self.planted_reports(outcomes):
+            with self.subTest(fault=fault):
+                self.assertEqual((code, *(order[task] for task in compare.TASKS)), outcomes[fault], output)
+                if fault == "one of two files":
+                    note = "old.gguf gave a broken reply on the long text. Its speed there is not a result."
+                    self.assertIn(note, output)
+                    self.assertNotIn("new.gguf gave a broken reply", output)
 
     INTERNAL = re.compile(r"\b(HOLD|hold|not-job|anchors?|campaigns?|cells?|gate|quarantine|sittings?|pins?|pinned|(?-i:DRY-RUN)|"
                           r"admission|admitted|preflight|timing queue|same-bits)\b", re.I)
@@ -1604,8 +1687,7 @@ class CompareTest(unittest.TestCase):
         rc, output, error, _ = self.measured(looping=("litert-lm",), code=2)
         self.assertEqual((rc, error), (2, ""))
         self.assert_plain(output)
-        self.assertIn("Not all checks passed.\n  LiteRT-LM has no speed below: all 12 answers to the long text are "
-                      "empty or meaningless, or the text never reached the model, and a fast wrong answer is not a result.\n", output)
+        self.assertIn("Not all checks passed.\n  toy.litertlm gave a broken reply on the long text. Its speed there is not a result.\n", output)
         self.assertIn("| litert-lm | — | — | 0 | — | 12 fail / 12 checked", output)
 
     def test_a_broken_reply_on_the_mac_ends_with_2(self):
@@ -2760,14 +2842,15 @@ class CompareTest(unittest.TestCase):
         self.assertIn("LiteRT-LM / mlx-swift", text)
         self.assertNotIn("≠", text)
         path.write_text(whole)
-        # A file whose replies are all broken has no number and no ratio in any task, however fast it ran.
+        # A file whose replies are all broken still has its speed on the benchmark task.
         litert = {r["id"] for r in records if (r["runtime"], r["task"]) == ("litert-lm", compare.TASKS[0])}
         self.write_screen(copied, [r for r in records if r["task"] == compare.TASKS[0]], failed | litert)
         rc, output, error, text, native = tables()
         self.assertEqual(rc, 2)
         self.assertIn("| litert-lm | — | — | 0 | — | 4 fail / 4 checked", text)
-        self.assertIn("| litert-lm | — | — | 0 | — | no number: long-context-1024-gen256 has 4 fail / 4 checked |", native)
-        self.assertNotIn("LiteRT-LM /", output)
+        self.assertIn("| litert-lm | 140.00 (rough) | 14.00 (rough) | 3 |", native)
+        self.assertIn("LiteRT-LM /", native)
+        self.assertNotIn("LiteRT-LM /", text)
         self.assertRegex(native, r"\| llama\.cpp \| \d+\.\d\d \(rough\) \| \d+\.\d\d \(rough\) \| 3 \|")
 
     def test_checker_crash_is_error(self):
@@ -3190,7 +3273,8 @@ class CompareTest(unittest.TestCase):
         campaign = self.report_fixture()
         path = campaign / "llama.cpp.jsonl"
         original = [json.loads(line) for line in path.read_text().splitlines()]
-        for hot, expected in (({"llama.cpp-2"}, "answers of llama.cpp"), ({r["id"] for r in original}, "llama.cpp has no speed: ")):
+        for hot, expected in (({"llama.cpp-2"}, "toy.gguf gave a broken reply"),
+                              ({r["id"] for r in original}, "llama.cpp has no speed: ")):
             with self.subTest(hot=sorted(hot)):
                 records = [{**r, "metrics": {**r["metrics"], "initialThermalState": "serious"}}
                            if r["id"] in hot else r for r in original]
@@ -3616,8 +3700,8 @@ class CompareTest(unittest.TestCase):
                 for file, task in zip(manifest["files"], compare.TASKS):
                     # Leave one good task for each runtime, even when the other is incomplete.
                     bad_task = compare.TASKS[0] if case.endswith("text") else task
-                    # Without a passing reply the file has no number in its other task either.
-                    no_reply = bad_task == compare.TASKS[0] and (case == "missing" or case.endswith("text"))
+                    # A missing or unchecked reply also leaves the other task without a speed.
+                    no_reply = bad_task == compare.TASKS[0] and case in ("missing", "unchecked-text")
                     missing.extend(f"{file['runtime']} {file['model_id']} {name}"
                                    for name in (compare.TASKS if no_reply else (bad_task,)))
                     for requested_task in compare.TASKS:
@@ -3653,7 +3737,11 @@ class CompareTest(unittest.TestCase):
                     self.assertEqual(error.getvalue().strip(), "run_mac_matrix: " + expected)
                     rc, output, _ = self.cli("--report", str(directory))
                     self.assertEqual(rc, 2)
-                    self.assertEqual({name for name in lacks if f"{name} has no " in output.splitlines()[-1]}, lacks)
+                    last = output.splitlines()[-1]
+                    if case == "failed-text":
+                        self.assertEqual(last.count("gave a broken reply on the long text"), len(lacks))
+                    else:
+                        self.assertEqual({name for name in lacks if f"{name} has no " in last}, lacks)
                 finally:
                     shutil.rmtree(self.private_campaign())
 
@@ -4121,7 +4209,7 @@ class CompareTest(unittest.TestCase):
         newer = {**pins, "llama.cpp": {**pins["llama.cpp"], "tag": "b99999"}}
         with patch.object(linux_engines, "releases", return_value=newer):
             self.assertIn(f"llama.cpp {pins['llama.cpp']['tag']}. This checkout expects llama.cpp b99999.\n", self.cli("--report", str(directory))[1])
-        # llama.cpp's replies all broken: no number and no ratio on the benchmark task either.
+        # Replies marked for repetition keep the existing order rule.
         path = directory / f"llama.cpp-{linux.TEXT}-1.jsonl"
         runs = [json.loads(line) for line in path.read_text().splitlines()]
         for run in runs:
@@ -4140,9 +4228,9 @@ class CompareTest(unittest.TestCase):
         path.write_text("\n".join(map(json.dumps, runs)) + "\n")
         rc, output, error = self.cli("--report", str(directory))
         self.assertEqual(rc, 2)
-        self.assertIn("| llama.cpp | — | — | — | — | — | 0 | no number: long-context-1024-gen256 has 4 fail / 4 checked |", output)
+        self.assertIn("| llama.cpp | — | — | — | — | — | 0 | 4 fail / 4 checked", output)
         self.assertIn("| litert-lm | 600.00 | 0.00 | 1708.67 | 60.00 | 0.00 | 3 | unchecked", output)
-        self.assertNotIn("On the CPU, ", output)
+        self.assertIn("On the CPU, LiteRT-LM is 2.00 times as fast as llama.cpp at writing the answer.", output)
 
     def test_now_on_a_busy_linux_machine_gives_no_result(self):
         """--now runs, and nothing it prints can be taken for a result, on the day and with --report later."""
@@ -4672,15 +4760,15 @@ exist in English, and"""
         self.assertEqual({(r["conditions"]["maxOutputTokens"], r["conditions"]["outputTokenBudget"]) for r in seen}, {(256, 256)})
 
     def test_a_long_text_answered_with_garbled_words(self):
-        """The four short questions are right and the benchmark is fast, and still no engine is called faster."""
+        """The benchmark keeps its order when the separate long text fails."""
         self.on_linux()
         with patch.object(linux, "text_check", lambda _text, real=linux.text_check: real(
                 "The phone of of cloud the was battery seven green to into local an ran quickly beside memory chair about offline")):
             output, lines = self.linux_order(code=2)
-        self.assertEqual(lines, [])
+        self.assertEqual(" ".join(lines[:2]) + "\n", self.TWICE)
+        self.assertEqual(lines[2:], ["No order: a reply failed the text check."])
         self.assertIn("\n        No speed: 4 of 4 answers failed the text check. The report shows how the answer starts.\n", output)
-        self.assertIn("  llama.cpp has no speed below: all 4 answers to the long text are empty or meaningless, or the "
-                      "text never reached the model, and a fast wrong answer is not a result.\n", output)
+        self.assertIn("toy.gguf gave a broken reply on the long text. Its speed there is not a result.", output)
 
     def test_a_long_text_answered_in_another_language(self):
         """Such an answer names nothing that the English question asks for: the speed stands, and no engine is called faster."""
@@ -5775,8 +5863,8 @@ class PhoneCompareTest(unittest.TestCase):
         for log in logs:
             self.llama_log(log, "<pad><pad><pad><pad>")
         rc, output, error = self.cli("--report", str(folder))
-        self.assertEqual(rc, 2)
-        self.assertRegex(error, r"incomplete comparison cells: llama\.cpp \S+ long-context-1024-gen256\n$")
+        self.assertEqual((rc, error), (2, ""))
+        self.assertIn("gave a broken reply on the long text", output.splitlines()[-1])
         self.assertRegex(output, r"\| llama\.cpp \| \S+ \| cold \| — \| — \| 0 \| — \| 3 fail / 3 checked")
         self.assertNotIn(" / llama.cpp", output)
         for log in logs:
@@ -5872,17 +5960,15 @@ class PhoneCompareTest(unittest.TestCase):
             {"schema": "dashboard-job-session.v1", "admitted": True, "verdict": "DEVICE", "reason": "anchor nominal",
              "cells_with_records": 5, "cells_expected": 6, "flagged": ["GATE_FAIL a line only the session names"]}))
         rc, output, error = self.cli("--report", str(folder))
-        self.assertEqual(rc, 2)
-        self.assertRegex(error, r"incomplete comparison cells: litert-lm \S+ long-context-1024-gen256, "
-                                r"litert-lm \S+ native-benchmark-1024x256\n$")
+        self.assertEqual((rc, error), (2, ""))
         tables = {re.search(r"\| (\S+-1024\S+) \|", table)[1]: table for table in output.split("\ntest/toy w8 | ")[1:]}
         text, protocol = tables["long-context-1024-gen256"], tables["native-benchmark-1024x256"]
         self.assertRegex(text, r"\| litert-lm \| \S+ \| warm \| — \| — \| 0 \| — \| 12 fail / 12 checked")
-        # A file whose replies are all broken has no number on the benchmark task either, whatever its speed.
-        self.assertRegex(protocol, r"\| litert-lm \| \S+ \| warm \| — \| — \| 0 \| — \| "
-                                   r"no number: long-context-1024-gen256 has 12 fail / 12 checked \|")
+        self.assertRegex(protocol, r"\| litert-lm \| \S+ \| warm \| 600\.00 \| 62\.00 \| 3 \|")
         self.assertRegex(protocol, r"\| llama\.cpp \| \S+ \| warm \| 400\.00 \| 42\.00 \| 3 \|")
-        self.assertNotIn("litert-lm / ", output)
+        self.assertNotIn("litert-lm / ", text)
+        self.assertIn("litert-lm / llama.cpp", protocol)
+        self.assertIn("gave a broken reply on the long text", output.splitlines()[-1])
         self.assertIn("Flagged: GATE_FAIL llama.cpp test/toy long-context-1024-gen256 retry='SPREAD 13.2'", output)
         self.assertIn("Flagged: GATE_FAIL a line only the session names", output)
         self.assertIn("Sitting verdict: DEVICE, 5 of 6 cells with records", output)
@@ -6098,10 +6184,10 @@ class PhoneCompareTest(unittest.TestCase):
             "base": "Qwen/Qwen3-0.6B", "set": "w4", "device": "iphone18pro", "platform": "ios", "files": [],
             "requested_cells": sorted(map(list, cells))}))
         rc, output, error = self.cli("--report", str(folder))
-        self.assertEqual(rc, 2, output)
+        self.assertEqual((rc, error), (2, ""), output)
         self.assertRegex(output, r"\| litert-lm \| litert-community/Qwen3-0\.6B \| warm \| — \| — \| 0 \| — \| 4 fail / 4 checked")
         self.assertNotIn("litert-lm / ", output)
-        self.assertIn("litert-lm litert-community/Qwen3-0.6B long-context-1024-gen256", error)
+        self.assertIn("gave a broken reply on the long text", output.splitlines()[-1])
         self.assertEqual(output.count("Flagged: GATE_FAIL"), 9)
 
     def test_phone_refuses_local_files_and_private(self):

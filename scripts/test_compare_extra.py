@@ -1128,9 +1128,10 @@ sys.exit("--runtime" in sys.argv and "core-ai" in sys.argv and "--runs" in sys.a
         self.assertEqual((rc, error), (2, ""))
         self.assert_plain(output)
         self.assertNotIn("All checks passed", output)
-        self.assertNotIn("can be compared", output)
-        self.assertIn("Not all checks passed.\n  ExecuTorch has no speed below: all 12 answers to the long text are empty or "
-                      "meaningless, or the text never reached the model, and a fast wrong answer is not a result.\n", output)
+        self.assertIn("Not every two of the speeds below can be compared", output)
+        self.assertIn("gave a broken reply on the long text. Its speed there is not a result.", output)
+        self.assertIn("| executorch-xnnpack | — | — | 0 | — | 12 fail / 12 checked", output)
+        self.assertIn("reply: the higher number is litert-lm's", output)
 
     def test_screen_when_the_executorch_program_ends_with_an_error(self):
         rc, output, error, _ = self.measured(broken={"executorch"})

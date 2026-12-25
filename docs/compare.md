@@ -524,7 +524,7 @@ LiteRT-LM / mlx-swift (litert-community/Qwen3-0.6B/Qwen3-0.6B_dynamic_wi4b32_afp
 | Decode tok/s | Answer tokens written per second, the median of the starts |
 | Warm n, n | How many starts counted on a Mac, an iPhone or Windows. Older Mac and iPhone reports count runs |
 | Decode spread %, Prefill spread % (Windows) | The fastest counted run minus the slowest, as a share of the median. On Windows: the fastest start minus the slowest. A wide spread means that they disagree: measure again |
-| Text check | The text check looks for empty or broken replies, repetition and missing topic words. `unchecked`, or `no text` on Windows, stands on the benchmark task, which has no question to answer. An answer that repeats itself or is off the question does not fail: the reason stands beside the speed, and no order is read from that speed unless every runtime has the same reason |
+| Text check | The text check looks for empty or broken replies, repetition and missing topic words. `unchecked`, or `no text` on Windows, stands on the benchmark task, which has no question to answer. A failed check leaves its task without an order. An answer marked for repetition or for going off the question keeps its speed without an order unless every runtime has the same mark. |
 | Bits | The bits read from the file: body, output head, token embedding |
 | Runs on (Windows) | The CPU with the engine's number of threads, or the GPU the engine named |
 | Regime (phone) | `warm`: the engine had already run once in that process. `cold`: each run is a new process |
@@ -563,7 +563,8 @@ With three runtimes or more on one processor, two lines about all of them follow
 - Where the first word of one runtime was not timed, its prompt speed is a range. It has an order only with a number that lies outside
   the whole range. If it has none with one of the others, none is called the fastest or the slowest at the prompt.
 - A number that is known to be wrong, or whose reply is no answer at all, is not compared.
-  If a reply is garbled or the clocks disagree, the report also leaves that engine and file out of the order on its other tasks.
+  A broken reply takes away the order on its own task. The report names the file and task.
+  If the clocks disagree, the report also leaves that engine and file out of the order on its other tasks.
   If the higher prompt speed on the long text did not bring the first words sooner, the pair has no prompt order
   on its own benchmarks either when those records lack a call time. The reply keeps its own order.
   A change in the speed of one prompt, which might have come from a cache, concerns only that task.
@@ -610,8 +611,8 @@ Before it measures:
 
 In the report:
 
-- A file whose answers all failed the text check gets no speed and no ratio, on the benchmark task too. The table gives
-  the reason. A fast wrong answer is not a result.
+- A failed text check on a counted pass leaves its task without an order. If all the file's replies fail, its row has no speed.
+  Other tasks can still have an order. The comparison exits with 2 for a failed check on a counted pass.
 - A benchmark run with other token counts than 1,024 and 256 gives its file no speed on that task.
 - When the counted runs of a file read at speeds more than 5 % apart, the ratio line has no prefill ratio and says so.
 - The command prints the table, says `Not all checks passed` and exits with 2 when a speed is missing or must not be used:
@@ -620,7 +621,7 @@ In the report:
 - When the runs or starts of an engine lie more than 5 % apart, the command exits with 0, but that speed is marked
   `(rough)`, the last line names it, and how many times as fast an engine is, is said as a range. Run the command again
   when the computer is quiet.
-- When every number may be used, the last line says `All checks passed`. On Linux it then says which engine is faster, or why
+- When every number may be used, the last line says `All checks passed`. On Linux it also says which engine is faster, or why
   neither is called so. With three runtimes or more it names the fastest of all. Where one of them has no order with the first
   ones, it says who is faster than whom, and who is left out. On a Windows PC that stands under each table.
 - `--report` on the folder of a comparison ends with the same last line and the same exit code.
