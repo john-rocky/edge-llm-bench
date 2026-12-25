@@ -1451,6 +1451,7 @@ class HistoryPage(unittest.TestCase):
         road.runs_beside = lambda rel, tip, platform: []
         road.pairs = lambda rel, tip, platform: {("s26", line["device"], line["arm"], line["repo"], line["file"], line["task"], "2048"): runs}
         road.first_and_last = lambda rel, tip, found: None
+        road.show = lambda tip, path: None      # no schedule: no computer and no iPhone measures the release here
         rel = types.SimpleNamespace(request={"beside": {"phones": {"s26": {"lines": 1, "display": "Galaxy S26"}}}, "platforms": {}, "pinned": "v1.4.0"},
                                     request_dir=folder, runtime="LiteRT-LM", version="v1.5.0", save=lambda **_: None)
         road.numbers(rel, "")
