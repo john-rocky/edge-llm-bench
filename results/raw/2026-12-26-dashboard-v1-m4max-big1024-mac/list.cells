@@ -1,0 +1,4 @@
+# Three big llama.cpp files on the Mac Studio (M4 Max), 1,024 tokens in and 256 out.
+mac llama.cpp unsloth/Qwen3.8-27B-GGUF/UD-Q4_K_M native-benchmark-1024x256 cooldown=60 context-tokens=2048
+mac llama.cpp unsloth/gemma-4-26B-A4B-it-GGUF/UD-Q4_K_M native-benchmark-1024x256 cooldown=60 context-tokens=2048
+mac llama.cpp ggml-org/Qwen4-35B-A3B-GGUF/Q4_K_M native-benchmark-1024x256 cooldown=60 context-tokens=2048
