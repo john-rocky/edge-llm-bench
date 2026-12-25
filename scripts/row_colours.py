@@ -27,7 +27,6 @@ NOTE_WORDS = (
     ("an older export", "an older model file"), ("a model file made for one context length", "a file for one length"),
     ("llama.cpp ran its general Android build", "another build not tried"), ("llama.cpp may be faster here with", "another file not tried"),
     ("a model file runs with the context length", "different context lengths"), ("the context length that a model file runs with", "context length not recorded"),
-    ("a mixture of experts with weights", "bits not known"),
     *((f"{start}LiteRT-LM's own benchmark repeats one token", "its prompt repeats one token") for start in ("", "too high, ", "too short, ")),
     ("more threads than cores", "more threads than cores"), ("a release that reads a long prompt", "slow release for long prompts"),
     ("still rising", "still getting faster"),
@@ -365,7 +364,7 @@ def _of_itself(plat, task, one, metric, estimated):
 
 def _of_bits(why):
     """Is this reason between two numbers that their files have different bits?"""
-    return why.startswith(("the model files have different bits", "the model files are of two sizes", "the heavier file reads ")) or (
+    return why.startswith(("the model files have different bits", "the model files are of two sizes")) or (
         why.startswith("the file of ") and " is heavier: a reply step reads " in why)
 
 

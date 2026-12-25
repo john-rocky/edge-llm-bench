@@ -667,13 +667,6 @@ def _step_bits(entry):
     return sum(g["weights"] * g["bpw"] for g in read) / sum(g["weights"] for g in read)
 
 
-def _bits_a_step(a, b):
-    """_step_bits of two files that have the same bits by bits_apart, which leaves the scales stored beside the weights out (8 bits are
-    8.01 to 8.50 a weight). None = nothing to compare: other bits, or one file on both sides."""
-    one, other = _bits(a), _bits(b)
-    return (_step_bits(one), _step_bits(other)) if one and other and one is not other and bits_apart(a, b) == [] else None
-
-
 _SAID_SIZE = re.compile(r"(?:UD-|QAT )?(?:INT|Q|w)?([48])(?:[-_ ]?bit|_|\b)", re.I)
 _NAMED_SIZE = re.compile(r"(?:^|[-_.])(?:(?:mixed_?)?(?:int|q|wi?|mixed)([48])(?:bit|b\d+|8|(?![0-9a-z]))|([48])-?bit|8da([48])w)", re.I)
 
@@ -1527,9 +1520,6 @@ def _ends(plat, task, one, metric, beside=None, sized=False, few=False):
     if early := _hidden_tag_ms(plat, task, one, beside, metric):
         middle, span = high
         high = middle - early, span and [span[0] - early, span[1] - early, span[2]]
-    # the reply of the heavier of two files of the same bits may be faster by what a step reads more, at most
-    mine, its = metric == "decode_tps" and beside and _bits_a_step(a, beside[1]) or (1, 1)
-    heavier = max(1, mine / its) if mine and its else 1
     slower, faster = beside and _text_effect(plat, one, beside, metric) or (1, 1)     # the longer prompt of the other side
     heat, reserve = (_heat_effect(plat, one, beside) or 1, _reserve_effect(plat, task, one, beside, metric) or 1) if beside else (1, 1)
     warm = beside and _warm_start_effect(plat, one, beside, metric) or 1
@@ -1557,7 +1547,7 @@ def _ends(plat, task, one, metric, beside=None, sized=False, few=False):
     if metric in a["slowed"]:
         _, best, last = a["slowed"][metric]
         low, high = _of_each_launch(low, last, metric), _of_each_launch(high, best, metric)
-    return at(1, shown), at(min(least, 1) * min(shorter, 1) / asked.get("worse", 1) / slower / reserve, low), at(max(most, 1) * max(longer, 1) * asked.get("times", 1) * heavier * faster * heat * warm * alone, high)
+    return at(1, shown), at(min(least, 1) * min(shorter, 1) / asked.get("worse", 1) / slower / reserve, low), at(max(most, 1) * max(longer, 1) * asked.get("times", 1) * faster * heat * warm * alone, high)
 
 
 @functools.cache
@@ -2285,8 +2275,6 @@ def _blocked(plat, task, one, other, metric):
     prompts = [one_token_prompt(task, *x, metric) for x in (one, other)]
     if any(prompts) and not all(prompts):
         out.append(ONE_TOKEN_PROMPT)
-    if metric == "decode_tps" and None in (_bits_a_step(a, b) or ()):
-        out.append("a mixture of experts with weights of more than one width: how many bits a step reads is not known")
     if a["campaign"] != b["campaign"] and (a["systems"] != b["systems"] or len(a["systems"]) != 1 or not a["systems"][0]):
         out.append("measured in different sessions, not known to be on one version of the system")
     return out
@@ -2681,7 +2669,7 @@ NOT_SIDE_BY_SIDE = (
     "not timed in the same state", "a launch did not start at the heat state", "a run started with less than", "the processor's clock", "the lab phone did not hold",
     "the first token was not timed by the same clock", "the context length was not recorded", "not the same context length", OTHER_PROMPT, OTHER_WORDING, "the number of", "the cores were not recorded",
     "the reply had not the same number of tokens", "a reply ended before", "a reply was longer", "tokens drawn at random", "not the same kind of number",
-    "a mixture of experts with weights of more than one width", "whether anybody can download")
+    "whether anybody can download")
 ONE_SITTING = ("measured on different days", "measured in different sessions")    # what one more set of runs with both sides settles
 
 
@@ -2835,9 +2823,7 @@ def not_ranked(plat, task, one, other, metric="decode_tps", digits=2, plain=Fals
     if shut or not (a and b) or any(_ahead(x[1], y[2], metric, digits, needs) for x, y in ((a, b), (b, a))):
         return reasons + shut
     could = any(x[2][0] in (0, math.inf) or _ahead(x[2], y[1], metric, digits, needs) for x, y in ((a, b), (b, a)))
-    light, heavy = sorted(metric == "decode_tps" and _bits_a_step(one[1], other[1]) or (1, 1), key=lambda v: v or 0)
-    weight = [f"the heavier file reads {100 * (heavy / light - 1):.1f} % more bits per step ({heavy:.2f} against {light:.2f})"
-              ] if light and heavy / light > 1.0005 else []
+    weight = []
     for x, y in ((one, other), (other, one)):
         if ms := _hidden_tag_ms(plat, task, x, y, metric):
             weight.append(("one engine keeps the tag of the thought back" if _reply_starts(tuple(x[1]["records"])) else

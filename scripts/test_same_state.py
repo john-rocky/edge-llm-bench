@@ -3732,20 +3732,14 @@ class SameState(unittest.TestCase):
 
     def test_the_heavier_of_two_files_of_the_same_bits(self):
         LIGHT = {"model_id": "litert-community/Qwen3-1.7B", "model_file": "Qwen3_1.7B.litertlm"}        # 8.014 bits a weight, EIGHT has 8.5
-        self.assertEqual([[round(v, 2) for v in board._bits_a_step(*two)] for two in ((LIGHT, EIGHT), (EIGHT, LIGHT), (FOUR, PURE))],
-                         [[8.01, 8.5], [8.5, 8.01], [4.5, 4.5]])
-        self.assertEqual([board._bits_a_step(*two) for two in ((FOUR, EIGHT), (EIGHT, EIGHT), (LIGHT, UNREAD))], [None] * 3)
-        words = "the heavier file reads 6.1 % more bits per step (8.50 against 8.01)"
+        self.assertEqual([round(board._step_bits(board._bits(file)), 2) for file in (LIGHT, EIGHT)], [8.01, 8.50])
 
         def pair(ours, theirs, metric="decode_tps"):
-            return [cell("mac", arm, (v, v + 0.1, v + 0.2), LONG, metric=metric, **file) for arm, v, file in (("mlx-swift", ours, LIGHT), ("llama.cpp", theirs, EIGHT))]
-        for ours, theirs, order, why in ((110, 100, None, [words]),                         # 10 % ahead with the lighter file: 3.7 % are left
-                                         (112, 100, (0, board.SAME_BITS), []), (100, 106, (1, board.SAME_BITS), []),   # the heavier one ahead is ahead
-                                         (100, 103, None, [words])):
+            return [cell("mac", arm, (v - 0.1, v, v + 0.1), LONG, metric=metric, **file) for arm, v, file in (("mlx-swift", ours, LIGHT), ("llama.cpp", theirs, EIGHT))]
+        for ours, theirs, order in ((107, 100, (0, board.SAME_BITS)), (100, 107, (1, board.SAME_BITS)), (100, 103, None)):
             two = pair(ours, theirs)
-            self.assertEqual((board.order("mac", LONG, *two), board.not_ranked("mac", LONG, *two)), (order, why), (ours, theirs))
-            self.assertEqual(board.not_ranked("mac", LONG, *two[::-1]), why)
-        # the prompt has no such term, nor has a pair of files with different bits
+            self.assertEqual(board.order("mac", LONG, *two), order, (ours, theirs))
+            self.assertEqual(board.not_ranked("mac", LONG, *two), [])
         self.assertEqual(board.order("mac", LONG, *pair(107, 100, "prefill_tps"), "prefill_tps"), None)
         self.assertEqual(board.order("mac", LONG, *pair(111, 100, "prefill_tps"), "prefill_tps"), (0, board.SAME_BITS))
         a, b = (cell("mac", arm, (v, v, v), LONG, **file) for arm, v, file in (("mlx-swift", 107, FOUR), ("llama.cpp", 100, Q4_0)))
@@ -3758,11 +3752,10 @@ class SameState(unittest.TestCase):
             entry.update(read_from=name)
             entry["groups"]["body"]["widths"] = {"8": share, "32": 1 - share}
             self.assertEqual(board._step_bits(entry), want, name)
-        with patch.object(board, "_bits_a_step", lambda a, b: (None, 8.5)):
-            two = pair(200, 100)
-            self.assertIsNone(board.order("mac", LONG, *two))
-            self.assertEqual(board.not_ranked("mac", LONG, *two),
-                             ["a mixture of experts with weights of more than one width: how many bits a step reads is not known"])
+        with patch.object(board, "_step_bits", return_value=None):
+            two = pair(107, 100)
+            self.assertEqual(board.order("mac", LONG, *two), (0, board.SAME_BITS))
+            self.assertEqual(board.not_ranked("mac", LONG, *two), [])
 
     def test_ahead_beyond_the_spread(self):
         def got(a, b, metric="decode_tps"):

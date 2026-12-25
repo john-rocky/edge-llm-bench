@@ -16,7 +16,6 @@ import compare_extra
 import compare_screen
 import compare_starts
 import mac_program
-import model_bits
 import render_leaderboard
 import run_mac_matrix
 
@@ -39,21 +38,11 @@ def on_cpu(file):
     return compare_extra.on_cpu(run_mac_matrix.arm_of(file["runtime"], file.get("backend")))
 
 
-def experts_apart(one, other):
-    """A mixture of experts with weights of more than one width in one of two files of the same bits (render_leaderboard._step_bits)."""
-    bits = [file.get("bits") or {} for file in (one, other)]
-    if not all("groups" in entry and "read_from" in entry for entry in bits) or model_bits.differences(*bits):
-        return False
-    return None in map(render_leaderboard._step_bits, bits)
-
-
-# On a Mac: (the part it is about, why, does it hold for LiteRT-LM's file and another one)
+# On a Mac: (why, does it hold for LiteRT-LM's file and another one)
 HEAVY_MAC = "a model file of 12 GB or more heats the Mac enough to affect the comparison"
 MAC = (
-    ("", HEAVY_MAC, lambda one, other: heavy(one) or heavy(other)),
-    ("", "one of them runs on the CPU and the other on the GPU", lambda one, other: on_cpu(one) != on_cpu(other)),
-    ("writing the answer", "the model is a mixture of experts with weights of more than one width, and how many bits a step reads is not known",
-     experts_apart),
+    (HEAVY_MAC, lambda one, other: heavy(one) or heavy(other)),
+    ("one of them runs on the CPU and the other on the GPU", lambda one, other: on_cpu(one) != on_cpu(other)),
 )
 
 
@@ -77,13 +66,13 @@ def beforehand(platform, files=(), *, starts=compare_starts.STARTS, program=None
         return [Unnamed("", f"LiteRT-LM's file is made for {fixed:,} tokens and the benchmark needs {NEEDED:,}")]
     found = []
     if platform == "mac":
-        for part, why, holds in MAC:
+        for why, holds in MAC:
             pairs = [other for other in others if mine and holds(mine, other)]
-            if pairs and len(pairs) == len(others) and not part:
+            if pairs and len(pairs) == len(others):
                 return [Unnamed("", why)]
             if pairs:
-                names = "" if len(pairs) == len(others) else f"LiteRT-LM and {' or '.join(NAMES[file['runtime']] for file in pairs)}"
-                found.append(Unnamed(" of ".join(filter(None, (part, names))) if part else names, why))
+                names = f"LiteRT-LM and {' or '.join(NAMES[file['runtime']] for file in pairs)}"
+                found.append(Unnamed(names, why))
         engines = {file["runtime"] for file in files}       # two files of LiteRT-LM are both loaded again, so they can be compared
         if program and (not files or {LITERT} < engines) and mac_program.keeps_the_model(program) is False:
             found.append(Unnamed("the engines' own benchmark", "in it this version of the benchmark program loads LiteRT-LM's model "

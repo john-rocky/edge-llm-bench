@@ -104,9 +104,7 @@ class NoWinnerTest(unittest.TestCase):
                 "read_from": name, "groups": {"body": group, "head": group, "embedding": group}, "bpw": 4.5}}
         name = "org/model-8b-a1b"
         self.assertEqual(self.whys("mac", [file("litert-lm", name, 1.0), file("llama.cpp", name, 1.0)]), [])
-        (of, why), = self.whys("mac", [file("litert-lm", name, 0.9), file("llama.cpp", name, 0.9)])
-        self.assertEqual(of, "writing the answer")
-        self.assertIn("mixture of experts", why)
+        self.assertEqual(self.whys("mac", [file("litert-lm", name, 0.9), file("llama.cpp", name, 0.9)]), [])
         self.assertEqual(self.whys("mac", [file("litert-lm", "org/model-8b", 0.9), file("llama.cpp", "org/model-8b", 0.9)]), [])
 
 
