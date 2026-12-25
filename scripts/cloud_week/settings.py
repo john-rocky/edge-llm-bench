@@ -30,7 +30,8 @@ DEFAULTS = {
     "project": "", "bucket": "", "name": "week",
     "devices": [],
     "dollars_per_week": LIMITS, "days_between_runs": 7, "dollars_per_minute": None,
-    "models": {"android": 6, "iphone": 4, "tokay-35": 4}, "new_releases": True, "new_models": False, "engines": [], "lists": {}, "hook": "", "tell": "", "page_url": "",
+    "models": {"android": 6, "iphone": 4, "tokay-35": 4}, "new_releases": True, "new_models": False, "engines": [], "lists": {},
+    "hook": "", "tell": "", "alive": "", "page_url": "",
     "subject": "litert-lm", "executorch": False, "gpu_memory": False, "first_look": False,
     "dollars_per_release": 5,
     "results": "cloud-week-results", THIS_MAC: {}, THIS_PHONE: PHONE_SETTINGS}
@@ -190,7 +191,7 @@ def load(path, dry_run=False, env=os.environ, *, first=None):
              f"{key} is no device of these settings and none of {', '.join(FIRST_LISTS)}")
     need(re.fullmatch(r"[a-z0-9]{1,16}", str(s["name"])) and s["name"] not in ("first", "release"), "name",
          "1 to 16 small letters and digits, not first or release")
-    for key in ("hook", "tell"):
+    for key in ("hook", "tell", "alive"):
         need(isinstance(s[key], str), key, "a command as one string, empty for none")
     need(isinstance(s["subject"], str), "subject", "the runtime the page and the text speak of, empty for none")
     for key in ("new_releases", "new_models", "executorch", "gpu_memory", "first_look"):

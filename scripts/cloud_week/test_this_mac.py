@@ -1332,6 +1332,92 @@ class CommandTest(WeekTest):
         self.assertEqual(len(self.told()), 1, self.told())
         self.assertIn("is not complete on this-mac: no number for 1 row of ", self.told()[0])
 
+    def scheduled(self, **more):
+        os.environ.update({this_mac.SCHEDULED: "1", "GITHUB_EVENT_NAME": ""})
+        self.write(alive='sh "still here.sh"', **more)
+        (self.top / "still here.sh").write_text('cat "$1" >> signs\n')
+        return self.top / "signs"
+
+    def test_alive_after_each_start_even_between_weeks(self):
+        signs = self.scheduled(days_between_runs=3)
+        self.mac.pass_time(9 * 3600)  # slept through the night
+        self.assertEqual(self.command()[0], 0)
+        self.assertIn("measures from", self.printed)
+        self.mac = FakeMac()
+        time.sleep(1)  # the lease is given back in whole seconds
+        self.assertIn("complete", self.command()[1])
+        self.assertIn("nothing due", self.command()[1])
+        claim = json.loads((self.top / "results/state/0001/claim.json").read_text())
+        until = self.week.session.iso(claim["epoch"] + 60 * 3600)
+        self.assertTrue(self.printed.rstrip().endswith(until))
+        now = self.week.session.iso(time.time())
+        lines = signs.read_text().splitlines()
+        self.assertEqual([line.partition(" ")[2] for line in lines], ["pending -", f"complete {until}", f"idle {until}"])
+        for line in lines:
+            stamp = line.split()[0]
+            self.assertLessEqual(claim["started"], stamp)
+            self.assertLessEqual(stamp, now)
+            datetime.datetime.strptime(stamp, "%Y-%m-%dT%H:%M:%SZ")
+
+    def test_alive_when_the_results_disk_is_away_and_quiet_by_hand(self):
+        signs = self.scheduled(results="/Volumes/Absent/results", tell=self.tell)
+        for _ in range(2):
+            self.assertEqual(self.command()[0], 2)
+        self.assertEqual(len(self.told()), 1)  # tell says it only once a day
+        os.environ.pop(this_mac.SCHEDULED)
+        self.assertEqual(self.command()[0], 2)
+        os.environ.update(GITHUB_EVENT_NAME="schedule", GITHUB_RUN_ATTEMPT="2")
+        self.assertEqual(self.command()[0], 2)
+        os.environ["GITHUB_RUN_ATTEMPT"] = "1"
+        self.assertEqual(self.command()[0], 2)
+        self.assertEqual([line.split()[1:] for line in signs.read_text().splitlines()], [["disk", "-"]] * 3)
+
+    def test_alive_with_no_command_or_a_wrong_one(self):
+        self.write(results="/Volumes/Absent/results")
+        with patch.dict(os.environ, {this_mac.SCHEDULED: "1", "GITHUB_EVENT_NAME": ""}), patch.object(self.week, "call") as call:
+            self.assertEqual(self.command()[0], 2)
+            self.write(alive=[])
+            self.assertIn("alive: a command as one string", self.command()[1])
+            call.assert_not_called()
+
+    def test_alive_when_another_start_has_the_run_or_this_one_is_cut(self):
+        signs = self.scheduled()
+        with patch.object(self.week.cloud.Lease, "take", return_value=False):
+            self.assertEqual(self.command()[0], 0)
+        with patch.object(self.week.Week, "go", side_effect=self.week.Cut):
+            self.assertEqual(self.command()[0], 1)
+        self.assertEqual([line.split()[1:] for line in signs.read_text().splitlines()], [["busy", "-"], ["cut", "-"]])
+
+    def test_alive_after_a_week_with_numbers_missing(self):
+        expected = []
+        for code, word in ((1, "partial"), (3, "limit"), (4, "failed")):
+            signs = self.scheduled(results=word)
+            answer = this_mac.answer("partial" if code == 1 else "failed", "no number", more=False)
+            with patch.object(this_mac, "plan", return_value={**answer, "cut": code == 3}):
+                self.assertEqual(self.command()[0], code, self.printed)
+            claim = json.loads((self.top / word / "state/0001/claim.json").read_text())
+            # Without a single number the schedule tries again after six hours.
+            expected.append([word, self.week.session.iso(claim["epoch"] + (156 if code == 1 else 6) * 3600)])
+            self.assertEqual([line.split()[1:] for line in signs.read_text().splitlines()], expected)
+
+    def test_alive_when_the_week_breaks_off(self):
+        signs = self.scheduled()
+        with patch.object(self.week.Week, "go", side_effect=OSError("private program in /home/me")):
+            self.assertEqual(self.command()[0], 1)
+        self.assertIn("stopped", self.printed)
+        self.assertRegex(signs.read_text(), r"^\S+ error -\n\Z")
+
+    def test_alive_cannot_change_the_answer(self):
+        self.scheduled()
+        for command, reason in (("exit 7", "exit code 7"), ("exec sleep 5", "TimeoutExpired")):
+            (self.top / "still here.sh").write_text(f"echo private\n{command}\n")
+            with patch.object(self.week, "ALIVE_S", 0.3):
+                code, last = self.command()
+            self.assertEqual(code, 0, last)
+            self.assertIn("complete" if command == "exit 7" else "nothing due", last)
+            self.assertIn(f"setting alive failed ({reason})", self.printed)
+            self.assertNotIn("private", self.printed)
+
     def test_a_week_once(self):
         code, line = self.command()
         self.assertEqual(code, 0, line)

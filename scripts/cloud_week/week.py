@@ -67,6 +67,7 @@ FIRST_S = 20 * 3600                 # --first measures one phone once in this ti
 DRIVERS = {"android": "android", "iphone": "iphone", settings.THIS_MAC: "this_mac", settings.THIS_PHONE: "this_phone"}
 CHANGED = 10                        # ./bench digest: something changed
 WORDS = {0: "complete", 1: "a part is missing", 3: "the limit cut the list", 4: "no number"}
+ALIVE_S = 30                        # a sign of life has only one line to send
 CALL_S = 1800                       # so long a command of the settings may take
 STUCK = "stuck"                     # the name of the text that a run is not finished
 WAITS, GOES_ON = "waits", "goes-on"  # ... that a computer of your own is not quiet; that the run goes on beside what keeps it busy
@@ -704,14 +705,35 @@ def check_lists(s, first=False):
 
 
 def call(s, key, path, file):
-    """The command of a setting with one path; what it prints goes to a file of the results -> "" or why it failed."""
+    """The command of a setting with one path. Keep its output in file. Return "" or why it failed."""
     try:
         with open(os.path.join(s["results"], file), "w") as fh:
             code = subprocess.run([*shlex.split(s[key]), path], stdout=fh, stderr=subprocess.STDOUT, cwd=s["folder"],
-                                  timeout=CALL_S).returncode
+                                  timeout=ALIVE_S if key == "alive" else CALL_S).returncode
         return f"exit code {code}" if code else ""
     except (OSError, ValueError, subprocess.TimeoutExpired) as exc:
         return type(exc).__name__
+
+
+def outcome(code):
+    return {0: "complete", 1: "partial", 3: "limit", 4: "failed"}.get(code, "error")
+
+
+def alive(s, log, state, runs):
+    """One line per scheduled start. The results disk may be away, and the command must never change the result."""
+    try:
+        until = None
+        if runs and all(c["end"] for c in runs.values()):
+            until = week_due(s, runs)
+        with tempfile.TemporaryDirectory() as folder:
+            path = os.path.join(folder, "alive.txt")
+            with open(path, "w") as fh:
+                fh.write(f"{session.iso(time.time())} {state} {session.iso(until) if until else '-'}\n")
+            why = call(s, "alive", path, os.path.join(folder, "output"))
+    except Exception as exc:  # noqa: BLE001 - even a broken command leaves the week as it was
+        why = type(exc).__name__
+    if why:
+        log(f"the command of the setting alive failed ({why})")
 
 
 def tries(store, run):
@@ -1342,26 +1364,38 @@ def main(argv=None):
     except SystemExit as exc:
         print(f"cloud-week: {exc}")
         return 2
-    log, untold = Log(s), False
+    log, state, runs = Log(s), "error", None
+    try:
+        code, line, state, runs = start(s, args, log)
+    finally:
+        if s["alive"] and by_schedule() and not (args.dry_run or args.fetch or args.stop or args.release):
+            alive(s, log, state, runs)
+    if line is not None:
+        print(f"cloud-week: {line}", file=log.out, flush=True)
+    return code
+
+
+def start(s, args, log):
+    """One start may finish several runs. Only its last answer goes to the schedule."""
+    untold, runs = False, {}
     if s["cloud"] and "CI" not in os.environ and sys.stdout.isatty() and not (args.stop or args.fetch or args.release):
         print(settings.who_pays(s, args.settings, args.dry_run), flush=True)
     if not os.path.isfile(args.settings):
         log(f"no {args.settings} here: every setting has its default")
 
-    def last(code, line, missing=None):
+    def last(code, line, state="error", missing=None):
         if untold:
             code, line = code or 1, f"{line}; a text for the setting tell did not go out, the next start sends it again"
         line = log.clean(line)
         if missing and "CI" not in os.environ:
             line = line.replace("<bucket>", missing.bucket)
-        print(f"cloud-week: {line}", file=log.out, flush=True)
-        return code
+        return code, line, state, runs
     first = None
     if args.first:
         first = args.device or next((d for d in s["devices"] if os.path.isfile(settings.list_of(s, d, True))), "")
         if not os.path.isfile(settings.list_of(s, first, True)):
             return last(2, "--first needs a cloud phone: name one with --device")
-    def nothing(exc):
+    def nothing(exc, state="error"):
         """Settings or sign-in wrong, or the results folder is away. A start that nobody watches tells it too, once a day."""
         words = f"nothing was billed: {log.clean(str(exc) or type(exc).__name__)}"
         folders = [os.path.join(s["results"], "log"), os.path.expanduser("~/.cache/edge-llm-bench/not-started")]
@@ -1379,7 +1413,7 @@ def main(argv=None):
                     break
                 except OSError:     # nothing can be written there: the text goes out from the home folder
                     continue
-        return last(2, words, exc if isinstance(exc, MissingBucket) else None)
+        return last(2, words, state, exc if isinstance(exc, MissingBucket) else None)
 
     ends = []
 
@@ -1400,7 +1434,7 @@ def main(argv=None):
         try:
             if not (seen or args.dry_run or args.stop and s["cloud"]) and (disk := measured_files.missing_volume(s["results"])):
                 log(f"not connected: the disk {os.path.basename(disk)}")
-                raise OSError("the results folder lies on a disk that is not connected")
+                return nothing("the results folder lies on a disk that is not connected", "disk")
             if args.release:
                 return last(*mac_look(s, log, release.index_for(s), manual=args.release, dry_run=args.dry_run, fetch=args.fetch))
             if args.dry_run:
@@ -1408,7 +1442,7 @@ def main(argv=None):
                     before_paid_job.dry_run()
                 code = show(s, log, first)
                 if code == 2:       # its last line is the one with which the run itself would end
-                    return code
+                    return code, None, "dry", runs
                 return last(code, "dry run, nothing was started or billed" +
                             ("; part of the plan cannot be had now, see above" if code else ""))
             if args.fetch:
@@ -1429,13 +1463,13 @@ def main(argv=None):
             if run is None:
                 remember_week(s, runs)
             if run is None and not first and not seen and (result := mac_look(s, log, index, runs)):
-                return last(*result)
+                return last(*result, outcome(result[0]))
             if run is None or run in seen:
-                return last(*done or (0, claim))
+                return last(*done) if done else last(0, claim, "busy" if claim.startswith("another start") else "idle")
             lease = cloud.Lease(store, run, uuid.uuid4().hex[:12], go_on)
             if not lease.take():
                 if not args.stop:
-                    return last(0, f"another start works on run {run}")
+                    return last(0, f"another start works on run {run}", "busy")
                 log(f"run {run} is told to stop: the start that works on it cancels its jobs. If that start is gone, this one "
                     f"does it in at most {cloud.LEASE_S / 60:.0f} minutes")
                 while not lease.take():
@@ -1445,7 +1479,7 @@ def main(argv=None):
         except (StoreError, SystemExit, OSError, ValueError) as exc:     # ValueError: a row of a list that nobody can read
             return nothing(exc)
         except (Cut, KeyboardInterrupt):
-            return last(1, "cut off before anything was handed in; the next call goes on")
+            return last(1, "cut off before anything was handed in; the next call goes on", "cut")
         seen.add(run)
         log(f"run {run}: {', '.join(claim['devices'])}")
         ended, this = False, None
@@ -1458,13 +1492,16 @@ def main(argv=None):
             ended = claim["end"] is not None
             if claim["kind"] == "week":
                 remember_week(s, runs)
+            state = outcome(code) if ended else "pending"
         except cloud.Lost:
-            return last(0, f"another start has taken run {run} over")
+            return last(0, f"another start has taken run {run} over", "busy")
         except (Cut, KeyboardInterrupt):
+            state = "cut"
             away = "its jobs in the cloud go on, and " if any(map(settings.in_cloud, claim["devices"])) else ""
             code, line = 1, f"run {run} was cut off here; {away}the next call takes it up"
         except (cloud.NoAnswer, StoreError, OSError, SystemExit) as exc:
             words = str(exc) or type(exc).__name__
+            state = "error"
             code, line = 1, f"run {run} stopped: {words}; the next call takes it up"
             with contextlib.suppress(StoreError, OSError, SystemExit):
                 if this:
@@ -1475,9 +1512,9 @@ def main(argv=None):
         if args.stop and ended:
             return last(0, line)
         if not ended or run not in known:
-            return last(code, line)
+            return last(code, line, state)
         # this start only ended what an earlier one began: something else may be due today
-        done = code, line
+        done = code, line, state
         log(line)
 
 

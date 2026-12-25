@@ -193,6 +193,7 @@ A file `cloud-week.json` changes the defaults. It lies where you start the comma
 | `dollars_per_release` | `5` | the limit of all these measurements of one release together, apart from the week's. A job that Google does not end counts with the most it can cost |
 | `engines` | | your own builds of LiteRT-LM: `[{"label": …, "archive": "gs://…", "sha256": …}]` |
 | `tell` | | a command that gets the path of a text when a number changed, when a number may have changed and the next run decides, when that run confirms it or does not show it any more, when a number that had recovered falls again, when a build of your own gave no number, or when a run did without something it was asked for or did not end well; examples for [a chat](examples/tell-chat.sh) and [a file](examples/tell.sh) |
+| `alive` | | a command called once at the end of each scheduled start, even when nothing was due. It gets a file with one line giving the UTC time, what happened and when the next week may begin (`-` if still running or unknown). [Two ways to hear when the computer goes silent](weekly-on-your-mac.md#when-the-mac-does-not-start-at-all) |
 | `hook` | | a command that gets the results folder of each phone, once |
 | `results` | `"cloud-week-results"` | the folder for the results; on GitHub inside your repository, because the job looks only there for a changed number |
 | `page_url` | | the address of the page, if you publish it yourself; the text and the last line name it |

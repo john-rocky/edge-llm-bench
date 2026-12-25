@@ -496,6 +496,9 @@ jobs:
       - name: the sign of life of the computer that measures (a temp git repo; no network)
         if: ${{ !cancelled() }}
         run: python scripts/test_heartbeat.py
+      - name: the two signs of life of the weekly schedule and the daily check (stand-ins for curl and gh, no network)
+        if: ${{ !cancelled() }}
+        run: python scripts/cloud_week/test_alive.py
       - name: one line per night and kind of machine for anybody who reads this repository (made-up ledgers and a temp git repo; no network)
         if: ${{ !cancelled() }}
         run: python scripts/test_run_lines.py

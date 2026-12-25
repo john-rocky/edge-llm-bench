@@ -200,6 +200,8 @@ class WeekTest(unittest.TestCase):
         return [ln.split("\t")[1:] for ln in here[1:]]
 
     def test_a_run_that_is_over_leaves_one_line(self):
+        self.settings(alive='sh "alive command.sh"')
+        self.put("alive command.sh", 'cat "$1" >> alive.txt\n')
         self.week()
         self.assertEqual(self.the_lines(), [["cloud phone", "person", "complete", "6"]])
         self.week()     # nothing due: no line
@@ -220,6 +222,7 @@ class WeekTest(unittest.TestCase):
         with mock.patch.dict("os.environ", {"GITHUB_EVENT_NAME": "schedule", "GITHUB_RUN_ATTEMPT": "2"}):   # "Re-run jobs": a person
             self.week()
         self.assertEqual(self.the_lines()[4][1], "person")
+        self.assertEqual([line.split()[1] for line in self.lines("alive.txt")], ["complete", "complete"])
         self.no_names()
 
     # ------------------------------------------------------------ the week
@@ -1489,7 +1492,7 @@ class WeekTest(unittest.TestCase):
         for more, words in (({"bukket": "gs://x"}, "unknown setting bukket"), ({"devices": []}, "devices"), ({"project": ""}, "project"),
                             ({"models": {"androit": 6}}, "androit is no device"), ({"models": {"android": 0}}, "models"), ({"models": True}, "models"),
                             ({"days_between_runs": 0}, "days_between_runs"), ({"engines": [{"label": "x"}]}, "engines"),
-                            ({"gpu_memory": "yes"}, "gpu_memory"),
+                            ({"gpu_memory": "yes"}, "gpu_memory"), ({"alive": []}, "alive: a command as one string"),
                             ({"engines": [{"label": "head", "archive": "gs://x/y", "sha256": digit * 64} for digit in "ab"]},
                              "engines: two builds are called head"),
                             ({"engines": [{"label": label, "archive": "gs://x/y", "sha256": "a" * 64} for label in ("head", "again")]},

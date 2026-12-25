@@ -1,0 +1,53 @@
+# Put this on the default branch of your private repository. See alive-github.sh.
+# To pause, set the Actions repository variable WATCH_PAUSED_UNTIL to YYYY-MM-DD.
+# The check resumes at midnight UTC that day, at most 14 days from now.
+name: Is the computer still measuring?
+env:
+  HOURS: 48
+
+on:
+  schedule:
+    - cron: "17 12 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  look:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: When the schedule last ran
+        shell: python
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PAUSED_UNTIL: ${{ vars.WATCH_PAUSED_UNTIL }}
+        run: |
+          import datetime, os, subprocess, sys
+
+          now = datetime.datetime.now(datetime.timezone.utc)
+          pause = os.environ["PAUSED_UNTIL"].strip()
+          if pause:
+              try:
+                  end = datetime.date.fromisoformat(pause)
+              except ValueError:
+                  sys.exit("Set WATCH_PAUSED_UNTIL to YYYY-MM-DD or clear it.")
+              if end > now.date() + datetime.timedelta(days=14):
+                  sys.exit("The pause must end within 14 days.")
+              if end > now.date():
+                  print(f"Paused until {end} UTC.")
+                  sys.exit(0)
+
+          path = f"repos/{os.environ['GITHUB_REPOSITORY']}/contents/alive.txt?ref=alive"
+          try:
+              line = subprocess.check_output(["gh", "api", path, "-H", "Accept: application/vnd.github.raw+json"], text=True)
+              stamp, state, until = line.split()
+              last = datetime.datetime.strptime(stamp, "%Y-%m-%dT%H:%M:%SZ").replace(tzinfo=datetime.timezone.utc)
+          except (subprocess.CalledProcessError, ValueError):
+              sys.exit("Cannot read alive.txt on the alive branch. Check the schedule and the GitHub sign-in.")
+          if last - now > datetime.timedelta(hours=1):
+              sys.exit("The last start lies in the future. Check the computer's clock.")
+          if now - last > datetime.timedelta(hours=float(os.environ["HOURS"])):
+              sys.exit(f"No sign since {last}. Check that the computer is awake and its schedule still runs.")
+          print(f"The schedule last ran at {last}.")

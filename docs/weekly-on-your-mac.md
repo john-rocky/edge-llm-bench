@@ -267,12 +267,27 @@ These files name neither your programs nor your home folder, so you can pass the
 name the programs that kept the Mac busy. The load times and the peak memory of LiteRT-LM are those of a first start,
 because its prepared weights are deleted after each launch.
 
+## When the Mac does not start at all
+
+If the Mac stays asleep, only another computer can warn you. Add `"alive": "sh alive.sh"` to `cloud-week.json`.
+Every nightly start calls it once, even between weeks. A start by hand stays quiet.
+Choose **one** command below. For the first, ask a service to warn you after two days of silence
+and save its address in `~/.edge-llm-bench-url`.
+For the second, follow [these steps](examples/alive-github.sh) to put [a daily check](examples/still-alive.yml)
+in your private GitHub repository and turn on email for failed runs.
+
+```bash
+cp docs/examples/alive-url.sh alive.sh
+cp docs/examples/alive-github.sh alive.sh
+```
+
 ## When it does not work
 
 | You see | Do this |
 |---|---|
 | "this Mac measures from 01:00 to 07:00 only" | The Mac slept at night. Let it wake (above), or change `start` and `end_by`. |
 | "the hours of the settings are over; other programs use …" | A program was busy all night. The log of the schedule names it. |
+| a warning that the Mac went silent | Check that it woke and you were logged in. Run `./bench cloud-week --schedule-status` and look for `setting alive failed` in the log. |
 | no folder, and nothing in the log | `./bench cloud-week --schedule-status`, and look where the checkout lies (above). |
 | "programs that have ended and macOS itself" use many cores | A script that starts hundreds of programs a second is in no list. `sudo eslogger exec` names them. |
 | "this Mac runs on its battery" | Plug it in. The next night goes on. |
