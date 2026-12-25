@@ -1,0 +1,98 @@
+{
+ "schema": "text-screen.v1",
+ "written_at": "2026-12-26T02:37:44+09:00",
+ "written_by": "scripts/session_check.py c5845413a",
+ "about": "scripts/session_check.py's text screen of this dir's Mac / iPhone text cells without a runner text check: the reply proxies per run (run_rules, by record id; [] = passed), read by scripts/build_summary.py into results/summary text_check (docs/session-check-v1.md)",
+ "rules": [
+  "reply-empty",
+  "reply-loop",
+  "reply-off-task"
+ ],
+ "cells": {
+  "litert-lm litert-community/gemma-4-26B-A4B-it-litert-lm long-context-1024-gen256 (v0.21.0)": {
+   "verdict": "PASS",
+   "rules": [],
+   "runs": 8,
+   "runs_off": 0,
+   "detail": "8 of 8 replies pass the screen",
+   "sample": "1. Real-time voice translation during phone calls can occur without an internet connection. This ensures that private conversations remain local to the device …",
+   "run_rules": {
+    "2DA58870-959E-42B7-A8DA-6F750470C687": [],
+    "3DCDD25B-B55D-4B48-B1C4-DB6D2E880081": [],
+    "4A16E677-B5FF-4B55-976A-4E2D223ED797": [],
+    "64D7D83E-FD84-4805-BB2D-8F06FCAFA190": [],
+    "65AC8366-2360-49E7-A287-3D7AB9EED012": [],
+    "7EDF9A39-6412-4F63-8EAC-DD77AA5DB110": [],
+    "DBF019AC-3259-425B-8187-CE1C9D053459": [],
+    "FC0CD8CA-F23B-453E-8B88-2CC46C851BF6": []
+   }
+  },
+  "litert-lm litert-community/gemma-4-26B-A4B-it-litert-lm/gemma-4-26B-A4B-it-gpu long-context-1024-gen256 (v0.21.0)": {
+   "verdict": "PASS",
+   "rules": [],
+   "runs": 8,
+   "runs_off": 0,
+   "detail": "8 of 8 replies pass the screen",
+   "sample": "1. Real-time voice translation during phone calls. On-device processing ensures that the conversation remains private and occurs without the latency of sending…",
+   "run_rules": {
+    "04790165-4783-403D-B274-77DAA83B12D0": [],
+    "239B73D9-CD3D-47EE-89F2-10021FFF313B": [],
+    "2AC98A71-B30B-4CB9-8F60-B991BD4EEBC8": [],
+    "2BEE20A4-6B5D-4BC8-B122-71CFCDBF6B9F": [],
+    "46CD91B8-C669-4A4D-A213-F7DFB73D1C99": [],
+    "666443D3-55D8-4475-AA31-E368E0CA2609": [],
+    "9A0391DE-F684-4412-9F5E-DE7A15FDEC40": [],
+    "AA19A471-8490-4B15-BD98-4E6F4A4B2C5F": []
+   }
+  },
+  "llama.cpp mlboydaisuke/edge-llm-bench-files/gemma-4-26B-A4B-it/gemma-4-26B-A4B-it-Q4_0-pure.gguf long-context-1024-gen256 (b13368)": {
+   "verdict": "PASS",
+   "rules": [],
+   "runs": 8,
+   "runs_off": 0,
+   "detail": "8 of 8 replies pass the screen",
+   "sample": "1. Real-time transcription can occur without an internet connection, allowing for private and immediate text generation during live conversations. This ensures…",
+   "run_rules": {
+    "1EFC1228-6333-4472-973F-1C7AB85B46A3": [],
+    "4A73F4AD-9B2C-434F-86F4-58EF223AAE56": [],
+    "70280472-2EFB-4EC3-9BF4-47420D8160BA": [],
+    "9EDDEFF4-507B-4AF5-B765-47F8A08037FA": [],
+    "ACC77689-F546-4B2E-B162-F7B2CCD15F8F": [],
+    "BA4B8F6E-87A8-44AE-9CB2-DACDD1E9F959": [],
+    "BFF0A448-4A1A-4A7A-8729-B91C6FE6A839": [],
+    "D386FDC2-BC3E-441D-A3C6-1B78E3ED2C0B": []
+   }
+  },
+  "mlx-swift mlx-community/Qwen3-0.6B-4bit short-chat (ca661dc6885f8603e911746838b60d312439a368)": {
+   "verdict": "PASS",
+   "rules": [],
+   "runs": 3,
+   "runs_off": 0,
+   "detail": "3 of 3 replies pass the screen",
+   "sample": "<think> Okay, so I need to explain on-device AI in simple terms. Let me start by recalling what I know. On-device AI is a concept where AI models are trained o…",
+   "run_rules": {
+    "0EA1A6C1-F937-4118-83BD-1E0FF6F4C6C1": [],
+    "25AD7269-C712-4A38-8D5F-18D2741E638C": [],
+    "515852E1-A214-4B75-9033-5758E0735877": []
+   }
+  },
+  "mlx-swift mlx-community/gemma-4-26b-a4b-it-4bit long-context-1024-gen256 (ca661dc6885f8603e911746838b60d312439a368)": {
+   "verdict": "PASS",
+   "rules": [],
+   "runs": 8,
+   "runs_off": 0,
+   "detail": "8 of 8 replies pass the screen",
+   "sample": "1. Real-time voice translation can occur without an internet connection to facilitate immediate communication in remote areas. This ensures that travelers can …",
+   "run_rules": {
+    "0F2B03FE-F07A-4998-B4EE-AD749CC20B72": [],
+    "1DCF8129-C50B-41D7-B884-C542AFB36AFA": [],
+    "34D42D86-C814-4F83-8299-5E0B6DCE6D69": [],
+    "37DB67CD-A8C8-4942-85DB-098DEFCE718D": [],
+    "8836ED36-15D4-484C-9D4C-58ACDABD177D": [],
+    "9F4BBE63-3D1C-4166-97E8-5FE3054E19DD": [],
+    "B4BE7905-4768-492B-9E76-0D65A6E6381F": [],
+    "CDC7DF4F-47DF-4E77-B8D4-46AA8401EE4A": []
+   }
+  }
+ }
+}

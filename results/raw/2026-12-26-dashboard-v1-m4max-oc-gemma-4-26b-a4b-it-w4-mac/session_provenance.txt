@@ -1,0 +1,7 @@
+ProductName:		macOS
+ProductVersion:		27.0
+BuildVersion:		26A428
+session start 2026-12-26 02:09:43
+cells: results/raw/2026-12-26-dashboard-v1-m4max-oc-gemma-4-26b-a4b-it-w4-mac/list.cells
+turns: gemma-4-26b-a4b-it-w4-1k rows=4 launches-per-row=2 gate=off
+turns: gemma-4-26b-a4b-it-w4-forced rows=4 launches-per-row=2 gate=off
