@@ -208,7 +208,7 @@ def measure(f, args, setup, pairs, deadline):
             f["bytes"] = available[f["file"]]["size"]
         if why := unavailable(f, args):
             raise ValueError(why)
-        if time.monotonic() + time_needed(f, args) > deadline:
+        if args.questions != maths.ALL and time.monotonic() + time_needed(f, args) > deadline:
             raise maths.OutOfTime
     if "source_directory" not in f:
         compare.fetch_missing([f], args, compare_screen.Screen(), again=args.again)
@@ -227,9 +227,9 @@ def measure(f, args, setup, pairs, deadline):
 def summary(model, record):
     right = record["right"]
     label = f"{model}, {' '.join(asked.version(record))}, {record['backend'].upper()}"
-    note = "" if len(right) == maths.COUNT else f" (short run, fewer than {maths.COUNT} questions)"
+    note = "" if len(right) in maths.COUNTS else f" (short run, fewer than {maths.COUNT} questions)"
     replies = "reply" if record["cut"] == 1 else "replies"
-    print(f"{label}: {right.count('1')} of {len(right)} right, {record['cut']} {replies} cut{note}", flush=True)
+    print(f"{label}: {right.count('1'):,} of {len(right):,} right, {record['cut']} {replies} cut{note}", flush=True)
 
 
 def differences(records):
@@ -238,8 +238,11 @@ def differences(records):
         if a.get("room") != b.get("room"):
             print(f"{label}: different room for a reply")
             continue
+        n = asked.comparison_count(a["right"], b["right"])
         first, second, p, words = asked.gap(a["right"], b["right"])
-        print(f"{label}: {first} right only in the first, {second} only in the second, p = {p:.4g} — {words}")
+        if p >= asked.RARE:
+            words = asked.no_difference(first, second, n)
+        print(f"{label}: of {n:,} questions, {first} right only in the first, {second} only in the second, p = {p:.4g} — {words}")
 
 
 def run(files, args, deadline, directory, history=None):
@@ -252,7 +255,7 @@ def run(files, args, deadline, directory, history=None):
         for f in group:
             rt = f["runtime"]
             try:
-                if time.monotonic() + f["estimate"] > deadline:
+                if args.questions != maths.ALL and time.monotonic() + f["estimate"] > deadline:
                     raise maths.OutOfTime
                 if rt not in programs:
                     programs[rt] = program(f, directory, args.backend)
@@ -273,7 +276,7 @@ def run(files, args, deadline, directory, history=None):
                 summary(model, result)
                 records.append(result)
                 done += 1
-        if args.questions == maths.COUNT:
+        if args.questions in maths.COUNTS:
             differences(records)
     if done:
         asked.counted.cache_clear()
@@ -290,14 +293,15 @@ def arguments(argv):
     parser.add_argument("--set", choices=model_files.SETS, default="w4")
     parser.add_argument("--runtime", action="append", choices=model_files.RUNTIMES + model_files.EXTRA_RUNTIMES)
     parser.add_argument("--backend", choices=("cpu", "gpu"))
-    parser.add_argument("--questions", type=int, default=maths.COUNT)
+    parser.add_argument("--questions", type=lambda text: maths.ALL if text == "all" else int(text),
+                        default=maths.COUNT, help="300 (default), all (1319), or a shorter trial")
     parser.add_argument("--out", type=Path, default=compare.ROOT / ".dashboard/answers",
                         help="work files and short runs (default: .dashboard/answers)")
     schedule = parser.add_mutually_exclusive_group()
     schedule.add_argument("--install-schedule", action="store_true", help="on a Mac, run --missing each night at 01:00")
     schedule.add_argument("--remove-schedule", action="store_true", help="remove the Mac schedule for counts")
     parser.add_argument("--dry-run", action="store_true")
-    parser.add_argument("--hours", type=float, help="time for --missing, in hours")
+    parser.add_argument("--hours", type=float, help="time for --missing or all questions, in hours")
     parser.add_argument("--max-gb", type=float, help="largest file for --missing, in GB")
     args = parser.parse_args(argv)
     args.again = shlex.join(["./bench", "answers", *(sys.argv[1:] if argv is None else argv)])
@@ -305,11 +309,17 @@ def arguments(argv):
         parser.error("use the schedule with --missing on a Mac, without --dry-run")
     if args.missing and args.runtime:
         parser.error("--runtime selects files of a named model")
-    if not 1 <= args.questions <= maths.COUNT or args.missing and args.questions != maths.COUNT:
-        parser.error("give 1 to 300 questions for a model, 300 for --missing")
-    for value in (args.hours, args.max_gb):
-        if value is not None and (not args.missing or not math.isfinite(value) or value < 0):
-            parser.error("--hours and --max-gb take non-negative numbers with --missing")
+    if args.missing and args.questions == maths.ALL:
+        parser.exit(2, "--missing by itself asks 300 questions.\n")
+    if not 1 <= args.questions <= maths.COUNT and args.questions != maths.ALL:
+        parser.error("give 1 to 300 questions for a model, or all (1319)")
+    if args.missing and args.questions not in maths.COUNTS:
+        parser.error("--missing requires 300 questions")
+    if args.hours is not None and (not (args.missing or args.questions == maths.ALL)
+                                   or not math.isfinite(args.hours) or args.hours < 0):
+        parser.error("--hours takes a non-negative number with --missing or all questions")
+    if args.max_gb is not None and (not args.missing or not math.isfinite(args.max_gb) or args.max_gb < 0):
+        parser.error("--max-gb takes a non-negative number with --missing")
     if maths.RESULTS.resolve() in (args.out.resolve(), *args.out.resolve().parents):
         parser.error("keep work files outside results/school-maths")
     if args.max_gb is None:

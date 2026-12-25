@@ -7859,7 +7859,8 @@ class ShortQuestions(unittest.TestCase):
 
     def answers(self, *rows):
         """The page of one sitting with these rows -> the cells under "Right answers" of its first table, [] where it has no such column."""
-        self.results.session("2026-12-23", list(rows), run="0001")
+        if rows:
+            self.results.session("2026-12-23", list(rows), run="0001")
         self.text = html.unescape(self.page())
         found = re.search(r'<table class="lead">.*?</table>', self.text, re.S)
         if not found or ">Right answers <small>" not in found[0]:
@@ -8101,6 +8102,50 @@ class ShortQuestions(unittest.TestCase):
         self.count("litert-lm", "litert-lm 0.21.0", self.LITERT, "a" * 64, "1111100000")
         self.count("llama.cpp", "llama.cpp version: 1.2.0-dev (build 13368, commit 7b923e60a)", self.GGUF, "b" * 64, "0111111000", questions={"set": "others", "words": "x"})
         self.assertEqual(self.answers(*self.pair()), [])
+
+    def test_the_page_chooses_one_span_and_keeps_the_first_300_beside_speeds(self):
+        lite = ("litert-lm", "litert-lm 0.21.0", self.LITERT, "a" * 64)
+        llama = ("llama.cpp", "llama.cpp version: 1.2.0-dev (build 13368)", self.GGUF, "b" * 64)
+        ones = "1" * 1319
+        self.results.session("2026-12-23", list(self.pair()), run="0001")
+        for right, n, visible, only, words in (
+            ("0" * 8 + "1" * 1311, 1319, 292, (8, 8), "no difference was seen"),
+            ("1" * 300 + "0" * 8 + "1" * 1011, 1319, 300, (8, 0), "a gap that chance alone would rarely give"),
+            ("0" * 8 + "1" * 292, 300, 292, (8, 0), "a gap that chance alone would rarely give"),
+        ):
+            with self.subTest(n=n, visible=visible, only=only):
+                self.count(*lite, ("1" * 300 + "0" * 8 + "1" * 1011 if only == (8, 8) else ones),
+                           questions=school_maths.question_info(1319), cut=int(only == (8, 8)), cut_replies=[307] if only == (8, 8) else [])
+                self.count(*llama, right, questions=school_maths.question_info(n), cut_replies=[])
+                self.forget()
+                expected = ["300 of 300", f"{visible} of 300"]
+                self.assertEqual(self.answers(), expected)
+                found = re.findall(r"of (300|1,319) questions: (.*?)\. ([0-9]+) questions? only LiteRT-LM had right, ([0-9]+) only llama.cpp", self.text)
+                self.assertEqual(len(found), 1)
+                span, verdict, first, second = found[0]
+                self.assertEqual((span, int(first), int(second)), (f"{n:,}", *only))
+                self.assertIn(words, verdict)
+                if only == (8, 8):
+                    self.assertIn("95 % interval", verdict)
+                self.assertNotIn("1 of 300 replies cut", self.text)
+                folder = Path(self.stored) / "results/school-maths/2026-12-23"
+                for path in folder.glob("*.jsonl"):
+                    path.unlink()
+
+    def test_the_newest_version_comes_first_and_then_the_whole_set(self):
+        line = {"arm": "litert-lm", "processor": "CPU", "repo": self.LITERT[0], "file": self.LITERT[1], "model": "Qwen 3 0.6B",
+                "current": {"sha256": "a" * 64, "engine": "v0.21.0", "arm": "litert-lm"}}
+        for day, (number, n, chosen) in enumerate((("0.9.0", 1319, ("0.9.0", 1319)), ("0.21.0", 300, ("0.21.0", 300)), ("0.21.0", 1319, ("0.21.0", 1319)),
+                                                   ("0.21.0", 300, ("0.21.0", 1319)), ("0.20.1", 1319, ("0.21.0", 1319))), 1):
+            self.count("litert-lm", f"litert-lm {number}", self.LITERT, "a" * 64, "1" * n, date=f"2026-12-0{day}",
+                       questions=school_maths.question_info(n), cut_replies=[])
+            self.forget()
+            record = asked.count(line)["record"]
+            self.assertEqual((asked.version(record)[1], len(record["right"])), chosen)
+
+    def test_no_discordant_answers_still_have_a_range(self):
+        self.assertEqual(asked.no_difference(0, 0, 1319),
+                         "no difference was seen (95 % interval for the first minus the second, -0.3 to +0.3 percentage points)")
 
     def test_a_copy_without_the_checks_calls_nothing_unchecked(self):
         """A sparse checkout, as a weekly run on GitHub has it: the line is left out, and the page says once why."""

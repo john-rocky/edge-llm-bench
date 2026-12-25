@@ -30,6 +30,8 @@ JUDGED = ('The answer is the number directly behind the last "####", or the resu
 NUMBER = re.compile(r"-?[0-9]+(?:\.[0-9]+)?")
 COUNT_PATH = re.compile(r"\d{4}-\d{2}-\d{2}/[A-Za-z0-9][A-Za-z0-9._-]*\.jsonl")
 COUNT = 300
+ALL = 1319
+COUNTS = (COUNT, ALL)
 LIMIT = 2048
 RESULTS = ROOT / "results/school-maths"
 
@@ -81,8 +83,9 @@ def identity(file, args, context):
 
 
 def question_info(n):
+    span = f"all {ALL:,}" if n == ALL else f"the first {n}"
     return dict(set="GSM8K, test split", source=SOURCE, sha256=SHA, lines=f"1-{n}",
-                words=f"the first {n} questions of the GSM8K test set")
+                words=f"{span} questions of the GSM8K test set")
 
 
 def known_files(root):
@@ -124,10 +127,14 @@ def checked(data, known):
     digest = r"[0-9a-f]{64}"
     if not re.fullmatch(digest, r["sha256"]) or r["sha256"] not in known:
         raise ValueError("unknown model file")
+    said, cuts = r["said"], r["cut_replies"]
+    n = len(said) if isinstance(said, list) else 0
+    if n not in COUNTS or r["questions"] != question_info(n):
+        raise ValueError("wrong questions")
     if (r["runtime"] not in answer_check.ASK or r["backend"] not in ("cpu", "gpu")
-            or not re.fullmatch(digest, r["reader_sha256"]) or r["questions"] != question_info(COUNT)
+            or not re.fullmatch(digest, r["reader_sha256"])
             or (r["prompt"], r["how"], r["token_limit"], r["judged"]) != (PROMPT, HOW, LIMIT, JUDGED)):
-        raise ValueError("wrong program or questions")
+        raise ValueError("wrong program")
     if ("room" in r and not re.fullmatch(r"[0-9,]+ tokens for the prompt and the reply together", r["room"])
             or r.get("sha256_of", "model.safetensors") != "model.safetensors"):
         raise ValueError("unexpected file or token limit")
@@ -138,17 +145,17 @@ def checked(data, known):
             raise ValueError("invalid daily counts")
         for day in days:
             datetime.date.fromisoformat(day)
-        if sum(days.values()) != COUNT or r["date"] not in days:
+        if sum(days.values()) != n or r["date"] not in days:
             raise ValueError("daily counts do not cover the run")
-    said, cuts = r["said"], r["cut_replies"]
-    if (not isinstance(said, list) or len(said) != COUNT or type(r["no_number"]) is not int
+    if (type(r["no_number"]) is not int
             or said.count("") != r["no_number"] or any(x != "" and (not isinstance(x, str) or not NUMBER.fullmatch(x)) for x in said)):
-        raise ValueError("expected 300 numbers or empty strings")
+        raise ValueError(f"expected {n} numbers or empty strings")
     if (not isinstance(cuts, list) or type(r["cut"]) is not int or len(cuts) != r["cut"]
-            or any(type(i) is not int or i not in range(COUNT) for i in cuts) or len(set(cuts)) != len(cuts)):
+            or any(type(i) is not int or i not in range(n) for i in cuts) or len(set(cuts)) != len(cuts)):
         raise ValueError("invalid list of cut replies")
-    answers = [v for _, v in questions(COUNT)]
-    right = "".join("01"[i not in cuts and value == answers[i]] for i, value in enumerate(said))
+    answers = [v for _, v in questions(n)]
+    cut_indices = set(cuts)
+    right = "".join("01"[i not in cut_indices and value == answers[i]] for i, value in enumerate(said))
     if right != r["right"]:
         raise ValueError("the numbers do not give this score")
     return r
@@ -242,6 +249,9 @@ def measure(file, path, args, pairs, deadline):
     print(f"Work file for replies: {progress}", flush=True)
     rows = previous(progress, key)
     n = len(pairs)
+    results = getattr(args, "results", RESULTS)
+    if n == ALL and not progress.exists() and has_prefix(file, key, results):
+        print(f"{file['ref']}: a 300-question record exists, but its work file is missing. Starting at question 1.")
     if rows:
         print(f"{file['ref']}: {len(rows)} replies already saved.")
 
@@ -252,7 +262,11 @@ def measure(file, path, args, pairs, deadline):
     def remaining():
         nonlocal started
         for pair in pairs[len(rows):]:
-            if len(rows) >= 10:
+            if n == ALL:
+                # A night's budget can leave questions for another night.
+                if time.monotonic() + estimate(file, rows, len(rows) + 1) > deadline:
+                    raise OutOfTime
+            elif len(rows) >= 10:
                 check_time()
             elif time.monotonic() >= deadline:
                 raise OutOfTime
@@ -267,28 +281,62 @@ def measure(file, path, args, pairs, deadline):
         save_reply(progress, key, row, not rows)
         rows.append(row)
 
-    if len(rows) < n:
-        started = None
-        check_time()
-        if file["runtime"] == "mlx-swift":
-            import mlx.core as mx
-            mx.set_default_device(getattr(mx, args.backend))
-        ask = answer_check.ASK[file["runtime"]]
-        ask(path, args, remaining(), LIMIT, context, save)
-    if len(rows) < n:
-        raise ValueError("the program stopped before answering every question")
-    result = record(file, key, rows[:n], [number for _, number in pairs])
-    return publish(file, args, result)
+    numbers = [number for _, number in pairs]
+    try:
+        if len(rows) < n:
+            started = None
+            if n != ALL:
+                check_time()
+            elif time.monotonic() >= deadline:
+                raise OutOfTime
+            if file["runtime"] == "mlx-swift":
+                import mlx.core as mx
+                mx.set_default_device(getattr(mx, args.backend))
+            ask = answer_check.ASK[file["runtime"]]
+            ask(path, args, remaining(), LIMIT, context, save)
+        if len(rows) < n:
+            raise ValueError("the program stopped before answering every question")
+    except (Exception, KeyboardInterrupt):
+        if n == ALL:
+            saved = previous(progress, key, report=False)
+            if len(saved) >= COUNT:
+                kept = ALL if len(saved) >= ALL else COUNT
+                publish(file, args, record(file, key, saved[:kept], numbers[:kept]))
+                if kept == COUNT:
+                    print("Saved the first 300 replies as a 300-question record.", flush=True)
+        raise
+    return publish(file, args, record(file, key, rows[:n], numbers))
 
+
+def has_prefix(file, key, results):
+    """Does a published prefix match a run whose local replies are missing?"""
+    match = {name: key[name] for name in ("runtime", "engine", "on", "machine", "backend", "prompt", "how", "token_limit")}
+    match.update(sha256=file.get("weight_sha", key["sha256"]), questions=question_info(COUNT))
+    if key["context"] <= LIMIT:
+        match["room"] = f'{key["context"]:,} tokens for the prompt and the reply together'
+    for path in results.glob("*/*.jsonl"):
+        try:
+            r = json.loads(path.read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            continue
+        if (isinstance(r, dict) and r.get("room") == match.get("room")
+                and isinstance(r.get("right"), str) and len(r["right"]) == COUNT
+                and all(r.get(name) == value for name, value in match.items())):
+            return True
+    return False
 
 def publish(file, args, result):
-    full = len(result["right"]) == COUNT
-    folder = getattr(args, "results", RESULTS) / result["date"] if full else args.out
+    n = len(result["right"])
+    stored = n in COUNTS
+    folder = getattr(args, "results", RESULTS) / result["date"] if stored else args.out
     name = f"{stem(file)}{file.get('suffix', '')}__{args.backend}"
-    target = folder / (name + ".jsonl")
-    if full and target.exists():
-        if target.read_text(encoding="utf-8") == line(result):
-            return result
-        target = folder / (name + "__" + datetime.datetime.now().strftime("%H%M%S.%f") + ".jsonl")
+    ending = f"__gsm8k-{ALL}.jsonl" if n == ALL else ".jsonl"
+    target = folder / (name + ending)
+    if stored and target.exists():
+        data = line(result)
+        for path in (target, *folder.glob(name + "__[0-9]*.*" + ending)):
+            if path.read_text(encoding="utf-8") == data:
+                return result
+        target = folder / (name + "__" + datetime.datetime.now().strftime("%H%M%S.%f") + ending)
     write(target, result)
     return result

@@ -171,7 +171,7 @@ class Answers(unittest.TestCase):
         text = self.command("small")
         self.assertEqual(self.prompts, [p for p, _ in self.pairs] * 3)
         self.assertEqual(text.count("299 of 300 right, 1 reply cut"), 3)
-        self.assertEqual(text.count(asked.GAP_WORDS[1]), 3)
+        self.assertEqual(text.count("no difference was seen (95 % interval"), 3)
         self.assertEqual(set(asked.counted()), set(check.ASK))
         for runtime, entries in asked.counted().items():
             record = entries[0]["record"]
@@ -366,6 +366,114 @@ class Answers(unittest.TestCase):
             self.assertEqual(len(asked.counted()["litert-lm"]), 2)
             self.lines = [self.line(self.files[1]), self.line(counted)]
             self.assertIn("No counts missing", self.command("--missing"))
+
+    def all_questions(self):
+        pairs = maths.questions(maths.ALL)
+        self.assertEqual(pairs[:300], self.pairs)
+        self.assertEqual(len(pairs), 1319)
+        self.gold.update(pairs)
+        return [p for p, _ in pairs]
+
+    def full_results(self):
+        known = {f["sha256"] for f in self.files}
+        return {p.name: maths.checked(p.read_bytes(), known) for p in self.results.glob("*/*.jsonl")}
+
+    def test_all_questions_through_the_three_programs(self):
+        prompts = self.all_questions()
+        text = self.command("small", "--set", "w4", "--questions", "all")
+        self.assertEqual(self.prompts, prompts * 3)
+        self.assertEqual(text.count("1,318 of 1,319 right, 1 reply cut"), 3)
+        self.assertEqual(text.count("of 1,319 questions, 0 right only"), 3)
+        results = self.full_results()
+        self.assertEqual(len(results), 3)
+        for name, result in results.items():
+            self.assertTrue(name.endswith("__gsm8k-1319.jsonl"))
+            self.assertEqual(result["right"], "0" + "1" * 1318)
+            self.assertEqual(result["questions"], maths.question_info(1319))
+            self.assertEqual(result["said"], [self.gold[prompt] for prompt in prompts])
+
+    def test_resumes_all_questions_at_the_four_boundaries(self):
+        prompts = self.all_questions()
+        for runtime in check.ASK:
+            for stop in (299, 300, 301, 1318):
+                with self.subTest(runtime=runtime, stop=stop), tempfile.TemporaryDirectory(dir=self.root) as scratch:
+                    self.out, self.results = Path(scratch) / "work", Path(scratch) / "results"
+                    self.prompts, self.stop = [], stop
+                    args = ("small", "--runtime", runtime, "--questions", "1319")
+                    with patch.object(maths, "RESULTS", self.results):
+                        self.command(*args, code=130)
+                        self.assertEqual(self.prompts, prompts[:stop])
+                        progress, = self.out.glob("*.work")
+                        self.assertEqual(len(progress.read_bytes().splitlines()) - 1, stop)
+                        prefix = self.full_results()
+                        self.assertEqual([len(r["right"]) for r in prefix.values()], [300] if stop >= 300 else [])
+                        self.stop = None
+                        self.assertIn(f"{stop} replies already saved", self.command(*args))
+                        self.assertEqual(self.prompts, prompts)
+                        finished = self.full_results()
+                        self.assertEqual(sorted(len(r["right"]) for r in finished.values()), [300, 1319] if prefix else [1319])
+                        self.assertEqual({name: finished[name] for name in prefix}, prefix)
+
+    def test_all_questions_after_an_existing_300_record(self):
+        prompts = self.all_questions()
+        args = ("small", "--runtime", "litert-lm")
+        self.command(*args)
+        prefix = self.full_results()
+        self.assertIn("300 replies already saved", self.command(*args, "--questions", "all"))
+        self.assertEqual(self.prompts, prompts)
+        self.assertEqual(sorted(len(r["right"]) for r in self.full_results().values()), [300, 1319])
+        self.assertEqual({name: self.full_results()[name] for name in prefix}, prefix)
+        self.out = self.root / "new-work"
+        self.prompts.clear()
+        self.assertIn("Starting at question 1.", self.command(*args, "--questions", "all"))
+        self.assertEqual(self.prompts, prompts)
+        self.assertEqual(len(self.full_results()), 2)
+
+    def test_all_questions_restart_after_a_program_change(self):
+        prompts = self.all_questions()
+        args = ("small", "--runtime", "litert-lm", "--questions", "all")
+        self.stop = 301
+        self.command(*args, code=130)
+        prefix = self.full_results()
+        self.stop, self.version = None, "2.0"
+        self.assertIn("starting again because engine changed", self.command(*args))
+        self.assertEqual(self.prompts, prompts[:301] + prompts)
+        records = self.full_results()
+        self.assertEqual({name: records[name] for name in prefix}, prefix)
+        full, = (r for r in records.values() if len(r["right"]) == 1319)
+        self.assertEqual(full["engine"], "litert-lm 2.0")
+
+    def test_all_questions_estimate_and_budget(self):
+        prompts = self.all_questions()
+        args = ("small", "--runtime", "litert-lm")
+        self.assertIn("about 30 min", self.command(*args, "--dry-run"))
+        args += ("--questions", "all")
+        self.assertIn("about 132 min", self.command(*args, "--dry-run"))
+        self.cost = 6
+        self.assertIn("Left to ask", self.command(*args, "--hours", "0.502"))
+        self.assertEqual(self.prompts, prompts[:301])
+        self.assertEqual([len(r["right"]) for r in self.full_results().values()], [300])
+        self.assertIn("about 102 min", self.command(*args, "--dry-run"))
+        self.command(*args, "--hours", "2")
+        self.assertEqual(self.prompts, prompts)
+        for option in ("all", "1319"):
+            with contextlib.redirect_stderr(io.StringIO()) as err, self.assertRaises(SystemExit) as exited:
+                answers.arguments(["--missing", "--questions", option])
+            self.assertEqual(exited.exception.code, 2)
+            self.assertEqual(err.getvalue(), "--missing by itself asks 300 questions.\n")
+
+    def test_check_full_record_bounds(self):
+        self.all_questions()
+        self.command("small", "--runtime", "litert-lm", "--questions", "all")
+        record, = self.full_results().values()
+        day = record["date"]
+        known = {record["sha256"]}
+        maths.checked(maths.line(dict(record, days={day: 1000, "2000-01-01": 319})).encode(), known)
+        short = dict(record, questions=maths.question_info(301), right=record["right"][:301], said=record["said"][:301])
+        for invalid in (short, dict(record, cut=1, cut_replies=[1319]), dict(record, days={day: 1318}),
+                        dict(record, right=record["right"][:-1]), dict(record, questions=maths.question_info(300))):
+            with self.assertRaises(ValueError):
+                maths.checked(maths.line(invalid).encode(), known)
 
 
 if __name__ == "__main__":

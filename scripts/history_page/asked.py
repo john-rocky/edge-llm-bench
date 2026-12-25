@@ -1,5 +1,5 @@
 """What stands stored about the answers of a model file of the page: how many of the four short questions it answered rightly,
-and of 300 school maths questions, where those were counted.
+and of the school maths questions, where those were counted.
 
 scripts/answer_check.py asks a file four questions with one right answer each, once, on a computer, and keeps the whole
 answers in results/answer-check. Nothing is asked here. Which record counts for a content, and what is right, is
@@ -20,7 +20,8 @@ import re
 
 import answer_check
 import model_list
-from names import model_name, own_build, repo_of, same_version
+import school_maths as maths
+from names import model_name, own_build, repo_of, same_version, version_key
 from records import ROOT
 
 STORED = ("results/answer-check", "results/school-maths")     # what this module reads; cloud-week.yml checks both out
@@ -141,8 +142,9 @@ def content_key(line, sha):
 
 
 def count(line):
-    """The newest count of the school maths questions for this line's file -> {right, of, notes, record}, or None. A count belongs to a
-    content: it joins a speed by its checksum or the shared pin of an MLX folder and its weights."""
+    """The count of the school maths questions for this line's file -> {right, of, notes, record}, or None. Of several, the one by the
+    program's newest version, and of one version the one of all questions. A count belongs to a content: it joins a speed by its
+    checksum or the shared pin of an MLX folder and its weights."""
     runtime = _runtime(line)
     ran = contents_of(line)
     if runtime == "mlx-swift":
@@ -152,8 +154,10 @@ def count(line):
         mine = [c for c in counted().get(runtime, []) if c["sha256"] in ran]
     if not mine:
         return None
-    record = max((c["record"] for c in mine), key=lambda r: (r["date"], r["path"]))
-    return {"right": record["right"].count("1"), "of": len(record["right"]), "notes": _notes(record, line, True), "record": record}
+    record = max((c["record"] for c in mine), key=lambda r: (version_key(version(r)[1]) or (), is_full(r), r["date"], r["path"]))
+    right = record["right"][:maths.COUNT]
+    cut = sum(i < maths.COUNT for i in record["cut_replies"]) if is_full(record) else record.get("cut", 0)
+    return {"right": right.count("1"), "of": len(right), "cut": cut, "notes": _notes(record, line, True), "record": record}
 
 
 def counted_by_name(line):
@@ -165,22 +169,75 @@ RARE = 0.05
 GAP_WORDS = ("a gap that chance alone would rarely give", "too close to tell apart")
 
 
+def is_full(record):
+    return len(record["right"]) == maths.ALL
+
+
+def comparison_count(one, two):
+    common = min(len(one), len(two))
+    return maths.ALL if common == maths.ALL else min(common, maths.COUNT)
+
+
+@functools.lru_cache(maxsize=256)
 def gap(one, two):
     """Two counts of the same questions -> (how many only the first had right, how many only the second, the chance p of a split at
     least as uneven if both were equally good, the page's words for it). The exact McNemar test, two-sided: only the questions
     that one of the two had right say anything. One rule for every pair: below RARE it is a gap, else it is none."""
+    count = comparison_count(one, two)
+    one, two = one[:count], two[:count]
     alone = [sum(x == "1" and y == "0" for x, y in zip(*pair)) for pair in ((one, two), (two, one))]
     n = sum(alone)
     p = min(1.0, 2 * sum(math.comb(n, k) for k in range(min(alone) + 1)) / 2 ** n)
     return (*alone, p, GAP_WORDS[0] if p < RARE else GAP_WORDS[1])
 
 
+def binomial_bound(k, n, tail, upper):
+    """One exact binomial limit, found by inverting the lower tail."""
+    end = k if upper else k - 1
+    if end < 0 or end == n:
+        return float(upper)
+    terms = [math.log(math.comb(n, i)) for i in range(end + 1)]
+    target = tail if upper else 1 - tail
+    lo, hi = 0.0, 1.0
+    for _ in range(40):
+        p = (lo + hi) / 2
+        log_p, log_other = math.log(p), math.log1p(-p)
+        cdf = math.fsum(math.exp(term + i * log_p + (n - i) * log_other) for i, term in enumerate(terms))
+        if cdf > target:
+            lo = p
+        else:
+            hi = p
+    return hi if upper else lo
+
+
+def no_difference(first, second, n):
+    """Simultaneous exact binomial bounds for the two discordant shares, with Bonferroni coverage."""
+    tail = RARE / 4
+    lower = 100 * (binomial_bound(first, n, tail, False) - binomial_bound(second, n, tail, True))
+    upper = 100 * (binomial_bound(first, n, tail, True) - binomial_bound(second, n, tail, False))
+    return (f"no difference was seen (95 % interval for the first minus the second, "
+            f"{lower:+.1f} to {upper:+.1f} percentage points)")
+
+
+def comparable(one, two):
+    if any(one.get(key) != two.get(key) for key in ("token_limit", "room")):
+        return False
+    if is_full(one) == is_full(two):
+        return one.get("questions") == two.get("questions")
+    return all(r.get("questions") == maths.question_info(len(r["right"])) for r in (one, two))
+
+
 def counts(cells):
-    """{runtime: its count} of the lines {runtime: line} of one model; {} unless there are two counts of the same questions with the same room for a reply. Two
-    names of one runtime with one file (its CPU and its integrated GPU) have one count between them, and that is not two."""
+    """The counts that can be compared on the same questions and with the same room for a reply."""
     found = {rt: one for rt, line in cells.items() if (one := count(line))}
-    asked_of = [json.dumps([one["record"].get(key) for key in ("questions", "token_limit", "room")], sort_keys=True) for one in found.values()]
-    return found if len({one["record"]["path"] for one in found.values()}) > 1 and len(set(asked_of)) == 1 else {}
+    records = {one["record"]["path"]: one["record"] for one in found.values()}
+    if len(records) < 2:
+        return {}
+    if not any(map(is_full, records.values())):
+        first = next(iter(records.values()))
+        return found if all(comparable(first, r) for r in records.values()) else {}
+    return {rt: one for rt, one in found.items()
+            if any(path != one["record"]["path"] and comparable(one["record"], other) for path, other in records.items())}
 
 
 @functools.lru_cache(None)

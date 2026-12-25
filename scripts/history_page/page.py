@@ -621,7 +621,7 @@ class Colours:
     def answer(self, row, runtime):
         """The mark at a count of right answers with replies that were cut, or from another program or version than the one that was timed."""
         one = asked.count(row["cells"][runtime])
-        where, cut = f"{runtime}, {row_label(row)}, {self.place[row['id']]}", one["record"]["cut"]
+        where, cut = f"{runtime}, {row_label(row)}, {self.place[row['id']]}", one["cut"]
         if cut:
             self.words.setdefault(f"{cut} of {one['of']} replies cut at the limit", {})[row["id"], f" ({runtime})"] = None
             END.reason(f"{cut} of the {one['of']} replies had not ended within the room both programs had; they count as wrong", where)
@@ -736,6 +736,16 @@ def wrong_answers(data):
     return list(out.values())
 
 
+def gap_words(one, two, first, second, p, words, n=None):
+    if n is not None:
+        if p >= asked.RARE:
+            words = asked.no_difference(first, second, n)
+        return (f"{one} and {two}, of {n:,} questions: {words}. {plural(first, 'question')} only {one} had right, "
+                f"{second} only {two} (exact McNemar test, p = {p:.2g}).")
+    return (f"{one} and {two}: {words}. {plural(first, 'question')} only {one} had right, {second} only {two}; if both were equally good, chance alone would "
+            f"split them this unevenly {'fewer than 1 time' if p < 0.01 else 'about ' + plural(round(p * 100), 'time')} in 100 (exact McNemar test, p = {p:.2g}).")
+
+
 def counted_files(data):
     """For the last section: which files the counts of 300 are of, and whether their distance is more than chance; one sentence group a model."""
     out = {}
@@ -746,10 +756,11 @@ def counted_files(data):
             if not each:
                 continue
             files = "; ".join(f"{listing(names)} {counts[names[0]]['right']} with {counts[names[0]]['record']['ref']} on {counts[names[0]]['record']['machine']} ({counts[names[0]]['record']['backend'].upper()})" for names in each)
-            cut = ", ".join(f"{listing(names)} {counts[names[0]]['record']['cut']}" for names in each)
-            sure = " ".join(f"{one} and {two}: {words}. {plural(first, 'question')} only {one} had right, {second} only {two}; if both were equally good, chance alone would "
-                            f"split them this unevenly {'fewer than 1 time' if p < 0.01 else 'about ' + plural(round(p * 100), 'time')} in 100 (exact McNemar test, p = {p:.2g})."
-                            for one, two, (first, second, p, words) in gaps(counts))
+            cut = ", ".join(f"{listing(names)} {counts[names[0]]['cut']}" for names in each)
+            right = {rt: one["record"]["right"] for rt, one in counts.items()}
+            extended = any(asked.is_full(one["record"]) for one in counts.values())
+            sure = " ".join(gap_words(one, two, *found, asked.comparison_count(right[one], right[two]) if extended else None)
+                            for one, two, found in gaps(counts))
             out.setdefault(tuple(sorted(counts[names[0]]["record"]["path"] for names in each)),
                            f"{row_label(row)}: {files}. {sure} Replies that had not ended: {cut}.")
     return list(out.values())
@@ -894,12 +905,16 @@ def meaning(data):
             f"<li>{linked(text)} <small>{esc('; '.join(sorted(places, key=places.get)))}</small></li>" for text, places in END.reasons.items()) + "</ul>")
     out.append('<dl class="words">' + "".join(f'<div id="word-{slug(a)}"><dt>{esc(a)}:</dt> <dd>{esc(b)}</dd></div>' for a, b in word_entries(data)) + "</dl>")
     if files := counted_files(data):
-        out.append("<h3>The 300 questions: whose files, and how sure a distance is</h3><ul>" + "".join(f"<li>{esc(text)}</li>" for text in files) + "</ul>"
+        extended = any(asked.is_full(one["record"]) for group in asked.counted().values() for one in group)
+        heading = "The school maths questions" if extended else "The 300 questions"
+        rule = ("Each pair is tested once. The test uses all 1,319 questions when both files have that count, and the first 300 otherwise."
+                if extended else f"One rule for every pair: under {asked.RARE * 100:.0f} times in 100 it is “{asked.GAP_WORDS[0]}”, else “{asked.GAP_WORDS[1]}”.")
+        out.append(f"<h3>{heading}: whose files, and how sure a distance is</h3><ul>" + "".join(f"<li>{esc(text)}</li>" for text in files) + "</ul>"
                    "<p>These counts compare these files, not the runtimes with every file. The answer is the number directly behind the last "
                    "“####”, or the result of a calculation there. Without one it is the number in the last \\boxed{}, and without that the last "
                    "number of the reply. A reply that had not ended by itself within the room both programs had counts as wrong. The same file asked "
                    "twice can differ by a few questions. The number read from each reply is stored with the count. "
-                   f"One rule for every pair: under {asked.RARE * 100:.0f} times in 100 it is “{asked.GAP_WORDS[0]}”, else “{asked.GAP_WORDS[1]}”.</p>")
+                   f"{rule}</p>")
     few = sorted(digest.cases(data), key=data["order"].row)
     for text in [digest.case_words(data, row) + "." for row in few] if 1 < len(few) <= digest.FEW else [digest.headline(data)] if few else []:
         END.add("Who is ahead, in words, where the rule allows a verdict", esc(text))
@@ -1384,8 +1399,10 @@ def by_record(counts):
 
 def gaps(counts):
     """[(runtime, runtime, asked.gap of their counts)] of every pair of counts."""
-    return [(one[0], two[0], asked.gap(*(counts[each[0]]["record"]["right"] for each in (one, two))))
-            for one, two in itertools.combinations(by_record(counts), 2)]
+    records = {rt: one["record"] for rt, one in counts.items()}
+    return [(one, two, asked.gap(records[one]["right"], records[two]["right"]))
+            for [one, *_], [two, *_] in itertools.combinations(by_record(counts), 2)
+            if asked.comparable(records[one], records[two])]
 
 
 RANK_WORDS = {"best": "among the fastest", "worst": "among the slowest", "grey": "does not count"}
@@ -2340,7 +2357,12 @@ def asked_facts(line):
     out, one = [], asked.count(line)
     if one:
         record = one["record"]
-        out.append(esc(f"{MATHS}: {one['right']} of {one['of']} right, {record['questions']['words']}. {asked_when(record)} {record['how']} "
+        prefix = record["questions"]["words"]
+        total = ""
+        if asked.is_full(record):
+            prefix = "the first 300 questions of the GSM8K test set"
+            total = f"{record['right'].count('1'):,} right on {record['questions']['words']}. "
+        out.append(esc(f"{MATHS}: {one['right']} of {one['of']} right, {prefix}. {total}{asked_when(record)} {record['how']} "
                        f"Cut at the limit of {record['token_limit']:,} tokens: {record['cut']}. " + " ".join(map(sentence, one["notes"])))
                    + f" Record: <code>{esc(record['path'])}</code>.")
     if asked.stored():
