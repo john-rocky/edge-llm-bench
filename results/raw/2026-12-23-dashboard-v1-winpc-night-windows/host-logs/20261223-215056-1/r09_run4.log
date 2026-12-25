@@ -1,0 +1,109 @@
+===LAUNCH 1/2 prefill===
+load_backend: loaded RPC backend from C:\Users\USER\bench\engines\llama-gpu\ggml-rpc.dll
+ggml_vulkan: Found 1 Vulkan devices:
+ggml_vulkan: 0 = NVIDIA GeForce RTX 5080 Laptop GPU (NVIDIA) | uma: 0 | rebar: 1 | fp16: 1 | bf16: 1 | fp8: 1 | fp4: 0 | warp size: 32 | shared memory: 49152 | int dot: 1 | matrix cores: NV_coopmat2
+load_backend: loaded Vulkan backend from C:\Users\USER\bench\engines\llama-gpu\ggml-vulkan.dll
+load_backend: loaded CPU backend from C:\Users\USER\bench\engines\llama-gpu\ggml-cpu-alderlake.dll
+[
+  {
+    "build_commit": "7b923e60a",
+    "build_number": 13368,
+    "cpu_info": "Intel(R) Core(TM) Ultra 9 386H",
+    "gpu_info": "NVIDIA GeForce RTX 5080 Laptop GPU",
+    "backends": "Vulkan",
+    "model_filename": "C:\\Users\\USER\\models\\gemma-4-E2B-it-Q4_K_M.gguf",
+    "model_type": "gemma4 E2B Q4_K - Medium",
+    "model_size": 3090917516,
+    "model_n_params": 4647450147,
+    "n_batch": 2048,
+    "n_ubatch": 512,
+    "n_threads": 16,
+    "cpu_mask": "0x0",
+    "cpu_strict": false,
+    "poll": 50,
+    "type_k": "f16",
+    "type_v": "f16",
+    "n_gpu_layers": 99,
+    "n_cpu_moe": 0,
+    "split_mode": "layer",
+    "main_gpu": 0,
+    "no_kv_offload": false,
+    "flash_attn": -1,
+    "devices": "Vulkan0",
+    "tensor_split": "0.00",
+    "tensor_buft_overrides": "none",
+    "load_mode": "auto",
+    "lazy_mode": "auto",
+    "embeddings": false,
+    "no_op_offload": 0,
+    "no_host": false,
+    "repack": true,
+    "fit_target": 0,
+    "fit_min_ctx": 0,
+    "n_prompt": 1024,
+    "n_gen": 0,
+    "n_depth": 0,
+    "test_time": "2026-12-23T13:53:12Z",
+    "avg_ns": 43734780,
+    "stddev_ns": 2382243,
+    "avg_ts": 23473.651492,
+    "stddev_ts": 1372.391574,
+    "samples_ns": [ 39536600, 44615100, 45338000, 44952900, 44231300 ],
+    "samples_ts": [ 25900.1, 22951.9, 22585.9, 22779.4, 23151 ]
+  }
+]
+
+===LAUNCH 2/2 decode===
+load_backend: loaded RPC backend from C:\Users\USER\bench\engines\llama-gpu\ggml-rpc.dll
+ggml_vulkan: Found 1 Vulkan devices:
+ggml_vulkan: 0 = NVIDIA GeForce RTX 5080 Laptop GPU (NVIDIA) | uma: 0 | rebar: 1 | fp16: 1 | bf16: 1 | fp8: 1 | fp4: 0 | warp size: 32 | shared memory: 49152 | int dot: 1 | matrix cores: NV_coopmat2
+load_backend: loaded Vulkan backend from C:\Users\USER\bench\engines\llama-gpu\ggml-vulkan.dll
+load_backend: loaded CPU backend from C:\Users\USER\bench\engines\llama-gpu\ggml-cpu-alderlake.dll
+[
+  {
+    "build_commit": "7b923e60a",
+    "build_number": 13368,
+    "cpu_info": "Intel(R) Core(TM) Ultra 9 386H",
+    "gpu_info": "NVIDIA GeForce RTX 5080 Laptop GPU",
+    "backends": "Vulkan",
+    "model_filename": "C:\\Users\\USER\\models\\gemma-4-E2B-it-Q4_K_M.gguf",
+    "model_type": "gemma4 E2B Q4_K - Medium",
+    "model_size": 3090917516,
+    "model_n_params": 4647450147,
+    "n_batch": 2048,
+    "n_ubatch": 512,
+    "n_threads": 16,
+    "cpu_mask": "0x0",
+    "cpu_strict": false,
+    "poll": 50,
+    "type_k": "f16",
+    "type_v": "f16",
+    "n_gpu_layers": 99,
+    "n_cpu_moe": 0,
+    "split_mode": "layer",
+    "main_gpu": 0,
+    "no_kv_offload": false,
+    "flash_attn": -1,
+    "devices": "Vulkan0",
+    "tensor_split": "0.00",
+    "tensor_buft_overrides": "none",
+    "load_mode": "auto",
+    "lazy_mode": "auto",
+    "embeddings": false,
+    "no_op_offload": 0,
+    "no_host": false,
+    "repack": true,
+    "fit_target": 0,
+    "fit_min_ctx": 0,
+    "n_prompt": 0,
+    "n_gen": 256,
+    "n_depth": 1024,
+    "test_time": "2026-12-23T13:53:40Z",
+    "avg_ns": 1355816800,
+    "stddev_ns": 3833282,
+    "avg_ts": 188.817277,
+    "stddev_ts": 0.533754,
+    "samples_ns": [ 1358628000, 1351005800, 1360622400, 1355004500, 1353823300 ],
+    "samples_ts": [ 188.425, 189.488, 188.149, 188.929, 189.094 ]
+  }
+]

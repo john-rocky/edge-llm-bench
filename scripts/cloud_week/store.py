@@ -22,6 +22,13 @@ class StoreError(RuntimeError):
     pass
 
 
+class MissingBucket(StoreError):
+    def __init__(self, bucket):
+        self.bucket = bucket
+        super().__init__("there is no bucket <bucket>. Correct the name, or make it: "
+                         "gcloud storage buckets create gs://<bucket> --project=<Cloud project>")
+
+
 def http(method, url, data=None, headers=None, timeout=120):
     """Every call made here may be repeated: a create names its object and says that it must not exist yet."""
     return run_ddp.http_call(method, url, data, headers, again=True, timeout=timeout)
@@ -53,8 +60,7 @@ class Bucket:
         if date:
             self.ahead = parsedate_to_datetime(date).timestamp() - time.time()
         if status == 404 and not of_object:
-            raise StoreError(f"there is no bucket {self.bucket}. Correct the name, or make it: "
-                             f"gcloud storage buckets create gs://{self.bucket} --project=<Cloud project>")
+            raise MissingBucket(self.bucket)
         if status >= 400 and status not in (404, 412):
             text = body.decode(errors="replace")
             try:

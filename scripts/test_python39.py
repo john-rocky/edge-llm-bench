@@ -22,6 +22,7 @@ PAGES = ("README.md", "docs/setup.md")
 OWN_PYTHON = {      # these run in another Python, which they ask for themselves
     "scripts/executorch/release_package.py": "a virtual environment with Python 3.12",
     "tools/uzu-lalamo-source-spec/": "its pyproject.toml asks for 3.12",
+    "windows/litertlm_package_windows.py": "the Python on the PC beside Google's package, 3.11 or later",
 }
 FIX = "from __future__ import annotations"
 TYPES = {"int", "str", "float", "bool", "bytes", "bytearray", "complex", "object", "type", "list", "dict", "set", "frozenset", "tuple"}

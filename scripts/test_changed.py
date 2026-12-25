@@ -454,15 +454,17 @@ class Tree(unittest.TestCase):
         self.assertEqual(self.counted(until="2026-12-02"), {"one night": [(100, 90, 3)]})
 
     def test_launches_of_several_passes(self):
-        """On the Mac each pass is a run, and the number is the middle one of the launches' own middles: 80.5, not the runs' 100.5. A Windows
-        launch of five passes is one run: the middle of its passes 2 to 4."""
+        """On the Mac each pass is a run, and the number is the middle one of the launches' own middles: 81, not the runs' 100.5. A launch
+        of two or three passes, such as a session's anchor row, is in none of them beside one of four. A Windows launch of five passes is one
+        run: the middle of its passes 2 to 4."""
         def runs(platform, launches):
             return [{**dict.fromkeys(self.COLUMNS, ""), **dict(
                 campaign="c", source=f"{at}.jsonl", platform=platform, device="PC", runtime="litert-lm-gpu", engine_version="v1", task=LONG,
                 timestamp=f"2026-12-01T{at:02}:{0 if platform == 'windows' else i:02}:00Z", cold_run=str(i == 1), decode_tps=str(speed),
                 prefill_tps=str(speed * 10), counted_pass="5" if platform == "windows" else "", launch_pass=str(i) if platform == "windows" else "")}
                     for at, launch in enumerate(launches) for i, speed in enumerate(launch, 1)]
-        for platform, launches, want in (("mac", [[20, 100, 101, 102], [20, 60]], dict(median=80.5, low=60, high=102, n=4)),
+        for platform, launches, want in (("mac", [[20, 100, 101, 102], [20, 60, 61, 200]], dict(median=81, low=60, high=200, n=6)),
+                                         ("mac", [[20, 60, 61], [20, 100, 101, 102]], dict(median=101, low=100, high=102, n=3)),
                                          ("windows", [[20, 100, 101, 102, 150]] * 2 + [[20, 90, 91, 92, 93]], dict(median=101, low=91, high=101, n=3))):
             with self.subTest(platform):
                 found = count_moves.side(runs(platform, launches))

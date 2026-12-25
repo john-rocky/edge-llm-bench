@@ -1,0 +1,297 @@
+#!/usr/bin/env python3
+"""Device-free checks of pair_orders.py: the lines say what render_leaderboard.order says, of the runs that a page names.
+
+  python3 scripts/test_pair_orders.py
+"""
+import contextlib
+import csv
+import io
+import json
+import os
+import pathlib
+import sys
+import tempfile
+import unittest
+from unittest import mock
+
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
+import build_summary  # noqa: E402
+import pair_orders  # noqa: E402
+import render_leaderboard as board  # noqa: E402
+from test_same_state import FOUR, LONG, PURE, SHORT, UNREAD, row  # noqa: E402
+
+OLD, NEW = "results/raw/2026-12-22-fixture-mac", "results/raw/2026-12-23-fixture-mac"
+LITERT, LLAMA, OTHER_FILE = ("litert-lm", FOUR), ("llama.cpp", PURE), ("llama.cpp", UNREAD)
+
+
+def runs(campaign, *sides):
+    """Rows of one day on a Mac's GPU. sides: ((arm, file), reply speed), each with one first pass and three later ones."""
+    day = os.path.basename(campaign)[:10]
+    return [row("mac", arm, SHORT, i == 0, speed + i / 100, campaign=campaign, **file, timestamp=f"{day}T01:{10 * n + i:02d}:00Z")
+            for n, ((arm, file), speed) in enumerate(sides) for i in range(4)]
+
+
+def cell(campaign, side, speed, **more):
+    """A cell of a page with the number of those runs."""
+    arm, file = side
+    return {"platform": "mac", "device": "FIXTURE-MAC", "task": SHORT, "arm": arm, "runtime": board.ENGINES[arm], "model": "Qwen3-1.7B",
+            "model_id": file["model_id"], "artifact_file": "", "context_tokens": "2048", "engine": "v1", "raw_path": campaign, "decode_tps": speed, **more}
+
+
+class Orders(unittest.TestCase):
+    def test_an_order_from_an_older_set_names_it(self):
+        """The rows stand on two sets; both ran on the older day. `times` is of that day, and a page reads only sets that it may show."""
+        both, MLX = "results/raw/2026-12-20-dashboard-fixture-mac", ("mlx-swift", FOUR)
+        rows = [dict(r, harness_stamp="cli+litert-cap-engine") for r in runs(both, (LITERT, 100), (MLX, 150)) + runs(NEW, (LITERT, 104))]
+        with mock.patch.object(board, "_sittings_differ", lambda: {}):
+            got = self.lines(rows)[0]["decode_tps"]
+            self.assertEqual((got["leads"], got["times"], got["set"], [r["campaign"] for r in got["rows"]]),
+                             (1, 1.5, os.path.basename(both), [os.path.basename(x) for x in (NEW, both)]))
+            page = [cell(NEW, LITERT, 104.02), cell(both, MLX, 150.02)]
+            got = self.lines(rows, page)[0]["decode_tps"]
+            self.assertEqual((got["leads"], got["set"]), (1, os.path.basename(both)))
+            # a trial's folder is no set of the page, but it is where one of its rows stands
+            trial = [dict(r, campaign=OLD) if r["campaign"] == both else r for r in rows]
+            self.assertEqual([self.lines(trial, [page[0], cell(OLD, MLX, 150.02)])[0]["decode_tps"][k] for k in ("leads", "set")], [1, os.path.basename(OLD)])
+
+    def lines(self, rows, cells=None, questions=None, code=0, flags=()):
+        """What the command writes for these rows: {metric: line}, and its words on stderr."""
+        out, err = io.StringIO(), io.StringIO()
+        with tempfile.TemporaryDirectory() as tmp:
+            args = ["--summary", os.path.join(tmp, "device-runs.csv"), *flags]
+            with open(args[1], "w", encoding="utf-8", newline="") as fh:
+                writer = csv.DictWriter(fh, build_summary.DEVICE_FIELDS)
+                writer.writeheader()
+                writer.writerows(rows)
+            for name, content in (("cells", cells and {"cells": cells}), ("questions", questions and {"holds": questions})):
+                if content:
+                    args += [f"--{name}", os.path.join(tmp, name + ".json")]
+                    pathlib.Path(args[-1]).write_text(json.dumps(content), encoding="utf-8")
+            with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
+                self.assertEqual(pair_orders.main(args), code, err.getvalue())
+        found = [json.loads(line) for line in out.getvalue().splitlines()]
+        self.assertEqual(len(found), len({x["metric"] for x in found}))
+        return {x["metric"]: x for x in found}, err.getvalue()
+
+    def pair(self, campaign, *sides, **more):
+        """The reply speeds of two sides, as a page shows them."""
+        cells = [cell(campaign, side, speed + 0.02) for side, speed in sides]
+        return self.lines(runs(campaign, *sides), cells, **more)[0]["decode_tps"]
+
+    def test_a_build_between_releases_is_in_no_count(self):
+        for arm in ("litert-lm", "llama.cpp", "core-ai"):
+            side = (arm, {**(PURE if arm == "llama.cpp" else FOUR), "engine_version": "1.0.0-10-gbd3c539"})
+            other = LLAMA if arm != "llama.cpp" else LITERT
+            rows = runs(NEW, (side, 200), (other, 20))
+            lines, _ = self.lines(rows, [cell(NEW, side, 200.02, engine=side[1]["engine_version"]), cell(NEW, other, 20.02)])
+            got = lines["decode_tps"]
+            self.assertEqual((got["leads"], got["counts"], got["step"]), (None, False, "open"))
+            self.assertIn(board.NO_RELEASE, got["why"])
+
+    def test_only_the_draw_takes_the_order_away(self):
+        drawn = ("litert-lm", {**FOUR, "run_settings": "sampler=model file: temperature 0.6"})
+        self.assertEqual(self.pair(NEW, (LITERT, 100), (LLAMA, 108))["leads"], 1)
+        line = self.pair(NEW, (drawn, 100), (LLAMA, 108))
+        self.assertEqual((line["leads"], line["counts"], line["why"]), (None, False, [board.SAMPLER_COST]))
+
+    def test_direction_and_kind(self):
+        for mine, its, leads in ((20, 40, 1), (40, 20, 0)):
+            line = self.pair(NEW, (LITERT, mine), (LLAMA, its))
+            self.assertEqual((line["leads"], line["times"], line["kind"], line["why"]), (leads, 1.999, board.SAME_BITS, []))
+            self.assertEqual([(r["arm"], r["runtime"], r["campaign"], r["value"]) for r in line["rows"]],
+                             [("litert-lm", "LiteRT-LM", os.path.basename(NEW), mine + 0.02), ("llama.cpp", "llama.cpp", os.path.basename(NEW), its + 0.02)])
+            self.assertEqual((line["device"], line["backend"], line["unit"], line["task"]), ("FIXTURE-MAC", "GPU", "", SHORT))
+
+    def test_about_the_same(self):
+        """Nothing but the distance is in the way and it is small: a result. A pair with an order, one that fails a condition and one inside a wide line are none."""
+        for mine, its, same in ((20, 20.8, "within 5 %"), (20, 40, ""), (40, 20, "")):
+            self.assertEqual(self.pair(NEW, (LITERT, mine), (LLAMA, its))["same"], same)
+        self.assertEqual(self.pair(NEW, (LITERT, 20), (OTHER_FILE, 20.8))["same"], "within 5 %")         # other bits do not keep two numbers apart
+        with mock.patch.object(board, "_needs", lambda *x: (3, 10, 0)):          # one side has a single launch, which can be that far off
+            line = self.pair(NEW, (LITERT, 20), (LLAMA, 20.8))
+            self.assertEqual((line["leads"], line["same"]), (None, ""))
+        with mock.patch.object(board, "_blocked", lambda *x: ["not the same prompt"]):
+            self.assertEqual(self.pair(NEW, (LITERT, 20), (LLAMA, 20))["same"], "")
+
+    def test_each_file_of_a_collection_has_the_name_of_its_model(self):
+        """One repository of the list holds files of several models: a file is never called after another one's model."""
+        name_of, repo = pair_orders.model_names(), "mlboydaisuke/edge-llm-bench-files"
+        self.assertEqual([board._one_model(name_of(f"{repo}/{file}")) for file in ("Qwen3-1.7B/Qwen3-1.7B-Q4_0-pure.gguf", "MiniCPM5-2B/a-file-that-no-list-has.gguf")],
+                         [board._one_model(name) for name in ("Qwen3-1.7B", "MiniCPM5-2B")])
+        with open(os.path.join(pair_orders.ROOT, "models", "tracked-models.json"), encoding="utf-8") as fh:
+            for m in json.load(fh)["models"]:
+                for f in m["files"]:
+                    for model_id in (f["repo"], f"{f['repo']}/{f['file']}"):
+                        if model_id != repo:
+                            self.assertEqual(board._one_model(name_of(model_id)), board._one_model(m.get("name") or str(m["id"])), model_id)
+
+    def test_every_comparison_counts_once(self):
+        """Several files of one runtime in a comparison give several orders. Files of 4 bits and of 8 bits are two comparisons; in each the strongest order counts,
+        and of equals the one with the smaller lead. Files of two sizes count only where none of one size were measured."""
+        def line(arms, times, metric="decode_tps", leads=0):
+            return {"metric": metric, "leads": leads, "times": times if leads is not None else None, "rows": [{"arm": arm} for arm in arms]}
+        two, cpu = ("litert-lm-gpu", "llama.cpp-gpu"), ("litert-lm-cpu", "llama.cpp")
+        same, other, unread = (False, False), (True, False), (True, True)
+        for lines, want in (([(line(two, 1.2), other, 4), (line(two, 1.5), same, 4), (line(two, 1.1), other, None)], [False, True, False]),
+                            ([(line(two, 1.2), other, 4), (line(two, 1.5), same, 8), (line(two, 1.1), other, None)], [True, True, False]),      # 4 against 4, 8 against 8
+                            ([(line(two, 1.5), other, 4), (line(two, 1.2), other, 4), (line(two, 1.1), unread, 4)], [False, True, False]),
+                            ([(line(two, 1.5), same, 8), (line(two, 1.5, "prefill_tps"), other, None), (line(("mlx-swift", "llama.cpp-gpu"), 1.5), other, None)], [True] * 3),
+                            ([(line(two, 1, leads=None), other, 4), (line(two, 1.5), other, None)], [False, False]),     # one size was measured, and it is too close or not known
+                            ([(dict(line(two, 1, leads=None), why=[board.NO_RELEASE]), other, 4), (line(two, 1.5), other, None)], [False, True]),
+                            ([(line(two, 1, leads=None), other, None), (line(two, 1.5), other, None), (line(two, 1.4), other, None)], [False, False, True]),
+                            ([(line(two, 1, "ttft_ms", None), other, 4), (line(two, 1.5), other, None)], [False, True]),
+                            ([(line(two, 1.5), other, ""), (line(two, 1.4), other, 4)], [True, True]),
+                            ([(line(("litert-lm-cpu-xnnpack", "llama.cpp"), 1.5), other, 4), (line(cpu, 1.4), other, 4)], [False, True]),        # two arms of one runtime
+                            ([(line(("litert-lm-cpu", "litert-lm-cpu-threads16"), 1.5), same, 4), (line(("mlx-swift", "mlx-lm"), 1.5), same, 4)], [False, False])):
+            self.assertEqual([x["counts"] for x in pair_orders.counted(lines)], want)
+            self.assertFalse([x for x, *_ in lines if x["depends_on_file"]])
+        # with one file of a size this runtime is ahead, with another that one: none counts, and both say it; other sizes turn nothing
+        lines = [(line(two, 1.5), same, 4), (line(two, 1.2, leads=1), other, 4), (line(two, 1.2, leads=1), other, None), (line(two, 1.2, leads=1), same, 8)]
+        self.assertEqual([(x["counts"], x["depends_on_file"]) for x in pair_orders.counted(lines)], [(False, True), (False, True), (False, False), (True, False)])
+        self.assertEqual([x["counts"] for x in pair_orders.counted([lines[0], lines[2]])], [True, False])
+        # and in the lines themselves: with other bits it counts as long as no stronger pair has an order
+        self.assertTrue(self.pair(NEW, (LITERT, 40), (OTHER_FILE, 20))["counts"])
+        self.assertFalse(self.pair(NEW, (LITERT, 20), (LLAMA, 20))["counts"])
+
+    def test_runs_that_overlap_are_not_the_same(self):
+        wide = [dict(r, decode_tps=str(float(r["decode_tps"]) + (4 if i % 4 == 3 else 0))) for i, r in enumerate(runs(NEW, (LITERT, 20), (LLAMA, 22)))]
+        line = self.lines(wide, [cell(NEW, LITERT, 20.02), cell(NEW, LLAMA, 22.02)])[0]["decode_tps"]
+        self.assertEqual((line["leads"], line["same"]), (None, ""))
+        self.assertRegex(line["why"][0], r"^the runs of the two overlap: [\d.]+ to [\d.]+ against [\d.]+ to [\d.]+ tok/s$")
+
+    def test_no_order_has_its_reason(self):
+        near = self.pair(NEW, (LITERT, 20), (LLAMA, 20))
+        self.assertEqual((near["leads"], near["times"], near["kind"]), (None, None, ""))
+        self.assertTrue(near["why"])
+        self.assertEqual(near["same"], "within 5 %")
+        own = self.pair(NEW, (LITERT, 20), (OTHER_FILE, 40))
+        self.assertEqual((own["leads"], own["kind"]), (1, board.AS_PUBLISHED))
+        self.assertIn("the model files are not known to have the same bits", own["why"])
+
+    def test_two_files_of_one_runtime(self):
+        """The tables set them side by side, so their orders are counted too, apart from those of two runtimes."""
+        given = runs(NEW, (LLAMA, 30), (OTHER_FILE, 60)), [cell(NEW, LLAMA, 30.02), cell(NEW, OTHER_FILE, 60.02)]
+        for reach, leads in (("", 1), ("this file is not published", None)):
+            with mock.patch.object(board, "size_class", lambda a: None), mock.patch.object(board, "_not_public", lambda a: reach if a["model_id"] == UNREAD["model_id"] else ""):
+                usual, said = self.lines(*given)
+                found, same = self.lines(*given, flags=["--one-runtime"])
+            self.assertEqual((usual, said), ({}, same))
+            line = found["decode_tps"]
+            self.assertEqual((line["leads"], [r["arm"] for r in line["rows"]], round(line["rows"][1]["value"])), (leads, ["llama.cpp"] * 2, 60))
+            self.assertEqual(said.splitlines()[-1], f"0 pairs of two runtimes, 0 with an order, 0 that count; {len(found)} pairs of two files of one runtime, "
+                                                    f"{sum(x['leads'] is not None for x in found.values())} with an order, 0 that count")
+
+    def test_two_states_are_named_and_what_is_to_be_timed(self):
+        """An order of two numbers that were timed in two states says so and past which line; without a line there is none, and --to-time names the runtime that has to be timed both ways."""
+        alike = [dict(r, harness_stamp="cli+litert-cap-engine", ttft_ms="60") for r in runs(NEW, (LITERT, 100), (("mlx-swift", FOUR), 150))]
+        rows = [dict(r, pass_state=board.NEW_ENGINE) if r["runtime"] == "litert-lm" and r["cold_run"] == "False" else r for r in alike]
+        states, there = [board.NEW_ENGINE, board.FULL_PASS], ("FIXTURE-MAC", "GPU", "LiteRT-LM", "reply speed", SHORT, board.NEW_ENGINE, board.FULL_PASS)
+        for line, leads in ((None, None), (20, 1), (45, None)):
+            lines = {there: {"width_percent": str(line), "largest_percent": str(line / 1.5)}} if line else {}
+            with mock.patch.object(board.widths, "state_lines", lambda: lines):
+                got = self.lines(rows)[0]["decode_tps"]
+                self.assertEqual((got["leads"], got["unlike_states"]), (leads, {"states": states, "line": line, "largest": line and line / 1.5}))
+                self.assertEqual([sum(w.startswith(board.UNLIKE_STATES) for w in got[k]) for k in ("notes", "why")], [int(leads is not None), 0])
+                out = io.StringIO()
+                with contextlib.redirect_stdout(out):
+                    self.lines_of(rows, "--to-time")
+                asked, = (json.loads(x) for x in out.getvalue().splitlines())       # the first token has no line in any case
+                self.assertEqual([asked[k] for k in ("device", "backend", "runtime", "task", "earlier", "later")], ["FIXTURE-MAC", "GPU", "LiteRT-LM", SHORT, *states])
+                self.assertEqual(("decode_tps" in asked["metrics"], "ttft_ms" in asked["metrics"], asked["pairs"]), (line is None, True, 1))
+        self.assertIsNone(self.lines(alike)[0]["decode_tps"]["unlike_states"])
+
+    def lines_of(self, rows, *flags):
+        with tempfile.TemporaryDirectory() as tmp, contextlib.redirect_stderr(io.StringIO()):
+            path = os.path.join(tmp, "device-runs.csv")
+            with open(path, "w", encoding="utf-8", newline="") as fh:
+                writer = csv.DictWriter(fh, build_summary.DEVICE_FIELDS)
+                writer.writeheader()
+                writer.writerows(rows)
+            self.assertEqual(pair_orders.main(["--summary", path, *flags]), 0)
+
+    def test_the_notes_in_place_of_the_pairs(self):
+        rows = [dict(r, **({"beside_cores": "1.9", "beside_read": "counted passes"} if r["runtime"] == "llama.cpp" else {})) for r in runs(NEW, (LITERT, 20), (LLAMA, 30))]
+        out = io.StringIO()
+        with tempfile.TemporaryDirectory() as tmp:
+            path = os.path.join(tmp, "device-runs.csv")
+            with open(path, "w", encoding="utf-8", newline="") as fh:
+                writer = csv.DictWriter(fh, build_summary.DEVICE_FIELDS)
+                writer.writeheader()
+                writer.writerows(rows)
+            with contextlib.redirect_stdout(out):
+                self.assertEqual(pair_orders.main(["--notes", "--summary", path]), 0)
+        (line,) = map(json.loads, out.getvalue().splitlines())      # the row with nothing to say has no line
+        self.assertEqual((line["arm"], line["campaign"], line["notes"]), ("llama.cpp", os.path.basename(NEW), ["Other programs kept up to 1.9 CPU cores busy while it was timed."]))
+
+    def test_the_runs_a_page_names(self):
+        rows = runs(OLD, (LITERT, 40), (LLAMA, 20)) + runs(NEW, (LITERT, 20), (LLAMA, 40))
+        for campaign, mine, its, leads in ((OLD, 40.02, 20.02, 0), (NEW, 20.02, 40.02, 1)):
+            line = self.lines(rows, [cell(campaign, LITERT, mine), cell(campaign, LLAMA, its)])[0]["decode_tps"]
+            self.assertEqual((line["leads"], {r["campaign"] for r in line["rows"]}), (leads, {os.path.basename(campaign)}))
+
+    def test_without_a_page_the_newest(self):
+        llama = "llama.cpp", {"model_id": "unsloth/Qwen3-1.7B-GGUF/Q4_0", "model_file": "Qwen3-1.7B-Q4_0.gguf"}
+        line = self.lines(runs(OLD, (LITERT, 40), (llama, 20)) + runs(NEW, (LITERT, 20), (llama, 40)))[0]["decode_tps"]
+        self.assertEqual((line["model"], line["leads"], line["rows"][1]["artifact_file"]), ("Qwen3-1.7B", 1, "Qwen3-1.7B-Q4_0.gguf"))
+        # a file that is in no list of models is one of its model all the same
+        for arm, model_id in (("core-ai", "core-ai/qwen3-1.7b-gpu"), ("executorch-mlx", "own-export/Qwen3-1.7B-ET1.5.1-mlx-4w-emb8-ctx2048")):
+            line = self.lines(runs(NEW, (LITERT, 20), ((arm, {"model_id": model_id}), 40)))[0]["decode_tps"]
+            self.assertEqual((line["model"], {r["arm"] for r in line["rows"]}), ("Qwen3-1.7B", {"litert-lm", arm}))
+
+    def test_one_file_has_one_sitting(self):
+        """MLX's context grows with the text, and the 1K text got another last sentence in October: the old session of its file had a row of its own, 434.9 tokens
+        a second, and stood 13 % ahead of a LiteRT-LM number of December. Side by side in December MLX read 363.5 and LiteRT-LM 385.3."""
+        text = {"prompt_version": "noref-2026-10-19", "prompt_tokens": "1355"}
+        litert = {**FOUR, **text, "engine_version": "v0.21.0", "context_tokens": "2048"}
+        mlx = {"model_id": "mlx-community/Qwen3-1.7B-4bit", "engine_version": "60bd0d7880c82980f9481f8be78862e9b63c58a3"}
+        new = {**mlx, **text, "context_tokens": "2554"}
+
+        def sitting(day, *sides, passes=4):
+            """sides: (arm, reply speed, what its rows say)"""
+            return [row("mac", arm, LONG, i == 0, speed + i / 100, **{"prompt_tokens": "1338", "gen_tokens": "256", "campaign": f"results/raw/{day}-fixture-mac", **says},
+                        timestamp=f"{day}T01:{10 * n + i:02d}:00Z") for n, (arm, speed, says) in enumerate(sides) for i in range(passes)]
+
+        def shown(line):
+            return sorted((r["arm"], round(r["value"], 2), r["context_tokens"], r["campaign"][:10]) for r in line["rows"])
+        october = sitting("2026-10-19", ("mlx-swift", 434.9, {**mlx, "context_tokens": "2523"}))
+        for engine in (mlx["engine_version"], "ca661dc6885f8603e911746838b60d312439a368"):
+            december = sitting("2026-12-21", ("litert-lm", 385.3, litert), ("mlx-swift", 363.5, {**new, "engine_version": engine}))
+            for rows in (october + december, december + october):
+                self.assertEqual(shown(self.lines(rows)[0]["decode_tps"]), [("litert-lm", 385.32, "2048", "2026-12-21"), ("mlx-swift", 363.52, "2554", "2026-12-21")])
+        # a check run after it does not take its place, not even one with a pass at each of three lengths
+        now = {**new, "engine_version": engine}
+        for check in (sitting("2026-12-22", ("mlx-swift", 300, now), passes=2),
+                      sitting("2026-12-22", *(("mlx-swift", 300, {**now, "context_tokens": n}) for n in ("2554", "4096", "8192")), passes=2)):
+            self.assertEqual(shown(self.lines(october + december + check)[0]["decode_tps"]), [("litert-lm", 385.32, "2048", "2026-12-21"), ("mlx-swift", 363.52, "2554", "2026-12-21")])
+        # a file with no newer session keeps the old one, with its day and its version
+        line = self.lines(october + sitting("2026-12-21", ("litert-lm", 385.3, litert)))[0]["decode_tps"]
+        self.assertEqual(shown(line), [("litert-lm", 385.32, "2048", "2026-12-21"), ("mlx-swift", 434.92, "2523", "2026-10-19")])
+
+    def test_several_lengths_of_one_sitting(self):
+        """They stay rows of their own, the one that counts first: the smallest that holds question and answer. A length that only an older session has is gone."""
+        def runs_at(day, speed, *lengths):
+            return [row("mac", "litert-lm", LONG, i == 0, speed + n + i / 100, **{**FOUR, "context_tokens": length}, prompt_tokens="1900", gen_tokens="256",
+                        campaign=f"results/raw/{day}-fixture-mac", timestamp=f"{day}T01:{10 * n + i:02d}:00Z") for n, length in enumerate(lengths) for i in range(4)]
+        rows = runs_at("2026-12-20", 90, "2304", "16384") + runs_at("2026-12-21", 40, "8192", "2048", "2304", "4096")
+        self.assertEqual([(c["context_tokens"], {r["campaign"][12:22] for r in found}) for c, found in pair_orders.of_summary(rows)],
+                         [(length, {"2026-12-21"}) for length in ("2304", "4096", "8192", "2048")])
+
+    def test_a_cell_that_these_runs_do_not_make(self):
+        rows = runs(NEW, (LITERT, 20), (LLAMA, 40))
+        for wrong, says in ((cell(NEW, LITERT, 25.0), "these runs give 20.02"), (cell(OLD, LITERT, 20.02), "the summary has no such runs")):
+            self.assertIn(says, self.lines(rows, [wrong, cell(NEW, LLAMA, 40.02)], code=1)[1])
+
+    def test_an_open_question(self):
+        ask = {"name": "q", "which": {"runtimes": ["LiteRT-LM"]}, "times": {"decode_tps": 3}, "words": "a faster setting was not measured"}
+        rows = runs(NEW, (LITERT, 20), (LLAMA, 40))
+        for filters in ({"runtimes": ["LiteRT-LM"]}, {"a_filter_of_the_page": True}):       # the page has read the filters itself
+            for asked, leads in (({}, 1), ({"decode_tps": ["q"]}, None)):
+                cells = [cell(NEW, LITERT, 20.02, not_judged=asked), cell(NEW, LLAMA, 40.02, not_judged={})]
+                line = self.lines(rows, cells, [{**ask, "which": filters}])[0]["decode_tps"]
+                self.assertEqual((line["leads"], any(ask["words"] in w for w in line["why"])), (leads, leads is None), line)
+        with self.assertRaises(SystemExit):     # a page that does not say which of its numbers a question is about
+            self.lines(rows, [cell(NEW, LITERT, 20.02), cell(NEW, LLAMA, 40.02)], [ask])
+
+
+if __name__ == "__main__":
+    unittest.main(verbosity=2)

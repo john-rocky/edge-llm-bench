@@ -265,6 +265,9 @@ def on_task(task):
     return "its own benchmark" if NATIVE.match(task) else "the long text" if task.startswith("long-context-") else task
 
 
+task_words = on_task
+
+
 def subject(runtime, task, file=None):
     """A runtime's number on a task, in the middle of a sentence."""
     return f"{with_file(named(runtime), file)} on {on_task(task)}"
@@ -778,6 +781,14 @@ def clock_lines(runtime, task, arm, file=None):
             ] if doing else []
 
 
+def short_runs(name, planned, finished, counted=None):
+    """One reason a measurement fell short. On a Mac or iPhone the plan includes one warm-up."""
+    if 0 < finished < planned:
+        return f"Only {finished} of the {planned} runs of {name} finished."
+    if counted is not None and counted < planned - 1:
+        return f"Only {counted} of the {planned - 1} runs that count for {name} gave a speed."
+
+
 def checked(rows, arms, problems, runs, failed=(), flagged={}, busy=False, more=(), passes="runs"):
     """-> Checks. rows: the plan's measurements. arms: {key: the report's own aggregate}. problems: {key: why it has no speed}. runs:
     {key: runs with a record}. failed: the keys whose program ended with an error. flagged: {key: (the
@@ -810,8 +821,9 @@ def checked(rows, arms, problems, runs, failed=(), flagged={}, busy=False, more=
                          "Mac was as fast as usual.")
         elif row.reference and row.key in flagged and flagged[row.key][0] != "DEGENERATE":     # what it answers says nothing about the Mac
             notes.append(f"This Mac was not steady: for the reference, {flagged[row.key][1]}, in the repeat too.")
-        if 0 < runs.get(row.key, 0) < row.runs:
-            wrong.append(f"Only {runs[row.key]} of the {row.runs} runs of {row.subject()} finished.")
+        counted = arm["warm_n"] if arm and passes == "runs" else None
+        if short := short_runs(row.subject(), row.runs, runs.get(row.key, 0), counted):
+            wrong.append(short)
         elif row.key in failed and runs.get(row.key):
             notes.append(f"The program of {row.subject()} ended with an error after its runs. All its runs are recorded; "
                          "the log has the error.")

@@ -25,7 +25,7 @@ def line(seconds, words):
     return f"I0000 00:00:{T0 + seconds:.6f}   10550 litert_lm_lib.cc:1281] {words}\n"
 
 
-def iteration(start, prompt, clock, n=1000, total="2000.00", decode="2.56s", stamped=True):
+def iteration(start, prompt, clock, n=1000, total="2000.00", decode="2.56s", stamped=True, later=""):
     """One pass of advanced_main: it starts `start` s after the engine's opening, `prompt` as the engine prints the time of
     the prompt, `clock` the printed "Init to first token" (None: an engine without it)."""
     return ((line(start - 0.55, "Creating conversation") + line(start, "Running single-turn conversation") if stamped else "")
@@ -33,7 +33,7 @@ def iteration(start, prompt, clock, n=1000, total="2000.00", decode="2.56s", sta
             + "  Init Phases (1):\n    - Total: 2000 ms\n" + f"    Init Total: {total} ms\n"
             + "  Time to first token: 0.51 s\n" + (f"  Init to first token: {clock} s\n" if clock else "")
             + f"  Prefill Turns (Total 1 turns):\n    Prefill Turn 1: Processed {n} tokens in {prompt} duration.\n"
-            + "      Prefill Speed: 2000.00 tokens/sec.\n  Decode Turns (Total 1 turns):\n"
+            + "      Prefill Speed: 2000.00 tokens/sec.\n" + later + "  Decode Turns (Total 1 turns):\n"
             + f"    Decode Turn 1: Processed 256 tokens in {decode} duration.\n      Decode Speed: 100.00 tokens/sec.\n")
 
 
@@ -49,19 +49,49 @@ def first_text_row(first, made, pieces, decode, cold=False, runtime="litert-lm",
     """The summary row of an iPhone record whose first text came after `first` ms: `made` tokens in `pieces` texts."""
     metrics = dict(promptTokenCount=21, promptTokensPerSecond=214.0, promptTokensPerSecondWallClock=21 / (first or 5900) * 1e3,
                    decodeTokensPerSecond=decode, generatedTokenCount=made, streamedChunkCount=pieces, firstTokenLatencyMS=first, coldRun=cold)
-    record = {"runtime": runtime, "task": task, "timestamp": f"2026-12-22T06:{minute:02d}:00Z", "model": {"id": model},
+    record = {"runtime": runtime, "engineVersion": "v0.21.0", "task": task, "timestamp": f"2026-12-22T06:{minute:02d}:00Z", "model": {"id": model},
               "device": {"systemName": "iOS", "modelIdentifier": "iPhone18,1"}, "metrics": metrics}
     return build_summary.device_row(os.path.join(ROOT, "results", "raw", "c", "device-jsonl", f"{minute}.json"), record, {})
 
 
 class Console(unittest.TestCase):
     def steps(self, text):
-        return [None if not s else round(s["firstStepMS"], 1) for s in parsers.litert_first_steps(text)]
+        return [round(s["firstStepMS"], 1) if "firstStepMS" in s else None for s in parsers.litert_first_steps(text)]
+
+    def test_the_opening_of_the_conversation_is_read_beside_the_step(self):
+        self.assertEqual([round(s["conversationMS"], 1) for s in parsers.litert_first_steps(TWO)], [550, 550])
+        self.assertNotIn("conversationMS", parsers.litert_first_steps(console(iteration(2.6, "500ms", "3.33", stamped=False)))[0])
+        # the record keeps the step alone
+        self.assertFalse([m for m in parsers.parse_litert_iterations(TWO) + [parsers.parse_litert(TWO)] if "conversationMS" in m])
+
+    def test_what_lies_before_an_engines_own_clock(self):
+        def before(runtime, system="Android", conditions=None, **metrics):
+            return build_summary.before_its_clock("none.json", {"runtime": runtime, "device": {"systemName": system}, "conditions": conditions or {},
+                                                               "metrics": {"firstTokenLatencyMS": 86.2, **metrics}})
+        made = {"engineReport": {"generator_ms": 236.6}}
+        self.assertEqual(before("onnxruntime-genai-cpu", conditions=made), 236.6)
+        # the whole time on record comes first, for every engine
+        self.assertEqual(before("onnxruntime-genai-cpu", conditions=made, questionToFirstTokenMS=323.0), 236.8)
+        self.assertEqual(before("executorch-xnnpack", questionToFirstTokenMS=90.2), 4)
+        self.assertEqual(before("executorch-xnnpack", questionToFirstTokenMS=86.2), 0)
+        # nothing on record, a whole that is shorter than its part, and another system: not known
+        self.assertEqual([before("executorch-xnnpack"), before("onnxruntime-genai-cpu", conditions={"engineReport": {}}), before("executorch-xnnpack", questionToFirstTokenMS=80.0),
+                          before("onnxruntime-genai-cpu", "macOS", made), before("litert-lm-gpu")], [None] * 5)
 
     def test_each_pass_counts_from_its_own_start(self):
         # pass 1: 3.33 s after the opening = 0.73 s after its start, 0.5 s of it the prompt; the 0.6 s between the engine
         # and the conversation are no part of the answer. The block of medians is no pass.
         self.assertEqual(self.steps(TWO), [230.0, 20.5])
+
+    def test_the_part_that_the_reply_clock_holds(self):
+        # the block is printed 11.6 s after the opening and the reply took 8.4 s, so its clock began at 3.2 s or before; the first token
+        # came at 3.33 s. A prompt turn of 60 ms after the reply lies between the two: the clock began that much earlier.
+        read = lambda **k: parsers.litert_first_steps(console(iteration(2.6, "500ms", "3.33", **k)))[0]  # noqa: E731
+        self.assertAlmostEqual(read(decode="8.4s")["firstStepInReplyMS"], 130, 1)
+        turn = "    Prefill Turn 2: Processed 2 tokens in 60ms duration.\n      Prefill Speed: 33.33 tokens/sec.\n"
+        self.assertAlmostEqual(read(decode="8.4s", later=turn)["firstStepInReplyMS"], 190, 1)
+        self.assertAlmostEqual(read(decode="8.9s")["firstStepInReplyMS"], 230, 1)      # never more than the step
+        self.assertEqual(read(decode="2.56s")["firstStepInReplyMS"], 0)                # other work after the reply: nothing is sure
 
     def test_the_durations_the_engine_prints(self):
         self.assertEqual([round(parsers._absl_ms(t), 3) for t in ("764.48ms", "1.92s", "1m2.5s", "980us")], [764.48, 1920, 62500, 0.98])
@@ -88,6 +118,8 @@ class Console(unittest.TestCase):
     def test_the_records_metrics_carry_it(self):
         self.assertEqual([m["firstStepMS"] for m in parsers.parse_litert_iterations(TWO)], [230.0, 20.5])
         self.assertEqual(parsers.parse_litert(TWO)["firstStepMS"], 20.5)
+        # a record keeps the step alone: what it held before this number does not change
+        self.assertFalse([m for m in parsers.parse_litert_iterations(TWO) + [parsers.parse_litert(TWO)] if "firstStepInReplyMS" in m])
         self.assertEqual(parsers.parse_litert(TWO)["firstTokenLatencyMS"], 510.0)    # the engine's computed number stays
         metrics, _, conditions = run_cell.warm_launch(TWO, (1000, 256))
         self.assertEqual((metrics["firstStepMS"], conditions["warmupIteration"]["firstStepMS"]), (20.5, 230.0))
@@ -106,10 +138,20 @@ class Summary(unittest.TestCase):
     def test_a_pass_and_the_warm_one_of_its_process(self):
         self.assertEqual(self.first(TWO, conditions={"iterationIndex": 1}), (230.0, 20.5, None))
         self.assertEqual(self.first(TWO, conditions={"iterationIndex": 2}), (20.5, 20.5, None))
+        # both passes in one record, its speeds from the second: with the number of the process beside it, and without
+        for more in ({"iterationIndex": 1}, {"iterationIndex": 3}, {}):
+            self.assertEqual(self.first(TWO, conditions={"nativeBenchmark": {"iterationsParsed": 2, "measuredIteration": 2}, **more}), (20.5, 20.5, None), more)
+        self.assertEqual(self.first(TWO, conditions={"nativeBenchmark": {"iterationsParsed": 2, "measuredIteration": 1}, "iterationIndex": 1}), (230.0, 20.5, None))
         # a launch with one record: its measured pass is the last one
         self.assertEqual(self.first(TWO), (20.5, 20.5, None))
         self.assertEqual(self.first(console(iteration(2.6, "500ms", "3.33"))), (230.0, None, None))
         self.assertEqual(self.first(TWO, system="Windows", conditions={"iterationIndex": 3}), (None, None, None))
+
+    def test_one_record_of_the_second_pass_uses_its_own_step(self):
+        conditions = {"iterationIndex": 1, "nativeBenchmark": {"measuredIteration": 2}}
+        self.assertEqual(self.first(TWO, conditions=conditions, firstStepMS=20.5), (20.5, 20.5, None))
+        self.assertEqual(self.first(TWO, conditions=conditions), (20.5, 20.5, None))
+        self.assertEqual(self.first(conditions=conditions, firstStepMS=20.5), (20.5, None, None))
 
     def test_a_record_without_its_log(self):
         self.assertEqual(self.first(firstStepMS=230.0), (230.0, None, None))
@@ -180,7 +222,7 @@ class Summary(unittest.TestCase):
         self.assertEqual((md.count(why), page.count(why)), (1, 2))
         self.assertEqual({(h["model_id"], h["ttft_left_out"]) for h in history}, {("org/none", why), ("org/one", "")})
         source = open(os.path.join(ROOT, "scripts", "render_leaderboard.py"), encoding="utf-8").read()
-        self.assertIn("{fmt(a['ttft'])}{ttft_note(a['ttft_left_out'])}{at.get('ttft_ms', '')} |", source)
+        self.assertIn("{marked_value(a, a['ttft'], fmt(a['ttft']))}{ttft_note(a)}{at.get('ttft_ms', '')} |", source)
 
     def test_a_prompt_speed_whose_runs_lie_far_apart_names_both_ends(self):
         """The median stays the number. Up to 1.8 times nothing is said."""
@@ -210,7 +252,7 @@ class Summary(unittest.TestCase):
         self.assertIn(f"prefill 36.0 tok/s (runs {said})", page)
         self.assertEqual((md.count("(runs 3"), page.count("(runs 3")), (1, 2))
         source = open(os.path.join(ROOT, "scripts", "render_leaderboard.py"), encoding="utf-8").read()
-        self.assertIn("{fmt(a['prefill'])}{prompt_note(a['prefill_apart'])}", source)
+        self.assertIn("{marked_value(a, a['prefill'], fmt(a['prefill']))}{prompt_note(a['prefill_apart'])}", source)
 
     def test_no_other_runtime_has_one(self):
         self.assertEqual(self.first(TWO, runtime="llama.cpp-gpu"), (None, None, None))

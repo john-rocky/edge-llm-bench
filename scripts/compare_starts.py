@@ -17,7 +17,7 @@ RUNS, COUNTED = 4, (2, 3, 4)  # of the task in a start, and those that make its 
 NUMBER = "The number of a start is the median of its runs 2 to 4; the first run never counts."
 ONE_START = (f"No order: too few starts. Each engine has 1, and an order needs {STARTS} of each that count: {STARTS - 1} more of each. Without --quick "
              f"each engine starts {STARTS} times.")
-# Speeds this close are the same speed; prompts or answers this far apart in length are not the same work (no_order).
+# Speeds this close are the same speed; answers this far apart in length are not the same work (no_order; prompts: prompts_unlike).
 MEDIANS_APART, TOKENS_APART = 0.05, 0.10
 REPLY_TOKENS = 32      # an engine whose reply is shorter is not called faster or slower (short_reply)
 # How far a speed may be off the clock (check_clock): CLOCK_APART times, and CLOCK_SPARE seconds when the engine's times add up
@@ -34,14 +34,15 @@ def in_turns(engines, number):
 # ---------------------------------------------------------------- the number of a start
 def counted(rows):
     """The rows whose numbers count: arm_row's own choice, without a run that ended badly or a reply that failed."""
-    return [row for row in rows if not render_leaderboard.run_ended_flags(row)
+    return [row for row in rows if str(row.get("first_ever")) != "True" and not render_leaderboard.run_ended_flags(row)
             and not (row["text_check"] or "").startswith("FAIL")]
 
 
 def start_row(runs):
     """The one place that makes a start's numbers: from {run: its row} to one row with the medians of the runs COUNTED."""
     rows = counted([runs[number] for number in COUNTED if number in runs])
-    if len(rows) < len(COUNTED):
+    if len(rows) < len(COUNTED) or any((render_leaderboard.fnum(row[metric]) or 0) <= 0
+                                       for row in rows for metric in ("prefill_tps", "decode_tps")):
         return None
     return dict(rows[0], **{name: str(statistics.median(float(row[name]) for row in rows))
                             for name in ("prefill_tps", "decode_tps", "ttft_ms") if all(row[name] for row in rows)})
@@ -130,7 +131,7 @@ def no_order(one, other, computer="PC", sides=2):
             return why
     for tokens, words in (("prompt_tokens", "prompts"), ("gen_tokens", "answers")):
         low, high = sorted(statistics.median(float(row[tokens]) for row in side.runs) for side in (one, other))
-        if high > low * (1 + TOKENS_APART):
+        if render_leaderboard.prompts_unlike(low, high) if words == "prompts" else high > low * (1 + TOKENS_APART):
             return f"their {words} are {low:.0f} and {high:.0f} tokens long"
     return None
 

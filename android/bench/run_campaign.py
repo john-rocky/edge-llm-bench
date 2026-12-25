@@ -904,7 +904,7 @@ def drafter_dev(cell):
     return f"{DEV_DIR}/models/{cell['model_id'].replace('/', '_')}_{name}" if name else None
 
 
-def planned_command(cell, own_link=True, bench_phase=None, flat_build=None, phone=None):
+def planned_command(cell, own_link=True, bench_phase=None, flat_build=None, phone=None, record=None):
     """Pure command construction: no downloads, probes, locks or device calls. own_link=False
     keeps a LiteRT-LM cpu / gpu side build on the flat model path (the DDP route: one job = one
     lab unit, so no other build's caches sit beside the copy, and the job command carries no
@@ -931,7 +931,8 @@ def planned_command(cell, own_link=True, bench_phase=None, flat_build=None, phon
                   if opts.get("engine-build") and cell["runtime"] != "executorch" else None)
     if own_link and cell["runtime"] == "litert-lm" and engine_dir and opts.get("backend") in ("cpu", "gpu"):
         model = side_model_path(engine_dir, model)  # the build's own link to the model (run_cell.side_model_path)
-    command, binary, sampler, _ = engine_command(
+    import run_cell
+    plan = run_cell.settings("android", run_cell,
         cell["runtime"], opts.get("backend"), model, cell["task"], prompt,
         int(budgets[cell["task"]]) if cell["task"] in budgets else None, limit, ctx,
         engine_dir=engine_dir, ynnpack=ynnpack_option(opts),
@@ -939,6 +940,9 @@ def planned_command(cell, own_link=True, bench_phase=None, flat_build=None, phon
         drafter=opts.get("drafter"), drafter_dev=drafter_dev(cell),
         two_pass=counts_second_pass(cell["runtime"], cell["task"]), ubatch=int(opts["ubatch"]) if opts.get("ubatch") else None,
         phone=phone, passes=1 if cell.get("first_pass_only") else None)
+    command, binary, sampler, _ = plan.command
+    if record is not None:
+        record.update(plan.record)
     mask = phone_settings.cpu_mask(cell["runtime"], phone, CPU_MASK)
     affinity = f"taskset {mask} " if mask else ""
     env = launch_env(engine_dir, opts.get("backend"), cell["runtime"], phone)

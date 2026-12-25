@@ -18,6 +18,7 @@ import time
 
 import fake_cloud
 import settings
+import run_ddp
 
 NAME = "cloud-week-stand-in"
 MADE_UP = "made-up numbers from the stand-in"
@@ -41,19 +42,18 @@ def new_folder():
 
 
 def week(scratch, results):
-    """The settings and the list of the run, and a file on the made-up Hub for every file that the list names."""
+    """The settings and the list of the run, with the models already in the made-up bucket."""
     fake = fake_cloud.Fake(scratch / "lab")
     (fake.folder / "index.json").write_text(json.dumps({"releases": [], "latest": {}}))     # no release newer than the pinned ones
     (scratch / LIST).parent.mkdir(parents=True)
-    # The rows of the first run without their pauses: a made-up phone does not get warm. No <list>.files.json goes beside the copy, so
-    # the hashes of the made-up files are asked from the Hub.
+    # Keep the published file identities so the page knows the bits. No model weights are needed.
     rows = re.sub(r" cooldown=\d+", " cooldown=0", Path(settings.ROOT, LIST).read_text())
     (scratch / LIST).write_text(rows)
-    for row in rows.splitlines():
-        words = row.split()
-        for word in words if words and not row.startswith("#") else ():
-            if word.startswith("file="):
-                fake.model(words[2], word[5:], f"a made-up model file in place of {words[2]}/{word[5:]}".encode())
+    files = Path(LIST).with_suffix(".files.json")
+    shutil.copyfile(Path(settings.ROOT, files), scratch / files)
+    for models in json.loads((scratch / files).read_text()).values():
+        for name, info in models.items():
+            fake.cached_model(f"{run_ddp.INPUTS}/models/{info['sha256']}/{name}", info)
     (scratch / settings.FILE).write_text(json.dumps({
         "project": "made-up-project", "bucket": "gs://made-up-bucket", "devices": ["m1q-36"], "new_models": False,
         "dollars_per_minute": settings.PRICE, "results": str(results.resolve())}))

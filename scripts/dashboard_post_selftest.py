@@ -2381,7 +2381,7 @@ def local_phone(tmp):
     with open(path) as fh:
         ok(p.returncode == 2 and "Results from Pixel phones are not published here." in p.stdout + p.stderr and fh.read() == original
            and sh(bench, "git", "rev-parse", "HEAD") == before and not sh(bench, "git", "ls-files"),
-           "the record stays on disk and out of the commit and index")
+           "publication fails without changing the record, committing it or staging it")
 
 
 def main():
@@ -2482,11 +2482,11 @@ def main():
     s1 = sitting(raw, 1, names=True)
     console = os.path.join(bench, s1[1], "console.txt")
     before_console = open(console).read()
-    h0 = head()
+    h0, lines0 = head(), ledger()
     rc, out = post(s1, "off", "--dry-run")
     ok(rc == 0 and "message: results 2026-10-01 Mac Studio (M4 Max) (Mac16,9)" in out,
        f"dry run exit {rc}, the message printed")
-    ok(head() == h0 and not os.path.exists(ledger_path) and open(console).read() == before_console
+    ok(head() == h0 and ledger() == lines0 and open(console).read() == before_console
        and not any(os.path.exists(os.path.join(bench, d, n)) for d in s1 for n in ("REVIEW.md", "text_screen.json"))
        and "would write text_screen.json" in out,
        "dry run: HEAD, the files (no scrub), the ledger, REVIEW.md and text_screen.json untouched (the checker's "

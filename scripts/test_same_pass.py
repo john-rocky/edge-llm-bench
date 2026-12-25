@@ -119,6 +119,11 @@ class SamePass(unittest.TestCase):
         row = self.row(self.runner_record([154.418], [57.3619, 48.4607]), None)
         self.assertEqual(self.rates(row), ("154.418", "48.4607", "prefill 1 of 1; decode 2 of 2"))
         self.assertEqual(round(float(row["decode_tps_mean"]), 4), 52.9113)
+        # the repetition before the one that counts: the phone slowed down in between, and an order has to hold for both
+        self.assertEqual(row["decode_tps_before"], "57.3619")
+        fall, best, last = arm_row([self.row(self.runner_record([154.418], [57.3619, 48.4607], i), None) for i in range(3)])["slowed"]["decode_tps"]
+        self.assertEqual([round(v, 3) for v in (fall, *best, *last)], [.845, 1.184, 1.184, 1.184, 1, 1, 1])
+        self.assertEqual(arm_row([self.row(self.runner_record([154.418], [48.4607, 57.3619], i), None) for i in range(3)])["slowed"], {})
 
     def test_the_runners_record_after_a_change_of_the_switch(self):
         # its generation rate is the second repetition: neither the mean nor the one the switch then names
@@ -240,6 +245,7 @@ class SamePass(unittest.TestCase):
             self.assertEqual((row["prefill_tps"], row["decode_tps"], row["bench_pass"]),
                              (tests[0]["samples_ts"][0], tests[1]["samples_ts"][1],
                               "prefill 1 of 5; decode 2 of 5 after 5 prompt passes"))
+            self.assertEqual(row["decode_tps_before"], tests[1]["samples_ts"][0])
             self.assertEqual((row["prefill_tps_mean"], row["decode_tps_mean"]),
                              (rec["metrics"]["promptTokensPerSecond"], rec["metrics"]["decodeTokensPerSecond"]))
 

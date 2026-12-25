@@ -1,6 +1,6 @@
 #!/bin/bash
 # Compiles EngineClock.swift alone and checks its arithmetic: the first token of a later pass on one engine is not
-# charged for the passes before it. Runs on the Mac and on Linux. SWIFTC names the compiler (default: swiftc).
+# charged for the passes before it, and what other programs used of a Mac is the whole less the engine. Runs on the Mac and on Linux. SWIFTC names the compiler (default: swiftc).
 set -eu
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 TMP="$(mktemp -d)"

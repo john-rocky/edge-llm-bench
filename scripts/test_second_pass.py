@@ -81,6 +81,26 @@ class Reply(unittest.TestCase):
 
 
 class ArmRow(unittest.TestCase):
+    def test_the_named_second_pass_has_a_move_from_the_first(self):
+        name = "2026-12-24-android"
+        records = [r for m, first, second in ((0, (80, 40, 250), (100, 36, 200)), (5, (82, 41, 244), (110, 37, 182)),
+                                              (10, (84, 42, 238), (120, 38, 167)))
+                   for r in launch(m, first, second, day="2026-12-24")]
+        older = record(15, 1, 200, 80, 100, day="2026-12-24", counted=None)
+        moves = {x["number"]: x for x in render_leaderboard.widths.state_moves(rows(records + [older], name))}
+        self.assertEqual({x["states"] for x in moves.values()}, {"after a start-up run, after a full pass"})
+        self.assertEqual(moves["reply speed"]["launches"], f"41.0 in {name} against 37.0 in {name}")
+        self.assertEqual(moves["time to the first word"]["launches"], f"244.0 in {name} against 182.0 in {name}")
+
+    def test_a_first_pass_left_out_of_the_table_gives_no_move(self):
+        name = "2026-12-24-android"
+        records = launch(0, (80, 40, 250), (100, 36, 200), day="2026-12-24")
+        first, later = rows(records, name)
+        for flags in ({"first_ever": "True"}, {"run_flags": "engine-exit-1"}, {"text_check": "FAIL"},
+                      {"cpu_capped": "true", "cpu_cap_drop_pct": "50", "cpu_cap_start_drop_pct": "50"}):
+            with self.subTest(flags=flags):
+                self.assertEqual(list(render_leaderboard.widths.state_moves([dict(first, **flags), later])), [])
+
     def test_the_second_pass_counts_and_the_first_stays_beside_it(self):
         a = arm_row(rows(sum(NEW, []), "2026-12-28-new-android"))
         self.assertEqual(render_leaderboard.headline_regime("android", TASK, a), "warm")

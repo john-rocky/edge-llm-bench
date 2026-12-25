@@ -283,8 +283,11 @@ PROV="$OUTPUT_DIR/provenance.txt"
     echo "arg: $ARG"
   done
   echo "sha256:"
+  # A diagnostic can split a buffered checksum line if both streams share the file.
   # every engine file record.witness reads: the flat build, a side build's in either layout (above), ExecuTorch's
-  sha256sum "$DIR"/litert_lm_main "$DIR"/litert_lm_advanced_main "$DIR"/llama-cli "$DIR"/llama-bench "$DIR"/llama-server "$DIR"/llama_two_pass.sh "$DIR"/*.so "$DIR"/engines/*/bin/* "$DIR"/engines/*/lib/*.so "$DIR"/engines/*/litert_lm_main "$DIR"/engines/*/litert_lm_advanced_main "$DIR"/engines/*/*.so "$DIR"/executorch-*/* "$DIR"/models/* "$DIR"/models/*/* "$DIR"/prompts/* ${TURNS:+"$TURNS"} 2>&1
+  sha256sum "$DIR"/litert_lm_main "$DIR"/litert_lm_advanced_main "$DIR"/llama-cli "$DIR"/llama-bench "$DIR"/llama-server "$DIR"/llama_two_pass.sh "$DIR"/*.so "$DIR"/engines/*/bin/* "$DIR"/engines/*/lib/*.so "$DIR"/engines/*/litert_lm_main "$DIR"/engines/*/litert_lm_advanced_main "$DIR"/engines/*/*.so "$DIR"/executorch-*/* "$DIR"/models/* "$DIR"/models/*/* "$DIR"/prompts/* ${TURNS:+"$TURNS"} 2> "$PROV.err"
+  cat "$PROV.err"
+  rm -f "$PROV.err"
 } > "$PROV"
 [ -n "$TURNS" ] && cp "$TURNS" "$OUTPUT_DIR/turns.sh"
 say "provenance written"

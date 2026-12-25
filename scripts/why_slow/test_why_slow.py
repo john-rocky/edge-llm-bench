@@ -1330,6 +1330,7 @@ class Launches(unittest.TestCase):
 
 class Orders(unittest.TestCase):
     """Which side is faster is said from the launches without a profiler, by render_leaderboard's rule, or not at all."""
+    NEAR = "no more than 10 % apart, and one program has been that far from itself here inside one set of runs"       # the line of a phone's processor (methodology/widths.tsv)
 
     def made(self, one, other, clock=1000, turns="abba", file="Qwen3-0.6B_dynamic_wi4b32_afp32.litertlm", shas=(None, None), threads={}):
         """(the two sides, their launches). one, other: tokens a second of each side's launches in their order."""
@@ -1383,7 +1384,8 @@ class Orders(unittest.TestCase):
         self.assertIn(": build b is faster (medians of 2 and 2 launches in turns).", self.said([19.3, 19.1], [25.8, 25.5]))
         self.assertIn(": build a is faster (", self.said([30.3, 30.1], [25.8, 25.5]))
         for words_, got in (("not measured in turns", self.said([19.3, 19.1], [25.8, 25.5], turns="aabb")),
-                            ("too near each other", self.said([25.0, 25.4], [25.8, 25.1])),
+                            (self.NEAR, self.said([25.0, 25.4], [25.8, 25.1])),
+                            ("the starts of the two overlap: 48.0 to 50.0 against 21.0 to 53.0 tok/s", self.said([48, 50, 49], [21, 53, 21.5])),
                             ("clock was already lowered", self.said([19.3, 19.1], [25.8, 25.5], clock=800)),
                             ("clock at the start was not recorded", self.said([19.3, 19.1], [25.8, 25.5], clock="-"))):
             self.assertIn("No order: ", got)
@@ -1395,7 +1397,7 @@ class Orders(unittest.TestCase):
         self.assertIn("is faster, each with its own file of the model (", self.said(*far, file="own.litertlm", shas=("x", "y")))
         self.assertIn("is faster (", self.said(*far, file="own.litertlm", shas=("x", "x")))
         self.assertIn("the model files", self.said(*near, file="own.litertlm", shas=("x", "y")))
-        self.assertTrue(self.said(*near, file="own.litertlm", shas=("x", "x")).endswith("No order: too near each other."))
+        self.assertTrue(self.said(*near, file="own.litertlm", shas=("x", "x")).endswith(f"No order: {self.NEAR}."))
 
 
 # ---- the script on the phone, then the page --------------------------------------------------------------------------
@@ -2297,6 +2299,35 @@ if sys.argv[1] == 'script': print(open({self.tmp!r} + '/script').read())
         self.assertAlmostEqual(decode["ms"], 5, delta=.05)         # the last run: 256 tokens at 200 a second
         self.assertEqual(decode["groups"][0]["words"], words.MATMUL)
         self.assertAlmostEqual(decode["groups"][0]["share"], 1, delta=.01)
+
+    def test_linux_profile_uses_the_same_prepared_weights(self):
+        import phone
+        import run_linux_cpu as runner
+        model = runner.Path(self.tmp) / "a.litertlm"
+        model.write_bytes(b"model")
+        self.patch(runner.cpu_weights, "root", lambda: runner.Path(self.tmp) / "weights")
+        self.patch(self.host, "perf_allowed", lambda: None)
+        self.patch(runner, "machine", lambda: ({}, {"cpuThreads": 2, "cpusAllowedList": "0,1"}))
+        self.patch(runner.engines, "install", lambda runtime, asset, folder: (folder, asset["tag"]))
+        self.patch(phone, "own_model", lambda *args: str(model))
+        self.program("perf", "print('profile')")
+        logs = []
+
+        def runs(argv, env, log, wait, cpus):
+            path = runner.Path(argv[argv.index("--cache-dir") + 1]) / "a.xnnpack_cache"
+            logs.append(log.name)
+            if path.exists():
+                log.write_text(f"XNNPack weight cache loaded from '{path}'")
+            else:
+                path.write_bytes(b"weights")
+                log.write_text(f"XNNPack weight cache build for '{path}'")
+            yield {}, None, {}, {}, False
+        self.patch(runner, "litert_runs", runs)
+        rec = record("litert-lm", runner.engines.releases()["litert-lm"]["tag"], "org/a", model.name)
+        rec["device"] = {"modelIdentifier": "Xeon", "systemName": "Linux"}
+        out = os.path.join(self.tmp, "run")
+        self.host.linux(self.host.sides_for(rec, [], []), self.args(), self.host.Keep(out))
+        self.assertEqual(logs, ["a-cache.log", "a-control.log", "a-functions.log"])
 
     def test_a_dry_run_on_linux_goes_past_perf_and_downloads_nothing(self):
         import phone

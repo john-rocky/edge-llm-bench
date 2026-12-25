@@ -3,7 +3,8 @@
 Runs the `windows` rows of a cells file on a Windows PC reached over SSH, one fresh engine process per run, and
 writes the same `schema/result.v1.json` records as benchmarks on the other platforms.
 
-To compare one model on the PC you sit at, you need none of this: [compare.md](../docs/compare.md#on-a-windows-pc).
+To compare one model on the PC you sit at, see [compare.md](../docs/compare.md#on-a-windows-pc).
+That command and the weekly lists use the same [CPU weight cache rule](#googles-package) for the LiteRT-LM Python package.
 
 | file | what it does |
 |---|---|
@@ -220,11 +221,46 @@ A run is one record, and its speeds are the middle one of passes 2 to 4, for the
 keeps the passes in `conditions.launchPasses`: `pass`, the three speeds, the two token counts, `endReason`, `flags`.
 LiteRT-LM's are 1 to 5, llama.cpp's 2 to 5, and `samples_ts` in `conditions.launches` has all ten repetitions. The fifth pass
 is in no number; it shows whether a launch was still getting faster. A run with a flag keeps its passes and has no speed.
-The first run of a row builds the engine's or the driver's caches (`conditions.launchFirstEver`, `metrics.firstEver`) and
-counts in no number, except for llama.cpp on the CPU, which builds none: `runs=4` gives three that count. A llama.cpp record
-without `launchPasses` is an older one. With `-r` in its commands it holds the last repetition of each launch, the one with a
-whole pass before it (`methodology/fairness-rules.md` same-pass-rule); without, it holds the mean of five, and the summary
-reads the repetition that counts from its log. A llama.cpp label needs its `llama_bench_files` in `windows/engine-pins.json`.
+Allow `runs=4` for three counted launches when one prepares caches (`conditions.launchFirstEver`, `metrics.firstEver`).
+llama.cpp on the CPU builds none.
+
+Work that other programs do beside a launch takes it out of no number. Where a job made a launch again because of it, the earlier
+one lies in `host-logs/<invocation>/disturbed/`, the last one's JSON names it with the reason (`repeated`), and both have a
+record; the earlier one's says the reason (`conditions.madeAgainFor`). That holds for a login to the PC too, and the number says
+during how many of its launches there was one. A failed launch that the job repeated has no record.
+For a local LiteRT-LM build the earliest successful launch marks the cache build.
+llama.cpp's prompt and reply are separate launches. One may have run more often than the other. The k-th
+of each by the clock are run k, and the last runs of a row have a prompt or a reply alone. A llama.cpp label
+needs its `llama_bench_files` in `windows/engine-pins.json`.
+
+An older record has no `conditions.launchPasses`. LiteRT-LM's holds the second of two iterations. llama.cpp's holds the mean of
+five repetitions where its commands have no `-r`, and the summary reads the middle one of the same three from its log
+(`methodology/fairness-rules.md` same-pass-rule). A record with too few repetitions keeps one, and its cell says
+`(one repetition only)`.
+
+`--native-passes 4` leaves out the fifth pass of both engines, which no number reads; for a list with slow rows.
+
+### Google's package
+
+A LiteRT-LM row with `engine=package` runs Google's own wheel for Windows, `litert-lm-api` on PyPI, instead of the program that
+`windows/build_litert_lm.ps1` builds. `windows/litertlm_package_windows.py` runs all passes in one process.
+
+`conditions.engineSettings.cache_dir` says `directory` on the CPU and `:nocache` on the GPU.
+On the CPU, only launches that log a load of an unchanged weight cache count. Any launch that writes it is out,
+including a repeat. The log and the files before and after each launch give `conditions.engineCache.xnnpackWeightCache`
+(`built`, `loaded` or `absent`). The GPU package leaves caching off. A comparison keeps its own files across runs.
+A job shares a private folder per model between tasks and removes its weights on exit. Allow one model file's size
+per CPU model above the free space minimum (5 GB for a standalone job).
+
+`litert-lm-package` in `windows/engine-pins.json` names the wheel, its sha256 and the sha256 of `litert-lm.dll` in it, and the folder under
+`<root>\engines` where all of it lies: the wheel, its contents unpacked in `package\`, the worker and `engine_settings.py` beside them, `py\` (a link to
+Python 3.11 or later) and `pyreal\` (a copy of `python.exe`). Nothing is installed. A row with `adapter=igpu` starts the copy, because
+Windows keeps its GPU preference under the whole path of a program; `BENCH_WINDOWS_PYTHON_HOME` names the Python it belongs to.
+
+On the CPU the engine chooses between YNNPACK and XNNPACK by what is in the model file. `ynnpack_by_file` holds what one run of each file
+showed. To add a file, run it once and read `Replacing ... with delegate (YNNPackDelegate)` in its log. A launch does not count when its log
+shows the other state, when the wheel or the library is not the pinned one, when a thread count was passed, when a pass is missing, or
+when a GPU row ran on another GPU or names none.
 
 ### Several passes of a text task
 
@@ -288,25 +324,25 @@ an older one over), leave the two variables unset, and remove it at the end.
 **The weekly lists run without the machine that sent them.** `windows/run_week.ps1` runs on the host, decides whether it is
 free and quiet, sets and removes the marker file above, and runs each list with `run_job.ps1 -Undisturbed`;
 `scripts/windows_week.py` sends the folder and fetches it at the end (docs/dashboard-recurring-job-v1.md, section 22).
-With `-Undisturbed` a run is kept only when no SSH connection reached the host inside it, adb.exe and the network were idle
-during it (`conditions.otherWork`: a file on its way to a phone needs no connection to this host), free memory never fell below
-4 GiB (`conditions.freeMemoryGiB`, read twice a second), the other programs together used less than 4 cores on average
+With `-Undisturbed` a run is made again when an SSH connection reached the host inside it, adb.exe or the network was busy
+during it (`conditions.otherWork`: a file on its way to a phone needs no connection to this host), free memory fell below
+4 GiB (`conditions.freeMemoryGiB`, read twice a second), the other programs together used at least 4 cores on average
 (`conditions.othersInside`, from each process's own processor time, by class: Windows' own, the
-bench's tools, others; the names stay on the host in `others-at-work.log`), and Windows' search indexer was not at work right before or after it.
-A run after the first of its row that had to build its model's GPU caches does not count either (a run of the same model on the
+bench's tools, others; the names stay on the host in `others-at-work.log`), or Windows' search indexer was at work right before or after it.
+A run after the first of its row that had to build its model's GPU caches is also in no number (a run of the same model on the
 other GPU takes them away): it is made again, with the caches there. When that does not come about it stays, in no number, and the
 row keeps its other runs.
-None starts with less than 12 GiB free. Another run is made again, `-Repeats` times at most (default 2); the ones moved aside
-are in the log dir's `disturbed\`, and the kept run's record names them (`conditions.repeated`). A run waits for others' work
-as below. Windows' own work (the indexer, and for an NPU or Intel GPU row whatever uses the GPU and NPU engines) puts it
+None starts with less than 12 GiB free. A run is made again `-Repeats` times at most (default 2). The ones moved aside are in
+the log dir's `disturbed\`, and the last run's record names them (`conditions.repeated`). Successful earlier attempts have
+their own records with `conditions.madeAgainFor`. A run waits for others' work as below.
+Windows' own work (the indexer, and for an NPU or Intel GPU row whatever uses the GPU and NPU engines) puts it
 off to the end of the list, where all such runs together wait `-WindowsWaitMinutes` (default 45). What still did not run
 is in `left-out.json` with the reason, and the job ends `OK`.
 
 A list of the 1,024 / 256 task alone runs with `-RepeatBesideOthers` as well: a run is also made again when other programs used
 half a core or more (a whole core for a GPU or NPU row) in the second before or after it, or 0.6 of a core on average inside it
 (two for a GPU or NPU row, where the driver's own work counts too), `-Repeats` times at most and only while the rest of the list still ends by `-StopAt`. When it is not made again, the run stays and counts, and its record says so:
-`conditions.othersBeside` has the cores before and after, both lines, and `notAgain` with the reason. The run it replaced is in
-`conditions.repeated` like every other one.
+`conditions.othersBeside` has the cores before and after, both lines, and `notAgain` with the reason.
 
 In every weekly list a run on the processor starts 90 seconds at the earliest after a run of 15 seconds or more on a GPU
 (`-AfterLongGpuSeconds`): right behind one the processor keeps a lower clock for the better part of a minute. How many runs on
@@ -335,7 +371,7 @@ at 88, 88 and 94 %, while a read of the processes' CPU time over the same second
 
 Each record also carries two reads the job took on the host around its engine process: the SSH connections that
 reached the host meanwhile (`conditions.sshConnections`) and the logical processors' counters over it
-(`conditions.hostCpu`); nothing in the harness judges either. `conditions.sshConnections` holds the SSH connections the
+(`conditions.hostCpu`); neither takes a run out of a number, and the pages say during how many launches there was a login. `conditions.sshConnections` holds the SSH connections the
 host's sshd accepted from the run's start to its end: their number (`accepted`) and each one's second into the run
 (`atSeconds`), read after the run from the host's `OpenSSH/Operational` event log, where OpenSSH writes one `Accepted`
 event per connection; a session opened before the run and still open during it is not counted. The executor's wait

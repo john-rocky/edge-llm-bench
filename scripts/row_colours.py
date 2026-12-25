@@ -1,0 +1,259 @@
+"""The colours of a row: green, red, grey and the sign ※, for every surface that marks a number (the tables, ./bench compare, the page). This is the one
+place that decides them. render_leaderboard.py says which of two numbers is ahead and how well that is known; here is only what is painted.
+How far apart two numbers may be and still have one colour stands in methodology/widths.tsv (widths.py)."""
+import collections
+import itertools
+from fractions import Fraction
+
+import run_flags
+import widths
+
+NUMBERS = widths.NUMBER     # memory has no colours
+CLEAR = 5       # % between two numbers of one colour that need no word
+WIDE = "the same file moves this much from launch to launch on this kind of device"
+UNTIMED, NOT_TIMED = "estimated: the first word was not timed in this run", "first output token was not timed"
+# A few words for a note below a table: the beginning of a reason (not_ranked, undecided) and what the note says of it
+NOTE_WORDS = (
+    ("other programs ran beside", "other programs ran beside it"), ("the model files are not known", "bits not known"),
+    ("measured on different days", "measured on different days"), ("measured in different sessions", "measured in different sets of runs"),
+    ("not the same context length", "different context lengths"), ("the context length was not recorded", "context length not recorded"),
+    ("not timed in the same state", "timed in different states"), ("taken in unlike states", "timed in different states"), ("not the number of threads", "other number of threads"),
+    ("not the same wording", "different wordings of the text"), ("the model file of one side is not published", "a file nobody can download"),
+    ("an older export", "an older model file"), ("a model file made for one context length", "a file for one length"),
+    ("llama.cpp ran its general Android build", "another build not tried"), ("llama.cpp may be faster here with", "another file not tried"),
+    ("a model file runs with the context length", "different context lengths"), ("the context length that a model file runs with", "context length not recorded"),
+    ("a mixture of experts with weights", "bits not known"),
+    ("more threads than cores", "more threads than cores"), ("a release that reads a long prompt", "slow release for long prompts"),
+    ("still rising", "still getting faster"),
+    ("whether anybody can download", "file perhaps not public"), ("each of the launches of one side also built", "built its cache each time"),
+    ("the faster side leaves", "time missing from the call"), ("by the wall clock", "the wall clock gives too little lead"),
+    ("the slower side lost speed", "slower from pass to pass"),
+    ("the two clocks of one side's reply disagree", "two clocks do not agree"),
+    ("the launches of one side are not one build", "more than one build"), ("one side thinks before it answers", "one side thinks first"),
+    ("one engine keeps the tag", "first words counted differently"), ("no reply of", "first words counted differently"),
+    ("with ", "too few starts"), ("measured with", "too few starts"), ("one side has fewer than", "too few runs"),
+    ("its library misreads this phone's cache", "slow release for long prompts"), ("too low: run with", "more threads than cores"),
+    ("it started a new engine for every pass", "a new engine every pass"), ("the reply slows as the context fills", "slows as the text grows"),
+    ("the side with the higher prompt speed was not ahead", "first word says otherwise"), ("MLX 0.33.0 repairs a slow step", "newer version not measured"),
+    ("another public form of", "another form measured faster"), ("MLX's Python package writes faster", "another form writes faster"), ("a Q4_0 file of the same model", "another file runs faster"), ("one side has a single launch", "a single start"), ("a model of 12 GB or more", "not measured in turns"),
+    ("the size of a model file is not known", "not measured in turns"), ("the reply had not the same number", "replies of different lengths"),
+    ("a reply ended before", "a reply ended early"), ("a reply was longer", "a reply ran too long"), ("the prompt had not the same number", "prompts of different lengths"),
+    ("it is not known where this runtime's prompt clock stops", "prompt clock not known"), ("the number of the", "token count not recorded"), ("the first token was not timed by the same clock", "timed by different clocks"),
+    ("the phone was already hot when a counted run began", "phone was hot"),
+    ("a launch did not start at the heat state nominal", "started warm"), ("the processor's clock", "clock at the start"))
+BUILT_CACHE = "each of the launches of one side also built the engine's file cache"
+# Reasons between two numbers that _of_itself says of the one they concern
+SAID_OF_ONE = ("a reply repeats itself", "one reply went", "the clock's ceiling fell", "older version")
+MANY = {"decode_tps": "reply speeds", "prefill_tps": "prompt speeds", "ttft_ms": "times to the first word"}
+RowMarks = collections.namedtuple("RowMarks", "marks why notes note pairs wide uncompared reasons", defaults=((), ()))
+
+
+def note_words(why):
+    """The three to five words of a note below the table for one reason of row_marks; the whole reason belongs to the end of the page."""
+    if _of_bits(why):
+        return "files of different bits"
+    known = (*NOTE_WORDS, (board.OVERLAP, "the runs overlap"), (board.SCATTER, "the runs lie far apart"), (board.NEAR_FIRST, "too near to tell"))
+    return next((says for begins, says in sorted(known, key=lambda x: -len(x[0])) if why.startswith(begins)), "not measured the same way")
+
+
+def width(plat, where, metric, task="", device=""):
+    """How many % two numbers of a row may be apart and still have one colour: how far the same file moves from launch to launch on that kind of device
+    (methodology/widths.tsv; the short chat has lines of its own), in one set of runs or in two: what two days may do is said by the ※. None = the same
+    file can be more than twice as fast as itself there: such numbers are not compared. A public NPU without a line uses the GPU line."""
+    at = "GPU" if where == "NPU" and not widths.local_phone(plat, device) and widths.line(plat, where, metric, task, device) is None else where
+    percent = widths.width(plat, at, metric, task, device)
+    return None if percent is None or percent > 100 else Fraction(str(percent))
+
+
+def row_legend(task="", device=""):
+    """The words below a table that has these colours, with the widths of the file; task: "short-chat" for a table of short chats."""
+    def span(plats, places):
+        some = [percent for plat in plats for at in places for m in NUMBERS if (percent := width(plat, at, m, task, device)) is not None]
+        if not some:
+            return "no comparison"
+        return " to ".join(dict.fromkeys(f"{float(x):g}" for x in (min(some), max(some))))
+    others = [plat for plat in widths.KIND if plat != "android"]
+    if widths.task_kind(task) == widths.CHAT:
+        reply = width("android", "CPU", "decode_tps", task, device)
+        same = (f"About the same in the short chat: within {span(others, ('CPU', 'GPU', 'NPU'))} % (Android phones: {span(['android'], ('CPU', 'GPU', 'NPU'))} %), because the same "
+                "run differs that much from launch to launch. ")
+        if reply is not None:
+            same += f"Android CPU: {float(reply):g} % for replies. "
+    else:
+        same = (f"About the same: within {span(others, ('CPU', 'GPU'))} % (Android phones: {span(['android'], ['CPU'])} % on the CPU, {span(['android'], ['GPU'])} % on the GPU, where "
+                "the same run differs that much from launch to launch). ")
+    return (same + "Green and bold: nobody on this processor is faster by more than that (numbers that are about the same are all green). Red: nobody is "
+            "clearly slower. No colour: in between. ※: not measured the same way as the others; the note stands below the table. Grey: left out of the colours; the "
+            "note below the table says why.")
+
+
+def row_marks(plat, task, line, metric="decode_tps", digits=2, outside=None, unlike=None, estimate=None):
+    """The colours of one row. Only numbers of one processor are held against each other. line: {key: (arm, arm_row result)}, every number that the
+    row shows for this metric. estimate: {key: value}, the one number by which a prompt speed is painted whose first word was not timed and which the
+    table prints as a range; without it such a number goes by ordered_number, never by its upper end.
+    -> RowMarks(marks, why, notes, note, pairs, wide, uncompared, reasons).
+    marks: {key: "best" (green), "worst" (red) or "grey"}. Green: no other number is better by more than the line (width), so numbers that are alike
+    are all green, and so is a whole row of them. Red: not green, no other number is worse by more than the line, and every green one is better by
+    more than the line: near a green number the red gives way, and the green stays. One number alone has no colour, and memory has none.
+    why: {key: reason} of each grey number: _wrong_itself, or `outside`: {key: why}, what a caller knows. It takes no colour from the others.
+    A colour that order() and about_the_same() do not carry stays, and a ※ says so, with (a few words for below the table, the whole reason for the end
+    of the page). notes: {key: [such pairs]}, the ※ beside a number, for what concerns that number alone: other bits, other programs, a file that nobody
+    can download, an older version, a reply that repeats itself, an estimate, or `unlike`: {key: why}, a caller's own words. note and wide: one such pair
+    or None, the ※ beside the model's name, for what concerns the row: note, as two days; wide, where two green numbers are more than 5 % apart.
+    table_note takes out what holds for most rows of a table.
+    uncompared: sentences, () = none: where width() is None, the numbers of that processor have no colour but grey, no order and no reason for a ※ of the
+    row; table_note says such a sentence once. reasons: the few words of every reason for the row, note's own first; so table_note calls no row an exception
+    that has the reason too.
+    pairs: {(key, key): "order", "same" or "numbers" = by the numbers only}, both ways round. Sentences and counts about runtimes come from these and
+    never from the colours."""
+    outside, unlike, estimate = outside or {}, unlike or {}, {k: v for k, v in (estimate or {}).items() if v is not None}
+    value = {k: Fraction(str(round(v, digits))) for k, one in line.items() if metric in NUMBERS and (v := painted(plat, task, one, metric, estimate.get(k))) is not None}
+    judged = board.settled(plat, task, {k: line[k] for k in value})
+    why = {k: reason for k in judged if (reason := outside.get(k) or _wrong_itself(plat, task, judged[k], metric))}
+    marks, notes, pairs, of_row, others, wide = dict.fromkeys(why, "grey"), {}, {}, collections.Counter(), collections.Counter(), None
+    uncompared, rows = (), collections.defaultdict(list)
+    for key in judged:
+        if key not in why:
+            rows[board.place(plat, line[key][0])].append(key)
+    for where, keys in rows.items():
+        own = {k: ([(unlike[k], unlike[k])] if k in unlike else []) + _of_itself(plat, task, judged[k], metric, k in estimate) for k in keys}
+        if len(keys) > 1:
+            device = judged[keys[0]][1].get("device", "")
+            if (percent := width(plat, where, metric, task, device)) is None:
+                uncompared += (f"The {MANY[metric]} on the {where} are not compared: two runs of the same file differ too much there.",)
+                pairs.update(dict.fromkeys(itertools.permutations(keys, 2), "numbers"))
+                notes.update({k: said for k, said in own.items() if said})
+                continue
+            ahead = {(k, o) for k, o in itertools.permutations(keys, 2) if _better(value[k], value[o], metric, percent)}
+            green = [k for k in keys if not any((o, k) in ahead for o in keys)]
+            red = [k for k in keys if k not in green and not any((k, o) in ahead for o in keys) and all((g, k) in ahead for g in green)]
+            marks.update({**dict.fromkeys(green, "best"), **dict.fromkeys(red, "worst")})
+            if any(_better(value[k], value[o], metric, CLEAR) for k, o in itertools.permutations(green, 2)):
+                low, high = (f"{float(some(value[k] for k in green)):,g}" for some in (min, max))
+                wide = wide or (WIDE, f"{WIDE}: {low} and {high} are both green, because numbers up to {float(percent):g} % apart count as about the same here")
+        odd = _other_bits(judged, keys)
+        for k, o in itertools.combinations(keys, 2):
+            says, reasons = _known_of(plat, task, judged[k], judged[o], metric, digits)
+            pairs[k, o] = pairs[o, k] = "numbers" if {k, o} & {*unlike, *estimate} else says      # no order was read from an estimate
+            if says != "numbers":
+                continue
+            coloured = {k, o} & set(marks)
+            left, told, read = [], own[k] + own[o], board.read_from(plat, task, judged[k], judged[o], metric, digits)[:2]
+            for w in reasons:
+                if w == board.SAMPLER_COST:
+                    continue  # the table explains the draw once
+                if told and (w.startswith(SAID_OF_ONE) or NOT_TIMED in w or any(whole.removeprefix("the ") in w for _, whole in told)):
+                    continue        # _of_itself has said it, beside the number that it concerns
+                whose = [x for x in (k, o) if x in odd] if _of_bits(w) else [
+                    x for x, one, other in ((k, *read), (o, *read[::-1])) if _concerns(plat, task, one, other, w, metric)]
+                few = "other bits" if _of_bits(w) else note_words(w)
+                for x in whose if coloured else ():
+                    if not any(few == words or w == whole for words, whole in own[x]):        # one without a colour too: the other one's colour stands on it
+                        own[x].append((few, w))
+                if not whose:
+                    left.append(w)
+            (of_row if coloured else others).update(list(dict.fromkeys(left)))
+        notes.update({k: said for k, said in own.items() if said})
+    most = max(of_row, key=of_row.get, default=None)        # the reason that most pairs share, the first where several do
+    reasons = tuple(dict.fromkeys(note_words(w) for w, _ in (*of_row.most_common(), *others.most_common())))
+    return RowMarks(marks, why, notes, most and (note_words(most), most), pairs, wide, uncompared, reasons)
+
+
+def table_note(rows):
+    """rows: {name of the row: its RowMarks}, one table -> (sentences, {name: a few words}). Where one reason for a whole row holds for more than half of the
+    rows, one sentence says it and names the others, and no row keeps a ※ beside its name for it; "" = no reason does. That numbers are not compared is said once, however few
+    rows it holds for."""
+    sentences = list(dict.fromkeys(itertools.chain(*(got.uncompared for got in rows.values()))))
+    rows = {name: got for name, got in rows.items() if not got.uncompared or {"best", "worst"} & set(got.marks.values())}
+    said = {name: [pair[0] for pair in (got.note, got.wide) if pair] for name, got in rows.items()}
+    for words in dict.fromkeys(itertools.chain(*said.values())):
+        others = [name for name, got in rows.items() if words not in (*said[name], *got.reasons)]
+        if len(others) * 2 >= len(rows):
+            continue
+        what = (f"green numbers of one row lie more than {CLEAR} % apart: " if words == WIDE else "the numbers in this table were "
+                if words.startswith(("measured", "not measured", "timed")) else "this holds for every row of this table: ") + words
+        listed = " and ".join(filter(None, (", ".join(others[:-1]), *others[-1:])))
+        sentences.append(f"Except for {listed}, {what}." if others else f"{what[0].upper()}{what[1:]}.")
+        said = {name: [w for w in some if w != words] for name, some in said.items()}
+    return " ".join(sentences), {name: "; ".join(some) for name, some in said.items() if some}
+
+
+def _better(one, other, metric, percent):
+    """Is the first number better by more than so many %? Of two fractions, so that 105 is not more than 5 % above 100."""
+    high, low = (one, other) if metric.endswith("_tps") else (other, one)
+    return high * 100 > low * (100 + percent)
+
+
+def painted(plat, task, one, metric, estimate=None):
+    """The value that a number is coloured by, and so the one that a table prints large: the caller's estimate, else the number its orders are read
+    from, else the one on record; None = there is none."""
+    if estimate is not None:
+        return estimate
+    value = board.ordered_number(plat, task, one, metric)
+    return one[1]["prefill"] if value is None and metric == "prefill_tps" else value
+
+
+def _wrong_itself(plat, task, one, metric):
+    """Why a number is out of the colours of its row whatever stands beside it, "" = it is in: its reply is no language, empty or not about the question
+    at all, or it is known to be another number than the row says (render_leaderboard.known_wrong; llama.cpp's prompt clock in the test app). Nothing else
+    leaves a number out."""
+    if metric == "prefill_tps" and one[1].get("prompt_clock_early_n"):
+        return board.WRONG_CLOCK
+    if wrong := board.known_wrong(plat, task, *one, metric):
+        return wrong
+    told = run_flags.reason_words(board.headline_reply(plat, task, one[1], "told"))
+    return told if any(run_flags.SAID[c] in told for c in (run_flags.NO_PROMPT, run_flags.BROKEN, run_flags.OFF_TASK)) else ""
+
+
+def _of_itself(plat, task, one, metric, estimated):
+    """What a number that keeps its colour has to say of itself whatever stands beside it: [(a few words, the whole reason)]."""
+    a, words = one[1], board._asked(plat, task, *one, metric).get("words", [])
+    told = "" if a.get("every_reply") else run_flags.reason_words(board.headline_reply(plat, task, a, "told"))      # where every engine's reply is like that, the model does it
+    said = "the reply repeats itself" if run_flags.SAID[run_flags.REPEATS] in told else next((s for s in run_flags.SAID.values() if s in told), told)
+    out = [(board.NO_RELEASE, board.NO_RELEASE)] if board.release_mark(a) else []
+    if told:
+        out.append((said, told))
+    out += [(f"older version {a['engine']}", f"older version: {a['engine']}")] if any(w.startswith("older version") for w in words) else []
+    if a.get("ceiling_fell") or a["slowed"].get(metric):
+        out.append(("slowed down by heat in this run", a["ceiling_fell"]) if a.get("ceiling_fell") else ("slowed down in this run", board.slowed_words(a, metric)))
+    untimed = [w for w in {"prefill_tps": a["prompt_words"], "ttft_ms": a["ttft_words"]}.get(metric) or [] if NOT_TIMED in w] + [UNTIMED] * estimated
+    return out + [(UNTIMED, w) for w in untimed[:1]]
+
+
+def _of_bits(why):
+    """Is this reason between two numbers that their files have different bits?"""
+    return (" bits" in why or why.startswith("the model file")) and "not known" not in why and "not published" not in why
+
+
+def _concerns(plat, task, one, other, why, metric):
+    """Is this reason between two numbers about the first one alone: what held it back when it was timed (programs beside it, a setting or a release
+    that is known to be slow), a fall in its own runs, its build, a file that nobody can download or an older one, an open question about it?"""
+    a = one[1]
+    if "beside the other side" in why:      # a difference between the two: the one with more beside it
+        return (a["beside_mean"] or 0) >= (other[1]["beside_mean"] or 0)
+    known = [*(w for w, *_ in board.held_back(plat, task, one, metric, other)), board.slowed_words(a, metric), board._disturbed(plat, *one), board._build_lacks(plat, one, metric),
+             board._out_of_reach(a), board._older(plat, *one), *board._asked(plat, task, *one, metric).get("words", [])]
+    known += [w for w, so in (("the launches of one side are not one build", a["builds"] > 1), (BUILT_CACHE, a.get("cache_launches"))) if so]
+    return any(w and why.startswith(w) for w in known)
+
+
+def _other_bits(judged, keys):
+    """The numbers whose files have other bits than those of more than half of the row; none where no bits are the row's own: then it concerns the row."""
+    alike = {k: sum(o == k or board.bits_apart(judged[k][1], judged[o][1]) == [] for o in keys) for k in keys}
+    return {k for k in keys if alike[k] < max(alike.values())} if max(alike.values()) * 2 > len(keys) else set()
+
+
+def _known_of(plat, task, one, other, metric, digits):
+    """What the order function says of two numbers of a row -> ("order", []), ("same", []) or ("numbers", reasons). An order of two numbers that were timed in two states
+    is "numbers", with the words that it carries: it stands, and no sentence or count of proven orders takes it."""
+    got = board.order(plat, task, one, other, metric, digits)
+    if got and got[1] == board.SAME_BITS:
+        reasons = [w for w in board.not_ranked(plat, task, one, other, metric, digits) if w.startswith(board.UNLIKE_STATES)]
+        return ("numbers", reasons) if reasons else ("order", [])
+    reasons = board.not_ranked(plat, task, one, other, metric, digits)
+    if not got and board.about_the_same(plat, task, one, other, metric, digits) and not any(w.startswith(("the model file", "a model file", "an older export")) for w in reasons):
+        return "same", []
+    return "numbers", reasons or (["the model files have different bits"] if got else [board.undecided(plat, task, one, other, metric, digits)])
+
+
+import render_leaderboard as board  # noqa: E402  (last: either of the two files can be the first one that is loaded)

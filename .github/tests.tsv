@@ -36,6 +36,7 @@ leaderboard-check	4	python scripts/test_run_flags.py	how a run ended: every flag
 leaderboard-check	1	python scripts/test_beside_failures.py	a newer release that failed beside the pinned one: which launches are its own failures
 leaderboard-check	3	python scripts/test_results_without_job.py	the summary, the tables and what the page reads, with a weekly job that does not start (no network, no device)
 leaderboard-check	2	python scripts/test_same_pass.py	which repetition of a llama-bench test counts, from the record to the tables
+leaderboard-check	16	python scripts/test_engine_settings.py	what the tools pass to an engine and record for the summary
 leaderboard-check	2	python scripts/test_same_state.py	what an engine had done before the counted pass, from the summary to the mark in the tables
 leaderboard-check	40	python scripts/test_remeasure.py	./bench remeasure: which runs would give more pairs of numbers an order (made-up rows; no device)
 leaderboard-check	1	python scripts/test_machine_state.py	the state of the machine beside a number: Low Power Mode, other programs, heat, battery (made-up records)
@@ -113,13 +114,13 @@ phone-nights-selftest	1	python scripts/test_beside_turns.py	which lists take a n
 phone-repeats-selftest	429	python scripts/repeat_moved_selftest.py	what a new version changed is measured again on another night, and its first night (made-up phones; whole weeks)
 weekly-job-selftest	1	python scripts/test_cell_gate_fell.py	a reply that fell to a small share of what the file does on that phone (launches from the records)
 page-job-selftest	22	python scripts/page_job_selftest.py	page job (temp git repos, stub ssh and stub host; no device, no network)
-page-job-selftest	11	python scripts/cloud_week_import_selftest.py	a finished folder of the weekly lab-phone run into results/raw (test folders made from shipped records, temp git checkouts; no device, no network)
+page-job-selftest	12	python scripts/cloud_week_import_selftest.py	a weekly phone folder or archive into results/raw (test folders made from shipped records, temp git checkouts; no device, no network)
 page-job-selftest	18	python scripts/gap_fill_selftest.py derive page_day page_clone classes jobs tasks monthly file_tokens no_test records changed_week sittings week_first storage by_day battery plan_form daily bad_cell long_run weeks_pixel8a_24	gap runs (made-up phones, a Pixel 8a through whole weeks). Too long for a job, so run them by hand after a change to the weekly job or its lists: python3 scripts/gap_fill_selftest.py weeks_pixel8a weeks_pixel8a_21 weeks_pixel11pro weeks_s26_light weeks_s26
 iphone-and-bisect-selftest	146	python scripts/cloud_week/test_iphone.py	the iPhones of the weekly cloud run (a stand-in phone and a fake cloud; no device, no network)
 iphone-and-bisect-selftest	12	python scripts/engine_bisect_selftest.py	engine bisect selftest (a temporary git repo, a fake build and a fake DDP route; no device, no network)
 iphone-and-bisect-selftest	132	python scripts/engine_bisect_walk_selftest.py	engine bisect, a slower speed (two temporary git repos, a made-up phone; no device, no build, no network)
 iphone-and-bisect-selftest	23	python android/ddp/test_unattended_names.py	the slot, the autopilot and the bisect with their own command lines: each passes on the Cloud project it is given (a stand-in gcloud and lab; no network)
-cloud-week-selftest	572	python scripts/cloud_week/test_week.py	bench cloud-week from its first call to its last line (stand-ins for the lab and the bucket; no account, no network)
+cloud-week-selftest	580	python scripts/cloud_week/test_week.py	bench cloud-week from its first call through import from the bucket (stand-ins for the lab and the bucket; no account, no network)
 cloud-week-selftest	5	python scripts/cloud_week/test_sign_in.py	the sign-in of the cloud week without a key (gcloud and gh that only remember)
 own-computer-selftest	13	python scripts/test_bench_setup.py	bench setup, the choice of the Mac program and the clone without raw records (stand-in archives, program and adb; no network)
 own-computer-selftest	15	python scripts/test_where.py	where a row stands and when it is measured next (a made-up schedule, lists and records; no device, no network)
@@ -184,3 +185,19 @@ release-morning-selftest	13	python scripts/test_spread_only.py	a list that is on
 none	-	android/ddp-bench/app/src/androidTest/kotlin/io/github/johnrocky/edgellmbench/LitertlmBenchTest.kt	a measurement in the form of a test: it needs a phone and a model file. android/ddp-bench/run_local.sh runs it on a phone
 none	-	android/tts-rtf/TtsRtfBench.kt	a measurement in the form of a test: it needs a phone and a speech model
 none	-	ios/BenchmarkApp/Tests/DDP/DDPBenchmarkTests.swift	a measurement in the form of a test: it needs an iPhone and Xcode 27. ios/ddp/build_xctest.sh builds it, the lab runs it
+cells-valid	1	python scripts/test_model_bits_onnx.py	bits per weight of ONNX files (small files made by the test)
+cells-valid	2	python scripts/test_bench_middle.py	the middle one of three llama-bench repetitions on a computer, from the record to the tables
+cells-valid	2	python scripts/test_own_file.py	one model file for each runtime and files of one size in an order, and what a table says of a file
+cells-valid	2	python scripts/test_pair_orders.py	every pair of numbers and its order, for a page to hold itself against
+cells-valid	2	python scripts/test_count_conditions.py	how far conditions that were not alike have moved one row, and which orders that allows
+cells-valid	2	python scripts/test_count_sittings_differ.py	how far two sets of runs of one program lie apart, and which runs are left out of that count
+cells-valid	2	python scripts/test_context_length.py	a LiteRT-LM file that runs with a context length of its own, and the orders beside it
+cells-valid	2	python scripts/test_file_bits.py	the stored bits of ExecuTorch, ONNX Runtime and Core AI files: none that the file cannot hold, and every record finds its file
+cells-valid	1	python scripts/test_public_file_rows.py	every model file that a stored number ran has a line in models/public-files.tsv or an address in models/tracked-models.json
+cells-valid	5	python scripts/test_metal_arm.py	LiteRT-LM on a Mac in two libraries of one release: the released one and the Metal build of its source never share a number, an order or a history
+cells-valid	3	python scripts/test_loaded_memory.py	the memory of a row: which reads count, and the counted runs behind the steady value and the peak
+cells-valid	2	python scripts/test_memory_moves.py	which memory may be called more or less: two sessions of one version against two others
+cells-valid	8	python scripts/test_order_lines.py	how far two sides have to lie apart, counted from the runs of any results folder
+weekly-job-selftest	1	python scripts/test_widths.py	how far apart two numbers have to lie on each kind of device, and the count behind it (made-up launches; no device, no network)
+apple-driver-selftest	30	python scripts/test_mac_weight_cache.py	the weekly Mac runner builds LiteRT-LM's weight cache once a row, keeps it through the row and takes it away
+macos-selftest	10	bash scripts/test_coreai_export.sh	Core AI's forced task takes the exports that the catalog names, and no other model (Swift compiler; no engine, no model)

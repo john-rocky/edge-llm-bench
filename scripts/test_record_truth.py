@@ -189,6 +189,30 @@ class RecordTruth(unittest.TestCase):
         for made in (litert(), llama(), iphone()):
             self.planted(made, "speed-time", lambda r: r["metrics"].update(decodeTokensPerSecond="97,90"))
 
+    def test_android_times_the_second_answer_after_the_measured_rest(self):
+        for runtime in ("litert-lm-cpu", "llama.cpp-gpu"):
+            def run(start, **fields):
+                return truth.Run("", {"runtime": runtime, "task": "long-context-1024-gen256",
+                                      "device": {"systemName": "Android"},
+                                      "conditions": {"passStartedAt": start, **fields},
+                                      "metrics": {"promptTokenCount": 1200, "promptTokensPerSecond": 400,
+                                                  "generatedTokenCount": 200, "decodeTokensPerSecond": 40}})
+            first = run("2026-01-01T23:59:30.250Z")
+            second = run("2026-01-02T00:01:40.750Z", elapsedSeconds=140, loadSeconds=1.5,
+                         restBeforeSecondPassSeconds=120, restBeforePassSeconds=121)
+            def check():
+                return truth.android_pass_time(first, second)
+            self.assertEqual(check(), (truth.ANDROID_SHORT, ""))
+            for seconds in (138, 146):
+                second.conditions["elapsedSeconds"] = seconds
+                self.assertIn("need 8.00 s", check()[1])
+            second.conditions["elapsedSeconds"] = 140
+            second.metrics["decodeTokensPerSecond"] = 120
+            self.assertIn("leaves 8.00 s", check()[1])
+            for start in (None, "bad", "2026-01-01"):
+                first.conditions["passStartedAt"] = start
+                self.assertIn("passStartedAt", check()[1])
+
     def test_a_speed_the_runs_own_clock_does_not_allow(self):
         """The runner's clock runs from the prompt to the last token: a tenth is more than it strays, a second is far too much."""
         self.planted(iphone(), "speed-time", lambda r: r["metrics"].update(decodeTokensPerSecond=121.0, totalGenerationTimeSeconds=2.2))

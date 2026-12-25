@@ -25,10 +25,9 @@ link), where its caches stay apart; the folder goes at the job's end.
 A run already on disk (<id>_run<k>.json) is kept and skipped, so a stopped job can be started again.
 With -StopAt the job starts no run at or after that time: it ends there, job.done says FAILED with the first run that
 did not start, and the finished runs stay. A run already going at that time goes on to its end.
--PurgeEngineCaches removes the engines' caches beside the model files first (LiteRT-LM's program, weight and
-XNNPACK caches carry no engine version in their names): the first run of each row is then the one that writes them,
-which is what the record's firstEver says. Before each run the job waits (at most QuietWaitMinutes) until the host
-is quiet: the CPU every process used (Get-CpuBusyPercent) under QuietCpuPercent in each of three one-second windows
+-PurgeEngineCaches clears the local LiteRT-LM build's caches beside its models and the package's CPU weights
+in this job. The job drops the private weights on exit. Each package launch records the files before and after it.
+Before each run the job waits (at most QuietWaitMinutes) until the host is quiet: the CPU every process used (Get-CpuBusyPercent) under QuietCpuPercent in each of three one-second windows
 in a row, and NVIDIA memory in use under QuietGpuMiB; a run that starts past the wait says so in its JSON
 (before.quietGate = timeout) with the load it saw. The _Total "% Processor Time" counter, the gate's reading in the
 earlier job, is not in the gate: under MSI Center's Extreme Performance it has read well above the processes' load (26,
@@ -46,13 +45,14 @@ caches, the job removes them (gpuCachePurge), and a GPU run that starts with non
 (gpuCacheWrite: it compiles and writes them). Which adapter wrote which caches is kept in <LogDir>\gpu-caches.json
 for a resumed job; at its end the job removes the caches an adapter run wrote, so that no later job reads them.
 
-With -Undisturbed (a job nobody watches, windows/run_week.ps1) a run starts only when nothing else uses the host, and only
-an undisturbed run is kept. Disturbed is one that an SSH connection fell into, one during which adb.exe worked or the
+With -Undisturbed (a job nobody watches, windows/run_week.ps1) a run starts only when nothing else uses the host.
+Disturbed is one that an SSH connection fell into, one during which adb.exe worked or the
 network moved much (otherWork: a file on its way to a phone needs no connection to this host), or one beside which Windows'
 search indexer used the CPU in the one-second sample before or after it (topProcesses). So is one that built its model's GPU
 caches though it is not the first of its row: a run on the other GPU had taken them away (it comes back when no better one
 came about: in no number, but its row keeps the others). It moves to <LogDir>\disturbed\ and is made
-again at once, at most -Repeats times; the kept run's JSON lists what was moved (repeated). A run that finds Windows' own
+again at once, at most -Repeats times. The last run's JSON lists what was moved (repeated). In a complete row,
+successful attempts that were moved aside have their own records and reasons. A run that finds Windows' own
 work going on (the search indexer; for a run on the NPU or on a chosen adapter anything on the GPU and NPU engines, which
 the indexer uses too) is put off. When the list is through, every run put off or still disturbed gets one more try, and all
 of them together wait for that work at most -WindowsWaitMinutes. What is left is named with its reason in left-out.json,
@@ -148,6 +148,7 @@ param(
     [double]$MinFreeMemoryGiB = 0,
     [double]$MemoryFloorGiB = 0,
     [double]$OthersCoresLimit = 0,
+    [double]$MinFreeDiskGiB = (5000000000 / 1GB),   # scripts/compare.py SPARE_BYTES outside the weekly job
     [switch]$PurgeEngineCaches
 )
 
@@ -991,6 +992,12 @@ function Set-EngineQos($Engine) {
     return $out
 }
 
+function Read-Weights([string]$Tool, [string]$Path) {
+    $snapshot = & $Tool -B (Join-Path $JobDir 'cpu_weights.py') $Path
+    if ($LASTEXITCODE -ne 0) { throw "Cannot read the CPU weight cache at $Path" }
+    return $snapshot
+}
+
 function Invoke-Run($Launch, [int]$RowIndex, [int]$RunIndex, [int]$TimeoutSeconds) {
     $name = "$($Launch.id)_run$RunIndex"
     $metaPath = Join-Path $LogDir "$name.json"
@@ -1003,6 +1010,11 @@ function Invoke-Run($Launch, [int]$RowIndex, [int]$RunIndex, [int]$TimeoutSecond
     if (($Launch.args -join " ") -match "\{model:([^}]+)\}") { $modelSha = Get-ModelShas $Matches[1] }
     $words = @($Launch.args | ForEach-Object { Quote-Arg (Resolve-Arg $_ (Split-Path $tool)) })
     $argLine = $words -join " "
+    $weights = $null
+    if ($Launch.args -contains '--cache-dir') {
+        $weights = Resolve-Arg $Launch.args[([array]::IndexOf($Launch.args, '--cache-dir') + 1)] (Split-Path $tool)
+        $weightsBefore = Read-Weights $tool $weights
+    }
     # a llama-server launch: the engine's own output goes to a file of its own, and the run's log is written after the run
     $server = $(if ($Launch.passes) { New-ServerRun $Launch $name } else { $null })
     $serverDone = $false
@@ -1187,7 +1199,7 @@ function Invoke-Run($Launch, [int]$RowIndex, [int]$RunIndex, [int]$TimeoutSecond
         Save-GpuCacheAdapter
     }
 
-    Write-Json $metaPath ([ordered]@{
+    $meta = [ordered]@{
             runnerForm            = 2   # this job names the bytes of every run's model file (modelSha256)
             modelSha256           = $modelSha
             exitCode              = $(if ($timedOut) { $null } else { [int]$exit })
@@ -1221,7 +1233,12 @@ function Invoke-Run($Launch, [int]$RowIndex, [int]$RunIndex, [int]$TimeoutSecond
             server                = $(if ($server) { [ordered]@{ passes = $server.passes; port = $server.port; why = $server.why
                         readySeconds = $(if ($server.readyAt) { [math]::Round(($server.readyAt - $t0).TotalSeconds, 3) } else { $null })
                         passSeconds = @($server.seconds) } } else { $null })
-        })
+        }
+    if ($weights) {
+        $meta.weightsBefore = $weightsBefore
+        $meta.weightsAfter = Read-Weights $tool $weights
+    }
+    Write-Json $metaPath $meta
     $qosText = $qos.state
     if ($qos.Contains("engineStartToSetSeconds")) { $qosText += " $($qos.engineStartToSetSeconds) s after the engine started" }
     if ($qos.Contains("error")) { $qosText += " ($($qos.error))" }
@@ -1370,7 +1387,7 @@ function Get-Disturbance($Launch, [string]$Name) {
 # -Undisturbed: Get-StopReason in the words of a row left out.
 function Get-LeftReason { return $(if ((Get-StopReason) -like "the time of -StopAt*") { "the time was up" } else { Get-StopReason }) }
 
-# -Undisturbed: one run -> "" when an undisturbed one is on disk, else why there is none. -Last: the list is through,
+# -Undisturbed: one run -> "" when its final attempt is on disk, else why there is none. -Last: the list is through,
 # and the run waits for Windows' own work as long as -WindowsWaitMinutes leaves.
 function Invoke-Undisturbed($Launch, [int]$RowIndex, [int]$RunIndex, [int]$TimeoutSeconds, [switch]$Last) {
     $name = "$($Launch.id)_run$RunIndex"
@@ -1417,6 +1434,7 @@ $donePath = Join-Path $LogDir "job.done"
 Remove-Item $donePath, (Join-Path $LogDir "job.stop") -ErrorAction SilentlyContinue
 $failure = $null
 $folders = @()
+$cleanWeights = $false
 try {
     $job = Get-Content (Join-Path $JobDir "job.json") -Raw -Encoding UTF8 | ConvertFrom-Json
     $stopTime = Get-StopTime
@@ -1434,10 +1452,23 @@ try {
     $cpuLoad = [Diagnostics.Stopwatch]::StartNew()
     if ($null -eq (Read-CpuCounters)) { Say "Processor Information counters not read: $CpuReadError (each run's hostCpu carries the reason)" }
     else { Say "Processor Information counters loaded in $([int]$cpuLoad.Elapsed.TotalMilliseconds) ms (the job's first read)" }
+    if ($job.cpuWeights) {
+        . (Join-Path $JobDir 'package_cache.ps1')
+        if ($PurgeEngineCaches) { Clear-PackageWeights $JobDir $job }
+        $cleanWeights = $true
+        Initialize-PackageWeights $JobDir $job $MinFreeDiskGiB -Resume:(-not $PurgeEngineCaches)
+    }
     if ($PurgeEngineCaches) {
-        Get-ChildItem $ModelDir -File | Where-Object { $_.Name -match "_cache\.bin$|\.xnnpack_cache$" } | ForEach-Object {
-            Say "purged $($_.Name) ($([int]($_.Length / 1MB)) MB)"
-            Remove-Item $_.FullName
+        # Only the local build writes caches beside its model.
+        $models = @($job.launches | Where-Object { $_.tool -eq 'litert' } | ForEach-Object {
+            if (($_.args -join ' ') -match '\{model:([^}]+)\}') { [regex]::Escape($Matches[1]) }
+        })
+        if ($models.Count) {
+            $rx = '^(' + ($models -join '|') + ')_.+(\.xnnpack_cache|_mldrift_(weight|program)_cache\.bin)$'
+            Get-ChildItem -LiteralPath $ModelDir -File | Where-Object { $_.Name -match $rx } | ForEach-Object {
+                Say "purged $($_.Name) ($([int]($_.Length / 1MB)) MB)"
+                Remove-Item -LiteralPath $_.FullName
+            }
         }
     }
     $state = Join-Path $LogDir "gpu-caches.json"
@@ -1502,6 +1533,12 @@ try {
     $failure = "$_"
     Say "job failed: $failure"
 } finally {
+    if ($cleanWeights) {
+        try { Clear-PackageWeights $JobDir $job } catch {
+            Say "CPU weight cache cleanup failed: $_"
+            if (-not $failure) { $failure = "CPU weight cache cleanup failed: $_" }
+        }
+    }
     try {
         # the caches a run on a chosen adapter wrote, so that no later job reads them on another GPU, and no value
         # left on the tool, whatever stopped the job

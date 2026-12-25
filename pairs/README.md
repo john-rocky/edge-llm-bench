@@ -97,7 +97,8 @@ provenance.json lists the numbers under context_disclosure.
 ## Warm and cold LiteRT-LM rows
 
 llama-bench is warm: it runs its own warmup before the timed tests, and the
-first prompt repetition and the second generation one count (same-pass-rule).
+first prompt repetition and the second generation one count (same-pass-rule);
+on a computer the middle one of three, from these on.
 For a record of five repetitions check and table read them from the raw log; a
 record without them keeps its mean, or its only repetition, and check reports
 `regime-mixed`. A native

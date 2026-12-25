@@ -313,10 +313,12 @@ limits), phone under the app's `Documents/CoreAIModels/<folder>/` (recipe:
 `docs/dashboard-cells-v1.md`, "Core AI arm (v2)"). The job does not stage: a missing folder is a `SKIPPED`
 line on the Mac and a failed cell on the phone, never a refused sitting.
 
-The job never commits or pushes: review the new campaign dir(s) and the
-regenerated `results/summary/` the next morning and commit them with a
-message that states what ran and what reproduced (public text carries no
-cross-runtime ordering). Rebuild the summary from the committed tree only:
+The measuring itself commits nothing. With the switches of
+[the autopilot](dashboard-autopilot-v1.md) on, the step after it checks the
+records, commits them and pushes them. Without them, review the new campaign
+dir(s) and the regenerated `results/summary/` the next morning and commit them
+with a message that states what ran and what reproduced (public text carries
+no cross-runtime ordering). Rebuild the summary from the committed tree only:
 a campaign pushed without its summary rebuild turns the data-pipeline CI red
 (2026-09-13, six runs in a row), and a rebuild inside a checkout that holds
 another session's uncommitted campaign dirs bakes their rows into the CSV
@@ -606,16 +608,15 @@ outputs under `automation/sessions/`).
   tail, not only the ledger, before calling a sitting clean.
 - **A launch that loses the phone is a failed launch (since 2026-10-07).** `device_probe.adb` still re-runs probes, pushes and pulls after `adb wait-for-device`, with one line in the campaign log (`adb retry after device loss: <command>`), but never the engine shell (`run_cell.run_once`, retries=1): that launch ends with a traceback and no record, the campaign lists it in `FAILURES.txt`, and the cell is a run short (the gate's SHORT, never re-run). Never replay a launch after a reboot.
 - **Check the starting clock and the largest drop on Android** (`cpu-cap-rule`, `methodology/fairness-rules.md` §13).
-  Before a CPU launch the runner waits up to 20 minutes for all clock ceilings to reach 95 % of their hardware maxima.
-  A CPU anchor waits up to 4 minutes. GPU and NPU launches, anchors too, wait up to 5 minutes for full clocks.
-  `CPUCAP_WAIT` overrides the wait. A timeout marks the launch `cpu-capped-at-start`.
-  A ceiling below the maximum on a CPU the engine can use marks the run `cpu-capped`. The record stays.
-  A drop over 15 % (`cpu_cap_drop_pct`) normally excludes a CPU run unless it started at 95 % or more.
-  GPU and NPU runs and fixed inputs of at least 1,024 tokens count at any drop, subject to the release
-  minimums in §13 for `native-benchmark-*`. `./bench page` also counts capped lab runs.
-  When only the cap keeps runs out, the cell shows their median without a ranking.
-- **Check storage for the whole set and working memory for each model.** The full 15-cell
-  Android set needs about 28 GB on the device (pushed models plus LiteRT's
+  Before an attached phone’s CPU launch, `android/bench/run_cell.py` waits up to 20 minutes for all CPU ceilings to reach 95 % of their hardware maxima.
+  A CPU anchor waits up to 4 minutes. GPU and NPU launches wait up to 5 minutes for full CPU clocks.
+  Use `--clock-wait` for a CPU row. `CPUCAP_WAIT` overrides both the option and the defaults. On timeout the launch proceeds with `cpu-capped-at-start`.
+  A ceiling below maximum on an allowed core marks the run `cpu-capped`. The record stays. See `conditions.cpuMaxFreqMHz` and `THERMAL_GATE.txt`.
+  A flagged CPU run passes this check at a starting ceiling of at least 95 % or a drop of at most 15 % (`cpu_cap_drop_pct`, limit `render_leaderboard.CPU_CAP_MAX_DROP_PCT`).
+  GPU and NPU runs pass this check at any drop. So do long-context and native benchmark inputs of at least 1,024 tokens, subject to the native benchmark release limits in §13.
+  `./bench page` also counts capped lab runs. Counted caps are marked. If only the cap keeps runs out, the cell shows their median without a ranking.
+- **Check storage for the whole set and working memory for each model.** The original 15-cell
+  Android set needed about 28 GB on the device (pushed models plus LiteRT's
   XNNPACK caches at 0.6-0.8x the model size); `matrices/dashboard-text-v1-android-{a,b,b1,b2}.cells`
   split it for a phone with less free space. The iPhone needs about 35 GB
   of app storage for the same set (staged files plus in-app MLX downloads);

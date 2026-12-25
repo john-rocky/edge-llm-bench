@@ -270,8 +270,14 @@ function Get-WrongFiles([string]$Dir, $Files) {
 # One file from its address to $To, there only once its size and sha256 are the registered ones.
 function Get-Download($File, [string]$To) {
     $ErrorActionPreference = "Continue"
-    $free = [math]::Round((New-Object IO.DriveInfo([IO.Path]::GetPathRoot($To))).AvailableFreeSpace / 1GB, 1)
-    if ($free - $File.bytes / 1GB -lt [double]$week.minFreeDiskGiB) { throw "$(Split-Path $To -Leaf) not fetched: the disk has $free GiB free, $($week.minFreeDiskGiB) stay" }
+    $drive = [IO.Path]::GetPathRoot($To)
+    $free = (New-Object IO.DriveInfo($drive)).AvailableFreeSpace
+    $reserve = [double]$week.minFreeDiskGiB * 1GB
+    if ($drive -eq [IO.Path]::GetPathRoot($WeekDir)) {
+        # Lists run one at a time and release their weights between lists.
+        $reserve += [int64]($week.parts | Measure-Object -Property weightBytes -Maximum).Maximum
+    }
+    if ($free - $File.bytes -lt $reserve) { throw "$(Split-Path $To -Leaf) not fetched: the disk has $free bytes free, $reserve stay" }
     Say "fetching $($File.url)"
     for ($i = 0; $i -lt 20; $i++) {
         & curl.exe -sSL --fail -C - --connect-timeout 15 --speed-limit 300000 --speed-time 15 -o "$To.part" $File.url 2>$null
@@ -290,7 +296,10 @@ function Get-Download($File, [string]$To) {
 function Install-Engine($Engine) {
     $dir = Join-Path $week.engineDir $Engine.dir
     $wrong = @(Get-WrongFiles $dir $Engine.files)
-    if (-not $wrong.Count) { return }
+    if (-not $wrong.Count) {
+        foreach ($script in $Engine.scripts) { Copy-Item -LiteralPath (Join-Path $WeekDir $script) -Destination $dir -Force }
+        return
+    }
     if (-not @($Engine.zips).Count) { throw "engines\$($Engine.dir) is not the registered build ($($wrong -join ', ')), and it is built, not fetched" }
     $new = "$dir.new"
     if (Test-Path -LiteralPath $new) { Remove-Item -LiteralPath $new -Recurse -Force }
@@ -354,6 +363,15 @@ function Stop-Lists {
         Say "ending the list's process $($p.ProcessId)"
         & "$env:SystemRoot\System32\taskkill.exe" /PID $p.ProcessId /T /F 2>&1 | Out-Null
     }
+    # A forced stop can bypass the list's finally block. Its private weights also have to stay out of the transfer.
+    foreach ($part in $week.parts) {
+        if (-not $part.weightBytes) { continue }
+        $jobDir = Join-Path (Join-Path $WeekDir 'jobs') $part.invocation
+        try {
+            . (Join-Path $jobDir 'package_cache.ps1')
+            Clear-PackageWeights $jobDir (Get-Content -LiteralPath (Join-Path $jobDir 'job.json') -Raw -Encoding UTF8 | ConvertFrom-Json)
+        } catch { Say "CPU weight cache cleanup failed: $_" }
+    }
     if (@(Get-OtherMarks).Count) { return }
     foreach ($dir in @(Get-ChildItem -LiteralPath $week.engineDir -Directory | Where-Object { $_.Name -like "litert*" })) {
         $exe = Join-Path $dir.FullName "litert_lm_advanced_main_windows.exe"
@@ -391,6 +409,7 @@ function Invoke-List($Part) {
         }
     }
     $done = Read-Text (Join-Path $logDir "job.done")
+    if (-not $done -and $Part.weightBytes) { Stop-Lists }
     return $(if ($done) { $done } else { "FAILED run_job.ps1 ended without its job.done, exit $($child.ExitCode)" })
 }
 

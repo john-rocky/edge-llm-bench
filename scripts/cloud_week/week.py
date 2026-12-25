@@ -45,9 +45,10 @@ import run_cell
 import run_ddp
 import session
 import measured_files        # scripts/, on the path since settings
+from cloud_week import archives
 from engine_bisect_lib.digest_falls import typed
 from release import same_row
-from store import Bucket, Folder, StoreError, read_doc, write_doc
+from store import Bucket, Folder, MissingBucket, StoreError, read_doc, write_doc
 try:
     import schedule                 # starts the command every night on this computer
 except ImportError:
@@ -332,14 +333,11 @@ class Week:
 
     def into_bucket(self, folders):
         """The folders, and what this start made: the table, the page, the short text with its data. page/<run>.* stays as it is;
-        page/index.html, digest.txt and changes.json are the newest. Session outputs are there already."""
-        def left_out(info):
-            parts = info.name.split("/")[1:]
-            return None if parts[:1] == ["ddp-raw"] or (parts[:1] == ["ddp"] and len(parts) == 2 and info.isdir()) else info
+        page/index.html, digest.txt and changes.json are the newest."""
         for folder in folders:
             packed = io.BytesIO()
             with tarfile.open(fileobj=packed, mode="w:gz") as tar:
-                tar.add(folder, os.path.basename(folder), filter=left_out)
+                tar.add(folder, os.path.basename(folder), filter=archives.member)
             self.store.create(f"raw/{os.path.basename(folder)}.tar.gz", packed.getvalue(), "application/gzip")
         old = []
         for path in self.made:
@@ -1022,7 +1020,7 @@ def show(s, log, first):
     with tempfile.TemporaryDirectory() as scratch:
         week = outside_a_run(s, log, Folder(scratch), [first] if first else s["devices"], "first" if first else "week", True)
         sys.path.append(os.path.join(settings.ROOT, "scripts", "history_page"))
-        model_name = importlib.import_module("names").model_name        # the names of the page
+        page_names = importlib.import_module("names")        # the names of the page
         paid, over, lists, lost, plans = {}, [], {}, [], {}
         for device in week.claim["devices"]:
             try:
@@ -1046,18 +1044,19 @@ def show(s, log, first):
                 continue
             planned, free = plans[device], not settings.in_cloud(device)
             print(f"\n{device}  {planned.get('device_name', '')}\n  {'job':<44} {'rows':>4} {'minutes':>8}"
-                  + ("" if free else f" {'dollars':>8} {'at most':>8}") + "  model")
+                  + ("" if free else f" {'dollars':>8} {'at most':>8}") + "  runtimes / model")
             for part in planned["parts"]:
                 words = part["rows"][0].split()
-                model = model_name("/".join([words[2], *(w[len("file="):] for w in words if w.startswith("file="))]))
+                model = page_names.model_name("/".join([words[2], *(w[len("file="):] for w in words if w.startswith("file="))]))
                 form = part if free else form_of[part["name"]]      # what the limit leaves of the job
                 if not form:
                     print(f"  {part['name']:<44} {'-':>4} {'-':>8} {'-':>8} {'-':>8}  {model}, over the limit "
                           f"({part['minutes'] * week.cloud.price:.2f} dollars, {week.cloud.most(part):.2f} at most)")
                     continue
+                runtimes = dict.fromkeys(page_names.runtime_of(*row.split()[:2])[0] for row in form["rows"])
                 print(f"  {part['name']:<44} {len(form['rows']):>4} {form['minutes']:>8.1f}" + (
                     "" if free else f" {form['minutes'] * week.cloud.price:>8.2f} {week.cloud.most(form):>8.2f}")
-                    + f"  {model}" + ", without the new version" * (form is not part))
+                    + f"  {', '.join(runtimes)} / {model}" + ", without the new version" * (form is not part))
             if planned["list"].get("later"):
                 print(f"  not in this week, further down in the list: {', '.join(planned['list']['later'])}")
             if models := planned["list"].get("over_limit"):
@@ -1157,15 +1156,18 @@ def main(argv=None):
         print(f"cloud-week: {exc}")
         return 2
     log, untold = Log(s), False
-    if s["cloud"] and sys.stdout.isatty() and not (args.stop or args.fetch):
+    if s["cloud"] and "CI" not in os.environ and sys.stdout.isatty() and not (args.stop or args.fetch):
         print(settings.who_pays(s, args.settings, args.dry_run), flush=True)
     if not os.path.isfile(args.settings):
         log(f"no {args.settings} here: every setting has its default")
 
-    def last(code, line):
+    def last(code, line, missing=None):
         if untold:
             code, line = code or 1, f"{line}; a text for the setting tell did not go out, the next start sends it again"
-        print(f"cloud-week: {log.clean(line)}", file=log.out, flush=True)
+        line = log.clean(line)
+        if missing and "CI" not in os.environ:
+            line = line.replace("<bucket>", missing.bucket)
+        print(f"cloud-week: {line}", file=log.out, flush=True)
         return code
     first = None
     if args.first:
@@ -1190,7 +1192,7 @@ def main(argv=None):
                     break
                 except OSError:     # nothing can be written there: the text goes out from the home folder
                     continue
-        return last(2, words)
+        return last(2, words, exc if isinstance(exc, MissingBucket) else None)
 
     ends = []
 

@@ -9,7 +9,8 @@ import os
 import re
 
 from records import ROOT
-from bench_common import DEVICE_DISPLAY, LOGICAL_MODELS, drafter_of
+import render_leaderboard as judge
+from bench_common import METAL_ARM, DEVICE_DISPLAY, LOGICAL_MODELS, drafter_of
 from render_dashboard import model_row
 
 PIVOT = "LiteRT-LM"   # where a runtime ran several files of a model, the rows are laid out around this one's
@@ -20,7 +21,7 @@ RUNTIMES = (("litert-lm", PIVOT), ("llama.cpp", "llama.cpp"), ("mlx-swift", "MLX
             ("core-ai", "Core AI"), ("uzu", "uzu"))
 PROCESSORS = {"cpu": "CPU", "xnnpack": "CPU", "ynnpack": "CPU", "gpu": "GPU", "igpu": "GPU", "vulkan": "GPU",
               "webgpu": "GPU", "cuda": "GPU", "mlx": "GPU", "npu": "NPU", "ane": "NPU", "qnn": "NPU", "coreml": "Core ML"}
-EXTRA_WORDS = {"ynnpack": "YNNPACK", "xnnpack": "XNNPACK", "igpu": "integrated GPU", "cuda": "CUDA"}
+EXTRA_WORDS = {"ynnpack": "YNNPACK", "xnnpack": "XNNPACK", "igpu": "integrated GPU", "cuda": "CUDA", "metal": "Metal build"}
 
 
 # One colour for each runtime (style.css), whichever runtime the page is about.
@@ -39,7 +40,7 @@ def runtime_of(platform, arm):
     if processor is None:
         processor = "GPU" if platform in ("mac", "ios") else "CPU"
     # the first word is the processor itself, but for llama.cpp-cuda, which stands beside llama.cpp-gpu
-    extra = [EXTRA_WORDS[w] for i, w in enumerate(words) if w in EXTRA_WORDS and (i or base == "llama.cpp")]
+    extra = [EXTRA_WORDS[w] for i, w in enumerate(words) if w in EXTRA_WORDS and (i or base == "llama.cpp" or arm == METAL_ARM)]
     extra += [{"on": "with a helper model that guesses ahead", "off": "without a helper model, the likeliest word each time"}[half]
               for half in [drafter_of(arm)] if half]
     return name, processor, ", ".join(extra)
@@ -53,17 +54,7 @@ def _registry(path):
         return {}
 
 
-def _tags(node, out):
-    """revision -> release tag, wherever environment.lock.json names both."""
-    if isinstance(node, dict):
-        if isinstance(node.get("tag"), str) and isinstance(node.get("revision"), str):
-            out[node["revision"]] = node["tag"]
-        for child in node.values():
-            _tags(child, out)
-    return out
-
-
-_TAGS = _tags(_registry("environment.lock.json"), {})
+_TAGS = judge.RELEASE_TAGS
 
 
 OWN_BUILD = re.compile(r"own-(.+)-([0-9a-f]{8})")   # an engine build of the person who measures, beside the release
@@ -173,7 +164,7 @@ def repo_of(model_id):
 
 def bits_label(cls):
     """The class of bits_of as it stands behind a model's name where the page has more than one file of the model."""
-    return f"{cls}-bit" if isinstance(cls, int) else str(cls or "bits not recorded")
+    return f"{cls}-bit" if isinstance(cls, int) else str(cls or "bits not known")
 
 
 def listed_file(model_id, file):
@@ -228,26 +219,24 @@ def file_name(row):
 
 # ---------------------------------------------------------------- bits
 
-def bits_of(row):
-    """The words for the bits a file stores the model at, and the class its rows are sorted by: {class: 4 / 8 / 16 / 'mixed' /
-    None, text}. Read from the file itself where models/file-bits.json has it, else from the label in the record. Whether two
-    files have the same bits is not said here (render_leaderboard.same_bits)."""
+def bits_of(row, a=None):
+    """The words for the bits a file stores the model at, and the class its rows are sorted by ({class: 4 / 8 / 16 / 'mixed' /
+    None, text}). The words are the tables' own (render_leaderboard.bits_words), so no page says more of a file than another.
+    a: arm_row's result for the runs of the number, which the words are asked of (row's last run where there is none).
+    The class only sorts and pairs: from the file itself where models/file-bits.json has it, else from the label in the record."""
+    words = judge.bits_words(a or {"model_sha256": row["_sha256"], "model_file": row["model_file"], "model_id": row["model_id"]})
+    return {"class": _bits_class(row), "text": words}
+
+
+def _bits_class(row):
     found = BITS_BY_SHA.get(row["_sha256"]) or BITS_BY_FILE.get((repo_of(row["model_id"]).lower(), file_name(row)))
     if found:
         groups = found.get("groups", {})
-        body, table = groups.get("body") or {}, groups.get("embedding") or {}
-        head = groups.get("head") or table
-        parts = tuple(str(g.get("width") or "?") for g in (body, table, head))
+        body = groups.get("body") or {}
+        parts = (str(body.get("width") or "?"),)
         average = body.get("bpw")
-        cls = (int(parts[0]) if parts[0] in ("2", "3", "4", "8", "16") else
-               4 if average and average < 5.6 else 8 if average and 7.4 <= average < 9.6 else "mixed")
-        if parts[0].isdigit():
-            text = f"{parts[0]}-bit"
-            other = sorted({p for p in parts[1:] if p != parts[0] and p.isdigit()}, key=int)
-            text += f", tables {' and '.join(other)}-bit" if other else ""
-        else:
-            text = f"{average:.1f} bits on average" if average else "mixed bits"
-        return {"class": cls, "text": text}
+        return (int(parts[0]) if parts[0] in ("2", "3", "4", "8", "16") else
+                4 if average and average < 5.6 else 8 if average and 7.4 <= average < 9.6 else "mixed")
     label = row["quantization"].lower()
     four = bool(re.search(r"int4|\bq4|4-?bit|w4|8da4w", label))
     eight = bool(re.search(r"int8|q8|8-?bit|w8", label.replace("8da4w", "")))
@@ -255,9 +244,9 @@ def bits_of(row):
         name = file_name(row).lower()
         four, eight = bool(re.search(r"int4|q4|4bit|w4|i4", name)), bool(re.search(r"int8|q8|8bit|w8|i8", name))
     if four and eight and re.search(r"mixed|na8o8|\+", label):
-        return {"class": "mixed", "text": "mixed 4 and 8-bit"}
+        return "mixed"
     if four:
-        return {"class": 4, "text": "about 4-bit (Q4_K)" if re.search(r"q4_k", label) else "4-bit"}
+        return 4
     if eight:
-        return {"class": 8, "text": "8-bit"}
-    return {"class": None, "text": "bits not recorded"}
+        return 8
+    return None

@@ -82,7 +82,7 @@ public struct BenchmarkResult: Codable, Sendable, Identifiable {
 public enum PassState: String, Codable, Sendable {
     /// Nothing: the pass came right after the load.
     case firstPass = "first pass"
-    /// The engine's own run at load, at most a few tokens.
+    /// The engine's own run at load, shorter than a pass (Core AI: 1 and 256 dummy tokens, `engine.warmup`).
     case afterStartUpRun = "after a start-up run"
     /// At least one whole pass of the same task, on the same engine.
     case afterFullPass = "after a full pass"
@@ -139,11 +139,15 @@ public struct RunConditions: Codable, Sendable {
     public let speculativeDecoding: Bool?
     /// What it did in this pass; `nil` (no key) where it guessed nothing.
     public let drafter: DrafterReport?
+    /// On a Mac: what kept its processors busy during the pass, under the key `pass`. The runner adds `beforeLaunch`
+    /// (scripts/mac_host_busy.py); `nil` (no key) on an iPhone.
+    public let hostLoad: [String: HostLoad]?
 
     public init(chatTemplate: String?, thinking: Thinking?, flashAttn: String? = nil,
                 promptVersion: String? = nil, contextTokensAllocated: Int? = nil,
                 mlxWiredLimitBytes: Int? = nil, passState: PassState? = nil, sampler: String? = nil,
-                restBeforeSeconds: Int? = nil, speculativeDecoding: Bool? = nil, drafter: DrafterReport? = nil) {
+                restBeforeSeconds: Int? = nil, speculativeDecoding: Bool? = nil, drafter: DrafterReport? = nil, hostLoad: HostLoad? = nil) {
+        self.hostLoad = hostLoad.map { ["pass": $0] }
         self.restBeforeSeconds = restBeforeSeconds
         self.speculativeDecoding = speculativeDecoding
         self.drafter = drafter
@@ -158,18 +162,19 @@ public struct RunConditions: Codable, Sendable {
     }
 
     /// A runtime's conditions (`LLMRuntime.recordConditions`) with the task's prompt version, the
-    /// pass state and the rest before the pass:
+    /// pass state, the rest before the pass and, on a Mac, the load of the machine during it:
     /// `nil` when there is none of them, so a record of an unversioned task on a runtime that
     /// reports nothing keeps having no `conditions`.
     static func record(_ runtime: RunConditions?, promptVersion: String?,
-                       passState: PassState? = nil, restBeforeSeconds: Int? = nil) -> RunConditions? {
-        guard runtime != nil || promptVersion != nil || passState != nil || restBeforeSeconds != nil else { return nil }
+                       passState: PassState? = nil, restBeforeSeconds: Int? = nil,
+                       hostLoad: HostLoad? = nil) -> RunConditions? {
+        guard runtime != nil || promptVersion != nil || passState != nil || restBeforeSeconds != nil || hostLoad != nil else { return nil }
         return RunConditions(chatTemplate: runtime?.chatTemplate, thinking: runtime?.thinking,
                              flashAttn: runtime?.flashAttn, promptVersion: promptVersion,
                              contextTokensAllocated: runtime?.contextTokensAllocated,
                              mlxWiredLimitBytes: runtime?.mlxWiredLimitBytes, passState: passState,
                              sampler: runtime?.sampler, restBeforeSeconds: restBeforeSeconds,
-                             speculativeDecoding: runtime?.speculativeDecoding, drafter: runtime?.drafter)
+                             speculativeDecoding: runtime?.speculativeDecoding, drafter: runtime?.drafter, hostLoad: hostLoad)
     }
 
     /// The thinking setting of a family every runtime runs the same way when the catalog entry
@@ -563,6 +568,8 @@ public struct Metrics: Codable, Sendable {
 public struct NativeBenchmarkRecord: Encodable, Sendable {
     public struct Measured: Encodable, Sendable {
         public let coldRun: Bool
+        /// Core AI: true on the first pass of a launch whose load built the bundle's specialization (`Prepare.cached` false); no metric pools it.
+        public let firstEver: Bool?
         public let promptTokenCount: Int
         public let generatedTokenCount: Int
         public let promptTokensPerSecond: Double
@@ -614,9 +621,11 @@ public struct NativeBenchmarkRecord: Encodable, Sendable {
             initialThermalState: String,
             finalThermalState: String,
             harnessStamp: String,
-            memoryAccounting: MemoryAccounting? = nil
+            memoryAccounting: MemoryAccounting? = nil,
+            firstEver: Bool? = nil
         ) {
             self.coldRun = coldRun
+            self.firstEver = firstEver
             self.promptTokenCount = promptTokenCount
             self.generatedTokenCount = generatedTokenCount
             self.promptTokensPerSecond = promptTokensPerSecond
@@ -666,11 +675,17 @@ public struct NativeBenchmarkRecord: Encodable, Sendable {
         public let mlxPrefillSplit: String?
         public let contextTokensAllocated: Int?
         public let mlxWiredLimitBytes: Int?
+        /// Core AI: which export ran (`CoreAINativeBenchmark.exportNote`).
+        public let coreAIExport: String?
+        /// `RunConditions.hostLoad`, for this pass.
+        public let hostLoad: [String: HostLoad]?
 
         public init(instrument: String, run: Int, runs: Int, passState: PassState, restBeforeSeconds: Int? = nil, sampler: String? = nil,
                     enginePackage: String? = nil,
                     mlxModelClass: String? = nil, mlxPrefillSplit: String? = nil,
-                    contextTokensAllocated: Int? = nil, mlxWiredLimitBytes: Int? = nil) {
+                    contextTokensAllocated: Int? = nil, mlxWiredLimitBytes: Int? = nil, coreAIExport: String? = nil, hostLoad: HostLoad? = nil) {
+            self.coreAIExport = coreAIExport
+            self.hostLoad = hostLoad.map { ["pass": $0] }
             self.passState = passState
             self.sampler = sampler
             self.restBeforeSeconds = restBeforeSeconds

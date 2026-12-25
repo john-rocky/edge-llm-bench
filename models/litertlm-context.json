@@ -4,6 +4,11 @@
   "fixed": false,
   "read_from": "litert-community/Qwen3.5-4B/Qwen3.5-4B_int8_gpu_composite_v0200.litertlm"
  },
+ "01c77fbd925f593014636573b024c162c6b910c4c1372cea010d54955e6942f8": {
+  "tokens": 4096,
+  "fixed": true,
+  "read_from": "litert-community/LFM2-2.6B/LFM2-2.6B_int4.litertlm"
+ },
  "0223231e1033d41f574b92faf39e34a3e07f09d697759cf9a1c10ed7f458df83": {
   "tokens": 4098,
   "fixed": false,
@@ -23,6 +28,16 @@
   "tokens": 4098,
   "fixed": false,
   "read_from": "litert-community/LFM2-2.6B/LFM2-2.6B_int4_gpu_composite_v0190.litertlm"
+ },
+ "03e7da1eb1108b50dffaa9bb52cc7bcbad2eb0c66ca990267f480c1e545d2856": {
+  "tokens": 32770,
+  "fixed": false,
+  "read_from": "litert-community/Qwen3-0.6B/Qwen3-0.6B_dynamic_wi4b32_afp32.litertlm"
+ },
+ "0400d8ffdb00e4bbe1209120e2c7baf05322a8c900839b0a94cc28f599011196": {
+  "tokens": 2048,
+  "fixed": true,
+  "read_from": "litert-community/LFM3-1.7B-LiteRT/LFM3-1.7B_mixed_int4_ekv2048.litertlm"
  },
  "0427c38a291913c4ada3ac0819ec1af3fde30caee0fcc434a6a92b96649533d4": {
   "tokens": 4098,
@@ -44,6 +59,21 @@
   "fixed": false,
   "read_from": "litert-community/LFM2-2.6B-Exp/LFM2-2.6B-Exp_int8_v0200.litertlm"
  },
+ "060bae024d59546dfd2ed9fba856b5a8adcf8b83b16f919c2637a7fcd88840c5": {
+  "tokens": 4096,
+  "fixed": true,
+  "read_from": "litert-community/granite-4.0-h-1b/granite-4.0-h-1b_int8.litertlm"
+ },
+ "0696b8e8f5aaf3b50a94baa5a844df3928138e15bceb711a25dacb35c213fb48": {
+  "tokens": 4096,
+  "fixed": true,
+  "read_from": "litert-community/granite-4.0-micro/granite-4.0-micro_int4.litertlm"
+ },
+ "0b2a8980ce155fd97673d8e820b4d29d9c7d99b8fa6806f425d969b145bd52e0": {
+  "tokens": 32002,
+  "fixed": false,
+  "read_from": "litert-community/gemma-4-E4B-it-litert-lm/gemma-4-E4B-it.litertlm"
+ },
  "0c14dd6142a1337b4e1589ae437e0f4893023b504f61d3861d406b8e5ca1096e": {
   "tokens": 4096,
   "fixed": true,
@@ -54,10 +84,25 @@
   "fixed": true,
   "read_from": "litert-community/Nanbeige4.2-3B/model.litertlm"
  },
+ "0cf5d2ea35ed20ff9e8f337c47b825ac4d79008eff1c8b80ba16c3c9917fc6e7": {
+  "tokens": 4096,
+  "fixed": true,
+  "read_from": "litert-community/MiniCPM-OCR-1.0/MiniCPM-OCR-1.0-VL_int8_gpu_composite_v0200.litertlm"
+ },
  "0d312bd44e2613cae32a7dc235364fb06c150f15d313e2dc598c719cd752381b": {
   "tokens": 1048582,
   "fixed": false,
   "read_from": "litert-community/Muse-Glimmer-1.5-30B/muse-glimmer-1.5-30b.litertlm"
+ },
+ "0dfb6fb881eb16e5ef2b2be04de5476caf939b7d9ae601fdee308bbc5462fd55": {
+  "tokens": 2048,
+  "fixed": true,
+  "read_from": "litert-community/SmolVLM2-500M/SmolVLM2-500M.litertlm"
+ },
+ "10151185d84874c45a1ef42f0db414132e5069bbac87fb759483ea161e1681ce": {
+  "tokens": 4096,
+  "fixed": true,
+  "read_from": "litert-community/LFM2.5-350M/LFM2.5-350M_int4.litertlm"
  },
  "11252e0fae6ac0bdad7ad66417bd46fc361ffc9c8134dd66d5558c7e220cd063": {
   "tokens": 4098,
@@ -69,6 +114,11 @@
   "fixed": false,
   "read_from": "litert-community/LFM2.5-1.2B-JP/LFM2.5-1.2B-JP_int8_v0200.litertlm"
  },
+ "13c47bcbaf305e4337f280b27c991168b0c624a6d60e00df10f0f23ebd28ad83": {
+  "tokens": 4096,
+  "fixed": true,
+  "read_from": "litert-community/Ministral-3-3B-Instruct-2512/Ministral-3-3B-Instruct-2512_q4_block32_ekv4096.litertlm"
+ },
  "13ec3c4372dd41720ecf62ba07557514d7d0fff92f5fb058295742b4b9c3786b": {
   "tokens": 32770,
   "fixed": false,
@@ -79,10 +129,40 @@
   "fixed": false,
   "read_from": "litert-community/Qwen3.5-4B-3D-Coder/Qwen3.5-4B-3D-Coder_mixed_int4_ekv32768_gpu_composite_v0200.litertlm"
  },
+ "176b5a2b6c20bde7739fba98e653a04f5d5b4a753a4b9dd0ff529aba7c35be99": {
+  "tokens": 4096,
+  "fixed": true,
+  "read_from": "litert-community/Qwen3.5-4B/Qwen3.5-4B_mixed_int4.litertlm"
+ },
+ "177b57e1da0847ab7ec2d203842a74649b5745cb1903dd398b982ac6b117309d": {
+  "tokens": 4098,
+  "fixed": false,
+  "read_from": "litert-community/Qwen3.5-0.8B/Qwen3.5-0.8B_int8_gpu_composite_v0190.litertlm"
+ },
+ "181938105e0eefd105961417e8da75903eacda102c4fce9ce90f50b97139a63c": {
+  "tokens": 32002,
+  "fixed": false,
+  "read_from": "litert-community/gemma-4-E2B-it-litert-lm/gemma-4-E2B-it.litertlm"
+ },
+ "18650b2df325d7c0bf59461099f9587ca94eee9a13ab358984c58138fb1a69f7": {
+  "tokens": 2048,
+  "fixed": true,
+  "read_from": "litert-community/InternVL3-1B/InternVL3-1B.litertlm"
+ },
+ "18cb1f93cf35cc8a7c3ea47a9854bacecccf2e80cca574e49e6da1bbd940fcec": {
+  "tokens": 4098,
+  "fixed": false,
+  "read_from": "litert-community/LFM2.5-VL-450M/LFM2.5-VL-450M_int4_fixB.litertlm"
+ },
  "18ef9e32a82ba6c45818275c53253bbac80e7e8f826092228e3d446816fb5ae7": {
   "tokens": 4098,
   "fixed": false,
   "read_from": "litert-community/LFM2.5-350M/LFM2.5-350M_int4_gpu_composite_v0190.litertlm"
+ },
+ "18fb9fd6b6ac2bc2f5996ecf00c8ef2d57106556c10390ab114e2efc8144378a": {
+  "tokens": 4096,
+  "fixed": true,
+  "read_from": "litert-community/Nanbeige4.2-3B/model_fp32act.litertlm"
  },
  "1a7bcdb55f762dbd695e8108160132b1ee04547422872a52bc971f9876a402f6": {
   "tokens": 4096,
@@ -93,6 +173,11 @@
   "tokens": 4098,
   "fixed": false,
   "read_from": "litert-community/LFM2-2.6B/LFM2-2.6B_int8_v0200.litertlm"
+ },
+ "1d3401ca1b81dc40de154b88a13b654d8ac1838281fd47303aa161f0b825f877": {
+  "tokens": 4096,
+  "fixed": true,
+  "read_from": "litert-community/LFM2-2.6B-Exp/LFM2-2.6B-Exp_int4.litertlm"
  },
  "1d7a59af01abe14fbb378d4bbbffd9f2721d50a7648bcc75dffc70b0183ab92a": {
   "tokens": 4098,
@@ -119,15 +204,45 @@
   "fixed": false,
   "read_from": "litert-community/Ornith-1.5-9B/Ornith-1.5-9B_mixed_int4_gpu_composite_v0200.litertlm"
  },
+ "2366c6c032eafdf6aee60102f2b842a45c082ff61ef4176bcc921d5a48332fa9": {
+  "tokens": 4096,
+  "fixed": true,
+  "read_from": "litert-community/LFM2-700M/LFM2-700M_int4.litertlm"
+ },
+ "23923ce232f9857eeeb825446a35de94a106c824379fab842373322edd1c00ce": {
+  "tokens": 4096,
+  "fixed": true,
+  "read_from": "litert-community/granite-4.0-h-350m/granite-4.0-h-350m_int8_gpu.litertlm"
+ },
  "2458bc803e435b8e65d3768299cd23b0758ffc701fc15f30de41dcbe7da78169": {
   "tokens": 4096,
   "fixed": true,
   "read_from": "litert-community/LFM2.5-230M/LFM2.5-230M_int8.litertlm"
  },
+ "25447e2550082aed6145bbc755ec4da5d535f98f6a0c386865fdae2ccb88aed1": {
+  "tokens": 4096,
+  "fixed": true,
+  "read_from": "litert-community/Qwen3.5-0.8B/Qwen3.5-0.8B_int8.litertlm"
+ },
  "266a2d72564599aff2684ea04d44e1945584bd4eadf9288f5468a34be6f93317": {
   "tokens": 4098,
   "fixed": false,
   "read_from": "litert-community/Qwen3.5-4B/Qwen3.5-4B_mixed_int4_gpu_composite_v0190.litertlm"
+ },
+ "272b0a1ca55f8b39fe636927deffe4049feb93b5eda7c05a5dbbb3141d6d53f8": {
+  "tokens": 4096,
+  "fixed": true,
+  "read_from": "litert-community/LFM2.5-350M/LFM2.5-350M_int4.litertlm"
+ },
+ "296f416cf9dcec8ff91a787f425779a8d53306447addca096e4eb1540337a6c1": {
+  "tokens": 4096,
+  "fixed": true,
+  "read_from": "litert-community/Qwen2-VL-2B/Qwen2-VL-2B.litertlm"
+ },
+ "2a3388f958ad22faabc306856bfa026515b2352ca9564964f3e5e9129f22f289": {
+  "tokens": 4096,
+  "fixed": true,
+  "read_from": "litert-community/Nanbeige4.2-3B/model_fp32act.litertlm"
  },
  "2a34894a724103a1b14fc2d28f294c94175b7fd764d89cf129eb3296be0e5a9c": {
   "tokens": 4096,
@@ -139,6 +254,16 @@
   "fixed": false,
   "read_from": "litert-community/Qwen3-1.7B/Qwen3-1.7B_dynamic_wi4b32_afp32.litertlm"
  },
+ "2abaaca65ecd4cf13cd0acd594cec53d48cae1ef975e30bfa898a7d2f6e7dbc0": {
+  "tokens": 4096,
+  "fixed": true,
+  "read_from": "litert-community/granite-4.2-3b/granite-4.2-3b_int4.litertlm"
+ },
+ "2ac49902133f729199bbd23ad6714df32b20585c786f2546d2293cc371f35278": {
+  "tokens": 4096,
+  "fixed": true,
+  "read_from": "litert-community/Qwen2.5-1.5B-Instruct/Qwen2.5-1.5B-Instruct_multi-prefill-seq_q8_ekv4096.litertlm"
+ },
  "2ad0c8131cc54f07eb475d77fe28392ce97fb8c7e06388af7faf59e093a35fb4": {
   "tokens": 2048,
   "fixed": true,
@@ -149,10 +274,30 @@
   "fixed": true,
   "read_from": "litert-community/LFM3-Omni-2B-LiteRT/LFM3-Omni-2B_int8.litertlm"
  },
+ "2c2bce5acabc62225108c09bb9ed32d2921895cdcf96f289535243affcca15ca": {
+  "tokens": 4096,
+  "fixed": true,
+  "read_from": "litert-community/LFM2-700M/LFM2-700M_int4.litertlm"
+ },
  "2e01bdbef438c1a57da21cfc9c040b271b563c0f77b8b7d1907a6154f962d0f1": {
   "tokens": 4096,
   "fixed": true,
   "read_from": "litert-community/Ministral-3-3B-Instruct-2512/Ministral-3-3B-Instruct-2512_q4_block32_ekv4096.litertlm"
+ },
+ "2eeffef7b51bc3e1225ea69fe7aa5f417397934b56a5b6c20cc068d6fd2c918b": {
+  "tokens": 32770,
+  "fixed": false,
+  "read_from": "litert-community/Qwen3-1.7B/Qwen3-1.7B_dynamic_wi4b32_afp32.litertlm"
+ },
+ "309897ee0d757f68bb9026c2a18c0379bbfad7d7c4161b556b484ed129d0ade3": {
+  "tokens": 2048,
+  "fixed": true,
+  "read_from": "litert-community/LFM3-1.7B-LiteRT/LFM3-1.7B_mixed_int4_ekv2048.litertlm"
+ },
+ "30abec4f4bd2a22f3316acfc17028e819224ce3bdb876e8c7f33d25378e7dd56": {
+  "tokens": 4098,
+  "fixed": false,
+  "read_from": "litert-community/LFM2.5-VL-1.6B/LFM2.5-VL-1.6B_int4_fixB.litertlm"
  },
  "30b9c28dbcfd63d32cda5e170ad093596b4e25cb6f8651b11bec08f85df7a301": {
   "tokens": 4098,
@@ -163,6 +308,34 @@
   "tokens": 4098,
   "fixed": false,
   "read_from": "litert-community/Qwen3.5-2B/Qwen3.5-2B_int8_gpu_composite_v0200.litertlm"
+ },
+ "346f9b2e76b95ed904351d4000e68036ab02db4dfad94d34980d021279ce754f": {
+  "tokens": 4096,
+  "fixed": true,
+  "read_from": "litert-community/Qwen3-0.6B/Qwen3-0.6B.litertlm",
+  "commits": [
+   "a6e678a1d43b3d67452aca8b3f4f9aa96e6c750b"
+  ]
+ },
+ "362ec1c906a49bbe1e68b118fdb789b70a713063b00ac914043cbda03bcf3d9a": {
+  "tokens": 4096,
+  "fixed": true,
+  "read_from": "litert-community/Qwen3-1.7B/Qwen3_1.7B.litertlm",
+  "commits": [
+   "79bf0667b32ae025b972e5fe555fe72ca6e8816c",
+   "87603f0ff3fe74b9b77ed0477edb773b4b596f32",
+   "d6678881da6181864bbc893c80e10aa1ee0d3731"
+  ]
+ },
+ "36f7f0221bcc42c75291da1d7e3422901024a5b06b9bfa3c02d7feface04f70a": {
+  "tokens": 4098,
+  "fixed": false,
+  "read_from": "litert-community/LFM2.5-1.2B-Instruct/LFM2.5-1.2B-Instruct_int4_gpu.litertlm"
+ },
+ "37209c42c4bd8108373305e7f9820a84fd6d8f8a3481549a31c48bd7880b700f": {
+  "tokens": 4096,
+  "fixed": true,
+  "read_from": "litert-community/Qwen3.5-4B/Qwen3.5-4B_mixed_int4.litertlm"
  },
  "385aaee10f4152bb88b9663721fe995f4a8e171e40c9003d26c6fc2d70e18771": {
   "tokens": 2048,
@@ -184,10 +357,25 @@
   "fixed": false,
   "read_from": "litert-community/LFM2-700M/LFM2-700M_int4_v0200.litertlm"
  },
+ "3bbd6af6e175fec302cf1a0ebbbf13a0dd15a446215e20abec980042d9f27415": {
+  "tokens": 32002,
+  "fixed": false,
+  "read_from": "litert-community/gemma-4-E2B-it-litert-lm/gemma-4-E2B-it.litertlm"
+ },
+ "3dda920ce47e5ef2597c1a43732daeecc5d4b9b91fe29599cb9eaafb874b29e8": {
+  "tokens": 4096,
+  "fixed": true,
+  "read_from": "litert-community/LFM2-2.6B/LFM2-2.6B_int8.litertlm"
+ },
  "3f85ee21ad6b1b86991a5510ec4669098cea54763a9c46b6aad4d8936d265963": {
   "tokens": 4096,
   "fixed": true,
   "read_from": "litert-community/Hy-MT3-1.8B/Hy-MT3-1.8B_int8.litertlm"
+ },
+ "3fd0342054d6039763563946c954a6c192aae4a6d08e27021d5df39f88fc1e9f": {
+  "tokens": 4096,
+  "fixed": true,
+  "read_from": "litert-community/LFM2-2.6B/LFM2-2.6B_int4.litertlm"
  },
  "404b3f1227cf7fdfe13255871ba532d30da9491f4da45e598fca901820949e61": {
   "tokens": 2048,
@@ -199,10 +387,20 @@
   "fixed": true,
   "read_from": "litert-community/MiniCPM5-1B/minicpm_wi4b32_wi8_afp32_gpu_opt.litertlm"
  },
+ "4224bea12220dc211a1975599842e4a0c0e29f47dfdf311a5f9cc688c4bed971": {
+  "tokens": 4096,
+  "fixed": true,
+  "read_from": "litert-community/granite-4.0-h-1b/granite-4.0-h-1b_int8.litertlm"
+ },
  "4276ba7d3936355f2e856baee1e44d00ff456acc5b18a37c32624b5d72f6fb53": {
   "tokens": 4096,
   "fixed": true,
   "read_from": "litert-community/MiniTranslator-2B/MiniTranslator-2B_int8.litertlm"
+ },
+ "43f41a837c58408192d703a7cf7bb27a3f8b4f8cc1d34c7f79e54f058f966ccc": {
+  "tokens": 1024,
+  "fixed": true,
+  "read_from": "litert-community/MiniCPM5-1B/minicpm_wi4b32_wi8_afp32.litertlm"
  },
  "44d1e3d002b84f68fe22ebd5605499d5b4dcfa721f9db0160db1ec7d2519591e": {
   "tokens": 4098,
@@ -227,32 +425,114 @@
  "4877b236f09c0b519958612afeb3c6fc6575c7ce56080d0d3a5406150e0ff9ce": {
   "tokens": 32770,
   "fixed": false,
-  "read_from": "litert-community/Qwen3-4B/qwen3_4b_mixed_int4.litertlm"
+  "read_from": "litert-community/Qwen3-4B/qwen3_4b_mixed_int4.litertlm",
+  "commits": [
+   "0c8dd5465e2a88e1aa5fca7873e56c4165162ada",
+   "17b6220abb4d3e9782d37c8844b18112222b77f6",
+   "2e62465be458fb02f7a92e339f98270f42dc9b32",
+   "65314f65d0630563a2bf26ee977499b55c5c0287",
+   "69b011704fdc6859cee4413087e4b6487537afbc",
+   "965e091f07b566834b6af1dfe92b143dc92f46e7"
+  ]
  },
  "4ad578ede8f4d8c92889512c68a382bcbb1c2bfcea4e1cad4cc1b3d73f19e160": {
   "tokens": 4098,
   "fixed": false,
   "read_from": "litert-community/Ornith-1.5-9B/Ornith-1.5-9B_int8_gpu_composite_v0200.litertlm"
  },
+ "4b62a593fc63e2ca7b52c62dd52f15d45bff40bb7912336d198f4bde79ddf15d": {
+  "tokens": 2048,
+  "fixed": true,
+  "read_from": "litert-community/LFM3-VL-2B-LiteRT/LFM3-VL-2B_int4_gpu_composite_v0210.litertlm"
+ },
+ "4c9c30b24a5e9187c36d1a45773dbb2c7f32a8ee8cb5788df97b8d14453bb140": {
+  "tokens": 4096,
+  "fixed": true,
+  "read_from": "litert-community/MiniCPM-V-4.7-1B/MiniCPM-V-4.7-1B-VL_int8.litertlm"
+ },
+ "4e15a7cc735ae36e9888d341d44bd53c0579153d7a3379aaf958620eea4816e3": {
+  "tokens": 1024,
+  "fixed": true,
+  "read_from": "litert-community/MiniCPM5-1B/minicpm_wi4b32_wi8_afp32_gpu_opt.litertlm"
+ },
+ "4ecfc71299a304e97e8f0ef5134085ecc4b5d414755b8c1709f6b552d20250b9": {
+  "tokens": 4096,
+  "fixed": true,
+  "read_from": "litert-community/LFM2-700M/LFM2-700M_int4.litertlm"
+ },
  "4f33e388582e62e8419bf78f77e25fab0bfd136914831d42cfd00195a5c02a6a": {
   "tokens": 4098,
   "fixed": false,
   "read_from": "litert-community/LFM2.5-1.2B-JP/LFM2.5-1.2B-JP_int8_gpu.litertlm"
+ },
+ "50594d13c6c61bc94a7f353dc7400c6a042bcd68dcf21b9756a45d2bd8f9ebb6": {
+  "tokens": 2048,
+  "fixed": true,
+  "read_from": "litert-community/InternVL3-1B/InternVL3-1B.litertlm"
  },
  "50bdbc9196d24b427e8b36175bec357dcb5200986f331f5ecd77ded009c187ef": {
   "tokens": 4098,
   "fixed": false,
   "read_from": "litert-community/Qwen3.5-4B/Qwen3.5-4B_mixed_int4_gpu_composite_v0200.litertlm"
  },
+ "50cbb13f782f4609ff11874ff15e79de5c1ee2e8856a21db72e7ef86f4acef35": {
+  "tokens": 4096,
+  "fixed": true,
+  "read_from": "litert-community/Qwen3.5-4B/Qwen3.5-4B_mixed_int4.litertlm"
+ },
  "50f3f2a3b6cd1957fe5a5b8d40f1982340f3f25bf4e11837ace1dba248ad0131": {
   "tokens": 4098,
   "fixed": false,
   "read_from": "litert-community/LFM2.5-1.2B-Thinking/LFM2.5-1.2B-Thinking_int8_v0200.litertlm"
  },
+ "511d1c8ac5b5ecbafc12993d9a515986c48ec18fcf6782e863feb19a58daf968": {
+  "tokens": 4096,
+  "fixed": true,
+  "read_from": "litert-community/granite-4.0-micro/granite-4.0-micro_int4.litertlm"
+ },
+ "515e306d390ed0cc9c9ea753d8b2e04f61a279e9052cbb6bcb05761316f4acd6": {
+  "tokens": 4096,
+  "fixed": true,
+  "read_from": "litert-community/LFM2-2.6B-Exp/LFM2-2.6B-Exp_int4.litertlm"
+ },
+ "51a8e1388f85d6bb26fe81d296642b0c827547df0311c9476881ada648cb5fb9": {
+  "tokens": 4096,
+  "fixed": true,
+  "read_from": "litert-community/LFM2.5-350M/LFM2.5-350M_int4.litertlm"
+ },
  "52261a4bf8bf8f5a9da2a55373868da7c89fa083911ea571c71744a5d88222c4": {
   "tokens": 4096,
   "fixed": true,
   "read_from": "litert-community/Qwen3.5-9B/Qwen3.5-9B_mixed_int4.litertlm"
+ },
+ "5273a07d1aee7cec38d0721e7cb58c148d247701ece47cfd473098e2e2f35678": {
+  "tokens": 4096,
+  "fixed": true,
+  "read_from": "litert-community/Qwen3.8-27B/Qwen3.8-27B_mixed_int4.litertlm"
+ },
+ "555579ff2f4fd13379abe69c1c3ab5200f7338bc92471557f1d6614a6e5ab0b4": {
+  "tokens": 4096,
+  "fixed": true,
+  "read_from": "litert-community/Qwen3-0.6B/Qwen3-0.6B.litertlm",
+  "commits": [
+   "06580046c35d93ebd50e8c649a07e3333da3dfd8",
+   "09409af93f55fb5c3a3b586430a31439f9afff51",
+   "09ce6f083d7aa02c75dec348f12f7997f9551f3c",
+   "154c5de0fc0fc5002a7da570ba8c67edffa32ca2",
+   "3adacb36657dbe0119addf143782ed973c680716",
+   "49837332af6863b008a73a5394ed60789504069d",
+   "4c0f158768e8ed6b3cebc54e617732e9b1d819ae",
+   "4c10a88c1f3245f73346488f3414ffc94efb65e9",
+   "625ef65da4bc4662a0ee4e620de2f989a35ebead",
+   "8414150f2e9dcc82449bcc9c5abc404b399a4d06",
+   "8ed195d20115cde1af0b35097d928ade4a58fa54",
+   "9f93968648a892692db4bd70b9618afd202f5018",
+   "a3c5d805ae362dff7f580bc25f2dfb9a5a7eaa76",
+   "cd3d6309f014106a001bf1bac5957ae11f4202c3",
+   "da39b8a57572efb24c0910b19e0e5f0180e12d2c",
+   "dd078874f05874d767e6adb574b8bf25f3ed5eed",
+   "dd97997951bb15a2a71f539ba17f604707c0b11a"
+  ]
  },
  "55d2d9a00e381ade19f58398067993b352b7ce148928e97aee39ba55bcbcd696": {
   "tokens": 4098,
@@ -264,10 +544,59 @@
   "fixed": true,
   "read_from": "litert-community/LFM2.5-350M/LFM2.5-350M_int8.litertlm"
  },
+ "569fe029f51e55b6377f98ebd7f6d26431bc73e1d632034f5389f2fd720da701": {
+  "tokens": 2048,
+  "fixed": true,
+  "read_from": "litert-community/Qwen3-4B/qwen3_4b_mixed_int4.litertlm",
+  "commits": [
+   "2f7415b4e3a149c16b929659d146a6eaf6d99a34",
+   "8b4c3d3f6e727cdb445f42feff14b808db8da4fa",
+   "a45912eb8a7b33d6cb92aac6a08524b9463faec0",
+   "fb1bd43234c708e63025405eaca3997a7e4cad28"
+  ]
+ },
+ "57daeeb4d7127fbea4aa4585cbc2aaa4df2ea828f142f081e73823e1e467803e": {
+  "tokens": 4096,
+  "fixed": true,
+  "read_from": "litert-community/Ministral-3-3B-Instruct-2512/Ministral-3-3B-Instruct-2512_q4_block32_ekv4096.litertlm"
+ },
+ "57e418871e08fc6b2e1408ab56c54a2a18247b03889c99f1af04a6f397d3dfcf": {
+  "tokens": 4096,
+  "fixed": true,
+  "read_from": "litert-community/LFM2-700M/LFM2-700M_int8.litertlm"
+ },
+ "58da116a6eb563185eb5e8d0b1f1e1116b632a516cadc0285b6da35b9f886a86": {
+  "tokens": 4096,
+  "fixed": true,
+  "read_from": "litert-community/MiniCPM5-2B/MiniCPM5-2B_int8.litertlm",
+  "commits": [
+   "45a0e857ef0c850400c796b73da755637cbea5b0",
+   "5af0fc9dff588abfb3bc4a1b70b8140276f3096a",
+   "84b66731da8860adb010dacfd5591834a0511b83",
+   "898fe5410084f791392cf313bdf0e163b75ed542",
+   "a36c58e44bb9dbc69108623d22f4714abcfa0b55"
+  ]
+ },
  "58fd31b778ca2c21c80d634fb34fc5a89d11d563a38dfd3cbf1b40dbf252a8b6": {
   "tokens": 131070,
   "fixed": false,
-  "read_from": "litert-community/gemma-4-12B-it-litert-lm/gemma-4-12B-it.litertlm"
+  "read_from": "litert-community/gemma-4-12B-it-litert-lm/gemma-4-12B-it.litertlm",
+  "commits": [
+   "09d5c2417cc97993cd3fb857e6b4a864a4b95415",
+   "12c90aac44ff1b598f0404de0a9ce92dd97b5554",
+   "161028364f396379d490ed64ff07c6ef0fcd02d9",
+   "36e3c785daf77596f1db83aa5469f3439df48d0e",
+   "59f48e41f83ed178f3817919c59726ef3a172f83",
+   "605165c0f60f56592983fdf2a4a46af608ff37a0",
+   "689ac189e26fa5ca9b59b9f9e067690c1be3810b",
+   "6dc72918aba6d1d0b6168615f73f4bb49dddd7d3",
+   "7a0b1ce0ea821bcd01c5f72af84155e02191152f",
+   "819f7df113f7db7ca7652180ce19620dd58b6cf2",
+   "ac25717e10766a8a7a1003cc3fd855125cd4d099",
+   "b1a0eaf69dc0e624ba7372a3e9a83d75f08a449d",
+   "e664fb8e212da77ad36b558e8480b03419b1d23d",
+   "f2dfa784396ed4ee485c5b412181f1dc08ed5523"
+  ]
  },
  "5900744188c534bc20738ea31099b99caf7dc045f9671af2b5bf57baf4d5dfcb": {
   "tokens": 4096,
@@ -289,10 +618,20 @@
   "fixed": true,
   "read_from": "litert-community/LFM2.5-350M/LFM2.5-350M_int4.litertlm"
  },
+ "5b0fa0cf7bd30f22c13ab78f1a73689ece9c93d0fc0384c248dc4f0e28e67ca6": {
+  "tokens": 4096,
+  "fixed": true,
+  "read_from": "litert-community/Qwen2-VL-2B/Qwen2-VL-2B.litertlm"
+ },
  "5c2802cf05ff84576aa9c1ac17ce7bcb6df2a10b1f7a36023b46123c25e44f27": {
   "tokens": 4098,
   "fixed": false,
   "read_from": "litert-community/granite-4.2-8b/granite-4.2-8b_int4.litertlm"
+ },
+ "5d89327aae20ce30108d322c3f857de58bdf46e809b202ef67c349d929141422": {
+  "tokens": 2048,
+  "fixed": true,
+  "read_from": "litert-community/InternVL3-1B/InternVL3-1B.litertlm"
  },
  "5e1060248e9292544c2d737b06cdd2b7a244c500b09fe8755372e09c4be7494b": {
   "tokens": 4096,
@@ -304,10 +643,39 @@
   "fixed": true,
   "read_from": "litert-community/Xiaomi-OCR-0/Xiaomi-OCR-0_int8_gpu_composite_litert-lm-0.20.1.litertlm"
  },
+ "5fe10535721076d52470ace26f54952b1648fbbaf5e56f707e5432a74dc5bd1d": {
+  "tokens": 32002,
+  "fixed": false,
+  "read_from": "litert-community/gemma-4-E4B-it-litert-lm/gemma-4-E4B-it.litertlm"
+ },
+ "61c65dbcaa86461184df1b60a82941c5d3e65fb535411d1b2192ccf222e98b35": {
+  "tokens": 32770,
+  "fixed": false,
+  "read_from": "litert-community/Qwen3.5-0.8B/Qwen3.5-0.8B_mixed48_h1024.litertlm"
+ },
  "61dafe884025d29019302ef27ffb8c677c13eab5c2eb5efd34873ff7cb35c36e": {
   "tokens": 32770,
   "fixed": false,
-  "read_from": "litert-community/MiniCPM5-2B/MiniCPM5-2B_int8.litertlm"
+  "read_from": "litert-community/MiniCPM5-2B/MiniCPM5-2B_int8.litertlm",
+  "commits": [
+   "2cf96ec1b36678d75ccfdc8caf94fc669a847f91",
+   "2db9e2148b6660fd7e4e7975df2525ad382a98a0",
+   "5e1102cc9d49e356366bff3d3a195780bb7ea8a8",
+   "6133f463631bddb10ac2e7f45f65bcb3e6a3bf50",
+   "74077b06b0c104d1f9fa9b8dfafd0a61041fa3f7",
+   "76ef336fb3a51697558bc50e6d84daf1efd56f3e",
+   "8a4facc01eb5b3f708adda2b84ab5626095e2a00",
+   "8b20b312c1023d90cea0e7dfefa808eeec309b64",
+   "8f5f487a72141710604742866bc6f67afdffc798",
+   "97b79beeb70f069d7a883dd68cc23fb402ff0fab",
+   "ad9c1b589c56dd3f442788ac4271d43983de6fb3",
+   "af7706eff3e2ede7b02e67eabcdc7f881a3f0a0c",
+   "b7fedfdcdca19e451ba5160b4154e23b9ec84321",
+   "e3e9d26e21d7a8d9a8a7c42c6db73b2072d25da0",
+   "e47df482ad1fcf90233d069e8b96ed1d095be38e",
+   "f0351cbde1b49d61360744157d1390146b52aacb",
+   "f6dd64ef6e117fc6e8af6891ae2096caa3e85a4e"
+  ]
  },
  "62a9dc341c76d8714928775be3df072fd48aafb64527bc0d56ac86053efa3d28": {
   "tokens": 4098,
@@ -319,6 +687,11 @@
   "fixed": true,
   "read_from": "litert-community/Olmo-3-7B-Think/Olmo-3-7B-Think_int8.litertlm"
  },
+ "62db3d9f6ce18a8df56a0b45638518306c4799f025dd7e1c54b35cce8f965d13": {
+  "tokens": 4096,
+  "fixed": true,
+  "read_from": "litert-community/Qwen2-VL-2B/Qwen2-VL-2B.litertlm"
+ },
  "62e42907b1b496a3e35a07e8d5a0c27cacda7816d280ae6a0f3baa68072f9dc5": {
   "tokens": 4098,
   "fixed": false,
@@ -329,10 +702,70 @@
   "fixed": false,
   "read_from": "litert-community/Qwen3.5-0.8B/Qwen3.5-0.8B_dynamic_wi8_afp32.litertlm"
  },
+ "64ed396fcdae75e5158945c77a08142b1322ce1bbf1be4d2198783119a1169e8": {
+  "tokens": 4096,
+  "fixed": true,
+  "read_from": "litert-community/Qwen3.5-0.8B/Qwen3.5-0.8B_int8.litertlm"
+ },
  "653a2952162c2739a86dd78d59fd18a754666deb3d314bb106b9d093933240fc": {
   "tokens": 4096,
   "fixed": true,
   "read_from": "litert-community/Nanbeige4.2-3B/model_fp32act.litertlm"
+ },
+ "66064a4e9269cb693e124c4e3040bcb8a446b10bca42663896329495add3861c": {
+  "tokens": 4096,
+  "fixed": true,
+  "read_from": "litert-community/Qwen3-1.7B/Qwen3_1.7B.litertlm",
+  "commits": [
+   "128be3a51b48a498564298fc7b4763178f97cd39",
+   "462cad2169f2022dfd56079e75acd8183ebb0555",
+   "4b46d76eccd6033af5032ebe2f186e3377dd1d10",
+   "4b6dc2024c716b68e57b50edb7589ef1dda85fa7",
+   "5d8fd1f27c771dbbbb185c9f05c3547760dd3cbd",
+   "73fbc3fe8271c162a603ee66f6e7ed25b6211195",
+   "a7c86d78bf2c5d309d900967a845d8325629d8b9",
+   "d9b8a9126e5ac18591306eacd4311ba43b92421e"
+  ]
+ },
+ "684d4d34adf7176eb47f6026ff65c33d42584737254e5524a8d1ad62edc21b98": {
+  "tokens": 4096,
+  "fixed": true,
+  "read_from": "litert-community/Qwen3.5-0.8B/Qwen3.5-0.8B_int8.litertlm"
+ },
+ "6854cd9677a34e680070b60076793e49aeb3224de7cb4101076b261cb9bf6033": {
+  "tokens": 4098,
+  "fixed": false,
+  "read_from": "litert-community/LFM2.5-VL-450M/LFM2.5-VL-450M_int4_fixB.litertlm"
+ },
+ "691ad7b8f585d4cbbcc840e7eedb0824efe867324957fd85f4c3d5593dda65d7": {
+  "tokens": 32770,
+  "fixed": false,
+  "read_from": "litert-community/Qwen3-0.6B/Qwen3-0.6B_dynamic_wi4b32_afp32_gpu_composites.litertlm"
+ },
+ "69b35f01759eed765641ab4af589bbe98131fd2825662a086d9037409b8c1295": {
+  "tokens": 4096,
+  "fixed": true,
+  "read_from": "litert-community/DeepSeek-R1-Distill-Qwen-1.5B/DeepSeek-R1-Distill-Qwen-1.5B_multi-prefill-seq_q8_ekv4096.litertlm"
+ },
+ "6a78c7a2746386f8919476a34ef0ca40d596a5c44e979520fae8318da5cfb1f6": {
+  "tokens": 4096,
+  "fixed": true,
+  "read_from": "litert-community/LFM2.5-350M/LFM2.5-350M_int8.litertlm"
+ },
+ "6ab8028669a549823fca784a622f980c36bd4414242af86ee96409344f597e26": {
+  "tokens": 2048,
+  "fixed": true,
+  "read_from": "litert-community/InternVL3-1B/InternVL3-1B.litertlm"
+ },
+ "6c9e9fa5ee8a4e44ae5121bd90520f6e3fa20ab349e6a280486717abd0c4af3c": {
+  "tokens": 4096,
+  "fixed": true,
+  "read_from": "litert-community/LFM2-2.6B/LFM2-2.6B_int4.litertlm"
+ },
+ "6ed2c92cdc77eeb4c0192b6d8dfdfdb9078be909b8298ccadaa2cb6303e21603": {
+  "tokens": 4096,
+  "fixed": true,
+  "read_from": "litert-community/Qwen2-VL-2B/Qwen2-VL-2B.litertlm"
  },
  "7021869d1c9dfb554c7ef9ac772886c906293865d926f7db939346ba6a363428": {
   "tokens": 4096,
@@ -349,6 +782,41 @@
   "fixed": true,
   "read_from": "mlboydaisuke/MiniCPM5-2B-LiteRT/MiniCPM5-2B_int4.litertlm"
  },
+ "7243c33c9c6192150ab6da7ac13a9efdc24ff1a653eabc93b2757de4b44b012a": {
+  "tokens": 4096,
+  "fixed": true,
+  "read_from": "litert-community/Qwen3.5-4B/Qwen3.5-4B_mixed_int4.litertlm"
+ },
+ "7396292ecec0741f166fb57ed65198c34a3f854b40e01951310e0b94f79d449f": {
+  "tokens": 4096,
+  "fixed": true,
+  "read_from": "litert-community/Qwen3.8-27B/Qwen3.8-27B_mixed_int4.litertlm"
+ },
+ "74fc29a10c20eb5b3ced6c389471a7994a0ffd657255b2a1c764262fb9054aef": {
+  "tokens": 32770,
+  "fixed": false,
+  "read_from": "litert-community/gemma-4-12B-it-litert-lm/gemma-4-12B-it.litertlm",
+  "commits": [
+   "1b9282fd78b4a812629c4d4e91fb4fbb68ba804f",
+   "1c78faff7c7f30e3ff1857841db71a11fad47b2c",
+   "33dc1a7a881b2f2f201d12daa9c7cbebd7c911b3",
+   "44cf85a326f79b814fa86a60af414c042755b43a",
+   "aced3eacd365ed2fdbe4f9f419a513f2a2628cc9",
+   "b33be37e07c25ee94e6d99dd0a484b32158f7b49",
+   "c65da4643badfd9ae0748b5df0145d8fddaef47e",
+   "d7de8ec6dcf035c90999ff38560bf4c6eb45a947"
+  ]
+ },
+ "7900eb4e7362d88c58782c6f9999bb7a129e03544aa98b8f338ea0cc5d8c22c1": {
+  "tokens": 2048,
+  "fixed": true,
+  "read_from": "litert-community/Qwen3-0.6B/qwen3_0_6b_mixed_int4.litertlm"
+ },
+ "79ca9db8af91e40486a5dfcaf26549180fd6c811ad85f826e3aef20ad0bd565c": {
+  "tokens": 4098,
+  "fixed": false,
+  "read_from": "litert-community/LFM2.5-VL-1.6B/LFM2.5-VL-1.6B_int4_fixB.litertlm"
+ },
  "7ae099650ece657727346a4acba8a91f66a344786086b92af3aedb5c7051b26a": {
   "tokens": 4096,
   "fixed": true,
@@ -359,10 +827,20 @@
   "fixed": true,
   "read_from": "mlboydaisuke/gemma-4-E2B-it-litert-lm-rope-composite/gemma-4-E2B-it-ropecomposite.litertlm"
  },
+ "7b432bbc0a5c54ba15ecb2f039a7711c1cfb1fe38badec01397a076b5043f74e": {
+  "tokens": 2048,
+  "fixed": true,
+  "read_from": "litert-community/SmolVLM2-500M/SmolVLM2-500M.litertlm"
+ },
  "7cf17764e801dfc221476a585cf2fb2c3687b3ffabec201c76b1862439fdbc3b": {
   "tokens": 4098,
   "fixed": false,
   "read_from": "litert-community/Qwen3.5-0.8B/Qwen3.5-0.8B_int8_gpu_composite_v0200.litertlm"
+ },
+ "7cf87c35cf364d04bd2e6f957e3a0366830ad0b46eca3dd81e0000891fd1284a": {
+  "tokens": 2048,
+  "fixed": true,
+  "read_from": "litert-community/InternVL3-1B/InternVL3-1B.litertlm"
  },
  "7f32184dba549025e054e51eaa64661bc1b60dadc555515557ef495f90304e7d": {
   "tokens": 2048,
@@ -379,6 +857,16 @@
   "fixed": false,
   "read_from": "litert-community/LFM2-2.6B/LFM2-2.6B_int4_v0200.litertlm"
  },
+ "81020b48fa6384b867e08e9ff0d101b1dfbb9943ebe98e95854b6bd525c317be": {
+  "tokens": 4096,
+  "fixed": true,
+  "read_from": "litert-community/granite-4.0-h-350m/granite-4.0-h-350m_int8_gpu.litertlm"
+ },
+ "82880f7361b90f51a3fda9609878e24b4a00e95a058f8ff47391b90e5e95d9be": {
+  "tokens": 4096,
+  "fixed": true,
+  "read_from": "litert-community/Xiaomi-OCR-0/Xiaomi-OCR-0_int8.litertlm"
+ },
  "82fb2908775746754020a79f8a2a6cf8f806fbb7757c5e1d2ccdb3cf729d99a6": {
   "tokens": 4096,
   "fixed": true,
@@ -389,6 +877,11 @@
   "fixed": true,
   "read_from": "litert-community/NVIDIA-Nemotron-Nano-9B-v2/NVIDIA-Nemotron-Nano-9B-v2_int8.litertlm"
  },
+ "86c97baba6d3fb4109588562f0b9411e502c883be7fc2479f93ce3a6ea3efb6b": {
+  "tokens": 4096,
+  "fixed": true,
+  "read_from": "litert-community/Qwen3.5-2B/Qwen3.5-2B_int8.litertlm"
+ },
  "86ec4d2d36b3a3b982fc90ff7a95b673f85444d6cfc70d926320d9e460b66d53": {
   "tokens": 4098,
   "fixed": false,
@@ -398,6 +891,11 @@
   "tokens": 4096,
   "fixed": true,
   "read_from": "litert-community/Qwen3.5-4B/Qwen3.5-4B_mixed_int4.litertlm"
+ },
+ "881b1f21afcc217ee5427097730be71787eb5a30bf5b5b97dde052212c260566": {
+  "tokens": 4096,
+  "fixed": true,
+  "read_from": "litert-community/LFM2.5-350M/LFM2.5-350M_int8.litertlm"
  },
  "886d04aabec7715438189ff64f62b489b033e072bcc0fbdfd9f484d57f52ae3e": {
   "tokens": 4098,
@@ -413,6 +911,31 @@
   "tokens": 8192,
   "fixed": true,
   "read_from": "litert-community/MiniCPM5-2B/minicpm_wi8_afp32.litertlm"
+ },
+ "8ae5027136e0b89039ed76eedfb61f0cf4b7277024d99bf765359264295b86b1": {
+  "tokens": 4096,
+  "fixed": true,
+  "read_from": "litert-community/Qwen3.5-2B/Qwen3.5-2B_int8.litertlm"
+ },
+ "8b0414d53964101df786e0f40902c342e1181805704e4441e25c2004976440f1": {
+  "tokens": 32768,
+  "fixed": true,
+  "read_from": "litert-community/Qwen3.5-4B-3D-Coder/Qwen3.5-4B-3D-Coder_mixed_int4_ekv32768.litertlm"
+ },
+ "8b4fabb4b90aff05b50722e09ae6fbea71a0d7e8fd9fa15085488125d05d5759": {
+  "tokens": 4096,
+  "fixed": true,
+  "read_from": "litert-community/LFM2-2.6B-Exp/LFM2-2.6B-Exp_int8.litertlm"
+ },
+ "8c0877f721ff0c057a007b330bbf9f6ec4d0278e730f88db95f2252372c701e8": {
+  "tokens": 4097,
+  "fixed": true,
+  "read_from": "litert-community/gemma-4-E2B-it-litert-lm/gemma-4-E2B-it_intel_PTL.litertlm"
+ },
+ "8c208746b7758996c41e27eec8507b3c875a9e3bbde4b6da0e4c145d3e450c41": {
+  "tokens": 2048,
+  "fixed": true,
+  "read_from": "litert-community/LFM3-VL-2B-LiteRT/LFM3-VL-2B_int4.litertlm"
  },
  "8cf87a5596a01012dced29a32fce46f301802e7b92384aa30ad3955ac3d01da9": {
   "tokens": 4098,
@@ -459,15 +982,55 @@
   "fixed": false,
   "read_from": "litert-community/Qwen3.8-27B/Qwen3.8-27B_wi4b32_32k.litertlm"
  },
+ "94ae3287c3fd09983dc549d16e81404fc0d8d47a37f4ccc3247b0b8e0a6959d0": {
+  "tokens": 2048,
+  "fixed": true,
+  "read_from": "litert-community/LFM3-VL-2B-LiteRT/LFM3-VL-2B_int4.litertlm"
+ },
+ "959617973a7ddcb3d887fa0d9891d79556a266490d5c432b02a18ffcac3124ed": {
+  "tokens": 4096,
+  "fixed": true,
+  "read_from": "litert-community/LFM3-Omni-2B-LiteRT/LFM3-Omni-2B_int8.litertlm"
+ },
+ "96041e6c72b1d2e9b73a122870606bbf18a3819bf14c43c3f2b74685ed62c24d": {
+  "tokens": 4098,
+  "fixed": false,
+  "read_from": "litert-community/LFM2.5-1.2B-Instruct/LFM2.5-1.2B-Instruct_int4.litertlm"
+ },
  "97129cb622ef2f9c1c64f62501a6789f2b2b2757922da9dce57c141269f46db5": {
   "tokens": 4098,
   "fixed": false,
   "read_from": "litert-community/LFM2.5-1.2B-Thinking/LFM2.5-1.2B-Thinking_int8.litertlm"
  },
+ "971bc50080a6ff04e21cd33cd28a319919b3d47b7a05922fbb1e3a4902c5358b": {
+  "tokens": 4096,
+  "fixed": true,
+  "read_from": "litert-community/LFM2-2.6B/LFM2-2.6B_int8.litertlm"
+ },
+ "97e6a9700208f59fce2ceb993cd6c18ea77ada8c2a940f68332004f38a404671": {
+  "tokens": 4098,
+  "fixed": false,
+  "read_from": "litert-community/LFM2.5-1.2B-Instruct/LFM2.5-1.2B-Instruct_int4_gpu.litertlm"
+ },
+ "9858563beafbc6d5e0d25fcee3827541515296a9302ed3d088b16a58d4fbe7b8": {
+  "tokens": 4096,
+  "fixed": true,
+  "read_from": "litert-community/MiniCPM5-2B/MiniCPM5-2B_int4.litertlm"
+ },
+ "9859901f6050df5c4616e31462643b76d0aa2bd395a8863cb6162495c1ef517d": {
+  "tokens": 4096,
+  "fixed": true,
+  "read_from": "litert-community/granite-4.2-3b/granite-4.2-3b_int4.litertlm"
+ },
  "98b3e9bdb2ead54776c067ed4e53143380070ac33b1a2e7957a7d8d6bb7367b5": {
   "tokens": 4098,
   "fixed": false,
   "read_from": "litert-community/LFM2.5-1.2B-JP/LFM2.5-1.2B-JP_int8.litertlm"
+ },
+ "9937e371bdc57fc57086de63f4d4cce93473a4d2991f095a6badeeb5fda5d8ca": {
+  "tokens": 4096,
+  "fixed": true,
+  "read_from": "litert-community/LFM2-2.6B-Exp/LFM2-2.6B-Exp_int4.litertlm"
  },
  "995d9d285dfbf37a9eb8f6b96d1ebe90919343919216b8955aa1fa1aa6ab3ba3": {
   "tokens": 4098,
@@ -478,6 +1041,11 @@
   "tokens": 4098,
   "fixed": false,
   "read_from": "litert-community/LFM2.5-230M/LFM2.5-230M_int4_v0200.litertlm"
+ },
+ "9c3c197ed6729580daad8193db0b243d667455bc50256c3c5c2fe18b9a039a82": {
+  "tokens": 16384,
+  "fixed": true,
+  "read_from": "litert-community/Qwen3.5-4B-3D-Coder/Qwen3.5-4B-3D-Coder_mixed_int4_ekv16384.litertlm"
  },
  "9d4515508027cbf2b3db38e2f14c326676439d00ad2d3096bd51f68de6fced8e": {
   "tokens": 4098,
@@ -499,30 +1067,70 @@
   "fixed": true,
   "read_from": "litert-community/Ministral-3-8B-Instruct-2512/Ministral-3-8B-Instruct-2512_int8.litertlm"
  },
+ "a28b5c59ac204e2e51c1f98d2d6db6982f0e12da59a268fe498edcb33237e906": {
+  "tokens": 4098,
+  "fixed": false,
+  "read_from": "litert-community/LFM2.5-1.2B-Instruct/LFM2.5-1.2B-Instruct_int4.litertlm"
+ },
  "a29080bf6d171c4ede6085aa6acc90bdfc706e55d4e925535f31c00df3468c46": {
   "tokens": 4098,
   "fixed": false,
   "read_from": "litert-community/LFM2.5-2.6B/LFM2.5-2.6B_int8.litertlm"
+ },
+ "a38b9af8d8fe150ded7b03387fa1eafa2591eb44e04120fec6fbb6b30396ef59": {
+  "tokens": 4096,
+  "fixed": true,
+  "read_from": "litert-community/granite-4.0-h-1b/granite-4.0-h-1b_int8.litertlm"
  },
  "a3dadf41fdb0165149ec2e226125ff65b37e605b09c4763267b652ff64802220": {
   "tokens": 4096,
   "fixed": true,
   "read_from": "litert-community/LFM2-2.6B/LFM2-2.6B_int8.litertlm"
  },
+ "a44c3cfd0644e9fe9036c0efe3955df48a91990fe6e42855a9de0020c4e76258": {
+  "tokens": 4096,
+  "fixed": true,
+  "read_from": "litert-community/LFM2-2.6B-Exp/LFM2-2.6B-Exp_int8.litertlm"
+ },
  "a461e78574278f178d348b8fb83a9e4a8cb978728ce25a9dfcefe87e096061c6": {
   "tokens": 4098,
   "fixed": false,
   "read_from": "litert-community/Ornith-1.5-9B/Ornith-1.5-9B_int8_gpu_composite_v0190.litertlm"
+ },
+ "a4683cdafbf7b0ae526ba688fa905fd3db8546fc58221d10082443d4d0a6315c": {
+  "tokens": 4096,
+  "fixed": true,
+  "read_from": "litert-community/LFM2.5-230M/LFM2.5-230M_int4.litertlm"
+ },
+ "a6b191d201e96b876d14eefb9bc34b7da05cc3951e28d06c3ad252481b36c121": {
+  "tokens": 4096,
+  "fixed": true,
+  "read_from": "litert-community/LFM2.5-350M/LFM2.5-350M_int8.litertlm"
  },
  "a84c192e0051fe45fbdfbc4be9645d2e1dc039ac5779b73a31b8310885e7f02a": {
   "tokens": 2048,
   "fixed": true,
   "read_from": "litert-community/MiniTranslator-2B/MiniTranslator-2B_int8_v0200.litertlm"
  },
+ "a9fd50536f8c521ae7cc1d56a3c58b405b2be83b3899ea8dfca9858eee9a4296": {
+  "tokens": 4096,
+  "fixed": true,
+  "read_from": "litert-community/Qwen2-VL-2B/Qwen2-VL-2B.litertlm"
+ },
  "aaa6f232d03ead39a799296b31b68f6f281a5ed443e692cc5bc5228af817a2c8": {
   "tokens": 2048,
   "fixed": true,
   "read_from": "litert-community/NVIDIA-Nemotron-3.5-Bolt-E4B/NVIDIA-Nemotron-3.5-Bolt-E4B_int4.litertlm"
+ },
+ "aabc6fe2f18191cee15304418b2645233bf5f33f22bc8e902e75d255d6f1d703": {
+  "tokens": 4096,
+  "fixed": true,
+  "read_from": "litert-community/LFM2.5-230M/LFM2.5-230M_int4.litertlm"
+ },
+ "ab7838cdfc8f77e54d8ca45eadceb20452d9f01e4bfade03e5dce27911b27e42": {
+  "tokens": 32002,
+  "fixed": false,
+  "read_from": "litert-community/gemma-4-E2B-it-litert-lm/gemma-4-E2B-it.litertlm"
  },
  "abcc434c5cb37d38cd1bedf3e8495fe2befa46be4e34fbd3a53ea325c1d7b2ef": {
   "tokens": 4098,
@@ -533,6 +1141,11 @@
   "tokens": 4096,
   "fixed": true,
   "read_from": "litert-community/Xiaomi-OCR-0/Xiaomi-OCR-0_int8.litertlm"
+ },
+ "ac01f9054f5d0d93e795f47b4deb22c8888096d84bd7c800f61b352ca4ac47cd": {
+  "tokens": 4096,
+  "fixed": true,
+  "read_from": "litert-community/LFM2-700M/LFM2-700M_int4.litertlm"
  },
  "ae42ea189a16962329a0d1573421f4f66fcd11d0ad71af8c8b111e752dacfa26": {
   "tokens": 4096,
@@ -554,15 +1167,55 @@
   "fixed": true,
   "read_from": "mlboydaisuke/gemma-4-E2B-it-litert-lm-rope-composite/gemma-4-E2B-it-no-ropecomposite.litertlm"
  },
+ "b1baab462f6be49d70eada79d715c2c52cd9ece0cad00bddf6a2c097d23498e9": {
+  "tokens": 2048,
+  "fixed": true,
+  "read_from": "litert-community/Qwen3-0.6B/qwen3_0_6b_mixed_int4.litertlm"
+ },
+ "b21b4d2b7a0c9ef593c4eb00d2e874352189b60bd7ffaac3877a515adab832c2": {
+  "tokens": 4096,
+  "fixed": true,
+  "read_from": "litert-community/Qwen3.5-0.8B/Qwen3.5-0.8B_int8.litertlm"
+ },
+ "b2fd0e7f8e1c13ff99b4046b1d6184595e8ad607c71ad8dba1b46f08c858293e": {
+  "tokens": 4097,
+  "fixed": true,
+  "read_from": "litert-community/gemma-4-E2B-it-litert-lm/gemma-4-E2B-it_coreai_4k.litertlm"
+ },
  "b3cb155924a5b60e82063bcfc1e3cdd14914ea58da6667b28ab633121f102e1b": {
   "tokens": 4098,
   "fixed": false,
   "read_from": "litert-community/Qwen3.5-2B/Qwen3.5-2B_int8_fp16_gpu_composite_v0200.litertlm"
  },
+ "b3f55b45ffc6f561eb373d77b5bf6dd7bc9fc6ead666360c56b8730d85620b89": {
+  "tokens": 4096,
+  "fixed": true,
+  "read_from": "litert-community/granite-4.0-micro/granite-4.0-micro_int4.litertlm"
+ },
+ "b6f2f7f8a2f969ee80d0687a5e76171fa92c940ef36d87f98f5df4513b827788": {
+  "tokens": 4096,
+  "fixed": true,
+  "read_from": "litert-community/Qwen2-VL-2B/Qwen2-VL-2B.litertlm"
+ },
  "b7e9f597d5f649159cbd62c67b3fcf59972313e5c58359d991770ab83369efcb": {
   "tokens": 32770,
   "fixed": false,
   "read_from": "litert-community/MiniCPM5-2B/MiniCPM5-2B_int8_v0200.litertlm"
+ },
+ "b808b328d845a600a33c5295f93d9217487317bd334dbc91b2a8d50e26e60ad0": {
+  "tokens": 2048,
+  "fixed": true,
+  "read_from": "litert-community/SmolVLM2-500M/SmolVLM2-500M.litertlm"
+ },
+ "b931889ac060fb563f5ae20b3f4ebc772297f15f77cdb9b0f55b1b25a160b325": {
+  "tokens": 4096,
+  "fixed": true,
+  "read_from": "litert-community/granite-4.0-micro/granite-4.0-micro_int4.litertlm"
+ },
+ "ba163575f4977b54cd316611901f064d649cac0487032c0fd72644ffef198d49": {
+  "tokens": 4096,
+  "fixed": true,
+  "read_from": "litert-community/Nanbeige4.2-3B/model_fp32act.litertlm"
  },
  "ba910ba515525841480ad160a7977424e997c9c059b0e0f7b0d3077b6916df54": {
   "tokens": 4096,
@@ -579,30 +1232,97 @@
   "fixed": true,
   "read_from": "mlboydaisuke/gemma-4-E2B-it-litert-lm-rope-composite/gemma-4-E2B-it-ropecomposite-32k.litertlm"
  },
+ "bdd4a64ec48efcf16c6a68aba1c0118ffa1280e2e9779423d71dece1bd1d5232": {
+  "tokens": 4096,
+  "fixed": true,
+  "read_from": "litert-community/LFM2-2.6B/LFM2-2.6B_int8.litertlm"
+ },
  "bf1aba9ce8d963124407353c6aa4cbf72eba78db21ae133de983eac672ce83e0": {
   "tokens": 32770,
   "fixed": false,
   "read_from": "litert-community/Qwen3-0.6B/Qwen3-0.6B_dynamic_wi4b32_afp32.litertlm"
+ },
+ "c03fbc1a775940cf176b0506751191ffb2e8bb34849f09be3e75463b87d5418b": {
+  "tokens": 2048,
+  "fixed": true,
+  "read_from": "litert-community/InternVL3-1B/InternVL3-1B.litertlm"
+ },
+ "c1f0dfd2794a5bcb315810099e0a0e3f774ee6b7244107c7d5ed0c0172d20279": {
+  "tokens": 2048,
+  "fixed": true,
+  "read_from": "litert-community/InternVL3-1B/InternVL3-1B.litertlm"
  },
  "c2438cb9c050220e667366b4beeca4daac56e693b226420674f53fc40f007c49": {
   "tokens": 4096,
   "fixed": true,
   "read_from": "litert-community/Qwen3.5-2B/Qwen3.5-2B_int8.litertlm"
  },
+ "c29a41cdf4148ec9f4b6e57f8e598728a05a189fdc7ca0764b013b78f9dfd52f": {
+  "tokens": 4096,
+  "fixed": true,
+  "read_from": "litert-community/LFM2.5-350M/LFM2.5-350M_int4.litertlm"
+ },
+ "c384366d9c75c5d61ebd7befd7b4d60ca7f0cf9f84b60204981d48ad508b132b": {
+  "tokens": 4096,
+  "fixed": true,
+  "read_from": "litert-community/Nanbeige4.2-3B/model_fp32act.litertlm"
+ },
  "c3a33a2c17b57d198849adda94298728375e4d30d5fa522b03e8a5ccb620032e": {
   "tokens": 4096,
   "fixed": true,
   "read_from": "litert-community/Qwen3.8-27B/Qwen3.8-27B_mixed_int4.litertlm"
  },
+ "c3b948cf44754111c574c9d6970a9311f1c07dc021323cf2d7076f76389313be": {
+  "tokens": 32770,
+  "fixed": false,
+  "read_from": "litert-community/MiniCPM5-1B/MiniCPM5-1B_dynamic_wi8_afp32.litertlm"
+ },
+ "c42e631f39144cae576037e61e99da87f6904b689b2525df474fdfcf2b51809e": {
+  "tokens": 4098,
+  "fixed": false,
+  "read_from": "litert-community/LFM2.5-VL-450M/LFM2.5-VL-450M_int4_fixB.litertlm"
+ },
+ "c4a9b7289365ab80fe599b844b77ad253eb3c53fb0e5d963d699146a6f01255e": {
+  "tokens": 4096,
+  "fixed": true,
+  "read_from": "litert-community/Qwen2.5-1.5B-Instruct/Qwen2.5-1.5B-Instruct_multi-prefill-seq_q8_ekv4096.litertlm"
+ },
+ "c4c5d09334b974abd2f80893b1b46df036a8ff28b54e70d36309326f9f50fa06": {
+  "tokens": 4096,
+  "fixed": true,
+  "read_from": "litert-community/granite-4.0-h-1b/granite-4.0-h-1b_int8.litertlm"
+ },
  "c5f39b4191926786c3e6668b62af4d6eb15248dfc7a5348252a9b406f33f2108": {
   "tokens": 4096,
   "fixed": true,
-  "read_from": "litert-community/Qwen3-0.6B/Qwen3-0.6B.litertlm"
+  "read_from": "litert-community/Qwen3-0.6B/Qwen3-0.6B.litertlm",
+  "commits": [
+   "2670e142a0d16a1b685be6604e5b4f2b31a826d7",
+   "722a0a54c1301a4b07a9856a9590d56362f0969b",
+   "7c650468cc1598861b1a0deb0ab25be6b20cab13",
+   "8768ea43e6d801ee0d353e5036007e6790a2ba05",
+   "8d42ab5f1db14cad987fac57aeb17d070f9e180d",
+   "bd47201734a34f1eba8ed7d28289225b60152e9e",
+   "e6687177e00897731e7716267eebd4eba0dde7c2",
+   "e6bb3e4a1eb3f663153f0c1c12b735d64be657a7",
+   "f3f204cecab53892b096ebd8b3b931f8612c6bd3",
+   "fed81d17517e6ea64362e917ecf7e5accff12492"
+  ]
+ },
+ "c6dd27525e88a23d7ea9127b2fcb00bdbb034e0dd0bb28994b6d60d381df608d": {
+  "tokens": 4096,
+  "fixed": true,
+  "read_from": "litert-community/LFM2-2.6B-Exp/LFM2-2.6B-Exp_int8.litertlm"
  },
  "c8e9a29493f62b7c44461fb36980987c4c1454c75e95f57ba0539a8edc9dce76": {
   "tokens": 1280,
   "fixed": true,
   "read_from": "litert-community/granite-4.0-350m-litert-lm/granite-4.0-350m_q8_ekv1280.litertlm"
+ },
+ "c9065e28358a1f2f61a9c0d86172d6d16254d0f9097a519e82fc1346c17f9c62": {
+  "tokens": 4096,
+  "fixed": true,
+  "read_from": "litert-community/LFM2.5-230M/LFM2.5-230M_int4.litertlm"
  },
  "c91be6d1377bf3b457a2742a71931ced78c0cf9bb068fb2e2a7800ccacee8d28": {
   "tokens": 2048,
@@ -614,15 +1334,48 @@
   "fixed": false,
   "read_from": "litert-community/Qwen3.5-0.8B/Qwen3.5-0.8B_int8_gpu_composite_v0190.litertlm"
  },
+ "ccc95007d868878ac749073cbc28b88097cb7d437fca3f9aec72f535cc7fd99b": {
+  "tokens": 4096,
+  "fixed": true,
+  "read_from": "litert-community/LFM2-700M/LFM2-700M_int8.litertlm"
+ },
+ "cdd64ef49d9755079e4ad484c974e1bcc9e86068cdceae8dba0d32a269eedb2a": {
+  "tokens": 2048,
+  "fixed": true,
+  "read_from": "litert-community/SmolVLM2-500M/SmolVLM2-500M.litertlm"
+ },
  "cde1ef6d6c0e9e52c81c376b9cc4a6b04ff3f34cf95597b85db16992f86939c4": {
   "tokens": 4096,
   "fixed": true,
   "read_from": "litert-community/LFM2-700M/LFM2-700M_int4.litertlm"
  },
+ "cf481776bcb16fe539a38c924a67fc213bb5ee55e6fa600729f060e64849066b": {
+  "tokens": 4096,
+  "fixed": true,
+  "read_from": "litert-community/Qwen2-VL-2B/Qwen2-VL-2B.litertlm"
+ },
+ "d04280eded8a133cc053df460e131b7102098295f97d550c10796d7bd98f8cbf": {
+  "tokens": 4096,
+  "fixed": true,
+  "read_from": "litert-community/granite-4.0-h-1b/granite-4.0-h-1b_int8.litertlm"
+ },
  "d095f0806c707bc6ae73b902f5bf265a11c91d1b69c6ef288fd2ea5a4df79804": {
   "tokens": 4096,
   "fixed": true,
   "read_from": "litert-community/Falcon-H1R-7B/Falcon-H1R-7B_int4.litertlm"
+ },
+ "d4444d51f0c08142f57e16097673150f3ea02900a00b29a58a41f6e7578db251": {
+  "tokens": 512,
+  "fixed": true,
+  "read_from": "litert-community/Qwen3-ASR-0.6B/qwen3_asr_0.6b_5s_i8.litertlm"
+ },
+ "d4e50d6580bb1f105ce79bd60c5ed072533ad817f4f872116a1219de14586795": {
+  "tokens": 32770,
+  "fixed": false,
+  "read_from": "litert-community/gemma-4-12B-it-litert-lm/gemma-4-12B-it.litertlm",
+  "commits": [
+   "d761200bcb027a5d24762c64a80687947b6358fa"
+  ]
  },
  "d5e0491428e225027d79c4790443e5cbb3551f6898fb8b03b965da0c0ff2329b": {
   "tokens": 4098,
@@ -654,6 +1407,16 @@
   "fixed": false,
   "read_from": "litert-community/Qwen3.5-4B-3D-Coder/Qwen3.5-4B-3D-Coder_mixed_int4_ekv16384_gpu_composite_v0200.litertlm"
  },
+ "defefa86e8d631b0c082f80299def3b8ac25d383b6f98f7f3aeddf0b02d39407": {
+  "tokens": 32768,
+  "fixed": true,
+  "read_from": "litert-community/Qwen3.5-4B-3D-Coder/Qwen3.5-4B-3D-Coder_mixed_int4_ekv32768.litertlm"
+ },
+ "df5f84608e8db475edb74cac2549eb03727e4941b65980c1d95e310bad996ada": {
+  "tokens": 4096,
+  "fixed": true,
+  "read_from": "litert-community/Ministral-3-3B-Instruct-2512/Ministral-3-3B-Instruct-2512_q4_block32_ekv4096.litertlm"
+ },
  "dfbf080c8ffeb3caf48d7da7e8ceeb4f0fb1caf254975bfcf8e69afddc11d8d2": {
   "tokens": 4096,
   "fixed": true,
@@ -669,20 +1432,70 @@
   "fixed": false,
   "read_from": "litert-community/LFM2.5-230M/LFM2.5-230M_int8_v0200.litertlm"
  },
+ "e3e290109da4388d65a17510a0c66af91c8039f52d2c465868dbc43c09a776cf": {
+  "tokens": 32770,
+  "fixed": false,
+  "read_from": "litert-community/Qwen3-0.6B/Qwen3-0.6B_dynamic_wi4b32_afp32.litertlm"
+ },
  "e40599625f3e446d6522674586a40566d6a3a117af608f6e9ea46ac86d326461": {
   "tokens": 32770,
   "fixed": false,
-  "read_from": "litert-community/Qwen3-1.7B/Qwen3_1.7B.litertlm"
+  "read_from": "litert-community/Qwen3-1.7B/Qwen3_1.7B.litertlm",
+  "commits": [
+   "3e71fdc616e563401dead2e0992fbf39c79390f6",
+   "761c0c8e5e5a8ff6ff5ca4e4702762b1c9bf9966",
+   "c421cc3775575372ac2ca4aa1bebc97300ae36b6",
+   "e3496c7708baf1efe5482c6069a1f94695469ebc",
+   "ebb4eef4c07c0ecf019fa3cf7b501771d44ca21f"
+  ]
+ },
+ "e68fcf0d52e5e9d86663c819b8ab53998694a633190b9102b456e12de4f16270": {
+  "tokens": 4096,
+  "fixed": true,
+  "read_from": "litert-community/Ministral-3-3B-Instruct-2512/Ministral-3-3B-Instruct-2512_q4_block32_ekv4096.litertlm"
  },
  "e6e1117b59b41f911d85b476019d2275463f60c55192370b4015118d377ad7f9": {
   "tokens": 4096,
   "fixed": true,
   "read_from": "litert-community/Ornith-1.5-9B/Ornith-1.5-9B_mixed_int4.litertlm"
  },
+ "e7473f57fdb146fc8e44b743f6be0336b9c27b1f420c9e512bd1f35c2c8e046a": {
+  "tokens": 4096,
+  "fixed": true,
+  "read_from": "litert-community/Qwen3.5-2B/Qwen3.5-2B_int8.litertlm"
+ },
+ "e82a21570b9f0c90d9d598b3e325b3e02f167e32bd436668f5671eabfa071e2e": {
+  "tokens": 32770,
+  "fixed": false,
+  "read_from": "litert-community/Qwen3-0.6B/Qwen3-0.6B.litertlm",
+  "commits": [
+   "9d3f08471065dcf8488c2a311d4c9d242c880ebc"
+  ]
+ },
+ "e86142bf7d3ab809fe26fc5394fbb91336522544cf011e17c47413210ea74720": {
+  "tokens": 16384,
+  "fixed": true,
+  "read_from": "litert-community/Qwen3.5-4B-3D-Coder/Qwen3.5-4B-3D-Coder_mixed_int4_ekv16384.litertlm"
+ },
+ "e8c6469c94b13bc713dee589ffa52dcffcd2d66dff416e8923467cbb9b718b64": {
+  "tokens": 2048,
+  "fixed": true,
+  "read_from": "litert-community/LFM3-1.7B-LiteRT/LFM3-1.7B_mixed_int4_gpu_ekv2048.litertlm"
+ },
  "e904729a8a8a0160658cb7cd22992e270a0547c05cc45b08c47ece5c0e29425b": {
   "tokens": 4098,
   "fixed": false,
   "read_from": "litert-community/LFM2.5-1.2B-Instruct/LFM2.5-1.2B-Instruct_int4.litertlm"
+ },
+ "ea2c773ec678d44ffca43c0fca21a46622fd812fb9b53706f82d966d02e3c468": {
+  "tokens": 4096,
+  "fixed": true,
+  "read_from": "litert-community/G9v3-3B/G9v3-3B_int4.litertlm"
+ },
+ "ebddb6d52131ff1807a4631ba73abd73b3ecf62902c941393584220f44724ac4": {
+  "tokens": 4098,
+  "fixed": false,
+  "read_from": "litert-community/Qwen3.5-0.8B/Qwen3.5-0.8B_int8_gpu_composite_v0190.litertlm"
  },
  "ed0c92df29ea582624ab21680ee085acc462fe11b046a946c33cfdc5e0cabd2b": {
   "tokens": 4098,
@@ -719,15 +1532,73 @@
   "fixed": true,
   "read_from": "litert-community/Qwen3.5-4B/Qwen3.5-4B_int8.litertlm"
  },
+ "f0794bc77efeaaf4f7af815f04c483b19b8f2ae4a102cef1b7b760a25848a18e": {
+  "tokens": 2048,
+  "fixed": true,
+  "read_from": "litert-community/Qwen3-4B/qwen3_4b_mixed_int4.litertlm",
+  "commits": [
+   "111c114a0ac966bb641d59c1d36eeb74ac778e89",
+   "17e74750b75b955e7f7efadecb0f145d73015ff5",
+   "69f03f134a9246980b0ef43019ee96c463c1b966",
+   "84cc5a35c9c65cd18fcd65bb1f3a7d77a4acfe6e",
+   "db3c48792b046592036b237ea808a62a20af5972",
+   "fc58c5abe9d289b931136dd2f32691aed7b34d92"
+  ]
+ },
  "f09a238b612ad58a69eff00ac498ab97bf10f9b28eab61a760ce127c7dbab2d1": {
   "tokens": 4096,
   "fixed": true,
   "read_from": "mlboydaisuke/K2-Horizon-7B-LiteRT/K2-Horizon-7B_int8.litertlm"
  },
+ "f233e3b991b4b76abec8910295ddc0660c8f93df30708a6709f27dd770fe03cc": {
+  "tokens": 4096,
+  "fixed": true,
+  "read_from": "litert-community/MiniCPM-OCR-1.0/MiniCPM-OCR-1.0-VL_int8.litertlm"
+ },
  "f2834e91fa1dbf72af07c9431674fab8f038b1892ef944c281a05b3a0c838b4b": {
   "tokens": 4098,
   "fixed": false,
   "read_from": "litert-community/Qwen3.5-9B/Qwen3.5-9B_int8_gpu_composite_v0190.litertlm"
+ },
+ "f2bc23da169708bfe5b6186f10156cffc764e700d491187eac2b442abc5ac0dd": {
+  "tokens": 4096,
+  "fixed": true,
+  "read_from": "litert-community/MiniCPM-V-4.7-1B/MiniCPM-V-4.7-1B-VL_int8_gpu_composite_v0200.litertlm"
+ },
+ "f335f2bfd1b758dc6476db16c0f41854bd6237e2658d604cbe566bcefd00a7bc": {
+  "tokens": 32002,
+  "fixed": false,
+  "read_from": "litert-community/gemma-4-E4B-it-litert-lm/gemma-4-E4B-it.litertlm"
+ },
+ "f4d0be6c412e1310d43335d804ba4e4ed6aaad320f575ee31d0a9951b479b529": {
+  "tokens": 4096,
+  "fixed": true,
+  "read_from": "litert-community/Qwen3.5-4B/Qwen3.5-4B_mixed_int4.litertlm"
+ },
+ "f4f40598fab918dee266dbc8ba24a8a05e30f48c9e916af29c2c8f3630388111": {
+  "tokens": 4096,
+  "fixed": true,
+  "read_from": "litert-community/MiniCPM-OCR-1.0/MiniCPM-OCR-1.0-VL_int8.litertlm"
+ },
+ "f820b08de8ad1d43ae2c1002098e11ea2720348057dae00f7baee16f8c8b0d3d": {
+  "tokens": 2048,
+  "fixed": true,
+  "read_from": "litert-community/SmolVLM2-500M/SmolVLM2-500M.litertlm"
+ },
+ "f85136cfd308676e8da5182ca4f29a5d4d63d9bb3d230d9c6e837d5b39a05086": {
+  "tokens": 4096,
+  "fixed": true,
+  "read_from": "litert-community/granite-4.0-h-350m/granite-4.0-h-350m_int8_gpu.litertlm"
+ },
+ "fa4ac3259404567c7f82533746549eed94e2e1c8222095706c63cce17653c68a": {
+  "tokens": 4096,
+  "fixed": true,
+  "read_from": "litert-community/Qwen3.5-2B/Qwen3.5-2B_int8.litertlm"
+ },
+ "faa60663b333290c1496c499828b21d3e3254a788cacd8cce917ce0f761a2dc9": {
+  "tokens": 4096,
+  "fixed": true,
+  "read_from": "litert-community/Qwen2.5-1.5B-Instruct/Qwen2.5-1.5B-Instruct_multi-prefill-seq_q8_ekv4096.litertlm"
  },
  "fd8c56d1062d0cc473f6e181f70e461ec0f0140265a1946088f64a7a212a612d": {
   "tokens": 4098,
@@ -738,6 +1609,11 @@
   "tokens": 2048,
   "fixed": true,
   "read_from": "litert-community/LFM3-Omni-2B-LiteRT/LFM3-Omni-2B_int8_ekv2048.litertlm"
+ },
+ "fe9e66116cf730440c0a7b7689240de5191e9d5548b9c255e1bba287292c0e37": {
+  "tokens": 4096,
+  "fixed": true,
+  "read_from": "litert-community/granite-4.0-h-350m/granite-4.0-h-350m_int8_gpu.litertlm"
  },
  "ff402935f1117a06c7cf87dbb28c1fca775c2e341b00cce428cd1fd6921086b0": {
   "tokens": 8192,

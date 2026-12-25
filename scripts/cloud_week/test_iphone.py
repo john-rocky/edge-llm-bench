@@ -194,6 +194,8 @@ class IphoneTest(unittest.TestCase):
                          (self.fake.paid[0], "04-litert-lm-v0.21.0-native-benchmark-1024x256", 6, 1))
         self.assertEqual((ddp["argv"][-2:], ddp["gate"]), (["--native-cool-wait", "30"], "OK"))
         self.assertEqual((ddp["modelFiles"][0]["file"], ddp["modelFiles"][0]["sha256"]), (FILES[QWEN["litert-lm"]][0], ddp["modelSha256"]))
+        page = (self.folder / "cloud-week-results/page/index.html").read_text()
+        self.assertNotIn("whether anybody can download", page)
         # the page's way from a number to the row and the command that made it
         self.assertEqual(forced["conditions"]["engineCommand"], "BenchmarkAppDDP " + " ".join(ddp["argv"]))
         rows = next(self.folder.glob("cloud-week-results/raw/*-ios/list.cells")).read_text()

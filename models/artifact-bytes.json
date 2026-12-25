@@ -1019,6 +1019,50 @@
   },
   {
    "arm": "litert-lm",
+   "platform": "mac",
+   "model_id": "litert-community/Qwen3-4B",
+   "since": "2026-10-31",
+   "source": "hf:litert-community/Qwen3-4B",
+   "files": [
+    "qwen3_4b_mixed_int4.litertlm"
+   ],
+   "note": "Mac rows of qwen3_4b_mixed_int4.litertlm captured since 2026-10-31 (UTC): the dynamic wi4b32 GPU-composite export with external weights (Hub 965e091f, 2026-10-31T05:08Z), sha256 4877b236; the file was replaced in place under the same name, so the entry is scoped by file and date (bench_common.artifact_entry)",
+   "bytes": 2272935936,
+   "sha256": "4877b236f09c0b519958612afeb3c6fc6575c7ce56080d0d3a5406150e0ff9ce",
+   "checked": "2026-12-23",
+   "revision": "965e091f07b566834b6af1dfe92b143dc92f46e7",
+   "resolved_files": [
+    "qwen3_4b_mixed_int4.litertlm"
+   ],
+   "streamed_bytes": 2263313592,
+   "streamed_basis": "litertlm: the TFLiteModel section's tensor bytes, 2,263,313,592 B, weights in the TFLiteWeights section counted once per (group, offset); no separate lookup table matched",
+   "streamed_tool": "scripts/artifact_streamed_bytes.py",
+   "streamed_checked": "2026-11-03"
+  },
+  {
+   "arm": "litert-lm",
+   "platform": "ios",
+   "model_id": "litert-community/Qwen3-4B",
+   "since": "2026-11-26",
+   "source": "hf:litert-community/Qwen3-4B",
+   "files": [
+    "qwen3_4b_mixed_int4.litertlm"
+   ],
+   "note": "iPhone rows of qwen3_4b_mixed_int4.litertlm captured since 2026-11-26 (UTC): the dynamic wi4b32 GPU-composite export with external weights (Hub 965e091f, 2026-10-31T05:08Z), sha256 4877b236; the iPhones still ran the content of 2026-10-11 until 2026-11-11; the file was replaced in place under the same name, so the entry is scoped by file and date (bench_common.artifact_entry)",
+   "bytes": 2272935936,
+   "sha256": "4877b236f09c0b519958612afeb3c6fc6575c7ce56080d0d3a5406150e0ff9ce",
+   "checked": "2026-12-23",
+   "revision": "965e091f07b566834b6af1dfe92b143dc92f46e7",
+   "resolved_files": [
+    "qwen3_4b_mixed_int4.litertlm"
+   ],
+   "streamed_bytes": 2263313592,
+   "streamed_basis": "litertlm: the TFLiteModel section's tensor bytes, 2,263,313,592 B, weights in the TFLiteWeights section counted once per (group, offset); no separate lookup table matched",
+   "streamed_tool": "scripts/artifact_streamed_bytes.py",
+   "streamed_checked": "2026-11-03"
+  },
+  {
+   "arm": "litert-lm",
    "model_id": "litert-community/gemma-4-E2B-it-litert-lm",
    "source": "hf:litert-community/gemma-4-E2B-it-litert-lm",
    "files": [
@@ -1620,6 +1664,44 @@
    "streamed_tool": "scripts/artifact_streamed_bytes.py",
    "streamed_checked": "2026-09-08",
    "sha256": "85a896a047553e842f25297ee5b031d64ff30147d9c4af17b1e4b394cd1fab87"
+  },
+  {
+   "arm": "llama.cpp",
+   "model_id": "unsloth/gemma-4-E2B-it-qat-GGUF",
+   "source": "hf:unsloth/gemma-4-E2B-it-qat-GGUF",
+   "files": [
+    "gemma-4-E2B-it-qat-UD-Q4_K_XL.gguf"
+   ],
+   "note": "Android and Windows cells id (file= UD-Q4_K_XL)",
+   "bytes": 2620370976,
+   "checked": "2026-12-23",
+   "revision": "66a399f68ddd113b06dff02fca9523e55465d11d",
+   "resolved_files": [
+    "gemma-4-E2B-it-qat-UD-Q4_K_XL.gguf"
+   ],
+   "streamed_bytes": 1283348620,
+   "streamed_basis": "gguf: tensor bytes 2,604,554,380 minus per_layer_token_embd.weight (Q4_0) 1,321,205,760; token_embd (tied head) stays",
+   "streamed_tool": "scripts/artifact_streamed_bytes.py",
+   "streamed_checked": "2026-12-23"
+  },
+  {
+   "arm": "llama.cpp",
+   "model_id": "unsloth/gemma-4-E4B-it-qat-GGUF",
+   "source": "hf:unsloth/gemma-4-E4B-it-qat-GGUF",
+   "files": [
+    "gemma-4-E4B-it-qat-UD-Q4_K_XL.gguf"
+   ],
+   "note": "Android and Windows cells id (file= UD-Q4_K_XL)",
+   "bytes": 4215695776,
+   "checked": "2026-12-23",
+   "revision": "8c5a9e4fd5482e2be20fe0bf013b4c262a8f4265",
+   "resolved_files": [
+    "gemma-4-E4B-it-qat-UD-Q4_K_XL.gguf"
+   ],
+   "streamed_bytes": 2614424744,
+   "streamed_basis": "gguf: tensor bytes 4,199,871,656 minus per_layer_token_embd.weight (Q4_0) 1,585,446,912; token_embd (tied head) stays",
+   "streamed_tool": "scripts/artifact_streamed_bytes.py",
+   "streamed_checked": "2026-12-23"
   },
   {
    "arm": "mlx-swift",
@@ -4617,7 +4699,49 @@
    "files": [
     "Qwen3-0.6B_dynamic_wi4b32_afp32.litertlm"
    ],
-   "note": "size read from the header of the Hub file; for the share of the memory's bandwidth",
+   "note": "The first content under this name (Hub 8414150f, 2026-08-05T14:31Z), sha256 e3e29010, for a row from before 2026-09-21 (UTC) or without a day. The Mac's processor rows of 2026-09-17 and 09-18 name this commit",
+   "bytes": 344437808,
+   "checked": "2026-12-24",
+   "revision": "8414150f2e9dcc82449bcc9c5abc404b399a4d06",
+   "resolved_files": [
+    "Qwen3-0.6B_dynamic_wi4b32_afp32.litertlm"
+   ],
+   "streamed_bytes": 335504440,
+   "streamed_basis": "litertlm: decode section 335,504,440 B; the other sections are not run by text decode",
+   "streamed_tool": "scripts/artifact_streamed_bytes.py",
+   "streamed_checked": "2026-12-24",
+   "sha256": "e3e290109da4388d65a17510a0c66af91c8039f52d2c465868dbc43c09a776cf"
+  },
+  {
+   "arm": "litert-lm-cpu",
+   "model_id": "litert-community/Qwen3-0.6B/dynamic_wi4b32_afp32",
+   "since": "2026-09-21",
+   "source": "hf:litert-community/Qwen3-0.6B",
+   "files": [
+    "Qwen3-0.6B_dynamic_wi4b32_afp32.litertlm"
+   ],
+   "note": "Processor rows of Qwen3-0.6B_dynamic_wi4b32_afp32.litertlm captured since 2026-09-21 (UTC): the re-export of that day (Hub a3c5d805, 2026-09-21T05:17Z), sha256 03e7da1e; the file was replaced in place under the same name, so the entry is scoped by file and date (bench_common.artifact_entry). The Mac's processor rows of 2026-10-19 name commit e6687177, which holds the same content",
+   "bytes": 344671744,
+   "checked": "2026-12-24",
+   "revision": "e6687177e00897731e7716267eebd4eba0dde7c2",
+   "resolved_files": [
+    "Qwen3-0.6B_dynamic_wi4b32_afp32.litertlm"
+   ],
+   "streamed_bytes": 335504528,
+   "streamed_basis": "litertlm: decode section 335,504,528 B; the other sections are not run by text decode",
+   "streamed_tool": "scripts/artifact_streamed_bytes.py",
+   "streamed_checked": "2026-12-24",
+   "sha256": "03e7da1eb1108b50dffaa9bb52cc7bcbad2eb0c66ca990267f480c1e545d2856"
+  },
+  {
+   "arm": "litert-lm-cpu",
+   "model_id": "litert-community/Qwen3-0.6B/dynamic_wi4b32_afp32",
+   "since": "2026-10-31",
+   "source": "hf:litert-community/Qwen3-0.6B",
+   "files": [
+    "Qwen3-0.6B_dynamic_wi4b32_afp32.litertlm"
+   ],
+   "note": "Processor rows of Qwen3-0.6B_dynamic_wi4b32_afp32.litertlm captured since 2026-10-31 (UTC): the GPU-composite export (Hub 2670e142, 2026-10-31T04:49Z), sha256 bf1aba9c; the file was replaced in place under the same name, so the entry is scoped by file and date (bench_common.artifact_entry). The Mac's processor rows of 2026-12-20 and 12-21 and the iPhone 18 Pro's of 2026-12-23 name commit 8d42ab5f, which holds the same content",
    "bytes": 343490560,
    "checked": "2026-12-24",
    "revision": "8d42ab5f1db14cad987fac57aeb17d070f9e180d",
@@ -8436,5 +8560,19 @@
    "streamed_tool": "scripts/artifact_streamed_bytes.py",
    "streamed_checked": "2026-12-24"
   }
- ]
+ ],
+ "sizes": {
+  "4d1777e5954e46fd129d7374db11797499b43395ede79dba83325d3f7930bd03": {
+   "file": "Qwen3-0.6B-ET1.5.1-mlx-4w-emb8-ctx2048.pte",
+   "bytes": 473321344
+  },
+  "2b065106b8724cedccc596968ddd6ab01105220d8b5cdcd9d8de89f0db466931": {
+   "file": "Qwen3-1.7B-ET1.5.1-mlx-4w-emb8-ctx2048.pte",
+   "bytes": 1226510208
+  },
+  "f85156f26c564155117de1e435c57b77828bf6b3d40eb2a051fefb0a661aea9c": {
+   "file": "Qwen3-4B-ET1.5.1-mlx-4w-emb8-ctx2048.pte",
+   "bytes": 2527502976
+  }
+ }
 }

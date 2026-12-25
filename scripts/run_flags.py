@@ -46,6 +46,7 @@ TABLE = [
     # what the engine printed
     (r"benchmark-iteration-count-\d+-expected-\d+", ENDS, RUN_ENDED, "a launch with another number of iterations"),
     (r"iteration-\d+-incomplete-metrics", ENDS, RUN_ENDED, "an iteration without a rate or a token count"),
+    (r"cpu-weight-cache-not-loaded", ENDS, RUN_ENDED, "LiteRT-LM did not show that it loaded an unchanged CPU weight cache"),
     (r"invalid-decode", ENDS, RUN_ENDED, "the engine logged an invalid decode"),
     (r"model-benchmark-output-missing", ENDS, RUN_ENDED, "model_benchmark printed no whole report"),
     (r"(iteration-\d+-)?(stats-line-count-\d+|stats-line-unparsable|stats-report-(missing|incomplete))", ENDS, RUN_ENDED,
@@ -88,8 +89,6 @@ TABLE = [
     (r"drafter-did-not-run", ENDS, RUN_ENDED, "the row asks for a helper model, and the engine's lines show none at work in a reply"),
     (r"drafter-ran-unasked", ENDS, RUN_ENDED, "a helper model guessed tokens in a row without one"),
     # the state of the machine
-    (r"login-while-running", ENDS, RUN_ENDED,
-     "somebody logged into the PC while the launch ran, and a login starts programs of its own (conditions.sshConnections)"),
     (r"low-power-mode", ENDS, RUN_ENDED, "the system's Low Power Mode was on: it holds the processors down"),
     # the build the row names
     (r"no-cpu-part-for-this-phone", ENDS, RUN_ENDED, "the llama.cpp release carries no CPU part for this phone"),
@@ -100,7 +99,8 @@ TABLE = [
     (r"reply-without-its-prompt", ENDS, TEXT, "the prompt did not reach the model: no more tokens than it has words"),
     (r"reply-does-not-fit-its-input", ENDS, TEXT,
      "the reply is whole words that do not fit the recording or the image: found by reading (stored_reply.found_by_reading)"),
-    # found after the numbers were published: build_summary writes it, from the session's SESSION.json
+    # The summary reads these decisions from SESSION.json.
+    (r"cloud-week-incomplete", ENDS, RUN_ENDED, "a measurement or its supporting file is missing or invalid (see SESSION.json)"),
     (r"withdrawn", ENDS, RUN_ENDED, "it was withdrawn after it was published (scripts/withdraw.py); SESSION.json says why"),
     # conditions of a run that counts
     (r"engine-part-of-another-build(-\S+)?", TELLS, NONE, "llama.cpp loaded a CPU library, or another part of itself, from another "
@@ -116,8 +116,13 @@ TABLE = [
      "llama-bench times the prompt and the reply with two programs, and the second one started with a clock ceiling so much lower than the first"),
     (r"warm-start", TELLS, NONE, "the phone was over the start temperature when the wait before the launch ran out"),
     (r"start-temperature-unread", TELLS, NONE, "the phone's temperature was not read before the launch"),
+    (r"left-to-cool", TELLS, NONE,
+     "the launch waited until the phone was below a set temperature (conditions.startTemperature), which no other launch here does: its set of runs gives a "
+     "number only where no other set of that release and file has one, with these words beside it (render_leaderboard._without_cooled)"),
     (r"battery-low-at-start-\d+", TELLS, NONE, "an iPhone's run started with so many percent of its battery, less than 20 (same-state-rule)"),
     (r"sampled-at-temperature-[\d.e-]+", TELLS, NONE, "the engine drew its tokens at this temperature, where the task takes the most likely one"),
+    (r"login-while-running", TELLS, NONE,
+     "somebody logged into the PC while the launch ran, and a login starts programs of its own (conditions.sshConnections): the number says so (login_note)"),
     (r"end-state-unavailable", TELLS, NONE, "the phone's temperature and battery were not read after the run"),
     (r"reply-fell-\d+", TELLS, NONE, "the reply ran at that percentage of what this file and engine do on this phone "
      "(cell_gate.fell, reply_fell.json): the number stays with the run in it, and no order is read from it"),
@@ -175,8 +180,9 @@ SAID = {NO_PROMPT: "the prompt did not reach the model",
         NO_ANSWER: "the reply does not answer the question", OTHER_WORDS: "the reply uses almost no word of the question"}
 OTHER_PART, NO_PART = re.compile(r"engine-part-of-another-build(?:-(\S+))?"), "engine-part-not-said"
 OF_THE_BUILD = "whose build a number shows is not certain"       # why such a number is in no order, where there is no room for its words
-LOGIN = "login-while-running"
 WITHDRAWN = "withdrawn"
+INCOMPLETE = "cloud-week-incomplete"
+LOGIN, COOLED = "login-while-running", "left-to-cool"
 _COMPILED = [(re.compile(pattern), does, rule) for pattern, does, rule, _ in TABLE]
 
 # Until commit fffa0d85e the Mac and iPhone app stopped llama.cpp's prompt clock when llama_decode() returned
@@ -184,6 +190,16 @@ _COMPILED = [(re.compile(pattern), does, rule) for pattern, does, rule, _ in TAB
 # billed to the answer: the prompt rate is several times too high, the decode rate a few percent too low. The fix left the
 # harness stamp as it was. native-benchmark-* (nativeBenchmark) and the CPU arm (llama.cpp-cpu) never had the error.
 PROMPT_CLOCK_EARLY, PROMPT_CLOCK_FIXED = "prompt-clock-early", "2026-12-05T22:27:06Z"
+
+
+def incomplete_records(session):
+    """Paths within a weekly folder, one per record the importer could not verify.
+    Planned rows that never ran have a reason too, but no record path."""
+    week = (session or {}).get("cloud_week")
+    if not isinstance(week, dict) or not isinstance(week.get("rows_without_number"), list):
+        return set()
+    return {row["record"] for row in week["rows_without_number"]
+            if isinstance(row, dict) and isinstance(row.get("record"), str)}
 
 
 def prompt_clock_early(record):
@@ -294,6 +310,8 @@ def flags_of(record):
     # Get-SshAccepted). A record that could not read the log, or a PC without an SSH server, says nothing here
     if any((c.get("sshConnections") or {}).get("accepted") for c in (conditions, *launches) if isinstance(c, dict)):
         flags.append(LOGIN)
+    if left_to_cool(conditions.get("startTemperature")):
+        flags.append(COOLED)
     if metrics.get("stopReason") not in (None, "", "stop", "length"):
         flags.append(f"stop-{metrics['stopReason']}")
     guessed = (conditions.get("drafter") if isinstance(conditions.get("drafter"), dict) else {}).get("guessedTokens")
@@ -314,6 +332,18 @@ def flags_of(record):
         flags.append(PROMPT_CLOCK_EARLY)
     flags += state_flags(record)
     return list(dict.fromkeys(flags))
+
+
+def left_to_cool(gate):
+    """Did a launch wait for the phone to cool to a temperature that was set before? gate: conditions.startTemperature, which android/bench/run_cell.py writes only where a limit was
+    set (gateC). A launch that found the phone cool enough counts, for the limit was its condition; one that began over it without a wait does not. How warm the phone was
+    at the start and at the end stands in every record of today (batteryTemperatureInitialC, batteryTemperatureFinalC) and says nothing of a wait. A record of two launches: either one."""
+    if not isinstance(gate, dict):
+        return False
+    if isinstance(gate.get("launches"), list):
+        return any(map(left_to_cool, gate["launches"]))
+    limit, waited = gate.get("gateC"), gate.get("waitedSeconds") or 0
+    return isinstance(limit, (int, float)) and limit > 0 and (waited >= 1 or gate.get("warmStart") is False)
 
 
 def row_flags(row):

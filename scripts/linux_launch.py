@@ -3,7 +3,7 @@ used for this list alone. ./bench compare on Linux has launches of its own (run_
 
 llama.cpp runs its pinned release server with four requests in one process (one cold, three warm).
 LiteRT-LM runs its pinned Python package (scripts/litertlm_package_bench.py), four runs in one process (one cold, three
-warm): its own benchmark, or a chat reply on one engine.
+warm): its own benchmark, or a chat reply on one engine. It keeps the CPU weight cache. The launch that writes it does not count.
 
 Every text run is stamped with a text check, as the Android runner does (parsers.text_integrity).
 
@@ -16,6 +16,7 @@ import datetime
 import hashlib
 import http.client
 import json
+from engine_settings import reported, settings
 import math
 import os
 from pathlib import Path
@@ -31,6 +32,7 @@ import time
 import uuid
 
 import compare
+import cpu_weights
 import gen_task_prompts
 import linux_engines as engines
 import run_linux_cpu
@@ -46,7 +48,8 @@ BUDGET = gen_task_prompts.PROMPTS[TEXT][1]
 CONTEXT = 2048
 RUNS = 4
 # metrics.harnessStamp, the way of measuring: another word whenever what follows measures in another way (test_linux_launch.py)
-STAMP = "2026-12-linux-alone-v4"
+LLAMA_STAMP = "2026-12-linux-alone-v4"
+STAMP = LLAMA_STAMP + "+cpu-weight-cache"
 OTHERS_LIMIT = 0.5   # cores all other work on the host may use: before a launch, and as the mean over each phase of a run
 PHASE_SECONDS = 1.0  # a shorter phase is judged on the second that ends with it: a reading takes half of one
 COVERED = 0.75       # of a phase the readings have to cover before it counts as watched
@@ -231,15 +234,15 @@ class Limit:
             raise ValueError(f"the engine was still at work after {self.minutes:.0f} minutes and was ended")
 
 
-def llama_request(task, thinking):
-    options = dict(temperature=0, cache_prompt=False, stream=False)
+def llama_plan(task, thinking):
     if task == NATIVE:
-        # Raw token IDs bypass tokenization and chat templating. Decode on the filled context.
-        return "/completion", dict(options, prompt=[1] * 1024, n_predict=BUDGET, ignore_eos=True)
-    if thinking is not None:
-        options["chat_template_kwargs"] = {"enable_thinking": thinking}
-    prompt, budget = gen_task_prompts.PROMPTS[task]
-    return "/v1/chat/completions", dict(options, messages=[dict(role="user", content=prompt)], max_tokens=budget)
+        return settings("request", "native", None, BUDGET)
+    return settings("request", "text", *gen_task_prompts.PROMPTS[task], thinking)
+
+
+def llama_request(task, thinking):
+    plan = llama_plan(task, thinking)
+    return plan.endpoint, plan.options
 
 
 def llama_result(task, response):
@@ -259,16 +262,14 @@ def llama_result(task, response):
 
 
 def llama_runs(argv, env, task, thinking, log, max_wait, cpus=(), until=math.inf):
-    route, payload = llama_request(task, thinking)
+    body = llama_plan(task, thinking)
+    route, payload = body.endpoint, body.options
     with tempfile.TemporaryDirectory() as temp, log.open("x") as stream:
         sock = Path(temp) / "server.sock"
-        cmd = [*argv, "--host", str(sock), "--offline", "--device", "none", "-ngl", "0",
-               "-np", "1", "-c", str(CONTEXT), "--no-warmup", "--no-cache-prompt",
-               "--cache-ram", "0", "--no-context-shift", "--jinja", "--reasoning-format", "none",
-               "--spec-type", "none",   # no helper model guesses ahead
-               "--ctx-checkpoints", "0",   # no copies of the state for a later turn: making them cuts Gemma 4's prompt into steps
-               "-lv", "4"]   # the log names the threads, the CPU's features and the cache's type; no line for each token
+        plan = settings("server", "linux", prefix=argv, host=sock, context=str(CONTEXT))
+        cmd = plan.args
         launch = gate(max_wait)
+        launch["engineSettings"] = {**plan.record, **body.record}
         server = Popen(cmd, env=env, cwd=temp, stdout=stream, stderr=subprocess.STDOUT)
         limit = Limit(server, until)
         watch = Watch(server.pid, cpus)
@@ -359,7 +360,7 @@ def litert_results(output):
 
 
 def litert_runs(argv, env, log, max_wait, cpus=(), until=math.inf, task=NATIVE, thinking=None):
-    """Four runs of the package in one process, which reads and writes no weight cache."""
+    """Four runs of the package in one process, with the CPU weight cache kept."""
     asked, budget = (["--prefill", "1024"], BUDGET) if task == NATIVE else (["--prompt", gen_task_prompts.PROMPTS[task][0]],
                                                                           gen_task_prompts.PROMPTS[task][1])
     if task != NATIVE and thinking is not None:
@@ -389,7 +390,7 @@ def litert_runs(argv, env, log, max_wait, cpus=(), until=math.inf, task=NATIVE, 
     output = "".join(output)
     if process.returncode:
         raise ValueError(f"LiteRT-LM exit {process.returncode}, see {log}")
-    launch = dict(launch, **launch_checks(output))
+    launch = dict(launch, **reported(output, RUN_MARK), **launch_checks(output))
     for i, (metrics, reply) in enumerate(litert_results(output)):
         check_metrics(metrics, task)
         yield metrics, reply, dict(launch, **watch.during(ends[i], ends[i + 1], metrics)), i == 0
@@ -437,7 +438,7 @@ def capture_alone(directory, stem, *args, **until):
     raise Disturbed(f"{stem}: none of {LAUNCHES} launches ran alone; the last one: {why[0]}")
 
 
-def launch(directory, stem, runtime, arm, path, model, task, conditions, device, thinking, asset, engine, max_wait, until=math.inf):
+def launch(directory, stem, runtime, arm, path, model, task, conditions, device, thinking, asset, engine, max_wait, until=math.inf, preparing=False):
     """One process of an engine, RUNS runs in it: their records, written to <stem>.jsonl beside its <stem>.log."""
     program, version = engine
     # the caller's serve every cell; no helper model guesses ahead (llama_runs, litertlm_package_bench.py)
@@ -448,13 +449,15 @@ def launch(directory, stem, runtime, arm, path, model, task, conditions, device,
     threads = str(conditions["cpuThreads"])
     env = engines.engine_env(runtime, program)
     if runtime == engines.LLAMA:
-        cmd = [*pinned, str(program), "-m", str(path), "-t", threads, "-tb", threads]
+        cmd = settings("server", "prefix", str(path), prefix=[*pinned, str(program)], threads=threads).args
         runs = llama_runs(cmd, env, task, thinking, log, max_wait, cpus, until)
         sampler = "greedy"
         conditions["promptCache"] = False
         instrument = program.name
     else:
         cmd = [*pinned, sys.executable, str(INSTRUMENT), "--model", str(path), "--threads", threads]
+        weights = cpu_weights.Launch(cpu_weights.folder(version, asset["artifact_sha256"], model["sha256"]))
+        cmd += ["--cache-dir", str(weights.directory)]
         runs = litert_runs(cmd, env, log, max_wait, cpus, until, task, thinking)
         sampler = "engine-default"
         instrument = INSTRUMENT.name
@@ -470,7 +473,7 @@ def launch(directory, stem, runtime, arm, path, model, task, conditions, device,
     records = []
     for i, (metrics, reply, alone, cold) in enumerate(runs, 1):
         metrics.update(coldRun=cold, prefillTokensPerSecond=metrics["promptTokensPerSecond"],
-                       contextTokensConfigured=CONTEXT, harnessStamp=STAMP)
+                       contextTokensConfigured=CONTEXT, harnessStamp=STAMP if runtime == engines.LITERT else LLAMA_STAMP)
         record = dict(schemaVersion=1, id=str(uuid.uuid4()), platform=RECORD_PLATFORM, device=device,
                       timestamp=datetime.datetime.now(datetime.timezone.utc).isoformat(),
                       runtime=arm, engineVersion=version, engineArtifact="sha256:" + asset["artifact_sha256"],
@@ -487,6 +490,8 @@ def launch(directory, stem, runtime, arm, path, model, task, conditions, device,
         records.append(record)
     if len(records) != RUNS or len({r["metrics"]["promptTokenCount"] for r in records}) != 1:
         raise ValueError(f"{task}: incomplete runs or inconsistent prefill counts")
+    if runtime == engines.LITERT:
+        weights.finish(log, records, preparing)
     part = directory / f"{stem}.jsonl.part"   # the records' own name says that the launch is whole
     part.write_text("".join(json.dumps(record, allow_nan=False) + "\n" for record in records))
     part.rename(directory / f"{stem}.jsonl")

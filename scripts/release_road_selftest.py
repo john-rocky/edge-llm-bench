@@ -591,7 +591,8 @@ def lists_of_steps():
     jobs, macs = {vt.title(step): job for job, step in vt.workflow_steps(workflow)}, vt.mac_jobs(workflow)
     real = rr.step_lists((SCRIPTS.parent / rr.STEP_LISTS).read_text(encoding="utf-8"))
     assert not {step for rows in real.values() for step in rows} - set(jobs), "a step has another name in the workflow"
-    assert len(real[rr.NEEDS_A_MAC]) == 3 and {jobs[step] for step in real[rr.NEEDS_A_MAC]} <= macs
+    # each test of the Mac's jobs that ends red without a Mac: ios/ddp/test_launch.sh passes over itself where there is no Swift compiler
+    assert set(real[rr.NEEDS_A_MAC]) == {step for step, job in jobs.items() if job in macs and " scripts/test_" in step}
     assert {f"python scripts/{name}" for name in ("validate_cells.py matrices/*.cells", "dashboard_job_selftest.py", "dashboard_post_selftest.py",
             "version_trigger_selftest.py", "release_road_selftest.py", "test_list_builds.py", "model_list.py check")} <= set(real[rr.ALWAYS_HOLDS])
     assert len({step for rows in real.values() for step in rows}) == sum(map(len, real.values())), "a step stands in two lists"

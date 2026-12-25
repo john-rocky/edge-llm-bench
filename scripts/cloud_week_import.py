@@ -1,8 +1,12 @@
 #!/usr/bin/env python3
 """cloud_week_import — one finished folder of `./bench cloud-week` into results/raw, then the post.
 
-  python3 scripts/cloud_week_import.py <folder> [--check | --no-post]
+  python3 scripts/cloud_week_import.py FOLDER|FILE.tar.gz [--check | --no-post]
+  python3 scripts/cloud_week_import.py --new SETTINGS.json [--check | --no-post]
 
+--new reads the weekly run's bucket, oldest first. Committed runs are skipped. A held post is tried again.
+A refusal gives exit 1 even when a later archive succeeds. Otherwise the first nonzero code stands.
+An archive must contain a single folder of its own name, with at most 20,000 entries and 128 MiB of files.
 The folder is `<results>/raw/<date>-cloud-<word>-<device>-<android|ios>/`: records in app-path-*/, SESSION.json
 (cloud-week-session.v1), ddp/. The word is the setting `name` (week), or `release` for the run a new release starts.
 `./bench cloud-week` calls its hook with exactly that one argument, so this script is
@@ -14,7 +18,9 @@ In this order; the first step that says no ends it, and nothing is written befor
 
   read     SESSION.json is closed (complete, or partial: a job failed and the others count) and names this folder, this
            device and its jobs; every record parses, is a schema-v1 record of this device with its Device Run session and
-           job, and names the phone it ran on; its raw log and its reply are there; the records and the configurations
+           job, and names the phone it ran on. A missing log, reply or Android model checksum, or an invalid
+           measurement, leaves that record out of every number. More than half such records stops the import.
+           The records and the configurations
            with a number are as many as SESSION.json counts, each of the others has a reason in it, no record comes from a
            session it does not name or from outside the run's own days, and ddp/ has the document and the output of each
            session
@@ -44,6 +50,8 @@ next post looks into this folder too, nothing is to be done. The last line alway
 """
 import argparse
 import collections
+import contextlib
+import io
 import datetime
 import getpass
 import glob
@@ -55,13 +63,18 @@ import re
 import shutil
 import subprocess
 import sys
+import tempfile
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.join(ROOT, "scripts"))
+import other_repository  # noqa: E402
+import published_devices  # noqa: E402
 import measured_files  # noqa: E402
+from cloud_week import archives  # noqa: E402
 import switches  # noqa: E402
 from bench_common import DEVICE_DISPLAY  # noqa: E402
 import render_leaderboard  # noqa: E402
+import run_flags  # noqa: E402
 from build_summary import as_csv_row, context_tokens_of, device_row, why_no_number  # noqa: E402
 from dashboard_post import (LOGCAT_FORMS, NO_DROPS, PUSH_BRANCH, SWITCH_REL, UNSEEN, device_forms, fetch_main, json_values,  # noqa: E402
                             name_forms, names_only, substitute)
@@ -78,7 +91,6 @@ OS_NAME = {"android": "android", "ios": "ios"}      # the folder's last word -> 
 TOP_FILES = re.compile(r"(?:SESSION\.json|list\.cells|extra-pins\.json|FAILURES\.txt|FLAGGED\.txt|SKIPPED\.txt|console_[^/]+\.txt)")
 TOP_DIRS = re.compile(r"app-path-[\w-]+|device-jsonl|ddp")
 RECORDS = ("app-path-*", "device-jsonl")           # where scripts/build_summary.py reads them
-LEFT_OUT = re.compile(r"(^|/)(execution-[^/]+/logcat\.txt|system\.log|[^/]*\.ips(?:\.\w+)?|\.DS_Store|\._[^/]*)$")
 POST_WRITES = {"REVIEW.md", "text_screen.json", "reply_fell.json"}     # files the post adds to a dir
 HOURS = datetime.timedelta(hours=1)
 SPEEDS = ("decodeTokensPerSecond", "promptTokensPerSecond")
@@ -117,18 +129,28 @@ def arm_base(runtime):
 def file_of(rec):
     """The model file: its sha256 where the record or its Device Run job has one (an iPhone app hashes nothing), else its name."""
     model, ddp = rec.get("model") or {}, (rec.get("conditions") or {}).get("ddp") or {}
-    return measured_files.model_sha256(model.get("sha256") or ddp.get("modelSha256")) or os.path.basename(str(model.get("file") or model.get("primaryFile") or ""))
+    sha = model.get("sha256") or ddp.get("modelSha256")
+    return measured_files.model_sha256(sha) if measured_files.is_sha256(sha) else file_name(rec)
+
+
+def file_name(rec):
+    model = rec.get("model") or {}
+    return os.path.basename(str(model.get("file") or model.get("primaryFile") or ""))
 
 
 def row_of(rec):
     """What makes two records runs of one configuration."""
     c, model = rec.get("conditions") or {}, rec.get("model") or {}
+    metrics = rec.get("metrics") or {}
+    value = metrics.get("contextTokensConfigured")
+    if isinstance(value, float) and not math.isfinite(value):
+        metrics = {}
     return (rec.get("runtime"), rec.get("engineVersion"), c.get("engineBuild") or "", model.get("id"), file_of(rec),
-            rec.get("task"), context_tokens_of(rec, rec.get("metrics") or {}))
+            rec.get("task"), context_tokens_of(rec, metrics))
 
 
 def has_speed(rec):
-    return any(isinstance(v, (int, float)) and v > 0 for v in ((rec.get("metrics") or {}).get(k) for k in SPEEDS))
+    return any(type(v) in (int, float) and v > 0 for v in ((rec.get("metrics") or {}).get(k) for k in SPEEDS))
 
 
 def rows_in(records):
@@ -155,7 +177,7 @@ def record_faults(rec, device, platform, sessions, engines):
     """What keeps a parsed record from being a run of this folder."""
     if not isinstance(rec, dict):
         return ["not a record"]
-    dev, cond, model, metrics = (rec.get(k) if isinstance(rec.get(k), dict) else {} for k in ("device", "conditions", "model", "metrics"))
+    dev, cond, model = (rec.get(k) if isinstance(rec.get(k), dict) else {} for k in ("device", "conditions", "model"))
     ddp = [d if isinstance(d, dict) else {} for d in (dev.get("ddp"), cond.get("ddp"))]
     out = []
     if rec.get("schemaVersion") != 1:
@@ -166,8 +188,6 @@ def record_faults(rec, device, platform, sessions, engines):
                               ("conditions.ddp.executionId", ddp[1].get("executionId"))) if not (isinstance(v, str) and v)]
     if missing:
         out.append("no " + ", ".join(missing))
-    if platform == "android" and not SHA.fullmatch(str(model.get("sha256") or "")):
-        out.append("no sha256 of the model file")
     if any(d.get("deviceId") != device for d in ddp):
         out.append(f"of device {shown({str(d.get('deviceId')) for d in ddp})}, not {device}")
     if not str(dev.get("systemName") or "").lower().startswith(OS_NAME[platform]):
@@ -179,10 +199,29 @@ def record_faults(rec, device, platform, sessions, engines):
     versions = {k: v for k, v in engines.items() if k and (rec.get("runtime") or "").startswith(arm_base(k))}
     if not any(rec.get("engineVersion") in v for v in versions.values()):
         out.append(f"{rec.get('runtime')} {rec.get('engineVersion')} is not among SESSION.json's engines")
+    return out
+
+
+def measurement_faults(rec, platform, path, folder):
+    """What is wrong with this measurement alone, once its identity has been checked."""
+    out = []
+    if platform == "android" and not measured_files.is_sha256(rec["model"].get("sha256")):
+        out.append("missing or invalid sha256 of the model file")
+    for key, label in (("rawLog", "raw log"), ("decodedText", "decoded reply")):
+        ref = (rec.get("provenance") or {}).get(key)
+        if not ref:
+            if key == "rawLog" and platform == "android":
+                out.append("the record names no raw log")
+        elif os.path.isabs(ref) or ".." in ref.split("/"):
+            raise Refused(f"unsafe {key} path in a record")
+        elif not any(os.path.isfile(p) and os.path.getsize(p) for p in
+                     (os.path.join(os.path.dirname(path), ref), os.path.join(folder, ref))):
+            out.append(f"the {label} is missing or empty")
+    metrics = rec.get("metrics") or {}
     speeds = [metrics.get(k) for k in SPEEDS]
     if any(isinstance(v, float) and not math.isfinite(v) for v in metrics.values()) or any(
-            isinstance(v, (int, float)) and v < 0 for v in (*speeds, metrics.get("firstTokenLatencyMS"))):
-        out.append("a number that is negative or not finite")
+            v is not None and (type(v) not in (int, float) or v < 0) for v in (*speeds, metrics.get("firstTokenLatencyMS"))):
+        out.append("a speed or latency is invalid or a measurement is not finite")
     return out
 
 
@@ -207,14 +246,17 @@ def session_faults(s, name):
     out += [f"SESSION.json: {k} {s.get(k)!r} is not a count" for k in ("records", "rows_planned", "rows_with_records")
             if not isinstance(s.get(k), int) or isinstance(s.get(k), bool) or s[k] < 0]
     if not out:
+        if any(not isinstance(sid, str) or not re.fullmatch(r"[a-zA-Z0-9_-][a-zA-Z0-9_.-]*", sid)
+               for j in s["jobs"] if isinstance(j, dict) and (sid := j.get("session"))):
+            out.append("SESSION.json: invalid session id")
         bad = [j for j in s["jobs"] if not isinstance(j, dict) or not j.get("name") or not j.get("state")]
         out += [f"SESSION.json: {len(bad)} jobs without a name or a state"] if bad or not s["jobs"] else []
-        out += [f"SESSION.json: a row without a number and without a reason: {r}" for r in s["rows_without_number"]
-                if not isinstance(r, dict) or not r.get("row") or not r.get("reason")]
+        if any(not isinstance(r, dict) or not r.get("row") or not r.get("reason") or "record" in r for r in s["rows_without_number"]):
+            out.append("SESSION.json: invalid planned row or missing reason")
     return out
 
 
-def platform_faults(folder, session, records):
+def platform_faults(folder, session, records, restore=None):
     """ddp/ has the document and some output of each session that a record or a complete job names, whatever else a session left."""
     documents = set()
     for path in glob.glob(os.path.join(glob.escape(folder), "ddp", "session-*.json")):
@@ -223,11 +265,20 @@ def platform_faults(folder, session, records):
         except (OSError, ValueError, AttributeError):
             pass
     named = {r["conditions"]["ddp"]["sessionId"] for _, r in records} | {j["session"] for j in session["jobs"] if j["state"] == "complete" and j.get("session")}
-    bare = [s for s in named if s not in documents or not any(names for _, _, names in os.walk(os.path.join(folder, "ddp", s)))]
+
+    def has_output(s):
+        return any(not archives.LEFT_OUT.search(os.path.join(base, f)) for base, _, files in os.walk(os.path.join(folder, "ddp", s)) for f in files)
+
+    bare = [s for s in named if s not in documents or not has_output(s)]
+    if bare and restore and named <= documents:
+        restore(folder, session, bare)
+        if any(not has_output(s) for s in bare):
+            raise Refused("session outputs are no longer in the bucket")
+        return []
     return [f"ddp/ lacks the document or the output of {len(bare)} sessions ({shown(bare, 1)}): a cut folder"] if bare else []
 
 
-def read_folder(folder):
+def read_folder(folder, restore=None):
     """-> (SESSION.json, [(path in the folder, record)]); Refused with every reason found."""
     name = os.path.basename(folder)
     try:
@@ -241,7 +292,7 @@ def read_folder(folder):
         raise Refused("\n".join(faults))
     device, platform = session["device"], session["platform"]
     sessions = {j.get("session") for j in session["jobs"]} - {None, ""}
-    records, by_fault = [], collections.defaultdict(list)
+    records, by_fault, excluded = [], collections.defaultdict(list), {}
     # a run that a second start picked up again says when that start was: its first jobs are older, not older than its name
     start = min(parse_time(session["started"]), parse_time(name[:10] + "T00:00:00Z")) - HOURS
     end = parse_time(session["ended"]) + HOURS
@@ -256,55 +307,76 @@ def read_folder(folder):
         when = parse_time(rec.get("timestamp")) if isinstance(rec, dict) else None
         if when is None or not start <= when <= end:
             found.append("measured outside the hours SESSION.json gives")
-        for key in ("rawLog", "decodedText"):
-            ref = (rec.get("provenance") or {}).get(key) if isinstance(rec, dict) else None
-            if key == "rawLog" and not ref and platform == "android" or ref and not any(
-                    os.path.isfile(p) and os.path.getsize(p) for p in (os.path.join(os.path.dirname(path), ref), os.path.join(folder, ref))):
-                found.append(f"its {key} is not in the folder: a cut folder")
+        if not found and (reasons := measurement_faults(rec, platform, path, folder)):
+            excluded[rel] = ", ".join(reasons)
         for f in found:
             by_fault[f].append(rel)
         records.append((rel, rec))
     faults = [f"{len(names)} records: {f} ({shown(names, 1)})" for f, names in by_fault.items()]
+    if not faults and len({r["device"]["modelIdentifier"] for _, r in records}) > 1:
+        faults.append("records name different phone models")
     if not records and not faults:
         faults.append("no records")
     if not faults:
         if len(records) != session["records"]:
             faults.append(f"SESSION.json counts {session['records']} records, the folder holds {len(records)}: a cut folder")
-        faults += platform_faults(folder, session, records)
+        faults += platform_faults(folder, session, records, restore)
+        if 2 * len(excluded) > len(records):
+            faults.append(f"more than half the records are bad ({len(excluded)} of {len(records)})")
+        # Check the original inventory before adding reasons. An invalid speed may have
+        # been the only one for a configuration the session counted.
         numbers, none = rows_in(records)
+        affected = {(row_of(r), "__warm" in os.path.basename(rel)) for rel, r in records if rel in excluded}
+        possible = set(numbers) | affected
+        usable = [(rel, rec) for rel, rec in records if rel not in excluded]
         # a run that a flag keeps out of every number has a speed and is none, and so is a row that a table leaves empty; older sessions
         # counted them
-        count, _ = rows_in([(rel, rec) for rel, rec in records if not why_no_number(os.path.join(folder, rel), rec)])
+        count, _ = rows_in([(rel, rec) for rel, rec in usable if not why_no_number(os.path.join(folder, rel), rec)])
         cells = collections.defaultdict(list)
-        for rel, rec in records:
+        for rel, rec in usable:
             if row := device_row(os.path.join(folder, rel), rec, {}, campaign="one"):
                 cells[row_of(rec), "__warm" in os.path.basename(rel)].append(as_csv_row(row))
         count = [k for k in count if render_leaderboard.has_number(cells[k], render_leaderboard.on_lab_phone(cells[k][0]))]
-        if not len(count) <= session["rows_with_records"] <= len(numbers):
-            faults.append(f"SESSION.json counts {session['rows_with_records']} configurations with a number, the folder holds {len(numbers)}: a cut folder")
-        missing = max(session["rows_planned"] - session["rows_with_records"], len(none))
+        if not len(count) <= session["rows_with_records"] <= len(possible):
+            faults.append(f"SESSION.json counts {session['rows_with_records']} configurations with a number, the folder holds {len(possible)}: a cut folder")
+        missing = max(session["rows_planned"] - session["rows_with_records"], len(set(none) - affected))
         if missing > len(session["rows_without_number"]):
             faults.append(f"{missing} planned configurations have no number and only {len(session['rows_without_number'])} a reason")
         faults += twice(records)
     if faults:
         raise Refused("\n".join(faults))
+    if excluded:
+        session["rows_with_records"] = len(count)
+        session["rows_without_number"].extend({"row": rel, "record": rel, "reason": reason} for rel, reason in excluded.items())
     return session, records
 
 
 # ---------------------------------------------------------------- twice
 
+def pass_keys(rec):
+    """Compare both witnesses. A missing checksum must not hide a copy of the same pass."""
+    key = pass_of(rec)
+    yield key
+    if name := file_name(rec):
+        yield (*key[:3], (rec["model"].get("id"), name), *key[4:])
+
+
 def twice(records):
-    out = []
-    for what, key in (("record id", lambda r: r["id"]), ("pass of one execution", pass_of)):
-        n = sum(k - 1 for k in collections.Counter(key(r) for _, r in records).values())
-        if n:
-            out.append(f"{n} records repeat a {what} of the same folder")
-    return out
+    out, ids, passes = collections.Counter(), set(), set()
+    for _, rec in records:
+        if rec["id"] in ids:
+            out["record id"] += 1
+        keys = set(pass_keys(rec))
+        if passes & keys:
+            out["pass of one execution"] += 1
+        ids.add(rec["id"])
+        passes.update(keys)
+    return [f"{n} records repeat a {what} of the same folder" for what, n in out.items()]
 
 
 def counted_before(repo, name, records):
     """The campaigns of results/raw, this one left out, that hold one of these records or passes: {campaign: how many}."""
-    ids, passes, seen = {r["id"] for _, r in records}, {pass_of(r) for _, r in records}, collections.Counter()
+    ids, passes, seen = {r["id"] for _, r in records}, {key for _, r in records for key in pass_keys(r)}, collections.Counter()
     executions = {p[0] for p in passes}
     raw = os.path.join(repo, RAW)
     for path in (p for d in RECORDS for p in glob.iglob(os.path.join(glob.escape(raw), "*", d, "*.json"))):
@@ -316,7 +388,7 @@ def counted_before(repo, name, records):
         except (OSError, ValueError):
             continue
         if isinstance(rec, dict) and (rec.get("id") in ids or (
-                ((rec.get("conditions") or {}).get("ddp") or {}).get("executionId") in executions and pass_of(rec) in passes)):
+                ((rec.get("conditions") or {}).get("ddp") or {}).get("executionId") in executions and not passes.isdisjoint(pass_keys(rec)))):
             seen[campaign] += 1
     return dict(seen)
 
@@ -339,7 +411,7 @@ def files_of(folder):
                 rel = os.path.relpath(file, folder)
                 if os.path.islink(file):
                     raise Refused(f"{rel} is a link")
-                if not LEFT_OUT.search("/" + rel.replace(os.sep, "/")):
+                if not archives.LEFT_OUT.search(rel.replace(os.sep, "/")):
                     out[rel] = file
     return out, left
 
@@ -368,27 +440,34 @@ def pins_of(session, records):
 
     def versions(commit):
         pins, lock, _ = repo.registry_at(parse_time(first), day, commit)
+        if not lock.get("arms") or (session["platform"] == "android" and not pins.get("android_pins")):
+            raise Refused("cannot read the version pins for this run")
         return [registry_pin(session["platform"], rt, pins, lock, day)[0] for rt in runtimes] + [newest_litert(pins, lock, day)[1]]
-    took, main = session.get("pins") or {}, "HEAD"
+
+    took, main = session.get("pins"), "HEAD"
+    if took is not None and (not isinstance(took, dict) or not DIGEST.fullmatch(str(took.get("commit"))) or not parse_time(took.get("at"))):
+        raise Refused("SESSION.json has unreadable version pins")
     if git(ROOT, "remote", "get-url", "origin")[0] == 0:
         if fetch_main(ROOT)[0]:
+            versions(None)
             return None, "main could not be fetched"
         main = f"refs/remotes/origin/{PUSH_BRANCH}"
-    commit = took.get("commit")
-    if commit and git(ROOT, "merge-base", "--is-ancestor", commit, "HEAD")[0] == 0:
+    commit = (took or {}).get("commit")
+    if commit and DIGEST.fullmatch(commit) and git(ROOT, "merge-base", "--is-ancestor", commit, "HEAD")[0] == 0:
         # a plan made in a clone of depth 1 names that clone's only commit; the check takes nothing but the change of the pins itself
         commit = git(ROOT, "log", "-1", "--first-parent", "--format=%H", commit, "--", *PIN_FILES)[1].strip() or commit
         then = newest(took["at"], main)
         if then and versions(commit) == versions(then):
             return {"commit": commit, "on_main_at": took["at"]}, ""
     here, there = newest(first, "HEAD"), newest(first, main)
-    if there and versions(here) != versions(there):
+    local = versions(here)
+    if there and local != versions(there):
         raise Refused(f"main had other versions pinned at the first record ({there[:8]}) than this checkout has for it ({here[:8] or 'none'}): "
                       "bring the checkout to main, and the same call brings the week in")
     return None, "main had other versions when it was made, or its commit is not here" if commit else "it does not say which ones it took"
 
 
-def job_session(session, records, contents, pins=None):
+def job_session(session, records, contents):
     """SESSION.json as scripts/dashboard_job.py writes a lab phone's, so that every reader of results/raw knows it."""
     name = os.path.basename(session["campaign"].rstrip("/"))
     device = session["device"]
@@ -416,7 +495,7 @@ def job_session(session, records, contents, pins=None):
                        "list": {k: session["list"].get(k) for k in ("file", "sha256")},
                        "engines": session["engines"], "jobs": jobs, "rows_planned": session["rows_planned"],
                        "rows_without_number": without_money(session["rows_without_number"])},
-        "schema": SESSION_SCHEMA, "job": JOB, **({"pins": pins} if pins else {}),
+        "schema": SESSION_SCHEMA, "job": JOB,
     }
 
 
@@ -554,32 +633,160 @@ def say(text):
 
 
 def run(args):
+    if args.new is not None:
+        return from_bucket(args)
     folder = os.path.realpath(args.folder)
-    if not os.path.isdir(folder):
-        say(f"no such folder: {args.folder}")
+    if os.path.isdir(folder):
+        code, line = run_folder(args, folder)
+    elif args.folder.endswith(".tar.gz") and os.path.isfile(folder):
+        name = os.path.basename(args.folder).removesuffix(".tar.gz")
+        try:
+            with open(folder, "rb") as source:
+                code, line = from_archive(args, name, source)
+        except OSError:
+            code, line = 1, f"REFUSED {name}: cannot read the archive"
+    else:
+        code, line = 2, f"no such folder or archive: {args.folder}"
+    say(line)
+    return code or 0
+
+
+def from_archive(args, name, source, bucket=None):
+    limits = archives.Limits()
+
+    def restore(folder, session, missing):
+        import cloud
+        import run_ddp
+        try:
+            for sid in sorted(missing):
+                cloud.pull_outputs(bucket, os.path.join(folder, "ddp"), sid, sid, limits=limits, left_out=archives.LEFT_OUT)
+        except archives.Invalid as exc:
+            raise Refused(f"session outputs: {exc}") from exc
+        except (cloud.StoreError, OSError, SystemExit) as exc:
+            raise Refused("session outputs are missing or unreadable") from exc
+        if session["platform"] == "android":
+            run_ddp.scrub_campaign(folder)
+
+    try:
+        with tempfile.TemporaryDirectory() as scratch:
+            folder = archives.unpack(source, name, scratch, limits)
+            return run_folder(args, folder, restore if bucket else None)
+    except archives.Invalid as exc:
+        return 1, f"REFUSED {name}: {exc}"
+    except (OSError, ValueError, TypeError, LookupError, AttributeError, RecursionError, OverflowError):
+        return 1, f"REFUSED {name}: cannot read the archive or its records"
+
+
+def from_bucket(args):
+    """Only the outcome goes to the screen. Storage errors and the post can quote account names."""
+    drivers = os.path.join(os.path.dirname(__file__), "cloud_week")
+    if drivers not in sys.path:
+        sys.path.insert(0, drivers)
+    import settings
+    from store import Bucket
+    try:
+        with contextlib.redirect_stderr(io.StringIO()):
+            s = settings.load(args.new)
+            bucket = Bucket(s["bucket"], s["name"])
+            listed = sorted(bucket.list("raw/"))
+    except (Exception, SystemExit):
+        say("cannot list the archives, check the settings and the sign-in")
         return 2
+
+    def report(line):
+        for value in (s["project"], s["bucket"].removeprefix("gs://").split("/")[0]):
+            if value:
+                line = line.replace(value, "<account>")
+        say(" ".join(line.splitlines()))
+
+    known = other_repository.folders(ROOT)
+    known.update(os.path.basename(d) for d in git(ROOT, "ls-tree", "-d", "--name-only", "HEAD", "--", RAW + "/")[1].splitlines())
+    if args.no_post or args.check:
+        known.update(os.path.basename(os.path.dirname(p)) for p in glob.glob(os.path.join(glob.escape(ROOT), RAW, "*", "SESSION.json")))
+    weeks = [(m[1], size) for path, size in listed if (m := re.fullmatch(r"raw/([^/]+)\.tar\.gz", path))
+             and not OTHER_NAME.fullmatch(m[1])]
+    if all(name in known for name, _ in weeks):
+        say("nothing new")
+        return 0
+    status = 0
+    for name, size in weeks:
+        if name in known:
+            report(f"{name}: was here")
+            continue
+        try:
+            with contextlib.redirect_stderr(io.StringIO()), contextlib.redirect_stdout(io.StringIO()):
+                if size > archives.MAX_BYTES:
+                    raise Refused("archive too large")
+                data = bucket.read(f"raw/{name}.tar.gz")
+                if data is None or len(data) != size:
+                    raise Refused("archive missing or incomplete")
+                code, line = from_archive(args, name, io.BytesIO(data), bucket)
+        except Refused as exc:
+            code, line = 1, str(exc)
+        except (Exception, SystemExit):
+            code, line = 1, "cannot read the archive from the bucket"
+        if code is None:
+            report(line)
+            continue
+        if code in (0, UNSEEN):
+            result = line
+        else:
+            result = "not taken: " + line.removeprefix(f"REFUSED {name}: ").splitlines()[0]
+        report(f"{name}: {result}")
+        if code == 1 or not status:
+            status = code
+    return status
+
+
+def run_folder(args, folder, restore=None):
     name = os.path.basename(folder)
     rel = os.path.join(RAW, name)
     there = os.path.join(ROOT, rel)
     if os.path.realpath(there) == folder:
-        say("the folder is in results/raw already: give the one `./bench cloud-week` wrote")
-        return 2
+        return 2, "the folder is in results/raw already: give the one `./bench cloud-week` wrote"
     if OTHER_NAME.fullmatch(name):
-        say(f"{name} is no lab phone's weekly run: nothing to do here")
-        return 0
+        return 0, f"{name} is no lab phone's weekly run: nothing to do here"
+    route = other_repository.route(ROOT)
+    blocked = other_repository.unpublished(ROOT)
+    skip = f"{name}: not taken: unpublished device, no other repository set"
+    if not route and blocked.search(name):
+        return None, skip
     branch = git(ROOT, "rev-parse", "--abbrev-ref", "HEAD")[1].strip()
     if not args.check and not args.no_post and branch != "main":
-        say(f"this checkout is on {branch or 'no branch'}; the page is made from main: nothing done")
-        return 2
+        return 2, f"this checkout is on {branch or 'no branch'}; the page is made from main: nothing done"
     try:
-        session, records = read_folder(folder)
+        session, records = read_folder(folder, restore)
+        files, left = files_of(folder)
+        job = job_session(session, records, files)
+        unpublished = blocked.search(name + " " + published_devices.identity(job)) or any(
+            blocked.search(published_devices.identity(r)) for _, r in records)
+        away = route and route.matches(job)
+        if unpublished and not route:
+            return None, skip
+        if (unpublished and not away) or (away and route.lost):
+            raise Refused("the other repository is not available for this device")
+        target = route.path if away else ROOT
         before = counted_before(ROOT, name, records)
+        if away:
+            before.update(counted_before(target, name, records))
         if before:
             raise Refused("measurements that are here already: " + ", ".join(f"{n} in {c}" for c, n in sorted(before.items())))
-        files, left = files_of(folder)
-        contents = {r: clean(r, open(p, "rb").read(), args.user) for r, p in files.items() if r != "SESSION.json"}
+        record_paths = {rel for rel, _ in records}
+        if not record_paths <= files.keys():
+            raise Refused("a record is outside the files to import")
+        contents = {}
+        for path, source in files.items():
+            if path == "SESSION.json":
+                continue
+            with open(source, "rb") as fh:
+                data = fh.read()
+            contents[path] = clean(path, data, args.user)
+            if path in record_paths and contents[path] != data:
+                raise Refused("a record would be changed by the privacy check")
         pins, why = pins_of(session, records)
-        doc = json.dumps(job_session(session, records, contents, pins), ensure_ascii=False, indent=1) + "\n"
+        if pins:
+            job["pins"] = pins
+        doc = json.dumps(job, ensure_ascii=False, indent=1) + "\n"
         contents["SESSION.json"] = clean("SESSION.json", doc.encode(), args.user)
         faults = private_faults(contents, records)
         here = os.path.lexists(there)
@@ -588,24 +795,38 @@ def run(args):
             faults.append(f"{rel} is here with other contents")
         if faults:
             raise Refused("\n".join(faults))
+    except (ValueError, TypeError, LookupError, AttributeError, OverflowError, OSError) as e:
+        return 1, f"REFUSED {name}: cannot read the folder, records or version pins ({type(e).__name__})"
     except Refused as e:
         reasons = str(e).splitlines()
         for line in reasons:
             say(f"  - {line}")
-        say(f"REFUSED {name}: {reasons[0]}" + (f" (and {len(reasons) - 1} more)" if len(reasons) > 1 else "") + "; nothing written")
-        return 1
-    what = (f"{name}: {len(records)} runs of {len(rows_in(records)[0])} configurations on {len({phone_of(r) for _, r in records})} lab phones"
-            + (f", {len(session['rows_without_number'])} without a number and with a reason" if session["rows_without_number"] else ""))
+        return 1, f"REFUSED {name}: {reasons[0]}" + (f" (and {len(reasons) - 1} more)" if len(reasons) > 1 else "") + "; nothing written"
+    excluded = run_flags.incomplete_records(job)
+    kept = [(path, r) for path, r in records if path not in excluded]
+    note = ""
+    if excluded:
+        note = ", 1 record excluded" if len(excluded) == 1 else f", {len(excluded)} records excluded"
+    planned = len(session["rows_without_number"]) - len(excluded)
+    what = (f"{name}: {len(kept)} runs of {len(rows_in(kept)[0])} configurations on {len({phone_of(r) for _, r in kept})} lab phones"
+            + (f", {planned} without a number and with a reason" if planned else "") + note)
     if left:
         say(f"left behind: {shown(left, 9)}")
     if why:
         say(f"note: the version pins of its plan are not noted, {why}; the check reads the ones this checkout had at the first record")
+
+    def success(line, code=0):
+        if args.new:
+            line = "would be taken (--check)" if args.check else "taken" + (" (--no-post)" if args.no_post else "")
+            if code == UNSEEN:
+                line += ", the check for drops failed"
+            line += note
+        return code, line
+
     if args.check:
-        say(f"OK {what}; " + ("here already" if here else "not here yet") + "; nothing written (--check)")
-        return 0
-    if here and committed(ROOT, rel, contents):
-        say(f"here and committed already, nothing changed: {what}")
-        return 0
+        return success(f"OK {what}; " + ("here already" if here else "not here yet") + "; nothing written (--check)")
+    if here and committed(target, rel, contents):
+        return success(f"here and committed already, nothing changed: {what}")
     if other and pins:       # held before they were known
         path = os.path.join(there, "SESSION.json")
         with open(path + ".part", "wb") as fh:
@@ -616,25 +837,24 @@ def run(args):
         bring(there, contents)
         say(f"written: {rel} ({len(contents)} files)")
     if args.no_post:
-        say(f"in results/raw, not committed (--no-post): {what}")
-        return 0
-    rc = subprocess.run([sys.executable, os.path.join(ROOT, "scripts", "dashboard_post.py"), rel, "--user", args.user], cwd=ROOT).returncode
+        return success(f"in results/raw, not committed (--no-post): {what}")
+    rc = subprocess.run([sys.executable, os.path.join(ROOT, "scripts", "dashboard_post.py"), rel, "--user", args.user],
+                        cwd=ROOT, capture_output=bool(args.new)).returncode
     on = nightly_still_on(ROOT, session["device"])
     if on:
         say(f"note: the weekly session {on[0]} measures the same lab phone and is still on (ddp_weekly in {os.path.dirname(SWITCH_REL)}/{on[1]}): both are paid for")
     if rc == UNSEEN:
-        say(f"done: {what}; {NO_DROPS}, the next post whose check works looks into them too")
-        return UNSEEN
+        return success(f"done: {what}; {NO_DROPS}, the next post whose check works looks into them too", UNSEEN)
     if rc:
-        say(f"HELD {what}: dashboard_post.py ended with {rc}; {rel} stays, and the same call posts it again")
-        return 3
-    say(f"done: {what}")
-    return 0
+        return 3, f"HELD {what}: dashboard_post.py ended with {rc}; {rel} stays, and the same call posts it again"
+    return success(f"done: {what}")
 
 
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("folder", help="one finished folder of ./bench cloud-week")
+    source = ap.add_mutually_exclusive_group(required=True)
+    source.add_argument("--new", metavar="SETTINGS.json", help="take new archives from the bucket of these settings")
+    source.add_argument("folder", nargs="?", help="one finished folder of ./bench cloud-week or its .tar.gz archive")
     how = ap.add_mutually_exclusive_group()
     how.add_argument("--check", action="store_true", help="every check, nothing written")
     how.add_argument("--no-post", action="store_true", help="bring the folder into results/raw and stop there")

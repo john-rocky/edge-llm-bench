@@ -84,7 +84,7 @@ def limit_of(s, release=False):
 
 
 def who_pays(s, path, dry_run=False, env=os.environ):
-    """The first line on a terminal: the project, the bucket and where each was read. No other line and no file names the two."""
+    """The first line on a terminal: the project, the bucket and where each was read. A missing bucket is also named on this computer outside CI."""
     if dry_run and s["project"] == "your-project":
         return "Dry run. No Cloud project named yet"
     project, bucket = (f"{s[key]} ({name if env.get(name) else os.path.basename(path)})" for key, name in FROM_ENV.items())

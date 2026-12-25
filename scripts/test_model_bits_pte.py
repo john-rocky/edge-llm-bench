@@ -41,6 +41,15 @@ CONFIGS = {"Qwen3-0.6B": qwen3(1024, 3072, 16, 8, 28), "Qwen3-1.7B": qwen3(2048,
 TINY = qwen3(256, 512, 2, 2, 1, vocab=320)
 
 
+def gemma4(hidden, ff, kv, layers, shared, full, vocab=262144, wide=False, **more):
+    """`full`: every how many layers one looks at the whole text."""
+    return {"model_type": "gemma4", "text_config": {
+        "model_type": "gemma4_text", "hidden_size": hidden, "intermediate_size": ff, "num_attention_heads": 8, "num_key_value_heads": kv,
+        "head_dim": 256, "global_head_dim": 512, "num_hidden_layers": layers, "num_kv_shared_layers": shared, "vocab_size": vocab,
+        "vocab_size_per_layer_input": vocab, "hidden_size_per_layer_input": 256, "use_double_wide_mlp": wide, "tie_word_embeddings": True,
+        "layer_types": ["full_attention" if i % full == full - 1 else "sliding_attention" for i in range(layers)], **more}}
+
+
 class Memory:
     def __init__(self, data):
         self.data, self.size = data, len(data)
@@ -211,6 +220,32 @@ class Decoder(Flat):
         return Memory(self.finish({1: self.vector([plan]), 2: held(self.buffers), 3: held(self.blobs)}))
 
 
+class GemmaDecoder(Decoder):
+    """The matrices of a Gemma 4 decoder one behind the other: no real decoder, but the forms its export adds to that of Qwen3."""
+    def __init__(self, config, change=""):
+        Flat.__init__(self, b"ET12")
+        self.values, self.buffers, self.ops, self.calls, self.blobs = [], [b""], [], [], []
+        self.tokens, self.position = self.tensor([1, 1], 4), self.tensor([1], 4)
+        text, head = config["text_config"], None
+        for (role, (rows, cols)), n in mb.decoder_shapes(config, fused=False, head=True)[0].items():
+            for i in range(n):
+                if role in ("embedding", "ple"):
+                    y = self.kernel("quantized_decomposed::embedding_byte", [self.tensor([rows, cols], 1, bytes(rows * cols)),
+                                                                             self.tensor([rows], 6, bytes(4 * rows)), self.tokens])
+                    x = y if role == "embedding" else self.kernel("aten::add", [x, y])
+                elif role == "head":
+                    head = rows, cols
+                elif not (change == "one less" and i == 0 and rows == text["intermediate_size"]):
+                    x = self.linear(x, rows, cols, 4)
+        for i in range(5 * text["num_hidden_layers"] + 1):
+            x = self.norm(x, text["hidden_size"])
+        for width in (256, 512, 512, 256):  # the norm of the per-layer values, and three different ones of queries and keys
+            x = self.norm(x, width)
+        for _ in range(2):
+            x = self.kernel("aten::where", [x, self.tensor([128, 128], 6, bytes(4 * 128 * 128))])
+        self.logits = self.kernel("aten::mean", [self.linear(x, *head, 8 if change == "eight" else 4)])  # capped after the product
+
+
 class ClosedCount(unittest.TestCase):
     def read(self, config=TINY, version="1.5.1", **decoder):
         src = Decoder(**decoder).source()
@@ -275,6 +310,23 @@ class ClosedCount(unittest.TestCase):
                 matrices, _ = mb.decoder_shapes(CONFIGS[model], fused=False, head=True)
                 self.assertEqual(sum(mb.numel(s) * n for (role, s), n in matrices.items()
                                      if role == "body" and mb.numel(s) >= mb.MIN_WEIGHTS), body)
+
+    def test_shapes_of_gemma4(self):
+        # The numbers of large weights in mlx-community/gemma-4-e2b-it-4bit and gemma-4-e4b-it-4bit (models/file-bits.json).
+        for config, sizes in ((gemma4(1536, 6144, 1, 35, 20, 5, wide=True), (1876819968, 402653184, 2348810240)), (gemma4(2560, 10240, 2, 42, 18, 6), (3972792320, 671088640, 2818572288))):
+            matrices, _ = mb.decoder_shapes(config, fused=False, head=False)
+            self.assertEqual(tuple(sum(mb.numel(s) * n for (role, s), n in matrices.items() if role == r) for r in ("body", "embedding and head", "ple")), sizes)
+
+    def test_gemma4_form(self):
+        config = gemma4(384, 768, 1, 2, 1, 2, vocab=320)
+        def read(change=""):
+            data = GemmaDecoder(config, change).source()
+            return mb.read_pte(data, {**recipe(data.size), "export_args": {"max_seq_len": 128}}, config)
+        r = read()
+        self.assertEqual({g: x["width"] for g, x in r["groups"].items()}, {"body": "4", "embedding": "8", "head": "4", "ple": "8"})
+        self.assertEqual(read("eight")["groups"]["head"]["width"], "8")
+        with self.assertRaisesRegex(ValueError, "body 768x384 missing"):
+            read("one less")
 
     def test_model_reference(self):
         data = Decoder().source().data
@@ -378,6 +430,84 @@ class Bytes(unittest.TestCase):
         struct.pack_into("<i", data, 820, 8)
         with self.assertRaisesRegex(ValueError, "packed shape"):
             mb._pte_mlx(self.delegate(data, named), (0, 864), [7, 8])
+
+
+    @staticmethod
+    def mlx_graph(scales, table=None, group=64, packed=0, loose=False):
+        """Tokens, a look-up in `table` where there is one, and a product with a 4-bit 128x256 matrix: (the delegate, its constants).
+        `scales` and `table`: ExecuTorch's number of their type and the bytes of one value. packed: the table is one of 4 bits with a scale for
+        so many of them, `table` is the type of the scales, and the rows of both are looked up and joined."""
+        f = Flat(b"MLX0")
+        blobs = {"w": bytes(128 * 256 // 2), "scale": bytes(128 * 256 // group * scales[1])}
+        meta = [([128, 32], 28), ([128, 256 // group], scales[0])]
+        if packed:
+            blobs.update(codes=bytes(320 * 256 // 2), steps=bytes(320 * 256 // packed * table[1]))
+            meta += [([320, 32], 28), ([320, 256 // packed], table[0])]
+        elif table:
+            blobs["table"] = bytes(320 * 256 * table[1])
+            meta.append(([320, 256], table[0]))
+        n = len(meta)  # the constants, then the tokens, the result and what stands between them
+        ids = lambda *slots: {i: u32(v) for i, v in enumerate(slots)}
+        steps = [(8, ids(2, n + 2, n))] if table else []
+        if packed:
+            steps = [(8, ids(2, n + 3, n)), (8, ids(3, n + 4, n)), (53, {**ids(2 if loose else n + 3, n + 4, n + 2), 4: struct.pack("<i", packed), 5: struct.pack("<i", 4)})]
+        steps.append((121, {**ids(n + 2 if table else n, 0, 1, n + 1), 5: struct.pack("<i", group), 6: struct.pack("<i", 4)}))
+        tensors = meta + [([1, 1], 4), ([1, 128], 15), ([1, 256], 15)] + ([([1, 32], 28), ([1, 256 // packed], table[0])] if packed else [])
+        code = f.finish({
+            0: f.string("1"), 1: u32(n), 2: u32(1), 3: u32(1), 4: u32(len(tensors) - n - 2),
+            7: f.vector([f.table({0: f.vector([f.table({0: bytes([op]), 1: f.table(fields)}) for op, fields in steps])})]), 8: u32(0),
+            13: f.vector([f.table({0: f.string(name), 1: f.table({0: u32(i)})}) for i, name in enumerate(blobs)]),
+            14: f.vector([f.table({0: f.vector([f.table({0: struct.pack("<i", d)}) for d in shape]), 1: bytes([dtype])}) for shape, dtype in tensors])})
+        data, named = bytearray(struct.pack("<4x4sQQ", b"MLX0", len(code) + 24, 0) + code), {}
+        size = len(data)
+        for name, blob in blobs.items():
+            named[name] = len(data), len(blob)
+            data.extend(blob)
+        return data, named, size
+
+    def test_an_output_that_is_the_token_table_counts_once(self):
+        def close(head):
+            rows = [dict(role=role, shape=[640, 256], width=4, form="4-bit", storage=storage, bits=640 * 256 * 4.5)
+                    for role, storage in (("embedding", [(0, 81920), (81920, 10240)]), ("body", [(100000, 81920), (181920, 10240)]), ("head", head))]
+            shapes = mb.collections.Counter((r["role"], (640, 256)) for r in rows)
+            return mb.close_count(rows, {}, (shapes, mb.collections.Counter()), "pte")
+        tied = close([(0, 81920), (81920, 10240)])
+        self.assertEqual((tied["tied_head"], sorted(tied["groups"]), tied["bpw"]), (True, ["body", "embedding"], 4.5))
+        self.assertFalse(close([(200000, 81920), (281920, 10240)])["tied_head"])
+        with self.assertRaisesRegex(ValueError, "share one stored constant"):       # the same codes with other scales
+            close([(0, 81920), (281920, 10240)])
+
+    def test_mlx_token_table_of_four_bits(self):
+        """Codes and scales are looked up each by itself and joined by a DequantizeNode: one table of 4 bits, and none of the scales."""
+        data, named, size = self.mlx_graph((15, 2), (15, 2), 32, packed=32)
+        pte = self.delegate(data, named)
+        mb._pte_mlx(pte, (0, size), [7, 8])
+        rows = [pte.rows[i] for i in sorted(mb.reaching(pte.steps, [8]) & pte.rows.keys())]
+        self.assertEqual([(r["role"], r["width"], r["shape"], r["form"], r["storage"]) for r in rows],
+                         [("embedding", 4, [320, 256], "affine uint32 4-bit group 32, BF16 scales", [named["codes"], named["steps"]]),
+                          ("body", 4, [128, 256], "affine uint32 4-bit group 32, BF16 scales", [named["w"], named["scale"]])])
+        self.assertEqual(rows[0]["bits"] / (320 * 256), 4.5)
+        data, named, size = self.mlx_graph((15, 2), (15, 2), 32, packed=32, loose=True)      # the whole table made numbers, no look-up
+        with self.assertRaisesRegex(ValueError, "something else than looked-up rows"):
+            mb._pte_mlx(self.delegate(data, named), (0, size), [7, 8])
+
+    def test_mlx_scales_and_token_table(self):
+        for scales, table, words in (((15, 2), (15, 2), ", BF16 scales"), ((5, 2), (15, 2), ", FP16 scales"), ((6, 4), None, ""), ((6, 4), (6, 4), "")):
+            with self.subTest(scales=scales, table=table):
+                data, named, size = self.mlx_graph(scales, table)
+                pte = self.delegate(data, named)
+                mb._pte_mlx(pte, (0, size), [7, 8])
+                rows = [pte.rows[i] for i in sorted(mb.reaching(pte.steps, [8]) & pte.rows.keys())]
+                self.assertEqual((rows[-1]["width"], rows[-1]["shape"], rows[-1]["form"]), (4, [128, 256], "affine uint32 4-bit group 64" + words))
+                self.assertEqual(rows[-1]["bits"] / (128 * 256), 4 + 8 * scales[1] / 64)
+                self.assertEqual([(r["role"], r["width"], r["shape"], r["bits"]) for r in rows[:-1]],
+                                 [("embedding", 8 * table[1], [320, 256], 320 * 256 * 8 * table[1])] if table else [])
+
+    def test_mlx_scales_of_another_type(self):
+        for said, stored, reason in ((15, 4, "bytes stored for"), (6, 2, "bytes stored for"), (28, 4, "scale groups disagree")):
+            with self.subTest(said=said, stored=stored), self.assertRaisesRegex(ValueError, reason):
+                data, named, size = self.mlx_graph((said, stored), (15, 2))
+                mb._pte_mlx(self.delegate(data, named), (0, size), [7, 8])
 
 
 # Real exports are large: PTE_FIXTURES names a folder that holds some of them (at any depth), each with its recipe file.

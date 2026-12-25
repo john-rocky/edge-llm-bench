@@ -19,7 +19,7 @@
   time by its estimate. You pay Google's price for each minute ([docs/cloud-week.md](cloud-week.md#what-it-costs)). Another build beside the first makes the estimate longer.
 - Run, billed to your project: the same command without `--dry-run`.
 - A first check of one job and two runs: the same command on `matrices/ddp-first-run.cells`.
-- Read: the records in `results/raw/<date>-ddp-akita-35-android/app-path-android/*.json`; in `results/summary/device-runs.csv` their device is `Pixel 8a (DDP akita-35)`.
+- Read the run records by device ID and pass (step 5).
 - More: "Step by step" below (the dry run, the cost, what this route does not carry).
 
 ## Step by step (fresh Linux or macOS host, no adb)
@@ -121,13 +121,15 @@ the bucket does not hold yet (content-addressed under
 `automation/inputs/edge-llm-bench/`), creates one Device Run session per 8
 jobs, polls it every 30 s until it finishes, pulls the session's output from
 the bucket, replaces the lab network's identifiers in the pulled logcats, and
-writes the run records. Check the pass labels for each launch. With two-pass text runs enabled, LiteRT-LM and llama.cpp can write both a first and a second pass for short chat as well as for the 1K task (`run_cell.counts_second_pass`). Jobs in one session can run at the same time on different phones. Check the unit on each record.
+writes one record per pass. Check the pass labels for each launch. With two-pass text
+runs enabled, LiteRT-LM, llama.cpp and supported ExecuTorch rows can record two passes
+for short chat as well as for the 1K task (`run_cell.counts_second_pass`). Jobs in one session can run at the same time on different phones. Check the unit on each record.
 
 **5. Where the rows land.** `results/raw/<date>-ddp-<id>-android/app-path-android/`
 (the records, `*.json`, beside their raw logs) and `results/raw/<date>-ddp-<id>-android/ddp/`
 (request, operation, session report, the pulled files, `scrub.json`).
 `bench` then rebuilds `results/summary/device-runs.csv`, where these rows carry
-the device `<model> (DDP <id>)`, e.g. `Pixel 8a (DDP akita-35)`; `./bench dashboard`
+the device `<model> (DDP <id>)`. `./bench dashboard`
 renders them into the local `DASHBOARD.md` as a column of their own.
 
 **6. What this route does not carry.** Mac and iPhone cells; NPU rows; rows whose

@@ -5,8 +5,8 @@ into a small checkout in a temp dir. No device, no network, no gcloud; the check
   python3 scripts/cloud_week_import_selftest.py                  # every case; the last line says how many
   python3 scripts/cloud_week_import_selftest.py --make DIR       # only write the test folders under DIR/raw/
 
-The test needs the campaigns under results/raw/ named by LAB_S26, DESK and DESK_OLD.
-It combines lab records with desk records renamed as if the lab phone had run them in the same job.
+The test needs the campaigns named by LAB_S26, DESK (a, t and native-t) and DESK_OLD under results/raw/.
+Some test jobs combine lab records with renamed records from an attached phone.
 Their numbers show whether the join is right. They say nothing about any runtime.
 """
 import argparse
@@ -23,6 +23,7 @@ import re
 import shutil
 import subprocess
 import sys
+import tarfile
 import tempfile
 import uuid
 from unittest import mock
@@ -30,6 +31,7 @@ from unittest import mock
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.join(ROOT, "scripts"))
 import cloud_week_import  # noqa: E402
+import run_flags  # noqa: E402
 from session_check import Check  # noqa: E402
 
 RAW = os.path.join(ROOT, "results", "raw")
@@ -314,10 +316,6 @@ def drop_records(folder):
         os.remove(p)
 
 
-def drop_log(folder):
-    os.remove(os.path.join(folder, "app-path-android", load(records_of(folder)[0])["provenance"]["rawLog"]))
-
-
 def repeat_record(folder):
     path = records_of(folder)[0]
     shutil.copy(path, path.replace(".json", "_copy.json"))
@@ -372,19 +370,25 @@ REFUSALS = [
     ("ddp/ missing", lambda f: shutil.rmtree(os.path.join(f, "ddp")), "the output of 2 sessions"),
     ("the documents of the sessions missing", lambda f: [os.remove(p) for p in glob.glob(os.path.join(f, "ddp", "session-*.json"))], "the output of 2 sessions"),
     ("the output of one session missing", lambda f: shutil.rmtree(sorted(glob.glob(os.path.join(f, "ddp", "session-*", "")))[0]), "the output of 1 sessions"),
-    ("a record's raw log missing", drop_log, "rawLog is not in the folder"),
+    ("a log outside the folder", record(lambda r: r["provenance"].update(rawLog="../log")), "unsafe rawLog"),
+    ("unreadable pins", session(pins={"commit": "bad"}), "unreadable version pins"),
     ("a planned configuration without records or reason", session(rows_without_number=[]), "only 0 a reason"),
     ("a record twice", repeat_record, "repeat a record id"),
     ("one pass under two ids", same_pass, "repeat a pass of one execution"),
     ("a record of another campaign", an_original, f"here already: 1 in {LAB_S26}"),
     ("a record from a session nobody named", record(lambda r: r["conditions"]["ddp"].update(sessionId="session-other")), "does not name"),
+    ("a different model identifier", record(lambda r: r["device"].update(modelIdentifier="other")), "different phone models"),
+    ("a serial on an excluded record", record(lambda r: (r["model"].update(sha256=None), r["device"].update(serial="ABCD1234567"))),
+     "field for a serial number"),
+    ("an unverified copy of the same pass", lambda f: (same_pass(f), record(lambda r: r["model"].update(sha256=None))(f)),
+     "repeat a pass of one execution"),
     ("a record of another phone model", record(lambda r: r["device"]["ddp"].update(deviceId="m1q-36")), "not pa3q-35"),
     ("a record of another week", record(lambda r: r.update(timestamp="2026-12-13T10:00:00Z")), "outside the hours"),
     ("a record without its phone", record(lambda r: (r["device"].pop("serialSha256"), r["conditions"]["ddp"].pop("executionId"))),
      "does not name its phone"),
     ("a version nobody named", record(lambda r: r.update(engineVersion="v0.99.0")), "is not among SESSION.json's engines"),
     ("a configuration that lost its speeds", no_speeds, "a cut folder"),
-    ("a speed that is not a number", record(lambda r: r["metrics"].update(decodeTokensPerSecond=float("nan"))), "not finite"),
+
     ("a serial number in its field", record(lambda r: r["device"]["ddp"].update(serial="ABCD1234567")), "field for a serial number"),
     ("a serial number in a log, under no name", write("FAILURES.txt", "unit TESTPHONE0001 went away\n"), "the serial number of a phone"),
     ("a serial number in small letters", write("FAILURES.txt", "unit testphone0001 went away\n"), "the serial number of a phone"),
@@ -425,13 +429,49 @@ def checker_cases():
         ok(read_by_the_checker([good, (None, "unknown", flags)]) == ["protocol-off", "gpu-accelerator-static"], f"a run without counts that did not crash is read: {flags}")
 
 
+def packed(folder, extra=None, select=cloud_week_import.archives.member):
+    data = io.BytesIO()
+    with tarfile.open(fileobj=data, mode="w:gz") as tar:
+        tar.add(folder, os.path.basename(folder), filter=select)
+        if extra:
+            tar.addfile(extra)
+    return data.getvalue()
+
+
+def archives(tmp, top, good, start):
+    path = os.path.join(tmp, ULTRA + ".tar.gz")
+    with open(path, "wb") as fh:
+        fh.write(packed(good))
+    rc, last, text = call(top, path, "--check")
+    ok(rc == 0 and f"OK {ULTRA}: 27 runs" in last, "a whole archive passes the folder checks", text)
+    for limit in ("MAX_BYTES", "MAX_FILES"):
+        with mock.patch.object(cloud_week_import.archives, limit, 1):
+            rc, last, text = call_here(top, path, "--check")
+            ok(rc == 1 and "too many" in last, limit, text)
+    for member, kind, reason in [(ULTRA + "/link", tarfile.SYMTYPE, "link"), (ULTRA + "/hard", tarfile.LNKTYPE, "link"),
+                                 (ULTRA + "/fifo", tarfile.FIFOTYPE, "special"), (ULTRA + "/../out", tarfile.REGTYPE, "outside"),
+                                 ("/outside", tarfile.REGTYPE, "outside"), ("other/file", tarfile.REGTYPE, "outside")]:
+        extra = tarfile.TarInfo(member)
+        extra.type = kind
+        if extra.issym() or extra.islnk():
+            extra.linkname = ULTRA + "/SESSION.json"
+        with open(path, "wb") as fh:
+            fh.write(packed(good, extra))
+        rc, last, text = call_here(top, path, "--no-post")
+        ok(rc == 1 and reason in last, f"archive refused: {member}", text)
+    ok(state(top) == start, "archive checks and refusals wrote nothing in the checkout")
+
+
 def cases(tmp, part=None):
     good = make(os.path.join(tmp, "results"), ULTRA)
     top = checkout(tmp)
     start = state(top)
     if part in (None, "refused"):
+        archives(tmp, top, good, start)
         checker_cases()
         refused(tmp, top, good, start)
+    if part in (None, "incomplete"):
+        incomplete(tmp, shutil.copytree(good, os.path.join(tmp, "measurement", ULTRA)))
     if part in (None, "brought"):
         brought(top, good, start)
     if part in (None, "moves"):
@@ -483,6 +523,61 @@ def refused(tmp, top, good, start):
     rc, last, _ = call(top, good)
     ok(rc == 2 and "main" in last and state(top) == start, "a checkout on another branch posts nothing", last)
     git(top, "checkout", "-q", "main")
+
+
+def incomplete(tmp, good):
+    top = checkout(tmp, "incomplete")
+    there = os.path.join(top, "results", "raw", ULTRA)
+    folder = shutil.copytree(good, os.path.join(tmp, "incomplete-week", ULTRA))
+    paths = records_of(folder)
+    # Repeat the launches under distinct executions. One record can have several faults.
+    for i in range(len(paths), 198):
+        r = load(paths[i % len(paths)])
+        r["id"] = made_id("repeat", i)
+        r["conditions"]["ddp"]["executionId"] = made_id("execution", i)
+        dump(os.path.join(folder, "app-path-android", f"repeat-{i}.json"), r)
+    session(records=198)(folder)
+    paths = records_of(folder)
+    for i, path in enumerate(paths[:100]):
+        if i in (4, 99):
+            rc, last, text = call(top, folder, "--check")
+            ok(rc == 0 and f"{i} records excluded" in last and not os.path.exists(there),
+               f"{i} bad records of 198 pass the check without writing", text)
+        if i == 4:
+            archive = os.path.join(tmp, ULTRA + ".tar.gz")
+            with open(archive, "wb") as fh:
+                fh.write(packed(folder))
+        r = load(path)
+        r["model"]["sha256"] = None
+        if i >= 4:
+            r["metrics"]["decodeTokensPerSecond"] = -1
+        dump(path, r)
+    rc, last, text = call(top, folder, "--no-post")
+    ok(rc == 1 and "more than half" in last and not os.path.exists(there), "100 bad records stop the import", text)
+    rc, last, text = call(top, archive, "--no-post")
+    ok(rc == 0 and "194 runs" in last and "4 records excluded" in last, "four null checksums in an older archive", text)
+    s = load(os.path.join(there, "SESSION.json"))
+    expected = {os.path.relpath(p, folder) for p in paths[:4]}
+    missing = s["cloud_week"]["rows_without_number"]
+    ok(len(missing) == 5 and {e["record"] for e in missing if "sha256" in e["reason"]} == expected,
+       "the four records are named with the original reason for the unmeasured configuration")
+    ok(len(records_of(there)) == 198 and all(open(os.path.join(there, rel), "rb").read() == open(os.path.join(folder, rel), "rb").read()
+                                             for rel in expected), "the four original records keep their null checksums")
+    subprocess.run([sys.executable, "scripts/build_summary.py"], cwd=top, check=True, capture_output=True)
+    with open(os.path.join(top, "results", "summary", "device-runs.csv"), newline="") as fh:
+        rows = [r for r in csv.DictReader(fh) if r["campaign"] == f"results/raw/{ULTRA}"]
+    flagged = {os.path.relpath(r["source"], r["campaign"]) for r in rows if run_flags.INCOMPLETE in run_flags.left_out(r)}
+    ok(len(rows) == 198 and flagged == expected, "only the four records get the flag that ends a run", flagged)
+
+    # Exercise the actual post, including its own log checks.
+    other = checkout(tmp, "post-incomplete")
+    for path, key, value in zip(records_of(good), ("rawLog", "decodedText", "decodeTokensPerSecond", "firstTokenLatencyMS"),
+                                ("missing.log", "missing.txt", float("nan"), -1)):
+        r = load(path)
+        r["provenance" if isinstance(value, str) else "metrics"][key] = value
+        dump(path, r)
+    rc, last, text = call(other, good)
+    ok(rc == 0 and "4 records excluded" in last, "the post accepts missing evidence and impossible measurements", text)
 
 
 def brought(top, good, start):
@@ -695,7 +790,7 @@ def crashed_launches(top, s26):
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--make", metavar="DIR", help="write the test folders under DIR/raw/ and stop")
-    ap.add_argument("--part", choices=("refused", "brought", "moves", "failed", "crashed"),
+    ap.add_argument("--part", choices=("refused", "incomplete", "brought", "moves", "failed", "crashed"),
                     help="a part of the cases, for a host with a time limit: what is refused, what is brought and posted, a pin that moves, a week with a failed job, "
                          "one with crashed launches")
     args = ap.parse_args(argv)

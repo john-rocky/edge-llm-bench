@@ -53,6 +53,7 @@ Environment:
   VL_MODEL_DIR           bundles outside the HF cache, with HF_SHA256SUMS (default .build/vl-models)
 """
 import argparse
+from engine_settings import settings
 import datetime as dt
 import glob
 import json
@@ -159,10 +160,9 @@ def one_run(args, ctx, cell, run_idx, log):
     prompt = f"{ctx['prompt']} [image:{DEV_DIR}/images/{ctx['image_name']}]"
     if "'" in prompt:
         sys.exit("the prompt must not contain a single quote (it is single-quoted for the phone's shell)")
+    plan = settings("vision", cell["backend"], remote_model, f"'{prompt}'", ctx["max_output_tokens"], cache_dir)
     cmd = (f"cd {DEV_DIR}/bin && export LD_LIBRARY_PATH={DEV_DIR}/bin && echo T0=$EPOCHREALTIME >&2 && "
-           f"./litert_lm_advanced_main --backend={cell['backend']} --vision_backend={cell['backend']} "
-           f"--model_path={remote_model} --input_prompt='{prompt}' --benchmark "
-           f"--max_output_tokens={ctx['max_output_tokens']} --cache_dir={cache_dir}; "
+           f"./litert_lm_advanced_main {' '.join(plan.args)}; "
            f"echo EXIT=$? T1=$EPOCHREALTIME >&2")
     before = wait_nominal(serial, log)
     events, lock = [], threading.Lock()
@@ -316,7 +316,7 @@ def one_run(args, ctx, cell, run_idx, log):
         "task": cell["task"],
         "device": dict(ctx["device"], batteryState=before["batteryState"], batteryLevel=before["batteryLevel"],
                        cpuMaxFreqKHz=before["cpuMaxFreqKHz"], cpuFreqCapped=before["cpuFreqCapped"]),
-        "conditions": {
+        "conditions": {"engineSettings": plan.record,
             "vlPrompt": ctx["prompt"], "vlImages": 1, "vlImageFile": ctx["image_rel"],
             "vlImagePixels": f"{ctx['image_w']}x{ctx['image_h']}",
             "vlMaxOutputTokens": ctx["max_output_tokens"],

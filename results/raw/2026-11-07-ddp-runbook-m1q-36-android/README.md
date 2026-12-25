@@ -15,6 +15,6 @@ These logs show how to measure a model on a Developer Device Platform phone with
 - `cpu-m1q-36/`, `gpu-m1q-36/`: `provenance.txt` and `metrics.pb` as the CLI pulled them.
 - `reply-check/`: the script, gcloud's output, the session resource, and `replies.txt`, each process's backend line and reply from the execution's logcat.
 
-Left out: the executions' `logcat.txt`, the unit's whole log. The CPU rows carry the mark `lab-capped` in the doc: the CLI reads no CPU clock ceilings.
+The CPU result carries the mark `lab-capped` in the guide. The CLI did not read the CPU clock ceilings during the job.
 
-`$PROJECT` and `$BUCKET` stand for your own Cloud project and bucket. The session files here are for one phone, the Galaxy S26 (`m1q-36`).
+Use your own project, bucket, account and paths in the commands. The command and session extracts cover the Galaxy S26 job.

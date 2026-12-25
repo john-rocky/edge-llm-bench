@@ -1,0 +1,53 @@
+ggml_cuda_init: found 1 CUDA devices (Total VRAM: 16302 MiB):
+  Device 0: NVIDIA GeForce RTX 5080 Laptop GPU, compute capability 12.0, VMM: yes, VRAM: 16302 MiB
+load_backend: loaded CUDA backend from C:\Users\USER\bench\engines\llama-cuda\ggml-cuda.dll
+load_backend: loaded RPC backend from C:\Users\USER\bench\engines\llama-cuda\ggml-rpc.dll
+load_backend: loaded CPU backend from C:\Users\USER\bench\engines\llama-cuda\ggml-cpu-alderlake.dll
+[
+  {
+    "build_commit": "7b923e60a",
+    "build_number": 13368,
+    "cpu_info": "Intel(R) Core(TM) Ultra 9 386H",
+    "gpu_info": "NVIDIA GeForce RTX 5080 Laptop GPU",
+    "backends": "CUDA",
+    "model_filename": "C:\\Users\\USER\\models\\gemma-4-E4B-it-Q4_K_M.gguf",
+    "model_type": "gemma4 E4B Q4_K - Medium",
+    "model_size": 4961343656,
+    "model_n_params": 7518069290,
+    "n_batch": 2048,
+    "n_ubatch": 512,
+    "n_threads": 16,
+    "cpu_mask": "0x0",
+    "cpu_strict": false,
+    "poll": 50,
+    "type_k": "f16",
+    "type_v": "f16",
+    "n_gpu_layers": 99,
+    "n_cpu_moe": 0,
+    "split_mode": "layer",
+    "main_gpu": 0,
+    "no_kv_offload": false,
+    "flash_attn": -1,
+    "devices": "CUDA0",
+    "tensor_split": "0.00",
+    "tensor_buft_overrides": "none",
+    "load_mode": "auto",
+    "lazy_mode": "auto",
+    "embeddings": false,
+    "no_op_offload": 0,
+    "no_host": false,
+    "repack": true,
+    "fit_target": 0,
+    "fit_min_ctx": 0,
+    "n_prompt": 0,
+    "n_gen": 256,
+    "n_depth": 1024,
+    "test_time": "2026-12-23T15:27:13Z",
+    "avg_ns": 2290557160,
+    "stddev_ns": 55418458,
+    "avg_ts": 111.814244,
+    "stddev_ts": 2.637362,
+    "samples_ns": [ 2385064900, 2295368100, 2260350000, 2259828300, 2252174500 ],
+    "samples_ts": [ 107.335, 111.529, 113.257, 113.283, 113.668 ]
+  }
+]

@@ -119,6 +119,45 @@ jobs:
       - name: a newer file of a model beside the older one (a made-up Hub answer, no network)
         if: ${{ !cancelled() }}
         run: python scripts/test_newer_files.py
+      - name: bits per weight of ONNX files (small files made by the test)
+        if: ${{ !cancelled() }}
+        run: python scripts/test_model_bits_onnx.py
+      - name: the middle one of three llama-bench repetitions on a computer, from the record to the tables
+        if: ${{ !cancelled() }}
+        run: python scripts/test_bench_middle.py
+      - name: one model file for each runtime and files of one size in an order, and what a table says of a file
+        if: ${{ !cancelled() }}
+        run: python scripts/test_own_file.py
+      - name: every pair of numbers and its order, for a page to hold itself against
+        if: ${{ !cancelled() }}
+        run: python scripts/test_pair_orders.py
+      - name: how far conditions that were not alike have moved one row, and which orders that allows
+        if: ${{ !cancelled() }}
+        run: python scripts/test_count_conditions.py
+      - name: how far two sets of runs of one program lie apart, and which runs are left out of that count
+        if: ${{ !cancelled() }}
+        run: python scripts/test_count_sittings_differ.py
+      - name: a LiteRT-LM file that runs with a context length of its own, and the orders beside it
+        if: ${{ !cancelled() }}
+        run: python scripts/test_context_length.py
+      - name: "the stored bits of ExecuTorch, ONNX Runtime and Core AI files: none that the file cannot hold, and every record finds its file"
+        if: ${{ !cancelled() }}
+        run: python scripts/test_file_bits.py
+      - name: every model file that a stored number ran has a line in models/public-files.tsv or an address in models/tracked-models.json
+        if: ${{ !cancelled() }}
+        run: python scripts/test_public_file_rows.py
+      - name: "LiteRT-LM on a Mac in two libraries of one release: the released one and the Metal build of its source never share a number, an order or a history"
+        if: ${{ !cancelled() }}
+        run: python scripts/test_metal_arm.py
+      - name: "the memory of a row: which reads count, and the counted runs behind the steady value and the peak"
+        if: ${{ !cancelled() }}
+        run: python scripts/test_loaded_memory.py
+      - name: "which memory may be called more or less: two sessions of one version against two others"
+        if: ${{ !cancelled() }}
+        run: python scripts/test_memory_moves.py
+      - name: how far two sides have to lie apart, counted from the runs of any results folder
+        if: ${{ !cancelled() }}
+        run: python scripts/test_order_lines.py
       # end of the tests
 
   summary-fresh:
@@ -167,6 +206,9 @@ jobs:
       - name: which repetition of a llama-bench test counts, from the record to the tables
         if: ${{ !cancelled() }}
         run: python scripts/test_same_pass.py
+      - name: what the tools pass to an engine and record for the summary
+        if: ${{ !cancelled() }}
+        run: python scripts/test_engine_settings.py
       - name: what an engine had done before the counted pass, from the summary to the mark in the tables
         if: ${{ !cancelled() }}
         run: python scripts/test_same_state.py
@@ -454,6 +496,9 @@ jobs:
       - name: a request to move a pin, from the release to the patch
         if: ${{ !cancelled() }}
         run: python scripts/version_trigger_selftest.py
+      - name: how far apart two numbers have to lie on each kind of device, and the count behind it (made-up launches; no device, no network)
+        if: ${{ !cancelled() }}
+        run: python scripts/test_widths.py
       # end of the tests
 
   page-job-selftest:
@@ -475,7 +520,7 @@ jobs:
       - name: page job (temp git repos, stub ssh and stub host; no device, no network)
         if: ${{ !cancelled() }}
         run: python scripts/page_job_selftest.py
-      - name: a finished folder of the weekly lab-phone run into results/raw (test folders made from shipped records, temp git checkouts; no device, no network)
+      - name: a weekly phone folder or archive into results/raw (test folders made from shipped records, temp git checkouts; no device, no network)
         if: ${{ !cancelled() }}
         run: python scripts/cloud_week_import_selftest.py
       - name: "gap runs (made-up phones, a Pixel 8a through whole weeks). Too long for a job, so run them by hand after a change to the weekly job or its lists: python3 scripts/gap_fill_selftest.py weeks_pixel8a weeks_pixel8a_21 weeks_pixel11pro weeks_s26_light weeks_s26"
@@ -517,7 +562,7 @@ jobs:
         with:
           python-version: "3.11"
       # the tests of .github/tests.tsv, written by scripts/every_test_runs.py --write
-      - name: bench cloud-week from its first call to its last line (stand-ins for the lab and the bucket; no account, no network)
+      - name: bench cloud-week from its first call through import from the bucket (stand-ins for the lab and the bucket; no account, no network)
         if: ${{ !cancelled() }}
         run: python scripts/cloud_week/test_week.py
       - name: the sign-in of the cloud week without a key (gcloud and gh that only remember)
@@ -645,6 +690,9 @@ jobs:
       - name: "ExecuTorch on the Mac: several passes in one process, the median of passes 2 to 4 (no model)"
         if: ${{ !cancelled() }}
         run: python scripts/test_executorch_mac.py
+      - name: the weekly Mac runner builds LiteRT-LM's weight cache once a row, keeps it through the row and takes it away
+        if: ${{ !cancelled() }}
+        run: python scripts/test_mac_weight_cache.py
       # end of the tests
 
   python39-selftest:
@@ -690,6 +738,9 @@ jobs:
       - name: the iPhone app's lab harness with stand-ins (it needs a Swift compiler and says so where there is none)
         if: ${{ !cancelled() }}
         run: bash ios/ddp/test_launch.sh
+      - name: Core AI's forced task takes the exports that the catalog names, and no other model (Swift compiler; no engine, no model)
+        if: ${{ !cancelled() }}
+        run: bash scripts/test_coreai_export.sh
       # end of the tests
 
   release-day-selftest:

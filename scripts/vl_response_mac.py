@@ -54,6 +54,7 @@ Environment:
                   keeps the XNNPACK weight cache out of the HF snapshot dir)
 """
 import argparse
+from engine_settings import settings
 import datetime as dt
 import glob
 import hashlib
@@ -266,14 +267,8 @@ def parse_benchmark(stderr_text):
 def one_run(args, ctx, run_idx):
     runner_dir = ctx["runner_dir"]
     prompt = f"{ctx['prompt']} [image:{ctx['image_path']}]"
-    cmd = [os.path.join(runner_dir, "litert_lm_advanced_main"),
-           f"--backend={args.backend}",
-           f"--vision_backend={args.backend}",
-           f"--model_path={ctx['model_path']}",
-           f"--input_prompt={prompt}",
-           "--benchmark",
-           f"--max_output_tokens={ctx['max_output_tokens']}",
-           f"--cache_dir={ctx['cache_dir']}"]
+    plan = settings("vision", args.backend, ctx["model_path"], prompt, ctx["max_output_tokens"], ctx["cache_dir"])
+    cmd = [os.path.join(runner_dir, "litert_lm_advanced_main"), *plan.args]
     env = dict(os.environ, DYLD_LIBRARY_PATH=runner_dir)
     host = host_snapshot()
     events = []            # (mono, stream, chunk)
@@ -391,7 +386,7 @@ def one_run(args, ctx, run_idx):
         "modelRevision": ctx["model_revision"],
         "task": args.task,
         "device": ctx["device"],
-        "conditions": {
+        "conditions": {"engineSettings": plan.record,
             "vlPrompt": ctx["prompt"], "vlImages": 1, "vlImageFile": ctx["image_rel"],
             "vlImagePixels": f"{ctx['image_w']}x{ctx['image_h']}",
             "vlMaxOutputTokens": ctx["max_output_tokens"],

@@ -1,6 +1,8 @@
 # Qwen3-1.7B GPU short-chat on DDP m1q-36 with main-16ab54914 and v0.18.0
 
-Values only. Each row covers three runs in one DDP session on one lab unit. Pool only within that row. Rows by `r2/matrix.py` and, for the second main-16ab54914 row (session-4b77de16, results/raw/2026-10-16-ddp-buildref-m1q-36-b-android/), by `r5/matrix_b.py` (the same method): the main-16ab54914 rows from the records of `results/raw/2026-10-16-ddp-buildref-<id>-android/` through `scripts/build_summary.build_device()` in a temp tree (`results/summary/` on disk untouched); the v0.18.0 rows = the committed `results/summary/device-runs.csv` rows of `results/raw/2026-10-15-ddp-slice-<id>-android/`. Pooled = `render_leaderboard.arm_row` of each row's own runs: run 1 (firstEver) is outside the pool, and every Android run is a cold process, so the decode value is `cold_median`.
+Each row covers three runs of one job on one lab unit. Pool only within that row.
+`r2/matrix.py` and `r5/matrix_b.py` used `scripts/build_summary.build_device()` in a temporary tree for the October 16 builds. The October 15 v0.18.0 row came from the committed `results/summary/device-runs.csv`.
+For these launches each run started a new process. `render_leaderboard.arm_row` skips run 1 (`firstEver`) and takes the median of runs 2 and 3 for cold decode.
 
 | cell | engine (label, commit) | device (id, ro.product.model, serial) | session | run 1: decode / prefill tok/s, peak MB, flags | run 2 | run 3 | pooled (arm_row): decode cold_median (n) / prefill median / peak MB median (n) / capped counted |
 |---|---|---|---|---|---|---|---|
@@ -8,7 +10,7 @@ Values only. Each row covers three runs in one DDP session on one lab unit. Pool
 | Qwen3-1.7B GPU short-chat (wi4b32, runs=3) | main-16ab54914 (16ab5491492f21722aea7b6440ecb797c2e25031) | m1q-36, SM-S942U1, e1a4fd8142848902c7b6d2d9051e8fb23523f4d0678b20dfcb550ff1598ca7aa | session-4b77de16 | 37.25 / 365.25†, 1044.8, cpu-capped, cpu-capped-at-start, gpuCache not-loaded, firstEver | 37.95 / 362.06†, 976.8, cpu-capped, cpu-capped-at-start, gpuCache loaded | 37.76 / 361.09†, 1021.5, cpu-capped, cpu-capped-at-start, gpuCache not-loaded | 37.86 (2) / 361.57† / 999.1 (2) / 2 (max fall 34 %) |
 | Qwen3-1.7B GPU short-chat (wi4b32, runs=3) | v0.18.0 (tag commit b2f686e2ed4718fb84ec398a61dd59ca0f0aff27) | m1q-36, SM-S942U1, 8390dbbf87203ab9b91480144ac1184281ae9ba08afcc2280a2f5dffad77caf2 | session-9002dfea | 37.44 / 80.95, 977.3, cpu-capped, cpu-capped-at-start, gpuCache not-loaded, firstEver | 38.19 / 84.35, 1036.1, cpu-capped, cpu-capped-at-start, gpuCache loaded | 37.89 / 82.42, 1036.1, cpu-capped, cpu-capped-at-start, gpuCache loaded | 38.04 (2) / 83.38 / 1036.1 (2) / 2 (max fall 43.7 %) |
 
-Each session used a different unit, so a difference between rows cannot be attributed to the build alone.
+The three jobs shown used different units, so a difference between rows cannot be attributed to the build alone.
 
 † The original parser kept the last prefill rate. With main-16ab54914 this is the second turn (150 tokens), with v0.18.0 the only turn (19 tokens). See turn 1 below.
 

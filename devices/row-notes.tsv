@@ -1,0 +1,3 @@
+campaign	runtime	model_id	task	said
+2026-12-23-dashboard-v1-winpc-night-windows	llama.cpp	unsloth/Qwen3-0.6B-GGUF	native-benchmark-1024x256	The 4 reply launches fall into two groups: 56.9 and 57.3, 77.5 and 79.8 tok/s. The number lies between them. Other programs kept about one core busy during both slow ones, and a quarter of one during the fast ones.
+2026-12-23-dashboard-v1-winpc-night-windows	llama.cpp	unsloth/gemma-4-E4B-it-GGUF	native-benchmark-1024x256	The 4 prompt launches fall into two groups: 277.1 and 278.7, 332.9 and 334.6 tok/s. The number lies between them. Other programs ran beside only one of the two slow ones.

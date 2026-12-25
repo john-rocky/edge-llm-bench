@@ -386,7 +386,7 @@ The HTTP route above is now wrapped as a `--ddp` target in LiteRT-CLI (https://g
 
 - Version: `litert-cli-nightly 0.3.0.dev20260918` (PyPI upload 2026-09-18 14:09 UTC, built by the repo's nightly workflow from main `6a175dcc`, which contains the #85 merge `def71221`); its `ddp.py` and `cli.py` are byte-identical to main, and the package's own `ddp_test.py` passes (37 tests). The previous nightly, `0.3.0.dev20260917`, was built from the #83 merge before the revert and already carried the target.
 - Command: in a fresh venv (`uv venv --python=3.13 --seed .venv-nightly && source .venv-nightly/bin/activate && pip install litert-cli-nightly`), `litert benchmark --help` lists `--ddp`, `--device/--devices`, `--gcp-project`, `--gcp-bucket`, `--timeout` and the two DDP examples; then `DEVICE_RUN_ENDPOINT=https://devicerun.googleapis.com/v1nonexistent litert benchmark models/mobilenet/mobilenet_v2.tflite --ddp --device caiman-35 --gcp-project $PROJECT` (the model from `litert download litert-community/MobileNet-v2 --file mobilenet_v2.tflite --output models/mobilenet`, Hub commit `48e55de4` — a newer file than the 09-13 one above) — the bogus API path makes the submit fail before any device is allocated, so the client path up to the submit runs without a device-minute (polling and result download did not run).
-- Output: `Ensuring GCS bucket 'gs://$PROJECT-devicerun' exists for project '$PROJECT'...` → `Uploading local model 'models/mobilenet/mobilenet_v2.tflite' to gs://$PROJECT-devicerun/litert-cli/inputs/litert-cli-benchmark-<id>/...` (the object landed; removed afterwards) → `Fetching GCP access token...` → `Submitting 'cpu' benchmark session 'litert-cli-benchmark-<id>' to DDP (Project: $PROJECT, Devices: caiman-35, Binary: gs://litert/binaries/2.2.0/android_arm64/benchmark_model)...` → `Error: Failed to submit benchmark: 404 Not Found`, exit 1. This check produces no device logs. Omitting the override submits a billable job. After a successful run, check `logcat.txt`, `results.pb` and `runtime_info.pb` in the session cache.
+- The client uploaded the model, fetched a token and tried to submit a CPU job. The test endpoint returned `404 Not Found` (exit 1) before the job ran. Without the override a successful submission is billable. After a successful run check `logcat.txt`, `results.pb` and `runtime_info.pb` in the session cache.
 
 ## Route C as `bench matrix --ddp` (2026-10-15)
 
@@ -400,8 +400,12 @@ The HTTP route above is now wrapped as a `--ddp` target in LiteRT-CLI (https://g
     --campaign <name> --project <Cloud project> --bucket gs://<bucket>     # billed: uploads, sessions, records
 ```
 
-- `--ddp <device id>` selects a pool from `android/ddp/devices.json`. Its `scheduleKey` identifies the phone in `ops/dashboard-v1/schedule.json` for the default CPU mask and each row’s `exclude-on=` checks (`akita-35` uses `pixel8a`, `m1q-36` uses `s26`). With a null key the runner sets no mask and skips every row with `exclude-on=`.
-  The catalog entry’s `cpucapWaitSeconds` sets the wrapper’s wait for full CPU clocks before each run (default 300 s, 0 for `m1q-36`). For `m1q-36`, `clockHeld` lists the ceilings the lab holds below maximum. See “Rows, jobs, sessions” for the order of alternating runs.
+- `--ddp <device id>` selects a pool from `android/ddp/devices.json`.
+  Its `scheduleKey` identifies the phone for `exclude-on=` and selects its CPU mask in `ops/dashboard-v1/schedule.json`.
+  `akita-35` uses `pixel8a` (`f0`) and `m1q-36` uses `s26` (no mask). Outside pairs and turns,
+  LiteRT-LM sets its own affinity on the two scheduled Tensor phones. A null key means no mask and skips any row with `exclude-on=`.
+  `cpucapWaitSeconds` overrides `CPUCAP_WAIT` (default 300 s, override 0 for `m1q-36`).
+  For the separate order and CPU wait in turns on `m1q-36`, see “In turns on a phone whose clock is held” (`clockHeld`).
 - `--campaign <name>`: the campaign dir is `results/raw/<name>-android/` (default name `<date>-ddp-<id>`); a dir that already holds records is refused.
 - `--dry-run`: every skipped row with its reason, every job (args, labels, pushes with bytes and sha256, timeouts, the estimate), every session's request body and the upload candidates as JSON lines, then one table; no subprocess, no network. A model that is not in the local Hugging Face cache is listed as `"uncached"`, with no sha256 yet.
 - `--project` / `--bucket`: the Cloud project the sessions are created in, and the bucket for the inputs and the session outputs, with or without `gs://` in front. Without the two, a run takes `$BENCH_CLOUD_PROJECT` and `$BENCH_CLOUD_BUCKET`, else the older `$BENCH_DDP_PROJECT` and `$BENCH_DDP_BUCKET`, else `cloud_project` and `cloud_bucket` in `ops/local-paths.json`; with a project and no bucket it uses `gs://<project>-devicerun`. Its first line on a terminal names the project that is billed; in a pipe or a file it says only where the name was read, and what a paid run prints there has `$PROJECT` and `$BUCKET` in the place of the names (a dry-run plan keeps explicitly given or exported names, but hides names from the file). A run that names none ends before it asks the cloud for anything (exit 2). A dry run goes on, and its plan shows `$PROJECT`.
@@ -449,7 +453,9 @@ The HTTP route above is now wrapped as a `--ddp` target in LiteRT-CLI (https://g
 - `conditions.engineCache`, read from the run's raw log: `xnnpackWeightCache` is `built` (a `weight cache build for` line), `loaded` (`weight cache loaded from`) or `absent`; `gpuCache` is, on a GPU run, `loaded` (an `Initialized InferenceContext from serialized data` line) or `not-loaded` (no such line), and `absent` on a CPU run;
 - `provenance.ddpSessionDir`, `provenance.wrapper`, `provenance.wrapperSha256`; `metrics.harnessStamp` `2026-08-android-cli-v1+ddp-route-c`.
 
-A value the unit did not give stays null with its reason in `provenance.ddpMissing`. The witness is the sha256 the wrapper read on the unit, matched against `android/engine-pins.json` (the launched tool and every `.so`), as on the attached-phone route. Every job starts on a clean unit, so `firstEver` marks run 1 of every job (and any later run until the job's first clean exit); a later run that rebuilt a cache shows it in `conditions.engineCache`. Record ids and `conditions.launchID` are uuid5s of session / job / execution / run, so `--records-only` writes the same files again. `scripts/build_summary.py` names a DDP row's device `<ro.product.model> (DDP <id>)` (`Pixel 8a (DDP akita-35)`, `SM-S942U1 (DDP m1q-36)`), so `render_leaderboard.arm_row` never pools it with an attached phone's rows, and the local `DASHBOARD.md` (`./bench dashboard`) shows the DDP unit as a column of its own after the schedule's phones.
+A missing value stays null with its reason in `provenance.ddpMissing`. The wrapper records the tool and library hashes for comparison with `android/engine-pins.json`. For rows that build a file cache (`turns.first_builds`), check `firstEver` and `conditions.engineCache`. A later launch can rebuild the cache.
+The launch ID depends on the session, job, execution, pair side where applicable and run. The record ID also distinguishes iterations (`record.record_uuid`), so `--records-only` can write the same files again.
+`scripts/build_summary.py` labels a lab device `<ro.product.model> (DDP <id>)`, for example `SM-S942U1 (DDP m1q-36)`. This keeps its rows separate from attached phones. The local dashboard gives it a separate column.
 
 Hygiene: right after the pull, `android/ddp/scrub.py` replaces the lab network's identifiers in every pulled logcat (`run<i>_logcat.txt` and the execution's `logcat.txt`), by the rules at the top of that file: SSIDs, SSID / BSSID hashes, global, unique-local and link-local IPv6 addresses, six-pair MACs (Samsung's star-masked form included), Samsung's three-octet BSSID parts, private IPv4 addresses (10/8, 172.16/12, 192.168/16), and 10+-digit runs on a line that names an iccid, imei or imsi. Left as pulled: Android's placeholder MAC `02:00:00:00:00:00` and the 4-digit `iccid=` fragments in the Samsung logs. The original bytes go to `<campaign>/ddp-raw/<the same path>` (gitignored, never committed) and the counts per file to `ddp/scrub.json`. No number is read from a logcat (the records read `run<i>.log`, `run<i>.state` and `provenance.txt`). The campaigns of 2026-10-15 commit the per-run logcats and leave the execution-level `logcat.txt` (the whole unit's log) out.
 
@@ -562,7 +568,8 @@ A first process writes the caches. The second loads them and runs five iteration
 | 2026-11-07 | `m1q-36` | SM-S942U1, Android 16 | `session-41f7fb49` | CPU, `lab-capped` | 284.1 | 34.1 | 1.5 % | 3.63 | 1089 (883) | 1518 |
 | 2026-11-07 | `m1q-36` | SM-S942U1, Android 16 | `session-2c5772b3` | GPU | 1282.3 | 70.2 | 0.5 % | 0.81 | 2273 (3396) | 490 |
 
-The CPU row carries `lab-capped` because the wrapper found lowered ceilings throughout its `m1q-36` sample on 2026-10-18. The CLI does not read ceilings, so the clock during this job is unknown.
+The CPU row carries `lab-capped` because all 72 wrapper records for `m1q-36` on 2026-10-18
+showed lowered ceilings. The CLI did not read the ceilings during this job.
 
 For a `.tflite` model use the same command with the model file as its argument.
 
@@ -601,7 +608,7 @@ gcloud beta device-run sessions submit android-executable --project "$PROJECT" -
 gcloud storage cat "gs://$BUCKET/automation/sessions/<session>/job-000/execution-000/logcat.txt" | grep -A3 'Captured model output'
 ```
 
-Inspect the first reply, then repeat the log command with `job-001` for the second device.
+Inspect each reply separately. For the second device, repeat the command with its job name from the session report.
 
 `--ddp` refuses NPU. It cannot push a prompt file, so prompt tasks run through `bench matrix --ddp` (above). A device id names a pool of units, so compare numbers only inside one job.
 

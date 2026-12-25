@@ -1,0 +1,4 @@
+program	place	models	order	why
+0fa14d02f2187c614b34e533364cdcdbbc4a9ada2e3260efad5a9288814d6a68	CPU	*	none	our own build; in a trial with two Qwen3 models, Google's package for Windows wrote its replies 1.6 to 3 times as fast, and with Qwen3 0.6B it read a 1,024-token prompt 1.3 times as fast; it has not been measured in this table yet
+0fa14d02f2187c614b34e533364cdcdbbc4a9ada2e3260efad5a9288814d6a68	GPU	*	stays	our own build; Google's Windows package has not been measured on this GPU yet
+0fa14d02f2187c614b34e533364cdcdbbc4a9ada2e3260efad5a9288814d6a68	integrated GPU	*	stays	our own build; Google's Windows package has not been measured on this GPU yet

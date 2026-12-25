@@ -45,7 +45,7 @@ ANCHOR = "android llama.cpp acme/Base-1B-GGUF short-chat anchor=1 runs=3 file=Ba
 LISTS = {
     "whole": "ios mlx-swift acme/Tiny-1B-4bit short-chat\n",
     "set-a": "# the first half\n" + ANCHOR + "\nandroid litert-lm acme/Tiny-1B short-chat backend=cpu file=Tiny-1B.litertlm\n"
-             "android litert-lm acme/Tiny-1B short-chat backend=gpu file=Tiny-1B.litertlm exclude-on=one:no-driver\n",
+             "android litert-lm acme/Tiny-1B short-chat backend=gpu file=Tiny-1B.litertlm exclude-on=one:file-over-this-device-limit-models-tracked-models-json\n",
     "set-b": ANCHOR + "android litert-lm acme/Tiny-1B long-context-1024-gen256 backend=cpu file=Tiny-1B.litertlm context-tokens=2048\n",
     "extra": "android llama.cpp acme/Tiny-1B-GGUF short-chat file=Tiny-1B-Q8_0.gguf\n"
              "android llama.cpp acme/Tiny-1B-GGUF short-chat file=Tiny-1B-Q4_0.gguf\n"
@@ -262,8 +262,32 @@ class Where(unittest.TestCase):
 
     def test_a_row_the_list_leaves_out(self):
         words = ("Tiny-1B", "one", "litert-lm-gpu")
-        self.assertIn("never: the list leaves it out here (no-driver).", self.line("Next", *words))
-        self.assertEqual(self.line("Now", *words), "not by its list: a runner leaves this line out too (no-driver)")
+        for label in ("Next", "Now"):
+            self.assertIn("the model file is larger than the largest one that this phone loads", self.line(label, *words))
+
+    def test_a_short_code_in_a_list_is_explained(self):
+        self.assertIn("Core AI failed", where.left_out("hand", {"exclude": "invoke-fail-bd71203"}))
+        self.assertIn("No driver", where.left_out("hand", {"exclude": "no-driver"}))
+
+    def test_only_the_default_cloud_phones_get_a_week(self):
+        (self.root / "matrices/ddp-weekly-v1.cells").write_text("android llama.cpp acme/Other short-chat file=Other.gguf\n")
+        for device, weekly in (("Pixel 8a", False), ("Pixel 8a (DDP akita-35)", False), ("Pixel 9 (DDP tokay-35)", True)):
+            self.runs.clear()
+            self.measured("old", "2027-01-12", [20], device=device, runtime="llama.cpp", model="acme/Other", file="Other.gguf")
+            said = self.line("Next", "Other")
+            self.assertEqual("with the next week on cloud phones" in said, weekly, said)
+            self.assertEqual("does not rent this phone" in said, not weekly, said)
+
+    def test_followed_without_a_row_on_this_device(self):
+        (self.root / "models").mkdir()
+        model = {"name": "Little 2B", "id": "little-2b", "base": "acme/Little-2B"}
+        (self.root / "models/tracked-models.json").write_text(json.dumps({"models": [model]}))
+        for name in model.values():
+            code, said = self.ask(name, "Phone One")
+            self.assertEqual(code, 2)
+            self.assertIn("Little 2B is followed but has not been measured on this device yet", said)
+            self.assertIn("./bench track", said)
+        self.assertIn("nearest names", self.ask("Littel-2B", "Phone One")[1])
 
     def test_a_line_is_of_its_own_file_and_context_size(self):
         self.assertIn("matrices/extra.cells, line 1", self.line("Next", "Tiny-1B-Q8_0", "one", "short-chat"))

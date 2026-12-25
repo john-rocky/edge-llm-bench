@@ -24,6 +24,7 @@ The thread count is the library's own (its count of performance cores) unless --
 Exit: 0 = every run ok, 1 = a run failed (its record stays), 75 = the cell's inputs are not
 staged (nothing ran), 2 = usage.
 """
+from engine_settings import settings
 import argparse
 import datetime as dt
 import hashlib
@@ -38,7 +39,7 @@ import threading
 import time
 import uuid
 
-from mac_host_busy import busy_others
+from mac_host_busy import before_launch, between, busy_others, gpu_before_launch, gpu_between, gpu_moment, moment
 import program_names
 
 REPO = Path(__file__).resolve().parents[1]
@@ -170,15 +171,7 @@ def program_of(runner, runs, backend):
 def runner_command(binary, inputs, budget, warm, passes=1, threads=None):
     """The runner's argv: llama_main reads the rendered prompt file; gemma4_e2e_runner takes
     the unrendered prompt as --prompt and applies its own turn template."""
-    cmd = [str(binary), "--model_path", inputs["pte"], "--tokenizer_path", inputs["tokenizer"]]
-    if inputs["runner"] == "llama_main":
-        cmd += ["--prompt_file", inputs["prompt"]]
-    else:
-        cmd += ["--prompt", inputs["promptText"]]
-    cmd += ["--temperature", "0", "--max_new_tokens", str(budget)]
-    if threads:
-        cmd += ["--cpu_threads", str(threads)]
-    return cmd + (["--passes", str(passes)] if passes > 1 else ["--warmup"] if warm else [])
+    return settings("executorch", binary, inputs, budget, warm, passes, threads).args
 
 
 def split_passes(inputs, stdout, stderr, budget, context_tokens, passes):
@@ -201,9 +194,10 @@ def shown_command(cmd, inputs):
 
 def launch(cmd, stdout_path, stderr_path, timeout):
     """One runner process, stdout and stderr to files -> (exit code, ru_maxrss bytes, wall s,
-    timed out). os.wait4 reaps exactly this child, so its rusage is this run's alone."""
+    timed out, {conditions key: what other programs used}). os.wait4 reaps exactly this child, so its rusage is this run's alone."""
+    load, gpu, gpu_first = before_launch(), gpu_before_launch(), gpu_moment()
     with open(stdout_path, "wb") as out, open(stderr_path, "wb") as err:
-        t0 = time.monotonic()
+        t0, first = time.monotonic(), moment(own=0)
         proc = subprocess.Popen(cmd, stdout=out, stderr=err, stdin=subprocess.DEVNULL)
     fired = threading.Event()
 
@@ -213,10 +207,13 @@ def launch(cmd, stdout_path, stderr_path, timeout):
     timer = threading.Timer(timeout, kill)
     timer.start()
     _, status, usage = os.wait4(proc.pid, 0)
+    during = between(first, moment(own=usage.ru_utime + usage.ru_stime))
     timer.cancel()
     wall = time.monotonic() - t0
     proc.returncode = os.waitstatus_to_exitcode(status)  # reaped here, not by Popen
-    return proc.returncode, usage.ru_maxrss, wall, fired.is_set()
+    beside = gpu_between(gpu_first, gpu_moment())
+    host = {"hostLoad": {**load, **({"launch": during} if during else {})}, "hostGpu": {**gpu, **({"launch": beside} if beside else {})}}
+    return proc.returncode, usage.ru_maxrss, wall, fired.is_set(), {key: read for key, read in host.items() if read}
 
 
 def build_record(args, inputs, index, cold, stdout, stderr, exit_code, maxrss_bytes, wall,
@@ -388,12 +385,13 @@ def main():
     for runs in launches:
         if runs[0] > 1:
             time.sleep(args.pause)
-        cmd = runner_command(binary, inputs, budget, runs[0] > 1, len(runs), args.cpu_threads)
+        plan = settings("executorch", binary, inputs, budget, runs[0] > 1, len(runs), args.cpu_threads)
+        cmd = plan.args
         stem = f"{args.output.stem}_{uuid.uuid4().hex[:12]}_run{runs[0]}" + (f"-{runs[-1]}" if len(runs) > 1 else "")
         logs = {"stdout": logs_dir / f"{stem}.stdout.txt", "stderr": logs_dir / f"{stem}.stderr.txt",
                 "log": logs_dir / f"{stem}.log"}
         before = host_snapshot()
-        exit_code, maxrss, wall, timed_out = launch(cmd, logs["stdout"], logs["stderr"], args.timeout * len(runs))
+        exit_code, maxrss, wall, timed_out, host = launch(cmd, logs["stdout"], logs["stderr"], args.timeout * len(runs))
         after = host_snapshot()
         stdout = logs["stdout"].read_text(encoding="utf-8", errors="replace")
         stderr = logs["stderr"].read_text(encoding="utf-8", errors="replace")
@@ -405,6 +403,7 @@ def main():
         for index, part in zip(runs, split_passes(inputs, stdout, stderr, budget, args.context_tokens, len(runs))):
             rec = build_record(args, inputs, index, index == 1, stdout, stderr, exit_code, maxrss, wall, before, after,
                                device, cmd, binary_sha, logs, part if len(runs) > 1 else None, args.cpu_threads)
+            rec["conditions"].update(host, engineSettings=plan.record)
             if timed_out:
                 rec["conditions"].setdefault("protocolFlags", []).append("timeout")
                 rec["status"] = "failed"

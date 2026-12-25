@@ -18,7 +18,7 @@ swapping files during a sitting.
 """
 import argparse
 import csv
-from collections import defaultdict
+from collections import defaultdict, namedtuple
 import contextlib
 import datetime
 import functools
@@ -42,13 +42,14 @@ import uuid
 from urllib.parse import quote
 
 import answer_check
-from bench_common import another_chip, atomic_write, logical_model, typed
+from bench_common import another_chip, atomic_write, build_words, logical_model, typed
 import bench_setup
 import build_summary
 import cell_gate
 import compare_extra
 import compare_screen
 import compare_starts
+import cpu_weights
 import dashboard_plan
 import fastest_forms
 import litertlm_context
@@ -62,6 +63,7 @@ import no_winner
 import profile_next
 import render_dashboard
 import render_leaderboard
+import row_colours
 import run_flags
 import stored_reply
 import run_mac_matrix
@@ -645,9 +647,32 @@ def caches_with_the_models():
     return not os.environ.get("BENCH_LITERT_CACHE_DIR") and program is not None and mac_program.released(program)
 
 
+def cpu_cache_plan(files, cache_for, dry_run, fetch=False):
+    """One full start for each LiteRT-LM file whose weights the package cannot load yet."""
+    if not dry_run:
+        cpu_weights.prune()
+    builds = []
+    for file in files:
+        if file["runtime"] == "litert-lm":
+            source = source_of(file)
+            path = source / file["file"] if source else None
+            if not path or not path.is_file() or cpu_weights.missing(cache_for(file), path):
+                builds.append(file)
+    if not dry_run:
+        downloads = (hub_cache(), sum(f["bytes"] for f in missing_models(files, None))) if fetch and builds else None
+        cpu_weights.require_space(sum(file["bytes"] for file in builds), SPARE_BYTES, downloads)
+    return builds
+
+
+def cpu_cache_line(builds):
+    size = sum(file["bytes"] for file in builds)
+    starts = "one extra start" if len(builds) == 1 else f"{len(builds)} extra starts"
+    return cpu_weights.NOTE + (f" Allow {size / 1e9:.1f} GB and {starts}." if builds else "")
+
+
 def cache_need(files):
     """(folder, bytes) of the caches LiteRT-LM writes while it runs: the weights in the GPU's layout and the GPU
-    programs. The runner removes the weights after each launch (bench_matrix_mac.sh drop_big_caches). llama.cpp and MLX
+    programs. The runner removes the weights after each row (bench_matrix_mac.sh drop_weight_caches). llama.cpp and MLX
     write none."""
     folder = (Path.home() if caches_with_the_models() else
               Path(os.environ.get("BENCH_LITERT_CACHE_DIR") or mac_program.temporary_folder()))
@@ -765,19 +790,22 @@ def show_report(directory, screen):
         import run_linux_cpu
         return run_linux_cpu.show_report(directory, manifest, screen)
     records = list(comparison_rows(directory, manifest, run_mac_matrix.captured_hashes(directory)))
-    checks, arms = mac_checks(directory, manifest, records)
+    report = mac_checks(directory, manifest, records)
+    arms = report.arms
     platform = {build_summary.as_csv_row(r)["platform"] for r, _ in records}   # a Mac's compare.json names none
     # of the runtimes on one part of the machine; the screen names one that ran on another (compare_screen.comparable)
     alike = not any(render_leaderboard.not_ranked(*platform, a[2], (a[0], arms[a]), (b[0], arms[b]), metric)
                     for a, b in itertools.combinations(arms, 2)
                     if a[2] == b[2] and len({render_leaderboard.place(*platform, key[0]) for key in (a, b)}) == 1
                     for metric in ("prefill_tps", "decode_tps"))
-    return screen.report(compare_screen.verdict(screen.rows, checks, screen.repeats, alike), lambda: report_campaign(directory))
+    return screen.report(compare_screen.verdict(screen.rows, report.checks, screen.repeats, alike), lambda: report_campaign(directory, report))
+
+
+MacReport = namedtuple("MacReport", "checks records arms told flagged reasons")
 
 
 def mac_checks(directory, manifest, records):
-    """(what the records of a Mac's comparison say against its numbers, {key: its aggregate}), from what is stored beside them alone:
-    --report says the same as the measurement did."""
+    """Read the checks once for the verdict, the tables and the last line, whether measuring or reading a saved report."""
     import dashboard_job
     rows = [compare_screen.Measurement(model_list.MAC_ANCHOR)] if "anchor" in manifest else []
     names = {run_mac_matrix.identity_of(file): file for file in manifest["files"]}
@@ -798,9 +826,11 @@ def mac_checks(directory, manifest, records):
     checks = compare_screen.checked(
         rows, arms, problems, {row.key: speed[0] for row in rows if (speed := read_speed(directory, row))},
         {row.key for row in rows if row.cell in ended}, flagged)
-    said = [compare_screen.doubt_lines(key, words, names.get(key[:2])) for key, words in doubts(records).items() if key not in problems]
-    return checks._replace(wrong=[*checks.wrong, *(line for false, _ in said for line in false)],
-                           notes=[*checks.notes, *(line for _, moved in said for line in moved)]), arms
+    local, reasons = doubts(records, arms)
+    said = [compare_screen.doubt_lines(key, words, names.get(key[:2])) for key, words in local.items() if key not in problems]
+    checks = checks._replace(wrong=[*checks.wrong, *(line for false, _ in said for line in false)],
+                             notes=[*checks.notes, *(line for _, moved in said for line in moved)])
+    return MacReport(checks, records, arms, told, flagged, reasons)
 
 
 def flagged_cells(directory, manifest):
@@ -842,7 +872,7 @@ def read_speed(directory, row):
 
 def warm_arm(rows):
     """arm_row's aggregate with the prefill speed and its spread of the warm runs alone, or without one."""
-    arm = render_leaderboard.arm_row(rows)
+    arm = dict(render_leaderboard.arm_row(rows), own_run=True)
     if arm["prefill_regime"] == "warm":
         return arm
     prefill = dict(prefill=None, prefill_spread=0.0)
@@ -1940,7 +1970,7 @@ def recipe_key(record, manifest):
     # An engine that keeps the sampler its model file names says so (LiteRT-LM on the Mac and the iPhone since
     # 2026-12-23); how a token is picked is each engine's own setting, not part of the work two arms share.
     sampler = conditions.get("sampler")
-    if isinstance(sampler, str) and sampler.startswith("model file"):
+    if isinstance(sampler, str) and (sampler.startswith("model file") or sampler == "engine-default" and str(record.get("runtime")).startswith("litert-lm")):
         sampler = None
     return parameters, thinking, template, sampler
 
@@ -1958,11 +1988,15 @@ def comparison_rows(directory, manifest, hashes):
                                          for f in manifest["files"] if "local" in f})
     screens, rows = {}, []
     for source, record, key in run_mac_matrix.campaign_records(directory):
+        if manifest.get("platform") in ("windows", "linux-cpu") and record.get("runtime") in ("litert-lm", "litert-lm-cpu"):
+            if not cpu_weights.counted(record):
+                continue
         if (record.get("conditions") or {}).get("chatTemplate") == "bare":
             continue
         row = read_row(source, record, key, screens, directory)
         if row is None or row["task"] not in TASKS or not row["model_id"]:
             continue
+        row["runtime"] = record.get("runtime")    # one program runs a comparison, and its plan names the runtimes as that program does
         if not row["text_check"] and ((record.get("conditions") or {}).get("textCheck") or {}).get("status") == "FAIL":
             # The runner's check failed the reply and the rule on stored replies finds nothing against it (stored_reply.verdict): it
             # was checked, so its number stands. The two do not agree, so it is in no order.
@@ -2100,28 +2134,123 @@ def require_measured_cells(manifest, rows):
         raise ValueError("no speed for " + ", ".join(" ".join(cell) for cell in missing))
 
 
-def doubts(records):
-    """{(runtime, model id, task): [words]}: the numbers of a Mac or iPhone sitting that cannot be true by its own records
-    (record_truth, sitting_facts), or that lie far from the cell's last number in this repository on the same build, where the chip is
-    ours too. No field of a record says that a GPU's row ran on the CPU, or that a prompt came from a cache. Such a number stays in the table and is in
-    no order; scripts/session_check.py holds a sitting of the dashboard for the same findings."""
+def phone_clocks(records, arms, doubted):
+    """Check each second answer behind the row against its own launch, including launches that ran out of order."""
+    import record_truth
+    first, counted = {}, []
+    for row, record in records:
+        if row["counted_pass"] != 2:
+            continue
+        cell = row["runtime"], row["model_id"], row["task"]
+        if cell not in arms:
+            continue
+        run = record_truth.Run(row["source"], record)
+        launch = run.conditions.get("launchID") or (record.get("provenance") or {}).get("rawLog")
+        if not launch:
+            stem = re.fullmatch(r"(.+)_iter[0-9]+[.]json", run.path)
+            launch = stem[1] if stem else row["timestamp"]
+        key = cell, launch
+        if row["launch_pass"] == 1:
+            first[key] = run if key not in first else None
+        elif row["launch_pass"] == 2 and (row["source"], row["source_record"]) in arms[cell]["records"]:
+            counted.append((key, run))
+    for key, run in counted:
+        cell = key[0]
+        room, why = record_truth.android_pass_time(first.get(key), run)
+        if why:
+            doubted.setdefault(cell, []).append(f"{' '.join(cell)}: {why}")
+        else:
+            arm = arms[cell]
+            arm["clock_room"] = max(room, arm.get("clock_room", 1))
+
+
+# These checks concern the engine, file or clock behind every task. A short prompt, a cut reply, the order
+# of launches or a change from an earlier speed says something about that task alone.
+FILE_RULES = {"file-unknown", "file-name", "file-label", "engine-file", "engine-log", "engine-place",
+              "speed-log", "speed-time", "two-clocks", "changed-midway"}
+
+
+def order_doubts(local, shared, arms):
+    """Keep the original finding in the checks. Give each other task of that file the reason it cannot be ranked."""
+    reasons = dict(local)
+    files = dict(shared)
+    for cell, arm in arms.items():
+        unfit, _ = render_leaderboard._second_clock(cell[2], tuple(arm["records"]))
+        if unfit:
+            reasons.setdefault(cell, [render_leaderboard.UNFIT])
+            files.setdefault(cell, "its speeds do not fit the time its runs took")
+        elif render_leaderboard.reply_clocks_apart(arm):
+            files.setdefault(cell, "the engine and the wall clock disagree on the reply speed")
+    for source, words in files.items():
+        why = words.removeprefix(" ".join(source) + ": ")
+        for cell in arms:
+            if cell[:2] == source[:2]:
+                reasons.setdefault(cell, [f"{compare_screen.subject(source[0], source[2])}: {why}"])
+    return reasons
+
+
+def long_text_clocks(arms):
+    """Where the benchmark has no call time, keep the same file's long texts for the pair's prompt check."""
+    for (runtime, model, task), arm in arms.items():
+        if not NATIVE_COUNTS.fullmatch(task) or not arm["records"] or any(render_leaderboard._call_times(task, arm["records"])):
+            continue
+        arm["long_texts"] = {text: other for (engine, mid, text), other in arms.items()
+                             if text.startswith(render_leaderboard.LONG_CONTEXT_TASK_PREFIX) and (engine, mid) == (runtime, model)
+                             and other["model_file"] == arm["model_file"]}
+
+
+def doubts(records, arms):
+    """Two maps from (runtime, model id, task) to reasons. The checks name the task that showed the problem.
+    The orders also take account of what another task showed about the same engine and file."""
     import record_truth
     import session_check
     import sitting_facts
-    if not records or records[0][0]["platform"] not in ("mac", "ios"):
-        return {}
+    if not records or records[0][0]["platform"] not in ("mac", "ios", "android"):
+        return {}, {}
+    long_text_clocks(arms)
+    android = records[0][0]["platform"] == "android"
+
     def build_of(row):
         key = session_check.prefill_key(row)      # MLX's context is a limit, no allocation: the dashboard gives it another one
         return (key[:5] + ("",) + key[6:] if row["runtime"] == "mlx-swift" else key), row["engine_version"]
     runs, mine, older = defaultdict(list), defaultdict(list), defaultdict(lambda: defaultdict(list))
+    logs, found, shared = {}, defaultdict(list), {}
     for row, record in records:
         cell = row["runtime"], row["model_id"], row["task"]
-        runs[cell] += [] if run_flags.left_out(row) else [record_truth.Run("", record, reply=record.get("outputSample"), ordered=True)]
-        mine[build_of(row)].append(build_summary.as_csv_row(row))
-    found = {cell: [words for _, words, _ in record_truth.doubts({" ".join(map(str, cell)): cell_runs})[0]] for cell, cell_runs in runs.items()}
+        source = row.get("source") or ""
+        if android:
+            if row["counted_pass"] != 2 or row["launch_pass"] != 2 or row["first_ever"]:
+                continue
+            flags = run_flags.row_flags(row)
+            for flag in (run_flags.BROKEN, run_flags.ONE_WORD, run_flags.REPEATS):
+                if flag in flags:
+                    found[cell].append(run_flags.said(flag))
+                    shared.setdefault(cell, run_flags.said(flag))
+        else:
+            mine[build_of(row)].append(build_summary.as_csv_row(row))
+        if run_flags.left_out(row):
+            continue
+        reply, log = record.get("outputSample"), None
+        if android:
+            _, reply, _ = session_check.reply_text(source, record, logs)
+            if raw := (record.get("provenance") or {}).get("rawLog"):
+                log = session_check.cache_text(str(Path(source).with_name(os.path.basename(raw))), logs)
+        if reply and cell[2].startswith(TEXT_TASKS) and stored_reply.garbled(reply):
+            shared[cell] = "the words of the reply are out of order"
+            found[cell].append(shared[cell])
+        runs[cell].append(record_truth.Run(source, record, log, reply=reply, ordered=True))
+    for cell, cell_runs in runs.items():
+        for rule, words, _ in record_truth.doubts({" ".join(map(str, cell)): cell_runs})[0]:
+            found[cell].append(words)
+            if rule in FILE_RULES:
+                shared.setdefault(cell, words)
+    if android:
+        phone_clocks(records, arms, found)
+        return dict(found), order_doubts(found, shared, arms)
     for _, words in sitting_facts.pass_facts([record for _, record in records]):
-        for cell in found:
-            found[cell] += [words] if " ".join(map(str, cell)) in words else []
+        for cell in runs:
+            if " ".join(map(str, cell)) in words:
+                found[cell].append(words)
     summary = ROOT / "results" / "summary" / "device-runs.csv"
     if summary.is_file() and not any(another_chip(record) for _, record in records):
         with open(summary, newline="", encoding="utf-8") as fh:
@@ -2134,12 +2263,19 @@ def doubts(records):
             cell = tuple(key[0][i] for i in (2, 3, 4))
             found[cell] += [f"{' '.join(cell)}: {what} {now:.1f}, but {then:.1f}{compare_screen.EARLIER}{Path(before[0]['campaign']).name}{update and f'; {update}'}"
                             for what, now, then, update in sitting_facts.moved_alike(key[0][0], cell[2], rows, before)]
-    return {cell: words for cell, words in found.items() if words}
+    local = {cell: words for cell, words in found.items() if words}
+    return local, order_doubts(local, shared, arms)
 
 
 def marked_speeds(arm, decode, rough):
     """The two speeds of a row, each with its mark when it is only a rough one."""
-    return [compare_screen.marked(number(speed), metric, rough) for metric, speed in (("prefill_tps", arm["prefill"]), ("decode_tps", decode))]
+    return [compare_screen.marked(render_leaderboard.marked_value(arm, speed, number(speed)), metric, rough)
+            for metric, speed in (("prefill_tps", arm["prefill"]), ("decode_tps", decode))]
+
+
+def print_table_notes(rows):
+    for text in render_leaderboard.table_notes(rows):
+        print("\n" + text)
 
 
 def faster(platform, task, one, another, metric, rough=False, names=()):
@@ -2155,14 +2291,19 @@ def faster(platform, task, one, another, metric, rough=False, names=()):
         "warm" if render_leaderboard.headline_regime(platform, task, one[1]) == "warm" else "cold_median")
     sides = [(arm[number], arm["ranges"][metric]) for _, arm in (pair[found[0]], pair[1 - found[0]])]
     times = compare_screen.times_as_fast(*sides, rough)
+    room = max(arm.get("clock_room", 1) for _, arm in pair)
+    if sides[0][0] / sides[1][0] < room:
+        words += f" (the launch clock alone cannot rule out a {100 * (room - 1):.0f} % error)"
     profile_next.heard(platform, task, metric, pair, found[0], sides[0][0] / sides[1][0], times, names)
     return found[0], times, words
 
 
 def starts_first(words, pair, names=()):
     """Why the leaderboard's rule names nobody. Where too few starts are a reason, how many more it takes stands in place of what else follows
-    from them: numbers that lie too near for so few, or too few passes."""
+    from them: numbers that lie too near for so few, or too few passes. Two that are about the same are a result, and no missing order."""
     why = words.removeprefix("no order: ").split("; ")
+    if why[0].startswith("about the same"):
+        return "; ".join(why)
     launches = [re.search(r"\ba single launch\b|fewer than (\d+) launches", reason) for reason in why]
     needed = max((int(found[1] or 2) for found in launches if found), default=0)
     if not needed:
@@ -2180,6 +2321,11 @@ def faster_line(where, platform, task, sides, metric, names, passes="starts"):
     who, times, words = faster(platform, task, *pair, metric, rough, names)
     if who is None:
         words = words.removeprefix("no order: ")
+        if pair[0][0] == pair[1][0] and words.startswith(("about the same", "the runs of the two overlap:")):
+            words = compare_starts.NEAR
+        if same := re.match(r"about the same \((.+?)\)(.*)", words):
+            speeds = ", ".join("{} {:.0f} to {:.0f}".format(name, *arm["ranges"][metric][:2]) for name, (_, arm) in zip(names, pair))
+            return f"{where}, the two are about the same at {doing}, {same[1]}: {speeds} tok/s{same[2]}."
         if words == compare_starts.NEAR:
             words += " ({} tok/s)".format(", ".join("{} {:.0f} to {:.0f}".format(name, *arm["ranges"][metric][:2])
                                                     for name, (_, arm) in zip(names, pair)))
@@ -2221,7 +2367,9 @@ def print_orders(platform, task, one, another, passes="runs", regime="warm", dou
     """Under a ratio: which of the two is faster, or why neither is called so, for the prompt and for the reply. `doubted`: what
     speaks against one of the two numbers (doubts). names: faster's."""
     if doubted:
-        print(f"  no order: {doubted[0]}")
+        # A finding on another task must not hide what the clocks here say about this pair.
+        clocks = [why for metric in compare_screen.DOING for why in render_leaderboard._clocks_differ(platform, task, one, another, metric)]
+        print("  no order: " + "; ".join(dict.fromkeys([doubted[0], *clocks])))
         return
     for word, metric in (("prompt", "prefill_tps"), ("reply", "decode_tps")):
         rough = any(metric in compare_screen.rough_speeds(arm, passes, regime) for _, arm in (one, another))
@@ -2229,6 +2377,145 @@ def print_orders(platform, task, one, another, passes="runs", regime="warm", dou
         print(f"  {word}: {words}{f', {times} times' if rough and who is not None else ''}")
 
 
+def print_whole_table(platform, task, shown):
+    """Under a table with three speeds of one kind or more from one place of compute (CPU, GPU, NPU): which one is the fastest of them, and which
+    one the slowest, by the pairs in render_leaderboard.row_marks. Numbers that are about the same share the word only when each has an order
+    with everyone else. A sign points to the reason below when a comparison is missing. Two numbers have their own lines
+    (print_orders), and between two places nothing is said. shown: [(runtime, regime, prompt speed, reply speed, arm_row result, what speaks
+    against its numbers (doubts))], as the table has them. -> the sentences for the last line, only from numbers that have an order."""
+    places, found = defaultdict(list), []
+    for one in shown:
+        if not render_leaderboard.release_mark(one[4]):
+            places[render_leaderboard.place(platform, one[0])].append(one)
+    where = "their own benchmarks" if NATIVE_COUNTS.fullmatch(task) else compare_screen.task_words(task)
+    for place, group in places.items():
+        arms = [one[0] for one in group]
+        group = {one[0] if arms.count(one[0]) == 1 else (one[0], n): one for n, one in enumerate(group)}     # two files of one runtime are two numbers
+        called = [compare_screen.called(runtime) for runtime in arms]
+        names = {key: name if called.count(name) == 1 else f"{name} ({one[0] if key == one[0] else one[4]['model_file']})"
+                 for (key, one), name in zip(group.items(), called)}
+        lines, notes, claims, most = [], defaultdict(list), defaultdict(list), 0
+        for word, metric, at in (("prompt", "prefill_tps", 2), ("reply", "decode_tps", 3)):
+            there = {key: one for key, one in group.items() if one[at] is not None}
+            if len(there) < 3:
+                continue
+            wrong, unlike = {}, {key: REGIME_RUNS[one[1]] for key, one in there.items() if len({one[1] for one in there.values()}) > 1}
+            for key, (runtime, *_, why) in there.items():
+                for words in reversed(why):     # far from an earlier number is no proof that this one is wrong
+                    (unlike if compare_screen.EARLIER in words else wrong)[key] = re.sub(rf"^{re.escape(runtime)} \S+ {re.escape(task)}[ :]*", "", words)
+            row = render_leaderboard.row_marks(platform, task, {key: (one[0], one[4]) for key, one in there.items()}, metric, outside=wrong, unlike=unlike)
+            # The leaderboard's page can estimate this number. Here it is a range, and beside a number without an order against it, it could be the
+            # first or the last of all. An order with other bits (row.pairs has none) says on which side of the range the other number lies.
+            untimed = {key: open_to for key, one in there.items() if row.marks.get(key) != "grey" and row_colours.UNTIMED in [few for few, _ in row.notes.get(key, ())]
+                       and (open_to := [other for other, its in there.items() if other != key and row.marks.get(other) != "grey"
+                                        and not render_leaderboard.order(platform, task, (one[0], one[4]), (its[0], its[4]), metric)])}
+            speeds = {key: row_colours.painted(platform, task, (one[0], one[4]), metric) for key, one in there.items()}
+            claim = None if untimed else fastest_by_order(row, speeds)
+            line = marked_words(row, names, speeds, claim, untimed)
+            whole = [few for few, _ in filter(None, (row.note, None if untimed else row.wide))]      # what concerns the row, not one number
+            lines.append(f"  {word}{SIGN if whole else ''}: {line}")
+            for few in whole:
+                notes["", few].append(word)
+            for few in dict.fromkeys(few for some in row.notes.values() for few, _ in some):
+                if whose := [names[key] for key in there if names[key] + SIGN in line and few in [words for words, _ in row.notes.get(key, ())]]:
+                    notes[compare_screen.listing(whose), NOT_TIMED if few == row_colours.UNTIMED else few].append(word)
+            most = max(most, len(there))
+            if claim:
+                claims[claim].append(compare_screen.DOING[metric])
+        if lines:
+            print("\n".join([f"On the {place}, all {most} together:", *lines, *(
+                f" {SIGN} {', '.join(filter(None, (whose, ' and '.join(words))))}: {few}" for (whose, few), words in notes.items())]))
+        for (first, behind, whole), doing in claims.items():
+            at, count, left = " and at ".join(doing), len(first) + len(behind), [names[key] for key in names if key not in (*first, *behind)]
+            without = "" if whole else f" ({compare_screen.listing(left)} left out)"        # the reason stands with the sign above
+            if not behind:
+                found.append(f"On {where}, {f'all {count}' if whole else who(names, first, '', '')} on the {place} are about the same at {at}{without}.")
+            elif whole:
+                found.append(f"On {where}, {who(names, first)} the fastest of all {count} on the {place} at {at}{ALIKE if len(first) > 1 else ''}.")
+            else:
+                found.append(f"On {where}, {who(names, first)} faster than {who(names, behind, '', '')} on the {place} at {at}{without}.")
+    return found
+
+
+SIGN, ALIKE = " \u203b", " (about the same)"
+NOT_TIMED = "the first word was not timed in this run"
+
+
+def marked_words(row, names, speeds, claim, untimed=()):
+    """Say what the pairs prove, using the same claim as the last line. A sign points to a note below the table."""
+    signed = {key: names[key] + (SIGN if row.notes.get(key) else "") for key in speeds}
+    valid = [key for key in speeds if key not in row.why]
+    apart = [f"{names[key]} is not compared: {row.why[key].removeprefix(names[key] + ' ')}" for key in speeds if key in row.why]
+    if untimed:
+        said = [f"{signed[key]} has no order" + ("" if len(others) == len(valid) - 1 else f" with {compare_screen.listing([names[other] for other in others])}")
+                for key, others in untimed.items()]
+        return "; ".join([f"{compare_screen.listing(said)}, so none is called the fastest or the slowest", *apart])
+
+    first, behind, whole = claim or ((), (), False)
+    last = ordered_end(row, speeds, min)
+    slow = last[0] if last and last[2] and last[1] else ()
+    said = []
+    if first and not behind:
+        said.append(f"{who(signed, first)} about the same")
+    elif whole:
+        said.append(f"{who(signed, first)} the fastest{ALIKE if len(first) > 1 else ''}")
+    elif first:
+        said.append(f"{who(signed, first)} faster than {who(signed, behind, '', '')}")
+    if slow:
+        words = f"{who(signed, slow, *(('', '') if said else ()))} the slowest{ALIKE if len(slow) > 1 else ''}"
+        said = [", ".join([*said, words])]
+    left = [key for key in valid if key not in (*first, *behind)]
+    if left and first:
+        said[0] += f" ({who(signed, left, '', '')} left out)"
+    elif not said:
+        marked = [signed[key] for key in valid if row.notes.get(key)]
+        said.append("no order" + (f" for {compare_screen.listing(marked)}" if marked else ""))
+
+    # Two neighbours can each be close to a third without being close to each other.
+    rest = [key for key in valid if key not in (*first, *slow)]
+    level = {key: [other for other in valid if row.pairs.get((key, other)) == "same"] for key in rest}
+    told = set()
+    for key in sorted(rest, key=lambda key: -len(level[key])):
+        if near := [other for other in level[key] if (other, key) not in told]:
+            said.append(f"{signed[key]} is about the same as {compare_screen.listing([signed[other] for other in near])}")
+            told.update((key, other) for other in near)
+    return "; ".join([*said, *apart])
+
+
+def ordered_end(row, speeds, pick):
+    """The highest or lowest speed and its peers must agree with each other and beat (or trail) each remaining rival.
+    Return the peers, their rivals and whether they cover the row. A pair judged by the numbers alone proves neither."""
+    valid = [key for key in speeds if key not in row.why and speeds[key] is not None]
+    if len(valid) < 2:
+        return None
+    top = pick(valid, key=speeds.get)
+    first = tuple(key for key in valid if key == top or row.pairs.get((top, key)) == "same")
+    behind = tuple(key for key in valid if key not in first and row.pairs.get((top, key)) == "order")
+    if len(first) + len(behind) < 2 or any(row.pairs.get(pair) != "same" for pair in itertools.permutations(first, 2)):
+        return None
+    for key in first:
+        for other in behind:
+            ahead = speeds[key] > speeds[other] if pick is max else speeds[key] < speeds[other]
+            if not ahead or row.pairs.get((key, other)) != "order":
+                return None
+    return first, behind, len(first) + len(behind) == len(speeds)
+
+
+def fastest_by_order(row, speeds):
+    """What the last line can say, using the speeds the orders were read from. Leave out no other contender for first place."""
+    claim = ordered_end(row, speeds, max)
+    if claim and "best" in row.marks.values():
+        first, behind, _ = claim
+        if not any(mark == "best" and key not in (*first, *behind) for key, mark in row.marks.items()):
+            return claim
+
+
+def who(names, keys, one="is", more="are"):
+    """"MLX is", "LiteRT-LM and MLX are"."""
+    return f"{compare_screen.listing([names[key] for key in keys])} {one if len(keys) == 1 else more}".strip()
+
+
+REGIME_RUNS = {"cold": "first runs", "warm": "later runs"}
 PASSES = {"cold": "starts", "warm": "runs"}      # what a phone's number is the median of
 
 
@@ -2250,10 +2537,11 @@ def lost_runs(platform, planned, arms, rows, regimes, table):
     short, lines = [], []
     for cell, arm in arms.items():
         name = compare_screen.subject(cell[0], cell[2])
-        if platform == "ios" and len(rows[cell]) < planned.get(cell, 0):
-            lines.append(f"Only {len(rows[cell])} of the {planned[cell]} runs of {name} finished.")
+        if platform == "ios" and cell in planned:
+            if why := compare_screen.short_runs(name, planned[cell], len(rows[cell]), arm["warm_n"]):
+                lines.append(why)
         elif platform == "android":
-            count = arm["cold_n"] if regimes[cell] == "cold" else len(arm["launches"])
+            count = arm["cold_n"] if regimes[cell] == "cold" else min(arm["warm_n"], len(arm["launches"]))
             # a start that built the engine's caches is in no number, and nothing is lost by it
             built = {row["timestamp"] for row in rows[cell] if row["first_ever"] == "True"}
             if count + len(built) < planned.get(cell, 0):
@@ -2265,15 +2553,11 @@ def lost_runs(platform, planned, arms, rows, regimes, table):
     return compare_starts.few(short, table, told=False) + lines
 
 
-TOO_HOT = ("serious", "critical")      # an iPhone's heat states in which iOS holds the processors down
-
-
-def hot_runs(name, rows):
-    """Why an iPhone's speed must not be used: a run that counts began when the phone was already hot. Such runs can agree with each
-    other and still have half the speed. "fair" keeps the number: it only has no order."""
-    states = sorted({row["thermal_initial"] for row in rows if row["cold_run"] != "True"} & set(TOO_HOT))
-    return [f"{name}: the phone was already hot when a run began ({' and '.join(states)}), so its speeds are not a "
-            "result. Let the phone cool down, then measure again."] if states else []
+def hot_runs(platform, name, arm):
+    """A run that began hot can agree with the others and still have half its usual speed."""
+    phone = "iPhone" if platform == "ios" else "Android phone"
+    return [f"{name}: the {phone} was already hot when a run began ({' and '.join(arm['hot_start'])}), so its speeds are not a "
+            "result. Let the phone cool down, then measure again."] if arm["hot_start"] else []
 
 
 def report_phone(directory, manifest):
@@ -2314,19 +2598,21 @@ def report_phone(directory, manifest):
     for row in selected:
         cells[row["runtime"], row["model_id"], row["task"]].append(build_summary.as_csv_row(row))
     requested = requested_cells(manifest)
-    refused, doubted = refused_cells(requested, rows), doubts(rows)
+    refused = refused_cells(requested, rows)
     told = reply_words(rows)
-    arms = {cell: with_replies(render_leaderboard.arm_row(cells[cell]), cell, told) for cell in requested if cells[cell]}
+    aggregate = render_leaderboard.cell_row if manifest["platform"] == "android" else render_leaderboard.arm_row
+    arms = {cell: with_replies(dict(aggregate(cells[cell]), own_run=True), cell, told) for cell in requested if cells[cell]}
+    local, doubted = doubts(rows, arms)
     regimes = {cell: render_leaderboard.headline_regime(manifest["platform"], cell[2], arm) for cell, arm in arms.items()}
     missing = unmeasured_cells(manifest, rows, {cell for cell, regime in regimes.items() if regime == "cold"})
-    wrong, rough, remarks = [], [], []
+    wrong, rough, remarks, first = [], [], [], []
     for task in dict.fromkeys(task for *_, task in requested):
         print(f"\n{manifest['base']} {manifest['set']} | {manifest['platform']} {manifest['device']} | {task} | "
               f"{directory.name}")
         print("| Runtime | Model | Regime | Prefill tok/s | Decode tok/s | n | Decode spread % | Text check | "
               "CPU-capped runs |")
         print("|---|---|---|---:|---:|---:|---:|---|---|")
-        results = []
+        results, shown_rows = [], []
         for cell in (cell for cell in requested if cell[2] == task):
             runtime, mid, _ = cell
             if cell not in arms:
@@ -2343,13 +2629,17 @@ def report_phone(directory, manifest):
                                      (arm["cold_median"], arm["cold_n"], arm["cold_spread"]))
             words = render_leaderboard.note_beside(render_leaderboard.beside_words(arm, regime))
             unlike = compare_screen.rough_speeds(arm, PASSES[regime], regime)
+            shown_rows.append(arm)
             shown = marked_speeds(arm, decode, unlike)
-            print(f"| {runtime} | {mid} | {regime} | {shown[0]} | {shown[1]}{words} | {count} | "
-                  f"{number(spread if count else None)} | {text_label(arm)} | "
+            print(f"| {runtime} | {mid}{render_leaderboard.sampler_detail(arm)} | {regime} | {shown[0]} | {shown[1]}{words} | {count} | "
+                  f"{number(spread if count else None)} | {text_label(arm, flags=cell in missing)} | "
                   f"{arm['cpu_capped_counted_n']} counted, {arm['cpu_capped_n']} left out |")
+            if cell in missing and arm.get("ceiling_fell"):
+                print(f"{runtime}: {arm['ceiling_fell']}, no order")
             if cell not in missing:
                 results.append((runtime, regime, prefill, decode, (runtime, arm), doubted.get(cell, [])))
                 rough += [compare_screen.rough_phrase(compare_screen.subject(runtime, task), unlike)] if unlike else []
+        print_table_notes(shown_rows)
         print_left_out({f"{cell[0]} {cell[1]}": arms[cell] for cell in requested if cell[2] == task and cell in arms})
         print_slower_forms(manifest["platform"], task, {r[0]: r[4] for r in results})
         judged = render_leaderboard.settled(manifest["platform"], task, {r[0]: r[4] for r in results})
@@ -2358,9 +2648,7 @@ def report_phone(directory, manifest):
             for lines, more in zip((wrong, remarks), compare_screen.reply_lines(runtime, task, arm, regime)):
                 lines += more
             wrong += compare_screen.clock_lines(runtime, task, arm)
-            if manifest["platform"] == "ios":
-                wrong += hot_runs(compare_screen.subject(runtime, task), [row for cell in requested if (cell[0], cell[2]) == (runtime, task)
-                                                                          for row in cells[cell]])
+            wrong += hot_runs(manifest["platform"], compare_screen.subject(runtime, task), arm)
         for runtime, regime, prefill, decode, one, why_one in results:
             for other, other_regime, p, d, another, why_other in results:
                 if (runtime.startswith("litert-lm") and not other.startswith("litert-lm")
@@ -2369,14 +2657,18 @@ def report_phone(directory, manifest):
                     print(f"{runtime} / {other}: prefill {ratio(prefill, p, 'prefill_tps', *both)}, decode {ratio(decode, d, 'decode_tps', *both)}"
                           + render_leaderboard.pair_mark(manifest["platform"], task, one, another))
                     print_orders(manifest["platform"], task, one, another, PASSES[regime], regime, why_one + why_other)
+        first += print_whole_table(manifest["platform"], task, [(runtime, regime, prefill, decode, one[1], why)
+                                                                for runtime, regime, prefill, decode, one, why in results])
     for cell in (cell for cell in arms if cell not in missing):
-        false, moved = compare_screen.doubt_lines(cell, doubted.get(cell, []))
+        false, moved = compare_screen.doubt_lines(cell, local.get(cell, []))
         wrong, remarks = wrong + false, remarks + moved
     planned = planned_runs(manifest)
     wrong += lost_runs(manifest["platform"], planned, {cell: arms[cell] for cell in arms if cell not in missing}, cells, regimes, len(requested))
     wrong += [f"A start has no number: {line.removeprefix('FAIL ')}." for line in dashboard_job.campaign_notes(str(directory)).get("failures", [])]
     for line in sorted(others):
         print(line)
+    import phone_engines
+    phone_engines.print_engines(rows)
     compare_extra.print_notes(manifest["platform"], rows)
     print_failures(directory)
     if not state.get("admitted"):
@@ -2384,8 +2676,8 @@ def report_phone(directory, manifest):
                          "its numbers are not a comparison")
     if missing:
         raise ValueError("incomplete comparison cells: " + ", ".join(" ".join(cell) for cell in missing))
-    return compare_screen.Checks(list(dict.fromkeys(wrong)), rough, list(dict.fromkeys(remarks)), "phone", () if planned.keys() >= arms.keys() else (
-        "How many starts were planned is not on record, so a start that left nothing behind is not missed here.",))
+    return compare_screen.Checks(list(dict.fromkeys(wrong)), rough, list(dict.fromkeys(remarks)), "phone", (*first, *(() if planned.keys() >= arms.keys() else (
+        "How many starts were planned is not on record, so a start that left nothing behind is not missed here.",))))
 
 
 def print_mac_engines(records):
@@ -2393,10 +2685,12 @@ def print_mac_engines(records):
     engines = {row["runtime"]: row["engine_version"] for row, _ in records if row["engine_version"]}
     if records:
         print(f"Engines: {mac_program.engines_line(engines, ROOT)}")
+    for words in sorted({build_words(build_summary.record_arm(record)) for _, record in records} - {""}):
+        print(f"LiteRT-LM here is a {words}.")
 
 
 @profile_next.closes
-def report_campaign(directory):
+def report_campaign(directory, mac=None):
     manifest_path = directory / "compare.json"
     if not directory.is_dir() or not manifest_path.is_file():
         raise ValueError("no comparison is in this folder. --report takes the folder with compare.log and "
@@ -2419,10 +2713,12 @@ def report_campaign(directory):
                 for _, record, _ in run_mac_matrix.campaign_records(directory)}
         planned = len(requested_cells(manifest)) + bool(manifest.get("anchor"))
         raise ValueError(f"stopped after {min(len(done), planned)} of {planned} measurements; there is no report")
-    records = list(comparison_rows(directory, manifest, run_mac_matrix.captured_hashes(directory)))
-    refused, told, doubted = refused_cells(requested_cells(manifest), records), reply_words(records), doubts(records)
-    flagged = flagged_cells(directory, manifest)
-    groups, asked = defaultdict(lambda: defaultdict(list)), []
+    if mac is None:
+        records = list(comparison_rows(directory, manifest, run_mac_matrix.captured_hashes(directory)))
+        mac = mac_checks(directory, manifest, records)
+    records, told, doubted, flagged = mac.records, mac.told, mac.reasons, mac.flagged
+    refused = refused_cells(requested_cells(manifest), records)
+    groups, asked, first = defaultdict(lambda: defaultdict(list)), [], []
     for row, record in records:
         identity = row["runtime"], row["model_id"]
         group = (row["campaign"], row["platform"], row["device"], row["task"],
@@ -2440,6 +2736,8 @@ def report_campaign(directory):
             # Every aggregate, including the text-check counts, comes from arm_row.
             runtime, mid, recorded_file = identity
             arm = with_check(with_replies(warm_arm(rows), (runtime, mid, task), told), (runtime, mid, task), flagged)
+            if texts := mac.arms[runtime, mid, task].get("long_texts"):
+                arm["long_texts"] = texts
             read[f"{runtime} {mid}"] = arm
             file = files[runtime, mid]
             bits, ref = bit_label(file["bits"]), file["ref"]
@@ -2454,8 +2752,9 @@ def report_campaign(directory):
             words += f" {mark}" if (mark := render_leaderboard.beside_mark(platform, runtime, arm)) else ""
             prefill, decode = marked_speeds(arm, arm["warm"], compare_screen.rough_speeds(arm))
             print(f"| {name} | {prefill} | {decode}{words} | {arm['warm_n']} | "
-                  f"{number(arm['spread']) if arm['warm_n'] else '—'} | {text} | {ref} | {bits} |")
+                  f"{number(arm['spread']) if arm['warm_n'] else '—'} | {text} | {ref}{render_leaderboard.sampler_detail(arm)} | {bits} |")
             results.append((file, (runtime, arm), doubted.get((runtime, mid, task), [])))
+        print_table_notes([a for _, (_, a), _ in results])
         print_left_out(read)
         print_slower_forms(platform, task, {n: side for n, (_, side, _) in enumerate(results)})
         judged = render_leaderboard.settled(platform, task, {n: side for n, (_, side, _) in enumerate(results)})
@@ -2476,6 +2775,7 @@ def report_campaign(directory):
                 if own and not (why_one or why_other):
                     asked += [(f"On {compare_screen.on_task(task)}", platform, task, [(*side, side[1]) for side in (one, other)],
                                metric, names, "runs") for metric in ("prefill_tps", "decode_tps")]
+        first += print_whole_table(platform, task, [(rt, "warm", arm["prefill"], arm["warm"], arm, why) for _, (rt, arm), why in results])
     answer, gain = [faster_line(*one) for one in asked], small_gain(asked)
     print("".join(f"{line}\n" for line in gain), end="")
     print_named(files.values())
@@ -2484,7 +2784,7 @@ def report_campaign(directory):
     compare_extra.print_notes("mac", records)
     for line in mac_host_busy.beside_runs(record for _, record, _ in run_mac_matrix.campaign_records(directory)):
         print(line)
-    return mac_checks(directory, manifest, records)[0]._replace(found=(*answer, *gain))
+    return mac.checks._replace(found=(*answer, *gain, *first))
 
 
 def record_folder(path):

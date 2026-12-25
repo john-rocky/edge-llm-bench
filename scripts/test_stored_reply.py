@@ -29,6 +29,12 @@ import render_dashboard_html  # noqa: E402
 import render_leaderboard as board  # noqa: E402
 from render_leaderboard import arm_row  # noqa: E402
 
+
+def setUpModule():
+    unittest.addModuleCleanup(unittest.mock.patch.stopall)
+    unittest.mock.patch.object(board.public_files, "not_public", return_value="").start()       # the made-up records name files that no table has
+
+
 # two replies to long-context-1024-gen256 that got stuck: one numbers its items, and from the eighth on it is one item; the other
 # repeats a paragraph
 STUCK_LIST = """<think>
@@ -705,7 +711,7 @@ class Stored(unittest.TestCase):
         plat, task, words = "mac", "long-context-1024-gen256", "the reply repeats itself"
         fast, slow = self.told_arm("litert-lm", 30.0, GOOD), self.told_arm("llama.cpp", 20.0, GOOD)
         stuck, both = self.told_arm("mlx-swift", 40.0, STUCK_LIST), self.told_arm("litert-lm", 30.0, STUCK_LIST)
-        self.assertEqual((round(stuck[1]["warm"], 2), board.headline_reply(plat, task, stuck[1])), (40.1, words))         # the number stands
+        self.assertEqual((round(stuck[1]["warm"], 2), board.headline_reply(plat, task, stuck[1])), (39.94, words))         # the number stands
         for metric in ("decode_tps", "prefill_tps", "ttft_ms"):
             for one, two in ((stuck, slow), (slow, stuck), (stuck, both)):
                 self.assertIsNone(board.order(plat, task, one, two, metric))
@@ -1008,6 +1014,22 @@ class StoredRecords(unittest.TestCase):
             letters = [ch for ch in reply if ch.isalpha()]
             self.assertEqual(stored_reply.latin(reply), 2 * sum(ch.isascii() for ch in letters) > len(letters), reply)
             self.assertEqual("reply-in-chinese" in stored_reply.language(reply), 2 * sum("\u4e00" <= ch <= "\u9fff" for ch in letters) > len(letters), reply)
+
+
+class NoJob(unittest.TestCase):
+    def test_a_cut_reply_is_read_without_the_weekly_job(self):
+        """The tables have to come out on a day on which the job itself cannot start."""
+        said = """import json, os, sys, tempfile
+sys.path.insert(0, sys.argv[1])
+import render_leaderboard as r
+with tempfile.TemporaryDirectory() as r.ROOT:
+    open(os.path.join(r.ROOT, "run.log"), "w").close()
+    json.dump({"runtime": "llama.cpp", "outputSample": "x" * r.SAMPLE_CUT, "provenance": {"rawLog": "run.log"}}, open(os.path.join(r.ROOT, "a.json"), "w"))
+    r._whole_reply("a.json", "")
+print(sorted({"session_check", "dashboard_job"} & set(sys.modules)))
+"""
+        here = os.path.dirname(os.path.abspath(__file__))
+        self.assertEqual(subprocess.run([sys.executable, "-c", said, here], capture_output=True, text=True, check=True).stdout.strip(), "[]")
 
 
 if __name__ == "__main__":

@@ -25,6 +25,8 @@ canonical for this repo as of 2026-07-20. See methodology/fairness-rules.md.
 import argparse, json, os, re, subprocess, sys, tempfile, time, types
 from pathlib import Path
 
+from engine_settings import settings
+
 # scipy stub prelude — ONLY when scipy is actually broken. On a healthy scipy (e.g. the
 # Accelerate-built scipy on Darwin 27) stubbing is HARMFUL:
 # the fake scipy.optimize lacks `milp`, which transformers' bf16 path pulls via
@@ -126,11 +128,10 @@ def check_inputs(args):
 
 def run_bf16(qs, path, max_tokens, bf16_template="chat"):
     import torch, transformers
-    _DEV = os.environ.get("PARITY_DEVICE", "mps")  # set PARITY_DEVICE=cpu for 7B (MPS hits a hard Metal abort on this machine)
     tok = transformers.AutoTokenizer.from_pretrained(path)
-    model = transformers.AutoModelForCausalLM.from_pretrained(path, dtype=torch.bfloat16).to(_DEV).eval()
-    eot = tok.eos_token_id  # model-agnostic (Qwen3=<|im_end|>, Falcon=<|endoftext|>)
-    pad = tok.pad_token_id if tok.pad_token_id is not None else eot
+    plan = settings("quality", "bf16", max_tokens, torch=torch, tokenizer=tok, template=bf16_template)
+    _DEV = plan.record["device"]
+    model = transformers.AutoModelForCausalLM.from_pretrained(path, **plan.load).to(_DEV).eval()
     c = 0
     for i, (q, gold) in enumerate(qs):
         if bf16_template == "chatml_simple":  # match the .litertlm's embedded simple template
@@ -147,11 +148,11 @@ def run_bf16(qs, path, max_tokens, bf16_template="chat"):
             prompt = f"<|user|>{q}{COT}<|end|><|assistant|>"
         else:
             prompt = tok.apply_chat_template([{"role": "user", "content": q + COT}],
-                                             tokenize=False, add_generation_prompt=True)
+                                             **plan.template)
         try:
             ids = tok(prompt, return_tensors="pt").to(_DEV)
             with torch.no_grad():
-                out = model.generate(**ids, max_new_tokens=max_tokens, do_sample=False, eos_token_id=eot, pad_token_id=pad)
+                out = model.generate(**ids, **plan.options)
             gen = [t for t in out[0][ids.input_ids.shape[1]:].tolist() if 0 <= t < len(tok)]  # guard out-of-range ids → tokenizer C++ OverflowError
             txt = tok.decode(gen, skip_special_tokens=True)
         except Exception as e:  # don't let one bad question kill a 100-q run
@@ -161,7 +162,7 @@ def run_bf16(qs, path, max_tokens, bf16_template="chat"):
             txt = ""
         ok = norm(extract(txt)) == norm(gold); c += ok
         print(f"  bf16 {i+1}/{len(qs)} {'OK' if ok else '..'} pred={norm(extract(txt))} gold={norm(gold)}", flush=True)
-    return c
+    return c, plan.record
 
 def run_mlx(qs, mlx_path, max_tokens, thinking=False):
     from mlx_lm import load, generate
@@ -170,18 +171,19 @@ def run_mlx(qs, mlx_path, max_tokens, thinking=False):
     c = 0
     gen_tokens = []
     for i, (q, gold) in enumerate(qs):
+        plan = settings("quality", "mlx", max_tokens, thinking)
         # Matched-mode rule: thinking OFF unless --thinking, in which case EVERY arm in the
         # comparison must run thinking ON (mlx via enable_thinking; coreai via --raw-tokens
         # of the same rendered prompt). Never mix modes across arms.
         try:
             prompt = tok.apply_chat_template([{"role": "user", "content": q + COT}],
-                                             tokenize=False, add_generation_prompt=True,
-                                             enable_thinking=thinking)
+                                             **plan.template)
         except TypeError:
+            plan = settings("quality", "mlx", max_tokens, None)
             prompt = tok.apply_chat_template([{"role": "user", "content": q + COT}],
-                                             tokenize=False, add_generation_prompt=True)
+                                             **plan.template)
         try:
-            txt = generate(model, tok, prompt=prompt, max_tokens=max_tokens, verbose=False)
+            txt = generate(model, tok, prompt=prompt, **plan.options, verbose=False)
         except Exception as e:
             if i == 0:
                 stop(f"the first question got no answer ({type(e).__name__}: {str(e)[:200]})")
@@ -197,7 +199,7 @@ def run_mlx(qs, mlx_path, max_tokens, thinking=False):
     if gen_tokens:
         import statistics as _st
         print(f"  mlx gen-tokens: median {_st.median(gen_tokens):.0f} mean {_st.mean(gen_tokens):.0f} max {max(gen_tokens)}", flush=True)
-    return c
+    return c, plan.record
 
 
 # Engine build under test. The default is the shared working checkout; override to compare
@@ -212,7 +214,8 @@ def run_coreai(qs, bundle, max_tokens, raw_dir=None, thinking=False):
     apply_chat_template path). gemma4 `tbl` bundles need --raw-dir for the PLE tables.
     COREAI_CHUNK_THRESHOLD=1: the gemma4 decode graph is S=1-static, so the prompt must be
     fed one token per step."""
-    env = dict(os.environ, COREAI_CHUNK_THRESHOLD="1")
+    plan = settings("quality", "coreai", max_tokens, thinking)
+    env = dict(os.environ, **plan.env)
     c = 0
     tok = None
     if thinking:
@@ -227,14 +230,11 @@ def run_coreai(qs, bundle, max_tokens, raw_dir=None, thinking=False):
         try:
             # --warmup exact/1: the default warmup prefills shape [256], which the S=1-static
             # gemma4 decode graph rejects (fatal "not a valid substitution for source shape 1").
-            cmd = [RUNNER, "--model", bundle,
-                   "--max-tokens", str(max_tokens), "--sampling-strategy", "greedy",
-                   "--warmup", "exact", "--warmup-length", "1"]
+            cmd = [RUNNER, "--model", bundle, *plan.args]
             if thinking:
                 text = tok.apply_chat_template([{"role": "user", "content": q + COT}],
-                                               tokenize=False, add_generation_prompt=True,
-                                               enable_thinking=True)
-                ids = tok(text, add_special_tokens=False)["input_ids"]
+                                               **plan.template)
+                ids = tok(text, **plan.encode)["input_ids"]
                 assert ids[0] == 2 and 98 in ids, "thinking prompt must start with <bos> and contain <|think|>" 
                 tf = tempfile.NamedTemporaryFile("w", suffix=".json", delete=False)
                 json.dump({"tokens": ids}, tf); tf.close()
@@ -266,7 +266,7 @@ def run_coreai(qs, bundle, max_tokens, raw_dir=None, thinking=False):
     if thinking and gen_tokens:
         import statistics as _st
         print(f"  coreai gen-tokens: median {_st.median(gen_tokens):.0f} mean {_st.mean(gen_tokens):.0f} max {max(gen_tokens)}", flush=True)
-    return c
+    return c, plan.record
 
 def run_cactus(qs, bundle, max_tokens, cactus_repo=None, backend="metal", thinking=False):
     """Cactus arm: the same COT prompt + greedy + extract() through Cactus's own
@@ -279,25 +279,17 @@ def run_cactus(qs, bundle, max_tokens, cactus_repo=None, backend="metal", thinki
     sys.path.insert(0, os.path.join(repo, "python"))
     from cactus.bindings import cactus as C
 
-    if C.cactus_set_backend(backend) != 0:
+    plan = settings("quality", "cactus", max_tokens, thinking, backend=backend)
+    if C.cactus_set_backend(plan.record["backend"]) != 0:
         print(f"  warning: backend '{backend}' unavailable; using engine default", flush=True)
     model = C.cactus_init(str(bundle))
-    options = {
-        "max_tokens": max_tokens, "temperature": 0.0, "top_p": 1.0, "top_k": 1,
-        "stop_sequences": ["<|im_end|>", "<end_of_turn>"],
-        "telemetry_enabled": False, "auto_handoff": False,
-        # Matched-mode rule: thinking ON only when every compared arm runs it ON.
-        # For gemma-4, cactus renders a system turn containing <|think|> and returns
-        # the trace in a separate "thinking" field; score the "response" field.
-        "enable_thinking_if_supported": thinking,
-    }
     c, no_marker = 0, 0
     think_tokens = []
     try:
         for i, (q, gold) in enumerate(qs):
             C.cactus_reset(model)
             try:
-                resp = C.cactus_complete(model, [{"role": "user", "content": q + COT}], options)
+                resp = C.cactus_complete(model, [{"role": "user", "content": q + COT}], plan.options)
                 txt = resp.get("response", "") if isinstance(resp, dict) else ""
                 if thinking and isinstance(resp, dict):
                     think_tokens.append(len(resp.get("thinking", "")) // 4)
@@ -315,7 +307,7 @@ def run_cactus(qs, bundle, max_tokens, cactus_repo=None, backend="metal", thinki
     if think_tokens:
         import statistics as _st
         print(f"  cactus thinking (~tokens est. chars/4): median {_st.median(think_tokens):.0f} mean {_st.mean(think_tokens):.0f}", flush=True)
-    return c
+    return c, plan.record
 
 
 def run_litertlm(qs, litertlm, max_tokens, greedy=False, thinking=False):
@@ -323,15 +315,12 @@ def run_litertlm(qs, litertlm, max_tokens, greedy=False, thinking=False):
     NOTE: for this arm --max-tokens is the TOTAL context (EngineConfig maxNumTokens), not
     a generation budget — undersizing corrupts output. The 2026-08-04 thinking pair used
     4096 (2048 starves the ~800-token thinking trace; see the raw README)."""
+    plan = settings("quality", "int4", max_tokens, thinking, greedy)
     c = no_output = 0
     for i, (q, gold) in enumerate(qs):
         said = ""
         try:
-            cmd = [VERIFY, litertlm, q + COT, "--max-tokens", str(max_tokens)]
-            if greedy:
-                cmd.append("--greedy")
-            if thinking:
-                cmd.append("--thinking")
+            cmd = [VERIFY, litertlm, q + COT, *plan.args]
             p = subprocess.run(cmd, capture_output=True, text=True, timeout=400)
             m = re.search(r"^OUTPUT: \[(.*)\]$", p.stdout + "\n" + p.stderr, re.M)
             txt = m.group(1).replace("⏎", "\n") if m else ""
@@ -346,7 +335,7 @@ def run_litertlm(qs, litertlm, max_tokens, greedy=False, thinking=False):
         print(f"  q {i+1}/{len(qs)} {'OK' if ok else '..'} pred={norm(extract(txt))} gold={norm(gold)}", flush=True)
     if no_output:
         print(f"  {no_output}/{len(qs)} calls printed no OUTPUT line and count as wrong", flush=True)
-    return c
+    return c, plan.record
 
 def observed_litert_instrument_pin():
     """Engine identity behind the litert arm, read from the instrument ACTUALLY invoked:
@@ -414,18 +403,18 @@ def main():
         stop(f"no questions in {DATA}")
     t = time.time()
     if args.which == "bf16":
-        c = run_bf16(qs, args.hf, args.max_tokens, args.bf16_template); tag = args.tag or "bf16"
+        c, engine_settings = run_bf16(qs, args.hf, args.max_tokens, args.bf16_template); tag = args.tag or "bf16"
     elif args.which == "mlx":
-        c = run_mlx(qs, args.mlx_path, args.max_tokens, thinking=args.thinking); tag = args.tag or "mlx"
+        c, engine_settings = run_mlx(qs, args.mlx_path, args.max_tokens, thinking=args.thinking); tag = args.tag or "mlx"
     elif args.which == "coreai":
-        c = run_coreai(qs, args.bundle, args.max_tokens, args.raw_dir, thinking=args.thinking)
+        c, engine_settings = run_coreai(qs, args.bundle, args.max_tokens, args.raw_dir, thinking=args.thinking)
         tag = args.tag or "coreai"
     elif args.which == "cactus":
-        c = run_cactus(qs, args.bundle, args.max_tokens, args.cactus_repo, args.cactus_backend,
+        c, engine_settings = run_cactus(qs, args.bundle, args.max_tokens, args.cactus_repo, args.cactus_backend,
                        thinking=args.thinking)
         tag = args.tag or "cactus"
     else:
-        c = run_litertlm(qs, args.litertlm, args.max_tokens, args.greedy,
+        c, engine_settings = run_litertlm(qs, args.litertlm, args.max_tokens, args.greedy,
                          thinking=args.thinking)
         tag = args.tag or os.path.basename(os.path.dirname(args.litertlm))
     acc = c / len(qs)
@@ -449,6 +438,7 @@ def main():
                                            "unrecorded (set GSM8K_QUANT)"),
         },
         "conditions": {
+            "engineSettings": engine_settings,
             ("contextBudget" if args.which == "int4" else "maxOutputTokens"): args.max_tokens,
             "thinking": bool(args.thinking),
         },

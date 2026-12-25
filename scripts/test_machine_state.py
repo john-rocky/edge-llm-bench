@@ -8,6 +8,7 @@ fairness-rules.md same-state-rule). Each case is a record as the Mac and iPhone 
 import pathlib
 import sys
 import unittest
+from unittest.mock import patch
 
 ROOT = pathlib.Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "scripts"))
@@ -18,8 +19,13 @@ import run_flags  # noqa: E402
 
 LONG = "long-context-1024-gen256"
 MODEL = {"id": "litert-community/Qwen3-1.7B", "primaryFile": "Qwen3-1.7B_dynamic_wi4b32_afp32.litertlm", "quantization": "INT4"}
-MARK = "⚠ other programs ran beside a launch ({} cores); never called the slower one"
-LEADS = "⚠ other programs ran beside a launch ({} cores); called the slower one only where the other leads by more than {} %"     # a Mac's GPU or NPU, up to 4 cores
+MARK = "⚠ other programs ran beside a launch ({} cores, seen just before it); never called the slower one"
+LEADS = "⚠ other programs ran beside a launch ({} cores, seen just before it); called the slower one only where the other leads by more than {} %"     # a Mac's GPU or NPU, up to 4 cores
+
+
+def on_cpu(cores, line):
+    """The mark of a row on a Mac's CPU: a line of board.BESIDE_MAC_CPU."""
+    return f"⚠ other programs ran beside a launch ({cores} cores, seen just before it); {board.BESIDE_MAC_CPU[line][3]}"
 
 
 def launch(plat, runtime, rate, minute=0, device=None, conditions=None, **metrics):
@@ -66,6 +72,7 @@ class LowPowerMode(unittest.TestCase):
 class HeatAtTheStart(unittest.TestCase):
     """phone_hot_start: the number stays and the order goes, on the GPU (render_leaderboard._blocked) as on the CPU (_phone_cpu_unlike)."""
 
+    @patch.object(board, "_conditions", lambda path: {})      # a lead past any such difference: test_same_state.py
     def test_an_iphone_that_did_not_start_nominal_has_no_order(self):
         cool, other = number("ios", launch("ios", "mlx-swift", 160)), number("ios", launch("ios", "llama.cpp", 100))
         self.assertEqual(board.order("ios", LONG, cool, other), (0, board.SAME_BITS))
@@ -85,8 +92,19 @@ class HeatAtTheStart(unittest.TestCase):
         self.assertIsNone(board.order("ios", LONG, two, number("ios", launch("ios", "llama.cpp", 100, 10))))
 
     def test_heat_that_comes_during_the_launch_is_the_engines_own_work(self):
-        during = number("ios", launch("ios", "mlx-swift", 160, peakThermalState="serious", finalThermalState="serious"))
-        self.assertEqual(board.order("ios", LONG, during, number("ios", launch("ios", "llama.cpp", 100))), (0, board.SAME_BITS))
+        other = number("ios", launch("ios", "llama.cpp", 100))
+        for heat, notes in (("fair", []), ("serious", ["MLX: heat at the end: serious"]), ("critical", ["MLX: heat at the end: critical"])):
+            during = number("ios", launch("ios", "mlx-swift", 160, peakThermalState=heat, finalThermalState=heat))
+            self.assertEqual(board.order("ios", LONG, during, other), (0, board.SAME_BITS))
+            self.assertEqual([n for n in board.order_notes("ios", LONG, during, other, "decode_tps") if "heat" in n], notes)
+
+    def test_a_counted_run_that_begins_hot_has_no_order(self):
+        """The launch began cool. Its second pass alone began hot."""
+        passes = launch("ios", "mlx-swift", 160)
+        passes[1]["metrics"]["initialThermalState"] = "serious"
+        for one, other in ((number("ios", passes), number("ios", launch("ios", "llama.cpp", 100))),):
+            self.assertIsNone(board.order("ios", LONG, one, other))
+            self.assertIn("the phone was already hot when a counted run began (serious)", board.not_ranked("ios", LONG, one, other))
 
     def test_only_an_iphone(self):
         warm = number("mac", launch("mac", "mlx-swift", 160, initialThermalState="fair"))
@@ -99,6 +117,7 @@ class BatteryAtTheStart(unittest.TestCase):
     def on(self, arm, rate, level, fell=0.0, **device):
         return number("ios", launch("ios", arm, rate, device={"batteryLevel": level, "batteryState": "unplugged", **device}, batteryDeltaPercent=fell))
 
+    @patch.object(board, "_conditions", lambda path: {})      # a lead past any such difference: test_same_state.py
     def test_a_run_that_started_low_has_no_order(self):
         for arm, other in (("litert-lm", "llama.cpp"), ("litert-lm-cpu", "llama.cpp-cpu")):
             low, full = self.on(arm, 130, 0.06), self.on(other, 60, 1.0)
@@ -132,7 +151,7 @@ class TokensDrawnAtRandom(unittest.TestCase):
     def test_a_sampled_run_has_no_order(self):
         for plat in ("mac", "ios"):
             drawn, other = self.on(plat, "mlx-swift", 130, 0.8), self.on(plat, "llama.cpp", 60, 0)
-            self.assertEqual((drawn[1]["warm"], drawn[1]["n"], drawn[1]["sampled"]), (130.2, 4, ["0.8"]))
+            self.assertEqual((round(drawn[1]["warm"], 1), drawn[1]["n"], drawn[1]["sampled"]), (129.7, 4, ["0.8"]))
             for metric in board.SPEEDS:
                 self.assertIsNone(board.order(plat, LONG, drawn, other, metric))
                 self.assertIsNone(board.order(plat, LONG, other, drawn, metric))
@@ -157,13 +176,14 @@ class OtherPrograms(unittest.TestCase):
     held_back's (test_same_state.py); here is what a Mac record says and what stands at the number."""
 
     def test_from_half_a_core_on_a_cpu_row_and_one_core_on_the_others(self):
-        for arm, busy, mark in (("litert-lm-cpu", ["a:49%"], ""), ("litert-lm-cpu", ["a:50%"], MARK.format("0.5")), ("executorch-xnnpack", ["a:25%", "b:25%"], MARK.format("0.5")),
+        for arm, busy, mark in (("litert-lm-cpu", ["a:49%"], ""), ("litert-lm-cpu", ["a:50%"], on_cpu("0.5", 0)), ("executorch-xnnpack", ["a:25%", "b:25%"], on_cpu("0.5", 0)),
+                                ("llama.cpp-cpu", ["a:130%"], on_cpu("1.3", 1)), ("llama.cpp-cpu", ["a:130%", "b:90%"], on_cpu("2.2", 2)),
                                 ("litert-lm", ["a:99%"], ""), ("litert-lm", ["a:60%", "b:40%"], LEADS.format("1.0", 10)), ("core-ai-ane", ["a:99%"], ""),
                                 ("mlx-swift", ["a:200%"], LEADS.format("2.0", 16)), ("core-ai-ane", ["Final Cut Pro:920%"], MARK.format("9.2")), ("mlx-swift", [], "")):
             with self.subTest(arm=arm, busy=busy):
                 one = number("mac", launch("mac", arm, 100, conditions={"busyOthers": busy}))
                 self.assertEqual(board.beside_mark("mac", *one), mark)
-                self.assertEqual((one[1]["warm"], one[1]["n"]), (100.2, 4))     # the number stays
+                self.assertEqual((round(one[1]["warm"], 1), one[1]["n"]), (99.8 if arm == "mlx-swift" else 100.2, 4))     # the number stays; MLX: one token less over the same time (prompt_clock.one_clock)
 
     def test_the_mark_says_what_the_order_does(self):
         """Beside more than four cores the busy side is never the slower one, whichever speed is asked, and may be the faster one."""
@@ -190,7 +210,7 @@ class OtherPrograms(unittest.TestCase):
 
     def test_the_dashboard_says_it_where_the_number_stands_alone(self):
         cell = {"status": "measured", "decode_tps": 50.0, "regime": "warm", "platform": "mac", "state_mark": MARK.format("9.2"), "spread_pct": 0,
-                "bw_util_pct": None, "stale": False, "arm": "llama.cpp", "run_ended": ""}
+                "bw_util_pct": None, "stale": False, "arm": "llama.cpp", "engine": "b13368", "run_ended": ""}
         self.assertEqual(render_dashboard.grid_text(cell), f"50.0 {MARK.format('9.2')}")
 
 

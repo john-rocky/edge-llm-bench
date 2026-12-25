@@ -21,6 +21,7 @@ import os
 import re
 import statistics
 
+from build_summary import record_arm
 import changed
 import count_moves
 import lab_pairs
@@ -33,11 +34,11 @@ import prompt_clock
 import run_flags
 import same_way
 from regression_rule import SPREAD_FLAG, THIN_METRIC, apply_verdicts, change_verdict, confirmed, numbers_by_night, unconfirmed
-from regression_watch import OTHER_FILE, diff_pct, link_previous, measured_beside, regression_value, version_before
-from render_leaderboard import first_full_pass, headline_state, on_lab_phone, same_start, slowed_start
+from regression_watch import OTHER_FILE, compares, diff_pct, link_previous, measured_beside, regression_value, version_before
+from render_leaderboard import CACHE_BUILT, NEW_ENGINE_MEMORY, first_full_pass, headline_state, on_lab_phone, same_start, slowed_start
 from run_flags import told_words
 from standings import BETTER, METRICS, SPEEDS, as_measured, at_version, build_lines, build_pairs, build_rows, last_run, later_answers, loads_apart, mark_newest, mark_standing, order, order_of, why_empty
-from words import day, limit_of, number, shorter, size_of, too_few
+from words import METRIC, day, limit_of, number, shorter, size_of, too_few
 
 JUDGED = ("decode_tps", "prefill_tps", "mem_peak_mb")   # regression_watch's three; the first token follows from them
 CALLED = ("slower", "faster")                            # verdicts that are a change; for memory: more, less
@@ -465,7 +466,7 @@ def _moved(line, release, metric, last):
 
 
 def _runs(point, metric):
-    return [run[metric] for run in point["all_runs"] if run[metric]]
+    return [run[metric] for run in point["runs"] if run[metric]]
 
 
 def _step(old, new, metric, **more):
@@ -508,7 +509,7 @@ def _side_by_side(line, engine, metric, last):
     """The newest version against `engine` in every session that measured both, or None. What one session said, a later one answers
     (_answered), also where the later one was measured in another way."""
     both = [(old, new) for old, new in measured_beside(line["every"], engine, line["current"]["engine"], metric)
-            if regression_value(old, metric) and regression_value(new, metric)]
+            if all(regression_value(p, metric) and compares(p, metric) for p in (old, new))]
     pairs = [_answers(old, new, metric) for old, new in both]
     if not pairs:
         return None
@@ -839,7 +840,7 @@ def _different_days(line, metric, last):
     """The newest version against the version directly before it, each from its own day, or None."""
     vp = line["current"]["vs_prev"].get(metric)
     if not vp or vp["pct"] is None or not vp["engine_changed"]:
-        return _unlike(line, metric, last) if vp else None
+        return (_unlike(line, metric, last) if vp else None) or _set_apart(line, metric, last)
     prev = next(p for p in line["points"] if p["campaign"] == vp["prev_campaign"])
     engine, limit = line["current"]["engine"], max(SPREAD_FLAG, vp["spread"] or 0)
 
@@ -961,7 +962,7 @@ def _between_days(line, old, new, metric, verdict):
         return "open", [FIRST_ANSWERS]
     if why := _start(line, old, new, metric):
         return "open", [why]
-    days = [regression_value(p, metric) for p in line["points"] if p["engine"] == old["engine"] and regression_value(p, metric)
+    days = [regression_value(p, metric) for p in line["points"] if p["engine"] == old["engine"] and regression_value(p, metric) and compares(p, metric)
             and (p is old or not why_unlike(line, p, new, metric))]
     up, value = regression_value(new, metric) > regression_value(old, metric), regression_value(new, metric)
     past = sum(1 for one in days if abs(value / one - 1) * 100 > SPREAD_FLAG and (value > one) == up)
@@ -976,6 +977,32 @@ def _between_days(line, old, new, metric, verdict):
     if past < len(days):
         return "open", [f"the older version alone gave {number(metric, min(days))} to {number(metric, max(days))} on its {len(days)} days"]
     return verdict, ["too few repeats of one version to know how much this row varies"] if verdict == "open" else []
+
+
+SET_APART = {NEW_ENGINE_MEMORY: "with {} a new engine was opened for each run, and the later ones often use less memory than the first",
+             CACHE_BUILT: "with {} each launch prepared the model's weights anew, and that can stay in its memory"}
+
+
+def _set_apart(line, metric, last):
+    """The step of a memory that is held against no other (regression_watch.compares), of the newest version or of the one before it: it
+    has no change, and it is named with the reason all the same. None where one of the two has no memory, or none that is set apart."""
+    new = line["current"]
+    older = [p for p in line["points"] if order_of(line, p["engine"]) < order_of(line, new["engine"]) and regression_value(p, metric)]
+    if not older or not regression_value(new, metric):
+        return None
+    prev = max(older, key=lambda p: (order_of(line, p["engine"]), p["time"]))
+    before = [p for p in older if order_of(line, p["engine"]) == order_of(line, prev["engine"])]
+    if compares(new, metric) and any(compares(p, metric) for p in before):
+        return None
+    if new["cache_words"] or prev["cache_words"]:       # why_unlike says it, of every number
+        return _step(prev, new, metric, beside=False, times=1, verdict="unlike", limit=None, news=new["sitting"] in last and is_fresh(line, last),
+                     why=[why_unlike(line, prev, new, metric)])
+    mark, version = (new["mem_apart"], new["engine"]) if not compares(new, metric) else (prev["mem_apart"], prev["engine"])
+    both = new["mem_apart"] == prev["mem_apart"]
+    why = "" if both else why_unlike(line, prev, new, metric)
+    why = why or SET_APART.get(mark, mark).format("both versions" if both else version_name(version))
+    return _step(prev, new, metric, beside=False, times=1, verdict="unlike", limit=None, news=new["sitting"] in last and is_fresh(line, last),
+                 why=[f"the {METRIC[metric][0].lower()}{', ' if why.startswith(NEW_WAY) else ': '}{why}"])
 
 
 def _unlike(line, metric, last):
@@ -1025,6 +1052,8 @@ def _unlike_runs(line, metric, last):
 
 def why_unlike(line, old, new, metric="decode_tps"):
     """What keeps the numbers of two runs or versions apart, whatever their size, or ''."""
+    if said := [f"with {version_name(p['engine'])} {p['cache_words']}" for p in (new, old) if p.get("cache_words")]:
+        return f"with both versions {new['cache_words']}" if len(said) > 1 else said[0]
     if old["sha256"] and new["sha256"] and old["sha256"] != new["sha256"]:
         return OTHER_FILE
     if found := same_way.changes(old, new, metric):
@@ -1435,6 +1464,7 @@ def _days(a, b):
 QUIET_REASONS = ("no-session-anchor-on-ddp",)   # a row that only checks the device, not a result
 # rows that a device can never run: the page has them with the reason, and the short text does not repeat them every week
 NEVER = ("llama.cpp's GPU build runs on Adreno GPUs only, this phone has none", "llama.cpp opencl needs an adreno gpu")
+LEFT_TO_THE_WEEK = ("the first night saw no change in it", "no new build beside it")      # by a first look: cloud_week/first_look.py
 
 
 def less(folder, last):
@@ -1463,7 +1493,7 @@ def missing(folder, lines, last):
     one, a release is named only if it alone was asked for that row, and a build of one's own always. A row that left no record and no
     reason is one too: nobody would see that it is gone. So is a version whose every run ended early or failed the text check. never: the
     device cannot run it at all, or its list leaves the row out and says why (exclude=), the same every week; where such a row names no file
-    and no processor, it speaks of the runtime alone and so of every task (listed). A row that failed stands before such a note. cut: the
+    and no processor, the default processor of that test applies (listed). A row that failed stands before such a note. cut: the
     limit that left it out, of money or of a Mac's week, else "". skipped: it was not started, for its model file is not there for example. second: it belongs to a model's second
     job, with each runtime's own file. label: "4-bit", or "(name of the file)", where the model has a number from another file in this run,
     or another file of the same job gave none, either."""
@@ -1483,8 +1513,9 @@ def missing(folder, lines, last):
             platform = next((r["platform"] for r in folder.rows if r["campaign"] == sitting), "")
         return platform, _device_of(folder, sitting), _arms(folder, sitting, platform, arm, model_id, task, line == "FAILURES.txt", gone[sitting]) if line else [arm]
 
-    def add(sitting, arm, model_id, file, task, why, beside=None, line="", listed=False, second=False, never=False):
+    def add(sitting, arm, model_id, file, task, why, beside=None, line="", listed=False, second=False, never=False, *, inferred=False):
         platform, ident, arms = place(sitting, arm, model_id, task, line)
+        never = never or listed or why in NEVER or why in LEFT_TO_THE_WEEK
         failed = line == "FAILURES.txt"
         for one in arms:
             numbers = [p for p in counted.get((ident, one, model_id, task), ())
@@ -1497,9 +1528,9 @@ def missing(folder, lines, last):
                 named = numbers or own_build(version)
                 key = (ident, f"{family} ({variant})" if variant else family, processor if one else "", model, task,
                        named and version or "", label, "" if one else why, second)    # each reason is a row of its own where the row is not known
-                if key not in seen or seen[key]["never"] and not (never or listed or why in NEVER):      # a failure stands before a note
+                if key not in seen or seen[key]["never"] and not (inferred or never):      # a failure stands before a note
                     seen[key] = dict(zip(("device", "runtime", "processor", "model", "task", "version", "label"), key), family=family, why=why,
-                                     sitting=sitting, never=never or listed or why in NEVER, listed=listed, second=second, cut=limit_of(why), file=os.path.basename(file),
+                                     sitting=sitting, never=never, listed=listed, second=second, cut=limit_of(why), file=os.path.basename(file),
                                      skipped=line == "SKIPPED.txt")
                 if not named:
                     asked.setdefault(key, set()).add(version if release else "")
@@ -1521,6 +1552,7 @@ def missing(folder, lines, last):
     for s in folder.skipped:
         if s["sitting"] in last and s["reason"] not in QUIET_REASONS and not _left_the_list(folder, s["sitting"], s["model_id"]):
             lost.append((s["sitting"], s["arm"], s["model_id"], s["file"], s["task"], reason_text(s["reason"] or "no reason given"), s["beside"], "SKIPPED.txt"))
+    explained = len(lost)      # the rows inferred below cannot replace a reason the session gave
     quiet = {(s["sitting"], s["arm"], s["model_id"], s["task"]) for s in folder.skipped if s["reason"] in QUIET_REASONS}
     for sitting in sorted(last):
         for arm, model_id, file, task, beside, why in gone[sitting]:
@@ -1531,8 +1563,8 @@ def missing(folder, lines, last):
         name, bits = listed_file(model_id, file)
         for family, processor, _ in [runtime_of(platform, one) for one in arms if one and name]:
             fell[ident, family, processor, model_name(model_id, file), bool(more[2:] and more[2])][name] = bits
-    for row in lost:
-        add(*row)
+    for index, row in enumerate(lost):
+        add(*row, inferred=index >= explained)
     for key, versions in asked.items():
         if len(versions) == 1:
             seen[key]["version"] = versions.pop()

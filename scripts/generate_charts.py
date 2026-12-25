@@ -48,9 +48,8 @@ def style_ax(ax):
     ax.set_axisbelow(True)
 
 
-# Every table in this file is a per-DEVICE view (its column headers name the
-# device), so every filter must pin the device, not just the platform — otherwise
-# the Android column could pool sessions from several different phones.
+# Filter by the requested device ID, falling back to DEV for the platform.
+# Even the attached and lab variants of the Galaxy S26 have different IDs.
 DEV = {"mac": "Mac16,9", "ios": "iPhone18,1", "android": "SM-S942Q"}
 
 

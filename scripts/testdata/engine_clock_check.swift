@@ -33,6 +33,28 @@ import Foundation
         check("a prompt longer than the way to the first token", opening.firstStepAtMost(sent: 103, span: 3.39, openingTook: 2, promptTook: 0.6) == nil)
         let a = SteadyClock.seconds(), b = SteadyClock.seconds()
         check("the clock goes on", b >= a && a > 0)
+
+        // The whole machine over a pass of 10 s: 90 s of processor time were used, 80 s of them by the engine.
+        func ends(_ ticks: (UInt32, UInt32, UInt32, UInt32), at: Double = 60, own: Double = 85) -> HostLoad? {
+            HostLoad(from: .init(at: 50, ticks: .init(user: 1000, system: UInt32.max - 99, idle: 7000, nice: 5), own: 5),
+                     to: .init(at: at, ticks: .init(user: ticks.0, system: ticks.1, idle: ticks.2, nice: ticks.3), own: own))
+        }
+        let load = ends((9000, 800, 14000, 105))    // the count of the system time went over 2^32 on the way
+        check("every program", near(load?.busyCores, 9) && near(load?.engineCores, 8) && near(load?.othersCores, 1))
+        check("its ticks and its time", load?.ticks.system == 900 && load?.ticks.idle == 7000 && near(load?.seconds, 10))
+        check("three load averages", load?.loadAverage.count == 3)
+        check("others never use less than nothing", near(ends((9000, 800, 14000, 105), own: 105)?.othersCores, 0))
+        check("no time went by", ends((9000, 800, 14000, 105), at: 50) == nil)
+        check("one end only", HostLoad(from: nil, to: .init(at: 1, ticks: .init(user: 0, system: 0, idle: 0, nice: 0), own: 0)) == nil)
+        #if os(macOS)
+        let begun = HostLoad.Moment.now()
+        var sum = 0.0
+        while SteadyClock.seconds() - (begun?.at ?? 0) < 1 { sum += sin(sum + 1) }      // one processor for one second
+        let real = HostLoad(from: begun, to: .now())
+        let all = real.map { Double($0.ticks.user) + Double($0.ticks.system) + Double($0.ticks.idle) + Double($0.ticks.nice) } ?? 0
+        check("this Mac's own ticks are of all its processors", abs(all / 100 - Double(ProcessInfo.processInfo.processorCount)) < 1)
+        check("this process used one of them", abs((real?.engineCores ?? 0) - 1) < 0.1 && (real?.busyCores ?? 0) > 0.9 && sum.isFinite)
+        #endif
         print(failed == 0 ? "OK engine clock" : "FAILED \(failed)")
         exit(failed == 0 ? 0 : 1)
     }

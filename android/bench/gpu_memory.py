@@ -15,7 +15,7 @@ No single counter covers every phone, so the reads follow the GPU driver:
 The sampler estimates the overlap with VmRSS / VmHWM by driver. The Mali and PowerVR
 rules below are accounting assumptions for the Pixel 8a and Pixel 11 Pro respectively.
 
-  - Mali: assume VmRSS includes all GPU pages except the dma-bufs.
+  - Mali: count the process total less its dma-bufs as resident.
   - Adreno: the pages the CPU has written: the Rss of the same kgsl-3d0 mappings.
   - PowerVR: assume no overlap with VmRSS.
   - any other driver: not measured, so the record has no memoryGpuNotInResidentMB.

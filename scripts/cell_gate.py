@@ -28,11 +28,11 @@ spread-rule, same 5% bar as render_leaderboard):
                    (2026-08-26) and 1127 tok/s on the Mac (2026-09-08), and
                    both passed every other check.
   HOT <states>     an initialThermalState outside --ok-thermal
-  SPREAD <pct>     warm decode (max-min)/median exceeded --spread-flag
-  COLLAPSE <pct>   when no warm runs qualify for SPREAD, compare the slowest
-                   decode with the median and the median with the fastest.
+  SPREAD <pct>     for at least two eligible warm decode rates, (max-min)/median exceeded --spread-flag
+  COLLAPSE <pct>   with at least two decode rates and none eligible for SPREAD, compare
+                   the slowest with the median and the median with the fastest.
                    Report the smaller ratio as a percentage if it is under
-                   half. Two slow runs can pull down the median itself.
+                   half. A single rate eligible for SPREAD triggers neither check.
                    --basis counted and --no-spread both use this test even
                    for warm runs.
   FELL <n> <pct>   only with --history (earlier records of this phone, runtime and
@@ -46,27 +46,25 @@ spread-rule, same 5% bar as render_leaderboard):
                    median of the previous capture's un-collapsed runs (those
                    at or above half its fastest). A uniformly slow retry
                    can pass checks of its internal spread. Report its
-                   median as a percentage of that previous median, on the
-                   retry's basis; a warm retry is held against the cold runs
-                   where the previous capture has no warm ones. Judged
-                   before HOT, SPREAD
-                   and COLLAPSE are said: those three let the number stand, and
-                   a retry at a tenth of the level must not read only HOT.
+                   median as a percentage of that previous median. When the retry has rates
+                   eligible for SPREAD, use earlier warm rates if available. Otherwise use all
+                   eligible earlier rates. LEVEL takes precedence over HOT, SPREAD and COLLAPSE.
   OK
 
 Input: schema-v1 records — --jsonl <cell.jsonl> (mac runner) or positional
 per-run .json files (iPhone device-jsonl pulls). Only the newest --runs
 records are judged: a retried cell is judged on its retry, not its history.
 
---basis cold keeps only coldRun records, including for --previous. Use it
-when the first pass counts. With --num_iterations=2, LiteRT-LM writes a
-cold and a warm record per launch. Filtering before taking the latest --runs
-gives one record per launch and skips SPREAD. For Android text cells that
-count a later pass use --basis counted below. The default --basis auto
-considers both passes (Mac and iPhone callers).
+--basis cold selects the newest --runs coldRun records. For example, an
+older Android LiteRT-LM text launch with --num_iterations=2 wrote two
+records, one cold and one warm. Use cold when the first
+pass counts. It also selects cold records from --previous for LEVEL.
+For Android text cells that count a later pass use --basis counted below.
+The default --basis auto judges the newest --runs records across passes
+(Mac and iPhone callers).
 
---basis counted (the Android runner, for a text cell whose launch makes two
-passes; same-state-rule): only the records of the pass that counts are read
+--basis counted (Android text cells that count a later pass): read only
+the records of the pass that counts
 (conditions.iterationIndex = conditions.countedPass), one per launch. They are
 judged as --basis cold judges its own, SPREAD left out: each comes from a
 launch of its own, and the CPU clock can vary between launches.
@@ -217,9 +215,8 @@ def main():
                     help="earlier records of the same phone, runtime and model file, any task "
                          "(.json files, or one .jsonl); enables FELL")
     ap.add_argument("--basis", choices=("auto", "cold", "counted"), default="auto",
-                    help="cold = judge only the coldRun records (one per two-iteration "
-                         "launch; the Android runner's context-prompt cells); counted = only the "
-                         "records of the pass that counts (its launches of two passes)")
+                    help="cold = judge only coldRun records (for example, on a first-pass-only row). "
+                         "counted = judge only the records of the pass that counts")
     ap.add_argument("--no-spread", action="store_true",
                     help="judge warm runs by COLLAPSE's 50%% bar, never by --spread-flag (a phone's CPU cells: "
                          "the clock can vary between launches)")

@@ -8,11 +8,11 @@ A neutral, reproducible benchmark harness for local LLM engines on real devices.
 | Is LiteRT-LM faster than the best of the others, and where? | `./bench page --subject litert-lm` writes one page, device by device, and ranks only runs that can be compared (one to three minutes) |
 | Where are your newest numbers? Is the new release in them? | `./bench dashboard` writes `DASHBOARD.md`: a table for each Mac and phone, with the engine version and the day of every number |
 | Is my model in the weekly run? If not, why? | `./bench track <model> --dry-run`, with the name it has on Hugging Face. It counts planned rows, not stored numbers |
-| Which operation takes the time when a model is slow? | `./bench profile "<row>"` measures one row again on an Android phone and shows it. Read [a saved profile](results/raw/2026-09-11-catalog-x13-s26-android/profiles/PROFILE.md) offline. |
+| Which operation takes the time when a model is slow? | `./bench profile "<row>"` reruns an Android LiteRT-LM CPU or GPU row and shows time by operation. Read [a saved profile](results/raw/2026-09-11-catalog-x13-s26-android/profiles/PROFILE.md) offline. |
 | Do my numbers agree with yours? | `./bench check-against mine.csv`, with your numbers in [these columns](docs/check-against.md) |
 | Can this run every week, on phones in my own cloud project? | yes: write [two values](docs/cloud-week.md), the project and a bucket. A first run costs about 0.81 dollars, a week at most 36 (55 with a new LiteRT-LM release). `./bench cloud-week --first --dry-run` needs no account. With `--stand-in` in place of `--dry-run` you see a whole run, also without an account, with made-up numbers |
 | Will I be told when a speed falls? | yes, by that weekly run: its job turns red, or your own command gets the text ([Every week](docs/cloud-week.md#every-week)) |
-| Can it measure by itself, and how do I see that it ran? | yes, once you switch it on: a [nightly job](docs/OPERATIONS.md#runbook-the-dashboard-recurring-job-each-device-once-a-week-first-free-device-first) on the computer with your devices. Each run leaves a line in `logs/dashboard-job/ledger.tsv` ([what stays by hand](docs/OPERATIONS.md#what-stays-manual-and-why)) |
+| Can it measure by itself, and how do I see that it ran? | yes, once you switch it on: a [nightly job](docs/OPERATIONS.md#runbook-the-dashboard-recurring-job-each-device-once-a-week-first-free-device-first) on the computer with your devices. Each run leaves a line in `logs/dashboard-job/ledger.tsv` ([what stays by hand](docs/OPERATIONS.md#what-stays-manual-and-why)). [GitHub's watch](https://github.com/john-rocky/edge-llm-bench/actions/workflows/still-measuring.yml) turns red if our computer falls silent, and [the log](https://github.com/john-rocky/edge-llm-bench/tree/heartbeat) lists each night and cloud week. |
 
 `page` and `dashboard` read the raw records: first run `git sparse-checkout disable` in the clone (1 GB). `dashboard` ranks nothing: each runtime there runs its own model file and settings.
 
@@ -46,7 +46,9 @@ This clone leaves out the raw records, which take about 1 GB of disk space. `git
 
 ## Compare on cloud phones, every week
 
-`./bench cloud-week` measures LiteRT-LM and llama.cpp in turns on the same phones, on an iPhone MLX (Swift package) too, rented in your own Google Cloud project. Write two values, the project and a bucket, and start with one phone and one model:
+`./bench cloud-week` measures LiteRT-LM and llama.cpp in turns on the same phones, on an iPhone MLX (Swift package) too, rented in your own Google Cloud project. Write two values, the project and a bucket, and start with one phone and one model.
+
+Run these commands from the top of your clone.
 
 ```bash
 export BENCH_CLOUD_PROJECT=<Cloud project> BENCH_CLOUD_BUCKET=<bucket>
@@ -153,6 +155,7 @@ The [full steps](docs/ddp-phone.md) include a dry run and what it costs.
 ## How the numbers are checked
 
 - Every row names its quantization recipe and engine version.
+- The text check looks for empty or broken replies, repetition and missing topic words. It cannot tell whether a reply is correct.
 - Trials that disagree too much give no verdict.
 - A crash, an out-of-memory run or an unsupported configuration stays in the table with its reason.
 - Device performance can drift between sets of runs. Each set starts with a reference benchmark. The harness uses changes in the reference to adjust comparisons between sets.

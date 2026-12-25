@@ -1,7 +1,8 @@
 """The same question for a row of this computer: a Mac or a Linux machine.
 
 Each side is launched as its row was: the Mac through the command scripts/bench_matrix_mac.sh prints for the row, Linux
-through scripts/run_linux_cpu.py's own functions. The first launch is the control, the second runs under a sampler:
+through scripts/run_linux_cpu.py's own functions. LiteRT-LM keeps its Linux CPU weight cache. A launch to write it
+does not count. The first measured launch is the control, the second runs under a sampler:
 
   Mac    `sample`, which comes with macOS, a second at a time. Not Instruments: a process of the system makes its recording, out of
          reach of whoever suspends or ends `xctrace`, and one wrote 10 GB that way. Not tried on a real row yet, so a Mac's row is
@@ -23,6 +24,8 @@ import time
 
 import rows as rows_mod
 from rows import ROOT, CannotProfile
+from bench_common import build_words
+from build_summary import record_arm
 
 PARANOID = "/proc/sys/kernel/perf_event_paranoid"
 MATRIX = os.path.join(ROOT, "scripts", "bench_matrix_mac.sh")
@@ -45,6 +48,8 @@ def sides_for(record, beside, all_rows):
     for n, rec in enumerate(records):
         if rec["device"].get("systemName") != record["device"].get("systemName"):
             raise CannotProfile("a row beside this one has to be of the same machine")
+        if words := build_words(record_arm(rec)):
+            raise CannotProfile(f"this row ran a {words}, and `profile` runs the released one")
         runtime, backend, _ = rows_mod.arm(rec["runtime"])
         model = rec["model"]
         if backend is None and rec["device"].get("systemName") == "macOS":
@@ -243,6 +248,7 @@ def linux(sides, args, keep):
     def wait():
         return runner.gate(600, cores=conditions["cpuThreads"])
 
+    caches = {}
     runner.RUNS = 2          # one cold run and the one that is read: the last one, as the samples are read from the end
     with tempfile.TemporaryDirectory(prefix="why-engines-") as tmp:
         for side in sides:
@@ -262,6 +268,21 @@ def linux(sides, args, keep):
                 side["env"] = runner.engines.engine_env(side["runtime"], program)
             side["argv"] = pinned + ([str(program), "-m", path, "-t", threads, "-tb", threads] if side["runtime"] == runner.engines.LLAMA
                                      else [sys.executable, str(runner.INSTRUMENT), "--model", path, "--threads", threads])
+            if side["runtime"] == runner.engines.LITERT:
+                side["argv"] += ["--context", str(runner.CONTEXT)]
+                if not args.dry_run:
+                    model = runner.Path(path)
+                    cache = runner.cpu_weights.folder(asset["tag"], asset["artifact_sha256"], runner.answer_check.content_key(model))
+                    runner.cpu_weights.prune()
+                    runner.cpu_weights.remember(cache, model)
+                    caches[side["key"]] = cache
+                    side["argv"] += ["--cache-dir", str(cache)]
+                    if runner.cpu_weights.missing(cache, model):
+                        runner.cpu_weights.require_space(model.stat().st_size, runner.compare.SPARE_BYTES)
+                        log = runner.Path(tmp) / f"{side['key']}-cache.log"
+                        launch = runner.cpu_weights.Launch(cache)
+                        list(runner.litert_runs(side["argv"], side["env"], log, wait, cpus))
+                        launch.finish(log, [], preparing=True)
         if args.dry_run:
             return refused
         for kind in ("control", "functions"):
@@ -277,8 +298,10 @@ def linux(sides, args, keep):
                         for metrics, *_ in runner.llama_runs(argv, side["env"], side["task"], None, log, wait, cpus):
                             pass
                     else:
-                        for metrics, *_ in runner.litert_runs(argv, side["env"], log, wait, cpus):
-                            pass
+                        launch = runner.cpu_weights.Launch(caches[side["key"]])
+                        runs = list(runner.litert_runs(argv, side["env"], log, wait, cpus))
+                        launch.finish(log, [])
+                        metrics = runs[-1][0]
                 except (ValueError, OSError) as e:
                     why = str(e)
                 stacks = None

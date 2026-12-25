@@ -53,7 +53,7 @@ Per node (decode phase): `fc1x1_int8_weights` 57 × 0.377 ms + `-> add` 56 × 0.
    ms/step (64.0 GB/s) on 2026-09-13; the fused int8 matrices of this file take 30.9 (55.6 GB/s), +15 % for the same
    bytes. The int4 times are close (18.5 → 19.1), but every int4 file is fused — the published wi4b32 build fuses
    QKV and gate/up too — so no unfused int4 file has been measured and the fusion cost of the int4 kernel is not known
-   (corrected 2026-09-15). For the same graph, int4 GEMV took 1.09× the time per byte of int8 on this Galaxy S26. The Metal comparison gave 2.2×.
+   (corrected 2026-09-15). For the same graph, int4 GEMV took 1.09× the time per byte of int8 on this Galaxy S26. The September 13 notes cite 2.2× on Metal for a different comparison.
 3. The rope-inlined int4 file's short-chat 26.03 is below the published `odml.rope` wi4b32 build's 33.63 of
    2026-09-13 on this phone; at ctx 1024 the profile controls are 28.23 vs 29.25 (−3 %, the inlined rope adds 174
    launches per step, unprofiled 13.2 vs 12.9 ms). The rest of the short-chat gap is not attributed: the published

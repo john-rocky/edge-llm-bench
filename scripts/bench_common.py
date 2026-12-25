@@ -153,10 +153,11 @@ KNOWN_WRONG_AT = (("Mac16,9", "GPU"),)
 
 def other_pass(bench_pass) -> str:
     """same-pass-rule: what the rates of a llama-bench row are when they are not the repetitions that count, from
-    the words of its bench_pass (android/bench/parsers.py llama_bench_rate): "mean of repetitions" or "first
-    repetition only"; "" when they are, and on a row of any other tool."""
+    the words of its bench_pass (android/bench/parsers.py llama_bench_rate): "mean of repetitions", "first
+    repetition only" or, on a computer, "one repetition only"; "" when they are, and on a row of any other tool."""
     words = bench_pass or ""
-    return "mean of repetitions" if "mean" in words else "first repetition only" if "first of" in words else ""
+    return ("mean of repetitions" if "mean" in words else "first repetition only" if "first of" in words
+            else "one repetition only" if "only" in words else "")      # a computer's launch with too few for the middle one of three
 
 
 def logical_model(model_id: str) -> str:
@@ -170,8 +171,34 @@ def logical_model(model_id: str) -> str:
 
 def engine_of(arm: str) -> str:
     """The engine of an arm or a runtime, whatever it runs on: "litert-lm" for litert-lm-gpu and litert-lm-cpu-xnnpack."""
-    arm = _re.sub(r"-threads[0-9]+$", "", plain_arm(arm).split(" ")[0])
+    arm = _re.sub(r"-threads[0-9]+$", "", without_metal(plain_arm(arm)).split(" ")[0])
     return _re.sub(r"(-(cpu|gpu|igpu|npu|ane|cuda|vulkan|webgpu|mlx|xnnpack|ynnpack))+$", "", arm)
+# LiteRT-LM on a Mac comes in two libraries of one release. The released package's runs its GPU work on WebGPU; a library built from the
+# release's source with --//runtime/executor:gpu_accelerator=metal runs it on Metal. The program writes the same runtime and the same
+# engineVersion for both, and engineArtifact holds the words of the program's engine-pins.json, where the flags of a build stand
+# (ios/BenchmarkApp/scripts/release/make_variant.py). In the tables the build is an arm of its own, so that neither ever stands for the other.
+# That the package runs on WebGPU is read of the releases up to v0.21.0: look again before a row of the build of a later one (build_words).
+MIDDLE = "middle"       # mem_way: the memory of a run is the middle of its reads after the load; "" = its peak
+METAL_FLAG = _re.compile(r"\bgpu_accelerator=metal\b")
+METAL_ARM = "litert-lm-metal"
+
+
+def without_metal(arm: str) -> str:
+    """The arm of the released library that runs the same model files as an arm of the Metal build; any other arm as it is."""
+    return arm.removesuffix("-metal") if (arm or "").startswith("litert-lm") else arm
+
+
+def build_words(arm: str) -> str:
+    """What a row of the Metal build says of its engine beside the version, "" for every other arm."""
+    arm = (arm or "").split(" ")[0]
+    if arm == METAL_ARM:
+        return "Metal build of the release's source (the released package runs on WebGPU, which uses Metal underneath)"
+    return "build of the release's source" if arm != without_metal(arm) else ""
+
+
+def engine_words(arm: str, engine: str) -> str:
+    """The engine column of a row: the version, and which build of it ran where that is not the released one."""
+    return ", ".join(filter(None, (engine, build_words(arm))))
 
 
 def runtime_display(runtime: str) -> str:
@@ -240,6 +267,7 @@ def atomic_write(path, mode="w", **kwargs):
 # tables are gathered, not streamed; a .litertlm carries its tokenizer), so the
 # figure is a comparable proxy, not a measured bus counter.
 
+import functools as _functools
 import json as _json
 import os as _os
 import subprocess as _subprocess
@@ -286,6 +314,25 @@ def left_out_here(*paths, root=_ROOT):
     left = left_out_records(root, *absent) if absent else ()
     absent = [x for x in absent if any(r == x or r.startswith(x + "/") for r in left)]
     return f"this clone leaves out {' and '.join(absent)}: {get_records(absent)}" if absent else None
+
+
+OTHER_PROGRAMS_TSV = _os.path.join(_ROOT, "devices", "other-programs.tsv")
+
+
+@_functools.lru_cache(maxsize=4)
+def _other_programs(path):
+    with open(path, encoding="utf-8") as fh:
+        rows = [line.rstrip("\n").split("\t") for line in fh if line.strip() and not line.startswith("#")]
+    return {(platform, place): float(cores) for platform, place, cores, *_ in rows[1:]}
+
+
+def cores_beside(platform, place):
+    """How many processor cores other programs may keep busy beside a launch before it says so (OTHER_PROGRAMS_TSV): one number for the check before a run and for
+    an order. place: "CPU", "GPU", "NPU" or "integrated GPU". A platform without a line of its own, a phone for one, has that of the
+    Mac: nothing was measured there. A launch is kept either way, with what ran beside it."""
+    lines = _other_programs(OTHER_PROGRAMS_TSV)
+    where = place.split(" ")[-1]
+    return lines[(platform, where) if (platform, where) in lines else ("mac", where)]
 
 
 def _load_json(path):
@@ -348,12 +395,35 @@ def _artifact_matches(model_file, model_id, files):
                 or (name.endswith(".gguf") and path == name.rsplit("/", 1)[-1]):
             return True
     # ONNX Runtime's matrix selects the directory containing the ONNX and external data.
+    # The summary keeps just the last directory name. Require the same parent for every component.
+    if files and path and "/" not in path and any(name.endswith("/model.onnx") for name in files):
+        folder = _os.path.dirname(files[0])
+        if path == _os.path.basename(folder):
+            path = folder
     return bool(files and path) and all(name.startswith(path + "/") for name in files)
+
+
+@_functools.lru_cache(maxsize=4)
+def _artifacts_of(path, changed, size):
+    registry, found = _load_json(path), {}
+    for e in registry.get("artifacts", []):
+        found.setdefault((e.get("arm"), e.get("model_id")), []).append(e)
+    return registry, found
+
+
+def _artifacts(arm, model_id):
+    """ARTIFACT_BYTES_JSON, and its entries for an engine and a model in the file's order. Read once for each state of the file: the orders ask some 25,000 times."""
+    try:
+        state = _os.stat(ARTIFACT_BYTES_JSON)
+    except OSError:
+        return {}, []
+    registry, found = _artifacts_of(ARTIFACT_BYTES_JSON, state.st_mtime_ns, state.st_size)
+    return registry, found.get((arm, model_id), [])
 
 
 def artifact_entry(arm: str, model_id: str, platform: str = "",
                    model_file: str = "", captured: str = "", *, device: str = "",
-                   session_file: str = "", sha256: str = ""):
+                   session_file: str = "", sha256: str = "", file_bytes=None):
     """The registry entry for (arm, model id), or None. `arm` is the
     device-runs.csv runtime string (Android LiteRT carries its backend:
     litert-lm-cpu / litert-lm-gpu). An entry with a `platform` wins over a
@@ -374,13 +444,14 @@ def artifact_entry(arm: str, model_id: str, platform: str = "",
     the entry with that `sha256`, else the registry's `contents` of that file, else
     None, whatever the file is called and whenever it ran. Without it, a row of a
     file that the Hub has `replaced` by its day has None too, unless an entry with
-    `since` covers it: its name does not say which content it ran."""
-    arm = plain_arm(arm)
+    `since` covers it: its name does not say which content it ran.
+
+    `file_bytes`: the file's size on the device's disk, for a record that holds no sha256: it says in the same way which
+    content ran, and None where the registry knows no content of this size."""
+    arm = without_metal(plain_arm(arm))
     best, dated, named = None, None, []
-    registry = _load_json(ARTIFACT_BYTES_JSON)
-    for e in registry.get("artifacts", []):
-        if e.get("arm") != arm or e.get("model_id") != model_id:
-            continue
+    registry, entries = _artifacts(arm, model_id)
+    for e in entries:
         plat = e.get("platform") or ""
         if plat and plat != platform:
             continue
@@ -404,6 +475,11 @@ def artifact_entry(arm: str, model_id: str, platform: str = "",
             return next((e for e in same if e.get("platform")), same[0])
         return next(({**named[0], **c} for c in registry.get("contents", [])
                      if c["sha256"] == sha256 and c["files"] == named[0]["files"]), None)
+    if file_bytes and not sha256 and any(e.get("sha256") for e in named):
+        same = [e for e in named if e.get("bytes") == file_bytes]
+        if same:
+            return next((e for e in same if e.get("platform")), same[0])
+        return next(({**named[0], **c} for c in registry.get("contents", []) if c.get("bytes") == file_bytes and c["files"] == named[0]["files"]), None)
     first = (dated or best or {}).get("files")
     if any(r["model_id"] == model_id and [r["file"]] == first and captured[:10] >= r["on"] > (dated or {}).get("since", "")
            for r in registry.get("replaced", [])):
@@ -415,12 +491,18 @@ def artifact_entry(arm: str, model_id: str, platform: str = "",
     # registers (cells file= is the same file), so its bytes are that entry's.
     if best is None and arm.startswith("llama.cpp-"):
         return artifact_entry("llama.cpp", model_id, platform, model_file, captured,
-                              device=device, session_file=session_file, sha256=sha256)
+                              device=device, session_file=session_file, sha256=sha256, file_bytes=file_bytes)
     # A CPU row with a set number of threads (litert-lm-cpu-threads8) runs the file of the plain CPU row
     if best is None and _re.fullmatch(r"litert-lm-cpu-threads[0-9]+", arm):
         return artifact_entry("litert-lm-cpu", model_id, platform, model_file, captured,
-                              device=device, session_file=session_file, sha256=sha256)
+                              device=device, session_file=session_file, sha256=sha256, file_bytes=file_bytes)
     return best
+
+
+def size_by_sha256(sha256):
+    """The bytes of the model file with exactly this content ("sizes" in models/artifact-bytes.json), for records that do not say
+    how large their file is; None = not listed. The size alone: how much of the file a step reads is not known, so no bandwidth."""
+    return (_load_json(ARTIFACT_BYTES_JSON).get("sizes", {}).get(sha256) or {}).get("bytes")
 
 
 def artifact_bytes(arm: str, model_id: str, platform: str = "",
@@ -437,16 +519,17 @@ def artifact_bytes(arm: str, model_id: str, platform: str = "",
 
 def bandwidth_utilization(decode_tps, arm: str, model_id: str,
                           device_identifier: str, platform: str = "",
-                          model_file: str = "", captured: str = "", *, session_file: str = "", sha256: str = ""):
+                          model_file: str = "", captured: str = "", *, session_file: str = "",
+                          sha256: str = "", file_bytes=None):
     """-> dict(pct, bytes, artifact_bytes, streamed, gbps, basis) or None when
     any input is missing. pct = decode_tps * bytes / (gbps * 1e9) * 100, with
     bytes = the per-token figure (streamed_bytes if registered, else the
-    artifact). model_file / captured / session_file / sha256: artifact_entry."""
-    if not decode_tps or drafter_of(arm) == "on":       # one pass over the weights then gives several tokens
+    artifact). model_file / captured / session_file / sha256 / file_bytes: artifact_entry."""
+    if not decode_tps or drafter_of(arm) == "on":
         return None
     e = artifact_entry(arm, model_id, platform, model_file, captured,
                        device=device_identifier if arm.startswith("litert-lm") else "",
-                       session_file=session_file, sha256=sha256)
+                       session_file=session_file, sha256=sha256, file_bytes=file_bytes)
     gbps, basis, _ = bandwidth_ceiling(device_identifier, arm)
     nbytes = (e.get("streamed_bytes") or e.get("bytes")) if e else None
     if not nbytes or not gbps:
@@ -455,6 +538,17 @@ def bandwidth_utilization(decode_tps, arm: str, model_id: str,
             "bytes": nbytes, "artifact_bytes": e.get("bytes"),
             "streamed": bool(e.get("streamed_bytes")),
             "gbps": gbps, "basis": basis}
+
+
+def share_of_rows(decode_tps, arm: str, model_id: str, device_identifier: str, platform: str, model_file: str,
+                  captured: str, sha256: str = "", listed_file: str = "", file_bytes=None):
+    """bandwidth_utilization for the runs of one cell, asked by what their records say: the one lookup of the
+    leaderboard, the dashboard and the week's page. model_file / captured / sha256 / file_bytes: the records'; listed_file: the
+    list's file=, for a record that names none."""
+    named = model_file or listed_file
+    session = model_file if platform in ("mac", "ios") and arm.startswith("litert-lm") else ""
+    return bandwidth_utilization(decode_tps, arm, model_id, device_identifier, platform, named, captured,
+                                 session_file=session, sha256=sha256, file_bytes=file_bytes)
 
 
 def fmt_bw(u, estimate_mark: str = "~") -> str:
@@ -480,19 +574,19 @@ def fmt_bw(u, estimate_mark: str = "~") -> str:
 QWEN3_06B_APPLE_DYNAMIC_INT4 = "litert-community/Qwen3-0.6B/dynamic_wi4b32_afp32"
 REPLACED_FILE_LABELS = (
     ("litert-community/Qwen3-0.6B", "Qwen3-0.6B_dynamic_wi4b32_afp32.litertlm", "2026-10-31",
-     ("INT4 (dynamic, block-32 weights, FP32 act; GPU-graph build 2026-08-04)",),
-     "INT4 (dynamic, block-32 weights, FP32 act; GPU-composite export; Hub file of 2026-10-31)"),
+     ("INT4 (dynamic, block-32 weights, activations FP32, FP16 on a GPU; GPU-graph build 2026-08-04)",),
+     "INT4 (dynamic, block-32 weights, activations FP32, FP16 on a GPU; GPU-composite export; Hub file of 2026-10-31)"),
     ("litert-community/Qwen3-1.7B", "Qwen3_1.7B.litertlm", "2026-10-31",
-     ("INT8 (dynamic_wi8_afp32: int8 weights, FP32 act; CPU-recipe file)",),
-     "INT8 (dynamic_wi8_afp32: int8 weights, FP32 act; GPU-composite export; Hub file of 2026-10-31)"),
+     ("INT8 (dynamic_wi8_afp32: int8 weights, activations FP32, FP16 on a GPU; CPU-recipe file)",),
+     "INT8 (dynamic_wi8_afp32: int8 weights, activations FP32, FP16 on a GPU; GPU-composite export; Hub file of 2026-10-31)"),
     ("litert-community/Qwen3-4B", "qwen3_4b_mixed_int4.litertlm", "2026-10-31",
      ("INT4 (mixed, blockwise gs32)",),
-     "INT4 (dynamic, block-32 weights, FP32 act; GPU-composite export; Hub file of 2026-10-31)"),
+     "INT4 (dynamic, block-32 weights, activations FP32, FP16 on a GPU; GPU-composite export; Hub file of 2026-10-31)"),
     # The Mac16,9 records since 2026-10-31 carry Hub revisions bd472017, 8768ea43 and 8d42ab5f.
     # All resolve to bf1aba9ce8d96312…, the Hub file iPhone19,2 ran on 2026-12-01 UTC.
     (QWEN3_06B_APPLE_DYNAMIC_INT4, "Qwen3-0.6B_dynamic_wi4b32_afp32.litertlm", "2026-10-31",
-     ("INT4 (dynamic, block-32 weights, FP32 act; GPU-graph build 2026-08-04)",),
-     "INT4 (dynamic, block-32 weights, FP32 act; GPU-composite export; Hub file of 2026-10-31)"),
+     ("INT4 (dynamic, block-32 weights, activations FP32, FP16 on a GPU; GPU-graph build 2026-08-04)",),
+     "INT4 (dynamic, block-32 weights, activations FP32, FP16 on a GPU; GPU-composite export; Hub file of 2026-10-31)"),
 )
 
 
@@ -506,6 +600,13 @@ REWORDED_LABELS = (
     # the date, the Hub revision and the sha256 say which file it is
     (", external weights; Hub file of", "; Hub file of"),
     (", local candidate", ", not on the Hub"),
+    # afp32 in a LiteRT-LM file's name is what a CPU computes in. On a GPU the engine takes FP16 unless a setting or the file
+    # asks for more; its log says "System's default activation type for Text decoder is fp16". These two exports ask for it
+    *((f"FP32 act; GPU-composite export 2026-11-05 {commit}, Hub file's metadata, fp32 declared",
+       f"activations FP32; GPU-composite export 2026-11-05 {commit}, Hub file's metadata, fp32 declared")
+      for commit in ("main 54b7962", "65aafa4")),
+    ("FP32 act;", "activations FP32, FP16 on a GPU;"),
+    ("FP32 act)", "activations FP32, FP16 on a GPU)"),
 )
 
 
@@ -537,6 +638,7 @@ def corrected_quant(runtime: str, model_id: str, quant: str, row=None) -> tuple[
     timestamp) scopes REPLACED_FILE_LABELS; without it that correction is not
     applied. Returns (label, corrected?); a label in its current words alone (current_label) counts as not corrected.
     """
+    runtime = without_metal(runtime)
     quant = current_label(quant)
     if (runtime.startswith("litert-lm") and quant == "INT4 (QAT)"
             and any(name in model_id.lower() for name in ("gemma-4-e2b", "gemma-4-e4b"))):
@@ -639,7 +741,7 @@ def launch_rows(rows, counted=None):
             continue
         passes = [x.get(n) for n in MIDDLE_PASSES]
         row = x.get(last) if int(last) < 4 else None if None in passes else _middle_row(
-            passes, x.get("5"))
+            passes, x.get("5"), first=x.get("1"))
         flat += [r for r in (x.get("1"), row) if r is not None]
     if counted is None:
         return flat
@@ -647,7 +749,8 @@ def launch_rows(rows, counted=None):
     for began, passes in _places(flat):
         first, middle, fifth = ([r for n, r in passes if id(r) in counted and lo <= n <= hi] for lo, hi in ((0, 1), (2, 4), (5, 5)))
         if len(middle) > 1 or middle and fifth:
-            middle = [_middle_row(middle, *fifth or [None], False, began)]
+            cold = next((r for n, r in passes if n == 1), None)
+            middle = [_middle_row(middle, *fifth or [None], False, began, cold)]
         out += first + middle
     return out
 
@@ -664,7 +767,13 @@ def _places(rows):
     stands for itself: a launch's row; on Android, where the phone rests before the one pass that counts; ExecuTorch on the Mac, where
     its program is started for every run (_alone)."""
     out, began = [], None
-    for r in sorted(rows, key=lambda r: (r.get("timestamp") or "", r.get("cold_run") != "True")):   # short passes end in one second
+    # In a Mac JSONL file the passes are appended in order. The next launch can start in the
+    # same second as the previous one's last pass. Sorting cold passes first would move that pass.
+    def key(r):
+        appended = r.get("platform") == "mac" and str(r.get("source") or "").endswith((".jsonl", ".jsonl.attempt1"))
+        return r.get("timestamp") or "", not appended and r.get("cold_run") != "True"
+
+    for r in sorted(rows, key=key):
         plat, when, cold = r.get("platform"), r.get("timestamp") or "", r.get("cold_run") == "True"
         if (r.get("counted_pass") or COUNTED_PASSES in r or plat not in ("mac", "ios", "linux", "windows")
                 or _alone(r)):
@@ -680,7 +789,72 @@ def _places(rows):
     return out
 
 
-def _middle_row(passes, fifth, whole=True, began=None):
+def without_short_launches(rows):
+    """The rows of one session without its launches of two or three passes, where it has one of four or more; else all of them. For the
+    Mac and the iPhone, whose records do not name their pass. A session there begins with an anchor row of three passes, the measure of
+    how far the device drifts from session to session. It is the same runtime, model and task as one of the rows to come, and would give
+    that runtime alone a launch more. The passes made count, valid or not; a launch of one pass is in no median of later passes. A launch
+    with a pass that ended badly stays, whatever its length: one of four that dies in its third looks like the anchor, and the row has to
+    say that a run failed."""
+    from run_flags import ended
+    if not rows or rows[0].get("platform") not in ("mac", "ios"):
+        return rows
+    launches = [(passes[-1][0], passes) for _, passes in _places(rows)]
+    if max(made for made, _ in launches) < 4:
+        return rows
+    short = {id(r) for made, passes in launches if made in (2, 3) and not any(ended(r) for _, r in passes) for _, r in passes}
+    return [r for r in rows if id(r) not in short]
+
+
+SLOWED = .9     # a counted pass under this share of the pass right before it in the same launch: the device slowed down
+
+
+def slowed_down(rows, counted, metric, least_ms=0):
+    """Did the device slow down within its launches? -> (how much of the speed of the pass right before it a counted pass had, the middle one of the
+    launches; the best pass of each launch; the last counted pass of each, or the launch's number where that is lower), the last two as (middle, lowest, highest) in multiples of the number's
+    own speed. None = it held its speed (SLOWED), or no counted pass has one before it.
+
+    rows: every pass of the number's session, each as it was recorded; counted: the rows a number reads (launch_rows). The passes of a launch are those with one
+    start time, and on a Mac, an iPhone and Linux those from one cold pass to the next. llama-bench has its repetitions in one row (decode_tps_before, and on a
+    computer decode_tps_counted, prefill_tps_counted).
+    ExecuTorch on the Mac starts its program for every pass. A time to the first token is read as a speed; it has to be `least_ms` longer besides."""
+    launches, began, mine = [], None, {id(p) for r in counted for p in (r.get(COUNTED_PASSES) or [r])}
+
+    def place(r):
+        n = str(r.get("launch_pass") or "")
+        return r.get("timestamp") or "", int(n) if n.isdigit() else 0, r.get("cold_run") != "True"
+    for r in sorted((p for r in rows for p in (r.get(COUNTED_PASSES) or [r])), key=place):
+        when, cold = r.get("timestamp") or "", r.get("cold_run") == "True"
+        alone = _alone(r)
+        if began is None or alone or cold or r.get("platform") in ("android", "windows") and when != began:
+            launches.append([])
+        began = when
+        if metric == "decode_tps" and float(r.get("decode_tps_before") or 0):
+            launches[-1].append((float(r["decode_tps_before"]), False))
+        several = str(r.get(f"{metric}_counted") or "").split()
+        if several:     # llama-bench on a computer: each of the repetitions whose middle one is the launch's number
+            launches[-1] += [(float(v), id(r) in mine) for v in several]
+            continue
+        value = float(r.get(metric) or 0)
+        launches[-1].append((1000 / value if metric == "ttft_ms" else value, id(r) in mine) if value else (0, False))
+    falls, best, last, numbers = [], [], [], []
+    for passes in launches:
+        used = [v for v, counts in passes if counts]
+        if not used:
+            continue
+        pairs = [(before, now) for (before, _), (now, counts) in zip(passes, passes[1:]) if counts and before]
+        if pairs:
+            falls.append(min(now / before if metric != "ttft_ms" or 1000 / now - 1000 / before > least_ms else 1 for before, now in pairs))
+        best.append(max(used + [before for before, _ in pairs]))
+        numbers.append(_statistics.median(used))
+        last.append(min(used[-1], numbers[-1]))     # a phone that recovered on its last pass: the number itself is the lower end
+    if not falls or _statistics.median(falls) >= SLOWED:
+        return None
+    number = _statistics.median(numbers)
+    return (_statistics.median(falls), *(tuple(f(speeds) / number for f in (_statistics.median, min, max)) for speeds in (best, last)))
+
+
+def _middle_row(passes, fifth, whole=True, began=None, first=None):
     """One row for the counted passes of a launch.
 
     Each of PASS_METRICS is the middle one of theirs; empty where a pass lacks it, if the launch has to be `whole`. What is wrong with
@@ -696,12 +870,24 @@ def _middle_row(passes, fifth, whole=True, began=None):
     row["thermal_initial"] = next((r["thermal_initial"] for r in passes if r.get("thermal_initial") not in (None, "", "nominal")),
                                   passes[-1].get("thermal_initial") or "")
     row[COUNTED_PASSES], row[LATER_GAIN] = passes, {}
+    row["first_pass"] = first     # never counted, kept for the speed before the counted passes
     for metric in PASS_METRICS:
         values, after = [v for r in passes if (v := float(r.get(metric) or 0))], float((fifth or {}).get(metric) or 0)
         middle = _statistics.median(values) if values and (len(values) == len(passes) or not whole) else ""
         row[metric] = str(middle)
         if middle and after:
             row[LATER_GAIN][metric] = middle / after if metric == "ttft_ms" else after / middle
+    if any(r.get("ttft_how") == "estimate" for r in passes):      # one pass that nobody timed makes the middle one an estimate too
+        row["ttft_how"] = "estimate"
+        for key in ("ttft_least_ms", "ttft_most_ms"):
+            ends = [r.get(key if r.get("ttft_how") == "estimate" else "ttft_ms") for r in passes]
+            row[key] = str(_statistics.median(map(float, ends))) if all(ends) else ""
+    for key in ("ttft_engine_ms", "ttft_before_ms"):
+        row[key] = str(_statistics.median(float(r[key]) for r in passes)) if all(r.get(key) for r in passes) else ""
+    open_reply = any(r.get("reply_least_tps") for r in passes)      # one pass with a span gives the middle one a span
+    for key in ("reply_tps", "reply_least_tps", "reply_most_tps"):
+        values = [r.get(key if r.get("reply_least_tps") else "reply_tps") for r in passes]
+        row[key] = str(_statistics.median(map(float, values))) if all(values) and (open_reply or key == "reply_tps") else ""
     return row
 
 

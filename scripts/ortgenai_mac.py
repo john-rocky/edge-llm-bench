@@ -81,6 +81,7 @@ import os
 if os.environ.get("ORTGENAI_TELEMETRY_COMPARISON") != "1":
     os.environ.setdefault("ORT_DISABLE_TELEMETRY", "1")
 
+from engine_settings import settings
 import argparse  # noqa: E402
 import ctypes
 import datetime as dt
@@ -112,6 +113,7 @@ import program_names
 
 REPO = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(REPO / "android" / "bench"))
+from mac_host_busy import before_launch, between, gpu_before_launch, gpu_between, gpu_moment, moment, own_seconds  # noqa: E402
 from parsers import text_integrity  # noqa: E402  (the Android runner's lexical screen)
 
 STAMP = "ortgenai-mac-v1-2026-10-07"
@@ -447,7 +449,8 @@ def worker(args):
     The result file is rewritten after every run: a process that dies in run k leaves runs
     1..k-1. --timeout bounds the load with run 1, then each later run on its own."""
     signal.alarm(args.timeout)
-    payload = {"pid": os.getpid(), "ok": False, "runs": []}
+    plan = settings("ort", args.context_tokens, args.telemetry, args.backend)
+    payload = {"pid": os.getpid(), "ok": False, "runs": [], "engineSettings": plan.record}
 
     def save():
         tmp = args.worker_result.with_name(args.worker_result.name + ".tmp")
@@ -466,10 +469,10 @@ def worker(args):
         t = time.perf_counter()
         import onnxruntime_genai as og
         payload["importSeconds"] = time.perf_counter() - t
-        if args.telemetry == "off":
+        if plan.record.get("disable_telemetry_events"):
             og.disable_telemetry_events()
         payload["genai"] = {"version": og.__version__, "commit": og.__commit__}
-        if args.backend == "webgpu":
+        if "register_execution_provider_library" in plan.record:
             import onnxruntime_ep_webgpu as webgpu_ep
             name, lib = webgpu_ep.get_ep_name(), webgpu_ep.get_library_path()
             og.register_execution_provider_library(name, lib)
@@ -493,7 +496,7 @@ def worker(args):
                 signal.alarm(args.timeout)
             t = time.perf_counter()
             templated = tokenizer.apply_chat_template(json.dumps([{"role": "user", "content": prompt}]),
-                                                      add_generation_prompt=True)
+                                                      **plan.template)
             ids = tokenizer.encode(templated)
             prompt_seconds = time.perf_counter() - t
             if k == 1:
@@ -503,7 +506,7 @@ def worker(args):
             # a new generator per run: its KV cache (max_length) is allocated and zero-filled here
             t = time.perf_counter()
             params = og.GeneratorParams(model)
-            params.set_search_options(max_length=args.context_tokens, do_sample=False)
+            params.set_search_options(**plan.options)
             generator = og.Generator(model, params)
             generator_seconds = time.perf_counter() - t
             if k == 1:
@@ -511,6 +514,7 @@ def worker(args):
             r0 = resource.getrusage(resource.RUSAGE_SELF)
             print(f"READY {k}", flush=True)
             answer("GO")
+            began = moment(own_seconds())
             t0 = time.perf_counter()
             generator.append_tokens(ids)
             t1 = time.perf_counter()
@@ -523,6 +527,7 @@ def worker(args):
                 if first_text is None and stream.decode(tokens[-1]):
                     first_text = time.perf_counter() - t0
             t_end = time.perf_counter()
+            load = between(began, moment(own_seconds()))
             r1 = resource.getrusage(resource.RUSAGE_SELF)
             print(f"DONE {k}", flush=True)
             hit_eos = bool(tokens) and tokens[-1] in eos
@@ -534,7 +539,7 @@ def worker(args):
                 generationWallSeconds=t_end - t0, stepSeconds=steps, tokens=tokens,
                 generatedTokenCount=len(tokens), hitEos=hit_eos, sequenceLength=int(generator.token_count()),
                 stopReason="stop" if hit_eos else ("length" if len(tokens) >= budget else "max_length"),
-                cpuSecondsDuringGeneration=(r1.ru_utime - r0.ru_utime) + (r1.ru_stime - r0.ru_stime),
+                cpuSecondsDuringGeneration=(r1.ru_utime - r0.ru_utime) + (r1.ru_stime - r0.ru_stime), hostLoad=load,
                 text=tokenizer.decode(tokens[:-1] if hit_eos else tokens)))
             save()
             del generator, params  # this run's KV cache goes before the next run allocates its own
@@ -662,16 +667,16 @@ def run_cell(args, prompt, budget, quant, libs):
                    "--context-tokens", str(args.context_tokens), "--telemetry", args.telemetry,
                    "--runs", str(args.runs), "--timeout", str(args.timeout)]
     cmd = [sys.executable, str(Path(__file__).resolve()), *worker_args]
-    env = dict(os.environ, PYTHONUNBUFFERED="1", HF_HUB_OFFLINE="1")
+    env = dict(os.environ, PYTHONUNBUFFERED="1")
     for key in ("ORT_DISABLE_TELEMETRY", "ORTGENAI_TELEMETRY_COMPARISON", "ORTGENAI_ORT_VERBOSE_LOGGING",
                 "OPENAI_API_KEY", "ANTHROPIC_API_KEY", "GEMINI_API_KEY", "XAI_API_KEY", "OPENROUTER_API_KEY"):
         env.pop(key, None)
-    if args.telemetry == "off":
-        env["ORT_DISABLE_TELEMETRY"] = "1"
-    else:
+    env.update(args.plan.env)
+    if args.telemetry != "off":
         env["ORTGENAI_TELEMETRY_COMPARISON"] = "1"
     if args.ort_verbose:
         env["ORTGENAI_ORT_VERBOSE_LOGGING"] = "1"
+    look = {"hostLoad": before_launch(), "hostGpu": gpu_before_launch()}
     spawn_host = host_snapshot(quiet_label=args.quiet_label)
     tdir_before = telemetry_dir_manifest(args.telemetry_dir)
     start = time.monotonic()
@@ -700,6 +705,7 @@ def run_cell(args, prompt, budget, quant, libs):
                 r = runs.setdefault(k, {"segmentStart": segment})
                 r["before"] = host_snapshot(proc.pid, args.quiet_label)
                 r["gpuReady"] = gpu_time_ns(proc.pid)
+                r["gpuOthers"] = gpu_moment()       # without this process and the engine, its child
                 info = sampler.read()
                 r["afterLoad"] = info.ri_phys_footprint if info else None
                 sampler.begin()
@@ -710,6 +716,7 @@ def run_cell(args, prompt, budget, quant, libs):
                 r["footprints"] = sampler.end()
                 r["lifetimeMax"] = sampler.lifetime_max
                 r["gpuDone"] = gpu_time_ns(proc.pid)
+                r["gpuBeside"] = gpu_between(r["gpuOthers"], gpu_moment())
                 r["after"] = host_snapshot(proc.pid, args.quiet_label)
                 r["elapsed"] = time.monotonic() - r["segmentStart"]
                 if k < args.runs:
@@ -792,6 +799,7 @@ def run_cell(args, prompt, budget, quant, libs):
         ok = (d is not None and finite and 0 < n <= budget and text_ok and witness_ok
               and sampler.socket_max == 0 and (args.telemetry == "on" or telemetry_clean))
         conditions = {
+            "engineSettings": {**args.plan.record, **data.get("engineSettings", {})},
             "contextTokens": args.context_tokens, "contextBudget": args.context_tokens,
             "outputTokenBudget": budget, "maxOutputTokens": budget, "sampler": "greedy",
             "searchOptions": {"max_length": args.context_tokens, "do_sample": False,
@@ -815,6 +823,9 @@ def run_cell(args, prompt, budget, quant, libs):
         version = prompt_version(args.task)
         if version:
             conditions["promptVersion"] = version
+        for key, read in (("hostLoad", d and d.get("hostLoad")), ("hostGpu", r.get("gpuBeside"))):
+            if known := {**look[key], **({"pass": read} if read else {})}:
+                conditions[key] = known
         if args.campaign_note:
             conditions["campaignNote"] = args.campaign_note
         if args.overlay_obj is not None:
@@ -1048,8 +1059,10 @@ def main():
     # the weights the engine loads: model.onnx plus its external data file where the folder has one
     args.model_bytes = sum(args.model_files[n]["bytes"] for n in ("model.onnx", "model.onnx.data") if n in args.model_files)
     libs = engine_libraries()
-    reason = staging_reason(args.model_dir, args.overlay_obj)
-    stage, args.staging = stage_folder(args.model_dir, args.overlay_obj, reason) if reason else (None, None)
+    args.plan = settings("ort-host", args.telemetry, args.overlay_obj)
+    overlay = args.plan.options.get("genaiConfigOverlay")
+    reason = staging_reason(args.model_dir, overlay)
+    stage, args.staging = stage_folder(args.model_dir, overlay, reason) if reason else (None, None)
     args.engine_dir = stage or args.model_dir
     try:
         return 0 if run_cell(args, prompt, budget, quant, libs) else 1

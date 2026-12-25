@@ -7,10 +7,11 @@ LiteRT-LM runs the pinned Python package's own benchmark (scripts/litertlm_packa
 one process (one cold, three warm), on the native-benchmark task only: for a text prompt the package reports the
 speed of the last prefill turn alone, which is not the prompt's. The report names a faster engine on that task only.
 
+LiteRT-LM keeps its CPU weight cache. A full start that writes it runs before the questions and does not count.
 Before anything is measured, each engine answers the four short questions of answer_check.py. A file that gives no usable
 answers is not measured: its speed says nothing.
 
-On that task each engine starts three times, the two in turns: A B, B A, A B. compare_starts.py has the rule: which runs
+On that task each engine has three counted starts, the two in turns: A B, B A, A B. compare_starts.py has the rule: which runs
 make the number of a start, and when one engine may be called faster. A start in which other programs used the engine's
 cores does not count, and its round runs once more with both engines.
 
@@ -26,6 +27,7 @@ import functools
 import hashlib
 import http.client
 import json
+from engine_settings import reported, settings
 import math
 import statistics
 import os
@@ -51,6 +53,7 @@ import build_summary
 import compare
 import compare_screen
 import compare_starts
+import cpu_weights
 import gen_task_prompts
 import linux_engines as engines
 import litertlm_context
@@ -65,6 +68,7 @@ import record_truth
 import render_leaderboard
 import run_mac_matrix as matrix
 import stored_reply
+from stored_reply import word_slips
 import validate_cells
 
 sys.path.insert(0, str(matrix.REPO))
@@ -77,11 +81,11 @@ PROMPT, BUDGET = gen_task_prompts.PROMPTS[TEXT]
 CONTEXT = 2048  # tokens; in the benchmark another length where LiteRT-LM's file is made for one (context_of)
 RUNS, STARTS = compare_starts.RUNS, compare_starts.STARTS
 # A quiet machine: other programs take at most this part of the engine's cores, right before a start and in each of its runs
-# that count. Not render_leaderboard.BESIDE_CPU there: on a quiet machine with 8 cores this share was 2 to 6 %, up to half a core, so
+# that count. Not what an order asks for (order_line): on a quiet machine with 8 cores this share was 2 to 6 %, up to half a core, so
 # quiet starts would not count. The load of the last minute also counts what waits for a core or a disk. It is read before the first start
 # only: later it is the load of the start before.
 OTHERS_PERCENT, LOAD_PER_CORE = 10, 0.25
-# From render_leaderboard.BESIDE_CPU cores of other programs on, a speed stands and an order needs a larger lead or is none. So the
+# From order_line() cores of other programs on, a speed stands and an order needs a larger lead or is none. So the
 # first start of the benchmark waits this many seconds for less than that, and each later one the second number. Then it runs all the
 # same. The long text runs in one start, which gives no order, and so does the benchmark with --quick: they wait for nothing.
 FOR_AN_ORDER = 300, 30
@@ -184,12 +188,16 @@ def plan_starts(tasks, rounds):
             + [(place, number) for number in range(1, rounds + 1) for place in compare_starts.in_turns(native, number)])
 
 
+def start_seconds(size, threads):
+    """Estimate a full CPU benchmark start from the file size in bytes."""
+    return LOAD_SECONDS + RUNS * (RUN_SECONDS + THREAD_SECONDS_PER_GB * size / 1e9 / threads)
+
+
 def usual_seconds(files, sides, threads):
     """Roughly how long a comparison takes on a quiet machine. sides: of each start."""
-    size = {compare_screen.side(file): file["bytes"] / 1e9 for file in files}
-    pause = 60 if max(size.values()) * 1e9 > model_list.HEAVY_BYTES else PAUSE
-    return len(files) * QUESTION_SECONDS + sum(
-        pause + LOAD_SECONDS + RUNS * (RUN_SECONDS + THREAD_SECONDS_PER_GB * size[one] / threads) for one in sides)
+    size = {compare_screen.side(file): file["bytes"] for file in files}
+    pause = 60 if max(size.values()) > model_list.HEAVY_BYTES else PAUSE
+    return len(files) * QUESTION_SECONDS + sum(pause + start_seconds(size[one], threads) for one in sides)
 
 
 def threads_line(device, conditions):
@@ -262,13 +270,20 @@ def plan_and_run(args, model, known, screen):
     host, conditions = machine() if on_linux() else (None, {})
     threads = conditions.get("cpuThreads")
     sides = {(file["runtime"], file["model_id"]): compare_screen.side(file) for file in files}
+    litert = any(f["runtime"] == engines.LITERT for f in files)
+    builds = compare.cpu_cache_plan(files, lambda f: cache_for(f, releases[engines.LITERT]), args.dry_run, args.fetch) if litert else []
+    planned = [sides[tuple(requested[place][:2])] for place, _ in starts]
+    planned.extend(compare_screen.side(f) for f in builds)
     nobody = compare.no_winner_lines(args, model, known, PLATFORM, runtimes, files, starts=rounds)
     print("\n".join(nobody))
     screen.plan(model, args.set, files, left_out, {file["runtime"]: releases[file["runtime"]]["tag"] for file in files},
                 "".join(f"{lines[place]} start={number}\n" for place, number in starts),
                 f"on this CPU: {cpu_name()}" if on_linux() else "", threads and threads_line(host, conditions), threads,
-                usual_seconds(files, [sides[tuple(requested[place][:2])] for place, _ in starts], threads or USUAL_THREADS), args.now, nobody,
+                usual_seconds(files, planned, threads or USUAL_THREADS), args.now, nobody,
                 compare.slower_forms(files, {file["runtime"]: releases[file["runtime"]]["tag"] for file in files}, "linux", tasks=[NATIVE, TEXT]))
+    if litert:
+        print(compare.cpu_cache_line(builds))
+        screen.say(compare.cpu_cache_line(builds))
     for file in files:
         if file.get("fixed_context", CONTEXT) < no_winner.NEEDED:
             raise ValueError(f"{file['ref']} is made for {file['fixed_context']:,} tokens, and the benchmark needs {no_winner.NEEDED:,}. "
@@ -521,10 +536,15 @@ def busy_words(load, busy, programs, cores, first):
     return (f"its load is {load[0]:.1f}, " if first else "") + now, f"Quiet is {quiet} at most.{where}"
 
 
+def order_line():
+    """From how many cores of other programs on an order needs a larger lead or is none (devices/other-programs.tsv)."""
+    return render_leaderboard.cores_beside("linux", "CPU")
+
+
 def beside_words(busy, programs):
     """What other programs take on a quiet machine, and what that means for the report."""
     names = ", ".join(f"{name} {used:.1f}" for name, used in program_names.mask([p for p in programs if p[1] >= 0.1]))
-    return (f"other programs take {busy:.1f} processor threads{f' ({names})' if names else ''}. From {render_leaderboard.BESIDE_CPU:g} on "
+    return (f"other programs take {busy:.1f} processor threads{f' ({names})' if names else ''}. From {order_line():g} on "
             "the report may not say which engine is faster.")
 
 
@@ -539,7 +559,7 @@ def gate(max_wait, now=False, cores=USUAL_THREADS, first=True, patience=0):
         load = os.getloadavg()
         print(f"load average {load[0]:.2f} {load[1]:.2f} {load[2]:.2f}, busy cores {busy:.2f}", flush=True)
         quiet = busy <= cores * OTHERS_PERCENT / 100 and (not first or load[0] <= cores * LOAD_PER_CORE)
-        beside = patience and round(busy, 3) >= render_leaderboard.BESIDE_CPU      # as the record keeps it
+        beside = patience and round(busy, 3) >= order_line()      # as the record keeps it
         waited, (what, limits) = time.monotonic() - begun, busy_words(load, busy, programs, cores, first)
         if now or quiet and (not beside or waited >= patience):
             if not quiet:
@@ -606,15 +626,15 @@ def request(sock, route, payload=None):
         connection.close()
 
 
-def llama_request(task, thinking):
-    options = dict(temperature=0, cache_prompt=False, stream=False)
+def llama_plan(task, thinking):
     if task == NATIVE:
-        # Raw token IDs bypass tokenization and chat templating. Decode on the filled context.
-        return "/completion", dict(options, prompt=[1] * 1024, n_predict=BUDGET, ignore_eos=True)
-    if thinking is not None:
-        options["chat_template_kwargs"] = {"enable_thinking": thinking}
-    return "/v1/chat/completions", dict(options, messages=[dict(role="user", content=PROMPT)],
-                                        max_tokens=BUDGET)
+        return settings("request", "native", None, BUDGET)
+    return settings("request", "text", PROMPT, BUDGET, thinking)
+
+
+def llama_request(task, thinking):
+    plan = llama_plan(task, thinking)
+    return plan.endpoint, plan.options
 
 
 def llama_result(task, response):
@@ -643,10 +663,10 @@ def llama_server(argv, env, log, wait):
     """A server that is ready: (its socket, its process, what wait() read before it started, the open log, its memory)."""
     with tempfile.TemporaryDirectory() as temp, log.open("x") as stream:
         sock = Path(temp) / "server.sock"
-        cmd = [*argv, "--host", str(sock), "--offline", "--device", "none", "-ngl", "0",
-               "-np", "1", "--no-warmup", "--no-cache-prompt",
-               "--cache-ram", "0", "--no-context-shift", "--jinja", "--reasoning-format", "none", "--spec-type", "none"]
+        plan = settings("server", "linux", prefix=argv, host=sock)
+        cmd = plan.args
         launch = wait()
+        launch["engineSettings"] = plan.record
         server = Popen(cmd, env=env, cwd=temp, stdout=stream, stderr=subprocess.STDOUT)
         memory = Memory(server.pid)
         try:
@@ -683,8 +703,10 @@ def llama_server(argv, env, log, wait):
 def llama_runs(argv, env, task, thinking, log, wait, cpus):
     """(metrics, reply, what the records keep of the launch and of this run, its memory, cold) of each run. wait: gate(), with
     its words."""
-    route, payload = llama_request(task, thinking)
+    body = llama_plan(task, thinking)
+    route, payload = body.endpoint, body.options
     with llama_server(argv, env, log, wait) as (sock, server, launch, stream, memory):
+        launch["engineSettings"].update(body.record)
         made = request(sock, "/props")["default_generation_settings"]["n_ctx"]
         others = Others(cpus, server.pid)
         for i in range(RUNS):
@@ -706,11 +728,13 @@ def text_tokens(sock, thinking):
 
 def llama_answers(argv, env, log, thinking):
     """([(text, did the limit cut it)]: llama.cpp's answers to the short questions, the tokens of the long text)."""
-    with llama_server(argv, env, log, dict) as (sock, *_):
-        choices = [request(sock, "/v1/chat/completions", {
-            "messages": [{"role": "user", "content": question}], "temperature": 0, "max_tokens": answer_check.LIMIT,
-            "cache_prompt": False, "chat_template_kwargs": {"enable_thinking": False}})["choices"][0]
-            for question, _ in answer_check.QUESTIONS]
+    with llama_server(argv, env, log, dict) as (sock, _, launch, stream, _):
+        choices = []
+        for question, _ in answer_check.QUESTIONS:
+            body = settings("request", "answers", question, answer_check.LIMIT)
+            choices.append(request(sock, body.endpoint, body.options)["choices"][0])
+        launch["engineSettings"].update(body.record)
+        print("\nANSWER_SETTINGS " + json.dumps(launch), file=stream, flush=True)
         length = text_tokens(sock, thinking)
     return [(choice["message"].get("content") or "", choice.get("finish_reason") == "length") for choice in choices], length
 
@@ -761,15 +785,18 @@ def ask(directory, file, program, path, conditions, thinking):
     name = compare_screen.with_file(compare_screen.NAMES[runtime], file)
     print(f"=== QUESTIONS {name} ===", flush=True)
     argv, env = engine_command(runtime, program, path, conditions, ASKS)
+    if runtime == engines.LITERT:
+        argv += ["--cache-dir", str(conditions["weights"])]
     log = directory / f"{compare_screen.side(file)}-questions.log"
     try:
         texts, length = llama_answers(argv, env, log, thinking) if runtime == engines.LLAMA else (litert_answers(argv, env, log), None)
     except NoAnswer as exc:
         print(f"answers: none: {exc}", flush=True)
         return f"{compare_screen.NAMES[runtime]} with {file['ref']}: {exc}"
+    how = reported(log.read_text(errors="replace"), "ANSWER_SETTINGS ")
     answers = compare_starts.judged_answers(texts)
     with (directory / f"{compare_screen.side(file)}.answers.json").open("x") as stream:
-        json.dump({"runtime": runtime, "file": file["ref"], "answers": answers, **({"textTokens": length} if length else {})},
+        json.dump({"runtime": runtime, "file": file["ref"], "answers": answers, "conditions": how, **({"textTokens": length} if length else {})},
                   stream, indent=2)
     wrong = "".join(f' Wrong: {compare_starts.said(answer)} to "{answer["question"]}"' for answer in answers if not answer["right"])
     if compare_starts.one_answer([answer["text"] for answer in answers]):
@@ -852,7 +879,7 @@ def litert_results(output, runs=RUNS):
 
 
 def litert_runs(argv, env, log, wait, cpus, asked=CONTEXT, fixed=None):
-    """Four runs of the package's own benchmark in one process, which reads and writes no weight cache. What the other
+    """Four runs of the package's own benchmark in one process, with its own weight cache. What the other
     programs did in a run is read when its line comes. asked, fixed: made_context."""
     cmd = [*argv, "--prefill", "1024", "--decode", str(BUDGET), "--runs", str(RUNS)]
     output, seen = [], []
@@ -881,7 +908,7 @@ def litert_runs(argv, env, log, wait, cpus, asked=CONTEXT, fixed=None):
         raise ValueError(f"LiteRT-LM did not finish its {RUNS} runs in {compare_screen.minutes(START_SECONDS)}")
     if code or len(seen) < RUNS:
         raise StartDied(f"LiteRT-LM ended after {len(seen)} of its {RUNS} runs (exit code {code})")
-    launch = dict(launch, **launch_checks("".join(output), asked, fixed))
+    launch = dict(launch, **reported("".join(output), RUN_MARK), **launch_checks("".join(output), asked, fixed))
     for i, (metrics, (run, reads)) in enumerate(zip(list(litert_results("".join(output))), seen)):
         yield metrics, None, dict(launch, **run), reads, i == 0
 
@@ -892,7 +919,7 @@ def text_check(text):
     verdict, slips = parsers.text_integrity(text), len(word_slips(text))
     flags = [flag for flag, found in (
         ("text-empty-or-degenerate", "text-empty-or-degenerate" in verdict["flags"]
-         or slips >= 2 and slips * WORDS_PER_SLIP > len(text.split())),
+         or stored_reply.garbled(text, slips)),
         ("text-off-task-screen", stored_reply.off_task(text) or no_answer_in_words(text)),
         ("text-repetition-loop", "text-repetition-loop" in verdict["flags"] or stored_reply.repeats(text))) if found]
     return dict(verdict, status="FAIL" if flags else "PASS", flags=flags, wordSlips=slips)
@@ -910,31 +937,6 @@ def no_answer_in_words(text):
     words = re.findall("[a-z]+", text.lower())
     return stored_reply.latin(text) and len(QUESTION & set(words)) < 2 and (
         2 * sum(word in FILLER for word in words) > len(words) or 25 * sum(word in SMALL for word in words) <= len(words))
-
-
-# A reply of up to 199 words fails with two different slips, one of up to 299 words with three. Of 1,946 pieces of plain English
-# with 190 words each, one had two.
-WORDS_PER_SLIP = 100
-NEVER_AFTER_AN_ARTICLE = set("the a an of is was are were be been with from as that this these those it they we you he she than but".split())
-RARELY_AFTER_AN_ARTICLE = set("on in at by to for not then if and or".split())  # "an on device model", "a to do list", "a and b"
-NEVER_TWICE = set("of and or with from as at if but not than then they we this these those are were been".split())
-
-
-def word_slips(text):
-    """The different slips in the order of the words: an article right before a word that cannot follow it ("the of", "a the"),
-    and a small word twice in a row ("of of"). A text of words in random order has many. What one writer always does counts
-    once: the words of RARELY_AFTER_AN_ARTICLE are one slip together. "Model A and model B" and "the IT team" are none."""
-    words = re.findall(r"[A-Za-z]+(?:[-'\u2019\u2010\u2011][A-Za-z]+)*|[^\sA-Za-z]", text)
-    slips = set()
-    for word, after in zip(words, words[1:]):
-        if word in ("the", "The", "a", "an", "An"):
-            if after in NEVER_AFTER_AN_ARTICLE:
-                slips.add(f"the {after}")
-            elif after in RARELY_AFTER_AN_ARTICLE:
-                slips.add("the on")
-        elif after in NEVER_TWICE and word.lower() == after:
-            slips.add(f"{after} {after}")
-    return slips
 
 
 def check_metrics(metrics, task, context=CONTEXT):
@@ -957,7 +959,7 @@ def engine_command(runtime, program, path, conditions, script=INSTRUMENT):
     """(how an engine starts with a file on the comparison's cores and with its context, its environment). script: what drives
     LiteRT-LM."""
     threads, context = str(conditions["cpuThreads"]), str(conditions["contextTokens"])
-    words = ([str(program), "-m", str(path), "-t", threads, "-tb", threads, "-c", context] if runtime == engines.LLAMA else
+    words = (settings("server", "prefix", str(path), prefix=[str(program)], threads=threads, context=context).args if runtime == engines.LLAMA else
              [sys.executable, str(script), "--model", str(path), "--threads", threads, "--context", context])
     return ["taskset", "-c", conditions["cpusAllowedList"], *words], engines.engine_env(runtime, program)
 
@@ -979,6 +981,8 @@ def capture(directory, plan, file, task, conditions, device, thinking, asset, en
         conditions["promptCache"] = False
         instrument = program.name
     else:
+        weights = cpu_weights.Launch(cache_for(file, asset))
+        cmd += ["--cache-dir", str(weights.directory)]
         runs = litert_runs(cmd, env, log, wait, cpus, conditions["contextTokens"], file.get("fixed_context"))
         sampler = "engine-default"
         instrument = INSTRUMENT.name
@@ -1019,6 +1023,11 @@ def capture(directory, plan, file, task, conditions, device, thinking, asset, en
         records.append(record)
     if len(records) != RUNS or len({r["metrics"]["promptTokenCount"] for r in records}) != 1:
         raise ValueError(f"{task}: incomplete runs or inconsistent prefill counts")
+    if runtime == engines.LITERT:
+        try:
+            weights.finish(log, records, preparing=start["start"] == 0)
+        except ValueError as exc:
+            raise StartDied(str(exc).rstrip(".")) from exc
     with log.with_suffix(".jsonl").open("x") as stream:
         for record in records:
             print(json.dumps(record, allow_nan=False), file=stream)
@@ -1060,6 +1069,10 @@ def turns(starts, tasks, busy):
     yield from [(place, number, True) for place, number in starts if (tasks[place], number) in rounds]
 
 
+def cache_for(file, asset):
+    return cpu_weights.folder(asset["tag"], asset["artifact_sha256"], file["sha256"])
+
+
 def measure(args, directory, plan, manifest, files, rows):
     cells = [(rt, mid, task) for _, rt, mid, task, _ in rows]
     tasks, busy = [task for _, _, task in cells], []
@@ -1076,8 +1089,22 @@ def measure(args, directory, plan, manifest, files, rows):
     hashes = {}
     with tempfile.TemporaryDirectory() as temp:
         binaries = {rt: engines.install(rt, releases[rt], Path(temp)) for rt in runtimes}
-        asked = [ask(directory, file, binaries[rt][0], matrix.artifact_path(plan / "models", file), conditions, manifest.get("thinking"))
-                 for (rt, _), file in sorted(files.items())]
+        asked = []
+        for (rt, _), file in sorted(files.items()):
+            path = matrix.artifact_path(plan / "models", file)
+            how = conditions
+            if rt == engines.LITERT:
+                directory_for_weights = cache_for(file, releases[rt])
+                cpu_weights.remember(directory_for_weights, compare.source_of(file) / file["file"])
+                if cpu_weights.missing(directory_for_weights, path):
+                    cpu_weights.require_space(file["bytes"], compare.SPARE_BYTES)
+                    print(cpu_weights.NOTE, flush=True)
+                    records = capture(directory, plan, file, NATIVE, conditions, device, manifest.get("thinking"),
+                                      releases[rt], binaries[rt], args.max_wait, args.now,
+                                      dict(start=0, starts=manifest["starts"], repeated=False, startPlace=0))
+                    hashes.update({r["id"]: file["sha256"] for r in records})
+                how = dict(conditions, weights=directory_for_weights)
+            asked.append(ask(directory, file, binaries[rt][0], path, how, manifest.get("thinking")))
         if any(asked):
             raise ValueError(f"no usable answers: {' '.join(filter(None, asked))}")
         left_out = too_long(directory, files, cells)
@@ -1260,7 +1287,7 @@ def order_of(found, one, other, cells):
         or next(filter(None, (unsteady(found.counts[cell], name) for cell, name in zip(pair, names))), None))
     if why:
         return False, [f"On the CPU, no order between {' and '.join(names)}: {why}."]
-    sides = [(cell[0], render_leaderboard.arm_row([row for start in found.counts[cell] for row in start.runs.values()]),
+    sides = [(cell[0], dict(render_leaderboard.arm_row([row for start in found.counts[cell] for row in start.runs.values()]), own_run=True),
               compare.warm_arm([start.row for start in found.counts[cell]])) for cell in pair]
     asked = [("On the CPU", RECORD_PLATFORM, NATIVE, sides, metric, names) for metric in ("prefill_tps", "decode_tps")]
     lines = [compare.faster_line(*speed) for speed in asked]
@@ -1294,7 +1321,7 @@ def stopped(directory, manifest):
     """The one line about a comparison that ended before its last measurement, or None."""
     if (directory / "artifact_hashes.json").is_file():
         return None
-    done = {path.stem.removesuffix("-again") for path in directory.glob("*.jsonl")}
+    done = {path.stem.removesuffix("-again") for path in directory.glob("*.jsonl") if not path.stem.endswith("-0")}
     planned = plan_starts([task for _, _, task in compare.requested_cells(manifest)], manifest.get("starts", 1))
     return f"stopped after {len(done)} of {len(planned)} measurements; there is no report"
 
@@ -1322,7 +1349,7 @@ def report(directory, manifest):
         print("| Runtime | Warm prefill tok/s | Prefill spread % | First token ms | Warm decode tok/s | Decode spread % | Starts "
               "| Text check | File | Bits |")
         print("|---|---:|---:|---:|---:|---:|---:|---|---|---|")
-        whole = {}
+        whole, shown = {}, []
         for cell in sorted(cell for cell in found.requested if cell[2] == task):
             ran = [row for start in found.starts.values() if start.cell == cell for row in start.runs.values()]
             if not ran:
@@ -1343,11 +1370,14 @@ def report(directory, manifest):
             words = render_leaderboard.note_beside(render_leaderboard.beside_words(compare.with_replies(arm, cell, told, starts=True), "warm"))
             arm = compare.warm_arm([start.row for start in counts])
             prefill, decode = compare.marked_speeds(arm, arm["warm"], compare_screen.rough_speeds(arm, "starts"))
+            shown.append(arm)
             spreads = [compare.number(arm[name]) if len(counts) > 1 else "—" for name in ("prefill_spread", "spread")]
             first = compare_starts.first_token_ms(compare_starts.Side(cell[0], [start.row for start in counts], "", file, True, ()))
+            wait = statistics.median(first) if first else None
             print(f"| {name}{mark} | {prefill} | {spreads[0]} | "
-                  f"{compare.number(statistics.median(first) if first else None)} | {decode}{words} | {spreads[1]} | "
-                  f"{len(counts)} | {text} | {tail}")
+                  f"{render_leaderboard.marked_value(arm, wait, compare.number(wait))} | {decode}{words} | {spreads[1]} | "
+                  f"{len(counts)} | {text}{render_leaderboard.sampler_detail(arm)} | {tail}")
+        compare.print_table_notes(shown)
         compare.print_left_out(whole)
         compare.print_slower_forms("linux", task, {name: (name.split(" ")[0], arm) for name, arm in whole.items()})
         if task == NATIVE:
@@ -1432,6 +1462,8 @@ def notes(directory, found):
     samplers = {runtime: one["nativeSampler"] for runtime, one in how.items() if one.get("nativeSampler")}
     if samplers:
         print("Sampler of the benchmark task: " + ", ".join(f"{runtime} {name}" for runtime, name in sorted(samplers.items())) + ".")
+    if any(one.get("engineCache") for one in ran.values()):
+        print(cpu_weights.NOTE)
     for cell, litert in sorted(ran.items()):
         if taken := (litert.get("cpuLibraries") or {}).get("decode"):
             (first, (took, of)), *rest = taken.items()

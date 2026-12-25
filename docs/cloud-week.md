@@ -35,11 +35,11 @@ export BENCH_CLOUD_PROJECT=<Cloud project> BENCH_CLOUD_BUCKET=<bucket>
 ./bench cloud-week --first
 ```
 
-This measures one model, Qwen3.5 0.8B, on one Galaxy S26: about 10 phone minutes and 0.81 dollars, 2.24 dollars at most. The clone takes about 65 MB of disk space; the raw records of our own measurements, about 1 GB, stay out. The dry run downloads the engine programs, 0.8 GB unpacked. The first run sends them and 1.6 GB of model files through your computer into the bucket. On a slow line that takes longer than the measurement. Later runs find them there.
+This measures one model, Qwen3.5 0.8B, on one Galaxy S26: about 10 phone minutes and 0.81 dollars, 2.24 dollars at most. The clone takes about 65 MB of disk space; the raw records of our own measurements, about 1 GB, stay out. The dry run lists the runtimes in each job. It downloads the engine programs, 0.8 GB unpacked. The first run sends them and 1.6 GB of model files through your computer into the bucket. On a slow line that takes longer than the measurement. Later runs find them there. If the bucket does not exist, check the spelling in the error message. With `CI` set, the message hides the name.
 
 For an iPhone, add `--device iphone16pro-18-3`: Qwen3 1.7B in LiteRT-LM, llama.cpp and MLX (Swift package) on an iPhone 16 Pro, about 14 phone minutes and 1.18 dollars, 2.41 dollars at most, with 3.1 GB of model files.
 
-To see a whole run without an account or `gcloud`, `./bench cloud-week --first --stand-in` runs the real program with the real list against a stand-in for Google's services on your own computer, in about a minute: the page, the short text and the last line say that these are made-up numbers from the stand-in.
+To see a whole run without an account or `gcloud`, `./bench cloud-week --first --stand-in` runs the real program with the real list against a stand-in for Google's services on your own computer, in about a minute: the page, the short text and the last line say that these are made-up numbers from the stand-in. The model names, file sizes and hashes come from the list. No model files are downloaded.
 
 The last line of the output says how it ended and where the page is.
 
@@ -219,13 +219,23 @@ Under a line that says "Slower" stands a command: it searches for the release, t
 
 The three files in `page/` are those of the newest run. The bucket also keeps those of every run, as `page/0001.html`, `page/0001.txt` and `page/0001.json`. Where a run makes its page again at a later start, that one is `page/0001-2.html`, and so on. A record that comes back damaged is named and does not count; the other records of the phone do.
 
-What a run adds is mostly the phones' own logs: `automation/sessions/` in the bucket, and the folders `ddp` and `ddp-raw` of each run on your computer. Nothing reads them after the run has ended, so you can delete them then. `automation/inputs/` holds the models and the engine programs; what is missing there is copied again. Keep all of `edge-llm-bench/week/`: every run reads the records of all runs before it. Old ones count too: the last run of the version before, and repeated runs of one version, which show how much a number moves by itself.
+Keep all of `edge-llm-bench/week/`. Each run reads earlier records to compare versions and to see how much repeated runs of a version vary. Keep `automation/sessions/` until you have imported older archives, and keep a local run's `ddp/` until you have imported its folder. New archives include the session outputs the import needs. The models and programs in `automation/inputs/` are copied again as needed.
 
 On GitHub the log hides the name of your bucket. Open `https://storage.cloud.google.com/<bucket>/edge-llm-bench/week/page/index.html` in a browser that is signed in with an account that may read the bucket.
 
 `scripts/session_check.py` is not made for these folders. It checks the runs that this repository stores, and answers HOLD to any other.
 
 `./bench check-against mine.csv` says whether a table of your own numbers agrees with the numbers stored in this repository ([how](check-against.md)).
+
+### Bring a week from GitHub into your own records
+
+In the checkout that keeps your records, on `main`, sign in to read the bucket and use the same settings file as the workflow. Set `BENCH_CLOUD_PROJECT` and `BENCH_CLOUD_BUCKET` if the file leaves them to GitHub secrets.
+
+```bash
+python3 scripts/cloud_week_import.py --new ../your-repository/cloud-week.json
+```
+
+You can run this every day. It reads new phone archives oldest first, checks them and runs the [usual post](dashboard-autopilot-v1.md) for each. It reports any missing session outputs and continues with the next archive. Phones that `other_repository` sends to another checkout are posted there. Without that checkout they are skipped. Add `--check` to preview, or `--no-post` to stop after copying the records.
 
 ## How a run ends
 
@@ -258,6 +268,7 @@ The line holds no name, speed or price. In the public table of the runs, two run
   - Has run: one model at a time on a cloud Galaxy S26.
   - Has run: five models from an earlier weekly list on a cloud iPhone 16 Pro, in 92 minutes, with a number for 29 of 32 rows.
   - Has run once: the job on GitHub, in a repository of its own, started with the **Run workflow** button and signed in [without a key](cloud-week-sign-in.md). It measured Qwen3.5 0.8B on a cloud Galaxy S26: 9 phone minutes, a number for all 4 rows; `--dry-run` prints what a run will cost you. A second start after it said "nothing due" and cost nothing.
-  - Has not run yet: that job started by its schedule, or with an iPhone.
-  - Has run only against a stand-in for Google's services: the week on all three phones, the Pixel 9, a new release beside the old one, a build of your own and a model file that is not public.
+  - Has run once: the whole week on all three phones, started with that button: 86 minutes, a number for 78 of its 87 rows. The other nine were the iPhone's, lost where a job came back to an engine it had already used; that is repaired, and all nine have a number since.
+  - Has not run yet: that job started by its schedule.
+  - Has run only against a stand-in for Google's services: a new release beside the old one, a build of your own and a model file that is not public.
   - The records of the runs on real phones are not in this repository.

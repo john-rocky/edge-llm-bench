@@ -44,6 +44,8 @@ tried_release, tried_threads, tried_flags, tried_file: how far a `fastest` form 
 builds, the number and place of threads (CPU), the flags that the maker recommends, the form of the model file that the maker publishes for this place. Each has the
 day and the folder of the records, or "not tried", or "open, not stated here yet"; "-" where the kind does not exist. Without it nobody could tell a runtime that was tuned from one that ran as shipped.
 watch: where a newer form would come out: github:owner/name (its releases; with @branch its newest commits), pypi:name, maven:group:name, hub:owner/name (the files of a model).
+most: for a lighter file that was measured here in one task, how much it may gain in a task where it did not run, "Gemma 4 E4B: decode_tps 1.157": the larger of the measured size and of how many
+times fewer bytes a step of the reply reads (scripts/form_answers.py). Of the reply alone, since those bytes say nothing about the prompt; "-" for every other line.
 trial: the rows of a list, or what to do by hand. scripts/fastest_forms.py reads the table, for this program and for the pages.
 """
 import argparse
@@ -76,7 +78,7 @@ SHOWN = re.compile(r"dashboard|windows")      # the names of the sessions that a
 
 
 def load(path):
-    """The lines of the table as fastest_forms reads them, with the columns `name`, `against`, `package` and TRIED, which only this program checks."""
+    """The lines of the table as fastest_forms reads them, with the columns `name`, `against`, `package`, `most` and TRIED, which only this program checks."""
     lines = fastest_forms.load(path)
     for x in lines:
         told = x.get("name") or ""
@@ -88,12 +90,22 @@ def load(path):
         told = x.get("package")
         if told not in ("-", *PACKAGE) or told in PACKAGE and (not x["shows"] or (x["proof"] in form_answers.MEASURED) != (told != "unpaired")):
             raise Broken(f"{path}: {x['id']}: package {told!r}: \"-\", or for the maker's package beside our own build one of {', '.join(PACKAGE)}, with `shows`, and measured unless it is unpaired")
+        told = x.get("most") or ""
+        ends = [(m, tasks, metric, v) for models, tasks, got in fastest_forms.read_times(told, x["id"]) for m in models or [None] for metric, v in got.items()]
+        if not told or told != "-" and (x["status"] not in ("open", "file") or x["proof"] not in form_answers.MEASURED or any(tasks or metric != "decode_tps" or type(v) is not float or not has_smaller(x, m, metric, v) for m, tasks, metric, v in ends)):
+            raise Broken(f"{path}: {x['id']}: most {told!r}: \"-\", or for a form measured here how much its reply (decode_tps) may gain, for a model whose measured size in `times` is not larger, without a task")
         for kind in TRIED:
             none = x["status"] != "fastest" or kind == "tried_threads" and x["processor"] != "CPU"
             told = x.get(kind) or ""
             if (told == "-") != none or not none and told not in NOT_TOLD and not re.fullmatch(r"\d{4}-\d\d-\d\d results/(raw|trials)/[\w.*-]+", told):
-                raise Broken(f"{path}: {x['id']}: {kind} {told!r}: a day and the folder of its records, \"not tried\", \"open, not stated here yet\", or \"-\" where there is nothing to try")
+                raise Broken(f"{path}: {x['id']}: {kind} {told!r}: a day and the folder of its records, \"not tried\", \"open\", or \"-\" where there is nothing to try")
     return lines
+
+
+def has_smaller(x, model, metric, most):
+    """Has a line a size measured in a task for this model, and none that is larger than what its column `most` gives?"""
+    sizes = [got[metric] for models, tasks, got in x["times"] if model and models and tasks and metric in got and type(got[metric]) is float and fastest_forms.one_model(model) in map(fastest_forms.one_model, models)]
+    return bool(sizes) and max(sizes) <= most
 
 
 def listed(root, only=None):
@@ -349,7 +361,7 @@ def main(argv=None):
         for a, b, metric, lead, k, got in told:
             if k != 1:
                 print(f"    {'no order' if k == 2 else 'note'}: {b['shown']}, {b['place'][1]}, {b['model']}, {b['task']}, {metric}: {a['runtime']} {a['engine_version'][:20]} {float(a[metric]):g} is {lead:.2f} times as fast as "
-                      f"{b['runtime']} {b['engine_version'][:20]} {float(b[metric]):g}." + (f" Measured here: {got.factor:g} times with {' and '.join(x['name'] for x in got.used)}." if got.used else "")
+                      f"{b['runtime']} {b['engine_version'][:20]} {float(b[metric]):g}." + (f" {'Measured in another task, here it may be up to' if got.most else 'Measured here:'} {got.factor:g} times with {' and '.join(x['name'] for x in got.used)}." if got.used else "")
                       + "".join(f" Known: {note_words(n)}." for n in got.notes))
     print("\nNumbers that are not in the fastest form:")
     for x, rows in sorted(behind, key=lambda t: -len(t[1])):

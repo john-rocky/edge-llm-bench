@@ -15,8 +15,9 @@ stamps engineVersion = the entry's engine_version (the MLX core release: the ver
 line names) and all package versions in conditions.engines, so a pinned and a beside record of
 one model never meet in one cell.
 
-The measurement is mlx-lm's own `benchmark` loop: one model load, one unmeasured warm-up
-generation, then --runs timed generations in the same process (all warm: metrics.coldRun false). Each decodes exactly the
+The measurement is mlx-lm's own `benchmark` loop: one model load, one generation that the loop calls its warm-up,
+then --runs more in the same process. The first one is a whole pass of the task and has a record too (runIndex 0,
+metrics.coldRun true, conditions.passState "first pass"): it says where a launch begins. Each decodes exactly the
 task budget (prompts/text/budgets.tsv) with the stop tokens emptied, greedy, prefill step 2048.
 The prompt is the task's text (prompts/text/<task>.txt) as one user turn under the model
 folder's own chat template. promptTokensPerSecond (= prefillTokensPerSecond) / decodeTokensPerSecond are
@@ -26,10 +27,14 @@ The model is a local folder: --file <folder>, or the Hugging Face cache snapshot
 (HF_HUB_CACHE, else HF_HOME/hub, else ~/.cache/huggingface/hub). Nothing is downloaded
 (HF_HUB_OFFLINE=1); a folder that is not staged exits 75 before anything loads.
 
+No record names the home folder or another program of the Mac (write_record): the folder stands as ~, a model of the
+Hugging Face cache as <repository>/<commit>, and the programs busy beside a run as one sum.
+
 Exit: 0 = every run ok, 1 = a run failed (its record stays), 75 = not staged or not the
 registered environment (nothing ran), 2 = usage. --print-python prints the registered
 interpreter of the pinned or --beside environment (stdlib only; the Mac runner asks it).
 """
+from engine_settings import settings
 import argparse
 import datetime as dt
 import hashlib
@@ -53,12 +58,11 @@ import program_names
 REPO = Path(__file__).resolve().parents[1]
 STAMP = "mlx-lm-mac-v1-2026-12-23"
 RUNTIME = "mlx-lm"
-TASKS = ("short-chat", "long-context-1024-gen256")
+TASKS = ("short-chat", "long-context-1024-gen256", "long-context-2048-gen256")
 PACKAGES = ("mlx", "mlx-metal", "mlx-lm")
 # the engine build: every entry hashes these (relative to the folder holding the mlx package)
 LIBRARIES = ("mlx/core.cpython-314-darwin.so", "mlx/lib/libmlx.dylib", "mlx/lib/mlx.metallib")
 PREFILL_STEP = 2048
-WARMUP = 1
 EXIT_NOT_STAGED = 75
 HF_REVISION = re.compile(r"^[0-9a-f]{40}$")
 MEMORY_BASIS = "mx.get_peak_memory() after mx.reset_peak_memory() before the run, / 1e6 (MLX allocator high-water)"
@@ -256,6 +260,29 @@ def host_snapshot():
     return snap
 
 
+def host_look():
+    """{conditions key: what it says} of the machine just before the first pass of this process (mac_host_busy.py)."""
+    try:
+        from mac_host_busy import before_launch, gpu_before_launch
+        return {"hostLoad": before_launch(), "hostGpu": gpu_before_launch()}
+    except Exception:  # noqa: BLE001 - an optional reading, as host_snapshot's list of programs
+        return {}
+
+
+def host_beside(first=None):
+    """One end of a pass: the whole machine, this process, which holds the engine, and the other programs on the GPU. With the first end:
+    {conditions key: what other programs used in between}. The GPU's read takes a moment, so it is the outer one at both ends."""
+    try:
+        from mac_host_busy import between, gpu_between, gpu_moment, moment, own_seconds
+        if first is None:
+            gpu = gpu_moment()
+            return gpu, moment(own_seconds())
+        now = moment(own_seconds())
+        return {"hostLoad": between(first[1], now), "hostGpu": gpu_between(first[0], gpu_moment())}
+    except Exception:  # noqa: BLE001 - as above
+        return None if first is None else {}
+
+
 def device_info():
     mem = sh(["sysctl", "-n", "hw.memsize"])
     return {"systemName": "macOS", "modelIdentifier": sh(["sysctl", "-n", "hw.model"]),
@@ -275,7 +302,7 @@ def text_check(text):
 
 
 def build_record(args, ctx, index, res, text, first_stop, wall, before, after):
-    budget = ctx["budget"]
+    budget, first = ctx["budget"], index == 0
     verdict = text_check(text)
     flags = list(verdict.get("flags") or [])
     if res["generation_tokens"] != budget:
@@ -285,17 +312,21 @@ def build_record(args, ctx, index, res, text, first_stop, wall, before, after):
         if isinstance(value, bool) or not isinstance(value, (int, float)) or not math.isfinite(value) or value <= 0:
             flags.append(f"counter-{key}-not-positive-finite")
             res = dict(res, **{key: None})
+    # our own clock runs over the whole pass; the reply begins at the first token, where the package's prompt clock stops.
+    # Counted as in the test app: the tokens after the first one, over the time since it
+    reply_s = wall - res["prompt_tokens"] / res["prompt_tps"] if res["prompt_tps"] else 0
     # promptTokensPerSecond is the name every reader of a record takes the prompt speed from (build_summary.py)
     metrics = {"promptTokensPerSecond": res["prompt_tps"], "prefillTokensPerSecond": res["prompt_tps"],
                "decodeTokensPerSecond": res["generation_tps"],
                "promptTokenCount": res["prompt_tokens"], "generatedTokenCount": res["generation_tokens"],
                "firstTokenLatencyMS": 1000.0 * res["prompt_tokens"] / res["prompt_tps"] if res["prompt_tps"] else None,
-               "decodeTokensPerSecondWallClock": res["generation_tokens"] / wall if wall > 0 else None,
+               "decodeTokensPerSecondWallClock": (res["generation_tokens"] - 1) / reply_s if reply_s > 0 and res["generation_tokens"] > 1 else None,
                "memoryPeakAllocatedMB": res["peak_memory_bytes"] / 1e6 if res["peak_memory_bytes"] else None,
-               "coldRun": False,
+               "coldRun": first,
                "harnessStamp": STAMP, "initialThermalState": before["thermal"], "finalThermalState": after["thermal"]}
     metrics = {k: v for k, v in metrics.items() if v is not None}
-    conditions = {"warm": True, "regime": "warm", "warmupGenerations": WARMUP, "runIndex": index,
+    conditions = {"warm": not first, "regime": "cold" if first else "warm", "warmupGenerations": 0, "runIndex": index,
+                  "passState": "first pass" if first else "after a full pass",
                   "sampler": "greedy (mlx_lm stream_generate default sampler, temperature 0)",
                   "maxOutputTokens": budget, "stopTokensIgnored": True, "firstStopIndex": first_stop,
                   "prefillStepSize": PREFILL_STEP, "chatTemplate": ctx["chat_template"],
@@ -308,6 +339,8 @@ def build_record(args, ctx, index, res, text, first_stop, wall, before, after):
                   "cpuSpeedLimit": before["cpuSpeedLimit"], "launchWallSeconds": round(wall, 3),
                   "modelLoadSeconds": ctx["load_seconds"], "textCheck": verdict,
                   "textOutputSHA256": hashlib.sha256(text.encode()).hexdigest()}
+    if "engineSettings" in ctx:
+        conditions["engineSettings"] = ctx["engineSettings"]
     if ctx["chat_template"] == "jinja":
         # nothing is passed to the template (no enable_thinking): its own default decides, as the schema names it
         conditions["thinking"] = "template-default"
@@ -346,50 +379,92 @@ def validate(rec):
     return None
 
 
-def prepare_prompt(tokenizer, text):
+def without_home(value):
+    """A record's value, or a text, with the home folder as ~ everywhere but in the model's own words."""
+    if isinstance(value, dict):
+        return {k: v if k in ("decodedText", "outputSample") else without_home(v) for k, v in value.items()}
+    if isinstance(value, (list, tuple)):
+        return [without_home(v) for v in value]
+    if isinstance(value, str):
+        for home in {str(Path.home()), str(Path.home().resolve())} - {os.sep}:
+            value = re.sub(re.escape(home) + r"(?![\w.-])", "~", value)
+    return value
+
+
+def sum_only(others):
+    """The programs busy beside a run ("name:NN%" each) as one sum: a record tells how much, not which. None: nobody looked,
+    or an entry has another form, so nobody can say."""
+    shares = [re.search(r":([\d.]+)%$", str(x)) for x in others or []]
+    if not all(shares):
+        return None
+    return [f"other programs:{round(sum(float(m[1]) for m in shares), 1):g}%"] if others else others
+
+
+def write_record(rec, output):
+    """Append a record to its file: the one place for it, also for another program that measures with this module."""
+    model, cond, prov = dict(rec["model"]), dict(rec["conditions"]), dict(rec["provenance"])
+    parts = Path(prov["modelFolder"]).parts
+    if len(parts) > 2 and parts[-3].startswith("models--") and parts[-2] == "snapshots":      # of the Hugging Face cache, wherever it lies
+        model["hfRepoId"] = parts[-3].removeprefix("models--").replace("--", "/")
+        model["file"] = f"{model['hfRepoId']}/{parts[-1]}"
+    elif len(parts) == 3 and parts[0] != os.sep and re.fullmatch(r"[0-9a-f]{40}", parts[-1]):      # <repository>/<commit> already
+        model["hfRepoId"], model["file"] = "/".join(parts[:2]), prov["modelFolder"]
+    else:
+        model["file"] = parts[-1]
+    prov["modelFolder"] = model["file"]
+    if "busyOthers" in cond:
+        cond["busyOthers"] = sum_only(cond["busyOthers"])
+    for when in ("hostBefore", "hostAfter"):
+        prov[when] = {**prov[when], "others": sum_only(prov[when].get("others"))}
+    # the ~ stays outside the quotes, so that a shell opens it
+    command = " ".join("~/" + shlex.quote(w[2:]) if w.startswith("~/") else shlex.quote(w) for w in map(without_home, shlex.split(prov["command"])))
+    rec = without_home({**rec, "model": model, "conditions": cond, "provenance": {**prov, "command": command}})
+    note = validate(rec)
+    if note:
+        rec["provenance"]["schemaCheck"] = note
+    with output.open("a", encoding="utf-8") as fh:
+        fh.write(json.dumps(rec, ensure_ascii=False, allow_nan=False) + "\n")
+
+
+def prepare_prompt(tokenizer, text, plan=None):
     """One user turn under the folder's chat template (mlx-lm's tokenizer wrapper over the HF
     tokenizer) -> (ids, "jinja" | "bare"). The template's own BOS stays; no second one is added."""
     if getattr(tokenizer, "chat_template", None):
-        rendered = tokenizer.apply_chat_template([{"role": "user", "content": text}], tokenize=False,
-                                                 add_generation_prompt=True)
-        return tokenizer.encode(rendered, add_special_tokens=False), "jinja"
+        chat = settings("mlx-template")
+        if plan is not None:
+            plan.record.update(chat.record)
+        rendered = tokenizer.apply_chat_template([{"role": "user", "content": text}], **chat.template)
+        return tokenizer.encode(rendered, **chat.encode), "jinja"
     return tokenizer.encode(text), "bare"
 
 
 def run(args, entry, pinned_version, versions, libraries, folder, weights):
-    os.environ["HF_HUB_OFFLINE"] = "1"
-    os.environ["TRANSFORMERS_OFFLINE"] = "1"
+    budget = task_budget(args.task)
+    plan = settings("mlx", budget, PREFILL_STEP)
+    os.environ.update(plan.env)
     import mlx.core as mx
     from mlx_lm import load, stream_generate
 
     # the allocator high-water: top-level in current MLX, under mx.metal in older releases
     reset_peak = getattr(mx, "reset_peak_memory", None) or mx.metal.reset_peak_memory
     get_peak = getattr(mx, "get_peak_memory", None) or mx.metal.get_peak_memory
-    budget = task_budget(args.task)
     log_path = args.output.with_suffix(".log")
     args.output.parent.mkdir(parents=True, exist_ok=True)
     config = json.loads((folder / "config.json").read_text())
     t0 = time.perf_counter()
     model, tokenizer = load(str(folder))
     load_seconds = round(time.perf_counter() - t0, 3)
-    prompt, chat_template = prepare_prompt(tokenizer, task_text(args.task))
+    prompt, chat_template = prepare_prompt(tokenizer, task_text(args.task), plan)
     eos = set(tokenizer.eos_token_ids)
-    tokenizer._eos_token_ids = set()  # as mlx_lm benchmark: no early stop, every run decodes the budget
+    tokenizer._eos_token_ids = set(plan.record["_eos_token_ids"])  # as mlx_lm benchmark: no early stop, every run decodes the budget
 
     def generate():
         toks, last = [], None
-        for last in stream_generate(model, tokenizer, prompt, max_tokens=budget, prefill_step_size=PREFILL_STEP):
+        for last in stream_generate(model, tokenizer, prompt, **plan.options):
             toks.append(last.token)
         if last is None:
             raise RuntimeError("stream_generate gave no response")
         return last, toks
-
-    def write(rec):
-        note = validate(rec)
-        if note:
-            rec["provenance"]["schemaCheck"] = note
-        with args.output.open("a", encoding="utf-8") as fh:
-            fh.write(json.dumps(rec, ensure_ascii=False, allow_nan=False) + "\n")
 
     def failed_run(index, what, error, before, tic):
         """A run that raised stays in the capture as a failed record (failed-runs-stay)."""
@@ -402,10 +477,10 @@ def run(args, entry, pinned_version, versions, libraries, folder, weights):
         for key in ("generatedTokenCount", "decodeTokensPerSecondWallClock"):
             rec["metrics"].pop(key, None)
         rec["status"] = "failed"
-        write(rec)
-        return f"Trial {index}: FAILED ({what}: {type(error).__name__}: {error})"
+        write_record(rec, args.output)
+        return without_home(f"Trial {index}: FAILED ({what}: {type(error).__name__}: {error})")
 
-    ctx = {"budget": budget, "engine_version": entry["engine_version"], "pinned_version": pinned_version,
+    ctx = {"engineSettings": plan.record, "budget": budget, "engine_version": entry["engine_version"], "pinned_version": pinned_version,
            "engines": dict(versions, python=platform.python_version()), "libraries": libraries,
            "mlx_root": str(site_root()),
            "folder": folder, "weights": [{"name": p.name, "bytes": p.stat().st_size} for p in weights],
@@ -415,29 +490,24 @@ def run(args, entry, pinned_version, versions, libraries, folder, weights):
     with log_path.open("a", encoding="utf-8") as log:
         log.write(f"{dt.datetime.now().isoformat()} {RUNTIME} {entry['engine_version']} {args.model_id} {args.task} "
                   f"prompt_tokens={len(prompt)} budget={budget} load_s={load_seconds} eos={sorted(eos)}\n")
-        before, tic = host_snapshot(), time.perf_counter()
-        try:
-            generate()  # the unmeasured warm-up
-        except Exception as e:  # noqa: BLE001 - any engine error ends the cell, recorded
-            line = failed_run(0, "warm-up raised", e, before, tic)  # runIndex 0: no timed run started
-            print(line, flush=True)
-            log.write(line + "\n")
-            return 1
+        look = host_look()
         failed = False
-        for index in range(1, args.runs + 1):
+        for index in range(args.runs + 1):      # 0 = the first pass of the launch
             if index > 1 and args.pause:
                 time.sleep(args.pause)
             before = host_snapshot()
             reset_peak()
+            began = host_beside()
             tic = time.perf_counter()
             try:
                 last, toks = generate()
             except Exception as e:  # noqa: BLE001 - the run stays as failed; the later runs are not attempted
-                line = failed_run(index, "run raised", e, before, tic)
+                line = failed_run(index, "run raised" if index else "first pass raised", e, before, tic)
                 print(line, flush=True)
                 log.write(line + "\n")
                 return 1
             wall = time.perf_counter() - tic
+            beside = host_beside(began) if began else {}
             peak = get_peak()
             after = host_snapshot()
             res = {"prompt_tps": last.prompt_tps, "generation_tps": last.generation_tps,
@@ -446,7 +516,10 @@ def run(args, entry, pinned_version, versions, libraries, folder, weights):
             first_stop = next((j for j, t in enumerate(toks) if t in eos), None)
             text = tokenizer.decode(toks)
             rec = build_record(args, ctx, index, res, text, first_stop, wall, before, after)
-            write(rec)
+            for key in ("hostLoad", "hostGpu"):
+                if read := {**(look.get(key) or {}), **({"pass": beside[key]} if beside.get(key) else {})}:
+                    rec["conditions"][key] = read
+            write_record(rec, args.output)
             line = (f"Trial {index}: prompt_tps={res['prompt_tps']}, generation_tps={res['generation_tps']}, "
                     f"peak_memory_MB={peak / 1e6 if isinstance(peak, (int, float)) else peak}, total_time={wall:.3f}, "
                     f"generation_tokens={res['generation_tokens']}, first_stop={first_stop}, status={rec['status']}")
@@ -496,7 +569,7 @@ def main(argv=None):
         return EXIT_NOT_STAGED
     if args.dry_run:
         print(f"DRY-RUN {RUNTIME} {entry['engine_version']} ({'beside' if args.beside else 'pinned'}) {args.model_id} "
-              f"{args.task} runs={args.runs} warmup={WARMUP} budget={task_budget(args.task)} folder={folder} "
+              f"{args.task} runs=1+{args.runs} budget={task_budget(args.task)} folder={folder} "
               f"python={sys.executable} mlx={versions['mlx']} mlx-metal={versions['mlx-metal']} "
               f"mlx-lm={versions['mlx-lm']} -> {args.output}")
         return 0

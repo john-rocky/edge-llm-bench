@@ -253,9 +253,11 @@ class AndroidLaunchContract(unittest.TestCase):
             # the template's default
             off = any(f in c["model_id"].lower() for f in ("gemma-4", "qwen3.5"))
             think = " --chat-template-kwargs '{\"enable_thinking\":false}'" if off else ""
+            # LFM3's GGUF file names a repeat penalty, which llama.cpp takes
+            sampler = "greedy, repeat penalty 1.1 from the model file" if "LFM3" in model else "greedy"
             self.assertEqual(cell.engine_command("llama.cpp", None, model, TASK, prompt, BUDGET, None, CTX),
                              (f"./llama-cli -m {model} -t 4 -c {CTX} -f {prompt} -n {BUDGET} "
-                              f"--temp 0 --top-p 1 -st{think} --spec-type none", "llama-cli", "greedy", CTX))
+                              f"--temp 0 --top-p 1 -st{think} --spec-type none", "llama-cli", sampler, CTX))
             self.assertEqual(campaign.records_per_launch(c), 1)
             self.assertIn(f"__ctx{CTX}_file", cell.capture_stem("llama.cpp", None, c["model_id"], TASK,
                                                                 c["opts"]["file"], CTX))

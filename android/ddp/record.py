@@ -70,16 +70,30 @@ def read(path):
         return fh.read()
 
 
-def parse_provenance(text):
+def system_build(fingerprint):
+    """{"systemBuild": "<build id>/<incremental>"} out of a unit's ro.build.fingerprint (brand/product/device:version/id/incremental:
+    type/keys), as device_probe.device_info names it on an attached phone; {} for a line of another form."""
+    m = re.fullmatch(r"[^:]+:[^/:]+/([^/:]+/[^/:]+):[^:]+", fingerprint or "")
+    return {"systemBuild": m[1]} if m else {}
+
+
+def parse_provenance(text, paths=None):
     """ddp_cell.sh's provenance.txt -> {"props": {getprop name: value}, "args": [argv],
     "sha": {device path: sha256}}."""
     props, args, shas = {}, [], {}
-    for line in text.splitlines():
+    # Older wrappers let sha256sum's errors interrupt a line, even inside a digest or a path. Take out the error with its own
+    # newline. An ordinary line break never joins two fragments, and a line put together again counts only for one of `paths`.
+    header, marker, sums = text.partition("sha256:\n")
+    if not marker:
+        header, sums = "", text
+    whole = set(sums.splitlines())
+    sums = re.sub(r"sha256sum: [^\r\n]+: [^\r\n]+\r?\n", "", sums)
+    for line in (header + marker + sums).splitlines():
         if line.startswith("arg: "):
             args.append(line[len("arg: "):])
             continue
         parts = line.split()
-        if len(parts) == 2 and run_cell.is_sha256(parts[0]):
+        if len(parts) == 2 and run_cell.is_sha256(parts[0]) and (line in whole or paths is None or parts[1] in paths):
             shas[parts[1]] = parts[0]
             continue
         name, sep, value = line.partition(": ")
@@ -303,7 +317,11 @@ def records_for_execution(job, exec_dir, out_dir, meta):
     if not os.path.isfile(prov_path):
         notes.append(f"{where}: no provenance.txt pulled (result {meta['resultType']}) — no record")
         return [(None, False)] * job["runs"], notes
-    prov = parse_provenance(read(prov_path))
+    paths = {job["modelDevice"]}
+    for pushed in job.get("push", []):
+        paths.add(pushed["device"])
+        paths.update(member["device"] for member in pushed.get("files", []))
+    prov = parse_provenance(read(prov_path), paths)
     if meta.get("side"):
         ddp_out = os.path.join(ddp_out, meta["side"])
     missing = []
@@ -331,8 +349,7 @@ def records_for_execution(job, exec_dir, out_dir, meta):
                    and isinstance(pushed.get("bytes"), int) else None)
     dev = {"modelIdentifier": props["ro.product.model"], "systemName": "Android",
            "systemVersion": props["ro.build.version.release"],
-           "securityPatch": props["ro.build.version.security_patch"],
-           "systemBuild": "/".join(part.split(":")[0] for part in props["ro.build.fingerprint"].split("/")[3:5]),     # as device_probe names it
+           "securityPatch": props["ro.build.version.security_patch"], **system_build(props["ro.build.fingerprint"]),
            "soc": props["ro.soc.model"], "product": props["ro.product.device"]}
     ddp_device = {"deviceId": job["deviceId"], "buildFingerprint": props["ro.build.fingerprint"],
                   "serialSha256": props["ro.serialnoSha256"]}
@@ -698,7 +715,7 @@ def records_for_execution(job, exec_dir, out_dir, meta):
             "device": {**dev, "batteryLevel": batt["batteryLevel"], "batteryState": batt["batteryState"],
                        **({"serialSha256": props["ro.serialnoSha256"]} if props.get("ro.serialnoSha256") else {}),
                        "ddp": ddp_device},
-            "conditions": {"sampler": sampler,
+            "conditions": {"sampler": sampler, **({"engineSettings": job["engineSettings"]} if "engineSettings" in job else {}),
                            "cpuAffinity": f"taskset {job['mask']}" if job["mask"] else "none",
                            "cpuSetupForm": run_cell.CPU_SETUP_FORM,
                            **({} if two_launch else {"engineCommand": shown_cmd if engine_dir else shown_bare}),  # as run_cell
@@ -717,7 +734,9 @@ def records_for_execution(job, exec_dir, out_dir, meta):
                            **side_cond, **bench_cond, **warm_cond},
             "metrics": metrics,
             "provenance": {"rawLog": console_name, "harness": HARNESS,
-                           "rssBasis": run_cell.RSS_BASIS + (run_cell.SIDE_RSS_NOTE if engine_dir else ""),
+                           "rssBasis": run_cell.RSS_BASIS + (run_cell.SIDE_RSS_NOTE if engine_dir
+                                                             else run_cell.LITERT_GPU_RSS_NOTE if job["arm"] == "litert-lm-gpu"
+                                                             else ""),
                            "modelShaSource": "device",
                            "ddpSessionDir": meta["ddpSessionDir"], "wrapper": WRAPPER_REL,
                            "wrapperSha256": job["wrapper"]["sha256"],

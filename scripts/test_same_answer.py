@@ -32,6 +32,8 @@ RAW = Path(board.ROOT, "results", "raw")
 SETS = 150      # the newest sets of runs that are read: some 10 seconds of records
 # said of a whole line (render_leaderboard.settled), and a row of bench page is a shorter one: the numbers of one processor
 OF_THE_LINE = "a reply repeats itself or does not address the question"
+# said of a whole line, too: which of its files a runtime is read with (render_leaderboard.read_files). One set of runs holds other files than a table
+WHICH_FILE = ("other_file", "replaced")
 PAGE = {"ahead": (0, board.SAME_BITS), "behind": (1, board.SAME_BITS)}
 
 
@@ -43,7 +45,7 @@ def shown(platform, task, a, metric):
 def number(arm, a):
     """What tells one number from another: the runtime, the model file, the version, the set of runs, the context length. A row beside the
     pinned one on llama.cpp's file for Snapdragon has two names, its stamp in the tables and the file's on `bench page`: here it is the file's."""
-    built = {str(c.get("engineBuild") or "") for c in board._conditions(a)} if re.fullmatch(r"b\d+", a["engine"] or "") else ()
+    built = {str(c.get("engineBuild") or "") for c in board._record_conditions(a)} if re.fullmatch(r"b\d+", a["engine"] or "") else ()
     engine = next((build for build in sorted(built) if stamped_release(build, a["engine"]) == a["engine"]), a["engine"])
     return (a["device"], arm.split(" ")[0], a["model_id"], os.path.basename(a["model_file"] or ""), engine,
             os.path.basename(os.path.normpath(a["campaign"] or "")), tuple(sorted(map(str, a["contexts"]))))
@@ -55,15 +57,20 @@ def plain(reasons):
     return frozenset(words.split(" (")[0] for words in reasons) - {OF_THE_LINE}
 
 
+PLAIN = {}      # the same pairs, as board.own_order answers: bench page has no place for the words that the other orders need beside them
+
+
 def answers(platform, task, line):
     """{(number, number, metric): (which one is ahead and what that says, why nothing is said)} of one line of a table."""
-    out, line = {}, board.settled(platform, task, line)
+    out, line = {}, {key: (arm, {k: v for k, v in a.items() if k not in WHICH_FILE}) for key, (arm, a) in board.settled(platform, task, line).items()}
     for one, other in itertools.combinations(sorted(line.values(), key=lambda x: number(*x)), 2):
         if board.place(platform, one[0]) == board.place(platform, other[0]) and number(*one) != number(*other):
             for metric in board.SPEEDS:
                 if None not in (shown(platform, task, x[1], metric) for x in (one, other)):
                     out[number(*one), number(*other), task, metric] = (board.order(platform, task, one, other, metric),
                                                                        plain(board.not_ranked(platform, task, one, other, metric)))
+                    PLAIN[number(*one), number(*other), task, metric] = (board.own_order(platform, task, one, other, metric),
+                                                                         plain(board.not_ranked(platform, task, one, other, metric, plain=True)))
     return out
 
 
@@ -83,7 +90,7 @@ def page(results):
     out = {}
     for rows in news.compute(records.read(results))["tables"].values():
         for row in rows:
-            points = [p for p in standings.settled(row).values() if p["decode_tps"]]
+            points = [dict(p, a={k: v for k, v in p["a"].items() if k not in WHICH_FILE}) for p in standings.settled(row).values() if p["decode_tps"]]
             for one, other in itertools.combinations(sorted(points, key=lambda p: number(p["arm"], p["a"])), 2):
                 for metric in standings.SPEEDS:
                     word, why = standings.order(one, other, metric)
@@ -109,7 +116,8 @@ def report(directory):
         for row in found:
             arms[row["runtime"], row["model_id"], row["model_file"], row["context_tokens"]].append(row)
         read = compare.warm_arm if platform in ("mac", "linux") else board.arm_row
-        out.update(answers(platform, task, {arm: (arm[0], compare.with_replies(read(some), (*arm[:2], task), told)) for arm, some in arms.items()}))
+        # own_run: compare has the files of the runs it has just made at hand. These are stored ones, whose files a reader has to get
+        out.update(answers(platform, task, {arm: (arm[0], dict(compare.with_replies(read(some), (*arm[:2], task), told), own_run=False)) for arm, some in arms.items()}))
     return out
 
 
@@ -142,6 +150,8 @@ class OneAnswer(unittest.TestCase):
             found = {place: answer[pair] for place, answer in said.items() if pair in answer}
             if len(found) > 1:
                 shared.update(found.keys())
+                if found.get("bench page", found) == PLAIN.get(pair):
+                    found["bench page"] = next(answer for place, answer in found.items() if place != "bench page")
                 if len(set(found.values())) > 1:
                     apart.append("\n    ".join([" | ".join(map(str, pair)), *(f"{place}: {order}, {sorted(why)}" for place, (order, why) in found.items())]))
         self.assertEqual(apart, [], f"{len(apart)} pairs of numbers with two answers:\n" + "\n".join(apart[:8]))

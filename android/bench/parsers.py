@@ -27,6 +27,7 @@ import json
 import math
 import os
 import re
+import statistics
 
 # litert_lm_main --benchmark / task mode (io_types.cc)
 RE_TTFT = re.compile(r"Time to first token: ([\d.]+) s")
@@ -58,10 +59,13 @@ RE_CAPTURED_OUTPUT = re.compile(r"(?m)^[IWEF]\d{4} [^\n]*\] Captured model outpu
 RE_INIT_TO_FIRST = re.compile(r"Init to first token: ([\d.]+) s")
 RE_INIT_TOTAL = re.compile(r"Init Total: ([\d.]+) ms")
 RE_PREFILL_TIME = re.compile(r"Prefill Turn 1: Processed \d+ tokens in (\S+) duration")
+RE_DECODE_TIME = re.compile(r"Decode Turn 1: Processed \d+ tokens in (\S+) duration")
+RE_LATER_PREFILL_TIME = re.compile(r"Prefill Turn (?:[2-9]|\d\d+): Processed \d+ tokens in (\S+) duration")
 RE_DURATION_PART = re.compile(r"([\d.]+)(ms|us|ns|h|m|s)")
 RE_GLOG_TIME = re.compile(r"[IWEF]\d{4} \d\d:\d\d:(\d{6,}\.\d+)")
 LINE_OPENING = "] Creating engine"
 LINE_RUNNING = "] Running single-turn conversation"
+LINE_CREATING = "] Creating conversation"
 
 # llama-cli perf lines. The bracket summary "[ Prompt: 217.7 t/s | Generation: 20.6 t/s ]" of the
 # -st mode has the two rates and no token counts. The counts stand in the log, which a launch with
@@ -103,7 +107,8 @@ def _logged_at(text, at):
 
 def litert_first_steps(text):
     """How long the first output token took after the prompt, per BenchmarkInfo of a LiteRT-LM console: a list of
-    {} | {"firstStepMS"}, in the order of parse_litert_iterations.
+    {} | {"firstStepMS"} | {"firstStepMS", "firstStepInReplyMS"}, in the order of parse_litert_iterations. "conversationMS" beside them:
+    how long the conversation took to open before the question went in, by the times of the two log lines.
 
     "Time to first token" is no measurement: the engine adds one MEAN decode step to the prompt's time
     (runtime/engine/io_types.cc:370-380 at v0.21.0; the same in v0.19.0 and v0.20.2). In a new process on a phone's GPU
@@ -135,6 +140,16 @@ def litert_first_steps(text):
         elif prompt and clock and total and i == 0:
             step = float(clock.group(1)) * 1e3 - float(total.group(1)) - _absl_ms(prompt.group(1))
         out.append({"firstStepMS": round(step, 3)} if step > 0 else {})
+        created = _logged_at(text, text.rfind(LINE_CREATING, start, mark.start()))
+        if None not in (created, running) and running >= created:
+            out[-1]["conversationMS"] = round((running - created) * 1e3, 3)
+        # the part of it that the reply's clock is sure to hold: that clock started no later than its length before this line,
+        # less the prompt turns that follow the reply (after one with a thinking part the engine reads it again without that part)
+        reply, printed = RE_DECODE_TIME.search(block), _logged_at(text, mark.end())
+        if step > 0 and reply and clock and None not in (opened, printed):
+            inside = ((opened + float(clock.group(1)) - printed) * 1e3 + _absl_ms(reply.group(1))
+                      + sum(map(_absl_ms, RE_LATER_PREFILL_TIME.findall(block))))
+            out[-1]["firstStepInReplyMS"] = round(min(max(inside, 0), step), 3)
         start = mark.end()
     return out
 
@@ -153,6 +168,98 @@ def builds_weight_cache(runtime, console):
     return runtime.startswith("litert-lm-cpu") and WEIGHT_CACHE_BUILD in console
 
 
+
+
+RE_VMRSS = re.compile(r"(?m)^VmRSS:\s+(\d+) kB")
+ENGINE_OUTPUT_LINE = "===ENGINE_OUTPUT==="
+# run_cell.sampler_shell: the first read comes 1 s after the launch and the search for the engine's process, each next one after
+# 0.5 s and the reading itself (from launches of 20 reads or more, by the times in LiteRT-LM's own log, 2026-12-23)
+RSS_FIRST_READ_S = 1.1
+RSS_READ_EVERY_S = {"SM-S942Q": 0.511}
+RSS_READ_EVERY_OTHER_S = 0.53
+RE_ET_LOG_TIME = re.compile(r"(?m)^[IWE] (\d\d):(\d\d):(\d\d\.\d+) executorch:[^\n]*(RSS after loading model|Model loaded successfully|"
+                            r"RSS after finishing text generation)")
+RE_GEMMA4_GENERATION = re.compile(r"(?m)^\s*Generation:\s+([\d.]+) s ")
+
+
+RE_OPENCL_CONTEXT = re.compile("OpenCL-based API|Initializing OpenCL")
+
+
+def _work_window(text):
+    """(the end of the model's load, the end of the reply) of one launch in seconds after its start, from the engine's own
+    clocks, None where its output does not say: LiteRT-LM's "Init Total" and the times of its log lines; ONNX Runtime GenAI's
+    load, generator, first token and decode; ExecuTorch's log times (its Gemma 4 runner prints how long the generation took).
+    llama.cpp prints no time of its load."""
+    init = RE_INIT_TOTAL.search(text)
+    if init:
+        start, marks = RE_GLOG_TIME.search(text), list(RE_BENCHMARK_INFO.finditer(cut_aggregated(text)))
+        end = RE_GLOG_TIME.match(marks[-1].group()) if marks else None
+        return float(init.group(1)) / 1e3, float(end.group(1)) - float(start.group(1)) if end else None
+    ort = RE_ORTGENAI.search(text)
+    if ort:
+        said = {k: _number(v) for k, _, v in (part.partition("=") for part in ort.group(1).split())}
+        clocks = [said.get(k) for k in ("load_ms", "generator_ms", "ttft_ms", "decode_ms_total")]
+        if all(isinstance(x, (int, float)) for x in clocks):
+            return sum(clocks[:2]) / 1e3, sum(clocks) / 1e3
+    at = {m.group(4): int(m.group(1)) * 3600 + int(m.group(2)) * 60 + float(m.group(3)) for m in RE_ET_LOG_TIME.finditer(text)}
+    loaded = at.get("RSS after loading model", at.get("Model loaded successfully"))
+    if loaded is not None:
+        made = RE_GEMMA4_GENERATION.search(text)
+        return loaded, at.get("RSS after finishing text generation", loaded + float(made.group(1)) if made else None)
+    return None, None
+
+
+def gpu_programs(console):
+    """Did a launch of LiteRT-LM on a phone's GPU find its compiled GPU programs? "cache" = all of them came from the engine's file,
+    "compiled" = none did, "partly", "" = the console does not say it (no OpenCL). What compiles stays in the memory of the launch, so the
+    same version can hold two amounts (methodology/memory.md)."""
+    made = len(RE_OPENCL_CONTEXT.findall(console))
+    found = console.count("InferenceContext from serialized data")
+    return "" if not made else "compiled" if not found else "cache" if found >= made else "partly"
+
+
+def rss_after_load_mb(console, device, reply_s=None):
+    """The middle VmRSS read (MiB) of an Android launch among those taken after the model's load and before the end of its
+    last reply; None where the console holds no read, or nothing says where the load ends.
+
+    run_cell.run_once keeps the middle of ALL its reads, from 1 s after the launch to the exit. In a short run most of them
+    fall into the load, and on a phone's GPU some launches stay for a minute after the last token. The reads carry no time of
+    their own, so read i counts as taken RSS_FIRST_READ_S + i x RSS_READ_EVERY_S after the launch, and one within a quarter of a
+    step of an end of the window is left out. The window: _work_window. An engine that does not print the end of its load
+    (llama.cpp): the last `reply_s` seconds of the launch, `reply_s` = its own time for the reply, and for the
+    prompt where the record counts its tokens (for llama-bench: its timed samples), so no part of the load is inside; in LiteRT-LM's runs, which print it, the two ways agree
+    within 5 % in all but a few (2026-12-23). A window that holds no read gives the read nearest to its middle. A console of
+    two launches (llama-bench on a phone's GPU or NPU): the reads of both windows together. Of two middle reads the higher one: a
+    read that the load or the exit still touches is only ever too low."""
+    every = RSS_READ_EVERY_S.get(device, RSS_READ_EVERY_OTHER_S)
+    parts, kept = console.split(ENGINE_OUTPUT_LINE), []
+    if len(parts) == 1:
+        parts *= 2      # the consoles of 2026-08-17: the reads stand between the engine's own lines
+    for before, after in zip(parts, parts[1:]):
+        reads = [int(kb) for kb in RE_VMRSS.findall(before)]
+        if not reads:
+            continue
+        at = [RSS_FIRST_READ_S + i * every for i in range(len(reads))]
+        loaded, done = _work_window(after)
+        if loaded is None:
+            samples = [json.loads(x) for x in re.findall(r'"samples_ns": (\[[^\]]*\])', after)]
+            worked = sum(map(sum, samples)) / 1e9 if samples else reply_s
+            if not worked:
+                return None
+            loaded = at[-1] + every / 2 - worked
+        if done is None:
+            done = at[-1] + every / 2
+        inside = [kb for kb, t in zip(reads, at) if loaded + every / 4 <= t <= done - every / 4]
+        middle = (loaded + done) / 2
+        kept += inside or [min(zip(reads, at), key=lambda x: abs(x[1] - middle))[0]]
+    return statistics.median_high(kept) / 1024 if kept else None
+
+
+def _recorded_steps(text):
+    """litert_first_steps as a record holds them: firstStepMS alone. The summary reads the part in the reply's clock from the log."""
+    return [{k: v for k, v in step.items() if k == "firstStepMS"} for step in litert_first_steps(text)]
+
+
 def parse_litert(text):
     """LiteRT-LM console -> metrics dict (BenchmarkResult field names), from the
     per-call BenchmarkInfo only (never the Aggregated block).
@@ -167,7 +274,7 @@ def parse_litert(text):
     count and speed; before 2026-10-20 the parser summed the counts and kept the last speed, which
     on those builds was the short turn's. A one-turn console reads the same either way."""
     text = cut_aggregated(text)
-    first_steps = litert_first_steps(text)
+    first_steps = _recorded_steps(text)
     blocks = RE_BENCHMARK_INFO.split(text)
     if len(blocks) > 1:
         text = blocks[-1]
@@ -239,7 +346,7 @@ def parse_litert_iterations(text):
     A missing marker is missing evidence, not a fabricated generation.
     """
     return [{**parse_litert(block), **first} for block, first in
-            zip(RE_BENCHMARK_INFO.split(cut_aggregated(text))[1:], litert_first_steps(text))]
+            zip(RE_BENCHMARK_INFO.split(cut_aggregated(text))[1:], _recorded_steps(text))]
 
 
 # What the engines print of a helper model that guesses the next tokens, after each reply and only where it guessed: LiteRT-LM a block of its
@@ -438,13 +545,8 @@ def llama_server_request(prompt, thinking=None, stream=True, top_1=False):
     they are llama-cli's: neither tool names them in the request, and both take what no flag names from the model file. top_1 puts
     LLAMA_GREEDY_FLAGS' three values into the request besides. stream=False asks for one JSON answer instead of the events
     llama-cli reads."""
-    for _ in range(2):
-        prompt = prompt[:-1] if prompt.endswith("\n") else prompt
-    body = {"messages": [{"role": "user", "content": prompt}], "stream": stream, "timings_per_token": stream,
-            "cache_prompt": False, **({"temperature": 0, "top_k": 1, "repeat_penalty": 1.0} if top_1 else {})}
-    if thinking is not None:
-        body["chat_template_kwargs"] = {"enable_thinking": thinking}
-    return body
+    from engine_settings import settings
+    return settings("request", "matrix", prompt, thinking=thinking, stream=stream, top_1=top_1).options
 
 
 def llama_server_http(body):
@@ -801,6 +903,10 @@ LLAMA_BENCH_CONTEXT_BASIS = "llama-bench n_prompt + n_gen + n_depth (largest tes
 # the same one from the log of a record of five (llama_bench_counted). None = the mean of the repetitions,
 # llama-bench's default five: the form before 2026-12-23.
 LLAMA_BENCH_COUNTED_PASS = {"prefill": 1, "decode": 2}
+# On the Mac, Linux and Windows the number of a launch is the middle one of its passes 2 to 4, for every engine. llama-bench's
+# passes 2 to 4 are its prompt repetitions 1 to 3 and its reply repetitions 2 to 4. A phone rests before its counted pass, so
+# there it stays the one repetition above.
+LLAMA_BENCH_MIDDLE_OF = {"prefill": (1, 3), "decode": (2, 4)}
 # conditions.sampler of every llama-bench record (run_cell.engine_command): what tells one from the Mac and iPhone
 # runner's own llama.cpp benchmark of the same task
 LLAMA_BENCH_SAMPLER = "n/a (llama-bench)"
@@ -836,18 +942,43 @@ def parse_llama_bench_json(text):
     return out
 
 
-def llama_bench_rate(test):
+def llama_bench_takes_the_middle(record):
+    """Whether a record's llama-bench number is the middle one of three repetitions (LLAMA_BENCH_MIDDLE_OF): on every computer, on no phone."""
+    system = (record.get("device") or {}).get("systemName") or record.get("platform") or ""
+    return str(system).lower().startswith(("mac", "linux", "windows"))
+
+
+def llama_bench_middle_of(test):
+    """The rates of the repetitions whose middle one counts on a computer, in order; [] where the launch made fewer."""
+    first, last = LLAMA_BENCH_MIDDLE_OF["prefill" if test.get("n_gen") == 0 else "decode"]
+    samples = test.get("samples_ts") or []
+    return samples[first - 1:last] if len(samples) >= last else []
+
+
+def llama_bench_rate(test, middle=False):
     """One llama-bench test -> (the rate that counts, which repetition it is in words): the repetition
     LLAMA_BENCH_COUNTED_PASS names for its phase, "2 of 5". Where that repetition is not there: "first of 1"
     for a test of one repetition, else "mean of 5" (bench_common.other_pass reads these words). A test of one
-    repetition reads avg_ts, the same rate with more digits."""
-    samples = test.get("samples_ts") or []
-    k = LLAMA_BENCH_COUNTED_PASS["prefill" if test.get("n_gen") == 0 else "decode"]
+    repetition reads avg_ts, the same rate with more digits.
+    middle (llama_bench_takes_the_middle): the middle one of LLAMA_BENCH_MIDDLE_OF's three instead, "middle of 2 to 4 of 5". A
+    launch that made fewer keeps the one repetition, and the words say so: "only 2 of 3"."""
+    samples, phase = test.get("samples_ts") or [], "prefill" if test.get("n_gen") == 0 else "decode"
+    k = LLAMA_BENCH_COUNTED_PASS[phase]
+    if middle and k and llama_bench_middle_of(test):
+        first, last = LLAMA_BENCH_MIDDLE_OF[phase]
+        return statistics.median(llama_bench_middle_of(test)), f"middle of {first} to {last} of {len(samples)}"
     if k and k <= len(samples):
-        return (samples[k - 1] if len(samples) > 1 else test.get("avg_ts")), f"{k} of {len(samples)}"
+        return (samples[k - 1] if len(samples) > 1 else test.get("avg_ts")), f"{'only ' if middle else ''}{k} of {len(samples)}"
     if k and len(samples) == 1:
         return test.get("avg_ts"), "first of 1"
     return test.get("avg_ts"), f"mean of {len(samples) or 'unknown'}"
+
+
+def llama_bench_before(test):
+    """The rate of the repetition right before the one that counts, or before the first of the three whose middle one counts; None
+    where there is none (the prompt's first repetition counts)."""
+    samples, k = test.get("samples_ts") or [], LLAMA_BENCH_COUNTED_PASS["prefill" if test.get("n_gen") == 0 else "decode"]
+    return samples[k - 2] if k and 2 <= k <= len(samples) else None
 
 
 def is_llama_bench_record(record):
@@ -859,7 +990,8 @@ def is_llama_bench_record(record):
 
 def llama_bench_counted(record, log):
     """The rates a stored llama-bench record counts (same-pass-rule), read without touching the record ->
-    {"prefill", "decode", "prefillMean", "decodeMean", "pass"}; None for any other record.
+    {"prefill", "decode", "prefillMean", "decodeMean", "decodeBefore", "prefillOf", "decodeOf", "pass"}; None for any other
+    record. prefillOf, decodeOf: the repetitions whose middle one the rate is (llama_bench_takes_the_middle), [] on a phone.
 
     The record's metrics hold the mean of five repetitions in every record before 2026-12-23, and the counted
     repetition since, with each launch's samples_ts in conditions.launches[].llamaBenchTests. The repetitions come
@@ -880,6 +1012,7 @@ def llama_bench_counted(record, log):
     if (record.get("conditions") or {}).get("launchPasses"):
         means = {"prefill" if t.get("n_gen") == 0 else "decode": t.get("avg_ts") for t in tests}
         return {"prefill": metrics.get("promptTokensPerSecond"), "decode": metrics.get("decodeTokensPerSecond"),
+                "decodeBefore": next((llama_bench_before(t) for t in tests if t.get("n_gen")), None),
                 "prefillMean": means.get("prefill"), "decodeMean": means.get("decode"), "pass": "middle one of passes 2 to 4"}
     why = "no such test in the record"
     if not tests or not all(t.get("samples_ts") for t in tests):
@@ -892,22 +1025,24 @@ def llama_bench_counted(record, log):
             prompts = sum(len(t.get("samples_ts") or []) for t in launch if t.get("n_gen") == 0)
             tests += [{**t, "after": f" after {prompts} prompt passes" if prompts and t.get("n_gen") else ""}
                       for t in launch]
-    out, words = {}, []
+    out, words, middle = {}, [], llama_bench_takes_the_middle(record)
     for phase, rate_key, count_key in (("prefill", "promptTokensPerSecond", "promptTokenCount"),
                                        ("decode", "decodeTokensPerSecond", "generatedTokenCount")):
         own, count = metrics.get(rate_key), metrics.get(count_key)
-        out[phase] = out[phase + "Mean"] = own
+        out[phase], out[phase + "Mean"], out[phase + "Of"] = own, own, []
         if own is None:
             continue  # a launch without a rate: none is made up from its log
         want = (count, 0) if phase == "prefill" else (0, count)
-        read = [(t["avg_ts"], *llama_bench_rate(t), t.get("after", "")) for t in tests
+        read = [(t["avg_ts"], *llama_bench_rate(t, middle), t.get("after", ""), llama_bench_before(t), llama_bench_middle_of(t) if middle else [])
+                for t in tests
                 if (t.get("n_prompt"), t.get("n_gen")) == want and t.get("avg_ts")
                 and any(math.isclose(float(own), v, rel_tol=1e-4) for v in (t["avg_ts"], *(t.get("samples_ts") or [])))]
         if len(read) == 1:
-            out[phase + "Mean"], out[phase], which, after = read[0]
+            out[phase + "Mean"], out[phase], which, after, out[phase + "Before"], out[phase + "Of"] = read[0]
             words.append(f"{phase} {which}{after}")
         else:
             words.append(f"{phase} mean, {why}")
+    out.pop("prefillBefore", None)
     return {**out, "pass": "; ".join(words)}
 
 

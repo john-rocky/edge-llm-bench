@@ -138,11 +138,10 @@ llama.cpp rows, byte-identical; the Pixel 8a skips the four 4B-class rows by the
 session anchor is itself a llama.cpp row, so each phone's first sitting on b11721 is the build's first
 session there (§4: no same-build reference; a hot start is refused).
 
-The ONNX Runtime GenAI coverage job outside the weekly firings uses the same route. Each slot is a
-cells file with the session anchor row and one or two payload rows, each byte-identical to its
-source (`matrices/dashboard-ortgenai-v1-android-ort.cells` line 7 for the anchor,
-`matrices/dashboard-ortgenai-v1.cells` for the payload), sized so that one hold lasts 45 minutes or
-less. Its keeper queues first (`queue_cli.py enqueue`, then `wait`), takes the hold, pushes
+In the October ONNX Runtime GenAI checks outside the weekly schedule, each slot used one anchor and one or two test rows.
+The anchor came from the first Android row of `matrices/dashboard-ortgenai-v1-android-ort.cells` for that release.
+The test rows came from `matrices/dashboard-ortgenai-v1.cells`. Allow at most 45 minutes per hold.
+The keeper queues first (`queue_cli.py enqueue`, then `wait`), takes the hold, pushes
 the arm's runtime directory when the arm needs one, and runs
 `BENCH_SITTING=1 python3 scripts/dashboard_job.py <device> --cells <slot file> --suffix <name>-<slot> --once --hold-held-by <keeper pid>`
 inside the hold; it releases the hold when the job ends and removes what it pushed. The job does
@@ -427,9 +426,10 @@ the other halves' pushed copies are rotated out first, as between halves). An ex
 retake never fans out into them. First use: the ONNX Runtime GenAI short-chat cells on the
 Galaxy S26 (`docs/dashboard-cells-v1.md`, "ONNX Runtime GenAI arm in the weekly set").
 
-Split the same-bits table (`models/tracked-models.json`) across firings. Each part (`-tracked1` and so on)
-has its own session. Choose the parts by file size (`part_gb`, `docs/model-list.md`) so the files can go
-to the phone ahead of a night. A new or changed part gets its `expected_hours` from the planning times in `phone-week.json`.
+The same-bits lists include 1,024 / 256 rows. To fit the available time and storage,
+the lists are split into sessions (`-tracked1` and so on) before the job runs.
+`part_gb` in `models/tracked-models.json`, where set, limits the files in each part (see `docs/model-list.md`).
+A new or changed part gets its `expected_hours` from the planning times in `scripts/testdata/phone-week.json`.
 Count two launches per llama-bench run.
 
 The 1,024 / 256 protocol task, 1,024 tokens in and 256 out with each runtime's own benchmark and warm runs, is in every week since
@@ -459,7 +459,9 @@ parts hold the 8-bit files alone: list `t` has their 4-bit ones and runs whole o
 **A week that does not hold every run** (2026-12-23). By these lengths the S26's week is a few hours over what seven
 nights hold. After the set, the entries marked `every_week` (the 1,024 / 256 lists) therefore run first, in their order,
 and then the others, the longest without a session first (§16): what one week leaves out, for want of room or for
-a lost night, is among the first in the next. The `whole_weeks` self-test simulates the schedule with and without lost nights. It checks which rows the job can finish under the time and storage limits, using planning estimates from `scripts/testdata/phone-week.json`.
+a lost night, is among the first in the next. The `whole_weeks` self-test runs the job’s scheduling code
+for three weeks (four with multiple releases), with and without lost nights. It checks what fits using file sizes
+and sample durations from `scripts/testdata/phone-week.json`.
 
 An entry in `extra_cells`, `split` or `parts` may set `extra_catalog` to a single catalog JSON path
 (for example `models/updates-pairs-catalog.json`, relative to the repo or absolute). Its payload
@@ -678,7 +680,7 @@ began after the probe still marks that session `admitted: false`.
 | layer | condition | automatic action | what stays on disk | human step |
 |---|---|---|---|---|
 | run | crash / hang / zero decode | the runner records it; `gtimeout` bounds a cell | record + console log | none |
-| cell | HOT / SPREAD / DEAD / COLLAPSE (`scripts/cell_gate.py`; COLLAPSE = the slowest eligible run under half the median, or the median under half the fastest — two slow runs beside one fast move the median itself; a phone's CPU cell and a text task's counted passes are judged by COLLAPSE and not by SPREAD) | quarantine the capture (`.attempt1`, `device-jsonl-flagged/`), cool down, re-run **once**; a flagged retry stands with `FLAGGED.txt` and renders ⚠ | both captures | none |
+| cell | HOT / SPREAD / DEAD / COLLAPSE (`scripts/cell_gate.py`). With at least two eligible decode rates, COLLAPSE checks whether the minimum is under half the median or the median under half the maximum. The Android runner uses this check for CPU cells and counted text passes. | Quarantine the capture (`.attempt1`, `device-jsonl-flagged/`), cool down and retry **once**. A flagged retry stands with `FLAGGED.txt` and renders ⚠. | both captures | none |
 | cell (retry) | LEVEL (`cell_gate.py --previous`, Android runner): the block re-run's median under half the median of the quarantined capture's un-collapsed runs — a uniformly slow re-run passes every within-capture test; judged before HOT, SPREAD and COLLAPSE are said, which let the number stand | the retry stands with `FLAGGED.txt` and renders ⚠; never a third run | both captures | a targeted retake in a fresher window; on a phone with `reboot_before`, the next sitting reboots first if uptime exceeds the limit |
 | cell (first capture) | LEVEL against the last weekly sitting in which the cell counted, on the same phone with the same engine version (`run_campaign.last_sitting`, Android, payload rows; since 2026-12-23): the median under half of it. Three equally slow runs pass every test inside the capture | as HOT: quarantine, cool down, re-run **once**; a re-run that is back stands without a mark, one that is as slow stands with `FLAGGED.txt` (LEVEL, the row above) | both captures | none, or as above |
 | cell | FELL (`cell_gate.py --history <earlier records of the phone, runtime and file>`; the rule is `cell_gate.fell`): a launch fell when its reply ran under 0.30 of the upper quarter of the other launches of the same phone, runtime, file, task and context, or under 0.15 of that of one of the file's other tasks, this sitting's and earlier launches only. A row with a fallen launch gets no order and says so | flag only | the capture | measure the row again |
@@ -758,10 +760,10 @@ it), and `model.sha256` is the sha checked on the phone
 | regression response state | `logs/dashboard-job/retakes.json` (pending / done / expired / abandoned / superseded retakes, their verdicts), `bisect-requests.json` (requests: engine labels, row, verdict, route, command), `regression-<date>-<slug>.md` (issue drafts, EN + JA, never posted by the job), `retake-<date>-<device>.cells` (each retake sitting's generated cells file; its rows are also in the payload's `SESSION.json` `retake`) | no |
 
 The commit subject is public text and must state what ran and what
-reproduced, not a runtime-versus-runtime ordering, and someone reads
-`FLAGGED.txt` / `FAILURES.txt` / `SESSION.json` before the numbers enter the
-record. Until 2026-10-18 that was a person for every sitting; since then the
-session checker (`scripts/session_check.py`, the points those people read,
+reproduced, not a runtime-versus-runtime ordering, and
+`FLAGGED.txt` / `FAILURES.txt` / `SESSION.json` are read before the numbers enter the
+record. Until 2026-10-18 that happened outside the job for every session; since then the
+session checker (`scripts/session_check.py`, the same points,
 `docs/session-check-v1.md`) reads them, and a sitting it passes whole is
 committed by the post step with a generated one-line message of that kind
 (`docs/dashboard-autopilot-v1.md`). A HOLD or a FAIL stays a person's step, as
@@ -3089,6 +3091,9 @@ once. The PC does the rest:
   `com.edge-llm-bench.dashboard-v1.<key>.files`): the
   files of the slot's lists, no run, and one ledger line that says what was
   fetched or cannot be had, and how many rows that would cost.
+- For LiteRT-LM CPU rows with `engine=package`, allow one model file's size per distinct model in the largest list
+  above `minFreeDiskGiB` on the job disk. Only launches that load unchanged weights count, as in `./bench compare`.
+  Each list clears its private weights at both ends. The guard clears them after a stop.
 - It runs each list with `run_job.ps1 -Undisturbed`. A run that an SSH
   connection fell into, during which adb.exe worked or the network moved much,
   or beside which Windows' search indexer was at work, is moved aside and made again, twice at most. A run that finds the indexer
@@ -3100,8 +3105,10 @@ once. The PC does the rest:
   waiting session does it as soon as the PC answers, and the next week's start
   removes a mark no running week holds.
 
-**The records.** A row has records only when all its runs are there and
-undisturbed. The other rows stand in `SESSION.json` under `gate_deferred` with
+**The records.** A row has records when every planned run has a final attempt.
+The final attempt lists the earlier attempts in `conditions.repeated`.
+Successful earlier attempts also have records with `conditions.madeAgainFor`.
+The other rows stand in `SESSION.json` under `gate_deferred` with
 the reason, and the second slot of the week takes them (`-rerun-`), together
 with a list that did not start. There is no anchor phase: `session_check.py`
 reads the session as `job payload (own machine)`, and the post step commits it
@@ -3228,7 +3235,9 @@ schedule names: the first row of a list begins with it and asks for the time
 that is left of them, and the end of the second row, a failed download or a list
 taken back calls it with `stop`. A list that begins in those hours waits for the
 machine only as long as its measurement still fits into them, and one that has less
-than 30 minutes for that counts as outside: a release morning has to begin by 05:45.
+than 30 minutes for that counts as outside. The 130 minutes for measurement include the extra
+starts that write LiteRT-LM's CPU weight caches. A release morning has to begin by 05:35.
+It can wait at most 35 minutes for the machine, so the list still ends by 08:15.
 
 Without the command no release morning begins on this machine, and when it refuses
 because somebody else has the machine, the release morning measures nothing. The

@@ -202,7 +202,16 @@ Three things are different while it runs:
   container that may use only a share of the processor's time (`docker run --cpus`), the command stops: the speeds would
   be those of the limit. Give the container whole cores: `docker run --cpuset-cpus=0-7`.
 
-First each engine answers four short questions, such as the capital of France. When a file gets most of them wrong, or an
+LiteRT-LM on the CPU keeps its weight cache. The launch that wrote it does not count. Before the questions, a missing
+cache gets one extra start of the benchmark, including all four runs. The estimate includes that time. The records keep
+the start. Only a start that the log and the unchanged file show loaded the weights can contribute a number.
+
+On Linux and Windows, allow about the size of each LiteRT-LM file again per package version, plus 5 GB free. The bench
+keeps the weights under `~/.cache/edge-llm-bench/cpu-weights` in your home folder. The package version, its checksum and
+the model's checksum pick the folder. Removing a comparison's links leaves the weights in place. After the last copy
+of the model is removed or replaced, the next fetch or comparison clears its weights.
+
+Each engine then answers four short questions, such as the capital of France. When a file gets most of them wrong, or an
 answer does not end, the command stops before it measures anything: the speed of such a file says nothing. Both engines take
 the likeliest word at each step, so a file gives the same answers each time on the same computer.
 When all four answers are the same, the question did not reach the model: look at the chat template in the file. When an
@@ -213,7 +222,7 @@ SmolLM2-360M makes 1,883 of this one, and only 1,792 leave room for the reply. T
 anything. It then leaves out the long text, says so with both numbers, and measures the rest. The report still names the
 faster engine, and because one number is missing the command exits with 2.
 
-For its own benchmark, `native-benchmark-1024x256`, each engine starts three times, and the two take turns: the one that
+For its own benchmark, `native-benchmark-1024x256`, each engine has three counted starts, and the two take turns: the one that
 goes first changes with every round. A start runs the benchmark four times. Its number is the median of runs 2 to 4; the
 first run never counts. The speed in the table is the median of the starts. The records keep every run.
 
@@ -313,7 +322,13 @@ On the CPU each engine takes its own default number of threads: 4 in LiteRT-LM, 
 prints both speeds and does not say which engine is faster, because the settings are not the same. With `--threads 8` at
 the end of the line both engines run with 8 threads, and the report can say who is faster at that number.
 
-Each engine starts three times for a task, and the two take turns: the one that goes first changes with every round. A
+LiteRT-LM on the CPU keeps its weight cache. The launch that wrote it does not count. If the cache is missing,
+one extra start of the benchmark comes before all the turns, even with `--quick`. It takes time out of `--minutes`.
+Allow about the model file's size again per package version, plus 5 GB free, as [on Linux](#on-linux-x86-64-cpu).
+The benchmark, the chat and the short questions share those weights. A start without a confirmed load gets a reason
+in place of a number. The GPU comparison still runs with its cache off.
+
+Each engine has three counted starts for a task, and the two take turns: the one that goes first changes with every round. A
 start runs the task four times. Its number is the median of runs 2 to 4; the first run never counts. The speed in the
 table is the median of the starts. The records keep every run.
 
@@ -415,13 +430,35 @@ export BENCH_PHONE_SIZE_LINE=~/phone-sizes.tsv
 ./bench compare Qwen/Qwen3-0.6B --set w8 --device s26
 ```
 
-The report of an Android phone shows the speeds of both engines and names no faster one yet: llama.cpp makes a run to warm up
-first there, and LiteRT-LM does not. The command says so before it starts.
+On Android the report can name the faster engine on the same processor. When each launch answers twice, it
+checks the second answer against the stored text and the launch clock. An empty reply, a loop or jumbled words
+can rule out an order even when the engine's own text check passed.
+
+The report divides each token count by its speed and adds the prompt and reply times. It compares that sum with
+the elapsed time less loading and the interval between the two starts, which includes the rest. If the speeds
+do not fit or a clock reading is missing, the report says why it cannot name a faster engine.
+
+The launch also includes work outside the engine's timers. In older Android logs of LiteRT-LM the time left for
+the second answer was up to 1.43 times the sum for long texts taking under 10 seconds by the engine's speeds,
+and up to 1.72 times for longer runs. The report uses those limits for both engines and the wider one for short
+chats. It allows another 0.052 seconds for rounding. A lead smaller than this room for error carries a warning.
+The clock checks both speeds together, so a mistake in just one can be harder to see.
+
+On either phone, the CPU, GPU and NPU need a nominal start on every launch for an order. Android can still
+give an order when the state is missing. A counted run that starts hot rules out an order and makes the
+command exit with 2. Hot means serious or critical on an iPhone, severe or higher on Android, or an
+unrecognized state. The order line gives the reason. Heat that comes during a run is the engine's own work, so
+the order stands and its line names the heat at the end.
+The line marks a CPU clock limit as on the results page. A clock limit that falls after a free start can still count. A phone that started with its CPU
+clock already held down can have speeds without an order.
 
 The phone run starts in the background. The command prints its process id, its log file, and the `--report` command for
 the end. MLX does not run on Android, so an Android report has LiteRT-LM and llama.cpp. ExecuTorch joins them when the
 listed file and its prompt are in `models/executorch` ([executorch-arm-v1.md](executorch-arm-v1.md)); another file under the
-same name is left out. Core AI is left out on the iPhone: nothing checks yet which Core AI model lies on the phone.
+same name is left out. Core AI is left out on the iPhone because nothing checks yet which Core AI model lies on the phone.
+Below the tables, each phone report names the engine versions, who built them (the maker's package or our own build),
+the CPU threads and settings known to differ from the maker's defaults in the [settings table](../methodology/engine-settings.tsv).
+Missing details say `not recorded`.
 
 ## The report
 
@@ -445,7 +482,7 @@ LiteRT-LM / mlx-swift (litert-community/Qwen3-0.6B/Qwen3-0.6B_dynamic_wi4b32_afp
 | Decode tok/s | Answer tokens written per second, the median of the counted runs |
 | Warm n, n | How many runs were counted. On Windows: how many starts |
 | Decode spread %, Prefill spread % (Windows) | The fastest counted run minus the slowest, as a share of the median. On Windows: the fastest start minus the slowest. A wide spread means that they disagree: measure again |
-| Text check | How many answers are empty or meaningless. `unchecked`, or `no text` on Windows, stands on the benchmark task, which has no question to answer. An answer that repeats itself or is off the question does not fail: the reason stands beside the speed, and no order is read from that speed unless every runtime has the same reason |
+| Text check | The text check looks for empty or broken replies, repetition and missing topic words. `unchecked`, or `no text` on Windows, stands on the benchmark task, which has no question to answer. An answer that repeats itself or is off the question does not fail: the reason stands beside the speed, and no order is read from that speed unless every runtime has the same reason |
 | Bits | The bits read from the file: body, output head, token embedding |
 | Runs on (Windows) | The CPU with the engine's number of threads, or the GPU the engine named |
 | Regime (phone) | `warm`: the engine had already run once in that process. `cold`: each run is a new process |
@@ -457,15 +494,37 @@ with fewer runs. A Mac report ends with the engine versions that ran. When this 
 names them too. A row of ExecuTorch or Core AI has a line of its own there: the version, whether it ran on the GPU or the
 CPU, and what else is different from the other rows.
 
-Under each ratio stand two lines, one for the prompt and one for the reply. Each says which runtime is faster, or why these
-numbers do not decide it, for example `reply: mlx-swift is faster (same bits)` or `prompt: no order: one side has fewer than
-3 counted passes`. A ratio followed by `(≠ … / …)` compares two numbers that were not measured alike.
+Under each ratio stand two lines, one for the prompt and one for the reply. Each says which runtime is faster, that the two are about
+the same, or why these numbers do not decide it. Three examples: `reply: mlx-swift is faster (same bits)`,
+`reply: about the same (within 5 %)` and `prompt: no order: one side has fewer than 3 counted passes`.
+A ratio followed by `(≠ … / …)` compares two numbers that were not measured alike.
 
 Where a runtime has a faster public form than the one that runs here, the plan and the report name it, with how much faster it was
 where somebody measured it ([what the numbers mean](what-the-numbers-mean.md#before-you-call-one-faster)).
 
-With the Mac and iPhone programs released up to 19 December 2026, the benchmark task names no faster runtime against
-LiteRT-LM: there LiteRT-LM's own benchmark loads the model again for every run, the others do not. On a Mac no runtime is
+With three runtimes or more on one processor, two lines about all of them follow, for example `On the GPU, all 3 together:` and
+`prompt: A is the fastest, B the slowest`. Between the CPU and the GPU nothing is said: a phone's table can have both.
+
+- An engine is called the fastest only if it beats every other engine or shares first place with engines that beat all the rest.
+  The same rule applies to the slowest. When only some engines can be compared, the report names the ones it leaves out.
+- Two speeds can count as about the same when they are at most 5 % apart. On an Android phone the same run moves more, and it is 10 % on the
+  CPU, and on the GPU and the NPU 20 % for the reply and 30 % for the prompt. These are the lines for `text` in
+  [widths.tsv](../methodology/widths.tsv); a comparison runs no short chat.
+- A ※ points to a note below. Beside a name it is about that number, beside `prompt` or `reply` it is about all of them, for example
+  that they were not measured the same way.
+- Where the first word of one runtime was not timed, its prompt speed is a range. It has an order only with a number that lies outside
+  the whole range. If it has none with one of the others, none is called the fastest or the slowest at the prompt.
+- A number that is known to be wrong, or whose reply is no answer at all, is not compared.
+  If a reply is garbled or the clocks disagree, the report also leaves that engine and file out of the order on its other tasks.
+  If the higher prompt speed on the long text did not bring the first words sooner, the pair has no prompt order
+  on its own benchmarks either when those records lack a call time. The reply keeps its own order.
+  A change in the speed of one prompt, which might have come from a cache, concerns only that task.
+
+With the Mac and iPhone programs released up to 19 December 2026, LiteRT-LM's own benchmark loads the model again for every
+run of the benchmark task, and the others do not. So against LiteRT-LM a faster runtime is named there only on a device where
+one of its files was timed both ways, and only where the lead is larger than 1.5 times the largest difference that this made
+([the rule](../methodology/fairness-rules.md#1611-how-our-tables-read-these-rules)); the words then say
+"taken in unlike states". Everywhere else the task names none against it. On a Mac no runtime is
 called faster for a model file of 12 GB or more either: it heats the Mac, and the runtimes do not take turns. LiteRT-LM is
 set against each of the others, so a set without a file for it has speeds and no ratio.
 
@@ -510,12 +569,13 @@ In the report:
 - When the counted runs of a file read at speeds more than 5 % apart, the ratio line has no prefill ratio and says so.
 - The command prints the table, says `Not all checks passed` and exits with 2 when a speed is missing or must not be used:
   a run did not finish, a reply is broken or off the question or could not be checked, the speed an engine reports does not
-  fit the time its runs took, the computer was busy, or an iPhone was already hot when a run that counts began.
+  fit the time its runs took, the computer was busy, or a phone was already hot when a counted run began.
 - When the runs or starts of an engine lie more than 5 % apart, the command exits with 0, but that speed is marked
   `(rough)`, the last line names it, and how many times as fast an engine is, is said as a range. Run the command again
   when the computer is quiet.
 - When every number may be used, the last line says `All checks passed`. On Linux it then says which engine is faster, or why
-  neither is called so. On a Windows PC that stands under each table.
+  neither is called so. With three runtimes or more it names the fastest of all. Where one of them has no order with the first
+  ones, it says who is faster than whom, and who is left out. On a Windows PC that stands under each table.
 - `--report` on the folder of a comparison ends with the same last line and the same exit code.
 - On Windows, a start on a busy PC does not count, and a model file that changed during the comparison leaves no report.
 - A phone session that did not pass its own start checks exits with 2, and its numbers are not a comparison.

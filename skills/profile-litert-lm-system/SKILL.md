@@ -52,7 +52,12 @@ profiler (`taskset f0` is the Pixel 8a's mask here; the thread reading holds und
 adb shell "cd /data/local/tmp/llmbench && LD_LIBRARY_PATH=. taskset f0 ./litert_lm_advanced_main --backend=cpu --model_path=/data/local/tmp/llmbench/models/litert-community_Qwen3-0.6B_qwen3_0_6b_mixed_int4.litertlm --benchmark --benchmark_prefill_tokens=128 --benchmark_decode_tokens=256 --async=false --max_num_tokens=1024"
 ```
 
-**2. Android.** Sample the whole process to include load and prefill, or attach for 8 s of decode. Load time varies with the bundle, so the second command waits for `prefill profile summary` in the engine log. With profiling off, both backends print `Failed to get prefill profile summary` at the end of prefill. Use `dwarf` for callers because frame-pointer stacks are flat on this binary. Before starting, check that `adb shell pgrep -l litert_lm` prints nothing.
+**2. Android.** Sample the whole process to include load and prefill, or attach during
+decode for up to 8 s. Check the control log first. With profiling off, the tested
+v0.16.0 CPU and GPU commands logged `Failed to get prefill profile summary` after prefill.
+The second command waits for `prefill profile summary` with no timeout.
+The first command uses frame pointers for flat samples. Use `dwarf` for callers on this binary.
+Before starting, check that `adb shell pgrep -l litert_lm` prints nothing.
 
 ```bash
 adb shell "cd /data/local/tmp/llmbench && LD_LIBRARY_PATH=. simpleperf record -o /data/local/tmp/llmbench/perf_cpu.data -e cpu-clock:u -f 1000 --call-graph fp -- taskset f0 ./litert_lm_advanced_main --backend=cpu --model_path=/data/local/tmp/llmbench/models/litert-community_Qwen3-0.6B_qwen3_0_6b_mixed_int4.litertlm --benchmark --benchmark_prefill_tokens=128 --benchmark_decode_tokens=256 --async=false --max_num_tokens=1024"
@@ -110,7 +115,7 @@ xcrun xctrace record --template 'Metal System Trace' --device $XDEV --time-limit
 
 **4. Read.** Four questions, in order:
 
-- *Where does CPU time go?* Sort by library and symbol to find the busiest kernels.
+- *Where does CPU time go?* Sort by library and symbol. Separate kernel work from time spent spinning in the thread pool.
 - *Which threads do the work?* Sort by thread name and ID. Check core placement separately before drawing conclusions about the mask.
 - *Who calls the hot functions?* Use the `dwarf` caller report. User CPU samples can show spinning. To measure time asleep, check a scheduler trace.
 - *Is the GPU busy?* (Mac, iPhone) Compute-channel occupancy over the process's

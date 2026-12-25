@@ -33,6 +33,8 @@ import fake_cloud
 import android
 import cloud
 import cloud_week_import
+import cloud_week_import_selftest as fixtures
+import store
 import files
 import release
 import run_ddp
@@ -241,6 +243,14 @@ class WeekTest(unittest.TestCase):
         self.assertIn("run 0002: complete", self.week())
         self.assertEqual(len(self.fake.paid), 8)
         self.assertEqual(len(self.lines("hooked.txt")), 4)
+
+    def test_the_page_knows_where_the_files_of_my_list_came_from(self):
+        self.settings(devices=["m1q-36"])
+        self.write_list(self.counted_rows())
+        self.week()
+        page = self.folder / "cloud-week-results" / "page" / "index.html"
+        self.assertIn("Tiny", page.read_text())
+        self.assertNotIn("whether anybody can download", page.read_text())
 
     def test_first_is_one_phone_once(self):
         (self.folder / "matrices").mkdir()
@@ -1248,7 +1258,11 @@ class WeekTest(unittest.TestCase):
     def test_a_bucket_that_does_not_exist(self):
         self.settings(bucket="gs://made-up-bukket")
         self.assertRegex(self.week(code=2).splitlines()[-1],
-                         r"nothing was billed: there is no bucket <bucket>\. .* gcloud storage buckets create gs://<bucket> ")
+                         r"nothing was billed: there is no bucket made-up-bukket\. .* gcloud storage buckets create gs://made-up-bukket ")
+        with mock.patch.dict(os.environ, CI="true"):
+            text = self.week(code=2)
+            self.assertNotIn("made-up-bukket", text)
+            self.assertIn("there is no bucket <bucket>.", text)
         self.assertEqual((self.fake.paid, self.fake.objects), ([], {}))
 
     def test_an_account_that_can_start_no_phone(self):
@@ -1441,7 +1455,7 @@ class WeekTest(unittest.TestCase):
             self.assertEqual(json.loads(here)["run"], run)
             texts.append(self.fake.objects[f"edge-llm-bench/week/page/{run}.txt"].decode())
             self.fake.ahead += 7 * DAY
-        self.assertRegex(texts[1], "no new number.*No number for 3 rows", "a week without a number says so")
+        self.assertRegex(texts[1], "no new number.*3 sent rows gave no number", "a week without a number says so")
         self.assertNotIn("no new number", texts[0])
 
     def test_a_page_that_could_not_be_made(self):
@@ -2641,6 +2655,33 @@ class DryPlans:
 
 
 class DefaultWeek(DryPlans, unittest.TestCase):
+    def test_the_readme_says_where_to_run_the_cloud_commands(self):
+        instructions = Path(settings.ROOT, "README.md").read_text().split("## Compare on cloud phones")[1]
+        self.assertIn("top of your clone", instructions.split("export BENCH_CLOUD_PROJECT")[0])
+
+    def test_a_missing_bucket_names_only_the_bucket_and_only_here(self):
+        config = self.folder / settings.FILE
+        config.write_text(json.dumps({"project": "my-project", "bucket": "gs://my-bukket/private"}))
+        with mock.patch.object(run_ddp, "access_token", return_value="unused"), mock.patch("store.http", return_value=(404, {}, b"")):
+            for ci in (False, True):
+                os.environ.pop("CI", None)
+                if ci:
+                    os.environ["CI"] = "true"
+                with contextlib.redirect_stdout(io.StringIO()) as out:
+                    self.assertEqual(week.main(["--settings", str(config)]), 2)
+                text = out.getvalue()
+                self.assertNotRegex(text, r"my-project|private")
+                self.assertEqual(text.count("my-bukket"), 0 if ci else 2, text)
+                self.assertEqual(text.count("<bucket>"), 2 if ci else 0, text)
+
+    def test_the_dry_run_names_the_runtimes_of_each_job(self):
+        text, _, jobs = self.plan("normal", executorch=True)
+        for job in jobs:
+            line = next(line for line in text.splitlines() if line.startswith("  " + job["name"] + " "))
+            self.assertEqual(int(line.split()[1]), len(job["rows"]))
+            for runtime, label in (("litert-lm", "LiteRT-LM"), ("llama.cpp", "llama.cpp"), ("mlx-swift", "MLX"), ("executorch", "ExecuTorch")):
+                self.assertEqual(label in line, any(r.split()[1] == runtime for r in job["rows"]), line)
+
     def test_default_weeks_fit_and_cost_what_the_guide_says(self):
         guide = Path(settings.ROOT, "docs/cloud-week.md").read_text().split("## What it costs")[1].split("\n## ")[0]
         table = {name: (minutes, dollars) for name, minutes, dollars in re.findall(r"^\| (.+?) \| (\d+) \| (\d+\.\d\d) \|$", guide, re.M)}
@@ -2680,6 +2721,149 @@ class DefaultWeek(DryPlans, unittest.TestCase):
         self.assertEqual(table, printed)
 
 
+class ImportWeeks(unittest.TestCase):
+    """The bucket's real list and read calls against the stand-in, without a server."""
+
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.root = Path(tmp.name)
+        self.top = Path(fixtures.checkout(tmp.name))
+        self.raw = self.top / "results/raw"
+        self.fake = fake_cloud.Fake(self.root / "fake", serve=False)
+        self.config = self.root / "phones.json"
+        self.config.write_text(json.dumps(dict(project="made-up-project", bucket="made-up-bucket/mine", name="daily")))
+        self.prefix = "mine/edge-llm-bench/daily/raw/"
+
+    def get(self, method, url, **kw):
+        self.assertEqual(method, "GET")
+        parts = fake_cloud.urlsplit(url)
+        query = {k: v[0] for k, v in fake_cloud.parse_qs(parts.query).items()}
+        status, body = self.fake.storage(method, parts.path, query, None, {})
+        return status, {}, body if isinstance(body, bytes) else json.dumps(body).encode()
+
+    def take(self, *flags, code=0):
+        said = io.StringIO()
+        with mock.patch.object(cloud_week_import, "ROOT", str(self.top)), mock.patch.object(store, "http", self.get), \
+                contextlib.redirect_stderr(said), contextlib.redirect_stdout(said):
+            result = cloud_week_import.main(["--new", str(self.config), *flags])
+        text = said.getvalue()
+        self.assertNotRegex(text, "made-up-(project|bucket)")
+        self.assertEqual(result, code, text)
+        return text.splitlines()
+
+    def put(self, name, data):
+        self.fake.objects[self.prefix + name + ".tar.gz"] = data
+
+    def test_one_week_here_then_nothing_new(self):
+        self.assertEqual(self.take(), ["cloud-week import: nothing new"])
+        self.put(fixtures.ULTRA, fixtures.packed(fixtures.make(self.root, fixtures.ULTRA)))
+        self.assertIn("would be taken", self.take("--check")[0])
+        self.assertFalse((self.raw / fixtures.ULTRA).exists())
+        self.assertEqual(self.take(), [f"cloud-week import: {fixtures.ULTRA}: taken"])
+        self.assertIn(fixtures.ULTRA, fixtures.git(self.top, "ls-tree", "-d", "--name-only", "HEAD", "results/raw/"))
+        self.fake.fetched.clear()
+        self.put(fixtures.SECOND, fixtures.packed(fixtures.make(self.root, fixtures.SECOND)))
+        self.assertEqual(self.take("--no-post"), [f"cloud-week import: {fixtures.ULTRA}: was here",
+                                                 f"cloud-week import: {fixtures.SECOND}: taken (--no-post)"])
+        self.assertEqual(self.take("--no-post"), ["cloud-week import: nothing new"])
+        self.assertEqual(self.fake.fetched, [self.prefix + fixtures.SECOND + ".tar.gz"])
+
+    def test_the_bucket_reports_the_records_left_out(self):
+        folder = fixtures.make(self.root, fixtures.ULTRA)
+        fixtures.record(lambda r: r["model"].update(sha256=None))(folder)
+        self.put(fixtures.ULTRA, fixtures.packed(folder))
+        self.assertIn("1 record excluded", self.take("--check")[0])
+        self.assertIn("1 record excluded", self.take("--no-post")[0])
+
+    def test_an_older_archive_needs_the_outputs_and_scrubs_them(self):
+        folder = Path(fixtures.make(self.root, fixtures.ULTRA))
+        def old(info):
+            return None if info.isdir() and info.name.startswith(fixtures.ULTRA + "/ddp/") else info
+        self.put(fixtures.ULTRA, fixtures.packed(str(folder), select=old))
+        self.assertIn("session outputs are no longer in the bucket", self.take("--no-post", code=1)[0])
+        self.assertFalse((self.raw / fixtures.ULTRA).exists())
+        for path in (folder / "ddp").rglob("turns.txt"):
+            base = "mine/automation/sessions/" + str(path.parent.relative_to(folder / "ddp"))
+            self.fake.objects[base + "/turns.txt"] = path.read_bytes()
+            self.fake.objects[base + "/provenance.txt"] = b"ro.serialno: TESTPHONE0001\n"
+            self.fake.objects[base + "/run1_logcat.txt"] = b"phone TESTPHONE0001 on 192.168.10.21\n"
+            self.fake.objects[base + "/system.log"] = b"TESTPHONE0001"
+            log = base.partition("/execution-")[0] + "/execution-1/logcat.txt"
+            self.fake.objects[log] = b"x" * (1 << 20)
+        self.fake.objects[base + "/../../../../outside"] = b"bad"
+        self.assertIn("not taken", self.take("--check", code=1)[0])
+        del self.fake.objects[base + "/../../../../outside"]
+        # The log of the whole phone stays in the bucket and does not count toward the limit.
+        with mock.patch.object(cloud_week_import.archives, "MAX_BYTES", 1 << 20):
+            with mock.patch.object(cloud_week_import.archives, "LEFT_OUT", re.compile("no such name")):
+                self.assertIn("not taken: session outputs: too many", self.take("--check", code=1)[0])
+            self.assertEqual(self.take("--no-post"), [f"cloud-week import: {fixtures.ULTRA}: taken (--no-post)"])
+        taken = self.raw / fixtures.ULTRA
+        self.assertFalse((taken / "ddp-raw").exists())
+        self.assertEqual(json.loads((taken / "ddp/scrub.json").read_text())["total"]["files"], 2)
+        self.assertIn("ro.serialnoSha256", next(taken.rglob("provenance.txt")).read_text())
+        self.assertNotRegex(next(taken.rglob("run1_logcat.txt")).read_text(), "TESTPHONE|192.168")
+        self.assertFalse(any(name.endswith(("/system.log", "/logcat.txt")) for name in self.fake.fetched))
+
+    def test_an_unpublished_phone_with_and_without_another_repository(self):
+        name = fixtures.ULTRA.replace("pa3q-35", "tokay-35")
+        folder = Path(fixtures.make(self.root, fixtures.ULTRA)).rename(self.root / "raw" / name)
+        for path in folder.rglob("*.json"):
+            path.write_text(path.read_text().replace("pa3q-35", "tokay-35").replace("Galaxy S25 Ultra", "Pixel 9"))
+        self.put(name, fixtures.packed(str(folder)))
+        head = fixtures.git(self.top, "rev-parse", "HEAD")
+        self.assertEqual(self.take("--no-post"), [f"cloud-week import: {name}: not taken: unpublished device, no other repository set"])
+        self.assertFalse((self.raw / name).exists())
+        peer = self.root / "peer"
+        fixtures.git(self.root, "init", "-q", "-b", "main", str(peer))
+        fixtures.git(peer, "config", "user.name", "test")
+        fixtures.git(peer, "config", "user.email", "test@example.com")
+        other = cloud_week_import.other_repository
+        fixtures.dump(self.top / other.LOCAL, {"other_repository": {"path": str(peer), "devices": ["pixel8a"]}})
+        other._routes.pop(str(self.top), None)
+        self.assertEqual(self.take(), [f"cloud-week import: {name}: taken"])
+        self.assertTrue((peer / "results/raw" / name / "SESSION.json").is_file())
+        self.assertIn(name, fixtures.git(peer, "show", "HEAD:results/summary/device-runs.csv"))
+        self.assertEqual(fixtures.git(self.top, "rev-parse", "HEAD"), head)
+        self.assertFalse(fixtures.git(self.top, "status", "--porcelain", "--", "results/raw"))
+        self.assertEqual(self.take(), ["cloud-week import: nothing new"])
+
+    def test_a_refusal_between_two_good_weeks(self):
+        for name in (fixtures.SECOND, fixtures.ULTRA):
+            self.put(name, fixtures.packed(fixtures.make(self.root, name)))
+        self.put("2026-12-21-cloud-week-made-up-bucket-android", b"broken")
+        lines = self.take("--no-post", code=1)
+        self.assertEqual(len(lines), 3)
+        self.assertIn(fixtures.ULTRA + ": taken", lines[0])
+        self.assertIn("not taken: cannot unpack", lines[1])
+        self.assertIn(fixtures.SECOND + ": taken", lines[2])
+        for name in (fixtures.SECOND, fixtures.ULTRA):
+            self.assertTrue((self.raw / name / "SESSION.json").is_file())
+        with mock.patch.object(self, "get", side_effect=store.StoreError(NAMES)):
+            self.assertIn("cannot list", self.take(code=2)[0])
+
+
+class PhoneArchives(unittest.TestCase):
+    def test_session_outputs_travel_with_the_records(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            run = SimpleNamespace(store=Folder(Path(tmp, "bucket")), made=[], unmade={})
+            for system in ("android", "ios"):
+                folder = Path(tmp, f"2026-12-01-cloud-week-phone-{system}")
+                base = "ddp/session/job/execution-000/"
+                keep = ["SESSION.json", "ddp/session-1.json", base + ("ddp-out/run1_logcat.txt" if system == "android" else "artifacts/run.json")]
+                logs = ["logcat.txt", "system.log", "crash.ips", "crash.ips.gz", ".DS_Store", "._file"]
+                for rel in keep + [base + log for log in logs] + ["ddp-raw/run1_logcat.txt"]:
+                    path = folder / rel
+                    path.parent.mkdir(parents=True, exist_ok=True)
+                    path.write_text(rel)
+                week.Week.into_bucket(run, [str(folder)])
+                with tarfile.open(fileobj=io.BytesIO(run.store.read(f"raw/{folder.name}.tar.gz"))) as tar:
+                    found = {m.name.partition("/")[2]: tar.extractfile(m).read().decode() for m in tar if m.isfile()}
+                self.assertEqual(found, {rel: rel for rel in keep})
+                self.assertEqual(set(found), set(cloud_week_import.files_of(str(folder))[0]))
+
+
 class EarlierRun(unittest.TestCase):
     def test_a_look_at_a_job_of_an_earlier_run_ends_within_the_lease(self):
         """Nobody renews the lease while the platform is asked what the job of a run that stopped has cost."""
@@ -2697,6 +2881,11 @@ class EarlierRun(unittest.TestCase):
 
 class WhyNotTest(unittest.TestCase):
     """android.why_not on the records of one row alone, without a cloud."""
+
+    def test_the_log_counts_rows_the_plan_left_out_apart(self):
+        self.assertEqual(session.row_counts(14, 19, 0, 5), "14 of 19 rows have a number, the plan left out 5 rows")
+        self.assertEqual(session.row_counts(17, 27, 9, 1), "17 of 27 rows have a number, 9 sent rows gave no number, the plan left out 1 row")
+        self.assertEqual(session.row_counts(2, 2, 0, 0), "2 of 2 rows have a number")
 
     def why(self, *launches, exit_code=None):
         """launches = one tuple each: the reply speed of its passes, None for a pass that did not come. A tuple of one is a launch
@@ -2851,8 +3040,15 @@ class StandInTest(unittest.TestCase):
             self.assertRegex(page.read_text(), r"<body[^>]*><p [^>]*>MADE-UP NUMBERS FROM THE STAND-IN\.")
             self.assertTrue(short.read_text().startswith("Made-up numbers from the stand-in: "), short.read_text())
             self.assertNotIn("made-up-bucket", short.read_text(), "no address that leads nowhere")
+            self.assertIn("body 8, output 8, embedding 8 bits", page.read_text())
+            self.assertNotIn("whether anybody can download", page.read_text())
+            self.assertNotIn("not known to have the same bits", page.read_text())
             results = short.parent.parent
             (folder,) = os.listdir(results / "raw")
+            files = Path(settings.ROOT, settings.FIRST_LISTS["android"]).with_suffix(".files.json")
+            expected = {(f["sha256"], f["bytes"]) for repo in json.loads(files.read_text()).values() for f in repo.values()}
+            models = [json.loads(p.read_text())["model"] for p in (results / "raw" / folder / "app-path-android").glob("*.json")]
+            self.assertEqual({(m["sha256"], m["bytes"]) for m in models}, expected)
             subprocess.run([sys.executable, os.path.join(settings.ROOT, "bench"), "digest", "--results", results, "--run", folder], check=True, capture_output=True)
             self.assertTrue(short.read_text().startswith("Made-up numbers from the stand-in: "), short.read_text())    # the words of the run's folder
         self.assertEqual(sorted(path.name for path in self.here.iterdir()), ["cloud-week-stand-in", "cloud-week-stand-in-2"])

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Tests for pre-launch CPU readings and launch-specific JSONL annotation."""
+"""What the records say of other programs beside a launch on a Mac: made-up ticks, lists and GPU totals, no Mac needed."""
 import contextlib
 import io
 import json
@@ -12,7 +12,8 @@ import tempfile
 import unittest
 from unittest.mock import patch
 
-from mac_host_busy import annotate_records, beside_runs, busy_others, main
+import mac_host_busy
+from mac_host_busy import annotate_records, beside_runs, between, busy_others, gpu_between, gpu_moment, gpu_use, main, moment
 import program_names
 
 
@@ -83,6 +84,134 @@ class SnapshotTests(unittest.TestCase):
                  contextlib.redirect_stderr(io.StringIO()):
                 self.assertEqual(main(), 1)
                 self.assertEqual(stdout.getvalue(), "")
+
+
+# pid, parent, processor time, program: this process (106), a runner (101), its engine (102), two others
+PS = """\
+  106     1   0:01.00 /bin/python3
+  101     1   0:01.00 /bin/runner
+  102   101   1:00.00 /bin/engine
+  200     1   9:00.00 /Applications/Private Name.app/Contents/MacOS/Private Name
+  300     1   0:01.00 /bin/shortlived
+"""
+
+
+def ioreg(*clients):
+    """What `ioreg -r -c AGXDeviceUserClient` prints, for (client, pid, program, GPU nanoseconds)."""
+    return "".join(f"""+-o AGXDeviceUserClient  <class AGXDeviceUserClient, id 0x{client:x}, !registered>
+    {{
+      "IOUserClientCreator" = "pid {pid}, {name}"
+      "AppUsage" = ({{"API"="Metal","accumulatedGPUTime"={spent}}})
+    }}
+""" for client, pid, name, spent in clients)
+
+
+class FakeMac:
+    """The three things that mac_host_busy asks of cloud_week/quiet_mac.Mac, each call the next of the values given."""
+    def __init__(self, ticks=(), gpu=(), use="37"):
+        self.stack, self.gpu, self.use = list(ticks), list(gpu), use
+
+    def ticks(self):
+        if not self.stack:
+            raise OSError("macOS does not say")
+        return self.stack.pop(0)
+
+    def say(self, *command):
+        if command[0] == "ps":
+            return PS
+        return f'"PerformanceStatistics" = {{"Device Utilization %"={self.use},"Tiler Utilization %"=1}}' if "IOAccelerator" in command else self.gpu.pop(0)
+
+
+class WholeMachineTests(unittest.TestCase):
+    """Programs that live for a moment keep the processors busy, and the list of programs has none of them: the kernel's own count has."""
+    def window(self, ticks, seconds=2.0, own=(None, None)):
+        with patch("mac_host_busy._mac", lambda mac=FakeMac(ticks): mac), patch("mac_host_busy.time.monotonic", side_effect=[100.0, 100.0 + seconds]), \
+             patch("mac_host_busy.os.getloadavg", return_value=(12.345, 6.0, 3.0), create=True):
+            return between(moment(own[0]), moment(own[1]))
+
+    def test_programs_that_no_list_shows_are_counted(self):
+        before, after = (1000, 500, 90000, 10), (1000 + 1700, 500 + 690, 90000 + 800, 10 + 10)      # two seconds of 16 cores
+        load = self.window((before, after), own=(3.0, 3.0 + 9.0))
+        self.assertEqual((load["seconds"], load["busyCores"], load["engineCores"], load["othersCores"]), (2.0, 12.0, 4.5, 7.5))
+        self.assertEqual(load["ticks"], {"user": 1700, "system": 690, "idle": 800, "nice": 10})
+        self.assertEqual(load["loadAverage"], [12.35, 6.0, 3.0])                                   # beside it, to hold the number against
+        # before a launch no engine runs, so everything is somebody else's
+        self.assertEqual({k: v for k, v in self.window((before, after)).items() if "Cores" in k}, {"busyCores": 12.0})
+
+    def test_a_counter_that_starts_again_and_an_engine_above_the_whole(self):
+        top = 2 ** 32
+        load = self.window(((top - 100, 0, top - 1, 0), (100, 0, 2999, 0)), own=(0.0, 1.0))
+        self.assertEqual((load["ticks"]["user"], load["ticks"]["idle"], load["busyCores"], load["othersCores"]), (200, 3000, 1.0, 0.5))
+        self.assertEqual(self.window(((0, 0, 0, 0), (100, 0, 100, 0)), own=(0.0, 4.0))["othersCores"], 0)      # two clocks never make it negative
+
+    def test_a_system_that_does_not_say_gives_no_number(self):
+        self.assertIsNone(self.window(()))
+        self.assertIsNone(self.window(((0, 0, 0, 0), (1, 1, 1, 1)), seconds=0))
+        with patch("mac_host_busy._mac", side_effect=AttributeError("no such library here")):
+            self.assertEqual((mac_host_busy.before_launch(), gpu_use(), gpu_moment()[1]), ({}, None, {}))
+
+
+class GpuTests(unittest.TestCase):
+    def window(self, first, last, seconds=10.0, own=(101,)):
+        mac = FakeMac(gpu=[ioreg(*first), ioreg(*last)])
+        with patch("mac_host_busy._mac", lambda: mac), patch("mac_host_busy.os.getpid", return_value=106), \
+             patch("mac_host_busy.time.monotonic", side_effect=[100.0, 100.0 + seconds]):
+            return gpu_between(gpu_moment(own), gpu_moment(own))
+
+    def test_the_time_of_others_without_the_engine_and_without_a_name(self):
+        s = 10 ** 9
+        first = (1, 102, "engine", 5 * s), (2, 200, "Private Name", 700 * s), (3, 200, "Private Name", 0)
+        found = self.window(first, ((1, 102, "engine", 14 * s), (2, 200, "Private Name", 702 * s), (3, 200, "Private Name", s // 2)))
+        self.assertEqual(found, {"seconds": 10.0, "othersGpuSeconds": 2.5, "othersGpuPercent": 25.0, "clients": 2, "gone": 0})
+        # one that came in between counts from its start, and one that has gone takes nothing off
+        found = self.window(first, ((1, 102, "engine", 14 * s), (4, 300, "shortlived", s)))
+        self.assertEqual(found, {"seconds": 10.0, "othersGpuSeconds": 1.0, "othersGpuPercent": 10.0, "clients": 1, "gone": 2})
+        self.assertEqual(self.window(first, first)["othersGpuSeconds"], 0)
+        self.assertIsNone(self.window((), first))
+        self.assertIsNone(self.window(first, ()))
+
+    def test_the_use_just_before_the_start(self):
+        with patch("mac_host_busy._mac", lambda: FakeMac()):
+            self.assertEqual(mac_host_busy.gpu_before_launch(), {"beforeLaunch": {"deviceUtilizationPercent": 37}})
+
+    def test_from_the_look_to_the_record(self):
+        """What bench_matrix_mac.sh does: a snapshot, a launch that writes its records, a merge."""
+        s = 10 ** 9
+        mac = FakeMac(ticks=[(0, 0, 0, 0), (120, 30, 1450, 0)], gpu=[ioreg((1, 102, "engine", s), (2, 200, "Private Name", 7 * s)),
+                                                                   ioreg((1, 102, "engine", 9 * s), (2, 200, "Private Name", 8 * s))])
+        with tempfile.TemporaryDirectory() as directory, patch("mac_host_busy._mac", lambda: mac), patch("mac_host_busy.time.sleep"), \
+             patch("mac_host_busy.os.getloadavg", return_value=(1.0, 1.0, 1.0), create=True), \
+             patch("mac_host_busy.subprocess.run", return_value=subprocess.CompletedProcess([], 0, "50.0 200 1 /Applications/Private Name\n")), \
+             patch("mac_host_busy.time.monotonic", side_effect=[10.0, 11.0, 12.0, 32.0]):
+            output = Path(directory) / "cell.jsonl"
+            with patch.object(sys, "argv", ["mac_host_busy.py", "snapshot", "101"]), contextlib.redirect_stdout(io.StringIO()) as look:
+                self.assertEqual(main(), 0)
+            own = {"pass": {"seconds": 5.0, "othersCores": 0.4}}
+            output.write_text('{"id": 0}\n' + json.dumps({"id": 1, "conditions": {"hostLoad": own}}) + '\n{"id": 2}\n', encoding="utf-8")
+            with patch.object(sys, "argv", ["mac_host_busy.py", "merge", str(output), look.getvalue(), "--offset", "10", "--exclude", "101"]):
+                self.assertEqual(main(), 0)
+            old, first, second = (json.loads(line) for line in output.read_text(encoding="utf-8").splitlines())
+        self.assertEqual(old, {"id": 0})
+        before = {"seconds": 1.0, "busyCores": 1.5, "ticks": {"user": 120, "system": 30, "idle": 1450, "nice": 0}, "loadAverage": [1.0, 1.0, 1.0]}
+        gpu = {"beforeLaunch": {"deviceUtilizationPercent": 37}, "launch": {"seconds": 20.0, "othersGpuSeconds": 1.0, "othersGpuPercent": 5.0, "clients": 1, "gone": 0}}
+        self.assertEqual(second["conditions"], {"busyOthers": ["another app:50%"], "hostLoad": {"beforeLaunch": before}, "hostGpu": gpu})
+        self.assertEqual(first["conditions"], {"busyOthers": ["another app:50%"], "hostLoad": {"beforeLaunch": before, **own}, "hostGpu": gpu})
+        self.assertNotIn("Private", json.dumps([first["conditions"][k] for k in ("hostLoad", "hostGpu")]))
+
+
+@unittest.skipUnless(hasattr(os, "wait4"), "the runner starts its programs as macOS and Linux do")
+class ExecuTorchLaunchTests(unittest.TestCase):
+    def test_the_launch_says_what_ran_beside_it(self):
+        import executorch_mac
+        s, ends = 10 ** 9, iter([(0, 0, 0, 0), (100, 0, 1500, 0), (100, 0, 1500, 0), (100 + 10 ** 6, 0, 1500, 0)])
+        mac = FakeMac(ticks=ends, gpu=[ioreg((2, 200, "Private Name", 7 * s)), ioreg((2, 200, "Private Name", 8 * s))])
+        with tempfile.TemporaryDirectory() as directory, patch("mac_host_busy._mac", lambda: mac), patch("mac_host_busy.time.sleep"):
+            code, _, _, timed_out, host = executorch_mac.launch([sys.executable, "-c", "sum(range(10 ** 6))"], Path(directory, "out"), Path(directory, "err"), 60)
+        self.assertEqual((code, timed_out), (0, False))
+        self.assertEqual(sorted(host["hostLoad"]), ["beforeLaunch", "launch"])
+        launch = host["hostLoad"]["launch"]
+        self.assertTrue(0 < launch["engineCores"] < launch["othersCores"] < launch["busyCores"], launch)
+        self.assertEqual((host["hostGpu"]["launch"]["othersGpuSeconds"], host["hostGpu"]["beforeLaunch"]), (1.0, {"deviceUtilizationPercent": 37}))
 
 
 class AnnotationTests(unittest.TestCase):

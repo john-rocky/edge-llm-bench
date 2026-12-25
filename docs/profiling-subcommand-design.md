@@ -81,7 +81,9 @@ the device, the runtime, CPU or GPU, the task or the file, in any order; a recor
 | Why slow | the `./bench profile` line for the same row |
 
 The numbers come from `results/summary/device-runs.csv`; after a run of your own, `python3 scripts/build_summary.py` brings it up to
-date. A row that a list names and nobody has measured yet is found as well. Words that fit no row are answered with the nearest names.
+date. A row that a list names and nobody has measured yet is found as well. For a model the bench follows but has yet
+to measure on this device, see `./bench track`. For an unknown name you get the nearest names.
+`Next` and `Now` explain why a list skips a row. Only phones in the default cloud week get a weekly date from that list.
 `Next` is the plan: a night that is lost moves a row back. What each night did stands in `./bench night-report`, on the computer
 that measures.
 
@@ -150,6 +152,6 @@ Galaxy S26. Example: `matrices/profile-example-android.cells`.
 | Linux | tested on stored profiler output, not yet end to end. Many systems let only root record with `perf`: `./bench doctor` and `--dry-run` say so and name the setting |
 | iPhone | not covered; `skills/profile-litert-lm-system/SKILL.md` has the way by hand |
 
-For a control and a `--enable_profiling` twin captured before 2026-12-23, read the [Android table](../results/raw/2026-09-11-catalog-x13-s26-android/profiles/PROFILE.md) or the [Mac table](../results/raw/2026-09-13-profile-smoke-mac/profiles/PROFILE.md). These pairs use `PROFILE.md` from `scripts/profile/profile_report.py <profiles folder>`.
+For a control and a `--enable_profiling` twin captured before 2026-12-23, read the [Android table](../results/raw/2026-09-11-catalog-x13-s26-android/profiles/PROFILE.md) or the [Mac table](../results/raw/2026-09-13-profile-smoke-mac/profiles/PROFILE.md). These pairs use `PROFILE.md` from `python3 scripts/profile/profile_report.py <profiles-dir>`.
 
 Code: `scripts/why_slow/`. Tests: `python3 scripts/why_slow/test_why_slow.py` (no phone, no network).

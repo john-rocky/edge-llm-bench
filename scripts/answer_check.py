@@ -31,6 +31,7 @@ import urllib.request
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+from engine_settings import settings  # noqa: E402
 import model_bits  # noqa: E402
 import stored_reply  # noqa: E402
 
@@ -86,17 +87,18 @@ def reply_tokens(chat) -> int:
 
 def ask_litert(path: Path, a) -> tuple[str, list[dict]]:
     import litert_lm
-    backend = litert_lm.Backend.GPU() if a.backend == "gpu" else litert_lm.Backend.CPU()
+    plan = settings("package", litert_lm, a.backend, 2048, api="check")
+    a.conditions = {"engineSettings": plan.record}
     out = []
     # the engine's benchmark switch makes it count the tokens of a reply; its finish reason is "stop" at the limit too
-    with litert_lm.Engine(str(path), backend=backend, max_num_tokens=2048, enable_benchmark=True) as engine:
+    with litert_lm.Engine(str(path), **plan.options) as engine:
         for q, _ in QUESTIONS:
-            with engine.create_conversation(
-                    sampler_config=litert_lm.SamplerConfig(top_k=1, temperature=0.0),
-                    thinking_config=litert_lm.ThinkingConfig(enable_thinking=False)) as c:
+            turn = settings("conversation", litert_lm, LIMIT, "check")
+            plan.record.update(turn.record)
+            with engine.create_conversation(**turn.options) as c:
                 text = thought = ""
                 began = time.monotonic()
-                for part in c.send_message_stream(q, max_output_tokens=LIMIT):
+                for part in c.send_message_stream(q, **turn.send):
                     text += "".join(x.get("text", "") for x in part.get("content", []) if x.get("type") == "text")
                     thought += "".join((part.get("channels") or {}).values())  # a thought the engine keeps out of the text
                 seconds = time.monotonic() - began
@@ -112,8 +114,9 @@ def ask_llama(path: Path, a) -> tuple[str, list[dict]]:
         port = s.getsockname()[1]
     version = subprocess.run([a.llama_server, "--version"], capture_output=True, text=True)
     version = next((x for x in (version.stdout + version.stderr).splitlines() if x.startswith("version")), "unknown")
-    p = subprocess.Popen([a.llama_server, "-m", str(path), "--host", "127.0.0.1", "--port", str(port), "-c", "2048",
-                          "-np", "1", "-t", str(a.threads), "--jinja", "-ngl", "99" if a.backend == "gpu" else "0"],
+    plan = settings("server", "check", str(path), "127.0.0.1", str(port), a.threads, gpu=a.backend == "gpu")
+    a.conditions = {"engineSettings": plan.record}
+    p = subprocess.Popen([a.llama_server, *plan.args],
                          stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     try:
         for _ in range(600):
@@ -129,8 +132,9 @@ def ask_llama(path: Path, a) -> tuple[str, list[dict]]:
             raise RuntimeError("llama-server was not ready after 10 minutes")
         out = []
         for q, _ in QUESTIONS:
-            body = {"messages": [{"role": "user", "content": q}], "temperature": 0, "max_tokens": LIMIT,
-                    "chat_template_kwargs": {"enable_thinking": False}}
+            request = settings("request", "check", q, LIMIT)
+            plan.record.update(request.record)
+            body = request.options
             req = urllib.request.Request(f"http://127.0.0.1:{port}/v1/chat/completions", json.dumps(body).encode(),
                                          {"Content-Type": "application/json"})
             began = time.monotonic()
@@ -147,13 +151,14 @@ def ask_llama(path: Path, a) -> tuple[str, list[dict]]:
 
 def ask_mlx(path: Path, a) -> tuple[str, list[dict]]:
     from mlx_lm import load, stream_generate
-    model, tok = load(str(path), trust_remote_code=a.trust_remote_code)
+    plan = settings("mlx", LIMIT, trust=a.trust_remote_code)
+    a.conditions = {"engineSettings": plan.record}
+    model, tok = load(str(path), **plan.load)
     out = []
     for q, _ in QUESTIONS:
-        prompt = tok.apply_chat_template([{"role": "user", "content": q}], add_generation_prompt=True,
-                                         enable_thinking=False)
+        prompt = tok.apply_chat_template([{"role": "user", "content": q}], **plan.template)
         text, reason = "", None
-        for part in stream_generate(model, tok, prompt, max_tokens=LIMIT):
+        for part in stream_generate(model, tok, prompt, **plan.options):
             text, reason = text + part.text, part.finish_reason
         out.append({"text": text, "full": reason == "length"})
     return "mlx-lm " + importlib.metadata.version("mlx-lm"), out
@@ -310,6 +315,8 @@ def main() -> int:
                              for (q, want), r in zip(QUESTIONS, answers)]
     except Exception as e:  # a file that does not load is a result, kept like any other
         record["error"] = f"{type(e).__name__}: {e}"[:2000]
+    if hasattr(a, "conditions"):
+        record["conditions"] = a.conditions
     record["result"] = verdict(record)
     import model_list    # it reads this module
     record.update(model_list.not_judged(record))

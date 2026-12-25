@@ -42,6 +42,38 @@ REASONS = {     # any other one is shown as it is written, without its hyphens
 LIST_ONLY = {"not-measured-by-this-list", "this-row-is-in-a-list-of-its-own", "the-list-would-take-longer-than-a-night"}
 
 
-def reason_text(reason):
+# A longer explanation for someone asking about one row. The tables keep their short notes.
+DETAILS = {
+    "a-gpu-run-with-a-context-of-32771-tokens-restarted-this-phone-on-2026-09-11":
+        "a GPU run with room for 32,771 tokens restarted this phone on 11 September 2026",
+    "its-file-is-over-the-size-this-run-takes": "the model file exceeds the size limit for this run",
+    "memory-on-the-cpu-not-measured-yet": "memory use on the CPU has not been measured yet",
+    "needs-more-memory-than-an-app-gets-on-this-phone": "the model needs more memory than an app gets on this phone",
+    "no-file-with-the-same-bits-is-in-the-model-list": "the model list has no file with the same number of bits",
+    "the-answer-check-of-its-file-with-the-same-bits-has-not-run-yet": "the file with the same number of bits still needs an answer check",
+    "aot-cache-length-1024": "the model can keep only 1,024 tokens in memory",
+    "invoke-fail-bd71203": "Core AI failed when it tried to run this model",
+    "invoke-fail-staticshape-logitsinference": "Core AI failed when it tried to predict the next token",
+    "partial-rotary-unsupported": "Core AI cannot handle how this model encodes token positions",
+    "s26-ram-e4b-cpu-8192-mac-rss-over-60pct": "on the Mac this run used more than 60% of the Galaxy S26's memory",
+    "short-chat-engine-fails-on-gpu-graph-not-fully-delegated-so-the-4-benchmark-runs-have-no-task-record-to-import-with":
+        "the GPU could not run the whole model, so the short question failed and the four runs have no matching record",
+    "short-chat-engine-fails-on-gpu-metal-shader-compile-error-so-the-4-benchmark-runs-have-no-task-record-to-import-with":
+        "Metal could not compile the GPU program, so the short question failed and the four runs have no matching record",
+    "this-row-is-in-the-list-beside-qwen06": "another list runs this row alongside Qwen3 0.6B",
+    "this-row-is-in-the-list-native-gpu-2": "the second GPU list runs this row",
+    "the-first-night-needs-its-minutes-it-ran-in-list-a": "another list already ran this row, and the first night's list has no time left for it",
+    "not-tried-on-this-phone-yet-4k-and-8k-come-first": "this phone will try 4,096 and 8,192 tokens first",
+    "pixel8a-model-over-size-limit;pixel11pro-daytime-slot-on-version-change":
+        "this exceeds the Pixel 8a file limit and the Pixel 11 Pro runs this only when the version changes",
+}
+
+
+def reason_text(reason, *, explain=False):
     reason = re.sub(r"\s*\(.*\)$", "", reason.strip())
+    if explain:
+        if reason.startswith(("xnnpack-peak-memory-", "ynnpack-peak-memory-")):
+            return "the estimated memory use is too high for this phone"
+        if reason in DETAILS:
+            return DETAILS[reason]
     return REASONS.get(reason) or (reason.replace("-", " ").replace("_", " ") if " " not in reason else reason)

@@ -19,7 +19,7 @@ import form_answers  # noqa: E402
 import render_leaderboard as board  # noqa: E402
 from fastest_forms import one_model  # noqa: E402
 
-COLUMNS = [*fastest_forms.COLUMNS, "name", "against", "package", *forms.TRIED]
+COLUMNS = [*fastest_forms.COLUMNS, "name", "against", "package", "most", *forms.TRIED]
 PINS = {"android_pins": {"llama.cpp": "b200", "litert-lm": "v0.21.0"}}
 LOCK = {"arms": {"llama.cpp": {"tag": "b200"}, "litert-lm": {"default_tag": "v0.21.0"}}}
 SCHEDULE = {"cells": "matrices/weekly.cells", "devices": {"s": {"identifier": "SM-1", "display": "Phone S"}, "p": {"identifier": "P 2", "display": "Phone P"}}}
@@ -33,7 +33,7 @@ def line(**x):
             "checked_on": "2026-12-01", "watch": "github:ggml-org/llama.cpp", "trial": "-"}
     base.update(dict.fromkeys(forms.TRIED, "not tried" if x.get("status", "fastest") == "fastest" else "-"))
     base["name"] = "-" if x.get("status") in ("slower", "kept") else "a short name"
-    base["package"] = "-"
+    base["package"] = base["most"] = "-"
     base["against"] = "all: any" if x.get("times", "-") != "-" and x.get("proof", "measured in turns") in form_answers.MEASURED else "-"
     if x.get("processor", "CPU") != "CPU":
         base["tried_threads"] = "-"
@@ -224,6 +224,33 @@ class Made(unittest.TestCase):
             got = form_answers.Answer(2.0, used, [])
             self.assertEqual([form_answers.kind(got, lead, line=line_) for lead in (exact - .001, exact, exact + .001)], [2, 2, 3], (used, line_))
 
+    def test_how_much_a_lighter_file_may_gain_where_it_did_not_run(self):
+        def file(most, times="Qwen3 0.6B: decode_tps ~1.1; Qwen3 0.6B @ native-benchmark-1024x256: decode_tps 1.1", **x):
+            return line(**{"id": "o", "status": "open", "since": "-", "shows": "model_file~never", "trial": "by hand: x", "joins": "adds, another file", "times": times, "most": most, **x})
+        for word, x, want in (
+                ("no size of a step is known: the order stays with the note", file("-"), (3, 1, [], False)),
+                ("the file could turn a lead of 1.9 in this task", file("Qwen3 0.6B: decode_tps 1.85"), (2, 1.85, ["o"], True)),
+                ("it could not", file("Qwen3 0.6B: decode_tps 1.5"), (3, 1.5, ["o"], True)),
+                ("the size of another model", file("Qwen3 4B: decode_tps 1.85", times="Qwen3 0.6B, Qwen3 4B: decode_tps ~1.1; Qwen3 4B @ native-benchmark-1024x256: decode_tps 1.1"), (3, 1, [], False)),
+                ("measured in this task: the measured size counts", file("Qwen3 0.6B: decode_tps 1.85", times="Qwen3 0.6B @ short-chat: decode_tps 1.1"), (3, 1.1, ["o"], False)),
+                ("`times` says nothing about this task", file("Qwen3 0.6B: decode_tps 1.85", times="Qwen3 0.6B @ native-benchmark-1024x256: decode_tps 1.1"), (2, 1.85, ["o"], True)),
+                ("a line for every phone, measured on the other one", file("Qwen3 0.6B: decode_tps 1.85", against="Phone P: any"), (3, 1, [], False)),
+                ("measured in this task with another release: the bytes are the same", file("Qwen3 0.6B: decode_tps 1.85", times="Qwen3 0.6B @ short-chat: decode_tps 1.1", against="all: b150"), (2, 1.85, ["o"], True)),
+                ("measured on the other phone alone", file("Qwen3 0.6B: decode_tps 1.85", devices="Phone P"), (1, 1, [], False))):
+            with self.subTest(word):
+                kinds, got = self.told(line(), x)
+                self.assertEqual((kinds, got.factor, [y["id"] for y in got.used], got.most), ([want[0]], *want[1:]))
+                self.assertEqual(len(got.notes), 0 if want[0] == 1 or "in this task: the" in word else 1)
+        kinds, got = self.told(line(), file("Qwen3 0.6B: decode_tps 1.85"), theirs={"model_file": "never"})
+        self.assertEqual((kinds, got.factor), ([1], 1), "the number ran the form")
+        bare = [{k: v for k, v in x.items() if k != "most"} for x in self.table(line(), file("-"))]
+        self.assertEqual(form_answers.answer(dict(record(), place=("android", "CPU", "llama.cpp"), shown="Phone S", model="Qwen3 0.6B"), bare, "decode_tps").factor, 1, "a table without the column gives no such size")
+        for bad in (file(""), file("much"), file("Qwen3 0.6B: prefill_tps 1.85", times="Qwen3 0.6B @ native-benchmark-1024x256: decode_tps 1.1 prefill_tps 1.1"), file("Qwen3 0.6B: decode_tps 1.05"), file("Qwen3 0.6B: decode_tps ~1.85"), file("Qwen3 0.6B: decode_tps any"), file("any: decode_tps 1.85"), file("Qwen3 4B: decode_tps 1.85"),
+                    file("any @ short-chat: decode_tps 1.85"), file("Qwen3 0.6B @ long-context-1024-gen256: decode_tps 1.85"), file("Qwen3 0.6B: decode_tps 1.85; any @ short-chat: decode_tps 1.85"),
+                    file("Qwen3 0.6B: decode_tps 1.85", proof="not measured"), line(id="o", most="Qwen3 0.6B: decode_tps 1.85")):
+            with self.subTest(bad=bad["most"]), self.assertRaises(ValueError):
+                self.table(line(devices="Phone P"), bad) if bad["status"] == "fastest" else self.table(line(), bad)
+
     def test_our_own_build_beside_the_maker_s_package(self):
         def package(**x):
             return line(**{"id": "p", "status": "open", "package": "unpaired", "proof": "not measured", "shows": "engine_artifact~wheel", "since": "-", "trial": "by hand: x", "joins": "replaces", **x})
@@ -304,6 +331,36 @@ class Made(unittest.TestCase):
             self.assertEqual(forms.width(record(model_id="x/y", model_file=name)), want, name)
 
 
+class TheTrialFolders(unittest.TestCase):
+    """A log below results/trials holds the command of a launch and what the program printed, a record what the runner measured."""
+    NOT_IN_A_LOG = {
+        "a mark of the script that started the launch": re.compile(r"^[A-Z]{2,}\d*_(?:LAUNCH|COMMAND|END|DONE)\b", re.M),
+        "a file that a script stops at": re.compile(r"/[\w./-]*_stop\b|\becho STOPPED\b"),
+        "names of other programs": re.compile(r'"(?:busyOthers|others)"\s*:\s*\[\s*"'),
+        "a home folder": re.compile(r"/(?:Users|home)/\w|(?i:[a-z]:\\+users\\+\w)"),
+    }
+
+    def wrong(self, text):
+        return [what for what, words in self.NOT_IN_A_LOG.items() if words.search(text)]
+
+    def test_no_log_says_more_than_the_command_and_the_output(self):
+        folder, told, read = os.path.join(forms.ROOT, "results", "trials"), [], 0
+        for where, _, names in sorted(os.walk(folder)):
+            for name in sorted(names):
+                with open(os.path.join(where, name), encoding="utf-8", errors="replace") as fh:
+                    told += [f"{os.path.relpath(os.path.join(where, name), folder)}: {what}" for what in self.wrong(fh.read())]
+                read += 1
+        self.assertEqual(told, [])
+        self.assertGreater(read, 300)
+
+    def test_what_is_found_and_what_is_not(self):
+        for text, what in (("$ x\nRUN2_LAUNCH n=1", 0), ("RUN_DONE launches=4", 0), ("if [ -e /data/local/tmp/a_stop ]; then exit 9; fi", 1), ("then echo STOPPED; exit 9", 1),
+                           ('{"busyOthers": ["editor:21%"]}', 2), ('"others": [ "editor:21%"', 2), ("/Users/someone/models", 3), ("ls /home/someone", 3), (r"C:\Users\someone\models", 3), (r"c:\\users\\someone", 3)):
+            self.assertEqual(self.wrong(text), [list(self.NOT_IN_A_LOG)[what]], text)
+        for text in ("$ llama-cli -m a.gguf -n 256", "main: n_launch = 1", '"finish": "max_tokens_or_stop"', '"busyOthers": []', '"others": 3', r"C:\models\a.gguf", "/data/local/tmp/trial/a", "STOPPED"):
+            self.assertEqual(self.wrong(text), [], text)
+
+
 class TheTableOfThisRepository(unittest.TestCase):
     def test_the_leads_that_the_trials_of_2026_12_23_are_about(self):
         _, found = forms.run(forms.ROOT)
@@ -370,10 +427,10 @@ class TheTableOfThisRepository(unittest.TestCase):
 
     def test_the_board_s_list_of_builds_that_lack_something_says_the_same(self):
         lines, _ = forms.run(forms.ROOT)
-        for where, no_order in {(where, last) for places in getattr(board, "OUR_BUILDS_LACK", {}).values() for where, (_, last) in places.items()}:
-            x = next(x for x in lines if x["package"] in ("faster", "unpaired") and (x["platform"], x["processor"]) == ("windows", where))
-            measured = [v for _, _, got in x["times"] for v in got.values() if type(v) is float]
-            self.assertEqual((x["package"] == "faster", bool(measured)), (no_order, no_order), x["id"])     # no order only where a trial has the package's gain
+        for where, models, _ in getattr(board, "OUR_BUILDS_LACK", {}).values():
+            x = next(x for x in lines if x["package"] == "faster" and x["processor"] == where)
+            measured = {one_model(m) for group, _, got in x["times"] if any(type(v) is float for v in got.values()) for m in group or ()}
+            self.assertEqual(measured, set(map(one_model, models)), x["id"])
 
     def test_the_note_of_every_line_leaves_once_a_number_ran_that_form(self):
         for x in forms.load(os.path.join(forms.ROOT, forms.TABLE)):

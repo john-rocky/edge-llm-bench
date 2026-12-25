@@ -6,6 +6,7 @@ cache isolation, host snapshot input and the distinction between Metal allocatio
 high-water memory and process RSS. All captures here are contended smoke tests,
 not performance measurements.
 """
+from engine_settings import settings
 import argparse
 import asyncio
 import ctypes
@@ -180,12 +181,14 @@ async def worker(args):
             raise RuntimeError(f"SDK cache isolation failed: NSHomeDirectory={actual_home}")
         payload.update(engineVersion=f"uzu {observed}", cacheHome=str(actual_home), sdkStore=args.sdk_store)
         import uzu
-        from uzu import ChatConfig, ChatMessage, ChatReplyConfig, ContextLength, DownloadPhase, Engine, EngineConfig, SamplingMethod, ReasoningEffort
+        from uzu import ChatMessage, DownloadPhase, Engine
 
         binaries = sorted(Path(uzu.__file__).parent.glob("*.so"))
         payload["engineArtifact"] = "; ".join(f"{p.name} sha256:{sha256(p)}" for p in binaries)
-        engine = await Engine.create(EngineConfig.create().with_allow_ollama_usage(False)
-                                    .with_allow_lmstudio_usage(False))
+        prompt, budget = task_input(args.task)
+        plan = settings("uzu", uzu, args.context_tokens, args.thinking, budget)
+        payload["engineSettings"] = plan.record
+        engine = await Engine.create(plan.load)
         model = (await engine.model_by_path(str(args.model_path)) if args.model_path else
                  await engine.model(args.model_id))
         if model is None:
@@ -193,19 +196,13 @@ async def worker(args):
         path = await ensure_local_model(engine, model, payload, DownloadPhase)
         payload["modelPath"] = str(path)
         payload["artifact"] = artifact_identity(path)
-        chat = ChatConfig.create()
-        if args.context_tokens:
-            chat = chat.with_context_length(ContextLength.Custom(args.context_tokens))
+        chat = plan.options
         t0 = time.monotonic()
         session = await engine.chat(model, chat)
         payload["loadTimeSeconds"] = time.monotonic() - t0
-        prompt, budget = task_input(args.task)
-        config = (ChatReplyConfig.create().with_token_limit(budget)
-                  .with_sampling_method(SamplingMethod.Greedy()))
+        config = plan.send
         t0 = time.monotonic()
-        messages = [ChatMessage.user().with_text(prompt)]
-        if args.thinking == "off":
-            messages.insert(0, ChatMessage.system().with_reasoning_effort(ReasoningEffort.Disabled))
+        messages = [*plan.template, ChatMessage.user().with_text(prompt)]
         replies = await session.reply(messages, config)
         payload["replyWallSeconds"] = time.monotonic() - t0
         if len(replies) != 1:
@@ -321,6 +318,8 @@ def run_once(args, index, prompt, budget):
                   "capturePurpose": "smoke", "timingStatus": "contended; not a measurement",
                   "hostQuiet": False,
                   "contextPolicy": "explicit allocation" if args.context_tokens else "engine/model default"}
+    if "engineSettings" in data:
+        conditions["engineSettings"] = data["engineSettings"]
     if args.thinking == "off":
         conditions["thinking"] = False
     version = prompt_version(args.task)

@@ -1,0 +1,154 @@
+#!/usr/bin/env python3
+"""The widths inside which two numbers count as about the same (scripts/widths.py, methodology/widths.tsv)."""
+import csv
+import os
+from pathlib import Path
+import sys
+import tempfile
+import unittest
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import published_devices
+import widths
+
+
+class TheFile(unittest.TestCase):
+    def test_every_place_has_a_line_with_its_count(self):
+        want = {(kind, place, number, task) for kind in widths.KIND.values() for place in ("CPU", "GPU", "NPU")[:3 if kind in ("Android", "Windows PC") else 2] for number in widths.NUMBER.values() for task in (widths.TEXT, widths.CHAT)}
+        self.assertEqual(want - set(widths.lines()), set())
+        for key, line in widths.lines().items():
+            with self.subTest(key):
+                self.assertGreaterEqual(float(line["width_percent"]), widths.ELSEWHERE)
+                self.assertLessEqual(int(line["sets_past_the_width"]), int(line["sets"]))
+                self.assertEqual(bool(int(line["sets"])), bool(line["measured_on"]))
+
+    def test_the_width_is_what_its_count_or_its_neighbours_give(self):
+        for key, line in widths.lines().items():
+            with self.subTest(key):
+                if not int(line["sets"]):
+                    self.assertEqual((line["how_counted"], float(line["width_percent"])), (widths.NOT_COUNTED, widths.beside(key, widths.lines())))
+                    continue
+                self.assertGreaterEqual(int(line["sets"]), widths.FEWEST)
+                counted = line["one_in_twenty_lies_past_percent"]
+                if key[3] == widths.CHAT:
+                    self.assertEqual(line["width_percent"], counted)
+                elif int(counted) > 2 * float(line["width_percent"]):       # the widths of the texts are set by hand, with the count beside them
+                    self.assertTrue(line["note"])
+
+    def test_the_readers_ask_by_runtime_or_by_processor(self):
+        for platform, at, metric, percent in (("android", "litert-lm-gpu", "decode_tps", 20), ("android", "GPU", "prefill_tps", 30), ("android", "llama.cpp", "ttft_ms", 10),
+                                              ("mac", "litert-lm", "decode_tps", 5), ("windows", "integrated GPU", "decode_tps", 5), ("android", "NPU", "decode_tps", 20),
+                                              ("a new system", "GPU", "decode_tps", 5)):
+            with self.subTest(platform=platform, at=at):
+                self.assertEqual(widths.width(platform, at, metric), percent)
+                self.assertEqual(widths.width(platform, at, metric, "native-benchmark-1024x256"), percent)
+
+    def test_the_short_chat_has_a_width_of_its_own(self):
+        line = widths.line("android", "litert-lm-gpu", "prefill_tps", "short-chat")
+        self.assertEqual((line["task"], line["processor"], line["how_counted"]), (widths.CHAT, "GPU", widths.NEXT))
+        self.assertNotEqual(widths.width("android", "llama.cpp", "prefill_tps", "short-chat"), widths.width("android", "llama.cpp", "prefill_tps"))
+
+    def test_the_short_chat_uses_the_count_of_the_phone_group(self):
+        """The CPU and NPU have different counts for the short chat."""
+        for metric, percent in (("prefill_tps", 80), ("ttft_ms", 40)):
+            self.assertEqual(widths.width("android", "litert-lm-cpu", metric, "short-chat"), percent)
+            self.assertEqual(widths.said("android", "CPU", metric, "short-chat"), f"{percent} %")
+            self.assertEqual(widths.width("android", "CPU", metric, "long-context-1024-gen256"), 10)
+            self.assertEqual(widths.width("android", "NPU", metric, "short-chat"), 25 if metric == "prefill_tps" else 40)
+        self.assertEqual(widths.width("android", "CPU", "decode_tps", "short-chat"), 5)
+
+    def test_the_listed_phones_do_not_change_widths_tsv(self):
+        listed = published_devices.pattern()
+        with (Path(widths.ROOT) / "results/summary/device-runs.csv").open(newline="", encoding="utf-8") as fh:
+            rows = list(csv.DictReader(fh))
+        public = [r for r in rows if r["platform"] != "android" or not listed.search(r["device"])]
+        with tempfile.TemporaryDirectory() as folder:
+            def count(name, records):
+                directory = Path(folder) / name / "methodology"
+                directory.mkdir(parents=True)
+                first, local = directory / "widths.tsv", directory / "widths-local.tsv"
+                first.write_bytes(Path(widths.WIDTHS_TSV).read_bytes())
+                widths.rebuild(records, first, local, widths.left_out())
+                return first, local
+
+            first, local = count("public", public)
+            self.assertFalse(local.exists())
+            self.assertIsNone(listed.search(first.read_text(encoding="utf-8")))
+            self.assertIsNone(listed.search(Path(widths.WIDTHS_TSV).read_text(encoding="utf-8")))     # the table in use can be older than the newest records
+            both, local = count("both", rows)
+            self.assertEqual(both.read_bytes(), first.read_bytes())
+            self.assertEqual(local.exists(), len(rows) > len(public))
+            if local.exists():
+                self.assertEqual(local.read_bytes().splitlines()[0], first.read_bytes().splitlines()[0])
+                self.assertEqual(set(widths.lines(local)), {k for k in widths.lines(first) if k[0] == "Android"})
+                for r in widths._read(local):
+                    for name in filter(None, r["measured_on"].split(", ")):
+                        self.assertRegex(name, listed)
+                self.assertTrue(widths.state_lines(local))
+
+    def test_the_words_say_where_nobody_measured(self):
+        self.assertEqual(widths.said("linux", "CPU", "decode_tps"), "5 %, not measured yet")
+        self.assertEqual(widths.said("android", "NPU", "decode_tps"), "20 %, not measured yet")
+        self.assertEqual(widths.said("android", "GPU", "decode_tps"), "20 %")
+        self.assertTrue(widths.said("linux", "GPU", "prefill_tps", "short-chat").endswith(" %, not measured yet"))
+
+
+def row(platform, at, cold, runtime="litert-lm", n="", source="one file"):
+    return {"platform": platform, "runtime": runtime, "source": source, "timestamp": f"2026-12-01T00:00:{at:02d}Z", "cold_run": str(cold), "launch_pass": n}
+
+
+class TheCount(unittest.TestCase):
+    def test_the_launches_are_dealt_in_turn(self):
+        self.assertAlmostEqual(widths.move([1969, 1741, 1898, 1489, 1985, 1457]), 32.23, places=1)
+        self.assertEqual(widths.move([100, 100, 100, 100]), 0)
+        self.assertAlmostEqual(widths.move([100, 80, 100, 80]), widths.move([80, 100, 80, 100]))
+
+    def test_one_in_twenty_may_lie_past(self):
+        self.assertEqual(widths.one_in_twenty([]), "")
+        self.assertEqual(widths.one_in_twenty([1.0] * 19 + [90.0]), 5)
+        self.assertEqual(widths.one_in_twenty([1.0] * 18 + [90.0]), 90)
+        self.assertEqual(widths.one_in_twenty([5.0, 15.1]), 20)
+
+    def test_the_passes_of_a_launch_are_one_launch(self):
+        for platform in ("mac", "ios", "linux"):
+            self.assertEqual([len(x) for x in widths.launches([row(platform, 1, True), row(platform, 2, False), row(platform, 3, False), row(platform, 9, True), row(platform, 10, False)])], [3, 2])
+        self.assertEqual([len(x) for x in widths.launches([row("windows", 1, False, n="2"), row("windows", 1, True, n="1"), row("windows", 9, True, n="1"), row("windows", 12, True)])], [2, 1, 1])
+        self.assertEqual(len(widths.launches([row("mac", 1, True, "executorch"), row("mac", 2, False, "executorch")])), 2)
+        passes = [row("android", at, at in (1, 11), source=f"folder/{name}_iter{n}.json") for name, begin in (("r1", 0), ("r2", 10)) for n, at in ((1, begin + 1), (2, begin + 2), (3, begin + 3))]
+        self.assertEqual([len(x) for x in widths.launches(passes)], [3, 3])
+
+    def test_a_step_needs_two_sessions_measured_alike_and_neither_left_out(self):
+        said, real = [], widths.numbers
+        widths.numbers = lambda at, some: ("", {"decode_tps": float(some[0]["decode_tps"]), "prefill_tps": None, "ttft_ms": None})
+        try:
+            for change, without in (({}, ()), ({"cpu_mask": "f0"}, ()), ({"cpu_threads": "2"}, ()), ({"run_settings": "ynnpack=on"}, ()), ({"prompt_version": "2"}, ()), ({}, (("b", "*"),)),
+                                    ({}, (("b", "litert-lm-cpu"),)), ({}, (("b", "CPU"),)), ({}, (("b", "GPU"),))):
+                rows = [{**dict.fromkeys((*widths.SET, *widths.WAY), ""), "platform": "android", "runtime": "litert-lm-cpu", "task": "short-chat", "engine_version": "v1", "campaign": f"results/raw/{name}",
+                         "source": name, "timestamp": f"2026-12-0{day}T00:00:00Z", "cold_run": "True", "decode_tps": speed, **more} for name, day, speed, more in (("a", 1, "10", {}), ("b", 2, "11", change))]
+                said.append([x["move"] for x in widths.sets(rows, frozenset(without))])
+        finally:
+            widths.numbers = real
+        self.assertEqual(said, [[10.0], [], [], [], [], [], [], [], [10.0]])
+
+    def test_the_count_is_made_anew_and_the_width_stays(self):
+        key = ("Mac", "GPU", "reply speed", widths.TEXT)
+        old = {key: {"device_kind": "Mac", "processor": "GPU", "number": "reply speed", "task": widths.TEXT, "width_percent": "5", "sets": "0"}}
+        one = {"device_kind": "Mac", "processor": "GPU", "number": "reply speed", "task": widths.TEXT, "how": widths.WITHIN, "runtime": "LiteRT-LM", "file": "a", "device": "a Mac", "day": "2026-12-01", "launches": "1, 1 against 1, 1"}
+        found = [{**one, "move": 3.0}] * 4 + [{**one, "move": 7.0, "day": "2026-12-02"}, {**one, "move": 40.0, "task": widths.CHAT}, {**one, "move": 90.0, "processor": "CPU"}]
+        line, = widths.counted(found, old)
+        self.assertEqual((line["width_percent"], line["sets"], line["sets_past_the_width"], line["largest_percent"], line["largest_day"], line["days"]), ("5", 5, 1, 7.0, "2026-12-02", 2))
+        line, = widths.counted(found[1:], old)
+        self.assertEqual((line["width_percent"], line["sets"], line["how_counted"]), ("5", 0, widths.NOT_COUNTED))
+
+    def test_a_short_chat_is_counted_from_session_to_session_where_a_session_has_too_few(self):
+        key = ("Mac", "GPU", "reply speed", widths.CHAT)
+        old = {key: {"device_kind": "Mac", "processor": "GPU", "number": "reply speed", "task": widths.CHAT, "width_percent": "10"}}
+        one = {"device_kind": "Mac", "processor": "GPU", "number": "reply speed", "task": widths.CHAT, "runtime": "LiteRT-LM", "file": "a", "device": "a Mac", "day": "2026-12-01", "launches": ""}
+        few, steps = [{**one, "how": widths.WITHIN, "move": 1.0}] * 4, [{**one, "how": widths.NEXT, "move": 12.0}] * 5
+        self.assertEqual([(l["how_counted"], l["sets"], l["one_in_twenty_lies_past_percent"]) for l in widths.counted(few + steps, old)], [(widths.NEXT, 5, 15)])
+        self.assertEqual([(l["how_counted"], l["sets"]) for l in widths.counted(few + few[:1] + steps, old)], [(widths.WITHIN, 5)])
+        self.assertEqual([(l["how_counted"], l["sets"]) for l in widths.counted(few + steps[:4], old)], [(widths.NOT_COUNTED, 0)])
+
+
+if __name__ == "__main__":
+    unittest.main()

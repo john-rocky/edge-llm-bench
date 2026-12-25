@@ -88,7 +88,7 @@ t0 + 1 s + k × period (t0 = the engine's first timestamped line, period = (engi
 number of reads, 0.50-0.52 s here), and iteration i's prefill window ending at its `BenchmarkInfo`
 time minus its decode duration. `tools/iteration_cap_table.pl` prints the table below from that
 output, the cache-build launches included (`first_ever` in the summary; the pairs table above drops
-them). This table covers the attached Galaxy S26 as of 2026-10-20. The command below reads all matching non-DDP logs in your checkout.
+them). This table covers the attached Galaxy S26 as of 2026-10-20. The command below reads the matching tracked non-DDP `run1` logs in your checkout.
 
 ```
 git ls-files 'results/raw/*/app-path-android/litert-lm-cpu_*_long-context-1024-gen256_*_run1.log' \

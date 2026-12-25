@@ -566,7 +566,7 @@ def report(results, cell, old, new, names):
             say(f"{name}: no verdict, " + (f"{' and '.join(without)} gave no number that counts." if without else
                                            "the two versions have no numbers from one run."))
     # what the digest says besides: a change that an earlier night showed and this one does not, and a version without a number
-    for more in filter(None, (digest.back_line(data), digest.lost_line(data, data["missing"]) if data["missing"] else "")):
+    for more in filter(None, (digest.back_line(data), digest.missing_words(data, data["missing"]))):
         say(more)
     if now := what_now(found):
         say(f"\nWhat to do now: {now}.")

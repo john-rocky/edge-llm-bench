@@ -2,9 +2,10 @@
 
 LiteRT-LM runs from its Python package on the CPU and on the GPU: the package's own benchmark, and its chat API for the
 text prompt (scripts/litertlm_package_bench.py). llama.cpp runs its release server on the CPU and on the GPU, through
-CUDA where that build finds a GPU and through Vulkan elsewhere. Each engine starts three times for a task, the two in
+CUDA where that build finds a GPU and through Vulkan elsewhere. Each engine has three counted starts for a task, the two in
 turns: A B, B A, A B. A start holds four runs of the task, and the median of the last three is its number.
 
+On the CPU LiteRT-LM keeps its weight cache. The launch that writes it comes before all turns and does not count.
 The model files are read where they are, with nothing copied or linked. The records stay in the private comparison cache
 in the user's folder: the shared summary and page do not read them. What the terminal shows names no folder of the user,
 so that it can be pasted into an issue.
@@ -17,6 +18,7 @@ import http.client
 from http.client import HTTPException
 import itertools
 import json
+from engine_settings import reported, settings
 import math
 import os
 from pathlib import Path
@@ -35,6 +37,7 @@ import bench_setup
 import build_summary
 import compare
 import compare_screen
+import cpu_weights
 from compare_starts import (
     COUNTED, NO_CONTEXT, NUMBER, ONE_START, RUNS, STARTS, TO_THE_FIRST_TOKEN, ClockApart, Side, answer_lines, answer_starts,
     answers_kept, check_clock, few, foot, in_turns, judged_answers, missed, no_order, not_counted, not_known, not_run,
@@ -223,11 +226,13 @@ def prepare(args):
     end = time.monotonic() + 60 * args.minutes if args.minutes else None
     model, files = choose_files(args)
     if args.fetch:
+        compare.cpu_cache_plan(files, lambda f: cache_for(f, engines.engines()[engines.LITERT]), False, fetch=True)
         fetch(files, args)
         print(f"All model files are here. Next, measure: {command_line(args)}")
         return 0
     notes = require_memory(files)
     found = ready_engines()
+    builds = compare.cpu_cache_plan(files, lambda f: cache_for(f, found[engines.LITERT]), args.dry_run)
     facts = windows_pc.powershell("facts")
     rounds = 1 if args.quick else STARTS
     starts, devices, left_out = plan_starts(found, facts, rounds, args.threads, fixed_for(files))
@@ -238,6 +243,7 @@ def prepare(args):
         print(f"  {start['runtime']} on the {start['on']}: {start['task']}")
     often = "once" if args.quick else f"{rounds} times, the engines in turns"
     print(f"{len(starts)} starts: each line above {often}. A start runs its task {RUNS} times. {NUMBER}")
+    print(compare.cpu_cache_line(builds))
     if not (args.quick or args.threads):
         print("On the CPU each engine takes its own number of threads. Unless the two are the same, no engine is called faster "
               "there. --threads N gives both N.")
@@ -358,8 +364,8 @@ def litert_device(output, start):
 
 
 def litert_runs(engine, model, start, thinking, log, gate, ask=False):
-    """(the runs of one start, the answers to the short questions or why there are none) from one process, which reads and
-    writes no cache: the package's own benchmark, or the text prompt."""
+    """(the runs of one start, the answers to the short questions or why there are none) from one process, for the benchmark
+    or the text prompt. The CPU keeps its weight cache. The GPU still runs without a cache."""
     # In a virtual environment python.exe only starts the real one, which would miss full_speed.
     python = sys._base_executable if sys.prefix != sys.base_prefix else sys.executable
     command = [python, run_linux_cpu.INSTRUMENT, "--model", model.name, "--backend", start["on"].lower(),
@@ -375,7 +381,7 @@ def litert_runs(engine, model, start, thinking, log, gate, ask=False):
     if ask:
         command.append("--ask")
     if start["on"] == "CPU":
-        command += ["--threads", start.get("threads") or LITERT_THREADS]
+        command += ["--threads", start.get("threads") or LITERT_THREADS, "--cache-dir", start["weights"]]
     with log.open("xb") as stream:
         process, launch = start_engine(command, engine, model, stream, gate)
         try:
@@ -388,7 +394,7 @@ def litert_runs(engine, model, start, thinking, log, gate, ask=False):
     mark, answers = run_linux_cpu.RUN_MARK, "LITERTLM_ANSWERS "
     output = log.read_text(encoding="utf-8", errors="replace").replace(mark, "\n" + mark).replace(answers, "\n" + answers)
     metrics = list(run_linux_cpu.litert_results(output, RUNS))
-    launch.update(litert_device(output, start))
+    launch.update(litert_device(output, start), **reported(output, mark))
     if start["on"] == "CPU":
         launch["threads"] = start.get("threads") or LITERT_THREADS
     printed = [json.loads(line[len(mark):]) for line in output.splitlines() if line.startswith(mark)]
@@ -443,27 +449,23 @@ def llama_evidence(text, start, device):
     return dict(found, backendRegistered=lines, ggmlDevice=device.id, gpuName=device.name)
 
 
-def short_question(port, question):
+def short_question(port, question, record):
     """(the answer of a server, whether the limit cut it), greedy and without thinking, as answer_check.py asks."""
-    choice = request(port, "/v1/chat/completions", {
-        "messages": [{"role": "user", "content": question}], "temperature": 0, "max_tokens": answer_check.LIMIT,
-        "cache_prompt": False, "chat_template_kwargs": {"enable_thinking": False}})["choices"][0]
+    body = settings("request", "answers", question, answer_check.LIMIT)
+    record.update(body.record)
+    choice = request(port, body.endpoint, body.options)["choices"][0]
     return choice["message"].get("content") or "", choice.get("finish_reason") == "length"
 
 
 def llama_runs(engine, model, start, device, thinking, log, gate, ask=False):
     """(the runs of one start, the answers to the short questions or why there are none): requests to one server, the first
     one cold."""
-    route, payload = run_linux_cpu.llama_request(start["task"], thinking)
+    body = run_linux_cpu.llama_plan(start["task"], thinking)
+    route, payload = body.endpoint, body.options
     port = free_port()
-    where = ["--device", device.id, "-ngl", "99"] if start["on"] == "GPU" else ["--device", "none", "-ngl", "0"]
-    if start.get("threads"):
-        where += ["-t", start["threads"], "-tb", start["threads"]]
-    # -lv 4: the lines that say which device the model is on and how many threads run
-    command = engines.llama_server(
-        engine, "-m", model.name, "--host", "127.0.0.1", "--port", port, "--offline", *where, "-np", "1", "-c", context_of(start),
-        "--no-warmup", "--no-cache-prompt", "--cache-ram", "0", "--no-context-shift", "--jinja", "--reasoning-format",
-        "none", "--spec-type", "none", "-lv", "4")
+    plan = settings("server", "pc", model.name, "127.0.0.1", port, start.get("threads"), context_of(start),
+                    device.id if start["on"] == "GPU" else None)
+    command = engines.llama_server(engine, *plan.args)
     runs, texts = [], None
     with log.open("xb") as stream:
         process, launch = start_engine(command, engine, model, stream, gate)
@@ -481,6 +483,7 @@ def llama_runs(engine, model, start, device, thinking, log, gate, ask=False):
                     raise ValueError(f"it did not load the model in {START_SECONDS} s (log: {log.name})")
                 time.sleep(0.2)
             launch.update(llama_evidence(log.read_text(encoding="utf-8", errors="replace"), start, device))
+            launch["engineSettings"] = {**plan.record, **body.record}
             timings = []
             for _ in range(RUNS):
                 before, began = windows_pc.processor_times(process), time.perf_counter()  # monotonic() goes in steps of 16 ms
@@ -497,7 +500,9 @@ def llama_runs(engine, model, start, device, thinking, log, gate, ask=False):
                                  f"not {context_of(start)}")
             if ask:
                 try:
-                    texts = [short_question(port, question) for question, _ in answer_check.QUESTIONS]
+                    answers = plan.record.copy()
+                    texts = [short_question(port, question, answers) for question, _ in answer_check.QUESTIONS]
+                    stream.write(("\nANSWER_SETTINGS " + json.dumps({"engineSettings": answers}) + "\n").encode())
                 except NOT_RUN as exc:
                     texts = str(exc) or type(exc).__name__
         except ConnectionError as exc:
@@ -547,7 +552,8 @@ def records_of(start, file, engine, runs, manifest, log, device):
         record = {"schemaVersion": 1, "id": str(uuid.uuid4()), "platform": PLATFORM, "device": device,
                   "timestamp": now,
                   "runtime": start["runtime"], "engineVersion": engine.tag,
-                  "engineArtifact": "sha256:" + engine.assets[0]["sha256"], "task": task, "model": model,
+                  # the file's name too: by it methodology/fastest-forms.tsv knows the maker's own package from a build of ours
+                  "engineArtifact": f"{engine.assets[0]['artifact']} sha256:{engine.assets[0]['sha256']}", "task": task, "model": model,
                   "metrics": dict(metrics, coldRun=cold, harnessStamp=HARNESS[start["file"]],
                                   prefillTokensPerSecond=metrics["promptTokensPerSecond"],
                                   contextTokensConfigured=context_of(start)),
@@ -619,6 +625,10 @@ def keep(directory, manifest):
         stream.write(json.dumps(manifest, indent=2) + "\n")
 
 
+def cache_for(file, engine):
+    return cpu_weights.folder(engine.tag, engine.assets[0]["sha256"], file["sha256"])
+
+
 def measure(directory, manifest, starts, sources, found, devices, end=None):
     """Run every start until `end`. One that fails leaves its reason in FAILURES.txt and the next one runs."""
     gate, facts = windows_pc.QuietGate(), manifest["pc"]
@@ -629,13 +639,24 @@ def measure(directory, manifest, starts, sources, found, devices, end=None):
     pause = PAUSE_HEAVY_SECONDS if max(f["bytes"] for f in sources.values()) > model_list.HEAVY_BYTES else PAUSE_SECONDS
     began = ended = time.monotonic()
     begun, took = [], defaultdict(list)
-    for start in turns(starts, busy):
+    weights = cache_for(sources[engines.LITERT], found[engines.LITERT])
+    cpu_weights.remember(weights, paths[engines.LITERT])
+    first = next(s for s in starts if s["runtime"] == LITERT_CPU and s["task"] == NATIVE)
+    extra = [dict(first, number=0)] if cpu_weights.missing(weights, paths[engines.LITERT]) else []
+    if extra:
+        cpu_weights.require_space(sources[engines.LITERT]["bytes"], compare.SPARE_BYTES)
+    for start in itertools.chain(extra, turns(starts, busy)):
         file, engine, runtime = sources[start["file"]], found[start["engine"]], start["runtime"]
+        preparing = start["number"] == 0
         if left_out(manifest, start["task"]):
             continue
+        if preparing and end is not None:
+            # No measured duration yet. Allow a full benchmark before the first round.
+            if ended + run_linux_cpu.start_seconds(file["bytes"], start.get("threads") or LITERT_THREADS) > end:
+                break
         if not in_time(end, ended, took, runtime):
             break
-        if len(begun) == len(starts) // manifest["starts"] / 2 and len(starts) > 8:
+        if len(begun) - len(extra) == len(starts) // manifest["starts"] / 2 and len(starts) > 8:
             to_go = [one for one in starts if one not in begun and not left_out(manifest, one["task"])]
             print(f"About {(ended - began) / 60 * len(to_go) / len(begun):.0f} minutes to go.", flush=True)
         if begun:
@@ -643,9 +664,9 @@ def measure(directory, manifest, starts, sources, found, devices, end=None):
         begun.append(start)
         most = math.inf
         if manifest["starts"] >= STARTS and facts.get("logicalProcessors"):     # with --quick nobody is called faster
-            most = render_leaderboard.BESIDE_CPU if start["on"] == "CPU" else render_leaderboard.BESIDE_OTHER
+            most = render_leaderboard.cores_beside("windows", start["on"])
             gate.for_an_order(100 * most / facts["logicalProcessors"], run_linux_cpu.FOR_AN_ORDER[len(begun) > 1])
-        turn = "again" if start.get("repeated") else f"{starts.index(start) + 1}/{len(starts)}"
+        turn = "weight cache" if preparing else "again" if start.get("repeated") else f"{starts.index(start) + 1}/{len(starts)}"
         print(f"[{turn}] {runtime} on the {start['on']}: {start['task']}", flush=True)
         log = directory / (f"{runtime}-{'text' if start['task'] == TEXT else 'native'}-{start['number']}"
                            f"{'-again' if start.get('repeated') else ''}.log")
@@ -654,7 +675,10 @@ def measure(directory, manifest, starts, sources, found, devices, end=None):
         ask = runtime not in asked and (start["task"] == TEXT or bool(left_out(manifest, TEXT)))
         try:
             if start["file"] == "litert-lm":
-                runs, texts = litert_runs(engine, path, start, manifest["thinking"], log, gate, ask)
+                if runtime == LITERT_CPU:
+                    cache = cpu_weights.Launch(weights)
+                launch_start = dict(start, weights=weights) if runtime == LITERT_CPU else start
+                runs, texts = litert_runs(engine, path, launch_start, manifest["thinking"], log, gate, ask)
             else:
                 gpu_used = gpu_used or start["on"] == "GPU"
                 runs, texts = llama_runs(engine, path, start, gpu, manifest["thinking"], log, gate, ask)
@@ -662,6 +686,8 @@ def measure(directory, manifest, starts, sources, found, devices, end=None):
             after = gate.after()
             runs = [(metrics, reply, dict(launch, hostAfter=after)) for metrics, reply, launch in runs]
             records = records_of(start, file, engine, runs, manifest, log, device)
+            if runtime == LITERT_CPU:
+                cache.finish(log, records, preparing)
         except TextTooLong as exc:
             ended = time.monotonic()
             manifest["text_too_long"] = str(exc)
@@ -673,7 +699,7 @@ def measure(directory, manifest, starts, sources, found, devices, end=None):
         except NOT_RUN as exc:
             ended = time.monotonic()
             failed(directory, start, str(exc))
-            if isinstance(exc, ClockApart) and not start.get("repeated"):  # a moment in which the PC stood still is enough for it
+            if not preparing and isinstance(exc, ClockApart) and not start.get("repeated"):  # a moment in which the PC stood still is enough for it
                 busy.append(start)
             continue
         if ask and isinstance(texts, str):  # the next start of this task asks again
@@ -682,7 +708,7 @@ def measure(directory, manifest, starts, sources, found, devices, end=None):
             asked.add(runtime)
             kept = {"ref": file["ref"], "runtime": start["file"], "sha256": file["sha256"], "on": "Windows",
                     "backend": start["on"].lower(), "engine": engine.tag, "token_limit": answer_check.LIMIT,
-                    "answers": judged_answers(texts)}
+                    "answers": judged_answers(texts), "conditions": reported(log.read_text(errors="replace"), "ANSWER_SETTINGS ")}
             (directory / f"{runtime}.answers.json").write_text(
                 json.dumps(kept, indent=1, ensure_ascii=False) + "\n", encoding="utf-8")
         took[runtime].append(ended - since)
@@ -690,10 +716,10 @@ def measure(directory, manifest, starts, sources, found, devices, end=None):
         if runtime == LITERT_GPU and not gpu_used:
             # The GPU LiteRT-LM took is the one llama.cpp gets, when its build lists it, and then keeps.
             gpu = next((d for d in devices if same_gpu(launch["gpuName"], d)), gpu)
-        if not start.get("repeated"):
+        if not preparing and not start.get("repeated"):
             if windows_pc.busy(launch):
                 busy.append(start)
-            elif (beside({number: how for number, (_, _, how) in enumerate(runs, 1)}, facts) or 0) >= most:
+            elif (beside({number: how for number, (_, _, how) in enumerate(runs, 1)}, facts)[0] or 0) >= most:
                 busy.append(dict(start, beside=True))
         with log.with_suffix(".jsonl").open("x", encoding="utf-8") as stream:
             for record in records:
@@ -760,7 +786,7 @@ def report(directory, manifest):
             runtime, mid, _ = cell
             mine = [start for start in starts.values() if start.cell == cell]
             file, how = files[runtime, mid], [start.how for start in mine]
-            tail = f"{file['ref']} | {compare.bit_label(file['bits'])} |"
+            tail = f"{file['ref']} | {compare.bit_label(file['bits'])}"
             threads = f", {how[0]['threads']} threads" if how and how[0].get("threads") else ""
             gpu = " and ".join(sorted({one["gpuName"] for one in how if one.get("gpuName")}))
             where = (gpu or "GPU") if is_gpu(cell) else f"CPU{threads}"
@@ -768,14 +794,14 @@ def report(directory, manifest):
             if manifest.get("asks") and mine and runtime not in kept:
                 why = "no number: it did not answer the short questions"
             if why:
-                print(f"| {runtime} | {where} | - | - | - | - | 0 | {why} | {tail}")
+                print(f"| {runtime} | {where} | - | - | - | - | 0 | {why} | {tail} |")
                 problems[cell] = why.removeprefix("no number: ")
                 continue
             whole = render_leaderboard.arm_row(every[cell]) if every[cell] else None
             if whole is None or cell in refused:
                 own = whole and task == TEXT and whole["text_checked_n"]
                 why = compare.text_label(whole, flags=True) if own else refused.get(cell, "no number: it did not run")
-                print(f"| {runtime} | {where} | - | - | - | - | 0 | {why} | {tail}")
+                print(f"| {runtime} | {where} | - | - | - | - | 0 | {why} | {tail} |")
                 problems.setdefault(cell, compare.UNFINISHED)
                 continue
             check = compare.text_label(whole, flags=True) if task == TEXT else "no text"
@@ -794,7 +820,7 @@ def report(directory, manifest):
                 short[cell] = len(counts)
             if not counts:
                 lost = "-" if quiet else "busy"
-                print(f"| {runtime} | {where} | {lost} | - | {lost} | - | 0 | {check} | {tail}")
+                print(f"| {runtime} | {where} | {lost} | - | {lost} | - | 0 | {check} | {tail} |")
                 continue
             passes[runtime] = render_leaderboard.arm_row([row for start in valid.values() for row in start.runs])
             arm = arms[cell] = compare.with_replies(compare.warm_arm(counts), cell, told, starts=True)
@@ -804,7 +830,8 @@ def report(directory, manifest):
             words = render_leaderboard.note_beside(words)
             prefill, decode = compare.marked_speeds(arm, arm["warm"], compare_screen.rough_speeds(arm, "starts"))
             spreads = [number(arm[name]) if len(counts) > 1 else "-" for name in ("prefill_spread", "spread")]
-            print(f"| {runtime} | {where} | {prefill} | {spreads[0]} | {decode}{words} | {spreads[1]} | {arm['warm_n']} | {check} | {tail}")
+            print(f"| {runtime} | {where} | {prefill} | {spreads[0]} | {decode}{words} | {spreads[1]} | {arm['warm_n']} | {check} | {tail}{render_leaderboard.sampler_detail(arm)} |")
+        compare.print_table_notes(passes.values())
         if rounds < STARTS:
             print(ONE_START)
         else:
@@ -862,13 +889,13 @@ def busiest(conditions):
 
 
 def beside(ran, facts):
-    """How many cores other programs kept busy beside a start: just before it or while it ran, whichever is more. The start's number
-    is the middle one of the runs that count, so the middle one of what ran beside those runs goes with it: two of the three have to
-    be disturbed before either moves. ran: {run: its conditions}. "" when nobody could read it."""
+    """(how many cores other programs kept busy beside a start, which look says it: the column beside_read): just before it or while it
+    ran, whichever is more. The start's number is the middle one of the runs that count, so the middle one of what ran beside those runs
+    goes with it: two of the three have to be disturbed before either moves. ran: {run: its conditions}. ("", "") when nobody could read it."""
     during = [share for number in COUNTED if (share := (ran.get(number, {}).get("hostDuring") or {}).get("othersCpuPercent")) is not None]
     before = (next(iter(ran.values())).get("hostBefore") or {}).get("cpuPercent")
-    found = [windows_pc.cores(share, facts) for share in (before, statistics.median(during) if during else None)]
-    return max((cores for cores in found if cores is not None), default="")
+    looks = (before, build_summary.BESIDE_LOOK), (statistics.median(during) if during else None, build_summary.BESIDE_PASSES)
+    return max(((cores, read) for share, read in looks if (cores := windows_pc.cores(share, facts)) is not None), default=("", ""))
 
 
 def starts_of(records, facts):
@@ -878,8 +905,8 @@ def starts_of(records, facts):
         cell = row["runtime"], row["model_id"], row["task"]
         runs[record["provenance"]["rawLog"], cell][record["conditions"]["run"]] = row, record["conditions"]
     for (log, cell), ran in runs.items():
-        cores = beside({number: how for number, (_, how) in ran.items()}, facts)
-        rows = {number: dict(build_summary.as_csv_row(row), beside_cores=str(cores)) for number, (row, _) in ran.items()}
+        cores, read = beside({number: how for number, (_, how) in ran.items()}, facts)
+        rows = {number: dict(build_summary.as_csv_row(row), beside_cores=str(cores), beside_read=read) for number, (row, _) in ran.items()}
         how = busiest([ran[number][1] for number in COUNTED if number in ran] or [ran[max(ran)][1]])
         found[log] = Start(cell, start_row(rows), how, windows_pc.busy(how), len(found), list(rows.values()))
     return found
@@ -1069,6 +1096,8 @@ def notes(directory, manifest, records, starts):
         "" if left_out(manifest, TEXT) else f" {TEXT} asks a question. Its text check looks for empty, looping and off-topic replies. "
                                             "It does not judge whether the answer is right."))
     print(foot(manifest.get("starts", 1)))
+    if any(row["runtime"] == LITERT_CPU and record["conditions"].get("engineCache") for row, record in records):
+        print(cpu_weights.NOTE)
     samplers = {("LiteRT-LM" if row["runtime"].startswith("litert") else "llama.cpp"):
                 SAMPLERS.get(how.get("nativeSampler") or how.get("sampler")) for row, record in records
                 for how in [record["conditions"]]}

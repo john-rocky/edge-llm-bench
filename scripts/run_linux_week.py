@@ -10,7 +10,8 @@ DIR/NAME home. The fetch runs beside other work, so a download that fails never 
 measurement starts no download.
 
 The launches are linux_launch.py's: each waits for a quiet host, reads everything else's CPU use while its runs last, and is
-set aside and repeated when something ran beside it. Every row has two launches: the 1,024/256 rows run once, then the
+set aside and repeated when something ran beside it. LiteRT-LM keeps its CPU weight cache. A separate launch
+that writes it does not count. Every pinned row has two counted launches: the 1,024/256 rows run once, then the
 short chats, then all of them again in the opposite order (A B ... B A), so that no engine always runs after the same other
 one. When the time does not reach, second launches are left out, the short chats' first. The rows marked anchor=1 stand
 first, so they also close the list: the host's drift between their two launches goes into HOST.json. cpu-threads=N on a row
@@ -63,6 +64,7 @@ import zipfile
 
 import linux_engines as engines
 import linux_launch as cpu
+import cpu_weights
 import model_bits
 import validate_cells
 
@@ -216,6 +218,7 @@ def fetch(model, opts):
 def fetch_all(rows):
     """Every file and engine of the list -> (what could not be had, whether the list can run). One file does not keep
     the others back; without a pinned engine, or without any model, there is nothing to measure."""
+    cpu_weights.prune()
     pinned, tags = split(rows)
     versions, failed = engine_files(tags)
     able, wanted = True, {model_path(model, opts): (model, opts) for _, model, _, opts in pinned}
@@ -359,13 +362,29 @@ class Week:
         conditions = dict(self.conditions, cpuThreads=int(opts.get("cpu-threads", self.conditions["cpuThreads"])))
         size, begun, new = record_model["onDiskSizeBytes"], time.monotonic(), self.is_new(row, asset)
         wait, end = self.args.max_wait, {}
-        if new:
-            end = dict(until=self.over_at(row, pinned_left))
+        if new or runtime == engines.LITERT:
+            end = dict(until=self.over_at(row, asset, pinned_left) if new else self.deadline)
             wait = int(max(0, min(wait, end["until"] - begun)))
         done = False
         try:
-            records = cpu.capture_alone(self.folder, stem, runtime, ARMS[runtime], path, record_model, task,
-                                        conditions, self.device, thinking, asset, self.binaries[asset["tag"]], wait, **end)
+            args = (runtime, ARMS[runtime], path, record_model, task, conditions, self.device, thinking, asset,
+                    self.binaries[asset["tag"]], wait)
+            if runtime == engines.LITERT:
+                directory = self.cache(row, asset)
+                cpu_weights.remember(directory, path)
+                if cpu_weights.missing(directory, path):
+                    print(cpu_weights.NOTE, flush=True)
+                    reserved = self.build_bytes(pinned_left) if new else 0
+                    cpu_weights.require_space(size + reserved, 1 << 30)
+                    name = stem + "__cache"
+                    if (self.folder / f"{name}.jsonl").exists():
+                        name += str(time.time_ns())
+                    cpu.launch(self.folder, name, *args, preparing=True, **end)
+                    begun = time.monotonic()
+                    if begun >= end["until"]:
+                        raise cpu.HostBusy("no time left after writing the CPU weight cache")
+                    args = (*args[:-1], min(wait, int(end["until"] - begun)))
+            records = cpu.capture_alone(self.folder, stem, *args, **end)
             done = True
             return records
         finally:
@@ -383,16 +402,43 @@ class Week:
         return (seconds * (0.5 if row[2] == SHORT != task else 1)
                 * max(1, model_path(row[1], row[3]).stat().st_size / largest))
 
-    def over_at(self, row, pinned_left):
+    def cache(self, row, asset):
+        path = model_path(row[1], row[3])
+        return cpu_weights.folder(asset["tag"], asset["artifact_sha256"], self.digests[path])
+
+    def builds(self, plan):
+        """One extra launch per missing file and release, even if two tasks and the closing rows need it."""
+        seen = set()
+        for row, asset in plan:
+            if row[0] == engines.LITERT:
+                directory = self.cache(row, asset)
+                if directory not in seen and cpu_weights.missing(directory, model_path(row[1], row[3])):
+                    seen.add(directory)
+                    yield row
+
+    def build_bytes(self, rows):
+        builds = self.builds((row, self.versions[row[0]][0]) for row in rows)
+        return sum(model_path(r[1], r[3]).stat().st_size for r in builds)
+
+    def launches(self, rows):
+        return [*rows, *self.builds((row, self.versions[row[0]][0]) for row in rows)]
+
+    def over_at(self, row, asset, pinned_left):
         """When a new release's launch is over, whatever it does: the pinned rows still to come keep their time."""
         now = time.monotonic()
-        if not self.took:   # nothing measured yet that says how long they take: an equal share for each
-            return now + (self.deadline - now) / (len(pinned_left) + 1)
-        return min(self.deadline - sum(map(self.expected_s, pinned_left)), now + max(HANGS_S, HANGS * self.expected_s(row)))
+        pinned = self.launches(pinned_left)
+        count = 1 + len(list(self.builds([(row, asset)])))
+        if not self.took:   # nothing measured yet that says how long they take: an equal share for each launch
+            return now + (self.deadline - now) * count / (len(pinned) + count)
+        return min(self.deadline - sum(map(self.expected_s, pinned)), now + count * max(HANGS_S, HANGS * self.expected_s(row)))
 
-    def fits(self, row, pinned_left):
-        """Whether the pinned rows still to come, their closing anchors included, have their time after one more launch."""
-        return time.monotonic() + self.expected_s(row) + sum(map(self.expected_s, pinned_left)) <= self.deadline
+    def fits(self, row, pinned_left, asset=None):
+        """Leave time for the pinned rows, including their closing launches and any caches still to build."""
+        if asset:
+            launches = self.launches(pinned_left) + [row, *self.builds([(row, asset)])]
+        else:
+            launches = self.launches([row, *pinned_left])
+        return time.monotonic() + sum(map(self.expected_s, launches)) <= self.deadline
 
     def check_files(self):
         """Keep the rows whose file is here with the checksum the fetch noted."""
@@ -407,6 +453,8 @@ class Week:
             else:
                 self.fail(row, None, "its model file is missing, or not the one that was fetched")
         self.rows = ready
+        cpu_weights.prune()
+        cpu_weights.require_space(self.build_bytes(ready), 1 << 30)
 
     def fail(self, row, asset, why):
         runtime, model, task, _ = row
@@ -429,7 +477,7 @@ class Week:
             if new and self.given_up(asset):
                 continue
             pinned_left = [r for r, a in plan[at:] if not self.is_new(r, a)] + closing
-            if new and not self.fits(row, pinned_left):
+            if new and not self.fits(row, pinned_left, asset):
                 self.fail(row, asset, "left out: the pinned rows need the time that is left")
                 continue
             print(f"== {row[0]} {asset['tag']} {row[1]} {row[2]}", flush=True)
@@ -565,8 +613,9 @@ def same_way(folder):
     """The records of an earlier call are taken as they are, so they have to be measured in the way of this one."""
     for path in sorted(folder.glob("*.jsonl")):
         with path.open() as records:
-            way = json.loads(records.readline())["metrics"].get("harnessStamp")
-        if way != cpu.STAMP:
+            record = json.loads(records.readline())
+            way = record["metrics"].get("harnessStamp")
+        if way != (cpu.LLAMA_STAMP if record.get("runtime") == engines.LLAMA else cpu.STAMP):
             raise ValueError(f"{folder.name}/{path.name} was measured in another way ({way}, now {cpu.STAMP}): take another campaign name")
 
 

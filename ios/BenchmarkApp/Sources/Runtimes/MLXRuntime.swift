@@ -30,7 +30,11 @@ public actor MLXRuntime: LLMRuntime {
     /// answer text through `MLXVLM`; the Mac's program links `MLXLLM` alone. A trial only; the harness stamp names it.
     static let textClassOnly = ProcessInfo.processInfo.environment["MLX_TEXT_CLASS"] == "1"
     private static var textClassSuffix: String { textClassOnly ? "+mlx-text-class" : "" }
-    public var harnessSuffix: String { Self.textClassSuffix }
+    /// `MLX_SDPA_D512_MIN_KL=<n>` in the launch environment is a variable of the MLX core itself: a reply step with n or more keys
+    /// takes the vector kernel for heads of 512 (mlx v0.32.4 `scaled_dot_product_attention.cpp`; 1,024 when nothing is set). Gemma 4
+    /// E2B and 26B A4B have such heads, and that kernel was repaired in mlx 0.33.0. The stamp names a value that was set.
+    private static let attentionSuffix = ProcessInfo.processInfo.environment["MLX_SDPA_D512_MIN_KL"].map { "+mlx-sdpa-d512-min-kl-\($0)" } ?? ""
+    public var harnessSuffix: String { Self.textClassSuffix + Self.attentionSuffix }
 
     /// `loadModel` reads and evaluates the weights (mlx-swift-lm 3.33.0 `Load.swift`); it runs no pass.
     public var firstPassState: PassState? { .firstPass }
@@ -226,7 +230,7 @@ public actor MLXRuntime: LLMRuntime {
 
     /// `--mlx-native-step package|<n>`: the prompt step `nativeBenchmark` hands the package.
     public nonisolated(unsafe) static var nativeStep = MLXNativeStep.standard
-    public nonisolated static var nativeHarnessSuffix: String { nativeStep.harnessSuffix + textClassSuffix }
+    public nonisolated static var nativeHarnessSuffix: String { nativeStep.harnessSuffix + textClassSuffix + attentionSuffix }
 
     /// `native-benchmark-<P>x<D>` on the MLX Swift engine, after mlx-lm's own benchmark
     /// (mlx_lm/benchmark.py: random token ids below the config's vocab_size, EOS cleared,

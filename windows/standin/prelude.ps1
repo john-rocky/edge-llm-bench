@@ -5,7 +5,7 @@ $what, $path, $rest = $args
 function global:Scene([string]$Name, $Default) {
     $file = Join-Path $env:STANDIN "scene/$Name"
     if (-not (Test-Path -LiteralPath $file)) { return $Default }
-    $text = [IO.File]::ReadAllText($file).Trim()
+    try { $text = [IO.File]::ReadAllText($file).Trim() } catch { return $Default }      # a test took it away just now
     return $(if ($text) { $text } else { "1" })     # an empty file says yes
 }
 

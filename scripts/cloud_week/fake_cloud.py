@@ -119,6 +119,7 @@ class Fake:
     def __init__(self, folder, serve=True):
         self.folder, self.lock = Path(folder), threading.RLock()
         self.objects, self.hub, self.uploads, self.fetched = {}, {}, {}, []
+        self.model_sizes, self.model_hashes = {}, {}    # models the stand-in represents by their published metadata
         self.sessions, self.paid, self.calls = {}, [], []
         self.at_work = set()        # the sessions that have a phone and are not over
         self.ahead = 0              # seconds the clock of the cloud is ahead of this computer's
@@ -243,12 +244,13 @@ done
                 self.uploads[key] = {"name": name, "data": bytearray()}
             return 200, {}, {"Location": f"{self.url}/resumable/{key}"}
         if rest.startswith("o/"):
-            data = self.objects.get(unquote(rest[2:]))
+            name = unquote(rest[2:])
+            data = self.objects.get(name)
             if data is None:
                 return 404, {}
             if query.get("alt") != "media":
-                return 200, {"size": str(len(data))}
-            self.fetched.append(unquote(rest[2:]))
+                return 200, {"size": str(self.model_sizes.get(name, len(data)))}
+            self.fetched.append(name)
             return 200, data
         found, prefix = {"items": [], "prefixes": []}, query.get("prefix", "")
         for name in sorted(self.objects):
@@ -259,7 +261,7 @@ done
                     if folder not in found["prefixes"]:
                         found["prefixes"].append(folder)
                 else:
-                    found["items"].append({"name": name, "size": str(len(self.objects[name]))})
+                    found["items"].append({"name": name, "size": str(self.model_sizes.get(name, len(self.objects[name])))})
         return 200, found
 
     def resumable(self, key, body, headers):
@@ -383,8 +385,18 @@ done
         for path in (home / "ddp-out").rglob("*"):
             if path.is_file():
                 content = path.read_bytes().replace(str(home).encode(), DEV_DIR.encode())
+                if path.name == "provenance.txt":
+                    for placeholder, published in self.model_hashes.items():
+                        content = content.replace(placeholder, published)
                 self.objects[f"{base}/{path.relative_to(home / 'ddp-out')}"] = content
         shutil.rmtree(home)
+
+    def cached_model(self, name, info):
+        """Simulate a cached file and what the fake phone reports for it, without allocating its bytes."""
+        data = f"stand-in for {name}".encode()
+        self.objects[name] = data
+        self.model_sizes[name] = info["bytes"]
+        self.model_hashes[hashlib.sha256(data).hexdigest().encode()] = info["sha256"].encode()
 
     def model(self, repo, file, content):
         """A model file on the Hub -> its entry for <list>.files.json."""
