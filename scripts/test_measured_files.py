@@ -2,6 +2,7 @@
 """measured_files.py and its readers on made-up Hub caches: a moved refs/main, a snapshot by commit only, a broken link, a
 disk that is not mounted, the store the Hub library 2.x shares between repos, a download that was cut short, a file
 replaced under the same name. No network, no phone, no model."""
+import collections
 import contextlib
 import hashlib
 import io
@@ -520,6 +521,26 @@ class OfRecord(unittest.TestCase):
                 self.assertEqual(self.ask(path=path, model={"id": f"litert-local/m-{name}"})[0], digit * 64)
             self.assertEqual(self.ask(path=path, runtime="core-ai")[0], "7" * 64)
             self.assertEqual(self.ask(path=path, runtime="core-ai", model={"id": "org/other"}), ("", ""))
+
+    def test_a_row_of_the_summary_without_a_sha256(self):
+        """It names its record, and the same look-up answers for that; a point of the regression watch has it."""
+        import regression_watch
+        source, asked = "results/raw/2026-05-01-week/device-jsonl/r1.json", []
+        with tempfile.TemporaryDirectory() as top, mock.patch.object(mf, "ROOT", top), \
+                mock.patch.object(mf, "old_files", lambda: {"commits": {("org/model", NAME, R1): "c" * 64}, "sessions": {}, "names": {}, "read": ""}):
+            mf.of_source.cache_clear()
+            self.addCleanup(mf.of_source.cache_clear)
+            path = Path(top, source)
+            path.parent.mkdir(parents=True)
+            path.write_text(json.dumps({"model": {"id": "org/model/int4", "file": NAME}, "modelRevision": R1}))
+            self.assertEqual(mf.of_source(source), ("c" * 64, "the commit the record names"))
+            Path(top, "broken.json").write_text("{")
+            self.assertEqual([mf.of_source(s) for s in ("broken.json", "not-here.json", "")], [("", "")] * 3)
+        with mock.patch.object(mf, "of_source", lambda s: asked.append(s) or ("c" * 64, "")), mock.patch.multiple(
+                regression_watch, arm_row=lambda rows: collections.defaultdict(str), prompt_of=str, harness_of=str), \
+                mock.patch.object(regression_watch.same_way, "way", lambda rows, a: {}):
+            point = regression_watch.point_of([{"source": source}, {"source": "of its own", "model_sha256": "d" * 64}])
+        self.assertEqual((point["sha256"], asked), (["c" * 64, "d" * 64], [source]))
 
     def test_the_list_of_the_repository(self):
         with open(ROOT / "models" / "files-of-old-records.json", encoding="utf-8") as fh:

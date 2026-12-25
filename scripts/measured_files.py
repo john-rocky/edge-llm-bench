@@ -591,6 +591,19 @@ def of_record(record, path=None):
     return fit[0]["sha256"], "the only content its name ever had" if len(contents) == 1 else "the only content of its name with this size"
 
 
+@functools.lru_cache(maxsize=None)
+def of_source(source):
+    """of_record for a row of the summary that has no sha256 of its own: `source` is its record's path from the top of this checkout. ("", "")
+    where the record is not here."""
+    path = os.path.join(ROOT, source)
+    try:
+        with open(path, encoding="utf-8") as fh:
+            record = json.load(fh)
+    except (OSError, ValueError):
+        return "", ""
+    return of_record(record, path) if isinstance(record, dict) else ("", "")
+
+
 def known_by(why):
     """What stands in for the hash of the file itself in an answer of of_record: "commit", "size" or "name", else ""."""
     return next((word for word in ("commit", "size", "name") if re.search(rf"\b{word}\b", why)), "")

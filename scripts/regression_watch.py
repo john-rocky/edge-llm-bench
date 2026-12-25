@@ -345,7 +345,7 @@ def point_of(rows):
     """What same_way compares of the summary rows of one number: its way, text, stamp and regime, and its model file."""
     rows = program_rows(rows)
     a = arm_row(rows)
-    return {"files": files_of(rows, rows[0].get("model_id") or ""), "sha256": sorted({r.get("model_sha256") for r in rows} - {"", None}),
+    return {"files": files_of(rows, rows[0].get("model_id") or ""), "sha256": sorted({r.get("model_sha256") or measured_files.of_source(r.get("source") or "")[0] for r in rows} - {""}),
             "way": same_way.way(rows, a), "prompt": prompt_of(rows), "harness": harness_of(rows), "captured": a["date"], "began": began(rows),
             "engine": a["engine"], "engine_artifact": sorted({r.get("engine_artifact") or "" for r in rows}),
             "regime": headline_regime(rows[0]["platform"], rows[0].get("task") or "", a) if rows[0].get("platform") else ""}
@@ -1309,7 +1309,7 @@ def bisect_command(root, entry, metric, good, bad, route, rid):
 
 def point_files(root, p, cache=None):
     """{model.sha256: {model.file, ...}} of a point's records (its sources, read under `root`), or {} when none of
-    them names a sha256 (a record that cannot be read, or one written without the field, is left out)."""
+    their files can be identified."""
     out = {}
     cache = {} if cache is None else cache
     for src in (p or {}).get("sources") or ():
@@ -1318,7 +1318,7 @@ def point_files(root, p, cache=None):
                 with open(os.path.join(root, src)) as fh:
                     d = json.load(fh)
                 m = d.get("model") if isinstance(d, dict) else None
-                cache[src] = ((measured_files.model_sha256(m.get("sha256") or ""), os.path.basename(str(m.get("file") or "")))
+                cache[src] = ((measured_files.model_sha256(measured_files.of_record(d, os.path.join(root, src))[0]), os.path.basename(str(m.get("file") or "")))
                               if isinstance(m, dict) else ("", ""))
             except (OSError, ValueError):
                 cache[src] = ("", "")
