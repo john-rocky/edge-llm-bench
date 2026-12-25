@@ -96,6 +96,7 @@ def load(path, dry_run=False, env=os.environ):
     """The settings with the defaults filled in. A wrong key or value stops here with one line: nothing was billed.
     Without cloud-week.json every setting has its default, if the two variables name the project and the bucket; a file of
     another name has to be there. --dry-run shows the default list without any of them."""
+    lacks = []
     try:
         with open(path) as fh:
             given = json.load(fh)
@@ -103,9 +104,6 @@ def load(path, dry_run=False, env=os.environ):
         if os.path.basename(path) != FILE:
             raise SystemExit(f"{path}: there is no such file")
         lacks, given = [name for name in FROM_ENV.values() if not env.get(name)], {}
-        if lacks and not dry_run:
-            raise SystemExit(f"{' and '.join(lacks)} {'is' if len(lacks) == 1 else 'are'} not set, and there is no {path}. Set the Cloud project "
-                             f"and its bucket (the bucket's name, with or without gs:// in front): export {' '.join(f'{name}=…' for name in lacks)}, or copy cloud-week.example.json to {path}")
     except ValueError as exc:
         raise SystemExit(f"{path}: not valid JSON: {exc}")
     if not isinstance(given, dict):
@@ -170,9 +168,18 @@ def load(path, dry_run=False, env=os.environ):
     need(len({e["sha256"] for e in s["engines"]}) == len(labels), "engines", "two builds have the same archive: one of them is enough")
     s["cloud"] = any(in_cloud(d) for d in s["devices"])
     if s["cloud"]:
-        need(re.fullmatch(r"([a-z0-9.-]+:)?[a-z][a-z0-9-]{4,28}[a-z0-9]", str(s["project"])), "project",
-             f"the id of a Cloud project, here or in ${FROM_ENV['project']}")
-        need(str(s["bucket"]).startswith("gs://"), "bucket", f"the bucket's name, with or without gs:// in front, here or in ${FROM_ENV['bucket']}")
+        def cloud_value(key, valid, what):
+            name = FROM_ENV[key]
+            if not valid and name not in lacks:
+                if env.get(name):
+                    raise SystemExit(f"{name}: {what}")
+                raise SystemExit(f"{path}: {key}: {what}, here or in ${name}")
+
+        cloud_value("project", re.fullmatch(r"([a-z0-9.-]+:)?[a-z][a-z0-9-]{4,28}[a-z0-9]", str(s["project"])), "the id of a Cloud project")
+        cloud_value("bucket", str(s["bucket"]).startswith("gs://"), "the bucket's name, with or without gs:// in front")
+        if lacks and not dry_run:
+            raise SystemExit(f"{' and '.join(lacks)} {'is' if len(lacks) == 1 else 'are'} not set, and there is no {path}. Set the Cloud project "
+                             f"and its bucket (the bucket's name, with or without gs:// in front): export {' '.join(f'{name}=…' for name in lacks)}, or copy cloud-week.example.json to {path}")
         s["bucket"] = s["bucket"].rstrip("/")
     s["folder"] = os.path.dirname(os.path.abspath(path))
     s["results"] = os.path.join(s["folder"], os.path.expanduser(s["results"]))

@@ -2713,6 +2713,22 @@ class DryPlans:
 
 
 class DefaultWeek(DryPlans, unittest.TestCase):
+    def test_bad_cloud_values_name_their_source(self):
+        path = self.folder / settings.FILE
+        for key, bad in (("project", "bad id"), ("bucket", "https://bucket")):
+            name = settings.FROM_ENV[key]
+            for dry in (False, True):
+                with self.assertRaisesRegex(SystemExit, f"^{name}: "):
+                    settings.load(path, dry_run=dry, env={name: bad})
+            path.write_text(json.dumps({"project": "my-project", "bucket": "my-bucket"}))
+            with self.assertRaisesRegex(SystemExit, f"^{name}: "):
+                settings.load(path, env={name: bad})
+            path.write_text(json.dumps({"project": "my-project", key: bad}))
+            with self.assertRaisesRegex(SystemExit, f"^{path}: {key}: "):
+                settings.load(path, env={name: ""})
+            path.unlink()
+
+
     def test_the_readme_says_where_to_run_the_cloud_commands(self):
         instructions = Path(settings.ROOT, "README.md").read_text().split("## Compare on cloud phones")[1]
         self.assertIn("top of your clone", instructions.split("export BENCH_CLOUD_PROJECT")[0])
