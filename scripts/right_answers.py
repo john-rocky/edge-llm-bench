@@ -6,11 +6,15 @@ import math
 import os
 import re
 
-import school_maths as maths
-
 FOLDER = "results/school-maths"
 RARE = 0.05
 GAP_WORDS = ("a gap that chance alone would rarely give", "too close to tell apart")
+
+
+def _maths():
+    """Loaded on use: it brings the programs that ask a model, and the nightly jobs only read tables."""
+    import school_maths
+    return school_maths
 
 
 @functools.lru_cache(None)
@@ -40,7 +44,7 @@ def version(record):
 
 
 def is_full(record):
-    return len(record["right"]) == maths.ALL
+    return len(record["right"]) == _maths().ALL
 
 
 def newest(contents):
@@ -55,11 +59,11 @@ def comparable(one, two):
         return False
     if is_full(one) == is_full(two):
         return one.get("questions") == two.get("questions")
-    return all(r.get("questions") == maths.question_info(len(r["right"])) for r in (one, two))
+    return all(r.get("questions") == _maths().question_info(len(r["right"])) for r in (one, two))
 
 
 def comparison_count(one, two):
-    common = min(len(one), len(two))
+    maths, common = _maths(), min(len(one), len(two))
     return maths.ALL if common == maths.ALL else min(common, maths.COUNT)
 
 

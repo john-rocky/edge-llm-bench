@@ -5,6 +5,7 @@ and both of one size.
   python3 scripts/test_own_file.py
 """
 import pathlib
+import subprocess
 import sys
 import unittest
 from unittest.mock import patch
@@ -128,6 +129,12 @@ class OwnFile(unittest.TestCase):
                     self.assertIn("fast", read({"fast": fast})[0])
                 counts[runtime] = [dict(count(file, "1111111111"), sha256="0" * 64)]
                 self.assertIn("fast", read({"fast": fast})[0])
+
+    def test_the_tables_load_no_program_that_asks_a_model(self):
+        """The nightly jobs read the tables, also from a copy of their folder, and such a program changes where modules are looked for."""
+        code = f"import sys; sys.path.insert(0, {str(ROOT / 'scripts')!r}); import render_leaderboard; print(sorted(sys.modules.keys() & {{'answer_check', 'school_maths'}}))"
+        said = subprocess.run([sys.executable, "-B", "-c", code], capture_output=True, text=True)
+        self.assertEqual((said.stdout.strip(), said.stderr), ("[]", ""))
 
     def test_the_slower_file_is_read_until_the_lighter_one_has_answers(self):
         fast = number("llama.cpp", 250, LIGHT, day="2026-12-25")
