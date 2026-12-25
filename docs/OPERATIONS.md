@@ -557,6 +557,31 @@ outputs under `automation/sessions/`).
 - Never average across device classes (same-device-class rule); a new device
   is a new row space, and its first sessions establish its own anchors.
 
+## When the Mac behind the Mac rows changes
+
+Give the new Mac its own device ID and a name that includes the chip.
+Use that name in the schedule and in `DEVICE_DISPLAY`. Keep the old records
+under their old name. Two Macs never share an order or a line of history.
+
+Show measurements under the new name right away. For each runtime and processor
+without a trial here, say “not tried on this Mac”. Leave off speed factors and
+faster-form marks. Use the provisional 5% width and say it has not been measured.
+
+Stage the public files and both Python MLX versions. Run each list once by hand.
+One round runs each group in both directions.
+
+```sh
+catalog=matrices/new-mac-forms.catalog.json
+BENCH_EXTRA_CATALOG=$catalog ./bench matrix matrices/new-mac-forms.cells --platform mac --campaign new-mac-forms
+BENCH_EXTRA_CATALOG=$catalog ./bench matrix matrices/new-mac-forms-large.cells --platform mac --campaign new-mac-forms-large
+./bench matrix matrices/sampler-mac.cells --platform mac --campaign new-mac-sampler
+```
+
+Run `python3 scripts/check_fastest_forms.py` to find remaining trials. Record
+the evidence under this Mac alone in `methodology/fastest-forms.tsv`. After two
+weekly runs, count widths once with `python3 scripts/widths.py` on a copy of
+the summary containing only this Mac. Review the counts before publishing them.
+
 ## What stays manual, and why
 
 | step | why it cannot be automated |
