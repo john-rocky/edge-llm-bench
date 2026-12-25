@@ -182,6 +182,7 @@ release-day-selftest	1	python scripts/test_litert_patches.py	the list of our pat
 release-day-selftest	1	python scripts/test_apple_notices.py	the third-party notices inside the Mac and iPhone bundles
 release-road-selftest-1	187	python scripts/release_road_selftest.py	a new release from its request to the weekly lists and off again (temp git repos, stand-ins for the other computers; no device, no network)
 release-road-selftest-2	126	python scripts/release_road_2_selftest.py	the other half of these cases
+one-verdict-selftest	300	python scripts/test_one_verdict.py	every table and page says the same of a stored record (all stored records; no device, no network)
 windows-week-selftest	201	python scripts/windows_week_selftest.py --jobs 8	a Windows PC's week from the sending host to the records (stand-in PC; no network)
 windows-week-selftest	64	python scripts/windows_week_others_selftest.py --jobs 8	a run beside which other programs worked is made again, and what its record says of them (stand-in PC)
 linux-week-selftest	30	python scripts/test_linux_week.py	the Linux CPU column's week against a host that is a folder (stand-in engines)

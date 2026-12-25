@@ -1,0 +1,188 @@
+# The stored records on which two places of the bench say different things (scripts/test_one_verdict.py): the case and the record.
+# It only gets shorter: --write takes out what has become equal.
+changed	2026-12-23-dashboard-v1-s26-a-android against 2026-12-14-dashboard-v1-s26-a-android: litert-lm-gpu, litert-community/Qwen3-0.6B, long-context-1024-gen256, mem_peak_mb
+memory	SM-S942Q, litert-lm-cpu, litert-community/Qwen3-0.6B, Qwen3-0.6B_dynamic_wi4b32_afp32.litertlm, short-chat: 2026-12-23-dashboard-v1-s26-a-android against 2026-12-14-dashboard-v1-s26-a-android
+memory	SM-S942Q, litert-lm-cpu, litert-community/Qwen3-0.6B, qwen3_0_6b_mixed_int4.litertlm, native-benchmark-1024x256: 2026-10-19-dashboard-v1-s26-0180-protocol8-android against 2026-10-06-dashboard-protocol1024-v1-s26-a1-android
+memory	SM-S942Q, litert-lm-cpu, litert-community/Qwen3-1.7B, Qwen3_1.7B.litertlm, short-chat: 2026-12-23-dashboard-v1-s26-a-android against 2026-12-14-dashboard-v1-s26-a-android
+memory	SM-S942Q, litert-lm-cpu, litert-community/Qwen3-4B, qwen3_4b_mixed_int4.litertlm, native-benchmark-1024x256: 2026-10-19-dashboard-v1-s26-0180-protocol8-android against 2026-10-06-dashboard-protocol1024-v1-s26-b1l-android
+memory	SM-S942Q, litert-lm-cpu, litert-community/Qwen3-4B, qwen3_4b_mixed_int4.litertlm, short-chat: 2026-12-24-dashboard-v1-s26-b1-android against 2026-12-14-dashboard-v1-s26-b1-android
+memory	SM-S942Q, litert-lm-cpu, litert-community/gemma-4-E2B-it-litert-lm, gemma-4-E2B-it.litertlm, short-chat: 2026-12-23-dashboard-v1-s26-a-android against 2026-12-14-dashboard-v1-s26-a-android
+memory	SM-S942Q, litert-lm-cpu, litert-community/gemma-4-E4B-it-litert-lm, gemma-4-E4B-it.litertlm, native-benchmark-1024x256: 2026-10-19-dashboard-v1-s26-0180-protocol8-android against 2026-10-06-dashboard-protocol1024-v1-s26-b2l-android
+memory	SM-S942Q, litert-lm-cpu, litert-community/gemma-4-E4B-it-litert-lm, gemma-4-E4B-it.litertlm, short-chat: 2026-12-20-dashboard-v1-s26-b2-android against 2026-11-20-dashboard-v1-s26-b2-android
+memory	SM-S942Q, litert-lm-gpu, litert-community/Qwen3-0.6B, Qwen3-0.6B_dynamic_wi4b32_afp32.litertlm, native-benchmark-1024x256: 2026-11-03-dashboard-v1-s26-native-s1-android against 2026-10-19-dashboard-v1-s26-q06-dynamic-android
+memory	SM-S942Q, litert-lm-gpu, litert-community/Qwen3-0.6B, Qwen3-0.6B_dynamic_wi4b32_afp32.litertlm, short-chat: 2026-12-24-dashboard-v1-s26-anchor-android against 2026-12-14-dashboard-v1-s26-a-android
+memory	SM-S942Q, litert-lm-gpu, litert-community/Qwen3-1.7B, Qwen3-1.7B_dynamic_wi4b32_afp32.litertlm, short-chat: 2026-12-23-dashboard-v1-s26-a-android against 2026-12-14-dashboard-v1-s26-a-android
+memory	SM-S942Q, litert-lm-gpu, litert-community/Qwen3-4B, qwen3_4b_mixed_int4.litertlm, native-benchmark-1024x256: 2026-11-03-dashboard-v1-s26-native-s3-android against 2026-10-19-dashboard-v1-s26-0180-protocol8-android
+memory	SM-S942Q, litert-lm-gpu, litert-community/Qwen3-4B, qwen3_4b_mixed_int4.litertlm, short-chat: 2026-12-24-dashboard-v1-s26-b1-android against 2026-12-14-dashboard-v1-s26-b1-android
+memory	SM-S942Q, litert-lm-gpu, litert-community/gemma-4-E2B-it-litert-lm, gemma-4-E2B-it.litertlm, native-benchmark-1024x256: 2026-11-03-dashboard-v1-s26-native-s1-android against 2026-10-15-dashboard-v1-s26-0180-s8b-android
+memory	SM-S942Q, litert-lm-gpu, litert-community/gemma-4-E2B-it-litert-lm, gemma-4-E2B-it.litertlm, short-chat: 2026-12-23-dashboard-v1-s26-a-android against 2026-12-14-dashboard-v1-s26-a-android
+memory	SM-S942Q, litert-lm-gpu, litert-community/gemma-4-E4B-it-litert-lm, gemma-4-E4B-it.litertlm, native-benchmark-1024x256: 2026-11-03-dashboard-v1-s26-native-s2-android against 2026-10-19-dashboard-v1-s26-0180-protocol8-android
+memory	SM-S942Q, litert-lm-gpu, litert-community/gemma-4-E4B-it-litert-lm, gemma-4-E4B-it.litertlm, short-chat: 2026-12-24-dashboard-v1-s26-b2-android against 2026-11-20-dashboard-v1-s26-b2-android
+memory	SM-S942Q, llama.cpp, bartowski/Qwen_Qwen3.5-0.8B-GGUF, Qwen_Qwen3.5-0.8B-Q4_K_M.gguf, short-chat: 2026-12-23-dashboard-v1-s26-t-android against 2026-12-20-dashboard-v1-s26-t-android
+memory	SM-S942Q, llama.cpp, unsloth/Qwen3-4B-GGUF, Qwen3-4B-Q4_K_M.gguf, long-context-1024-gen256: 2026-12-24-dashboard-v1-s26-b1-android against 2026-12-14-dashboard-v1-s26-b1-android
+memory	SM-S942Q, llama.cpp, unsloth/Qwen3-4B-GGUF, Qwen3-4B-Q4_K_M.gguf, short-chat: 2026-12-24-dashboard-v1-s26-b1-android against 2026-12-14-dashboard-v1-s26-b1-android
+memory	SM-S942Q, llama.cpp, unsloth/gemma-4-E2B-it-GGUF, gemma-4-E2B-it-Q4_K_M.gguf, long-context-1024-gen256: 2026-12-23-dashboard-v1-s26-a-android against 2026-12-14-dashboard-v1-s26-a-android
+memory	SM-S942Q, llama.cpp, unsloth/gemma-4-E4B-it-GGUF, gemma-4-E4B-it-Q4_K_M.gguf, long-context-1024-gen256: 2026-12-24-dashboard-v1-s26-b2-android against 2026-12-20-dashboard-v1-s26-b2-android
+memory	SM-S942Q, llama.cpp, unsloth/gemma-4-E4B-it-GGUF, gemma-4-E4B-it-Q4_K_M.gguf, short-chat: 2026-12-24-dashboard-v1-s26-b2-android against 2026-12-20-dashboard-v1-s26-b2-android
+memory	SM-S942U1 (DDP m1q-36), litert-lm-cpu, litert-community/Qwen3-0.6B, Qwen3-0.6B_dynamic_wi4b32_afp32.litertlm, short-chat: 2026-12-23-dashboard-v1-s26-ddp-m1q-36-android against 2026-12-17-dashboard-v1-s26-ddp-m1q-36-android
+memory	SM-S942U1 (DDP m1q-36), litert-lm-cpu, litert-community/Qwen3-1.7B, Qwen3_1.7B.litertlm, short-chat: 2026-12-23-dashboard-v1-s26-ddp-m1q-36-android against 2026-12-17-dashboard-v1-s26-ddp-m1q-36-android
+memory	SM-S942U1 (DDP m1q-36), litert-lm-cpu, litert-community/Qwen3-4B, qwen3_4b_mixed_int4.litertlm, short-chat: 2026-12-23-dashboard-v1-s26-ddp-m1q-36-android against 2026-12-17-dashboard-v1-s26-ddp-m1q-36-android
+memory	SM-S942U1 (DDP m1q-36), litert-lm-cpu, litert-community/gemma-4-E2B-it-litert-lm, gemma-4-E2B-it.litertlm, short-chat: 2026-12-23-dashboard-v1-s26-ddp-m1q-36-android against 2026-12-17-dashboard-v1-s26-ddp-m1q-36-android
+memory	SM-S942U1 (DDP m1q-36), litert-lm-cpu, litert-community/gemma-4-E4B-it-litert-lm, gemma-4-E4B-it.litertlm, short-chat: 2026-12-23-dashboard-v1-s26-ddp-m1q-36-android against 2026-12-17-dashboard-v1-s26-ddp-m1q-36-android
+memory	SM-S942U1 (DDP m1q-36), litert-lm-gpu, litert-community/Qwen3-0.6B, Qwen3-0.6B_dynamic_wi4b32_afp32.litertlm, short-chat: 2026-12-23-dashboard-v1-s26-ddp-m1q-36-android against 2026-12-17-dashboard-v1-s26-ddp-m1q-36-android
+memory	SM-S942U1 (DDP m1q-36), litert-lm-gpu, litert-community/Qwen3-1.7B, Qwen3-1.7B_dynamic_wi4b32_afp32.litertlm, short-chat: 2026-12-23-dashboard-v1-s26-ddp-m1q-36-android against 2026-12-17-dashboard-v1-s26-ddp-m1q-36-android
+memory	SM-S942U1 (DDP m1q-36), litert-lm-gpu, litert-community/Qwen3-4B, qwen3_4b_mixed_int4.litertlm, short-chat: 2026-12-23-dashboard-v1-s26-ddp-m1q-36-android against 2026-12-17-dashboard-v1-s26-ddp-m1q-36-android
+memory	SM-S942U1 (DDP m1q-36), litert-lm-gpu, litert-community/gemma-4-E2B-it-litert-lm, gemma-4-E2B-it.litertlm, short-chat: 2026-12-23-dashboard-v1-s26-ddp-m1q-36-android against 2026-12-17-dashboard-v1-s26-ddp-m1q-36-android
+memory	SM-S942U1 (DDP m1q-36), litert-lm-gpu, litert-community/gemma-4-E4B-it-litert-lm, gemma-4-E4B-it.litertlm, short-chat: 2026-12-23-dashboard-v1-s26-ddp-m1q-36-android against 2026-12-17-dashboard-v1-s26-ddp-m1q-36-android
+file	Stealth 16 AI+ B3WI (Core Ultra 9 386H / RTX 5080 Laptop), llama.cpp, unsloth/Qwen3-4B-GGUF, Qwen3-4B-Q4_K_M.gguf, short-chat: 2026-12-23-windows against 2026-11-10-windows-qos-q4b-llama
+file	Stealth 16 AI+ B3WI (Core Ultra 9 386H / RTX 5080 Laptop), llama.cpp-cuda, unsloth/Qwen3-0.6B-GGUF, Qwen3-0.6B-Q4_K_M.gguf, short-chat: 2026-12-23-windows-repeat against 2026-11-10-windows-qos-q06-llama
+empty	Mac Studio (M4 Max), litert-lm, litert-community/Qwen3-0.6B/dynamic_wi4b32_afp32, long-context-3072-gen256, 4096, 2026-12-21-dashboard-v1-m4max-q-ctx3072-mac
+empty	Mac Studio (M4 Max), litert-lm, litert-community/Qwen3-0.6B/dynamic_wi4b32_afp32, long-context-31744-gen256, 32768, 2026-12-21-dashboard-v1-m4max-q-ctx31744-mac
+empty	Mac Studio (M4 Max), litert-lm, litert-community/gemma-4-E2B-it-litert-lm, long-context-3072-gen256, 4096, 2026-12-21-dashboard-v1-m4max-g-ctx3072-mac
+empty	Mac Studio (M4 Max), litert-lm, litert-community/gemma-4-E2B-it-litert-lm, long-context-31744-gen256, 32768, 2026-12-21-dashboard-v1-m4max-g-ctx31744-mac
+empty	Mac Studio (M4 Max), litert-lm-cpu, litert-community/Qwen3-0.6B/dynamic_wi4b32_afp32, long-context-3072-gen256, 4096, 2026-12-21-dashboard-v1-m4max-q-ctx3072-mac
+empty	Mac Studio (M4 Max), litert-lm-cpu, litert-community/Qwen3-0.6B/dynamic_wi4b32_afp32, long-context-31744-gen256, 32768, 2026-12-21-dashboard-v1-m4max-q-ctx31744-mac
+empty	Mac Studio (M4 Max), litert-lm-cpu, litert-community/gemma-4-E2B-it-litert-lm, long-context-3072-gen256, 4096, 2026-12-21-dashboard-v1-m4max-g-ctx3072-mac
+empty	Mac Studio (M4 Max), litert-lm-cpu, litert-community/gemma-4-E2B-it-litert-lm, long-context-31744-gen256, 32768, 2026-12-21-dashboard-v1-m4max-g-ctx31744-mac
+empty	Mac Studio (M4 Max), llama.cpp, unsloth/Qwen3-0.6B-GGUF/Q4_K_M, long-context-3072-gen256, 4096, 2026-12-21-dashboard-v1-m4max-llama-b13368-3-mac
+empty	Mac Studio (M4 Max), llama.cpp, unsloth/Qwen3-0.6B-GGUF/Q4_K_M, long-context-31744-gen256, 32768, 2026-12-21-dashboard-v1-m4max-llama-b13368-3-mac
+empty	Mac Studio (M4 Max), llama.cpp, unsloth/gemma-4-E2B-it-GGUF/Q4_K_M, long-context-3072-gen256, 4096, 2026-12-21-dashboard-v1-m4max-llama-b13368-3-mac
+empty	Mac Studio (M4 Max), llama.cpp, unsloth/gemma-4-E2B-it-GGUF/Q4_K_M, long-context-31744-gen256, 32768, 2026-12-21-dashboard-v1-m4max-llama-b13368-3-mac
+empty	Mac Studio (M4 Max), mlx-swift, mlx-community/Qwen3-0.6B-4bit, long-context-3072-gen256, 4096, 2026-12-21-dashboard-v1-m4max-q-ctx3072-mac
+empty	Mac Studio (M4 Max), mlx-swift, mlx-community/Qwen3-0.6B-4bit, long-context-31744-gen256, 32768, 2026-12-21-dashboard-v1-m4max-q-ctx31744-mac
+empty	Mac Studio (M4 Max), mlx-swift, mlx-community/gemma-4-e2b-it-4bit, long-context-3072-gen256, 4096, 2026-12-21-dashboard-v1-m4max-g-ctx3072-mac
+empty	Mac Studio (M4 Max), mlx-swift, mlx-community/gemma-4-e2b-it-4bit, long-context-31744-gen256, 32768, 2026-12-21-dashboard-v1-m4max-g-ctx31744-mac
+old	Galaxy S26, executorch-xnnpack, own-export/Qwen3-0.6B-ET1.5.1-xnnpack-8da4w-emb8-ctx2048, Qwen3-0.6B-ET1.5.1-xnnpack-8da4w-emb8-ctx2048.pte, long-context-1024-gen256, 2048, 2026-10-08-dashboard-executorch-v1-s26-android
+old	Galaxy S26, executorch-xnnpack, own-export/Qwen3-0.6B-ET1.5.1-xnnpack-8da4w-emb8-ctx2048, Qwen3-0.6B-ET1.5.1-xnnpack-8da4w-emb8-ctx2048.pte, short-chat, 2026-10-08-dashboard-executorch-v1-s26-android
+old	Galaxy S26, executorch-xnnpack, own-export/Qwen3-1.7B-ET1.5.1-xnnpack-8da4w-emb8-ctx2048, Qwen3-1.7B-ET1.5.1-xnnpack-8da4w-emb8-ctx2048.pte, long-context-1024-gen256, 2048, 2026-10-08-dashboard-executorch-v1-s26-android
+old	Galaxy S26, executorch-xnnpack, own-export/Qwen3-1.7B-ET1.5.1-xnnpack-8da4w-emb8-ctx2048, Qwen3-1.7B-ET1.5.1-xnnpack-8da4w-emb8-ctx2048.pte, short-chat, 2026-10-08-dashboard-executorch-v1-s26-android
+old	Galaxy S26, executorch-xnnpack, own-export/gemma-4-E2B-it-ET1.5.1-xnnpack-8da4w-emb8-ctx2048, gemma-4-E2B-it-ET1.5.1-xnnpack-8da4w-emb8-ctx2048.pte, long-context-1024-gen256, 2048, 2026-10-08-dashboard-executorch-v1-s26-b-android
+old	Galaxy S26, executorch-xnnpack, own-export/gemma-4-E2B-it-ET1.5.1-xnnpack-8da4w-emb8-ctx2048, gemma-4-E2B-it-ET1.5.1-xnnpack-8da4w-emb8-ctx2048.pte, short-chat, 2026-10-08-dashboard-executorch-v1-s26-android
+old	Galaxy S26, litert-lm-gpu, litert-community/Qwen3-0.6B, Qwen3-0.6B_dynamic_wi4b32_afp32.litertlm, native-benchmark-1024x256, 2048, 2026-11-03-dashboard-v1-s26-native-s1-android
+old	Galaxy S26, litert-lm-gpu, litert-community/Qwen3-1.7B, Qwen3-1.7B_dynamic_wi4b32_afp32.litertlm, native-benchmark-1024x256, 2048, 2026-11-03-dashboard-v1-s26-native-s2-android
+old	Galaxy S26, litert-lm-gpu, litert-community/Qwen3-4B, qwen3_4b_mixed_int4.litertlm, native-benchmark-1024x256, 2048, 2026-11-03-dashboard-v1-s26-native-s3-android
+old	Galaxy S26, litert-lm-gpu, litert-community/gemma-4-E2B-it-litert-lm, gemma-4-E2B-it.litertlm, native-benchmark-1024x256, 2048, 2026-11-03-dashboard-v1-s26-native-s1-android
+old	Galaxy S26, litert-lm-gpu, litert-community/gemma-4-E4B-it-litert-lm, gemma-4-E4B-it.litertlm, native-benchmark-1024x256, 2048, 2026-11-03-dashboard-v1-s26-native-s2-android
+old	Galaxy S26, llama.cpp-gpu, LiquidAI/LFM2-2.6B-GGUF, LFM2-2.6B-Q4_K_M.gguf, native-benchmark-1024x256, 2026-12-02-s26-llama-protocol-opencl-android
+old	Galaxy S26, llama.cpp-gpu, LiquidAI/LFM2-700M-GGUF, LFM2-700M-Q4_K_M.gguf, native-benchmark-1024x256, 2026-12-02-s26-llama-protocol-g-android
+old	Galaxy S26, llama.cpp-gpu, LiquidAI/LFM2.5-350M-GGUF, LFM2.5-350M-Q4_K_M.gguf, native-benchmark-1024x256, 2026-12-02-s26-llama-protocol-g-android
+old	Galaxy S26, llama.cpp-gpu, unsloth/Qwen3-0.6B-GGUF, Qwen3-0.6B-Q4_K_M.gguf, long-context-1024-gen256, 2048, 2026-10-08-dashboard-npu-v1-s26-qwen06-chat-android
+old	Galaxy S26, llama.cpp-gpu, unsloth/Qwen3-0.6B-GGUF, Qwen3-0.6B-Q4_K_M.gguf, native-benchmark-1024x256, 2026-10-08-dashboard-npu-v1-s26-qwen06-bench-android
+old	Galaxy S26, llama.cpp-gpu, unsloth/Qwen3-1.7B-GGUF, Qwen3-1.7B-Q4_K_M.gguf, long-context-1024-gen256, 2048, 2026-10-08-dashboard-npu-v1-s26-qwen17-chat-android
+old	Galaxy S26, llama.cpp-gpu, unsloth/Qwen3-1.7B-GGUF, Qwen3-1.7B-Q4_K_M.gguf, native-benchmark-1024x256, 2026-10-08-dashboard-npu-v1-s26-qwen17-bench-android
+old	Galaxy S26, llama.cpp-gpu, unsloth/Qwen3.5-0.8B-GGUF, Qwen3.5-0.8B-Q4_K_M.gguf, native-benchmark-1024x256, 2026-12-02-s26-llama-protocol-g-android
+old	Galaxy S26, llama.cpp-gpu, unsloth/gemma-4-E2B-it-GGUF, gemma-4-E2B-it-Q4_K_M.gguf, long-context-1024-gen256, 2048, 2026-10-08-dashboard-npu-v1-s26-gemmae2b-chat-android
+old	Galaxy S26, llama.cpp-gpu, unsloth/gemma-4-E2B-it-GGUF, gemma-4-E2B-it-Q4_K_M.gguf, native-benchmark-1024x256, 2026-12-02-s26-llama-protocol-opencl-android
+old	Galaxy S26, llama.cpp-npu, unsloth/Qwen3-0.6B-GGUF, Qwen3-0.6B-Q4_K_M.gguf, native-benchmark-1024x256, 2026-10-08-dashboard-npu-v1-s26-qwen06-bench-android
+old	Galaxy S26, onnxruntime-genai-cpu, onnx-community/Qwen3-0.6B-ONNX, onnxruntime/cpu_and_mobile/cpu-int4-kld-block-128, short-chat, 2048, 2026-11-20-dashboard-v1-s26-ort-android
+old	Galaxy S26, onnxruntime-genai-cpu, onnx-community/Qwen3-1.7B-ONNX, onnxruntime/cpu_and_mobile/cpu-int4-kld-block-128, short-chat, 2048, 2026-11-20-dashboard-v1-s26-ort-android
+old	iPhone 17 Pro, core-ai, core-ai/qwen3-0.6b-4bit-gpu, short-chat, 2026-09-09-dashboard-v1-iphone17pro-retake-ios
+old	iPhone 17 Pro, litert-lm, litert-community/Qwen3-1.7B, short-chat, 2026-09-09-dashboard-v1-iphone17pro-retake-ios
+old	iPhone 17 Pro, litert-lm, litert-community/Qwen3-4B, short-chat, 2026-09-05-dashboard-v1-ios
+old	iPhone 17 Pro, litert-lm, litert-community/gemma-4-E2B-it-litert-lm, short-chat, 2026-10-17-dashboard-v1-iphone17pro-0180-aa-i1-ios
+old	iPhone 17 Pro, litert-lm, litert-community/gemma-4-E4B-it-litert-lm, short-chat, 2026-10-20-dashboard-v1-iphone17pro-0180-aa-i10-ios
+old	iPhone 17 Pro, llama.cpp, unsloth/Qwen3-0.6B-GGUF/Q4_K_M, short-chat, 2026-12-11-dashboard-v1-iphone17pro-v0201-pr13-17pro-sc-ios
+old	iPhone 17 Pro, llama.cpp, unsloth/Qwen3-1.7B-GGUF/Q4_K_M, short-chat, 2026-12-11-dashboard-v1-iphone17pro-v0201-pr13-17pro-sc-ios
+old	iPhone 17 Pro, llama.cpp, unsloth/Qwen3-4B-GGUF/Q4_K_M, short-chat, 2026-12-11-dashboard-v1-iphone17pro-v0201-pr13-17pro-sc-ios
+old	iPhone 17 Pro, llama.cpp, unsloth/gemma-4-E2B-it-GGUF/Q4_K_M, short-chat, 2026-12-11-dashboard-v1-iphone17pro-v0201-pr13-17pro-sc-ios
+old	iPhone 17 Pro, llama.cpp, unsloth/gemma-4-E4B-it-GGUF/Q4_K_M, short-chat, 2026-12-11-dashboard-v1-iphone17pro-v0201-pr13-17pro-sc-ios
+old	iPhone 17 Pro, mlx-swift, mlx-community/Qwen3-0.6B-4bit, short-chat, 2026-12-11-dashboard-v1-iphone17pro-v0201-pr13-17pro-sc-ios
+old	iPhone 17 Pro, mlx-swift, mlx-community/Qwen3-1.7B-4bit, short-chat, 2026-09-09-dashboard-v1-iphone17pro-ios
+old	iPhone 17 Pro, mlx-swift, mlx-community/Qwen3-4B-4bit, short-chat, 2026-09-05-dashboard-v1-ios
+old	iPhone 17 Pro, mlx-swift, mlx-community/gemma-4-e2b-it-qat-OptiQ-4bit, short-chat, 2026-09-05-dashboard-v1-ios
+old	iPhone 18 Pro, core-ai, core-ai/qwen3-0.6b-4bit-gpu, short-chat, 2026-12-02-dashboard-v1-iphone18pro-a-ios
+old	iPhone 18 Pro, core-ai, core-ai/qwen3-1.7b-gpu, short-chat, 2026-12-02-dashboard-v1-iphone18pro-a-ios
+old	iPhone 18 Pro, core-ai, core-ai/qwen3-4b-gpu, short-chat, 2026-11-27-dashboard-v1-iphone18pro-b-ios
+old	iPhone 18 Pro, litert-lm, litert-community/Qwen3-0.6B/dynamic_int8, long-context-1024-gen256, 2048, 2026-11-12-dashboard-v1-iphone18pro-rerun-ios
+old	iPhone 18 Pro, litert-lm, litert-community/Qwen3-1.7B, long-context-1024-gen256, 2048, 2026-12-11-dashboard-v1-iphone18pro-v0201-q3-18pro-ios
+old	iPhone 18 Pro, litert-lm, litert-community/Qwen3-1.7B, short-chat, 2026-12-11-dashboard-v1-iphone18pro-v0201-q3-18pro-ios
+old	iPhone 18 Pro, litert-lm, litert-community/Qwen3-4B, long-context-1024-gen256, 2048, 2026-12-11-dashboard-v1-iphone18pro-v0201-q3-18pro-ios
+old	iPhone 18 Pro, litert-lm, litert-community/Qwen3-4B, short-chat, 2026-12-11-dashboard-v1-iphone18pro-v0201-q3-18pro-ios
+old	iPhone 18 Pro, llama.cpp, bartowski/Qwen_Qwen3.5-0.8B-GGUF/Q4_K_M, native-benchmark-1024x256, 2048, 2026-12-04-dashboard-v1-iphone18pro-v0201-r9-ctx-ios
+old	iPhone 18 Pro, llama.cpp, unsloth/Qwen3-0.6B-GGUF/Q4_K_M, long-context-1024-gen256, 2048, 2026-12-08-dashboard-v1-iphone18pro-v0201-r12-pr13-a-ios
+old	iPhone 18 Pro, llama.cpp, unsloth/Qwen3-0.6B-GGUF/Q4_K_M, short-chat, 2026-12-08-dashboard-v1-iphone18pro-v0201-r12-pr13-a-ios
+old	iPhone 18 Pro, llama.cpp, unsloth/Qwen3-1.7B-GGUF/Q4_K_M, long-context-1024-gen256, 2048, 2026-12-08-dashboard-v1-iphone18pro-v0201-r12-pr13-a-ios
+old	iPhone 18 Pro, llama.cpp, unsloth/Qwen3-1.7B-GGUF/Q4_K_M, short-chat, 2026-12-08-dashboard-v1-iphone18pro-v0201-r12-pr13-a-ios
+old	iPhone 18 Pro, llama.cpp, unsloth/gemma-4-E4B-it-GGUF/Q4_K_M, long-context-1024-gen256, 2048, 2026-12-08-dashboard-v1-iphone18pro-v0201-r12-pr13-a-ios
+old	iPhone 18 Pro, llama.cpp, unsloth/gemma-4-E4B-it-GGUF/Q4_K_M, short-chat, 2026-12-08-dashboard-v1-iphone18pro-v0201-r12-pr13-a-ios
+old	iPhone 18 Pro, mlx-swift, mlx-community/Qwen3-0.6B-4bit, long-context-1024-gen256, 2026-12-02-dashboard-v1-iphone18pro-a-ios
+old	iPhone 18 Pro, mlx-swift, mlx-community/Qwen3-1.7B-4bit, long-context-1024-gen256, 2026-12-11-dashboard-v1-iphone18pro-v0201-q3-18pro-ios
+old	iPhone 18 Pro, mlx-swift, mlx-community/Qwen3-1.7B-4bit, short-chat, 2026-12-11-dashboard-v1-iphone18pro-v0201-q3-18pro-ios
+old	iPhone 18 Pro, mlx-swift, mlx-community/gemma-4-e4b-it-4bit, long-context-1024-gen256, 2026-12-02-dashboard-v1-iphone18pro-a-ios
+old	iPhone 18 Pro, mlx-swift, mlx-community/gemma-4-e4b-it-4bit, short-chat, 2026-12-02-dashboard-v1-iphone18pro-a-ios
+old	iPhone 18 Pro, onnxruntime-genai-cpu, onnx-community/Qwen3-0.6B-ONNX, onnxruntime/cpu_and_mobile/cpu-int4-kld-block-128, long-context-1024-gen256, 2048, 2026-12-02-dashboard-v1-iphone18pro-a-ios
+old	iPhone 18 Pro, onnxruntime-genai-cpu, onnx-community/Qwen3-0.6B-ONNX, onnxruntime/cpu_and_mobile/cpu-int4-kld-block-128, short-chat, 2048, 2026-12-02-dashboard-v1-iphone18pro-a-ios
+old	iPhone 18 Pro, onnxruntime-genai-cpu, onnx-community/Qwen3-1.7B-ONNX, onnxruntime/cpu_and_mobile/cpu-int4-kld-block-128, long-context-1024-gen256, 2048, 2026-12-02-dashboard-v1-iphone18pro-a-ios
+old	iPhone 18 Pro, onnxruntime-genai-cpu, onnx-community/Qwen3-1.7B-ONNX, onnxruntime/cpu_and_mobile/cpu-int4-kld-block-128, short-chat, 2048, 2026-12-02-dashboard-v1-iphone18pro-a-ios
+old	iPhone 18 Pro, onnxruntime-genai-cpu, onnx-community/Qwen3-4B-ONNX, onnxruntime/cpu_and_mobile/cpu-int4-kld-block-128, long-context-1024-gen256, 2048, 2026-11-27-dashboard-v1-iphone18pro-b-ios
+old	iPhone 18 Pro, onnxruntime-genai-cpu, onnx-community/Qwen3-4B-ONNX, onnxruntime/cpu_and_mobile/cpu-int4-kld-block-128, short-chat, 2048, 2026-11-27-dashboard-v1-iphone18pro-b-ios
+apart	Galaxy S26 (DDP m1q-36), litert-lm-cpu, litert-community/LFM3-1.7B-LiteRT, LFM3-1.7B_mixed_int4_ekv2048.litertlm, short-chat, 2026-12-23-dashboard-v1-s26-ddp-m1q-36-android
+apart	Galaxy S26 (DDP m1q-36), litert-lm-cpu, litert-community/Qwen3-0.6B, Qwen3-0.6B_dynamic_wi4b32_afp32.litertlm, short-chat, 2026-12-23-dashboard-v1-s26-ddp-m1q-36-android
+apart	Galaxy S26 (DDP m1q-36), litert-lm-cpu, litert-community/Qwen3-4B, qwen3_4b_mixed_int4.litertlm, long-context-1024-gen256, 2048, 2026-12-23-dashboard-v1-s26-ddp-m1q-36-android
+apart	Galaxy S26 (DDP m1q-36), litert-lm-cpu, litert-community/gemma-4-E4B-it-litert-lm, gemma-4-E4B-it.litertlm, long-context-1024-gen256, 2048, 2026-12-23-dashboard-v1-s26-ddp-m1q-36-android
+apart	Galaxy S26 (DDP m1q-36), litert-lm-cpu, litert-community/gemma-4-E4B-it-litert-lm, gemma-4-E4B-it.litertlm, short-chat, 2026-12-23-dashboard-v1-s26-ddp-m1q-36-android
+apart	Galaxy S26, executorch-xnnpack, own-export/Qwen3-0.6B-ET1.5.1-xnnpack-8da4w-emb8-ctx2048, Qwen3-0.6B-ET1.5.1-xnnpack-8da4w-emb8-ctx2048.pte, long-context-1024-gen256, 2048, 2026-10-08-dashboard-executorch-v1-s26-android
+apart	Galaxy S26, executorch-xnnpack, own-export/gemma-4-E2B-it-ET1.5.1-xnnpack-8da4w-emb8-ctx2048, gemma-4-E2B-it-ET1.5.1-xnnpack-8da4w-emb8-ctx2048.pte, long-context-1024-gen256, 2048, 2026-10-08-dashboard-executorch-v1-s26-b-android
+apart	Galaxy S26, litert-lm-cpu, litert-community/LFM3-1.7B-LiteRT, LFM3-1.7B_mixed_int4_ekv2048.litertlm, native-benchmark-1024x256, 2048, 2026-12-23-dashboard-v1-s26-native-t-android
+apart	Galaxy S26, litert-lm-cpu, litert-community/Qwen3-4B, qwen3_4b_mixed_int4.litertlm, long-context-1024-gen256, 2048, 2026-12-24-dashboard-v1-s26-b1-android
+apart	Galaxy S26, litert-lm-cpu, litert-community/Qwen3.5-0.8B, Qwen3.5-0.8B_mixed48_h1024.litertlm, short-chat, 2026-12-23-dashboard-v1-s26-t-android
+apart	Galaxy S26, litert-lm-cpu, litert-community/gemma-4-E2B-it-litert-lm, gemma-4-E2B-it.litertlm, native-benchmark-1024x256, 2048, 2026-10-20-dashboard-v1-s26-oct20-r2-s26cpu-android
+apart	Galaxy S26, llama.cpp, LiquidAI/LFM3-1.7B-GGUF, LFM3-1.7B-Q4_K_M.gguf, long-context-1024-gen256, 2048, 2026-12-23-dashboard-v1-s26-t-android
+apart	Galaxy S26, llama.cpp, LiquidAI/LFM3-1.7B-GGUF, LFM3-1.7B-Q4_K_M.gguf, native-benchmark-1024x256, 2026-12-23-dashboard-v1-s26-native-t-android
+apart	Galaxy S26, llama.cpp, unsloth/Qwen3-0.6B-GGUF, Qwen3-0.6B-Q4_K_M.gguf, long-context-1024-gen256, 2048, 2026-12-23-dashboard-v1-s26-a-android
+apart	Galaxy S26, llama.cpp, unsloth/Qwen3-1.7B-GGUF, Qwen3-1.7B-Q4_K_M.gguf, long-context-1024-gen256, 2048, 2026-12-23-dashboard-v1-s26-a-android
+apart	Galaxy S26, llama.cpp, unsloth/Qwen3-1.7B-GGUF, Qwen3-1.7B-Q4_K_M.gguf, native-benchmark-1024x256, 2026-10-06-dashboard-protocol1024-v1-s26-a2-android
+apart	Galaxy S26, llama.cpp, unsloth/Qwen3-4B-GGUF, Qwen3-4B-Q4_K_M.gguf, long-context-1024-gen256, 2048, 2026-12-24-dashboard-v1-s26-b1-android
+apart	Galaxy S26, llama.cpp, unsloth/Qwen3-4B-GGUF, Qwen3-4B-Q4_K_M.gguf, native-benchmark-1024x256, 2026-10-06-dashboard-protocol1024-v1-s26-b1g-android
+apart	Galaxy S26, llama.cpp, unsloth/gemma-4-E2B-it-GGUF, gemma-4-E2B-it-Q4_K_M.gguf, long-context-1024-gen256, 2048, 2026-12-23-dashboard-v1-s26-a-android
+apart	Galaxy S26, llama.cpp-gpu, unsloth/gemma-4-E2B-it-GGUF, gemma-4-E2B-it-Q4_K_M.gguf, native-benchmark-1024x256, 2026-12-02-s26-llama-protocol-opencl-android
+apart	Windows laptop, litert-lm-cpu, litert-community/Qwen3-0.6B, Qwen3-0.6B_dynamic_wi4b32_afp32.litertlm, native-benchmark-1024x256, 2048, 2026-12-23-dashboard-v1-winpc-night-windows
+apart	Windows laptop, litert-lm-cpu, litert-community/Qwen3-1.7B, Qwen3-1.7B_dynamic_wi4b32_afp32.litertlm, native-benchmark-1024x256, 2048, 2026-12-23-dashboard-v1-winpc-night-windows
+apart	Windows laptop, litert-lm-gpu, litert-community/Qwen3-0.6B, Qwen3-0.6B_dynamic_wi4b32_afp32.litertlm, native-benchmark-1024x256, 2048, 2026-12-23-dashboard-v1-winpc-night-windows
+apart	Windows laptop, litert-lm-gpu-igpu, litert-community/gemma-4-E2B-it-litert-lm, gemma-4-E2B-it.litertlm, short-chat, 2048, 2026-12-23-windows-two-pass-all
+apart	Windows laptop, llama.cpp, unsloth/Qwen3-0.6B-GGUF, Qwen3-0.6B-Q4_K_M.gguf, native-benchmark-1024x256, 2026-12-23-dashboard-v1-winpc-night-windows
+apart	Windows laptop, llama.cpp, unsloth/Qwen3-0.6B-GGUF, Qwen3-0.6B-Q4_K_M.gguf, short-chat, 2048, 2026-12-23-windows-two-pass-all
+apart	Windows laptop, llama.cpp, unsloth/Qwen3-1.7B-GGUF, Qwen3-1.7B-Q4_K_M.gguf, native-benchmark-1024x256, 2026-12-23-dashboard-v1-winpc-night-windows
+apart	Windows laptop, llama.cpp, unsloth/Qwen3-4B-GGUF, Qwen3-4B-Q4_K_M.gguf, native-benchmark-1024x256, 2026-12-23-dashboard-v1-winpc-night-windows
+apart	iPhone 17 Pro, litert-lm, litert-community/Qwen3-1.7B, long-context-1024-gen256, 2048, 2026-10-09-dashboard-coreai-v1-iphone17pro-ios
+apart	iPhone 17 Pro, litert-lm, litert-community/Qwen3-1.7B, short-chat, 2026-09-09-dashboard-v1-iphone17pro-retake-ios
+apart	iPhone 17 Pro, litert-lm, litert-community/Qwen3-4B, short-chat, 2026-09-05-dashboard-v1-ios
+apart	iPhone 17 Pro, litert-lm, litert-community/gemma-4-E2B-it-litert-lm, long-context-1024-gen256, 2048, 2026-10-09-dashboard-coreai-v1-iphone17pro-ios
+apart	iPhone 17 Pro, llama.cpp, unsloth/gemma-4-E2B-it-GGUF/Q4_K_M, short-chat, 2026-12-11-dashboard-v1-iphone17pro-v0201-pr13-17pro-sc-ios
+apart	iPhone 18 Pro, litert-lm, litert-community/Qwen3-0.6B/dynamic_int8, long-context-1024-gen256, 2048, 2026-11-12-dashboard-v1-iphone18pro-rerun-ios
+apart	iPhone 18 Pro, onnxruntime-genai-cpu, onnx-community/Qwen3-0.6B-ONNX, onnxruntime/cpu_and_mobile/cpu-int4-kld-block-128, long-context-1024-gen256, 2048, 2026-12-02-dashboard-v1-iphone18pro-a-ios
+apart	iPhone 18 Pro, onnxruntime-genai-cpu, onnx-community/Qwen3-1.7B-ONNX, onnxruntime/cpu_and_mobile/cpu-int4-kld-block-128, long-context-1024-gen256, 2048, 2026-12-02-dashboard-v1-iphone18pro-a-ios
+apart	iPhone 18 Pro, onnxruntime-genai-cpu, onnx-community/Qwen3-4B-ONNX, onnxruntime/cpu_and_mobile/cpu-int4-kld-block-128, long-context-1024-gen256, 2048, 2026-11-27-dashboard-v1-iphone18pro-b-ios
+counted	Galaxy S25 Ultra, LiteRT-LM, GPU
+run	Galaxy S26, llama.cpp, unsloth/Qwen3-0.6B-GGUF, Qwen3-0.6B-Q4_K_M.gguf, short-chat, 2026-12-24-dashboard-v1-s26-b2-android, in LEADERBOARD.md
+run	Mac Studio (M4 Max), executorch-mlx, own-export/Qwen3-0.6B-ET1.5.1-mlx-4w-emb8-ctx2048, Qwen3-0.6B-ET1.5.1-mlx-4w-emb8-ctx2048.pte, long-context-1024-gen256, 2048, 2026-12-21-dashboard-v1-m4max-a-qwen3-0.6b-long-mac
+run	Mac Studio (M4 Max), executorch-mlx, own-export/Qwen3-0.6B-ET1.5.1-mlx-4w-emb8-ctx2048, Qwen3-0.6B-ET1.5.1-mlx-4w-emb8-ctx2048.pte, short-chat, 2026-12-21-dashboard-v1-m4max-a-qwen3-0.6b-chat-mac
+run	Mac Studio (M4 Max), executorch-mlx, own-export/Qwen3-1.7B-ET1.5.1-mlx-4w-emb8-ctx2048, Qwen3-1.7B-ET1.5.1-mlx-4w-emb8-ctx2048.pte, long-context-1024-gen256, 2048, 2026-12-20-dashboard-v1-m4max-a-qwen3-1.7b-long-mac
+run	Mac Studio (M4 Max), executorch-mlx, own-export/Qwen3-1.7B-ET1.5.1-mlx-4w-emb8-ctx2048, Qwen3-1.7B-ET1.5.1-mlx-4w-emb8-ctx2048.pte, short-chat, 2026-12-21-dashboard-v1-m4max-a-qwen3-1.7b-chat-mac
+run	Mac Studio (M4 Max), executorch-mlx, own-export/Qwen3-4B-ET1.5.1-mlx-4w-emb8-ctx2048, Qwen3-4B-ET1.5.1-mlx-4w-emb8-ctx2048.pte, long-context-1024-gen256, 2048, 2026-12-21-dashboard-v1-m4max-b-qwen3-4b-long-mac
+run	Mac Studio (M4 Max), executorch-mlx, own-export/Qwen3-4B-ET1.5.1-mlx-4w-emb8-ctx2048, Qwen3-4B-ET1.5.1-mlx-4w-emb8-ctx2048.pte, short-chat, 2026-12-21-dashboard-v1-m4max-b-qwen3-4b-chat-mac
+run	Mac Studio (M4 Max), executorch-xnnpack, own-export/Qwen3-0.6B-ET1.5.1-xnnpack-8da4w-emb8-ctx2048, Qwen3-0.6B-ET1.5.1-xnnpack-8da4w-emb8-ctx2048.pte, long-context-1024-gen256, 2048, 2026-12-21-dashboard-v1-m4max-a-qwen3-0.6b-long-mac
+run	Mac Studio (M4 Max), executorch-xnnpack, own-export/Qwen3-0.6B-ET1.5.1-xnnpack-8da4w-emb8-ctx2048, Qwen3-0.6B-ET1.5.1-xnnpack-8da4w-emb8-ctx2048.pte, short-chat, 2026-12-21-dashboard-v1-m4max-a-qwen3-0.6b-chat-mac
+run	Mac Studio (M4 Max), executorch-xnnpack, own-export/Qwen3-1.7B-ET1.5.1-xnnpack-8da4w-emb8-ctx2048, Qwen3-1.7B-ET1.5.1-xnnpack-8da4w-emb8-ctx2048.pte, long-context-1024-gen256, 2048, 2026-12-20-dashboard-v1-m4max-a-qwen3-1.7b-long-mac
+run	Mac Studio (M4 Max), executorch-xnnpack, own-export/Qwen3-1.7B-ET1.5.1-xnnpack-8da4w-emb8-ctx2048, Qwen3-1.7B-ET1.5.1-xnnpack-8da4w-emb8-ctx2048.pte, short-chat, 2026-12-21-dashboard-v1-m4max-a-qwen3-1.7b-chat-mac
+run	Mac Studio (M4 Max), executorch-xnnpack, own-export/Qwen3-4B-ET1.5.1-xnnpack-8da4w-emb8-ctx2048, Qwen3-4B-ET1.5.1-xnnpack-8da4w-emb8-ctx2048.pte, long-context-1024-gen256, 2048, 2026-12-21-dashboard-v1-m4max-b-qwen3-4b-long-mac
+run	Mac Studio (M4 Max), executorch-xnnpack, own-export/Qwen3-4B-ET1.5.1-xnnpack-8da4w-emb8-ctx2048, Qwen3-4B-ET1.5.1-xnnpack-8da4w-emb8-ctx2048.pte, short-chat, 2026-12-21-dashboard-v1-m4max-b-qwen3-4b-chat-mac
+processor	windows, litert-lm-gpu-igpu
+model	DeepSeek-R1-Distill-Qwen-1.5B by the week
+model	G9v3-3B by the week
+model	Gemma 4 12B by the week
+model	Gemma 4 E2B by the week
+model	Gemma 4 E4B by the week
+model	Hy-MT3-1.8B by the week
+model	LFM2-2.6B by the week
+model	LFM2-2.6B-Exp by the week
+model	LFM2-700M by the week
+model	LFM2.5-1.2B-Instruct by the week
+model	LFM3-Omni-2B by the week
+model	LFM3-VL-2B by the week
+model	MiniCPM-OCR-1.0 by the week
+model	MiniCPM-V-4.7-1B by the week
+model	MiniTranslator-2B by the week
+model	Qwen3.5-4B-3D-Coder by the week
+model	Xiaomi-OCR-0 by the week
+model	granite-4.0-micro by the week
