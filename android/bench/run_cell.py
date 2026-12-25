@@ -2162,8 +2162,8 @@ GPU_READ = ("gpu_state() { for d in " + GPU_NODES + "; do for f in max_clock_mhz
 BESIDE_READ = (
     "beside_list() { ps -A -o PID,UID,PSR,TIME+,NAME 2> /dev/null; }; "
     "beside_start() { local l p x; read -r l < /proc/$$/stat; set -- ${l##*\\) }; sid=$4; lt=$EPOCHREALTIME; list=$(beside_list); "
-    "gd=; for p in $(echo \"$list\" | grep -E \"[[](kgsl|gmu|mali|pvr)\" | while read -r p x; do echo $p; done); do "
-    "gd=\"$gd /proc/$p/stat\"; done; }; "
+    "gpu_stats=; for p in $(echo \"$list\" | grep -E \"[[](kgsl|gmu|mali|pvr)\" | while read -r p x; do echo $p; done); do "
+    "gpu_stats=\"$gpu_stats /proc/$p/stat\"; done; }; "
     "beside_mark() { local now t w own b y p u c m n h v d o; t=$EPOCHREALTIME; now=$(beside_list); "
     "own=\" $(echo $(ps -s $sid -o PID 2> /dev/null)) \"; echo \"BESIDE from $lt to $t\"; "
     "{ echo \"$list\" | grep -vxF -e \"$now\"; echo =; echo \"$now\" | grep -vxF -e \"$list\"; } | { b=; y=0; w=${t%.*}; o=${lt%.*}; w=$((${w:-0} - ${o:-0})); "
@@ -2179,7 +2179,7 @@ BESIDE_READ = (
     "beside_tick() { local x u n s w q r t o g p l c k f; c=; o=-; g=0; f=0; { read -r x u n s w w q r t w; while read -r k l; do "
     "case $k in cpu*) set -- $l 0 0 0 0 0 0 0 0; c=\"$c ${k#cpu}:$(($1 + $2 + $3 + $6 + $7 + $8))\";; *) break;; esac; done; } < /proc/stat; "
     "[ -n \"$epid\" ] && read -r l < /proc/$epid/stat && { set -- ${l##*\\) } 0 0 0 0 0 0 0 0 0 0 0 0 0; o=$((${12} + ${13})); f=${10}; }; "
-    "for p in $gd; do read -r l < $p && { set -- ${l##*\\) } 0 0 0 0 0 0 0 0 0 0 0 0 0; g=$((g + ${12} + ${13})); }; done; "
+    "for p in $gpu_stats; do read -r l < $p && { set -- ${l##*\\) } 0 0 0 0 0 0 0 0 0 0 0 0 0; g=$((g + ${12} + ${13})); }; done; "
     "echo \"BUSY $EPOCHREALTIME $u $n $s $q $r $t $o $g $f$c\"; [ $o = - ] && return; "
     "if [ $((o + g - bo)) -le 1 ]; then bi=$((bi + 1)); else bi=0; bw=1; fi; bo=$((o + g)); "
     "[ $bi -lt 10 ] || [ -z \"$bw\" ] || { bw=; beside_mark; }; } 2> /dev/null; ")
