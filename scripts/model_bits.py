@@ -807,6 +807,27 @@ def stored_at(w: dict, s: dict, sections: list[dict]) -> tuple:
     return s["begin"], w["key"]
 
 
+def weight_places(src, sections: list[dict]) -> list[tuple]:
+    """[(first byte in the file, bytes)] of the large weights of the text decoder, one per stored location."""
+    out = set()
+    for s in sections:
+        if src.read(s["begin"] + 4, 4) != b"TFL3" or s["items"].get("model_type", "").lower() not in DECODER_SECTIONS:
+            continue
+        fb = FlatBuffer(src, s["begin"], s["end"])
+        buffers = fb.tables(fb.root(), 4)
+        for w in tflite_weights(src, s["begin"], s["end"]):
+            if w["key"][0] == "ext":
+                begin, size = stored_at(w, s, sections)
+                if not isinstance(size, int):
+                    raise ValueError(f"{w['name']}: a weight outside the file's weights section: this form is not read")
+                out.add((begin, size))
+            else:
+                b = buffers[w["key"][1]]      # in the graph itself, or behind it in the same section
+                inside = fb.count(b, 0)
+                out.add((fb.deref(b[0]) + 4, inside) if inside else (s["begin"] + fb.scalar(b, 1, "Q"), fb.scalar(b, 2, "Q")))
+    return sorted(out)
+
+
 def read_litertlm(src) -> dict:
     tally, stored, sections = Tally(), {}, []
     everything = litertlm_sections(src)

@@ -400,7 +400,7 @@ class EveryPlace(Case):
     def test_two_versions_side_by_side_are_a_pair_only_where_both_ran_alike(self):
         arm, task, before, after, _ = CHANGES["cores"]
         self.history(arm, task, before, after, nights=1)
-        old, new = ({**p, "sitting": "s", "sha256": ""} for p in self.points()[-2:])
+        old, new = ({**p, "sitting": "s", "sha256": "a" * 64} for p in self.points()[-2:])
         old, new, like = {**old, "engine": "v1"}, {**new, "engine": "v2"}, {**old, "engine": "v2"}
         self.assertEqual((watch.measured_beside([old, new], "v1", "v2"), watch.measured_beside([old, like], "v1", "v2")), ([], [(old, like)]))
 

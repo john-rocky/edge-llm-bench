@@ -149,7 +149,7 @@ BISECT_TOOL = os.path.join("scripts", "engine_bisect.py")
 # engine_bisect.py's speed verdicts (its SPEED_SPEC): decode and prefill; memory has none
 VERDICT_WORD = {"decode_tps": "decode", "prefill_tps": "prefill", "mem_peak_mb": "mem"}
 WORSE = ("slower", "lower", "more memory")       # ./bench digest's words for a number that a version made worse; it alone gives them
-OTHER_FILE = "the model file is another one"      # the page and the short text say it in these words, too
+OTHER_FILE = measured_files.OTHER_FILE
 VERDICT_LABEL = {"regression": "to measure again", "unconfirmed": "not confirmed", "other-build": "on another kind of build", "within-spread": "within spread",
                  "same-build": "same build", "unjudged": "unjudged"}
 BISECT_VERDICTS = ("decode_tps", "prefill_tps")
@@ -422,8 +422,8 @@ def version_before(p, earlier, older, other_version=False):
     """link_previous's `eligible` for a series in which versions are measured side by side, and an old one again after a
     newer one. A point is compared with the last point of its own version (a repeat); without one, or with
     other_version, with an older version: older(q, p) says which are, and one of the same sitting comes before all
-    others. A model file with other content under the same name is another measurement."""
-    earlier = [q for q in earlier if not (p["sha256"] and q["sha256"] and p["sha256"] != q["sha256"])]
+    others. Another model file is another measurement, and so is one that nobody can name (measured_files.compared)."""
+    earlier = [q for q in earlier if measured_files.compared(q, p)[0]]
     own = [q for q in earlier if q["engine"] == p["engine"]]
     if own and not other_version:
         return own
@@ -442,7 +442,7 @@ def measured_beside(points, old, new, metric="decode_tps"):
             sittings.setdefault(p["sitting"], {})[p["engine"]] = p
     pairs = [(s[old], s[new]) for s in sittings.values() if len(s) == 2]
     return [(a, b) for a, b in pairs
-            if a["regime"] == b["regime"] and not same_way.apart(a, b, metric, but=("state",)) and not (a["sha256"] and b["sha256"] and a["sha256"] != b["sha256"])
+            if a["regime"] == b["regime"] and not same_way.apart(a, b, metric, but=("state",)) and measured_files.compared(a, b)[0]
             and not (a["units"] and b["units"] and set(a["units"]) != set(b["units"]))]
 
 

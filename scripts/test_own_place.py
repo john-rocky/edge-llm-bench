@@ -51,7 +51,7 @@ def record(root, campaign, number, speed, days_ago, cell, device, version="v9.9.
     (folder / f"{number}.json").write_text(json.dumps({
         "id": f"{campaign}-{number}", "timestamp": f"{TODAY - datetime.timedelta(days=days_ago)}T03:00:{number:02}Z", "runtime": cell["arm"], "task": cell["task"],
         "device": {"modelIdentifier": device, "systemName": "macOS" if device == MAC else "Android", "systemVersion": "26"},
-        "model": {"id": cell["model_id"], "file": os.path.basename(cell["opts"].get("file") or "")},
+        "model": {"id": cell["model_id"], "file": os.path.basename(cell["opts"].get("file") or ""), "sha256": "a" * 64},
         "engineVersion": version, "conditions": {"contextTokens": 2048, "engineCommand": "./made-up --fast"},
         "metrics": {"decodeTokensPerSecond": speed, "coldRun": device != MAC, **metrics}}))
 

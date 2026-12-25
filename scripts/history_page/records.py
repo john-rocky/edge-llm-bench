@@ -164,7 +164,7 @@ def add_from_summary(folder, left_out):
         row["campaign"] = row["campaign"].split("raw/", 1)[-1]
         key = row.get("source_record") or ""
         row.update({"_record": name + (f" ({'record ' + key if not key.startswith('line:') else key})" if key else ""), "_command": "",
-                    "_build": "", "_sha256": row.get("model_sha256") or "", "_revision": "", "_unit": "", "_input_file": ""})
+                    "_build": "", "_sha256": row.get("model_sha256") or "", "_revision": "", "_known_by": "" if row.get("model_sha256") else "name", "_commit": "", "_unit": "", "_input_file": ""})
         sitting = row["campaign"].split("/")[0]
         if row["session_rejected"]:
             folder.rejected[sitting] = row["session_rejected"]
@@ -203,10 +203,12 @@ def _details(folder, path, record, key):
     conditions = record.get("conditions") if isinstance(record.get("conditions"), dict) else {}
     model = record.get("model") or {}
     device = record.get("device") or {}
+    sha256, said = measured_files.of_record(record, path)      # an older record does not say it itself
+    commit = measured_files.commit_of(record)
     return {"_record": _rel(folder, path) + (f" ({'record ' + key if not key.startswith('line:') else key})" if key else ""),
             "_command": str(conditions.get("engineCommand") or ""),
             "_build": str(conditions.get("engineBuild") or ""),
-            "_sha256": measured_files.model_sha256(str(model.get("sha256") or "")),
+            "_sha256": measured_files.model_sha256(sha256), "_known_by": measured_files.known_by(said) or ("" if sha256 or commit else "name"), "_commit": commit,
             # the contents of the files that the run opened, for a record that keeps them there and not at the model
             "_opened": tuple(f["sha256"] for f in conditions.get("openedFiles") or [] if isinstance(f, dict) and measured_files.is_sha256(f.get("sha256"))),
             # what memoryGpuNotInResidentMB is a part of: the state the launch stayed in longest, not the peak

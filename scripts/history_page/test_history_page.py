@@ -123,7 +123,7 @@ class Results:
             for row in rows:
                 table.writerow(dict(row, source="results/raw/" + row["source"].split("results/raw/")[-1]))
 
-    def record(self, arm, version, decode, prompt, at, task=HEAD, memory=900.0, sha="", start_mhz=3600.0, model="", bits="", build="", source=None, gpu=None,
+    def record(self, arm, version, decode, prompt, at, task=HEAD, memory=900.0, sha=None, start_mhz=3600.0, model="", bits="", build="", source=None, gpu=None,
                first_step=None, way="", stamp="fixture+llama-bench-d", **conditions):
         self.count += 1
         cold = conditions.pop("cold", False)
@@ -140,7 +140,8 @@ class Results:
         if arm.startswith("litert-lm-gpu"):       # what the engine's log says of the phone's GPU, as every record of today holds it
             conditions = {"gpuAccelerator": "prebuilt-dynamic", "gpuPrograms": {"state": "cache"}, **conditions}
         clock = {"policy0": {"start": start_mhz, "min": start_mhz, "hw": 3600.0, "cpus": "0-5"}}
-        return {"schemaVersion": 1, "id": f"r{self.count}", "runtime": arm, "engineVersion": version, "engineArtifact": f"sha-{version}{build}",
+        named = {"modelRevision": "0" * 40} if sha is None else {}      # a record names its file, by the sha256 or by a commit; "" = by nothing
+        return {"schemaVersion": 1, "id": f"r{self.count}", **named, "runtime": arm, "engineVersion": version, "engineArtifact": f"sha-{version}{build}",
                 "model": {"id": repo, "quantization": label, "file": name, **({"sha256": sha} if sha else {})},
                 "task": task, "timestamp": at, "device": {**PHONE, "serialSha256": "0" * 64},
                 "conditions": {"contextTokens": 2048, "cpuMaxFreqMHz": clock, "engineCommand": f"./{arm} --fixture" + " -t 4" * arm.startswith(("llama.cpp", "executorch")), "protocolFlags": [], **conditions},
@@ -1325,7 +1326,7 @@ class HistoryPage(unittest.TestCase):
         self.results.session("2026-12-02", [("litert-lm-cpu", "v1.4.0", 20, 200, {"sha": "a" * 64})], run="0001")
         self.results.session("2026-12-09", [("litert-lm-gpu", version, 100, 1000) for version in ("v1.4.0", "v1.5.0")] + [("litert-lm-cpu", "v1.5.0", 20, 200, {"sha": "b" * 64})], run="0002")
         self.assertIn("No change is certain (3 comparisons with an older version).\nNot comparable with v1.4.0: LiteRT-LM v1.5.0 on the Galaxy S26 (cloud), CPU, 3 numbers: "
-                      "the model file is another one.", self.digest()[0])
+                      "the model file is another one; what differs is not known.", self.digest()[0])
 
     def test_one_version_with_one_launch_says_nothing(self):
         self.place(5.0, True)
@@ -2449,12 +2450,70 @@ class HistoryPage(unittest.TestCase):
         self.results.session("2026-12-16", [("litert-lm-gpu", "v0.20.0", 100, 1000, {"sha": "a" * 64})], run="0001")
         self.results.session("2026-12-23", [("litert-lm-gpu", "v0.21.0", 80, 1000, {"sha": "b" * 64})], run="0002")
         text = self.digest()[0]
-        self.assertIn("Not comparable with v0.20.0: LiteRT-LM v0.21.0 on the Galaxy S26 (cloud), GPU, 3 numbers: the model file is another one.", text)
+        self.assertIn("Not comparable with v0.20.0: LiteRT-LM v0.21.0 on the Galaxy S26 (cloud), GPU, 3 numbers: the model file is another one; "
+                      "what differs is not known.", text)
         self.assertNotIn("nothing changed", text)
         self.assertEqual(re.findall(r'<path d="M[^z"]*" fill="none"', self.page()), [])      # and no line joins the two in the chart
         self.results.session("2026-12-30", [("litert-lm-gpu", "v0.21.0", 80, 1000, {"sha": "b" * 64})], run="0003")
         self.assertNotIn("Not comparable", self.digest()[0])       # it stays another file: said once in the text
         self.assertIn("Not comparable with v0.20.0", self.page())
+
+    def test_two_files_are_compared_where_they_differ_in_nothing_that_the_task_reads(self):
+        """A fixed count of made-up tokens reads no chat template, a real prompt does."""
+        marks = dict.fromkeys((*page_module.measured_files.PARTS, "large weights"), "0")
+        known = {"a" * 64: marks, "b" * 64: {**marks, "chat template": "1"}, "c" * 64: {**marks, "weights and graph": "1", "chat template": "1"},
+                 "d" * 64: {**marks, "weights and graph": "1", "large weights": "1"}}
+        note = "The model file is another one; only the chat template differs; both runs read 1,024 tokens and wrote 256."
+        graph = "graph (the same weights)"
+        for task, new, why in ((HEAD, "b", ""), (LONG, "b", "chat template"), (HEAD, "c", graph), (LONG, "c", graph + ", chat template"),
+                               (HEAD, "d", "weights and graph")):
+            self.results = Results(tempfile.mkdtemp(dir=os.path.dirname(self.results.path)))
+            for n, (version, sha, speed) in enumerate((*[("v1.4.0", "a", 100 + n % 2) for n in range(6)], *[("v1.5.0", new, 80)] * (1 if why else 2))):
+                self.results.session(str(datetime.date(2026, 10, 7) + datetime.timedelta(days=7 * n)), [("litert-lm-gpu", version, speed, 1000, {"sha": sha * 64, "task": task, "cold": task == LONG})], run=f"{n:04d}")
+            with self.subTest(task=task, new=new), unittest.mock.patch.object(page_module.measured_files, "file_parts", lambda: known):
+                text, changes = self.digest()
+                page = self.page()
+                self.assertEqual([len(changes[k]) for k in ("cells", "not_comparable")], [0, 3] if why else [1, 0], text)
+                self.assertEqual((note in text, "another model file</span>" in page), (not why, not why), text)
+                if why:
+                    self.assertIn(f"the model file is another one; what differs: {why}.", text)
+                else:
+                    self.assertIn(" % lower, not confirmed side by side yet. " + note, text)
+                    self.assertEqual(len(re.findall(r'<path d="M[^z"]*L[^z"]*" fill="none"', page)) > 0, True, "one line joins them in the chart")
+
+    def test_an_older_record_is_asked_for_its_file(self):
+        """What names its file stands at a number that is called; two files of two commits are compared with nothing."""
+        of_record = records.measured_files.of_record
+        for sha, why, commit, found, words in (
+                ("", "", ("", ""), (1, 0), "yet. The file of v1.4.0 is known by its name, not by a hash.\n"), ("a", "the commit the record names", ("", ""), (0, 3), "what differs is not known."),
+                ("b", "NOTES.md", ("", ""), (1, 0), "not confirmed side by side yet.\n"), ("b", "the commit the record names", ("", ""), (1, 0), "yet. The file of v1.4.0 is known by its commit, not by a hash.\n"),
+                ("b", "the only content of its name with this size", ("", ""), (1, 0), "yet. The file of v1.4.0 is known by its size, not by a hash.\n"),
+                ("", "", ("o/f@1", "o/f@1"), (1, 0), "not confirmed side by side yet.\n"), ("", "", ("o/f@1", "o/f@2"), (0, 3), "the identity of one side's file is not known.")):
+            self.results = Results(tempfile.mkdtemp(dir=os.path.dirname(self.results.path)))
+            for n, (version, speed, more) in enumerate((*[("v1.4.0", 100 + n % 2, {"sha": ""}) for n in range(6)], *[("v1.5.0", 80, {"sha": "b" * 64})] * (1 + found[0]))):
+                self.results.session(str(datetime.date(2026, 10, 7) + datetime.timedelta(days=7 * n)), [("litert-lm-gpu", version, speed, 1000, more)], run=f"{n:04d}")
+
+            def ask(record, path):
+                return of_record(record, path) if record["model"].get("sha256") else (sha * 64, why)
+
+            def names(record):
+                return commit[record["engineVersion"] == "v1.5.0"]
+
+            with self.subTest(sha=sha, why=why, commit=commit), unittest.mock.patch.multiple(records.measured_files, of_record=ask, commit_of=names):
+                if any(commit):       # neither side has more than its commit
+                    ask = unittest.mock.patch.object(records.measured_files, "of_record", lambda record, path: ("", ""))
+                    ask.start()
+                    self.addCleanup(ask.stop)
+                text, changes = self.digest()
+                page = self.page()
+                if any(commit):
+                    ask.stop()
+                self.assertEqual(tuple(len(changes[k]) for k in ("cells", "not_comparable")), found, text)
+                self.assertIn(words, text + "\n")
+                lost = "the identity" in words
+                self.assertEqual(changes["unknown_files"], {"files": int(lost and not any(commit)), "not_compared": 3 * lost})
+                self.assertEqual("Not comparable with v1.4.0" in page, found == (0, 3))
+                self.assertEqual("; the file of v1.4.0 is known by its" in page, "known by" in words)
 
     def app_week(self, number, prompt, *stamp, day="", runs=3):
         """A week of an iPhone, with two files on LiteRT-LM and two on llama.cpp. stamp: what the test app adds to the stamp of LiteRT-LM's rows."""
@@ -2533,7 +2592,7 @@ class HistoryPage(unittest.TestCase):
 
     def test_only_the_first_runs_after_a_start_gave_a_number(self):
         """Older records can tell which runs counted without naming the pass of a launch."""
-        warm = {"engine": "v1.4.0", "sha256": "", "regime": "warm"}
+        warm = {"engine": "v1.4.0", "sha256": "a" * 64, "regime": "warm"}
         cold = {**warm, "regime": "cold"}
         self.assertEqual(news.why_unlike({}, warm, cold), "this time only first runs after a start gave a number")
         self.assertEqual(news.why_unlike({}, cold, warm), "earlier only first runs after a start gave a number")
@@ -3734,14 +3793,16 @@ class HistoryPage(unittest.TestCase):
 
     def test_a_loss_stays_open_when_the_way_of_measuring_changes(self):
         """The numbers of the new way cannot be held against it. Both versions in the new way answer it, side by side or on their own days."""
-        new, old = {"way": "+three-pass"}, ("litert-lm-gpu", "v1.4.0")
+        old = ("litert-lm-gpu", "v1.4.0")
         for paired in (False, True):
             with self.subTest(paired=paired):
+                new = {"way": "+three-pass"}
                 if paired:
                     self.results, self.week = Results(tempfile.mkdtemp(dir=os.path.dirname(self.results.path))), 0
                     self.weeks_of_two((60.0,), (60.0,))
                 else:
                     self.lower(60.0)
+                    new = {**new, "sha": "a" * 64}
                 fell = "2026-12-16" if paired else "2026-11-13"
                 for n, day in enumerate(("2026-12-23", "2026-12-24"), 20):
                     self.results.session(day, [("litert-lm-gpu", "v1.5.0", 130.0, 1000, new)], run=f"{n:04d}")
@@ -3891,7 +3952,7 @@ class HistoryPage(unittest.TestCase):
     def test_a_fall_stays_open_when_a_third_version_comes_out(self):
         """The newest version then has to run beside the last one before the fall. Rows that did not run last are in the list, too."""
         def add(day, *rows):
-            self.results.session(day, [("litert-lm-gpu", version, speed, 1000) for version, speed in rows], run=day[5:].replace("-", ""))
+            self.results.session(day, [("litert-lm-gpu", version, speed, 1000, {"sha": "a" * 64}) for version, speed in rows], run=day[5:].replace("-", ""))
         self.lower(80.0)
         add("2026-11-19", ("v1.6.0", 100.0))
         self.assertEqual(self.falls(), [("decode_tps", "v1.4.0", "v1.6.0", "2026-11-12", 0, {"value": 100.0, "day": "2026-11-19", "back": "2026-11-19"}, "2026-11-19")])
@@ -6258,7 +6319,7 @@ class HistoryPage(unittest.TestCase):
     def test_a_windows_launch_of_five_passes_is_one_run(self):
         """Its number is the middle one of its passes 2 to 4, and no pass alone has one. Two versions of it can be compared."""
         def point(version, speed):
-            rows = [{**dict.fromkeys(DEVICE_FIELDS + ["_build", "_sha256", "_unit"], ""), **dict(
+            rows = [{**dict.fromkeys(DEVICE_FIELDS + ["_build", "_sha256", "_known_by", "_commit", "_unit"], ""), **dict(
                 campaign=version, source="r.jsonl", _record=f"{at} {i}", platform="windows", device="PC", runtime="litert-lm-gpu", engine_version=version,
                 model_id="org/M", model_file="m.litertlm", task="long-context-1024-gen256", timestamp=f"2026-12-23T{at:02}:00:00Z", cold_run=str(i == 1),
                 decode_tps=str(speed * near), prefill_tps=str(speed * near * 10), counted_pass="5", launch_pass=str(i))}

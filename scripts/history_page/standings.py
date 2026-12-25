@@ -64,7 +64,8 @@ def make_point(sitting, engine, rows, later=False):
         "spread_pct": spread, "prompt": prompt_of(rows), "harness": harness_of(rows), "way": same_way.way(rows, a),
         "engine_artifact": sorted({r["engine_artifact"] for r in rows}),
         "build": " / ".join(sorted({r["_build"] for r in rows} - {""})),
-        "sha256": " / ".join(sorted({r["_sha256"] for r in rows} - {""})),
+        "sha256": " / ".join(sorted({r["_sha256"] for r in rows} - {""})), "commit": " / ".join(sorted({r.get("_commit", "") for r in rows} - {""})),
+        "known_by": sorted({r.get("_known_by", "") for r in rows} - {""}),       # what says which file it was, where that is not its own hash
         "units": sorted({r["_unit"] for r in rows} - {""}), "os": sorted({r["os_version"] for r in rows} - {""}),
         "decode_tps": decode, "prefill_tps": a["prefill"], "ttft_ms": a["ttft"], "mem_peak_mb": a["mem_peak"],
         "mem_apart": a["mem_apart"], "cache_words": cache_words(first["platform"], first["runtime"]) if a.get("cache_launches") else "", "bits": bits_of(rows[-1], a), "file": file_name(rows[-1]), "model_id": rows[-1]["model_id"],

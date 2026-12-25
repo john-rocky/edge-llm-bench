@@ -13,10 +13,13 @@ Nothing here writes, downloads or asks the Hub. Standard library only.
 
     python3 scripts/measured_files.py find ORG/REPO FILE
     python3 scripts/measured_files.py sections FILE.litertlm
+    python3 scripts/measured_files.py parts FILE.litertlm --repo ORG/REPO --commit COMMIT     # an entry of models/file-parts.json
 """
 import argparse
 import collections
+import datetime
 import fnmatch
+import functools
 import hashlib
 import json
 import os
@@ -28,6 +31,8 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 RECORD = os.environ.get("BENCH_MEASURED_FILES") or os.path.join(ROOT, "models", "measured-files.json")
 TRACKED = os.path.join(ROOT, "models", "tracked-models.json")    # the files followed over time, each with its commit
 RECIPES = os.path.join(ROOT, "models", "ortgenai-recipes.json")  # the ONNX folders, every file of them, by commit
+OLD_FILES = os.path.join(ROOT, "models", "files-of-old-records.json")    # what says which file an older record read (of_record)
+FILE_PARTS = os.path.join(ROOT, "models", "file-parts.json")     # the marks of the parts of the files that took each other's place
 
 HERE = "here"                         # the measured content is on this computer, whole
 UNREAD = "here, its hash not read"    # a whole copy of the right size whose name in the cache does not tell its sha256
@@ -88,6 +93,147 @@ def sections(path):
                 digest.update(src.read(pos, min(1 << 22, s["end"] - pos)))
             out.append((s["items"].get("model_type") or f"kind {s['kind']}", s["end"] - s["begin"], digest.hexdigest()))
     return out
+
+
+# ---------------------------------------------------------------- two files for one task
+
+PARTS = ("weights and graph", "tokenizer", "generation defaults", "chat template")
+OTHER_FILE, UNKNOWN_FILE = "the model file is another one", "the identity of one side's file is not known"
+# Which parts of a model file can change what a task measures: a forced pass does not use the chat template. A task and road that
+# are not here: all of them. Only a .litertlm has marks of its parts, so every other runtime's file is one with another only where all of it is.
+ROADS = {"android": "program", "windows": "program", "mac": "app", "ios": "app"}       # LiteRT-LM's own program, or our app around its library
+CAN_CHANGE = {("native-benchmark-<P>x<D>", road): PARTS[:3] for road in ("program", "app")}
+TOKENIZER, METADATA, OUTDATED = (4, 6), 5, 2      # section kinds, LiteRT-LM schema/core/litertlm_header_schema.fbs
+TEMPLATE_FIELDS = (3, 7)          # prompt_templates and jinja_prompt_template, LiteRT-LM runtime/proto/llm_metadata.proto
+
+
+def parts_that_count(task, platform):
+    return CAN_CHANGE.get((re.sub(r"\d+x\d+$", "<P>x<D>", str(task)), ROADS.get(platform)), PARTS)
+
+
+@functools.lru_cache(maxsize=1)
+def file_parts():
+    """{sha256: the marks of the file's parts} of models/file-parts.json."""
+    try:
+        with open(FILE_PARTS, encoding="utf-8") as fh:
+            return {e["sha256"]: e["parts"] for e in json.load(fh)["files"]}
+    except OSError:       # an exported scripts folder has no models
+        return {}
+
+
+def compared(old, new):
+    """Whether two measurements can be compared, as far as their model files go -> (True, False, or None where one of them does not say which file
+    it read; in words why not; in words what has to stand at the number where they are compared all the same).
+    Both are dicts: sha256, "" = not known; commit, what names the file where only its commit is known (commit_of); model_id and file, its name, which
+    is enough where one side has neither of the two (records.py says so in known_by); task; platform; tokens, the
+    [(read, written)] of its runs. A part that cannot change what is measured may differ where both have the same counts."""
+    if any(" / " in (point.get(key) or "") for point in (old, new) for key in ("sha256", "commit") if key == "sha256" or not point["sha256"]):
+        return None, UNKNOWN_FILE, ""
+    if not (old["sha256"] and new["sha256"]):
+        by = "commit" if old.get("commit") and new.get("commit") else ""
+        named = [point[by] if by else _named_file(point) for point in (old, new)]
+        return (True, "", "") if named[0] and named[0] == named[1] else (None, UNKNOWN_FILE, "")
+    if model_sha256(old["sha256"]) == model_sha256(new["sha256"]):
+        return True, "", ""
+    apart = what_differs(old["sha256"], new["sha256"], new.get("task"), new.get("platform"))
+    if apart is None:
+        return False, f"{OTHER_FILE}; what differs is not known", ""
+    can, cannot = apart
+    if can or not cannot:
+        return not can, f"{OTHER_FILE}; what differs: {can}" if can else "", ""
+    counts = [_counts(p.get("tokens")) for p in (old, new)]
+    if counts[0] != counts[1] or not counts[0]:
+        why = "the two did not read and write the same number of tokens" if all(counts) else "a record does not hold how many tokens were read and written"
+        return False, f"{OTHER_FILE}; what differs: {cannot}; {why}", ""
+    return True, "", f"{OTHER_FILE}; only the {cannot} differs; both runs read {counts[0][0]:,} tokens and wrote {counts[0][1]:,}"
+
+
+def _named_file(point):
+    """The model and the file that a point names, "" = none. A phone at home does not say more of a file: a change that rests on it is told with that."""
+    return f"{point['model_id']}/{point.get('file') or ''}" if point.get("model_id") else ""
+
+
+def _counts(tokens):
+    """(read, written) where all runs of a measurement have the same counts, else None."""
+    try:
+        ((read, written),) = {tuple(int(float(n)) for n in pair) for pair in tokens}
+    except (TypeError, ValueError):
+        return None
+    return read, written
+
+
+def what_differs(one, other, task, platform):
+    """The parts in which two model files differ -> (in words those that can change what the task measures, those that cannot), None where the
+    parts of one of them are not known."""
+    marks = [file_parts().get(model_sha256(sha)) for sha in (one, other)]
+    if not all(marks):
+        return None
+    apart, read = [part for part in PARTS if marks[0][part] != marks[1][part]], parts_that_count(task, platform)
+    same_weights = marks[0]["large weights"] == marks[1]["large weights"]
+    return tuple(", ".join("graph (the same weights)" if part == PARTS[0] and same_weights else part for part in apart if (part in read) is side)
+                 for side in (True, False))
+
+
+def _fields(data):
+    """[(number, its bytes with the tag)] of a protobuf message, in the order of the message."""
+    def varint(at):
+        value = shift = 0
+        while True:
+            value |= (data[at] & 127) << shift
+            shift, at = shift + 7, at + 1
+            if not data[at - 1] & 128:
+                return value, at
+
+    out, at = [], 0
+    while at < len(data):
+        start, (tag, at) = at, varint(at)
+        if tag & 7 == 0:
+            at = varint(at)[1]
+        elif tag & 7 == 2:
+            size, at = varint(at)
+            at += size
+        elif tag & 7 in (1, 5):
+            at += 8 if tag & 7 == 1 else 4
+        else:
+            raise ValueError(f"wire type {tag & 7}: this form is not read")
+        out.append((tag >> 3, data[start:at]))
+    return out
+
+
+def part_marks(found, metadata, weights):
+    """The marks of a file's parts. found: [(name, kind, items, bytes, sha256)] of its sections, metadata: the bytes of the metadata section,
+    weights: the sha256 of each large weight of the text decoder, which tell whether two graphs hold the same weights."""
+    def mark(rows):
+        return hashlib.sha256(json.dumps(sorted(rows)).encode()).hexdigest()[:16]
+
+    fields = [(number in TEMPLATE_FIELDS, data.hex()) for number, data in _fields(metadata)]
+    # the header names a processor or a precision for some sections, which the engine follows; newer files repeat the sha256 there
+    plain = [([name, sorted(x for x in items.items() if x[0] != "sha256"), size, sha], kind) for name, kind, items, size, sha in found
+             if kind not in (METADATA, OUTDATED)]
+    return {"weights and graph": mark([row for row, kind in plain if kind not in TOKENIZER]),
+            "tokenizer": mark([row for row, kind in plain if kind in TOKENIZER]),
+            "generation defaults": mark([data for template, data in fields if not template]),
+            "chat template": mark([data for template, data in fields if template]),
+            "large weights": mark(set(weights))}
+
+
+def read_parts(path):
+    """{sha256, bytes, parts, sections} of a .litertlm, as models/file-parts.json has it."""
+    import model_bits
+    with model_bits.local_files([path]) as (src,):
+        def sha(begin, size):
+            digest = hashlib.sha256()
+            for pos in range(begin, begin + size, 1 << 22):
+                digest.update(src.read(pos, min(1 << 22, begin + size - pos)))
+            return digest.hexdigest()
+
+        listed = model_bits.litertlm_sections(src)
+        found = [(s["items"].get("model_type") or f"kind {s['kind']}", s["kind"], s["items"], s["end"] - s["begin"], sha(s["begin"], s["end"] - s["begin"]))
+                 for s in listed]
+        metadata = b"".join(src.read(s["begin"], s["end"] - s["begin"]) for s in listed if s["kind"] == METADATA)
+        weights = [sha(*place) for place in model_bits.weight_places(src, listed)]
+    return {"sha256": sha256_of(path), "bytes": os.path.getsize(path), "parts": part_marks(found, metadata, weights),
+            "sections": [[name, size, digest] for name, _, _, size, digest in found]}
 
 
 def sha256_of(path):
@@ -357,6 +503,115 @@ def public(why):
     return AWAY if "that is not mounted" in why else why
 
 
+# ---------------------------------------------------------------- the file that a stored record read
+
+@functools.lru_cache(maxsize=1)
+def old_files():
+    """models/files-of-old-records.json, by what a stored record can name: a commit, its session, or the file's name alone."""
+    try:
+        with open(OLD_FILES, encoding="utf-8") as fh:
+            data = json.load(fh)
+    except OSError:       # an exported scripts folder has no models
+        return {"commits": {}, "sessions": {}, "names": {}, "read": ""}
+    return {"commits": {(e["repo"], e["file"], e["revision"]): e["sha256"] for e in data["commits"]},
+            "sessions": {(e["session"], e["file"]): e for e in data["sessions"]},
+            "names": {(e["repo"], e["file"]): e["contents"] for e in data["names"]}, "read": data["names_read"]}
+
+
+def parts(name):
+    """The files a model of that name lies in: a GGUF in numbered shards is named by its first one."""
+    m = re.fullmatch(r"(.+)-\d{5}-of-(\d{5})(\.\w+)", name)
+    return [f"{m[1]}-{i:05d}-of-{m[2]}{m[3]}" for i in range(1, int(m[2]) + 1)] if m else [name]
+
+
+def one_hash(name, sha_of):
+    """The hash of a model file from those of its parts (model_bits.content_key), None when one is not known."""
+    import model_bits
+    shas = {os.path.basename(part): sha_of(part) for part in parts(name)}
+    return model_bits.content_key(shas) if all(shas.values()) else None
+
+
+def at_commit(repo, name, revision):
+    """Identify a split model by all its shards, or a folder by its combined hash."""
+    def listed(part):
+        entry = content_at(repo, part, revision)
+        return entry and entry["sha256"]
+
+    found = one_hash(name, listed) if name else listed(None)
+    return found or old_files()["commits"].get((repo, name or "", revision))
+
+
+def _named(record):
+    """(repository, file, revision) as a stored record names its model file, "" for what it does not name."""
+    model = record["model"]
+    return (model.get("hfRepoId") or "/".join(str(model.get("id") or "").split("/")[:2]), model.get("file") or model.get("primaryFile") or "",
+            str(record.get("modelRevision") or model.get("hfRevision") or "").lower())
+
+
+def commit_of(record):
+    """The file and the commit that a stored record names: two of them with one commit read one file, also where no list of ours says what that
+    commit has. "" where it names no whole commit."""
+    repo, name, revision = _named(record) if isinstance(record.get("model"), dict) else ("", "", "")
+    return f"{repo}/{name}@{revision}" if repo and re.fullmatch(r"[0-9a-f]{40}", revision) else ""
+
+
+def of_record(record, path=None):
+    """(the sha256 of the model file that a stored record read, what says so): the record itself, the commit that it names, a file of
+    its session, or every content that its name ever had in the repository. ("", "") where nothing does: a name alone proves nothing.
+    path: the record's own file, whose folder has the session's notes."""
+    model = record.get("model")
+    if not isinstance(model, dict):
+        return "", ""
+    conditions = record.get("conditions")
+    job = conditions.get("ddp") if isinstance(conditions, dict) else None      # an iPhone's app hashes nothing: the job that sent the file says it
+    if sha := model.get("sha256") or (job.get("modelSha256") if isinstance(job, dict) else ""):
+        return str(sha), "the record"
+    repo, name, revision = _named(record)
+    if re.fullmatch(r"[0-9a-f]{40}", revision):
+        sha = at_commit(repo, name, revision)
+        return (sha, "the commit the record names") if sha else ("", "")
+    folders = list(_above(path)) if path else []
+    said = next((e for d in folders if (e := old_files()["sessions"].get((os.path.basename(d), os.path.basename(name))))), None)
+    if said:
+        return said["sha256"], said["said_in"] + (" and its size" if said["by"] == "size" else "")
+    ident, notes = str(model.get("id")), next((n for d in folders if os.path.isfile(n := os.path.join(d, "session_provenance.txt"))), "")
+    said = (r"core-ai bundle {}: .* main\.hash=" if str(record.get("runtime")).startswith("core-ai") else
+            r"litert-local bundle {}: .* sha256=" if ident.startswith("litert-local/") else "")
+    if said and notes:
+        with open(notes, encoding="utf-8", errors="replace") as fh:
+            found = set(re.findall("^" + said.format(re.escape(ident)) + r"([0-9a-f]{64})\b", fh.read(), re.M))
+        return (found.pop(), "session_provenance.txt") if len(found) == 1 else ("", "")
+    at, size = _utc(record.get("timestamp")), model.get("onDiskSizeBytes")
+    if revision or not at or at >= old_files()["read"]:      # it names something else, or the file can have been replaced since the names were read
+        return "", ""
+    contents = [c for c in old_files()["names"].get((repo, name), []) if c["since"] <= at[:10]]
+    fit = [c for c in contents if size in (None, c["bytes"])]
+    if len(fit) != 1:
+        return "", ""
+    return fit[0]["sha256"], "the only content its name ever had" if len(contents) == 1 else "the only content of its name with this size"
+
+
+def known_by(why):
+    """What stands in for the hash of the file itself in an answer of of_record: "commit", "size" or "name", else ""."""
+    return next((word for word in ("commit", "size", "name") if re.search(rf"\b{word}\b", why)), "")
+
+
+def _utc(timestamp):
+    """A record's time as 2026-05-01T09:30, in UTC, "" where it has none that can be read."""
+    try:
+        at = datetime.datetime.fromisoformat(re.sub(r"\.\d+|Z$", "", str(timestamp)))
+    except ValueError:
+        return ""
+    return (at.astimezone(datetime.timezone.utc) if at.tzinfo else at).strftime("%Y-%m-%dT%H:%M")
+
+
+def _above(path):
+    """The three folders above a file."""
+    for _ in range(3):
+        path = os.path.dirname(path)
+        yield path
+
+
 def folder_key(folder):
     """The content key of an MLX folder of the cache (model_bits.content_key over its weights and settings), from the
     names of its blobs; small files are read. None when a file is missing or a big one's name does not tell its sha256."""
@@ -407,7 +662,14 @@ def main(argv=None):
     one.add_argument("--revision", help="the file of this commit")
     parts = commands.add_parser("sections", help="the sha256 of each section of a .litertlm")
     parts.add_argument("file")
+    entry = commands.add_parser("parts", help="the marks of the parts of a .litertlm, as models/file-parts.json has them")
+    entry.add_argument("file")
+    entry.add_argument("--repo", required=True)
+    entry.add_argument("--commit", required=True, help="the first commit of the repository that has this content")
     args = parser.parse_args(argv)
+    if args.command == "parts":
+        print(json.dumps({"repo": args.repo, "file": os.path.basename(args.file), "commit": args.commit, **read_parts(args.file)}, indent=1))
+        return 0
     if args.command == "sections":
         for name, size, sha in sections(args.file):
             print(sha, f"{size:,}", name)

@@ -27,6 +27,7 @@ import count_moves
 import lab_pairs
 import list_copy
 from names import RUNTIMES, file_label, file_name, listed_file, model_name, own_build, runtime_of, same_version, version_key, version_name
+import measured_files
 from reasons import reason_text  # noqa: E402
 from records import PLATFORMS, SPEED_TASK, beside_of, file_of, list_lines, matches_sampler, platform_of, read_json, row_of, sampler_of
 import prompt_clock
@@ -256,7 +257,7 @@ def _files_of(line, lines, last, new):
     names = {name, *before} if len(before) == 1 and {x[2] for x in found if x[1] in last} == {name} and new["bits"]["class"] else {name}
     points = [(p, called if len(names) > 1 else p["sha256"][:8]) for _, _, called, p in found if called in names]
     # what is read from the later answers is made again: it has the name of the runtime's version
-    tagged = [{**{k: v for k, v in p.items() if k != "later"}, "engine": f"file {called}", "ran": p["engine"], "of": p["sha256"], "sha256": ""} for p, called in points]
+    tagged = [{**{k: v for k, v in p.items() if k != "later"}, "engine": f"file {called}", "ran": p["engine"], "of": p["sha256"], "sha256": "", "commit": "the files are compared"} for p, called in points]
     for p in tagged:
         first.setdefault(p["engine"], p["began"])
     current = next((copy for (p, _), copy in zip(points, tagged) if p is new), None)
@@ -379,7 +380,7 @@ def _since(line, step, metric, last):
 
 def _other_way(line, old, new, metric):
     """Whether two numbers of a line were measured in two ways, or nobody wrote down that they were not (same_way)."""
-    return why_unlike(line, old, new, metric) != OTHER_FILE and bool(same_way.changes(old, new, metric))
+    return not why_unlike(line, old, new, metric).startswith((OTHER_FILE, measured_files.UNKNOWN_FILE)) and bool(same_way.changes(old, new, metric))
 
 
 def _whole(line, point):
@@ -547,7 +548,7 @@ def _step(old, new, metric, **more):
     return {"metric": metric, "same": False, "past": False, "cut": None, "prev": old, "point": new, "prev_engine": old["engine"], "value": value, "prev_value": before,
             "pct": diff_pct(value, before, BETTER[metric] == "higher"), "why": [], "spread": None, "ratio": None, "pairs": None,
             "runs": tuple(len(_runs(p, metric)) for p in (old, new)),
-            "answer": _answer(old, new, metric), **more}
+            "answer": _answer(old, new, metric), "other_file": other_file(old, new)[1], **more}
 
 
 def _answer(old, new, metric):
@@ -1094,8 +1095,8 @@ def _unlike(line, metric, last):
     why = why_unlike(line, prev, new, metric)
     # another file or way of measuring, or what only the older version replied, stays: said once. The clock may be another one next time, and
     # a new version that replies like this is named in every run that shows it
-    once = why.startswith((OTHER_FILE, NEW_WAY, f"with {version_name(prev['engine'])} "))
-    return _step(prev, new, metric, beside=False, times=1, verdict="unlike", limit=None, why=[why], pair=why != OTHER_FILE and not same_way.reply_changes(prev, new),
+    once = why.startswith((OTHER_FILE, measured_files.UNKNOWN_FILE, NEW_WAY, f"with {version_name(prev['engine'])} "))
+    return _step(prev, new, metric, beside=False, times=1, verdict="unlike", limit=None, why=[why], pair=not why.startswith((OTHER_FILE, measured_files.UNKNOWN_FILE)) and not same_way.reply_changes(prev, new),
                  news=new["sitting"] in last and (is_fresh(line, last) or not once))
 
 
@@ -1127,8 +1128,8 @@ def why_unlike(line, old, new, metric="decode_tps"):
     """What keeps the numbers of two runs or versions apart, whatever their size, or ''."""
     if said := [f"with {version_name(p['engine'])} {p['cache_words']}" for p in (new, old) if p.get("cache_words")]:
         return f"with both versions {new['cache_words']}" if len(said) > 1 else said[0]
-    if old["sha256"] and new["sha256"] and old["sha256"] != new["sha256"]:
-        return OTHER_FILE
+    if (file := other_file(old, new))[0]:
+        return file[0]
     if found := same_way.changes(old, new, metric):
         if old["engine"] == new["engine"] and (why := _run_reason(old, new, found)):
             return why
@@ -1146,6 +1147,17 @@ def why_unlike(line, old, new, metric="decode_tps"):
     if now[1] == then[1]:
         return "the phone's CPU clock moved from run to run in both sessions"
     return f"the phone's CPU clock stood {'lower' if now[1] > then[1] else 'higher'}"
+
+
+def other_file(old, new):
+    """What two model files say of a comparison of two points -> (why they are not compared, what stands at the number where they are all the same)."""
+    return measured_files.compared(old, new)[1:]
+
+
+def unknown_files(data):
+    """(how many model files of the page nobody can name, how many comparisons of two versions are not made for that reason)."""
+    files = {(r["model_id"], file_name(r)) for line in data["lines"] for p in line["every"] for r in p["rows"] if not (r["_sha256"] or r.get("_commit") or r.get("_known_by"))}
+    return len(files), sum(step["why"] == [measured_files.UNKNOWN_FILE] for line in data["lines"] for steps in line["steps"].values() for step in steps if step["verdict"] == "unlike")
 
 
 def took_over(line, metric):

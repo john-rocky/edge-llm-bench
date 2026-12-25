@@ -283,7 +283,7 @@ def two_version_cases():
 
     def pt(engine, sitting, value=100.0, **extra):
         return {"campaign": f"{sitting}|{engine}", "sitting": sitting, "engine": engine, "engine_artifact": [engine], "prompt": "v3",
-                "harness": "cli", "regime": "warm", "sha256": "", "units": [], "status": "measured", "shown": True, metric: value,
+                "harness": "cli", "regime": "warm", "sha256": "", "commit": "o/m@1", "units": [], "status": "measured", "shown": True, metric: value,
                 "vs_prev": {metric: None}, **extra}
 
     def older(q, p):
@@ -300,6 +300,7 @@ def two_version_cases():
     ok(met([pt("v1", "a"), pt("v2", "b")]) == "a|v1", "a new version measured alone meets the last point of the older one")
     ok(met([pt("v2", "a"), pt("v1", "b")]) is None, "an old version after a newer one is not compared with it")
     ok(met([pt("v1", "a", sha256="x"), pt("v2", "b", sha256="y")]) is None, "a model file with other content is another measurement")
+    ok(met([pt("v1", "a", commit=""), pt("v2", "b", commit="")]) is None, "two model files that nobody can name are not compared")
     ok(met([pt("v1", "a", harness="other"), pt("v2", "b")]) is None, "another harness is no comparison (harness_changed)")
 
     def weekly(*engines):

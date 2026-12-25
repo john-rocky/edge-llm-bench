@@ -12,7 +12,7 @@ import steps
 from engine_bisect_lib import digest_falls
 from changed import MIN_RUNS
 from names import device_name, model_name, own_build, runtime_of, same_version, shown_model, version_key, version_name
-from news import CALLED, FIRST_ANSWERS, before_run, list_row, newest, nights_of, not_counted, open_falls, speed_before_fall, versions_here
+from news import CALLED, FIRST_ANSWERS, before_run, list_row, newest, nights_of, not_counted, open_falls, speed_before_fall, unknown_files, versions_here
 from records import lines_behind
 from regression_rule import SPREAD_FLAG
 from run_flags import told_words
@@ -600,6 +600,17 @@ def load_line(data):
     return f"Other programs kept up to {max(loads):.1f} processor cores busy beside {len(loads)} of {plural(len(fresh), 'row')} of this run." if loads else ""
 
 
+def file_words(c):
+    """What a reader has to know of the two model files behind a number that is compared: what differs between them, and for a change that is
+    called what says which file it was where that is not the hash of the file itself."""
+    said, sides = [c["other_file"]], [(p, " and ".join(p["known_by"])) for p in (c["prev"], c["point"])] if c["verdict"] in CALLED else []
+    if len(sides) == 2 and sides[0][1] == sides[1][1] != "":
+        said.append(f"both files are known by their {sides[0][1]}, not by a hash")
+    else:
+        said += [f"the file of {day(p['captured'], short=True) if c['same'] else version_name(p['engine'])} is known by its {by}, not by a hash" for p, by in sides if by]
+    return "; ".join(filter(None, said))
+
+
 def change_sentence(data, c, then_=""):
     """One change in words. Only versions that ran side by side, with enough runs, are called slower or faster than each other.
     then_: what else is said of the number; it stands before the sentence on the library, whose "it" would be the library."""
@@ -611,22 +622,23 @@ def change_sentence(data, c, then_=""):
     label = row["label"].replace(f", {c['line']['file']}", "") if c.get("file") else row["label"]     # the sentence names both files itself
     where = _row_where(data, row, label)
     before, now = number(metric, c["prev_value"]), number(metric, c["value"])
+    file = f" {sentence(words)}" if (words := file_words(c)) else ""
     if c["same"] and c["verdict"] in CALLED:
         what = change_words(metric, c["prev_value"], c["value"], beside=False)
         return (f"{c['runtime']}{'' if own else ' ' + new} {name.lower()} {where}: {before} on {day(c['prev']['captured'], short=True)}, {now} {unit} "
-                f"{'on ' + day(c['point']['captured'], short=True) if c['past'] else 'now'}, {what} with the same {'build' if own else 'version'} in {c['times']} runs in a row{load_words(c['prev'], c['point'])}.{then_}")
+                f"{'on ' + day(c['point']['captured'], short=True) if c['past'] else 'now'}, {what} with the same {'build' if own else 'version'} in {c['times']} runs in a row{load_words(c['prev'], c['point'])}.{then_}{file}")
     if not sure:
         then, today = ("" if c["beside"] and not c["past"] else f" ({day(p['captured'], short=True)}{few_runs(n)})"
                        for p, n in zip((c["prev"], c["point"]), c["runs"]))
         both = " and ".join(dict.fromkeys(p["captured"] for p in (c["prev"], c["point"])))
         rest = "; " + "; ".join(why.removesuffix(f": {both}") for why in c["why"]) if c["why"] else ", not confirmed side by side yet" if not c["beside"] else ", no clear difference" if round(c["pct"]) else ""
-        return f"{who(c)} {name.lower()} {where}: {before} with {old}{then}, {now} {unit} with {new}{today}, {what}{rest}.{then_}{_library(c)}"
+        return f"{who(c)} {name.lower()} {where}: {before} with {old}{then}, {now} {unit} with {new}{today}, {what}{rest}.{then_}{file}{_library(c)}"
     needs, is_ = ("needed", "was") if c["past"] else ("needs", "is")
     verb = f"{needs} {what} than" if metric == "mem_peak_mb" else f"{is_} {what} in {name.lower()} {'as' if what.endswith('as fast') else 'than'}"
     if c.get("file"):       # "with file 0f9e8d7c is 37 % slower in decode than with file a1b2c3d4 for Qwen 3 0.6B on ..."
         old, new, where = f"with {old}", f"with {new}", where.replace("with ", "for ", 1)
     how = sessions(c["times"]) if c["past"] and c["times"] > 1 else "in one session" if c["past"] else how_measured(c)
-    return f"{who(c)}{'' if own else ' ' + new} {verb} {old} {where}: {before} to {now} {unit}, {how}{load_words(c['prev'], c['point'])}.{then_}{_library(c)}"
+    return f"{who(c)}{'' if own else ' ' + new} {verb} {old} {where}: {before} to {now} {unit}, {how}{load_words(c['prev'], c['point'])}.{then_}{file}{_library(c)}"
 
 
 def _largest(data, items):
@@ -1211,6 +1223,7 @@ def changes(data):
             "first_answer_only": [_cell(data, c) for c in found["first_only"]],
             "other_files": [{**_cell(data, c), "tell": c["tell"]} for c in found["files"]],
             "other_archives": [{"own_build": label, "build": new, "before": old, "seen_on": seen} for label, (new, old, seen) in other_archives(data).items()],
+            "unknown_files": dict(zip(("files", "not_compared"), unknown_files(data) if data["lines"] else (0, 0))),
             "not_comparable": [{k: v for k, v in _cell(data, c).items() if k not in ("direction", "worse", "change_pct")} for c in found["unlike"]],
             "not_counted": [{"metric": metric, "sitting": point["sitting"], "why": why, "cell": list_row(data["folder"], line, point)}
                             for line in data["lines"] for metric, point, why in not_counted(line, data["last"])],

@@ -28,11 +28,12 @@ from pathlib import Path
 from types import SimpleNamespace
 
 import measured_files
+from measured_files import one_hash, parts  # noqa: F401  (the Windows runner imports parts)
 import model_bits
 from bench_common import LITERT_CPU_THREADS, atomic_write, plain_arm
 
 ENGINE_DEFAULT = "engine default"   # conditions.threads of a run that set no number (the Android runner's word)
-OLD_FILES = os.path.join(measured_files.ROOT, "models", "files-of-old-records.json")
+OLD_FILES = measured_files.OLD_FILES
 FAMILIES = ("litert-lm", "llama.cpp", "mlx-swift")
 TASKS = re.compile(r"native-benchmark-\d+x\d+$|short-chat$|long-context-")
 # HFDownloader.sideLoadedNamespaces and ExecuTorchRuntime's: files with no public repository behind them
@@ -149,31 +150,6 @@ def context(record):
                              conditions.get("contextTokensAllocated")) if isinstance(v, int) and v), None)
 
 
-@functools.lru_cache(maxsize=1)
-def old_files():
-    """models/files-of-old-records.json, by what a stored record can name."""
-    try:
-        with open(OLD_FILES, encoding="utf-8") as fh:
-            data = json.load(fh)
-    except OSError:
-        return SimpleNamespace(commits={}, sessions={})   # an exported scripts folder has no models
-    return SimpleNamespace(
-        commits={(e["repo"], e["file"], e["revision"]): e["sha256"] for e in data["commits"]},
-        sessions={(e["session"], e["file"]): e for e in data["sessions"]})
-
-
-def parts(name):
-    """The files a model of that name lies in: a GGUF in numbered shards is named by its first one."""
-    m = re.fullmatch(r"(.+)-\d{5}-of-(\d{5})(\.\w+)", name)
-    return [f"{m[1]}-{i:05d}-of-{m[2]}{m[3]}" for i in range(1, int(m[2]) + 1)] if m else [name]
-
-
-def one_hash(name, sha_of):
-    """The hash of a model file from those of its parts (model_bits.content_key), None when one is not known."""
-    shas = {os.path.basename(part): sha_of(part) for part in parts(name)}
-    return model_bits.content_key(shas) if all(shas.values()) else None
-
-
 def said_by_session(record, folder):
     """(the sha256 that a file of the record's own session names for its model file, that file's name). The runners write a
     Core AI bundle's own main.hash there; the rest is in OLD_FILES, with the file that says it."""
@@ -187,7 +163,7 @@ def said_by_session(record, folder):
         if found == {"n/a"}:
             return None, NO_HASH
         return (found.pop(), "main.hash in session_provenance.txt") if len(found) == 1 else (None, None)
-    said = old_files().sessions.get((os.path.basename(str(folder)), os.path.basename(str(file_name(record)))), {})
+    said = measured_files.old_files()["sessions"].get((os.path.basename(str(folder)), os.path.basename(str(file_name(record)))), {})
     return said.get("sha256"), said.get("said_in")
 
 
@@ -200,13 +176,7 @@ def model_file(record, folder=None):
     out = SimpleNamespace(sha256=model.get("sha256"), repo=repo, why="the record",
                           revision=revision if COMMIT.fullmatch(revision) else None)
     if not out.sha256 and repo and out.revision:
-        # A split model is named by its first shard. Use the same combined hash as a local read.
-        def listed(part):
-            entry = measured_files.content_at(repo, part, out.revision)
-            return entry and entry["sha256"]
-
-        found = one_hash(name, listed) if name else listed(None)
-        out.sha256 = found or old_files().commits.get((repo, name, out.revision))
+        out.sha256 = measured_files.at_commit(repo, name, out.revision)
         out.why = "the commit the record names"
     elif not out.sha256 and folder:
         out.sha256, out.why = said_by_session(record, folder)

@@ -339,9 +339,12 @@ def write(path, content, atomic_write):
 
 def summary(data):
     from records import is_comparison
+    from news import unknown_files
     from words import plural
     folder = data["folder"]
     parts = [plural(len(folder.rows), "run"), plural(len({line["device"] for line in data["lines"]}), "device")]
+    if data["lines"] and (unknown := unknown_files(data))[0]:
+        parts.append(f"{plural(unknown[0], 'model file')} that nobody can name, {plural(unknown[1], 'comparison')} not made for that reason")
     if folder.unusable:
         parts.append(f"{plural(len(folder.unusable), 'file')} without a usable number left out")
     if folder.broken:

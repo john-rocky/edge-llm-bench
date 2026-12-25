@@ -330,15 +330,24 @@ class Old(unittest.TestCase):
 
     def test_what_the_notes_of_a_session_say_is_there(self):
         data = json.loads(Path(rc.OLD_FILES).read_text())
+        sizes = {x["sha256"]: str(x["bytes"]) for x in data["commits"] + [c for n in data["names"] for c in n["contents"]] if x.get("bytes")}
         for e in data["sessions"]:
-            notes = ROOT / "results/raw" / e["session"] / e["said_in"]
+            name, _, recipe = e["said_in"].partition(" and ")
+            notes = ROOT / "results/raw" / e["session"] / name
             if not notes.parent.is_dir():
                 self.skipTest("this clone has no raw records")
-            self.assertTrue(any(e["sha256"] in part and Path(e["file"]).stem.split(".")[-1] in part
+            if recipe:    # the notes say that the phone's files are those of the recipes, which have the sha256
+                self.assertIn("sha256 equal the recipes'", notes.read_text(), e)
+                self.assertIn(e["sha256"], (ROOT / "models/executorch-files.json").read_text(), e)
+                continue
+            said = {"start of its hash": e["sha256"][:12], "size": sizes.get(e["sha256"], "no size")}.get(e["by"], e["sha256"])
+            self.assertTrue(any(said in part and Path(e["file"]).stem.split(".")[-1] in part
                                 for part in re.split(r"\n(?=\S+ model |\n)", notes.read_text())), e)
         for e in data["commits"]:
             self.assertTrue(measured_files.is_sha256(e["sha256"]) and rc.COMMIT.fullmatch(e["revision"]), e)
-            self.assertIsNone(measured_files.content_at(e["repo"], e["file"], e["revision"]), "a list of ours has it")
+            listed = measured_files.content_at(e["repo"], e["file"], e["revision"])    # the lists grow, and may name the same content
+            if not re.search(r"-\d+-of-\d+\.gguf$", e["file"]):    # of a split model a list has the sum of its first part, this one that of the whole
+                self.assertEqual((listed or e)["sha256"], e["sha256"], e)
 
     def test_a_record_and_its_session(self):
         with tempfile.TemporaryDirectory() as folder:

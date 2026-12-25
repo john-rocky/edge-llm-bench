@@ -17,6 +17,7 @@ import cpu_library
 import digest
 import fastest_forms
 import first_screen
+import measured_files
 import records
 import profile_next
 import render_leaderboard as judge
@@ -1522,7 +1523,7 @@ def limit_words(data, c):
         said = digest.not_decided(data, c)
     else:
         said = "; ".join(c["why"]) if c["why"] or c["limit"] is None else f"a change counts from {c['limit']:.0f} %"
-    return "; ".join(filter(None, (said, recovered(c))))
+    return "; ".join(filter(None, (said, recovered(c), digest.file_words(c))))
 
 
 def gap_table(data, items):
@@ -1812,7 +1813,8 @@ def step_words(step):
     than = f"vs {version_name(step['prev_engine']) if step['beside'] else day(step['prev']['captured'], short=True)}"
     return (arrow(step["verdict"] == "slower") + " "
             + esc(f"{change_words(step['metric'], *size_of(step), short=True)} {than}{', same version' if step['same'] else ''}"
-                  f"{', ' + ANSWERS[step['answer']] if step['answer'] else ''}"))
+                  f"{', ' + ANSWERS[step['answer']] if step['answer'] else ''}")
+            + (f', <span title="{esc(step["other_file"])}">another model file</span>' if step["other_file"] else ""))
 
 
 def why_missing(data, row, rt):
@@ -2105,8 +2107,7 @@ def date_labels(start, end):
 def breaks(before, p):
     """Whether a number may not be compared with the one before it (measured in another way, same_way; other model file)."""
     mark = p["mark"].get("decode_tps") or {}
-    return bool(mark.get("way_changed") or mark.get("harness_changed")
-                or (p["sha256"] and before["sha256"] and p["sha256"] != before["sha256"]))
+    return bool(mark.get("way_changed") or mark.get("harness_changed") or not measured_files.compared(before, p)[0])
 
 
 def joined(points):

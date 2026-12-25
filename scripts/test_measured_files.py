@@ -8,6 +8,7 @@ import io
 import itertools
 import json
 import os
+import re
 import shutil
 from pathlib import Path
 import sys
@@ -372,6 +373,166 @@ class OneModelInTheTables(unittest.TestCase):
             a, b, c = (regression_watch.point_files(top, {"sources": [name]}) for name in "abc")
         self.assertIsNone(regression_watch.file_change(b, a))
         self.assertIsNotNone(regression_watch.file_change(b, c))
+
+
+def message(*fields):
+    """A protobuf message of (number, bytes) and (number, int) below 128."""
+    return b"".join(bytes([number << 3 | (2 if isinstance(value, bytes) else 0)]) + (bytes([len(value)]) + value if isinstance(value, bytes) else bytes([value]))
+                    for number, value in fields)
+
+
+class Parts(unittest.TestCase):
+    """Two model files are one for a task where every part that can change what it measures is the same."""
+    FIXED, TEXT = "native-benchmark-1024x256", "long-context-1024-gen256"
+
+    def marks(self, header=b"09:00 id", graph=b"GRAPH", weights=(b"W1", b"W2"), tokenizer=b"TOK", length=9, template=b"{{ messages }}", items=()):
+        import model_bits
+        metadata = message((5, length), (7, template), (2, b"stop"))
+        found, data = [], header
+        for kind, part, more in ((3, graph + b"".join(weights), {"model_type": "tf_lite_prefill_decode", **dict(items)}), (6, tokenizer, {}), (5, metadata, {})):
+            found.append({"begin": len(data), "end": len(data) + len(part), "kind": kind, "items": more})
+            data += part + b"--"
+        places = [(data.index(w), len(w)) for w in weights]
+        with tempfile.TemporaryDirectory() as top, mock.patch.object(model_bits, "litertlm_sections", lambda src: found), \
+                mock.patch.object(model_bits, "weight_places", lambda src, sections: places):
+            path = Path(top, "m.litertlm")
+            path.write_bytes(data)
+            read = mf.read_parts(path)
+        self.assertEqual((read["sha256"], read["bytes"], len(read["sections"])), (sha(data), len(data), 3))
+        return read["parts"]
+
+    def point(self, name, task, platform="mac", tokens=(("1024", "256"),)):
+        return {"sha256": name, "task": task, "platform": platform, "tokens": list(tokens)}
+
+    def test_the_parts_and_what_they_can_change(self):
+        base, tokens = self.marks(), "tokenizer"
+        for change, fixed, text, rest in (
+                ({"header": b"10:00 xy"}, "", "", ""), ({"template": b"{{ other }}"}, "", "chat template", "chat template"),
+                ({"length": 8}, "generation defaults", "generation defaults", ""), ({"tokenizer": b"TIK"}, tokens, tokens, ""),
+                ({"graph": b"GRAPE"}, "graph (the same weights)", "graph (the same weights)", ""),
+                ({"weights": (b"W1", b"W3")}, "weights and graph", "weights and graph", ""),
+                ({"items": (("sha256", "ab"),)}, "", "", ""), ({"items": (("backend_constraint", "cpu"),)}, "graph (the same weights)", "graph (the same weights)", "")):
+            with self.subTest(**change), mock.patch.object(mf, "file_parts", lambda: {"a": base, "b": self.marks(**change)}):
+                self.assertEqual([mf.what_differs("a", "b", *x) for x in ((self.FIXED, "mac"), (self.FIXED, "linux"), (self.TEXT, "mac"))], [(fixed, rest), (text, ""), (text, "")])
+                self.assertIsNone(mf.what_differs("a", "c", self.FIXED, "mac"))      # nobody has read the parts of c
+                for task, differs in ((self.FIXED, fixed), (self.TEXT, text)):
+                    said = mf.compared(self.point("a", task), self.point("b", task))
+                    self.assertEqual(said, (not differs, f"{mf.OTHER_FILE}; what differs: {differs}" if differs else "",
+                                            f"{mf.OTHER_FILE}; only the {rest} differs; both runs read 1,024 tokens and wrote 256" if rest and not differs else ""))
+                    self.assertEqual(mf.compared(self.point("a", task), self.point("c", task)), (False, f"{mf.OTHER_FILE}; what differs is not known", ""))
+                    self.assertEqual(mf.compared(self.point("c", task), self.point("c", task)), (True, "", ""))
+
+    def test_a_mixture_is_not_one_file(self):
+        for point in ({"sha256": "a / b"}, {"sha256": "", "commit": "repo/a@1 / repo/a@2"}):
+            self.assertEqual(mf.compared(point, point), (None, mf.UNKNOWN_FILE, ""))
+
+    def test_a_part_that_cannot_change_the_counts_needs_the_counts(self):
+        with mock.patch.object(mf, "file_parts", lambda: {"a": self.marks(), "b": self.marks(template=b"{{ other }}")}):
+            for tokens, words in (([("1024", "256")], ""), ([("1024", "255")], "the two did not read and write the same number"), ([("1024", "256"), ("1024", "250")], "a record does not hold"),
+                                  ([("", "256")], "a record does not hold"), ([], "a record does not hold"), (None, "a record does not hold")):
+                two = [self.point("a", self.FIXED), self.point("b", self.FIXED, tokens=tokens or [])]
+                if tokens is None:
+                    del two[1]["tokens"]
+                for old, new in (two, two[::-1]):
+                    one, why, note = mf.compared(old, new)
+                    self.assertEqual((one, bool(note)), (not words, not words), (tokens, why))
+                    self.assertIn(words, why)
+
+    def test_which_parts_the_task_reads(self):
+        self.assertEqual([mf.parts_that_count(*x) for x in (("native-benchmark-20x128", "android"), ("native-benchmark-20x128", "ios"), ("native-benchmark-20x128", "linux"), ("short-chat", "mac"))],
+                         [mf.PARTS[:3], mf.PARTS[:3], mf.PARTS, mf.PARTS])
+
+    def test_the_table_of_the_files_that_were_replaced(self):
+        with open(ROOT / "models" / "file-parts.json", encoding="utf-8") as fh:
+            files = json.load(fh)["files"]
+        self.assertEqual(len({e["sha256"] for e in files}), len(files))
+        for e in files:
+            self.assertTrue(mf.is_sha256(e["sha256"]) and re.fullmatch(r"[0-9a-f]{40}", e["commit"]), e["file"])
+            self.assertEqual(set(e["parts"]), {*mf.PARTS, "large weights"})
+            self.assertTrue(e["sections"] and sum(size for _, size, _ in e["sections"]) < e["bytes"] and all(mf.is_sha256(s) for *_, s in e["sections"]), e["file"])
+        for a, b in itertools.combinations(files, 2):       # the marks say what the sections say
+            graphs = [sorted(s for s in e["sections"] if s[0].startswith("tf_lite")) for e in (a, b)]
+            if a["parts"]["weights and graph"] == b["parts"]["weights and graph"]:
+                self.assertEqual(*graphs)
+                self.assertEqual(a["parts"]["large weights"], b["parts"]["large weights"])
+
+
+class OfRecord(unittest.TestCase):
+    """Which model file a stored record read."""
+
+    def test_what_says_so_and_whether_two_are_one(self):
+        self.assertEqual([mf.known_by(why) for why in ("", "the record", "session_provenance.txt", "the commit the record names", "NOTES.md and its size",
+                                                       "the only content of its name with this size", "the only content its name ever had")],
+                         ["", "", "", "commit", "size", "size", "name"])
+        self.assertEqual([mf.commit_of({"model": m, "modelRevision": r}) for m, r in (({"id": "o/m/int4", "file": NAME}, R1), ({"hfRepoId": "o/m"}, R1.upper()),
+                                                                                      ({"id": "o/m"}, "main"), ({}, R1), ("o/m", R1))],
+                         [f"o/m/{NAME}@{R1}", f"o/m/@{R1}", "", "", ""])
+        a, b, none, first, second = ({"sha256": s, "task": "short-chat", "commit": c} for s, c in (("a", "1"), ("b", "1"), ("", ""), ("", "1"), ("", "2")))
+        self.assertEqual([mf.compared(*two)[0] for two in ((a, a), (a, b), (a, none), (none, none), (first, first), (first, second), (a, first))],
+                         [True, False, None, None, True, None, True])
+        named, other, hashed = ({**none, "model_id": "o/m", "file": f} for f in (NAME, "another.litertlm", NAME))
+        self.assertEqual([mf.compared(*two)[0] for two in ((named, named), (named, other), (named, dict(hashed, sha256="a")), (dict(named, commit="1"), dict(named, commit="2")))],
+                         [True, None, True, None], "a name is enough where a side has neither a hash nor a commit")
+
+    def test_the_job_of_a_rented_iphone_names_the_file(self):
+        job = {"conditions": {"ddp": {"modelSha256": "c" * 64}}}
+        self.assertEqual(self.ask(**job), ("c" * 64, "the record"))
+        self.assertEqual(self.ask(model={"sha256": "d" * 64}, **job), ("d" * 64, "the record"))
+        for other in ({"conditions": None}, {"conditions": {"ddp": None}}, {"conditions": {"ddp": {}}}):
+            self.assertEqual(self.ask(day="2026-07-01", **other), ("", ""))
+
+    def ask(self, model=None, path=None, day="2026-05-01", names=(), sessions=(), commits=(), **record):
+        known = {"commits": dict(commits), "sessions": dict(sessions), "names": dict(names), "read": "2026-06-01T12:00"}
+        model = {"id": "org/model/int4", "file": NAME, **(model or {})}
+        with mock.patch.object(mf, "old_files", lambda: known):
+            return mf.of_record({"model": model, "timestamp": f"{day}T00:00:00Z", **record}, path)
+
+    def test_the_record_then_the_commit_then_the_name(self):
+        one, two, same = ({"sha256": n * 64, "bytes": size, "since": day} for n, size, day in (("1", 10, "2026-01-01"), ("2", 20, "2026-02-01"), ("3", 20, "2026-03-01")))
+        names, commit = {("org/model", NAME): [one]}, {("org/model", NAME, R1): "c" * 64}
+        self.assertEqual(self.ask({"sha256": "f" * 64}, names=names, commits=commit, modelRevision=R1), ("f" * 64, "the record"))
+        self.assertEqual(self.ask(names=names, commits=commit, modelRevision=R1), ("c" * 64, "the commit the record names"))
+        self.assertEqual(self.ask(names=names, modelRevision=R2), ("", ""))       # it names a commit that no list has: its name is not asked
+        self.assertEqual(self.ask(names=names, modelRevision="main")[0], "")     # nor where it names a branch
+        for at, want in (("2026-06-01T11:59:00Z", "1"), ("2026-06-01T12:00:00Z", ""), ("2026-06-01T20:59:00.5+09:00", "1"), ("2026-06-01T21:00:00+09:00", ""), ("", ""), ("May", "")):
+            self.assertEqual(self.ask(names=names, timestamp=at)[0][:1], want, at)
+        for contents, size, day, want in (([one, two], None, "2026-01-31", "1"), ([one, two], 20, "2026-01-31", ""), ([one, two], None, "2026-02-01", ""),
+                                          ([one], None, "2025-12-31", ""), ([one], None, "2026-05-01", "1"), ([one, two], None, "2026-05-01", ""), ([one, two], 20, "2026-05-01", "2"),
+                                          ([one, two, same], 20, "2026-05-01", ""), ([one, two], 30, "2026-05-01", ""), ([one], 30, "2026-05-01", ""),
+                                          ([one], None, "2026-06-02", ""), ([], None, "2026-05-01", "")):
+            with self.subTest(contents=len(contents), size=size, day=day):
+                sha256, why = self.ask({"onDiskSizeBytes": size} if size else {}, day=day, names={("org/model", NAME): contents})
+                self.assertEqual((sha256[:1], bool(why)), (want, bool(want)))
+
+    def test_its_session(self):
+        with tempfile.TemporaryDirectory() as top:
+            folder = Path(top, "2026-05-01-week", "device-jsonl")
+            folder.mkdir(parents=True)
+            path = str(folder / "r1.json")
+            said = {("2026-05-01-week", NAME): {"sha256": "5" * 64, "said_in": "NOTES.md", "by": "hash"}}
+            self.assertEqual(self.ask(path=path, sessions=said), ("5" * 64, "NOTES.md"))
+            self.assertEqual(self.ask(path=path, sessions={k: {**v, "by": "size"} for k, v in said.items()}), ("5" * 64, "NOTES.md and its size"))
+            self.assertEqual(self.ask(path=path, model={"file": "other"}, sessions=said), ("", ""))
+            notes = folder.parent / "session_provenance.txt"
+            notes.write_text("core-ai bundle org/model/int4: macOS main.hash=" + "7" * 64 + "\n" + "".join(
+                f"litert-local bundle litert-local/m-{name}: ~/m sha256={digit * 64} bytes=1\n" for name, digit in (("a", "1"), ("a-rope", "2"), ("b", "3"), ("b", "4"))))
+            for name, digit in (("a", "1"), ("a-rope", "2"), ("b", ""), ("c", "")):       # b has two
+                self.assertEqual(self.ask(path=path, model={"id": f"litert-local/m-{name}"})[0], digit * 64)
+            self.assertEqual(self.ask(path=path, runtime="core-ai")[0], "7" * 64)
+            self.assertEqual(self.ask(path=path, runtime="core-ai", model={"id": "org/other"}), ("", ""))
+
+    def test_the_list_of_the_repository(self):
+        with open(ROOT / "models" / "files-of-old-records.json", encoding="utf-8") as fh:
+            data = json.load(fh)
+        for e in data["commits"]:
+            self.assertTrue(mf.is_sha256(e["sha256"]) and re.fullmatch(r"[0-9a-f]{40}", e["revision"]) and e["by"] == "commit", e)
+        for e in data["sessions"]:
+            self.assertTrue(mf.is_sha256(e["sha256"]) and e["said_in"] and e["by"] in ("hash", "start of its hash", "size"), e)
+        for e in data["names"]:
+            self.assertEqual(e["by"], "size")
+            shas = [c["sha256"] for c in e["contents"]]
+            self.assertTrue(shas and len(set(shas)) == len(shas) and all(map(mf.is_sha256, shas)), e)
+            self.assertTrue(all(isinstance(c["bytes"], int) and c["since"] < data["names_read"][:10] for c in e["contents"]), e)
 
 
 class Runner(Cache):
