@@ -1656,6 +1656,28 @@ class CompareTest(unittest.TestCase):
                 self.assert_read_again(self.private_campaign(), output, code)
                 shutil.rmtree(self.private)
 
+    def test_a_text_in_the_fixed_length_row_keeps_its_orders_and_its_flags(self):
+        """The row is named with its prompt everywhere: in the orders under the ratio, and where the runner's check flagged it."""
+        task, record = compare.TASKS[1], self.mac_record
+
+        def text(runtime, model, task, i, speed, revision=""):
+            run = record(runtime, model, task, i, 200 if runtime == "litert-lm" else 100, revision)
+            if task == compare.TASKS[1] and runtime == "litert-lm":
+                run["conditions"]["nativePrompt"] = "text"
+            return run
+
+        for kind, code in ((None, 0), ("DEAD 1", 2)):
+            with self.subTest(kind=kind), patch.object(self, "mac_record", text):
+                line = [f"GATE_FAIL litert-lm test/toy-litert/compiled-int8 {task} native-prompt=text first='{kind}' retry='{kind}' (x)"] if kind else []
+                rc, output, error, _ = self.measured("--private", "--native-prompt", "text", said={("litert-lm", task): line})
+                self.assertEqual((rc, error), (code, ""), output)
+                table = output.split(f"| {task} |")[1]
+                self.assertIn("| litert-lm native-prompt=text |", table)
+                self.assertRegex(table, r"\n  prompt: .*\n  reply: ")
+                self.assertEqual("1 of the 4 runs gave no speed" in output.splitlines()[-1], bool(kind), output)
+                self.assert_read_again(self.private_campaign(), output, rc)
+                shutil.rmtree(self.private)
+
     def test_too_few_starts_are_said_with_how_many_more_it_takes(self):
         """One text for every device, in place of what else follows from too few starts."""
         first = "too few starts. An order needs 3 of each engine that count: 2 more of LiteRT-LM"

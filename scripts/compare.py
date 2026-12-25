@@ -1025,7 +1025,8 @@ def flagged_cells(directory, manifest):
     import dashboard_job
     arms = {(file["runtime"], file["model_id"]): run_mac_matrix.identity_of(file) for file in manifest["files"]}
     found = filter(None, map(compare_screen.FLAGGED.match, dashboard_job.campaign_notes(str(directory)).get("flagged", [])))
-    return {(*arms.get((line[1], line[2]), (line[1], line[2])), line[3]): (line[4], compare_screen.trouble(line[4], line[5], 4))
+    prompt = lambda line: ("native-prompt=text",) if "native-prompt=text" in line.string.split() else ()
+    return {cell_key(arms.get((line[1], line[2]), (line[1], line[2])), line[3], prompt(line)): (line[4], compare_screen.trouble(line[4], line[5], 4))
             for line in found}
 
 
@@ -1057,7 +1058,7 @@ def read_speed(directory, row):
     rows = {}
     for source, record, key in run_mac_matrix.campaign_records(directory):
         how = record.get("conditions") or {}
-        if (record.get("runtime"), (record.get("model") or {}).get("id"), record.get("task")) + bench_common.prompt_of_record(record) != row.key:
+        if cell_key((record.get("runtime"), (record.get("model") or {}).get("id")), record.get("task"), bench_common.prompt_of_record(record)) != row.key:
             continue
         if row.start is not None and "start" not in how:
             if not re.search(rf"_start{row.start}(?:_|[.])", Path(source).name):
@@ -1092,14 +1093,14 @@ def warm_arm(rows):
 
 def reply_words(rows):
     """{(runtime, model): words} of the files whose replies to the long text repeat themselves or are off the question
-    (run_flags.told_words), plus open questions by (runtime, model, task) for long benchmarks."""
+    (run_flags.told_words), plus open questions by cell (record_cell) for long benchmarks."""
     texts, long = defaultdict(list), defaultdict(list)
     for row, _ in rows:
         if ((row["task"] or "").startswith(TEXT_TASKS) and not (row["text_check"] or "").startswith("FAIL")
                 and run_flags.BEGAN_HOT not in run_flags.row_flags(row)):
             texts[row["runtime"], row["model_id"]].append(row)
         elif render_leaderboard.long_answer([row], {}):
-            long[row["runtime"], row["model_id"], row["task"]].append(build_summary.as_csv_row(row))
+            long[record_cell(row)].append(build_summary.as_csv_row(row))
     told = {file: words for file, runs in texts.items() if (words := run_flags.told_words(runs))}
     if long:
         answers = render_leaderboard.long_answers([*(build_summary.as_csv_row(row) for row, _ in rows), *render_leaderboard.load("device-runs.csv")])
@@ -2264,8 +2265,13 @@ def comparison_rows(directory, manifest, hashes, *, first_launches=True):
     yield from rows
 
 
+def cell_key(identity, task, prompt=()):
+    """The whole name of a row of the plan: its (runtime, file), its task, and its prompt where it asks for the text."""
+    return (*identity, task, *prompt)
+
+
 def record_cell(row):
-    return (row["runtime"], row["model_id"], row["task"]) + bench_common.prompt_of_record(row)
+    return cell_key((row["runtime"], row["model_id"]), row["task"], bench_common.prompt_of_record(row))
 
 
 def requested_cells(manifest):
@@ -2331,15 +2337,15 @@ def failed_reply(check):
 
 
 def failed_replies(rows, doubts=()):
-    """The (runtime, file, task) of every broken reply in the report."""
-    return ({(row["runtime"], row["model_id"], row["task"]) for row, _ in rows
+    """The cells (record_cell) with a broken reply in the report."""
+    return ({record_cell(row) for row, _ in rows
              if failed_reply(row["text_check"]) and not render_leaderboard.run_ended_flags(row)}
             | {cell for cell in doubts if GARBLED_REPLY in doubts[cell]})
 
 
 def text_failure_lines(cells, files):
     lines = []
-    for runtime, mid, task in sorted(cells):
+    for runtime, mid, task, *_ in sorted(cells):
         file = files.get((runtime, mid), {})
         name = file.get("name") or Path(file.get("file") or "").name or compare_screen.named(runtime)
         lines.append(f"{name} gave a broken reply on {compare_screen.on_task(task)}. Its speed there is not a result.")
@@ -3044,7 +3050,7 @@ def report_campaign(directory, mac=None):
     files = {run_mac_matrix.identity_of(f): f for f in manifest["files"]}
     target_set = manifest.get("set")
     if not (directory / "artifact_hashes.json").is_file():  # the run writes it at its end
-        done = {(record.get("runtime"), (record.get("model") or {}).get("id"), record.get("task"))
+        done = {cell_key((record.get("runtime"), (record.get("model") or {}).get("id")), record.get("task"), bench_common.prompt_of_record(record))
                 for _, record, _ in run_mac_matrix.campaign_records(directory)}
         planned = len(requested_cells(manifest)) + bool(manifest.get("anchor"))
         raise ValueError(f"stopped after {min(len(done), planned)} of {planned} measurements; there is no report")
@@ -3067,11 +3073,11 @@ def report_campaign(directory, mac=None):
               f"prompt={prompt or 'default'} | {campaign}")
         print("| Runtime | Warm prefill tok/s | Warm decode tok/s | Warm n | Decode spread % | Text check | File | Bits |")
         print("|---|---:|---:|---:|---:|---|---|---|")
-        results, read = [], {}
+        results, read, keys = [], {}, {}
         for identity, rows in sorted(arms.items(), key=lambda x: (x[0][0] not in model_files.RUNTIMES, str(x[0]))):
             # Every aggregate, including the text-check counts, comes from arm_row.
             runtime, mid, recorded_file, *mode = identity
-            cell = runtime, mid, task, *mode
+            cell = keys[runtime, mid] = cell_key((runtime, mid), task, mode)
             arm = with_check(with_replies(mac.starts.arm(cell, rows), cell, told), cell, flagged)
             if texts := mac.arms[cell].get("long_texts"):
                 arm["long_texts"] = texts
@@ -3110,7 +3116,7 @@ def report_campaign(directory, mac=None):
                 print(f"{' / '.join(heads)} ({file['ref']} / {their['ref']}): {prefill_ratio(one, other, names if own else ())}, "
                       f"decode {ratio(one[1]['warm'], other[1]['warm'], 'decode_tps', one, other)}"
                       + render_leaderboard.pair_mark(platform, task, one, other))
-                why = mac.starts.problem((*run_mac_matrix.identity_of(file), task), (*run_mac_matrix.identity_of(their), task))
+                why = mac.starts.problem(*(keys[run_mac_matrix.identity_of(side)] for side in (file, their)))
                 if any(len(side[1]["launches"]) < mac.starts.rounds for side in (one, other)):
                     why = "too few starts"
                 blocked = why_one + why_other or ([why] if why else [])
