@@ -1,0 +1,25 @@
+# No schedule runs this list. Run once by hand with the public files staged.
+# BENCH_EXTRA_CATALOG=matrices/new-mac-forms.catalog.json ./bench matrix matrices/new-mac-forms-large.cells --platform mac --campaign new-mac-forms-large
+# One round. Each group runs forwards and backwards. Compare forms within one runtime and bit width.
+# The text groups put Swift beside both Python MLX versions on the same file.
+
+# google/gemma-4-26B-A4B-it
+mac litert-lm litert-community/gemma-4-26B-A4B-it-litert-lm native-benchmark-1024x256 runs=4 context-tokens=2048 turns=g26-native
+mac litert-lm litert-community/gemma-4-26B-A4B-it-litert-lm/gemma-4-26B-A4B-it-gpu native-benchmark-1024x256 runs=4 context-tokens=2048 turns=g26-native
+mac llama.cpp unsloth/gemma-4-26B-A4B-it-GGUF/UD-Q4_K_M native-benchmark-1024x256 runs=4 context-tokens=2048 turns=g26-native
+mac llama.cpp mlboydaisuke/edge-llm-bench-files/gemma-4-26B-A4B-it/gemma-4-26B-A4B-it-Q4_0-pure.gguf native-benchmark-1024x256 runs=4 context-tokens=2048 turns=g26-native
+mac mlx-swift mlx-community/gemma-4-26b-a4b-it-4bit native-benchmark-1024x256 runs=4 context-tokens=2048 turns=g26-native
+mac mlx-swift mlx-community/gemma-4-26b-a4b-it-4bit long-context-1024-gen256 runs=4 context-tokens=2048 turns=g26-text
+mac mlx-lm mlx-community/gemma-4-26b-a4b-it-4bit long-context-1024-gen256 runs=3 revision=0d77464eeb233a2da68ebf9d7dc4edaac7db956d turns=g26-text
+mac mlx-lm mlx-community/gemma-4-26b-a4b-it-4bit long-context-1024-gen256 runs=3 revision=0d77464eeb233a2da68ebf9d7dc4edaac7db956d beside=0.33.0 turns=g26-text
+
+# Qwen/Qwen3.8-27B
+mac litert-lm litert-community/Qwen3.8-27B/wi4b32_32k native-benchmark-1024x256 runs=4 context-tokens=2048 turns=q38-native
+mac litert-lm litert-community/Qwen3.8-27B/Qwen3.8-27B_mixed_int4 native-benchmark-1024x256 runs=4 context-tokens=2048 turns=q38-native
+mac litert-lm litert-community/Qwen3.8-27B/Qwen3.8-27B_mixed_int4_gpu_composite_channels_last native-benchmark-1024x256 runs=4 context-tokens=2048 turns=q38-native
+mac llama.cpp unsloth/Qwen3.8-27B-GGUF/UD-Q4_K_M native-benchmark-1024x256 runs=4 context-tokens=2048 turns=q38-native
+mac llama.cpp mlboydaisuke/edge-llm-bench-files/Qwen3.8-27B/Qwen3.8-27B-Q4_0-pure.gguf native-benchmark-1024x256 runs=4 context-tokens=2048 turns=q38-native
+mac mlx-swift mlx-community/Qwen3.8-27B-4bit native-benchmark-1024x256 runs=4 context-tokens=2048 turns=q38-native
+mac mlx-swift mlx-community/Qwen3.8-27B-4bit long-context-1024-gen256 runs=4 context-tokens=2048 turns=q38-text
+mac mlx-lm mlx-community/Qwen3.8-27B-4bit long-context-1024-gen256 runs=3 revision=b935172e4bb5dcd0543774a34748fb92422e3027 turns=q38-text
+mac mlx-lm mlx-community/Qwen3.8-27B-4bit long-context-1024-gen256 runs=3 revision=b935172e4bb5dcd0543774a34748fb92422e3027 beside=0.33.0 turns=q38-text

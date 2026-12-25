@@ -1,0 +1,85 @@
+# No schedule runs this list. Run once by hand with the public files staged.
+# BENCH_EXTRA_CATALOG=matrices/new-mac-forms.catalog.json ./bench matrix matrices/new-mac-forms.cells --platform mac --campaign new-mac-forms
+# One round. Each group runs forwards and backwards. Compare forms within one runtime and bit width.
+# The text groups put Swift beside both Python MLX versions on the same file.
+
+# Qwen/Qwen3-0.6B
+mac litert-lm litert-community/Qwen3-0.6B/dynamic_wi4b32_afp32 native-benchmark-1024x256 runs=4 context-tokens=2048 turns=q06-native
+mac llama.cpp unsloth/Qwen3-0.6B-GGUF/Q4_K_M native-benchmark-1024x256 runs=4 context-tokens=2048 turns=q06-native
+mac llama.cpp ggml-org/Qwen3-0.6B-GGUF/Qwen3-0.6B-Q4_0 native-benchmark-1024x256 runs=4 context-tokens=2048 turns=q06-native
+mac mlx-swift mlx-community/Qwen3-0.6B-4bit native-benchmark-1024x256 runs=4 context-tokens=2048 turns=q06-native
+mac mlx-swift Qwen/Qwen3-0.6B-MLX-4bit native-benchmark-1024x256 runs=4 context-tokens=2048 turns=q06-native
+mac core-ai core-ai/qwen3-0.6b-macos-4bit native-benchmark-1024x256 runs=4 context-tokens=2048 turns=q06-native
+mac mlx-swift mlx-community/Qwen3-0.6B-4bit long-context-1024-gen256 runs=4 context-tokens=2048 turns=q06-text
+mac mlx-lm mlx-community/Qwen3-0.6B-4bit long-context-1024-gen256 runs=3 revision=73e3e38d981303bc594367cd910ea6eb48349da8 turns=q06-text
+mac mlx-lm mlx-community/Qwen3-0.6B-4bit long-context-1024-gen256 runs=3 revision=73e3e38d981303bc594367cd910ea6eb48349da8 beside=0.33.0 turns=q06-text
+mac onnxruntime-genai onnx-community/Qwen3-0.6B-ONNX long-context-1024-gen256 runs=4 context-tokens=2048 backend=webgpu file=onnxruntime/webgpu/webgpu-int4-kld-block-32 revision=da1453100cf3ff33ef56d17983fc7a8648706db6 turns=q06-text
+
+# Qwen/Qwen3.5-0.8B
+mac litert-lm litert-community/Qwen3.5-0.8B/mixed48_h1024 native-benchmark-1024x256 runs=4 context-tokens=2048 turns=q35-native
+mac litert-lm litert-community/Qwen3.5-0.8B/Qwen3.5-0.8B_dynamic_wi8_afp32 native-benchmark-1024x256 runs=4 context-tokens=2048 turns=q35-native
+mac litert-lm litert-community/Qwen3.5-0.8B/Qwen3.5-0.8B_int8_fast_prefill_gpu_composite_v0200 native-benchmark-1024x256 runs=4 context-tokens=2048 turns=q35-native
+mac llama.cpp bartowski/Qwen_Qwen3.5-0.8B-GGUF/Q4_K_M native-benchmark-1024x256 runs=4 context-tokens=2048 turns=q35-native
+mac llama.cpp unsloth/Qwen3.5-0.8B-GGUF/Q4_0 native-benchmark-1024x256 runs=4 context-tokens=2048 turns=q35-native
+mac mlx-swift mlx-community/Qwen3.5-0.8B-MLX-4bit native-benchmark-1024x256 runs=4 context-tokens=2048 turns=q35-native
+mac mlx-swift mlx-community/Qwen3.5-0.8B-MLX-4bit long-context-1024-gen256 runs=4 context-tokens=2048 turns=q35-text
+mac mlx-lm mlx-community/Qwen3.5-0.8B-MLX-4bit long-context-1024-gen256 runs=3 revision=5d894f8cc4ef3e6c88537bf3746ed262f549da6a turns=q35-text
+mac mlx-lm mlx-community/Qwen3.5-0.8B-MLX-4bit long-context-1024-gen256 runs=3 revision=5d894f8cc4ef3e6c88537bf3746ed262f549da6a beside=0.33.0 turns=q35-text
+
+# Qwen/Qwen3-1.7B
+mac litert-lm litert-community/Qwen3-1.7B native-benchmark-1024x256 runs=4 context-tokens=2048 turns=q17-native
+mac llama.cpp unsloth/Qwen3-1.7B-GGUF/Q4_K_M native-benchmark-1024x256 runs=4 context-tokens=2048 turns=q17-native
+mac llama.cpp mlboydaisuke/edge-llm-bench-files/Qwen3-1.7B/Qwen3-1.7B-Q4_0-pure.gguf native-benchmark-1024x256 runs=4 context-tokens=2048 turns=q17-native
+mac mlx-swift mlx-community/Qwen3-1.7B-4bit native-benchmark-1024x256 runs=4 context-tokens=2048 turns=q17-native
+mac mlx-swift Qwen/Qwen3-1.7B-MLX-4bit native-benchmark-1024x256 runs=4 context-tokens=2048 turns=q17-native
+mac core-ai core-ai/qwen3-1.7b-macos-4bit native-benchmark-1024x256 runs=4 context-tokens=2048 turns=q17-native
+mac mlx-swift mlx-community/Qwen3-1.7B-4bit long-context-1024-gen256 runs=4 context-tokens=2048 turns=q17-text
+mac mlx-lm mlx-community/Qwen3-1.7B-4bit long-context-1024-gen256 runs=3 revision=3b1b1768f8f8cf8351c712464f906e86c2b8269e turns=q17-text
+mac mlx-lm mlx-community/Qwen3-1.7B-4bit long-context-1024-gen256 runs=3 revision=3b1b1768f8f8cf8351c712464f906e86c2b8269e beside=0.33.0 turns=q17-text
+mac onnxruntime-genai onnx-community/Qwen3-1.7B-ONNX long-context-1024-gen256 runs=4 context-tokens=2048 backend=webgpu file=onnxruntime/webgpu/webgpu-int4-kld-block-32 revision=cc6a06a21d614e9b8e92a6adfab1074d4e7d2438 turns=q17-text
+mac mlx-swift Qwen/Qwen3-1.7B-MLX-8bit long-context-1024-gen256 runs=4 context-tokens=2048 turns=q17-text-w8
+mac mlx-lm Qwen/Qwen3-1.7B-MLX-8bit long-context-1024-gen256 runs=3 revision=95400cbada1bef81d2c4fb6f9d2b10aa27f1f1a0 turns=q17-text-w8
+mac mlx-lm Qwen/Qwen3-1.7B-MLX-8bit long-context-1024-gen256 runs=3 revision=95400cbada1bef81d2c4fb6f9d2b10aa27f1f1a0 beside=0.33.0 turns=q17-text-w8
+
+# LiquidAI/LFM3-1.7B
+mac litert-lm litert-community/LFM3-1.7B-LiteRT/mixed_int4_gpu_ekv2048 native-benchmark-1024x256 runs=4 context-tokens=2048 turns=lfm3-native
+mac litert-lm litert-community/LFM3-1.7B-LiteRT/LFM3-1.7B_int4_gpu_ekv2048 native-benchmark-1024x256 runs=4 context-tokens=2048 turns=lfm3-native
+mac llama.cpp LiquidAI/LFM3-1.7B-GGUF/Q4_K_M native-benchmark-1024x256 runs=4 context-tokens=2048 turns=lfm3-native
+mac llama.cpp LiquidAI/LFM3-1.7B-GGUF/LFM3-1.7B-QAD-Q4_0 native-benchmark-1024x256 runs=4 context-tokens=2048 turns=lfm3-native
+mac mlx-swift LiquidAI/LFM3-1.7B-MLX-4bit native-benchmark-1024x256 runs=4 context-tokens=2048 turns=lfm3-native
+mac mlx-swift LiquidAI/LFM3-1.7B-MLX-4bit long-context-1024-gen256 runs=4 context-tokens=2048 turns=lfm3-text
+mac mlx-lm LiquidAI/LFM3-1.7B-MLX-4bit long-context-1024-gen256 runs=3 revision=356383899812cb71b07f5a0620e0835d316aa3f4 turns=lfm3-text
+mac mlx-lm LiquidAI/LFM3-1.7B-MLX-4bit long-context-1024-gen256 runs=3 revision=356383899812cb71b07f5a0620e0835d316aa3f4 beside=0.33.0 turns=lfm3-text
+
+# openbmb/MiniCPM5-2B
+mac litert-lm litert-community/MiniCPM5-2B/int4_v0200 native-benchmark-1024x256 runs=4 context-tokens=2048 turns=mini-native
+mac litert-lm litert-community/MiniCPM5-2B/MiniCPM5-2B_int4_gptq_v0200 native-benchmark-1024x256 runs=4 context-tokens=2048 turns=mini-native
+mac llama.cpp openbmb/MiniCPM5-2B-GGUF/Q4_K_M native-benchmark-1024x256 runs=4 context-tokens=2048 turns=mini-native
+mac llama.cpp mlboydaisuke/edge-llm-bench-files/MiniCPM5-2B/MiniCPM5-2B-Q4_0-emb-Q8_0.gguf native-benchmark-1024x256 runs=4 context-tokens=2048 turns=mini-native
+mac mlx-swift mlboydaisuke/MiniCPM5-2B-MLX-w4e8 native-benchmark-1024x256 runs=4 context-tokens=2048 turns=mini-native
+mac mlx-swift openbmb/MiniCPM5-2B-MLX native-benchmark-1024x256 runs=4 context-tokens=2048 turns=mini-native
+mac mlx-swift mlboydaisuke/MiniCPM5-2B-MLX-w4e8 long-context-1024-gen256 runs=4 context-tokens=2048 turns=mini-text
+mac mlx-lm mlboydaisuke/MiniCPM5-2B-MLX-w4e8 long-context-1024-gen256 runs=3 revision=5631f9bcee58a9716fd6cf05b8ff6060eeff944b turns=mini-text
+mac mlx-lm mlboydaisuke/MiniCPM5-2B-MLX-w4e8 long-context-1024-gen256 runs=3 revision=5631f9bcee58a9716fd6cf05b8ff6060eeff944b beside=0.33.0 turns=mini-text
+
+# google/gemma-4-E2B-it
+mac litert-lm litert-community/gemma-4-E2B-it-litert-lm native-benchmark-1024x256 runs=4 context-tokens=2048 turns=e2b-native
+mac litert-lm litert-community/gemma-4-E2B-it-litert-lm/gemma-4-E2B-it-gpu native-benchmark-1024x256 runs=4 context-tokens=2048 turns=e2b-native
+mac llama.cpp unsloth/gemma-4-E2B-it-GGUF/Q4_K_M native-benchmark-1024x256 runs=4 context-tokens=2048 turns=e2b-native
+mac llama.cpp unsloth/gemma-4-E2B-it-qat-GGUF/UD-Q4_K_XL native-benchmark-1024x256 runs=4 context-tokens=2048 turns=e2b-native
+mac mlx-swift mlx-community/gemma-4-e2b-it-4bit native-benchmark-1024x256 runs=4 context-tokens=2048 turns=e2b-native
+mac mlx-swift mlx-community/gemma-4-e2b-it-qat-OptiQ-4bit native-benchmark-1024x256 runs=4 context-tokens=2048 turns=e2b-native
+mac mlx-swift mlx-community/gemma-4-e2b-it-4bit long-context-1024-gen256 runs=4 context-tokens=2048 turns=e2b-text
+mac mlx-lm mlx-community/gemma-4-e2b-it-4bit long-context-1024-gen256 runs=3 revision=238767527555cb75a05732a84dff5d6ba0dd6809 turns=e2b-text
+mac mlx-lm mlx-community/gemma-4-e2b-it-4bit long-context-1024-gen256 runs=3 revision=238767527555cb75a05732a84dff5d6ba0dd6809 beside=0.33.0 turns=e2b-text
+
+# google/gemma-4-E4B-it
+mac litert-lm litert-community/gemma-4-E4B-it-litert-lm native-benchmark-1024x256 runs=4 context-tokens=2048 turns=e4b-native
+mac litert-lm litert-community/gemma-4-E4B-it-litert-lm/gemma-4-E4B-it-gpu native-benchmark-1024x256 runs=4 context-tokens=2048 turns=e4b-native
+mac llama.cpp unsloth/gemma-4-E4B-it-GGUF/Q4_K_M native-benchmark-1024x256 runs=4 context-tokens=2048 turns=e4b-native
+mac llama.cpp unsloth/gemma-4-E4B-it-qat-GGUF/UD-Q4_K_XL native-benchmark-1024x256 runs=4 context-tokens=2048 turns=e4b-native
+mac mlx-swift mlx-community/gemma-4-e4b-it-4bit native-benchmark-1024x256 runs=4 context-tokens=2048 turns=e4b-native
+mac mlx-swift mlx-community/gemma-4-e4b-it-qat-OptiQ-4bit native-benchmark-1024x256 runs=4 context-tokens=2048 turns=e4b-native
+mac mlx-swift mlx-community/gemma-4-e4b-it-4bit long-context-1024-gen256 runs=4 context-tokens=2048 turns=e4b-text
+mac mlx-lm mlx-community/gemma-4-e4b-it-4bit long-context-1024-gen256 runs=3 revision=475b9088d29754a3379866cf5aeb6b41acd313c2 turns=e4b-text
+mac mlx-lm mlx-community/gemma-4-e4b-it-4bit long-context-1024-gen256 runs=3 revision=475b9088d29754a3379866cf5aeb6b41acd313c2 beside=0.33.0 turns=e4b-text
