@@ -1408,15 +1408,6 @@ def changed(data, fall):
         if "else" in words:     # after what it leaves out
             out, others = out + others, []
         out.append(f"<p><b>{esc(sentence(words))}</b> {esc(basis)}</p>")
-    for same, against in AGAINST:
-        if apart := [c for c in found["unlike"] if c["same"] is same]:
-            said = "".join(f"<li>Not comparable {esc(what)}: {esc(why)}. {plural(len(items), 'number')}: "
-                           f"{esc(listing(dict.fromkeys(row_label(c['row']) for c in items)))}.</li>" for what, why, items in digest.unlike_groups(data, apart))
-            out.append(f"<h3>Not comparable with {against}: {len(apart)}</h3><ul>{said}</ul>")
-    if found["ways"]:
-        said = "".join(f"<li>{esc(words)} {plural(len(items), 'number')}: {esc(listing(dict.fromkeys(row_label(c['row']) + ', ' + c['runtime'] for c in items)))}.</li>"
-                       for words, items in digest.way_groups(data))
-        out.append(f"<h3>Measured in a new way, not compared with earlier numbers: {len(found['ways'])}</h3><ul>{said}</ul>")
     if told:
         out.append(change_block(data, f"Not decided yet, a second session is missing: {digest.numbers(told)}", told))
     if found["back"]:
@@ -1466,8 +1457,54 @@ def changed(data, fall):
                        ("cut", "Worse before the way of measuring changed; numbers of the new way alone cannot answer it")):
         if still := [c for c in digest.others(found["still"], [*found["alone"], *again]) if not c["tell"] and why_past(c) == why]:
             out.append(f"<details><summary>{words}: {digest.numbers(still)}</summary>{change_table(data, still)}</details>")
+    out += not_compared(data)
     out.append("</section>")
     return "\n".join(out)
+
+
+KINDS = (measured_files.OTHER_FILE, measured_files.UNKNOWN_FILE, "measured in a new way")
+
+
+def kind_of(why):
+    """The reason of a comparison that is not made, without what is its own in each case: 'the model file is another one', whatever differs."""
+    if kind := next((kind for kind in KINDS if why.startswith(kind)), ""):
+        return kind
+    if why.startswith("it is not on record"):
+        return "it is not on record how one of the two ran"
+    if "CPU clock" in why:
+        return "the phone's CPU ran at another clock"
+    return "the replies of the two are not alike" if why.startswith("with ") else why
+
+
+def not_compared(data):
+    """Group the reasons after the changes, keeping each comparison in the details."""
+    found, reasons, details = data["changes"], collections.defaultdict(list), []
+    for same, against in AGAINST:
+        if apart := [c for c in found["unlike"] if c["same"] is same]:
+            groups = digest.unlike_groups(data, apart)
+            for what, why, items in groups:
+                reasons[against, kind_of(why)] += items
+            said = "".join(f"<li>Not comparable {esc(what)}: {esc(why)}. {plural(len(items), 'number')}: "
+                           f"{esc(listing(dict.fromkeys(row_label(c['row']) for c in items)))}.</li>" for what, why, items in groups)
+            details.append(f"<h3>Not comparable with {against}: {len(apart)}</h3><ul>{said}</ul>")
+    if found["ways"]:
+        reasons[dict(AGAINST)[True], "measured in a new way"] += found["ways"]
+        said = "".join(f"<li>{esc(words)} {plural(len(items), 'number')}: {esc(listing(dict.fromkeys(row_label(c['row']) + ', ' + c['runtime'] for c in items)))}.</li>"
+                       for words, items in digest.way_groups(data))
+        details.append(f"<h3>Measured in a new way, not compared with earlier numbers: {len(found['ways'])}</h3><ul>{said}</ul>")
+    if not reasons:
+        return []
+    count = collections.Counter()
+    for (against, _), items in reasons.items():
+        count[against] += len(items)
+    line = ", ".join(f"{plural(n, 'number')} with {against}" for against, n in sorted(count.items(), key=lambda one: one[0] != AGAINST[0][1]))
+    rows = "".join(
+        f"<tr><td><b>{len(items)}</b></td><td>{esc(against)}</td><td>{esc(why)}</td>"
+        f"<td>{esc(', '.join(f'{rt} {n}' for rt, n in collections.Counter(c['runtime'] for c in items).most_common()))}</td></tr>"
+        for (against, why), items in sorted(reasons.items(), key=lambda one: (one[0][0] != AGAINST[0][1], -len(one[1]), one[0])))
+    return [f'<h3>Not comparable: {esc(line)}</h3><div class="scroll"><table class="changes"><thead><tr><th>Numbers</th>'
+            f'<th>Not comparable with</th><th>Why</th><th>Runtime</th></tr></thead><tbody>{rows}</tbody></table></div>',
+            '<details><summary>Each of them, and what differs</summary>', *details, '</details>']
 
 
 def change_block(data, heading, items):

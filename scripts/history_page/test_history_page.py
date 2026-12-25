@@ -2458,6 +2458,16 @@ class HistoryPage(unittest.TestCase):
         self.assertNotIn("Not comparable", self.digest()[0])       # it stays another file: said once in the text
         self.assertIn("Not comparable with v0.20.0", self.page())
 
+    def test_what_was_not_compared_is_one_line_with_a_table(self):
+        """The tables stand first; each comparison that was not made, comes after them."""
+        self.results.session("2026-12-02", [("litert-lm-cpu", "v1.4.0", 20, 200, {"sha": "a" * 64})], run="0001")
+        self.results.session("2026-12-09", [("litert-lm-gpu", version, 100, 1000) for version in ("v1.4.0", "v1.5.0")] + [("litert-lm-cpu", "v1.5.0", 20, 200, {"sha": "b" * 64})], run="0002")
+        section = self.page().split('<section id="changed">')[1].split("</section>")[0]
+        self.assertIn("<h3>Not comparable: 3 numbers with the version before</h3>", section)
+        self.assertIn("<td><b>3</b></td><td>the version before</td><td>the model file is another one</td><td>LiteRT-LM 3</td>", section)
+        places = [section.index(words) for words in ("No change is certain", "<h3>Not comparable", "Each of them", "Not comparable with v1.4.0")]
+        self.assertEqual(places, sorted(places))
+
     def test_two_files_are_compared_where_they_differ_in_nothing_that_the_task_reads(self):
         """A fixed count of made-up tokens reads no chat template, a real prompt does."""
         marks = dict.fromkeys((*page_module.measured_files.PARTS, "large weights"), "0")
@@ -2616,7 +2626,7 @@ class HistoryPage(unittest.TestCase):
             if reason:
                 for shown in (text, self.changed_part(self.page())):
                     self.assertIn("othing changed among the numbers that could be compared", shown)
-                    self.assertEqual(shown.count(reason), 1, shown)
+                    self.assertEqual(shown.split("<details>")[-1].count(reason), 1, shown)
                 if changes["not_comparable"]:
                     self.assertIn(f"Not comparable with earlier runs: LiteRT-LM v0.21.0 on the Galaxy S26 (cloud), GPU, 2 numbers: {reason}.", text)
 
