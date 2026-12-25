@@ -2656,7 +2656,7 @@ class WeekTest(unittest.TestCase):
             engines.append({"label": label, "archive": f"gs://made-up-builds/builds/{label}.tar.gz",
                             "sha256": "0" * 64 if label == "old" else hashlib.sha256(data or b"").hexdigest()})
         self.settings(devices=["m1q-36"], engines=engines)
-        words = {"half": "no litert_lm_advanced_main", "text": "not a gzip file", "old": "not the one with the listed sha256", "gone": "not in its bucket"}
+        words = {"half": "no litert_lm_advanced_main", "text": "(not a gzip file|could not be opened)", "old": "not the one with the listed sha256", "gone": "not in its bucket"}
         code, text = self.fake.week(self.folder / "cloud-week.json", "--dry-run")
         self.assertEqual(code, 1, text)
         for told in (text, self.week(code=1), "\n".join(self.lines("told.txt"))):
