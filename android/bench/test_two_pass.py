@@ -6,7 +6,7 @@ gate, and llama_two_pass.sh itself against a stand-in for llama-server. No phone
   python3 android/bench/test_two_pass.py
 
 The checks of llama_two_pass.sh need mksh and toybox, a phone's shell and tools: TWO_PASS_PHONE_TOOLS names a folder with
-toybox's cat, grep, kill, nc, rm and sleep and mksh as sh. Without it they are skipped, and the run says so.
+toybox's cat, grep, kill, nc, rm, sleep and tail and mksh as sh. Without it they are skipped, and the run says so.
 """
 import contextlib
 import datetime
@@ -664,6 +664,7 @@ while True:
         c.sendall(b"HTTP/1.1 400 Bad Request\\r\\n\\r\\n{}"); c.close(); continue
     c.sendall(b"HTTP/1.1 200 OK\\r\\n\\r\\n")
     if mode == "die" and n == 2: os._exit(9)
+    if mode == "die-late" and n == 2: c.close(); time.sleep(0.2); os._exit(9)
     for i in range({"slow": 600, "long": 30}.get(mode, 5)):
         if select.select([c], [], [], 0.1)[0] and c.recv(1) == b"":
             print("srv stop: cancel task", flush=True); break
@@ -787,6 +788,7 @@ class Script(unittest.TestCase):
                                  ("never-ready", 2, "the server did not say where it listens within 2 s"),
                                  ("slow", 2, "pass 1 was not complete after 2 s"),
                                  ("die", 20, "the server ended in pass 2"),
+                                 ("die-late", 20, "the server ended in pass 2"),
                                  ("refuse", 20, "pass 1 was refused: HTTP/1.1 400 Bad Request")):
             with self.subTest(mode):
                 code, _, (_, launch) = self.finish(*self.start(mode, limit=limit))

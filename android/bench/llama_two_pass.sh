@@ -208,6 +208,8 @@ while [ $n -lt "$PASSES" ]; do
   wait $CLIENT_PID
   CLIENT_PID=
   echo "===TWO_PASS pass $n end $END==="
+  # an answer that breaks off: a server that ends closes its connection a moment before it is gone
+  case $(tail -c 64 "${OUT}_$n.out" 2>/dev/null) in *"[DONE]"*) ;; *) sleep 0.5 ;; esac
   kill -0 $SERVER_PID 2>/dev/null || fail "the server ended in pass $n"
   HEAD=
   IFS= read -r HEAD <"${OUT}_$n.out"
