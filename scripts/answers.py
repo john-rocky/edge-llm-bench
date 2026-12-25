@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Count right answers for one model or fill the gaps beside the speeds on the results page."""
 import argparse
+import contextlib
 from collections import Counter
 import importlib.util
 import itertools
@@ -10,6 +11,7 @@ import os
 from pathlib import Path
 import shlex
 import shutil
+import signal
 import sys
 import tempfile
 import time
@@ -86,7 +88,7 @@ def older_file(line, runtime, sha, sizes):
                 shards=1, suffix="__" + sha[:12], approximate=not size, bytes=size or int(names.model_size(line["model"]) * 1e9))
 
 
-def missing(lines, models):
+def missing(lines, models, include_counted=False, questions=maths.COUNT):
     by_content = {}
     for model in models:
         for f in model["files"]:
@@ -97,8 +99,11 @@ def missing(lines, models):
     files, seen, sizes = [], set(), stored_sizes()
     unavailable = Counter()
     for line in lines:
-        if not line["current"]["decode_tps"] or asked.count(line):
+        if not line["current"]["decode_tps"]:
             continue
+        if not include_counted and (count := asked.count(line)):
+            if questions == maths.COUNT or asked.is_full(count["record"]):
+                continue
         rt = asked._runtime(line)
         for sha in sorted(asked.contents_of(line)):
             content = asked.content_key(line, sha)
@@ -221,6 +226,8 @@ def measure(f, args, setup, pairs, deadline):
             f["weight_sha"] = weight
     setup.out = args.out
     setup.results = getattr(args, "results", maths.RESULTS)
+    setup.keep_empty = bool(args.file_plan)
+    setup.stopping = getattr(args, "stopping", None)
     return maths.measure(f, path, setup, pairs, deadline)
 
 
@@ -301,15 +308,27 @@ def arguments(argv):
     schedule.add_argument("--install-schedule", action="store_true", help="on a Mac, run --missing each night at 01:00")
     schedule.add_argument("--remove-schedule", action="store_true", help="remove the Mac schedule for counts")
     parser.add_argument("--dry-run", action="store_true")
+    parser.add_argument("--inventory", type=Path, help="write the eligible --missing files as JSON")
+    parser.add_argument("--include-counted", action="store_true", help="include published files in the inventory")
+    parser.add_argument("--file-plan", type=Path, help="ask one inventory entry from a verified local directory")
+    parser.add_argument("--results", type=Path, default=maths.RESULTS, help="folder for full records")
     parser.add_argument("--hours", type=float, help="time for --missing or all questions, in hours")
     parser.add_argument("--max-gb", type=float, help="largest file for --missing, in GB")
     args = parser.parse_args(argv)
     args.again = shlex.join(["./bench", "answers", *(sys.argv[1:] if argv is None else argv)])
     if (args.install_schedule or args.remove_schedule) and (not args.missing or args.dry_run or sys.platform != "darwin"):
         parser.error("use the schedule with --missing on a Mac, without --dry-run")
+    if (args.inventory or args.file_plan) and not args.missing:
+        parser.error("--inventory and --file-plan require --missing")
+    if args.inventory and (args.file_plan or args.install_schedule or args.remove_schedule):
+        parser.error("use --inventory on its own with --missing")
+    if args.file_plan and (args.install_schedule or args.remove_schedule):
+        parser.error("use --file-plan without the schedule")
+    if args.include_counted and not args.inventory:
+        parser.error("--include-counted requires --inventory")
     if args.missing and args.runtime:
         parser.error("--runtime selects files of a named model")
-    if args.missing and args.questions == maths.ALL:
+    if args.missing and args.questions == maths.ALL and not (args.file_plan or args.inventory):
         parser.exit(2, "--missing by itself asks 300 questions.\n")
     if not 1 <= args.questions <= maths.COUNT and args.questions != maths.ALL:
         parser.error("give 1 to 300 questions for a model, or all (1319)")
@@ -320,7 +339,8 @@ def arguments(argv):
         parser.error("--hours takes a non-negative number with --missing or all questions")
     if args.max_gb is not None and (not args.missing or not math.isfinite(args.max_gb) or args.max_gb < 0):
         parser.error("--max-gb takes a non-negative number with --missing")
-    if maths.RESULTS.resolve() in (args.out.resolve(), *args.out.resolve().parents):
+    if any(folder.resolve() in (args.out.resolve(), *args.out.resolve().parents)
+           for folder in (maths.RESULTS, args.results)):
         parser.error("keep work files outside results/school-maths")
     if args.max_gb is None:
         args.max_gb = math.inf
@@ -347,6 +367,39 @@ def main(argv=None):
             return 0
         if not args.device:
             raise ValueError("this computer is not one that compare can measure")
+        if args.file_plan:
+            f = json.loads(args.file_plan.read_text(encoding="utf-8"))
+            if f["file"] and (Path(f["file"]).is_absolute() or ".." in Path(f["file"]).parts):
+                raise ValueError("model path escapes its folder")
+            if why := unavailable(f, args):
+                raise ValueError(why)
+            if args.dry_run:
+                return 0
+            f["source_directory"] = Path(f["source_directory"])
+            if not compare.verified_source(f, f["source_directory"]):
+                raise ValueError("model contents do not match the plan")
+            f["estimate"] = time_needed(f, args)
+            with tempfile.TemporaryDirectory() as temp:
+                stopped = False
+
+                def stop(*_):
+                    nonlocal stopped
+                    stopped = True
+
+                old = signal.signal(signal.SIGTERM, stop)
+                args.stopping = lambda: stopped
+                try:
+                    return run([f], args, deadline, Path(temp))
+                finally:
+                    signal.signal(signal.SIGTERM, old)
+        if args.inventory:
+            with contextlib.redirect_stdout(sys.stderr):
+                files, _ = missing(page_lines(), model_list.load()["models"], args.include_counted, args.questions)
+                compiled = model_list.compiled_ids()
+                eligible = [dict(f, model_id=model_list.catalog_id(f, compiled), seconds=maths.estimate(f, [], args.questions))
+                            for f in files if not unavailable(f, args)]
+            args.inventory.write_text(json.dumps(eligible) + "\n", encoding="utf-8")
+            return 0
         if args.missing:
             asked.counted.cache_clear()
             files, any_missing = missing(page_lines(), model_list.load()["models"])

@@ -4,6 +4,7 @@ import hashlib
 import io
 import json
 from pathlib import Path
+import signal
 import sys
 import tempfile
 from types import SimpleNamespace
@@ -474,6 +475,49 @@ class Answers(unittest.TestCase):
                         dict(record, right=record["right"][:-1]), dict(record, questions=maths.question_info(300))):
             with self.assertRaises(ValueError):
                 maths.checked(maths.line(invalid).encode(), known)
+
+    def test_file_plan_uses_the_mlx_folder_hash(self):
+        folder = self.root / "mlx-folder"
+        folder.mkdir()
+        for name in ("config.json", "tokenizer_config.json", "tokenizer.json", "model.safetensors"):
+            (folder / name).write_text("{}")
+        key = check.content_key(folder)
+        file = dict(self.files[-1], file="", sha256=key, source_directory=str(folder))
+        self.assertEqual(file["runtime"], "mlx-swift")
+        plan = self.root / "file-plan.json"
+        plan.write_text(json.dumps(file))
+        self.command("--missing", "--backend", "gpu", "--file-plan", str(plan))
+        path, = self.results.glob("*/*.jsonl")
+        record = maths.checked(path.read_bytes(), {key})
+        self.assertEqual(record["sha256"], key)
+        self.assertNotIn("sha256_of", record)
+
+    def test_file_plan_all_questions_resumes_after_hours_and_term(self):
+        prompts = self.all_questions()
+        file = dict(self.files[0], shards=1, source_directory=str(self.root))
+        (self.root / file["file"]).write_text(file["file"])
+        plan = self.root / "file-plan.json"
+        plan.write_text(json.dumps(file))
+        args = ("--missing", "--file-plan", str(plan), "--questions", "all")
+        self.cost = 6
+        self.assertIn("Left to ask", self.command(*args, "--hours", "0.502"))
+        self.assertEqual(self.prompts, prompts[:301])
+        self.assertEqual([len(r["right"]) for r in self.full_results().values()], [300])
+        reply = self.reply
+
+        def term_after_reply(prompt):
+            said = reply(prompt)
+            if len(self.prompts) == 318:
+                signal.raise_signal(signal.SIGTERM)
+            return said
+
+        with patch.object(self, "reply", term_after_reply):
+            self.assertIn("301 replies already saved", self.command(*args, code=130))
+        self.assertEqual(self.prompts, prompts[:318])
+        self.assertEqual([len(r["right"]) for r in self.full_results().values()], [300])
+        self.assertIn("318 replies already saved", self.command(*args, "--hours", "2"))
+        self.assertEqual(self.prompts, prompts)
+        self.assertEqual(sorted(len(r["right"]) for r in self.full_results().values()), [300, 1319])
 
 
 if __name__ == "__main__":

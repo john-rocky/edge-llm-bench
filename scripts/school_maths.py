@@ -262,6 +262,8 @@ def measure(file, path, args, pairs, deadline):
     def remaining():
         nonlocal started
         for pair in pairs[len(rows):]:
+            if getattr(args, "stopping", None) and args.stopping():
+                raise KeyboardInterrupt
             if n == ALL:
                 # A night's budget can leave questions for another night.
                 if time.monotonic() + estimate(file, rows, len(rows) + 1) > deadline:
@@ -274,7 +276,7 @@ def measure(file, path, args, pairs, deadline):
             yield pair
 
     def save(reply):
-        if not reply["text"].strip() and not reply["full"]:
+        if not reply["text"].strip() and not reply["full"] and not getattr(args, "keep_empty", False):
             raise ValueError("the program returned no answer")
         elapsed = time.monotonic() - started
         row = dict(text=reply["text"], full=reply["full"], day=datetime.date.today().isoformat(), seconds=elapsed)
