@@ -190,7 +190,7 @@ class Started:
         sys.stderr.flush()
         return (500.0 if self.gpu else 50.0) * (0.5 if self.runs == 1 else float(os.environ["STAND_IN_SPEED"]))
 class Benchmark(Started):
-    def __init__(self, model, prefill_tokens, decode_tokens, **rest):
+    def __init__(self, model, prefill_tokens, decode_tokens, prompt=None, **rest):
         assert (prefill_tokens, decode_tokens) == (1024, 256)
         super().__init__(model, **rest)
     def _get_or_create_engine(self): self.opened = time.perf_counter()
@@ -903,6 +903,15 @@ class CompareTest(Temporary):
             code, again, err = self.report(name)
             self.assertEqual((code, err), (0, ""))
             self.assertIn(again.strip(), out)
+
+    def test_the_report_names_the_text_that_litert_read(self):
+        code, out, err = self.compare("--native-prompt", "text")
+        self.assertEqual((code, err), (0, ""), out)
+        names = [line.split(" | ")[0][2:] for line in out.splitlines() if line.startswith("| l")]
+        self.assertEqual(names, ["litert-lm-gpu", "llama.cpp-cuda", "litert-lm-cpu", "llama.cpp",
+                                 "litert-lm-gpu native-prompt=text", "llama.cpp-cuda", "litert-lm-cpu native-prompt=text", "llama.cpp"])
+        self.assertIn(f"\nIn {pc.NATIVE}, LiteRT-LM read a text (native-prompt=text) and llama.cpp synthetic tokens. ", out)
+        self.assertNotIn("has a prompt of synthetic tokens", out)
 
     def test_what_the_page_reads_of_a_start(self):
         """Passes 2 to 4 of each start, and when LiteRT-LM's first token was there at the latest: its engine counts from the moment it

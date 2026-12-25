@@ -814,7 +814,8 @@ def report(directory, manifest):
         print("|---|---|---:|---:|---:|---:|---:|---|---|---|")
         sides, settings, passes = {}, {}, {}
         for cell in cells:
-            runtime, mid, *_ = cell
+            runtime, mid, _, *prompt = cell
+            name = " ".join((runtime, *prompt))
             mine = [start for start in starts.values() if start.cell == cell]
             file, how = files[runtime, mid], [start.how for start in mine]
             tail = f"{file['ref']} | {compare.bit_label(file['bits'])}"
@@ -825,14 +826,14 @@ def report(directory, manifest):
             if manifest.get("asks") and mine and runtime not in kept:
                 why = "no number: it did not answer the short questions"
             if why:
-                print(f"| {runtime} | {where} | - | - | - | - | 0 | {why} | {tail} |")
+                print(f"| {name} | {where} | - | - | - | - | 0 | {why} | {tail} |")
                 problems[cell] = why.removeprefix("no number: ")
                 continue
             whole = render_leaderboard.arm_row(every[cell]) if every[cell] else None
             if whole is None or cell in refused:
                 own = whole and (refused.get(cell) == compare.TEXT_FAILED or task == TEXT and whole["text_checked_n"])
                 why = compare.text_label(whole, flags=True) if own else refused.get(cell, "no number: it did not run")
-                print(f"| {runtime} | {where} | - | - | - | - | 0 | {why} | {tail} |")
+                print(f"| {name} | {where} | - | - | - | - | 0 | {why} | {tail} |")
                 if refused.get(cell) != compare.TEXT_FAILED:
                     problems.setdefault(cell, compare.UNFINISHED)
                 continue
@@ -853,7 +854,7 @@ def report(directory, manifest):
                 short[cell] = len(counts)
             if not counts:
                 lost = "-" if quiet else "busy"
-                print(f"| {runtime} | {where} | {lost} | - | {lost} | - | 0 | {check} | {tail} |")
+                print(f"| {name} | {where} | {lost} | - | {lost} | - | 0 | {check} | {tail} |")
                 continue
             passes[runtime] = render_leaderboard.arm_row([row for start in valid.values() for row in start.runs])
             arm = arms[cell] = compare.with_replies(compare.warm_arm(counts), cell, told, starts=True)
@@ -863,7 +864,7 @@ def report(directory, manifest):
             words = render_leaderboard.note_beside(words)
             prefill, decode = compare.marked_speeds(arm, arm["warm"], compare_screen.rough_speeds(arm, "starts"))
             spreads = [number(arm[name]) if len(counts) > 1 else "-" for name in ("prefill_spread", "spread")]
-            print(f"| {runtime} | {where} | {prefill} | {spreads[0]} | {decode}{words} | {spreads[1]} | {arm['warm_n']} | {check} | {tail}{render_leaderboard.sampler_detail(arm)} |")
+            print(f"| {name} | {where} | {prefill} | {spreads[0]} | {decode}{words} | {spreads[1]} | {arm['warm_n']} | {check} | {tail}{render_leaderboard.sampler_detail(arm)} |")
         compare.print_table_notes(passes.values())
         if rounds < STARTS:
             print(ONE_START)
@@ -1134,7 +1135,9 @@ def notes(directory, manifest, records, starts, turned):
         for line in failures.read_text(encoding="utf-8").splitlines():
             once_more = any(line.startswith(f"{cell[0]} {cell[2]}, start {number}: ") for cell, number in again)
             print(f"Failed: {line}{'. It ran once more.' if once_more else ''}")
-    print(f"{NATIVE} has a prompt of synthetic tokens, so there is no text to check." + (
+    text = any(cell[2] == NATIVE and "native-prompt=text" in cell[3:] for cell in compare.requested_cells(manifest))
+    print((f"In {NATIVE}, LiteRT-LM read a text (native-prompt=text) and llama.cpp synthetic tokens. No reply is kept, so there is no text to check." if text
+           else f"{NATIVE} has a prompt of synthetic tokens, so there is no text to check.") + (
         "" if left_out(manifest, TEXT) else f" {TEXT} asks a question. Its text check looks for empty, looping and off-topic replies. "
                                             "It does not judge whether the answer is right."))
     print(foot(manifest.get("starts", 1) if turned else 1))
