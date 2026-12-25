@@ -3069,6 +3069,17 @@ class BandwidthRegistry(unittest.TestCase):
             got = bench_common.artifact_entry(e["arm"], e["model_id"], e["platform"], "", e["since"], device=e.get("device") or "", session_file=name)
             self.assertEqual((got or {}).get("bytes"), e["bytes"], (e["arm"], e["platform"], e["files"]))
 
+    def test_the_sizes_are_read_once_for_each_state_of_the_file(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = os.path.join(tmp, "artifact-bytes.json")
+            for size, much in ((7, ""), (8, " ")):
+                pathlib.Path(path).write_text(json.dumps({"sizes": {"a": {"bytes": size}}}) + much)
+                with patch.object(bench_common, "ARTIFACT_BYTES_JSON", path), patch.object(bench_common, "_load_json", wraps=bench_common._load_json) as read:
+                    self.assertEqual([bench_common.size_by_sha256(x) for x in ("a", "b", "a")], [size, None, size])
+                self.assertEqual(read.call_count, 1)
+            with patch.object(bench_common, "ARTIFACT_BYTES_JSON", os.path.join(tmp, "none.json")):
+                self.assertIsNone(bench_common.size_by_sha256("a"))
+
     def test_what_our_program_read_stands_beside_the_ceiling(self):
         read, card = bench_common.bandwidth_beside(self.PC)
         self.assertTrue(read.startswith("Read by our own program on 2026-12-23, best of 15 windows: 80.4 GB/s with 12 threads (mean 79.8)."))

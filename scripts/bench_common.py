@@ -417,7 +417,7 @@ def _artifacts_of(path, changed, size):
 
 
 def _artifacts(arm, model_id):
-    """ARTIFACT_BYTES_JSON, and its entries for an engine and a model in the file's order. Read once for each state of the file: the orders ask some 25,000 times."""
+    """ARTIFACT_BYTES_JSON, and its entries for an engine and a model in the file's order. Read once for each state of the file: the orders ask some 25,000 times, and a summary 16,000 times."""
     try:
         state = _os.stat(ARTIFACT_BYTES_JSON)
     except OSError:
@@ -507,7 +507,7 @@ def artifact_entry(arm: str, model_id: str, platform: str = "",
 def size_by_sha256(sha256):
     """The bytes of the model file with exactly this content ("sizes" in models/artifact-bytes.json), for records that do not say
     how large their file is; None = not listed. The size alone: how much of the file a step reads is not known, so no bandwidth."""
-    return (_load_json(ARTIFACT_BYTES_JSON).get("sizes", {}).get(sha256) or {}).get("bytes")
+    return (_artifacts("", "")[0].get("sizes", {}).get(sha256) or {}).get("bytes")
 
 
 def artifact_bytes(arm: str, model_id: str, platform: str = "",
