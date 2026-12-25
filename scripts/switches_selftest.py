@@ -100,6 +100,8 @@ class World:
         self.env = {k: v for k, v in os.environ.items() if not k.startswith(("GIT_", "BENCH_", "DASHBOARD_POST_"))}
         self.env.update(HOME=self.home, CLOUD_LOG=self.cloud, FAKE_RED_LOG=self.at("red.txt"), STUB_MARKER=self.published,
                         PATH=os.pathsep.join([self.at("bin"), "/usr/bin", "/bin", "/usr/sbin", "/sbin"]))
+        # nobody listens there: what asks for the newest releases gets a refusal at once, whatever this computer reaches
+        self.env.update({name: "http://127.0.0.1:9" for name in ("http_proxy", "https_proxy", "HTTP_PROXY", "HTTPS_PROXY")}, no_proxy="", NO_PROXY="")
         # a clone's programs are compiled at their first start and kept, also where the caller asks for no bytecode
         self.env.pop("PYTHONDONTWRITEBYTECODE", None)
         self.make_public(tree)
