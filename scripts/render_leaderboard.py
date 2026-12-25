@@ -3299,13 +3299,13 @@ def _package_size(plat, task, one, metric):
 
 
 def _form_size(form):
-    """How the words go on after "another public form of X": the size of an Answer, infinity where it is faster and by how much is not said. most: the form ran in another task
-    alone, and no word calls the size measured here."""
+    """How the words go on after "another public form of X": the size of an Answer, infinity where it is faster and by how much is not said. most, foreign: the form did not run
+    in this task or with this model. Its size is a calculation then, and the words name none."""
     names = ", ".join((x.get("name") or x["form"]) for x in form.used)
     if form.foreign:
         return "is a lighter file that has not been run here"
     if form.most:
-        return f"may be up to {form.factor:g} times as fast here ({names}): it was measured in another task"
+        return f"may be faster here too ({names}): it was measured in another task"
     return f"was measured here, up to {form.factor:g} times as fast ({names})" if form.factor < math.inf else f"was measured to be faster here ({names})"
 
 
@@ -3324,10 +3324,10 @@ def form_notes(plat, task, one, metric, ahead=""):
         if says := getattr(note, "says", ""):
             out.append(says + (f"; {ahead} is ahead even so" if ahead and note.size else ""))
             continue
-        size, newer = note.size and f"up to {note.size:g} times as fast", note.name == note.line["release"].partition("=")[0]
+        size, newer = note.size and note.by != "bound" and f"up to {note.size:g} times as fast", note.name == note.line["release"].partition("=")[0]
         out.append((f"a newer public version of {name} exists ({note.name})" if newer else f"another public form of {name} may be faster ({note.name})") + (
             "; not measured here yet" if not size else f"; its maker says {size}; not measured here yet" if note.by == "maker" else
-            f"; with another model, text, phone or release it was {size}; not measured here yet" if note.by == "elsewhere" else f"; it can be {size}; not measured here yet"))
+            f"; with another model, text, phone or release it was {size}; not measured here yet"))
     return list(dict.fromkeys(out))
 
 

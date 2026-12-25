@@ -1773,7 +1773,9 @@ class SameState(unittest.TestCase):
             ("Another form of MLX (its Python package); for this model the comparison reads its Swift package", "the comparison uses another form"),
             ("a slower form of MLX (its Swift package); the comparison reads its Python package", "a slower form of the same runtime"),
             ("A faster public form of llama.cpp is known; it has not been measured here yet. The form: a file with 4 bits", "a faster form not measured here"),
-            ("another public form of MLX may be up to 1.2 times as fast here (Python): it was measured in another task", "another form may be faster"),
+            ("another public form of MLX may be faster here too (Python): it was measured in another task", "another form may be faster"),
+            ("another public form of llama.cpp is a lighter file that has not been run here", "lighter file not run here"),
+            ("another public form of MLX was measured here, up to 1.2 times as fast (Python)", "another form measured faster"),
             ("no more than 30 % apart, and one program has been that far from itself here inside one set of runs", "too near to tell"),
             ("not measured alike (two sets of runs, and nobody has counted how far two of them differ here); the lead is larger", "measured in different sets of runs"),
             ("not measured alike (the cores were not recorded); the lead is larger", "CPU cores not recorded"),
@@ -2258,7 +2260,7 @@ class SameState(unittest.TestCase):
         line = {"id": "light", "name": "the lighter file", "package": "-", "release": "b13368"}
         note = board.form_answers.Note(line, "the lighter file", None, "")
         form = lambda plat, task, one, metric: board.form_answers.Answer(1.157, [line], [note], True) if one[0] == "llama.cpp" and metric == "decode_tps" else board.form_answers.Answer(1, [], [])  # noqa: E731
-        words = "another public form of llama.cpp may be up to 1.157 times as fast here (the lighter file): it was measured in another task"
+        words = "another public form of llama.cpp may be faster here too (the lighter file): it was measured in another task"
         with patch.object(board, "form_answer", form):
             for ours, want in ((112, None), (130, 0)):
                 pair = [(arm, board.with_questions(cell("mac", arm, (v - .1, v, v + .1), LONG, cold=False, minutes=range(n, 9, 2), os_version="27.0")[1], {}, []))
@@ -2267,6 +2269,16 @@ class SameState(unittest.TestCase):
                 said = board.order_notes("mac", LONG, *pair, "decode_tps") if got else board.not_ranked("mac", LONG, *pair)
                 self.assertEqual((got and got[0], [s for s in said if "lighter" in s]), (want, [words + "; the lead is larger" if got else words]), said)
             self.assertEqual(board.form_notes("mac", LONG, pair[1], "decode_tps"), ["another public form of llama.cpp may be faster (the lighter file); not measured here yet"])     # the number by itself
+
+    def test_a_size_that_nobody_measured_is_in_no_words(self):
+        """A bound is a calculation: the note names the form and no number. A size that its maker or another model gave is said with where it comes from."""
+        line = {"id": "light", "name": "the lighter file", "package": "-", "release": "b13368"}
+        for by, words in (("bound", "; not measured here yet"), ("maker", "; its maker says up to 1.15 times as fast; not measured here yet"),
+                          ("elsewhere", "; with another model, text, phone or release it was up to 1.15 times as fast; not measured here yet")):
+            got = board.form_answers.Answer(1, [], [board.form_answers.Note(line, "the lighter file", 1.15, by)])
+            with patch.object(board, "form_answer", lambda *args: got):
+                self.assertEqual(board.form_notes("mac", LONG, cell("mac", "llama.cpp", [100] * 3, LONG), "decode_tps"),
+                                 ["another public form of llama.cpp may be faster (the lighter file)" + words])
 
     def test_what_other_programs_cost_on_a_processor_goes_by_machine_engine_and_threads(self):
         """The slower side owes the largest loss on record for its machine, engine, threads, number, task and cores, times the usual 5 %; the faster one owes nothing."""
