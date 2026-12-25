@@ -34,7 +34,8 @@ WITHHELD_HEAD = "# Measured in this run and not in this folder's data, one per l
 # that was lost. Every other row finding reads the same however often the row is measured (the same build, prompt or
 # file does the same thing again): the row stays back and a person decides
 REPEAT = ("prefill-drop", "failures", "partial", "flagged")
-PERSON = ("text-fail", "reply-empty", "reply-loop", "reply-off-task", "prompt-tokens", "prompt-newtag", "gen-budget",
+MODEL_FILE = ("file-unknown", "file-name", "file-label")
+PERSON = MODEL_FILE + ("text-fail", "reply-empty", "reply-loop", "reply-off-task", "prompt-tokens", "prompt-newtag", "gen-budget",
           "invalid-decode", "model-sha-source", "flagged-text", "engine-stamp", "reply-cut", "reply-count")
 # of these, what one row's replies say. It is no word about the speed of the machine, on which a run's admission rests.
 # A token count that does not fit its reply (reply-count) is one: the decode speed comes from it
@@ -50,9 +51,12 @@ WORDS = {"prefill-drop": "prompt speed far below its last run", "failures": "a r
          "engine-stamp": "another engine build than the one named", "left-out": "left out part way through the run",
          "release-down": "its release failed on other rows of this run"}
 # the rules of a record that does not agree with its log, its file or its clock (scripts/record_truth.py)
-TRUTH = ("file-unknown", "file-name", "file-label", "engine-file", "engine-log", "engine-place", "speed-log", "speed-time", "memory-size",
+TRUTH = MODEL_FILE + ("engine-file", "engine-log", "engine-place", "speed-log", "speed-time", "memory-size",
          "prompt-cut", "two-clocks", "changed-midway")
 WORDS.update(dict.fromkeys(TRUTH, "its record does not agree with its log or its file"))
+WORDS.update({"file-unknown": "the model file has different bytes under the same name",
+              "file-name": "the model file does not match the name in the row",
+              "file-label": "the model file does not match the quantization label in the row"})
 # a run of a release beside the pinned one that gave nothing to read. TOGETHER rows of one release with one of these, or a
 # line that was left out (session_check.py left_out), are the release: all its rows stay out, the sound ones too. A row
 # without a record and without a line in FAILURES.txt never started ("partial"): that says nothing about the release
@@ -306,10 +310,11 @@ def plan(results, dirs):
     """The findings of one sitting (session_check.py's dirs[]) over its dirs ({name: Dir}) -> Plan. The whole sitting
     stays for a FAIL, for a finding about anything but rows, for one that names no row of the dir, for one about the
     row its admission rests on (but for a launch it lost when the others were enough: anchor_stands), and when TOGETHER rows
-    of one build fell. A finding whose every row is one of a release
-    beside the pinned one is that release's, whatever its rule: its rows stay, and all rows of a release that is down
+    of one build fell or TOGETHER rows of one runtime have model file findings. Otherwise, a finding whose every row is one
+    of a release beside the pinned one is that release's: its rows stay, and all rows of a release that is down
     (DOWN). It says nothing about a pinned number, so it never holds one."""
     whole, rows, fell, stands = [], collections.OrderedDict(), collections.defaultdict(set), []
+    files = collections.defaultdict(set)
     # a DDP unit's sitting has no anchor (each run carries its own cap marks): its rows are judged as rows
     anchors = {d.anchor_group() for d in dirs.values() if d.session.get("platform") != "ddp"}
     for r in results:
@@ -341,12 +346,14 @@ def plan(results, dirs):
             # a doubt about a reply's end keeps back that row and never more; the other findings about replies do so where a run is its
             # own measure (own_anchor: its first rows read the same at its end) and names no row of an anchor
             by_row = rule == "reply-cut" or rule in REPLY and d.session.get("own_anchor")
-            if not release and not by_row and (None in anchors or anchors & set(groups)):
+            if not (release or by_row) and (None in anchors or anchors & set(groups)):
                 whole.append(f"{d.name}: {f['rule']} on the row the admission rests on")
                 continue
             for g in sorted(groups):
                 row = rows.setdefault(g, Row(g))
                 row.add(rule, detail)
+                if rule in MODEL_FILE:
+                    files[g[0]].add(g)
                 if rule == "prefill-drop":
                     row.fell |= {m["key"] for m in about}
                     for build in {m["build"] for m in about if len(g) == 3}:
@@ -355,6 +362,9 @@ def plan(results, dirs):
     for (arm, build), groups in sorted(fell.items()):
         if len(groups) >= TOGETHER:
             whole.append(f"prefill-drop on {len(groups)} rows of {arm} {build} at once: the build or the device, not the rows")
+    for arm, groups in sorted(files.items()):
+        if len(groups) >= TOGETHER:
+            whole.append(f"model file findings on {len(groups)} rows of {arm} at once: check the copied files and the list")
     if whole:
         return Plan(list(dict.fromkeys(whole)), [])
     asked = [c["group"] for d in dirs.values() for c in d.cells]
@@ -809,7 +819,13 @@ def listing(top, now=None):
             step = f'python3 scripts/dashboard_post.py --let-out {e["id"]} --why "<reason>"'
             if not any(s["files"] for s in e["sittings"]):      # no reading exists: there is nothing to let out
                 nxt, step, back = "a person closes it, or has it measured by hand" if person else nxt, back, ""
-        why = e["why"] + (f"; not settled in {OPEN_DAYS} days" if late and e["status"] == "again" else "")
+        why = e["why"]
+        details = e.get("details", ())
+        if e["kind"] == "row" and set(e.get("rules", ())) & set(MODEL_FILE):
+            details = [t for s in e["sittings"] for t in s.get("details", ())]
+        if details:
+            why += ": " + "; ".join(dict.fromkeys(details))
+        why += (f"; not settled in {OPEN_DAYS} days" if late and e["status"] == "again" else "")
         out.append({"id": e["id"], "device": e.get("device"), "since": e.get("since"), "person": person, "next": nxt,
                     "what": what, "why": why, "finding": about,
                     "step": "   or   ".join(x for x in (step, back) if x) if person or about else ""})

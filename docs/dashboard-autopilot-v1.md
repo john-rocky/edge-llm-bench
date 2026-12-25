@@ -1003,13 +1003,15 @@ rows of dozens.
 **Which rows stay.** A finding names the records it is about. One about rows keeps those rows back: a runtime, a model
 repository and a task, with every file and release of it measured in the same run, so nothing goes out one-sided.
 A release measured beside the pinned one (`beside=<tag>`) is also a row of its own: what is wrong with it alone never keeps
-the pinned row back. The whole sitting still stays for a FAIL, for a finding about the engine, the pair of dirs, the files or
+the pinned row back. A finding about a row's model file (`file-unknown`, `file-name`, `file-label`) holds that row unless
+three rows of its runtime have model file findings, in which case the sitting stays whole.
+The whole sitting still stays for a FAIL, for a finding about the engine, the pair of dirs, other files or
 the session, for one on the row the admission rests on (a DDP unit's sitting has none), for one that names no row, and when
 three rows of one build fell together (`TOGETHER`: that is the build or the device, and it reads the same the next time).
 
-**A release measured beside the pinned one** (`beside=<tag>`) never costs the pinned rows their run, and needs no switch for
-it: a finding whose every row is a release's keeps back that release's rows, whatever the rule. A finding that names no row,
-or a pinned one too, counts as before. When three rows of a release ran and gave nothing to read (a crash, a reply that
+**A release measured beside the pinned one** (`beside=<tag>`) needs no switch to keep its own rows back. A finding whose every
+row is a release's keeps back that release's rows, apart from the sitting-wide model file check above. A finding that names
+no row, or a pinned one too, counts as before. When three rows of a release ran and gave nothing to read (a crash, a reply that
 fails the text check), or the runner left it out part way (`CELL_LEFT_OUT` in `SKIPPED.txt`), the release is down: all its rows
 stay out, the sound ones too, nothing waits for a decision, and its next run is judged by itself. `runner_exit` 1 is the release's when the
 session ran to its end, every line of `FAILURES.txt` names a release and every pinned row has all its launches. The ledger says
@@ -1037,6 +1039,8 @@ The files stay on disk, untracked. A row whose files are all in `HEAD` already i
 | prompt speed, a lost run or row, no steady speed | clean | the new reading stands; the held one is set aside for good and stays named |
 | prompt speed | low again, another speed; or low every other time within 30 days | a person |
 | prompt speed | the same speed, while three rows of that build wait on the device | a person |
+| model file bytes, name or label | the original records pass a later check | the held row goes in |
+| model file bytes, name or label | the finding still holds | a person |
 | broken text, prompt count, budget, invalid decode, unhashed file | anything | a person, from the start: the same build and file read the same twice |
 
 A phone measures held rows again in its next run of the week, in the rerun run (`docs/dashboard-recurring-job-v1.md` §11;

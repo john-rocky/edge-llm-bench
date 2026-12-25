@@ -3474,6 +3474,8 @@ def looked_mark(top, entry):
     dirs it waits for are there. The same mark = nothing changed since the last look."""
     paths = [ALLOW_REL, "scripts/session_check.py", "scripts/held_rows.py", "scripts/dashboard_post.py", "scripts/run_flags.py", "environment.lock.json",
              "android/engine-pins.json", "ops/beside-pins.json"] + [f"results/raw/{os.path.basename(n)}" for n in entry.get("needs") or []]
+    if entry.get("details") or any(rule in held.MODEL_FILE for rule in entry.get("rules", ())):
+        paths += ["scripts/record_truth.py", "models/file-bits.json", "models/tracked-models.json", "models/ortgenai-recipes.json"]
     return " ".join((rev(other.destination(top, p) if p.startswith("results/") else top, f"HEAD:{p}") or "-")[:12] for p in paths)
 
 
@@ -3750,7 +3752,11 @@ def post_checked(top, dirs, sw, args, row, tmp, notes, check_user, busy, branch,
             return      # what HEAD holds is not held: a row of it may still wait, which has an entry of its own
         seen = dirs_of or {n: held.Dir(n, read_session(os.path.join(top, d)), []) for n, d in zip(names, dirs)}
         state = copy.deepcopy(entries)
-        held.put(state, dict(held.sitting_entry(seen, reasons, needs), always=always, sound=always or sound))
+        entry = dict(held.sitting_entry(seen, reasons, needs), always=always, sound=always or sound)
+        details = [f["detail"] for r in results for f in held.live(r["findings"]) if f["rule"] in held.MODEL_FILE]
+        if details:
+            entry["details"] = details
+        held.put(state, entry)
         held.save(top, state)
         remembered.append(True)
 

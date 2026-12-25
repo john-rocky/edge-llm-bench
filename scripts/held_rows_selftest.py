@@ -425,6 +425,12 @@ def plan_cases():
     p = plan(finding("prefill-drop", d, A))
     ok(not p.whole and [r.group for r in p.rows] == [A] and p.rows[0].partners == {new} and len(p.rows[0].files["d1"]) == 2,
        "a pinned row held: the release measured beside it stays too, nothing else")
+    for rule in held.MODEL_FILE:
+        p = plan(finding(rule, d, A))
+        ok(not p.whole and [r.group for r in p.rows] == [A] and p.rows[0].partners == {new} and not p.rows[0].repeat,
+           f"{rule} holds its row and the release measured beside it for a decision")
+        ok(plan(finding(rule, d)).whole and plan(finding(rule, d, anchor)).whole,
+           f"{rule} holds the sitting when it names no row or the admission row")
     # a doubt about one reply: its row alone, also where the row is the anchor's and where the run has none
     for row in (A, anchor):
         p = plan(finding("reply-cut", d, row))
@@ -627,6 +633,57 @@ def not_here_cases(tmp):
     sh(c.top, "git", "push", "-q", "origin", "HEAD:main")
     found_, said = c.public_check(tmp, w)
     ok("partial" in found_, f"one row left out with its records, another that never ran: the number covers the first alone ({found_}; {said})")
+
+
+def model_file_cases(tmp):
+    print("--- the post: doubts about model files")
+    b = Bench(tmp, "model-files")
+
+    def bad_names(dirs, *models):
+        originals = {}
+        for d in dirs:
+            app = os.path.join(b.top, d, "app-path-android")
+            for name in sorted(os.listdir(app)):
+                if name.endswith(".log") and any(f"_fake_{model}_" in name for model in models):
+                    path = os.path.join(app, name)
+                    with open(path) as fh:
+                        originals[path] = fh.read()
+                    write(path, "model: other.litertlm\n" + originals[path])
+        return originals
+
+    w = sitting(b.top, "2026-11-01", rows=(A, B, C))
+    originals = bad_names(w, "ma")
+    code, out = b.post(w)
+    words = "the engine's log opened other.litertlm, the row names ma.litertlm"
+    public = "the model file does not match the name in the row"
+    with open(os.path.join(b.top, w[1], "REVIEW.md")) as fh:
+        review = fh.read()
+    listing = held.listing(b.top)
+    ok(code == 0 and not b.numbers(A) and b.numbers(B) and b.numbers(C) and len(listing) == 1
+       and listing[0]["person"] and "fake/ma" in listing[0]["what"] and words in listing[0]["why"]
+       and "| `file-name` |" in review and words in review
+       and b.named(w[1]) == [f"litert-lm-cpu fake/ma short-chat: {public}"] and public in b.message()
+       and "other.litertlm" not in b.message(), f"one wrong model name keeps only its row, with the finding in the review (exit {code})")
+    for path, original in originals.items():
+        write(path, original)
+    registry = "models/file-bits.json"
+    write(os.path.join(b.top, registry), "{}\n")
+    commit_paths(b.top, "Update the model file registry", registry)
+    next_post = sitting(b.top, "2026-11-02", rows=(D,), tag="x", cells="matrices/other.cells")
+    code, out = b.post(next_post)
+    ok(code == 0 and b.numbers(A) == [("2026-11-01", 100.0)] and not held.listing(b.top) and not b.named(w[1]),
+       f"once its finding clears, the old row goes in with the next post (exit {code})")
+
+    for day, bad, missing, want in (("2026-11-03", ("ma", "mb", "mc"), (), 1),
+                                    ("2026-11-04", ("anchor",), (), 1),
+                                    ("2026-11-05", ("ma",), (B,), 0)):
+        w = sitting(b.top, day, rows=(A, B, C), missing=missing)
+        bad_names(w, *bad)
+        code, out = b.post(w)
+        ok(code == want and (f"{w[1]}/SESSION.json" in b.tree()) == (want == 0)
+           and (want or ({tuple(e["group"]) for e in b.held() if e["kind"] == "row" and e["status"] in held.OPEN}
+                         == {A, B} and (day, 100.0) in b.numbers(C) and (day, 100.0) not in b.numbers(A))),
+           f"model file findings on {', '.join(bad)}, missing {len(missing)}: exit {code}, expected {want}")
 
 
 def post_cases(tmp):
@@ -1660,6 +1717,7 @@ def main():
         checker_cases(tmp)
     if part in ("all", "post"):
         post_cases(tmp)
+        model_file_cases(tmp)
     if part in ("all", "not-here"):
         not_here_cases(tmp)
     if part in ("all", "whole"):
