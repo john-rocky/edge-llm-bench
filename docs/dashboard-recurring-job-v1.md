@@ -3424,6 +3424,12 @@ replaces the tables together. `./bench lines --check` leaves them alone and exit
 1 for a missing line or one more than 10% too narrow, 2 on failure. Check both sets
 it names before deciding whether one belongs in `devices/conditions-left-out.tsv`.
 
+To run this each morning, set `"renew_lines": true` in `ops/autopilot/switch.local.json`.
+It is off by default. Before the morning sheet, the job waits for sessions and the host
+measurement window, takes the post lock and counts the committed records. Only the
+device systems and six comparison tables can go into the separate commit. The usual `push_bench` switch applies.
+A repeat report uses the same daily note. A failed count leaves the posts in place.
+
 For records of your own, run `./bench lines --results DIR`. The folder must hold
 `raw/` and `summary/device-runs.csv`. Keep that summary current. The six files go
 beside `raw/` under their usual names. The page, digest and pair comparisons use

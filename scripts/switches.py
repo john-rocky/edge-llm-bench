@@ -23,7 +23,7 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 SWITCH_REL = "ops/autopilot/switch.json"
 OFF = {"push_bench": False, "push_page": False, "publish": False, "held_rows": False, "page_repo": None,
        "ddp_weekly": False, "ddp_max_sessions": 0, "beside_auto": False, "export_versions": False, "repeat_minutes": 0,
-       "first_night_minutes": 0, "first_day_minutes": 0, "older_beside": False}
+       "first_night_minutes": 0, "first_day_minutes": 0, "older_beside": False, "renew_lines": False}
 NUMBERS = ("ddp_max_sessions", "repeat_minutes", "first_night_minutes", "first_day_minutes")      # 0 is off
 
 # values: every key of OFF; source: {key: the file that set it, None = no file did}; state: "" when the checkout's

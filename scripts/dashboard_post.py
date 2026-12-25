@@ -125,6 +125,7 @@ import held_rows as held  # noqa: E402
 import list_copy  # noqa: E402
 import night_plan  # noqa: E402
 import other_repository as other
+import renew_lines
 import switches  # noqa: E402
 from running_script import process_cwd, script_words  # noqa: E402
 
@@ -144,6 +145,7 @@ SUMMARY_REL = "results/summary"
 # what scripts/build_summary.py writes there, at the end of every `./bench matrix` and in every post: never somebody's change
 BUILT = tuple(f"{SUMMARY_REL}/{name}" for name in ("README.md", "beside-failures.csv", "device-runs.csv", "history.csv", "own-past.json", "quality.csv"))
 FORMER = (f"{SUMMARY_REL}/coverage.md",)     # built until 2026-12-24, now a part of README.md: a checkout from before may hold one
+LINES_SUBJECT = "Renew comparison lines from the posted records"
 SUMMARY_CSV = "results/summary/device-runs.csv"
 SWITCH_KEYS = ("push_bench", "push_page", "publish")
 IN_NOW, HELD_NOW = "in now, held before: ", "held back: "    # the ledger note of rows a post let in, and of those it held back
@@ -385,10 +387,16 @@ def reason_lines(out):
     return short("\n".join(sorted(lines[at:at + 4], key=lambda ln: "rejected]" not in ln)), 400)
 
 
-def puts_in_order(text):
+def puts_in_order(text, path=""):
     """Whether TEXT (a paragraph, a table's line, a row) says which runtime is faster."""
+    # The final field describes conditions (including battery percentages). A campaign
+    # in the preceding fields can name another runtime. Check both parts separately.
+    if path == "devices/conditions-differ.tsv" and text.count("\t") == 16:
+        return any(puts_in_order(part) for part in text.rsplit("\t", 1))
     names = {m.lastgroup for m in RUNTIMES.finditer(text)}
     cells = [c.strip(" *`").lower() for c in re.split(r"[|,\t]", text)]
+    if path == "devices/sittings-differ.json" and text.strip().startswith('"_doc":'):
+        cells = []  # prose about the processor ("place"), not column headings
     return bool(ORDER_HEADING.match(text) or len(cells) > 1 and ORDER_COLUMN & set(cells)
                 or names and ORDER_OF_ALL.search(text) or len(names) > 1 and ORDER_OF_TWO.search(text))
 
@@ -447,13 +455,17 @@ def ranks_runtimes(repo, commits):
             if why:
                 return why
             paths = sorted(commit_paths_changed(repo, sha))
+            if set(paths).intersection(renew_lines.TABLES) and not results_commit(repo, sha):
+                return "only a separate renewal may commit the comparison tables"
             for path in paths:
+                if path in renew_lines.TABLES:
+                    continue
                 if os.path.dirname(path) != SUMMARY_REL and not re.match(r"results/raw/[^/]+/.", path):
                     return f"a post commits its runs and the summary alone ({path})"
                 if STANDINGS_FILE.search(path) or SHOWN_FILE.search(path):
                     return f"a post commits no standings, no page and no picture ({path})"
-            for path, text in added_texts(repo, sha, [p for p in paths if OUR_TEXT.search(p)]):
-                if puts_in_order(text):
+            for path, text in added_texts(repo, sha, [p for p in paths if OUR_TEXT.search(p) or p in renew_lines.TABLES]):
+                if puts_in_order(text, path):
                     text = re.sub(r"[()]", " ", text.replace(";", ","))
                     return f"it puts runtimes in order, and this repository publishes no ranking ({path}: {short(text, 160)})"
         except (OSError, RuntimeError, ValueError, csv.Error, subprocess.SubprocessError) as e:
@@ -503,7 +515,7 @@ def commit_index(top, index, head, branch, msg_file, reset_paths, pushes=False):
     stopped = push_stopped(top, head, new) if pushes else None
     if stopped:
         return None, HOOK_STOPS + reason_lines(stopped), stopped
-    subject = open(msg_file).read().split("\n", 1)[0]
+    subject = Path(msg_file).read_text().split("\n", 1)[0]
     rc, out = git(top, "update-ref", "-m", "commit: " + subject[:200], f"refs/heads/{branch}", new, head)
     if rc != 0:
         return None, f"moved: {short(out, 200)}", None
@@ -2016,6 +2028,9 @@ def results_commit(repo, sha):
     if rc == 0 and subject == COUNT_SUBJECT:
         paths = commit_paths_changed(repo, sha)
         return (subject, paths) if paths and all(map(count_path, paths)) else None
+    if rc == 0 and subject == LINES_SUBJECT:
+        paths = commit_paths_changed(repo, sha)
+        return (subject, paths) if paths and paths <= set(renew_lines.TABLES) else None
     if (rc != 0 or not subject.startswith("results ") or "; text check " not in subject
             or "; cpu-capped counted " not in subject or "; FAILURES: " not in subject
             or not BENCH_SUMMARY_SUFFIX.search(subject)):
@@ -2123,8 +2138,8 @@ def replay(top, base, commits, take, target, work):
     os.makedirs(work)
     index, tree = os.path.join(work, "index"), os.path.join(work, "tree")
     parent, original_parent = target, base
-    replayed, made, last = set(), {}, take[-1][0] if take else None
-    last_speed = next((c for c, subject, _ in reversed(take) if subject != COUNT_SUBJECT), None)
+    replayed, made, no_speeds = set(), {}, (COUNT_SUBJECT, LINES_SUBJECT)       # neither changes the summary
+    last_speed = next((c for c, title, _ in reversed(take) if title not in no_speeds), None)
     for commit, subject, _ in commits:
         if all(commit != c for c, _, _ in take):
             original_parent = commit
@@ -2137,12 +2152,8 @@ def replay(top, base, commits, take, target, work):
         rc, out = git(top, "ls-files", "-u", index=index)
         if rc != 0 or out:
             return None, "the recovery index has unresolved paths"
-        if subject == COUNT_SUBJECT:
+        if subject in no_speeds:
             suffix = ""
-            if commit == last:
-                lines_a = lines_b = git(top, "show", f"{parent}:{SUMMARY_CSV}")[1].count("\n")
-                if git(top, "checkout-index", "-a", "-f", f"--prefix={tree}/", index=index)[0]:
-                    return None, "cannot export the counts"
         elif commit == last_speed:
             lines_a, lines_b = rebuild_summary(top, index, tree, target)
             suffix = f"; results/summary rebuilt from the git index ({lines_a} -> {lines_b} lines)"
@@ -2160,6 +2171,11 @@ def replay(top, base, commits, take, target, work):
         replayed.add(new)
         made[commit] = new
         original_parent, parent = commit, new
+    if take and take[-1][1] in no_speeds:
+        if not last_speed:
+            lines_a = lines_b = git(top, "show", f"{target}:{SUMMARY_CSV}")[1].count("\n")
+        if git(top, "checkout-index", "-f", "-a", f"--prefix={tree}/", index=index)[0]:
+            return None, "cannot export the counts or the renewed tables"
     if not take:        # all of it is there: the page can be built from main as it is
         rc, out = git(top, "read-tree", target, index=index)
         if rc != 0:
@@ -2273,6 +2289,46 @@ def settle(top, on):
 def campaigns_of(commits):
     """The campaign dirs a chain of results commits (local_results) holds."""
     return {p.split("/")[2] for _, _, paths in commits for p in paths if p.startswith("results/raw/")}
+
+
+def post_lines(top, sw, tmp):
+    """Under the post lock, count only HEAD's records. A held or unfinished sitting never contributes."""
+    head, branch = rev(top, "HEAD"), branch_of(top)
+    if not branch or not head or git_busy(top):
+        raise RuntimeError("the checkout is busy or has no branch")
+    index, tree, message = (os.path.join(tmp, name) for name in ("index", "tree", "message"))
+
+    def checked(*args):
+        rc, out = git(top, *args, index=index)
+        if rc:
+            raise RuntimeError(f"git {args[1] if args[0].startswith('--') else args[0]} failed. {short(out, 180)}")
+        return out
+
+    checked("read-tree", head)
+    checked("checkout-index", "-a", f"--prefix={tree}/")
+    p = subprocess.run([sys.executable, "-B", "scripts/renew_lines.py", "--morning"], cwd=tree,
+                       capture_output=True, text=True, timeout=1800)
+    if p.returncode:
+        raise RuntimeError((p.stderr or p.stdout or f"exit {p.returncode}").strip().splitlines()[-1])
+    checked(f"--work-tree={tree}", "add", "--", *renew_lines.TABLES)
+    paths = set(checked("diff", "--cached", "--name-only", "-z", head).split("\0")) - {""}
+    if not paths:
+        return ""
+    if not paths <= set(renew_lines.TABLES):
+        raise RuntimeError("the count changed other files")
+    if git(top, "status", "--porcelain", "--", *paths) != (0, "") or branch_of(top) != branch:
+        raise RuntimeError("the checkout or a comparison table changed locally")
+    Path(message).write_text(LINES_SUBJECT + "\n")
+    sha, why, _ = commit_index(top, index, head, branch, message, sorted(paths), sw["push_bench"])
+    if not sha:
+        raise RuntimeError(why)
+    renew_lines.install([(Path(top, f), Path(tree, f)) for f in paths])
+    if sw["push_bench"]:
+        row = {}
+        push_bench(top, branch, sha, tree, sw, row, [], tmp)
+        if not row["push_bench"].startswith("pushed"):
+            raise RuntimeError(row["push_bench"])
+    return p.stdout.strip()
 
 
 def push_left(top, sw, row):

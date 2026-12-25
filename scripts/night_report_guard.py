@@ -134,7 +134,10 @@ def main(argv):
     failed = os.path.join(MORNING, "FAILED")
     before = size(failed)
     try:
-        p = subprocess.run([sys.executable, CHECK, *argv], stderr=subprocess.PIPE, text=True, errors="replace", timeout=LIMIT_S)
+        # Waiting for the last session and the host, then counting, precedes the sheet's own time budget.
+        switch = read_json(os.path.join(ROOT, "ops/autopilot/switch.local.json"))
+        extra = 7200 if switch.get("renew_lines") is True and not argv else 0
+        p = subprocess.run([sys.executable, CHECK, *argv], stderr=subprocess.PIPE, text=True, errors="replace", timeout=LIMIT_S + extra)
         code, said = p.returncode, p.stderr
         sys.stderr.write(said)
     except subprocess.TimeoutExpired as e:

@@ -27,7 +27,7 @@ says changes, or after QUIET_DAYS. It leaves by itself when its cause is gone. "
 whose lines stand in the sheet and whose silence is a finding (other_programs). The whole report of every day is
 logs/dashboard-job/morning/<date>.md.
 
-Reads only: it takes no hold and no lock, starts nothing on a phone that somebody holds, gives every probe PROBE_S
+After the optional daily renewal the check reads only. It takes no hold and no lock, starts nothing on a phone that somebody holds, gives every probe PROBE_S
 (adb ADB_S), all of them LOOK_S and itself BUDGET_S; what did not answer is one line of the sheet. Its own failure: exit 1, a line in morning/FAILED and no
 new morning/last.json, which `--if-missed` (the shared firing's last step) reads, and a person is called about it the same
 morning, once.
@@ -4236,6 +4236,8 @@ def render(facts, calls, state, now, untold=""):
     out += ["## New versions", "", *(f"- {x}" for x in facts["versions"] if x not in {f.what for f in fresh}), ""] if facts["versions"] else []
     out += ["## Falls between two versions, not settled yet", "", *(f"- {x}" for x in facts["falls"]), ""] if facts["falls"] else []
     out += (["## What the night measured", ""] if person or facts["versions"] or facts["falls"] else []) + [f"{sentence(facts['head'], 2000)}.", ""]
+    if facts.get("renewal"):
+        out += [facts["renewal"], ""]
     short = night_lines(facts["parts"], person)
     out += [*(f"- {x}" for x in short), ""] if short else []
     week = {v: [k for k, w, _ in facts["verdicts"] if w == v] for v in order if v != "by hand"}
@@ -4330,6 +4332,7 @@ def main(argv=None):
     before = when(str(last.get("at", "")).replace("T", " "))
     if args.if_missed and before and now - before < datetime.timedelta(hours=MISSED_H):
         return 0
+    renewal = "" if args.at else job.morning_lines(now, read_only=args.print_only or args.if_missed)
     t0 = time.monotonic()
 
     slow = []
@@ -4353,6 +4356,7 @@ def main(argv=None):
         out = last.get("left_out") if isinstance(last.get("left_out"), dict) else {}
         earlier = last.get("left_out_before") if out.get("week") == f"{job.week_start(now):%F}" else out        # of the week before, whichever day it is
         facts = build(schedule, now, probes, before, earlier)
+        facts["renewal"] = renewal
         if slow:
             facts["stopped"].insert(0, f"this check itself was slow: {time.monotonic() - t0:.0f} s; after {SLOW_S} s it was at {slow[0]} (over {BUDGET_S} s there is no sheet)")
         if before and now - before > datetime.timedelta(hours=MISSED_H):

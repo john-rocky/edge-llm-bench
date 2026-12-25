@@ -4416,6 +4416,16 @@ _quiet_tool_missing_logged = False
 def phone_gate_env(dev, args, *, after_release=False):
     if dev["platform"] not in ("android", "iphone", *HOST_RUNNERS) or args.dry_run:
         return {}
+    settings = host_gate_env()
+    if settings and not after_release:
+        start = getattr(args, "started_at", None) or datetime.datetime.now()
+        deadline = release_deadline(dev, start, getattr(args, "release_by", None))
+        settings[RELEASE_BY] = str(deadline.timestamp()) if deadline else ""
+    return settings
+
+
+def host_gate_env():
+    """The wait tool and the measurement window of this host."""
     global _quiet_tool_missing_logged
     directory = quiet_tools_dir()
     tool = os.path.join(directory, "quiet_wait.py") if directory else ""
@@ -4430,10 +4440,6 @@ def phone_gate_env(dev, args, *, after_release=False):
         path = os.environ.get(key) or getattr(rank_tool, attr, None)
         if path:
             settings[key] = os.path.abspath(os.path.expanduser(path))
-    if not after_release:
-        start = getattr(args, "started_at", None) or datetime.datetime.now()
-        deadline = release_deadline(dev, start, getattr(args, "release_by", None))
-        settings[RELEASE_BY] = str(deadline.timestamp()) if deadline else ""
     return settings
 
 
@@ -6030,7 +6036,7 @@ def send_left(goes_on):
     base, commits, _ = post.local_results(ROOT, main, head)
     if not commits or goes_on and not post.not_sent_yet(ROOT, base, main, commits)[0]:
         return
-    gate = phone_gate_env({"platform": "android"}, argparse.Namespace(dry_run=False), after_release=True)
+    gate = host_gate_env()
     if goes_on:
         later = ("a measurement runs on this host" if window_open(gate) else
                  "the network does not answer" if post.fetch_main(ROOT, timeout=60)[0] != 0 else "")
@@ -11100,6 +11106,46 @@ def day_waits():
             else "nobody waited"))
     return (f"by day since {min(r['started'] for r in rows)[:10]}: {'; '.join(said)}; longest wait {max(every, default=0)} min, "
             f"all together {sum(every)} min")
+
+
+def morning_lines(now, read_only=False):
+    """Once at the morning firing, after the night's posts. A second report reads the same note."""
+    from bench_common import atomic_write
+    import dashboard_post as post
+
+    note = Path(LOG_DIR, f"lines-{now:%F}.txt")
+    try:
+        if not switches.read(SWITCH).values["renew_lines"]:
+            return ""
+        if note.exists() or read_only:
+            return note.read_text() if note.exists() else ""
+        note.parent.mkdir(parents=True, exist_ok=True)
+        with line_lock(note, wait_s=2100):
+            if note.exists():
+                return note.read_text()
+            try:
+                end = time.monotonic() + 1800
+                while post.running_drivers(ROOT) != []:
+                    if time.monotonic() >= end:
+                        raise RuntimeError("the last session has not ended")
+                    time.sleep(10)
+                gate = host_gate_env()
+                with host_stage("renew comparison lines", MIN_TRANSFER, env=gate, logger=log):
+                    if window_open(gate):
+                        raise RuntimeError("a measurement still holds the host")
+                    lock, holder = post.take_lock(ROOT, 300)
+                    if lock is None:
+                        raise RuntimeError("another post still holds the checkout")
+                    with lock, tempfile.TemporaryDirectory() as tmp:
+                        text = post.post_lines(ROOT, post.load_switch(SWITCH), tmp)
+            except Exception as e:  # the records are already posted and the morning sheet must still go out
+                text = "Line renewal failed. " + one_line(str(e).removeprefix("Line renewal failed. "), 320)
+            text = re.sub(r"/[^ '\n]+/", "", text)
+            with atomic_write(str(note)) as out:
+                out.write(text)
+            return text
+    except Exception as e:
+        return f"Line renewal failed. {type(e).__name__} reading the switch or daily note."
 
 
 def morning_check_missed():

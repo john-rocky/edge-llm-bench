@@ -1,4 +1,6 @@
 """A new night can take away a lead without changing either displayed number."""
+import contextlib
+import datetime
 import json
 from pathlib import Path
 import shutil
@@ -6,6 +8,7 @@ import subprocess
 import sys
 import tempfile
 import unittest
+from unittest import mock
 
 import renew_lines as lines
 
@@ -117,6 +120,104 @@ class Renew(unittest.TestCase):
         (self.root / "scripts/count_moves.py").write_text('raise SystemExit("broken count")')
         self.assertIn("broken count", self.command(code=2))
         self.assertEqual(before, self.tables())
+
+
+class Morning(unittest.TestCase):
+    def test_table_guard(self):
+        import dashboard_post as post
+        row = "litert-lm" + "\t" * 14 + "dashboard-coreai"
+        battery = "a run started with less than 20 % of the battery"
+        self.assertFalse(post.puts_in_order(row + "\t\t" + battery, lines.LINES[0]))
+        self.assertFalse(post.puts_in_order('"_doc": "device, place, task, state"', lines.LINES[2]))
+        for path in lines.TABLES:
+            self.assertTrue(post.puts_in_order("LiteRT-LM beats llama.cpp", path))
+
+    def test_the_post(self):
+        import dashboard_job as job
+        import dashboard_post as post
+
+        with tempfile.TemporaryDirectory() as tmp, contextlib.ExitStack() as stack:
+            top = Path(tmp)
+            switch = top / "ops/autopilot/switch.json"
+            logs = top / "logs/dashboard-job"
+            stack.enter_context(mock.patch.multiple(job, ROOT=tmp, LOG_DIR=str(logs), SWITCH=str(switch)))
+            stack.enter_context(mock.patch.object(job, "host_gate_env", return_value={"gated": True}))
+            stack.enter_context(mock.patch.object(post, "running_drivers", return_value=[]))
+            waiting = []
+
+            @contextlib.contextmanager
+            def stage(step, size, env, logger):
+                self.assertTrue(env["gated"])
+                waiting.append(step)
+                yield
+                waiting.pop()
+
+            gate = stack.enter_context(mock.patch.object(job, "host_stage", side_effect=stage))
+            day = datetime.date(2026, 12, 25)
+            self.assertEqual(job.morning_lines(day), "")
+            gate.assert_not_called()
+            self.assertFalse(logs.exists())
+
+            def git(*args):
+                rc, out = post.git(tmp, *args)
+                self.assertEqual(rc, 0, out)
+                return out.strip()
+
+            def put(name, text):
+                path = top / name
+                path.parent.mkdir(parents=True, exist_ok=True)
+                path.write_text(text)
+
+            git("init", "-q")
+            git("config", "user.name", "Test")
+            git("config", "user.email", "test@example.org")
+            put(switch, "{}")
+            for name in lines.TABLES:
+                put(name, "old")
+            put("scripts/renew_lines.py", """from pathlib import Path
+Path('devices/conditions-differ.tsv').write_text('fresh')
+print('A wider line from night-a and night-b. Lost lead for A.')
+""")
+            git("add", ".")
+            git("commit", "-qm", "base")
+            put("results/raw/night/records", "posted")
+            git("add", "results/raw")
+            git("commit", "-qm", "night")
+            posted = git("rev-parse", "HEAD")
+            put("other", "keep staged")
+            git("add", "other")
+            put(switch.with_name("switch.local.json"), '{"renew_lines": true, "push_bench": true}')
+
+            def push(*args):
+                self.assertTrue(waiting)
+                args[5]["push_bench"] = "pushed"
+
+            with mock.patch.object(post, "push_bench", side_effect=push) as sent:
+                text = job.morning_lines(day)
+                self.assertIn("night-a", text)
+                self.assertEqual(job.morning_lines(day), text)
+                gate.assert_called_once()
+                sent.assert_called_once()
+            self.assertEqual(git("rev-parse", "HEAD^"), posted)
+            self.assertEqual(git("diff", "--name-only", "HEAD^", "HEAD"), lines.LINES[0])
+            self.assertEqual(git("diff", "--cached", "--name-only"), "other")
+            self.assertTrue(post.results_commit(tmp, "HEAD"))
+            self.assertIsNone(post.ranks_runtimes(tmp, ["HEAD"]))
+            git("commit", "-qm", post.LINES_SUBJECT)
+            self.assertIsNone(post.results_commit(tmp, "HEAD"))
+            self.assertTrue(post.ranks_runtimes(tmp, ["HEAD"]))
+            put("scripts/renew_lines.py", 'raise SystemExit("bad table")')
+            put("results/raw/next/records", "posted too")
+            git("add", "scripts", "results")
+            git("commit", "-qm", "next night")
+            last = git("rev-parse", "HEAD")
+            failure = job.morning_lines(day + datetime.timedelta(days=1))
+            self.assertIn("bad table", failure)
+            self.assertEqual(git("rev-parse", "HEAD"), last)
+            self.assertEqual(git("show", "HEAD:results/raw/next/records"), "posted too")
+            with mock.patch.object(job, "window_open", return_value=True), mock.patch.object(post, "post_lines") as count:
+                self.assertIn("measurement", job.morning_lines(day + datetime.timedelta(days=2)))
+                count.assert_not_called()
 
 
 if __name__ == "__main__":

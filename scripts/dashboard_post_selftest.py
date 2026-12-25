@@ -77,6 +77,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import textwrap
 import time
 from unittest.mock import patch
 import uuid
@@ -163,9 +164,13 @@ if name == "render_check":
     open(os.path.join(dist, "screenshot-overview.png"), "wb").write(b"png " + open(os.path.join(dist, "index.html"), "rb").read())
 print("PASS")
 '''
-# The watch in the commit's tree. Use the comparison code with a synthetic report and response state.
-STUB_RED = '''#!/usr/bin/env python3
-import json, os, sys
+# Only command-line calls use the fixture. The summary imports point_of from the watch.
+STUB_RED = f'''#!/usr/bin/env python3
+if __name__ != "__main__":
+    import runpy
+    globals().update(runpy.run_path({os.path.join(ROOT, "scripts", "regression_watch.py")!r}))
+else:
+''' + textwrap.indent('''import json, os, sys
 from pathlib import Path
 ''' + f"sys.path.insert(0, {os.path.join(ROOT, 'scripts')!r})\n" + '''
 from regression_watch import compare
@@ -198,7 +203,7 @@ note = "stub red over " + " ".join(names) + (" with --dry-run" if "--dry-run" in
 json.dump({"red": report["red"], "compare": cmp, "respond": {"notes": [note]}}, open(a[a.index("--json") + 1], "w"))
 print("stub red segment")
 sys.exit(1 if cmp and not cmp["equal"] else 0)
-'''
+''', '    ')
 STUB_PUBLISH = '''#!/usr/bin/env bash
 here="$(cd "$(dirname "$0")/.." && pwd)"
 python3 -c 'import hashlib, sys; print(hashlib.sha256(open(sys.argv[1], "rb").read()).hexdigest())' "$here/dist/index.html" >> "$here/../published.txt"
