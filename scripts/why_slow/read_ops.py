@@ -34,7 +34,7 @@ class NoTimers(Exception):
 
 
 def duration_ms(text):
-    """An absl::Duration as printed: 1m2.5s, 16.653891406s, 850.2ms."""
+    """An absl::Duration as printed: 1m2.5s, 1.234567891s, 850.2ms."""
     parts = DURATION.findall(text)
     if not parts or "".join(a + b for a, b in parts) != text:
         raise ValueError(f"not a duration: {text!r}")

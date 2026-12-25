@@ -371,7 +371,7 @@ the thermal status stays at 0. The ceiling can recover before the next check. Sa
 - During the launch the on-device sampler reads every policy's `scaling_max_freq` with the
   engine's RSS (every 0.5 s) and the engine's `Cpus_allowed_list`. The record carries each
   policy's lowest read beside its hardware maximum and CPUs
-  (`conditions.cpuMaxFreqMHz = {"policy4": {"min": 1418, "hw": 2367, "cpus": "4-7"}, …}`).
+  (`conditions.cpuMaxFreqMHz = {"policy4": {"min": 1500, "hw": 2500, "cpus": "4-7"}, …}`).
   A run during which a policy of the engine's CPUs (every `Cpus_allowed_list` read during the
   run, else the launch mask, else every CPU) sat below its hardware maximum carries
   `protocolFlags` `cpu-capped`. The flag is a measurement condition, not an engine failure:

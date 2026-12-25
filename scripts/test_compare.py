@@ -4907,7 +4907,7 @@ class PhoneCompareTest(unittest.TestCase):
 
     def llama_log(self, path, reply):
         path.write_text("===ENGINE_OUTPUT===\n\n> [0] Lorem ipsum dolor sit amet ... (truncated)\n\n"
-                        f"{reply}\n\n[ Prompt: 108.5 t/s | Generation: 28.4 t/s ]\n\nExiting...\nEXIT_CODE=0\n")
+                        f"{reply}\n\n[ Prompt: 100.0 t/s | Generation: 25.0 t/s ]\n\nExiting...\nEXIT_CODE=0\n")
 
     def phone_records(self):
         """A finished S26 sitting's payload folder: three launches a cell. As from the Android runner, LiteRT-LM's

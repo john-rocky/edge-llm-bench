@@ -675,7 +675,7 @@ class Dashboard(unittest.TestCase):
         capped = [dict(row(v, True, "", False, "llama.cpp", "org/capped", m), cpu_capped="true",
                        cpu_max_freq="p0 1800/1800 p4 1440/2400 p8 3000/3000", cpu_cap_drop_pct="40.0",
                        task="short-chat")
-                  for m, v in ((50, 3.3), (51, 3.6), (52, 2.9))]
+                  for m, v in ((50, 4.0), (51, 4.4), (52, 3.6))]
         a = arm_row(capped)
         self.assertEqual((a["cold_median"], a["n"], a["cpu_capped_n"], a["cpu_capped_counted_n"],
                           a["cpu_read_n"]), (None, 0, 3, 0, 3))
@@ -688,19 +688,19 @@ class Dashboard(unittest.TestCase):
         c = out[("llama.cpp", "org/capped")]
         mark = "⚠ the clock's ceiling fell by more than 15 % during these launches, max drop 40.0 %, no order (3 of 3 runs)"
         self.assertEqual((c["status"], c["reason"], c["decode_tps"], c["n"], c["cpu_capped"], c["cpu_capped_counted"], render_dashboard.cap_mark(c)),
-                         ("measured", "", 3.3, 3, "0/3", "3/3", mark))
+                         ("measured", "", 4.0, 3, "0/3", "3/3", mark))
         self.assertEqual(c["campaign"], "results/raw/2026-10-06-fixture-android")   # the session stays the evidence
         grid = [ln for ln in md.split("### `short-chat`")[1].split("<details>")[0].splitlines()
                 if ln.startswith("| **") and "ceiling fell" in ln]
         self.assertEqual(len(grid), 1)
-        self.assertIn(f"3.3 ⚠ 21% {mark}", grid[0])
+        self.assertIn(f"4.0 ⚠ 20% {mark}", grid[0])
         text = "3 of 5 cells measured (1 only with launches whose clock ceiling was more than 15 % down, in no order (⚠)), 1 excluded with a reason, 1 failed the text check"
         self.assertIn(text, md)
         self.assertIn(text, page)
         self.assertIn('flag warn">the clock&#x27;s ceiling fell by more than 15 % during these launches, max drop 40.0 %, no order (3 of 3 runs)', page)
         self.assertNotIn(("llama.cpp", "org/capped"), {(h["arm"], h["model_id"]) for h in history})
         # one launch within the line, and the others stay out; none left by another rule, and the cell stays empty
-        for change, want in (({"cpu_cap_drop_pct": "14.9"}, (3.3, 1, False)), ({"cpu_capped": "false"}, (3.3, 1, False)), ({}, (3.3, 3, True))):
+        for change, want in (({"cpu_cap_drop_pct": "14.9"}, (4.0, 1, False)), ({"cpu_capped": "false"}, (4.0, 1, False)), ({}, (4.0, 3, True))):
             a = render_leaderboard.cell_row([dict(capped[0], **change)] + capped[1:])
             self.assertEqual((a["cold_median"], a["cold_n"], bool(a.get("ceiling_fell"))), want)
         self.assertIsNone(render_leaderboard.cell_row([dict(r, text_check=OFF) for r in capped])["cold_median"])
@@ -714,11 +714,11 @@ class Dashboard(unittest.TestCase):
         self.assertEqual(out[("litert-lm-cpu", "org/model")]["cpu_capped"], "")
 
     def test_a_cell_of_cache_building_launches_says_so(self):
-        built = [dict(row(v, True, "", True, "llama.cpp", "org/built", m), task="short-chat", cpu_capped="false") for m, v in ((50, 3.3), (51, 3.6))]
+        built = [dict(row(v, True, "", True, "llama.cpp", "org/built", m), task="short-chat", cpu_capped="false") for m, v in ((50, 4.0), (51, 4.4))]
         line, cell = "android llama.cpp org/built short-chat context-tokens=2048\n", ("llama.cpp", "org/built")
         out, md, _, page = self.render(line, built)
         c, why = out[cell], "each of these launches also built the engine's file cache, no order"
-        self.assertEqual((c["status"], c["decode_tps"], c["n"], c["cache_launches"]), ("measured", 3.45, 2, True))
+        self.assertEqual((c["status"], c["decode_tps"], c["n"], c["cache_launches"]), ("measured", 4.2, 2, True))
         self.assertIn(f"⚠ {why}", md)
         self.assertIn("flag warn\">" + why.replace("'", "&#x27;"), page)
         # one other launch that counts, or that only the clock's line holds out, and they stay out
@@ -726,7 +726,7 @@ class Dashboard(unittest.TestCase):
         fell = {"cpu_capped": "true", "cpu_cap_drop_pct": "40.0"}
         other = dict(row(9.0, True, "", False, "llama.cpp", "org/built", 52), task="short-chat")
         self.assertEqual([numbers(built + [other]), numbers(built + [dict(other, **fell)]), numbers([dict(r, **fell) for r in built])],
-                         [(9.0, 1, False, False), (9.0, 1, True, False), (3.45, 2, True, True)])
+                         [(9.0, 1, False, False), (9.0, 1, True, False), (4.2, 2, True, True)])
         rival = arm_row([dict(r, runtime="litert-lm-cpu", decode_tps="33", first_ever="") for r in built])
         pair = ("llama.cpp", render_leaderboard.cell_row(built)), ("litert-lm-cpu", rival)
         for one, two in (pair, pair[::-1]):
@@ -919,7 +919,7 @@ class Dashboard(unittest.TestCase):
             capped = [dict(row(v, True, "", False, arm, "org/cpu", m), cpu_capped="true",
                            cpu_max_freq="p0 1814.4/3628.8 p6 2371.2/4742.4", cpu_cap_drop_pct="50.0",
                            task="short-chat")
-                      for m, v in ((60, 3.3), (61, 3.6), (62, 2.9))]
+                      for m, v in ((60, 4.0), (61, 4.4), (62, 3.6))]
             a = arm_row(capped)
             self.assertEqual((a["cold_median"], a["cold_n"], a["cpu_capped_n"], a["cpu_capped_counted_n"],
                               a["cpu_capped_counted_max_drop"]), (None, 0, 3, 0, None), arm)

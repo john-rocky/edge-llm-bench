@@ -160,7 +160,7 @@ def csv_row(runtime, model, file, campaign, when, decode, task="long-context-102
 
 class Timers(unittest.TestCase):
     def test_durations(self):
-        for text, want in (("1.996850749s", 1996.850749), ("850.2ms", 850.2), ("1m2.5s", 62500), ("94.849us", .094849)):
+        for text, want in (("1.234567891s", 1234.567891), ("850.2ms", 850.2), ("1m2.5s", 62500), ("12.345us", .012345)):
             self.assertAlmostEqual(read_ops.duration_ms(text), want, places=6)
         self.assertRaises(ValueError, read_ops.duration_ms, "about 3s")
 
@@ -1152,12 +1152,12 @@ class Launches(unittest.TestCase):
         rec = record("llama.cpp", "b13368", "unsloth/Qwen3-0.6B-GGUF", "Qwen3-0.6B-Q4_K_M.gguf")
         legs = legs_mod.make(self.sides(rec=rec), "f0", 20, 150, {"long-context-1024-gen256": 256})
         self.assertTrue(all(leg["command"].endswith(" -lv 3") for leg in legs))
-        log = ("0.40.1 I slot print_timing: id  0 | task 0 | prompt eval time =   28000.00 ms /  1355 tokens (   20.66 ms per token,    48.39 tokens per second)\n"
-               "0.40.1 I slot print_timing: id  0 | task 0 |        eval time =    8421.00 ms /   256 tokens (   32.89 ms per token,    30.40 tokens per second)\n"
-               "[ Prompt: 48.4 t/s | Generation: 30.4 t/s ]\n")
+        log = ("0.40.1 I slot print_timing: id  0 | task 0 | prompt eval time =   20000.00 ms /  1000 tokens (   20.00 ms per token,    50.00 tokens per second)\n"
+               "0.40.1 I slot print_timing: id  0 | task 0 |        eval time =    8000.00 ms /   200 tokens (   40.00 ms per token,    25.00 tokens per second)\n"
+               "[ Prompt: 50.0 t/s | Generation: 25.0 t/s ]\n")
         got = report.speeds("llama.cpp", log)
-        self.assertEqual((got["prefill"]["ms"], got["prefill"]["tokens"], got["decode"]["ms"], got["decode"]["tokens"]), (28000, 1355, 8421, 256))
-        self.assertEqual(report.speeds("llama.cpp", log.splitlines()[-1])["decode"], {"tokens": None, "tps": 30.4, "ms": None})
+        self.assertEqual((got["prefill"]["ms"], got["prefill"]["tokens"], got["decode"]["ms"], got["decode"]["tokens"]), (20000, 1000, 8000, 200))
+        self.assertEqual(report.speeds("llama.cpp", log.splitlines()[-1])["decode"], {"tokens": None, "tps": 25.0, "ms": None})
 
     def test_llama_bench_counts_the_repetition_the_row_counts(self):
         """-r 1 for the prompt, -r 2 for the decode, whose second repetition counts (parsers.LLAMA_BENCH_COUNTED_PASS)."""
@@ -1457,7 +1457,7 @@ class OnThePhone(unittest.TestCase):
         self.write(os.path.join(self.out, "legs.tsv"), legs_mod.tsv(launches))
         self.write(os.path.join(self.out, "legs.json"), json.dumps({"sides": [{k: v for k, v in s.items() if k != "commands"} for s in sides], "legs": launches}))
         self.write(os.path.join(self.out, "row.json"), json.dumps({"name": "Pixel 8a <row>", "record": record(), "ddp": None,
-                   "stored": {"decode": 16.1, "prefill": 106.9, "runs": 6, "date": "2026-12-15", "campaign": "x", "source": "y"}}))
+                   "stored": {"decode": 15.0, "prefill": 100.0, "runs": 6, "date": "2026-12-15", "campaign": "x", "source": "y"}}))
         env = dict(os.environ, PATH=f"{self.bin}:{os.environ['PATH']}", FAKES=self.fakes)
         done = subprocess.run(["sh", os.path.join(HERE, "why_unit.sh"), f"--output_dir={self.out}/phone", f"--legs={self.out}/legs.tsv",
                                f"--budget={budget}"], env=env, capture_output=True, text=True)
@@ -1687,9 +1687,9 @@ class OnThePhone(unittest.TestCase):
 
         def notes(**stored):
             return " ".join(report.analyse(dict(row, stored=dict(row["stored"], **stored)), sides, launches, unit)["notes"])
-        self.assertIn("at 16.1 in the stored row. The profile", notes(regime="cold"))
+        self.assertIn("at 15.0 in the stored row. The profile", notes(regime="cold"))
         self.assertIn("which counts warm runs; the one of now is the first of its process", notes(regime="warm"))
-        self.assertIn("read the prompt at 1355.0 tokens a second now and at 106.9 in the stored row", notes(regime="cold"))
+        self.assertIn("read the prompt at 1355.0 tokens a second now and at 100.0 in the stored row", notes(regime="cold"))
         self.assertNotIn("read the prompt", notes(prefill=1300))
         self.assertIn("no speed that counts: its text check failed (3 runs).", notes(decode=None, left_out={"its text check failed": 3}))
 

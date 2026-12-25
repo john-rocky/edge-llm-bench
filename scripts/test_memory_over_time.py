@@ -75,13 +75,13 @@ class PartsTest(unittest.TestCase):
 
     def test_litert_lm_reads_more_after_the_reply(self):
         """In this synthetic example the second turn follows the reply."""
-        output = LITERT.format(load=6600, prompt="15.0s", reply="15.0s").replace(
-            "  Decode Turns", "    Prefill Turn 2: Processed 1500 tokens in 20.1s duration.\n  Decode Turns")
+        output = LITERT.format(load=5000, prompt="15.0s", reply="15.0s").replace(
+            "  Decode Turns", "    Prefill Turn 2: Processed 1500 tokens in 20.0s duration.\n  Decode Turns")
         stamped = ("I0000 00:00:1700000000.000000    2581 litert_lm_lib.cc:917] Choose backend: cpu\n"
-                   "I0000 00:00:1700000056.700000    2581 litert_lm_lib.cc:582] " + output)
+                   "I0000 00:00:1700000055.000000    2581 litert_lm_lib.cc:582] " + output)
         for text in (output, stamped):
-            reads, parts, notes = memory.android_run(record("litert-lm-cpu", memory.AROUND + 114 * .5), console([900] * 114, text))
-            self.assertEqual(rounded(parts)[:4], [("load", 0, 6.6), ("prompt", 6.6, 21.6), ("reply", 21.6, 36.6), ("again", 36.6, 56.7)])
+            reads, parts, notes = memory.android_run(record("litert-lm-cpu", memory.AROUND + 110 * .5), console([900] * 110, text))
+            self.assertEqual(rounded(parts)[:4], [("load", 0, 5), ("prompt", 5, 20), ("reply", 20, 35), ("again", 35, 55)])
             self.assertIn("second prompt turn", memory.titles(memory.table_of(reads, parts)))
             self.assertIn("the engine read 1500 more tokens", notes[0])
 

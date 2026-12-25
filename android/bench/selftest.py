@@ -12,7 +12,7 @@ model family (Gemma 4 off, Qwen3 the template's default), a phone lost under a
 running engine (the launch fails, never re-run), and the CPU frequency cap read
 per run (cpu-cap-rule: the flag, the pre-launch wait, the summary columns and
 arm_row's pool, a 10 % fall counted and a 30 % fall kept out by the 15 % line, a
-LiteRT-LM GPU run's 31.4 % fall counted on an accelerator arm),
+LiteRT-LM GPU run's 33 % fall counted on an accelerator arm),
 the executorch arm (the runner of the model's family on a
 staged own export: inputs pushed, the runner's stderr read apart from its stdout, its stats
 recomputed, the record and its summary row; BENCH_SITTING=1's pin check per runner; the Mac
@@ -2077,8 +2077,8 @@ def check_caps_and_ort():
     with open(cells_h, "w") as fh:
         fh.write(f"android llama.cpp fake/gguf short-chat runs=3 file={gguf_model}\n")
     schedule([20.0, 15.0, 19.5])
-    json.dump([{}, {"ticks": [{}, {"policy4": 1440000}, {"policy4": 1572000}]},
-               {"ticks": [{}, {"policy0": 1425000}, {}]}], open(os.path.join(state, "cpu_runs.json"), "w"))
+    json.dump([{}, {"ticks": [{}, {"policy4": 1440000}, {"policy4": 1600000}]},
+               {"ticks": [{}, {"policy0": 1400000}, {}]}], open(os.path.join(state, "cpu_runs.json"), "w"))
     env_h = dict(env, CAMPAIGN="selftest-h", BENCH_RAW_ROOT=os.path.join(sum_root, "results", "raw"))
     print("--- campaign H (policy4 capped in run 2, policy0 in run 3 -> one cpu-capped run, counted in arm_row's pool)")
     rc = run_campaign(env_h, cells_h)
@@ -2090,7 +2090,7 @@ def check_caps_and_ort():
        f"only the run capped on the engine's cores is flagged cpu-capped (got {flags_h})")
     ok(len(lla_h) == 3
        and lla_h[1][1]["conditions"].get("cpuMaxFreqMHz", {}).get("policy4") == {"min": 1440, "start": 2400, "hw": 2400, "cpus": "4-7"}
-       and lla_h[2][1]["conditions"].get("cpuMaxFreqMHz", {}).get("policy0") == {"min": 1425, "start": 1800, "hw": 1800, "cpus": "0-3"}
+       and lla_h[2][1]["conditions"].get("cpuMaxFreqMHz", {}).get("policy0") == {"min": 1400, "start": 1800, "hw": 1800, "cpus": "0-3"}
        and lla_h[1][1]["metrics"]["decodeTokensPerSecond"] == 15.0,
        "the capped run keeps its record and rate; each run records its policies' start and lowest cap")
     gate_h = os.path.join(out_h, "THERMAL_GATE.txt")
@@ -2369,7 +2369,7 @@ def check_caps_and_ort():
     got_h = [(r.get("cpu_capped"), r.get("cpu_max_freq")) for r in rows_h]
     ok(got_h == [("false", "p0 1800/1800 p4 2400/2400 p8 3000/3000"),
                  ("true", "p0 1800/1800 p4 1440/2400 p8 3000/3000"),
-                 ("false", "p0 1425/1800 p4 2400/2400 p8 3000/3000")],
+                 ("false", "p0 1400/1800 p4 2400/2400 p8 3000/3000")],
        f"summary: cpu_capped false / true / false, cpu_max_freq min/hw per policy (got {got_h})")
     a = arm_row(rows_h)
     got_a = (a["cold_n"], a["cold_median"], a.get("cpu_capped_n"), a.get("cpu_read_n"))
