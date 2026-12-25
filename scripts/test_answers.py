@@ -168,6 +168,28 @@ class Answers(unittest.TestCase):
                 self.assertEqual("sha256_of" in record, expected != key)
                 path.unlink()
 
+    def test_nightly_plan_names_the_actual_distribution_and_keeps_its_records_separate(self):
+        plan = self.root / "plan.json"
+        lite = self.files[0]
+        self.assertEqual(lite["runtime"], "litert-lm")
+        plan.write_text(json.dumps(dict(lite, source_directory=str(self.root))))
+        nightly_results = self.root / "nightly"
+        def version(package):
+            if package == "litert-lm-api-nightly":
+                return "0.22.0.dev1"
+            raise check.importlib.metadata.PackageNotFoundError(package)
+
+        with patch.object(check.importlib.metadata, "version", side_effect=version), \
+                patch.object(compare, "verified_source", return_value=True):
+            flags = ("--missing", "--file-plan", str(plan), "--results", str(nightly_results))
+            self.command(*flags, "--nightly", "0.22.0.dev2", code=2)
+            self.assertEqual(self.prompts, [])
+            self.command(*flags, "--nightly", "0.22.0.dev1")
+        path, = nightly_results.glob("*/*.jsonl")
+        record = maths.checked(path.read_bytes(), {lite["sha256"]})
+        self.assertEqual(record["engine"], "litert-lm-api-nightly 0.22.0.dev1")
+        self.assertFalse(list(self.results.glob("*/*.jsonl")))
+
     def test_full_runs_and_cut(self):
         text = self.command("small")
         self.assertEqual(self.prompts, [p for p, _ in self.pairs] * 3)

@@ -155,7 +155,7 @@ def unavailable(file, args):
     return f"{package} is missing (docs/right-answers.md)"
 
 
-def program(file, directory, backend):
+def program(file, directory, backend, nightly=None):
     rt = file["runtime"]
     server = installed(rt) if rt == "llama.cpp" else None
     if "asset" in file:
@@ -165,7 +165,7 @@ def program(file, directory, backend):
             server = str(path)
         else:
             sys.path.insert(0, str(path))
-    return argparse.Namespace(engine=maths.engine(rt, server), backend=backend or ("gpu" if rt == "mlx-swift" else "cpu"),
+    return argparse.Namespace(engine=maths.engine(rt, server, nightly), nightly=nightly, backend=backend or ("gpu" if rt == "mlx-swift" else "cpu"),
                               threads=4, llama_server=server, trust_remote_code=False)
 
 
@@ -265,7 +265,7 @@ def run(files, args, deadline, directory, history=None):
                 if args.questions != maths.ALL and time.monotonic() + f["estimate"] > deadline:
                     raise maths.OutOfTime
                 if rt not in programs:
-                    programs[rt] = program(f, directory, args.backend)
+                    programs[rt] = program(f, directory, args.backend, args.nightly)
                 if history and history.blocked(f, programs[rt].engine):
                     continue
                 result = measure(f, args, programs[rt], pairs, deadline)
@@ -311,6 +311,7 @@ def arguments(argv):
     parser.add_argument("--inventory", type=Path, help="write the eligible --missing files as JSON")
     parser.add_argument("--include-counted", action="store_true", help="include published files in the inventory")
     parser.add_argument("--file-plan", type=Path, help="ask one inventory entry from a verified local directory")
+    parser.add_argument("--nightly", help="installed LiteRT-LM nightly version for a one-file plan")
     parser.add_argument("--results", type=Path, default=maths.RESULTS, help="folder for full records")
     parser.add_argument("--hours", type=float, help="time for --missing or all questions, in hours")
     parser.add_argument("--max-gb", type=float, help="largest file for --missing, in GB")
@@ -324,6 +325,8 @@ def arguments(argv):
         parser.error("use --inventory on its own with --missing")
     if args.file_plan and (args.install_schedule or args.remove_schedule):
         parser.error("use --file-plan without the schedule")
+    if args.nightly and (not args.file_plan or args.results.resolve() == maths.RESULTS.resolve()):
+        parser.error("--nightly requires --file-plan and a separate --results folder")
     if args.include_counted and not args.inventory:
         parser.error("--include-counted requires --inventory")
     if args.missing and args.runtime:
@@ -369,6 +372,8 @@ def main(argv=None):
             raise ValueError("this computer is not one that compare can measure")
         if args.file_plan:
             f = json.loads(args.file_plan.read_text(encoding="utf-8"))
+            if args.nightly and f["runtime"] != "litert-lm":
+                raise ValueError("--nightly is for LiteRT-LM")
             if f["file"] and (Path(f["file"]).is_absolute() or ".." in Path(f["file"]).parts):
                 raise ValueError("model path escapes its folder")
             if why := unavailable(f, args):

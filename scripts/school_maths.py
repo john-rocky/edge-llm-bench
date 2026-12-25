@@ -45,7 +45,7 @@ def questions(n):
             for row in rows]
 
 
-def engine(runtime, server):
+def engine(runtime, server, nightly=None):
     if runtime == "llama.cpp":
         version = answer_check.llama_version(server)
         if version == "unknown":
@@ -53,7 +53,7 @@ def engine(runtime, server):
         return f"llama.cpp {version}"
     if runtime == "mlx-swift":
         return "mlx-lm {} (mlx {})".format(importlib.metadata.version("mlx-lm"), importlib.metadata.version("mlx"))
-    return "litert-lm " + importlib.metadata.version("litert-lm-api")
+    return answer_check.litert_version(nightly)
 
 
 def computer():

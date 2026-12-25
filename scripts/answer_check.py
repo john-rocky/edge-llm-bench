@@ -86,6 +86,21 @@ def reply_tokens(chat, phase="decode") -> int:
         chat._lib.litert_lm_benchmark_info_delete(info)
 
 
+def litert_version(nightly=None):
+    if nightly is None:
+        return "litert-lm " + importlib.metadata.version("litert-lm-api")
+    try:
+        importlib.metadata.version("litert-lm-api")
+    except importlib.metadata.PackageNotFoundError:
+        pass
+    else:
+        raise ValueError("the release package is installed in the nightly environment")
+    actual = importlib.metadata.version("litert-lm-api-nightly")
+    if actual != nightly:
+        raise ValueError("the installed LiteRT-LM nightly does not match --nightly")
+    return "litert-lm-api-nightly " + actual
+
+
 def ask_litert(path: Path, a, questions=QUESTIONS, limit=LIMIT, context=2048, receive=None) -> tuple[str, list[dict]]:
     import litert_lm
     plan = settings("package", litert_lm, a.backend, context, api="check")
@@ -111,7 +126,7 @@ def ask_litert(path: Path, a, questions=QUESTIONS, limit=LIMIT, context=2048, re
                             **({"thought": thought} if thought else {})})
                 if receive:
                     receive(out[-1])
-    return "litert-lm " + importlib.metadata.version("litert-lm-api"), out
+    return litert_version(getattr(a, "nightly", None)), out
 
 
 def llama_version(server):
