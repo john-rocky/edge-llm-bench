@@ -67,7 +67,7 @@ TRIES = 3          # launches of one row that may be disturbed before it stays w
 REST = 30          # seconds between two launches; a row's cooldown= replaces it
 GATE_REST = 180    # ... before the one repeat of a launch whose own runs disagree (bench_matrix_mac.sh)
 TORN = "the engine ended while it wrote a record"
-GATE_AGAIN = ("HOT", "SPREAD", "DEAD", "COLLAPSE")
+GATE_AGAIN = ("HOT", "SPREAD", "COLLAPSE")
 OVERHEAD = 5       # seconds the runner takes around a launch
 LOOK = 0.5         # seconds between two looks at whether the runner is done
 GPU_LOOK = 10      # seconds between two looks at who uses the GPU during a launch
@@ -234,11 +234,18 @@ def sessions(raw, run):
     return sorted(out, key=lambda pair: pair[1]["started"])
 
 
+def accounted(job):
+    """Each row has its own number or a written reason, in list order."""
+    return (len(job["rows"]) == len(job["launches"]) and
+            all(line["row"] == row and (line["state"] == "measured" or line.get("reason"))
+                for row, line in zip(job["rows"], job["launches"])))
+
+
 def still_open(items, before):
     """The models without an end in these sessions: neither measured, nor given a reason another night would not
     change."""
     jobs = [job for _, session in before for job in session["jobs"]]
-    settled = {job["base"] for job in jobs if job["state"] in ("complete", "skipped", "failed")}
+    settled = {job["base"] for job in jobs if job["state"] in ("complete", "skipped", "failed") and accounted(job)}
     held = [job["base"] for job in jobs if job.get("held")]
     return [item for item in items if item.base not in settled and held.count(item.base) < HELD_NIGHTS]
 
@@ -436,6 +443,7 @@ class Session:
         self.choice = session["mac"]["release"]
         self.failed_new, self.gave = "", False      # did the new program, running alone, give a number in this session?
         self.pace, self.extra = chosen["pace"], {}
+        self.retries = []
         if "helpers" in chosen:
             self.extra["BENCH_WEEK_MAC_DRAFTERS"] = str(chosen["helpers"])
         if self.choice["tag"] and not self.choice.get("fallback"):
@@ -496,10 +504,11 @@ class Session:
                             process.stdin.write(b"go\n")
                             process.stdin.flush()
                         elif process.poll() is not None:
+                            self.runner_code = process.returncode
                             break
                     else:
                         with contextlib.suppress(subprocess.TimeoutExpired):
-                            process.wait(LOOK)
+                            self.runner_code = process.wait(LOOK)
                             break
                     if time.monotonic() - looked >= GPU_LOOK:
                         gpu.update(self.mac.gpu())
@@ -534,11 +543,17 @@ class Session:
 
     def last_words(self, start):
         """Why the launch whose output begins at byte `start` of the log wrote no record."""
-        lines = [line.strip() for line in self.printed(start).splitlines()]
-        for pattern in (r"error|.*\b[Ee]rror:|refusing|no yardstick", r"SKIPPED|CELL_SKIP", r"FAIL "):
-            if found := [line for line in lines if re.match(pattern, line)]:
-                return found[-1][:300]
-        return "the launch wrote no record and gave no reason"
+        lines = self.printed(start).split("=== campaign dir:", 1)[0].splitlines()
+        # The runner prints its own summary after the program and lists earlier failures too.
+        code = f"the runner ended with code {self.runner_code}" if self.runner_code else "the launch wrote no record and gave no reason"
+        for line in reversed(lines):
+            if line.startswith("=== CELL "):
+                break
+            if line.startswith("the program ended with code "):
+                code = line
+            elif line.strip() and not line.startswith(("===", "REFUSED ", "leg mark ", "dropped a weight cache:")):
+                return line.strip()[:300]
+        return code
 
     def gate(self, capture, runs):
         ran = subprocess.run([sys.executable, str(ROOT / "scripts/cell_gate.py"), "--runs", str(runs), "--jsonl",
@@ -656,8 +671,9 @@ class Session:
             if len(fresh) > 1:
                 raise ValueError(f"one row wrote {len(fresh)} captures: {', '.join(f.name for f in fresh)}")
             verdict = self.gate(fresh[0], opts.get("runs", 4))
-            if verdict.startswith("DEAD") and self.unproved():
-                return {**done, "state": "failed", "reason": verdict}, fresh[0]
+            if verdict.startswith(("SHORT", "DEAD")):
+                set_aside(unit, "cut")
+                return {**done, "state": "failed", "reason": self.last_words(logged)}, None
             if verdict.startswith(GATE_AGAIN) and not first_gate:
                 first_gate, rest = verdict, GATE_REST
                 set_aside(unit, "attempt1")
@@ -670,8 +686,6 @@ class Session:
                 self.flag(f"GATE_FAIL {runtime} {mid} {task} first='{first_gate}' retry='{verdict}' (retry kept; ⚠ "
                           "downstream)")
             done["gate"] = verdict
-            if verdict.startswith("SHORT"):
-                return {**done, "state": "failed", "reason": "a run of the launch wrote no record"}, fresh[0]
             if verdict != "OK":
                 kind, _, value = verdict.partition(" ")
                 words = compare_screen.trouble(kind, value, int(opts.get("runs", 4)))
@@ -724,7 +738,8 @@ class Session:
         if reason := gone or full or fetch(absent, self.say):
             job.update(state="left", reason=reason, held=bool(full))
             return
-        models = self.work / "models"
+        queued = len(self.retries)
+        models = self.work / f"models-{queued}"
         try:
             compare.stage_models(models, files + anchor_files)
         except (OSError, ValueError) as exc:    # every file is read once more here, and a disk can go meanwhile
@@ -740,9 +755,7 @@ class Session:
             if self.alone():
                 env.update(YS_BIN=str(self.new / "yardstick"), BENCH_ENGINE_PINS_FILE=str(self.new / "engine-pins.json"))
             if anchor and not self.session["mac"]["anchor"]:
-                (_, capture), = self.measure(anchor, env, 0)
-                self.session["mac"]["anchor"] = capture.name if capture else "none"
-                self.save()
+                self.anchor(anchor, env)
             notes = {}
             for i, row in enumerate(item.rows):
                 if "beside" in options(row):
@@ -760,26 +773,12 @@ class Session:
                 if reason := item.why_not(row):
                     job["launches"].extend({"row": r, "state": "left out", "reason": reason} for r in (row, twin) if r)
                     continue
-                seconds = item.seconds(row) + (item.seconds(twin) if twin else 0)
-                remaining = seconds * self.pace - int(options(row).get("cooldown", REST))
-                for line, capture in self.measure(row, env, item.memory(runtime), twin, remaining):
-                    if line["row"] == row:
-                        if not capture and line["state"] == "failed":
-                            line["reason"] = away([f for f in item.files if f["runtime"] == runtime], self.say) or line["reason"]
-                        if line["state"] == "measured":
-                            line["seconds_estimated"] = round(seconds)
-                    if note := "; ".join(filter(None, (line.get("note"), notes[runtime]))):
-                        line["note"] = note
-                    job["launches"].append(line)
-                    job["captures"] += [capture.name] if capture else []
-                self.save()
-            measured = any(line["state"] == "measured" for line in job["launches"])
-            job["state"] = "complete" if measured else "failed"
-            if not measured and (gone := away(item.files, self.say)):
+                self.measure_row(item, job, i, row, twin, env, notes[runtime])
+            if not any(line["state"] == "measured" for line in job["launches"]) and (gone := away(item.files, self.say)):
                 set_aside([self.folder / name for name in job["captures"]], "cut")
                 job.update(state="left", reason=gone, captures=[], launches=[])
-            elif not measured:
-                job["reason"] = "; ".join(dict.fromkeys(line["reason"] for line in job["launches"]))
+            else:
+                self.finish_model(job)
         except BaseException as exc:
             # Runtimes are compared inside one session only: half a model is no comparison.
             kept = {name for other in self.session["jobs"] if other is not job for name in other["captures"]}
@@ -789,7 +788,68 @@ class Session:
             if not job["held"]:
                 raise
         finally:
-            run_mac_matrix.remove_staged(models)
+            # Keep the checked links for a retry. The session removes them with its work folder.
+            if len(self.retries) == queued:
+                run_mac_matrix.remove_staged(models)
+
+    def anchor(self, row, env, retry=False):
+        (line, capture), = self.measure(row, env, 0)
+        self.session["mac"]["anchor"] = capture.name if capture else "none"
+        if line["state"] == "failed" and not retry:
+            self.retries.append((None, functools.partial(self.anchor, row, env, retry=True)))
+        self.save()
+
+    def finish_model(self, job):
+        if not accounted(job):
+            raise ValueError(f"{job['name']} has a row without a number or a reason")
+        measured = any(line["state"] == "measured" for line in job["launches"])
+        job["state"] = "complete" if measured else "failed"
+        job["reason"] = "" if measured else "; ".join(dict.fromkeys(line["reason"] for line in job["launches"]))
+
+    def measure_row(self, item, job, i, row, twin, env, note, retry=False):
+        runtime = row.split()[1]
+        seconds = item.seconds(row) + (item.seconds(twin) if twin else 0)
+        remaining = seconds * self.pace - int(options(row).get("cooldown", REST))
+        result = self.measure(row, env, item.memory(runtime), twin, remaining)
+        first = result[0][0]
+        if first["state"] == "failed":
+            gone = away([f for f in item.files if f["runtime"] == runtime], self.say)
+            if gone:
+                first["reason"] = gone
+            elif not retry and "refusal" not in first:  # a first look already retries the whole pair
+                self.retries.append((job, functools.partial(self.measure_row, item, job, i, row, twin, env, note, retry=True)))
+        elif first["state"] == "measured":
+            first["seconds_estimated"] = round(seconds)
+        for pos, (line, capture) in enumerate(result, i):
+            if retry:
+                line["launches"] = line.get("launches", 0) + job["launches"][pos].get("launches", 0)
+            if words := "; ".join(filter(None, (line.get("note"), note))):
+                line["note"] = words
+            if capture:
+                job["captures"].append(capture.name)
+        job["launches"][i:i + len(result)] = [line for line, _ in result]
+        if retry:
+            self.finish_model(job)
+        self.save()
+
+    def retry_failed(self):
+        """One more try after the last model. Running out of time leaves the first answer intact."""
+        for job, repeat in self.retries:
+            if job and job["state"] == "left":
+                continue
+            before, began = self.captures(), self.mac.clock()
+            try:
+                repeat()
+            except quiet_mac.NoMemory:
+                continue
+            except quiet_mac.TimeUp:
+                break
+            except BaseException:
+                set_aside(self.captures() - before, "cut")
+                raise
+            finally:
+                if job:
+                    job["minutes"] = round(job["minutes"] + (self.mac.clock() - began) / 60, 1)
 
 
 def new_folder(raw, now, name, suffix=""):
@@ -1174,6 +1234,8 @@ def whole_run(before):
     last = {}
     for _, session in before:
         for job in session["jobs"]:
+            if job["state"] == "complete" and not accounted(job):
+                continue
             if last.get(job["base"], {}).get("state") == "complete":
                 continue
             if job["state"] == "complete" and session["problem"]:
@@ -1281,6 +1343,8 @@ def sit(ctx, mac, limits, until, items, anchor, catalog, path, folder, chosen, d
                 job["minutes"] = round((mac.clock() - began) / 60, 1)
             if job["state"] == "left":
                 ctx.log(f"{item.name} is left for the next time: {job['reason']}.")
+        else:
+            live.retry_failed()
     finally:
         # A signal comes here too: what is measured stays, and the folder says what is missing.
         for job in session["jobs"]:

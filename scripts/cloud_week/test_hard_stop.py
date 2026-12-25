@@ -725,8 +725,8 @@ class HardStopTest(unittest.TestCase):
         self.addCleanup(mac.doCleanups)
         warm_reports()
         writes = [step for step, (op, path) in enumerate(steps(1), 1) if op == "write" and path.endswith("/row.cells")]
-        self.assertEqual(len(writes), 3)
-        code, logs, _ = mac.night(0, (writes[-1], "after"))
+        self.assertEqual(len(writes), 4)  # the fourth: the row without a number is launched once more at the end of the night
+        code, logs, _ = mac.night(0, (writes[2], "after"))
         self.assertEqual(code, CUT, logs)
         code, logs, _ = mac.night(1)
         self.assertEqual(code, 0, logs)

@@ -78,6 +78,8 @@ todo = fake / runtime
 lines = todo.read_text().splitlines() if todo.exists() else []
 act = lines.pop(0) if lines else "ok"
 todo.write_text("".join(x + "\n" for x in lines))
+if act == "silent":
+    sys.exit(17)
 if act == "crash":
     sys.exit("error: the engine ended")
 entry = next(e for e in json.load(open(os.environ["BENCH_EXTRA_CATALOG"]))[runtime] if e["id"] == model)
@@ -349,11 +351,48 @@ class WeekTest(unittest.TestCase):
         self.assertIn("(retry kept; ⚠ downstream)", (folder / "FLAGGED.txt").read_text())
         self.assertIn(this_mac.GATE_REST, self.mac.waits)
 
-    def test_a_crash_is_a_reason(self):
+    def test_a_model_with_an_unexplained_row_is_still_open(self):
+        item = SimpleNamespace(base="model")
+        job = {"base": item.base, "rows": ["one", "two"], "state": "complete",
+               "launches": [{"row": "one", "state": "measured"}]}
+        before = [(None, {"jobs": [job]})]
+        self.assertEqual(this_mac.still_open([item], before), [item])
+        job["launches"].append({"row": "two", "state": "failed", "reason": ""})
+        self.assertEqual(this_mac.still_open([item], before), [item])
+        job["launches"][-1]["reason"] = "the program ended with code 17"
+        self.assertEqual(this_mac.still_open([item], before), [])
+
+    def test_a_failed_launch_runs_again_after_the_other_models(self):
         (self.fake / "llama.cpp").write_text("crash\n")
         result, folder = self.go()
+        self.assertEqual(len(self.calls()), 6)
+        self.assertEqual(self.calls()[-1], self.calls()[2])
+        self.assertEqual(result["line"], "2 models measured")
+        job = self.session(folder)["jobs"][0]
+        self.assertEqual(len(job["captures"]), 2)
+        self.assertEqual([line["state"] for line in job["launches"]], ["measured", "measured", "left out"])
+        self.assertEqual(job["launches"][1]["launches"], 2)
+
+    def test_the_last_failure_gives_its_end_code(self):
+        self.cells.write_text(CELLS.splitlines()[1] + "\n")
+        (self.fake / "litert-lm").write_text("crash\nsilent\n")
+        result, folder = self.go()
+        self.assertEqual(len(self.calls()), 2)
+        self.assertEqual(self.session(folder)["rows_without_number"][0]["reason"], "the program ended with code 17")
+
+    def test_no_retry_after_end_by(self):
+        self.cells.write_text(CELLS.splitlines()[1] + "\n")
+        (self.fake / "litert-lm").write_text("crash\n")
+        result, folder = self.go(end_by="01:01")
+        self.assertEqual(len(self.calls()), 1)
+        self.assertFalse(result["open"])
+        self.assertEqual(self.session(folder)["rows_without_number"][0]["reason"], "error: the engine ended")
+
+    def test_a_crash_is_a_reason(self):
+        (self.fake / "llama.cpp").write_text("crash\nok\ncrash\n")
+        result, folder = self.go()
         launch = self.session(folder)["jobs"][0]["launches"][1]
-        self.assertEqual(launch["state"], "failed")
+        self.assertEqual((launch["state"], launch["launches"]), ("failed", 2))
         self.assertEqual(launch["reason"], "error: the engine ended")
         self.assertEqual(result["line"], "2 models measured, 1 row without a number")
 
@@ -607,12 +646,12 @@ class WeekTest(unittest.TestCase):
         self.assertIn("no number for LFM3-1.7B (the replies could not be checked: no checker)", result["line"])
 
     def test_a_record_cut_off_while_it_was_written(self):
-        (self.fake / "llama.cpp").write_text("torn\n")
+        (self.fake / "llama.cpp").write_text("torn\nok\ntorn\n")
         result, folder = self.go()
         self.assertEqual(result["line"], "2 models measured, 1 row without a number", self.log)
         launch = self.session(folder)["jobs"][0]["launches"][1]
         self.assertEqual((launch["state"], launch["reason"]), ("failed", this_mac.TORN))
-        self.assertEqual(len(list(folder.glob("*.jsonl.cut"))), 1)
+        self.assertEqual(len(list(folder.glob("*.jsonl.cut*"))), 2)
 
     def test_too_little_disk(self):
         self.free = 4 * GB

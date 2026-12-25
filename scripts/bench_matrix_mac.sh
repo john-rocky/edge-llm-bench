@@ -428,6 +428,7 @@ run_ys_cell(){
            { l[NR] = $0; if (/^error|[Ee]rror:|^yardstick: run=/) keep[NR]; if (!((NR - 4) in keep)) delete l[NR - 4] }
            END { for (i = 1; i <= NR; i++) if (i in l) print l[i] }'   # errors, run lines and the last four lines
   local rc=$?
+  if [ "$rc" != 0 ]; then echo "the program ended with code $rc" >&2; fi
   if [ "${release_list:-0}" = 1 ] && [ "$rt" = "litert-lm" ]; then drop_weight_caches; fi
   if [ -n "$nil" ]; then
     if [ "$rc" != 0 ] && [ -s "$nil" ]; then coreai_cache forget "$coreai_copy"; fi

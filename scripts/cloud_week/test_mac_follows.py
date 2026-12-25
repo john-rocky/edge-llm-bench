@@ -234,7 +234,7 @@ class Follows(unittest.TestCase):
 
     def test_a_model_the_new_program_cannot_run_is_that_models_result(self):
         self.cells.write_text(f"{ROW}\n{OTHER}\n")
-        (self.fake / "litert-lm").write_text("ok\ncrash\n")
+        (self.fake / "litert-lm").write_text("ok\ncrash\ncrash\n")
         self.night(beside_models=0)
         self.assertEqual([j["state"] for j in self.doc["jobs"]], ["complete", "failed"])
         self.assertEqual(self.doc["engines"]["litert-lm"], [TAG])
