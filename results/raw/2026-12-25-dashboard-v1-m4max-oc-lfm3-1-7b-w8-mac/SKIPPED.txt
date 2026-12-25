@@ -1,0 +1,2 @@
+CELL_NO_FILE mac mlx-swift LiquidAI/LFM3-1.7B-MLX-8bit long-context-1024-gen256 runs=4 context-tokens=2048 | LiquidAI/LFM3-1.7B-MLX-8bit model.safetensors (1.8 GB, over the limit of this run)
+CELL_NO_FILE mac mlx-swift LiquidAI/LFM3-1.7B-MLX-8bit native-benchmark-1024x256 runs=4 context-tokens=2048 | LiquidAI/LFM3-1.7B-MLX-8bit model.safetensors (1.8 GB, over the limit of this run)
