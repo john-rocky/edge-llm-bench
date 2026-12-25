@@ -57,7 +57,7 @@ class PartsTest(unittest.TestCase):
         output = ("I0000 00:00:1700000000.000000    2581 litert_lm_lib.cc:917] Choose backend: gpu\n"
                   + report(8, prompt="1.5s", reply="3.25s") + report(18, prompt="500ms", reply="3s")
                   + "I0000 00:00:1700000018.100000    2581 litert_lm_lib.cc:835] Aggregated " + LITERT.format(load=1, prompt="1s", reply="1s"))
-        reads, parts, notes = memory.android_run(record("litert-lm-gpu", 1.3 + 50 * .5), console([900] * 50, output))
+        reads, parts, notes = memory.android_run(record("litert-lm-gpu", memory.AROUND + 50 * .5), console([900] * 50, output))
         self.assertEqual(rounded(parts), [("load", 0, 3.2), ("prompt", 3.2, 4.8), ("reply", 4.8, 8), ("rest", 8, 14.5), ("prompt", 14.5, 15),
                                           ("reply", 15, 18), ("after", 18, 26)])
         self.assertEqual([r.at for r in reads[:3]], [1, 1.5, 2])
@@ -68,23 +68,22 @@ class PartsTest(unittest.TestCase):
     def test_litert_lm_without_times(self):
         """An older version: load, prompt and reply follow each other. Seconds that nobody accounts for are named."""
         output = LITERT.format(load=2000, prompt="96.5ms", reply="1m1.5s")
-        for elapsed, reads, unknown in ((1.3 + 64, 128, 0), (1.3 + 80, 160, 1)):
+        for elapsed, reads, unknown in ((memory.AROUND + 64, 128, 0), (memory.AROUND + 80, 160, 1)):
             _, parts, notes = memory.android_run(record("litert-lm-cpu", elapsed), console([900] * reads, output))
             self.assertEqual(rounded(parts)[:3], [("load", 0, 2), ("prompt", 2, 2.1), ("reply", 2.1, 63.6)])
             self.assertEqual(sum("does not say where those seconds were" in n for n in notes), unknown)
 
     def test_litert_lm_reads_more_after_the_reply(self):
-        """Its report has two prompt turns and one reply: the second one is no part of the prompt (Pixel 8a, 2026-12-22: 16.1 and
-        18.4 s beside a time to first token of 16.2 s, and the first decode step 16.2 s after the conversation's start)."""
-        output = LITERT.format(load=6600, prompt="16.1s", reply="15.6s").replace(
-            "  Decode Turns", "    Prefill Turn 2: Processed 1605 tokens in 18.4s duration.\n  Decode Turns")
+        """In this synthetic example the second turn follows the reply."""
+        output = LITERT.format(load=6600, prompt="15.0s", reply="15.0s").replace(
+            "  Decode Turns", "    Prefill Turn 2: Processed 1500 tokens in 20.1s duration.\n  Decode Turns")
         stamped = ("I0000 00:00:1700000000.000000    2581 litert_lm_lib.cc:917] Choose backend: cpu\n"
                    "I0000 00:00:1700000056.700000    2581 litert_lm_lib.cc:582] " + output)
         for text in (output, stamped):
-            reads, parts, notes = memory.android_run(record("litert-lm-cpu", 1.3 + 114 * .5), console([900] * 114, text))
-            self.assertEqual(rounded(parts)[:4], [("load", 0, 6.6), ("prompt", 6.6, 22.7), ("reply", 22.7, 38.3), ("again", 38.3, 56.7)])
+            reads, parts, notes = memory.android_run(record("litert-lm-cpu", memory.AROUND + 114 * .5), console([900] * 114, text))
+            self.assertEqual(rounded(parts)[:4], [("load", 0, 6.6), ("prompt", 6.6, 21.6), ("reply", 21.6, 36.6), ("again", 36.6, 56.7)])
             self.assertIn("second prompt turn", memory.titles(memory.table_of(reads, parts)))
-            self.assertIn("the engine read 1605 more tokens", notes[0])
+            self.assertIn("the engine read 1500 more tokens", notes[0])
 
     def test_llama_cpp_with_its_log(self):
         """The progress wheel and the reply stand in the same lines as the log."""
@@ -93,12 +92,12 @@ class PartsTest(unittest.TestCase):
                   "right there,0.19.303.731 I slot print_timing: id  0 | task 0 | n_gen =    100, tg =  15.94 t/s\n"
                   "0.21.057.297 I slot print_timing: id  0 | task 0 | prompt eval time =     461.42 ms /    20 tokens\n"
                   "1.01.057.308 I slot print_timing: id  0 | task 0 |        eval time =   47965.08 ms /   128 tokens\n")
-        _, parts, _ = memory.android_run(record("llama.cpp-gpu", 1.3 + 62), console([900] * 124, output))
+        _, parts, _ = memory.android_run(record("llama.cpp-gpu", memory.AROUND + 62), console([900] * 124, output))
         self.assertEqual(rounded(parts), [("load", 0, 12.6), ("prompt", 12.6, 13.1), ("reply", 13.1, 61.1), ("after", 61.1, 63)])
 
     def test_llama_cpp_without_its_log(self):
         """Two speeds and no time: one part, and how long the reply was at most."""
-        _, parts, notes = memory.android_run(record("llama.cpp", 13.3, {"decodeTokensPerSecond": 64.0}, outputTokenBudget=256),
+        _, parts, notes = memory.android_run(record("llama.cpp", memory.AROUND + 12, {"decodeTokensPerSecond": 64.0}, outputTokenBudget=256),
                                              console([900] * 24, "[ Prompt: 174.0 t/s | Generation: 64.0 t/s ]\n"))
         self.assertEqual(rounded(parts), [("load, prompt and reply", 0, 13)])
         self.assertIn("at most the last 4.0 s (256 tokens at 64 a second)", notes[0])
@@ -134,7 +133,7 @@ class TableTest(unittest.TestCase):
     PARTS = [memory.Part("load", 0, 2.2), memory.Part("prompt", 2.2, 2.4), memory.Part("reply", 2.4, 5)]
 
     def table(self, values, parts=None):
-        return memory.table_of(memory.reads_of(console(values, ""), 1.3 + .5 * len(values)), parts or self.PARTS)
+        return memory.table_of(memory.reads_of(console(values, ""), memory.AROUND + .5 * len(values)), parts or self.PARTS)
 
     def test_a_peak_between_two_reads(self):
         """The kernel's high-water mark has it: here 900 MB between the reads at 1.5 and 2.0 s, both in the load."""
@@ -149,15 +148,15 @@ class TableTest(unittest.TestCase):
         self.assertIn("within 2 % of it in the reply", memory.said_of_the_highest(self.table([300, 500, 500, 500, 900, 1000])))
 
     def test_the_drawing(self):
-        lines = memory.drawing(memory.reads_of(console([100, 100, 100, 800, 800, 800], ""), 4.3), self.PARTS)
+        lines = memory.drawing(memory.reads_of(console([100, 100, 100, 800, 800, 800], ""), memory.AROUND + 3), self.PARTS)
         self.assertEqual(lines[1], "     800 |   ###")
         self.assertEqual(lines[8], "     100 |######")
         self.assertEqual(lines[10], "          LLLRRR")
-        wide = memory.drawing(memory.reads_of(console([100] * 1000, ""), 501.3), self.PARTS)
+        wide = memory.drawing(memory.reads_of(console([100] * 1000, ""), memory.AROUND + 500), self.PARTS)
         self.assertLessEqual(max(map(len, wide)), 10 + memory.WIDTH)
 
     def test_one_read(self):
-        lines = memory.drawing(memory.reads_of(console([100], ""), 1.9), self.PARTS)
+        lines = memory.drawing(memory.reads_of(console([100], ""), memory.AROUND + .6), self.PARTS)
         self.assertIn("one column = 0.5 s", lines[-1])
 
 

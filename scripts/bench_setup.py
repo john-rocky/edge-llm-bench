@@ -5,6 +5,8 @@
   ./bench setup mac                                     # the Mac program -> .build/downloaded/<archive name>/
   ./bench setup linux                                   # the engines -> ~/.cache/edge-llm-bench/linux-cpu/
   .\\bench.cmd setup windows                            # the engines -> .build\\downloaded\\windows\\
+  ./bench setup mac --beside b13400                     # a second one with that release, for the beside= lines of the
+                                                        # cells files -> .build/beside/<archive name>/
   ./bench setup android [--serial SERIAL] [--replace]   # the engines -> android/bin/, then onto one attached phone
 
 What to fetch, its size and its SHA-256 come from this checkout: releases/index.json for the LiteRT-LM version it
@@ -41,6 +43,7 @@ import device_ids
 import mac_program
 import pin_bump
 import windows_engines
+from validate_cells import BESIDE_TAG
 
 HELP = """Get the benchmark programs for a machine and check them. Nothing is built.
 
@@ -155,17 +158,17 @@ def need_disk(folder, size, again):
 
 
 @contextlib.contextmanager
-def staging(parent):
-    """A folder beside the final one, for one setup at a time. What an ended setup left there is removed first."""
+def staging(parent, name="setup", command="./bench setup"):
+    """A folder beside the final one, for one setup (or build) at a time. What an ended one left there is removed first."""
     parent.mkdir(parents=True, exist_ok=True)
-    with (parent / ".setup.lock").open("w") as lock:
+    with (parent / f".{name}.lock").open("w") as lock:
         try:
             fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
         except BlockingIOError:
-            raise Stop("Another ./bench setup is running in this checkout: wait until it ends.") from None
-        for left in parent.glob(".setup-*"):
+            raise Stop(f"Another {command} is running in this checkout: wait until it ends.") from None
+        for left in parent.glob(f".{name}-*"):
             shutil.rmtree(left)
-        with tempfile.TemporaryDirectory(prefix=".setup-", dir=parent) as folder:
+        with tempfile.TemporaryDirectory(prefix=f".{name}-", dir=parent) as folder:
             yield Path(folder)
 
 
@@ -190,15 +193,15 @@ def check_mac(again):
                    f"Settings > General > Software Update, then run {again} again.")
 
 
-def damaged(folder):
-    """The first file of a released program's own list that is missing or differs, or None."""
+def damaged(folder, files="BUNDLE.sha256"):
+    """The first file of a program's own list that is missing or differs, or None."""
     try:
-        for line in (folder / "BUNDLE.sha256").read_text(encoding="utf-8").splitlines():
+        for line in (folder / files).read_text(encoding="utf-8").splitlines():
             digest, name = line.split(maxsplit=1)
             if not (folder / name).is_file() or pin_bump.sha256_file(folder / name) != digest:
                 return name
     except (OSError, ValueError):
-        return "BUNDLE.sha256"
+        return files
     return None
 
 
@@ -237,14 +240,8 @@ def download_program(release, archive, folder, stage, again):
     fresh.rename(folder)
 
 
-def setup_mac(root=ROOT):
-    again = mac_program.SETUP
-    check_mac(again)
-    version, release, archive = mac_program.released_archive(root)
-    pinned = mac_program.pinned_tag(root)
-    if version != pinned:
-        print(f"No Mac program for LiteRT-LM {pinned} is published yet: taking {version}, the newest one there is.")
-    releases = mac_program.release_root(root)
+def place_program(release, archive, releases, root, again):
+    """The released program in its folder below `releases`, checked against its own list of files -> the folder."""
     folder = releases / mac_program.folder_name(archive)
     here = folder.exists()
     if not here:
@@ -257,6 +254,41 @@ def setup_mac(root=ROOT):
         if broken:
             raise Stop(f"{shown(folder, root)} is damaged ({broken}): delete that folder, then run {again} again.")
         print("Already here, nothing downloaded.")
+    return folder
+
+
+def setup_beside(tag, root=ROOT):
+    """A second program beside the pinned one: the published one that holds this release of its runtime. It lies in
+    .build/beside, where no other command looks for the program to run."""
+    again = f"{mac_program.SETUP} --beside {tag}"
+    if not BESIDE_TAG.match(tag):
+        raise Stop(f"--beside takes one release: v0.21.0 (LiteRT-LM) or b13368 (llama.cpp), not {tag}")
+    runtime = mac_program.runtime_of_tag(tag)
+    if runtime == "mlx-swift":
+        raise Stop(f"MLX Swift is compiled into the program, so its second program is built here: "
+                   f"python3 scripts/build_mac_beside.py {tag} --register")
+    check_mac(again)
+    try:
+        release, archive = mac_program.beside_archive(runtime, tag, root)
+    except ValueError as exc:
+        build = f" Or build it here: python3 scripts/build_mac_beside.py {tag} --register" if runtime in mac_program.OWN_BUILDS else ""
+        raise Stop(f"{exc}: run `git pull` for the newest list of files, then {again} again.{build}") from exc
+    folder = place_program(release, archive, mac_program.beside_root(root), root, again)
+    program = folder / "yardstick"
+    print(f"The program starts: {program_version(program, folder / 'engine-pins.json')}")
+    print(f"It has {engines_text(release)}. Folder: {shown(folder, root)}")
+    print(f"Only cells lines with beside={tag} run it, next to the pinned program (matrices/README.md).")
+
+
+def setup_mac(root=ROOT):
+    again = mac_program.SETUP
+    check_mac(again)
+    version, release, archive = mac_program.released_archive(root)
+    pinned = mac_program.pinned_tag(root)
+    if version != pinned:
+        print(f"No Mac program for LiteRT-LM {pinned} is published yet: taking {version}, the newest one there is.")
+    releases = mac_program.release_root(root)
+    folder = place_program(release, archive, releases, root, again)
     os.utime(folder)  # mac_program.unpacked: the folder set up last
     pins = folder / "engine-pins.json"
     print(f"The program starts: {program_version(folder / 'yardstick', pins)}")
@@ -677,6 +709,7 @@ def main(argv=None):
     parser.add_argument("--serial", help="android: the phone, when several are attached (adb devices lists them)")
     parser.add_argument("--replace", action="store_true",
                         help="android: write over programs on the phone that are not the versions of this checkout")
+    parser.add_argument("--beside", metavar="RELEASE", help="mac: a second program with this release of one runtime")
     args = parser.parse_args(argv)
     args.device = args.device or ("mac" if sys.platform == "darwin" else "linux" if sys.platform.startswith("linux") else
                                   "windows" if sys.platform == "win32" else None)
@@ -684,9 +717,13 @@ def main(argv=None):
         parser.error("say what to set up: ./bench setup android for a phone.")
     if args.device != "android" and (args.serial or args.replace):
         parser.error("--serial and --replace are for android")
+    if args.device != "mac" and args.beside:
+        parser.error("--beside is for mac")
     command = windows_engines.SETUP if args.device == "windows" else f"./bench setup {args.device}"
     try:
-        if args.device == "mac":
+        if args.beside:
+            setup_beside(args.beside)
+        elif args.device == "mac":
             setup_mac()
         elif args.device == "linux":
             setup_linux()

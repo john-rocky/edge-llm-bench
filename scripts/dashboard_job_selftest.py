@@ -28,6 +28,7 @@ was admitted.
   python3 scripts/dashboard_job_selftest.py                  # every group of cases, four at a time; exit 0 = pass
   python3 scripts/dashboard_job_selftest.py --jobs 1         # one after the other
   python3 scripts/dashboard_job_selftest.py --group weeks-2  # one group (GROUPS, at the end of this file)
+  python3 scripts/dashboard_job_selftest.py --list           # the groups' names, when together they are all of this file's cases
 
 Each group is a process with a temp dir, a fake phone and a dashboard_job of its own: a case needs nothing an earlier
 group has left.
@@ -477,7 +478,7 @@ def android_prune_cases(tmp, dj):
                 f"{dev_dir}/engines/v2/models/{base}.cache"]
 
     protected = [f"{dev_dir}/engines/v1/bin/llama-cli", f"{dev_dir}/records/hand.json",
-                 f"{dev_dir}/ortgenai-0.17.0-p2/ortgenai_run",   # the tool of the extra file's ONNX Runtime GenAI row
+                 f"{dev_dir}/ortgenai-0.17.0-p2-ort1.32.0/ortgenai_run",   # the tool of the extra file's ONNX Runtime GenAI row
                  f"{dev_dir}/engines/v1/models/libsidebuild.so",   # not a cache: an engine's own file stays
                  f"{dev_dir}/markers/other.txt", "/data/local/tmp/other/models/old.gguf"]
     plan = {p for name in ("anchor", "whole", "half", "extra") for p in copies(name)}
@@ -1172,7 +1173,8 @@ def choice_cases(tmp, dj, state):
                  "p = os.path.join(d, 'entries.json')\n"
                  "es = json.load(open(p)) if os.path.exists(p) else []\n"
                  "a = sys.argv[1:]\n"
-                 "if a[0] == 'list': print(json.dumps([e for e in es if not e.get('running')]))\n"
+                 "if a == ['list']: print('x\\tbench\\tlabel\\tnone\\n' + open(os.path.join(d, 'hours')).read() if os.path.exists(os.path.join(d, 'hours')) else sys.exit('no list'))\n"
+                 "elif a[0] == 'list': print(json.dumps([e for e in es if not e.get('running')]))\n"
                  "elif a[0] == 'status': print('runner pid: 1 (live)\\nrunning: ' + next((e['id'] for e in es if e.get('running')), 'none'))\n"
                  "elif a[0] == 'add':\n"
                  "    if os.path.exists(os.path.join(d, 'refuse')): sys.exit('refused: no')\n"
@@ -1242,6 +1244,60 @@ def choice_cases(tmp, dj, state):
             "held by the check, so open and in no queue": (beside(todo=["t"])[0], "t")}
         q_all = beside("weekly-mac-part-t", "weekly-mac-rung-b-r1")
         q_unnamed = beside("weekly-mac-part-t", running=0)[1]
+        # retakes and new releases beside the pinned ones: 1 h -> 5040 + 900 s, the pairs 3060 s, the retakes 2700 s = 11700 s
+        two = [dict(e, retakes=2) for e in rep.values() if e["key"] == "desk"]
+        paired = schedule["devices"]["desk"]["parts"][0]
+        stamp = lambda s: time.strftime("%Y-%m-%dT%H:%M:%S%z", time.localtime(1.9e9 + s))
+        stay = lambda why=None: [e.get("waits", {}).get("why") for e in dj.regression_watch.load_state(dj.LOG_DIR, "retakes.json") if e["device"] == "desk"]
+        saved_state = dj.regression_watch.load_state(dj.LOG_DIR, "retakes.json")
+        dj.regression_watch.save_state(dj.LOG_DIR, "retakes.json", [{"id": "r1", "device": "desk", "status": "pending"},
+                                       {"id": "r2", "device": "other", "status": "pending"}, {"id": "r3", "device": "desk", "status": "done"}])
+
+        def with_hours(text, minutes=51, dry=False):
+            os.path.exists(entries) and os.unlink(entries)
+            with open(os.path.join(qt, "hours"), "w") as fh:
+                fh.write(text)
+            paired.update(beside_minutes=minutes)
+            said = dj.queue_sittings(schedule, two, dry=dry)["desk"]
+            es = json.load(open(entries)) if os.path.exists(entries) else []
+            went.append(bool(es) and "--no-beside" in es[0]["cmd"])
+            if went[-1]:
+                through[:] = es[0]["cmd"]
+            return said, es and int(es[0]["hold"]), es and "--no-retake" in es[0]["cmd"]
+
+        def lines():
+            path = os.path.join(dj.LOG_DIR, "ledger.tsv")
+            return [ln for ln in open(path, encoding="utf-8") if "beside-desk" in ln] if os.path.exists(path) else []
+        went, through = [], []
+        fits = with_hours(f"next band hours: {stamp(0)} to {stamp(11700)}\n")
+        endless = with_hours(f"next band hours: {stamp(0)} to no set end\n")
+        none = with_hours("")
+        no_pairs = with_hours(f"next band hours: {stamp(0)} to {stamp(8640)}\n", minutes=0)
+        open_now = with_hours(f"band hours: open until {time.strftime('%Y-%m-%dT%H:%M:%S%z', time.localtime(time.time() + 12000))}\n"
+                              f"next band hours: {stamp(0)} to {stamp(600)}\n")
+        q_before = stay()
+        would = with_hours(f"next band hours: {stamp(0)} to {stamp(11699)}\n", dry=True)
+        q_dry_stay = stay()
+        short = with_hours(f"next band hours: {stamp(0)} to {stamp(11699)}\n")
+        q_stay = stay()
+        no_pairs_short = with_hours(f"next band hours: {stamp(0)} to {stamp(8639)}\n", minutes=0)
+        no_pairs_never = with_hours(f"next band hours: {stamp(0)} to {stamp(5939)}\n", minutes=0)
+        others = [e for e in dj.regression_watch.load_state(dj.LOG_DIR, "retakes.json") if e["device"] != "desk" and "waits" in e]
+        q_paired, q_none_said = list(went), lines()
+        # too long without the retakes too (9000 s): the pinned rows go alone, 5940 s, and with the retakes where 8640 s fit
+        alone_dry = with_hours(f"next band hours: {stamp(0)} to {stamp(8999)}\n", dry=True)
+        q_dry_said = lines()
+        alone = [with_hours(f"next band hours: {stamp(0)} to {stamp(s)}\n") for s in (9000, 8999, 8640, 8639, 5940, 5939)]
+        q_alone, q_said = went[-6:], lines()
+        two, both = [dict(e, retakes=0) for e in two], two
+        bare = with_hours(f"next band hours: {stamp(0)} to {stamp(8999)}\n")
+        two, q_bare = both, went[-1]
+        # the entry's own command, as its check runs it: bench hands the word on to the job, which has no device of this name
+        ran = subprocess.run([*through, "--dry-run"], capture_output=True, text=True, timeout=300)
+        q_through = [ln for ln in (ran.stdout + ran.stderr).splitlines() if "dashboard_job.py desk" in ln and "--no-beside" in ln], ran.stderr[-300:]
+        sheet = importlib.import_module("night_report").retakes_waiting("desk")
+        dj.regression_watch.save_state(dj.LOG_DIR, "retakes.json", saved_state)
+        del paired["beside_minutes"]
     finally:
         if saved_tools is None:
             os.environ.pop("BENCH_QUIET_TOOLS", None)
@@ -1255,6 +1311,24 @@ def choice_cases(tmp, dj, state):
        f"queue: one entry that runs the sitting by key, its limit from the next pending part ({es})")
     ok(len(es_only) == 1 and es_only[0]["cmd"][-5:] == ["dashboard-job", "desk", "--once", "--retake-only", "--no-post"],
        f"queue: a done week with retakes enters as --retake-only, the firing's own flags pass on ({es_only})")
+    ok([x[1:] for x in (fits, endless, none, open_now)] == [(11700, False)] * 4 and no_pairs[1:] == (8640, False)
+       and not any("wait for the next" in x[0] for x in (fits, endless, none, open_now, no_pairs)) and q_before == [None, None],
+       f"queue: retakes go with the sitting when the hours are long enough, have no end or are not named, also without new "
+       f"releases beside the pinned ones ({fits}; {endless}; {none}; {open_now}; {no_pairs}; {q_before})")
+    ok(q_through[0] and "unrecognized" not in q_through[1], f"queue: the entry's command goes through bench to the job ({q_through})")
+    ok(no_pairs_never[1:] == (8640, False) and "wait for the next" not in no_pairs_never[0] and no_pairs_short[1:] == (5940, True) and "the sitting with them may take 2.4 h" in no_pairs_short[0] and "new releases" not in no_pairs_short[0],
+       f"queue: a sitting without new releases that is too long with its retakes goes without them too ({no_pairs_short})")
+    ok(short[1:] == (9000, True) and "its 2 pending retakes wait for the next sitting" in short[0] and "3.2 h" in short[0]
+       and len(q_stay) == 2 and "3.2 h" in q_stay[0] and q_stay[1] is None and not others and "retakes that wait since 20" in sheet and ": 1 (the sitting" in sheet
+       and would[0].startswith("would enter") and "wait for the next" in would[0] and q_dry_stay == [None, None],
+       f"queue: too long with both, it enters without the retakes, and they and the morning report say so ({short}; {would}; {q_stay}; {sheet})")
+    ok([x[1:] for x in alone] == [(9000, True), (8640, False), (8640, False), (5940, True), (5940, True), (11700, False)]
+       and q_alone == [False, True, True, True, True, False] and "without" not in alone[5][0]
+       and bare[1:] == (5940, True) and q_bare and not any(q_paired) and q_none_said == q_dry_said == [] and len(q_said) == 4
+       and "part t goes without the new releases beside the pinned ones: the sitting with them may take 2.5 h, the queue's hours are 2.5 h long" in q_said[0]
+       and "goes without the new releases" in alone_dry[0] and "retakes wait" not in alone[1][0] and "retakes wait" in alone[3][0],
+       f"queue: too long without its retakes too, the pinned rows go without the new releases beside them, and the ledger says so once "
+       f"for each ({alone}; {q_alone}; {bare}; {q_said}; {alone_dry})")
     ok("already" in q_again and "already" in q_running and len(after) == 1 and q_other == {},
        f"queue: a waiting or a running entry is not doubled, other devices ask nothing ({q_again}; {q_running})")
     ok(all(got == want for got, want in mixed.values()),
@@ -1380,7 +1454,7 @@ def choice_cases(tmp, dj, state):
         return out
 
     real_load_rows, real_load_admission = dj.load_rows, dj.load_admission
-    tracked_fixture_dirs = {"lane-b10903-android", "pin-b8999-android", "prev1-android", "lane-near-android"}
+    tracked_fixture_dirs = {"newer-b10903-android", "pin-b8999-android", "prev1-android", "newer-near-android"}
 
     def judge(rows, admitted=None, sitting=()):
         dj.load_rows = lambda path=None: rows
@@ -1393,16 +1467,14 @@ def choice_cases(tmp, dj, state):
             dj.tracked_campaign_dirs = real_tracked_campaign_dirs
         return verdict, reason, details["anchors"][0], details
 
-    # the 2026-09-13 Pixel 8a numbers: the sitting on the pin b8999 (median 28.2),
-    # another job's session two days earlier on b10903 (55.0), the last b8999
-    # session before it (29.7)
-    mine = anchor_rows(own, (29.1, 28.2, 25.9), "b8999", minutes=0)
-    lane = anchor_rows("results/raw/lane-b10903-android", (55.0, 55.0, 55.0), "b10903", days=2)
-    pin = anchor_rows("results/raw/pin-b8999-android", (32.0, 29.7, 25.9), "b8999", days=2, hours=6)
+    # Synthetic anchors for the pinned build and for a newer build.
+    mine = anchor_rows(own, (29.2, 28.5, 26.0), "b8999", minutes=0)
+    newer = anchor_rows("results/raw/newer-b10903-android", (57.0, 57.0, 57.0), "b10903", days=2)
+    pin = anchor_rows("results/raw/pin-b8999-android", (32.0, 30.0, 26.0), "b8999", days=2, hours=6)
 
     verdict, reason, p, details = judge(mine + pin)
     ok(verdict and p["reference"]["campaign"] == "results/raw/pin-b8999-android"
-       and abs(p["ratio"] - 28.2 / 29.7) < 1e-9 and reason == "anchor nominal, ratio 0.949 vs reference (b8999)",
+       and abs(p["ratio"] - 28.5 / 30.0) < 1e-9 and reason == "anchor nominal, ratio 0.950 vs reference (b8999)",
        f"same build only: reference is the pin session, {reason}")
     ok(p["engine_version"] == "b8999" and p["reference"]["engine_version"] == "b8999"
        and p["reference_any_version"]["campaign"] == "results/raw/pin-b8999-android",
@@ -1411,26 +1483,26 @@ def choice_cases(tmp, dj, state):
        and details["anchors"][1]["median"] is None,
        "the secondary (litert) anchor is recorded alongside, absent here, and does not gate")
     verdict, reason, p, _ = judge(anchor_rows(own, (10.0, 9.0, 11.0), "b8999", minutes=0) + pin)
-    ok(verdict is False and reason == "anchor-collapse", f"same build, median 10 vs 29.7: {reason}")
+    ok(verdict is False and reason == "anchor-collapse", f"same build, median 10 vs 30.0: {reason}")
     verdict, reason, p, _ = judge(mine)
     ok(verdict and reason == "anchor nominal, first session on this device"
        and p["reference"] is None and p["reference_any_version"] is None,
        f"no earlier session at all: {reason}")
 
-    verdict, reason, p, _ = judge(mine + lane)
+    verdict, reason, p, _ = judge(mine + newer)
     ok(verdict and p["reference"] is None and p["ratio"] is None
-       and p["reference_any_version"]["campaign"] == "results/raw/lane-b10903-android"
+       and p["reference_any_version"]["campaign"] == "results/raw/newer-b10903-android"
        and p["reference_any_version"]["engine_version"] == "b10903"
        and reason == ("anchor nominal, first session with engine version b8999 on this device "
                       "(newest admitted session ran b10903)"),
-       f"only a newer-build session exists (the build-blind rule read 0.513): {reason}")
-    verdict, reason, p, _ = judge(mine + lane + pin)
+       f"only a newer-build session exists (the build-blind rule read 0.500): {reason}")
+    verdict, reason, p, _ = judge(mine + newer + pin)
     ok(verdict and p["reference"]["campaign"] == "results/raw/pin-b8999-android"
-       and abs(p["ratio"] - 28.2 / 29.7) < 1e-9
-       and p["reference_any_version"]["campaign"] == "results/raw/lane-b10903-android",
+       and abs(p["ratio"] - 28.5 / 30.0) < 1e-9
+       and p["reference_any_version"]["campaign"] == "results/raw/newer-b10903-android",
        f"newer b10903 session skipped, older b8999 session taken: {reason}; "
        f"excluded {p['reference_any_version']['campaign']} kept as reference_any_version")
-    verdict, reason, p, _ = judge(mine + lane + pin, admitted={"results/raw/pin-b8999-android": False})
+    verdict, reason, p, _ = judge(mine + newer + pin, admitted={"results/raw/pin-b8999-android": False})
     ok(verdict and p["reference"] is None and "first session with engine version b8999" in reason,
        "a refused session on the same build is no reference either")
 
@@ -1439,21 +1511,51 @@ def choice_cases(tmp, dj, state):
     ok(verdict and p["reference"] is None and p["reference_any_version"]["campaign"] == "results/raw/prev1-android"
        and p["reference_any_version"]["engine_version"] is None and "unstamped rows" in reason,
        f"rows without an engine stamp (pre-v1) never match: {reason}")
-    unstamped = anchor_rows(own, (29.1, 28.2, 25.9), "", minutes=0)
-    verdict, reason, p, _ = judge(unstamped + lane + pin)
-    ok(verdict and p["engine_version"] is None and p["reference"]["campaign"] == "results/raw/lane-b10903-android"
-       and reason == "anchor nominal, ratio 0.513 vs reference (anchor rows unstamped: reference of any build)",
+    unstamped = anchor_rows(own, (29.2, 28.5, 26.0), "", minutes=0)
+    verdict, reason, p, _ = judge(unstamped + newer + pin)
+    ok(verdict and p["engine_version"] is None and p["reference"]["campaign"] == "results/raw/newer-b10903-android"
+       and reason == "anchor nominal, ratio 0.500 vs reference (anchor rows unstamped: reference of any build)",
        f"a session whose own rows carry no stamp is judged build-blind and says so: {reason}")
 
-    hot = anchor_rows(own, (29.5, 29.0, 30.0), "b8999", thermal="fair", minutes=0)  # 29.5: 0.7% off 29.7
-    verdict, reason, p, _ = judge(hot + lane + pin)
+    hot = anchor_rows(own, (29.5, 29.0, 30.0), "b8999", thermal="fair", minutes=0)  # 29.5: 1.7% off 30.0
+    verdict, reason, p, _ = judge(hot + newer + pin)
     ok(verdict and reason.startswith("non-nominal start (fair) admitted") and p["reference_nominal"]["campaign"]
        == "results/raw/pin-b8999-android", f"hot start within 5% of the same-build all-nominal session: {reason}")
-    near = anchor_rows("results/raw/lane-near-android", (28.5, 28.0, 29.0), "b10903", days=2)
+    near = anchor_rows("results/raw/newer-near-android", (28.5, 28.0, 29.0), "b10903", days=2)
     verdict, reason, p, _ = judge(hot + near)
     ok(verdict is False and reason == "anchor-thermal" and p["reference_nominal"] is None
-       and p["reference_any_version"]["campaign"] == "results/raw/lane-near-android",
+       and p["reference_any_version"]["campaign"] == "results/raw/newer-near-android",
        f"hot start with an all-nominal session on another build only (28.5, within 5%): {reason}")
+
+    # launches that do their task twice: the second pass is the one that counts
+    def twice(camp, firsts, seconds, thermal="nominal", **delta):
+        rows = [dict(r, counted_pass="2", launch_pass="1") for r in anchor_rows(camp, firsts, "b8999", thermal, **delta)]
+        return rows + [dict(r, counted_pass="2", launch_pass="2", cold_run="False") for r in anchor_rows(camp, seconds, "b8999", thermal, **delta)]
+
+    before = twice("results/raw/pin-b8999-android", (30.0, 30.0, 29.0), (24.0, 25.0, 23.0), days=2)
+    good = (29.2, 28.5, 26.0)
+    verdict, reason, p, _ = judge(twice(own, good, (23.0, 24.5, 24.0), minutes=0) + before)
+    ok(verdict and abs(p["counted"]["ratio"] - 1.0) < 1e-9 and abs(p["ratio"] - 28.5 / 30.0) < 1e-9
+       and reason == "anchor nominal, ratio 0.950 vs reference (b8999)", f"both passes as before: {reason}")
+    verdict, reason, p, _ = judge(twice(own, good, (9.0, 9.5, 8.0), minutes=0) + before)
+    ok(verdict is False and reason.partition(":")[0] == "anchor-collapse" and "9.0 against 24.0 tok/s" in reason,
+       f"only the second pass fell: {reason}")
+    verdict, reason, p, _ = judge(twice(own, good, (9.0, 9.5, 8.0), minutes=0) + pin)
+    ok(verdict and p["counted"]["reference"] is None, f"an earlier session of one pass has no second one to compare with: {reason}")
+    verdict, reason, p, _ = judge(mine + before)
+    ok(verdict and "counted" not in p, f"a session of one pass is judged by the first, as before: {reason}")
+    verdict, reason, p, _ = judge(twice(own, good, (0, 24.0, 0), minutes=0) + before)
+    ok(verdict is False and reason == "anchor-short: the second pass, which counts, came in 1 launches",
+       f"one second pass of three came: {reason}")
+    nearer = anchor_rows("results/raw/prev1-android", (30.0, 29.0, 31.0), "b8999", days=1)
+    verdict, reason, p, _ = judge(twice(own, good, (9.0, 9.5, 8.0), minutes=0) + nearer + before)
+    ok(verdict is False and p["reference"]["campaign"] == "results/raw/prev1-android"
+       and p["counted"]["reference"]["campaign"] == "results/raw/pin-b8999-android",
+       f"the newest session has one pass: the second is held against the newest that has two: {reason}")
+    for seconds, want in ((23.5, True), (20.0, False)):
+        verdict, reason, p, _ = judge(twice(own, (29.5, 29.0, 30.0), (seconds,) * 3, thermal="fair", minutes=0) + before)
+        ok(verdict is want and reason.partition(":")[0] == ("non-nominal start (fair) admitted" if want else "anchor-thermal"),
+           f"hot start, second pass {seconds} against 24.0: {reason}")
 
     held_campaign = "results/raw/held-b8999-android"
     held = anchor_rows(held_campaign, (29.0, 29.5, 30.0), "b8999", hours=2)
@@ -1463,6 +1565,57 @@ def choice_cases(tmp, dj, state):
     verdict, reason, p, _ = judge(mine + pin + held, sitting=(held_campaign, own))
     ok(verdict and (p["reference"] or {}).get("campaign") == held_campaign,
        f"the untracked campaign is the reference when listed in the sitting: {reason}")
+
+    # which sessions are public: those of origin/main. A sitting that is committed here and not sent is no reference
+    home = os.path.join(tmp, "public-reference")
+    run_git = lambda *args: subprocess.run(["git", "-C", home, *args], check=True, capture_output=True)      # noqa: E731
+
+    def store(name, *files):
+        for file in ("rec.jsonl", *files):
+            os.makedirs(os.path.join(home, "results/raw", name), exist_ok=True)
+            with open(os.path.join(home, "results/raw", name, file), "w") as f:
+                f.write("{}\n")
+        run_git("add", f"results/raw/{name}/rec.jsonl")
+        run_git("-c", "user.name=t", "-c", "user.email=t@example.com", "commit", "-qm", name)
+
+    def judged(rows):
+        with mock.patch.object(dj, "ROOT", home), mock.patch.object(dj, "load_rows", lambda path=None: rows), \
+                mock.patch.object(dj, "load_admission", lambda: {}):
+            verdict, reason, details = dj.admit(dict(adm_schedule, anchors=os.path.join(ROOT, "matrices/anchors.cells")), pixel, own, "android")
+        return verdict, reason, os.path.basename((details["anchors"][0]["reference"] or {}).get("campaign") or "")
+    def pushes(on):
+        with open(os.path.join(home, "ops/autopilot/switch.json"), "w") as f:
+            json.dump({"push_bench": on}, f)
+    os.makedirs(os.path.join(home, "ops/autopilot"))
+    pushes(True)
+    subprocess.run(["git", "init", "-q", "--bare", "-b", "main", home + ".git"], check=True)
+    subprocess.run(["git", "init", "-q", "-b", "main", home], check=True)
+    run_git("remote", "add", "origin", home + ".git")
+    store("notes")
+    run_git("push", "-q", "origin", "main")
+    store("held-1-android", "REVIEW.md")
+    one = anchor_rows("results/raw/held-1-android", (55.0, 55.0, 55.0), "b8999", hours=9)
+    ok(judged(mine + one) == (True, "anchor nominal, first session on this device", ""), f"no session is public: the first one on this device ({judged(mine + one)})")
+    run_git("reset", "-q", "--hard", "origin/main")
+    store("pin-b8999-android")
+    run_git("push", "-q", "origin", "main")
+    store("held-1-android", "REVIEW.md")
+    ok(judged(mine + pin + one) == (True, "anchor nominal, ratio 0.950 vs reference (b8999)", "pin-b8999-android"),
+       f"a person holds the newest one since its commit: the public one before it is the reference ({judged(mine + pin + one)})")
+    store("held-2-android", "REVIEW.md")
+    two = one + anchor_rows("results/raw/held-2-android", (57.0, 57.0, 57.0), "b8999", hours=2)
+    ok(judged(mine + pin + two)[2] == "pin-b8999-android", f"two held in a row: the public one before both ({judged(mine + pin + two)})")
+    run_git("push", "-q", "origin", "main")
+    ok(judged(mine + pin + two)[2] == "held-2-android", f"once they are public the newest one is it ({judged(mine + pin + two)})")
+    store("own-android")
+    os.unlink(os.path.join(home, "results/raw/held-1-android/REVIEW.md"))
+    three = two + anchor_rows("results/raw/own-android", (29.0, 29.0, 29.0), "b8999", hours=1)
+    pushes(False)
+    ok((judged(mine + pin + three)[2], judged(mine + pin + two)[2]) == ("own-android", "held-1-android"),
+       f"a checkout that does not push goes by what is committed and nobody holds ({judged(mine + pin + three)}, {judged(mine + pin + two)})")
+    pushes(True)
+    run_git("update-ref", "-d", "refs/remotes/origin/main")
+    ok(judged(mine + pin + three)[2] == "own-android", "so does one that knows no origin/main")
     dj.load_rows, dj.load_admission = real_load_rows, real_load_admission
 
     print("--- side builds: a cells file whose engine-build=<tag> build is not on the phone is skipped by "
@@ -1679,6 +1832,11 @@ def choice_cases(tmp, dj, state):
         cmd = dj.post_sitting(dj.EXIT_OK, ["results/raw/no-such-campaign-android"], False)
     ok(cmd is not None and "post exit 2 (usage;" in buf.getvalue() and "the sitting's exit 0 stands" in buf.getvalue(),
        "a run (not dry) whose post fails: one line with its exit, the sitting's exit unchanged")
+    buf, four = io.StringIO(), os.path.join(tmp, "exit-four.py")
+    Path(four).write_text("raise SystemExit(4)\n")
+    with contextlib.redirect_stdout(buf), mock.patch.object(dj, "POST", four):
+        dj.post_sitting(dj.EXIT_OK, want, False)
+    ok("post exit 4 (committed; no drop in speed was looked for in these results;" in buf.getvalue(), f"exit 4 by its name ({buf.getvalue()[-200:].strip()})")
     buf = io.StringIO()
     dj.NO_POST = True
     try:
@@ -1757,8 +1915,8 @@ def choice_cases(tmp, dj, state):
                      "android onnxruntime-genai onnx-community/Qwen3-0.6B-ONNX short-chat backend=cpu file=x",
                      "android onnxruntime-genai onnx-community/Qwen3-0.6B-ONNX native-benchmark-1024x256 backend=cpu file=x",
                      "android onnxruntime-genai onnx-community/Qwen3-4B-ONNX short-chat backend=cpu file=x exclude=gone")
-    ok(dj.side_build_tools(ort) == ["/data/local/tmp/llmbench/ortgenai-0.17.0-p2/model_benchmark",
-                                    "/data/local/tmp/llmbench/ortgenai-0.17.0-p2/ortgenai_run"],
+    ok(dj.side_build_tools(ort) == ["/data/local/tmp/llmbench/ortgenai-0.17.0-p2-ort1.32.0/model_benchmark",
+                                    "/data/local/tmp/llmbench/ortgenai-0.17.0-p2-ort1.32.0/ortgenai_run"],
        "an ONNX Runtime GenAI row's hand-pushed tool counts too: ortgenai_run, model_benchmark for a "
        "native-benchmark row; none for the anchor row or an excluded row")
     # host drivers: run_cell.py names its phone in argv (--serial); a campaign driver names it
@@ -2045,7 +2203,28 @@ def choice_cases(tmp, dj, state):
     dj.load_rows = lambda path=None: [{"campaign": urel, "device": "FakeU (DDP fake-1)", "runtime": "litert-lm-gpu",
                                        "model_id": "m/A", "task": "short-chat"}]
     pdir = os.path.join(tmp, "pages")
+    # who pays comes first. Nobody named, or half a pair: the ledger has the whole sentence, and neither the doctor nor a plan ran
+    for name in ("BENCH_CLOUD_PROJECT", "BENCH_CLOUD_BUCKET", "BENCH_DDP_PROJECT", "BENCH_DDP_BUCKET"):
+        os.environ.pop(name, None)
+    os.environ["BENCH_LOCAL_PATHS"] = payer = os.path.join(tmp, "payer.json")
+    for keys, shell, words in (({}, {}, "BENCH_CLOUD_PROJECT is not set, and there is no --project."),
+                               ({"cloud_project": "of-the-file"}, {}, '"cloud_bucket" in ops/local-paths.json is missing, and the two belong together.'),
+                               ({}, {"BENCH_CLOUD_PROJECT": "of-the-file "}, "BENCH_CLOUD_PROJECT '$PROJECT ' is not a Cloud project id")):
+        with open(payer, "w") as fh:
+            json.dump(keys, fh)
+        os.environ.update(shell)
+        code, lines = job_ddp("unit", "--once")
+        for name in shell:
+            del os.environ[name]
+        dj._unlock(".job.lock.unit")
+        last = open(os.path.join(dj.LOG_DIR, "ledger.tsv")).read().splitlines()[-1].split("\t")
+        ok(code == dj.EXIT_CONFIG and last[4] == "CONFIG" and last[5].startswith(words) and at(lines, "doctor (check_ddp)") is None
+           and "of-the-file" not in "".join(lines + last), f"it is not known who pays: exit {code}, {last[4:6]}")
+    with open(payer, "w") as fh:        # from here on as on a computer whose timer starts the job
+        json.dump({"cloud_project": "of-the-file", "cloud_bucket": "of-the-file-too"}, fh)
     code, lines = job_ddp("unit", "--once", "--post-page-out", pdir, "--no-page-commit")
+    ok(at(lines, "ddp: billed to Cloud project $PROJECT (cloud_project in ops/local-paths.json). Files go through gs://$BUCKET (cloud_bucket in "
+                 "ops/local-paths.json).") is not None and "of-the-file" not in "".join(lines), "the job's lines say where the two are named and not the names")
     dj._unlock(".job.lock.unit")    # main() keeps its device lock to the process's end
     sjson = os.path.join(froot, urel, "SESSION.json")
     sdoc = json.load(open(sjson)) if os.path.exists(sjson) else {}
@@ -2190,8 +2369,7 @@ def choice_cases(tmp, dj, state):
        f"unreadable runners for one other-phone hold: busy ({outcomes})")
 
     # cells_with_records: a row exclude-on= names for the device is not expected of it (the runner skips it
-    # with a CELL_SKIP line and no record); other devices still expect it (Pixel 8a 2026-10-19: every sitting
-    # of a file with 4B-class rows had read as partial)
+    # with a CELL_SKIP line and no record). Other devices still expect it.
     xcells = os.path.join(tmp, "exclude-on.cells")
     with open(xcells, "w") as fh:
         fh.write("android llama.cpp m/A short-chat\n"
@@ -2263,6 +2441,7 @@ def run_group(name):
 def main():
     ap = argparse.ArgumentParser(description="Device-free selftest of scripts/dashboard_job.py")
     ap.add_argument("--group", choices=GROUPS, help="run this group of cases alone, in this process")
+    ap.add_argument("--list", action="store_true", help="print the names of the groups and run none; exit 1 or 2 when they lack a case")
     ap.add_argument("--jobs", type=int, default=4, help="groups at a time (default: 4)")
     args = ap.parse_args()
     with open(__file__, encoding="utf-8") as fh:
@@ -2273,7 +2452,11 @@ def main():
         return 2
     if args.group:
         return run_group(args.group)
-    lists_hold(text)
+    with contextlib.redirect_stdout(sys.stderr if args.list else sys.stdout):
+        lists_hold(text)
+    if args.list:
+        print("" if _fails else "\n".join(GROUPS))
+        return int(bool(_fails))
 
     def group(name):
         return subprocess.run([sys.executable, os.path.abspath(__file__), "--group", name], stdin=subprocess.DEVNULL,
@@ -2405,20 +2588,36 @@ def beside_night_cases(tmp, dj):
     reserve = hold_eta.GATE_RESERVE_S
     ok([hold_eta.night_holds(needs, 10000) for needs in ([5000 - reserve] * 3, [20000, 1], [])] == [2, 0, 0]
        and hold_eta.night_holds([1e9], None) == 1,
-       "a night holds the runs that end in it, in their order: one too long holds up those after it")
+       "night_holds: the runs of a night in their order, up to the first that would not end in it")
+    runs = [(5, 4, False), (9, 8, False), (3, 2, False), (4, 3, True), (3, 2, False)]
+    ok([hold_eta.fill(runs, rooms) for rooms in ((7, 9, 7), (None,), (2, 8), ())] ==
+       [([[0, 2], [1], [3, 4]], []), ([[0, 1, 2, 3, 4]], []), ([[], [0, 2]], [1, 3, 4]), ([], [0, 1, 2, 3, 4])]
+       and hold_eta.fill(runs[2:], [9])[0] == [[0, 1]],
+       "the turns of a phone's runs: a room takes those that end in it, a shorter one goes ahead of one that would not, which is asked "
+       "first in the next room; behind another run of its sitting a run needs no anchor phase, a sitting of its own does")
     week = hold_eta.PhoneWeek.__new__(hold_eta.PhoneWeek)
     week.lengths, week.anchor, week.room = {"launches": {}, "stages": {}, "rounds": {}, "leads": {}}, hold_eta.Stage("matrix", "x", "anchor", rows=[]), 10000
     phase = hold_eta.Sitting([week.anchor], week.lengths).start_length(week.anchor)
-    three, whole = (10000 - phase - hold_eta.CAP_WAIT_S - reserve) / 3, 9000.0
+    week.by_day, three, whole = (), (9999 - phase - 2 * hold_eta.CAP_WAIT_S - 3 * reserve) / 3, 9000.0
 
     def nights(*runs, groups=None):
         week.groups = groups or [2] * len(runs)
         return week.nights([phase + s for s in runs])
-    ok([nights(*runs) for runs in ([three] * 3, [three] * 4, [three, three, three + 1], [20000, 1], [])] == [1, 2, 2, 2, 0],
-       "the nights of a week: the runs of a night follow under one anchor phase, each while it ends in time")
-    # the last short one has no night in the first week: in the next it goes first and shares its night with the other
-    ok([nights(3000.0, *[whole] * 6, 3000.0, groups=[g] * 8) for g in (2, 0, 1)] == [7, 7, 8],
+    ok([nights(*runs) for runs in ([three] * 3, [three] * 4, [three, three, three + 2], [three, whole, three], [20000, 1], [])] == [1, 2, 2, 2, 8, 0],
+       "the nights of a week: the runs of a night follow under one anchor phase, each while it ends in time, a shorter one ahead of one "
+       "that does not; a run too long for every night has no turn in the week")
+    # the last one has no night in the first week: in the next it goes first and shares its night with the shortest one
+    ok([nights(2500.0, 3000.0, *[whole] * 5, 5500.0, 5500.0, groups=[g] * 9) for g in (2, 0, 1)] == [7, 7, 8],
        "the nights of a week: what one week had no night for begins the next, the every_week lists in their own order")
+    needs, turns = [phase + s for s in [whole] * 9], []
+    for by_day in ((), [[6, 10000, False]], [[5, 10000, True], [6, 10000, False]], [[5, 10000, True]], [[2, 9000, False], [5, 10000, True], [6, 10000, False]]):
+        week.by_day = by_day
+        turns.append([list(week.turns(needs[:n]).values()) for n in (7, 8, 9)])
+    week.by_day, seven = (), [1, 2, 3, 4, 5, 6, 7]
+    ok(turns == [[seven, [*seven, 8], [*seven, 8, 9]], [seven, [*seven, 7], [*seven, 7, 8]], [seven, [*seven, 7], [1, 2, 3, 4, 5, 6, 6, 7, 7]],
+                 [seven, [1, 2, 3, 4, 5, 6, 6, 7], [1, 2, 3, 4, 5, 6, 6, 7, 8]], [seven, [*seven, 7], [1, 2, 3, 4, 5, 6, 6, 7, 7]]],
+       f"the turns of a week: the hours by day come behind the night of their date, those kept back only in a week that is short without "
+       f"them, and hours that hold no run change nothing ({turns})")
 
     # the builds and the space of the rows a phone runs
     big, small = ({"platform": "android", "serial": "X", "identifier": k} for k in ("big", "small"))
@@ -2936,7 +3135,7 @@ def comparison_twice_case(tmp, dj):
     (root / "matrices").mkdir(parents=True)
     anchor, task = "ios mlx-swift m/anchor short-chat anchor=1 runs=3", "native-benchmark-1024x256"
     (root / "matrices/anchors.cells").write_text(anchor + "\n")
-    home = root / "home"
+    home = Path(tmp) / "comparison-twice-home"
     plan = home / "plan"
     plan.mkdir(parents=True)
     cells, manifest = plan / "compare.cells", plan / "compare.json"
@@ -2991,8 +3190,9 @@ def comparison_twice_case(tmp, dj):
     ok("| 51.00 | 2 |" in row and "incomplete comparison cells: litert-lm m/A" in str(result)
        and "Sitting verdict: TIMEOUT" in table.getvalue(),
        f"comparison twice: the report reads the first sitting alone and is incomplete ({row}; {result})")
-    ok(session["cells"] == "~/plan/compare.cells",
-       f"comparison: SESSION.json names the plan's cells file without the home directory ({session['cells']})")
+    ok(session["cells"] == f"{dirs[-1]}/list.cells"
+       and dj.list_copy.rows_of(root / session["cells"]) == dj.list_copy.rows_of(cells),
+       f"comparison: SESSION.json names the plan's list by the copy beside the records ({session['cells']})")
 
 
 def comparison_sitting_cases(tmp, dj):
@@ -3277,10 +3477,10 @@ def parts_cases(tmp, dj):
         # a part of another table (own_set) is not the set's order
         entries = [p for p in dj.device_parts(device) if not p.get("own_set")] or device["split"]
         tags =[p.get("tag") or dj.run_tag(p["cells"], {}) for p in entries]
-        expected = {"android": ["t", "a", "b1", "b2"], "mac": ["t", "u", "b", "a"],
+        expected = {"android": ["t", "qwen06", "qwen17", "e2b", "qwen4b-short", "qwen4b-long", "b2"], "mac": ["t", "u", "b", "a"],
                     "ios": ["t", "b1", "b2", "a"]}[platform]
-        # the Pixel 8a runs no row of b1 and b2, the Pixel 11 Pro none of b2
-        expected = {"pixel8a": ["t", "a"], "pixel11pro": ["t", "a", "b1"]}.get(key, expected)
+        # the Pixel 8a runs no row of Gemma 4 E2B, Qwen3 4B and Gemma 4 E4B (e2b, qwen4b-*, b2), the Pixel 11 Pro none of b2
+        expected = {"pixel8a": ["t", "qwen06", "qwen17"], "pixel11pro": ["t", "qwen06", "qwen17", "e2b", "qwen4b-short", "qwen4b-long"]}.get(key, expected)
         ok(tags == expected and entries[0]["cells"] == f"matrices/dashboard-text-v1-{platform}-t.cells",
            f"{key} starts with the {platform} additions and keeps the remaining order ({tags})")
 
@@ -3303,7 +3503,7 @@ def parts_cases(tmp, dj):
              if not any(c["platform"] == "android" and not c["exclude"] and "anchor" not in c["opts"] and key not in c["exclude_on"]
                         for c in dj.load_cells(os.path.join(dj.ROOT, e["cells"])))]
     ok(not empty, f"every list of a phone's week, and of its change for some days, has a row that the phone runs ({empty})")
-    for key, tags in (("s26", ["e2b", "t", "b1", "b2"]), ("pixel8a", ["t"]), ("pixel11pro", ["e2b", "t", "b1"])):
+    for key, tags in (("s26", ["e2b", "t", "b1", "b2"]), ("pixel8a", ["e2b", "t"]), ("pixel11pro", ["e2b", "t", "b1"])):
         extra = [e["cells"] for e in real["devices"][key]["extra_cells"]]
         lists, parts = extra[:len(tags)], [f for f in extra if "-tracked-v1-android-" in f]
         rows = [r for f in lists for r in payload_rows(f)]
@@ -3347,6 +3547,11 @@ def parts_cases(tmp, dj):
             for i, row in enumerate(("mac x m/B short-chat context-tokens=2048", "mac x m/B short-chat"))]
     ok(said[0] is None and "that is not in" in (said[1] or ""),
        f"a set whose row names the context it had before: the part's row names the new one alone, and has to ({said})")
+    own = [cells(f"pc-{n}.cells", *rows) for n, rows in enumerate((["windows y m/A short-chat"], ["windows y m/B short-chat"],
+                                                                   ["windows y m/A short-chat"], ["# none"]))]
+    pc = lambda *lists: dj.parts_problem(sched, {"platform": "windows", "parts": [{"tag": str(i), "cells": x} for i, x in enumerate(lists)]})
+    ok(pc(own[0], own[1]) is None and pc(own[0], own[2]) == "1 rows in two lists" and "no windows row" in pc(own[0], own[3]),
+       "a machine of its own has its own lists: each with rows, no row in two")
     off = {
         "a row in no part": dict(dev, parts=[dev["parts"][0], {"tag": "a", "cells": cells("p1.cells", anchor)}]),
         "no anchor row first": dict(dev, parts=[dev["parts"][0], {"tag": "a", "cells": cells(
@@ -3522,14 +3727,19 @@ def long_list_cases(tmp, dj):
     """A list no night holds by its newest length: started once more when it is the one slow run, else it waits."""
     eta, key, hour = dj.hold_eta, "matrix|a.cells", 3600.0
 
-    def said(rounds, night=5 * hour, **hist):
+    def said(rounds, night=5 * hour, stopped=0, **hist):
         st = eta.Stage("matrix", "a.cells", "a")
         lengths = {"launches": {}, "leads": {}, "stages": {}, "rounds": {key: [h * hour for h in rounds]}, **hist}
+        if stopped:
+            lengths.update(stopped={key: stopped}, stopped_alone={key: stopped})
         return dj.long_list(eta.Sitting([eta.Stage("matrix", "anchors.cells", "anchor"), st], lengths), st, night)
-    got = [said([4, 6, 6]), said([6, 4, 4]), said([6, 6, 4, 4]), said([6, 4, 4], stopped={key: 1}), said([6]),
-           said([6, 5.5]), said([9, 4]), said([4, 4], stopped={key: 1}), said([9], night=None)]
-    ok(got == [None, "again", "waits", "waits", "waits", "waits", "waits", None, None],
+    got = [said([4, 6, 6]), said([6, 4, 4]), said([6, 6, 4, 4]), said([6, 4, 4], stopped=1), said([6]),
+           said([6, 5.5]), said([9, 4]), said([9], night=None)]
+    ok(got == [None, "again", "waits", "waits", "waits", "waits", "waits", None],
        f"a long list: one slow run starts again, two running or one with no shorter one before it wait ({got})")
+    got = [said([4, 4], stopped=n) for n in (0, 1, 2)] + [said([4, 6, 6], stopped=1), said([4], stopped=1, night=None)]
+    ok(got == [None, "again", "waits", "waits", None],
+       f"a long list: one that the clock stopped is too long also when its last whole run was short: once more, then it waits ({got})")
     dev = {"release_by": "08:00", "platform": "android"}
     sched = {"slots": [{"at": "02:00", "device": "auto"}, {"at": "23:30", "device": "auto", "only": "n1"},
                        {"at": "05:30", "device": "auto", "only": "n1"}]}
@@ -3546,9 +3756,17 @@ def long_list_cases(tmp, dj):
     for d, end, rc in ((1, "06:00:00", 0), (2, "06:30:00", 124), (3, "08:30:00", 0), (4, "03:00:00", 1), (5, "07:58:00", 124)):
         Path(logs, f"2099-01-{d:02d}-n1.log").write_text(run.format(d=d, end=end, rc=rc))
     h = eta.history(logs, "n1")
-    ok(h["rounds"] == {key: [6.5 * hour, 4 * hour]} and h["stopped"] == {key: 1},
+    ok(h["rounds"] == {key: [6.5 * hour, 4 * hour]} and h["stopped"] == h["stopped_alone"] == {key: 1} and h["limit"] == {key: 21600}
+       and h["ended"] == {key: "2099-01-05"},
        f"the history: the runs the clock stopped since the newest whole one are counted, an error is not one ({h['rounds']}; "
        f"{h.get('stopped')})")
+    lines = run.format(d=6, end="07:58:00", rc=124).split("\n", 1)
+    Path(logs, "2099-01-06-n1.log").write_text(f"{lines[0]}\n=== llama.cpp/cpu m/x short-chat (02:01:00)\n"
+                                               f"=== llama.cpp/cpu m/x short-chat beside=b9 (02:05:00)\n{lines[1]}")
+    h = eta.history(logs, "n1")
+    ok(h["stopped"] == {key: 2} and h["stopped_alone"] == {key: 1},
+       f"the history: a run that was stopped with a line of a newer release in it is told from those of the pinned rows alone "
+       f"({h['stopped']}; {h['stopped_alone']})")
 
 
 def long_night_cases(tmp, dj):
@@ -3564,7 +3782,7 @@ def long_night_cases(tmp, dj):
 
     def rounds(a, b=(1.0,), x=(0.5,), **more):
         nb.lengths.update({"rounds": {f"matrix|{f}": [h * H for h in v] for f, v in ((nb.a, a), (nb.b, b), (nb.x, x))},
-                           "stopped": {}, **more})
+                           "stopped": {}, "stopped_alone": more.get("stopped", {}), **more})
 
     def timed(cells, platform, camp, env, timeout_s, dry, **k):
         limits[os.path.basename(cells)] = timeout_s
@@ -3642,7 +3860,15 @@ def long_night_cases(tmp, dj):
         first = [p.tag for p, _ in night_report.night_runs(nb.schedule, "nb", nb.dev, night, known, set())]
         rounds((7, 7), b=(3,))
         second = [p.tag for p, _ in night_report.night_runs(nb.schedule, "nb", nb.dev, night, known, {nb.x})]
+        # hours before a list's first row and for its rows, in a night of six: one that would end too late is passed over, the next
+        # one has its hours, and the anchor phase is reckoned before the first list alone
+        tried = []
+        rounds((1,), b=(1,), x=(1,))
+        for hours in ({nb.a: (0.5, 2.5), nb.b: (0.5, 4), nb.x: (0.5, 2)}, {nb.a: (0.5, 2), nb.b: (0.5, 1.5), nb.x: (0.5, 1.2)}):
+            with mock.patch.object(dj, "first_need", lambda s, cells: tuple(h * 3600 for h in hours[cells])):
+                tried.append([p.tag for p, _ in night_report.night_runs(nb.schedule, "nb", nb.dev, night, known, set())])
     ok(first == ["b", "a", "x"] and second == ["b"], f"too long: the week run forward says the same ({first}; {second})")
+    ok(tried == [["a", "x"], ["a", "b", "x"]], f"the week run forward passes over a list that ends too late, with one anchor phase a night ({tried})")
     parts = [{"tag": t, "cells": f} for t, f in (("a", nb.a), ("b", nb.b), ("x", nb.x))]
     dev = {k: v for k, v in nb.dev.items() if k not in ("split", "extra_cells")} | {"parts": parts}
     got = []
@@ -3689,16 +3915,17 @@ def release_by_cases(tmp, dj):
         real_bad = str(e)
     held = {k: d.get("release_by") for k, d in real["devices"].items() if d.get("release_by")}
     ok(refused == ["8:00", "24:00", "08:60", "0800"] and real_bad is None and held
-       and all(real["devices"][k].get("hold") and real["devices"][k]["platform"] in ("android", "iphone") for k in held),
-       f"check_release_by: HH:MM only; schedule.json's release_by parse, each on a device with a hold ({held})")
+       and all((real["devices"][k].get("hold") and real["devices"][k]["platform"] in ("android", "iphone"))
+               or real["devices"][k]["platform"] in dj.HOST_RUNNERS for k in held),
+       f"check_release_by: HH:MM only; schedule.json's release_by parse, each on a device with a hold or a machine of its own ({held})")
     # under release_by the halves are the week's set (the S26 and the Pixel 11 Pro run them every week, the Pixel 8a
     # for its storage): a row in no half never runs, so they are held to the parts' rule (parts_problem)
     halves = {k: dj.parts_problem(real, dict(d, parts=[{"tag": dj.run_tag(h["cells"], {}), "cells": h["cells"]}
                                                        for h in d["split"]]))
               for k, d in real["devices"].items() if d.get("split")}
-    # a row the phone skips needs no half, one it runs does: without b1 and b2 the Pixel 8a lacks none, the S26 some (how many
+    # a row the phone skips needs no half, one it runs does: without the parts of the larger models the Pixel 8a lacks none, the S26 some (how many
     # changes with the lines of a newer release)
-    two = {k: dj.parts_problem(real, dict(real["devices"][k], parts=[{"tag": t, "cells": f"matrices/dashboard-text-v1-android-{t}.cells"} for t in "ta"]))
+    two = {k: dj.parts_problem(real, dict(real["devices"][k], parts=[{"tag": t, "cells": f"matrices/dashboard-text-v1-android-{t}.cells"} for t in ("t", "qwen06", "qwen17")]))
            for k in ("pixel8a", "s26")}
     ok(two["pixel8a"] is None and "in no part: " in (two["s26"] or ""), f"parts_problem: rows by exclude-on= ({two})")
     ok(halves and all(v is None for v in halves.values()),
@@ -3855,7 +4082,7 @@ def release_by_cases(tmp, dj):
         ok(code == dj.EXIT_OK and "the week's plan: h2, x left by this week's earlier sittings" in text
            and matrix(text, h2) and matrix(text, xf) and not matrix(text, h1) and not matrix(text, setf)
            and "running the halves this week's earlier sittings left (h2), with model rotation" in text,
-           f"the next sitting of the week runs what is left (h2, x), not h1, not the whole set (exit {code})")
+           f"the week's next sitting runs what is left (h2, x), not h1, not the whole set (exit {code})")
     finally:
         dj.load_rows, dj.load_admission, dj.load_session_cells = real_rows, real_adm, real_cells
 
@@ -3935,7 +4162,8 @@ def release_by_cases(tmp, dj):
         ok(code1 == dj.EXIT_OK and made == ["matrices/anchors.cells", h1] and hold_gone and hold_calls == ["acquire", "release"]
            and led[2:5] == ["sx", f"results/raw/{base}-h1-android", "OK"]
            and led[5].endswith(f"not started, {dj.later_words(sched, 'sx')}: h2, x")
-           and s1.get("release_by") and s1.get("cells") == h1
+           and s1.get("release_by") and s1.get("cells") == f"results/raw/{base}-h1-android/list.cells"
+           and dj.load_session_cells().get(f"results/raw/{base}-h1-android") == h1
            and post.endswith(f" {dj.POST} results/raw/{base}-anchor-android results/raw/{base}-h1-android   "
                              "[--no-post: printed, not run; a person runs it after review]"),
            f"a real sitting: the anchor phase and h1 run, h2 (~4 h) is not started, the hold is given back, the ledger "
@@ -4000,6 +4228,8 @@ def gate_deadline_cases(tmp, dj):
     anchors, payload, _ = rc.parse_cells(os.path.join(HOLD_ETA_DATA, "matrices", "dashboard-text-v1-android-b1.cells"))
     short = next(c for c in payload if c["runtime"] == "llama.cpp" and c["task"] == "short-chat")
     long_ = next(c for c in payload if c["runtime"] == "llama.cpp" and c["task"].startswith("long-context"))
+    for c in (short, long_):     # that morning a re-run rested 180 s before it and 120 s between its runs, whatever the row asked
+        ok(c["opts"].pop("cooldown") == "300", f"{rc.cell_id(c)}: the row asks for 300 s")
     clock = [D(2026, 11, 2, 7, 45, 16).timestamp()]
     ran = []
     saved = (rc.time, rc.gate_verdict, rc.cell_records, rc.run_cell_once, rc.wait_nominal, dict(rc.LAUNCH_WALL))
@@ -4117,6 +4347,25 @@ def gate_deadline_cases(tmp, dj):
        f"start test: a (after the anchor phase) its rounds ~{sa / 60:.0f} min; b1 (after a) its rounds and "
        f"{hold_eta.CAP_WAIT_S // 60} min for the CPU cap ~{sb / 60:.0f} min, not its whole length with the re-runs")
 
+    # a re-run rests as long as its row asks (cooldown=), at least the gate's 180 s; while it rests, what is over comes off
+    rest_cells = os.path.join(tmp, "rests.cells")
+    with open(rest_cells, "w") as fh:
+        fh.write("android llama.cpp m/A short-chat cooldown=300\nandroid llama.cpp m/B short-chat\n")
+    st = hold_eta.plan_stages([("matrix", rest_cells, "x")], {"expected_hours": 1}, "s26", h)[0]
+    sit, now, gates = hold_eta.Sitting([st], h), D(2026, 12, 23, 5, 0), []
+    st.start, st.in_gate = now - datetime.timedelta(hours=1), True
+    for label, line, ago in (("llama.cpp m/B short-chat", None, 0), ("llama.cpp m/A short-chat", None, 0),
+                             ("llama.cpp m/A short-chat", "gate: HOT light — quarantine + cooldown 300s, re-run once", 100),
+                             ("llama.cpp m/A short-chat", "gate: HOT light — quarantine + cooldown 300s, re-run once", 900),
+                             ("llama.cpp m/B short-chat", "gate: HOT light — quarantine + cooldown 180s, re-run once", 900)):
+        st.gate, st.announced, st.cooled = [label], 0, []
+        if line:
+            sit.current, sit.clock = st, now - datetime.timedelta(seconds=ago)
+            sit.feed(line)
+        gates.append(sit.stage_split(st, now, {})[1])
+    ok([g - gates[0] for g in gates[1:]] == [480.0, 380.0, 180.0, -180.0],
+       f"a re-run of a row with cooldown=300 counts 300 s of rest, any other 180, and 120 s more for each of its three launches ({[g - gates[0] for g in gates[1:]]})")
+
     # 4. the week: a deferred row is not done until a later admitted session carries it without deferring it again
     gdir = os.path.join(tmp, "gate-week")
     os.makedirs(gdir)
@@ -4152,7 +4401,8 @@ def gate_deadline_cases(tmp, dj):
            "last week": left([(monday - datetime.timedelta(hours=5), c1)], {c1: {"deferred": [rowA]}}),
            "hand": left([(t1, c1), (t2, "results/raw/2026-01-05-dashboard-v1-sz-byhand-android")],
                         {c1: {"deferred": [rowA]}})}
-    ok(got["deferred"] == {"set": [h2], "extras": [xf], "rerun": [rowA]}
+    home = {n: got[n].pop("rerun_home", {}).get(rowA, ("",))[0] for n in ("deferred", "again")}     # the list the row was left open in
+    ok(got["deferred"] == {"set": [h2], "extras": [xf], "rerun": [rowA]} and home == {"deferred": h1, "again": h1}
        and got["carried"] == {"set": [h2], "extras": [xf]} and got["again"] == got["deferred"]
        and "rerun" not in got["last week"] and got["hand"] == {"set": None, "extras": []}
        and dj.left_tags(sz, got["deferred"]) == ["rerun", "h2", "x"],
@@ -4259,7 +4509,8 @@ def gate_deadline_cases(tmp, dj):
            and code2 == dj.EXIT_OK and [c[0] for c in calls2] == ["matrices/anchors.cells", gen, h2, xf]
            and [c[1] for c in calls2] == [f"{base}-r2-anchor", f"{base}-r2-rerun", f"{base}-r2-h2", f"{base}-r2-x"]
            and all(len(c) == 2 for c in calls2) and body == [anchor, rowA] and s2.get("carries") == [rowA]
-           and s2.get("cells") == gen,
+           and s2.get("cells") == f"results/raw/{base}-r2-rerun-android/list.cells"
+           and dj.load_session_cells().get(f"results/raw/{base}-r2-rerun-android") == gen,
            f"sitting 2: the rerun run first (its file: the set's anchor row, then m/A), then h2 and x; its "
            f"SESSION.json carries m/A ({rep3[0]['detail']}; {[c[:2] for c in calls2]})")
         k4, _, rep4 = dj.resolve_device(sched, "auto", rows=rows_now(), admitted={}, retakes={}, skip=set())
@@ -4526,7 +4777,7 @@ def ios_gate_cases(tmp, dj):
        "iPhone starts with t and advances to b1 after t is admitted")
     after_b = part_left(through_b, gate)
     after_ba = part_left(through_a, gate)
-    ok(after_b[0] == "a" and after_b[2] == {"set": None, "extras": [], "rerun": [row_b]}
+    ok(after_b[0] == "a" and after_b[2] == {"set": None, "extras": [], "rerun": [row_b], "rerun_home": {row_b: (pb, f"{t1.astimezone():%F}")}}
        and after_b[3] == [(pa, 0.0)] and after_ba[0] is None and "the rerun run alone" in after_ba[1]
        and after_ba[3] == [],
        f"the next sitting: the rerun run, then part a; after all three parts the rerun run alone ({after_b[0]}, "
@@ -4598,6 +4849,116 @@ def missing_id_cases(tmp, dj):
     ok(calls == [("adb", "FAKE-WITHID")], f"adb or devicectl is called only for the phone with its id ({calls})")
 
 
+def leftover_cases(tmp, dj):
+    """The shared firing and the machines of their own: a module that lacks the function, does not import, throws, ends its
+    process or never ends costs one ledger line each; the firing has the rest of its night."""
+    base = os.path.join(tmp, "leftover")
+    os.makedirs(base)
+    schedule = os.path.join(base, "schedule.json")
+    machine = {"platform": "windows", "display": "Fake PC", "identifier": "FakePC"}
+    with open(schedule, "w") as fh:
+        json.dump({"devices": {"pc": machine}}, fh)
+
+    def shared(name, body, wait, end=None):
+        """What the shared firing's step leaves with this module: (its ledger lines, its seconds, the module's own words)."""
+        logs = os.path.join(base, name)
+        os.makedirs(logs)
+        with open(os.path.join(logs, f"{time.strftime('%F')}-leftover-windows.log"), "w") as fh:
+            fh.write(dj.LEFTOVER_LOADED + "\nthe words of an earlier firing\n")
+        with open(os.path.join(base, f"{name}_week.py"), "w") as fh:
+            fh.write(f"import json, os, time\nLOGS = {logs!r}\n{body}\n")
+        child = ("import os, sys; sys.path[:0] = " + repr([base, os.path.join(ROOT, "scripts")]) + "; import dashboard_job as dj; "
+                 f"dj.HOST_RUNNERS = {{'windows': '{name}_week'}}; dj.check_parts = dj.check_extra_catalogs = lambda s: None; "
+                 f"dj.LEFTOVER_END_S = {end} or dj.LEFTOVER_END_S; dj.ROOT = {base!r}; "
+                 "sys.exit(dj.main())")
+        t0, old = time.monotonic(), dj.LOG_DIR
+        dj.LOG_DIR = logs
+        try:
+            dj.leftovers(json.load(open(schedule)), ["auto", "--schedule", schedule, "--no-post"], wait=wait,
+                         command=(sys.executable, "-B", "-c", child))
+        finally:
+            dj.LOG_DIR = old
+        took = time.monotonic() - t0
+        ledger = os.path.join(logs, "ledger.tsv")
+        rows = [ln.split("\t") for ln in open(ledger).read().splitlines()[1:]] if os.path.exists(ledger) else []
+        return rows, took, logs
+    good, _, logs = shared("good", "def leftover(schedule, args):\n    json.dump([list(schedule['devices']), args.no_post, args.device], "
+                           "open(LOGS + '/ran', 'w'))", 300)
+    ran = os.path.join(logs, "ran")
+    ok(good == [] and os.path.exists(ran) and json.load(open(ran)) == [["pc"], True, "auto"],
+       "the shared firing: a machine's module closes what is left in a process of its own, with the firing's own options, and "
+       "no ledger line of the firing's")
+    with open(os.path.join(base, "late_part.py"), "w") as fh:
+        fh.write("def word():\n    import late_end\n    return late_end.WORD\n")
+    with open(os.path.join(base, "late_end.py"), "w") as fh:
+        fh.write("WORD = 'read in time'\n")
+    with mock.patch.dict(os.environ, BENCH_JOB_ENDED=os.path.join(base, "ended")):
+        moved, _, logs = shared("moved", "import dashboard_job as dj\ndef leftover(schedule, args):\n    for name in ('late_part.py', 'late_end.py'):\n"
+                                f"        os.remove(os.path.join({base!r}, name))\n    import late_part\n    helper = dj.phone_host_gate.HELPER\n"
+                                "    json.dump([late_part.word(), helper.startswith(os.path.dirname(dj.__file__)), os.path.isfile(helper), "
+                                "'BENCH_JOB_ENDED' in os.environ], open(LOGS + '/ran', 'w'))", 300)
+    ran = os.path.join(logs, "ran")
+    got = json.load(open(ran)) if os.path.exists(ran) else None
+    ok(moved == [] and got == ["read in time", False, True, False],
+       "the checkout moves under a module at work: what it imports late is read before it begins, the program that waits for this host "
+       f"is a copy, and the file in which the firing tells ./bench how it ended is not the module's ({got}; {moved})")
+    lacks, _, _ = shared("lacks", "def firing(*a):\n    return 0", 300)
+    ok(len(lacks) == 1 and lacks[0][2] == "pc" and lacks[0][4] == "CONFIG" and "has no attribute 'leftover'" in lacks[0][5],
+       f"a module without the function: one ledger line that says so ({lacks})")
+    throws, _, _ = shared("throws", "def leftover(schedule, args):\n    raise SystemExit('the PC said no')", 300)
+    ok(len(throws) == 1 and throws[0][4] == "CONFIG" and "the PC said no" in throws[0][5],
+       f"a module that throws, SystemExit too: one ledger line with its words ({throws})")
+    imports, _, _ = shared("imports", "raise ImportError('no such part')", 300)
+    ok(len(imports) == 1 and imports[0][4] == "CONFIG" and "no such part" in imports[0][5],
+       f"a module that does not import: one ledger line with its words ({imports})")
+    hangs, took, logs = shared("hangs", "def leftover(schedule, args):\n    open(LOGS + '/pid', 'w').write(str(os.getpid()))\n"
+                               "    time.sleep(600)", 45)     # its code has to be read by then
+    pid = int(re.search(r"\(pid (\d+)\)", hangs[0][5]).group(1)) if hangs else 0
+    alive = bool(pid) and dj.pid_alive(pid)
+    own = alive and os.getpgid(pid) == pid
+    if alive:
+        os.killpg(pid, 9)
+    ok(len(hangs) == 1 and hangs[0][4] == "TIMEOUT" and took < 90 and alive and own,
+       f"a module that never ends: one ledger line after the wait, {took:.1f} s in all; it is not ended (it may be in a commit) and "
+       "has a process group of its own, so the end of the firing does not end it")
+    slow, took, logs = shared("slow", "open(LOGS + '/pid', 'w').write(str(os.getpid()))\ntime.sleep(600)", 20)
+    pid = os.path.join(logs, "pid")
+    ok(len(slow) == 1 and slow[0][4] == "TIMEOUT" and "had begun nothing" in slow[0][5] and took < 90
+       and not (os.path.exists(pid) and dj.pid_alive(int(open(pid).read()))),
+       f"a module whose code is not read in time is ended: it has begun nothing ({slow})")
+    ends, took, _ = shared("ends", "def leftover(schedule, args):\n    time.sleep(600)", 300, end=2)
+    ok(len(ends) == 1 and ends[0][4] == "CONFIG" and f"exit {-signal.SIGALRM}" in ends[0][5] and took < 200,
+       f"and it does not stay for ever: over by itself after LEFTOVER_END_S ({ends})")
+    logs, old = os.path.join(base, "gone"), dj.LOG_DIR
+    dj.LOG_DIR = logs
+    try:
+        dj.leftovers({"devices": {"pc": machine}}, [], command=(os.path.join(base, "no-such-program"),))
+        dj.leftovers({"devices": {"phone": {"platform": "android"}}}, [], command=(os.path.join(base, "no-such-program"),))
+    finally:
+        dj.LOG_DIR = old
+    gone = open(os.path.join(logs, "ledger.tsv")).read().splitlines()[1:]
+    ok(len(gone) == 1 and "did not start" in gone[0], "a process that does not start: one ledger line; a schedule without such a machine: none")
+
+    class Choosing(Exception):
+        pass
+    asked, saved = [], sys.argv
+    sys.argv = ["dashboard_job.py", "auto", "--schedule", schedule, "--no-post"]
+    try:
+        with mock.patch.object(dj, "leftovers", lambda *a: asked.append(a[1])), mock.patch.object(dj, "check_parts"), \
+                mock.patch.object(dj, "check_extra_catalogs"), mock.patch.object(dj, "host_runner", side_effect=AssertionError), \
+                mock.patch.object(dj, "open_log"), mock.patch.object(dj, "choose_lock", side_effect=Choosing):
+            dj.main()
+        went = "ended"
+    except Choosing:
+        went = "chose"
+    except Exception as e:  # noqa: BLE001
+        went = f"{type(e).__name__}: {e}"
+    finally:
+        sys.argv = saved
+    ok(went == "chose" and asked == [["auto", "--schedule", schedule, "--no-post"]],
+       f"the shared firing asks for what is left once, never inside itself, and then goes on to choose its phone ({went}; {asked})")
+
+
 def own_firing_cases(tmp, dj, state):
     """Each phone's own firing (design §12): schedule.json slots with "only" are launchd firings of their own,
     `auto --only <key>` chooses among that one phone, the shared firing leaves a phone to its own firing only while
@@ -4661,12 +5022,19 @@ def own_firing_cases(tmp, dj, state):
     real = json.load(open(os.path.join(ROOT, "ops", "dashboard-v1", "schedule.json")))
     dj.check_slots(real)
     own_real = dj.own_firings(real, loaded=lambda label: False)
-    ok(sorted(own_real) == ["iphone18pro", "pixel11pro", "pixel8a", "s26"]
+    ok(sorted(own_real) == ["iphone18pro", "linux-cpu", "pixel11pro", "pixel8a", "s26", "winpc"]
+       and own_real["winpc"]["times"] == ["tue 08:30", "fri 08:30"]
        and own_real["s26"]["times"] == ["02:00", "05:30"] and own_real["iphone18pro"]["times"] == ["05:30"]
+       and own_real["linux-cpu"]["times"] == ["fri 05:30", "sun 05:30"]
        and own_real["s26"]["label"] == "com.edge-llm-bench.dashboard-v1.s26" and dj.slot_times(real) == ["02:00", "05:30"]
        and not any(v["loaded"] for v in own_real.values()),
        f"schedule.json: an own firing for each phone (the S26 and the Pixels at 02:00 and 05:30, the iPhone 18 Pro "
-       f"at 05:30), none for the Mac; the shared firing keeps 02:00 and 05:30 ({sorted(own_real)})")
+       f"at 05:30), one for the Windows PC, Tuesday and Friday 08:30, and one for the Linux machine, Friday and Sunday "
+       f"05:30, none for the Mac; the shared firing keeps 02:00 and 05:30 ({sorted(own_real)})")
+    ok(all(callable(getattr(dj.host_runner(p), word)) for p in dj.HOST_RUNNERS for word in ("firing", "leftover")),
+       "each machine's module has what the job calls: firing at its own slots, leftover at the shared firing")
+
+    leftover_cases(tmp, dj)
 
     # the next firing
     day = datetime.datetime.now().astimezone().replace(hour=1, minute=0, second=0, microsecond=0)
@@ -4678,6 +5046,53 @@ def own_firing_cases(tmp, dj, state):
        and nf([], day) is None,
        "next_firing: 01:00 -> 02:00; at 02:00 the next is 05:30; 06:00 -> tomorrow 02:00 (an iPhone's 05:30 only: "
        "tomorrow 05:30); no times -> None")
+
+    # a machine of its own (platform windows): a weekday for its slots, and only for its
+    pc = {"platform": "windows", "display": "Fake PC", "identifier": "FakePC",
+          "parts": [{"tag": "chat", "cells": "chat.cells"}, {"tag": "task", "cells": "task.cells"}]}
+    weekly = dict(sched, devices=dict(sched["devices"], pc=pc), slots=slots + [
+        {"at": "08:30", "device": "auto", "only": "pc", "weekday": "fri"},
+        {"at": "08:30", "device": "auto", "only": "pc", "weekday": "tue"}])
+    dj.check_slots(weekly)
+    refused = []
+    for slot in ({"at": "08:30", "device": "auto", "only": "pc"},
+                 {"at": "08:30", "device": "auto", "only": "pc", "weekday": "Tue"},
+                 {"at": "08:30", "device": "auto", "only": "pc", "weekday": 2},
+                 {"at": "02:00", "device": "auto", "only": "pb", "weekday": "tue"},
+                 {"at": "03:00", "device": "auto", "weekday": "tue"},
+                 {"at": "08:30", "device": "auto", "only": "pc", "weekday": "tue"}):
+        try:
+            dj.check_slots(dict(weekly, slots=weekly["slots"] + [slot]))
+        except ValueError as e:
+            refused.append(str(e))
+    times = dj.slot_times(weekly, "pc")
+    monday = dj.week_start(day)
+    ok(len(refused) == 6 and all(r.startswith("slots[") for r in refused) and "twice" in refused[-1],
+       f"check_slots: a machine of its own needs a weekday of the list, no other firing takes one, no weekday and time "
+       f"twice ({len(refused)} of 6 refused)")
+    ok(times == ["tue 08:30", "fri 08:30"] and dj.split_time(times[0]) == (1, 8, 30) and dj.split_time("05:30") == (None, 5, 30)
+       and nf(times, monday) == monday.replace(hour=8, minute=30) + datetime.timedelta(days=1)
+       and nf(times, monday.replace(hour=8, minute=30) + datetime.timedelta(days=1))
+       == monday.replace(hour=8, minute=30) + datetime.timedelta(days=4)
+       and nf(times, monday + datetime.timedelta(days=5)) == monday.replace(hour=8, minute=30) + datetime.timedelta(days=8),
+       f"slot_times and next_firing: the weekday slots in the week's order; Monday -> Tuesday 08:30, Tuesday 08:30 -> "
+       f"Friday, Saturday -> next Tuesday ({times})")
+    aside = {k: ("waiting", "not this test's") for k in ("pa", "pb", "ip", "desk")}
+    off = dj.own_firings(weekly, loaded=lambda label: not label.endswith(".pc"))
+    chosen, _, seen = dj.resolve_device(weekly, "auto", now=day, rows=[], admitted={}, retakes={}, skip=(),
+                                        session_cells={}, session_gate={}, exclude=aside, own=off)
+    line = next(e for e in seen if e["key"] == "pc")
+    ok(chosen is None and line["state"] == "host" and "its week is not done (parts chat, task pending)" in line["detail"]
+       and "own firing tue 08:30, fri 08:30: next" in line["firing"]
+       and "is not loaded in launchd, so nothing takes it" in line["firing"],
+       f"the shared firing never takes a machine of its own; its line says what of its week is pending and when its "
+       f"firing comes ({line['firing']}{line['detail']})")
+    with open(dashboard_plists.TEMPLATE, encoding="utf-8") as fh:
+        drawn = plistlib.loads(dashboard_plists.render(weekly, fh.read(), "/r", "/h")[
+            "com.edge-llm-bench.dashboard-v1.pc"].encode())
+    ok(drawn["StartCalendarInterval"] == [{"Weekday": 2, "Hour": 8, "Minute": 30}, {"Weekday": 5, "Hour": 8, "Minute": 30}]
+       and drawn["ProgramArguments"][2].endswith("./bench dashboard-job auto --only pc"),
+       f"dashboard_plists: a weekday slot renders with launchd's Weekday, Monday 1 ({drawn['StartCalendarInterval']})")
 
     # the choice
     with open(os.path.join(state, "devices.txt"), "w") as fh:
@@ -5008,10 +5423,16 @@ def own_firing_cases(tmp, dj, state):
     plists = dashboard_plists.render(real, template, "/r", "/h")
     parsed = {label: plistlib.loads(text.encode()) for label, text in plists.items()}
     shared, s26, iph = (parsed.get(f"com.edge-llm-bench.dashboard-v1{x}") or {} for x in ("", ".s26", ".iphone18pro"))
-    ok(sorted(k for k in parsed if not k.endswith(".evening")) == [
+    ends = lambda word: sorted(k.split(".")[-2] for k in parsed if k.endswith(f".{word}"))      # noqa: E731
+    mornings = sorted(k for k, d in real["devices"].items() if (d.get("release_mornings") or {}).get("on"))
+    ok((ends("evening"), ends("files"), ends("release"), len(parsed)) == (["iphone18pro", "pixel11pro", "pixel8a", "s26"], ["winpc"], mornings, 12 + len(mornings)),
+       f"dashboard_plists: an evening step for each phone and for no machine of its own, a look at the files for a machine with files_at, "
+       f"one for the release mornings of a machine that has them on, and seven more ({ends('evening')}; {ends('files')}; {ends('release')}; {len(parsed)})")
+    ok(sorted(k for k in parsed if not k.endswith((".evening", ".files", ".release"))) == [
                           "com.edge-llm-bench.dashboard-v1", "com.edge-llm-bench.dashboard-v1.iphone18pro",
-                          "com.edge-llm-bench.dashboard-v1.pixel11pro", "com.edge-llm-bench.dashboard-v1.pixel8a",
-                          "com.edge-llm-bench.dashboard-v1.s26"]
+                          "com.edge-llm-bench.dashboard-v1.linux-cpu", "com.edge-llm-bench.dashboard-v1.pixel11pro",
+                          "com.edge-llm-bench.dashboard-v1.pixel8a", "com.edge-llm-bench.dashboard-v1.s26",
+                          "com.edge-llm-bench.dashboard-v1.winpc"]
        and shared["ProgramArguments"][2].endswith("cd /r && ./bench dashboard-job auto")
        and "/h/google-cloud-sdk/bin" in shared["ProgramArguments"][2]
        and s26["ProgramArguments"][2].endswith("cd /r && ./bench dashboard-job auto --only s26")
@@ -5019,7 +5440,7 @@ def own_firing_cases(tmp, dj, state):
        and iph["StartCalendarInterval"] == [{"Hour": 5, "Minute": 30}]
        and shared["StandardOutPath"] == "/r/logs/dashboard-job/launchd.out"
        and s26["StandardErrorPath"] == "/r/logs/dashboard-job/launchd.s26.err" and s26["RunAtLoad"] is False,
-       f"dashboard_plists: five well-formed firing plists (the evening steps apart), the shared firing's command and times as before, each phone's "
+       f"dashboard_plists: seven well-formed firing plists (the evening steps and the files apart), the shared firing's command and times as before, each phone's "
        f"`auto --only <key>` at its slots' times with its own log ({sorted(parsed)})")
     odd = {label: plistlib.loads(text.encode())
            for label, text in dashboard_plists.render(real, template, "/r/My Repo & co", "/h/A&B").items()}
@@ -5678,7 +6099,7 @@ class NightBench:
                                                           for r in self.missing.get(f, [])],
                       "post_sitting": lambda *a, **k: None, "ledger": self.ledger.append,
                       "line_join": self.join, "check_holds": lambda *a, **k: None, "line_waiting": lambda d: "",
-                      "pgrep": lambda p: [], **patches}
+                      "pgrep": lambda p: [], "flat_builds": lambda *a: [], **patches}
         for name, value in everything.items():
             stack.enter_context(mock.patch.object(dj, name, value))
         stack.enter_context(mock.patch.object(dj.hold_eta, "history", lambda *a, **k: self.lengths))
@@ -5772,7 +6193,7 @@ class NightBench:
                     return 1
             out.write("SENT\n")
             return 0
-        more = {} if plan is None else {"night_runs": lambda *a: [(p, 0.0) for p in plan]}
+        more = {} if plan is None else {"night_runs": lambda *a, **k: [(p, 0.0) for p in plan]}
         clock = SimpleNamespace(**{n: getattr(time, n) for n in dir(time) if not n.startswith("__")})
         clock.sleep = lambda s: setattr(self.clock, "at", self.clock.at + datetime.timedelta(seconds=s))
         with self.on(now, run_on_phone=child, **{"time": clock, **more, **patches}):
@@ -5842,6 +6263,76 @@ def gone_list_cases(tmp, dj):
     shared = [program("x", "auto", "--no-retake", "--once", loaded=there) for there in (True, False)]
     ok(not shared[0][1] and not shared[0][2] and shared[1][1] == ["anchors", "whole"] and line(shared[1], "x"),
        f"the shared firing says it for a phone it takes, and leaves it to the phone's own firing ({[s[:3] for s in shared]})")
+
+
+def flat_build_cases(tmp, dj):
+    """The phone's own builds (no engine-build=) against the pin, and what the evening step says of another one."""
+    print("--- the evening step: the phone's own builds are the pinned ones, or it says so")
+    nb, rc = NightBench(tmp, dj, "flat"), dj.phone_runner()
+    pins = {"android_pins": {"litert-lm": "v2", "llama.cpp": "b2"}}
+    real, asked = dj.flat_builds, []
+
+    def on_phone(tag):
+        def observed(tool, given, serial, engine_dir=None):
+            asked.append((tool, serial, engine_dir))
+            if tag is None:
+                raise SystemExit("adb: device offline")
+            return tag, "0" * 64
+        with nb.on(datetime.datetime(2099, 1, 1, 21), flat_builds=real), mock.patch.object(rc, "load_pins", lambda *a: pins), \
+                mock.patch.object(rc, "observed_engine", observed):
+            return dj.flat_builds("NB", nb.schedule, nb.dev)
+    unknown = on_phone("unknown (on-device a litert_lm_main; unmatched in android/engine-pins.json)")[0]
+    ok(dj.flat_words(*unknown) == "LiteRT-LM: unknown on the phone, v2 is the pin" and "LiteRT-LM on the phone: unknown (on-device a litert_lm_main; unmatched in"
+       in nb.said.getvalue(), f"a build that no release has: one word in the ledger, the files in the log ({dj.flat_words(*unknown)}; {nb.said.getvalue()[-200:]})")
+    asked.clear()
+    got = [on_phone(tag) for tag in ("v1", "v2", None)]
+    ok(got == [[("litert-lm", "v1", "v2")], [], [("litert-lm", None, "v2")]]
+       and set(asked) == {("litert_lm_advanced_main", "NB", None)}, f"the build of the engines its lists run is read, and no other ({got}; {set(asked)})")
+    rows = {}
+    for f in dj.weekly_files(nb.schedule, nb.dev):
+        path = Path(nb.base, f)
+        rows[path] = path.read_text()
+        path.write_text(rows[path].replace(" backend=cpu", " backend=cpu engine-build=v1"))
+    side = on_phone("v1")
+    for path, text in rows.items():
+        path.write_text(text)
+    ok(side == [], f"a phone whose lists run side builds alone has none of its own to compare ({side})")
+    for dry in (False, True):
+        nb.ledger.clear()
+        nb.stage(nb.anchors)
+        nb.evening(datetime.datetime(2099, 1, 1, 21), dry=dry, flat_builds=lambda *a: [("litert-lm", "v1", "v2")],
+                   flat_change=lambda *a: "why not")
+        nothing = [x["reason"] for x in nb.ledger if dj.NOTHING_TONIGHT in x["reason"]]
+        ok(len(nothing) == (not dry) and all("tonight: the phone's own build is not the pinned one (LiteRT-LM: v1 on the phone, v2 is the pin) (" in x
+                                             for x in nothing),
+           f"and when all lists of the night run in it, the night measures nothing, which is a line of its own{'; not in a dry run' if dry else ''} ({nothing})")
+        said = [x["reason"] for x in nb.ledger if "LiteRT-LM: v1 on the phone, v2 is the pin" in x["reason"] and x["reason"] not in nothing]
+        ok(len(said) == (not dry) and all("not changed: why not" in x and "by a person: ./bench setup android --replace" in x for x in said)
+           and "WARN the phone's own builds are not the pinned ones" in nb.said.getvalue(),
+           f"another build than the pin's: the log says it{'' if dry else ', and one ledger line with the command'} ({said})")
+
+    looks, read = [], []
+
+    def held(dev, dry):
+        looks.append(dry)
+        if len(looks) <= busy:
+            raise dj.Busy("the phone is taken")
+    for busy in (1, 9):
+        looks.clear()
+        nb.evening(datetime.datetime(2099, 1, 1, 21), plan=[], check_holds=held, flat_builds=lambda *a: read.append(busy) or [])
+    ok(read == [1] and "not compared with the pins: the phone was taken" in nb.said.getvalue(),
+       f"a phone that is taken is not read: once more at the end, then the log says so ({read})")
+
+    print("--- a post between two sittings of a firing says that the firing goes on")
+    said = []
+    for more in (True, False):
+        dj._AFTER[:] = [("post-sitting", {}, lambda: said.append(dj.post_sitting(dj.EXIT_OK, ["results/raw/x"], True)[2:]))]
+        with contextlib.redirect_stdout(io.StringIO()):
+            dj.after_phone(more=more)
+    dj._AFTER[:] = [("post-sitting", {}, lambda: 1 / 0)]
+    with contextlib.suppress(ZeroDivisionError):
+        dj.after_phone(more=True)
+    ok(said == [["--goes-on", "results/raw/x"], ["results/raw/x"]] and dj.GOES_ON == [False], f"--goes-on while it goes on, none at its end ({said})")
 
 
 def part_cases(tmp, dj):
@@ -6450,6 +6941,339 @@ class BuildPhone(FakePhone):
                 for d, _, names in os.walk(top) for f in names}
 
 
+class FlatPhone(BuildPhone):
+    """BuildPhone with the engine builds of its own folder. `cuts`: the cable is out after so many steps of the next command that renames
+    a build into place, until the job waits for the phone; `dead` "for good": it does not come back. `told`: {how many cuts
+    are left then, or "wait": the exception that comes there}. `spoils`: [(a command's word, the file that is damaged after it)]."""
+
+    def __init__(self, base, *builds):
+        super().__init__(base)
+        self.cuts, self.dead, self.gone, self.told, self.asked, self.spoils = [], False, False, {}, [], []
+        for files in builds:
+            for name, data in files.items():
+                Path(self.dir, name.rpartition("/")[2]).write_bytes(data)
+
+    def of_builds(self, cmd):
+        return super().of_builds(cmd) or "/models" not in cmd and any(x in cmd for x in ("/flat", "litert_lm_", "llama-", "libggml"))
+
+    def adb(self, args, serial=None, timeout=30, retries=3, until=None):
+        if args == ["wait-for-device"] and self.dead != "for good":
+            if "wait" in self.told:
+                raise self.told["wait"]
+            self.gone = False
+        if self.gone:
+            raise subprocess.CalledProcessError(1, "adb")
+        if args[0] == "shell" and "mv -f" in args[1] and self.cuts:
+            super().adb(["shell", " && ".join(args[1].split(" && ")[:self.cuts.pop(0)])], serial, timeout, retries, until)
+            if len(self.cuts) in self.told:
+                raise self.told[len(self.cuts)]
+            self.gone = True
+            raise subprocess.CalledProcessError(1, "adb")
+        out = super().adb(args, serial, timeout, retries, until)
+        if args[0] == "shell" and self.spoils and self.spoils[0][0] in args[1]:
+            with open(os.path.join(self.dir, self.spoils.pop(0)[1]), "ab") as fh:
+                fh.write(b"!")
+        return out
+
+    def sh(self, cmd, timeout=60, env=None, cwd=None):
+        if cmd[0] == "bash":
+            self.asked.append(([os.path.basename(cmd[1]), *cmd[2:]], self.own()))
+        return super().sh(cmd, timeout, env, cwd)
+
+    def own(self):
+        return {f.name: f.read_bytes() for f in Path(self.dir).iterdir() if f.is_file()}
+
+    def kept(self):
+        """{folder below flat/: {file: bytes}} without the time of the change"""
+        top = Path(self.dir, "flat")
+        return {d.name: {f.name: f.read_bytes() for f in d.rglob("*") if f.is_file() and f.name != "changed-at"}
+                for d in (top.iterdir() if top.is_dir() else [])}
+
+
+def flat_change_cases(tmp, dj):
+    """The evening step puts the pinned build into the phone's own folder, when the one pinned before it lies there and nothing else."""
+    print("--- the evening step: the pinned build into the place of the one before it")
+    import flat_build
+    nb, rc = NightBench(tmp, dj, "flat-change"), dj.phone_runner()
+    bins, phones = Path(nb.base, "bin"), os.path.join(nb.base, "phones")
+    os.makedirs(phones)
+    sha = lambda b: hashlib.sha256(b).hexdigest()  # noqa: E731
+    lite = lambda v, *libs: {n: f"{v} {n}".encode() for n in ("litert_lm_main", "litert_lm_advanced_main", "libdawn.so", *libs)}  # noqa: E731
+    # llama.cpp's programs are launchers with the same bytes in many releases: the libraries tell its builds apart
+    llama = lambda v, *libs: {n: f"{'any' if n.startswith('bin/') else v} {n}".encode() for n in ("bin/llama-cli", "bin/llama-bench", "lib/libllama.so", *libs)}  # noqa: E731
+    plain = lambda files: {n.rpartition("/")[2]: b for n, b in files.items()}  # noqa: E731
+    V0, V1, V2 = lite("v0"), lite("v1", "libGone.so"), lite("v2", "libNew.so")
+    B1, B2 = llama("b1", "lib/libggml-old.so"), llama("b2", "lib/libggml-new.so")
+    B2_ALL = {**B2, "lib/libmtmd.so": b"b2, in no pin"}
+    entry = lambda files: {**{f"{n.replace('-', '_')}_sha256": sha(b) for n, b in plain(files).items() if not n.endswith(".so")},  # noqa: E731
+                           "so_files": {n: sha(b) for n, b in plain(files).items() if n.endswith(".so")}}
+    pins = {"android_pins": {"litert-lm": "v2", "llama.cpp": "b2"}, "executorch": {}, "litert-lm": {"v0": entry(V0), "v1": entry(V1), "v2": entry(V2)},
+            "llama.cpp": {"b0": entry({"bin/llama-bench": b"an older launcher"}), "b1": entry(B1), "b2": entry(B2)}}
+    for folder, files in (("v2", V2), ("llama-b1", B1), ("llama-b2", B2_ALL)):
+        for name, data in files.items():
+            (bins / folder / name).parent.mkdir(parents=True, exist_ok=True)
+            (bins / folder / name).write_bytes(data)
+    Path(nb.anchors).write_text("android llama.cpp m/anchor short-chat file=anchor.litertlm\n")
+    Path(nb.x).write_text("android llama.cpp m/x1 short-chat file=x1.litertlm\n")
+    evening = datetime.datetime(2099, 1, 1, 21)
+    before = {"litert-lm": ("v1", "c" * 40), "llama.cpp": ("b1", "c" * 40)}
+
+    def step(phone, now=evening, dry=False, **more):
+        nb.phone = phone
+        nb.stage(nb.anchors)
+        nb.ledger.clear()
+        real = {"flat_builds": dj_flat_builds, "flat_server_missing": lambda *a: None, **more}      # these phones have no llama-server
+        with mock.patch.object(rc, "load_pins", lambda serial=None: pins), mock.patch.object(rc, "ANDROID_BIN_DIR", str(bins)), \
+                mock.patch.object(flat_build, "pinned_before", lambda git, engine, label: raised(before[engine])):
+            nb.evening(now, dry=dry, **real)
+        return list(dict.fromkeys("/".join(n.split("/")[:2]) for n, _ in nb.phone.pushed)), nb.said.getvalue(), [x["reason"] for x in nb.ledger]
+
+    def raised(x):
+        if isinstance(x, Exception):
+            raise x
+        return x
+    dj_flat_builds = dj.flat_builds
+    models = ["m_a1_a1.litertlm", "m_a2_a2.litertlm", "m_b1_b1.litertlm", "m_x1_x1.litertlm"]
+
+    phone = FlatPhone(phones, V1, B2_ALL)
+    sent, said, _ = step(phone, dry=True)
+    ok(sent == [] and phone.own() == {**V1, **plain(B2_ALL)} and not phone.kept() and "would put LiteRT-LM v2 into the place of v1" in said,
+       f"own build: a dry run says it and changes nothing ({said[-300:]!r})")
+    sent, said, lines = step(phone)
+    reset = ["deploy_litert_lm_android.sh", "v1", "NB", "--check", "--reset-caches"]
+    ok(phone.own() == {**V2, **plain(B2_ALL)} and phone.kept() == {"litert-lm-v1": V1} and lines == [] and phone.asked == [(reset, {**V1, **plain(B2_ALL)})],
+       f"own build: v2 is in the place of v1, whole, with nothing of v1 beside it; v1 lies whole in flat/; the engine caches went before the "
+       f"change ({sorted(phone.own())}; {sorted(phone.kept())}; {lines}; {phone.asked and phone.asked[0][0]})")
+    ok(sent == ["flat/litert-lm-v2.part", *models] and len(nb.turns) == 5 and all(os.access(Path(phone.dir, t), os.X_OK) for t in V2 if t.startswith("litert")),
+       f"own build: in one turn of its own, before the model files of the night's lists ({sent}; {len(nb.turns)} turns)")
+    rows = [dict(campaign="results/raw/2099-dashboard-v1-nb", platform="android", device="NB", timestamp="2099-01-02T03:00:00Z")]
+    later = dict(load_rows=lambda path=None: rows, load_session_cells=lambda: {rows[0]["campaign"]: nb.a}, cut_sitting=lambda *a: False)
+    night = evening + datetime.timedelta(days=1)
+    kept = []
+    for more in ({}, dict(later, load_session_cells=lambda: {rows[0]["campaign"]: nb.x}), dict(later, load_admission=lambda: {rows[0]["campaign"]: False}),
+                 dict(later, load_rows=lambda path=None: [dict(rows[0], timestamp="2026-12-01T03:00:00Z")]), later):
+        sent, said, lines = step(phone, night, **more)
+        kept.append((sorted(phone.kept()), sent, lines))
+    ok(kept == [(["litert-lm-v1"], [], [])] * 4 + [([], [], [])] and "a night has passed with it" in said and phone.own() == {**V2, **plain(B2_ALL)},
+       f"own build: v1 stays in flat/ until a sitting with rows of the new one was admitted ({kept})")
+
+    phone = FlatPhone(phones, V2, B1, {"libggml-older.so": b"of an older release"})
+    sent, said, lines = step(phone)
+    ok(phone.own() == {**V2, **plain(B2_ALL)} and phone.kept() == {"llama.cpp-b1": {**plain(B1), "libggml-older.so": b"of an older release"}} and lines == []
+       and phone.asked == [], f"own build: llama.cpp gets every library of its release, no libggml-*.so of an older one stays, no engine cache "
+       f"goes ({sorted(phone.own())}; {sorted(phone.kept())}; {lines})")
+
+    print("--- the evening step: a build that lacks a file is made whole")
+    bench, whole, got = "llama-bench", {**V2, **plain(B2_ALL)}, {}
+    without = lambda files, *names: {n: b for n, b in plain(files).items() if n not in names}  # noqa: E731
+    for name, files, more in (("a program is missing", without(B2_ALL, bench), {}), ("a library is missing", without(B2_ALL, "libllama.so"), {}),
+                              ("a program of another release", without(B2_ALL, bench), {bench: b"an older launcher"})):
+        phone = FlatPhone(phones, V2, files, more)
+        with mock.patch.object(rc, "load_pins", lambda serial=None: pins), nb.on(evening, flat_builds=dj_flat_builds, sh=phone.sh):
+            with mock.patch.object(rc, "adb", phone.adb):
+                seen = dj.flat_builds("NB", nb.schedule, nb.dev)
+        sent, said, lines = step(phone)
+        got[name] = len(seen), sent[:1], phone.own() == whole and os.access(Path(phone.dir, bench), os.X_OK), phone.kept(), phone.asked, lines, said.count("the phone's own llama.cpp: ")
+    ok(got == dict.fromkeys(got, (1, ["flat/llama.cpp-b2.part"], True, {}, [], [], 1)), f"own build: the pinned build gets what it lacks, nothing is kept beside it "
+       f"and no cache goes ({got})")
+    phone = FlatPhone(phones, V2, without(B1, bench))
+    sent, said, lines = step(phone)
+    ok(phone.own() == whole and phone.kept() == {"llama.cpp-b1": plain(B1)} and sent[:2] == ["flat/llama.cpp-b1.part", "flat/llama.cpp-b2.part"] and lines == [],
+       f"own build: the one before the pin lacks a file: it gets it first, then the pinned one goes into its place ({sent}; {sorted(phone.kept())}; {lines})")
+    phone = FlatPhone(phones, V2, without(B2_ALL, bench), {bench: b"nobody knows it"})
+    sent, said, lines = step(phone)
+    ok(phone.own()[bench] == b"nobody knows it" and sent == models and lines == [], f"own build: a program that no pin names is a person's ({sent}; {lines})")
+    phone = FlatPhone(phones, V0, {"libdawn.so": V2["libdawn.so"]}, without(B2_ALL, bench))
+    with mock.patch.object(rc, "adb", phone.adb):
+        at = flat_build.Phone(rc, "NB")
+        old, new = (flat_build.pinned(rc, "litert-lm", v, pins) for v in ("v1", "v2"))
+        older = flat_build.place(at, old, new, "flat/none", flat_build.spare(rc, "litert-lm", pins))
+        with mock.patch.object(flat_build.Phone, "shell", lambda self, command, timeout=300: ""):
+            silent = flat_build.lacking(at, "llama.cpp", "b2", pins)
+        with mock.patch.object(flat_build.Phone, "sums", lambda self, folder, names: {}):
+            empty = flat_build.place(at, old, new, "flat/none", flat_build.spare(rc, "litert-lm", pins))
+        lacks = flat_build.lacking(at, "llama.cpp", "b2", pins)
+    ok((older, empty, silent, lacks) == ("other", "other", [], [bench]), f"own build: an older build is not a part of the pinned one for a library they share; "
+       f"an empty answer is none, and names no missing file ({older}, {empty}, {silent}, {lacks})")
+    phone, half = FlatPhone(phones, V2, without(B2_ALL, bench)), without(whole, bench)
+    sent, said, lines = step(phone, plan=[], send_one=lambda *a, **k: (False, "exit 1: gone", 0.0))
+    ok(phone.own() == half and len(lines) == 1 and "llama.cpp: b2 without its llama-bench on the phone, b2 is the pin; not changed: RuntimeError: it was not sent "
+       "(exit 1: gone); b2 is still not whole): left out until they are: no list;" in lines[0], f"own build: when that fails, one line says so and no list is left "
+       f"out for it ({lines})")
+
+    ends = {}
+    for cuts in ([3], [3, 3]):
+        phone = FlatPhone(phones, V2, without(B2_ALL, bench))
+        phone.cuts = list(cuts)
+        sent, said, lines = step(phone)
+        ends[len(cuts)] = phone.own() == whole, len(lines)
+        ok(sent[-len(models):] == models and "not run tonight" not in said, f"own build: its lists run without the missing file's rows, so they get their "
+           f"model files, whether it could be made whole or not ({len(cuts)}; {sent})")
+        sent, said, lines = step(phone, night)
+        ends[len(cuts), "next"] = phone.own() == whole, len(lines)
+    ok(ends == {1: (True, 0), (1, "next"): (True, 0), 2: (False, 1), (2, "next"): (True, 0)}, f"own build: cut while it is made whole: the second try, else the "
+       f"next evening, puts it in ({ends})")
+
+    # the second try finds files of the new build alone, and no room: the old build comes back, though such a phone could also be one that lacks files
+    puts, rooms = [], iter([None, None, flat_build.Refused("no room")])
+
+    def room():
+        full = next(rooms)
+        if full:
+            raise full
+    with mock.patch.multiple(flat_build, place=mock.Mock(side_effect=["old", "other", "part", "other", "old"]), keep_old=lambda *a: None,
+                             put_in=lambda phone, source, *a: puts.append(source)), \
+            mock.patch.multiple(flat_build.Phone, whole=lambda *a: False, shell=lambda *a, **k: "", flat=lambda *a: {}, back=lambda *a: None):
+        try:
+            flat_build.change(flat_build.Phone(rc, "NB"), "llama.cpp", "b1", "b2", pins, lambda build: None, lambda label: None, room, lambda text: None)
+            end = "changed"
+        except (RuntimeError, flat_build.Refused) as e:
+            end = f"{type(e).__name__}: {e}"
+    ok(end == "RuntimeError: no room; b1 is in place again" and [os.path.basename(p) for p in puts] == ["llama.cpp-b2", "llama.cpp-b1"],
+       f"own build: what a change that was cut left there is never taken for a build that lacks files ({end}; {puts})")
+
+    print("--- the evening step: any other build in the phone's own folder is a person's")
+    damaged = {**V1, "libdawn.so": b"another library"}
+    for name, files, why in (("a build that no pin named last", V0, "v1 was pinned before v2, and only that one is replaced"),
+                             ("one other library", damaged, "the files there are not those of v1, which was pinned before")):
+        phone = FlatPhone(phones, files, B2_ALL)
+        sent, said, lines = step(phone)
+        ok(phone.own() == {**files, **plain(B2_ALL)} and not phone.kept() and phone.asked == [] and sent == [models[3]] and len(lines) == 1 and why in lines[0]
+           and lines[0].startswith("evening step: the phone's own builds are not the pinned ones, the next evening step tries again (LiteRT-LM: v")
+           and "left out until they are: night-android-a.cells, night-android-b.cells, night-android-whole.cells; by a person" in lines[0]
+           and "a: not run tonight, nothing sent for it: LiteRT-LM: v" in said,
+           f"own build: {name}: nothing is changed or sent for it, one line says why and which lists are left out, the other list gets its files "
+           f"({sent}; {lines})")
+    phone = FlatPhone(phones, V1, B2_ALL)
+    before["litert-lm"] = flat_build.Refused("the pin v2 is not on origin/main")
+    sent, said, lines = step(phone)
+    before["litert-lm"] = ("v1", "c" * 40)
+    ok(phone.own() == {**V1, **plain(B2_ALL)} and nb.turns[1:] == [] and "the pin v2 is not on origin/main" in lines[0],
+       f"own build: a pin that is not public changes no phone ({lines})")
+    nb.dev["free_floor_gib"] = 99
+    phone = FlatPhone(phones, V1, B2_ALL)
+    sent, said, lines = step(phone, plan=[])
+    del nb.dev["free_floor_gib"]
+    ok(phone.own() == {**V1, **plain(B2_ALL)} and not phone.kept() and sent == [] and "above the phone's floor of" in lines[0],
+       f"own build: without the room for it nothing is sent ({lines})")
+
+    phone, tidied = FlatPhone(phones, V1, B2_ALL), mock.Mock(return_value=[])
+    with mock.patch.object(flat_build, "tidy", tidied):
+        sent, said, lines = step(phone, flat_builds=lambda *a: [("litert-lm", None, "v2"), ("llama.cpp", None, "b2")])
+    ok(sent == models and lines == [] and phone.own() == {**V1, **plain(B2_ALL)} and not tidied.called and "did not say which build of its own" in said,
+       f"own build: with no answer about a build nothing is changed or cleaned, and every list gets its files ({sent}; {lines})")
+
+    print("--- the evening step: a cut while the pinned build goes to its place")
+    OLD, NEW, ends = {**V1, **plain(B2_ALL)}, {**V2, **plain(B2_ALL)}, {}
+    for steps in (1, 2, 3, 4):
+        phone = FlatPhone(phones, V1, B2_ALL)
+        phone.cuts = [steps]
+        sent, said, lines = step(phone)
+        ends[f"once {steps}"] = phone.own() == NEW and lines == [] and phone.kept() == {"litert-lm-v1": V1}
+        phone = FlatPhone(phones, V1, B2_ALL)
+        phone.cuts = [steps, steps]
+        sent, said, lines = step(phone)
+        ends[f"twice {steps}"] = phone.own() == OLD and len(lines) == 1 and "v1 is in place again" in lines[0] and models[0] not in sent and models[3] in sent
+        phone = FlatPhone(phones, V1, B2_ALL)
+        phone.cuts, phone.dead = [steps], "for good"
+        with contextlib.suppress(subprocess.CalledProcessError):
+            step(phone, plan=[])
+        half, phone.gone, phone.dead = phone.own(), False, False
+        runs = steps > 1 and not any(t in half for t in ("litert_lm_main", "litert_lm_advanced_main")) or steps == 1 and half == OLD
+        sent, said, lines = step(phone, night)
+        ends[f"dead {steps}"] = runs and phone.own() == NEW and lines == [] and phone.kept() == {"litert-lm-v1": V1}
+    ok(all(ends.values()), f"own build: cut anywhere in the renames, no program is left to run on a mixture; the second try, or the next evening, puts "
+       f"the new build in; after two cuts the old one is in place again, whole, and only the lists that run it are left out ({ends})")
+    ends = {}
+    for cuts, at in (([1], 0), ([2], 0), ([3], 0), ([4], 0), ([2, 2, 3], 0), ([3], "wait")):
+        phone, name = FlatPhone(phones, V1, B2_ALL), f"{cuts} {at}"
+        phone.cuts, phone.told = list(cuts), {at: dj.Stopped(143)}
+        with contextlib.suppress(dj.Stopped):
+            step(phone)
+            ends[name] = "it went on"
+        free, phone.gone, phone.told = not os.path.exists(nb.dev["hold"]), False, {}
+        _, said, lines = step(phone, night)
+        ends[name] = ends.get(name) or (free, phone.own() == NEW and lines == [] and phone.kept() == {"litert-lm-v1": V1})
+    with mock.patch.object(rc, "observed_engine", mock.Mock(side_effect=dj.Stopped(143))), contextlib.suppress(dj.Stopped):
+        ends["asked"] = dj_flat_builds("NB", nb.schedule, nb.dev)
+    ok(len(ends) == 6 and set(ends.values()) == {(True, True)}, f"own build: a TERM to the job ends the change at once, whatever it was doing, and the "
+       f"phone is given back; the next evening puts the new build in ({ends})")
+    ends = {}
+    for name, spoil, words in (("the copy of the old build", ("cp -p ", "flat/litert-lm-v1.part/libdawn.so"), "the copy of the old build is not whole"),
+                               ("the copy of the new files", ("flat/ready && cd", "flat/ready/libdawn.so"), "the copy of the new files is not whole"),
+                               ("a file in place", ("mv -f", "libdawn.so"), "the files in place are not the pin's after the change")):
+        phone = FlatPhone(phones, V1, B2_ALL)
+        phone.spoils = [spoil]
+        _, said, lines = step(phone, plan=[])
+        once = words in said and phone.own() == NEW and lines == [] and phone.kept() == {"litert-lm-v1": V1}
+        phone = FlatPhone(phones, V1, B2_ALL)
+        phone.spoils = [spoil, spoil]
+        _, said, lines = step(phone, plan=[])
+        ends[name] = once, phone.own() == OLD and len(lines) == 1 and words + "; v1 is in place again" in lines[0]
+    ok(ends == {n: (True, True) for n in ends}, f"own build: a file that differs after a copy or in its place is seen: the second try, else the old build ({ends})")
+    phone, broken = FlatPhone(phones, V1, B2_ALL), []
+
+    def not_sent(hold, dev, send, end, env=None):
+        broken.append(send.copy.path)
+        return False, "exit 1: gone", 0.0
+    sent, said, lines = step(phone, plan=[], send_one=not_sent)
+    ok(phone.own() == OLD and len(broken) == 2 and len(lines) == 1 and "it was not sent (exit 1: gone); v1 is in place again" in lines[0],
+       f"own build: a send that fails is tried twice, the old build has not moved ({broken}; {lines})")
+
+    print("--- a sitting: the lists of a build that is not the pinned one are left out, the others run")
+    nb.phone = FlatPhone(phones, V1, B2_ALL)
+    nb.stage(nb.anchors, nb.a, nb.b, nb.x)
+    at = datetime.datetime(2099, 1, 2, 2)
+    got = {name: nb.sit(at, flat_builds=lambda *a, w=wrong: w)[1] for name, wrong in (
+        ("right", []), ("part", [("llama.cpp", "b2 without its llama-bench", "b2")]), ("lite", [("litert-lm", "v1", "v2")]), ("silent", [("litert-lm", None, "v2")]), ("anchor", [("llama.cpp", "b1", "b2")]))}
+    ok(got == {"right": ["anchors", "a", "b", "x"], "part": ["anchors", "a", "b", "x"], "lite": ["anchors", "x"], "silent": ["anchors", "a", "b", "x"], "anchor": []},
+       f"own build: with another LiteRT-LM its lists are left out; a phone that did not answer keeps them, and one whose build lacks a file; with "
+       f"another build for the anchors nothing starts ({got})")
+    nb.builds = {nb.b: {"engines/v9/tool": "not there"}}
+    (_, reason, *_), _ = nb.sit(at, flat_builds=lambda *a: [("litert-lm", "v1", "v2")])
+    nb.builds = {}
+    ok(reason == "ok; skipped, the phone's own build is not the pinned one (LiteRT-LM: v1 on the phone, v2 is the pin): night-android-a.cells, "
+       "night-android-b.cells", f"own build: the sitting's reason says which build it was, and names the lists ({reason!r})")
+    with mock.patch.object(rc, "load_pins", lambda serial=None: pins), nb.on(at, flat_builds=dj_flat_builds):
+        whole = dj.flat_builds("NB", nb.schedule, nb.dev)
+        Path(nb.phone.dir, "litert_lm_advanced_main").unlink()
+        gone = dj.flat_builds("NB", nb.schedule, nb.dev)
+    ok(whole == [("litert-lm", "v1", "v2")] and gone == [("litert-lm", "no build", "v2")],
+       f"own build: a folder without its program has no build, which is no missing answer ({whole}; {gone})")
+
+    print("--- which build was pinned before, and is the pin public")
+    repo = Path(nb.base, "history")
+    git = lambda *a: (lambda p: (p.returncode, p.stdout))(subprocess.run(["git", "-C", str(repo), *a], capture_output=True, text=True))  # noqa: E731
+    (repo / "android").mkdir(parents=True)
+    git("init", "-qb", "main")
+    git("config", "user.name", "t")
+    git("config", "user.email", "t@example.com")
+
+    def pinned(lite, note=""):
+        (repo / "android/engine-pins.json").write_text(json.dumps({"android_pins": {"litert-lm": lite}, "note": note}))
+        git("add", "android/engine-pins.json")
+        git("commit", "-qm", lite + note)
+        return git("rev-parse", "HEAD")[1].strip()
+
+    def asked(label="v2"):
+        try:
+            return flat_build.pinned_before(git, "litert-lm", label)
+        except flat_build.Refused as e:
+            return str(e)
+    pinned("v1")
+    got = [asked("v1")]
+    moved = pinned("v2")
+    pinned("v2", " another entry")
+    git("update-ref", "refs/remotes/origin/main", "HEAD~2")
+    got.append(asked())
+    git("update-ref", "refs/remotes/origin/main", "HEAD")
+    got.append(asked())
+    (repo / "android/engine-pins.json").write_text("{}")
+    got.append(asked())
+    ok(got == ["what was pinned before v1 is not in the history of android/engine-pins.json", "the pin v2 is not on origin/main", ("v1", moved),
+               "android/engine-pins.json has changes that are not committed"], f"own build: the pin before comes from the file's history ({got})")
+
+
 def cache_marker_cases(tmp, dj):
     """A CPU weight cache that is deleted while its model file stays takes the markers that say it is built with it
     (android_drop, the cleanup at a sitting's end): the run that builds it again is firstEver in its records."""
@@ -6521,9 +7345,9 @@ def side_build_cases(tmp, dj):
     rc, real_missing = dj.phone_runner(), dj.android_side_builds_missing
     bins, phones = os.path.join(nb.base, "bin"), os.path.join(nb.base, "phones")
     os.makedirs(phones)
-    pins = {"litert-lm": {}, "llama.cpp": {}, "executorch": {}}
-    sha = lambda b: hashlib.sha256(b).hexdigest()  # noqa: E731
     GPU, CPU, SNAP = "v9.9.9-pregpu", "v9.9.9", "b9999-snapdragon"
+    pins = {"litert-lm": {}, "llama.cpp": {}, "executorch": {}, "android_pins": {"litert-lm": CPU, "llama.cpp": "b9999"}}
+    sha = lambda b: hashlib.sha256(b).hexdigest()  # noqa: E731
 
     def files_of(label):
         return {n: f"{label} {n}".encode() for n in ("litert_lm_main", "litert_lm_advanced_main", "libGpu.so", "libdawn.so")}
@@ -6606,6 +7430,164 @@ def side_build_cases(tmp, dj):
     code, sent, said = step(phone, evening.replace(hour=22))
     ok(code == dj.EXIT_OK and sent == [] and nb.turns == [] and "a: every copy on the phone" in said,
        f"side build: the next evening sends nothing and takes no turn ({sent}; {len(nb.turns)})")
+
+    # --- a send that fails, a connection that breaks, a phone on which the night would measure nothing
+    calls, keys = os.path.join(nb.base, "calls"), os.path.join(nb.base, "keys.json")
+    with open(keys, "w") as fh:
+        json.dump({"morning_call": f"cat >> {calls}"}, fh)
+    only = [dj.Part(nb.a, 8.0, "a", dj.HALF)]
+
+    def fails(times, gone=0, of=None, **more):
+        """An evening whose first `times` sends of the build (`of`: its label) fail, adb not listing the phone for `gone` minutes after each
+        -> (exit code, what was pushed, the log, the tries, when it ended, the lines on a night of nothing, who was called)"""
+        real, tries, cut, back = {n: getattr(rc, n) for n in ("push_side_build", "push_verified")}, [], [], [evening]
+
+        def push(name):
+            def send(*args):
+                if name == more.get("what", "push_side_build") and len(cut) < times and of in (None, getattr(args[0], "label", None)):
+                    tries.append(name)
+                    cut.append(name)
+                    back[0] = nb.clock.at + datetime.timedelta(minutes=gone)
+                    raise SystemExit("the connection broke")
+                tries.append(name)
+                return real[name](*args)
+            return send
+        nb.ledger.clear()
+        with contextlib.suppress(FileNotFoundError):
+            os.unlink(calls)
+        with mock.patch.object(rc, "push_side_build", push("push_side_build")), mock.patch.object(rc, "push_verified", push("push_verified")):
+            code, sent, said = step(fresh(), **{"LOCAL_PATHS": keys, "android_state": lambda s: None if nb.clock.at < back[0] else "device",
+                                                **{k: v for k, v in more.items() if k != "what"}})
+        lines = [r["reason"] for r in nb.ledger if dj.NOTHING_TONIGHT in r["reason"]]
+        return (code, sent, said, tries.count(more.get("what", "push_side_build")), nb.clock.at, lines,
+                open(calls).read() if os.path.exists(calls) else "")
+    once, twice, broke = fails(1), fails(2), fails(1, gone=30)
+    ok(once[:2] == (dj.EXIT_OK, [part, *A, *B, *X]) and once[3] == 2 and once[4] < evening + datetime.timedelta(minutes=5),
+       f"side build: a send that fails is made again at once, before anything else goes ({once[1]}; {once[3]} tries)")
+    ok(twice[:2] == (dj.EXIT_OK, [*A, *B, *X, part]) and twice[3] == 3 and twice[4] >= evening + datetime.timedelta(hours=1)
+       and f"one more try in 60 min: engines/{GPU}" in twice[2] and "1 side build sent ahead" in twice[2],
+       f"side build: one that fails twice is tried once more when the rest of the evening is over ({twice[1]}; {twice[3]} tries)")
+    window = nb.schedule["evening_send"]
+    with mock.patch.dict(window, {"until": "21:10"}):
+        close = fails(2)
+    ok(close[3] == 2 and close[1] == [*A, *B, *X] and close[4] < evening.replace(hour=21, minute=10) and "one more try" not in close[2],
+       f"side build: no last try when the step ends before it ({close[1]}; {close[3]} tries; {close[4]:%H:%M})")
+    ok(broke[:2] == (dj.EXIT_OK, [part, *A, *B, *X]) and "adb lists NB again" in broke[2],
+       f"evening: a connection that breaks while a build goes over: the step waits for it and goes on ({broke[1]})")
+    file = fails(1, gone=30, what="push_verified")
+    ok(file[:2] == (dj.EXIT_OK, [part, *A, *B, *X]) and not file[5], f"evening: the same with a model file ({file[1]}; {file[5]})")
+    lost = fails(1, what="push_verified")
+    ok(lost[1] == [part, *B, *X] and lost[3] == 3, f"evening: a model file that fails while the phone is there is not sent again ({lost[1]})")
+    host(CPU, cpu)
+    with open(nb.b) as fh:
+        rows_of_b = fh.read()
+    with open(nb.b, "a") as fh:
+        fh.write(f"android litert-lm m/b1 short-chat backend=cpu file=b1.litertlm engine-build={CPU} beside={CPU}\n")
+    newer = fails(3, of=CPU)
+    late = fails(2, of=CPU)
+    with open(nb.b, "w") as fh:
+        fh.write(rows_of_b)
+    shutil.rmtree(os.path.join(bins, CPU))
+    ok(late[1] == [part, *B, *A, *X, f"engines/{CPU}.part"] and "left out tonight, their lists run without them" not in late[2]
+       and newer[1] == [part, *B, *A, *X] and "left out tonight, their lists run without them" in newer[2],
+       f"evening: the build of a newer release has its last try too, and is left out only after it ({late[1]}; {newer[1]})")
+    ok(not any(r[5] or r[6] for r in (once, twice, broke, file, lost, late, newer)), "evening: a night that measures something calls nobody")
+    ended = fails(1, gone=24 * 60)
+    ok(ended[:2] == (dj.EXIT_BUSY, []) and "stopped: adb does not list the phone any more" in ended[2] and len(ended[5]) == 1
+       and "adb does not list it as ready" in ended[5][0] and ended[6].count(dj.NOTHING_TONIGHT) == 1,
+       f"evening: a phone that is gone for the rest of the evening: one line and one call, not two ({ended[0]}; {ended[1]}; {ended[5]})")
+
+    # every list that is left needs the build: it is never there, it comes with the last try, another list runs without it
+    with open(nb.a) as fh:
+        both = fh.read()
+    with open(nb.a, "w") as fh:
+        fh.writelines(ln + "\n" for ln in both.splitlines() if "engine-build=" in ln)
+    never, last, other = fails(9, plan=only), fails(2, plan=only), fails(9, plan=[*only, dj.Part(nb.x, 2.0, "x", dj.EXTRA)])
+    why = f"{dj.NOTHING_TONIGHT}: side build not on the phone as android/engine-pins.json has it: litert-lm/{GPU} (a)"
+    ok(never[3] == 3 and len(never[5]) == 1 and never[5][0].startswith("evening step: " + why + "; by hand: ./bench ")
+       and nb.dev["display"] in never[6] and why.split(": ", 1)[1] in never[6] and "--only nb --evening-send" in never[6]
+       and never[6].count(dj.NOTHING_TONIGHT) == 1 and "a person was called (exit 0)" in never[2],
+       f"evening: a night in which no list could start is one line in the ledger and one call, with the cause and the command "
+       f"({never[3]} tries; {never[5]}; {never[6]!r})")
+    ok(last[1] == [part, A[0]] and not last[5] + [last[6]][:bool(last[6])], f"evening: not when the last try brings it ({last[1]}; {last[5]})")
+    ok(not other[5] and not other[6], f"evening: not while one list of the night can start ({other[5]})")
+    beyond = fails(9, night_runs=lambda *a, **k: [(only[0], 0.0), (dj.Part(nb.x, 2.0, "x", dj.EXTRA), 24 * 3600.0)])
+    ok(len(beyond[5]) == 1 and beyond[5][0].startswith("evening step: " + why + "; by hand: "),
+       f"evening: a list too long for the night is none that could start, and none that lacks something ({beyond[5]})")
+    with open(nb.a, "w") as fh:
+        fh.write(both)
+
+    # every list of the night needs the build, and its one fetch fails: the night's own runs are asked, not a plan made up here
+    away = os.path.join(nb.base, "away")
+    os.rename(os.path.join(bins, GPU), away)
+    names(nb.x, ("litert-lm", "gpu", GPU))
+    for f in (nb.a, nb.b, nb.x):
+        with open(f) as fh:
+            rows = [ln for ln in fh if "engine-build=" in ln]
+        shutil.copy(f, f + ".whole")
+        with open(f, "w") as fh:
+            fh.writelines(rows)
+    found = SimpleNamespace(name="its archive", bytes=1)
+    no_net = mock.patch.object(side_build_fetch, "fetch", side_effect=OSError("the network is away"))
+    with mock.patch.object(side_build_fetch, "source", lambda build: found), no_net as fetch:
+        unfetched = fails(0)
+        fetches = fetch.call_count
+    os.rename(away, os.path.join(bins, GPU))
+    ok(unfetched[:2] == (dj.EXIT_OK, []) and fetches == 1 and len(unfetched[5]) == 1 and "the network is away" in unfetched[2]
+       and unfetched[5][0].startswith("evening step: " + why.replace("(a)", "(a, b, x)") + "; by hand: ") and unfetched[6].count(dj.NOTHING_TONIGHT) == 1,
+       f"evening: a build that could not be fetched, and no list starts without it: one line and one call ({unfetched[:2]}; {fetches}; {unfetched[5]})")
+
+    # a retake waits for a build that is not to be had: with another list the night measures, alone it does not
+    nb.retake(evening, f"android litert-lm m/x1 short-chat backend=gpu engine-build={CPU} file=x1.litertlm")
+    beside, alone = fails(0), fails(0, week_state=lambda *a, **k: (True, "done"))
+    nb.retake(evening)
+    ok(not beside[5] and not beside[6] and len(alone[5]) == 1 and f"side build not on the phone as android/engine-pins.json has it: litert-lm/{CPU} (retake)"
+       in alone[5][0] and alone[6].count(dj.NOTHING_TONIGHT) == 1,
+       f"evening: a retake without its build is the night's only run: said and called; beside a list that starts it is not ({beside[5]}; {alone[5]})")
+    for f in (nb.a, nb.b, nb.x):
+        os.replace(f + ".whole", f)
+    names(nb.x)
+
+    # the only list's model file has no copy on this computer: at night the run is held back, so nothing starts
+    lost = nb.hub.pop(("m/x1", "x1.litertlm"))
+    x_only = [dj.Part(nb.x, 2.0, "x", dj.EXTRA)]
+    uncopied, others = fails(0, plan=x_only), fails(0)
+    nb.hub[("m/x1", "x1.litertlm")] = lost
+    ok(uncopied[1] == [] and len(uncopied[5]) == 1 and "model files this computer has no copy of: m_x1_x1.litertlm (x); by hand: " in uncopied[5][0]
+       and uncopied[6].count(dj.NOTHING_TONIGHT) == 1 and not others[5] and not others[6],
+       f"evening: a list whose model file is not on this computer cannot start: said and called when it is the night's only one ({uncopied[5]}; {others[5]})")
+
+    # adb does not list the phone as the step begins: for a moment, for a while, all evening
+    def unseen(minutes):
+        return fails(0, android_state=lambda s: None if nb.clock.at < evening + datetime.timedelta(minutes=minutes) else "device")
+    short, long, whole = unseen(30), unseen(90), unseen(24 * 60)
+    looks = []
+
+    def blinks(serial):
+        # gone right behind the second look, before its files are read, back half an hour later
+        looks.append(serial)
+        nb.phone.readable = len(looks) != 2 and (nb.phone.readable or nb.clock.at >= evening + datetime.timedelta(minutes=30))
+        return "device" if nb.phone.readable or len(looks) == 2 else None
+    blink = fails(0, android_state=blinks)
+    said_state = fails(0, android_state=lambda s: None if nb.clock.at < evening + datetime.timedelta(hours=2) else "offline")
+    ok(len(said_state[5]) == 1 and said_state[6].count("Until 01:50") == 1, f"evening: adb's two words for a phone it does not have are one cause ({said_state[5]})")
+    turns = []
+
+    def flaps(serial):
+        """There at one look, away at the next."""
+        turns.append(serial)
+        return "device" if len(turns) % 2 == 0 or len(turns) == 1 else None
+    flap = fails(0, android_state=flaps, plan=[])
+    ok(flap[4] <= evening.replace(hour=2) + datetime.timedelta(days=1) and len(turns) < 1000, f"evening: a phone that comes and goes at every look ends with the step ({flap[4]:%H:%M}, {len(turns)} looks)")
+    ok(blink[:2] == (dj.EXIT_OK, [part, *A, *B, *X]) and not blink[5],
+       f"evening: a phone that goes before its files are read has not all it needs: the step waits and asks again ({blink[0]}; {blink[1]}; {blink[5]})")
+    ok(short[:2] == (dj.EXIT_OK, [part, *A, *B, *X]) and not short[5] and not short[6] and long[:2] == short[:2]
+       and len(long[5]) == 1 and "adb does not list it as ready" in long[5][0] and long[6].count("Until 01:50") == 1,
+       f"evening: a phone that adb does not list is waited for, a person is called at the second look ({short[1]}; {long[1]}; {long[5]})")
+    ok(whole[:2] == (dj.EXIT_DEVICE, []) and len(whole[5]) == 1 and whole[4] >= evening.replace(hour=1, minute=50) + datetime.timedelta(days=1),
+       f"evening: one that never comes ends the step with its window, one line and one call ({whole[0]}; {whole[5]}; {whole[4]:%H:%M})")
+    code, sent, said = step(fresh(), dry=True, android_state=lambda s: None)
+    ok(code == dj.EXIT_DEVICE and "nothing sent" in said and "looking again" not in said, "evening: a dry run waits for no phone")
 
     # --- a pending retake that launches one: the firing runs it first, so its build goes first of all
     nb.retake(evening, f"android litert-lm m/x1 short-chat backend=gpu engine-build={CPU} file=x1.litertlm")
@@ -7455,7 +8437,7 @@ def room_cases(tmp, dj):
        f"first; also for a run whose copies are all there and that lacks room for its caches "
        f"({ends['later'][:4]}; {ends['later, all there'][:4]})")
     # a run that no evening has room for is said to a person, one that waits for its turn is not
-    said = {}
+    said, nothing = {}, {}
     for what, free, on_it, done, plan in (("stuck", 9.0, (nb.a,), (nb.a,), [x, b]), ("its turn", 20.0, (), (), [x, b]),
                                           ("fits", 16.5, (nb.a,), (nb.a,), [b]),
                                           ("its own files", 9.0, (nb.a, nb.b), (nb.a,), [b])):
@@ -7463,6 +8445,7 @@ def room_cases(tmp, dj):
         nb.ledger.clear()
         nb.evening(evening, plan=plan, **sessions(*done))
         lines = [(r["device"], r["verdict"], r["reason"]) for r in nb.ledger]
+        nothing[what], lines = [r for r in lines if dj.NOTHING_TONIGHT in r[2]], [r for r in lines if dj.NOTHING_TONIGHT not in r[2]]
         with nb.on(night, **sessions(*done)):
             short = dj.evening_short(dj.night_list("nb"))
             state = dj.part_state(nb.schedule, "nb", nb.dev, argparse.Namespace(cells=None), {}, plan[-1],
@@ -7491,6 +8474,9 @@ def room_cases(tmp, dj):
        f"fits, gets none ({said})")
     ok(counts == ["1", "2", None] and dry_rows == [],
        f"evening: the line counts the evenings in a row without room, one evening once, a dry run none ({counts}; {dry_rows})")
+    ok([len(nothing[w]) for w in said] == [1, 0, 0, 0] and "no room on the phone (x, b); by hand" in nothing["stuck"][0][2],
+       f"evening: when the night's lists all lack the room, the night measures nothing, which is a line of its own; not when their files "
+       f"are there and the firing makes the room with copies that no list names ({nothing})")
     own = re.search(form, said["its own files"][0][0][2] if said["its own files"][0] else "")
     ok(own and own[2] == "10.4", f"evening: the copies of the run itself are not taken as gone ({said['its own files'][0]})")
     holding(16.5, nb.a)
@@ -7581,7 +8567,7 @@ def room_cases(tmp, dj):
 
 class WeekBench(NightBench):
     """A phone's own evenings (20:30) and nights (02:00, 05:30) by the job's own code, with the real schedule and cells
-    files, the real file sizes and the run lengths of the phone's logs (scripts/testdata/phone-week.json). The phone is
+    files, the real file sizes and fixture lengths, synthetic for both Pixels (scripts/testdata/phone-week.json). The phone is
     free all night, every session is admitted, and a run leaves its files' CPU weight caches on the phone.
     `tree`: where the cells files are. `until`: the end of schedule.json for_now in the bench's own calendar; without it
     the weeks are the standing ones."""
@@ -7612,10 +8598,13 @@ class WeekBench(NightBench):
         dj.register_devices(self.schedule)
         self.lengths = data["lengths"][key]
         # the phone's lists: those of the standing week, and those of for_now while it holds
+        # (one that rests meanwhile and is no list of the new week is known too)
         plans = [dj.schedule_at(self.schedule, at)["devices"][key] for at in (datetime.datetime.max, datetime.datetime.min)]
+        plans += [dj.week_before(dev, c) for c in (self.schedule.get("for_now") or {"devices": {}})["devices"].values()]
         self.tags = {e["cells"]: tag for plan in plans for tag, e in dj.tagged_lists(plan).items()}
         self.envs = {}          # tag -> the environment of its last run
         self.done, self.took, self.low, self.last = {}, {}, float("inf"), {}
+        self.time_for, self.rule_of_turns = set(), dj.beside_turns.week
         self.beside, self.stayed = 0, []    # the runs a release beside the pinned one cached in, the nights after which it was there
         self.cut, self.tries = None, {}     # (a list's tag, from when on each run of it loses the hold half way); {campaign: when}
         self.left_out = {}      # tag: {build: cause} of the rows the job had left out of a run (beside_guard.ENV)
@@ -7632,11 +8621,25 @@ class WeekBench(NightBench):
             for f in [self.schedule["anchors"], *(f for f, tag in self.tags.items() if tag in there)]:
                 self.held(f, released=False)
             self.phone.gb = free + self.used()
-            self.need = {}
+            self.need, self.sittings = {}, {}
             for plan in plans[1:] + plans[:1]:
                 s = dj.planned_sitting(self.schedule, key, plan, args, {"window_halves": True}, send=False)
                 self.need[self.schedule["anchors"]] = s.start_length(s.stages[0])
-                self.need.update({e["cells"]: dj.first_need(s, e["cells"])[1] for e in dj.tagged_lists(plan).values()})
+                for e in dj.tagged_lists(plan).values():
+                    self.sittings[e["cells"]], self.need[e["cells"]] = s, dj.first_need(s, e["cells"])[1]
+            # A release can have several builds, and two lists can measure the same line.
+            self.lines = {(tag, release): rows for f, tag in self.tags.items() for release, rows in dj.beside_lines(f, dev).items()}
+        self.with_lines = []    # (tag, release) that ran, and which others had time and room then
+
+    def takes(self, cells, out):
+        """The seconds of a run without the rows of the builds `out`; of a retake's file: a quarter of an hour."""
+        name = (cells, *sorted(out))
+        if out and cells in self.tags and name not in self.need:
+            s = self.sittings[cells]
+            st = next(st for st in s.stages if st.cells == cells)
+            one = self.dj.hold_eta.Sitting([s.stages[0], st.with_rows([r for r in st.rows or () if r.beside not in out] or st.rows)], s.hist)
+            self.need[name] = self.dj.first_need(one, cells)[1]
+        return self.need.get(name if out else cells, 900)
 
     def told_once(self, name, real, copy):
         """`real` (part_rows, android_names) of a cells file of the week: read the first time it is asked. The files do not
@@ -7740,14 +8743,26 @@ class WeekBench(NightBench):
         rows_of = lambda rows: iter([({**c, "opts": {**c["opts"]}}, repo) for c, repo in rows])
         for name, copy in (("part_rows", rows_of), ("android_names", lambda sets: tuple(map(set, sets)))):
             stack.enter_context(mock.patch.object(self.dj, name, self.told_once(name, getattr(self.dj, name), copy)))
+        stack.enter_context(mock.patch.object(self.dj.beside_turns, "week", self.settle))
         plan = self.dj.hold_eta.plan_stages     # the lengths of the cells files this phone runs
         stack.enter_context(mock.patch.object(self.dj.hold_eta, "plan_stages",
                                               lambda *a, **k: plan(*a, **{"root": self.base, **k})))
         return stack
 
+    def settle(self, first, *a):
+        """beside_turns.week, and which lists it found no time for, or was told that they have no room."""
+        order, out = self.rule_of_turns(first, *a)
+        self.time_for = {(self.tags[f], v) for f, releases in first for v in releases if out.get(f, {}).get(v) != self.dj.beside_turns.TIME}
+        return order, out
+
     def releases(self, rel, cells, ident):
         """A run has records of every line it had."""
-        return sorted(self.dj.hold_eta.releases_beside(os.path.join(self.base, cells), self.key))
+        gone = self.left_out.get(self.tags.get(cells, cells), {})
+        return self.ran_releases(cells, gone)
+
+    def ran_releases(self, cells, out):
+        return sorted({c["opts"]["beside"] for c, _ in self.dj.part_rows(os.path.join(self.base, cells), self.dev)
+                       if c["opts"].get("beside") and self.dj.beside_guard.build_of(c) not in out})
 
     def pass_time(self, seconds):
         self.clock.at += datetime.timedelta(seconds=seconds)
@@ -7761,16 +8776,22 @@ class WeekBench(NightBench):
         begin, rel = self.clock.now(), self.dj.campaign_rel(camp, platform)
         if self.cut and self.tags.get(cells) == self.cut[0] and begin >= self.cut[1]:
             os.makedirs(os.path.join(self.base, rel), exist_ok=True)
-            self.tries[re.sub(r"\d{4}-\d\d-\d\d", f"{begin:%F}", rel, count=1)] = begin
+            left = re.sub(r"\d{4}-\d\d-\d\d", f"{begin:%F}", rel, count=1)
+            self.tries[left] = begin
             self.pass_time(self.need[cells] / 2)
+            self.left_behind(left)      # the next run of the same night is chosen by it too
             raise self.dj.HoldLost("the phone's hold is another job's")
         missing = [c for c in self.dj.part_copies(cells, self.dev) if c.path not in self.phone.files]
-        need = self.need.get(cells, 900)                # a retake's file: a quarter of an hour
-        self.pass_time(min(need, timeout_s))
         out = json.loads(env.get(self.dj.beside_guard.ENV) or "{}")
+        need = self.takes(cells, out)
+        self.pass_time(min(need, timeout_s))
+        if cells in self.tags:
+            self.with_lines.extend(((self.tags[cells], v), self.time_for) for v in self.ran_releases(cells, out))
         self.held(cells, out=out)
         if out:
             self.left_out[self.tags.get(cells, cells)] = {build: said["cause"] for build, said in out.items()}
+        else:
+            self.left_out.pop(self.tags.get(cells, cells), None)
         if cells in self.tags:
             self.limits.append((self.tags[cells], begin, need, timeout_s))
         if cells not in self.tags and cells != self.schedule["anchors"]:
@@ -7841,9 +8862,13 @@ class WeekBench(NightBench):
         self.stayed += [at] if any("/engines/" in p for p in self.phone.files) else []
         shutil.rmtree(os.path.join(self.base, "results", "raw"))
         os.makedirs(os.path.join(self.base, "results", "raw"))
-        for rel in self.tries:      # what a cut run leaves behind, under the day of the week's own clock
-            os.makedirs(os.path.join(self.base, rel))
-            Path(self.base, rel, "SESSION.json").write_text(json.dumps({"admitted": False, "verdict": "LOST"}))
+        for rel in self.tries:
+            self.left_behind(rel)
+
+    def left_behind(self, rel):
+        """What a cut run leaves behind, under the day of the week's own clock."""
+        os.makedirs(os.path.join(self.base, rel), exist_ok=True)
+        Path(self.base, rel, "SESSION.json").write_text(json.dumps({"admitted": False, "verdict": "LOST"}))
 
 
 def day_cases(tmp, dj):
@@ -7876,7 +8901,7 @@ def day_cases(tmp, dj):
         nb.phone = FakePhone()
         nb.stage(nb.anchors, *(on_it if on_it is not None else (nb.a, nb.b, nb.x)))
         if window is not None:
-            hours({"nb": [window]})
+            hours({"nb": window if isinstance(window, list) else [window]})
         nb.made.clear()
         nb.ledger.clear()
         nb.turns, steps, windows, book = [], [], [], os.path.join(nb.base, "a-day.log")
@@ -8022,7 +9047,7 @@ def day_cases(tmp, dj):
        f"by day: when the look itself fails, the phone goes back and the firing says so ({unseen.end}; {unseen.rows})")
     asks = []
     for flag in ("--day-waits", "--only pixel8a --by-day", "--only pixel8a"):
-        with mock.patch.multiple(dj, FROM_COMMAND_LINE=True, begin_on_main=lambda: asks.append(flag) or sys.exit(0), day_waits=lambda: "",
+        with mock.patch.multiple(dj, FROM_COMMAND_LINE=True, begin_on_main=lambda *a: asks.append(flag) or sys.exit(0), day_waits=lambda: "",
                                  day_firing=lambda schedule, args: asks.append(f"runs {args.only}") or 0, use_adb_server=lambda *a, **k: None), \
                 mock.patch.object(sys, "argv", ["x", "auto", *flag.split()]), contextlib.redirect_stdout(io.StringIO()), contextlib.suppress(SystemExit):
             dj.main()
@@ -8091,7 +9116,8 @@ def day_cases(tmp, dj):
     # --- the file of the hours
     wrong = {"days": dict(weekend, days=["saturday"]), "no days": dict(weekend, days=[]), "at": dict(weekend, at=["9:00"]),
              "in the night": dict(weekend, at=["07:30"]), "after until": dict(weekend, at=["20:00"]),
-             "evening": dict(weekend, until="20:01"), "wait": dict(weekend, wait_minutes=11), "no wait": dict(weekend, wait_minutes=True)}
+             "evening": dict(weekend, until="20:01"), "wait": dict(weekend, wait_minutes=11), "no wait": dict(weekend, wait_minutes=True),
+             "word": dict(weekend, only="never"), "empty word": dict(weekend, only=None)}
     said = {}
     with nb.on(nine, LOCAL_PATHS=paths):
         for k, v in [(k, {"nb": [v]}) for k, v in wrong.items()] + [("phone", {"other": [weekend]}), ("list", {"nb": weekend}), ("top", [])]:
@@ -8102,6 +9128,15 @@ def day_cases(tmp, dj):
                 said[k] = str(e).replace(file, "")
         hours({"nb": [weekend]})
         good = dj.day_hours(nb.schedule)
+        hours({"nb": [dict(weekend, days=["sun", "sat"], only="behind"), dict(weekend, at=["12:00", "10:30"], days=["wed"])]})
+        counted = [dj.week_hours(nb.schedule, "nb"), dj.week_hours(nb.schedule, "nb", os.path.join(nb.base, "not-there.json")), dj.week_hours(nb.schedule, "other")]
+        three = [dict(weekend, days=["sat"]), dict(weekend, days=["sat"], until="19:00", only="behind"), dict(weekend, days=["sat"], until="18:00", only="release")]
+        hours({"nb": three})
+        kinds = [dj.day_hours(nb.schedule) == {"nb": three}, [len(w) for w in dj.week_hours(nb.schedule, "nb")]]
+        kinds += [[(f"{w[1]:%H}", w[3]) for w in dj.day_windows(nb.schedule, "nb", nine, only)] for only in (None, "release")]
+    ok(kinds == [True, [3, 3], [("19", True), ("20", False)], [("18", False)]],
+       f"by day: one file has all three kinds of hours, and those that wait for a release are none of the week's ({kinds})")
+    ok(counted == [[[2, 34200, False], [5, 39600, True], [6, 39600, True]], [], []], f"by day: the hours of a week, as its count takes them ({counted})")
     ok(good == {"nb": [weekend]} and all(v and v != "taken" for v in said.values()) and "evening step" in said["evening"],
        f"by day: hours that reach into a night, end less than half an hour before the evening step or cannot be read are refused ({said})")
 
@@ -8109,11 +9144,11 @@ def day_cases(tmp, dj):
     nb.lengths["launches"].update({label("a1"): [3000], label("a2"): [3000], label("x1"): [700]})      # a takes 5 h: b and x have no room at night
     friday = saturday.replace(hour=20, minute=30) - delta(days=1)
 
-    def evening(at, free=40.0, window=weekend, there=()):
+    def evening(at, free=40.0, window=weekend, there=(), **patches):
         nb.phone = FakePhone(free)
         nb.stage(*there)
-        hours({"nb": [window]})
-        code, sent, night = nb.evening(at, LOCAL_PATHS=paths)
+        hours({"nb": window if isinstance(window, list) else [window]})
+        code, sent, night = nb.evening(at, LOCAL_PATHS=paths, **patches)
         return [n.split("_")[1] for n, _ in sent], sorted(os.path.basename(f) for f in night), nb.said.getvalue()
     before, thursday = evening(friday), evening(friday - delta(days=1))
     nb.dev["free_floor_gib"] = 15
@@ -8136,6 +9171,38 @@ def day_cases(tmp, dj):
     ok(together == ["d1", "d2"] and apart == ["d1"],
        f"evening: a list behind another one of the same hours needs no anchor phase, the first one of the next hours does; one that is too long is passed over ({together}; {apart})")
     ok(one[0] == ["anchor", "a1", "a2"] and stays, f"evening: no list of the day loses its copies to another one of the same day ({one[0]}; {stays})")
+
+    # --- hours that are kept back: a, b and x take five hours each, so a night or a day holds one of them, eleven hours two
+    was = dict(nb.lengths["launches"])
+    nb.lengths["launches"].update({label("a1"): [3000], label("a2"): [3000], label("b1"): [6000], label("x1"): [6000]})
+    kept, sunday = dict(weekend, days=["sat"], only="behind"), dict(weekend, days=["sun"], at=["09:00"], until="15:00")
+
+    def ran(*cells):
+        """The week has admitted sessions of these lists."""
+        rows = [{"campaign": dj.campaign_rel(f"2099-01-0{6 + n}-dashboard-v1-nb-{n}", "android"), "platform": "android", "device": "NB",
+                 "timestamp": f"2099-01-0{6 + n}T03:00:00Z"} for n in range(len(cells))]
+        return {"load_rows": lambda path=None: [dict(r) for r in rows], "load_session_cells": lambda: {r["campaign"]: f for r, f in zip(rows, cells)}}
+    eves = {"no loss": evening(friday, window=kept, **ran(nb.a)), "a loss": evening(friday, window=kept),
+            "a loss, Sunday": evening(friday, window=[kept, sunday]), "two losses": evening(friday - delta(days=1), window=kept)}
+    ok({k: v[0] for k, v in eves.items()} == {"no loss": ["anchor", "b1"], "a loss": ["anchor", "a1", "a2", "b1", "x1"],
+                                              "a loss, Sunday": ["anchor", "a1", "a2"], "two losses": ["anchor", "a1", "a2"]}
+       and f"expected by day on {saturday:%F}, after the night's: nothing" in eves["no loss"][2]
+       and f"expected by day on {saturday:%F}, after the night's: b, x" in eves["a loss"][2],
+       f"evening: files go for hours that are kept back only when the nights left and the other hours do not hold every list still open "
+       f"({ {k: v[0] for k, v in eves.items()} })")
+    days = {"no loss": by_day(window=kept, **ran(nb.a, nb.b)), "the night before lost": by_day(window=kept, **ran(nb.a)),
+            "lost, Sunday": by_day(window=[kept, sunday], **ran(nb.a)), "not kept back": by_day(window=dict(weekend, days=["sat"]), **ran(nb.a, nb.b))}
+    ok({k: r.made for k, r in days.items()} == {"no loss": [], "the night before lost": ["anchors", "b", "x"], "lost, Sunday": [], "not kept back": ["anchors", "x"]}
+       and all(only(days[k], "NOTHING", "these hours are kept back, and the week has time") for k in ("no loss", "lost, Sunday")),
+       f"by day: hours that are kept back are left alone while the week has time without them, and taken when a night was lost "
+       f"({ {k: (r.made, r.rows) for k, r in days.items()} })")
+    nb.lengths["launches"][label("x1")] = [16000]       # x takes more than any night or day has
+    with open(os.path.join(nb.base, "sent-ahead-nb.json"), "w") as fh:
+        json.dump({"night": "x", "key": "nb", "short": [{"cells": nb.b, "free": 1.0, "needs": 2.0, "evenings": 1}]}, fh)
+    never = by_day(window=kept, **ran(nb.a))
+    ok(never.made == [] and only(never, "NOTHING", "kept back"),
+       f"by day: a list that is too long for every hour, and one without room on the phone, take no hours that are kept back ({never.made}; {never.rows})")
+    nb.lengths["launches"] = was
 
     # --- a stop with a real process: over on this computer and on the phone, the hold still the job's until it goes back
     nb.phone = FakePhone()
@@ -8183,7 +9250,7 @@ def day_cases(tmp, dj):
 
 def window_cases(tmp, dj):
     """Every part of a phone's week ends by its release_by from its firing's first slot, or no night ever runs it: the
-    iPhone's by the hours the schedule expects (the Android phones': whole_weeks, by their logs)."""
+    iPhone's by the hours the schedule expects (whole_weeks uses the Android planning fixtures)."""
     with open(os.path.join(ROOT, "ops", "dashboard-v1", "schedule.json"), encoding="utf-8") as fh:
         schedule = json.load(fh)
     dev = schedule["devices"]["iphone18pro"]
@@ -8212,7 +9279,7 @@ def pinned_tree(tmp, name):
 
 def released_tree(tmp, name):
     """The cells files with a newer LiteRT-LM release beside the pinned one, as scripts/version_trigger.py queues it with
-    the phones' real run lengths -> (the tree they are in, {phone: what the request says of it})."""
+    fixture lengths (synthetic for the two Pixels, recorded for the other phones) -> (the tree they are in, {phone: what the request says of it})."""
     import version_trigger
     tree, tag = pinned_tree(tmp, name), "v99.0.0"
     for path, change in (("android/engine-pins.json", None), ("environment.lock.json", None),
@@ -8247,9 +9314,10 @@ def for_now_cases(tmp, dj):
     dj.check_for_now(real)
     during, after = dj.schedule_at(week, D(2099, 1, 11, 11, 59)), dj.schedule_at(week, D(2099, 1, 11, 12))
     dev, tags = during["devices"]["s26"], list(dj.tagged_lists(s26))
-    others = [t for t in tags if t not in ("t", "a", "b1", "b2", "npu", "native-b1", "stress")]
-    ok(list(dj.tagged_lists(dev)) == ["t", "new", "npu", "b2", "a", "b1", *others]
-       and [e["tag"] for e in dev["extra_cells"] if e.get("every_week")][:5] == ["new", "npu", "b2", "a", "b1"]
+    cut = ["qwen06", "qwen17", "e2b", "qwen4b-short", "qwen4b-long"]
+    others = [t for t in tags if t not in ("t", *cut, "b2", "npu", "native-b1", "stress")]
+    ok(list(dj.tagged_lists(dev)) == ["t", "new", "npu", "b2", *cut, *others]
+       and [e["tag"] for e in dev["extra_cells"] if e.get("every_week")][:8] == ["new", "npu", "b2", *cut]
        and "for_now" not in during and during["devices"]["pixel8a"] == plain["devices"]["pixel8a"]
        and after == plain and dj.schedule_at(plain, D.now()) is plain and dj.schedule_at(during, D.max) == during
        and week["devices"] == plain["devices"],
@@ -8257,6 +9325,19 @@ def for_now_cases(tmp, dj):
        f"others; one that begins at that minute has the standing week, word for word ({list(dj.tagged_lists(dev))})")
     ok(dj.resting_words(dev) == "native-b1 rests until 01-11 12:00: its rows are in new; stress rests until 01-11 12:00: not now"
        and dj.resting_words(s26) == "", f"the lists that rest are named with the reason ({dj.resting_words(dev)})")
+    # a standing week written ahead: the lists it takes away stay in the change's `week`, and until its end nothing is new
+    ahead = {k: v for k, v in s26.items() if k != "in_parts"}
+    gone = [e for e in ahead["extra_cells"] if not e.get("every_week")][:2]
+    ahead["extra_cells"] = [e for e in ahead["extra_cells"] if e not in gone]
+    change = {"set": ["t"], "first": ["npu1k-qwen06"], "rests": {"stress": "not now"}}
+    now, then = (dict(plain, devices=dict(plain["devices"], s26=one), for_now={"until": "2099-01-11T12:00", "devices": {"s26": c}})
+                 for one, c in (({k: v for k, v in s26.items() if k != "in_parts"}, change),
+                                (dict(ahead, split=ahead["split"][1:], in_parts=s26["in_parts"]),
+                                 dict(change, week={"split": ahead["split"], "extra_cells": gone}))))
+    dj.check_for_now(then)
+    ok(dj.schedule_at(now, D(2099, 1, 11, 11, 59)) == dj.schedule_at(then, D(2099, 1, 11, 11, 59))
+       and dj.schedule_at(then, D(2099, 1, 11, 12))["devices"]["s26"] == dict(ahead, split=ahead["split"][1:], in_parts=s26["in_parts"]),
+       "for_now: with `week` a new standing week begins when the change ends, and until then each list is the one it was")
     # a list that has no row for the phone but the anchor is out of its week, its half too, and named; the other phones keep it
     bare = {t: os.path.join(tmp, f"no-row-android-{t}.cells") for t in "hz"}
     for path in bare.values():
@@ -8297,15 +9378,18 @@ def for_now_cases(tmp, dj):
             ("until with a zone", {"until": "2099-01-11T12:00Z"}), ("a key nobody knows", {"untill": "x"}), ("no device", {"devices": {}}),
             ("an unknown phone", {"devices": {"s27": {}}}), ("a phone in parts", {"devices": {"iphone18pro": {}}}),
             ("a phone's key nobody knows", phone(extra=[])), ("a list the week does not have", phone(first=["zz"])),
-            ("a half that stays in the set", phone(first=["b1"])), ("a set of nothing", phone(set=[])), ("a set of an extra file", phone(set=["npu"])),
+            ("a half that stays in the set", phone(first=["qwen06"])), ("a set of nothing", phone(set=[])), ("a set of an extra file", phone(set=["npu"])),
             ("a cells file that is not there", phone(first=[dict(new, cells="matrices/none.cells")])),
             ("a new list with no tag", phone(first=[{k: v for k, v in new.items() if k != "tag"}])),
             ("a new list with no hours", phone(first=[{k: v for k, v in new.items() if k != "expected_hours"}])),
             ("a tag the week has", phone(first=[dict(new, tag="npu")])), ("a file the week has", phone(first=[dict(new, cells=s26["split"][0]["cells"])])),
             ("a list twice", phone(first=["npu", "npu"])), ("env with a number", phone(first=[dict(new, env={"GATE_RETRY": 0})])),
             ("again a list that rests", phone(again=["npu"], rests={"npu": "x"})), ("again no list of the phone", phone(again=["zz"])),
-            ("instead of nothing", phone(first=[dict(new, instead_of=["zz"])])), ("waiting for no build", phone(first=[dict(new, waits_for=1)])), ("a list that rests and runs", phone(first=["npu"], rests={"npu": "x"})),
-            ("a rest with no word", phone(rests={"npu": ""}))):
+            ("instead of nothing", phone(first=[dict(new, instead_of=["zz"])])), ("waiting for no build", phone(first=[dict(new, waits_for=1)])),
+            ("instead of a list that runs, while it waits", phone(first=["native-b1", dict(new, instead_of=["native-b1"], waits_for="b9")])), ("a list that rests and runs", phone(first=["npu"], rests={"npu": "x"})),
+            ("a rest with no word", phone(rests={"npu": ""})), ("a week with no half", phone(week={"extra_cells": [new]})),
+            ("a week with no hours", phone(week={"split": s26["split"], "timeout_hours": 0})), ("a week of a file that is not there", phone(week={"split": [{"cells": "matrices/none.cells"}]})),
+            ("a list the week before did not have", phone(week={"split": s26["split"][:1]}, first=["qwen06"]))):
         try:
             dj.check_for_now(dict(plain, for_now={"until": "2099-01-11T12:00", "devices": {"s26": {}}, **change}))
             bad.append(f"{what}: passed")
@@ -8351,6 +9435,15 @@ def for_now_cases(tmp, dj):
        f"capture of: after one session or two before the moment, or after the week's only one, not after a later second one "
        f"({got}: with again, without)")
     ok(not any(change for change, _ in before8), f"for_now names the order: no list goes before the others for a newer release ({before8})")
+    got = {}
+    for cause in (dj.beside_guard.NO_TURN, dj.beside_guard.NO_WEEK, dj.beside_guard.NO_ROOM):
+        os.makedirs(os.path.join(base, "results/raw", cause))
+        with open(os.path.join(base, "results/raw", cause, "SESSION.json"), "w", encoding="utf-8") as fh:
+            json.dump({"skipped": [f"CELL_LEFT_OUT llama.cpp m/x-GGUF short-chat beside=b9 cause={cause} launches=0 build=b9"]}, fh)
+        with mock.patch.object(dj, "ROOT", base):
+            made = [(sessions8[0][0], f"results/raw/{cause}")]
+            got[cause] = bool(dj.plan_left(plain, dev8, made, {c: path for _, c in made}, monday8)["set"])
+    ok(list(got.values()) == [False, False, True], f"again: not once more when the week's turns left the lines out, so that every list has its night ({got})")
 
     # the job itself, as far as its choice of the phone
     got = {}
@@ -8385,53 +9478,160 @@ IN_TWO_LISTS = {"pixel8a": {"litert-lm-gpu Qwen3-1.7B_dynamic_wi4b32_afp32.liter
 
 
 def npu_partners(rows):
-    """The GPU rows of a list (protocol_rows) that stand beside an NPU row of the same file, build and task: its partners,
-    measured in its session."""
-    return {(arm, *row) for arm, *row in rows if arm.endswith("-gpu") and (arm.removesuffix("-gpu") + "-npu", *row) in rows}
+    """The GPU rows of a list (protocol_rows) that stand beside an NPU row of the same file and task: its partners, measured
+    in its session. The builds may differ. Some Galaxy S26 GPU rows use a newer build than the pinned NPU release."""
+    npu = {(arm.removesuffix("-npu"), name, task) for arm, name, _, task in rows if arm.endswith("-npu")}
+    return {row for row in rows if row[0].endswith("-gpu") and (row[0].removesuffix("-gpu"), row[1], row[3]) in npu}
 
 
-def turns_right(cells, key, off):
-    """Whether the setting of a list on the phone `key` is right (OFF: it runs no row again): off with LiteRT-LM and llama.cpp for one task
-    at one place of compute, on with one engine alone. With two builds of one engine (beside=) it may be either: the runner itself runs
-    no row of such a pair again (android/bench/run_campaign.py in_turns)."""
+def both_engines(cells, key):
+    """Whether a list compares something on the phone `key`: it has LiteRT-LM and llama.cpp for one task at one place of compute,
+    or two builds of one engine (beside=)."""
     import run_campaign as rc
-    has, beside = collections.defaultdict(set), False
+    has = collections.defaultdict(set)
     for c in rc.parse_cells(os.path.join(ROOT, cells))[1]:
         if key not in rc.exclude_on(c):
             has[c["opts"].get("backend", "cpu"), c["task"]].add(c["runtime"])
-            beside = beside or bool(c["opts"].get("beside"))
-    return off if any({"litert-lm", "llama.cpp"} <= engines for engines in has.values()) else beside or not off
+            if c["opts"].get("beside"):
+                return True
+    return any({"litert-lm", "llama.cpp"} <= engines for engines in has.values())
 
 
 def turns_case(tmp, dj):
-    """A row that is run again after the last round has no other engine beside it, so a list in which two engines are
-    compared runs no row again (env GATE_RETRY 0): on every phone, in the standing week and in a change of it. The halves of
-    the weekly set keep the re-runs: they are the page's weekly numbers, one engine compared with its own week before."""
+    """A row that is run again after the last round has no other engine beside it, so a list in which two engines or two builds are
+    compared runs no row again (GATE_RETRY 0): on every phone, in the standing week and in a change of it. The job reads it from the
+    rows (turns_env), so a program that writes a newer release's line into a list changes nothing else. The halves of the weekly set
+    and the monthly lists too; and each run gets the rest of its list's env, whatever kind of list it is."""
     with open(os.path.join(ROOT, "ops", "dashboard-v1", "schedule.json"), encoding="utf-8") as fh:
         schedule = json.load(fh)
-    off, wrong = collections.defaultdict(set), set()
-    for key, dev in schedule["devices"].items():
-        if dev.get("platform") != "android":
-            continue
-        halves = {h["cells"] for h in dev.get("split") or []}
-        for at in (datetime.datetime.min, datetime.datetime.max):
-            for tag, e in dj.tagged_lists(dj.schedule_at(schedule, at)["devices"][key]).items():
-                if e["cells"] in halves:
-                    continue
-                none = (e.get("env") or {}).get("GATE_RETRY") == "0"
-                if none:
-                    off[key].add(tag)
-                if not turns_right(e["cells"], key, none):
-                    wrong.add(f"{key} {tag}")
+
+    def runs(schedule, tag=None, word=None):
+        """{(phone, tag, time): (compared, the entry's word, whether the run goes without re-runs)} of all lists or of `tag` alone; `word`:
+        in the place of the entry's own."""
+        out = {}
+        for key, dev in schedule["devices"].items():
+            if dev.get("platform") != "android":
+                continue
+            for at in (datetime.datetime.min, datetime.datetime.max):
+                now = dj.schedule_at(schedule, at)["devices"][key]
+                for t, e in [*dj.tagged_lists(now).items(), *((m["tag"], m) for m in now.get("monthly") or [])]:
+                    if tag not in (None, t):
+                        continue
+                    env = dict(dj.list_env(now, e["cells"]), A="1", **({"GATE_RETRY": word} if word else {}))
+                    got = dj.turns_env(key, now, e["cells"], env, {"A": "1"})
+                    out[key, t, f"{at:%Y}"] = (both_engines(e["cells"], key), env.get("GATE_RETRY"), got.get("GATE_RETRY") == "0")
+                    if got.pop("GATE_RETRY", "0") != "0" or got != {k: v for k, v in env.items() if k != "GATE_RETRY"}:
+                        out[key, t, f"{at:%Y}"] = ("the rest of the environment is not the same", env, got)
+        return out
+    with contextlib.redirect_stdout(io.StringIO()) as said:
+        now, blank = runs(schedule), runs(schedule, word="1")
+    # a word is not needed. One that says 1 where two are compared is a mistake; a 0 that stays when a newer release's lines
+    # have gone does no harm (the job runs a flagged row again), and it must not stop the program that took them out
+    wrong = sorted(" ".join(k) for k, (two, word, off) in now.items() if off != two or two and word not in (None, "0"))
+    wrong += sorted(" ".join(k) + " without its word" for k, (two, _, off) in blank.items() if off != two)
+    off = collections.defaultdict(set)
+    for (key, tag, _), (two, *_) in now.items():
+        if two:
+            off[key].add(tag)
     ok(len(off) >= 3 and all(any(t.startswith("tracked") for t in tags) for tags in off.values()) and not wrong,
-       f"the lists with both engines, and no others, run no row again after the last round "
-       f"({'; '.join(f'{k}: {len(t)} lists' for k, t in off.items())}; wrong {sorted(wrong)})")
+       f"the lists that compare two engines or two builds, and no others, run no row again after the last round, whatever their entry says "
+       f"({'; '.join(f'{k}: {len(t)} lists' for k, t in off.items())}; wrong {wrong})")
+
+    # a list of one engine that gets the line of a newer release, as the program that follows the releases writes it
+    entry = dj.tagged_lists(dj.schedule_at(schedule, datetime.datetime.max)["devices"]["s26"])["native-b2"]
+    with open(os.path.join(ROOT, entry["cells"]), encoding="utf-8") as fh:
+        text = [ln for ln in fh.read().splitlines() if " beside=" not in ln]
+    row = next(ln for ln in text if ln.startswith("android litert-lm ") and "backend=cpu" in ln)
+    got = {}
+    for name, lines in (("as it is", text), ("with the line", [*text, f"{row} engine-build=v99.0.0 beside=v99.0.0"])):
+        path = os.path.join(tmp, f"turns-{len(got)}.cells")
+        with open(path, "w", encoding="utf-8") as fh:
+            fh.write("\n".join(lines) + "\n")
+        there = json.loads(json.dumps(schedule).replace(json.dumps(entry["cells"]), json.dumps(path)))
+        with contextlib.redirect_stdout(io.StringIO()) as said:
+            got[name] = [set(runs(there, "native-b2", word).values()) for word in (None, "0", "1")], said.getvalue().count("its entry says GATE_RETRY=")
+        gone = dj.turns_env("s26", there["devices"]["s26"], path, {dj.beside_guard.ENV: json.dumps({"litert-lm/v99.0.0": {"cause": "crashed"}})}, {})
+        got[name] += (gone.get("GATE_RETRY"),)
+    own = (entry.get("env") or {}).get("GATE_RETRY")
+    want = {name: ([{(two, own, two)}, {(two, "0", two)}, {(two, "1", two)}], times) for name, two, times in (
+        ("as it is", False, 2 * (1 + (own == "0"))), ("with the line", True, 2 * (1 + (own == "1"))))}
+    ok({n: g[:2] for n, g in got.items()} == want and {g[2] for g in got.values()} == {None},
+       f"native-b2 with the line of a newer release runs no row again, whatever its entry says, and without the line it does; so does the one "
+       f"whose release is left out of the run. An entry that says something else is named ({got}; {want})")
+    # one engine with a newer release that the run leaves out. The phone's runner gives a llama.cpp build a name of its own
+    lla = "android llama.cpp unsloth/Qwen3-0.6B-GGUF short-chat file=Qwen3-0.6B-Q4_K_M.gguf"
+    path = os.path.join(tmp, "turns-llama.cells")
+    with open(path, "w", encoding="utf-8") as fh:
+        fh.write(f"{lla}\n{lla} engine-build=b99999 beside=b99999\n")
+    got = {}
+    for key, dev in schedule["devices"].items():
+        if dev.get("platform") == "android":
+            named = {dj.beside_guard.build_of(c) for c in dj.on_phone(dj.load_cells(path), dev)} - {None}
+            env = {dj.beside_guard.ENV: json.dumps({b: {"cause": "crashed"} for b in named})}
+            got[key] = [dj.turns_env(key, dev, path, e, {}).get("GATE_RETRY") for e in ({}, env)]
+    ok(len(got) >= 3 and set(map(str, got.values())) == {"['0', None]"},
+       f"a list of llama.cpp and its newer release runs no row again, and again as ever when the run leaves the release out ({got})")
+    # The rotation reads the list again. It has to leave out the phone's build by the same name as the runner.
+    phone = {"identifier": "one", "platform": "android", "extra_cells": [{"cells": path, "expected_hours": 1}]}
+    args = argparse.Namespace(cells=None, beside_turns={})
+    info = {"beside_space": (True, {}, {}), "beside_here": {path}}
+    with mock.patch.dict(dj.phone_runner().phone_settings.LLAMA_CPU, {"one": {"file": "snapdragon"}}):
+        stages = dj.hold_eta.plan_stages([("matrix", path, "one")], phone, "one", {"stages": {}})
+        sitting = dj.hold_eta.Sitting([dj.hold_eta.Stage("matrix", "anchor", "anchor", rows=[]), *stages])
+        room = dj.pinned_need(sitting, path)[1] + dj.hold_eta.GATE_RESERVE_S
+        dj.beside_rotation({}, "one", phone, args, info, [sitting], room, room, datetime.datetime(2099, 1, 11), ran=set())
+    ok(info.get("beside_rest") == {path: {"llama.cpp/b99999-snapdragon": dj.beside_guard.NO_WEEK}}
+       and len(stages[0].rows) == 1, f"the turn that has no time leaves out this phone's file of the release ({info})")
+    with mock.patch.object(dj.side_by_side, "in_turns", side_effect=ImportError("no names")), contextlib.redirect_stdout(io.StringIO()) as said:
+        s26 = schedule["devices"]["s26"]
+        rough = [dj.turns_env("s26", s26, f, {**e, "A": "1"}, {"A": "1"}) for f, e in (
+            (os.path.join(tmp, "turns-0.cells"), {}), (os.path.join(tmp, "turns-1.cells"), {}), (dj.tagged_lists(s26)["tracked1"]["cells"], {}), (path, {}), (path, env))]
+    ok([r.get("GATE_RETRY") for r in rough] == [None, "0", "0", "0", None] and "its models have no names (ImportError: no names)" in said.getvalue(),
+       f"a list whose models have no names is told by its engines and the newer release's lines ({rough}; {said.getvalue().splitlines()[:1]})")
+
+
+def turns_run_cases(tmp, dj):
+    """The same in a sitting: what the runner gets, and what a list that its limit ended leaves for later."""
+    print("--- a list that compares two builds runs no row again")
+    nb = NightBench(tmp, dj, "turns")
+    night, seen = datetime.datetime(2099, 1, 5, 2), {}
+    one = next(ln for ln in Path(nb.x).read_text().splitlines() if ln and not ln.startswith("#") and "anchor=1" not in ln)
+    two = [one, f"{one} engine-build=b9 beside=b9"]
+
+    def sit(entry_word, code=0, **files):
+        """{list: (GATE_RETRY of its run, whether its rows are asked for a re-run that is still owed)}"""
+        for name, lines in files.items():
+            Path(getattr(nb, name)).write_text("\n".join(lines) + "\n")
+        nb.stage(nb.anchors, nb.a, nb.b, nb.x)
+        extra = next(e for e in nb.dev["extra_cells"] if e["cells"] == nb.x)
+        extra.pop("env", None)
+        if entry_word:
+            extra["env"] = {"GATE_RETRY": entry_word, "OTHER": "1"}
+        nb.runs = {"x": code, "a": code}
+        got, asked = {}, {}
+
+        def run(cells, platform, camp, env, *args, **kwargs):
+            got[cells] = env.get("GATE_RETRY"), env.get("OTHER")
+            return nb.run(cells, platform, camp, env, *args, **kwargs)
+        nb.fire(night, run_matrix=run, rows_not_run=lambda rel, f, *args: asked.update({f: not args[-1]}) or [])
+        return {n: (*got.get(f, ("did not run",)), asked.get(f)) for n, f in (("a", nb.a), ("x", nb.x))}
+    seen["one build"] = sit(None, x=[one])
+    seen["two builds"] = sit(None, x=two)
+    seen["two, the entry says 1"] = sit("1")
+    seen["two, ended by the limit"] = sit(None, code=124)
+    seen["one, the entry says 0"] = sit("0", x=[one], a=two)
+    ok(seen == {"one build": {"a": (None, None, False), "x": (None, None, False)},
+                "two builds": {"a": (None, None, False), "x": ("0", None, False)},
+                "two, the entry says 1": {"a": (None, None, False), "x": ("0", "1", False)},
+                "two, ended by the limit": {"a": (None, None, True), "x": ("0", None, False)},
+                "one, the entry says 0": {"a": ("0", None, False), "x": (None, "1", False)}},
+       f"the runner gets GATE_RETRY=0 for a list with two builds of a row, a half or an extra file, by its rows alone; a list without re-runs "
+       f"owes none when its limit ends it, one of a single build does ({seen})")
 
 
 def native_hours_case(tmp, dj):
-    """expected_hours of each list of the 1,024 / 256 task against its rows' seconds from the records
-    (scripts/testdata/native-row-seconds.json) with the runner's own rounds, order and rests. Nothing else notices a wrong
-    one before a night has gone past release_by. A list that runs every week may be written longer: its block re-runs.
+    """Check expected_hours for the S26 native lists against scripts/testdata/native-row-seconds.json,
+    including the runner's rounds, order and rests. A weekly list can allow extra time for block re-runs.
     The hours are those of the pinned rows: lines of a newer release (beside=) come and go without them. What the job takes
     for a list that has such lines and no length on record has to hold them all the same."""
     import run_campaign as rc
@@ -8472,13 +9672,35 @@ def native_hours_case(tmp, dj):
                 said.append(f"{key} {tag} {e['expected_hours']} h of {total / 3600:.2f}")
                 if not 0.98 <= ratio <= most:
                     wrong.append(f"{key} {tag}: {e['expected_hours']} h written, {total / 3600:.2f} h reckoned")
-    ok(len(said) >= 12 and not wrong, f"the hours of the 1,024 / 256 lists hold what their rows took on record ({'; '.join(wrong or said)}"
+    ok(len(said) >= 4 and all(row.startswith("s26 ") for row in said) and not wrong, f"the hours of the 1,024 / 256 lists hold what their rows took on record ({'; '.join(wrong or said)}"
        f"{'; with lines of a newer release: ' + '; '.join(beside) if beside else ''})")
 
 
+def week_time_case(tmp, dj):
+    """The weekly lists of each phone, by fixture lengths and scheduled hours: whether the week has time for all of them. A list
+    more, or a longer one, can make this red: then the week it names needs a list less, or more hours by day."""
+    with open(os.path.join(ROOT, "scripts", "testdata", "phone-week.json"), encoding="utf-8") as fh:
+        lengths = json.load(fh)["lengths"]
+    with open(os.path.join(ROOT, "ops", "dashboard-v1", "schedule.json"), encoding="utf-8") as fh:
+        schedule = json.load(fh)
+    # The week must hold every pinned row. Lines beside them take turns in the time left (whole_weeks).
+    root = pinned_tree(tmp, "week-time")
+    sunday = [[6, 7 * 3600, False]]
+
+    def late(key, by_day):
+        week = dj.hold_eta.PhoneWeek(schedule, key, {**lengths[key], "by_day": by_day}, root=root)
+        needs = [week.need(run) for run in week.runs]
+        return [week.runs[n].tag for n, night in sorted(week.turns(needs).items()) if night > 7], week.nights(needs)
+    without, given, kept = (late("s26", by_day) for by_day in ([], sunday, [[5, 7 * 3600, True]]))
+    others = {key: late(key, []) for key in lengths if key != "s26"}
+    ok(given == ([], 7) == kept and without[0] and without[1] > 7 and not any(tags for tags, _ in others.values()),
+       f"the week of each phone has time for all its lists, the S26's with seven hours by day; without them it leaves out some, by name "
+       f"(the S26 without: {without}, with: {given}, kept back: {kept}; the others: {others})")
+
+
 def list_limit_cases(tmp, dj):
-    """The time limit of every list of the phones, in the standing week and while for_now holds: it holds the list's length on
-    record, or its expected_hours, and the usual share more. And the evening's word for a list whose limit does not."""
+    """Check each list's limit against its fixture length or expected_hours plus the usual margin.
+    Check the evening warning for short limits in both the standing week and for_now."""
     print("--- the time limit of each run: long enough for it, else named the evening before")
     with open(os.path.join(ROOT, "ops", "dashboard-v1", "schedule.json"), encoding="utf-8") as fh:
         real = json.load(fh)
@@ -8487,7 +9709,7 @@ def list_limit_cases(tmp, dj):
     plain = {k: v for k, v in real.items() if k != "for_now"}
     # the halves that leave the set, those of `first` and those named nowhere, are extra files for that time
     moved = dict(plain, for_now={"until": "2099-01-11T12:00", "devices": {
-        key: {"set": ["t"], "first": ["a"]} for key in ("s26", "pixel11pro", "pixel8a")}})
+        key: {"set": ["t"], "first": ["qwen06"]} for key in ("s26", "pixel11pro", "pixel8a")}})
     short, seen = [], collections.Counter()
     for name, schedule in (("the week", plain), ("halves moved", moved), ("for_now", real)):
         for key in moved["for_now"]["devices"]:
@@ -8502,7 +9724,7 @@ def list_limit_cases(tmp, dj):
     ok(not short and min(seen.values()) > 20, f"time limits: each list's holds its length and {dj.LIMIT_SHARE - 1:.0%} more ({dict(seen)} lists; {short})")
     said = []
     for hours in (4, 1):
-        w = WeekBench(tmp, dj, "pixel11pro", f"limit-{hours}", 232.6, ("t",))
+        w = WeekBench(tmp, dj, "pixel11pro", f"limit-{hours}", 230.0, ("t",))
         w.expected = []
         dj.tagged_lists(w.dev)["native-b1"]["timeout_hours"] = hours
         w.an_evening(datetime.datetime(2099, 1, 5, 20, 30))
@@ -8531,9 +9753,12 @@ def native_nights(tmp, dj):
         fh.writelines(f"{ln} engine-build=b99999 beside=b99999\n" for ln in lines
                       if ln.split()[1:2] == ["llama.cpp"] and "anchor=1" not in ln)
     for key, change in schedule["for_now"]["devices"].items():
-        dev, ours = schedule["devices"][key], {e["tag"]: e for e in change["first"] if isinstance(e, dict)}
+        dev, ours = dj.week_before(schedule["devices"][key], change), {e["tag"]: e for e in change["first"] if isinstance(e, dict)}
         standing, resting = dj.tagged_lists(dev), dj.for_now_rests(change)
         rows = {t: protocol_rows(dj, e["cells"], key) for t, e in {**standing, **ours}.items()}
+        # the job judges a run by the anchor row of its own list and admits none without it
+        bare = [t for t, e in {**standing, **ours}.items() if not dj.load_cells(os.path.join(ROOT, e["cells"]))[0]["opts"].get("anchor")]
+        ok(not bare, f"native nights: {key}: each list begins with an anchor row ({bare})")
         lost = {t: rows[t] - set().union(*(rows[o] for o, e in ours.items() if t in e.get("instead_of", ())))
                 for t in resting if t not in (change.get("rests") or {})}
         ok(not any(lost.values()), f"native nights: {key}: every row of the lists that rest is in the lists that run instead ({lost})")
@@ -8546,7 +9771,7 @@ def native_nights(tmp, dj):
         for tag, e in ours.items():
             has = collections.defaultdict(set)
             for arm, name, *_ in rows[tag]:
-                model = re.match(r"gemma-4-e\db|qwen3(?:\.5)?-[\d.]+b|lfm[23](?:\.5)?-[\d.]+[mb]|minicpm5-\d+b", name.split("/")[-1].lower().replace("_", "-"))
+                model = re.match(r"gemma-4-e\db|qwen3(?:\.5)?-[\d.]+b|lfm[23](?:\.5)?-[\d.]+[mb]|minicpm5-\d+b|hy-mt3-[\d.]+b", name.split("/")[-1].lower().replace("_", "-"))
                 has[model.group() if model else name, arm.endswith("-gpu")].add(arm.split("-")[0])
             if {task for arm, name, _, task in rows[tag] if name.startswith("Qwen3-0.6B") and not arm.endswith("-gpu")} == {"short-chat"}:
                 has["qwen3-0.6b", False].add("llama.cpp")       # its row is the session anchor, the first of every list
@@ -8557,26 +9782,28 @@ def native_nights(tmp, dj):
         ok(not alone, f"native nights: {key}: each list has both engines of every model on the CPU, and LiteRT-LM beside llama.cpp on the "
            f"GPU ({alone})")
     # the S26's lists for the GPU, all but the first, wait until their rows name the build they are for: until then the lists with CPU
-    # rows have their nights
+    # rows have their nights; from then on the GPU lists go first, and Gemma 4 E2B's and Qwen3 0.6B's other CPU rows follow in the week after
     first = [e for e in schedule["for_now"]["devices"]["s26"]["first"] if isinstance(e, dict)]
-    s26 = ({"native-cpu-e2b": 1, "native-cpu": 2, "qwen4b-chat": 2} if any(map(dj.for_now_waits, first))
-           else {"native-gpu-1": 1, "native-cpu-e2b": 2, "native-gpu-2": 2, "gpu-text": 2})
+    s26 = ({"native-cpu": 1, "qwen06-1k": 2, "native-cpu-e2b": 2, "native-cpu-w8": 2} if any(map(dj.for_now_waits, first))
+           else {"native-gpu-1": 1, "gpu-text": 1, "native-gpu-2": 2, "native-cpu": 2, "native-cpu-w8": 2})
     s26 = {"native-gpu-first": 0, "beside-qwen06": 0, "beside-e2b": 1, "beside-qwen17": 1, **s26}
-    tight = {t: n for t, n in s26.items() if t != "gpu-text"}       # with less room its files wait for the day
-    pixel11 = {"gpu-text": 0, "beside-qwen17": 0, "beside-qwen06": 0, "native-gemma2b": 1, "gemma2b-text": 1, "native-qwen06": 1, "native-qwen4b": 2, "qwen4b-1k": 2}
-    pixel8 = {"beside-qwen17": 0, "beside-qwen06": 0, "gpu-text": 0, "native-qwen06": 0}
+    tight = {t: n for t, n in s26.items() if t != "native-cpu-w8" or "native-gpu-1" not in s26}      # with less room its files wait for the day
+    # the lengths of the Pixels' lists are invented (testdata/phone-week.json): their nights here follow from those
+    pixel11 = {"gpu-text": 0, "beside-qwen17": 0, "beside-qwen06": 0, "native-gemma2b": 0, "gemma2b-text": 1, "native-qwen4b": 1, "lfm3-gpu": 1,
+               "native-qwen06": 2, "cpu-hymt3": 2, "qwen4b-1k": 2, "qwen4b-chat": 2}
+    pixel8 = {"beside-qwen17": 0, "beside-qwen06": 0, "gpu-text": 0, "native-qwen06": 0, "lfm3-gpu": 0, "lfm25-cpu": 0, "selfpairs1": 1, "selfpairs2": 1}
     # (phone, GB free, lists that ran this week and whose files are there, the lists' tree) -> {list of for_now, a or t: its night}
     for key, free, done, want, tree in (
             ("s26", 79.6, ("t", "a", "stress"), s26, pinned), ("s26", 74.0, ("t", "a", "stress"), tight, pinned),
             ("s26", 74.9, ("t", "a", "b1", "b2", "stress"), s26, pinned),
-            ("pixel11pro", 249.8, ("t",), pixel11, pinned),
-            ("pixel11pro", 249.8, ("t", "a"), pixel11, pinned),
+            ("pixel11pro", 250.0, ("t",), pixel11, pinned),
+            ("pixel11pro", 250.0, ("t", "a1", "a2"), pixel11, pinned),
             # t goes first when it has not run this week, and lines of a newer release do not bring it back
-            ("pixel8a", 24.8, (), {"t": 0, "beside-qwen17": 0, "beside-qwen06": 1, "gpu-text": 1, "native-qwen06": 1}, pinned),
-            ("pixel8a", 21.8, (), {"t": 0, "beside-qwen17": 0, "beside-qwen06": 1, "gpu-text": 1, "native-qwen06": 1}, pinned),
-            ("pixel8a", 24.8, ("t",), pixel8, pinned), ("pixel8a", 24.8, ("t",), pixel8, beside),
+            ("pixel8a", 25.0, (), {"t": 0, "beside-qwen17": 0, "beside-qwen06": 0, "gpu-text": 1, "native-qwen06": 1, "lfm3-gpu": 1, "lfm25-cpu": 2}, pinned),
+            ("pixel8a", 21.9, (), {"t": 0, "beside-qwen17": 0, "beside-qwen06": 0, "gpu-text": 1, "native-qwen06": 1, "lfm3-gpu": 1, "lfm25-cpu": 1, "selfpairs1": 2}, pinned),
+            ("pixel8a", 25.0, ("t",), pixel8, pinned), ("pixel8a", 25.0, ("t",), pixel8, beside),
             # t's new lines do not bring it back on the Pixel 11 Pro, and on the S26 it stands behind every list of these nights
-            ("pixel11pro", 249.8, ("t",), pixel11, beside),
+            ("pixel11pro", 250.0, ("t",), pixel11, beside),
             ("s26", 79.6, ("t", "a", "stress"), s26, beside),
             # the same after two sessions of the week, the S26's state on the evening of 12-23
             ("s26", 79.6, ("t", "t", "a", "stress"), s26, beside)):
@@ -8589,7 +9816,6 @@ def native_nights(tmp, dj):
         change, floor, nights = schedule["for_now"]["devices"][key], dj.free_floor_gb(w.dev), []
         ours = {e["tag"] for e in change["first"] if isinstance(e, dict)}
         resting = dj.for_now_rests(change)
-        halves = {dj.run_tag(h["cells"], {}) for h in schedule["devices"][key]["split"]}
         for n in range(3):          # the evenings of 12-24, 12-25 and 12-26, and the nights after them
             before, evening = len(w.done), monday + datetime.timedelta(days=3 + n, hours=20, minutes=30)
             w.expected = []
@@ -8600,20 +9826,20 @@ def native_nights(tmp, dj):
                     w.a_night(at)
             nights.append([w.tags[f] for f, _ in list(w.done.values())[before:]])
         ran = [t for night in nights for t in night]
-        # the lists beside-* repeat rows of other lists on purpose: two builds and LiteRT-LM in one set of runs
-        rows = [protocol_rows(dj, files[t], key) for t in ran if not t.startswith("beside-")]
+        # some lists repeat rows of others on purpose: beside-* has two builds and LiteRT-LM in one set of runs, selfpairs* one build twice
+        rows = [protocol_rows(dj, files[t], key) for t in ran if not t.startswith(("beside-", "selfpairs"))]
         rows = collections.Counter(r for one in rows for r in one - npu_partners(one))
         # asked of the rows of these nights' own lists: two lists of the standing week may share one
-        own = set().union(*(protocol_rows(dj, files[t], key) for t in ran if t in ours and not t.startswith("beside-")))
+        own = set().union(*(protocol_rows(dj, files[t], key) for t in ran if t in ours and not t.startswith(("beside-", "selfpairs"))))
         twice = sorted(" ".join(r) for r, n in rows.items()
                        if r in own and n > (2 if " ".join(r[:2]) in IN_TWO_LISTS.get(key, {}) else 1))
-        # a and t run in these nights when they have not run this week, t also when it has got lines since: not on the S26
-        named = ours | {"a", "t"}
+        # a (a1, a2) and t run in these nights when they have not run this week, t also when it has got lines since: not on the S26
+        named = ours | {"a", "a1", "a2", "t"}
         late = [f"{t} {b:%d %H:%M}" for t, runs in w.took.items() for _, b, _ in runs if f"{b:%H:%M}" > w.dev["release_by"]]
         lacked = [t for t, runs in w.took.items() for a, _, n in runs if n and f"{a:%H:%M}" < w.schedule["no_send_window"]["to"]]
         ok({t: n for n, night in enumerate(nights) for t in night if t in named} == want and len(set(ran)) == len(ran)
            and not set(ran) & set(resting) and not twice and not late and not lacked and w.low >= floor and not w.tight()
-           and all(turns_right(files[t], key, w.envs[t].get("GATE_RETRY") == "0") if t not in halves else w.envs[t].get("GATE_RETRY") != "0" for t in ran)
+           and {t for t in ran if w.envs[t].get("GATE_RETRY") == "0"} == {t for t in ran if both_engines(os.path.join(tree, files[t]), key)}
            and (not resting or any(dj.resting_words(dj.schedule_at(w.schedule, monday)["devices"][key]) in r["reason"] for r in w.ledger)),
            f"native nights: {key}, {free:g} GB free, {', '.join(done) or 'nothing'} done"
            f"{', then lines of a newer release in t' if tree == beside else ''}: {want}, each list and row once but for an NPU row's GPU partner and {len(IN_TWO_LISTS.get(key, {}))} row with a reason, over by "
@@ -8628,6 +9854,29 @@ def native_nights(tmp, dj):
         ok(not w.tight() and after and set(after) <= set(dj.tagged_lists(schedule["devices"][key]))
            and not ours & {t for ln in w.expected for t in ln},
            f"native nights: {key}, the evening of 12-27 and the night after it: lists of the standing week alone ({after})")
+
+
+def one_version_nights(tmp, dj):
+    """The lists of one version beside itself, as they are, on the Pixel 8a in a week without time for any line of a newer release: their
+    second line is what they are for, so they keep it or do not run. (The lists of native_nights have no line beside any more: pinned_tree.)"""
+    with open(os.path.join(ROOT, "ops", "dashboard-v1", "schedule.json"), encoding="utf-8") as fh:
+        phones = (json.load(fh).get("for_now") or {}).get("devices") or {}
+    pairs = [e["tag"] for e in (phones.get("pixel8a") or {}).get("first") or () if isinstance(e, dict) and dj.one_version(e["cells"])]
+    if not pairs:
+        print("  no list of one version beside itself in the week: nothing to play")
+        return
+    w, monday = WeekBench(tmp, dj, "pixel8a", "one-version", 41.9, ("t",), until="2099-01-11T12:00"), datetime.datetime(2099, 1, 5)
+    w.rule_of_turns = lambda first, usual, *_: ([f for f, _ in usual], {f: dict.fromkeys(had, dj.beside_turns.TIME) for f, had in usual if had})
+    for n in range(3):          # as in native_nights: the evenings of 12-24, 12-25 and 12-26, and the nights after them
+        evening = monday + datetime.timedelta(days=3 + n, hours=20, minutes=30)
+        w.expected = []
+        w.an_evening(evening)
+        for h, m in ((2, 0), (5, 30)):
+            at = evening.replace(hour=0, minute=0) + datetime.timedelta(days=1, hours=h, minutes=m)
+            if h == 2 or w.clock.at < at:
+                w.a_night(at)
+    ok(pairs[0] in w.took and any(out for t, out in w.left_out.items() if t not in pairs) and not any(w.left_out.get(t) for t in pairs),
+       f"one version beside itself: its lists keep both lines or do not run, those of a newer release give theirs up ({w.left_out})")
 
 
 def schedule_hours_case(tmp, dj):
@@ -8672,7 +9921,7 @@ def beside_hours(tmp, dj):
     label |= {"new lm": f"litert-lm/cpu o/m {bench} beside=v9.9.9|1", "new cpp": f"llama.cpp o/g {bench} beside=b99999|1"}
     of = lambda names: {"llama.cpp o/a short-chat|3": 1, **{label[n]: 3 for n in names if n in label}}  # noqa: E731
 
-    def takes(names, hours=1.0, last=None, made=pinned, launches=None, out=()):
+    def takes(names, hours=1.0, last=None, made=pinned, launches=None, out=(), tag="new"):
         """Minutes the list of these rows is taken to need. `last`: its newest run on record took this long, with `made`.
         `out`: the builds the run leaves out."""
         cells = os.path.join(tmp, "beside-hours.cells")
@@ -8682,10 +9931,10 @@ def beside_hours(tmp, dj):
         if last:
             lengths |= {"rounds": {key: [last]}, "made": {key: [of(made)]}}
         dev = {"extra_cells": [{"cells": cells, "expected_hours": hours}]}
-        s = eta.Sitting(eta.plan_stages([("matrix", cells, "new")], dev, "s26", lengths, out=lambda f: out), lengths)
+        s = eta.Sitting(eta.plan_stages([("matrix", cells, tag)], dev, "s26", lengths, out=lambda f: out), lengths)
         week = eta.PhoneWeek.__new__(eta.PhoneWeek)     # the week a release is planned into asks the same way
         week.anchor, week.lengths = eta.Stage("matrix", "none", "anchor", rows=[]), lengths
-        old = eta.plan_stages([("matrix", cells, "new")], dev, "s26", lengths)[0]
+        old = eta.plan_stages([("matrix", cells, tag)], dev, "s26", lengths)[0]
         old.rows = [r for r in old.rows if not r.beside]
         planned = (week.need(old, [r for r in s.stages[0].rows if r.beside])
                    - eta.Sitting([week.anchor], lengths).start_length(week.anchor))
@@ -8703,6 +9952,9 @@ def beside_hours(tmp, dj):
        "a run on record counts as it is only for the lines it had: new ones are added, those that went are taken off")
     ok(takes((*pinned, "new lm"), hours=3.0, launches={label["lm"]: [700.0]}) == 180 + 3 * 700 / 60,
        "a line whose launches were measured is added with their length")
+    native = [takes((*pinned, "new cpp"), tag="native-test", last=last) for last in (None, 3600.0)]
+    ok(native == [share(("lm", "cpp", "new cpp"), ("lm", "cpp")), got["cpp"]],
+       f"a native list takes the pace of its payload from its written hours, of the whole run from its log ({native})")
     # what the release did changes nothing about the pinned rows, and is bounded
     known, slow, new = {label[n]: [600.0] for n in ("lm", "cpp")}, {label["new lm"]: [3000.0]}, (*pinned, "new lm")
     build, budget = "litert-lm/v9.9.9", dj.beside_guard.SLOW_BUDGET_S
@@ -8745,37 +9997,58 @@ def llama_lines(dj, key):
                for e in lists for c in dj.hold_eta.load_cells(os.path.join(ROOT, e["cells"])))
 
 
+def releases_at_once(dj, key):
+    """How many newer releases the weekly lists of the phone `key` have lines of, whatever the engine."""
+    with open(os.path.join(ROOT, "ops", "dashboard-v1", "schedule.json"), encoding="utf-8") as fh:
+        lists = dj.tagged_lists(json.load(fh)["devices"][key]).values()
+    return len(set().union(*(dj.hold_eta.releases_beside(os.path.join(ROOT, e["cells"]), key) for e in lists)))
+
+
+def turns_before(lines, runs):
+    """How often each list had all its lines of each release, counting a line in whichever list ran it."""
+    had = collections.Counter(row for pair, _ in runs for row in lines[pair])
+    return {pair: min(had[row] for row in rows) for pair, rows in lines.items()}
+
+
+def early_turns(had, week):
+    """Lists that ran ahead of one with fewer turns of the same release when its lines had time and room."""
+    return [f"{v}: {t} before {x}" for i, ((t, v), time_for) in enumerate(week) for (x, other), _ in week[i + 1:]
+            if v == other and had[x, other] < had[t, v] and (x, other) in time_for]
+
+
 def whole_weeks(tmp, dj, share=0, shares=1):
     """What a phone gets through in its weeks (§13): seven evenings and nights each, by the job's own code. A run that
     never comes is a hole in the week's table that no single night shows. Then weeks with a lost night. `share` of
     `shares`: every so many of the rows below."""
-    print("--- whole weeks: which runs each phone gets through, with the space it had on 2026-12-23")
+    print("--- whole weeks: which runs each phone gets through, with different amounts of free space")
     sunday = datetime.datetime(2099, 1, 4)
     # a run that starts after the no-send window may send its files itself
     with open(os.path.join(ROOT, "ops", "dashboard-v1", "schedule.json"), encoding="utf-8") as fh:
         opens = json.load(fh)["no_send_window"]["to"]
     may_send = lambda at: opens <= f"{at:%H:%M}" < "12:00"  # noqa: E731
-    # a red point of part a, queued when a has run
-    red = ("a", "android litert-lm litert-community/gemma-4-E2B-it-litert-lm long-context-1024-gen256 backend=cpu "
-                "file=gemma-4-E2B-it.litertlm context-tokens=2048")
+    # a red point of the part qwen17, queued when that part has run
+    red = ("qwen17", "android litert-lm litert-community/Qwen3-1.7B long-context-1024-gen256 backend=cpu "
+                     "file=Qwen3_1.7B.litertlm context-tokens=2048")
     pinned = [
-            ("pixel8a", 25.3, (), None, None), ("pixel8a", 41.9, (), None, None), ("s26", 86.2, (), None, None),
-            ("pixel11pro", 232.6, (), None, None),
-            # less room than its measured footprints ask for, enough for its files (min_free_gb of part a: 18)
+            ("pixel8a", 25.0, (), None, None), ("pixel8a", 42.0, (), None, None), ("s26", 86.2, (), None, None),
+            ("pixel11pro", 230.0, (), None, None),
+            # less room than its measured footprints ask for, enough for its files (min_free_gb of the part e2b: 14)
             ("s26", 75.0, (), None, None),
-            # the 8a's readings of 2026-12-22 05:30 and 12-23 01:30: room for part a too, since it has no file of Gemma 4 E2B
-            ("pixel8a", 21.5, (), None, None), ("pixel8a", 21.8, (), None, None),
-            ("pixel8a", 25.3, (), red, None), ("s26", 86.2, (), red, None),
-            ("pixel8a", 25.3, (), None, 2), ("s26", 86.2, (), None, 2), ("pixel11pro", 232.6, (), None, 2)]
+            # Two synthetic storage budgets just below the gate.
+            ("pixel8a", 21.6, (), None, None), ("pixel8a", 21.9, (), None, None),
+            ("pixel8a", 25.0, (), red, None), ("s26", 86.2, (), red, None),
+            ("pixel8a", 25.0, (), None, 2), ("s26", 86.2, (), None, 2), ("pixel11pro", 230.0, (), None, 2)]
+    # a week with a newer release is held against the same one without it, so both are of one share
     alone, beside = str(pinned_tree(tmp, "week-pinned")), (*released_tree(tmp, "week-released"), "-released")
     # a newer llama.cpp stands in the repository's own lists while it runs beside the pinned one: a row of each phone with them
     # as they are. The S26's tightest room is among them: a line there may keep a run out for good
-    real = (ROOT, {key: {"lines": llama_lines(dj, key)} for key in ("pixel8a", "s26", "pixel11pro")}, "-newer-llama.cpp")
+    real = (ROOT, {key: {"lines": llama_lines(dj, key), "releases": releases_at_once(dj, key)} for key in ("pixel8a", "s26", "pixel11pro")}, "-newer-llama.cpp")
     with open(os.path.join(ROOT, "models", "tracked-models.json"), encoding="utf-8") as fh:
         newer_file = any(m.get("beside") for m in json.load(fh)["models"])
-    rows = [(row, None) for row in pinned] + [(row, beside) for row in pinned if row[3] is None and row[4] is None] + [
-        (row, real) for row in pinned[1:5] if real[1][row[0]]["lines"]]
-    for (key, free, never, retake, lost), released in rows[share::shares]:
+    rows = [[(row, None)] + ([(row, beside)] if row[3] is None and row[4] is None else []) + ([(row, real)] if n in range(1, 5) and real[1][row[0]]["lines"] else [])
+            for n, row in enumerate(pinned)]
+    plain = {}      # how many lists each week leaves out with the pinned lines alone
+    for (key, free, never, retake, lost), released in [x for row in rows[share::shares] for x in row]:
         name = f"{key}-{free:g}{'-retake' if retake else ''}{'' if lost is None else '-lost'}{released[2] if released else ''}"
         w = WeekBench(tmp, dj, key, "week-" + name, free, ("t",), released[0] if released else alone)
         # of the lists this week runs: the repository's own have the lines of a newer release while one runs beside the pin
@@ -8783,13 +10056,16 @@ def whole_weeks(tmp, dj, share=0, shares=1):
         short = {tag: (round(w.need[f]), rest[f]) for f, tag in w.tags.items() if w.need[f] < rest[f]}
         ok(not short, f"week: {name}: no run is taken to be shorter than its cooldowns alone ({short})")
         w.red = retake
-        got, floor = [], dj.free_floor_gb(w.dev)
-        for n in range(3):
+        got, floor, second = [], dj.free_floor_gb(w.dev), []
+        # the lines of two releases at once take a night of each week: on a phone with little room the largest list comes a week later
+        for n in range(4 if released and released[1][key].get("releases", 1) > 1 else 3):
+            had, ran_with = turns_before(w.lines, w.with_lines), len(w.with_lines)
             gone = () if lost is None else ((lost + 2 * n) % 7,)
             ran = w.week(sunday + datetime.timedelta(days=7 * n), lost=gone)
             left = [t for t in w.tags.values() if t not in ran]
             said = [f"{t} {a:%a %H:%M}-{b:%H:%M}" for t, runs in w.took.items() for a, b, _ in runs[-1:] if t in ran]
             got.append((ran, left))
+            second += [f"week {n + 1}: {word}" for word in early_turns(had, w.with_lines[ran_with:])]
             print(f"  {key}, {free:g} GB free, "
                   + (f"{released[1][key]['lines']} lines of a newer release beside, " if released else "") + f"week {n + 1}"
                   + "".join(f", the night of {sunday + datetime.timedelta(days=7 * n + g + 1):%a} lost" for g in gone) + ": ran "
@@ -8797,29 +10073,54 @@ def whole_weeks(tmp, dj, share=0, shares=1):
                   + ("; ".join(f"{t} ({w.why(t)})" for t in left) or "none")
                   + f"; least free {w.low:.1f} GB (floor {floor:.1f})")
         lefts = [set(left) - set(never) for _, left in got]
-        # the every_week lists come each week that loses no night, every other run at least once in the three. Without a
+        # the every_week lists come each week that loses no night, every other run at least once in them all. Without a
         # newer release or a newer model file beside the older one, the Pixels' weeks hold every run from the second on (in the
         # first, few of the files are on the phone yet)
         weekly = {e["tag"] for e in w.dev["extra_cells"] if e.get("every_week")} | {dj.run_tag(h["cells"], {}) for h in w.dev["split"]}
         full = key != "s26" and lost is None and not never and not released and not newer_file
+        # Exercise both sides of the storage gate with hypothetical free space.
+        waits = int(key == "pixel8a" and free < 22)
+        # 75 GB is less room than the S26 had on 2026-12-24 (80.2), and a newer release beside makes its week longer: with both a
+        # weekly list may give way in one week of the three. With one of the two alone none does.
+        squeezed = key == "s26" and free == 75.0 and released is beside
         ok(all(len(set(ran)) == len(ran) for ran, _ in got) and w.low >= floor
            and not any(lacked and not may_send(a) for runs in w.took.values() for a, _, lacked in runs)
            and not set.intersection(*lefts) and all(set(never) <= set(left) for _, left in got)
-           and not (full and any(lefts[1:])) and (lost is not None or not any(weekly & left for left in lefts))
+           and not (full and any(len(left) > waits for left in lefts[1:])) and (lost is not None or sum(bool(weekly & left) for left in lefts) <= squeezed)
            and (not released or released[1][key]["lines"] > 0 and (w.beside > 0 or released is real)) and not w.unlabelled and not w.stayed
+           # where only the caches of the lines beside have no room, a run comes without those lines (§17)
+           and (released or not w.left_out)
+           and all(set(out.values()) <= {dj.beside_guard.NO_ROOM, dj.beside_guard.NO_TURN, dj.beside_guard.NO_WEEK} for out in w.left_out.values())
            and w.limits and not w.tight(),
            f"week: {name}: {len(got)} in a row{'' if lost is None else ', each with a night lost'}, every run"
-           f"{' but ' + ', '.join(never) if never else ''} at least once{' and the weekly lists in each' if lost is None else ''}"
-           f"{', all from the second on' if full else ''}, each with its files there before {opens}, the phone never under its floor, "
+           f"{' but ' + ', '.join(never) if never else ''} at least once{'' if lost is not None else ' and the weekly lists in two of them' if squeezed else ' and the weekly lists in each'}"
+           f"{(', all but one' if waits else ', all') + ' from the second on' if full else ''}, each with its files there before {opens}, the phone never under its floor, "
            f"every weight cache built again labelled so "
            f"({[left for _, left in got]}; {w.low:.1f} GB; not labelled: {sorted(set(w.unlabelled))}), each with a time limit "
            f"that holds it ({w.tight()}); without the lines beside: {w.left_out or 'none'}")
+        if released is None:
+            plain[name] = [len(left) for left in lefts]
+        else:
+            before, turns = plain[name.removesuffix(released[2])], turns_before(w.lines, w.with_lines)
+            counts = [len(x) for x in lefts[:len(before)]]
+            # a week of the S26 never holds all its lists, and those it leaves out come first in the next: which ones a week has
+            # left changes with every list, so its three weeks count together; so do those with nights lost, which nobody foresees
+            whole = key == "s26" or lost is not None
+            # the lines of two releases at once: the largest list comes a week later (above), so in three weeks one list comes once less
+            later = int(key == "s26" and released[1][key].get("releases", 1) > 1)
+            ok(sum(counts) <= sum(before) + later and (whole or all(n <= least for n, least in zip(counts, before))),
+               f"week: {name}: with the lines beside {'three weeks leave' if whole else 'no week leaves'} out no more lists than without them{', but one that comes a week later' if later else ''} ({counts}; {before})")
+            # where the S26's nights end with a list that just fits, no list has the time for its lines: the release has its first
+            # numbers in a night of its pairs then (repeat_moved.py)
+            none = {c for out in w.left_out.values() for c in out.values()} == {dj.beside_guard.NO_WEEK} and key == "s26"
+            ok(not second and (any(turns.values()) or none),
+               f"week: {name}: no list has its lines once more before one that had them less often and has the time for them ({second}; {turns})")
         if retake:
             again = w.took.get("retake") or [(None, None, None)]
             ok(len(again) == 1 and again[0][2] == 0 and w.retakes() == ["done"]
-               and again[0][0].date() == w.took["a"][0][1].date() + datetime.timedelta(days=1),
-               f"week: {name}: the retake of a point of part a runs the next night, once, with its file there "
-               f"({w.took['a'][0][1]:%a %H:%M}, {again[0][0]:%a %H:%M})")
+               and w.took[retake[0]][0][1] < again[0][0] < w.took[retake[0]][0][1] + datetime.timedelta(days=1, hours=6),
+               f"week: {name}: the retake of a point of the part {retake[0]} runs the same night or the next one, once, with its file there "
+               f"({w.took[retake[0]][0][1]:%a %H:%M}, {again[0][0]:%a %H:%M})")
 
 
 def lost_nights_cases(tmp, dj):
@@ -8888,6 +10189,13 @@ def lost_nights_cases(tmp, dj):
 def release_order_cases(tmp, dj):
     """A list goes before all others for a newer release only while it owes that release numbers (§16, release_first)."""
     print("--- a newer release in the order of a week: first numbers first, then the week's order again")
+    # A line shared with another list counts there too, but only for its release. The least measured line sets the turn.
+    a, b, c, other = ("a", "b99999"), ("b", "b99999"), ("c", "b99999"), ("a", "v9.0.0")
+    lines = {a: {"one", "two"}, b: {"one"}, c: {"one", "three"}, other: {"four"}}
+    had = turns_before(lines, [(a, set()), (b, set())])
+    early = early_turns(had, [(a, {b, other}), (b, {a, c, other}), (c, set()), (other, set())])
+    ok(had == {a: 1, b: 2, c: 0, other: 0} and early == ["b99999: b before c"],
+       f"each release has its own turns, including a line measured in two lists ({had}, {early})")
     base = os.path.join(tmp, "release-order")
     os.makedirs(base)
     line = "android litert-lm m/{} short-chat backend=gpu file=m.litertlm"
@@ -8929,6 +10237,140 @@ def release_order_cases(tmp, dj):
            "the next week": first(19, *waiting, *three)[0]}
     ok(got == {"three nights, one waits": "", "none waits": "y", "the third night itself": "y", "two nights": "y", "the next week": "h2 y"},
        f"at most three nights of a week go to such lists while another one waits longer than two weeks ({got})")
+    # h1, h2 and w come every week, y does not; they had three nights in the week before, or two
+    apart, together = [("h1", 5, False), ("h2", 6, True), ("w", 7, False)], [("h1", 5, False), ("h2", 5, True), ("w", 7, False)]
+    others = [("x", 6, False), ("y", 8, False), ("z", 8, False)]
+    got = {name: first(day, *week, *others, *more)[0] for name, day, week, more in (
+        ("four nights left for three", 15, apart, ()), ("three for three", 16, apart, ()), ("three for two", 16, together, ()),
+        ("three for two, one has run", 16, apart, (("w", 13, False),)), ("a list of every week goes first all the same", 18, [("h2", 6, False), apart[2]], ()))}
+    ok(got == {"four nights left for three": "y", "three for three": "", "three for two": "y", "three for two, one has run": "y",
+               "a list of every week goes first all the same": "h2"},
+       f"no list goes first for a release while the lists of every week need all nights that are left of it, but one of theirs ({got})")
+
+    # calendars: a night has time for one list, each had its last session in the week before the release came (Sunday the 11th)
+    many = ["h1", "h2", "w", "p1", "p2", "p3", "r1", "r2", "r3"]        # h2 and the r have lines of the release; h1, h2 and w come every week
+    where = {f: os.path.join(base, f"cal-{f}.cells") for f in many}
+    note = "# beside twins (2099-01-11): each line with beside=v9.0.0 runs the v9.0.0 release in the same set of runs as the pinned line\n"
+    phone = dict(dev, split=[{"cells": where["h1"]}, {"cells": where["h2"]}],
+                 extra_cells=[{"cells": where["w"], "every_week": True}, *({"cells": where[f]} for f in many[3:])])
+
+    def calendar(nights, tried=lambda f: True, known=True, came=(0,), can=lambda f: True):
+        """The list of each of `nights` (0: the first one after Sunday the 11th). `tried`: whether the lines of a list had a try in it;
+        `known`: whether the day on which the release came is; `came`: the first night after each release, one in the place of the one
+        before; `can`: whether a list could run. `moved` gets what the job says of a night that goes to a list that waited."""
+        made, camps, gate, out = [], {}, {}, []
+        for i, f in enumerate(("h2", "p2", "h1", "r1", "w", "p1", "r2", "p3", "r3")):
+            made.append((at(2) + datetime.timedelta(days=i), f"old{i}"))
+            camps[f"old{i}"] = where[f]
+        with mock.patch.object(dj, "device_key_of", lambda d: "nb"), mock.patch.object(
+                dj.hold_eta, "release_days", dj.hold_eta.release_days if known else lambda path: {}):
+            for n in nights:
+                k = sum(n >= first for first in came)
+                tag, day = f"v9.{k - 1}.0", datetime.date(2099, 1, 11) + datetime.timedelta(days=came[k - 1])
+                above = note.replace("v9.0.0", tag).replace("2099-01-11", f"{day}")
+                for f in many:
+                    its = above + line.format(f) + f" engine-build={tag} beside={tag}\n" if k and (f == "h2" or f[0] == "r") else ""
+                    Path(where[f]).write_text(line.format(f) + "\n" + its)
+                now = at(12, 2) + datetime.timedelta(days=n)
+                left = dj.plan_left(schedule, phone, sorted(made, reverse=True), camps, dj.week_start(now), gate, now=now,
+                                    can=lambda path: can(os.path.basename(path)[4:-6]))
+                if left.get("moved"):
+                    moved[n] = dj.moved_words(phone, left)
+                args = argparse.Namespace(cells=None, week_left=left, part_entry=None, rerun_files={})
+                f = next(f for p in dj.payload_plan(schedule, phone, args, {"window_halves": True}) for f in many if where[f] == p.cells and can(f))
+                made.append((now + datetime.timedelta(hours=1), f"n{n}"))
+                camps[f"n{n}"] = where[f]
+                gate[f"n{n}"] = {"releases": [tag]} if k and (f == "h2" or f[0] == "r") and tried(f) else {}
+                out.append(f)
+        return out
+    moved = {}
+    once, second, never = range(0, 70, 7), range(0, 112, 2), lambda f: False  # noqa: E731
+    got = {name: " ".join(said) for name, said in {
+        "one night a week": calendar(once), "one in two weeks": calendar(range(0, 140, 14)), "without the day": calendar(once, known=False),
+        "no room for any line": calendar(once, never), "no room in the first": calendar(once, lambda f: f != "h2")}.items()}
+    ok(got == {**dict.fromkeys(("one night a week", "one in two weeks"), "h2 r1 h1 h2 h1 h2 h1 h2 h1 h2"), "without the day": "h2 r1 r2 r3 h1 h2 h1 h2 h1 h2",
+               **dict.fromkeys(("no room for any line", "no room in the first"), "h2 r1 r2 h1 h2 h1 h2 h1 h2 h1")},
+       f"a newer release holds no list back for longer than two weeks: then the week's order holds, as without one, but the release's "
+       f"first two nights stay its own ({got})")
+    got = " ".join(calendar((0, 1, 6, 7, 8, 9), came=(4,)))
+    ok(got == "h2 h1 w h2 r1 r2", f"a release that comes on a Thursday before two lost nights takes no turn from the lists of every week ({got})")
+    twice = os.path.join(base, "twice.cells")
+    Path(twice).write_text(note + note.replace("-01-11", "-01-08") + note.replace("v9.0.0", "b7") + note.replace("2099-01-11", "2098-02-30") + "# beside twins, by hand\n")
+    days = {name: f"{day:%m-%d}" for name, day in dj.hold_eta.release_days(twice).items()}
+    ok(days == {"v9.0.0": "01-08", "b7": "01-11"} and dj.hold_eta.release_days(twice + ".gone") == {},
+       f"the day a release came is the first one of its notes ({days})")
+    same = {name: (calendar(nights, tried), calendar(nights, tried, known=False)) for name, nights, tried in (
+        ("seven nights", range(28), lambda f: True), ("no room, until a list has waited 14 days", range(17), never), ("every second night", second[:14], lambda f: True))}
+    ok(all(new == old for new, old in same.values()), f"with seven nights a week, and with every second one, the plan is the one it was ({same})")
+    full, half = calendar(range(84), never), calendar(second, never)
+    weeks = [full[i:i + 7] for i in range(0, 84, 7)]
+    ok(all({"h1", "h2", "w"} <= set(week) for week in weeks) and set(full) == set(half) == set(many),
+       f"a release whose lines never have room takes no turn from a list of every week, and keeps no other out "
+       f"({' | '.join(map(' '.join, weeks))}; every second night: {' '.join(half)})")
+
+    # releases that follow each other: turns with the lists that wait
+    ok(moved == {}, f"a release that follows no other gives no night of its own away ({moved})")
+    got = " ".join(calendar(once, came=once))
+    ok(got == "h2 h2 h1 h2 w h2 h1 h2 w h2" and moved.get(14) == "the new release's first night is tomorrow: cal-h1 had waited 22 days" and set(moved) == {14, 28, 42, 56},
+       f"with one night a week and a release every week the two take turns, and the night says so ({got}; {moved})")
+    moved.clear()
+    off = (0, 1, *range(15, 22))
+    got = " ".join(calendar(off, came=(0, 15)))
+    ok(got == "h2 r1 h1 h2 r1 w p2 p1 h1" and set(moved) == {15},
+       f"after nights that were lost a list that waited has this night, the release the very next one, whatever waits then ({got}; {moved})")
+    moved.clear()
+    lists = ("h2", "r1", "r2", "r3")
+    got = {"one after the other": " ".join(calendar(off[:6], came=(0, 15), can=lists.__contains__)),
+           "no room for its lines": " ".join(calendar(second[:12], never, can=lists.__contains__)),
+           "the same, and no list held back": " ".join(calendar(second[:12], never, known=False, can=lists.__contains__))}
+    ok(list(got.values()) == ["h2 r1 h2 r1 r2 r3", *["h2 r1 r2 r3 h2 r1 r2 h2 r1 r2 r3 h2"] * 2] and moved == {},
+       f"lists that could not run take no night from a release ({got}; {moved})")
+
+    # each firing of a night gives the same answer; what the evening step found, a night reads
+    def turn(*tonight, now=at(27, 2), also=(), **more):
+        """(first, due, moved) in the night of `now`: h1 waits, a release came on the 26th and another one two weeks before it. `also`: more
+        sessions, (day, list)."""
+        made = [(at(2) + datetime.timedelta(days=i), f) for i, f in enumerate(("h1", "w", "p1", "p2", "p3", "r2", "r3"))]
+        made += [(at(12), "h2"), (at(13), "r1"), *((at(27), f) for f in tonight), *((at(d), f) for d, f in also)]
+        made.sort(key=lambda m: m[0])
+        gate = {f"c{i}": {"releases": ["v9.0.0"]} for i, (t, f) in enumerate(made) if t >= at(12) and f in ("h2", "r1", "r2")}
+        turns = []
+        with mock.patch.object(dj, "device_key_of", lambda d: "nb"):
+            left = dj.plan_left(schedule, phone, [(t, f"c{i}") for i, (t, _) in enumerate(made)][::-1], {f"c{i}": where.get(f, path["whole"]) for i, (_, f) in enumerate(made)},
+                                at(26, 0), gate, now=now, turns=turns, **more)
+        short = lambda files: " ".join(os.path.basename(f)[4:-6] for f in files)  # noqa: E731
+        return short(left.get("first") or []), list(turns[0].due), turns[0].moved and (short(turns[0].moved[:1]), turns[0].moved[1]), "moved" in left
+    calendar((15,), came=(0, 15))       # writes the lists as they are then
+    own = ("h2 r1 r2 r3", ["v9.1.0"], None, False)
+    with mock.patch.object(dj, "LOG_DIR", base):
+        got = {"first firing": turn(), "second, the list has run": turn("h1", now=at(27, 5)), "second, it has not": turn("w", now=at(27, 5))}
+        ok(got == {"first firing": ("h1", [], ("h1", 25), True), "second, the list has run": ("", [], ("h1", 25), False),
+                   "second, it has not": ("h1", [], ("h1", 25), True)}, f"each firing of a night gives the same answer ({got})")
+        # h1 was to have the 27th and did not run; w did, and had not waited
+        often = [(11, "w"), (21, "r2"), (22, "w")]
+        got = {"before": turn(also=often), "after": turn(also=[*often, (27, "w")], now=at(28, 2))}
+        ok(got == {"before": ("h1", [], ("h1", 25), True), "after": own}, f"a night given away is given away once, whatever ran in it ({got})")
+        one = turn(also=[*often, (27, "both halves")], now=at(28, 2))      # h2 had its night there, without a try for its lines
+        ok(one == ("p1", [], ("p1", 24), True), f"a session of the whole set is one for a release when one of its halves is ({one})")
+        one = turn(also=[(20, "h1"), *often], now=at(31, 2))     # h1, h2 and w are still to run, and one night comes after this one
+        ok(one == ("h2", [], None, False), f"no list that waits takes a night that the lists of every week need ({one})")
+        # h2 has had the release's first night, without a try, and p1 the one after it: this one is the release's, but h1 and w are still to run
+        one = turn(also=[(20, "h1"), *often, (28, "h2"), (30, "p1")], now=at(31, 2))
+        ok(one == ("", [], None, False), f"nor does a release that follows another ({one})")
+        said = {}
+        for name, night in (("this evening", "2099-01-26"), ("the evening before", "2099-01-25")):
+            dj.save_sent_ahead("nb", {"night": night, "key": "nb", "cannot": [where[f] for f in ("h1", "w", "p1", "p2", "p3")]})
+            said[name] = turn()
+        ok(said == {"this evening": own, "the evening before": got["before"]}, f"a night takes what its own evening found, and no other's ({said})")
+        os.unlink(dj.sent_ahead_path("nb"))
+        left, now = {"moved": (where["p1"], 15)}, datetime.datetime(2099, 1, 27, 2)
+        said = [dj.moved_untold("nb", phone, left, now)]
+        for night in ("2099-01-20", "2099-01-27"):
+            Path(base, "ledger.tsv").write_text(f"{night} 02:00:00\tx\tnb\tok{said[0]}\n")
+            said.append(dj.moved_untold("nb", phone, left, now))
+        os.unlink(os.path.join(base, "ledger.tsv"))
+        ok(said == ["; the new release's first night is tomorrow: cal-p1 had waited 15 days"] * 2 + [""] and dj.moved_untold("nb", phone, {}, now) == "",
+           f"the ledger has it once a night ({said})")
 
     with mock.patch.object(dj, "device_key_of", lambda d: "nb"):
         left = dj.sitting_left(schedule, "nb", dev, argparse.Namespace(cells=None), now=at(12, 2), rows=[], admitted={}, skip=set(),
@@ -8964,13 +10406,25 @@ def release_order_cases(tmp, dj):
     ok(runs[:len(with_lines)] == with_lines and order == runs, f"the evening step has them in the night's order ({order}; {runs})")
     w.week(sunday + datetime.timedelta(days=7))
     said = {w.tags[w.done[c][0]] for c, g in w.gates.items() if g.get("releases")}
-    ok(said == set(with_lines), f"the SESSION.json of each of these runs names the release, no other does ({sorted(said)})")
+    late = {tag for tag, out in w.left_out.items() if set(out.values()) <= {dj.beside_guard.NO_TURN, dj.beside_guard.NO_WEEK}}
+    ok(said and not said & late and said | late == set(with_lines),
+       f"the SESSION.json of each of these runs names the release, but of those that ran without its lines, and of no other ({sorted(said)}; {sorted(late)})")
     nights = {tag: [a.date() for a, _, _ in runs if a > sunday + datetime.timedelta(days=7)] for tag, runs in w.took.items()}
     monday = (sunday + datetime.timedelta(days=8)).date()
     ran = [tag for tag, days in nights.items() if days and days[0] == monday]
-    ok(before and len(with_lines) > 1 and with_lines[0] in ran and all(
+    ok(before and len(with_lines) > 1 and with_lines[0] in ran and said.intersection(ran) and all(
         nights.get(tag) and nights[tag][0] <= monday + datetime.timedelta(days=n) for n, tag in enumerate(with_lines)),
-       f"a release whose lines are new in {with_lines}: the first list's numbers come the first night, the others' one a night at least ({ran}; {nights})")
+       f"a release whose lines are new in {with_lines}: its first numbers come the first night, these lists one a night at least ({ran}; {nights})")
+
+    ok(w.ran_releases(path["h2"], {}) == ["v9.0.0"] and not w.ran_releases(path["h2"], {"litert-lm/v9.0.0"}),
+       "only a build that ran gives the list a turn of its release")
+
+    # Two lists of one hour each and one hour left for a release. A list that waits its turn still has time.
+    f, g = list(w.tags)[:2]
+    first = [(f, {"b99999": 0, "v9.0.0": 0}), (g, {"b99999": 1})]
+    w.settle(first, first, lambda cells, out: 3600 * (1 + len(dict(first)[cells]) - len(out)), dj.beside_turns.Nights(10800, 10800, 0))
+    ok(w.time_for == {(w.tags[f], "b99999"), (w.tags[g], "b99999")},
+       f"only the release that had no time gives up its turn ({w.time_for})")
 
 
 def cut_list_cases(tmp, dj):
@@ -9055,10 +10509,10 @@ def cut_list_cases(tmp, dj):
     sunday = datetime.datetime(2099, 1, 4)
     w = WeekBench(tmp, dj, "pixel8a", "cut-every-night", 25.3, ("t",), str(pinned_tree(tmp, "cut-pinned")))
     weeks = [w.week(sunday)]
-    w.cut = "a", sunday + datetime.timedelta(days=7)
+    w.cut = "qwen17", sunday + datetime.timedelta(days=7)
     for n in (1, 2, 3):
         weeks.append(w.week(sunday + datetime.timedelta(days=7 * n)))
-    others = set(w.tags.values()) - {"a"}
+    others = set(w.tags.values()) - {w.cut[0]}
     # one night at its own place; in another one of the week it is tried only when no other list is left for that week
     early, nights = [], []
     for n in range(3):
@@ -9066,11 +10520,15 @@ def cut_list_cases(tmp, dj):
         in_week = lambda at: monday <= at < monday + datetime.timedelta(days=7)  # noqa: B023, E731
         tries = sorted(t for t in w.tries.values() if in_week(t))
         made = {tag: min(begins) for tag, runs in w.took.items() if (begins := [b for b, _, _ in runs if in_week(b)])}
-        early += [f"{t:%a %d %H:%M}" for t in tries if t.date() != tries[0].date() and any(made.get(o, t) >= t for o in others)]
+        begins = [b for o in others for b, _, _ in w.took.get(o, ())]
+        for t in tries[1 if n else 2:]:
+            tonight = [b for b in begins if b.date() == t.date()]
+            if any(made.get(o, t) >= t for o in others) and not (tonight and max(tonight) < t):
+                early.append(f"{t:%a %d %H:%M}")
         nights.append(len({t.date() for t in tries}))
-    ok("a" in weeks[0] and all(others <= set(x) for x in weeks[2:]) and len(others - set(weeks[1])) <= 1 and all(nights) and not early,
+    ok(w.cut[0] in weeks[0] and all(others <= set(x) for x in weeks[2:]) and len(others - set(weeks[1])) <= 1 and all(nights) and not early,
        f"cut lists: a storage half that is cut every night: every other list comes in each week ({[len(x) for x in weeks]} of {len(w.tags)}, "
-       f"missing {[sorted(others - set(x)) for x in weeks]}), and it is tried in a second night of a week only after them "
+       f"missing {[sorted(others - set(x)) for x in weeks]}), and after its tries it comes only behind the lists of a night "
        f"(nights with a try, by week: {nights}; before another list: {early})")
 
 
@@ -10504,6 +11962,8 @@ def owed_cases(tmp, dj):
                 dj._AFTER.clear()       # that process is gone
         return posts, [(r["verdict"], r["reason"]) for r in nb.ledger]
 
+    import dashboard_post
+
     def commits(nb, dirs):
         subprocess.run(["git", "-C", nb.base, "add", "-f", "--", *dirs], check=True)
         subprocess.run(["git", "-C", nb.base, "-c", "user.name=t", "-c", "user.email=t@t", "commit", "-q", "-m", "post"], check=True)
@@ -10517,6 +11977,66 @@ def owed_cases(tmp, dj):
     nb = bench("stuck")
     tries = [fire(nb, lambda nb, dirs: None, **(done if n else {})) for n in range(5)]
     said = [r for _, rows in tries for v, r in rows if v == "NOTHING"]
+    nb = bench("no-check")
+
+    def out_unseen(nb, dirs):
+        """The post sends everything out, and its check for drops in speed ends with an error."""
+        commits(nb, dirs)
+        path = Path(nb.base, "logs", "dashboard-job", "autopilot-ledger.tsv")
+        path.parent.mkdir(parents=True, exist_ok=True)
+        names = " ".join(os.path.basename(d) for d in dirs)
+        path.write_text(f"started\tdirs\tbench_commit\tnote\n{time.strftime('%F %T')}\t{names}\tabc\tred: error (regression_watch.py ran past 600 s); page: x\n")
+    unseen = [fire(nb, out_unseen, **(done if n else {})) for n in range(2)]
+    told = [r for _, rows in unseen for v, r in rows if v == "NOTHING"]
+    ok([len(posts) for posts, _ in unseen] == [1, 0] and len(told) == 1
+       and re.match(r"no drop in speed was looked for in these results \(\S+-anchor-android .*\): regression_watch\.py ran past 600 s; the next post", told[0]),
+       f"owed post: the results are out and nobody looked for a drop: said once, and not posted again ({[len(p) for p, _ in unseen]}; {told})")
+    def lines_of(nb):
+        path = Path(nb.base, "logs", "dashboard-job", "autopilot-ledger.tsv")
+        return [dict(zip(path.read_text().split("\n")[0].split("\t"), ln.split("\t"))) for ln in path.read_text().splitlines()[1:]] if path.exists() else []
+
+    def gone_behind(nb, dirs):
+        commits(nb, dirs)
+        killed()
+    for name, first in (("down", gone_behind), ("timed-out", commits)):     # with the job, and the post alone
+        nb = bench(name)
+        posts = [fire(nb, first)[0]]
+        early = len(lines_of(nb))
+        posts += [fire(nb, commits, **done)[0] for _ in range(2)]
+        lines = lines_of(nb)
+        ok([len(p) for p in posts] == [1, 0, 0] and early == (name == "timed-out") and len(lines) == 1 and len(lines[0]["bench_commit"]) == 40
+           and lines[0]["dirs"].split()[0].endswith("-anchor-android") and dashboard_post.not_looked(lines[0]).startswith("error: this post was ended behind its commit"),
+           f"owed post: killed behind its commit ({name}): the post's ledger gets the line once, so that the next post looks into it ({lines})")
+    args, note = argparse.Namespace(dry_run=False), lambda nb: json.loads(Path(nb.base, "nb-post.json").read_text())
+    nb = bench("measures-first")
+    fire(nb, gone_behind)
+    new = "results/raw/2099-01-02-dashboard-v1-nb-android"
+    os.makedirs(os.path.join(nb.base, new))
+    with nb.on(night, sitting_posts=lambda args, code, dirs: [(list(dirs), [])]):
+        dj.owe_post("nb", args, dj.EXIT_OK, [new])
+        dj.take_owed("nb", nb.dev, args, [new])
+    lines = lines_of(nb)
+    ok(len(lines) == 1 and lines[0]["dirs"].split()[0].endswith("-anchor-android") and dashboard_post.not_looked(lines[0]) and [o["dirs"] for o in note(nb)] == [[new]],
+       f"owed post: the same when the next firing notes a sitting of its own first ({lines}; {note(nb)})")
+    nb = bench("not-sent")
+    fire(nb, gone_behind)
+    with nb.on(night), mock.patch.object(dj, "owed_posts", lambda key: note(nb)):        # origin's main does not have the commit
+        dj.own_up("nb")
+    ok(not lines_of(nb), f"owed post: a commit that is not on main yet is owed still, and the next try looks for its drops itself ({lines_of(nb)})")
+    nb = bench("no-room")
+    fire(nb, gone_behind)
+    with nb.on(night), mock.patch.object(dashboard_post, "write_ledger", side_effect=OSError(28, "No space left on device")):
+        dj.take_owed("nb", nb.dev, args)
+        warned = nb.said.getvalue()
+    ok(not lines_of(nb) and "its line was not written ([Errno 28]" in warned, f"owed post: a ledger that cannot be written costs a log line, not the firing ({warned[-200:]})")
+
+    def out_answered(nb, dirs):
+        """Its own check ends with an error; an older sitting goes out behind it in the same post, and the check of that one works."""
+        out_unseen(nb, dirs)
+        with open(os.path.join(nb.base, "logs", "dashboard-job", "autopilot-ledger.tsv"), "a") as fh:
+            fh.write(f"{time.strftime('%F %T')}\tolder-android\tabd\tred: no drop; earlier posts, red: no drop\n")
+    answered = fire(bench("answered"), out_answered)
+    ok(len(answered[0]) == 1 and not [r for v, r in answered[1] if v == "NOTHING"], f"owed post: looked into by a later check of the same post: nothing is said ({answered[1]})")
     ok([len(posts) for posts, _ in tries] == [1, 1, 1, 0, 0] and len(said) == 1 and tries[2][1]
        and re.match(r"NOT PUBLIC after 3 posts, a person runs: python3 scripts/dashboard_post.py results/raw/\S+-anchor-android results/", said[0]),
        f"owed post: after three posts without a commit it is a person's, said once with the command ({[len(p) for p, _ in tries]}; {said})")
@@ -11033,6 +12553,21 @@ def cut_cases(tmp, dj):
         paid = week(lab)[1]
         ok(unpaid[0] is True and paid[0] is False and "a person looks before" in paid[1],
            f"cut sitting: a lab unit's is not done with it; one that ran cloud sessions waits for a person ({unpaid}; {paid})")
+        # a lab run whose results the post held back: the summary has no row of it, its folder has, and it was paid
+        held, unit = "2099-01-06-dashboard-v1-p-lab-u-1-android", dict(unit, identifier="U (DDP u-1)")
+        shutil.rmtree(os.path.join(raw, held))
+        folder(held, {"started": "2099-01-06 05:00:00", "admitted": True, "verdict": "COMPLETED", "ddp": {"sessions": ["s-1"]}},
+               **{"app-path-android/r1.json": {
+                   "id": "r1", "runtime": "litert-lm-gpu", "engineVersion": "v1", "task": "short-chat", "timestamp": "2099-01-06T05:30:00Z",
+                   "model": {"id": "m/A"}, "device": {"systemName": "Android", "modelIdentifier": "U", "ddp": {"deviceId": "u-1"}},
+                   "metrics": {"decodeTokensPerSecond": 50, "promptTokensPerSecond": 500}}})
+        summary = Path(base, "device-runs.csv")
+        summary.write_text(",".join(dj.build_summary.DEVICE_FIELDS) + "\n")
+        with mock.patch.object(dj, "SUMMARY_CSV", str(summary)):
+            sessions = dj.device_sessions({"devices": {"p-lab": unit}}, dj.load_rows(), {})["p-lab"]
+        nights = [dj.ddp_due("p-lab", unit, datetime.datetime(2099, 1, day, 2).astimezone(), sessions, True, None) for day in (7, 8, 13, 14)]
+        ok([due for due, _ in nights] == [False, False, False, True] and nights[0][1].startswith("done: admitted"),
+           f"a lab run whose results the post held back was paid: it is this week's, and no night of its days starts another ({nights})")
 
 
 def night_cases(tmp, dj):
@@ -11231,7 +12766,7 @@ def night_cases(tmp, dj):
        and dj.check_no_send(real.get("no_send_window")) == ("02:00", "07:00")
        and {k: real["devices"][k].get("free_floor_gib") for k in ("s26", "pixel11pro", "pixel8a")}
        == {"s26": 60, "pixel11pro": 30, "pixel8a": 15},
-       "schedule: 8 MB/s for the two Pixels, no sends 02:00-07:00, floors 60 / 30 / 15 GiB")
+       "schedule: 8 MB/s for both throttled devices, no sends 02:00-07:00, floors 60 / 30 / 15 GiB")
 
     # --- one part per sitting (a dry run: the phone goes back after one part when the schedule says always)
     root = os.path.join(base, "parts")
@@ -11331,6 +12866,74 @@ def night_cases(tmp, dj):
        f"plists: an evening step per phone with an own firing at 20:30 ({sorted(ev)})")
 
 
+def public_files_case(tmp, dj):
+    """Behind an evening step, once a day: which files behind the numbers can be fetched where. On a copy of the table, and without holding anything up."""
+    print("--- the evening step asks once a day where the model files can be fetched")
+    base = os.path.join(tmp, "public-files")
+    table, copy, lock = (os.path.join(base, *x) for x in (("models", "public-files.tsv"), ("logs", "public-files.tsv"), ("timing",)))
+    for d in ("scripts", "models", "logs"):
+        os.makedirs(os.path.join(base, d))
+    script, said = os.path.join(base, "scripts", "public_files.py"), []
+
+    def write(path, text):
+        with open(path, "w", encoding="utf-8") as fh:
+            fh.write(text)
+
+    def asked(limit=60):
+        said.clear()
+        with mock.patch.multiple(dj, ROOT=base, LOG_DIR=os.path.join(base, "logs"), log=said.append, timing_run_file=lambda: lock):
+            dj.ask_public_files(limit)
+        return " | ".join(said)
+    one, two = "a\tf\tr\t1\tday\t1\t-\n", "b\tg\tr\t2\tday\t3\town/x\n"       # as in the table: sha256, file, repository, ..., the names of a record in the seventh
+
+    def finds(then="return 0", line=two):
+        """The script: writes a line for what the table has none for, and then ..."""
+        write(script, f"import time\nTABLE = 'none'\ndef main(argv):\n    assert argv == ['--refresh']\n    text = open(TABLE).read()\n    asked = 'own/x' not in text and '\\nb\\t' not in text\n    assert text.count('own/x') < 2, 'own/x stands in two lines'\n"
+                      f"    if asked:\n        with open(TABLE, 'a') as fh:\n            fh.write({line!r})\n    print('in', TABLE.split('/')[-1] + ';', 'asked about', int(asked))\n    {then}\n")
+
+    def logs():
+        return sorted(os.listdir(os.path.join(base, "logs")))
+    ok(asked() == "" and not logs(), "a checkout without the script: nothing")
+    finds()
+    ok(asked().startswith("WARN") and not logs(), "no table: a line in the log")
+    write(table, one)
+    write(lock, f"a sitting pid {os.getpid()}\n")
+    ok("timing run" in asked() and not logs(), "a timing run uses this computer: the next step asks")
+    write(lock, "")
+    finds("raise OSError('the network is away')", line="")
+    got = asked()
+    ok(got == "WARN where the model files can be fetched was not asked to the end (OSError: the network is away); the next evening step asks again" and asked() == got, f"it fails: a line in the log, and the next step asks again ({got})")
+    finds("time.sleep(300)", line="b\tg")
+    t0 = time.monotonic()
+    got = asked(2)
+    ok("no answer in 2 s" in got and "wait" not in got and time.monotonic() - t0 < 60 and open(copy).read() == one, f"it hangs in the middle of a line: cut, the copy stays as it was, and the evening goes on ({got})")
+    finds("time.sleep(300)")
+    got = asked(2)
+    ok("no answer in 2 s" in got and "1 new line waits" in got and open(copy).read() == one + two, f"it hangs behind a whole line: that one stays ({got})")
+    finds()
+    got = asked()
+    ok("fetched: in public-files.tsv; asked about 0; 1 new line waits in logs/dashboard-job/public-files.tsv" in got and open(copy).read() == one + two and open(table).read() == one and logs() == ["public-files.tsv"],
+       f"the next step asks only for the rest; what is new stands beside the table, and the table in git is as it was ({got})")
+    ok(asked() == "", "the other phones' steps of the same evening ask nobody")
+    os.utime(copy, (time.time() - 90000,) * 2)
+    write(table, one + two.replace("2", "3"))
+    got = asked()
+    ok(got and "wait" not in got, f"the next day git has a line for that file, whatever else it says of it: nothing waits ({got})")
+    for now, there in ((one + "c\th\tq\t9\tday\t1\town/x\n", "a line for the same record, of another file"), (one + "b\tg2\tq\t9\tday\t1\t-\n", "the same file, in another repository")):
+        write(table, one)
+        os.remove(copy)
+        waits = "1 new line waits" in asked() and open(copy).read() == one + two
+        write(table, now)
+        os.utime(copy, (0, 0))
+        got = asked()
+        ok(waits and not got.startswith("WARN") and "wait" not in got.replace("waits for", ""), f"git got {there} meanwhile: the waiting line goes, and the step goes on asking ({got})")
+    finds(line="-\tw\t-\t-\tday\t3\town/x\n")
+    write(table, one + "-\tw\t-\t-\tday\t3\town/y\n")
+    os.remove(copy)
+    got = asked()
+    ok("1 new line waits" in got, f"two files without a sha256 and without a repository are two, though both have the same name ({got})")
+
+
 # Every function of cases that has to run, by the alphabet and one a line, so that two changes seldom meet in one line. One that a merge has
 # lost from GROUPS is still here, and the test then ends with 2.
 MUST_RUN = """
@@ -11344,6 +12947,8 @@ comparison_twice_case
 cut_cases
 cut_list_cases
 day_cases
+flat_build_cases
+flat_change_cases
 for_now_cases
 gate_deadline_cases
 gone_list_cases
@@ -11368,7 +12973,7 @@ long_night_cases
 lost_nights_cases
 missing_id_cases
 native_hours_case
-native_nights
+native_nights one_version_nights
 night_cases
 owed_cases
 own_firing_cases
@@ -11376,6 +12981,7 @@ own_records_cases
 part_cases
 parts_cases
 pause_cases
+public_files_case
 release_by_cases
 release_order_cases
 retake_cases
@@ -11385,8 +12991,10 @@ short_list_cases
 side_build_cases
 told_cases
 turns_case
+turns_run_cases
 unknown_flag_cases
 week_cases
+week_time_case
 whole_weeks
 window_cases
 """.split()
@@ -11394,14 +13002,14 @@ window_cases
 # {name: its functions of cases}, the longest first; each group is a process of its own, and any of them can run alone
 GROUPS = {
     "line": (own_firing_cases, line_cases, hold_cases),
-    "side-builds": (side_build_cases,),
+    "side-builds": (side_build_cases, flat_build_cases, flat_change_cases),
     "ios": (ios_gate_cases, missing_id_cases),
     "pause": (pause_cases, told_cases, host_step_cases, owed_cases),
     "choice": (choice_cases, hold_estimate_cases),      # the second reads the first one's cells files
     **{f"weeks-{n + 1}": (functools.partial(whole_weeks, share=n, shares=WEEK_SHARES),) for n in range(WEEK_SHARES)},
     "nights": (part_cases, gone_list_cases, week_cases, room_cases, retake_cases, window_cases, schedule_hours_case, beside_hours_case,
-               night_cases, for_now_cases, native_hours_case, list_limit_cases, native_nights,
-               turns_case),
+               night_cases, for_now_cases, native_hours_case, week_time_case, list_limit_cases, native_nights,
+               turns_case, turns_run_cases),
     "parts": (beside_count_cases, parts_cases, comparison_sitting_cases, comparison_twice_case, beside_night_cases,
               cache_marker_cases, unknown_flag_cases, own_records_cases, host_wait_cases),
     "release": (release_by_cases, gate_deadline_cases),
@@ -11410,7 +13018,7 @@ GROUPS = {
     "iphone": (iphone_weeks_cases, iphone_evening_cases, iphone_reason_cases, iphone_missing_case, iphone_neural_cases,
                iphone_model_file_cases, iphone_list_cases, iphone_length_cases, iphone_time_cases),
     "order": (release_order_cases,),
-    "by-day": (day_cases,),
+    "by-day": (day_cases, one_version_nights, public_files_case),
 }
 
 if __name__ == "__main__":

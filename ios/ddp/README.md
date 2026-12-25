@@ -22,10 +22,11 @@ python3 ios/ddp/published_app.py v0.21.0 --out app.zip \
   is billed). `adhoc_sign.py` writes an ad-hoc signature: the hashes of the files, no name and no key. The service takes
   it and signs the app again.
 - **Several launches on one phone.** Each `--launch` is one start of an app, in this order, also of different runtimes. The
-  service installs the first app, copies the job's files into its folder and then installs the app of each launch over the
-  one before it. All apps have one bundle id, so the folder stays: a model file is copied once and every launch finds it.
-- **The words of a launch** are in the test manifest (`YARDSTICK_DDP_ARGS`, `SourcesDDP/DDPLaunch.swift`), and all launches
-  of an engine run one copy of its app. The lab installs only the files that do not look like those of the app before. So a
+  service installs the first app and copies the job's files into its folder. Each time the app changes, the service installs
+  it over the last one. All apps have one bundle id, so the folder stays: a model file is copied once and every launch finds it.
+- **The words of a launch** are in the test manifest (`YARDSTICK_DDP_ARGS`, `SourcesDDP/DDPLaunch.swift`). Consecutive launches
+  of the same app share one copy. When a job returns to an app, it gets a fresh folder in the archive because the lab installs
+  each folder only once per job. The lab installs only the files that do not look like those of the app before. So a
   copy of the app for each launch is not safe: the one before can stay and do its work once more. An app that takes no words
   from the manifest is refused; the release `ios-yardstick-20261219-724fee63` has such apps.
 - **What comes back.** The records, the console, the exit code and the wait for a cool phone of every launch. The platform

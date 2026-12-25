@@ -38,6 +38,8 @@ Order and discipline (fairness rules as code):
     against the serial this driver locks), logged with its key.
   - a payload cell whose model file is not on this host, while nothing is downloaded, is not
     started: one CELL_NO_FILE line in SKIPPED.txt (no_file), no failure;
+  - nor is one whose model file is above the size limit this bench sets for the phone
+    (models/tracked-models.json): one CELL_TOO_LARGE line (too_large), no failure;
   - a beside=<tag> row (a newer release beside the pinned row) never costs the pinned rows
     their turn: a limit of its own per launch, and a build that hangs or keeps crashing is
     left out of the rest of the run, one CELL_LEFT_OUT line per row in SKIPPED.txt
@@ -45,22 +47,24 @@ Order and discipline (fairness rules as code):
     names builds left out from the first round on. BESIDE.txt names each build that ran whole.
   - capture gate (scripts/cell_gate.py; mac/iPhone parity): a flagged cell is
     quarantined in raw (*.json.attempt1, outside build_summary's glob) and
-    re-runs ONCE as a block after GATE_COOLDOWN s; a flagged retry stands
+    re-runs ONCE as a block after GATE_COOLDOWN s, or the row's cooldown=
+    where that is longer, which it also keeps between its runs
+    (block_rest); a flagged retry stands
     with a FLAGGED.txt note. SHORT never retries (failed-runs-stay), nor does a row
     that is launched in turns with a newer release, or that release's row (in_turns).
-    GATE_RETRY=0 disables. BENCH_GATE_DEADLINE=<epoch s> (the dashboard
+    GATE_RETRY=0 turns the re-runs off and not the look: the verdict of a flagged
+    row stands in session_provenance.txt, and its records stay as they were
+    measured (judge_only). BENCH_GATE_DEADLINE=<epoch s> (the dashboard
     job's release_by, scripts/dashboard_job.py): a payload cell's block
     re-run expected to end later is not started; its flagged capture is
     quarantined all the same and GATE_DEFERRED.txt names the cell and its
     row, for a later sitting (docs/dashboard-recurring-job-v1.md §11). An
     anchor row's re-run is never deferred. A phone's CPU cell, a text task's
     counted passes and any cold-only cell trip COLLAPSE (50% bar, slowest/median
-    or median/fastest), not SPREAD: the clock alone spreads their launches by
-    15-30%, and a block re-run no longer alternates with the engine it is
-    compared with. The retry is also judged for LEVEL: its
+    or median/fastest), not SPREAD. The clock can vary between launches, and a
+    block re-run breaks the alternation between engines. The retry is also judged for LEVEL: its
     median under half the quarantined capture's un-collapsed median (a
-    uniformly slow block re-run passes every within-capture test; Pixel 8a
-    2026-09-08) is flagged and kept, never re-run a third time.
+    uniformly slow retry can pass every within-capture test) is flagged and kept, never re-run a third time.
     A first capture is judged for LEVEL too, against the cell's last
     sitting on the same phone with the same engine version
     (last_sitting): three equally slow runs pass every other test.
@@ -70,7 +74,8 @@ Order and discipline (fairness rules as code):
     quarantine moves both records of every judged launch, so a retry never
     stands beside part of the capture it replaces. Under BENCH_TWO_PASS=0 only a
     context-prompt LiteRT cell does (context-tokens=), and its cold records are
-    judged (--basis cold).
+    judged (--basis cold). So are those of an anchor row whose launches end after
+    their first pass (run_cell.first_pass_only: a list with other rows).
 """
 import atexit
 import fcntl
@@ -87,7 +92,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from device_probe import NO_ADB, battery_wait, thermal_status, adb, battery  # noqa: E402
 from endurance_cell import ENDURANCE_TASK  # noqa: E402
 import phone_settings  # noqa: E402
-from run_cell import (arm_name, capture_stem, context_prompt, counts_second_pass, engine_command,  # noqa: E402
+from run_cell import (arm_name, capture_stem, context_prompt, counts_second_pass, engine_command, first_pass_only,  # noqa: E402
                       launch_env, side_model_path, start_dir,
                       ortgenai_dev_dir, remove_ortgenai_folder, llama_bench_two_launch, tool_in_own_folder, DEV_DIR, CPU_MASK,
                       ENGINES_DIR, LLAMA_BENCH_PHASES, PASSES, TOO_WARM, beside_builds, longest_launch, second_pass_rest)
@@ -98,10 +103,13 @@ sys.path.append(os.path.join(ROOT, "scripts"))
 import run_cell  # noqa: E402
 import beside_guard  # noqa: E402  (what a newer release beside the pinned row may cost)
 import device_ids  # noqa: E402  (the schedule's ids live on this host: scripts/device_ids.py)
-from bench_common import tilde  # noqa: E402
+import list_copy  # noqa: E402
 from held_rows import WITHHELD, group_text, row_group  # noqa: E402
 from validate_cells import parse_exclude_on  # noqa: E402
 COOLDOWN = int(os.environ.get("COOLDOWN", "120"))
+# With ROUNDS a launch that fills an engine's cache is put aside and nothing takes its place, because a round holds one launch of every row.
+# CACHES_FIRST=<seconds> makes one launch for each such cache before round 1, after that rest each, all of them in no number (cache_builders).
+CACHES_FIRST = int(os.environ["CACHES_FIRST"]) if os.environ.get("CACHES_FIRST") else None
 THERMAL_WAIT = int(os.environ.get("THERMAL_WAIT", "600"))
 GATE_COOLDOWN = int(os.environ.get("GATE_COOLDOWN", "180"))
 GATE_RETRY = os.environ.get("GATE_RETRY", "1") == "1"
@@ -115,6 +123,7 @@ BATTERY_WAIT = int(os.environ.get("BENCH_BATTERY_WAIT", "1800"))
 BATTERY = {"rise": float(os.environ.get("BENCH_BATTERY_RISE_C") or "0"), "start": None}
 LAUNCH_WALL = {}   # cell id -> seconds of each of its one-run launches this session (run_cell_once)
 NO_FILE = {}       # id(row) -> the row, for those of this run that lack a model file on this host (no_file)
+TOO_LARGE = {}     # id(row) -> the row, for those of this run whose model file is too large for the phone (too_large)
 GUARD = None       # beside_guard.Guard of this run: the beside= rows that a sick release takes out of it (main)
 SERIAL = os.environ.get("BENCH_ANDROID_SERIAL")
 STRICT_SMOKE = os.environ.get("BENCH_STRICT_SMOKE") == "1"
@@ -168,6 +177,12 @@ def exclude_on(cell):
     """exclude-on= of a cell -> {schedule.json device key: reason} (scripts/validate_cells.py parse_exclude_on)."""
     value = cell["opts"].get("exclude-on")
     return parse_exclude_on(value) if value else {}
+
+
+def name_first_pass_only(anchors, payload):
+    """Say in each anchor row of the list whether its launches end after their first pass (run_cell.first_pass_only)."""
+    for cell in anchors:
+        cell["first_pass_only"] = first_pass_only(cell, anchors + payload)
 
 
 def skip_on_device(anchors, payload, serial, device_key=None):
@@ -312,14 +327,25 @@ def launch_cooldown(cell, round_mode=False):
     return COOLDOWN if round_mode else int(cell["opts"].get("cooldown", COOLDOWN))
 
 
-def run_cell_once(cell, out_dir, runs, rnd=None, launch=None, gate_timed_out=False):
+def block_rest(cell):
+    """Seconds between the runs of a block (an anchor row, a gate re-run), and at least before a re-run: what the
+    row rests before each launch of its rounds (cooldown=, 300 s for the models of 3B and up), never under
+    COOLDOWN. A re-run that rests less starts warmer than the capture it replaces."""
+    return max(COOLDOWN, int(cell["opts"].get("cooldown", COOLDOWN)))
+
+
+def run_cell_once(cell, out_dir, runs, rnd=None, launch=None, gate_timed_out=False, builder=False):
     cmd = [sys.executable, os.path.join(ROOT, "android", "bench", "run_cell.py"),
            "--runtime", cell["runtime"], "--model-id", cell["model_id"],
            "--task", cell["task"], "--runs", str(runs), "--out", out_dir]
-    if runs > 1:  # the >=COOLDOWN discipline holds INSIDE a multi-run cell too
-        cmd += ["--cooldown", str(COOLDOWN)]
-    elif rnd is None and counts_second_pass(cell["runtime"], cell["task"]):  # and before the launch that replaces a cache-building one
+    if runs > 1:  # the >=COOLDOWN discipline holds INSIDE a multi-run cell too, at the row's own rest
+        cmd += ["--cooldown", str(block_rest(cell))]
+    elif rnd is None and (counts_second_pass(cell["runtime"], cell["task"])  # and before the launch that replaces a cache-building one
+                          or cell["runtime"] == "litert-lm" and cell["opts"].get("backend") == "cpu"
+                          and cell["task"].startswith("native-benchmark-")):
         cmd += ["--cooldown", str(own_rest(cell))]
+    if cell.get("first_pass_only"):
+        cmd += ["--first-pass-only"]
     if llama_bench_two_launch(cell["runtime"], cell["task"]):  # and between a run's two launches
         cmd += ["--launch-cooldown", str(launch_cooldown(cell, rnd is not None))]
     if cell["opts"].get("anchor") and phone_settings.on_cpu(cell["opts"].get("backend")):
@@ -365,9 +391,12 @@ def run_cell_once(cell, out_dir, runs, rnd=None, launch=None, gate_timed_out=Fal
         cmd += ["--serial", SERIAL]
     if rnd is not None:
         cmd += ["--round-index", str(rnd), "--launch-index", str(launch)]
+        if builder:     # in no number, whether it finds the cache or not: it started after another rest than the rows
+            cmd.append("--first-ever")
     if gate_timed_out:
         cmd += ["--gate-timed-out"]
-    print(f"\n=== {launch_label(cell)} ({time.strftime('%H:%M:%S')})")
+    # hold_eta.py counts the launches of the rounds by this line, and a launch before them is none of those
+    print(f"\n=== {launch_label(cell)}{' to fill a cache' if builder else ''} ({time.strftime('%H:%M:%S')})")
     t0 = time.time()
     rc = subprocess.call(cmd)
     if rc == TOO_WARM:
@@ -378,10 +407,10 @@ def run_cell_once(cell, out_dir, runs, rnd=None, launch=None, gate_timed_out=Fal
         with open(os.path.join(out_dir, "FAILURES.txt"), "a") as fh:
             # a side build's line names its arm (llama.cpp-npu …), every other line keeps
             # the bare runtime it always had
-            identity = (cell_id(cell, True) if rnd is not None else
+            # a newer release's line says which of a model's files it means (scripts/beside_failures.py)
+            identity = (cell_id(cell, True) if rnd is not None or cell["opts"].get("beside") else
                         f"{arm_of(cell) if {'engine-build', 'drafter'} & set(cell['opts']) else cell['runtime']} "
-                        f"{cell['model_id']} {cell['task']}"
-                        + (f" beside={cell['opts']['beside']}" if cell["opts"].get("beside") else ""))
+                        f"{cell['model_id']} {cell['task']}")
             fh.write(f"{identity} rc={rc}\n")
     if GUARD is not None and rnd is None:
         beside_after(cell, out_dir, rc, before, limit, max(time.time() - t0 - rests, 0))
@@ -389,27 +418,38 @@ def run_cell_once(cell, out_dir, runs, rnd=None, launch=None, gate_timed_out=Fal
 
 
 def left_out(cell):
-    """Whether this row runs no more in this run: it lacks its model file (no_file), drop_row took it out, or it
-    is a beside= row of a build that is left out."""
-    return id(cell) in NO_FILE or bool(cell.get("left_out")) or GUARD is not None and GUARD.out(cell)
+    """Whether this row runs no more in this run: it lacks its model file (no_file), the file is too large for the phone
+    (too_large), drop_row took it out, or it is a beside= row of a build that is left out."""
+    return id(cell) in NO_FILE or id(cell) in TOO_LARGE or bool(cell.get("left_out")) or GUARD is not None and GUARD.out(cell)
+
+
+def too_large(cell, out_dir, key):
+    """Take a row out of the run when its model file is above the size limit this bench sets for the phone (`key`: its name in the
+    schedule; run_cell.over_limit). The weekly lists keep such a row off the phone by exclude-on=, but a repeat has its row from
+    the list that ran before, and a list made by hand has none: every list passes here. It is no failure: one CELL_TOO_LARGE
+    line in SKIPPED.txt has the row as its list has it and the sizes, and scripts/not_run.py does not ask for it again."""
+    if id(cell) in TOO_LARGE:
+        return
+    why = run_cell.over_limit(cell["model_id"], cell["runtime"], cell["opts"].get("file"), cell["opts"].get("revision"), key,
+                              cell["opts"].get("backend"))
+    if why:
+        TOO_LARGE[id(cell)] = cell
+        note(out_dir, "SKIPPED.txt", f"CELL_TOO_LARGE {cell['row']} | {why}")
 
 
 def no_file(cell, out_dir):
     """Take a row out of the run when its launch would find no model file on this host: while nothing is downloaded (the
     dashboard job's no-send window), and an ExecuTorch export, which is never downloaded, at any time. Asked of
-    run_cell.cell_copies, as the launch does, so a row whose files cannot be told beforehand is tried. It is no failure: one
+    run_cell.lacks, which looks as the launch does, so a row whose files cannot be told beforehand is tried. It is no failure: one
     CELL_NO_FILE line in SKIPPED.txt has the row as its list has it and the file, and scripts/not_run.py
     keeps the row due."""
     if id(cell) in NO_FILE or not (cell["runtime"] == "executorch" or run_cell.no_send_window()):
         return
-    file, revision = cell["opts"].get("file"), cell["opts"].get("revision")
-    why = next((c.why for c in run_cell.cell_copies(cell["model_id"], cell["runtime"], file, revision) if not c.local and c.why), None)
-    if why is None:
+    said = run_cell.lacks(cell["model_id"], cell["runtime"], cell["opts"].get("file"), cell["opts"].get("revision"))
+    if said is None:
         return
     NO_FILE[id(cell)] = cell
-    at = revision or (run_cell.measured_files.recorded(cell["model_id"], file) or {}).get("revision")
-    note(out_dir, "SKIPPED.txt", f"CELL_NO_FILE {cell['row']} | {cell['model_id']} {file}" + ("/*" if cell["runtime"] == "onnxruntime-genai" else "")
-         + (f"@{at}" if at else "") + (f" ({why})" if why != run_cell.measured_files.ABSENT else ""))
+    note(out_dir, "SKIPPED.txt", f"CELL_NO_FILE {cell['row']} | {said}")
 
 
 def pinned_row(cell):
@@ -515,7 +555,7 @@ def records_per_launch(cell):
     opts = cell["opts"]
     ctx = int(opts["context-tokens"]) if opts.get("context-tokens") else None
     if counts_second_pass(cell["runtime"], cell["task"]):
-        return PASSES
+        return 1 if cell.get("first_pass_only") else PASSES
     return 2 if context_prompt(cell["runtime"], cell["task"], ctx) else 1
 
 
@@ -570,9 +610,10 @@ def last_sitting(cell, out_dir):
 def gate_verdict(cell, out_dir, runs, previous=()):
     cmd = [sys.executable, os.path.join(ROOT, "scripts", "cell_gate.py"),
            "--runs", str(runs)]
-    if counts_second_pass(cell["runtime"], cell["task"]):
+    once = cell.get("first_pass_only")
+    if counts_second_pass(cell["runtime"], cell["task"]) and not once:
         cmd += ["--basis", "counted"]  # the record of each launch that a number reads (same-state-rule)
-    elif records_per_launch(cell) == 2:
+    elif once or records_per_launch(cell) == 2:
         # one cold record per launch is the judged set (Android's headline
         # regime is cold; the warm iteration is information)
         cmd += ["--basis", "cold"]
@@ -592,14 +633,14 @@ def gate_verdict(cell, out_dir, runs, previous=()):
 
 
 def rerun_block_s(cell, runs):
-    """Seconds the block re-run of `cell` (one launch of `runs` runs, run_cell.py --cooldown COOLDOWN) is taken
+    """Seconds the block re-run of `cell` (one launch of `runs` runs, block_rest between them) is taken
     to need once it starts: `runs` times the cell's longest one-run launch this session, plus the cooldowns
     between its runs. The longest, not the median: a launch that pushed its model or waited for the CPU cap
     counts whole (2026-11-02 Galaxy S26, llama.cpp Qwen3-4B, the launch line to its record: short-chat 28, 60
     and 38 s, long-context 163, 245 and 160 s; their blocks took 4.8 and 11.7 min, where this counts 7.0 and
     16.2)."""
     walls = LAUNCH_WALL.get(cell_id(cell, True)) or [300.0]
-    return runs * max(walls) + (runs - 1) * COOLDOWN
+    return runs * max(walls) + (runs - 1) * block_rest(cell)
 
 
 def defer_rerun(cell, out_dir, runs, verdict, quarantined, need_s, deadline):
@@ -635,6 +676,24 @@ def rerun_block(cell, out_dir, runs):
             return
 
 
+# a verdict in words, for the reader of session_provenance.txt; scripts/cell_gate.py has them whole
+VERDICT_SAID = {"LEVEL": "below half of its last night", "COLLAPSE": "a launch at less than half of the others",
+                "SPREAD": "launches far apart", "HOT": "a start on a warm device", "DEAD": "a run without a number"}
+
+
+def judge_only(cell, out_dir, runs):
+    """What the gate does under GATE_RETRY=0: the list measures its rows in turns, and a block re-run would end that, so nothing
+    runs again, no record is put aside and nothing is flagged. The verdict is written down beside the records;
+    scripts/session_check.py repeats it as a note."""
+    verdict = gate_verdict(cell, out_dir, runs)
+    word = verdict.split()[0]
+    if word in RETRY_VERDICTS or verdict == "GATE_ERROR":
+        why = VERDICT_SAID.get(word, "the gate crashed, the row is not judged")
+        note(out_dir, "session_provenance.txt", f"no gate retry {cell_id(cell)} verdict={verdict} ({why}; the re-runs are off for this "
+             "list: its records stay as they were measured)")
+        print(f"gate off: {cell_id(cell)}: {verdict}, {why}; its records stay")
+
+
 def apply_gate(cell, out_dir, runs, deadline=None):
     """Judge a completed cell; quarantine + re-run ONCE if flagged (spread-rule
     as code, mac/iPhone parity). The retry is a consecutive block — disclosed
@@ -644,6 +703,7 @@ def apply_gate(cell, out_dir, runs, deadline=None):
     re-run expected to end past it is not started (defer_rerun): judged before
     the cooldown, and again after it and the thermal wait."""
     if not GATE_RETRY:
+        judge_only(cell, out_dir, runs)
         return
     verdict = gate_verdict(cell, out_dir, runs)
     if verdict == "GATE_ERROR":
@@ -656,18 +716,19 @@ def apply_gate(cell, out_dir, runs, deadline=None):
              "its other release: a block re-run would end that)")
         return
     quarantined = []
+    rest = max(GATE_COOLDOWN, block_rest(cell))
     if deadline is not None and deadline != float("inf"):
-        need = GATE_COOLDOWN + rerun_block_s(cell, runs)
+        need = rest + rerun_block_s(cell, runs)
         if time.time() + need > deadline:
             defer_rerun(cell, out_dir, runs, verdict, quarantined, need, deadline)
             return
-    print(f"gate: {verdict} — quarantine + cooldown {GATE_COOLDOWN}s, re-run once")
+    print(f"gate: {verdict} — quarantine + cooldown {rest}s, re-run once")
     for f in cell_records(cell, out_dir)[-runs * records_per_launch(cell):]:
         os.rename(f, f + ".attempt1")  # stays in raw for audit, outside the *.json glob
         quarantined.append(f + ".attempt1")
     note(out_dir, "session_provenance.txt",
          f"gate retry {cell_id(cell)} verdict={verdict} (block re-run, not interleaved)")
-    time.sleep(GATE_COOLDOWN)
+    time.sleep(rest)
     wait_nominal(out_dir)
     if deadline is not None and deadline != float("inf"):
         need = rerun_block_s(cell, runs)
@@ -713,7 +774,7 @@ def gate_plan(cells, out_dir):
         if verdict != "GATE_ERROR" and verdict.split()[0] in RETRY_VERDICTS:
             flagged.append(launch_label(cell))
     print(f"gate plan: re-run {len(flagged)} of {len(cells)} payload cells "
-          f"({GATE_COOLDOWN}s cooldown, then one block of its runs each)"
+          f"({GATE_COOLDOWN}s cooldown or the row's longer one, then one block of its runs each)"
           + (": " + " | ".join(flagged) if flagged else ""))
 
 
@@ -764,15 +825,30 @@ def round_place(schedule, rnd, place, of, made):
     return {**here, "leftOut": of - here["of"]} if of != here["of"] else here
 
 
+def cache_builders(payload):
+    """One row for each engine cache that the text rows of a list fill, as run_cell.py knows them apart: LiteRT-LM's by file, place of
+    compute, build and context, llama.cpp's on a GPU by file and build. [] without CACHES_FIRST."""
+    rows = {}
+    for c in payload if CACHES_FIRST is not None else ():
+        opts, litert = c["opts"], c["runtime"] == "litert-lm"
+        if counts_second_pass(c["runtime"], c["task"]) and (opts.get("backend") != "npu" if litert else opts.get("backend") == "gpu"):
+            rows.setdefault((c["runtime"], c["model_id"], *map(opts.get, ("file", "backend", "engine-build")),
+                             opts.get("context-tokens") if litert else None), c)
+    return list(rows.values())
+
+
 def round_schedule(anchors, payload, rounds):
     """One launch/cell/round; reversing the WHOLE order preserves triples. rounds None: the order of the normal mode, each
-    anchor row first as one block of its runs (round 0)."""
+    anchor row first as one block of its runs (round 0). With rounds, round 0 = the launches of CACHES_FIRST."""
     if rounds is None:
         order = [(0, c) for c in anchors] + [(rnd, c) for rnd, _, _, c in payload_schedule(payload)]
         yield from ((rnd, launch, c) for launch, (rnd, c) in enumerate(order, 1))
         return
     cells = anchors + payload
     launch = 0
+    for cell in cache_builders(payload):
+        launch += 1
+        yield 0, launch, cell
     for rnd in range(1, rounds + 1):
         for cell in (cells if rnd % 2 else list(reversed(cells))):
             launch += 1
@@ -830,7 +906,8 @@ def planned_command(cell, own_link=True, bench_phase=None, flat_build=None, phon
         engine_dir=engine_dir, ynnpack=ynnpack_option(opts),
         engine_build=opts.get("engine-build") or flat_build, bench_phase=bench_phase, regime=opts.get("regime", "cold"),
         drafter=opts.get("drafter"), drafter_dev=drafter_dev(cell),
-        two_pass=counts_second_pass(cell["runtime"], cell["task"]), ubatch=int(opts["ubatch"]) if opts.get("ubatch") else None)
+        two_pass=counts_second_pass(cell["runtime"], cell["task"]), ubatch=int(opts["ubatch"]) if opts.get("ubatch") else None,
+        phone=phone, passes=1 if cell.get("first_pass_only") else None)
     mask = phone_settings.cpu_mask(cell["runtime"], phone, CPU_MASK)
     affinity = f"taskset {mask} " if mask else ""
     env = launch_env(engine_dir, opts.get("backend"), cell["runtime"], phone)
@@ -849,10 +926,17 @@ def main():
     anchors, payload, skipped = parse_cells(cells_file)
     if rounds is None and any(c["task"].startswith("long-context-2048-gen256") for c in anchors + payload):
         ap.error("long-context-2048-gen256 requires opt-in ROUNDS=N")
+    longest = max((own_rest(c) for c in payload if c["task"].startswith("long-context-2048-gen256")), default=0)
+    if longest > COOLDOWN and "COOLDOWN" not in os.environ:
+        ap.error(f"with ROUNDS the rest before every launch is COOLDOWN ({COOLDOWN} s), and a row asks for {longest}: name COOLDOWN=")
+    if CACHES_FIRST is not None and (rounds is None or os.environ.get("BENCH_SITTING") == "1"):
+        ap.error("CACHES_FIRST is for ROUNDS=N without BENCH_SITTING: every other mode makes up for such a launch by itself")
     if args.dry_run:
         # no device call: exclude-on= resolves against the env's serial only
         anchors, payload, skipped_on = skip_on_device(anchors, payload, SERIAL)
         anchors, payload = (phone_settings.on_phone(rows, phone_settings.phone_of(SERIAL)) for rows in (anchors, payload))
+        if rounds is None:
+            name_first_pass_only(anchors, payload)
         for cell, reason in skipped:
             print(json.dumps({"skip": cell_id(cell), "reason": reason}))
         for cell, key, reason in skipped_on:
@@ -864,7 +948,7 @@ def main():
             if rounds is None and rnd:
                 rest, whose = rest_before(cell, before)
             else:  # ROUNDS and the anchor rows: COOLDOWN before every launch but the first
-                rest, whose = COOLDOWN if launch > 1 else 0, None
+                rest, whose = (COOLDOWN if rounds is None or rnd else CACHES_FIRST) if launch > 1 else 0, None
             before = own_rest(cell)
             command, binary, sampler = planned_command(cell, phone=phone)
             # a llama-bench row's run = two launches (run_cell.LLAMA_BENCH_PHASES): command = the first
@@ -889,8 +973,7 @@ def main():
     if os.environ.get("BENCH_TEST_LOCK_DIR") and SERIAL != "FAKESELF":
         ap.error("BENCH_TEST_LOCK_DIR is only for the FAKESELF selftest fixture")
     # One driver per device. Two campaigns interleaving on one phone poison
-    # BOTH sets of numbers (measured 2026-08-27: a contended anchor read 0.4
-    # tok/s against a clean 22-26, and a payload cell 5.0 against 25.9) — and
+    # BOTH sets of numbers, and
     # the round-robin runner outlives its last log line, so "looks finished"
     # is not finished. The lock makes the mistake impossible instead of rare.
     # Key the lock on the EFFECTIVE serial, not the raw env: with one device
@@ -907,6 +990,8 @@ def main():
     anchors, payload, skipped_on = skip_on_device(anchors, payload, lock_key)
     # which build and which step a row gets on this phone, the anchor row too
     anchors, payload = (phone_settings.on_phone(rows, phone_settings.phone_of(lock_key)) for rows in (anchors, payload))
+    if rounds is None:
+        name_first_pass_only(anchors, payload)
     payload, no_tool = leave_out(payload)
     lock_dir = os.environ.get("BENCH_LOCK_DIR") or os.environ.get("BENCH_TEST_LOCK_DIR", "/tmp")
     lock = open(os.path.join(lock_dir, f"edge-llm-bench-android-{lock_key}.lock"), "w")
@@ -937,6 +1022,10 @@ def main():
         print(line)
         with open(os.path.join(out_dir, "SKIPPED.txt"), "a") as fh:
             fh.write(line + "\n")
+    key = phone_settings.key_of(lock_key)
+    for cell in payload:
+        too_large(cell, out_dir, key)
+    payload = [c for c in payload if not left_out(c)]
     for cell in payload:
         no_file(cell, out_dir)
     payload = [c for c in payload if not left_out(c)]
@@ -961,8 +1050,9 @@ def main():
         print("no android cells in this file")
         return 0
 
+    named = list_copy.lay(os.path.abspath(cells_file), os.path.dirname(out_dir), ROOT, more=True)
     with open(os.path.join(out_dir, "session_provenance.txt"), "a") as fh:
-        fh.write(f"session start {time.strftime('%F %T')} cells={tilde(cells_file)} "
+        fh.write(f"session start {time.strftime('%F %T')} cells={named} "
                  f"cooldown={COOLDOWN}s\n")
     kept = keep_ortgenai_folders(anchors + payload, SERIAL)
     if kept:
@@ -1003,7 +1093,7 @@ def main():
                     return 2
                 continue
             if launch > 1:
-                time.sleep(min(COOLDOWN, max(0, deadline - time.time())) if sitting else COOLDOWN)
+                time.sleep(min(COOLDOWN, max(0, deadline - time.time())) if sitting else COOLDOWN if rnd else CACHES_FIRST)
             try:
                 gate_state = wait_nominal(out_dir)
             except (subprocess.CalledProcessError, subprocess.TimeoutExpired) as exc:
@@ -1024,7 +1114,7 @@ def main():
                 return 1
             note(out_dir, "launch_order.jsonl", json.dumps(
                 {"round": rnd, "launch": launch, "cell": cell_id(cell, True)}))
-            rc = run_cell_once(cell, out_dir, 1, rnd, launch, gate_state != "nominal")
+            rc = run_cell_once(cell, out_dir, 1, rnd, launch, gate_state != "nominal", builder=not rnd)
             failed |= bool(rc)
             if sitting:
                 if rc == 5:

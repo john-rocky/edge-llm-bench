@@ -1,0 +1,23 @@
+{
+ "_doc": "Model files above a phone's limit (tracked-models.json devices.<key>.max_file_bytes) that this phone runs all the same, by name. Empty = none; the limits themselves stay. One line = {phone, engine, place, file, bytes, sha256, allowed}: phone = the key in ops/dashboard-v1/schedule.json, engine = llama.cpp or litert-lm, place = cpu, gpu or npu, file = <repo>/<file>, allowed = \"YYYY-MM-DD\", the day since which it is let through. The same file in another place, or another content under the same name, is not let through: scripts/validate_cells.py matches phone, engine, place, file and bytes for the lists, and android/bench/run_cell.py compares the sha256 of the copy on the phone before the first launch.",
+ "files": [
+  {
+   "phone": "pixel8a",
+   "engine": "litert-lm",
+   "place": "cpu",
+   "file": "litert-community/gemma-4-E2B-it-litert-lm/gemma-4-E2B-it.litertlm",
+   "bytes": 2481831936,
+   "sha256": "3bbd6af6e175fec302cf1a0ebbbf13a0dd15a446215e20abec980042d9f27415",
+   "allowed": "2026-12-24"
+  },
+  {
+   "phone": "pixel8a",
+   "engine": "llama.cpp",
+   "place": "cpu",
+   "file": "unsloth/gemma-4-E2B-it-GGUF/gemma-4-E2B-it-Q4_K_M.gguf",
+   "bytes": 3106738272,
+   "sha256": "740185b21d22ceb83a11c3aa62ad5842ef32c70f6096d756bbee85a1e4ec34b8",
+   "allowed": "2026-12-24"
+  }
+ ]
+}

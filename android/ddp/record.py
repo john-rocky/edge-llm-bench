@@ -332,6 +332,7 @@ def records_for_execution(job, exec_dir, out_dir, meta):
     dev = {"modelIdentifier": props["ro.product.model"], "systemName": "Android",
            "systemVersion": props["ro.build.version.release"],
            "securityPatch": props["ro.build.version.security_patch"],
+           "systemBuild": "/".join(part.split(":")[0] for part in props["ro.build.fingerprint"].split("/")[3:5]),     # as device_probe names it
            "soc": props["ro.soc.model"], "product": props["ro.product.device"]}
     ddp_device = {"deviceId": job["deviceId"], "buildFingerprint": props["ro.build.fingerprint"],
                   "serialSha256": props["ro.serialnoSha256"]}

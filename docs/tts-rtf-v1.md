@@ -194,7 +194,7 @@ not been built again from that code.
   trajectory, the frame count and the audio therefore differ from the default
   row's; each row's RTF divides by its own audio seconds and each row carries its
   own round trip.
-- **Protocol for a comparison**: both rows in one sitting, interleaved
+- **Protocol for a comparison**: both rows in one session, interleaved
   (`scripts/tts_rtf_android.py … --interleave --pause 120 --wait-uncapped
   --warmup-rounds 1`: one unmeasured launch per row, then default, fast, default,
   fast, …, one launch each, 120 s before every launch, the launch gate also waits

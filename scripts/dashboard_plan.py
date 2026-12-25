@@ -31,13 +31,14 @@ def turn_began(entry, monday):
 
 
 def plan_entries(dev):
+    """The entries of the device's week. Not its "monthly" lists: only the week's models keep their room on a phone."""
     for field in ("parts", "split", "extra_cells"):
         yield from dev.get(field) or []
 
 
 def scheduled_entry(dev, cells_file, root):
     key = cells_key(cells_file, root)
-    for entry in plan_entries(dev):
+    for entry in [*plan_entries(dev), *(dev.get("monthly") or [])]:
         if any(key == cells_key(f, root) for f in [entry["cells"], *(entry.get("rungs") or [])]):
             return entry
     return None

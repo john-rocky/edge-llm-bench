@@ -5,13 +5,13 @@
 # in-process repetitions, two launches per run), LiteRT-LM GPU on v0.21.0-pregpu, context 2,048 for LiteRT-LM.
 # Models, files and rows: matrices/dashboard-protocol1024-v1-android.cells. ONNX Runtime GenAI and ExecuTorch have
 # their forced-prefill rows in matrices/native-benchmark-1024x256-v1.cells. The short-chat anchor stays a cold row.
-# Not on the Pixel 8a: the 4B class does not fit its 8 GB (exclude-on=, as in the lists it comes from).
+# Not on the Pixel 8a: use the device file limit (exclude-on=, as in the lists it comes from).
 # Free space: the files of the text half b1 (its min_free_gb = 10 holds).
 #   ./bench matrix matrices/dashboard-native-v1-android-b1.cells --platform android --campaign <date>-dashboard-native-v1-<phone>-b1-android
 
 android llama.cpp unsloth/Qwen3-0.6B-GGUF short-chat anchor=1 runs=3 file=Qwen3-0.6B-Q4_K_M.gguf
 
 # --- Qwen3-4B ---
-android litert-lm litert-community/Qwen3-4B native-benchmark-1024x256 backend=cpu regime=warm cooldown=300 file=qwen3_4b_mixed_int4.litertlm context-tokens=2048 exclude-on=pixel8a:pixel8a-8gb-4b-class-does-not-fit-swap-thrash
-android litert-lm litert-community/Qwen3-4B native-benchmark-1024x256 backend=gpu engine-build=v0.21.0-pregpu regime=warm cooldown=300 file=qwen3_4b_mixed_int4.litertlm context-tokens=2048 exclude-on=pixel8a:pixel8a-8gb-4b-class-does-not-fit-swap-thrash
-android llama.cpp unsloth/Qwen3-4B-GGUF native-benchmark-1024x256 cooldown=300 file=Qwen3-4B-Q4_K_M.gguf exclude-on=pixel8a:pixel8a-8gb-4b-class-does-not-fit-swap-thrash
+android litert-lm litert-community/Qwen3-4B native-benchmark-1024x256 backend=cpu regime=warm cooldown=300 file=qwen3_4b_mixed_int4.litertlm context-tokens=2048 exclude-on=pixel8a:pixel8a-model-over-size-limit
+android litert-lm litert-community/Qwen3-4B native-benchmark-1024x256 backend=gpu engine-build=v0.21.0-pregpu regime=warm cooldown=300 file=qwen3_4b_mixed_int4.litertlm context-tokens=2048 exclude-on=pixel8a:pixel8a-model-over-size-limit
+android llama.cpp unsloth/Qwen3-4B-GGUF native-benchmark-1024x256 cooldown=300 file=Qwen3-4B-Q4_K_M.gguf exclude-on=pixel8a:pixel8a-model-over-size-limit

@@ -105,7 +105,7 @@ targets:
       properties:
         CFBundleDisplayName: iOS LLM Bench
         CFBundleShortVersionString: "0.2.0"
-        CFBundleVersion: "1"
+        CFBundleVersion: "$(BENCH_APP_BUILD)"
         NSCameraUsageDescription: "Used to benchmark live vision-language model inference (VLM) on the camera feed."
         UILaunchScreen: {}
         UIRequiresFullScreen: false
@@ -125,6 +125,9 @@ targets:
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.iosllmbenchmark.benchmarkapp
+        # The number the phone reports for the installed app; 1 = a build without one. scripts/build_ios_apps.py sets the
+        # day and a count (20261224.1), so that the number alone says which app is on the phone.
+        BENCH_APP_BUILD: "1"
         CODE_SIGN_ENTITLEMENTS: BenchmarkApp.entitlements
         TARGETED_DEVICE_FAMILY: "1,2"
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon

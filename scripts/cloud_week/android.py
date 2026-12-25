@@ -59,22 +59,29 @@ def plan(ctx):
     kept = None if ctx.dry_run else read_doc(ctx.store, f"state/{ctx.run}/plan-{ctx.device}.json")
     if kept:
         return kept
-    path = ctx.settings["lists"][ctx.device]
+    pins, path = session.pins_now(ctx.store.now()), ctx.settings["lists"][ctx.device]
     rows, later, over = rows_of(path, ctx.settings["executorch"]), [], {}       # over = {model: its rows} of those the money does not pay for
-    if ctx.own_list and not ctx.settings.get("look"):      # a look has its few rows, whatever the setting models says
-        rows, later = release.first_models([row for row in release.taken_first(path, rows) if ctx.second_jobs or not release.is_second(row)],
-                                           settings.models_of(ctx.settings, ctx.device))
+
+    def requested(row):
+        return not release.is_second(row) or ctx.second_jobs and release.options(row)["turns"] not in ctx.aside
+
+    look = ctx.settings.get("look")
+    if look:        # its few rows, whatever the setting models says
+        rows = [row for runtime in look for row in first_look.short(rows, runtime)]
+    elif ctx.own_list:
+        rows = [row for row in release.taken_first(path, rows) if requested(row)]
+        rows, later = release.first_models(rows, settings.models_of(ctx.settings, ctx.device))
     if not rows:
         raise SystemExit(f"{path}: no Android row")
     bin_dir = os.environ.get("BENCH_ANDROID_BIN_DIR") or run_cell.ANDROID_BIN_DIR
     rows, extra, versions, lost, dropped = release.prepare(rows, ctx, bin_dir)
-    rows = release.set_aside(rows, ctx)
+    rows = release.legacy_rows(rows, ctx)
     listed, unread = listed_files(path, rows)
     if ctx.patient and (waits := [exc for exc in unread.values() if exc.heals]):
         raise StoreError(str(waits[0]))         # the next call may get it
     args = SimpleNamespace(bin_dir=bin_dir, job_timeout=3600, jobs_per_session=1, dry_run=True, litert_only=False,
                            engine_build=None, files=listed, bucket=ctx.settings["bucket"], project=ctx.settings["project"])
-    gone, look = {}, ctx.settings.get("look")       # gone = {cloud.plain(row): why its file cannot be had}
+    gone = {}       # cloud.plain(row): why its file cannot be had
 
     def leave_out(more, why):
         """These rows, and with each the other row of its pair. The phone stops when none is left, or when what is missing is no row's file."""
@@ -124,12 +131,13 @@ def plan(ctx):
             part["pinned_only"] = short[part["name"]]
     unpaid = [row for lines in over.values() for row in lines]
     notes = [row for row in rows_of(path, ctx.settings["executorch"], notes=True) if release.label_of(row) in set(map(release.label_of, rows))
-             and (ctx.second_jobs or not release.is_second(row))]
+             and requested(row)]
     dropped = [skip for skip in dropped if release.label_of(skip["row"]) in set(map(release.label_of, rows))]
-    if dropped:
-        ctx.less.append([False, f"{len(dropped)} row{'s' * (len(dropped) > 1)} with a new release or a build of your own cannot be measured on {ctx.device}: "
-                                f"{dropped[0]['reason']}."])
-    planned = {"parts": parts, "device_name": p["device"].get("display", ctx.device), "extra_pins": extra, "beside": versions,
+    crowded = [row for row in dropped if row["reason"] not in lost]        # a build that is not to be had is said by itself
+    if crowded:
+        ctx.less.append([False, f"{len(crowded)} row{'s' * (len(crowded) > 1)} with a new release or a build of your own cannot be measured on {ctx.device}: "
+                                f"{crowded[0]['reason']}."])
+    planned = {"parts": parts, "device_name": p["device"].get("display", ctx.device), "pins": pins, "extra_pins": extra, "beside": versions,
                "skips": [*dropped, *({"row": cell["row"], "reason": REASONS.get(why, why.replace("-", " "))} for cell, why, _ in p["skips"]),
                          *({"row": row, "reason": gone[cloud.plain(row)]} for row in rows if cloud.plain(row) in gone),
                          *({"row": row, "reason": cloud.OVER_BEFORE.format(ctx.cloud.limit)} for row in unpaid),
@@ -233,8 +241,11 @@ def why_not(cell, part, result, records, ddp):
     tells them apart, and in one job the names differ."""
     mine = {name: r for name, r in records if r["conditions"]["ddp"]["sessionId"] == result["session"]
             and re.match(re.escape(cell["stem"]) + r"_\d{4}-\d\d-\d\dT", name)}
-    out = [build_summary.why_no_number(os.path.join(os.path.dirname(ddp), "app-path-android", name), r) for name, r in mine.items()
-           if (r.get("metrics") or {}).get("decodeTokensPerSecond") or (r.get("metrics") or {}).get("promptTokensPerSecond")]
+    speeds = {name: r for name, r in mine.items()
+              if (r.get("metrics") or {}).get("decodeTokensPerSecond") or (r.get("metrics") or {}).get("promptTokensPerSecond")}
+    # a launch that does its task twice is in a number with one of the two passes, and its records name that one
+    out = [build_summary.why_no_number(os.path.join(os.path.dirname(ddp), "app-path-android", name), r) for name, r in speeds.items()
+           if r["conditions"].get("countedPass") in (None, r["conditions"].get("iterationIndex"))]
     if out:
         return session.no_run_counts(out) or session.why_no_cell([(os.path.join(os.path.dirname(ddp), "app-path-android", name), r) for name, r in mine.items()])
     if result["state"] != "complete" and not mine:
@@ -245,4 +256,5 @@ def why_not(cell, part, result, records, ddp):
     codes = [open(p).read().strip() for p in sorted(glob.glob(os.path.join(outputs, side, "run*.exit"), recursive=True))]
     return (next((t for t in told if "failed" in t or "time limit" in t), "") or
             (f"every run failed, exit code {codes[0]}" if any(c != "0" for c in codes) else "") or
-            next(iter(told), "") or "it ran and printed no speed")
+            next(iter(told), "") or
+            ("only the first answer of a launch printed a speed, and the second one counts" if speeds else "it ran and printed no speed"))

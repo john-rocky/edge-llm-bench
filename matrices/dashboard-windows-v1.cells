@@ -3,7 +3,7 @@
 # rule as everywhere: a row's file= is what it measures, and each arm's file is its own (quant-per-arm-rule).
 # runs=4 where a new invocation's run 1 is not admitted (firstEver: it writes the engine's or the driver's cache), so that
 # three count: every LiteRT-LM, Vulkan and CUDA row. The llama.cpp CPU rows write none and have runs=3. Every run does
-# the task several times in one process (--passes: five on 2026-12-23, two before it); methodology/fairness-rules.md
+# the task several times in one process (--passes: five in the week's job and on 2026-12-23, two before it); methodology/fairness-rules.md
 # cold-warm-split says which pass counts. The model blocks run light to heavy, in the order of dashboard-text-v1.cells. The runner rests 30 s
 # between runs and takes no cooldown= (windows/run_job.ps1 -BetweenRunsSeconds), the 4B rows included.
 #

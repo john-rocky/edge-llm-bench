@@ -17,7 +17,8 @@ SCRIPTS = Path(__file__).resolve().parent
 TASK = "native-benchmark-1024x256"
 RUNNER = ("bench_matrix_iphone.sh", "lib/matrix_common.sh", "validate_cells.py", "cell_gate.py", "import_native_benchmark.py",
           "import_iphone_native.py", "phone_host_gate.py", "iphone_screen.py", "iphone_store.py", "prefetch_models.py",
-          "measured_files.py", "record_conditions.py", "model_bits.py", "bench_common.py")
+          "measured_files.py", "record_conditions.py", "model_bits.py", "bench_common.py",
+          "list_copy.py", "stored_reply.py", "run_flags.py", "../android/bench/parsers.py")
 
 # Stand-in for 'devicectl device': the app writes files while launched, while
 # host files only appear on copy. The last call's second file appears one pull late.
@@ -136,6 +137,26 @@ class TaskBackend(unittest.TestCase):
             self.assertEqual(record_runtimes, ["llama.cpp-cpu", "llama.cpp", "llama.cpp"])
 
 
+    def test_a_loop_in_a_hot_capture(self):
+        """The hot capture is measured again; the loop of the one that stands is flagged, and nothing is measured for it."""
+        with tempfile.TemporaryDirectory() as temp:
+            matrix, plan = Path(temp) / "test.cells", Path(temp) / "plan.tsv"
+            matrix.write_text("ios llama.cpp org/m short-chat runs=3\nios llama.cpp org/n short-chat runs=3\n")
+            plan.write_text("llama.cpp org/m short-chat\t60\tHOT fair,fair,fair\t60\tDEGENERATE 3\n"
+                            "llama.cpp org/n short-chat\t60\tDEGENERATE 2\t60\tOK\n")
+            env = dict(os.environ, BENCH_UDID="fixture", CAMPAIGN="fixture", TMPDIR=temp,
+                       DRY_RUN="1", DRY_RUN_PLAN=str(plan), BENCH_GATE_DEADLINE="", CATALOG_JSON="")
+            result = subprocess.run(["bash", str(SCRIPTS / "bench_matrix_iphone.sh"), "run", str(matrix)],
+                                    env=env, capture_output=True, text=True, timeout=120)
+            self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+            self.assertEqual(result.stdout.count("re-run once ==="), 1, result.stdout)
+            folder = next(line.split(": ", 1)[1] for line in (result.stdout + result.stderr).splitlines()
+                          if line.startswith("DRY-RUN campaign dir"))
+            flagged = [line for line in Path(folder, "FLAGGED.txt").read_text().splitlines() if line]
+            self.assertEqual([(line.split()[2], line.split("verdict='")[1].split("'")[0]) for line in flagged],
+                             [("org/m", "DEGENERATE 3"), ("org/n", "DEGENERATE 2")])
+
+
 class AttachedNative(unittest.TestCase):
     def test_a_good_benchmark_without_a_chat_record_is_imported(self):
         """The short chat of a model fails (its engine is not created) while its native benchmark runs: the record takes
@@ -230,6 +251,7 @@ class AttachedNative(unittest.TestCase):
             root = Path(temp)
             scripts = root / "scripts"
             (scripts / "lib").mkdir(parents=True)
+            (root / "android/bench").mkdir(parents=True)
             for f in RUNNER:
                 shutil.copy2(SCRIPTS / f, scripts / f)
             swift = "ios/BenchmarkApp/Sources/Runtimes/CoreAIRuntime.swift"
@@ -271,6 +293,8 @@ class AttachedNative(unittest.TestCase):
             self.assertFalse([p.name for p in root.glob("tmp.*") if p.is_file()], "the pull's memory is left behind")
             out = root / "results/raw/fixture"
             self.assertTrue((out / "native_pull.log").is_file(), result.stdout + result.stderr)
+            self.assertIn("cells: test.cells", (out / "session_provenance.txt").read_text().splitlines())
+            self.assertEqual((out / "list.cells").read_text(), matrix.read_text().replace(" \n", "\n"), "the rows as they were run")
             audit = (out / "native_pull.log").read_text()
             self.assertIn("litert-lm-cpu org/m " + TASK + " records=1/2 missing=1", audit)
             self.assertIn("NATIVE_IMPORTED", audit)
@@ -299,6 +323,7 @@ class AttachedNative(unittest.TestCase):
                 root = Path(temp)
                 scripts = root / "scripts"
                 (scripts / "lib").mkdir(parents=True)
+                (root / "android/bench").mkdir(parents=True)
                 for f in RUNNER:
                     shutil.copy2(SCRIPTS / f, scripts / f)
                 (root / "phone").mkdir()
@@ -338,6 +363,7 @@ class AttachedNative(unittest.TestCase):
             with self.subTest(name), tempfile.TemporaryDirectory() as temp:
                 root = Path(temp)
                 (root / "scripts/lib").mkdir(parents=True)
+                (root / "android/bench").mkdir(parents=True)
                 for f in RUNNER:
                     shutil.copy2(SCRIPTS / f, root / "scripts" / f)
                 (root / "phone").mkdir()

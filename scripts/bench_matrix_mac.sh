@@ -42,8 +42,15 @@
 # are not staged is SKIPPED with its reason; the post-capture gate applies as for
 # yardstick cells. A line with beside=<tag> runs that release instead of the pin
 # (BENCH_EXECUTORCH_TAG=<tag>: .build/executorch-<tag>[-<backend>]/; its binaries' sha256
-# stamped through ops/beside-pins.json as BENCH_EXTRA_PINS) into its own capture file;
-# a beside= line of any other runtime is SKIPPED (reason beside-not-supported).
+# stamped through ops/beside-pins.json as BENCH_EXTRA_PINS) into its own capture file.
+#
+# beside=<tag> on a litert-lm, llama.cpp or mlx-swift line (docs/dashboard-cells-v1.md, "Two Mac programs in one
+# session"): a second yardstick that holds that version (`./bench setup mac --beside <tag>`; MLX Swift and llama.cpp:
+# scripts/build_mac_beside.py) runs right after the pinned line above it, in the order old new new old (LiteRT-LM on the
+# GPU with a long prompt: old new new old old new), and scripts/mac_beside.py decides whether the pair counts.
+# The pinned line runs and is judged as if the beside line were not there; whatever stops the pair is a line of
+# BESIDE.txt, never of FAILURES.txt. All pairs of one run together take at most BENCH_BESIDE_MINUTES (default 51).
+# A beside= line of any other runtime is SKIPPED (reason beside-not-supported).
 #
 # onnxruntime-genai cells (docs/ortgenai-arm-v1.md): scripts/ortgenai_mac.py in
 # its own venv ($ORTGENAI_PYTHON, default ~/.venvs/ortgenai-0.17.1/bin/python; a
@@ -101,6 +108,12 @@ OUT="${BENCH_OUT_DIR:-${BENCH_RAW_ROOT:-$REPO/results/raw}/$CAMPAIGN}"
 UZU_PYTHON="${UZU_PYTHON:-python3}"
 UZU_MODEL_DIR="${UZU_MODEL_DIR:-$REPO/models/uzu}"
 ET_PYTHON="${ET_PYTHON:-python3}"
+# Seconds the beside pairs of this run may still take. The default holds every pair of one newer release in the page's text
+# parts (matrices/dashboard-text-v1-mac-{t,u,a,b}.cells: 46.6 minutes at most) and 10 % more. The lists with prompts up to
+# 31,744 tokens or cooldowns of 300 s would take hours: there the pairs run that fit. The sitting's place in the queue has the
+# same number (dashboard_job.py BESIDE_MINUTES).
+BESIDE_LEFT=$(( ${BENCH_BESIDE_MINUTES:-51} * 60 ))
+LAST_SLUG="" LAST_SECS=0   # the yardstick line that ran last in this run and passed, and how long its launch took
 ORTGENAI_PYTHON="${ORTGENAI_PYTHON:-$HOME/.venvs/ortgenai-0.17.1/bin/python}"
 LITERTLM_NPU_PYTHON="${LITERTLM_NPU_PYTHON:-/Volumes/NVWORK/work/lm021-npu/bin/python}"
 DRY_RUN=0
@@ -289,7 +302,9 @@ run_ys_cell(){
   local -a to=()
   local -a launch_env=()
   model_launch_env
-  command -v gtimeout >/dev/null && to=(gtimeout "${CELL_TIMEOUT:-1800}")
+  # --foreground: the engine stays in this runner's process group. In a group of its own it would go on measuring, up to
+  # CELL_TIMEOUT, when the runner is stopped or the job's own time limit ends it. One that ignores its end is killed.
+  command -v gtimeout >/dev/null && to=(gtimeout --foreground --kill-after=10 "${CELL_TIMEOUT:-1800}")
   if [ "$rt" = "litert-lm" ] && [ "$backend" = "cpu" ]; then
     to=(run_ys_cpu_cell ${to[@]+"${to[@]}"})
   fi
@@ -447,7 +462,7 @@ run_ort_cell(){
 mac_cells(){
   # Use the side arm's own name for binary selection, capture and FAILURES.txt
   # (session_check never counts its records towards the yardstick's litert-lm).
-  # A beside= line of a runtime other than executorch and mlx-lm is dropped here, before the yardstick
+  # A beside= line of a runtime that has no second version here is dropped, before the yardstick
   # check, the dry run and the round list read the cells (its reason on stderr = SKIPPED.txt).
   # So is a line whose model files are not here: BENCH_CELLS_LEFT_OUT names a file with "<line><tab><what it lacks>"
   # each (scripts/prefetch_models.py --left-out). It is no failure: scripts/not_run.py.
@@ -455,9 +470,9 @@ mac_cells(){
     BEGIN { out = ENVIRON["LEFT_OUT"]; if (out != "") while ((getline l < out) > 0) { i = index(l, "\t"); lacks[substr(l, 1, i - 1)] = substr(l, i + 1) } }
     { sub(/\r$/, "") }
     $0 in lacks { print "CELL_NO_FILE mac " $0 " | " lacks[$0] > "/dev/stderr"; next }
-    $1 != "executorch" && $1 != "mlx-lm" && / beside=[^ ]+/ {
+    $1 !~ /^(executorch|mlx-lm|litert-lm|llama\.cpp|mlx-swift)$/ && / beside=[^ ]+/ {
       b = $0; sub(/.* beside=/, "", b); sub(/ .*/, "", b)
-      print "SKIPPED " $1 " " $2 " " $3 " beside=" b " reason=beside-not-supported (executorch and mlx-lm only on the Mac)" > "/dev/stderr"
+      print "SKIPPED " $1 " " $2 " " $3 " beside=" b " reason=beside-not-supported (no second version of this runtime on the Mac)" > "/dev/stderr"
       next }
     $1 == "litert-lm" && / backend=npu( |$)/ { $1 = "litert-lm-npu" }
     { print }'
@@ -489,7 +504,7 @@ leg_setup(){ # once, in cmd_run: declare when a window is open and the cell form
 }
 leg_open(){ # -> a handle on stdout (empty when off); the mark lives while this runner lives
   [ "$LEG_MARK_ON" = 1 ] || return 0
-  local h; h=$(python3 "$LEG_MARK" cell-open --label "${CAMPAIGN:-$(basename "$OUT")}" --leg "$slug" --pid $$ 2>/dev/null) || true
+  local h; h=$(python3 "$LEG_MARK" cell-open --label "${CAMPAIGN:-$(basename "$OUT")}" --leg "${slug##*/}" --pid $$ 2>/dev/null) || true
   echo "leg mark open: $slug handle=${h:-none} $(date +%T)" >&2
   printf '%s' "$h"
 }
@@ -503,6 +518,98 @@ marked(){ # <command...>: one capture that run_capture does not start, under a m
   "$@" || rc=$?
   leg_close "$leg"
   return "$rc"
+}
+
+beside_step(){ # turns|plan|close|refuse <arguments>: one step of a pair (scripts/mac_beside.py); 0 = go on, 75 = refused there
+  # A step that ends in any other way leaves its line here: no pair disappears without a word (bash dynamic scope: run_cell).
+  local step="$1" rc=0; shift
+  python3 "$REPO/scripts/mac_beside.py" "$step" --out "$OUT" --runtime "$rt" --tag "$beside" --model "$mid" --task "$task" \
+    --backend "$backend" --slug "${slug%_beside*}" "$@" || rc=$?
+  case "$rc" in
+    0|75) ;;
+    *) echo "REFUSED $rt $mid $task beside=$beside reason=check-failed (mac_beside.py $step ended with exit $rc)" \
+         | tee -a "$OUT/BESIDE.txt" >&2 ;;
+  esac
+  return "$rc"
+}
+
+beside_leg(){ # <capture name> <CELL_TIMEOUT> [NAME=VALUE ...]: one launch of the pair, in a shell of its own
+  # Its program, versions file, cache folder and capture name end with this shell, so no later line can meet them.
+  ( slug="$1"; export CELL_TIMEOUT="$2"; shift 2
+    for setting in ${@+"$@"}; do
+      case "$setting" in YS=*) YS="${setting#YS=}" ;; *) export "${setting?}" ;; esac
+    done
+    run_capture )
+}
+
+beside_cache_home(){ # -> where the new version's own cache folders lie: on the disk the pinned program's caches are on
+  local home=""
+  [ ! -f "$(dirname "$YS")/BUNDLE.sha256" ] || home="${BENCH_LITERT_CACHE_DIR:-}"
+  [ -n "$home" ] || home="$(getconf DARWIN_USER_TEMP_DIR 2>/dev/null)" || home="${TMPDIR:-/tmp}"
+  printf '%s' "${home%/}"
+}
+
+drop_left_beside_caches(){ # a runner that was killed left its folder, as large as a model: its name has the runner's pid
+  local folder pid
+  for folder in "$(beside_cache_home)"/beside-caches.*; do
+    pid="${folder##*/beside-caches.}" pid="${pid%%.*}"
+    if [ -d "$folder" ] && [ -n "$pid" ] && ! kill -0 "$pid" 2>/dev/null; then find "$folder" -depth -delete; fi
+  done
+  return 0
+}
+
+run_beside_pair(){
+  # The beside= line of a runtime of the yardstick, right after its pinned line: old (that line) new new old, and for some
+  # lines old new once more (mac_beside.py turns).
+  # bash dynamic scope: rt/mid/task/task_arg/runs/extra/cool/slug/beside are run_cell locals.
+  local pinned="${slug%_beside*}" name="beside/$slug" program="" stamp="" caches="" began=$SECONDS rc=0 leg bound turns need
+  local -a legs
+  if [ "${rounds:-1}" -gt 1 ]; then
+    beside_step refuse --why round-mode --text "a round-mode run has its own order"; return
+  elif [ "$LAST_SLUG" != "$pinned" ]; then
+    beside_step refuse --why pinned-line --text "its pinned line did not run and pass right before it in this run"; return
+  fi
+  turns="$(beside_step turns)" || return
+  legs=($turns)   # plain words; a here-string would need room on the disk
+  need=$(( ${#legs[@]} * (cool + LAST_SECS) ))
+  if [ "$need" -gt "$BESIDE_LEFT" ]; then
+    beside_step refuse --why no-time \
+      --text "${#legs[@]} more launches take about $need s and the pairs of this run have $BESIDE_LEFT s left"; return
+  fi
+  local -a programs=(--runs "$runs" --program "$YS" --pins "$BENCH_ENGINE_PINS_FILE")
+  if stamp="$(beside_step plan "${programs[@]}")"; then
+    program="${stamp%%$'\n'*}" stamp="${stamp#*$'\n'}"   # its two lines: the second program, the versions file it stamps from
+    # The new version builds its own caches, in a folder of its own: neither version reads the other's.
+    caches="$(mktemp -d "$(beside_cache_home)/beside-caches.$$.XXXXXX")" || {
+      beside_step refuse --why no-folder --text "no folder for the new version's caches"; return; }
+    for leg in "${legs[@]}"; do
+      log "cooldown ${cool}s"; sleep "$cool"
+      bound=$(( BESIDE_LEFT - (SECONDS - began) ))
+      [ "$bound" -gt 0 ] || { rc=1; break; }   # `close` says which launch is missing
+      # A program that hangs costs its own pair: without this it would take the time of every other runtime's pairs too.
+      [ "$bound" -lt "$(( 3 * LAST_SECS + 60 ))" ] || bound=$(( 3 * LAST_SECS + 60 ))
+      [ "$bound" -lt "${CELL_TIMEOUT:-1800}" ] || bound="${CELL_TIMEOUT:-1800}"
+      log "BESIDE $rt $beside / $mid / $task: $leg of old ${legs[*]//[0-9]/} ($(date +%H:%M:%S))"
+      case "$leg" in
+        old*) beside_leg "$name.$leg" "$bound" || rc=1 ;;
+        *) beside_leg "$name.$leg" "$bound" "YS=$program" "BENCH_ENGINE_PINS_FILE=$stamp" \
+             "BENCH_LITERT_CACHE_DIR=$caches" || rc=1 ;;
+      esac
+      [ "$rc" = 0 ] || break
+    done
+    beside_step close "${programs[@]}"
+    find "$caches" -depth -delete
+  fi
+  BESIDE_LEFT=$(( BESIDE_LEFT - (SECONDS - began) ))
+}
+
+beside_programs(){ # <cells file>: the second programs its beside lines name, fetched before the first line runs
+  local tags got
+  tags="$(mac_cells "$1" 2>/dev/null | awk '$1 ~ /^(litert-lm|llama\.cpp|mlx-swift)$/ && match($0, / beside=[^ ]+/) {
+                                           print substr($0, RSTART + 8, RLENGTH - 8) }')"
+  [ -n "$tags" ] || return 0
+  got="$(python3 "$REPO/scripts/mac_beside.py" fetch --out "$OUT" $tags)" || return 0
+  [ "${got:-0}" = 0 ] || first=0   # a download and a first start just ran: the first line gets its cooldown
 }
 
 run_mlxlm_cell(){
@@ -679,7 +786,7 @@ run_cell(){
   # One cell (one line of the cells file) in round $1. bash dynamic scope:
   # `first` and OUT/YS come from cmd_run; rt/mid/task/task_arg/runs/extra/slug
   # are read by run_ys_cell.
-  local round="$1" line="$2"
+  local round="$1" line="$2" pair=0 took
   local rt mid task rest
   read -r rt mid task rest <<<"$line"
   read -r -a opts <<<"${rest:-}"
@@ -706,6 +813,8 @@ run_cell(){
   [ -n "$ctx" ] && slug="${slug}_ctx${ctx}"
   # a beside= line is another release of the same cell: its own capture file
   [ -n "$beside" ] && slug="${slug}_beside$(echo "$beside" | tr '.' '_')"
+  case "$rt:$beside" in *:) ;; litert-lm:*|llama.cpp:*|mlx-swift:*) pair=1 ;; esac
+  [ "$pair" = 1 ] || LAST_SLUG=""
 
   if [ "$rt" = "uzu" ]; then
     local uzu_file recipe thinking
@@ -833,11 +942,17 @@ run_cell(){
     esac
   fi
   if [ "$DRY_RUN" = 1 ]; then
+    if [ "$pair" = 1 ]; then
+      python3 "$REPO/scripts/mac_beside.py" plan --dry-run --out "$OUT" --runtime "$rt" --tag "$beside" --model "$mid" \
+        --task "$task" --backend "$backend" --slug "${slug%_beside*}" --runs "$runs" --program "$YS" --pins "$BENCH_ENGINE_PINS_FILE"
+      return
+    fi
     dry_run_ys_cell
     return
   fi
 
-  [ "$first" = 1 ] && first=0 || { log "cooldown ${cool}s"; sleep "$cool"; }
+  # a pair has a cooldown before each of its launches (run_beside_pair)
+  [ "$pair" = 1 ] || { [ "$first" = 1 ] && first=0 || { log "cooldown ${cool}s"; sleep "$cool"; }; }
 
   if [ "$rt" = "core-ai" ]; then
     case "$task" in
@@ -901,10 +1016,6 @@ run_cell(){
     # the post-capture gate of the yardstick cells (below), on this cell's JSONL
     if [ -f "$OUT/${slug}.jsonl" ] && [ "${GATE_RETRY:-1}" = "1" ]; then
       gate="$(python3 "$REPO/scripts/cell_gate.py" --runs "$runs" --jsonl "$OUT/${slug}.jsonl")" || true
-      case "$gate" in DEGENERATE*)
-        echo "GATE_FAIL $rt $mid $task verdict='$gate' (output is a repetition loop — not retried; the rate is not a measurement)" \
-          | tee -a "$OUT/FLAGGED.txt" ;;
-      esac
       case "$gate" in HOT*|SPREAD*|DEAD*|COLLAPSE*)
         log "gate: $gate — quarantine + cooldown ${GATE_COOLDOWN:-180}s, re-run once"
         mv "$OUT/${slug}.jsonl" "$OUT/${slug}.jsonl.attempt1"
@@ -914,8 +1025,10 @@ run_cell(){
         case "$gate2" in HOT*|SPREAD*|DEAD*|COLLAPSE*)
           echo "GATE_FAIL $rt $mid $task first='$gate' retry='$gate2' (retry kept; ⚠ downstream)" \
             | tee -a "$OUT/FLAGGED.txt" ;;
-        esac ;;
+        esac
+        gate="$gate2" ;;
       esac
+      flag_loop "$gate"
     fi
     return
   fi
@@ -1008,12 +1121,30 @@ run_cell(){
     task_arg="short-chat" ;;
   esac
 
+  if [ "$pair" = 1 ]; then
+    run_beside_pair
+    LAST_SLUG=""
+    return
+  fi
   log "CELL $rt / $mid / $task${backend:+ backend=$backend}${ctx:+ ctx=$ctx} runs=$runs round=$round ($(date +%H:%M:%S))"
-  if ! run_capture; then
+  took=$SECONDS
+  if run_capture; then
+    LAST_SLUG="$slug"
+  else
     echo "FAIL $rt $mid $task${backend:+ backend=$backend}${ctx:+ ctx=$ctx} round=$round" >> "$OUT/FAILURES.txt"
   fi
+  LAST_SECS=$(( SECONDS - took ))
   post_capture_gate
   case "$rt:$task" in core-ai:native-benchmark-*) native_import ;; esac
+}
+
+# A re-run repeats a reply that repeats itself: the capture is flagged and kept, never retried. Asked last, of the capture that
+# stands. The tables keep the number with the reason beside it, in no order (scripts/stored_reply.py). rt/mid/task are run_cell's.
+flag_loop(){ # <verdict>
+  case "$1" in DEGENERATE*)
+    echo "GATE_FAIL $rt $mid $task verdict='$1' (the reply repeats itself — not retried, a re-run repeats it too)" \
+      | tee -a "$OUT/FLAGGED.txt" ;;
+  esac
 }
 
 post_capture_gate(){
@@ -1025,12 +1156,6 @@ post_capture_gate(){
   local gate gate2
   if [ -f "$OUT/${slug}.jsonl" ] && [ "${GATE_RETRY:-1}" = "1" ]; then
     gate="$(python3 "$REPO/scripts/cell_gate.py" --runs "$runs" --jsonl "$OUT/${slug}.jsonl")" || true
-    case "$gate" in DEGENERATE*)
-      # A repetition loop reproduces on re-run: flag it, keep the capture,
-      # never read its rate as a speed (cell_gate.py; the 2026-09-08 finding).
-      echo "GATE_FAIL $rt $mid $task verdict='$gate' (output is a repetition loop — not retried; the rate is not a measurement)" \
-        | tee -a "$OUT/FLAGGED.txt" ;;
-    esac
     case "$gate" in HOT*|SPREAD*|DEAD*|COLLAPSE*)
       log "gate: $gate — quarantine + cooldown ${GATE_COOLDOWN:-180}s, re-run once"
       mv "$OUT/${slug}.jsonl" "$OUT/${slug}.jsonl.attempt1"
@@ -1040,8 +1165,10 @@ post_capture_gate(){
       case "$gate2" in HOT*|SPREAD*|DEAD*|COLLAPSE*)
         echo "GATE_FAIL $rt $mid $task first='$gate' retry='$gate2' (retry kept; ⚠ downstream)" \
           | tee -a "$OUT/FLAGGED.txt" ;;
-      esac ;;
+      esac
+      gate="$gate2" ;;
     esac
+    flag_loop "$gate"
   fi
 }
 
@@ -1065,10 +1192,12 @@ cmd_run(){
   fi
   guard
   comparison_write_target "$OUT" "$OUT/session_provenance.txt" "$OUT/SKIPPED.txt" \
-    "$OUT/FAILURES.txt" "$OUT/FLAGGED.txt" "$OUT/host_load.log" || return 2
+    "$OUT/FAILURES.txt" "$OUT/FLAGGED.txt" "$OUT/host_load.log" "$OUT/list.cells" || return 2
   mkdir -p "$OUT"
   leg_setup
-  { sw_vers; date "+session start %F %T"; echo "cells: $cells_file"; } >> "$OUT/session_provenance.txt"
+  local shown   # a published record names no folder of this computer
+  shown="$(python3 "$REPO/scripts/list_copy.py" lay "$cells_file" "$OUT")" || shown="${cells_file##*/}"
+  { sw_vers; date "+session start %F %T"; echo "cells: $shown"; } >> "$OUT/session_provenance.txt"
 
   local -a cell_lines=()
   local line
@@ -1089,6 +1218,8 @@ cmd_run(){
     GATE_RETRY=0
   fi
   local first=1 round k idx n=${#cell_lines[@]}
+  drop_left_beside_caches
+  beside_programs "$cells_file"
   for round in $(seq 1 "$rounds"); do
     if [ "$rounds" -gt 1 ]; then
       log "ROUND $round/$rounds ($(date +%H:%M:%S), $(uptime | sed 's/.*load/load/'))"
@@ -1111,6 +1242,7 @@ cmd_run(){
   log "campaign dir: $OUT"
   [ -f "$OUT/FAILURES.txt" ] && { echo "failures (failed-runs-stay — keep in the table):"; cat "$OUT/FAILURES.txt"; }
   [ -f "$OUT/SKIPPED.txt" ] && { echo "skipped:"; cat "$OUT/SKIPPED.txt"; }
+  [ -f "$OUT/BESIDE.txt" ] && { echo "new releases beside the pinned ones:"; cat "$OUT/BESIDE.txt"; }
   exit 0
 }
 

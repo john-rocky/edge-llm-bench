@@ -1,8 +1,0 @@
-launch	ended_jst	setting	model	task	prompt_tok_s	reply_tok_s	whole_s	battery_c	lowest_clock_limit_pct	log
-1	16:04:39	U	Qwen3 0.6B	a look, not counted				31.0	100	logs/01-qwen3-0.6b-look-U.txt
-2	16:06:58	A	Qwen3 0.6B	long-context-1024-gen256	49.6	20.3	39.93	30.6	100	logs/02-qwen3-0.6b-1k-A.txt
-3	16:09:11	B	Qwen3 0.6B	long-context-1024-gen256	63.2	19.2	34.77	30.8	100	logs/03-qwen3-0.6b-1k-B.txt
-4	16:11:17	U	Qwen3 0.6B	long-context-1024-gen256	84.4	20.5	28.54	31.3	100	logs/04-qwen3-0.6b-1k-U.txt
-5	16:13:25	U	Qwen3 0.6B	long-context-1024-gen256	83.6	20.4	28.76	31.7	100	logs/05-qwen3-0.6b-1k-U.txt
-6	16:15:37	B	Qwen3 0.6B	long-context-1024-gen256	63.0	19.0	34.98	32.0	100	logs/06-qwen3-0.6b-1k-B.txt
-7	16:17:57	A	Qwen3 0.6B	long-context-1024-gen256	49.3	20.3	40.10	32.4	100	logs/07-qwen3-0.6b-1k-A.txt

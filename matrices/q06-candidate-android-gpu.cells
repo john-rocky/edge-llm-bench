@@ -1,6 +1,6 @@
-# 2026-10-19 Qwen3 0.6B candidate, Android GPU (one sitting per device; the CPU pairs are matrices/q06-candidate-android-cpu.cells,
-# split so each sitting stays within an hour: the morning's six-row file of the same model took 57 min on the Galaxy S26 and
-# 63 min on the Pixel 8a). The current Hub file Qwen3-0.6B_dynamic_wi4b32_afp32.litertlm (Hub a3c5d805) beside a local
+# Qwen3 0.6B candidate on Android GPUs, 2026-10-19. Run one session per device.
+# Run the CPU pairs separately with matrices/q06-candidate-android-cpu.cells.
+# Compare the current Hub file Qwen3-0.6B_dynamic_wi4b32_afp32.litertlm (Hub a3c5d805) with a local
 # candidate (the same file's 2026-08-05 revision, Hub 8414150f, with the current file's LlmMetadata; sha256
 # e6bf25c0cf7e1a09d19fc6ad716072bb5b8ac96a0eca75075a69f7ce8c1a8f91), same options row by row, the current file first in
 # each pair (docs/dashboard-cells-v1.md "Qwen3 0.6B candidate (2026-10-19)"). Not a dashboard file: the candidate is not

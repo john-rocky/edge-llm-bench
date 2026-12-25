@@ -12,18 +12,17 @@ No single counter covers every phone, so the reads follow the GPU driver:
     allocated, so the figure is the size of the kgsl-3d0 mappings in /proc/<engine pid>/smaps, plus the
     dma-bufs the process holds.
 
-VmRSS / VmHWM hold part of it, and how much differs by driver:
+The sampler estimates the overlap with VmRSS / VmHWM by driver. The Mali and PowerVR
+rules below are accounting assumptions for the Pixel 8a and Pixel 11 Pro respectively.
 
-  - Mali: the driver adds its own pages to VmRSS (RssFile): everything but the dma-bufs is in it.
+  - Mali: assume VmRSS includes all GPU pages except the dma-bufs.
   - Adreno: the pages the CPU has written: the Rss of the same kgsl-3d0 mappings.
-  - PowerVR: none.
+  - PowerVR: assume no overlap with VmRSS.
   - any other driver: not measured, so the record has no memoryGpuNotInResidentMB.
 
 So memoryPeakGpuMB is never added to memoryPeakResidentMB; memoryGpuNotInResidentMB is.
 
-A read costs a process start or two, and the total stays put while an engine decodes (Gemma 4 E2B on
-LiteRT-LM's GPU path, read every 0.1 s on 2026-11-20: flat on the Galaxy S26, within 0.4 % on the
-Pixel 8a). So a read is made only when the engine's VmSize has moved by STEP_KB since the last one
+A read starts external processes. Sample when VmSize has moved by STEP_KB since the last one
 ("change") and once more on the first quiet look after that ("settled"), CHANGE_LIMIT and READ_LIMIT
 at most. Each read prints its start and end; the record keeps how many were good, failed or were left
 out at the limit, and their total time (conditions.gpuMemory).

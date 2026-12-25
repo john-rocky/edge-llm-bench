@@ -25,8 +25,7 @@ import string
 import tarfile
 
 LETTERS = string.ascii_lowercase
-# seconds a whole job may wait for a cool phone and for its clock ceiling, all launches together: a lab phone that
-# never leaves "warm" was waited for before every launch, 70 minutes in one job (2026-12-20)
+# All launches in a job share this wait budget for cooling and clock recovery, in seconds.
 WAIT_TOTAL = 120
 # on a phone with "clockHeld" a launch on the CPU also waits for the clock: at most CLOCK_WAIT s, and all launches of a job
 # together CLOCK_WAIT_EACH s for each of them. In the stored runs of the Galaxy S26, 48 launches came two minutes or more after one
@@ -151,8 +150,12 @@ def token_counts(task):
     return 64, 256
 
 
+# Round planning assumptions for a 1 GB file, for a phone without speeds of its own.
+DEFAULT_SPEEDS = {"litert-lm-cpu": [125, 12], "litert-lm-gpu": [400, 16], "llama.cpp": [50, 20]}
+
+
 def launch_seconds(cell, arm, file_bytes, speeds, bench, iterations):
-    """The estimated seconds of one run's launches, a list. speeds = the phone's entry of android/ddp/devices.json:
+    """The estimated seconds of one run's launches, a list. speeds comes from android/ddp/devices.json or DEFAULT_SPEEDS:
     {arm: [prompt tokens/s, reply tokens/s]} for a file of 1 GB. A larger file reads more bytes per token: the rates
     fall with its size. bench = the two commands of a llama-bench run (-r says how often each test repeats, five times
     when it says nothing), None for one launch of `iterations` prompts and replies."""

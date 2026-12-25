@@ -110,7 +110,9 @@ class Store:
         return all(self.files.get(f"{BUNDLES}{bundle}/{p}") == n for p, n in files.items())
 
     def caches(self, item):
-        return self.under(TMP + item.cached + "_") if item.cached else {}
+        """What its engine wrote beside the model: in tmp/, or, by an app that keeps its versions apart, in a folder of its own there."""
+        its = re.compile(re.escape(TMP) + r"(?:litert-[^/]+/)?" + re.escape(item.cached) + "_")
+        return {p: n for p, n in self.files.items() if its.match(p)} if item.cached else {}
 
     def has(self, item):
         """Whether the row's model is there: a file of its name (or, in a listing that names no links, one of its size)."""
@@ -341,11 +343,11 @@ def room_for(store, need, drops):
 
 def largest_others(store, known, n=3):
     """The largest folders of the app that the bench does not know: [(folder, bytes)]."""
-    folders = {}
+    folders, caches = {}, {p for i in known for p in store.caches(i)}
     for path, size in store.files.items():
         parts = path.split("/")
         depth = 5 if path.startswith(HUB) else 3 if path.startswith((STAGED, BUNDLES)) else 2
-        if path.startswith(TMP) and any(i.cached and path.startswith(TMP + i.cached + "_") for i in known):
+        if path in caches:
             continue
         folder = "/".join(parts[:min(depth, max(1, len(parts) - 1))])
         folders[folder] = folders.get(folder, 0) + size

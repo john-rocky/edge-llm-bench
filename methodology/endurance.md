@@ -118,7 +118,7 @@ build step, because **the stock CLIs cannot run this protocol**:
 `litert_lm_main` sends exactly one message per process, and
 `litert_lm_advanced_main --multi_turns` is an interactive stdin loop that
 exits on the first engine error — no script, no rollover, no per-turn
-records. So the Android lane gets what the Mac lane already has in Swift:
+records. So Android gets what the Mac already has in Swift:
 harness code driving the engine's `Conversation` API.
 
 - **Driver**: `litert_lm_endurance_main` — source in

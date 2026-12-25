@@ -1,0 +1,13 @@
+# Galaxy S26, CPU, the 1,024 / 256 protocol task: Qwen3.5 0.8B with both engines' 8-bit files, by day or by night
+# Why: the weekly list -native-t runs this model's 4-bit files, and those do not have the same bits: LiteRT-LM's file has its
+# embedding and its output layer at 4 bits, llama.cpp's Q4_K_M file at 6. In the two files below every weight has 8 bits
+# (models/file-bits.json), so the two engines can be ordered (methodology/fairness-rules.md, "An order takes all of this").
+# Same form as matrices/dashboard-native-v1-android-t.cells: 1,024 prefill tokens and 256 decode tokens by each runtime's own
+# benchmark, every row warm. Three launches a row; the runner goes round by round and turns every second round, so the engines
+# take turns that change direction. Each launch waits until the CPU's clock ceilings are back (phone_settings.CLOCK_WAIT); a
+# launch that began below them says so in its record and gives no order.
+# llama.cpp runs the release's Snapdragon file, held on the CPU (android/phone-settings.json).
+android llama.cpp unsloth/Qwen3-0.6B-GGUF short-chat anchor=1 runs=3 file=Qwen3-0.6B-Q4_K_M.gguf
+# --- Qwen3.5-0.8B ---
+android litert-lm litert-community/Qwen3.5-0.8B native-benchmark-1024x256 backend=cpu regime=warm file=Qwen3.5-0.8B_dynamic_wi8_afp32.litertlm context-tokens=2048
+android llama.cpp ggml-org/Qwen3.5-0.8B-GGUF native-benchmark-1024x256 file=Qwen3.5-0.8B-Q8_0.gguf

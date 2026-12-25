@@ -347,11 +347,11 @@ def cell_of(line):
 
 
 def minutes(lines, size, rest, runs, identifier=""):
-    """About how long the launches take, by the speeds of this phone, or of the slowest one known."""
+    """About how long the launches take, by the speeds of this phone, or by the planning defaults."""
     import turns
     with open(os.path.join(ROOT, "android", "ddp", "devices.json"), encoding="utf-8") as fh:
         phones = {k: d for k, d in json.load(fh).items() if isinstance(d, dict) and d.get("speeds")}
-    speeds = next((d["speeds"] for d in phones.values() if d.get("display") == identifier), phones["akita-35"]["speeds"])
+    speeds = next((d["speeds"] for d in phones.values() if d.get("display") == identifier), turns.DEFAULT_SPEEDS)
     seconds = 0
     for cell in map(cell_of, lines):
         both = run_cell.llama_bench_two_launch(cell["runtime"], cell["task"])
@@ -491,7 +491,7 @@ def in_words(line, metric, step):
     from words import change_words
     nights = step["times"]
     where = line["device"], changed.processor(line["platform"], line["arm"]), changed.runtime(line["arm"]), line["task"], metric.removesuffix("_tps")
-    if not changed.tells(*step["sides"]):
+    if not changed.tells(*step["sides"]) and step["verdict"] not in ("faster", "slower"):       # a change far past what two runs do by themselves is called
         return changed.FEW_WORDS
     if step["verdict"] in ("faster", "slower"):
         return f"{change_words(metric, step['prev_value'], step['value'])}, {changed.ONE_NIGHT_WORDS if nights == 1 else f'on {nights} nights'}"
@@ -506,7 +506,7 @@ def judged(step):
     """A step's part in the exit code."""
     if step is None:
         return BROKEN
-    if not changed.tells(*step["sides"]):
+    if not changed.tells(*step["sides"]) and step["verdict"] not in ("faster", "slower"):
         return OPEN
     return {"faster": CHANGED, "slower": CHANGED, "small": NO_CHANGE}.get(step["verdict"], OPEN)
 

@@ -144,7 +144,7 @@ def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("manifest")
     ap.add_argument("--out", required=True, help="results/raw/<campaign>/app-path-cli")
-    ap.add_argument("--like", required=True, help="a schema-v1 record of the same device in the same sitting")
+    ap.add_argument("--like", required=True, help="a schema-v1 record of the same device from the same session")
     ap.add_argument("--device", required=True, help="the device's modelIdentifier (`sysctl -n hw.model`)")
     ap.add_argument("--model-id", required=True)
     ap.add_argument("--quantization", required=True, help="the artifact's label (quant-label-rule): the string "

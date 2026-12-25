@@ -68,6 +68,18 @@ def label_of(root, build, platform, archive, path):
     return None
 
 
+def ran(root, row):
+    """The name that the registry has for the files a run ran, None where nobody knows. The stamp is that name, but for a phone's row beside
+    the pinned one: it is stamped with its release alone, whichever of llama.cpp's two Android files it ran (validate_cells.stamped_release),
+    and its record has the name of the file."""
+    if row["platform"] != "android" or "__beside" not in os.path.basename(row.get("source") or ""):
+        return row["engine_version"]
+    try:
+        return read_json(root / row["source"])["conditions"]["engineBuild"]
+    except (OSError, ValueError, KeyError, TypeError):
+        return None
+
+
 def runs(root, platform, label):
     """{device: the day of its first run} of the records of LABEL's build on PLATFORM."""
     names = {d.get("identifier"): d.get("display") for d in read_json(root / "ops/dashboard-v1/schedule.json")["devices"].values()}
@@ -75,7 +87,8 @@ def runs(root, platform, label):
     with open(root / "results/summary/device-runs.csv", encoding="utf-8", newline="") as stream:
         for row in csv.DictReader(stream):
             if (row["platform"] == platform.partition("-")[0] and row["runtime"].removesuffix("-gpu").removesuffix("-npu") == RUNTIME
-                    and row["engine_version"] == row["engine_stamped"] == label and row["decode_tps"] and not row["text_check"].startswith("FAIL")):
+                    and row["engine_version"] == row["engine_stamped"] and row["decode_tps"] and not row["text_check"].startswith("FAIL")
+                    and row["engine_version"] in (label, label.removesuffix("-snapdragon")) and ran(root, row) == label):
                 device, day = names.get(row["device"]) or row["device"], row["timestamp"][:10]
                 days[device] = min(day, days.get(device, day))
     return days

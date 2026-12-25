@@ -1,0 +1,16 @@
+===ENGINE_OUTPUT===
+INFO: [gpu_registry.cc:148] Dynamically loaded GPU accelerator(libLiteRtClGlAccelerator.so) registered.
+I0000 00:00:1792000000.000000   20000 litert_lm_lib.cc:100] Running single-turn conversation
+[thought]A local AI model can answer a question on a phone without sending private data to the cloud.[/thought]
+I0000 00:00:1792000000.000001   20000 litert_lm_lib.cc:429] Captured model output: [thought]A local AI model can answer a question on a phone without sending private data to the cloud.[/thought]
+I0000 00:00:1792000000.000001   20000 litert_lm_lib.cc:429] BenchmarkInfo:
+    - Init Total: 1000.00 ms
+  Init to first token: 1.5 s
+  Time to first token: 0.45 s
+  Prefill Turns (Total 1 turns):
+    Prefill Turn 1: Processed 19 tokens in 400ms duration.
+      Prefill Speed: 47.50 tokens/sec.
+  Decode Turns (Total 1 turns):
+    Decode Turn 1: Processed 128 tokens in 4.0s duration.
+      Decode Speed: 32.00 tokens/sec.
+EXIT_CODE=0

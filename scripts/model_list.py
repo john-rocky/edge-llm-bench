@@ -52,10 +52,12 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import answer_check  # noqa: E402
+import litertlm_context  # noqa: E402
 import long_inputs  # noqa: E402
 import model_bits  # noqa: E402
 import model_files  # noqa: E402
 import newer_files  # noqa: E402
+import validate_cells  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[1]
 LIST = ROOT / "models" / "tracked-models.json"
@@ -940,12 +942,15 @@ def prune_extras(m: dict) -> None:
                 del slots[f["runtime"]]
 
 
-def holds(d: dict, m: dict, device: str, files: list[dict]) -> str | None:
-    """None when the device holds every file, else the reason."""
+def holds(d: dict, m: dict, device: str, files: list[dict], places: list[tuple] | None = None) -> str | None:
+    """None when the device holds every file, else the reason. `places`: the (runtime, backend) of each file's row; a file that is let
+    through by name there (models/phone-size-exceptions.json) is not too large."""
     if device in m["skip"]:
         return m["skip"][device]
     limit = d["devices"][device]["max_file_bytes"]
-    big = max(f["bytes"] for f in files)
+    named = validate_cells.size_exceptions() if places else []
+    big = max((f["bytes"] for f, at in zip(files, places or [()] * len(files))
+               if not (named and validate_cells.let_through(named, device, *at, ref_of(f), f["bytes"], f["sha256"]))), default=0)
     if big > limit:
         return f"the largest file is {big / 1e9:.1f} GB, over this device's {limit / 1e9:.1f} GB"
     return None
@@ -1011,6 +1016,22 @@ def extra_arms(m: dict, s: str, platform: str):
         f = pick(m, s, r, platform=platform)
         if f and (opts := extra_options(f, platform)) is not None:
             yield r, f, opts
+
+
+def too_short(f: dict, task: str) -> list[str]:
+    """[reason] for a row of a LiteRT-LM file that was made for fewer tokens (models/litertlm-context.json) than the task puts
+    in and asks for, else []. A larger context-tokens= does not help: the length stands in the file."""
+    asked = re.search(r"-(\d+)(?:x|-gen)(\d+)$", task)
+    made = litertlm_context.listed().get(f.get("sha256")) if asked and f["runtime"] == "litert-lm" else None
+    if not made or not made["fixed"] or made["tokens"] >= int(asked[1]) + int(asked[2]):
+        return []
+    why = (f"rejects-the-{asked[1]}-token-prompt" if made["tokens"] <= int(asked[1])
+           else f"has-no-room-for-{asked[1]}-tokens-and-a-reply-of-{asked[2]}")
+    return [f"litertlm-static-max-num-tokens-{made['tokens']}-{why}"]
+
+
+def left_out(f: dict, task: str) -> list[str]:
+    return [f"exclude={why}" for why in too_short(f, task)]
 
 
 def platform_rows(d: dict, platform: str, weekly: bool | None = None,
@@ -1087,7 +1108,8 @@ def platform_rows(d: dict, platform: str, weekly: bool | None = None,
             elif platform != "android":  # where every runtime runs on the GPU
                 arms = [(r, r != "litert-lm" and rival_on_gpu(m, s, r, platform) or f, opts) for r, f, opts in arms]
             files = [f for _, f, _ in arms]
-            out = {dev: why for dev in devices if (why := holds(d, m, dev, files))}
+            place = lambda r, opts: (r, dict(o.partition("=")[::2] for o in opts).get("backend"))  # noqa: E731
+            out = {dev: why for dev in devices if (why := holds(d, m, dev, files, [place(r, opts) for r, _, opts in arms]))}
             if len(out) == len(devices) or (out and platform != "android"):  # only Android rows take exclude-on
                 lines += ["", f"# --- {m['name']} {s}: no rows, " + "; ".join(f"{k}: {v}" for k, v in out.items())]
                 continue
@@ -1128,7 +1150,9 @@ def platform_rows(d: dict, platform: str, weekly: bool | None = None,
                     if excluded := exclusions.get(r, out):
                         o.append(f"exclude-on={','.join(sorted(excluded))}:file-over-this-device-limit-models-tracked-models-json")
                     model = f["repo"] if platform == "android" and r != "executorch" else catalog_id(f, compiled)
-                    lines.append(" ".join([platform, r, model, task, *o]))
+                    if short := left_out(f, task):      # pin_bump.py moves no excluded row: it names no build
+                        o = [x for x in o if not x.startswith("engine-build=")]
+                    lines.append(" ".join([platform, r, model, task, *o, *short]))
                     used.append(f)
                     if task in TASKS[platform]:
                         text_refs.add(ref_of(f))
@@ -1260,11 +1284,13 @@ def follow_rows(m: dict, platform: str, taken: frozenset = frozenset(), devices:
     rest = ["cooldown=300"] if (m["params_b"] or 0) >= 3 else []
     lines = ["", f"# --- {m['name']}: followed LiteRT-LM files, GPU, every engine version ---"]
     size = {x["ref"]: x.get("bytes", 0) for x in m["follow"]}
+    named = validate_cells.size_exceptions()
     for task in TASKS[platform]:
         for ref in refs:
             repo, file = ref.rsplit("/", 1)
             if platform == "android":
-                off = sorted(k for k, x in (devices or {}).items() if x["platform"] == "android" and size.get(ref, 0) > x["max_file_bytes"])
+                off = sorted(k for k, x in (devices or {}).items() if x["platform"] == "android" and size.get(ref, 0) > x["max_file_bytes"]
+                             and not validate_cells.let_through(named, k, "litert-lm", "gpu", ref, size.get(ref, 0)))
                 lines.append(" ".join(["android", "litert-lm", repo, task, "backend=gpu", f"engine-build={gpu_build()}",
                                        *rest, f"file={file}", "context-tokens=2048",
                                        *([f"exclude-on={','.join(off)}:file-over-this-device-limit-models-tracked-models-json"] if off else [])]))
@@ -1751,7 +1777,7 @@ def week_rows(where: str, label: str, arms: dict, missing: dict[str, str], base:
                  *(["regime=warm"] if runtime == "litert-lm" and task != WEEK_TEXT else []), f"file={f['file']}", *o]
         elif backend == "cpu":
             o.insert(0, "backend=cpu")
-        return " ".join([where, runtime, f["repo"] if where == "android" else catalog_id(f, compiled), task, *o, *last])
+        return " ".join([where, runtime, f["repo"] if where == "android" else catalog_id(f, compiled), task, *o, *last, *left_out(f, task)])
 
     order, out = list(arms), []
     if where == "android":
@@ -1777,9 +1803,12 @@ def week_rows(where: str, label: str, arms: dict, missing: dict[str, str], base:
         for turn, task in enumerate((WEEK_FORCED, WEEK_TEXT, WEEK_SHORT)):
             at = turn % len(order)
             out += [row(a, task, "runs=4", *(["cooldown=60"] if arms[a]["bytes"] > HEAVY_BYTES else [])) for a in order[at:] + order[:at]]
-    for r, why, on in [*((r, why, []) for r, why in missing.items()),
-                       *([("litert-lm", no_gpu, ["backend=gpu"] if where == "android" else [])] if no_gpu else [])]:
-        out.append(" ".join([where, r, base, WEEK_FORCED, *on, f"exclude={re.sub(r'[^A-Za-z0-9]+', '-', why)}", *last]))
+    for r, why in missing.items():
+        for place in (["backend=cpu"], ["backend=gpu"]) if (where, r) == ("android", "litert-lm") else ([],):  # its rows there name one
+            out.append(" ".join([where, r, base, WEEK_FORCED, *place, f"exclude={re.sub(r'[^A-Za-z0-9]+', '-', why)}", *last]))
+    if no_gpu:
+        on = ["backend=gpu"] if where == "android" else []
+        out.append(" ".join([where, "litert-lm", base, WEEK_FORCED, *on, f"exclude={re.sub(r'[^A-Za-z0-9]+', '-', no_gpu)}", *last]))
     return out
 
 
@@ -1869,6 +1898,9 @@ def week(where: str, d: dict | None = None) -> dict:
         if why:
             not_yet.append({"model": m["id"], "name": shown(m), "reason": why, "placed": "order" in week_plan(m, where)})
             continue
+        if where == "android":  # every row there has 1,024 tokens in: a file made for fewer is none for this list
+            missing = {**missing, **{r: why for (r, _), f in arms.items() for why in too_short(f, WEEK_FORCED)}}
+            arms = {arm: f for arm, f in arms.items() if arm[0] not in missing}
         label = m["id"].removeprefix("nvidia-").removesuffix("-it")[:WEEK_LABEL].rstrip("-.")
         note = week_plan(m, where).get("note") if s is None else None
         if made := next((f for (r, _), f in arms.items() if r == "executorch"), None):
@@ -1932,7 +1964,7 @@ def week_table(d: dict, where: str) -> str:
     for j in filter(lambda j: j["second"], got["jobs"]):
         lines += ["", f"# --- {j['name']} again, {j['second']['note']}",
                   "#   A second job, on the first Android phone of a week alone: followed from release to release, not ranked between runtimes,",
-                  "#   and the first to be left out when a week would pass its cost limit",
+                  "#   left out of an ordinary default week (docs/cloud-week.md, What it costs)",
                   *(["#   pair=: two files of this model, the older one first"] if any(" pair=" in row for row in j["second"]["rows"]) else []),
                   *j["second"]["rows"]]
     lines += ["", "# Not in this list yet:"] + [f"#   {x['name']}: {x['reason']}" for x in got["not_yet"]]
@@ -2129,7 +2161,7 @@ def pinned_lines(text: str) -> list[str]:
 
 
 def part_hours(rows: list[str], key: str) -> float:
-    """What the rows take on a phone: each launch at its length in that phone's logs (PHONE_WEEK); one with none at the
+    """What the rows take on a phone: each launch at its length in PHONE_WEEK; one with none at the
     phone's typical one, and its cooldown over the usual 120 s; a llama-bench row is two launches a run."""
     import hold_eta
     known = json.loads(PHONE_WEEK.read_text(encoding="utf-8"))["lengths"][key]["launches"]

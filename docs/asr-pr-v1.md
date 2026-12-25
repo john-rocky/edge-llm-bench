@@ -28,7 +28,7 @@ puts them into the app's default path on upstream main, which pins LiteRT 2.3.0 
 - **Lines set before the run.** b-l4p's text against asr-fix-v1's `b-l4f-litert-cpu-30s-fix-S32` (the
   same decoder change, LiteRT 2.2.0) on the same 82 ids: at least 78 identical, and WER at most 2.5 %.
   e-l4p: both rows end without an error. RTF_burst is recorded as this build's number; it is not set
-  against asr-fix-v1's, which ran in another sitting.
+  against asr-fix-v1's, which ran in a different session.
 - **Numbers.** WER (Open ASR Leaderboard normalizer, corpus, `tools/omni-eval/score.py`), S / D / I,
   empty hypotheses, the rows with an error; RTF_burst, the median utterance RTF, the excluded and
   retaken rows and the waits; load cold / warm; VmHWM; per window the valid samples, their feature

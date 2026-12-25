@@ -3,6 +3,7 @@ name: data pipeline
 # The tests stand in .github/tests.tsv: one line there gives a test its job, `python3 scripts/every_test_runs.py --write` puts it
 # here, and the job every-test-runs is red for a test file without a line. The jobs run beside each other; in a job a test runs
 # after a red one too. ./bench version-trigger checks runs these steps on your own computer.
+# On main we ask again only when every job that did not pass or skip was cancelled before it got a runner, up to three attempts in all.
 
 on:
   pull_request:
@@ -36,7 +37,6 @@ jobs:
         with:
           python-version: "3.11"
       - run: python scripts/validate_cells.py matrices/*.cells
-      - run: python scripts/test_phone_limits.py
       - name: regression matrices carry anchors
         if: ${{ !cancelled() }}
         run: python scripts/validate_cells.py --require-anchor matrices/release-regression-*.cells matrices/anchors.cells
@@ -56,16 +56,22 @@ jobs:
         if: ${{ !cancelled() }}
         run: python scripts/cloud_week/mac_list.py check
       # the tests of .github/tests.tsv, written by scripts/every_test_runs.py --write
+      - name: published device results and text
+        if: ${{ !cancelled() }}
+        run: python scripts/test_published_devices.py
       - name: model list selftest (no network, no model)
         if: ${{ !cancelled() }}
         run: python scripts/model_list_selftest.py
+      - name: following a model by its name, bench track (stand-in Hub and answers; no network, no model)
+        if: ${{ !cancelled() }}
+        run: python scripts/test_track.py
       - name: a new model file gets its answer check and its rows without a person (a made-up Hub answer, no network)
         if: ${{ !cancelled() }}
         run: python scripts/test_newest_files.py
       - name: the public files that no list takes, each with its reason (made-up Hub; no network)
         if: ${{ !cancelled() }}
         run: python scripts/test_left_out.py
-      - name: no list of a phone holds a model file above the largest one that phone loads
+      - name: a list respects the size limit this bench sets for the phone and its named exceptions
         if: ${{ !cancelled() }}
         run: python scripts/test_phone_limits.py
       - name: bits per weight of a LiteRT-LM file whose decoder is stored without its graph
@@ -104,12 +110,12 @@ jobs:
       - name: the table of tests and the check that every test file is in it
         if: ${{ !cancelled() }}
         run: python scripts/test_every_test_runs.py
+      - name: when to ask for a runner again (made-up GitHub replies)
+        if: ${{ !cancelled() }}
+        run: python scripts/test_ask_again.py
       - name: a newer file of a model beside the older one (a made-up Hub answer, no network)
         if: ${{ !cancelled() }}
         run: python scripts/test_newer_files.py
-      - name: "rows kept back: the checker's prompt speed of each release, the post step's rows, the job's rerun (temp git checkouts; no device, no network)"
-        if: ${{ !cancelled() }}
-        run: python scripts/held_rows_selftest.py
       # end of the tests
 
   summary-fresh:
@@ -140,12 +146,21 @@ jobs:
         if: ${{ !cancelled() }}
         run: python scripts/render_dashboard.py --check
       # the tests of .github/tests.tsv, written by scripts/every_test_runs.py --write
+      - name: "a sitting's list in its public record: the name, the copy of its rows, the readers (no network, no device)"
+        if: ${{ !cancelled() }}
+        run: python scripts/test_list_copy.py
       - name: "the rules of the tables: which runs count, and when one runtime is called faster"
         if: ${{ !cancelled() }}
         run: python scripts/test_render_rules.py
       - name: "how a run ended: every flag a runner can write has its line in the table"
         if: ${{ !cancelled() }}
         run: python scripts/test_run_flags.py
+      - name: "a newer release that failed beside the pinned one: which launches are its own failures"
+        if: ${{ !cancelled() }}
+        run: python scripts/test_beside_failures.py
+      - name: the summary, the tables and what the page reads, with a weekly job that does not start (no network, no device)
+        if: ${{ !cancelled() }}
+        run: python scripts/test_results_without_job.py
       - name: which repetition of a llama-bench test counts, from the record to the tables
         if: ${{ !cancelled() }}
         run: python scripts/test_same_pass.py
@@ -265,6 +280,9 @@ jobs:
       - name: llama.cpp's Snapdragon release file in a CPU row stays on the CPU, and the record says so (no phone)
         if: ${{ !cancelled() }}
         run: python android/bench/test_snapdragon_cpu.py
+      - name: the GPU maker's kernel library that a llama.cpp Snapdragon file brings was in the engine's memory, or no number counts the run (no phone)
+        if: ${{ !cancelled() }}
+        run: python android/bench/test_snapdragon_gpu.py
       - name: every engine is told not to guess ahead with a second model
         if: ${{ !cancelled() }}
         run: python android/bench/test_guessing_off.py
@@ -318,6 +336,42 @@ jobs:
         run: python android/bench/test_gpu_memory.py
       # end of the tests
 
+  phone-nights-selftest:
+    name: a phone's nights beside the week's lists, and which phone a job takes (stand-in phones, whole weeks)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262  # v4.4.0
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065  # v5.6.0
+        with:
+          python-version: "3.11"
+      # the tests of .github/tests.tsv, written by scripts/every_test_runs.py --write
+      - name: dashboard job device choice (fake adb, temp holds; no results/raw touched; some cases skip in CI)
+        if: ${{ !cancelled() }}
+        run: python scripts/dashboard_job_selftest.py
+      - name: a newer release that is sick, slow or not there, beside the pinned one, over the nights of a phone (made-up phones; the runner's own list, a made-up launch)
+        if: ${{ !cancelled() }}
+        run: python scripts/test_beside_nights.py
+      - name: which lists take a newer release's lines along when a week has not the time for all, and in which turn (made-up weeks; no phone)
+        if: ${{ !cancelled() }}
+        run: python scripts/test_beside_turns.py
+      # end of the tests
+
+  phone-repeats-selftest:
+    name: a new version's first night and what is measured again (stand-in phones, whole weeks)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262  # v4.4.0
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065  # v5.6.0
+        with:
+          python-version: "3.11"
+      # the tests of .github/tests.tsv, written by scripts/every_test_runs.py --write
+      - name: what a new version changed is measured again on another night, and its first night (made-up phones; whole weeks)
+        if: ${{ !cancelled() }}
+        run: python scripts/repeat_moved_selftest.py
+      # end of the tests
+
   weekly-job-selftest:
     name: the recurring job and what follows it (stand-in phones, repositories and page)
     runs-on: ubuntu-latest
@@ -328,15 +382,12 @@ jobs:
         with:
           python-version: "3.11"
       # the tests of .github/tests.tsv, written by scripts/every_test_runs.py --write
-      - name: following a model by its name, bench track (stand-in Hub and answers; no network, no model)
+      - name: a row above the size limit this bench sets for a phone needs an exception, the rest of its list stands (no device, no network)
         if: ${{ !cancelled() }}
-        run: python scripts/test_track.py
+        run: python scripts/test_rows_too_large.py
       - name: a row whose model file is not here is left out, the rest of its list stands (no device, no network)
         if: ${{ !cancelled() }}
         run: python scripts/test_rows_without_file.py
-      - name: dashboard job device choice (fake adb, temp holds; no results/raw touched; some cases skip in CI)
-        if: ${{ !cancelled() }}
-        run: python scripts/dashboard_job_selftest.py
       - name: post-sitting step (temp git checkouts, stub output repo, local bare remotes; no device, no network)
         if: ${{ !cancelled() }}
         run: python scripts/dashboard_post_selftest.py
@@ -349,18 +400,15 @@ jobs:
       - name: the conditions a Mac or iPhone record names for a comparison (made-up records and Hub caches; no device, no network)
         if: ${{ !cancelled() }}
         run: python scripts/test_record_conditions.py
-      - name: morning check (made-up weeks in a temp dir, the live answers injected; no device, no launchd, no network)
-        if: ${{ !cancelled() }}
-        run: python scripts/night_report_selftest.py
       - name: the look from outside whether the computer that measures is alive (a small web server in the place of GitHub; no network)
         if: ${{ !cancelled() }}
         run: python scripts/test_still_measuring.py
       - name: the sign of life of the computer that measures (a temp git repo; no network)
         if: ${{ !cancelled() }}
         run: python scripts/test_heartbeat.py
-      - name: the cloud week in the morning check (a folder and a local server for the bucket, a stand-in gcloud; no account, no network)
+      - name: one line per night and kind of machine for anybody who reads this repository (made-up ledgers and a temp git repo; no network)
         if: ${{ !cancelled() }}
-        run: python scripts/test_week_news.py
+        run: python scripts/test_run_lines.py
       - name: the programs and the end dates in the morning check (made-up lists and a made-up launchctl)
         if: ${{ !cancelled() }}
         run: python scripts/test_standing.py
@@ -370,18 +418,24 @@ jobs:
       - name: two sets of accuracy scores side by side (made-up scores; no device, no network)
         if: ${{ !cancelled() }}
         run: python scripts/regression_diff_selftest.py
+      - name: which system a device ran when it was measured (made-up records; no device, no network)
+        if: ${{ !cancelled() }}
+        run: python scripts/test_device_system.py
       - name: how long a phone's list is taken to be when its log is older than its launches' second reply (no phone)
         if: ${{ !cancelled() }}
         run: python scripts/test_launch_replies.py
+      - name: "a runtime against its own past: only two numbers measured in the same way are compared, in every place that does it (made-up records; no device, no network)"
+        if: ${{ !cancelled() }}
+        run: python scripts/test_same_way.py
       - name: the rule for a change between two versions, and the tool that counts its false alarms (synthetic rows; no device, no network)
         if: ${{ !cancelled() }}
         run: python scripts/test_changed.py
       - name: switches (a fresh clone with a made-up origin, output repo and cloud sends nothing out; stand-ins, no device, no network)
         if: ${{ !cancelled() }}
         run: python scripts/switches_selftest.py
-      - name: a newer release that is sick, slow or not there, beside the pinned one, over the nights of a phone (made-up phones; the runner's own list, a made-up launch)
+      - name: a row that is measured again takes along the engine it is compared with, and when it runs alone (made-up phones; the real lists)
         if: ${{ !cancelled() }}
-        run: python scripts/test_beside_nights.py
+        run: python scripts/test_side_by_side.py
       - name: a reply that fell to a small share of what the file does on that phone (launches from the records)
         if: ${{ !cancelled() }}
         run: python scripts/test_cell_gate_fell.py
@@ -391,7 +445,7 @@ jobs:
       # end of the tests
 
   page-job-selftest:
-    name: the page job
+    name: the page job and the morning report
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
@@ -400,6 +454,12 @@ jobs:
         with:
           python-version: "3.11"
       # the tests of .github/tests.tsv, written by scripts/every_test_runs.py --write
+      - name: morning check (made-up weeks in a temp dir, the live answers injected; no device, no launchd, no network)
+        if: ${{ !cancelled() }}
+        run: python scripts/night_report_selftest.py
+      - name: the cloud week in the morning check (a folder and a local server for the bucket, a stand-in gcloud; no account, no network)
+        if: ${{ !cancelled() }}
+        run: python scripts/test_week_news.py
       - name: page job (temp git repos, stub ssh and stub host; no device, no network)
         if: ${{ !cancelled() }}
         run: python scripts/page_job_selftest.py
@@ -408,7 +468,7 @@ jobs:
         run: python scripts/cloud_week_import_selftest.py
       - name: "gap runs (made-up phones, a Pixel 8a through whole weeks). Too long for a job, so run them by hand after a change to the weekly job or its lists: python3 scripts/gap_fill_selftest.py weeks_pixel8a weeks_pixel8a_21 weeks_pixel11pro weeks_s26_light weeks_s26"
         if: ${{ !cancelled() }}
-        run: python scripts/gap_fill_selftest.py derive page_day classes jobs tasks monthly file_tokens no_test records changed_week sittings week_first storage by_day battery plan_form bad_cell long_run weeks_pixel8a_24
+        run: python scripts/gap_fill_selftest.py derive page_day page_clone classes jobs tasks monthly file_tokens no_test records changed_week sittings week_first storage by_day battery plan_form daily bad_cell long_run weeks_pixel8a_24
       # end of the tests
 
   iphone-and-bisect-selftest:
@@ -430,6 +490,9 @@ jobs:
       - name: engine bisect, a slower speed (two temporary git repos, a made-up phone; no device, no build, no network)
         if: ${{ !cancelled() }}
         run: python scripts/engine_bisect_walk_selftest.py
+      - name: "the slot, the autopilot and the bisect with their own command lines: each passes on the Cloud project it is given (a stand-in gcloud and lab; no network)"
+        if: ${{ !cancelled() }}
+        run: python android/ddp/test_unattended_names.py
       # end of the tests
 
   cloud-week-selftest:
@@ -499,9 +562,15 @@ jobs:
       - name: bench page and bench digest, one page and five lines from a results folder (made-up records; no device, no network)
         if: ${{ !cancelled() }}
         run: python scripts/history_page/test_history_page.py
+      - name: a published session is taken out of every table with its reason, and back again
+        if: ${{ !cancelled() }}
+        run: python scripts/test_withdraw.py
       - name: every capture of the Mac runner holds its mark (stand-in drivers and mark helper; no Mac program, no model, no network)
         if: ${{ !cancelled() }}
         run: python scripts/test_mac_marks.py
+      - name: the Mac program with a newer MLX Swift, built beside the pinned one (the real build script with a stand-in Xcode; no Mac, no network)
+        if: ${{ !cancelled() }}
+        run: python scripts/test_build_mac_beside.py
       # end of the tests
 
   apple-driver-selftest:
@@ -528,6 +597,15 @@ jobs:
       - name: a launch behind a system box on the iPhone is ended and named (stand-in device tools)
         if: ${{ !cancelled() }}
         run: python scripts/test_iphone_screen.py
+      - name: "two versions of an engine on the iPhone in one run: the four blocks, what ends them, which rows count (stand-in phone)"
+        if: ${{ !cancelled() }}
+        run: python scripts/test_iphone_beside.py
+      - name: another app of the bench on the iPhone, and the way back whatever happens (stand-in phone)
+        if: ${{ !cancelled() }}
+        run: python scripts/test_iphone_app.py
+      - name: the iPhone app with the pinned engines and with one other version (stand-in Xcode and codesign; no network)
+        if: ${{ !cancelled() }}
+        run: python scripts/test_build_ios_apps.py
       - name: LiteRT-LM on the Mac's CPU (stand-in program)
         if: ${{ !cancelled() }}
         run: python scripts/test_litertlm_cpu_mac.py
@@ -615,6 +693,9 @@ jobs:
       - name: the Android build of a LiteRT-LM release
         if: ${{ !cancelled() }}
         run: python scripts/test_release_litert_lm_android.py
+      - name: the third-party notices of the Android archives
+        if: ${{ !cancelled() }}
+        run: python scripts/test_third_party_licenses.py
       - name: which runtimes have a newer release, and where it is looked for (made-up answers; no network)
         if: ${{ !cancelled() }}
         run: python scripts/test_release_watch.py
@@ -669,6 +750,81 @@ jobs:
       - name: the other half of these cases
         if: ${{ !cancelled() }}
         run: python scripts/release_road_2_selftest.py
+      # end of the tests
+
+  windows-week-selftest:
+    # The weekly run of a Windows PC against a stand-in (windows/standin): the PC in use, gone in the middle and back,
+    # the sending host gone, disturbed runs, a busy NPU. PowerShell 7 comes with the runner.
+    name: a Windows PC's week (stand-in PC)
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262  # v4.4.0
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065  # v5.6.0
+        with:
+          python-version: "3.11"
+      # the tests of .github/tests.tsv, written by scripts/every_test_runs.py --write
+      - name: a Windows PC's week from the sending host to the records (stand-in PC; no network)
+        if: ${{ !cancelled() }}
+        run: python scripts/windows_week_selftest.py --jobs 8
+      - name: a run beside which other programs worked is made again, and what its record says of them (stand-in PC)
+        if: ${{ !cancelled() }}
+        run: python scripts/windows_week_others_selftest.py --jobs 8
+      # end of the tests
+
+  linux-week-selftest:
+    # The weekly list of the Linux CPU column: what counts as undisturbed, and a whole week against a host that is a folder.
+    name: the Linux CPU column's week and the rows the weekly job keeps back
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262  # v4.4.0
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065  # v5.6.0
+        with:
+          python-version: "3.11"
+      # the tests of .github/tests.tsv, written by scripts/every_test_runs.py --write
+      - name: "rows kept back: the checker's prompt speed of each release, the post step's rows, the job's rerun (temp git checkouts; no device, no network)"
+        if: ${{ !cancelled() }}
+        run: python scripts/held_rows_selftest.py
+      - name: the Linux CPU column's week against a host that is a folder (stand-in engines)
+        if: ${{ !cancelled() }}
+        run: python scripts/test_linux_week.py
+      - name: "the launches of that list: nothing else runs beside them, and what each engine reports (stand-ins)"
+        if: ${{ !cancelled() }}
+        run: python scripts/test_linux_launch.py
+      - name: what each start of the weekly job may begin (made-up schedules)
+        if: ${{ !cancelled() }}
+        run: python scripts/test_weekly_starts.py
+      - name: what a firing that was cut leaves beside a machine of its own
+        if: ${{ !cancelled() }}
+        run: python scripts/test_leftover_beside.py
+      - name: a new llama.cpp release tried with the launches of the text rows beside the pinned one (stand-in releases; no network; the launches skip without a phone's shell)
+        if: ${{ !cancelled() }}
+        run: python scripts/test_llama_release_check.py
+      # end of the tests
+
+  release-morning-selftest:
+    name: a new release on Windows, Linux and macOS (stand-in computers and engines)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262  # v4.4.0
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065  # v5.6.0
+        with:
+          python-version: "3.11"
+      # the tests of .github/tests.tsv, written by scripts/every_test_runs.py --write
+      - name: two Mac programs in one session, the pinned release and a new one (stand-in programs and release index; no Mac program, no model, no network)
+        if: ${{ !cancelled() }}
+        run: python scripts/test_mac_beside.py
+      - name: a new release is measured on the next free morning of the PC and the Linux host (stand-ins)
+        if: ${{ !cancelled() }}
+        run: python scripts/test_release_morning.py
+      - name: which programs of a release a host has, from its records
+        if: ${{ !cancelled() }}
+        run: python scripts/test_release_programs.py
+      - name: a list that is only for the spread by chance runs, is published and gives no table a number (made-up phone and records; no network)
+        if: ${{ !cancelled() }}
+        run: python scripts/test_spread_only.py
       # end of the tests
 
   scripts-compile:

@@ -27,7 +27,7 @@ One instrumentation-test APK, `litertlm-bench-test`, parameterized by instrument
 
 An outer job (GitHub Actions on a schedule, or Cloud Run) then: lists the org's repos and their `.litertlm` files; submits one session per (device set × repo), with the session name carrying the repo id; waits; pulls the JSON from the bucket; and writes the rows to a table — device · runtime version · backend · number · date — with the DDP session's console URL closing the line as the citation.
 
-Device set to start with (one per tier): Pixel 8a (`akita-35`, 8 GB, Mali), Pixel 10 Pro (`blazer-36`), Galaxy S26 (`m1q-36`, Adreno). Re-run policy: every `litert-lm` release (this repo's `release-watch` already detects them) and every new file on a repo.
+Device set to start with (one per tier): Pixel 8a (`akita-35`, Mali), Pixel 10 Pro (`blazer-36`), Galaxy S26 (`m1q-36`, Adreno). Re-run policy: every `litert-lm` release (this repo's `release-watch` already detects them) and every new file on a repo.
 
 **Route C — the HTTP API with a native binary**: the session REST resource with an `androidNativeBinary` job action and push/pull device actions. Run on 2026-09-13, CPU and GPU; the section before "Next step".
 
@@ -46,9 +46,7 @@ Device set to start with (one per tier): Pixel 8a (`akita-35`, 8 GB, Mali), Pixe
 
 ## Route C with LiteRT-LM: `litert_lm_advanced_main --benchmark` through a wrapper script (2026-09-17)
 
-Run once on `caiman-35` (Pixel 9 Pro), `session-944b220b`, PASSED; everything is in
-`results/raw/2026-09-17-ddp-litert-lm-caiman-35/` (`NOTES.md`, `request.json`, `litert_lm_harness.sh`,
-`run_session.sh`, the pulled `output/` directory). The shape:
+Use the catalog id (for example `caiman-35` for Pixel 9 Pro) when requesting the lab phone. For the current runner and wrapper see `android/ddp/run_ddp.py` and `android/ddp/ddp_cell.sh`.
 
 - **Binary.** LiteRT-LM's releases ship no arm64 Android binary, so the session pushes this repo's own build of
   `litert_lm_advanced_main` at the v0.17.0 tag plus the seven GPU `.so` files (GitHub release
@@ -62,19 +60,16 @@ Run once on `caiman-35` (Pixel 9 Pro), `session-944b220b`, PASSED; everything is
   the tag), a per-run `logcat -d`, and a 30 s cooldown between runs. The pushed binary arrives without the execute bit
   (the wrapper `chmod 755`s it). The wrapper always exits 0 so the pull step runs; the per-run exit codes are in the
   files. Flags it does not know are passed to the binary unchanged.
-- **Session body.** `session-cpu-gpu-wrapper.json`'s layout: files pushed flat into `/data/local/tmp/`,
-  `androidPullFiles` on `/data/local/tmp/output`, `androidLogcat`, `executionTimeout` raised to 1200 s (the default is
-  5 min; range 1–60 min per the API reference), `labels` on the job (accepted, echoed back in the report). The session
-  took 214 s end to end, the execution 152 s.
+- **Session body.** For this wrapper, push the files directly into `/data/local/tmp/`.
+  Point `androidPullFiles` at `/data/local/tmp/output`, enable `androidLogcat` and set the job’s `labels`.
+  Set `executionTimeout` to 1200 s (the API allows 1–60 minutes and defaults to 5).
 - **What comes back.** The same `BenchmarkInfo` block `run_cell.py` parses (`Prefill Speed`, `Decode Speed`, `Time to
-  first token`, `Init Phases`), once per run, plus the proto with the same values. On the Pixel 9 Pro the first GPU run
-  spent 7.0 s in init converting the weights (Mali: `Weights preparation on Gpu is disabled`) and the second run 1.2 s
-  (it found the serialized cache); prefill and decode are timed after init.
+  first token`, `Init Phases`), once per run, plus the proto with the same values. Prefill and decode are timed after initialization.
 - **What it does not check.** `--benchmark` never reads the generated text. The `gemma-3-270m-it` q8 bundle's GPU output
   is empty on the Galaxy S26 with v0.16.0 and v0.17.0 (card: "GPU acceleration is WIP"; upstream LiteRT-LM#3280, and
   `--force_f32` / `--sampler_backend=cpu` do not change it), so its GPU rows are the path's throughput, not a usable
   speed — the correctness gate that the APK route runs has no counterpart on this path yet.
-  Not a leaderboard row: no `result.v1` record is written from this directory.
+  This wrapper returns logs and metrics without the `result.v1` record needed for a leaderboard row.
 
 ## Route B prototype: `android/ddp-bench` (built 2026-09-10)
 
@@ -382,16 +377,16 @@ protoc --proto_path=android/ddp-bench/http --decode=tflite.tools.benchmark.Bench
 
 The HTTP route above is now wrapped as a `--ddp` target in LiteRT-CLI (https://github.com/google-ai-edge/LiteRT-CLI/pull/83, merged, reverted and re-landed unchanged as https://github.com/google-ai-edge/LiteRT-CLI/pull/85 on 2026-09-17; `litert_cli/commands/benchmark/ddp.py`): one session per run with one `androidNativeBinary` job per device, the model pushed from `gs://<bucket>/litert-cli/inputs/`, outputs pulled to `~/.cache/litert-cli/ddp/<session>/<job>/`. Verified from `$PROJECT` on 2026-09-16:
 
-- **One session may carry several jobs**: `session-fff9643f` ran `cpu-caiman-35` and `cpu-pa3q-35` in parallel, both PASSED.
+- **One session may carry several jobs.** Read the report for each job separately.
 - **`androidPushFiles` creates a nested destination directory**: pushing to `/data/local/tmp/litert-cli/<model>` worked without a prior mkdir; the binary wrote `results.pb` and `runtime_info.pb` there and `androidPullFiles` returned them.
 - **Session and job `displayName` must match `^[A-Za-z0-9][A-Za-z0-9-_ ]*$`, at most 63 bytes** (REST reference); job labels are free-form up to 16 entries and 1024-byte values.
 - The default bucket `<project>-devicerun` is the name `gcloud beta device-run` prints as its default (2026-09-10 above); the CLI uses `litert-cli/inputs` and `litert-cli/sessions` prefixes in it.
 
-**In the nightly package (checked 2026-09-19: the client path without a session first, then one real session):**
+**Nightly client check through submission (2026-09-19)**
 
 - Version: `litert-cli-nightly 0.3.0.dev20260918` (PyPI upload 2026-09-18 14:09 UTC, built by the repo's nightly workflow from main `6a175dcc`, which contains the #85 merge `def71221`); its `ddp.py` and `cli.py` are byte-identical to main, and the package's own `ddp_test.py` passes (37 tests). The previous nightly, `0.3.0.dev20260917`, was built from the #83 merge before the revert and already carried the target.
-- Command: in a fresh venv (`uv venv --python=3.13 --seed .venv-nightly && source .venv-nightly/bin/activate && pip install litert-cli-nightly`), `litert benchmark --help` lists `--ddp`, `--device/--devices`, `--gcp-project`, `--gcp-bucket`, `--timeout` and the two DDP examples; then `DEVICE_RUN_ENDPOINT=https://devicerun.googleapis.com/v1nonexistent litert benchmark models/mobilenet/mobilenet_v2.tflite --ddp --device caiman-35 --gcp-project $PROJECT` (the model from `litert download litert-community/MobileNet-v2 --file mobilenet_v2.tflite --output models/mobilenet`, Hub commit `48e55de4`, 13,975,904 bytes — a newer file than the 09-13 one above) — the bogus API path makes the submit fail before any device is allocated, so the client path up to the submit runs without a device-minute (polling and result download did not run).
-- Output: `Ensuring GCS bucket 'gs://$PROJECT-devicerun' exists for project '$PROJECT'...` → `Uploading local model 'models/mobilenet/mobilenet_v2.tflite' to gs://$PROJECT-devicerun/litert-cli/inputs/litert-cli-benchmark-000fabc8/...` (the object landed, 13,975,904 bytes; removed afterwards) → `Fetching GCP access token...` → `Submitting 'cpu' benchmark session 'litert-cli-benchmark-000fabc8' to DDP (Project: $PROJECT, Devices: caiman-35, Binary: gs://litert/binaries/2.2.0/android_arm64/benchmark_model)...` → `Error: Failed to submit benchmark: 404 Not Found`, exit 1. The same command without the environment variable — the README's real run, one session on `caiman-35`, billed to the project — then ran once (06:09 JST): `session-ce215032`, job `cpu-caiman-35` PASSED, exit 0, the three output files (`logcat.txt`, `results.pb`, `runtime_info.pb`) pulled to `~/.cache/litert-cli/ddp/session-ce215032/cpu-caiman-35/` by 06:10:51 JST; the benchmark lines the CLI prints from the logcat: XNNPACK, 70/70 nodes delegated, init 8.24 ms, inference avg 10.02 ms (100 runs; min 9.34, max 10.61), footprint 30.52 / 38.37 MB — a plumbing record of the published package, not a leaderboard row.
+- Command: in a fresh venv (`uv venv --python=3.13 --seed .venv-nightly && source .venv-nightly/bin/activate && pip install litert-cli-nightly`), `litert benchmark --help` lists `--ddp`, `--device/--devices`, `--gcp-project`, `--gcp-bucket`, `--timeout` and the two DDP examples; then `DEVICE_RUN_ENDPOINT=https://devicerun.googleapis.com/v1nonexistent litert benchmark models/mobilenet/mobilenet_v2.tflite --ddp --device caiman-35 --gcp-project $PROJECT` (the model from `litert download litert-community/MobileNet-v2 --file mobilenet_v2.tflite --output models/mobilenet`, Hub commit `48e55de4` — a newer file than the 09-13 one above) — the bogus API path makes the submit fail before any device is allocated, so the client path up to the submit runs without a device-minute (polling and result download did not run).
+- Output: `Ensuring GCS bucket 'gs://$PROJECT-devicerun' exists for project '$PROJECT'...` → `Uploading local model 'models/mobilenet/mobilenet_v2.tflite' to gs://$PROJECT-devicerun/litert-cli/inputs/litert-cli-benchmark-<id>/...` (the object landed; removed afterwards) → `Fetching GCP access token...` → `Submitting 'cpu' benchmark session 'litert-cli-benchmark-<id>' to DDP (Project: $PROJECT, Devices: caiman-35, Binary: gs://litert/binaries/2.2.0/android_arm64/benchmark_model)...` → `Error: Failed to submit benchmark: 404 Not Found`, exit 1. This check produces no device logs. Omitting the override submits a billable job. After a successful run, check `logcat.txt`, `results.pb` and `runtime_info.pb` in the session cache.
 
 ## Route C as `bench matrix --ddp` (2026-10-15)
 
@@ -405,10 +400,11 @@ The HTTP route above is now wrapped as a `--ddp` target in LiteRT-CLI (https://g
     --campaign <name> --project <Cloud project> --bucket gs://<bucket>     # billed: uploads, sessions, records
 ```
 
-- `--ddp <device id>`: a DDP catalog id listed in `android/ddp/devices.json` (`akita-34` / `akita-35` Pixel 8a, `m1q-36` Galaxy S26, `caiman-34` / `caiman-35` Pixel 9 Pro, `pa3q-35` / `pa3q-36` Galaxy S25 Ultra, `pa1q-36` Galaxy S25; run so far: `akita-35`, `m1q-36`). Its `scheduleKey` names the `ops/dashboard-v1/schedule.json` device whose `exclude-on=` rows and CPU mask apply (akita → `pixel8a`, mask `f0`; m1q → `s26`, no mask; `null` → no mask, and every row that carries an `exclude-on=` is skipped). Its `cpucapWaitSeconds` is the wrapper's CPU-cap wait before each run (absent: 300 s, the attached-phone route's `CPUCAP_WAIT`; `m1q-36`: 0). `clockHeld` names the ceilings of a phone whose clock the lab holds below its maximum all the time (`m1q-36`): its rows in turns run in an order of their own ("Rows, jobs, sessions").
+- `--ddp <device id>` selects a pool from `android/ddp/devices.json`. Its `scheduleKey` identifies the phone in `ops/dashboard-v1/schedule.json` for the default CPU mask and each row’s `exclude-on=` checks (`akita-35` uses `pixel8a`, `m1q-36` uses `s26`). With a null key the runner sets no mask and skips every row with `exclude-on=`.
+  The catalog entry’s `cpucapWaitSeconds` sets the wrapper’s wait for full CPU clocks before each run (default 300 s, 0 for `m1q-36`). For `m1q-36`, `clockHeld` lists the ceilings the lab holds below maximum. See “Rows, jobs, sessions” for the order of alternating runs.
 - `--campaign <name>`: the campaign dir is `results/raw/<name>-android/` (default name `<date>-ddp-<id>`); a dir that already holds records is refused.
 - `--dry-run`: every skipped row with its reason, every job (args, labels, pushes with bytes and sha256, timeouts, the estimate), every session's request body and the upload candidates as JSON lines, then one table; no subprocess, no network. A model that is not in the local Hugging Face cache is listed as `"uncached"`, with no sha256 yet.
-- `--project` / `--bucket`: the Cloud project the sessions are created in, and the bucket for the inputs and the session outputs, with or without `gs://` in front. Without the two, a run takes `$BENCH_CLOUD_PROJECT` and `$BENCH_CLOUD_BUCKET`, else the older `$BENCH_DDP_PROJECT` and `$BENCH_DDP_BUCKET`; with a project and no bucket it uses `gs://<project>-devicerun`. Its first line on a terminal names the project that is billed; in a pipe or a file it says only where the name was read, and what a paid run prints there has `$PROJECT` and `$BUCKET` in the place of the names (the plan of a dry run has the names). A run that names none ends before it asks the cloud for anything (exit 2). A dry run goes on, and its plan shows `$PROJECT`.
+- `--project` / `--bucket`: the Cloud project the sessions are created in, and the bucket for the inputs and the session outputs, with or without `gs://` in front. Without the two, a run takes `$BENCH_CLOUD_PROJECT` and `$BENCH_CLOUD_BUCKET`, else the older `$BENCH_DDP_PROJECT` and `$BENCH_DDP_BUCKET`, else `cloud_project` and `cloud_bucket` in `ops/local-paths.json`; with a project and no bucket it uses `gs://<project>-devicerun`. Its first line on a terminal names the project that is billed; in a pipe or a file it says only where the name was read, and what a paid run prints there has `$PROJECT` and `$BUCKET` in the place of the names (a dry-run plan keeps explicitly given or exported names, but hides names from the file). A run that names none ends before it asks the cloud for anything (exit 2). A dry run goes on, and its plan shows `$PROJECT`.
 - `BENCH_ANDROID_BIN_DIR` (default `android/bin`): the directory that holds `<tag>/` with the engine files; the attached-phone route reads the same variable.
 - `--engine-build <label>`: every row runs the LiteRT-LM build of the `android/engine-pins.json` entry `litert-lm.<label>` instead of `android_pins`' tag (the key is the build's label, e.g. `main-<sha9>` or `pr<N>-<sha9>`). The engine files come from `$BENCH_ANDROID_BIN_DIR/<label>/`, each checked against that entry before anything is pushed, and go to the bucket as `engines/litert-lm/<label>/<sha256>/<name>`; the plan's `engineTag` and every job's `engine` label are the label; the records' witness matches the unit's sha256 against every entry, so `engineVersion` is the label. A label without an entry stops the plan, naming `android/scripts/pins_add.py`. `android/scripts/build_litert_lm_main.sh` with `LITERTLM_REF=<sha | branch | pr/N>` writes such a build and its entry; `pins_add.py` registers one built elsewhere (`android/README.md`, "Build from head or a PR"). `android_pins` is not changed. A row with its own `engine-build=` runs that build ("Rows, jobs, sessions"). The rows of a label never take a standing cell: when a cell holds version tags and labels, the leaderboard and the dashboard keep the newest version tag's session (`render_leaderboard.latest_session`), and the label's rows stay in `results/summary/`.
 - `BENCH_GPU_MEMORY=1` in the environment: the GPU rows' records also hold the GPU memory of the engine's process (`metrics.memoryPeakGpuMB`, `conditions.gpuMemory`; `methodology/android.md` "GPU memory and VmRSS"). Off without it. The dry run shows it as `--gpu_memory=` among a job's arguments.
@@ -476,9 +472,7 @@ The unit's serial is stored as its SHA-256, the rule of the attached phones (`de
 
 **Cost.** The session report (`ddp/session-<n>.json`, also in the finished operation's `response`) gives every job's and every execution's `startTime` / `endTime`: a job's span includes its pushes, an execution's span is the wrapper's run. The device time a session used is read there; what a device-minute costs is in the project's billing.
 
-**Smoke, 2026-10-15** (`results/raw/2026-10-15-ddp-smoke-akita-35-android/`). `session-5f9e1050` on `akita-35`, one Pixel 8a unit, one job (Qwen3-1.7B, CPU, short chat, 2 runs): PASSED, exit 0 in both runs. The session took 1354 s, the execution 1170 s, which holds the 120 s cooldown and a 600 s thermal gate before run 2 that timed out at Thermal Status 1. Both runs carry `cpu-capped` with the engine CPUs' ceiling 69.9 % below the hardware maximum, so neither pools. Run 1 built the XNNPACK weight cache, run 2 loaded it.
-
-**Slice, 2026-10-15** (`results/raw/2026-10-15-ddp-slice-akita-35-android/`, `results/raw/2026-10-15-ddp-slice-m1q-36-android/`). The 8 LiteRT-LM v0.18.0 cells of Qwen3-1.7B and Gemma 4 E2B (short chat and the 1K text task, CPU and GPU, `runs=3`) as one session per id: `session-d5585b53` on `akita-35` and `session-9002dfea` on `m1q-36`. Each session's 8 jobs started within 0.05 s of each other on 8 units (8 serials per id, one build per id: Pixel 8a `BP1A.250405.007.B1`; `SM-S942U1` on Android 16, `BP4A.251205.006`). All 16 jobs PASSED, all 48 runs exited 0, 36 records per id. Session wall time: 2241 s (`akita-35`), 1821 s (`m1q-36`); the executions summed to 6625 s and 11658 s. Every `m1q-36` run started with the CPU ceilings below the hardware maximum (policy0 3187 / 3629 MHz, policy6 3398 / 4742 MHz), the 300 s wait timed out before each of its 24 runs, and every one of its 36 records carries `cpu-capped` and `cpu-capped-at-start` (`android/ddp/devices.json` has given `m1q-36` a 0 s wait since). On `akita-35` 9 records carry `cpu-capped` (the Qwen3-1.7B CPU short-chat job and the Gemma 4 E2B CPU 1K job), none at the start, and the Gemma 4 E2B CPU 1K job started runs 2 and 3 after thermal gates that timed out at Thermal Status 1; the `m1q-36` units stayed at Thermal Status 0. Of the 32 runs after a job's first, 7 CPU runs logged an XNNPACK weight-cache build (`xnnpackWeightCache` `built`) and 1 GPU run logged no `Initialized InferenceContext from serialized data` line (`gpuCache` `not-loaded`).
+**Galaxy S26 slice, 2026-10-15.** See `results/raw/2026-10-15-ddp-slice-m1q-36-android/`. One session used eight lab units for the Qwen3-1.7B and Gemma 4 E2B short chats and 1K tasks on CPU and GPU.
 
 **The weekly slot of the dashboard job, since 2026-10-18** (`docs/dashboard-autopilot-v1.md` §9). `ops/dashboard-v1/schedule.json` device `s26-ddp` runs `matrices/dashboard-ddp-v1-android-s26.cells` (the weekly set's 20 Android LiteRT-LM rows byte for byte; 16 jobs in 2 sessions on `m1q-36`, the 4 Qwen3 0.6B rows skipped by their `exclude-on`) with no person in the loop: `scripts/dashboard_job.py` takes it after the firing's attached sitting when no admitted session of the unit ended in the last 6 days and `ddp_weekly` is true in the checkout's switches (off as committed, `docs/dashboard-autopilot-v1.md` §3; off when another host runs the set), checks `doctor.py check_ddp` and the plan's session count against `ddp_max_sessions` before anything is billed, runs `bench matrix --ddp`, writes `SESSION.json` (admitted on the runs' own marks, `anchor: null`, the Device Run sessions, jobs and device minutes) and hands the dir to the post step (checker, commit with the summary rebuilt from the git index, the page). The session checker reads such a dir as `job payload (ddp)`; the page takes its GPU rows as the Galaxy S26 panel's stand-in, never its CPU rows. The first such sitting (2026-10-18, by hand, `results/raw/2026-10-18-dashboard-v1-s26-ddp-m1q-36-android/`): `session-03ab291b` and `session-e314180b`, 16 jobs PASSED on 16 units of one build (`BP4A.251205.006`), 193.0 device-min, 42.9 min from the plan to `SESSION.json`; every one of its 72 records stamps v0.18.0 and `cpu-capped-at-start` (CPU drops 28.3-68.4 %, GPU 28.3-53.0 %), the 1K text check passes 48/48, the prompt counts are 2026-10-16's (19 / 20 / 1338 / 1106). The executions' own `logcat.txt` stay out of the commit by `.gitignore` since then (the first post held on them).
 
@@ -537,7 +531,7 @@ litert benchmark "$MODEL" --ddp --cpu --devices "m1q-36, akita-35" --gcp-project
 litert benchmark "$MODEL" --ddp --gpu --devices "m1q-36, akita-35" --gcp-project "$PROJECT"
 ```
 
-Each `benchmark` command uploads the model to `gs://<project>-devicerun/`, creating that bucket if needed, and waits. Here the two commands took 4:03 and 3:29 of wall time, 9.5 job-minutes in the session reports.
+Each `benchmark` command uploads the model to `gs://<project>-devicerun/`, creating the bucket if needed, and waits for its jobs to finish.
 
 **Read the result.** Each job ends:
 
@@ -567,12 +561,10 @@ A first process writes the caches. The second loads them and runs five iteration
 |---|---|---|---|---|---:|---:|---:|---:|---:|---:|
 | 2026-11-07 | `m1q-36` | SM-S942U1, Android 16 | `session-41f7fb49` | CPU, `lab-capped` | 284.1 | 34.1 | 1.5 % | 3.63 | 1089 (883) | 1518 |
 | 2026-11-07 | `m1q-36` | SM-S942U1, Android 16 | `session-2c5772b3` | GPU | 1282.3 | 70.2 | 0.5 % | 0.81 | 2273 (3396) | 490 |
-| 2026-11-07 | `akita-35` | Pixel 8a, Android 15 | `session-41f7fb49` | CPU, `lab-capped` | 177.7 | 28.3 | 2.4 % | 5.80 | 1129 (1678) | 1437 |
-| 2026-11-07 | `akita-35` | Pixel 8a, Android 15 | `session-b1839860` | GPU | 731.7 | 43.5 | 1.6 % | 1.42 | 2452 (5033) | 886 |
 
-`lab-capped`: LiteRT CLI reads no CPU clock ceilings, and this repo's wrapper found them lowered on these ids (every `m1q-36` record on 2026-10-18, 9 of 36 `akita-35` records on 2026-10-15). A `lab-capped` row is that lab unit's number, not the phone model's.
+The CPU row carries `lab-capped` because the wrapper found lowered ceilings throughout its `m1q-36` sample on 2026-10-18. The CLI does not read ceilings, so the clock during this job is unknown.
 
-A `.tflite` file takes the same command: MobileNet v2, `session-b1f64979`, `akita-35`, CPU, `lab-capped`, 10.47 ms per inference.
+For a `.tflite` model use the same command with the model file as its argument.
 
 **If it fails.** A wrong device id stops the submit. No session starts, and the upload stays in the bucket.
 
@@ -594,7 +586,7 @@ ERROR: (gcloud.beta.device-run.devices.list) PERMISSION_DENIED: Device Run API h
   reason: SERVICE_DISABLED
 ```
 
-**Limits.** The median can hide one slow iteration. In `session-2c5772b3`, one `akita-35` iteration decoded at 36.0 tok/s and three at 42.9 to 43.5. This repo re-runs a job above a 5 % decode spread, so the table holds `session-b1839860`. `grep 'Decode Speed' logcat.txt` prints every iteration.
+**Limits.** The median can hide a slow iteration. Use `grep "Decode Speed" logcat.txt` to see them all. Repeat the job if the spread in decode speed exceeds 5 %.
 
 A rate says nothing about the reply: `--benchmark` never reads it. One gcloud session runs a real prompt through the same binary with [`reply_check.sh`](../results/raw/2026-11-07-ddp-runbook-m1q-36-android/reply-check/reply_check.sh):
 
@@ -609,11 +601,11 @@ gcloud beta device-run sessions submit android-executable --project "$PROJECT" -
 gcloud storage cat "gs://$BUCKET/automation/sessions/<session>/job-000/execution-000/logcat.txt" | grep -A3 'Captured model output'
 ```
 
-In `session-92f7197a-2475-4bcb-aa44-56a9d6395025`, all four replies end "The capital of France is Paris." That covers one short prompt.
+Inspect the first reply, then repeat the log command with `job-001` for the second device.
 
 `--ddp` refuses NPU. It cannot push a prompt file, so prompt tasks run through `bench matrix --ddp` (above). A device id names a pool of units, so compare numbers only inside one job.
 
-Records: `results/raw/2026-11-07-ddp-runbook-m1q-36-android/`, `results/raw/2026-11-07-ddp-runbook-akita-35-android/`.
+Galaxy S26 files are in `results/raw/2026-11-07-ddp-runbook-m1q-36-android/`.
 
 ## Next step
 

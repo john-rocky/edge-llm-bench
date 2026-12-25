@@ -20,7 +20,8 @@ job's own functions, then what follows a sitting there, in this order:
               where the switch's page_repo holds a build.py, else one line; the red segment's retakes and
               bisect requests; push and publish only as this checkout's switch.local.json says (committed: all off)
   3 table     scripts/render_dashboard.py -> DASHBOARD.md and .dashboard/ (local, gitignored)
-  4 red       scripts/regression_watch.py --json --markdown: the dashboard page's red points over the summary
+  4 red       scripts/regression_watch.py --json --markdown: the dashboard page's red points over the summary. They
+              pick what is measured again; that a version is slower is said by scripts/changed.py alone
   5 requests  logs/dashboard-job/retakes.json and bisect-requests.json: the pending ones, and each bisect
               request's scripts/engine_bisect.py command or why it has none
   then one screen: the sitting's verdict and campaign, the check, the commit, the summary's lines, the
@@ -294,7 +295,7 @@ def post_step(dirs, dry_run, out_dir):
             code = dp.main((["--dry-run"] if dry_run else []) + [os.path.join(ROOT, d) for d in dirs])
     finally:
         dp.post = real
-    return code, row
+    return (1 if code == dp.UNSEEN else code), row      # a step behind the commit that failed; 4 is an aborted sitting here
 
 
 def table_step(dry, campaign):
@@ -482,7 +483,7 @@ def screen(args, key, unit, code, kept, post, table, red, reqs):
                 L.append(f"          {arm} {model} {task}: {status}" + (f", decode {dec} tok/s (n={n})" if dec else ""))
     if red is not None:
         rc, head, lines, mine = red
-        L += [f"red       {head}" + ("" if rc == 0 else f" (exit {rc})"),
+        L += [f"red       {head.removeprefix('regression: ')}" + ("" if rc == 0 else f" (exit {rc})"),
               f"          {len(lines)} of them slower, lower or with more memory by ./bench digest, {mine} of these in this set of runs"
               + ("" if mine else " (a lab unit's rows make no series of the page's rule)")]
     if reqs is not None:
@@ -527,10 +528,9 @@ def main(argv=None):
     except (Usage, billing.NotNamed, dj.ConfigError, OSError, ValueError) as e:
         print(f"autopilot: {e}", file=sys.stderr)
         return dj.EXIT_CONFIG
-    if not args.dry_run:
-        billing.hide_names(account)
     if account.project:     # the job's `bench matrix --ddp` gets neither option and reads the two there
         os.environ.update(BENCH_CLOUD_PROJECT=account.project, BENCH_CLOUD_BUCKET=account.bucket)
+        billing.hide_names(account)     # the command of a next step has the two options
     if not args.dry_run:
         other = dj.device_lock(key)
         if other:
@@ -588,6 +588,7 @@ def run(args, key, unit, notes, on, cap):
     lines = screen(args, key, unit, code, kept, post, table, red, reqs)
     text = "\n".join(lines) + "\n"
     print("\n" + text, end="", flush=True)
+    text = billing.without_names(text)      # what is kept: the command of a next step may hold --project and --bucket
     if dj._LOG:
         dj._LOG.write("\n" + text)
         dj._LOG.flush()

@@ -41,7 +41,7 @@ RUNNER_FORM = 2     # provenance.runnerForm: a runner of this form adds the know
 COMMIT = re.compile(r"[0-9a-f]{40}")
 NO_HASH = "the bundle carries no hash"      # a Core AI bundle whose maker left main.hash out: nothing can name it
 CPU = re.compile(r"-cpu(-ynnpack)?$")    # the end of the name of an arm that runs on the CPU
-WINDOWS = "2026-10-windows-cli-"   # the start of metrics.harnessStamp of scripts/run_windows_matrix.py's records
+WINDOWS = ("2026-10-windows-cli-", "2026-12-windows-undisturbed-")   # the start of metrics.harnessStamp of scripts/run_windows_matrix.py's records
 
 
 def is_app(record):

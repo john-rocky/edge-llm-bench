@@ -110,7 +110,7 @@ class LitertlmBenchTest {
         val deviceInfo = DeviceProbe.deviceInfo()
         Log.i(TAG, "device: ${JSONObject(deviceInfo)}")
 
-        // ---- 8-question gate (its engine also builds the on-disk caches; not a speed measurement)
+        // ---- 8-question check (its engine also builds the on-disk caches; not a speed measurement)
         var gateJson: JSONObject? = null
         if (args.gate) {
             val questions = Gate.load(asset("correctness-gate-8.jsonl"))

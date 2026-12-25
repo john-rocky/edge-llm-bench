@@ -135,6 +135,7 @@ class ScriptSettingsTests(unittest.TestCase):
         poll = 'parser.add_argument("--hex-oppoll", default=%s, help="x")\nset_env("GGML_HEXAGON_OPPOLL", args.hex_oppoll)\n'
         text = poll + '            cmd_args += ["-t", "%s"]\n'
         old = {"threads": 9, "GGML_HEXAGON_OPPOLL": None}
+        kernels = "libadreno-opencl-kernels.so"
         for script, before, want in ((text % ('"1"', 6), None, {"threads": 6, "GGML_HEXAGON_OPPOLL": "1"}),
                                      (text % ("None", 4), old, {"threads": 4, "GGML_HEXAGON_OPPOLL": None}),
                                      (poll % "None", None, None),       # no thread count in it: not guessed
@@ -143,7 +144,7 @@ class ScriptSettingsTests(unittest.TestCase):
                 folder = Path(tmp, "bin", "llama-b7-snapdragon")
                 for name in ["bin/llama-bench", "bin/llama-cli", "bin/llama-server"] + ["lib/" + lib for lib in (
                         "libggml-hexagon.so libggml-htp-v81.so libggml-opencl.so libggml-cpu.so libllama.so libllama-cli-impl.so "
-                        "libllama-server-impl.so libllama-bench-impl.so").split()]:
+                        "libllama-server-impl.so libllama-bench-impl.so " + (kernels if before else "")).split()]:
                     (folder / name).parent.mkdir(parents=True, exist_ok=True)
                     (folder / name).write_text(name)
                     (folder / name).chmod(0o755)
@@ -162,6 +163,11 @@ class ScriptSettingsTests(unittest.TestCase):
                 self.assertEqual(ran.returncode, 0, ran.stderr)
                 self.assertEqual(json.loads(pins.read_text())["llama.cpp"]["b7-snapdragon"].get("script_settings"), want)
                 self.assertEqual("is not launched on the GPU or the NPU" in ran.stdout, want is None, ran.stdout)
+                # an archive without Qualcomm's kernel library says so, and one with it has the library in its entry
+                self.assertEqual([x for x in ran.stdout.splitlines() if x.startswith("note: ")], [] if before else [
+                    f"note: llama-b7-bin-android-arm64-snapdragon.tar.gz has no lib/{kernels} (Qualcomm's kernels for the Adreno GPU, in llama.cpp's releases from "
+                    "b13400 on): a GPU row reads the prompt with the built-in kernels"])
+                self.assertEqual(kernels in json.loads(pins.read_text())["llama.cpp"]["b7-snapdragon"]["so_files"], bool(before))
 
 
 if __name__ == "__main__":

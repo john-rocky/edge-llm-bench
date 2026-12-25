@@ -27,6 +27,7 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 STATE_REL = os.path.join("logs", "dashboard-job", "held-rows.json")
 STATE_SCHEMA = "held-rows.v1"
 WITHHELD = "WITHHELD.txt"       # in the campaign dir, committed: which rows are not in this run's data
+NOT_HERE = "not_in_this_commit"  # in SESSION.json, committed: how many of the run's rows are not in this folder's data
 WITHHELD_HEAD = "# Measured in this run and not in this folder's data, one per line (runtime, model, task: why)."
 
 # a finding that another measurement of the row can settle: a speed far from the cell's last one, a run or a row
@@ -34,19 +35,23 @@ WITHHELD_HEAD = "# Measured in this run and not in this folder's data, one per l
 # file does the same thing again): the row stays back and a person decides
 REPEAT = ("prefill-drop", "failures", "partial", "flagged")
 PERSON = ("text-fail", "reply-empty", "reply-loop", "reply-off-task", "prompt-tokens", "prompt-newtag", "gen-budget",
-          "invalid-decode", "model-sha-source", "flagged-text", "engine-stamp")
+          "invalid-decode", "model-sha-source", "flagged-text", "engine-stamp", "reply-cut", "reply-count")
+# of these, what one row's replies say. It is no word about the speed of the machine, on which a run's admission rests.
+# A token count that does not fit its reply (reply-count) is one: the decode speed comes from it
+REPLY = ("text-fail", "flagged-text", "reply-empty", "reply-loop", "reply-off-task", "reply-cut")
 # what the commit message and WITHHELD.txt say of a rule (public wording: no percentage, no standing word)
 WORDS = {"prefill-drop": "prompt speed far below its last run", "failures": "a run failed", "partial": "no record",
          "flagged": "the spread check found no steady speed", "flagged-text": "the reply repeats itself",
          "text-fail": "the reply failed the text check", "reply-empty": "an empty reply", "reply-loop": "the reply repeats itself",
-         "reply-off-task": "the reply is off the prompt", "prompt-tokens": "another prompt length",
+         "reply-off-task": "the reply is off the prompt", "reply-cut": "the reply may be cut", "reply-count": "its token count does not fit its reply",
+         "prompt-tokens": "another prompt length",
          "prompt-newtag": "another prompt length", "gen-budget": "more output than its budget",
          "invalid-decode": "invalid decode lines", "model-sha-source": "the file on the phone was not hashed",
          "engine-stamp": "another engine build than the one named", "left-out": "left out part way through the run",
          "release-down": "its release failed on other rows of this run"}
 # the rules of a record that does not agree with its log, its file or its clock (scripts/record_truth.py)
 TRUTH = ("file-unknown", "file-name", "file-label", "engine-file", "engine-log", "engine-place", "speed-log", "speed-time", "memory-size",
-         "prompt-cut", "reply-cut", "two-clocks", "changed-midway")
+         "prompt-cut", "two-clocks", "changed-midway")
 WORDS.update(dict.fromkeys(TRUTH, "its record does not agree with its log or its file"))
 # a run of a release beside the pinned one that gave nothing to read. TOGETHER rows of one release with one of these, or a
 # line that was left out (session_check.py left_out), are the release: all its rows stay out, the sound ones too. A row
@@ -73,6 +78,7 @@ RUNTIME_VARIANT = re.compile(r"-(?:ynnpack|xnnpack)$")
 SIDE_ARMS = ("litert-lm-npu", "litert-lm-cpu-ynnpack", "litert-lm-cpu-xnnpack")
 OPEN = ("again", "person")
 DOWN_WHY = "the release failed as a whole in this run; its next run is judged by itself"
+SPREAD_WHY = "the run is only for the spread by chance; its list runs again as a whole"
 ANCHOR_RUNS = 2         # good launches of the anchor row that a session is admitted with (schedule.json min_anchor_runs)
 
 
@@ -202,6 +208,7 @@ def read_dir(top, name, files, screens=None):
     """The Dir of results/raw/<name>. `files`: the paths of the checkout a commit of it would carry."""
     from build_summary import as_csv_row, device_row, mark_first_ever_launches
     from dashboard_job import MAC_BESIDE_RUNTIMES, PLATFORM_TOKEN, beside_cell_of
+    import list_copy
     from session_check import cells_of, list_ran, load_records, prefill_key, read_session
     path = os.path.join(top, "results", "raw", name)
     session = read_session(path) or {}
@@ -210,7 +217,7 @@ def read_dir(top, name, files, screens=None):
     plat, key = PLATFORM_TOKEN.get(session.get("platform")), session.get("device_key")
     if session.get("cells") and plat:
         try:
-            text = list_ran(top, session["cells"], recs)
+            text = list_ran(top, list_copy.ran(session["cells"], path, top), recs)
             lines, listed = [ln.split("#", 1)[0].strip() for ln in text.splitlines()], cells_of(text, session["cells"])
         except (OSError, ValueError):       # without its list a dir has no rows to name (Dir.missing)
             listed = []
@@ -316,7 +323,10 @@ def plan(results, dirs):
             if rule == "failures" and set(groups) == {d.anchor_group()} and d.anchor_stands():
                 stands.append(d.anchor_stands())
                 continue
-            if not release and (None in anchors or anchors & set(groups)):
+            # a doubt about a reply's end keeps back that row and never more; the other findings about replies do so where a run is its
+            # own measure (own_anchor: its first rows read the same at its end) and names no row of an anchor
+            by_row = rule == "reply-cut" or rule in REPLY and d.session.get("own_anchor")
+            if not release and not by_row and (None in anchors or anchors & set(groups)):
                 whole.append(f"{d.name}: {f['rule']} on the row the admission rests on")
                 continue
             for g in sorted(groups):
@@ -579,6 +589,8 @@ def row_entry(row, dirs, number=prompt_speed, now=None, counted=gave_number):
          "status": "again" if row.repeat else "person", "lines": row.lines, "unrun": row.unrun, "exits": sorted(row.exits)}
     if row.down:
         close(e, "back", DOWN_WHY, now)
+    elif payload(dirs).session.get("spread_only"):      # measured again by itself it would be in the tables
+        close(e, "back", SPREAD_WHY, now)
     return e
 
 
@@ -699,6 +711,21 @@ def kept_files(entries, names):
     """{file: its entry} of the rows of the dirs `names` that stay out, a decided one's too."""
     return {f: e for e in entries if e.get("kind") == "row" and e.get("status") != "out" for s in e["sittings"]
             for f in s["files"] if f.split("/")[2] in names}
+
+
+def with_not_here(text, n):
+    """SESSION.json's `text` with NOT_HERE = n, without the field for 0. Every other byte stays as the run wrote it."""
+    doc = json.loads(text)
+    doc.pop(NOT_HERE, None)
+    out = re.sub(rf',\n "{NOT_HERE}": \d+(?=\n\}})', "", text)
+    if n:
+        doc[NOT_HERE] = n
+        out = re.sub(r"\n\}(\s*)$", lambda m: f',\n "{NOT_HERE}": {n}\n}}{m[1]}', out)
+    try:
+        same = json.loads(out) == doc
+    except ValueError:
+        same = False
+    return out if same else json.dumps(doc, indent=1, ensure_ascii=False) + "\n"
 
 
 def withheld_text(rows):

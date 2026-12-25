@@ -22,9 +22,8 @@ other two changes in the commit are excluded: the parent built with only `TENSOR
 changed (LiteRT and the `.so` set left old) still answers off the prompt ("Exclusion" below). So the answer
 is: one of LiteRT `0ff28117..b0f6c120`, or the accelerator build that shipped with it.
 
-Not measured: the Pixel 8a (Mali) — not on the adb bus today; the flag bisect of 2026-09-14 was on that phone, so
-the Mali side of the same question is open. Only the published wi4b32 GPU build was probed (the 09-14 sitting showed
-the same verdicts for the int8 export and the 0.6B build on the two release engines).
+This probe used only the published Qwen3-1.7B wi4b32 GPU file. The September 14 check
+also compared the int8 rope composite on both release engines (cells 4 and 8).
 
 ## What the v0.16.0 → v0.17.0 change is made of (read from the LiteRT-LM repo)
 

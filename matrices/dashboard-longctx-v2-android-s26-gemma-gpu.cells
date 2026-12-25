@@ -1,0 +1,26 @@
+# Galaxy S26, GPU, Gemma 4 E2B and E4B: a prompt of 2,048 tokens and a reply of 256 at most, with a context of 2,304, 4,096 and 8,192
+# Gemma 4 E4B with llama.cpp's UD-Q4_K_XL file: its Q4_K_M file is above the size limit this bench sets for this phone.
+# One LiteRT-LM row and one llama.cpp row for each place of the context, right behind each other. The runner goes round by round over the
+# whole file and turns every second round, so the two engines take turns and a sitting that ends early leaves every row short, not the
+# last ones. Run with ROUNDS=3 (this task has no default), COOLDOWN=300 (with ROUNDS the runner reads no rest from the rows) and
+# GATE_RETRY=0: a row that is run again after the last round has no other engine beside it.
+# CACHES_FIRST=60 too: with ROUNDS no launch is added for one that fills an engine's cache, so these eight launches come once, before round 1.
+# engine-build b13642-snapdragon stays: ahead of the pin on the GPU, because this release file holds Qualcomm's own prompt kernels for it
+
+android llama.cpp unsloth/Qwen3-0.6B-GGUF short-chat anchor=1 runs=3 file=Qwen3-0.6B-Q4_K_M.gguf
+
+# --- Gemma 4 E2B ---
+android litert-lm litert-community/gemma-4-E2B-it-litert-lm long-context-2048-gen256 backend=gpu engine-build=v0.21.0-pregpu cooldown=300 file=gemma-4-E2B-it.litertlm context-tokens=2304
+android llama.cpp unsloth/gemma-4-E2B-it-GGUF long-context-2048-gen256 backend=gpu engine-build=b13642-snapdragon cooldown=300 file=gemma-4-E2B-it-Q4_K_M.gguf context-tokens=2304
+android litert-lm litert-community/gemma-4-E2B-it-litert-lm long-context-2048-gen256 backend=gpu engine-build=v0.21.0-pregpu cooldown=300 file=gemma-4-E2B-it.litertlm context-tokens=4096
+android llama.cpp unsloth/gemma-4-E2B-it-GGUF long-context-2048-gen256 backend=gpu engine-build=b13642-snapdragon cooldown=300 file=gemma-4-E2B-it-Q4_K_M.gguf context-tokens=4096
+android litert-lm litert-community/gemma-4-E2B-it-litert-lm long-context-2048-gen256 backend=gpu engine-build=v0.21.0-pregpu cooldown=300 file=gemma-4-E2B-it.litertlm context-tokens=8192
+android llama.cpp unsloth/gemma-4-E2B-it-GGUF long-context-2048-gen256 backend=gpu engine-build=b13642-snapdragon cooldown=300 file=gemma-4-E2B-it-Q4_K_M.gguf context-tokens=8192
+
+# --- Gemma 4 E4B ---
+android litert-lm litert-community/gemma-4-E4B-it-litert-lm long-context-2048-gen256 backend=gpu engine-build=v0.21.0-pregpu cooldown=300 file=gemma-4-E4B-it.litertlm context-tokens=2304
+android llama.cpp unsloth/gemma-4-E4B-it-qat-GGUF long-context-2048-gen256 backend=gpu engine-build=b13642-snapdragon cooldown=300 file=gemma-4-E4B-it-qat-UD-Q4_K_XL.gguf context-tokens=2304
+android litert-lm litert-community/gemma-4-E4B-it-litert-lm long-context-2048-gen256 backend=gpu engine-build=v0.21.0-pregpu cooldown=300 file=gemma-4-E4B-it.litertlm context-tokens=4096
+android llama.cpp unsloth/gemma-4-E4B-it-qat-GGUF long-context-2048-gen256 backend=gpu engine-build=b13642-snapdragon cooldown=300 file=gemma-4-E4B-it-qat-UD-Q4_K_XL.gguf context-tokens=4096
+android litert-lm litert-community/gemma-4-E4B-it-litert-lm long-context-2048-gen256 backend=gpu engine-build=v0.21.0-pregpu cooldown=300 file=gemma-4-E4B-it.litertlm context-tokens=8192
+android llama.cpp unsloth/gemma-4-E4B-it-qat-GGUF long-context-2048-gen256 backend=gpu engine-build=b13642-snapdragon cooldown=300 file=gemma-4-E4B-it-qat-UD-Q4_K_XL.gguf context-tokens=8192

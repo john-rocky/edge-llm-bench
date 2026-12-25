@@ -26,4 +26,4 @@ for my $r (sort { $a->[0] cmp $b->[0] || $a->[1] cmp $b->[1] || $a->[3] cmp $b->
   my $note = pop @$r; $r->[11] .= $note;
   print '| ', join(' | ', @$r), " |\n";
 }
-printf "\nlaunches %d (committed campaigns only; MHz per cpufreq policy, little to big cores: Galaxy S26 policy0 = cpu0-5 max 3628, policy6 = cpu6-7 max 4742; Pixel 8a policy0 = cpu0-3 max 1704, policy4 = cpu4-7 max 2367, policy8 = cpu8 max 2914)\n", scalar @rows;
+printf "\nlaunches %d (committed campaigns only; MHz per cpufreq policy, little to big cores: Galaxy S26 policy0 = cpu0-5 max 3628, policy6 = cpu6-7 max 4742)\n", scalar @rows;

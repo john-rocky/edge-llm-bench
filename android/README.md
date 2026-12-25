@@ -136,6 +136,10 @@ and with `--reset-caches` deletes every LiteRT-LM bundle's engine caches and fir
 the phone (the same paths the dashboard job's storage rotation deletes; models and records stay).
 `--check` compares without pushing.
 
+A phone of the recurring job gets the pinned LiteRT-LM and llama.cpp from its evening step when it still has
+exactly the ones that were pinned before (`docs/dashboard-recurring-job-v1.md` section 13). The files here are for
+every other phone.
+
 llama.cpp (the tag in `android/engine-pins.json` `android_pins`; a folder that is not in `android/bin/` comes with
 `LLAMA_TAG=$T android/scripts/fetch_llama_android.sh`):
 
@@ -192,6 +196,7 @@ build whose folder on the phone lacks a tool (`llama-server`, in a folder laid
 before the text rows ran in it) gets the missing files from that step too.
 
 ```bash
+# Read engine-build=<tag>-snapdragon on the row you will run. The example below uses b11469.
 LLAMA_FLAVOR=snapdragon LLAMA_TAG=b11469 android/scripts/fetch_llama_android.sh
 #   -> android/bin/llama-b11469-snapdragon/{bin,lib}, pin "b11469-snapdragon"
 E=/data/local/tmp/llmbench/engines/b11469-snapdragon
@@ -361,29 +366,41 @@ adb shell "cd $E && sha256sum litert_lm_main litert_lm_advanced_main *.so"   # a
 
 The official onnxruntime-genai 0.17.0 release AAR is CPU-only and ships no
 `libonnxruntime.so` (GenAI dlopens it from `ORT_LIB_PATH`), so its runtime dir on
-the phone, `/data/local/tmp/llmbench/ortgenai-0.17.0-p2/`, holds the AAR's
-`libonnxruntime-genai.so` and `libmat.so`, Maven onnxruntime-android 1.30.0's
+the phone, `/data/local/tmp/llmbench/ortgenai-0.17.0-p2-ort1.32.0/`, holds the AAR's
+`libonnxruntime-genai.so` and `libmat.so`, Maven onnxruntime-android 1.32.0's
 `libonnxruntime.so`, the harness driver `ortgenai_run`
 (`android/ortgenai/ortgenai_run.cpp`: one or more passes per process, the model
 folder's chat template, greedy, EOS or the budget) and the upstream
 `model_benchmark`. `android/ortgenai/build_android.sh` fetches both AARs and the
-upstream sources by sha256 and builds into `android/bin/ortgenai-0.17.0-p2/`
+upstream sources by sha256 and builds into `android/bin/ortgenai-0.17.0-p2-ort1.32.0/`
 (gitignored; `MANIFEST.txt`).
 
 ```bash
-android/ortgenai/build_android.sh                  # NDK; -> android/bin/ortgenai-0.17.0-p2/
-O=/data/local/tmp/llmbench/ortgenai-0.17.0-p2
+android/ortgenai/build_android.sh                  # NDK; -> android/bin/ortgenai-0.17.0-p2-ort1.32.0/
+O=/data/local/tmp/llmbench/ortgenai-0.17.0-p2-ort1.32.0
 adb shell mkdir -p $O
-(cd android/bin/ortgenai-0.17.0-p2 && adb push libonnxruntime-genai.so libmat.so libonnxruntime.so ortgenai_run model_benchmark $O/)
+(cd android/bin/ortgenai-0.17.0-p2-ort1.32.0 && adb push libonnxruntime-genai.so libmat.so libonnxruntime.so ortgenai_run model_benchmark $O/)
 adb shell chmod +x $O/ortgenai_run $O/model_benchmark
 ```
 
 The dashboard job's evening step sends the folder by itself when a phone lacks it and `android/bin/` has it. A folder on a phone is
 never written over, so a changed program comes with a new folder name (`run_cell.ORTGENAI_FOLDER`; `ortgenai/`, without a version,
-held the programs of the records with one pass a launch).
+held the programs of the records with one pass a launch, and `ortgenai-0.17.0-p2/` ONNX Runtime 1.30.0).
+
+From ONNX Runtime 1.30.0 to 1.32.0 (2026-12-25) one file changed, `libonnxruntime.so`. A host that has the folder of 1.30.0 makes
+the new one without the NDK; the evening step compares every file with the pin before it sends the folder:
+
+```bash
+A=android/bin/ortgenai-0.17.0-p2
+B=$A-ort1.32.0
+mkdir -p $B
+cp $A/libonnxruntime-genai.so $A/libmat.so $A/ortgenai_run $A/model_benchmark $B/
+curl -fLO https://repo1.maven.org/maven2/com/microsoft/onnxruntime/onnxruntime-android/1.32.0/onnxruntime-android-1.32.0.aar
+unzip -o -j onnxruntime-android-1.32.0.aar jni/arm64-v8a/libonnxruntime.so -d $B
+```
 
 The witness reads `$O/ortgenai_run` and the three libraries beside it against
-`android/engine-pins.json` "onnxruntime-genai" "0.17.0" (a library that is not the
+`android/engine-pins.json` "onnxruntime-genai" "0.17.0-ort1.32.0" (a library that is not the
 pin's stamps `unknown`), and the runner starts the engine with
 `LD_LIBRARY_PATH=$O ORT_LIB_PATH=$O/libonnxruntime.so ORT_DISABLE_TELEMETRY=1`
 (`ortgenai_run` refuses to run without the last one). The model is a GenAI folder
@@ -433,6 +450,10 @@ The S26 long-context cells opt into a separate round mode:
 ```bash
 ROUNDS=2 COOLDOWN=30 THERMAL_WAIT=600 BENCH_CPU_MASK= BENCH_ANDROID_SERIAL=<serial> python3 android/bench/run_campaign.py matrices/dashboard-longctx-v1-android-s26-qwen06.cells --dry-run
 ```
+
+With `ROUNDS` every launch has the same rest before it, `COOLDOWN`, whatever `cooldown=` a row
+has. A launch that fills an engine's cache is in no number, and no launch takes its place;
+`CACHES_FIRST=<seconds>` makes one launch for each such cache before round 1, with that rest.
 
 The dry-run only prints JSON launch plans and exclusions; it does not probe a
 device, acquire a lock, download, or write a campaign. Actual captures need a

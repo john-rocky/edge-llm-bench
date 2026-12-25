@@ -5,6 +5,8 @@ A run gives no number, only the reason, when its reply
 
   NO_PROMPT   answers an empty message, because the prompt never reached the model (no_prompt);
   BROKEN      is empty, or broken characters only (broken, fragment);
+  ONE_WORD    is the same word over and over (one_word): the engine did not answer. Where every engine that ran the model says it,
+              the model does, and the number stands with that word beside it (build_summary.mark_the_models_word);
   UNCHECKED   failed a check by its beginning alone, and the record keeps no more: nobody can say whether it is any good
               (verdict);
   UNFIT       is whole words that do not fit the recording or the image. No line of code here can tell: such runs stand in a
@@ -25,7 +27,7 @@ beginning of the reply is one nobody checked, never one that passed (NOT_WHOLE).
 
 repeats() reads the whole reply, thinking included:
 
-  1. fewer than half of its pieces of six characters are different (cell_gate.degenerate at 0.5), and
+  1. fewer than half of its pieces of six characters are different (alike), and
   2. fewer than NEW_AT_THE_END of the words in the last third of its characters are new to it, numbers aside;
 
 or it ends in a passage of a quarter of its words (SAID_AGAIN) that stands in it before, word for word: a long round of which
@@ -45,11 +47,10 @@ import unicodedata
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "android", "bench"))
-from cell_gate import degenerate  # noqa: E402
 from parsers import (RE_LLAMA_BRACKET, RE_LLAMA_LOG, RE_ORTGENAI_OUTPUT, litert_replies, litert_reply,  # noqa: E402
                      llama_cli_reply, parse_llama_two_pass, text_integrity)
 import run_flags  # noqa: E402
-from run_flags import BROKEN, LANGUAGE, NO_ANSWER, NO_PROMPT, OFF_TASK, REPEATS, UNCHECKED  # noqa: E402
+from run_flags import BROKEN, LANGUAGE, NO_ANSWER, NO_PROMPT, OFF_TASK, ONE_WORD, REPEATS, UNCHECKED  # noqa: E402
 
 # The runs of one row print one reply as a rule, and each question to a reply reads all of it: the answers are kept.
 once_a_reply = functools.lru_cache(maxsize=4096)
@@ -60,9 +61,20 @@ OTHER_TASKS = ("vl-", "asr-rtf-")       # an answer about an image, a transcript
 PROMPTS = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "prompts", "text")
 READ_RUNS = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "results", "failures-found-by-reading.tsv")
 STOPPED, OVER, NOT_WHOLE = "reply-stopped-{}-of-{}", "reply-over-{}-of-{}", "reply-not-kept-whole"   # the run counts
+DIFFERENT, FEWEST = 0.5, 60     # the share of a reply's pieces that is not a loop's, and the characters it takes to say so
 NEW_AT_THE_END = 0.12
 SAID_AGAIN, PASSAGE = 0.25, 20      # the share of a reply's words, and the fewest words. On the stored replies of 2026-12-23: 0.39 in the one it is for, 0.13 in the next
+RE_LONGER, QUOTED = re.compile(r"[^\W\d_]{5,}"), 5       # restates_the_request: the prompt's longer words, and how many of them quote it
+RE_REQUEST = re.compile(r"(?i)\brequests?\b")       # "user" and "prompt" also stand before an echo, as the name of the one who speaks
+# words that decline the task, wherever they stand in such a beginning. The prompt's own words decline nothing: what "a cloud model cannot" do, blocks that
+# are not to be summarized and hold no information
+RE_DECLINES = re.compile(r"(?i)\b(?:(?<!cloud model )can(?:not| not|['\u2019]t)|(?:won['\u2019]t|will not)(?! (?:summari[sz]e|evaluate))|unable|not (?:able|possible)|"
+                         r"declin\w+|refus\w+|apolog\w+|sorry|unfortunately|unclear|no question|"
+                         r"do(?:es)?(?: not|n['\u2019]t) (?:have|contain) (?:an?|any) (?:\w+ )?(?:question|task|request|instruction)s?)\b")
 RE_WORD = re.compile(r"[^\W\d_]+")
+A_REPLY = 32        # tokens: a shorter reply of one word can be a right answer ("Yes.")
+# a word or a number; in a script without spaces (Thai to Khmer, Chinese, Japanese) one character
+RE_PIECE = re.compile(r"[\u0e00-\u0eff\u1780-\u17ff\u3040-\u30ff\u3400-\u9fff]|[^\W\u0e00-\u0eff\u1780-\u17ff\u3040-\u30ff\u3400-\u9fff]+")
 RE_TAG = re.compile(r"<[^<>\s]*>")      # </think>, <pad>, <|im_end|>
 RE_PORTUGUESE = re.compile(r"\b(?:não|você|uma|em|são|é|inteligência)\b", re.I)      # no Spanish word among them
 RE_CHINESE = re.compile("[\u4e00-\u9fff]")
@@ -91,6 +103,14 @@ def read_text(path, limit=SCAN_MAX_BYTES):
     return data.decode("utf-8", "replace")
 
 
+def alike(reply):
+    """Whether fewer than half of a reply's pieces of six characters are different. Coherent prose of 200 characters sits near
+    0.95, "handlinghandling" near 0.05."""
+    reply = reply.strip()
+    pieces = [reply[at:at + 6] for at in range(len(reply) - 5)]
+    return len(reply) >= FEWEST and len(set(pieces)) < DIFFERENT * len(pieces)
+
+
 def new_at_the_end(reply):
     """The share of the words in the last third of a reply's characters that it did not use before; 0 where no word is
     left there, only signs or numbers. Its very last word may be cut by the token budget and is left out, and so are
@@ -115,10 +135,18 @@ def said_again(words):
 
 @once_a_reply
 def repeats(reply):
-    """Whether a reply goes round in circles: the module's lines, or one word again and again ("1. [Item 1] 2. [Item 2]")."""
+    """Whether a reply goes round in circles: the module's lines, or one word again and again ("1. [Item 1] 2. [Item 2]"). The
+    one rule: the runners' gate (cell_gate.py) and the short questions (answer_check.py) ask it too."""
     words = [word.lower() for word in RE_WORD.findall(reply)][:-1]       # the last one may be cut
-    return ((len(words) > 9 and len(set(words)) == 1) or (degenerate(reply, 0.5) and new_at_the_end(reply) < NEW_AT_THE_END)
+    return ((len(words) > 9 and len(set(words)) == 1) or (alike(reply) and new_at_the_end(reply) < NEW_AT_THE_END)
             or said_again(words) >= max(PASSAGE, SAID_AGAIN * len(words)))
+
+
+def one_word(reply, tokens=None):
+    """Whether a reply of A_REPLY tokens or more says at most two different words, more than four of them: "the the the", "yes no yes no".
+    Its last word may be cut by the token budget. Where the record has no token count (llama-cli prints none), a word is one token at least."""
+    words = [word.lower() for word in RE_PIECE.findall(RE_TAG.sub(" ", reply))]
+    return (tokens or len(words)) >= A_REPLY and len(words) > 5 and len(set(words[:-1])) <= 2
 
 
 @once_a_reply
@@ -195,6 +223,19 @@ def off_task(reply, whole=True):
     letters, since the subject is looked for in English, and of a beginning only where the model refuses: any other model can
     name the subject later."""
     return latin(reply) and not text_integrity(reply)["taskTerms"] and bool(whole or RE_REFUSES.match(RE_TAG.sub(" ", reply)))
+
+
+@functools.lru_cache(maxsize=None)
+def longer_words(task):
+    """The different words of more than four letters in the prompt of a text task."""
+    return {word.lower() for word in RE_LONGER.findall(read_text(os.path.join(PROMPTS, f"{task}.txt")) or "")}
+
+
+def restates_the_request(reply, task):
+    """Whether the beginning of a reply restates the request, as a model does that thinks first: it speaks of the request, and at least
+    QUOTED different longer words in it are the prompt's. That says nothing of the answer. A greeting has no words of the prompt, and
+    a bare echo of the prompt does not speak of it. One that declines the task (RE_DECLINES) is no such beginning."""
+    return bool(RE_REQUEST.search(reply)) and not RE_DECLINES.search(reply) and len({word.lower() for word in RE_LONGER.findall(reply)} & longer_words(task)) >= QUOTED
 
 
 def counted(rec):
@@ -308,11 +349,12 @@ def flags(path, rec, read=read_text):
         return [BROKEN] if known and broken(reply) else []
     # the first one is the cause: a model that got no prompt answers anything
     reason = [flag for flag, hit in ((NO_PROMPT, lambda: no_prompt(rec)), (BROKEN, lambda: known and broken(reply)),
+                                     (ONE_WORD, lambda: known and one_word(reply, (rec.get("metrics") or {}).get("generatedTokenCount"))),
                                      (REPEATS, lambda: known and repeats(reply)), (BROKEN, lambda: whole and fragment(reply)),
                                      (UNCHECKED, lambda: known and not whole and not stopped(rec) and off_task(reply, whole)),
                                      (OFF_TASK, lambda: known and not language(reply) and off_task(reply, whole)),
                                      (NO_ANSWER, lambda: whole and READ_BY_HAND.get(reply.strip()) == NO_ANSWER)) if hit()][:1]
-    spoken = language(reply) if known and reason not in ([NO_PROMPT], [BROKEN]) else []
+    spoken = language(reply) if known and reason not in ([NO_PROMPT], [BROKEN], [ONE_WORD]) else []
     length = [name.format(*found) for name, found in ((STOPPED, stopped(rec)), (OVER, over(rec))) if found]
     return reason + spoken + length + ([] if whole or reason else [NOT_WHOLE])
 
@@ -329,13 +371,15 @@ def _outdone(flag, found):
     read here is off the question only when off_task says so. The screen, which gives reply-off-task, read no more of a reply
     than the record keeps; the runner's check read all of it."""
     same = run_flags.SAME.get(flag, flag)
-    return (same == BROKEN and REPEATS in found) or (same == OFF_TASK and OFF_TASK not in found
+    return (same == BROKEN and (REPEATS in found or ONE_WORD in found)) or (same == REPEATS and ONE_WORD in found) or (same == OFF_TASK and OFF_TASK not in found
                                                      and (NOT_WHOLE not in found or flag == OFF_TASK))
 
 
-def verdict(check, found):
+def verdict(check, found, begun=lambda: False):
     """The summary's text_check of a run: `check`, the verdict of the runner or the screen, set right by the flags of its reply.
-    "FAIL:<reasons>" = no number; "MARKED:<reasons>" = the number stands with them beside it, in no order; "" = not checked."""
+    "FAIL:<reasons>" = no number; "MARKED:<reasons>" = the number stands with them beside it, in no order; "" = not checked.
+    begun: whether the beginning, where the record keeps no more, restates the request (restates_the_request). The screen missed the
+    subject in there, which can come later: the number stands, its order too, and its words say that the reply cannot be judged."""
     said = check.partition(":")[2].split(",") if check.startswith("FAIL") else []
     reasons = {}        # one name for each: {what it means: the name it had first}
     for flag in [f for f in said if not _outdone(f, found)] + why(found):
@@ -343,7 +387,7 @@ def verdict(check, found):
     ends = [flag for flag in reasons.values() if not run_flags.counts(flag)]
     told = [reason for reason, flag in reasons.items() if run_flags.counts(flag)]
     if said and not reasons and NOT_WHOLE in found:
-        ends = [UNCHECKED]
+        ends, told = ([], [run_flags.BEGINNING]) if begun() else ([UNCHECKED], [])
     return "FAIL:" + ",".join(ends) if ends else "MARKED:" + ",".join(told) if told else "" if said else check
 
 

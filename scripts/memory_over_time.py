@@ -3,7 +3,7 @@
 
   ./bench memory results/raw/<campaign>/app-path-android/<run>.json
   ./bench memory results/raw/<campaign>/<file>.jsonl:4                       # its fourth record; without a number the first
-  ./bench memory "Pixel 8a litert-lm-gpu gemma-4-E2B long-context-1024-gen256"    # words, as ./bench profile takes them
+  ./bench memory "SM-S942Q litert-lm-gpu gemma-4-E2B long-context-1024-gen256"    # words, as ./bench profile takes them
 
 What a record holds differs by platform:
   Android     a read of the process's memory every half second, in the log beside the record. Its lines carry no time: the first
@@ -30,7 +30,7 @@ from bench_common import DEVICE_DISPLAY, plain_arm  # noqa: E402
 import rows  # noqa: E402
 
 FIRST_READ = 1.0    # android/bench/run_cell.py sampler_shell: "sleep 1" before the first read, "sleep 0.5" after each
-AROUND = 1.3        # elapsedSeconds = this + the time from read to read * the reads, on six phones (1.1 to 1.6 s)
+AROUND = 1.2        # elapsedSeconds = this + the time from read to read * the reads, in the stored runs of three Galaxy phones (1.1 to 1.3 s)
 SPACING = 0.53      # of a record without elapsedSeconds
 NEAR = 0.98         # "came near its highest value": a high-water mark creeps up by a few pages until the end
 REST = 1.0          # a gap between two passes that is longer is a part of its own

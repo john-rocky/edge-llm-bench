@@ -740,13 +740,15 @@ class Ask(unittest.TestCase):
         with mock.patch.object(subprocess.Popen, "communicate", communicate), self.assertRaisesRegex(nf.Failed, "no end after 0.001 minutes"):
             nf.answers([sys.executable, "-c", check, str(pid)], 0.001)
         self.assertLess(time.time() - pid.stat().st_mtime, 60, "it waited for the server to end by itself")
+        server_pid = int(pid.read_text())
+        stat = Path(f"/proc/{server_pid}/stat") if sys.platform == "linux" else None
         for _ in range(500):
             try:
-                os.kill(int(pid.read_text()), 0)
-            except ProcessLookupError:
+                os.kill(server_pid, 0)
+                if stat and stat.read_text().rsplit(") ", 1)[1].startswith("Z "):
+                    return      # a container without an init still lists the ended server
+            except (FileNotFoundError, ProcessLookupError):
                 return
-            if Path(f"/proc/{pid.read_text()}/stat").exists() and Path(f"/proc/{pid.read_text()}/stat").read_text().split()[2] == "Z":
-                return      # ended; a container without an init keeps its entry
             time.sleep(0.02)
         self.fail("the server still runs")
 

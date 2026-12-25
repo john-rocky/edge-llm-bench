@@ -8,7 +8,7 @@ A neutral, reproducible benchmark harness for local LLM engines on real devices.
 | Is LiteRT-LM faster than the best of the others, and where? | `./bench page --subject litert-lm` writes one page, device by device, and ranks only runs that can be compared (one to three minutes) |
 | Where are your newest numbers? Is the new release in them? | `./bench dashboard` writes `DASHBOARD.md`: a table for each Mac and phone, with the engine version and the day of every number |
 | Is my model in the weekly run? If not, why? | `./bench track <model> --dry-run`, with the name it has on Hugging Face. It counts planned rows, not stored numbers |
-| Which operation takes the time when a model is slow? | `./bench profile "<row>"` measures one row again on an Android phone and shows it. [An example](docs/profiling-subcommand-design.md) needs no phone |
+| Which operation takes the time when a model is slow? | `./bench profile "<row>"` measures one row again on an Android phone and shows it. Read [a saved profile](results/raw/2026-09-11-catalog-x13-s26-android/profiles/PROFILE.md) offline. |
 | Do my numbers agree with yours? | `./bench check-against mine.csv`, with your numbers in [these columns](docs/check-against.md) |
 | Can this run every week, on phones in my own cloud project? | yes: write [two values](docs/cloud-week.md), the project and a bucket. A first run costs about 0.81 dollars, a week at most 36 (55 with a new LiteRT-LM release). `./bench cloud-week --first --dry-run` needs no account. With `--stand-in` in place of `--dry-run` you see a whole run, also without an account, with made-up numbers |
 | Will I be told when a speed falls? | yes, by that weekly run: its job turns red, or your own command gets the text ([Every week](docs/cloud-week.md#every-week)) |
@@ -53,7 +53,9 @@ export BENCH_CLOUD_PROJECT=<Cloud project> BENCH_CLOUD_BUCKET=<bucket>
 ./bench cloud-week --first
 ```
 
-This first run costs about 0.81 dollars. A week on a Galaxy S26, an iPhone 16 Pro and a Pixel 9 costs at most 36 dollars. A new LiteRT-LM release is measured beside the old one for two weeks, and each of these weeks costs at most 55. You can set other limits. [docs/cloud-week.md](docs/cloud-week.md) says what you need, and how it runs every week by itself.
+This first run costs about 0.81 dollars. An ordinary week measures six models on a Galaxy S26 and four each on an iPhone 16 Pro and a Pixel 9. We estimate 32.45 dollars for the week, which costs at most 36 dollars.
+
+A new LiteRT-LM release is measured beside the old one for two weeks, or for up to four when the two could not be compared, and each of these weeks costs at most 55. The same rule applies to llama.cpp. The weekly estimates are 50.07 dollars for LiteRT-LM and 48.84 for llama.cpp. [The weekly guide](docs/cloud-week.md) explains how to set other limits and run the measurements automatically.
 
 ## Check an engine release
 
@@ -69,7 +71,7 @@ python3 scripts/build_summary.py && python3 scripts/render_leaderboard.py
 
 `./bench check-against their.csv` puts a sheet of your own numbers beside the ones stored here. It says which agree, and for the others the first condition that differs ([docs/check-against.md](docs/check-against.md)).
 
-`./bench profile "<row>"` runs one row again with a profiler, on an Android phone or on a Linux computer, and writes one page that says where the time went. A row is a record file, or its device, engine, model and task. On an Android phone and on Linux, the report of `./bench compare` has this command, filled in, where LiteRT-LM is behind. An Android row needs a phone on a USB cable, or `--ddp` for a phone of a device lab, which is billed to your Cloud project. [docs/profiling-subcommand-design.md](docs/profiling-subcommand-design.md) explains it and starts with a stored example, `results/raw/2026-12-23-profile-pixel-8a-litert-lm-cpu-gemma-4-e2b-it-litert-lm`.
+`./bench profile "<row>"` runs one row again with a profiler, on an Android phone or on a Linux computer, and writes one page that says where the time went. A row is a record file, or its device, engine, model and task. On an Android phone and on Linux, the report of `./bench compare` has this command, filled in, where LiteRT-LM is behind. An Android row needs a phone on a USB cable, or `--ddp` for a phone of a device lab, which is billed to your Cloud project. [docs/profiling-subcommand-design.md](docs/profiling-subcommand-design.md) explains how to read a local profile.
 
 `./bench memory <record>` says where one stored run's memory goes: the load, the prompt or the reply ([docs/memory-of-one-run.md](docs/memory-of-one-run.md)).
 
@@ -102,7 +104,7 @@ A `.cells` file lists what to measure. Each line, called a cell, names a platfor
 ```
 
 `regress` measures the list, then prints what changed against the version you name. It follows the same rule as `./bench digest`
-and uses the same words. A number of another day is called lower or higher. A version is called slower or faster only where both
+and uses the same words. A number of another day is called lower or higher once two nights of each version say so. A version is called slower or faster only where both
 ran in one session, which [`./bench cloud-week`](docs/cloud-week.md) does for each new LiteRT-LM release. Exit code 10 means that a
 number changed. 1 means that the new version crashed, failed the text check or gave no number in a row that was not skipped; the text
 names the rows. 0 means that no change is certain, not that all is well: the text says what is not decided yet and what could not be
@@ -135,7 +137,7 @@ curl -fL https://github.com/john-rocky/edge-llm-bench/releases/download/android-
 ./android/ddp/selftest.py
 ```
 
-`selftest.py` runs offline and costs nothing. The next command is billed to your project. It runs one job twice on `akita-35`, a Pixel 8a, and took 7 minutes on 2026-10-16:
+`selftest.py` runs offline and costs nothing. The next command is billed to your project. It starts one job with two runs on `akita-35`, a Pixel 8a.
 
 ```bash
 ./bench matrix matrices/ddp-first-run.cells --ddp akita-35 \
@@ -161,6 +163,8 @@ See the [full rules](methodology/fairness-rules.md) and [how records are kept](d
 ## Coverage
 
 [The table of devices](results/summary/README.md#which-runtime-is-measured-on-which-device) shows which engine is measured on which device, on which processors and with how many models. The table is made from the stored runs. `results/summary/device-runs.csv` has every one of them.
+
+Pixel phones can be measured with the same commands. Results from them are not published here.
 
 ## Endurance
 

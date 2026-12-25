@@ -31,10 +31,8 @@ import urllib.request
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-import cell_gate  # noqa: E402
-
-sys.path.insert(0, str(Path(__file__).resolve().parent))
 import model_bits  # noqa: E402
+import stored_reply  # noqa: E402
 
 QUESTIONS = (
     ("What is the capital of France? Answer in one short sentence.", r"\bparis\b"),
@@ -205,9 +203,6 @@ def judge(text: str, want: str) -> bool:
         and set(re.findall(r"\d+(?:[.,/]\d+)*", plain)) <= {"12", "30", want}
 
 
-LOOP_RATIO = cell_gate.DEGENERATE_RATIO  # the one line of the bench for a reply that repeats itself
-
-
 def was_cut(record: dict, answer: dict, want: str) -> bool:
     """Did the token limit end this reply? The record says so, but for a LiteRT-LM record without a token count: until
     2026-12-23 every text of as many bytes as the limit has tokens was marked as cut there. Such a text is whole when it
@@ -234,7 +229,7 @@ def verdict(record: dict) -> str:
     for x, (_, want) in zip(got, QUESTIONS):
         text = x.get("text") or ""
         if was_cut(record, x, want):
-            results.add("fail" if cell_gate.degenerate((x.get("thought") or "") + text, LOOP_RATIO) else "cut")
+            results.add("fail" if stored_reply.repeats((x.get("thought") or "") + text) else "cut")
         else:
             results.add("pass" if judge(text, want) else "fail")
     return next(word for word in ("fail", "cut", "pass") if word in results)
@@ -262,7 +257,7 @@ def unreadable(record: dict, answer: dict, want: str) -> bool:
     """Is what follows the thought no answer to read: cut by the limit, empty, a thought that never closed, or a loop?"""
     said = re.split(THOUGHT_END, unmarked(answer.get("text") or ""))[-1]
     return bool(was_cut(record, answer, want) or not said.strip() or re.search(r"<(?:[A-Za-z0-9_]+\|)?think>", said)
-                or cell_gate.degenerate(said, LOOP_RATIO))
+                or stored_reply.repeats(said))
 
 
 def speed(record: dict) -> float | None:

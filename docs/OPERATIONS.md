@@ -60,7 +60,9 @@ and in `LEADERBOARD.md`.
      (exit 1 on any mismatch) and deletes the bundles' engine caches with their firstEver
      markers; `--check` later compares without pushing. Bump the tag in
      `android/engine-pins.json` `android_pins` (what `BENCH_SITTING=1`'s pin check expects)
-     and `environment.lock.json` `arms.litert-lm.android`. Then attach `android/bin/<tag>/` (+ a full
+     and `environment.lock.json` `arms.litert-lm.android`. A phone of the recurring job that
+     still has the tag pinned before gets the new one from its next evening step
+     (`docs/dashboard-recurring-job-v1.md` section 13). Then attach `android/bin/<tag>/` (+ a full
      SHA256SUMS) to a GitHub release `android-litert-lm-<tag>` — upstream
      ships no arm64 Android binary, so the release asset is what lets anyone else
      skip the bazel+NDK build.
@@ -138,7 +140,8 @@ and in `LEADERBOARD.md`.
    - It prints what `./bench digest` says of the new campaign: one rule, one set of words
      (`scripts/changed.py`, `scripts/regression_rule.py`). `--baseline` names the older version, by
      `engine:<version>` or by the campaign that measured it.
-   - A number of another day is called lower or higher. Slower or faster needs both versions in one
+   - A number of another day is called lower or higher once two nights of each version say so; until
+     then it is not confirmed. Slower or faster needs both versions in one
      session: on Android a second line with `beside=<version>` (`docs/dashboard-cells-v1.md`), or
      `./bench cloud-week`.
      No verdict across days is corrected by an anchor row: the anchor rows say whether a session is
@@ -148,7 +151,7 @@ and in `LEADERBOARD.md`.
      changed; 0 = no change is certain. 0 is no all-clear: read what is not decided yet, what cannot be
      compared and which rows were skipped.
    - The time to the first token stands below the text for each row, without a verdict.
-4. Quality gate (absolute, not anchor-relative):
+4. Quality check (absolute, not anchor-relative):
    bump the instrument pin in `tools/litert-mac-verify/Package.swift`, rebuild
    it, then run `scripts/parity_gsm8k.py --which int4 --n 100 --litertlm <file>` for the pinned
    checkpoints and diff with `scripts/regression_diff.py quality
@@ -282,7 +285,7 @@ to see what tonight's firing would do.
 
 The sitting: preflight (attached, unlocked, not held by another process, no
 foreign engine process, storage, host runner idle) → on a phone whose
-schedule entry carries `reboot_before` (the Pixel 8a), a reboot under the
+schedule entry carries `reboot_before`, a reboot under the
 hold when its uptime is past the limit, with memory figures logged before
 and after → the session anchors as a short campaign → admission of the sitting against the newest admitted
 session's anchor on the same engine build (none: first session on that build, admitted;
@@ -347,10 +350,7 @@ session is billed to the Cloud project it runs in. A row whose engine build is
 not on the host is skipped with the reason: llama.cpp's build comes from
 `android/scripts/fetch_llama_android.sh`.
 
-Prerequisites (the host never talks to a phone, so no adb and no gtimeout;
-a Linux host has what the route calls;
-the first session from a Linux host, an Ubuntu 24.04 container with no adb,
-ran on 2026-10-16: `results/raw/2026-10-16-ddp-linux-first-run-akita-35-android/`):
+A Linux host can run this route without adb or gtimeout. It needs the following tools.
 
 - gcloud, signed in (`gcloud auth login`); the driver calls only
   `gcloud auth print-access-token`, `gcloud storage ls` and `gcloud storage cp`
@@ -475,15 +475,7 @@ calls HOT, SPREAD, DEAD or COLLAPSE moves to `device-jsonl-flagged/` with one
 `FLAGGED.txt` line and is taken again in a later session. Then steps 6 to 8
 above, with `ddp-raw/` (the lab's `system.log` and `junit.xml`) left out.
 
-Measured (2026-10-15): the smoke session (1 job of 2 runs on `akita-35`) took 22.6 min,
-of which 2.9 min of pushes and a 10-min thermal gate before run 2; the slice
-sessions (8 jobs of 3 runs each, side by side) took 37 min on `akita-35` and
-30 min on `m1q-36`, with 110 and 194 device-minutes in their executions (the
-`m1q-36` figure holds 24 CPU-cap waits of 300 s, since set to 0 s for that id).
-From the POST to the records on disk: 24 min (smoke), 38 min (both slice
-sessions). Uploads: 2.21 GB the first time (12 objects), 3.57 GB more for the
-slice's two new models and its prompt; the second slice driver found all 15
-objects in the bucket and uploaded nothing.
+The Galaxy S26 slice of 2026-10-15 took 30 minutes on `m1q-36`. The executions used 194 device-minutes including 24 clock waits of 300 seconds. This pool now skips that wait.
 
 Cost: the device time is in the session report's job and execution
 `startTime` / `endTime` (`ddp/session-<n>.json`); what a device-minute costs is
@@ -587,7 +579,7 @@ outputs under `automation/sessions/`).
   `results/raw/`, whatever the dir is called, and the admission counts a campaign with no
   `SESSION.json` as admitted: on 2026-10-19 the iPhone 17 Pro sitting of 14:19, stopped at 14:46
   and renamed to a `-stopped-` dir under `results/raw/`, became the admission reference of the
-  next sitting of the same slot (15:18), which the session checker then held as
+  next sitting in the same slot (15:18), which the session checker then held as
   `reference-uncommitted`. Move a stopped or refused sitting to a quarantine dir outside
   `results/raw/` (it stays on disk as audit trail), then start the next sitting.
   A sitting the job ends at its timeout leaves the same trap, and the job does not move it: its
@@ -599,29 +591,30 @@ outputs under `automation/sessions/`).
 - **A phone can be in use.** Before any Android capture, check
   the campaign flock, the phone's hold file
   (`hold` in `ops/dashboard-v1/schedule.json`),
-  and the phone's own process list for a foreign `litert_lm*`/`llama*`; a
-  concurrent benchmark reads as a collapsed anchor (0.4-2.7 tok/s for 31,
-  2026-09-05) and contaminates the other run too. Take the hold file for
-  the campaign and release it after.
+  and the phone's own process list for a foreign `litert_lm*` or `llama*`.
+  Take the hold before starting so two benchmarks cannot run together.
+  Release it when the campaign ends.
 - **adb can lose a phone that re-enumerated on USB.** After a power or hub
   blip the phone is back in `ioreg -p IOUSB` but not in `adb devices`, and
-  the adb server does not recover on its own (Pixel 8a, 2026-09-08 anchor
-  run: invisible for over two minutes). `adb kill-server && adb start-server`
-  brings it back at once, but the restart refuses connections for about a
-  second ("cannot connect to daemon"): a `run_cell.py` probing adb at that
-  instant dies with a traceback and that cell is lost (that run's LiteRT
-  anchor lost its third run this way; the campaign moved on and the gate
-  and admission judged the real records). Restart only between cells or
-  after the current cell has already failed — a cooldown is a safe moment.
+  the adb server may need a restart. Run `adb kill-server && adb start-server`
+  between cells. A probe during restart can fail with "cannot connect to daemon".
   Absent from `ioreg` too = physically disconnected; a human plugs it in. The Galaxy S26 left
   the adb bus the same way at the end of the 2026-09-14 02:00 dashboard
   sitting (between 04:45 and 04:53, 2 h 45 min in): the runner's thermal wait
   raised `device not found`, `bench matrix` exited 1, the 15 cells already had
   records and the job still closed COMPLETED / admitted — read the job log's
   tail, not only the ledger, before calling a sitting clean.
-- **A launch that loses the phone is a failed launch (since 2026-10-07).** `device_probe.adb` still re-runs probes, pushes and pulls after `adb wait-for-device`, with one line in the campaign log (`adb retry after device loss: <command>`), but never the engine shell (`run_cell.run_once`, retries=1): that launch ends with a traceback and no record, the campaign lists it in `FAILURES.txt`, and the cell is a run short (the gate's SHORT, never re-run). Before, a phone that rebooted under a running engine had the shell replayed on the rebooted phone, and the replay's record read as one run (Pixel 8a, 2026-10-07 15:58).
-- **A short-input CPU run whose clock limit fell by more than 15 % is not a measurement (since 2026-10-07, the line since 2026-10-08, cpu-cap-rule).** Before each CPU launch `run_cell.py` waits up to 20 minutes (an anchor row 4) for every cpufreq policy's `scaling_max_freq` to be back at 95 % of `cpuinfo_max_freq` (`android/bench/phone_settings.py`; a GPU or NPU launch up to 5 minutes for all of it, `CPUCAP_WAIT`, which set in the environment holds for every launch), then runs anyway (`cpu-capped-at-start`); a run during which a policy of the engine's CPUs sat below its hardware maximum carries `cpu-capped` (`conditions.cpuMaxFreqMHz`, one line in `THERMAL_GATE.txt`) and the record stays. The summary's `cpu_cap_drop_pct` says how far the engine CPUs' ceiling fell. Above `render_leaderboard.CPU_CAP_MAX_DROP_PCT` (15) the run does not count. A cell with no other run shows the middle of these runs with the note "the clock's ceiling fell by more than 15 % during these launches", in no order. Two kinds of runs count at any fall, marked with the largest one: runs on an Android NPU or GPU, and CPU runs with a fixed input of 1,024 tokens or more (methodology/fairness-rules.md §13). At or below 15 % the run pools and the number carries "◇ cpu-capped ≤15 % (k of N runs)". A charging Pixel 8a capped cpu4-7 at 1418-2130 MHz mid-run with the thermal status at 0 (2026-10-07); the Galaxy S26 (not charging) capped every CPU launch of its 2026-10-08 ONNX Runtime GenAI sitting whose load lasted beyond about 3 s, and that day's capped runs fell 3-19 % on short-chat and 19-58 % on the 1K task (`methodology/fairness-rules.md` §13).
-- **Phone storage, not memory, bounds the dashboard set.** The full 15-cell
+- **A launch that loses the phone is a failed launch (since 2026-10-07).** `device_probe.adb` still re-runs probes, pushes and pulls after `adb wait-for-device`, with one line in the campaign log (`adb retry after device loss: <command>`), but never the engine shell (`run_cell.run_once`, retries=1): that launch ends with a traceback and no record, the campaign lists it in `FAILURES.txt`, and the cell is a run short (the gate's SHORT, never re-run). Never replay a launch after a reboot.
+- **Check the starting clock and the largest drop on Android** (`cpu-cap-rule`, `methodology/fairness-rules.md` §13).
+  Before a CPU launch the runner waits up to 20 minutes for all clock ceilings to reach 95 % of their hardware maxima.
+  A CPU anchor waits up to 4 minutes. GPU and NPU launches, anchors too, wait up to 5 minutes for full clocks.
+  `CPUCAP_WAIT` overrides the wait. A timeout marks the launch `cpu-capped-at-start`.
+  A ceiling below the maximum on a CPU the engine can use marks the run `cpu-capped`. The record stays.
+  A drop over 15 % (`cpu_cap_drop_pct`) normally excludes a CPU run unless it started at 95 % or more.
+  GPU and NPU runs and fixed inputs of at least 1,024 tokens count at any drop, subject to the release
+  minimums in §13 for `native-benchmark-*`. `./bench page` also counts capped lab runs.
+  When only the cap keeps runs out, the cell shows their median without a ranking.
+- **Check storage for the whole set and working memory for each model.** The full 15-cell
   Android set needs about 28 GB on the device (pushed models plus LiteRT's
   XNNPACK caches at 0.6-0.8x the model size); `matrices/dashboard-text-v1-android-{a,b,b1,b2}.cells`
   split it for a phone with less free space. The iPhone needs about 35 GB
@@ -698,7 +691,7 @@ outputs under `automation/sessions/`).
   too (quarantine: `*.json.attempt1` beside the record): its cold-only
   regime can never trip the 5% warm-spread bar, so the gate's COLLAPSE
   verdict fires instead — slowest cold decode under half the cold median,
-  the contended-device signature (cold trials legitimately spread 15-30%).
+  a possible sign of contention.
   Between two versions wide trials give no verdict (`./bench digest`).
 - **litert cells can stall ~10 min at teardown** — the iPhone runner's
   gtimeout is load-bearing; keep `CELL_TIMEOUT=3600` for litert cells.
@@ -708,6 +701,7 @@ outputs under `automation/sessions/`).
 - **Android text tasks count the second pass of a launch**
   (LiteRT-LM, llama.cpp, ONNX Runtime GenAI and ExecuTorch).
   A record of two passes names it in `conditions.countedPass`.
+  llama.cpp's anchor row makes the first pass alone in a list with other rows, both in the anchor sitting before it.
   A phone needs `llama-server` beside `llama-cli` for it (`android/README.md`);
   every deviation is listed in `methodology/android.md`.
 - **Android `conditions.screen` is a reading only since 2026-09-26**: the runners read `mWakefulness` before every launch (`on-usb` / `off-usb (mWakefulness=…)`, `conditions.screenSource`); an older row without `screenSource` that says `on-usb` carries a fixed string.

@@ -19,7 +19,7 @@
 # The two instruments count differently (docs/coreai-arm-v1.md "Record fields and definitions"),
 # so their rows never pool. The LiteRT-LM rows are the same cells as
 # matrices/dashboard-longctx1024-v1.cells and dashboard-protocol1024-v1.cells (same keys), here so
-# that both arms run in one sitting: the same app build, the same OS, the same hour.
+# that both arms run in one session: the same app build, the same OS, the same hour.
 # scripts/bench_matrix_iphone.sh launches a native row with the engine's flag and imports its
 # console lines with scripts/import_native_benchmark.py --schema-v1 into <campaign>/app-path-native/,
 # --like = this campaign's 1K task record of the same arm and model (so each model's task row runs

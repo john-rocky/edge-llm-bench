@@ -9,8 +9,8 @@ android litert-lm litert-community/gemma-4-E2B-it-litert-lm short-chat backend=g
 android litert-lm litert-community/gemma-4-E2B-it-litert-lm long-context-1024-gen256 backend=gpu engine-build=v0.21.0-pregpu cooldown=300 file=gemma-4-E2B-it.litertlm context-tokens=2048 exclude-on=pixel8a:file-over-this-device-limit-models-tracked-models-json
 
 # --- Qwen3-4B ---
-android litert-lm litert-community/Qwen3-4B short-chat backend=gpu engine-build=v0.21.0-pregpu cooldown=300 file=qwen3_4b_mixed_int4.litertlm exclude-on=pixel8a:pixel8a-8gb-4b-class-does-not-fit-swap-thrash
-android litert-lm litert-community/Qwen3-4B long-context-1024-gen256 backend=gpu engine-build=v0.21.0-pregpu cooldown=300 file=qwen3_4b_mixed_int4.litertlm context-tokens=2048 exclude-on=pixel8a:pixel8a-8gb-4b-class-does-not-fit-swap-thrash
+android litert-lm litert-community/Qwen3-4B short-chat backend=gpu engine-build=v0.21.0-pregpu cooldown=300 file=qwen3_4b_mixed_int4.litertlm exclude-on=pixel8a:pixel8a-model-over-size-limit
+android litert-lm litert-community/Qwen3-4B long-context-1024-gen256 backend=gpu engine-build=v0.21.0-pregpu cooldown=300 file=qwen3_4b_mixed_int4.litertlm context-tokens=2048 exclude-on=pixel8a:pixel8a-model-over-size-limit
 
 # --- Qwen3-1.7B ---
 android litert-lm litert-community/Qwen3-1.7B short-chat backend=gpu engine-build=v0.21.0-pregpu file=Qwen3-1.7B_dynamic_wi4b32_afp32.litertlm

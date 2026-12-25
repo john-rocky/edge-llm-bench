@@ -7,7 +7,8 @@ file, the host facts and the sha256 of every engine file in host.json. Windows P
       -ModelDir <dir> -EngineDir <dir> [-BusyFile <file> -BusyLabel <text>] [-DeviceModel <text>]
       [-LitertDirName <dir under EngineDir>] [-PurgeEngineCaches] [-QuietCpuPercent N] [-QuietGpuMiB N]
       [-QuietGpuEnginePercent N] [-QuietWaitMinutes N] [-GpuSampleSeconds N] [-AfterGpuReadSeconds N]
-      [-EngineQos on|off|alt] [-BetweenRunsSeconds N] [-StopAt <UTC time, yyyy-MM-ddTHH:mm:ssZ>]
+      [-EngineQos on|off|alt] [-BetweenRunsSeconds N] [-AfterLongGpuSeconds N] [-StopAt <UTC time, yyyy-MM-ddTHH:mm:ssZ>]
+      [-Undisturbed [-Repeats N] [-WindowsWaitMinutes N]]
 
 EngineDir holds the tools by name: litert\litert_lm_advanced_main_windows.exe and its DLLs (another build of it
 in the dir -LitertDirName names), llama-cpu\llama-cli.exe, llama-gpu\llama-cli.exe (Vulkan),
@@ -17,6 +18,10 @@ runs is two launches, one entry each (<row>-<k>-prefill, <row>-<k>-decode). A te
 and request <file under JobDir> the job waits until the server listens, sends the request N times with Windows' curl.exe, one
 after the other, and ends the server when the answers are in. Its exit code is then the end the job gave it; the run's log
 says how it went (===TWO_PASS ...===, the answers, the server's own log) and the JSON's server says it again (why, seconds).
+A tool named <tool>@<tag> is another release of it, in a dir of that name (EngineDir\llama-cpu@b13400; LiteRT-LM's in
+litert-<tag>), and a launch's firstRun is the number of its first run: a list that runs two releases in turn names each
+run's launch apart. A model with a link is that file again under a folder of the other release (ModelDir\@<tag>, a hard
+link), where its caches stay apart; the folder goes at the job's end.
 A run already on disk (<id>_run<k>.json) is kept and skipped, so a stopped job can be started again.
 With -StopAt the job starts no run at or after that time: it ends there, job.done says FAILED with the first run that
 did not start, and the finished runs stay. A run already going at that time goes on to its end.
@@ -41,9 +46,42 @@ caches, the job removes them (gpuCachePurge), and a GPU run that starts with non
 (gpuCacheWrite: it compiles and writes them). Which adapter wrote which caches is kept in <LogDir>\gpu-caches.json
 for a resumed job; at its end the job removes the caches an adapter run wrote, so that no later job reads them.
 
-Each run's JSON also carries two reads of the host taken around the engine process, sshConnections and hostCpu;
-neither stops or flags a run. sshConnections: the SSH connections the host's sshd accepted from the run's start to its
-end, read after the run from the event log -SshLogName names (OpenSSH logs one "Accepted" event per connection), with
+With -Undisturbed (a job nobody watches, windows/run_week.ps1) a run starts only when nothing else uses the host, and only
+an undisturbed run is kept. Disturbed is one that an SSH connection fell into, one during which adb.exe worked or the
+network moved much (otherWork: a file on its way to a phone needs no connection to this host), or one beside which Windows'
+search indexer used the CPU in the one-second sample before or after it (topProcesses). So is one that built its model's GPU
+caches though it is not the first of its row: a run on the other GPU had taken them away (it comes back when no better one
+came about: in no number, but its row keeps the others). It moves to <LogDir>\disturbed\ and is made
+again at once, at most -Repeats times; the kept run's JSON lists what was moved (repeated). A run that finds Windows' own
+work going on (the search indexer; for a run on the NPU or on a chosen adapter anything on the GPU and NPU engines, which
+the indexer uses too) is put off. When the list is through, every run put off or still disturbed gets one more try, and all
+of them together wait for that work at most -WindowsWaitMinutes. What is left is named with its reason in left-out.json,
+and so is a run that -StopAt cut or whose tool or model file <JobDir>\not-ready.json says the host lacks (tools and models:
+name -> why): the job itself ends OK.
+
+With -MinFreeMemoryGiB no run starts while the host has less memory free, and with -MemoryFloorGiB a run during which it
+had less at any moment is disturbed: what another program takes in the middle of a run makes the engine read its model from
+the disk again. Every run's JSON has the free memory at its start and the lowest read of two a second (freeMemoryGiB).
+
+With -OthersCoresLimit a run during which the other programs together used that many cores or more on average is disturbed too.
+Every run's JSON says what they used (othersInside), from each process's own processor time.
+
+With -AfterLongGpuSeconds a run on the processor starts that many seconds at the earliest after a run of 15 s or more on a GPU:
+right behind one the processor of a laptop keeps a lower clock, for the better part of a minute.
+
+With -RepeatBesideOthers as well (off unless a list asks for it) a run is also made again when other programs used half a core
+or more, a whole core for a run on a GPU or an NPU, in the one-second sample before or after it (topProcesses, without the job
+itself), or 0.6 of a core on average inside it (othersInside), two cores for a run on a GPU or an NPU: the work of its driver
+counts there too. Such a run is good but for that: when it was made again -Repeats times, or when one more would keep the rest of the
+list from ending by -StopAt, it stays where it is and othersBeside says why; one that was moved aside comes back when no
+better one came about. What the rest of the list takes comes from each launch's seconds and from what the launches of this
+job really took. Without the time for it no run is made again at once, whatever disturbed it.
+
+Each run's JSON also carries three reads of the host taken around the engine process, sshConnections, otherWork and hostCpu;
+without -Undisturbed none stops or flags a run.
+otherWork: from the run's start to its end, the processor seconds of every adb.exe, and the MB (10^6 bytes) that the network
+adapter which moved the most sent and received.
+sshConnections: the SSH connections the host's sshd accepted from the run's start to its end, read after the run from the event log -SshLogName names (OpenSSH logs one "Accepted" event per connection), with
 each one's second into the run; sessions opened before the run are not counted, the executor's wait among them (one
 session from before the job's first run to its end; a wait session opened again after a drop counts in the run it
 falls in). A null count carries the reason the log could not be read. hostCpu: each logical
@@ -92,6 +130,7 @@ param(
     [string]$LitertDirName = "litert",
     [int]$BusyMaxAgeMinutes = 120,
     [int]$BetweenRunsSeconds = 30,
+    [int]$AfterLongGpuSeconds = 0,
     [int]$QuietCpuPercent = 25,
     [int]$QuietGpuMiB = 800,
     [int]$QuietGpuEnginePercent = 10,
@@ -101,18 +140,33 @@ param(
     [int]$AfterGpuReadSeconds = 2,
     [ValidateSet("on", "off", "alt")][string]$EngineQos = "on",
     [string]$StopAt = "",
+    [switch]$Undisturbed,
+    [int]$Repeats = 2,
+    [switch]$RepeatBesideOthers,
+    [double]$WindowsWaitMinutes = 45,
+    [int]$QuietPollSeconds = 30,
+    [double]$MinFreeMemoryGiB = 0,
+    [double]$MemoryFloorGiB = 0,
+    [double]$OthersCoresLimit = 0,
     [switch]$PurgeEngineCaches
 )
 
 $ErrorActionPreference = "Stop"
 $LitertExe = "litert_lm_advanced_main_windows.exe"
+$LongGpuSeconds = 15     # -AfterLongGpuSeconds: a run on a GPU this long or longer
+$SinceLongGpu = $null    # a stopwatch, started when the last one of them ended
 $EngineQosError = ""     # why the High QoS call's type did not compile (-EngineQos on or alt)
 $CurlExe = "$env:SystemRoot\System32\curl.exe"   # sends a llama-server launch its requests
 $GpuPrefKey = "Software\Microsoft\DirectX\UserGpuPreferences"
 $GpuCacheAdapter = @{}   # model file -> the adapter ("" = the engine's own choice) that wrote its GPU caches
 $ModelShas = @{}         # path of a model file -> {bytes; written; sha256}, as Get-ModelSha last read or kept it
+$MemoryReader = $null    # Windows' memory status (Get-FreeGiB); $false when it cannot be read here
 $CpuCategory = $null     # the Processor Information counter category, once read
 $CpuReadError = ""       # why the last read of it failed
+$Repeated = @{}          # run name -> what -Undisturbed moved aside of it
+$TookSeconds = @{}       # -RepeatBesideOthers: row and phase -> what its last launch took, its pause and reads included
+$Pace = @{}              # and tool -> what its launches took in all, and what the job had reckoned for them
+$WindowsWaited = New-Object Diagnostics.Stopwatch   # -Undisturbed: how long the runs waited for Windows' own work
 
 function Write-Utf8([string]$Path, [string]$Text) {
     [IO.File]::WriteAllText($Path, $Text, (New-Object Text.UTF8Encoding($false)))
@@ -205,7 +259,7 @@ function Get-ProcessorCounters {
 # the first read never showed in a list built from the processes alive at both reads. Callers wrap it in @(): from a
 # function, PowerShell 5.1 hands back one item as the item itself and none as AutomationNull, which ConvertTo-Json
 # writes as a bare string and as {}; wrapped, the record holds a list (possibly empty) every time.
-function Get-TopProcesses {
+function Get-TopProcesses {     # a name only where Get-PublicName gives it: every run's JSON holds them
     try {
         $a = @{}
         Get-Process | ForEach-Object { $a[$_.Id] = $_.CPU }
@@ -217,8 +271,19 @@ function Get-TopProcesses {
                     [pscustomobject]@{ n = $_.ProcessName; s = [math]::Round($_.CPU - $was, 2) }
                 }
             } | Where-Object { $_.s -ge 0.05 } | Sort-Object s -Descending | Select-Object -First 5 |
-            ForEach-Object { "$($_.n) $($_.s)" })
+            ForEach-Object { "$(Get-PublicName $_.n) $($_.s)" })
     } catch { return @() }
+}
+
+# The name of a program as a record or a log may say it: the engines and Windows' own by name, every other one is "other". How
+# much of the processor it took stands in the number behind it, whichever program it was.
+function Get-PublicName([string]$Name) {
+    if ($Name -match ('^(llama-(bench|server|cli)|litert_lm_advanced_main_windows|System|Registry|Memory Compression|Secure System|smss|csrss|wininit|winlogon|' +
+            'services|lsass|svchost|dwm|fontdrvhost|explorer|sihost|taskhostw|RuntimeBroker|audiodg|spoolsv|WmiPrvSE|dllhost|conhost|cmd|powershell|pwsh|sshd|' +
+            'MsMpEng|NisSrv|SearchIndexer|SearchHost|SearchProtocolHost|SearchFilterHost|WorkloadsSessionHost|TiWorker|TrustedInstaller|wuauclt|vmmem|vmmemWSL|wslservice)$')) {
+        return $Name
+    }
+    return "other"
 }
 
 function Get-GpuMemoryMiB {
@@ -234,6 +299,24 @@ function Get-GpuEnginePercent {
         if ($e.Count -eq 0) { return $null }
         return [math]::Round(($e | Measure-Object UtilizationPercentage -Sum).Sum, 1)
     } catch { return $null }
+}
+
+# The processes behind that use, the busiest first ("WorkloadsSessionHost 31 %"), "" when none shows.
+function Get-GpuEngineUsers {
+    try {
+        $by = @{}
+        foreach ($e in @(Get-CimInstance Win32_PerfFormattedData_GPUPerformanceCounters_GPUEngine -ErrorAction Stop)) {
+            if ($e.UtilizationPercentage -gt 0 -and $e.Name -match '^pid_(\d+)_') { $by[$Matches[1]] += [double]$e.UtilizationPercentage }
+        }
+        return (@($by.Keys | Sort-Object { -$by[$_] } | Select-Object -First 2 | ForEach-Object {
+                    $p = Get-Process -Id ([int]$_) -ErrorAction SilentlyContinue
+                    "$(if ($p) { Get-PublicName $p.ProcessName } else { "other" }) $([int]$by[$_]) %" }) -join ", ")
+    } catch { return "" }
+}
+
+# Whether a launch runs on the NPU or on a chosen adapter: -Undisturbed starts it on idle GPU and NPU engines only.
+function Test-NeedsEngines($Launch) {
+    return [bool]$Launch.gpuPreference -or (($Launch.args -join " ") -match "--backend=npu")
 }
 
 # Three one-second reads in a row (Get-CpuBusyPercent), so that one quiet second does not open the gate. -Engines (a
@@ -255,6 +338,94 @@ function Wait-Quiet([switch]$Engines) {
         if ((Get-Date) -ge $deadline) { Say "$text, past the $QuietWaitMinutes min wait: running"; return "timeout" }
         if ($text -ne $last) { Say $text; $last = $text }
         Start-Sleep -Seconds 30
+    }
+}
+
+# The CPU seconds Windows' search indexer and its helpers have used so far.
+function Get-IndexerSeconds {
+    $s = 0.0
+    foreach ($p in @(Get-Process SearchIndexer, SearchProtocolHost, SearchFilterHost -ErrorAction SilentlyContinue)) { if ($p.CPU) { $s += $p.CPU } }
+    return $s
+}
+
+# The memory Windows can give a program now. One system call, so that a running engine does not notice it; $null when it
+# cannot be read, which the job's log says once.
+function Get-FreeGiB {
+    if ($false -eq $MemoryReader) { return $null }
+    try {
+        if ($null -eq $MemoryReader) {
+            Add-Type -AssemblyName Microsoft.VisualBasic
+            $script:MemoryReader = New-Object Microsoft.VisualBasic.Devices.ComputerInfo
+        }
+        return [math]::Round($MemoryReader.AvailablePhysicalMemory / 1GB, 2)
+    } catch {
+        $script:MemoryReader = $false
+        Say "free memory is not read on this host, so no run is held or repeated for it: $_"
+        return $null
+    }
+}
+
+# What moves without a connection to this host, counted from the start of each: the processor seconds of every adb.exe, and
+# each network adapter's bytes (the same bytes can pass through several: the filters over an adapter, a Linux's switch).
+function Get-Moved {
+    $adb = 0.0
+    foreach ($p in @(Get-Process adb -ErrorAction SilentlyContinue)) { if ($p.CPU) { $adb += $p.CPU } }
+    $net = @{}
+    foreach ($n in [Net.NetworkInformation.NetworkInterface]::GetAllNetworkInterfaces()) {
+        if ("$($n.NetworkInterfaceType)" -eq "Loopback") { continue }
+        try { $s = $n.GetIPStatistics() } catch { continue }      # an adapter that keeps no count says nothing
+        $net[$n.Id] = [double]$s.BytesReceived + [double]$s.BytesSent
+    }
+    return @{ adb = $adb; net = $net }
+}
+
+function Get-MovedSince($Before) {
+    $now = Get-Moved
+    $mb = 0.0
+    foreach ($id in $now.net.Keys) { if ($Before.net.ContainsKey($id)) { $mb = [math]::Max($mb, ($now.net[$id] - $Before.net[$id]) / 1e6) } }
+    return [ordered]@{ adbCpuSeconds = [math]::Round([math]::Max(0, $now.adb - $Before.adb), 2); networkMB = [math]::Round($mb, 1) }
+}
+
+# What of that is work, over $Seconds: more than an adb.exe that passes a phone's commands on (under a twentieth of one
+# processor), and than Windows' own small talk. A file sent from another host shows in the network too. The records hold
+# both numbers, so the line can be drawn lower later.
+function Get-MovedWork($Moved, [double]$Seconds, [double]$AdbLeast, [double]$MbLeast) {
+    if ($null -eq $Moved) { return }
+    if ($Moved.adbCpuSeconds -ge [math]::Max($AdbLeast, 0.05 * $Seconds)) { "adb.exe at work ($($Moved.adbCpuSeconds) s of a processor)" }
+    if ($Moved.networkMB -ge [math]::Max($MbLeast, 0.5 * $Seconds)) { "the network busy ($($Moved.networkMB) MB)" }
+}
+
+# -Undisturbed: waits until nothing else uses the host -> "", or what still did. Others' work (the CPU, NVIDIA memory) is
+# waited for at most -QuietWaitMinutes a run. Windows' own (its search indexer; with -Engines also what uses the GPU
+# engines, the NPU's among them) can go on for an hour: at most $Minutes.
+function Wait-Alone([switch]$Engines, [double]$Minutes) {
+    $since = [Diagnostics.Stopwatch]::StartNew()
+    $last = ""
+    while ($true) {
+        $indexer = Get-IndexerSeconds
+        $moved = Get-Moved
+        $sample = [Diagnostics.Stopwatch]::StartNew()
+        $cpu = (@(1..3 | ForEach-Object { Get-CpuBusyPercent }) | Measure-Object -Maximum).Maximum
+        $indexer = [math]::Abs((Get-IndexerSeconds) - $indexer)
+        $moved = @(Get-MovedWork (Get-MovedSince $moved) $sample.Elapsed.TotalSeconds 0.15 2)
+        $gpu = Get-GpuMemoryMiB
+        $free = Get-FreeGiB
+        $others = $moved
+        if ($null -ne $free -and $free -lt $MinFreeMemoryGiB) { $others += "memory at $free GiB free, $MinFreeMemoryGiB needed" }
+        $own = @()
+        if ($cpu -ge $QuietCpuPercent) { $others += "processors at $cpu %" }
+        if ($gpu -ge $QuietGpuMiB) { $others += "$gpu MiB of the NVIDIA memory in use" }
+        if ($indexer -ge 0.05) { $own += "Windows' search indexer at work" }
+        if ($Engines) {
+            $eng = Get-GpuEnginePercent
+            if ($null -ne $eng -and $eng -ge $QuietGpuEnginePercent) { $own += "GPU and NPU engines at $eng % ($(Get-GpuEngineUsers))" }
+        }
+        if (-not $others.Count -and -not $own.Count) { return "" }
+        $text = ($others + $own) -join ", "
+        if ($since.Elapsed.TotalMinutes -ge $(if ($own.Count) { $Minutes } else { $QuietWaitMinutes })) { return $text }
+        if (Get-StopReason) { return $text }
+        if ($text -ne $last) { Say "waiting: $text"; $last = $text }
+        Start-Sleep -Seconds $QuietPollSeconds
     }
 }
 
@@ -280,8 +451,9 @@ function Remove-GpuPreference([string]$Exe) {
 
 # The engine's GPU caches of one model file (ml_drift's program and weight caches beside it). Callers wrap it in @().
 function Get-GpuCaches([string]$ModelFile) {
-    $rx = '^' + [regex]::Escape($ModelFile) + '_.+_mldrift_(program|weight)_cache\.bin$'
-    return @(Get-ChildItem $ModelDir -File | Where-Object { $_.Name -match $rx })
+    $path = Join-Path $ModelDir $ModelFile
+    $rx = '^' + [regex]::Escape((Split-Path $path -Leaf)) + '_.+_mldrift_(program|weight)_cache\.bin$'
+    return @(Get-ChildItem (Split-Path $path) -File | Where-Object { $_.Name -match $rx })
 }
 
 function Save-GpuCacheAdapter {
@@ -483,7 +655,8 @@ function Get-ModelShas([string]$Name) {
     }
     $shas = [ordered]@{}
     foreach ($n in $names) {
-        try { $shas[$n] = Get-ModelSha (Join-Path $ModelDir $n) } catch { Say "no sha256 of ${n}: $_" }
+        # A link for another release is in a folder of its own. The record names the same file.
+        try { $shas[(Split-Path $n -Leaf)] = Get-ModelSha (Join-Path $ModelDir $n) } catch { Say "no sha256 of ${n}: $_" }
     }
     return $shas
 }
@@ -506,12 +679,13 @@ function Get-HostFacts {
         })
     $scheme = ((& powercfg /getactivescheme) -join " ")
     $binaries = [ordered]@{}
-    foreach ($tool in "litert", "llama-cpu", "llama-gpu", "llama-cuda", "openvino") {
-        $dir = Join-Path $EngineDir $(if ($tool -eq "litert") { $LitertDirName } else { $tool })
+    $others = @($job.launches | ForEach-Object { [string]$_.tool } | Where-Object { $_.Contains("@") } | Select-Object -Unique)
+    foreach ($tool in @("litert", "llama-cpu", "llama-gpu", "llama-cuda", "openvino") + $others) {
+        $dir = Get-ToolDir $tool
         if (-not (Test-Path $dir)) { continue }
         Get-ChildItem $dir -File | Where-Object { $_.Extension -in ".exe", ".dll" } | ForEach-Object {
             $sha = (Get-FileHash -Algorithm SHA256 $_.FullName).Hash.ToLower()
-            $key = if ($_.Name -eq $LitertExe) { $LitertExe } else { "$tool/$($_.Name)" }
+            $key = if ($tool -eq "litert" -and $_.Name -eq $LitertExe) { $LitertExe } else { "$tool/$($_.Name)" }
             $binaries[$key] = $sha
         }
     }
@@ -548,9 +722,15 @@ function Quote-Arg([string]$Arg) {
     return '"' + $Arg + '"'
 }
 
+function Get-ToolDir([string]$Tool) {
+    if ($Tool -eq "litert") { return Join-Path $EngineDir $LitertDirName }
+    if ($Tool -like "litert@*") { return Join-Path $EngineDir "litert-$($Tool.Split('@')[1])" }
+    return Join-Path $EngineDir $Tool
+}
+
 function Get-Tool($Launch) {
-    if ($Launch.tool -eq "litert") { return Join-Path (Join-Path $EngineDir $LitertDirName) $LitertExe }
-    return Join-Path (Join-Path $EngineDir $Launch.tool) $(if ($Launch.exe) { [string]$Launch.exe } else { "llama-cli.exe" })
+    if ($Launch.tool -like "litert*") { return Join-Path (Get-ToolDir $Launch.tool) $LitertExe }
+    return Join-Path (Get-ToolDir $Launch.tool) $(if ($Launch.exe) { [string]$Launch.exe } else { "llama-cli.exe" })
 }
 
 # -StopAt as a UTC time, $null when it was not given. A text of another form throws, and the job ends before its first run.
@@ -558,6 +738,23 @@ function Get-StopTime {
     if (-not $StopAt) { return $null }
     return [DateTime]::ParseExact($StopAt, "yyyy-MM-dd'T'HH:mm:ss'Z'", [Globalization.CultureInfo]::InvariantCulture,
         [Globalization.DateTimeStyles]"AssumeUniversal, AdjustToUniversal")
+}
+
+# Where a launch computes.
+function Test-OnProcessor($Launch) { return ([string]$Launch.tool).Split("@")[0] -eq "llama-cpu" -or ($Launch.args -join " ") -match "--backend=cpu" }
+function Test-OnGpu($Launch) { return ([string]$Launch.tool).Split("@")[0] -in "llama-gpu", "llama-cuda" -or ($Launch.args -join " ") -match "--backend=gpu" }
+
+# The seconds a launch still has to wait for -AfterLongGpuSeconds, 0 when it may start.
+function Get-GpuRest($Launch) {
+    if ($null -eq $script:SinceLongGpu -or -not (Test-OnProcessor $Launch)) { return 0.0 }
+    return [math]::Max(0.0, $AfterLongGpuSeconds - $script:SinceLongGpu.Elapsed.TotalSeconds)
+}
+
+function Wait-GpuRest($Launch, [string]$Name) {
+    $rest = Get-GpuRest $Launch
+    if ($rest -le 0) { return }
+    Say "$Name waits $([math]::Ceiling($rest)) s: on the processor, after a long run on a GPU"
+    while ((Get-GpuRest $Launch) -gt 0 -and -not (Get-StopReason)) { Start-Sleep -Milliseconds 500 }
 }
 
 # Why no further run starts, "" = go on: the time of -StopAt, or a file job.stop in the log folder (whoever started the job
@@ -578,6 +775,62 @@ function Find-Engine([int]$ParentId, [string]$ExeName) {
         Start-Sleep -Milliseconds 250
     }
     return $null
+}
+
+# The processor seconds of the engine's process so far; $Last where they cannot be read. PowerShell hands back $null for a
+# property whose read failed, without an error, so a read after the process's end must not take the last good one away.
+function Get-EngineCpuSeconds($Engine, $Last) {
+    try { $time = $Engine.TotalProcessorTime } catch { $time = $null }
+    if ($null -eq $time) { return $Last }
+    return $time.TotalSeconds
+}
+
+# The processor seconds of every process so far, by its id. The whole host's counters would say it in one read, but they have read
+# far above the processes' load (Get-CpuBusyPercent).
+function Get-ProcessSeconds {
+    $out = @{}
+    foreach ($p in [Diagnostics.Process]::GetProcesses()) {
+        if ($p.Id -eq 0) { continue }
+        $time = $null
+        try { $time = $p.TotalProcessorTime } catch { }
+        $out[$p.Id] = @{ name = $p.ProcessName; seconds = $(if ($null -ne $time) { $time.TotalSeconds } else { $null }) }
+    }
+    return $out
+}
+
+# Whose program it is: "tools" (what this bench and the work beside it start), "system" (Windows' own, or one whose file cannot be
+# read) or "other". A record says no more than that; the names stay on the host.
+function Get-ProgramClass([int]$Id, [string]$Name) {
+    if ($Name -match '^(powershell|pwsh|conhost|ssh|sshd.*|scp|sftp-server|adb|python.*|wsl.*|vmmem.*|llama-.*|litert_.*)$') { return "tools" }
+    $path = $(try { (Get-Process -Id $Id -ErrorAction Stop).Path } catch { $null })
+    if (-not $path -or $path -like "$env:SystemRoot\*" -or $path -like "*\Windows Defender\*") { return "system" }
+    return "other"
+}
+
+# What the programs that are not in $Own used between two reads of Get-ProcessSeconds, in cores on average: together, and by
+# class (Get-ProgramClass; one under 0.02 cores is in the sum alone). One that began in between counts from zero; one that ended
+# in between is not seen. The five busiest go by name into others-at-work.log beside the engines' folder, which no list takes along.
+function Get-OthersInside([string]$Run, $Before, $After, [double]$Seconds, $Own) {
+    $used = @()
+    foreach ($id in $After.Keys) {
+        $now = $After[$id]
+        if ($Own -contains $id -or $null -eq $now.seconds) { continue }
+        $from = 0.0
+        if ($Before.ContainsKey($id) -and $Before[$id].name -eq $now.name) {
+            if ($null -eq $Before[$id].seconds) { continue }
+            $from = $Before[$id].seconds
+        }
+        if ($now.seconds -gt $from) { $used += [pscustomobject]@{ id = $id; name = $now.name; cores = ($now.seconds - $from) / $Seconds } }
+    }
+    $out = [ordered]@{ cores = 0.0; system = 0.0; tools = 0.0; other = 0.0 }
+    foreach ($u in $used) {
+        $out.cores += $u.cores
+        if ($u.cores -ge 0.02) { $out[(Get-ProgramClass $u.id $u.name)] += $u.cores }
+    }
+    foreach ($k in @($out.Keys)) { $out[$k] = [math]::Round($out[$k], 2) }
+    $names = @($used | Sort-Object cores -Descending | Select-Object -First 5 | ForEach-Object { "$($_.name) $([math]::Round($_.cores, 2))" }) -join ", "
+    try { [IO.File]::AppendAllText((Join-Path (Split-Path $EngineDir) "others-at-work.log"), "$(Get-Date -Format s) $Run $($out.cores): $names`r`n") } catch { }
+    return $out
 }
 
 # The order of the runs: every run of a launch entry, then the next entry; neighbours that name the same `turn` take turns
@@ -626,7 +879,7 @@ function New-ServerRun($Launch, [string]$Name) {
 # iterations follow each other. $true = the answers are in or the client failed (why): the engine can go.
 function Step-ServerRun($S, [int]$TimeoutSeconds) {
     if (-not $S.client) {
-        $m = [regex]::Match((Read-SharedText $S.engineLog), 'listening on http://127\.0\.0\.1:(\d+)')
+        $m = [regex]::Match((Read-SharedText $S.engineLog), 'listening on http://(?:127\.0\.0\.1|localhost):(\d+)')
         if (-not $m.Success) { return $false }
         $S.port = [int]$m.Groups[1].Value
         $S.readyAt = Get-Date
@@ -767,13 +1020,14 @@ function Invoke-Run($Launch, [int]$RowIndex, [int]$RunIndex, [int]$TimeoutSecond
     }
 
     # A LiteRT-LM GPU run on a chosen adapter (gpuPreference) and its model's GPU caches (see the head of this file).
-    $isGpu = ($Launch.tool -eq "litert") -and (($Launch.args -join " ") -match "--backend=gpu")
+    $kind = ([string]$Launch.tool).Split("@")[0]   # the tool, whichever release of it
+    $isGpu = ($kind -eq "litert") -and (($Launch.args -join " ") -match "--backend=gpu")
     # Any GPU row, llama.cpp's too: -GpuSampleSeconds and -AfterGpuReadSeconds apply to these.
-    $gpuRow = (($Launch.args -join " ") -match "--backend=gpu") -or ($Launch.tool -in "llama-gpu", "llama-cuda")
+    $gpuRow = Test-OnGpu $Launch
     $want = [string]$Launch.gpuPreference
     $adapter = [string]$Launch.adapter
     $leftover = $null
-    if ($Launch.tool -eq "litert") {
+    if ($kind -eq "litert") {
         $leftover = Get-GpuPreference $tool
         if ($null -ne $leftover) {
             if (-not (Remove-GpuPreference $tool)) { throw "the GpuPreference value on $tool ($leftover) could not be removed" }
@@ -800,7 +1054,7 @@ function Invoke-Run($Launch, [int]$RowIndex, [int]$RunIndex, [int]$TimeoutSecond
         $cacheWrite = ($have.Count -eq 0)
     }
 
-    $gate = $(if ($want) { Wait-Quiet -Engines } else { Wait-Quiet })
+    $gate = $(if ($Undisturbed) { "quiet" } elseif ($want) { Wait-Quiet -Engines } else { Wait-Quiet })   # -Undisturbed has just asked
     $counters = Get-ProcessorCounters
     $top = @(Get-TopProcesses)
     $before = [ordered]@{ quietGate = $gate; processorTimePercent = $counters.processorTimePercent
@@ -810,7 +1064,7 @@ function Invoke-Run($Launch, [int]$RowIndex, [int]$RunIndex, [int]$TimeoutSecond
     $why = Get-StopReason
     if ($why) { throw "stopped before ${name}: $why" }
     $sinceGpuRead = [Diagnostics.Stopwatch]::StartNew()
-    if ($want) { $before["gpuEnginePercent"] = Get-GpuEnginePercent }
+    if ($want -or ($Undisturbed -and (Test-NeedsEngines $Launch))) { $before["gpuEnginePercent"] = Get-GpuEnginePercent }
     if ($gpuRow) { Start-Sleep -Seconds $AfterGpuReadSeconds }
     $gpuReadToStart = $null
     $applied = $null
@@ -831,6 +1085,12 @@ function Invoke-Run($Launch, [int]$RowIndex, [int]$RunIndex, [int]$TimeoutSecond
         }
         $cpu0 = Read-CpuCounters
         Add-CpuLimits $limits $cpu0
+        $moved0 = Get-Moved
+        $beside = [Diagnostics.Stopwatch]::StartNew()
+        $were = $(try { Get-ProcessSeconds } catch { $null })
+        $others = $null
+        $memory = [ordered]@{ start = Get-FreeGiB; lowest = $null; reads = 0 }
+        $memory.lowest = $memory.start
         $t0 = Get-Date
         $sw = [Diagnostics.Stopwatch]::StartNew()
         $start = $t0.ToString("o")
@@ -846,6 +1106,8 @@ function Invoke-Run($Launch, [int]$RowIndex, [int]$RunIndex, [int]$TimeoutSecond
             if ($engine) { $qos = Set-EngineQos $engine } else { $qos.state = "no-pid" }
         }
         $peak = [int64]0
+        $engineCpu = $null      # the processor seconds of the engine's own process, over all its threads
+        if ($engine) { try { $null = $engine.Handle } catch { } }   # held open, its times can be read after its end
         $timedOut = $false
         $gpuSamples = @()
         $gpuWindows = @()
@@ -855,10 +1117,13 @@ function Invoke-Run($Launch, [int]$RowIndex, [int]$RunIndex, [int]$TimeoutSecond
         $nextGpu = [double]$GpuSampleSeconds
         $nextCpu = 5.0
         while (-not $shell.HasExited) {
+            $free = Get-FreeGiB
+            if ($null -ne $free) { $memory.reads++; if ($free -lt $memory.lowest) { $memory.lowest = $free } }
             if ($engine) {
                 try {
                     $engine.Refresh()
                     if (-not $engine.HasExited -and $engine.PeakWorkingSet64 -gt $peak) { $peak = $engine.PeakWorkingSet64 }
+                    $engineCpu = Get-EngineCpuSeconds $engine $engineCpu
                 } catch { }
             }
             if ($sw.Elapsed.TotalSeconds -ge $nextCpu) {
@@ -888,7 +1153,12 @@ function Invoke-Run($Launch, [int]$RowIndex, [int]$RunIndex, [int]$TimeoutSecond
         }
         $shell.WaitForExit()
         $elapsed = $sw.Elapsed.TotalSeconds
+        if ($gpuRow -and $elapsed -ge $LongGpuSeconds) { $script:SinceLongGpu = [Diagnostics.Stopwatch]::StartNew() }
         $exit = $shell.ExitCode
+        if ($engine) { $engineCpu = Get-EngineCpuSeconds $engine $engineCpu }
+        $moved1 = Get-MovedSince $moved0
+        try { $others = Get-OthersInside $name $were (Get-ProcessSeconds) $beside.Elapsed.TotalSeconds @($PID, $shell.Id, $(if ($engine) { $engine.Id })) }
+        catch { Say "$name other programs inside it not read: $_" }
         $cpu1 = Read-CpuCounters
         Add-CpuLimits $limits $cpu1
         $t1 = Get-Date
@@ -925,6 +1195,7 @@ function Invoke-Run($Launch, [int]$RowIndex, [int]$RunIndex, [int]$TimeoutSecond
             start                 = $start
             elapsedSeconds        = [math]::Round($elapsed, 3)
             peakWorkingSetBytes   = $peak
+            engineCpuSeconds      = $(if ($null -ne $engineCpu) { [math]::Round($engineCpu, 3) } else { $null })
             command               = "$envText$(Split-Path $tool -Leaf) $argLine"
             before                = $before
             after                 = $after
@@ -941,6 +1212,11 @@ function Invoke-Run($Launch, [int]$RowIndex, [int]$RunIndex, [int]$TimeoutSecond
             gpuCacheWrite         = $cacheWrite
             gpuCachePurge         = $purged
             sshConnections        = $ssh
+            othersBeside          = $(if ($RepeatBesideOthers) { Read-OthersBeside $Launch $name $elapsed $before $after $others } else { $null })
+            otherWork             = $moved1
+            othersInside          = $others
+            freeMemoryGiB         = $memory
+            repeated              = @($Repeated[$name] | Where-Object { $_ })
             hostCpu               = Get-CpuDuringRun $cpu0 $cpu1 $limits
             server                = $(if ($server) { [ordered]@{ passes = $server.passes; port = $server.port; why = $server.why
                         readySeconds = $(if ($server.readyAt) { [math]::Round(($server.readyAt - $t0).TotalSeconds, 3) } else { $null })
@@ -955,10 +1231,192 @@ function Invoke-Run($Launch, [int]$RowIndex, [int]$RunIndex, [int]$TimeoutSecond
     }
 }
 
+# -Undisturbed: why the host cannot run this launch today (not-ready.json), "" when it can.
+function Get-NotReady($Launch) {
+    $path = Join-Path $JobDir "not-ready.json"
+    if (-not (Test-Path $path)) { return "" }
+    $lacks = Get-Content $path -Raw -Encoding UTF8 | ConvertFrom-Json
+    foreach ($p in $lacks.tools.PSObject.Properties) { if ($p.Name -eq $Launch.tool) { return [string]$p.Value } }
+    foreach ($p in $lacks.models.PSObject.Properties) { if ($p.Name -in @($Launch.args | ForEach-Object { [regex]::Match($_, '\{model:(?:@[^\\]+\\)?([^}]+)\}').Groups[1].Value })) { return [string]$p.Value } }
+    return ""
+}
+
+# -Undisturbed: "" when what is left of the time is enough, else why not. A launch may say what it takes (seconds, longest:
+# with its pause) and which launches make one row with it (group): a row starts only when all of it can end by -StopAt, and
+# a row that has started goes on as long as its next launch can.
+function Get-TimeLack($X, $Runs) {
+    if ($null -eq $stopTime -or -not $X.launch.seconds) { return "" }
+    $own = @($Runs | Where-Object { $_.launch.group -eq $X.launch.group })
+    $need = [double]$X.launch.longest
+    if (-not @($own | Where-Object { $_.ran }).Count) { $need = ($own | ForEach-Object { [double]$_.launch.seconds } | Measure-Object -Sum).Sum }
+    $need += Get-GpuRest $X.launch
+    $left = ($stopTime - [DateTime]::UtcNow).TotalSeconds
+    if ($need -le $left) { return "" }
+    return "not enough time left: it takes $([math]::Ceiling($need / 60)) min, $([math]::Max(0, [math]::Floor($left / 60))) were left"
+}
+
+# ---- -RepeatBesideOthers: a run beside which other programs worked ----
+
+# The launches of one row and phase share a key: r05-1-decode and r05-2-decode are r05-decode.
+function Get-RowKey($Launch) { return ([string]$Launch.id) -replace '^([^-]+)-\d+-', '$1-' }
+
+# "" when there is time to make this run once more at once, else why not: the runs that are still to come would not all end by
+# -StopAt. -Reckless: a list whose times nobody knows has the time.
+function Get-TimeForAnother($Launch, [string]$Name, [switch]$Reckless) {
+    if ($null -eq $stopTime) { return "" }
+    $need = [double]$TookSeconds[(Get-RowKey $Launch)]
+    $afterGpu = $false       # the run before this one is a long one on a GPU: this one, on the processor, waits
+    foreach ($x in @($runs | Where-Object { -not $_.ran -and -not $_.lacks -and $_.name -ne $Name })) {
+        $takes = [double]$TookSeconds[(Get-RowKey $x.launch)]
+        if (-not $takes) {
+            $takes = [double]$x.launch.seconds
+            $was = $Pace[[string]$x.launch.tool]
+            if ($was) { $takes *= [math]::Max(1.0, $was.took / $was.planned) }
+        }
+        if (-not $takes) { return $(if ($Reckless) { "" } else { "nobody knows what the rest of the list takes" }) }
+        $need += $takes
+        if ($afterGpu -and (Test-OnProcessor $x.launch)) { $need += $AfterLongGpuSeconds }
+        $afterGpu = (Test-OnGpu $x.launch) -and $takes - $BetweenRunsSeconds - 15 -ge $LongGpuSeconds
+    }
+    $left = ($stopTime - [DateTime]::UtcNow).TotalSeconds
+    if ($need -le $left) { return "" }
+    return "the rest of the list and one more take $([math]::Ceiling($need / 60)) min, $([math]::Max(0, [math]::Floor($left / 60))) are left"
+}
+
+# The reason a record gives: beside the run when that line was crossed, else inside it.
+function Get-OthersWords($Beside, $Inside) {
+    $most = [math]::Max([double]$Beside.beforeCores, [double]$Beside.afterCores)
+    if ($most -ge [double]$Beside.line) { return "other programs at $most of a core beside it" }
+    return "other programs at $([double]$Inside.cores) cores inside it"
+}
+
+# What other programs used of the CPU right before, right after and inside a run, and whether the run is made again for it.
+function Get-OthersBeside($Launch, [string]$Name, [double]$Elapsed, $Before, $After, $Inside) {
+    $takes = $Elapsed + $BetweenRunsSeconds + 15     # 15: the look for a quiet host and the reads (windows_week.py BESIDE_ENGINE)
+    $TookSeconds[(Get-RowKey $Launch)] = $takes
+    if ($Launch.seconds) {
+        $tool = [string]$Launch.tool
+        if (-not $Pace[$tool]) { $Pace[$tool] = @{ took = 0.0; planned = 0.0 } }
+        $Pace[$tool].took += $takes
+        $Pace[$tool].planned += [double]$Launch.seconds
+    }
+    $onCpu = Test-OnProcessor $Launch
+    $out = [ordered]@{ line = $(if ($onCpu) { 0.5 } else { 1.0 }); beforeCores = 0.0; afterCores = 0.0
+        insideLine = $(if ($onCpu) { 0.6 } else { 2.0 }); over = $false }
+    foreach ($side in @(@("beforeCores", $Before), @("afterCores", $After))) {
+        $sum = 0.0
+        foreach ($p in @($side[1].topProcesses)) { if ($p -and $p -notmatch '^(powershell|pwsh) ') { $sum += [double](([string]$p -split " ")[-1]) } }
+        $out[$side[0]] = [math]::Round($sum, 2)
+    }
+    $within = $null -ne $Inside -and [double]$Inside.cores -ge $out.insideLine
+    if ([math]::Max($out.beforeCores, $out.afterCores) -lt $out.line -and -not $within) { return $out }
+    $out.over = $true
+    $made = 1 + @($Repeated[$Name] | Where-Object { $_ }).Count
+    $lack = $(if ($made -gt $Repeats) { "it was made $made times" } else { Get-TimeForAnother $Launch $Name })
+    $out["again"] = -not $lack
+    if ($lack) {
+        $out["notAgain"] = $lack
+        Say "$Name stays, with $(Get-OthersWords $out $Inside): $lack"
+    }
+    return $out
+}
+
+# The same, and an error in it ends no list: the run then counts as in a list without -RepeatBesideOthers.
+function Read-OthersBeside($Launch, [string]$Name, [double]$Elapsed, $Before, $After, $Inside) {
+    try { return Get-OthersBeside $Launch $Name $Elapsed $Before $After $Inside }
+    catch { Say "$Name other programs beside it not looked at: $_"; return $null }
+}
+
+# A run that was moved aside only for other programs beside it, or only for the caches it built, and whose new one did not come
+# about, comes back: a row with it has its number, a row without it has nothing. One beside other programs counts, and othersBeside
+# says what worked there; one that built the caches is in no number, so it comes back only where there is none of the first kind.
+# -> whether there was one
+function Restore-Aside([string]$Name, [string]$Why) {
+    try {
+        $was = @($Repeated[$Name] | Where-Object { $_ -and $_.why -notlike "*, *" })
+        $old = @(@($was | Where-Object { $_.why -like "it built *" }) + @($was | Where-Object { $_.why -like "other programs at *" })) | Select-Object -Last 1
+        if (-not $old -or (Test-Path (Join-Path $LogDir "$Name.json"))) { return $false }
+        $from = Join-Path $LogDir ($old.log -replace '\.log$', '')
+        $words = ConvertTo-Json "the new one did not come about: $Why"
+        $text = [regex]::Replace([IO.File]::ReadAllText("$from.json"), '("again":\s*)true', { param($m) "$($m.Groups[1].Value)false,`n                          `"notAgain`":  $words" })
+        Move-Item "$from.log" (Join-Path $LogDir "$Name.log")
+        Write-Utf8 (Join-Path $LogDir "$Name.json") $text
+        Remove-Item "$from.json"
+        Say "$Name is back, $(if ($old.why -like 'it built *') { 'with the caches it built' } else { 'with other programs beside it' }): no better one came about ($Why)"
+        return $true
+    } catch { Say "$Name does not come back: $_"; return $false }
+}
+
+# -Undisturbed: what disturbed the run of this name, "" for nothing.
+function Get-Disturbance($Launch, [string]$Name) {
+    $m = Get-Content (Join-Path $LogDir "$Name.json") -Raw -Encoding UTF8 | ConvertFrom-Json
+    $why = @()
+    # the run that builds the caches is in no number: a row makes one more for it, not two. Without caches now a new one would build them too
+    if ($m.gpuCacheWrite -and $Name -notlike "*_run1" -and @(Get-GpuCaches ([string]$Launch.modelFile)).Count) { $why += "it built the model's GPU caches" }
+    $n = [int]$m.sshConnections.accepted
+    if ($n -gt 0) { $why += "$n SSH connection$(if ($n -gt 1) { 's' }) inside it" }
+    $why += @(Get-MovedWork $m.otherWork ([double]$m.elapsedSeconds) 0.3 10 | ForEach-Object { "$_ inside it" })
+    $low = $m.freeMemoryGiB.lowest
+    if ($null -ne $low -and [double]$low -lt $MemoryFloorGiB) { $why += "free memory down to $low GiB inside it" }
+    if (@(@($m.before.topProcesses) + @($m.after.topProcesses) | Where-Object { $_ -like "SearchIndexer *" }).Count) { $why += "Windows' search indexer beside it" }
+    $cores = $m.othersInside.cores
+    if ($OthersCoresLimit -gt 0 -and $null -ne $cores -and [double]$cores -ge $OthersCoresLimit) {
+        $why += "other programs used $cores cores inside it"
+    }
+    if ($m.othersBeside.again) { $why += Get-OthersWords $m.othersBeside $m.othersInside }
+    return ($why -join ", ")
+}
+
+# -Undisturbed: Get-StopReason in the words of a row left out.
+function Get-LeftReason { return $(if ((Get-StopReason) -like "the time of -StopAt*") { "the time was up" } else { Get-StopReason }) }
+
+# -Undisturbed: one run -> "" when an undisturbed one is on disk, else why there is none. -Last: the list is through,
+# and the run waits for Windows' own work as long as -WindowsWaitMinutes leaves.
+function Invoke-Undisturbed($Launch, [int]$RowIndex, [int]$RunIndex, [int]$TimeoutSeconds, [switch]$Last) {
+    $name = "$($Launch.id)_run$RunIndex"
+    if (Test-Path (Join-Path $LogDir "$name.json")) { Say "$name kept from an earlier start"; return "" }
+    $why = ""
+    for ($try = 0; $try -le $Repeats; $try++) {
+        Wait-GpuRest $Launch $name
+        if (Get-StopReason) { return $(if ($why) { $why } else { Get-LeftReason }) }
+        $minutes = $(if ($Last) { [math]::Max(0.0, $WindowsWaitMinutes - $WindowsWaited.Elapsed.TotalMinutes) } else { 0 })
+        if ($Last) { $WindowsWaited.Start() }
+        $busy = Wait-Alone -Engines:(Test-NeedsEngines $Launch) -Minutes $minutes
+        $WindowsWaited.Stop()
+        if ($busy) { return $busy }
+        try {
+            Invoke-Run $Launch $RowIndex $RunIndex $TimeoutSeconds | Out-Null   # what it might print is no return value
+        } catch {
+            # the time passed, or job.stop came, while the run waited for a quiet host: this run is left out, the list ends as planned
+            if ((Get-StopReason) -and "$_" -like "stopped before *") { return $(if ($why) { $why } else { Get-LeftReason }) }
+            throw
+        }
+        $why = Get-Disturbance $Launch $name
+        Start-Sleep -Seconds $BetweenRunsSeconds
+        if (-not $why) { return "" }
+        $aside = Join-Path $LogDir "disturbed"
+        New-Item -ItemType Directory -Force $aside | Out-Null
+        $n = 1
+        while (Test-Path (Join-Path $aside "$name-$n.json")) { $n++ }
+        $m = Get-Content (Join-Path $LogDir "$name.json") -Raw -Encoding UTF8 | ConvertFrom-Json
+        foreach ($end in "json", "log") {
+            if (Test-Path (Join-Path $LogDir "$name.$end")) { Move-Item (Join-Path $LogDir "$name.$end") (Join-Path $aside "$name-$n.$end") }
+        }
+        $Repeated[$name] = @($Repeated[$name] | Where-Object { $_ }) + [ordered]@{ why = $why; start = [string]$m.start; exitCode = $m.exitCode; log = "disturbed/$name-$n.log" }
+        Say "$name disturbed: $why (kept as disturbed\$name-$n)"
+        if ($RepeatBesideOthers -and -not $m.othersBeside.again -and $try -lt $Repeats) {
+            $lack = $(try { Get-TimeForAnother $Launch $name -Reckless } catch { "" })
+            if ($lack) { Say "$name is not made again at once: $lack"; return $why }
+        }
+    }
+    return $why
+}
+
 New-Item -ItemType Directory -Force $LogDir | Out-Null
 $donePath = Join-Path $LogDir "job.done"
 Remove-Item $donePath, (Join-Path $LogDir "job.stop") -ErrorAction SilentlyContinue
 $failure = $null
+$folders = @()
 try {
     $job = Get-Content (Join-Path $JobDir "job.json") -Raw -Encoding UTF8 | ConvertFrom-Json
     $stopTime = Get-StopTime
@@ -989,20 +1447,56 @@ try {
         foreach ($p in $o.PSObject.Properties) { $GpuCacheAdapter[$p.Name] = [string]$p.Value }
         Say "GPU caches by adapter from the earlier start: $((Get-Content $state -Raw) -replace '\s+', ' ')"
     }
+    $folders = @($job.models | Where-Object { $_.link } | ForEach-Object { Split-Path (Join-Path $ModelDir $_.name) } | Select-Object -Unique)
+    if ($PurgeEngineCaches) { foreach ($f in $folders) { if (Test-Path $f) { Remove-Item -LiteralPath $f -Recurse -Force } } }
     foreach ($model in @($job.models)) {
+        if ($Undisturbed -and (Get-NotReady @{ tool = ""; args = @("{model:$($model.name)}") })) { continue }
         $p = Join-Path $ModelDir $model.name
+        if ($model.link -and -not (Test-Path $p)) {
+            # the same bytes under a folder of this release's own, where its caches stay apart; gone at the job's end
+            $null = New-Item -ItemType Directory -Force (Split-Path $p)
+            $null = New-Item -ItemType HardLink -Path $p -Value (Join-Path $ModelDir $model.link)
+        }
         if (-not (Test-Path $p)) { throw "model file $p is not on this host" }
         if ((Get-Item $p).Length -ne [int64]$model.bytes) { throw "model file $p is not $($model.bytes) bytes" }
     }
     # every model file's sha256 before the first run, so that no run waits behind the reading of a large file
     foreach ($model in @($job.models)) { $null = Get-ModelShas $model.name }
+    $runs = @()
     foreach ($step in (Get-RunOrder @($job.launches))) {
         $launch = @($job.launches)[$step.row]
-        $why = Get-StopReason
-        if ($why) { throw "stopped before $($launch.id)_run$($step.run): $why" }
+        $r = $step.run + $(if ($launch.firstRun) { [int]$launch.firstRun - 1 } else { 0 })
+        $runs += [pscustomobject]@{ launch = $launch; row = $step.row; run = $r; name = "$($launch.id)_run$r"; why = ""; ran = $false
+            lacks = $(if ($Undisturbed) { Get-NotReady $launch } else { "" }) }
+    }
+    foreach ($x in $runs) {
+        if ($x.lacks) { $x.why = $x.lacks; continue }
+        if (-not $Undisturbed) {
+            $why = Get-StopReason
+            if ($why) { throw "stopped before $($x.name): $why" }
+        }
         Wait-Busy
-        Invoke-Run $launch $step.row $step.run ([int]$job.runTimeoutSeconds)
-        Start-Sleep -Seconds $BetweenRunsSeconds
+        if ($Undisturbed) {
+            $x.why = Get-TimeLack $x $runs
+            if (-not $x.why) { $x.why = Invoke-Undisturbed $x.launch $x.row $x.run ([int]$job.runTimeoutSeconds); $x.ran = -not $x.why }
+            if ($x.why) { Say "$($x.name) put off: $($x.why)" }
+        } else {
+            Wait-GpuRest $x.launch $x.name
+            Invoke-Run $x.launch $x.row $x.run ([int]$job.runTimeoutSeconds)
+            Start-Sleep -Seconds $BetweenRunsSeconds
+        }
+    }
+    foreach ($x in @($runs | Where-Object { $_.why -and -not $_.lacks })) {
+        Wait-Busy
+        $x.why = Get-TimeLack $x $runs
+        if (-not $x.why) { $x.why = Invoke-Undisturbed $x.launch $x.row $x.run ([int]$job.runTimeoutSeconds) -Last; $x.ran = -not $x.why }
+        if ($x.why -and (Restore-Aside $x.name $x.why)) { $x.why = ""; $x.ran = $true }
+        if ($x.why) { Say "$($x.name) left out: $($x.why)" }
+    }
+    if ($Undisturbed) {
+        # an object, so that one run is a list too: PowerShell 5.1 writes a list of one as the item alone
+        Write-Json (Join-Path $LogDir "left-out.json") ([ordered]@{
+                runs = @($runs | Where-Object { $_.why } | ForEach-Object { [ordered]@{ name = $_.name; why = $_.why } }) })
     }
 } catch {
     $failure = "$_"
@@ -1021,8 +1515,12 @@ try {
                 Save-GpuCacheAdapter
             }
         }
-        $litert = Join-Path (Join-Path $EngineDir $LitertDirName) $LitertExe
-        if ($null -ne (Get-GpuPreference $litert)) {
+        foreach ($folder in $folders) {
+            if (Test-Path $folder) { Remove-Item -LiteralPath $folder -Recurse -Force }
+        }
+        foreach ($litert in @("litert") + @($job.launches | ForEach-Object { [string]$_.tool } | Where-Object { $_ -like "litert@*" }) | Select-Object -Unique) {
+            $litert = Join-Path (Get-ToolDir $litert) $LitertExe
+            if ($null -eq (Get-GpuPreference $litert)) { continue }
             $gone = Remove-GpuPreference $litert
             Say "a GpuPreference value was on the tool at the end: $(if ($gone) { 'removed' } else { 'STILL SET' })"
             if (-not $gone -and -not $failure) { $failure = "the GpuPreference value on $litert could not be removed" }

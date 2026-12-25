@@ -1,0 +1,17 @@
+{
+ "_doc": "The model files of the Windows lists, for the weekly job (scripts/windows_week.py): size and sha256 as Hugging Face gives them (the file's LFS entry). The job sends each list with the size of its files, and the host fetches a file it lacks from https://huggingface.co/<repo>/resolve/main/<file> and keeps it only with this sha256. A new file= in a Windows row needs its entry here first; a row without one is left out of the week, with that reason.",
+ "files": [
+  {"repo": "litert-community/Qwen3-0.6B", "file": "Qwen3-0.6B_dynamic_wi4b32_afp32.litertlm", "bytes": 343490560, "sha256": "bf1aba9ce8d963124407353c6aa4cbf72eba78db21ae133de983eac672ce83e0"},
+  {"repo": "unsloth/Qwen3-0.6B-GGUF", "file": "Qwen3-0.6B-Q4_K_M.gguf", "bytes": 396705472, "sha256": "ac2d97712095a558e31573f62f466a3f9d93990898b0ec79d7c974c1780d524a"},
+  {"repo": "litert-community/gemma-4-E2B-it-litert-lm", "file": "gemma-4-E2B-it.litertlm", "bytes": 2481831936, "sha256": "3bbd6af6e175fec302cf1a0ebbbf13a0dd15a446215e20abec980042d9f27415"},
+  {"repo": "unsloth/gemma-4-E2B-it-GGUF", "file": "gemma-4-E2B-it-Q4_K_M.gguf", "bytes": 3106738272, "sha256": "740185b21d22ceb83a11c3aa62ad5842ef32c70f6096d756bbee85a1e4ec34b8"},
+  {"repo": "litert-community/gemma-4-E2B-it-litert-lm", "file": "gemma-4-E2B-it_intel_PTL.litertlm", "bytes": 2948333568, "sha256": "8c0877f721ff0c057a007b330bbf9f6ec4d0278e730f88db95f2252372c701e8"},
+  {"repo": "litert-community/Qwen3-1.7B", "file": "Qwen3_1.7B.litertlm", "bytes": 1754890240, "sha256": "e40599625f3e446d6522674586a40566d6a3a117af608f6e9ea46ac86d326461"},
+  {"repo": "litert-community/Qwen3-1.7B", "file": "Qwen3-1.7B_dynamic_wi4b32_afp32.litertlm", "bytes": 977184032, "sha256": "2a72330b504a6596d53a2c00923c57173b10f1b83e6a541213ffec08d1fc5de8"},
+  {"repo": "unsloth/Qwen3-1.7B-GGUF", "file": "Qwen3-1.7B-Q4_K_M.gguf", "bytes": 1107409472, "sha256": "b139949c5bd74937ad8ed8c8cf3d9ffb1e99c866c823204dc42c0d91fa181897"},
+  {"repo": "litert-community/Qwen3-4B", "file": "qwen3_4b_mixed_int4.litertlm", "bytes": 2272935936, "sha256": "4877b236f09c0b519958612afeb3c6fc6575c7ce56080d0d3a5406150e0ff9ce"},
+  {"repo": "unsloth/Qwen3-4B-GGUF", "file": "Qwen3-4B-Q4_K_M.gguf", "bytes": 2497281312, "sha256": "f6f851777709861056efcdad3af01da38b31223a3ba26e61a4f8bf3a2195813a"},
+  {"repo": "litert-community/gemma-4-E4B-it-litert-lm", "file": "gemma-4-E4B-it.litertlm", "bytes": 3486040064, "sha256": "5fe10535721076d52470ace26f54952b1648fbbaf5e56f707e5432a74dc5bd1d"},
+  {"repo": "unsloth/gemma-4-E4B-it-GGUF", "file": "gemma-4-E4B-it-Q4_K_M.gguf", "bytes": 4977171584, "sha256": "85a896a047553e842f25297ee5b031d64ff30147d9c4af17b1e4b394cd1fab87"}
+ ]
+}

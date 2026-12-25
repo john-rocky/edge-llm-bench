@@ -1,3 +1,0 @@
-cpu-capped litert-lm-cpu-xnnpack_litert-community_Qwen3.5-4B_native-benchmark-1024x256__ctx2048_file665a1caefa6112015508ce4ac6c28cc3195e57f4644437c8a549dae36298e713__warm_2026-12-23T14-21-28.859376_run1: policy6 min 4013/4109 MHz (cpus 6)
-cpu-capped litert-lm-cpu-xnnpack_litert-community_Qwen3.5-4B_native-benchmark-1024x256__ctx2048_file665a1caefa6112015508ce4ac6c28cc3195e57f4644437c8a549dae36298e713__warm_2026-12-23T14-35-17.346178_run1: policy6 min 4013/4109 MHz (cpus 6)
-cpu-capped litert-lm-cpu_litert-community_Qwen3.5-4B_native-benchmark-1024x256__ctx2048_file665a1caefa6112015508ce4ac6c28cc3195e57f4644437c8a549dae36298e713__warm_2026-12-23T14-42-06.972189_run1: policy6 min 4013/4109 MHz (cpus 6)

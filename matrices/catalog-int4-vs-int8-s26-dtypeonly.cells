@@ -1,7 +1,6 @@
 # The DTYPE-ONLY Qwen3-1.7B pair on the Galaxy S26 (Adreno): the
-# rope-inlined pair of 2026-09-14 (use_rope_composite off in both files — the odml.rope composite
-# breaks the int8 file and de-orders the prompt for both dtypes on the v0.16.0 Android GPU path;
-# results/raw/2026-09-14-catalog-int4-vs-int8-pixel8a-dtypeonly-android/NOTES.md). Written with
+# rope-inlined pair of 2026-09-14. Keep use_rope_composite off in both files
+# so that only the weight type differs. Written with
 # exclude=device-not-attached on 2026-09-14 (the S26 left the adb bus at the end of the 02:00
 # dashboard sitting, 04:45-04:53); the phone was re-plugged at 12:0x the same day and the rows
 # ran as they stand (results/raw/2026-09-14-catalog-int4-vs-int8-s26-dtypeonly-android/).

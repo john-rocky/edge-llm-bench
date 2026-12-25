@@ -1,4 +1,4 @@
-# Context-length A/B on four CPUs (2026-09-02/03) — primary logs
+# Context-length A/B on CPUs (2026-09-02/03) — primary logs
 
 Primary logs for LiteRT-LM #2568. Model: gemma-3-270m-it, dynamic int8 export (litert-torch-nightly
 0.10.0.dev20260831, prefill 128/1024). Binary: `litert_lm_advanced_main` built
@@ -11,6 +11,5 @@ delegate. `--benchmark --benchmark_prefill_tokens=1024 --benchmark_decode_tokens
 M4 Max `--enable_profiling` runs, parsed by `prof_summarize.py`.
 
 Decode tok/s, XNNPACK side, medians (max_num_tokens 1280 / 2048 / 4096):
-M4 Max 190.8 / 161.7 / 124.6; Galaxy S26 139.9 / 117.0 / 80.2; Pixel 8a 66.9 /
-55.2 / 40.2; Raspberry Pi 5 23.7 / 17.7 / 11.8. Filled-cache rows: Pi 5 17.5
+M4 Max 190.8 / 161.7 / 124.6, Galaxy S26 139.9 / 117.0 / 80.2, Raspberry Pi 5 23.7 / 17.7 / 11.8. Filled-cache rows: Pi 5 17.5
 (P2048) / 11.6 (P4096); M4 Max 156.1 (P2048, max 2304) / 121.1 (P4096, max 4352).

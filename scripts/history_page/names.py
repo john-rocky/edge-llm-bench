@@ -82,13 +82,17 @@ def runtime_named(text):
 
 def version_name(engine):
     """The one name a version has on the page: the tag as recorded, the release of a recorded commit, else its
-    first 8 digits; of a text with several programs in it, the first version."""
+    first 8 digits; of ONNX Runtime its own version and GenAI's; of any other text with several programs in it, the
+    first version."""
     if own_build(engine):
         return OWN_BUILD.fullmatch(engine).group(2)
     if re.fullmatch(r"[0-9a-f]{40}", engine or ""):
         return _TAGS.get(engine, engine[:8])
     if (engine or "").startswith("file "):       # a model file in the place of a version (news._files)
         return engine
+    onnx = re.match(r"onnxruntime-genai (\d+(?:\.\d+)+)(?:.*? \+ onnxruntime(?:-android)? (\d+(?:\.\d+)+))?", engine or "")
+    if onnx:                                     # two programs, each with releases of its own: either one can be the new one
+        return f"{onnx[2]} with GenAI {onnx[1]}" if onnx[2] else f"GenAI {onnx[1]}"
     first = re.search(r"\d+(?:\.\d+)+", engine or "") if " " in (engine or "") else None
     return first.group() if first else engine or "version not recorded"
 

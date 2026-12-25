@@ -29,7 +29,7 @@ class BenchArgs(private val b: Bundle) {
     val cooldownSeconds: Int = s("cooldown_s", "60")!!.toInt()
     /** Override the task's output budget (prompts/text/budgets.tsv). */
     val maxOutputTokens: Int? = s("max_output_tokens")?.toInt()
-    /** Run the 8-question gate (default true). "false" is for pure speed probes. */
+    /** Run the 8-question check (default true). "false" is for pure speed probes. */
     val gate: Boolean = s("gate", "true")!!.toBoolean()
     /** Label written into provenance.campaign and the output subdirectory. */
     val campaign: String = s("campaign", "ddp-apk")!!

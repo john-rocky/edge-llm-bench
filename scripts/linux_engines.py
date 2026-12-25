@@ -1,8 +1,17 @@
-"""Fetch the pinned engines' published Linux x86-64 builds and run only SHA-256 verified files.
+#!/usr/bin/env python3
+"""Fetch the published Linux x86-64 builds of the engines and run only SHA-256 verified files.
 
-The pin registry (environment.lock.json, android/engine-pins.json) names the tag. The digest of each
-tag's Linux file is recorded here, so a pin bump stops the Linux arm until the new digest is added.
+  python3 scripts/linux_engines.py                        # the pinned releases and the others on record
+  python3 scripts/linux_engines.py --register llama.cpp b13368
+  python3 scripts/linux_engines.py --register litert-lm v0.21.0
+
+The pin registry (environment.lock.json, android/engine-pins.json) names the pinned tag; ops/linux-engines.json
+names each tag's Linux file and its SHA-256. --register adds a release there with the size and the digest its publisher lists (GitHub's
+for the llama.cpp archive, PyPI's for the LiteRT-LM wheel): no pin moves. The weekly list (scripts/run_linux_week.py)
+measures a registered release beside the pin where the list has a beside=TAG row for it. A pin bump to a tag that is not
+registered stops the Linux arm.
 """
+import argparse
 import contextlib
 from http.client import HTTPException
 import io
@@ -23,24 +32,12 @@ from answer_check import sha256
 ROOT = Path(__file__).resolve().parents[1]
 LLAMA = "llama.cpp"
 LITERT = "litert-lm"
-# llama.cpp release tag -> its Ubuntu x64 archive and the SHA-256 GitHub publishes for it
-# (read from the release's asset digest on 2026-12-22).
-LLAMA_LINUX = {
-    "b13368": {"artifact": "llama-b13368-bin-ubuntu-x64.tar.gz", "bytes": 24_501_903,
-               "artifact_sha256": "20bc773e5520fd593df1cd7f51d9845f4b7e565296fbda940db739727358ba83",
-               "url": "https://github.com/ggml-org/llama.cpp/releases/download/b13368/"
-                      "llama-b13368-bin-ubuntu-x64.tar.gz"},
-}
-# LiteRT-LM tag -> the wheel of its Python package for Linux x86-64 and the SHA-256 PyPI publishes for it (read on
-# 2026-12-22). The release's own litert_lm_main.linux_x86_64 is not used: v0.21.0's lists --num_iterations and
-# --benchmark_prefill_tokens but ignores them, and answers its default prompt once.
-LITERT_LINUX = {
-    "v0.21.0": {"artifact": "litert_lm_api-0.21.0-py3-none-manylinux_2_27_x86_64.whl", "bytes": 31_594_965,
-                "artifact_sha256": "abd1741a9236016f6d43d0ee64a5bc9e40752181021a314eaac48e2879656709",
-                "url": "https://files.pythonhosted.org/packages/b8/47/"
-                       "c273b02d2f0bd97fc90707d18ed99918ade660f8d5d5a7a7142a25c6c223/"
-                       "litert_lm_api-0.21.0-py3-none-manylinux_2_27_x86_64.whl"},
-}
+REGISTRY = ROOT / "ops/linux-engines.json"
+# {release tag: its Linux x86-64 file}, of each engine. LiteRT-LM is the wheel of its Python package: the release's own
+# litert_lm_main.linux_x86_64 is not used (v0.21.0's lists --num_iterations and --benchmark_prefill_tokens but ignores
+# them, and answers its default prompt once).
+_FILES = json.loads(REGISTRY.read_text())
+LLAMA_LINUX, LITERT_LINUX = _FILES[LLAMA], _FILES[LITERT]
 LITERT_PYTHON = (3, 11)  # the package's Requires-Python
 # a library that llama.cpp's file takes from the system and a small system lacks -> its package in Ubuntu and Debian
 LIBRARIES = {"libgomp.so.1": "libgomp1"}
@@ -57,9 +54,69 @@ def releases():
     for runtime, table in ((LLAMA, LLAMA_LINUX), (LITERT, LITERT_LINUX)):
         tag = tags[runtime]
         if tag not in table:
-            raise ValueError(f"{runtime} {tag}: no Linux x86-64 file recorded in scripts/linux_engines.py")
+            raise ValueError(f"{runtime} {tag}: no Linux x86-64 file in ops/linux-engines.json "
+                             f"(scripts/linux_engines.py --register {runtime} {tag})")
         found[runtime] = dict(tag=tag, **table[tag])
     return found
+
+
+def version_key(tag):
+    """b13368 -> (13368,), v0.21.0 -> (0, 21, 0)."""
+    if not re.fullmatch(r"b\d+|v\d+\.\d+\.\d+", tag):
+        raise ValueError(f"not a release tag: {tag}")
+    return tuple(map(int, re.findall(r"\d+", tag)))
+
+
+def beside(runtime, tag):
+    """The Linux file of a release that a list names beside the pinned one."""
+    table = LLAMA_LINUX if runtime == LLAMA else LITERT_LINUX
+    if tag not in table:
+        raise ValueError(f"{runtime} {tag} is not in ops/linux-engines.json")
+    if tag == releases()[runtime]["tag"]:
+        raise ValueError(f"{runtime} {tag} is the pinned release")
+    return dict(tag=tag, **table[tag])
+
+
+def read_json(url):
+    with urlopen(url, timeout=60) as source:
+        return json.load(source)
+
+
+def published(runtime, tag):
+    """The Linux x86-64 file of a release as its publisher lists it: name, size, SHA-256, address."""
+    version_key(tag)
+    if runtime == LLAMA:
+        name = f"llama-{tag}-bin-ubuntu-x64.tar.gz"
+        assets = read_json(f"https://api.github.com/repos/ggml-org/llama.cpp/releases/tags/{tag}")["assets"]
+        found = [(a["name"], a["size"], a["browser_download_url"], (a.get("digest") or "").removeprefix("sha256:"))
+                 for a in assets if a["name"] == name]
+    else:
+        files = read_json(f"https://pypi.org/pypi/litert-lm-api/{tag.removeprefix('v')}/json")["urls"]
+        found = [(f["filename"], f["size"], f["url"], f["digests"]["sha256"]) for f in files
+                 if re.search(r"manylinux\w*_x86_64\.whl$", f["filename"]) and not f.get("yanked")]
+    if len(found) != 1:
+        raise ValueError(f"{runtime} {tag}: {len(found)} Linux x86-64 files published, one expected")
+    name, size, url, digest = found[0]
+    if not re.fullmatch(r"[0-9a-f]{64}", digest):
+        raise ValueError(f"{runtime} {tag}: its publisher lists no SHA-256 for {name}")
+    return dict(artifact=name, bytes=size, artifact_sha256=digest, url=url)
+
+
+def register(runtime, tag, registry=REGISTRY):
+    """Add a release; the registry changes whole or not at all. A tag on record never changes its digest."""
+    files = json.loads(registry.read_text())
+    asset = published(runtime, tag)
+    old = files[runtime].get(tag)
+    if old and old["artifact_sha256"] != asset["artifact_sha256"]:
+        raise ValueError(f"{runtime} {tag}: on record with SHA-256 {old['artifact_sha256']}, published now with "
+                         f"{asset['artifact_sha256']}")
+    if old:
+        return False
+    files[runtime][tag] = asset
+    part = registry.with_name(registry.name + ".part")
+    part.write_text(json.dumps(files, indent=2) + "\n")
+    os.replace(part, registry)
+    return True
 
 
 def cache_folder():
@@ -134,7 +191,7 @@ def engine_env(runtime, program):
     """The engine's environment, independent of shell overrides: the libraries shipped beside llama-server, or the
     unpacked LiteRT-LM package and no other installed one."""
     env = {k: v for k, v in os.environ.items()
-           if not k.startswith(("LLAMA_ARG_", "GGML_", "LD_", "PYTHON", "OMP_", "GOMP_"))}
+           if not k.startswith(("LLAMA_ARG_", "GGML_", "LD_", "PYTHON", "OMP_", "GOMP_", "KMP_"))}
     if runtime == LITERT:
         return dict(env, PYTHONPATH=str(program), PYTHONNOUSERSITE="1", PYTHONDONTWRITEBYTECODE="1")
     return dict(env, LD_LIBRARY_PATH=str(program.parent))
@@ -193,3 +250,27 @@ def install(runtime, asset, directory, again="./bench setup"):
         raise ValueError(f"unexpected llama-server version: {output.strip()}")
     print(f"llama-server {tag} commit {match[2]}")
     return binary, "b" + match[1]
+
+
+def main(argv=None):
+    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser.add_argument("--register", nargs=2, metavar=("ENGINE", "TAG"))
+    args = parser.parse_args(argv)
+    try:
+        if args.register:
+            runtime, tag = args.register
+            if runtime not in (LLAMA, LITERT):
+                raise ValueError(f"{runtime}: {LLAMA} or {LITERT}")
+            print(f"{runtime} {tag}: " + ("registered" if register(runtime, tag) else "on record already"))
+            return 0
+        for runtime, pinned in releases().items():
+            others = sorted(set(_FILES[runtime]) - {pinned["tag"]}, key=version_key)
+            print(f"{runtime}: pinned {pinned['tag']}" + (f", also on record {', '.join(others)}" if others else ""))
+    except (OSError, ValueError, KeyError) as exc:
+        print(f"linux_engines: {exc}", file=sys.stderr)
+        return 2
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

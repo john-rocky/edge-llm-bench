@@ -1,2 +1,0 @@
-GATE_FAIL litert-lm-cpu litert-community/Qwen3.5-0.8B native-benchmark-1024x256 regime=warm first='SPREAD 26.6' retry='SPREAD 20.8' (retry kept; ⚠ downstream)
-GATE_FAIL llama.cpp LiquidAI/LFM3-1.7B-GGUF native-benchmark-1024x256 first='SPREAD 8.1' retry='SPREAD 11.2' (retry kept; ⚠ downstream)

@@ -8,24 +8,26 @@
 # llama-bench 1024/256 launch of Qwen3 1.7B 4.7-6.4 C, against at most 1.6 C for a short-chat
 # launch, and the job has no battery-temperature stop (the runner waits up to 600 s for thermal
 # status 0 before a launch and then runs).
-# The rows run the Snapdragon build of the pinned llama.cpp release (scripts/validate_cells.py --check-builds). It has to be
+# The NPU rows and Gemma 4 E4B run the Snapdragon build of the pinned llama.cpp release (scripts/validate_cells.py
+# --check-builds), the other GPU rows b13642's (docs/dashboard-cells-v1.md, "NPU and Android GPU rows"). Both have to be
 # on the phone, /data/local/tmp/llmbench/engines/<engine-build> (android/README.md, "Side builds"): without it the job
 # skips this session and runs the rest of the sitting.
 #   BENCH_CPU_MASK= ./bench matrix matrices/dashboard-npu-v1-android-s26-short.cells --platform android
+# engine-build b13642-snapdragon stays: ahead of the pin on the GPU, because this release file holds Qualcomm's own prompt kernels for it
 
 android llama.cpp unsloth/Qwen3-0.6B-GGUF short-chat anchor=1 runs=3 file=Qwen3-0.6B-Q4_K_M.gguf
 
 android llama.cpp unsloth/Qwen3-0.6B-GGUF short-chat backend=npu engine-build=b13368-snapdragon file=Qwen3-0.6B-Q4_K_M.gguf
-android llama.cpp unsloth/Qwen3-0.6B-GGUF short-chat backend=gpu engine-build=b13368-snapdragon file=Qwen3-0.6B-Q4_K_M.gguf
+android llama.cpp unsloth/Qwen3-0.6B-GGUF short-chat backend=gpu engine-build=b13642-snapdragon file=Qwen3-0.6B-Q4_K_M.gguf
 
 android llama.cpp unsloth/Qwen3-1.7B-GGUF short-chat backend=npu engine-build=b13368-snapdragon file=Qwen3-1.7B-Q4_K_M.gguf
-android llama.cpp unsloth/Qwen3-1.7B-GGUF short-chat backend=gpu engine-build=b13368-snapdragon file=Qwen3-1.7B-Q4_K_M.gguf
+android llama.cpp unsloth/Qwen3-1.7B-GGUF short-chat backend=gpu engine-build=b13642-snapdragon file=Qwen3-1.7B-Q4_K_M.gguf
 
 android llama.cpp unsloth/gemma-4-E2B-it-GGUF short-chat backend=npu engine-build=b13368-snapdragon cooldown=300 file=gemma-4-E2B-it-Q4_K_M.gguf
-android llama.cpp unsloth/gemma-4-E2B-it-GGUF short-chat backend=gpu engine-build=b13368-snapdragon cooldown=300 file=gemma-4-E2B-it-Q4_K_M.gguf
+android llama.cpp unsloth/gemma-4-E2B-it-GGUF short-chat backend=gpu engine-build=b13642-snapdragon cooldown=300 file=gemma-4-E2B-it-Q4_K_M.gguf
 
 android llama.cpp unsloth/Qwen3-4B-GGUF short-chat backend=npu engine-build=b13368-snapdragon cooldown=300 file=Qwen3-4B-Q4_K_M.gguf
-android llama.cpp unsloth/Qwen3-4B-GGUF short-chat backend=gpu engine-build=b13368-snapdragon cooldown=300 file=Qwen3-4B-Q4_K_M.gguf
+android llama.cpp unsloth/Qwen3-4B-GGUF short-chat backend=gpu engine-build=b13642-snapdragon cooldown=300 file=Qwen3-4B-Q4_K_M.gguf
 
 android llama.cpp unsloth/gemma-4-E4B-it-GGUF short-chat backend=npu engine-build=b13368-snapdragon cooldown=300 file=gemma-4-E4B-it-Q4_K_M.gguf exclude-on=s26:file-over-this-device-limit-models-tracked-models-json
 android llama.cpp unsloth/gemma-4-E4B-it-GGUF short-chat backend=gpu engine-build=b13368-snapdragon cooldown=300 file=gemma-4-E4B-it-Q4_K_M.gguf exclude-on=s26:file-over-this-device-limit-models-tracked-models-json

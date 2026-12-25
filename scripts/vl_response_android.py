@@ -70,6 +70,7 @@ sys.path.insert(0, os.path.join(REPO, "android", "bench"))
 from vl_response_mac import ANSI, DISPLAY, TASK_SETS, gpu_accelerator, parse_benchmark, quant_label, sha256  # noqa: E402
 from device_probe import adb, battery, device_info, thermal_status  # noqa: E402
 from validate_cells import parse_line  # noqa: E402
+import list_copy  # noqa: E402
 
 HARNESS_STAMP = "vl-response-v1-android-2026-09-26"
 DEV_DIR = "/data/local/tmp/edge-llm-bench/vl"
@@ -477,7 +478,7 @@ def main():
            "device": device_info(args.serial)}
 
     with open(os.path.join(args.out, "session_provenance.txt"), "a") as f:
-        f.write(f"session start {dt.datetime.now().strftime('%F %T')}\ncells: {args.cells}\nserial: {args.serial}\n"
+        f.write(f"session start {dt.datetime.now().strftime('%F %T')}\ncells: {list_copy.lay(os.path.abspath(args.cells), args.out, REPO, more=True)}\nserial: {args.serial}\n"
                 f"device: {json.dumps(ctx['device'])}\nengine: {engine_version}\nartifact: {engine_artifact}\n"
                 f"image: {ctx['image_name']} sha256 {image_sha} {ctx['image_w']}x{ctx['image_h']}\n"
                 f"request: {ctx['prompt']!r} max_output_tokens={ctx['max_output_tokens']}\n"

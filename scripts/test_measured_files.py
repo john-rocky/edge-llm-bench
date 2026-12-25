@@ -338,8 +338,8 @@ class Sections(unittest.TestCase):
         rec = {s: {"model": {"sha256": s}, "conditions": {}} for s in (self.AGAIN, self.MEASURED, "f" * 64)}
         a, b, c = (cloud_week_import.file_of(rec[s]) for s in rec)
         self.assertTrue(a == b != c)
-        records = types.SimpleNamespace(of=lambda row: rec[row])
-        a, b, c = (count_moves.alike([s], records) for s in rec)
+        records = types.SimpleNamespace(of=lambda row: rec[row["model_sha256"]])
+        a, b, c = (count_moves.alike([{"model_sha256": s}], records) for s in rec)
         self.assertTrue(a == b != c)
         a, b, c = (types.SimpleNamespace(file_sha256=s, family="litert-lm", file="m.litertlm") for s in rec)
         self.assertEqual([check_against._file_status(a, x) for x in (b, c)], [check_against.SAME, check_against.DIFFERS])
@@ -679,7 +679,7 @@ class Prefetch(Cache):
         hub = {R1: {NAME: OLD, "config.json": b"settings"}, R2: moved}
         self.head, asked = R1, []
 
-        def info(repo, revision, files_metadata):
+        def info(repo, revision, files_metadata, timeout):
             return types.SimpleNamespace(sha=self.head, siblings=[types.SimpleNamespace(
                 rfilename=name, size=len(data), blob_id=hashlib.sha1(b"blob %d\0" % len(data) + data).hexdigest(),
                 lfs=types.SimpleNamespace(sha256=sha(data)) if name == NAME else None) for name, data in hub[self.head].items()])

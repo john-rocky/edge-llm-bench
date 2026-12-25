@@ -85,7 +85,10 @@ else
   # the witness libs (run_cell.observed_engine): the backends, the CPU backend, the
   # llama core and the tools' implementations, and the GPU's kernel library where there is one
   KERNELS=lib/libadreno-opencl-kernels.so
-  [[ -f "$OUT/$KERNELS" ]] || KERNELS=
+  if [[ ! -f "$OUT/$KERNELS" ]]; then
+    echo "note: $TAR has no $KERNELS (Qualcomm's kernels for the Adreno GPU, in llama.cpp's releases from b13400 on): a GPU row reads the prompt with the built-in kernels"
+    KERNELS=
+  fi
   (cd "$OUT" && shasum -a 256 bin/llama-bench bin/llama-cli bin/llama-server lib/libggml-hexagon.so \
      lib/libggml-htp-v81.so lib/libggml-opencl.so lib/libggml-cpu.so lib/libllama.so \
      lib/libllama-cli-impl.so lib/libllama-server-impl.so lib/libllama-bench-impl.so $KERNELS | tee SHA256SUMS)

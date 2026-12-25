@@ -15,6 +15,9 @@ record UUID, campaign shapes winning over flat.
 Outputs (overwritten each run — derived data, raw stays canonical):
   results/summary/quality.csv
   results/summary/device-runs.csv
+  results/summary/beside-failures.csv (omitted with --raw-dir)
+  results/summary/history.csv
+  results/summary/own-past.json
   results/summary/README.md
 
 Stdlib only. Idempotent. New writers should emit schema/result.v1.json natively;
@@ -25,11 +28,15 @@ import argparse, csv, functools, glob, hashlib, io, json, os, re, subprocess, sy
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.join(ROOT, "android", "bench"))
 sys.path.insert(0, os.path.join(ROOT, "scripts"))
-from bench_common import (GET_ALL_RECORDS, arm_of_record, KNOWN_WRONG, KNOWN_WRONG_HEAD, atomic_write, corrected_engine,  # noqa: E402
+from bench_common import (GET_ALL_RECORDS, arm_of_record, plain_arm, KNOWN_WRONG, KNOWN_WRONG_HEAD, logical_model, engine_of, atomic_write, corrected_engine,  # noqa: E402
                           current_label, left_out_records)
 import cpu_library  # noqa: E402
+import beside_failures  # noqa: E402
+import device_system  # noqa: E402
 import lab_pairs  # noqa: E402
+import list_copy  # noqa: E402
 import run_flags  # noqa: E402
+import same_way  # noqa: E402
 import stored_reply  # noqa: E402
 from parsers import llama_timings, RE_LLAMA_BRACKET, is_llama_bench_record, llama_bench_counted  # noqa: E402
 
@@ -167,11 +174,12 @@ def campaign_dir_of(f, raw_dirs=None):
 
 
 def comparison_campaign_of(f, cache):
-    """Find a comparison manifest even when a caller supplies its raw dir directly."""
+    """The campaign dir of a record that is in no table: a comparison's (its manifest) or one whose list is only for the spread by
+    chance (list_copy.SPREAD). Found even when a caller supplies its raw dir directly."""
     directory = os.path.dirname(os.path.abspath(f))
     parents = []
     while directory not in cache:
-        if os.path.isfile(os.path.join(directory, "compare.json")):
+        if any(os.path.isfile(os.path.join(directory, name)) for name in ("compare.json", list_copy.SPREAD)):
             cache[directory] = directory
             break
         parent = os.path.dirname(directory)
@@ -222,6 +230,22 @@ def text_screen_of(f, cache, raw_dirs=None):
     return cache[d]
 
 
+def session_withdrawn(f, cache, raw_dirs=None):
+    """Whether the session of a record file was withdrawn after it was published (scripts/withdraw.py): its SESSION.json says so.
+    Read once per campaign dir, kept beside text_screen_of's."""
+    d = campaign_dir_of(f, raw_dirs=raw_dirs)
+    if d is None:
+        return False
+    if (d, "withdrawn") not in cache:
+        try:
+            with open(os.path.join(d, "SESSION.json"), encoding="utf-8") as fh:
+                session = json.load(fh)
+        except (OSError, ValueError):
+            session = None
+        cache[d, "withdrawn"] = isinstance(session, dict) and isinstance(session.get("withdrawn"), dict)
+    return cache[d, "withdrawn"]
+
+
 def first_token_clock(d, platform):
     """What `firstTokenLatencyMS` of a Mac or iPhone text record spans: the clock the record names, else the one its program
     had. None on every other record. ExecuTorch's runner opens its window at the call (the tokenizer is in it) and closes it
@@ -236,6 +260,22 @@ def first_token_clock(d, platform):
     if harness.endswith(("executorch_mac.py", "litertlm_npu_mac.py")) or (d.get("metrics") or {}).get("streamedChunkCount"):
         return "call to first text"
     return None
+
+
+# the launches whose reply fell (cell_gate.fell), per record id the percentage they replied at:
+# <campaign dir>/reply_fell.json, written by scripts/session_check.py, read into run_flags (a mark: the run counts)
+REPLY_FELL = "reply_fell.json"
+
+
+def reply_fell_of(f, d, raw_dirs=None):
+    """["reply-fell-<percent>"] for a record its campaign dir's reply_fell.json names, else []."""
+    camp = campaign_dir_of(f, raw_dirs=raw_dirs)
+    try:
+        with open(os.path.join(camp or "", REPLY_FELL), encoding="utf-8") as fh:
+            percent = json.load(fh)["runs"].get(str(d.get("id")))
+    except (OSError, ValueError, KeyError, AttributeError):
+        return []
+    return [] if percent is None else [f"reply-fell-{percent}"]
 
 
 def text_check_of(d, screen=None):
@@ -268,7 +308,7 @@ def cpu_cap_of(d):
     hardware maximum during the run), "false" when the runner read the caps
     (conditions.cpuMaxFreqMHz) and raised no flag, "" when it did not read them (Android
     records before 2026-10-07, every other writer). cpu_max_freq: "p<N> <min>/<hw>" per
-    cpufreq policy in MHz, e.g. "p0 1704/1704 p4 1418/2367 p8 2914/2914". A capped run
+    cpufreq policy in MHz, e.g. "p0 1800/1800 p4 1440/2400 p8 3000/3000". A capped run
     stays a row here; render_leaderboard.arm_row keeps it out of every metric pool when its
     cpu_cap_drop_pct (cpu_cap_drop_of) is above the line."""
     c = d.get("conditions")
@@ -374,7 +414,7 @@ def cpu_setup_of(d):
     """(cpu_mask, cpu_threads) of an Android record: how the bench started the engine on the phone's cores.
     cpu_mask: the core mask of conditions.cpuAffinity, "f0" or "none"; "" when the record does not say. An engine that never binds
     itself (picks_its_cores) and yet ran on other cores than that gives (cpusAllowedList) was bound by somebody else, and
-    the cores follow: "none, ran on 0-3". One that does bind itself chose them: "none, picked 4-8", and then our mask did not count.
+    the cores follow: "none, ran on 0-3". One that does bind itself chose them: "none, picked 2-5", and then our mask did not count.
     cpu_threads: the number in the command, or in each launch's; else what the engine said it took (cpuThreads); "default" when a
     command names none; "" when the record has neither. Two launches that differ give both: "1 / 4".
     "not recorded" in place of "": the runner that wrote the record names both (conditions.cpuSetupForm), and here it is missing."""
@@ -460,7 +500,7 @@ def llama_bench_rates_of(f, d):
 
 
 def platform_of(d):
-    """ios / mac / android / windows, from the record itself (never from file paths)."""
+    """ios / mac / android / windows / linux, from the record itself (never from file paths)."""
     dev = d.get("device", {})
     sysname = (dev.get("systemName") or "").lower()
     if sysname.startswith("ios"):
@@ -495,7 +535,7 @@ DEVICE_FIELDS = [
     "first_step_ms", "first_step_warm_ms", "first_step_max_ms", "ttft_left_out", "counted_pass", "launch_pass", "launch_index",
     "pass_state", "ttft_clock", "beside_cores", "cpu_mask", "cpu_threads",
     "gpu_mem_counter", "gpu_mem_peak_mb", "gpu_mem_not_resident_mb", "cpu_library", "prompt_tokens_from", "gen_tokens_from",
-    "start_to_first_word_ms", "session_rejected", "source_record",
+    "start_to_first_word_ms", "session_rejected", "run_settings", "source_record", "security_patch", "os_build",
 ]
 
 
@@ -849,9 +889,11 @@ def device_row(f, d, screens, campaign=None, raw_dirs=None):
     counted = llama_bench_rates_of(f, d)
     late, (first_step, first_step_warm, first_step_max) = first_text_late(d), first_step_of(f, d)
     text_check = text_check_of(d, text_screen_of(f, screens, raw_dirs=raw_dirs))
-    flags, stamp = stored_reply.run_flags_of(f, d), m.get("harnessStamp")
+    flags, stamp = stored_reply.run_flags_of(f, d) + reply_fell_of(f, d, raw_dirs=raw_dirs), m.get("harnessStamp")
     # the runner's own check, where it has one, compares whole lines only and counts no prompt tokens
-    text_check = stored_reply.verdict(text_check, flags)
+    text_check = stored_reply.verdict(text_check, flags, lambda: stored_reply.restates_the_request(stored_reply.stored(f, d)[1] or "", d.get("task")))
+    if session_withdrawn(f, screens, raw_dirs):
+        flags = [run_flags.WITHDRAWN, *flags]
     source, found = _source_and_campaign(f, raw_dirs)
     prompt_tokens, gen_tokens, prompt_from, reply_from = lengths_of(f, d)
     if campaign is None:
@@ -861,7 +903,12 @@ def device_row(f, d, screens, campaign=None, raw_dirs=None):
     if run_flags.PROMPT_CLOCK_EARLY in flags:
         # the fix of that clock left the stamp as it was, and a series is compared within one stamp only
         stamp = f"{stamp or ''}+{run_flags.PROMPT_CLOCK_EARLY}"
-    split = (d.get("conditions") or {}).get("mlxPrefillSplit")
+    conditions = d.get("conditions") or {}
+    cold = m.get("coldRun")
+    if cold in (None, "") and platform_of(d) == "android" and conditions.get("ddp"):
+        # A lab launch starts cold. Only its later passes are warm.
+        cold = not conditions.get("countedPass") or str(conditions.get("iterationIndex") or 1) == "1"
+    split = conditions.get("mlxPrefillSplit")
     if split and (m.get("promptTokenCount") or 0) > 1024:
         # the same for the chunks in which MLX reads a long prompt: at most 1,024 tokens, and 1,023 since 2026-12-23
         stamp = f"{stamp or ''}+mlx-chunk-{max(map(int, split.split('+')))}"
@@ -896,7 +943,7 @@ def device_row(f, d, screens, campaign=None, raw_dirs=None):
         "thermal_initial": m.get("initialThermalState"),
         "thermal_final": m.get("finalThermalState"),
         "battery_state": dev.get("batteryState"),
-        "cold_run": m.get("coldRun"),
+        "cold_run": cold,
         # of a launch that does its task several times, the one that built the engine's caches is out with all of its
         # passes: it loaded and compiled in another state than the others (conditions.launchFirstEver, cold-warm-split)
         # an Android launch that built the engine's file cache says so for all its passes in conditions.engineCache, and metrics.firstEver
@@ -911,6 +958,9 @@ def device_row(f, d, screens, campaign=None, raw_dirs=None):
                    if isinstance(dev.get("ddp"), dict) else
                    DEVICE_ALIASES.get(dev.get("modelIdentifier"), dev.get("modelIdentifier"))),
         "os_version": dev.get("systemVersion"),
+        # what an update of the system changes where its version stays, appended last (2026-12-24)
+        "security_patch": dev.get("securityPatch"),
+        "os_build": device_system.build_of(dev, f),
         # peak memory (2026-10-06), appended so every earlier column keeps
         # its position: the phys_footprint high-water of the Apple sampler
         # (the field is named "during decode"; its window is the whole
@@ -995,15 +1045,27 @@ def device_row(f, d, screens, campaign=None, raw_dirs=None):
         # why the whole session does not count (SESSION.json "admitted": false), empty where it does: a clone without the raw
         # records has no other word on it
         "session_rejected": session_rejected_of(f, screens),
+        # what the bench set for the engine: threads, batch, rest ... (2026-12-23); same_way.py reads it
+        "run_settings": same_way.settings_of(d, picks_its_cores(d)),
     }
+
+
+def launch_pass_rows(row, d):
+    """[row] of a record that is one pass or one run; of a record that is one launch with its passes inside it
+    (conditions.launchPasses: the 1,024 / 256 task on Windows from 2026-12-23) one row for each pass, in the form the text
+    launches have, so that bench_common.launch_rows makes the launch's number of them. The record's own metrics hold that number
+    already, for a reader of single records. What is wrong with the launch (run_flags) stands on every pass."""
+    passes = (d.get("conditions") or {}).get("launchPasses") or []
+    return [row] if not passes else [
+        {**row, "prefill_tps": p.get("promptTokensPerSecond"), "decode_tps": p.get("decodeTokensPerSecond"),
+         "ttft_ms": p.get("firstTokenLatencyMS"), "cold_run": p["pass"] == 1,
+         "counted_pass": passes[-1]["pass"], "launch_pass": p["pass"]} for p in passes]
 
 
 def as_csv_row(row):
     """A device_row as a reader of device-runs.csv gets it back: csv.DictWriter writes str(value) and
-    None as ''. render_leaderboard.arm_row compares those strings (first_ever "True", cold_run "True" /
-    "False"), so a row that never went through the file comes through here first: a bool True is not
-    "True" (2026-11-05: prefill-drop pooled a firstEver run, read 96.7 tok/s where the page read 78.18,
-    and passed a 28.7 % fall)."""
+    None as ''. render_leaderboard.arm_row compares first_ever and cold_run as strings.
+    Convert in-memory rows too so a Boolean cache flag cannot slip into a speed median."""
     return {k: "" if v is None else str(v) for k, v in row.items()}
 
 
@@ -1025,6 +1087,33 @@ def mark_first_ever_launches(rows):
             r["first_ever"] = "True" if isinstance(r["first_ever"], str) else True      # arm_row compares the text of a row that was in a file
 
 
+def mark_the_models_word(rows):
+    """Where every engine that ran a model on one prompt, two at least, answered with the same word over and over, the model does it and
+    no engine is at fault: those runs count (run_flags.BY_THE_MODEL). One reply with more words, with whatever file of the model, on
+    whatever device, and it is the engine's doing again: its beginning is enough, and so is one in another language than the question.
+    rows: device_row dicts, changed in place."""
+    stuck, fine = {}, set()
+    for r in rows:
+        flags, asked = (r["run_flags"] or "").split(","), (logical_model(r["model_id"] or ""), r["task"], r["prompt_version"])
+        if run_flags.BY_THE_MODEL in flags:       # a row of the committed summary, decided anew with the others
+            flags = [run_flags.ONE_WORD if f == run_flags.BY_THE_MODEL else f for f in flags]
+            r["run_flags"], r["text_check"] = ",".join(flags), "FAIL:" + run_flags.ONE_WORD
+        if r.get("session_rejected") or run_flags.WITHDRAWN in flags:
+            continue
+        if run_flags.ONE_WORD in flags:
+            stuck.setdefault(asked, []).append(r)
+        elif ((r["text_check"] or "").startswith(("PASS", "MARKED:" + run_flags.BEGINNING))
+              or set(run_flags.LANGUAGE) & set(flags)
+              or (not r["text_check"] and (r["task"] or "").startswith(stored_reply.TASKS) and stored_reply.NOT_WHOLE not in flags)):
+            fine.add(asked)
+    for asked, runs in stuck.items():
+        if asked not in fine and len({engine_of(plain_arm(r["runtime"])) for r in runs}) > 1:
+            for r in runs:
+                r["run_flags"] = ",".join(run_flags.BY_THE_MODEL if f == run_flags.ONE_WORD else f for f in r["run_flags"].split(","))
+                left = [f for f in r["text_check"].partition(":")[2].split(",") if f != run_flags.ONE_WORD]
+                r["text_check"] = "FAIL:" + ",".join(left) if left else "PASS"
+
+
 def committed_rows(left_out):
     """The committed summary's rows of the records in `left_out`: a clone without them on its disk keeps their rows
     and adds its own, instead of writing a summary of its own rows alone."""
@@ -1042,20 +1131,27 @@ def committed_rows(left_out):
     return rows
 
 
-def build_device(raw_dirs=None, out_dir=None):
+def with_record(row, key):
+    """A row with the name of its record in its file (source_record) and its last columns at the end, as in DEVICE_FIELDS."""
+    last = {name: row.pop(name) for name in ("security_patch", "os_build") if name in row}
+    return {**row, "source_record": key, **last}
+
+
+def build_device(raw_dirs=None, out_dir=None, every=False):
     """Public device-runs.csv: ordinary device rows under this tree's results/raw
-    or the --raw-dir dirs, written into results/summary or --out-dir."""
+    or the --raw-dir dirs, written into results/summary or --out-dir. `every`: with the
+    campaigns that are in no table (comparison_campaign_of), for a reader of its own."""
     target_out = OUT if out_dir is None else out_dir
     os.makedirs(target_out, exist_ok=True)
     rows = committed_rows(left_out_records(ROOT)) if raw_dirs is None else []
     screens = {}    # campaign dir -> its text_screen.json (text_screen_of)
-    for f, d, key in iter_device_records(raw_dirs=raw_dirs, with_source_key=True, exclude_comparisons=True):
+    for f, d, key in iter_device_records(raw_dirs=raw_dirs, with_source_key=True, exclude_comparisons=not every):
         row = device_row(f, d, screens, raw_dirs=raw_dirs)
         if row is not None:
-            row["source_record"] = key
-            rows.append(row)
+            rows += launch_pass_rows(with_record(row, key), d)
     mark_first_ever_launches(rows)
     cpu_library.fill(rows)
+    mark_the_models_word(rows)
     rows.sort(key=lambda r: (r["campaign"], r["timestamp"] or ""))
     path = os.path.join(target_out, "device-runs.csv")
     fields = list(rows[0].keys()) if rows else DEVICE_FIELDS
@@ -1065,6 +1161,23 @@ def build_device(raw_dirs=None, out_dir=None):
     for text in run_flags.unknown((r["source"], run_flags.row_flags(r)) for r in rows):
         print(f"WARN {text}")
     return path, len(rows)
+
+
+def build_beside_failures(device_runs, out_dir):
+    """beside-failures.csv from the rows of the device-runs.csv just written and the campaigns' FAILURES.txt."""
+    with open(device_runs, newline="") as fh:
+        rows = list(csv.DictReader(fh))
+    left_out, committed = left_out_records(ROOT), ""
+    if left_out:
+        shown = subprocess.run(["git", "-C", ROOT, "show", f"HEAD:results/summary/{beside_failures.NAME}"], stdout=subprocess.PIPE,
+                               stderr=subprocess.DEVNULL)
+        committed = shown.stdout.decode("utf-8")        # empty in a checkout from before this file
+    found = beside_failures.build(ROOT, rows, committed, left_out)
+    path = os.path.join(out_dir, beside_failures.NAME)
+    with atomic_write(path, "w", newline="") as fh:
+        w = csv.DictWriter(fh, fieldnames=beside_failures.FIELDS)
+        w.writeheader(); w.writerows(found)
+    return path, len(found)
 
 
 # The word of history.csv in place of those in the reports. The rule that gave them no longer exists, and today's (./bench digest) compares a
@@ -1117,6 +1230,10 @@ def main(argv=None):
     os.makedirs(target_out, exist_ok=True)
     qp, qn = build_quality(out_dir=target_out)
     dp, dn = build_device(raw_dirs=args.raw_dir, out_dir=target_out)
+    # other folders' records have no campaigns here to read
+    bp, bn = build_beside_failures(dp, target_out) if args.raw_dir is None else (None, 0)
+    with open(dp, encoding="utf-8", newline="") as fh:
+        _, pn = same_way.write_own_past(list(csv.DictReader(fh)), target_out)
     hp, hn = build_history(out_dir=target_out)
     own = args.raw_dir is None and args.out_dir is None    # this repository's summary, not one of somebody's runs
     table = ""
@@ -1137,6 +1254,9 @@ def main(argv=None):
             f"time with `python3 scripts/build_summary.py`.\n\n"
             f"- `quality.csv` — {qn} GSM8K report rows (all historical schema variants normalized)\n"
             f"- `device-runs.csv` — {dn} per-run device records (speed / memory / energy cells)\n"
+            f"- `own-past.json` — for {pn} cells, which of a runtime's own runs may be compared with each other, and why the others may not\n"
+            f"- `{beside_failures.NAME}` (omitted with `--raw-dir`) — {bn} rows of a newer release that failed beside a pinned run that counts\n"
+            f"  (`scripts/beside_failures.py`; what a phone's campaign says of it, in fixed words)\n"
             f"- `history.csv` — {hn} pairs of numbers of an older and a newer version, flattened from\n"
             "  `results/regression-reports/*/verdicts.json`. No verdict: the rule that gave them is gone, and today's\n"
             "  compares a version only with runs made before it, of which `results/raw` holds none for these pairs\n\n"
@@ -1146,6 +1266,9 @@ def main(argv=None):
             "(`stamp_engine_pins.sh` -> bundled engine-pins.json -> BenchmarkResult),\n"
             "surfaced here as `engine_version`/`engine_artifact`; new writers must emit\n"
             "`schema/result.v1.json`.\n\n"
+            "`security_patch` (Android) and `os_build` (the last two columns, 2026-12-24) say with `os_version` which system the\n"
+            "device ran, empty where nobody wrote it down (`scripts/device_system.py`). Two rows from before and after an update of a\n"
+            "device's system say nothing about a runtime: `same_way.same_system` answers it with `yes`, `no` or `not recorded`.\n\n"
             "Peak memory (the two columns after `os_version` in `device-runs.csv`, 2026-10-06):\n"
             "`mem_footprint_peak_mb` = `memoryPeakDuringDecodeMB`, the phys_footprint\n"
             "high-water of the Apple sampler (every 100 ms over the whole generation, load\n"
@@ -1180,10 +1303,11 @@ def main(argv=None):
             "stored decoded text, the screen runs on the sitting's dir before its commit and is kept\n"
             "beside the records (the same lexical tests, `android/bench/parsers.text_integrity`,\n"
             "and the loop test). Since 2026-12-23 the stored reply sets either verdict right (`scripts/stored_reply.py`):\n"
-            "`FAIL:reply-without-its-prompt` and `FAIL:reply-broken` give no number; `MARKED:reply-repeats-itself` and\n"
+            "`FAIL:reply-without-its-prompt`, `FAIL:reply-broken` and `FAIL:reply-one-word` give no number; `MARKED:reply-repeats-itself` and\n"
             "`MARKED:reply-off-task` give one that stands with the reason beside it and is in no order. The screen cannot call a\n"
             "reply off the question by its beginning, and where the record keeps no more nobody can: `FAIL:reply-not-checked`,\n"
-            "no number.\n\n"
+            "no number.\n"
+            "Where that beginning restates the request, the number stands: `MARKED:reply-read-by-its-beginning`.\n\n"
             "`cpu_capped` / `cpu_max_freq` (after `text_check`, 2026-10-07) are the CPU frequency\n"
             "cap the Android runner read during the run: `cpu_capped` = `true` when a cpufreq\n"
             "policy of the engine's CPUs sat below its hardware maximum (the record's\n"
@@ -1222,7 +1346,8 @@ def main(argv=None):
             "which its prompt was read (`+mlx-chunk-1024`, from the record's `conditions.mlxPrefillSplit`). The chunks changed on\n"
             "2026-12-23 and the program's own stamp did not. No median holds two of them and no series is compared across them.\n\n"
             "The flags named `reply-*` are read off the stored reply of a text task when this file is built (2026-12-23,\n"
-            "`scripts/stored_reply.py`). `reply-without-its-prompt` and `reply-broken`: the run pools into no number.\n"
+            "`scripts/stored_reply.py`). `reply-without-its-prompt`, `reply-broken` and `reply-one-word` (the same word over and over):\n"
+            "the run pools into no number. `reply-one-word-by-the-model`: every engine that ran the model does it, so the run counts.\n"
             "`reply-repeats-itself`, `reply-off-task` and `reply-not-an-answer` (a person read it): the run counts, every table says\n"
             "so beside its number, and no order is\n"
             "read from it. `reply-stopped-58-of-256`: the reply ended before its token budget; the same holds for its decode\n"
@@ -1254,7 +1379,18 @@ def main(argv=None):
             "pass is in no number. A cell of launches of fewer passes reads the first one (`bench_common.launch_rows`,\n"
             "`methodology/fairness-rules.md` cold-warm-split). On a phone a launch makes two, and `counted_pass` names the second,\n"
             "which is the number. `start_to_first_word_ms`, on the first pass of a phone's launch: the wall clock from the start of\n"
-            "the engine's program to the first word, loading inside.\n\n"
+            "the engine's program to the first word, loading inside. A `native-benchmark-*` launch on Windows is one record from\n"
+            "2026-12-23 on and has a row for each of its passes all the same (`conditions.launchPasses`).\n\n"
+            "`run_settings` (before `source_record`, 2026-12-23) is what the bench set for the engine, as far as the record says it:\n"
+            "`program=llama-bench; threads=4; ubatch=512`. An option that is not there ran at the engine's own default. `picked=2-5/f0`:\n"
+            "LiteRT-LM bound itself to these cores, under this mask of ours (it does on Google's chips). `gpu library` says how the GPU\n"
+            "library of an Android build came in: `prebuilt-dynamic` = Google's own file, loaded at run time, `static-source` = compiled in, as\n"
+            "the source of v0.19.0 does it. **Two rows of one runtime\n"
+            "say something about the runtime only where they were measured in the same way**: the same `harness_stamp`, `prompt_version`,\n"
+            "`run_settings`, `cpu_mask` and `context_tokens`, the same pass of a launch (`pass_state`, `counted_pass`, `cold_run`), and the same file\n"
+            "of the release (`b13368` and `b13368-snapdragon` are two files of one llama.cpp release). Else the bench changed something\n"
+            "between them, not the runtime (`scripts/same_way.py`, which every comparison here over time or versions asks).\n"
+            "`own-past.json` holds its answer for every two runs of a cell; `same_way.may_compare` reads it.\n\n"
             "`pass_state` (before `source_record`, 2026-12-23) is the record's `conditions.passState`: what the engine\n"
             "had done in its process before the pass (`first pass`, `after a start-up run`, `after a full pass`,\n"
             "`new engine in a used process`); empty on every record that does not say.\n\n"
@@ -1265,7 +1401,7 @@ def main(argv=None):
             "`cpu_mask` and `cpu_threads` (2026-12-23), Android rows only: the core mask the bench started the engine with\n"
             "(`none`, or hexadecimal: `f0` = cores 4 to 7) and the number of threads in its command (`default` = the command names\n"
             "none). `, ran on 0-3` after the mask: an engine that never picks its cores was held on others than the mask gives.\n"
-            "`, picked 4-8`: LiteRT-LM chose these cores itself (it does on Google's chips), so the mask did not count and is not compared.\n"
+            "`, picked 2-5`: LiteRT-LM chose these cores itself (it does on Google's chips), so the mask did not count and is not compared.\n"
             "Empty = not recorded. An order on a phone's CPU asks for the same mask on both sides and for the engine's own number\n"
             "of threads (`render_leaderboard.THREADS`).\n\n"
             "`cpu_library` (before `source_record`, 2026-12-23), LiteRT-LM on the CPU only: which library did the arithmetic, XNNPACK or\n"
@@ -1323,6 +1459,8 @@ def main(argv=None):
         )
     print(f"wrote {qp} ({qn} rows)")
     print(f"wrote {dp} ({dn} rows)")
+    if bp:
+        print(f"wrote {bp} ({bn} rows)")
     print(f"wrote {hp} ({hn} rows)")
     print(f"wrote {readme}")
 

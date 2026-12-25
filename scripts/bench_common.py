@@ -137,11 +137,6 @@ def tilde(path: str) -> str:
 # Stored numbers known to read wrong, with the reason: said beside every table that shows them, until they are measured again.
 KNOWN_WRONG_HEAD = "Stored numbers known to read wrong until they are measured again:"
 KNOWN_WRONG = (
-    "Too low: ExecuTorch v1.5.1 on the Pixel 8a's CPU with Qwen3 0.6B, rows of 2026-10-07 and 10-08. ExecuTorch counts all 9 "
-    "cores of this phone and starts 9 threads, but our launch leaves it 4 cores (`taskset f0`). With `--cpu_threads=4` the same "
-    "file replies at 59.3 and 58.9 tok/s against 33.4 and 32.9 (launches in turn, 2026-12-23; their records are not in this "
-    "repository). Short chat: reply 32.6 tok/s (low by 44 %), prompt 204.3 (by 7 %); 1K text: reply 11.6 (by 30 %), prompt 203.9 "
-    "(by 9 %). The other ExecuTorch rows of this phone ran with 9 threads too; 4 were not tried with them.",
     "Too high: the memory of LiteRT-LM v0.21.0's GPU runs on the Mac Studio, rows of 2026-12-20 to 12-22. Our Mac runner deletes "
     "the GPU weight cache after every launch, so every launch builds it again, which takes more memory; speed is not touched. With "
     "the cache kept the same files need: LFM3 1.7B (mixed_int4_gpu_ekv2048) short chat 715 to 718 MB, not 990, 1K text 774 to 792, "
@@ -153,7 +148,7 @@ KNOWN_WRONG = (
     "1.7B's mixed_int4_gpu_ekv2048. Of the older rows some did and some did not, so compare the memory of two rows only when "
     "both did or neither (methodology/memory.md).",
 )
-KNOWN_WRONG_AT = (("Pixel 8a", "CPU"), ("Mac16,9", "GPU"))    # the device and the processor of each, for a page that has a table for each
+KNOWN_WRONG_AT = (("Mac16,9", "GPU"),)
 
 
 def other_pass(bench_pass) -> str:
@@ -171,6 +166,12 @@ def logical_model(model_id: str) -> str:
         if pat in needle:
             return name
     return model_id
+
+
+def engine_of(arm: str) -> str:
+    """The engine of an arm or a runtime, whatever it runs on: "litert-lm" for litert-lm-gpu and litert-lm-cpu-xnnpack."""
+    arm = _re.sub(r"-threads[0-9]+$", "", plain_arm(arm).split(" ")[0])
+    return _re.sub(r"(-(cpu|gpu|igpu|npu|ane|cuda|vulkan|webgpu|mlx|xnnpack|ynnpack))+$", "", arm)
 
 
 def runtime_display(runtime: str) -> str:
@@ -515,6 +516,12 @@ def current_label(quant):
     return quant
 
 
+def release_of_stamp(platform, stamp):
+    """The release tag of a record's engine stamp: a Windows llama.cpp record names the release's asset
+    (b13368-win-cpu-x64), every other stamp is the tag already."""
+    return (stamp or "").split("-win-")[0] if platform == "windows" else stamp or ""
+
+
 def corrected_quant(runtime: str, model_id: str, quant: str, row=None) -> tuple[str, bool]:
     """Apply the audited in-place quantization-label correction (quant-label-rule):
     Gemma 4 E2B and E4B .litertlm bundles are the wNa8o8 mobile schema, not uniform
@@ -544,8 +551,10 @@ def corrected_quant(runtime: str, model_id: str, quant: str, row=None) -> tuple[
                             and runtime == "litert-lm")
         else:
             in_scope = (row.get("platform") in ("android", "windows")
-                        and plain_arm(runtime) in ("litert-lm-cpu", "litert-lm-cpu-ynnpack", "litert-lm-cpu-xnnpack", "litert-lm-gpu",
-                                    "litert-lm-gpu-igpu"))
+                        # an arm with a thread count of its own (cells cpu-threads=<N>) runs the same file
+                        and plain_arm(runtime).split("-threads")[0] in (
+                            "litert-lm-cpu", "litert-lm-cpu-ynnpack", "litert-lm-cpu-xnnpack", "litert-lm-gpu",
+                            "litert-lm-gpu-igpu"))
         if in_scope:
             for mid, fname, since, carried, label in REPLACED_FILE_LABELS:
                 if (model_id == mid and captured >= since
@@ -595,6 +604,9 @@ PASS_METRICS = ("prefill_tps", "decode_tps", "ttft_ms")
 LATER_GAIN = "later_pass_gain"
 COUNTED_PASSES = "counted_passes"
 RISE_LIMIT = 1.05
+# the campaign of a phone's night that holds two versions of one runtime against each other (docs/dashboard-recurring-job-v1.md, section 20);
+# group 1: it was a new version's first night, or a block on the day it came
+VERSION_NIGHT = _re.compile(r"-dashboard-v1-.+-repeat(-first|-day)?(-r\d+)?(-anchor)?-(android|ios)$")
 
 
 def launch_rows(rows, counted=None):

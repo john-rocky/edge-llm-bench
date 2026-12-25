@@ -3,7 +3,7 @@
 that measures it now.
 
   ./bench where <model> <device> [runtime] [more words] [--all]
-  ./bench where Qwen3-0.6B "Pixel 8a" litert-lm-cpu
+  ./bench where Qwen3-0.6B "Galaxy S26" litert-lm-cpu
   ./bench where results/raw/<campaign>/.../<record>.json
 
 The words may name the model, the device, the runtime, CPU or GPU, the task and the file, in any order; every word has to
@@ -32,12 +32,12 @@ for folder in ("why_slow", "history_page", ""):
     sys.path.insert(0, os.path.join(HERE, folder))
 import names  # noqa: E402
 import rows as stored_rows  # noqa: E402
+import run_flags  # noqa: E402
 import standings  # noqa: E402
 from bench_common import get_records, left_out_here, left_out_records  # noqa: E402
 from dashboard_plan import cells_key, plan_entries, turn_began  # noqa: E402
-from page import STALE_WEEKS  # noqa: E402
 from records import SPEED_TASK  # noqa: E402
-from render_dashboard import arm_of, ctx_key, same_file  # noqa: E402
+from render_dashboard import arm_of, ctx_key, same_file, withdrawn_words  # noqa: E402
 from validate_cells import parse_exclude_on, parse_line  # noqa: E402
 from words import day, number, plural, task_words  # noqa: E402
 
@@ -87,11 +87,19 @@ def said(date, today):
 class Lists:
     """The schedule's devices and the lines of the lists they run."""
 
-    def __init__(self, root):
+    def __init__(self, root, at=None):
         self.root, self.read = root, {}
         with open(os.path.join(root, "ops", "dashboard-v1", "schedule.json"), encoding="utf-8") as fh:
             self.schedule = json.load(fh)
         self.devices = self.schedule["devices"]
+        self.active = {}
+        if self.schedule.get("for_now"):
+            from dashboard_job import for_now_until, schedule_at
+            self.until = for_now_until(self.schedule["for_now"])
+            at = at or datetime.datetime.now()
+            if at < self.until:
+                current = schedule_at(self.schedule, at)["devices"]
+                self.active = {k: current[k] for k in self.schedule["for_now"]["devices"]}
         self.keys = {}
         for key, dev in self.devices.items():
             self.keys.setdefault(dev["identifier"], []).append(key)
@@ -123,6 +131,12 @@ class Lists:
         """The lists a device runs: [{"cells", and what the schedule says about it}]"""
         dev = self.devices[key]
         found = list(plan_entries(dev))
+        if key in self.active:
+            # Keep the standing lists searchable while a temporary list takes their place.
+            active = list(plan_entries(self.active[key]))
+            usual, now = ({e["cells"] for e in entries} for entries in (found, active))
+            found = [e if e["cells"] in usual else dict(e, temporary=True) for e in active] + [
+                dict(e, resumes=True) for e in found if e["cells"] not in now]
         # the job runs the monthly lists of a device whose week is in parts, and leaves the others to a person
         found += [dict(e, every="month", by_hand=not dev.get("parts")) for e in dev.get("monthly") or []]
         if not dev.get("parts") and not dev.get("split"):
@@ -205,7 +219,7 @@ def find(args, rows, keys):
         return exact, ""
     wanted = {word: set(tokens(word)) for word in args if tokens(word)}
     if not wanted:
-        return [], "Say at least a model and a device, for example: ./bench where Qwen3-0.6B \"Pixel 8a\""
+        return [], "Say at least a model and a device, for example: ./bench where Qwen3-0.6B \"Galaxy S26\""
     fields = {r: r.fields(keys) for r in rows}
     known = {r: {t for texts in kinds.values() for text in texts for t in tokens(text)} for r, kinds in fields.items()}
     hits = [r for r in rows if set().union(*wanted.values()) <= known[r]]
@@ -278,7 +292,14 @@ class Page:
                     if (row.platform, row.device, row.processor, row.task) == key for run in row.runs]
             rejected = {run["campaign"] for run in runs if run.get("session_rejected")}       # a clone without the records has only this
             rejected |= {name for name in {run["campaign"] for run in runs} if not session_of(name, self.lists.root).get("admitted", True)}
-            lines = standings.build_lines(types.SimpleNamespace(rows=runs, rejected=rejected))
+            withdrawn = {name: why for name in rejected if (why := withdrawn_words(session_of(name, self.lists.root)))}
+            for run in runs:
+                if run["campaign"] in withdrawn:
+                    run["_withdrawn"] = withdrawn[run["campaign"]]
+                    flags = run_flags.row_flags(run)
+                    if run_flags.WITHDRAWN not in flags:
+                        run["run_flags"] = ",".join([run_flags.WITHDRAWN, *flags])
+            lines = standings.build_lines(types.SimpleNamespace(rows=runs, rejected=rejected, withdrawn=withdrawn))
             since = (self.last_day - datetime.timedelta(days=standings.WEEK)).isoformat()
             tables = standings.build_rows(lines, {run["campaign"] for run in runs if run["timestamp"] >= since})
             self.tables[key] = lines, tables.get(key, [])
@@ -304,7 +325,7 @@ class Page:
         shown = next(r for r in table if any(x is line for x in (*r["cells"].values(), *r["older"])))
         newest = max(datetime.date.fromisoformat(x["current"]["captured"]) for x in shown["cells"].values())
         return types.SimpleNamespace(
-            line=line, row=shown, inside=any(x is line for x in shown["cells"].values()), old=(self.last_day - newest).days > 7 * STALE_WEEKS,
+            line=line, row=shown, inside=any(x is line for x in shown["cells"].values()), old=(self.last_day - newest).days > 7 * standings.STALE_WEEKS,
             heading=task_words(row.task, table)[0], device=self.device_words(row.device))
 
 
@@ -352,7 +373,7 @@ def page_line(row, place):
     if not place:
         return "nowhere: no session of it counts"
     column, label = place.line["runtime"], f"{place.row['model']} {place.row['label']}".strip()
-    old = f", under \"last measured more than {STALE_WEEKS} weeks before the last run\"" if place.old else ""
+    old = f", under \"last measured more than {standings.STALE_WEEKS} weeks before the last run\"" if place.old else ""
     text = f"`./bench page` writes it. Section \"{place.device}\", part \"{row.processor}\", table \"{place.heading}\"{old}, line \"{label}\""
     if place.inside:
         return f"{text}, column \"{column}\""
@@ -368,6 +389,10 @@ def turn(row, key, entry, today, lists):
         [s["at"] for s in lists.schedule.get("slots", []) if not s.get("only")]
     nights = f"The nights start at {' and '.join(sorted(set(slots)))}" + (
         " and put it into this Mac's queue, so it can also run in the day." if dev.get("queue") else ".")
+    if entry.get("resumes"):
+        return f"in the standing schedule from {lists.until:%d %B %H:%M}. {nights}"
+    if entry.get("temporary"):
+        return f"on the temporary schedule until {lists.until:%d %B %H:%M}. {nights}"
     if dev.get("auto") is False:
         return f"no date: this device is measured by hand only (`./bench dashboard-job {key}` runs its list)."
     if entry.get("by_hand"):
@@ -442,9 +467,10 @@ def now_line(row, lists):
         key, entry = next(iter(lists.keys.get(row.device, ())), None), {}
         path, number = next(iter(lists.others(row)), (None, None))
     cloud = re.search(r"\(DDP ([^)]*)\)$", row.device)
-    if not path or row.platform == "windows" or cloud and row.platform != "android":
-        if row.platform == "windows":
-            return "windows/README.md has the steps: a Windows row runs over SSH"
+    take = f"sed -n {number}p {path} > {ROW_FILE}\n" if path else ""
+    if row.platform == "windows":
+        return take + "windows/README.md has the steps: a Windows row runs over SSH"
+    if not path or cloud and row.platform != "android":
         if cloud:
             return "`./bench cloud-week` with this phone in its settings (docs/cloud-week.md; billed)"
         if row.runs and row.platform != "ios":
@@ -460,7 +486,7 @@ def now_line(row, lists):
         env["BENCH_UDID"] = "<the phone's id>"
     before = "".join(f"{k}={v if v.startswith('<') else shlex.quote(v) if v else ''} " for k, v in env.items())
     after = f" --ddp {cloud.group(1)} --dry-run\nwithout --dry-run it runs, billed to your Cloud project" if cloud else ""
-    return f"sed -n {number}p {path} > {ROW_FILE}\n{before}./bench matrix {ROW_FILE}{after}"
+    return f"{take}{before}./bench matrix {ROW_FILE}{after}"
 
 
 def describe(row, page, today, lists):
@@ -482,12 +508,13 @@ def main(argv=None, today=None):
     parser.add_argument("words", nargs="+", metavar="word", help="model, device, runtime, task, file; or one record file")
     parser.add_argument("--all", action="store_true", help="tell every row that fits in full")
     args = parser.parse_args(argv)
-    today = today or datetime.date.today()
+    now = datetime.datetime.combine(today, datetime.time()) if today else datetime.datetime.now()
+    today = now.date()
     absent = left_out_here(os.path.join(ROOT, "results", "summary", "device-runs.csv"), root=ROOT)
     if absent:
         print(f"bench: {absent}", file=sys.stderr)
         return 2
-    lists = Lists(ROOT)
+    lists = Lists(ROOT, now)
     every = load(ROOT, lists)
     rows, instead = find(args.words, every, lists.keys)
     if not rows:
@@ -496,7 +523,9 @@ def main(argv=None, today=None):
     rows.sort(key=lambda r: (not any(x[3].get("anchor") != "1" and not x[3].get("exclude") for x in r.lists),
                              -max((date_of(run).toordinal() for run in r.runs), default=0), r.name))
     live = [r for r in rows if r.lists]
-    shown = rows if args.all or len(rows) <= WHOLE else live if 0 < len(live) <= WHOLE else []
+    # Keep the scheduled files of the same task together when the list names more than one.
+    tasks = {(r.device, r.arm, r.model_id, r.task, r.context) for r in live}
+    shown = rows if args.all or len(rows) <= WHOLE else live if len(tasks) <= WHOLE and len(live) <= NAMED else []
     page = Page(every, lists)
     if shown:
         print("\n\n".join(describe(row, page, today, lists) for row in shown))

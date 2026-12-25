@@ -3,6 +3,7 @@
 before a project is named. gcloud is a stand-in that is set to another project and writes down every call. No network."""
 import argparse
 import io
+import json
 import os
 import pty
 import subprocess
@@ -34,8 +35,9 @@ class Terminal(io.StringIO):
 
 
 def with_names(**given):
-    """The environment with these of the four variables and no other of them."""
-    return patch.dict(os.environ, {**{k: v for k, v in os.environ.items() if k not in NAMES + ["CLOUDSDK_CORE_PROJECT"]}, **given}, clear=True)
+    """The environment with these of the four variables and no other of them, and no file of this computer."""
+    return patch.dict(os.environ, {**{k: v for k, v in os.environ.items() if k not in NAMES + ["CLOUDSDK_CORE_PROJECT"]},
+                                   "BENCH_LOCAL_PATHS": "/no-such-folder/local-paths.json", **given}, clear=True)
 
 
 class Rules(unittest.TestCase):
@@ -92,6 +94,68 @@ class Rules(unittest.TestCase):
                 self.assertTrue(billing.who_pays(args).startswith(f"Dry run. No Cloud project named yet: {words}"))
                 self.assertNotIn("CLOUDSDK_CORE_PROJECT", os.environ)
 
+    def of_file(self, keys, **given):
+        """The environment with these variables and this computer's file with these keys."""
+        fh = tempfile.NamedTemporaryFile("w", suffix=".json")
+        self.addCleanup(fh.close)
+        fh.write(keys if isinstance(keys, str) else json.dumps(keys))
+        fh.flush()
+        return with_names(BENCH_LOCAL_PATHS=fh.name, **given)
+
+    KEPT = {"cloud_project": "file-p", "cloud_bucket": "file-b/x", "page_host": "h"}
+
+    def test_the_two_of_this_computers_own_file_come_last_and_together(self):
+        for env, options, want in (({}, {}, ("file-p", "gs://file-b/x")), (self.WEEK, {}, ("p", "gs://b")), (self.OLD, {}, ("old", "gs://old-b")),
+                                   ({}, {"project": "q", "bucket": "c"}, ("q", "gs://c")),
+                                   # a project of its own takes no bucket from there
+                                   ({}, {"project": "q"}, ("q", "gs://q-devicerun")), ({"BENCH_CLOUD_PROJECT": "p"}, {}, ("p", "gs://p-devicerun"))):
+            with self.subTest(env=env, options=options), self.of_file(self.KEPT, **env):
+                self.assertEqual(billing.pair(**options)[:2], want)
+        with self.of_file(self.KEPT), self.assertRaisesRegex(billing.Missing, "^BENCH_CLOUD_PROJECT is not set"):
+            billing.pair(bucket="c")    # nor does a bucket take the project
+        with self.of_file({**self.KEPT, "cloud_bucket": "gs://file-b/"}):
+            self.assertEqual(billing.pair()[1], "gs://file-b")
+
+    def test_half_a_pair_or_a_broken_file_starts_nothing_and_shows_no_value(self):
+        for keys, words, kind in (
+                ({"cloud_project": "file-p"}, '"cloud_bucket" in ops/local-paths.json is missing, and the two belong together. ', billing.Missing),
+                ({"cloud_bucket": "file-b"}, '"cloud_project" in ops/local-paths.json is missing, and the two belong together. ', billing.Missing),
+                ({"cloud_project": "file-p", "cloud_bucket": " "}, '"cloud_bucket" in ops/local-paths.json is no name, ', billing.Missing),
+                ({"cloud_project": 7, "cloud_bucket": "file-b"}, '"cloud_project" in ops/local-paths.json is no name, ', billing.Missing),
+                ('{"cloud_project": "file-p', "ops/local-paths.json cannot be read (JSONDecodeError), ", billing.Missing),
+                ("[]", "ops/local-paths.json cannot be read (AttributeError), ", billing.Missing),
+                ({"cloud_project": "file/p", "cloud_bucket": "file-b"}, "cloud_project in ops/local-paths.json is not a Cloud project id", billing.NotNamed),
+                ({"cloud_project": "file-p", "cloud_bucket": "s3://file-b"}, "cloud_bucket in ops/local-paths.json is not <bucket>", billing.NotNamed)):
+            with self.subTest(keys=keys), self.of_file(keys), patch.object(sys, "stdout", io.StringIO()):
+                with self.assertRaises(billing.NotNamed) as said:
+                    billing.who_pays(argparse.Namespace(project=None, bucket=None, dry_run=False))
+                self.assertIs(type(said.exception), kind)
+                self.assertTrue(str(said.exception).startswith(words), said.exception)
+                self.assertNotRegex(str(said.exception), "file.p|file-b")
+                self.assertNotIn("CLOUDSDK_CORE_PROJECT", os.environ)
+        with self.of_file({"page_host": "h"}), self.assertRaisesRegex(billing.Missing, "^BENCH_CLOUD_PROJECT is not set, and there is no --project"):
+            billing.pair()
+
+    def test_a_name_of_the_file_is_shown_on_a_terminal_only(self):
+        for terminal in (False, True):
+            for dry_run in (False, True):
+                out = Terminal() if terminal else io.StringIO()
+                with self.subTest(terminal=terminal, dry_run=dry_run), self.of_file(self.KEPT), patch.object(sys, "stdout", out), patch.object(sys, "stderr", out):
+                    args = argparse.Namespace(project=None, bucket=None, dry_run=dry_run)
+                    print(billing.who_pays(args))
+                    print(json.dumps({"summary": {"project": args.project, "bucket": args.bucket}}))
+                    print(f"gs://file-b/x/a: two copies failed in {args.project}", file=sys.stderr)
+                project, bucket = ("file-p", "file-b") if terminal else ("$PROJECT", "$BUCKET")
+                self.assertEqual(out.getvalue().splitlines(), [
+                    ("Dry run, nothing is billed. The run itself is billed" if dry_run else "Billed") + f" to Cloud project {project} (cloud_project in "
+                    f"ops/local-paths.json). Files go through gs://{bucket}/x (cloud_bucket in ops/local-paths.json).",
+                    json.dumps({"summary": {"project": project, "bucket": f"gs://{bucket}/x"}}), f"gs://{bucket}/x/a: two copies failed in {project}"])
+        with self.of_file(self.KEPT):
+            self.assertEqual(billing.nameless("file-p: gs://file-b/x: some.one@example.com lacks a right"), "$PROJECT: gs://$BUCKET/x: $ACCOUNT lacks a right")
+            self.assertEqual(billing.without_names("litert-lm@v0.21.0 in file-p"), "litert-lm@v0.21.0 in $PROJECT")
+        with self.of_file("{"):
+            self.assertEqual(billing.nameless("exit 1: no such file"), "exit 1: no such file")
+
     def test_a_bucket_with_and_without_gs(self):
         for name in ("b", "gs://b", "gs://b/"):
             for env, options in ((dict(self.WEEK, BENCH_CLOUD_BUCKET=name), {}), (dict(self.OLD, BENCH_DDP_BUCKET=name), {}), (self.WEEK, {"bucket": name})):
@@ -127,6 +191,18 @@ class Rules(unittest.TestCase):
                     print("gcloud storage cp a gs://my-bucket/x/a: exit 1", file=sys.stderr)
                 self.assertEqual(out.getvalue(), 2 * (f"session 1: operation projects/{project}/operations/1\n"
                                                       f"gcloud storage cp a gs://{bucket}/x/a: exit 1\n"))
+
+    def test_what_a_search_prints_itself(self):
+        """bisect uploads and asks the lab in its own process, so the driver's lines are its own."""
+        sys.path.insert(0, os.path.join(ROOT, "scripts"))
+        self.addCleanup(sys.path.remove, sys.path[0])
+        import engine_bisect
+        for out, bucket in ((io.StringIO(), "$BUCKET"), (Terminal(), "my-bucket")):
+            args = argparse.Namespace(project="my-project", bucket="my-bucket", dry_run=False)
+            with self.subTest(terminal=out.isatty()), with_names(), patch.object(sys, "stdout", out), patch.object(sys, "stderr", out):
+                engine_bisect.who_pays(args)
+                print(f"uploading a (29 bytes) -> {args.bucket}/a", flush=True)
+            self.assertEqual(out.getvalue().splitlines()[1:], [f"uploading a (29 bytes) -> gs://{bucket}/a"])
 
     def test_a_published_text_names_nobody(self):
         with with_names(BENCH_CLOUD_PROJECT="my-project", BENCH_CLOUD_BUCKET="gs://my-project-files/x", BENCH_DDP_PROJECT="older", BENCH_DDP_BUCKET=" "):

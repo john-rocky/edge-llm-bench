@@ -62,10 +62,7 @@ every claim.
 
 ## Seed baseline
 
-This repo starts with the 2026-08-17 LiteRT-LM v0.15.0 → v0.16.0 regression
-run as its founding baseline: Pixel 8a (Android lane) and Mac Studio M4 Max,
-verdicts in `results/regression-reports/`. On the Pixel GPU the release is a
-clean pass (decode +0.3%); on the Mac, Qwen3-0.6B decode improved ~14% over
+The 2026-08-17 regression report for LiteRT-LM v0.16.0 on the Mac Studio M4 Max is in `results/regression-reports/`. Qwen3-0.6B decode improved about 14% over
 the July v0.13.1 rows (anchor-normalized) and Gemma-4-E2B stayed flat.
 
 ## Provenance

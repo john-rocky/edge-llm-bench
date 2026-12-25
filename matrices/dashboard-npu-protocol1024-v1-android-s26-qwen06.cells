@@ -7,8 +7,9 @@
 #   ROUNDS=3 COOLDOWN=120 BENCH_ANDROID_SERIAL=<serial> BENCH_CPU_MASK= BENCH_TEXT_CHECK=1 \
 #     ./bench matrix matrices/dashboard-npu-protocol1024-v1-android-s26-qwen06.cells --platform android \
 #     --campaign 2026-10-08-dashboard-npu-v1-s26-qwen06-bench
+# engine-build b13642-snapdragon stays: ahead of the pin on the GPU, because this release file holds Qualcomm's own prompt kernels for it
 
 android llama.cpp unsloth/Qwen3-0.6B-GGUF short-chat anchor=1 runs=3 file=Qwen3-0.6B-Q4_K_M.gguf
 
 android llama.cpp unsloth/Qwen3-0.6B-GGUF native-benchmark-1024x256 backend=npu engine-build=b13368-snapdragon file=Qwen3-0.6B-Q4_K_M.gguf
-android llama.cpp unsloth/Qwen3-0.6B-GGUF native-benchmark-1024x256 backend=gpu engine-build=b13368-snapdragon file=Qwen3-0.6B-Q4_K_M.gguf
+android llama.cpp unsloth/Qwen3-0.6B-GGUF native-benchmark-1024x256 backend=gpu engine-build=b13642-snapdragon file=Qwen3-0.6B-Q4_K_M.gguf

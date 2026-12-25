@@ -6,6 +6,8 @@
     why               the row                                                             again    session check
     no-model          did not start: its model is not on the phone                        no       excused
     no-file           did not start: its model file is not on this host                   week     excused
+    file-too-large    did not start: its model file is above the size limit this bench    no       excused
+                      sets for the phone (models/tracked-models.json)
     no-tool           did not start: the engine it starts is not on the phone             week     excused
     release-left-out  of a newer release beside the pinned one, which was left out        no       excused
     battery-stop      left out: the phone's battery was too warm for a row with battery-max=,     no       excused, counted
@@ -29,13 +31,13 @@ same (its launch ended without a number, or its release was left out after a lau
 import collections
 import re
 
-NO_MODEL, NO_FILE, NO_TOOL, LEFT_OUT, TOO_WARM, DEFERRED, NO_NUMBER, FEW_RUNS = REASONS = (
-    "no-model", "no-file", "no-tool", "release-left-out", "battery-stop", "gate-deferred", "no-number", "few-runs")
+NO_MODEL, NO_FILE, TOO_LARGE, NO_TOOL, LEFT_OUT, TOO_WARM, DEFERRED, NO_NUMBER, FEW_RUNS = REASONS = (
+    "no-model", "no-file", "file-too-large", "no-tool", "release-left-out", "battery-stop", "gate-deferred", "no-number", "few-runs")
 WEEK, ONCE, NO = "week", "once", "no"
-AGAIN = {NO_MODEL: NO, NO_FILE: WEEK, NO_TOOL: WEEK, LEFT_OUT: NO, TOO_WARM: NO, DEFERRED: WEEK, NO_NUMBER: ONCE, FEW_RUNS: ONCE}
+AGAIN = {NO_MODEL: NO, NO_FILE: WEEK, TOO_LARGE: NO, NO_TOOL: WEEK, LEFT_OUT: NO, TOO_WARM: NO, DEFERRED: WEEK, NO_NUMBER: ONCE, FEW_RUNS: ONCE}
 SKIPPED = "skipped"         # skip_lines' word for a row that is in no list
 
-FILE_LINE = re.compile(r"^CELL_NO_FILE (\S+(?:\s+\S+){3}.*?) \| (.+)$")
+FILE_LINE = re.compile(r"^(CELL_NO_FILE|CELL_TOO_LARGE) (\S+(?:\s+\S+){3}.*?) \| (.+)$")
 GATE_LINE = re.compile(r"^GATE_DEFERRED (.*?) verdict=(\S+(?: [\d.]+)?) (.*?): row=(.*)$")
 SKIP_LINE = re.compile(r"^(CELL_SKIP|CELL_LEFT_OUT|SKIPPED) (?:(?:ios|android|mac|windows) )?(\S+) (\S+) (\S+)"
                        r"((?: [\w-]+=\S*)*)(.*)$")
@@ -60,12 +62,13 @@ def gate_lines(lines):
 
 
 def file_lines(lines):
-    """The entries of the CELL_NO_FILE lines of SKIPPED.txt (`CELL_NO_FILE <the row> | <the file>`): the rows a runner did not start
-    because this host lacks their model file."""
+    """The entries of the CELL_NO_FILE and CELL_TOO_LARGE lines of SKIPPED.txt (`CELL_NO_FILE <the row> | <the file>`): the rows a
+    runner did not start because this host lacks their model file, or because it is too large for the phone."""
     out = []
     for m in filter(None, map(FILE_LINE.match, lines)):
-        words = m[1].split()
-        out.append(entry(m[1], " ".join(words[1:4] + [w for w in words[4:] if w.startswith("beside=")]), NO_FILE, m[2].strip()))
+        words = m[2].split()
+        out.append(entry(m[2], " ".join(words[1:4] + [w for w in words[4:] if w.startswith("beside=")]),
+                         TOO_LARGE if m[1] == "CELL_TOO_LARGE" else NO_FILE, m[3].strip()))
     return out
 
 
@@ -169,6 +172,7 @@ def unsaid(session):
 
 WORDS = {NO_MODEL: "{n} did not start",
          NO_FILE: "{n} did not start, the model file is not on this host",
+         TOO_LARGE: "{n} left out, the model file is above the size limit this bench sets for the phone",
          NO_TOOL: "{n} not run, the engine was not on the phone (a pinned row is left for a later sitting this week)",
          LEFT_OUT: "{n} of a newer release left out",
          TOO_WARM: "{n} left out for the phone's battery or for want of time",

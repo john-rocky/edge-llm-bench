@@ -7,8 +7,7 @@
 # (magic 4099, header max_num_tokens 4096) — and only the quantization recipe changed:
 # dynamic_wi8_afp32 vs dynamic_wi4b32_afp32. Side-loaded
 # (local=1); the litert-local ids never pool with the published files' rows.
-# Reboot first when uptime exceeds 2 h (devices/pixel-8a.md; the sitting driver does it
-# under the hold):
+# To repeat the original procedure, reboot manually if uptime exceeds 2 h.
 #
 #   BENCH_ANDROID_SERIAL=<serial> BENCH_CPU_MASK=f0 ./bench matrix matrices/catalog-int4-vs-int8-pixel8a-dtypeonly.cells --platform android --campaign <date>-catalog-int4-vs-int8-pixel8a-dtypeonly
 #

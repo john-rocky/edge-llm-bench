@@ -1,8 +1,0 @@
-ro.product.model: Pixel 8a
-ro.product.device: akita
-ro.build.version.release: 15
-ro.soc.model: Tensor G3
-ro.build.fingerprint: google/akita/akita:15/BP1A.250405.007.B1/13240308:user/release-keys
-kernel: 6.1.99-android14-11-gd7dac4b14270-ab12946699
-simpleperf: simpleperf I command.cpp:262] Simpleperf version 1.build.13240308
-event: cpu-clock

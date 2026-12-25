@@ -8,8 +8,8 @@ moment.
 
 | Where | The program's number | Is what the GPU holds in it? |
 |---|---|---|
-| Android, Mali (Pixel 8a) | the most resident memory (`VmHWM`) | yes, all but the buffers shared between processes (dma-bufs) |
-| Android, PowerVR (Pixel 11 Pro) | the same | taken as no |
+| Android, Mali (Pixel 8a) | the most resident memory (`VmHWM`) | the sampler counts driver allocations as resident, except for shared buffers (dma-bufs) |
+| Android, PowerVR (Pixel 11 Pro) | the same | the sampler assumes no overlap |
 | Android, Adreno (Galaxy S26) | the same | only the pages the CPU wrote |
 | Mac and iPhone, MLX | `phys_footprint` | yes: MLX keeps the weights in memory it allocates |
 | Mac and iPhone, llama.cpp and LiteRT-LM | the same | not the weights, which the GPU reads from a mapped file (llama.cpp: the model file; LiteRT-LM: its weight cache) |

@@ -46,6 +46,7 @@ from asr_rtf_mac import (DISPLAY, HARNESS_STAMP, MODEL_NAMES, TASK_SETS,  # noqa
                          build_stream, normalize, quant_label, sha256, wer_counts)
 from device_probe import adb, battery, device_info, thermal_status  # noqa: E402
 from validate_cells import parse_line  # noqa: E402
+import list_copy  # noqa: E402
 
 DEV_DIR = "/data/local/tmp/edge-llm-bench/asr"
 LOG_SIG = re.compile(r"(I0000 |W0000 |E0000 |F0000 |VERBOSE: |DEBUG: |INFO: |WARNING: |ERROR: |FATAL: |=== Source|\s+@\s+0x|omni/asr/|T0=|EXIT=)")
@@ -363,7 +364,7 @@ def main():
 
     # provenance header
     with open(os.path.join(args.out, "session_provenance.txt"), "a") as f:
-        f.write(f"session start {dt.datetime.now().strftime('%F %T')}\ncells: {args.cells}\nserial: {args.serial}\n"
+        f.write(f"session start {dt.datetime.now().strftime('%F %T')}\ncells: {list_copy.lay(os.path.abspath(args.cells), args.out, REPO, more=True)}\nserial: {args.serial}\n"
                 f"device: {json.dumps(ctx['device'])}\nengine: {engine_version}\nartifact: {engine_artifact}\n"
                 f"stream: {ctx['stream_name']} sha256 {stream_sha} {audio_s:.3f} s\n"
                 f"protocol: threads={ctx['num_threads']} overlap={ctx['overlap_ratio']} merger={ctx['text_merger']}\n")

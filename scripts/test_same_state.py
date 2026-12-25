@@ -278,12 +278,12 @@ class SameState(unittest.TestCase):
         first = cell("android", "litert-lm-gpu", [50, 50, 50], NATIVE, cold=True)
         full = lambda v: cell("android", "llama.cpp-gpu", [v] * 3, NATIVE, cold=False, **PURE)  # noqa: E731
         got = lambda v, **k: board.order("android", NATIVE, first, full(v), **k)  # noqa: E731
-        # its second pass would be 34 to 61.5: ahead of 30 whatever it is, behind 70, and nothing is said between
+        # its second pass would be 38 to 55.5: ahead of 30 whatever it is, behind 70, and nothing is said between
         self.assertEqual([got(30), got(70)], [(0, board.SAME_BITS), (1, board.SAME_BITS)])
         self.assertEqual(board.order("android", NATIVE, full(30), first), (1, board.SAME_BITS))
-        self.assertEqual([got(33), got(60)], [None, None])
+        self.assertEqual([got(37), got(54)], [None, None])
         self.assertEqual(board.not_ranked("android", NATIVE, first, full(30)), [])
-        self.assertEqual(board.not_ranked("android", NATIVE, first, full(33)), [f"not timed in the same state ({FIRST} / {FULL})"])
+        self.assertEqual(board.not_ranked("android", NATIVE, first, full(37)), [f"not timed in the same state ({FIRST} / {FULL})"])
         # that is for two rows of the older form: a rival whose launches name the pass that counts has no order beside a first pass
         for values in (30, 70):
             new = cell("android", "llama.cpp-gpu", [values] * 3, NATIVE, cold=False, counted_pass="2", launch_pass="2", **PURE)
@@ -692,12 +692,11 @@ class SameState(unittest.TestCase):
         first, second = [(0, board.SAME_BITS), (1, board.SAME_BITS)], [(1, board.SAME_BITS), (0, board.SAME_BITS)]
         ran, unsettled = "llama.cpp ran its general Android build here, and ", "whether the Snapdragon build of the same release is faster at this is not settled"
         read = ran + "with Qwen3 0.6B and Gemma 4 E2B the Snapdragon build of the same release read a 1K prompt more than three times as fast"
-        untried = "another public build of the same release has not been tried on this phone yet"
-        for metric, inside, beyond, here, pixel in (("prefill_tps", 2, 6.1, read, "; on a Galaxy S26 it read the prompt much faster with Qwen3 0.6B and Gemma 4 E2B"), ("ttft_ms", 2, 6.1, read, "; on a Galaxy S26 it read the prompt much faster with Qwen3 0.6B and Gemma 4 E2B"),
-                                                    ("decode_tps", 1.9, 2.1, ran + unsettled, "")):
+        for metric, inside, beyond, here in (("prefill_tps", 2, 6.1, read), ("ttft_ms", 2, 6.1, read),
+                                              ("decode_tps", 1.9, 2.1, ran + unsettled)):
             # twice as fast at the prompt: the other build may be faster still
             self.assertEqual(got(inside, metric), ([None, None], [here]), metric)
-            self.assertEqual(got(inside, metric, device="Pixel 8a"), ([None, None], [untried + pixel]), metric)
+            self.assertEqual(got(inside, metric, device="Pixel 8a"), (first, []), metric)
             self.assertEqual(got(beyond, metric)[0], first, metric)
             # llama.cpp ahead keeps its order. The Snapdragon build, a build that is no release and another phone are not asked
             self.assertEqual(got(0.5, metric)[0], second, metric)
@@ -706,7 +705,7 @@ class SameState(unittest.TestCase):
         # the short chat: bounds alone
         chat = {"task": SHORT, "tokens": 20}
         self.assertEqual([got(t, "decode_tps", **chat) for t in (1.08, 1.2)], [([None, None], [ran + unsettled]), (first, [])])
-        self.assertEqual(got(1.08, "decode_tps", device="Pixel 8a", **chat)[1], [untried])
+        self.assertEqual(got(1.08, "decode_tps", device="Pixel 8a", **chat)[1], [])
         # most stored chats have no token count: the task says that they are short
         uncounted, a = {"task": SHORT, "tokens": None}, side("llama.cpp", (5, 9), engine="b13368", task=SHORT, tokens=None)[1]
         self.assertEqual((a["prompt_tokens"], [board._asked("android", SHORT, "llama.cpp", a, m)["words"][-1] for m in ("decode_tps", "ttft_ms")]), (None, [ran + unsettled] * 2))
@@ -717,17 +716,15 @@ class SameState(unittest.TestCase):
         self.assertEqual(rival()[1]["cold_median"], 20)
         s26 = ("llama.cpp ran its general Android build here. With Qwen3 0.6B and Gemma 4 E2B the Snapdragon build of the same release read a 1K prompt more than three times as fast on this phone's "
                "CPU (23 December 2026); this row has not run with it yet.")
-        step = ("llama.cpp ran with its default prompt step here. With a step of 60 tokens the same build read a 1K prompt of Qwen3 0.6B 1.7 times as fast on this phone "
-                "(23 December 2026); this row has not run with it yet.")
-        self.assertEqual([note(), note(device="Pixel 8a"), note(device="Pixel 11 Pro")], [s26, step, step.replace("1.7", "1.9")])
-        self.assertEqual([note(engine="b11721"), note(engine="b11721", device="Pixel 8a")], [s26.replace("the same release", "b13368"), step.replace("the same build", "b13368")])
-        self.assertEqual([note(device="SM-S942U1 (DDP m1q-36)"), note(device="Pixel 8a (DDP akita-35)")], [s26.replace("this phone", "a Galaxy S26"), step.replace("this phone", "a Pixel 8a")])
+        self.assertEqual([note(), note(device="Pixel 8a"), note(device="Pixel 11 Pro")], [s26, "", ""])
+        self.assertEqual(note(engine="b11721"), s26.replace("the same release", "b13368"))
+        self.assertEqual(note(device="SM-S942U1 (DDP m1q-36)"), s26.replace("this phone", "a Galaxy S26"))
         for none in ({"engine": "b13368-snapdragon"}, {"device": "SM-S938Q"}, chat, {"device": "Pixel 8a", **chat}, uncounted, {"device": "Pixel 8a", **uncounted}):
             self.assertEqual(note(**none), "", none)
         self.assertEqual([board.build_note("android", LONG, *side(arm, (5, 9), engine=e)) for arm, e in (("litert-lm-cpu", "v1"), ("llama.cpp-gpu", "b13368"))], ["", ""])
         # a launch with a prompt step of its own: no sentence, and the question stays
-        a = dict(rival(device="Pixel 8a")[1], records=[("results/raw/s/1.json", "")])
-        for command, said in (("./llama-cli -t 4 -st -ub 60", ""), ("./llama-cli -t 4 -st", step)):
+        a = dict(rival()[1], records=[("results/raw/s/1.json", "")])
+        for command, said in (("./llama-cli -t 4 -st -ub 60", ""), ("./llama-cli -t 4 -st", s26)):
             with patch.object(board, "_raw_file", lambda source, c=command: {"": {"conditions": {"engineCommand": c}}}):
                 self.assertEqual(board.build_note("android", LONG, "llama.cpp", a), said)
                 self.assertEqual(board._asked("android", LONG, "llama.cpp", a, "prefill_tps")["times"], 5.7)
@@ -754,11 +751,11 @@ class SameState(unittest.TestCase):
         ort, et = "onnxruntime-genai-cpu", "executorch-xnnpack"
         old, new, snap = (f"onnxruntime-genai 0.17.0 (release aar) + onnxruntime-android {v} (Maven)" for v in ("1.30.0", "1.31.0", "1.30.0-snapshot"))
         slow = "a release that reads a long prompt too slowly on this phone (microsoft/onnxruntime#33196)"
-        other = slow.replace("this phone", "a Galaxy S26 and a Pixel 8a, not checked on this phone")
+        other = slow.replace("this phone", "a Galaxy S26 in the published comparison")
         crowd = "more threads than cores (9 on 4)"
         nine, chat = {"cpu_mask": "f0", "cpu_threads": "9"}, {"task": SHORT, "tokens": 19}
         for arm, engine, more, words in (
-                (ort, old, {}, slow), (ort, old, {"task": NATIVE, "tokens": 1024}, slow), (ort, old, {"device": "Pixel 8a"}, slow), (ort, old, {"device": "Pixel 9"}, other),
+                (ort, old, {}, slow), (ort, old, {"task": NATIVE, "tokens": 1024}, slow), (ort, old, {"device": "Pixel 8a"}, other), (ort, old, {"device": "Pixel 9"}, other),
                 (ort, new, {}, ""), (ort, old.replace("1.30.0", "1.30.01"), {}, ""), (ort, old, chat, ""),
                 (et, "v1.5.1", {"device": "Pixel 8a", **nine}, crowd), (et, "v1.5.1", {"device": "Pixel 8a", **nine, **chat}, crowd),
                 (et, "v1.5.1", {"device": "Pixel 8a", **nine, "cpu_threads": "4"}, ""), (et, "v1.5.1", {"cpu_mask": "none", "cpu_threads": "8"}, "")):
@@ -981,6 +978,33 @@ class SameState(unittest.TestCase):
                                               + sitting("windows", "llama.cpp-cuda", "b13368-win-cuda-13.3-x64", 22, 20))[1], "2026-12-22")
         # names without a release number go by time, as before
         self.assertEqual(board.latest_session(sitting("mac", "mlx-swift", "f" * 40, 21, 20) + sitting("mac", "mlx-swift", "0" * 40, 22, 20))[1], "2026-12-22")
+
+    def test_a_night_for_two_versions_gives_no_table_its_number(self):
+        """A phone's night with two versions of one runtime has no other runtime in it. Its number of the old version is newer than the
+        one of the weekly sitting, and an order on a phone's processor needs both sides from one set of runs."""
+        week, night, first = (f"results/raw/2026-12-{day}-dashboard-v1-s26-{name}-android" for day, name in ((20, "t"), (22, "repeat"), (23, "repeat-first")))
+
+        INT4, Q4 = FOUR["model_file"], "m-Q4_K_M.gguf"
+
+        def runs(arm, values, campaign, minutes, version="v1", **extra):
+            return [row("android", arm, NATIVE, False, v, timestamp=f"{campaign[12:22]}T01:{m:02d}:00Z", campaign=campaign, engine_version=version,
+                        model_id=FOUR["model_id"], model_file=Q4 if arm == "llama.cpp" else INT4,
+                        cpu_capped="true", cpu_cap_drop_pct="12", cpu_cap_start_drop_pct="0",
+                        harness_stamp="cli+llama-bench-d1024", device="SM-S942Q", **extra) for v, m in zip(values, minutes)]
+        other = "llama.cpp", board.arm_row(runs("llama.cpp", (20, 21), week, (5, 9)))
+        weekly, again = runs("litert-lm-cpu", (40, 41), week, (0, 10)), runs("litert-lm-cpu", (50, 51, 52), night, (0, 10, 20))
+        for rows in (weekly, weekly + again, weekly + again + runs("litert-lm-cpu", (60, 61, 62), first, (0, 10, 20))):
+            ours = "litert-lm-cpu", board.arm_row(rows)
+            self.assertEqual((ours[1]["campaign"], ours[1]["warm"]), (week, 40.5))
+            self.assertEqual(board.unlike("android", NATIVE, ours, other), [])
+        # where the weekly sitting has no number of this version and file, the night's one stands
+        for name, rows in (("no other sitting", []), ("another version", runs("litert-lm-cpu", (40, 41), week, (0, 10), "v0")),
+                           ("a check run", weekly[:1]), ("its runs ended badly", [dict(r, run_flags="WRONG_EXIT") for r in weekly])):
+            self.assertEqual(board.arm_row(rows + again)["campaign"], night, name)
+        # a computer's second morning runs the other runtime again too: its newest sitting stands
+        pc = [[dict(r, platform="windows", campaign=c, timestamp=f"{c[:10]}T01:{i:02d}:00Z") for i, r in enumerate(again)]
+              for c in ("2026-12-20-dashboard-v1-windows", "2026-12-22-dashboard-v1-repeat-windows")]
+        self.assertEqual(board.latest_session(pc[0] + pc[1])[1], "2026-12-22")
 
     def test_three_passes_of_one_launch_are_not_three_launches(self):
         # the passes of a launch carry one time, the start of the launch, in every stored record of a phone and of the PC
@@ -1738,16 +1762,66 @@ class SameState(unittest.TestCase):
 
 
 class FirstFullPassTest(unittest.TestCase):
+    PACKAGE = "a1"      # a checksum that engine-pins.json gives for Google's own package
+    read_packages = staticmethod(board._windows_packages.__wrapped__)
+
+    def setUp(self):
+        packages = patch.object(board, "_windows_packages", lambda path: {self.PACKAGE})
+        packages.start()
+        self.addCleanup(packages.stop)
+
+    def windows_pair(self, model, program, arm="litert-lm-cpu", rival="llama.cpp", fast=50, plat="windows"):
+        """Two sides of three launches of five passes, all three numbers of a pass alike; the program with this checksum computed the first."""
+        def side(arm, value, program):
+            return arm, board.arm_row([
+                row(plat, arm, LONG, n == 0, value, timestamp=f"2026-12-23T0{m}:00:00Z", model_id=f"org/{model}", prefill_tps=str(value), ttft_ms=str(value),
+                    engine_artifact=f"engine.exe sha256:{program}" if program else "", launch_pass=str(n + 1), counted_pass="5", source="one.jsonl")
+                for m in range(3) for n in range(5)])
+        return [side(arm, fast, program), side(rival, 20, "00ff")]
+
+    def test_a_windows_program_is_ours_as_long_as_no_package_holds_it(self):
+        """The next release that is built here has a checksum that no table knows."""
+        lacks, note = board._WINDOWS_BUILD["CPU"][0], board._NOT_TRIED
+        self.assertIn("Google's package for Windows of this release has not been measured beside this build yet.", lacks)
+        for metric in ("decode_tps", "prefill_tps", "ttft_ms"):
+            for model in ("Qwen3-0.6B", "gemma-4-E4B-it"):
+                for fast in (50, 9):    # ahead or behind
+                    for pair in (self.windows_pair(model, "b2", fast=fast), self.windows_pair(model, "b2", fast=fast)[::-1]):
+                        self.assertIsNone(board.order("windows", LONG, *pair, metric), (metric, model, fast))
+                        self.assertIn(lacks, board.not_ranked("windows", LONG, *pair, metric))
+            package = self.windows_pair("Qwen3-0.6B", self.PACKAGE)
+            self.assertNotIn(lacks, board.not_ranked("windows", LONG, *package, metric))
+        self.assertEqual(board.order("windows", LONG, *package, "decode_tps")[0], 0)
+        said = lambda program, **more: board.beside_words(self.windows_pair("Qwen3-0.6B", program, **more)[0][1], "warm")  # noqa: E731
+        self.assertEqual([said("b2"), said(self.PACKAGE), said("")], [lacks, "", ""])
+        for arm, rival in (("litert-lm-gpu", "llama.cpp-gpu"), ("litert-lm-gpu-igpu", "llama.cpp-gpu-igpu")):    # the row says it, the order stays
+            self.assertEqual([said("b2", arm=arm, rival=rival), said(self.PACKAGE, arm=arm, rival=rival)], [note, ""])
+            self.assertEqual(board.order("windows", LONG, *self.windows_pair("Qwen3-0.6B", "b2", arm=arm, rival=rival), "decode_tps")[0], 0)
+        for free in (dict(plat="linux"), dict(plat="android"), dict(plat="mac"), dict(arm="llama.cpp"), dict(arm="litert-lm-npu")):
+            self.assertNotIn(said("b2", **free), (lacks, note), free)
+
+    def test_the_packages_are_read_from_the_file(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = os.path.join(tmp, "engine-pins.json")
+            key = "litert_lm_advanced_main_windows_sha256"
+            with open(path, "w", encoding="utf-8") as fh:
+                json.dump({"litert-lm": {"v9.1.0": {key: "b2", "built_with": "bazel"}, "v9.2.0": {key: "b3"}},
+                           "litert-lm-package": {"v9.1.0": {"sha256": "a1", "library_sha256": "a2"}, "v9.2.0": {"sha256": "a3"}}}, fh)
+            self.assertEqual(self.read_packages(path), {"a1", "a2", "a3"})
+            with open(path, "w", encoding="utf-8") as fh:
+                json.dump({}, fh)
+            self.assertEqual(self.read_packages(path), set())
+        entries = os.path.join(board.ROOT, "windows", "engine-pins.json")
+        with open(entries, encoding="utf-8") as fh:
+            built_here = {e["litert_lm_advanced_main_windows_sha256"] for e in json.load(fh)["litert-lm"].values() if "windows/build_litert_lm.ps1" in e.get("built_with", "")}
+        self.assertTrue(built_here)
+        self.assertFalse(built_here & self.read_packages(entries), "a build of ours is no package")
+
     def test_a_build_of_ours_that_its_makers_package_beats_has_no_order(self):
         with open(os.path.join(board.ROOT, "windows", "engine-pins.json"), encoding="utf-8") as fh:
             ours = json.load(fh)["litert-lm"]["v0.21.0"]["litert_lm_advanced_main_windows_sha256"]
-        def side(arm, value, model, program):
-            """Three launches of five passes, all three numbers of a pass alike."""
-            return arm, board.arm_row([
-                row("windows", arm, LONG, n == 0, value, timestamp=f"2026-12-23T0{m}:00:00Z", model_id=f"org/{model}", prefill_tps=str(value), ttft_ms=str(value),
-                    engine_artifact=f"engine.exe sha256:{program}", launch_pass=str(n + 1), counted_pass="5", source="one.jsonl") for m in range(3) for n in range(5)])
-        def pair(model, program=ours, arm="litert-lm-cpu", rival="llama.cpp", fast=50):
-            return [side(arm, fast, model, program), side(rival, 20, model, "00ff")]
+        def pair(model, program=ours, **more):
+            return self.windows_pair(model, program, **more)
         words = ("Our own build. In a trial with two Qwen3 models, Google's package for Windows wrote its replies 1.6 to 3 times as fast, and with "
                  "Qwen3 0.6B it read a 1,024-token prompt 1.3 times as fast.")
         for metric in ("decode_tps", "prefill_tps", "ttft_ms"):

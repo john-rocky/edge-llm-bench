@@ -51,6 +51,15 @@ class Holds(unittest.TestCase):
         self.assertTrue(Store({f"{B.staged}b.gguf": B.size}).has(B))
         self.assertFalse(Store({f"{st.BUNDLES}q_gpu/main.mlirb": GB}).has(CORE))
 
+    def test_the_caches_of_an_app_that_keeps_its_versions_apart(self):
+        apart = f"{st.TMP}litert-v1-20261224.1/"
+        mine = {f"{st.TMP}{C.cached}_1_2_cache.bin": 5, f"{apart}{C.cached}_1_2_cache.bin": 7}
+        s = store(C, more={**mine, f"{apart}else.bin": 3, f"{st.TMP}deep/er/{C.cached}_1.bin": 2})
+        self.assertEqual(s.caches(C), mine)
+        self.assertEqual(s.caches(A), {})
+        others = dict(st.largest_others(s, [C], n=9))
+        self.assertEqual({p: n for p, n in others.items() if p.startswith(st.TMP)}, {apart[:-1]: 3, f"{st.TMP}deep": 2})
+
     def test_a_bundle_whose_copy_broke_off_is_not_there(self):
         s = store(A, CORE)
         self.assertTrue(s.whole("q_gpu", {"metadata.json": 600, "main.mlirb": GB}))

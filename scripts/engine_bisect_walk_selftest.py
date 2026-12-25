@@ -1382,7 +1382,7 @@ def test_command(world, root):
     code, out = run(found, phone=Phone(world, slow))
     check("changes.json with several falls: none is picked, they are listed with their numbers, only the decided one is called slower", code == 2
           and "lists 4 falls" in out and "1. Model 1B, long, prefill, Phone X CPU, v1.0.0 -> v1.3.0: 24.0 % slower" in out and out.count("slower") == 1
-          and out.count("lower, not decided yet") == 3 and "llama" not in out, f"{code} {out}")
+          and out.count("lower, not decided yet") == 3 and "llama" not in out.replace(found, ""), f"{code} {out}")
     check("... with the list and the line of each: one row can stand in two lists, for two phones", out.count("(t.cells:9)") == 3
           and out.count("(its row is not named)") == 1, out)
     check("... and what is left out is said", "Not listed" not in out, out)

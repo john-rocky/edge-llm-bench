@@ -15,6 +15,7 @@ from dataclasses import dataclass
 from fnmatch import fnmatchcase
 from glob import escape
 import json
+import multiprocessing
 import os
 from pathlib import Path
 import re
@@ -28,8 +29,13 @@ ROOT = Path(__file__).resolve().parents[1]
 # for its own disk names it in BENCH_PREFETCH_MIN_FREE (bytes).
 MIN_FREE = int(os.environ.get("BENCH_PREFETCH_MIN_FREE") or 50_000_000_000)
 # The most a run may download, in bytes: a timing slot is not spent on a download. Empty = no limit. With --left-out the rows
-# that do not fit into it are left out and the others run; without, the run stops before its first download.
+# that do not fit into it are left out and the others run (as those whose files cannot come for another reason); without, the run
+# stops before its first download.
 MAX_FETCH = os.environ.get("BENCH_PREFETCH_MAX_FETCH", "")
+# The slowest a download may be, in bytes a second, and what each call gets beside that, in seconds. With --left-out one that takes longer has
+# broken off: the library waits without an end for a server that sends little by little, and the sitting's time goes by.
+SLOWEST, GRACE = 5_000_000, 120
+Process = multiprocessing.get_context("spawn").Process
 # MLX loads weights, configuration and tokenizer assets via HubDownloaderBridge.
 # The MLX tokenizer uses tokenizer.json; merges.txt is not requested.
 MLX_PATTERNS = ("*.safetensors", "*.json", "*.model", "*.tiktoken", "*.jinja")
@@ -536,11 +542,23 @@ def runtime_cache(row, location=None, files=None, snapshot=None):
 TABLE_HEADER = "line\truntime\trepo\tfiles\tstatus\tbytes needed\tlocation\truntime cache bytes (est.)\truntime cache location"
 
 
+def offline_lists():
+    """What the checked-in lists say of file sizes: offline_sizes(), and the files of the ONNX folders."""
+    return (*offline_sizes(), {(entry["model_id"], entry["revision"], f'{entry["folder"]}/*'):
+                               {f'{entry["folder"]}/{name}': meta["bytes"] for name, meta in entry["files"].items()}
+                               for entry in read_json(ROOT / "models/ortgenai-recipes.json")["recipes"]})
+
+
+def offline_files(row, sizes, weights, ort_manifests):
+    """({file: its size or None}, estimate of the whole) of a row's target as those lists have it; {} when they do not name its files."""
+    target = row.target
+    exact = all(not any(c in name for c in "*?[") for name in target.patterns)
+    return ({name: sizes.get((target.repo, name)) for name in target.patterns} if exact else
+            ort_manifests.get((target.repo, target.revision, target.patterns[0]), {})), weights.get(target.repo, row.estimate)
+
+
 def dry_report(rows, cache, staged):
-    sizes, weights = offline_sizes()
-    ort_manifests = {(entry["model_id"], entry["revision"], f'{entry["folder"]}/*'):
-                     {f'{entry["folder"]}/{name}': meta["bytes"] for name, meta in entry["files"].items()}
-                     for entry in read_json(ROOT / "models/ortgenai-recipes.json")["recipes"]}
+    lists = offline_lists()
     print("Offline resolution; ~bytes = catalog estimate (MLX weights/config sizes may differ).")
     print(TABLE_HEADER)
     extras = []
@@ -556,10 +574,7 @@ def dry_report(rows, cache, staged):
             extras.append(extra)
             print_row(row, target.patterns, "staged", 0, location, extra)
             continue
-        exact = all(not any(c in name for c in "*?[") for name in target.patterns)
-        known = ({name: sizes.get((target.repo, name)) for name in target.patterns} if exact else
-                 ort_manifests.get((target.repo, target.revision, target.patterns[0]), {}))
-        estimate = weights.get(target.repo, row.estimate)
+        known, estimate = offline_files(row, *lists)
         base = runner_cache(row, cache)
         status, amount, location = offline_status(base, target, known, estimate)
         extra = runtime_cache(row, files=known, snapshot=location)
@@ -600,8 +615,8 @@ def volume_device(path):
     return existing_ancestor(path).stat().st_dev
 
 
-def report_volumes(downloads, extras, dry=False):
-    """Combine demands on the same filesystem, even via different paths."""
+def report_volumes(downloads, extras, dry=False, say=print):
+    """Combine demands on the same filesystem, even via different paths -> whether all fit."""
     roots = dict.fromkeys([*downloads, *(extra.directory for extra in extras if extra)])
     volumes = {}
     for root in roots:
@@ -625,13 +640,13 @@ def report_volumes(downloads, extras, dry=False):
             print(f"Volume {label}: {peak} estimated peak runtime cache bytes")
             continue
         free = free_space(paths[0])
-        print(f"Volume {label}: {needed} unique bytes needed; {peak} estimated peak runtime cache bytes; "
-              f"{free} bytes free; reserve {MIN_FREE} bytes", flush=True)
+        say(f"Volume {label}: {needed} unique bytes needed; {peak} estimated peak runtime cache bytes; "
+            f"{free} bytes free; reserve {MIN_FREE} bytes", flush=True)
         if free < MIN_FREE + needed + peak:
             fits = False
     if not fits:
-        print(f"STOP: sitting's downloads and runtime caches would leave less than {MIN_FREE / 1e9:g} GB free",
-              file=sys.stderr)
+        say(f"STOP: sitting's downloads and runtime caches would leave less than {MIN_FREE / 1e9:g} GB free",
+            file=sys.stderr)
     return fits
 
 
@@ -658,17 +673,119 @@ def too_big(wants, limit):
     return out
 
 
-def lacked(files):
-    """What a row lacks, in words: "<repo> <file> (5.3 GB)", or the number of files when there are several."""
-    repo, size = next(iter(files))[1], sum(files.values()) / 1e9
-    return f"{repo} {next(iter(files))[3]} ({size:.1f} GB)" if len(files) == 1 else f"{repo} ({len(files)} files, {size:.1f} GB)"
+def lacked(row, files, why):
+    """What a row lacks and why it did not come, in words that a published record may have: "<repo> <file> (5.3 GB, <why>)", or
+    "<repo> * (<n> files, 9.0 GB, <why>)" when there are several. `files`: too_big's; none when the Hub did not say which."""
+    names = [name for *_, name in files] or list(row.target.patterns)
+    size = [f"{len(files)} files"] * (len(files) > 1) + [f"{sum(files.values()) / 1e9:.1f} GB"] * bool(files)
+    return f"{row.target.repo} {names[0] if len(names) == 1 else '*'} ({', '.join([*size, why])})"
 
 
-def prefetch(rows, cache, api, download, staged, left_out=None):
-    metadata, plans = {}, {}
+# Why a row was left out (lacked). The error itself is in the log alone: it can name a folder or a disk of this computer.
+OVER_LIMIT = "over the limit of this run"
+NO_ANSWER = "the Hub does not answer"
+NOT_LISTED = "not on the Hub as our list has it"
+NO_ROOM = "no room for it on the disk"
+BROKE_OFF = "the download broke off"
+CHANGED = "it changed on the Hub meanwhile"
+
+
+SIZES = {}     # {(repo, file): bytes} of this run's files, by the Hub (with_an_end)
+
+
+class Changed(RuntimeError):
+    """The Hub has other bytes under the branch now than when the sitting's files were counted."""
+
+
+def without_hub(row, cache, lists):
+    """(the snapshot folder that holds a row's files, their sizes as recorded) when this computer has them all, judged without the Hub as the
+    dry run does (offline_status); (None, {}) otherwise. `lists`: offline_lists()."""
+    known, estimate = offline_files(row, *lists)
+    status, _, snapshot = offline_status(cache, row.target, known, estimate)
+    return (snapshot, known) if status.startswith("cached") and snapshot else (None, {})
+
+
+def leave_room(wants, extras, out, bases):
+    """The rows to leave out because the disk has no room for all, by position: first the one that needs most, until the others
+    fit. None when they do not fit without any download either: then no file is the reason."""
+    more = {}
+    while not report_volumes(*sums(wants, extras, {**out, **more}, bases), say=lambda *a, **k: None):
+        left = [i for i, (row, files) in enumerate(wants) if files and not row.anchor and i not in out and i not in more]
+        if not left:
+            return None
+        most = max(left, key=lambda i: sum(wants[i][1].values()))
+        more[most] = NO_ROOM
+    return more
+
+
+def sums(wants, extras, out, bases):
+    """({cache folder: bytes to download}, [runtime caches]) of the rows that are not left out; a file counts once. `bases`: the cache folders
+    in use; the reserve holds on their disk also when nothing is downloaded."""
+    files = {name: size for i, (_, want) in enumerate(wants) if i not in out for name, size in want.items()}
+    downloads = dict.fromkeys(bases, 0)
+    for (base, *_), size in files.items():
+        downloads[base] += size
+    return downloads, [extra for i, extra in enumerate(extras) if i not in out]
+
+
+def with_an_end(download, sizes):
+    """`download` (snapshot_download) in a process of its own, ended after GRACE seconds and the time its bytes take at SLOWEST. What came
+    stays in the cache, and the next try goes on there. `sizes`: {(repo, file): bytes}, filled by prefetch."""
+    def call(**kwargs):
+        size = sum(sizes.get((kwargs["repo_id"], re.sub(r"\[(.)\]", r"\1", name))) or 0 for name in kwargs["allow_patterns"])
+        limit = GRACE + size / SLOWEST
+        child = Process(target=download, kwargs=kwargs, daemon=True)
+        child.start()
+        child.join(limit)
+        if child.is_alive():
+            child.kill()
+            child.join()
+            raise TimeoutError(f"ended after {limit:.0f} s, for {size} bytes")
+        if child.exitcode:
+            raise RuntimeError(f"the download ended with {child.exitcode}, its error is above")
+    return call
+
+
+def fetch(download, base, repo, requested, revision, missing):
+    """Downloads the files `missing` of a repo. Missing/truncated files only. Force a re-download of an existing snapshot entry that
+    is incomplete (Hub normally trusts an existing path), and of no other: its bytes were not counted."""
+    snapshot = repo_dir(base, repo) / "snapshots" / revision
+    cut = [name for name in missing if (snapshot / name).is_file()]
+    for names, force in ((cut, True), ([name for name in missing if name not in cut], False)):
+        if names or (not cut and not force):
+            download(repo_id=repo, revision=requested, cache_dir=str(base),
+                     allow_patterns=[escape(name) for name in names], force_download=force)
+
+
+def settle(api, download, target, base, plan, tags):
+    """The last look at one target's files after the downloads; raises when they are not all here as they were counted."""
+    revision = plan.revision
+    if cached_revision(base, target) != revision:
+        # The repo moved meanwhile, and the runner reads the branch. The sitting goes on when its files, those that
+        # were here before too, have the same bytes there, and the branch's folder then gets a link to each.
+        info = api.model_info(target.repo, revision=target.revision, files_metadata=True, timeout=60)
+        now = content_tags(info)
+        changed = sorted(name for name in plan.files if not tags.get(name) or now.get(name) != tags[name])
+        if changed:
+            raise Changed(f"{target.repo}: {', '.join(changed)} changed on the Hub during prefetch; retry the sitting")
+        download(repo_id=target.repo, revision=target.revision, cache_dir=str(base),
+                 allow_patterns=[escape(name) for name in plan.files], force_download=False)
+        revision = info.sha
+        if cached_revision(base, target) != revision:
+            raise Changed(f"{target.repo}: revision changed during prefetch; retry the sitting")
+    snapshot = repo_dir(base, target.repo) / "snapshots" / revision
+    if any(not complete(snapshot / name, size) for name, size in plan.files.items()):
+        raise RuntimeError(f"{target.repo}: incomplete snapshot after prefetch")
+
+
+def prefetch(rows, cache, api, download, staged, left_out=None, look=False):
+    """Fetches what the rows lack -> exit code. With `left_out` (a file) a row whose files cannot come is left out and named there, whatever the
+    reason, and the others run: the Hub does not answer for its repo, there is no room, the download breaks off. Without it the first of these ends the run.
+    `look`: stops before the first download, when it is known what can come."""
+    metadata, plans, lists = {}, {}, None
     print(TABLE_HEADER)
     wants, keys = [], []     # per row: (row, what it has to download), its plan
-    extras = []
+    extras, out = [], {}     # per row: its runtime cache; {position: why it is left out}
     for row, location in zip(rows, staged):
         target = row.target
         if target is None:
@@ -685,13 +802,35 @@ def prefetch(rows, cache, api, download, staged, left_out=None):
             keys.append(None)
             print_row(row, target.patterns, "staged", 0, location, extra)
             continue
-        key = target.repo, target.revision
-        if key not in metadata:
-            info = api.model_info(target.repo, revision=target.revision, files_metadata=True)
-            metadata[key] = info.sha, {file.rfilename: file.size for file in info.siblings}, content_tags(info)
-        base = runner_cache(row, cache)
-        plan = plans.get((target, base)) or live_plan(base, target, metadata[key])
+        key, base = (target.repo, target.revision), runner_cache(row, cache)
+        try:
+            if key not in metadata:
+                try:
+                    info = api.model_info(target.repo, revision=target.revision, files_metadata=True, timeout=60)
+                    metadata[key] = info.sha, {file.rfilename: file.size for file in info.siblings}, content_tags(info)
+                except Exception as exc:
+                    metadata[key] = exc     # asked once for each repo: every question can take the network's whole patience
+            if isinstance(metadata[key], Exception):
+                raise metadata[key]
+            plan = plans.get((target, base)) or live_plan(base, target, metadata[key])
+        except Exception as exc:
+            if not left_out:
+                raise
+            why = NO_ANSWER if isinstance(metadata[key], Exception) else NOT_LISTED
+            lists = lists or offline_lists()
+            snapshot, known = without_hub(row, base, lists)
+            extra = runtime_cache(row, files=known, snapshot=snapshot) if snapshot else None
+            print(f"{row.cell}: {why}: {exc}")
+            if snapshot and (extra is None or extra.bytes is not None):
+                print_row(row, target.patterns, "cached (without the Hub)", 0, snapshot, extra)
+            else:
+                out[len(wants)] = why
+            extras.append(extra)
+            wants.append((row, {}))
+            keys.append(None)
+            continue
         plans[target, base] = plan
+        SIZES.update({(target.repo, name): size for name, size in plan.files.items()})
         ready = not plan.missing and cached_revision(base, target) == plan.revision
         snapshot = repo_dir(base, target.repo) / "snapshots" / plan.revision
         extra = runtime_cache(row, files=plan.files, snapshot=snapshot)
@@ -700,68 +839,81 @@ def prefetch(rows, cache, api, download, staged, left_out=None):
         print_row(row, plan.files, status, sum(plan.fetch.values()), snapshot, extra)
         wants.append((row, {(base, target.repo, plan.revision, name): size for name, size in plan.fetch.items()}))
         keys.append((target, base))
-    limit, out = fetch_limit(), {}
-    if limit is not None and left_out:
-        out = too_big(wants, limit)
-        for i in sorted(out):
-            print(f"LEFT OUT {wants[i][0].cell}: {out[i]} bytes are not here yet, and this run may download {limit} at most "
-                  "(BENCH_PREFETCH_MAX_FETCH)")
+
+    def named():
+        """Writes the rows left out so far -> whether the run has to stop for them: an anchor is among them, or every row."""
         # read by the runner (scripts/bench_matrix_mac.sh, BENCH_CELLS_LEFT_OUT): "<row><tab><what it lacks>" each
-        Path(left_out).write_text("".join(f"{wants[i][0].cell}\t{lacked(wants[i][1])}\n" for i in sorted(out)), encoding="utf-8")
-        if any(wants[i][0].anchor for i in out) or out and all(i in out or row.anchor for i, (row, _) in enumerate(wants)):
-            print(f"STOP: the files of {'an anchor' if any(wants[i][0].anchor for i in out) else 'every row'} are not here yet: "
-                  "fetch them before the sitting", file=sys.stderr)
+        Path(left_out).write_text("".join(f"{wants[i][0].cell}\t{lacked(*wants[i], out[i])}\n" for i in sorted(out)), encoding="utf-8")
+        anchor = any(wants[i][0].anchor for i in out)
+        if anchor or out and all(i in out or row.anchor for i, (row, _) in enumerate(wants)):
+            print(f"STOP: the files of {'an anchor' if anchor else 'every row'} are not here yet: fetch them before the sitting", file=sys.stderr)
+            return True
+        return False
+
+    limit = fetch_limit()
+    if left_out:
+        for i, size in sorted(too_big(wants, limit).items() if limit is not None else ()):
+            out[i] = OVER_LIMIT
+            print(f"LEFT OUT {wants[i][0].cell}: {size} bytes are not here yet, and this run may download {limit} at most "
+                  "(BENCH_PREFETCH_MAX_FETCH)")
+        out.update(leave_room(wants, extras, out, [base for _, base in plans]) or {})
+        if named():
             return 3
-        wants, extras, keys = ([x for i, x in enumerate(got) if i not in out] for got in (wants, extras, keys))
-        plans = {key: plan for key, plan in plans.items() if key in keys}
+        plans = {key: plan for key, plan in plans.items() if any(k == key and i not in out for i, k in enumerate(keys))}
     # A dedicated CLI may use a different cache. Sum all missing bytes on each
     # volume before downloading anything, including overlapping cache roots.
-    downloads = {base: 0 for _, base in plans}
-    for (base, _, _, _), size in {name: size for _, files in wants for name, size in files.items()}.items():
-        downloads[base] += size
-    if not report_volumes(downloads, extras):
+    downloads, caches = sums(wants, extras, out, [base for _, base in plans])
+    if not report_volumes(downloads, caches):
         return 3
     if limit is not None and sum(downloads.values()) > limit:
         print(f"STOP: {sum(downloads.values())} bytes are not here yet, and this run may download {limit} at most "
               "(BENCH_PREFETCH_MAX_FETCH): fetch them before the sitting", file=sys.stderr)
         return 3
+    if look:
+        return 0
 
     # Group requests by repo/revision, including overlapping rows and patterns.
     pending = {}
     for (target, base), plan in plans.items():
         key = base, target.repo, target.revision, plan.revision
-        pending.setdefault(key, {}).update(plan.missing)
-    for (base, repo, requested, revision), missing in pending.items():
-        target = Target(repo, (), revision=requested)
-        if not missing and cached_revision(base, target) == revision:
+        pending.setdefault(key, []).append((target, plan))
+    failed = {}     # key of a plan -> why its files did not come
+    for (base, repo, requested, revision), wanted in pending.items():
+        missing = {name: size for _, plan in wanted for name, size in plan.missing.items()}
+        if not missing and cached_revision(base, Target(repo, (), revision=requested)) == revision:
             continue
-        # Missing/truncated files only. Force a re-download of an existing
-        # snapshot entry that is incomplete (Hub normally trusts an existing
-        # path), and of no other: its bytes were not counted.
-        snapshot = repo_dir(base, repo) / "snapshots" / revision
-        cut = [name for name in missing if (snapshot / name).is_file()]
-        for names, force in ((cut, True), ([name for name in missing if name not in cut], False)):
-            if names or (not cut and not force):
-                download(repo_id=repo, revision=requested, cache_dir=str(base),
-                         allow_patterns=[escape(name) for name in names], force_download=force)
+        try:
+            fetch(download, base, repo, requested, revision, missing)
+        except Exception as exc:
+            if not left_out:
+                raise
+            print(f"{repo}: {BROKE_OFF}: {exc}")
+            if len(wanted) == 1:
+                failed[wanted[0][0], base] = BROKE_OFF
+            for target, plan in wanted if len(wanted) > 1 else ():      # one file that does not come keeps no other one away
+                try:
+                    fetch(download, base, repo, requested, revision, plan.missing)
+                except Exception as again:
+                    print(f"{repo} {', '.join(plan.missing)}: {BROKE_OFF}: {again}")
+                    failed[target, base] = BROKE_OFF
     for (target, base), plan in plans.items():
-        revision, tags = plan.revision, metadata[target.repo, target.revision][2]
-        if cached_revision(base, target) != revision:
-            # The repo moved meanwhile, and the runner reads the branch. The sitting goes on when its files, those that
-            # were here before too, have the same bytes there, and the branch's folder then gets a link to each.
-            info = api.model_info(target.repo, revision=target.revision, files_metadata=True)
-            now = content_tags(info)
-            changed = sorted(name for name in plan.files if not tags.get(name) or now.get(name) != tags[name])
-            if changed:
-                raise RuntimeError(f"{target.repo}: {', '.join(changed)} changed on the Hub during prefetch; retry the sitting")
-            download(repo_id=target.repo, revision=target.revision, cache_dir=str(base),
-                     allow_patterns=[escape(name) for name in plan.files], force_download=False)
-            revision = info.sha
-            if cached_revision(base, target) != revision:
-                raise RuntimeError(f"{target.repo}: revision changed during prefetch; retry the sitting")
-        snapshot = repo_dir(base, target.repo) / "snapshots" / revision
-        if any(not complete(snapshot / name, size) for name, size in plan.files.items()):
-            raise RuntimeError(f"{target.repo}: incomplete snapshot after prefetch")
+        if (target, base) in failed:
+            continue
+        try:
+            settle(api, download, target, base, plan, metadata[target.repo, target.revision][2])
+        except Exception as exc:
+            if not left_out:
+                raise
+            print(f"{target.repo}: {exc}")
+            failed[target, base] = CHANGED if isinstance(exc, Changed) else BROKE_OFF
+    lists = lists or (offline_lists() if failed else None)
+    for i, key in enumerate(keys):
+        if key in failed and i not in out and (wants[i][1] or not without_hub(wants[i][0], key[1], lists)[0]):
+            out[i] = failed[key]
+    if left_out and named():
+        return 3
+    if failed and not report_volumes(*sums([(row, {}) for row, _ in wants], extras, out, [base for _, base in plans])):
+        return 3        # the disk got full meanwhile: that is why it broke off, and nothing can be measured on it
     print("All Hub inputs present." if not out else f"All Hub inputs present but those of {len(out)} rows left out.")
     return 0
 
@@ -772,9 +924,10 @@ def main(argv=None):
     parser.add_argument("--platform", choices=["mac", "android"], help="default: mac when the file has Mac rows, else android")
     parser.add_argument("--anchors", type=Path, help="also prefetch the dashboard's separate anchor phase")
     parser.add_argument("--extra-catalog", help="extra catalog for the payload, with anchors using the environment's catalog")
-    parser.add_argument("--left-out", metavar="FILE", help="with BENCH_PREFETCH_MAX_FETCH: leave out the rows whose missing files are "
-                        "more than that, write them to this file, and go on with the others")
+    parser.add_argument("--left-out", metavar="FILE", help="leave out the rows whose files cannot come (more than BENCH_PREFETCH_MAX_FETCH, "
+                        "no room, the Hub does not answer, a download that breaks off), write them to this file, and go on with the others")
     parser.add_argument("--dry-run", action="store_true", help="offline resolution only")
+    parser.add_argument("--look", action="store_true", help="ask the Hub what is missing and whether it may and can be fetched; download nothing")
     args = parser.parse_args(argv)
     try:
         there = {line.split()[0] for line in args.cells.read_text(encoding="utf-8").splitlines() if line.split("#", 1)[0].strip()}
@@ -800,7 +953,7 @@ def main(argv=None):
         return 2
     try:
         return prefetch(rows, cache, HfApi() if needs_hub else None,
-                        snapshot_download if needs_hub else None, staged, args.left_out)
+                        (with_an_end(snapshot_download, SIZES) if args.left_out else snapshot_download) if needs_hub else None, staged, args.left_out, args.look)
     except Exception as exc:
         print(f"Prefetch failed: {exc}", file=sys.stderr)
         return 4

@@ -59,13 +59,10 @@ import time
 
 from cell_gate import fell
 
-# A phone that has cut its CPU clock can take several times as long for the same row. Most launches end within two minutes:
-# LIMIT_MIN_S leaves them that room, so that a hot phone is not taken for a hang. LIMIT_MAX_S is run_cell.py's own limit for any
-# launch. LIMIT_MIN_LONG_S: 6 of 330 llama.cpp launches of long-context-1024-gen256 (2026-10-26 to 12-23) took 657 to 1,029 s
-# and ended well, four of them on a row whose best launch of that sitting took 36 to 104 s. No LiteRT-LM launch has taken ten
-# minutes since 2026-08-17, the 30-minute endurance runs apart.
+# Give a throttled phone time to finish. Scale the timeout with the pinned reply and allow
+# a higher minimum for llama.cpp on long inputs. LIMIT_MAX_S caps the wait per reply.
 LIMIT_FACTOR, LIMIT_MIN_S, LIMIT_MIN_LONG_S, LIMIT_MAX_S = 4, 600, 1200, 1800
-# what the first launches of all rows of a LiteRT-LM sitting took beyond the later ones: 228 s at most (since 2026-10-01)
+# All builds share the allowance for extra time spent on slow launches.
 SLOW_BUDGET_S = 1800        # of one night, and of one day, for all builds and lists
 SLOW_TIMES, ENOUGH = 2, 3
 DAY = 9, 20                 # a sitting that starts from 09:00 until 20:00 is one by day (period_of)
@@ -77,16 +74,18 @@ NEW_NIGHT_H = 12            # a new night begins with the first sitting at least
 CRASHED, HUNG, SLOW = "crashed", "hung", "slow"
 SPENT = "budget-spent"      # nothing held against the build: the newer releases had their time of the night
 NOT_THERE, NO_ROOM, NO_TIME = "not-on-the-phone", "no-room", "no-time"      # the job looks at these before each run
+NO_TURN, NO_WEEK = "not-its-turn", "no-time-this-week"      # and at these, for all lists of the week (scripts/beside_turns.py)
+WAITS = {NO_ROOM: "no room", NO_TIME: "no night is long enough", NO_TURN: "another list's turn", NO_WEEK: "no time"}      # in a word, for a week
 NO_PINNED = "no-pinned-row"         # of a single row: the build's others run
 OF_ROWS = (NO_PINNED,)
-CAUSES = (CRASHED, HUNG, SLOW, SPENT, NOT_THERE, NO_ROOM, NO_TIME, *OF_ROWS)
+CAUSES = (CRASHED, HUNG, SLOW, SPENT, NOT_THERE, NO_ROOM, NO_TIME, NO_TURN, NO_WEEK, *OF_ROWS)
 LASTING = (CRASHED, HUNG, SLOW)     # the release's own
 # a run left out for one of these was no try of the release (its list goes first)
-NO_TRY = (SPENT, NOT_THERE, NO_ROOM, *OF_ROWS)
+NO_TRY = (SPENT, NOT_THERE, NO_ROOM, NO_TURN, NO_WEEK, *OF_ROWS)
 # android/bench/run_cell.py's exit codes for a beside= row, besides 0 and 1: the build is not its pins entry's (nothing was
 # launched), the launch reached its limit and the engine is gone, and the same with an engine that is still there
 PIN_MISMATCH, CUT, ENGINE_STAYS = 5, 124, 125
-ENV = "BENCH_BESIDE_OUT"    # the job's word to the runner: {build: {"cause", "exit", "since"}} left out from the first round on
+ENV = "BENCH_BESIDE_OUT"    # the job's word to the runner: {build: {"cause", "exit", "since", "short"}} left out from the first round on
 USED_ENV = "BENCH_BESIDE_USED"      # and what the builds used of the night's budget before this run: used_before
 LINE = re.compile(r"^CELL_LEFT_OUT (\S+) (\S+) (\S+) beside=(\S+)((?: [\w-]+=\S*)*)\s*$")
 WHOLE = re.compile(r"^BESIDE_WHOLE build=(\S+) beside=\S+ rows=\d+\s*$")
@@ -174,7 +173,7 @@ class Guard:
         self.used = self._used(used)    # build -> {"over", "slower", "before"} of used_before
         self.run, self.told = f"{time.time_ns():x}", {}     # this run's name in its BESIDE_TIME lines; build -> the newest of them
         for build, said in self._before(before).items():
-            self._leave_out(build, said["cause"], exit=said.get("exit"), since=said.get("since"))
+            self._leave_out(build, said["cause"], exit=said.get("exit"), since=said.get("since"), short=said.get("short"))
 
     @staticmethod
     def _used(text):
@@ -245,7 +244,8 @@ class Guard:
                       for c, r in zip(said, records) if worked(c) == seconds}
             self.timed.append((row, seconds, {} if mixed else {n: speed for n, speed in speeds.items() if speed}))
         elif build is not None and rc != PIN_MISMATCH:
-            self.timed.append((row, (limit if rc in (CUT, ENGINE_STAYS) else took) or 0, {}))
+            hung = rc in (CUT, ENGINE_STAYS)    # it had `limit`, its rests in it; llama_two_pass.sh may have given up sooner
+            self.timed.append((row, (min(limit, limit if took is None else took) if hung else took) or 0, {}))
         after, self.after = self.after, None
         if build is None:
             self._pinned_launched(name, crashed, bad, after)
@@ -549,12 +549,14 @@ def cause_words(said):
         return "too slow" + ("" if said.get("since") or not said.get("over") else
                              f" (launches at least {SLOW_TIMES} times as long as the pinned ones, {int(said['over']) // 60} minutes more in one night)")
     if said["cause"] == HUNG:
-        return "hung" + (f" (cut after {said['limit']} s)" if said.get("limit") else "")
+        return "hung" + (f" (limit {said['limit']} s)" if said.get("limit") else "")
     return {NOT_THERE: "its build is not on the phone as android/engine-pins.json has it",
             SPENT: f"the {SLOW_BUDGET_S // 60} minutes a night has for newer releases were used up"
                    + (f" ({int(said['over']) // 60} by this one)" if int(said.get("over") or 0) >= 60 else ""),
-            NO_ROOM: "no room on the phone for the weight caches of its lines",
+            NO_ROOM: "no room on the phone for the weight caches of its lines" + (f" ({said['short']} GB too little)" if said.get("short") else ""),
             NO_TIME: "no night is long enough for the list with its lines",
+            NO_TURN: "another list has not had its lines yet",
+            NO_WEEK: "the nights left of the week hold fewer lists with its lines",
             NO_PINNED: "the pinned lines beside them did not run, their program is not on the phone"}[said["cause"]]
 
 

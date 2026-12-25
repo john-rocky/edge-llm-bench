@@ -319,7 +319,7 @@ class Runner(unittest.TestCase):
         venv, into its own capture file, and stamps its version."""
         cells = Path(self.tmp.name) / "two.cells"
         base = f"mac mlx-lm {MODEL} long-context-1024-gen256 revision={REV} runs=2"
-        cells.write_text(f"{base}\n{base} beside=0.33.0\nmac llama.cpp {MODEL} short-chat beside=b13368\n")
+        cells.write_text(f"{base}\n{base} beside=0.33.0\nmac apple-fm {MODEL} short-chat beside=1.0\n")
         runner = self.repo / "scripts" / "bench_matrix_mac.sh"
         calls_dry = (self.calls(self.venv_a), self.calls(self.venv_b))
         dry = subprocess.run(["bash", str(runner), "run", str(cells), "--dry-run"], capture_output=True, text=True,

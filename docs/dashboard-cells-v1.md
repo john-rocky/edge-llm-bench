@@ -37,10 +37,7 @@ The long task sets `context-tokens=2048` on LiteRT-LM and llama.cpp. Android GPU
 
 The last two models have Mac rows only, with a 60 s cooldown. Their LiteRT-LM files
 contain 15,169,077,248 and 16,906,960,896 bytes respectively. Each exceeds
-the iPhone 18 Pro RAM (11,555 MB) and the MemTotal of the Galaxy S26 (11,389,756 kB) and Pixel 8a (7,754,700 kB).
-On the Pixel 11 Pro (16,030,520 kB, or 16,415,252,480 bytes), even the smallest file,
-Qwen3.8-27B, leaves only 1,246,175,232 bytes for the OS and runtime. These omissions
-are based on memory capacity.
+the iPhone 18 Pro RAM (11,555 MB) and the MemTotal of the Galaxy S26 (11,389,756 kB). Reserve space for the OS and runtime as well.
 
 ## Original model set
 
@@ -147,24 +144,21 @@ exactly the three new ids — expected until the Apple binaries are rebuilt.
    phone refuses the headless launch (it cost the E4B LiteRT cell on
    2026-09-05). Set `BENCH_UDID` (`./bench doctor` warns that 7 devices are
    visible). Check the devices' hold files before starting.
-4. Storage is the binding constraint on phones, not memory: the full set
+4. Check storage separately from working memory. The full set
    needs about 28 GB on an Android device (models plus LiteRT's XNNPACK
    caches) and about 35 GB of app storage on the iPhone (staged files plus
-   in-app MLX downloads); the split Android cells files exist for that. The
-   4B-class models themselves fit the 8 GB Pixel 8a on every arm (2026-09-05;
-   not in the 2026-10-07 sitting — section "Per-device exclusion").
+   in-app MLX downloads). Use the split Android lists when space is tight.
 5. Budget about half a day per platform including downloads; cooldowns
    dominate (300 s before every Gemma 4 and 4B cell).
 
 ## First pass (2026-09-05)
 
-The set has been run end to end on all four devices the same day: the Galaxy S26, the Mac M4 Max, the Pixel 8a, and 14 of 15 cells on the iPhone 17 Pro. S26 (campaign
+The first pass covered the Galaxy S26, the Mac M4 Max and 14 of 15 cells on the iPhone 17 Pro. S26 (campaign
 `results/raw/2026-09-05-dashboard-v1-android/`): 15 cells × 3 runs, every
 run at thermal nominal, no gate flags, no failures — including the
 first-ever rows for Gemma 4 E4B and Qwen3 1.7B on any arm, and the first
 Gemma 4 CPU rows. The 4B-class cells fit: Qwen3 4B and Gemma 4 E4B hold
-5.4–5.9 GB resident on the CPU arms of this 12 GB phone, which is the number
-to hold against the 8 GB Pixel 8a.
+5.4–5.9 GB resident on the CPU arms of this 12 GB phone.
 
 The Mac M4 Max pass followed the same morning (campaign
 `results/raw/2026-09-05-dashboard-v1-mac/`): 15 cells × 4 runs (anchor 3),
@@ -205,24 +199,9 @@ for an iPhone MLX E4B row (open question 6). The LiteRT E4B retake in the same
 session ran hot again (both captures HOT, retry kept at 14–15 tok/s in fair),
 so the phone's E4B LiteRT figure is a fair-state number until a cooler sitting.
 
-Pixel 8a, afternoon and evening, as three sessions because the phone had
-14–21 GB free and the full set needs about 28 GB on the device
-(campaigns `2026-09-05-dashboard-v1-pixel8a-a2-android/`, `-b1-android/`,
-`-b2-android/`, cells files `dashboard-text-v1-android-{a,b1,b2}.cells`,
-each with its own anchor; my pushes were removed between sessions): all 15
-cells, 3 runs each, every run at thermal nominal, no gate flags. Both
-4B-class models fit the 8 GB phone on every arm, so the memory-risk cells
-listed above became ordinary rows. A first attempt at 12:07 was aborted: another
-benchmark was running on the phone at the same time (its quarantined
-captures and note stay in `2026-09-05-dashboard-v1-pixel8a-a-android/`);
-the phone is now shared through a hold file.
-
-Two reading notes for the Android rows, both properties of the harness, not
-of the engines: run 1 of a fresh (model, backend) is the engine-cache build
-and is stamped `firstEver` (summaries here drop it); and the memory column
-is VmRSS, which on this phone (Mali GPU) includes the GPU driver's
-allocations and leaves out dma-buf buffers (methodology `android.md`,
-"GPU memory and VmRSS"; measured 2026-11-20).
+When an Android LiteRT-LM launch builds the model’s cache for a backend, the summary keeps
+its records and marks them `first_ever=True`. The usual speed calculation skips those passes
+so cache construction does not count as inference. See [GPU memory and VmRSS](../methodology/android.md#gpu-memory-and-vmrss).
 The Android llama.cpp rows run at `n_ctx` 4096, their
 standing setting, while the LiteRT rows run at each bundle's default context
 — both recorded per run (`conditions.contextTokens`); decode on a
@@ -290,8 +269,12 @@ and the runner refuses to start (exit 75, SKIPPED, nothing runs) unless that bui
 `ops/beside-pins.json` registers for `<tag>`, so a beside record never stamps the pin or `unknown` and never lands
 in the pinned row (`ET_MAC_RUNNER_DIR`, which names the pinned runners, is ignored for a beside line). The
 weekly job starts each capture session in a fresh campaign folder, so a beside line added later never resumes an older
-capture. The Mac's mlx-lm lines do the same with a Python environment (next section). A beside line of another
-runtime is dropped before the session starts (`beside-not-supported`, in SKIPPED.txt) until its runner learns the same.
+capture. The Mac's mlx-lm lines do the same with a Python environment, and its LiteRT-LM, llama.cpp and MLX Swift lines
+with a second program (the sections on MLX in two versions and on two Mac programs, below). A beside line of another runtime is dropped before the session starts
+(`beside-not-supported`, in SKIPPED.txt) until its runner learns the same.
+On Windows (LiteRT-LM and llama.cpp), `<tag>` is a release `windows/engine-pins.json` registers. The two lines' runs take
+turns, run 1 of the pinned line, run 1 of the beside line, run 2 of the pinned line and so on, each release from an engine
+dir of its own; a tag the file does not hold leaves that line out with the reason, and the pinned line runs as always.
 
 ### A row whose context changes (`context-was=`, 2026-12-23)
 
@@ -312,6 +295,24 @@ alone. Without the option, a device that was not measured with the new context h
 On the phones a newer release that hangs, crashes or is not there never costs the pinned rows a launch: its rows are left out
 (`CELL_LEFT_OUT` in SKIPPED.txt), for the run, the night or for good
 ([dashboard-recurring-job-v1.md](dashboard-recurring-job-v1.md) §18).
+
+### A list that is only for the spread by chance (2026-12-24)
+
+How far two runs of one version lie apart by chance is measured by running that version beside itself. Such a list says so in a
+line of its own, with the reason in its own words:
+
+```
+# only for the spread: one version beside itself
+```
+
+Its records are published like all others, and no table takes a number from them: not the summary, the leaderboard, the dashboard, a
+chart or the page. The mark goes with the run, not with the name of the list or with who started it: the runner writes the words
+beside the records before the first one (`results/raw/<campaign>/SPREAD_ONLY.txt`, `scripts/list_copy.py`), and
+`scripts/build_summary.py` leaves such a folder out as it leaves out a comparison's (`compare.json`). When the job ran the list and its
+anchor was good, `SESSION.json` says `"admitted": false` with these words as the reason and again under `spread_only`; the list has run
+for this week all the same. With a bad anchor it is a refused run like any other. A row of it without a number, or one that the check
+holds back, waits for the list's next turn: in a list of its own, without the mark, it would be in the tables. Only
+`scripts/count_moves.py` reads these records.
 
 ### MLX in two versions in one session (mlx-lm, 2026-12-23)
 
@@ -347,6 +348,82 @@ mac mlx-lm mlx-community/gemma-4-e2b-it-4bit long-context-1024-gen256 revision=<
 - Alternate the two versions within the sitting: list the pinned and the beside line of each model next to each
   other and run the file with `ROUNDS=2` (the second round runs the list backwards, so each version is measured first
   once).
+
+### Two Mac programs in one session (LiteRT-LM, llama.cpp, MLX Swift, 2026-12-23)
+
+The Mac's `yardstick` holds one version of each runtime, so a newer release needs a second program, in `.build/beside/`.
+
+- **LiteRT-LM** comes as its project's release binary, so the second program is a published one:
+  `./bench setup mac --beside <tag>` takes the archive that holds the release from `releases/index.json`, checks it and
+  starts it once. A session fetches a missing one itself before its first line; after the same failure twice it stops
+  trying and says which command a person runs.
+- **llama.cpp** comes as its project's release binary too, but a Mac program with a newer one is rarely published. So the
+  Mac that measures builds it, as for MLX below: `python3 scripts/build_mac_beside.py <tag> --register`. Both programs then
+  hold the framework of the project's own release (`llama-<tag>-xcframework.zip`, checked against the digest GitHub gives
+  for it, and again in the finished program). Its entry in `ops/beside-pins.json` stands under `llama.cpp-mac`. Where the
+  pinned program is a published one, the second one is too. A new framework beside the old program would not do: the program
+  is compiled against the framework's header, a structure that it passes by value changes every few releases, and the two
+  would then give a wrong number, not an error.
+- **MLX Swift** is compiled into the program together with the benchmark's own code, so the second program is built on the
+  Mac that measures: `python3 scripts/build_mac_beside.py <version> --register` takes the commit the pinned program was
+  built from, moves MLX and nothing else, and builds it with the same script (`scripts/build_yardstick_mac.sh`). No pin
+  of the checkout moves. `--register` writes the program's entry into `ops/beside-pins.json`: the command, the commit and the
+  SHA-256 of both programs, a hash of the benchmark's code, and the Xcode. A `beside=` line without that entry stays out. A session never
+  builds: without the program the pair stays out, with one line. When the pinned program is built again from newer code, the
+  second one has to be built again too.
+
+```
+mac litert-lm litert-community/Qwen3-0.6B short-chat context-tokens=2048
+mac litert-lm litert-community/Qwen3-0.6B short-chat context-tokens=2048 beside=v0.22.0
+```
+
+- The tag is the runtime's own release: `v0.22.0` LiteRT-LM (the engine library), `b13400` llama.cpp, `0.33.1` mlx-swift.
+  The line stands right after its pinned line and has the same options (`validate_cells.py`). Tasks: `native-benchmark-*`,
+  `short-chat` and `long-context-*`. No NPU or YNNPACK lines, and never the session anchor.
+- The pinned line runs and is judged as without the pair. Then the second program runs twice and the pinned one once
+  more: old new new old, each a launch of `runs=` runs with the line's cooldown before it. A slow drift of the machine
+  meets both releases alike.
+- LiteRT-LM's GPU lines with a prompt of 1,024 tokens or more (`long-context-*`, and `native-benchmark-<P>x<D>` from
+  P = 1024) go on with old new, so each release has three launches. Counted from launches of one build on the M4 Max (GPU, most of them
+  from the session of 2026-09-18), a slower release then shows in the prompt speed from about 6 %, with two launches a side
+  from about 25 %. Its reply speed and llama.cpp's show from about 6 % either way; for LiteRT-LM on the CPU and
+  for MLX Swift there is no count yet, and they stay at two. A campaign keeps the order of every pair in `beside_pairs.json`, so pairs of both lengths are read alike.
+- The new release's records go into `…_beside<tag>.jsonl`, which appears whole and only for a pair that counts. The
+  later launches of the pinned program stay in the campaign's `beside/` folder with the launches of a refused pair. No
+  summary, page, anchor or alert reads that folder. `beside_pairs.json` has every pair: the launches in their order with
+  their numbers, both programs, and what differs.
+- A pair counts when the runtime is the one difference that matters (`scripts/mac_beside.py`). It is refused when both
+  programs have the same version of the runtime or a version is unknown, when their measurement code differs, when the
+  model, its file, the prompt, the context, the system or the build configuration differs, when a launch fails the
+  spread check or a run of it ended badly (`scripts/run_flags.py`), and when two launches of one release differ by more
+  than 5 % in decode (of three launches, the two that are furthest apart).
+- A second program that was built here, as it always is for MLX, also needs the pinned one's build script, code of the
+  benchmark, Xcode and SDK. The code is compared by the hash in `BUILD.json`, which `scripts/build_yardstick_mac.sh` writes
+  beside each program it builds (`scripts/mac_build.py`): the protocol stamp of `yardstick version` does not move with every
+  change of the code. A program without that file has no such pair. The new release's records name both programs, by their commit and their
+  SHA-256, in `engineArtifact`. The pinned side is the program of every weekly line itself, never a copy built for the pair.
+- Every other difference is a `NOTE` line of `BESIDE.txt`: the runtime's own parts that move with it (LiteRT-LM's Swift
+  package, mlx-swift-lm), the other engines in the second program, its Xcode, a prompt that is a few tokens longer, and
+  programs that used the CPU beside the launches of one release only.
+- The second program keeps LiteRT-LM's caches in a folder of its own that goes after the pair, so neither release reads the
+  other's. After a run that was killed, the next one takes that folder away. The first launch of each release builds the
+  caches. Only warm runs are compared.
+- A release that does not run costs its own pairs. A launch of a pair may take three times as long as the pinned line's own
+  launch and a minute more. After two pairs of a session that a launch of the new release ended, and none that counted, its
+  program is not started again in that session (`program-failed`), and the pairs of the other runtimes go on. A wide
+  spread or a warm machine does not count as such an end.
+- A pair never holds up the pinned lines. A refusal is a line of `BESIDE.txt`, never of `FAILURES.txt`; no part and no
+  rung waits for one; all pairs of one run together take at most 51 minutes, or the `beside_minutes` of the
+  part in `ops/dashboard-v1/schedule.json` (the runner's `BENCH_BESIDE_MINUTES`). A pair adds three launches
+  to its line: about 2.5 minutes for a small model, 4.5 for Gemma 4 E4B and Qwen3 4B, 5 to 8 for the 26B to 35B models.
+  One with three launches a side adds five: about 4, 7.5 and 8 to 13 minutes. The 51 minutes hold every
+  pair of one newer release in the page's text parts (`dashboard-text-v1-mac-{t,u,a,b}.cells`; the longest, u with
+  LiteRT-LM, takes 46.6 minutes) and 10 % more. The other lists would take longer, with prompts up to 31,744 tokens and
+  cooldowns of 300 s: all pairs of one LiteRT-LM release take more than an hour and a half in the longest rungs. There the pairs
+  run that fit, in the order of the list. A pair that finds no time left is refused as `no-time`, and the pinned lines go
+  on. A sitting whose list has pairs gets that much more time in the Mac's queue.
+- `beside-pair` in the session check ([session-check-v1.md](session-check-v1.md)) holds a session whose
+  `…_beside<tag>.jsonl` is not the half of a pair that counts.
 
 On Android a beside line names the release's side build with the same label, `engine-build=<tag> beside=<tag>`, or on
 a LiteRT-LM GPU line the release's GPU build, `engine-build=<tag>-pregpu beside=<tag>`, and on a llama.cpp GPU line
@@ -454,8 +531,7 @@ sitting for both), not the weekly file yet. Pins, recipes, definitions, staging 
   Ceilings are cited per device in `devices/memory-bandwidth.json` (Mac
   Studio: Apple's 546 GB/s; Galaxy S26: 84.8 GB/s derived from Qualcomm's
   "LP-DDR5x up to 5300 MHz" and marked `~`; iPhone 17 Pro: a 76.8 GB/s
-  estimate from a third-party LPDDR5X-9600 figure, marked `~`; Pixel 8a: no
-  citable figure, so n/a). Bytes per token come from
+  estimate from a third-party LPDDR5X-9600 figure, marked `~`). Bytes per token come from
   `models/artifact-bytes.json` (`scripts/artifact_bytes.py --refresh` reads
   whole-artifact sizes from the Hub): the artifact's weight bytes minus the
   tables a decode step gathers instead of streams — Gemma 4's per-layer
@@ -491,8 +567,7 @@ spread and its retry kept at 41.9 % (`FLAGGED.txt`, ⚠ in the table): in
 both captures one warm run of four stalled (70 and 58 tok/s against 100,
 with the p95 inter-token latency doubled) while the other runs matched the
 2026-09-05 session's 100 tok/s. This was the first sitting run side by side
-with a phone sitting (the Pixel 8a's, on the host over adb, pushing the 5 GB
-E4B GGUF during those minutes); whether that host-side traffic caused the
+with an adb transfer. Whether host traffic caused the
 stalls is not established — the same cell had no stall on 2026-09-05 with
 nothing running alongside. A targeted retake (anchor + that cell) in a quiet
 window is the design's remedy if it recurs.
@@ -699,11 +774,11 @@ Rows. Every active `short-chat` row on LiteRT-LM, llama.cpp and MLX has one
 `cooldown=`, placed after its model block's short-chat rows, in the same arm
 order: 45 rows, 15 per platform. A twin carries no `anchor=` / `runs=` — the
 session anchor stays the short-chat cell, and the 0.6B anchor model's 1024 row
-is an ordinary payload row (on Android it sits in storage half a, where that
+is an ordinary payload row (on Android it sits in the part qwen06, where that
 model's file is pushed). An `exclude=` short-chat row keeps its reason on the
 twin (iPhone MLX Gemma 4 E4B, `app-killed-at-model-load-sigkill`:
 failed-runs-stay). Core AI has no 1024 rows. The Android storage halves
-(`dashboard-text-v1-android-{a,b1,b2}.cells`) carry the same lines as the
+(`dashboard-text-v1-android-{qwen06,qwen17,e2b,qwen4b-short,qwen4b-long,b2}.cells`) carry the same lines as the
 parent, each model's 1024 rows in the half that pushes its files. The
 1024-only files `matrices/dashboard-longctx1024-v1.cells` (Mac + iPhone) and
 `matrices/dashboard-longctx1024-v1-android-{a,b1,b2}.cells` hold the same
@@ -790,7 +865,6 @@ sittings with the second task replace it):
 |---|---|---|---|---|---|
 | Mac Studio (M4 Max) | 79 (2026-10-05) | 15 | 51, measured: the 15 cells of the 2026-10-06 1024-only sitting, cooldowns included | 2.2 | 2.2 / 4 (1.5 / 4) |
 | Galaxy S26, three storage halves | 252 (2026-10-05) | 15 (a 9, b1 3, b2 3) | 224 (a 103, b1 64, b2 57); 288 with one gate retry per half and 10 % for thermal waits | 7.9 (9.0) | 7.9 / 15 (3.5 / 6) |
-| Pixel 8a, one session (halves when storage is short) | 337 (2026-10-02) | 15 | 328 (a 130, b1 106, b2 93); 491 if every llama.cpp cell is gate-retried once, as four of five were on 2026-10-02, plus 10 % for thermal waits | 11.1 (13.8) | 11.1 / 18 (4.5 / 7) |
 | iPhone 17 Pro, iPhone 18 Pro | about 150 (the set with every cell HOT-retried, recurring-job §3) | 14 (+1 `exclude=`) | 65 with every run nominal; 135 with every cell HOT-retried, as a plugged phone in a warm room does | 4.8 | 4.8 / 8 (2.5 / 5; the 18 Pro entry is new) |
 
 How the numbers were made. Android: one launch = load + prefill + decode,
@@ -800,19 +874,16 @@ accordingly; two iterations per LiteRT launch) and the load left over from
 those launches' elapsed time; the cells with no such launch (LiteRT GPU
 Qwen3, LiteRT CPU Qwen3-4B) take the load from their 2026-10-05 short-chat
 launch and the short-chat decode × 0.9 (GPU) or × 0.75 (CPU) at depth with a
-stated prefill rate; the Pixel 8a scales the S26 rates by its own
-short-chat rates per cell. One run = cooldown (120 or 300 s) + launch + 2 s.
-A launch comes to 15–193 s on the S26 and 53–792 s on the Pixel 8a (llama.cpp
-Qwen3-4B, under the 1,800 s launch timeout). iPhone: the Mac's measured run
+stated prefill rate. Add the cooldown and 2 s per run. A launch comes to 15–193 s on the S26. iPhone: the Mac’s measured run
 times × the iPhone/Mac short-chat decode ratio ÷ 0.6 for throttling, the
 runner's cooldowns (100 or 300 s), and 240 s plus a re-run per HOT retry.
 Timeout = 1.5 × the estimate, rounded up to the hour. A phone that runs in
 storage halves gets `timeout_hours` / 3 per half from the job
 (`scripts/dashboard_job.py`, `attempt`), so its total is set by the longest
-half: S26 half a ≈ 190 min → 15 h, Pixel 8a half a ≈ 230 min → 18 h.
+half: S26 half a ≈ 190 min → 15 h.
 
 What it does to the week: a phone sitting that starts at 02:00 now runs into
-the morning (S26, about 10:00) or the afternoon (Pixel 8a, about 13:00),
+the morning (S26, about 10:00),
 holds the device hold for all of it, and absorbs the 05:30 firing — launchd
 starts no second instance — so an iPhone's 05:30 slot moves to a night
 without a phone sitting.
@@ -829,32 +900,15 @@ dashboard page, through `render_dashboard.exclusion`) show the reason in that
 device's cell; `exclude=` stays the every-device form, and `validate_cells.py`
 fails a key the schedule does not have, a key of another platform, a
 non-Android row (the Mac and iPhone runners do not read the option), an anchor
-row and a row that also carries `exclude=`. The Pixel 8a's Qwen3-4B and Gemma 4
-E4B rows carry `exclude-on=pixel8a:pixel8a-8gb-4b-class-does-not-fit-swap-thrash`
-on every arm and task (short-chat, `long-context-1024-gen256`,
-`native-benchmark-1024x256`; since 2026-10-07): in the 2026-10-07 b1r2
-sitting the LiteRT-LM CPU Qwen3-4B 1K launch held 3.26 GB in swap beside 3.9 GB
-resident, the phone's 3.9 GB zram was full (44 kB free) with 1.6 GB available,
-and in the 52 minutes since its boot the phone had read 34.6 GB from flash and
-swapped out 17.7 GB; that cell's first launch of the sitting ran into the
-1,800 s launch timeout with no record, and llama.cpp Qwen3-4B short-chat read
-0.8 tok/s twice where the 2026-09-05 and 09-08 sittings read 6.1–6.8. A rate
-taken in that state measures the phone's memory, not the engine. Gemma 4 E4B
-(3.66 GB `.litertlm`, 4.98 GB GGUF, both larger than the 4B files) goes with
-it; no memory reading of it was taken, and its llama.cpp short-chat on this
-phone has read from 0.9 to 5.4 tok/s across four sittings (2026-09-05 to
-09-09). The LiteRT-LM GPU Qwen3-4B short-chat of the same sitting held its
-September level (6.9 / 7.4 against 6.6–6.7); the row goes as a whole because
-the phone's memory state, not one arm, moved. The records stay in raw for
-audit; Qwen3 0.6B / 1.7B and Gemma 4 E2B keep running on the Pixel 8a, and
-every row keeps running on the Galaxy S26. Source: that sitting's records.
+row and a row that also carries `exclude=`. Follow each row's `exclude-on=` for the phone in use.
+Check the separate model file size limit in `models/tracked-models.json`.
 
 ## CPU frequency cap line (2026-10-08, updated 2026-12-23)
 
 A cell's runs on Android carry `cpu-capped` when the clock ceiling of a CPU the engine ran on
 fell below its hardware maximum during the run (since 2026-10-07,
 `methodology/fairness-rules.md` §13 cpu-cap-rule). For short-chat and all other tasks
-on CPU arms outside the long-input exception below, the depth decides the pool.
+on CPU arms outside the long-input exception below, a run that started at or above 95 % of the hardware maximum counts at any fall. For a lower or unknown start, apply the following depth test.
 A run whose ceiling fell at most 15 % (summary `cpu_cap_drop_pct`, the line
 `render_leaderboard.CPU_CAP_MAX_DROP_PCT`) pools, and the cell's number carries
 `◇ cpu-capped ≤15 % (k of N runs)`; a run past it stays out. A cell left with no other run shows the
@@ -878,9 +932,7 @@ the ONNX Runtime GenAI Qwen3 1.7B short-chat cell and the ExecuTorch Qwen3 1.7B 
 E2B short-chat cells now have a number (3, 3 and 2 of 3 runs within the line, 4.9-14.2 %),
 and the LiteRT-LM GPU Qwen3 0.6B short-chat anchor pools its run 1 (2.8 %; its three runs
 then spread 5.3 %, ⚠). At the time every 1K cell of those sittings stayed without a valid run, as did the
-ONNX Runtime GenAI Qwen3 4B short-chat cell (18.6 %). No other cell of any file moved. The
-Pixel 8a's capped launches of 2026-10-07 are quarantined files (`*.json.quarantine-cpu-cap`)
-and move nothing.
+ONNX Runtime GenAI Qwen3 4B short-chat cell (18.6 %). No other cell moved.
 
 ## NPU and Android GPU rows (Galaxy S26, 2026-10-07)
 
@@ -918,6 +970,20 @@ b11469 while the pin went to b12986 and b13368. `scripts/validate_cells.py
 --check-builds` (CI) stops a list that runs with another build and gives no
 reason, and `--check-builds --write` moves the rows when the pin moves.
 
+From 2026-12-26 the regular GPU rows use `b13642-snapdragon`, with the exceptions below. The release includes Qualcomm's own
+prompt kernels for this GPU (`lib/libadreno-opencl-kernels.so`, in the release's assets from b13400 on;
+`docs/backend/OPENCL.md` at b13642). Its entry in `android/engine-pins.json` pins that library too. The
+engine's log does not say at our settings whether it was loaded, so the runner looks into the engine's
+memory map before the first timed pass and writes `conditions.gpuKernelLibrary`: `loaded`, or `not loaded`
+with the flag `gpu-kernel-library-not-loaded`, and then no number counts the run. No field: nobody looked.
+On this GPU b13642 computes the prompt of Q4_0, Q4_K, Q5_K and Q8_0 files with 8-bit activations unless told
+otherwise (`ggml-opencl.cpp`, `ops/mul_mat_adreno.cpp`); b11469 and b13368 did so for Q6_K files only. It is
+the maker's default, so the rows keep it. Three kinds of rows stay on the pinned release: the NPU's, because
+only the GPU's kernels are the reason to go ahead; the weekly rows of Gemma 4 E4B on the GPU (its 4.98 GB
+file), because the newer build has not started that file on this phone yet; and the long inputs (4K and 8K), because it has not run a prompt of
+that length here. Lists that run only once keep the release they are measured on: `nights-1225-s26-gpu-first`, `s26-gemma-4-e2b-gpu-by-day`.
+So one table of the Galaxy S26 shows llama.cpp in several builds, and each number names its own.
+
 Settings. A side build runs with the official wrapper's defaults
 (`scripts/snapdragon/run.py` of its own release: the settings the vendor
 intends), not the bare binaries': the chat tool `-ngl 99 -fa on -ub 1024`;
@@ -930,7 +996,7 @@ between releases, so they stand beside each build in `android/engine-pins.json`
 |---|---|---|
 | b11469 | 6 | 1: poll without a limit |
 | b12986, b13098, b13132 | 6 | not set |
-| b13368 | 4 | not set |
+| b13368, b13642 | 4 | not set |
 
 Where it is not set, these engines poll for up to 50 ms and then sleep, if the
 phone's driver can read without blocking; else they sleep at once
@@ -1228,13 +1294,14 @@ rows of `matrices/dashboard-ortgenai-v1.cells` (0.6B / 1.7B / 4B, short-chat and
 task at `context-tokens=2048`, the CPU EP and the WebGPU plugin EP, the engine default; one
 engine process per cell, run 1 cold, runs 2-4 warm). The Galaxy S26 measures only the two
 Qwen3 short-chat cells (0.6B, 1.7B), from `matrices/dashboard-ortgenai-v1-android-ort.cells`
-through `devices.s26.extra_cells` in `ops/dashboard-v1/schedule.json` (the file starts with the session anchor row, the llama.cpp Qwen3 0.6B short-chat cell, as every Android half does: the job re-judges each payload session by the anchor records inside it): its 1K cells and the 4B
-cell ran under a CPU clock cap deeper than the 15 % line in every launch of the 2026-10-08
-sitting (cpu-cap-rule; the prefill cost is upstream, microsoft/onnxruntime#33196), so they are
-not in the weekly set. ONNX Runtime 1.31.0 (2026-10-09) and later carry the fix; this arm is still on
-1.30.0. An `extra_cells` file runs after the set as its own
-tagged session (`-ort`), whole-set or halves alike, with its own `timeout_hours`; the Pixel 11 Pro
-has the same entry since 2026-12-23, the Pixel 8a none. The Mac sitting grows by about 35 minutes (the
+in [the schedule](../ops/dashboard-v1/schedule.json). On 8 October 2026 the Galaxy S26 ran the 1K cells and the 4B cell
+with ONNX Runtime 1.30.0. The CPU clock fell more than 15 % in every launch, so those cells stayed out of the weekly set.
+Android now uses 1.32.0, which includes the fix for slow prompts introduced in 1.31.0 (microsoft/onnxruntime#33196).
+
+In the regular schedule the Galaxy S26, Pixel 8a and Pixel 11 Pro run these two rows in the Qwen3 parts of the set
+(`in_parts`), taking turns with the other engines. In the temporary schedule (`for_now`) only the Galaxy S26 and
+Pixel 11 Pro run the separate `-ort` session. Its first row is the llama.cpp Qwen3 0.6B short chat used to check the session.
+The Mac sitting grows by about 35 minutes (the
 2026-10-08 sitting: 34 minutes for the 12 cells and their anchors; `expected_hours` 3.2 → 3.8),
 the S26 sitting by about 15 minutes (`expected_hours` 7.9 → 8.2).
 
@@ -1269,7 +1336,7 @@ launch of Qwen3 1.7B took the battery from 34.0 to 40.4 °C, and four 1K launche
 32.5 to 38.9 °C. The job has no battery-temperature stop (the runner waits up to 600 s for thermal
 status 0 before a launch, then runs), so those cells stay by-hand sittings with their own cooling.
 
-Time, from that sitting's records (the job runs the default campaign mode: the anchor's three
+Time, from the records of that sitting (the job runs the default campaign mode: the anchor's three
 runs first, 120 s apart, then three rounds over the ten cells, each launch after its row's
 cooldown — 120 s for Qwen3 0.6B / 1.7B, 300 s for Gemma 4 E2B, Qwen3 4B, Gemma 4 E4B). Cooldowns:
 2 × 120 + 3 × (4 × 120 + 6 × 300) = 7,080 s. Launches: the wall time from one record to the next
@@ -1288,7 +1355,7 @@ LiteRT bundles and caches out every week (job doc §3).
 
 Expected each week, from the job's code path (not yet seen in a weekly session): the GPU's first
 Qwen3 4B and Gemma 4 E4B launch is labelled `firstEver` and pools into no number (n 2 of 3). The
-rotation before half a deletes halves b1 / b2's copies with their markers, the halves push those
+rotation before a part deletes the other parts' copies with their markers, the parts push those
 files again, and a re-push drops the file's markers too (`run_cell.push_verified`); the GPU marker
 is per model, while the OpenCL program cache it stands for is per build (`engines/<tag>/clcache`,
 which the rotation leaves alone). A marker per build is the open fix.
@@ -1306,8 +1373,8 @@ text task at `context-tokens=2048`, the Mac runner's regime (run 1 cold, runs 2-
 (the XNNPACK runner `gemma4_e2e_runner` has no warm regime; the exporter has no MLX path).
 The Mac sitting grows by about one hour (`expected_hours` 2.2 → 3.2, `timeout_hours` 4 → 5,
 `ops/dashboard-v1/schedule.json`; two measured sittings
-of 36 and 22 minutes). The Android rows are in the weekly set since 2026-12-20, as a list of their own (`extra_cells` of the
-phones in that file). The iPhone rows need the ExecuTorch build of the app, which replaces the Core AI build
+of 36 and 22 minutes). The Android rows have been in the weekly set since 2026-12-20. They run in the parts for each model
+in the regular schedule and as a separate list under `for_now`. The iPhone rows need the ExecuTorch build of the app, which replaces the Core AI build
 under the same bundle id, so they are by-hand sittings only.
 
 ## Protocol cells: the headline regime (2026-10-08)
@@ -1327,6 +1394,8 @@ Android cell whose records name the second pass of their launch as the one that 
 reads it, `(warm)`, with the first pass beside it (`cold_tps`, `cold_prefill_tps`,
 `cold_ttft_ms`). `start_to_first_word_ms` is the wall clock from the start of the program to the first word of the
 first pass. Where no second pass is valid the cell has no number and says so.
+A later set of runs of the same release whose launches make one pass (an anchor row may) never takes the place of one that counts the
+second. The first set of runs of a new release has its number, and its `pass_state` says what it is.
 One rule for this repo's dashboard table and the dashboard page: `scripts/render_dashboard.py`
 `headline_regime` (its detail table gives the cold value; a grid cell that reads another regime
 than its device's header says `(cold)` / `(warm)`; one whose launches' fifth pass was still more than 5 % faster than the
@@ -1375,8 +1444,7 @@ from litert-community/Qwen3-0.6B: dynamic INT4 weights in blocks of 32, FP32 act
 build (Hub blob sha256 `03e7da1e…2856`, 344,671,744 B, hashed from the bytes in the Mac's Hub cache).
 Until then they ran `qwen3_0_6b_mixed_int4.litertlm` (sha256 `7900eb4e…22c1`). That file's embedded chat
 template predates LiteRT-LM 0.18, and on v0.18.0 the engine drops the user turn: its own log reads
-`Prefill Turn 1: Processed 9 tokens` whatever the prompt (the 2026-10-15 Pixel 8a `0180-p1` / `p2b`
-dirs; all seven S26 anchors phases since, 3 of 3 launches each, the last
+`Prefill Turn 1: Processed 9 tokens` whatever the prompt (seven S26 anchor phases, three launches each, the last
 `2026-10-19-dashboard-v1-s26-0180-protocol8-anchor-android`), the same mechanism as
 google-ai-edge/LiteRT-LM#3688. The 2026-10-15 exclusion of that file's Android
 chat rows (`exclude-on=pixel8a,s26:hub-bundle-chat-template-predates-litert-lm-018-prompt-dropped-issue-3688`,
@@ -1438,7 +1506,7 @@ The rows took the wi4b32 file: it keeps them at INT4 and is the family of the Qw
 The re-measurement takes the release-triggered pass's route (`docs/dashboard-recurring-job-v1.md`
 section 2): `matrices/dashboard-q06-dynamic-android.cells` (Galaxy S26, Pixel 8a) and
 `matrices/dashboard-q06-dynamic-ios.cells` (iPhone), each the session anchor row and the moved rows
-byte for byte; the Mac's next sitting of these files measures the new id. If litert-community publishes
+byte for byte; the next Mac sitting with these files measures the new id. If litert-community publishes
 a re-export of the mixed INT4 file, one v0.18.0 launch's `Prefill Turn 1` line shows whether the user
 turn arrives; moving back is the same edit in reverse and a re-measurement.
 
@@ -1506,8 +1574,7 @@ files, under their own model id.
   and `matrices/q06-candidate-android-cpu.cells`: each the platform's session anchor row of `dashboard-text-v1.cells`,
   then the current file and the candidate in pairs with the same options (GPU short-chat, 1K, native 1024x256; CPU
   short-chat, 1K), the current file's rows byte-identical to their page source. Android is split by backend so each
-  sitting stays within an hour (the morning's six-row file of the same model took 57 min on the S26 and 63 min on the
-  Pixel 8a); each pair sits in one sitting. The Mac sitting runs the yardstick built with the entry
+  sitting has an hour budget. The six-row file took 57 min on the S26. Each pair runs in one session. The Mac sitting runs the yardstick built with the entry
   (`DD_MAC=.build/dd-mac-q06cand`).
 - Reading: the candidate counts as no slower only if, in the same set of runs, warm decode and prefill stay within
   −3 % of the current file on every device and backend, and both files pass the text check.
@@ -1515,8 +1582,7 @@ files, under their own model id.
 
 ## Qwen3 0.6B on LiteRT-LM main@b7c40ea81: a GPU-composite export, and YNNPACK on the CPU (2026-10-20)
 
-Two additions for the Qwen3 0.6B rows, measured as side-build rows on the Galaxy S26 and the Pixel 8a,
-one CPU and one GPU sitting per phone; no page row moves.
+The Galaxy S26 has separate CPU and GPU lists for the Qwen3 0.6B side builds. These rows stay off the page.
 
 - The engine. PyPI litert-lm 0.18.1 (2026-10-19) ships one library per platform with the GPU accelerators linked in,
   built from a tree whose `version.bzl` says 0.18.1; no public commit carries that version (main's says 0.19.0 since
@@ -1562,9 +1628,9 @@ one CPU and one GPU sitting per phone; no page row moves.
   `Qwen3-0.6B.litertlm` (lfs sha256 `c5f39b41…`), whose FULLY_CONNECTED weights YNNPACK's delegate may take where it
   refuses the block-32 INT4 file's (the 2026-10-20 logs: 339 `dot.cc` `IsTensorSupported(weights, true)` lines per
   launch). Model ids: the slinky rows `litert-community/Qwen3-0.6B/dynamic_wi4b32_afp32_ctl_slinkytf` (the same Hub
-  file: a protocol capture is named by arm, model id and task only, so a second build of one cell in one sitting needs
+  file: a protocol capture is named by arm, model id and task only, so a second build of one cell in one session needs
   its own id), the INT8 rows `litert-community/Qwen3-0.6B/dynamic_int8` (the iOS and Mac catalog id of that file; its
-  quant label is the catalog's string). Reading: YNNPACK on against off only within one build and file in that sitting.
+  quant label is the catalog's string). Reading: YNNPACK on against off only within one build and file of that sitting.
 - The context ladder (2026-10-23: XNNPACK and YNNPACK at 2K, 4K, 8K, 16K and
   32K context): E2 on the CPU rows' side build, the protocol (1,024 prefill and 256 decode tokens) at
   `context-tokens=` 2,048 / 4,096 / 8,192 / 16,384 / 32,768 (`--max_num_tokens`; E2's graph carries the export's
@@ -1610,12 +1676,7 @@ Every Android llama.cpp Gemma 4 prompt-task row before 2026-10-19 ran with think
 other arm runs Gemma 4 off (methodology/fairness-rules.md §1, `budget-mode-rule`). `llama-cli … -st`
 hands a template that can think `enable_thinking = true` unless told otherwise (b11721 and b11469 help:
 `--reasoning` defaults to `auto`, "detect from template"), and the Gemma 4 GGUF template's own default
-(off) never applied. Every stored Gemma 4 short-chat and `long-context-1024-gen256` run log from
-2026-10-05 to 2026-10-19 holds one `[Start thinking]`: 76 on the flat build (S26 and Pixel 8a, b8999 and
-b11721) and 30 on the S26's b11469-snapdragon side build (`llama.cpp-npu` / `llama.cpp-gpu`). On short-chat the 128-token budget can run out inside the thought:
-the Pixel 8a's E2B reply of 2026-10-19 is "Here's a thinking process that leads to the suggested
-explanation: …" with no answer in the budget. The flat build's records hold no prompt-token count and no
-reply text (the reply is in the run log), so the page did not show it. Qwen3 thinks on every arm (the
+(off) never applied. On the S26, 30 short-chat and long-context runs of the b11469-snapdragon side build logged `[Start thinking]`. The short-chat budget can run out before an answer. On the flat build the page could not show the thinking text because the records contain neither a prompt-token count nor a reply. Check the run log for the reply. Qwen3 thinks on every arm (the
 template's default) and its rows do not change; llama-bench rows (`native-benchmark-1024x256`) have no
 prompt and no chat template and do not change either.
 
@@ -1626,9 +1687,7 @@ llama.cpp prompt record now says which: `conditions.thinking` `false` (Gemma 4) 
 (the rest), and `conditions.chatMode` "single-turn, GGUF template, enable_thinking=false (-st
 --chat-template-kwargs)" or, as before, "single-turn template default (-st)".
 
-Cells re-measured, page cells first, one job-route sitting per file: the Pixel 8a's E2B short-chat and
-1K from `matrices/dashboard-llama-thinkoff-android.cells` (its E4B rows keep their exclude-on); the
-S26's from four files of one model each, so that each sitting stays short: `-s26-e2b` and `-s26-e4b` (llama.cpp, short-chat and 1K), `-s26-side-e2b` and
+The S26 lists separate the two models and the two builds: `-s26-e2b` and `-s26-e4b` (llama.cpp, short chat and 1K), `-s26-side-e2b` and
 `-s26-side-e4b` (`llama.cpp-npu` / `llama.cpp-gpu` short-chat), all `matrices/dashboard-llama-thinkoff-*.cells`
 with the Android anchor row first. `matrices/dashboard-llama-thinkoff-ladder-android.cells` lists the
 rest: the side build's E2B / E4B 1K rows (page cells, by hand as in the weekly set) and the S26's 2K
@@ -1641,7 +1700,7 @@ The page's MLX Gemma 4 rows (the Mac and iPhone short-chat and `long-context-102
 `matrices/dashboard-text-v1.cells` and the 1K rows of `dashboard-longctx1024-v1.cells`) run
 `mlx-community/gemma-4-{e2b,e4b}-it-qat-OptiQ-4bit`; mlx-community also has
 bundles with far more downloads, `gemma-4-{e2b,e4b}-it-4bit` and `gemma-4-{E2B,E4B}-it-qat-mobile`. The three
-families were measured on the Mac in one sitting and the file follows the rule below. Download counts and
+families were measured on the Mac in one session and the file follows the rule below. Download counts and
 bytes are listed for the record; they are not read as speed.
 
 Rule. The page's MLX Gemma 4 file is of the QAT class, the class of the page's comparison partner (the
@@ -1928,26 +1987,6 @@ sitting on the v0.19.0 pin the 1.7B CPU cells and both 4B cells run other bytes 
 cells' `Qwen3-1.7B_dynamic_wi4b32_afp32.litertlm` did not change (1,187.0 / 38.80 on the protocol, in its own hold
 that day).
 
-## Qwen3 1.7B and 4B GPU-composite files on LiteRT-LM 0.19.0, Pixel 8a (2026-10-29, 2026-11-02, 2026-11-03, 2026-11-05)
-
-On the Pixel 8a with the wheel and harness of the S26 section above (console logs only, no records:
-`results/raw/2026-10-29-t1c-qwen3-0190-p8a-android/`), `Qwen3-1.7B_dynamic_wi8_afp32_gpu_composites.litertlm` built
-the OpenCL engine with every node on the GPU and ran the protocol 1024 / 256 at 753.9 / 14.83 tok/s (prefill /
-decode, median over 3 processes), against 251.8 / 9.01 for `Qwen3_1.7B.litertlm` in the same hold;
-`Qwen3-1.7B_dynamic_wi4b32_afp32.litertlm`, the file of this phone's 1.7B GPU cells, ran 271.3 / 19.46 that day.
-`Qwen3-4B_dynamic_wi4b32_afp32_gpu_composites.litertlm` reaches the run's memory limit there (MemAvailable under
-400,000 kB): the lowest read was under that line in three of its five GPU processes and just above it in two, and
-every GPU process built its engine. The guard stopped the process on 2026-11-02 2 s after the benchmark's session was
-created (as on a Developer Device Platform Pixel 8a in a 2026-10-16 run with a GPU-composite 4B export), and on 2026-11-03, with background
-apps stopped first, after one finished run, 3 s after the second run's session was created. On 2026-11-05
-(`results/raw/2026-11-05-t1c-qwen3-0190-p8a-4b-cached-android/`), with background apps stopped before each process, one
-cold process and one reading its caches ran their 3 runs, median 104.6 / 8.74 tok/s, and the guard stopped a second
-process reading the caches inside its first run. That median is not a steady rate: the decode figure moved about 40 %
-inside each process, past this repo's spread-rule bar, and the CPU ceilings were 44–70 % below their maxima at their
-end. Its CPU process of 2026-11-03 ran the protocol under the same guard at 16.7 / 4.89 tok/s (median of 3 runs), a
-sustained figure: the CPU ceilings were 22–60 % below their maxima at its end, past this repo's cpu-cap line. The
-Pixel 8a's Qwen3-4B rows stay out (section "Per-device exclusion").
-
 ## Windows column (2026-11-05)
 
 `matrices/dashboard-windows-v1.cells`, one laptop (Core Ultra 9 386H, RTX 5080 Laptop), Gemma 4 E2B / E4B and Qwen3
@@ -2049,6 +2088,57 @@ within 3.6 % either way on `llama.cpp-gpu` and `litert-lm-gpu-igpu`, and the col
 rows in both of their pairs (by 4.0 to 48.1 %): a GPU row's later sitting can read lower for the wait alone, on the
 same machine.
 
+## Linux column (2026-12-23)
+
+`matrices/dashboard-linux-v1.cells`: the Windows column's models on the CPU of a Linux x86-64 machine, each file at a
+named Hub commit, platform `linux`, measured once a week by the machine's own firing (`scripts/linux_week.py`; the device entry
+`linux-cpu` of `ops/dashboard-v1/schedule.json` names the CPU model the column stands for, and nothing is measured on another).
+
+- **Engines:** llama.cpp's release archive and LiteRT-LM's Python package, from `ops/linux-engines.json` with their SHA-256
+  (`scripts/linux_engines.py --register ENGINE TAG` adds a release). A `beside=TAG` row runs that registered release right before
+  or after the pinned row it copies, pinned first on one row and new first on the next; `version-trigger` writes these rows. A new
+  release that fails is a line of the campaign's `HOST.json` and never holds the pinned rows up: its row is left out when the
+  pinned rows still to come, measured by the longest launch so far, would no longer have their time.
+- **Tasks:** `native-benchmark-1024x256` and `short-chat` for both engines. LiteRT-LM's short chat is one message in a new
+  conversation of its Python package on one engine, read in one prompt pass (`metrics.prefillTurns`; another number is refused);
+  its first token is read from the engine's clock, from the message on (`metrics.firstTokenLatencyMS`), and its first text,
+  which can be some tokens later, stands beside it (`firstTextLatencyMS`). `metrics.firstStepAtMostMS` on both tasks: the time to
+  the first token less the prompt's. llama.cpp's first token is the end of its prompt clock, which starts behind its chat
+  template and tokenizer; LiteRT-LM's time holds both. The two are shown and have no order.
+- **Launch:** one process, one cold run and three warm ones, on the physical cores of one socket. Every row has two launches: the list
+  runs forward, then backward, so that the engines take turns. The number of a launch is the middle one of its three warm runs, the
+  column's number the middle one of its launches (of two: their mean). A second launch that has no time left is left out, the short
+  chats' first; a row with one launch has no order beside another.
+- **Threads:** llama.cpp runs on its own default number, one per physical core, here 8 (a row without the word). LiteRT-LM runs on 6
+  (`cpu-threads=6` on its rows) and not on its own default of 4, because it does the whole 1,024/256 task faster with them: in 7.8 s
+  instead of 8.7 on Qwen3 0.6B and in 8.8 s instead of 9.2 on Gemma 4 E2B (measured on this machine on 2026-12-23, two launches
+  each). With 8 threads it took 7.9 and 8.7 s. The prompt is read 30 to 39 % faster with 6, the reply itself comes 1 to 3 % slower.
+  The short chats run on 6 as well and were not tried separately. llama.cpp took longer with 4 and with 6 threads than with its own
+  8 on both models.
+  Another number of threads is another way of measuring, so the rows of both engines begin a new series with it. The runner passes
+  both numbers and keeps both engines to one hardware thread of each physical core. The Windows column's LiteRT-LM runs on 4
+  threads; its text rows are cold.
+- **Alone:** the machine is not used for this list alone. A launch starts after three one-second readings in a row with
+  at most 0.25 cores in use. While it runs, all CPU time that is neither the engine's nor the runner's is read twice a second, with
+  the CPUs the engine may use. The prefill and the decode of a run are judged apart, each on its own time: a launch is set aside and
+  repeated, at most three times, when one of them had more than 0.25 cores of other work beside it on average, when the readings
+  cover less than three quarters of it, or when the engine could use other CPUs than the record names. A phase shorter than a second
+  is judged on the second it ends with. Each record carries `othersCoresPrefill` and `othersCoresDecode`, `othersCores` for the
+  whole run with the load before it, the highest reading as `othersCoresPeak`, and the clock (`cpuMHzMedian`). Why 0.25: with
+  0.3 to 0.4 cores beside them, runs on this machine lost up to 3.5 % of their decode speed, and one with 0.2 to 0.3 beside its
+  prefill 13.5 % of that.
+  One list at a time: another one on this machine ends at once and says who is at work; the same one, started a second time, waits
+  for the first start's end.
+- **What a record names:** the model file's SHA-256 (`model.sha256`), the engine's release and its SHA-256, the way of measuring
+  (`metrics.harnessStamp`, a new word whenever the runner measures in another way or an engine gets another number of threads) and the system with its build
+  (`device.systemVersion`, `systemBuild`, `systemDistribution`). llama.cpp's own log (`-lv 4`) names its threads, the CPU's
+  features, the packed weights and the cache.
+- **Anchor:** the first two Qwen3-0.6B benchmark rows open the list, so their second launches close it. The session is admitted
+  when they read within `drift_pct` of their start and, on the same release and the same way of measuring, within `session_pct`
+  of the last admitted session.
+- **A row without a number:** the list is posted with the rows it has, and measured a second time at the week's next slot. The
+  ledger line names how many rows have no number and the first one's reason.
+
 ## llama.cpp protocol rows: two launches per run (2026-11-16)
 
 On an attached phone, a llama.cpp `native-benchmark-<P>x<D>` run is two llama-bench launches (`android/bench/run_cell.py`
@@ -2056,8 +2146,7 @@ On an attached phone, a llama.cpp `native-benchmark-<P>x<D>` run is two llama-be
 the decode launch, `llama-bench -m <model> -t 4 -p 0 -n 256 -d 1024 -o json`. The cooldown is the one the runner keeps
 before the row's launches (`run_campaign.launch_cooldown`): the row's `cooldown=`, else `COOLDOWN` (120 s), and
 `COOLDOWN` in round mode. With `-d 1024` llama-bench fills a 1024-token context before each repetition's timer starts,
-so the 256 tokens are timed on top of that context. The GPU / NPU side build (`b11469-snapdragon`) runs the same two
-launches with its own flags on both (`-t <its script's> -ngl 99 [-ub 1024] --device GPUOpenCL | HTP0`). Before, a run was one
+so the 256 tokens are timed on top of that context. Each GPU or NPU side build (`<tag>-snapdragon`) runs the same two launches with its own flags on both (`-t <its script's> -ngl 99 [-ub 1024] --device GPUOpenCL | HTP0`). Before, a run was one
 launch, `-p 1024 -n 256`: llama-bench ran its prefill test and then its decode test in one process, and the decode test
 started from an empty context (`n_depth` 0). The protocol names LiteRT-LM's `benchmark()` entry
 (`methodology/protocol-gemma4.md`, "The spec"), which runs one conversation: the 1024-token prefill, then the 256-token
@@ -2086,3 +2175,28 @@ rate: the one with a whole pass before it (`methodology/fairness-rules.md` same-
 records the same way from their logs (`bench_pass`, `prefill_tps_mean`, `decode_tps_mean`), so `harnessStamp` does not
 change and a series is not cut. In the one-launch records above, the decode test follows six
 prompts of 1,024 tokens, and `bench_pass` reads `decode 2 of 5 after 5 prompt passes`.
+
+## Two apps on the iPhone
+
+The iPhone app holds one version of each engine, and the phone holds one of the bench's apps at a time: a new version is measured
+beside the pinned one by changing the app twice in one run.
+
+- **The apps.** `scripts/build_ios_apps.py` builds the app with the pinned engines of environment.lock.json and, from the same commit
+  with the same Xcode, one with a single engine at another version. Each has a number of its own (`CFBundleVersion`, 20261224.1),
+  which the phone reports and every record carries (`device.appBuild`), and keeps LiteRT-LM's caches in a folder of its own.
+- **The sitting.** `scripts/iphone_beside.py sit` runs the short list (matrices/iphone-beside-v1.cells) in four blocks: pinned new new
+  pinned. Every row gets the order old new new old, as a pair on the Mac, and is closed by the same rules: each launch passes the
+  gate, the two launches of one version agree within 5 %, and nothing but the engine differs in the records. Before each block one
+  launch per model counts for nothing, then the phone rests as long as before a row. Only rows whose four launches end in time run.
+- **What it leaves.** The campaign folder has `compare.json`, so the summary takes no number from it. The pairs are in
+  `beside_pairs.json`, in the form the Mac's have.
+- **The way back.** `scripts/iphone_app.py` writes a note before the first install and takes it away when the phone has said that
+  the week's app is back. Whoever takes the phone and finds the note brings the week's app back first, or does not start. The way
+  back waits for nothing; the other installs wait at most five minutes for a measurement of the computer to end.
+- **In the weekly job.** With `"beside": {"cells": ..., "until": "HH:MM", "sittings": N}` in the phone's entry of
+  ops/dashboard-v1/schedule.json, a morning whose list ends early enough goes on with the newest app of an engine, until each row
+  has N pairs. An iPhone row in a cells file takes no `beside=`.
+
+After a new app for the week: `python3 scripts/iphone_app.py weekly --device UDID --number NUMBER`. For an app without a number, which
+is told by its place on the phone alone, `--app PATH.app`; `--tell FILE` then keeps the output of its last install, which names that
+place, where another program looks for it.

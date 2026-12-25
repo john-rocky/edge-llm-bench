@@ -16,11 +16,9 @@
 - Check: `./bench doctor --platform ddp` (gcloud and its sign-in, `huggingface_hub`, who pays, the engine files) and `./android/ddp/selftest.py` (no network, nothing billed; 17 s).
 - Dry run, nothing billed: `./bench matrix matrices/dashboard-text-v1.cells --ddp akita-35 --dry-run --project <your project> --bucket gs://<your bucket>`.
   Its line that starts with `{"summary"` says how many jobs and sessions the run has and, as `deviceMinutes`, how many minutes of phone
-  time by its estimate. You pay Google's price for each minute ([docs/cloud-week.md](cloud-week.md#what-it-costs)). On 2026-12-24 it
-  planned 261.5 minutes, 20 jobs in 3 sessions, with the files above, and 376.1 minutes, 29 jobs in 4 sessions, with llama.cpp's
-  build in place too (step 6): about 22 and 31 dollars at 0.083 a minute.
+  time by its estimate. You pay Google's price for each minute ([docs/cloud-week.md](cloud-week.md#what-it-costs)). Another build beside the first makes the estimate longer.
 - Run, billed to your project: the same command without `--dry-run`.
-- A first check of one job and two runs: the same command on `matrices/ddp-first-run.cells` (7 min from the command to the records on 2026-10-16).
+- A first check of one job and two runs: the same command on `matrices/ddp-first-run.cells`.
 - Read: the records in `results/raw/<date>-ddp-akita-35-android/app-path-android/*.json`; in `results/summary/device-runs.csv` their device is `Pixel 8a (DDP akita-35)`.
 - More: "Step by step" below (the dry run, the cost, what this route does not carry).
 
@@ -45,6 +43,8 @@ Android SDK.
   (in a pipe or a file only where the name was read). A run that names none ends
   there: the project gcloud is set to does not pay unasked.
   (`BENCH_DDP_PROJECT` and `BENCH_DDP_BUCKET`, the older names, still work.)
+  For runs that a timer starts, `cloud_project` and `cloud_bucket` in `ops/local-paths.json`, a file git ignores
+  ([dashboard-autopilot-v1.md](dashboard-autopilot-v1.md), "Who pays").
 - A Cloud project where the Device Run API is enabled
   (`gcloud services enable devicerun.googleapis.com --project <your project>`),
   your account allowed to create sessions there, and a bucket in it you can
@@ -121,9 +121,7 @@ the bucket does not hold yet (content-addressed under
 `automation/inputs/edge-llm-bench/`), creates one Device Run session per 8
 jobs, polls it every 30 s until it finishes, pulls the session's output from
 the bucket, replaces the lab network's identifiers in the pulled logcats, and
-writes the records (one per run; two for a 1K run, its cold and its warm
-iteration). On 2026-10-15, when the file made 8 jobs, the session took 37 min on
-`akita-35`; its 8 jobs ran side by side on 8 units.
+writes the run records. Check the pass labels for each launch. With two-pass text runs enabled, LiteRT-LM and llama.cpp can write both a first and a second pass for short chat as well as for the 1K task (`run_cell.counts_second_pass`). Jobs in one session can run at the same time on different phones. Check the unit on each record.
 
 **5. Where the rows land.** `results/raw/<date>-ddp-<id>-android/app-path-android/`
 (the records, `*.json`, beside their raw logs) and `results/raw/<date>-ddp-<id>-android/ddp/`

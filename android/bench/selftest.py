@@ -98,8 +98,8 @@ def mp(p):
     return p.replace(DEV, os.path.join(STATE, "dev"))
 
 
-# the Pixel 8a's cpufreq policies: name, cpuinfo_max_freq (kHz), related_cpus
-POLICIES = [("policy0", 1704000, "0 1 2 3"), ("policy4", 2367000, "4 5 6 7"), ("policy8", 2914000, "8")]
+# synthetic cpufreq policies: name, cpuinfo_max_freq (kHz), related_cpus
+POLICIES = [("policy0", 1800000, "0 1 2 3"), ("policy4", 2400000, "4 5 6 7"), ("policy8", 3000000, "8")]
 
 
 def probe_caps():
@@ -377,7 +377,7 @@ def engine(cmd):
         print("    Decode Turn 1: Processed 128 tokens in 1.2s duration.")
         print("      Decode Speed: %%s tokens/sec." %% d)
         print("INFO: [accelerator_registry.cc:43] DestroyAccelerator: ptr=0xb400007b8f206890, name=NpuAccelerator")
-    elif "/ortgenai-0.17.0-p2/ortgenai_run " in cmd:
+    elif "/ortgenai-0.17.0-p2-ort1.32.0/ortgenai_run " in cmd:
         # android/ortgenai/ortgenai_run.cpp's output contract; threads= stands for a key the
         # parser does not know (kept whole in conditions.engineReport)
         budget = int(re.search(r" -g (\\d+)", cmd).group(1))
@@ -386,12 +386,12 @@ def engine(cmd):
         print("ORTGENAI prompt_tokens=%%d gen_tokens=%%d prefill_ms=50.000 ttft_ms=50.250 "
               "decode_ms_total=1000.000 decode_tps=%%s stop=budget max_length=%%s peak_rss_kb=1328524 "
               "seq_tokens=%%d last_token=40 load_ms=1400.000 generator_ms=100.000 chat_template=model "
-              "ort_version=1.30.0 threads=default"
+              "ort_version=1.32.0 threads=default"
               %% (prompt, budget, d, re.search(r" -ml (\\d+)", cmd).group(1), prompt + budget))
-        print("ORTGENAI_LIBS " + " ".join(DEV + "/ortgenai-0.17.0-p2/" + n for n in
+        print("ORTGENAI_LIBS " + " ".join(DEV + "/ortgenai-0.17.0-p2-ort1.32.0/" + n for n in
                                           ("libmat.so", "libonnxruntime-genai.so", "libonnxruntime.so")))
         print("[OUTPUT BEGIN]" + ON_TASK + "[OUTPUT END]")
-    elif "/ortgenai-0.17.0-p2/model_benchmark " in cmd:
+    elif "/ortgenai-0.17.0-p2-ort1.32.0/model_benchmark " in cmd:
         # upstream benchmark/c v0.17.0's report of one measured iteration (-r 1 -w 0): the
         # prefill block holds one AppendTokenSequences call of -l ids, sampling one pick, and
         # generation -g - 1 forward steps; a -g of 300 stands for a generator that stopped
@@ -468,6 +468,10 @@ def engine(cmd):
         print("EXIT_CODE=%%d" %% et_engine(cmd))
         return 0
     else:
+        broken = os.path.join(STATE, "broken_engine")       # "<part of the command> <exit code>": that engine ends so and says nothing
+        if os.path.exists(broken) and open(broken).read().split()[0] in cmd:
+            print("EXIT_CODE=" + open(broken).read().split()[1])
+            return 0
         if "/litert_lm_advanced_main " in cmd and "--input_prompt_file=" in cmd:
             print("I0000 00:00:1.000000 1 litert_lm_lib.cc:1612] Running single-turn conversation")
             print("[thought] " + ON_TASK + "[/thought]")
@@ -534,6 +538,8 @@ def shell(cmd):
         print({"ro.product.model": "FakePhone",
                "ro.build.version.release": "16",
                "ro.build.version.security_patch": "2026-08-05",
+               "ro.build.id": "FAKE1.260805.001",
+               "ro.build.version.incremental": "4711",
                "ro.soc.model": "FakeSoC",
                "ro.product.device": "fake"}.get(cmd.split()[1], ""))
         return 0
@@ -910,7 +916,7 @@ NPU_REGISTERED = [
 CPU_LLAMA_KEYS = {
     "legacy": "schemaVersion id runtime engineVersion engineArtifact model.id model.quantization "
               "model.file model.sha256 model.bytes task timestamp device.modelIdentifier device.systemName "
-              "device.systemVersion device.securityPatch device.soc device.product device.batteryLevel "
+              "device.systemVersion device.securityPatch device.systemBuild device.soc device.product device.batteryLevel "
               "device.batteryState conditions.sampler conditions.cpuAffinity conditions.cpuSetupForm conditions.engineCommand conditions.cpusAllowedList "
               "conditions.cpuMaxFreqMHz conditions.contextTokens conditions.chatMode conditions.thinking "
               "conditions.thermalRawStatus conditions.thermalRawStatusFinal "
@@ -922,7 +928,7 @@ CPU_LLAMA_KEYS = {
               "provenance.harness provenance.rssBasis provenance.modelShaSource".split(),
     "round": "schemaVersion id runtime engineVersion engineArtifact model.id model.quantization "
              "model.file model.sha256 model.bytes task timestamp device.modelIdentifier device.systemName "
-             "device.systemVersion device.securityPatch device.soc device.product device.batteryLevel "
+             "device.systemVersion device.securityPatch device.systemBuild device.soc device.product device.batteryLevel "
              "device.batteryState conditions.sampler conditions.cpuAffinity conditions.cpuSetupForm conditions.engineCommand conditions.cpusAllowedList "
              "conditions.cpuMaxFreqMHz conditions.contextTokens conditions.chatMode conditions.thinking "
              "conditions.thermalRawStatus conditions.thermalRawStatusFinal "
@@ -998,8 +1004,7 @@ def check_hub_blob_sha():
     """run_cell.hub_blob_sha: a hub-cache LFS blob is named by its sha256 (models--*/blobs/<sha256>, reached
     through the snapshot's link); that name counts also when the blob is a link into the store all repos
     share, whose own names are another hash (blobs/<2 hex>/<name>); a small file's git-sha1 blob and a
-    64-hex name outside a blobs dir (a side-loaded file) are hashed instead (None). 2026-11-10: the
-    per-launch hash of GGUFs on a saturated USB HDD took the Pixel 11 Pro's sitting past release_by."""
+    64-hex name outside a blobs dir (a side-loaded file) are hashed instead (None)."""
     sys.path.insert(0, os.path.join(ROOT, "android", "bench"))
     import run_cell
     top = tempfile.mkdtemp(prefix="hub-blob-sha-")
@@ -1337,6 +1342,8 @@ def check_captures():
     print("--- campaign A (clean capture, firstEver detection)")
     rc, out_text_a = run_campaign_out(env, cells_a)
     ok(rc == 0, f"campaign A exits 0 (got {rc})")
+    builds = {r["device"].get("systemBuild") for _, r in records(os.path.join(raw_root, "selftest-a", "app-path-android"), "")}
+    ok(builds == {"FAKE1.260805.001/4711"}, f"every record names the build of the phone's system ({builds})")
     ok("gate plan: re-run 0 of 1 payload cells (" in out_text_a and "gate ahead: " not in out_text_a,
        "the gate plan line names no re-run for a clean payload, and no gate ahead line comes before it "
        "(the dashboard job's release estimate reads both)")
@@ -1344,6 +1351,11 @@ def check_captures():
     out_a = os.path.join(raw_root, "selftest-a", "app-path-android")
     lit = records(out_a, "litert-lm-gpu_")
     lla = records(out_a, "llama.cpp_")
+    with open(os.path.join(out_a, "session_provenance.txt")) as fh:
+        named = fh.readline().split()
+    with open(cells_a) as fh, open(os.path.join(os.path.dirname(out_a), "list.cells")) as copy:
+        ok("cells=list.cells" in named and copy.read() == fh.read(),
+           f"a list from outside the checkout is named by its copy beside the records, never by its folder (got {named})")
     ok(len(lit) == 2, f"2 litert records (got {len(lit)})")
     ok(len(lla) == 2, f"2 llama records (got {len(lla)})")
     if len(lit) == 2:
@@ -1586,7 +1598,6 @@ def check_captures():
     # --- campaign B2: the bundle was deleted from the device (storage
     # rotation between split sessions) while its marker survived; the
     # re-push must drop the marker so run 1 is labelled firstEver again
-    # (Pixel 8a 2026-09-07: markers outlived 7 of their 10 bundles)
     for f in glob.glob(os.path.join(dev, "models", "*fake_model.litertlm*")):
         os.remove(f)
     schedule([25.2, 24.9])
@@ -1608,8 +1619,7 @@ def check_gate_and_endurance():
     tmp, state, dev, raw_root, env, schedule, litert_model, gguf_model = phone(started=False)
 
     # --- campaign B3: a collapse the slowest/median test cannot see, then a
-    # uniformly slow retry (Pixel 8a 2026-09-08/09: 4.9 then 1.6 / 1.4 in one
-    # capture; the block re-run 1.3 / 0.9 / 1.3 after 5.2 / 5.3 / 2.5) ------
+    # uniformly slow retry.
     cells_b3 = os.path.join(tmp, "b3.cells")
     with open(cells_b3, "w") as fh:
         fh.write(f"android litert-lm fake/model short-chat runs=3 "
@@ -2030,9 +2040,9 @@ def check_rounds():
     ok(rc == 0, f"campaign G exits 0 (got {rc})")
     out_g = os.path.join(raw_root, "selftest-g", "app-path-android")
     lla_g = records(out_g, "llama.cpp_")
-    uncapped = {"policy0": {"min": 1704, "start": 1704, "hw": 1704, "cpus": "0-3"},
-                "policy4": {"min": 2367, "start": 2367, "hw": 2367, "cpus": "4-7"},
-                "policy8": {"min": 2914, "start": 2914, "hw": 2914, "cpus": "8"}}
+    uncapped = {"policy0": {"min": 1800, "start": 1800, "hw": 1800, "cpus": "0-3"},
+                "policy4": {"min": 2400, "start": 2400, "hw": 2400, "cpus": "4-7"},
+                "policy8": {"min": 3000, "start": 3000, "hw": 3000, "cpus": "8"}}
     ok(len(lla_g) == 2 and all(r["conditions"].get("cpuMaxFreqMHz") == uncapped
                                and "protocolFlags" not in r["conditions"] for _, r in lla_g),
        f"uncapped runs: cpuMaxFreqMHz = every policy's min at its hw maximum, no protocolFlags "
@@ -2056,8 +2066,7 @@ def check_caps_and_ort():
     rc = run_campaign(dict(env, CAMPAIGN="selftest-before"), cells_before)
     ok(rc == 0, f"the campaign before H exits 0 (got {rc})")
 
-    # --- campaign H: the charging Pixel 8a of 2026-10-07 (policy4 = the A715 cores the
-    # llama.cpp arm runs on, 2367 -> 1418 MHz 20-30 s into a run, thermal status 0).
+    # --- campaign H: thermal nominal with a cap on the worker cores.
     # Launch 2 is capped on policy4: flagged cpu-capped, its record and rate kept, the
     # campaign not failed; launch 3 is capped on policy0 only, cores the engine was not
     # allowed on: no flag. Then build_summary and arm_row: the capped run is a row
@@ -2068,7 +2077,7 @@ def check_caps_and_ort():
     with open(cells_h, "w") as fh:
         fh.write(f"android llama.cpp fake/gguf short-chat runs=3 file={gguf_model}\n")
     schedule([20.0, 15.0, 19.5])
-    json.dump([{}, {"ticks": [{}, {"policy4": 1418000}, {"policy4": 1572000}]},
+    json.dump([{}, {"ticks": [{}, {"policy4": 1440000}, {"policy4": 1572000}]},
                {"ticks": [{}, {"policy0": 1425000}, {}]}], open(os.path.join(state, "cpu_runs.json"), "w"))
     env_h = dict(env, CAMPAIGN="selftest-h", BENCH_RAW_ROOT=os.path.join(sum_root, "results", "raw"))
     print("--- campaign H (policy4 capped in run 2, policy0 in run 3 -> one cpu-capped run, counted in arm_row's pool)")
@@ -2080,18 +2089,18 @@ def check_caps_and_ort():
     ok(flags_h == [None, ["cpu-capped"], None],
        f"only the run capped on the engine's cores is flagged cpu-capped (got {flags_h})")
     ok(len(lla_h) == 3
-       and lla_h[1][1]["conditions"].get("cpuMaxFreqMHz", {}).get("policy4") == {"min": 1418, "start": 2367, "hw": 2367, "cpus": "4-7"}
-       and lla_h[2][1]["conditions"].get("cpuMaxFreqMHz", {}).get("policy0") == {"min": 1425, "start": 1704, "hw": 1704, "cpus": "0-3"}
+       and lla_h[1][1]["conditions"].get("cpuMaxFreqMHz", {}).get("policy4") == {"min": 1440, "start": 2400, "hw": 2400, "cpus": "4-7"}
+       and lla_h[2][1]["conditions"].get("cpuMaxFreqMHz", {}).get("policy0") == {"min": 1425, "start": 1800, "hw": 1800, "cpus": "0-3"}
        and lla_h[1][1]["metrics"]["decodeTokensPerSecond"] == 15.0,
        "the capped run keeps its record and rate; each run records its policies' start and lowest cap")
     gate_h = os.path.join(out_h, "THERMAL_GATE.txt")
     gate_h = open(gate_h).read().splitlines() if os.path.exists(gate_h) else []
     ok(len(gate_h) == 1 and gate_h[0].startswith("cpu-capped llama.cpp_fake_gguf_short-chat_")
-       and gate_h[0].endswith("policy4 min 1418/2367 MHz (cpus 4-7)")
+       and gate_h[0].endswith("policy4 min 1440/2400 MHz (cpus 4-7)")
        and not os.path.exists(os.path.join(out_h, "FAILURES.txt")),
        f"one THERMAL_GATE.txt line for the capped run, nothing in FAILURES.txt: {gate_h}")
     with open(os.path.join(state, "cpu_probe.json"), "w") as fh:
-        json.dump({"policy4": 2130000}, fh)
+        json.dump({"policy4": 2160000}, fh)
     cells_h2 = os.path.join(tmp, "h2.cells")
     with open(cells_h2, "w") as fh:
         fh.write(f"android llama.cpp fake/gguf short-chat runs=1 file={gguf_model}\n")
@@ -2109,12 +2118,11 @@ def check_caps_and_ort():
                                 for _, r in lla_h2)
        # the wait is counted in whole seconds: a busy host reads 2 s or more for the 1 s it was given
        and re.search(r"cpu cap gate timeout after [1-9]\d*s", gate_h2)
-       and "ran anyway: policy4 2130/2367 MHz" in gate_h2,
+       and "ran anyway: policy4 2160/2400 MHz" in gate_h2,
        f"a launch that starts capped waits CPUCAP_WAIT, runs, carries both flags: "
        f"{[r['conditions'].get('protocolFlags') for _, r in lla_h2]} {gate_h2.splitlines()[:1]}")
-    # H3: LiteRT-LM widens its own affinity from the launch mask to 4-8 (the X3 core)
-    # mid-launch on the Tensor G3: cpusAllowedList is the last read, and a cap on policy8,
-    # outside the llama.cpp arm's mask, flags this run
+    # H3: the fake engine widens its affinity mid-launch. Save the last read and
+    # flag a cap on a newly allowed core outside the original launch mask.
     cells_h3 = os.path.join(tmp, "h3.cells")
     with open(cells_h3, "w") as fh:
         fh.write(f"android litert-lm fake/model short-chat runs=1 backend=gpu file={litert_model}\n")
@@ -2128,18 +2136,17 @@ def check_caps_and_ort():
     lit_h3 = records(os.path.join(sum_root, "results", "raw", "selftest-h3", "app-path-android"), "litert-lm-gpu_")
     got_h3 = [(r["conditions"].get("cpusAllowedList"), r["conditions"].get("protocolFlags"),
                r["conditions"].get("cpuMaxFreqMHz", {}).get("policy8")) for _, r in lit_h3]
-    ok(got_h3 == [("4-8", ["cpu-capped"], {"min": 2000, "start": 2914, "hw": 2914, "cpus": "8"})],
+    ok(got_h3 == [("4-8", ["cpu-capped"], {"min": 2000, "start": 3000, "hw": 3000, "cpus": "8"})],
        f"LiteRT-LM: cpusAllowedList 4-8 (the last read), policy8 capped -> cpu-capped (got {got_h3})")
     # H4: the line (2026-10-08, render_leaderboard.CPU_CAP_MAX_DROP_PCT = 15).
-    # Run 2's policy4 ceiling falls 10 % (2367 -> 2130 MHz), run 3's 30 % (-> 1657 MHz): the
-    # runner flags both, as it flags any fall (the flag is the fact); below, the summary's
-    # cpu_cap_drop_pct reads 10.0 and 30.0, and arm_row pools run 2, counted, and keeps run 3 out
+    # The runner flags both falls on policy4. arm_row counts both runs because
+    # they started with a free ceiling. The low-start case below tests exclusion.
     cells_h4 = os.path.join(tmp, "h4.cells")
     with open(cells_h4, "w") as fh:
         fh.write(f"android llama.cpp fake/gguf short-chat runs=3 file={gguf_model}\n")
     schedule([20.0, 19.0, 12.0])
-    json.dump([{}, {"ticks": [{}, {"policy4": 2130000}, {}]},
-               {"ticks": [{}, {"policy4": 1657000}, {"policy4": 1900000}]}],
+    json.dump([{}, {"ticks": [{}, {"policy4": 2160000}, {}]},
+               {"ticks": [{}, {"policy4": 1680000}, {"policy4": 1900000}]}],
               open(os.path.join(state, "cpu_runs.json"), "w"))
     env_h4 = dict(env_h, CAMPAIGN="selftest-h4")
     print("--- campaign H4 (policy4 10 % below hw in run 2, 30 % in run 3 -> both flagged cpu-capped)")
@@ -2148,7 +2155,7 @@ def check_caps_and_ort():
     lla_h4 = records(os.path.join(sum_root, "results", "raw", "selftest-h4", "app-path-android"), "llama.cpp_")
     got_h4 = [(r["conditions"].get("protocolFlags"),
                r["conditions"].get("cpuMaxFreqMHz", {}).get("policy4", {}).get("min")) for _, r in lla_h4]
-    ok(got_h4 == [(None, 2367), (["cpu-capped"], 2130), (["cpu-capped"], 1657)],
+    ok(got_h4 == [(None, 2400), (["cpu-capped"], 2160), (["cpu-capped"], 1680)],
        f"a 10 % and a 30 % fall are both flagged cpu-capped: the flag does not read the line (got {got_h4})")
 
     # --- campaign ORT: an ONNX Runtime GenAI cell pair (short-chat x2, 1K x1) on a GenAI
@@ -2156,8 +2163,10 @@ def check_caps_and_ort():
     # ends, the recipe label from the registry (BENCH_ORTGENAI_RECIPES), the ORTGENAI report
     # parsed with its unknown key kept, the witness over ortgenai_run and the three libraries
     # (the fake files hold the pinned sha256sums), the 1K text check, the socket kinds.
-    ort_pin = json.load(open(os.path.join(ROOT, "android", "engine-pins.json")))["onnxruntime-genai"]["0.17.0"]
-    ort_dir = os.path.join(dev, "ortgenai-0.17.0-p2")
+    ort_registry = json.load(open(os.path.join(ROOT, "android", "engine-pins.json")))
+    ort_label = ort_registry["android_pins"]["onnxruntime-genai"]
+    ort_pin = ort_registry["onnxruntime-genai"][ort_label]
+    ort_dir = os.path.join(dev, "ortgenai-0.17.0-p2-ort1.32.0")
     os.makedirs(ort_dir)
     for name, digest in [("ortgenai_run", ort_pin["ortgenai_run_sha256"])] + list(ort_pin["so_files"].items()):
         with open(os.path.join(ort_dir, name), "w") as fh:
@@ -2208,13 +2217,13 @@ def check_caps_and_ort():
                and r["metrics"]["firstTokenLatencyMS"] == 50.25 and r["metrics"]["stopReason"] == "length"
                and r["metrics"]["coldRun"] is True and r["metrics"].get("firstEver") is False for r in short),
        "ORT metrics: decode_tps, prompt tokens / prefill_ms, ttft_ms, budget -> length, cold, no firstEver")
-    env_ort_cmd = ("LD_LIBRARY_PATH=/data/local/tmp/llmbench/ortgenai-0.17.0-p2 ORT_LIB_PATH=/data/local/tmp/llmbench/ortgenai-0.17.0-p2/"
+    env_ort_cmd = ("LD_LIBRARY_PATH=/data/local/tmp/llmbench/ortgenai-0.17.0-p2-ort1.32.0 ORT_LIB_PATH=/data/local/tmp/llmbench/ortgenai-0.17.0-p2-ort1.32.0/"
                    "libonnxruntime.so ORT_DISABLE_TELEMETRY=1")
     cmds_ort = [ln for ln in (open(os.path.join(state, "engine_cmds")).read().splitlines()
                               if os.path.exists(os.path.join(state, "engine_cmds")) else [])
-                if "/ortgenai-0.17.0-p2/ortgenai_run " in ln]
+                if "/ortgenai-0.17.0-p2-ort1.32.0/ortgenai_run " in ln]
     ok(len(cmds_ort) == 3 and all(ln.startswith(f"cd /data/local/tmp/llmbench && {env_ort_cmd} taskset f0 "
-                                                "/data/local/tmp/llmbench/ortgenai-0.17.0-p2/ortgenai_run -i ") for ln in cmds_ort),
+                                                "/data/local/tmp/llmbench/ortgenai-0.17.0-p2-ort1.32.0/ortgenai_run -i ") for ln in cmds_ort),
        f"ORT launch: launch_env's library path and telemetry switch, then the tool by absolute path: {cmds_ort[:1]}")
     ok(len(ort_recs) == 3 and all(
         r["conditions"]["contextTokens"] == 2048 and r["conditions"]["sampler"] == "greedy"
@@ -2227,7 +2236,7 @@ def check_caps_and_ort():
         and r["conditions"]["engineReport"].get("max_length") == 2048
         and len(r["conditions"]["engineLibraries"]) == 3
         and r["conditions"].get("engineSockets") == {"unix": 1, "inet": 0}
-        and r["conditions"]["engineCommand"].startswith("/data/local/tmp/llmbench/ortgenai-0.17.0-p2/ortgenai_run -i ")
+        and r["conditions"]["engineCommand"].startswith("/data/local/tmp/llmbench/ortgenai-0.17.0-p2-ort1.32.0/ortgenai_run -i ")
         and " -ml 2048" in r["conditions"]["engineCommand"] for _, r in ort_recs),
        "ORT conditions: context 2048, greedy, telemetry off, chat mode, threads, metric definitions, the whole "
        "engine report (unknown key kept), mapped libraries, socket kinds, the engine command")
@@ -2263,9 +2272,31 @@ def check_caps_and_ort():
     ok(rc == 0 and len(bare) == 1 and not os.path.exists(ort_dev)
        and len([x for x in open(push_log).read().splitlines() if "/models/fake_ortgenai_" in x]) == len(sizes),
        "bare run_cell: one record, the folder pushed and removed at exit")
-    ok(len(bare) == 1 and bare[0][1]["engineVersion"] == ("unknown (on-device 0.17.0 ortgenai-0.17.0-p2/ortgenai_run with lib "
-                                                         "libonnxruntime.so unmatched in android/engine-pins.json)"),
+    ok(len(bare) == 1 and bare[0][1]["engineVersion"] == "unknown (" + "; ".join(
+        f"on-device {label} ortgenai-0.17.0-p2-ort1.32.0/ortgenai_run with lib libonnxruntime.so" for label in ort_registry["onnxruntime-genai"])
+       + " unmatched in android/engine-pins.json)",
        f"a libonnxruntime.so that is not the pin's stamps 'unknown' (got {bare[0][1]['engineVersion'] if bare else None})")
+    # the library of the release before the pin, beside the same tools: the library alone tells the two entries apart.
+    # By hand the run is stamped with the entry it is; in a sitting it stops before the launch
+    ort_before = ort_registry["onnxruntime-genai"]["0.17.0"]
+    ok(ort_label != "0.17.0" and {k for k in ort_pin["so_files"] if ort_pin["so_files"][k] != ort_before["so_files"][k]}
+       == {"libonnxruntime.so"} and all(ort_pin[k] == ort_before[k] for k in ("ortgenai_run_sha256", "model_benchmark_sha256")),
+       f"the ONNX Runtime pin {ort_label} differs from 0.17.0 in libonnxruntime.so alone")
+    with open(os.path.join(ort_dir, "libonnxruntime.so"), "w") as fh:
+        fh.write("sha256=" + ort_before["so_files"]["libonnxruntime.so"])
+    for sitting, want_rc in (("0", 0), ("1", 5)):
+        schedule([97.0])
+        before_out = os.path.join(tmp, f"ort-before-{sitting}")
+        got = subprocess.run([sys.executable, os.path.join(ROOT, "android", "bench", "run_cell.py"),
+                              "--runtime", "onnxruntime-genai", "--backend", "cpu", "--model-id", "fake/ortgenai",
+                              "--file", ort_folder, "--task", "short-chat", "--runs", "1", "--context-tokens", "2048",
+                              "--out", before_out, "--serial", "FAKESELF"], env=dict(env_ort, BENCH_SITTING=sitting),
+                             capture_output=True, text=True)
+        stamps = [r[1]["engineVersion"] for r in records(before_out, "onnxruntime-genai-cpu_")]
+        ok(got.returncode == want_rc and stamps == ([ort_before["engine_version"]] if sitting == "0" else [])
+           and (sitting == "0" or f"(expected {ort_label} " in got.stdout),
+           f"the library before the pin, {'in a sitting: no launch' if sitting == '1' else 'by hand: its own entry'} "
+           f"(got rc {got.returncode}, {stamps}, {got.stdout[-300:]!r})")
     with open(os.path.join(ort_dir, "libonnxruntime.so"), "w") as fh:
         fh.write("sha256=" + ort_pin["so_files"]["libonnxruntime.so"])
     # a native-benchmark-<P>x<D> row: the engine's own model_benchmark (pinned sha), forced counts
@@ -2294,7 +2325,7 @@ def check_caps_and_ort():
             nb.get("decodeForwardSteps"), nb.get("generatedTokens"), nb.get("countsMatch")) == (1, 1024, 1, 255, 256, True)
        and "protocolFlags" not in nat[0][1]["conditions"]
        and nat[0][1]["conditions"]["engineCommand"].endswith(
-           "/data/local/tmp/llmbench/ortgenai-0.17.0-p2/model_benchmark -i /data/local/tmp/llmbench/models/"
+           "/data/local/tmp/llmbench/ortgenai-0.17.0-p2-ort1.32.0/model_benchmark -i /data/local/tmp/llmbench/models/"
            "fake_ortgenai_cpu-int4-kld-block-128 -e cpu -l 1024 --use_random_tokens -g 256 -r 1 -w 0 -ml 2048")
        and "unreadable" in nat[0][1]["conditions"]["searchConfig"]
        and not any("/prompts/" in x for x in open(push_log).read().splitlines()),
@@ -2327,6 +2358,7 @@ def check_caps_and_ort():
 
     sys.path.insert(0, os.path.join(ROOT, "scripts"))
     from unittest.mock import patch
+    import beside_failures  # noqa: E402
     import build_summary
     from render_leaderboard import arm_row
     with patch.object(build_summary, "ROOT", sum_root), \
@@ -2335,9 +2367,9 @@ def check_caps_and_ort():
         path, _ = build_summary.build_device()
     rows_h = [r for r in csv.DictReader(open(path)) if r["campaign"] == "results/raw/selftest-h"]
     got_h = [(r.get("cpu_capped"), r.get("cpu_max_freq")) for r in rows_h]
-    ok(got_h == [("false", "p0 1704/1704 p4 2367/2367 p8 2914/2914"),
-                 ("true", "p0 1704/1704 p4 1418/2367 p8 2914/2914"),
-                 ("false", "p0 1425/1704 p4 2367/2367 p8 2914/2914")],
+    ok(got_h == [("false", "p0 1800/1800 p4 2400/2400 p8 3000/3000"),
+                 ("true", "p0 1800/1800 p4 1440/2400 p8 3000/3000"),
+                 ("false", "p0 1425/1800 p4 2400/2400 p8 3000/3000")],
        f"summary: cpu_capped false / true / false, cpu_max_freq min/hw per policy (got {got_h})")
     a = arm_row(rows_h)
     got_a = (a["cold_n"], a["cold_median"], a.get("cpu_capped_n"), a.get("cpu_read_n"))
@@ -2350,8 +2382,8 @@ def check_caps_and_ort():
     rows_all = list(csv.DictReader(open(path)))
     got_drop = {camp: [r.get("cpu_cap_drop_pct") for r in rows_all if r["campaign"] == f"results/raw/{camp}"]
                 for camp in ("selftest-h", "selftest-h2", "selftest-h3", "selftest-h4")}
-    ok(got_drop == {"selftest-h": ["0.0", "40.1", "0.0"], "selftest-h2": ["10.0"],
-                    "selftest-h3": ["31.4"], "selftest-h4": ["0.0", "10.0", "30.0"]},
+    ok(got_drop == {"selftest-h": ["0.0", "40.0", "0.0"], "selftest-h2": ["10.0"],
+                    "selftest-h3": ["33.3"], "selftest-h4": ["0.0", "10.0", "30.0"]},
        f"summary: cpu_cap_drop_pct per run (got {got_drop})")
     rows_h4 = [r for r in rows_all if r["campaign"] == "results/raw/selftest-h4"]
     a4 = arm_row(rows_h4)
@@ -2367,11 +2399,11 @@ def check_caps_and_ort():
        f"arm_row: a run that began under a low ceiling is out past the line, counted (cold_n, cold_median, "
        f"cpu_capped_n, cpu_capped_counted_n, cpu_read_n = {got_low})")
     # an accelerator arm (render_leaderboard.CPU_CAP_EXEMPT_ARMS, 2026-10-08):
-    # H3's LiteRT-LM GPU run, its ceiling 31.4 % down (past the line), pools, counted, its fall kept
+    # H3's LiteRT-LM GPU run, its ceiling 33.3 % down (past the line), pools, counted, its fall kept
     a3 = arm_row([r for r in rows_all if r["campaign"] == "results/raw/selftest-h3"])
     got_a3 = (a3["cold_n"], a3["cold_median"], a3["cpu_capped_n"], a3["cpu_capped_counted_n"],
               a3.get("cpu_capped_counted_max_drop"))
-    ok(got_a3 == (1, 14.8, 0, 1, 31.4),
+    ok(got_a3 == (1, 14.8, 0, 1, 33.3),
        f"arm_row: an accelerator arm's run capped past the line pools, counted (cold_n, cold_median, "
        f"cpu_capped_n, cpu_capped_counted_n, cpu_capped_counted_max_drop = {got_a3})")
     rows_ort = [r for r in csv.DictReader(open(path)) if r["campaign"] == "results/raw/selftest-ort"]
@@ -3044,35 +3076,30 @@ def check_side_builds():
     lfx = os.path.join(ROOT, "android", "bench", "testdata", "litert-lm")
     lrd = lambda name: open(os.path.join(lfx, name), encoding="utf-8").read()
     rounded = lambda m: {k: round(v, 6) for k, v in m.items()}
-    k1 = lrd("pixel8a-v0.18.0-gpu-qwen3-0.6b-long-context-1024-gen256.console.txt")
+    k1 = lrd("synthetic-v0.18-two.console.txt")
     its, k1_checks = parsers.context_prompt_results(k1, 2048, 256)
     ok([rounded(m) for m in its] == [
-        {"firstTokenLatencyMS": 510.0, "promptTokensPerSecond": 19.17, "decodeTokensPerSecond": 22.49,
+        {"firstTokenLatencyMS": 400.0, "promptTokensPerSecond": 30.0, "decodeTokensPerSecond": 32.0,
          "promptTokenCount": 9, "generatedTokenCount": 256},
-        {"firstTokenLatencyMS": 500.0, "promptTokensPerSecond": 19.71, "decodeTokensPerSecond": 24.3,
-         "promptTokenCount": 9, "generatedTokenCount": 249}]
+        {"firstTokenLatencyMS": 350.0, "promptTokensPerSecond": 36.0, "decodeTokensPerSecond": 40.0,
+         "promptTokenCount": 9, "generatedTokenCount": 240}]
        and k1_checks == {"allocationWitnessTokens": [2048], "invalidDecodeCount": 0, "protocolFlags": []},
-       f"v0.18.0 1K: two iterations from the glog-prefixed markers (the Aggregated block is not a third, "
-       f"and its medians 0.51 s / 19.44 / 23.39 fill nothing), prefill 9 / 9, decode 256 / 249 tokens, "
+       f"v0.18.0 synthetic prompt: two iterations from the glog-prefixed markers (the Aggregated block is not a third, "
+       f"and its medians fill nothing), prefill 9 / 9, decode 256 / 240 tokens, "
        f"no flag (got {its} {k1_checks})")
     k1_texts = parsers.context_prompt_texts(k1)
     ok(len(k1_texts) == 2
-       and k1_texts[0].startswith('<think>\nOkay, let\'s see. The user mentioned "radios"')
-       and k1_texts[0].endswith("It's commonly")
-       and k1_texts[0].count("It looks like you might be referring") == 1
-       and k1_texts[1].startswith("<think>\nOkay, the user is asking for help")
-       and k1_texts[1].endswith("tailor my response effectively.")
+       and k1_texts == ["<think>Plan A</think>First example.", "<think>Plan B</think>Second example."]
        and not any("litert_lm_lib.cc" in t or "Loaded OpenCL" in t for t in k1_texts),
-       f"v0.18.0 1K: each iteration's text is the engine's 'Captured model output' copy, once, "
+       f"v0.18.0 synthetic prompt: each iteration's text is the engine's 'Captured model output' copy, once, "
        f"no log line in it (got {[t[:60] + ' … ' + t[-30:] for t in k1_texts]})")
-    ok(rounded(parsers.parse_litert(lrd("pixel8a-v0.18.0-gpu-qwen3-0.6b-short-chat.console.txt"))) == {
-        "firstTokenLatencyMS": 530.0, "promptTokensPerSecond": 18.7, "decodeTokensPerSecond": 22.66,
-        "promptTokenCount": 9, "generatedTokenCount": 297},
-       "v0.18.0 short-chat (litert_lm_main, column-zero marker): the values of its stored record "
-       "(results/raw/2026-10-15-dashboard-v1-pixel8a-0180-p1-android)")
+    ok(rounded(parsers.parse_litert(lrd("synthetic-v0.18-chat.console.txt"))) == {
+        "firstTokenLatencyMS": 400.0, "promptTokensPerSecond": 30.0, "decodeTokensPerSecond": 32.0,
+        "promptTokenCount": 9, "generatedTokenCount": 256},
+       "v0.18.0 short-chat with a column-zero marker")
     # firstStepMS: the engine's own clock to the first token, past the printed (computed) time to first token
-    for backend, ttft, prefill, decode, first in (("gpu", 290, 72.60, 41.86, 423.756), ("cpu", 720, 27.20, 41.35, 37.487)):
-        log = lrd(f"pixel8a-v0.21.0-{backend}-qwen3-0.6b-short-chat.console.txt")
+    for backend, ttft, prefill, decode, first in (("gpu", 450, 47.5, 32, 100), ("cpu", 550, 38, 16, 200)):
+        log = lrd(f"synthetic-v0.21-{backend}.console.txt")
         its, checks = parsers.context_prompt_results(log, None, 128)
         reply = parsers.litert_reply(log)
         ok([rounded(m) for m in its] == [{
@@ -3935,6 +3962,8 @@ def check_pinned_builds():
     """BENCH_SITTING=1 and what an engine shows of itself: LiteRT-LM's flat and side builds (campaigns S, S2, W), llama.cpp's flat one."""
     tmp, state, dev, raw_root, env, schedule, litert_model, gguf_model = phone(started=False)
     sys.path[:0] = [os.path.join(ROOT, "scripts"), os.path.join(ROOT, "android", "bench")]
+    import beside_failures
+    import build_summary
     import run_campaign as rcmp
     import validate_cells
     cmds = os.path.join(state, "engine_cmds")
@@ -4157,6 +4186,25 @@ def check_pinned_builds():
     ok(rc == 0 and sorted(g[1:] for g in got) == sorted(one * 2),
        f"beside: both rows of the release ran, stamped v9.9.0 with the build each ran, in captures of their own "
        f"(rc {rc}, got {[g[1:] for g in got]})")
+    # a release whose engine a signal ends, or that ends with an error: its row says so in FAILURES.txt, and the summary has its line
+    with open(cells_bs, "w") as fh:
+        fh.write("\n".join([pinned[1], twins[1]]) + "\n")
+    for code, end, word in ((139, 139, "crashed"), (1, beside_failures.NO_START, "did not start")):
+        with open(os.path.join(state, "broken_engine"), "w") as fh:
+            fh.write(f"engines/v9.9.0 {code}")
+        schedule([40.0] * 8)
+        rc = run_campaign(dict(env_bs, CAMPAIGN=f"selftest-broken-{code}"), cells_bs)
+        folder = os.path.join(raw_root, f"selftest-broken-{code}")
+        with open(os.path.join(folder, "app-path-android", "FAILURES.txt")) as fh:
+            said = fh.read()
+        rows = [build_summary.as_csv_row(build_summary.device_row(path, r, {}, campaign="x"))
+                for path, r in records(os.path.join(folder, "app-path-android"), "litert-lm-cpu_")]
+        found = [(r["beside_version"], r["what"]) for r in beside_failures.of_campaign(folder, "x", rows)]
+        # its two launches: a row in turns with the pinned one is not run again
+        ok(rc == 0 and said == f"litert-lm-cpu fake/side short-chat beside=v9.9.0 context-tokens=default file={litert_model} rc={end}\n" * 2
+           and found == [("v9.9.0", word)],
+           f"beside: an engine that ends with {code} is the release's own failure, and the pinned row's runs count (rc {rc}, {said!r}, {found})")
+    os.remove(os.path.join(state, "broken_engine"))
     bs_pins["litert-lm"]["v9.9.0-pregpu"]["engine_version"] = "v9.8.0"
     json.dump(bs_pins, open(bs_pins_path, "w"))
     base = [sys.executable, os.path.join(ROOT, "android", "bench", "run_cell.py"), "--runtime", "litert-lm", "--model-id", "fake/side", "--file", litert_model,

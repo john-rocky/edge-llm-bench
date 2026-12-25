@@ -55,13 +55,16 @@ import shutil
 import signal
 import subprocess
 import sys
+import tempfile
 import time
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.join(ROOT, "scripts"))
+import beside_guard  # noqa: E402
 import dashboard_job as job  # noqa: E402
 import dashboard_post  # noqa: E402
 import hold_eta  # noqa: E402
+from render_dashboard import withdrawn_words  # noqa: E402
 from bench_common import left_out_here  # noqa: E402
 
 
@@ -80,6 +83,8 @@ def optional(name):
 
 gap_fill, held_rows, release_road, switches, plist_maker, check_fastest_forms = (
     optional(n) for n in ("gap_fill", "held_rows", "release_road", "switches", "dashboard_plists", "check_fastest_forms"))
+release_watch, check_again = optional("release_watch"), optional("check_again")
+changed, count_moves = optional("changed"), optional("count_moves")
 
 MORNING = os.path.join(job.LOG_DIR, "morning")
 UNREAD = {}         # what the check wanted to read and could not, and why: {file, or the name of the source: words}. One finding each
@@ -146,9 +151,11 @@ def local_keys():
     """Lets the job read this computer's keys, or, while ops/local-paths.json cannot be read or is gone, the copy the last whole report kept of it:
     the way a person is called stands in that file, and so do the phones and timers that are off on purpose."""
     kept, job.LOCAL_PATHS = os.path.join(MORNING, "local-paths.json"), os.path.join(ROOT, "ops", "local-paths.json")
-    if read_json(job.LOCAL_PATHS, {}) or not read_json(kept, {}):
+    keys, old = read_json(job.LOCAL_PATHS, {}), read_json(kept, {})
+    if not old or keys and (isinstance(keys.get("morning_call"), str) or not old.get("morning_call")):
         return
-    UNREAD.setdefault("ops/local-paths.json", "it holds no key" if os.path.exists(job.LOCAL_PATHS) else "it is gone")
+    UNREAD.setdefault("ops/local-paths.json", "it is gone" if not os.path.exists(job.LOCAL_PATHS) else "it holds no key" if not keys else
+                      'it lost "morning_call", the way a person is called ("morning_call": "" when that is meant)')
     job.LOCAL_PATHS = kept
 
 
@@ -166,7 +173,7 @@ TOO_LATE = "no run left fits before the phone is given back"
 NOT_SENT = "not sent out"
 SIGNED_OUT = re.compile(r"gh auth login|HTTP 401|Bad credentials")
 STANDING_DAYS = 3       # so many mornings after its first one a finding that a person was called for counts as taken up by nobody
-STANDS = ("date", "hand", "held", "pin", "plan", "release", "request", "word")     # kinds that stand by their nature, or that nobody here can end
+STANDS = ("date", "hand", "held", "newer", "pin", "plan", "release", "request", "word")     # kinds that stand by their nature, or that nobody here can end
 PUSH_CHECK = "the pre-push check stops it: "
 NO_START = "job does not start with it"      # its words, and its post's, for a checkout on a commit it refuses
 MARKED = re.compile(r"marked, not held: ([^;]*)")     # a post's words for what the session check says of a sitting it does not hold for it
@@ -175,11 +182,11 @@ STAYED = "stayed behind origin/main"      # the job's words when it could not be
 SWITCH_CMD = """test -e {path} || echo '{{"push_bench": true, "push_page": true, "publish": true}}' > {path}"""
 HISTORY = hold_eta.history
 # what a person reads first: nothing leaves this computer; the next night is lost too; what was measured waits; the rest
-URGENT = (("switch",), ("self", "input", "agent", "firing", "start", "crash", "phone", "sign", "person", "config", "hold", "space", "evening", "checkout", "room", "build", "part"),
+URGENT = (("switch",), ("self", "input", "drops", "agent", "firing", "start", "crash", "phone", "nothing", "sign", "person", "config", "hold", "space", "evening", "checkout", "room", "build", "part"),
           ("unposted",))
 AGAIN = "its last lines name the place; the next firing starts by itself, and breaks again as long as the cause is there"
 QUIET_DAYS = 7          # the same finding is called again after this long
-CALL_AGAIN = {"release": 14, "pin": 14, "plan": 28, "date": 365}      # days, by the word before the first ":" of the id: a fact that stands and gets no worse
+CALL_AGAIN = {"release": 14, "pin": 14, "plan": 28, "date": 365, "nofile": 365}      # days, by the word before the first ":" of the id: a fact that stands and gets no worse
 CLOUD = "com.edge-llm-bench.cloud-week"     # the launchd agent of `./bench cloud-week --install-schedule`
 RUNS_FROM = ("scripts", "matrices", "ops")       # what a firing reads of its checkout: the job, the lists, the schedule
 # keys of ops/local-paths.json whose absence switches something off, and what: the job says none of it
@@ -187,6 +194,7 @@ KEYS = {"morning_call": "a call reaches nobody", "mac_timing_lock": "nothing wai
         "coreai_bundles": "the rows with a Core AI bundle stay out"}
 CLOUD_SILENT_H = 3      # a run on rented phones says something at every job
 CLOUD_END = "cloud-week: "      # its last line begins with this, whatever happened
+CLOUD_LOOK = "No answer from this look"      # so begins the line of a text for the setting tell when a first look at a release was paid for nothing
 CLOUD_GOOD = re.compile(r"(run \w+ (is|goes on|was cut off|stopped)|run \w+:|another start|nothing (due|to do|runs))")
 week_news = optional("week_news")     # the same week as its bucket has it
 beside_job = optional("standing")      # the programs beside the job, and what ends on a day
@@ -202,9 +210,12 @@ LENT_DAYS = 14          # a phone that stands in phones_lent for longer is named
 PUSH_OFF_H = 6          # what a push that is switched off on purpose may hold back before a person is called
 PAGE_LAG_H = 24         # the page may be this much older than the newest weekly records on main
 PAGE_JOB_H = 4          # the page's own job runs every ten minutes: silent or stuck for longer is a person's
+PAGE_OFF_DAYS = 3       # and switched off for so many days it was forgotten
+PAGE_JOB = "com.edge-llm-bench.page-job"     # its launchd agent
 HOLD_PAST_H = 2         # the job's own hold this long after the device's release_by
 RELEASE_H = 24          # a new release is somebody's by then
 MAC_FREE_GB = 10.0      # one night's records, the post's two trees and one page build
+DIRECTION_DAYS = 30     # changed.leans reads 14 nights of them
 MISSED_H = 26           # --if-missed: a report younger than this was not missed
 PROBE_S = 8             # a question to the machine, at most
 ADB_S = 5               # one to an adb server or a phone
@@ -229,6 +240,17 @@ WENT, FULL, COMPUTER_FULL, WARM = ("the phone went away", "no space left on the 
 BROKE = ((re.compile(r"(?:adb|error): (?:error: )?device (?:'[^']*' not found|offline)|(?:adb|error): no devices|device lost mid-session"), 1, WENT),
          (re.compile(r"\[Errno 28\]"), 1, COMPUTER_FULL), (re.compile(r"(?<!')No space left on device"), 1, FULL),
          (re.compile(r"cpu cap gate: .*waiting"), 20, WARM))
+NO_NET = re.compile(r"could not resolve host|network is unreachable|no route to host|(?:failed|couldn't) to? ?connect|(?:connection|operation) (?:timed out|refused|reset)", re.I)
+WAITED = re.compile(r"\bwaited [^;]*\bbehind \S|has the phone")       # what the job's line for a phone says that others had all night
+# what became of a newer release measured beside the pinned one, in the reason of a sitting (scripts/beside_guard.py)
+ROW_NAMED = re.compile(r"(?:(?<=\s)|^)([\w.-]+) ([\w.-]+(?:/[\w.-]+)+)(?=[\s:,;)]|$)")       # "<engine> <model>" in a finding of the session check
+NO_MODEL = re.compile(r"^(?:results|logs|ops|scripts|android|ios|matrices|ddp|app-path[\w-]*)/|\.(?:json|csv|tsv|txt|log|cells|md)$")
+BY_ENGINE = {"failures", "text-fail", "flagged"}        # rules under which two engines have nothing in common
+NEWER = re.compile(r"(?:^|; )beside (\S+): (\d+) of (\d+) lines, ([^;]*)")
+NEWER_OFF = re.compile(r", left out (?:from now on|since (\d{4}-\d\d-\d\d))")
+NEWER_TRIES = 3         # so many nights of the last seven it broke off, and the job has not taken it off for good: a person
+NEWER_TIME = re.compile(r"the (\d+) minutes a night has for newer releases were used up(?: \((\d+) by this one\))?")
+NOT_BUILT = re.compile(r"rows left out tonight, the others run \((.*)\): side build not on the phone and not to be had here: (.*)")
 LATER = re.compile(r"(?:release_by \d\d:\d\d: not started, left for a later firing this week|one part per sitting): ([\w., -]+)")
 STAMP = re.compile(r"^\[(\d{4}-\d\d-\d\d \d\d:\d\d:\d\d)\] (.*)$")
 CHOICE = re.compile(r"^auto(?: --only (\S+))? @ \d{4}-\d\d-\d\d \d\d:\d\d \(week of")
@@ -240,17 +262,25 @@ PASSED = ((re.compile(r"skipped, too little free space on the phone \(needs a hu
           (re.compile(r"not started, model copies not on the phone in the no-send window: ([^;]+)"), "its model copies are not on the phone", 2))
 OWN_SITTING = re.compile(r"a (dashboard )?sitting (is running|started) on it \(pid")      # the job's words for a phone another firing of it has
 SKIPPED = re.compile(r"skipped, side build not on the phone: ([^;]+)")
+LATER_TRY = re.compile(r"\b(?:the download broke off|the Hub does not answer|it changed on the Hub meanwhile)\b")      # prefetch_models: a later try can settle it
 NOT_HERE = re.compile(r"left out, model file not here: ([^;]+)")       # dashboard_job.no_file_words
 # the rows of a run that ended ok without them, because the tool they start is not on the phone (dashboard_job.ROWS_LEFT_OUT); nights
 # until that needs a person: the evening step sends what this Mac has
 ROWS_LEFT_OUT = re.compile(re.escape(job.ROWS_LEFT_OUT) + r": ((?:\S+ \([^()]*\)(?:, )?)+)")
 ROWS_NIGHTS = 2
+# the same for the LiteRT-LM or llama.cpp of the phone's own folder: which build, and the lists (none named: no list could start)
+OWN_BUILD = re.compile(r"the phone's own build is not the pinned one \(([^)]*)\)(?:: ([^;]+))?")
+OTHER_BUILDS = "the phone's own builds are not the pinned ones"      # the evening step's line when it could not change them
 BY_PERSON = re.compile(r"\bby a person: ([^;]+)")
 CPU_PART_UNREAD = re.compile(r"no llama\.cpp launch on (.+?) named its CPU part: [^;]+")      # the session check's sentence, in a post's note
+NOTHING_TONIGHT = re.compile(re.escape(job.NOTHING_TONIGHT) + r": ([^;]+)")      # the evening step's line: the night after it could measure nothing
+RAN = {job.VERDICT_NAME[e] for e in (job.EXIT_OK, job.EXIT_ABORTED, job.EXIT_TIMEOUT)}      # a firing that ended so had begun to measure
 NO_ROOM = re.compile(r"(\S+): ([\d.]+) GB free, needs ([\d.]+) GB, evening (\d+)")      # the evening step's line, one part per list
 # `step`: the one command to type next, whole, with its folder; or "no command: look at <file>". `then`: what follows on it.
 # `names`: the runs it is about, where other ones at the same number are news
-Finding = collections.namedtuple("Finding", "id person what step print then names", defaults=("", ()))
+# causes: what it comes from, where the records name it ("s26: prefill-drop"): the same cause is one call, whatever it hit since
+# after: what it follows from, [ids of the findings that say it] each: with one of each told, it is no call of its own
+Finding = collections.namedtuple("Finding", "id person what step print then names causes after", defaults=("", (), (), ()))
 Choice = collections.namedtuple("Choice", "at only states chosen own", defaults=((),))      # own: the phones launchd held a firing of their own for
 ARGS = argparse.Namespace(cells=None, part=None, release_by=None, profile=False, no_retake=True)
 
@@ -268,6 +298,16 @@ def here(command, top=None):
 def look(path, top=None):
     """What stands in the command's place when a part names none, so that the gap is seen."""
     return NO_COMMAND + os.path.join(top or ROOT, os.path.expanduser(path))
+
+
+def lab_case(key, tried):
+    """The open case of a lab unit whose billed sitting was not admitted (`tried`: ddp_tried), None without one. A sitting that
+    a person withdrew is none: it was looked at."""
+    if not tried or tried[1] == job.WITHDRAWN:
+        return None
+    return Finding(f"ddp:{key}", True, f"{key}: {tried[0]} ran in the lab and was not admitted ({tried[1]}); the job starts no other "
+                   "until a person has looked", look(f"results/raw/{tried[0]}/SESSION.json"), tried[0],
+                   f"to measure it again: {here(f'./bench dashboard-job {key}')}")
 
 
 def typed(words, where, top=None):
@@ -670,7 +710,7 @@ def cause_of(words):
     """A failure's words without what differs each time (dates, times, pids, sizes, the retakes' names): the same cause
     reads the same."""
     w = re.sub(r"^retake [^:]*: ", "", words or "")
-    w = re.split(r"; release_by|; the retry not started|; skipped, side build", w)[0]
+    w = re.split(r"; release_by|; the retry not started|; skipped, (?:side build|the phone's own build)", w)[0]
     w = re.sub(r"\([^)]*\)|\S*/\S+|\d[\d:.,-]*", " ", w)
     return " ".join(w.split())[:80].strip(" :;,-") or "no words"
 
@@ -718,6 +758,20 @@ def rows_of(name, d):
     return min(have, of), of
 
 
+def kept_back(name, have, of):
+    """([row], how many of the rows with a record that is, None when it cannot be read) of a campaign dir whose post left rows out. A row without any record is
+    in that list too, and `have` never counted it."""
+    lines = [ln.split(": ")[0] for ln in read_lines(os.path.join(ROOT, "results", "raw", name, "WITHHELD.txt")) if ln.strip() and not ln.startswith("#")]
+    if not lines:
+        return [], 0
+    try:        # counted as the post counts them in its commit's first line
+        d, out = held_rows.read_dir(ROOT, name, ()), lambda g: held_rows.group_text(g) in lines
+        n = len({c["name"] for c in d.cells if c["have"] and out(c["group"])}) or sum(map(out, d.groups))
+    except (AttributeError, ImportError, OSError, ValueError, KeyError, TypeError):
+        n = 0
+    return lines, n or (0 if have < of else None)
+
+
 def whole(name, d, post, there):
     """Whether a session measured its part to the end: it is on main, the session check passed it, or, before any check, no row and
     no run of it failed. A row the job left out for a reason on its record (not_run.excused: no model file, the
@@ -763,7 +817,8 @@ def cut_words(row, sessions, name, d):
     have, of = rows_of(name, d)
     at, cause = why_broke(row, sessions, name, d) if row else (None, None)
     if have >= of and d.get("verdict") == "COMPLETED" and not cause:
-        return ("the session check holds it" if d.get("admitted") else f"not admitted: {begin(d.get('reason') or 'no reason given', 100)}") + f"; {have} of {of} rows have a record", None
+        return ("the session check holds it" if d.get("admitted") else
+                withdrawn_words(d) or f"not admitted: {begin(d.get('reason') or 'no reason given', 100)}") + f"; {have} of {of} rows have a record", None
     why = cause or (f"why is not on record, its log is logs/dashboard-job/{row['started']:%F}-{row['device']}.log" if row else "why is not on record")
     return f"cut{' at ' + at if at else ''}, {why}; {have} of {of} rows have a record", cause
 
@@ -831,8 +886,12 @@ def parts_of(now, cut, rows, sessions, posts, plan, planned, lost, there, asked,
             named[k].add(f)
             if whole(n, d, posted.get(n), there):
                 good[k].add(f)
-                out.append(f"{k} {name(k, n, d)}: kept, {'whole' if not of else f'all {of} rows' if have >= of else f'{have} of {of} rows, a later firing measures the others again'}, "
-                           + ("on main" if n in (there or ()) else f"not on main yet; next: {next_of(n)}"))
+                (back, less), out_of_it = kept_back(n, have, of), d.get("not_in_this_commit") or 0       # the post writes that number into SESSION.json
+                held_in = min([of - out_of_it] * bool(out_of_it) + ([] if less is None else [have - less]), default=None)
+                share = "whole" if not of else f"not all of its {of} rows" if held_in is None else f"{max(held_in, 0)} of {of} rows" if held_in < of else f"all {of} rows"
+                out.append(f"{k} {name(k, n, d)}: kept, {share}{', a later firing measures the others again' if have < of else ''}, "
+                           + ("on main" if n in (there or ()) else f"not on main yet; next: {next_of(n)}")
+                           + (f"; kept back: {', '.join(back[:3])}{f' and {len(back) - 3} more' if len(back) > 3 else ''}" if back else ""))
                 continue
             words, cause = cut_words(r, sessions, n, d)
             out.append(f"{k} {name(k, n, d)}: {words}; next: " + (
@@ -853,6 +912,13 @@ def parts_of(now, cut, rows, sessions, posts, plan, planned, lost, there, asked,
         for why, files in groups.items():
             named[k] |= set(files)
             out.append(f"{some(k, files)}: not begun, {why}; next: {by_itself(k, plan, asked, files, why)}")
+    for n, d in sorted(sessions.items(), key=lambda x: x[1]["at"]):       # the computer went down after the list and before the line of its sitting
+        k, f = d.get("device_key"), d.get("cells")
+        if k in plan and d.get("phase") == "payload" and d["at"] >= cut and n in (there or ()) and f not in named[k] and not sitting_of(rows, d) and whole(n, d, posted.get(n), there):
+            good[k].add(f)
+            named[k].add(f)
+            have, of = rows_of(n, d)
+            out.append(f"{k} {name(k, n, d)}: kept, {f'{have} of {of} rows' if of else 'whole'}, on main; its sitting left no line in the ledger")
     for k, files in planned.items():       # planned, and no sitting says anything of it
         rest = [f for f in files if f in plan[k]["left"] and f not in named[k]]
         if rest:
@@ -888,19 +954,25 @@ def slot_times(schedule, only, since, until):
 
 def at_work_until(choice, now, rows, posts):
     """When the firing that made `choice` was last at work: its sitting's ledger line, then what follows on it within ten
-    minutes (the retakes, the post, the lab unit's sitting and post). Without a line: the end of the device's log."""
+    minutes (the retakes, the post, what it measured again (scripts/repeat_moved.py), the lab unit's sitting and post). Without
+    a line: the end of the device's log."""
     key, whose, near, posting = choice.chosen[0], {choice.chosen[0], choice.only or "auto"}, datetime.timedelta(minutes=10), datetime.timedelta(minutes=30)
     first = next((r for r in rows if r["device"] in whose and r["ended"] >= choice.at and r["started"] <= choice.at + near), None)
     if first is None:
         other = min((r["started"] for r in rows if r["device"] == key and r["started"] > choice.at), default=now)     # not the next sitting's lines
         return device_log_end(key, choice.at, min(now, other - datetime.timedelta(seconds=1))) or choice.at
     end = first["ended"]
-    spans = [(r["started"], r["ended"], near) for r in rows if r["device"] in whose or r["device"].endswith("-ddp")]
+    spans = [(r["started"], r["ended"], near) for r in rows if r["device"] in {*whose, f"repeat-{key}"} or r["device"].endswith("-ddp")]
     spans += [(p["at"], when(p.get("ended")) or p["at"], posting if f"-{key}-" in (p.get("dirs") or "") else near) for p in posts]
     for a, b, gap in sorted(spans):
         if first["started"] <= a <= end + gap:
             end = max(end, b)
     return end
+
+
+def own_machine(schedule, key):
+    """Whether a firing of its own is the only one that measures this device (job.HOST_RUNNERS): the shared one never does."""
+    return (schedule["devices"].get(key) or {}).get("platform") in job.HOST_RUNNERS
 
 
 def firings(schedule, only, since, now, seen, rows, posts, probes):
@@ -924,6 +996,9 @@ def firings(schedule, only, since, now, seen, rows, posts, probes):
             if before is not None:
                 out.append((due, "absorbed", f"the firing of {before.at:%H:%M} was still at work"))
                 continue
+        if not run and nxt >= now and own_machine(schedule, only) and probes.running(only):
+            out.append((due, "came", "at work now"))    # it writes no choice, and its line only when it ends
+            continue
         if not run:
             out.append((due, "missing", "nothing started"))
             continue
@@ -967,9 +1042,9 @@ def crashed(only, due, now):
 def passed_over(words):
     """{run (its tag, or its cells file): (why, nights until a person is needed)} that a sitting left out, from its ledger line."""
     out = {}
-    for rx, why, nights in (*PASSED, (SKIPPED, "its side build is not on the phone", 1)):
+    for rx, why, nights in (*PASSED, (SKIPPED, "its side build is not on the phone", 1), (OWN_BUILD, "the phone's own build is not the pinned one", 1)):
         m = rx.search(words)
-        out.update({x.strip(): (why, nights) for x in re.sub(r" \([^)]*\)", "", m.group(1)).split(", ")} if m else {})
+        out.update({x.strip(): (why, nights) for x in re.sub(r" \([^)]*\)", "", m.group(m.re.groups) or "").split(", ") if x} if m else {})
     return out
 
 
@@ -979,24 +1054,44 @@ def rows_left_out(words):
     return [(tag, *row.split(" needs ", 1)) for tag, rows in re.findall(r"(\S+) \(([^()]*)\)", m.group(1)) for row in rows.split("; ")] if m else []
 
 
-def files_wanted(rows, cut):
+def files_wanted(rows, cut, schedule):
     """[Finding]: the model files this computer lacked in the night, each once, whatever number of lists and phones it kept rows
-    from. The night downloads nothing for a phone, so a person fetches the file; its rows then run by themselves."""
+    from. The night downloads nothing for a phone, so a person fetches the file; its rows then run by themselves. What a Mac's list
+    lacks is fetched by the program that looks for it before a sitting. Files on a disk that is not mounted are one finding."""
     where = {}
     for r in rows:
         for m in NOT_HERE.finditer(r["words"]) if r["ended"] >= cut else ():
             for name, said in re.findall(r"(\S+ \S+) \(([^()]*)\)", m[1]):
-                where.setdefault(name, []).append(f"{r['device']}: {said}")
-    out = []
-    for name, said in where.items():
+                where.setdefault(name, []).append((r["device"], said))
+    out, away = [], [name for name, got in where.items() if any(job.measured_files.AWAY in said for _, said in got)]
+    macs = {k: d for k, d in schedule["devices"].items() if d.get("platform") == "mac"}
+    for name, got in where.items():
         repo, file = name.split(" ", 1)
         file, _, at = file.partition("@")
-        step = (look("docs/executorch-arm-v1.md") if file.endswith(".pte") else
-                here(f"hf download {shlex.quote(repo)} " + ("--include " if file.endswith("/*") else "") + shlex.quote(file)
-                     + (f" --revision {shlex.quote(at)}" if at else "")))
-        out.append(Finding(f"file:{repo} {file}", True, f"the model file {repo} {file} is not on this computer, so its rows were left out and "
-                           f"the rest of the lists was measured: {'; '.join(dict.fromkeys(said))}", step, "not here",
-                           "its rows run by themselves in the next night of the week that finds the file"))
+        revision = f" --revision {shlex.quote(at)}" if at else ""
+        said, then = "; ".join(dict.fromkeys(f"{dev}: {words}" for dev, words in got)), "its rows run by themselves in the next night of the week that finds the file"
+        if name in away:
+            if name == away[0]:
+                out.append(Finding("file:disk", True, f"{len(away)} model file{'s are' if len(away) > 1 else ' is'} on a disk that is not mounted, so the rows were left out: "
+                                   f"{', '.join(away)}", here(f"python3 scripts/measured_files.py find {shlex.quote(repo)} {shlex.quote(file.removesuffix('/*'))}{revision}"),
+                                   "not mounted", "it names the disk: plug that in; the rows run by themselves in the next night"))
+            continue
+        lists = [f for dev, words in got if dev in macs for f in re.findall(r"rows? of (\S+?)(?:,|$)", words)]
+        if all(dev in macs for dev, _ in got) and lists:
+            dev = macs[got[0][0]]
+            part = next((p for p in [*(dev.get("parts") or []), *(dev.get("monthly") or [])] if lists[0] in (p.get("cells"), *(p.get("rungs") or []))), {})
+            catalog = part.get("extra_catalog") or (dev.get("env") or {}).get("BENCH_EXTRA_CATALOG")
+            step = here(f"python3 scripts/prefetch_models.py {shlex.quote(lists[0])}" + (f" --extra-catalog {shlex.quote(catalog)}" if catalog else ""))
+            then = "it fetches all that list lacks; the list is measured once more on a later day of this week, or with its next turn"
+        elif file.endswith(".pte"):
+            step = look("docs/executorch-arm-v1.md")
+        else:       # a file that was cut short has its place in the cache, and is taken for whole without --force-download
+            step = here(f"hf download {shlex.quote(repo)} " + ("--include " if file.endswith("/*") else "") + shlex.quote(file) + revision
+                        + (" --force-download" if any("cut short" in words for _, words in got) else ""))
+        alone = lists and all(dev in macs and LATER_TRY.search(words) for dev, words in got)       # tried again on a later day (once_more.py), and told when that fails too
+        out.append(Finding(f"file:{repo} {file}", not alone, f"the model file {repo} {file} is not on this computer, so its rows were left out: {said}"
+                           + ("; it is tried again by itself on a later day of the week" if alone else ""),
+                           step, "not here", then))
     return out
 
 
@@ -1027,7 +1122,7 @@ def lost_nights(schedule, key, since, seen, rows, fires, week=None):
             less = week.short(key, begun, ends) if week else []
             some = any(o["device"] == key and o["verdict"] == "OK" and o["started"].date() == r["started"].date() for o in rows)
             if less:
-                out.setdefault(r["started"].date(), (r["started"], SHORT if some else cause_of(r["words"]),
+                out.setdefault(r["started"].date(), (r["started"], SHORT if some else HELD if WAITED.search(r["words"]) else cause_of(r["words"]),
                                                      f"planned and not measured: {', '.join(less)}: {begin(r['words'], 160)}"))
         elif r["device"] == key and chosen:
             said = "; ".join(w for w, _ in signs_in(r))
@@ -1067,7 +1162,9 @@ def lost_nights(schedule, key, since, seen, rows, fires, week=None):
 
 # the timers a device has beside its firing of the night, by the end of their label: (whether a person is needed when launchd does not hold it, what
 # is missing then). The evening step stands in timer_findings: it depends on the schedule
-TIMERS = {"day": (False, "nothing measures {k} by day; its nights go on")}
+TIMERS = {"day": (False, "nothing measures {k} by day; its nights go on"),
+          "files": (False, "nobody looks at the files of {k}'s next lists the day before; its firing fetches what is missing itself"),
+          "release": (False, "no release morning of {k} begins; a new release waits for its weekday")}
 
 
 def timer_kind(label, k):
@@ -1179,7 +1276,7 @@ def told(*args, **more):
 READERS = {**dict.fromkeys(("load_rows", "load_cells", "read_session_json", "has_row", "schedule_at"), told),
            "device_sessions": lambda schedule, *tables, **more: (*((k, d.get("platform"), d.get("identifier"), d.get("ddp_id")) for k, d in schedule["devices"].items()), *told(*tables, **more)),
            "built_forms": lambda rows, device, gone=(): (id(rows), device, str(gone)),
-           "_typical": lambda s, own, key=None, st=None: (id(s.hist), str(own), key and key[1], str(st.replies_of(key[0]) if key and st is not None else None))}      # the phone's median launch
+           "_typical": lambda s, own, key=None, st=None: (id(s.hist), str(own), str(key), str(st.replies_of(key[0]) if key and st is not None else None))}      # the phone's median launch
 
 
 def kept(key, question, answer):
@@ -1244,6 +1341,9 @@ def known_now():
     for f in glob.glob(os.path.join(ROOT, "results", "raw", "*", "SESSION.json")):
         read_json(f, {})
     dumb = {os.path.dirname(n) for n in UNREAD if n.startswith("results/raw/")}
+    f = os.path.join(ROOT, RECORDS)
+    if not os.path.exists(f) or not os.path.getsize(f):        # the table has a head from its first day on: this is no week without a run
+        UNREAD.setdefault(RECORDS, "it is empty" if os.path.exists(f) else "it is gone")
     rows, forms = [r for r in each(RECORDS, job.load_rows, other=[]) if r["campaign"] not in dumb], {}
 
     def forms_there(key, dev):
@@ -1288,12 +1388,13 @@ def night_runs(schedule, key, dev, start, known, made):
 
 class Forecast:
     """The rest of the week by the job's own planning. `known`: known_now(), whose deferred re-runs are left
-    out (the job would write their list; the report names them itself)."""
+    out (the job would write their list; the report names them itself). Which newer releases a session has numbers of
+    stays: a list that owes them goes before all others."""
 
     def __init__(self, schedule, known, probes, now, own=None):
         self.schedule, self.devices = schedule, schedule["devices"]
         self.now = now
-        self.known = dict(known, session_gate={})
+        self.known = dict(known, session_gate={c: {"releases": g["releases"]} for c, g in known["session_gate"].items() if g.get("releases")})
         self.sessions = job.device_sessions(schedule, known["rows"], known["admitted"], known["skip"])
         self.own = own if own is not None else {
             k: v["loaded"] for k, v in job.own_firings(schedule, loaded=lambda label: bool(probes.loaded(label))).items()}
@@ -1484,14 +1585,38 @@ def load_sessions(since, top=None):
     """{campaign dir name: its SESSION.json, "at": when it ended} of the sittings that ended since `since`."""
     out = {}
     raw, first = os.path.join(top or ROOT, "results", "raw"), f"{since - datetime.timedelta(days=1):%F}"
+    own = job.own_lists()       # the list as the schedule spells it: the plan is asked by that name
     for name in sorted(os.listdir(raw)) if os.path.isdir(raw) else []:
         f = os.path.join(raw, name, "SESSION.json")
         if name[:10] < first or job.DASHBOARD_CAMPAIGN not in name or not os.path.isfile(f):
             continue
         d = read_json(f, {})
         if when(d.get("ended")) and when(d["ended"]) >= since:
-            out[name] = dict(d, at=when(d["ended"]))
+            # a list that is only for the spread by chance has run, though no table takes its numbers
+            out[name] = dict(d, at=when(d["ended"]), cells=own.get(f"results/raw/{name}", d.get("cells")), admitted=bool(d.get("admitted") or d.get("spread_only")))
     return out
+
+
+def no_lines_beside(key, dev, sessions, monday):
+    """[one line]: the lists of a phone that ran this week without their lines of a newer release beside the pinned ones, for want
+    of room, time or a turn (scripts/beside_turns.py), unless another run of the week measured those lines. [] for none."""
+    measured, waits = set(), {}
+    for name, d in sorted(sessions.items(), key=lambda x: x[1]["at"]):
+        if d.get("device_key") != key or d.get("phase") != "payload" or not d.get("admitted") or d["at"] < monday:
+            continue
+        left = {said["beside"]: said["cause"] for ln in d.get("skipped") or [] if isinstance(ln, str) and (said := beside_guard.read_line(ln))}
+        for release, lines in job.beside_lines(d.get("cells") or "", dev).items():
+            lines = {(release, line) for line in lines}
+            if release not in left:
+                measured |= lines
+            elif left[release] in beside_guard.WAITS:
+                waits[run_tag(name, d), release] = (left[release], lines)
+    said = collections.defaultdict(list)
+    for (tag, _), (cause, lines) in waits.items():
+        if not lines <= measured and tag not in said[beside_guard.WAITS[cause]]:
+            said[beside_guard.WAITS[cause]].append(tag)
+    words = "; ".join(f"{', '.join(tags)}: {why}" for why, tags in said.items() if tags)
+    return [f"{key}: no lines beside this week for {words}"] if words else []
 
 
 def run_tag(name, d):
@@ -1518,17 +1643,30 @@ def second_try_cut(key, sessions, monday, cut):
     return out
 
 
+def measured_again(week, key, monday, known):
+    """The rows of a phone that wait for another measurement and are measured together with the engine they are compared with
+    (job.rerun_sets; the second run for a drop in speed: retakes.json "together"), in words, or "". `known`: known_now(), the week's own
+    leaves out what sessions left open."""
+    home, watch = {}, job.regression_watch
+    rows = job.week_rerun(week.sessions[key], known["session_cells"], monday.astimezone(), known["session_gate"], dev=week.today[key], home=home)
+    said = [words for _, _, _, _, words, _ in job.rerun_sets(key, week.today[key], {"rerun": rows, "rerun_home": home}) if words]
+    try:
+        said += [e["together"] for e in watch.load_state(job.LOG_DIR, watch.RETAKES)
+                 if e.get("device") == key and e.get("status") == "pending" and e.get("together")]
+    except watch.Config:        # said by its own finding
+        pass
+    return f"again, all engines in one run: {', '.join(dict.fromkeys(said))}" if said else ""
+
+
 def limit_cuts(week, key):
     """[(tag, how often, words)] of the lists of the phone's week whose time limit has ended them twice or more since their last
-    whole run (hold_eta.history "stopped")."""
-    dev, lengths, out = week.today[key], job.hold_eta.history(job.LOG_DIR, key), []
-    own = {e["cells"]: float(e.get("timeout_hours", 1)) for e in dev.get("extra_cells") or []}
-    shared = float(dev.get("timeout_hours", 6)) / max(len(dev.get("split") or []), 1)
+    whole run (hold_eta.history "stopped_alone": runs with the lines of a newer release do not count, those lines go first)."""
+    lengths, out = job.hold_eta.history(job.LOG_DIR, key), []
     for f, tag in week.week_cells(key).items():
-        n, whole = lengths["stopped"].get(f"matrix|{f}", 0), lengths["rounds"].get(f"matrix|{f}")
+        n, whole = lengths["stopped_alone"].get(f"matrix|{f}", 0), lengths["rounds"].get(f"matrix|{f}")
         if n >= 2:
             took = f"its last whole run took {hold_eta.fmt_span(whole[0])}" if whole else "no whole run of it is on record"
-            out.append((tag, n, f"{took}, its limit is {hold_eta.fmt_span(own.get(f, shared) * 3600)}"))
+            out.append((tag, n, f"{took}, the run that was ended last had {hold_eta.fmt_span(lengths['limit'][f'matrix|{f}'])}"))
     return out
 
 
@@ -1537,7 +1675,7 @@ def weekly_files(schedule):
     changed = job.schedule_at(schedule, datetime.datetime.min)["devices"]       # with the lists of a change for some days
     for dev in [*schedule["devices"].values(), *changed.values()]:
         out.add(dev.get("cells"))
-        for field in ("parts", "split", "extra_cells"):
+        for field in job.LIST_FIELDS:
             for e in dev.get(field) or []:
                 out |= {e["cells"], *(e.get("rungs") or [])}
     return out - {None}
@@ -1563,9 +1701,99 @@ def held_list(now, top=ROOT, cut=None):
         return [], set()
 
 
+def with_held(said):
+    """The held dirs that a post's own one stays here with, from its push_bench column."""
+    found = re.match(r"not pushed: held since \w+ commit \(REVIEW\.md in ([^)]+)\)", said)
+    return found.group(1).split(", ") if found else []
+
+
+ANOTHER_NIGHT = "nothing: another night or the weekly run measures it again"
+
+
 def raw(names):
     """Campaign dirs as dashboard_post takes them: by their path."""
     return " ".join(f"results/raw/{n}" for n in names.split())
+
+
+def review_rows(top, name, rule):
+    """[(engine, model, newer release or None)] of the rows the findings of `rule` name in a session's REVIEW.md. The detail alone is read: the
+    advice behind it names files and models of its own. The stamps of an engine name no model."""
+    path, out = os.path.join(top, "results", "raw", name, "REVIEW.md"), []
+    for ln in read_lines(path) if os.path.exists(path) else []:
+        if f" | `{rule}` | " not in ln:
+            continue
+        detail = ln.split(f" | `{rule}` | ", 1)[1].rsplit(" | ", 1)[0]
+        newer = re.search(r"\bbeside=([^\s;,)]+)", detail)
+        row = None if rule == "engine-stamp" else next((m for m in ROW_NAMED.finditer(detail) if not NO_MODEL.search(m.group(2))), None)
+        if newer or row:
+            out.append((*(row.groups() if row else ("", "")), newer.group(1) if newer else None))
+        elif rule == "engine-stamp" and ": " in detail:
+            out.append((detail.split(": ")[0], "", None))
+    return out
+
+
+def held_for(top, name, k, rule, tag):
+    """The causes of a hold of the session check, as narrow as its REVIEW.md names them: the engine and the model of each finding of the rule. A
+    newer release whose row it was is two: what the release does, which its leaving the lists may have told, and that a sitting is held for it.
+    Where nothing is named, the rule and the run."""
+    out = []
+    for engine, model, newer in review_rows(top, name, rule):
+        out += [f"newer {newer}", f"held for {newer}"] if newer else [f"{k}: {rule}: {' '.join(filter(None, (engine, model)))}"]
+    return list(dict.fromkeys(out)) or [f"{k}: {rule}: {tag}"]
+
+
+def newer_rows(tag, key, sessions):
+    """What the sittings of a phone say of a release they left out: how many times as long its launches took as the pinned ones beside them, and its rows; or ""."""
+    guard, rows, times = job.beside_guard, [], []
+    for d in sorted((d for d in sessions.values() if d.get("device_key") == key), key=lambda d: d["at"]):
+        rows += [f"{x['arm']} {x['model']} {x['task']}" for x in map(guard.read_line, guard.lines_of(d, "skipped")) if x and x["beside"] == tag and x["cause"] in guard.LASTING]
+        times += [n for m in map(guard.TIME.match, guard.newest(guard.lines_of(d, "beside"))) if m and m[2] == tag for n, fell in guard.read_slower(m[5]) if not fell]
+    rows, times = list(dict.fromkeys(rows)), sorted(times)
+    return (f", the middle launch {times[len(times) // 2]:.1f} times as long" if times and times[len(times) // 2] >= guard.SLOW_TIMES else "") + (
+        f"; left out: {rows[0]}" + (f" and {len(rows) - 1} more" if len(rows) > 1 else "") if rows else "")
+
+
+def newer_releases(rows, devices, now, cut, sessions):
+    """What became of the newer releases measured beside the pinned ones, by the sittings' own lines -> ([lines of the night], [Finding],
+    {(release, device)} left out for good). One that is left out for good is news and no call: the job did it by itself, and the pinned rows run on without it.
+    A person is called when the job took more than one off within seven days (then something else is wrong), and for one that broke off on NEWER_TRIES nights
+    of seven and is still on the lists. One that a later run of `sessions` measured on that phone is on its lists again."""
+    lines, off, last, broke = [], collections.defaultdict(dict), {}, collections.defaultdict(dict)
+    name = lambda k: ((devices.get(k) or {}).get("display") or k).replace("Galaxy ", "")        # noqa: E731
+    for r in rows:
+        for tag, n, of, words in NEWER.findall(r["words"]):
+            gone, spent, why = NEWER_OFF.search(words), NEWER_TIME.search(words), re.split(r", left out ", words)[0]
+            if gone and r["ended"] > now - datetime.timedelta(days=QUIET_DAYS + 1):
+                off[tag].setdefault(r["device"], (gone.group(1) or f"{r['started']:%F}", why))
+                last[tag, r["device"]] = max(r["ended"], last.get((tag, r["device"]), r["ended"]))
+            if not gone and "left out for the rest of the sitting" in words and r["started"] > now - datetime.timedelta(days=QUIET_DAYS):
+                broke[tag, r["device"]][r["started"].date()] = why, r["ended"]
+            if gone or r["ended"] < cut:
+                continue
+            lines.append(f"{tag} on the {name(r['device'])}: all {of} lines ran" if int(n) >= int(of) else f"{tag} on the {name(r['device'])}: {n} of {of} lines; " + (
+                f"newer releases had used up their {spent.group(1)} minutes of the night ({spent.group(2)} by this one)" if spent and spent.group(2) else
+                f"another newer release had used up the {spent.group(1)} minutes of the night" if spent else f"{why}, the pinned rows ran on") + "; the next night measures it again")
+    for (tag, k), at in last.items():
+        if any(d.get("device_key") == k and tag in (d.get("releases") or ()) and d["at"] > at for d in sessions.values()):
+            del off[tag][k]
+    off = {tag: phones for tag, phones in off.items() if phones}
+    found = []
+    for tag, phones in off.items():
+        (k, (_, why)), *_ = first = sorted(phones.items(), key=lambda x: x[1][0])
+        found.append(Finding(f"newer:{tag}", False, f"{tag} is off the lists of {', '.join(f'{name(d)} (since {since[5:]})' for d, (since, _) in first)}: {why}{newer_rows(tag, k, sessions)}; "
+                             "the job took it off by itself, the pinned release stands", "", ""))
+    new = sorted((since, tag, k) for tag, phones in off.items() for since, k in [min((since, k) for k, (since, _) in phones.items())] if since > f"{now - datetime.timedelta(days=QUIET_DAYS):%F}")
+    log = lambda k: look(f"logs/dashboard-job/{max(r['started'] for r in rows if r['device'] == k):%F}-{k}.log")        # noqa: E731
+    if len(new) > 1:
+        found.append(Finding("several:versions", True, f"{len(new)} newer versions were taken off lists within seven days: {', '.join(f'{tag} ({name(k)}, since {since[5:]})' for since, tag, k in new)}; "
+                             "one can be at fault, for several there is another reason", log(new[-1][2]), "several", "what they have in common: the phone, the lists, or the way it is measured"))
+    for (tag, k), nights in broke.items():
+        why, at = nights[max(nights)]
+        if len(nights) >= NEWER_TRIES and k not in off.get(tag, ()) and not any(        # not when it ran since
+                d.get("device_key") == k and tag in (d.get("releases") or ()) and d["at"] > at for d in sessions.values()):
+            found.append(Finding(f"sick:{tag}", True, f"{tag} broke off on the {name(k)} on {len(nights)} of the last {QUIET_DAYS} nights and is still on its lists: {why}", log(k), "on its lists",
+                                 "the job takes a version off when the same cause comes back on a second night; this one costs time every night until a person takes it off"))
+    return lines, found, {(tag, d) for tag, phones in off.items() for d in phones}
 
 
 def held_now(schedule, now, sessions, rows, posts, probes, seen=(), top=None, cut=None):
@@ -1576,7 +1804,7 @@ def held_now(schedule, now, sessions, rows, posts, probes, seen=(), top=None, cu
     and not pushed, is read here, whatever the reason: admitted, not on main and not held is always said. Of a sitting by
     hand (no firing of `seen` chose it) of a list that is not the week's only a refused push is a person's (every later
     push stands behind it); a hold of it is shown. A sitting whose list was measured again since, with that one on main,
-    is no loss. `cut`: where the last sheet ended (what runs found about a release is said once). `top`: another checkout, whose sessions, rows and posts these are: the phones fire by themselves from
+    is no loss. A repeat of what moved (scripts/repeat_moved.py) is measured again by itself: only a refused push of one is a person's. `cut`: where the last sheet ended (what runs found about a release is said once). `top`: another checkout, whose sessions, rows and posts these are: the phones fire by themselves from
     this checkout alone, so what is a phone's there was started by hand; what is a computer's is that checkout's work."""
     weekly = weekly_files(schedule)
     posted = {n: p for p in posts for n in (p.get("dirs") or "").split()}     # the last post that had it
@@ -1609,7 +1837,8 @@ def held_now(schedule, now, sessions, rows, posts, probes, seen=(), top=None, cu
         fired = top is not None and dev.get("platform") not in job.FIRING_PLATFORMS or row and any(
             row["device"] in c.chosen and row["started"] - datetime.timedelta(seconds=30) <= c.at <= row["ended"] for c in seen)
         trial = not fired and d.get("cells") not in weekly and not os.path.basename(d.get("cells") or "").startswith(("rerun-", "retake-"))
-        if trial and post is None:
+        again = os.path.basename(d.get("cells") or "").startswith("repeat-")       # scripts/repeat_moved.py: another night measures it
+        if trial and post is None and not again:
             by_hand.append(name)
             continue
         dirs = post["dirs"] if post else " ".join(n for n, s in sorted(sessions.items(), key=lambda y: y[1]["at"]) if n == name or row
@@ -1622,7 +1851,10 @@ def held_now(schedule, now, sessions, rows, posts, probes, seen=(), top=None, cu
             ended = f": its sitting ended {row['verdict']}" if row and row["verdict"] != "OK" else ""
             fit = [n for n in dirs.split() if n not in sessions or sessions[n].get("admitted")       # one that was not admitted, or was cut, would hold them all
                    and (sessions[n].get("phase") != "payload" or whole(n, sessions[n], None, None))]
+            x["causes"] = (f"{x['device']}: its sitting ended {row['verdict']}",) if ended else ()      # the third one is `repeat`
             x.update(why=f"never handed to the post{ended}", step=here(f"python3 scripts/dashboard_post.py {raw(' '.join(fit))} --allow-subset", top))
+            if again:
+                x.update(person=False, next=ANOTHER_NIGHT)
         elif re.search(r"=(HOLD|FAIL)\b", post.get("check") or ""):
             if name in listed:
                 continue
@@ -1634,11 +1866,16 @@ def held_now(schedule, now, sessions, rows, posts, probes, seen=(), top=None, cu
                 out.append(x)
                 continue
             rules = re.search(r"\(rules: ([^)]*)\)", post.get("note") or "")
+            x["causes"] = tuple(dict.fromkeys(c for r in rules.group(1).split(",") for c in held_for(top or ROOT, name, x["device"], r.strip(), run_tag(name, d)))) if rules else ()
+            x["rules"] = rules.group(1) if rules else ""
             x.update(why=f"held by the session check: {rules.group(1) if rules else 'see REVIEW.md'}",
                      step=look(f"results/raw/{name}/REVIEW.md", top), then="when each finding there has its answer (measured again, or a line in "
                      f"ops/session-check/allow-list.tsv): {here(f'python3 scripts/dashboard_post.py {raw(dirs)}', top)}")
             if trial:       # whoever ran another list by hand and posted it was there when it was held
-                x.update(person=False, next="whoever ran it by hand")
+                x.update(person=False, next=ANOTHER_NIGHT if again else "whoever ran it by hand")
+        elif kept := dashboard_post.held_since(top or ROOT, {*dirs.split(), *with_held(post.get("push_bench") or "")}):
+            x.update(why=f"held since its commit: REVIEW.md in {', '.join(kept)}", step=look(f"results/raw/{kept[0]}/REVIEW.md", top),
+                     then=f"take it away when it has its answer: {here(f'python3 scripts/dashboard_post.py {dirs}', top)}")
         else:
             said = job.one_line(post.get("push_bench") or post.get("note") or "", 200)
             if NOT_SENT in f"{said} {post.get('note')}" or re.match(r"would push|push off", said):
@@ -1649,12 +1886,15 @@ def held_now(schedule, now, sessions, rows, posts, probes, seen=(), top=None, cu
             elif PUSH_CHECK in (post.get("note") or ""):       # its words, without what differs from day to day: one cause is one finding
                 x.update(why=f"not pushed: {PUSH_CHECK}{cause_of(post['note'].split(PUSH_CHECK, 1)[1])}", step=look(f"results/raw/{name}/REVIEW.md", top),
                          then=f"when what stands there is answered: {here(f'python3 scripts/dashboard_post.py {raw(dirs)}', top)} (the post step tries it again once a day, while that file is there)")
+            elif NO_NET.search(f"{post.get('push_bench')} {post.get('note')}") and now - d["at"] < datetime.timedelta(hours=MISSED_H):
+                x.update(why="not pushed: this computer had no network", person=False, next="nothing: the next post pushes it too")
             elif said.startswith("pushed"):
                 x.update(why="not pushed: its post says it was, and main does not have it",
                          step=here(f"git log --all --oneline -- results/raw/{name}", top), then="push the commit it names")
             else:
-                x.update(why=f"not pushed: {cause_of(re.split(r'[:(]', said)[0])}", step=here("git status -sb", top),
-                         then=f"bring main and origin/main together, then git push ({said})")
+                x.update(why=f"not pushed: committed here, not public: {cause_of(re.split(r'[:(]', said)[0])}",
+                         step=here("python3 scripts/dashboard_post.py --left", top),
+                         then=f"when it says that they stay here, its words name the cause ({said})")
         out.append(x)
     return out, by_hand
 
@@ -1662,8 +1902,10 @@ def held_now(schedule, now, sessions, rows, posts, probes, seen=(), top=None, cu
 def checkouts():
     """This checkout, then the others of this computer that measure (key "checkouts" of ops/local-paths.json: a list of
     folders), each with ledgers and records of its own."""
-    more = read_json(job.LOCAL_PATHS, {})
-    more = more.get("checkouts") if isinstance(more, dict) else None
+    more = read_json(job.LOCAL_PATHS, {}).get("checkouts")
+    if more is not None and not isinstance(more, list):
+        UNREAD.setdefault('"checkouts" in ops/local-paths.json', "it is no list")
+        more = []
     tops = [os.path.realpath(os.path.expanduser(t)) for t in more or [] if isinstance(t, str)]
     return [ROOT] + [t for t in tops if t != os.path.realpath(ROOT)]
 
@@ -1728,6 +1970,103 @@ def left_off(top, waiting, now):
                    + ", ".join(x["what"] for x in mine), step, "push off", then)
 
 
+UPSTREAM_S = 30         # what has no answer by then is not known this morning
+UPSTREAM = """import json, signal, sys
+signal.alarm(int(sys.argv[2]))
+sys.path.insert(0, sys.argv[1] + "/scripts")
+import release_watch
+found, places = release_watch.look(), {x.name: x.places for x in release_watch.WATCHED}
+print(json.dumps({"releases": [dict(f._asdict(), places=places[f.name]) for f in found if f.name in places]}), flush=True)
+import check_again
+check_again.watch.look = lambda: found      # asked once
+print(json.dumps({"again": check_again.report(sys.argv[1], False)}), flush=True)
+"""
+
+
+PUBLIC_FILES = os.path.join(ROOT, "scripts", "public_files.py")       # says for which files behind the numbers it is written down where anybody can fetch them
+PUBLIC_FILES_S = 20
+FILES_WAIT_DAYS = 14        # what an evening step found and no commit took for so long: the line says so
+
+
+def beside(argv, limit):
+    """Starts a program the sheet does not wait for -> a function that gives (its lines, its exit code, "" or why there is none), `limit` seconds after the start at the latest."""
+    said, end = tempfile.TemporaryFile("w+", encoding="utf-8", errors="replace"), time.monotonic() + limit
+    p = subprocess.Popen(argv, cwd=ROOT, stdin=subprocess.DEVNULL, stdout=said, stderr=subprocess.STDOUT, start_new_session=True)
+
+    def answer():
+        why = ""
+        try:
+            p.wait(max(0.1, end - time.monotonic()))
+        except subprocess.TimeoutExpired:
+            why = f"no answer in {limit} s"
+            os.killpg(p.pid, signal.SIGKILL)        # what it started too
+            p.wait()
+        said.seek(0)
+        lines = said.read().splitlines()
+        said.close()
+        return lines, p.returncode, why
+    return answer
+
+
+def ask_public_files(probes):
+    """-> a function that gives the last line of `scripts/public_files.py --check` ("N of M files ..."), "" where this checkout has no such script."""
+    if probes.given is not None or not os.path.exists(PUBLIC_FILES):
+        return lambda: (probes.given or {}).get("public_files") or ""
+    asked = beside([sys.executable, PUBLIC_FILES, "--check"], PUBLIC_FILES_S)
+
+    def answer():
+        lines, code, why = asked()
+        last = job.one_line(lines[-1], 200) if lines else "it said nothing"
+        if not why and code in (0, 1) and re.match(r"\d+ of \d+ files", last):        # 1: some have no line yet
+            new = job.public_files_waiting()        # an evening step found them
+            return f"{last.rstrip('.')}{f'; {len(new)} more in logs/dashboard-job/public-files.tsv, not committed yet' if new else ''}."
+        return f"Where the model files can be fetched: not read ({why or f'exit {code}: {last}'})."
+    return answer
+
+
+ASK_S = 20
+
+
+def ask_programs(probes):
+    """Asks this computer's own programs whether a person has something to do (key "morning_asks": [{"name", "command", "step"}]) -> a function that gives their findings. One that
+    ends with 1 says in its last line what; 0 and 2 (not known yet) are nothing. A Python program that breaks ends with 1 too."""
+    if probes.given is not None:
+        return lambda: [Finding(*x) for x in probes.given.get("asks") or []]
+    asked = entries("morning_asks", lambda e: (e["name"], str(e.get("step") or ""), beside(["bash", "-c", e["command"]], ASK_S)))
+
+    def answer():
+        out = []
+        for name, step, said in asked:
+            lines, code, why = said()
+            lines = [ln for ln in lines if ln.strip()]
+            last = job.one_line(lines[-1], 500) if lines else "it said nothing"
+            if why or code not in (0, 1, 2) or code == 1 and (not lines or any(ln.startswith("Traceback (most recent call last)") for ln in lines)):
+                out.append(Finding(f"asks:{name}", False, f"{name}: not asked ({why or f'exit {code}: {last}'})", "", ""))
+            elif code == 1:
+                step, then = typed(step, "ops/local-paths.json")
+                out.append(Finding(f"asks:{name}", True, f"{name}: {last}", step, cause_of(last), then))
+        return out
+    return answer
+
+
+def ask_upstream(probes):
+    """Asks for the newest versions of all engines (release_watch.look) and which lines of the table of fastest forms have to be checked again (check_again.report), in a
+    process of its own: both ask the network for some ten seconds, and the sheet goes on meanwhile -> a function that gives {"releases": [Found as an object, with its
+    places], "again": [sentence]} and never waits beyond UPSTREAM_S."""
+    if probes.given is not None:        # as of another time
+        return lambda: probes.given.get("upstream") or {}
+    if not hasattr(release_watch, "look") or not hasattr(check_again, "report"):
+        return lambda: {"again": ["not looked at: this checkout has no scripts/check_again.py yet"]}
+    asked = beside([sys.executable, "-c", UPSTREAM, ROOT, str(UPSTREAM_S + 5)], UPSTREAM_S)
+
+    def answer():
+        (lines, _, why), got = asked(), {}
+        for ln in lines:
+            got.update(json.loads(ln) if ln.startswith('{"') else {})
+        return {"again": [f"not looked at: {why or job.one_line(lines[-1] if lines else 'it said nothing', 200)}"], **got}
+    return answer
+
+
 def prepare_step(folder):
     """(the command, what follows) that prepares the request for a newer release. version-trigger reads the newest versions from
     a file, and refuses to write a request into the checkout it reads."""
@@ -1738,9 +2077,49 @@ def prepare_step(folder):
             "a person's word on the request it writes; \"nothing to run\" means that the release comes with the move of its pin")
 
 
-def release_findings(now, probes, rows):
-    """New releases nobody's step has picked up within RELEASE_H (no pin, no request, no record of `rows` names them), and
-    requests that wait for a person's word."""
+def documents(text):
+    """The JSON objects of a text that holds several, one behind the other."""
+    out, at, decoder = [], text.find("{"), json.JSONDecoder()
+    while at >= 0:
+        try:
+            value, end = decoder.raw_decode(text, at)
+        except ValueError:
+            break
+        out.append(value)
+        at = text.find("{", end)
+    return out
+
+
+def named_by_engine(watched, probes, rows, folders):
+    """-> f(engine, version): whether a pin, a record of `rows` or a request names this version of this engine. Two engines can have the same number, so a name in a pin
+    file or of a folder belongs to the engine of `watched` with the longest name it begins with (mlx_swift is mlx-swift, not mlx)."""
+    plain = lambda x: re.sub(r"[^a-z0-9]", "", str(x).lower())      # noqa: E731
+    names = {plain(f["name"]) for f in watched}
+    owner = lambda x: max((n for n in names if plain(x).startswith(n)), key=len, default=None)      # noqa: E731
+    said = collections.defaultdict(set)
+
+    def walk(value, whose=None):
+        for k, v in value.items() if isinstance(value, dict) else ((None, v) for v in value) if isinstance(value, list) else ():
+            mine = owner(k) if k and owner(k) else whose
+            said[mine].add(str(k))
+            if isinstance(v, (dict, list)):
+                walk(v, mine)
+            else:
+                said[mine].add(str(v))
+    for doc in [*documents(probes.pins()), *(read_json(os.path.join(ROOT, p), {}) for p in PIN_FILES)]:
+        walk(doc)
+    for r in rows:
+        said[owner(r.get("runtime"))].add(str(r.get("engine_version")))
+    for d in folders:
+        for f in glob.glob(os.path.join(d, "*")):
+            said[owner(os.path.basename(f))].add(os.path.basename(f))
+    return lambda name, version: any(re.search(rf"(?<![\d.]){re.escape(version.lstrip('v'))}(?!\.?\d)", x) for x in said[plain(name)])
+
+
+def release_findings(now, probes, rows, watched=(), road=False):
+    """([Finding], [(version, line, whose turn)] of the releases of the last days) -> the first: new releases nobody's step has picked up within RELEASE_H (no pin, no
+    request, no record of `rows` names them), and requests that wait for a person's word. `watched`: the newest version of each engine (ask_upstream); without it, or
+    where one was not read, the repositories of RELEASES are asked one by one. `road`: the road of new releases is at work, and brings its engines onto the lists."""
     out, texts = [], sorted({str(r.get("engine_version")) for r in rows})
     for p in PIN_FILES:
         texts += read_lines(os.path.join(ROOT, p))
@@ -1748,7 +2127,26 @@ def release_findings(now, probes, rows):
     folders = [d for d in (job.local_path("version_requests"), os.path.join(ROOT, "logs", "releases")) if d]
     text = "\n".join([probes.pins(), *texts] + [os.path.basename(f) for d in folders for f in glob.glob(os.path.join(d, "*"))])
     step, after = prepare_step(job.local_path("version_requests"))
-    for repo in RELEASES:
+    came, read, new, named = [], set(), [], named_by_engine(watched, probes, rows, folders) if watched else None
+    for f in watched:
+        if not f.get("newest") or f["places"][0].endswith("@main"):     # not read; or a branch, which has no releases
+            continue
+        read |= {p.split(":", 1)[1] for p in f["places"] if p.startswith("github:")}
+        if not f.get("behind"):
+            continue
+        word, since = f"{f['name']} {f['newest']}", when(f"{f.get('day')} 00:00:00")
+        line = f"{word} is out" + (f" since {since:%m-%d}" if since else "") + f", we measure {', '.join(f['pins'])}"
+        by_itself, taken = road and f["name"] in getattr(release_road, "PHONE_RUNTIMES", ()), named(f["name"], f["newest"])
+        if not by_itself and not taken and (not since or now - since >= datetime.timedelta(days=2)):        # its hour is not known: a whole day is over
+            new.append((word, line))
+        if since and now - since < datetime.timedelta(days=QUIET_DAYS + 1):
+            came.append((f["newest"] if by_itself else word, line, "nobody's step, it comes onto the lists by itself" if by_itself else
+                         "nobody's step, a pin or a request names it" if taken else "a person's step, its request"))
+    if new:
+        out.append(Finding("release:new", True, f"{'a new release is' if len(new) == 1 else f'{len(new)} new releases are'} out and no step has picked "
+                           f"{'it' if len(new) == 1 else 'them'} up: " + "; ".join(line for _, line in new), step, "; ".join(w for w, _ in new),
+                           f"{after}; what each engine needs: {here('./bench release-watch')}"))
+    for repo in (x for x in RELEASES if x not in read):
         r = probes.release(repo)
         if r and now.timestamp() - r[1] > RELEASE_H * 3600 and not re.search(rf"(?<![\d.]){re.escape(r[0].lstrip('v'))}(?!\.?\d)", text):
             out.append(Finding(f"release:{repo}", True, f"{repo} {r[0]} is out since {day(datetime.datetime.fromtimestamp(r[1]))} and no step "
@@ -1792,7 +2190,7 @@ def release_findings(now, probes, rows):
         else:
             out.append(Finding(f"request:{name}", True, f"the request for {name} waits for a person's word (first read {folder}/SUMMARY.md)",
                                here(f'./bench version-trigger approve {shlex.quote(folder)} --by "$USER"'), "waits"))
-    return out
+    return out, came
 
 
 def page_job(now):
@@ -1818,6 +2216,33 @@ def page_job(now):
                              *(lambda x: (x[0], cause_of(why), x[1]))(typed(m.group(1).strip(), "logs/dashboard-job/autopilot-ledger.tsv") if m else
                                                                       (here("python3 scripts/page_job.py --again"), "once what it names is corrected")))
     return line, None
+
+
+def page_off(now, probes, shut):
+    """(a line for the top of the sheet, Finding or None) for a page's own job that launchd does not hold. When it was switched off stands nowhere: what counts is
+    its last run or the last page a post built here, whichever is later, and not a page that somebody put out by hand. A page that is renewed
+    without it needs none, and neither does a computer that never built one.
+    `shut`: the switches of the page that are off as well."""
+    state = read_json(os.path.join(job.LOG_DIR, "page-job.json"), {})
+    at = state.get("at") if isinstance(state, dict) else None
+    done = [p["at"] for p in post_rows(datetime.datetime.min, now) if p.get("page_commit")] + ([datetime.datetime.fromtimestamp(at)] if isinstance(at, (int, float)) else [])
+    n = (now.date() - max(done).date()).days if done else 0
+    if n < 1:
+        return "", None
+    since = max(done)
+    lacks = [k for k in ("page_host", "page_host_dir", "page_clone") if not job.local_path(k)]
+    said = (f"the page's own job is off, and nothing here has renewed the page since {since:%m-%d %H:%M} ({n} day{'' if n == 1 else 's'})"
+            + (f"; it builds nothing without {', '.join(lacks)} in ops/local-paths.json" if lacks else "")
+            + (f"; {' and '.join(shut)} in ops/autopilot/switch.local.json {'are' if len(shut) > 1 else 'is'} off too" if shut else ""))
+    file = f"~/Library/LaunchAgents/{PAGE_JOB}.plist"
+    on = f"launchctl enable gui/$(id -u)/{PAGE_JOB}; launchctl bootstrap gui/$(id -u) {file}"
+    if not probes.installed(PAGE_JOB):
+        on = ('sed "s#__REPO__#$PWD#g; s#__HOME__#$HOME#g; s#__PYTHON__#$(command -v python3)#g" '
+              f"ops/dashboard-v1/{PAGE_JOB}.plist.template > {file} && {on}")
+    on = here(job.local_path("switch_page") or on)
+    if n < PAGE_OFF_DAYS:
+        return f"{sentence(said, 600)}. On again: `{on}`", None
+    return "", Finding("page:off", True, said, on, "off", "it starts every ten minutes from then on")
 
 
 def page_finding(posts, built, main_at, off=False):
@@ -1851,6 +2276,195 @@ def pairs(now):
                      x["words"], x["then"]) for x in told if x["command"]], [x["words"] for x in told if not x["command"]])
 
 
+SKIPPED_CHECKS = re.compile(r"; skipped (\w+ \(.*)")
+LESS = (re.compile(r"WARN the parts and (\S+) differ, the weekly job misses what no part holds: (.*)"),
+        re.compile(r"WARN retake state unusable, no retake this sitting: (.*)"))
+UNKNOWN_FLAG = re.compile(r"run flag '([^']+)' is not in TABLE")
+
+
+def drops(posts, now):
+    """[Finding] of the check for drops in speed (scripts/regression_watch.py), which each post starts over its sittings and which orders a second run
+    for a drop: it has ended with an error since a post, so the results are out and nobody looks for a drop in them; a second run that two sittings
+    did not bring, or that found no turn in a week."""
+    out, broke = [], [(p["at"], words, (p.get("dirs") or "").split()) for p, words in dashboard_post.unlooked(posts)]
+    watch = job.regression_watch
+    state = {n: read_json(os.path.join(job.LOG_DIR, n), {}) for n in (watch.RETAKES, watch.REQUESTS)}
+    bad = next((n for n in (f"logs/dashboard-job/{x}" for x in state) if n in UNREAD), None)
+    if broke:
+        why = UNREAD.pop(bad, None) if bad else None
+        at, words, dirs = broke[0][0], broke[-1][1], " ".join(broke[-1][2])
+        out.append(Finding("drops", True, f"the check for drops in speed has not worked since the post of {at:%m-%d %H:%M} ({len(broke)} post{'s' if len(broke) > 1 else ''}): "
+                           f"{f'{bad} cannot be read: {why}' if why else begin(words, 300)}. The results are out, and no drop of these nights gets its second run",
+                           here(f"python3 -m json.tool {bad}" if why else f"python3 scripts/regression_watch.py --respond {dirs} --dry-run"), cause_of(words),
+                           f"repair it, or begin a new one (the second runs it holds are forgotten): {here(f'mv {bad} {bad}.broken')}; the next post looks into these nights too" if why else
+                           "it says the error whole; once it ends without one, the next post looks into these nights too"))
+    groups = collections.defaultdict(list)
+    for e in state[watch.RETAKES].get("retakes") or []:
+        ended = when(f"{e.get('ended') or ''}:00"[:19]) if isinstance(e, dict) else None
+        if ended and e.get("status") in ("abandoned", "expired") and now - ended < datetime.timedelta(days=LOOKBACK_DAYS):
+            groups[e["status"], e.get("device"), e.get("retake_cells") if e["status"] == "abandoned" else None].append((ended, e))
+    for (status, key, cells), got in groups.items():
+        what = "; ".join(" ".join(str(e.get(x)) for x in ("model", "backend", "task") if e.get(x)) for _, e in got)
+        last = (got[-1][1].get("attempts") or [{}])[-1].get("reason") or "why is not on record"
+        if status == "expired":
+            if now - got[-1][0] < datetime.timedelta(days=1):
+                out.append(Finding(f"second:{key}:expired", False, f"{key}: no turn in seven days for the second run of a drop in speed ({what}); the week's own list measures it again", "", ""))
+            continue
+        out.append(Finding(f"second:{key}:{cells}", True, f"{key}: the second run for a drop in speed was given up after {watch.RETAKE_MAX_ATTEMPTS} sittings ({what}): {begin(last, 200)}",
+                           here(f"./bench dashboard-job {key} --cells {shlex.quote(cells)} --suffix again") if cells and os.path.exists(os.path.join(ROOT, cells))
+                           else look(f"logs/dashboard-job/{watch.RETAKES}"), cause_of(last), "in the daytime, with the cause gone: until then nobody knows whether the drop is real",
+                           tuple(sorted(str(e.get("id")) for _, e in got))))
+    return out
+
+
+FIRST_NIGHT = re.compile(r"(?:^|; )(\S+): first night, (\d+) of (\d+) pairs measured(.*?)(?=; \S+: first night, |$)")
+
+
+FILE_DAYS = 7
+
+
+def without_file(name, now):
+    """([(version, line)], [Finding]) of the phones a newer version has no file for. The job looks for the file at every start, so it is a line; one call, once, when
+    a phone had none for FILE_DAYS, whatever versions came out meanwhile."""
+    lines, out = [], []
+    for x in getattr(release_road, "waiting_files", lambda _: [])(ROOT):
+        phones, since = [name(k) for k in x["phones"]], str(x.get("since") or "")
+        lines.append((x["tag"], f"{x['tag']}: the {' and the '.join(phones)} wait{'s' if len(phones) == 1 else ''} for its file {x['file']}"
+                      + (f" since {since[5:10]}" if since else "") + "; the other phones measure it"))
+        first = str(x.get("waits_since") or since)[:10]
+        if first and now - datetime.datetime.strptime(first, "%Y-%m-%d") >= datetime.timedelta(days=FILE_DAYS):
+            step = (here(f"gh release view {x['tag']} -R {DAILY['llama.cpp']} --json assets --jq '.assets[].name'") if re.fullmatch(r"b\d+", x["tag"]) else look("logs/releases"))
+            out.append(Finding(f"nofile:{first}", True, f"no new version brought a file for the {' and the '.join(phones)} since {first[5:]} ({x['tag']} has no {x['file']}): "
+                               f"{'this phone stays' if len(phones) == 1 else 'these phones stay'} on the pinned version until somebody looks", step, "; ".join(sorted(x["phones"])),
+                               "it lists the files that version has: one for this phone under another name goes into scripts/release_road.py; with none there is nothing to do"))
+    return lines, out
+
+
+def versions(rows, sessions, devices, plan, now, cut, lines, found, off, came=()):
+    """The block on newer versions -> ([line], [Finding]). For each version on a list of the week: the phones that have it and the runs of the night that measured it,
+    what went wrong, what is missing, and, last, whose turn it is. `lines`, `found`, `off`: newer_releases and not_built; `came`: release_findings. A run that measured all lines of a version
+    leaves no word of it in its ledger line (beside_guard.said_of): SESSION.json "releases" has it. `rows` also holds the nights that measure a new version's pairs
+    again under the name repeat-<phone>."""
+    name = lambda k: ((devices.get(k) or {}).get("display") or k).replace("Galaxy ", "")        # noqa: E731
+    out, turn, lists, ran, short = collections.defaultdict(list), {}, {}, {}, set()
+    for k, p in plan.items():
+        for f in p["tags"]:
+            for tag in job.beside_tags(f, k):
+                lists.setdefault(tag, {})[k] = True
+    for n, x in sorted(sessions.items(), key=lambda x: x[1]["at"]):
+        r = sitting_of(rows, x)
+        for tag in (x.get("releases") or []) if (r["ended"] if r else x["at"]) >= cut else ():
+            ran.setdefault(tag, {}).setdefault(x.get("device_key"), []).append(run_tag(n, x))
+    for r in (r for r in rows if r["ended"] >= cut):
+        short |= {(tag, r["device"]) for tag, *_ in NEWER.findall(r["words"])}
+    for tag in sorted({*lists, *ran}):
+        words = []
+        for k in lists.get(tag) or ran[tag]:
+            got = ran.get(tag, {}).get(k)
+            what = [f"measured in {', '.join(dict.fromkeys(got))}"] if got else []
+            what += ["off its lists"] if (tag, k) in off else ["not whole, see below"] if (tag, k) in short else []
+            words.append(f"the {name(k)} ({'; '.join(what) or 'in no run of the night'})")
+        out[tag].append(f"{tag} is on the lists of {', '.join(words)}" if tag in lists else f"{tag}: {', '.join(words)}; no list of the week has it any more")
+    for tag, ln, whose in came:
+        out[tag].insert(0, ln)
+        turn.update({} if tag in lists else {tag: whose})
+    for x in each("what the road of new releases waits for", getattr(release_road, "news", lambda *_: []), ROOT, f"{cut:%F %T}", other=[]):
+        folder, _, words = x["what"].partition(": ")
+        tag = (re.search(r"-(b\d+|v?\d[\w.]*)$", folder) or [folder, folder])[1]
+        out[tag].append(f"{folder} waits for a person since {x['since']}" if x["person"] else f"{tag}, {str(x['since'])[5:16]}: {begin(words, 200)}")
+        if x["person"]:
+            turn[tag] = "a person's step (its call)"
+    for ln in lines:
+        out[ln.split(" ")[0]].append(ln)
+    for r in rows:
+        if r["device"].startswith("repeat-") and r["ended"] >= cut:
+            for tag, n, of, rest in FIRST_NIGHT.findall(r["words"]):
+                why = re.search(r"no sitting: (.*)|were not measured whole: [^:]*: (.*)", rest)
+                out[tag].append(f"{tag} on the {name(r['device'][len('repeat-'):])}: first night, {n} of {of} pairs measured"
+                                + (f", no sitting: {begin(why.group(1), 160)}" if why and why.group(1) else f", the last ones not whole: {begin(why.group(2), 160)}" if why else "")
+                                + ("; the others on the next nights or with their lists" if int(n) < int(of) else ""))
+    for f in (f for f in found if not f.id.startswith("several:")):
+        tag = f.id.split(":", 1)[1]
+        out[tag].append(f.what)
+        if f.id.startswith(("unbuilt:", "sick:")):
+            turn[tag] = "a person's step (its call)"
+    waits, calls = each("the files a newer release does not have", without_file, name, now, other=([], []))
+    for tag, ln in waits:
+        out[tag].append(ln)
+    for tag in out:
+        has, gone = set(lists.get(tag) or ()), {k for x, k in off if x == tag}
+        turn.setdefault(tag, "nobody's step, " + ("no list of the week has it any more" if not has else "it is off the lists of each phone that had it" if has <= gone else
+                                                  "the other phones measure on" if gone else "the coming nights measure on")
+                        + (", and the job looks for the file at every start" if tag in dict(waits) else ""))
+    return [ln for tag, got in sorted(out.items()) for ln in [*got, f"{tag}: next: {turn[tag]}"]], calls
+
+
+def open_falls():
+    """[line] of the falls between two versions that no session has settled yet, from the file the news leave here. A fall in memory is not stated as one."""
+    out = []
+    for x in read_json(os.path.join(job.LOG_DIR, "open-falls.json"), {}).get("falls") or []:
+        row = x.get("row") if isinstance(x, dict) else None
+        if not isinstance(row, dict) or not all(row.get(n) for n in ("model", "device", "processor", "task")) or not x.get("older") or not x.get("newer"):
+            continue
+        memory = x.get("metric") == "mem_peak_mb"
+        said = x.get("said") or ("not stated (memory peaks of two versions are not compared here)" if memory else
+                                 f"first seen {str(x.get('told'))[5:10]}, " + (f"measured in {x['pairs']} sessions that had both" if x.get("pairs") else "not measured in one session yet"))
+        out.append(f"{row['model']} {row.get('label') or ''}".rstrip() + f", {row.get('device')} {row.get('processor')}, {row.get('task')}, "
+                   f"{'memory' if memory else str(x.get('metric')).removesuffix('_tps')}, {x['older']} against {x['newer']}: {said}")
+    return out
+
+
+def not_built(devices, plan, now, cut):
+    """[Finding] of the newer releases whose rows the evening step or a sitting left out because their build is not to be had here: one for each
+    release, by the phone's last word in its log."""
+    out = {}
+    for k in plan:
+        last, name = {}, (devices[k].get("display") or k).replace("Galaxy ", "")
+        for d in sorted({cut.date(), now.date()}):
+            for t, text in stamped(os.path.join(job.LOG_DIR, f"{d}-{k}.log"), now):
+                m = NOT_BUILT.search(text) if t >= cut else None
+                for f in re.findall(r"needs engines/([^/\s;)]+)", m.group(1)) if m else ():
+                    last.setdefault(f, []).append((text.split(": ", 1)[0], m.group(2)))
+        for f, said in last.items():
+            tag = (re.match(r"b\d+|v?\d+(?:\.\d+)+", f) or re.match(".*", f)).group(0)
+            why = "its build is not registered" if "has no entry" in said[-1][1] else f"its build is not to be had here: {begin(said[-1][1], 160)}"
+            out.setdefault(tag, {}).setdefault(why, {}).setdefault(name, []).append(f"engines/{f} for {', '.join(dict.fromkeys(x for x, _ in said))}")
+    return [Finding(f"unbuilt:{tag}", True, f"{tag} has not run " + "; ".join(
+                    f"on the {' and the '.join(phones)}: {why} ({'; '.join(dict.fromkeys(x for xs in phones.values() for x in xs))})" for why, phones in whys.items()),
+                    look("android/engine-pins.json"), "; ".join(sorted({p for phones in whys.values() for p in phones})),
+                    "android/README.md, \"Side builds\", says how its entry is made; the next evening sends the build") for tag, whys in out.items()]
+
+
+def less_than_asked(plan, rows, posts, now, cut):
+    """[Finding] of what a night left out, though it ended well, and said in a log or a note alone: rows no part of a phone holds, a second run that could
+    not be prepared, runs that count in no number because of a flag nobody has explained."""
+    out, seen = [], {}
+    for k in plan:
+        d = cut.date()
+        while d <= now.date():
+            for t, text in stamped(os.path.join(job.LOG_DIR, f"{d}-{k}.log"), now):
+                for i, pattern in enumerate(LESS):
+                    m = pattern.match(text) if t >= cut else None
+                    if m:
+                        seen[k, i] = (d, m)
+            d += datetime.timedelta(days=1)
+    for (k, i), (d, m) in seen.items():
+        if i == 0:
+            out.append(Finding(f"parts:{k}", True, f"{k}: rows of {m.group(1)} stand in none of its parts, so no night measures them: {begin(m.group(2), 300)}",
+                               look("ops/dashboard-v1/schedule.json"), cause_of(m.group(2)), "each row of the set goes into one part of the phone"))
+        elif not os.path.exists(os.path.join(job.LOG_DIR, job.regression_watch.RETAKES)) or read_json(os.path.join(job.LOG_DIR, job.regression_watch.RETAKES), {}):
+            out.append(Finding(f"second:{k}", True, f"{k}: the second run for a drop in speed could not be prepared: {begin(m.group(1), 300)}",
+                               look(f"logs/dashboard-job/{d}-{k}.log"), cause_of(m.group(1)), "until then nobody knows whether the drop is real"))
+    flags = collections.defaultdict(set)
+    for who, words in [*((r["device"], r["words"]) for r in rows if r["ended"] >= cut), *((None, p.get("note") or "") for p in posts if p["at"] >= cut)]:
+        for flag in UNKNOWN_FLAG.findall(words):
+            if job.run_flags.lookup(flag)[0] == job.run_flags.UNKNOWN:
+                flags[flag] |= {who} - {None}
+    out += [Finding(f"flag:{flag}", True, f"no number counts a run with the flag {flag}{' (' + ', '.join(sorted(who)) + ')' if who else ''} until its meaning is written down",
+                    look("scripts/run_flags.py"), "unknown", "one line in its TABLE: whether the flag ends the run") for flag, who in flags.items()]
+    return out
+
+
 def other_programs(devices, rows, now, cut):
     """What works beside the phones' job and says so in lines -> (lines of the night, [Finding]):
     - ledger lines whose device is none of the schedule's (a computer with a day of its own, the road of new releases:
@@ -1875,7 +2489,7 @@ def other_programs(devices, rows, now, cut):
                 waits = [x for x in release_road.news(ROOT, f"{cut:%F %T}") if x["person"]]
             except (AttributeError, OSError, ValueError, KeyError, TypeError) as e:
                 waits = []
-                if not isinstance(e, AttributeError):
+                if hasattr(release_road, "news"):       # else it is an older release_road
                     UNREAD.setdefault("what the road of new releases waits for", f"{type(e).__name__}: {job.one_line(e, 200)}")
             for x in waits:
                 step, after = typed(x["step"], "logs/dashboard-job/ledger.tsv")
@@ -1888,7 +2502,13 @@ def other_programs(devices, rows, now, cut):
         if m or "waits for a person" in words:
             step, after = typed(m and m.group(1).strip(), "logs/dashboard-job/ledger.tsv")
             out.append(Finding(f"person:{key}", True, f"{key}: {job.one_line(words, 400)}", step, cause_of(words), after))
-    for more, found in entries("morning_logs", named_program, rows, now, cut):
+    programs = entries("morning_logs", named_program, rows, now, cut)
+    # A release held for new licence matter needs one line on the morning sheet.
+    held = os.environ.get("BENCH_NOTICES_LOG") or os.path.expanduser("~/.cache/edge-llm-bench/release-notices.log")
+    if os.path.exists(held):
+        notices = {"name": "release notices", "log": held, "person": {"waits": 1}, "quiet": True}
+        programs.append(named_program(notices, rows, now, cut))
+    for more, found in programs:
         lines, out = lines + more, out + found
     return lines, out
 
@@ -1930,7 +2550,7 @@ def named_program(e, rows, now, cut):
         said, life = "", max((r["ended"] for r in rows if r["device"] == e["ledger"]), default=None)
     else:
         said, life = "", steps[-1][0] if steps else None
-    if life:
+    if life and not e.get("quiet"):
         lines.append(f"{name}: last complete run {life:%m-%d %H:%M} {said[20:]}".rstrip())
     if e.get("silent_hours") and (life is None or now - life > datetime.timedelta(hours=float(e["silent_hours"]))):
         why = next((text for t, _, text in reversed(steps) if text.startswith("stopped") and (life is None or t > life)), None)
@@ -2001,6 +2621,11 @@ def cloud_week(now, probes):
     if not out and begun and now - begun > datetime.timedelta(days=days + 2):
         out.append(Finding("cloud:old", True, f"the cloud week has brought no result since {begun:%m-%d %H:%M}, one is due every {days} days"
                            + (f"; it says: {job.one_line(ends[-1], 200)}" if ends else ""), look(log), "old", f"then: {here(again, top)}"))
+    for f in sorted(glob.glob(os.path.join(results, "log", "f*-news-*.txt"))):
+        run, told = os.path.basename(f).split("-")[0], written(f)
+        if told and datetime.timedelta() <= now - told < datetime.timedelta(hours=MISSED_H):      # in the sheet of the morning after it
+            out += [Finding(f"cloud:look:{run}", False, f"the cloud week, run {run}: {job.one_line(line, 400)}", look(f), "look")
+                    for line in job.read_lines(f) if line.startswith(CLOUD_LOOK)]
     paid = sum((d.get("money") or {}).get("billed") or 0 for t, d in runs if t > now - datetime.timedelta(days=7))
     said = "no start yet" if not (wrote and lines) else f"its last start, {wrote:%m-%d %H:%M}: " + (
         job.one_line(ends[-1], 200) if ended else "it runs, or was cut off")
@@ -2009,6 +2634,17 @@ def cloud_week(now, probes):
         said = (f"run {last[-1].get('run')} of {runs[-1][0]:%m-%d}: " + ", ".join(f"{d.get('device_name') or d.get('device')} {d.get('state')}" for d in last)
                 + f"; {paid:.2f} dollars in 7 days" + (f" of {s['dollars_per_week']:g}" if s.get("dollars_per_week") else "") + f"; {said}")
     return f"the cloud week: {said}", out
+
+
+def pair_directions(now):
+    """(the line of the counts, [a phone whose launches began to lean with the newest night]): where the directions of all pairs of launches may
+    decide between two versions (changed.by_signs), from the records of this checkout's last DIRECTION_DAYS days."""
+    try:
+        rows = count_moves.phone_rows(ROOT, since=f"{now - datetime.timedelta(days=DIRECTION_DAYS):%F}")
+        changed.learn({}, count_moves.directions(rows), count_moves.folders(rows))
+        return "; ".join(changed.signs_lines()) or "no launches on record", changed.signs_lines(since=now.astimezone() - datetime.timedelta(days=1))
+    except (AttributeError, OSError, ValueError, KeyError, TypeError) as e:
+        return f"not read ({type(e).__name__})", []
 
 
 def standing_marks(now):
@@ -2032,14 +2668,62 @@ def standing_marks(now):
     return [x for got in entries("morning_marks", marks) for x in got]
 
 
+def rows_without_number(sessions, session_cells, monday):
+    """How many rows of this week's newest run of each list have no number and are not named as left out (gate_deferred): a machine
+    whose runner measures a whole list or nothing only counts them."""
+    seen, short = set(), 0
+    for t, camp in sessions:        # newest first
+        if t < monday or session_cells.get(camp) in seen:
+            continue
+        seen.add(session_cells.get(camp))
+        try:
+            with open(os.path.join(job.ROOT, camp, "SESSION.json"), encoding="utf-8") as fh:
+                s = json.load(fh)
+            short += 0 if s.get("gate_deferred") else max(0, s["cells_expected"] - s["cells_with_records"])
+        except (OSError, ValueError, KeyError, TypeError):
+            continue
+    return short
+
+
+def machine_week(schedule, key, at, known):
+    """(when the last list of this week was measured or None, what the week still lacks, "" = nothing) of a machine of its own.
+    From the records, as its own firing asks (week_state): a firing that measured nothing may end OK too."""
+    dev, monday = schedule["devices"][key], job.week_start(at.astimezone())
+    sessions = job.device_sessions({"devices": {key: dev}}, known["rows"], known["admitted"], known["skip"])[key]
+    _, todo, _ = job.week_state(schedule, dev, sessions, known["session_cells"], monday, known["session_gate"])
+    rows = len(job.week_rerun(sessions, known["session_cells"], monday, known["session_gate"], dev=dev))
+    left = [f"the list{'s' if len(todo) > 1 else ''} {', '.join(todo)}"] if todo else []
+    left += [f"{rows} row{'s' if rows > 1 else ''} that {'were' if rows > 1 else 'was'} left out"] if rows else []
+    short = rows_without_number(sessions, known["session_cells"], monday)
+    left += [f"{short} row{'s' if short > 1 else ''} without a number"] if short else []
+    return naive(sessions[0][0]) if sessions and sessions[0][0] >= monday else None, " and ".join(left)
+
+
+def uncleared(rows):
+    """What this week's newest list says when a machine's other work was not kept off for it (linux_week.UNCLEARED), or ""."""
+    found = [re.search(r"the machine was not cleared for this list( \([^)]*\))?", r["words"]) for r in rows]
+    return next((f"; {m[0]}" for m in reversed(found) if m), "")
+
+
+def retakes_waiting(key):
+    """What the job noted of a device's retakes that it left out of a sitting (dashboard_job.queue_sittings), or ''."""
+    try:
+        entries = job.regression_watch.load_state(job.LOG_DIR, job.regression_watch.RETAKES)
+    except job.regression_watch.Config as e:
+        return f"; its retakes cannot be read: {job.one_line(str(e), 160)}"
+    waits = [e["waits"] for e in entries if e.get("device") == key and e.get("status") == "pending" and e.get("waits")]
+    return f"; retakes that wait since {min(w['since'] for w in waits)[:16]}: {len(waits)} ({waits[-1]['why']})" if waits else ""
+
+
 def turn_ends(dev, t):
     """When a computer's own firing of `t` is over at the latest: its release_by, or the wait for its turn and the work after it."""
     wait, work = dev.get("wait_minutes") or 0, (dev.get("measure") or {}).get("minutes")
     return job.release_deadline(dev, t) or t + datetime.timedelta(minutes=max(LATE_START_MIN, wait + max(wait, work + 30 if work else 0)))
 
 
-def other_keys(schedule, now, rows, seen=(), placed=lambda key: None):
-    """(verdicts, findings) of slots whose "only" is no phone of the schedule (a computer with a day of its own). A turn is judged
+def other_keys(schedule, now, rows, known, probes, seen=(), placed=lambda key: None):
+    """(verdicts, findings) of slots whose "only" is no phone of the schedule (a computer with a day of its own). What the week of a
+    machine of the schedule still lacks comes from its records (machine_week), that of another key from its lines. A turn is judged
     when its firing has left its line or its time is over; the last turn of a week also in the week after, until that one's first,
     unless nothing shows that there was a firing then: `placed` tells when its timer was put in place."""
     verdicts, out, monday, week = [], [], job.week_start(now), datetime.timedelta(days=7)
@@ -2052,39 +2736,47 @@ def other_keys(schedule, now, rows, seen=(), placed=lambda key: None):
         begun = next((t for t in reversed(due) if t <= now < turn_ends(dev, t) and not any(r["started"] >= t - late for r in got)), None)
         nxt = next((t for t in due if t > now), None)
         said = f"{got[-1]['verdict']}: {begin(got[-1]['words'], 160)}" if got else "no line at all"
-        good = [r for r in got if r["verdict"] == "OK"]
+        if dev:
+            at, left = machine_week(schedule, key, now, known)
+        else:
+            at = next((r["ended"] for r in reversed(got) if r["verdict"] == "OK"), None)
+            left = "" if at else "the whole week"
         ago = slot_times(schedule, key, monday - week - minute, monday - minute)
         there = ago and (last or any(c.only == key and monday - week <= c.at < monday for c in seen) or (placed(key) or now) <= ago[-1])
-        if there and not good and now < (due or [monday + week])[0] and not any(r["verdict"] == "OK" for r in last):
+        if there and not at and now < (due or [monday + week])[0] and not any(r["verdict"] == "OK" for r in last):
             was = f"{last[-1]['verdict']}: {begin(last[-1]['words'], 160)}" if last else "no line at all"
             out.append(Finding(f"behind:{key}:{monday - week:%F}", True, f"{key}: last week ended and it was not measured ({was})",
-                               here(f"./bench dashboard-job auto --only {key}"), cause_of(was)))
-        if good:
-            verdicts.append((key, "done", f"measured {day(good[-1]['ended'])}"))
+                               here(f"./bench dashboard-job {key}" if dev else f"./bench dashboard-job auto --only {key}"), cause_of(was), after=() if last else ((f"firing:{key}",),)))
+        lacks = f": {left}" if dev else ""
+        if not left:
+            verdicts.append((key, "done", f"measured {day(at or now)}{uncleared(got)}"))
+        elif probes.running(key):
+            verdicts.append((key, "to come", f"at work now; the week lacks {left}"))
         elif begun:
-            verdicts.append((key, "to come", f"its firing of {day(begun)} {begun:%H:%M} has left no line yet and has time until {turn_ends(dev, begun):%H:%M}"))
+            verdicts.append((key, "to come", f"its firing of {day(begun)} {begun:%H:%M} has left no line yet and has time until {turn_ends(dev, begun):%H:%M}{lacks}"))
         elif nxt:
-            verdicts.append((key, "to come", f"{day(nxt)} {nxt:%H:%M}" + (f" (last: {said})" if got else "")))
+            verdicts.append((key, "to come", f"{day(nxt)} {nxt:%H:%M}{lacks}" + (f" (last: {said})" if got else "")))
         elif due:
-            verdicts.append((key, "behind", f"not measured this week ({said})"))
-            out.append(Finding(f"behind:{key}:{monday:%F}", True, f"{key}: its time of this week is over and it was not measured ({said})",
-                               here(f"./bench dashboard-job auto --only {key}"), cause_of(said)))
+            verdicts.append((key, "behind", f"this week lacks {left} ({said})" if dev else f"not measured this week ({said})"))
+            out.append(Finding(f"behind:{key}:{monday:%F}", True, f"{key}: its time of this week is over and it " + (
+                f"lacks {left} ({said})" if dev else f"was not measured ({said})"), here(f"./bench dashboard-job {key}" if dev else f"./bench dashboard-job auto --only {key}"), cause_of(said),
+                               after=() if got else ((f"firing:{key}",),)))
     return verdicts, out
 
 
 def ended_short(week, monday, known):
-    """The runs the week before `monday` ended without and had room for: "s26 b1, b2; pixel8a a", or ""."""
+    """The runs the week before `monday` ended without and had room for: {device: {cells file: tag}}."""
     last = monday - datetime.timedelta(minutes=1)
     old = Forecast(week.schedule, dict(known, rows=[r for r in known["rows"] if (job.parse_ts(r["timestamp"]) or monday.astimezone())
                                                     < monday.astimezone()]), None, last, own=week.own)
     old.since, old.probes = week.since, week.probes
     plan = old.compare(last)
     old.cost(plan)
-    out = [f"{k} {', '.join(old.tags(k)[f] for f in p['lost'])}" for k, p in plan.items() if p["lost"]]
+    out = {k: {f: old.tags(k)[f] for f in p["lost"]} for k, p in plan.items() if p["lost"]}
     for k in (k for k, d in old.devices.items() if d.get("queue")):
         left = old.left(k, (monday - datetime.timedelta(days=7)).astimezone(), last)
-        out += [f"{k} {', '.join(left.values())}"] if left else []
-    return "; ".join(out)
+        out.update({k: left} if left else {})
+    return out
 
 
 # ---------------------------------------------------------------- the findings
@@ -2107,6 +2799,7 @@ def build(schedule, now, probes, before=None, earlier=None):
     local_keys()
     schedule, missing = job.without_gone(schedule)
     monday, a_day = job.week_start(now), now - datetime.timedelta(days=1)
+    upstream, files, programs = ask_upstream(probes), ask_public_files(probes), ask_programs(probes)
     news = week_news.ask(now, probes, MORNING, older_cloud_runs(schedule, now)) if week_news else lambda: ([], [])      # first of all: the sign-in alone may take five seconds
     cut = max(min(before or a_day, a_day), now - datetime.timedelta(days=7))
     last_week = monday - datetime.timedelta(days=7)
@@ -2158,15 +2851,19 @@ def build(schedule, now, probes, before=None, earlier=None):
     planned = week.planned(max(cut, monday), now)
     should = [f"firing {k or 'shared'} {due:%H:%M}: {what}, {words}" for k, got in fires.items() for due, what, words in got if due >= cut]
     should += [f"{k}: {', '.join(plan[k]['tags'][f] for f in files)}" for k, files in planned.items() if files]
-    findings += timer_findings(schedule, probes)
+    findings += timer_findings(schedule, probes) + each('"morning_asks" in ops/local-paths.json', programs, other=[])
     for k, got in fires.items():
         last = [f for f in got if f[0] >= cut]
-        gone = [f for f in last if f[1] == "missing"]
+        machine = k is not None and devices.get(k, {}).get("platform") not in job.FIRING_PLATFORMS
+        # a computer has a day or two of the week: what never came stands until it was measured, by a firing or by hand
+        stands = machine and got and not any(r["device"] == k and r["started"] >= got[-1][0] and not no_sitting(r) for r in rows)
+        gone = [f for f in last or (got[-1:] if stands else ()) if f[1] == "missing"]
         if gone:
-            findings.append(Finding(f"firing:{k or 'shared'}", len(gone) == len(last), f"the firing of {k or 'the shared label'} due "
+            findings.append(Finding(f"firing:{k or 'shared'}", not last or len(gone) == len(last), f"the firing of {k or 'the shared label'} due "
                                     f"{', '.join(f'{f[0]:%m-%d %H:%M}' for f in gone)} never came",
                                     f"launchctl print gui/$(id -u)/{job.firing_label(k)}", "missing",
-                                    "it says whether the agent is there and how it ended last; nothing fires while the computer sleeps or is off"))
+                                    "it says whether the agent is there and how it ended last; nothing fires while the computer sleeps or is off"
+                                    + (f". Until it fires, by hand: {here(f'./bench dashboard-job {k}')}" if machine and k in devices else "")))
         stopped += [f"the firing {k or 'shared'} of {due:%H:%M}: {words}" for due, what, words in last if what in ("died", "late")]
         for due, what, words in last:
             crash = what == "died" and crashed(k, due, now)
@@ -2190,12 +2887,20 @@ def build(schedule, now, probes, before=None, earlier=None):
             findings.append(Finding(f"crash:{k}", True, f"the job itself broke, {k}, {r['started']:%m-%d %H:%M}: {begin(r['words'], 400)}",
                                     here(f"tail -n 40 logs/dashboard-job/launchd{'' if k == 'auto' else '.' + k}.err"), cause_of(how.group(2) if how else r["words"]), AGAIN))
     stopped += [f"{r['device']}: the firing of {r['started']:%m-%d %H:%M}{'' if r['words'].startswith('NOT PUBLIC') else ' measured nothing'}: {begin(r['words'], 200)}"
-                for r in lines if r["verdict"] == "NOTHING" and r["ended"] >= cut and r not in refused]
+                for r in lines if r["verdict"] == "NOTHING" and r["ended"] >= cut and r not in refused
+                and not r["words"].startswith(dashboard_post.NO_DROPS)]        # drops() says that, from the post's own line
     stopped += dict.fromkeys(f"{r['device']}: {job.one_line(r['words'], 300)}" for r in unlisted if r["ended"] >= cut)
     for path in dict.fromkeys(p for lists in missing.values() for p in lists):
         findings.append(Finding(f"list:{path}", True, f"{path} is not in this checkout, so {', '.join(k for k in missing if path in missing[k])} "
                                 "cannot measure it; the other lists run", f"git -C {shlex.quote(ROOT)} log --oneline -3 -- {shlex.quote(path)}", "missing",
                                 "the first line is the commit that took it away: bring the file back, or take its entry out of ops/dashboard-v1/schedule.json"))
+    for k in devices:       # the evening before, nothing could start on the phone, and no sitting came after it
+        r = next((r for r in reversed(evening) if r["device"] == k and r["ended"] >= cut and NOTHING_TONIGHT.search(r["words"])), None)
+        if r and not any(x["device"] == k and x["started"] >= r["ended"] and x["verdict"] in RAN for x in rows):
+            why = NOTHING_TONIGHT.search(r["words"])[1]
+            findings.append(Finding(f"nothing:{k}", True, f"{k} measured nothing after the evening of {day(r['started'])}: {begin(why, 300)}",
+                                    here(f"./bench dashboard-job auto --only {k} --evening-send --dry-run"), cause_of(why),
+                                    "it says what the phone lacks now; the next evening step sends what this computer has, a phone that adb does not list needs its cable or network"))
     for k in devices:       # the lists the phone had no room for, whatever else goes: the evening step asks again every evening
         r = next((r for r in reversed(evening) if r["device"] == k and r["ended"] >= cut and NO_ROOM.search(r["words"])), None)
         short = [(tag, float(free), float(needs), int(n)) for tag, free, needs, n in NO_ROOM.findall(r["words"]) if int(n) > 1] if r else []
@@ -2204,7 +2909,7 @@ def build(schedule, now, probes, before=None, earlier=None):
                 f"{tag} ({free:.1f} GB free, {needs:.1f} GB needed, {n} evenings in a row)" for tag, free, needs, n in short),
                 look(f"logs/dashboard-job/{r['started']:%F}-{k}-evening.log"), "; ".join(tag for tag, *_ in short),
                 f"free {', '.join(f'{needs - free:.1f} GB for {tag}' for tag, free, needs, n in short)} on {k}; it then runs by itself the next night"))
-    findings += files_wanted(rows, cut)
+    findings += files_wanted(rows, cut, schedule)
     if old and old[-1]["ended"] >= cut:
         why = job.one_line(old[-1]["words"].split(STAYED, 1)[1].lstrip(": "), 200)
         stopped.append(f"the checkout {STAYED} at the firing of {old[-1]['started']:%m-%d %H:%M}, so it measured the lists it had: {why}")
@@ -2243,6 +2948,7 @@ def build(schedule, now, probes, before=None, earlier=None):
                    + (f"; {begin(r['words'][4:], 200)}" if r["words"].startswith("ok; ") else ""))
     of = {(k, f) for k, files in planned.items() for f in files}
 
+    ran += [line for k, dev in devices.items() if dev.get("platform") == "android" for line in no_lines_beside(k, dev, sessions, monday)]
     more, f = each("what works beside the phones' job", other_programs, devices, rows, now, cut, other=([], []))
     ran, findings = ran + more, findings + f + each('"morning_marks" in ops/local-paths.json', standing_marks, now, other=[])
     more, told = beside_job.look(now, probes.given, MORNING) if beside_job else ([], [])
@@ -2265,15 +2971,25 @@ def build(schedule, now, probes, before=None, earlier=None):
              f"the page is of {datetime.datetime.fromtimestamp(built):%m-%d %H:%M}" if built else "the page's age was not read"]
     pages += dict.fromkeys(f"marked by the session check, not held for it: {job.one_line(text, 300)}"
                            for p in mine for text in MARKED.findall(p.get("note") or ""))
-    line, f = each("logs/dashboard-job/page-job.json", page_job, now, other=("the page's own job: its note cannot be read", None))
-    pages.append(line)
+    gone = probes.loaded(PAGE_JOB) is False and PAGE_JOB.rpartition(".")[2] not in job.local_path("timers_off").replace(",", " ").split()
+    line, f = ("", None) if gone else each("logs/dashboard-job/page-job.json", page_job, now, other=("the page's own job: its note cannot be read", None))
+    pages += [line] if line else []
     sw, wrong, _ = switch_state(ROOT)
     off = [] if wrong else [k for k in ("push_page", "publish") if sw.get(k) is False]
     if off:
         pages.append(f"the page is switched off here ({' and '.join(off)} in ops/autopilot/switch.local.json): no post renews it until {'they are' if len(off) > 1 else 'it is'} on again")
-    f = f or page_finding(posted, built, main_at, bool(off))
+    idle = ""
+    if gone:
+        idle, f = each("logs/dashboard-job/page-job.json", page_off, now, probes, off, other=("The page's own job is off, and its note cannot be read", None))
+        pages += [] if idle or f else ["the page's own job is off"]
+    f = f or page_finding(posted, built, main_at, bool(off or idle))      # a page that is off is old by itself
+    m = next((m for m in (SKIPPED_CHECKS.search(p.get("page") or "") for p in reversed(posted) if p["at"] >= cut) if m), None)
+    pages += [f"the page went out without a check: {begin(m.group(1), 300)}"] if m else []
     beside, waiting_pairs = each("the pairs of versions", pairs, now, other=([], []))
-    findings += beside + ([f] if f else [])
+    fell = each("the second runs of the check for drops", drops, posts, now, other=[])
+    if f and any(x.id == "drops" for x in fell) and "regression comparison" in f.what:       # one cause: that check is what held the page
+        f = None
+    findings += beside + fell + ([f] if f else [])
     unread = {m[1]: (m[0], p) for p in mine for m in CPU_PART_UNREAD.finditer(p.get("note") or "")}
     findings += [Finding(f"cpu-part:{phone}", True, words, look(f"results/raw/{(p.get('dirs') or '').split(' ')[0]}/app-path-android"), phone,
                          "a llama.cpp log there has no CPUPART line above its output: android/bench/run_cell.py sampler_shell writes it")
@@ -2307,11 +3023,8 @@ def build(schedule, now, probes, before=None, earlier=None):
     blocked = {}
     for k, dev in devices.items():
         if dev.get("platform") == "ddp":
-            tried = job.ddp_tried(k, job.ddp_window(dev, now.astimezone())[1])
-            if tried:
-                findings.append(Finding(f"ddp:{k}", True, f"{k}: {tried[0]} ran in the lab and was not admitted ({tried[1]}); the job starts no other "
-                                        "until a person has looked", look(f"results/raw/{tried[0]}/SESSION.json"), tried[0],
-                                        f"to measure it again: {here(f'./bench dashboard-job {k}')}"))
+            if case := lab_case(k, job.ddp_tried(k, job.ddp_window(dev, now.astimezone())[1])):
+                findings.append(case)
         mine = [r for r in rows if r["device"] == k]
         if not mine:
             continue
@@ -2322,6 +3035,26 @@ def build(schedule, now, probes, before=None, earlier=None):
             blocked[k] = {f for f in plan[k]["left"] if os.path.basename(f) in files}
             findings.append(Finding(f"build:{k}", True, f"{k}: a side build is not on the phone, so {', '.join(files)} is skipped every night",
                                     look("android/README.md"), ",".join(files), f"its part 'Side builds' has the lines that put the build on {k}"))
+        m = OWN_BUILD.search(last["words"])
+        if m and last["started"] >= monday and k in plan:
+            files = sorted(f.strip() for f in (m.group(2) or "").split(",") if f.strip())
+            # the evening step before that night says so when it could not change the build: the next one finds the same then
+            tried = next((r for r in reversed(evening) if r["device"] == k and r["started"] < last["started"] and OTHER_BUILDS in r["words"]
+                          and last["started"] - r["started"] < datetime.timedelta(hours=24)), None)
+            if tried:
+                blocked[k] = {f for f in plan[k]["left"] if not files or os.path.basename(f) in files}
+            findings.append(Finding(f"build:{k}", bool(tried), f"{k}: the phone's own build is not the pinned one ({m.group(1)}), so "
+                                    f"{', '.join(files) or 'every list'} was left out; the next evening step tries again",
+                                    here("./bench setup android --replace") if tried else look("docs/dashboard-recurring-job-v1.md"), m.group(1),
+                                    f"with the phone's --serial; why the evening step could not: logs/dashboard-job/{tried['started']:%F}-{k}-evening.log"
+                                    if tried else "its section 13 says how the evening step puts the pinned build on the phone"))
+        # the pinned build that lacks a file leaves no list out: that no evening can make it whole, only the evenings themselves say
+        lately = [r for r in evening if r["device"] == k and OTHER_BUILDS in r["words"] and now - r["started"] < datetime.timedelta(hours=48)]
+        if len({f"{r['started']:%F}" for r in lately}) > 1 and not any(f.id == f"build:{k}" for f in findings):
+            why = re.search(re.escape(OTHER_BUILDS) + r"[^(]*\((.*?)\): left out until", lately[-1]["words"])
+            findings.append(Finding(f"build:{k}", True, f"{k}: two evenings in a row could not put the pinned build on the phone "
+                                    f"({job.one_line(why.group(1), 300) if why else 'no reason given'})", here("./bench setup android --replace"), "evenings",
+                                    f"with the phone's --serial; the whole reason: logs/dashboard-job/{lately[-1]['started']:%F}-{k}-evening.log"))
         # a gap run can leave something for a person too, and the next one's line does not take that back
         since_last = [r for r in reversed(mine) if of_gap(r) and r["started"] >= last["started"]]
         said, m = next(((r, m) for r in [last, *since_last] if (m := BY_PERSON.search(r["words"]))), (None, None))
@@ -2346,12 +3079,11 @@ def build(schedule, now, probes, before=None, earlier=None):
                                             f"{r['verdict']} {begin(r['words'], 80)})",
                                             look(f"logs/dashboard-job/{r['started']:%F}-{k}.log"), words, f"{k}: {step}"))
     # runs that sittings left out though they ended ok, night after night
-    over = {}
+    over, named = {}, collections.defaultdict(set)      # named: the lists such a call names
     for k in plan:
         nights, tags = collections.defaultdict(set), {plan[k]["tags"][f] for f in plan[k]["left"]}
         room = " ".join(f.what for f in findings if f.id == f"room:{k}")
-        due, ends = collections.defaultdict(set), {plan[k]["tags"][f] for f in plan[k]["missing"] if f not in plan[k]["never"]}
-        told = {plan[k]["tags"][f] for f in plan[k]["lost"]}       # `behind` names them, with this cause
+        due = collections.defaultdict(set)
         for r in (r for r in rows if r["device"] == k and r["started"] >= monday):
             for tag, why in ({} if went_away(r) else passed_over(r["words"])).items():
                 if tag in tags:
@@ -2359,20 +3091,24 @@ def build(schedule, now, probes, before=None, earlier=None):
                     if tag in week.due(k, r["started"]).values():
                         due[tag].add(r["started"].date())
         over[k] = {tag: why for tag, why, _ in nights}
+        out = []        # one call for the phone, whatever kept its lists out
         for why, need in sorted({x[1:] for x in nights}):
             n = {x[0]: len(got) for x, got in nights.items() if x[1] == why and not re.search(rf"\b{re.escape(x[0])}\b", room)}
             words = ", ".join(f"{tag} ({x} night{'s' if x > 1 else ''})" for tag, x in sorted(n.items()))
             # a night sends only what it can measure: one that waits for its turn is not left out
-            call = {t: x for t, x in n.items() if t not in told and (need < 2 or t in ends or len(due[t]) >= need)}
+            call = {t: x for t, x in n.items() if need < 2 or len(due[t]) >= need}
             if call:
                 n, words = call, ", ".join(f"{tag} ({x} night{'s' if x > 1 else ''})" for tag, x in sorted(call.items()))
-                copies, log = "copies" in why, f"logs/dashboard-job/{max(max(x) for x in nights.values()):%F}-{k}.log"
-                findings.append(Finding(f"passed:{k}:{why}", True, f"{k} left out this week, though its sittings ended ok: {words}: {why}",
-                                        here(f"./bench dashboard-job {k}") if copies else look(log),
-                                        "; ".join(sorted(n)), "in the daytime: it sends the copies first, then measures" if copies else
-                                        f"free space on {k}: model copies no weekly list names go first"))
+                named[k] |= set(n)
+                out.append((f"{words}: {why}", [f"{t}: {why}" for t in n], "copies" in why))
             elif n:
-                stopped.append(f"{k} left out {words}: {why}; a person is called when it was planned for {need} of them, or when no night of the week is left for it")
+                stopped.append(f"{k} left out {words}: {why}; a person is called when it was planned for {need} of them, or when a second week in a row ends without it")
+        if out:
+            type_it, room = here(f"./bench dashboard-job {k}"), not all(copies for *_, copies in out)
+            findings.append(Finding(f"passed:{k}", True, f"{k} left out this week, though its sittings ended ok: {'; '.join(words for words, *_ in out)}",
+                                    look(f"logs/dashboard-job/{max(max(x) for x in nights.values()):%F}-{k}.log") if room else type_it, "; ".join(sorted(x for _, xs, _ in out for x in xs)),
+                                    f"free space on {k}: model copies no weekly list names go first" + (f"; then, in the daytime, {type_it}" if any(copies for *_, copies in out) else "") if room else
+                                    "in the daytime: it sends the copies first, then measures"))
     # rows a list ran without: a line for each, so that no list gets shorter in silence
     for k in plan:
         short = collections.defaultdict(set)
@@ -2404,18 +3140,34 @@ def build(schedule, now, probes, before=None, earlier=None):
             whose[f"repeat:{cause}"] = {k for _, k, _ in hit}
             findings.append(Finding(f"repeat:{cause}", True, f"\"{cause}\" ended {n} sittings in 7 days ("
                                     + ", ".join(f"{k} {t:%m-%d}" for t, k, _ in hit) + "): the retries do not cure it",
-                                    look(f"logs/dashboard-job/{hit[-1][0]:%F}-{hit[-1][1]}.log"), cause))
+                                    look(f"logs/dashboard-job/{hit[-1][0]:%F}-{hit[-1][1]}.log"), cause, causes=(cause,),
+                                    after=tuple((f"phone:{k}",) for k in sorted({k for _, k, _ in hit})) if cause in ("not there", WENT) else ()))
     told = {(k, t.date()) for k in plan for t, _, _ in lost[k]}       # the phone's own line says it with the cause
     stopped += [f"the firing of {r['started']:%H:%M} measured nothing: {r['verdict']} {begin(r['words'], 160)}" for r in rows
                 if r["device"] == "auto" and r["ended"] >= cut and r["verdict"] != "OK" and not (r["words"].startswith("busy: ") and all(
                     (k, r["started"].date()) in told for k in r["words"][6:].split("; ")[0].split(", ")))]
     waiting, by_hand = held_now(with_change, now, sessions, rows, posts, probes, seen, cut=cut)
+    lines, newer, off = newer_releases(rows, devices, now, cut, sessions)
+    findings += newer
     for x in waiting or []:
+        of_newer = x.get("kind") == "row" and re.match(r"\S+ \S+ \S+ at (\S+) of ", x["what"])
+        if of_newer:
+            x["causes"] = (f"newer {of_newer.group(1)}",)
+            if x["person"] and (of_newer.group(1), x["device"]) in off:
+                x.update(person=False, next="nothing: that release is off the phone's lists")
         k, d, broke = x["device"], sessions.get(x["what"]) or {}, x["why"].startswith(("held by the session check", "never handed to the post"))
         if broke and k in plan and (d.get("runner_exit") or d.get("failures") or not whole(x["what"], d, None, None)):
-            words, cause = cut_words(sitting_of(rows, d), sessions, x["what"], d)
+            row = sitting_of(rows, d)
+            words, cause = cut_words(row, sessions, x["what"], d)
+            again = row and row["verdict"] != "OK" and cause_of(row["words"])
+            x["after"] = ((f"repeat:{again}", f"cause {again}"),) if again else ()
             x["why"] = f"{words}; {x['why']}"
-            if d.get("cells") in plan[k]["left"]:
+            x["causes"] = (f"{k}: {cause}",) if cause else x.get("causes") or ()
+            later = [s["at"] for s in sessions.values() if s.get("phase") == "payload" and s.get("admitted") and s["at"] > d["at"]
+                     and (s.get("device_key"), s.get("cells")) == (k, d.get("cells"))]
+            if later:       # that one speaks for itself, whatever came of it
+                x.update(person=False, next=f"nothing: the same list ran again on {max(later):%m-%d}")
+            elif d.get("cells") in plan[k]["left"]:
                 x.update(person=False, next=by_itself(k, plan, asked, [d["cells"]], cause))
             elif d.get("cells") not in plan[k]["tags"]:       # a list the week does not have any more: what its REVIEW.md says
                 x.update(broke=run_tag(x["what"], d))
@@ -2423,6 +3175,24 @@ def build(schedule, now, probes, before=None, earlier=None):
                 x.update(broke=plan[k]["tags"][d["cells"]], step=here(f"./bench dashboard-job {k} --cells {d['cells']} --suffix again"),
                          then="in the daytime" + {WENT: ", once the phone is back", FULL: ", once there is room on the phone"}.get(cause, "")
                          + "; it measures the part whole and posts it: the job counts the part as measured this week, so no firing does")
+    # one rule, three runs and two phones in a week, let out since or not: no phone is the reason, so it is one thing. Crashes are one only where
+    # they name the same engine
+    def engines(n, rules):
+        return {e for r in rules.split(", ") for e, _, _ in review_rows(ROOT, n, r)} or {""} if BY_ENGINE & set(rules.split(", ")) else {""}
+    alike = collections.defaultdict(set)
+    for p in posts:
+        rules = re.search(r"\(rules: ([^)]*)\)", p.get("note") or "")
+        if rules and p["at"] > now - datetime.timedelta(days=QUIET_DAYS):
+            for n in (p.get("dirs") or "").split():
+                if (sessions.get(n) or {}).get("phase") == "payload" and check_of(p, n) in ("HOLD", "FAIL"):
+                    for e in engines(n, rules.group(1)):
+                        alike[rules.group(1), e].add((sessions[n].get("device_key"), n))
+    for x in waiting or []:
+        like = {e: alike.get((x["rules"], e), set()) for e in engines(x["what"], x["rules"])} if x.get("rules") else {}
+        if like and all(len(got) >= SAME_CAUSE and len({k for k, _ in got}) > 1 for got in like.values()) and not any(c.startswith("newer ") for c in x["causes"]):
+            got = set().union(*like.values())
+            x.update(causes=tuple(f"{x['rules']} on several phones" + (f": {e}" if e else "") for e in sorted(like)),
+                     why=f"{x['why']} ({len(got)} runs of {len({k for k, _ in got})} phones in {QUIET_DAYS} days, so no phone is the reason)")
     late = [x for x in waiting or [] if x["since"] >= cut and x.get("kind") != "row"]
     f = not_sent(ROOT, waiting or [], bool(rows)) or left_off(ROOT, waiting or [], now)
     findings += [f] if f else []
@@ -2445,7 +3215,7 @@ def build(schedule, now, probes, before=None, earlier=None):
     for x in waiting or []:
         stopped.append(f"not on main since {x['since']:%m-%d %H:%M}: {x['what']}, {x['why']}; next: {x['next']}")
         if x.get("broke"):
-            broken.append(Finding(f"unposted:{x['what']}", x["person"], f"{x['device']} {x['broke']}: {x['why']}", x["step"], x["what"], x["then"]))
+            broken.append(Finding(f"unposted:{x['what']}", x["person"], f"{x['device']} {x['broke']}: {x['why']}", x["step"], x["what"], x["then"], (), x["causes"], x["after"]))
         elif x["person"]:
             groups[x["why"]].append(x)
     for why, xs in groups.items():
@@ -2454,26 +3224,65 @@ def build(schedule, now, probes, before=None, earlier=None):
                                 + ", ".join(x["what"] for x in xs), xs[0]["step"],
                                 why if why.startswith(("not pushed", NOT_SENT)) else "; ".join(x["what"] for x in xs),
                                 "; ".join(filter(None, [xs[0].get("then"), len(xs) > 1 and f"when it is through, {here('./bench night-report --print-only')} "
-                                                        "names the command for the next of them"]))))
+                                                        "names the command for the next of them"])), (),
+                                tuple(dict.fromkeys(c for x in xs for c in x["causes"])) if all(x.get("causes") for x in xs) else ()))
     findings += broken
 
-    # behind: what the lost nights cost, in one finding per firing that shares its nights
+    def said_by(k, t, c):
+        """The ids of the findings that say why the night of `t` was lost to `c`."""
+        near = datetime.timedelta(hours=12)
+        return (f"repeat:{c}", f"sign:{k}:{c}", *(f"unposted:{n}" for n, d in sessions.items() if d.get("device_key") == k and abs(d["at"] - t) < near),
+                *{"not there": [f"phone:{k}"], WENT: [f"phone:{k}"], CROWDED: [f"crowded:{k}"], NO_START: ["start", "stayed"],
+                  NO_FIRING: [f"firing:{k}", "firing:shared"], NO_LINE: [f"crash:{k}", "crash:shared"]}.get(c, []))
+
+    # behind: what the lost nights cost, in one finding per firing that shares its nights. That a night was over before its last run,
+    # or that others had the phone, asks nobody for anything: the next week measures those runs again (`twice`: when it did not either).
+    # One firing that came too late for every run left is such a night. A second one in the week is not: the job takes the runs to need
+    # more time than this sheet does.
+    # What a night left out for its copies or for room calls by itself, on its second night (`passed:`)
     for name, group in sharing:
-        why = sorted({c for k in group for t, c, _ in lost[k] if t >= monday}
-                     | {f"left out: {over[k][plan[k]['tags'][f]]}" for k in group for f in plan[k]["lost"] if plan[k]["tags"][f] in over[k]})
-        ks = [k for k in group if plan[k]["lost"]]
-        if ks and not why and any(week.new & set(plan[k]["tags"]) for k in ks):       # no night was lost: the new lists took the room of the old ones
-            stopped += [f"{k}: this week will end without {', '.join(plan[k]['tags'][f] for f in plan[k]['lost'])}: its week got new lists" for k in ks]
-        elif ks:
-            what = "; ".join(f"{k} {', '.join(plan[k]['tags'][f] for f in plan[k]['lost'])}" for k in ks)
-            findings.append(Finding(f"behind:{name}:{monday:%F}", True, f"this week will end without: {what}. Nights lost to: "
-                                    + ("; ".join(why) or "nothing on record (longer runs, retakes)"),
+        def reasons(k):
+            return sorted({c for t, c, _ in lost[k] if t >= monday} | {f"left out: {over[k][plan[k]['tags'][f]]}" for f in plan[k]["lost"] if plan[k]["tags"][f] in over[k]})
+        ks, says = [], {}
+        for k in (k for k in group if plan[k]["lost"]):
+            why = reasons(k)        # of its own nights alone: what kept another phone of the same firing left this one more time, not less
+            nights = [(t, c) for t, c, _ in lost[k] if t >= monday]
+            asks = {c for _, c in nights} - {SHORT, HELD, *([TOO_LATE] if sum(c == TOO_LATE for _, c in nights) < 2 else [])}
+            after = tuple(dict.fromkeys(said_by(k, t, c) for t, c in nights if c in asks))
+            after += tuple((f"passed:{k}" if tag in named[k] else f"passed:{k}:{tag}",) for tag in (plan[k]["tags"][f] for f in plan[k]["lost"]) if tag in over[k]) if after else ()      # the second: never told
+            new = not why and week.new & set(plan[k]["tags"])       # the new lists took the room of the old ones
+            ahead = [t for j in (None, k) for t in slot_times(schedule, j, now, monday + datetime.timedelta(days=7, minutes=-1))]
+            if after or not (why or new or ahead):      # with no reason on record a person looks, once no night is left that may still make it
+                ks.append(k)
+                says[k] = why, after
+            else:
+                stopped.append(f"{k}: this week will end without {', '.join(plan[k]['tags'][f] for f in plan[k]['lost'])}: "
+                               + ("its week got new lists" if new else "; ".join(why) or "as it looks now, for no reason on record (longer runs, retakes)")
+                               + "; the next week's nights measure them again")
+        if ks:
+            words = {k: "; ".join(says[k][0]) or "nothing on record (longer runs, retakes)" for k in ks}
+            alike_all = len(set(words.values())) == 1       # one reason for all of them, else each phone has its own beside it
+            what = "; ".join(f"{k} {', '.join(plan[k]['tags'][f] for f in plan[k]['lost'])}" + ("" if alike_all else f" ({words[k]})") for k in ks)
+            findings.append(Finding(f"behind:{name}:{monday:%F}", True, f"this week will end without: {what}" + (f". Nights lost to: {words[ks[0]]}" if alike_all else ""),
                                     here(f"./bench dashboard-job {ks[0]}"), "; ".join(f"{k} {n}" for k in ks for n in LOSS_STEPS if n <= len(plan[k]["lost"])),
                                     "in the daytime, with the cause gone" + "".join(f"; the same for {k}" for k in ks[1:]),
-                                    tuple(f"{k} {plan[k]['tags'][f]}" for k in ks for f in plan[k]["lost"])))
+                                    tuple(f"{k} {plan[k]['tags'][f]}" for k in ks for f in plan[k]["lost"]), (),
+                                    # it follows from what was told only where that holds for every phone in it
+                                    tuple(dict.fromkeys(x for k in ks for x in says[k][1])) if all(says[k][1] for k in ks) else ()))
     if cut < monday:        # what the last sheet of a week still expected may not have come
-        text = ended_short(week, monday, known)
-        stopped += [f"last week ended without: {text}; this week's nights measure them again"] if text else []
+        short = ended_short(week, monday, known)
+        stopped += [f"last week ended without: {'; '.join(k + ' ' + ', '.join(x.values()) for k, x in short.items())}; this week's nights measure them again"] if short else []
+        once = ended_short(week, last_week, known) if any(k in plan for k in short) else {}
+        came = probes.new_lists(last_week - datetime.timedelta(days=7)) if once else set()      # not there for two weeks
+        both = {k for k in plan if {last_week, last_week - datetime.timedelta(days=7)} <= {naive(job.week_start(t)) for t, _ in week.sessions[k]}}
+        twice = [(k, f, t) for k, x in short.items() if k in both for f, t in x.items() if f in once.get(k, ()) and f not in came]
+        if twice:
+            (k, f, _), *more = twice
+            findings.append(Finding(f"twice:{monday:%F}", True, "two weeks running ended without: " + "; ".join(
+                                    f"{d} {', '.join(t for x, _, t in twice if x == d)}" for d in dict.fromkeys(x for x, _, _ in twice)),
+                                    here(f"./bench dashboard-job {k} --cells {f}"), "; ".join(f"{d} {t}" for d, _, t in twice),
+                                    "in the daytime" + "".join(f"; the same for {d} with --cells {x}" for d, x, _ in more[:5])
+                                    + "; or fewer lists, or more hours, for the phone in ops/dashboard-v1/schedule.json"))
     # a run that was made all the same (in the daytime, by hand) is no shortage any more
     never = {k: [plan[k]["tags"][f] for f in plan[k]["never"] if f in plan[k]["missing"]] for k in plan}
     # that some lists have no room is known from the schedule, and nobody has to act on it in the morning. More of them than
@@ -2507,11 +3316,12 @@ def build(schedule, now, probes, before=None, earlier=None):
             for f, t in sorted(p["expected"].items(), key=lambda x: x[1]):
                 if f not in blocked.get(k, ()):
                     nights[day(t)].append(p["tags"][f])
-            bits = [f"without a person never: {', '.join(p['tags'][f] for f in blocked[k])}"] if blocked.get(k) else []
+            bits = [f"without a person never: {', '.join(sorted(p['tags'][f] for f in blocked[k]))}"] if blocked.get(k) else []
             bits += [f"will be missing: {', '.join(p['tags'][f] for f in p['lost'])}"] if p["lost"] else []
             bits += [f"{d} {', '.join(n)}" for d, n in nights.items()]
             short = [p["tags"][f] for f in p["missing"] if f not in p["lost"]]
             bits += [f"no room this week: {', '.join(short)}"] if short else []
+            bits += list(filter(None, [each(f"the rows that {k} measures again", measured_again, week, k, monday, known, other="")]))
             verdicts.append((k, "stopped" if k in person else "behind" if p["lost"] else "to come" if p["left"] else "done",
                              "; ".join(bits) or f"{len(p['tags'])} runs"))
         elif dev.get("platform") == "ddp":
@@ -2524,14 +3334,28 @@ def build(schedule, now, probes, before=None, earlier=None):
             taken = probes.running(k) or since and (turns or now - since < datetime.timedelta(days=1))
             still = f"; one waits in the timing queue since {day(since)} {since:%H:%M}" if since and not taken else ""
             verdicts.append((k, "done" if not todo else "behind" if len(todo) > turns + bool(taken) else "to come",
-                             f"left: {', '.join(todo)}; " + ("one waits in the timing queue or runs; " if taken else "")
-                             + f"{turns} firings put one part each into the timing queue" if todo else "every part"))
+                             (f"left: {', '.join(todo)}; " + ("one waits in the timing queue or runs; " if taken else "")
+                              + f"{turns} firings put one part each into the timing queue" if todo else "every part")
+                             + retakes_waiting(k)))
             if len(todo) > turns + bool(taken):
                 findings.append(Finding(f"behind:{k}:{monday:%F}", True, f"{k}: {len(todo)} parts of the week are left ({', '.join(todo)}) and {turns} "
                                         f"firings to queue them{still}", here(f"./bench dashboard-job {k} --part {todo[0]}"), k,
                                         "; ".join(f"the same with --part {t}" for t in todo[1:])))
-    v, f = other_keys(schedule, now, rows, seen, lambda k: probes.installed(job.firing_label(k)))
-    verdicts, findings = verdicts + v, findings + f + each("the requests for new versions", release_findings, now, probes, known["rows"], other=[])
+    v, f = other_keys(schedule, now, rows, known, probes, seen, lambda k: probes.installed(job.firing_label(k)))
+    verdicts, findings = verdicts + v, findings + f
+    up = each("the newest versions of the engines", upstream, other={})
+    f, came = each("the requests for new versions", release_findings, now, probes, known["rows"], up.get("releases") or (), any(
+        r["device"] == getattr(release_road, "NAME", None) and r["ended"] > now - datetime.timedelta(days=2) for r in rows), other=([], []))
+    findings += f
+    unbuilt = each("the builds of newer releases", not_built, devices, plan, now, cut, other=[])
+    findings += unbuilt
+    block, f = each("what stands on newer versions", versions, rows, sessions, devices, plan, now, cut, lines, [*newer, *unbuilt], off, came, other=([], []))
+    findings += f
+    blocked_mornings = each("the release mornings of a computer", lambda: getattr(job, "release_mornings_off", lambda _: {})(schedule), other={})
+    findings += [Finding(f"mornings:{k}", True, f"{k}: its mornings for a new release are switched on, and not all they need is in place: {begin(why, 300)}", look("ops/dashboard-v1/schedule.json"), "off",
+                         "put in place what is missing, or switch release_mornings of that device off there") for k, why in blocked_mornings.items()]
+    more = each("what the nights left out", less_than_asked, plan, rows, posts, now, cut, other=[])
+    findings += [f for f in more if not f.id.startswith("flag:") or not any("unknown-flag" in x.id for x in findings)]      # that one holds the session, and is named with it
     if not any(f.id == "stayed" for f in findings):       # the job said itself why it could not move
         findings += checkout_finding(schedule, now, probes)
 
@@ -2597,6 +3421,7 @@ def build(schedule, now, probes, before=None, earlier=None):
     for k, got in hands.items():
         ran += [f"{k}, night of {day(d)}: {v}" + (f", {why}" if why else ", no hand on it") for d, (v, why) in got.items() if d == now.date()]
     no_summary = left_out_here(os.path.join(ROOT, "results", "summary", "device-runs.csv"), root=ROOT)  # then "never" would be a guess
+    again = [begin(x, 300) for x in up.get("again") or []]
     counts = [("nights without a hand, this week", hand_words(schedule, hands, monday.date(), now.date() + datetime.timedelta(days=1))),
               ("nights without a hand, last week", hand_words(schedule, hands, last_week.date(), monday.date())),
               ("posts held by the session check in 7 days", f"{sum(bool(re.search(r'=(HOLD|FAIL)', p.get('check') or '')) for p in seven)} of {len(seven)}"),
@@ -2605,6 +3430,9 @@ def build(schedule, now, probes, before=None, earlier=None):
                   f"{k} {(now - naive(week.sessions[k][0][0])).days}" if week.sessions[k] else f"{k} never"
                   for k, d in devices.items() if d.get("auto") is not False)),
               ("whole rehearsals passed", rehearsals())]
+    line, turned = pair_directions(now)
+    counts.append(("the directions of pairs of launches decide", line))
+    stopped += turned
     if probes.silent:
         stopped.append(f"did not answer in time: {'; '.join(dict.fromkeys(probes.silent))}"
                        + (f"; so it is not known whether {' and '.join(sorted(probes.unknown))} can be reached now" if probes.unknown else ""))
@@ -2620,12 +3448,18 @@ def build(schedule, now, probes, before=None, earlier=None):
         head += "; made besides: " + "; ".join(f"{k} {', '.join(tags)}" for k, tags in besides.items() if tags)
     days = day_notes()
     findings, unsure = unread_findings(findings, days, now)
+    files = each("scripts/public_files.py", files, other="")
+    if files and each("logs/dashboard-job/public-files.tsv", job.public_files_waiting, other=[]):
+        unsure = [*unsure, "line public files"]
+        begun = days.get(unsure[-1], {}).get("since")
+        if begun and (now.date() - datetime.date.fromisoformat(begun)).days > FILES_WAIT_DAYS:
+            files += f" New lines have waited there since {begun[5:]}: they go into models/public-files.tsv with a commit of their own."
     if RECORDS in UNREAD:       # what the week still lacks is not known then, and no phone is called behind for it
         findings = [f._replace(person=False) if f.id.startswith(("behind:", "plan")) else f for f in findings]
     findings.sort(key=lambda f: next((n for n, kinds in enumerate(URGENT) if f.id.split(":")[0] in kinds), len(URGENT)))
     if late:
         head += f"; measured and not on main: {len(late)} session{'' if len(late) == 1 else 's'}"
-    first = f"Nights without a hand, this week: {counts[0][1]}; last week: {counts[1][1]}. Empty cells of the page: {empty}."
+    first = f"Nights without a hand, this week: {counts[0][1]}; last week: {counts[1][1].split(', ')[-1]}. Empty cells of the page: {empty}."
     # what `standing` leaves out: the nights a week has lost (their cause is a finding of its own), and a phone somebody took with a word: a hold
     # with a name, not the job's own, or a line in phones_lent
     lent = lent_out()
@@ -2642,8 +3476,8 @@ def build(schedule, now, probes, before=None, earlier=None):
     silent += [f"phone:{k}" for k in plan if k in lent or held[k] and job.LINE_SCRIPT not in held[k]]
     away = {f.id.split(":", 1)[1] for f in findings if f.id.startswith("phone:")}
     silent += [i for i, ks in whose.items() if ks <= away]       # the same nights once more: the phone's own finding counts, or is left out
-    return {"since": sorted([*unsure, *(f"lent {k}" for k in lent)]), "silent": silent, "left_out": left_out, "first": first, "head": head, "parts": parts, "should": should, "ran": ran, "pages": pages, "stopped": stopped, "verdicts": verdicts, "next": nxt + waiting_pairs,
-            "findings": findings, "counts": counts}
+    return {"since": sorted([*unsure, *(f"lent {k}" for k in lent)]), "silent": silent, "left_out": left_out, "first": first, "page_off": idle, "files": files, "head": head, "parts": parts, "versions": block, "falls": each("logs/dashboard-job/open-falls.json", open_falls, other=[]), "should": should, "ran": ran, "pages": pages, "stopped": stopped, "verdicts": verdicts, "next": nxt + waiting_pairs,
+            "findings": findings, "counts": counts + [("the table of fastest forms", x) for x in again[:4] + ([f"{len(again) - 4} more like it"] if len(again) > 4 else [])]}
 
 
 GOOD, HAND, LOST, UNKNOWN = "good", "hand", "lost", "not known"
@@ -2669,6 +3503,52 @@ def hand_nights(schedule, since, now, seen, rows, posts, sessions, lost, there, 
     fired = [c for c in seen if any(due - datetime.timedelta(minutes=1) <= c.at <= due + poll and any(
         o.only == c.only and abs(o.at - due) <= near for o in seen) for due in dues.get(c.only, ()))]
 
+    def its_log(p, n):
+        """(name of the log, its lines before the one the job writes when the post `p` ends), None when no log has that line: a post by hand. The line stands in the log
+        that was open then: the auto log or that of whichever phone the firing measured, by the day on which it was opened. `n`: one of the post's folders."""
+        end, found = when(p.get("ended")) or p["at"], []
+        for name in ("auto", *schedule["devices"]):
+            for d in (end, end - datetime.timedelta(days=1)):
+                lines = sorted(stamped(os.path.join(job.LOG_DIR, f"{d:%F}-{name}.log"), now), key=lambda x: x[0])
+                i = next((i for i, (t, text) in enumerate(lines) if text.startswith("post exit ") and abs((t - end).total_seconds()) <= 60), None)
+                if i is not None:
+                    found.append((n in next((text for _, text in reversed(lines[:i]) if text.startswith("post: $ ")), ""), name, lines[:i]))
+        return max(found, key=lambda x: x[0])[1:] if found else None
+
+    def begun(p, k, name, lines):
+        """Who began the job that made the post `p`: None for a firing of the timers, else (HAND or UNKNOWN, words). `lines`: its_log. A firing writes a choice into the
+        auto log, a job typed for one phone none; the first === line of either in a phone's log is its start, and before its posts it says that it is done. One that came long
+        after it was due looks like a job somebody typed."""
+        by = next((r for r in rows if r["device"] == k and r["started"] <= p["at"] <= r["ended"] + near and r not in by_firing
+                   and not any(abs(c.at - r["started"]) <= near and c.only in (None, k) for c in seen)), None)
+        if by:
+            return HAND, f"by a job begun by hand at {by['started']:%H:%M}"
+        mine, minute = [c for c in seen if c.only in (None, k) and c.at <= p["at"] + datetime.timedelta(minutes=1)], datetime.timedelta(minutes=1)
+        starts = [i for i, (_, text) in enumerate(lines) if re.match(r"=== (?!done)", text)] if name != "auto" else []
+        if starts:
+            over = [i for i, (_, text) in enumerate(lines) if text.startswith("=== done")]
+            first = starts[-1]
+            while (before := [i for i in starts if i < first]) and not any(before[-1] < i < first for i in over):       # another try, or its retakes
+                first = before[-1]
+            done = max((lines[i][0] for i in over if i < first), default=datetime.datetime.min)
+            mine = [c for c in seen if name in c.chosen and done <= c.at <= p["at"] + minute]
+            if not mine:
+                return HAND, f"by a job begun by hand at {lines[first][0]:%H:%M}"
+        if not mine:
+            return HAND, "by a job begun by hand"
+        c = mine[-1]
+        if any(f.only == c.only and f.at <= c.at <= max(f.at, at_work_until(f if f.chosen else f._replace(chosen=[k]), now, rows, posts)) + 2 * minute for f in fired):
+            return None
+        due = max((t for t in dues.get(c.only, ()) if t <= c.at), default=None)
+        if due and not any(o.only == c.only and due - minute <= o.at < c.at for o in seen):
+            return UNKNOWN, f"by a job begun at {c.at:%H:%M}: the firing of {due:%H:%M}, late, or a hand"
+        return HAND, f"by a job begun by hand at {c.at:%H:%M}"
+
+    def still_out(week_of, tonight):
+        """What of a night without a result line is on main all the same: a later firing posted it."""
+        got = [run_tag(n, s) for n, s in sorted(week_of.items(), key=lambda x: x[1]["at"]) if there and n in there and tonight and tonight[0][0] <= s["at"] <= tonight[-1][1] + near]
+        return f"; {', '.join(got)} on main" if got else ""
+
     def sittings(k):
         """[(start, end of its post, [rows])] of the firings that chose the phone."""
         got = []
@@ -2687,7 +3567,7 @@ def hand_nights(schedule, since, now, seen, rows, posts, sessions, lost, there, 
             if k in running and not gone and tonight and tonight[-1] is mine[-1]:
                 continue
             if gone and (not tonight or not any(rs for _, _, rs in tonight)):
-                nights[d] = (UNKNOWN if gone[1] == NO_LINE else LOST, gone[2])
+                nights[d] = (UNKNOWN, gone[2] + still_out(week_of, tonight)) if gone[1] == NO_LINE else (LOST, gone[2])
                 continue
             theirs = next((r for r in rows if r["device"] == k and not closes(r) and tonight and r["started"] < tonight[0][0] - near < r["ended"] - near
                            and not any(k in c.chosen and abs(c.at - r["started"]) <= near for c in seen)), None)
@@ -2703,7 +3583,8 @@ def hand_nights(schedule, since, now, seen, rows, posts, sessions, lost, there, 
                 continue        # nothing was planned for it
             bad = next((r for _, _, rs in tonight for r in rs if r["verdict"] != "OK" and (less or not closes(r))), None)
             if bad or not any(rs for _, _, rs in tonight):
-                nights[d] = (LOST, gone[2] if gone and gone[1] == SHORT else f"{bad['verdict']}: {begin(bad['words'], 100)}") if bad else (UNKNOWN, "chosen, and no result line")
+                nights[d] = (LOST, gone[2] if gone and gone[1] == SHORT else f"{bad['verdict']}: {begin(bad['words'], 100)}") if bad else (
+                    UNKNOWN, "chosen, and no result line" + still_out(week_of, tonight))
                 continue
             lines = [r for _, _, rs in tonight for r in rs]
             done = [(n, os.path.basename(s.get("cells") or "")) for n, s in week_of.items() if any(r["started"] <= s["at"] <= r["ended"] for r in lines)]
@@ -2719,11 +3600,19 @@ def hand_nights(schedule, since, now, seen, rows, posts, sessions, lost, there, 
                 if not names:
                     said.append((UNKNOWN, "ended ok, and no session is on record"))
                 for n, s in names.items():
-                    own = next((p for p in posts if n in (p.get("dirs") or "").split() and a <= p["at"] <= end + near), None)
+                    those = [p for p in posts if n in (p.get("dirs") or "").split() and a <= p["at"]]
+                    own = next((p for p in those if p["at"] <= end + near), None)
+                    later = None if own and (own.get("push_bench") or "").startswith("pushed") else next(
+                        ((p, log) for p in those if p is not own and (p.get("push_bench") or "").startswith("pushed") and (log := its_log(p, n))), None)
+                    other = later and begun(later[0], k, *later[1])
+                    if later and not other:        # a later firing makes up for a post that did not go out
+                        own = later[0]
                     again = any(o.get("cells") == s.get("cells") and o["at"] > s["at"] and job.week_start(o["at"]) == job.week_start(s["at"])
                                 and any(r["started"] <= o["at"] <= r["ended"] for r in by_firing) for o in week_of.values()) \
                         or job.week_start(s["at"]) == job.week_start(now) and s.get("cells") in left.get(k, ())
-                    if own is None:
+                    if other:
+                        said.append((other[0], f"{n} was posted {other[1]}"))
+                    elif own is None:
                         said.append((HAND, f"{n} was put on main by hand") if there and n in there else (LOST, f"{n} was never handed to the post"))
                     elif (own.get("push_bench") or "").startswith("pushed"):
                         reached.append(when(own.get("ended")) or own["at"])
@@ -2753,7 +3642,7 @@ def hand_nights(schedule, since, now, seen, rows, posts, sessions, lost, there, 
 
 
 def hand_words(schedule, nights, lo, hi):
-    """"S26 4 of 5 nights, Pixel 8a 5 of 5, all phones 0 of 5" for the nights from `lo` to before `hi` (dates)."""
+    """"Per-phone and joint counts" for the nights from `lo` to before `hi` (dates)."""
     bits, every = [], collections.defaultdict(list)
     for k, got in nights.items():
         got = {d: v for d, (v, _) in got.items() if lo <= d < hi}
@@ -2793,28 +3682,59 @@ def rehearsals():
 def to_call(findings, state, now):
     """(the findings to call for now, the new state): one a person is needed for, called for the first time, or when
     its `print` ("; " between its parts) has a part that was not told, or its `names` are other ones (one that was told is
-    not there any more, one that was not told is), or again after QUIET_DAYS (CALL_AGAIN for some). `state`: {id: {"print", "at", "seen",
-    "names"}}."""
-    out, new, stamp = [], {}, now.isoformat(timespec="minutes")
+    not there any more, one that was not told is), or again after QUIET_DAYS (CALL_AGAIN for some). One whose `causes` are known goes
+    by them alone: it is called when one of them was not called for in the last QUIET_DAYS, also when the cause was gone for a
+    while; what else it hits meanwhile stands in the sheet. Two of one morning with the same new cause are one call, with the words of both. One that
+    follows from others (`after`) goes with them once each is told, as long as it does not grow. `state`: {id: {"print", "at", "seen", "names",
+    "by": its cause was told, itself never}}, {"cause <words>": the same}."""
+    out, new, stamp, tells = {}, {}, now.isoformat(timespec="minutes"), {}
 
     def parts(f):
         return set(f.print.split("; "))
-    for f in findings:
+    def silent(f, old, at):       # not called: its cause was told
+        new[f.id] = dict({"print": sorted(parts(f)), "at": at, "seen": stamp}, **({"by": True} if not old or old.get("by") else {}), **({"names": sorted(f.names)} if f.names else {}))
+    for n, f in sorted(enumerate(findings), key=lambda x: bool(x[1].after)):
         if not f.person:
             continue
         old = state.get(f.id)
         quiet = datetime.timedelta(days=CALL_AGAIN.get(f.id.split(":")[0], QUIET_DAYS))
         young = old and now - datetime.datetime.fromisoformat(old["at"]) < quiet
+        if f.after and old and young and parts(f) <= set(old["print"]) and old.get("by"):
+            silent(f, old, old["at"])
+            continue
+        if f.after and not (young and parts(f) <= set(old["print"])):
+            by = [next((new.get(i) or state[i] for i in ids if i in new or i in state), None) for ids in f.after]
+            if all(by):
+                silent(f, old, max(x["at"] for x in by))
+                continue
+        if f.causes:
+            known = {c: state[f"cause {c}"] for c in f.causes if f"cause {c}" in state
+                     and now - datetime.datetime.fromisoformat(state[f"cause {c}"]["at"]) < quiet}
+            if young and not old.get("by") and parts(f) <= set(old["print"]):       # told itself, by a state from before the causes were kept or for another one
+                known = {**{c: old for c in f.causes}, **known}
+            fresh = [c for c in dict.fromkeys(f.causes) if c not in known]
+            new.update({f"cause {c}": {"print": [], "at": known[c]["at"] if c in known else stamp, "seen": stamp} for c in f.causes})
+            if fresh and all(c in tells for c in fresh):
+                out[tells[fresh[0]]] = (g := out[tells[fresh[0]]])._replace(what=f"{g.what}; of the same cause: {f.what}")
+            elif fresh:
+                out[n] = f
+                tells.update(dict.fromkeys(fresh, n))
+            if fresh:
+                new[f.id] = {"print": sorted(parts(f)), "at": stamp, "seen": stamp}
+            else:
+                silent(f, old, max(known[c]["at"] for c in f.causes))
+            continue
         told = set(old.get("names", f.names)) if old else set()      # a state from before the names were kept: as told
         if young and parts(f) <= set(old["print"]) and not (set(f.names) - told and told - set(f.names)):
             new[f.id] = dict(old, seen=stamp, **({"names": sorted(told)} if f.names else {}))
         else:
-            out.append(f)
+            out[n] = f
             new[f.id] = dict({"print": sorted(parts(f)), "at": stamp, "seen": stamp}, **({"names": sorted(f.names)} if f.names else {}))
     for i, old in state.items():
-        if i not in new and now - datetime.datetime.fromisoformat(old["seen"]) < datetime.timedelta(days=RETURN_DAYS):
+        cause = i.startswith("cause ")
+        if i not in new and now - datetime.datetime.fromisoformat(old["at" if cause else "seen"]) < datetime.timedelta(days=QUIET_DAYS if cause else RETURN_DAYS):
             new[i] = old
-    return out, new
+    return [out[n] for n in sorted(out)], new
 
 
 def things(f):
@@ -2829,7 +3749,8 @@ def standing(findings, notes, now, told=True, silent=()):
     A thing keeps its first day when it was called for again, when a number in its words changed and when it is listed under another
     cause; one that comes new beside it has its own day. After more than RETURN_DAYS away it starts anew (a computer's turn of
     the week: QUIET_DAYS). It is said STANDING_DAYS after its first day and every QUIET_DAYS after that, by each report of that day; not
-    on a day when the call itself reached nobody (`told`). `silent`: ids that are none of these today, and whose days do not count."""
+    on a day when the call itself reached nobody (`told`). What comes from a cause for which another thing was said in the last QUIET_DAYS
+    waits for its turn. `silent`: ids that are none of these today, and whose days do not count."""
     today, new, out = now.date(), {}, False
 
     def since(text):
@@ -2837,10 +3758,14 @@ def standing(findings, notes, now, told=True, silent=()):
     for f in findings:
         if not f.person or f.id in silent or f"{f.id}:".startswith(tuple(f"{x}:" for x in STANDS)):
             continue
+        said = [c for o in notes.values() if o.get("said") and 0 < since(o["said"]) < QUIET_DAYS for c in o.get("causes") or ()]
+        again = bool(f.causes) and set(f.causes) <= set(said)
         for k in things(f):
             old = notes.get(k)
             n = dict(old if old and since(old["seen"]) <= (QUIET_DAYS if k.startswith("behind:") and not f.names else RETURN_DAYS) else {"since": f"{today}"}, seen=f"{today}")
-            if told and since(n["since"]) >= STANDING_DAYS and (not n.get("said") or since(n["said"]) == 0 or since(n["said"]) >= QUIET_DAYS):
+            if f.causes:
+                n["causes"] = list(f.causes)
+            if told and not again and since(n["since"]) >= STANDING_DAYS and (not n.get("said") or since(n["said"]) == 0 or since(n["said"]) >= QUIET_DAYS):
                 n["said"], out = f"{today}", True
             new[k] = n
     return out, {**{k: n for k, n in notes.items() if since(n["seen"]) <= QUIET_DAYS}, **new}
@@ -2894,8 +3819,8 @@ def unread_findings(findings, days, now):
 def day_notes():
     """morning/since.json without what is no note of a day."""
     notes = read_json(os.path.join(MORNING, "since.json"), {})
-    return {k: n for k, n in notes.items() if isinstance(n, dict) and {"since", "seen"} <= set(n) and all(
-        re.fullmatch(r"\d{4}-\d\d-\d\d", str(v)) and when(f"{v} 00:00:00") for v in n.values())} if isinstance(notes, dict) else {}
+    return {k: n for k, n in notes.items() if isinstance(n, dict) and {"since", "seen"} <= set(n) and isinstance(n.get("causes", []), list) and all(
+        re.fullmatch(r"\d{4}-\d\d-\d\d", str(v)) and when(f"{v} 00:00:00") for x, v in n.items() if x != "causes")} if isinstance(notes, dict) else {}
 
 
 def call_text(calls, now, night=""):
@@ -2915,38 +3840,78 @@ def sentence(words, n):
     return words[:1].upper() + words[1:]
 
 
+KEPT = re.compile(r"(\S+) (.+?): kept, (?:whole|all (\d+) rows), (.*)")
+BY_ITSELF = re.compile(r"(.+?): (.*); next: nothing, (.*)")
+
+
+def night_lines(parts, called):
+    """The night's parts in few lines: the whole ones of one state share a line, and so do those that go on by themselves. One that waits for something else
+    keeps its own. `called`: a person is, so the command stands above."""
+    whole, alone, later, since = {}, [], [], []
+    for x in parts:
+        short = re.sub(r"a person, (in the daytime, )?(look at \S+|`[^`]*`)", r"a person, \1see above", x) if called else x
+        m, n = KEPT.fullmatch(short), BY_ITSELF.fullmatch(x)
+        if m:
+            whole.setdefault(m.group(4), {}).setdefault(m.group(1), []).append((m.group(2), int(m.group(3) or 0)))
+        elif n and n.group(3).startswith("it was measured since"):
+            since.append(n.group(1))
+        elif n:
+            later.append(f"{n.group(1)} ({begin(n.group(2), 70)})")
+        else:
+            alone.append(short)
+    out = []
+    for state, phones in whole.items():
+        rows = [n for got in phones.values() for _, n in got]
+        out.append(f"whole, {state}: {'; '.join(k + ' ' + ', '.join(t for t, _ in got) for k, got in phones.items())}"
+                   + (f" ({len(rows)} parts, {sum(rows)} rows)" if len(rows) > 1 and all(rows) else ""))
+    return out + alone + ([f"not whole, and taken up again by itself: {'; '.join(later)}"] if later else []) + ([f"not whole, and measured since: {'; '.join(since)}"] if since else [])
+
+
 def render(facts, calls, state, now, untold=""):
-    """The sheet (`untold`: why the call did not go out). Its first lines are the answer: does a person have to act, and what to type first; then what the night made.
-    Below, always in this order: what should have run, what ran, the pages, what stopped, who moves next."""
+    """The sheet (`untold`: why the call did not go out). First what a person has to do, each with its command; then what the night measured; the rest is
+    folded away, always in this order: what should have run, what ran, the pages, what stopped, who moves next, the week, the counts."""
     order = {"stopped": 0, "behind": 1, "to come": 2, "done": 3, "by hand": 4}
     new = {f.id for f in calls}
-    person = [f for f in facts["findings"] if f.person]
+    person = sorted((f for f in facts["findings"] if f.person), key=lambda f: f.id not in new)      # new ones first, each group as build ranks it
+    fresh, old = [f for f in person if f.id in new], [f for f in person if f.id not in new]      # by name: two findings may share one
+    since = {f.id: f"{'its cause was ' if state.get(f.id, {}).get('by') else ''}told {state.get(f.id, {}).get('at', '')[5:10]}" for f in old}
 
     def part(title, lines, none):
         return ["", f"## {title}", ""] + ([f"- {x}" for x in lines] or [none])
-    told = {f.id: "NEW" if f.id in new else f"told {state.get(f.id, {}).get('at', '')[5:10]}" for f in person}
-    person.sort(key=lambda f: f.id not in new)      # new ones first, each group as build ranks it
-    old = f"{len(person) - len(new)} told before still stand{'s' if len(person) - len(new) == 1 else ''}" if len(person) > len(new) else ""
+    still = f"{len(old)} told before still stand{'s' if len(old) == 1 else ''}" if old else ""
     title = f"# {day(now)} {now:%H:%M}: "
     out = [title + "nobody was told", "", f"The call did not go out: {untold}. The command that makes it is morning_call in {os.path.join(ROOT, 'ops', 'local-paths.json')}; "
            "it is made again with the next report.", ""] if untold else []
-    out += [("" if untold else title) + ("nobody is needed" if not person else f"nothing new for a person, {old}" if not new else
-                                            f"a person is needed ({len(new)} new{', ' + old if old else ''})"), ""]
-    if new:
-        out += [f"{'First: ' if len(new) > 1 else ''}{person[0].what}.", "", typed_line(person[0]), ""]
-    out += [f"{sentence(facts['head'], 2000)}.", ""] + ([f"- {x}" for x in facts["parts"]] + [""] if facts["parts"] else []) + [facts["first"]]
+    out += [("" if untold else title) + ("nobody is needed" if not person else f"nothing new for a person, {still}" if not new else
+                                            f"a person is needed ({len(new)} new{', ' + still if still else ''})"), ""]
+    for i, f in enumerate(fresh, 1):
+        out += [f"{i}. {f.what}.\n   " + typed_line(f).replace("\n", "\n   ")]
+    out += [""] if fresh else []
+    out += [f"Told before, and still so ({'its command stands' if len(old) == 1 else 'their commands stand'} below, under 5):", "",
+            *(f"- {since[f.id]}: {begin(f.what, 160)}" for f in old), ""] if old else []
+    out += ["## New versions", "", *(f"- {x}" for x in facts["versions"] if x not in {f.what for f in fresh}), ""] if facts["versions"] else []
+    out += ["## Falls between two versions, not settled yet", "", *(f"- {x}" for x in facts["falls"]), ""] if facts["falls"] else []
+    out += (["## What the night measured", ""] if person or facts["versions"] or facts["falls"] else []) + [f"{sentence(facts['head'], 2000)}.", ""]
+    short = night_lines(facts["parts"], person)
+    out += [*(f"- {x}" for x in short), ""] if short else []
+    week = {v: [k for k, w, _ in facts["verdicts"] if w == v] for v in order if v != "by hand"}
+    out += ["The week: " + "; ".join(f"{v} {', '.join(ks)}" for v, ks in week.items() if ks) + ".", ""] if any(week.values()) else []
+    out += [facts["page_off"], ""] if facts.get("page_off") else []
+    out += [facts["files"], ""] if facts.get("files") else []
+    out += [facts["first"], "", "<details>", "<summary>The rest: what should have run, what ran, the pages, what stopped, who moves next, the week, the counts</summary>"]
     out += part("1. Should have run", facts["should"], "Nothing was due.")
-    out += part("2. Ran", facts["ran"], "Nothing.")
+    out += part("2. Ran", facts["ran"] + (facts["parts"] if short != facts["parts"] else []), "Nothing.")
     out += part("3. Pages published", facts["pages"], "None.")
-    out += part("4. What stopped", facts["stopped"] + [f.what for f in facts["findings"] if not f.person], "Nothing.")
-    out += part("5. Who moves next", [f"**a person** ({told[f.id]}): {f.what}.\n  " + typed_line(f).replace("\n", "\n  ") for f in person]
+    out += part("4. What stopped", facts["stopped"] + [f.what for f in facts["findings"] if not f.person and f.what not in facts["versions"]], "Nothing.")
+    out += part("5. Who moves next", ([f"**a person**: the {'one' if len(fresh) == 1 else len(fresh)} at the top"] if fresh else [])
+                + [f"**a person** ({since[f.id]}): {f.what}.\n  " + typed_line(f).replace("\n", "\n  ") for f in old]
                 + [f"by itself: {x}" for x in facts["next"]], "Nobody.")
     out += ["", "| device | this week | |", "|---|---|---|"]
     out += [f"| {k} | {v} | {w.replace('|', '/')} |" for k, v, w in sorted(facts["verdicts"], key=lambda x: order.get(x[1], 9))]
     out += part("Counts", [f"{k}: {v}" for k, v in facts["counts"]], "")
     if facts.get("forms"):
         out += part("The fastest public form of each runtime", facts["forms"], "")
-    return "\n".join(out) + "\n"
+    return "\n".join([*out, "", "</details>"]) + "\n"
 
 
 def told_before():
@@ -2990,6 +3955,18 @@ def send_heartbeat():
         print(f"the heartbeat was not started ({type(e).__name__})", file=sys.stderr)
 
 
+ELSEWHERE = """The nights belong to the machine of this repository's owner; in your clone they are off, and that is right.
+What they measure and how: docs/dashboard-recurring-job-v1.md; one measurement by hand: README.md."""
+
+
+def elsewhere():
+    """Whether the nights are none of this computer's: its settings (ops/local-paths.json) are not here and never were (each whole report keeps a copy), nor are its own
+    switches, no sitting left a line in its ledger, and launchd has no agent of this repository. A settings file that got lost on the computer of the nights is a thing to call about, not this."""
+    own = [os.path.join(ROOT, "ops", "local-paths.json"), os.path.join(MORNING, "local-paths.json"), os.path.join(ROOT, "ops", "autopilot", "switch.local.json"),
+           os.path.join(job.LOG_DIR, "ledger.tsv")]
+    return not any(map(os.path.exists, own)) and not glob.glob(os.path.expanduser("~/Library/LaunchAgents/com.edge-llm-bench.*"))
+
+
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--print-only", action="store_true", help="write no file and call nobody")
@@ -3000,6 +3977,9 @@ def main(argv=None):
     args = ap.parse_args(argv)
     if bool(args.at) != bool(args.probes):
         ap.error("--at and --probes go together: the live machine only knows now")
+    if not args.at and elsewhere():
+        print(ELSEWHERE)
+        return 0
     now = datetime.datetime.strptime(args.at, "%Y-%m-%d %H:%M") if args.at else datetime.datetime.now()
     UNREAD.clear()
     last = read_json(os.path.join(MORNING, "last.json"), {})
@@ -3051,7 +4031,8 @@ def main(argv=None):
                 with open(os.path.join(MORNING, "FAILED"), "a", encoding="utf-8") as fh:
                     fh.write(f"{now:%F %H:%M}\tnobody was told of {len(calls)} finding{'s' if len(calls) > 1 else ''}: {words}\n")
         write_whole(os.path.join(MORNING, "state.json"), json.dumps(state, indent=1))
-        stands, notes = standing(facts["findings"], day_notes(), now, sent is not False, facts["silent"])
+        own = [f for f in facts["findings"] if not (f.after and state.get(f.id, {}).get("by"))]      # what follows from another one waits with it
+        stands, notes = standing(own, day_notes(), now, sent is not False, facts["silent"])
         write_whole(os.path.join(MORNING, "since.json"), json.dumps(first_days(notes, facts["since"], now), indent=1))
         write_whole(os.path.join(MORNING, "last.json"), json.dumps({"at": now.isoformat(timespec="seconds"), "left_out": facts["left_out"], "left_out_before": earlier,
                                                                    "seconds": round(time.monotonic() - t0, 1), "called": len(calls) if sent else 0,

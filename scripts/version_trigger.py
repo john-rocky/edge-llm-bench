@@ -28,14 +28,20 @@ import time
 
 sys.dont_write_bytecode = True
 
+import bench_setup
 import dashboard_plan
 import hold_eta
+import litert_weekly_pin
+import mac_build
 import pin_bump
+import mac_program
 import pin_watch
 from release_manifest import read_json, require, write_json
 from render_dashboard import arm_of
 import side_build_fetch
-from validate_cells import BESIDE_TAG, ENDURANCE_TASK, beside_builds, cell_key, is_release, parse_exclude_on, parse_line
+from validate_cells import (BESIDE_TAG, ENDURANCE_TASK, MAC_BESIDE_PROGRAMS, beside_builds, cell_key, is_release, mac_pair_errors,
+                            parse_exclude_on, parse_line)
+from run_windows_matrix import LLAMA_FLAVOR, native_counts
 
 ROOT = Path(__file__).resolve().parents[1]
 RUNTIMES = {
@@ -50,14 +56,23 @@ PHONES = ("s26", "pixel11pro", "pixel8a")
 PINS = "android/engine-pins.json"
 # the registries of the machines whose lists name a release only when its program is on record
 PROGRAM_PINS = ("windows/engine-pins.json", "ops/linux-engines.json")
+MAC_PINS = "ops/beside-pins.json"
+# Lines of a newer LiteRT-LM, llama.cpp or MLX Swift release on the Mac: off. They go in once the dashboard's page keeps every
+# capture named ..._beside<tag> out of the pinned release's cells and out of its history. Before that, one such line puts the
+# new release's numbers in the pinned one's place, and the page's own check then stops the page of every device.
+# `run --mac-pairs` switches them on for that run.
+MAC_PAIRS = False
 NOTHING_TO_RUN = 11     # run's exit code when every newer release it found has no line to run and no pin to move
 WEEK_NIGHTS = 7
 # A run with lines beside still ends in its night when it starts this much late: without it a phone that is taken for
 # some minutes at the firing's time would lose the pinned lines of the run too.
 LATE_START_S = 900
+# and inside its list's own time limit (timeout_hours), with the share more that the job asks for (dashboard_job.LIMIT_SHARE)
+LIMIT_SHARE = 1.15
 WORK_NAME, REQUEST_NAME, OWNED = "version-trigger-", ".request-", "run.lock"      # a run's folders, and the mark in the first
 FORCED_TASK = "native-benchmark-1024x256"
 STRESS = "stress"    # the tag of a phone's stress list in schedule.json: a list of settings of its own, not of the table's
+MAC_NATIVE_LIST = re.compile(r"(^|/)dashboard-native-v1-mac\.cells$")    # the Mac's 1,024 / 256 rows, a part of its week
 NO_TIME = "no-time-in-the-week"    # exclude-on= reason of a line beside on a phone whose week does not hold it
 NO_FILE = "release-without-this-phones-file"      # and on a phone whose file of the release is not in the registry
 NOT_NAMED = "new-release-not-measured-on-this-phone"    # and on a phone that the request leaves out (--on)
@@ -79,7 +94,10 @@ RED = 3     # apply's exit code when the checks do not carry the part
 #   wall: seconds by the clock, so that nothing stands for ever
 Limits = namedtuple("Limits", "idle busy wall look")
 SHORT = 30      # seconds: a step that took less in the last run is in the first wave of the checks (check_trees)
-STEP_LIMITS = Limits(idle=20, busy=3600, wall=3 * 3600, look=30)
+STEP_LIMITS = Limits(idle=20, busy=2 * 3600, wall=3 * 3600, look=30)
+NEAR = 0.7      # a step that used more of a limit than this is named in the request (near_limit), before it grows past it
+# steps whose file has its cases in groups, any of which can run alone (--group NAME) and which it names itself (--list)
+IN_GROUPS = ("python scripts/dashboard_job_selftest.py",)
 FROM_OUTSIDE = (signal.SIGHUP, signal.SIGINT, signal.SIGKILL, signal.SIGTERM)     # what ends a step that did nothing wrong
 AGAIN = 2   # how often a check that is red with a part alone is run again before it counts against the part
 ERRORS = (OSError, HTTPException, ValueError, KeyError, TypeError, AttributeError, tarfile.TarError,
@@ -92,8 +110,9 @@ class Red(Exception):
 
 def git(root, *args, stdin=None):
     result = subprocess.run(["git", "-C", str(root), *args], capture_output=True, input=stdin)
+    command = next(arg for before, arg in zip(("", *args), args) if "-c" not in (before, arg))
     require(result.returncode == 0, result.stderr.decode(errors="replace").strip()
-            or f"git {args[0]} exited {result.returncode}")
+            or f"git {command} exited {result.returncode}")
     return result.stdout
 
 
@@ -241,6 +260,7 @@ def weekly_files(root):
             continue
         if device.get("cells"):
             add(device["cells"], key)
+        # not "monthly": a new version's lines beside the pinned ones are measured in the week, not once a month
         for field in ("parts", "split", "extra_cells"):
             for entry in device.get(field, []):
                 add(entry["cells"], key)
@@ -311,6 +331,48 @@ def at_least(runtime, tag, version):
         return tag == version
 
 
+def mac_versions(lock):
+    """{runtime: the release the Mac's pinned program has} of environment.lock.json."""
+    arms = lock.get("arms", {})
+    mac = lambda arm: arms.get(arm, {}).get("mac") or {}
+    return {"litert-lm": mac("litert-lm").get("tag"),
+            "llama.cpp": mac("llama.cpp").get("tag") or arms.get("llama.cpp", {}).get("tag"),
+            "mlx-swift": mac("mlx-swift-lm").get("mlx_swift")}
+
+
+def mac_program_options(root, name, runtime, model, task, opts, version, lock):
+    """twin_options for a Mac line of the yardstick: its twin runs a second program (scripts/mac_beside.py), published for
+    LiteRT-LM, built on this Mac and named in ops/beside-pins.json for MLX Swift, either for llama.cpp."""
+    if name == "mlx-swift-lm":
+        return None, "a Mac program is chosen by its mlx-swift release; mlx-swift-lm has only a commit in releases/index.json"
+    if not MAC_PAIRS:
+        return None, "pairs on the Mac are switched off (MAC_PAIRS in scripts/version_trigger.py)"
+    pin = mac_versions(lock)[runtime]
+    if not pin or at_least(name, pin, version):
+        return None, f"the Mac's pinned program already has {pin}" if pin else "no pinned release for the Mac to compare with"
+    wrong = mac_pair_errors(runtime, model, task, {**opts, "beside": version}, (runtime, model, task, opts))
+    if wrong:
+        return None, wrong[0]
+    if mac_program.registered(version, root):
+        return {"beside": version}, None
+    try:
+        if runtime == "mlx-swift":      # compiled into the program: only one from the pinned program's own code will do
+            raise ValueError
+        mac_program.beside_archive(runtime, version, root)
+    except (OSError, ValueError, KeyError) as exc:
+        if runtime in mac_program.OWN_BUILDS:
+            return None, (f"no Mac program with {'MLX Swift' if runtime == 'mlx-swift' else runtime} {version} yet "
+                          f"(scripts/build_mac_beside.py {version} builds it)")
+        return None, f"{exc}: run this again when the Mac program is published"
+    return {"beside": version}, None
+
+
+def windows_program(registry, runtime, backend, tag):
+    """The entry of windows/engine-pins.json that a Windows row of this backend runs at this release, or None."""
+    entries = registry.get(runtime, {})
+    return entries.get(tag) if runtime == "litert-lm" else next(
+        (e for e in entries.values() if (e.get("tag"), e.get("flavor")) == (tag, LLAMA_FLAVOR.get(backend or ""))), None)
+
 def gpu_line(runtime, opts):
     """The release a llama.cpp GPU line of a Snapdragon phone runs, None for any other line. It names its build in the list
     (engine-build=<tag>-snapdragon), so its pin is that one, which can be older than android_pins."""
@@ -368,17 +430,34 @@ def build_problem(runtime, opts, base, label, version, builds):
     return None
 
 
-def twin_options(platform, runtime, model, task, opts, version, android, beside, lock, phones=()):
+def twin_options(platform, runtime, model, task, opts, version, android, beside, lock, phones=(), linux=None, windows=None):
     """(the options the line beside this one has in place of its own, None), or (None, why it gets none). PHONES: the
     ro.product.model of the phones that run the line; one of them with the build it needs is enough."""
     if "manual" in opts or "exclude" in opts:
         return None, "manual or excluded"
+    if platform == "linux" and "beside" not in opts:   # its anchor rows are rows of the list like the others
+        if version not in (linux or {}).get(runtime, {}):
+            return None, (f"no Linux file of {version} in ops/linux-engines.json "
+                          f"(scripts/linux_engines.py --register {runtime} {version})")
+        return {"beside": version}, None
     if opts.get("anchor") == "1":
         return None, "session anchor line"
     if ENDURANCE_TASK.match(task):
         return None, "endurance task"
     if "beside" in opts:
         return None, "already a beside line"
+    if platform == "windows" and windows is not None:
+        pin = windows.get("windows_pins", {}).get(runtime)
+        if pin and at_least(runtime, pin, version):
+            return None, f"Windows already runs {pin} (windows_pins in windows/engine-pins.json)"
+        entry = windows_program(windows, runtime, opts.get("backend"), version)
+        if entry is None:
+            return None, f"no Windows program of {version} for backend {opts.get('backend') or 'cpu'} in windows/engine-pins.json"
+        if opts.get("backend") == "npu" and not entry.get("openvino_dir"):
+            return None, f"the {version} entry in windows/engine-pins.json names no OpenVINO runtime (openvino_dir)"
+        if runtime == "llama.cpp" and not native_counts(task) and not entry.get("llama_server_files"):
+            return None, f"the {version} entry in windows/engine-pins.json names no llama-server (llama_server_files), which a text row runs"
+        return {"beside": version}, None
     if platform == "android":
         if runtime not in ("litert-lm", "llama.cpp"):
             return None, "the Android driver takes beside= for litert-lm and llama.cpp lines only"
@@ -405,9 +484,10 @@ def twin_options(platform, runtime, model, task, opts, version, android, beside,
         label = phone_builds(runtime, opts, None, version, pin)[1]
         return {"engine-build": label, "beside": version}, None
     if platform == "mac":
+        if RUNTIMES.get(runtime) in MAC_BESIDE_PROGRAMS:
+            return {"beside": version}, None    # when a published program has it: mac_program_options
         if runtime != "executorch":
-            return None, ("the Mac runner takes beside= for executorch lines only; "
-                          "this line gets the new release with the pin move")
+            return None, "no beside= support for this runtime on the Mac; this line gets the new release with the pin move"
         entry = beside.get("executorch", {}).get(version)
         if not isinstance(entry, dict) or entry.get("engine_version", version) != version:
             return None, f"no runners for {version} in ops/beside-pins.json"
@@ -465,6 +545,26 @@ def phone_tables(schedule):
                    if entry.get("tag") != STRESS} - whole
 
 
+def mac_tables(schedule):
+    """The Mac's lists that take pairs of two programs: the 1,024 / 256 list and the weekly table, whole, in its parts and
+    in their rungs. Any other part with a set of its own (followed models, long contexts, same bits, Core AI) gets the
+    new release with the pin move."""
+    parts = [part for device in schedule["devices"].values() if device["platform"] == "mac"
+             for part in device.get("parts", []) if "own_set" not in part or MAC_NATIVE_LIST.search(part["cells"])]
+    return {schedule["cells"], *(file for part in parts for file in (part["cells"], *part.get("rungs", [])))}
+
+
+def older_twin(line, following, name, version):
+    """Is the next line this Mac line's twin with an earlier release? A pinned line has one twin: the new one's place."""
+    try:
+        platform, runtime, model, task, opts = parse_line(following)
+        old = parse_line(line)
+    except ValueError:
+        return False
+    return ((platform, runtime, model, task) == old[:4] and "beside" in opts and not at_least(name, opts["beside"], version)
+            and {k: v for k, v in opts.items() if k != "beside"} == {k: v for k, v in old[4].items() if k != "anchor"})
+
+
 def named_on(root, names):
     """NAMES ("android", "android:s26": a platform as the lists call it, or one phone) -> {platform: its phones, or None for all}."""
     devices = read_json(root / pin_watch.SCHEDULE)["devices"]
@@ -491,13 +591,24 @@ def takes_beside(schedule, key, runtime, model, opts):
     return not gpu_line(runtime, opts) or model in gpu_models(schedule, key)
 
 
+def hours_by_day(schedule, key, logs):
+    """The hours by day (dashboard_job.week_hours) in which the computer of the job logs in LOGS measures the phone: its own file
+    beside them names the file of the hours. [] without one."""
+    own = Path(logs).resolve().parents[1] / "ops/local-paths.json"
+    path = read_json(own).get("phone_day_hours") if own.exists() else None
+    if not path:
+        return []
+    import dashboard_job
+    return dashboard_job.week_hours(schedule, key, os.path.expanduser(path))
+
+
 def fit_phones(root, twins, logs, given=None, named=None):
     """Which phone runs which line beside, by the time its week has: first the lines of the phone's first table on the page
     (PAGE_TASKS), then the others in the order of its lists. A run takes one more of them while it still ends in one night
-    (LATE_START_S to spare) and the phone's week in WEEK_NIGHTS (or in the nights it takes without them). What has no time stands
+    (LATE_START_S to spare) and in its list's time limit, and the phone's week in WEEK_NIGHTS (or in the nights it takes without them). What has no time stands
     in the phone's "wanted", in the same order. Each phone has its own nights, so none takes another's; PHONES is the order they are looked at and named.
-    twins: {file: {line number: (the line beside, its identity, the pinned line)}}; the lengths are read from the job logs in LOGS, or
-    are GIVEN. NAMED: the only phones that get such lines. -> {phone: what the request says of it}, {(identity, build): [the phones
+    twins: {file: {line number: (the line beside, its identity, the pinned line)}}; the lengths are read from the job logs in LOGS, the
+    hours by day from this computer's file, or both are GIVEN. NAMED: the only phones that get such lines. -> {phone: what the request says of it}, {(identity, build): [the phones
     without the time for it]}, the same of the phones that run it and of those that NAMED leaves out. With the build: two phones'
     own lists can hold the same row, each on its file of the release."""
     schedule = read_json(root / pin_watch.SCHEDULE)
@@ -505,12 +616,14 @@ def fit_phones(root, twins, logs, given=None, named=None):
     keys = [key for key, device in schedule["devices"].items() if device["platform"] == "android"]
     for key in sorted(keys, key=lambda key: PHONES.index(key) if key in PHONES else len(PHONES)):
         want = [f"matrix|{entry['cells']}" for entry in dashboard_plan.plan_entries(schedule["devices"][key])]
-        lengths = (hold_eta.history(str(logs), key, want=want) if given is None else
+        lengths = ({**hold_eta.history(str(logs), key, want=want), "by_day": hours_by_day(schedule, key, logs)} if given is None else
                    given.get(key) or hold_eta.history(os.devnull, key))
         week = hold_eta.PhoneWeek(schedule, key, lengths, root=str(root))
         before = [week.need(run) for run in week.runs]
         needs, most, runs, out, wanted = list(before), max(week.nights(before), WEEK_NIGHTS), {}, [], []
         cells, rows, lines = set(), [[] for _ in week.runs], []
+        limits = {e["cells"]: 3600 * e["timeout_hours"] for e in schedule["devices"][key].get("extra_cells") or [] if "timeout_hours" in e}
+        anchor = hold_eta.Sitting([week.anchor], week.lengths).start_length(week.anchor)
         for n, run in enumerate(week.runs):
             for number, (line, cell, pinned) in sorted(twins.get(run.cells, {}).items()):
                 parsed = parse_line(line)
@@ -527,13 +640,15 @@ def fit_phones(root, twins, logs, given=None, named=None):
             more = [*rows[n], hold_eta.launch_row(platform, runtime, model, task, opts)]
             need = week.need(run, more)
             fits = hold_eta.night_holds([need + LATE_START_S], week.room) == 1
-            if fits and week.nights([*needs[:n], need, *needs[n + 1:]]) <= most:
+            cut = LIMIT_SHARE * (need - anchor) > limits.get(run.cells, float("inf"))
+            if fits and not cut and week.nights([*needs[:n], need, *needs[n + 1:]]) <= most:
                 rows[n], needs[n] = more, need
                 cells.add(cell)
                 kept[cell, opts["engine-build"]].append(key)
             else:
                 left[cell, opts["engine-build"]].append(key)
-                why = "the run would not end in one night" if not fits else f"the week would take more than {most} nights"
+                why = ("the run would not end in one night" if not fits else "the run would not end in its list's time limit" if cut
+                       else f"the week would take more than {most} nights")
                 out.append(f"{run.tag}: {arm_of(platform, runtime, opts)} {model} {task} ({why})")
                 wanted.append(dict(cells=run.cells, pinned=pinned, beside=line, why=why,
                                    pair=[arm_of(platform, runtime, opts), model, opts.get("file", "").rsplit("/", 1)[-1], task]))
@@ -556,7 +671,7 @@ def queue_twins(root, runtime, version, pinned, day, logs, lengths=None, out_on=
     indexed = {platform for platform, *_ in pin_watch.WEEKLY.values()}      # the release index says who has it; of the others it knows nothing
     require(BESIDE_TAG.fullmatch(version), f"invalid beside tag: {version}")
     devices, schedule = weekly_files(root), read_json(root / pin_watch.SCHEDULE)
-    whole, forced = phone_tables(schedule)
+    (whole, forced), macs = phone_tables(schedule), mac_tables(schedule)
     models = {key: device.get("identifier") for key, device in schedule["devices"].items() if device["platform"] == "android"}
     phone_lists = defaultdict(set)
     for key in models:
@@ -565,6 +680,11 @@ def queue_twins(root, runtime, version, pinned, day, logs, lengths=None, out_on=
     android = read_optional(root / "android/engine-pins.json")
     beside = read_optional(root / "ops/beside-pins.json")
     lock = read_optional(root / "environment.lock.json")
+    linux = read_optional(root / "ops/linux-engines.json")
+    # Both lists of the Windows PC with a second release take longer than its weekday slot holds: without the release mornings
+    # there are no lines for it, and the other platforms' lines do not wait for that.
+    mornings = any(d.get("platform") == "windows" and (d.get("release_mornings") or {}).get("on") for d in schedule["devices"].values())
+    windows = read_optional(root / "windows/engine-pins.json")
     platforms, sources, twins = {}, {}, defaultdict(dict)
     again = {}
 
@@ -587,11 +707,17 @@ def queue_twins(root, runtime, version, pinned, day, logs, lengths=None, out_on=
             runs = {key for key in runs if key not in (parse_exclude_on(opts["exclude-on"]) if "exclude-on" in opts else ())
                     and (on is None or key in (on.get("android") or models))} if platform == "android" else ()
             options, reason = twin_options(platform, runtime, model, task, opts, version, android, beside, lock,
-                                           [models[key] for key in sorted(runs)])
+                                           [models[key] for key in sorted(runs)], linux, windows if mornings else None)
+            if platform == "windows" and not mornings and windows_program(windows, runtime, opts.get("backend"), version):
+                reason = "the Windows PC's release mornings are off, and its weekday has no time for a second release (ops/dashboard-v1/schedule.json)"
+            program = platform == "mac" and RUNTIMES[runtime] in MAC_BESIDE_PROGRAMS
+            if options and program:
+                options, reason = mac_program_options(root, runtime, RUNTIMES[runtime], model, task, opts, version, lock)
             if have is not None and platform in indexed and platform not in have and (options or reason.startswith("no side build ")):
                 options, reason = None, "the release is not out for this platform yet"
-            if options and platform == "android" and file not in whole and (
-                    file not in forced or task != FORCED_TASK and not gpu_line(runtime, opts)):
+            if options and (platform == "android" and file not in whole and (
+                    file not in forced or task != FORCED_TASK and not gpu_line(runtime, opts))
+                            or program and file not in macs):
                 options, reason = None, "a line that gets the new release with the pin move"
             if options and gpu_line(runtime, opts) and not any(
                     takes_beside(schedule, key, runtime, model, opts) for key, device in schedule["devices"].items() if device["platform"] == "android"):
@@ -635,7 +761,7 @@ def queue_twins(root, runtime, version, pinned, day, logs, lengths=None, out_on=
             "in the same set of runs as the pinned line before it (docs/dashboard-cells-v1.md, "
             f'"A newer release beside the pinned row"); the pinned line stays on {pinned}.')
     for file, found in twins.items():
-        raw_lines, output, queued = list(sources[file]), [], 0
+        raw_lines, output, queued, replaced = list(sources[file]), [], 0, None
         for number, (there, reasons, late) in ((n, a) for (name, n), a in again.items() if name == file):
             cell = found[number][1], parse_line(found[number][0])[4].get("engine-build")
             if kept.get(cell):
@@ -644,6 +770,8 @@ def queue_twins(root, runtime, version, pinned, day, logs, lengths=None, out_on=
         # an earlier round's note in this file speaks for the new lines too
         noted = any(map(beside_note(version).match, raw_lines))
         for number, raw in enumerate(raw_lines):
+            if number == replaced:
+                continue    # the twin with an earlier release: the new one stands in its place
             twin, cell, _ = found.get(number, (None, None, None))
             if twin is None:
                 output.append(raw)
@@ -659,6 +787,9 @@ def queue_twins(root, runtime, version, pinned, day, logs, lengths=None, out_on=
             if out:
                 before = [opts["exclude-on"]] if "exclude-on" in opts else []       # another phone's reason stays its own
                 twin = twin_of(twin, {"exclude-on": ";".join([*before, *out])})
+            if platform == "mac" and number + 1 < len(raw_lines) and older_twin(
+                    raw.partition("#")[0].strip(), raw_lines[number + 1].partition("#")[0].strip(), runtime, version):
+                replaced = number + 1
             ending = raw[len(raw.rstrip("\r\n")):]
             separator = ending or ("\r\n" if "\r\n" in raw_lines[0] else "\n")
             if not queued and not noted:
@@ -707,9 +838,10 @@ def queue_in_place(root, runtime, version, *more, over=(), on=None):
             (root / file).write_bytes(data)
 
 
-def device_steps(version, devices, twinned, phones):
+def device_steps(version, devices, twinned, phones, runtime="executorch", built=False):
     """What a person does for each device so that the beside lines can run, and when: the Android phones get their
-    builds from the evening step of the weekly job (docs/dashboard-recurring-job-v1.md, section 13)."""
+    builds from the evening step of the weekly job (docs/dashboard-recurring-job-v1.md, section 13). BUILT: the Mac's program
+    is one that scripts/build_mac_beside.py built."""
     steps = []
     builds = {}
     for key, phone in phones.items():
@@ -731,7 +863,18 @@ def device_steps(version, devices, twinned, phones):
                      "A file the phone has already run this week runs there again from Monday")
     macs = sorted({device for file in twinned.get("mac", ()) for device in devices[file]
                    if device != "(all, page)"})
-    if macs:
+    if macs and (built or runtime == "mlx-swift"):
+        steps.append(f"Mac ({', '.join(macs)}), after the push: nothing by hand on the Mac that built the program with "
+                     f"{version}. It lies in .build/beside/ of the checkout that ran scripts/build_mac_beside.py; every other "
+                     f"checkout that measures runs that command once. Each pair runs in turns "
+                     "(docs/dashboard-cells-v1.md, \"Two Mac programs in one session\"). A pair that cannot count is a line of "
+                     "the campaign's BESIDE.txt and holds nothing up")
+    elif macs and RUNTIMES.get(runtime) in MAC_BESIDE_PROGRAMS:
+        steps.append(f"Mac ({', '.join(macs)}), after the push: nothing by hand. The session downloads the published Mac "
+                     f"program with {version} before its first line (./bench setup mac --beside {version} does it earlier) and "
+                     "runs each pair in turns (docs/dashboard-cells-v1.md, \"Two Mac programs in one session\"). "
+                     "A pair that cannot count is a line of the campaign's BESIDE.txt and holds nothing up")
+    elif macs:
         steps.append(f"Mac ({', '.join(macs)}), before the push: stage the {version} runners at "
                      f".build/executorch-{version}[-<backend>]/ with the SHA-256 that ops/beside-pins.json records")
     return steps
@@ -780,6 +923,15 @@ def single_line_scalar(text, path):
     require(isinstance(value, str) and re.fullmatch(r"(\s+#.*)?\s*", rest),
             f"{path}: unreadable run value {text!r}")
     return value
+
+
+def needs_powershell(repository, ref):
+    """The steps that need PowerShell, by the release checks' own list at the commit REF, when this computer has none: with CI set such a
+    step is red where it cannot run, and says so."""
+    if os.environ.get("BENCH_PWSH") or shutil.which("pwsh"):
+        return set()
+    code, text = command_output(["git", "show", f"{ref}:.github/release-checks.tsv"], repository)
+    return {line.split("\t")[1] for line in text.splitlines() if line.startswith("needs-powershell\t")} if code == 0 else set()
 
 
 def mac_jobs(path):
@@ -897,6 +1049,22 @@ def used_by(leader):
     return tree
 
 
+def says_all(step, status, output):
+    """Whether a red step names all that is red in it: one command, which came to its own count of what failed at its end, and named at
+    least as many cases before. A step that broke off, or that counts more than it names, may hide a case. So does a unittest class or
+    module whose set-up failed, or one that could not be loaded: it is one name, and none of its tests ran."""
+    if re.search(r"[;&|\n]", step.strip()):
+        return False
+    count = 0
+    for line in [line for line in output.decode(errors="replace").splitlines() if line.strip()][-3:]:
+        said = re.match(r"FAILED \((.*=.*)\)$", line)          # unittest
+        found = (re.findall(r"(?:failures|errors|unexpected successes)=(\d+)", said[1]) if said else
+                 re.findall(r"^FAILED (\d+)\b|\b(\d+) fail(?:ed|ures?|ure\(s\))(?!\w)", line, re.I))
+        count = sum(int(n) for one in found for n in ([one] if isinstance(one, str) else one) if n) or count
+    named = cases(status, output) or Counter()
+    return 0 < count <= sum(named.values()) and not any(re.match(r"setUp(Class|Module)\b|.*\b_FailedTest\b", case) for case in named)
+
+
 def unended(status):
     """Whether a limit or a signal ended the step: what it did not come to is not known then."""
     return status.startswith(("FAIL(timeout", "FAIL(signal"))
@@ -955,14 +1123,14 @@ def red_lines(output):
 
 def cases(status, output):
     """The cases that a red step names, counted: what stands behind FAIL, FAILED or ERROR at the start of a line, without what differs
-    from run to run (the values in brackets, paths, numbers that stand alone). None when it names none, or when a limit, a signal or
-    an exception ended it: what it did not come to is not known then."""
+    from run to run (the values in brackets, paths, numbers that stand alone). "FAILED 2" is a count and no case. None when it names
+    none, or when a limit, a signal or an exception ended it: what it did not come to is not known then."""
     lines = output.decode(errors="replace").splitlines()
     crash = max((n for n, line in enumerate(lines) if line.startswith("Traceback (most recent call last):")), default=len(lines))
     ended = crash == len(lines) or any(re.match(r" {0,2}(\d+ )?(ok\b|pass|fail|ran \d)", line, re.I) for line in lines[crash:])
     found = Counter()
     for line in lines if ended and not unended(status) else []:
-        said = re.match(r"\s*(?:FAIL(?:ED)?|ERROR)\b:?\s+(.+)", line)
+        said = re.match(r"\s*(?!FAILED \d+\b)(?:FAIL(?:ED)?|ERROR)\b:?\s+(.+)", line)
         test = said and re.match(r"\w+ \([A-Za-z_]\w*(\.\w+)+\)", said[1])      # unittest: the test and its class
         if test:
             found[test[0]] += 1
@@ -1044,16 +1212,20 @@ def written_records(beside):
 class Tree:
     """The checks of one tree: the workflow's steps, each with the place it runs in, its result and its output."""
 
-    def __init__(self, name, workflow, temp, root=None, fresh=None):
+    def __init__(self, name, workflow, temp, root=None, fresh=None, elsewhere=()):
         self.name, self.temp, self.root, self.fresh = name, Path(temp).resolve(), root, fresh
+        self.elsewhere = elsewhere          # steps whose red says nothing here either, by their titles (needs_powershell)
         self.steps = list(workflow_steps(workflow))
         self.on_a_mac = mac_jobs(workflow) if sys.platform != "darwin" else set()       # jobs whose red steps say nothing here
         self.lists, self.places, self.done = in_order(self.steps), {}, {}
         self.said, self.lines = defaultdict(list), defaultdict(list)        # what each run of a step said; what the report adds to it
         self.took = {}      # the seconds of a step's longest run: by the clock, of processor time
+        self.limits = STEP_LIMITS       # what its steps may use (run)
+        self.groups = {}    # a step of IN_GROUPS: the steps that ran in its place (by_groups)
         self.judged = {}    # a red step of a part: (what counts against the part, what was not red every time, whether it cannot be compared)
         self.ended = threading.Event()      # the run was told to end (run_trees): no step begins any more
         self.known = {}     # main: the cases of a step that is red without the part each time (cases)
+        self.whole = set()  # main: the steps of these that named all that is red in them, each time (says_all)
         # a Python of the steps' own, as a CI job has one: what a step installs stays in it, and never reaches this computer's. Its pip
         # takes ten seconds to make, so only for steps that use it; a Python without ensurepip (Debian's own package) lends its pip
         own_pip = importlib.util.find_spec("ensurepip") and any("-m pip " in step for _, step in self.steps)
@@ -1076,14 +1248,45 @@ class Tree:
             git(folder, "clone", "-q", "--shared", "--no-checkout", str(repository), str(cwd))
             check_out(cwd, commit, self.temp.parent)
         (folder / "runner").mkdir()
-        self.places[job] = cwd, dict(os.environ, RUNNER_TEMP=str(folder / "runner"),
+        # what GitHub sets for every step: some code goes another way with it
+        self.places[job] = cwd, dict(os.environ, CI="true", GITHUB_ACTIONS="true", RUNNER_TEMP=str(folder / "runner"),
                                      PATH=str(self.bin) + os.pathsep + os.environ.get("PATH", ""))
+
+    def by_groups(self):
+        """A step of IN_GROUPS becomes one step for each group that its own file names: they run beside each other, and each may use what
+        a step may. When the file does not name them, the step stays whole and says itself what is wrong."""
+        steps = []
+        for job, step in self.steps:
+            names = []
+            if step in IN_GROUPS:
+                self.place(job)
+                cwd, env = self.places[job]
+                try:
+                    said = subprocess.run(["bash", "-c", f"{step} --list"], cwd=cwd, env=env, stdin=subprocess.DEVNULL, capture_output=True,
+                                          text=True, timeout=600)
+                    names = said.stdout.split() if said.returncode == 0 else []
+                except subprocess.TimeoutExpired:
+                    pass
+            alone = [f"{step} --group {name}" for name in names]
+            if alone and len(set(names)) == len(names) and all(re.fullmatch(r"\w[\w.-]*", name) for name in names):
+                self.groups[title(step)] = [title(one) for one in alone]
+                steps += [(job, one) for one in alone]
+            else:
+                steps.append((job, step))
+        self.steps, self.lists = steps, in_order(steps)
+
+    def near(self, number):
+        """What a step used of a limit that it has come close to (NEAR), in words, or ""."""
+        clock, busy = self.took[number]
+        return "; ".join(f"{used} s {of}, {100 * used / limit:.0f} % of what a check may take" for used, limit, of in (
+            (clock, self.limits.wall, "by the clock"), (busy, self.limits.busy, "of processor time")) if used > NEAR * limit)
 
     def run(self, number, limits, name=""):
         """Run one step, with a temporary folder of its own -> its result, which is also kept in what the step said. A step that a
         signal ended runs again at once, at most AGAIN times: nobody knows what it would have said."""
         job, step = self.steps[number]
         cwd, env = self.places[job]
+        self.limits = limits
         for i in range(1 + AGAIN):
             own = self.temp / f"tmp-{number}{name}{f'-{i}' if i else ''}"
             own.mkdir()
@@ -1123,6 +1326,8 @@ class Tree:
             if again[0].startswith("FAIL(timeout") and unended(first[0]):
                 break       # by itself, and cut off all the same: one more run would only take as long again
         self.known[number] = ended[0] & ended[1] if len(ended) == 2 and all(ended) else None
+        if self.known[number] and all(says_all(self.steps[number][1], *run) for run in runs if not unended(run[0])):
+            self.whole.add(number)
 
     def run_again(self, number, main, limits):
         """What is red with a part and not on MAIN, a step or, in a step that is red there too, cases that main does not name, runs
@@ -1179,12 +1384,14 @@ class Tree:
     def report(self, log=None, main=None):
         """What the steps said that began, in the workflow's order. With MAIN what counts against the part stands under
         "new_failures", what was not red every time under "unsteady", and a step that is red on main too and whose cases cannot be
-        compared under "untold" (judge). A step of a job that CI runs on a Mac and that is red on another computer, without the part
-        as with it, stands under "not_here": it neither passed nor failed."""
-        lines, failed, unfinished, unsteady, new, untold, not_here = [], [], [], [], [], [], []
+        compared under "untold" (judge). One that is red on main itself, with the same cases there or more, and that named them all
+        both times, stands under "on_main". A step of a job that CI runs on a Mac and that is red on another computer, without the part
+        as with it, stands under "not_here", and so does one that needs PowerShell where there is none: it neither passed nor failed. "groups" has the steps that ran in the place of one of
+        IN_GROUPS, "near_limit" what a step used that came close to a limit: that holds nothing yet."""
+        lines, failed, unfinished, unsteady, new, untold, on_main, not_here = [], [], [], [], [], [], [], []
         for number in sorted(self.done):
             step, status, output = title(self.steps[number][1]), *self.done[number]
-            if self.steps[number][0] in self.on_a_mac and status != "PASS" and not unended(status) and not any(
+            if (self.steps[number][0] in self.on_a_mac or step in self.elsewhere) and status != "PASS" and not unended(status) and not any(
                     self.judged.get(number, ([], None))[:2]):
                 not_here.append(step)
                 lines += [f"{NOT_HERE}: {step}", *red_lines(output)]
@@ -1203,8 +1410,12 @@ class Tree:
             new += counts
             unsteady += [row] if row else []
             untold += [step] if apart else []
+            if main and number in main.whole and not (counts or row or apart) and says_all(self.steps[number][1], status, output):
+                on_main.append({"step": step, "cases": sorted(cases(status, output).elements())})
         took = [[title(self.steps[n][1]), *self.took[n]] for n in sorted(self.took, key=self.took.get, reverse=True)]
         lines += [f"took {seconds} s, {busy} s of processor time: {step}" for step, seconds, busy in took[:3]]
+        near = [{"step": title(self.steps[n][1]), "used": used} for n in sorted(self.done) for used in [self.near(n)] if used]
+        lines += [f"close to a limit: {row['step']}: {row['used']}" for row in near]
         total, waiting = len(self.done), len(self.steps) - len(self.done)
         if waiting:
             lines.append(f"not begun: {waiting} longer checks, as shorter ones are red")
@@ -1217,11 +1428,14 @@ class Tree:
         return dict(passed=passed, failed=len(failed), total=total, log=log.name if log else None, failed_steps=failed,
                     took=took,
                     **({"new_failures": new} if main else {}), **({"not_begun": waiting} if waiting else {}),
-                    **{key: rows for key, rows in (("unfinished", unfinished), ("unsteady", unsteady), ("untold", untold), ("not_here", not_here)) if rows})
+                    **{key: rows for key, rows in (("unfinished", unfinished), ("unsteady", unsteady), ("untold", untold),
+                                               ("on_main", on_main), ("not_here", not_here), ("near_limit", near),
+                                               ("groups", self.groups)) if rows})
 
 
 def title(step):
-    return (step.splitlines() or [''])[0][:110]
+    first = (step.splitlines() or [''])[0]
+    return first if len(first) <= 110 else first[:104] + " (cut)"
 
 
 def run_trees(trees, limits, at_once=1, wanted=None):
@@ -1295,7 +1509,8 @@ def check_trees(scratch, refs, directory, folder, at_once=1, lengths=None):
         temp.mkdir()
         workflow = temp / "workflow.yml"
         workflow.write_bytes(git(scratch, "show", f"{ref}:.github/workflows/data-pipeline.yml"))
-        trees[name] = Tree(name, workflow, temp, fresh=(scratch, revision(scratch, ref)))
+        trees[name] = Tree(name, workflow, temp, fresh=(scratch, revision(scratch, ref)), elsewhere=needs_powershell(scratch, ref))
+        trees[name].by_groups()
     base, going = trees["base"], [tree for name, tree in trees.items() if name != "base"]
 
     def short(tree, numbers):
@@ -1323,7 +1538,7 @@ def check_trees(scratch, refs, directory, folder, at_once=1, lengths=None):
 def bump_command(args, folder, request):
     """pin_bump.py as this request calls it: its release, the pin it found, its own copy of the release index."""
     return [sys.executable, "-B", str(Path(args.pin_bump).resolve()), request["version"], "--date", request["date"],
-            "--from", request["pinned"], "--index", str(folder / "index.json"), *(["--dry-run"] if args.no_download else [])]
+            "--from", request["pinned"], "--ahead", "--index", str(folder / "index.json"), *(["--dry-run"] if args.no_download else [])]
 
 
 NO_MOVE = dict(patch=None, sha256=None, tree=None, reason=None, report=None)
@@ -1343,7 +1558,8 @@ def prepare_move(args, scratch, folder, request, beside_commit):
     rc, output = command_output(bump_command(args, folder, request), scratch)
     (folder / "pin-bump.log").write_text(output, encoding="utf-8")
     if rc:
-        move["reason"] = f"pin_bump exited {rc}"
+        move["reason"] = f"pin_bump exited {rc}: " + (output.strip().splitlines() or ["nothing said"])[-1]
+        move["again"] = True            # it may be written once a program is on record: the next runs try (round_folder)
     elif args.no_download:
         move["reason"] = "dry run: archives not downloaded"
     else:
@@ -1351,6 +1567,7 @@ def prepare_move(args, scratch, folder, request, beside_commit):
         shutil.copyfile(report, folder / report.name)
         report.unlink()
         git(scratch, "add", "-A")
+        require(git(scratch, "diff", "--cached", "--name-only"), "pin_bump ended well and changed no file")
         after = commit(scratch, f"Move {runtime} pin to {version}")
         move.update(patch="move.patch", report=report.name, tree=revision(scratch, f"{after}^{{tree}}"),
                     sha256=save_patch(scratch, folder, "move.patch", beside_commit, after))
@@ -1461,6 +1678,22 @@ def llama_files(root, on=None):
     return needed
 
 
+def record_mac_program(root, scratch, request):
+    """Enter the Mac program with this release of MLX Swift or llama.cpp that was built in ROOT (scripts/build_mac_beside.py)
+    into the scratch checkout's ops/beside-pins.json. Without one no line gets a pair, but for a published llama.cpp program,
+    and the reason stands with the lines."""
+    path, version, runtime = scratch / MAC_PINS, request["version"], request["runtime"]
+    if runtime not in mac_program.OWN_BUILDS or not MAC_PAIRS or not path.exists():
+        return
+    whole = [said for folder, said in mac_program.own_builds(version, root) if not bench_setup.damaged(folder, mac_build.FILES)]
+    if whole and not mac_program.registered(version, scratch):
+        import build_mac_beside     # here: it brings release_watch along, which nothing else of this program needs
+        build_mac_beside.register(scratch, whole[0])
+        name = "MLX Swift" if runtime == "mlx-swift" else runtime
+        request["mac_program"] = (f"built on this Mac from {whole[0]['commit'][:9]} by scripts/build_mac_beside.py, SHA-256 "
+                                  f"{whole[0]['program_sha256']}, beside the pinned one with {name} {whole[0]['pinned'][runtime]}")
+
+
 def nothing_to_run(runtime, platforms):
     """Why no line runs a release beside the pin, in one line: how many lines each reason keeps out."""
     lines = sum(stats["lines"] for stats in platforms.values())
@@ -1481,7 +1714,8 @@ def not_every_time(row):
 
 
 UNTOLD = "red on main as well, its cases cannot be told apart"
-NOT_HERE = "cannot run here, CI runs its job on a Mac"
+ON_MAIN = "red on main itself, with no other case here"
+NOT_HERE = "cannot run here, CI runs it where it can"
 
 
 def summary(folder, request, destination):
@@ -1493,6 +1727,8 @@ def summary(folder, request, destination):
     if request.get("no_ndk_build"):
         lines.append(f"{PINS} has no NDK build number for {', '.join(request['no_ndk_build'])}: what compares two releases "
                      "by how they were built cannot place them.")
+    if request.get("mac_program"):
+        lines.append(f"Its Mac program: {request['mac_program']}.")
     if request["litert_platforms"]:
         lines.append("Release platforms: " + ", ".join(request.get("out_on") or request["litert_platforms"]) + ".")
     if request.get("out_on"):
@@ -1547,22 +1783,26 @@ def summary(folder, request, destination):
                              + "".join(f"\n  - {step}" for step in result["new_failures"]))
             lines.extend(f"  Not counted, {not_every_time(row)}" for row in result.get("unsteady", []))
             lines.extend(f"  Not compared, {UNTOLD}: {step}" for step in result.get("untold", []))
+            lines.extend(f"  Not of this change, {ON_MAIN}: {row['step']}: {', '.join(row['cases'])}" for row in result.get("on_main", []))
         else:
             lines.append(f"Checks for {part}: {result or 'no patch'}.")
     target = shlex.quote(str(destination))
     red = red_checks(request, "move") if move["patch"] else []
+    parts = [f"--part {part} ({when})" for part, when in (("beside", "now"), ("move", "at the rollout date")) if request[part]["patch"]]
+    # a later look finds this folder and leaves it as it is
+    again = runtime == "litert-lm" and not move["patch"]
     goes_on = " The lines beside it do not wait for that." if request["beside"]["patch"] and not red_checks(request, "beside") else ""
     lines.extend(["", *([f"The pin cannot move yet, a check {'; '.join(red)}.{goes_on}"] if red else []),
                   "Nothing here has run on a device or been pushed.",
                   f"A person says go with: ./bench version-trigger approve {target} --by NAME.",
-                  f"Then: ./bench version-trigger apply {target} --checkout DIR --part beside (now), "
-                  "and --part move (at the rollout date)."])
+                  f"Then: ./bench version-trigger apply {target} --checkout DIR {', and '.join(parts)}.",
+                  *(["For a request with the move of the pin: delete this folder and run the trigger again."] if again else [])])
     (folder / "SUMMARY.md").write_text("\n".join(lines) + "\n", encoding="utf-8")
 
 
-def prepare_request(args, root, base, runtime, row, index, upstream, folder, destination, directory, out_on=None):
+def prepare_request(args, root, base, runtime, row, index, upstream, folder, destination, directory, out_on=None, alone=False):
     """Write the request into FOLDER -> None; or, when there is nothing to ask a person for (no line to run beside the pin and
-    no pin to move), why. A build that could not be had raises: no request then, and the next run tries again."""
+    no pin to move), why. ALONE: the request before this one lacks the pin's move, and this one is to bring nothing else. A build that could not be had raises: no request then, and the next run tries again."""
     scratch = (directory / "checkout").resolve()
     git(root, "clone", "-q", "--shared", "--no-checkout", str(root), str(scratch))
     git(scratch, "checkout", "-q", "--detach", base)
@@ -1575,14 +1815,18 @@ def prepare_request(args, root, base, runtime, row, index, upstream, folder, des
         write_json(folder / "index.json", index)
         request["index_sha256"] = digest(folder / "index.json")
     record_builds(args, scratch, folder, request, directory)
+    record_mac_program(root, scratch, request)
     programs = record_programs(scratch, runtime, args.programs) if args.programs else []
     (platforms, files, devices, twinned, phones), over = queue_in_place(
         scratch, runtime, version, pinned, args.date, root / "logs/dashboard-job",
         read_json(args.lengths) if args.lengths else None, out_on, over=args.over, on=named_on(scratch, args.on) if args.on else None)
     beside = dict(patch=None, sha256=None, twins=sum(files.values()), files=files, devices=devices, **({"over": over} if over else {}),
                   tree=None, validator=dict(rc=None, output=""), phones=phones,
-                  device_steps=device_steps(version, devices, twinned, phones))
+                  device_steps=device_steps(version, devices, twinned, phones, runtime,
+                                            bool(mac_program.registered(version, scratch))))
     beside_commit = base
+    if alone and files:
+        return "its lines beside the pin are not on main yet, and the move is written on top of them"
     if not files:
         if request.get("record_rc"):
             said = (folder / "pin-record.log").read_text(encoding="utf-8").strip().splitlines()
@@ -1593,7 +1837,7 @@ def prepare_request(args, root, base, runtime, row, index, upstream, folder, des
         changed = sorted({*files, *(over or {}).get("files", ())})
         rc, output = command_output([sys.executable, "-B", "scripts/validate_cells.py", *changed], scratch)
         beside["validator"] = dict(rc=rc, output=output)
-        git(scratch, "add", "--", "android/engine-pins.json", *programs, *changed)
+        git(scratch, "add", "--", *(file for file in (PINS, MAC_PINS) if (scratch / file).exists()), *programs, *changed)
         beside_commit = commit(scratch, f"Queue {runtime} {version} beside twins")
         beside.update(patch="beside.patch", tree=revision(scratch, f"{beside_commit}^{{tree}}"),
                       sha256=save_patch(scratch, folder, "beside.patch", base, beside_commit))
@@ -1604,9 +1848,10 @@ def prepare_request(args, root, base, runtime, row, index, upstream, folder, des
         if not files:
             raise
         # the pin moves later, on a word of its own: no trouble with it holds back the lines that run beside it
-        request["move"], move_commit = NO_MOVE | dict(reason="it could not be made: " + " ".join(str(error).split())), None
+        request["move"], move_commit = NO_MOVE | dict(reason="it could not be made: " + " ".join(str(error).split()), again=True), None
     if not files and not move_commit:
-        return nothing_to_run(runtime, platforms)
+        lacks = request["move"]["reason"] if request["move"].get("again") else ""
+        return lacks if alone else (f"the pin's move cannot be written yet ({lacks}), and " if lacks else "") + nothing_to_run(runtime, platforms)
     if args.no_checks:
         request["checks"] = dict(base="skipped", beside="skipped", move="skipped")
     else:
@@ -1667,18 +1912,20 @@ def stopped(number, _frame):
 
 
 def round_folder(out, runtime, version, out_on):
-    """(the folder for this round's request, is it there already). The first round of a release has the folder
+    """(the folder for this round's request, is it there already, the request that lacks its move). The first round of a release has the folder
     <runtime>-<version>. When that one was made before every platform had the release and more of them have it now, the next
-    round has <runtime>-<version>-round2: made from what main holds by then, so no line comes twice."""
-    n = 1
+    round has <runtime>-<version>-round2: made from what main holds by then, so no line comes twice. A request in which the pin's
+    move could not be written yet is followed by one that brings the move alone, as soon as it can be."""
+    n, lacks = 1, None
     while True:
         folder = out / f"{runtime}-{version}{f'-round{n}' if n > 1 else ''}"
         if not folder.exists() or not any(folder.iterdir()):
-            return folder, False
-        had = read_optional(folder / "REQUEST.json").get("out_on")
-        if not had or (out_on and set(out_on) <= set(had)):
-            return folder, True
-        n += 1
+            return folder, False, lacks
+        request = read_optional(folder / "REQUEST.json")
+        had, again = request.get("out_on"), (request.get("move") or {}).get("again")
+        if not again and (not had or (out_on and set(out_on) <= set(had))):
+            return folder, True, None
+        n, lacks = n + 1, folder if again else None
 
 
 def run_requests(args, root, base, work, rows, index, upstream):
@@ -1691,7 +1938,7 @@ def run_requests(args, root, base, work, rows, index, upstream):
     out = outside(root, args.out)
     written = idle = failed = 0
     for runtime, row, out_on in candidates:
-        destination, there = round_folder(out, runtime, row["new_version"], out_on)
+        destination, there, lacks = round_folder(out, runtime, row["new_version"], out_on)
         destination = outside(root, destination)
         if there:
             print(f"already prepared: {destination}")
@@ -1705,10 +1952,12 @@ def run_requests(args, root, base, work, rows, index, upstream):
                 folder = Path(staging).resolve()
                 held.write(str(folder))
                 held.flush()
-                nothing = prepare_request(args, root, base, runtime, row, index, upstream, folder, destination, directory, out_on)
+                nothing = prepare_request(args, root, base, runtime, row, index, upstream, folder, destination, directory, out_on, alone=bool(lacks))
                 if not nothing:
                     folder.rename(destination)
-            if nothing:
+            if nothing and lacks:
+                print(f"already prepared: {lacks}; the pin's move is not in it yet, the next run tries again: {nothing}")
+            elif nothing:
                 print(f"nothing to run: {runtime} {row['new_version']}: no request: {nothing}")
                 idle += 1
             else:
@@ -1782,6 +2031,8 @@ def approve(args):
             print(f"not counted against the {part} part, {not_every_time(row)}")
         for step in checks.get("untold", []) if isinstance(checks, dict) else []:
             print(f"not compared for the {part} part, {UNTOLD}: {step}")
+        for row in checks.get("on_main", []) if isinstance(checks, dict) else []:
+            print(f"not counted against the {part} part, {ON_MAIN}: {row['step']}: {', '.join(row['cases'])}")
         for step in checks.get("not_here", []) if isinstance(checks, dict) else []:
             print(f"says nothing of the {part} part, {NOT_HERE}: {step}")
 
@@ -1826,6 +2077,12 @@ def apply(args):
     if request["checks"].get(part) == "skipped":
         print(f"no check ran on the {part} part: the request was made with --no-checks")
     root = checkout(args.checkout)
+    if part == "move":      # it was written before the new release had run anywhere
+        read = lambda path: (root / path).read_text(encoding="utf-8")
+        missing = litert_weekly_pin.missing_programs(read, request["runtime"], request["version"])
+        require(not missing, f"the pin does not move to {request['version']} yet: " + "; ".join(missing.values()))
+        for said in litert_weekly_pin.without_a_run(read, request["version"]):
+            print(said)
     base, names = request["base"], [request[part]["patch"]]
     require(subprocess.run(["git", "-C", str(root), "merge-base", "--is-ancestor", base, "HEAD"], capture_output=True).returncode == 0,
             "HEAD does not come after the request base")
@@ -1881,6 +2138,7 @@ def main(argv=None):
     runner.add_argument("--no-checks", action="store_true")
     runner.add_argument("--at-once", type=int, default=1, metavar="N",
                         help="how many steps of the checks run at the same time, over the two or three trees together (default 1)")
+    runner.add_argument("--mac-pairs", action="store_true", help="give the Mac's lines their pairs (MAC_PAIRS above)")
     runner.add_argument("--only", choices=RUNTIMES)
     runner.add_argument("--on", action="append", metavar="PLATFORM[:PHONE]",
                         help="lines for this platform alone (android, ios, mac, windows, linux), or for one phone (android:s26); can be repeated")
@@ -1909,6 +2167,8 @@ def main(argv=None):
     applier.add_argument("--checkout", type=Path, required=True)
     applier.add_argument("--part", choices=("beside", "move"), required=True)
     args = parser.parse_args(argv)
+    global MAC_PAIRS
+    MAC_PAIRS = MAC_PAIRS or getattr(args, "mac_pairs", False)
     # Every git call names its repository; an inherited GIT_DIR, GIT_WORK_TREE or GIT_INDEX_FILE would
     # send the scratch checkout's commands (and the checks' steps) into the caller's repository.
     for name in set(LOCAL_GIT_VARIABLES) | set(subprocess.run(

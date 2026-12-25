@@ -3,6 +3,7 @@
 
   python3 scripts/release_road_selftest.py [CASE ...]     # default: every case; they do not depend on each other
 """
+import contextlib
 import csv
 import datetime
 import fcntl
@@ -12,11 +13,15 @@ import os
 import re
 from pathlib import Path
 import shutil
+import signal
 import subprocess
 import sys
 import tempfile
+import threading
+import time
 from unittest import mock
 
+import beside_failures  # noqa: E402
 import release_road as rr
 import version_trigger_selftest as vts
 from version_trigger_selftest import CPU, GPU, commit, git, put, read
@@ -58,10 +63,12 @@ else:
                 file.write_bytes(text.encode())
         Path('pin-bump-report.md').write_text('report\\n')
 """
-# the finder: what the test says is the newest, or no answer
+# the finder: what the test says is the newest, or no answer; imported it is the real one
 FINDER = """import json
 from pathlib import Path
 import sys
+if __name__ != "__main__":
+    sys.argv = ["", "--json", "/dev/null", "--llama-builds"]
 newest = Path({newest!r})
 found = json.loads(newest.read_text()) if newest.exists() else dict(not_read={{"llama.cpp": "no answer in 60 s"}}, llama_builds=dict(not_read={{"the newest build": "no answer in 60 s"}}))
 found.setdefault("releases", {{"llama.cpp": dict(release="v1.2.0", published_at="2026-01-01T00:00:00Z", archives={{}})}} if newest.exists() else {{}})
@@ -69,16 +76,22 @@ asked = sys.argv[sys.argv.index("--llama-builds") + 1:]
 tags = [found["llama.cpp"], *asked] if newest.exists() else []
 found.setdefault("llama_builds", dict(newest=tags and tags[0], builds={{tag: dict(archives={{}}, release=None) for tag in tags}}, not_read={{}}))
 # a build's files stand in its answer only when it was asked for that build
-found["llama_builds"].setdefault("builds", {{}}).update({{tag: dict(archives=found.get("on_page", {{}}).get(tag, {{}}), release=None) for tag in asked}})
+found["llama_builds"].setdefault("builds", {{}}).update({{tag: dict(archives=found.get("on_page", {{}}).get(tag, {{}}), release=None) for tag in asked
+                                                   if tag not in found["llama_builds"].get("not_read", ())}})
 Path(sys.argv[sys.argv.index("--json") + 1]).write_text(json.dumps(found))
-sys.exit(int(not newest.exists()))
+if __name__ == "__main__":
+    sys.exit(int(not newest.exists()))
+exec(compile(Path({real!r}).read_text(encoding="utf-8"), {real!r}, "exec"))
 """
 # the page host: the command line runs here, in a home of its own
 SSH = """#!/bin/bash
 while [ $# -gt 2 ]; do shift; done
 here=$(dirname "$0")
 test ! -e "$here/ssh.off" || exit 255
-cd "$here/host" && HOME="$here/host" exec bash -c "$2"
+test "$1" = stand-in && there=$here/host || there=$here/$1
+test ! -e "$there.off" || exit 255
+export BENCH_ROAD_MEMINFO=$there/meminfo
+cd "$there" && HOME="$there" exec bash -c "$2"
 """
 SECTION = """<html><!-- versions --><div id="versions"><h3>New versions</h3>
 <div class="card"><h4 id="h-0">MLX (mlx-swift)</h4><p>No change.</p><p class="vs-line"><b>0.33.0 → 0.33.1</b> · measured 2026-12-20</p></div>
@@ -102,7 +115,7 @@ class World:
         put(root / "scripts/data", "version_moves.json", dict(places=MOVES))
         recorded = put(temp, "recorded.json", vts.engine_pins(NEW))
         self.newest = put(temp, "newest.json", {"llama.cpp": "b100", "executorch": "v1.5.1", "mlx-swift": "0.33.0", "mlx-swift-lm": "3.33.0"})
-        put(root, "scripts/release_watch.py", FINDER.format(newest=str(self.newest)))
+        put(root, "scripts/release_watch.py", FINDER.format(newest=str(self.newest), real=str(SCRIPTS / "release_watch.py")))
         put(root, "scripts/pin_bump.py", BUMP.format(scripts=str(SCRIPTS), recorded=str(recorded)))
         put(root, "releases/index.json", vts.index_data())
         put(root, "ops/beside-pins.json", {"executorch": {"v1.6.0": {"mac_llama_main_sha256": "b" * 64}}})
@@ -110,6 +123,7 @@ class World:
         put(root, ".gitignore", "/logs/\n__pycache__/\n/ops/local-paths.json\n/ops/autopilot/switch.local.json\n")
         put(root, "ops/autopilot/switch.json", dict(push_bench=False, push_page=False, publish=False, beside_auto=False, export_versions=False))
         put(root, "results/summary/device-runs.csv", "platform,engine_version,source,campaign\n")
+        put(root, "results/summary/beside-failures.csv", ",".join(beside_failures.FIELDS) + "\n")
         put(root, "results/raw/README", "records\n")
         commit(root, "Whole tree")
         git(root, "branch", "-M", "main")
@@ -192,12 +206,12 @@ class World:
     def runs(self):
         """How many preparations were started."""
         folder = (self.bin / "host/page/road/runs") if "page_host" in read(self.top / "ops/local-paths.json") else self.temp / "here/runs"
-        return len(list(folder.iterdir())) if folder.is_dir() else 0
+        return sum(not p.name.endswith(rr.AWAY) for p in folder.iterdir()) if folder.is_dir() else 0
 
-    def session(self, day, name="phone", have=0, failed=0, admitted=True, rows=(), said=None):
+    def session(self, day, name="phone", have=0, failed=0, admitted=True, rows=(), said=None, at="02:00:00"):
         """A night's records on main: HAVE records of the new release, which SAID another name of it, FAILED launches of it."""
         campaign = f"results/raw/{day}-{name}-{len(self.on_main('results/summary/device-runs.csv'))}-android"
-        files = {f"{campaign}/SESSION.json": dict(campaign=campaign, phase="payload", device_key="phone", admitted=admitted, started=f"{day} 02:00:00")}
+        files = {f"{campaign}/SESSION.json": dict(campaign=campaign, phase="payload", device_key="phone", admitted=admitted, started=f"{day} {at}")}
         if failed:
             files[f"{campaign}/app-path-android/FAILURES.txt"] = f"litert-lm example/cpu short-chat beside={NEW} rc=134\n" * failed
         table = [dict(platform="android", engine_version=said or NEW, campaign=campaign,
@@ -444,6 +458,129 @@ def by_hand_alone(w):
     assert w.tip == tip
 
 
+TROUBLE = "python3 trouble.py"
+
+
+def with_trouble(w, lists="", said="  FAIL old one\n  FAIL older one\n2 failed", **more):
+    """A step on main that says SAID and is red, whatever the lists hold; LISTS: the file of the two lists of steps."""
+    w.push({".github/workflows/data-pipeline.yml": WORKFLOW + f"      - run: {TROUBLE}\n", rr.STEP_LISTS: lists,
+            "trouble.py": f"import sys\nprint({said!r})\nsys.exit(1)\n", **more})
+
+
+@case()
+def main_is_red(w):
+    """a step that is red on main itself, with the same cases, does not keep the lines off: the summary names it and a person is told once"""
+    w.switch(beside_auto=True)
+    with_trouble(w)
+    said = w.tick()
+    assert f"by the switch beside_auto, 3 of 4 checks passed; 1 check is red on main itself: {TROUBLE}; `python3" in said and w.beside() == 3, said
+    assert f"red on main itself, with no other case here: {TROUBLE}: old one, older one\n" in (w.folder / "request/SUMMARY.md").read_text()
+    told, = calls(w)
+    assert told["why"].startswith(f"1 check is red on main itself: {TROUBLE}. The lines of {NEW} are not the cause") and "SUMMARY.md" in told["step"], told
+    w.tick()
+    assert calls(w) == [told] and not [x for x in rr.news(str(w.top), f"{TODAY + datetime.timedelta(days=1)} 00:00:00") if x["person"]]
+    put(w.folder, "STATE.json", {**w.state, "call": dict(at=f"{TODAY} 23:59:59", why="GitHub's", step="-")})
+    assert [x["why"] for x in calls(w)] == ["GitHub's", told["why"]], "neither takes the other's place"
+
+
+@case()
+def main_is_red_for_the_nights(w):
+    """a step that the nights rely on holds the lines when it is red on main itself, and the line says what it is for"""
+    w.switch(beside_auto=True)
+    with_trouble(w, lists=f"always-holds\t{TROUBLE}\tthe plan of a night\n")
+    said = w.tick()
+    assert (f"does not cover it, 3 of its 4 checks ran and passed; red on main itself, where it always holds (the plan of a night): {TROUBLE}; "
+            "waits for a person's word" in said) and not w.beside() and len(calls(w)) == 1, said
+
+
+@case()
+def step_in_groups(w):
+    """a step that ran by its groups counts as all of them, and one that came close to a limit is named once and holds nothing"""
+    w.push({"scripts/version_trigger.py": w.on_main("scripts/version_trigger.py").replace("\nNEAR = 0.7 ", "\nNEAR = -1 "),
+            rr.STEP_LISTS: "always-holds\tpython3 -B scripts/validate_cells.py matrices/android.cells\tthe lists\n"})
+    w.switch(beside_auto=True, push_bench=False)
+    said = w.tick()
+    words = "3 checks came close to a limit, past which no release goes onto main: test ! -e older-trouble ("
+    assert words in said and not w.beside(), said
+    named = lambda: [x for x in rr.news(str(w.top), f"{TODAY} 00:00:00") if "came close to a limit" in x["what"]]       # noqa: E731
+    assert len(named()) == 1 and not named()[0]["person"]
+    path, step = w.folder / "request/REQUEST.json", "python3 -B scripts/validate_cells.py matrices/android.cells"
+    request, alone = read(path), [f"{step} --group a", f"{step} --group b"]
+    w.switch(push_bench=True)
+    whole = dict(total=4, passed=4, failed=0, failed_steps=[], new_failures=[], groups={step: alone})
+    red = dict(whole, passed=3, failed=1, failed_steps=alone[1:], on_main=[dict(step=alone[1], cases=["x"])])
+    for checks, words in ((dict(whole, total=3, passed=3), "3 of its 4 checks ran and passed"), (dict(whole, groups={}), "4 of its 3 checks ran and passed"),
+                          (red, f"red on main itself, where it always holds (the lists): {alone[1]}"), (whole, None)):
+        put(w.folder, "request/REQUEST.json", {**request, "checks": dict(base=checks, beside=checks, move=None)})
+        w.road("retry", NAME)
+        said = w.tick()
+        assert (words is None or words in said) and bool(w.beside()) == (words is None), (words, said)
+    assert len(named()) == 1
+    road, rel = rr.Road(str(w.top)), rr.Release(str(w.top), "litert-lm", NEW)
+    road.near_limits(rel, request["checks"]["beside"])          # the next request says the same
+    rel.save()
+    assert len(named()) == 1
+
+
+@case()
+def main_breaks_off(w):
+    """a step that is red on main itself and does not come to its end holds the lines"""
+    w.switch(beside_auto=True)
+    with_trouble(w, said="  FAIL old one\n  ok another one")
+    assert "does not cover it, 3 of its 4 checks ran and passed; waits for a person's word" in w.tick() and not w.beside()
+
+
+@case()
+def lists_of_steps():
+    """which red or missing checks the switch covers, by made-up steps, and the two lists of this repository beside its workflow"""
+    steps = ["a", "b", "c", "a"]
+    lists = {rr.NEEDS_A_MAC: {"b": "it needs macOS"}, rr.NEEDS_POWERSHELL: {"a": "a script"}, rr.ALWAYS_HOLDS: {"c": "the post"}}
+    whole = dict(passed=4, failed=0, failed_steps=[])
+    red = lambda *names, **more: dict(passed=4 - len(names) - len(more.get("not_here", [])), failed=len(names), failed_steps=list(names), **more)      # noqa: E731
+    own = lambda *names: [dict(step=name, cases=["x"]) for name in names]       # noqa: E731
+    chance = dict(step="a", **{"with it": ["FAIL(1)", "PASS"], "without it": ["PASS"]})
+    for found, mine, words in (
+            (whole, lists, None), (whole, None, None),
+            (red(not_here=["b"]), lists, None),
+            (red(not_here=["b", "a"]), lists, None),
+            (red(not_here=["c"]), lists, "it did not run here, and is not on record as one for another computer: c"),
+            (red(not_here=["b"]), None, "is not there; it did not run here"),
+            (dict(red(not_here=["b"]), passed=2), lists, "2 of its 4 checks ran and passed"),
+            (red("a", on_main=own("a")), lists, None),
+            (red("a", on_main=own("a")), None, f"{rr.STEP_LISTS} is not there"),
+            (red("a", "a", on_main=own("a", "a")), lists, None),
+            (red("a", "a", on_main=own("a")), lists, "2 of its 4 checks ran and passed"),
+            (red("a"), lists, "3 of its 4 checks ran and passed"),
+            (red("c", on_main=own("c")), lists, "3 of its 4 checks ran and passed; red on main itself, where it always holds (the post): c"),
+            (red("c"), lists, "where it always holds (the post): c"),
+            (red("a", unsteady=[chance]), lists, None),
+            (red("c", unsteady=[dict(chance, step="c")]), lists, None),
+            (red("a", "c", unsteady=[chance], on_main=own("c")), lists, "(the post): c"),
+            (red("a", unsteady=[dict(chance, cases=["y"])]), lists, "3 of its 4 checks ran and passed"),
+            (whole, {**lists, rr.ALWAYS_HOLDS: {"d": "gone"}}, "names what is no step of the workflow: d")):
+        said = rr.uncovered(found, steps, mine)
+        assert said is None if words is None else said and words in said, (found, mine, said)
+    assert rr.step_lists(None) is None and rr.step_lists("# x\n\nneeds-a-mac\tb\tit needs macOS\n")[rr.NEEDS_A_MAC] == {"b": "it needs macOS"}
+    for bad in ("needs-a-mac\tb\n", "needs-a-mac\tb\t \n", "another\tb\tc\n", "always-holds b c\n"):
+        try:
+            rr.step_lists(bad)
+        except rr.Held as held:
+            assert held.person and "is no list, step and reason" in str(held)
+        else:
+            raise AssertionError(bad)
+    import version_trigger as vt
+    workflow = SCRIPTS.parent / rr.WORKFLOW
+    jobs, macs = {vt.title(step): job for job, step in vt.workflow_steps(workflow)}, vt.mac_jobs(workflow)
+    real = rr.step_lists((SCRIPTS.parent / rr.STEP_LISTS).read_text(encoding="utf-8"))
+    assert not {step for rows in real.values() for step in rows} - set(jobs), "a step has another name in the workflow"
+    assert len(real[rr.NEEDS_A_MAC]) == 3 and {jobs[step] for step in real[rr.NEEDS_A_MAC]} <= macs
+    assert {f"python scripts/{name}" for name in ("validate_cells.py matrices/*.cells", "dashboard_job_selftest.py", "dashboard_post_selftest.py",
+            "version_trigger_selftest.py", "release_road_selftest.py", "test_list_builds.py", "model_list.py check")} <= set(real[rr.ALWAYS_HOLDS])
+    assert len({step for rows in real.values() for step in rows}) == sum(map(len, real.values())), "a step stands in two lists"
+    # these two end red without PowerShell when CI is set
+    assert {step.split()[1] for step in real[rr.NEEDS_POWERSHELL]} == {"scripts/windows_week_selftest.py", "scripts/windows_week_others_selftest.py"}
+
+
 @case()
 def limit_checks(w):
     """the switch lands nothing while a check fails, is missing or did not finish, whoever is to blame for it"""
@@ -466,6 +603,9 @@ def limit_checks(w):
                           (dict(base=red, beside=dict(red, passed=1, failed=2, failed_steps=["planted", "sometimes"], unsteady=[chance, one_more])),
                            "1 of its 3 checks ran and passed"),
                           (dict(base=slow, beside=slow), "speak against the new lines: did not finish: planted"),
+                          # one that only a Mac can run holds nothing, one that is missing and one that is red do
+                          (dict(base=whole, beside=dict(whole, passed=1, not_here=["a Mac's"])), "1 of its 3 checks ran and passed"),
+                          (dict(base=red, beside=dict(red, passed=1, not_here=["a Mac's"])), "1 of its 3 checks ran and passed"),
                           (dict(base=whole, beside=dict(whole, total=0, passed=0)), "speak against the new lines: no check of the beside part ran"),
                           (dict(base=whole, beside=None), "the request was made without checks"),
                           (dict(base="skipped", beside="skipped", move="skipped"), "the request was made without checks")):
@@ -482,6 +622,371 @@ def limit_checks(w):
     (w.folder / "request/WORD.json").unlink()
     w.tick()
     assert w.beside() == 3 or "2 of its 3 checks" in w.state["next"]
+
+
+def on_github(w):
+    """The made-up origin is called by a name on GitHub, and `gh` answers what `answers` says: {path: answer}. What it is asked to run
+    again stands in the file `asked`; with a file `refuse` it does not."""
+    url = "https://github.com/example/lists"
+    for clone in (w.top, w.other):
+        git(clone, "config", f"url.{w.origin}.insteadOf", url)
+        git(clone, "config", "remote.origin.url", url)
+    put(w.bin, "gh", f"""#!{sys.executable}
+import json, pathlib, sys
+here = pathlib.Path({str(w.temp)!r})
+if sys.argv[1] == "run":
+    if (here / "refuse").exists():
+        sys.exit("the run is too old")
+    with open(here / "asked", "a") as fh:
+        print(*sys.argv[1:], file=fh)
+    sys.exit()
+found = json.load(open(here / "github.json")).get(sys.argv[2].partition("repos/example/lists/actions/runs")[2])
+sys.exit("no answer") if found is None else print(json.dumps(found))
+""").chmod(0o755)
+    answers = {}
+
+    def run(commit, *jobs, status="completed", attempt=1, end=None):
+        """GitHub's run of a commit, JOBS: (name, conclusion, [step that failed], or None for a job that never began); a job with "mac"
+        in its name runs on a Mac. END: how the whole of it ended, when its jobs do not say it."""
+        end = end or ("success" if all(how in ("success", "skipped") for _, how, _ in jobs) else "failure")
+        number = int(commit[:7], 16)
+        answers[f"?event=push&head_sha={commit}"] = dict(workflow_runs=[
+            dict(id=2 ** 40, path="other.yml", status="completed", run_attempt=1),
+            dict(id=number, path=".github/workflows/data-pipeline.yml", status=status, run_attempt=attempt,
+                 conclusion=end if status == "completed" else None)])
+        answers[f"/{number}/jobs?per_page=100"] = dict(jobs=[
+            dict(name=name, id=job_number(commit, k), conclusion=end, labels=["macos-15" if "mac" in name else "ubuntu-latest"],
+                 steps=[] if red is None else [dict(name="Set up job", conclusion="success"), *(dict(name=s, conclusion="failure") for s in red)])
+            for k, (name, end, red) in enumerate(jobs)])
+        put(w.temp, "github.json", answers)
+    put(w.temp, "github.json", answers)
+    return run
+
+
+def job_number(commit, k):
+    return 1000 * int(commit[:7], 16) + k
+
+
+def calls(w):
+    return [x for x in rr.news(str(w.top), f"{TODAY} 00:00:00") if x["person"]]
+
+
+def anew(w, yesterday=False):
+    """The road has read nothing on GitHub yet; YESTERDAY: the lines landed the day before."""
+    state = w.state
+    state.update(github={}, call=None)
+    if yesterday:
+        state["steps"]["landed"]["at"] = f"{TODAY - datetime.timedelta(days=1)} 12:00:00"
+    put(w.folder, "STATE.json", state)
+
+
+MAC_STEP = "true the tests of a Mac"        # green wherever these cases run; they say of it what they need
+
+
+def landed_with_a_mac(w):
+    """The lines on main, after checks of which one can only run on a Mac -> (GitHub's side, the commit of the lines, the one before)."""
+    run = on_github(w)
+    w.push({".github/workflows/data-pipeline.yml": WORKFLOW + f"      - run: {MAC_STEP}\n# name: mac\n# name: the later mac\n",
+            rr.STEP_LISTS: f"# made up\n\nneeds-a-mac\t{MAC_STEP}\tit starts a program for macOS\n"})
+    w.switch(beside_auto=True, push_bench=False)
+    w.tick()
+    request = read(w.folder / "request/REQUEST.json")
+    for part in ("base", "beside"):
+        request["checks"][part].update(passed=3, not_here=[MAC_STEP])
+    put(w.folder, "request/REQUEST.json", request)
+    w.switch(push_bench=True)
+    before, said = w.tip, w.tick()
+    assert f"by the switch beside_auto, 3 of 4 checks passed, 1 cannot run on this computer: {MAC_STEP}; `python3" in said, said
+    assert "passed: " not in said and w.beside() == 3
+    text = git(w.origin, "log", "-1", "--format=%B", "main")
+    assert f"Checks on this change: 3 passed, all: 4.\nCannot run on the computer that checked it, CI runs it where it can: {MAC_STEP}" in text, text
+    return run, w.tip, before
+
+
+@case()
+def github_green(w):
+    """a check that only a Mac can run holds no landing, and GitHub's own run of the commit is read until it is at its end"""
+    run, commit, before = landed_with_a_mac(w)
+    assert w.tick() == f"{NAME}: as before" and w.beside() == 3         # it has not begun
+    run(commit, status="in_progress")
+    assert w.tick() == f"{NAME}: as before" and not w.state.get("github")
+    run(commit, ("linux", "success", ()), ("mac", "success", ()), ("only on a pull request", "skipped", ()))
+    assert f"GitHub's own run of {commit[:9]} is green" in w.tick() and w.state["github"] == {"said": "green"}
+    run(commit, ("mac", "failure", ["later"]))
+    run(before, ("mac", "success", ()))
+    assert "GitHub" not in w.tick() and not (w.temp / "asked").exists()
+    assert w.beside() == 3 and not w.state.get("closed")                # said once, and not asked again
+
+
+RED_MAC = ("mac", "failure", ["the tests of a Mac"])        # GitHub's name of the step
+GREEN_LINUX = ("linux", "success", ())
+
+
+@case()
+def github_red(w):
+    """a Mac's step that was green before the lines and is red twice in GitHub's own run takes them out, and a person is told once"""
+    run, commit, before = landed_with_a_mac(w)
+    later = ("the later mac", "failure", ["a step"])
+    run(before, GREEN_LINUX, ("mac", "success", ()), ("the later mac", "success", ()))
+    run(commit, GREEN_LINUX, later, RED_MAC)
+    said = w.tick()
+    assert "is red, so GitHub runs the failed jobs once more: the later mac: a step; mac: the tests of a Mac" in said and w.beside() == 3, said
+    w.tick()                                                            # GitHub still shows the first answer
+    run(commit, status="in_progress", attempt=2)
+    w.tick()
+    assert (w.temp / "asked").read_text() == f"run rerun {int(commit[:7], 16)} --failed --repo example/lists\n" and w.beside() == 3
+    assert not calls(w)
+    run(commit, GREEN_LINUX, later, RED_MAC, attempt=2)
+    w.paths(no_push=[[f"{datetime.datetime.now():%Y-%m-%d} 00:00", f"{TODAY + datetime.timedelta(days=2)} 00:00"]])
+    assert "held: nothing is pushed from" in w.tick() and w.beside() == 3
+    w.paths()
+    said = w.tick()                                                     # and it is not forgotten
+    assert "went out of the lists" in said and "is red, twice: the later mac: a step; mac: the tests of a Mac" in said and w.beside() == 0, said
+    # the words of the commit are the same whatever the step and the sha, and its job is the first one in the workflow
+    assert "\n\nThe reason (litert-lm): GitHub's own run is red: mac.\nLines: 3." in git(w.origin, "log", "-1", "--format=%B", "main")
+    assert w.state["closed"].startswith("taken out: GitHub's own run of ") and w.state["steps"]["dropped"]["by"] == "GitHub's own run"
+    told = calls(w)
+    assert len(told) == 1 and "mac: the tests of a Mac" in told[0]["why"] and commit[:9] in told[0]["why"] and f"retry {NAME}" in told[0]["step"], told
+    assert not [x for x in rr.news(str(w.top), f"{TODAY + datetime.timedelta(days=1)} 00:00:00") if x["person"]]
+
+
+@case()
+def github_elsewhere(w):
+    """a step that could not run where the checks ran counts like a Mac's, whatever computer GitHub runs it on"""
+    assert rr.names_on_github("""
+    steps:
+      - uses: actions/checkout@v4
+      - name: "The Windows scripts"
+        run: python a.py --jobs 8
+      - run: python b.py
+      - name: another
+        run: python c.py
+      - run: |
+          python a.py
+""", ["python a.py --jobs 8", "python b.py", "python d.py"]) == {"The Windows scripts", "Run python b.py"}
+    run, commit, before = landed_with_a_mac(w)
+    red, green = ("linux", "failure", [f"Run {MAC_STEP}"]), ("mac", "success", ())
+    run(before, GREEN_LINUX, green)
+    run(commit, red, green)
+    said = w.tick()
+    assert f"is red, so GitHub runs the failed jobs once more: linux: Run {MAC_STEP}" in said and w.beside() == 3, said
+    run(commit, red, green, attempt=2)
+    said = w.tick()
+    assert f"is red, twice: linux: Run {MAC_STEP}" in said and w.beside() == 0, said
+
+
+@case()
+def github_again(w):
+    """red once takes nothing out: green the second time, without a second answer, and when GitHub does not run it again"""
+    run, commit, before = landed_with_a_mac(w)
+    run(before, GREEN_LINUX, ("mac", "success", ()))
+    run(commit, GREEN_LINUX, RED_MAC)
+    w.tick()
+    run(commit, GREEN_LINUX, ("mac", "success", ()), attempt=2)
+    said = w.tick()
+    assert "is green the second time, the first time it was red: mac: the tests of a Mac" in said and w.beside() == 3 and not calls(w), said
+    # nothing is asked of GitHub while this checkout may not push
+    anew(w)
+    run(commit, GREEN_LINUX, RED_MAC)
+    asked = (w.temp / "asked").read_text()
+    w.switch(push_bench=False)
+    assert "(GitHub did not run it again: push_bench is off)" in w.tick() and (w.temp / "asked").read_text() == asked
+    w.switch(push_bench=True)
+    # it does not run it again: a person is told at once
+    anew(w)
+    put(w.temp, "refuse", "")
+    said = w.tick()
+    assert "is red, the lines stay: mac: the tests of a Mac (GitHub did not run it again: the run is too old); https://github.com/" in said, said
+    assert len(calls(w)) == 1 and w.beside() == 3
+    (w.temp / "refuse").unlink()
+    # no second answer by the evening: a person is told, once; the answer still counts when it comes
+    anew(w, yesterday=True)
+    w.tick()
+    assert not calls(w)
+    run(commit, status="in_progress", attempt=2)
+    said = w.tick()
+    assert "is red, the lines stay: mac: the tests of a Mac (GitHub has not answered the second time)" in said and len(calls(w)) == 1, said
+    assert "GitHub" not in w.tick() and w.beside() == 3
+    run(commit, GREEN_LINUX, RED_MAC, attempt=2)
+    assert "is red, twice: mac: the tests of a Mac" in w.tick() and w.beside() == 0
+
+
+@case()
+def github_stays(w):
+    """what is red on another computer than a Mac, was red before, or is not known to have been green takes nothing out; a person is told once"""
+    run, commit, before = landed_with_a_mac(w)
+    run(commit, ("linux", "failure", ["another one"]), RED_MAC)
+    run(before, GREEN_LINUX, RED_MAC)
+    said = w.tick()
+    assert ("is red, the lines stay: linux: another one (not a Mac's job); mac: the tests of a Mac (red on the commit before too); "
+            f"https://github.com/example/lists/actions/runs/{int(commit[:7], 16)}") in said and w.beside() == 3 and not w.state.get("closed"), said
+    told = calls(w)
+    assert len(told) == 1 and told[0]["step"].startswith("python3 scripts/release_road.py status   or   ") and "/actions/runs/" in told[0]["why"], told
+    assert "GitHub" not in w.tick() and len(calls(w)) == 1
+    # no answer about the commit before: waited for, then a person is told; nothing is assumed
+    anew(w)
+    run(commit, GREEN_LINUX, RED_MAC)
+    run(before, GREEN_LINUX, ("mac", "cancelled", ()))
+    assert "GitHub" not in w.tick() and not calls(w)
+    anew(w, yesterday=True)
+    assert "mac: the tests of a Mac (GitHub has no answer about the commit before)" in w.tick() and len(calls(w)) == 1 and w.beside() == 3
+    assert not (w.temp / "asked").exists()
+    # red on Linux alone
+    anew(w)
+    run(commit, ("linux", "failure", ["another one"]), ("mac", "success", ()))
+    said = w.tick()
+    assert "the lines stay: linux: another one (not a Mac's job); " in said and len(calls(w)) == 1 and not (w.temp / "asked").exists(), said
+    anew(w)
+    run(commit, GREEN_LINUX, RED_MAC)
+    # one job without an answer says nothing of another
+    run(before, GREEN_LINUX, ("mac", "success", ()), ("the later mac", "cancelled", ()))
+    assert "GitHub runs the failed jobs once more" in w.tick() and (w.temp / "asked").exists()
+
+
+JOBS_OF_THAT_DAY = ["every test file is run by one of these jobs",
+                    "bench on your own computer (setup, compare, profile; stand-in engines)",
+                    "matrix cell files validate",
+                    "the iPhones of the weekly cloud run, and from an alert to the commit (made-up phones and reposito...",
+                    "android driver selftest (fake adb)",
+                    "the cloud week (stand-in lab, bucket and chat)",
+                    "every script parses",
+                    "the page job",
+                    "the recurring job and what follows it (stand-in phones, repositories and page)",
+                    "bench on Python 3.9, the oldest one it runs on",
+                    "Mac and iPhone drivers (stand-in engines and phones)",
+                    "results/summary matches the raw tree",
+                    "LiteRT-LM Android release selftest",
+                    "leaderboard renders from shipped raw"]
+# a run of this repository on a day when GitHub had no Mac for a quarter of an hour: fourteen jobs green, the last one cancelled without a
+# step, and the whole run a failure
+NO_MAC = [*((name, "success", ()) for name in JOBS_OF_THAT_DAY), ("tests that need macOS", "cancelled", None)]
+
+
+@case()
+def github_no_mac(w):
+    """a job that GitHub had no Mac for is no answer: it is asked for again three times, ten minutes apart; then the lines stay and the
+    morning sheet says it once, for nobody to do anything"""
+    run, commit, before = landed_with_a_mac(w)
+    asked = lambda: (w.temp / "asked").read_text().splitlines() if (w.temp / "asked").exists() else []      # noqa: E731
+    job = lambda commit: f"run rerun --job {job_number(commit, len(NO_MAC) - 1)} --repo example/lists"      # noqa: E731
+    mac = lambda how, steps: [*NO_MAC[:-1], ("tests that need macOS", how, steps)]                          # noqa: E731
+
+    def later(minutes=10):
+        state = w.state
+        state["github"]["asked"]["at"] = str(datetime.datetime.fromisoformat(state["github"]["asked"]["at"]) - datetime.timedelta(minutes=minutes))
+        put(w.folder, "STATE.json", state)
+    run(before, *mac("success", ()), end="success")
+    for n in (1, 2, 3):
+        run(commit, *(mac("cancelled", ()) if n == 2 else NO_MAC), attempt=n)      # one time it had begun
+        said = w.tick()
+        assert f"GitHub's own run of {commit[:9]}: no answer of tests that need macOS, GitHub is asked to run that again ({n} of 3)" in said, said
+        assert asked() == [job(commit)] * n and w.beside() == 3 and not calls(w)
+        later(4)
+        assert "GitHub" not in w.tick() and len(asked()) == n           # not ten minutes later, and it shows no second run yet
+        later(6)
+    run(commit, *mac(None, None), status="queued", attempt=4)           # however long it waits for a machine, that is no answer
+    assert "asked" not in w.tick() and len(asked()) == 3 and not calls(w)
+    run(commit, *NO_MAC, attempt=4)
+    said, words = w.tick(), f"the Mac tests of {NEW} have not run yet: GitHub was asked 3 times; the lines stay; https://github.com/example/lists/"
+    sheet = [x for x in rr.news(str(w.top), f"{TODAY} 00:00:00") if words in x["what"]]
+    assert words in said and len(sheet) == 1 and not sheet[0]["person"] and not calls(w) and w.beside() == 3, said
+    assert "GitHub" not in w.tick() and len(asked()) == 3
+    run(commit, *mac("success", ()), attempt=5, end="success")          # somebody started it again there
+    assert f"GitHub's own run of {commit[:9]} is green" in w.tick()
+    # it does not take that
+    anew(w)
+    run(commit, *NO_MAC)
+    put(w.temp, "refuse", "")
+    assert "GitHub is asked to run that again (1 of 3), and does not: the run is too old" in w.tick() and not calls(w)
+    (w.temp / "refuse").unlink()
+    # a later commit has the lines too: its run counts, and its job is asked for
+    w.push({"results/raw/2026-01-01-x/README": "records\n"}, "results of a night")
+    top = w.tip
+    anew(w)
+    run(top, *mac("skipped", ()), end="success")
+    assert f"GitHub's own run of {top[:9]}: no answer of" in w.tick() and asked()[-1] == job(top)
+    run(top, *mac("success", ()), end="success")
+    assert f"GitHub's own run of {top[:9]} is green" in w.tick() and not calls(w)
+    # two of them in one run are asked for together
+    anew(w)
+    run(top, GREEN_LINUX, ("mac", "cancelled", None), ("the later mac", "cancelled", None))
+    assert "no answer of mac, the later mac, GitHub is asked" in w.tick() and asked()[-1] == f"run rerun {int(top[:7], 16)} --failed --repo example/lists"
+    # red once it has run is red once, and takes the lines out only when it is red again
+    anew(w)
+    run(top, *NO_MAC)
+    w.tick()
+    run(top, *mac("failure", ["a step"]), attempt=2)
+    assert "is red, so GitHub runs the failed jobs once more: tests that need macOS: a step" in w.tick() and w.beside() == 3 and not calls(w)
+    run(top, *mac("failure", ["a step"]), attempt=3)
+    assert "is red, twice: tests that need macOS: a step" in w.tick() and w.beside() == 0
+
+
+@case()
+def github_replaced(w):
+    """a run that was cancelled because a newer push took its place says nothing, and the newer one counts"""
+    run, commit, before = landed_with_a_mac(w)
+    run(before, GREEN_LINUX, ("mac", "success", ()), end="success")
+    run(commit, GREEN_LINUX, ("mac", "cancelled", None), end="cancelled")
+    w.push({"results/raw/2026-01-01-x/README": "records\n"}, "results of a night")
+    later = w.tip
+    run(later, status="in_progress")
+    assert "GitHub" not in w.tick() and not (w.temp / "asked").exists()
+    run(later, GREEN_LINUX, ("mac", "success", ()), end="success")
+    assert f"GitHub's own run of {later[:9]} is green" in w.tick()
+    # red twice there, and only results came in between: the lines
+    anew(w)
+    run(later, GREEN_LINUX, RED_MAC)
+    assert "GitHub runs the failed jobs once more" in w.tick() and w.beside() == 3
+    # the results of another night took its place before it ran again: the run of those is a first one, and is asked for anew
+    w.push({"results/raw/2026-01-02-x/README": "records\n"}, "results of a night")
+    newest = w.tip
+    run(later, GREEN_LINUX, ("mac", "cancelled", None), end="cancelled", attempt=2)
+    run(newest, GREEN_LINUX, RED_MAC)
+    said = w.tick()
+    assert f"GitHub's own run of {newest[:9]}" in said and "GitHub runs the failed jobs once more" in said and w.beside() == 3, said
+    # by then somebody's commit is on top: that run is another one
+    w.push({"docs/notes.md": "words\n"})
+    top = w.tip
+    run(newest, GREEN_LINUX, ("mac", "cancelled", None), end="cancelled", attempt=2)
+    run(top, GREEN_LINUX, RED_MAC)
+    said = w.tick()
+    assert "mac: the tests of a Mac (other commits came in between)" in said and len(calls(w)) == 1 and w.beside() == 3, said
+    anew(w)
+    run(later, GREEN_LINUX, RED_MAC)
+    w.tick()
+    run(later, GREEN_LINUX, RED_MAC, attempt=2)
+    said = w.tick()
+    assert f"GitHub's own run of {later[:9]} is red, twice: mac: the tests of a Mac" in said and w.beside() == 0, said
+
+
+@case()
+def github_silent(w):
+    """without an answer of GitHub's the lines stay, and the evening says so once; a job that met its time limit is no answer"""
+    run, commit, _ = landed_with_a_mac(w)
+    run(commit, end="startup_failure")                                  # not one job of it began
+    assert w.tick() == f"{NAME}: as before" and not w.state.get("github")
+    run(commit, ("linux", "success", ()), ("mac", "timed_out", ()))
+    assert w.tick() == f"{NAME}: as before" and not w.state.get("github")
+    state = w.state
+    state["steps"]["landed"]["at"] = f"{TODAY - datetime.timedelta(days=1)} 12:00:00"
+    put(w.folder, "STATE.json", state)
+    said = w.tick()
+    assert f"GitHub has not answered about {commit[:9]}, its lines stay: mac: timed_out" in said and w.beside() == 3, said
+    assert [x for x in rr.news(str(w.top), f"{TODAY} 00:00:00") if "GitHub has not answered" in x["what"] and not x["person"]]
+    assert "GitHub" not in w.tick()
+    run(commit, ("linux", "success", ()), ("mac", "success", ()))       # it was started again there
+    assert "is green" in w.tick()
+    # with an answer of another shape, and with no server at all
+    state = w.state
+    state["github"] = {}
+    put(w.folder, "STATE.json", state)
+    put(w.temp, "github.json", {f"?event=push&head_sha={commit}": [1]})
+    assert "GitHub has not answered" in w.tick() and w.beside() == 3 and not w.state.get("stop")
+    state = w.state
+    state["github"] = {}
+    put(w.folder, "STATE.json", state)
+    (w.temp / "github.json").unlink()
+    assert "GitHub has not answered" in w.tick() and w.beside() == 3
 
 
 @case()
@@ -874,6 +1379,12 @@ def waiting_drop(w):
     # it was prepared with the lines there, and changes the one above them
     prepared(w, folder, sheet, {CELLS: text.replace("example/excluded", "example/changed")})
     assert w.road("status").splitlines()[-1].startswith("executorch-v1.6.0 waits to go onto main (it lands by ") and ": " not in w.road("status").splitlines()[-1]
+    ready, home = (folder / "executorch-v1.6.0.ready").read_text(), w.env
+    put(folder, "executorch-v1.6.0.ready", ready.replace(str(w.temp), "~"))
+    w.env = dict(home, HOME=str(w.temp))
+    assert "patch ~/" in (folder / "executorch-v1.6.0.ready").read_text() and "was not found" not in w.road("status")
+    w.env = home
+    put(folder, "executorch-v1.6.0.ready", ready)
     said = w.road("drop", NAME, rc=1)
     assert "would no longer apply without these lines" in said and w.tip == tip, said
     patch = (sheet / "all.patch").read_bytes()
@@ -1036,6 +1547,210 @@ def crashes(w):
 
 
 @case()
+def without_room(w):
+    """nights without room on a phone say nothing about the release; three in a row are said once, with what is missing, also when the
+    evening before did not even send the build"""
+    assert f'"{rr.NO_ROOM_SAID}"' in (SCRIPTS / "dashboard_job.py").read_text(encoding="utf-8")
+    w.switch(beside_auto=True)
+    w.tick()
+
+    def night(day, cause="no-room", short=" short=0.9", have=0, at="02:00:00"):
+        w.session(TODAY + datetime.timedelta(days=day), have=have, at=at)
+        folder = max(n for n in git(w.other, "ls-tree", "-d", "--name-only", "HEAD", "results/raw/").splitlines() if n.endswith("-android"))
+        w.push({f"{folder}/app-path-android/SKIPPED.txt": f"CELL_LEFT_OUT litert-lm-cpu example/cpu short-chat beside={NEW} build=litert-lm/{NEW} cause={cause}{short}\n"})
+        return w.tick()
+    for day in (0, 1):
+        assert "no room" not in night(day) and w.beside() == 3
+    assert "no room" not in night(2, "no-time", "", have=1)             # one with a run in between
+
+    def evening(day, why):
+        put(w.top, f"logs/dashboard-job/{TODAY + datetime.timedelta(days=day - 1)}-phone-evening.log",
+            f"[20:31:00] left out tonight, their lists run without them: beside v9.9.9 (litert-lm): {rr.NO_ROOM_SAID} (7.7 GB too little) in a; "
+            f"beside {NEW} (litert-lm): {why} in a, b; beside b99999 (llama.cpp): {rr.NO_ROOM_SAID} (8.8 GB too little) in a\n")
+    for day in (3, 4):
+        assert "no room" not in night(day)
+    evening(5, "not sent (exit 1: the cable is gone)")
+    assert "no room" not in night(5, "not-on-the-phone", "")                # another cause ends the row, whatever other builds lacked
+    assert "no room" not in night(6, at="21:32:35") and "no room" not in night(7)       # one night
+    evening(8, f"no time left for it in c, {rr.NO_ROOM_SAID} (1.4 GB too little)")
+    assert "no room" not in night(8, "not-on-the-phone", "")
+    evening(9, f"{rr.NO_ROOM_SAID} (1.2 GB too little)")
+    said = night(9, "not-on-the-phone", "")
+    assert f"{NEW} had no room on the " in said and "on 3 nights in a row, so its lines wait there; 1.2 GB are missing; the pinned lines ran" in said, said
+    assert w.beside() == 3 and not calls(w) and "no room" not in night(10) and not w.state.get("closed")
+
+
+@case()
+def bad_replies(w):
+    """records whose replies failed their check are no records: two such nights take the lines out"""
+    w.switch(beside_auto=True)
+    w.tick()
+    bad = [dict(platform="android", engine_version=NEW, source=f"litert-lm-cpu_example_cpu_short-chat__beside{NEW}_{n}.json",
+                text_check="FAIL:repeats") for n in range(2)]
+    w.session(TODAY, failed=2, rows=bad)
+    w.tick()
+    assert w.beside() == 3 and w.state["nights"]["phone"][0][2:] == [0, 2]
+    w.session(TODAY + datetime.timedelta(days=1), failed=2, rows=bad)
+    assert "gave no record on any phone in its first 2 nights" in w.tick() and w.beside() == 0
+
+
+def on_a_pc(w, by_hand=False):
+    """Lines of the release on the phones and on a Windows PC -> (how many the PC has, a session there: its good rows of the release and
+    what others did)."""
+    pc, _ = windows_list(w)
+    w.push({rr.PROGRAM_PINS["windows"]: json.dumps({"litert-lm": {OLD: dict(PROGRAM, tag=OLD, engine_version=OLD), NEW: PROGRAM}}, indent=2) + "\n"})
+    if by_hand:
+        w.tick()
+        git(w.other, "pull", "-q", "--rebase")
+        git(w.other, "apply", str(w.folder / "request/beside.patch"))
+        commit(w.other, "By hand")
+        git(w.other, "push", "-q", "origin", "HEAD:main")
+    else:
+        w.switch(beside_auto=True)
+    w.tick()
+    assert (w.beside(), pc()) == (3, 1), (w.beside(), pc())
+
+    def session(days, good=0, bad=0, admitted=True, platform="windows", runtime="litert-lm-cpu", **failed):
+        day = TODAY + datetime.timedelta(days=days)
+        nth = sum(len(w.on_main(f"results/summary/{name}.csv")) for name in ("device-runs", "beside-failures"))      # each one adds to them
+        campaign = f"results/raw/{day}-pc-{nth:06}"
+        table = list(csv.DictReader(io.StringIO(w.on_main("results/summary/device-runs.csv"))))
+        # as each computer names its records; on a PC the engine's version is what the archive is called
+        name = f"{runtime}_example_m%d_short-chat" + (f"_beside{NEW.replace('.', '_')}_0123456789ab" if platform == "mac" else f"__beside{NEW}")
+        table += [dict(platform=platform, engine_version=NEW if platform == "mac" else f"{NEW}-win-cpu-x64", runtime=runtime,
+                       campaign=campaign, source=f"{campaign}/{name % n}.jsonl",
+                       decode_tps="9.5", text_check="FAIL:repeats" if n >= good else "PASS") for n in range(good + bad)]
+        rows = list(csv.DictReader(io.StringIO(w.on_main("results/summary/beside-failures.csv"))))
+        rows += [dict(day=f"{day}", campaign=campaign, platform=platform, device="PC", runtime=runtime, beside_version=NEW, model_id=f"example/{name}",
+                      model_file=f"{name}.litertlm", task="short-chat", what=what) for name, what in failed.items()]
+        files = {f"{campaign}/SESSION.json": dict(platform=platform, device_key="pc", admitted=admitted)}
+        for name, fields, its in (("device-runs.csv", FIELDS, table), ("beside-failures.csv", beside_failures.FIELDS, rows)):
+            out = io.StringIO()
+            writer = csv.DictWriter(out, fields, lineterminator="\n", restval="", extrasaction="ignore")
+            writer.writeheader()
+            writer.writerows(its)
+            files[f"results/summary/{name}"] = out.getvalue()
+        w.push(files, f"results {day}")
+    return pc, session
+
+
+def pc_round(w):
+    """The folder of the round that brought the PC's line."""
+    return next(f for f in (w.folder, w.folder.with_name(f"{NAME}-round2"))
+                if read(f / "request/REQUEST.json")["platforms"].get("windows", {}).get("twins"))
+
+
+@case()
+def sick_on_a_pc(w):
+    """a computer's first two days without a good run take its lines out; the phones keep theirs, and they do not come back"""
+    pc, session = on_a_pc(w)
+    session(-2, cpu="crashed")                                          # from before its lines landed
+    session(0, admitted=False, cpu="crashed")
+    session(0, platform="linux", cpu="crashed")                         # it has no line there
+    session(0, runtime="llama.cpp", cpu="crashed")                      # another runtime's release of that name
+    session(1, cpu="crashed", gpu="timed out")
+    assert "whose line stays" not in w.tick()                           # the first one that counts
+    assert (w.beside(), pc()) == (3, 1)
+    session(2, bad=1, cpu="crashed")
+    said = w.tick()
+    assert (w.beside(), pc()) == (3, 0), said
+    assert f"{NEW} gave no good run on the Windows PC on its first 2 days there (crashed, timed out)" in git(w.origin, "log", "-1", "--format=%B", "main")
+    assert "whose line stays" not in said and not w.state.get("closed")
+    state = read(pc_round(w) / "STATE.json")
+    assert state["steps"]["dropped"]["by"] == "the first nights" and state["out"] == "windows", state
+    assert state["closed"].startswith(f"its windows lines were taken out: {NEW} gave no good run on the Windows PC"), state["closed"]
+    tip = w.tip
+    w.tick()
+    assert w.tip == tip
+
+
+@case()
+def well_on_a_pc(w):
+    """one good day of the first two keeps a computer's lines; a model that fails twice there is said once, and its line stays"""
+    pc, session = on_a_pc(w)
+    session(0, good=2, more="crashed")
+    assert "whose line stays" not in w.tick()
+    session(1, more="reply failed its check", cpu="crashed")
+    said = w.tick()
+    assert said.count("whose line stays") == 1, said                    # once, by the round that has the PC's line
+    words = (f"{NEW} failed on 2 days on one row, whose line stays: PC litert-lm-cpu example/more more.litertlm short-chat "
+             "(crashed, reply failed its check)")
+    assert words in said and (w.beside(), pc()) == (3, 1), said
+    assert [x for x in rr.news(str(w.top), f"{TODAY} 00:00:00") if words in x["what"] and not x["person"]]
+    session(2, cpu="crashed")
+    said = w.tick()
+    assert words not in said and "example/cpu cpu.litertlm" in said and pc() == 1, said
+    assert "one row" not in w.tick()
+
+
+def with_a_mac(w):
+    """The round that has the PC's line has one for a Mac too."""
+    request = read(pc_round(w) / "request/REQUEST.json")
+    request["platforms"]["mac"] = request["platforms"]["windows"]
+    put(pc_round(w), "request/REQUEST.json", request)
+    w.push({"matrices/mac.cells": f"mac litert-lm example/cpu short-chat backend=cpu file=cpu.litertlm context-tokens=2048 beside={NEW}\n"})
+
+
+@case()
+def seen_on_a_mac(w):
+    """a Mac's records write a release in their own way: its sessions are seen, the good ones and the others"""
+    pc, session = on_a_pc(w)
+    with_a_mac(w)
+    session(0, good=2, platform="mac")
+    session(1, platform="mac", cpu="crashed")
+    session(1, good=1)
+    git(w.top, "fetch", "-q")
+    road = rr.Road(str(w.top))
+    rel, = (r for r in road.releases() if r.name == pc_round(w).name)
+    seen = {platform: list(days.values()) for platform, days in road.elsewhere(rel, w.tip).items()}
+    assert seen == {"windows": [(1, 0)], "mac": [(2, 0), (0, 1)]}, seen
+
+
+@case()
+def one_model_of_a_mac(w):
+    """a Mac writes a campaign for each model: one model that crashes in all of its own is said once, on the second day, and no line goes"""
+    pc, session = on_a_pc(w)
+    with_a_mac(w)
+    for day in (0, 1):
+        assert "whose line stays" not in w.tick()
+        session(day, platform="mac", small="crashed")
+        session(day, platform="mac", good=2)
+        session(day, platform="mac", small="crashed")
+    said = w.tick()
+    assert f"{NEW} failed on 2 days on one row, whose line stays: PC litert-lm-cpu example/small small.litertlm short-chat (crashed)" in said, said
+    assert f"beside={NEW}" in w.on_main("matrices/mac.cells") and (w.beside(), pc()) == (3, 1) and "whose line stays" not in w.tick()
+
+
+@case()
+def sick_by_hand(w):
+    """lines that a person put on a computer's list are not taken out: a person is told"""
+    pc, session = on_a_pc(w, by_hand=True)
+    session(0, cpu="crashed")
+    session(1, cpu="crashed")
+    said = w.tick()
+    assert "a person put the lines there" in said and f"drop {NAME} --platform windows`" in said and pc() == 1 and w.state["person"], said
+
+
+@case()
+def quiet_pc(w):
+    """a computer that gave neither a run nor a failure in two weeks is a person's, once"""
+    pc, session = on_a_pc(w)
+    with_a_mac(w)
+    assert not calls(w)
+    state = read(pc_round(w) / "STATE.json")
+    state["steps"]["landed"]["at"] = f"{TODAY - datetime.timedelta(days=rr.QUIET_DAYS)} 12:00:00"
+    put(pc_round(w), "STATE.json", state)
+    w.tick()
+    told = calls(w)
+    assert len(told) == 1 and "neither a run nor a failure of it there" in told[0]["why"] and "the Mac and the Windows PC" in told[0]["why"], told
+    state = read(pc_round(w) / "STATE.json")
+    state["call"] = None
+    put(pc_round(w), "STATE.json", state)
+    w.tick()
+    assert not calls(w) and pc() == 1
+
+
+@case()
 def by_hand(w):
     """lines that a person put onto main are followed, and never taken out by themselves"""
     w.tick()
@@ -1051,6 +1766,14 @@ def by_hand(w):
 
 
 @case()
+def status_of_none(w):
+    """`status` says so when no release is on its way"""
+    assert w.road("status").strip() == "no release is on its way"
+    w.tick()
+    assert "no release" not in w.road("status")
+
+
+@case()
 def by_hand_first(w):
     """lines that a person put onto main before this road looked are followed for the phones that they are on"""
     two_phones(w)
@@ -1059,20 +1782,71 @@ def by_hand_first(w):
     git(w.other, "pull", "-q", "--rebase")
     git(w.other, "apply", str(w.folder / "request/beside.patch"))
     shutil.rmtree(w.top / rr.STATES_REL)        # another computer made them
-    before = w.tip
+    whole, script = (w.other / CELLS).read_text(), "scripts/version_trigger.py"
+    text = (w.other / script).read_text()
+    git(w.other, "stash", "-q")
+    (w.other / script).unlink()             # they are older than the script that prepares a release, or than what it needs
+    commit(w.other, "Without it")
+    git(w.other, "stash", "pop", "-q")
+    last = rr.rows_out(whole, "litert-lm", NEW)[1][-1]
+    put(w.other, CELLS, whole.replace(last, ""))
     commit(w.other, "By hand")
     git(w.other, "push", "-q", "origin", "HEAD:main")
-    w.push({"docs/later.md": "x\n"})
+    first = w.tip
+    w.push({CELLS: whole}, "By hand, the last one")
+    w.push({script: text}, "The script")
     w.switch(beside_auto=False, push_bench=True)
     tip, said = w.tip, w.tick()
     assert "beside the pin since" in said and "0 of 3 pairs" in said and w.state["steps"]["landed"]["by"] == rr.FOUND, said
+    assert f"on main since {first[:9]}, put there by hand; no checks run, and nothing is added to it; beside the pin since" in said, said
     request = read(w.folder / "request/REQUEST.json")
-    assert request["base"] == before and request["on"] == ["android:phone"] and w.state["nights"].keys() == {"phone"}, request["base"]
+    assert request["on"] == ["android:phone"] and w.state["nights"].keys() == {"phone"}, request["on"]
+    # it was made at main as it is, without the lines: a commit that nobody else gets
+    base = request["base"]
+    assert git(w.top, "rev-parse", f"{base}^") == tip and git(w.top, "diff", "--name-only", f"{base}^", base).split() == [CELLS], base
+    assert not rr.rows_out(git(w.top, "show", f"{base}:{CELLS}"), "litert-lm", NEW)[1] and w.tip == tip
+    assert request["checks"]["beside"] == "skipped" and not w.folder.with_name(f"{NAME}-round2").exists()
     runs = w.runs()
     w.tick()
     assert (w.tip, w.beside(), w.runs()) == (tip, 3, runs)
+    # checks that go on are not waited for when the lines came onto main after they began
+    road, rel = rr.Road(str(w.top)), rr.Release(str(w.top), "litert-lm", NEW)
+    for main, words in ((f"{first}^", tip), (first, first), (None, tip)):
+        rel.state["run"] = dict(name="x", main=main)
+        assert road.made_at(rel, tip) == words, main
     w.road("drop", NAME)
     assert w.beside() == 0
+
+
+@case()
+def by_hand_in_part(w):
+    """a release of which a person put only some lines onto main is complete as it stands: those are followed, and nothing is added"""
+    w.switch(beside_auto=True, push_bench=False)
+    w.tick()
+    git(w.other, "pull", "-q", "--rebase")
+    git(w.other, "apply", str(w.folder / "request/beside.patch"))
+    shutil.rmtree(w.top / rr.STATES_REL)
+    whole = (w.other / CELLS).read_text()
+    lines = rr.rows_out(whole, "litert-lm", NEW)[1]
+    put(w.other, CELLS, whole.replace(lines[0], "").replace(lines[2], ""))
+    commit(w.other, "One by hand")
+    git(w.other, "push", "-q", "origin", "HEAD:main")
+    w.switch(push_bench=True)
+    tip, said = w.tip, w.tick()
+    assert "put there by hand; no checks run, and nothing is added to it; beside the pin since" in said and "0 of 1 pairs" in said, said
+    request, runs = read(w.folder / "request/REQUEST.json"), w.runs()
+    assert (request["beside"]["twins"], request["platforms"]["android"]["twins"], request["beside"]["phones"]["phone"]["lines"]) == (1, 1, 1), request
+    w.tick()
+    w.push({"docs/notes.md": "words\n"})
+    w.tick()
+    assert (w.beside(), w.runs(), w.folder.with_name(f"{NAME}-round2").exists()) == (1, runs, False) and git(w.origin, "rev-parse", "main^") == tip
+    # what its request left out for a step by hand gets none of its own either
+    request["platforms"]["mac"] = dict(lines=2, twins=0, already_queued=0, reasons={}, left=2)
+    put(w.folder, "request/REQUEST.json", request)
+    w.tick()
+    assert not w.folder.with_name(f"{NAME}-round2").exists()
+    next_out(w, days=0)         # and a newer release does not wait for a week that nobody but a person began
+    assert "waits: one new version a week" not in w.tick()
 
 
 @case()
@@ -1094,20 +1868,43 @@ def drop_elsewhere(w):
 
 @case()
 def by_hand_build(w):
-    """a build of llama.cpp whose lines a person put onto main is the one that is followed, not the newest"""
+    """a build of llama.cpp whose lines a person put onto main is followed when nothing is newer; the newest one does not wait behind it"""
     found, line = read(w.newest), "android llama.cpp example/gguf short-chat file=x.gguf context-tokens=2048 beside=b305 engine-build=b305"
-    put(w.temp, "newest.json", {**found, "llama.cpp": "b310"})
     w.push({"matrices/other.cells": line.replace("b305", "b99") + "\n"})       # as old as the pin: nobody's new version
     folders = lambda: sorted(p.name for p in (w.top / rr.STATES_REL).glob("llama.cpp-*"))      # noqa: E731
 
     def tick():         # whatever its exit: these builds have no archive that could be had
         subprocess.run([sys.executable, "-B", str(SCRIPTS / "release_road.py"), "--root", str(w.top), "tick"], cwd=w.temp, env=w.env,
                        stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        return w.ledger()[-1]["reason"]
+    tick()
+    assert folders() == [], folders()
     w.push({"matrices/other.cells": line + "\n"})
+    put(w.temp, "newest.json", {**found, "llama.cpp": "b303", "llama_builds": dict(newest="b303", builds={}, not_read={"b305": "no answer in 60 s"})})
+    said = tick()
+    assert folders() == [] and "the lines of llama.cpp b305 on main are not followed yet: no answer in 60 s" in said, said
+    put(w.temp, "newest.json", {**found, "llama.cpp": "b303"})      # a named release that is older than the build there
     tick()
     assert folders() == ["llama.cpp-b305"], folders()
+    older(w, 2)             # LiteRT-LM's release is none of today's, which would bring the newest build along
+    put(w.temp, "newest.json", {**found, "llama.cpp": "b310"})
+    said = tick()
+    assert folders() == ["llama.cpp-b305", "llama.cpp-b310"] and "waits: one new version" not in said, said
+    assert said.index("llama.cpp-b310: ") < said.index("llama.cpp-b305: "), said
+    shutil.rmtree(w.top / rr.STATES_REL)        # both come in one tick
     tick()
-    assert folders() == ["llama.cpp-b305"], folders()
+    state = lambda: read(w.top / rr.STATES_REL / "llama.cpp-b305/STATE.json")      # noqa: E731
+    assert folders() == ["llama.cpp-b305", "llama.cpp-b310"] and state()["theirs"] == ["android"], state()
+    asked = {build: read(w.top / rr.STATES_REL / f"llama.cpp-{build}/inputs/upstream.json")["llama.cpp"] for build in ("b305", "b310")}
+    assert asked == {"b305": "b305", "b310": "b310"}, asked         # each is prepared as itself, whatever is the newest
+    # the person took them out again: with nothing newer, a release like any other
+    put(w.temp, "newest.json", {**found, "llama.cpp": "b303"})
+    shutil.rmtree(w.top / rr.STATES_REL)
+    tick()
+    assert folders() == ["llama.cpp-b305"] and state()["theirs"] == ["android"], state()
+    w.push({"matrices/other.cells": line.replace("b305", "b99") + "\n"})
+    tick()
+    assert state()["theirs"] is None and not state().get("closed"), state()
 
 
 @case()
@@ -1116,7 +1913,9 @@ def phone_file_later(w):
     found, base = read(w.newest), w.top / rr.STATES_REL
     w.push({"matrices/other.cells": "android llama.cpp example/gguf short-chat file=x.gguf context-tokens=2048 beside=b305 engine-build=b305 "
                                     "exclude-on=phone2:release-without-this-phones-file\n"})
-    day, plain, whole = "2026-12-18 10:00:00", "llama-b305-bin-android-arm64.tar.gz", "llama-b305-bin-android-arm64-snapdragon.tar.gz"
+    ago = lambda days: (datetime.datetime.now() - datetime.timedelta(days=days)).strftime("%F 10:00:00")        # noqa: E731
+    day, later = ago(5), ago(1)         # inside the week of b305: b310 does not come along
+    plain, whole = "llama-b305-bin-android-arm64.tar.gz", "llama-b305-bin-android-arm64-snapdragon.tar.gz"
 
     def first(lacks, **state):      # the round whose lines are on main; its own way goes no further here
         put(base, "llama.cpp-b305/STATE.json", {"runtime": "llama.cpp", "version": "b305", "round": 1, "steps": {"found": {"at": day}, "prepared": {"at": day}, "landed": {"at": day, "by": "a person"}},
@@ -1130,17 +1929,39 @@ def phone_file_later(w):
         subprocess.run([sys.executable, "-B", str(SCRIPTS / "release_road.py"), "--root", str(w.top), "tick"], cwd=w.temp, env=w.env,
                        stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
         return sorted(p.name for p in base.glob("llama.cpp-*"))
+    waits = lambda: rr.waiting_files(str(w.top))        # noqa: E731
+    assert rr.waiting_files(str(w.temp)) == [], "no release here yet"
+    first({"phone2": "b305-snapdragon", "a-phone": "b305-snapdragon"})
+    one = {"tag": "b305", "file": "b305-snapdragon", "phones": ["a-phone", "phone2"], "since": day[:10], "waits_since": day[:10]}
+    assert waits() == [one], waits()
+    # a newer release closes the one before it: a phone without a file of either has waited since the first
+    after = {**read(base / "llama.cpp-b305/STATE.json"), "version": "b310", "steps": {k: {"at": later} for k in ("found", "prepared", "landed")}}
+    lacks = {"platforms": {"android": {"twins": 1, "without_file": {"phone2": "b310-snapdragon"}}}, "beside": {"patch": "beside.patch", "phones": {}}, "out_on": None}
+    put(base, "llama.cpp-b310/STATE.json", after)
+    put(base, "llama.cpp-b310/request/REQUEST.json", lacks)
+    first({"phone2": "b305-snapdragon"}, closed="b310 is out")
+    new = {"tag": "b310", "file": "b310-snapdragon", "phones": ["phone2"], "since": later[:10]}
+    assert waits() == [{**new, "waits_since": day[:10]}], waits()
+    first({"a-phone": "b305-snapdragon"}, closed="b310 is out")
+    assert waits() == [{**new, "waits_since": later[:10]}], "this phone had the older one's file"
+    first({"phone2": "b305-snapdragon"}, closed="b310 is out")
+    put(base, "llama.cpp-b305-round2/STATE.json", {"runtime": "llama.cpp", "version": "b305", "round": 2, "on": ["android:phone2"], "steps": {}})
+    assert waits() == [{**new, "waits_since": later[:10]}], "the older one's file came"
+    for name in ("llama.cpp-b310", "llama.cpp-b305-round2"):
+        shutil.rmtree(base / name)
     first({"phone2": "b305-snapdragon"})
-    assert tick(plain) == ["llama.cpp-b305"]
+    assert tick(plain) == ["llama.cpp-b305"] and [x["phones"] for x in waits()] == [["phone2"]], waits()
+    older(w, 2)                 # LiteRT-LM's release is none of today's, which would bring the newest build along
     # taken out by a person, who names the build once more: its lines stay out
     first({"phone2": "b305-snapdragon"}, closed="taken out: slow")
     put(w.top, rr.NAMED_REL, {"llama.cpp": "b305"})
-    assert tick(plain, whole) == ["llama.cpp-b305"]
+    assert tick(plain, whole) == ["llama.cpp-b305"] and waits() == [], waits()
     os.remove(w.top / rr.NAMED_REL)
     first({})
     assert tick(plain, whole) == ["llama.cpp-b305"]
     first({"phone2": "b305-snapdragon"})
     assert tick(plain, whole) == ["llama.cpp-b305", "llama.cpp-b305-round2"]
+    assert waits() == [], "its own request is on the way"
     second = read(base / "llama.cpp-b305-round2/STATE.json")
     assert second["on"] == ["android:phone2"] and whole in second["facts"]["archives"], second
     assert tick(plain, whole) == ["llama.cpp-b305", "llama.cpp-b305-round2"]
@@ -1178,6 +1999,22 @@ def one_record(w):
 
 
 @case()
+def one_night(w):
+    """the lists of one night, before midnight and after it, are one night: only a second one takes the lines out"""
+    w.switch(beside_auto=True)
+    w.tick()
+    day = lambda n: TODAY + datetime.timedelta(days=n)      # noqa: E731
+    for n, name, at in ((0, "phone-a", "21:32:35"), (0, "phone-b", "23:21:55"), (1, "phone-a", "02:00:07"), (1, "phone-t", "02:00:07")):
+        w.session(day(n), name=name, failed=2, at=at)
+    w.tick()
+    (night, first, *counts), = w.state["nights"]["phone"]
+    assert w.beside() == 3 and night == str(day(1)) and "phone-a" in first and str(day(0)) in first and counts == [0, 8], w.state["nights"]
+    w.session(day(1), name="phone-c", failed=2, at="12:28:48")
+    w.tick()
+    assert w.beside() == 0
+
+
+@case()
 def one_record_gpu(w):
     """and the record counts too when it is of the release's Snapdragon build"""
     w.switch(beside_auto=True)
@@ -1200,6 +2037,8 @@ def stuck_build(w):
     logs = "logs/dashboard-job"
     put(w.top, f"{logs}/{day(0)}-phone-evening.log", evening * 2)
     put(w.top, f"{logs}/{day(1)}-phone.log", night)                                     # the same night
+    # two lists of it that began before midnight; the second one runs from 23:50 to 06:40
+    put(w.top, f"{logs}/{day(0)}-phone.log", night.replace("02:01", "21:33") + "[23:50:00] a: begins\n" + night.replace("02:01", "06:40"))
     put(w.top, f"{logs}/{day(-1)}-phone-evening.log", evening)                          # before the lines were there
     put(w.top, f"{logs}/{day(2)}-phone-evening.log", evening.replace(NEW, NEW + "1"))   # another build
     put(w.top, f"{logs}/{day(2)}-other.log", night)                                     # another phone
@@ -1252,6 +2091,7 @@ def builds(w):
         return w.ledger()[-1]["reason"]
 
     tick("b300", named=6)                   # a release was named this week: no build in between
+    older(w, 2)                             # and LiteRT-LM's is none of today's, which would bring one along
     assert folders() == []
     tick("b300", named=7)
     assert folders() == ["b300"] and read(base / "llama.cpp-b300/STATE.json")["facts"] == plain
@@ -1281,6 +2121,45 @@ def builds(w):
     w.road("retry", "llama.cpp-b307")
     tick("b320")
     assert folders() == ["b300", "b305", "b307"] and "found" in read(base / "llama.cpp-b307/STATE.json")["steps"]
+
+
+@case()
+def along(w):
+    """a new release of LiteRT-LM brings llama.cpp's newest build along, once, in no one's week; the next build of a week is not held back by it"""
+    base, plain = w.top / rr.STATES_REL, dict(archives={}, release=None)
+    folders = lambda: sorted(p.name[len("llama.cpp-"):] for p in base.glob("llama.cpp-*"))      # noqa: E731
+
+    def tick(newest, release="b100", named=TODAY):
+        put(w.temp, "newest.json", {**found, "llama.cpp": release, "llama_builds": dict(newest=newest, builds={newest: plain}, not_read={}),
+                                    "releases": {"llama.cpp": dict(release="v1.4.0", published_at=f"{named}T00:00:00Z", archives={})}})
+        subprocess.run([sys.executable, "-B", str(SCRIPTS / "release_road.py"), "--root", str(w.top), "tick"], cwd=w.temp, env=w.env,
+                       stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        return w.ledger()[-1]["reason"]
+    found = read(w.newest)
+    tick("b300", "b200")                # a named release, which takes its week; LiteRT-LM's is found with it
+    assert folders() == ["b200"] and w.state["steps"]["found"]
+    # an older one than what is here does not come, and takes no turn from the one under way
+    state = read(base / "llama.cpp-b200/STATE.json")
+    put(base, "llama.cpp-b200/STATE.json", {**state, "steps": {"found": state["steps"]["found"]}})
+    shutil.rmtree(base / "llama.cpp-b200/inputs", ignore_errors=True)
+    tick("b150", "b200")
+    assert folders() == ["b200"] and read(base / "llama.cpp-b200/inputs/upstream.json")["llama.cpp"] == "b200"
+    tick("b300", "b200")
+    assert folders() == ["b200", "b300"], folders()
+    assert read(base / "llama.cpp-b300/STATE.json")["along"] == NEW and read(base / "llama.cpp-b200/STATE.json")["closed"] == "b300 is out"
+    tick("b301", "b200")
+    assert folders() == ["b200", "b300"]                    # once
+    # the week is b200's; after it the next newest build waits until b300 had its nights, and a named release does not
+    older(w, 7, "llama.cpp-b200")
+    tick("b301", "b200", TODAY - datetime.timedelta(days=30))
+    assert folders() == ["b200", "b300"], folders()
+    assert "waits: one new version a week" not in tick("b310", "b305") and folders() == ["b200", "b300", "b305"], folders()
+    # a release of LiteRT-LM that has been here for two days brings nothing along
+    shutil.rmtree(base / "llama.cpp-b305")
+    shutil.rmtree(base / "llama.cpp-b300")
+    older(w, 2)
+    tick("b320", "b200")
+    assert folders() == ["b200"]
 
 
 NEXT = "v0.22.0"
@@ -1471,7 +2350,7 @@ def newer_by_hand(w):
     state = w.state
     state["steps"]["landed"]["by"] = rr.FOUND
     put(w.folder, "STATE.json", state)
-    there = next_out(w)
+    there = next_out(w, days=0)         # a person's lines have no week
     w.tick()
     assert (w.beside(), there()) == (3, 0) and not w.state.get("closed")
     w.switch(beside_auto=True)
@@ -1510,7 +2389,7 @@ def numbers(w):
 
     def rows(arm, model, file, old, new, days=0, device="Known"):
         return [dict(platform="android", timestamp=(start(days) + datetime.timedelta(minutes=n)).isoformat().replace("+00:00", "Z"), runtime=arm, engine_version=version, model_id=model, model_file=file,
-                     task="short-chat", decode_tps=v, prefill_tps=10 * v, cold_run="True", first_ever="", context_tokens="", device=device,
+                     task="short-chat", prompt_tokens="300", decode_tps=v, prefill_tps=10 * v, cold_run="True", first_ever="", context_tokens="", device=device,
                      source=f"{arm}_{model.replace('/', '_')}_short-chat{f'__beside{NEW}' if version == NEW else ''}_{n}.json")
                 for version, values in ((OLD, old), (NEW, new)) for n, v in enumerate(values)]
 
@@ -1525,31 +2404,31 @@ def numbers(w):
     w.tick()
     assert "1 of 3 pairs" in w.state["next"]
     w.session(TODAY, rows=gpu([90, 91, 92]))
-    w.session(TODAY, rows=rows("litert-lm-cpu", "example/comment", "comment.litertlm", [10, 11, 12], [11, 12, 13]))
+    w.session(TODAY, rows=rows("litert-lm-cpu", "example/comment", "comment.litertlm", [10, 11, 12], [10.2, 11.2, 12.2]))
     # every pair is there, and one model is slower on one night: one more is measured before anybody is asked
     said = w.tick()
-    assert ("3 of 3 pairs measured, 2 numbers slower on one night so far: one more night before the pin is asked about; the nights go on" in said
+    assert ("3 of 3 pairs measured, 2 numbers slower on one session so far: one more night before the pin is asked about; the nights go on" in said
             and w.state["person"] is None), said
     text = sheet()
-    assert ("Nothing is slower on two nights or more. One more night is measured before the pin is asked about: 2 numbers slower on one night so "
+    assert ("Nothing is slower on two nights or more. One more night is measured before the pin is asked about: 2 numbers slower on one session so "
             "far.") in text, text
-    assert "Every phone has its pairs." in text and "2 faster, 2 slower, 2 no difference seen." in text, text
+    assert "Every phone has its pairs." in text and "2 faster, 2 slower, 2 within 5 % so far." in text, text
     assert ("| cpu.litertlm | CPU | short-chat | decode | 11.00 (10.00 to 12.00, 3) | 14.00 (13.00 to 15.00, 3) | +27.3 % | "
-            "faster, one night so far |") in text, text
-    assert "| comment.litertlm | CPU | short-chat | decode | 11.00 (10.00 to 12.00, 3) | 12.00 (11.00 to 13.00, 3) | +9.1 % | no difference seen |" in text
-    assert f"- **gpu.litertlm, GPU, short-chat, decode**: -9.9 % on {shown(0)} (101.00 to 91.00); one night so far\n" in text, text
+            "faster, one session so far |") in text, text
+    assert "| comment.litertlm | CPU | short-chat | decode | 11.00 (10.00 to 12.00, 3) | 11.20 (10.20 to 12.20, 3) | +1.8 % | within 5 % so far |" in text
+    assert f"- **gpu.litertlm, GPU, short-chat, decode**: -9.9 % on {shown(0)} (101.00 to 91.00); one session so far\n" in text, text
     # where the counts say that a loss is mostly missed the sheet says that its "no difference" is none
-    assert '"No difference seen" says nothing for: comment.litertlm, CPU, short-chat, prefill.\n' in text, text
+    assert '"No difference seen" and "within 5 % so far" say nothing for: comment.litertlm, CPU, short-chat, prefill.\n' in text, text
     # no second night in three weeks: asked with what is there
     state = w.state
     put(w.folder, "STATE.json", {**state, "steps": {**state["steps"], "landed": {
         **state["steps"]["landed"], "at": f"{TODAY - datetime.timedelta(days=rr.FOLLOW_DAYS)} 11:55:00"}}})
     said = w.tick()
-    assert "waits for a person's word about the pin: 3 of 3 pairs, nothing slower on two nights, 2 numbers slower on one night so far; logs/" in said, said
+    assert "waits for a person's word about the pin: 3 of 3 pairs, nothing slower on two nights, 2 numbers slower on one session so far; logs/" in said, said
     put(w.folder, "STATE.json", state)
     # the same pair again five hours later: still one night
     w.session(TODAY, rows=gpu([91, 92, 93], 5 / 24))
-    assert w.tick() == f"{NAME}: as before" and "2 numbers slower on one night so far: one more night" in w.state["next"]
+    assert w.tick() == f"{NAME}: as before" and "2 numbers slower on one session so far: one more night" in w.state["next"]
     # the second night says the same
     w.session(TODAY + datetime.timedelta(days=7), rows=gpu([92, 93, 94], 7))
     said = w.tick()
@@ -1586,8 +2465,15 @@ def numbers(w):
     for n, flags in enumerate(({NEW: other}, {NEW: silent}, {OLD: silent}, {OLD: other, NEW: other}, {})):
         w.session(TODAY, rows=[{**row, "run_flags": flags.get(row["engine_version"], "")}
                                for row in rows("litert-lm-gpu", f"example/part{n}", f"part{n}.litertlm", [100, 101, 102], [100, 101, 102])])
+    # beside this row nothing newer ran in its session, only beside another one: it lacks no pair
+    w.session(TODAY, rows=[*({**row, "run_flags": other} for row in rows("litert-lm-gpu", "example/alone", "alone.litertlm", [100, 101, 102], [1, 2, 3])
+                             if row["engine_version"] == OLD), *rows("litert-lm-gpu", "example/part4", "part4.litertlm", [100, 101, 102], [100, 101, 102])])
     w.tick()
     assert [f"| part{n}.litertlm |" in sheet() for n in range(5)] == [False] * 4 + [True], sheet()
+    # and the sheet names them, else a pair whose runs are left out every time looks like one that nobody measured
+    said = next(ln for ln in sheet().splitlines() if ln.startswith("Not compared, because llama.cpp loaded the CPU library of another build"))
+    assert said.endswith(": 3 runs of part0.litertlm, GPU, short-chat; 3 runs of part1.litertlm, GPU, short-chat; 3 runs of part2.litertlm, GPU, short-chat; "
+                         "6 runs of part3.litertlm, GPU, short-chat."), said
     # where one night judges nothing a loss waits for the second one, and is not called "no difference"
     w.session(TODAY, rows=[{**row, "task": "long-context-1024", "source": row["source"].replace("short-chat", "long-context-1024")}
                            for row in rows("litert-lm-gpu", "example/wild", "wild.litertlm", [100, 101, 102], [60, 61, 62])])
@@ -1656,13 +2542,17 @@ def wanted(w):
     assert path.exists() and not w.state.get("closed")
     w.road("drop", NAME)
     assert not path.exists()
-    path.write_text("phone\trelease\n")
-    try:
-        rr.wanted(str(w.top), "phone", TODAY)
-    except ValueError as e:
-        assert "has not the columns phone, release, until, cells, pinned, beside, why" in str(e)
-    else:
-        raise AssertionError("another form was read")
+    # another program's pairs stand in a file of its own, which this script leaves alone; a line that cannot be read costs itself alone
+    mine, more, row = path.exists(), w.top / rr.STATES_REL / "WANTED-other.tsv", ["phone", "x-1", end(3), CELLS, pinned, beside, "asked for"]
+    put(more.parent, more.name, "\n".join(["# what these are", "\t".join(rr.WANTED_HEAD), "\t".join(row), "", "\t".join(row[:-1]),
+                                          "\t".join([*row[:2], "soon", *row[3:]]), "\t".join(["other", *row[1:]])]) + "\n")
+    put(more.parent, "WANTED-worse.tsv", "phone\tuntil\n")
+    before, bad = more.read_bytes(), []
+    w.tick()
+    assert more.read_bytes() == before and path.exists() == mine
+    assert [x["release"] for x in rr.wanted(str(w.top), "phone", TODAY, bad)][-1] == "x-1" and len(rr.wanted(str(w.top), "other", TODAY, [])) == 1
+    assert bad == ["WANTED-other.tsv, line 5: 6 columns, not 7", "WANTED-other.tsv, line 6: until is 'soon', not a day (YYYY-MM-DD)",
+                   "WANTED-worse.tsv has not the columns phone, release, until, cells, pinned, beside, why"], bad
 
 
 @case()
@@ -1691,6 +2581,56 @@ def android_first(w):
     request = read(later / "request/REQUEST.json")
     assert request["beside"]["patch"] is None and request["move"]["patch"] and "out_on" not in request and w.tip == tip
     assert not prepares(w) and w.beside() == 3 and not w.folder.with_name(f"{NAME}-round3").exists()
+
+
+@case()
+def not_yet(w):
+    """the word about the pin is not asked while the Windows PC has no program of the release or has never run it; when that has stood
+    for a week a person is told; beside the question stands which of its processors has no run yet"""
+    pc, _ = windows_list(w)
+    w.push({"matrices/pc.cells": f"{WINDOWS}\n{WINDOWS.replace('backend=cpu', 'backend=gpu')}\n"})
+    w.switch(beside_auto=["android"])
+    w.tick()
+    measured(w)
+    said = w.tick()
+    assert f"3 of 3 pairs, nothing slower on two nights; the pin cannot move to it yet, Windows has no build of {NEW}: none in windows/engine-pins.json; logs/" in said, said
+    assert not calls(w) and w.state["against"] == str(TODAY)
+    put(w.folder, "STATE.json", {**w.state, "against": str(TODAY - datetime.timedelta(days=rr.NOT_YET_DAYS))})
+    said = w.tick()
+    assert "none in windows/engine-pins.json; this has stood for 7 days or more; logs/" in said and len(calls(w)) == 1, said
+    # its program comes, then a run of it on one of the two processors
+    w.push({rr.PROGRAM_PINS["windows"]: json.dumps({"litert-lm": {OLD: dict(PROGRAM, tag=OLD, engine_version=OLD), NEW: PROGRAM}}, indent=2) + "\n"})
+    assert f"Windows has not measured {NEW} yet" in w.tick()
+    w.session(TODAY, name="pc", rows=[dict(platform="windows", runtime="litert-lm-cpu", engine_version=NEW, decode_tps="9.5", source="a.jsonl")])
+    said = w.tick()
+    assert (f"waits for a person's word about the pin: 3 of 3 pairs, nothing slower on two nights; Windows has no run of {NEW} on its GPU yet; logs/" in said
+            and not w.state["against"]), said
+
+
+@case()
+def move_later(w):
+    """a release whose move cannot be written on its first morning is asked for again when main has changed, until the move is there"""
+    bump = w.on_main("scripts/pin_bump.py")
+    here = "    if '--beside' not in sys.argv:\n        pins["
+    assert bump.count(here) == 1
+    w.push({"scripts/pin_bump.py": bump.replace(here, "    if '--beside' not in sys.argv and not Path('programs-on-record').exists():\n"
+                                                "        sys.exit('the Windows program is not on record')\n" + here)})
+    w.switch(beside_auto=True)
+    later = w.folder.with_name(f"{NAME}-round2")
+    assert "3 lines that run it beside the pin went onto main" in w.tick() and w.beside() == 3
+    move = read(w.folder / "request/REQUEST.json")["move"]
+    assert move["patch"] is None and move["again"] and not later.exists(), move
+    measured(w)
+    said = w.tick()
+    assert "the pin cannot move to it yet, its move could not be written: pin_bump exited 1" in said and w.state["person"] is None, said
+    assert f"{NAME}-round2: nothing would run beside the pin: " in said and "the pin's move cannot be written yet (pin_bump exited 1: the Windows program is not on record), and 0 of " in said, said
+    assert not prepares(w)              # main is as it was
+    w.push({"programs-on-record": "both\n"})
+    tip, said = w.tip, w.tick()
+    request = read(later / "request/REQUEST.json")
+    assert request["move"]["patch"] == "move.patch" and request["beside"]["patch"] is None and w.tip == tip and w.beside() == 3, request["move"]
+    assert "no further line runs beside the pin; logs/releases/" in said and "waits for a person's word about the pin: 3 of 3 pairs" in w.tick(), said
+    assert not prepares(w) and not w.folder.with_name(f"{NAME}-round3").exists()
 
 
 @case()
@@ -1744,12 +2684,11 @@ def two_at_once(w):
 
 
 def mac_lines(w, *platforms):
-    """The release is out for PLATFORMS, and the Mac's lines can run it beside the pin -> how many of them main has."""
-    text = (SCRIPTS / "version_trigger.py").read_text(encoding="utf-8")
-    here = '    if platform == "mac":\n        if runtime != "executorch":\n'
-    assert text.count(here) == 1
-    w.push({"scripts/version_trigger.py": text.replace(here, '    if (platform, runtime) == ("mac", "litert-lm"):\n        return {"beside": version}, None\n' + here),
-            **out_on(*platforms)})
+    """The release is out for PLATFORMS, and the Mac's lines may run it beside the pin: its published program is in the index of
+    releases then -> how many of them main has."""
+    text, off = (SCRIPTS / "version_trigger.py").read_text(encoding="utf-8"), "\nMAC_PAIRS = False\n"
+    assert text.count(off) == 1
+    w.push({"scripts/version_trigger.py": text.replace(off, "\nMAC_PAIRS = True\n"), **out_on(*platforms)})
     return lambda: sum(len(rr.rows_out(w.on_main(f"matrices/{n}.cells"), "litert-lm", NEW)[1]) for n in ("mac", "mac-r1"))
 
 
@@ -1765,21 +2704,8 @@ def windows_list(w):
     """A Windows list whose lines can run a release beside the pin once its program is on record; the facts of a program are what
     logs/programs.json says -> how many such lines main has, and the registry."""
     schedule = json.loads(w.on_main(SCHEDULE))
-    schedule["devices"]["pc"] = {"platform": "windows", "cells": "matrices/pc.cells"}
-    text = (SCRIPTS / "version_trigger.py").read_text(encoding="utf-8")
-    here = '    if platform == "mac":\n        if runtime != "executorch":\n'
-    for words in (here, "    platforms, sources, twins = {}, {}, defaultdict(dict)\n"):
-        assert text.count(words) == 1, words
+    schedule["devices"]["pc"] = {"platform": "windows", "cells": "matrices/pc.cells", "release_mornings": {"on": True}}
     w.push({SCHEDULE: schedule, "matrices/pc.cells": WINDOWS + "\n", rr.PROGRAM_PINS["windows"]: json.dumps({"litert-lm": {OLD: dict(PROGRAM, tag=OLD, engine_version=OLD)}}, indent=2) + "\n",
-            "scripts/version_trigger.py": text.replace(here, '''    if (platform, runtime) == ("windows", "litert-lm"):
-        return ({"beside": version}, None) if version in PROGRAMS_ON_RECORD.get(runtime, {}) else (None, "no program on record")
-''' + here).replace('''    platforms, sources, twins = {}, {}, defaultdict(dict)
-''', '''    platforms, sources, twins = {}, {}, defaultdict(dict)
-    PROGRAMS_ON_RECORD.update(read_optional(root / "windows/engine-pins.json"))
-''').replace('''def twin_options(''', '''PROGRAMS_ON_RECORD = {}
-
-
-def twin_options(''', 1),
             "scripts/release_programs.py": '''import json, os
 def programs(top, runtime, version):
     path = os.path.join(top, "logs", "programs.json")
@@ -2040,6 +2966,54 @@ def timing(w):
             road.fetch()
 
 
+@case()
+def server_check(w):
+    """a build of llama.cpp is tried before its checks run: without a yes there is no request, and its last words are the reason"""
+    source, home = w.temp / "engine-source", w.temp / "engine-home"
+    git(w.temp, "init", "-q", "-b", "main", str(source))
+    put(source, "scripts/version_trigger.py", f"""import json, os, pathlib, sys
+said = lambda key: sys.argv[sys.argv.index(key) + 1]
+out = pathlib.Path(said("--out")) / (said("--only") + "-" + said("--release"))
+out.mkdir(parents=True)
+(out / "beside.patch").write_text("x")
+(out / "REQUEST.json").write_text(json.dumps(dict(pinned="b100", beside=dict(patch="beside.patch"), move=dict(patch=None), platforms={{}})))
+with open({str(w.temp / "calls")!r}, "a") as fh:
+    print("checks" if "--no-checks" not in sys.argv else "lines", os.nice(0), file=fh)
+""")
+    put(source, "scripts/llama_release_check.py", f"""import json, os, sys, tempfile
+if tempfile.gettempdir() != os.path.join(os.getcwd(), "work", "tmp"):
+    sys.exit("its files would stay in " + tempfile.gettempdir())
+with open({str(w.temp / "calls")!r}, "a") as fh:
+    print("server", *sys.argv[1:], os.nice(0), file=fh)
+code, words = json.load(open({str(w.temp / "answer.json")!r}))
+print("b305 beside b100")
+print(words)
+sys.exit(code)
+""")
+    base = commit(source, "Two scripts")
+    # the lines and the checks give way to other work, and the server's check, which has a time limit, does not
+    here = os.nice(0)
+    lines, asked, checks_ran = (f"{words} {nice}" for words, nice in (
+        ("lines", min(19, here + 10)), (f"server b305 --pinned b100 --cache {home / 'engines'}", here), ("checks", min(19, here + 10))))
+    os.environ.update(w.env)
+    for n, (code, words, runtime, checks, kind, why, calls) in enumerate((
+            (0, "the same", "llama.cpp", True, "request", "a new request", [lines, asked, checks_ran]),
+            (1, "it names its address in other words", "llama.cpp", True, None, "llama_release_check.py", [lines, asked]),
+            (2, "not tried: no network", "llama.cpp", True, None, "exit 2: not tried", [lines, asked]),
+            (1, "x", "llama.cpp", False, "request", "a new request without checks", [lines]),
+            (1, "x", "litert-lm", True, "request", "a new request", [lines, checks_ran]))):
+        folder = home / f"runs/{n}"
+        put(folder, "free.json", {})
+        put(folder, "job.json", dict(url=str(source), base=base, runtime=runtime, version="b305", date="2026-12-24", at_once=1, checks=checks))
+        put(w.temp, "answer.json", [code, words])
+        (w.temp / "calls").write_text("")
+        with contextlib.redirect_stdout(io.StringIO()):
+            rr.prepare_there(str(folder))
+        end, done = read(folder / "END"), (w.temp / "calls").read_text().splitlines()
+        assert (end["kind"], end["rc"], done) == (kind, 0 if kind else 1, calls) and why in end["why"], (n, end, done)
+        assert kind or words in end["why"], end
+
+
 @case(host=True)
 def host(w):
     """on the page host: started once, found again after a cut connection, brought back whole or not at all"""
@@ -2060,7 +3034,7 @@ def host(w):
     w.tick()
     assert w.runs() == 1 and w.beside() == 3
     # what comes back is not what was sent
-    place = rr.There("stand-in", "~/page/road", None)
+    place = rr.There("stand-in", "~/page/road")
     run = next((w.bin / "host/page/road/runs").iterdir())
     os.symlink("/etc/passwd", run / "back/link")
     try:
@@ -2069,10 +3043,309 @@ def host(w):
         assert "no file of a request" in str(e)
     else:
         raise AssertionError("a link came back")
-    # kept quiet
-    put(w.temp, "quiet", "x")
-    assert rr.There("stand-in", "~/page/road", str(w.temp / "quiet")).busy() == "it is kept quiet"
-    assert rr.There("stand-in", "~/page/road", str(w.temp / "loud")).busy() is None
+
+
+@case()
+def free(w):
+    """what keeps the checks from beginning on a computer; the line of checks that were cut off goes, everybody else's stays"""
+    ps = put(w.bin, "ps", "#!/bin/bash\necho \"python3 -B road.py _there /runs/${!#}\"\n")
+    ps.chmod(0o755)
+    memory = put(w.temp, "meminfo", "MemTotal: 200000000 kB\nMemAvailable: 41943040 kB\n")
+    quiet, hours, mark, at = w.temp / "quiet", w.temp / "hours", w.temp / "mark", int(time.time())
+    ask = dict(quiet=str(quiet), hours=str(hours), mark=str(mark), gb=40, minutes=60)
+    runs, cut_off = "release-road pid 7 /runs/7", "release-road pid 7 /runs/8"         # `ps` names the folder by the number
+    os.environ.update(w.env, BENCH_ROAD_MEMINFO=str(memory))
+    say = lambda **more: rr.free_here({**ask, **more}).get("why")       # noqa: E731
+    assert say() is None and not quiet.exists() and not hours.exists()
+    assert say(gb=41) == "40 GB of memory are free there and the checks need 41"
+    for text, words in (("", "it is kept quiet"), ("a measurement\n", "it is kept quiet"), (f"{runs}\n", None), (f"{runs}\nx\n", "it is kept quiet")):
+        quiet.write_text(text)
+        assert say() == words and quiet.read_text() == text, (text, say())
+    quiet.write_text(f"{cut_off}\nx\n")
+    assert say() == "it is kept quiet" and quiet.read_text() == "x\n"
+    quiet.write_text(f"{cut_off}\n")
+    assert say() is None and not quiet.exists()
+    mark.touch()
+    assert say() == "something is measured there" and rr.measured(ask)
+    mark.unlink()
+    for begins, ends, words, now in ((-9000, -1, None, False), (-60, 60, "it is booked", True), (80, 9000, "it is booked", True),
+                                     (3500, 9000, "it is booked", False), (3700, 9000, None, False)):
+        text = f"# {at - 60} {at + 60} over\n# road {at - 60} {at + 60} x\n{at + begins} {at + ends} a measurement\n"
+        hours.write_text(text)
+        assert (say(), rr.measured(ask), hours.read_text()) == (words, now, text), (begins, ends, say())
+    # the lines of checks that run
+    for before in ("", "1 2 old\n", "1 2 old"):
+        hours.write_text(before)
+        kept = rr.Kept(ask, "/runs/9")
+        kept.book(30)
+        assert quiet.read_text() == f"release-road pid {os.getpid()} /runs/9\n"
+        old, *lines = [""] * (not before) + hours.read_text().splitlines()
+        assert old == before.strip() and all(ln.endswith("the checks of 9; they end by themselves for a measurement") for ln in lines), lines
+        (a, b), (c, d) = (map(int, re.match(r"# road (\d+) (\d+) ", ln).groups()) for ln in lines)
+        assert (b - a, d - c, c) == (3600, 1800, b) and at <= a <= at + 60 and not rr.measured(ask)
+        kept.let_go()
+        assert not quiet.exists() and len(hours.read_text().splitlines()) == 2 + bool(before)
+    # an empty file keeps everything away: it stays when it was there before, and none is left by two at once or by somebody's touch
+    quiet.write_text("")
+    rr.Kept(ask, "/runs/9").let_go()
+    assert quiet.read_text() == ""
+    quiet.unlink()
+    kept, other = rr.Kept(ask, "/runs/9"), rr.Kept(ask, "/runs/10")
+    os.utime(quiet, (at + 5, at + 5))
+    kept.let_go()
+    assert quiet.read_text() == f"release-road pid {os.getpid()} /runs/10\n"
+    other.let_go()
+    assert not quiet.exists()
+    kept = rr.Kept(ask, "/runs/9")
+    quiet.write_text(quiet.read_text() + "x\n")
+    kept.let_go()
+    assert quiet.read_text() == "x\n"
+
+
+TWO_HOSTS = dict(page_host="stand-in", page_host_dir="~/page", checks_host="other", checks_free_gb=50)
+
+
+def two_hosts(w):
+    """A computer for the checks beside the page host -> (their folders, how much memory one has, its runs)."""
+    first, second = w.bin / "other", w.bin / "host"
+    first.mkdir()
+    w.paths(**TWO_HOSTS, page_host_quiet=str(w.temp / "quiet"), quiet_hours=str(w.temp / "hours"), quiet_mark=str(w.temp / "mark"))
+    w.switch(beside_auto=True, push_bench=False)
+    os.environ.update(w.env)
+    memory = lambda host, gb: put(host, "meminfo", f"MemAvailable: {gb * 1024 ** 2} kB\n")      # noqa: E731
+    memory(first, 60)
+    memory(second, 60)
+    return first, second, memory, lambda host: sorted(p.name for p in (host / "page/road/runs").glob("*"))
+
+
+@case(host=True)
+def second_host(w):
+    """the checks go to the page host when the computer for them is not free, are found there again, and wait when neither is"""
+    if not shutil.which("setsid"):
+        print("SKIP second_host: no setsid here (the hosts are Linux machines)")
+        return
+    for wrong, words in ((dict(checks_free_gb="50"), "checks_free_gb in ops/local-paths.json is no number from 0 to 1024"),
+                         (dict(checks_minutes=901), "checks_minutes in ops/local-paths.json is no number from 0 to 900"),
+                         (dict(checks_host="a b"), "checks_host in ops/local-paths.json cannot be used"),
+                         (dict(quiet_hours="hours"), "quiet_hours in ops/local-paths.json cannot be used")):
+        w.paths(**{**TWO_HOSTS, **wrong})
+        assert words in w.road("tick", rc=1)
+    w.paths(checks_host="other")
+    assert "checks_host in ops/local-paths.json has the folders of page_host, which is missing" in w.road("tick", rc=1)
+    first, second, memory, runs = two_hosts(w)
+    memory(first, 10)
+    memory(second, 20)
+    sheet = lambda: [x for x in rr.news(str(w.top), f"{TODAY} 00:00:00") if "wait for a computer" in x["what"]]     # noqa: E731
+    with mock.patch.object(rr, "START_LIMIT_S", 0):
+        for _ in range(4):          # not a failure: no number of tries makes it a person's
+            assert rr.main(["--root", str(w.top), "tick"]) == 0
+    words = "the computer for the checks: 10 GB of memory are free there and the checks need 50; the page host: 20 GB of memory are free there"
+    said = [row["reason"] for row in w.ledger() if f"nothing was prepared: {words}" in row["reason"]]
+    assert len(said) == 1 and not runs(first) and not runs(second), w.ledger()
+    assert len(sheet()) == 1 and not sheet()[0]["person"] and w.state["person"] is None, sheet()
+    # somebody has booked it for an hour that the checks would reach on the page host, where they take longer
+    memory(second, 60)
+    hour = int(time.time()) + 3 * 3600
+    put(w.temp, "hours", f"{hour} {hour + 3600} a measurement\n")
+    with mock.patch.object(rr, "START_LIMIT_S", 0):
+        rr.main(["--root", str(w.top), "tick"])
+    assert f"the page host: it is booked from {datetime.datetime.fromtimestamp(hour):%m-%d %H:%M} to " in w.ledger()[-1]["reason"]
+    (w.temp / "hours").unlink()
+    # the page host takes it, and keeps it when it does not answer
+    with mock.patch.object(rr, "HOST_LIMIT_S", 0):
+        rr.main(["--root", str(w.top), "tick"])
+    assert "no end of the preparation on the page host" in w.ledger()[-1]["reason"] and len(runs(second)) == 1 and not runs(first)
+    memory(first, 60)
+    (w.bin / "host.off").touch()
+    with mock.patch.object(rr, "START_LIMIT_S", 0):
+        rr.main(["--root", str(w.top), "tick"])
+    assert "nothing was prepared: the page host: it does not answer" in w.ledger()[-1]["reason"] and not runs(first), w.ledger()[-1]
+    (w.bin / "host.off").unlink()
+    since = w.state["run"]["since"]
+    w.tick()
+    assert w.state["run"]["since"] == since         # found where it was begun, not begun again
+    assert w.state["steps"].keys() == {"found", "prepared"} and len(runs(second)) == 1 and not runs(first), w.state
+    assert not (w.temp / "quiet").exists() and len((w.temp / "hours").read_text().splitlines()) == 1
+    assert w.state["full"] is None
+
+
+@case(host=True)
+def gives_way(w):
+    """a measurement ends the checks at once, whoever sees it first, and they begin again on the page host"""
+    if not shutil.which("setsid") or not Path("/proc/self/environ").exists():
+        print("SKIP gives_way: no setsid or no /proc here (the hosts are Linux machines)")
+        return
+    first, second, _, runs = two_hosts(w)
+    # checks that take as long as nobody ends them, and that do not end by themselves when they are told to
+    slow = w.on_main("scripts/version_trigger.py").replace("\ndef main(", """
+if __name__ == "__main__" and "--no-checks" not in sys.argv and "/bin/other/" in __file__:
+    print("base: PASS in 1 s: a", flush=True)
+    loop = "trap '' TERM; for n in $(seq 900); do sleep 0.1; done"
+    child = subprocess.Popen(["bash", "-c", loop], start_new_session=True, env={})
+    # what a preparation leaves that one of the checks has started, with a mark of its own
+    below = subprocess.Popen(["bash", "-c", f"({loop}) > /dev/null & echo $!"], start_new_session=True, stdout=subprocess.PIPE, text=True,
+                             env={"BENCH_ROAD_RUN": os.environ["BENCH_ROAD_RUN"] + "/work/1"})
+    Path(__file__).parents[2].joinpath("at-work").write_text(f"{child.pid} {below.communicate()[0].strip()} .")
+    time.sleep(90)
+
+
+def main(""", 1)
+    w.push({"scripts/version_trigger.py": slow})
+
+    def work():
+        try:
+            return next(iter((first / "page/road").rglob("at-work")), None)
+        except FileNotFoundError:       # the road renames its copy while this walks through it
+            return None
+
+    alive = lambda numbers: any(rr.began_at(n) is not None for n in numbers)         # noqa: E731
+    seen = []
+
+    def measure(place):         # beside the tick: as soon as the checks are at work a measurement begins
+        limit = time.monotonic() + 60
+        while not (work() and work().read_text().endswith(".")) and time.monotonic() < limit:
+            time.sleep(0.1)
+        seen.append([int(n) for n in work().read_text().split()[:2]])
+        at = int(time.time())
+        put(w.temp, "hours", (w.temp / "hours").read_text() + f"{at} {at + 60} a measurement\n")
+        while alive(seen[0]) and time.monotonic() < limit:
+            time.sleep(0.1)
+        seen.append(time.time() - at)
+        (w.temp / "hours").unlink()
+    beside = threading.Thread(target=measure, args=(first,))
+    beside.start()
+    with mock.patch.dict(os.environ, BENCH_ROAD_POLL_S="20"):       # so seldom looks this side: the one that sits there ends them
+        assert rr.main(["--root", str(w.top), "tick"]) == 0
+    beside.join()
+    said = " ".join(row["reason"] for row in w.ledger())
+    assert "the checks gave way on the computer for the checks: something is measured there (1 check had ended); all of them begin again on the page host" in said, said
+    assert len(seen[0]) == 2 and not alive(seen[0]) and seen[1] < 15, seen
+    assert w.state["steps"].keys() == {"found", "prepared"} and w.state["gave_way"] == ["other"], w.state
+    # the road there was ended before it could take its files away: that is work for the disk
+    assert (first / "page/road/runs" / runs(first)[0] / "work").is_dir()
+    assert [n.endswith(rr.AWAY) for n in runs(first)] == [True] and len(runs(second)) == 1 and not (w.temp / "quiet").exists()
+
+
+@case()
+def sleeps(w):
+    """a preparation that slept beside a measurement ends when it wakes; one that sleeps is ended by the look from outside"""
+    if not Path("/proc/self/environ").exists():
+        print("SKIP sleeps: no /proc here (the hosts are Linux machines)")
+        return
+    ask = dict(quiet=str(w.temp / "quiet"), hours=str(w.temp / "hours"), mark=str(w.temp / "mark"), minutes=60)
+    at = int(time.time())
+
+    def run(name):
+        folder = w.temp / "home/runs" / name
+        put(folder, "free.json", ask)
+        put(folder, "log", "base: PASS in 1 s: a\nbeside: FAIL(rc 1) in 2 s: a\nbase: at work: b\n")
+        program = "import subprocess, sys, time; subprocess.Popen(['sleep', '600']); time.sleep(600)"
+        p = subprocess.Popen([sys.executable, "-c", program], env={**os.environ, rr.RUN_MARK: str(folder)})
+        put(folder, "pid", str(p.pid))
+        while len(rr.processes_of(str(folder))) < 2:
+            time.sleep(0.05)
+        return folder, p
+    others = subprocess.Popen(["sleep", "600"], env={**os.environ, rr.RUN_MARK: str(w.temp / "home/runs/a2")})
+    try:
+        for name, wake in (("a", True), ("b", False)):
+            folder, p = run(name)
+            assert rr.look_here(str(folder)) == "runs"
+            known = rr.processes_of(str(folder))
+            for number in known:
+                os.kill(number, signal.SIGSTOP)
+            if wake:            # its own look, after a long time without one
+                with mock.patch.object(rr, "SLEPT_S", -1):
+                    rr.watch(str(folder), rr.Kept({}, str(folder)), os.getppid())
+                why = "it slept beside a measurement"
+            else:
+                put(w.temp, "hours", f"{at} {at + 600} a measurement\n")
+                put(w.temp, "quiet", f"release-road pid {p.pid} {folder}\n")
+                assert rr.look_here(str(folder))["kind"] == rr.GAVE_WAY
+                why = "something is measured there"
+            p.wait(10)
+            assert read(folder / "END") == dict(rc=1, kind=rr.GAVE_WAY, why=why, ended=2, run=name) and not any(map(rr.began_at, known))
+            assert not (w.temp / "quiet").exists()
+        assert others.poll() is None, "another run's process was ended"
+        # its first process is ended by somebody's hand, and nothing is measured: nothing that it started goes on, whoever sees it
+        (w.temp / "hours").unlink()
+        for name, by in (("e", "watch"), ("f", "look"), ("g", "both"), ("h", "none")):
+            folder, p = run(name)
+            put(w.temp, "quiet", f"release-road pid {p.pid} {folder}\n")
+            known = rr.processes_of(str(folder))
+            p.kill()
+            p.wait(10)
+            if by == "watch":
+                rr.watch(str(folder), rr.Kept({}, str(folder)), p.pid)
+            elif by == "both":          # the one that sits there was at it, for a measurement that is over, and knew one more process
+                more = subprocess.Popen(["sleep", "600"], env={})
+                known[more.pid] = rr.began_at(more.pid)
+                put(folder, "ENDING", dict(kind=rr.GAVE_WAY, why="something is measured there", known={
+                    number: rr.began_at(number).decode() for number in (more.pid, os.getpid())}))
+            elif by == "none":
+                rr.end_all(str(folder), p.pid, known)
+            said = rr.look_here(str(folder))
+            assert not any(map(rr.began_at, known)), by
+            if by == "none":
+                assert said == "gone"
+                continue
+            assert (said["kind"], said["why"]) == ((rr.GAVE_WAY, "something is measured there") if by == "both" else (None, rr.CUT_OFF)), said
+            assert said["rc"] == 1 and not (w.temp / "quiet").exists()
+        # it came to its end, and one of its steps has left something: that ends, END stays
+        folder, p = run("i")
+        known = rr.processes_of(str(folder))
+        p.kill()
+        p.wait(10)
+        put(folder, "END", dict(rc=0, kind="request", run="i"))
+        rr.watch(str(folder), rr.Kept({}, str(folder)), p.pid)
+        assert read(folder / "END")["rc"] == 0 and not any(map(rr.began_at, known))
+        put(w.temp, "hours", "")
+        # one that has come to its end keeps its END
+        put(folder, "END", dict(rc=0, kind="request", run="b"))
+        assert rr.look_here(str(folder))["rc"] == 0
+        rr.make_room(str(folder), "x")
+        assert read(folder / "END")["rc"] == 0 and others.poll() is None
+        # longer than booked: more time, or room for the next
+        (w.temp / "hours").unlink()
+        folder, p = run("d")
+        kept, looks = rr.Kept({"hours": ask["hours"], "minutes": 0}, str(folder)), []
+        real = time.sleep
+
+        def sleep(seconds):
+            if seconds == rr.WATCH_S:
+                looks.append(seconds)
+                put(w.temp, "hours", (w.temp / "hours").read_text() + f"{at + 900} {at + 1800} x\n")
+                kept.until = 0
+            else:
+                real(seconds)
+        with mock.patch.object(rr.time, "sleep", sleep):
+            rr.watch(str(folder), kept, os.getppid())
+        p.wait(10)
+        assert read(folder / "END")["why"] == "its time was over, and the computer is booked soon" and len(looks) == 1
+        assert [ln.split()[0] for ln in (w.temp / "hours").read_text().splitlines()] == ["#", "#", str(at + 900)]
+    finally:
+        others.kill()
+        others.wait()
+
+
+@case()
+def taken_meanwhile(w):
+    """a computer that somebody books between the question and the first step: nothing begins, and no file is taken away beside a measurement"""
+    runs, hours, at = w.temp / "home/runs", w.temp / "hours", int(time.time())
+    put(runs / f"old-1{rr.AWAY}", "log", "x")
+    shell = put(w.temp, "pwsh", "")
+    for n, text in enumerate((f"{at + 600} {at + 900} a measurement\n", "")):
+        folder = runs / str(n)
+        put(folder, "job.json", dict(url=str(w.temp / "nowhere"), base="0" * 40))
+        put(folder, "free.json", dict(hours=str(hours), minutes=60))
+        hours.write_text(text)
+        with mock.patch.dict(os.environ), mock.patch.object(rr, "PWSH", str(shell)):
+            os.environ.pop("BENCH_PWSH", None)
+            rr.prepare_there(str(folder))
+            assert os.environ["BENCH_PWSH"] == str(shell)
+        end = read(folder / "END")
+        assert (end["kind"], (runs / f"old-1{rr.AWAY}").exists()) == ((rr.GAVE_WAY, True), (None, False))[n], (n, end)
+        assert hours.read_text().startswith(text + "# road ")
+    assert end["why"].startswith("git clone") and not (runs / "0/work").exists()
 
 
 @case()
@@ -2129,6 +3402,13 @@ def long_checks(w):
             if "at work: base: : it waits" in w.state["next"]:
                 break
     assert "the checks go on on this computer, at work: base: : it waits" in w.state["next"] and w.state["person"] is None and not w.state.get("stop"), w.state
+    # a night's records come onto main between two ticks: the same checks go on, and the time they have taken counts
+    begun = w.state["run"]
+    for n in range(2):
+        w.push({f"results/raw/{n}/SESSION.json": "{}"}, "A night's records")
+        with mock.patch.object(rr, "TICK_S", 1):
+            assert rr.main(["--root", str(w.top), "tick"]) == 0
+        assert w.runs() == 1 and w.state["run"] == begun and begun["main"] != w.tip, (w.state["run"], begun)
     with mock.patch.object(rr, "HOST_LIMIT_S", 0):
         assert rr.main(["--root", str(w.top), "tick"]) == 1
     assert "no end of the preparation on this computer after 0 h, at work: base: : it waits" in w.ledger()[-1]["reason"]
@@ -2145,9 +3425,36 @@ def long_checks(w):
     assert "the preparation goes on on this computer; first a person takes a release out" in said and "a person took it out" in said, said
     assert w.state["closed"] == "taken out: it answers nonsense" and w.runs() == 1 and "END" not in os.listdir(next((w.temp / "here/runs").iterdir()))
     w.road("retry", NAME)
+    with mock.patch.object(rr, "TICK_S", 1):
+        assert rr.main(["--root", str(w.top), "tick"]) == 0
+    base = w.tip
+    w.push({"results/raw/2/SESSION.json": "{}"}, "A night's records")
     (w.temp / "go").write_text("")
     w.tick()
-    assert w.beside() == 3
+    assert w.beside() == 3 and read(w.folder / "request/REQUEST.json")["base"] == base and "main" not in w.state["run"], w.state["run"]
+
+
+@case()
+def long_checks_again(w):
+    """checks that run again because main has changed go on over more than one tick too, and what they say is taken"""
+    text, wait = w.on_main(rr.WORKFLOW), f"      - run: |\n          : it waits\n          for i in $(seq 3000); do [ ! -e {w.temp}/wait ] && exit 0; sleep 0.2; done; exit 1\n"
+    here = text.index("      - ", text.index("    steps:\n"))
+    w.push({rr.WORKFLOW: text[:here] + wait + text[here:]})
+    w.switch(beside_auto=True, push_bench=False)
+    w.tick()
+    assert "prepared" in w.state["steps"] and w.beside() == 0
+    (w.temp / "wait").write_text("")
+    w.switch(push_bench=True)
+    changed = w.push({"docs/other.md": "x"}, "Something else")
+    os.environ.update(w.env)
+    for n in range(3):
+        with mock.patch.object(rr, "TICK_S", 1):
+            assert rr.main(["--root", str(w.top), "tick"]) == 0
+        assert w.runs() == 2 and w.state["run"]["main"] == changed and w.beside() == 0, w.state["run"]
+        w.push({f"results/raw/{n}/SESSION.json": "{}"}, "A night's records")
+    (w.temp / "wait").unlink()
+    w.tick()
+    assert w.beside() == 3 and w.runs() == 2 and w.state["checked"]["base"] == changed, w.state
 
 
 def two_lengths(w, version):

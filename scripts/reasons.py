@@ -10,7 +10,7 @@ REASONS = {     # any other one is shown as it is written, without its hyphens
     "inputs-not-staged": "the model file was not on the machine",
     "not-measured-by-this-list": "the list leaves this row out",
     "app-killed-at-model-load-sigkill": "the system stopped the app while it loaded the model",
-    "pixel8a-8gb-4b-class-does-not-fit-swap-thrash": "not measured on this phone since 7 October 2026, when its memory was full with a model of this size",
+    "pixel8a-model-over-size-limit": "this list skips models of this size on this phone",
     "ple-bundle-needs-engine-patch": "the released Core AI runtime cannot run this model's file",
     "gemma4-exporter-has-no-mlx-path": "ExecuTorch's exporter for Gemma 4 makes no file for MLX",
     "gemma4-runner-has-no-warm-regime": "ExecuTorch's program for Gemma 4 has no warm-up run, which this row needs",
@@ -32,6 +32,10 @@ REASONS = {     # any other one is shown as it is written, without its hyphens
     "in-a-list-that-starts-by-itself": "not measured yet; it is in a list that starts by itself",
     "this-row-is-in-a-list-of-its-own": "a list of its own measures this row",
     "the-list-would-take-longer-than-a-night": "with this row the list would take longer than a night",
+    # the three that version_trigger.py writes at a line of a newer release
+    "no-time-in-the-week": "the week of this phone has no time left for this row of the newer release",
+    "release-without-this-phones-file": "the newer release has no program for this phone",
+    "new-release-not-measured-on-this-phone": "the newer release is not measured on this phone",
     "file-over-this-device-limit-models-tracked-models-json": "not measured any more: the model file is larger than the largest one that this phone loads",
 }
 # Reasons that say what a list runs and nothing of the device: they are no remark beside a number that the row has from before.

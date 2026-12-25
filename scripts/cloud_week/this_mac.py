@@ -384,7 +384,8 @@ class Session:
         gpu, looked = {}, time.monotonic()
         with (self.folder / "runner.log").open("a") as log:
             process = subprocess.Popen(["bash", str(ROOT / "scripts/bench_matrix_mac.sh"), "run", str(cells)], cwd=ROOT,
-                                       env=env, stdin=subprocess.DEVNULL, stdout=log, stderr=subprocess.STDOUT,
+                                       env={**env, "BENCH_LIST_LAID": "1"},     # list.cells has the week's rows already (scripts/list_copy.py)
+                                       stdin=subprocess.DEVNULL, stdout=log, stderr=subprocess.STDOUT,
                                        start_new_session=True)
             try:
                 while True:
@@ -481,8 +482,8 @@ class Session:
                 self.say(f"  once more, its runs disagree or were hot: {verdict}")
                 continue
             if verdict.startswith("DEGENERATE"):
-                self.flag(f"GATE_FAIL {runtime} {mid} {task} verdict='{verdict}' (output is a repetition loop — not "
-                          "retried; the rate is not a measurement)")
+                self.flag(f"GATE_FAIL {runtime} {mid} {task} verdict='{verdict}' (the reply repeats itself — not retried, "
+                          "a re-run repeats it too)")
             elif verdict.startswith(GATE_AGAIN):
                 self.flag(f"GATE_FAIL {runtime} {mid} {task} first='{first_gate}' retry='{verdict}' (retry kept; ⚠ "
                           "downstream)")
@@ -492,7 +493,7 @@ class Session:
             if verdict != "OK":
                 kind, _, value = verdict.partition(" ")
                 words = compare_screen.trouble(kind, value, int(opts.get("runs", 4)))
-                done["note"] = (f"{words}: that speed is not a result" if kind == "DEGENERATE" else
+                done["note"] = (f"{words}: read its speed only together with that" if kind == "DEGENERATE" else
                                 f"measured twice, and the second time {words}" if first_gate else words)
             if seen.cores > quiet_mac.RULES["start_cpu_cores"]:     # also where the settings allow more
                 done["beside_cores"] = round(seen.cores, 1)

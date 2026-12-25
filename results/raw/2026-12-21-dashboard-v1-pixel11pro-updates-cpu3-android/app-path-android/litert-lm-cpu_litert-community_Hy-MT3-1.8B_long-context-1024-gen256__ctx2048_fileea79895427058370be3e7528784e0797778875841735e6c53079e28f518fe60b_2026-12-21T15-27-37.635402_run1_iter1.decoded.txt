@@ -1,7 +1,0 @@
-1. Real-time image recognition and object detection – On-device AI can process images instantly without sending data to the cloud, enabling live facial recognition, object tracking, or scene analysis in real time, which cloud models require slow inference and data transfer.  
-2. Privacy-preserving data encryption – Local AI models can encrypt sensitive data locally, ensuring that even if the device is stolen, the data remains secure, something cloud models cannot do without centralized infrastructure.  
-3. Local model fine-tuning – Users can train custom AI models directly on their device, adapting them to specific local needs without relying on cloud-based model updates.  
-4. Reduced latency in real-world applications – On-device AI delivers faster responses in mobile apps, such as voice assistants or navigation systems, compared to cloud-based systems that may lag.  
-5. Support for offline learning – Devices can use local AI to learn from data without internet access, useful for resource-limited environments where cloud connectivity is unavailable.  
-6. Enhanced user control over data – Users retain full control over their data, as no cloud server can access or modify local AI models, unlike cloud-based models that are often shared or backed up.  
-7. Local model versioning and rollback – Developers can version local AI models and easily

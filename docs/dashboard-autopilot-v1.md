@@ -62,8 +62,9 @@ dashboard_post.py main()                       one at a time (logs/dashboard-job
                     next sitting's commit goes out), update-ref compare-and-swap
                     (HEAD moved meanwhile -> build again on the new HEAD, three tries);
                     the checkout's index takes the new HEAD's entries for those paths only
-  push_bench()      push the bench; on divergence replay the local results commits onto origin/main
-                    with one final summary rebuild (at most three push attempts)
+  push_bench()      push the bench; on divergence replay the local results commits that main lacks onto origin/main
+                    with one final summary rebuild (at most three push attempts); the checkout stays where it is
+  settle()          at the end of the post: the checkout goes to origin/main by fast_forward()'s rules, or stays (§2)
   push_left()       in place of it when this post committed nothing (held, or stopped by an error): the results
                     commits earlier posts left here go out the same way (§2)
   off_main()        after a push the hook refused, and before the next post's fast-forward: a results commit
@@ -84,6 +85,9 @@ dashboard_post.py main()                       one at a time (logs/dashboard-job
   red_step()        the tree's own scripts/regression_watch.py --respond <dirs> (§8): the
                     sitting's eligible drops -> retakes, a retake sitting's verdict -> a bisect request;
                     --compare the build's regression.json and record the result in the ledger
+                    it ends with an error -> the results are out all the same, the note says `red: error (...)`, exit 4
+  answer_earlier()  after a red_step that worked: the same for the sittings of the posts since the last one
+                    whose check worked (at most seven days), so that no drop of those nights is lost
   page_commit()     dist/ := the checked build, committed in the page repo if the comparison is equal
   push() publish()  each only when its switch is true and the page's named bench commit is on
                     freshly fetched bench origin/main; recover stale build-only page history when
@@ -136,7 +140,8 @@ dashboard_post.py main()                       one at a time (logs/dashboard-job
   text screen: <n> cells text-fail (<arm> <model> <task> <k>/<N> runs, …)]; cpu-capped counted
   <k>/<N>, past the line <k>; FAILURES: <lines or none>[; gate retries kept: <k>][; SKIPPED: <k>]
   [; not in this commit (--allow-subset): <dir> (<what it is to the committed dirs>)]; results/summary
-  rebuilt from the git index (<A> -> <B> lines)`. An admission with no ratio (the first session on
+  rebuilt from the git index (<A> -> <B> lines)`. A reference that `origin/main` does not have is not named (`to an
+  earlier run`). An admission with no ratio (the first session on
   a build) reads `anchor admitted: <reason>; thermal <states>`; a sitting with no text check
   (Apple) reads `text check 0/0 (no run carries one)`; the text screen phrase (§12) is there when a
   cell was screened (an Android sitting has none). It states what ran; it orders no runtime
@@ -255,13 +260,22 @@ dashboard_post.py main()                       one at a time (logs/dashboard-job
   on that tip (ledger note `fast-forwarded main <old>..<new> (<n> commits) before the commit`), and
   the push goes through under the rule above. It moves nothing, and says why in the note (`no
   fast-forward of main <old>..<new> (<n> commits): <why>`), when `main` holds a commit `origin/main`
-  lacks (a local commit, or an earlier post's whose push was refused),
-  when a sitting or a campaign driver runs from the checkout (`dashboard_job.py`, `./bench matrix`
+  lacks (a local commit, or an earlier post's whose push was refused; results that main has under
+  another hash are none), while a firing is still to come that the evening step made the phones ready for
+  (`docs/dashboard-recurring-job-v1.md` §13), when a sitting or a campaign driver runs from the checkout (`dashboard_job.py`, `./bench matrix`
   and its runners, by the process table; the sittings whose posts are running aside, and the firings at their
   beginning, which wait until the move is over and then start again — a fast-forward would
   change another's scripts and cells files between two of its steps), or when git refuses it (a
   path it changes holds a change, staged or not; an untracked or ignored file sits where it writes
-  one: another session's work is never overwritten). `results/summary/` is the one exception: the
+  one: uncommitted work is never overwritten). **Untracked files that main brings with the same bytes are
+  no reason to stay** (since 2026-12-24): a sitting that was measured here and posted from another checkout lies here
+  untracked and is on `origin/main`, and git refuses to write over such a file whatever is in it. When every
+  untracked file that `origin/main` adds has the bytes and the mode it has there, the files are entered in the index
+  first, and git keeps them and tracks them. They stay on the disk all the time; a file beside them that main does not
+  have stays untracked, and what somebody else staged stays staged. When git refuses the move for another reason, or it is cut,
+  only these index entries are taken out again, by the move itself or by the next one (`mend_move`). When one
+  of the files is different, none is touched and the note names it. In a sparse checkout nothing is entered, since git takes
+  the files of a folder that is left out off the disk once it tracks them. `results/summary/` is the other exception: the
   disk copy every `./bench matrix` rebuilds from all the dirs on disk (on 2026-11-07 the sitting's
   rebuild wrote 11 361 rows where HEAD's file had 9 201 lines, and origin's 12d46d4c changed that
   file: a plain `merge --ff-only` would have refused) is
@@ -277,22 +291,37 @@ dashboard_post.py main()                       one at a time (logs/dashboard-job
   summary is allowed. The campaign changes are replayed in order in a temporary index, with the
   prior summaries discarded and the summary rebuilt once from the final index. Intermediate
   replay commits retain their sitting details and say that the summary rebuild is deferred to the
-  final replay commit. There are at most three push attempts. The branch, running-driver and
-  checkout safety checks apply as for fast-forward. Posting the same already committed sitting
+  final replay commit. There are at most three push attempts. Posting the same already committed sitting
   with an unpushed results commit can retry the push.
+- **A push never moves the checkout** (since 2026-12-23). The replayed commit is made beside it, so a sitting
+  is public at once although the next one is running here, and that one keeps the lists and the code it began
+  with. Until the checkout goes to origin/main its `main` holds the same results under other hashes: `git
+  status` calls the two diverged, `git pull` refuses, and `git pull --rebase` ends in a conflict of the two
+  summaries. By hand, when nothing runs there, `python3 scripts/dashboard_post.py --left` brings it to
+  origin/main. The later posts of the night replay only what main does not have yet (the files outside
+  `results/summary/` are compared, not the hashes). When nobody works from the checkout any more, the end of a
+  post brings it to origin/main (`settle`), else the next evening step does. A firing that has more to do
+  starts its posts with `--goes-on`, and counts as a sitting to them.
 - **No good result waits behind a held one** (since 2026-12-23). A post whose push was refused leaves its
   results commit here, and the next post that commits sends it along (note `sent, of earlier posts: <dirs>`).
   When the next post commits nothing, because its own sitting is held or stopped it with an error, it sends what waits
   all the same (`push_left`), with the same words in its note, or `waiting here, of earlier posts: <dirs>`, why, and the
   command that sends them. A results commit whose sitting has a `REVIEW.md` by now (the check holds it when it is posted
-  again, or a person does) stays here, with those that wait beside it, until the review is answered.
+  again, or a person does) stays here until the review is answered, and so does a payload whose anchor phase stays. No
+  post sends it along: the others are replayed without it, also when origin/main did not move, with a summary that lacks
+  it, and the note names what stays. The checkout goes to origin/main all the same, with the held commit made again on
+  top. Where the others cannot be replayed, the `push_bench` column says which sitting they wait for. A person's
+  `REVIEW.md` in a dir of the post itself stops that post before its commit.
+  Posted again, a dir that lies here as a post committed it is not judged by the version pins once more (`waive_pins`): pins
+  count from their commit's date on, and those that moved on `main` while the sitting ran on the ones before would hold it.
   Its own verdict and exit code stand, and its `push_bench` column stays empty: that one
   speaks of its own sitting. The held sitting's rebuilt summary is set aside while the checkout moves and put back.
   The page is not built by such a post: the page job does it, or without a page host the next post that commits (the
   note has the command for now). A sitting whose post did not end at all is not in `main` and is posted by its phone's
   next firing.
-  Not covered: a last firing that makes no post at all; the next firing's line then says that `main` holds a commit
-  `origin/main` lacks.
+  A post that had no network, or was cut, needs no later sitting: `python3 scripts/dashboard_post.py --left`, typed in
+  the checkout, sends what waits here. Every firing does it at its beginning and at its end, and the morning check names
+  what is still "committed here, not public" with this command.
 - **Shared page checkout.** Posts from different bench checkouts take an exclusive
   `dashboard-post-page.lock` in the page checkout's Git directory before building. The lock
   covers the checks, regression comparison, page commit, push, any rebuild and publication.
@@ -324,7 +353,7 @@ job, the page job and `./bench autopilot`.
 
 ```json
 {"push_bench": false, "push_page": false, "publish": false, "held_rows": false, "ddp_weekly": false, "ddp_max_sessions": 0,
- "beside_auto": false, "export_versions": false}
+ "beside_auto": false, "export_versions": false, "repeat_minutes": 0, "first_night_minutes": 0, "first_day_minutes": 0}
 ```
 
 So a fresh clone measures, checks and commits, and its results stay in that clone.
@@ -350,6 +379,9 @@ lab-unit sitting, its owner writes this, or only the keys wanted:
 | `ddp_max_sessions` | the Device Run sessions one lab-unit sitting may start, by the job or by `./bench autopilot` (its plan's count, before any is billed) | 0: no session starts, and nothing asks the cloud service for a sign-in |
 | `beside_auto` | the release road puts a new release's lines beside the pin onto `main` by itself (`releases/README.md`, "The release road"): `true`, or a list of platforms and phones (`["android:pixel8a"]`); it needs `push_bench` too | each new release waits for a person's `version-trigger approve` |
 | `export_versions` | the release road writes further version comparisons for the page | they are not written |
+| `repeat_minutes` | Allow 120 minutes per night including the anchor for pairs that did not fit in the week and changes that need a second night (docs/dashboard-recurring-job-v1.md §20). A phone’s own `repeat_minutes` in ops/dashboard-v1/schedule.json takes precedence. | 0 disables repeats and their messages |
+| `first_night_minutes` | the minutes the first nights of a new version have on a phone, before the week's lists, to measure its pairs whose list has run this week (docs/dashboard-recurring-job-v1.md §20); 180 is meant; a phone with `first_night_minutes` in its entry of ops/dashboard-v1/schedule.json has those instead (the Galaxy S26 and the Pixel 8a: 120) | 0: a line that came into a list after its run waits for the next week |
+| `first_day_minutes` | the minutes of one block by day, on the day a new version's lines come onto `main`, to measure the same pairs without waiting for the night; it needs hours that wait for a release and a program that knows the phone's bookings (docs/dashboard-recurring-job-v1.md §20); 180 is meant; the Galaxy S26 and the Pixel 8a have 120 in ops/dashboard-v1/schedule.json | 0: the pairs have their first night |
 
 **What is on here.** `./bench autopilot --switches` prints each key, its value and the file that set it, and runs
 nothing. `python3 scripts/switches.py --own push_bench,push_page` exits 0 only when the checkout's own file turns
@@ -403,17 +435,31 @@ message, as before, or stays uncommitted.
   `protocol-off` FAIL takes none: the pin bump and a re-measurement (§11).
 - The switch: each key is turned on by a person; nothing else turns it on.
 - A refused push: `origin/main` moved and the post could not fast-forward `main` to it (the
-  ledger note's `no fast-forward …: <why>`), or the checkout's `main` holds a commit the post did not make —
-  rebase in a worktree, or push `<sha>:main` by hand once `git log origin/main..<sha>` lists
+  ledger note's `no fast-forward …: <why>`) and could not replay its results onto it either (`bench recovery
+  refused: <why>`), or the checkout's `main` holds a commit the post did not make — rebase in a worktree, or push `<sha>:main` by hand once `git log origin/main..<sha>` lists
   only what should go.
 - The page repo with uncommitted changes, a page check FAIL: the page is not committed; the
   build and each check's output stay in `--page-out` (default
   `logs/dashboard-job/autopilot-page/`, cleared at the next post; `checks/<check>.out`).
 - Reading one reply per cell: the checker's proxies screen the replies; a PASS never stands for a
   person reading them (`docs/session-check-v1.md`, "A person reads").
+- `red: error (...)` in the note: the check for drops did not work, so no drop of these nights gets its second run. The
+  post ends with 4 when everything else went well, its last line and the weekly job's ledger say `no drop in speed was looked
+  for in these results: <why>`, and it is not posted again for that. A post that broke off between its commit and the check
+  counts the same. The morning sheet names it until a post's check works again, and calls once; that post answers for the
+  sittings before it (`earlier posts, red: ...`).
 - The regression response (§8): running a bisect request and posting its draft, a retake
   that stays red on the same engine build or ends `unjudged` / `abandoned` / `superseded`, a
   `red: mismatch`.
+
+### A published session turns out to be wrong
+
+`./bench withdraw <session> --why "one sentence"` takes a session of `results/raw` out of every table, and
+`./bench withdraw <session> --undo` brings it back (`scripts/withdraw.py`). It is for a person at a terminal: it shows what will
+change and asks for the session's name. The records stay. `SESSION.json` gets `"admitted": false` and the day, the reason and the
+values from before under `withdrawn`; that is one commit on main. The page then takes an older number, or says "withdrawn: ..."
+where there is none, with its next build. A list of this week is due again at the device's next turn; nothing repeats a lab session,
+which is paid for each time, before its own next turn. The reason is public.
 
 ## 7. Not covered
 
@@ -454,33 +500,64 @@ unit's stand-in rows out); one point per sitting = `render_leaderboard.arm_row` 
 rows, read by `render_dashboard.headline_regime`; one point a day (`latest_session` over the day's
 rows); per metric (decode, prefill, peak memory) a shown point with a finite value against the nearest
 earlier shown point with a finite value, the same prompt version and harness stamp and the same model file
-(by name, since 2026-12-23: the table of followed models runs another file of the same repo between two weekly
+(by its sha256 where both points have one, else by name, since 2026-12-23: the table of followed models runs another file of the same repo between two weekly
 sittings; a point that names no file is compared as before). Decode also
 requires the same regime. The percentage uses `diff_pct`. The page's series definitions live in
 `ops/autopilot/regression-watch.json`.
 
-**The rule that finds the drops.** A drop beyond 5% is red on the page (`regression` in the JSON) when the engine
-build changed and the drop strictly exceeds ordinary spread. A change in the engine label or known artifact set
+**The drop verdicts.** A drop beyond 5% is a red regression only when all of this holds:
+
+- The engine's version changed, and both numbers were measured in the same way (`scripts/same_way.py`).
+- For a prompt speed, the prompt has 128 tokens or more. The speed of a shorter one, as in the short chat, is shown with both numbers and
+  never called, neither from night to night nor in turn, and nothing is queued for it. The time to the first token follows the same rule there.
+- Our build of the engine is of one kind on both sides. On Android, LiteRT-LM's GPU library is either linked into the program or
+  loaded as the separately shipped file (`conditions.gpuAccelerator`). On a Galaxy S26 the linked one reads a prompt of Gemma 4 E2B at
+  about a third of the speed. A
+  step between them, or between two builds of one version, is **other build**. The same holds where a record does not say.
+- On a phone's GPU, the launches of both sides did the same with their programs for the GPU: all compiled them, or all took them
+  from the cache. For a speed the step is **unconfirmed** otherwise; peak memory is not compared at all. Where the records do not
+  say what the launches did, two versions in one session are compared, and memory from one session to another is **unconfirmed**.
+- The device ran one system on both sides (`security_patch`, `os_build`, `os_version` in the summary). Across an update of it, or
+  where a record does not name it, the step is **unconfirmed** until the older version has run on the new system too.
+  Nothing queues that run. Somebody starts it, on Android with `beside=<version>` in the cell's line (`docs/dashboard-cells-v1.md`).
+- The step is confirmed: both versions ran in turn in one session (three starts or more of each, and they alternate) and no run of the
+  one overlaps the other's, or each was measured on two nights or more and every number of the newer version (its newest three nights)
+  lies below every one of the older version's (its newest three) by more than the limit. Two sittings of one night count as one
+  (`scripts/changed.py`: a new night begins 12 hours after the first run of the one before). The limit is 5% or the ordinary spread,
+  whichever is larger. Until then the drop is **unconfirmed**. Peak memory of LiteRT-LM on a phone's GPU stays unconfirmed between two
+  sittings, because its own movement has not been counted for each phone and model.
+
+A gain is held to the same. A red regression is `regression` in the JSON. A change in the engine label or known artifact set
 establishes a build change. Equal labels with no artifacts on either side count as the same build. If only one side
-has a known artifact and the labels match, the build change is unknown. Spread uses absolute percentages from finite
-same-build comparisons. Leave out every comparison touching either sitting under review, including comparisons from
-other cells. Use at least four samples from the cell, or pool comparisons from cells with the same device, backend and
-task. With four to nine samples, use the second largest so one outlier cannot set the spread. With ten or more, use
-nearest-rank P90. With fewer than four even in the pool, spread is unknown.
+has a known artifact and the labels match, the build change is unknown. Spread uses absolute percentages from finite same-build comparisons. Leave out every comparison
+touching either sitting under review, including comparisons from other cells. Use at least four
+samples from the cell, or pool comparisons from cells with the same device, backend and task.
+With four to nine samples, use the second largest so one outlier cannot set the spread. With ten
+or more, use nearest-rank P90. With fewer than four even in the pool, spread is unknown.
 
-Every drop beyond 5% falls into one of four classes of this rule. A drop at or below known spread is **within
-spread**. A drop above spread on a changed build is a **regression**. On the same build, a drop above spread or with
-unknown spread is **same build**. The remaining drops are **unjudged** because spread or build identity is unknown. On
-the checked-in records, the old rule marked all 100 drops red. The current rule sorts them like this.
+A red point gives the size of the drop. The digest calls a version slower only when `scripts/changed.py` does.
 
-| Metric | Regression | Within spread | Same build | Unjudged |
-|---|---:|---:|---:|---:|
-| Decode | 9 | 7 | 13 | 0 |
-| Prefill | 11 | 25 | 15 | 1 |
-| Peak memory | 6 | 4 | 7 | 2 |
-| Total | 26 | 36 | 35 | 3 |
+On a phone of the bench, where two versions run in turns, that file also reads the directions of all pairs of
+launches (`changed.by_signs`): 8 of 8 one way from two sessions at least 12 hours apart, or all but one of 12 at
+the third, with the middle pair more than 3 % apart. It does so only where launches of one version have shown that
+they do not point one way by themselves (56 % of the comparisons inside a night is the line, 50 % is chance), and,
+where the two versions start from unlike folders, only after one version has run from both without a difference. A
+change called this way stands until 8 later pairs from two nights take it back, no more than half of them pointing its
+way, or until the check of the folders fails; the page says so once, with the reason. The
+morning sheet has a line on it under its counts, and says it once when a phone loses it.
 
-`--compare` requires matching `meta.regression_rule` (`build-and-spread-v2`) and checks the red
+Every drop beyond 5% receives one verdict. A drop at or below known spread is **within spread**. On the same build, a drop above
+spread or with unknown spread is **same build**. The remaining drops are **unjudged** because
+spread or build identity is unknown, or because a session has too few counted runs. The watch prints the number of each verdict in its first line.
+
+Where one of the two sessions has fewer than three counted runs, one slow launch is its median. Such
+a drop is a regression only when `changed.thin` sees it too: two or more counted runs in each session,
+no run of one within the runs of the other, and a larger change than two runs of one version show in
+199 of 200 comparisons of one night with the next. `scripts/count_moves.py` counts that limit from the
+records, for each kind of machine, processor and each of prompt speed, reply speed and peak memory
+(`scripts/data/version_moves.json`, `thin`). An unjudged drop is measured again like every other.
+
+`--compare` requires matching `meta.regression_rule` (`two-sittings-and-runs-v4`) and checks the red
 set, percentages and series counts. A missing or different rule is reported as an older rule. A
 missing, invalid or malformed page document is reported as unreadable. Both results and differences
 exit 1. The bench response runs independently of the comparison. The post records the result in
@@ -488,8 +565,9 @@ its ledger and requires equality for the page commit, push and publication. The 
 push proceed under the usual switch.
 
 **A drop that queues a retake.** After the page build (`red_step()` in `dashboard_post.py`), the commit's tree's own
-`regression_watch.py --respond <the sitting's dirs>` looks for drops beyond 5% on a changed or unknown build. Neither
-the rule's class nor the digest's verdict affects eligibility, and the note says both in one piece: `decode -7.00 % vs
+`regression_watch.py --respond <the sitting's dirs>` looks for drops beyond 5% on a changed or unknown build. The display and digest verdicts do not decide eligibility. An unconfirmed drop can get a second
+sitting at the next firing. A change in the kind of build, a system update or a change of model file queues no
+single repeat of the new version. A model file change can instead get the pair below. The note says both verdicts: `decode -7.00 % vs
 <campaign> (not decided yet: the runs of the two versions overlap): measured again in the device's next session
 (retake <id> queued)`. A drop on the same build queues a retake only where that number had fallen before, the fall was
 past the usual spread and queued a retake, and one shown session of the same version has stood within 5% of the number
@@ -518,7 +596,13 @@ change is told for two days in `./bench digest` and the morning report, with the
 as one sitting of their own: `logs/dashboard-job/retake-<date>-<device>.cells` = the platform's rows
 of `matrices/anchors.cells` byte for byte (the payload re-judges its own anchor rows), then each
 retake's row byte for byte (a row of the same cell as an anchor row takes that anchor row's place,
-since `validate_cells.py` refuses a cell twice in one file; an identical row is written once); then
+since `validate_cells.py` refuses a cell twice in one file; an identical row is written once). On a phone the
+row takes along the rows of the other engines that stand beside it in the list it was queued from
+(`scripts/side_by_side.py`; the entry's `together` names them), in turns and without block re-runs: alone, it would get a number of
+another night than the one it is compared with. Only the row itself is the retake: what came along is judged for no drop, and a missing
+record of it costs the retake nothing. It runs alone in the same night when the other one cannot run, and in the second night when
+there was no room for both in the first (docs/dashboard-recurring-job-v1.md section 11). A row that
+takes an anchor row's place runs alone, and so does a Mac's, whose sitting has a fixed time. Then
 `attempt()` as for any sitting (preflight, hold, the anchor phase and admission, the payload,
 `SESSION.json` with a `retake` field naming the retakes, the ledger line, the post) with the suffix
 `retake-<slug>` (campaigns `<date>-dashboard-v1-<device>-retake-<slug>[-anchor]-<platform>`; the slug
@@ -532,7 +616,12 @@ more within those two attempts. A pending retake older
 than seven days is `expired` (the weekly set has re-measured the cell by then), and one whose row has
 left the cells file it was queued from is `superseded` and not run (the page's cell is another row
 now; 2026-10-20: a retake re-ran the S26 Qwen3 0.6B protocol row on the file the page had left an
-hour after the retake was queued, and its point fell in no series).
+hour after the retake was queued, and its point fell in no series). On a Mac with a timing queue, a
+sitting takes its retakes along only when the queue's hours are long enough for them; else they stay
+pending for the next sitting, and the morning report says since when and why. When the hours are too
+short even then, the pinned rows go without the new releases beside them (`--no-beside`): the ledger
+says so in a line of the name `beside-<key>`, and the part's next sitting asks for them again.
+A sitting whose pinned rows alone are too long waits whole, for longer hours.
 `auto` takes a device whose weekly set is done when a retake of it is pending (that firing
 runs the retake only), and a device with a pending retake before the others; a retake sitting is
 not the week's session (its `SESSION.json` names its retakes; a by-hand `--suffix -retake` sitting
@@ -544,8 +633,8 @@ payload's point on each queued metric against the original comparison's previous
 drop must still exceed both 5% and the spread recorded when the retake was queued. Entries
 without a saved spread use the 5% line, including older entries. The page's own `vs_prev` can refer to a different sitting
 when the retake is on a later day.
-`red-stays`, `cleared` or `unjudged` (no value: the retake's status, a regime change) goes into the
-entry. Red stays and the engine label differs from the previous point's -> one pending entry in
+`red-stays`, `not-confirmed` (low again, but not below every number of the version before, or seen on one night only), `cleared` or `unjudged` (no value: the
+retake's status, a regime change) goes into the entry. Red stays and the engine label differs from the previous point's -> one pending entry in
 `logs/dashboard-job/bisect-requests.json`: the device, the row, `good` = the previous point's engine
 label, `bad` = the retake's, `verdict` = `speed:decode<=-5%` or `speed:prefill<=-5%`
 (`engine_bisect.py`'s form, with only decode and prefill supported), `route` = the lab unit of the phone's
@@ -610,8 +699,9 @@ python3 scripts/dashboard_job.py auto [--no-ddp]      # the lab unit after the a
 firing with no device to measure: a lab unit uses no device of this host, so it never takes the
 firing's one device and never waits for one (`ddp: …` lines in the auto log; the sitting's own log
 is `<date>-s26-ddp.log`). At most once in the entry's `interval_days` (6): an admitted session of the
-unit that ended in the last 6 days means not due, and so does a sitting in them that ran Device Run
-sessions and was not admitted (one billed attempt a window; the next is a person's, by hand). A
+unit that ended in the last 6 days means not due, also when the post held its results back, and so
+does a sitting in them that ran Device Run sessions and was not admitted (one billed attempt a
+window; the next is a person's, by hand). A
 rolling window, not the attached devices' Monday week: a sitting on a Sunday night is not repeated
 by the Monday 02:00 firing (changed 2026-10-18; the first real sitting ran on a
 Sunday night); the next one comes at the first firing at least six days after it, after that
@@ -626,9 +716,15 @@ it false: the slot stops, by `auto` and by hand. `ddp_max_sessions` (0 as commit
 of `bench matrix --ddp --dry-run` (no gcloud, no network) counts the Device Run sessions before
 anything is billed, and a plan over the cap starts nothing (exit 2).
 
-**Who pays.** The job passes no project. Its environment names the project and the bucket, as for `./bench cloud-week`:
-`BENCH_CLOUD_PROJECT` and `BENCH_CLOUD_BUCKET`. Without them the sitting ends before anything is billed, and the ledger
-says which one is missing.
+**Who pays.** The job passes no project. A timer starts it without the variables of a shell, so write the two into
+`ops/local-paths.json`, this computer's own file, which git ignores:
+`"cloud_project": "<your project>", "cloud_bucket": "<your bucket>"`, always both. The variables of `./bench cloud-week`,
+`BENCH_CLOUD_PROJECT` and `BENCH_CLOUD_BUCKET`, count before the file. Without either the sitting ends before anything is
+billed, and the ledger says what is missing (`CONFIG`, exit 2). To see that it is right, without a cost:
+`./bench matrix matrices/ddp-first-run.cells --ddp akita-35 --dry-run | head -5` says "The run itself is billed to Cloud
+project $PROJECT (cloud_project in ops/local-paths.json)". The names themselves stand in no line of a log, no ledger line and
+no `SESSION.json`. The morning check keeps a copy of the whole file, `logs/dashboard-job/morning/local-paths.json`, which git
+ignores too.
 
 When the weekly run with every runtime (`./bench cloud-week`, below) covers `m1q-36`, set `ddp_weekly` false in the
 `switch.local.json` that turns it on, once that run's first folder is on the page: until then the slot is the only source of
@@ -639,7 +735,7 @@ these rows, after that both measure the same rows.
 alone (gcloud on PATH and signed in, huggingface_hub, the pinned engine files in
 `BENCH_ANDROID_BIN_DIR`, else `android/bin`) — not the whole `bench doctor`, which lists `adb
 devices` and `xcrun devicectl list devices` and, with one Android phone attached, runs `adb -s
-<serial> shell sha256sum` on it, a phone another sitting may be measuring. Then the plan, then
+<serial> shell sha256sum` on it, a phone another run may be measuring. Then the plan, then
 `gtimeout timeout_hours bench matrix <cells> --ddp m1q-36 --campaign
 <date>-dashboard-v1-s26-ddp-m1q-36` (uploads what the bucket lacks, runs the sessions one after
 another, pulls, scrubs the logcats, writes the records, rebuilds the summary), then `SESSION.json`
@@ -711,7 +807,8 @@ It checks the folder (closed, whole, nothing counted twice, no serial number, no
 `results/raw`, writes its `SESSION.json` in the form of the job's lab sessions and runs the post. A folder whose run calls
 itself `partial` comes in as well, one with a crashed launch too: the rows with a number count, each other row keeps its reason
 (`SESSION.json` `cloud_week.rows_without_number`), and the checker reads its `FAILURES.txt` lines as notes. A second call with the
-same folder changes nothing; other contents under the same name are refused. The checkout has to be on `main`. Exit codes and
+same folder changes nothing; other contents under the same name are refused. The week is read by the version pins its plan took, when
+`main` had the same versions then; a checkout that has other versions for the week's days than `main` has to be brought to `main` first. The checkout has to be on `main`. Exit codes and
 the order of the checks are in the script's head. Its campaign names carry no `dashboard`, so these runs never stand in for the
 attached phone and never answer "is `s26-ddp` due".
 
@@ -742,7 +839,8 @@ autopilot.py main()
   2 post        dashboard_post.main() over the sitting's dir, in this process (its row on the screen,
                 its output in logs/autopilot/<campaign>/post.txt)
   3 table       scripts/render_dashboard.py -> DASHBOARD.md, .dashboard/ (this unit's cells listed)
-  4 red         scripts/regression_watch.py --json --markdown (no --compare: no page on the host)
+  4 red         scripts/regression_watch.py --json --markdown (no --compare: no page on the host); a red
+                point in red.md reads "7.0 % lower in this session (not decided here)"
   5 requests    logs/dashboard-job/retakes.json, bisect-requests.json: the pending entries, each
                 request's engine_bisect.py command or why it has none, whether the tool is here
   one screen    printed, at the end of the job log, logs/autopilot/<campaign>/summary.txt
@@ -788,14 +886,8 @@ for example `{"ddp_max_sessions": 4}` (§3). Without it no session starts and no
   the page's devices), so the red points are the page's, from the attached phones' sittings.
 
 **From a clean Ubuntu 24.04 container** (2026-10-18, colima's `ubuntu:24.04`, aarch64):
-README steps 1 and 2 (the gcloud CLI by Google's apt
-route, the venv, the release asset), the repository cloned from a git bundle, git's identity set (without it `git commit-tree` stops: "unable to auto-detect email address"), the model's
-Hugging Face cache entry copied in (huggingface_hub 2.2.0 read the 1.8.0 layout and downloaded nothing);
-`./bench doctor --platform ddp` ready; the selftests with the system python3 and no `huggingface_hub`; the README line
-above as the dry run (no gcloud command); then two billed sittings on `akita-35`, with the gen-budget
-allow-list line (63ec5615) and its `.gitignore` line for an execution's own `logcat.txt` (6e3d5908) applied in the
-clone: the first's job FAILED on its unit before its second run (held FAIL, nothing committed; why the run stopped is
-not known from the pulled files), the second PASSED, was committed in the clone and came out as a bundle.
+The check used steps 1 and 2 of [the DDP guide](ddp-phone.md), a clone from a Git bundle, a Git identity and a model already in the Hugging Face cache. It ran `./bench doctor --platform ddp`, the self-tests with the system Python and the `./bench autopilot --ddp <id>` command above with `--dry-run`. The live `akita-35` route also produced a bundle
+with the generation budget exception and the ignore rule for each execution's `logcat.txt` in place.
 
 ## 11. Protocol rules (2026-10-19)
 
@@ -869,7 +961,7 @@ a reply that repeats itself or is off the question is a note there too, since it
 **What a person reads** is unchanged: the screen is lexical (PASS means on the subject, not
 correct), and the checker's markdown lists one reply per cell. A cell that is text-fail by the screen
 while a person reads the reply as a good answer is a defect of the screen (fairness-rules §12), fixed
-in its code (`android/bench/parsers.text_integrity`, `scripts/cell_gate.degenerate`), never a reason to
+in its code (`android/bench/parsers.text_integrity`, `scripts/stored_reply.py`), never a reason to
 quote the rate.
 
 ## 13. Rows held back (2026-12-23)
@@ -901,7 +993,8 @@ when the job admitted the session on at least two good launches of that row (`Di
 The ledger line says so.
 
 **The commit** carries the dirs without the held rows' records and logs, a `WITHHELD.txt` in the dir that names them, and
-their names in the message. The rebuilt summary is searched for them before the commit; one found = nothing is committed.
+their names in the message. The counts in `SESSION.json` stay as the run left them, and `not_in_this_commit` says how many of its rows
+the commit does not hold; it goes down with every row that goes in later, and away with the last one. The rebuilt summary is searched for them before the commit; one found = nothing is committed.
 The files stay on disk, untracked. A row whose files are all in `HEAD` already is not held again.
 
 **What ends it.**

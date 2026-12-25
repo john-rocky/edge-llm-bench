@@ -9,7 +9,7 @@ import json
 import re
 import statistics
 
-from render_leaderboard import headline_state, text_fail_flags
+from render_leaderboard import arm_row, headline_state, text_fail_flags
 
 # SESSION.json has the local time without a zone: no zone is further than this from UTC
 ZONE = datetime.timedelta(hours=14)
@@ -17,9 +17,17 @@ ZONE = datetime.timedelta(hours=14)
 SLACK = datetime.timedelta(minutes=30)
 APPLE = ("mac", "ios", "iphone")
 MARKS = frozenset({"too-few-passes", "no-first-pass", "sitting-span"})
-# How many times a number may be its cell's last one on the same build, up or down. Of 992 pairs of neighbouring sittings of one
-# cell and build in this repository 13 numbers lie further apart, in 8 of 151 sittings (2026-12-23).
+# Limit the ratio between neighbouring sittings of the same cell and build in either direction.
 MOVED = 1.25
+# Use changed.place_limit on Android phones. Clamp the threshold between MOVED's percentage and PHONE_MOVED.
+PHONE_MOVED = 50.0
+
+
+def phone_moved(limit):
+    """The swing in percent that a phone's number must pass to be marked, from what its place does by itself."""
+    return min(max(limit, (MOVED - 1) * 100), PHONE_MOVED)
+
+
 # A row's number is read from three passes after a launch's first one. A cell is asked for four in all unless its line says runs=N
 PASSES, COUNTED = 4, 3
 # session_provenance.txt (bench_matrix_mac.sh): the Core AI folder a cell loads and the hash its export gave itself. A record names
@@ -160,6 +168,27 @@ def by_heat(what, now, before, mine, earlier):
     passes = [v for r in earlier if (v := float(r.get(column) or 0)) > 0]
     near = any(v <= now * MOVED if first else v * MOVED >= now for v in passes)
     return (now < before if first else now > before) and heat[0] == {"nominal"} and bool(heat[1] - {"nominal", ""}) and near
+
+
+SPEED = {"reply speed": "decode_tps", "prompt speed": "prefill_tps", "time to the first token": "ttft_ms"}
+
+
+def moved_alike(plat, task, mine, before):
+    """[(what, now, before, what else changed)]: moved() for the summary rows of the two sittings. What the bench itself changed between them is held
+    against no number (same_way). An update of the device's system is, with the update beside it: a run on another processor or a prompt from a cache
+    looks the same after one, and an update does not explain it."""
+    import same_way
+    from regression_watch import point_of
+    found = moved(plat, task, arm_row(mine), arm_row(before))
+    old, new = (point_of(before), point_of(mine)) if found else (None, None)
+
+    out = []
+    for what, now, then in found:
+        note = same_way.step_note(old, new, SPEED[what]) or {}
+        system = note["said"] if note.get("kind") in same_way.WAITS else ""
+        if not [why for why in same_way.changes(old, new, SPEED[what]) if why != system]:
+            out.append((what, now, then, same_way.system_words(old, new) if same_way.same_system(old, new) == "no" else ""))
+    return out
 
 
 def bundles(text):

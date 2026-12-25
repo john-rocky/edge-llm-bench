@@ -471,10 +471,15 @@ sys.exit(bench_setup.main())
             self.assertEqual(built.stderr, "Vendored/LiteRT-LM is without patches/litert-lm-swift-engine-benchmark-public.patch"
                                            " — run ios/BenchmarkApp/scripts/bootstrap.sh first\n")
         engine.write_text("  public func initializeForBenchmark(prefillTokens: Int")
+        resolved = app / "BenchmarkApp.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved"
+        resolved.parent.mkdir(parents=True)
+        resolved.write_text('{"pins": []}')
         built = build()
         self.assertEqual(built.returncode, 0, built.stderr)
         self.assertEqual(built.stdout.splitlines()[-1], str(self.root / ".build/dd-mac/Build/Products/Release/yardstick"))
         self.assertEqual(versions(), {"litert-lm": "v-old"})
+        beside = self.root / ".build/dd-mac/Build/Products/Release/Package.resolved"  # which mlx-swift it was built with
+        self.assertEqual(beside.read_text(), '{"pins": []}')
         self.vendored(self.root, "v-new")
         self.assertEqual(versions(), {"litert-lm": "v-old"})
         self.assertEqual(build(FAKE_FAIL="1").returncode, 1)
@@ -1128,6 +1133,17 @@ class StandInTimeoutTest(unittest.TestCase):
         run = subprocess.run([sys.executable, self.TOOL, "--kill-after=0.5", "0.5", "sleep", "60"], timeout=40,
                              preexec_fn=lambda: signal.signal(signal.SIGTERM, signal.SIG_IGN))
         self.assertEqual(run.returncode, 137)
+
+    def test_foreground_keeps_the_callers_group_and_a_deaf_command_ends_after_a_signal(self):
+        deaf = ("import os, signal, time; signal.signal(signal.SIGTERM, signal.SIG_IGN); "
+                "print(os.getpgrp(), flush=True); time.sleep(20)")
+        for options, own in ((["--foreground"], False), ([], True)):
+            with self.subTest(options), subprocess.Popen(
+                    [sys.executable, self.TOOL, *options, "--kill-after=0.5", "20", sys.executable, "-c", deaf],
+                    stdout=subprocess.PIPE, text=True) as tool:
+                self.assertEqual(int(tool.stdout.readline()) != os.getpgrp(), own)
+                tool.send_signal(signal.SIGTERM)
+                self.assertEqual(tool.wait(timeout=10), 137)
 
     def test_ctrl_c_reaches_the_command(self):
         tool = subprocess.Popen([sys.executable, self.TOOL, "100", sys.executable, "-c",

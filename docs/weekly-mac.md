@@ -70,16 +70,39 @@ is insufficient.
 
 `BENCH_PREFETCH_MAX_FETCH` is the most a sitting may download, in bytes, all its files
 together. `stack.sh` gives every part it queues 5000000000 (5 GB) unless the variable
-is set; set it empty for no limit. Rows whose missing files do not fit are left out,
-the rows that need least are fetched first, and the rest of the list is measured. The
-part stops with exit 3 when an anchor or every row lacks its files. A row that was left
-out is no failure: it is in `SKIPPED.txt` as `CELL_NO_FILE` and in `SESSION.json` as
-`not_run`. It is measured with the next week's list, or by hand once its files are
-here; a rung with such a row does not count as measured.
+is set; set it empty for no limit. A file that cannot come costs only the rows that need
+it: they are left out, and the rest of the list is measured. The reasons are
 
-`part.sh` adds one line per part to `left-out.log` beside its log: the files, the number
-of rows and the command that fetches them. For the morning check to name them, add to
-`morning_logs` in `ops/local-paths.json` of the checkout that check runs in:
+| In the line | What happened |
+| --- | --- |
+| `over the limit of this run` | the missing files do not fit; the rows that need least are fetched first |
+| `no room for it on the disk` | the download would leave less than the reserve; the row that needs most goes first |
+| `the download broke off` | or took longer than 120 s and its bytes at 5 MB/s. The next try goes on where it stopped. The other files of its repo are then fetched each by itself |
+| `the Hub does not answer` | for this repo. A row whose files are all here is measured without it |
+| `not on the Hub as our list has it` | the repo has no such file |
+| `it changed on the Hub meanwhile` | between the count and the end of the downloads |
+
+The error itself is in the log alone. The part stops with exit 3 when an anchor or every
+row lacks its files, and when the disk has no room even without a download or got full
+during one. A row that
+was left out is no failure: it is in `SKIPPED.txt` as `CELL_NO_FILE` and in
+`SESSION.json` as `not_run`. Once all its files are here, or a sitting may fetch them
+itself, `stack.sh` queues the list (a part without rungs, or the rung) once more, whole,
+on a later day of the same week (`scripts/weekly_mac/once_more.py`), behind the week's
+own lists: only when none of them waits, runs or failed twice that day. After Sunday the
+row comes with the new week's list, that of a monthly list with the next month's. At most
+two such tries a week, on two days, admitted
+or not (`part.sh` writes each into `once-more.tsv` beside its log), and an admitted one
+ends it. After the second one that was not admitted `left-out.log` names the rows once.
+`part.sh` asks again before it measures, and stops when a file has not come after all.
+An entry that still waits when a new week begins is measured as that week's own list. A
+rung whose part was measured whole is not measured once more. A rung with such a row
+does not count as measured.
+
+`part.sh` adds one line per part to `left-out.log` beside its log: the files with their
+reasons, the number of rows and the command that fetches them. For the morning check to
+name them, add to `morning_logs` in `ops/local-paths.json` of the checkout that check
+runs in:
 
 ```json
 {"name": "weekly Mac", "log": "<folder of WEEKLY_MAC_LOG>/left-out.log",

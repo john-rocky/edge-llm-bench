@@ -321,6 +321,29 @@ class Over(Case):
         self.assertEqual(sorted(os.listdir(os.path.join(copy, "raw"))), sorted(there))
 
 
+    def test_the_lines_of_the_runs_go_into_the_file(self):
+        lines = ["2026-03-01\tcloud phone\tschedule\tcomplete\t24", "2026-03-08\tcloud phone\tperson\tstopped: a part is missing\t20"]
+        for n, line in enumerate(lines):
+            self.files.week(f"000{n + 1}", BEGIN + 7 * n * DAY)
+            self.files.put(f"state/000{n + 1}/line.tsv", f"{line}\n".encode())
+        self.files.week("0003", BEGIN + 14 * DAY)       # a run of an older program left none
+        path = os.path.join(self.top, "logs", "runs-cloud-week.tsv")
+        run = [sys.executable, PROGRAM, "--folder", self.files.path, "--now", f"{datetime.datetime.fromtimestamp(at(15)):%Y-%m-%d %H:%M:%S}",
+               "--json", "--lines", path]
+        for _ in range(2):      # a line that stands is not added again
+            subprocess.run(run, check=True, capture_output=True, timeout=60)
+            with open(path) as fh:
+                self.assertEqual(fh.read().splitlines(), ["day\tmachine\tstarted_by\tended\trows", *lines])
+        self.files.put("state/0003/line.tsv", b"anything else\n")
+        subprocess.run(run, check=True, capture_output=True, timeout=60)
+        with open(path) as fh:
+            self.assertEqual(len(fh.read().splitlines()), 3, "only a line of the form goes in")
+        self.files.put("state/0003/line.tsv", b"2026-03-08\tcloud phone\tschedule\tcomplete\t24\n")    # a second run of that day
+        subprocess.run(run, check=True, capture_output=True, timeout=60)
+        with open(path) as fh:
+            self.assertEqual(fh.read().splitlines()[1:], [*lines, "2026-03-08\tcloud phone\tschedule\tcomplete\t24"])
+
+
 class Begins(Case):
     def test_a_week_that_never_began_is_a_call(self):
         """Two weeks in a row began by the clock: three hours after its time the third one is missed."""
@@ -906,12 +929,25 @@ class Real(unittest.TestCase):
         self.week()
         said = self.ask()
         self.assertRegex(said, r"; (no numbers|\d+ numbers?) changed, [1-9]\d* not decided yet, .*\nrun 0002: ")
-        self.assertRegex(said, r"(\n|run 0002: )LiteRT-LM v0\.22\.0 \(before: v0\.21\.0\) ")
+        self.assertRegex(said, r"(\n|run 0002: )LiteRT-LM v0\.21\.0 on Galaxy S26 \(cloud\) and Pixel 9 \(cloud\), .* LiteRT-LM v0\.21\.0 31\.8 and ")
+        self.assertRegex(said, r"\nNew versions: LiteRT-LM v0\.22\.0 \(before: v0\.21\.0\)\.")
         self.assertRegex(said, r"(\n|run 0002: )Not decided( yet)?: ")
         self.fake.ahead += 7 * DAY + 4 * H
         said = self.ask()
         self.assertRegex(said, r"^the cloud week has not begun: the next one was due ")
         self.assertIn("\na person is needed: the cloud week has not begun", said, "two weeks in a row began at the same hour")
+
+    def test_the_folder_of_a_copy_is_there_before_an_archive_is_unpacked(self):
+        folder, seen = os.path.join(str(self.t.folder), "copy"), []
+
+        class Store:
+            def files(self, top):
+                return [f"{top}{n}.json" for n in range(3)]
+
+            def read(self, name):
+                seen.append(os.path.isdir(os.path.join(folder, "raw")))
+                return b"{}"
+        self.assertEqual((week_news.fetch(Store(), folder), seen), (6, [True] * 6))
 
     def test_the_page_from_a_copy(self):
         """What a call says to type when a run has no page, whole."""
@@ -946,7 +982,7 @@ class Real(unittest.TestCase):
         self.assertRegex(self.ask(), r"without a number: m1q-36 has no number \(.+\); tokay-35 has no number \(.+\); the next try is due ")
 
     def test_a_change_as_the_digest_writes_it(self):
-        """The text and the count of a real ./bench digest over a results folder in which a new version is a fifth slower."""
+        """The text and the count of a real ./bench digest over a results folder in which a new version is a fifth slower, two weeks in a row: between days it takes two nights a side."""
         sys.path.insert(0, os.path.join(HERE, "history_page"))
         self.addCleanup(sys.path.remove, os.path.join(HERE, "history_page"))
         import test_history_page
@@ -955,7 +991,7 @@ class Real(unittest.TestCase):
         files, page = Files(os.path.join(top.name, "bucket")), test_history_page.HistoryPage("test_a_slowdown_of_8_percent_is_reported")
         self.addCleanup(page.doCleanups)
         page.setUp()
-        page.results.weeks(["v0.21.0"] * 6 + ["v0.22.0"], **{"v0.22.0": (80.0, 1000.0)})
+        page.results.weeks(["v0.21.0"] * 6 + ["v0.22.0"] * 2, **{"v0.22.0": (80.0, 1000.0)})
         text, changes = page.digest("--link", "page/0003.html")
         self.assertTrue(changes["changed"])
         written = [text, json.dumps(changes)]
@@ -965,7 +1001,7 @@ class Real(unittest.TestCase):
         lines, _ = week_news.say(facts, at(1))
         self.assertRegex(lines[0], r"; [1-9]\d* numbers? changed")
         self.assertEqual(len(lines) - 1, len([ln for ln in written[0].splitlines() if ln != "page/0003.html"]), "every line of it, and no line that holds only the page's name")
-        self.assertRegex("\n".join(lines), r"\n(run 0003: )?Lower: LiteRT-LM decode .* 79\.2 tokens per second with v0\.22\.0 ")
+        self.assertRegex("\n".join(lines), r"\n(run 0003: )?Lower: LiteRT-LM decode .* 80\.0 tokens per second with v0\.22\.0 ")
         self.assertEqual("\n".join(lines).count("page/0003.html"), 1)
 
     def test_the_rules_are_those_of_the_week(self):

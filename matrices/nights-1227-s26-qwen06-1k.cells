@@ -1,0 +1,10 @@
+# Galaxy S26, CPU, the reply to a 1,024-token prompt: Qwen3 0.6B, LiteRT-LM and the two builds of llama.cpp in turns
+# nights-1225-beside-qwen06.cells has this row on this phone without LiteRT-LM, for want of minutes in the first night; the two
+# engines are compared on a phone's CPU only within one set of runs. When this list has run, it is not needed again.
+# Three launches a row; the runner turns every second round.
+
+android llama.cpp unsloth/Qwen3-0.6B-GGUF short-chat anchor=1 runs=3 file=Qwen3-0.6B-Q4_K_M.gguf
+
+android litert-lm litert-community/Qwen3-0.6B long-context-1024-gen256 backend=cpu file=Qwen3-0.6B_dynamic_wi4b32_afp32.litertlm context-tokens=2048
+android llama.cpp unsloth/Qwen3-0.6B-GGUF long-context-1024-gen256 file=Qwen3-0.6B-Q4_K_M.gguf context-tokens=2048
+android llama.cpp unsloth/Qwen3-0.6B-GGUF long-context-1024-gen256 file=Qwen3-0.6B-Q4_K_M.gguf context-tokens=2048 engine-build=b13642 beside=b13642

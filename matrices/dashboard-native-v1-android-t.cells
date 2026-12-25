@@ -7,8 +7,7 @@
 # LiteRT-LM by regime=warm (run_cell.py --regime warm: --num_iterations=2, the record from iteration 2), llama.cpp by
 # llama-bench's own in-process repetitions; render_leaderboard.headline_regime reads a protocol cell warm wherever its
 # session has warm runs. The short-chat anchor stays a cold row, as in the text file.
-# Free space: the same files as the text file, so its min_free_gb = 6.6 holds. Time: the run of 2026-12-20 on the
-# Pixel 11 Pro, 6 rows of 3 runs in 101 minutes of payload, two gate re-runs included (plus 11 minutes of anchor phase).
+# Free space: the same files as the text file, so its min_free_gb = 6.6 holds.
 #   ./bench matrix matrices/dashboard-native-v1-android-t.cells --platform android --campaign <date>-dashboard-native-v1-<phone>-t-android
 
 android llama.cpp unsloth/Qwen3-0.6B-GGUF short-chat anchor=1 runs=3 file=Qwen3-0.6B-Q4_K_M.gguf

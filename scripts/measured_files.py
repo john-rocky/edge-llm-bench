@@ -338,6 +338,12 @@ def _gone(listed, want, folder):
     return Found(ABSENT, None, None, want, "not here", None)
 
 
+def public(why):
+    """A reason of find() as a record that is published may have it (SKIPPED.txt, SESSION.json): a disk of this computer is not
+    named. The log keeps the reason whole."""
+    return AWAY if "that is not mounted" in why else why
+
+
 def folder_key(folder):
     """The content key of an MLX folder of the cache (model_bits.content_key over its weights and settings), from the
     names of its blobs; small files are read. None when a file is missing or a big one's name does not tell its sha256."""

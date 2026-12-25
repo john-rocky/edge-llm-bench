@@ -31,11 +31,13 @@ import subprocess
 import sys
 import tempfile
 import types
+from unittest import mock
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.join(ROOT, "scripts"))
 TRAPPED = ("gcloud", "adb", "xcrun", "curl")
 PAYING = ("BENCH_CLOUD_PROJECT", "BENCH_CLOUD_BUCKET", "BENCH_DDP_PROJECT", "BENCH_DDP_BUCKET")
+os.environ["BENCH_LOCAL_PATHS"] = "/no-such-folder/local-paths.json"        # nor what this computer's own file names
 ON_TASK = ("On-device AI means the model runs on your phone itself instead of a cloud server, so it "
            "works offline, answers quickly and keeps your private data local on the device.")
 
@@ -235,6 +237,15 @@ def has(lines, text):
     return any(text in ln for ln in lines)
 
 
+def post_exit_case(ap, tmp):
+    """The post's own code for results that are out and whose check for drops failed is, here, that of a step behind the commit."""
+    seen = {}
+    for code in (0, 1, ap.dp.UNSEEN):
+        with mock.patch.object(ap.dp, "main", lambda argv, _code=code: _code), contextlib.redirect_stdout(io.StringIO()):
+            seen[code] = ap.post_step(["results/raw/x"], False, tmp)[0]
+    ok(seen == {0: 0, 1: 1, ap.dp.UNSEEN: 1}, f"the post's exit codes as this command gives them on ({seen})")
+
+
 def main():
     tmp = os.path.realpath(tempfile.mkdtemp(prefix="autopilot-selftest-"))   # git names the top by realpath
     calls = os.path.join(tmp, "trap-calls.txt")
@@ -246,6 +257,8 @@ def main():
     dj, dp = ap.dj, ap.dp
     path0 = os.environ.get("PATH", "")
     today = datetime.date.today().isoformat()
+
+    post_exit_case(ap, tmp)
 
     print("--- 1. the dry run through the real chain on this checkout, network commands trapped")
     if not bin_dir:
@@ -270,7 +283,7 @@ def main():
     kept = [os.environ.pop(name, None) for name in PAYING]
     ok(kept == ["env-project", "gs://env-bucket"] * 2 and has(lines_env, "Cloud project $PROJECT (BENCH_DDP_PROJECT). Files go through "
                                                                           "gs://$BUCKET (BENCH_DDP_BUCKET).")
-       and has(lines_env, "billed to env-project"),
+       and has(lines_env, "billed to $PROJECT"),
        f"no --project and no --bucket: the exported two count for the run and are named (exit {code_env}, after the call {kept})")
     code_none, lines_none = run_autopilot(ap, "--ddp", "akita-35", "--dry-run")
     ok(code_none == 0 and has(lines_none, "Dry run. No Cloud project named yet: ") and has(lines_none, "billed to the Cloud project you name")
@@ -314,10 +327,10 @@ def main():
        "the job's bench matrix line, printed, not run")
     for label in ("=== autopilot: Pixel 8a (DDP akita-35), key pixel8a-ddp [dry-run: nothing billed, nothing written]",
                   "sitting   OK — results/raw/" + camp + "-android", "post      would run scripts/dashboard_post.py",
-                  "          page ", "table     would render DASHBOARD.md", "red       regression:",
+                  "          page ", "table     would render DASHBOARD.md", "red       ",
                   "requests  retakes pending",
-                  "next      the run, billed to selftest-project: ./bench autopilot --ddp akita-35 --project "
-                  "selftest-project --bucket gs://selftest-bucket"):
+                  "next      the run, billed to $PROJECT: ./bench autopilot --ddp akita-35 --project "
+                  "$PROJECT --bucket gs://$BUCKET"):
         ok(has(lines, label), f"the one screen: {label.strip()[:70]}")
     after = listing(os.path.join(ROOT, "logs"), os.path.join(ROOT, "results", "raw"))
     ok(after == before, f"nothing written under logs/ or results/raw/ ({len(after ^ before)} files differ)")
@@ -407,7 +420,7 @@ def main():
     # no gtimeout here (the Homebrew name is not under /usr/bin or /bin): the run links the stand-in timeout
     os.environ["PATH"] = os.pathsep.join([fakebin, "/usr/bin", "/bin", "/usr/sbin", "/sbin"])
     try:
-        code, lines = run_autopilot(ap, "--ddp", "fake-35", "--project", "p-1", "--bucket", "gs://b-1")
+        code, lines = run_autopilot(ap, "--ddp", "fake-35", "--project", "made-up-payer", "--bucket", "gs://made-up-files")
         c35 = f"{today}-dashboard-v1-pix-ddp-fake-35"
         rel35 = f"results/raw/{c35}-android"
         ok(code == 0, f"a PASS sitting: exit 0 (got {code}){'' if code == 0 else ': ' + ' | '.join(lines[-12:])}")
@@ -419,8 +432,8 @@ def main():
            "no gtimeout on PATH: the timeout found there linked as logs/autopilot/bin/gtimeout")
         bcalls = [json.loads(ln) for ln in open(os.path.join(top, "bench-calls.jsonl"))]
         ok(len(bcalls) == 2 and bcalls[0]["argv"][-1] == "--dry-run" and "--dry-run" not in bcalls[1]["argv"]
-           and all(c["project"] == "p-1" and c["bucket"] == "gs://b-1" for c in bcalls),
-           f"the plan, then the run: both bench matrix --ddp calls handed project p-1 and bucket gs://b-1 ({bcalls})")
+           and all(c["project"] == "made-up-payer" and c["bucket"] == "gs://made-up-files" for c in bcalls),
+           f"the plan, then the run: both bench matrix --ddp calls handed the two options ({bcalls})")
         s = json.load(open(os.path.join(top, rel35, "SESSION.json")))
         ok(s.get("admitted") is True and s.get("device_key") == "pix-ddp" and s.get("device_identifier") == "Fake 8a (DDP fake-35)"
            and s.get("cells") == "matrices/ddp-first-run.cells" and s.get("cells_with_records") == 1,
@@ -429,13 +442,20 @@ def main():
         ok(git(top, "rev-parse", "HEAD~1") == head0 and "results/summary/device-runs.csv" in files
            and all(f.startswith(rel35 + "/") or f == "results/summary/device-runs.csv" for f in files),
            f"the post's one commit: the sitting's dir and the summary ({len(files)} files)")
+        left = {"the commit": git(top, "log", "-p", "-1"), "SESSION.json": json.dumps(s)}
+        for folder, _, names in os.walk(os.path.join(top, "logs")):
+            for name in names:
+                with open(os.path.join(folder, name), errors="replace") as fh:
+                    left[name] = fh.read()
+        ok(len(left) > 4 and not [name for name, text in left.items() if "made-up-" in text],
+           f"the commit, SESSION.json, the ledger and the logs hold neither option's name ({[n for n, text in left.items() if 'made-up-' in text]})")
         sha = git(top, "rev-parse", "HEAD")
         for label in (f"=== autopilot: Fake 8a (DDP fake-35), key pix-ddp", f"sitting   OK — {rel35}",
                       "          Device Run sessions session-fake0001; 1 jobs", "check     PASS",
                       f"commit    {sha[:12]} on main (local), push: ", "summary   results/summary/device-runs.csv ",
                       f"page      skipped: no build.py in {no_page}",
                       "table     wrote DASHBOARD.md", "          this sitting's cells on it: measured 1",
-                      "red       regression: 2 series", "          1 of them slower, lower or with more memory by ./bench digest, 0 of these in this set of runs",
+                      "red       2 series", "          1 of them slower, lower or with more memory by ./bench digest, 0 of these in this set of runs",
                       "requests  retakes pending 1, bisect requests pending 1",
                       "retake 2026-10-15-pixel8a-gemma4e2b-gpu-short-chat: Pixel 8a Gemma 4 E2B GPU short-chat",
                       "scripts/engine_bisect.py is not in this checkout",
@@ -454,7 +474,7 @@ def main():
         led = open(os.path.join(state, "ledger.tsv")).read().splitlines()
         ok(led[-1].split("\t")[2:5] == ["pix-ddp", rel35, "OK"], f"the job's ledger line ({led[-1].split(chr(9))[2:5]})")
 
-        code, lines = run_autopilot(ap, "--ddp", "fake-35", "--project", "p-1", "--bucket", "gs://b-1")
+        code, lines = run_autopilot(ap, "--ddp", "fake-35", "--project", "made-up-payer", "--bucket", "gs://made-up-files")
         ok(code == 2 and has(lines, "holds a sitting already") and has(lines, "--suffix r2"),
            f"a second sitting the same day without --suffix: exit 2, the suffix named ({code})")
 

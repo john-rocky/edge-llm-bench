@@ -1,0 +1,8 @@
+# Galaxy S26, CPU, the reply to a 1,024-token prompt: Gemma 4 E4B, LiteRT-LM and llama.cpp in turns
+# The weekly list b2 has LiteRT-LM alone in this row on this phone: llama.cpp's Q4_K_M file is above the size limit that this bench
+# sets for the phone (models/tracked-models.json). UD-Q4_K_XL, made from the weights trained for 4 bits, is below it. This phone has
+# no record of that file yet: the list waits until nights-1225-s26-cpu-gemma.cells, which has it too, has run.
+# Three launches a row; the runner turns every second round.
+android llama.cpp unsloth/Qwen3-0.6B-GGUF short-chat anchor=1 runs=3 file=Qwen3-0.6B-Q4_K_M.gguf
+android litert-lm litert-community/gemma-4-E4B-it-litert-lm long-context-1024-gen256 backend=cpu cooldown=300 file=gemma-4-E4B-it.litertlm context-tokens=2048
+android llama.cpp unsloth/gemma-4-E4B-it-qat-GGUF long-context-1024-gen256 cooldown=300 file=gemma-4-E4B-it-qat-UD-Q4_K_XL.gguf context-tokens=2048 exclude-on=s26:memory-on-the-cpu-not-measured-yet

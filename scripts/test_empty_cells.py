@@ -21,10 +21,11 @@ import render_dashboard_html  # noqa: E402
 import render_leaderboard as board  # noqa: E402
 import set_aside  # noqa: E402
 import standings  # noqa: E402
+import version_trigger  # noqa: E402
 
 BIG = {"model_id": "litert-community/Qwen3-4B", "model_file": "qwen3_4b_mixed_int4.litertlm"}
-CODE = "pixel8a-8gb-4b-class-does-not-fit-swap-thrash"
-WORDS = "not measured on this phone since 7 October 2026, when its memory was full with a model of this size"
+CODE = "pixel8a-model-over-size-limit"
+WORDS = "this list skips models of this size on this phone"
 
 
 def row(device="Pixel 8a", runtime="litert-lm-gpu", speed=6.7, **extra):
@@ -56,7 +57,7 @@ class LeftOut(unittest.TestCase):
         self.assertEqual({code for code in reasons.LIST_ONLY if "measured" in reasons.reason_text(code)}, set())     # beside a number "not measured" is wrong
 
     def test_a_number_from_before_stays_with_the_reason_beside_it(self):
-        """Qwen 3 4B on the Pixel 8a's GPU, measured in September; the list leaves the row out there since October."""
+        """Simulate a measured cell that a later list excludes on this phone."""
         rows = [row(), row("SM-S942Q", speed=20.5)]
         with patch.object(board, "load", lambda name: rows if name == "device-runs.csv" else []), patch.object(board, "structural_exclusions", lambda: {}), \
              patch.object(board, "beside_tags", lambda: ({}, {})):
@@ -94,6 +95,8 @@ class Words(unittest.TestCase):
         self.assertGreater(len(codes), 4)
         # without its hyphens the name of a model or a count is no word: two more lists whose rows stand on a page
         codes |= {why for name in ("matrices/mac-weekly-v1.cells", "matrices/dashboard-uzu-v1-mac.cells") for why in of(name) if any(x.isdigit() or x.isupper() for x in why)}
+        # a newer release brings these into the lists by itself, so its landing may not be the first time that a test reads them
+        codes |= {version_trigger.NO_TIME, version_trigger.NO_FILE, version_trigger.NOT_NAMED}
         self.assertEqual({c for c in codes if c not in reasons.REASONS}, set())
         self.assertEqual(reasons.reason_text("a-code-of-its-own (exit 3)"), "a code of its own")
         self.assertEqual(reasons.reason_text("words as they are, 4-bit"), "words as they are, 4-bit")

@@ -67,7 +67,12 @@ expected old pin against the lock, Android registry, and Apple bootstrap.
 
 The command verifies the two Android archives, updates the pin files and matching
 Android LiteRT-LM rows in `matrices/*.cells`, and runs the matrix and anchor
-checks. `pin-bump-report.md` lists the command, row, patch, and device-output
+checks. The Windows PC and the Linux machine move in the same change: the command
+sets `windows_pins` in `windows/engine-pins.json`, and Linux follows the pin. It moves
+nothing while one of the two has no entry of the new release (`windows/engine-pins.json`,
+`ops/linux-engines.json`) or no run of it in `results/summary/device-runs.csv`, and names
+what is missing. One run is enough: a backend of the two without one is named and holds nothing. The way back is the reverse of that one commit: the tables follow the pin of
+their checkout, so a release that the pin left again stands only in the lines beside the pin. `pin-bump-report.md` lists the command, row, patch, and device-output
 reviews needed before rollout.
 
 ## Version trigger
@@ -100,6 +105,13 @@ in the file and named under `not_read`, never kept from an earlier run; the
 command then exits `1`. `--no-download` runs the pin writer in dry-run mode and
 fetches no llama.cpp archive.
 
+The Mac's lines get no newer release beside them yet: `MAC_PAIRS` in
+`scripts/version_trigger.py` is off, with the condition that switches it on, and
+`run --mac-pairs` does so for one run. For MLX Swift, and for a llama.cpp that no
+published Mac program holds, the run also needs the program that
+`scripts/build_mac_beside.py` built in this checkout. It enters it in
+`ops/beside-pins.json` with the lines, in the same patch.
+
 Exit codes are `10` for a new candidate or prepared request, `0` for no work or
 success, `1` for failed standalone checks, and `2` for errors or refusals.
 `run` exits `11` when it found a newer release that has nothing to ask a person
@@ -109,7 +121,10 @@ that keeps them out. A release whose builds could not be downloaded or checked
 gets no request either: one line, `failed: ...`, says why, the exit code is `2`,
 the other releases' requests are written, and the next run tries again.
 A llama.cpp build whose SHA-256 the `--upstream` file does not name is not
-entered: that is such a failure too. A run that is told to end removes its
+entered: that is such a failure too. When only the move of the LiteRT-LM pin
+cannot be made, the request is written with the lines beside alone, and
+`SUMMARY.md` says why. No later run completes it: delete its folder and run the
+trigger again. A run that is told to end removes its
 folders and says so in one `failed:` line; what a killed run left, the next one
 removes. A download ends with the run that started it.
 Each request contains `REQUEST.json`, `SUMMARY.md`, available `beside.patch` and
@@ -120,7 +135,9 @@ any other commit `apply` refuses and the request is prepared again. It also refu
 with exit code `3`, a part that turns a check red or whose checks did not all finish.
 Review and commit the staged beside change before applying the move at rollout.
 The two go on in this order, or the move alone: it then brings the beside
-change with it, and the files end the same.
+change with it, and the files end the same. `--part move` waits until the Windows PC
+and the Linux machine have measured the release beside the pinned one, as far as their
+lists run it, and says which of them has not.
 
 A LiteRT-LM release is measured on each platform as soon as that platform has all
 its bundles (Android needs `standard` and `pregpu`), whether or not the others
@@ -142,7 +159,11 @@ has to be put on a phone by hand: the evening step of the weekly job sends the
 builds, and each following night runs a list's pinned line and the line beside
 it one after the other. `SUMMARY.md` gives, for each phone, how many such lines
 it runs, the time they add to each list, the nights its week then takes, and
-the lines left out because a night or the week does not hold them. The time
+the lines left out because a night or the week does not hold them. On the Mac
+the lines of the weekly table and of the 1,024 / 256 list get their pair when `releases/index.json` names a
+published Mac program with the release ([docs/dashboard-cells-v1.md](../docs/dashboard-cells-v1.md),
+"Two Mac programs in one session"); until then the request says so, and a run
+after that release adds them. The time
 comes from the phone's job logs in the checkout (`logs/dashboard-job/`); on a
 computer without them `--lengths` reads the output of
 `scripts/hold_eta.py history <phone> --json` for each phone. `move.patch` takes
@@ -180,19 +201,31 @@ without a person, then ends. It can be started at any time and twice. Its state 
    releases. A runtime gets one new version a week: while one is beside the pin for less than seven days, a newer one waits.
    Of llama.cpp that is its newest named release or, when it has named none for seven days, its newest build that is a day
    old and has its files; several come out a day. `take` names the build that comes next, and that one does not wait.
+   A new LiteRT-LM release brings llama.cpp's newest build along within a day, once: it does not wait, a
+   named release does not wait for it, and the next newest build does.
    A version that was taken out leaves its week to one more, which may land the same day; when that one is taken out too,
    the next waits until the week is over. After a `drop`, `beside_auto` off is what keeps the next one away.
 2. It prepares the request with `scripts/version_trigger.py`, on the page host where `ops/local-paths.json` names one.
 3. It puts the lines beside the pin onto main, in one commit, when a person approved the request or the switch
    `beside_auto` is on in this checkout's own `ops/autopilot/switch.local.json`. The switch covers less than a person
    can: every check of the workflow ran and passed (one that is red by chance, with the lines or without them, counts for
-   nothing), and the change adds lines with `beside=` and that release's own builds, nothing else. No pinned line, pin,
+   nothing; one that needs a Mac may be red on another computer, with the lines and without, when `needs-a-mac` in
+   `.github/release-checks.tsv` has it, and is named; so may one that needs PowerShell where there is none, `needs-powershell`),
+   and the change adds lines with `beside=` and that release's own builds, nothing else. No pinned line, pin,
    build of another release or ranking changes. A pin moves only by a person's word. The switch is `true`, or a list of
    names: `["android"]`, `["android:pixel8a", "windows"]`; the platforms are android, iphone, mac, windows and linux, and a
    phone is its key in `ops/dashboard-v1/schedule.json`. A phone that is not named stands in the `exclude-on=` of each new
    line. A longer list counts from the next version on, or for this one after `drop` and `retry`. A name that is not known
    lands nothing, and the line in the ledger says so. Lines that need a step by hand before the push (the Mac's) are a
    request of their own, with a person's word, once the phones' lines are on main.
+   A check that is red on main itself does not keep the lines off when it shows the same cases with them, or fewer, and
+   named all that is red in it both times: `SUMMARY.md` has it with its cases, and the morning check says once that main
+   is red. One that shows another case with the lines, or that broke off before its end, does. So does one that the
+   nights rely on (`always-holds` in the same file: the lists, the plan of a night, the time limits, the post) or that reads
+   the weekly lists.
+   The test of the weekly job takes longest: it runs as one check for each group of cases that it names (`IN_GROUPS` in
+   `scripts/version_trigger.py`). A check that used more than 70 % of the time a check may take is named once in the morning
+   check, with its numbers, and holds nothing.
 4. Main moves all day. Commits that touch only `results/` change nothing. After any other commit the patch is made again:
    the same bytes keep their word and are checked again there, other bytes are a new request.
    The checkout the nights use follows a landing, unless the weekly job would not start with what is on main then.
@@ -200,17 +233,33 @@ without a person, then ends. It can be started at any time and twice. Its state 
    `ops/dashboard-v1/schedule.json`), and sends the builds they name; a night reads them again and leaves out a whole
    list that names a build the phone does not have. So from 20:25 until a quarter of an hour after the night's last
    phone firing nothing lands. The line says from when on, and which night is the first.
+   A night runs from noon to noon, however many lists ran in it.
 5. It takes the lines out again when the new version gave no record on any phone in its first two nights, or when its
-   build kept a phone's list from running on two nights. `drop` does the same by hand; the words of its `--why` stand in
-   the commit message on main. The lists are then the old bytes again. Builds that the landing entered go too, unless a
-   record names them.
+   build kept a phone's list from running on two nights. A computer's lines go, and the other places keep theirs, when the
+   version gave no good run on the first two days there and `results/summary/beside-failures.csv` says that it failed.
+   One model that fails on two days while others run keeps its line, and the morning check says so once. Before that it reads GitHub's own run of its commit. A step of a
+   job that runs on a Mac, or one that could not run where the checks ran, green on the commit before and red here, runs once more there; when it is red again the lines
+   go out. For whatever else is red they stay, and a person is told once, with the address of the run. A job that met its
+   time limit is no answer: the lines stay, and the evening says so. One that was cancelled, or that GitHub had no machine
+   for, is none either: the run of a later commit counts then, which has the lines too. Without one GitHub is asked to run
+   that job again, three times at most and ten minutes apart; then the morning sheet says once that it has not run yet.
+   `drop` takes lines out by hand;
+   the words of its `--why` stand in the commit message on main. The lists are then the old bytes again. Builds that the
+   landing entered go too, unless a record names them.
 6. When every phone has its pairs, `NUMBERS.md` in the request compares the two versions per phone and model, by the
    rule of `scripts/changed.py`. The word about the pin is asked with it. A number that is slower on one night only is
    measured on one more night first.
    A phone's week does not always have the time for every line of a new version. The lines of its first table on the page
    come first, then the others in the order of its lists. What had no time stands in `logs/releases/WANTED.tsv`, both rows
    word for word, for seven days from its first night, for runs in a phone's free hours
-   (`release_road.wanted(checkout, phone, day)`).
+   (`release_road.wanted(checkout, phone, day)`). Another program writes its pairs into a file of its own beside it,
+   `WANTED-<name>.tsv` in the same form.
+   A phone without room for what the new lines write runs its lists without them, which says nothing about the version.
+   After three such nights in a row the morning check says so once, with how much room is missing.
+   When the pin's move could not be written yet, because a program of the version is not on record, the road says so and
+   asks for the move alone whenever main has changed, until it is there.
+   The pin moves for every device in one commit. So the word about it is not asked while a computer has no program of the
+   version or has never run it: the line names what is missing, and after seven days a person is told.
 7. The last step is the comparison on the page. Until a build of the page holds it, the line says which link is missing.
 
 A LiteRT-LM release that only some platforms have starts for those at once. When more platforms have it, the same
@@ -225,7 +274,9 @@ each platform that gets newer ones. While the newer one waits for its checks, a 
 one go on.
 
 Lines that a person put onto main are followed like the road's own, and are never taken out by themselves: the ledger line
-says so when they should go, with the command.
+says so when they should go, with the command. The next tick books them without running the checks, and names the commit that
+brought them; what they are is computed on main as it is, without them. A new version never waits for them: it is taken first, and they have no week of their own. Such a release is
+complete as it stands, also when only a part of its lines was put there: nothing is added to it.
 
 The Windows PC gets a round of its own when the switch names it and the release's program is on record in
 `windows/engine-pins.json`. A program that comes days later brings its lines then; nothing waits for it. The Linux machine gets
@@ -246,7 +297,12 @@ Keys of the untracked `ops/local-paths.json`, all optional:
 | Key | What it names |
 |---|---|
 | `page_host`, `page_host_dir` | the machine that prepares and checks, by ssh, and a folder there; without them it runs here |
-| `page_host_quiet` | a file there: while it exists nothing starts |
+| `page_host_quiet` | a file there: while it exists nothing starts. While the checks run it holds a line of theirs, which goes at their end |
+| `quiet_hours` | a file there with the hours in which something is measured, a line `START END words` each, in seconds since 1970: the checks begin only when none of them meets their own time. They add a line of their own that begins with `#`, for people only |
+| `quiet_mark` | a file there that exists while something is measured. For either of the two the checks end at once, a minute and a half before a booked hour at the latest, and begin again when they can |
+| `checks_host` | a computer that is asked for the checks before the page host, with the same folders and files. It gets a clone of this repository and the lengths of the phones' runs, nothing else. When the checks had to end there for a measurement, they begin again on the page host |
+| `checks_free_gb` | so much memory has to be free before the checks begin; without it nobody looks |
+| `checks_host_minutes`, `checks_minutes` | how long the checks take on `checks_host` (60 without it) and on the page host (240) |
 | `checks_at_once` | how many steps of the checks run side by side there, a number from 1 to 64; without it one after the other |
 | `mac_timing_lock` | a file here: while it holds a line, git and the reading of numbers wait |
 | `pending_moves` | a folder of prepared pin moves: `NAME.ready` with the lines `patch FILE` and, when it has a day, `monday YYYY-MM-DD` (or a JSON object of the two), and `NAME.landed` or `NAME.restored` once it is on main or taken back |

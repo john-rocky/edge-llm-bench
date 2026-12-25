@@ -234,7 +234,7 @@ class PromptClock(unittest.TestCase):
 
 
     def test_the_effect_of_a_second_pass_never_passes_the_engines_own_clock(self):
-        # a first pass that might be up to 2.17 times as fast after a full one: by the clock that was counted with, the engine's
+        # a first pass that might be up to 1.40 times as fast after a full one: by the clock that was counted with, the engine's
         ours = number("android", "litert-lm-gpu", [1000] * 3, step=250, cold=True)
         best = board._ends("android", NATIVE, ours, "prefill_tps", number("android", "executorch-vulkan", [1700] * 3))[2][0]
         self.assertAlmostEqual(best, 1000 * board.FIRST_TO_FULL["android", "GPU"]["prefill_tps"][1])

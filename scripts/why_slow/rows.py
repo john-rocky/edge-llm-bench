@@ -1,6 +1,6 @@
 """A row's name -> the stored run behind it.
 
-A name is a record file, a value of the csv's `source` column, or words: "Pixel 8a litert-lm-cpu Qwen3-0.6B
+A name is a record file, a value of the csv's `source` column, or words: "SM-S942Q litert-lm-cpu litert-community/Qwen3-0.6B Qwen3-0.6B_dynamic_wi4b32_afp32.litertlm
 long-context-1024-gen256". Every word has to occur in the row. Words that fit more than one configuration are not guessed
 at: the names that fit are printed and nothing runs.
 """

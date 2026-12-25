@@ -42,6 +42,7 @@ which configurations the published runs used.
 
 | key | meaning |
 |---|---|
+| `beside=<tag>` | a newer release measured beside the pinned line in the same session, with a slot of its own ([docs/dashboard-cells-v1.md](../docs/dashboard-cells-v1.md), "A newer release beside the pinned row"). On the Mac a `litert-lm`, `llama.cpp` or `mlx-swift` line with it stands right after its pinned line and runs a second program (`./bench setup mac --beside <tag>`, for MLX Swift `python3 scripts/build_mac_beside.py <version> --register`) |
 | `runs=N` | process-launch run count for this cell (default: runner's `RUNS`, 4) |
 | `context-tokens=N` | forwarded to the harness `--context-tokens` |
 | `max-tokens=N` | forwarded to the harness `--max-tokens` |
@@ -57,6 +58,7 @@ which configurations the published runs used.
 | `drafter=on\|off` | Android `litert-lm` / `llama.cpp` and Mac `litert-lm` text rows: the same row twice, with and without a small helper model that guesses the next tokens for the large one to check (speculative decoding, MTP). Both rows stand in one file and differ in this word alone; the list check refuses a single half, a task with forced token counts, an engine build without the switch and a file that holds no helper model (`models/drafters.json`, written by `scripts/drafters.py`). Both take the likeliest token each time (LiteRT-LM `--sampler_top_k=1`, llama.cpp `--temp 0`). The records' runtime ends in `-drafter-on` / `-drafter-off`, so neither is pooled or ranked with the row without the word, and a run whose log does not show the helper model at work counts nowhere. Why the other runtimes have no such row: `NO_DRAFTER` in `scripts/validate_cells.py` |
 | `drafter-file=<name>` | with `drafter=` on Android `llama.cpp` rows: the helper model's GGUF in the same Hub repository, where it is a file of its own (`mtp-gemma-4-E2B-it.gguf`). It is sent to the phone for the `on` row only |
 | `adapter=igpu` | `windows` `litert-lm` `backend=gpu` rows only: the GPU the row asks Windows for, when it is not the one the engine takes by itself (the discrete one). `igpu` = the integrated GPU, through Windows' per-app graphics preference (`GpuPreference=1;` on the tool's exe; `windows/run_job.ps1` sets it before each run and removes it after). Arm identity: the records carry `litert-lm-gpu-igpu`, each keeps the GPU its run's log selected (`conditions.gpuAdapter`), and a run whose log names another GPU, or that ran without its value, is not counted (`windows/README.md` "Two GPUs") |
+| `cpu-threads=N` | `windows` `litert-lm` `backend=cpu` rows: the tool gets `--num_cpu_threads=N`. Without it the engine takes its own count, 4. The records carry the arm `litert-lm-cpu-threads<N>`, and a run whose log states another count is flagged `cpu-threads-mismatch` |
 | `thinking=off\|model-default` | Mac `uzu` reasoning mode; part of capture identity, stamped in each record; default `model-default` |
 | `recipe=<name>` | required for Mac `uzu`: converter/publisher recipe, e.g. `lalamo-d1cfe68e-bfloat16-default`, `lalamo-d1cfe68e-qwen3-4b-mlx-affine-4bit-gs64` or `Mirai-M`; bare bit counts are rejected. `file=` names an own-export directory under `UZU_MODEL_DIR`. Android `tts-rtf-*` rows: the graph set beside the talker — absent = the sample's default set, `mtp-folded-int8-codec-split` = the repo's fast graphs (`docs/tts-rtf-v1.md` "Fast-graph recipe row") |
 
@@ -87,12 +89,14 @@ which configurations the published runs used.
   tiny, Parakeet TDT 0.6B v3, Qwen3-ASR-0.6B × litert-lm cpu / gpu on the Mac, Android and the iPhone)
   plus the reference benchmark for the Mac runs; the task family, its audio set and the
   instrument (LiteRT-LM `main` `omni/asr` CLI) are defined in `docs/asr-rtf-v1.md`.
-- `dashboard-text-v1-android-{t,a,b1,b2}.cells` split the Android rows for storage
+- `dashboard-text-v1-android-{t,qwen06,qwen17,e2b,qwen4b-short,qwen4b-long,b2}.cells` split the Android rows for storage
   or time limits. The job can rotate pushed copies between files.
 - `dashboard-text-v1-ios-{t,b,a}.cells` and `dashboard-text-v1-mac-{t,u,b,a}.cells` split the iPhone 18 Pro and M4 Max
   sets into one session per file. On each platform, part t covers the 2026-12-19
   additions (the Mac's two large models: part u). Every split starts with the parent set's session anchor and keeps
   the parent's rows byte-identical and in order.
+- `iphone-beside-v1.cells` — the short list for an engine's new version beside the pinned one on the iPhone
+  (scripts/iphone_beside.py takes the rows of the engine that differs; no `beside=` on ios rows).
 - `vl-response-v1.cells` — the vision-language response-time cells (SmolVLM2-500M,
   LFM2.5-VL-450M / 1.6B int4 fixB, InternVL3-1B, Qwen2-VL-2B, Gemma 4 E2B ×
   litert-lm cpu / gpu on the Mac and Android): one pinned CC0 image + one prompt through

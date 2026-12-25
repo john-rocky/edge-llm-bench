@@ -60,17 +60,15 @@ launches; PROVENANCE.md "Host") — every launch's foreign-process list is in it
 
 ## Findings
 
-1. **The LFM2.5-VL vision encoder does not compile on any GPU delegate, because the export
-   carries a `RESIZE_BILINEAR` over a constant tensor** — it is a property of the bundles, not of
-   Metal (the CLI's WebGPU path) or of this commit. Both `_int4_fixB` files and the stock `LFM2.5-VL-450M_int4` fail the
+1. **On this Mac the GPU delegate rejects the LFM2.5-VL vision encoder.** Its
+   `RESIZE_BILINEAR` takes a constant tensor where this delegate requires a runtime input. Both `_int4_fixB` files and the stock `LFM2.5-VL-450M_int4` fail the
    same way (`probes/`, four controls, 14:5x JST): text on Metal (the CLI's WebGPU path) + vision on the CPU **works**
    (TTFT 0.06 s, "A kitten with brown eyes is laying on a gray couch."), text on the CPU + vision
    on Metal (the CLI's WebGPU path) fails identically, so the vision encoder is the single failing component; the released
    pip CLI 0.17.1 reproduces it with `--vision-backend gpu` and, with no vision flag, silently runs
    the vision encoder on the CPU (the bundle's configured value) — which is what the card's macOS
-   "GPU" rows and the Android GPU rows measured (2026-08-13:
-   the same encoder refused the Pixel 8a OpenCL delegate, Mac Metal 2.1.6 and the
-   CLiteRTLM-mac runtime; "text-GPU + vision-CPU cascade"). The op: litert-torch's
+   "GPU" rows measured. The August 13 check with CLiteRTLM-mac
+   also found that the vision encoder failed to compile on Mac Metal 2.1.6. The op: litert-torch's
    `model_ext/lfm2_vl/patch.py` `resize_positional_embeddings` bilinear-interpolates the SigLIP2
    position-embedding table to the fixed 512-pixel patch grid inside the traced graph, so the
    `.tflite` holds a resize whose only input is a constant; the GPU delegate's

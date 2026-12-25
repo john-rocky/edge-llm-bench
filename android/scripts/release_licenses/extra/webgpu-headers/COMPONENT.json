@@ -1,0 +1,12 @@
+{
+ "name": "webgpu-headers",
+ "version": "a1dc77409bb2b8bd80540cbf4b8db219e123e909",
+ "source": "https://github.com/webgpu-native/webgpu-headers",
+ "licence": "BSD-3-Clause",
+ "found": "libwebgpu_dawn.so",
+ "note": "libwebgpu_dawn.so records no version. It holds code that came to Dawn on 2026-10-07, so it is that version or a later one. The text is the one at the commit named here, which Dawn 47996901d43199f8ef87e8c197d4cc26f2431f11 (2026-10-07) pins.",
+ "when": {
+  "library": "libwebgpu_dawn.so"
+ },
+ "read_for": "6cc2c8e053ac740538033a3e0ce58fa788c5b929ca947a9a6e4fd5020336cdd9"
+}

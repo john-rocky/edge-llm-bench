@@ -7,9 +7,9 @@
 #   mac     backend=cpu    -> onnxruntime-genai-cpu     pip onnxruntime-genai 0.17.1 + onnxruntime 1.30.0
 #           backend=webgpu -> onnxruntime-genai-webgpu  + onnxruntime-ep-webgpu 0.4.0 (plugin EP, Dawn on Metal)
 #           scripts/ortgenai_mac.py in its venv (ORTGENAI_PYTHON, default ~/.venvs/ortgenai-0.17.1)
-#   android backend=cpu    -> onnxruntime-genai-cpu     release AAR 0.17.0 + Maven onnxruntime-android 1.30.0
-#           (android/engine-pins.json "onnxruntime-genai" "0.17.0"; the AAR is CPU-only), ortgenai_run in
-#           /data/local/tmp/llmbench/ortgenai-0.17.0-p2/ (android/README.md)
+#   android backend=cpu    -> onnxruntime-genai-cpu     release AAR 0.17.0 + Maven onnxruntime-android 1.32.0
+#           (android/engine-pins.json "onnxruntime-genai" "0.17.0-ort1.32.0"; the AAR is CPU-only), ortgenai_run in
+#           /data/local/tmp/llmbench/ortgenai-0.17.0-p2-ort1.32.0/ (android/README.md)
 #   ios     backend=cpu    -> onnxruntime-genai-cpu     release XCFramework 0.17.0 (CPU-only), the app's
 #           ONNXRuntimeGenAIRuntime (ios/BenchmarkApp/scripts/fetch_ortgenai_xcframework.sh); the app
 #           fetches each folder at the commit in its catalog (ModelCatalog.onnxRuntimeGenAIRevisions =
@@ -82,8 +82,8 @@ android onnxruntime-genai google/gemma-4-E2B-it short-chat backend=cpu cooldown=
 android onnxruntime-genai google/gemma-4-E2B-it long-context-1024-gen256 backend=cpu cooldown=300 context-tokens=2048 exclude=no-published-genai-model-official-builder-routes-gemma4-to-moe
 
 # --- Qwen3-4B ---
-android onnxruntime-genai onnx-community/Qwen3-4B-ONNX short-chat backend=cpu cooldown=300 file=onnxruntime/cpu_and_mobile/cpu-int4-kld-block-128 revision=98ddba15d05dede4435afb63f13280abcdbc2a48 context-tokens=2048 exclude-on=pixel8a:pixel8a-8gb-4b-class-does-not-fit-swap-thrash
-android onnxruntime-genai onnx-community/Qwen3-4B-ONNX long-context-1024-gen256 backend=cpu cooldown=300 file=onnxruntime/cpu_and_mobile/cpu-int4-kld-block-128 revision=98ddba15d05dede4435afb63f13280abcdbc2a48 context-tokens=2048 exclude-on=pixel8a:pixel8a-8gb-4b-class-does-not-fit-swap-thrash
+android onnxruntime-genai onnx-community/Qwen3-4B-ONNX short-chat backend=cpu cooldown=300 file=onnxruntime/cpu_and_mobile/cpu-int4-kld-block-128 revision=98ddba15d05dede4435afb63f13280abcdbc2a48 context-tokens=2048 exclude-on=pixel8a:pixel8a-model-over-size-limit
+android onnxruntime-genai onnx-community/Qwen3-4B-ONNX long-context-1024-gen256 backend=cpu cooldown=300 file=onnxruntime/cpu_and_mobile/cpu-int4-kld-block-128 revision=98ddba15d05dede4435afb63f13280abcdbc2a48 context-tokens=2048 exclude-on=pixel8a:pixel8a-model-over-size-limit
 
 # --- Gemma 4 E4B ---
 android onnxruntime-genai google/gemma-4-E4B-it short-chat backend=cpu cooldown=300 context-tokens=2048 exclude=no-published-genai-model-official-builder-routes-gemma4-to-moe

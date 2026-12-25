@@ -1,0 +1,12 @@
+{
+ "name": "UTF functions in RE2",
+ "version": "as in RE2 927f5d53caf8111721e734cf24724686bb745f55",
+ "source": "https://github.com/google/re2/blob/927f5d53caf8111721e734cf24724686bb745f55/util/rune.cc",
+ "licence": "as stated in the text below",
+ "found": "litert_lm_advanced_main, litert_lm_main",
+ "when": {
+  "tags": [
+   "v0.21.0"
+  ]
+ }
+}

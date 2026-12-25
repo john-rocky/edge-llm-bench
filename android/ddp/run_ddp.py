@@ -149,8 +149,7 @@ def device_entry(device_id):
         raise SystemExit(f"{device_id}: cpucapWaitSeconds {wait!r} in {os.path.relpath(DEVICES, ROOT)} "
                          "is not a whole number of seconds >= 0")
     entry["cpucapWait"] = wait
-    # rough speeds for the time estimate, a phone without its own: those of the slowest phone here
-    entry["speeds"] = entry.get("speeds") or devices["akita-35"]["speeds"]
+    entry.setdefault("speeds", turns.DEFAULT_SPEEDS)
     return entry
 
 
@@ -500,7 +499,7 @@ def elapsed_basis(cell, stem, identifier, tag, expect, held=None):
         return max(mine), f"max of {len(mine)} local {identifier} runs at {tag}"
     if found:
         return max(e for _, e in found), f"max of {len(found)} local Android runs at {tag}"
-    return round(expect, 1), f"no local run at {tag}: from the phone's speeds in android/ddp/devices.json"
+    return round(expect, 1), f"no local run at {tag}: from planning rates (device entry or shared defaults)"
 
 
 def capture_names(cells):
@@ -768,7 +767,7 @@ def plan(cells_file, device_id, campaign, args):
             cell, arm, model_push["bytes"], dev["speeds"], [core, core2] if two_launch else None,
             run_cell.PASSES if two_pass else 2 if regime == "warm" or run_cell.context_prompt(rt, cell["task"], ctx) else 1)
         if opts.get("turns"):
-            elapsed, basis = round(sum(expect), 1), "the phone's speeds in android/ddp/devices.json"
+            elapsed, basis = round(sum(expect), 1), "planning rates (device entry or shared defaults)"
         else:
             elapsed, basis = elapsed_basis(cell, stem, dev.get("identifier"), release, sum(expect), held)
         if two_pass:    # from here on with the rest between the passes, which elapsed is without
@@ -938,7 +937,7 @@ def turns_job(cells, label, campaign, held=None):
                       "backend": label_value(one("backend")), "engine": label_value(one("engineTag")),
                       "turns": label_value(label)},
            "estimate": {"elapsedSeconds": round(sum(sum(c["expectSeconds"]) for c in cells), 1),
-                        "basis": "the phone's speeds in android/ddp/devices.json", "jobSeconds": seconds,
+                        "basis": "planning rates (device entry or shared defaults)", "jobSeconds": seconds,
                         **({"clockWaitSeconds": waits} if clocked else {}), "overTimeout": seconds > timeout}}
     for c in cells:
         c["executionTimeout"] = timeout

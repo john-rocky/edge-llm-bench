@@ -1,0 +1,5 @@
+{
+ "runtime/components/preprocessor/pil_resize*": "Pillow: release_licenses/extra/pillow",
+ "runtime/util/zip_readonly_mem_file*": "minizip's iomem_simple.c, zlib licence: no notice in a binary",
+ "runtime/components/top_k_webgpu_sampler.cc": "Google's own ML Drift"
+}

@@ -1,0 +1,29 @@
+===ENGINE_OUTPUT===
+INFO: [gpu_registry.cc:148] Dynamically loaded GPU accelerator(libLiteRtGpuAccelerator.so) registered.
+max_tokens: 2048
+I0000 00:00:1792000000.000000   20000 litert_lm_lib.cc:100] Running single-turn conversation
+<think>Plan A</think>First example.
+I0000 00:00:1792000000.000001   20000 litert_lm_lib.cc:429] Captured model output: <think>Plan A</think>First example.
+I0000 00:00:1792000000.000001   20000 litert_lm_lib.cc:429] BenchmarkInfo:
+  Time to first token: 0.4 s
+  Prefill Turns (Total 1 turns):
+    Prefill Turn 1: Processed 9 tokens in 300ms duration.
+      Prefill Speed: 30.00 tokens/sec.
+  Decode Turns (Total 1 turns):
+    Decode Turn 1: Processed 256 tokens in 8.0s duration.
+      Decode Speed: 32.00 tokens/sec.
+I0000 00:00:1792000000.000000   20000 litert_lm_lib.cc:100] Running single-turn conversation
+<think>Plan B</think>Second example.
+I0000 00:00:1792000000.000001   20000 litert_lm_lib.cc:429] Captured model output: <think>Plan B</think>Second example.
+I0000 00:00:1792000000.000001   20000 litert_lm_lib.cc:429] BenchmarkInfo:
+  Time to first token: 0.35 s
+  Prefill Turns (Total 1 turns):
+    Prefill Turn 1: Processed 9 tokens in 250ms duration.
+      Prefill Speed: 36.00 tokens/sec.
+  Decode Turns (Total 1 turns):
+    Decode Turn 1: Processed 240 tokens in 6.0s duration.
+      Decode Speed: 40.00 tokens/sec.
+I0000 00:00:1792000000.000001   20000 litert_lm_lib.cc:429] Aggregated BenchmarkInfo (median of 2 iterations):
+  Time to first token: 0.375 s
+      Decode Speed: 36.00 tokens/sec.
+EXIT_CODE=0

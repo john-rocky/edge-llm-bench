@@ -1,0 +1,67 @@
+# What a check of .github/workflows/data-pipeline.yml means for a new release whose lines the switch `beside_auto` may put onto main
+# (scripts/release_road.py; releases/README.md). Both lists are closed: what stands in none of them holds the lines when it did not run.
+#
+# list <tab> step <tab> reason        the step as the first line of its `run:` in the workflow; one that is no step there holds the lines
+# needs-a-mac: the step may be red on a computer that is no Mac. GitHub runs it on one after the push.
+# needs-powershell: the same for one that needs PowerShell 7, on a computer that has none.
+# always-holds: red on main itself, it holds the lines, whatever its cases are. Two kinds of steps stand here. The nights rely on the
+#   first ones: the lists, the plan of a night, the time limits, the post. The others read the weekly lists.
+#
+# A new step finds its place by one question: does it read the weekly lists themselves, the files that new lines are written into (the
+# lists of ops/dashboard-v1/schedule.json)? Yes: always-holds, because a case that is red on main could hide what the lines do in the same
+# case. No, it plays its nights with lists of its own: neither list, and red on main itself it holds nothing while it shows the same
+# cases or fewer.
+
+needs-a-mac	python scripts/test_ortgenai_mac.py	it builds and starts a program for macOS
+needs-a-mac	bash scripts/test_engine_clock.sh	it compiles Swift against Apple's own libraries
+needs-a-mac	bash scripts/test_mlx_native_prefill.sh "$RUNNER_TEMP/mlx-swift-lm"	it compiles Swift against Apple's own libraries
+needs-powershell	python scripts/windows_week_selftest.py --jobs 8	it runs the scripts of the Windows computer
+needs-powershell	python scripts/windows_week_others_selftest.py --jobs 8	it runs the scripts of the Windows computer
+always-holds	python scripts/validate_cells.py matrices/*.cells	the lists: a line that the runners cannot read costs its whole list
+always-holds	python scripts/validate_cells.py --check-builds	the lists: a line may name only a build that is on record
+always-holds	python scripts/test_phone_limits.py	the lists: a file above the size limit this bench sets for a phone needs an exception
+always-holds	python scripts/dashboard_job_selftest.py	the plan of a night, what is sent to a phone, and the time limits
+always-holds	python scripts/test_beside_nights.py	the plan of a night in which a newer release is sick, slow or not there
+always-holds	python android/bench/selftest.py	the runner on the phone, and the time limit of a launch
+always-holds	python android/bench/test_beside_guard.py	the time limits that keep a newer release from costing the pinned rows their launches
+always-holds	python scripts/dashboard_post_selftest.py	the post: what of a night goes onto main
+always-holds	python scripts/session_check_selftest.py	the post: which sitting it may take
+always-holds	python scripts/dashboard_job_forward_selftest.py	the lists that a night reads are those of the newest main
+always-holds	python scripts/version_trigger_selftest.py	it writes the lines, and says what the checks say of them
+always-holds	python scripts/release_road_selftest.py	it puts the lines onto main and takes them out again
+always-holds	python scripts/release_road_2_selftest.py	the other half of these cases
+always-holds	python scripts/model_list.py check	it reads the weekly lists
+always-holds	python scripts/validate_cells.py --check-rungs b a c g k	it reads the weekly lists
+always-holds	python scripts/model_list_selftest.py	it reads the weekly lists
+always-holds	python scripts/test_track.py	it reads the weekly lists
+always-holds	python scripts/test_long_inputs.py	it reads the weekly lists
+always-holds	python scripts/test_list_builds.py	it reads the weekly lists
+always-holds	python scripts/test_newer_files.py	it reads the weekly lists
+always-holds	python scripts/render_leaderboard.py	it reads the weekly lists
+always-holds	python scripts/render_dashboard.py --check	it reads the weekly lists
+always-holds	python scripts/test_render_rules.py	it reads the weekly lists
+always-holds	python scripts/test_same_state.py	it reads the weekly lists
+always-holds	python scripts/test_same_answer.py	it reads the weekly lists
+always-holds	python scripts/test_stored_reply.py	it reads the weekly lists
+always-holds	python android/bench/test_longctx.py	it reads the weekly lists
+always-holds	python android/bench/test_longctx1024.py	it reads the weekly lists
+always-holds	python android/bench/test_script_settings.py	it reads the weekly lists
+always-holds	python android/bench/test_two_pass.py	it reads the weekly lists
+always-holds	python android/bench/test_phone_settings.py	it reads the weekly lists
+always-holds	BENCH_ANDROID_BIN_DIR="$RUNNER_TEMP/android-bin" python android/ddp/selftest.py	it reads the weekly lists
+always-holds	python scripts/test_launch_replies.py	it reads the weekly lists
+always-holds	python scripts/switches_selftest.py	it reads the weekly lists
+always-holds	python scripts/cloud_week_import_selftest.py	it reads the weekly lists
+always-holds	python scripts/test_compare.py	it reads the weekly lists
+always-holds	python scripts/test_compare_extra.py	it reads the weekly lists
+always-holds	python scripts/run_windows_matrix_selftest.py	it reads the weekly lists
+always-holds	python scripts/test_iphone_store.py	it reads the weekly lists
+always-holds	python scripts/test_litertlm_npu_mac.py	it reads the weekly lists
+always-holds	python scripts/test_pin_bump.py	it reads the weekly lists
+always-holds	python scripts/test_pin_watch.py	it reads the weekly lists
+always-holds	python scripts/test_linux_week.py	it reads the weekly lists
+always-holds	python scripts/test_weekly_starts.py	it reads the weekly lists
+always-holds	python scripts/repeat_moved_selftest.py	it reads the weekly lists
+always-holds	python scripts/test_side_by_side.py	it reads the weekly lists
+always-holds	python scripts/gap_fill_selftest.py derive page_day page_clone classes jobs tasks monthly file_tokens no (cut)	it reads the weekly lists
+always-holds	python scripts/test_iphone_beside.py	it reads the weekly lists

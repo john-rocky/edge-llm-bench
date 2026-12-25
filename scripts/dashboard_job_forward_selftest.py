@@ -6,6 +6,7 @@
 The real command runs in a small checkout of its own whose origin is a bare repository here; no phone, no network."""
 import contextlib
 import csv
+import datetime
 import fcntl
 import importlib.machinery
 import importlib.util
@@ -23,6 +24,7 @@ from types import SimpleNamespace
 from unittest import mock
 
 import dashboard_job
+import night_plan
 import dashboard_post
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -63,8 +65,10 @@ LAST = 900      # seconds: what has not come by then does not come; a busy compu
 
 
 def measured(where, name):
-    """A sitting's run, a quality report and a verdict NAME, and the files built from all that lies there, as ./bench matrix leaves them."""
+    """A sitting's run, a newer release that failed beside it, a quality report and a verdict
+    NAME, and the files built from all that lies there, as ./bench matrix leaves them."""
     put(where / f"results/raw/{name}/app-path-android/run1.json", json.dumps(dict(RUN, id=name, task=f"chat-{name}")))
+    put(where / f"results/raw/{name}/app-path-android/FAILURES.txt", f"litert-lm-cpu a/model chat-{name} beside=v2 rc=139\n")
     put(where / f"results/quality/{name}.json", json.dumps(dict(mode=name, results=[], n=1, ok=1)))
     put(where / f"results/regression-reports/{name}/verdicts.json", json.dumps(dict(verdicts=[dict(cell=name)])))
     build(where)
@@ -147,6 +151,140 @@ class World:
         return list(csv.DictReader(path.open(encoding="utf-8"), delimiter="\t")) if path.exists() else []
 
 
+def after_the_evening(temp, case):
+    """The firings after an evening step stay on its commit: no phone has the builds that a newer one names."""
+    w = World(temp, "evening")
+    now, folder = datetime.datetime.now(), w.top / "logs/dashboard-job"
+    schedule = json.loads((w.other / "ops/dashboard-v1/schedule.json").read_text(encoding="utf-8"))
+    schedule["evening_send"] = {"from": f"{now - datetime.timedelta(minutes=2):%H:%M}", "until": f"{now + datetime.timedelta(hours=3):%H:%M}"}
+    put(w.other / "ops/dashboard-v1/schedule.json", json.dumps(schedule, indent=1) + "\n")
+    tip = w.land("An evening window")
+    night = ("auto", "--only", "s26", "--once", "--no-retake")
+    fire = lambda *args: w.fire(*args, PATH="/usr/bin:/bin")        # noqa: E731 - no adb: nothing is plugged in here
+    note = lambda phone: json.loads((folder / f"night-plan-{phone}.json").read_text(encoding="utf-8"))      # noqa: E731
+    fire()
+    mine, pins = note("s26"), git(w.top, "log", "-1", "--format=%H", "--", *dashboard_job.PIN_FILES)
+    assert w.head == tip == mine["commit"] and mine["pins"]["commit"] == pins and len(mine["firings"]) == 2, mine
+    assert datetime.datetime.fromisoformat(mine["pins"]["on_main_at"]).tzinfo and mine["until"][:10] > mine["at"][:10], mine
+    case("the evening step notes its commit, the version pins and the firings that follow it")
+    out, rc = fire(*night)
+    assert w.head == tip and "which the phones were made ready for" in out and "made ready" not in w.ledger()[-1]["reason"], (out, w.ledger()[-1])
+    case("with nothing newer on main a firing of the night has nothing to say")
+    file = w.other / "android/engine-pins.json"
+    file.write_text(file.read_text(encoding="utf-8") + "\n", encoding="utf-8")
+    newer = w.push("CODE AFTER THE EVENING")
+    out, rc = fire(*night)
+    said = w.ledger()[-1]["reason"]
+    assert w.head == tip and "CODE AFTER THE EVENING" not in out and "stayed behind" not in said, (out, said)
+    assert said.endswith(f"; this firing runs on {tip[:8]}, which the phones were made ready for at {mine['at'][11:16]}; what is newer on "
+                         "origin/main (the version pins too) counts from the next evening step on"), said
+    case("a pin that moves after the evening step waits for the next one: the night's firing stays and says so")
+    out, rc = fire("auto", "--only", "pixel8a", "--evening-send")
+    assert w.head == tip and (note("pixel8a")["commit"], note("pixel8a")["pins"]) == (tip, mine["pins"]), note("pixel8a")
+    assert "stays behind origin/main" not in out and "this firing runs on " + tip[:8] in out, out
+    fire()
+    assert w.head == tip and note("s26")["pins"] == mine["pins"]
+    case("so does the evening step of a second phone, and a second one of the first: they run from one checkout")
+
+    # what a cut night left here
+    for name, value in (("user.name", "t"), ("user.email", "t@localhost")):
+        git(w.top, "config", name, value)
+    measured(w.top, "run-of-the-night")
+    git(w.top, "add", "results/raw", "results/summary")
+    words = ("results 2026-12-24 a phone; text check 1/1; cpu-capped counted 0/1; FAILURES: none; "
+             "results/summary rebuilt from the git index (1 -> 2 lines)")
+    git(w.top, "commit", "-qm", words)
+    # this host's wait tool, as phone_host_gate.py calls it: it tells a short question that somebody measures, and a wait ends the measurement
+    left, got, tools = w.head, [], temp / "wait-tools"
+    measures = tools / "somebody-measures"
+    put(tools / "quiet_wait.py", "import os, sys\nbusy = os.path.join(os.path.dirname(__file__), 'somebody-measures')\n"
+        "if os.path.exists(busy):\n    if '--max-wait 1 ' in ' '.join(sys.argv):\n        sys.exit(75)\n    os.remove(busy)\n")
+    put(tools / "bands", "slot 0-24 0-60\n")
+    for goes_on, busy, net in ((True, False, 0), (True, False, 1), (True, True, 0), (False, True, 1)):
+        did = []
+        if busy:
+            put(measures, "")
+        with mock.patch.multiple(dashboard_job, ROOT=str(w.top), LOG_DIR=str(folder), NO_POST=False,
+                                 sh=lambda cmd, **kw: did.append((cmd[2:3] + cmd[5:], measures.exists())) or (0, "sent")), \
+                mock.patch.object(dashboard_post, "fetch_main", lambda top, timeout: did.append(timeout) or (net, "")), \
+                mock.patch.dict(os.environ, BENCH_QUIET_TOOLS=str(tools), QUIET_RANKS=str(tools / "bands")), \
+                contextlib.redirect_stdout(io.StringIO()) as said:
+            dashboard_job.send_left(goes_on)
+        got.append((did, "at the end of this firing" in said.getvalue()))
+    assert got == [([60, (["--left", "--goes-on"], False)], False), ([60], True), ([], True), ([(["--left"], False)], False)], got
+    case("without a network, or beside a measurement on this host, a firing's beginning leaves what waits here to its end")
+    fire(*night)
+    main = lambda: git(w.origin, "rev-parse", "main")       # noqa: E731
+    assert w.head == left and git(w.origin, "rev-parse", "main~1") == newer and "run-of-the-night" in git(w.origin, "show", "main:results/summary/device-runs.csv")
+    case("a firing sends the results that an earlier one left here, and stays on its commit")
+    with mock.patch.multiple(dashboard_job, ROOT=str(w.top), LOG_DIR=str(folder)), mock.patch.dict(os.environ):
+        os.environ.pop(dashboard_job.ON_MAIN_ENV, None)
+        assert dashboard_job.pins_taken() == mine["pins"]
+        git(w.top, "commit", "-qm", "Pins by hand", "--allow-empty")
+        put(w.top / "android/engine-pins.json", file.read_text(encoding="utf-8"))
+        git(w.top, "commit", "-qam", "Pins by hand")
+        assert dashboard_job.pins_taken() is None       # not the evening step's any more
+        assert "the checkout is no longer on" in dashboard_job.staying(note("s26"))
+        git(w.top, "reset", "-q", "--hard", left)
+        for phone in ("s26", "pixel8a"):
+            put(folder / f"night-plan-{phone}.json", json.dumps(dict(note(phone), until=note(phone)["at"])))
+        assert dashboard_job.pins_taken() is None
+        os.environ[dashboard_job.ON_MAIN_ENV] = "2026-12-24T02:00:00+09:00"
+        assert dashboard_job.pins_taken() == {"commit": pins, "on_main_at": "2026-12-24T02:00:00+09:00"}
+        written = []
+        with mock.patch.object(dashboard_job, "sitting_of", lambda *a: dashboard_job.write_session("results/raw/run-of-the-night", {}) or (0, "", None, [])), \
+                mock.patch.object(dashboard_job, "owe_post", lambda *a: written.append(json.loads(
+                    (w.top / "results/raw/run-of-the-night/SESSION.json").read_text(encoding="utf-8")))), contextlib.redirect_stdout(io.StringIO()):
+            dashboard_job.attempt({}, "m4max", {"platform": "mac"}, 1, SimpleNamespace(dry_run=False))
+            dashboard_job.PINS_TAKEN[0] = None
+            with mock.patch.multiple(dashboard_job, ledger=lambda row: None, leave_post=lambda *a: None, ddp_sitting=lambda *a:
+                                     dashboard_job.write_session("results/raw/run-of-the-night", {}) or (0, "", None, [])):
+                dashboard_job.ddp_slot({}, "s26-ddp", {"platform": "ddp"}, SimpleNamespace(dry_run=False))
+        assert len(written) == 2 and all(x["pins"] == {"commit": pins, "on_main_at": "2026-12-24T02:00:00+09:00"} for x in written), written
+        (w.top / "results/raw/run-of-the-night/SESSION.json").unlink()
+    case("a sitting writes down the pins it began with: the evening step's, else its firing's own, and none that the files here do not have")
+    out, rc = fire()
+    assert w.head == main() and "CODE AFTER THE EVENING" in out and note("s26")["commit"] == w.head, out
+    assert git(w.top, "log", "--format=%s", f"{newer}..HEAD").count("results 2026-12-24") == 1 and "stayed behind" not in w.ledger()[-1]["reason"]
+    case("the next evening step takes what is new, and the results of the night stand on main once")
+    measured(w.top, "run-of-the-next-night")
+    git(w.top, "add", "results/raw", "results/summary")
+    git(w.top, "commit", "-qm", words.replace("12-24", "12-25"))
+    git(w.other, "pull", "-q", "--ff-only", "origin", "main")
+    job, left = w.other / "scripts/dashboard_job.py", w.head
+    job.write_text(job.read_text(encoding="utf-8").replace("\nimport argparse\n", "\nimport argparse_that_is_gone\n"), encoding="utf-8")
+    bad = w.land("A commit that does not start")
+    (folder / "night-plan-s26.json").unlink()
+    fire()
+    assert w.head == left and git(w.origin, "rev-parse", "main~1") == bad and "does not start here" in w.ledger()[-1]["reason"], w.ledger()[-1]
+    mine = note("s26")
+    assert mine["commit"] == left and mine["pins"]["commit"] == git(w.top, "log", "-1", "--format=%H", "--", *dashboard_job.PIN_FILES), mine
+    assert datetime.datetime.fromisoformat(mine["pins"]["on_main_at"]).replace(tzinfo=None).isoformat() == mine["at"], mine
+    case("what waits goes out onto a commit that does not start, the checkout does not go there, and the pins noted are its own")
+
+    def by_day(*moment):
+        """The firings that the evening step of this moment notes for a phone with hours on Saturday and Sunday, and for one without."""
+        with mock.patch.multiple(dashboard_job, ROOT=str(w.top), LOG_DIR=str(folder), day_hours=hours), contextlib.redirect_stdout(io.StringIO()):
+            for phone in ("s26", "pixel8a"):
+                dashboard_job.note_evening(schedule, phone, datetime.datetime(*moment))
+        at = lambda phone: [t[5:16] for t in note(phone)["firings"] if t[11:16] in ("09:00", "15:00", "20:29")]     # noqa: E731
+        return at("s26"), at("pixel8a")
+    schedule["evening_send"], unread = {"from": "20:30", "until": "01:50"}, mock.Mock(side_effect=ValueError("hours.json: no list"))
+    hours = lambda schedule: {"s26": [{"days": ["sat", "sun"], "at": ["09:00", "15:00"], "until": "20:00", "wait_minutes": 30}]}   # noqa: E731
+    got = [by_day(2026, 12, 25, 20, 30), by_day(2026, 12, 27, 20, 30), by_day(2026, 12, 27, 14, 0)]
+    hours = unread
+    got.append(by_day(2026, 12, 25, 20, 30)[0])
+    assert got == [(["12-26T09:00", "12-26T15:00"], []), ([], []), (["12-27T15:00"], []), ["12-26T20:29"]], got
+    case("an evening step notes the phone's firings by day too, and hours that cannot be read keep the checkout until the next one")
+
+    with mock.patch.object(dashboard_job, "LOG_DIR", str(folder)):
+        hour = datetime.timedelta(hours=1)
+        night_plan.write(str(folder), "pixel8a", left, None, [now - hour], now + hour, now - 9 * hour)
+        (folder / "night-plan-s26.json").unlink()
+        assert dashboard_job.stays_on("s26") is None and dashboard_job.stays_on()["key"] == "pixel8a", night_plan.notes(str(folder))
+    case("an evening step takes what is new when the firings of the other phone's night are over, a firing still stays")
+
+
 def main():
     cases = 0
 
@@ -157,6 +295,7 @@ def main():
 
     with tempfile.TemporaryDirectory(prefix="job-forward-selftest-") as tmp:
         temp = Path(tmp).resolve()
+        after_the_evening(temp, case)
         w = World(temp, "a")
         at = w.head
         out, rc = w.fire()
@@ -354,6 +493,27 @@ def main():
             except SystemExit as e:
                 assert e.code == 2
         case("it waits for the others of its minute first, and never long for a post; a caller of main() is not started again")
+        steps = []
+        with mock.patch.multiple(dashboard_job, own_firing=lambda *a: steps.append("sittings") or 3, send_left=lambda goes_on: steps.append(goes_on)), \
+                contextlib.redirect_stdout(io.StringIO()):
+            for more in ([], ["--schedule", str(w.top / "ops/dashboard-v1/schedule.json")]):
+                with mock.patch.object(sys, "argv", ["dashboard_job.py", "auto", "--only", "s26", *more]):
+                    assert dashboard_job.main() == 3
+        assert steps == ["sittings", False, "sittings"], steps
+        case("a phone's own firing sends at its end what no post brought out, for the schedule of its checkout alone")
+        steps, ran = [], lambda what: lambda *a, **kw: steps.append((what, dashboard_job.SHARED[0]))
+        with mock.patch.multiple(dashboard_job, resolve_device=lambda *a, **kw: (None, None, []), log_report=lambda *a: None, ledger=lambda row: None,
+                                 owing_phones=lambda *a: [], leave_post=ran("post"), ddp_after=ran("lab units"), send_left=ran("what is left"),
+                                 morning_check_missed=lambda: None), contextlib.redirect_stdout(io.StringIO()), \
+                mock.patch.object(sys, "argv", ["dashboard_job.py", "auto"]):
+            dashboard_job.main()
+        assert steps == [("post", True), ("lab units", True), ("what is left", False)], steps
+        for shared in (True, False):
+            dashboard_job.SHARED[0], dashboard_job._AFTER[:] = shared, [("a post", {}, lambda: steps.append(dashboard_job.GOES_ON[0]))]
+            with contextlib.redirect_stdout(io.StringIO()):
+                dashboard_job.after_phone()
+        assert steps[3:] == [True, False] and not dashboard_job.SHARED[0], steps
+        case("the shared firing's posts leave the checkout where it is until the lab units are through")
 
         # every run here builds the files of results/summary again, and every post on main changes them
         files = set(git(w.top, "ls-tree", "-r", "--name-only", "HEAD", "--", "results/summary").splitlines())

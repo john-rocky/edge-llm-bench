@@ -36,7 +36,7 @@ class LinuxTest(unittest.TestCase):
             self.assertIn(asset["tag"].lstrip("v"), asset["url"])
         for table, runtime in ((engines.LLAMA_LINUX, engines.LLAMA), (engines.LITERT_LINUX, engines.LITERT)):
             with self.subTest(runtime=runtime), patch.dict(table, clear=True):
-                with self.assertRaisesRegex(ValueError, f"{runtime} .*no Linux x86-64 file recorded"):
+                with self.assertRaisesRegex(ValueError, f"{runtime} .*no Linux x86-64 file in ops/linux-engines.json"):
                     engines.releases()
 
     def test_bad_release_digest(self):
@@ -138,7 +138,7 @@ class LinuxTest(unittest.TestCase):
 
     def test_engine_env_ignores_shell_overrides(self):
         shell = {"PYTHONPATH": "/other", "PYTHONHOME": "/other", "LD_PRELOAD": "x.so", "GGML_N": "1", "OMP_THREAD_LIMIT": "1",
-                 "GOMP_SPINCOUNT": "0", "HOME": "/h"}
+                 "GOMP_SPINCOUNT": "0", "KMP_AFFINITY": "none", "HOME": "/h"}
         with patch.dict(engines.os.environ, shell, clear=True):
             self.assertEqual(engines.engine_env(engines.LITERT, Path("/p")), {
                 "HOME": "/h", "PYTHONPATH": "/p", "PYTHONNOUSERSITE": "1", "PYTHONDONTWRITEBYTECODE": "1"})
@@ -493,6 +493,13 @@ class LinuxTest(unittest.TestCase):
             with self.assertRaises(ValueError):
                 cpu.check_metrics(dict(promptTokenCount=p, generatedTokenCount=d,
                                        promptTokensPerSecond=rate, decodeTokensPerSecond=30), cpu.NATIVE)
+
+    def test_a_text_record_says_why_its_reply_ended(self):
+        timings = {"prompt_n": 1100, "predicted_n": 40, "prompt_per_second": 300, "predicted_per_second": 30}
+        for said, kept in (("stop", {"stopReason": "stop"}), ("length", {"stopReason": "length"}), (None, {})):
+            answer = {"timings": timings, "choices": [{"finish_reason": said, "message": {"content": "- Works without a network"}}]}
+            self.assertEqual(cpu.llama_result(cpu.TEXT, answer), (dict(promptTokenCount=1100, generatedTokenCount=40, promptTokensPerSecond=300,
+                                                                       decodeTokensPerSecond=30, **kept), "- Works without a network"))
 
     def test_package_console(self):
         console = CONSOLE.read_text()

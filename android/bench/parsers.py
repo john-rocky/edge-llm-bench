@@ -119,11 +119,7 @@ def litert_first_steps(text):
 
     So the value is right for the time from the start of the conversation to the first token. Added to the prompt's own
     clock it is an upper bound: a part of it lies outside the decode's clock too, before the prompt or after it, and the log
-    does not say which. That part (first token less the decode's start, which is the time of the "BenchmarkInfo:" line less
-    the decode turn) is 1 to 30 ms in the middle of each phone, processor and task (578 logs of 2026-12, v0.21.0). The
-    exceptions are on the GPU, in the text tasks: Qwen3.5-0.8B, 0.8 of 0.9 to 1.0 s on the Pixel 11 Pro and 0.1 of 0.1 to
-    0.4 s on the Galaxy S26; MiniCPM-OCR-1.0, MiniCPM-V-4.7-1B and Xiaomi-OCR-0, 0.13 of 0.25 s in the second pass on the
-    Pixel 11 Pro."""
+    does not say which. On the Galaxy S26 GPU this includes 0.1 s for Qwen3.5-0.8B in text tasks."""
     text = cut_aggregated(text)
     marks = list(RE_BENCHMARK_INFO.finditer(text))
     opened = _logged_at(text, text.find(LINE_OPENING))
@@ -513,6 +509,12 @@ def parse_llama_server(answer):
 RE_TWO_PASS = re.compile(r"^===TWO_PASS (launch|ready|pass|answer|server log|stopped) ?(.*?)(?:===)?$")
 
 
+def llama_two_pass_gave_up(console):
+    """What android/bench/llama_two_pass.sh waited for in vain until its own limit, "" when it ended in any other way."""
+    why = parse_llama_two_pass(console)[1]["why"]
+    return why if re.search(r" (?:was not complete after|was not ready after|did not say where it listens within) \d+ s$", why) else ""
+
+
 def parse_llama_two_pass(console):
     """The console of android/bench/llama_two_pass.sh -> (passes, launch).
 
@@ -866,12 +868,19 @@ def llama_bench_counted(record, log):
     test has to be the record's: its counts, and its mean or any one of its repetitions equal to the record's rate,
     whatever LLAMA_BENCH_COUNTED_PASS said when the record was made. Without such a test the record's own rate stays,
     and "pass" says why: "prefill 1 of 5; decode mean, no log". A decode test that shared its launch with the prompt
-    test came after all of that test's repetitions, and "pass" says that too: "decode 2 of 5 after 5 prompt passes"."""
+    test came after all of that test's repetitions, and "pass" says that too: "decode 2 of 5 after 5 prompt passes".
+
+    A record that holds the passes of its launch (conditions.launchPasses: Windows, five passes for both engines) has the
+    middle one of passes 2 to 4 as its rate already. One repetition of the five has that very rate, so it is not looked for."""
     if not is_llama_bench_record(record):
         return None
     metrics = record.get("metrics") or {}
     tests = [t for launch in (record.get("conditions") or {}).get("launches") or []
              for t in launch.get("llamaBenchTests") or []]
+    if (record.get("conditions") or {}).get("launchPasses"):
+        means = {"prefill" if t.get("n_gen") == 0 else "decode": t.get("avg_ts") for t in tests}
+        return {"prefill": metrics.get("promptTokensPerSecond"), "decode": metrics.get("decodeTokensPerSecond"),
+                "prefillMean": means.get("prefill"), "decodeMean": means.get("decode"), "pass": "middle one of passes 2 to 4"}
     why = "no such test in the record"
     if not tests or not all(t.get("samples_ts") for t in tests):
         tests, why = [], "no log" if log is None else "no such test in the log"

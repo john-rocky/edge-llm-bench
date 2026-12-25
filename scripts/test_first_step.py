@@ -182,6 +182,36 @@ class Summary(unittest.TestCase):
         source = open(os.path.join(ROOT, "scripts", "render_leaderboard.py"), encoding="utf-8").read()
         self.assertIn("{fmt(a['ttft'])}{ttft_note(a['ttft_left_out'])}{at.get('ttft_ms', '')} |", source)
 
+    def test_a_prompt_speed_whose_runs_lie_far_apart_names_both_ends(self):
+        """The median stays the number. Up to 1.8 times nothing is said."""
+        said, silent = "30.0 to 150.0", ""
+        self.assertEqual([render_leaderboard.prompt_apart(s) for s in ([30.0, 150.0, 36.0], [100.0, 180.1], [100.0, 180.0], [50.0], [])],
+                         [said, "100.0 to 180.1", silent, silent, silent])
+        cases = {"org/far": (36.0, 30.0, 150.0), "org/near": (36.0, 30.0, 40.0)}
+        rows = [build_summary.as_csv_row(dict(first_text_row(160, 128, 126, 48.5, model=mid, minute=i), prefill_tps=speed))
+                for mid, speeds in cases.items() for i, speed in enumerate(speeds)]
+        with tempfile.TemporaryDirectory(prefix="far-apart-") as tmp:
+            summary, cells = os.path.join(tmp, "device-runs.csv"), os.path.join(tmp, "t.cells")
+            with open(summary, "w", newline="") as fh:
+                w = csv.DictWriter(fh, fieldnames=build_summary.DEVICE_FIELDS)
+                w.writeheader()
+                w.writerows(rows)
+            with open(cells, "w") as fh:
+                fh.write("".join(f"ios litert-lm {mid} short-chat\n" for mid in cases))
+            day = datetime.date(2026, 12, 23)
+            out, _ = render_dashboard.build(cells, os.path.join(tmp, "none.json"), 10, day, summary_csv=summary, raw_dirs=[tmp])
+            md = render_dashboard.render_md(out, cells, 10, day)
+            history = render_dashboard_html.history_rows(out, summary_csv=summary, raw_dirs=[tmp])
+        page = render_dashboard_html.render(json.loads(json.dumps(out)), {}, "2026-12-23T00:00:00", 10, history, False, "")
+        self.assertEqual({(c["model_id"], c["prefill_tps"], c["prefill_apart"]) for c in out}, {("org/far", 36.0, said), ("org/near", 36.0, silent)})
+        self.assertEqual({(h["model_id"], h["prefill_apart"]) for h in history}, {("org/far", said), ("org/near", silent)})
+        self.assertIn(f"| 36.0 (runs {said}) |", md)
+        self.assertIn(f"<td class=\"n\">36.0 (runs {said})</td>", page)
+        self.assertIn(f"prefill 36.0 tok/s (runs {said})", page)
+        self.assertEqual((md.count("(runs 3"), page.count("(runs 3")), (1, 2))
+        source = open(os.path.join(ROOT, "scripts", "render_leaderboard.py"), encoding="utf-8").read()
+        self.assertIn("{fmt(a['prefill'])}{prompt_note(a['prefill_apart'])}", source)
+
     def test_no_other_runtime_has_one(self):
         self.assertEqual(self.first(TWO, runtime="llama.cpp-gpu"), (None, None, None))
         self.assertEqual(self.first(runtime="mlx-swift", system="macOS", promptTokenCount=1000, promptTokensPerSecond=2000.0,

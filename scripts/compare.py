@@ -1956,7 +1956,7 @@ def comparison_rows(directory, manifest, hashes):
     home = f"{Path.home()}{os.sep}"
     render_leaderboard.READ_HERE.update({f["sha256"]: {**f["bits"], "read_from": f"{manifest.get('base')}/{f['ref'].removeprefix(home)}"}
                                          for f in manifest["files"] if "local" in f})
-    screens = {}
+    screens, rows = {}, []
     for source, record, key in run_mac_matrix.campaign_records(directory):
         if (record.get("conditions") or {}).get("chatTemplate") == "bare":
             continue
@@ -1991,7 +1991,10 @@ def comparison_rows(directory, manifest, hashes):
         if "local" in file and not row.get("model_sha256"):
             # The Mac's program does not name the content it ran, and no list has this file's name. The hash was compared just above.
             row["model_sha256"] = file["sha256"]
-        yield row, record
+        rows.append((row, record))
+    if manifest.get("platform") != "windows":  # Windows selects its tasks before judging the replies.
+        build_summary.mark_the_models_word([row for row, _ in rows])
+    yield from rows
 
 
 def requested_cells(manifest):
@@ -2129,8 +2132,8 @@ def doubts(records):
                           key=lambda s: max(r["timestamp"] for r in s), reverse=True)
         if before := next(filter(render_leaderboard.is_full_and_counted, sittings), None):
             cell = tuple(key[0][i] for i in (2, 3, 4))
-            found[cell] += [f"{' '.join(cell)}: {what} {now:.1f}, but {then:.1f}{compare_screen.EARLIER}{Path(before[0]['campaign']).name}"
-                            for what, now, then in sitting_facts.moved(key[0][0], cell[2], *map(render_leaderboard.arm_row, (rows, before)))]
+            found[cell] += [f"{' '.join(cell)}: {what} {now:.1f}, but {then:.1f}{compare_screen.EARLIER}{Path(before[0]['campaign']).name}{update and f'; {update}'}"
+                            for what, now, then, update in sitting_facts.moved_alike(key[0][0], cell[2], rows, before)]
     return {cell: words for cell, words in found.items() if words}
 
 
@@ -2303,11 +2306,13 @@ def report_phone(directory, manifest):
                 if reply is not None:
                     off = session_check.reply_rules(reply, whole)
                     row["text_check"] = stored_reply.verdict("FAIL:" + ",".join(off) if off else "PASS:screen",
-                                                             row["run_flags"].split(","))
+                                                             row["run_flags"].split(","), lambda: stored_reply.restates_the_request(reply, row["task"]))
             rows.append((row, record))
-            cells[row["runtime"], row["model_id"], row["task"]].append(build_summary.as_csv_row(row))
-    build_summary.mark_first_ever_launches([row for row, _ in rows])
-    build_summary.mark_first_ever_launches([row for cell in cells.values() for row in cell])
+    selected = [row for row, _ in rows]
+    build_summary.mark_first_ever_launches(selected)
+    build_summary.mark_the_models_word(selected)
+    for row in selected:
+        cells[row["runtime"], row["model_id"], row["task"]].append(build_summary.as_csv_row(row))
     requested = requested_cells(manifest)
     refused, doubted = refused_cells(requested, rows), doubts(rows)
     told = reply_words(rows)

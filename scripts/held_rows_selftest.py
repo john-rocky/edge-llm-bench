@@ -151,7 +151,7 @@ def with_imports(script):
             out.append(f)
             with open(os.path.join(ROOT, f), encoding="utf-8") as fh:
                 names = re.findall(r"^ *(?:from|import) (\w+)", fh.read(), re.M)
-            todo += [g for n in names for g in (f"scripts/{n}.py", f"android/bench/{n}.py", f"scripts/history_page/{n}.py") if os.path.exists(os.path.join(ROOT, g))]
+            todo += [g for n in names for g in (f"scripts/{n}.py", f"android/bench/{n}.py", f"android/ddp/{n}.py", f"scripts/history_page/{n}.py") if os.path.exists(os.path.join(ROOT, g))]
     return out
 
 
@@ -166,7 +166,11 @@ class Bench:
             os.makedirs(os.path.dirname(os.path.join(self.top, f)), exist_ok=True)
             shutil.copy(os.path.join(ROOT, f), os.path.join(self.top, f))
         shutil.copytree(os.path.join(ROOT, "prompts", "text"), os.path.join(self.top, "prompts", "text"))
-        write(os.path.join(self.top, "scripts", "regression_watch.py"), STUB_RED)
+        # a stand-in as the command that the post starts; the summary builder's tables import the real one by the same name
+        write(os.path.join(tmp, "stub_red.py"), STUB_RED)
+        real = os.path.join(ROOT, "scripts", "regression_watch.py")
+        write(os.path.join(self.top, "scripts", "regression_watch.py"),
+              f"import runpy\nif __name__ == '__main__':\n    runpy.run_path({os.path.join(tmp, 'stub_red.py')!r}, run_name='__main__')\nelse:\n    exec(compile(open({real!r}).read(), {real!r}, 'exec'))\n")
         write(os.path.join(self.top, "android", "engine-pins.json"),
               json.dumps({"android_pins": {"litert-lm": PIN, "llama.cpp": "b100"}}))
         write(os.path.join(self.top, "environment.lock.json"),
@@ -237,6 +241,28 @@ class Bench:
 
     def held(self):
         return held.load(self.top)
+
+    def session(self, d, rev="HEAD"):
+        """(rows with records, rows asked for, rows that are not in the commit) by the SESSION.json that `rev` has."""
+        s = json.loads(sh(self.top, "git", "show", f"{rev}:{d}/SESSION.json"))
+        return s.get("cells_with_records"), s.get("cells_expected"), s.get(held.NOT_HERE)
+
+    def counted(self, d):
+        """session() of the SESSION.json on the disk."""
+        with open(os.path.join(self.top, d, "SESSION.json")) as fh:
+            s = json.load(fh)
+        return s.get("cells_with_records"), s.get("cells_expected"), s.get(held.NOT_HERE)
+
+    def public_check(self, tmp, dirs, without=None):
+        """(what the check finds in these dirs in a clone of the remote's main, its notes); `without`: the files there with this word in
+        their names are taken away first."""
+        clone = os.path.join(tempfile.mkdtemp(dir=tmp), "clone")
+        sh(tmp, "git", "clone", "-q", "-b", "main", self.remote, clone)
+        for f in sh(clone, "git", "ls-files", "--", *dirs).splitlines():
+            if without and without in f:
+                os.remove(os.path.join(clone, f))
+        r = check(clone, dirs)
+        return [f["rule"] for f in r["findings"]], r["notes"]
 
     def named(self, d):
         """The rows a campaign dir's WITHHELD.txt names, as HEAD has it."""
@@ -346,7 +372,7 @@ def plan_cases():
     # DOWN: a reply off the prompt is the model's answer, no sign that the release does not work
     lost = [r for r in REPLY_RULES if not (r in held.PERSON and r in held.WORDS and (r in held.DOWN or r == "reply-off-task"))]
     ok(REPLY_RULES and not lost, f"every rule the checker has for a reply is known here: PERSON, WORDS, DOWN (missing: {lost})")
-    ok(set(held.TRUTH) == set(RULES), f"and every rule of a record that cannot be true ({sorted(set(held.TRUTH) ^ set(RULES))})")
+    ok({*held.TRUTH, "reply-cut", "reply-count"} == set(RULES), f"and every rule of a record that cannot be true ({sorted({*held.TRUTH, 'reply-cut', 'reply-count'} ^ set(RULES))})")
     anchor = ("llama.cpp", "fake/anchor", "short-chat")
     new = (*A, NEW)
     d = made("d1", {anchor: 50, A: 60, new: 58, B: 100, C: 100, D: 100, G1: 100})
@@ -363,6 +389,25 @@ def plan_cases():
     p = plan(finding("prefill-drop", d, A))
     ok(not p.whole and [r.group for r in p.rows] == [A] and p.rows[0].partners == {new} and len(p.rows[0].files["d1"]) == 2,
        "a pinned row held: the release measured beside it stays too, nothing else")
+    # a doubt about one reply: its row alone, also where the row is the anchor's and where the run has none
+    for row in (A, anchor):
+        p = plan(finding("reply-cut", d, row))
+        ok(not p.whole and [r.group for r in p.rows] == [row] and not p.rows[0].repeat, f"a reply that may be cut keeps back {' '.join(row)} alone ({p.whole})")
+    # a token count that is wrong makes the decode speed wrong: the anchor's row carries the run
+    p = plan(finding("reply-count", d, A))
+    ok(not p.whole and [r.group for r in p.rows] == [A], f"a token count that does not fit its reply keeps back its row ({p.whole})")
+    p = plan(finding("reply-count", d, anchor))
+    ok(p.whole and not p.rows, f"on the anchor's row it holds the run whole ({[r.group for r in p.rows]})")
+    own = made("dw", {A: 60, B: 100, C: 100}, platform="linux", anchor=None, own_anchor="its first rows read the same at its end")
+    for rule in ("text-fail", "flagged-text", "reply-empty", "reply-loop", "reply-off-task", "reply-cut"):
+        named = finding("flagged", own, detail=f"{' '.join(B)} DEGENERATE 3 of 3") if rule == "flagged-text" else finding(rule, own, B)
+        p = plan(named, d=own)
+        ok(not p.whole and [r.group for r in p.rows] == [B], f"{rule} in a run that is its own measure: that row alone ({p.whole})")
+    for rule in ("prefill-drop", "reply-count"):
+        p = plan(finding(rule, own, B), d=own)
+        ok(p.whole and not p.rows, f"{rule} holds such a run whole: a doubt about a speed, and nobody knows which rows its admission rests on")
+    p = plan(finding("speed-log", d, A))
+    ok(p.whole and not p.rows, "a record that does not agree with its log holds the run whole, as before")
     p = plan(finding("text-fail", d, new))
     ok(not p.whole and [r.group for r in p.rows] == [new] and not p.rows[0].partners and not p.rows[0].repeat
        and len(p.rows[0].files["d1"]) == 1, "the release's text broken: its row alone stays, a person's; the pinned row goes out")
@@ -381,6 +426,9 @@ def plan_cases():
     p = plan(*[finding("prefill-drop", d2, (*g, NEW)) for g in (A, B, C)], d=d2)
     ok(not p.whole and len(p.rows) == 3 and all(len(r.group) == 4 for r in p.rows),
        "three rows of the release down, the pinned ones hold: the release's rows, not the sitting")
+    for rule in ("failures", "text-fail", "reply-empty", "reply-loop", "invalid-decode"):
+        p = plan(*[finding(rule, d2, (*g, NEW), detail=f"FAIL {' '.join(g)} backend=cpu beside={NEW} rc=1") for g in (A, B, C)], d=d2)
+        ok(not p.whole and len(p.rows) == 3 and all(r.down and len(r.group) == 4 for r in p.rows), f"{rule} on three rows of the release: the release failed, no pinned row stays with it")
     p = plan(finding("prefill-drop", d, anchor))
     ok(p.whole, "the row the admission rests on: the whole sitting")
     p = plan(finding("prefill-drop", d, A), finding("gpu-accelerator-static", d, G1, severity="FAIL"))
@@ -512,12 +560,47 @@ def plan_cases():
 
 # ---------------------------------------------------------------- the post step
 
+def not_here_cases(tmp):
+    print("--- SESSION.json says how many rows of the run its commit does not hold")
+    for text in ('{\n "a": 1,\n "b": [\n  2\n ]\n}', '{\n "a": 1\n}\n', '{"a": 1}'):
+        with_1 = held.with_not_here(text, 1)
+        ok(json.loads(with_1) == dict(json.loads(text), not_in_this_commit=1) and held.with_not_here(with_1, 2) == held.with_not_here(text, 2)
+           and json.loads(held.with_not_here(with_1, 0)) == json.loads(text) and (text[1] != "\n" or held.with_not_here(with_1, 0) == text), f"{text!r}: in, changed and out again")
+    b = Bench(tmp, "not-here")
+    b.post(sitting(b.top, "2026-11-01"))
+    w = sitting(b.top, "2026-11-08", missing=(A,))
+    code, out = b.post(w)
+    ok(code == 0 and b.session(w[1]) == (7, 8, 1) and "7/8 configurations" in b.message() and [e["status"] for e in b.held()] == ["again"],
+       f"a row without a record: it is to be measured again, and the public file says that it is not there (exit {code}; {b.session(w[1])}; {b.message()[:150]})")
+    found_, said = b.public_check(tmp, w)
+    ok("partial" not in found_ and any("1 of the others are not in this commit" in x for x in said), f"the check of the public data misses nothing ({found_}; {said})")
+    found_, _ = b.public_check(tmp, w, without="litert-lm-cpu_fake_mb_")
+    ok("partial" in found_, f"two rows are not there and the number covers one: a row is missing ({found_})")
+    sha = b.head()
+    code, out = b.post(w)
+    ok(code == 0 and b.head() == sha and [e["status"] for e in b.held()] == ["again"], f"the post step's own check goes on missing it (exit {code}; {[e['status'] for e in b.held()]})")
+    c = Bench(tmp, "not-here-two")
+    c.post(sitting(c.top, "2026-11-01"))
+    w = sitting(c.top, "2026-11-08", {A: 60.0})
+    c.post(w)
+    doc = json.loads(sh(c.top, "git", "show", f"HEAD:{w[1]}/SESSION.json"))
+    write(os.path.join(c.top, w[1], "SESSION.json"), json.dumps(dict(doc, cells_with_records=7), indent=1))
+    for f in [f for f in sh(c.top, "git", "ls-files", "--", w[1]).splitlines() if "litert-lm-cpu_fake_mb_" in f]:
+        sh(c.top, "git", "rm", "-q", f)
+    commit_paths(c.top, "one row never ran", w[1] + "/SESSION.json")
+    sh(c.top, "git", "push", "-q", "origin", "HEAD:main")
+    found_, said = c.public_check(tmp, w)
+    ok("partial" in found_, f"one row left out with its records, another that never ran: the number covers the first alone ({found_}; {said})")
+
+
 def post_cases(tmp):
     print("--- the post: sound rows go out, held ones stay on disk and are named")
     b = Bench(tmp, "rows")
     b.post(sitting(b.top, "2026-11-01"))
     h0 = b.head()
     w2 = sitting(b.top, "2026-11-08", {A: 60.0})
+    with open(os.path.join(b.top, w2[1], "SESSION.json")) as fh:
+        ran = fh.read()
     code, out = b.post(w2, on=False)
     note = b.ledger()[-1]["note"]
     ok(code == 1 and b.head() == h0 and not b.held() and "a sitting is committed whole or not at all" in note
@@ -537,6 +620,8 @@ def post_cases(tmp):
     ok(b.named(w2[1]) == ["litert-lm-cpu fake/ma short-chat: prompt speed far below its last run"], f"WITHHELD.txt names it ({b.named(w2[1])})")
     msg = b.message()
     ok("; held back: litert-lm-cpu fake/ma short-chat (prompt speed far below its last run)" in msg, f"so does the message ({msg[-330:]})")
+    ok("7/8 configurations of `matrices/t.cells`" in msg, f"which counts the rows it holds, not the measured ones ({msg[:170]})")
+    ok(b.session(w2[1]) == (8, 8, 1) and b.session(w2[0])[2] is None, f"the run's file keeps its counts and says how many rows are not in the commit ({b.session(w2[1])})")
     e = b.held()
     ok(len(e) == 1 and e[0]["status"] == "again" and e[0]["rows"] == ["android litert-lm fake/ma short-chat backend=cpu"]
        and e[0]["commit"] == b.head() and "held back: litert-lm-cpu fake/ma" in b.ledger()[-1]["note"],
@@ -552,7 +637,8 @@ def post_cases(tmp):
     ok(code == 0 and b.numbers(A) == [("2026-11-01", 100.0), ("2026-11-08", 60.0), ("2026-11-15", 62.0)]
        and b.named(w2[1]) is None and b.named(w3[1]) is None and b.held()[0]["status"] == "out" and len(b.held()) == 1,
        f"the same speed a second time: both readings go in, no name is left ({b.numbers(A)}, {b.held()[0]['status']})")
-    ok("; held back before and in now: litert-lm-cpu fake/ma short-chat of 2026-11-08-dashboard-v1-s26-android" in b.message(), "the message says so")
+    ok("; held back before and in now: litert-lm-cpu fake/ma short-chat of 2026-11-08-dashboard-v1-s26-android" in b.message() and "8/8 configurations" in b.message(), "the message says so")
+    ok([b.session(w[1]) for w in (w2, w3)] == [(8, 8, None)] * 2 and sh(b.top, "git", "show", f"HEAD:{w2[1]}/SESSION.json").strip() == ran.strip(), "the run's file is again as the run left it")
 
     w4 = sitting(b.top, "2026-11-22", {B: 60.0})
     b.post(w4)
@@ -732,6 +818,43 @@ def look_cases(tmp):
     code, out = b.post(sitting(b.top, "2026-11-09", {B: 60.0}), on=False)
     ok("allow-list: read from origin/main" in out and any("2026-11-09" in x for x in b.tree()), "the checkout cannot be moved: main's lines are read all the same")
 
+    print("--- the post: an older row goes out behind it, and nobody looks for a drop there")
+    from unittest import mock
+    import dashboard_post as dp
+    whole = Bench(tmp, "unseen")
+    first = sitting(whole.top, "2026-11-01")
+    whole.post(first)
+    whole.post(sitting(whole.top, "2026-11-08", {A: 60.0}))
+    with open(os.path.join(whole.top, "ops", "session-check", "allow-list.tsv"), "a") as fh:
+        fh.write("prefill-drop\t2026-11-08-*\t*\t0123abcd\tthe row's real speed\n")
+    commit_paths(whole.top, "a line", "ops")
+    sh(whole.top, "git", "push", "-q", "origin", "HEAD:main")
+    b, c = whole.twin(tmp, "unseen-check"), whole.twin(tmp, "unseen-cut")
+    with mock.patch.dict(os.environ, FAKE_RED="broken"):
+        code, out = b.post(first)
+    own, older = b.ledger()[-2:]
+    ok(code == dp.UNSEEN and not own["bench_commit"] and older["bench_commit"] == b.head() and "goes out now" in older["note"] and "red: error" in older["note"]
+       and f"{dp.NO_DROPS}: regression_watch.py exit 1" in out.strip().splitlines()[-1], f"its check ends with an error: the post's exit says it, though its own sitting was there before (exit {code}: {older['note'][-160:]})")
+    with mock.patch.object(dp, "push_bench", side_effect=OSError("disk full")):
+        code, out = c.word(*[os.path.join(c.top, d) for d in first])
+    older = c.ledger()[-1]
+    ok(code == dp.UNSEEN and older["bench_commit"] == c.head() and older["dirs"].startswith("2026-11-08-"),
+       f"it breaks off behind its commit: the ledger has its line all the same, and the next post looks into it (exit {code}: {older})")
+
+    d, days = Bench(tmp, "unseen-behind"), ("2026-11-08", "2026-11-15", "2026-11-22")
+    d.post(sitting(d.top, "2026-11-01"))
+    early, late, after = (sitting(d.top, day) for day in days)
+    with mock.patch.dict(os.environ, FAKE_RED="broken"):
+        d.post(early)
+    with mock.patch.object(dp, "publish", side_effect=OSError("disk full")):
+        code, out = d.word(*[os.path.join(d.top, x) for x in late])
+    note, last = d.ledger()[-1]["note"], out.strip().splitlines()[-1]
+    ok(code == 1 and dp.NO_DROPS not in last and note.endswith("; error: OSError: disk full") and note.count("red: ") == 2 and note.count("earlier posts, red: ") == 1
+       and "red: error" not in note and not dp.unanswered(d.top),
+       f"a step behind the check breaks off: what the check answered stays written, for the posts before it too (exit {code}: {note[-300:]})")
+    d.post(after)
+    ok("earlier posts" not in d.ledger()[-1]["note"] and "red: " in d.ledger()[-1]["note"], f"and the next post asks for its own sitting alone ({d.ledger()[-1]['note'][-200:]})")
+
     print("--- the post: the last look, and a state that does not read")
     import dashboard_post as dp
     t = os.path.join(tmp, "leak")
@@ -757,8 +880,8 @@ def look_cases(tmp):
     write(held.state_path(b.top), json.dumps({"held": []}))
     code, out = b.post(w2)
     ok(code == 1 and b.head() == sha and [(e["kind"], e["status"]) for e in b.held()] == [("sitting", "person")]
-       and not os.path.exists(os.path.join(b.top, w2[1], held.WITHHELD)),
-       f"git refuses the commit: the sitting is held whole, no row and no name is left behind (exit {code}; {[e['kind'] for e in b.held()]})")
+       and not os.path.exists(os.path.join(b.top, w2[1], held.WITHHELD)) and b.counted(w2[1]) == (8, 8, None),
+       f"git refuses the commit: the sitting is held whole, no row, no name and no number is left behind (exit {code}; {[e['kind'] for e in b.held()]}; {b.counted(w2[1])})")
     refused = b.twin(tmp, "refused")
     refused.post(sitting(refused.top, "2026-11-09"))
     ok([e["status"] for e in refused.held()] == ["person", "person"] and os.path.exists(os.path.join(refused.top, w2[1], "REVIEW.md")),
@@ -905,12 +1028,12 @@ def beside_cases(tmp):
     ok(b.code == 0 and rows_of(b) == set(ALL) and rows_of(b, NEW) == set(ALL) - {A} and f"beside {NEW}: 1 line held, " in b.note
        and [e["status"] for e in b.held()] == ["person"], "one model fails alone: its row stays, the release's others go in")
     c = post("cut", speeds=fine, cut=[(A, NEW)])
-    ok(c.code == 0 and rows_of(c) == set(ALL) and rows_of(c, NEW) == set(ALL) - {A} and f"beside {NEW}: 1 line held, {held.WORDS['reply-cut']}" in c.note
-       and [e["status"] for e in c.held()] == ["person"], f"a reply of the release is cut: its row stays, every pinned row goes in (exit {c.code}: {c.note[:200]})")
+    ok(c.code == 0 and rows_of(c) == set(ALL) and rows_of(c, NEW) == set(ALL) - {A} and f"beside {NEW}: 1 line held, {held.WORDS['reply-count']}" in c.note
+       and [e["status"] for e in c.held()] == ["person"], f"a reply of the release is far shorter than its count: its row stays, every pinned row goes in (exit {c.code}: {c.note[:200]})")
     c = post("cut-and-crash", **dict(crash, cut=cpu))
     ok(c.code == 0 and rows_of(c) == set(ALL) and not rows_of(c, NEW), f"it crashes with its replies cut: every pinned row on main, none of the release (exit {c.code})")
     c = post("cut-pinned", speeds=fine, cut=[A])
-    ok(c.code == 1 and not rows_of(c) and "reply-cut" in c.note, "a pinned row's reply is cut: held whole")
+    ok(c.code == 1 and not rows_of(c) and "reply-count" in c.note, "a pinned row's reply is: held whole while the switch is off")
     import night_report
     sheet = lambda b, days=0: night_report.held_list(datetime.datetime.now() + datetime.timedelta(days=days), b.top)[0]  # noqa: E731
     got = [sheet(b), sheet(b, 1), sheet(b, 20)]
@@ -1444,6 +1567,7 @@ def stopped_cases(tmp):
        f"stopped at the push: off main again, and the ledger names no row as in or back (exit {code}; {note[-150:]})")
     ok(b.held() == waits and names(text(w2)) == name and text(w3) is None and os.path.exists(os.path.join(b.top, w3[1], "REVIEW.md")),
        f"the older sitting's row waits as before, the stopped sitting names none of its own ({[(e['group'][1], e['status']) for e in b.held()]}, {names(text(w2))}, {names(text(w3))})")
+    ok(b.counted(w2[1]) == b.session(w2[1]) == (8, 8, 1) and b.counted(w3[1]) == (8, 8, None), f"and so do their numbers ({b.counted(w2[1])}, {b.session(w2[1])}, {b.counted(w3[1])})")
     w4, code, note = night("2026-11-22", {A: 61.0})
     ok(code == 0 and there(w3, w4) == [False, True] and b.numbers(A) == [("2026-11-01", 100.0), ("2026-11-08", 60.0), ("2026-11-22", 61.0)]
        and [e["status"] for e in b.held()] == ["out"] and not any("11-15" in f for f in b.tree()),
@@ -1453,6 +1577,7 @@ def stopped_cases(tmp):
     ok(code == 0 and there(w3) == [True] and ("2026-11-15", 60.0) not in b.numbers(B) and b.named(w3[1]) == ["litert-lm-cpu fake/mb short-chat: prompt speed far below its last run"]
        and [(e["group"][1], e["status"]) for e in b.held()] == [("fake/ma", "out"), ("fake/mb", "again")],
        f"once the hook lets it through its sound rows go out and its own bad one is held (exit {code}; {b.numbers(B)}; {[(e['group'][1], e['status']) for e in b.held()]})")
+    ok(b.session(w2[1]) == (8, 8, None) and b.session(w3[1]) == (8, 8, 1), f"each run's file says it ({b.session(w2[1])}, {b.session(w3[1])})")
 
     # its commit waits for a remote that is away; then the hook learns a word of it, and the next post takes it off
     waits = b.held()
@@ -1499,6 +1624,8 @@ def main():
         checker_cases(tmp)
     if part in ("all", "post"):
         post_cases(tmp)
+    if part in ("all", "not-here"):
+        not_here_cases(tmp)
     if part in ("all", "whole"):
         whole_cases(tmp)
     if part in ("all", "looks"):

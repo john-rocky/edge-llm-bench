@@ -3,6 +3,7 @@
 
     python3 ios/ddp/test_published_app.py [-k name]
 """
+import datetime
 import hashlib
 import io
 import json
@@ -46,7 +47,7 @@ def make_bundle(folder, name, engines, text=b"\0YARDSTICK_DDP_ARGS\0", bundle_id
     with tarfile.open(path, "w:gz") as tar:
         for engine, word in engines.items():
             app = {"BenchmarkAppDDP": macho(text + word.encode() + b"\0"), "Frameworks/libengine.dylib": macho(b"library\0", 6),
-                   "engine-pins.json": json.dumps({"version": word}).encode(),
+                   "engine-pins.json": json.dumps({"engine": engine, "version": word}).encode(),
                    "Info.plist": plistlib.dumps({"CFBundleIdentifier": bundle_id, "CFBundleExecutable": "BenchmarkAppDDP"})}
             tests = {"BenchmarkAppDDPTests": macho(b"tests\0", 8), "Info.plist": plistlib.dumps(
                 {"CFBundleIdentifier": f"{bundle_id}.tests", "CFBundleExecutable": "BenchmarkAppDDPTests"})}
@@ -148,18 +149,21 @@ class ArchiveTest(unittest.TestCase):
         with self.assertRaisesRegex(published_app.AppError, r"v0\.8\.0 \(there are: v0\.21\.0, v0\.9\.0\)"):
             published_app.find("v0.8.0", index)
 
-    def test_an_engine_has_one_app_and_a_launch_its_own_words(self):
+    def test_only_consecutive_launches_of_the_same_app_share_a_copy(self):
         newer = make_bundle(self.folder, "newer", {"litert": "six"})
         made = self.make(("litert-lm", "a"), ("mlx-swift", "b"), ("mlx-swift", "c"), ("litert-lm", "d", newer), ("litert-lm", "e"))
         self.assertEqual(made["bundle_id"], BUNDLE_ID)
         targets = self.targets(made)
         self.assertEqual([t["TestHostPath"].rsplit("/", 1)[1] for t, _ in targets],
-                         ["litert-1.app", "mlx-1.app", "mlx-1.app", "litert-2.app", "litert-1.app"])
+                         ["litert-1.app", "mlx-1.app", "mlx-1.app", "litert-2.app", "litert-1-again-2.app"])
+        self.assertEqual([json.loads(files["engine-pins.json"])["version"] for _, files in targets],
+                         ["one", "three", "three", "six", "one"])
         self.assertEqual(len({t["BlueprintName"] for t, _ in targets}), 5)
         said = [t["TestingEnvironmentVariables"] for t, _ in targets]
         self.assertEqual([(json.loads(e["YARDSTICK_DDP_ARGS"]), e["YARDSTICK_DDP_LAUNCH"], e["YARDSTICK_DDP_WAIT"]) for e in said],
                          [(["--task", w], w, "300") for w in "abcde"])
-        for _, files in targets:
+        for target, files in targets:
+            self.assertEqual(target["TestingEnvironmentVariables"]["BENCH_FULL_OUTPUT_SAMPLE"], "1")
             program = files["BenchmarkAppDDP"]
             said = signature(program)["special"]
             self.assertEqual(said[-1], hashlib.sha256(files["Info.plist"]).digest())
@@ -178,7 +182,8 @@ class ArchiveTest(unittest.TestCase):
         """By its name, its size and its date: the lab can leave out what looks like the file that is there."""
         newer = make_bundle(self.folder, "newer", {"litert": "six"})
         apps = {}
-        with zipfile.ZipFile(self.make(("litert-lm", "a"), ("litert-lm", "b", newer), ("mlx-swift", "c"))["path"]) as z:
+        made = self.make(("litert-lm", "a"), ("litert-lm", "b", newer), ("mlx-swift", "c"), ("litert-lm", "d"))
+        with zipfile.ZipFile(made["path"]) as z:
             for i in z.infolist():
                 app, _, name = i.filename.partition(".app/")
                 if name:
@@ -186,10 +191,43 @@ class ArchiveTest(unittest.TestCase):
         self.assertEqual({key: found for key, found in apps.items() if len(found) > 1}, {})
         self.assertEqual(len({size for name, size, _ in apps if name == "engine-pins.json"}), 2, "one and six have one size, three another")
 
+    def test_each_return_has_its_own_date_even_after_a_month_of_copies(self):
+        launches = [("litert-lm" if n % 2 else "llama.cpp", str(n)) for n in range(32)]
+        with zipfile.ZipFile(self.make(*launches)["path"]) as z:
+            dates = {}
+            for info in z.infolist():
+                app, _, name = info.filename.partition(".app/")
+                if name:
+                    dates.setdefault(app, set()).add(datetime.datetime(*info.date_time))
+        self.assertEqual(len(dates), len(launches))
+        self.assertTrue(all(len(found) == 1 for found in dates.values()))
+        self.assertEqual(len(set.union(*dates.values())), len(launches))
+
+    def test_an_older_app_cannot_take_a_file_per_launch(self):
+        old = make_bundle(self.folder, "file", {"litert": "one", "mlx": "three"}, b"\0yardstick_args.json\0")
+        for launches in ((("litert-lm", "a", old), ("mlx-swift", "b", old), ("litert-lm", "c", old)),
+                         (("litert-lm", "a"), ("litert-lm", "b"), ("mlx-swift", "c"), ("litert-lm", "d", old))):
+            with self.assertRaisesRegex(published_app.AppError, "takes no words from the test manifest"):
+                self.make(*launches)
+
+    def test_a_newer_app_takes_its_words_from_the_manifest(self):
+        new = make_bundle(self.folder, "new", {"litert": "one", "mlx": "three"}, b"\0yardstick_args.json\0YARDSTICK_DDP_ARGS\0")
+        made = self.make(("litert-lm", "a", new), ("litert-lm", "b", new), ("mlx-swift", "c", new), ("litert-lm", "d", self.old))
+        self.assertNotIn("args_files", made)
+        targets = self.targets(made)
+        self.assertEqual([t["TestHostPath"].rsplit("/", 1)[1] for t, _ in targets],
+                         ["litert-1.app", "litert-1.app", "mlx-1.app", "litert-2.app"])
+        said = [t["TestingEnvironmentVariables"] for t, _ in targets]
+        self.assertEqual([json.loads(e["YARDSTICK_DDP_ARGS"]) for e in said[:3]], [["--task", w] for w in "abc"])
+        self.assertEqual([(e["YARDSTICK_DDP_LAUNCH"], e["YARDSTICK_DDP_WAIT"]) for e in said[:3]], [(w, "300") for w in "abc"])
+        self.assertEqual(json.loads(said[3]["YARDSTICK_DDP_ARGS"]), ["--task", "d"])
+        self.assertEqual([e["BENCH_FULL_OUTPUT_SAMPLE"] for e in said], ["1"] * 4)      # the whole reply, from every app
+
     def test_the_same_job_is_the_same_file(self):
-        first, second = (self.make(("litert-lm", "a"), ("llama.cpp", "b"), name=n) for n in ("one.zip", "two.zip"))
+        launches = [("litert-lm", "a"), ("llama.cpp", "b"), ("llama.cpp", "c"), ("litert-lm", "d")]
+        first, second = (self.make(*launches, name=n) for n in ("one.zip", "two.zip"))
         self.assertEqual(first["sha256"], second["sha256"])
-        self.assertNotEqual(first["sha256"], self.make(("llama.cpp", "b"), ("litert-lm", "a"))["sha256"])
+        self.assertNotEqual(first["sha256"], self.make(*reversed(launches))["sha256"])
 
     def test_apps_that_do_not_fit_are_refused(self):
         other = make_bundle(self.folder, "other", {"mlx": "three"}, bundle_id="org.example.other")

@@ -8,9 +8,9 @@ import re
 import statistics
 
 import answer_check
-import cell_gate
 import compare_screen
 import render_leaderboard
+import stored_reply
 
 STARTS = 3             # of each engine for a task (--quick: one)
 RUNS, COUNTED = 4, (2, 3, 4)  # of the task in a start, and those that make its number (start_row)
@@ -164,7 +164,7 @@ def said(answer, letters=60):
 
 def one_answer(texts):
     """Is every answer the same text, though the questions are not? An engine whose chat template leaves the question out does that."""
-    return len(texts) > 1 and len({" ".join(text.split()) for text in texts}) == 1 and bool(texts[0].strip()) and not cell_gate.degenerate(texts[0], cell_gate.DEGENERATE_RATIO)
+    return len(texts) > 1 and len({" ".join(text.split()) for text in texts}) == 1 and bool(texts[0].strip()) and not stored_reply.repeats(texts[0])
 
 
 def wrong_answer(mine, cpu):
@@ -182,7 +182,7 @@ def wrong_answer(mine, cpu):
         return None
     for question, answer in mine.items():
         if answer_check.unreadable({}, answer, answer["expects"]):
-            if answer["hit_the_limit"] and not cell_gate.degenerate(answer["text"], cell_gate.DEGENERATE_RATIO):  # nobody saw its end
+            if answer["hit_the_limit"] and not stored_reply.repeats(answer["text"]):  # nobody saw its end
                 return f'the answer was cut: it had not ended after {answer_check.LIMIT:,} tokens, to "{question}"'
             return f'the answer was wrong: {said(answer)} to "{question}"'
     for question, answer in mine.items():

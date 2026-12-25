@@ -329,7 +329,7 @@ read the flags in the first line before the spread.
 |---|---|
 | exit 2, `nothing was measured` | `--platform` does not match the file's platform tokens, or validation failed; nothing ran |
 | `gate: COLLAPSE` then a re-run | a contended device (another process on it). The first capture is kept as `*.json.attempt1` / `*.jsonl.attempt1` and noted in `session_provenance.txt` - audit trail, never pooled; `FLAGGED.txt` appears when the retry is flagged too |
-| `DEGENERATE` in `FLAGGED.txt` (Mac and iPhone runners; Android CLI records carry no `outputSample`, so the gate cannot judge them) | the output is a repetition loop; the engine reported a rate while generating garbage - never read it as a speed, never retry |
+| `DEGENERATE` in `FLAGGED.txt` (Mac and iPhone runners; the tables say the same of an Android reply, whose runner writes no such line) | the output is a repetition loop; the engine reported a rate while generating garbage - never read it as a speed, never retry |
 | a LiteRT-LM cell finished its runs but the process lingers ~10 min | a teardown stall in the engine; the records are already on disk (the iPhone runner wraps cells in `gtimeout`, `CELL_TIMEOUT=3600`) |
 
 ## Watch for

@@ -34,6 +34,21 @@ public enum EnginePins {
         return pins[kind.rawValue]?["artifact"]
     }
 
+    /// LiteRT-LM keeps a program cache and a weight cache per model file in this folder and reads them on the next load. Their
+    /// names hold the file, its time and its size, not the engine's version, and an app installed over another one finds
+    /// the files the other one left. So on the iPhone the folder is named after the engine's version and the app's number:
+    /// no app reads what another version wrote. The Mac program and an app without a number keep the temporary folder.
+    public static let liteRTCaches: String = {
+        let shared = NSTemporaryDirectory()
+        guard let number = AppBuild.number else { return shared }
+        let engine = (version(for: .mediaPipe) ?? "unknown").map {
+            $0.isLetter || $0.isNumber || ".-_".contains($0) ? $0 : "_"
+        }
+        let folder = (shared as NSString).appendingPathComponent("litert-\(String(engine))-\(number)")
+        try? FileManager.default.createDirectory(atPath: folder, withIntermediateDirectories: true)
+        return folder
+    }()
+
     private static let pins: [String: [String: String]] = {
         var path = Bundle.main.path(forResource: "engine-pins", ofType: "json")
         if path == nil {
@@ -45,5 +60,18 @@ public enum EnginePins {
             return obj
         }
         return [:]
+    }()
+}
+
+/// The number of this app, `CFBundleVersion` as `scripts/build_ios_apps.py` sets it: the day and a count, 20261224.1. A
+/// build without one has the project's default, 1, which says nothing about the app.
+public enum AppBuild {
+    public static let number: String? = {
+        #if os(iOS)
+        let said = Bundle.main.object(forInfoDictionaryKey: "CFBundleVersion") as? String
+        return said == "1" ? nil : said
+        #else
+        return nil
+        #endif
     }()
 }

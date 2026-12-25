@@ -11,49 +11,45 @@ spread-rule, same 5% bar as render_leaderboard):
                    the run completed as a record but not as a measurement
                    (audited 2026-08-27: zero-decode runs silently passed and
                    vanished from the spread list)
-  DEGENERATE <n>   a judged record's outputSample is a repetition loop
-                   (distinct character 6-grams under --degenerate-ratio of
-                   the sample's 6-grams). The engine ran and reported a rate,
-                   but it was generating garbage: the Core AI Qwen3-0.6B
-                   macOS-26-era export decoded "[nodeelehandlinghandling…"
-                   at 148 tok/s on the phone (2026-08-26) and 1127 tok/s on
-                   the Mac (2026-09-08) and both passed every other check.
-                   Never retried — a re-run reproduces it; the runner flags
-                   the cell and the number must not be read as a speed.
+  DEGENERATE <n>   a judged record's reply repeats itself up to its end, by
+                   the one rule for stored replies (stored_reply.repeats),
+                   over the whole reply: the record's own copy or the text or
+                   log file it names. Where a record keeps the first 200
+                   characters alone, a loop that begins after them is not
+                   seen; the check of the sitting counts such records
+                   (reply-not-kept-whole).
+                   Never retried — a re-run reproduces it. The tables keep the
+                   number of such a reply with the reason beside it, in no
+                   order, so its timing has to be as sound as any other's:
+                   this word comes last, when no other one is said. A reply of
+                   broken characters gets no number there: the Core AI
+                   Qwen3-0.6B macOS-26-era export decoded
+                   "[nodeelehandlinghandling…" at 148 tok/s on the phone
+                   (2026-08-26) and 1127 tok/s on the Mac (2026-09-08), and
+                   both passed every other check.
   HOT <states>     an initialThermalState outside --ok-thermal
   SPREAD <pct>     warm decode (max-min)/median exceeded --spread-flag
-  COLLAPSE <pct>   cold-only capture (Android regime has no warm runs, so
-                   SPREAD can never fire) with the contended-device
-                   signature: the slowest cold decode under half the median
-                   (measured 2026-08-27 Pixel: 0.3-1.4 tok/s junk beside
-                   22-26 clean in one session) OR the median under half the
-                   fastest run (2026-09-09 Pixel 8a: 4.9 then 1.6 / 1.4 —
-                   two slow runs move the median itself, and the
-                   slowest/median test read 87%). <pct> is the lower of the
-                   two ratios. The bar is 50%, not --spread-flag: Android
-                   cold trials legitimately spread 15-30% and a 5% bar would
-                   flag every capture. --no-spread puts the warm runs under
-                   this bar too, in place of SPREAD (the Android runner's
-                   CPU cells).
+  COLLAPSE <pct>   when no warm runs qualify for SPREAD, compare the slowest
+                   decode with the median and the median with the fastest.
+                   Report the smaller ratio as a percentage if it is under
+                   half. Two slow runs can pull down the median itself.
+                   --basis counted and --no-spread both use this test even
+                   for warm runs.
   FELL <n> <pct>   only with --history (earlier records of this phone, runtime and
                    model file, any task): n of the judged runs replied at a
                    small share of what the same file does on the same phone
                    (fell(), below); <pct> = the lowest share. COLLAPSE cannot
-                   see a capture whose runs all fell: Gemma 4 E4B, llama.cpp
-                   b11721, Pixel 11 Pro, 1K text, 2026-10-27 and 2026-11-13,
-                   0.4-1.2 tok/s in all six launches, 11-12 in the short chat.
+                   see a capture whose runs all fell.
                    A row with a fallen launch gets no order and says so.
   LEVEL <pct>      only with --previous (the quarantined capture this retry
                    replaces): the retry's judged median under half the
                    median of the previous capture's un-collapsed runs (those
-                   at or above half its fastest). A block re-run that is
-                   uniformly slow passes every within-capture test
-                   (2026-09-08 Pixel 8a: 1.3 / 0.9 / 1.3 after 5.2 / 5.3 /
-                   2.5, slowest/median 69%) and stood at 26% of the cell's
-                   previous week; this is the cross-capture check the
-                   within-capture rules cannot make. <pct> = retry median /
-                   reference x 100. Same basis as the retry (warm runs when
-                   the regime has them, else cold). Judged before HOT, SPREAD
+                   at or above half its fastest). A uniformly slow retry
+                   can pass checks of its internal spread. Report its
+                   median as a percentage of that previous median, on the
+                   retry's basis; a warm retry is held against the cold runs
+                   where the previous capture has no warm ones. Judged
+                   before HOT, SPREAD
                    and COLLAPSE are said: those three let the number stand, and
                    a retry at a tenth of the level must not read only HOT.
   OK
@@ -62,22 +58,18 @@ Input: schema-v1 records — --jsonl <cell.jsonl> (mac runner) or positional
 per-run .json files (iPhone device-jsonl pulls). Only the newest --runs
 records are judged: a retried cell is judged on its retry, not its history.
 
---basis cold (the Android runner, for a context-prompt LiteRT cell): one
-launch of litert_lm_advanced_main --num_iterations=2 writes two records,
-iteration 1 cold and iteration 2 warm, so the newest --runs records were 1.5
-launches and the warm SPREAD test ran on two values. With --basis cold only
-the coldRun records are read — one per launch, the newest --runs of them —
-and so are the --previous records: SHORT / DEAD / DEGENERATE / HOT / COLLAPSE
-/ LEVEL are judged on them, and the warm iterations are not judged (no
-SPREAD). Android's headline regime is cold (docs/dashboard-recurring-job-v1.md
-§4, render_dashboard.REGIME); the warm iteration is information. The default
---basis auto reads every record, as before (Mac and iPhone callers).
+--basis cold keeps only coldRun records, including for --previous. Use it
+when the first pass counts. With --num_iterations=2, LiteRT-LM writes a
+cold and a warm record per launch. Filtering before taking the latest --runs
+gives one record per launch and skips SPREAD. For Android text cells that
+count a later pass use --basis counted below. The default --basis auto
+considers both passes (Mac and iPhone callers).
 
 --basis counted (the Android runner, for a text cell whose launch makes two
 passes; same-state-rule): only the records of the pass that counts are read
 (conditions.iterationIndex = conditions.countedPass), one per launch. They are
 judged as --basis cold judges its own, SPREAD left out: each comes from a
-launch of its own, and Android launches spread 15-30 %.
+launch of its own, and the CPU clock can vary between launches.
 
 Runners act on the verdict by quarantining the flagged capture (mac:
 <cell>.jsonl.attempt1, outside build_summary's *.jsonl glob; iPhone:
@@ -92,37 +84,43 @@ Exit: 0 = OK, 1 = flagged.
 """
 import argparse
 import json
+import os
 import statistics
 import sys
 
-DEGENERATE_RATIO = 0.5  # distinct / total 6-grams below this: a repetition loop (methodology/fairness-rules.md, section 4)
-DEGENERATE_MIN_CHARS = 60   # shorter samples are not judged (too few n-grams)
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import stored_reply  # noqa: E402
+
 FELL_SAME_TASK = 0.30       # fell(): the bar against the same task's launches
-FELL_OTHER_TASK = 0.15      # fell(): the bar against the file's other tasks (healthy long inputs reply at 0.23-2.5 times a short one)
+FELL_OTHER_TASK = 0.15      # fell(): the bar against the file's other tasks (after a long input a healthy reply can be several times slower)
 OK_THERMAL = "nominal"      # the default --ok-thermal (comma list); compare.py reads the same value
 
 
-def degenerate(sample, ratio):
-    """True when the sample is a repetition loop: fewer distinct character
-    6-grams than `ratio` of all its 6-grams. Coherent prose of 200 chars sits
-    near 0.95; "handlinghandling…" sits near 0.05."""
-    s = (sample or "").strip()
-    if len(s) < DEGENERATE_MIN_CHARS:
-        return False
-    grams = [s[i:i + 6] for i in range(len(s) - 5)]
-    return len(set(grams)) / len(grams) < ratio
+def degenerate(reply):
+    """Whether a reply repeats itself up to its end: the one rule for stored replies. Hand over all of it: the first 200
+    characters of a stuck reply look healthy most of the time."""
+    return stored_reply.repeats(reply or "")
+
+
+def reply_of(rec):
+    """The reply the run of a record from load_records printed. A text to one question: as much of it as the record or a file
+    beside it keeps. Any other record: its outputSample, since its log holds no reply to read."""
+    if str(rec.get("task") or "").startswith(stored_reply.TASKS):
+        return stored_reply.stored(rec["readFrom"], rec)[1]
+    return rec.get("outputSample")
 
 
 def load_records(jsonl, files):
-    """Schema-v1 records from one .jsonl or positional .json files, oldest first."""
+    """Schema-v1 records from one .jsonl or positional .json files, oldest first; readFrom = the file each stands in, beside
+    which its reply may lie."""
     recs = []
     if jsonl:
         with open(jsonl) as fh:
-            recs = [json.loads(ln) for ln in fh if ln.strip()]
+            recs = [dict(json.loads(ln), readFrom=jsonl) for ln in fh if ln.strip()]
     else:
         for f in files:
             with open(f) as fh:
-                recs.append(json.load(fh))
+                recs.append(dict(json.load(fh), readFrom=f))
     recs.sort(key=lambda d: d.get("timestamp") or "")
     return recs
 
@@ -211,8 +209,6 @@ def main():
     ap.add_argument("--spread-flag", type=float, default=5.0)
     ap.add_argument("--ok-thermal", default=OK_THERMAL,
                     help="comma list; empty/missing states always pass")
-    ap.add_argument("--degenerate-ratio", type=float, default=DEGENERATE_RATIO,
-                    help="distinct/total character 6-grams of outputSample below this = DEGENERATE")
     ap.add_argument("--jsonl")
     ap.add_argument("--previous", nargs="*", default=[],
                     help="records of the quarantined capture this retry replaces "
@@ -226,7 +222,7 @@ def main():
                          "records of the pass that counts (its launches of two passes)")
     ap.add_argument("--no-spread", action="store_true",
                     help="judge warm runs by COLLAPSE's 50%% bar, never by --spread-flag (a phone's CPU cells: "
-                         "the clock alone spreads their launches by 15 to 30 %%)")
+                         "the clock can vary between launches)")
     ap.add_argument("files", nargs="*")
     a = ap.parse_args()
 
@@ -248,10 +244,7 @@ def main():
         print(f"DEAD {dead}")
         return 1
 
-    degen = sum(1 for r in recs if degenerate(r.get("outputSample"), a.degenerate_ratio))
-    if degen:
-        print(f"DEGENERATE {degen}")
-        return 1
+    loops = sum(degenerate(reply_of(r)) for r in recs)
 
     flagged = ""    # said after LEVEL: a re-run far under what it replaces is not only hot or uneven
     ok = set(a.ok_thermal.split(",")) | {"", None}
@@ -305,6 +298,7 @@ def main():
             if cur_med < ref / 2:
                 print(f"LEVEL {cur_med / ref * 100:.0f}")
                 return 1
+    flagged = flagged or (f"DEGENERATE {loops}" if loops else "")
     print(flagged or "OK")
     return 1 if flagged else 0
 

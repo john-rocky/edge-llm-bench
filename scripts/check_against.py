@@ -1525,7 +1525,7 @@ def from_record(row):
     commands = [str(c["engineCommand"]) for c in (cond, *launches) if isinstance(c, dict) and c.get("engineCommand")]
     said = [re.search(r"(?:^|\s)(?:-t|--threads|--num_threads|--num_cpu_threads|--cpu_threads)[ =](\d+)", c) for c in commands]
     said = {int(m.group(1)) if m else ENGINE_DEFAULT for m in said if m or row.accel == "cpu"}
-    threads = number(cond.get("threads") or cond.get("cpuThreads"))
+    threads = number(cond.get("intraOpThreads") or cond.get("threads") or cond.get("cpuThreads"))
     default = ENGINE_DEFAULT if row.accel == "cpu" and cond.get("threads") else None
     row.engine_chose = cond.get("threadsChosenBy") == "engine"
     row.threads = row.threads or (int(threads) if threads else default if not said else said.pop() if len(said) == 1 else None)

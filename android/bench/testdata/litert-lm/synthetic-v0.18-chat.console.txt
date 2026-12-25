@@ -1,0 +1,10 @@
+===ENGINE_OUTPUT===
+BenchmarkInfo:
+  Time to first token: 0.4 s
+  Prefill Turns (Total 1 turns):
+    Prefill Turn 1: Processed 9 tokens in 300ms duration.
+      Prefill Speed: 30.00 tokens/sec.
+  Decode Turns (Total 1 turns):
+    Decode Turn 1: Processed 256 tokens in 8.0s duration.
+      Decode Speed: 32.00 tokens/sec.
+EXIT_CODE=0

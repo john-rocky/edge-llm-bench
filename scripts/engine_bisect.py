@@ -1967,6 +1967,8 @@ def who_pays(args):
         print(billing.who_pays(args), flush=True)
     except billing.NotNamed as why:
         raise Stop("usage", str(why))
+    if args.project:
+        billing.hide_names(args)
 
 
 def walk_main(args, parts=None):

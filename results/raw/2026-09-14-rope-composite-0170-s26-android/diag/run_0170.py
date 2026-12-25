@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Does the odml.rope word-order defect seen on the LiteRT-LM v0.16.0 Android GPU path (2026-09-13/14,
-Pixel 8a + Galaxy S26) still show on the v0.17.0 Android GPU path?  Galaxy S26 (<serial>), under a
+Galaxy S26) still show on the v0.17.0 Android GPU path?  Galaxy S26 (<serial>), under a
 device hold owned by THIS pid (hold_cli.py), one engine process at a time, thermal-gated, short-chat
 ("Explain what on-device AI means in simple terms."), 1 run per cell, engine-default sampling, thinking
 as the bundle declares it.

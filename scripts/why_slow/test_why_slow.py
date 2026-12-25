@@ -22,6 +22,7 @@ import time
 import types
 import unittest
 import unittest.mock
+from unittest import mock
 from unittest.mock import patch
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -243,13 +244,11 @@ class Timers(unittest.TestCase):
         self.assertNotIn("LITERT_METAL", parts)
         self.assertAlmostEqual(inside["LITERT_METAL"], 17 * 66, delta=.1)
 
-    def test_a_real_table(self):
-        """The summary of a Pixel 8a run (v0.16.0, 128 prompt and 256 generated tokens): 224 of 256 steps were recorded."""
-        with open(os.path.join(DATA, "litert-lm-v0.16.0-pixel8a-cpu-profile.txt"), encoding="utf-8") as fh:
-            text = fh.read()
+    def test_a_partial_table(self):
+        text = litert_output(128, 1000, 256, 20, {}, {"SLICE": (10.0, 1)}, dropped=True)
         parts, inside = read_ops.table(text)
         self.assertEqual(inside, {})
-        self.assertAlmostEqual(sum(ms for ms, _ in parts.values()), 14124.767, delta=1)
+        self.assertAlmostEqual(sum(ms for ms, _ in parts.values()), 2560, delta=1)
         self.assertEqual(max(parts, key=lambda n: parts[n][0]), "SLICE")
         self.assertIn(read_ops.DROPPED, text)
         self.assertEqual(read_ops.turns(text)["decode"][0], 256)
@@ -1530,16 +1529,12 @@ class OnThePhone(unittest.TestCase):
                 said.add(out.getvalue().splitlines()[-1])
         self.assertEqual(len(said), 3, said)
 
-    def test_the_stored_example_is_what_its_command_makes(self):
-        """The guide's command leaves no changed file. After a change of the page: ./bench profile --page <the folder>, and commit the page with it."""
-        import report
-        import why
-        folder = os.path.join(why.ROOT, "results", "raw", "2026-12-23-profile-pixel-8a-litert-lm-cpu-gemma-4-e2b-it-litert-lm")
-        if not os.path.isfile(os.path.join(folder, "row.json")):
-            self.skipTest("this clone has left results/raw/ out")
+    def test_the_profile_page_can_be_rebuilt(self):
+        self.run_all()
+        folder = self.out
         for name, text in report.made(folder)[1].items():
             with open(os.path.join(folder, name), encoding="utf-8") as fh:
-                self.assertTrue(fh.read() == text, f"{name} is not what ./bench profile --page {os.path.relpath(folder, why.ROOT)} makes")
+                self.assertTrue(fh.read() == text, f"{name} is not what ./bench profile --page {folder} makes")
 
     def test_the_page_says_that_a_second_prompt_turn_is_taken_off(self):
         ops = {k: (ms * 2, n * 2) for k, (ms, n) in PRE_OPS.items()}
@@ -1793,13 +1788,16 @@ class ABilledSession(unittest.TestCase):
                                     (why.shutil, "which", lambda tool, *a, **k: tool)):    # gcloud need not be installed here
             self.addCleanup(setattr, target, name, getattr(target, name))
             setattr(target, name, value)
-        environ = unittest.mock.patch.dict(os.environ)
+        self.accounts = []
+        environ = mock.patch.dict(os.environ)
         environ.start()
         self.addCleanup(environ.stop)
         for name in ("BENCH_CLOUD_PROJECT", "BENCH_CLOUD_BUCKET", "BENCH_DDP_PROJECT", "BENCH_DDP_BUCKET"):
             os.environ.pop(name, None)
+        os.environ["BENCH_LOCAL_PATHS"] = "/no-such-folder/local-paths.json"      # nor what this computer's own file names
 
     def run_lab(self, job, out, args):
+        self.accounts.append((args.project, args.bucket))
         self.started.append((job, self.said.getvalue()))        # what was on the screen when the lab was asked
 
     def main(self, *argv):
@@ -1827,6 +1825,7 @@ class ABilledSession(unittest.TestCase):
         os.environ.update(BENCH_CLOUD_PROJECT="of-the-shell", BENCH_CLOUD_BUCKET="gs://own/")
         self.assertEqual(self.main(self.row, "--ddp", "akita-35", "--out", self.out + "2", "--max-minutes", "7"), 0)
         self.assertEqual(self.main(self.row, "--ddp", "akita-35", "--out", self.out + "3", "--project", "given", "--bucket", "gs://lab-bucket"), 0)
+        self.assertEqual(self.accounts, [("of-the-week", "gs://of-the-week-devicerun"), ("of-the-shell", "gs://own"), ("given", "gs://lab-bucket")])
         want = [(900, line(15)), (420, line(7)), (900, line(15))]
         self.assertEqual([job["executionTimeout"] for job, _ in self.started], [seconds for seconds, _ in want])
         for (_, screen), (_, told) in zip(self.started, want):

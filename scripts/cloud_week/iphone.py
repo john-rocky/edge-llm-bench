@@ -161,13 +161,13 @@ def job(name, group):
             "minutes": round((around + launches) / 60, 1), "most_minutes": math.ceil(around / 60 + limit), "limit": limit, "launches": group}
 
 
-def jobs_of(listed, base, newer, measured=()):
+def jobs_of(listed, base, newer, measured=(), finished=False):
     """The launches of each job, in the order of the list. A LiteRT-LM row runs with the newer release too, until it is in measured
     (week.measured_beside); then with the newer one alone."""
     jobs = {}
     for row in listed:
         both = newer and row["runtime"] == "litert-lm" and "skip" not in row
-        alone = both and (release.same_row(row["row"])[0], newer) in measured
+        alone = both and (finished or (release.same_row(row["row"])[0], newer) in measured)
         jobs.setdefault(row["turns"] or row["row"], []).append({**row, "release": newer if alone else base})
         if both and not alone:
             jobs[row["turns"] or row["row"]].append({**row, "row": twin_of(row["row"], {"beside": newer}), "release": newer, "beside": True})
@@ -220,7 +220,7 @@ def plan(ctx):
     kept = None if ctx.dry_run else read_doc(ctx.store, kept_as)
     if kept:
         return kept
-    path = ctx.settings["lists"][ctx.device]
+    pins, path = session.pins_now(ctx.store.now()), ctx.settings["lists"][ctx.device]
     base, newer = versions(ctx.index, ctx.settings["new_releases"])
     if base != (pin := run_cell.load_pins()["android_pins"]["litert-lm"]):
         ctx.less.append([False, f"No iPhone app of LiteRT-LM {pin} is published, so the iPhone runs {base}."])
@@ -241,7 +241,7 @@ def plan(ctx):
     for row in listed if ctx.own_list else ():      # the newest list can be ahead of this checkout
         if row.pop("unknown", False):
             row.update(refused=False, skip=release.AHEAD)
-    jobs, later, over = jobs_of(listed, base, newer, ctx.measured), [], {}
+    jobs, later, over = jobs_of(listed, base, newer, ctx.measured, ctx.alone_versions.get("iphone") == newer), [], {}
     if not jobs:
         raise SystemExit(f"{path}: no iPhone row")
     if ctx.own_list:
@@ -273,7 +273,7 @@ def plan(ctx):
             parts[-1]["pinned_only"] = job(name, [{**row} for row in pinned])
     if not parts:
         raise SystemExit("; ".join(dict.fromkeys(row["skip"] for row in every)))
-    planned = {"parts": parts, "device_name": device_name(ctx.device), "rows": [row["row"] for row in every], "lost": lost, "less": ctx.less,
+    planned = {"parts": parts, "device_name": device_name(ctx.device), "pins": pins, "rows": [row["row"] for row in every], "lost": lost, "less": ctx.less,
                "skips": [{"row": row["row"], "reason": row["skip"]} for row in every if "skip" in row],
                "beside": {"litert-lm": newer} if any("beside" in row for row in every) else {}, "newer_first": newer_first, "apps": apps,
                "list": {"file": os.path.basename(path), "sha256": run_cell.sha256_file(path), **ctx.older, **({"later": later} if later else {}),
@@ -525,6 +525,7 @@ def why_not(part, written, unused, doubts, instead, output, platform_says, fetch
             f"none of its runs counts: {doubts[row['launch']][0]}" if doubts.get(row["launch"]) else
             "it ran and printed no speed" if written[row["launch"]] else
             left[row["launch"]] if left[row["launch"]] else
+            "the phone started another engine's app" if fatal and re.fullmatch(r"runtime=\S+ not_available\s*", fatal[-1]) else
             fatal[-1][:200] if fatal else
             f"the app ended with code {done.read_text(errors='replace').strip()}" if done else
             instead[row["launch"]] if row["launch"] in instead else

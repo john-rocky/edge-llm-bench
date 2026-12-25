@@ -20,7 +20,7 @@ reported separately (`loadTimeSeconds`). Each run is a fresh process
 so every record carries the transcript
 and its word error rate against the LibriSpeech reference after the
 manifest's normalization (lower-case, hyphen → space, `[a-z0-9']` only, no
-number expansion). WER here is a sanity gate on the protocol, **not** an
+number expansion). WER here is a sanity check on the protocol, **not** an
 accuracy leaderboard: the set is ten utterances of one speaker, and the
 engine's text merger moves the WER by ±20 points (see "Protocol" below).
 

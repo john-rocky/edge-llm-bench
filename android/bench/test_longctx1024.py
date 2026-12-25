@@ -33,7 +33,9 @@ TASK = "long-context-1024-gen256"
 CTX = 2048
 BUDGET = 256
 WEEKLY = ROOT / "matrices/dashboard-text-v1.cells"
-HALVES = {h: ROOT / f"matrices/dashboard-text-v1-android-{h}.cells" for h in ("t", "a", "b1", "b2")}
+HALVES = {h: ROOT / f"matrices/dashboard-text-v1-android-{h}.cells" for h in ("t", "qwen06", "qwen17", "e2b", "qwen4b-short", "qwen4b-long", "b2")}
+# rows of two other lists stand in the phones' parts too (schedule.json in_parts)
+GUESTS = [ROOT / f"matrices/{f}.cells" for f in ("dashboard-executorch-v1-android", "dashboard-ortgenai-v1-android-ort")]
 ONLY_1024 = [ROOT / "matrices/dashboard-longctx1024-v1.cells"] + [
     ROOT / f"matrices/dashboard-longctx1024-v1-android-{h}.cells" for h in ("a", "b1", "b2")]
 GATE = ROOT / "scripts/cell_gate.py"
@@ -178,18 +180,21 @@ class CellsContract(unittest.TestCase):
     def test_android_halves_mirror_the_parent(self):
         parent = [r[0] for r in rows(WEEKLY) if r[1] == "android"]
         union = []
+        guests = {r[0] for path in GUESTS for r in rows(path) if "anchor" not in r[5]}
         for half, path in HALVES.items():
-            lines = [r[0] for r in rows(path)]
+            lines = [r[0] for r in rows(path) if r[0] not in guests]
             self.assertTrue(set(lines) <= set(parent), half)
             anchors = [r for r in rows(path) if r[5].get("anchor") == "1"]
             self.assertEqual(len(anchors), 1, half)
             union += [line for line in lines if "anchor=1" not in line]
         self.assertEqual(sorted(union), sorted(line for line in parent if "anchor=1" not in line))
-        # a model's 1024 rows run in the half that pushes its short-chat files
-        for half, path in HALVES.items():
-            half_rows = rows(path)
+        # a model's 1024 rows run in the part that pushes its short-chat files; Qwen3 4B has a part for each task
+        together = {**{h: [f] for h, f in HALVES.items() if not h.startswith("qwen4b-")},
+                    "qwen4b": [f for h, f in HALVES.items() if h.startswith("qwen4b-")]}
+        for half, paths in together.items():
+            half_rows = [r for path in paths for r in rows(path) if r[0] not in guests]
             models = {r[3] for r in half_rows if r[4] == "short-chat" and "anchor" not in r[5]}
-            if half == "a":
+            if half == "qwen06":
                 models.add("unsloth/Qwen3-0.6B-GGUF")   # the anchor model's own 1024 row
             self.assertEqual({r[3] for r in half_rows if r[4] == TASK}, models, half)
 
@@ -303,15 +308,15 @@ class AndroidLaunchContract(unittest.TestCase):
 
     def test_dry_run_plan_lists_the_1024_cells_without_a_device(self):
         with patch.dict(os.environ, {"ROUNDS": "1"}), \
-             patch.object(sys, "argv", ["run_campaign.py", str(HALVES["a"]), "--dry-run"]), \
+             patch.object(sys, "argv", ["run_campaign.py", str(HALVES["qwen06"]), "--dry-run"]), \
              patch.object(campaign.subprocess, "run", side_effect=AssertionError("subprocess forbidden")), \
              patch.object(campaign.subprocess, "call", side_effect=AssertionError("subprocess forbidden")), \
              patch.object(campaign, "thermal_status", side_effect=AssertionError("device forbidden")), \
              contextlib.redirect_stdout(io.StringIO()) as output:
             self.assertEqual(campaign.main(), 0)
         plan = [json.loads(line) for line in output.getvalue().splitlines()]
-        long = [p for p in plan if TASK in p.get("cell", "") and "beside=" not in p["cell"]]
-        self.assertEqual(len(long), 9)
+        long = [p for p in plan if TASK in p.get("cell", "") and "beside=" not in p["cell"] and not p["cell"].startswith("executorch")]
+        self.assertEqual(len(long), 3)
         # a row beside a pinned one (beside=<tag>) runs right after it, or after the row of another release beside it, in every round; the
         # anchor's own one runs in the rounds, next to the row it is compared with, because the anchor runs before them
         anchor = "llama.cpp unsloth/Qwen3-0.6B-GGUF short-chat "
@@ -480,6 +485,33 @@ class PairedGate(unittest.TestCase):
                 "an anchor phase of today": dict(today="2026-12-15-dashboard-v1-a-x-anchor-android")}.items():
             with self.subTest(name):
                 self.assertEqual(gated(case.pop("first", slow), usual, **case), (0, ""))
+
+    def test_a_rerun_rests_as_long_as_its_row_asks(self):
+        first, retry = [(30.0, 31.0), (30.0, 31.0), (10.0, 31.0)], [(29.0, 30.0)] * 3
+        for asked, between, before in ((None, 120, 180), ("60", 120, 180), ("150", 150, 180), ("300", 300, 300)):
+            row = {**PAIRED, "opts": {**PAIRED["opts"], **({"cooldown": asked} if asked else {})}}
+            with self.subTest(asked), tempfile.TemporaryDirectory(prefix="rest-") as tmp, patch.dict(campaign.LAUNCH_WALL, {}, clear=True):
+                folder, minutes, cmds, slept = Path(tmp), iter(range(60)), [], []
+                for cold, warm in first:
+                    write_launch(folder, next(minutes), cold, warm, "first")
+
+                def launched(cmd, *args, **kwargs):
+                    if "run_cell.py" not in cmd[1]:
+                        return run(cmd, *args, **kwargs)
+                    cmds.append(cmd)
+                    for cold, warm in retry:
+                        write_launch(folder, next(minutes), cold, warm, "retry")
+                    return SimpleNamespace(returncode=0, stdout="", stderr="")
+
+                run = subprocess.run
+                with patch.object(campaign.subprocess, "run", side_effect=launched), patch.object(campaign.subprocess, "call", side_effect=lambda *a, **k: launched(*a, **k).returncode), \
+                     patch.object(campaign.time, "sleep", side_effect=slept.append), \
+                     patch.object(campaign, "wait_nominal", return_value="nominal"), contextlib.redirect_stdout(io.StringIO()) as said:
+                    campaign.apply_gate(row, tmp, 3)
+                    self.assertEqual(campaign.rerun_block_s(row, 3), 3 * 300.0 + 2 * between)
+                self.assertEqual([c[c.index("--cooldown") + 1] for c in cmds], [str(between)])
+                self.assertEqual(slept[:1], [before])
+                self.assertIn(f"cooldown {before}s, re-run once", said.getvalue())
 
     def test_gate_command_carries_the_basis_only_for_two_record_launches(self):
         cases = [
