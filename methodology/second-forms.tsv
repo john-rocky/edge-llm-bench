@@ -6,3 +6,4 @@
 platform	processor	arm	of	model	release	of_release	session	task	seconds	of_seconds
 mac	GPU	mlx-lm	mlx-swift	Qwen3 0.6B	0.32.2	3.33.0	2026-12-24-dashboard-v1-m4max-fair-first-a-mac	native-benchmark-1024x256	0.642	0.768
 mac	GPU	mlx-lm	mlx-swift	Qwen3 1.7B	0.32.2	3.33.0	2026-12-24-dashboard-v1-m4max-fair-first-a-mac	native-benchmark-1024x256	1.106	1.243
+mac	GPU	mlx-lm	mlx-swift	Qwen3 4B	0.32.2	3.33.0	2026-12-24-dashboard-v1-m4max-core-ai-chat-and-1k-text-mac	long-context-1024-gen256	2.540	2.714

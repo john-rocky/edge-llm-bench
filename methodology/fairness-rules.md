@@ -1468,11 +1468,11 @@ Known faster forms that are not settled yet, so each of these numbers is a span 
 
 - LiteRT-LM on the Mac's GPU: the released package runs on WebGPU. A Metal form of the same release can be built from its
   public source. Which of the two is faster has to be measured in turn.
-- MLX on the Mac: our rows run the maker's Swift package. In two alternating launches a side the maker's Python package
+- MLX on the Mac. In two alternating launches a side the maker's Python package
   (`mlx-lm`) replied about 1.15 times as fast with Qwen3 0.6B and 1.09 times as fast with Qwen3 1.7B in 8 bits (23 December
   2026; the logs are in `results/trials/2026-12-23-mlx-forms-m4max-gpu/`). With Gemma 4 E2B it was no faster on MLX 0.32.5, and
-  1.06 times as fast on MLX 0.33.0. For the two Qwen3 models it is the second counted form (above). On an iPhone the Swift
-  package is the only one.
+  1.06 times as fast on MLX 0.33.0. Both packages count for Qwen3 0.6B, 1.7B and 4B. For 4B the 1K text took
+  2.540 s in Python and 2.714 s in Swift. Only Swift runs on iPhones.
 - llama.cpp on phone CPUs: the released Android files are built without KleidiAI, an option its maker documents.
 - llama.cpp's files for Android. Rows of llama.cpp on phone CPUs from before 24 December 2026 ran its general Android file. The
   maker's file for Snapdragon chips, kept on the CPU, reads a long prompt much faster, and new rows run it (above). It was
