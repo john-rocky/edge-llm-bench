@@ -918,6 +918,33 @@ class Fetch(Checkout):
         self.run_cells(*lines("llama.cpp"))
         self.assertEqual(json.loads((self.repo / ".build/beside/.failed.json").read_text())["b200"]["tries"], 1)
 
+    def test_a_repaired_download_can_run_automatically(self):
+        for repair in ("new index", "publisher repaired"):
+            with self.subTest(repair=repair):
+                self.index(("macos-new", ["new"], *NEW))
+                shutil.rmtree(self.second.parent, ignore_errors=True)
+                self.answer("exit 2", "setup: no network")
+                for _ in range(2):
+                    shutil.rmtree(self.repo / "results", ignore_errors=True)
+                    self.run_cells(*lines("llama.cpp"))
+                failed = mac_beside.failed_fetches(self.repo)
+                self.assertEqual(json.loads(failed.read_text())["b200"]["tries"], 2)
+                if repair == "new index":
+                    self.index(("macos-repaired", ["repaired"], *NEW))
+                else:
+                    state = json.loads(failed.read_text())
+                    state["b200"]["last"] = "2020-01-01T00:00:00"
+                    failed.write_text(json.dumps(state))
+                ready = self.work / "ready"
+                shutil.rmtree(ready, ignore_errors=True)
+                program(ready, "second", NEW, release=True)
+                dest = self.second.parent.with_name("repaired") if repair == "new index" else self.second.parent
+                self.answer(f"cp -R {ready} {dest}", "done")
+                shutil.rmtree(self.repo / "results", ignore_errors=True)
+                ran = self.run_cells(*lines("llama.cpp"))
+                self.assertEqual([x["program"] for x in ran], ["pinned", "second", "second", "pinned"], self.told())
+                self.assertEqual(json.loads(failed.read_text()), {})
+
     def test_it_comes_and_the_pair_runs(self):
         ready = self.work / "ready"
         program(ready, "second", NEW, release=True)

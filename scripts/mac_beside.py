@@ -54,7 +54,8 @@ LABEL = {"litert-lm": "LiteRT-LM", "llama.cpp": "llama.cpp", "mlx-swift": "MLX S
          "swift_wrapper": "LiteRT-LM's Swift package", "xcode": "Xcode", "sdk": "macOS SDK", "flavor": "build flavor"}
 DRIFT_PCT = 5.0    # the launches of one release may differ by the bar cell_gate.py has for one launch's runs
 PROMPT_PCT = 10.0  # a chat template that moved with the runtime changes the prompt by a few tokens, not by a tenth
-FETCH_TRIES = 2    # the same cause twice, then it waits for a person
+FETCH_TRIES = 2    # the same cause twice, then pause before trying that archive again
+FETCH_PAUSE = datetime.timedelta(days=7)
 FETCH_SECONDS = 300
 FAILED_PAIRS = 2   # after so many pairs that a launch of the new release ended, and none that counted, its program starts no more
 OWN = "python3 scripts/build_mac_beside.py"  # builds the second program here, never within a session
@@ -498,13 +499,40 @@ def failed_fetches(root=ROOT):
     return mac_program.beside_root(root) / ".failed.json"
 
 
-def fetches(tag, root=ROOT):
-    """Whether a session still fetches this release's published program before its first line (fetch)."""
-    return read_json(failed_fetches(root), {}).get(tag, {}).get("tries", 0) < FETCH_TRIES
+def fetch_archive(tag, root):
+    release, archive = mac_program.beside_archive(mac_program.runtime_of_tag(tag), tag, root)
+    return [release["tag"], archive["name"], archive["sha256"], archive["bytes"]]
+
+
+def current_fetch_failure(was, archive):
+    """A new archive or the end of the pause starts a new set of tries."""
+    if was.get("archive") != archive:
+        return {}
+    try:
+        until = datetime.datetime.fromisoformat(was["last"]) + FETCH_PAUSE
+        return was if datetime.datetime.now() < until else {}
+    except (KeyError, TypeError, ValueError):
+        return {}
+
+
+def fetch_wait_text(tag, was):
+    if was.get("tries", 0) < FETCH_TRIES:
+        return ""
+    until = datetime.datetime.fromisoformat(was["last"]) + FETCH_PAUSE
+    return (f"{was['tries']} tries ended the same way ({was['cause']}): a person runs {mac_program.SETUP} --beside {tag}"
+            f"; automatic retry from {until:%a %m-%d %H:%M}")
+
+
+def fetch_wait(tag, root=ROOT):
+    """Why a known published program is waiting, or empty when it can be fetched."""
+    was = read_json(failed_fetches(root), {}).get(tag, {})
+    if was.get("tries", 0) < FETCH_TRIES:
+        return ""
+    return fetch_wait_text(tag, current_fetch_failure(was, fetch_archive(tag, root)))
 
 
 def fetch(args, root=ROOT):
-    """The second programs that are not here yet, each by the setup command. The same failure twice waits for a person.
+    """The second programs that are not here yet, each by the setup command. The same failure twice pauses retries for that archive.
     Prints how many were downloaded."""
     log = failed_fetches(root)
     failed, got = read_json(log, {}), 0
@@ -516,9 +544,14 @@ def fetch(args, root=ROOT):
             continue
         except Refused as exc:
             word, text = exc.args
-        was = failed.get(tag, {})
-        if word == "not-here" and was.get("tries", 0) < FETCH_TRIES:
-            command = [sys.executable, str(ROOT / "scripts" / "bench_setup.py"), "mac", "--beside", tag]
+        if word != "not-here":
+            tell(args.out, f"NOTE {runtime} beside={tag}: its program is not here: {text}")
+            continue
+        archive = fetch_archive(tag, root)
+        was = current_fetch_failure(failed.get(tag, {}), archive)
+        wait = fetch_wait_text(tag, was)
+        if not wait:
+            command = [sys.executable, str(Path(root) / "scripts" / "bench_setup.py"), "mac", "--beside", tag]
             try:
                 ran = subprocess.run(command, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
                                      stdin=subprocess.DEVNULL, text=True, timeout=FETCH_SECONDS)
@@ -531,9 +564,9 @@ def fetch(args, root=ROOT):
                 continue
             text = said_last
             failed[tag] = {"cause": text, "tries": was.get("tries", 0) + 1 if was.get("cause") == text else 1,
-                           "last": datetime.datetime.now().isoformat(timespec="seconds")}
-        elif word == "not-here":
-            text = f"{was['tries']} tries ended the same way ({was['cause']}): a person runs {mac_program.SETUP} --beside {tag}"
+                           "archive": archive, "last": datetime.datetime.now().isoformat(timespec="seconds")}
+        else:
+            text = wait
         tell(args.out, f"NOTE {runtime} beside={tag}: its program is not here: {text}")
     log.parent.mkdir(parents=True, exist_ok=True)
     with atomic_write(log, "w") as stream:

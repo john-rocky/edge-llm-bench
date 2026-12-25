@@ -3480,14 +3480,14 @@ def release_sitting_cases(tmp, dj):
     with open(dj.SUMMARY_CSV) as f:
         columns = f.readline().strip().split(",")
 
-    def measured(start, cells, line=chat, speed=90, counted=True, admitted=True):
+    def measured(start, cells, line=chat, speed=90, counted=True, admitted=True, reason=None):
         camp = f"results/raw/{start:%F}-dashboard-v1-desk-{'release' if 'release-' in cells else cells[0]}-mac"
         docs[camp] = dict(started=start.isoformat(), device_key="desk", cells=cells, admitted=admitted)
         folder = root / camp
         folder.mkdir(parents=True, exist_ok=True)
         task = (line or chat).split()[3]
         slug = f"llama_cpp_org_x_{task}"
-        pairs = [] if not line else [dict(slug=slug, tag=tag, counts=counted)]
+        pairs = [] if not line else [dict(slug=slug, tag=tag, counts=counted, reason=reason)]
         (folder / "beside_pairs.json").write_text(json.dumps(dict(pairs=pairs)))
         for version, value in [("b1", 100), (tag, speed)] if counted else [("b1", 100)]:
             for n in range(4):
@@ -3565,13 +3565,10 @@ def release_sitting_cases(tmp, dj):
         switch["hours"] = 0.75
         ok(generated(choose()[0]) == [anchor, native, beside(native)], "its download takes five minutes of the plan once")
         switch["hours"] = 1.5
-        failed = rs.mac_beside.failed_fetches(root)
-        failed.parent.mkdir(parents=True)
-        failed.write_text(json.dumps({tag: dict(cause="no answer", tries=rs.mac_beside.FETCH_TRIES)}))
-        with contextlib.redirect_stdout(io.StringIO()) as buf:
+        with mock.patch.object(rs.mac_beside, "fetch_wait", return_value="run ./bench setup mac --beside b99999"), \
+                contextlib.redirect_stdout(io.StringIO()) as buf:
             pending = choose()[0]
         ok(pending["tag"] == "b" and "setup mac --beside" in buf.getvalue(), "after two failed downloads it waits and says the command")
-        failed.unlink()
         program.side_effect = None
         path.write_text("\n".join([anchor, chat, beside(chat)]) + "\n")
         dev["parts"][0]["expected_hours"] = 0.1
@@ -3621,6 +3618,16 @@ def release_sitting_cases(tmp, dj):
         measured(wed + 2 * day, "a.cells", native, counted=False, admitted=False)
         measured(wed + 3 * day, "a.cells", native, counted=False)
         ok(report(wed + 4 * day)["todo"] == ["b"], "a pair without a number twice is left to its part")
+
+        paused = (wed + day, wed + 2 * day)
+        path.write_text("\n".join([anchor, native, beside(native)]) + "\n")
+        rows.clear()
+        docs.clear()
+        measured(wed - 2 * day, "a.cells", None, counted=False)
+        for at in paused:
+            measured(at, part["cells"], native, counted=False, reason="not-here")
+        ok(generated(choose(wed + 3 * day)[0]) == [anchor, native, beside(native)],
+           "a pair that could not download its program still gets its first sitting with the program")
 
         path.write_text("\n".join([anchor, chat, beside(chat)]) + "\n")
         # A free queue with one weekly part, first on Monday at 02:00.

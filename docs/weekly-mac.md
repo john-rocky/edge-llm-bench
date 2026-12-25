@@ -80,8 +80,9 @@ is insufficient.
    the Mac, for MLX Swift or llama.cpp, has to be there first: follow
    [the build steps](../releases/README.md). Prefetch the models of the weekly
    parts first. A missing local build or model leaves a line saying why the pair
-   waits, and so does a download that failed twice the same way. The weekly list
-   can still run.
+   waits, and so does a download that failed twice the same way. It retries
+   automatically after seven days or when the archive in the index changes.
+   The weekly list can still run.
 3. Add `"release_sitting": {"hours": 1, "a_week": 3}` to
    `devices.m4max` in `ops/dashboard-v1/schedule.json`. The key is absent
    by default. Check `./bench dashboard-job m4max --dry-run --no-retake`.

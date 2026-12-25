@@ -40,6 +40,9 @@ def history(job, key, now):
             tree = job.gone_runs.tree_of(job.ROOT, camp)
             info = job.gone_runs.json_in(job.ROOT, tree, path.name, {}) if tree else {}
         for p in info.get("pairs", []):
+            # A missing download costs a sitting day, but neither program pair was tried.
+            if p.get("reason") == "not-here":
+                continue
             if p.get("counts") and not s.get("admitted"):
                 continue
             ended = datetime.datetime.fromisoformat(s.get("ended") or s["started"]).astimezone().replace(tzinfo=None)
@@ -117,8 +120,8 @@ def missing(job, dev, pair, programs, models):
                 programs[program] = ""
             except mac_beside.Refused as exc:
                 word, text = exc.args
-                comes = word == "not-here" and mac_beside.fetches(program[1], Path(job.ROOT))
-                programs[program] = None if comes else str(text)
+                wait = mac_beside.fetch_wait(program[1], Path(job.ROOT)) if word == "not-here" else str(text)
+                programs[program] = wait or None
         if programs[program]:
             return programs[program]
         if path not in models:
