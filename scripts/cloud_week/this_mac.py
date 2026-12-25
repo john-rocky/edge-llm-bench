@@ -345,6 +345,21 @@ def fetch(absent, say):
     return ""
 
 
+def checked_model_files(files):
+    """The model files stage_models verified, with their published addresses when they have them."""
+    lines = []
+    for file in files:
+        if not (sha := file.get("capture_sha256")):
+            continue
+        local = "local" in file
+        lines.append({"runtime": file["runtime"], "model_id": file["model_id"],
+                      "repo": "" if local else file.get("repo") or "",
+                      "revision": "" if local else file.get("revision") or "",
+                      "file": Path(file["file"]).name if local else file["file"],
+                      "sha256": sha, "bytes": file["bytes"]})
+    return lines
+
+
 def runner_env(folder, models, catalog):
     """The environment of the runner: this program, and only the model files that were checked."""
     home = models / ".home"
@@ -549,6 +564,8 @@ class Session:
             run_mac_matrix.remove_staged(models)
             return
         try:
+            job["model_files"] = checked_model_files(item.files + anchor_files)
+            self.save()
             env = runner_env(self.folder, models, catalog)
             if anchor and not self.session["mac"]["anchor"]:
                 _, capture = self.measure(anchor, env, 0)

@@ -116,6 +116,8 @@ from regression_rule import (RULE_VERSION, SPREAD_FLAG, UNCONFIRMED, VERDICTS, a
 from render_dashboard import (ctx_key, device_keys, exclusion, headline_regime,  # noqa: E402
                               is_beside_capture, load_cells, load_schedule, model_row)
 import measured_files  # noqa: E402
+import build_summary  # noqa: E402
+import record_conditions  # noqa: E402
 import run_flags  # noqa: E402
 import side_by_side  # noqa: E402
 from render_leaderboard import (CPU_CAP_MAX_DROP_PCT, arm_row, cache_words, history_row, latest_session, newer_release, program_rows, run_ended_reason,  # noqa: E402
@@ -1317,16 +1319,22 @@ def point_files(root, p, cache=None):
     cache = {} if cache is None else cache
     for src in (p or {}).get("sources") or ():
         if src not in cache:
+            path = os.path.join(root, src)
+            cache[src] = []
             try:
-                with open(os.path.join(root, src)) as fh:
-                    d = json.load(fh)
-                m = d.get("model") if isinstance(d, dict) else None
-                cache[src] = ((measured_files.model_sha256(measured_files.of_record(d, os.path.join(root, src))[0]), os.path.basename(str(m.get("file") or "")))
-                              if isinstance(m, dict) else ("", ""))
+                if record_conditions.mac_session_files(os.path.dirname(path)):
+                    records = build_summary.file_records(path).values()
+                else:
+                    with open(path, encoding="utf-8") as fh:
+                        records = [json.load(fh)]
+                for d in records:
+                    m = d.get("model") if isinstance(d, dict) else None
+                    if isinstance(m, dict) and (sha := record_conditions.of_record(d, path)[0]):
+                        name = os.path.basename(str(m.get("file") or ""))
+                        cache[src].append((measured_files.model_sha256(sha), name))
             except (OSError, ValueError):
-                cache[src] = ("", "")
-        sha, name = cache[src]
-        if sha:
+                pass
+        for sha, name in cache[src]:
             out.setdefault(sha, set()).add(name)
     return out
 

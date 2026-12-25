@@ -18,6 +18,7 @@ SCRIPTS = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 ROOT = os.path.dirname(SCRIPTS)
 sys.path.insert(0, SCRIPTS)
 import build_summary  # noqa: E402
+import record_conditions  # noqa: E402
 import lab_pairs  # noqa: E402
 import list_copy  # noqa: E402
 from bench_common import in_cells  # noqa: E402
@@ -203,7 +204,7 @@ def _details(folder, path, record, key):
     conditions = record.get("conditions") if isinstance(record.get("conditions"), dict) else {}
     model = record.get("model") or {}
     device = record.get("device") or {}
-    sha256, said = measured_files.of_record(record, path)      # an older record does not say it itself
+    sha256, said = record_conditions.of_record(record, path)      # an older record does not say it itself
     commit = measured_files.commit_of(record)
     return {"_record": _rel(folder, path) + (f" ({'record ' + key if not key.startswith('line:') else key})" if key else ""),
             "_command": str(conditions.get("engineCommand") or ""),

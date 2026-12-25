@@ -39,6 +39,25 @@ class Folders(unittest.TestCase):
         variables.start()
         self.addCleanup(variables.stop)
 
+    def test_a_weekly_mac_file_fills_a_missing_checksum_and_reports_a_disagreement(self):
+        path = self.home / "speeds.jsonl"
+        ran = record(runtime="mlx-swift", file="")
+        sha = "b" * 64
+        line = dict(runtime="mlx-swift", model_id="org/model", repo="org/model", revision=COMMIT, file="", sha256=sha, bytes=123)
+        session = dict(schema="cloud-week-session.v1", device="this-mac", jobs=[{"model_files": [line]}])
+        self.assertIsNone(rc.model_sha256(ran, path))
+        (self.home / "SESSION.json").write_text(json.dumps(session))
+        self.assertEqual(rc.model_sha256(ran, path), sha)
+        self.assertEqual(rc.read(ran, path).sha256, sha)
+        self.assertEqual(rc.read(ran, path).why["file"], "SESSION.json")
+        self.assertIsNone(rc.model_sha256(dict(ran, runtime="llama.cpp"), path))
+        self.assertIsNone(rc.model_sha256(dict(ran, modelRevision="d" * 40), path))
+        ran["model"]["sha256"] = own = "c" * 64
+        with self.assertLogs("record_conditions", level="WARNING") as logged:
+            self.assertEqual(rc.model_sha256(ran, path), own)
+        self.assertIn(f"recorded model sha256 {own}; SESSION.json checked {sha}", logged.output[0])
+        self.assertIsNone(rc.mac_model_file(ran, self.home))
+
     def cached(self, name, data, repo="org/model"):
         """A file as the Hub cache holds it: a link in the commit's snapshot to a blob named by its sha256."""
         sha = hashlib.sha256(data).hexdigest()

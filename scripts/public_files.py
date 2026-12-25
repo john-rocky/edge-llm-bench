@@ -198,10 +198,32 @@ def phone_file(source, record):
     return None
 
 
-def not_public(model_id, model_file, sha256, day, downloads=()):
+def mac_access(line):
+    """Why a checked Mac file has no public download, or "" when the session gives one."""
+    repo, revision, sha = (line.get(k) for k in ("repo", "revision", "sha256"))
+    name = line.get("file")
+    if name == "":
+        name = "the whole repository"
+    if (not download(repo, name, revision, sha) or not re.fullmatch("[0-9a-f]{40}", revision)
+            or repo.split("/")[0].lower() in ("own", "local")):
+        return NOT_KNOWN
+    by_sha, by_repo, _ = load(TABLE)
+    there = by_repo.get(repo.lower(), ())
+    if ((by_sha.get(sha) or {}).get("grade") == "3"
+            or any(x["revision"] == revision and x["grade"] == "3" for x in there)
+            or there and all(x["grade"] == "3" for x in there)):
+        return NOT_PUBLISHED
+    return ""
+
+
+def not_public(model_id, model_file, sha256, day, downloads=(), checked=None):
     """Why a number's file is in nobody's reach but ours, in words for a reader; "" = anybody can fetch it or make it."""
     grades = set()
     for sha in (sha256 or "").split(" / "):
+        if checked and sha in checked:
+            why = checked[sha]
+            grades.add("3" if why == NOT_PUBLISHED else "?" if why else "1")
+            continue
         line = find(model_id, model_file, sha, day)
         if line:
             grades.add(line["grade"])

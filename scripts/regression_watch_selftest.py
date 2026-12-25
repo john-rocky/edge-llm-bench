@@ -392,6 +392,17 @@ def file_cases(tmp, root, cfg):
     followed_doc, moved = rw.with_page_files(doc_two, named, cfg)
     third = point(series_of(followed_doc, S, gpu, "short-chat"), F3)["vs_prev"]["decode_tps"]
     ok(moved and third["prev_campaign"] == F1, f"a sitting measured in another way does not stand between two that are compared ({moved}, {third['prev_campaign']})")
+    mac = os.path.join("results", "raw", "2026-12-25-cloud-week-this-mac-mac")
+    source = os.path.join(mac, "speed.jsonl")
+    record = {"runtime": "mlx-swift", "model": {"id": "org/checkpoint"}}
+    line = dict(runtime="mlx-swift", model_id="org/checkpoint", sha256="a" * 64, file="")
+    write(os.path.join(here, source), "\n".join(json.dumps(dict(record, id=str(n))) for n in range(2)) + "\n")
+    ok(not rw.point_files(here, {"sources": [source]}), "an older Mac session leaves the watch's file blank")
+    write(os.path.join(here, mac, "SESSION.json"),
+          json.dumps(dict(schema="cloud-week-session.v1", device="this-mac", jobs=[{"model_files": [line]}])))
+    ok(rw.point_files(here, {"sources": [source]}) == {line["sha256"]: {""}},
+       "a Mac session gives the watch the verified content of its folder")
+
     for what, page in (("the same rule", doc), ("a rule that knows no files", old)):
         followed_doc, _ = rw.with_page_files(doc, page, cfg)
         cmp = rw.compare(followed_doc, page)

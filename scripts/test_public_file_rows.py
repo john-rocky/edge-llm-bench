@@ -38,6 +38,15 @@ class Rows(unittest.TestCase):
         self.assertTrue(missing)
         self.assertFalse({s for s in missing if public_files.not_public("another/name", "copy", s, "")})
 
+    def test_a_weekly_mac_file_needs_a_public_pinned_address(self):
+        sha = "1" * 64
+        line = {"repo": "org/checkpoint", "revision": "2" * 40, "file": "", "sha256": sha}
+        self.assertEqual(public_files.mac_access(line), "")
+        for change in ({"repo": ""}, {"repo": "/Volumes/disk/model"}, {"revision": ""}, {"revision": "main"}, {"sha256": ""}):
+            self.assertEqual(public_files.mac_access(line | change), public_files.NOT_KNOWN)
+        with patch.object(public_files, "load", return_value=({}, {line["repo"]: [{"grade": "3", "revision": line["revision"]}]}, {})):
+            self.assertEqual(public_files.mac_access(line), public_files.NOT_PUBLISHED)
+
     def test_only_an_exact_download_counts_and_the_table_still_decides(self):
         sha = "1" * 64
         entry = {"sha256": sha, "revision": "2" * 40}

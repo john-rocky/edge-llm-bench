@@ -40,6 +40,7 @@ import beside_failures  # noqa: E402
 import device_system  # noqa: E402
 import lab_pairs  # noqa: E402
 import list_copy  # noqa: E402
+import record_conditions  # noqa: E402
 import run_flags  # noqa: E402
 import same_way  # noqa: E402
 import stored_reply  # noqa: E402
@@ -1580,7 +1581,7 @@ def device_row(f, d, screens, campaign=None, raw_dirs=None):
         "prefill_tps_mean": counted.get("prefillMean"),
         "decode_tps_mean": counted.get("decodeMean"),
         # which content of a file that is replaced under the same name (2026-12-23), where the record has it
-        "model_sha256": model.get("sha256") or core_ai_export_of(d),
+        "model_sha256": record_conditions.model_sha256(d, f) or core_ai_export_of(d),
         # how large the model file is, in megabytes, where the record says it (2026-12-23): an order asks whether it heats the machine
         "model_disk_mb": model.get("onDiskSizeMB") or (round(model["bytes"] / 1e6, 1) if isinstance(model.get("bytes"), (int, float)) else None),
         "model_bytes": model.get("onDiskSizeBytes") or model.get("sizeBytes") or model.get("bytes") or size_by_sha256(model.get("sha256")),

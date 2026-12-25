@@ -68,6 +68,7 @@ import changed  # noqa: E402
 import measured_files  # noqa: E402
 import model_bits  # noqa: E402
 import prompt_clock  # noqa: E402
+import record_conditions  # noqa: E402
 import public_files  # noqa: E402
 from row_colours import UNTIMED, RowMarks, note_words, painted, row_legend, row_marks, table_note  # noqa: E402,F401  (for every surface)
 import run_flags  # noqa: E402
@@ -1618,6 +1619,7 @@ def own_device(device, shared):
 def use_results(folder):
     """Select this folder's tables together. Changing folders in one process must not carry lines over."""
     global ORDER_LINES_OWN
+    _mac_files.cache_clear()
     ORDER_LINES_OWN = os.path.join(folder, "order-lines.tsv")
     private = os.path.isfile(os.path.join(folder, "widths.tsv"))
     if not private and not changed.OWN_TABLES:
@@ -2088,6 +2090,24 @@ def _phone_files(records):
             for source, key in records if source}
 
 
+@functools.lru_cache(maxsize=1024)
+def _mac_files(records):
+    """The public addresses of the verified files behind this number, by checksum."""
+    found = {}
+    for source, key in records:
+        if not source:
+            continue
+        path = os.path.join(ROOT, source)
+        folder = os.path.dirname(path)
+        if record_conditions.mac_session_files(folder):
+            record = (_raw_file(source) or {}).get(key, {})
+            if line := record_conditions.mac_model_file(record, folder):
+                sha, why = line["sha256"], public_files.mac_access(line)
+                if found.get(sha, public_files.NOT_KNOWN) == public_files.NOT_KNOWN or why == public_files.NOT_PUBLISHED:
+                    found[sha] = why
+    return found
+
+
 def gpu_shared(plat, arm, a):
     """Why a number of a Mac's GPU is in no order: another program used the GPU beside one of its launches. "" = it did not, or its records do not say so (made before
     2026-12-24), or the number is of another processor."""
@@ -2103,7 +2123,8 @@ def _not_public(a):
     downloads = _phone_files(tuple(a["records"])) if a.get("lab_phone") else set()
     if not sha and downloads and None not in downloads:
         sha = " / ".join(sorted(downloads))
-    return public_files.not_public(a["model_id"], a["model_file"], sha, a["date"], downloads)
+    return public_files.not_public(a["model_id"], a["model_file"], sha, a["date"], downloads,
+                                   checked=_mac_files(tuple(a["records"])) if not a.get("lab_phone") else None)
 
 
 def _out_of_reach(a):

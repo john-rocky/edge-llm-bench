@@ -16,6 +16,7 @@ its session proves stays absent. Records of the other programs come back unchang
 import argparse
 import functools
 import json
+import logging
 import os
 import re
 import subprocess
@@ -30,7 +31,7 @@ from types import SimpleNamespace
 import measured_files
 from measured_files import one_hash, parts  # noqa: F401  (the Windows runner imports parts)
 import model_bits
-from bench_common import LITERT_CPU_THREADS, atomic_write, plain_arm
+from bench_common import LITERT_CPU_THREADS, atomic_write, engine_of, plain_arm
 
 ENGINE_DEFAULT = "engine default"   # conditions.threads of a run that set no number (the Android runner's word)
 OLD_FILES = measured_files.OLD_FILES
@@ -167,9 +168,82 @@ def said_by_session(record, folder):
     return said.get("sha256"), said.get("said_in")
 
 
+@functools.lru_cache(maxsize=256)
+def _mac_session_files(path, stamp):
+    """Index the verified files by runtime and model id. Conflicting entries say nothing."""
+    try:
+        with open(path, encoding="utf-8") as fh:
+            session = json.load(fh)
+        if session.get("schema") != "cloud-week-session.v1" or session.get("device") != "this-mac":
+            return {}
+        found = {}
+        for job in session.get("jobs", ()):
+            for line in job.get("model_files", ()):
+                if not measured_files.is_sha256(line.get("sha256")):
+                    continue
+                key = line["runtime"], line["model_id"]
+                if found.setdefault(key, line) != line:
+                    found[key] = None
+        return found
+    except (OSError, ValueError, AttributeError, KeyError, TypeError):
+        return {}
+
+
+def mac_session_files(folder):
+    """Verified model files of this sitting, or an empty index for an older session."""
+    path = os.path.join(folder, "SESSION.json")
+    try:
+        stamp = os.stat(path).st_mtime_ns
+    except OSError:
+        return {}
+    return _mac_session_files(path, stamp)
+
+
+@functools.lru_cache(maxsize=256)
+def _file_mismatch(folder, runtime, model, reported, checked):
+    logging.getLogger(__name__).warning("%s: %s %s recorded model sha256 %s; SESSION.json checked %s",
+                                       os.path.basename(folder), runtime, model, reported, checked)
+
+
+def mac_model_file(record, folder):
+    """The file of this record's job in a weekly Mac session, when it agrees with the record."""
+    model = record.get("model") or {}
+    runtime, mid = engine_of(record.get("runtime")), model.get("id")
+    line = mac_session_files(folder).get((runtime, mid))
+    if line is None:
+        return None
+    if (sha := model.get("sha256")) and sha != line["sha256"]:
+        _file_mismatch(folder, runtime, mid, sha, line["sha256"])
+        return None
+    repo = model.get("hfRepoId")
+    revision = record.get("modelRevision") or model.get("hfRevision")
+    if (repo and line.get("repo") and repo != line["repo"]
+            or revision and line.get("revision") and revision != line["revision"]):
+        return None
+    return line
+
+
+def model_sha256(record, path):
+    """The record's checksum or the one its own weekly Mac session verified."""
+    line = mac_model_file(record, os.path.dirname(os.path.abspath(path)))
+    return (record.get("model") or {}).get("sha256") or (line and line["sha256"])
+
+
+def of_record(record, path):
+    """measured_files.of_record, with the file that the record's own weekly Mac session verified."""
+    line = mac_model_file(record, os.path.dirname(os.path.abspath(path)))
+    if line and not record["model"].get("sha256"):
+        return line["sha256"], "SESSION.json"
+    return measured_files.of_record(record, path)
+
+
 def model_file(record, folder=None):
     """What says which bytes a run read -> sha256, repo, revision (each None when not known) and `why`. A commit of a
     public repository fixes every file in it. `folder`: the record's session under results/raw."""
+    if folder and (line := mac_model_file(record, folder)):
+        own = (record.get("model") or {}).get("sha256")
+        return SimpleNamespace(sha256=own or line["sha256"], repo=line.get("repo") or None,
+                               revision=line.get("revision") or None, why="the record" if own else "SESSION.json")
     model = record.get("model") or {}
     repo, name = model.get("hfRepoId") or None, file_name(record)
     revision = str(record.get("modelRevision") or model.get("hfRevision") or "").lower()
@@ -186,7 +260,8 @@ def model_file(record, folder=None):
 def session_folder(path):
     """The session a record's file belongs to: the nearest folder above it that has the session's own notes."""
     return next((str(d) for d in list(Path(path).parents)[:3]
-                 if any((d / name).is_file() for name in ("session_provenance.txt", "NOTES.md"))), None)
+                 if any((d / name).is_file() for name in ("session_provenance.txt", "NOTES.md"))
+                 or mac_session_files(d)), None)
 
 
 def read(record, path=None):

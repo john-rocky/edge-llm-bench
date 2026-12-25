@@ -245,6 +245,45 @@ class WeekTest(unittest.TestCase):
         return path.read_text().splitlines() if path.exists() else []
 
     # ------------------------------------------------------------ the whole path
+    def test_the_page_knows_which_files_the_mac_checked(self):
+        rows = [r for r in CELLS.splitlines() if "Qwen3.5-0.8B" in r]
+        self.cells.write_text("\n".join(r.split(" exclude=")[0] for r in rows) + "\n")
+        _, folder = self.go()
+        (job,) = self.session(folder)["jobs"]
+        _, items, _ = this_mac.read_list(self.cells)
+        expected = [{k: f[k] for k in ("runtime", "model_id", "repo", "revision", "file", "sha256", "bytes")}
+                    for f in items[0].files]
+        self.assertEqual(len(expected), 3)
+        self.assertEqual(job["model_files"], expected)
+        for name in job["captures"]:
+            self.assertNotIn("sha256", json.loads((folder / name).read_text().splitlines()[0])["model"])
+
+        results, page = self.top / "results", self.top / "page.html"
+        def build():
+            subprocess.run([sys.executable, str(this_mac.ROOT / "bench"), "page", "--results", str(results),
+                            "--out", str(page)], check=True, capture_output=True, text=True)
+            return page.read_text()
+
+        text = build()
+        self.assertIn("MLX (Swift package)", text)
+        self.assertNotIn("whether anybody can download", text)
+
+        # Stage a file supplied from outside the Hub cache, through the local staging path.
+        file = self.data["models"][0]["files"][0]
+        source = compare.snapshot(file) / file["file"]
+        local = self.top / "own" / source.name
+        local.parent.mkdir()
+        shutil.copyfile(source, local)
+        bits = dict.fromkeys(("format", "groups", "bpw", "tied_head"))
+        file.update(local=str(local), parts=[local.name], bits=bits)
+        self.mac.pass_time(3600)
+        with patch.object(compare.model_bits, "read_model", return_value=bits):
+            _, folder = self.go(run="0002")
+        line = self.session(folder)["jobs"][0]["model_files"][0]
+        self.assertEqual(line, {**expected[0], "repo": "", "revision": ""})
+        self.assertNotIn(str(self.top), json.dumps(line))
+        self.assertIn("whether anybody can download", build())
+
     def test_a_quiet_week(self):
         result, folder = self.go()
         self.assertEqual((result["state"], result["line"]), ("complete", "2 models measured"), self.log)
