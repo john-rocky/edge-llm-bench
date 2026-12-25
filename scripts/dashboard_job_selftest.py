@@ -2976,6 +2976,77 @@ def rung_coverage_cases(tmp, dj, now):
            "rungs: a partial session does not certify the planned rows")
 
 
+def old_program_cases(tmp, dj, now):
+    """A row that the Mac's program does not know: its part is done with the other rows' numbers, night after night, until a program
+    is here that knows the option."""
+    root = Path(tmp) / "old-program"
+    rung, whole = "matrices/rungs/m-k-1.cells", "matrices/n.cells"
+    anchor, x = "mac mlx-swift m/anchor short-chat anchor=1", "mac llama.cpp m/A native-benchmark-1024x256 runs=4"
+    text = "mac litert-lm m/B native-benchmark-1024x256 runs=4 native-prompt=text"
+    parts = [{"tag": "k", "cells": "matrices/k.cells", "rungs": [rung]}, {"tag": "n", "cells": whole}]
+    schedule = {"anchors": "matrices/anchors.cells", "cells": "matrices/whole.cells"}
+    dev = {"platform": "mac", "display": "Fake Mac", "identifier": "FakeM", "parts": parts}
+    program = root / ".build/dd-mac/Build/Products/Release/yardstick"
+    program.parent.mkdir(parents=True)
+    (root / rung).parent.mkdir(parents=True)
+    for path in (rung, whole):
+        (root / path).write_text("\n".join((anchor, x, text)) + "\n")
+    records, sessions = [], []
+
+    def night(n, cells):
+        """The runs of one list -> their SESSION.json; the program here decides whether the text row runs."""
+        def run_matrix(cells_file, platform, camp, *args, **kwargs):
+            rel = dj.campaign_rel(camp, platform)
+            (root / rel).mkdir(parents=True)
+            ran = [("mlx-swift", "m/anchor", "short-chat", ""), ("llama.cpp", "m/A", "native-benchmark-1024x256", "")]
+            if cells_file == cells and b"--native-prompt" in program.read_bytes():
+                ran.append(("litert-lm", "m/B", "native-benchmark-1024x256", "r4+text-prompt"))
+            elif cells_file == cells:
+                (root / rel / "SKIPPED.txt").write_text("SKIPPED litert-lm m/B native-benchmark-1024x256 native-prompt=text "
+                                                        "reason=program-without-native-prompt (update yardstick)\n")
+            records.extend(dict(campaign=rel, device="FakeM", runtime=r, model_id=m, task=t, harness_stamp=stamp, decode_tps="9",
+                                source=re.sub(r"[/.]", "_", f"{r}_{m}_{t}") + "_prompt-text" * bool(stamp) + ".jsonl") for r, m, t, stamp in ran)
+            return 0
+        with mock.patch.object(dj, "run_matrix", side_effect=run_matrix), contextlib.redirect_stdout(io.StringIO()):
+            _, _, last, _ = dj.attempt(schedule, "m", dev, 1, argparse.Namespace(suffix=f"{n}-{Path(cells).stem}", dry_run=False, cells=cells))
+        sessions.insert(0, (now + datetime.timedelta(days=n), last))
+        return dj.read_session_json(last)
+
+    def pending():
+        return dj.parts_pending(parts, dj.part_sessions(parts, sessions, dj.load_session_cells(), schedule["cells"]), now)
+
+    with mock.patch.object(dj, "ROOT", str(root)), mock.patch.object(dj, "HOLD_KEEPER", None), \
+            mock.patch.dict(os.environ), mock.patch.dict(dj.PREFLIGHT, {"mac": lambda *a: {}}), \
+            mock.patch.object(dj, "hold_acquire", return_value=None), \
+            mock.patch.object(dj, "hold_release"), mock.patch.object(dj, "quiet_lock_take", return_value=None), \
+            mock.patch.object(dj, "quiet_lock_release"), mock.patch.object(dj, "release_estimate", return_value=None), \
+            mock.patch.object(dj, "admit", return_value=(True, "ok", {})), \
+            mock.patch.object(dj, "sh", return_value=(0, "")), \
+            mock.patch.object(dj, "load_rows", side_effect=lambda: records):
+        os.environ.pop("YS_BIN", None)
+        os.environ.pop("DD_MAC", None)
+        program.write_bytes(b"an old program")
+        ok(pending() == ["k", "n"], "old program: both parts are due before the first night")
+        docs = [night(0, rung), night(0, whole)]
+        ok(all([(d["row"], d["why"]) for d in doc.get("not_run") or []] == [(text, "program-too-old")]
+               and (doc["cells_expected"], doc["cells_with_records"]) == (3, 2) for doc in docs),
+           "old program: SESSION.json names the row and why it did not run")
+        ok(pending() == [], "old program: the other rows were measured, so neither part comes again the next night")
+        program.write_bytes(b"another old program")
+        ok(pending() == [], "old program: nor with another program that does not know the option")
+        program.write_bytes(b"a new program\0--native-prompt\0")
+        ok(pending() == ["k", "n"], "old program: both parts are due again once the program knows the option")
+        docs = [night(1, rung), night(1, whole)]
+        ok(not any(doc.get("not_run") for doc in docs) and pending() == [], "old program: the new program measures the row, and the parts are done")
+        ok(night_lacks(dj, docs[0], anchor), "old program: a set of runs that lost another row still covers no rung")
+
+
+def night_lacks(dj, doc, anchor):
+    """Whether the runs of a rung with one row skipped for the program and one without a word count for nothing."""
+    entry = dj.not_run.entry("mac litert-lm m/B native-benchmark-1024x256 native-prompt=text", "c", dj.not_run.TOO_OLD, "x")
+    return dj.rung_session_rows({**doc, "cells_expected": 3, "cells_with_records": 1, "not_run": [entry]}) == set()
+
+
 def rung_sitting_cases(tmp, dj, now):
     """The actual sitting writes measured canonical rows, even if the rung is incomplete or removed."""
     root = Path(tmp) / "rung-sitting"
@@ -3873,6 +3944,7 @@ def parts_cases(tmp, dj):
 
     rung_coverage_cases(tmp, dj, now)
     rung_sitting_cases(tmp, dj, now)
+    old_program_cases(tmp, dj, now)
 
     # another cells file's session (a model-updates retake, 2026-12-20 05:42) covers no part once the
     # whole set is named; the whole set's own session and a hand run (no SESSION.json) still cover every part

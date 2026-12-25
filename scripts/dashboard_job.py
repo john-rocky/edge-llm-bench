@@ -177,6 +177,7 @@ from bench_common import tilde, in_cells, matches_prompt, text_prompt  # noqa: E
 import held_rows  # noqa: E402
 import list_copy  # noqa: E402
 import hold_eta  # noqa: E402
+import mac_program  # noqa: E402
 import measured_files  # noqa: E402
 import not_run  # noqa: E402
 import dashboard_plan  # noqa: E402
@@ -195,7 +196,7 @@ import night_plan as night_notes  # noqa: E402
 import flat_build  # noqa: E402
 from phone_host_gate import MIN_TRANSFER, RELEASE_BY, WAIT_TOOL, host_stage, light_step, window_open  # noqa: E402
 from phone_line import pid_alive, same_pid  # noqa: E402
-from validate_cells import MAC_BESIDE_PROGRAMS, MAC_BESIDE_RUNTIMES, canonical_cell_line, measured_mac_rows, sampler_of  # noqa: E402
+from validate_cells import MAC_BESIDE_PROGRAMS, MAC_BESIDE_RUNTIMES, canonical_cell_line, measured_mac_rows, parse_line, sampler_of  # noqa: E402
 import gap_fill  # noqa: E402
 import gone_runs  # noqa: E402
 import repeat_moved  # noqa: E402
@@ -5816,13 +5817,14 @@ def rows_not_run(rel_path, cells_file, platform, ident, key=None, out=None, open
     runner's GATE_DEFERRED.txt and SKIPPED.txt and from `out` ({row name: why} of the models that are not on the phone:
     iphone_start). `open_rows`: also those without a number and without a reason, and those that lost a run (a launch that
     failed, a phone that went away, a list its limit stopped); they are due again, once (week_rerun). The Mac's runner names those
-    whose model file is not here, and no others. `ended`: the runner came to its end, or its
+    whose model file is not here or whose program is too old for them, and no others. `ended`: the runner came to its end, or its
     list runs no row again (turns_env); else gate_owed is asked too."""
     path = os.path.join(ROOT, rel_path)
     lines = {name: [ln for sub in ("app-path-android", "") for ln in read_lines(os.path.join(path, sub, name))]
              for name in ("GATE_DEFERRED.txt", "SKIPPED.txt")}
     no_file = not_run.file_lines(lines["SKIPPED.txt"])
-    if platform not in FIRING_PLATFORMS and not no_file:
+    skips = not_run.skip_lines(lines["SKIPPED.txt"])
+    if platform not in FIRING_PLATFORMS and not no_file and not any(why == not_run.TOO_OLD for why, _ in skips.values()):
         return []
     want, recorded = cells_measured(rel_path, cells_file, platform, ident, key)
     _, numbers = cells_measured(rel_path, cells_file, platform, ident, key, numbers=True)
@@ -5846,7 +5848,7 @@ def rows_not_run(rel_path, cells_file, platform, ident, key=None, out=None, open
     owed = [] if ended or platform != "android" else [
         not_run.entry(r["row"], r["cell"], not_run.DEFERRED, f"verdict {v}, the list ended before its re-run")
         for r, v in gate_owed(rel_path, [(r, c) for r, c in zip(rows, cells) if not c["anchor"] and r["runs"][0] >= r["runs"][1]], two_pass)]
-    return not_run.made(rows, not_run.gate_lines(lines["GATE_DEFERRED.txt"]) + no_file + owed, not_run.skip_lines(lines["SKIPPED.txt"]),
+    return not_run.made(rows, not_run.gate_lines(lines["GATE_DEFERRED.txt"]) + no_file + owed, skips,
                         out or {}, open_rows)
 
 
@@ -8260,15 +8262,29 @@ def read_rung_rows(path):
         return None
 
 
+def program_came(session):
+    """Whether a Mac's set of runs left rows out because its program did not know their option, and the one that is here now does."""
+    if session.get("platform") != "mac" or not not_run.of(session, not_run.TOO_OLD):
+        return False
+    try:
+        program = mac_program.find(ROOT)
+    except ValueError:
+        return False
+    return program is not None and mac_program.knows(program, "--native-prompt")
+
+
 def rung_session_rows(session):
-    """The saved rows of an admitted, complete rung session."""
+    """The saved rows of an admitted, complete rung session, and those that its program was too old for, until a newer one is here."""
     if session.get("verdict") in ("TIMEOUT", "DEVICE") or session.get("runner_exit") not in (None, 0):
         return set()
     expected, have = session.get("cells_expected"), session.get("cells_with_records")
-    if isinstance(expected, int) and isinstance(have, int) and have < expected:
+    old = not_run.of(session, not_run.TOO_OLD)
+    if isinstance(expected, int) and isinstance(have, int) and have + len(old) < expected:
         return set()
     rows = session.get("rung_rows")
-    return set(rows) if isinstance(rows, list) and all(isinstance(r, str) for r in rows) else set()
+    if not isinstance(rows, list) or not all(isinstance(r, str) for r in rows):
+        return set()
+    return set(rows) | (set() if program_came(session) else {canonical_cell_line(*parse_line(d["row"])) for d in old})
 
 
 def part_sessions(parts, sessions, session_cells, whole=None):
@@ -8279,6 +8295,7 @@ def part_sessions(parts, sessions, session_cells, whole=None):
     only by a session of its own cells file: the weekly set's rows are not its rows. A rung session
     covers a current rung if it measured all its payload rows, even under a different name.
     Every rung must have coverage, at the oldest of their newest covering sessions.
+    A set of runs that left rows out for its old program covers no part once a newer program is here (program_came).
     Other explicit cells files cover no part when `whole` is given.
     """
     by_file = {cells_key(p["cells"]): p["tag"] for p in parts}
@@ -8308,6 +8325,8 @@ def part_sessions(parts, sessions, session_cells, whole=None):
         tag = by_file.get(f)
         if whole and f and tag is None and f != whole:
             continue   # another file's session: not the weekly set
+        if program_came(session):
+            continue
         for p in parts:
             if tag == p["tag"] or (tag is None and not p.get("own_set")):
                 out[p["tag"]].append((t, camp))

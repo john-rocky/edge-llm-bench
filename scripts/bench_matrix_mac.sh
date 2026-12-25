@@ -1151,7 +1151,7 @@ run_cell(){
   if [[ "$rt" = litert-lm* && "$task" = native-benchmark-* ]]; then
     if [ "$rt" = litert-lm ] && [ -n "$native_prompt" ] && { [ -f "$YS" ] || [ "$DRY_RUN" != 1 ]; } &&
         ! LC_ALL=C grep -qa -- --native-prompt "$YS"; then
-      echo "SKIPPED $rt $mid $task: update yardstick to a build supporting --native-prompt." >&2
+      skip_text "update yardstick to a build supporting --native-prompt"
       return 0
     fi
   fi
@@ -1165,7 +1165,7 @@ run_cell(){
               --task "$task" --context-tokens "$ctx" --runs "$runs" --pause "${LITERTLM_NPU_PAUSE:-0}")
     if [ -n "$native_prompt" ]; then
       if ! LC_ALL=C grep -qa -- --native-prompt "$REPO/scripts/litertlm_npu_mac.py"; then
-        echo "SKIPPED $rt $mid $task: update litertlm_npu_mac.py for --native-prompt." >&2
+        skip_text "update litertlm_npu_mac.py for --native-prompt"
         return 0
       fi
       npu_args+=(--native-prompt "$native_prompt")
@@ -1423,6 +1423,13 @@ CHECK_PROMPT
   if [ -n "${BENCH_LOOK_FD:-}" ]; then look_reading E || return; fi
   post_capture_gate
   case "$(capture_kind)" in core-ai:native-benchmark-*) native_import ;; esac
+}
+
+skip_text(){ # <what helps>: the row asks for a text and its program does not know the option (not_run.py reads the reason)
+  # A dry run leaves no line in SKIPPED.txt. bash dynamic scope: rt/mid/task/backend/beside/native_prompt are run_cell locals.
+  local said="SKIPPED $rt $mid $task${backend:+ backend=$backend}${beside:+ beside=$beside} native-prompt=$native_prompt reason=program-without-native-prompt ($1)"
+  echo "$said" >&2
+  [ "$DRY_RUN" = 1 ] || echo "$said" >> "$OUT/SKIPPED.txt"
 }
 
 captured(){

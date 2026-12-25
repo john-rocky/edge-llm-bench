@@ -7,6 +7,7 @@ on Linux).
   python3 scripts/test_mac_beside.py
 """
 import argparse
+import collections
 import contextlib
 import csv
 import datetime
@@ -301,6 +302,26 @@ class Pair(Checkout):
         self.assertIn("NOTE llama.cpp beside=b200: the second program also has another LiteRT-LM v1.0.0 -> v1.1.0, "
                       "MLX Swift 0.33.0 -> 0.34.0, which this line does not run", text)
         self.assertIn("NOTE litert-lm beside=v1.1.0: built with another build flavor: xcodebuild -> mac-release", text)
+
+    def test_a_program_without_the_text_option_is_told_with_its_reason(self):
+        import not_run
+        task = "native-benchmark-1024x256"
+        rows = [f"mac litert-lm {MODELS['litert-lm']} {task} runs={RUNS}{more}" for more in (" native-prompt=text", " native-prompt=text beside=v1.1.0", "")]
+        self.assertEqual([x["runtime"] for x in self.run_cells(*rows)], ["litert-lm"], self.output)
+        said = self.told("SKIPPED.txt")
+        name = "litert-lm" + not_run.TEXT, MODELS["litert-lm"], task
+        self.assertEqual({key: why for key, (why, _) in not_run.skip_lines(said).items()},
+                         {(*name, None, None): not_run.TOO_OLD, (*name, "v1.1.0", None): not_run.TOO_OLD}, said)
+        self.assertEqual(self.told("FAILURES.txt"), [])
+        with patch.object(dashboard_job, "ROOT", str(self.work)), patch.object(dashboard_job, "cells_measured", self.count(rows)):
+            listed = dashboard_job.rows_not_run(os.path.relpath(self.camp, self.work), "rows.cells", "mac", "FakeM")
+        self.assertEqual([(d["row"], d["why"], d["again"]) for d in listed], [(rows[0], not_run.TOO_OLD, not_run.NO)])
+
+    def count(self, rows):
+        """dashboard_job.cells_measured's answer for these rows, the last of them with its records."""
+        (self.work / "rows.cells").write_text("\n".join(rows) + "\n")
+        want = dashboard_job.cells_wanted(dashboard_job.load_cells(str(self.work / "rows.cells")), "mac")
+        return lambda *_, **__: (want, collections.Counter({key: RUNS for key, cell in want.items() if not cell["opts"].get("native-prompt")}))
 
     def test_no_reader_of_the_campaign_meets_the_second_pinned_launch(self):
         self.run_cells(*lines("litert-lm"))

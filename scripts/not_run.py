@@ -10,7 +10,8 @@
                       sets for the phone (models/tracked-models.json)
     no-tool           did not start: the engine it starts is not on the phone             week     excused
     program-too-old   did not start: the program (on a phone the app) does not know an    no       excused
-                      option of the row. The next week's list asks again
+                      option of the row. The next week's list asks again; the Mac's part
+                      is due as soon as its program knows it (dashboard_job.part_sessions)
     release-left-out  of a newer release beside the pinned one, which was left out        no       excused
     battery-stop      left out: the phone's battery was too warm for a row with battery-max=,     no       excused, counted
                       or no time was left for it (SESSION.json left_out)                             when recorded

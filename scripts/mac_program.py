@@ -208,6 +208,15 @@ def keeps_the_model(program):
         return None
 
 
+def knows(program, option):
+    """Does a program know an option? False where the file cannot be read."""
+    try:
+        with program.path.open("rb") as stream, mmap.mmap(stream.fileno(), 0, access=mmap.ACCESS_READ) as data:
+            return data.find(option.encode()) >= 0
+    except (OSError, ValueError):  # ValueError: an empty file
+        return False
+
+
 def temporary_folder():
     """Where a Mac program writes without another word: macOS's folder for this user, whatever $TMPDIR says."""
     with contextlib.suppress(OSError):  # not a Mac

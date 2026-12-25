@@ -6,6 +6,8 @@ why a followed model has no row, and models/tracked-models.json says for which r
 `./bench dashboard` and `./bench page` read them here. No network.
 """
 import collections
+import datetime
+import glob
 import json
 import os
 import re
@@ -15,10 +17,12 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 for folder in ("why_slow", "history_page", ""):
     sys.path.insert(0, os.path.join(HERE, folder))
 import names  # noqa: E402
+import not_run  # noqa: E402
 import where_row as where  # noqa: E402
 from reasons import reason_text  # noqa: E402
 from bench_common import prompt_key
 from render_dashboard import ctx_key, load_cells  # noqa: E402
+from validate_cells import canonical_cell_line, parse_line  # noqa: E402
 
 ONCHANGE = "matrices/dashboard-tracked-onchange-v1-{}.cells"
 ON_CHANGE = "no schedule runs it. A person starts it when its model enters the list and when a runtime's version changes"
@@ -159,11 +163,25 @@ class Gaps:
 
     # ---------------------------------------------------------------- why there is no number
 
+    def program_too_old(self, key, row, opts):
+        """The last of the past seven days on which a run on a device left the row out for its old program (scripts/not_run.py), or None."""
+        line = canonical_cell_line(row.platform, row.runtime, row.model_id, row.task, opts)
+        for back in range(8) if opts.get("native-prompt") else ():
+            day = self.today - datetime.timedelta(days=back)
+            for path in glob.glob(os.path.join(self.root, "results", "raw", f"{day}-dashboard-v1-{key}-*", "SESSION.json")):
+                session = where.session_of(os.path.relpath(os.path.dirname(path), self.root), self.root)
+                if any(canonical_cell_line(*parse_line(d["row"])) == line for d in not_run.of(session, not_run.TOO_OLD)):
+                    return day
+        return None
+
     def next_turn(self, row):
         """When a row has its next turn, or why it never has one."""
         for key, entry, _, opts in sorted(row.lists, key=lambda x: bool(where.left_out(x[0], x[3]))):
             if why := where.left_out(key, opts):
                 return f"the list leaves it out on this device: {reason_text(why)}"
+            if day := self.program_too_old(key, row, opts):
+                return (f"not measured yet: on {day:%-d %B} the program on this device did not know an option of the row "
+                        "(native-prompt=text). A newer program measures it")
             return f"not measured yet. Next: {where.turn(row, key, entry, self.today, self.lists)}"
         if (row.platform, row.arm, row.model_id, row.task) in self.changes:
             return f"not measured yet: {ON_CHANGE}"

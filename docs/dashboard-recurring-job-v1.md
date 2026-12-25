@@ -1980,9 +1980,10 @@ whether it is due again (`again`), as `scripts/not_run.py` has them. The week, t
 | `no-file` | did not start: its model file is not on this host (`CELL_NO_FILE` in `SKIPPED.txt`) | `week` on a phone; `no` on the Mac | excused |
 | `file-too-large` | did not start: its model file is above the size limit this bench sets for the phone (`CELL_TOO_LARGE` in `SKIPPED.txt`; `models/tracked-models.json`) | `no` | excused |
 | `no-tool` | did not start: its engine is not on the phone | `week`: until a session has it | excused |
+| `program-too-old` | did not start: the program (on a phone the app) does not know an option of the row, such as `native-prompt=text` (`reason=program-without-native-prompt` in `SKIPPED.txt`) | `no`; on the Mac its part of the week counts as done, and is due again once the program there knows the option | excused |
 | `release-left-out` | of a newer release beside the pinned one that was left out | `no` | excused |
 | `gate-deferred` | its gate re-run did not fit before release_by (§11), or the list was cut before it (an Android phone's rows are judged after the last round) | `week` | excused; counted when its runs are on record |
-| `no-number` | nothing says why it has none | `once`: one more try | missing |
+| `no-number` | nothing says why it has none, or the iPhone's app did not answer whether it knows the option | `once`: one more try | missing |
 | `few-runs` | has a number from fewer runs than its line asks for: a launch failed, or the phone went away between two rounds | `once` | counted; what lost the run holds the session |
 
 A row with two reasons has the first of the table, and is due again when one of them

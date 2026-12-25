@@ -18,6 +18,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import types
 import unittest
 import unittest.mock
 
@@ -301,6 +302,24 @@ class OwnPlace(unittest.TestCase):
         for words in ("Next: this week, by ", "No schedule runs it. A person starts it", "There is no public file of this model for ",
                       "This runtime runs another file or context size of the model: it has a row of its own"):
             self.assertIn(words.lower(), text.lower())
+
+    def test_a_row_that_waits_for_a_newer_program_says_so(self):
+        line = "mac litert-lm m/B native-benchmark-1024x256 runs=4 native-prompt=text"
+        opts = {"runs": "4", "native-prompt": "text"}
+        row = types.SimpleNamespace(platform="mac", runtime="litert-lm", arm="litert-lm", model_id="m/B", task="native-benchmark-1024x256",
+                                    lists=[("m", {}, 1, opts)])
+        with tempfile.TemporaryDirectory() as root, unittest.mock.patch.object(gaps.where, "turn", return_value="this week"):
+            of = gaps.Gaps.__new__(gaps.Gaps)
+            of.root, of.today, of.lists, of.changes = root, datetime.date(2099, 1, 4), None, set()
+            self.assertEqual(of.next_turn(row), "not measured yet. Next: this week")
+            folder = Path(root, "results/raw/2099-01-02-dashboard-v1-m-k-mac")
+            folder.mkdir(parents=True)
+            entry = gaps.not_run.entry(line, "c", gaps.not_run.TOO_OLD, "x")
+            (folder / "SESSION.json").write_text(json.dumps({"not_run": [entry]}))
+            self.assertEqual(of.next_turn(row), "not measured yet: on 2 January the program on this device did not know an option of the row "
+                                                "(native-prompt=text). A newer program measures it")
+            row.lists = [("m", {}, 1, {"runs": "4"})]
+            self.assertEqual(of.next_turn(row), "not measured yet. Next: this week")
 
     def test_a_row_with_first_runs_only_says_so(self):
         """A Mac's number is that of a later run: launches of one run each leave the place without one, and their records have one."""
