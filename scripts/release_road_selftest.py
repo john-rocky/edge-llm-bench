@@ -1323,10 +1323,6 @@ def waiting_move(w):
     assert "held: executorch-v1.6.0 waits to go onto main (it lands by " in said and "would no longer apply with these lines" in said, said
     assert w.tip == base and w.state["person"] is None and not w.state.get("stop") and "went onto main" not in said
     assert w.tick() == f"{NAME}: as before" and w.tip == base
-    patch = (sheet / "all.patch").read_bytes()
-    (sheet / "all.patch").write_bytes(patch.replace(b"example/excluded", b"example/nowhere"))
-    w.tick()
-    assert w.tip == base and "does not apply to main as it is, so nothing can be proved" in w.state["next"]
     prepared(w, folder, sheet, {"environment.lock.json": "{}"}, form="json")
     (sheet / "all.patch").unlink()
     w.tick()
@@ -1365,6 +1361,24 @@ def move_goes_on(w):
     assert "the waiting move executorch-v1.6.0 still goes on with these lines" in out and w.beside() == 3, out
     git(w.other, "pull", "-q", "--rebase")
     git(w.other, "apply", "--check", str(sheet / "all.patch"))
+
+
+@case()
+def move_is_stale(w):
+    """a prepared move whose patch does not apply to main as it is has to be made again anyway: no line waits for it, neither in nor out"""
+    w.switch(beside_auto=True)
+    folder, sheet = w.temp / "moves", w.temp / "sheet"
+    folder.mkdir()
+    sheet.mkdir()
+    w.paths(pending_moves=str(folder))
+    prepared(w, folder, sheet, {CELLS: w.on_main(CELLS).replace("example/excluded", "example/changed")})
+    patch = (sheet / "all.patch").read_bytes()
+    (sheet / "all.patch").write_bytes(patch.replace(b"example/excluded", b"example/nowhere"))
+    out = w.road("tick")
+    assert "executorch-v1.6.0 waits to go onto main (it lands by " in out and "its patch is made again before it lands" in out and w.beside() == 3, out
+    assert "its patch is made again before it lands" in w.road("status").splitlines()[-1]
+    out = w.road("drop", NAME)
+    assert "went out of the lists" in out and w.beside() == 0, out
 
 
 @case()
@@ -1414,9 +1428,6 @@ def waiting_drop(w):
     put(folder, "executorch-v1.6.0.ready", ready)
     said = w.road("drop", NAME, rc=1)
     assert "would no longer apply without these lines" in said and w.tip == tip, said
-    patch = (sheet / "all.patch").read_bytes()
-    (sheet / "all.patch").write_bytes(patch.replace(b"example/excluded", b"example/nowhere"))
-    assert "does not apply to main as it is" in w.road("drop", NAME, rc=1) and w.tip == tip
     (sheet / "all.patch").unlink()
     assert "its patch was not found" in w.road("drop", NAME, rc=1) and w.tip == tip
     assert "its patch was not found, and no line goes in or out" in w.road("status")

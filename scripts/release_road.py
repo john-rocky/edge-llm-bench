@@ -30,7 +30,8 @@ one runs at a time, and each step is done once. Design: releases/README.md, "The
            (the evening step sends the builds of the lists it finds at its start; evening()). It lands only when every file it
            changes is still byte for byte the one it was made from, when the change adds nothing but lines beside the pin and
            the new release's own builds (only_beside), and when each other prepared pin move that still waits (pending_moves)
-           goes on after it as it does without it. Nothing is pushed in the hours that no_push names. Commits that touch only
+           goes on after it as it does without it. A move whose patch does not apply to main as it is has to be made again
+           anyway: nothing waits for that one. Nothing is pushed in the hours that no_push names. Commits that touch only
            results/ in between change nothing of that; after any other commit the patch is made again there: the same bytes keep
            the word and are checked again on that tree, other bytes are a new request. The firing's line then says what went on,
            how many lines, by whom, the checks, and how to take it out
@@ -127,6 +128,7 @@ DAYS = ("Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sun
 WISH = "DROP.json"              # in a release's folder: `drop`, typed while a tick worked
 LOG_CHARS = 200000              # of a failed preparation's log that are kept
 BY_COMMAND = "taken out with the drop command"
+STALE = "does not apply to main as it is: its patch is made again before it lands, and nothing waits for it until then"
 TRIES = 3                       # the first and two more for one cause, then a person
 A_VERSION_EACH = datetime.timedelta(days=7)     # a runtime gets another version beside the pin this long after the last one
 WANTED_REL = os.path.join(STATES_REL, "WANTED.tsv")
@@ -1923,7 +1925,7 @@ class Road:
 
     def hold_landing(self, rel, tip):
         """No line goes onto main between an evening step and the last firing of its night, nor in hours without a push, nor while
-        a prepared move waits whose patch does not provably go on after the lines as it does now."""
+        a prepared move waits whose patch goes on now and does not provably do so after the lines."""
         self.quiet_hours()
         night = self.evening(rel, tip)
         if night:
@@ -1944,14 +1946,18 @@ class Road:
         self.hold_moves(rel, self.waiting(), tip, commit, "without")
 
     def hold_moves(self, rel, moves, tip, tree, how):
-        """Held unless the patch of each of the MOVES goes onto TREE, main WITH these lines or WITHOUT them, as it goes onto TIP."""
+        """Held unless the patch of each of the MOVES goes onto TREE, main WITH these lines or WITHOUT them, as it goes onto TIP. One
+        that does not go onto TIP either is made again before it lands, on the main of that day: these lines make it no worse."""
         for name, patch, until in moves:
             if self.lacks(name, patch):
                 raise Waits(f"held: {name} waits to go onto main{until} and {self.lacks(name, patch)}, so whether it still applies "
                             f"{how} these lines is unknown; tried again at the next tick")
             with tempfile.TemporaryDirectory(prefix=f"{NAME}-") as tmp:
                 alone, after = self.goes_on(tip, patch, tmp, "alone"), self.goes_on(tree, patch, tmp, "after")
-                if alone and after and after[0] <= alone[0]:
+                if not alone:
+                    log(f"{rel.name}: {name} waits to go onto main{until} and {STALE}")
+                    continue
+                if after and after[0] <= alone[0]:
                     try:        # and the two together are the move and these lines, nothing else, whichever comes first
                         self.beside_only(rel, *((after[1], alone[1]) if how == "without" else (alone[1], after[1])),
                                          over=rel.request["beside"].get("over") if how == "with" else None)
@@ -1960,9 +1966,8 @@ class Road:
                     else:
                         log(f"{rel.name}: the waiting move {name} still goes on {how} these lines")
                         continue
-            raise Waits(f"held: {name} waits to go onto main{until} and " +
-                        (f"would no longer apply {how} these lines" if alone else "does not apply to main as it is, so nothing can be proved")
-                        + "; tried again at the next tick, on main once it is decided")
+            raise Waits(f"held: {name} waits to go onto main{until} and would no longer apply {how} these lines; tried again at the next "
+                        "tick, on main once it is decided")
 
     @staticmethod
     def lacks(name, patch):
@@ -1990,6 +1995,12 @@ class Road:
                 if rc == 0:
                     return how, tree.strip()
         return None
+
+    def applies(self, patch):
+        """Whether PATCH goes onto origin/main as it was last fetched."""
+        with tempfile.TemporaryDirectory(prefix=f"{NAME}-") as tmp:
+            tip = self.dp.rev(self.top, OWN_REF)
+            return not tip or self.goes_on(tip, patch, tmp, "alone") is not None
 
     def send(self, rel, commit, tip, step, **facts):
         """COMMIT onto origin/main as a fast-forward -> True, or False when main moved first."""
@@ -3256,7 +3267,7 @@ def main(argv=None):
         try:
             for name, patch, until in road.waiting():
                 print(f"{name} waits to go onto main{until}" + (f": {road.lacks(name, patch)}, and no line goes in or out before it is there"
-                                                                if road.lacks(name, patch) else ""))
+                                                                if road.lacks(name, patch) else "" if road.applies(patch) else f" and {STALE}"))
         except (Held, Waits) as e:
             print(e)
         return 0
