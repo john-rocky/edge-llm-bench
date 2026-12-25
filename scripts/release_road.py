@@ -1785,7 +1785,7 @@ class Road:
                     raise Held(f"{name} is not the file the patch was made from")
             self.beside_only(rel, tip, tree, set(blobs), over=request["beside"].get("over"))
             phones = [p["display"] for k, p in request["beside"]["phones"].items() if p["lines"] and k not in self.dp.other.keys(self.top)]
-            # every release gets the same sentences: a number stands behind a colon, a version behind the name of its runtime
+            # the same sentences for every release; STATE.json lists the checks
             message = (f"Weekly lists: {rel.runtime} {rel.version} beside the pinned {request['pinned']}\n\n"
                        f"Lines: {request['beside']['twins']}. Files: {len(request['beside']['files'])}.\n"
                        + "".join(f"Phone: {phone}\n" for phone in phones)
@@ -1795,8 +1795,8 @@ class Road:
                        "lines and their numbers do not change. This takes the lines out again:\n"
                        f"python3 scripts/release_road.py drop {rel.release}\n"
                        f"Checks on this change: {checks['passed']} passed, all: {checks['total']}.\n"
-                       + "".join(f"Cannot run on the computer that checked it, CI runs it where it can: {step}\n" for step in checks.get("not_here", []))
-                       + "".join(f"Not steady, with it or without: {step}\n" for step in reds(checks)[0])
+                       + ("CI runs those that need another computer.\n" if checks.get("not_here") else "")
+                       + ("Some are not steady, with the lines or without.\n" if reds(checks)[0] else "")
                        + ("The others fail without it too.\n" if any(reds(checks)[1:]) else ""))
             return self.commit(tip, index, message, tmp)
 

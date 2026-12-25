@@ -724,7 +724,7 @@ def landed_with_a_mac(w):
     assert f"by the switch beside_auto, 3 of 4 checks passed, 1 cannot run on this computer: {MAC_STEP}; `python3" in said, said
     assert "passed: " not in said and w.beside() == 3
     text = git(w.origin, "log", "-1", "--format=%B", "main")
-    assert f"Checks on this change: 3 passed, all: 4.\nCannot run on the computer that checked it, CI runs it where it can: {MAC_STEP}" in text, text
+    assert "Checks on this change: 3 passed, all: 4.\nCI runs those that need another computer." in text and MAC_STEP not in text, text
     return run, w.tip, before
 
 
@@ -1047,7 +1047,7 @@ def chance_switch(w):
     put(w.folder, "request/REQUEST.json", request)
     said = w.tick()
     assert w.beside() == 3 and "2 of 3 checks passed" in said, said
-    assert "2 passed, all: 3.\nNot steady, with it or without: sometimes" in git(w.origin, "log", "-1", "--format=%B", "main")
+    assert "2 passed, all: 3.\nSome are not steady, with the lines or without." in git(w.origin, "log", "-1", "--format=%B", "main")
 
 
 @case()
