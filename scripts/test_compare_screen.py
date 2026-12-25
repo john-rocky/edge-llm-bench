@@ -149,6 +149,19 @@ class ScreenTest(unittest.TestCase):
         left = compare_screen.minutes(30 + 10 * screen.rows[2].expected)
         self.assertIn(f"        Reads 8,819 and writes 365 tokens per second. About {left} left.\n", self.out.getvalue())
 
+    def test_linux_waits_before_the_cache_and_during_measurement(self):
+        screen = self.screen(cells="linux litert-lm org/m/litert native-benchmark-1024x256 runs=4 start=1")
+        busy = "5.0 of its 32 processor threads are busy. Waited 1 of 60 minutes. It gives up at 17:02."
+        for line in ("LiteRT-LM on the CPU keeps its weight cache. The launch that wrote it does not count.",
+                     "=== CELL litert-lm / org/m/litert / native-benchmark-1024x256 runs=4 start=1 ==="):
+            screen.read(line)
+            screen.read(f"waiting for a quiet machine: {busy}")
+            screen.read("quiet machine again: measuring")
+            self.assertTrue(self.out.getvalue().endswith(
+                f"        Waiting for a quiet machine: {busy}\n        The machine is quiet now. Measuring.\n"))
+        self.assertEqual(self.out.getvalue().count("Waiting for a quiet machine"), 2)
+        self.assertEqual(screen.done, 1)
+
     def test_every_verdict_in_words(self):
         for line, words in (
                 ("=== gate: HOT serious — quarantine + cooldown 180s, re-run once ===",

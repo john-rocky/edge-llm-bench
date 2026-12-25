@@ -520,6 +520,10 @@ class Screen:
                 self.say(f"        Loaded after {spent(self.clock() - self.begun)}.")
             elif found := ERROR.search(line):
                 self.error = found[1]
+        elif found := WAITING.match(line):
+            self.say(f"        Waiting for a quiet machine: {found[1]}")
+        elif line == QUIET:
+            self.say("        The machine is quiet now. Measuring.")
         elif self.now is None:
             return
         elif found := REPEATED.match(line):
@@ -534,10 +538,6 @@ class Screen:
             reason = trouble(kind, value, self.now.runs)
             self.say(f"        {reason[0].upper()}{reason[1:]}. Read its speed only together with that." if kind == "DEGENERATE" else
                      f"        The repeat was no better: {reason}. Take its speed as a rough one.")
-        elif found := WAITING.match(line):
-            self.say(f"        Waiting for a quiet machine: {found[1]}")
-        elif line == QUIET:
-            self.say("        The machine is quiet now. Measuring.")
         elif found := ENOUGH.match(line):
             self.say(f"        Measuring, though {found[1]}")
         elif found := BUSY.match(line):

@@ -202,8 +202,9 @@ screen, the same `compare.log` and the same `--dry-run` and `--verbose` as on a 
 still to download, and whether the computer is busy now. The minutes it names are a guess from the size of the files.
 Three things are different while it runs:
 
-- Each measurement waits until the computer is quiet, for up to an hour. Every minute it says how busy the computer is
-  now, which programs cause it, and when it gives up. Quiet means that other programs use 10 % of the engine's cores at
+- Each measurement waits until the computer is quiet, for up to an hour. Even before the first start that writes the
+  cache, the screen says every minute how busy the computer is, which programs cause it and when it gives up.
+  Quiet means that other programs use 10 % of the engine's cores at
   most. Before the first measurement the load of the last minute counts too: a quarter of the cores at most.
 - With other programs on half a core or more, the speeds stand, but the report may not say which engine is faster (the
   [fairness rules](../methodology/fairness-rules.md) say when). So the
