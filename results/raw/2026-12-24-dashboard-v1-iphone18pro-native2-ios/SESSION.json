@@ -1,33 +1,33 @@
 {
  "campaign": "results/raw/2026-12-24-dashboard-v1-iphone18pro-native2-ios",
  "phase": "payload",
- "cells": "logs/dashboard-job/2026-12-24-iphone18pro-gemma4-e4b-1024x256.cells",
+ "cells": "logs/dashboard-job/2026-12-24-iphone18pro-gemma4-e4b-1024x256-part.cells",
  "device_key": "iphone18pro",
  "device_display": "iPhone 18 Pro",
  "device_identifier": "iPhone19,2",
  "platform": "iphone",
  "attempt": 1,
- "started": "2026-12-24 10:17:25",
- "ended": "2026-12-24 10:37:02",
+ "started": "2026-12-24 14:55:47",
+ "ended": "2026-12-24 15:19:36",
  "admitted": true,
  "verdict": "COMPLETED",
- "reason": "anchor nominal, ratio 1.004 vs reference (ca661dc6885f8603e911746838b60d312439a368)",
+ "reason": "anchor nominal, ratio 0.999 vs reference (ca661dc6885f8603e911746838b60d312439a368)",
  "anchor": {
   "regime": "warm",
   "anchors": [
    {
     "cell": "mlx-swift mlx-community/Qwen3-0.6B-4bit short-chat",
     "primary": true,
-    "median": 214.0018885252984,
-    "n": 2,
+    "median": 213.0885645404129,
+    "n": 4,
     "thermal": [
      "nominal"
     ],
     "engine_version": "ca661dc6885f8603e911746838b60d312439a368",
     "reference": {
      "campaign": "results/raw/2026-12-24-dashboard-v1-iphone18pro-native2-anchor-ios",
-     "median": 213.10035141365915,
-     "n": 2,
+     "median": 213.26814261500658,
+     "n": 4,
      "thermal": [
       "nominal"
      ],
@@ -35,8 +35,8 @@
     },
     "reference_nominal": {
      "campaign": "results/raw/2026-12-24-dashboard-v1-iphone18pro-native2-anchor-ios",
-     "median": 213.10035141365915,
-     "n": 2,
+     "median": 213.26814261500658,
+     "n": 4,
      "thermal": [
       "nominal"
      ],
@@ -44,14 +44,14 @@
     },
     "reference_any_version": {
      "campaign": "results/raw/2026-12-24-dashboard-v1-iphone18pro-native2-anchor-ios",
-     "median": 213.10035141365915,
-     "n": 2,
+     "median": 213.26814261500658,
+     "n": 4,
      "thermal": [
       "nominal"
      ],
      "engine_version": "ca661dc6885f8603e911746838b60d312439a368"
     },
-    "ratio": 1.0042305754338678
+    "ratio": 0.999157970466701
    },
    {
     "cell": "litert-lm litert-community/Qwen3-0.6B/dynamic_int8 short-chat",
@@ -62,8 +62,8 @@
     "engine_version": null,
     "reference": {
      "campaign": "results/raw/2026-12-24-dashboard-v1-iphone18pro-native2-anchor-ios",
-     "median": 49.774787579458604,
-     "n": 2,
+     "median": 49.71769764426732,
+     "n": 4,
      "thermal": [
       "nominal"
      ],
@@ -71,8 +71,8 @@
     },
     "reference_nominal": {
      "campaign": "results/raw/2026-12-24-dashboard-v1-iphone18pro-native2-anchor-ios",
-     "median": 49.774787579458604,
-     "n": 2,
+     "median": 49.71769764426732,
+     "n": 4,
      "thermal": [
       "nominal"
      ],
@@ -80,8 +80,8 @@
     },
     "reference_any_version": {
      "campaign": "results/raw/2026-12-24-dashboard-v1-iphone18pro-native2-anchor-ios",
-     "median": 49.774787579458604,
-     "n": 2,
+     "median": 49.71769764426732,
+     "n": 4,
      "thermal": [
       "nominal"
      ],

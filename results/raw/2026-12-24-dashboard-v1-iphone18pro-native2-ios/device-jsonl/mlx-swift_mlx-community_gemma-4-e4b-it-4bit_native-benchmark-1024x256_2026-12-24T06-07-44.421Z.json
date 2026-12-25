@@ -1,0 +1,61 @@
+{
+  "conditions" : {
+    "instrument" : "mlx-swift MLXRuntime.nativeBenchmark via BenchmarkApp --task native-benchmark-1024x256",
+    "mlxModelClass" : "MLXVLM.Gemma4",
+    "mlxPrefillSplit" : "512+511+1",
+    "passState" : "after a full pass",
+    "run" : 2,
+    "runs" : 4
+  },
+  "device" : {
+    "batteryLevel" : 0.8,
+    "batteryState" : "charging",
+    "buildConfiguration" : "Release",
+    "initialThermalState" : "nominal",
+    "isLowPowerModeEnabled" : false,
+    "modelIdentifier" : "iPhone19,2",
+    "physicalMemoryMB" : 11555,
+    "processorCount" : 6,
+    "systemName" : "iOS",
+    "systemVersion" : "27.2"
+  },
+  "engineVersion" : "ca661dc6885f8603e911746838b60d312439a368",
+  "id" : "819EACEF-70E4-4ABF-B8CD-79A9D822FC7B",
+  "metrics" : {
+    "coldRun" : false,
+    "contextTokensConfigured" : 1056,
+    "decodeTokensPerSecond" : 36.63653675413883,
+    "finalThermalState" : "nominal",
+    "firstTokenLatencyMS" : 684.4620704650879,
+    "generatedTokenCount" : 256,
+    "harnessStamp" : "2026-07-30-protocol-r4+mlx-default-step",
+    "initialThermalState" : "nominal",
+    "loadTimeSeconds" : 0,
+    "memoryMedianMB" : 4577.521087646484,
+    "memoryMedianResidentMB" : 667.546875,
+    "memoryPeakDuringDecodeMB" : 5094.536712646484,
+    "memoryPeakResidentMB" : 667.625,
+    "memoryPostTeardownFootprintMB" : 4576.505462646484,
+    "memorySampleCount" : 74,
+    "promptTokenCount" : 1024,
+    "promptTokensPerSecond" : 1496.0653689753738,
+    "wallSeconds" : 7.680025100708008
+  },
+  "model" : {
+    "displayName" : "Gemma 4 E4B (4-bit)",
+    "hfFilePatterns" : [
+      "*"
+    ],
+    "hfRepoId" : "mlx-community\/gemma-4-e4b-it-4bit",
+    "id" : "mlx-community\/gemma-4-e4b-it-4bit",
+    "onDiskSizeMB" : 3000,
+    "parameterCountB" : 4,
+    "primaryFile" : "",
+    "quantization" : "Q4"
+  },
+  "modelRevision" : "475b9088d29754a3379866cf5aeb6b41acd313c2",
+  "runtime" : "mlx-swift",
+  "schemaVersion" : 1,
+  "task" : "native-benchmark-1024x256",
+  "timestamp" : "2026-12-24T06:07:44Z"
+}

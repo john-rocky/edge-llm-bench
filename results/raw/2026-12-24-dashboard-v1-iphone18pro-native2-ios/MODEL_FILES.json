@@ -1,0 +1,52 @@
+{
+ "litert-lm litert-community/gemma-4-E4B-it-litert-lm": {
+  "files": [
+   {
+    "bytes": null,
+    "file": "gemma-4-E4B-it.litertlm",
+    "sha256": null
+   }
+  ],
+  "revision": "b36a48015f01c40eb6f973fc4dd3b7e67d1f734e"
+ },
+ "llama.cpp unsloth/gemma-4-E4B-it-GGUF/Q4_K_M": {
+  "files": [
+   {
+    "bytes": 4977171584,
+    "file": "gemma-4-E4B-it-Q4_K_M.gguf",
+    "sha256": null
+   }
+  ],
+  "revision": null
+ },
+ "mlx-swift mlx-community/Qwen3-0.6B-4bit": {
+  "files": [
+   {
+    "bytes": 335450584,
+    "file": null,
+    "sha256": "392e8d466d56100ada00eb82031fb854297fc9e389b7d303eba3af114e87bce2"
+   },
+   {
+    "bytes": 11422654,
+    "file": null,
+    "sha256": "aeb13307a71acd8fe81861d94ad54ab689df773318809eed3cbe794b4492dae4"
+   }
+  ],
+  "revision": "73e3e38d981303bc594367cd910ea6eb48349da8"
+ },
+ "mlx-swift mlx-community/gemma-4-e4b-it-4bit": {
+  "files": [
+   {
+    "bytes": 5146800534,
+    "file": null,
+    "sha256": "932b8271fc3fe65adcc78b96c10c6268bbfb13e8f67d1358727c0d6ee97e1eff"
+   },
+   {
+    "bytes": 32169626,
+    "file": null,
+    "sha256": "cc8d3a0ce36466ccc1278bf987df5f71db1719b9ca6b4118264f45cb627bfe0f"
+   }
+  ],
+  "revision": "475b9088d29754a3379866cf5aeb6b41acd313c2"
+ }
+}

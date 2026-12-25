@@ -1,3 +1,6 @@
 2026-12-24T01:24:48Z	2026-12-24T01:25:27Z	llama.cpp	unsloth/gemma-4-E4B-it-GGUF/Q4_K_M	native-benchmark-1024x256	4	4	0	console_llama_cpp_unsloth_gemma-4-E4B-it-GGUF_Q4_K_M_native-benchmark-1024x256.txt
 2026-12-24T01:30:34Z	2026-12-24T01:31:08Z	litert-lm	litert-community/gemma-4-E4B-it-litert-lm	native-benchmark-1024x256	4	4	0	console_litert-lm_litert-community_gemma-4-E4B-it-litert-lm_native-benchmark-1024x256.txt
 2026-12-24T01:36:14Z	2026-12-24T01:36:48Z	mlx-swift	mlx-community/gemma-4-e4b-it-4bit	native-benchmark-1024x256	4	4	0	console_mlx-swift_mlx-community_gemma-4-e4b-it-4bit_native-benchmark-1024x256.txt
+2026-12-24T06:07:26Z	2026-12-24T06:08:00Z	mlx-swift	mlx-community/gemma-4-e4b-it-4bit	native-benchmark-1024x256	4	4	0	console_mlx-swift_mlx-community_gemma-4-e4b-it-4bit_native-benchmark-1024x256.txt
+2026-12-24T06:13:06Z	2026-12-24T06:13:36Z	litert-lm	litert-community/gemma-4-E4B-it-litert-lm	native-benchmark-1024x256	4	4	0	console_litert-lm_litert-community_gemma-4-E4B-it-litert-lm_native-benchmark-1024x256.txt
+2026-12-24T06:18:42Z	2026-12-24T06:19:21Z	llama.cpp	unsloth/gemma-4-E4B-it-GGUF/Q4_K_M	native-benchmark-1024x256	4	4	0	console_llama_cpp_unsloth_gemma-4-E4B-it-GGUF_Q4_K_M_native-benchmark-1024x256.txt

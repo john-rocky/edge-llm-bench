@@ -1,0 +1,63 @@
+{
+  "conditions" : {
+    "enginePackage" : "LiteRT-LM's Swift package with one method made public (Engine.initializeForBenchmark) and every turn's counters added to BenchmarkInfo; the engine is the released binary",
+    "instrument" : "litert-lm forced benchmark on one engine via BenchmarkApp --task native-benchmark-1024x256",
+    "passState" : "after a full pass",
+    "run" : 4,
+    "runs" : 4,
+    "sampler" : "model file: top-k 64, top-p 0.95, temperature 1"
+  },
+  "device" : {
+    "batteryLevel" : 0.8,
+    "batteryState" : "charging",
+    "buildConfiguration" : "Release",
+    "initialThermalState" : "nominal",
+    "isLowPowerModeEnabled" : false,
+    "modelIdentifier" : "iPhone19,2",
+    "physicalMemoryMB" : 11555,
+    "processorCount" : 6,
+    "systemName" : "iOS",
+    "systemVersion" : "27.2"
+  },
+  "engineArtifact" : "CLiteRTLM.xcframework.zip@v0.21.0 sha256:1bc82b9f478bd4dff4435adf8c23ebf499aa1891c44240a79476b916c7fa5ec5",
+  "engineVersion" : "v0.21.0",
+  "id" : "B5C30881-4F6A-40F1-87EF-1F81CF53993D",
+  "metrics" : {
+    "coldRun" : false,
+    "contextTokensConfigured" : 2048,
+    "decodeTokensPerSecond" : 40.39946523474053,
+    "finalThermalState" : "nominal",
+    "firstStepAtMostMS" : 25.3208741592722,
+    "firstTokenLatencyMS" : 397.73271975,
+    "generatedTokenCount" : 256,
+    "harnessStamp" : "2026-07-30-protocol-r4+litert-one-engine",
+    "initialThermalState" : "nominal",
+    "loadTimeSeconds" : 0,
+    "memoryMedianMB" : 855.034423828125,
+    "memoryMedianResidentMB" : 839.9375,
+    "memoryPeakDuringDecodeMB" : 856.221923828125,
+    "memoryPeakResidentMB" : 839.9375,
+    "memoryPostTeardownFootprintMB" : 855.034423828125,
+    "memorySampleCount" : 65,
+    "promptTokenCount" : 1024,
+    "promptTokensPerSecond" : 2745.4561313551903,
+    "wallSeconds" : 6.710465908050537
+  },
+  "model" : {
+    "displayName" : "Gemma 4 E4B (.litertlm)",
+    "hfFilePatterns" : [
+      "gemma-4-E4B-it.litertlm"
+    ],
+    "hfRepoId" : "litert-community\/gemma-4-E4B-it-litert-lm",
+    "id" : "litert-community\/gemma-4-E4B-it-litert-lm",
+    "onDiskSizeMB" : 3750,
+    "parameterCountB" : 4,
+    "primaryFile" : "gemma-4-E4B-it.litertlm",
+    "quantization" : "INT4 (QAT)"
+  },
+  "modelRevision" : "b36a48015f01c40eb6f973fc4dd3b7e67d1f734e",
+  "runtime" : "litert-lm",
+  "schemaVersion" : 1,
+  "task" : "native-benchmark-1024x256",
+  "timestamp" : "2026-12-24T06:13:35Z"
+}

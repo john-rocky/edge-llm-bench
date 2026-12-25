@@ -1,7 +1,7 @@
 {
  "schema": "text-screen.v1",
- "written_at": "2026-12-24T11:06:45+09:00",
- "written_by": "scripts/session_check.py c702bb94d",
+ "written_at": "2026-12-25T20:32:42+09:00",
+ "written_by": "scripts/session_check.py c5845413a",
  "about": "scripts/session_check.py's text screen of this dir's Mac / iPhone text cells without a runner text check: the reply proxies per run (run_rules, by record id; [] = passed), read by scripts/build_summary.py into results/summary text_check (docs/session-check-v1.md)",
  "rules": [
   "reply-empty",
@@ -12,12 +12,15 @@
   "litert-lm litert-community/Qwen3-0.6B/dynamic_int8 short-chat (v0.21.0)": {
    "verdict": "PASS",
    "rules": [],
-   "runs": 3,
+   "runs": 6,
    "runs_off": 0,
-   "detail": "3 of 3 replies pass the screen",
+   "detail": "6 of 6 replies pass the screen",
    "sample": "Okay, the user wants to know what on-device AI means in simple terms. Let me start by breaking down the term. On-device AI refers to AI models that run locally…",
    "run_rules": {
+    "13DA0432-FEF0-40A0-9156-45D84F8330E2": [],
+    "1468C572-CD80-4DBB-A805-31DE18CB1587": [],
     "163926E7-0A57-47DA-96EE-CBC45C21F657": [],
+    "6B9E4358-8BF9-4E95-AFAA-6B4B20AD40EA": [],
     "BC098AE7-30AF-47E9-9CD2-F188178DA4D9": [],
     "FF157819-02E5-4F8B-847F-41F25E9276C1": []
    }
@@ -25,14 +28,17 @@
   "mlx-swift mlx-community/Qwen3-0.6B-4bit short-chat (ca661dc6885f8603e911746838b60d312439a368)": {
    "verdict": "PASS",
    "rules": [],
-   "runs": 3,
+   "runs": 6,
    "runs_off": 0,
-   "detail": "3 of 3 replies pass the screen",
+   "detail": "6 of 6 replies pass the screen",
    "sample": "<think> Okay, so I need to explain on-device AI in simple terms. Let me start by recalling what I know. On-device AI is a concept where AI models are trained o…",
    "run_rules": {
+    "04AB5493-DF6E-4A15-B87C-9371DD53437C": [],
+    "1138BC1A-0189-4908-8A7C-3A553D1D7894": [],
     "1E5E7956-1753-46CA-882F-E91CCE10221F": [],
     "2FE6C061-0FDE-4501-8BD6-76314FFB2172": [],
-    "3BE582D0-FEB7-4DB7-A0D0-FEF1A4E8767B": []
+    "3BE582D0-FEB7-4DB7-A0D0-FEF1A4E8767B": [],
+    "9924DB42-824A-4CCD-9365-ADD8369A41F3": []
    }
   }
  }

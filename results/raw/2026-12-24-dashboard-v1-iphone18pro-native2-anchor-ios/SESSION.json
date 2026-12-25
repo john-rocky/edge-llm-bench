@@ -7,19 +7,19 @@
  "device_identifier": "iPhone19,2",
  "platform": "iphone",
  "attempt": 1,
- "started": "2026-12-24 10:17:25",
- "ended": "2026-12-24 10:19:37",
+ "started": "2026-12-24 14:55:47",
+ "ended": "2026-12-24 15:02:15",
  "admitted": true,
  "verdict": "ADMITTED",
- "reason": "anchor nominal, ratio 0.995 vs reference (ca661dc6885f8603e911746838b60d312439a368)",
+ "reason": "anchor nominal, ratio 0.996 vs reference (ca661dc6885f8603e911746838b60d312439a368)",
  "anchor": {
   "regime": "warm",
   "anchors": [
    {
     "cell": "mlx-swift mlx-community/Qwen3-0.6B-4bit short-chat",
     "primary": true,
-    "median": 213.10035141365915,
-    "n": 2,
+    "median": 213.26814261500658,
+    "n": 4,
     "thermal": [
      "nominal"
     ],
@@ -51,13 +51,13 @@
      ],
      "engine_version": "ca661dc6885f8603e911746838b60d312439a368"
     },
-    "ratio": 0.9954573092899537
+    "ratio": 0.9962411136183268
    },
    {
     "cell": "litert-lm litert-community/Qwen3-0.6B/dynamic_int8 short-chat",
     "primary": false,
-    "median": 49.774787579458604,
-    "n": 2,
+    "median": 49.71769764426732,
+    "n": 4,
     "thermal": [
      "nominal"
     ],
@@ -89,7 +89,7 @@
      ],
      "engine_version": "v0.21.0"
     },
-    "ratio": 1.0068323753986472
+    "ratio": 1.005677573985015
    }
   ]
  },
