@@ -115,6 +115,7 @@ def known_files():
         repo = "/".join(entry["read_from"].split("/")[:2])
         out[sha]["bits"] = entry
         out[sha]["names"].add((repo.lower(), os.path.basename(entry["read_from"]).lower()))
+        if entry["read_from"] == repo: out[sha]["names"].add((repo.lower(), ""))     # an MLX model is its whole repository: a row names no file of it
     for model in _json("models/tracked-models.json")["models"]:
         for f in model["files"]:
             if f.get("sha256"): out[f["sha256"]]["names"].add((f["repo"].lower(), os.path.basename(f["file"]).lower()))

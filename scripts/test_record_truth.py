@@ -111,6 +111,16 @@ class RecordTruth(unittest.TestCase):
         for made in (litert(), llama()):
             self.planted(made, "file-name", lambda r, log=made[1]: log.replace("Qwen3-0.6B", "Qwen3-1.7B"))
 
+    def test_a_model_that_is_a_whole_repository(self):
+        # an MLX row names no file; the record may name the folder that the repository was copied into
+        sha, repo = next((sha, entry["read_from"]) for sha, entry in truth._json("models/file-bits.json").items()
+                         if entry["read_from"].count("/") == 1)
+        for model in ({"id": repo}, {"id": repo, "file": repo.split("/")[1]}):
+            run = truth.Run("a.json", {"runtime": "mlx-swift", "model": {**model, "sha256": sha}})
+            self.assertEqual(truth.file_name(run), "", model)
+        other = truth.Run("a.json", {"runtime": "mlx-swift", "model": {"id": "org/another", "sha256": sha}})
+        self.assertIn("the row names org/another/", truth.file_name(other))
+
     def test_a_windows_path_in_the_log(self):
         # LiteRT-LM prints C:\\Users\\..., llama-bench's json doubles each backslash; the check runs on a Mac or on Linux
         for (record, log), sep in ((litert(), "\\"), (llama(), "\\\\")):
