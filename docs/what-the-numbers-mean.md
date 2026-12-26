@@ -39,7 +39,7 @@ runtime can differ from itself from day to day, so two numbers of two days can s
 A set counts only where the rules allow an order between its numbers. Withdrawn sets, those that a later measurement replaced and those of more than eight weeks before
 the newest run stay out.
 Where no set has them all, the row starts from the newest set with LiteRT-LM and the fastest other runtime (without LiteRT-LM, the
-two fastest), or else from the set with the most of them.
+two fastest), or else from the set with the most of them. The fastest is the one with the highest reply speed.
 A set with these two also goes before the one with all where it is newer and quiet, and other programs ran beside the one with all
 ([from how many cores on](../devices/other-programs.tsv)). An older quiet set never replaces a newer busy one.
 A load that is not on record does not make a set busy. Every other runtime takes its number from the newest set beside one of these.

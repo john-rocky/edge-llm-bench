@@ -238,9 +238,9 @@ The results page shows one row per model for each device, processor and task.
 Each runtime has one [front file](../docs/what-the-numbers-mean.md#one-row-per-model-on-the-results-page).
 Two numbers side by side come from one set of runs, measured in turns, where there is one with these files and versions
 (`render_leaderboard.one_set`). Where no set has every runtime of the row, the row starts from the newest set with LiteRT-LM and the fastest other
-runtime, because this page asks where LiteRT-LM stands against that one. A set with these two also goes before the one
-with every runtime where it is the newer of the two, and other programs worked beside that one but not beside it, by the line of
-`devices/other-programs.tsv`. An older set never takes the place of a newer one because it was quiet.
+runtime, by its reply speed, because this page asks where LiteRT-LM stands against that one. A set with these two also goes before the one
+with every runtime where it is the newer of the two, other programs worked beside that one by the line of
+`devices/other-programs.tsv`, and no record says so of the newer one. An older set never takes the place of a newer one because it was quiet.
 It is not there to make a number better: the choice never asks in which set a number is higher.
 The model entry gives its name and bits. The other files appear below the table with their bits.
 

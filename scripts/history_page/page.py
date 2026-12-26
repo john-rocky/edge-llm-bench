@@ -1133,8 +1133,8 @@ def stand_legend(rows):
         lines.append(text.split(" Green and bold:")[0] if lines else text)
     said = "".join(f"<p>{esc(text)}</p>" for text in lines)
     said += ("<p>The numbers of one row come from one set of runs, measured in turns, where one has them all. Where none has, it is the newest set with LiteRT-LM and the fastest other "
-             "runtime, for this page asks where LiteRT-LM stands against it. A set with these two also goes before "
-             "an older one with every runtime where other programs ran beside that one and none beside it. "
+             "runtime by reply speed, for this page asks where LiteRT-LM stands against it. A set with these two also goes before "
+             "an older one with every runtime where other programs ran beside that one and no record says so of the newer one. "
              "A row with numbers of two days says so.</p>")
     said += ("<p>To call one runtime faster, the runs must not overlap and the medians must clear the gap for that test. "
              f"First-token times must also differ by more than {judge.FIRST_TOKEN_APART:g} ms. Other conditions can require a larger lead.</p>")

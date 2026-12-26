@@ -8289,6 +8289,10 @@ class HistoryPage(unittest.TestCase):
                 self.assertEqual({rt: days[rt] for rt in ("LiteRT-LM", "MLX")}, {"LiteRT-LM": 22, "MLX": 22})
                 self.assertEqual(days["llama.cpp"], 18 if newer == two else 22)
 
+    def test_the_page_says_by_what_the_other_runtime_is_the_fastest(self):
+        self.results.session("2026-12-23", [self.ours, self.theirs], run="0001")
+        self.assertIn("LiteRT-LM and the fastest other runtime by reply speed", self.page())
+
     def test_the_function_reads_plain_points(self):
         """Another page can ask it with points of its own. It changes none of them."""
         data, *_ = self.days_of((10, {"LiteRT-LM": 60, "llama.cpp": 80}), (20, {"LiteRT-LM": 50}))
