@@ -131,6 +131,8 @@ class MacFiles(MacSummary, unittest.TestCase):
             self.assertNotIn(new["sha256"], [f["sha256"] for f in self.job()["files"]])
             self.assertFalse(ml.fastest(self.d))
         self.assertEqual(ml.merge_files([new], []), [dict(new, answers=front["answers"])])
+        a, b, c = ({"runtime": "mlx-swift", "repo": f"mlx-community/{x}", "file": "", "sha256": x, "set": "w8"} for x in "abc")
+        self.assertEqual([f["repo"][-1] for f in ml.merge_files([a, b], [c, b, a])], ["a", "b", "c"], "the Hub's order of today does not swap two equal files")
         ml.read_answers(self.d)
         self.assertEqual(new["answers"], front["answers"])
         self.assertTrue(ml.fastest(self.d))

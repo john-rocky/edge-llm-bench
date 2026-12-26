@@ -393,6 +393,10 @@ def choose_cases(d: dict) -> None:
     m["choose"] = [{"on": "mac", "set": "w4e8", "ref": repo + gptq, "why": "the card names it for this GPU"}]
     eq([name(platform="mac"), name(platform="mac", backend="cpu"), name(platform="ios"), name(platform="android"), name()],
        [gptq, plain, plain, plain, plain], "a chosen file runs on its platform's GPU only")
+    f = next(f for f in m["files"] if f["file"] == gptq)
+    f["set"] = "w4"         # the Hub has a new content of it with other bits
+    eq([name(platform="mac"), name(platform="android"), ml.choose_errors(m)], [gptq, plain, []], "also after a new content changed its bits")
+    f["set"] = "w4e8"
     eq(ml.pick(m, "w8", "litert-lm", platform="mac")["file"], "MiniCPM5-2B_int8_v0200.litertlm", "and in its set only")
     q = copy.deepcopy(next(x for x in d["models"] if x["base"] == "Qwen/Qwen3-1.7B"))
     for ref in q["sets"]["w4"]["mlx-swift"]:  # a runtime with one row: the weekly lists name no backend for it
@@ -405,7 +409,7 @@ def choose_cases(d: dict) -> None:
        "a hand-written table holds back only the sets it covers")
     mine = lambda: [e for e in ml.check(d) if "choose" in e or "rows_in_sets" in e]
     eq(mine(), [], "a choice with a reason is clean")
-    for change, word in (({"why": " "}, "its reason"), ({"set": "w8"}, "not a file of its set"), ({"on": "moon"}, "a platform")):
+    for change, word in (({"why": " "}, "its reason"), ({"ref": repo + "gone.litertlm"}, "not a file of this model"), ({"on": "moon"}, "a platform")):
         old = dict(m["choose"][0])
         m["choose"][0].update(change)
         eq([word in e for e in mine()], [True], f"check stops a choice with {change}")
@@ -1212,8 +1216,11 @@ def week_cases(d: dict) -> None:
         known |= {ml.ref_of(f): {**f, "answers": ml.stored_answers(f)} for m in d["models"]
                   for f in ml.week_plan(m).get("also", {}).get(where, [])}
         refs = [(j, known[f["repo"] + ("/" + f["file"] if f["file"] else "")]) for j in got["jobs"] for f in j["files"]]
-        eq([ml.ref_of(f) for j, f in refs if not ml.passed(f) or f["bytes"] > limit or (j["set"] and f["set"] != j["set"])], [],
-           f"week {where}: every file passed its answer check, fits, and is of the job's set")
+        # a file named by hand may have the bits of another set, and the other runtimes then run their files with those bits
+        named = {(m["id"], c["set"], known[c["ref"]]["set"]) for m in d["models"] for c in m.get("choose", []) if c["on"] == where}
+        eq([ml.ref_of(f) for j, f in refs if not ml.passed(f) or f["bytes"] > limit
+            or (j["set"] and f["set"] != j["set"] and (j["model"], j["set"], f["set"]) not in named)], [],
+           f"week {where}: every file passed its answer check, fits, and is of the job's set or has the bits of a file named by hand")
     listed = {e["id"] for v in json.loads(ml.catalog(d)).values() if isinstance(v, list) for e in v} | set(ml.compiled_ids().values())
     for where in ("mac", "ios"):
         eq(sorted({x.split()[2] for j in ml.week(where, d)["jobs"] for x in j["rows"] if " exclude=" not in x} - listed), [],

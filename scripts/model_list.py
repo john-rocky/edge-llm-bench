@@ -384,10 +384,12 @@ def read_answer(f: dict) -> None:
 
 
 def merge_files(old: list[dict], found: list[dict]) -> list[dict]:
-    """The found files, each with the answers its stored records give for its name and content."""
+    """The found files, each with the answers its stored records give for its name and content. The files of the list keep their places before the
+    new ones: of two equal files a table runs the first, and the order of the Hub's answer changes from day to day."""
     by_ref = {ref_of(f): f for f in old}
+    places = {ref: i for i, ref in enumerate(by_ref)}
     out = []
-    for f in found:
+    for f in sorted(found, key=lambda f: places.get(ref_of(f), len(places))):
         f = {k: v for k, v in f.items()}
         before = by_ref.pop(ref_of(f), None)
         if before and before["runtime"] == f["runtime"] and (before.get("mac_front") or made_for_gpu(before)):
@@ -1022,7 +1024,8 @@ def pick(m: dict, s: str, runtime: str, backend: str = "gpu", platform: str | No
     a GPU build made for one engine version fails to load on another (Mac, v0.21.0 and a v0190 build, 2026-12-19).
     A GPU row of a platform in GPU_FORM takes those forms first, and the plain file where no such file passed.
     What `./bench track` found out about the files of a processor goes before that (on_processor()); for the rows of a platform that can be a file
-    with other bits. A file named in `choose` for this platform and set goes before all of them, if it passed too."""
+    with other bits. A file named in `choose` for this platform and set goes before all of them, if it passed too, also with other bits: a new content on
+    the Hub can change them under the same name."""
     candidates = members(m, s, runtime)
     if not candidates:
         return None
@@ -1041,12 +1044,12 @@ def pick(m: dict, s: str, runtime: str, backend: str = "gpu", platform: str | No
     found = on_processor(m, s, runtime, "cpu" if backend == "cpu" or (runtime, platform) == ("llama.cpp", "android") else "gpu").get("ref")
     if runtime == "litert-lm" and backend == "gpu" and files and any(x in files[0]["file"] for x in GPU_FORM.get(platform, ())):
         found = None    # the card names that form for the GPU of the pinned engine, and it was seen to load here
+    named = {c["ref"] for c in chosen(m, s, platform)} if backend != "cpu" else set()
     if platform:
-        files = [f for f in m["files"] if f["set"] != s and ref_of(f) == found and passed(f) and f["sha256"] not in failed] + files
+        files = [f for f in m["files"] if f["set"] != s and f["runtime"] == runtime and ref_of(f) in {found, *named} and passed(f) and f["sha256"] not in failed] + files
     files.sort(key=lambda f: ref_of(f) != found)
     later = newer_files.behind(m)
     files.sort(key=lambda f: ref_of(f) in later)
-    named = {c["ref"] for c in chosen(m, s, platform)} if backend != "cpu" else set()
     files.sort(key=lambda f: ref_of(f) not in named)
     return files[0] if files else None
 
@@ -1068,9 +1071,9 @@ def choose_errors(m: dict) -> list[str]:
                 and c["on"] in PLATFORMS and c["set"] in model_files.SETS):
             errors.append("choose needs a platform (on), a set, a ref and its reason (why)")
             continue
-        f = next((f for f in m["files"] if ref_of(f) == c["ref"] and f["set"] == c["set"]), None)
+        f = next((f for f in m["files"] if ref_of(f) == c["ref"]), None)
         if f is None:
-            errors.append(f"choose names {c['ref']}, not a file of its set {c['set']}")
+            errors.append(f"choose names {c['ref']}, not a file of this model")
             continue
         if f["runtime"] == "litert-lm" and OLD_GPU_FORM in f["file"]:
             errors.append(f"choose names {c['ref']}, which the pinned engine does not load")
