@@ -10,6 +10,7 @@ import sys
 import tempfile
 from types import SimpleNamespace
 import unittest
+import urllib.error
 from unittest.mock import patch, MagicMock
 
 import answer_check as check
@@ -36,6 +37,7 @@ class Answers(unittest.TestCase):
         for obj, name, value in (
             (maths, "RESULTS", self.results), (asked, "ROOT", str(self.root)),
             (maths, "computer", lambda: ("Linux x86_64", "Intel Xeon E5-2620 v3")), (maths, "room", lambda *a: 4096),
+            (answers.model_bits, "hub_files", MagicMock(side_effect=ConnectionError("no network here"))),
             (answers, "installed", lambda rt: "program"), (compare, "this_computer", lambda: compare.DEVICE),
             (answers.model_list, "compiled_ids", lambda: {}), (compare, "memory_bytes", lambda: 10**10),
             (compare, "source_of", lambda f: self.root), (answers, "page_lines", lambda: self.lines),
@@ -479,6 +481,60 @@ class Answers(unittest.TestCase):
             self.assertEqual(len(asked.counted()["litert-lm"]), 2)
             self.lines = [self.line(self.files[1]), self.line(counted)]
             self.assertIn("No counts missing", self.command("--missing"))
+
+    def test_files_that_their_repository_has_replaced_come_last(self):
+        gone, new, hidden, kept, moved = (self.file("litert-lm", model, name) for model, name in (
+            ("Small-1B", "gone"), ("Small-1B", "new"), ("Small-1B", "hidden"), ("Large-2B", "kept"), ("Large-2B", "moved")))
+        hidden["repo"] = "org/asks-for-a-login"
+        parts = {f"split-0000{i}-of-00002.gguf": str(i) * 64 for i in (1, 2)}
+        split = dict(self.file("llama.cpp", "Large-2B", "split-00001-of-00002.gguf"), sha256=answers.model_bits.content_key(parts), shards=2)
+        self.files = [gone, new, hidden, kept, moved, split]
+        self.lines = [self.line(f) for f in self.files]
+        hub = {"org/repo": {"new": "a" * 64, "kept": kept["sha256"], "another name": moved["sha256"], **parts},
+               "org/asks-for-a-login": {"hidden": None}}
+
+        def order():
+            text = self.command("--missing", "--dry-run")
+            return [f["file"] for f in sorted(self.files, key=lambda f: text.index(f["sha256"][:12]))], text
+
+        self.assertNotIn("come last", order()[1])      # no answer from the Hub: the size alone
+        with patch.object(answers.model_bits, "hub_files", lambda repo: ("c", {name: dict(sha256=sha) for name, sha in hub[repo].items()})):
+            self.assertEqual(answers.replaced(self.files), {gone["sha256"], new["sha256"]})
+            found, text = order()
+            self.assertEqual((found[0], set(found[-2:])), ("hidden", {"gone", "new"}))
+            self.assertIn("2 files come last", text)
+            del hub["org/repo"]["split-00002-of-00002.gguf"]
+            self.assertIn(split["sha256"], answers.replaced(self.files))
+
+    def test_a_silent_hub_is_not_asked_for_every_repository(self):
+        files = [dict(self.files[0], repo=f"org/{i}") for i in range(40)]
+        for error, most in ((ConnectionError(), 4), (urllib.error.HTTPError("", 503, "", {}, None), 4), (urllib.error.HTTPError("", 401, "", {}, None), 40)):
+            with self.subTest(error=error), patch.object(answers.model_bits, "hub_files", side_effect=error) as asked_hub:
+                self.assertEqual(answers.replaced(files), set())
+                self.assertLessEqual(asked_hub.call_count, most)
+        for answer in (None, ("c", None), ("c", {"a": None}), ("c", {"a": {}}), ("c", {self.files[0]["file"]: dict(sha256=7)})):
+            with self.subTest(answer=answer), patch.object(answers.model_bits, "hub_files", return_value=answer):
+                self.assertEqual(answers.replaced(files), set())
+
+    def test_a_broken_file_gets_no_count_and_is_given_up(self):
+        import linux_answers as linux
+        args = answers.arguments(["--missing", "--hours", "8", "--max-gb", "4", "--out", str(self.out)])
+        half = {prompt for prompt, _ in self.pairs[100:251]}
+        kinds = dict(same=(lambda prompt: "Hello! How can I help?", 12), none=(lambda prompt: "Not sure" + "." * len(self.prompts), 300),
+                     one=(lambda prompt: f"{prompt}\n#### " + ("5" if prompt in half else self.gold[prompt]), 300))
+        for i, (kind, (text, questions)) in enumerate(kinds.items()):
+            file, notes = dict(self.files[0], sha256=str(i) * 64, estimate=1), []
+            self.prompts.clear()
+            with self.subTest(kind=kind), patch.object(self, "reply", lambda prompt: (self.prompts.append(prompt), (text(prompt), False))[1]), \
+                    contextlib.redirect_stderr(io.StringIO()), contextlib.redirect_stdout(io.StringIO()):
+                for _ in range(5):
+                    history = linux.History(self.root)
+                    answers.run([file], args, 9999, self.root, history)
+                    notes += history.notes
+                self.assertEqual(len(self.prompts), questions)
+                self.assertEqual(len(notes), 3)
+                self.assertIn("(BrokenFile) three times", notes[-1])
+        self.assertFalse(list(self.results.glob("*/*.jsonl")))
 
     def all_questions(self):
         pairs = maths.questions(maths.ALL)

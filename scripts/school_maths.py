@@ -1,5 +1,6 @@
 """Ask the pinned questions and keep each answer before asking the next one."""
 import collections
+import contextlib
 import datetime
 import hashlib
 import importlib.metadata
@@ -200,6 +201,8 @@ def record(file, key, rows, numbers):
         if value and not NUMBER.fullmatch(value):
             raise ValueError(f"question {i}: the extracted answer is not a plain number")
     right = "".join("01"[not row["full"] and value == want] for row, value, want in zip(rows, said, numbers))
+    if n in COUNTS:
+        believable(said, set(cuts), right)
     result = dict(ref=file["ref"], runtime=key["runtime"], sha256=file.get("weight_sha", key["sha256"]),
                   engine=key["engine"], on=key["on"], machine=key["machine"], backend=key["backend"],
                   date=rows[-1]["day"], questions=info, prompt=key["prompt"], how=key["how"], token_limit=key["token_limit"],
@@ -272,6 +275,25 @@ class OutOfTime(Exception):
     pass
 
 
+class BrokenFile(ValueError):
+    """The replies look like those of a broken file or program. A person has to look before there is a count."""
+
+
+def heard(rows):
+    """Refuse a file that gives every question the same reply: its chat template, or the program, can have left the question out."""
+    if len(rows) >= 10 and len({row["text"] for row in rows}) == 1:
+        raise BrokenFile("the same reply to every question, as if none had reached the model")
+
+
+def believable(said, cuts, right):
+    """Refuse a count that only a broken file or program makes. A reply that was cut can end anywhere, so its number says nothing here."""
+    if "1" not in right:
+        raise BrokenFile("no right answer at all")
+    whole = collections.Counter(value for i, value in enumerate(said) if i not in cuts)
+    if max(whole.values()) > sum(whole.values()) / 2:
+        raise BrokenFile("more than half of the finished replies end with one and the same number, or with none")
+
+
 def measure(file, path, args, pairs, deadline):
     context = room(file, path)
     key = identity(file, args, context)
@@ -312,6 +334,7 @@ def measure(file, path, args, pairs, deadline):
         row = dict(text=reply["text"], full=reply["full"], day=datetime.date.today().isoformat(), seconds=elapsed)
         save_reply(progress, key, row, not rows)
         rows.append(row)
+        heard(rows)
 
     numbers = [number for _, number in pairs]
     try:
@@ -333,9 +356,10 @@ def measure(file, path, args, pairs, deadline):
             saved = previous(progress, key, report=False)
             if len(saved) >= COUNT:
                 kept = ALL if len(saved) >= ALL else COUNT
-                publish(file, args, record(file, key, saved[:kept], numbers[:kept]))
-                if kept == COUNT:
-                    print("Saved the first 300 replies as a 300-question record.", flush=True)
+                with contextlib.suppress(BrokenFile):       # what ended the run is raised below
+                    publish(file, args, record(file, key, saved[:kept], numbers[:kept]))
+                    if kept == COUNT:
+                        print("Saved the first 300 replies as a 300-question record.", flush=True)
         raise
     return publish(file, args, record(file, key, rows[:n], numbers))
 

@@ -1,19 +1,22 @@
 #!/usr/bin/env python3
 """Count right answers for one model or fill the gaps beside the speeds on the results page."""
 import argparse
-import contextlib
 from collections import Counter
+import concurrent.futures
+import contextlib
 import importlib.util
 import itertools
 import json
 import math
 import os
 from pathlib import Path
+import re
 import shlex
 import shutil
 import signal
 import sys
 import tempfile
+import threading
 import time
 
 import answer_check
@@ -88,6 +91,50 @@ def older_file(line, runtime, sha, sizes):
                 shards=1, suffix="__" + sha[:12], approximate=not size, bytes=size or int(names.model_size(line["model"]) * 1e9))
 
 
+def on_main(repo):
+    """{file: sha256} that a repository of the Hub gives today, or None where it does not show that."""
+    try:
+        return {name: str(f["sha256"]) for name, f in model_bits.hub_files(repo)[1].items()}
+    except OSError as exc:
+        if not model_bits.lasting(exc):
+            raise       # the Hub or the network, not this repository
+    except (AttributeError, KeyError, TypeError, ValueError):
+        pass
+    return None
+
+
+def replaced(files):
+    """The contents that their repository has replaced or removed since: who fetches the file today gets another one. MLX folders are not looked at."""
+    files = [f for f in files if f["runtime"] != "mlx-swift"]
+    silent = threading.Event()
+
+    def ask(repo):
+        if silent.is_set():
+            return None
+        try:
+            return on_main(repo)
+        except OSError:
+            silent.set()        # an order is not worth waiting for every repository in turn
+
+    repos = sorted({f["repo"] for f in files})
+    with concurrent.futures.ThreadPoolExecutor(4) as pool:
+        today = dict(zip(repos, pool.map(ask, repos)))
+    out = set()
+    for f in files:
+        there = today[f["repo"]]
+        if there is None or f["sha256"] in there.values():
+            continue
+        try:
+            parts = {name: there[name] for name in model_bits.shard_names(f["file"], there)}
+        except (KeyError, ValueError):
+            out.add(f["sha256"])        # the file is gone, or a part of it
+            continue
+        # A repository that asks for a login shows no sums.
+        if all(re.fullmatch("[0-9a-f]{64}", sha) for sha in parts.values()) and model_bits.content_key(parts) != f["sha256"]:
+            out.add(f["sha256"])
+    return out
+
+
 def missing(lines, models, include_counted=False, questions=maths.COUNT):
     by_content = {}
     for model in models:
@@ -119,7 +166,10 @@ def missing(lines, models, include_counted=False, questions=maths.COUNT):
     for rt, n in sorted(unavailable.items()):
         why = "no public download with a known size" if rt in answer_check.ASK else "no program here asks these files questions"
         print(f"{rt}: {n} left out: {why}")
-    files.sort(key=lambda f: (names.model_size(f["model"]), f["model"], f["bytes"]))
+    late = replaced(files)
+    if late:
+        print(f"{len(late)} files come last: their repositories give another file today")
+    files.sort(key=lambda f: (f["sha256"] in late, names.model_size(f["model"]), f["model"], f["bytes"]))
     return files, bool(seen)
 
 

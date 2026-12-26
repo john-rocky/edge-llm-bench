@@ -68,7 +68,10 @@ For a quick trial, add `--questions 5`. Short counts stay in the work folder.
 
 `./bench answers --missing --hours 3 --max-gb 2` asks files up to 2 GB
 whose speeds have no count. It keeps each model's files together, smallest
-model first. Add `--dry-run` to see the list. With `--runtime mlx-swift` it
+model first. Files that their repositories have replaced since come last.
+A file that looks broken gets no count: the same reply to every question,
+no right answer, or one number (or none) in more than half of the finished ones.
+Add `--dry-run` to see the list. With `--runtime mlx-swift` it
 asks only the files of that program. Without the limits it tries
 every file that fits this computer. A size missing from the lists is
 estimated at one byte per weight and checked before download.
