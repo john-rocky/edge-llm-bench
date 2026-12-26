@@ -288,32 +288,34 @@ def session_flags(f, cache, raw_dirs=None):
     return flags
 
 
-# the list a session ran, kept beside its records
-SITTING_LIST = "SITTING.cells"
+# the names of the list a set of runs ran, kept beside its records: scripts/bench_matrix_mac.sh writes list.cells by itself
+SITTING_LISTS = "SITTING.cells", "list.cells"
 
 
 def two_forms_of(f, d, cache, raw_dirs=None):
-    """The word behind forms= on the line of the session's own list (SITTING_LIST) that this record ran, "" for every other record: its
-    session ran the runtime in two forms to compare them, and none of the two fills a cell (bench_common.in_cells)."""
+    """The word behind forms= on the line of the set's own list (SITTING_LISTS) that this record ran, "" for every other record: its
+    set ran the runtime in two forms to compare them, and none of the two fills a cell (bench_common.in_cells)."""
     camp = campaign_dir_of(f, raw_dirs=raw_dirs)
     if camp is None:
         return ""
-    key = camp, SITTING_LIST
+    key = camp, SITTING_LISTS
     if key not in cache:
-        try:
-            with open(os.path.join(camp, SITTING_LIST), encoding="utf-8") as fh:
-                lines = [line.split("#", 1)[0].strip() for line in fh if " forms=" in line.split("#", 1)[0]]
-        except OSError:
-            lines = []
         cache[key] = {}
+        lines = []
+        for name in SITTING_LISTS:
+            try:
+                with open(os.path.join(camp, name), encoding="utf-8") as fh:
+                    lines += [(name, line.split("#", 1)[0].strip()) for line in fh if " forms=" in line.split("#", 1)[0]]
+            except OSError:
+                pass
         if lines:
             from render_dashboard import arm_of    # here: render_dashboard's own imports need this module
             from validate_cells import parse_line
-            for line in lines:
+            for name, line in lines:
                 try:
                     platform, runtime, model, task, opts = parse_line(line)
                 except ValueError as e:
-                    raise ValueError(f"{os.path.basename(camp)}/{SITTING_LIST}: {e}: {line}") from None
+                    raise ValueError(f"{os.path.basename(camp)}/{name}: {e}: {line}") from None
                 cache[key][platform, arm_of(platform, runtime, opts), model, task, opts.get("native-prompt") == "text"] = opts["forms"]
     if not cache[key]:
         return ""
@@ -2123,7 +2125,7 @@ def main(argv=None):
             "of it can be in both. `gpu_mem_not_resident_mb` = `memoryGpuNotInResidentMB`, the part that is not. All three are\n"
             "empty where there is no number; the record says why. `methodology/android.md` \"GPU memory and VmRSS\".\n\n"
             f"{KNOWN_WRONG_HEAD}\n\n" + "".join(f"- {line}\n" for line in KNOWN_WRONG) + "\n"
-            "`beside` is the word after `forms=` in the set of runs' `SITTING.cells`. It marks the runs that compare two forms of a runtime.\n"
+            "`beside` is the word after `forms=` in the set of runs' own list (`SITTING.cells` or `list.cells`). It marks the runs that compare two forms of a runtime.\n"
             "Neither form fills a cell. The field is empty for every other run.\n\n"
             "`beside_cores` (before `source_record`, 2026-12-23), Windows, Mac and Linux rows: how many cores other programs kept busy\n"
             "beside the launch, and `beside_read` what says it. `counted passes`: on average while the counted passes ran\n"

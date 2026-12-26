@@ -232,11 +232,13 @@ class MetalArm(unittest.TestCase):
 
     TRIAL = "2026-12-25-dashboard-v1-mac"
 
-    def trial(self, *lines):
-        """The two libraries in turn on a later day, both faster than on the day before, behind an anchor of another runtime."""
+    def trial(self, *lines, name="SITTING.cells"):
+        """The two libraries in turn on a later day, both faster than on the day before, behind an anchor of another runtime. name: of the set's list."""
         self.sitting(self.TRIAL, ("released", 200, {}), ("built", 300, {"artifact": METAL}),
                      ("gg", 250, {"runtime": "llama.cpp", "artifact": "llama-b13368", "version": "b13368"}), day="2026-12-25")
-        (self.raw / self.TRIAL / "SITTING.cells").write_text("".join(f"{line}\n" for line in lines))
+        for old in (self.raw / self.TRIAL).glob("*.cells"):
+            old.unlink()
+        (self.raw / self.TRIAL / name).write_text("".join(f"{line}\n" for line in lines))
 
     def test_the_field_stands_on_both_forms_and_on_no_other_row(self):
         self.both(day="2026-12-23")
@@ -251,6 +253,9 @@ class MetalArm(unittest.TestCase):
         self.assertEqual({r["beside"] for r in self.summary()}, {""})
         self.trial(f"{RIVAL} forms=two-settings")
         self.assertEqual({r["runtime"] for r in self.summary() if r["beside"]}, {"llama.cpp"})
+        # the Mac's program writes its list under this name by itself
+        self.trial(RIVAL, f"{LINE} forms=webgpu-and-metal", f"{METAL_LINE} forms=webgpu-and-metal", name="list.cells")
+        self.assertEqual({r["runtime"] for r in self.summary() if r["beside"]}, {"litert-lm", "litert-lm-metal"})
 
     def everything(self):
         """What the bench says of these records, by every reader of the summary."""
