@@ -10634,8 +10634,8 @@
     {
      "on": "mac",
      "set": "w4h8",
-     "ref": "litert-community/Qwen3.5-4B/Qwen3.5-4B_mixed_int4_gpu_composite_v0200.litertlm",
-     "why": "the file the rows have run so far; the _mixed_int4_fp16_gpu_composite_v0200 file has not been timed beside it on a Mac"
+     "ref": "litert-community/Qwen3.5-4B/Qwen3.5-4B_mixed_int4_fp16_gpu_composite_v0200.litertlm",
+     "why": "it computes in 16 bits where the _mixed_int4_gpu_composite_v0200 file asks for 32, and has 4 bits in the word table too; beside that file on a Mac Studio (M4 Max) it took 15% less time for 1,024 tokens in and 256 out, and 18% less with a text (26 December 2026)"
     },
     {
      "on": "android",

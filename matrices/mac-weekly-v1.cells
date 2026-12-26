@@ -41,18 +41,18 @@ mac litert-lm litert-community/MiniCPM5-1B/MiniCPM5-1B_dynamic_wi8_afp32 short-c
 mac llama.cpp mlboydaisuke/edge-llm-bench-files/MiniCPM5-1B/MiniCPM5-1B-Q4_0-head-emb-Q8_0.gguf short-chat runs=4 context-tokens=2048
 
 # --- Qwen3.5 4B w4h8 ---
-# From a Mac with 8 GB, 8.4 GB of files:
-#   litert-community/Qwen3.5-4B/Qwen3.5-4B_mixed_int4_gpu_composite_v0200.litertlm revision 598393e9548d
+# From a Mac with 8 GB, 8.2 GB of files:
+#   litert-community/Qwen3.5-4B/Qwen3.5-4B_mixed_int4_fp16_gpu_composite_v0200.litertlm revision 598393e9548d
 #   mlboydaisuke/edge-llm-bench-files/Qwen3.5-4B/Qwen3.5-4B-Q4_0-head-emb-Q8_0.gguf revision eb0d257b244e
-#   mlboydaisuke/Qwen3.5-4B-MLX-w4h8 revision 19dd6ffc65f2
-mac litert-lm litert-community/Qwen3.5-4B/Qwen3.5-4B_mixed_int4_gpu_composite_v0200 native-benchmark-1024x256 runs=4 cooldown=60 context-tokens=2048
+#   mlx-community/Qwen3.5-4B-MLX-4bit revision 32f3e8ecf654
+mac litert-lm litert-community/Qwen3.5-4B/Qwen3.5-4B_mixed_int4_fp16_gpu_composite_v0200 native-benchmark-1024x256 runs=4 cooldown=60 context-tokens=2048
 mac llama.cpp mlboydaisuke/edge-llm-bench-files/Qwen3.5-4B/Qwen3.5-4B-Q4_0-head-emb-Q8_0.gguf native-benchmark-1024x256 runs=4 cooldown=60 context-tokens=2048
-mac mlx-swift mlboydaisuke/Qwen3.5-4B-MLX-w4h8 native-benchmark-1024x256 runs=4 cooldown=60 context-tokens=2048
+mac mlx-swift mlx-community/Qwen3.5-4B-MLX-4bit native-benchmark-1024x256 runs=4 cooldown=60 context-tokens=2048
 mac llama.cpp mlboydaisuke/edge-llm-bench-files/Qwen3.5-4B/Qwen3.5-4B-Q4_0-head-emb-Q8_0.gguf long-context-1024-gen256 runs=4 cooldown=60 context-tokens=2048
-mac mlx-swift mlboydaisuke/Qwen3.5-4B-MLX-w4h8 long-context-1024-gen256 runs=4 cooldown=60 context-tokens=2048
-mac litert-lm litert-community/Qwen3.5-4B/Qwen3.5-4B_mixed_int4_gpu_composite_v0200 long-context-1024-gen256 runs=4 cooldown=60 context-tokens=2048
-mac mlx-swift mlboydaisuke/Qwen3.5-4B-MLX-w4h8 short-chat runs=4 cooldown=60 context-tokens=2048
-mac litert-lm litert-community/Qwen3.5-4B/Qwen3.5-4B_mixed_int4_gpu_composite_v0200 short-chat runs=4 cooldown=60 context-tokens=2048
+mac mlx-swift mlx-community/Qwen3.5-4B-MLX-4bit long-context-1024-gen256 runs=4 cooldown=60 context-tokens=2048
+mac litert-lm litert-community/Qwen3.5-4B/Qwen3.5-4B_mixed_int4_fp16_gpu_composite_v0200 long-context-1024-gen256 runs=4 cooldown=60 context-tokens=2048
+mac mlx-swift mlx-community/Qwen3.5-4B-MLX-4bit short-chat runs=4 cooldown=60 context-tokens=2048
+mac litert-lm litert-community/Qwen3.5-4B/Qwen3.5-4B_mixed_int4_fp16_gpu_composite_v0200 short-chat runs=4 cooldown=60 context-tokens=2048
 mac llama.cpp mlboydaisuke/edge-llm-bench-files/Qwen3.5-4B/Qwen3.5-4B-Q4_0-head-emb-Q8_0.gguf short-chat runs=4 cooldown=60 context-tokens=2048
 
 # --- Qwen3.5 9B w4h8 ---

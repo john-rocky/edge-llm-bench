@@ -342,16 +342,16 @@ mac llama.cpp ggml-org/Qwen3.5-4B-GGUF/Qwen3.5-4B-Q8_0 native-benchmark-1024x256
 mac mlx-swift mlx-community/Qwen3.5-4B-MLX-8bit native-benchmark-1024x256 runs=4 cooldown=60 context-tokens=2048
 
 # --- Qwen3.5 4B w4h8 ---
-#   litert-community/Qwen3.5-4B/Qwen3.5-4B_mixed_int4_gpu_composite_v0200.litertlm revision 598393e9548d content 50bdbc9196d2
+#   litert-community/Qwen3.5-4B/Qwen3.5-4B_mixed_int4_fp16_gpu_composite_v0200.litertlm revision 598393e9548d content f691016e145a
 #   mlboydaisuke/edge-llm-bench-files/Qwen3.5-4B/Qwen3.5-4B-Q4_0-head-emb-Q8_0.gguf revision eb0d257b244e content 4b9aaa7d3179
-#   mlboydaisuke/Qwen3.5-4B-MLX-w4h8 revision 19dd6ffc65f2 content 5a0e4e044d62
-#   litert-community/Qwen3.5-4B/Qwen3.5-4B_mixed_int4_gpu_composite_v0200.litertlm is chosen by hand: the file the rows have run so far; the _mixed_int4_fp16_gpu_composite_v0200 file has not been timed beside it on a Mac
-mac litert-lm litert-community/Qwen3.5-4B/Qwen3.5-4B_mixed_int4_gpu_composite_v0200 long-context-1024-gen256 runs=4 cooldown=60 context-tokens=2048
+#   mlx-community/Qwen3.5-4B-MLX-4bit revision 32f3e8ecf654 content a3b9a31463b5
+#   litert-community/Qwen3.5-4B/Qwen3.5-4B_mixed_int4_fp16_gpu_composite_v0200.litertlm is chosen by hand: it computes in 16 bits where the _mixed_int4_gpu_composite_v0200 file asks for 32, and has 4 bits in the word table too; beside that file on a Mac Studio (M4 Max) it took 15% less time for 1,024 tokens in and 256 out, and 18% less with a text (26 December 2026)
+mac litert-lm litert-community/Qwen3.5-4B/Qwen3.5-4B_mixed_int4_fp16_gpu_composite_v0200 long-context-1024-gen256 runs=4 cooldown=60 context-tokens=2048
 mac llama.cpp mlboydaisuke/edge-llm-bench-files/Qwen3.5-4B/Qwen3.5-4B-Q4_0-head-emb-Q8_0.gguf long-context-1024-gen256 runs=4 cooldown=60 context-tokens=2048
-mac mlx-swift mlboydaisuke/Qwen3.5-4B-MLX-w4h8 long-context-1024-gen256 runs=4 cooldown=60 context-tokens=2048
-mac litert-lm litert-community/Qwen3.5-4B/Qwen3.5-4B_mixed_int4_gpu_composite_v0200 native-benchmark-1024x256 runs=4 cooldown=60 context-tokens=2048
+mac mlx-swift mlx-community/Qwen3.5-4B-MLX-4bit long-context-1024-gen256 runs=4 cooldown=60 context-tokens=2048
+mac litert-lm litert-community/Qwen3.5-4B/Qwen3.5-4B_mixed_int4_fp16_gpu_composite_v0200 native-benchmark-1024x256 runs=4 cooldown=60 context-tokens=2048
 mac llama.cpp mlboydaisuke/edge-llm-bench-files/Qwen3.5-4B/Qwen3.5-4B-Q4_0-head-emb-Q8_0.gguf native-benchmark-1024x256 runs=4 cooldown=60 context-tokens=2048
-mac mlx-swift mlboydaisuke/Qwen3.5-4B-MLX-w4h8 native-benchmark-1024x256 runs=4 cooldown=60 context-tokens=2048
+mac mlx-swift mlx-community/Qwen3.5-4B-MLX-4bit native-benchmark-1024x256 runs=4 cooldown=60 context-tokens=2048
 
 # --- Olmo 3 7B Think w8: no rows, no file that passed the answer check: litert-lm; the answer check has not run yet: mlx-swift
 
