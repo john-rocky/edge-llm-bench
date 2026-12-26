@@ -7,3 +7,4 @@ behind what this repository says about the fastest setting of each runtime: whic
 files with their checksums, the order of the launches and the numbers; the logs hold every command and what the program printed.
 
 - ExecuTorch's MLX exports for Qwen3 on an M4 Max, 24 and 25 December 2026. [Trial](2026-12-25-executorch-forms-m4max-gpu/)
+- ExecuTorch's Python package and source build on an M4 Max, 25 December 2026. [Trial](2026-12-25-executorch-package-m4max/)
