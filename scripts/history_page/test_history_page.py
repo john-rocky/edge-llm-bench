@@ -5642,6 +5642,18 @@ class HistoryPage(unittest.TestCase):
                           ("4-bit, context of 8,192 tokens", {"LiteRT-LM": 130, "llama.cpp": 80})])
         self.assertIn("context of 8,192 tokens", self.page())
 
+    def test_a_cache_that_grows_has_no_context_length_on_the_card(self):
+        """MLX is not told a length, and its cache grows with the text. The number that was asked for would read as its own."""
+        self.results.session("2026-12-23", [self.ours, self.theirs], run="0001")
+        row = self.marks()[2]
+        row.update(id="one", forms={}, older=[], eligible=list(row["cells"]), fold=[{"id": "two", "cells": {"LiteRT-LM": {"context": "8192"}}}])
+        for arm, context, said in (("mlx-swift", "2048", "a cache that grows with the text"), ("mlx-lm", "", "a cache that grows with the text"), ("core-ai (pipelined)", "2048", "a cache that grows with the text"),
+                                   ("llama.cpp-gpu", "2048", "context of 2,048 tokens"), ("llama.cpp-gpu", "", "context not recorded")):
+            row["cells"]["llama.cpp"].update(arm=arm, context=context)
+            with unittest.mock.patch.multiple(page_module, run_block=lambda *x, **k: "", reasons_block=lambda row: "", row_label=lambda row: "a row"):
+                front, = re.findall(r"<p>Front file for llama\.cpp is [^\n]*?</p>", page_module.run_details({"subject": None}, row))
+            self.assertTrue(front.endswith(f", {said}.</p>"), (arm, front))
+
     def test_an_order_on_a_phone_cpu_when_the_runs_took_turns(self):
         self.results.session("2026-12-23", [("litert-lm-cpu", "v0.21.0", 20, 100), ("llama.cpp", "b13500", 40, 50)], run="0001")
         stand = self.page().split('<section id="changed">')[0]

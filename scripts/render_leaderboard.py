@@ -1272,8 +1272,13 @@ def context_words(plat, task, one):
     return f"context of {tokens:,} tokens"
 
 
+def cache_grows(arm):
+    """Does this engine's cache grow with the text? Then the length that was asked for says nothing of its numbers."""
+    return arm.startswith(("mlx-swift", "mlx-lm")) or arm.split(" ")[0] == "core-ai"
+
+
 def _as_needed(plat, task, arm):
-    return (arm.startswith(("mlx-swift", "mlx-lm")) or arm.split(" ")[0] == "core-ai"
+    return (cache_grows(arm)
             or arm.startswith("llama.cpp") and plat in ("android", "windows") and task.startswith(PROTOCOL_TASK_PREFIX))
 
 

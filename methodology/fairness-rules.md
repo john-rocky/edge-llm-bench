@@ -946,10 +946,10 @@ row: "asked for a context of 2,048 tokens, runs with 4,096: its file is built fo
 other engine stands in `devices/reserved-context.json`, each line measured or read in the engine's source. The same three cases
 hold for a file whose length is not known; its row says `not on record`:
 
-- **As fast.** The order stands and says so. By design: MLX (both packages) and Core AI on the GPU, whose cache grows with the
-  text; llama.cpp for the prompt and the reply, and for the first token on Android, Linux and Windows; ONNX Runtime on the CPU
-  for the prompt and the reply. Measured besides, with llama.cpp's build b8999: its prompt and its reply on the M4 Max's GPU and
-  on the Galaxy S26's CPU.
+- **As fast.** The order stands. MLX (both packages) and Core AI on the GPU are as fast by design: their cache grows with the
+  text. This section says it for all their rows. For the others the order says so: llama.cpp for the prompt and the reply, and
+  for the first token on Android, Linux and Windows; ONNX Runtime on the CPU for the prompt and the reply. Measured besides,
+  with llama.cpp's build b8999: its prompt and its reply on the M4 Max's GPU and on the Galaxy S26's CPU.
 - **Slower by a measured amount.** The order has to hold after it. So it is for LiteRT-LM on the CPU and the GPU (measured on
   the M4 Max, the iPhone 18 Pro and the Galaxy S26), and for llama.cpp's first token in our app on the Mac's GPU.
 - **Not known.** The ratio of the two lengths is taken off the side with the shorter one, as said above. So it is for

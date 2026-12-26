@@ -2426,7 +2426,8 @@ def run_details(data, row):
         if rt in row.get("eligible", ()):
             point = (line["stands"] or line)["current"]
             name = S.file_title(line)
-            context = f", context of {int(line['context']):,} tokens" if line["context"] else ", context not recorded"
+            context = (", a cache that grows with the text" if judge.cache_grows(line["arm"]) else
+                       f", context of {int(line['context']):,} tokens" if line["context"] else ", context not recorded")
             parts.append(f'<p>Front file for {esc(rt)} is <code>{esc(name)}</code> ({esc(point["bits"]["text"])}){context if len(contexts) > 1 else ""}.</p>')
         for other, _, _, why in row.get("waiting", {}).get(rt, ()):
             parts.append(f'<p>A faster file ({esc(S.file_title(other))}) waits. It is {esc(why)}.</p>')
