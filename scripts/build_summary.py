@@ -1317,11 +1317,38 @@ def whole_reply(log):
     return re.split(r"(?:common|llama)_memory_breakdown_print:", reply)[0].strip() or None
 
 
-@functools.lru_cache(maxsize=1)
 def _reply_limits():
-    """{task: how many tokens its reply may have}, of the text tasks."""
-    with open(os.path.join(ROOT, "prompts", "text", "budgets.tsv"), encoding="utf-8") as fh:
+    """Token budgets for the text tasks, also usable on raw directories outside this checkout."""
+    relative = os.path.join("prompts", "text", "budgets.tsv")
+    path = os.path.join(ROOT, relative)
+    if not os.path.isfile(path):
+        path = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), relative)
+    return _load_reply_limits(path)
+
+
+@functools.lru_cache(maxsize=4)
+def _load_reply_limits(path):
+    with open(path, encoding="utf-8") as fh:
         return {words[0]: int(words[1]) for words in map(str.split, fh) if len(words) == 2 and words[1].isdigit()}
+
+
+def reply_token_limit(task):
+    """The output budget for a text or fixed-length native task."""
+    task = task or ""
+    if task.startswith("native-benchmark-"):
+        _, _, tokens = task.partition("x")
+        if tokens.isdecimal():
+            return int(tokens)
+    return _reply_limits().get(task)
+
+
+def clear_over_budget_reply_limits(row):
+    """Keep the recorded count and point speed, but discard derived reply limits."""
+    limit = reply_token_limit(row.get("task"))
+    count = row.get("gen_tokens")
+    if limit is not None and count and float(count) > limit:
+        return {**row, "reply_least_tps": None, "reply_most_tps": None}
+    return row
 
 
 def reply_counted(d, log):
@@ -1674,7 +1701,9 @@ def with_first_tokens(rows):
     from render_leaderboard import logical_model, pass_state
     read = [as_csv_row(r) for r in rows]
     steps = functools.lru_cache(maxsize=None)(lambda: prompt_clock.FirstSteps(read, pass_state, logical_model))
-    return [r if text.get("ttft_how") else {**r, **prompt_clock.first_token_columns(text, steps), **prompt_clock.reply_columns(text, steps)}
+    return [clear_over_budget_reply_limits(
+                r if text.get("ttft_how") else {**r, **prompt_clock.first_token_columns(text, steps),
+                                              **prompt_clock.reply_columns(text, steps)})
             for r, text in zip(rows, read)]
 
 
@@ -2107,7 +2136,7 @@ def main(argv=None):
             "engine's sum on both kinds of row. Compare two versions of LiteRT-LM by that column: older ones have no first step on record.\n"
             "`reply_tps`: the steps after the first output token over the time of those steps, one rule for every runtime\n"
             "(`methodology/measurement.md` \"Decode tok/s\"). `decode_tps` stays what the record holds. `reply_least_tps` and\n"
-            "`reply_most_tps` stand where LiteRT-LM's first step, which its reply clock holds, is not known to the millisecond.\n"
+            "`reply_most_tps` stand where LiteRT-LM's first step, which its reply clock holds, is not known to the millisecond, and are empty if the reply exceeded its task budget.\n"
             "`first_step_in_reply_ms`: the part of the first step that is sure to lie inside that clock.\n"
             "`made_again` (2026-12-24): of a row that the runner made twice in one night, because its first launches lay too far apart, began\n"
             "warm or failed, `first` for a launch of the first time and `again` for a repeated one; empty on every other row. All of them\n"

@@ -270,7 +270,7 @@ for the prompt speed (`methodology/first-steps.tsv`; LiteRT-LM's own sum where n
 engine's sum on both kinds of row. Compare two versions of LiteRT-LM by that column: older ones have no first step on record.
 `reply_tps`: the steps after the first output token over the time of those steps, one rule for every runtime
 (`methodology/measurement.md` "Decode tok/s"). `decode_tps` stays what the record holds. `reply_least_tps` and
-`reply_most_tps` stand where LiteRT-LM's first step, which its reply clock holds, is not known to the millisecond.
+`reply_most_tps` stand where LiteRT-LM's first step, which its reply clock holds, is not known to the millisecond, and are empty if the reply exceeded its task budget.
 `first_step_in_reply_ms`: the part of the first step that is sure to lie inside that clock.
 `made_again` (2026-12-24): of a row that the runner made twice in one night, because its first launches lay too far apart, began
 warm or failed, `first` for a launch of the first time and `again` for a repeated one; empty on every other row. All of them

@@ -48,6 +48,24 @@ def number(plat, runtime, rates, **extra):
                                    for m in (0, 10) for i, rate in enumerate([rates[0], *rates])])
 
 
+class ReplyBudget(unittest.TestCase):
+    def test_summary_clears_only_over_budget_reply_limits(self):
+        def row(task, tokens):
+            return dict(task=task, gen_tokens=tokens, ttft_how="timed",
+                        reply_tps=100, reply_least_tps=99, reply_most_tps=101)
+
+        over = row(SHORT, 129)
+        native = row(NATIVE, 257)
+        at_limit = row(SHORT, 128)
+        unknown = row("endurance", 400)
+        self.assertEqual(build_summary.with_first_tokens([over, native, at_limit, unknown]), [
+            dict(over, reply_least_tps=None, reply_most_tps=None),
+            dict(native, reply_least_tps=None, reply_most_tps=None),
+            at_limit,
+            unknown,
+        ])
+
+
 class PromptClock(unittest.TestCase):
     def setUp(self):
         self.records = []

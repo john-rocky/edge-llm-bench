@@ -26,7 +26,7 @@ sys.path[:0] = [str(ROOT / "scripts"), str(ROOT / "scripts/history_page")]
 import gaps  # noqa: E402
 import render_dashboard  # noqa: E402
 
-PARTS = ("bench", "scripts", "matrices", "ops", "models", "devices", "methodology", "android")
+PARTS = ("bench", "scripts", "matrices", "ops", "models", "devices", "methodology", "android", "prompts/text")
 WHOLE = "git sparse-checkout disable"
 MAC, PHONE = "Mac16,9", "SM-S942Q"
 TODAY = datetime.date.today()
