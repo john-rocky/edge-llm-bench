@@ -7961,6 +7961,7 @@ class HistoryPage(unittest.TestCase):
 
     def test_a_file_that_waits_for_its_answers_is_in_the_counting_list(self):
         import answers
+        import front_files
         repo, mlx = FILES["litert-lm"][0], (4.5, "c" * 64, "mlx-community/x-4bit", "d" * 40)
 
         def listed(waits, other=""):
@@ -7977,6 +7978,22 @@ class HistoryPage(unittest.TestCase):
         self.assertEqual(listed("a"), "acef", "the file that waits, the MLX file and the one in front")
         self.assertEqual(listed("", "a"), "ef", "a file with fewer right answers waits for nothing")
         self.assertEqual(listed("abe"), "abcef", "with no file that can lead, all of them wait")
+
+        def said(*files, counts=()):
+            models = [{"files": [dict(runtime=rt, repo=mlx[2] if rt == "mlx-swift" else repo, file=name, sha256=letter * 64, bytes=1) for rt, name, letter in files]}]
+            with unittest.mock.patch.object(judge, "_lighter_file", side_effect=lambda arm, a, size: judge.NOT_COUNTED if a["model_sha256"][:1] == "a" else ""), \
+                    unittest.mock.patch.object(judge, "mlx_file", return_value=mlx), unittest.mock.patch.object(answers.model_list, "load", return_value={"models": models}), \
+                    unittest.mock.patch.object(answers.model_list, "mlx_content", side_effect=lambda repo, sha, revision="": sha), \
+                    unittest.mock.patch.object(asked, "count", side_effect=lambda line: {"record": {}} if min(asked.contents_of(line))[0] in counts else None), \
+                    unittest.mock.patch.object(records, "read", return_value=records.read(self.results.path)), contextlib.redirect_stdout(io.StringIO()) as out:
+                code = front_files.main()
+            return code, next(line for line in out.getvalue().splitlines() if line.startswith("Files that wait"))
+        words = "Files that wait for their right answers: 1, of them in no list of files to count: "
+        light, plain = ("litert-lm", "a_int4.litertlm", "a"), ("mlx-swift", "", "c")
+        self.assertEqual(said(light, plain), (0, words + "0."))
+        self.assertEqual(said(plain, counts="a"), (0, words + "0."), "only MLX's count is missing")
+        for files, counts in (((light,), ""), ((plain,), ""), ((light, plain), "ac"), ((("litert-lm", "a_int4.sm8750.litertlm", "a"), plain), "")):
+            self.assertEqual(said(*files, counts=counts), (1, words + "1 (LiteRT-LM a_int4.litertlm)."), (files, counts))
 
     def test_a_front_number_for_another_file_carries_a_mark_and_no_order(self):
         # The comparison counts the prompt once. The front also counts the wait for the first token.

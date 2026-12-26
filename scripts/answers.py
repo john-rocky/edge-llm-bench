@@ -5,6 +5,7 @@ from collections import Counter
 import concurrent.futures
 import contextlib
 import importlib.util
+import io
 import itertools
 import json
 import math
@@ -225,14 +226,34 @@ def installed(runtime):
     return importlib.util.find_spec("mlx_lm" if runtime == "mlx-swift" else "litert_lm")
 
 
+def nowhere(file, missing=True):
+    """Why no computer can count this file, or None."""
+    if file["runtime"] not in answer_check.ASK:
+        return "no program here asks this file questions"
+    if missing and file["runtime"] == "litert-lm" and model_files.TARGETED.search(file["file"]):
+        return "this file is for a different processor or program"
+    return None
+
+
+def waiting(*tables):
+    """{(program, file, its content): is every count that it waits for in the list} of the tables' files that wait for their right answers."""
+    with contextlib.redirect_stdout(io.StringIO()):
+        files, _ = missing(table_lines(*tables), model_list.load()["models"])
+    listed, found = {content_of(f) for f in files if not nowhere(f)}, {}
+    for row in itertools.chain.from_iterable(rows for table in tables for rows in table.values()):
+        for pair in waiting_files(row):
+            need = [set(contents(line)) for line in pair if not asked.count(line)]
+            found[pair[0]["runtime"], pair[0]["file"] or pair[0]["repo"], " / ".join(sorted(asked.contents_of(pair[0])))] = \
+                bool(need) and all(one and one <= listed for one in need)
+    return found
+
+
 def unavailable(file, args):
     rt = file["runtime"]
-    if rt not in answer_check.ASK:
-        return "no program here asks this file questions"
+    if why := nowhere(file, args.missing):
+        return why
     if rt == "mlx-swift" and args.device != compare.DEVICE:
         return "it is measured on a Mac only"
-    if args.missing and rt == "litert-lm" and model_files.TARGETED.search(file["file"]):
-        return "this file is for a different processor or program"
     if file["bytes"] > args.max_gb * 1e9:
         return f"larger than --max-gb {args.max_gb:g}"
     try:

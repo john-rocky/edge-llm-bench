@@ -54,7 +54,8 @@ A count of 300 or 1,319 questions serves.
 A file at least as heavy can lead at once. So can a file of a model without an MLX file.
 
 Run `python3 scripts/front_files.py` to see which faster files are waiting and why.
-This reads stored runs.
+This reads stored runs. It also says how many files wait for a count. The command
+fails if one of them is not in the list of `./bench answers --missing`.
 
 Where the MLX file gets fewer than a fifth of its questions right, a sentence says that
 the counts say little about how good a file is. It also stands where that file has no
