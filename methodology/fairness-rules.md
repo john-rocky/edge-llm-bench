@@ -236,6 +236,10 @@ vendor numbers.
 
 The results page shows one row per model for each device, processor and task.
 Each runtime has one [front file](../docs/what-the-numbers-mean.md#one-row-per-model-on-the-results-page).
+Two numbers side by side come from one set of runs, measured in turns, where there is one with these files and versions
+(`render_leaderboard.one_set`). Where no set has every runtime of the row, the row starts from the newest set with LiteRT-LM and the fastest other
+runtime, because this page asks where LiteRT-LM stands against that one. It is not there to make a number better: the
+choice never asks in which set a number is higher.
 The model entry gives its name and bits. The other files appear below the table with their bits.
 
 On a machine with a week of its own (today a Mac with [the weekly comparison](../docs/weekly-on-your-mac.md)) the front file is the one

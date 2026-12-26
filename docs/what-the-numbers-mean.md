@@ -32,6 +32,17 @@ On any other machine it leads if its sum is at least 5 % smaller than the best s
 its version and its day, and no order.
 If none can lead, the previous number and its note stay in the table. On a Mac with a week of its own that holds for files with checked answers.
 Without such a number the place is empty, and says why.
+
+Once the files are chosen, the numbers of a row come from the newest set of runs that has all of them in the same versions. One
+runtime can differ from itself from day to day, so two numbers of two days can show a gap that no run in turns shows.
+A set counts only where the rules allow an order between its numbers. Withdrawn sets, those that a later measurement replaced and those of more than eight weeks before
+the newest run stay out.
+Where no set has them all, the row starts from the newest set with LiteRT-LM and the fastest other runtime (without LiteRT-LM, the
+two fastest), or else from the set with the most of them. Every other runtime takes its number from the newest set beside one of these.
+A pair without a set in common keeps its numbers, and the row says that they were measured on different days.
+A number that leaves the row stays in the model's entry with its day. `python3 scripts/row_sets.py` counts these cases,
+and `--pairs` lists the files that need a run in turns.
+
 [Files described as tests](../models/public-files.tsv) appear only under **Other files of these models**.
 They have no order or colour.
 

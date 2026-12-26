@@ -1132,6 +1132,8 @@ def stand_legend(rows):
             text = ("Local phone widths. " if local else "Public widths. ") + text
         lines.append(text.split(" Green and bold:")[0] if lines else text)
     said = "".join(f"<p>{esc(text)}</p>" for text in lines)
+    said += ("<p>The numbers of one row come from one set of runs, measured in turns, where one has them all. Where none has, it is the newest set with LiteRT-LM and the fastest other "
+             "runtime, for this page asks where LiteRT-LM stands against it. A row with numbers of two days says so.</p>")
     said += ("<p>To call one runtime faster, the runs must not overlap and the medians must clear the gap for that test. "
              f"First-token times must also differ by more than {judge.FIRST_TOKEN_APART:g} ms. Other conditions can require a larger lead.</p>")
     return said + ("<p>A prompt speed counts up to the first output token, for every runtime alike. What changed between two versions is read from each "
