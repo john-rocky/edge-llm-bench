@@ -2450,6 +2450,22 @@ def reasons_block(row):
     return "".join(out) + one_side(row.get("forms", {}))
 
 
+def left_block(row):
+    """The numbers of the same file and version that do not stand in the row, because another set of runs has the other runtimes too."""
+    shown, out = {rt: line.get("stands") or line for rt, line in row["cells"].items()}, []
+    for rt, line in sorted(shown.items()):
+        if not line.get("left"):
+            continue
+        now, left = line["current"], line["left"]
+        beside = S.ran_beside(shown, line)
+        speeds = [f"{METRIC[m][0].lower()} {number(m, value)} {METRIC[m][2]}" for m in (*reversed(S.SPEEDS), "ttft_ms") if (value := S.printed(left, m)[0])]
+        far = [METRIC[m][0].lower() for m in S.far_metrics(line)]
+        out.append(f"<p>{esc(rt)}: the numbers of this row are of {day(now['captured'])}, from the set of runs that has {esc(listing(beside))} too. The set of {day(left['captured'])} "
+                   f"(<code>{esc(left['sitting'])}</code>) gave {esc(', '.join(speeds))}."
+                   + (f" That is too far from the {esc(listing(far))} of this row for a verdict to rest on one set. The files need another run in turns." if far else "") + "</p>")
+    return "".join(out)
+
+
 def run_details(data, row):
     parts = []
     contexts = {line["context"] for one in (row, *row.get("fold", ())) for line in one["cells"].values()}
@@ -2462,9 +2478,10 @@ def run_details(data, row):
             parts.append(f'<p>Front file for {esc(rt)} is <code>{esc(name)}</code> ({esc(point["bits"]["text"])}){context if len(contexts) > 1 else ""}.</p>')
         for other, _, _, why in row.get("waiting", {}).get(rt, ()):
             parts.append(f'<p>A faster file ({esc(S.file_title(other))}) waits. It {"" if why.startswith(S.judge.RAN) else "is "}{esc(why)}.</p>')
+    parts.append(left_block(row))
     parts.append(reasons_block(row))
     for other in row.get("fold", ()):
-        parts.append(f'<div id="{other["id"]}">{esc(row_label(other))}{reasons_block(other)}</div>')
+        parts.append(f'<div id="{other["id"]}">{esc(row_label(other))}{left_block(other)}{reasons_block(other)}</div>')
     parts += [run_block(data, rt, line) for rt, line in sorted(row["cells"].items(), key=lambda kv: (kv[0] != data["subject"], kv[0])) if not line.get("unavailable")]
     parts += [run_block(data, line["runtime"], line, " (another model file)") for line in row["older"]]
     parts += [run_block(data, trial["line"]["runtime"], trial["line"], " (a trial of a setting)") for trial in row.get("trials", ())]

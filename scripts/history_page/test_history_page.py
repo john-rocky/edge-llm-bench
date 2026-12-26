@@ -8020,12 +8020,30 @@ class HistoryPage(unittest.TestCase):
         shown = {rt: (line["stands"] or line)["current"] for rt, line in row["cells"].items()}
         return data, row, {rt: (round(p["decode_tps"], 1), int(p["captured"][-2:])) for rt, p in shown.items()}
 
+    @staticmethod
+    def to_run(data):
+        return [(one[0], other[0], why) for *_, one, other, why in standings.apart(data)]
+
     def test_the_numbers_of_a_row_come_from_one_set_of_runs(self):
         """On day 20 LiteRT-LM ran alone and slower. In turns the two are level, and no colour may say another thing."""
         data, row, shown = self.days_of((10, {"LiteRT-LM": 62, "llama.cpp": 62.5}), (20, {"LiteRT-LM": 40}))
         self.assertEqual(shown, {"LiteRT-LM": (62, 10), "llama.cpp": (62.5, 10)})
         self.assertEqual(row["apart"], [])
         self.assertEqual(standings.marks(row, "decode_tps").marks, {"LiteRT-LM": "best", "llama.cpp": "best"})
+        # the newer number stays below, with its day, and asks for another run, for it is too far away
+        page = page_module.render(data)
+        self.assertIn("LiteRT-LM: the numbers of this row are of 10 December 2026, from the set of runs that has llama.cpp too. The set of 20 December 2026 "
+                      "(<code>2026-12-20-cloud-week-m1q-36-android</code>) gave prompt speed 396 tok/s, decode 40.0 tok/s, first token", page)
+        self.assertIn("too far from the decode of this row", page)
+        self.assertEqual(self.to_run(data), [("LiteRT-LM", "llama.cpp", standings.FAR_FROM_ITSELF)])
+        for said in ("20 Dec", "40.0"):
+            self.assertIn(said, page.partition("All measurements of this file")[2])
+
+    def test_a_number_that_leaves_the_row_near_the_other_asks_for_nothing(self):
+        data, _, shown = self.days_of((10, {"LiteRT-LM": 62, "llama.cpp": 62.5}), (20, {"LiteRT-LM": 61}))
+        self.assertEqual(shown["LiteRT-LM"], (62, 10))
+        self.assertEqual(self.to_run(data), [])
+        self.assertNotIn("another run in turns", page_module.render(data))
 
     def test_what_the_last_run_did_is_told_of_its_own_number(self):
         """The row shows day 10. The fall of day 20 is news all the same."""
@@ -8040,12 +8058,20 @@ class HistoryPage(unittest.TestCase):
         self.assertEqual(shown, {"LiteRT-LM": (60, 10), "llama.cpp": (80, 10), "ExecuTorch": (30, 14)})
         self.assertEqual({frozenset(pair[:2]): pair[2] for pair in row["apart"]},
                          {frozenset(("LiteRT-LM", "ExecuTorch")): True, frozenset(("llama.cpp", "ExecuTorch")): False})
+        # ExecuTorch's number is of a set of which the row shows no other number. The words and the next run name who ran there.
+        self.assertIn("ExecuTorch: the numbers of this row are of 14 December 2026, from the set of runs that has LiteRT-LM too. The set of 24 December 2026", page_module.render(data))
+        self.assertIn(("ExecuTorch", "LiteRT-LM", standings.FAR_FROM_ITSELF), self.to_run(data))
 
     def test_the_newest_set_with_every_runtime_gives_the_row(self):
         both = {"LiteRT-LM": 60, "llama.cpp": 80, "ExecuTorch": 30}
         _, row, shown = self.days_of((8, both), (12, {k: v + 1 for k, v in both.items()}), (16, {"LiteRT-LM": 64, "llama.cpp": 84}), (20, {"ExecuTorch": 20}))
         self.assertEqual(shown, {"LiteRT-LM": (61, 12), "llama.cpp": (81, 12), "ExecuTorch": (31, 12)})
         self.assertEqual(row["apart"], [])
+
+    def test_a_runtime_in_no_set_with_the_others_keeps_its_number(self):
+        data, _, shown = self.days_of((10, {"LiteRT-LM": 60, "llama.cpp": 80}), (18, {"ExecuTorch": 30}), (20, {"LiteRT-LM": 50}))
+        self.assertEqual(shown, {"LiteRT-LM": (60, 10), "llama.cpp": (80, 10), "ExecuTorch": (30, 18)})
+        self.assertEqual(sorted(sorted(x[:2]) for x in self.to_run(data) if x[2] == standings.NO_COMMON_SET), [["ExecuTorch", "LiteRT-LM"], ["ExecuTorch", "llama.cpp"]])
 
     def test_a_row_without_litert_lm_starts_from_the_two_fastest(self):
         with unittest.mock.patch.dict(self.ONE_ROW, {"ONNX": ("onnxruntime-genai-cpu", "onnxruntime-genai 0.17.0")}):
@@ -8055,6 +8081,7 @@ class HistoryPage(unittest.TestCase):
     def test_two_numbers_without_a_set_in_common_say_so(self):
         data, row, shown = self.days_of((10, {"LiteRT-LM": 60}), (20, {"llama.cpp": 80}))
         self.assertEqual(shown, {"LiteRT-LM": (60, 10), "llama.cpp": (80, 20)})
+        self.assertEqual(self.to_run(data), [("LiteRT-LM", "llama.cpp", standings.NO_COMMON_SET)])
         self.assertIsNone(standings.stands(row, "llama.cpp", "decode_tps")[0])
         found = standings.visible_marks(row, "decode_tps")
         self.assertEqual(found.marks, {"LiteRT-LM": "worst", "llama.cpp": "best"})
@@ -8077,11 +8104,23 @@ class HistoryPage(unittest.TestCase):
         _, _, shown = self.days_of((10, both), (14, {"LiteRT-LM": 30, "llama.cpp": 90}, gone), (20, {"LiteRT-LM": 50}))
         self.assertEqual(shown, {"LiteRT-LM": (60, 10), "llama.cpp": (80, 10)})
 
+    def test_a_number_that_was_measured_again_for_a_reason_does_not_come_back(self):
+        """On day 14 the phone held LiteRT-LM's clock down. Its number of day 20 replaced that one."""
+        low = {"policy0": {"start": 3600.0, "min": 1800.0, "hw": 3600.0, "cpus": "0-5"}}
+        held = {"LiteRT-LM": (30, {"each": [(30, 300, low)] * 3, "protocolFlags": ["cpu-capped"]}), "llama.cpp": 80}
+        data, _, shown = self.days_of((14, held), (20, {"LiteRT-LM": 50}))
+        self.assertEqual(shown, {"LiteRT-LM": (50, 20), "llama.cpp": (80, 14)})
+        self.assertEqual(self.to_run(data), [("LiteRT-LM", "llama.cpp", standings.NO_COMMON_SET)])
+        self.fresh()
+        _, _, shown = self.days_of((10, {"LiteRT-LM": 60, "llama.cpp": 82}), (14, held), (20, {"LiteRT-LM": 50}))
+        self.assertEqual(shown, {"LiteRT-LM": (60, 10), "llama.cpp": (82, 10)})
+
     def test_a_set_that_is_older_than_the_page_shows_gives_no_row(self):
         """The set with both is nine weeks older than the last run. A row with a number of this week is never called old by it."""
         self.results.session("2026-10-18", [("litert-lm-cpu", "v0.21.0", 60, 600), ("llama.cpp", "b13368", 80, 800)], run="0001")
         data, _, shown = self.days_of((20, {"LiteRT-LM": 50}))
         self.assertEqual(shown, {"LiteRT-LM": (50, 20), "llama.cpp": (80, 18)})
+        self.assertEqual(self.to_run(data), [("LiteRT-LM", "llama.cpp", standings.NO_COMMON_SET)])
         self.assertNotIn("last measured more than 8 weeks before the last run", page_module.render(data))
         self.fresh()
         self.results.session("2026-10-26", [("litert-lm-cpu", "v0.21.0", 60, 600), ("llama.cpp", "b13368", 80, 800)], run="0001")

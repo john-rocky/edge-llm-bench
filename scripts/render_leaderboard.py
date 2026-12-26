@@ -1070,6 +1070,13 @@ def _may_have_order(plat, task, one, other):
     return any(map(may, ("decode_tps", "prefill_tps")))
 
 
+def far_apart(plat, task, one, other, metric="decode_tps"):
+    """Do two numbers of one file, of two sets of runs, lie further apart than the line of a verdict here (set_line)?"""
+    values = [ordered_number(plat, task, x, metric) for x in (one, other)]
+    line = set_line(plat, place(plat, one[0]), metric, task, one[1].get("device", ""))
+    return None not in values and line < math.inf and abs(values[0] - values[1]) > min(values) * line / 100
+
+
 def _one_file(plat, task, line, failed=(), runs=None, tried=None):
     """line: {key: (arm, arm_row result)}, the numbers of one comparison (one device, task and model) -> the same, where one runtime has several files of one
     size at one place of compute (CPU, GPU, NPU). An order of the second kind reads one of them, the file with the fastest whole task among those

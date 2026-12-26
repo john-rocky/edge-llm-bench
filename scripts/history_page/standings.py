@@ -842,6 +842,41 @@ def own_number(line):
     return line.get("measured") or line
 
 
+def ran_beside(shown, line):
+    """The other runtimes of a row in the set of runs that gives a line's number: those that show their number of it, else those that ran in it and show one of the row's base set."""
+    sitting = line["current"]["sitting"]
+    there = [o for o, x in sorted(shown.items()) if judge.runtime_name(x["arm"]) != judge.runtime_name(line["arm"]) and any(p["sitting"] == sitting for p in x["every"])]
+    return [o for o in there if shown[o]["current"]["sitting"] == sitting] or there
+
+
+def apart(data):
+    """What a run of two files in turns has to settle: (platform, device, processor, task), row, (column, line), (column, line), why. First the two numbers of a row that have no set of runs in
+    common, then a number of a row and the one of its own file that left the row and lies further from it than a verdict allows. There the second line is that of the fastest other runtime in the
+    row's set. Every pair of files once."""
+    for group in ("tables", "pairs"):
+        for key, rows in sorted(data[group].items()):
+            for row in rows:
+                shown = {rt: line["stands"] or line for rt, line in row["cells"].items()}
+                for one, other, common in row.get("apart", ()):
+                    if not common:
+                        yield key, row, (one, shown[one]), (other, shown[other]), NO_COMMON_SET
+                for rt, line in sorted(shown.items()):
+                    if far_metrics(line):
+                        if beside := ran_beside(shown, line):
+                            yield key, row, (rt, line), max(((o, shown[o]) for o in beside), key=lambda x: x[1]["current"]["decode_tps"]), FAR_FROM_ITSELF
+
+
+NO_COMMON_SET, FAR_FROM_ITSELF = "no set of runs that the page still takes has both", "another set of runs gave one of them a number that is too far away"
+
+
+def far_metrics(line):
+    """The speeds in which the number that left a row lies further from the row's number than a verdict allows (render_leaderboard.far_apart)."""
+    if not line.get("left"):
+        return []
+    now, left = line["current"], line["left"]
+    return [m for m in SPEEDS if judge.far_apart(now["platform"], now["task"], _asked(now), _asked(left), m)]
+
+
 def previous(lines, last, subject):
     """The same front rows before the last post. Reuse its points without reading any records again."""
     earlier = []
