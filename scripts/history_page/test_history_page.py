@@ -8037,6 +8037,9 @@ class HistoryPage(unittest.TestCase):
 
     def test_a_number_of_an_older_release_leads_only_where_it_is_5_percent_shorter(self):
         self.by_hand()
+        patch = self.pinned()
+        patch.start()
+        self.addCleanup(patch.stop)
         for first, second, arm in (("b13368", "b13369", "llama.cpp-gpu"), ("v0.19.0", "v0.21.0", "litert-lm-gpu"), ("v1.5.1", "v1.6.0", "executorch")):
             for speeds, older in (((86.3, 84), False), ((86.3, 54.7), True)):
                 for one, leads in ((first, older), (second, True)):     # in one release the smaller sum leads, however near the two are
@@ -8053,8 +8056,17 @@ class HistoryPage(unittest.TestCase):
         self.assertEqual(judge.leading({1: 95, 2: 100, 3: 99}, {1: "b9999", 2: "b13683", 3: "b13368"}, names), 1)
         self.assertEqual(judge.leading({1: 96, 2: 100, 3: 99}, {1: "b9999", 2: "b13683", 3: "b13368"}, names), 2)
         self.assertEqual(judge.leading({1: 1, 2: 100, 3: 99}, {1: "b9999", 2: "b13683", 3: "b13368"}, names, regular=True), 2)
-        # a package that names two programs has no order of its own: its numbers are read together
-        self.assertEqual(judge.leading({1: 99, 2: 100}, {1: "onnxruntime-genai 0.17.0", 2: "onnxruntime-genai 0.17.1"}, names), 1)
+        # ONNX Runtime's name holds two programs: the release is the one that the bench starts
+        onnx = "onnxruntime-genai 0.{} + onnxruntime 1.{}.0".format
+        self.assertEqual(judge.leading({1: 99, 2: 100}, {1: onnx("17.0", 31), 2: onnx("17.1", 30)}, names), 2)
+        self.assertEqual(judge.leading({1: 50, 2: 100}, {1: onnx("9.0", 31), 2: onnx("17.1", 30)}, names, regular=True), 2)
+        self.assertTrue(judge.older_release(onnx("9.0", 31), onnx("17.1", 30)))
+        self.assertTrue(judge.older_release("litertlm-android:0.9.0", "litertlm-android:0.12.0"))
+        self.assertIsNone(judge.version_key(onnx("17.1", 30)))      # everything else reads the name as before
+        # one that is only tried beside the pinned release counts where there is no other
+        self.assertEqual(judge.leading({1: 90, 2: 100}, {1: "b13642", 2: "b13368"}, names, tried={1}), 2)
+        self.assertEqual(judge.leading({1: 100, 2: 90}, {1: "b13642", 2: "b13368"}, names, regular=True, tried={1}), 2)
+        self.assertEqual(judge.leading({1: 90, 2: 100}, {1: "b13642", 2: "b13642"}, names, tried={1, 2}), 1)
 
     def test_the_laptops_programs_have_the_numbers_of_their_releases(self):
         for engine, want in (("b11721-win-cpu-x64", (11721,)), ("b11721-win-cuda-13.4-x64", (11721,)), ("b13368-win-vulkan-x64", (13368,)), ("b11469-snapdragon", (11469,)),
@@ -8113,6 +8125,9 @@ class HistoryPage(unittest.TestCase):
         self.assertFalse(row["cells"]["LiteRT-LM"]["current"]["a"].get("other_file"))       # the orders read the file in front
         self.assertIn(sentence, page_module.render(self.data))
         self.assertNotIn("Not measured regularly here", page_module.render(self.data))
+        wait, = row["waiting"]["LiteRT-LM"]
+        with unittest.mock.patch.dict(row["waiting"], {"LiteRT-LM": [(*wait[:3], "ran with v0.21.0 and gave no number there")]}):
+            self.assertIn("waits. It ran with v0.21.0 and gave no number there.</p>", page_module.render(self.data))
         self.assertEqual(self.waits("--waiting"), (0, [
             "device\truntime\tmodel\tfile\ttask\tran with\tin front\tseconds\tfront seconds",
             f"SM-S942U1 (DDP m1q-36)\tlitert-lm-gpu\tQwen 3 0.6B\taold_int4.litertlm\t{HEAD}\tv0.19.0\tv0.21.0\t2.8914\t4.6263"]))      # the first token was not timed: 1.83 reply steps
@@ -8135,6 +8150,33 @@ class HistoryPage(unittest.TestCase):
         run("2026-12-16", "v0.21.1", ("aold", 90), week="0004")         # it ran, and the new release made it slower too
         self.assertEqual(ran(), ("bnew_int4.litertlm", 0, "0"))
         self.assertEqual(self.waits("--waiting")[1][1:], [])
+
+    def test_a_file_that_ran_only_with_a_release_on_trial_waits_for_the_one_in_use(self):
+        repo = FILES["litert-lm"][0]
+
+        def run(day, *rows, week):
+            self.results.session(day, [*(("litert-lm-gpu", version, speed, 10 * speed, {"source": (repo, f"{name}_int4.litertlm"), "sha": name[0] * 64})
+                                         for name, version, speed in rows), ("llama.cpp-gpu", "b13368", 50, 900)], run=week)
+        run("2026-12-01", ("aold", "v0.21.0", 100), ("bnew", "v0.22.0", 160), ("aold", "v0.22.0", 100), week="0001")
+        with self.pinned("v0.22.0"):
+            for regular in (True, False):
+                with unittest.mock.patch.object(judge, "measured_regularly", return_value=regular):
+                    code, lines = self.waits("--week")
+                    self.assertEqual((code, lines[1].partition("lease: ")[2]), (0, f"on machines without rounds: 0, waiting for a run: 1; Qwen 3 0.6B, LiteRT-LM, {HEAD}, "
+                                                                                   "SM-S942U1 (DDP m1q-36): bnew_int4.litertlm (ran only with v0.22.0, waits since 0 rounds)"))
+                    row, = next(iter(self.data["tables"].values()))
+                    line = row["cells"]["LiteRT-LM"]
+                    self.assertEqual((line["file"], (line["stands"] or line)["current"]["engine"], (line["stands"] or line)["current"]["a"].get("other_file")), ("aold_int4.litertlm", "v0.21.0", None))
+                    below, = row["older"]
+                    marked = judge.read_files("android", HEAD, {i: standings._asked((x["stands"] or x)["current"]) for i, x in enumerate((line, below))}, runs={})
+                    self.assertEqual(["tried beside the pinned one" in marked[i][1].get("other_file", "") for i in (0, 1)], [False, True])
+            for day, week in (("2026-12-08", "0002"), ("2026-12-15", "0003"), ("2026-12-22", "0004")):
+                run(day, ("aold", "v0.21.0", 100), week=week)
+            self.assertEqual(self.waits("--week")[0], 1)
+        with self.pinned():         # the pin moves: now it is the newest release, and leads
+            self.waits("--week")
+            row, = next(iter(self.data["tables"].values()))
+            self.assertEqual((row["cells"]["LiteRT-LM"]["file"], row["waiting"]), ("bnew_int4.litertlm", {}))
 
     def test_a_file_waits_from_the_day_on_which_the_front_became_slower(self):
         repo = FILES["litert-lm"][0]

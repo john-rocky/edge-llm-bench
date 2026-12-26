@@ -854,10 +854,10 @@ def _task_seconds(plat, task, rows):
     return (first, " by the prompt alone") if first else ({}, "")
 
 
-def read_files(plat, task, line, failed=(), runs=None):
+def read_files(plat, task, line, failed=(), runs=None, tried=None):
     """line: {key: (arm, arm_row result)}, the numbers of one comparison (one device, task and model) -> the same, where each runtime has one file of a size and
     one form (_one_file, then _one_form)."""
-    return _one_form(plat, task, _one_file(plat, task, line, failed, runs))
+    return _one_form(plat, task, _one_file(plat, task, line, failed, runs, tried))
 
 
 def _file_reasons(plat, task, arm, rows, failed):
@@ -878,20 +878,54 @@ def version_key(engine):
 
 
 OLDER_RELEASE = .95     # of the sum of the best file of the newest release: the largest sum with which a number of an older release leads
-RAN_ONLY = "ran only with "     # begins the reason of a faster file that waits for a run with the release in front
+RAN = "ran "            # begins the reason of a faster file that is held back by the release it ran with
+RAN_ONLY = f"{RAN}only with "   # ... of one that waits for a run with the release in front
+
+
+@functools.lru_cache(maxsize=None)
+def release_key(engine):
+    """version_key, also of a name that has more in it than the release: ONNX Runtime's (its GenAI number) and LiteRT-LM's Android package."""
+    named = re.match(r"(?:onnxruntime-genai |litertlm-android:)(\d+(?:\.\d+)+)", engine or "")
+    return version_key(engine) or named and version_key(named[1])
 
 
 def older_release(one, other):
     """Is the first release older than the second? A name without a number of a release is older than any."""
-    return (version_key(one) or ()) < (version_key(other) or ())
+    return (release_key(one) or ()) < (release_key(other) or ())
 
 
-def leading(seconds, engines, name, regular=False):
+def only_tried(line):
+    """Is the number of this line of a release that is only measured beside the pinned one (newer_than_pin, as latest_session asks)?"""
+    engine = (line.get("stands") or line)["current"]["engine"]
+    return engine in line["beside"] if "beside" in line else newer_than_pin({"engine_version": engine, "platform": line["platform"], "runtime": line["arm"]})
+
+
+def waits_for_release(line, front):
+    """Is this line's number of an older release than the one in front, or of one that is only tried beside it?"""
+    tried, engines = [only_tried(x) for x in (line, front)], [(x.get("stands") or x)["current"]["engine"] for x in (line, front)]
+    return tried[0] if tried[0] != tried[1] else older_release(*engines)
+
+
+def why_it_waits(line, front, identity):
+    """The words for such a file: with which releases it ran, or that it ran with the one in front and gave no number there. Then no run is missing."""
+    shown, engine = line.get("stands") or line, (front.get("stands") or front)["current"]["engine"]
+    mine, own = identity(shown), shown["current"]["engine"]
+    without = {p["engine"] for p in line["every"] if not p["decode_tps"] and by_number(p["engine"]) and p["engine"] not in line.get("beside", ())
+               and older_release(own, p["engine"]) and identity(dict(line, stands=None, current=p)) == mine}
+    named = [RELEASE_TAGS.get(e, e).split(" + ")[0] for e in (own, *sorted(without, key=release_key))]
+    if any(not older_release(e, engine) for e in without):
+        return f"{RAN}with {named[-1]} and gave no number there"
+    return RAN_ONLY + " and ".join(named)
+
+
+def leading(seconds, engines, name, regular=False, tried=()):
     """The key of the number that leads for one runtime and one model: the smallest sum of times among those of the newest release ({key: engine};
     names without a number of a release count as one). One of an older release leads only where its sum is at least 5 % smaller, and never on a machine
-    that is measured regularly: there it would hide that the new release is slower. name(key) decides a tie."""
-    newest = max(version_key(e) or () for e in engines.values())
-    now, older = (min((k for k, e in engines.items() if ((version_key(e) or ()) == newest) is new), key=lambda k: (seconds[k], name(k)), default=None)
+    that is measured regularly: there it would hide that the new release is slower. name(key) decides a tie. tried: the keys whose release is
+    only measured beside the pinned one; they count only where there is no other, as in latest_session."""
+    engines = {k: e for k, e in engines.items() if k not in tried} or engines
+    newest = max(release_key(e) or () for e in engines.values())
+    now, older = (min((k for k, e in engines.items() if ((release_key(e) or ()) == newest) is new), key=lambda k: (seconds[k], name(k)), default=None)
                   for new in (True, False))
     return now if regular or older is None or seconds[older] > OLDER_RELEASE * seconds[now] else older
 
@@ -949,22 +983,24 @@ def front_file(plat, task, lines, failed, identity, last=()):
         return None, []
     seconds = front_seconds({k: points[k] for k in good})
     regular = measured_regularly(lines[0]["device"])
-    first = leading(seconds, ready, lambda k: file_of(good[k]), regular)
-    if regular:     # the Mac's week runs a file again only where it is 5 % shorter (mac_times.week_after)
-        held.update({k: RAN_ONLY + RELEASE_TAGS.get(e, e) for k, e in ready.items() if older_release(e, ready[first])
-                     and (plat != "mac" or takes_over(seconds[k], seconds[first]))})
+    first = leading(seconds, ready, lambda k: file_of(good[k]), regular, {k for k in ready if only_tried(lines[k])})
+    # The Mac's week runs a file again only where it is 5 % shorter (mac_times.week_after).
+    held.update({k: why_it_waits(lines[k], lines[first], identity) for k in ready if (regular or only_tried(lines[k])) and waits_for_release(lines[k], lines[first])
+                 and (plat != "mac" or takes_over(seconds[k], seconds[first]))})
     return lines[first], [(shown[k], seconds[k], seconds[first], held[k]) for k in sorted(held, key=lambda k: (seconds[k], file_of(good[k])))
                           if seconds[k] < seconds[first]]
 
 
-def _one_file(plat, task, line, failed=(), runs=None):
+def _one_file(plat, task, line, failed=(), runs=None, tried=None):
     """line: {key: (arm, arm_row result)}, the numbers of one comparison (one device, task and model) -> the same, where one runtime has several files of one
     size at one place of compute (CPU, GPU, NPU). An order of the second kind reads one of them, the file with the fastest whole task among those
     that anybody can get and whose replies passed the text check. Every other one carries `other_file`, the words for its row, and keeps only orders
     between equal bits. `replaced` keeps a file out of every order: a new lighter file waiting for answers (_lighter_file), or an earlier file that
     was not run on the platform for REPLACED_AFTER days before another one's newer number. failed: {(arm, file_of)} that failed the text check in a text task of this device; asked where the task forces the
-    length of the reply, for such a reply is not checked. runs: the last days as _last_runs gives them, from the caller's own records."""
+    length of the reply, for such a reply is not checked. runs: the last days as _last_runs gives them, from the caller's own records. tried: the keys whose
+    release is only measured beside the pinned one, where the caller knows them."""
     groups, runs = {}, runs if runs is not None else _last_runs(SUMMARY)
+    tried = {k for k, (arm, a) in line.items() if newer_than_pin({"engine_version": a["engine"], "platform": plat, "runtime": arm})} if tried is None else tried
     for key, (arm, a) in line.items():
         size = size_class(a)
         if size:
@@ -988,12 +1024,13 @@ def _one_file(plat, task, line, failed=(), runs=None):
         if not seconds:
             continue
         read = leading(seconds, {k: rows[k]["engine"] for k in seconds}, lambda k: file_of(rows[k]),      # as front_file: an order reads the file in front
-                       measured_regularly(rows[keys[0]]["device"]))
+                       measured_regularly(rows[keys[0]]["device"]), tried)
         weight = {k: entry and _step_bits(entry) for k, entry in ((k, _bits(a)) for k, a in rows.items())}
         for k, a in rows.items():
             if k not in held and file_of(a) == file_of(rows[read]):
                 continue
             what = held.get(k) or ("an earlier file of this model" if k in old else f"a file of this model {why[k]}" if why[k] else
+                    "a file of this model that ran only with a release tried beside the pinned one" if seconds.get(k, math.inf) <= seconds[read] and k in tried and read not in tried else
                     "a file of this model with a number of an older release" if seconds.get(k, math.inf) <= seconds[read] and older_release(a["engine"], rows[read]["engine"]) else
                     "a heavier file of this model" if weight[k] and weight[read] and weight[k] > 1.05 * weight[read] else "a slower file of this model")
             out[k] = arm, dict(a, other_file=f"{what}; the comparison reads {file_of(rows[read])[1] or file_of(rows[read])[0].split('/')[-1]}{words}", replaced=k in old or k in held)

@@ -600,6 +600,59 @@ class MacFiles(MacSummary, unittest.TestCase):
         got = cell((True, first, 8, loops), (False, c, 5, {}), first=bad, c=bad)
         self.assertEqual((got[0][1:], got[2]), ((None, False), "No file with checked answers has a number here. See Other files of these models."))
 
+    def test_a_release_tried_beside_the_pinned_one_is_not_the_newest_release(self):
+        first = ml.week_files(self.d, self.m, "mac")[1]["llama.cpp", ""]
+        c = next(f for f in self.m["files"] if f["runtime"] == "llama.cpp" and ml.passed(f) and f != first)
+        self.enterContext(mock.patch.object(mac_times.table, "newer_than_pin", lambda r: r["engine_version"] == "b13642"))
+        self.enterContext(mock.patch.object(ml, "load", return_value=self.d))
+
+        def night(run, file, seconds, engine, **change):
+            run(file, seconds, 20, engine_version=engine, timestamp=f"2026-12-20T0{len(self.summary_rows)}:00:00Z", **change)
+        for run in (self.run_file, self.a_week):
+            with self.subTest(week=run == self.a_week):
+                self.summary_rows.clear()
+                night(run, c, 5, "b13368")
+                night(run, c, 5, "b13642")
+                night(run, first, 10, "b13368", decode_tps="", prefill_tps="")
+                night(run, first, 10, "b13642")
+                row, _, sha = self.front("llama.cpp")
+                self.assertEqual((sha, row["waiting"]), (c["sha256"], {}))
+                read = mac_times.shown(row["cells"]["llama.cpp"])["current"]
+                self.assertEqual((read["engine"], read["a"].get("other_file")), ("b13368", None))
+                # one that is faster and ran only with the release on trial waits for a run with the one in use
+                self.summary_rows.clear()
+                night(run, first, 10, "b13368")
+                night(run, first, 10, "b13642")
+                night(run, c, 5, "b13642")
+                row, _, sha = self.front("llama.cpp")
+                self.assertEqual((sha, [(x[0]["file"], x[3]) for x in row["waiting"]["llama.cpp"]]), (first["sha256"], [(c["file"], "ran only with b13642")]))
+        self.summary_rows.clear()       # it leads where the runtime has no other number
+        night(self.run_file, c, 5, "b13642")
+        night(self.run_file, first, 10, "b13642")
+        self.assertEqual(self.front("llama.cpp")[2], c["sha256"])
+
+    def test_a_file_that_gave_no_number_with_the_newer_release_waits_for_no_run(self):
+        first = ml.week_files(self.d, self.m, "mac")[1]["llama.cpp", ""]
+        c = next(f for f in self.m["files"] if f["runtime"] == "llama.cpp" and ml.passed(f) and f != first)
+        self.enterContext(mock.patch.object(ml, "load", return_value=self.d))
+        for week in (False, True):
+            for failed in ({"text_check": "FAIL:repeat"}, {"decode_tps": "", "prefill_tps": ""}):
+                for engine, why in (("b13368", "ran with b13368 and gave no number there"), ("b12986", "ran only with b10903 and b12986")):
+                    with self.subTest(week=week, failed=failed, engine=engine):
+                        self.summary_rows.clear()
+                        self.run_file(c, 5, 18, engine_version="b10903")
+                        self.run_file(c, 5, 19, engine_version=engine, **failed)
+                        (self.a_week if week else self.run_file)(first, 10, 20, engine_version="b13368")
+                        row, _, sha = self.front("llama.cpp")
+                        self.assertEqual((sha, [(x[0]["file"], x[3]) for x in row["waiting"]["llama.cpp"]]), (first["sha256"], [(c["file"], why)]))
+                        data = {"tables": {("mac", "Mac16,9", "GPU", ml.WEEK_TEXT): [row]}, "pairs": {}}
+                        self.assertEqual(len(list(front_files.for_a_run(data))), int("only" in why))        # --cells and --week read this
+        self.summary_rows.clear()       # another content under its name failed there: this one did not run
+        self.run_file(c, 5, 18, engine_version="b10903")
+        self.run_file(c, 5, 19, engine_version="b13368", model_sha256="d" * 64, text_check="FAIL:repeat")
+        self.run_file(first, 10, 20, engine_version="b13368")
+        self.assertEqual([x[3] for x in self.front("llama.cpp")[0]["waiting"]["llama.cpp"]], ["ran only with b10903"])
+
     def test_a_file_of_the_week_whose_answers_fail_later_leaves_the_front(self):
         first = ml.week_files(self.d, self.m, "mac")[1]["llama.cpp", ""]
         c = next(f for f in self.m["files"] if f["runtime"] == "llama.cpp" and ml.passed(f) and f != first)

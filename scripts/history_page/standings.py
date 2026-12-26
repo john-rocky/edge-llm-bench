@@ -770,13 +770,14 @@ def _rows(lines, last, subject):
 def _mark_other_files(platform, task, columns, cells, last, failed, runs):
     """Read the whole comparison, including the alternatives behind the front row.
     A front number for another file keeps its colour and reason but proves no order, even at equal bits."""
-    numbers = {}
+    numbers, tried = {}, set()
     for rt, found in columns.items():
         for line in judge.newest_files(found, asked.identity, last):
-            point = (line["stands"] or line)["current"]
+            point, key = (line["stands"] or line)["current"], (rt, asked.identity(line["stands"] or line))
             if point["decode_tps"]:
-                numbers[rt, asked.identity(line["stands"] or line)] = _asked(point)
-    read = judge.read_files(platform, task, numbers, failed, runs)
+                numbers[key] = _asked(point)
+                tried |= {key} if judge.only_tried(line) else set()
+    read = judge.read_files(platform, task, numbers, failed, runs, tried)
     for rt, line in cells.items():
         shown = line["stands"] or line
         point = shown["current"]
@@ -825,7 +826,7 @@ def _fold(base, columns, last, failed, runs):
             live[runtime] += [x for x in same if public_files.test_file(x["current"]["model_id"])]
     shown = [x for found in live.values() for x in found]
     read = judge.read_files(base["platform"], base["task"], {id(x): _asked(x["current"]) for x in shown if x["current"]["decode_tps"]},
-                            failed, runs)
+                            failed, runs, {id(x) for x in shown if x["current"]["engine"] in x.get("beside", ())})
 
     def marked(line):
         point = line["current"]

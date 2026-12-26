@@ -25,7 +25,9 @@ Use the same lengths for all files of a runtime. Leave out a time if any of them
 The smallest sum wins among files that meet the rule for right answers. On a Mac with a week of its own, the week's file
 stays in front until another one is 5 % shorter and its answers have passed ([the rule](../methodology/fairness-rules.md#3-quantization-is-explicit--)).
 On a machine that this bench measures regularly, only a number of the newest release leads. A faster file that ran only with an
-older release waits under **Other files of these models** for a run with the newest one, and the model's entry says so.
+older release waits under **Other files of these models** for a run with the newest one, and the model's entry says so
+(on a Mac only from 5 % on, for a smaller lead changes no file there).
+A release that is tried beside the one in use leads only where the runtime has no other number.
 On any other machine it leads if its sum is at least 5 % smaller than the best sum of the newest release. Its number then has a ※,
 its version and its day, and no order.
 If none can lead, the previous number and its note stay in the table. On a Mac with a week of its own that holds for files with checked answers.

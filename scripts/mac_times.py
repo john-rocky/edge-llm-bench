@@ -400,13 +400,12 @@ def week_fronts(lines, last, failed):
                 line = next(filter(None, (number(task, group, lambda one, f=f: matches(one, f), data) for f in contents)), None)
             # An old number must not hide that a new release is slower: the next week runs that file, and until then one with the newest release stays.
             week, late = [here[content][task] for content in order if task in here[content]], []
-            kept = max(week, key=lambda one: table.version_key(shown(one)["current"]["engine"]) or (), default=None)
+            kept = max(week, key=lambda one: (not table.only_tried(one), table.release_key(shown(one)["current"]["engine"]) or ()), default=None)
             for other in {asked.identity(shown(one)): one for one in (line, *week) if one}.values() if kept else ():
-                engine = shown(other)["current"]["engine"]
-                if table.older_release(engine, shown(kept)["current"]["engine"]):
+                if table.waits_for_release(other, kept):
                     both = table.front_seconds({0: shown(other)["current"], 1: shown(kept)["current"]})
                     if both[0] < both[1]:
-                        late.append((shown(other), both[0], both[1], table.RAN_ONLY + table.RELEASE_TAGS.get(engine, engine)))
+                        late.append((shown(other), both[0], both[1], table.why_it_waits(other, kept, asked.identity)))
                     if line and asked.identity(shown(other)) == asked.identity(shown(line)):
                         line = None
             after = line and asked.identity(shown(line))
@@ -414,7 +413,7 @@ def week_fronts(lines, last, failed):
             if not line:        # the week's file has no number that may stand here: the best one with checked answers
                 has = [x for f in checked if (x := number(task, group, lambda one, f=f: matches(one, f), data))]
                 line, waits = table.front_file("mac", task, has, failed[mac], asked.identity, last)
-                late = [wait for wait in waits if wait[3].startswith(table.RAN_ONLY)]
+                late = [wait for wait in waits if wait[3].startswith(table.RAN)]
             waits = late + _behind(line, task, group, [f for f in files.values() if f["runtime"] == arm], last, failed[mac]) if line else []
             fronts[mac, task, model, arm] = line, waits, after, order, {asked.identity(shown(x)) for x in group if any(matches(x, f) for f in checked)}
     return fronts
@@ -434,7 +433,7 @@ def _behind(front, task, group, files, last, failed):
     for line in table.newest_files(group, asked.identity, last):
         if asked.identity(shown(line)) == asked.identity(shown(front)):
             continue
-        out += [wait for wait in table.front_file("mac", task, [line, front], failed, asked.identity, last)[1] if not wait[3].startswith(table.RAN_ONLY)]
+        out += [wait for wait in table.front_file("mac", task, [line, front], failed, asked.identity, last)[1] if not wait[3].startswith(table.RAN)]
         if table.front_file("mac", task, [line], failed, asked.identity, last)[0]:
             both = table.front_seconds({0: shown(line)["current"], 1: shown(front)["current"]})
             f = next((f for f in files if matches(line, f)), None)

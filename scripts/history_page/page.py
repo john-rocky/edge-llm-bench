@@ -2457,7 +2457,7 @@ def run_details(data, row):
                        f", context of {int(line['context']):,} tokens" if line["context"] else ", context not recorded")
             parts.append(f'<p>Front file for {esc(rt)} is <code>{esc(name)}</code> ({esc(point["bits"]["text"])}){context if len(contexts) > 1 else ""}.</p>')
         for other, _, _, why in row.get("waiting", {}).get(rt, ()):
-            parts.append(f'<p>A faster file ({esc(S.file_title(other))}) waits. It {"" if why.startswith(S.judge.RAN_ONLY) else "is "}{esc(why)}.</p>')
+            parts.append(f'<p>A faster file ({esc(S.file_title(other))}) waits. It {"" if why.startswith(S.judge.RAN) else "is "}{esc(why)}.</p>')
     parts.append(reasons_block(row))
     for other in row.get("fold", ()):
         parts.append(f'<div id="{other["id"]}">{esc(row_label(other))}{reasons_block(other)}</div>')

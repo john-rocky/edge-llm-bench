@@ -85,15 +85,15 @@ def week_of(day):
 
 
 def rounds(data, key, row, rt, other):
-    """How many rounds of its machine a file has waited: the calendar weeks with a run there, after the one in which a newer release began to be slower
-    than this file's number and stayed so. 0 = that was the newest round."""
+    """How many rounds of its machine a file has waited: the calendar weeks with a run there after the one in which a newer release began to be slower than this file's number and stayed so. 0 = that was the newest round. A file that ran only with a release
+    tried beside the one in front waits from its own number on."""
     old, front, releases = other["current"], shown(row["cells"][rt])["current"], collections.defaultdict(list)
     for line in (row["cells"][rt], *(x for x in row["older"] if x["runtime"] == rt)):
         for p in line["every"]:     # a release that only ran beside the one in front does not stand
             if (p["decode_tps"] and board.by_number(p["engine"]) and board.older_release(old["engine"], p["engine"])
                     and not board.older_release(front["engine"], p["engine"])):
-                releases[board.version_key(p["engine"])].append(p)
-    since = None
+                releases[board.release_key(p["engine"])].append(p)
+    since = old["captured"] if board.older_release(front["engine"], old["engine"]) else None
     for _, points in sorted(releases.items(), reverse=True):
         sums = board.front_seconds({None: old, **dict(enumerate(points))})
         if since and min(sums[k] for k in sums if k is not None) <= sums[None]:
@@ -114,7 +114,7 @@ def by_hand(data):
             for row in rows if not board.measured_regularly(device) else ():
                 for rt in sorted(row["eligible"] - row["week"].keys()):
                     front = shown(row["cells"][rt])
-                    if any(board.older_release(front["current"]["engine"], shown(x)["current"]["engine"])
+                    if any(board.older_release(front["current"]["engine"], shown(x)["current"]["engine"]) and not board.only_tried(x)
                            and board.front_file(platform, task, [x], failed[platform, device], asked.identity, data["last"])[0]
                            for x in row["older"] if x["runtime"] == rt):
                         yield f"{row['model']}, {rt}, {task}, {device}", file_title(front), release(front)
