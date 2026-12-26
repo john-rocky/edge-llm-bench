@@ -544,6 +544,24 @@ class HostTest(Quiet):
             self.assertEqual(self.twice("camp", lambda folder: self.assertFalse(fetch.called), "--fetch-only"), 0)
             self.assertEqual(fetch.call_count, 1)
 
+    def test_a_hung_count_takes_its_engine_with_it_even_when_only_the_parent_is_killed(self):
+        script = """import os, signal, subprocess, sys, time
+from pathlib import Path
+import linux_answers
+linux_answers.guard(Path.cwd(), time.monotonic() + (10 if sys.argv[1] == "kill" else 0.5))
+signal.signal(signal.SIGTERM, signal.SIG_IGN)
+engine = subprocess.Popen(["sleep", "10"])
+if sys.argv[1] == "kill":
+    os.kill(os.getpid(), signal.SIGKILL)
+engine.wait()
+"""
+        for how in ("hours", "kill"):
+            # The engine holds stdout open too. communicate cannot return until both are gone.
+            with self.subTest(how), subprocess.Popen([sys.executable, "-c", script, how], cwd=engines.ROOT / "scripts",
+                                                      stdout=subprocess.PIPE, start_new_session=True) as row:
+                row.communicate(timeout=5)
+                self.assertEqual(row.returncode, -9)
+
     def test_the_machine_is_free_when_a_list_was_killed(self):
         script = (f"import sys; sys.path[:0] = [{str(engines.ROOT / 'scripts')!r}]; import run_linux_week as week; from pathlib import Path; "
                   f"week.MODELS = Path({str(week.MODELS)!r}); lock = week.alone('killed'); lock.__enter__(); print('held', flush=True); sys.stdin.read()")
@@ -1237,6 +1255,227 @@ class CountTest(Home):
         (self.host / "report").write_text(json.dumps(dict(campaign=self.name, notes=notes, records={self.rel: line},
                                                          files={self.rel: sha(line.encode())})))
 
+    def mornings(self):
+        self.entry["answers"]["free_mornings"] = True
+        self.entry["release_mornings"] = {"on": True}
+        self.use(patch.object(home, "named_releases", return_value={}))
+        self.use(patch.object(home.release_morning, "moved", return_value=[]))
+        self.note = self.logs / "linux-week.json"
+
+    def morning(self, *args):
+        return self.fire("--timer", "--release-morning", *args)
+
+    def test_only_the_clock_with_the_switch_on_counts_a_free_morning(self):
+        self.mornings()
+        for value in (None, False, "true"):
+            self.entry["answers"].pop("free_mornings", None)
+            if value is not None:
+                self.entry["answers"]["free_mornings"] = value
+            self.assertEqual(self.morning()[1]["verdict"], "NOTHING")
+        self.entry["answers"]["free_mornings"] = True
+        self.morning("--trial")
+        self.fire("--release-morning")
+        self.fire("--timer", "--rehearse", "--release-morning")
+        self.morning("--dry-run")
+        self.assertIn("would enter bench-", self.out.getvalue())
+        self.assertFalse(self.note.exists())
+        self.assertEqual(self.calls("enter"), [])
+        code, line = self.morning()
+        self.assertEqual((code, line["campaign"], line["verdict"], self.raw()), (0, "", "NOTHING", []))
+        self.assertEqual(line["reason"], "no release waits for a morning; counting for up to 8 hours")
+        row, = self.calls("enter")
+        self.assertNotIn("--alone", row)
+        self.assertNotIn("--after", row)
+        self.assertEqual(row[row.index("--minutes") + 1], "480")
+        self.assertIn("scripts/linux_answers.py", row[-1])
+        self.assertIn("--hours 8 --max-gb 4", row[-1])
+        self.assertEqual(self.calls("free"), [])
+        self.assertFalse((self.logs / "linux-cpu-release.json").exists())
+
+    def test_a_finished_week_brings_home_the_count_before_starting_another(self):
+        import night_report
+        self.mornings()
+        self.queue(answers=["running", "waiting", "waiting", "done"])
+        self.fire("--timer")
+        self.later(days=3)
+        self.fire("--trial", "--timer")
+        self.fire()
+        self.assertEqual(len(self.calls("enter")), 3)
+        code, line = self.fire("--timer")
+        self.assertEqual((code, line["verdict"], line["campaign"], self.raw()), (0, "OK", "", [self.folder.name]))
+        self.assertIn("nothing due: this week's list is ", line["reason"])
+        self.assertIn("brought home one count; counting for up to 8 hours", line["reason"])
+        self.assertTrue(night_report.no_sitting(dict(line, words=line["reason"])))
+        self.assertEqual(len(self.calls("enter")), 4)
+        self.name = self.calls("enter")[-1][1].removeprefix("bench-")
+        (self.host / "report").write_text(json.dumps(dict(campaign=self.name, files={}, notes=["No counts missing."])))
+        self.later(days=1)
+        line = self.morning()[1]
+        self.assertIn("No counts missing.; counting for up to 8 hours", line["reason"])
+        self.assertEqual(len(self.calls("enter")), 5)
+
+    def test_no_count_until_the_queue_answers_and_every_earlier_row_is_over(self):
+        self.mornings()
+        self.logs.mkdir(exist_ok=True, parents=True)
+        for state in ("waiting", "running", "unreadable"):
+            for release in (False, True):
+                self.note.write_text(json.dumps(dict(campaign="earlier", names=dict(fetch="f-fetch", measure="m"),
+                                                     release_morning={"llama.cpp": ["b1"]} if release else None)))
+                self.queue(measure=["gone"] if release else [state], fetch=[state])
+                self.morning()
+                self.assertEqual(self.calls("enter"), [])
+        self.note.write_text(json.dumps(dict(failures=dict(machine=home.TRIES))))
+        self.assertIn("waits for a person", self.morning()[1]["reason"])
+        self.assertEqual(self.calls("enter"), [])
+        self.note.write_text("{}")
+        self.queue(answers=["waiting", "running", "unreadable", "gone"])
+        self.morning()
+        for _ in range(3):
+            self.later(days=1)
+            self.assertIn("still pending", self.morning()[1]["reason"])
+            self.assertEqual(len(self.calls("enter")), 1)
+        (self.host / "report").write_text("null")
+        self.later(days=1)
+        self.morning()
+        self.assertEqual(len(self.calls("enter")), 2)
+
+    def test_a_count_gives_way_to_a_list_by_hand_that_same_minute(self):
+        (self.host / "report").write_text("null")       # it left no manifest
+        self.mornings()
+        self.queue(answers=["running", "failed", "waiting"], withdraws=False)
+        self.morning()
+        self.assertEqual(len(self.calls("enter")), 1)
+        count, = self.calls("enter")
+        name = count[1].removeprefix("bench-")
+        self.assertNotEqual(name, self.name)
+        self.assertTrue(name.endswith("-answers"))
+        self.assertIn(f"--until {int((self.at + datetime.timedelta(days=1)).timestamp()) - 60}", count[-1])
+        original = home.Queue.enter
+
+        def enter(queue, row, *args, **kwargs):
+            self.assertTrue((self.host / home.HOST_FOLDER / "out" / name / "stop").exists())
+            original(queue, row, *args, **kwargs)
+
+        with patch.object(home.Queue, "enter", enter):
+            line = self.fire()[1]
+        self.assertEqual(line["campaign"], f"results/raw/{self.folder.name}")
+        self.assertIn(f"{name} gave way to a measurement", line["reason"])
+        self.assertNotIn("failed", line["reason"])
+        self.assertEqual(json.loads(self.note.read_text())["gave_way"], [])
+        _, fetch, measure, after = self.calls("enter")
+        self.assertIn("--alone", measure)
+        self.assertEqual(after[1], "bench-" + self.name)
+        self.assertNotIn(count[1], fetch + measure + after)
+        kit = json.loads(self.note.read_text())["answers"][self.name]
+        self.assertTrue((self.host / kit).is_dir())
+
+    def test_a_release_takes_back_a_waiting_count_even_if_the_machine_is_then_busy(self):
+        self.mornings()
+        self.morning()
+        self.assertEqual(len(self.calls("enter")), 1)
+        count, = self.calls("enter")
+        self.queue(answers=["waiting", "gone"], free=(1, "booked"))
+        (self.host / "report").write_text("null")
+        paths = self.root / "ops/local-paths.json"
+        paths.write_text(json.dumps(dict(json.loads(paths.read_text()), linux_clear="clear-host")))
+        self.entry["clear_hours"] = [{"release_morning": True, "from": "13:00", "until": "16:00"}]
+        self.later(days=1)
+        old = dict(cells="matrices/list.cells", releases={"llama.cpp": ["b1"]})
+        with patch.object(home.release_morning, "admitted", return_value=[(None, old)]), \
+                patch.object(home, "named_releases", return_value={"llama.cpp": ["b2"]}):
+            line = self.morning()[1]
+        self.assertIn("booked", line["reason"])
+        self.assertEqual(self.calls("withdraw"), [["withdraw", count[1]]])
+        self.assertEqual((line["verdict"], self.calls("enter")), ("NOTHING", []))
+
+    def test_only_finished_count_folders_go_and_a_shared_kit_waits(self):
+        (self.host / "report").write_text("null")       # it left no manifest
+        self.mornings()
+        self.morning()
+        self.assertTrue(self.note.exists())
+        name, kit = next(iter(json.loads(self.note.read_text())["answers"].items()))
+        top = self.host / home.HOST_FOLDER
+        old, other = top / "out" / name, top / "out" / self.name
+        keep = [top / "answers", top / "kit-abc-answers", Path(str(self.host / kit) + ".part"), self.folder,
+                top / "out" / (name + "-copy"), top / "out/note-answers"]
+        for p in [old, other, *keep]:
+            p.mkdir(exist_ok=True)
+            (p / "keep").touch()
+        self.note.write_text(json.dumps(dict(answers={name: kit, self.name: kit, "note-answers": "bench-linux/kit-abc-answers"})))
+        self.queue(answers=["failed", "running", "failed"])
+        self.morning()
+        self.assertFalse(old.exists())
+        self.assertTrue(other.is_dir() and (self.host / kit).is_dir())
+        self.assertEqual(self.calls("enter"), [])
+        self.fire("--release-morning")
+        self.assertFalse(other.exists() or (self.host / kit).exists())
+        for p in keep:
+            self.assertTrue((p / "keep").is_file(), p)
+
+    def test_the_next_morning_retries_a_lost_connection_and_an_unfinished_post(self):
+        self.mornings()
+        down = self.host / "down"
+        down.touch()
+        self.assertIn("could not start the count", self.morning()[1]["reason"])
+        self.assertEqual(self.calls("enter"), [])
+        down.unlink()
+        self.morning()
+        self.name = self.calls("enter")[0][1].removeprefix("bench-")
+        self.report(self.record)
+        self.later(days=1)
+        down.touch()
+        self.assertIn("could not read", self.morning()[1]["reason"])
+        self.assertEqual(len(self.calls("enter")), 1)
+        down.unlink()
+        self.post.side_effect = None
+        line = self.morning()[1]
+        self.assertIn("brought home one count; counting for up to 8 hours", line["reason"])
+        self.assertEqual(self.post.call_args.args, (0, [self.path], False, ["--answers"]))
+        self.queue(answers=["running"])
+        self.post.side_effect = self.commit
+        self.later(days=1)
+        self.assertIn("the post of --answers", self.morning()[1]["reason"])
+        self.assertEqual(self.post.call_count, 2)
+        self.assertEqual(job.owed_posts(home.KEY), [])
+
+    def test_a_failed_row_that_wrote_its_manifest_still_brings_its_counts_home(self):
+        self.mornings()
+        self.morning()
+        self.name = self.calls("enter")[0][1].removeprefix("bench-")
+        self.report(self.record)
+        self.queue(answers=["failed", "running"])
+        self.later(days=1)
+        line = self.morning()[1]
+        self.assertIn("brought home one count", line["reason"])
+        self.assertNotIn("failed", line["reason"])
+
+    def test_the_folder_of_a_record_that_stayed_on_the_host_is_kept(self):
+        self.mornings()
+        self.morning()
+        self.name, kit = next(iter(json.loads(self.note.read_text())["answers"].items()))
+        self.report(dict(self.record, date="2020-01-01"))
+        folder = self.host / home.HOST_FOLDER / "out" / self.name
+        folder.mkdir(parents=True)
+        self.later(days=1)
+        self.assertRegex(self.morning()[1]["reason"], r"stayed on the host \(.*; counting for up to 8 hours$")
+        self.assertTrue(folder.is_dir() and (self.host / kit).is_dir())
+        self.assertEqual(json.loads(self.note.read_text()).get("finished_answers", {}), {})
+
+    def test_a_report_that_cannot_be_read_holds_up_two_mornings_and_no_more(self):
+        self.mornings()
+        self.morning()
+        self.name = self.calls("enter")[0][1].removeprefix("bench-")
+        (self.host / "report").write_text("{")
+        for looks in (1, 2):
+            self.later(days=1)
+            self.assertRegex(self.morning()[1]["reason"], r"could not read \S+ \(.*\)$")
+            self.assertEqual(json.loads(self.note.read_text())["unread_answers"], {self.name: looks})
+            self.assertEqual(len(self.calls("enter")), 1)
+        self.later(days=1)
+        self.assertRegex(self.morning()[1]["reason"], r"could not read .*; not tried again; counting for up to 8 hours$")
+        state = json.loads(self.note.read_text())
+        self.assertEqual((len(self.calls("enter")), state["unread_answers"], self.name in state["answers"]), (2, {}, False))
+
     def test_without_the_key_only_the_original_kit_and_two_rows(self):
         del self.entry["answers"]
         self.assertEqual(self.fire()[0], 0)
@@ -1306,6 +1545,7 @@ class CountTest(Home):
         self.assertIn("could not start the count", line["reason"])
 
     def test_count_failure_cannot_fail_the_week(self):
+        (self.host / "report").write_text("null")       # it left no manifest
         self.queue(answers=["failed"])
         code, line = self.fire()
         self.assertEqual((code, line["verdict"], self.raw()), (0, "OK", [self.folder.name]))

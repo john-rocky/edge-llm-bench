@@ -2645,6 +2645,8 @@ class Check:
         s = self.session or {}
         start = parse_time(s.get("started"))
         for r in rows:
+            if r.get("device") == "linux-cpu" and (r.get("verdict") == "NOTHING" or r.get("reason", "").startswith("nothing due:")):
+                continue
             a, b = parse_time(r.get("started")), parse_time(r.get("ended"))
             if start and a and b and r.get("device") == s.get("device_key") \
                     and a - datetime.timedelta(minutes=1) <= start <= b:

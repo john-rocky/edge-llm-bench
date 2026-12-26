@@ -12,8 +12,9 @@ file against the folder's own manifest, judges it and hands it to scripts/dashbo
 The host works without this machine: a firing that dies leaves logs/dashboard-job/linux-week.json, and the next one goes
 on from there.
 
-With "answers": {"hours": 8, "max_gb": 4} in the linux-cpu entry, a third row counts answers after the measurement.
-It shares the machine. The next look brings home completed counts, even when no list is due. Replies stay on the host
+With "answers": {"hours": 8, "max_gb": 4, "free_mornings": true} a third row counts answers after the week's list.
+The next look brings home completed counts. With free_mornings on, the clock also enters a count by itself when no
+release or list needs the morning. Counts share the machine and give way to measurements. Replies stay on the host
 in ~/bench-linux/answers until someone deletes the work files or a change of settings starts them again.
 
 The device entry of ops/dashboard-v1/schedule.json holds the column: the CPU model it stands for (identifier), the list, the
@@ -72,8 +73,11 @@ SPEEDS = {"promptTokensPerSecond": "prefill", "decodeTokensPerSecond": "decode"}
 TRIES = 3                           # firings that may fail for one cause before a person has to look
 POLL_S = 300                        # this machine times other devices meanwhile: few looks, each a file read
 LAST_LAUNCH = 10                    # minutes: longer than the longest launch of the list
+UNREAD_LOOKS = 3       # firings that try to read a finished count before the next one is started without it
 CLEAR_ROOM = 30        # minutes of clear_hours beside the measurement: for the first row and the queue
 UNCLEARED = "the machine was not cleared for this list"   # night_report.uncleared looks for it
+ANSWER_NAME = re.compile(r"[0-9]{4}-[0-9]{2}-[0-9]{2}-dashboard-v1-linux-cpu-(?:[0-9]{4}-linux|free-[0-9]{12})-answers")
+ANSWER_KIT = re.compile(r"bench-linux/kit-[0-9a-f]{12}-answers")
 
 
 class Failed(Exception):
@@ -177,9 +181,9 @@ class Queue:
     def __init__(self, command):
         self.command = shlex.split(os.path.expanduser(command))
 
-    def call(self, *words):
+    def call(self, *words, timeout=600):
         done = subprocess.run([*self.command, *words], stdin=subprocess.DEVNULL, capture_output=True, text=True,
-                              timeout=600)
+                              timeout=timeout)
         return done.returncode, done.stdout.strip(), job.one_line(done.stderr or done.stdout, 200)
 
     def enter(self, name, command, limits, alone=False, after=None):
@@ -189,17 +193,17 @@ class Queue:
         if code:
             raise OSError(f"the queue did not take {name}: {said}")
 
-    def state(self, name):
+    def state(self, name, timeout=600):
         """None when the queue cannot be read now."""
         try:
-            code, word, _ = self.call("state", name)
+            code, word, _ = self.call("state", name, timeout=timeout)
         except (OSError, subprocess.SubprocessError):
             return None
         return word if code == 0 and word in ("waiting", "running", "done", "failed", "gone") else None
 
-    def withdraw(self, name):
+    def withdraw(self, name, timeout=600):
         try:
-            return self.call("withdraw", name)[0] == 0
+            return self.call("withdraw", name, timeout=timeout)[0] == 0
         except (OSError, subprocess.SubprocessError):
             return False
 
@@ -305,6 +309,9 @@ class Firing:
         self.host, self.queue, self.clear = Host(paths["linux_host"]), Queue(paths["linux_queue"]), paths.get("linux_clear")
         self.cells = entry["parts"][0]["cells"]
         self.answer_notes, self.counts = [], False
+        settings = entry.get("answers")
+        self.free_mornings = isinstance(settings, dict) and settings.get("free_mornings") is True
+        self.free = False
         self.renamed = ""       # what the line says when the slot's name was taken
         self.uncleared = ""     # what it says when the list ran although linux_clear did not keep the machine clear for it
         self.until = None       # the end of the clear_hours this list begins in
@@ -316,8 +323,11 @@ class Firing:
         self.note = self.logs / ("linux-week-rehearsal.json" if self.rehearse else "linux-week.json")
         try:
             self.state = json.loads(self.note.read_text())
+        except FileNotFoundError:
+            self.state = {}
         except (OSError, ValueError):
             self.state = {}
+            self.free_mornings = False   # we cannot tell which rows are still at work
 
     def save(self, **changes):
         self.state.update(changes)
@@ -439,10 +449,13 @@ class Firing:
         self.renamed = f"; its slot's name was taken ({', '.join(taken)}), so this list is {clock}, a name that was not known beforehand"
         return clock
 
+    def commit(self):
+        return subprocess.run(["git", "-C", str(ROOT), "rev-parse", "HEAD"], capture_output=True, text=True,
+                              check=True).stdout.strip()
+
     def begin(self):
         """Send the commit and enter the two rows. A row entered alone by a failure here is taken back."""
-        commit = subprocess.run(["git", "-C", str(ROOT), "rev-parse", "HEAD"], capture_output=True, text=True,
-                                check=True).stdout.strip()
+        commit = self.commit()
         campaign = self.name()
         names = dict(fetch=f"bench-{campaign}-fetch", measure=f"bench-{campaign}")
         self.until = self.clear_end()
@@ -455,6 +468,8 @@ class Firing:
             if counts:
                 job.log(f"  {names['measure']}-answers (beside others, after the measurement): {self.entry['answers']}")
             return False
+        if not self.new:
+            self.give_way()
         try:
             with job.host_stage("send the code", env=job.phone_gate_env(self.entry, self.args, after_release=True), logger=job.log):
                 if counts:
@@ -496,55 +511,124 @@ class Firing:
 
     @staticmethod
     def answer_command(kit, name):
-        return f"cd $HOME/{kit} && python3 -B scripts/linux_answers.py $HOME/{HOST_FOLDER}/out/{name}"
+        if not ANSWER_NAME.fullmatch(name) or not ANSWER_KIT.fullmatch(kit):
+            raise ValueError("unexpected count folder")
+        return f"cd $HOME/{kit} && exec python3 -B scripts/linux_answers.py $HOME/{HOST_FOLDER}/out/{name}"
 
-    def enter_answers(self, kit, campaign, measure):
-        """A third row after the list. Its absence or failure never takes back either earlier row."""
+    def enter_answers(self, kit, campaign, measure=None):
+        """One shared row, after the measurement when there is one."""
         settings = self.entry["answers"]
         hours, gb = settings["hours"], settings["max_gb"]
         if not all(type(n) in (float, int) and 0 < n < float("inf") for n in (hours, gb)):
             raise ValueError("hours and max_gb must be positive numbers")
         name = campaign + "-answers"
         command = self.answer_command(kit, name)
+        if self.free_mornings:
+            slot = job.next_firing(job.slot_times(self.schedule, KEY) + job.release_mornings(self.schedule, KEY), self.at)
+            if slot:
+                command += f" --until {int(slot.timestamp()) - 60}"
         self.save(answers={**self.state.get("answers", {}), name: kit})
         limits = dict(self.entry["measure"], minutes=math.ceil(hours * 60))
         self.queue.enter("bench-" + name, f"{command} --hours {hours} --max-gb {gb}", limits, after=measure)
+
+    def free_count(self):
+        if self.state.get("answers") and not self.args.dry_run:
+            return
+        rows = list((self.state.get("names") or {}).values())
+        if self.args.dry_run:
+            rows.extend("bench-" + name for name in self.state.get("answers", {}))
+        for row in rows:
+            if self.queue.state(row) not in ("done", "failed", "gone"):
+                self.answer_notes.append(f"no count while {row} may still run")
+                return
+        campaign = f"{self.at:%F}-dashboard-v1-{KEY}-free-{self.at:%H%M%S%f}"
+        hours = self.entry["answers"]["hours"]
+        if self.args.dry_run:
+            self.answer_notes.append(f"would enter bench-{campaign}-answers beside others for up to {hours} hours")
+            return
+        with job.host_stage("send the code", env=job.phone_gate_env(self.entry, self.args, after_release=True), logger=job.log):
+            kit = self.host.send_kit(self.commit(), answers=True)
+        self.enter_answers(kit, campaign)
+        self.answer_notes.append(f"counting for up to {hours} hours")
+
+    def give_way(self):
+        """A list may come by hand before the next slot. Withdraw a waiting count and stop one that started."""
+        if not self.free_mornings or self.args.dry_run or self.rehearse or job.TRIAL:
+            return
+        for name in self.state.get("answers", {}):
+            row = "bench-" + name
+            if not ANSWER_NAME.fullmatch(name):
+                continue
+            state = self.queue.state(row, timeout=10)
+            if state in ("done", "failed", "gone") or state == "waiting" and self.queue.withdraw(row, timeout=10):
+                continue
+            folder = f"{HOST_FOLDER}/out/{name}"
+            try:
+                self.host.run(f"mkdir -p {folder} && touch {folder}/stop", timeout=15)
+                self.save(gave_way=[*self.state.get("gave_way", []), name])
+                if self.new:    # free asks about this very minute
+                    for _ in range(5):
+                        if self.queue.state(row, timeout=5) != "running":
+                            break
+                        time.sleep(1)
+            except (OSError, subprocess.SubprocessError) as exc:
+                self.answer_notes.append(f"could not stop {name} ({exc})")
 
     def collect_answers(self):
         """Look once, including at a firing with no speeds due. Keep unfinished rows for the next firing."""
         pending = dict(self.state.get("answers", {}))
         for name, kit in list(pending.items()):
             state = self.queue.state("bench-" + name)
-            if state in ("waiting", "running", None):
+            if state not in ("done", "failed", "gone"):
                 self.answer_notes.append(f"{name} still pending")
                 continue
-            if state == "failed":
-                self.answer_notes.append(f"{name} failed")
-                del pending[name]
-                self.save(answers=pending)
-                continue
+            whole = True
             try:
-                # The queue can forget a finished row before the next firing. Its manifest still stands.
+                # The queue can forget a finished row, or call one failed that had written its manifest. What it saved is there.
                 report = json.loads(self.host.run(self.answer_command(kit, name) + " --read", timeout=60))
                 if report is None:
-                    self.answer_notes.append(f"{name} {state} without a manifest")
+                    words = "failed" if state == "failed" else f"{state} without a manifest"
+                    self.answer_notes.append(f"{name} " + ("gave way to a measurement" if name in self.state.get("gave_way", []) else words))
                 elif report["campaign"] != name:
                     raise ValueError("wrong folder")
                 else:
-                    self.take_counts(report)
+                    whole = self.take_counts(report)
             except Exception as exc:
-                self.answer_notes.append(f"could not read {name} ({exc})")
-                continue
+                # Its replies stay on the host, and the next count starts from them.
+                unread = self.state.get("unread_answers", {})
+                looks = unread.get(name, 0) + 1
+                self.answer_notes.append(f"could not read {name} ({exc})" + ("; not tried again" if looks >= UNREAD_LOOKS else ""))
+                if looks < UNREAD_LOOKS:
+                    self.save(unread_answers={**unread, name: looks})
+                    continue
+                whole = False
+            self.state.get("unread_answers", {}).pop(name, None)
+            if name in self.state.get("gave_way", []):
+                self.state["gave_way"].remove(name)
             del pending[name]
+            if whole and self.free_mornings and ANSWER_NAME.fullmatch(name) and ANSWER_KIT.fullmatch(kit):
+                self.state.setdefault("finished_answers", {})[name] = kit
             self.save(answers=pending)
 
+    def clean_answers(self):
+        """Only rows the queue has finished and we have read. A list can use the same kit as its count."""
+        finished = self.state.get("finished_answers")
+        if not finished or self.state.get("campaign") or self.state.get("names"):
+            return
+        pending = self.state.get("answers", {})
+        remove = [f"{HOST_FOLDER}/out/{name}" for name in finished if ANSWER_NAME.fullmatch(name) and name not in pending]
+        remove += [kit for kit in set(finished.values()) - set(pending.values()) if ANSWER_KIT.fullmatch(kit)]
+        if remove:
+            self.host.run(f"test ! -L {HOST_FOLDER} && test ! -L {HOST_FOLDER}/out && rm -rf -- " + " ".join(remove), timeout=60)
+        self.save(finished_answers={})
+
     def take_counts(self, report):
-        """Accept each file on its own. Never replace a count that is already here."""
+        """Accept each file on its own. Never replace a count that is already here. -> whether nothing stayed on the host."""
         import school_maths as maths
 
         self.answer_notes.extend(report["notes"])
         if not report["files"]:
-            return
+            return True
         known = maths.known_files(ROOT)
         private = self.host.private_words()
         paths = []
@@ -579,12 +663,14 @@ class Firing:
             job.note_posts(KEY, [(paths, ["--answers"])])
             self.answer_notes.append("brought home one count" if len(paths) == 1 else f"brought home {len(paths)} counts")
             self.counts = True
+        return len(paths) == len(report["files"])
 
     def ask(self, here, blocked):
         """This morning for a new release: release_morning.Nothing when none is due or this is not its hour, Failed when
         the machine is not free for as long as the list may take."""
         why = blocked or here.why_not()
         if why:
+            self.free = not (blocked or here.due or here.again)
             raise release_morning.Nothing(why)
         if not self.clear:
             raise release_morning.Nothing("not switched on: nothing clears the machine (ops/local-paths.json has no linux_clear)")
@@ -593,6 +679,7 @@ class Firing:
         if not until:
             raise release_morning.Nothing("the machine may not be cleared for a release morning at this hour (clear_hours of "
                                           "ops/dashboard-v1/schedule.json)")
+        self.give_way()
         try:
             code, _, said = self.queue.call("free", f"{self.at:%FT%H:%M}", f"{until:%FT%H:%M}")
         except (OSError, subprocess.SubprocessError) as exc:
@@ -750,6 +837,7 @@ class Firing:
             if only or (done and wants and not by_hand):
                 self.ask(here, blocked)
             elif done and not wants:
+                self.free = not blocked
                 return f"nothing due: this week's list is {done}", ""
             if here and here.again and not here.asks and (self.new or done and not here.due):
                 lines = [line.split("#", 1)[0].strip() for line in (ROOT / self.cells).read_text().splitlines()]
@@ -833,11 +921,26 @@ def firing(schedule, key, entry, args):
         fault = Failed("fault", job.EXIT_CONFIG, f"{type(exc).__name__}: {exc}", keep=True)
         words = one.failed(fault) if one else str(fault)
         code, verdict = fault.code, fault.verdict
-    if real and one and "answers" in entry and one.state.get("answers"):
+    if real and one and "answers" in entry:
         try:
             one.collect_answers()
         except Exception as exc:
+            one.free = False
             one.answer_notes.append(f"could not bring home the counts ({exc})")
+        if one.free_mornings:
+            try:
+                one.clean_answers()
+            except Exception as exc:
+                one.answer_notes.append(f"could not remove the old count folders ({exc})")
+    post = real and (campaign or owed or one and one.counts)
+    if one and one.free and one.free_mornings and args.device == "auto" and not job.TRIAL and code == job.EXIT_OK:
+        try:
+            if post:   # the new kit comes from HEAD and should know the counts that just came home
+                post = False
+                job.post_owed(KEY, gate={} if args.no_post else job.phone_gate_env(entry, args, after_release=True))
+            one.free_count()
+        except Exception as exc:
+            one.answer_notes.append(f"could not start the count ({exc})")
     if one and one.answer_notes:
         words += "; " + "; ".join(one.answer_notes)
     if one and one.uncleared:   # behind a number, before a reason: the end of a line is what the morning report shows
@@ -848,7 +951,7 @@ def firing(schedule, key, entry, args):
                         verdict=verdict, reason=job.one_line(words, len(words) if one and one.answer_notes else 400), exit=code,
                         minutes=round((time.monotonic() - clock) / 60, 1), attempt=1))
     job.log(f"=== done: {verdict} ({words}) exit {code}")
-    if real and (campaign or owed or one and one.counts):
+    if post:
         job.post_owed(KEY, [campaign] if campaign else [],
                       gate={} if args.no_post else job.phone_gate_env(entry, args, after_release=True))
     return code

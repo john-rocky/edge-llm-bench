@@ -179,6 +179,9 @@ STANDS = ("iphone-app", "date", "hand", "held", "newer", "pin", "plan", "word", 
 PUSH_CHECK = "the pre-push check stops it: "
 NO_START = "job does not start with it"      # its words, and its post's, for a checkout on a commit it refuses
 MARKED = re.compile(r"marked, not held: ([^;]*)")     # a post's words for what the session check says of a sitting it does not hold for it
+# what went wrong with a count of right answers, in the words of scripts/linux_week.py: a person should look at it
+UNCOUNTED = re.compile(r"-answers (failed\b|\w+ without a manifest)|\S failed \(\w+\)|could not (read|stop) \S+-answers\b| stayed on the host \(|"
+                       r"could not (start the count|bring home the counts|send the files for counting|remove the old count folders)\b")
 DIED = re.compile(r"\((exit|signal) -?\d+\): ([^;]*)")      # the line `./bench` writes for a job that ended without one of its own
 STAYED = "stayed behind origin/main"      # the job's words when it could not begin on the newest commit
 SWITCH_CMD = """test -e {path} || echo '{{"push_bench": true, "push_page": true, "publish": true}}' > {path}"""
@@ -643,7 +646,7 @@ def evening_from(schedule):
 
 def no_sitting(r):
     """Whether a ledger line is no sitting: a firing's that had nothing to measure, or the evening step's, whatever its verdict."""
-    return r["verdict"] in ("EVENING", "NOTHING") or r["words"].startswith("evening step")
+    return r["verdict"] in ("EVENING", "NOTHING") or r["words"].startswith(("evening step", "nothing due: this week's list is "))
 
 
 def of_gap(r):
@@ -3090,7 +3093,7 @@ def build(schedule, now, probes, before=None, earlier=None):
     lines = rows
     rows = [r for r in lines if not no_sitting(r)]
     weekly = [r for r in rows if not of_gap(r)]
-    evening = [r for r in lines if no_sitting(r) and r["verdict"] != "NOTHING"]
+    evening = [r for r in lines if r["verdict"] == "EVENING" or r["verdict"] != "NOTHING" and r["words"].startswith("evening step")]
     devices, findings, stopped, verdicts = schedule["devices"], [], [], []
     known = known_now()
     # records of a sitting that has no SESSION.json yet: it runs now, or it was cut off. The job reads a campaign with no
@@ -3165,7 +3168,12 @@ def build(schedule, now, probes, before=None, earlier=None):
                                     here(f"tail -n 40 logs/dashboard-job/launchd{'' if k == 'auto' else '.' + k}.err"), cause_of(how.group(2) if how else r["words"]), AGAIN))
     stopped += [f"{r['device']}: the firing of {r['started']:%m-%d %H:%M}{'' if r['words'].startswith('NOT PUBLIC') else ' measured nothing'}: {begin(r['words'], 200)}"
                 for r in lines if r["verdict"] == "NOTHING" and r["ended"] >= cut and r not in refused
+                and "; counting for up to " not in r["words"]
                 and not r["words"].startswith(dashboard_post.NO_DROPS)]        # drops() says that, from the post's own line
+    for r in lines:         # a firing that measured, or began another count, can have lost one
+        faults = [part for part in r["words"].split("; ") if UNCOUNTED.search(part)]
+        if faults and r["ended"] >= cut and r not in refused:
+            stopped.append(f"{r['device']}: the firing of {r['started']:%m-%d %H:%M}, the counts of right answers: {begin('; '.join(faults), 200)}")
     stopped += dict.fromkeys(f"{r['device']}: {job.one_line(r['words'], 300)}" for r in unlisted if r["ended"] >= cut)
     for path in dict.fromkeys(p for lists in missing.values() for p in lists):
         findings.append(Finding(f"list:{path}", True, f"{path} is not in this checkout, so {', '.join(k for k in missing if path in missing[k])} "

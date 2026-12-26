@@ -3306,6 +3306,29 @@ for a list that ends after the hours because the firing that watched it died.
 A failed release morning never counts among the three failures after which the
 weekly list waits for a person.
 
+**Right answers on Linux.** With `answers` in the `linux-cpu` entry the queue
+counts right answers after the week's list. With `free_mornings: true` there,
+the clock also enters one count by itself at 05:30 when no release waits or
+the week's list is done. First it brings home finished counts and posts them.
+It skips the new count if an earlier row may still run, the queue cannot say,
+or the firing failed or waits for a person. A dry run describes the row.
+A run by hand, a rehearsal and a trial never add this extra row.
+The ledger keeps `NOTHING` for a release morning and `OK` for a finished week.
+Neither adds a session. The next firing retries a missed collection or post.
+
+The row shares the machine. It uses the same plan as `./bench answers --missing`
+on the host, where the programs, downloads and saved replies are. With no
+file to ask it ends after that look. It has at most eight hours, ending at
+least a minute before the next slot even if it started late. A list that comes
+sooner withdraws a waiting count or asks the host to stop one already running.
+The measurement still runs alone, and a release still has to pass the queue's
+`free` check. The host stops the engines too if the count dies.
+
+After the queue reports the end and the firing has read the result, it removes
+the count's folder under `~/bench-linux/out/` and its `kit-<commit>-answers`
+when no other row needs it. They stay when a record in them was refused or, after
+three tries, could not be read. The replies in `~/bench-linux/answers` stay there.
+
 `python3 scripts/test_release_morning.py` drives both machines through weeks
 with a release on each weekday, to its first session and to its second. With the
 lines on main at 18:00 and the machine free, the second session of a release that

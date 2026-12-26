@@ -1,4 +1,4 @@
-"""Count missing answers after a Linux measurement, using the same plan as ./bench answers --missing.
+"""Count missing answers after a Linux measurement or on a free morning, as ./bench answers --missing does.
 
 Replies and the history of failures stay in ~/bench-linux/answers on the host, across weeks and code folders.
 Only deleting a .work file by hand or starting again with changed settings removes those replies.
@@ -8,10 +8,14 @@ A model file that a count fetched is removed when the count is whole or given up
 import glob
 import hashlib
 import json
+import os
 from pathlib import Path
+import signal
 import sys
 import tempfile
 import time
+
+STARTED = time.monotonic()
 
 import answers
 import compare
@@ -126,20 +130,40 @@ class History:
         self.remove(self.key(file))
 
 
-def count(folder, options):
+def guard(folder, deadline):
+    """The count and its engines get their own process group. Even if the queue kills only the parent, the engines end too."""
+    parent = os.getpid()
+    if os.getpgrp() != parent:
+        os.setpgid(0, 0)
+    if os.fork():
+        return
+    signal.signal(signal.SIGTERM, signal.SIG_IGN)
+    try:
+        while os.getppid() == parent and not (folder / "stop").exists():
+            left = deadline - time.monotonic()
+            if left <= 0:
+                break
+            time.sleep(min(left, 0.5))
+    finally:
+        os.killpg(parent, signal.SIGKILL)
+
+
+def count(folder, options, deadline=None):
     work = folder.parent.parent / "answers"
     work.mkdir(parents=True, exist_ok=True)
     args = answers.arguments(["--missing", "--out", str(work), *options])
-    deadline = time.monotonic() + args.hours * 3600
+    if deadline is None:
+        deadline = time.monotonic() + args.hours * 3600
     history = History(work)
     folder.mkdir(parents=True, exist_ok=True)
     args.results = folder
-    with tempfile.TemporaryDirectory() as temp:
+    with tempfile.TemporaryDirectory(dir=folder) as temp:
         # Use the summary for earlier weeks and include the speeds that just ran.
         results = Path(temp) / "results"
         (results / "raw").mkdir(parents=True)
         campaign = folder.name.removesuffix("-answers")
-        (results / "raw" / campaign).symlink_to(folder.with_name(campaign))
+        if campaign.endswith("-linux"):
+            (results / "raw" / campaign).symlink_to(folder.with_name(campaign))
         (results / "summary").symlink_to(maths.ROOT / "results/summary")
         files, missing = answers.missing(answers.page_lines(results), answers.model_list.load()["models"])
         ready = list(answers.plan(files, args))
@@ -180,7 +204,16 @@ if __name__ == "__main__":
     if sys.argv[2] == "--read":
         print(json.dumps(export(target)))
     else:
+        options, deadline = sys.argv[2:], None
+        if options[0] == "--until":
+            end = time.monotonic() + int(options[1]) - time.time()
+            deadline = min(end, STARTED + float(options[options.index("--hours") + 1]) * 3600)
+            if deadline <= time.monotonic() or (target / "stop").exists():
+                sys.exit(0)
+            guard(target, deadline)
+            deadline -= 30   # leave time to write the manifest
+            options = options[2:]
         # Only another count shares these work files. The queue keeps measurements separate.
         with week.alone(target.name, target.parent.parent / "answers.lock"):
             if not (target / week.MANIFEST).exists():
-                count(target, sys.argv[2:])
+                count(target, options, deadline)

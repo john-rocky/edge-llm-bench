@@ -3676,6 +3676,19 @@ def join_cases(nr):
     f = w.facts(at(1))
     ok(not [x for x in f["findings"] if x.person] and any("measured nothing: nothing to measure" in x for x in f["stopped"])
        and any("firing p1 02:00: came, 02:00, NOTHING" in x for x in f["should"]), "a firing with nothing to measure came, and says why its checkout stayed behind")
+    n = "2026-03-02-dashboard-v1-linux-cpu-free-053000000001-answers"
+    lost = [f"{n} failed", f"could not read {n} (the machine did not answer)", "Qwen/Q4.gguf failed (BrokenFile)", f"{n} gone without a manifest",
+            "2026-03-02/x__cpu.jsonl stayed on the host (wrong date or private name)", "could not start the count (no route)"]
+    for verdict, words, told in (("NOTHING", "no release waits for a morning; brought home 3 counts; counting for up to 8 hours", []),
+                                 ("NOTHING", f"no release waits for a morning; {n} gave way to a measurement; counting for up to 8 hours", []),
+                                 ("OK", "ok: 31 of 31 rows; brought home one count", []),
+                                 *(("NOTHING", f"no release waits for a morning; {x}; counting for up to 8 hours", [x]) for x in lost),
+                                 ("OK", f"ok: 31 of 31 rows; {lost[1]}; brought home one count; {lost[4]}", [lost[1], lost[4]])):
+        w.row("p1", at(1, "05:30"), at(1, "05:31"), verdict, words, campaign="")
+        said = [x for x in w.facts(at(1))["stopped"] if "05:30" in x]
+        ok(said == ([f"p1: the firing of 03-03 05:30, the counts of right answers: {'; '.join(told)}"] if told else []),
+           f"the morning report names what went wrong with a count, and nothing else of such a line ({verdict}, {told}: {said})")
+        w.ledger.pop()
     w.ledger[-1] = w.ledger[-1].replace("nothing to measure; the checkout stayed behind origin/main: local changes in bench", "the checkout is on 0a1b2c3d, the job does not start with it")
     c = w.calls(at(1))
     w.ledger.append(w.ledger[-1].replace("NOTHING", "DIED").replace("the checkout is on 0a1b2c3d, the job does not start with it",

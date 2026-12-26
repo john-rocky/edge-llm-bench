@@ -78,6 +78,12 @@ estimated at one byte per weight and checked before download.
 After ten questions the command estimates the time left from those replies.
 Run the command again for the rest. `--missing` by itself uses 300 questions.
 
+The dashboard's Linux machine counts after its weekly list and on mornings
+when it has no list or release to measure. Its `answers` entry in
+`ops/dashboard-v1/schedule.json` gives it up to eight hours for files up to
+4 GB. Switch off `free_mornings` to count only after the list. A measurement
+can cut a count short. The next count uses the replies saved on the machine.
+
 ## Every night by itself
 
 Try the command with `--dry-run` first. Choose hours when the computer is
