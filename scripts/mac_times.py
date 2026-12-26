@@ -1,7 +1,10 @@
 """The Mac GPU columns of the results page, read from the stored summary."""
 import collections
 import csv
+import datetime
 import functools
+import json
+import os
 from pathlib import Path
 import re
 import sys
@@ -211,6 +214,38 @@ def columns(m, data=None):
         front, _ = table.front_file("mac", task, group, failed[device], asked.identity, last)
         if front:
             yield arm, task, front, group
+
+
+def runs_without_number(m, f, since):
+    """How many weekly runs of the Mac had this new content in their list after the day `since`. The caller knows that it has no number. A run can take
+    several nights. One that ended before this model's turn does not count, nor does a night whose numbers are not in the summary yet."""
+    lines, last, _ = runs()
+    ref, found, there, weekly = ml.catalog_id(f, ml.compiled_ids()), collections.defaultdict(set), set(), collections.defaultdict(list)
+    for line in lines:
+        there.add(line["device"])
+        for p in line["every"]:
+            if table.weekly_mac(p["a"]):
+                weekly[line["device"], os.path.basename(p["a"]["campaign"])].append(dict(line, stands=None, current=p))
+    known = {campaign for _, campaign in weekly}
+    for path in sorted((Path(table.SUMMARY).parent / "raw").glob("*-cloud-*-this-mac*-mac/SESSION.json")):
+        try:
+            session = json.loads(path.read_text(encoding="utf-8"))
+            mac, day = session["mac"]["model"], datetime.datetime.fromisoformat(session["started"]).astimezone(datetime.timezone.utc).date().isoformat()
+            jobs = [job for job in session["jobs"] if job["base"] == m["base"] and job["state"] in ("complete", "skipped", "failed")]
+        except (OSError, ValueError, KeyError, TypeError):
+            continue
+        for key in [key for key in weekly if key[1] == path.parent.name]:
+            del weekly[key]         # the folder says more than its rows in the summary
+        states = {line["state"] for job in jobs for line in job["launches"] if line["row"].split()[1:3] == [f["runtime"], ref]}
+        if day > since and states and "look" not in session and (path.parent.name in known or "measured" not in states):
+            found[mac].add(session["run"])
+    names = {standings.model_name(x["repo"], x["file"]) for x in m["files"]}
+    for (mac, campaign), group in weekly.items():       # a checkout without the folder
+        day = min(one["current"]["time"] for one in group)[:10]
+        here = [one for one in group if one["model"] in names]
+        if day > since and here and (any(matches(one, f) for one in here) or not any(one["arm"] == f["runtime"] for one in here)):
+            found[mac].add(datetime.date.fromisoformat(day).isocalendar()[:2])
+    return len(found[CHOOSES]) if CHOOSES in there else max(map(len, found.values()), default=0)
 
 
 def held(columns, files, current):

@@ -348,7 +348,7 @@ def stored_answers(f: dict) -> dict:
 def mac_content(f: dict) -> dict:
     """The content of a listed file that the Mac's week runs: the one before a new content (`earlier`), by its revision, until the answers
     of the new one have passed. From then on it is the new one, which everybody gets under that name now, also without a time. One that can never
-    have a time, or got none in NO_SPEED_DAYS (`ran_until` is null then), gives the place back."""
+    have a time, or got none in NO_NUMBER_RUNS weekly runs (`ran_until` is null then), gives the place back."""
     return f["earlier"] if "earlier" in f and (mac_waits(f) or not passed(f) or f["sha256"] in broken_records() or gave_no_time(f)) else f
 
 
@@ -856,6 +856,7 @@ OLD_GPU_FORM = "_gpu_composite_v0190"  # does not load on the pinned engine: no 
 
 
 NO_SPEED_DAYS = 14
+NO_NUMBER_RUNS = 2      # weekly runs of the Mac that had a new content in their list and brought no number of it; then the one before it runs again
 FIRST_RUNS = 3  # files that wait for their first speed on a Mac and are in its week at once
 
 
@@ -2073,12 +2074,12 @@ def fastest(d: dict, today=None, *, notices=None, waiting=None, known=None) -> l
                 said.append(f"{title} passed its answers and has a time: it takes the place of the earlier content")
             elif gave_no_time(f):
                 notes[title] = ("it is too short for both tasks" if never_timed(f) else
-                                f"it got no time in {NO_SPEED_DAYS} days") + ", and the week runs the earlier content"
-            elif "ran_until" in earlier and days_since(earlier["ran_until"], today) >= NO_SPEED_DAYS:
-                earlier["ran_until"] = None     # this content's clock never starts again
+                                f"it got no number in {NO_NUMBER_RUNS} weekly runs") + ", and the week runs the earlier content"
+            elif "ran_until" in earlier and times.runs_without_number(m, f, earlier["ran_until"]) >= NO_NUMBER_RUNS:
+                earlier["ran_until"] = None     # this content is never counted again
                 files = mac_contents(m)
                 numbers = times.numbers(columns, files)
-                said.append(f"{title} got no time in {NO_SPEED_DAYS} days: the week runs the earlier content again")
+                said.append(f"{title} got no number in {NO_NUMBER_RUNS} weekly runs: the week runs the earlier content again")
             else:
                 if "ran_until" not in earlier:      # the lists change on this day, though no number does
                     earlier["ran_until"] = today

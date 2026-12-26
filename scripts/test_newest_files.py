@@ -10,6 +10,7 @@ import io
 import json
 import os
 import re
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -433,31 +434,77 @@ class MacFiles(MacSummary, unittest.TestCase):
     def runs_next(self, runtime="llama.cpp"):
         return next(f["sha256"] for (r, _), f in ml.week_files(self.d, self.m, "mac")[1].items() if r == runtime)
 
-    def test_a_new_content_that_gets_no_number_gives_the_place_back_after_14_days(self):
+    def test_a_new_content_that_gets_no_number_gives_the_place_back_after_two_weekly_runs(self):
         _, f = self.chosen()
         new = self.renew(f, "d" * 64, "a" * 40)
         self.assertIn("the week runs it from now on", ml.fastest(self.d, "2026-12-23", known=self.known)[0])
-        self.a_week(new, 5, 25, text_check="FAIL:repeat")
-        self.a_week(new, 5, 28, text_check="FAIL:repeat")
-        self.assertFalse(ml.fastest(self.d, "2027-01-05", known=self.known))
+        self.assertFalse(ml.fastest(self.d, "2027-02-23", known=self.known))        # the Mac was off for two months
+        for day in (23, 25, 26):        # a run of the day itself may have had the list before; the two nights are one weekly run
+            self.a_week(new, 5, day, text_check="FAIL:repeat")
+            self.assertFalse(ml.fastest(self.d, "2027-02-23", known=self.known))
         self.assertEqual(self.runs_next(), new["sha256"])
-        said, = ml.fastest(self.d, "2027-01-06", known=self.known)
-        self.assertIn("at aaaaaaaaaaaa got no time in 14 days: the week runs the earlier content again", said)
+        self.a_week(new, 5, 28, text_check="FAIL:repeat")
+        said, = ml.fastest(self.d, "2027-02-23", known=self.known)
+        self.assertIn("at aaaaaaaaaaaa got no number in 2 weekly runs: the week runs the earlier content again", said)
         notes = []
-        for day in ("2027-01-06", "2027-03-01"):        # its clock never starts again
+        for day in ("2027-02-23", "2027-03-01"):        # it is never counted again
             self.assertFalse(ml.fastest(self.d, day, notices=notes, known=self.known))
             self.assertEqual((self.runs_next(), new["earlier"]["ran_until"]), (f["sha256"], None))
-        self.assertTrue(any("got no time in 14 days, and the week runs the earlier content" in n for n in notes), notes)
+        self.assertTrue(any("got no number in 2 weekly runs, and the week runs the earlier content" in n for n in notes), notes)
         with mock.patch.object(ml, "load", return_value=self.d):
             self.assertEqual(self.front("llama.cpp")[2], f["sha256"])
         self.run_file(new, 4, 30)       # a time from outside the week still counts
         self.assertIn("it takes the place of the earlier content", ml.fastest(self.d, "2027-03-02", known=self.known)[0])
         self.assertEqual((self.runs_next(), "earlier" in new, self.m["fastest"]["llama.cpp"]["seconds"]), (new["sha256"], False, 4))
 
+    def test_only_a_weekly_run_that_came_to_the_new_content_counts(self):
+        _, f = self.chosen()
+        other = next(x for x in self.m["files"] if x["runtime"] == "llama.cpp" and ml.passed(x) and x is not f)
+        self.top /= "summary"       # as in a checkout: results/summary beside results/raw
+        self.top.mkdir()
+        self.enterContext(mock.patch.object(mac_times.table, "SUMMARY", str(self.top)))
+        self.run_file(f, 5, 20)
+        new = self.renew(f, "d" * 64, "a" * 40)
+        ref = ml.catalog_id(new, ml.compiled_ids())
+
+        def night(day, run, state, line, mac="Mac16,9", file=ref, base=self.m["base"], **more):
+            folder = self.top.parent / "raw" / f"2026-12-{day}-cloud-week-this-mac{'-r2' * (mac != 'Mac16,9')}-mac"
+            folder.mkdir(parents=True, exist_ok=True)
+            row = f"mac llama.cpp {file} {ml.WEEK_TEXT} runs=4"
+            (folder / "SESSION.json").write_text(json.dumps({"run": run, "started": f"2026-12-{day}T02:00:00+09:00", "mac": {"model": mac}, "jobs": [
+                {"base": base, "state": state, "launches": [{"row": row, "state": line, "reason": "it crashed"}] if line else []}], **more}))
+            mac_times._runs.cache_clear()
+            return mac_times.runs_without_number(self.m, new, "2026-12-22")
+        for one in (("23", "w0", "complete", "failed"),                 # 2 o'clock in Japan is still the day before, on which the list changed
+                    ("24", "w1", "left", ""),                           # the night ended before this model
+                    ("24", "w1", "left", "failed"),                     # ... or in the middle of it: the next night starts it again
+                    ("24", "w1", "complete", "failed", "Mac16,9", ml.catalog_id(other, ml.compiled_ids())),     # its list had another file
+                    ("24", "w1", "complete", "failed", "Mac16,9", ref, "org/Another"),
+                    ("24", "w1", "complete", "measured"),               # its numbers are not in the summary yet
+                    ("24", "w1", "complete", "failed", "Mac14,2")):     # another Mac than the one that chooses the files
+            self.assertEqual(night(*one), 0, one)
+        self.assertEqual(night("24", "w1", "complete", "failed", look=True), 0)     # no weekly run
+        self.assertEqual(night("24", "w1", "failed", "failed"), 1)
+        self.assertEqual(night("25", "w1", "complete", "left out"), 1)      # the second night of one weekly run
+        self.a_week(new, 5, 26, text_check="FAIL:repeat")
+        self.assertEqual(night("26", "w1", "complete", "measured"), 1)      # the folder, not the calendar, says which run it was
+        self.assertEqual(night("29", "w2", "skipped", "left out"), 2)
+        (self.top.parent / "raw" / "2026-12-29-cloud-week-this-mac-mac" / "SESSION.json").write_text("{")
+        self.assertEqual(mac_times.runs_without_number(self.m, new, "2026-12-22"), 1)
+        # a checkout without the folders: a run with this model, and without another file of the runtime
+        shutil.rmtree(self.top.parent / "raw")
+        self.a_week(other, 5, 29)
+        self.assertEqual(mac_times.runs_without_number(self.m, new, "2026-12-22"), 1)
+        self.a_week(next(x for x in self.m["files"] if x["runtime"] == "mlx-swift" and ml.passed(x)), 5, 30, campaign="results/raw/2027-01-05-cloud-week-this-mac-mac",
+                    timestamp="2027-01-05T01:00:00Z")
+        self.assertEqual(mac_times.runs_without_number(self.m, new, "2026-12-22"), 2)
+
     def test_the_next_best_file_runs_where_the_earlier_content_is_not_the_best(self):
         base, f = self.chosen()
         new = self.renew(f, "d" * 64, "a" * 40)
         ml.fastest(self.d, "2026-12-23", known=self.known)
+        for day in (25, 28):
+            self.a_week(new, 5, day, text_check="FAIL:repeat")
         self.run_file(base, 4, 24)
         self.assertIn(f"-> {ml.ref_of(base)} (4.000 s vs 5.000 s", ml.fastest(self.d, "2027-01-06", known=self.known)[-1])
         self.assertEqual((self.runs_next(), new["earlier"]["ran_until"]), (base["sha256"], None))
