@@ -97,15 +97,23 @@ class MacFiles(MacSummary, unittest.TestCase):
         self.top.mkdir()
         self.enterContext(mock.patch.object(mac_times.table, "SUMMARY", str(self.top)))
 
-    def a_night(self, f, day, run, state, reason="the program stopped", job="complete", mac="Mac16,9", at="T01:00:00+00:00", base=None, name="week-this-mac", tasks=(ml.WEEK_TEXT,), **more):
-        """The folder of one night of a Mac's own week. state: of the row with this file, or one for each task; none where the night ended before it."""
+    def a_night(self, f, day, run, state, reason="the program stopped", job="complete", mac="Mac16,9", at="T01:00:00+00:00", base=None, name="week-this-mac", tasks=(ml.WEEK_TEXT,),
+                options="", beside=(), **more):
+        """The folder of one night of a Mac's own week. state: of the row with this file, or one for each task; none where the night ended before it.
+        beside: (file, state, reason) of the rows of other models in that night."""
         folder = self.top.parent / "raw" / f"{day}-cloud-{name}-mac"
         folder.mkdir(parents=True, exist_ok=True)
+
+        def a_job(base, state, file, rows, options=""):
+            ref = ml.catalog_id(file, ml.compiled_ids())
+            launches = [dict(row=f"mac {file['runtime']} {ref} {task} runs=4{options}", state=one, **({} if one == "measured" else {"reason": why})) for task, one, why in rows if one]
+            # what is too large, or too much for the week, is left out before any file is looked at
+            files = [] if state == "skipped" else [{"runtime": file["runtime"], "model_id": ref, "sha256": file["sha256"]}]
+            return {"base": base, "state": state, "launches": launches, "model_files": files}
         states = [state] * len(tasks) if isinstance(state, str) else state
-        launches = [dict(row=f"mac {f['runtime']} {ml.catalog_id(f, ml.compiled_ids())} {task} runs=4", state=one, **({} if one == "measured" else {"reason": reason}))
-                    for task, one in zip(tasks, states) if one]
         (folder / "SESSION.json").write_text(json.dumps({"run": run, "started": day + at, "mac": {"model": mac}, "jobs": [
-            {"base": base or self.m["base"], "state": job, "launches": launches}], **more}))
+            a_job(base or self.m["base"], job, f, [(task, one, reason) for task, one in zip(tasks, states)], options),
+            *(a_job(f"org/Other-{i}", "complete", file, [(ml.WEEK_TEXT, one, why)]) for i, (file, one, why) in enumerate(beside))], **more}))
         mac_times._runs.cache_clear()
 
     def front(self, runtime, task=ml.WEEK_TEXT, device="Mac16,9"):
@@ -493,7 +501,7 @@ class MacFiles(MacSummary, unittest.TestCase):
             return mac_times.runs_without_number(self.m, new, "2026-12-23")
         two, busy = ("2026-12-29", "0007", "failed"), "other programs used 3.1 processor cores"
         both, large = {"tasks": ml.TASKS["mac"]}, "too large for this Mac: 9.0 GB file, 8 GB memory"
-        free = "the file (9.0 GB) is larger than this Mac's free memory (3.0 GB), partly read from disk, and its trial run failed: "
+        trial = "the file (9.0 GB) is larger than this Mac's memory, partly read from disk, and its trial run failed: "
         for want, *nights in (
                 (1, two),
                 (1, two, ("2026-12-29", "0008", "failed", {"at": "T08:00:00+00:00"}), ("2026-12-29", "0009", "failed", {"at": "T15:00:00+00:00"})),     # started again
@@ -501,6 +509,7 @@ class MacFiles(MacSummary, unittest.TestCase):
                 (1, ("2027-01-03", "0007", "failed", {"at": "T20:00:00+00:00"}), ("2027-01-04", "0008", "failed")),     # started again after midnight, on a Monday
                 (1, ("2027-01-03", "0007", "left"), ("2027-01-04", "0007", "failed"), ("2027-01-03", "0006", "failed")),
                 (1, ("2027-01-01", "0007", "failed"), ("2027-01-05", "0007", "failed")),        # one run that goes on in the next week
+                (2, ("2027-01-01", "0007", "failed"), ("2027-01-05", "0007", "failed"), ("2027-01-08", "0008", "failed")),      # ... in which the next run begins
                 (2, two, ("2027-01-05", "0008", "failed")),
                 (2, ("2027-01-03", "0007", "failed"), ("2027-01-10", "0008", "failed")),
                 (0, ("2026-12-23", "0007", "failed"), ("2026-12-23", "0007", "failed")),                    # the day on which the list changed
@@ -510,10 +519,10 @@ class MacFiles(MacSummary, unittest.TestCase):
                 (1, ("2026-12-29", "0007", ("failed", "failed"), both)),
                 (1, ("2026-12-29", "0007", ("failed", "left out"), dict(both, reason="excluded"))),
                 (0, ("2026-12-29", "0007", "failed", {"tasks": (ml.WEEK_SHORT,)})),     # no task that gives a file its time
-                (0, ("2026-12-29", "0007", "left out", {"reason": "left out: 30 GB of files do not fit into what is left of the 200 GB of a week (disk_gb)"})),
+                (0, ("2026-12-29", "0007", "left out", {"reason": "left out: 30 GB of files do not fit into what is left of the 200 GB of a week (disk_gb)", "job": "skipped"})),
                 (1, ("2026-12-29", "0007", "left out", {"reason": large, "job": "skipped"})),
-                (1, ("2026-12-29", "0007", "left out", {"reason": free + "the runner ended with code 1"})),
-                (0, ("2026-12-29", "0007", "left out", {"reason": free + "macOS moved 300 MB of memory to the disk"})),
+                (1, ("2026-12-29", "0007", "left out", {"reason": trial + "the runner ended with code 1"})),
+                (0, ("2026-12-29", "0007", "left out", {"reason": trial + "macOS moved 300 MB of memory to the disk"})),
                 (0, ("2026-12-29", "0007", "", {"job": "left"})),                   # the night ended before this model
                 (0, ("2026-12-29", "0007", "failed", {"job": "left"})),             # ... or in the middle of it: the next night starts it again
                 (0, ("2026-12-29", "0007", "failed", {"f": other})),                # its list had another file
@@ -541,6 +550,72 @@ class MacFiles(MacSummary, unittest.TestCase):
             self.assertFalse(ml.fastest(self.d, "2027-01-06", notices=notes, known=self.known))
             self.assertEqual(self.runs_next(), new["sha256"])
             self.assertTrue(any(words in n for n in notes), (words, notes))
+
+    def test_a_night_counts_for_nothing_where_something_else_kept_the_number_away(self):
+        self.with_folders()
+        _, f = self.chosen()
+        one, two = [x for m in ml.load()["models"] for x in m["files"] if x["runtime"] == "llama.cpp" and m["id"] != self.m["id"]][:2]
+        mlx = next(x for x in self.m["files"] if x["runtime"] == "mlx-swift")
+        old = copy.deepcopy(f)
+        new = self.renew(f, "d" * 64, "a" * 40)
+        ml.fastest(self.d, "2026-12-23", known=self.known)
+
+        # the words as the week writes them
+        with mock.patch.object(this_mac.measured_files, "missing_volume", return_value="/Volumes/Models"), mock.patch.object(this_mac.compare, "snapshot", return_value=Path("/x")):
+            gone = this_mac.away([dict(new, ref=ml.ref_of(new))], lambda words: None)
+
+        def trial(memory, why="the program ended with code 137"):
+            """A file of 9 GB on a Mac with so much memory, 3 GB of it free."""
+            with mock.patch.object(this_mac.compare, "memory_bytes", return_value=memory * 1e9):
+                live = mock.Mock(mac=mock.Mock(read=lambda: mock.Mock(available=3e9)))
+                return f"{this_mac.Session.larger_than_free(live, mock.Mock(files=[dict(new, bytes=9e9)]), 'llama.cpp')}, and its trial run failed: {why}"
+        stop, both = "Library not loaded", dict(tasks=ml.TASKS["mac"])
+        all_stopped, one_runs = [(one, "failed", stop), (two, "failed", stop)], [(one, "failed", stop), (two, "measured", "")]
+        disk = "the disk with the file was not connected when its turn came"
+        held = "other programs held the memory when its turn came (the file (9.0 GB) is larger than this Mac's free memory (3.0 GB))"
+        broken = f"every file of this runtime stopped in that night ({stop})"
+        for weeks, why, state, night, *before in (
+                (2, "", "failed", {}),
+                (0, disk, "failed", dict(reason=gone)),
+                (0, disk, "left out", dict(reason=trial(8, gone))),
+                (0, held, "left out", dict(reason=trial(16))),
+                (0, held, "left out", dict(reason=trial(16, "macOS moved 300 MB of memory to the disk"))),
+                (2, "", "left out", dict(reason=trial(8))),
+                (2, "", "left out", dict(reason="too large for this Mac: 9.0 GB file, 8 GB memory", job="skipped", beside=all_stopped)),
+                (0, broken, "failed", dict(reason=stop, beside=[*all_stopped, (mlx, "measured", "")])),
+                (0, broken, "failed", dict(both, reason=stop, beside=all_stopped)),
+                (0, f"every file of this runtime stopped in that night ({trial(8, stop)})", "left out", dict(reason=trial(8, stop), beside=all_stopped)),
+                (2, "", "failed", dict(reason=stop, beside=one_runs)),
+                (2, "", "failed", dict(reason=stop, beside=[(mlx, "failed", stop)])),       # another runtime
+                (2, "", "failed", dict(reason=stop, beside=[(one, "failed", gone), (two, "disturbed", "other programs used 3.1 processor cores")])),     # they say nothing of the program
+                (2, "", "failed", dict(reason=stop, beside=[(one, "left out", trial(16)), (two, "left out", trial(8, "macOS moved 300 MB of memory to the disk"))])),
+                (2, "", ("failed", "failed", "measured"), dict(tasks=(*ml.TASKS["mac"], ml.WEEK_SHORT), reason=stop, beside=all_stopped)),      # the program runs with this file, on a short text
+                (0, broken, "failed", dict(reason=stop), all_stopped),      # alone in its night: the other nights of the same run know it
+                (2, "", "failed", dict(reason=stop), one_runs),
+                (2, "", "failed", dict(reason=stop, beside=[(one, "measured", "")]), all_stopped),      # its own night goes first
+                (0, broken, "failed", dict(reason=stop, beside=all_stopped), one_runs),     # as after an update of macOS between the two nights
+                (0, "", "left out", dict(reason="left out: 30 GB of files do not fit into what is left of the 200 GB of a week (disk_gb)", job="skipped")),
+                (0, "its newest night ran another content of the file", "failed", dict(f=old)),
+                (0, "", "failed", dict(f=next(x for x in self.m["files"] if x["runtime"] == "llama.cpp" and ml.passed(x) and x is not new))),       # another file of the model
+                (0, "", "failed", dict(options=" beside=b13642"))):     # the row of a release beside the pinned one says nothing of the pinned one
+            with self.subTest(weeks=weeks, why=why, state=state, night=night, before=before):
+                shutil.rmtree(self.top.parent / "raw", ignore_errors=True)
+                for monday, tuesday, run in (("2026-12-28", "2026-12-29", "0007"), ("2027-01-04", "2027-01-05", "0008")):
+                    if before:
+                        self.a_night(new, monday, run, "", job="left", beside=before[0])
+                    self.a_night(**{**dict(f=new, day=tuesday, run=run, state=state), **night})
+                self.assertEqual(mac_times.runs_without_number(self.m, new, "2026-12-23"), weeks)
+                self.assertEqual(mac_times.set_aside(self.m, new, "2026-12-23"), why)
+        # one week of the new content and one of the content before it are one. And it stays in the week, with the reason in its line
+        shutil.rmtree(self.top.parent / "raw")
+        self.a_night(new, "2026-12-29", "0007", "failed")
+        self.a_night(old, "2027-01-05", "0008", "failed")
+        self.assertEqual(mac_times.runs_without_number(self.m, new, "2026-12-23"), 1)
+        self.a_night(new, "2027-01-05", "0008", "failed", reason=stop, beside=all_stopped)
+        notes = []
+        self.assertFalse(ml.fastest(self.d, "2027-01-06", notices=notes, known=self.known))
+        self.assertTrue(any(f"it has no number yet, for {broken}, and the one of the earlier content stands for it" in n for n in notes), notes)
+        self.assertEqual(self.runs_next(), new["sha256"])
 
     def test_the_next_best_file_runs_where_the_earlier_content_is_not_the_best(self):
         self.with_folders()

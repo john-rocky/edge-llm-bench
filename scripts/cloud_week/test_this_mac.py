@@ -972,6 +972,16 @@ class WeekTest(unittest.TestCase):
         self.assertEqual((before["state"], after["state"], after["reason"]), (
             "measured", "failed", "LiquidAI/LFM3-1.7B-GGUF/LFM3-1.7B-Q8_0.gguf lies on a disk that is not connected"))
 
+    def test_a_disk_taken_away_before_the_trial_of_a_large_file(self):
+        self.size("LFM3-1.7B-Q8_0.gguf", 5)
+        self.memory = 8 * this_mac.GIB
+        self.mac.state = {"available": 4.4 * GB}
+        self.during = [(None, None, None)] * 3 + [(None, None, self.on_a_disk("LiquidAI/LFM3-1.7B-GGUF")[0])]
+        _, folder = self.go()
+        line = self.session(folder)["jobs"][1]["launches"][1]
+        self.assertEqual((line["state"], line["reason"]), ("left out", "the file (5.0 GB) is larger than this Mac's free memory (4.4 GB), partly read from disk, and its trial "
+                                                           "run failed: LiquidAI/LFM3-1.7B-GGUF/LFM3-1.7B-Q8_0.gguf lies on a disk that is not connected"), self.log)
+
     def test_a_disk_taken_away_after_the_plan(self):
         """Also on a Mac whose own disk has little room: the model is not given up after two nights, and comes when its disk is back."""
         self.free = 40 * GB

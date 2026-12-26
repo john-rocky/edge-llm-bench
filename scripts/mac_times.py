@@ -216,47 +216,92 @@ def columns(m, data=None):
             yield arm, task, front, group
 
 
-# A row that was left out because its file does not run on this Mac at all (mac_list.too_large, this_mac.trial). The other reasons are not the file's.
-DOES_NOT_RUN = re.compile(r"^too large for this Mac|its trial run failed: (?!macOS moved)")
+# What cloud_week writes of a row without a number: the file is too large for this Mac (mac_list.too_large), its disk was gone (this_mac.away), and a
+# file larger than the memory, or than what was free of it, ended in its trial run (larger_than_free and trial in this_mac).
+TOO_LARGE, NOT_THERE = "too large for this Mac", "lies on a disk that is not connected"
+TRIAL = re.compile(r"(.* is larger than this Mac's (free )?memory(?: \([^)]*\))?).*, and its trial run failed: (macOS moved)?")
 STARTED_AGAIN = 2       # days: a start within them is one more try of the same week, also from Sunday to Monday (AGAIN_S and MORE_TRIES in cloud_week/week.py)
 
 
-def _own_doing(row, in_summary):
-    """Did the file itself give no number in this row of a night? None where the row says nothing about the file."""
-    if row["state"] == "left out":
-        return True if DOES_NOT_RUN.search(row.get("reason") or "") else None
-    # A reply that cannot be used has a speed, and stands in the summary. Without it there, the night is not read yet.
-    return row["state"] == "failed" or row["state"] == "measured" and in_summary
+def _stopped(row):
+    """Did the program stop with this file, on a Mac that had the file and room for it?"""
+    trial = TRIAL.match(row["reason"])
+    return NOT_THERE not in row["reason"] and (row["state"] == "failed" or row["state"] == "left out" and bool(trial) and not (trial[2] or trial[3]))
+
+
+def _own_doing(row, sha, in_summary, program_runs):
+    """-> (did the file itself give no number in this row of a night? None where the row says nothing about the file, the reason where it was not the file).
+    sha: of the content that is asked about. program_runs: does the program run at all?"""
+    reason, state = row["reason"], row["state"]
+    if state == "left out" and reason.startswith(TOO_LARGE):
+        return True, ""
+    if not row["sha256"]:       # nothing was started
+        return None, ""
+    if measured_files.model_sha256(row["sha256"]) != measured_files.model_sha256(sha):
+        return False, "its newest night ran another content of the file"
+    if NOT_THERE in reason:
+        return False, "the disk with the file was not connected when its turn came"
+    if state == "disturbed":
+        in_use = reason.startswith(("other programs used", "macOS moved"))
+        return False, f"the Mac was in use when its turn came ({reason})" if in_use else f"its launches were set aside ({reason})"
+    if state == "left out" and (trial := TRIAL.match(reason)) and trial[2]:
+        return False, f"other programs held the memory when its turn came ({trial[1]})"
+    if _stopped(row):
+        return program_runs, "" if program_runs else f"every file of this runtime stopped in that night ({reason})"
+    # A measured row whose reply cannot be used stands in the summary. Without it there, the night is not read yet.
+    return None if state == "left out" else in_summary, ""
+
+
+def _weekly_nights():
+    """[(Mac, run, when it began, folder, [row])] of the nights of the weekly runs. A row: its model, runtime, file, task, state and reason, and the sha256 of
+    the file that ran, "" where none did. Without the rows of a release that ran beside the pinned one: they say nothing about the pinned one's program."""
+    out = []
+    for path in sorted((Path(table.SUMMARY).parent / "raw").glob("*-cloud-*-this-mac*-mac/SESSION.json")):
+        try:
+            session, rows = json.loads(path.read_text(encoding="utf-8")), []
+            for job in session["jobs"]:
+                ran = {(x["runtime"], x["model_id"]): x["sha256"] for x in job.get("model_files") or ()}
+                for line in job["launches"] if job["state"] in ("complete", "skipped", "failed") else ():
+                    _, runtime, ref, task, *options = line["row"].split()
+                    if not any(x.startswith("beside=") for x in options):
+                        rows.append(dict(base=job["base"], runtime=runtime, ref=ref, task=task, state=line["state"], reason=line.get("reason") or "", sha256=ran.get((runtime, ref), "")))
+            night = datetime.datetime.fromisoformat(session["started"]).astimezone(datetime.timezone.utc)
+            if "look" not in session:
+                out.append((session["mac"]["model"], session["run"], night, path.parent.name, rows))
+        except (OSError, ValueError, KeyError, TypeError):
+            continue
+    return out
 
 
 def _nights_of(m, f, since):
-    """{Mac: [(the first day of its run, the night, was it the file's own doing in each row?, why rows were set aside)]} of the weekly runs after the day
-    `since` in which this new content had its turn, the oldest night first. The Mac that chooses the files stands alone where it has numbers.
+    """{Mac: [(the first day of its run, the night, was it the file's own doing in each row?, else why not)]} of the weekly runs after the day
+    `since` in which this new content had its turn. The Mac that chooses the files stands alone where it has numbers.
     Only the folder of a night says why a row has no number, so a checkout without the folders has no night here."""
-    lines, ref, begun, nights = runs()[0], ml.catalog_id(f, ml.compiled_ids()), {}, collections.defaultdict(list)
+    lines, ref, weekly, found = runs()[0], ml.catalog_id(f, ml.compiled_ids()), _weekly_nights(), collections.defaultdict(list)
     there = {os.path.basename(p["a"]["campaign"]) for line in lines for p in line["every"] if table.weekly_mac(p["a"]) and matches(dict(line, stands=None, current=p), f)}
-    for path in (Path(table.SUMMARY).parent / "raw").glob("*-cloud-*-this-mac*-mac/SESSION.json"):
-        try:
-            session = json.loads(path.read_text(encoding="utf-8"))
-            run, night = (session["mac"]["model"], session["run"]), datetime.datetime.fromisoformat(session["started"]).astimezone(datetime.timezone.utc)
-            rows = [row for job in session["jobs"] if job["base"] == m["base"] and job["state"] in ("complete", "skipped", "failed")
-                    for row in job["launches"] if row["row"].split()[1:3] == [f["runtime"], ref] and row["row"].split()[3] in ml.TASKS["mac"]]
-        except (OSError, ValueError, KeyError, TypeError):
-            continue
-        if "look" in session:
-            continue
-        begun[run] = min(night, begun.get(run, night))
-        if rows and night.date().isoformat() > since:
-            own = [x for row in rows if (x := _own_doing(row, path.parent.name in there)) is not None]
-            nights[run[0]].append((night, run, bool(own) and all(own), next((row.get("reason") or "" for row in rows if row["state"] == "disturbed"), "")))
-    found = {mac: [(begun[run].date(), night, own, why) for night, run, own, why in sorted(x)] for mac, x in nights.items()}
-    return {CHOOSES: found.get(CHOOSES, [])} if any(line["device"] == CHOOSES for line in lines) else found
+    others = collections.defaultdict(list)
+    for mac, run, night, _, rows in weekly:
+        for row in rows:
+            if row["runtime"] == f["runtime"] and row["ref"] != ref and (row["state"] == "measured" or _stopped(row)):
+                others[mac, run, night].append(row["state"])
+                others[mac, run].append(row["state"])
+    for mac, run, night, folder, rows in weekly:
+        ours = [row for row in rows if (row["base"], row["runtime"], row["ref"]) == (m["base"], f["runtime"], ref)]
+        # With no other file of the runtime in the night, the other nights of the same run say whether the program runs. Alone, a file stops by itself.
+        beside = others[mac, run, night] or others[mac, run]
+        program_runs = not beside or "measured" in (*beside, *(row["state"] for row in ours))
+        said = [_own_doing(row, f["sha256"], folder in there, program_runs) for row in ours if row["task"] in ml.TASKS["mac"]]
+        if said and night.date().isoformat() > since:
+            own = [x for x, _ in said if x is not None]
+            begun = min(when for *one, when, _, _ in weekly if one == [mac, run])
+            found[mac].append((begun.date(), night, bool(own) and all(own), next((why for _, why in said if why), "")))
+    return {CHOOSES: found[CHOOSES]} if any(line["device"] == CHOOSES for line in lines) else found
 
 
 def runs_without_number(m, f, since):
     """In how many weeks a run of the Mac got no number of this new content by the file's own doing: the program stopped, or its reply cannot be used.
-    The caller knows that it has no number. A week counts once, however often it was started again. A night in which other programs used the Mac counts
-    for nothing, and neither does one that ended before this model's turn."""
+    The caller knows that it has no number. A week counts once, however often it was started again. A night counts for nothing where something else kept
+    the number away (_own_doing), and neither does one that ended before this model's turn."""
     most = 0
     for nights in _nights_of(m, f, since).values():
         weeks = []
@@ -268,11 +313,9 @@ def runs_without_number(m, f, since):
 
 
 def set_aside(m, f, since):
-    """Words for a new content whose launches did not count in the newest night that had its turn (quiet_mac.disturbed), "" where they did."""
+    """Why the newest night that had this new content's turn does not count against it, "" where it does."""
     nights = [night for found in _nights_of(m, f, since).values() for night in found]
-    why = max(nights, key=lambda x: x[1])[3] if nights else ""
-    in_use = why.startswith(("other programs used", "macOS moved"))
-    return why and (f"the Mac was in use when its turn came ({why})" if in_use else f"its launches were set aside ({why})")
+    return max(nights, key=lambda x: x[1])[3] if nights else ""
 
 
 def held(columns, files, current):

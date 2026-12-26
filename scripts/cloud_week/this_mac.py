@@ -870,6 +870,7 @@ class Session:
                             self.pinned(reason, env)
                             reason = self.trial(row, env, item.memory(runtime))
                         if reason:
+                            reason = away([f for f in item.files if f["runtime"] == runtime], self.say) or reason
                             item.out[runtime] = f"{notes[runtime]}, and its trial run failed: {reason}"
                 if reason := item.why_not(row):
                     job["launches"].extend({"row": r, "state": "left out", "reason": reason} for r in (row, twin) if r)
