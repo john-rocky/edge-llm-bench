@@ -344,7 +344,8 @@ Therefore:
   except for a model that heats the machine (the 30B class on a Mac): interleave there too.
 - **Cool down between launches** (tens of seconds for a 30B-class model on a Mac; §2's guard for warm campaigns). On Android the
   rest before a launch is the longer of its own and the one of the row that ran just before it: a large model's heat is the same
-  for whichever row follows. Between the passes of one launch only a phone's CPU rests (§16.2).
+  for whichever row follows. On a Mac and an iPhone the rows of one set rest alike: where one of their files is over 2 GB, all rest longer
+  (until 26 December 2026 only the row of that file did). Between the passes of one launch only a phone's CPU rests (§16.2).
 - **Publish every round**, so the reader can see the order effects that remain.
 - The first pass of a launch is out in any case (§16.1); what follows is about whole rounds. First-position cache effects are
   real too: the first run after another arm has pulled a multi-GB model through the page cache can read far below true

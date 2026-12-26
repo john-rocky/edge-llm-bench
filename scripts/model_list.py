@@ -92,7 +92,7 @@ TASKS = {"mac": ("long-context-1024-gen256", "native-benchmark-1024x256"),
          "android": ("long-context-1024-gen256",)}
 # A model's native_rows adds this task to the platform's weekly table: each runtime's own benchmark with the counts forced.
 NATIVE_TASK = "native-benchmark-1024x256"
-HEAVY_BYTES = 2_000_000_000  # a row of a larger file rests first
+HEAVY_BYTES = 2_000_000_000  # where one file of a set is larger, every row of the set rests longer first
 TURNS_BYTES = 12_000_000_000  # a set with a larger file runs in turns on the Mac: it heats the machine (methodology/fairness-rules.md)
 # sha256 of the normalized terms: Apache-2.0 from "terms and conditions for use" to "end of terms and conditions";
 # MIT from "permission is hereby granted" to the end
@@ -1026,7 +1026,9 @@ def pick(m: dict, s: str, runtime: str, backend: str = "gpu", platform: str | No
     What `./bench track` found out about the files of a processor goes before that (on_processor()); for the rows of a platform that can be a file
     with other bits. A file named in `choose` for this platform and set goes before all of them, if it passed too, also with other bits: a new content on
     the Hub can change them under the same name."""
+    named = {c["ref"] for c in chosen(m, s, platform)} if backend != "cpu" else set()
     candidates = members(m, s, runtime)
+    candidates += [f for f in m["files"] if f["runtime"] == runtime and ref_of(f) in named and f not in candidates]
     if not candidates:
         return None
     failed = broken_contents(m)
@@ -1044,9 +1046,8 @@ def pick(m: dict, s: str, runtime: str, backend: str = "gpu", platform: str | No
     found = on_processor(m, s, runtime, "cpu" if backend == "cpu" or (runtime, platform) == ("llama.cpp", "android") else "gpu").get("ref")
     if runtime == "litert-lm" and backend == "gpu" and files and any(x in files[0]["file"] for x in GPU_FORM.get(platform, ())):
         found = None    # the card names that form for the GPU of the pinned engine, and it was seen to load here
-    named = {c["ref"] for c in chosen(m, s, platform)} if backend != "cpu" else set()
     if platform:
-        files = [f for f in m["files"] if f["set"] != s and f["runtime"] == runtime and ref_of(f) in {found, *named} and passed(f) and f["sha256"] not in failed] + files
+        files = [f for f in m["files"] if f not in files and f["set"] != s and ref_of(f) == found and passed(f) and f["sha256"] not in failed] + files
     files.sort(key=lambda f: ref_of(f) != found)
     later = newer_files.behind(m)
     files.sort(key=lambda f: ref_of(f) in later)
@@ -1345,6 +1346,7 @@ def platform_rows(d: dict, platform: str, weekly: bool | None = None,
             lines += processor_notes(m, s, files)
             if held and native:
                 lines += [f"#   its other rows are in {m['rows_in']}"]
+            heavy = max(f["bytes"] for _, f, _ in arms) > HEAVY_BYTES     # rows that stand side by side rest alike
             for task in tasks:
                 forced = task.startswith("native-benchmark-")
                 for r, f, opts in arms:
@@ -1353,7 +1355,7 @@ def platform_rows(d: dict, platform: str, weekly: bool | None = None,
                     o = list(opts)
                     if platform == "android" and forced and r == "litert-lm":
                         o.append("regime=warm")  # the record from iteration 2 of one process (run_cell.py --regime warm)
-                    if f["bytes"] > HEAVY_BYTES:
+                    if heavy:
                         o.append("cooldown=60" if platform == "mac" else "cooldown=300")
                     if platform == "android" and r != "executorch":
                         o.append(f"file={f['file']}")
@@ -2308,15 +2310,15 @@ def week_rows(where: str, label: str, arms: dict, missing: dict[str, str], base:
             out += [row(a, WEEK_SHORT, "runs=4") for a in mine]
             out += [row(a, WEEK_FORCED, "runs=4", "cool-wait=30") for a in reversed(mine)]
     else:
+        rest = ["cooldown=60"] if max(f["bytes"] for f in arms.values()) > HEAVY_BYTES else []
         python = arms.get(("mlx-lm", ""))
         if python:
             order.remove(("mlx-lm", ""))
         for turn, task in enumerate((WEEK_FORCED, WEEK_TEXT, WEEK_SHORT)):
             at = turn % len(order)
-            out += [row(a, task, "runs=4", *(["cooldown=60"] if arms[a]["bytes"] > HEAVY_BYTES else [])) for a in order[at:] + order[:at]]
+            out += [row(a, task, "runs=4", *rest) for a in order[at:] + order[:at]]
             if python and task != WEEK_FORCED:
-                rest = " cooldown=60" if python["bytes"] > HEAVY_BYTES else ""
-                out.append(f"mac mlx-lm {python['repo']} {task} runs=3{rest} revision={python['revision']}")
+                out.append(" ".join(["mac", "mlx-lm", python["repo"], task, "runs=3", *rest, f"revision={python['revision']}"]))
     for r, why in missing.items():
         for place in (["backend=cpu"], ["backend=gpu"]) if (where, r) == ("android", "litert-lm") else ([],):  # its rows there name one
             out.append(" ".join([where, r, base, WEEK_FORCED, *place, f"exclude={re.sub(r'[^A-Za-z0-9]+', '-', why)}", *last, *native_prompt(r, WEEK_FORCED, "")]))

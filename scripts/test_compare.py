@@ -275,7 +275,7 @@ class CompareTest(unittest.TestCase):
         self.assertEqual([row.split()[1] for row in cells[1:]], ["litert-lm", "llama.cpp", "llama.cpp", "litert-lm", "litert-lm", "llama.cpp"] * 2)
         self.assertEqual(cells[1:], compare_starts.turn_rows([line for task in compare.TASKS for line in (
             f"mac litert-lm test/toy-litert/compiled-int8 {task} runs=4 cooldown=60 context-tokens=2048",
-            f"mac llama.cpp test/toy-gguf/toy {task} runs=4 context-tokens=2048")], 3))
+            f"mac llama.cpp test/toy-gguf/toy {task} runs=4 cooldown=60 context-tokens=2048")], 3), "one file is over 2 GB: both rest alike")
         matrix = self.work / "test.cells"
         matrix.write_text("\n".join(cells) + "\n")
         self.assertEqual(validate_cells.validate_file(matrix, require_anchor=True)[0], [])
@@ -645,13 +645,13 @@ class CompareTest(unittest.TestCase):
         with patch.object(compare, "submit_queue", return_value="queued") as submit:
             rc, output, error = self.cli("test/toy")
         self.assertEqual(rc, 0, error)
-        # One reference (54 s) and three rounds of 968 s each, then the margin and setup.
-        self.assertEqual(submit.call_args.args[0][submit.call_args.args[0].index("--hold-max") + 1], "3878")
+        # One reference (54 s) and three rounds of 1,028 s each, then the margin and setup.
+        self.assertEqual(submit.call_args.args[0][submit.call_args.args[0].index("--hold-max") + 1], "4103")
         self.assertIn("3 x (10s + 8s) (history)", output)
         self.assertIn("4 x (80s + 8s) (history)", output)
         self.assertIn("4 x (15s + 8s) (history)", output)
         self.assertIn("4 x (30s + 8s) (default)", output)
-        self.assertIn("Hold-max: 3878s", output)
+        self.assertIn("Hold-max: 4103s", output)
 
     def test_hold_estimate_from_real_qwen3_sitting(self):
         # real-run2/2026-12-22-compare-qwen3-0.6b-w4-8fc20f4c-mac:
@@ -894,7 +894,7 @@ class CompareTest(unittest.TestCase):
             str(self.repo / "scripts/run_mac_matrix.py"), str(plan / "compare.cells"),
             "--campaign", campaign.name, "--summary-dir", str(self.private_campaign() / "summary"), "--cleanup-staged"])
         self.assertEqual(cmd[cmd.index("--lane") + 1], "fixture-lane")
-        self.assertEqual(cmd[cmd.index("--hold-max") + 1], "4178")
+        self.assertEqual(cmd[cmd.index("--hold-max") + 1], "4403")
         # The queue numbers an entry only with a dry check: an env switch, the body word for word, the runner's --dry-run.
         body = cmd[cmd.index("--") + 1:]
         self.assertEqual(shlex.split(cmd[cmd.index("--dry-check") + 1]),
@@ -1549,8 +1549,8 @@ class CompareTest(unittest.TestCase):
         self.assertIn("test/toy with 8-bit weights, on this Mac: Apple M4 Max, 128 GB, macOS 27.0\n"
                       "  LiteRT-LM: toy.litertlm from test/toy-litert, 2100 MB\n", start)
         self.assertIn("  MLX is left out: fixture has no MLX file\n", start)
-        self.assertRegex(start, r"13 measurements, with a pause of 30 to 60 seconds .*\n.*\n.*\n"
-                                r"On a quiet Mac with an M4 Max this takes about \d+ minutes\. Allow up to 70 minutes on a slower Mac\.\n")
+        self.assertRegex(start, r"13 measurements, with a pause of 1 minute .*\n.*\n.*\n"
+                                r"On a quiet Mac with an M4 Max this takes about \d+ minutes\. Allow up to 74 minutes on a slower Mac\.\n")
         self.assertEqual([output.count(str(path)), start.count(str(path))], [2, 1])
         self.assertEqual(re.findall(r"^(\d+ of 13)  (.*)$", output, re.M)[1::3], [
             ("2 of 13", "LiteRT-LM reads a long text and writes an answer"),

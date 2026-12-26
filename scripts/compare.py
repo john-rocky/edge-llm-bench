@@ -648,16 +648,19 @@ def make_cells(model, selected, campaign, rounds=compare_starts.STARTS, native_p
             fields["chatTemplateThinking"] = model["thinking"]
         catalog.setdefault(runtime, []).append(fields)
     rows = []
+    # The compared files rest alike: as long as the longest rest of any of them, also of the list's row that one of them takes.
+    heavy = any(file["bytes"] > model_list.HEAVY_BYTES for file in selected) or any(" cooldown=60 " in row for row in tracked.values())
     for task in TASKS:
         for file in selected:
             extra = file["runtime"] in model_files.EXTRA_RUNTIMES
             if extra and task != compare_extra.TEXT:
                 continue
             if (file["runtime"], task) in tracked:
-                rows.append(tracked[file["runtime"], task])
+                row = tracked[file["runtime"], task]
+                rows.append(row.replace(" context-tokens=", " cooldown=60 context-tokens=") if heavy and " cooldown=" not in row else row)
                 continue
             options = ["runs=4", *(file["options"] if extra else [])]
-            if file["bytes"] > model_list.HEAVY_BYTES:
+            if heavy:
                 options.append("cooldown=60")
             options.append(f"context-tokens={CONTEXT if extra else context}")
             if "local" in file and not extra:

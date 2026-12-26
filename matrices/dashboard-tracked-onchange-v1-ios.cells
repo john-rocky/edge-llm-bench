@@ -156,11 +156,11 @@ ios mlx-swift mlboydaisuke/LFM2.5-1.2B-Thinking-MLX-w4h8 native-benchmark-1024x2
 #   litert-community/Hy-MT3-1.8B/Hy-MT3-1.8B_int8.litertlm revision df61635c9b4b content 3f85ee21ad6b
 #   tencent/Hy-MT3-1.8B-GGUF/Hy-MT3-1.8B-Q8_0.gguf revision 02969629feae content 03e246991a57
 #   mlboydaisuke/Hy-MT3-1.8B-MLX-w8 revision 6c570d246d60 content 29760e4a35be
-ios litert-lm litert-community/Hy-MT3-1.8B/Hy-MT3-1.8B_int8 long-context-1024-gen256 runs=4 context-tokens=2048
-ios llama.cpp tencent/Hy-MT3-1.8B-GGUF/Hy-MT3-1.8B-Q8_0 long-context-1024-gen256 runs=4 context-tokens=2048
+ios litert-lm litert-community/Hy-MT3-1.8B/Hy-MT3-1.8B_int8 long-context-1024-gen256 runs=4 cooldown=300 context-tokens=2048
+ios llama.cpp tencent/Hy-MT3-1.8B-GGUF/Hy-MT3-1.8B-Q8_0 long-context-1024-gen256 runs=4 cooldown=300 context-tokens=2048
 ios mlx-swift mlboydaisuke/Hy-MT3-1.8B-MLX-w8 long-context-1024-gen256 runs=4 cooldown=300 context-tokens=2048
-ios litert-lm litert-community/Hy-MT3-1.8B/Hy-MT3-1.8B_int8 native-benchmark-1024x256 runs=4 context-tokens=2048
-ios llama.cpp tencent/Hy-MT3-1.8B-GGUF/Hy-MT3-1.8B-Q8_0 native-benchmark-1024x256 runs=4 context-tokens=2048
+ios litert-lm litert-community/Hy-MT3-1.8B/Hy-MT3-1.8B_int8 native-benchmark-1024x256 runs=4 cooldown=300 context-tokens=2048
+ios llama.cpp tencent/Hy-MT3-1.8B-GGUF/Hy-MT3-1.8B-Q8_0 native-benchmark-1024x256 runs=4 cooldown=300 context-tokens=2048
 ios mlx-swift mlboydaisuke/Hy-MT3-1.8B-MLX-w8 native-benchmark-1024x256 runs=4 cooldown=300 context-tokens=2048
 
 # --- LFM3-VL-2B w8: no rows, the answer check has not run yet: litert-lm, llama.cpp, mlx-swift
@@ -262,11 +262,11 @@ ios mlx-swift mlboydaisuke/G9v3-3B-MLX-w8 native-benchmark-1024x256 runs=4 coold
 #   litert-community/G9v3-3B/G9v3-3B_int4.litertlm revision 36adfab474d2 content 2a34894a7241
 #   mlboydaisuke/edge-llm-bench-files/G9v3-3B/G9v3-3B-Q4_0-head-emb-Q8_0.gguf revision 9eddac9d55e9 content ab5742d09e4b
 #   mlboydaisuke/G9v3-3B-MLX-w4h8 revision fa041fae57d1 content 3419435aa7dc
-ios litert-lm litert-community/G9v3-3B long-context-1024-gen256 runs=4 context-tokens=2048
-ios llama.cpp mlboydaisuke/edge-llm-bench-files/G9v3-3B/G9v3-3B-Q4_0-head-emb-Q8_0.gguf long-context-1024-gen256 runs=4 context-tokens=2048
+ios litert-lm litert-community/G9v3-3B long-context-1024-gen256 runs=4 cooldown=300 context-tokens=2048
+ios llama.cpp mlboydaisuke/edge-llm-bench-files/G9v3-3B/G9v3-3B-Q4_0-head-emb-Q8_0.gguf long-context-1024-gen256 runs=4 cooldown=300 context-tokens=2048
 ios mlx-swift mlboydaisuke/G9v3-3B-MLX-w4h8 long-context-1024-gen256 runs=4 cooldown=300 context-tokens=2048
-ios litert-lm litert-community/G9v3-3B native-benchmark-1024x256 runs=4 context-tokens=2048
-ios llama.cpp mlboydaisuke/edge-llm-bench-files/G9v3-3B/G9v3-3B-Q4_0-head-emb-Q8_0.gguf native-benchmark-1024x256 runs=4 context-tokens=2048
+ios litert-lm litert-community/G9v3-3B native-benchmark-1024x256 runs=4 cooldown=300 context-tokens=2048
+ios llama.cpp mlboydaisuke/edge-llm-bench-files/G9v3-3B/G9v3-3B-Q4_0-head-emb-Q8_0.gguf native-benchmark-1024x256 runs=4 cooldown=300 context-tokens=2048
 ios mlx-swift mlboydaisuke/G9v3-3B-MLX-w4h8 native-benchmark-1024x256 runs=4 cooldown=300 context-tokens=2048
 
 # --- granite-4.0-micro w8 ---

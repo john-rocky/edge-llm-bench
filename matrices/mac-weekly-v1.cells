@@ -326,15 +326,15 @@ mac llama.cpp mlboydaisuke/edge-llm-bench-files/LFM2.5-2.6B/LFM2.5-2.6B-Q4_0-hea
 #   litert-community/G9v3-3B/G9v3-3B_int4.litertlm revision 36adfab474d2
 #   mlboydaisuke/edge-llm-bench-files/G9v3-3B/G9v3-3B-Q4_0-head-emb-Q8_0.gguf revision 9eddac9d55e9
 #   mlboydaisuke/G9v3-3B-MLX-w4h8 revision fa041fae57d1
-mac litert-lm litert-community/G9v3-3B native-benchmark-1024x256 runs=4 context-tokens=2048
-mac llama.cpp mlboydaisuke/edge-llm-bench-files/G9v3-3B/G9v3-3B-Q4_0-head-emb-Q8_0.gguf native-benchmark-1024x256 runs=4 context-tokens=2048
+mac litert-lm litert-community/G9v3-3B native-benchmark-1024x256 runs=4 cooldown=60 context-tokens=2048
+mac llama.cpp mlboydaisuke/edge-llm-bench-files/G9v3-3B/G9v3-3B-Q4_0-head-emb-Q8_0.gguf native-benchmark-1024x256 runs=4 cooldown=60 context-tokens=2048
 mac mlx-swift mlboydaisuke/G9v3-3B-MLX-w4h8 native-benchmark-1024x256 runs=4 cooldown=60 context-tokens=2048
-mac llama.cpp mlboydaisuke/edge-llm-bench-files/G9v3-3B/G9v3-3B-Q4_0-head-emb-Q8_0.gguf long-context-1024-gen256 runs=4 context-tokens=2048
+mac llama.cpp mlboydaisuke/edge-llm-bench-files/G9v3-3B/G9v3-3B-Q4_0-head-emb-Q8_0.gguf long-context-1024-gen256 runs=4 cooldown=60 context-tokens=2048
 mac mlx-swift mlboydaisuke/G9v3-3B-MLX-w4h8 long-context-1024-gen256 runs=4 cooldown=60 context-tokens=2048
-mac litert-lm litert-community/G9v3-3B long-context-1024-gen256 runs=4 context-tokens=2048
+mac litert-lm litert-community/G9v3-3B long-context-1024-gen256 runs=4 cooldown=60 context-tokens=2048
 mac mlx-swift mlboydaisuke/G9v3-3B-MLX-w4h8 short-chat runs=4 cooldown=60 context-tokens=2048
-mac litert-lm litert-community/G9v3-3B short-chat runs=4 context-tokens=2048
-mac llama.cpp mlboydaisuke/edge-llm-bench-files/G9v3-3B/G9v3-3B-Q4_0-head-emb-Q8_0.gguf short-chat runs=4 context-tokens=2048
+mac litert-lm litert-community/G9v3-3B short-chat runs=4 cooldown=60 context-tokens=2048
+mac llama.cpp mlboydaisuke/edge-llm-bench-files/G9v3-3B/G9v3-3B-Q4_0-head-emb-Q8_0.gguf short-chat runs=4 cooldown=60 context-tokens=2048
 
 # --- Nanbeige4.2-3B (Q4_K_M) w4e8: followed from release to release, not ranked between runtimes ---
 # From a Mac with 8 GB, 2.6 GB of files:

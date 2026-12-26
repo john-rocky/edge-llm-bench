@@ -396,6 +396,8 @@ def choose_cases(d: dict) -> None:
     f = next(f for f in m["files"] if f["file"] == gptq)
     f["set"] = "w4"         # the Hub has a new content of it with other bits
     eq([name(platform="mac"), name(platform="android"), ml.choose_errors(m)], [gptq, plain, []], "also after a new content changed its bits")
+    alone = {**m, "files": [x for x in m["files"] if x is f or x["runtime"] != "litert-lm"]}
+    eq([ml.pick(alone, "w4e8", "litert-lm", platform=p) for p in ("mac", "android")], [f, None], "and where it was the only one of its runtime")
     f["set"] = "w4e8"
     eq(ml.pick(m, "w8", "litert-lm", platform="mac")["file"], "MiniCPM5-2B_int8_v0200.litertlm", "and in its set only")
     q = copy.deepcopy(next(x for x in d["models"] if x["base"] == "Qwen/Qwen3-1.7B"))
@@ -1951,6 +1953,12 @@ def main() -> int:
     big.update(params_b=4.5, follow=[{"ref": f"{repo}/new_gpu.litertlm", "on": ["mac", "android"]}])
     eq(all("cooldown=300" in x for x in ml.follow_rows(big, "mac") + ml.follow_rows(big, "android") if x and not x.startswith("#")),
        True, "a followed file of a 3B model rests before each row")
+    for name in ("mac-weekly-v1", "dashboard-tracked-v1-mac", "dashboard-tracked-onchange-v1-mac", "dashboard-tracked-onchange-v1-ios",
+                 "dashboard-tracked-onchange-v1-android"):
+        for block in re.split(r"\n(?=# ---|# From a Mac)", (ml.ROOT / "matrices" / f"{name}.cells").read_text()):
+            rows = [x for x in block.splitlines() if x and not x.startswith("#") and " exclude=" not in x and " native-benchmark-20x128 " not in x]
+            rests = {next((o for o in x.split() if o.startswith("cooldown=")), "") for x in rows}
+            eq(len(rests) <= 1, True, f"{name}: the rows of one set rest alike: {block.splitlines()[0][:70] if block else ''} {sorted(rests)}")
     c2 = copy.deepcopy(d)
     heavy = next(m for m in c2["models"] if m["id"] == "gemma-4-26b-a4b-it")
     gpu_file = "litert-community/gemma-4-26B-A4B-it-litert-lm/gemma-4-26B-A4B-it-gpu"
