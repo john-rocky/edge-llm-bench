@@ -16359,6 +16359,36 @@
    }
   }
  },
+ "aacd912bc73adc07b6f1e52ca6abaf8de0deb9977aa72e5801681fcf23e5327a": {
+  "read_from": "mlboydaisuke/Qwen3-0.6B-LiteRT/Qwen3-0.6B_dynamic_wi8_afp32.litertlm",
+  "format": "litertlm",
+  "bpw": 8.027,
+  "tied_head": true,
+  "groups": {
+   "body": {
+    "weights": 440401920,
+    "bpw": 8.025,
+    "width": "8",
+    "widths": {
+     "8": 1.0
+    },
+    "forms": {
+     "INT8 per channel": 1.0
+    }
+   },
+   "embedding": {
+    "weights": 155582464,
+    "bpw": 8.031,
+    "width": "8",
+    "widths": {
+     "8": 1.0
+    },
+    "forms": {
+     "INT8 per channel": 1.0
+    }
+   }
+  }
+ },
  "ab211334af7a90d48f72c7e9b13dcc52a491f5236352797662e675433b19e079": {
   "read_from": "LiquidAI/LFM2.5-1.2B-Thinking-MLX-8bit",
   "format": "mlx",

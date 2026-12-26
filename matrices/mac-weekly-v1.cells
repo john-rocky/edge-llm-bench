@@ -523,7 +523,7 @@ mac llama.cpp mlboydaisuke/edge-llm-bench-files/Qwen3-4B/Qwen3-4B-Q4_0-pure.gguf
 mac mlx-lm mlx-community/Qwen3-4B-4bit short-chat runs=3 cooldown=60 revision=4dcb3d101c2a062e5c1d4bb173588c54ea6c4d25
 
 # Not in this list yet:
-#   Gemma 4 E2B: 1 of its LiteRT-LM files passed the answer check, but none is at the bits of a set this run compares (w4, w4e8, w4h8, w8)
+#   Gemma 4 E2B: its LiteRT-LM files passed the answer check, but none is at the bits of a set this run compares (w4, w4e8, w4h8, w8)
 #   MiniTranslator-2B: not chosen for the weekly run yet; give it a place with `week`
 #   MiniCPM5-15B-A2.5B: no LiteRT-LM file of it is in the model list; docs/model-list.md says which files `scripts/model_list.py add` takes
 #   Hy-MT3-1.8B: not chosen for the weekly run yet; give it a place with `week`
@@ -540,7 +540,7 @@ mac mlx-lm mlx-community/Qwen3-4B-4bit short-chat runs=3 cooldown=60 revision=4d
 #   LFM2.5-1.2B-JP-202606: not chosen for the weekly run yet; give it a place with `week`
 #   Qwen3.6 35B A3B: its LiteRT-LM files passed the answer check, but none is at the bits of a set this run compares (w4, w4e8, w4h8, w8)
 #   Gemma 4 31B: the answer check of its LiteRT-LM files has not run yet
-#   Gemma 4 E4B: 1 of its LiteRT-LM files passed the answer check, but none is at the bits of a set this run compares (w4, w4e8, w4h8, w8)
+#   Gemma 4 E4B: its LiteRT-LM files passed the answer check, but none is at the bits of a set this run compares (w4, w4e8, w4h8, w8)
 #   GLM-4.7-Flash: no LiteRT-LM file of it is in the model list; docs/model-list.md says which files `scripts/model_list.py add` takes
 #   LFM2.5-1.2B-JP: not chosen for the weekly run yet; give it a place with `week`
 #   LFM2-2.6B-Exp: not chosen for the weekly run yet; give it a place with `week`

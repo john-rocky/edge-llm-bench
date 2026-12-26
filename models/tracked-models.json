@@ -1514,6 +1514,26 @@
      }
     },
     {
+     "runtime": "litert-lm",
+     "repo": "mlboydaisuke/Qwen3-0.6B-LiteRT",
+     "file": "Qwen3-0.6B_dynamic_wi8_afp32.litertlm",
+     "revision": "29d39e53c74e79253ffce793c137cf5442dbfa2d",
+     "sha256": "aacd912bc73adc07b6f1e52ca6abaf8de0deb9977aa72e5801681fcf23e5327a",
+     "shards": 1,
+     "bytes": 622100480,
+     "set": "w8",
+     "answers": {
+      "cpu": {
+       "result": "pass",
+       "right": 4,
+       "usable": true,
+       "on": "Linux x86_64",
+       "date": "2026-12-26",
+       "record": "results/answer-check/2026-12-26/litert-lm__mlboydaisuke_Qwen3-0.6B-LiteRT_Qwen3-0.6B_dynamic_wi8_afp32.litertlm__cpu__2026-12-26T034208.564909.json"
+      }
+     }
+    },
+    {
      "runtime": "llama.cpp",
      "repo": "Qwen/Qwen3-0.6B-GGUF",
      "file": "Qwen3-0.6B-Q8_0.gguf",
@@ -1759,7 +1779,8 @@
     },
     "w8": {
      "litert-lm": [
-      "litert-community/Qwen3-0.6B/Qwen3-0.6B.litertlm"
+      "litert-community/Qwen3-0.6B/Qwen3-0.6B.litertlm",
+      "mlboydaisuke/Qwen3-0.6B-LiteRT/Qwen3-0.6B_dynamic_wi8_afp32.litertlm"
      ],
      "llama.cpp": [
       "Qwen/Qwen3-0.6B-GGUF/Qwen3-0.6B-Q8_0.gguf",
@@ -4477,6 +4498,15 @@
        "on": "Linux aarch64",
        "date": "2026-12-23",
        "record": "results/answer-check/2026-12-23/litert-lm__litert-community_LFM3-1.7B-LiteRT_LFM3-1.7B_int4_gpu_ekv2048.litertlm__cpu__2026-12-23T184358.499250.json"
+      },
+      "gpu": {
+       "result": "pass",
+       "right": 4,
+       "usable": true,
+       "thoughts": 2,
+       "on": "Darwin arm64",
+       "date": "2026-12-26",
+       "record": "results/answer-check/2026-12-26/litert-lm__litert-community_LFM3-1.7B-LiteRT_LFM3-1.7B_int4_gpu_ekv2048.litertlm__gpu__2026-12-26T103821.300913.json"
       }
      }
     },
@@ -10482,7 +10512,16 @@
      "shards": 1,
      "bytes": 2386877044,
      "set": null,
-     "answers": {}
+     "answers": {
+      "gpu": {
+       "result": "pass",
+       "right": 4,
+       "usable": true,
+       "on": "Darwin arm64",
+       "date": "2026-12-26",
+       "record": "results/answer-check/2026-12-26/litert-lm__litert-community_gemma-4-E2B-it-litert-lm_gemma-4-E2B-it-gpu.litertlm__gpu__2026-12-26T103746.664282.json"
+      }
+     }
     },
     {
      "runtime": "litert-lm",
@@ -11390,7 +11429,16 @@
      "shards": 1,
      "bytes": 3357796980,
      "set": null,
-     "answers": {}
+     "answers": {
+      "gpu": {
+       "result": "pass",
+       "right": 4,
+       "usable": true,
+       "on": "Darwin arm64",
+       "date": "2026-12-26",
+       "record": "results/answer-check/2026-12-26/litert-lm__litert-community_gemma-4-E4B-it-litert-lm_gemma-4-E4B-it-gpu.litertlm__gpu__2026-12-26T103750.298465.json"
+      }
+     }
     },
     {
      "runtime": "litert-lm",
@@ -11537,7 +11585,16 @@
      "shards": 1,
      "bytes": 5146800534,
      "set": "w4",
-     "answers": {},
+     "answers": {
+      "cpu": {
+       "result": "pass",
+       "right": 4,
+       "usable": true,
+       "on": "Darwin arm64",
+       "date": "2026-12-26",
+       "record": "results/answer-check/2026-12-26/mlx-swift__mlx-community_gemma-4-e4b-it-4bit__cpu__2026-12-26T103824.446780.json"
+      }
+     },
      "model_type": "gemma4"
     },
     {
@@ -14069,7 +14126,16 @@
      "shards": 1,
      "bytes": 6410108448,
      "set": "w4",
-     "answers": {}
+     "answers": {
+      "gpu": {
+       "result": "pass",
+       "right": 4,
+       "usable": true,
+       "on": "Darwin arm64",
+       "date": "2026-12-26",
+       "record": "results/answer-check/2026-12-26/litert-lm__litert-community_gemma-4-12B-it-litert-lm_gemma-4-12B-it-gpu.litertlm__gpu__2026-12-26T103755.115344.json"
+      }
+     }
     },
     {
      "runtime": "litert-lm",
@@ -14515,7 +14581,16 @@
      "shards": 1,
      "bytes": 16655429236,
      "set": "w4",
-     "answers": {}
+     "answers": {
+      "gpu": {
+       "result": "pass",
+       "right": 4,
+       "usable": true,
+       "on": "Darwin arm64",
+       "date": "2026-12-26",
+       "record": "results/answer-check/2026-12-26/litert-lm__litert-community_gemma-4-26B-A4B-it-litert-lm_gemma-4-26B-A4B-it-gpu.litertlm__gpu__2026-12-26T103805.323938.json"
+      }
+     }
     },
     {
      "runtime": "litert-lm",
