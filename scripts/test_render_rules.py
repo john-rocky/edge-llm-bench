@@ -3006,7 +3006,7 @@ class BandwidthRegistry(unittest.TestCase):
 
     def test_every_arm_of_the_windows_matrix_has_its_memory(self):
         cells = render_dashboard.load_cells(os.path.join(render_dashboard.ROOT, "matrices", "dashboard-windows-v1.cells"))
-        arms = {c["arm"] for c in cells}
+        arms = {c.get("base_arm", c["arm"]) for c in cells}      # a newer release beside the pinned one runs on the same processor
         self.assertIn("litert-lm-gpu-igpu", arms)
         self.assertEqual([arm for arm in sorted(arms) if not bench_common.bandwidth_ceiling(self.PC, arm)[0]], [])
 
@@ -3023,8 +3023,8 @@ class BandwidthRegistry(unittest.TestCase):
                "gemma-4-E4B-it.litertlm": 3659530240, "gemma-4-E2B-it_intel_PTL.litertlm": 2948333568}
         cells = render_dashboard.load_cells(os.path.join(render_dashboard.ROOT, "matrices", "dashboard-windows-v1.cells"))
         for c in cells:
-            file = c["opts"]["file"]
-            used = bench_common.bandwidth_utilization(10.0, c["arm"], c["model_id"], self.PC, "windows", file, "2026-11-10")
+            arm, file = c.get("base_arm", c["arm"]), c["opts"]["file"]
+            used = bench_common.bandwidth_utilization(10.0, arm, c["model_id"], self.PC, "windows", file, "2026-11-10")
             self.assertIsNotNone(used, (c["arm"], file))
             if file in ran:
                 self.assertEqual(used["artifact_bytes"], ran[file], (c["arm"], file))
