@@ -74,6 +74,7 @@ REASONS = (
     (r"more threads than cores", "cannot", "the runner here starts more threads than it gives cores"),
     (r"[Oo]ur own build\b", "maybe", "with the maker's own package"),
     (r"repeats one token as the prompt", "cannot", "one side's prompt repeats one token, and this model reads that faster than a text"),
+    (r"LiteRT-LM read a text on one side", "sitting", "both with a text as the prompt"),
     (r"inside one job on one phone of the lab", "sitting", "both in one job on one phone"),
     (r"clock ceiling", "sitting", "a start with a free clock, on record"),
     (r"the clock's ceiling fell", "maybe", "launches in which the clock's ceiling does not fall"),

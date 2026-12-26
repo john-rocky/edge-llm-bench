@@ -89,7 +89,7 @@ class Reasons(unittest.TestCase):
         asked = ["not_ranked", "_blocked", "_holds"]
         asked += {c.func.id for name in asked[:2] for c in ast.walk(functions[name]) if isinstance(c, ast.Call) and isinstance(c.func, ast.Name)}
         found = set()
-        for name in set(asked) & set(functions) - {"_state_note", "context_words", "place"}:       # they name a state, a length and a processor
+        for name in set(asked) & set(functions) - {"_state_note", "context_words", "place", "about_the_same"}:       # they name a state, a length, a processor and a distance
             for node in ast.walk(functions[name]):
                 if isinstance(node, ast.Call) and getattr(node.func, "attr", "") == "append" and node.args:
                     found.update(phrases(node.args[0]))
