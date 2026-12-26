@@ -30,6 +30,7 @@ import lab_pairs
 import public_files
 import render_leaderboard as judge
 import run_flags
+from colour_evidence import LOSS as LOST_COLOUR
 from row_colours import FILE_COLOURS, FileRowMarks
 import same_way
 from validate_cells import sampler_of
@@ -522,7 +523,7 @@ def fastest(row, metric):
     return _of_the_line(judge.fastest, row, metric) or (None, {})
 
 
-def marks(row, metric, runtimes=None):
+def marks(row, metric, runtimes=None, *, evidence=True):
     """The colours of a row's numbers and the notes beside them (row_colours.row_marks), by the names of row["cells"]. runtimes: the columns that the table
     shows, None = all of them. Older versions and builds outside releases keep their colour. Memory has no order and
     no colour here, because the programs do not hold their files in the same kind of memory (methodology/memory.md): it is grey where it is known to be
@@ -539,6 +540,7 @@ def marks(row, metric, runtimes=None):
                                {rt for rt, cell in visible.items() if older(cell) or cell["outdated"]})
     found = judge.row_marks(*where, line, metric, decimals((points[rt] for rt in cells), metric), forms=forms,
                             display_digits=lambda value: number_decimals(metric, value),
+                            spans={rt: span for rt, (_, span) in shown.items() if span}, evidence=evidence,
                             estimate={rt: value for rt, (value, span) in shown.items() if span and None in span},
                             unlike={rt: f"older version {version_name(x['current']['engine'])}" for rt, x in cells.items()
                                     if x["outdated"] and not judge.release_mark(x["current"]["a"])})
@@ -550,8 +552,44 @@ def marks(row, metric, runtimes=None):
         return found
     kept = {rt for rt, place in by_column.items() if place not in places}
     ranks = {rt: rank for rt, rank in found.marks.items() if rank == "grey" or rt in kept}
-    wide = marks(row, metric, kept).wide if found.wide and kept else None
+    wide = marks(row, metric, kept, evidence=evidence).wide if found.wide and kept else None
     return FileRowMarks(*found._replace(marks=ranks, wide=wide), (FILE_COLOURS, "; ".join(affected[place]["note"] for place in sorted(places))))
+
+
+def record_doubts(point, metric, said):
+    """Short notes for limitations of the records that gave this particular number."""
+    platform, arm, a = point["platform"], point["arm"], point["a"]
+    engine = judge._engine(arm)
+    launches = a["launch_records"][metric]
+    keys = {key for launch in launches for key in launch}
+    runs = [r for r in point["rows"] if (r.get("source") or "", r.get("source_record") or "") in keys]
+    count = sum(map(len, launches))
+    if 0 < count < 3 <= len(point["runs"]) and not re.search(r"too few (runs|starts)|fewer than \d+ (launches|counted passes)", said):
+        yield "Fewer than three runs timed this number"
+    if metric in ("prefill_tps", "ttft_ms") and engine in ("mlx-swift", "mlx-lm"):
+        ways = {judge._mlx_way(r) for r in runs}
+        app_steps = any(kind == 2 or kind == 3 and "+mlx-step-" in stamp for kind, stamp in ways)
+        if app_steps and "prompt step" not in said and "steps set by the test app" not in said:
+            yield "The test app chose MLX's prompt step size"
+        if "MLX_SDPA_D512_MIN_KL" not in said and any(
+                (expected := judge.mlx_variable(r["model_id"])) and expected not in (r.get("harness_stamp") or "")
+                for r in runs):
+            yield "MLX ran without today's attention setting"
+    if (engine, platform, metric) == ("onnxruntime-genai", "mac", "ttft_ms") and "clock started late" not in said:
+        if any(judge.prompt_clock.clock_of(r) == "prompt pass and first pick"
+               and (at := r.get("timestamp")) and at < "2026-12-23" for r in runs):
+            yield "The first-token clock started after setup"
+    if platform == "ios" and engine in ("onnxruntime-genai", "executorch") and judge.place(platform, arm) == "CPU":
+        if (a["slowed"] or max(a["fall"].values(), default=1) > 1) and not re.search(
+                r"slowed down|lost speed from pass to pass|did not hold its speed", said):
+            yield "Successive passes on this CPU lost speed"
+    if engine == "litert-lm" and judge._asked_length(a) == 2048 and judge.own_length(platform, (arm, a)) == 4096:
+        if "file is built for that length" not in said and "file for one length" not in said:
+            yield "This file needs a 4,096-token context"
+    if (engine, platform, metric) == ("llama.cpp", "ios", "ttft_ms") and "whole cache" not in said:
+        if any(judge.prompt_clock.as_the_test_app(r) and judge.prompt_clock.clock_of(r) == judge.prompt_clock.FIRST_TEXT
+               and "+llama-clear-cells" not in (r.get("harness_stamp") or "") for r in runs):
+            yield "The first-token clock included clearing the whole cache"
 
 
 def visible_marks(row, metric, runtimes=None):
@@ -561,12 +599,22 @@ def visible_marks(row, metric, runtimes=None):
     days = _two_sets(row, metric, original, runtimes)
     if days and found.note and found.note[0] == "measured in different sets of runs":     # one mark for both: the days say more
         found, days = found._replace(note=(days[0], found.note[1]), reasons=(days[0], *found.reasons)), None
-    found = found._replace(days=days)
-    if "eligible" not in row:
-        return found
-    note = found.note if not found.note or found.note[0] != "files of different bits" else None
-    notes = {rt: rest for rt, values in found.notes.items() if (rest := [pair for pair in values if pair[0] != "other bits"])}
-    return found._replace(note=note, notes=notes)
+    note, notes = found.note, dict(found.notes)
+    if found.files and not found.marks:      # the note about the files says why no colour stands there: a reason for one of them adds nothing
+        notes = {rt: rest for rt, values in notes.items() if (rest := [pair for pair in values if not LOST_COLOUR.search(pair[0])])}
+    if metric in judge.SPEEDS:
+        for rt, rank in found.marks.items():
+            if rank in ("best", "worst"):
+                point = row["cells"][rt]["current"]
+                existing = notes.get(rt, [])
+                said = " ".join(itertools.chain(*existing))
+                if words := list(record_doubts(point, metric, said)):
+                    notes[rt] = [*existing, *((word, word) for word in words)]
+    if "eligible" in row:
+        if note and note[0] == "files of different bits":
+            note = None
+        notes = {rt: rest for rt, values in notes.items() if (rest := [pair for pair in values if pair[0] != "other bits"])}
+    return found._replace(note=note, notes=notes, days=days)
 
 
 def two_days(row, metric, runtimes=None):
@@ -919,7 +967,7 @@ def _file_colours(row, others, since):
 
     def colours(metric, swaps):
         lines = {rt: dict(others[rt][index], current=point) for rt, (index, point) in swaps.items()}
-        return marks(dict(shown, cells={**cells, **lines}), metric)
+        return marks(dict(shown, cells={**cells, **lines}), metric, evidence=False)
 
     found = judge.file_colours(row["platform"], row["task"], front, candidates, (*SPEEDS, "ttft_ms"), figure, colours, since)
     out = {}

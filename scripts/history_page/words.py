@@ -8,7 +8,7 @@ import lab_pairs
 from names import own_build, version_name
 from regression_rule import MIN_SPREAD_SAMPLES, SPREAD_FLAG
 from render_leaderboard import START_DROP
-from standings import HEAD_TASK, HIGHER
+from standings import HEAD_TASK, HIGHER, number_decimals
 
 # metric: name, unit, unit in a narrow column
 METRIC = {"decode_tps": ("Decode", "tokens per second", "tok/s"), "prefill_tps": ("Prompt speed", "tokens per second", "tok/s"),
@@ -18,7 +18,7 @@ METRIC = {"decode_tps": ("Decode", "tokens per second", "tok/s"), "prefill_tps":
 def number(metric, value):
     if value is None:
         return "—"
-    if metric in ("ttft_ms", "mem_peak_mb") or value >= 100:
+    if number_decimals(metric, value) == 0:
         return f"{value:,.0f}"
     return f"{value:.1f}"
 

@@ -5755,7 +5755,14 @@ class HistoryPage(unittest.TestCase):
                 text = self.digest()[0]
             self.assertEqual((round(got), rounded(ends), rounded(times)), (value, span, time))
             # 1,295 is within 30 % of the engine's own 1,000, and not of the number up to the first output token
-            self.assertEqual((said, [few for few, _ in found.notes.get("LiteRT-LM", [])]), ({"LiteRT-LM": "r", "llama.cpp": "g"}, [judge.UNTIMED] * bool(span)))
+            self.assertEqual(said, {"LiteRT-LM": "-" if span else "r", "llama.cpp": "g"})
+            words = [few for few, _ in found.notes.get("LiteRT-LM", [])]
+            if span:
+                self.assertIn(judge.UNTIMED, words)
+                self.assertIn("LiteRT-LM, prompt speed: no red, because LiteRT-LM could be at "
+                              "1,000 tok/s (clock estimate). Time the first word.", words)
+            else:
+                self.assertFalse(words)
             self.assertRegex(text, rf"prompt speed (\(|LiteRT-LM ){'about ' * bool(span)}{value} (to|and llama.cpp) 1,295")
             page = html.unescape(self.page())
             tables = [t for t in page.split('<table class="log">')[1:] if t.startswith("<thead><tr><th>Run</th>")]
@@ -6938,6 +6945,50 @@ class HistoryPage(unittest.TestCase):
                 alike = bool(mine) == bool(theirs)       # where every runtime repeats itself the model does it, and the order stands
                 self.assertEqual(sorted(re.findall(r"class=\"[^\"]*(best|worst)\"", first)), ["best", "best", "worst", "worst"])
                 self.assertEqual("a reply repeats itself or does not address the question" in page, not alike)
+
+    def test_record_doubts_follow_the_measurements_and_keep_existing_notes(self):
+        def notes(platform, arm, metric, said="", *, stamp="", task=LONG, model="org/model",
+                  day="2026-12-22", clock="", total=1, recorded=True, fall=1, context=None, fixed=None):
+            run = {"platform": platform, "runtime": arm, "task": task, "model_id": model,
+                   "timestamp": day, "harness_stamp": stamp, "ttft_clock": clock,
+                   "source": "run.json", "source_record": "one"}
+            a = {"launch_records": {metric: [[("run.json", "one")]] if recorded else []},
+                 "slowed": {}, "fall": {metric: fall}, "contexts": [context] if context else []}
+            point = {"platform": platform, "arm": arm, "a": a, "rows": [run], "runs": [run] * total}
+            with unittest.mock.patch.object(judge, "own_length", return_value=fixed):
+                return list(standings.record_doubts(point, metric, said))
+
+        old_app = "2026-07-30-protocol-r4"
+        mlx = ("mac", "mlx-swift", "prefill_tps")
+        self.assertEqual(notes(*mlx, stamp=old_app, task=HEAD), ["The test app chose MLX's prompt step size"])
+        self.assertEqual(notes(*mlx, stamp=old_app + judge.MLX_STEP, task=HEAD), [])
+        self.assertEqual(notes(*mlx, task=HEAD, stamp=old_app, recorded=False), [])
+        model = "org/gemma-4-e2b"
+        self.assertEqual(notes(*mlx, stamp=old_app, model=model), ["MLX ran without today's attention setting"])
+        self.assertEqual(notes(*mlx, stamp=old_app + judge.mlx_variable(model), model=model), [])
+
+        ort = ("mac", "onnxruntime-genai-cpu", "ttft_ms")
+        clock = "prompt pass and first pick"
+        self.assertEqual(notes(*ort, clock=clock), ["The first-token clock started after setup"])
+        self.assertEqual(notes(*ort, clock=clock, day="2026-12-23"), [])
+        self.assertEqual(notes(*ort, clock=judge.prompt_clock.FIRST_TEXT), [])
+
+        iphone = ("ios", "executorch-xnnpack", "decode_tps")
+        self.assertEqual(notes(*iphone, fall=1.1), ["Successive passes on this CPU lost speed"])
+        self.assertEqual(notes(*iphone, "slowed down in this run", fall=1.1), [])
+        self.assertEqual(notes(*iphone), [])
+
+        llama = ("llama.cpp", "ttft_ms")
+        self.assertEqual(notes("ios", *llama, stamp=old_app), ["The first-token clock included clearing the whole cache"])
+        self.assertEqual(notes("ios", *llama, stamp=old_app + "+llama-clear-cells"), [])
+        self.assertEqual(notes("mac", *llama, stamp=old_app), [])
+
+        litert = ("mac", "litert-lm", "decode_tps")
+        self.assertEqual(notes(*litert, context="2048", fixed=4096), ["This file needs a 4,096-token context"])
+        self.assertEqual(notes(*litert, context="4096", fixed=4096), [])
+        self.assertEqual(notes(*litert, context="2048"), [])
+        self.assertEqual(notes(*litert, total=2), [])
+        self.assertEqual(notes(*litert, total=3), ["Fewer than three runs timed this number"])
 
     def test_a_version_whose_reply_repeats_itself_is_named_with_that_reason(self):
         loop = {"protocolFlags": ["text-repetition-loop"]}
@@ -8757,6 +8808,19 @@ class HistoryPage(unittest.TestCase):
         for got in (standings.marks(row, metric, two), standings.marks(without, metric), standings.marks(read, metric, two), standings.marks(standings.now(read), metric, two)):
             self.assertEqual((got.marks, got.files), ({"llama.cpp": "best", "ExecuTorch": "worst"}, None))
 
+    def test_a_row_without_colours_for_its_files_gives_no_second_reason(self):
+        """The note about the files says why no colour stands. That one of them would also fall for another reason is said only where the files leave them."""
+        lost = ("MLX, prompt speed: no green, because LiteRT-LM could be at 96 tok/s (clock estimate). Time the first word.", "the same with its records")
+        other = ("still getting faster", "still getting faster from pass to pass")
+        kept = standings.judge.RowMarks({"MLX": "best"}, (), {"MLX": [lost, other]}, None, {}, None)
+        row = {"platform": "mac", "task": "short-chat", "cells": {}}
+        for files, marks, want in ((None, {"MLX": "best"}, [lost, other]), ("the files", {}, [other])):
+            found = kept._replace(marks=marks) if files is None else standings.FileRowMarks(*kept._replace(marks=marks), files)
+            with unittest.mock.patch.object(standings, "marks", return_value=found), unittest.mock.patch.object(standings, "_two_sets", return_value=None), \
+                    unittest.mock.patch.object(standings, "record_doubts", return_value=[]), self.subTest(files=files):
+                row["cells"]["MLX"] = {"current": {}}
+                self.assertEqual(standings.visible_marks(row, "prefill_tps").notes, {"MLX": want})
+
     def test_a_speed_that_has_no_colour_of_its_own_depends_on_no_file(self):
         self.results.session("2026-12-23", [*self.TWO_FILES, ("llama.cpp-gpu", "b13368", 130, 1200), ("executorch-vulkan", "v1.5.1", 90, 800)], run="0001")
         row, = next(iter(news.compute(records.read(self.results.path))["tables"].values()))
@@ -8919,7 +8983,8 @@ class HistoryPage(unittest.TestCase):
         self.assertIn("  llama.cpp has no stored run of this test for: Qwen 3 0.6B on the CPU", self.last[1])
         self.results.session("2026-12-24", [("litert-lm-cpu", "v0.21.0", 20, 100), ("llama.cpp", "b13368", 20, 100)], run="0004")
         self.assertEqual(reply()[0][1:], [[0, 1, 0, 0], nothing, [2, 1, 0, 1]])
-        self.assertEqual(reply()[1:], (0, {"ahead": 2, "behind": 0, "about the same": 1}))
+        # The 8-bit LiteRT-LM file has a fixed 4,096-token context.
+        self.assertEqual(reply()[1:], (1, {"ahead": 2, "behind": 0, "about the same": 1}))
         # Different bits alone leave no mark. The order still names the kind.
         four = (("litert-community/Qwen3.5-0.8B", "Qwen3.5-0.8B_mixed48_h1024.litertlm"), ("bartowski/Qwen_Qwen3.5-0.8B-GGUF", "Qwen_Qwen3.5-0.8B-Q4_K_M.gguf"))
         self.results.session("2026-12-25", [("litert-lm-gpu", "v0.21.0", 100, 1000, {"source": four[0]}), ("llama.cpp-gpu", "b13368", 40, 400, {"source": four[1]})],

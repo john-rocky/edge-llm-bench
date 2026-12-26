@@ -2322,7 +2322,8 @@ class SameState(unittest.TestCase):
         line = {k: cell("mac", arm, (v - .1, v, v + .1), NATIVE) for k, arm, v in (("a", "mlx-swift", 400), ("b", "llama.cpp", 300), ("c", "litert-lm", 200), ("d", "mlx-swift", 100))}
         with patch.object(row_colours, "_known_of", lambda plat, task, one, other, *_: ("order", []) if "mlx-swift" in (one[0], other[0]) else ("numbers", [apart])):
             got = board.row_marks("mac", NATIVE, line)
-        self.assertEqual((got.marks, got.notes, got.note, got.pairs["b", "c"], got.reasons), ({"a": "best", "d": "worst"}, {}, None, "numbers", (sets,)))
+        self.assertEqual((got.marks, got.note, got.pairs["b", "c"], got.reasons), ({"a": "best", "d": "worst"}, None, "numbers", (sets,)))
+        self.assertEqual(got.notes, {k: [(state, "not timed in the same state")] for k in ("a", "d")})
         self.assertEqual(board.table_note({"A": row_(sets), "B": got}), ("The numbers in this table were measured in different sets of runs.", {}))
 
     def test_each_processor_has_its_own_colours(self):

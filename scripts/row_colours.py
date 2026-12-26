@@ -6,6 +6,7 @@ import itertools
 import re
 from fractions import Fraction
 
+import colour_evidence
 import prompt_clock
 import run_flags
 import widths
@@ -227,7 +228,8 @@ def row_legend(task="", device=""):
                 "the same run differs that much from launch to launch). ")
     return (same + "The colours read one build per runtime and processor. Green and bold means nobody is clearly faster. "
             "Red means nobody is clearly slower and every green number is clearly faster. "
-                    "A ※ leads to the reason below the table. Grey means the number is out of the comparison.")
+            "A colour stays only if it holds for every value the measurements here allow. "
+            "A ※ leads to the reason below the table. Grey means the number is out of the comparison.")
 
 
 # The page gives these builds a column of their own. An integrated GPU is a different processor.
@@ -272,7 +274,7 @@ def colour_forms(plat, task, line, ineligible=()):
 
 
 def row_marks(plat, task, line, metric="decode_tps", digits=2, outside=None, unlike=None, estimate=None, *,
-              forms=None, display_digits=None):
+              forms=None, spans=None, evidence=True, display_digits=None):
     """The colours of one row. Only numbers of one processor are held against each other. line: {key: (arm, arm_row result)}, every number that the
     row shows for this metric. estimate: {key: value}, the one number by which a prompt speed is painted whose first word was not timed and which the
     table prints as a range; without it such a number goes by ordered_number, never by its upper end.
@@ -297,7 +299,7 @@ def row_marks(plat, task, line, metric="decode_tps", digits=2, outside=None, unl
     outside, unlike, estimate = outside or {}, unlike or {}, {k: v for k, v in (estimate or {}).items() if v is not None}
     shown = {k: v for k, one in line.items() if metric in NUMBERS and (v := painted(plat, task, one, metric, estimate.get(k)))}
     precision = display_digits if display_digits is not None else digits
-    value = {k: Fraction(str(round(v, precision(v) if callable(precision) else precision) or v)) for k, v in shown.items()}
+    value = {k: colour_evidence.printed_value(v, precision) for k, v in shown.items()}
     forms = colour_forms(plat, task, line, outside) if forms is None else forms
     judged = board.settled(plat, task, {k: line[k] for k in value})
     why = {k: reason for k in judged if (reason := outside.get(k) or _wrong_itself(plat, task, judged[k], metric))}
@@ -307,7 +309,7 @@ def row_marks(plat, task, line, metric="decode_tps", digits=2, outside=None, unl
         if key not in why:
             rows[board.place(plat, line[key][0])].append(key)
     for where, keys in rows.items():
-        note_colours = set()
+        doubts, note_colours = {}, set()
         own = {k: ([(unlike[k], unlike[k])] if k in unlike else []) + _of_itself(plat, task, judged[k], metric, k in estimate) for k in keys}
         if len(keys) > 1:
             device = judged[keys[0]][1].get("device", "")
@@ -332,6 +334,20 @@ def row_marks(plat, task, line, metric="decode_tps", digits=2, outside=None, unl
                         if len(read) > 1 else {})
             colours = {k: colour for k, colour in sure.items() if colour and k in read}
             note_colours = set(colours)
+            if evidence and colours and len(read) > 1:
+                row_values = {k: value[k] for k in read}
+                measured, doubts = colour_evidence.collect(board, plat, task, where, {k: judged[k] for k in read},
+                                                          {k: colour_evidence.exact(shown[k]) for k in read}, metric, spans or {})
+                measured = colour_evidence.rounded_effects(measured, precision)
+                kept = colour_evidence.surviving(colours, row_values, measured, metric, percent)
+                for k, colour in colours.items():
+                    if k in kept:
+                        continue
+                    source, effect, point = colour_evidence.loss_witness(k, colour, row_values, measured, metric, percent)
+                    joint = sum(point[column] != v for column, v in row_values.items()) > 1
+                    own[k].append(colour_evidence.loss_note(column_name(k, judged), colour, column_name(source, judged),
+                                                            metric, precision, point[source], effect, joint))
+                colours = kept
             marks.update(colours)
             green = [k for k in read if colours.get(k) == "best"]
             if any(_better(value[k], value[o], metric, CLEAR) for k, o in itertools.permutations(green, 2)):
@@ -361,6 +377,18 @@ def row_marks(plat, task, line, metric="decode_tps", digits=2, outside=None, unl
                 if not whose:
                     left.append(w)
             (of_row if coloured else others).update(list(dict.fromkeys(left)))
+        row_words = {note_words(words) for words in of_row}
+        for k in keys:
+            if k not in marks:
+                continue
+            for words in dict.fromkeys(doubts.get(k, ())):
+                few = note_words(words)
+                already = {existing for existing, _ in own[k]}
+                if few in already or few in row_words:
+                    continue
+                if words.startswith("older version") and any(w.startswith("older version") for w in already):
+                    continue
+                own[k].append((few, words))
         notes.update({k: said for k, said in own.items() if said})
     for k, words in forms.items():
         if k in judged:
@@ -368,6 +396,10 @@ def row_marks(plat, task, line, metric="decode_tps", digits=2, outside=None, unl
     most = max(of_row, key=of_row.get, default=None)        # the reason that most pairs share, the first where several do
     reasons = tuple(dict.fromkeys(note_words(w) for w, _ in (*of_row.most_common(), *others.most_common())))
     return RowMarks(marks, why, notes, most and (note_words(most), most), pairs, wide, uncompared, reasons)
+
+
+def column_name(key, judged):
+    return key if isinstance(key, str) and key != judged[key][0] else board.runtime_name(judged[key][0])
 
 
 def table_note(rows, covered=None):

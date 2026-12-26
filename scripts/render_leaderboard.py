@@ -5086,6 +5086,8 @@ def arm_row(rows, include_cpu_capped=False, later=False, first=False):
     printed, first_step = prompt_clock.up_to_first_token_of_runs(_by_launch(
         p_launched, "prefill_tps", lambda r: prompt_clock.up_to_first_token(r, _first_steps) if fnum(r["prefill_tps"]) and
         run_flags.PROMPT_CLOCK_EARLY not in run_flags.row_flags(r) else None)) if prefill else (None, "")
+    shared_counts = {fnum(r.get("prompt_tokens")) for r in p_runs} if first_step == prompt_clock.ONE_CLOCK else set()
+    shared_tokens = int(next(iter(shared_counts))) if len(shared_counts) == 1 and None not in shared_counts else None
     # first tokens of two clocks never share a median: the clock of the newest run counts (2026-12-23)
     timed = [r for r in p_runs if fnum(r["ttft_ms"])]
     clock = prompt_clock.clock_of(max(timed, key=lambda r: r.get("timestamp") or "")) if timed else ""
@@ -5277,6 +5279,7 @@ def arm_row(rows, include_cpu_capped=False, later=False, first=False):
                                                                      "prefill_tps", next(iter(tasks)) if len(tasks) == 1 else "", p_runs[0].get("device", "")))
                          if prompt_shown and prompt_shown[2] > 1 else "",
         # what an order is read from (prompt_speed), how far it may truly be another, and what a reader is told about it
+        "shared_first_token_tokens": shared_tokens,
         "prefill_printed": printed, "first_step": first_step,       # ... and how the first step in it is known
         "prefill_ordered": ordered["value"], "prompt_ends": ordered["ends"], "prompt_words": ordered["words"],
         "ttft": ttft_number,

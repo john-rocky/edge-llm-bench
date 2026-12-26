@@ -663,6 +663,11 @@ class Colours:
 
     def html(self):
         """The notes under the table, after all its numbers were written."""
+        def marked_note(few, rows):
+            if ": no green, because " in few or ": no red, because " in few:
+                return f'※ <span class="withheld-colour">{esc(few)}</span> <small>{esc(rows)}</small>'
+            return f"※ {esc(few)}: {esc(rows)}"
+
         lines = [esc(said) for said in self.sentences]
         if self.clocks:
             lines.append(esc(self.clock_note()))
@@ -675,7 +680,7 @@ class Colours:
             for name, more in places:
                 together.setdefault(name, []).append(more[2:-1])
             said = ", ".join(self.name[name] + (f" ({', '.join(group)})" if all(group) else "") for name, group in together.items())
-            lines.append(f"※ {esc(few)}: {'every row' if every else esc(said)}")
+            lines.append(marked_note(few, "every row" if every else said))
         for few, rows in self.sides.items():
             if few == OTHER_FORM and not self.single and 2 * len(rows) > len(self.name):
                 others = [name for key, name in self.name.items() if key not in rows]
@@ -685,7 +690,7 @@ class Colours:
                 lines.append(esc(f"{lead}, {who} is {few}."))
                 continue
             named = (f"{self.name[name]} ({', '.join(group)})" for name, group in rows.items())
-            lines.append(f"※ {esc(few)}: {esc(', '.join(named))}")
+            lines.append(marked_note(few, ", ".join(named)))
         for (runtime, why), numbers in self.grey.items():       # a whole column: its runtime alone, not every model
             who = "" if set(numbers) == self.written[runtime] else f", {', '.join(dict.fromkeys(numbers.values()))}"
             lines.append(f"Grey, {esc(why)}: {esc(runtime + who)}")

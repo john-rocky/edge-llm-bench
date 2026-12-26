@@ -1753,22 +1753,32 @@ which counter sees what.
   where there is one, else from its newest set. If one combination changes one colour, that speed of the row has no green and no red. Grey stays, and a ※ at the
   model's name leads to the files and their numbers. The files in front, their numbers and the orders stay as they are, and folded rows keep their colours. A table that
   leaves a runtime out is read for the others alone.
-  - Green and bold: no other number of the row is faster by more than that. Numbers that are about the same are all green. The
-    bold print is for readers who cannot tell the colors apart.
-  - Red: no other number of the row is slower by more than that, and it is not about the same as a green number.
-  - No color: in between, or a ※ says why. A number that is about the same as a green one is never red.
-  - A small ※ says that the order cannot be stated with certainty. It stands once beside the name of the model when the reason
-    concerns the whole row (another day, not measured in the same way). It stands beside the number when the reason concerns
-    that number alone (other bits, a build of our own, other programs beside it, an older version of the runtime, a reply that
-    repeats itself, a run that heat slowed down). A short note right below the table gives the reason in a few words, with the
-    models it belongs to; for other bits it names both. A reason that holds for more than half of the rows of a table is said in
-    one sentence below it, with the exceptions, and not at the rows. A note that the colours depend on the file stays with the row.
-    On the results page a difference in bits alone adds no mark to a front row.
+  - Green and bold means nobody in the row is faster beyond the width. Red means nobody is slower
+    beyond the width and every green number is faster beyond it.
+  - A colour stays only if it holds for every combination of values the measurements here allow.
+    The evidence is for the same machine, processor, task and speed. A value is the middle of a whole
+    set of runs: one pass or one launch is no value of its own, because the width covers how far they
+    lie apart. A form trial uses the same content
+    and the release shown on its unchanged side. A paired state comparison uses runs that differ only
+    in the named state or condition, with neither run under a lowered clock. The printed number and
+    its own clock limits count at display precision, along with [bounds from its records](number-bounds.tsv)
+    and [directly measured endpoints](direct-colour-bounds.tsv). A companion anchor uses the same content,
+    release, task and state. If the prompt speed uses the clock to the first token, a change to that clock
+    changes both readings together. A reply count above the task budget supplies no reply-clock range.
+    A measured setting supplies one measured value. Separate corrections reach only as far
+    as the furthest one measured. If a fault can only slow a number down, the correction can only make it faster.
+  - A withheld colour leaves its number in ordinary type with a ※. The note below the table gives
+    the runtime, speed and value that can change the colour, and what run would settle it.
+    Where several readings must change together, it names the one farthest from the displayed value.
+    A doubt with no size measured here also gets a ※.
+  - A mark beside the model applies to the whole row. A mark beside a number applies to that number.
+    The note below the table names the models it belongs to. A reason shared by more than half the rows
+    may be stated once with its exceptions. A difference in file bits alone adds no mark to a front row.
   - Gray, and out of the colors, with the reason in a note below the table: the reply was broken (it is empty, it is no
     language, or it does not come from the question at all), or the number is known to belong to another file or to be another
     number than the row says. A gray number takes no color from the others.
   - A prompt speed that is only known as a range (LiteRT-LM where a run did not time its first step, 16.4) shows one estimate
-    inside that range in large type, marked "estimate", and is colored by it. The range and the engine's own number stand small
+    inside that range in large type, marked "estimate". The colour has to hold through the range. The range and the engine's own number stand small
     beside it. The estimate uses the first step that is usual for such a run. Where the run's own record says how long that step
     was at most, it uses this longest step; otherwise it is the usual step of that kind of device, processor and pass. Where the
     first step of the same file was timed in other launches on the same phone, it uses their median, and the page says "first

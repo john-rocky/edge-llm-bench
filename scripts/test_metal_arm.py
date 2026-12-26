@@ -319,6 +319,7 @@ class MetalArm(unittest.TestCase):
                    "dashboard_post.py": "the page's cells, made without them",
                    "beside_failures.py": "reads the saved failures of a release comparison, not speeds for the page",
                    "litert_weekly_pin.py": "asks whether a build has ever run on this backend",
+                   "colour_evidence.py": "reads by how much one state, text or setting differs from another, which such sets measure; it fills no cell",
                    "model_list.py": "identifies model files that have run on a Mac",
                    "other_repository.py": "combines complete records by campaign before readers select their rows",
                    "track.py": "lists the files of all stored runs",
