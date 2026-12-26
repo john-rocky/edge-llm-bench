@@ -32,6 +32,18 @@ COUNT_PATH = re.compile(r"\d{4}-\d{2}-\d{2}/[A-Za-z0-9][A-Za-z0-9._-]*\.jsonl")
 COUNT = 300
 ALL = 1319
 COUNTS = (COUNT, ALL)
+# What the words of a count may be: a file on the Hub, a program with its version, a system, a processor. A processor with a word
+# that is not here is refused until somebody has added the word.
+_VERSION = r"\d[\d.]*(-?(dev|rc|a|b|post)\d*)?"
+_CHIP = (r"(AMD|Apple|Intel(\(R\))?|Core(\((TM|tm)\))?|Xeon(\(R\))?|Atom(\(TM\))?|(Celeron|Pentium)(\(R\))?|Ryzen|RYZEN|EPYC(-(Rome|Milan|Genoa|Turin))?|Threadripper|"
+         r"PRO|Pro|Max|MAX\+?|Ultra|AI|HX|Gen|Gold|Silver|Bronze|Platinum|Extreme|CPU|Processor|w/|with|Radeon|Graphics|@|(Neoverse|Cortex)-[A-Z]\d{1,3}|"
+         r"i[3579]-(\d{3,5}[A-Z]{0,2}|\d{4}G\d|N\d{3})|[EWDNw][357]?-?\d{3,5}[A-Z]{0,2}|v\d|\d\dth|\d{1,3}-Cores?|\d\.\d{1,2}GHz|[A-Z]?\d{1,5}[A-Z]?(\d{1,2}|[A-Z])?[A-Z]?(-C)?)")
+# How a virtual machine names its processor, and how Windows does.
+_VIRTUAL = r"( \((Haswell|Broadwell|Skylake|Cascadelake|Icelake|SapphireRapids)(, (no )?(IBRS|TSX))*\))?"
+_WINDOWS = r"(Intel64|AMD64|ARMv8 \(64-bit\)) Family \d{1,3} Model [0-9A-F]{1,4} +(Stepping|Revision) +[0-9A-F]{1,4}(, (GenuineIntel|AuthenticAMD|Qualcomm Technologies Inc))?"
+WORDS = dict(ref=r"[A-Za-z0-9][\w.-]*(/[\w.()+ -]+){1,6}",
+             engine=rf"llama\.cpp version: {_VERSION} \((build \d{{1,6}}, commit )?[0-9a-f]{{7,40}}\)|litert-lm(-api-nightly)? {_VERSION}|mlx-lm {_VERSION} \(mlx {_VERSION}\)",
+             on=r"Linux (x86_64|aarch64)|macOS|Windows", machine=rf"{_CHIP}( {_CHIP}){{0,9}}{_VIRTUAL}|{_WINDOWS}")
 LIMIT = 2048
 RESULTS = ROOT / "results/school-maths"
 
@@ -106,6 +118,22 @@ def known_files(root):
     return known
 
 
+def known_names(root):
+    """The names of files that this checkout says where to fetch: a repository of the Hub, with its file where one file is the model."""
+    import public_files
+
+    models = Path(root) / "models"
+    files = [(f["repo"], f.get("file") or "") for model in json.loads((models / "tracked-models.json").read_text())["models"] for f in model["files"]]
+    files += [(x["repository"], x["file"]) for some in public_files.load(models / "public-files.tsv")[1].values() for x in some if x["grade"] == "1"]
+    return {name for repo, file in files for name in (repo, f"{repo}/{file}".rstrip("/"))}
+
+
+def named_for(count, name):
+    """Is this the name that publish() gives the file of such a count?"""
+    return re.fullmatch(re.escape(stem(count)) + rf"(__[0-9a-f]{{12}})?__{count['backend']}(__\d{{6}}\.\d{{6}})?" + (f"__gsm8k-{ALL}" if len(count["right"]) == ALL else "")
+                        + r"\.jsonl", name)
+
+
 def checked(data, known):
     """Read one public count and repeat the scoring from the pinned questions. Never accept extra fields."""
     def unique(pairs):
@@ -124,6 +152,8 @@ def checked(data, known):
     for key in ("ref", "runtime", "engine", "on", "machine", "date", "sha256", "reader_sha256"):
         if not isinstance(r[key], str) or not r[key].strip() or not r[key].isprintable():
             raise ValueError(f"missing or invalid {key}")
+        if key in WORDS and (len(r[key]) > 160 or not re.fullmatch(WORDS[key], r[key])):
+            raise ValueError(f"unexpected words in {key}")
     digest = r"[0-9a-f]{64}"
     if not re.fullmatch(digest, r["sha256"]) or r["sha256"] not in known:
         raise ValueError("unknown model file")

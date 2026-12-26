@@ -34,13 +34,13 @@ class Answers(unittest.TestCase):
         self.lines = []
         for obj, name, value in (
             (maths, "RESULTS", self.results), (asked, "ROOT", str(self.root)),
-            (maths, "computer", lambda: ("Computer", "Chip")), (maths, "room", lambda *a: 4096),
+            (maths, "computer", lambda: ("Linux x86_64", "Intel Xeon E5-2620 v3")), (maths, "room", lambda *a: 4096),
             (answers, "installed", lambda rt: "program"), (compare, "this_computer", lambda: compare.DEVICE),
             (answers.model_list, "compiled_ids", lambda: {}), (compare, "memory_bytes", lambda: 10**10),
             (compare, "source_of", lambda f: self.root), (answers, "page_lines", lambda: self.lines),
             (answers.model_list, "load", lambda: {"models": [{"files": self.files}]}),
             (answers, "selected", lambda args: [dict(f) for f in self.files if not args.runtime or f["runtime"] in args.runtime]),
-            (check.importlib.metadata, "version", lambda _: self.version), (check, "llama_version", lambda _: "version (build 1234)"),
+            (check.importlib.metadata, "version", lambda _: self.version), (check, "llama_version", lambda _: "version: 1.0 (build 1234, commit 1a2b3c4d5)"),
             (check, "reply_tokens", lambda c: 2048 if c.cut else 3),
             (check.socket, "socket", MagicMock()), (check.urllib.request, "urlopen", self.urlopen),
             (check.subprocess, "Popen", MagicMock()), (maths.time, "monotonic", lambda: self.clock),
@@ -63,7 +63,7 @@ class Answers(unittest.TestCase):
         asked.checked.cache_clear()
 
     def file(self, runtime, model, name):
-        return dict(runtime=runtime, model=model, ref="org/repo/" + name, repo="org/repo", file=name,
+        return dict(runtime=runtime, model=model, ref=("org/repo/" + name).rstrip("/"), repo="org/repo", file=name,
                     bytes=10**9, sha256=hashlib.sha256(name.encode()).hexdigest())
 
     def reply(self, prompt):

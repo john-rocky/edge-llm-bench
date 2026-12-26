@@ -25,6 +25,7 @@ import linux_engines as engines
 import linux_launch as cpu
 import linux_week as home
 import run_linux_week as week
+import school_maths
 import validate_cells
 import version_trigger
 
@@ -1209,8 +1210,9 @@ class CountTest(Home):
         self.entry["answers"] = {"hours": 8, "max_gb": 4}
         self.folder = self.result()
         self.name = self.folder.name + "-answers"
-        self.record = json.loads(next((engines.ROOT / "results/school-maths").glob("*/llama.cpp*.jsonl")).read_text())
-        self.rel = self.record["date"] + "/count.jsonl"
+        stored = next((engines.ROOT / "results/school-maths").glob("*/llama.cpp*.jsonl"))
+        self.record = json.loads(stored.read_text())
+        self.rel = self.record["date"] + "/" + stored.name
         self.path = "results/school-maths/" + self.rel
         # The stand-in host sends the report we give it, even a bad count with a matching digest.
         for rel in home.ANSWER_INPUTS:
@@ -1333,6 +1335,47 @@ class CountTest(Home):
         subject, paths = dashboard_post.results_commit(self.root, "HEAD")
         self.assertEqual(paths, {self.path})
         self.assertEqual(git("diff", "--cached", "--name-only"), "other")
+        # The post's own look at the commits it sends lets a count through, and only in a commit of counts alone.
+        self.assertIsNone(dashboard_post.ranks_runtimes(str(self.root), [git("rev-parse", "HEAD")]))
+        of = lambda tree, title: git("commit-tree", tree, "-p", "HEAD^", "-m", title)
+        self.assertIn("alone", dashboard_post.ranks_runtimes(str(self.root), [of("HEAD^{tree}", "Another title")]))
+        self.assertIn("alone", dashboard_post.ranks_runtimes(str(self.root), [of(git("write-tree"), subject)]))      # "other" is staged
+
+        def holding(text, path=self.path, mode="100644"):
+            """What the post says of a commit of counts, by its title and its path, that adds this entry."""
+            env = dict(os.environ, GIT_INDEX_FILE=str(self.temp / "entry"))
+            run = lambda *args, **more: subprocess.run(["git", *args], cwd=self.root, env=env, capture_output=True, text=True, check=True, **more).stdout.strip()
+            run("read-tree", "HEAD^")
+            run("update-index", "--add", "--cacheinfo", f"{mode},{run('hash-object', '-w', '--stdin', input=text)},{path}")
+            return dashboard_post.ranks_runtimes(str(self.root), [of(run("write-tree"), subject)])
+        text = (self.root / self.path).read_text()
+        self.assertIsNone(holding(text))
+        self.assertIn("plain files", holding("/Users/someone/secret", mode="120000"))
+        self.assertIn("does not accept", holding("LiteRT-LM is faster than llama.cpp\n"))
+        self.assertIn("this day", holding(text, self.path.replace(self.path.split("/")[2], "2027-02-03")))
+        with_words = lambda key, words: holding(json.dumps(dict(json.loads(text), **{key: words})) + "\n")
+        for key, words in (("ref", "/Users/someone/model"), ("engine", "llama.cpp is faster than LiteRT-LM"), ("engine", "litert-lm run by someone on a-computer.lan"),
+                           ("engine", "llama.cpp version: 1.2.0-dev (build 13368, commit 7b923e60a) on nas"), ("on", "my computer"), ("on", "Linux someone"),
+                           ("machine", "/home/someone"), ("machine", "someones-macbook"), ("machine", "someones-Apple-MacBook-Pro"), ("machine", "Intel-nas.lan"),
+                           ("machine", "Intel Xeon of someone"), ("machine", "AMD EPYC-Someone Processor"), ("machine", "Intel64 Family 6 Model anna Stepping mac1"), ("machine", "192.168.1.7"), ("machine", "Apple M4 Max nas01")):
+            self.assertIn("unexpected words in " + key, with_words(key, words), words)
+        for words in ("AMD Ryzen AI 9 HX 370 w/ Radeon 890M", "AMD Ryzen 7 5800X 8-Core Processor", "AMD EPYC 7B13", "Intel(R) Xeon(R) CPU E5-2650 v2 @ 2.60GHz",
+                      "Intel(R) Xeon(R) Platinum 8375C CPU @ 2.90GHz", "13th Gen Intel(R) Core(TM) i9-13900K", "Intel(R) Core(TM) Ultra 9 285K", "Apple M4 Max",
+                      "AMD Ryzen Threadripper PRO 5995WX 64-Cores", "Neoverse-N1", "11th Gen Intel(R) Core(TM) i7-1165G7 @ 2.80GHz", "AMD Ryzen 7 5700G with Radeon Graphics",
+                      "AMD RYZEN AI MAX+ 395 w/ Radeon 8060S", "Intel(R) Xeon(R) w5-2455X", "Intel(R) Xeon(R) 6975P-C", "Intel Xeon Processor (Skylake, IBRS)", "AMD EPYC-Milan Processor",
+                      "Intel64 Family 6 Model 183 Stepping 1, GenuineIntel"):
+            self.assertIsNone(with_words("machine", words), words)
+        for words in ("llama.cpp version: 5350 (1a2b3c4d)", "litert-lm-api-nightly 0.22.0.dev20261220", "mlx-lm 0.32.2 (mlx 0.32.5)"):
+            self.assertIsNone(with_words("engine", words), words)
+        self.assertIn("not named as its count", holding(text, self.path.replace(".jsonl", "-of-someone.jsonl")))
+        elsewhere = dict(json.loads(text), ref="mnt/home/someone/x.gguf")
+        name = school_maths.stem(elsewhere) + "__cpu.jsonl"
+        self.assertIn("where the counted file can be fetched", holding(json.dumps(elsewhere) + "\n", f"results/school-maths/{elsewhere['date']}/{name}"))
+        self.assertIn("not named as its count", with_words("ref", "org/any words"))
+        told = git("commit-tree", "HEAD^{tree}", "-p", "HEAD^", "-m", subject, "-m", "A second paragraph")
+        self.assertIn("no more than its title", dashboard_post.ranks_runtimes(str(self.root), [told]))
+        gone = git("commit-tree", "HEAD^^{tree}", "-p", "HEAD", "-m", subject)
+        self.assertIn("plain files", dashboard_post.ranks_runtimes(str(self.root), [gone]))
         # A later post can still send a count after the upstream branch moves.
         head, base = git("rev-parse", "HEAD"), git("rev-parse", "HEAD^")
         commits = [(head, subject, paths)]

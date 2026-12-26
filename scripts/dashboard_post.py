@@ -457,10 +457,15 @@ def ranks_runtimes(repo, commits):
             if why:
                 return why
             paths = sorted(commit_paths_changed(repo, sha))
-            if set(paths).intersection(renew_lines.TABLES) and not results_commit(repo, sha):
+            alone = results_commit(repo, sha)       # the tables and the counts of right answers each go out in a commit of their own
+            if set(paths).intersection(renew_lines.TABLES) and not alone:
                 return "only a separate renewal may commit the comparison tables"
             for path in paths:
                 if path in renew_lines.TABLES:
+                    continue
+                if alone and count_path(path):
+                    if why := count_fault(repo, sha, path):
+                        return why
                     continue
                 if os.path.dirname(path) != SUMMARY_REL and not re.match(r"results/raw/[^/]+/.", path):
                     return f"a post commits its runs and the summary alone ({path})"
@@ -2014,12 +2019,39 @@ BENCH_SUMMARY_SUFFIX = re.compile(
     r"; results/summary (?:rebuilt from the git index \(\d+ -> \d+ lines\)|rebuild deferred to the final replay commit)$")
 
 
-COUNT_SUBJECT = "Record school maths answers for the Linux CPU list"
+COUNT_SUBJECT = "Record counts of right answers"
 
 
 def count_path(path):
+    if not path.startswith("results/school-maths/"):
+        return None
     import school_maths
-    return path.startswith("results/school-maths/") and school_maths.COUNT_PATH.fullmatch(path.split("/", 2)[2])
+    return school_maths.COUNT_PATH.fullmatch(path.split("/", 2)[2])
+
+
+def count_fault(repo, sha, path):
+    """Why the count at `path` may not go out with the commit `sha`, else None: it is a new plain file, school_maths.py accepts what it holds, and the
+    message is the title alone."""
+    import school_maths
+    if git(repo, "show", "-s", "--format=%B", sha)[1].strip() != COUNT_SUBJECT:
+        return f"a post of counts says no more than its title ({path})"
+    rc, entry = git(repo, "--literal-pathspecs", "diff-tree", "--root", "-m", "-r", "--no-commit-id", "--no-renames", "--raw", sha, "--", path)
+    if rc != 0 or not re.fullmatch(r":000000 100644 0+ [0-9a-f]+ A\t[^\n]+\n?", entry):
+        return f"a post of counts adds plain files and changes none ({path})"
+    rc, data = git(repo, "show", f"{sha}:{path}")
+    try:
+        count = school_maths.checked(data.encode(), school_maths.known_files(repo))
+    except (ValueError, TypeError, KeyError) as e:
+        return f"school_maths.py does not accept this count ({path}: {short(str(e), 120)})"
+    if rc != 0 or count["date"] != path.split("/")[2]:
+        return f"the count does not belong to this day ({path})"
+    if not school_maths.named_for(count, os.path.basename(path)):
+        return f"the file is not named as its count ({path})"
+    if count["ref"] not in school_maths.known_names(repo):
+        return f"no table here says where the counted file can be fetched ({path})"
+    if any(puts_in_order(count[key]) for key in school_maths.WORDS):
+        return f"it puts runtimes in order, and this repository publishes no ranking ({path})"
+    return None
 
 
 def post_counts(top, paths, sw, args, row, tmp):
@@ -2031,7 +2063,7 @@ def post_counts(top, paths, sw, args, row, tmp):
         row["note"] = "held: the checkout needs a branch with no Git operation in progress"
         return 1
     index = os.path.join(tmp, "counts")
-    known = maths.known_files(top)
+    known, names = maths.known_files(top), maths.known_names(top)
     for words in (["read-tree", head], ["add", "--", *paths]):
         code, out = git(top, *words, index=index)
         if code:
@@ -2041,7 +2073,8 @@ def post_counts(top, paths, sw, args, row, tmp):
         if not path.is_file() or path.resolve() != path:
             raise Usage(f"expected a regular file at {rel}")
         code, data = git(top, "show", ":" + rel, index=index)
-        if code or maths.checked(data.encode(), known)["date"] != path.parent.name:
+        count = maths.checked(data.encode(), known)
+        if code or count["date"] != path.parent.name or not maths.named_for(count, path.name) or count["ref"] not in names:
             raise Usage(f"invalid count at {rel}")
         if rev(top, f"{head}:{rel}") and git(top, "diff", "--cached", "--quiet", head, "--", rel, index=index)[0]:
             raise Usage(f"will not replace {rel}")
