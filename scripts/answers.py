@@ -430,7 +430,7 @@ def differences(records, earlier=()):
 def run(files, args, deadline, directory, history=None):
     programs, left, counts = {}, [], {}
     done = 0
-    timed_out = False
+    failed = timed_out = False
     for model, group in itertools.groupby(files, lambda f: f["model"]):
         records = []
         for f in group:
@@ -452,6 +452,7 @@ def run(files, args, deadline, directory, history=None):
                 timed_out = True
                 left.append(f["ref"] + " (" + f["sha256"][:12] + ")")
             except Exception as exc:
+                failed = True
                 if history:
                     history.failed(f, programs[rt].engine if rt in programs else f.get("asset", {}).get("tag"), exc)
                 print(f"{f['ref']}: {type(exc).__name__}: {exc}", file=sys.stderr)
@@ -471,7 +472,9 @@ def run(files, args, deadline, directory, history=None):
         print("Time limit reached." if time.monotonic() >= deadline else "Too little time left to start or continue a count.")
     if left:
         print("Left to ask:\n  " + "\n  ".join(left))
-    return 0 if done or timed_out else 2
+    if failed:
+        return 1 if done else 2
+    return 0
 
 
 def arguments(argv):

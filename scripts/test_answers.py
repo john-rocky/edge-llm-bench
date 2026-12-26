@@ -544,6 +544,18 @@ class Answers(unittest.TestCase):
         with patch.object(answers, "installed", return_value=None):
             self.assertIn("no selected file can run here", self.command("small", code=2))
 
+    def test_missing_reports_errors_even_when_another_file_finishes(self):
+        self.lines = [self.line(file) for file in self.files]
+        record = {"right": "1" * 300, "cut": 0, "engine": "stand-in 1.0", "runtime": "litert-lm", "backend": "cpu"}
+        for outcomes, code in (((record, ValueError("broken file"), maths.OutOfTime()), 1),
+                               ((maths.OutOfTime(), ValueError("broken file"), maths.OutOfTime()), 2),
+                               ((maths.OutOfTime(),) * 3, 0)):
+            with self.subTest(code=code), patch.object(answers, "measure", side_effect=outcomes) as measure:
+                text = self.command("--missing", code=code)
+                self.assertEqual(measure.call_count, 3)
+                self.assertEqual("ValueError: broken file" in text, bool(code))
+                self.assertIn("Left to ask:", text)
+
     def test_missing_and_hours(self):
         big = self.file("llama.cpp", "Large-2B", "large")
         counted = self.file("litert-lm", "Small-1B", "counted")
