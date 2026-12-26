@@ -1526,11 +1526,21 @@ def last_lengths(out):
     return {}
 
 
+def in_waves(tree, lengths):
+    """The lists of TREE in two waves: those whose steps took less than SHORT seconds each by LENGTHS, in the order of the workflow, then
+    the others, the longest in front, so that none of the long ones begins last. A step without a length counts as the longest."""
+    took = [[lengths.get(title(tree.steps[number][1]), float("inf")) for number in numbers] for numbers in tree.lists]
+    waves = [[], []]
+    for numbers, seconds in zip(tree.lists, took):
+        waves[max(seconds) >= SHORT].append((-sum(seconds), numbers))
+    return [numbers for _, numbers in waves[0]], [numbers for _, numbers in sorted(waves[1], key=lambda one: one[0])]
+
+
 def check_trees(scratch, refs, directory, folder, at_once=1, lengths=None, leave=()):
     """Run the checks on every commit of REFS {"base": commit, part: commit, ...} of the repository SCRATCH, AT_ONCE steps at a time ->
     {name: its result}. What the base says tells which failures a part brings ("new_failures") and which were there before. They
-    run in two waves: first the steps that took less than SHORT seconds by LENGTHS (last_lengths), then the others, one without a
-    length among them. A part that is red in the first wave does not begin the second, and without a part main does not either.
+    run in two waves (in_waves): first the steps that took less than SHORT seconds by LENGTHS (last_lengths), then the others, one
+    without a length among them. A part that is red in the first wave does not begin the second, and without a part main does not either.
     The steps of LEAVE, by their titles, do not run, nor what stands in one list with them (in_order): the report names them."""
     release_road.clear_tmp()
     trees = {}
@@ -1543,12 +1553,9 @@ def check_trees(scratch, refs, directory, folder, at_once=1, lengths=None, leave
         trees[name].by_groups()
         trees[name].leave(set(leave))
     base, going = trees["base"], [tree for name, tree in trees.items() if name != "base"]
-
-    def short(tree, numbers):
-        return all((lengths or {}).get(title(tree.steps[number][1]), SHORT) < SHORT for number in numbers)
-    for first in (True, False):
-        run_trees([base, *going], STEP_LIMITS, at_once,
-                  {tree.name: [numbers for numbers in tree.lists if short(tree, numbers) == first] for tree in (base, *going)})
+    waves = {name: in_waves(tree, lengths or {}) for name, tree in trees.items()}
+    for wave in (0, 1):
+        run_trees([base, *going], STEP_LIMITS, at_once, {tree.name: waves[tree.name][wave] for tree in (base, *going)})
         written = written_records(directory)
         require(not written, f"a step of the checks wrote into a raw record, which all checkouts share: {', '.join(written[:3])}")
         # nothing else runs any more: first main's red steps run again, then what is red with a part alone

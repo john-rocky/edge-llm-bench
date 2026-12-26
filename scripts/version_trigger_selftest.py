@@ -2370,6 +2370,11 @@ if '--beside' in sys.argv:
             assert "fails only with it: : broken" in said and "fails only with it: : second" in said, said
         case("the checks that were short in the last request run first: a change that is red there does not begin the long ones")
         case("a step without a length is a long one, and what is red on main too does not end the checks")
+        steps = [("one", name) for name in ("a", "b", "c", "d", "new", "e", "f")]
+        lists = SimpleNamespace(steps=steps, lists=[[0], [1], [2, 3], [4], [5], [6]])
+        assert version_trigger.in_waves(lists, dict(a=29, b=30, c=2, d=400, e=5, f=300)) == ([[0], [5]], [[4], [2, 3], [6], [1]])
+        assert version_trigger.in_waves(lists, {}) == ([], [[0], [1], [2, 3], [4], [5], [6]])
+        case("of the longer checks the longest begins first, and one without a length before it")
         named = version_trigger.cases
         assert named(F, b"  FAIL week: s26-75: at 02:00, 3 of 4 in /tmp/a-1/x (got 5040)\nERROR: test_a (m.Case) (size=5)\nran 2\nFAILED (failures=1)\n") == {
             "week: s26-75: at #:#, # of # in <path>": 1, "test_a (m.Case)": 1}
