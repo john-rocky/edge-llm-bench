@@ -3035,10 +3035,60 @@ def old_program_cases(tmp, dj, now):
         program.write_bytes(b"another old program")
         ok(pending() == [], "old program: nor with another program that does not know the option")
         program.write_bytes(b"a new program\0--native-prompt\0")
-        ok(pending() == ["k", "n"], "old program: both parts are due again once the program knows the option")
+        ok(pending() == ["n"], "old program: once the program knows the option the part without rungs is due again; a rung is left to once_more.py")
         docs = [night(1, rung), night(1, whole)]
         ok(not any(doc.get("not_run") for doc in docs) and pending() == [], "old program: the new program measures the row, and the parts are done")
         ok(night_lacks(dj, docs[0], anchor), "old program: a set of runs that lost another row still covers no rung")
+
+
+def newer_program_firing_case(tmp, dj):
+    """The week of the committed schedule's Mac, all of it measured, the rows that ask for a text left out by an old program in every rung;
+    then a newer program: what the Mac's own firing puts into the timing queue."""
+    with open(os.path.join(ROOT, "ops", "dashboard-v1", "schedule.json"), encoding="utf-8") as fh:
+        schedule = json.load(fh)
+    dev = {k: v for k, v in schedule["devices"]["m4max"].items() if k != "release_sitting"}
+    schedule = {**schedule, "devices": {"m4max": dev}}
+    now = datetime.datetime(2099, 1, 7, 2, 0).astimezone()      # a Wednesday
+    docs, records, too_old = {}, [], []
+    for part in dj.device_parts(dev):
+        for f in part.get("rungs") or [part["cells"]]:
+            camp = f"results/raw/2099-01-06-dashboard-v1-m4max-{Path(f).stem.removeprefix('m4max-')}-mac"
+            rows = sorted(dj.measured_mac_rows(os.path.join(ROOT, f)))
+            old = [r for r in rows if part.get("rungs") and "native-prompt=text" in r]
+            too_old += [(part["tag"], camp)] * bool(old)
+            docs[camp] = {"platform": "mac", "cells": f, "admitted": True, "verdict": "PASS", "runner_exit": 0, "cells_expected": len(rows),
+                          "cells_with_records": len(rows) - len(old), "not_run": [dj.not_run.entry(r, "c", dj.not_run.TOO_OLD, "x") for r in old],
+                          **({"rung_rows": [r for r in rows if r not in old]} if part.get("rungs") else {})}
+            records.append({"campaign": camp, "platform": "mac", "device": dev["identifier"], "timestamp": "2099-01-06T09:00:00+00:00"})
+    folder = Path(tmp) / "newer-program-queue"
+    folder.mkdir()
+    (folder / "band_queue.py").write_text("")
+    program = folder / "yardstick"
+
+    def firing():
+        """(the open parts, what the firing says of the timing queue)"""
+        def tool(cmd, **_):
+            return argparse.Namespace(returncode=0, stdout="[]" if "--json" in cmd else "running: none\n", stderr="")
+        with mock.patch.object(dj, "read_session_json", lambda camp: docs.get(camp, {})), mock.patch.object(dj, "quiet_tools_dir", lambda: str(folder)), \
+                mock.patch.dict(os.environ, {"YS_BIN": str(program)}), mock.patch.object(dj.gone_runs, "nowhere", lambda *_: set()):
+            _, _, report = dj.resolve_device(schedule, "auto", now=now, rows=records, admitted={camp: True for camp in docs}, retakes={}, skip=(),
+                                             session_cells={camp: d["cells"] for camp, d in docs.items()}, session_gate={}, only="m4max")
+            with mock.patch.object(dj.subprocess, "run", tool):
+                return report[0].get("todo", []), dj.queue_sittings(schedule, report, True)
+    for name, text in (("an old program", b"\0--task\0"), ("a newer program", b"\0--task\0--native-prompt\0")):
+        program.write_bytes(text)
+        got = firing()
+        ok(too_old and got == ([], {}), f"newer program: with {name} the firing enters no part for a rung that lacks its text rows alone ({got})")
+    tag, camp = too_old[0]
+    again = camp.replace("2099-01-06", "2099-01-07")
+    docs[again] = {**docs[camp], "not_run": []}
+    records.append({**records[0], "campaign": again, "timestamp": "2099-01-07T00:30:00+00:00"})
+    got = firing()
+    ok(got == ([], {}), f"newer program: nor after the one more try gave no number ({got})")
+    del docs[again], records[-1]
+    docs[camp]["cells_with_records"] -= 1
+    got = firing()
+    ok(got[0] == [tag] and "would enter the timing queue" in got[1].get("m4max", ""), f"newer program: a rung that lacks another row too opens its part as before ({got})")
 
 
 def night_lacks(dj, doc, anchor):
@@ -3945,6 +3995,7 @@ def parts_cases(tmp, dj):
     rung_coverage_cases(tmp, dj, now)
     rung_sitting_cases(tmp, dj, now)
     old_program_cases(tmp, dj, now)
+    newer_program_firing_case(tmp, dj)
 
     # another cells file's session (a model-updates retake, 2026-12-20 05:42) covers no part once the
     # whole set is named; the whole set's own session and a hand run (no SESSION.json) still cover every part

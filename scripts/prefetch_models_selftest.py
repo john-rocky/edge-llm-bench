@@ -617,6 +617,12 @@ def once_more_test(root):
                 shutil.rmtree(again)
             (root / "results/raw/2026-12-22-dashboard-v1-m4max-k-r1-mac/SKIPPED.txt").write_text("CELL_NO_FILE mac llama.cpp org/own2 short-chat | x\n")
             assert named("23") == [], "a file that it lacked too is not here"
+            (root / "results/raw/2026-12-22-dashboard-v1-m4max-k-r1-mac/SKIPPED.txt").write_text("CELL_NO_FILE mac llama.cpp org/a short-chat | x\n")
+            come("a")
+            program.write_bytes(b"\0--task\0")
+            assert named("23") == [], "its file is here and its program still too old: that set would leave the text row out again"
+            program.write_bytes(b"\0--task\0--native-prompt\0")
+            assert named("23") == [f"k\t{rung}"], "every row can run"
     print("PASS a list that left rows out is named once more, when all their files are here, on a later day of the same week, for two tries; a rung whose program was too old, for one")
 
 

@@ -161,8 +161,9 @@ export LEG_MARK
 # Check the parent part for pending work when it is specified.
 if [ -n "${WEEKLY_MAC_CELLS:-}" ]; then
   [ -f "$WEEKLY_MAC_CELLS" ] || stop "cells file $WEEKLY_MAC_CELLS missing"
-  # a rung of a part: nothing to do once the part is done this week (a night session may have run it whole)
-  if [ -n "${WEEKLY_MAC_PART:-}" ] && [ "${WEEKLY_MAC_FORCE:-0}" != 1 ] && ! printf ' %s ' "$pending" | grep -q " $WEEKLY_MAC_PART "; then
+  # a rung of a part: nothing to do once the part is done this week (a night session may have run it whole),
+  # but one to be measured once more is left to once_more.py, which was asked above
+  if [ -z "$once_rows" ] && [ -n "${WEEKLY_MAC_PART:-}" ] && [ "${WEEKLY_MAC_FORCE:-0}" != 1 ] && ! printf ' %s ' "$pending" | grep -q " $WEEKLY_MAC_PART "; then
     log "rung of part $WEEKLY_MAC_PART, which is not pending this week (pending: ${pending:-none}): nothing to do"; exit 0
   fi
   jobargs=(--once --cells "$WEEKLY_MAC_CELLS" --suffix "$TAG" --no-retake)

@@ -8274,7 +8274,8 @@ def program_came(session):
 
 
 def rung_session_rows(session):
-    """The saved rows of an admitted, complete rung session, and those that its program was too old for, until a newer one is here."""
+    """The saved rows of an admitted, complete rung session, and those that its program was too old for. When a newer one is here the rung
+    alone is measured once more, by its own rule (scripts/weekly_mac/once_more.py), and its part is not open for that."""
     if session.get("verdict") in ("TIMEOUT", "DEVICE") or session.get("runner_exit") not in (None, 0):
         return set()
     expected, have = session.get("cells_expected"), session.get("cells_with_records")
@@ -8284,7 +8285,7 @@ def rung_session_rows(session):
     rows = session.get("rung_rows")
     if not isinstance(rows, list) or not all(isinstance(r, str) for r in rows):
         return set()
-    return set(rows) | (set() if program_came(session) else {canonical_cell_line(*parse_line(d["row"])) for d in old})
+    return set(rows) | {canonical_cell_line(*parse_line(d["row"])) for d in old}
 
 
 def part_sessions(parts, sessions, session_cells, whole=None):
@@ -8295,7 +8296,7 @@ def part_sessions(parts, sessions, session_cells, whole=None):
     only by a session of its own cells file: the weekly set's rows are not its rows. A rung session
     covers a current rung if it measured all its payload rows, even under a different name.
     Every rung must have coverage, at the oldest of their newest covering sessions.
-    A set of runs that left rows out for its old program covers no part once a newer program is here (program_came).
+    A set of runs of a whole part that left rows out for its old program does not cover it once a newer program is here (program_came).
     Other explicit cells files cover no part when `whole` is given.
     """
     by_file = {cells_key(p["cells"]): p["tag"] for p in parts}

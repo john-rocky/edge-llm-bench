@@ -286,7 +286,7 @@ for tag in $pending -- $again; do
       log "queued $rlabel hold_max $rhold: $(printf '%s' "$out" | tail -1 | cut -c1-160)"
       number_it "$out" "$rlabel"
     done
-    # the job calls the part open once a newer program is here; what is left of it is a list to be measured once more, which holds back no monthly list
+    # a part that is open only for a rung whose program was too old, and which lacks a model file too, holds back no monthly list
     [ "$once$lacked$open" != 010 ] || week_owes=$((week_owes - 1))
     continue
   fi

@@ -154,7 +154,8 @@ knows the option is here. Then `stack.sh` queues the rung once more, whole, by t
 above: on a later day of the same week, because a second set of runs on the first one's day would go
 into the first one's folder, and behind the week's own lists. One such try is made a week,
 whatever comes of it. After it the row comes with the next week's list. No monthly
-list waits for it.
+list waits for it. A rung that lacks a model file too is queued once every row of it can run:
+the files are here and the program knows the option.
 
 `part.sh` adds one line per part to `left-out.log` beside its log: the files with their
 reasons, the number of rows and the command that fetches them. For the morning check to
