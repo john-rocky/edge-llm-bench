@@ -638,6 +638,7 @@ def limit_checks(w):
                           (dict(base="skipped", beside="skipped", move="skipped"), "the request was made without checks")):
         put(w.folder, "request/REQUEST.json", {**request, "checks": {"move": None, **checks}})
         w.road("retry", NAME)
+        put(w.folder, "STATE.json", {**w.state, "checked": dict(base=request["base"], look=w.state.get("look", 0))})      # nothing has run since
         w.road("tick", rc=int(not words[0].isdigit()))
         assert words in w.ledger()[-1]["reason"] and not w.beside(), (words, w.ledger()[-1])
     # main is whole again: the patch is checked again there, and lands
@@ -3730,10 +3731,10 @@ def two_lengths(w, version):
           test ! -e broken || ! grep -q "beside={version}" matrices/android.cells
 """})
 
-    def by_length():
+    def by_length(seconds=100):
         request = read(w.folder / "request/REQUEST.json")
         for tree in request["checks"].values():
-            tree["took"] = [[step, 100 if step.startswith("echo run") else 1, 1] for step, *_ in tree["took"]]
+            tree["took"] = [[step, seconds if step.startswith("echo run") else 1, 1] for step, *_ in tree["took"]]
         put(w.folder, "request/REQUEST.json", request)
     return lambda: ran.read_text().count("run"), by_length
 
@@ -3760,6 +3761,82 @@ def short_first(w):
     (w.folder / "request/REQUEST.json").write_text("{")
     (later / "request/REQUEST.json").write_text("[]")
     assert rr.Road(str(w.top)).last_checked() is None
+
+
+@case()
+def long_ones_once(w):
+    """a long check that passed with the lines does not run again on a main that moves, however often; GitHub's run of it counts then"""
+    ran, by_length = two_lengths(w, NEW)
+    w.switch(beside_auto=True, push_bench=False)
+    w.tick()
+    first, whole = w.tip, read(w.folder / "request/REQUEST.json")["checks"]["beside"]
+    assert ran() == 3 and not w.beside()
+    by_length(300)
+    w.push({"docs/notes.md": "words\n"})
+    w.switch(push_bench=True)
+    run = on_github(w)
+    os.environ.update(w.env)
+    road, moved = rr.Road(str(w.top)), []
+    push = road.dp.push
+
+    def late(*args, **kw):          # main moves once more between the checks and the push
+        if not moved:
+            moved.append(w.push({"docs/notes.md": "other words\n"}))
+        return push(*args, **kw)
+    with mock.patch.object(road.dp, "push", late):
+        road.tick()
+    said, checked, words = w.state["pushes"][-1]["words"], w.state["checked"], git(w.origin, "show", "-s", "--format=%B", "main")
+    assert ran() == 3 and w.beside() == 3 and git(w.origin, "rev-parse", "main^") == moved[0] == checked["base"] and w.runs() == 3, (ran(), said)
+    assert [checked["beside"][key] for key in ("passed", "failed", "total")] == [whole[key] for key in ("passed", "failed", "total")], checked
+    assert checked["earlier"]["on"] == first and checked["earlier"]["checks"] == 1 and "left_out" not in checked["beside"], checked
+    assert f"{whole['passed']} of {whole['total']} checks passed (1 of the longer ones on {first[:9]}, before main moved)" in said, said
+    assert f"1 of the longer ones ran with these lines on an earlier commit, {first[:9]}." in words, words
+    # red with the lines on GitHub alone, twice: they go out, as for a check that could not run where the others ran
+    commit = w.tip
+    run(moved[0], ("linux", "success", ()))
+    run(commit, ("linux", "failure", ["the long one"]))
+    said = w.tick()
+    assert "is red, so GitHub runs the failed jobs once more: linux: the long one" in said and w.beside() == 3, said
+    run(commit, ("linux", "failure", ["the long one"]), attempt=2)
+    assert "is red, twice: linux: the long one" in w.tick() and w.beside() == 0
+
+
+@case()
+def long_ones_again(w):
+    """when a check spoke against the lines, all of them run again on the next main, the long ones too"""
+    ran, by_length = two_lengths(w, NEW)
+    w.push({"broken": ""})
+    w.switch(beside_auto=True)
+    assert "the checks speak against the new lines" in w.tick(1) and not w.beside()
+    before = ran()
+    by_length(300)
+    git(w.other, "rm", "-q", "broken")
+    commit(w.other, "Whole again")
+    git(w.other, "push", "-q", "origin", "HEAD:main")
+    w.tick()
+    assert ran() == before + 2 and w.beside() == 3 and "earlier" not in w.state["checked"], (before, ran(), w.state["checked"])
+
+
+@case()
+def newer_code(w):
+    """checks that go on while this checkout gets newer code go on to their end and are read: they do not begin a second time"""
+    text, wait = w.on_main(rr.WORKFLOW), f"      - run: |\n          : it waits\n          for i in $(seq 3000); do [ ! -e {w.temp}/wait ] && exit 0; sleep 0.2; done; exit 1\n"
+    here = text.index("      - ", text.index("    steps:\n"))
+    w.push({rr.WORKFLOW: text[:here] + wait + text[here:]})
+    (w.temp / "wait").write_text("")
+    w.switch(beside_auto=True)
+    os.environ.update(w.env)
+    with mock.patch.object(rr, "TICK_S", 1):
+        assert rr.main(["--root", str(w.top), "tick"]) == 0
+    name, newer = w.state["run"]["name"], w.temp / "release_road.py"
+    newer.write_bytes(Path(rr.__file__).read_bytes() + b"# a later commit\n")
+    with mock.patch.object(rr, "__file__", str(newer)):
+        with mock.patch.object(rr, "TICK_S", 1):
+            assert rr.main(["--root", str(w.top), "tick"]) == 0
+        assert w.runs() == 1 and w.state["run"]["name"] == name, w.state["run"]
+        (w.temp / "wait").unlink()
+        assert rr.main(["--root", str(w.top), "tick"]) == 0
+    assert w.beside() == 3 and w.runs() == 1, w.ledger()[-1]
 
 
 @case()
@@ -3935,9 +4012,16 @@ def main(half=0):
         return 0
     # each in a process and a folder of its own, some at a time
     from concurrent.futures import ThreadPoolExecutor
+
+    def one(name):
+        """A case takes its days from the one it began on: red, and midnight has passed meanwhile, it runs once more."""
+        while True:
+            day = datetime.date.today()
+            run = subprocess.run([sys.executable, "-B", __file__, name], stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, errors="replace")
+            if not run.returncode or datetime.date.today() == day:
+                return run
     with ThreadPoolExecutor(int(os.environ.get("ROAD_TESTS_AT_ONCE") or min(6, (os.cpu_count() or 2) + 1))) as pool:
-        runs = pool.map(lambda name: subprocess.run([sys.executable, "-B", __file__, name], stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
-                                                    text=True, errors="replace"), names)
+        runs = pool.map(one, names)
         failed = []
         for name, run in zip(names, runs):
             if run.returncode:

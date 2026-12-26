@@ -136,6 +136,8 @@ WANTED_HEAD = ("phone", "release", "until", "cells", "pinned", "beside", "why")
 WANTED_DAYS = 7, 14             # from a pair's first night; from the landing, for a pair without one
 ONLY_HERE = "refs/release-road/"        # commits that no other computer needs, kept from git's own cleaning
 ROUNDS = 4                      # how often one tick makes the patch again because main moved under it
+AGAIN_S = 300                   # when main moves behind the checks, those that took so long and passed do not run again before the push:
+#                                 GitHub runs all of them on the commit that lands, and one that the lines break there takes them out
 NIGHTS = 2                      # a phone's first nights that decide about the lines
 CI_DAYS = 2                     # so long after the push GitHub is asked for its own run of the commit
 PLACES = {"windows": "the Windows PC", "linux": "the Linux computer", "mac": "the Mac"}
@@ -621,7 +623,7 @@ def prepared(job, folder, bench, work, sh):
         vt.git(scratch, "apply", "--index", patch)
         ref = vt.commit(scratch, f"{name} beside twins again")
         results = vt.check_trees(scratch, {"base": job["base"], "beside": ref}, Path(work), result, job["at_once"],
-                                 vt.last_lengths(Path(work) / "whole"))
+                                 vt.last_lengths(Path(work) / "whole"), *([job["leave"]] if job.get("leave") else []))
         checks = dict(base=job["base"], patch=job["approved"], without=results["base"], beside=results["beside"])
         write(str(result / "CHECKS.json"), checks)
         hand_over(result)
@@ -805,6 +807,20 @@ def reds(checks):
         else:
             others.append(step)
     return chance, own, others
+
+
+def together(before, now):
+    """What all checks said when NOW left some of them out: these have their word from BEFORE, their last run."""
+    left, out = Counter(now["left_out"]), {}
+    of = lambda row: row["step"] if isinstance(row, dict) else row          # noqa: E731
+    for key in ("failed_steps", "new_failures", "unfinished", "unsteady", "untold", "on_main", "not_here", "near_limit"):
+        rows = [row for row in before.get(key, []) if of(row) in left] + now.get(key, [])
+        if rows or key in now:
+            out[key] = rows
+    took = sorted([row for row in before["took"] if row[0] in left] + now["took"], key=lambda row: -row[1])
+    total, failed, away = now["total"] + sum(left.values()), len(out["failed_steps"]), len(out.get("not_here", []))
+    return {**{key: value for key, value in now.items() if key != "left_out"}, **out, "took": took, "total": total, "failed": failed,
+            "passed": total - failed - away}
 
 
 def step_lists(text):
@@ -1492,11 +1508,12 @@ class Road:
             return tip
         return begun
 
-    def run(self, rel, tip, folder, approved=None):
-        """One preparation at TIP -> (END, the folder it brought back or None)."""
+    def run(self, rel, tip, folder, approved=None, leave=()):
+        """One preparation at TIP, without the checks that LEAVE names -> (END, the folder it brought back or None). One that has begun
+        goes on to its end under its own name, though this checkout has got newer code since."""
         on = rel.request.get("on") if approved else self.scope(rel)
         job = dict(runtime=rel.runtime, version=rel.version, round=rel.round, base=tip, at_once=self.paths["checks_at_once"], date=read(os.path.join(folder, "day.json")),
-                   on=on, over=self.over(rel, tip), approved=approved, checks=not rel.state.get("theirs"), look=rel.state.get("look", 0), url=self.git("remote", "get-url", "origin", what="the checkout has no origin").strip())
+                   on=on, over=self.over(rel, tip), approved=approved, **({"leave": leave} if leave else {}), checks=not rel.state.get("theirs"), look=rel.state.get("look", 0), url=self.git("remote", "get-url", "origin", what="the checkout has no origin").strip())
         with tempfile.TemporaryDirectory(prefix=f"{NAME}-") as tmp:
             for n in ("index.json", "upstream.json", "lengths.json", "programs.json"):
                 shutil.copyfile(os.path.join(folder, n), os.path.join(tmp, n))
@@ -1505,10 +1522,13 @@ class Road:
                 shutil.copyfile(last, os.path.join(tmp, "last.json"))
             shutil.copyfile(os.path.abspath(__file__), os.path.join(tmp, "road.py"))
             write(os.path.join(tmp, "job.json"), job)
-            made = rel.state.get("without") or {}
+            made, begun = rel.state.get("without") or {}, rel.state.get("run") or {}
             run = f"{rel.name}-{tip[:12]}-{sha(b''.join(open(os.path.join(tmp, n), 'rb').read() for n in sorted(os.listdir(tmp))))[:12]}"
             if made.get("commit") == tip:       # origin does not have it
                 self.git("bundle", "create", "-q", os.path.join(tmp, "base.bundle"), ONLY_HERE + rel.release, f"^{made['tip']}")
+            if begun.get("main") == tip and begun["name"] != run and any(
+                    place.name == begun.get("on") and place.look(begun["name"]) != "absent" for place in self.places(rel)):
+                run = begun["name"]
             place = self.begin(rel, tip, run, tmp, self.places(rel))
         if (rel.state.get("run") or {}).get("name") != run:
             rel.save(run=dict(name=run, since=time.time(), on=place.name, main=made["tip"] if made.get("commit") == tip else tip), full=None)
@@ -1526,7 +1546,7 @@ class Road:
                 if not own:
                     raise Waits(f"{words}; all of them begin again when it is free")
                 self.events.append(f"{words}; all of them begin again on {self.host_words}")
-                return self.run(rel, tip, folder, approved)
+                return self.run(rel, tip, folder, approved, leave)
             if isinstance(found, dict):
                 break
             if found == "gone":
@@ -1628,6 +1648,8 @@ class Road:
         more = [n for n in self.patched(rel) if n not in SWITCH_BUILDS and not (n.startswith("matrices/") and n.endswith(".cells"))]
         if more:
             return f"it changes {', '.join(more)} too"
+        if (rel.state.get("checked") or {}).get("look", 0) != rel.state.get("look", 0):
+            return None         # they spoke against the lines: they run again before anything lands (land), and this is asked once more then
         found = self.checks_pass(rel)
         with tempfile.TemporaryDirectory(prefix=f"{NAME}-") as tmp:
             path, base = self.path(tmp) / "workflow.yml", (rel.state.get("checked") or {}).get("base") or rel.request["base"]
@@ -1708,15 +1730,29 @@ class Road:
             builds = {n: added_builds(self.show(tip, n), self.show(commit, n), registry_key(n, rel.runtime)) for n in SWITCH_BUILDS
                       if self.show(tip, n) != self.show(commit, n)}
             if self.send(rel, commit, tip, "landed", by=by, lines=rel.request["beside"]["twins"], builds=builds,
-                         checks=f"{found['passed']} of {found['total']}", not_here=found.get("not_here", []), on_main=reds(found)[1]):
+                         checks=f"{found['passed']} of {found['total']}", **({"earlier": checked["earlier"]} if checked.get("earlier") else {}),
+                         not_here=found.get("not_here", []), on_main=reds(found)[1]):
                 return
         raise Held(f"main moved {ROUNDS} times while the change was made ready")
 
+    def passed_long(self, rel):
+        """What every check said the last time -> (dict(without, beside), those that took AGAIN_S or longer and passed, or were red by
+        chance). None of them while a check speaks against the lines: then all run again."""
+        checked, made = rel.state.get("checked") or {}, rel.request["checks"]
+        said = dict(without=checked.get("without") or made.get("base"), beside=checked.get("beside") or made.get("beside"))
+        if not all(isinstance(side, dict) for side in said.values()) or self.vt.red_checks(
+                dict(checks=dict(base=said["without"], beside=said["beside"])), "beside"):
+            return said, []
+        _, own, others = reds(said["beside"])
+        odd = {*own, *others, *said["without"]["failed_steps"], *(step for side in said.values() for step in side.get("not_here", []))}
+        return said, [step for step, seconds, _ in said["beside"].get("took", []) if seconds >= AGAIN_S and step not in odd]
+
     def again(self, rel, tip):
-        """The patch made again at TIP from the same inputs: its checks there when it is the same, else a new request."""
+        """The patch made again at TIP from the same inputs: its checks there when it is the same, else a new request. The long checks
+        that have passed do not run once more: main can move faster than they end."""
         t0, tip = time.monotonic(), self.made_at(rel, tip)
-        approved = rel.request["beside"]["sha256"]
-        end, back = self.run(rel, tip, os.path.join(rel.folder, "inputs"), approved)
+        approved, (said, leave) = rel.request["beside"]["sha256"], self.passed_long(rel)
+        end, back = self.run(rel, tip, os.path.join(rel.folder, "inputs"), approved, leave)
         if not back:
             raise Waits(f"main moved, and now {end['why']}")
         if end["kind"] == "request":
@@ -1727,6 +1763,11 @@ class Road:
             raise Held("the checks that came back are of another commit or patch")
         shutil.copyfile(os.path.join(back, "checks-beside.txt"), os.path.join(rel.folder, f"checks-beside-{tip[:9]}.txt"))
         shutil.rmtree(back)
+        if left := checks["beside"].get("left_out"):
+            before, of = rel.state.get("checked") or {}, {one: step for step, ones in checks["beside"].get("groups", {}).items() for one in ones}
+            checks["earlier"] = dict(on=(before.get("earlier") or {}).get("on") or before.get("base") or rel.request["base"],
+                                     checks=len(left), steps=sorted({of.get(name, name) for name in left}))
+            checks.update({side: together(said[side], checks[side]) for side in said})
         rel.state["checked"] = dict(checks, look=rel.state.get("look", 0))
         rel.did("checked again", base=tip, minutes=round((time.monotonic() - t0) / 60))
 
@@ -1809,6 +1850,8 @@ class Road:
                        "lines and their numbers do not change. This takes the lines out again:\n"
                        f"python3 scripts/release_road.py drop {rel.release}\n"
                        f"Checks on this change: {checks['passed']} passed, all: {checks['total']}.\n"
+                       + (f"{rel.state['checked']['earlier']['checks']} of the longer ones ran with these lines on an earlier commit, "
+                          f"{rel.state['checked']['earlier']['on'][:9]}.\n" if (rel.state.get("checked") or {}).get("earlier") else "")
                        + ("CI runs those that need another computer.\n" if checks.get("not_here") else "")
                        + ("Some are not steady, with the lines or without.\n" if reds(checks)[0] else "")
                        + ("The others fail without it too.\n" if any(reds(checks)[1:]) else ""))
@@ -2036,6 +2079,7 @@ class Road:
         red = f"{plural(len(mains), 'check')} {'is' if len(mains) == 1 else 'are'} red on main itself: {'; '.join(mains)}"
         said = (f"{plural(facts['lines'], 'line')} that run{'s' if facts['lines'] == 1 else ''} it beside the pin went onto main ({commit}) by "
                 f"{facts['by']}, {facts['checks']} checks passed"
+                + (f" ({facts['earlier']['checks']} of the longer ones on {facts['earlier']['on'][:9]}, before main moved)" if facts.get("earlier") else "")
                 + (f", {len(facts['not_here'])} cannot run on this computer: {'; '.join(facts['not_here'])}" if facts.get("not_here") else "")
                 + (f"; {red}" if mains else "")
                 + f"; `python3 scripts/release_road.py drop {rel.release}` takes them out"
@@ -2645,7 +2689,7 @@ class Road:
         """Why GitHub's own run of the commit that brought the lines takes them out again, or None. It is read at every tick for CI_DAYS,
         until it says enough. One red step of a single run can be chance, and the other computers' steps were green here before the
         push. So the lines go out only for a step of a job that runs on a Mac, or one that could not run where the checks ran (a computer
-        without PowerShell), that is known to be green on the commit before, and that is
+        without PowerShell) or ran there on an earlier commit alone (AGAIN_S), that is known to be green on the commit before, and that is
         red again when GitHub runs it once more. For whatever else is red they stay and a person is told, once; without an answer they
         stay too, and the evening says so. A job that was cancelled or never began is no answer: the run of a later commit counts then,
         and what is red there is of the lines only when nothing but results came in between. Without one GitHub is asked to run that job
@@ -2697,7 +2741,8 @@ class Road:
         before = self.ran(repo[1], self.dp.rev(self.top, f"{commit}^"))
         unknown, why = {job for job, _ in before["silent"]}, {}         # {a red step: why it takes nothing out, "" when it may}
         others = read_of != commit and self.moved(commit, read_of)
-        only_there = names_on_github(self.show(commit, WORKFLOW) or "", landed.get("not_here") or ())
+        only_there = names_on_github(self.show(commit, WORKFLOW) or "",
+                                     [*(landed.get("not_here") or ()), *(landed.get("earlier") or {}).get("steps", ())])
         for step in found["red"]:
             why[step] = ("red on the commit before too" if step in before["red"] else "not a Mac's job" if step[0] not in found["mac"] and step[1] not in only_there else
                          "other commits came in between" if others else

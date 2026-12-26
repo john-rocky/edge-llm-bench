@@ -1248,6 +1248,7 @@ class Tree:
         self.ended = threading.Event()      # the run was told to end (run_trees): no step begins any more
         self.known = {}     # main: the cases of a step that is red without the part each time (cases)
         self.whole = set()  # main: the steps of these that named all that is red in them, each time (says_all)
+        self.left_out = []  # the steps that are not to run (leave)
         # a Python of the steps' own, as a CI job has one: what a step installs stays in it, and never reaches this computer's. Its pip
         # takes ten seconds to make, so only for steps that use it; a Python without ensurepip (Debian's own package) lends its pip
         own_pip = importlib.util.find_spec("ensurepip") and any("-m pip " in step for _, step in self.steps)
@@ -1296,6 +1297,12 @@ class Tree:
             else:
                 steps.append((job, step))
         self.steps, self.lists = steps, in_order(steps)
+
+    def leave(self, titles):
+        """The lists that hold a step of TITLES do not run."""
+        out = [numbers for numbers in self.lists if titles & {title(self.steps[number][1]) for number in numbers}]
+        self.lists = [numbers for numbers in self.lists if numbers not in out]
+        self.left_out = [number for numbers in out for number in numbers]
 
     def near(self, number):
         """What a step used of a limit that it has come close to (NEAR), in words, or ""."""
@@ -1435,9 +1442,11 @@ class Tree:
         lines += [f"took {seconds} s, {busy} s of processor time: {step}" for step, seconds, busy in took[:3]]
         near = [{"step": title(self.steps[n][1]), "used": used} for n in sorted(self.done) for used in [self.near(n)] if used]
         lines += [f"close to a limit: {row['step']}: {row['used']}" for row in near]
-        total, waiting = len(self.done), len(self.steps) - len(self.done)
+        total, waiting = len(self.done), len(self.steps) - len(self.done) - len(self.left_out)
         if waiting:
             lines.append(f"not begun: {waiting} longer checks, as shorter ones are red")
+        left = [title(self.steps[number][1]) for number in self.left_out]
+        lines += [f"left out: {step}" for step in left]
         passed = total - len(failed) - len(not_here)
         lines.append(f"checks: {passed} passed, {len(failed)} failed, {f'{len(not_here)} cannot run here, ' if not_here else ''}{total} total")
         text = "\n".join(lines) + "\n"
@@ -1447,7 +1456,7 @@ class Tree:
         return dict(passed=passed, failed=len(failed), total=total, log=log.name if log else None, failed_steps=failed,
                     took=took,
                     **({"new_failures": new} if main else {}), **({"not_begun": waiting} if waiting else {}),
-                    **{key: rows for key, rows in (("unfinished", unfinished), ("unsteady", unsteady), ("untold", untold),
+                    **{key: rows for key, rows in (("left_out", left), ("unfinished", unfinished), ("unsteady", unsteady), ("untold", untold),
                                                ("on_main", on_main), ("not_here", not_here), ("near_limit", near),
                                                ("groups", self.groups)) if rows})
 
@@ -1517,11 +1526,12 @@ def last_lengths(out):
     return {}
 
 
-def check_trees(scratch, refs, directory, folder, at_once=1, lengths=None):
+def check_trees(scratch, refs, directory, folder, at_once=1, lengths=None, leave=()):
     """Run the checks on every commit of REFS {"base": commit, part: commit, ...} of the repository SCRATCH, AT_ONCE steps at a time ->
     {name: its result}. What the base says tells which failures a part brings ("new_failures") and which were there before. They
     run in two waves: first the steps that took less than SHORT seconds by LENGTHS (last_lengths), then the others, one without a
-    length among them. A part that is red in the first wave does not begin the second, and without a part main does not either."""
+    length among them. A part that is red in the first wave does not begin the second, and without a part main does not either.
+    The steps of LEAVE, by their titles, do not run, nor what stands in one list with them (in_order): the report names them."""
     release_road.clear_tmp()
     trees = {}
     for name, ref in refs.items():
@@ -1531,6 +1541,7 @@ def check_trees(scratch, refs, directory, folder, at_once=1, lengths=None):
         workflow.write_bytes(git(scratch, "show", f"{ref}:.github/workflows/data-pipeline.yml"))
         trees[name] = Tree(name, workflow, temp, fresh=(scratch, revision(scratch, ref)), elsewhere=needs_powershell(scratch, ref))
         trees[name].by_groups()
+        trees[name].leave(set(leave))
     base, going = trees["base"], [tree for name, tree in trees.items() if name != "base"]
 
     def short(tree, numbers):

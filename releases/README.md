@@ -225,7 +225,8 @@ without a person, then ends. It can be started at any time and twice. Its state 
    `scripts/version_trigger.py`). A check that used more than 70 % of the time a check may take is named once in the morning
    check, with its numbers, and holds nothing.
 4. Main moves all day. Commits that touch only `results/` change nothing. After any other commit the patch is made again:
-   the same bytes keep their word and are checked again there, other bytes are a new request.
+   the same bytes keep their word and are checked again there, other bytes are a new request. A check that took five minutes
+   or more and passed with these lines does not run again there. GitHub runs all of them on the commit that lands.
    The checkout the nights use follows a landing, unless the weekly job would not start with what is on main then.
    Lines land until 20:25 for the coming night. The evening step reads the lists once, at 20:30 (`evening_send` in
    `ops/dashboard-v1/schedule.json`), and sends the builds they name; a night reads them again and leaves out a whole
@@ -236,7 +237,7 @@ without a person, then ends. It can be started at any time and twice. Its state 
    build kept a phone's list from running on two nights. A computer's lines go, and the other places keep theirs, when the
    version gave no good run on the first two days there and `results/summary/beside-failures.csv` says that it failed.
    One model that fails on two days while others run keeps its line, and the morning check says so once. Before that it reads GitHub's own run of its commit. A step of a
-   job that runs on a Mac, or one that could not run where the checks ran, green on the commit before and red here, runs once more there; when it is red again the lines
+   job that runs on a Mac, or one that could not run where the checks ran or ran there on an earlier commit alone, green on the commit before and red here, runs once more there; when it is red again the lines
    go out. For whatever else is red they stay, and a person is told once, with the address of the run. A job that met its
    time limit is no answer: the lines stay, and the evening says so. One that was cancelled, or that GitHub had no machine
    for, is none either: the run of a later commit counts then, which has the lines too. Without one GitHub is asked to run
