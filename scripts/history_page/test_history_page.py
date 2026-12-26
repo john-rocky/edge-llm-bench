@@ -8677,12 +8677,22 @@ class HistoryPage(unittest.TestCase):
                 self.assertEqual({f["sha256"][0]: f.get("questions", 300) for f in files}, want)
                 self.assertEqual(front_files.counting(data), (words, True))
 
+    TWO_FILES = [("litert-lm-gpu", "v0.21.0", speed, prompt, {"source": (FILES["litert-lm"][0], name), "sha": letter * 64})
+                 for name, letter, speed, prompt in (("fast_int4.litertlm", "a", 160, 800), ("early_int4.litertlm", "b", 100, 1600))]
+
+    def test_the_orders_read_the_file_of_the_front_number(self):
+        """The reply and the wait alone would name the other file: 2.9 s against 3.2. With the prompt it is 4.2 against 3.8."""
+        self.results.session("2026-12-23", [*self.TWO_FILES, ("llama.cpp-gpu", "b13368", 50, 900)], run="0001")
+        row, = next(iter(news.compute(records.read(self.results.path))["tables"].values()))
+        line = row["cells"]["LiteRT-LM"]
+        self.assertEqual((line["file"], line["current"]["a"].get("other_file")), ("early_int4.litertlm", None))
+        self.assertEqual([x["current"]["file"] for x in row["older"]], ["fast_int4.litertlm"])
+
     def test_a_front_number_for_another_file_carries_a_mark_and_no_order(self):
-        # The comparison counts the prompt once. The front also counts the wait for the first token.
-        self.results.session("2026-12-23", [
-            ("litert-lm-gpu", "v0.21.0", speed, prompt, {"source": (FILES["litert-lm"][0], name), "sha": letter * 64})
-            for name, letter, speed, prompt in (("fast_int4.litertlm", "a", 160, 800), ("early_int4.litertlm", "b", 100, 1600))]
-            + [("llama.cpp-gpu", "b13368", 50, 900)], run="0001")
+        # The file in front has not run for two weeks. The comparison reads the one that runs.
+        fast, early = self.TWO_FILES
+        self.results.session("2026-12-09", [early], run="0001")
+        self.results.session("2026-12-23", [(*fast[:2], 60, *fast[3:]), ("llama.cpp-gpu", "b13368", 50, 900)], run="0002")
         data = news.compute(records.read(self.results.path))
         row, = next(iter(data["tables"].values()))
         line = row["cells"]["LiteRT-LM"]

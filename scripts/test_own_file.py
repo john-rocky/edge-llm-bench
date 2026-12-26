@@ -270,6 +270,37 @@ class OwnFile(unittest.TestCase):
         self.assertEqual(read({"a": number("mlx-swift", 200, PLAIN, ttft="", prefill_tps=""), "b": reader})[0],
                          {"b": HEAVIER + " by the reply alone"})
 
+    def test_an_order_reads_the_file_that_the_front_row_shows(self):
+        """Prompt, reply and first token of 1, 7 and 1 s against 3, 4 and 3 s: the sum of the front row has the wait twice, 9 s against 10. By the reply and the wait alone it would be the other file."""
+        line = {"a": number("mlx-swift", 256 / 7, PLAIN, ttft="1000", prefill_tps="1024"), "b": number("mlx-swift", 64, SECOND, ttft="3000", prefill_tps=str(1024 / 3))}
+        points = {k: {"a": a, "decode_tps": a["warm"], "engine": a["engine"], "model_id": a["model_id"], "sitting": "", "time": ""} for k, (_, a) in line.items()}
+        self.assertEqual({k: round(s) for k, s in board.front_seconds(points).items()}, {"a": 9, "b": 10})
+        lines = [{"arm": "mlx-swift", "platform": "mac", "runtime": "mlx-swift", "device": "Mac16,9", "key": k, "current": p} for k, p in points.items()]
+        front, _ = board.front_file("mac", LONG, lines, set(), lambda x: x["current"]["model_id"])
+        self.assertEqual((front["key"], list(read(line)[0])), ("a", ["b"]))
+
+    def test_a_file_that_waits_takes_no_part_in_the_choice(self):
+        """The one that waits has a reply speed alone. The two others are chosen by all that they have, as in an order: 9 s against 10, and by the reply alone it would be the second."""
+        line = {"a": number("mlx-swift", 256 / 7, PLAIN, ttft="1000", prefill_tps="1024"), "b": number("mlx-swift", 64, SECOND, ttft="3000", prefill_tps=str(1024 / 3)),
+                "waits": number("mlx-swift", 90, dict(PLAIN, model_id="mlx-community/gemma-4-e2b-it-3bit"), ttft="", prefill_tps="")}
+        points = {k: {"a": a, "decode_tps": a["warm"], "engine": a["engine"], "model_id": a["model_id"], "sitting": "", "time": ""} for k, (_, a) in line.items()}
+        lines = [{"arm": "mlx-swift", "platform": "mac", "runtime": "mlx-swift", "device": "Mac16,9", "key": k, "current": p} for k, p in points.items()]
+        with patch.object(board, "_lighter_file", side_effect=lambda arm, a, size: board.NOT_COUNTED if "3bit" in a["model_id"] else ""):
+            front, waits = board.front_file("mac", LONG, lines, set(), lambda x: x["current"]["model_id"])
+        self.assertEqual((front["key"], [(x["key"], round(mine, 1), round(its, 1)) for x, mine, its, _ in waits]), ("a", [("waits", 2.8, 7.0)]))
+
+    def test_an_order_reads_no_file_that_could_not_stand_in_front(self):
+        """A faster build of no numbered release, or a file with a prompt speed alone, leaves the place to the file in front, and the order against another runtime stands."""
+        plain, ours = number("mlx-swift", 160, PLAIN), number("litert-lm", 110, OURS)
+        arm, silent = number("mlx-swift", 200, SECOND)
+        for other, said in ((number("mlx-swift", 200, SECOND, engine_version="our own build"), "that ran with a build of no numbered release"),
+                            ((arm, dict(silent, warm=None, cold_median=None)), "without a reply speed")):
+            words, out = read({"plain": plain, "other": other, "ours": ours})
+            self.assertEqual(words, {"other": f"a file of this model {said}; the comparison reads gemma-4-e2b-it-4bit"})
+            self.assertEqual(board.order("mac", LONG, out["plain"], out["ours"]), (0, board.AS_PUBLISHED))
+        # where nothing else ran, the comparison reads what there is
+        self.assertEqual(list(read({"a": number("mlx-swift", 160, PLAIN, engine_version="our own build"), "b": number("mlx-swift", 200, SECOND, engine_version="our own build")})[0]), ["a"])
+
     def test_an_earlier_file(self):
         """Another file of the runtime has a newer number, and this one was not run on the platform for more than a week before it."""
         new, old, rival = number("litert-lm", 150, FOUR), number("litert-lm", 190, dict(FOUR, model_file="Qwen3_1.7B_mixed_int4.litertlm"), day="2026-10-12"), number("llama.cpp", 100, PURE)

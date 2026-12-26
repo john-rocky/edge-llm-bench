@@ -953,7 +953,7 @@ def newest_files(lines, identity, last):
 
 
 def front_seconds(points):
-    """The sum that chooses a runtime's file, for the page and for the Mac's week: the whole task (the prompt and the reply, each at its speed) plus
+    """The sum that chooses a runtime's file, for the page, for the Mac's week and for the orders (_file_seconds): the whole task (the prompt and the reply, each at its speed) plus
     the wait for the first token. That wait already holds the prompt, so it counts twice, on purpose: a reader waits for it before any reply.
     The sum is no time that anybody measured."""
     # Use the same lengths and clocks for every file. Omit a missing part for all.
@@ -962,8 +962,18 @@ def front_seconds(points):
     reply = max(a["gen_tokens"] or 0 for a in good.values()) or 1
     read = all(a["prefill"] for a in good.values())
     wait = all(a["ttft"] for a in good.values())
-    return {k: (prompt / a["prefill"] if read else 0) + reply / points[k]["decode_tps"] +
+    write = all(p["decode_tps"] for p in points.values())
+    return {k: (prompt / a["prefill"] if read else 0) + (reply / points[k]["decode_tps"] if write else 0) +
                (a["ttft"] / 1000 if wait else 0) for k, a in good.items()}
+
+
+def _file_seconds(plat, task, rows):
+    """(front_seconds of the numbers of several files as the judge has them, the words for what was left out). ({}, "") where no part was measured for all."""
+    points = {k: {"a": a, "decode_tps": a["warm" if _reads_warm(plat, task, a) else "cold_median"]} for k, a in rows.items()}
+    write, prompt = all(p["decode_tps"] for p in points.values()), any(all(a[part] for a in rows.values()) for part in ("prefill", "ttft"))
+    if not points or not write and not prompt:
+        return {}, ""
+    return front_seconds(points), "" if write and prompt else " by the reply alone" if write else " by the prompt alone"
 
 
 WEEK_KEEPS = .95    # a file takes the place of the week's file when its sum is this part of the other's, or less
@@ -993,14 +1003,16 @@ def front_file(plat, task, lines, failed, identity, last=()):
     ready = {k: points[k]["engine"] for k in good if k not in held}
     if not ready:
         return None, []
-    seconds = front_seconds({k: points[k] for k in good})
+    # A file that waits for its answers takes no part in the choice, and no speed that it lacks is left out for the others.
+    seconds, beside = front_seconds({k: points[k] for k in ready}), front_seconds({k: points[k] for k in good})
     regular = measured_regularly(lines[0]["device"])
     first = leading(seconds, ready, lambda k: file_of(good[k]), regular, {k for k in ready if only_tried(lines[k])})
+    sums = {k: (beside[k], beside[first]) for k in held}
     # The Mac's week runs a file again only where it is 5 % shorter (mac_times.week_after).
-    held.update({k: why_it_waits(lines[k], lines[first], identity) for k in ready if (regular or only_tried(lines[k])) and waits_for_release(lines[k], lines[first])
-                 and (plat != "mac" or takes_over(seconds[k], seconds[first]))})
-    return lines[first], [(shown[k], seconds[k], seconds[first], held[k]) for k in sorted(held, key=lambda k: (seconds[k], file_of(good[k])))
-                          if seconds[k] < seconds[first]]
+    late = {k: why_it_waits(lines[k], lines[first], identity) for k in ready if (regular or only_tried(lines[k])) and waits_for_release(lines[k], lines[first])
+            and (plat != "mac" or takes_over(seconds[k], seconds[first]))}
+    sums.update({k: (seconds[k], seconds[first]) for k in late})
+    return lines[first], [(shown[k], *sums[k], {**held, **late}[k]) for k in sorted(sums, key=lambda k: (sums[k], file_of(good[k]))) if sums[k][0] < sums[k][1]]
 
 
 RowSet = collections.namedtuple("RowSet", "points apart why")
@@ -1135,7 +1147,7 @@ def far_apart(plat, task, one, other, metric="decode_tps"):
 
 def _one_file(plat, task, line, failed=(), runs=None, tried=None):
     """line: {key: (arm, arm_row result)}, the numbers of one comparison (one device, task and model) -> the same, where one runtime has several files of one
-    size at one place of compute (CPU, GPU, NPU). An order of the second kind reads one of them, the file with the fastest whole task among those
+    size at one place of compute (CPU, GPU, NPU). An order of the second kind reads one of them, the file with the smallest sum of front_seconds among those
     that anybody can get and whose replies passed the text check. Every other one carries `other_file`, the words for its row, and keeps only orders
     between equal bits. `replaced` keeps a file out of every order: a new lighter file waiting for answers (_lighter_file), or an earlier file that
     was not run on the platform for REPLACED_AFTER days before another one's newer number. failed: {(arm, file_of)} that failed the text check in a text task of this device; asked where the task forces the
@@ -1162,7 +1174,10 @@ def _one_file(plat, task, line, failed=(), runs=None, tried=None):
             return max(a["date"], runs.get((plat, arm, file_of(a)), ""))
         newest = max((a["date"] for a in good.values()), default="")
         old = {k for k, a in rows.items() if newest and _days(last(a), newest) > REPLACED_AFTER}
-        seconds, words = _task_seconds(plat, task, {k: a for k, a in good.items() if k not in old})
+        ready = {k: a for k, a in good.items() if k not in old}
+        # As _choice: a reply of a numbered release stands in front. Only where a runtime has none, an order reads what there is.
+        front = {k: a for k, a in ready.items() if by_number(a["engine"]) and a["warm" if _reads_warm(plat, task, a) else "cold_median"]}
+        seconds, words = _file_seconds(plat, task, front or ready)
         if not seconds:
             continue
         read = leading(seconds, {k: rows[k]["engine"] for k in seconds}, lambda k: file_of(rows[k]),      # as front_file: an order reads the file in front
@@ -1172,6 +1187,8 @@ def _one_file(plat, task, line, failed=(), runs=None, tried=None):
             if k not in held and file_of(a) == file_of(rows[read]):
                 continue
             what = held.get(k) or ("an earlier file of this model" if k in old else f"a file of this model {why[k]}" if why[k] else
+                    "a file of this model that ran with a build of no numbered release" if k not in seconds and not by_number(a["engine"]) else
+                    "a file of this model without a reply speed" if k not in seconds else
                     "a file of this model that ran only with a release tried beside the pinned one" if seconds.get(k, math.inf) <= seconds[read] and k in tried and read not in tried else
                     "a file of this model with a number of an older release" if seconds.get(k, math.inf) <= seconds[read] and older_release(a["engine"], rows[read]["engine"]) else
                     "a heavier file of this model" if weight[k] and weight[read] and weight[k] > 1.05 * weight[read] else "a slower file of this model")

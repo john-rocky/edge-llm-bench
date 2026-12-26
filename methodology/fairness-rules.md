@@ -1175,8 +1175,8 @@ One runtime is called faster only when all of these hold:
    - <a id="own-file-rule"></a>*Several public files of one runtime.* The results page shows one file per runtime across all sizes.
      The fastest whole task plus the first token wait wins among files that pass the
      [rule for right answers](../docs/right-answers.md#right-answers-beside-the-speeds).
-     Open Other files to see the rows by size. Elsewhere each file keeps a row of its own. An order of the second kind then reads the file that does the whole task, prompt and reply, in the
-     least time, among those that any reader can get and whose replies pass the text check (§12). Where one of the two parts was
+     Open Other files to see the rows by size. Elsewhere each file keeps a row of its own. An order of the second kind then reads the file with the
+     smallest sum of that kind, the whole task plus the first token wait, among those that any reader can get and whose replies pass the text check (§12). Where one of the two parts was
      not measured, the other part alone counts, and the row says so. It is the same for every runtime. Where that file has no
      order, no other one stands in for it. The other files say which one is read, for example "a heavier file of this model; the
      comparison reads gemma-4-e2b-it-4bit", and they keep their orders between equal bits. Between two runtimes the order stands
