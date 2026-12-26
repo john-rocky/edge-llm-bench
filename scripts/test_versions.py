@@ -29,7 +29,8 @@ import selftest
 
 FILE = "tiny.litertlm"
 # What the stand-in phone of the Android self-test does not know yet. STATE/speeds.json gives each build its prompt and reply speed; STATE/hot
-# keeps the phone warm; STATE/lost_after = the cable goes after so many launches; STATE/slow = seconds that a launch takes.
+# keeps the phone warm; STATE/lost_after = the cable goes after so many launches; STATE/slow = seconds that a launch takes. A record tells
+# its time in whole seconds, and launches with one time count as one. So a launch waits until a second has passed since the last one.
 MORE = '''
 _engine, _shell, _main, JITTER = engine, shell, main, (1.0, 1.004, 0.997, 1.002, 0.995)
 
@@ -43,6 +44,7 @@ def engine(cmd):
     import contextlib, io, time
     count = read("launches", 0)
     json.dump(count + 1, open(os.path.join(STATE, "launches"), "w"))
+    time.sleep(max(0, min(1, read("ended", 0) + 1 - time.time())))
     label = re.search(r"/engines/([^/ ]+)/", cmd).group(1)
     prompt, reply = (speed * JITTER[count %% 5] for speed in read("speeds.json", {})[label])
     if read("slow", 0):
@@ -66,6 +68,7 @@ def engine(cmd):
     if label in read("broken", []):
         text, code = "Segmentation fault\\nEXIT_CODE=139\\n", 0
     sys.stdout.write(text)
+    json.dump(time.time(), open(os.path.join(STATE, "ended"), "w"))
     return code
 
 
