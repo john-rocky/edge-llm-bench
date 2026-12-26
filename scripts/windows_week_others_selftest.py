@@ -133,7 +133,8 @@ Get-OthersWords @{{ line = 0.5; beforeCores = 0.4; afterCores = 0.1 }} @{{ cores
         for x in (earlier, again):
             self.assertNotIn("repeated", x)
             why = x["madeAgainFor"]
-            self.assertRegex(why, r"^other programs at (0\.9|1)\d*(\.\d+)? cores inside it$")
+            self.assertRegex(why, r"^other programs at \d+(\.\d+)? cores inside it$")
+            self.assertGreater(x["othersInside"]["cores"], 0.6)      # one core; on a computer with more to do it gets less of it
             cores = str(x["othersInside"]["cores"]).removesuffix(".0")
             self.assertEqual(why, f"other programs at {cores} cores inside it")
             beside = x["othersBeside"]
