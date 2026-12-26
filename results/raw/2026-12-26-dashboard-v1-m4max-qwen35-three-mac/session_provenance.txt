@@ -1,0 +1,9 @@
+ProductName:		macOS
+ProductVersion:		27.0
+BuildVersion:		26A428
+session start 2026-12-26 18:14:47
+cells: list.cells
+turns: q2-fixed rows=3 launches-per-row=2 gate=off
+turns: q2-text rows=3 launches-per-row=2 gate=off
+turns: q4-fixed rows=3 launches-per-row=2 gate=off
+turns: q4-text rows=3 launches-per-row=2 gate=off
