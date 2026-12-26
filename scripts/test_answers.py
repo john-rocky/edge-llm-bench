@@ -556,6 +556,23 @@ class Answers(unittest.TestCase):
                 self.assertEqual("ValueError: broken file" in text, bool(code))
                 self.assertIn("Left to ask:", text)
 
+    def test_missing_retries_a_checksum_when_a_later_line_knows_its_size(self):
+        file = self.file("llama.cpp", "Unknown model", "old.gguf")
+        first, later = self.line(file), self.line(file)
+        first["platform"] = "mac"
+        first["current"].update(rows=[], model_id=file["model"], captured="2026-12-01")
+        later["current"]["rows"] = [{"model_bytes": file["bytes"]}]
+        pin = dict(grade="1", repository=file["repo"], file=file["file"], revision="a" * 40)
+        with patch.object(answers, "stored_sizes", return_value={}), \
+                patch.object(answers.public_files, "load", return_value=({file["sha256"]: pin}, None)), \
+                patch.object(answers.bench_common, "size_by_sha256", return_value=None), \
+                patch.object(answers.bench_common, "artifact_entry", return_value=None), \
+                contextlib.redirect_stdout(io.StringIO()) as out:
+            files, any_missing = answers.missing([first, later, later], [], include_counted=True)
+        self.assertTrue(any_missing)
+        self.assertEqual([f["sha256"] for f in files], [file["sha256"]])
+        self.assertEqual(out.getvalue(), "")
+
     def test_missing_and_hours(self):
         big = self.file("llama.cpp", "Large-2B", "large")
         counted = self.file("litert-lm", "Small-1B", "counted")

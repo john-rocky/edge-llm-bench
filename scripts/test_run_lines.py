@@ -15,6 +15,7 @@ import subprocess
 import sys
 import tempfile
 import time
+from types import SimpleNamespace
 import unittest
 from unittest.mock import patch
 
@@ -272,6 +273,22 @@ class TheLine(Case):
         sys.path.insert(0, os.path.join(run_lines.ROOT, "scripts", "cloud_week"))
         import week
         self.assertEqual(set(run_lines.WEEK_STOPPED), {*week.WORDS.values(), "by hand"} - {week.WORDS[0]})
+
+    def test_the_first_cloud_week_line_restores_an_empty_header(self):
+        sys.path.insert(0, os.path.join(run_lines.ROOT, "scripts", "cloud_week"))
+        import week
+        ledger = self.top / "runs.tsv"
+        ledger.touch()
+        store = week.Folder(self.top)
+        run = SimpleNamespace(s={"results": self.top}, claim={"devices": [week.settings.THIS_MAC]},
+                              store=store, run="01", log=self.fail)
+        week.Week.run_line(run, {"mac": {"rows": 1}}, 0, False)
+        run.run = "02"
+        week.Week.run_line(run, {"mac": {"rows": 2}}, 0, False)
+        head, *rows = ledger.read_text().splitlines()
+        self.assertEqual(head, week.RUN_HEAD)
+        self.assertEqual([line.split("\t")[1:] for line in rows],
+                         [["Mac", "schedule", "complete", "1"], ["Mac", "schedule", "complete", "2"]])
 
     def test_every_reason_is_a_word_of_the_list(self):
         for verdict, words, want in (("BUSY", "CPU frequency capped (charge/thermal throttle): 1440/2400 MHz", "too warm"), ("BUSY", "busy: s26", "no free hour"),

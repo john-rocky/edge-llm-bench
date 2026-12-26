@@ -195,9 +195,9 @@ def missing(lines, models, include_counted=False, questions=maths.COUNT, ask_hub
     their repositories have replaced since come after all of these.
     A file with "questions" needs that many, whatever the others are asked. No file of a model in models/not-asked.tsv is among them."""
     by_content = {key: f for model in models for f in model["files"] if (key := content_of(f))[1] is not None}
-    files, seen, sizes = {}, set(), stored_sizes()
+    files, sizes = {}, stored_sizes()
     waits, cells = {}, Counter()
-    unavailable, not_asked = Counter(), {}
+    unavailable, not_asked = set(), {}
     for line in lines:
         if not line["current"]["decode_tps"]:
             continue
@@ -212,18 +212,18 @@ def missing(lines, models, include_counted=False, questions=maths.COUNT, ask_hub
                 waits[key] = max(waits.get(key, 0), line["waits"])
             else:
                 cells[key] += 1
-            if key in seen:
+            if key in files:
                 continue
-            seen.add(key)
             f = by_content.get(key) or older_file(line, rt, sha, sizes)
             if f:
                 files[key] = dict(f, ref=model_list.ref_of(f), model=line["model"])
+                unavailable.discard(key)
             else:
-                unavailable[rt] += 1
+                unavailable.add(key)
     for key in files.keys() & waits.keys():
         if waits[key] == maths.ALL and not include_counted:
             files[key]["questions"] = maths.ALL
-    for rt, n in sorted(unavailable.items()):
+    for rt, n in sorted(Counter(key[0] for key in unavailable).items()):
         why = "no public download with a known size" if rt in answer_check.ASK else "no program here asks these files questions"
         print(f"{rt}: {n} left out: {why}")
     for model, left_out in sorted(not_asked.items()):
@@ -236,7 +236,7 @@ def missing(lines, models, include_counted=False, questions=maths.COUNT, ask_hub
         f = files[key]
         turns = (0, names.model_size(f["model"]), f["model"], f["bytes"]) if key in waits else (1, -cells[key], f["bytes"], f["ref"])
         return f["sha256"] in late, *turns
-    return [files[key] for key in sorted(files, key=turn)], bool(seen)
+    return [files[key] for key in sorted(files, key=turn)], bool(files or unavailable)
 
 
 def wanted_lines(args):

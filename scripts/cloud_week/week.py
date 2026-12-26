@@ -632,8 +632,8 @@ class Week:
                               str(sum(a.get("rows", 0) for a in answers.values()))])
             self.store.create(f"state/{self.run}/line.tsv", f"{line}\n".encode())
             path = os.path.join(self.s["results"], "runs.tsv")
-            head = "" if os.path.exists(path) else f"{RUN_HEAD}\n"
             with open(path, "a") as fh:
+                head = "" if fh.tell() else f"{RUN_HEAD}\n"
                 fh.write(f"{head}{line}\n")
         except (StoreError, OSError) as exc:
             self.log(f"the line of this run for runs.tsv was not written ({type(exc).__name__}); nothing else of the run changes by that")
