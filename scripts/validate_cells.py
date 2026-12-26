@@ -657,11 +657,11 @@ def one_token(rt, mid, task, opts):
     this file can run alone, without the list of models; then nobody knows."""
     if rt != "litert-lm" or not NATIVE_TASK.match(task) or "native-prompt" in opts:
         return ""
-    try:
+    try:        # model_list and its own modules read files of models/, some when they are loaded and some when they are asked
         import model_list
-    except ImportError:
+        return model_list.ONE_TOKEN if model_list.asks_one_token(rt, mid, task, opts) else ""
+    except (ImportError, FileNotFoundError):
         return ""
-    return model_list.ONE_TOKEN if model_list.asks_one_token(rt, mid, task, opts) else ""
 
 
 def validate_file(path, catalog=None, require_anchor=False, schedule_path=DEFAULT_SCHEDULE, *, mac_week=None, fragment=False):

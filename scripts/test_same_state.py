@@ -2294,6 +2294,14 @@ class SameState(unittest.TestCase):
                     self.assertIsNone(board.order("mac", task, mine, others[0], metric))
                     self.assertNotIn("grey", (got.marks.get("b"), got.marks.get("c")))
 
+    def test_the_check_of_a_list_works_without_the_list_of_models(self):
+        """A copy of the check without models/tracked-models.json does not know whether a row asks for the repeated token."""
+        import validate_cells
+        row = "litert-lm", "litert-community/gemma-4-26B-A4B-it-litert-lm/gemma-4-26B-A4B-it", NATIVE, {}
+        self.assertTrue(validate_cells.one_token(*row))
+        with patch.object(board, "mixture_of_experts", side_effect=FileNotFoundError):
+            self.assertEqual(validate_cells.one_token(*row), "")
+
     def test_a_mixture_of_experts_is_known_by_its_config(self):
         """The model list has the number of experts from the config.json; the name decides only for a model that the list says nothing of."""
         for ref, experts in (("unsloth/GLM-4.7-Flash-GGUF/GLM-4.7-Flash-Q4_0.gguf", True), ("mlx-community/GLM-4.7-Flash-4bit", True), ("inclusionAI/Ling-3.0-tiny-int4", True),
