@@ -395,6 +395,19 @@ class Orders(unittest.TestCase):
         for wrong, says in ((cell(NEW, LITERT, 25.0), "these runs give 20.02"), (cell(OLD, LITERT, 20.02), "the summary has no such runs")):
             self.assertIn(says, self.lines(rows, [wrong, cell(NEW, LLAMA, 40.02)], code=1)[1])
 
+    LISTED = "llama.cpp", {"model_id": "unsloth/Qwen3-1.7B-GGUF/Q4_0", "model_file": "Qwen3-1.7B-Q4_0.gguf"}
+
+    def test_a_trial_of_a_setting_is_in_no_pair(self):
+        """The page gives it no column, so the list gives it no order, against another program or against its own. The other pairs stay as they are."""
+        trial, cuda = ("litert-lm-gpu-threads8", FOUR), ("llama.cpp-cuda", self.LISTED[1])
+        plain, _ = self.lines(runs(NEW, (LITERT, 20), (self.LISTED, 40)))
+        self.assertEqual(plain["decode_tps"]["leads"], 1)
+        with mock.patch.object(board, "read_files", wraps=board.read_files) as read:       # which file of a runtime is read: a trial has no say there either
+            self.assertEqual(self.lines(runs(NEW, (LITERT, 20), (self.LISTED, 40), (trial, 90)))[0], plain)
+        self.assertEqual({tuple(sorted(arm for arm, _ in call.args[2].values())) for call in read.call_args_list}, {("litert-lm", "llama.cpp")})
+        self.assertEqual(self.lines(runs(NEW, (LITERT, 20), (trial, 90)), flags=["--one-runtime"])[0], {})
+        self.assertTrue(self.lines(runs(NEW, (self.LISTED, 20), (cuda, 90)), flags=["--one-runtime"])[0])      # another build is no setting
+
     def test_an_open_question(self):
         ask = {"name": "q", "which": {"runtimes": ["LiteRT-LM"]}, "times": {"decode_tps": 3}, "words": "a faster setting was not measured"}
         rows = runs(NEW, (LITERT, 20), (LLAMA, 40))

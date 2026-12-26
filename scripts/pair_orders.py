@@ -59,7 +59,8 @@ other way, is not one of this repository's. The keys are those of the page's cel
 
 Two numbers make a pair when device, place (CPU, GPU, NPU), model and task are the same and the arms are not. Two files of one
 runtime stand side by side in the tables too: the last line on stderr counts them apart, and --one-runtime writes them out in place
-of the others. A number without a value is in no pair. With --cells, a cell whose number has no runs in the summary is named on stderr, and so is one whose
+of the others. A number without a value is in no pair, and neither is a trial of a setting (history_page/names.py, setting_of): it has no
+column on the page. With --cells, a cell whose number has no runs in the summary is named on stderr, and so is one whose
 reply speed is not the one read here; the exit code is then 1, for the lines do not cover the page. --questions: the open
 questions of the page (render_leaderboard.read_questions); with --cells, the ones that each cell names (not_judged). It writes
 no file and changes no number.
@@ -73,10 +74,11 @@ import os
 import sys
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-sys.path.insert(0, os.path.join(ROOT, "scripts"))
+sys.path[:0] = [os.path.join(ROOT, "scripts"), os.path.join(ROOT, "scripts", "history_page")]
 import record_conditions  # noqa: E402
 import render_leaderboard as board  # noqa: E402
 from bench_common import logical_model, in_cells  # noqa: E402
+from names import setting_of  # noqa: E402
 from render_dashboard import same_file  # noqa: E402
 
 SUMMARY = os.path.join(board.SUMMARY, "device-runs.csv")
@@ -166,7 +168,7 @@ def counted(lines):
     """lines: [(line, its strength, the size of its files (_size))] of one device, place, model and task -> each line with `counts`. Files of 4 bits and files of 8 bits
     are two comparisons. In each, of the orders between two runtimes in one number, the one with the lowest strength counts, and of equals the one with the smaller
     lead. Two files of two sizes count, once, only where files of one size were not measured, whatever came out there. Where the orders that could count name both
-    runtimes, the answer depends on the file: none counts, and each of them says so (`depends_on_file`). An order between two files, two forms or two settings of
+    runtimes, the answer depends on the file: none counts, and each of them says so (`depends_on_file`). An order between two files or two forms of
     one runtime counts for none."""
     best, one_size = collections.defaultdict(list), set()
     for line, strength, size in lines:
@@ -315,21 +317,21 @@ def untold(line, read, shown):
 
 
 def pairs(numbers, one_runtime=False):
-    """numbers: [(cell, arm_row result)] -> the lines. one_runtime: those of one runtime with itself (two files, two settings, two forms), in place of two runtimes."""
+    """numbers: [(cell, arm_row result)] -> the lines. one_runtime: those of one runtime with itself (two files, two forms), in place of two runtimes."""
     return (line for line, _, _ in paired_runs(numbers, one_runtime))
 
 
 def paired_runs(numbers, one_runtime=False):
     """The pair as it will be printed, the two numbers it was read from and the two whose rows are shown."""
     groups = collections.defaultdict(list)
-    for c, a in files_read(numbers):
+    for c, a in files_read([n for n in numbers if not setting_of(n[0]["arm"])[0]]):
         groups[c["platform"], c["device"], board.place(c["platform"], c["arm"]), c["model"], c["task"]].append((c, a))
     for (plat, device, place, model, task), line in sorted(groups.items()):
         line.sort(key=lambda n: [str(n[0][k]) for k in ("arm", "model_id", "artifact_file", "context_tokens")])
         found, runs = [], []
         for two in itertools.combinations(line, 2):
             sides = [(c["arm"], a) for c, a in two]
-            alike = board.runtime_name(sides[0][0]) == board.runtime_name(sides[1][0])       # two files, two settings or two forms of one runtime
+            alike = board.runtime_name(sides[0][0]) == board.runtime_name(sides[1][0])       # two files or two forms of one runtime
             for metric in board.SPEEDS if alike == one_runtime else ():
                 values = [board.ordered_number(plat, task, one, metric) for one in sides]
                 if None in values:
@@ -379,7 +381,7 @@ def main(argv=None):
     ap.add_argument("--notes", action="store_true", help="the sentences beside the rows, in place of the pairs")
     ap.add_argument("--to-time", action="store_true", help="what has to be timed in both states, in place of the pairs")
     ap.add_argument("--counted", action="store_true", help="only the orders that count, with their file size class")
-    ap.add_argument("--one-runtime", action="store_true", help="the pairs of one runtime with itself (two files, settings or forms), in place of those of two runtimes")
+    ap.add_argument("--one-runtime", action="store_true", help="the pairs of one runtime with itself (two files or forms), in place of those of two runtimes")
     args = ap.parse_args(argv)
     board.use_results(os.path.dirname(os.path.dirname(os.path.abspath(args.summary))))
     with open(args.summary, encoding="utf-8", newline="") as fh:

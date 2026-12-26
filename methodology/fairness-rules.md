@@ -1392,7 +1392,7 @@ Not yet, our tables ask for less than this:
 - A run that differs from the program's row only in a setting that [engine-settings.tsv](engine-settings.tsv) knows (the number of
   threads, for example) is a trial and gets no column on `./bench page`. This is the same for every runtime. A column stands for
   another product, another build, another library on the CPU or another processor. The trial stays in the fold below the table
-  with both speeds, the time of the whole task and its day. On the page it has no colour and is in no order. Where it took at
+  with both speeds, the time of the whole task and its day. It has no colour and is in no order. Where it took at
   least 5 % less time for the whole task than the same program with its present setting, its line says so. The last line of
   `scripts/front_files.py` counts these trials.
 - <a id="second-form-rule"></a>A runtime whose maker publishes it as two programs is one runtime, and one of the two forms is
