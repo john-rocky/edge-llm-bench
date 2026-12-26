@@ -1419,6 +1419,7 @@
         "memory_gib": 12,
         "disk_gib": 20
       },
+      "answers": {"hours": 8, "max_gb": 4},
       "expected_hours": 1.75
     }
   }
