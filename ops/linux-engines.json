@@ -12,6 +12,12 @@
       "bytes": 24813951,
       "artifact_sha256": "2facaca94bc20f10f734bfdc1d27b031cb1f9b1f7d07b996392d109edcd4e36a",
       "url": "https://github.com/ggml-org/llama.cpp/releases/download/b13642/llama-b13642-bin-ubuntu-x64.tar.gz"
+    },
+    "b13683": {
+      "artifact": "llama-b13683-bin-ubuntu-x64.tar.gz",
+      "bytes": 24819461,
+      "artifact_sha256": "1281913e3e54566a8bb2f2bea9303f9554cabe8139c88d84626abd00757f29c3",
+      "url": "https://github.com/ggml-org/llama.cpp/releases/download/b13683/llama-b13683-bin-ubuntu-x64.tar.gz"
     }
   },
   "litert-lm": {
