@@ -43,6 +43,7 @@ import mac_list  # noqa: E402
 import mac_host_busy  # noqa: E402
 import mac_program  # noqa: E402
 import measured_files  # noqa: E402
+import mlxlm_mac  # noqa: E402
 import program_names  # noqa: E402
 import model_files  # noqa: E402
 import model_list  # noqa: E402
@@ -51,7 +52,7 @@ import release  # noqa: E402
 import run_mac_matrix  # noqa: E402
 import version_trigger  # noqa: E402
 from settings import end_time, local_settings  # noqa: E402
-from session import bench_commit, less_of  # noqa: E402
+from session import NO_PYTHON_MLX, bench_commit, less_of  # noqa: E402
 from store import Folder, aside, local_doc, sync  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -220,6 +221,18 @@ def read_list(path, newest=False):
     for item in items.values():
         item.anchor = anchor_file if anchor_file and anchor_file not in item.files else None
     return anchor, list(items.values()), catalog
+
+
+def without_python_mlx(items):
+    """`./bench setup` does not make the environment of MLX's Python package. A Mac where nobody made it leaves those rows out; one that
+    is there and is not the registered one fails in the runner."""
+    entry, _ = mlxlm_mac.load_entry(ROOT / "environment.lock.json", None, "")
+    if os.environ.get("MLXLM_PYTHON") or os.path.lexists(os.path.expanduser(entry["venv"])):
+        return
+    for item in items:
+        if any(f["runtime"] == "mlx-lm" for f in item.files):
+            item.out["mlx-lm"] = NO_PYTHON_MLX
+            item.files = [f for f in item.files if f["runtime"] != "mlx-lm"]
 
 
 # ---------------------------------------------------------------- what was done before
@@ -809,7 +822,8 @@ class Session:
             raise ValueError(f"{job['name']} has a row without a number or a reason")
         measured = any(line["state"] == "measured" for line in job["launches"])
         job["state"] = "complete" if measured else "failed"
-        job["reason"] = "" if measured else "; ".join(dict.fromkeys(line["reason"] for line in job["launches"]))
+        job["reason"] = "" if measured else "; ".join(dict.fromkeys(
+            line["reason"] for line in job["launches"] if line["reason"] != NO_PYTHON_MLX))
 
     def measure_row(self, item, job, i, row, twin, env, note, retry=False):
         runtime = row.split()[1]
@@ -1146,6 +1160,8 @@ def list_for(ctx, setup=False, look=False):
         chosen["helpers"] = path.parent / "helpers.json"
     for item in items:
         item.fit(compare.memory_bytes(), chosen["memory_share"])
+    if ctx.own_list:    # the bench's list. Whoever wrote a list by hand asked for these rows
+        without_python_mlx(items)
     # from the weeks before this one, so that a run of several nights keeps its list
     history = weeks(ctx.results)
     before = [one for one in history if one[1]["run"] == ctx.run]

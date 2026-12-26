@@ -516,7 +516,7 @@ class Week:
                 silent.append((row, why))
             elif had.get(key):
                 gone.append((row, why))
-            elif key not in had and "exclude" not in release.options(row) and (
+            elif key not in had and why != session.NO_PYTHON_MLX and "exclude" not in release.options(row) and (
                     row in started or had.get((what, "")) or has.get((what, ""))):
                 new.append((row, LATER.sub(limit_in_words, why)))
             elif why.startswith("over the limit") and (fourth and not lately.get(key) or

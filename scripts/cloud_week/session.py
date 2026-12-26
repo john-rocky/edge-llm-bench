@@ -90,6 +90,11 @@ def less_of(less):
     return {"less": list(dict.fromkeys(words for _, words in less))} if less else {}
 
 
+# this_mac.py leaves these rows out. They are an extra: only a Mac that had numbers from them is told, once. The page counts them as
+# left out (NEVER in history_page/news.py).
+NO_PYTHON_MLX = "MLX's Python package is not set up on this Mac, see docs/weekly-on-your-mac.md"
+
+
 def row_counts(ran, planned, silent, skipped):
     counts = f"{ran} of {planned} rows have a number"
     if silent:

@@ -94,6 +94,19 @@ large for this Mac: 17.7 GB file, 24 GB memory". When a model had numbers the we
 | 24 GB | 14, with Gemma 4 26B A4B and Qwen3.8 27B | 199 GB | M4 Pro: 3.5 hours |
 | 32 GB or more | 15, with Muse-Glimmer-1.5-30B | 200 GB | M4: 5.5 hours, M4 Pro: 3.5 hours, M4 Max: 2.6 hours |
 
+**MLX's Python package is optional.** With it, Qwen3 0.6B, 1.7B and 4B also do tasks 2 and 3 in that package. It loads other
+files than the Swift package does, so a difference between the two can come from the file. Without it, the bench's list leaves
+these rows out and the week is still complete. It needs Python 3.14, for example from
+[python.org](https://www.python.org/downloads/):
+
+```bash
+python3.14 -m venv ~/venvs/mlx0325
+~/venvs/mlx0325/bin/pip install --only-binary=:all: -r tools/python-envs/mlx0325.requirements.txt
+```
+
+If one of these lines fails, delete the folder `~/venvs/mlx0325`. While it is there, the week counts these rows as missing.
+The folder is named after the version of MLX. When this page names another one after a `git pull`, type both lines again.
+
 The times come from launches on an M4 Max, from the size of the file where we have no launch, and from the memory
 bandwidth Apple gives for the other chips. They leave out the waiting for a quiet Mac. No Mac with less than 128 GB has
 run this list yet. A week that takes longer than one night goes on the next night.
@@ -248,6 +261,8 @@ counted runs, `context-tokens` is the room for text and answer, and `cooldown=60
   models. A row names a file as that list does.
 - Only files of this repository's model list can be measured ([docs/model-list.md](model-list.md) says how one gets in). A
   row with another file is left out: "this checkout does not know the file".
+- Rows with `mlx-lm` need [MLX's Python package](#what-your-mac-measures). Without it, do not copy them: in your own list they
+  count as missing.
 - Write each row once. A second one that is the same stops the week before it begins: "duplicate cell".
 
 `./bench cloud-week --dry-run` shows what your list would run. A list of your own follows the same schedule.
@@ -296,6 +311,7 @@ cp docs/examples/alive-github.sh alive.sh
 | no folder, and nothing in the log | `./bench cloud-week --schedule-status`, and look where the checkout lies (above). |
 | "programs that have ended and macOS itself" use many cores | A script that starts hundreds of programs a second is in no list. `sudo eslogger exec` names them. |
 | "this Mac runs on its battery" | Plug it in. The next night goes on. |
+| "… rows ran and gave no number" | `SESSION.json` in the folder of that night names each of them with its reason. |
 | "the disk has … GB free and … GB are needed" | Free some space, or make `disk_gb` smaller. |
 | "… lies on a disk that is not connected" | Connect it; the log has its name. The other models are measured without it, and this one at the next start with its disk. |
 | "the results folder lies on a disk that is not connected" | Nothing ran. Connect it, or name another folder (`results` in the settings file); the next start begins the week. The setting `tell` hears of it once a day. |

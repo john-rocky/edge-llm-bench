@@ -1554,8 +1554,9 @@ def _days(a, b):
 # ---------------------------------------------------------------- what has no number
 
 QUIET_REASONS = ("no-session-anchor-on-ddp",)   # a row that only checks the device, not a result
-# rows that a device can never run: the page has them with the reason, and the short text does not repeat them every week
-NEVER = ("llama.cpp's GPU build runs on Adreno GPUs only, this phone has none", "llama.cpp opencl needs an adreno gpu")
+# rows that a device cannot run: the page has them with the reason, and the short text does not repeat them every week
+NEVER = ("llama.cpp's GPU build runs on Adreno GPUs only, this phone has none", "llama.cpp opencl needs an adreno gpu",
+         "MLX's Python package is not set up on this Mac, see docs/weekly-on-your-mac.md")
 LEFT_TO_THE_WEEK = ("the first night saw no change in it", "no new build beside it")      # by a first look: cloud_week/first_look.py
 
 

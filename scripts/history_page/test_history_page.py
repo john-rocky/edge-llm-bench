@@ -3359,7 +3359,8 @@ class HistoryPage(unittest.TestCase):
 
     def test_a_row_that_a_device_can_never_run_is_on_the_page_only(self):
         """The words are the ones that the runner writes: with others, the text would repeat the row every week."""
-        source = "".join(open(os.path.join(records.ROOT, *path), encoding="utf-8").read() for path in (("scripts", "cloud_week", "android.py"), ("android", "ddp", "run_ddp.py")))
+        source = "".join(open(os.path.join(records.ROOT, *path), encoding="utf-8").read() for path in (
+            ("scripts", "cloud_week", "android.py"), ("android", "ddp", "run_ddp.py"), ("scripts", "cloud_week", "session.py")))
         for words in news.NEVER:
             self.assertTrue(words in source or words.replace(" ", "-") in source, words)
             self.results.session(f"2026-12-{len(words) % 20 + 1:02d}", [self.ours], run=f"{len(words) % 20 + 1:04d}", rows_without_number=[

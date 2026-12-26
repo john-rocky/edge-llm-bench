@@ -33,6 +33,7 @@ import model_files  # noqa: E402
 import model_list  # noqa: E402
 import quiet_mac  # noqa: E402
 import schedule  # noqa: E402
+import session  # noqa: E402
 import this_mac  # noqa: E402
 
 os.environ.pop("CI", None)       # on GitHub the log names no program of the owner; the test that is about this sets it itself
@@ -1008,9 +1009,9 @@ class CommandTest(WeekTest):
         self.file.write_text(json.dumps({"devices": ["this-mac"], "results": "results",
                                          "lists": {"this-mac": str(self.cells)}, **more}))
 
-    def a_week_later(self):
+    def a_week_later(self, weeks=1):
         clock = time.time
-        with patch.object(time, "time", lambda: clock() + 8 * 24 * 3600):
+        with patch.object(time, "time", lambda: clock() + 8 * weeks * 24 * 3600):
             return self.command()
 
     def command(self, *arguments):
@@ -1373,6 +1374,88 @@ class CommandTest(WeekTest):
                 self.assertEqual(code, 0, line)
                 self.assertIn(f"run {run}: complete", line)
         self.assertEqual(len([one for one in self.told() if "lfm3" in one.lower()]), 1, self.told())
+
+    def python_rows(self, repo, first=False):
+        rows = "".join(f"mac mlx-lm {repo} {task} runs=3 revision={'a' * 40}\n" for task in ("long-context-1024-gen256", "short-chat"))
+        anchor, _, rest = CELLS.partition("\n")
+        self.cells.write_text(f"{anchor}\n{rows}{rest}" if first else CELLS + rows)
+
+    def test_the_python_package_of_mlx_is_an_extra(self):
+        """`./bench setup` does not make its environment. Where nobody made it, the week of the bench's list is complete without its rows, and
+        their files are not fetched. Only a Mac that had numbers from it hears of it, once."""
+        models = {m["base"]: m["files"] for m in self.data["models"]}
+        away = "mlx-community/Not-Here-4bit"     # a download would fail the test
+        models["Qwen/Qwen3-0.6B"].append(dict(models["Qwen/Qwen3-0.6B"][0], repo=away))
+        self.python_rows(away)
+        self.write(tell=self.tell, new_models=False)
+        said = lambda: "\n".join(self.told()).count(session.NO_PYTHON_MLX)  # noqa: E731
+        with patch.object(self.week.release, "ours", lambda path: True):
+            code, line = self.command("--dry-run")
+            self.assertEqual(code, 0, line)
+            self.assertIn(f"left out: 2 rows of mlx-lm: {session.NO_PYTHON_MLX}", self.printed)
+            code, line = self.command()
+            self.assertEqual(code, 0, line)
+            self.assertIn("run 0001: complete", line)
+            folder, = (self.top / "results/raw").glob("*-cloud-week-this-mac-mac")
+            doc = self.session(folder)
+            rows = [r for r in doc["rows_without_number"] if r["row"].startswith("mac mlx-lm ")]
+            self.assertEqual([r["reason"] for r in rows], [session.NO_PYTHON_MLX] * 2)
+            self.assertEqual(said(), 0)
+            text = (self.top / "results/page/digest.txt").read_text()
+            self.assertIn("The plan left out 3 rows.", text)
+            self.assertNotIn("sent row", text)
+            self.assertIn(session.NO_PYTHON_MLX, (self.top / "results/page/index.html").read_text().replace("&#x27;", "'"))
+
+            doc["rows_without_number"] = [r for r in doc["rows_without_number"] if r not in rows]   # as if they had been measured
+            (folder / "SESSION.json").write_text(json.dumps(doc))
+            for weeks in (1, 2):
+                code, line = self.a_week_later(weeks)
+                self.assertEqual(code, 0, line)
+                self.assertIn(f"run 000{weeks + 1}: complete", line)
+                self.assertEqual(said(), 1, self.told())
+
+    def test_an_extra_that_is_left_out_is_no_cause_of_a_failure(self):
+        """Every program of the model fails: the last line and the message name why, and not the package that nobody set up."""
+        models = {m["base"]: m["files"] for m in self.data["models"]}
+        models["LiquidAI/LFM3-1.7B"].append(dict(models["Qwen/Qwen3-0.6B"][0], repo="mlx-community/Not-Here-4bit"))
+        self.python_rows("mlx-community/Not-Here-4bit")
+        for runtime in ("litert-lm", "llama.cpp"):
+            (self.fake / runtime).write_text("ok\n" + "crash\n" * 6)
+        with patch.object(self.week.release, "ours", lambda path: True):
+            code, line = self.command()
+        self.assertEqual(code, 1, line)
+        self.assertIn("no number for LFM3-1.7B (error: the engine ended);", line)
+        self.assertNotIn("Python package", line)
+
+    def test_a_python_environment_that_is_there_is_tried(self):
+        """Also a broken one, and one that MLXLM_PYTHON names: the runner says what is wrong with it."""
+        self.python_rows(ANCHOR)
+        item, = (one for one in this_mac.read_list(self.cells)[1] if any(f["runtime"] == "mlx-lm" for f in one.files))
+        python = Path(os.path.expanduser(self.environment()["venv"])) / "bin/python"
+        with patch.dict(os.environ, MLXLM_PYTHON="/nowhere/python"):
+            this_mac.without_python_mlx([item])
+        python.parent.mkdir(parents=True)
+        python.symlink_to("/nowhere/python")
+        this_mac.without_python_mlx([item])
+        self.assertEqual((item.out, len(item.files)), ({}, 1))
+        shutil.rmtree(python.parent.parent)
+        this_mac.without_python_mlx([item])
+        self.assertEqual((item.out, item.files), ({"mlx-lm": session.NO_PYTHON_MLX}, []))
+
+    def test_the_python_rows_of_a_list_of_ones_own_were_asked_for(self):
+        self.python_rows(ANCHOR)
+        code, line = self.command()
+        self.assertEqual(code, 1, line)
+        self.assertIn("run 0001: a part is missing: this-mac: no number for Qwen3-0.6B (SKIPPED mlx-lm ", line)
+
+    def environment(self):
+        return json.loads((this_mac.ROOT / "environment.lock.json").read_text())["arms"]["mlx-lm"]["mac"]
+
+    def test_the_guide_names_the_registered_environment(self):
+        entry, guide = self.environment(), (this_mac.ROOT / "docs/weekly-on-your-mac.md").read_text()
+        self.assertIn(f"python{entry['python'].rpartition('.')[0]} -m venv {entry['venv']}\n", guide)
+        self.assertIn(f"{entry['venv']}/bin/pip install --only-binary=:all: -r {entry['spec']}\n", guide)
+        self.assertIn(f"delete the folder `{entry['venv']}`", guide)
 
     def test_a_row_that_other_programs_disturb_is_named(self):
         self.write(tell=self.tell)
