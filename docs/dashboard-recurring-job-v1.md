@@ -3435,7 +3435,9 @@ it names before deciding whether one belongs in `devices/conditions-left-out.tsv
 
 To run this each morning, set `"renew_lines": true` in `ops/autopilot/switch.local.json`.
 It is off by default. Once the morning check has started the heartbeat, the renewal
-waits for sessions and the host, takes the post lock and counts committed records.
+waits until no measurement holds the host, takes the post lock and counts committed records.
+It does not wait for a session that runs from this checkout. The records of that session
+count from the next morning on.
 With `push_bench` on, it sends the device systems and six tables in a separate
 commit. A failed push takes that commit back. Later posts skip any renewal left
 by an interruption. The next morning counts again.

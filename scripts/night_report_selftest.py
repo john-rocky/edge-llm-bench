@@ -4572,7 +4572,6 @@ def count(*args):
         raise RuntimeError('count stopped')
     return 'new lines'
 job.host_gate_env = lambda: {{}}
-post.running_drivers = lambda top: []
 post.post_lines = count
 """
         with mock.patch.object(datetime, "datetime", Clock), mock.patch.object(subprocess, "run", check), \

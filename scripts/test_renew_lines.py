@@ -238,7 +238,8 @@ class Morning(unittest.TestCase):
             logs = top / "logs/dashboard-job"
             stack.enter_context(mock.patch.multiple(job, ROOT=tmp, LOG_DIR=str(logs), SWITCH=str(switch)))
             stack.enter_context(mock.patch.object(job, "host_gate_env", return_value={"gated": True}))
-            stack.enter_context(mock.patch.object(post, "running_drivers", return_value=[]))
+            # nobody asks whether a session runs from this checkout: the renewal does not wait for its end
+            stack.enter_context(mock.patch.object(post, "running_drivers", side_effect=AssertionError("asked for running sessions")))
             waiting = []
 
             @contextlib.contextmanager

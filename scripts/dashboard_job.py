@@ -11169,7 +11169,8 @@ def day_waits():
 
 
 def morning_lines(now, claimed=False):
-    """Once at the morning firing, after the night's posts. A second report reads the same note."""
+    """Once at the morning firing, after the night's posts. A second report reads the same note. A session that runs from this checkout
+    is not waited for: the count reads committed records, and the post of that session waits for the lock."""
     from bench_common import atomic_write
     import dashboard_post as post
 
@@ -11184,11 +11185,6 @@ def morning_lines(now, claimed=False):
             if not claimed and note.exists():
                 return note.read_text()
             try:
-                end = time.monotonic() + 1800
-                while post.running_drivers(ROOT) != []:
-                    if time.monotonic() >= end:
-                        raise RuntimeError("the last session has not ended")
-                    time.sleep(10)
                 gate = host_gate_env()
                 with host_stage("renew comparison lines", MIN_TRANSFER, env=gate, logger=log):
                     if window_open(gate):
