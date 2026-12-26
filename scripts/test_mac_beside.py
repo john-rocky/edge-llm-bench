@@ -262,8 +262,10 @@ def slug(rt):
 
 
 def pins(releases):
-    """The tables ask which release is pinned (render_leaderboard.newer_than_pin): here it is one of the made-up ones, not this checkout's."""
-    return patch.object(render_leaderboard, "_pin", lambda _, runtime: dict(zip(MODELS, releases))[runtime])
+    """The tables ask which release is pinned (render_leaderboard.newer_than_pin): here it is one of the made-up ones, not this checkout's. A runtime
+    without a made-up one keeps its own: the stored records of any week can bring it into the tables."""
+    made_up, own = dict(zip(MODELS, releases)), render_leaderboard._pin
+    return patch.object(render_leaderboard, "_pin", lambda platform, runtime: made_up.get(runtime) or own(platform, runtime))
 
 
 class Pair(Checkout):
