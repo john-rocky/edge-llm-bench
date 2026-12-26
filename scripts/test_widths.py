@@ -103,14 +103,14 @@ class TheCount(unittest.TestCase):
         from test_same_state import row, FOUR, NATIVE, FULL, FIRST
         from bench_common import in_cells, text_prompt
 
-        def runs(name, speed, wait):
+        def runs(name, speed, late=1):       # late: how many ms after its prompt the first token of the text comes
             return [row("mac", "litert-lm", NATIVE, cold, 100, i * 2 + int(not cold), model_id=FOUR["model_id"],
                         model_file=name, beside="two-prompts", pass_state=FIRST if cold else FULL,
                         harness_stamp="cli+litert-one-engine" + ("+text-prompt" if text else ""),
-                        prefill_tps=str(100 if text else speed), ttft_ms=str(1100 if text else wait), first_step_ms="1")
+                        prefill_tps=str(100 if text else speed), ttft_ms=str(1024000 / (100 if text else speed) + (late if text else 1)), first_step_ms="1")
                     for i, text in enumerate((True, False, False, True)) for cold in (True, False)]
 
-        rows = runs("a.litertlm", 106, 1000) + runs("b.litertlm", 110, 1080)
+        rows = runs("a.litertlm", 106) + runs("b.litertlm", 110)
         self.assertFalse(in_cells(rows))
         for key in ("campaign", "engine_version", "engine_artifact", "context_tokens", "run_settings", "model_file", "pass_state"):
             unlike = [dict(r, **{key: FIRST if key == "pass_state" else "another"}) if text_prompt(r) else r for r in rows]
@@ -125,24 +125,27 @@ class TheCount(unittest.TestCase):
             lines = {r["number"]: r for r in widths._read(path) if r["how_counted"] == "two prompts"}
             self.assertEqual(set(lines), set(widths.NUMBER.values()))
             self.assertEqual({(r["sets"], r["model_files"]) for r in lines.values()}, {("2", "2")})
-            for metric, file in (("prefill_tps", "b.litertlm"), ("ttft_ms", "a.litertlm")):
+            for metric in ("prefill_tps", "ttft_ms"):
                 line = lines[widths.NUMBER[metric]]
-                self.assertEqual((line["largest_file"], line["largest_percent"], line["width_percent"]), (file, "10.0", "15.0"))
+                self.assertEqual((line["largest_file"], line["largest_percent"], line["width_percent"]), ("b.litertlm", "10.0", "15.0"))
             self.assertEqual(lines["reply speed"]["width_percent"], "0.0")
             self.assertEqual(set(widths.lines(path)), set(widths.lines()))
             self.assertFalse(widths.state_lines(path))
             self.assertFalse(widths.sampler_lines(path))
             self.assertEqual(len(widths.prompt_lines(path)), 3)
 
-        faster = runs("a", 95, 1200)
+        faster = runs("a", 95)
         self.assertEqual([x["move"] for x in widths.prompt_moves(faster)], [0, 0, 0])
         self.assertFalse(list(widths.sets(faster)))
         self.assertFalse(list(widths.state_moves([r for r in faster if text_prompt(r) == (r["cold_run"] == "True")])))
-        inside = runs("a", 101, 1090)
-        for r, wait in zip((r for r in inside if text_prompt(r) and r["cold_run"] == "False"), (1045, 1155)):
-            r["ttft_ms"] = str(wait)
+        inside = runs("a", 101)
+        for r, speed in zip((r for r in inside if text_prompt(r) and r["cold_run"] == "False"), (95, 105)):
+            r["prefill_tps"] = str(speed)
         moves = {x["number"]: x["move"] for x in widths.prompt_moves(inside)}
         self.assertAlmostEqual(moves["time to the first word"], 10)
+        self.assertAlmostEqual(moves["prompt speed"], 10)
+        tokens = runs("a", 100, 300)        # the prompt took as long: only the message took longer to be made into tokens
+        self.assertEqual([x["move"] for x in widths.prompt_moves(tokens)], [0, 0, 0])
 
     def test_a_gain_counts_only_where_it_was_measured(self):
         task = "native-benchmark-1024x256"

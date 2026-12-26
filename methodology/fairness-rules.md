@@ -1506,7 +1506,10 @@ Not yet, our tools still add:
   count zero (`two prompts` in [widths.tsv](widths.tsv)). An order or a tie of a prompt speed or a time to the first token that
   comes from the repeated token holds only where it does with that percentage taken off too. A number that would be ahead of,
   level with or behind another one of its row where it is not is grey. The reply speed is left alone. Without such a line for
-  the device nothing is taken off.
+  the device nothing is taken off. The gain is read from LiteRT-LM's own prompt time. The first token in a table also holds an
+  upper bound of the first step, and that bound counts the time in which the message is made into tokens: 2 to 3 ms more with
+  the text on the GPU of the Mac Studio (M4 Max). There, with LiteRT-LM v0.21.0 and 1,024 / 256, the prompt itself took the
+  same time within 0.4 % for Gemma 4 E2B and E4B, Qwen3 0.6B, 1.7B and 4B and LFM3 1.7B.
 - in our Mac and iPhone app a prompt step for MLX in `native-benchmark`. The usual row of the 1,024 / 256 task is the one whose
   stamp says `+mlx-default-step`: the prompt read in the package's own step, 512 tokens for most models. A row whose stamp names
   no step was read in a step that our program set: 1,024 tokens as 1,023+1 on the Mac; on the iPhone at once by a text class,

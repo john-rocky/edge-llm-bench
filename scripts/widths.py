@@ -36,7 +36,8 @@ no such line: they say how that model reads such a prompt, and not what the stat
 For LiteRT-LM the line "two samplers" is the largest difference measured with the file's sampler and with top-1 in turn. Only the side
 that drew can have lost time. Without a measurement there, SAMPLER_PERCENT stands in for it (§16.8).
 The "two prompts" line measures how much the repeated token can help. An order or a tie of a prompt speed or a time to the first token that
-comes from it holds only where it does without that gain too.
+comes from it holds only where it does without that gain too. It is read from LiteRT-LM's own prompt time: the first token of a table also holds the time in
+which the message is made into tokens, and that is longer for a long text.
 
     python3 scripts/widths.py          writes the tables from results/summary/device-runs.csv
     python3 scripts/widths.py --moves  prints every move between two states behind those lines, with the sets of runs it came from
@@ -469,18 +470,27 @@ def prompt_moves(rows, without=frozenset()):
         a, b = board.arm_row(fill), board.arm_row(text)
         if board.one_token_prompt(task, arm, a, "prefill_tps") or board.unlike_states(plat, task, (arm, a), (arm, b)) or not board._in_turns(a, b):
             continue
+        own = [1000 * x["prompt_tokens"] / x["prefill"] if x["prompt_tokens"] and x["prefill"] else None for x in (a, b)]      # LiteRT-LM's own prompt times in ms
         for metric, number in NUMBER.items():
             v, w = (board.ordered_number(plat, task, (arm, x), metric) for x in (a, b))
-            if not v or not w:
+            if not v or not w or metric != "decode_tps" and None in own:
                 continue
             # As for a row's spread, take the full range of the counted passes as a percentage of their median.
             spreads = [100 * (span[1] - span[0]) / value for x, value in ((a, v), (b, w)) if (span := x["ranges"][metric])]
-            text_faster = w < v if metric == "ttft_ms" else w > v
+            said = f"repeated {v:g} against text {w:g}"
+            if metric != "decode_tps":
+                # Only the prompt itself can gain from the repeated token. The wait that a table prints also holds an upper bound of the first step, and
+                # that bound counts the time in which the message is made into tokens.
+                spreads = [100 * (span[1] - span[0]) / x["prefill"] for x in (a, b) if (span := x["shown_ranges"]["prefill_tps"])]
+                said = f"LiteRT-LM's own prompt time, repeated {own[0]:.4g} ms against text {own[1]:.4g} ms"
+                v = v if metric == "ttft_ms" else 1000 * a["prompt_tokens"] / v
+                w = v + own[1] - own[0]
+            text_faster = w > v if metric == "decode_tps" else w < v
             yield {"device_kind": KIND.get(plat, plat), "device": device_name(r["device"]), "processor": board.place(plat, arm),
                    "runtime": _state_program(arm, package), "task": task, "states": "", "how": TWO_PROMPTS, "number": number,
                    "move": 0 if text_faster else max([apart(v, w), *spreads]),
                    "file": os.path.basename(r["model_file"]), "day": r["timestamp"][:10],
-                   "launches": f"repeated {v:g} against text {w:g} in {os.path.basename(r['campaign'])}"}
+                   "launches": f"{said} in {os.path.basename(r['campaign'])}"}
 
 
 def states_counted(moves):
