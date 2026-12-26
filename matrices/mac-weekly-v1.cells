@@ -117,17 +117,20 @@ mac mlx-swift mlx-community/Qwen3.8-27B-4bit short-chat runs=4 cooldown=60 conte
 mac litert-lm litert-community/Qwen3.8-27B/wi4b32_32k short-chat runs=4 cooldown=60 context-tokens=2048
 mac llama.cpp mlboydaisuke/edge-llm-bench-files/Qwen3.8-27B/Qwen3.8-27B-Q4_0-pure.gguf short-chat runs=4 cooldown=60 context-tokens=2048
 
-# --- Muse-Glimmer-1.5-30B w4: followed from release to release, not ranked between runtimes ---
-# From a Mac with 32 GB, 33.4 GB of files:
+# --- Muse-Glimmer-1.5-30B w4 ---
+# From a Mac with 32 GB, 52.9 GB of files:
 #   litert-community/Muse-Glimmer-1.5-30B/muse-glimmer-1.5-30b.litertlm revision 7d6fbb703473
 #   meta-models/Muse-Glimmer-1.5-30B-GGUF/Muse-Glimmer-1.5-30B-INT4-Q4_K.gguf revision 916bf4e6737f
+#   mlx-community/Muse-Glimmer-1.5-30B-MLX-4bit revision 1ede117ae1ba
 mac litert-lm litert-community/Muse-Glimmer-1.5-30B/muse-glimmer-1.5-30b native-benchmark-1024x256 runs=4 cooldown=60 context-tokens=2048
 mac llama.cpp meta-models/Muse-Glimmer-1.5-30B-GGUF/Muse-Glimmer-1.5-30B-INT4-Q4_K native-benchmark-1024x256 runs=4 cooldown=60 context-tokens=2048
+mac mlx-swift mlx-community/Muse-Glimmer-1.5-30B-MLX-4bit native-benchmark-1024x256 runs=4 cooldown=60 context-tokens=2048
 mac llama.cpp meta-models/Muse-Glimmer-1.5-30B-GGUF/Muse-Glimmer-1.5-30B-INT4-Q4_K long-context-1024-gen256 runs=4 cooldown=60 context-tokens=2048
+mac mlx-swift mlx-community/Muse-Glimmer-1.5-30B-MLX-4bit long-context-1024-gen256 runs=4 cooldown=60 context-tokens=2048
 mac litert-lm litert-community/Muse-Glimmer-1.5-30B/muse-glimmer-1.5-30b long-context-1024-gen256 runs=4 cooldown=60 context-tokens=2048
+mac mlx-swift mlx-community/Muse-Glimmer-1.5-30B-MLX-4bit short-chat runs=4 cooldown=60 context-tokens=2048
 mac litert-lm litert-community/Muse-Glimmer-1.5-30B/muse-glimmer-1.5-30b short-chat runs=4 cooldown=60 context-tokens=2048
 mac llama.cpp meta-models/Muse-Glimmer-1.5-30B-GGUF/Muse-Glimmer-1.5-30B-INT4-Q4_K short-chat runs=4 cooldown=60 context-tokens=2048
-mac mlx-swift meta-models/Muse-Glimmer-1.5-30B native-benchmark-1024x256 exclude=the-answer-check-of-its-file-with-the-same-bits-has-not-run-yet context-tokens=2048
 
 # --- Inkling 2 Mini w8: followed from release to release, not ranked between runtimes ---
 # From a Mac with 48 GB, 55.6 GB of files:

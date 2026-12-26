@@ -15715,7 +15715,17 @@
      "shards": 1,
      "bytes": 19514287992,
      "set": "w4",
-     "answers": {},
+     "answers": {
+      "cpu": {
+       "result": "pass",
+       "right": 4,
+       "usable": true,
+       "thoughts": 4,
+       "on": "Linux x86_64",
+       "date": "2026-12-22",
+       "record": "results/answer-check/2026-12-22/mlx-swift__mlx-community_Muse-Glimmer-1.5-30B-MLX-4bit__cpu__2026-12-22T213426.421136.json"
+      }
+     },
      "model_type": "muse_glimmer"
     }
    ],

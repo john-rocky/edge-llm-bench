@@ -2082,6 +2082,18 @@
    "primaryFile": "",
    "onDiskSizeMB": 29501,
    "parameterCountB": 27.78
+  },
+  {
+   "id": "mlx-community/Muse-Glimmer-1.5-30B-MLX-4bit",
+   "displayName": "Muse-Glimmer-1.5-30B (w4)",
+   "quantization": "body 4-bit group 64; embedding 4-bit group 64; head 4-bit group 64",
+   "hfRepoId": "mlx-community/Muse-Glimmer-1.5-30B-MLX-4bit",
+   "hfFilePatterns": [
+    "*"
+   ],
+   "primaryFile": "",
+   "onDiskSizeMB": 19514,
+   "parameterCountB": 29.78
   }
  ]
 }
