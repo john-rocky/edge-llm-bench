@@ -45,6 +45,15 @@ of the program, and of that version the count of all 1,319 questions.
 The results page shows every count, also one that no other file in the row can be compared with.
 On a wide screen the count sits under the reply speed. On a phone it sits beside the speeds.
 The line below a wide table counts the reply speeds that still lack a count.
+A model that its publisher made for one other job, such as translation or reading
+text in pictures, is not asked these questions. `models/not-asked.tsv` names these
+models, each with its publisher's page and words. The place of the count then says
+what the model is made for. This holds for all files of the model in every runtime.
+A model without a line there is asked, also one that can see pictures besides
+answering questions. If a line is wrong, change that file. `model_list.py add` writes
+the line when the model's page on the Hub has the tag for translation or for OCR.
+A new file of such a model that is lighter than MLX's waits, as nothing shows how well it answers.
+
 The same rule applies to the front file and the orders. Files first measured before
 2026-12-25 keep their place. For newer files, compare the bits read per weight for
 one reply token with the lightest tracked MLX file of the same model and size class.

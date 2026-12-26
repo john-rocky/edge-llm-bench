@@ -2,7 +2,8 @@
 """Show faster files waiting for a count or a run on the results page. Read stored runs only.
 
     python3 scripts/front_files.py                  # each file that is faster than the one in front, and what it waits for;
-                                                    # exit 1 when one that waits for its right answers is in no list of files to count
+                                                    # exit 1 when one that waits for its right answers is in no list of files to count,
+                                                    # or when that list does not follow models/not-asked.tsv
     python3 scripts/front_files.py --waiting        # only those that ran only with an older release than the file in front
     python3 scripts/front_files.py --cells DEVICE   # the same of one machine, as rows of a .cells file
     python3 scripts/front_files.py --week           # line 1: the front cells that show another file than the machine's newest week ran;
@@ -60,6 +61,14 @@ def counting(data):
     return (f"Files that wait for their right answers: {len(found)}, of them in no list of files to count: {len(left)}"
             + (f" ({', '.join(left)})" if left else "") + "."
             + (f" Files with too few right answers of all questions to judge them by: {len(few)} ({', '.join(few)})." if few else "")), not left
+
+
+def not_asked(data):
+    """(does the list of files to count follow models/not-asked.tsv, may the program end with 0)."""
+    wrong, lacking = answers.by_the_table(data["tables"], data["pairs"])
+    named = [str(len(refs)) + (f" ({', '.join(refs)})" if refs else "") for refs in (wrong, lacking)]
+    return (f"Models that are not asked for right answers: {len(answers.right_answers.not_asked_lines(records.ROOT))}, of their files in the list of files "
+            f"to count: {named[0]}. Files of the other models without a count that the list lacks: {named[1]}."), not wrong + lacking
 
 
 def waiting(data):
@@ -191,10 +200,9 @@ def main(argv=None):
         print(*row, sep="\t")
     if not rows:
         print("No faster files are waiting.")
-    said, fine = counting(data)
-    print(said)
-    print(trials(data))
-    return 0 if fine else 1
+    said, fine = zip(counting(data), not_asked(data))
+    print(*said, trials(data), sep="\n")
+    return 0 if all(fine) else 1
 
 
 if __name__ == "__main__":

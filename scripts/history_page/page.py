@@ -1326,16 +1326,24 @@ def displayed(rows, runtimes):
 
 
 def answer_line(row, rt, colours, counts):
-    """The count and its own mark, under the reply speed only."""
+    """The count and its own mark, or why there is none, under the reply speed only."""
+    if said := asked.not_asked(row["model"]):
+        return f'<small title="{esc(said["says"])}">{esc(said["why"])}</small>' if S.printed(row["cells"][rt]["current"], "decode_tps")[0] else ""
     if count := counts.get(rt):
         count = count.replace(" of ", "/")
         return f'<small class="right">{esc(count)} right{colours.answer(row, rt)}</small>'
     return ""
 
 
+def not_asked_words(row):
+    """Below the card of a model that is not asked for right answers: why, and who says so. "" for every other model."""
+    said = asked.not_asked(row["model"])
+    return f'<p class="notes">Right answers: {esc(said["why"])}. {esc(said["says"])}</p>' if said else ""
+
+
 def missing_counts(rows, runtimes, answers):
-    """Each displayed reply speed counts once. Empty cells do not count."""
-    shown = [rt in answers[row["id"]] for row in rows for rt in runtimes
+    """Each displayed reply speed counts once. Empty cells and models that are not asked do not count."""
+    shown = [rt in answers[row["id"]] for row in rows if not asked.not_asked(row["model"]) for rt in runtimes
              if rt in row["cells"] and S.printed(row["cells"][rt]["current"], "decode_tps")[0]]
     if not shown:
         return ""
@@ -1409,7 +1417,7 @@ def first_table(data, rows, name, dated=False):
     cards = "".join(f'<div class="one"><h4>{row_name(row, [rt for rt in runtimes if rt in row["cells"]], colours.row(row))}</h4>'
                     f'<table class="by-model"><thead><tr><th></th>{"".join(over[g] for g in groups_of(row))}</tr></thead><tbody>'
                     + "".join(f'<tr><th scope="row"{marked(rt)}>{beside(rt)}</th>{"".join(number_cell(row, rt, g) for g in groups_of(row))}</tr>'
-                              for rt in runtimes if rt in row["cells"]) + "</tbody></table>" + few_right_words([row], answers) + shown_notes([row], runtimes, S.SPEEDS) + "</div>" for row in rows)
+                              for rt in runtimes if rt in row["cells"]) + "</tbody></table>" + few_right_words([row], answers) + not_asked_words(row) + shown_notes([row], runtimes, S.SPEEDS) + "</div>" for row in rows)
     which = "" if dated else f'<p class="soft versions">{esc(", ".join(f"{rt} {colours.version(rt, versions[rt])}" for rt in runtimes))}</p>'
     under = name[1] + (f". Right answers: {OF_WHICH}" if "answers" in groups else "")
     return (f'<div class="wide-only">{wide}</div>'
@@ -2128,7 +2136,7 @@ def narrow_card(data, row, runtimes, notes, colours, dated=False, metrics=S.METR
         lines.append(f'<tr><th scope="row"{marked(rt)}>{name_html(rt)}<small>{esc(when)}</small></th>{"".join(cells)}</tr>')
     head = "".join(f"<th>{column(m)}<small>{esc(HEADINGS[m][2])}</small></th>" for m in metrics)
     return (f'<div class="card"><h4>{row_name(row, here, colours.row(row))}</h4><table><thead><tr><th></th>{head}</tr></thead>'
-            f'<tbody>{"".join(lines)}</tbody></table>' + few_right_words([row], answers) + shown_notes([row], here, metrics) + '</div>')
+            f'<tbody>{"".join(lines)}</tbody></table>' + few_right_words([row], answers) + (not_asked_words(row) if "decode_tps" in metrics else "") + shown_notes([row], here, metrics) + '</div>')
 
 
 def legend(data, rows):
@@ -2534,6 +2542,8 @@ def run_block(data, rt, line, what=""):
 def asked_facts(line):
     """The stored answers behind the line under the model's name: when, on and with what they were asked, what was wrong, the record."""
     out, one = [], asked.count(line)
+    if said := asked.not_asked(line["model"]):
+        out.append(esc(f"{MATHS}: {said['why']}. {said['says']} ({said['page'].split('://')[-1]}, read on {day(said['read_on'])})."))
     if one:
         record = one["record"]
         prefix = record["questions"]["words"]

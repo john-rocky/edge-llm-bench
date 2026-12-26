@@ -278,6 +278,48 @@ def intake_cases() -> None:
             ml.read_licence = licence
 
 
+def not_asked_cases() -> None:
+    """A model whose page says by a tag that it is made for one other job gets its line with `add`; `check` reads the lines."""
+    right = ml.right_answers
+    eq([right.one_job(x)[0] for x in ({"pipeline_tag": "translation"}, {"pipeline_tag": "image-text-to-text", "tags": ["ocr", "vision"]},
+                                      {"pipeline_tag": "image-text-to-text", "tags": ["vision"]}, {"tags": ["translation"]}, {})],
+       ["translation", "reading text in pictures", "", "", ""], "one other job by the tags of a page")
+    eq(ml.not_asked_errors(ml.load()), [], "models/not-asked.tsv holds")
+    eq({x["model"] for x in right.not_asked_lines(ml.ROOT)} >= {"hy-mt3-1.8b", "minicpm-ocr-1.0", "minitranslator-2b", "xiaomi-ocr-0"}, True, "the models of one job are named")
+    kept = {m["id"] for m in ml.load()["models"] if right.not_asked(ml.ROOT, m["name"])}
+    eq(kept, {x["model"] for x in right.not_asked_lines(ml.ROOT)}, "only the models with a line are not asked")
+    with tempfile.TemporaryDirectory() as temp:
+        root, table = Path(temp), Path(temp) / right.NOT_ASKED
+        table.parent.mkdir()
+        head = "# what this is for\nmodel\tjob\tpage\twords\tread_on\n"
+        table.write_text(head + "b\ttranslation\thttps://example.org\tour words\t2026-12-26\n")
+        hub = {f"models/x/{n}": {"id": f"x/{n}", "sha": "a" * 40, "createdAt": "2026-01-01", "siblings": [], **more}
+               for n, more in (("A", {"pipeline_tag": "translation"}), ("C", {"pipeline_tag": "text-generation"}), ("D", {"tags": ["ocr"]}))}
+        d = {"models": []}
+        with patch.object(ml, "ROOT", root), patch.object(mb, "hub_json", side_effect=hub.__getitem__), patch.object(mf, "candidates", return_value={}):
+            said = [ml.note_one_job(ml.add(d, f"x/{n}", ["core"], None, "2026-01-01", known={}, own_run=own), "2026-01-01") for n, own in (("A", False), ("C", False), ("D", True))]
+            eq([bool(x) for x in said], [True, False, False], "one sentence for a new model of one job, none in a comparison of its own")
+            eq("made for translation (pipeline_tag: translation)" in said[0] and "take its line out of models/not-asked.tsv" in said[0], True, "... with the tag and the way back")
+            eq(table.read_text(), head + "a\ttranslation\thttps://huggingface.co/x/A\tpipeline_tag: translation\t2026-01-01\n"
+               "b\ttranslation\thttps://example.org\tour words\t2026-12-26\n", "... and its line in the table")
+            table.write_text(head)
+            right.not_asked_lines.cache_clear()
+            eq((ml.note_one_job(ml.add(d, "x/A", [], None, "2026-01-02", known={}), "2026-01-02"), table.read_text()), ("", head), "a line that a person took out stays out")
+            table.write_text(head + "a\ttranslation\thttps://x\tw\t2026-01-01\n" * 2 + "z\ttranslation\thttps://x\tw\t2026-01-01\na\t\thttps://x\tw\t2026-01-01\n")
+            right.not_asked_lines.cache_clear()
+            eq([x.split(": ", 1)[1] for x in ml.not_asked_errors(d)], ["a stands twice", "z is not in the list of models",
+               "a: needs a job, the publisher's https page, its words and the day they were read"], "a line that cannot hold is an error")
+    right.not_asked_lines.cache_clear()
+    right.not_asked.cache_clear()
+    for errors, want in (([], (0, True)), (["broken"], (1, False))):
+        with patch.object(ml, "add", lambda d, *_, **__: d["models"][0]), patch.object(ml, "store", return_value=errors), patch.object(ml, "note_one_job", return_value="not asked, by its page"), \
+                patch.object(sys, "argv", ["model_list.py", "add", "x/New", "--why", "named"]), contextlib.redirect_stdout(io.StringIO()) as out, contextlib.redirect_stderr(io.StringIO()):
+            got = ml.main(), "  not asked, by its page\n" in out.getvalue()
+        eq(got, want, "the add command writes the line after the list, and only then")
+    with patch.object(ml, "validate", return_value=[]), patch.object(ml, "not_asked_errors", return_value=["a line that cannot hold"]):
+        eq("a line that cannot hold" in ml.check(ml.load()), True, "check reads models/not-asked.tsv")
+
+
 def conversion_cases() -> None:
     today = "2026-01-01"
     info = {"id": "x/A", "sha": "a" * 40, "createdAt": today, "siblings": []}
@@ -1776,6 +1818,7 @@ def main() -> int:
     add_cases()
     mlx_type_cases()
     intake_cases()
+    not_asked_cases()
     conversion_cases()
     failed = {sha for (_, sha, _), got in ml.records().items() if not all(ml.can_use(a) for a in got.values())}
     i = next(i for i, m in enumerate(d["models"]) if "complete" in [ml.set_state(m, s) for s in mf.SETS]

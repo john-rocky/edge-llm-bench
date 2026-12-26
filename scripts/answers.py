@@ -39,6 +39,8 @@ import names
 
 def selected(args):
     _, model, known = compare.resolve_model(args.model)
+    if said := asked.not_asked(model["name"]):
+        raise ValueError(f"{model['name']} is {said['why']}. {said['says']} ({said['page']}). The list of such models is {right_answers.NOT_ASKED}")
     platform = "mac" if args.device == compare.DEVICE else args.device
     files = compare.select_files(model, known, args.set, {}, platform)
     if platform == "mac":
@@ -189,15 +191,18 @@ def counted(line, questions):
 def missing(lines, models, include_counted=False, questions=maths.COUNT):
     """(the files to count, is a count missing at all). First each file that waits and the MLX file it is held against (table_lines). Then, of the models with an
     MLX file, that one and LiteRT-LM's, after them the other files of those models, last the models without an MLX file. The smaller model first.
-    A file with "questions" needs that many, whatever the others are asked."""
+    A file with "questions" needs that many, whatever the others are asked. No file of a model in models/not-asked.tsv is among them."""
     by_content = {key: f for model in models for f in model["files"] if (key := content_of(f))[1] is not None}
     files, seen, sizes = {}, set(), stored_sizes()
     beside_mlx, waits = {asked._model(model_list.ref_of(f)) for (rt, _), f in by_content.items() if rt == "mlx-swift"}, {}
-    unavailable = Counter()
+    unavailable, not_asked = Counter(), {}
     for line in lines:
         if not line["current"]["decode_tps"]:
             continue
         rt = asked._runtime(line)
+        if asked.not_asked(line["model"]):
+            not_asked.setdefault(line["model"], set()).update(contents(line) or {(rt, line["repo"], line["file"])})
+            continue
         if rt == "mlx-swift":
             beside_mlx.add(line["model"])
         if not include_counted and counted(line, max(questions, line.get("waits", 0))):
@@ -219,6 +224,8 @@ def missing(lines, models, include_counted=False, questions=maths.COUNT):
     for rt, n in sorted(unavailable.items()):
         why = "no public download with a known size" if rt in answer_check.ASK else "no program here asks these files questions"
         print(f"{rt}: {n} left out: {why}")
+    for model, left_out in sorted(not_asked.items()):
+        print(f"{model}: {len(left_out)} left out: {asked.not_asked(model)['why']} ({right_answers.NOT_ASKED})")
     late = replaced(files.values())
     if late:
         print(f"{len(late)} files come last: their repositories give another file today")
@@ -262,6 +269,18 @@ def waiting(*tables):
             found[pair[0]["runtime"], pair[0]["file"] or pair[0]["repo"], " / ".join(sorted(asked.contents_of(pair[0])))] = \
                 bool(need) and all(one and one <= listed for one in need) if questions else None
     return found
+
+
+def by_the_table(*tables):
+    """[files in the list of files to count although their model is not asked], [files in front of the other models that have no count, that anybody
+    can get and that the list lacks]."""
+    models = model_list.load()["models"]
+    with contextlib.redirect_stdout(io.StringIO()):
+        listed = {content_of(f) for f in missing(table_lines(*tables), models)[0]}
+    of = {content_of(f): (model["name"], f) for model in models for f in model["files"]}
+    front = {key for line in table_lines(*tables) if line["current"]["decode_tps"] and not asked.count(line) for key in contents(line)}
+    return tuple(sorted(model_list.ref_of(of[key][1]) for key in keys if key in of and bool(asked.not_asked(of[key][0])) is wrong)
+                 for keys, wrong in ((listed, True), (front - listed, False)))
 
 
 def unavailable(file, args):

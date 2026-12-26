@@ -71,12 +71,14 @@ class Reasons(unittest.TestCase):
                           ("a lighter file of this model than MLX's, whose right answers are not counted yet", "cannot"),
                           ("a lighter file of this model with fewer right answers than MLX's", "cannot"),
                           (judge.TOO_FEW, "cannot"),
+                          (judge.NOT_ASKED, "cannot"),
                           ("a heavier file of this model; the comparison reads small.gguf", "cannot"),
                           ("a file of this model whose replies fail the text check; the comparison reads ok.gguf", "cannot"),
                           ("a reason nobody has written down", "unknown")):
             self.assertEqual(remeasure.classify(why)[0], kind, why)
         self.assertIn("./bench answers", remeasure.classify("a lighter file of this model than MLX's, whose right answers are not counted yet")[1])
         self.assertIn("too few right answers", remeasure.classify(judge.TOO_FEW)[1])
+        self.assertIn("models/not-asked.tsv", remeasure.classify(judge.NOT_ASKED)[1])
 
     def test_the_notes_of_the_judge_are_known(self):
         """What render_leaderboard keeps as a sentence of its own: a new one needs a line in REASONS."""

@@ -58,6 +58,7 @@ NOTE_WORDS = (
     ("the faster file is ", "another file runs faster"), ("a slower file of this model", "another file runs faster"),
     ("a lighter file of this model with fewer right answers", "fewer right answers than MLX's"),
     ("a lighter file of this model than MLX's, and MLX's file has too few", "too few right answers to compare"),
+    ("a lighter file of this model than MLX's, and the model is not asked", "model not asked for right answers"),
     ("a lighter file of this model", "right answers not yet compared"),
     ("a heavier file of this model", "a heavier model file"), ("an earlier file of this model", "an older model file"),
     ("a file of this model whose replies fail", "replies failed the text check"),

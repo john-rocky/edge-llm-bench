@@ -1,4 +1,5 @@
-"""The stored counts of right answers (results/school-maths) and the exact test of two files on the same questions."""
+"""The stored counts of right answers (results/school-maths), the models that are not asked, and the exact test of two files on the same questions."""
+import csv
 import functools
 import glob
 import json
@@ -7,6 +8,7 @@ import os
 import re
 
 FOLDER = "results/school-maths"
+NOT_ASKED = "models/not-asked.tsv"
 RARE = 0.05
 FIRST, FEW = 300, 60      # so many questions each file is asked first (school_maths.COUNT); with fewer right than this a count tells no two files apart
 GAP_WORDS = ("a gap that chance alone would rarely give", "too close to tell apart")
@@ -27,6 +29,44 @@ def counted(root):
             record = dict(json.loads(fh.readline()), path=os.path.relpath(path, root))
         out.setdefault(record["runtime"], []).append({"sha256": record["sha256"], "refs": [record["ref"]], "record": record})
     return out
+
+
+def _one_model(name):
+    from fastest_forms import one_model
+    return one_model(name.split(" (")[0])
+
+
+@functools.lru_cache(None)
+def not_asked_lines(root):
+    """The lines of models/not-asked.tsv: model, job, page, words, read_on."""
+    path = os.path.join(root, NOT_ASKED)
+    if not os.path.isfile(path):
+        return ()
+    with open(path, encoding="utf-8") as fh:
+        return tuple(csv.DictReader((line for line in fh if not line.startswith("#")), delimiter="\t", quoting=csv.QUOTE_NONE))
+
+
+def one_job(info):
+    """What a model is made for by the tags of its publisher's page on the Hub, where that is one other job than answering questions in text, and the tag;
+    ("", "") for every other model."""
+    if info.get("pipeline_tag") == "translation":
+        return "translation", "pipeline_tag: translation"
+    return ("reading text in pictures", "tags: ocr") if "ocr" in (info.get("tags") or ()) else ("", "")
+
+
+@functools.lru_cache(None)
+def not_asked(root, model):
+    """Why the files of a model are not asked, by its name or its id: its line of models/not-asked.tsv with "why" and "says", or None where they are.
+    The one place that decides it, for every file and every runtime of the model alike."""
+    if not (lines := not_asked_lines(root)):
+        return None
+    with open(os.path.join(root, "models", "tracked-models.json"), encoding="utf-8") as fh:
+        names = {m["id"]: m["name"] for m in json.load(fh)["models"]}
+    for line in lines:
+        if _one_model(model) in (_one_model(line["model"]), _one_model(names.get(line["model"], line["model"]))):
+            return dict(line, why=f"not asked: made for {line['job']}",
+                        says=f"The questions are school maths in text. The publisher says what this model is for: “{line['words']}”")
+    return None
 
 
 def of_folder(root, repo, sha, revision=""):

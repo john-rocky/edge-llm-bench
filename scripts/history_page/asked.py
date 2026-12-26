@@ -140,12 +140,17 @@ def content_key(line, sha):
     return keys.pop() if len(keys) == 1 else None
 
 
+def not_asked(model):
+    """Why no file of this model is asked for right answers (right_answers.not_asked), or None."""
+    return right_answers.not_asked(ROOT, model)
+
+
 def count(line):
     """The count of the school maths questions for this line's file -> {right, of, notes, record}, or None. Of several, the one by the
     program's newest version, and of one version the one of all questions. A count belongs to a content: it joins a speed by its
-    checksum or the shared pin of an MLX folder and its weights."""
+    checksum or the shared pin of an MLX folder and its weights. A model that is not asked shows none, also where one is stored."""
     runtime = _runtime(line)
-    if line.get("unavailable"):
+    if line.get("unavailable") or not_asked(line["model"]):
         return None
     ran = contents_of(line)
     if runtime == "mlx-swift":

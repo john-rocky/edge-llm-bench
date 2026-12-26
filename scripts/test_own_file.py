@@ -163,6 +163,22 @@ class OwnFile(unittest.TestCase):
                     with patch.object(board, "mlx_file", return_value=(board._step_bits(board._bits(file)), *board.mlx_file(fast[1], 4)[1:])):
                         self.assertEqual(read({"fast": fast})[0], {})
 
+    def test_a_lighter_file_of_a_model_that_is_not_asked_waits(self):
+        model = next(m for m in board._tracked_models() if any(f["repo"] == PLAIN["model_id"] for f in m["files"]))
+        table = ({"model": model["id"], "job": "translation", "page": "https://example.org", "words": "a translator", "read_on": "2026-12-26"},)
+        self.addCleanup(board.right_answers.not_asked.cache_clear)
+        for lines, why in ((table, "model not asked for right answers"), ((), "right answers not yet compared")):
+            board.right_answers.not_asked.cache_clear()
+            for runtime, file in (("llama.cpp", LIGHT), ("litert-lm", OURS)):
+                fast, rival = number(runtime, 250, file, day="2026-12-25"), number("mlx-swift", 150, PLAIN, day="2026-12-25")
+                with self.subTest(runtime=runtime, lines=len(lines)), patch.object(board, "_first_runs", return_value={}), \
+                        patch.object(board.right_answers, "not_asked_lines", return_value=lines):
+                    self.assertEqual({k: board.note_words(x) for k, x in read({"fast": fast, "mlx": rival})[0].items()}, {"fast": why})
+                    # A file from before the rule keeps its place, and a model without an MLX file has nothing to be held against.
+                    self.assertEqual(read({"fast": (runtime, dict(fast[1], date="2026-12-24"))})[0], {})
+                    with patch.object(board, "mlx_file", return_value=None):
+                        self.assertEqual(read({"fast": fast})[0], {})
+
     def test_the_tables_load_no_program_that_asks_a_model(self):
         """The nightly jobs read the tables, also from a copy of their folder, and such a program changes where modules are looked for."""
         code = f"import sys; sys.path.insert(0, {str(ROOT / 'scripts')!r}); import render_leaderboard; print(sorted(sys.modules.keys() & {{'answer_check', 'school_maths'}}))"

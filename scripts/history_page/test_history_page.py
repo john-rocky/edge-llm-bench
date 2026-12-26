@@ -8600,7 +8600,7 @@ class HistoryPage(unittest.TestCase):
         self.assertEqual(listed("abe"), "abcef", "with no file that can lead, all of them wait")
 
         def said(*files, counts=()):
-            models = [{"files": [dict(runtime=rt, repo=mlx[2] if rt == "mlx-swift" else repo, file=name, sha256=letter * 64, bytes=1) for rt, name, letter in files]}]
+            models = [{"name": "Some-1B", "files": [dict(runtime=rt, repo=mlx[2] if rt == "mlx-swift" else repo, file=name, sha256=letter * 64, bytes=1) for rt, name, letter in files]}]
             with unittest.mock.patch.object(judge, "_lighter_file", side_effect=lambda arm, a, size: judge.NOT_COUNTED if a["model_sha256"][:1] == "a" else ""), \
                     unittest.mock.patch.object(judge, "mlx_file", return_value=mlx), unittest.mock.patch.object(answers.model_list, "load", return_value={"models": models}), \
                     unittest.mock.patch.object(answers.model_list, "mlx_content", side_effect=lambda repo, sha, revision="": sha), \
@@ -8611,9 +8611,36 @@ class HistoryPage(unittest.TestCase):
         words = "Files that wait for their right answers: 1, of them in no list of files to count: "
         light, plain = ("litert-lm", "a_int4.litertlm", "a"), ("mlx-swift", "", "c")
         self.assertEqual(said(light, plain), (0, words + "0."))
+        with unittest.mock.patch.object(answers, "by_the_table", return_value=(["x"], [])):
+            self.assertEqual(said(light, plain), (1, words + "0."), "a file of a model that is not asked is in the list")
         self.assertEqual(said(plain, counts="a"), (0, words + "0."), "only MLX's count is missing")
         for files, counts in (((light,), ""), ((plain,), ""), ((light, plain), "ac"), ((("litert-lm", "a_int4.sm8750.litertlm", "a"), plain), "")):
             self.assertEqual(said(*files, counts=counts), (1, words + "1 (LiteRT-LM a_int4.litertlm)."), (files, counts))
+
+    def test_the_list_of_files_to_count_follows_the_table_of_models_that_are_not_asked(self):
+        import answers
+        import front_files
+        self.results.session("2026-12-25", [("litert-lm-gpu", "v0.21.0", 100, 1000, {"source": FILES["litert-lm"][:2], "sha": "a" * 64}), ("llama.cpp-gpu", "b13368", 50, 900, {"sha": "f" * 64}),
+                                            ("llama.cpp-gpu", "b13368", 40, 900, {"model": "Near-2B", "source": ("x/Near-2B-GGUF", "near.gguf"), "sha": "b" * 64})], run="0001")
+        data = news.compute(records.read(self.results.path))
+        name = next(row["model"] for rows in data["tables"].values() for row in rows if row["model"] != "Near-2B")
+        models = [{"name": model, "files": [dict(runtime=rt, repo=repo, file=file, sha256=letter * 64, bytes=1) for rt, repo, file, letter in files]} for model, files in (
+            (name, (("litert-lm", *FILES["litert-lm"][:2], "a"), ("llama.cpp", *FILES["llama.cpp"][:2], "f"))), ("Near-2B", (("llama.cpp", "x/Near-2B-GGUF", "near.gguf", "b"),)))]
+
+        def said(model, files=None):
+            with unittest.mock.patch.object(judge.right_answers, "not_asked", side_effect=lambda root, one: one == model and {"why": "not asked: made for translation"}), \
+                    unittest.mock.patch.object(judge.right_answers, "not_asked_lines", return_value=("one",)), \
+                    unittest.mock.patch.object(answers.model_list, "load", return_value={"models": models}), contextlib.redirect_stdout(io.StringIO()):
+                if files is not None:
+                    with unittest.mock.patch.object(answers, "missing", return_value=(files, True)):
+                        return front_files.not_asked(data)
+                return front_files.not_asked(data)
+        words = "Models that are not asked for right answers: 1, of their files in the list of files to count: {}. Files of the other models without a count that the list lacks: {}."
+        (ours, theirs), (near,) = (model["files"] for model in models)
+        for model in (name, "Near-2B", "nobody"):
+            self.assertEqual(said(model), (words.format(0, 0), True), model)
+        self.assertEqual(said("Near-2B", [ours, theirs, near]), (words.format("1 (x/Near-2B-GGUF/near.gguf)", 0), False))
+        self.assertEqual(said("Near-2B", [ours]), (words.format(0, f"1 ({'/'.join(FILES['llama.cpp'][:2])})"), False))
 
     def test_with_too_few_right_answers_of_300_the_list_asks_all_questions_once(self):
         import answers
@@ -9025,6 +9052,43 @@ class ShortQuestions(unittest.TestCase):
             self.assertIn("<th>right answers</th>", text)
             self.assertIn("<td>5 of 10</td>", text)
             self.assertIn("td small.right { white-space: nowrap; }", text)
+
+    def test_a_model_that_is_not_asked_says_why_in_place_of_its_counts(self):
+        self.count("litert-lm", "litert-lm 0.21.0", self.LITERT, "a" * 64, "1111100000")
+        self.count("llama.cpp", "llama.cpp version: 1.2.0-dev (build 13368, commit 7b923e60a)", self.GGUF, "b" * 64, "0111111000")
+        others = [(arm, version, *speeds, {"model": "Near-2B"}) for arm, version, *speeds in (("litert-lm-cpu", "v0.21.0", 50, 500), ("llama.cpp", "b13368", 40, 450))]
+        self.results.session("2026-12-23", [*self.pair(), *others], run="0001")
+        before = self.page()
+        line = {"model": "qwen3-0.6b", "job": "translation", "page": "https://example.org/q", "words": "A \"small\" translator", "read_on": "2026-12-26"}
+        os.makedirs(os.path.join(self.stored, "models"))
+        Path(self.stored, "models/tracked-models.json").write_text(json.dumps({"models": [{"id": line["model"], "name": "Qwen3-0.6B"}]}))
+        self.addCleanup(judge.right_answers.not_asked.cache_clear)
+        judge.right_answers.not_asked.cache_clear()
+        with unittest.mock.patch.object(judge.right_answers, "not_asked_lines", return_value=(line,)):
+            after = self.page()
+        cell = '<small title="The questions are school maths in text. The publisher says what this model is for: “A &quot;small&quot; translator”">not asked: made for translation</small>'
+        wide, _, cards = after.partition('<div class="narrow">')
+        self.assertEqual(wide.count(cell), 2)
+        self.assertNotIn('class="right"', after)
+        self.assertNotIn("5 of 10", after, "a stored count is shown nowhere")
+        self.assertIn("2 of 2 have no count yet.", wide)
+        below = '<p class="notes">Right answers: not asked: made for translation. The questions are school maths in text. The publisher says what this model is for: “A &quot;small&quot; translator”</p>'
+        card = r'<div class="{}"><h4>(?:(?!</div>).)*' + re.escape(below)
+        self.assertEqual((len(re.findall(card.format("one"), after, re.S)), after.count(below)), (1, 1), "once below its card, where a phone has no title to point at")
+        self.assertNotIn("<th>right answers</th>", cards)
+        self.assertIn('School maths: not asked: made for translation. The questions are school maths in text. The publisher says what this model is for: '
+                      '“A &quot;small&quot; translator” (example.org/q, read on 26 December 2026).', after)
+
+        def colours(text):
+            return [(css, re.sub("<.*", "", number)) for css, number in re.findall(r'<td class="([^"]*)">(.*?)</td>', text.partition('<div class="narrow">')[0])]
+        self.assertEqual(colours(after), colours(before), "every colour stays")
+        # A model with a number of one runtime only stands in the tables of all measures.
+        self.results = Results(tempfile.mkdtemp(dir=os.path.dirname(self.results.path)))
+        self.results.session("2026-12-23", [self.pair()[0], *others], run="0001")
+        judge.right_answers.not_asked.cache_clear()
+        with unittest.mock.patch.object(judge.right_answers, "not_asked_lines", return_value=(line,)):
+            after = self.page()
+        self.assertEqual((after.count(cell), len(re.findall(card.format("card"), after, re.S)), after.count(below)), (1, 1, 1))
 
     def test_built_in_gpu_has_its_own_table_and_single_runtime_fold(self):
         self.subject = ()

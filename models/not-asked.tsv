@@ -1,0 +1,6 @@
+# Models that ./bench answers does not ask: their publisher says that they are made for one other job than answering questions in text. A model without a line is asked. See docs/right-answers.md.
+model	job	page	words	read_on
+hy-mt3-1.8b	translation	https://huggingface.co/tencent/Hy-MT3-1.8B	Hy-MT3 is the third generation of the Tencent Hy multilingual translation model family.	2026-12-26
+minicpm-ocr-1.0	reading text in pictures	https://huggingface.co/openbmb/MiniCPM-OCR-1.0	the first OCR-specific model in the MiniCPM-V/o family. It focuses on text-centric document understanding	2026-12-26
+minitranslator-2b	translation	https://huggingface.co/Caldalis/MiniTranslator-2B	MiniTranslator-2B is a 2B multilingual translation model	2026-12-26
+xiaomi-ocr-0	reading text in pictures	https://huggingface.co/xiaomi-research/Xiaomi-OCR-0	A unified 0.8B model for document parsing and OCR-related understanding.	2026-12-26

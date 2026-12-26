@@ -754,6 +754,7 @@ def _last_runs(summary):
 ANSWERS_FROM = "2026-12-25"
 NOT_COUNTED = "a lighter file of this model than MLX's, whose right answers are not counted yet"
 TOO_FEW = "a lighter file of this model than MLX's, and MLX's file has too few right answers to judge it by"
+NOT_ASKED = "a lighter file of this model than MLX's, and the model is not asked for right answers"
 
 
 @functools.lru_cache(maxsize=4)
@@ -799,12 +800,16 @@ def _answer_contents(a):
     return set.intersection(*opened) if opened else set()
 
 
+def _listed_model(a):
+    names = _mlx_files()[0]
+    file = _file_name(a)
+    return names.get(a["model_sha256"]) or names.get(file) or names.get(file[0]) or _one_model(_form_model(a))
+
+
 def mlx_file(a, size):
     """(bits a step, sha256, repository, revision) of the MLX file that a file of this model is held against: the lightest one of its size, or of any
     size where MLX has none of this size. None without an MLX file."""
-    names, files = _mlx_files()
-    sha, file = a["model_sha256"], _file_name(a)
-    name = names.get(sha) or names.get(file) or names.get(file[0]) or _one_model(_form_model(a))
+    files, name = _mlx_files()[1], _listed_model(a)
     return files.get((name, size)) or min((mlx for (model, _), mlx in files.items() if model == name), default=None)
 
 
@@ -825,6 +830,8 @@ def _lighter_file(arm, a, size):
     keys = (sha, (file_of(a), None)) if sha else (file_of(a),)
     if any(first.get(key, a["date"]) < ANSWERS_FROM for key in keys):
         return ""
+    if right_answers.not_asked(ROOT, _listed_model(a)):
+        return NOT_ASKED
     runtime = engine_of(arm)
     ran = _answer_contents(a)
     mine = right_answers.newest(c for c in right_answers.counted(ROOT).get(SECOND_FORMS.get(runtime, runtime), ()) if c["sha256"] in ran)

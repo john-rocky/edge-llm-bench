@@ -60,6 +60,7 @@ import long_inputs  # noqa: E402
 import model_bits  # noqa: E402
 import model_files  # noqa: E402
 import public_files  # noqa: E402
+import right_answers  # noqa: E402
 import newer_files  # noqa: E402
 import validate_cells  # noqa: E402
 
@@ -414,6 +415,9 @@ def hub_said(e: Exception, names: list[str]) -> str:
     return str(e) if isinstance(e, ValueError) else f"the Hugging Face Hub did not answer ({e}): run the command again"
 
 
+one_jobs: dict[str, tuple[str, str]] = {}  # {base: what its page's tags say it is made for, the tag} of the models that add() took in
+
+
 def add(d: dict, base: str, why: list[str], name: str | None, today: str, litert_repos=None, quiet=False,
         exclude=frozenset(), known: dict | None = None, mlx_repos=(), runtimes=model_files.RUNTIMES + model_files.EXTRA_RUNTIMES, own_run=False) -> dict:
     """`litert_repos`: the LiteRT-LM repos that hold this model under another name; None keeps the ones listed before
@@ -455,6 +459,8 @@ def add(d: dict, base: str, why: list[str], name: str | None, today: str, litert
                  "thinking": None, "files": [],
                  "sets": {}, "skip": {}, "weekly_round": False}
         d["models"].append(entry)
+        if not own_run:
+            one_jobs[base] = right_answers.one_job(hub_info)
     else:
         entry["base_revision"] = hub_info["sha"]
         entry["experts"] = entry.get("experts") if experts is None else experts
@@ -480,6 +486,33 @@ def add(d: dict, base: str, why: list[str], name: str | None, today: str, litert
     if mlx or "mlx_repos" in entry:
         entry["mlx_repos"] = mlx
     return entry
+
+
+def note_one_job(m, today):
+    """A model that comes into the list and whose page on the Hub says by a tag that it is made for one other job gets its line in models/not-asked.tsv.
+    What was written, in one sentence, or ""."""
+    job, tag = one_jobs.pop(m["base"], ("", ""))
+    path = ROOT / right_answers.NOT_ASKED
+    if not job or any(line["model"] == m["id"] for line in right_answers.not_asked_lines(ROOT)):
+        return ""
+    lines = path.read_text(encoding="utf-8").splitlines()
+    head = next(i for i, line in enumerate(lines) if not line.startswith("#")) + 1
+    page = f"https://huggingface.co/{m['base']}"
+    model_files.write_text(path, "\n".join([*lines[:head], *sorted([*lines[head:], "\t".join((m["id"], job, page, tag, today))])]) + "\n")
+    right_answers.not_asked_lines.cache_clear()
+    right_answers.not_asked.cache_clear()
+    return (f"{shown(m)} is not asked for right answers: its page says it is made for {job} ({tag}). "
+            f"To have it asked, take its line out of {right_answers.NOT_ASKED}.")
+
+
+def not_asked_errors(d):
+    """What is wrong with models/not-asked.tsv."""
+    ids, lines = {m["id"] for m in d["models"]}, right_answers.not_asked_lines(ROOT)
+    name = right_answers.NOT_ASKED
+    return ([f"{name}: {i} stands twice" for i in twice(line["model"] for line in lines)]
+            + [f"{name}: {line['model']} is not in the list of models" for line in lines if line["model"] not in ids]
+            + [f"{name}: {line['model']}: needs a job, the publisher's https page, its words and the day they were read" for line in lines
+               if None in line or not all(line.values()) or not line["page"].startswith("https://") or not re.fullmatch(r"\d{4}-\d\d-\d\d", line["read_on"])])
 
 
 # Intake is a function of the Hub and of what people wrote (the models added by hand, intake_skip, retirements, licence
@@ -3130,6 +3163,7 @@ def check(d: dict) -> list[str]:
             errors.append(f"{path.relative_to(ROOT)}: not what the list generates: run scripts/model_list.py write")
     errors += [f"{m['id']}: `shown` is {m.get('shown')!r}, not {text_only(m)!r}: run scripts/model_list.py write"
                for m in d["models"] if m.get("shown") != text_only(m)]
+    errors += not_asked_errors(d)
     errors += cuts_unscheduled(android_cuts(d))
     errors += without_text(ROOT / "matrices")
     cloud = {j["model"]: [j["set"]] for j in week("android", d)["jobs"]}
@@ -3382,6 +3416,8 @@ def main() -> int:
     if errors := store(d, known, fetch=a.cmd != "fastest"):
         print("\n".join(["nothing written:", *errors]), file=sys.stderr)
         return 1
+    if a.cmd == "add" and (said := note_one_job(m, today)):
+        print(f"  {said}")
     return 0 if well else 1
 
 

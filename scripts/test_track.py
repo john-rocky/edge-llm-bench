@@ -835,9 +835,14 @@ class Command(Case):
         self.m["week"] = {"order": 2}
         for f in self.m["files"]:
             f["answers"] = FAIL
-        with mock.patch.multiple(model_list, validate=lambda *_: [], check=lambda _: [], write=mock.DEFAULT), \
+        with mock.patch.multiple(model_list, validate=lambda *_: [], check=lambda _: [], write=mock.DEFAULT, note_one_job=mock.DEFAULT) as calls, \
                 mock.patch.object(track, "refresh"), hub([]):
+            calls["note_one_job"].return_value = "not asked, by its page"
             code, out, err = self.main(self.m["base"], "--no-answers")
+            self.assertIn("  not asked, by its page\n", out)
+            calls["note_one_job"].reset_mock()
+            self.main(self.m["base"], "--no-answers", "--dry-run")
+            calls["note_one_job"].assert_not_called()
         self.assertEqual(code, 3, out + err)
         self.assertIn(self.m["base"], out.splitlines()[-1])
         self.assertIn("no LiteRT-LM file that passed the answer check", out.splitlines()[-1])

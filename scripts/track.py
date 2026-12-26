@@ -1274,6 +1274,8 @@ def main(argv=None) -> int:
             print("  " + "in the weekly lists it would have, " * (not weekly) + "once its files have passed the answer check and its licence is read:")
         else:
             model_list.write(d, known)
+            if said := model_list.note_one_job(m, datetime.datetime.now(datetime.timezone.utc).date().isoformat()):
+                print(f"  {said}")
         lines, why = standing(d, shown, not a.dry_run, before)
         if why and not a.dry_run:
             omitted.append(f"{base}: {why}")

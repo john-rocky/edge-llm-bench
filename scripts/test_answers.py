@@ -584,6 +584,30 @@ class Answers(unittest.TestCase):
         self.assertIn("1 left out: it is measured on a Mac only", text)
         self.assertEqual([x.split(",")[0] for x in text.splitlines() if ", about " in x], ["Huge-9B", "Large-2B", "Large-2B", "Alone-0.5B"])
 
+    def test_a_model_made_for_another_job_is_not_asked(self):
+        other = self.file("litert-lm", "Large-2B", "large")
+        self.files.append(other)
+        self.lines = [self.line(f) for f in self.files]
+        (self.root / "models").mkdir()
+        (self.root / "models/tracked-models.json").write_text(json.dumps({"models": [{"id": "small", "name": "Small-1B"}, {"id": "large", "name": "Large-2B"}]}))
+        (self.root / "models/not-asked.tsv").write_text("# what this is for\nmodel\tjob\tpage\twords\tread_on\n"
+                                                        "small\ttranslation\thttps://example.org/small\tA \"small\" translator\t2026-12-26\n")
+        why = "Small-1B: 3 left out: not asked: made for translation (models/not-asked.tsv)"
+        for more in ((), ("--runtime", "litert-lm")):
+            lines = self.command("--missing", "--dry-run", *more).splitlines()
+            self.assertEqual([x.split(",")[0] for x in lines if ", about " in x], ["Large-2B"])
+            self.assertIn(why if not more else why.replace("3", "1"), lines)
+        out = self.root / "list.json"
+        self.assertIn(why, self.command("--missing", "--include-counted", "--inventory", str(out)))
+        self.assertEqual([f["model"] for f in json.loads(out.read_text())], ["Large-2B"])
+        self.lines = self.lines[:3]
+        self.assertEqual(self.command("--missing").splitlines(), [why, "No counts missing."])
+        with patch.object(answers, "selected", selected), patch.object(compare, "resolve_model", return_value=("", {"name": "Small-1B"}, {})):
+            said = self.command("Small-1B", code=2)
+        for words in ("Small-1B is not asked: made for translation.", "“A \"small\" translator” (https://example.org/small)", "models/not-asked.tsv"):
+            self.assertIn(words, said)
+        self.assertFalse(self.prompts)
+
     def test_a_count_is_compared_with_the_earlier_ones_of_its_model(self):
         ours, theirs, mlx = (self.file(rt, "Large-2B", "large-" + rt) for rt in ("litert-lm", "llama.cpp", "mlx-swift"))
         other = self.file("mlx-swift", "Large-3B", "other")
