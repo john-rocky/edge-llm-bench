@@ -1226,14 +1226,14 @@ AS_REPORTED, BY_ITS_CLOCK = {"LiteRT-LM": "as LiteRT-LM reports it"}, "by a cloc
 def by_one_clock(old, new):
     """((the time to the first token in ms of the one point, of the other), are both the numbers of the runtime's own record). The tables show the measured time where the log has the
     first step (prompt_clock.first_token_columns), and older releases of LiteRT-LM have none on record. Beside such a release both are the reported ones: a measured one next to them is
-    longer by that step, which no release changed. An estimate from the first steps of other runs is another clock than LiteRT-LM's own sum, too.
-    None where the two points share no clock."""
+    longer by that step, which no release changed. So are two estimates with the first step of other runs: each can take its step from another kind of
+    run (prompt_clock.HOW), and that is no change of the release. None where the two points share no clock."""
     kinds = set()
     for point in (old, new):
         rows = [r for r in point["rows"] if r["ttft_ms"]]
         clock = judge.prompt_clock.clock_of(max(rows, key=lambda r: r["timestamp"]))       # as render_leaderboard.arm_row picks it
         kinds |= {(clock, r["ttft_how"], r["ttft_ms"] == r["ttft_engine_ms"], bool(r["ttft_engine_ms"])) for r in rows if judge.prompt_clock.clock_of(r) == clock}
-    if len(kinds) == 1:
+    if len(kinds) == 1 and not any((how, its_own) == (judge.prompt_clock.ESTIMATE, False) for _, how, its_own, _ in kinds):
         return (old["ttft_ms"], new["ttft_ms"]), False
     if not all(reported for *_, reported in kinds):
         return None

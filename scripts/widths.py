@@ -49,6 +49,7 @@ import re
 import statistics
 import sys
 
+import prompt_clock
 import published_devices
 from validate_cells import sampler_of
 
@@ -265,6 +266,7 @@ def left_out(root=ROOT):
 def sets(rows, without=frozenset()):
     """One dict for each number of each set of four launches or more, and for each step of the short chat from one session to the next.
     A row made twice gives its last attempt. without: left_out()."""
+    rows = prompt_clock.as_reported(rows)
     from changed import processor, runtime
     import render_leaderboard as board
     groups, days = collections.defaultdict(list), collections.defaultdict(list)
@@ -362,6 +364,7 @@ def state_moves(rows, without=frozenset()):
     """One dict for each move of one number between two states: one program, version, file, task and context on one device, measured in the same way but for the
     state, in two sets of runs or in one whose launches made both kinds of passes. Each set gives the number the tables show and the other pass where its launches
     made one. without: left_out()."""
+    rows = prompt_clock.as_reported(rows)
     import render_leaderboard as board
     alike, groups = tuple(k for k in (*SET, *WAY) if k not in ("campaign", "harness_stamp")), collections.defaultdict(lambda: collections.defaultdict(list))
     for r in rows:
@@ -392,6 +395,7 @@ def state_moves(rows, without=frozenset()):
 
 def sampler_moves(rows, without=frozenset()):
     """One file and build in one session, the two ways in turn. Compare the counted passes only."""
+    rows = prompt_clock.as_reported(rows)
     import render_leaderboard as board
     from changed import runtime
     groups = collections.defaultdict(lambda: ([], []))
@@ -425,6 +429,7 @@ def sampler_moves(rows, without=frozenset()):
 
 def prompt_moves(rows, without=frozenset()):
     """One file and build, the same counted state, with only the fixed-length prompt changed between turns."""
+    rows = prompt_clock.as_reported(rows)
     import render_leaderboard as board
     groups = collections.defaultdict(lambda: ([], []))
     for r in rows:

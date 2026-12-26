@@ -126,6 +126,21 @@ class Conditions(unittest.TestCase):
             fell = board._lines_of(os.path.join(tmp, "collapsed-replies.tsv"), "campaign", "runtime", "task", "lowest", "best")
             self.assertEqual(fell, {("2026-12-02-fixture-android", "llama.cpp", SHORT, "2", "20"), ("2026-12-05-fixture-android", "llama.cpp", LONG, "1", "20")})     # beside the best of any task
 
+    def test_an_estimated_first_token_counts_as_the_engine_reports_it(self):
+        """The estimate holds one usual first step for every run: with it, sets would look closer together than they were."""
+        rows = [r for n, engine in enumerate((70, 80, 90, 110)) for r in sets(20, first=n, task=SHORT, ttft_ms=str(engine + 239), ttft_engine_ms=str(engine), ttft_how="estimate",
+                                                                             ttft_least_ms=str(engine), ttft_most_ms=str(engine + 250))]
+        with tempfile.TemporaryDirectory() as tmp:
+            summary, table = (os.path.join(tmp, name) for name in ("device-runs.csv", "t.tsv"))
+            with open(summary, "w", encoding="utf-8", newline="") as file:
+                writer = csv.DictWriter(file, build_summary.DEVICE_FIELDS)
+                writer.writeheader()
+                writer.writerows(rows)
+            with contextlib.redirect_stdout(io.StringIO()):
+                count.main(["--summary", summary, "--table", table, "--write"])
+            line = count.stored(table)["FIXTURE-MAC", "GPU", SHORT, "ttft_ms"]
+        self.assertEqual((line["times"], line["pairs"]), ("1.5714", "6"))
+
     def test_the_gate(self):
         """A new record that widens a line by more than a tenth: --check fails and names it, --write writes it and says to look."""
         with tempfile.TemporaryDirectory() as tmp:

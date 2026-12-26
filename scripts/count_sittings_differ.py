@@ -298,7 +298,7 @@ def main():
     rows = []
     for name in [os.path.join(a.root, "results", "summary", "device-runs.csv"), *a.more]:
         with open(name, newline="") as file:
-            rows += in_cells(csv.DictReader(file))
+            rows += in_cells(board.prompt_clock.as_reported(csv.DictReader(file)))
     with open(systems, newline="") as file:
         silent = {r["device"] for r in rows if r["timestamp"] >= SINCE and "(DDP" not in r["device"]} - {line["device"] for line in csv.DictReader(file, delimiter="\t")}
     if silent and not a.own:

@@ -17,6 +17,8 @@ and "every long task" hold all tasks of that kind, for a task with fewer pairs. 
 its number of pairs and of rows. An order of two rows that were not measured alike takes a lead larger than this by render_leaderboard.CONDITION_ROOM, and conditions
 that stand here with two rows or more (render_leaderboard.beyond_conditions).
 
+An estimated time to the first token counts here as LiteRT-LM's own sum (prompt_clock.as_reported).
+
 Left out of the count: runs that failed the text check or count nowhere, sets of runs in devices/disturbed-runs.tsv, runs from before a repair that moved the number itself
 (`moved` in devices/repairs.tsv), the sets in devices/conditions-left-out.tsv with their reasons, and on an Android phone's CPU the sets of llama.cpp in which a
 reply collapsed: a run below 0.15 of the best reply speed of that phone, release and file."""
@@ -138,7 +140,7 @@ def main(argv=None):
     args = ap.parse_args(argv)
     csv.field_size_limit(10 ** 9)
     with open(args.summary, encoding="utf-8", newline="") as file:
-        rows = in_cells(csv.DictReader(file))
+        rows = in_cells(board.prompt_clock.as_reported(csv.DictReader(file)))
     new, fell, fallen = table(pairs(numbers(rows, board._lines_of(board.CONDITIONS_LEFT_OUT_TSV, "campaign", "runtime", "number")))), collapsed(rows), os.path.join(os.path.dirname(args.table), "collapsed-replies.tsv")
     old, wide = stored(args.table), sorted(set(fell) - set(stored(fallen, FELL[:7])))
     for key in wide:

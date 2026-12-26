@@ -1061,7 +1061,7 @@ class HistoryPage(unittest.TestCase):
             code, text, _ = self.regress([("litert-lm-gpu", "v1.5.0", 100, 1024), self.theirs], "--engine", "litert-lm", "--baseline", "engine:v1.4.0",
                                          "--campaign", "kept", "--report")
         self.assertEqual(code, 0, text)
-        line = "  LiteRT-LM with Qwen 3 0.6B on the Galaxy S26 (cloud), GPU: 1,024 ms with v1.4.0, 1,000 ms with v1.5.0"
+        line = "  LiteRT-LM with Qwen 3 0.6B on the Galaxy S26 (cloud), GPU: 1,024 ms with v1.4.0, 1,000 ms with v1.5.0 (both as LiteRT-LM reports it)"
         self.assertIn("Time to the first token, no verdict:\n" + line + "\n", text)
         kept = os.path.join(self.results.path, "regression-reports", "kept")
         self.assertEqual(sorted(os.listdir(kept)), ["changes.json", "digest.txt", "invocation.txt"])
@@ -1089,7 +1089,7 @@ class HistoryPage(unittest.TestCase):
                     self.assertEqual([(t["before"], t["now"], t["as_reported"]) for t in json.load(fh)["first_token_ms"]], [numbers])
 
     def test_two_estimates_made_in_two_ways_are_two_clocks(self):
-        """The older release's estimate is LiteRT-LM's own sum. The newer one's adds the first step of other runs that are alike."""
+        """The older release's estimate is LiteRT-LM's own sum. The newer one's adds the first step of other runs, and two that do so can take it from two kinds of runs."""
         def point(shown, reported):
             row = {"ttft_ms": shown, "ttft_how": "estimate", "ttft_engine_ms": reported, "ttft_clock": "", "timestamp": "2026-12-23T01:00:00+00:00"}
             return {"sitting": "s", "engine": "v1", "ttft_ms": float(shown), "rows": [row]}
@@ -1097,7 +1097,7 @@ class HistoryPage(unittest.TestCase):
         with unittest.mock.patch.object(digest.S, "make_point", by_the_record):
             self.assertEqual(digest.by_one_clock(point("110", "110"), point("328", "85")), ((110, 85), True))
             self.assertEqual(digest.by_one_clock(point("110", "110"), point("85", "85")), ((110, 85), False))
-            self.assertEqual(digest.by_one_clock(point("350", "110"), point("328", "85")), ((350, 328), False))
+            self.assertEqual(digest.by_one_clock(point("350", "110"), point("328", "85")), ((110, 85), True))
 
     def test_the_words_name_the_runtime_only_where_it_reports_the_number(self):
         """On Android the clock of ONNX Runtime belongs to a program of ours."""
@@ -7853,7 +7853,8 @@ class HistoryPage(unittest.TestCase):
             ("litert-lm-gpu", "v0.21.0", 120, 500, {"model": "Tiny-2B", "bits": "int4", "sha": "a" * 64}),
             ("litert-lm-gpu", "v0.21.0", 100, 2000, {"model": "Tiny-2B", "bits": "int8", "sha": "b" * 64}),
             ("llama.cpp-gpu", "b13368", 60, 1000, {"model": "Tiny-2B"})], run="0001")
-        data = news.compute(records.read(self.results.path))
+        with unittest.mock.patch.object(judge.prompt_clock, "first_steps", lambda: []):      # the first token stays the fixture's own
+            data = news.compute(records.read(self.results.path))
         (rows,) = data["tables"].values()
         row, = rows
         self.assertEqual(row["label"], "")

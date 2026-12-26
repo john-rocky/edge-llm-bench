@@ -63,7 +63,7 @@ class WindowsRowsStay(unittest.TestCase):
             campaign, runtime, _, model, _, task, _ = key.split(" | ")
             if campaign.endswith("2026-11-10-windows-qos-e2b-litert") and task == "short-chat":
                 got[runtime, model] = [v[0], *(round(x, 1) for x in v[1:4])]
-        self.assertEqual(got["litert-lm-npu", "litert-community/gemma-4-E2B-it-litert-lm"], ["cold", 383.6, 53.5, 70.0])
+        self.assertEqual(got["litert-lm-npu", "litert-community/gemma-4-E2B-it-litert-lm"], ["cold", 383.6, 53.5, 78.3])
 
     def test_a_move_is_seen(self):
         rows = [r for r in read() if r["platform"] == "windows"]

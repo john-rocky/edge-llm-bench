@@ -394,9 +394,9 @@ class FirstToken(unittest.TestCase):
     def test_a_number_nobody_timed_is_an_estimate_with_its_ends(self):
         old = self.run_of("android", "litert-lm-gpu", 510, engine_version="v0.19.0")
         got, _ = self.summary(old, self.run_of("android", "litert-lm-gpu", 510, step=280, engine_version="v0.21.0"))
-        self.assertEqual([got[k] for k in ("ttft_ms", "ttft_how", "ttft_least_ms", "ttft_most_ms")], ["510", "estimate", "500.0", "780.0"])
+        self.assertEqual([got[k] for k in ("ttft_ms", "ttft_how", "ttft_least_ms", "ttft_most_ms")], ["780.0", "estimate", "500.0", "780.0"])
         a = board.arm_row([got])
-        self.assertEqual((a["ttft"], a["ttft_estimate"]), (510, "estimate, 500 to 780 ms"))
+        self.assertEqual((a["ttft"], a["ttft_estimate"]), (780, "estimate, 500 to 780 ms"))
         # no first step on record for the device and model: how late it may be is not known
         got, = self.summary(old)
         self.assertEqual((got["ttft_least_ms"], got["ttft_most_ms"]), ("500.0", ""))
@@ -405,7 +405,7 @@ class FirstToken(unittest.TestCase):
         self.assertEqual(prompt_clock.estimate_words([dict(got, ttft_most_ms="780")] * 2 + [got]), "estimate, 500 ms or more")
         # one engine for all passes, on the Mac: the pass has a bound of its own
         got, = self.summary(self.run_of("mac", "litert-lm", 510, cold=False, most=45, harness_stamp="yardstick" + prompt_clock.ONE_ENGINE))
-        self.assertEqual([got[k] for k in ("ttft_ms", "ttft_how", "ttft_least_ms", "ttft_most_ms")], ["510", "estimate", "500.0", "545.0"])
+        self.assertEqual([got[k] for k in ("ttft_ms", "ttft_how", "ttft_least_ms", "ttft_most_ms")], ["545.0", "estimate", "500.0", "545.0"])
         # and that bound is shorter than a mean step where the prompt's last step already gives the first token
         got, = self.summary(self.run_of("mac", "litert-lm", 510, cold=False, most=2, harness_stamp="yardstick" + prompt_clock.ONE_ENGINE))
         self.assertEqual([got[k] for k in ("ttft_ms", "ttft_how", "ttft_least_ms", "ttft_most_ms", "ttft_engine_ms")],
@@ -431,10 +431,41 @@ class FirstToken(unittest.TestCase):
             self.assertEqual(prompt_clock.by_the_engine(got)["ttft_ms"], str(first))
             before = {k: v for k, v in got.items() if k not in keys[1:] + ("ttft_before_ms",)}
             self.assertEqual(prompt_clock.engine_sum(dict(before, ttft_ms=str(first))), first if want[4] else None, (runtime, extra))
-        # an estimate of LiteRT-LM keeps its number, and its upper end holds the conversation too
+        # LiteRT-LM's estimate and both its ends hold the opening of the conversation too
         old = self.run_of("android", "litert-lm-gpu", 510, engine_version="v0.19.0", ttft_before_ms="6.0")
         got, _ = self.summary(old, self.run_of("android", "litert-lm-gpu", 510, step=280))
-        self.assertEqual([got[k] for k in keys[:4]], ["510", "estimate", "500.0", "786.0"])
+        self.assertEqual([got[k] for k in keys[:4]], ["786.0", "estimate", "506.0", "786.0"])
+
+    def test_how_far_runs_lie_apart_is_counted_without_the_usual_step(self):
+        """Two runs of 500 and 550 ms, each with one usual step of 242 ms: 10 % apart as LiteRT-LM reports them, 7 % as the tables show them."""
+        line = dict(device="", processor="GPU", task="", unit="ms", whole="242", in_reply="200", **{"pass": "first"})
+        rows = [self.run_of("android", "litert-lm-gpu", ms, engine_version="v0.19.0", prefill_tps=str(1e6 / ms)) for ms in (500, 550)]
+        with patch.object(prompt_clock, "first_steps", lambda: [line]):
+            got = self.summary(*rows)
+        timed = dict(got[0], ttft_how=prompt_clock.TIMED, ttft_engine_ms="1")
+        self.assertEqual([float(r["ttft_ms"]) for r in got], [742, 792])
+        limits = [dict(got[0], first_step_max_ms="5", ttft_most_ms=most) for most in ("495", "505")]
+        self.assertEqual([float(r["ttft_ms"]) for r in prompt_clock.as_reported([*got, timed, *limits])], [500, 550, 742, 495, 500])
+
+    def test_both_numbers_of_a_row_take_one_first_step(self):
+        """1,000 tokens in 500 ms and 10 ms a step: a prompt speed and a time to the first token that nobody timed end at the same token."""
+        gpu, line = "litert-lm-gpu", dict(device="", processor="GPU", task="", unit="ms", whole="242", in_reply="200", **{"pass": "first"})
+        old = dict(engine_version="v0.19.0")
+        for plat, others, more, lines, whole, inside, how in (
+                ("android", [], old, [line], 242, 200, prompt_clock.USUAL),
+                ("android", [], old, [dict(line, unit="steps", whole="3", in_reply="2")], 30, 20, prompt_clock.USUAL),
+                ("android", [], old, [], 10, 10, prompt_clock.ONE_STEP),
+                ("android", [dict(step=280)], old, [line], 280, 280, prompt_clock.SAME_FILE),
+                ("android", [dict(step=280, first_step_in_reply_ms="230")], old, [line], 280, 230, prompt_clock.SAME_FILE),
+                ("android", [dict(step=280, first_step_in_reply_ms="230", **old)], old, [line], 280, 230, prompt_clock.ALIKE),
+                ("mac", [], dict(most=45, harness_stamp="yardstick" + prompt_clock.ONE_ENGINE), [], 45, 45, prompt_clock.AT_MOST)):
+            arm = gpu if plat == "android" else "litert-lm"
+            rows = [self.run_of(plat, arm, 510, **more), *(self.run_of(plat, arm, 510, **x) for x in others)]
+            with patch.object(prompt_clock, "first_steps", lambda: lines):
+                got = self.summary(*rows)[0]
+                steps = prompt_clock.FirstSteps(rows, board.pass_state, board.logical_model)
+                speed, known = prompt_clock.up_to_first_token(rows[0], lambda: steps)
+            self.assertEqual((float(got["ttft_ms"]) - 500, round(1e6 / speed - 500, 2), known), (whole, inside, how), (others, more, lines))
 
     def test_the_row_says_what_of_the_time_an_app_can_do_earlier(self):
         def number_of(runtime, **extra):

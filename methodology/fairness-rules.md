@@ -913,8 +913,8 @@ Not yet:
   order is read by the common clock.
 - LiteRT-LM's time to the first token is measured where the first step of the pass is on record: the prompt's time and that
   step. That is so on Android and on Windows since v0.21.0. In every older version and in the forced runs on the Mac and the
-  iPhones it is still the engine's own formula, the prompt's time and one average step. There it is called an estimate and
-  stands with its two ends.
+  iPhones nobody timed that step. There it is chosen in the same way as for the prompt speed beside it, and the number is
+  called an estimate and stands with its two ends.
 - LiteRT-LM's reply speeds hold the first step, with the one-time work of a new process in it. One token more than steps is
   counted in the text tasks of llama.cpp, MLX and Core AI in our Mac and iPhone app, in MLX's 1,024 / 256 rows, in LiteRT-LM's
   Mac and iPhone rows up to v0.19.0, in llama.cpp's 2K text on the Galaxy S26, and by ExecuTorch's Gemma 4 program on the

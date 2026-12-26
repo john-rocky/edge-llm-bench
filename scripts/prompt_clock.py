@@ -162,9 +162,9 @@ def shown_first_token(r, steps):
     It counts from the opening of a new conversation with the question at hand, for every engine: what an engine does before its own
     clock starts belongs to it (ttft_before_ms). Where a clock started late and the record does not say by how much, the number is an
     estimate without an upper end.
-    The step of the run's own pass gives a time. Without it the number is an estimate: the prompt's time and the median step of
-    runs that are alike, else the engine's own sum. It lies between the prompt's time and that time with the longest first step the
-    records allow (FirstSteps.longest)."""
+    The step of the run's own pass gives a time. Without it the number is an estimate: the prompt's time and a first step chosen as the prompt
+    speed of the same row chooses it (_untimed_step), else the engine's own sum. It lies between the prompt's time and that time with the
+    longest first step the records allow (FirstSteps.longest)."""
     shown, before = _number(r.get("ttft_ms")), _number(r.get("ttft_before_ms")) or 0
     if shown and _clock_starts_late(r) and r.get("ttft_before_ms") in (None, ""):
         return FirstToken(shown, shown, None)
@@ -177,11 +177,12 @@ def shown_first_token(r, steps):
     if own:
         return FirstToken(*[before + prompt + own] * 3)
     bound = own_bound(r)
-    alike, longest = steps().median(r), bound or steps().longest(r)
-    value = prompt + alike if alike else shown
+    longest = bound or steps().longest(r)
+    step, how = _untimed_step(r, steps, whole=True)
+    value = prompt + step if step and how != ONE_STEP else shown
     if bound:       # an average step can be longer than the engine's own clock allows this first one
         value = min(value, prompt + bound)
-    return FirstToken(min(prompt, value), value, max(before + prompt + longest, value) if longest else None)
+    return FirstToken(before + min(prompt, value), before + value, before + max(prompt + longest, value) if longest else None)
 
 
 def first_token_columns(r, steps):
@@ -196,6 +197,16 @@ def first_token_columns(r, steps):
     if got.timed:
         return {**keep, "ttft_how": TIMED}
     return {**keep, "ttft_how": ESTIMATE, "ttft_least_ms": round(got.least, 3), "ttft_most_ms": "" if got.most is None else round(got.most, 3)}
+
+
+def as_reported(rows):
+    """Rows of the summary for a count of how far runs lie apart (widths.py, count_sittings_differ.py, count_conditions.py): an estimated first token is
+    LiteRT-LM's own sum there, or the most that the run's own clock allows where that is less.
+    The estimate holds one usual first step for all of them, and with it they would look closer together than they were."""
+    def own(r):
+        most = own_bound(r) and _number(r.get("ttft_most_ms"))
+        return r["ttft_most_ms"] if most and most < _number(r["ttft_engine_ms"]) else r["ttft_engine_ms"]
+    return [dict(r, ttft_ms=own(r)) if r.get("ttft_how") == ESTIMATE and r.get("ttft_engine_ms") else r for r in rows]
 
 
 def reply_speed(r, steps):
@@ -328,13 +339,15 @@ class FirstSteps:
     def __init__(self, rows, state, model):
         self._state, self._model = state, model
         steps, alone, self._longest = collections.defaultdict(list), collections.defaultdict(list), collections.defaultdict(float)
-        of_file = collections.defaultdict(list)
+        of_file, whole_of_file = collections.defaultdict(list), collections.defaultdict(list)
         for r in filter(is_litert, rows):
             if cpu_weights.excluded(r):
                 continue
             step, bound = _number(r.get("first_step_ms")), own_bound(r)
             if step:
                 steps[self._alike(r)].append(step)
+                for place in self._files(r):
+                    whole_of_file[place].append(step)
                 least, _, most = _step(r)
                 if least == most:       # an estimate is no measured step for the others
                     alone[self._alike(r)].append(least)
@@ -343,7 +356,8 @@ class FirstSteps:
             if step or bound:
                 for place in self._places(r, state(r)) + ([] if _is_forced(r) else self._places(r, None)):
                     self._longest[place] = max(self._longest[place], step or bound)
-        self._median, self._alone, self._of_file = ({k: statistics.median(v) for k, v in found.items()} for found in (steps, alone, of_file))
+        self._median, self._alone, self._of_file, self._whole_of_file = (
+            {k: statistics.median(v) for k, v in found.items()} for found in (steps, alone, of_file, whole_of_file))
 
     def _alike(self, r):
         return tuple(r.get(k) for k in ("device", "runtime", "model_file", "engine_version", "task")) + (self._state(r), cpu_weights.windows_package(r))
@@ -365,9 +379,11 @@ class FirstSteps:
         """The median measured step of runs like `r`, in ms, or None. alone: without what lies before the reply's clock (_step)."""
         return (self._alone if alone else self._median).get(self._alike(r))
 
-    def of_file(self, r):
-        """The median measured step of passes like `r` with the same file, of any version of the engine, in ms, or None."""
-        return next((self._of_file[p] for p in self._files(r) if p in self._of_file), None)
+    def of_file(self, r, whole=False):
+        """The median measured step of passes like `r` with the same file, of any version of the engine, in ms, or None. whole: with what lies before the
+        reply's clock."""
+        found = self._whole_of_file if whole else self._of_file
+        return next((found[p] for p in self._files(r) if p in found), None)
 
     def longest(self, r):
         """The longest step or bound on record for the device, runtime and model of `r`, in ms, or None. For the first pass of a process:
@@ -416,14 +432,34 @@ def usual_step(r, state):
     return max(fits, key=lambda x: (x["pass"] == before[0], x["device"] != "", x["task"] != ""), default=None)
 
 
+def _untimed_step(r, steps, whole=False):
+    """-> (the first step of a LiteRT-LM run whose own pass did not time it, in ms; how it is known: HOW); (None, "") where nothing says it. One choice for
+    the prompt speed and the time to the first token of a row: the step of runs that are alike, else the longest that its own can have been, else that of any
+    version with the same file, else the usual one (usual_step), no shorter than an average reply step and no longer than the longest on record; else one
+    average reply step. whole: with what lies between the prompt's clock and the reply's, which a time to the first token holds and a prompt speed
+    does not."""
+    reply = _number(r.get("decode_tps"))
+    average = 1e3 / reply if reply else 0
+    if alike := steps().median(r, alone=not whole):
+        return alike, ALIKE
+    if most := own_bound(r):
+        return most, AT_MOST
+    if same_file := steps().of_file(r, whole):
+        return max(average, same_file), SAME_FILE
+    line = usual_step(r, steps().state(r))
+    if line and (average or line["unit"] == "ms"):
+        usual = float(line["whole"] if whole else line["in_reply"] or line["whole"]) * (1 if line["unit"] == "ms" else average)
+        return max(average, min(usual, steps().longest(r) or usual)), USUAL
+    return (average, ONE_STEP) if average else (None, "")
+
+
 def up_to_first_token(r, steps):
     """-> (one run's prompt speed up to its first output token, how its end is known: HOW). A table prints this number and colours it; an order asks
     speed(). In the text tasks on the Mac and the iPhones the first text of every runtime was timed the same way (ttft_clock), from the call on: there it is
     the prompt over that time, whoever ran. Any other runtime's own clock ends at the first token (None, ""). Of LiteRT-LM's the first step is missing,
-    and the number with it lies between the two ends that speed() gives. The step is the run's own, else that of runs that are alike, else the
-    longest that its own can have been, else that of any version with the same file, else the usual one (usual_step), no shorter than an average
-    reply step and no longer than the longest on record; else one average reply step. A short prompt has such a number too: only an order is not read from it. (None, ""): the run lacks a
-    number, or its prompt clock holds the start of the program (Windows)."""
+    and the number with it lies between the two ends that speed() gives. The step is the run's own, else the one of _untimed_step. A short
+    prompt has such a number too: only an order is not read from it. (None, ""): the run lacks a number, or its prompt clock holds the
+    start of the program (Windows)."""
     rate, tokens, reply = (_number(r.get(k)) for k in ("prefill_tps", "prompt_tokens", "decode_tps"))
     first = _number(r.get("ttft_ms"))
     if first and tokens and rate and r.get("ttft_clock") == FIRST_TEXT:
@@ -433,20 +469,7 @@ def up_to_first_token(r, steps):
     own = _step(r)
     if not (rate and tokens and reply) or r.get("platform") == "windows" and r.get("cold_run") == "True" and not own:
         return None, ""
-    average = 1e3 / reply
-    if own:
-        step, how = own[1], THIS_PASS if own[0] == own[2] else ONE_STEP
-    elif alike := steps().median(r, alone=True):
-        step, how = alike, ALIKE
-    elif most := own_bound(r):
-        step, how = most, AT_MOST
-    elif same_file := steps().of_file(r):
-        step, how = max(average, same_file), SAME_FILE
-    elif line := usual_step(r, steps().state(r)):
-        usual = float(line["in_reply"] or line["whole"]) * (1 if line["unit"] == "ms" else average)
-        step, how = max(average, min(usual, steps().longest(r) or usual)), USUAL
-    else:
-        step, how = average, ONE_STEP
+    step, how = (own[1], THIS_PASS if own[0] == own[2] else ONE_STEP) if own else _untimed_step(r, steps)
     return tokens / (tokens / rate + step / 1e3), how
 
 
