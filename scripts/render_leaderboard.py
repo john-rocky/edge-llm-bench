@@ -813,6 +813,26 @@ def _replaced(a):
     return public_files.replaced(a["model_id"], a["model_file"], a["model_sha256"], a["date"])
 
 
+@functools.lru_cache(maxsize=None)
+def version_key(engine):
+    """Sortable form of a release name (v0.21.0, 0.33.0, b13368, b11469-snapdragon); None for any other build."""
+    engine = RELEASE_TAGS.get(engine, engine or "")
+    match = re.fullmatch(r"v?(\d+(?:\.\d+)+)", engine) or re.fullmatch(r"b(\d+)(?:-[a-z]+)?", engine)
+    return tuple(int(x) for x in match.group(1).split(".")) if match else None
+
+
+OLDER_RELEASE = .95     # of the sum of the best file of the newest release: the largest sum with which a number of an older release leads
+
+
+def leading(seconds, engines, name):
+    """The key of the number that leads for one runtime and one model: the smallest sum of times among those of the newest release ({key: engine};
+    names without a number of a release count as one). One of an older release leads only where its sum is at least 5 % smaller. name(key) decides a tie."""
+    newest = max(version_key(e) or () for e in engines.values())
+    now, older = (min((k for k, e in engines.items() if ((version_key(e) or ()) == newest) is new), key=lambda k: (seconds[k], name(k)), default=None)
+                  for new in (True, False))
+    return now if older is None or seconds[older] > OLDER_RELEASE * seconds[now] else older
+
+
 def newest_files(lines, identity, last):
     """One line per content. Choose the run before reading any speed."""
     newest = {}
@@ -838,7 +858,9 @@ def front_file(plat, task, lines, failed, identity, last=()):
     why = _file_reasons(plat, task, arm, rows, failed)
     now = {file_of(a) for k, a in rows.items() if not why[k] and not _replaced(a)}
     good = {k: a for k, a in rows.items() if not why[k] and not (file_of(a) in now and _replaced(a))}
-    if not good:
+    held = {k: reason for k, a in good.items() if (reason := _lighter_file(arm, a, size_class(a)))}
+    ready = {k: points[k]["engine"] for k in good if k not in held}
+    if not ready:
         return None, []
     # Use the same lengths and clocks for every file. Omit a missing part for all.
     prompt = max(a["prompt_tokens"] or 0 for a in good.values()) or 1
@@ -847,14 +869,8 @@ def front_file(plat, task, lines, failed, identity, last=()):
     wait = all(a["ttft"] for a in good.values())
     seconds = {k: (prompt / a["prefill"] if read else 0) + reply / points[k]["decode_tps"] +
                (a["ttft"] / 1000 if wait else 0) for k, a in good.items()}
-    ranked = sorted(good, key=lambda k: (seconds[k], file_of(good[k])))
-    waiting = []
-    for k in ranked:
-        if reason := _lighter_file(arm, good[k], size_class(good[k])):
-            waiting.append((k, reason))
-        else:
-            return lines[k], [(shown[i], seconds[i], seconds[k], why) for i, why in waiting if seconds[i] < seconds[k]]
-    return None, []
+    first = leading(seconds, ready, lambda k: file_of(good[k]))
+    return lines[first], [(shown[k], seconds[k], seconds[first], held[k]) for k in sorted(held, key=lambda k: (seconds[k], file_of(good[k]))) if seconds[k] < seconds[first]]
 
 
 def _one_file(plat, task, line, failed=(), runs=None):
@@ -887,12 +903,13 @@ def _one_file(plat, task, line, failed=(), runs=None):
         seconds, words = _task_seconds(plat, task, {k: a for k, a in good.items() if k not in old})
         if not seconds:
             continue
-        read = min(seconds, key=lambda k: (seconds[k], file_of(rows[k])))
+        read = leading(seconds, {k: rows[k]["engine"] for k in seconds}, lambda k: file_of(rows[k]))      # as front_file: an order reads the file in front
         weight = {k: entry and _step_bits(entry) for k, entry in ((k, _bits(a)) for k, a in rows.items())}
         for k, a in rows.items():
             if k not in held and file_of(a) == file_of(rows[read]):
                 continue
             what = held.get(k) or ("an earlier file of this model" if k in old else f"a file of this model {why[k]}" if why[k] else
+                    "a file of this model with a number of an older release" if seconds.get(k, math.inf) <= seconds[read] and (version_key(a["engine"]) or ()) < (version_key(rows[read]["engine"]) or ()) else
                     "a heavier file of this model" if weight[k] and weight[read] and weight[k] > 1.05 * weight[read] else "a slower file of this model")
             out[k] = arm, dict(a, other_file=f"{what}; the comparison reads {file_of(rows[read])[1] or file_of(rows[read])[0].split('/')[-1]}{words}", replaced=k in old or k in held)
     return out

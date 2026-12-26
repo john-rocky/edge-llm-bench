@@ -88,12 +88,7 @@ def version_name(engine):
     return first.group() if first else engine or "version not recorded"
 
 
-@functools.lru_cache(maxsize=None)
-def version_key(engine):
-    """Sortable form of a release name (v0.21.0, 0.33.0, b13368, b11469-snapdragon); None for any other build."""
-    engine = _TAGS.get(engine, engine or "")
-    match = re.fullmatch(r"v?(\d+(?:\.\d+)+)", engine) or re.fullmatch(r"b(\d+)(?:-[a-z]+)?", engine)
-    return tuple(int(x) for x in match.group(1).split(".")) if match else None
+version_key = judge.version_key     # one order of releases for the page and for the choice of its front files
 
 
 def same_version(one, other):

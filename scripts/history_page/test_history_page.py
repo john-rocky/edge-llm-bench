@@ -7694,6 +7694,42 @@ class HistoryPage(unittest.TestCase):
         fast["current"]["a"]["ttft"] = 10000
         self.assertIs(judge.front_file("ios", LONG, [fast, slow], set(), asked.identity)[0], slow)
 
+    def test_a_number_of_an_older_release_leads_only_where_it_is_5_percent_shorter(self):
+        for first, second, arm in (("b13368", "b13369", "llama.cpp-gpu"), ("v0.19.0", "v0.21.0", "litert-lm-gpu"), ("v1.5.1", "v1.6.0", "executorch")):
+            for speeds, older in (((86.3, 84), False), ((86.3, 54.7), True)):
+                for one, leads in ((first, older), (second, True)):     # in one release the smaller sum leads, however near the two are
+                    self.fresh()
+                    fast, slow = self.two_files(one, second, arm=arm, speeds=speeds)
+                    self.assertIs(judge.front_file("ios", LONG, [fast, slow], set(), asked.identity)[0], fast if leads else slow, (arm, one, speeds))
+                    # an order reads the file in front: here as two files of one size
+                    rows = {i: (arm, dict(x["current"]["a"], quant="int4", model_file=f"{i}.file", warm=x["current"]["decode_tps"])) for i, x in enumerate((fast, slow))}
+                    with unittest.mock.patch.object(judge, "_not_public", return_value=""):
+                        read = judge.read_files("ios", LONG, rows, runs={})
+                    self.assertEqual([bool(read[i][1].get("other_file")) for i in (0, 1)], [not leads, leads], (arm, one, speeds))
+                    self.assertEqual("with a number of an older release" in read[0][1].get("other_file", ""), not leads)
+        names = {1: "a", 2: "b", 3: "c"}.get
+        self.assertEqual(judge.leading({1: 95, 2: 100, 3: 99}, {1: "b9999", 2: "b13683", 3: "b13368"}, names), 1)
+        self.assertEqual(judge.leading({1: 96, 2: 100, 3: 99}, {1: "b9999", 2: "b13683", 3: "b13368"}, names), 2)
+        # a package that names two programs has no order of its own: its numbers are read together
+        self.assertEqual(judge.leading({1: 99, 2: 100}, {1: "onnxruntime-genai 0.17.0", 2: "onnxruntime-genai 0.17.1"}, names), 1)
+
+    def test_the_file_of_an_older_release_stays_below_with_its_number_and_version(self):
+        repo = FILES["litert-lm"][0]
+        self.results.session("2026-12-23", [
+            ("litert-lm-gpu", "v0.19.0", 102, 1020, {"source": (repo, "older_int4.litertlm"), "sha": "a" * 64}),
+            ("litert-lm-gpu", "v0.21.0", 100, 1000, {"source": (repo, "newer_int4.litertlm"), "sha": "b" * 64}),
+            ("llama.cpp-gpu", "b13368", 50, 900)], run="0001")
+        data = news.compute(records.read(self.results.path))
+        row, = next(iter(data["tables"].values()))
+        line = row["cells"]["LiteRT-LM"]
+        self.assertEqual((line["file"], line["current"]["engine"]), ("newer_int4.litertlm", "v0.21.0"))
+        self.assertFalse(line["current"]["a"].get("other_file"))
+        below, = [x["cells"]["LiteRT-LM"] for x in row["files"]]
+        self.assertEqual((below["file"], below["current"]["engine"], below["current"]["decode_tps"]), ("older_int4.litertlm", "v0.19.0", 102))
+        folded = page_module.render(data).partition("Other files of these models")[2]
+        for said in ("102", "v0.19.0"):
+            self.assertIn(said, folded)
+
     def test_age_alone_does_not_replace_a_public_file(self):
         fast, slow = self.two_files("v0.20.0", "v0.21.0", "Qwen3-0.6B", (122, 33.1), "litert-lm-gpu", "short-chat")
         fast["current"]["a"]["date"] = "2026-09-10"

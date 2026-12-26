@@ -19,11 +19,12 @@ Only public files that pass the text check can take the front place.
 An earlier file can lead too. When its repository has put another content under the same name,
 the number keeps its place with a mark until the new content has a number of its own there.
 For each file take its line from the last run, or its newest line if it missed that run.
-Compare all numbered releases together. If only builds between releases have numbers,
-keep the former cell. An older release carries its version and day.
+If only builds between releases have numbers, keep the former cell.
 Add the time to read the prompt, the time to write the reply and the wait for the first token.
 Use the same lengths for all files of a runtime. Leave out a time if any of them lacks it.
 The smallest sum wins among files that meet the rule for right answers.
+A file that ran only with an older release wins only if its sum is at least 5 % smaller than the best sum of the newest release.
+It then carries its version and day. Otherwise its number stays under **Other files of these models**.
 If none can lead, the previous number and its note stay in the table.
 [Files described as tests](../models/public-files.tsv) appear only under **Other files of these models**.
 They have no order or colour.
