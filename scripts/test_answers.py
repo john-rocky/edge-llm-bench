@@ -593,6 +593,22 @@ class Answers(unittest.TestCase):
             text = self.command("--missing", "--questions", "300", "--hours", "9")
         self.assertEqual(text.count(" vs "), 3, text)
 
+    def test_a_file_of_the_list_can_need_all_questions(self):
+        self.all_questions()
+        light, mlx, front = self.file("llama.cpp", "Large-2B", "light"), self.file("mlx-swift", "Large-2B", "mlx"), self.file("litert-lm", "Large-2B", "front")
+        self.files = [light, mlx, front]
+        for f in (light, mlx):
+            maths.write(self.results / f"day/{f['file']}.jsonl", dict(f, date="day", right="1" * 14 + "0" * 286, engine="x 1.0", said=[]))
+        self.lines = [self.line(front), *(dict(self.line(f), waits=waits) for f in (light, mlx) for waits in (300, maths.ALL))]
+        with patch.object(asked, "checked", return_value=dict.fromkeys(check.ASK)):
+            text = self.command("--missing", "--dry-run")
+            self.assertEqual(["all 1,319 questions" in x for x in text.splitlines()], [True, True, False], text)
+            text = self.command("--missing", "--hours", "9")
+            self.assertEqual(len(self.prompts), 2 * maths.ALL + 300, text)
+            self.assertEqual(sorted(len(json.loads(p.read_text())["right"]) for p in self.results.glob("*/*.jsonl")), [300] * 3 + [maths.ALL] * 2)
+            self.clear()
+            self.assertIn("No counts missing", self.command("--missing"))
+
     def all_questions(self):
         pairs = maths.questions(maths.ALL)
         self.assertEqual(pairs[:300], self.pairs)

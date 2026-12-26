@@ -1185,7 +1185,8 @@ One runtime is called faster only when all of these hold:
      A file first measured on any device on or after 2026-12-25 that reads more than 1 % fewer bits per weight in a reply step
      than the lightest MLX file of the same model and size in the model list keeps its row but has no order until both files
      have answered the same questions with the same token limit and room, and the exact McNemar test finds no gap or favours
-     the lighter file. Where MLX has no file of that size, the lightest MLX file of the model in any size counts. Two files whose weights all have 8 bits count as equally heavy: only the scales beside the weights
+     the lighter file. Where MLX has no file of that size, the lightest MLX file of the model in any size counts.
+     The test decides only where that MLX file has at least 60 of the shared questions right. Below that the lighter file waits. Two files whose weights all have 8 bits count as equally heavy: only the scales beside the weights
      differ. This holds even for a runtime's only file and does not apply to `./bench compare`.
    - The bits of a file stand beside its number and take no order away. Counting the scales, a weight takes
      8.01 bits in LiteRT-LM's 8-bit files, 8.25 or 8.50 in MLX's and 8.50 in llama.cpp's Q8_0. In 4-bit files it takes 4.0 to

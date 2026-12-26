@@ -753,6 +753,7 @@ def _last_runs(summary):
 
 ANSWERS_FROM = "2026-12-25"
 NOT_COUNTED = "a lighter file of this model than MLX's, whose right answers are not counted yet"
+TOO_FEW = "a lighter file of this model than MLX's, and MLX's file has too few right answers to judge it by"
 
 
 @functools.lru_cache(maxsize=4)
@@ -828,8 +829,12 @@ def _lighter_file(arm, a, size):
     ran = _answer_contents(a)
     mine = right_answers.newest(c for c in right_answers.counted(ROOT).get(SECOND_FORMS.get(runtime, runtime), ()) if c["sha256"] in ran)
     theirs = mlx_count(mlx)
+    if theirs and right_answers.is_full(theirs) and theirs["right"].count("1") < right_answers.FEW:
+        return TOO_FEW      # nothing is left to count that could decide
     if not mine or not theirs or mine["path"] == theirs["path"] or not right_answers.comparable(mine, theirs):
         return NOT_COUNTED
+    if right_answers.too_few(mine, theirs):
+        return TOO_FEW
     one, two, p, _ = right_answers.gap(mine["right"], theirs["right"])
     if one >= two or p >= right_answers.RARE:
         return ""

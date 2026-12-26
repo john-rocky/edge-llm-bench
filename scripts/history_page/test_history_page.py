@@ -8508,6 +8508,37 @@ class HistoryPage(unittest.TestCase):
         for files, counts in (((light,), ""), ((plain,), ""), ((light, plain), "ac"), ((("litert-lm", "a_int4.sm8750.litertlm", "a"), plain), "")):
             self.assertEqual(said(*files, counts=counts), (1, words + "1 (LiteRT-LM a_int4.litertlm)."), (files, counts))
 
+    def test_with_too_few_right_answers_of_300_the_list_asks_all_questions_once(self):
+        import answers
+        import front_files
+        repo, mlx, every = FILES["litert-lm"][0], (4.5, "c" * 64, "mlx-community/x-4bit", "d" * 40), answers.maths.ALL
+        self.results.session("2026-12-25", [
+            ("litert-lm-gpu", "v0.21.0", speed, 1000, {"source": (repo, f"{letter}_int4.litertlm"), "sha": letter * 64}) for speed, letter in ((160, "a"), (120, "e"))]
+            + [("llama.cpp-gpu", "b13368", 50, 900, {"sha": "f" * 64})], run="0001")
+        models = [{"files": [dict(runtime=rt, repo=x_repo, file=name, sha256=letter * 64, bytes=1) for rt, x_repo, name, letter in (
+            ("litert-lm", repo, "a_int4.litertlm", "a"), ("litert-lm", repo, "e_int4.litertlm", "e"), ("mlx-swift", mlx[2], "", "c"), ("llama.cpp", *FILES["llama.cpp"][:2], "f"))]}]
+        listed = "Files that wait for their right answers: 1, of them in no list of files to count: 0."
+        given_up = listed.replace("1", "0", 1) + " Files with too few right answers of all questions to judge them by: 1 (LiteRT-LM a_int4.litertlm)."
+        front = dict(e=(200, 300), f=(200, 300))      # the file in front and the other program's, both counted
+        for counts, want, words in ((dict(front, c=(59, 300)), dict(a=every, c=every), listed), (dict(front, a=(41, 300), c=(1, 300)), dict(a=every, c=every), listed),
+                                    (dict(front, c=(60, 300)), dict(a=300), listed), (dict(front, a=(41, 300)), dict(c=300), listed),
+                                    (dict(front, a=(11, 300), c=(60, every)), dict(a=every), listed), (dict(front, a=(11, every), c=(11, 300)), dict(c=every), listed),
+                                    (dict(front, a=(11, 300), c=(59, every)), {}, given_up), (dict(front, a=(59, every), c=(59, every)), {}, given_up),
+                                    (dict(c=(59, 300)), dict(a=every, c=every, e=300, f=300), listed)):
+            count = {letter: {"record": {"right": "0" * (of - right) + "1" * right if of == every else "1" * right + "0" * (of - right)}} for letter, (right, of) in counts.items()}
+            why = judge.TOO_FEW if {"a", "c"} <= counts.keys() else judge.NOT_COUNTED
+            with self.subTest(counts), \
+                    unittest.mock.patch.object(judge, "_lighter_file", side_effect=lambda arm, a, size: why if a["model_sha256"][:1] == "a" else ""), \
+                    unittest.mock.patch.object(judge, "mlx_file", return_value=mlx), unittest.mock.patch.object(judge, "mlx_count", return_value=count.get("c", {}).get("record")), \
+                    unittest.mock.patch.object(answers.model_list, "load", return_value={"models": models}), \
+                    unittest.mock.patch.object(answers.model_list, "mlx_content", side_effect=lambda repo, sha, revision="": sha), \
+                    unittest.mock.patch.object(asked, "count", side_effect=lambda line: count.get(min(asked.contents_of(line))[0])), \
+                    contextlib.redirect_stdout(io.StringIO()):
+                data = news.compute(records.read(self.results.path))
+                files, _ = answers.missing(answers.table_lines(data["tables"], data["pairs"]), models)
+                self.assertEqual({f["sha256"][0]: f.get("questions", 300) for f in files}, want)
+                self.assertEqual(front_files.counting(data), (words, True))
+
     def test_a_front_number_for_another_file_carries_a_mark_and_no_order(self):
         # The comparison counts the prompt once. The front also counts the wait for the first token.
         self.results.session("2026-12-23", [

@@ -115,23 +115,53 @@ class OwnFile(unittest.TestCase):
                 self.assertEqual(read({"fast": (runtime, dict(fast[1], own_run=True))})[0], {})
 
                 counts = stored.return_value
-                counts["mlx-swift"] = [count(PLAIN, "1111111111")]
-                for right, why in (("1111111111", ""), ("1111111110", ""), ("0000000000", "fewer right answers than MLX's")):
+                counts["mlx-swift"] = [count(PLAIN, "1" * 100)]
+                for right, why in (("1" * 100, ""), ("1" * 99 + "0", ""), ("0" * 100, "fewer right answers than MLX's")):
                     for more in ({}, {"room": 1024}):      # a file with less room was asked with the room it has
                         counts[runtime] = [count(file, right, **more)]
                         words, out = read({"fast": fast})
                         self.assertEqual(board.note_words(words["fast"]) if words else "", why)
                         self.assertEqual(board.order("mac", LONG, out["fast"], rival), None if why else (0, board.AS_PUBLISHED))
                         if why:
-                            self.assertEqual("different room for a reply (this file 1024, 0 of 10 replies had not ended; MLX's 512, 0 of 10" in words["fast"], bool(more), words["fast"])
-                counts["mlx-swift"] = [count(PLAIN, "0000000000")]
-                counts[runtime] = [count(file, "1111111111")]
+                            self.assertEqual("different room for a reply (this file 1024, 0 of 100 replies had not ended; MLX's 512, 0 of 100" in words["fast"], bool(more), words["fast"])
+                counts["mlx-swift"] = [count(PLAIN, "1" * 60 + "0" * 40)]
+                counts[runtime] = [count(file, "1" * 100)]
                 self.assertEqual(read({"fast": fast})[0], {})
                 for other in ({"questions": {"set": "other"}}, {"token_limit": 256}):
-                    counts[runtime] = [count(file, "1111111111", **other)]
+                    counts[runtime] = [count(file, "1" * 100, **other)]
                     self.assertIn("fast", read({"fast": fast})[0])
-                counts[runtime] = [dict(count(file, "1111111111"), sha256="0" * 64)]
+                counts[runtime] = [dict(count(file, "1" * 100), sha256="0" * 64)]
                 self.assertIn("fast", read({"fast": fast})[0])
+
+    def test_a_count_decides_only_where_mlx_has_60_right(self):
+        def sha(file):
+            return next(key for key, entry in board._known_bits()[0].items() if entry is board._bits(file))
+
+        def count(file, right, of=300, tail=0):
+            maths = board.right_answers._maths()
+            return {"sha256": sha(file), "refs": [file["model_id"]], "record": dict(
+                path=file["model_id"], date="2026-12-26", questions=maths.question_info(of), token_limit=2048, right="1" * right + "0" * (of - right - tail) + "1" * tail)}
+
+        every, few, fewer = board.right_answers._maths().ALL, "too few right answers to compare", "fewer right answers than MLX's"
+        waits = "right answers not yet compared"
+        self.assertEqual(board.right_answers.FIRST, board.right_answers._maths().COUNT)
+        self.assertEqual([board.right_answers.few("1" * n + "0" * (of - n)) for n, of in ((59, 300), (60, 300), (263, every), (264, every))], [True, False, True, False])
+        for runtime, file in (("llama.cpp", LIGHT), ("litert-lm", OURS)):
+            fast, rival = number(runtime, 250, file, day="2026-12-25", model_sha256=sha(file)), number("mlx-swift", 150, PLAIN, day="2026-12-25")
+            for mine, theirs, why in (((11,), (11,), few), ((200,), (59,), few), ((0,), (59,), few), ((60,), (60,), ""), ((20,), (60,), fewer),
+                                      # Of all questions MLX's file has 60 right here, of the first 300 only 14: what both were asked counts.
+                                      ((14,), (14, every, 46), few), ((14, every, 46), (14,), few), ((14, every, 46), (14, every, 46), ""),
+                                      ((14, every), (14, every, 46), fewer), ((59, every), (59, every), few),
+                                      (None, (59, every), few), (None, (60, every), waits), (None, (59,), waits)):
+                with self.subTest(runtime=runtime, mine=mine, theirs=theirs), patch.object(board, "_first_runs", return_value={}), \
+                        patch.object(board.right_answers, "counted", return_value={runtime: [count(file, *mine)] if mine else [], "mlx-swift": [count(PLAIN, *theirs)]}):
+                    words, out = read({"fast": fast, "mlx": rival})
+                    self.assertEqual({k: board.note_words(x) for k, x in words.items()}, {"fast": why} if why else {})
+                    self.assertEqual(board.order("mac", LONG, out["fast"], rival), None if why else (0, board.AS_PUBLISHED))
+                    # A file from before the rule and one that is as heavy as MLX's keep their places.
+                    self.assertEqual(read({"fast": (runtime, dict(fast[1], date="2026-12-24"))})[0], {})
+                    with patch.object(board, "mlx_file", return_value=(board._step_bits(board._bits(file)), *board.mlx_file(fast[1], 4)[1:])):
+                        self.assertEqual(read({"fast": fast})[0], {})
 
     def test_the_tables_load_no_program_that_asks_a_model(self):
         """The nightly jobs read the tables, also from a copy of their folder, and such a program changes where modules are looked for."""

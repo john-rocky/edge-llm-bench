@@ -51,6 +51,10 @@ one reply token with the lightest tracked MLX file of the same model and size cl
 If MLX has no file of that size, take the lightest one of the model in any size.
 A lighter file waits for a count that is higher or shows no gap by the test above.
 A count of 300 or 1,319 questions serves.
+It decides only where the MLX file has at least 60 right: with 60 right, 300 questions find a file that
+lost a third of its right answers in about two of three cases, with 11 right in about one of ten.
+Below 60 of 300 `./bench answers --missing` asks both files all 1,319 questions. If the MLX file
+still has fewer than 60 right, the lighter file goes on waiting and is not counted again.
 A file at least as heavy can lead at once. So can a file of a model without an MLX file.
 
 Run `python3 scripts/front_files.py` to see which faster files are waiting and why. With `--waiting` it lists only those that need a run

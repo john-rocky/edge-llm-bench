@@ -91,6 +91,11 @@ def comparison_count(one, two):
     return maths.ALL if common == maths.ALL else min(common, maths.COUNT)
 
 
+def too_few(one, mlx):
+    """Has MLX's file too few right answers, of the questions that both were asked, to judge the other one by?"""
+    return mlx["right"][:comparison_count(one["right"], mlx["right"])].count("1") < FEW
+
+
 @functools.lru_cache(maxsize=256)
 def gap(one, two):
     """Two counts of the same questions -> (how many only the first had right, how many only the second, the chance p of a split at

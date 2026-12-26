@@ -342,7 +342,7 @@ class MacFiles(MacSummary, unittest.TestCase):
         self.run_file(light, 6)
         self.new["answers"] = {}
         for words, said in (("a lighter file of this model than MLX's, whose right answers are not counted yet", "waiting for its count of right answers"),
-                            ("a lighter file of this model with fewer right answers than MLX's",) * 2):
+                            ("a lighter file of this model with fewer right answers than MLX's",) * 2, (mac_times.table.TOO_FEW,) * 2):
             notes = []
             with mock.patch.object(mac_times.table, "_lighter_file", side_effect=lambda arm, a, size: words * (a["model_sha256"] == light["sha256"])):
                 self.assertFalse(ml.fastest(self.d, notices=notes))

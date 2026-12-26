@@ -29,6 +29,7 @@ import model_bits
 import model_files
 import model_list
 import public_files
+import right_answers
 import school_maths as maths
 
 sys.path.insert(0, str(Path(__file__).resolve().parent / "history_page"))
@@ -68,26 +69,31 @@ def table_lines(*tables):
     for row in itertools.chain.from_iterable(rows for table in tables for rows in table.values()):
         if shown := standings.now(row):
             yield from shown["cells"].values()
-        for pair in waiting_files(row):
-            yield from (dict(line, waits=True) for line in pair)
+        for *pair, questions in waiting_files(row):
+            yield from (dict(line, waits=questions) for line in pair if questions)
 
 
 def waiting_files(row):
-    """[(a file that cannot lead before its right answers are counted, the MLX file it is held against)] of one row of the tables."""
+    """[(a file that cannot lead by its right answers yet, the MLX file it is held against, how many questions both need)] of one row of the tables:
+    all of them where MLX's file has too few right of the first 300, and 0 where it has too few of all."""
     import render_leaderboard as judge
-    held = [line for waits in row["waiting"].values() for line, *_, why in waits if why == judge.NOT_COUNTED]
+    waits_for = judge.NOT_COUNTED, judge.TOO_FEW
+    held = [line for waits in row["waiting"].values() for line, *_, why in waits if why in waits_for]
     # Where none of a runtime's files can lead, none of them is named as faster than the one in front.
     for line in (*row["cells"].values(), *row["older"]):
         point = (line["stands"] or line)["current"]
         if line["runtime"] not in row["eligible"] and point["decode_tps"] and judge.by_number(point["engine"]) \
-                and judge._lighter_file(line["arm"], point["a"], judge.size_class(point["a"])) == judge.NOT_COUNTED \
+                and judge._lighter_file(line["arm"], point["a"], judge.size_class(point["a"])) in waits_for \
                 and not judge._file_reasons(row["platform"], row["task"], line["arm"], {0: point["a"]}, ())[0]:
             held.append(line["stands"] or line)
     found = []
     for line in held:
         a = line["current"]["a"]
-        _, sha, repo, revision = judge.mlx_file(a, judge.size_class(a))
-        found.append((line, dict(line, arm="mlx-swift", repo=repo, file=revision, current=dict(line["current"], sha256=sha, rows=[]))))
+        _, sha, repo, revision = mlx = judge.mlx_file(a, judge.size_class(a))
+        count = judge.mlx_count(mlx)
+        questions = maths.COUNT if not count or count["right"][:maths.COUNT].count("1") >= right_answers.FEW else \
+            maths.ALL if not right_answers.is_full(count) or count["right"].count("1") >= right_answers.FEW else 0
+        found.append((line, dict(line, arm="mlx-swift", repo=repo, file=revision, current=dict(line["current"], sha256=sha, rows=[])), questions))
     return found
 
 
@@ -174,12 +180,19 @@ def contents(line):
     return found
 
 
+def counted(line, questions):
+    """Has the file of a speed a count of that many questions?"""
+    count = asked.count(line)
+    return bool(count) and (questions == maths.COUNT or asked.is_full(count["record"]))
+
+
 def missing(lines, models, include_counted=False, questions=maths.COUNT):
     """(the files to count, is a count missing at all). First each file that waits and the MLX file it is held against (table_lines). Then, of the models with an
-    MLX file, that one and LiteRT-LM's, after them the other files of those models, last the models without an MLX file. The smaller model first."""
+    MLX file, that one and LiteRT-LM's, after them the other files of those models, last the models without an MLX file. The smaller model first.
+    A file with "questions" needs that many, whatever the others are asked."""
     by_content = {key: f for model in models for f in model["files"] if (key := content_of(f))[1] is not None}
     files, seen, sizes = {}, set(), stored_sizes()
-    beside_mlx, waits = {asked._model(model_list.ref_of(f)) for (rt, _), f in by_content.items() if rt == "mlx-swift"}, set()
+    beside_mlx, waits = {asked._model(model_list.ref_of(f)) for (rt, _), f in by_content.items() if rt == "mlx-swift"}, {}
     unavailable = Counter()
     for line in lines:
         if not line["current"]["decode_tps"]:
@@ -187,12 +200,11 @@ def missing(lines, models, include_counted=False, questions=maths.COUNT):
         rt = asked._runtime(line)
         if rt == "mlx-swift":
             beside_mlx.add(line["model"])
-        if not include_counted and (count := asked.count(line)):
-            if questions == maths.COUNT or asked.is_full(count["record"]):
-                continue
+        if not include_counted and counted(line, max(questions, line.get("waits", 0))):
+            continue
         for key, sha in contents(line).items():
             if line.get("waits"):
-                waits.add(key)
+                waits[key] = max(waits.get(key, 0), line["waits"])
             if key in seen:
                 continue
             seen.add(key)
@@ -201,6 +213,9 @@ def missing(lines, models, include_counted=False, questions=maths.COUNT):
                 files[key] = dict(f, ref=model_list.ref_of(f), model=line["model"])
             else:
                 unavailable[rt] += 1
+    for key in files.keys() & waits.keys():
+        if waits[key] == maths.ALL and not include_counted:
+            files[key]["questions"] = maths.ALL
     for rt, n in sorted(unavailable.items()):
         why = "no public download with a known size" if rt in answer_check.ASK else "no program here asks these files questions"
         print(f"{rt}: {n} left out: {why}")
@@ -236,15 +251,16 @@ def nowhere(file, missing=True):
 
 
 def waiting(*tables):
-    """{(program, file, its content): is every count that it waits for in the list} of the tables' files that wait for their right answers."""
+    """{(program, file, its content): is every count that it waits for in the list} of the tables' files that wait for their right answers.
+    None: MLX's file has too few right answers of all questions, and nothing is left to count."""
     with contextlib.redirect_stdout(io.StringIO()):
         files, _ = missing(table_lines(*tables), model_list.load()["models"])
     listed, found = {content_of(f) for f in files if not nowhere(f)}, {}
     for row in itertools.chain.from_iterable(rows for table in tables for rows in table.values()):
-        for pair in waiting_files(row):
-            need = [set(contents(line)) for line in pair if not asked.count(line)]
+        for *pair, questions in waiting_files(row):
+            need = [set(contents(line)) for line in pair if not counted(line, questions)]
             found[pair[0]["runtime"], pair[0]["file"] or pair[0]["repo"], " / ".join(sorted(asked.contents_of(pair[0])))] = \
-                bool(need) and all(one and one <= listed for one in need)
+                bool(need) and all(one and one <= listed for one in need) if questions else None
     return found
 
 
@@ -286,12 +302,16 @@ def program(file, directory, backend, nightly=None):
                               threads=min(8, max(4, (os.cpu_count() or 8) // 2)), llama_server=server, trust_remote_code=False)
 
 
+def questions_for(file, args):
+    return file.get("questions", args.questions)
+
+
 def time_needed(file, args):
     progress = maths.progress_path(file, args.out)
     backend = args.backend or ("gpu" if file["runtime"] == "mlx-swift" else "cpu")
     key = dict(sha256=file["sha256"], prompt=maths.PROMPT, backend=backend, token_limit=maths.LIMIT)
     rows = maths.previous(progress, key, report=False)
-    return maths.estimate(file, rows, args.questions)
+    return maths.estimate(file, rows, questions_for(file, args))
 
 
 def plan(files, args):
@@ -315,7 +335,7 @@ def plan(files, args):
         program_name = compare_screen.NAMES.get(f["runtime"], f["runtime"])
         size_note = " (estimated size)" if f.get("approximate") else ""
         print(f"{f['model']}, {program_name}: {compare_screen.name_of(f)}{size_note}, {f['sha256'][:12]}, "
-              f"{download}, about {minutes} min", flush=True)
+              f"{download}, " + (f"all {maths.ALL:,} questions, " if f.get("questions") == maths.ALL else "") + f"about {minutes} min", flush=True)
         yield f
     for why, n in skipped.items():
         print(f"{n} left out: {why}")
@@ -330,7 +350,7 @@ def measure(f, args, setup, pairs, deadline):
             f["bytes"] = available[f["file"]]["size"]
         if why := unavailable(f, args):
             raise ValueError(why)
-        if args.questions != maths.ALL and time.monotonic() + time_needed(f, args) > deadline:
+        if len(pairs) != maths.ALL and time.monotonic() + time_needed(f, args) > deadline:
             raise maths.OutOfTime
     if "source_directory" not in f:
         compare.fetch_missing([f], args, compare_screen.Screen(), again=args.again)
@@ -371,7 +391,6 @@ def differences(records, earlier=()):
 
 
 def run(files, args, deadline, directory, history=None):
-    pairs = maths.questions(args.questions)
     programs, left, counts = {}, [], {}
     done = 0
     timed_out = False
@@ -380,7 +399,8 @@ def run(files, args, deadline, directory, history=None):
         for f in group:
             rt = f["runtime"]
             try:
-                if args.questions != maths.ALL and time.monotonic() + f["estimate"] > deadline:
+                pairs = maths.questions(questions_for(f, args))
+                if len(pairs) != maths.ALL and time.monotonic() + f["estimate"] > deadline:
                     raise maths.OutOfTime
                 if rt not in programs:
                     programs[rt] = program(f, directory, args.backend, args.nightly)
@@ -520,7 +540,7 @@ def main(argv=None):
             with contextlib.redirect_stdout(sys.stderr):
                 files, _ = missing(wanted_lines(args), model_list.load()["models"], args.include_counted, args.questions)
                 compiled = model_list.compiled_ids()
-                eligible = [dict(f, model_id=model_list.catalog_id(f, compiled), seconds=maths.estimate(f, [], args.questions))
+                eligible = [dict(f, model_id=model_list.catalog_id(f, compiled), seconds=maths.estimate(f, [], questions_for(f, args)))
                             for f in files if not unavailable(f, args)]
             args.inventory.write_text(json.dumps(eligible) + "\n", encoding="utf-8")
             return 0

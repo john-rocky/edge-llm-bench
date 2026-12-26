@@ -54,9 +54,12 @@ def trials(data):
 def counting(data):
     """(how many files wait for their right answers and how many of them no list of files to count holds, may the program end with 0)."""
     found = answers.waiting(data["tables"], data["pairs"])
+    few = sorted(f"{rt} {file}" for (rt, file, _), listed in found.items() if listed is None)
+    found = {key: listed for key, listed in found.items() if listed is not None}
     left = sorted(f"{rt} {file}" for (rt, file, _), listed in found.items() if not listed)
     return (f"Files that wait for their right answers: {len(found)}, of them in no list of files to count: {len(left)}"
-            + (f" ({', '.join(left)})" if left else "") + "."), not left
+            + (f" ({', '.join(left)})" if left else "") + "."
+            + (f" Files with too few right answers of all questions to judge them by: {len(few)} ({', '.join(few)})." if few else "")), not left
 
 
 def waiting(data):
