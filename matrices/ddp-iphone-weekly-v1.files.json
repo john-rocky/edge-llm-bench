@@ -237,7 +237,7 @@
   "Qwen3.5-4B/Qwen3.5-4B-Q4_0-head-emb-Q8_0.gguf": {
    "bytes": 2765739264,
    "sha256": "4b9aaa7d3179f77419e75e6ab5d47f698bd274c6db1687c1dd188a24bc8e8ff5",
-   "revision": "cca7f1c6c40a98b68901b36242ce2264d7a7d847"
+   "revision": "eb0d257b244e7e9f27cc3dc5523494c2e8415222"
   },
   "LFM2.5-1.2B-Thinking/LFM2.5-1.2B-Thinking-Q4_0-head-emb-Q8_0.gguf": {
    "bytes": 728261376,
@@ -667,7 +667,7 @@
   "Qwen3.5-2B_int8.litertlm": {
    "bytes": 2119843840,
    "sha256": "c2438cb9c050220e667366b4beeca4daac56e693b226420674f53fc40f007c49",
-   "revision": "e0d1b27e9b76de8b71228741844646a409328c8c"
+   "revision": "2ae0bcc00a9a85f058756a78fcb8bd4890d70ae1"
   }
  },
  "unsloth/Qwen3.5-2B-GGUF": {
@@ -733,7 +733,7 @@
   "Qwen3.5-4B_mixed_int4.litertlm": {
    "bytes": 2754166784,
    "sha256": "878e5d1926ecc4930e24c62de43a7038edeeb0c57446231086b139892984a5fd",
-   "revision": "5335f3f9af0fe301a6582246fe3a680c5c3d5abd"
+   "revision": "598393e9548d831df216fe6b528be305769f1119"
   }
  },
  "mlboydaisuke/Qwen3.5-4B-MLX-w4h8": {

@@ -23243,6 +23243,38 @@
   },
   "backend": "XnnpackBackend"
  },
+ "f691016e145a00610a0b640e2402c0cce7286aa5a46dacc47c260108e80a9845": {
+  "read_from": "litert-community/Qwen3.5-4B/Qwen3.5-4B_mixed_int4_fp16_gpu_composite_v0200.litertlm",
+  "format": "litertlm",
+  "bpw": 4.501,
+  "tied_head": true,
+  "groups": {
+   "body": {
+    "weights": 3569287168,
+    "bpw": 4.502,
+    "width": "4",
+    "widths": {
+     "4": 0.9999,
+     "32": 0.0001
+    },
+    "forms": {
+     "INT4 block 32": 0.9999,
+     "FLOAT32": 0.0001
+    }
+   },
+   "embedding": {
+    "weights": 635699200,
+    "bpw": 4.5,
+    "width": "4",
+    "widths": {
+     "4": 1.0
+    },
+    "forms": {
+     "INT4 block 32": 1.0
+    }
+   }
+  }
+ },
  "f69ac4ed06479bf45477389dbd2a4a3b4bc9bb232511cc060d39ff79d09ef75a": {
   "read_from": "unsloth/LFM2.5-230M-GGUF/LFM2.5-230M-Q8_0.gguf",
   "format": "gguf",

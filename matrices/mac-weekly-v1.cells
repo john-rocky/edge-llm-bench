@@ -42,8 +42,8 @@ mac llama.cpp mlboydaisuke/edge-llm-bench-files/MiniCPM5-1B/MiniCPM5-1B-Q4_0-hea
 
 # --- Qwen3.5 4B w4h8 ---
 # From a Mac with 8 GB, 8.4 GB of files:
-#   litert-community/Qwen3.5-4B/Qwen3.5-4B_mixed_int4_gpu_composite_v0200.litertlm revision 5335f3f9af0f
-#   mlboydaisuke/edge-llm-bench-files/Qwen3.5-4B/Qwen3.5-4B-Q4_0-head-emb-Q8_0.gguf revision cca7f1c6c40a
+#   litert-community/Qwen3.5-4B/Qwen3.5-4B_mixed_int4_gpu_composite_v0200.litertlm revision 598393e9548d
+#   mlboydaisuke/edge-llm-bench-files/Qwen3.5-4B/Qwen3.5-4B-Q4_0-head-emb-Q8_0.gguf revision eb0d257b244e
 #   mlboydaisuke/Qwen3.5-4B-MLX-w4h8 revision 19dd6ffc65f2
 mac litert-lm litert-community/Qwen3.5-4B/Qwen3.5-4B_mixed_int4_gpu_composite_v0200 native-benchmark-1024x256 runs=4 cooldown=60 context-tokens=2048
 mac llama.cpp mlboydaisuke/edge-llm-bench-files/Qwen3.5-4B/Qwen3.5-4B-Q4_0-head-emb-Q8_0.gguf native-benchmark-1024x256 runs=4 cooldown=60 context-tokens=2048
@@ -439,7 +439,7 @@ mac llama.cpp unsloth/gemma-4-E4B-it-qat-GGUF/gemma-4-E4B-it-qat-UD-Q4_K_XL shor
 
 # --- Qwen3.5 2B w8 ---
 # From a Mac with 8 GB, 6.7 GB of files:
-#   litert-community/Qwen3.5-2B/Qwen3.5-2B_int8_gpu_composite_v0200.litertlm revision e0d1b27e9b76
+#   litert-community/Qwen3.5-2B/Qwen3.5-2B_int8_gpu_composite_v0200.litertlm revision 2ae0bcc00a9a
 #   unsloth/Qwen3.5-2B-GGUF/Qwen3.5-2B-Q8_0.gguf revision f6d5376be1ed
 #   mlx-community/Qwen3.5-2B-8bit revision 562fb8ea19bb
 mac litert-lm litert-community/Qwen3.5-2B/Qwen3.5-2B_int8_gpu_composite_v0200 native-benchmark-1024x256 runs=4 cooldown=60 context-tokens=2048

@@ -168,7 +168,7 @@ ios mlx-swift mlboydaisuke/Hy-MT3-1.8B-MLX-w8 native-benchmark-1024x256 runs=4 c
 # --- LFM3-Omni-2B: no complete set. w4 no file: litert-lm, llama.cpp, mlx-swift; w8 no file: mlx-swift; w4e8 no file: litert-lm, llama.cpp, mlx-swift; w4h8 no file: litert-lm, llama.cpp, mlx-swift. No file is made for it: mlx-lm 0.32.2 does not know the model type lfm3_omni, so no MLX folder
 
 # --- Qwen3.5 2B w8 ---
-#   litert-community/Qwen3.5-2B/Qwen3.5-2B_int8.litertlm revision e0d1b27e9b76 content c2438cb9c050
+#   litert-community/Qwen3.5-2B/Qwen3.5-2B_int8.litertlm revision 2ae0bcc00a9a content c2438cb9c050
 #   unsloth/Qwen3.5-2B-GGUF/Qwen3.5-2B-Q8_0.gguf revision f6d5376be1ed content 1b04acba8248
 #   mlx-community/Qwen3.5-2B-8bit revision 562fb8ea19bb content 4cb5a6b04aa2
 ios litert-lm litert-community/Qwen3.5-2B long-context-1024-gen256 runs=4 cooldown=300 context-tokens=2048
@@ -331,8 +331,8 @@ ios mlx-swift mlboydaisuke/Qwen3.5-4B-3D-Coder-MLX-w4h8 native-benchmark-1024x25
 # --- Qwen3.5 4B w8: no rows, iphone18pro: the largest file is 5.1 GB, over this device's 5.0 GB
 
 # --- Qwen3.5 4B w4h8 ---
-#   litert-community/Qwen3.5-4B/Qwen3.5-4B_mixed_int4.litertlm revision 5335f3f9af0f content 878e5d1926ec
-#   mlboydaisuke/edge-llm-bench-files/Qwen3.5-4B/Qwen3.5-4B-Q4_0-head-emb-Q8_0.gguf revision cca7f1c6c40a content 4b9aaa7d3179
+#   litert-community/Qwen3.5-4B/Qwen3.5-4B_mixed_int4.litertlm revision 598393e9548d content 878e5d1926ec
+#   mlboydaisuke/edge-llm-bench-files/Qwen3.5-4B/Qwen3.5-4B-Q4_0-head-emb-Q8_0.gguf revision eb0d257b244e content 4b9aaa7d3179
 #   mlboydaisuke/Qwen3.5-4B-MLX-w4h8 revision 19dd6ffc65f2 content 5a0e4e044d62
 ios litert-lm litert-community/Qwen3.5-4B long-context-1024-gen256 runs=4 cooldown=300 context-tokens=2048
 ios llama.cpp mlboydaisuke/edge-llm-bench-files/Qwen3.5-4B/Qwen3.5-4B-Q4_0-head-emb-Q8_0.gguf long-context-1024-gen256 runs=4 cooldown=300 context-tokens=2048
