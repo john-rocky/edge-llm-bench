@@ -3177,7 +3177,9 @@ def server_check(w):
     """a build of llama.cpp is tried before its checks run: without a yes there is no request, and its last words are the reason"""
     source, home = w.temp / "engine-source", w.temp / "engine-home"
     git(w.temp, "init", "-q", "-b", "main", str(source))
-    put(source, "scripts/version_trigger.py", f"""import json, os, pathlib, sys
+    put(source, "scripts/version_trigger.py", f"""import json, os, pathlib, sys, tempfile
+if tempfile.gettempdir() != os.path.join(os.getcwd(), "work", "tmp"):
+    sys.exit("the checks' files would lie in " + tempfile.gettempdir())
 said = lambda key: sys.argv[sys.argv.index(key) + 1]
 out = pathlib.Path(said("--out")) / (said("--only") + "-" + said("--release"))
 out.mkdir(parents=True)

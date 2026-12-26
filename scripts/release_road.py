@@ -576,6 +576,9 @@ def prepared(job, folder, bench, work, sh):
     checks on this base with it are in back/CHECKS.json) or "none" (nothing would run beside the pin: no request)."""
     name = f"{job['runtime']}-{job['version']}"
     back = os.path.join(folder, "back")
+    # what its programs write for a moment lies in WORK: beside a run in memory it leaves a slow disk alone (short_tmp), and it goes with the run
+    own = {"TMPDIR": os.path.join(work, "tmp")}
+    os.makedirs(own["TMPDIR"])
     if os.path.isfile(os.path.join(folder, "last.json")):       # beside the new request, where version_trigger.last_lengths looks
         os.makedirs(os.path.join(work, "whole", "last"))
         shutil.copyfile(os.path.join(folder, "last.json"), os.path.join(work, "whole", "last", "REQUEST.json"))
@@ -587,7 +590,7 @@ def prepared(job, folder, bench, work, sh):
            "--lengths", os.path.join(folder, "lengths.json"), "--date", job["date"], "--only", job["runtime"], "--release", job["version"],
            "--programs", os.path.join(folder, "programs.json"), *(f"--on={name}" for name in job.get("on") or ()),
            *(f"--over={tag}" for tag in job.get("over") or ()),
-           "--out", out, "--work", os.path.join(work, "tmp"), *more, cwd=folder, ok=(0, 2, 10, NOTHING_TO_RUN), wanted=request)
+           "--out", out, "--work", own["TMPDIR"], *more, cwd=folder, ok=(0, 2, 10, NOTHING_TO_RUN), wanted=request, env=own)
         return os.path.dirname(request) if os.path.isfile(request) else None
 
     def hand_over(source):
@@ -634,12 +637,9 @@ def prepared(job, folder, bench, work, sh):
     if job["runtime"] == LLAMA:
         # its server beside the pinned one, by the script that starts it on the phones: a word that changed in what it says at its start
         # would cost every launch of the night. It has a time limit, so it does not give way to others.
-        # Without its yes there is no request: it is asked again at the next ticks, then a person is. What it makes lies in WORK, which
-        # goes with the run also when a measurement ends it
-        os.makedirs(os.path.join(work, "tmp"), exist_ok=True)
+        # Without its yes there is no request: it is asked again at the next ticks, then a person is.
         sh(sys.executable, "-B", os.path.join(bench, "scripts", "llama_release_check.py"), job["version"], "--pinned", request["pinned"],
-           "--cache", os.path.join(os.path.dirname(os.path.dirname(folder)), "engines"), cwd=folder, gentle=False,
-           env={"TMPDIR": os.path.join(work, "tmp")})
+           "--cache", os.path.join(os.path.dirname(os.path.dirname(folder)), "engines"), cwd=folder, gentle=False, env=own)
     whole = trigger(os.path.join(work, "whole"), "--at-once", str(job["at_once"]))
     if not whole:
         raise Held("the version trigger wrote the patches but no request with checks")
