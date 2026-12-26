@@ -1639,6 +1639,19 @@ class CommandTest(WeekTest):
         left = mac_look.pairs(items, "litert-lm", 1, 1, "v0.22.0")[0]
         self.assertEqual(left.why_not(left.rows[0]), items[1].out["litert-lm"])
 
+    def test_a_list_in_turns_is_measured_one_row_at_a_time(self):
+        rows = CELLS.splitlines()
+        self.cells.write_text("\n".join(row + " turns=q08" if "Qwen3.5-0.8B" in row else row for row in rows) + "\n")
+        code, _ = self.command("--dry-run")
+        self.assertEqual(code, 0, self.printed)
+        plan = self.printed
+        code, line = self.command()
+        folder, = (self.top / "results/raw").glob("*-mac")
+        self.assertEqual(code, 0, line + "\n" + (folder / "runner.log").read_text())
+        self.assertEqual(self.session(folder)["rows_with_records"], 4)
+        self.assertEqual(plan.count("2 rows will run one after the other, without turns"), 1, plan)
+        self.assertEqual(self.printed.count("2 rows measured one after the other, without turns"), 1, self.printed)
+
     def test_this_mac_by_itself(self):
         """this_mac.py is a command of its own too, without week.py."""
         for words in (["--dry-run"], ["--fetch"], []):

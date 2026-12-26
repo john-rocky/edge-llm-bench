@@ -1276,6 +1276,8 @@ def show(s, log, first):
                 print(f"  {planned['disk']}")
             if planned.get("program"):
                 print(f"  {planned['program']}")
+            if planned.get("turns"):
+                print(f"  {planned['turns']}")
             if planned["list"].get("later"):
                 print(f"  not in this week, further down in the list: {', '.join(planned['list']['later'])}")
             if models := planned["list"].get("over_limit"):

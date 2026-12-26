@@ -275,6 +275,7 @@ counted runs, `context-tokens` is the room for text and answer, and `cooldown=60
   row with another file is left out: "this checkout does not know the file".
 - Rows with `mlx-lm` need [MLX's Python package](#what-your-mac-measures). Without it, do not copy them: in your own list they
   count as missing.
+- Rows copied with `turns=` run one after the other. The plan and the summary count these rows.
 - Write each row once. A second one that is the same stops the week before it begins: "duplicate cell".
 
 `./bench cloud-week --dry-run` shows what your list would run. A list of your own follows the same schedule.

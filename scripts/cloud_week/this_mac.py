@@ -596,7 +596,9 @@ class Session:
         and are gone. It gets a session of its own, so `end_session` finds the engine too: gtimeout puts it into a
         process group of its own."""
         cells = self.work / "row.cells"
-        cells.write_text(row + "\n")
+        # The week gives the runner one row or a release pair, never a whole group in turns.
+        cells.write_text("".join(" ".join(word for word in line.split() if not word.startswith("turns=")) + "\n"
+                                 for line in row.splitlines()))
         gpu, looked = {}, time.monotonic()
         with (self.folder / "runner.log").open("a") as log, self.readings(env) as (events, pipes):
             process = subprocess.Popen(["bash", str(ROOT / "scripts/bench_matrix_mac.sh"), "run", str(cells)], cwd=ROOT,
@@ -1338,7 +1340,8 @@ def plan(ctx, *, mac=None):
         how = "beside the pinned program" if choice["mode"] == "beside" else "alone"
         program_line = f"LiteRT-LM {choice['tag']} {how}, {extra * chosen['pace'] / 60:.1f} added minutes"
     free = " and ".join(f"{peak / 1e9:.1f} GB{where}" for _, peak, where in disk.values())
-    return {"parts": parts, "skips": skips, "less": ctx.less, "program": program_line,
+    turns = turns_note((row for part in parts for row in part["rows"]), "will run")
+    return {"parts": parts, "skips": skips, "less": ctx.less, "program": program_line, "turns": turns,
             "disk": f"Free disk for all models: {free}" if free else "",
             "list": {"file": path.name, "sha256": answer_check.sha256(path), **ctx.older, "later": [i.name for i in remaining if i.later]}}
 
@@ -1375,6 +1378,11 @@ def count(number, one, many):
     return [f"{number} {one if number == 1 else many}"] if number else []
 
 
+def turns_note(rows, verb):
+    number = sum("turns" in opts and "beside" not in opts for opts in map(options, rows))
+    return f"{number} row{'s' if number != 1 else ''} {verb} one after the other, without turns" if number else ""
+
+
 def without(jobs):
     """The models that have no number, each with its reason."""
     return [f"no number for {job['name']} ({job['reason']})" for job in jobs if job["state"] == "failed"]
@@ -1386,6 +1394,8 @@ def told(jobs, *more):
     gaps = sum(line["state"] in ("disturbed", "failed") for job in jobs if job["state"] == "complete"
                for line in job["launches"])
     beside = [line["beside_cores"] for job in jobs if job["state"] == "complete" for line in job["launches"] if line.get("beside_cores")]
+    turns = turns_note((line["row"] for job in jobs if job["state"] == "complete"
+                        for line in job["launches"] if line["state"] == "measured"), "measured")
     return ", ".join(count(states.count("complete"), "model measured", "models measured")
                      + count(states.count("skipped"), "left out on this Mac", "left out on this Mac")
                      + count(states.count("left"), "left for the next time", "left for the next time")
@@ -1393,7 +1403,7 @@ def told(jobs, *more):
                      + without(jobs)
                      + [f"{words} measured beside other programs, up to {max(beside)} processor cores, and marked"
                         for words in count(len(beside), "row", "rows")]
-                     + [text for text in dict.fromkeys(more) if text])
+                     + [text for text in dict.fromkeys((turns, *more)) if text])
 
 
 def shaken(jobs):
@@ -1571,6 +1581,8 @@ def show(planned):
               f"{part['download_gb']} GB to download" + (f". Not yet: {part['note']}" if part["note"] else ""))
     if planned["disk"]:
         print(planned["disk"])
+    if planned.get("turns"):
+        print(planned["turns"])
     reasons = {}
     for skip in planned["skips"]:
         reasons.setdefault((skip["row"].split()[2], skip["reason"]), []).append(skip["row"])
