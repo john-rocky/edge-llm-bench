@@ -69,7 +69,7 @@ def not_asked(data):
     wrong, lacking = answers.by_the_table(data["tables"], data["pairs"])
     named = [str(len(refs)) + (f" ({', '.join(refs)})" if refs else "") for refs in (wrong, lacking)]
     return (f"Models that are not asked for right answers: {len(answers.right_answers.not_asked_lines(records.ROOT))}, of their files in the list of files "
-            f"to count: {named[0]}. Files of the other models without a count that the list lacks: {named[1]}."), not wrong + lacking
+            f"to count: {named[0]}. Files of the other models of the model list that have no count and are missing there: {named[1]}."), not wrong + lacking
 
 
 def waiting(data):

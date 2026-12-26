@@ -8639,7 +8639,7 @@ class HistoryPage(unittest.TestCase):
                     with unittest.mock.patch.object(answers, "missing", return_value=(files, True)):
                         return front_files.not_asked(data)
                 return front_files.not_asked(data)
-        words = "Models that are not asked for right answers: 1, of their files in the list of files to count: {}. Files of the other models without a count that the list lacks: {}."
+        words = "Models that are not asked for right answers: 1, of their files in the list of files to count: {}. Files of the other models of the model list that have no count and are missing there: {}."
         (ours, theirs), (near,) = (model["files"] for model in models)
         for model in (name, "Near-2B", "nobody"):
             self.assertEqual(said(model), (words.format(0, 0), True), model)
