@@ -3076,6 +3076,22 @@ class WhyNotTest(unittest.TestCase):
         self.assertEqual(self.why((None, None)), "it ran and printed no speed")
 
 
+class FolderTest(unittest.TestCase):
+    def test_a_leftover_part_cannot_change_a_document(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            folder = Folder(tmp)
+            name = "state/run.json"
+            path = Path(tmp, name)
+            self.assertTrue(folder.create(name, b'{"run": 1}'))
+            part = path.with_name(f"{path.name}.{os.getpid()}.part")
+            os.link(path, part)
+            folder.create(name, b'{"run": 2}')
+            self.assertEqual(folder.read(name), b'{"run": 1}', "an old part changed the stored document")
+            self.assertEqual(folder.list("state"), [(name, len(b'{"run": 1}'))])
+            self.assertFalse(folder.create(name, b'{"run": 2}'))
+            self.assertTrue(folder.create(name, b'{"run": 1}'))
+
+
 class TellTest(unittest.TestCase):
     """The command of the setting tell alone, with a store in a folder."""
 

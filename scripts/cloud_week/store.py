@@ -12,6 +12,7 @@ import os
 import re
 import time
 import urllib.parse
+import uuid
 
 import settings  # noqa: F401  (puts the drivers' folders on the path)
 import run_ddp
@@ -277,8 +278,8 @@ class Folder:
     def create(self, name, data, kind=None):
         path = self._file(name)
         os.makedirs(os.path.dirname(path), exist_ok=True)
-        part = f"{path}.{os.getpid()}.part"
-        with open(part, "wb") as fh:
+        part = f"{path}.{uuid.uuid4().hex}.part"    # no name twice: a leftover one can still be the stored document
+        with open(part, "xb") as fh:
             fh.write(data)
             if name.endswith(".json"):
                 sync(fh)

@@ -576,7 +576,7 @@ def has_traceback(log):
 
 
 def stable(path):
-    path = re.sub(r"(?<=\.json)\.\d+\.part$", ".PID.part", path)
+    path = re.sub(r"(?<=\.json)\.[0-9a-f]{32}\.part$", ".OWN.part", path)
     return re.sub(r"(\.[a-z0-9_]{8})(?=/|$)", ".TEMP", path)
 
 
