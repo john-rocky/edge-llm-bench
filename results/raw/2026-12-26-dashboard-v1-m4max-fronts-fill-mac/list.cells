@@ -1,0 +1,26 @@
+mac mlx-swift mlx-community/Qwen3-0.6B-4bit short-chat anchor=1 runs=3
+mac mlx-swift mlx-community/gemma-4-e2b-it-4bit long-context-1024-gen256 runs=4 cooldown=60 context-tokens=2048 turns=e2b-text
+mac litert-lm litert-community/gemma-4-E2B-it-litert-lm/gemma-4-E2B-it-gpu long-context-1024-gen256 runs=4 cooldown=60 context-tokens=2048 turns=e2b-text
+mac llama.cpp unsloth/gemma-4-E2B-it-qat-GGUF/UD-Q4_K_XL long-context-1024-gen256 runs=4 cooldown=60 context-tokens=2048 turns=e2b-text
+mac mlx-swift mlx-community/gemma-4-e2b-it-4bit short-chat runs=4 cooldown=60 context-tokens=2048 turns=e2b-chat
+mac litert-lm litert-community/gemma-4-E2B-it-litert-lm/gemma-4-E2B-it-gpu short-chat runs=4 cooldown=60 context-tokens=2048 turns=e2b-chat
+mac llama.cpp unsloth/gemma-4-E2B-it-qat-GGUF/UD-Q4_K_XL short-chat runs=4 cooldown=60 context-tokens=2048 turns=e2b-chat
+mac mlx-swift mlx-community/gemma-4-e4b-it-4bit long-context-1024-gen256 runs=4 cooldown=60 context-tokens=2048 turns=e4b-text
+mac litert-lm litert-community/gemma-4-E4B-it-litert-lm/gemma-4-E4B-it-gpu long-context-1024-gen256 runs=4 cooldown=60 context-tokens=2048 turns=e4b-text
+mac llama.cpp unsloth/gemma-4-E4B-it-qat-GGUF/UD-Q4_K_XL long-context-1024-gen256 runs=4 cooldown=60 context-tokens=2048 turns=e4b-text
+mac mlx-swift mlx-community/gemma-4-e4b-it-4bit short-chat runs=4 cooldown=60 context-tokens=2048 turns=e4b-chat
+mac litert-lm litert-community/gemma-4-E4B-it-litert-lm/gemma-4-E4B-it-gpu short-chat runs=4 cooldown=60 context-tokens=2048 turns=e4b-chat
+mac llama.cpp unsloth/gemma-4-E4B-it-qat-GGUF/UD-Q4_K_XL short-chat runs=4 cooldown=60 context-tokens=2048 turns=e4b-chat
+mac mlx-swift openbmb/MiniCPM5-2B-MLX long-context-1024-gen256 runs=4 context-tokens=2048 turns=minicpm-text
+mac litert-lm litert-community/MiniCPM5-2B/MiniCPM5-2B_int4_gptq_v0200 long-context-1024-gen256 runs=4 context-tokens=2048 turns=minicpm-text
+mac llama.cpp mlboydaisuke/edge-llm-bench-files/MiniCPM5-2B/MiniCPM5-2B-Q4_0-emb-Q8_0.gguf long-context-1024-gen256 runs=4 context-tokens=2048 turns=minicpm-text
+mac llama.cpp openbmb/MiniCPM5-2B-GGUF/Q4_K_M long-context-1024-gen256 runs=4 context-tokens=2048 turns=minicpm-text
+mac mlx-swift openbmb/MiniCPM5-2B-MLX short-chat runs=4 context-tokens=2048 turns=minicpm-chat
+mac litert-lm litert-community/MiniCPM5-2B/MiniCPM5-2B_int4_gptq_v0200 short-chat runs=4 context-tokens=2048 turns=minicpm-chat
+mac llama.cpp mlboydaisuke/edge-llm-bench-files/MiniCPM5-2B/MiniCPM5-2B-Q4_0-emb-Q8_0.gguf short-chat runs=4 context-tokens=2048 turns=minicpm-chat
+mac mlx-swift mlx-community/gemma-4-26b-a4b-it-4bit long-context-1024-gen256 runs=4 cooldown=60 context-tokens=2048 turns=g26-text
+mac litert-lm litert-community/gemma-4-26B-A4B-it-litert-lm/gemma-4-26B-A4B-it-gpu long-context-1024-gen256 runs=4 cooldown=60 context-tokens=2048 turns=g26-text
+mac llama.cpp unsloth/gemma-4-26B-A4B-it-qat-GGUF/UD-Q4_K_XL long-context-1024-gen256 runs=4 cooldown=60 context-tokens=2048 turns=g26-text
+mac mlx-swift mlx-community/gemma-4-26b-a4b-it-4bit short-chat runs=4 cooldown=60 context-tokens=2048 turns=g26-chat
+mac litert-lm litert-community/gemma-4-26B-A4B-it-litert-lm/gemma-4-26B-A4B-it-gpu short-chat runs=4 cooldown=60 context-tokens=2048 turns=g26-chat
+mac llama.cpp unsloth/gemma-4-26B-A4B-it-qat-GGUF/UD-Q4_K_XL short-chat runs=4 cooldown=60 context-tokens=2048 turns=g26-chat

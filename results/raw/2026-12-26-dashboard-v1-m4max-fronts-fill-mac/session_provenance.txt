@@ -1,0 +1,13 @@
+ProductName:		macOS
+ProductVersion:		27.0
+BuildVersion:		26A428
+session start 2026-12-26 18:55:21
+cells: list.cells
+turns: e2b-text rows=3 launches-per-row=2 gate=off
+turns: e2b-chat rows=3 launches-per-row=2 gate=off
+turns: e4b-text rows=3 launches-per-row=2 gate=off
+turns: e4b-chat rows=3 launches-per-row=2 gate=off
+turns: minicpm-text rows=4 launches-per-row=2 gate=off
+turns: minicpm-chat rows=3 launches-per-row=2 gate=off
+turns: g26-text rows=3 launches-per-row=2 gate=off
+turns: g26-chat rows=3 launches-per-row=2 gate=off
