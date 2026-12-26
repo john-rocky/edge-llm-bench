@@ -1,0 +1,7 @@
+mac mlx-swift mlx-community/Qwen3-0.6B-4bit short-chat anchor=1 runs=3
+mac litert-lm litert-community/Qwen3.5-2B/Qwen3.5-2B_int8_gpu_composite_v0200 native-benchmark-1024x256 runs=4 cooldown=60 context-tokens=2048 turns=q35-2b-fixed
+mac litert-lm litert-community/Qwen3.5-2B/Qwen3.5-2B_int8_gpu_composite_v0200 long-context-1024-gen256 runs=4 cooldown=60 context-tokens=2048 turns=q35-2b-text
+mac litert-lm litert-community/Qwen3.5-4B/Qwen3.5-4B_mixed_int4_fp16_gpu_composite_v0200 native-benchmark-1024x256 runs=4 cooldown=60 context-tokens=2048 turns=q35-4b-fixed
+mac litert-lm litert-community/Qwen3.5-4B/Qwen3.5-4B_mixed_int4_gpu_composite_v0200 native-benchmark-1024x256 runs=4 cooldown=60 context-tokens=2048 turns=q35-4b-fixed
+mac litert-lm litert-community/Qwen3.5-4B/Qwen3.5-4B_mixed_int4_fp16_gpu_composite_v0200 long-context-1024-gen256 runs=4 cooldown=60 context-tokens=2048 turns=q35-4b-text
+mac litert-lm litert-community/Qwen3.5-4B/Qwen3.5-4B_mixed_int4_gpu_composite_v0200 long-context-1024-gen256 runs=4 cooldown=60 context-tokens=2048 turns=q35-4b-text
