@@ -301,6 +301,7 @@ def measure(file, path, args, pairs, deadline):
     print(f"Work file for replies: {progress}", flush=True)
     rows = previous(progress, key)
     n = len(pairs)
+    fill_missing = getattr(args, "fill_missing", False)
     results = getattr(args, "results", RESULTS)
     if n == ALL and not progress.exists() and has_prefix(file, key, results):
         print(f"{file['ref']}: a 300-question record exists, but its work file is missing. Starting at question 1.")
@@ -320,7 +321,7 @@ def measure(file, path, args, pairs, deadline):
                 # A night's budget can leave questions for another night.
                 if time.monotonic() + estimate(file, rows, len(rows) + 1) > deadline:
                     raise OutOfTime
-            elif len(rows) >= 10:
+            elif not fill_missing and len(rows) >= 10:
                 check_time()
             elif time.monotonic() >= deadline:
                 raise OutOfTime
@@ -340,7 +341,7 @@ def measure(file, path, args, pairs, deadline):
     try:
         if len(rows) < n:
             started = None
-            if n != ALL:
+            if n != ALL and not fill_missing:
                 check_time()
             elif time.monotonic() >= deadline:
                 raise OutOfTime

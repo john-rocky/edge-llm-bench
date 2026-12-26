@@ -336,12 +336,15 @@ def questions_for(file, args):
     return file.get("questions", args.questions)
 
 
-def time_needed(file, args):
+def saved_replies(file, args):
     progress = maths.progress_path(file, args.out)
     backend = args.backend or ("gpu" if file["runtime"] == "mlx-swift" else "cpu")
     key = dict(sha256=file["sha256"], prompt=maths.PROMPT, backend=backend, token_limit=maths.LIMIT)
-    rows = maths.previous(progress, key, report=False)
-    return maths.estimate(file, rows, questions_for(file, args))
+    return maths.previous(progress, key, report=False)
+
+
+def time_needed(file, args):
+    return maths.estimate(file, saved_replies(file, args), questions_for(file, args))
 
 
 def plan(files, args):
@@ -380,7 +383,10 @@ def measure(f, args, setup, pairs, deadline):
             f["bytes"] = available[f["file"]]["size"]
         if why := unavailable(f, args):
             raise ValueError(why)
-        if len(pairs) != maths.ALL and time.monotonic() + time_needed(f, args) > deadline:
+        if args.missing and not args.file_plan:
+            if time.monotonic() >= deadline:
+                raise maths.OutOfTime
+        elif len(pairs) != maths.ALL and time.monotonic() + time_needed(f, args) > deadline:
             raise maths.OutOfTime
     if "source_directory" not in f:
         compare.fetch_missing([f], args, compare_screen.Screen(), again=args.again)
@@ -394,6 +400,7 @@ def measure(f, args, setup, pairs, deadline):
     setup.out = args.out
     setup.results = getattr(args, "results", maths.RESULTS)
     setup.keep_empty = bool(args.file_plan)
+    setup.fill_missing = args.missing and not args.file_plan
     setup.stopping = getattr(args, "stopping", None)
     return maths.measure(f, path, setup, pairs, deadline)
 
@@ -430,7 +437,11 @@ def run(files, args, deadline, directory, history=None):
             rt = f["runtime"]
             try:
                 pairs = maths.questions(questions_for(f, args))
-                if len(pairs) != maths.ALL and time.monotonic() + f["estimate"] > deadline:
+                if args.missing and not args.file_plan:
+                    left_seconds = deadline - time.monotonic()
+                    if left_seconds <= 0 or left_seconds < 1800 and not saved_replies(f, args):
+                        raise maths.OutOfTime
+                elif len(pairs) != maths.ALL and time.monotonic() + f["estimate"] > deadline:
                     raise maths.OutOfTime
                 if rt not in programs:
                     programs[rt] = program(f, directory, args.backend, args.nightly)
@@ -456,6 +467,8 @@ def run(files, args, deadline, directory, history=None):
             counts.setdefault(model, []).extend(records)
     if done:
         asked.counted.cache_clear()
+    if timed_out:
+        print("Time limit reached." if time.monotonic() >= deadline else "Too little time left to start or continue a count.")
     if left:
         print("Left to ask:\n  " + "\n  ".join(left))
     return 0 if done or timed_out else 2

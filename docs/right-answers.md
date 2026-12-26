@@ -107,8 +107,10 @@ gets no count: the same reply to every question, no right answer, or the same nu
 `--runtime mlx-swift` it asks only the files of that program. Without the
 limits it tries every file that fits this computer. A size missing from the lists is
 estimated at one byte per weight and checked before download.
-After ten questions the command estimates the time left from those replies.
-Run the command again for the rest. `--missing` by itself uses 300 questions.
+The plan estimates how long each count will take. With a time budget,
+a fresh count starts when at least 30 minutes remain. A count with saved
+replies can resume with any time left. The command reports when time runs
+out. Run it again for the rest. `--missing` by itself uses 300 questions.
 
 The dashboard's Linux machine counts after its weekly list and on mornings
 when it has no list or release to measure. Its `answers` entry in

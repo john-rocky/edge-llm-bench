@@ -529,7 +529,9 @@ class Firing:
                 command += f" --until {int(slot.timestamp()) - 60}"
         self.save(answers={**self.state.get("answers", {}), name: kit})
         limits = dict(self.entry["measure"], minutes=math.ceil(hours * 60))
-        self.queue.enter("bench-" + name, f"{command} --hours {hours} --max-gb {gb}", limits, after=measure)
+        # Leave time to write the manifest before the queue stops the row.
+        count_hours = max(hours - 0.25, hours / 2)
+        self.queue.enter("bench-" + name, f"{command} --hours {count_hours} --max-gb {gb}", limits, after=measure)
 
     def free_count(self):
         if self.state.get("answers") and not self.args.dry_run:

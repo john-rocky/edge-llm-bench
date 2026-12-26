@@ -374,7 +374,7 @@ class Answers(unittest.TestCase):
                 report = linux.export(folder)
                 if name == "one":
                     self.assertFalse(report["files"])
-                    self.assertEqual(len(self.prompts), 10)
+                    self.assertEqual(len(self.prompts), 184)
             self.assertEqual(len(self.prompts), 300)
             self.assertEqual((expect.call_count, settle.call_count), (2, 2))
             self.assertTrue(next((self.root / "answers").glob("*.work")).is_file())
@@ -520,6 +520,21 @@ class Answers(unittest.TestCase):
         with self.assertRaises(ValueError):
             maths.checked(line + line, known)
 
+    def test_missing_starts_large_files_and_resumes_with_less_than_half_an_hour(self):
+        file = dict(self.files[0], bytes=3 * 10**9)
+        self.files, self.lines = [file], [self.line(file)]
+        self.cost = 60
+        self.command("--missing", "--hours", "0.49")
+        self.assertEqual(self.prompts, [])
+        text = self.command("--missing", "--hours", "0.5")
+        self.assertEqual(len(self.prompts), 30, text)
+        self.assertIn("Time limit reached.", text)
+        text = self.command("--missing", "--hours", "0.02")
+        self.assertIn("30 replies already saved", text)
+        self.assertEqual(self.prompts, [p for p, _ in self.pairs[:32]])
+        self.command("--missing", "--hours", "0")
+        self.assertEqual(len(self.prompts), 32)
+
     def test_missing_and_hours(self):
         big = self.file("llama.cpp", "Large-2B", "large")
         counted = self.file("litert-lm", "Small-1B", "counted")
@@ -542,11 +557,11 @@ class Answers(unittest.TestCase):
             self.assertFalse(self.prompts)
             self.cost = 10
             self.command("--missing", "--hours", "0.51")
-            self.assertEqual(len(self.prompts), 10)
+            self.assertEqual(len(self.prompts), 184)
             self.command("--missing", "--hours", "0.51")
-            self.assertEqual(len(self.prompts), 20)
+            self.assertEqual(len(self.prompts), 300)
             self.command("--missing", "--hours", "0.9")
-            self.assertEqual(len(self.prompts), 310)
+            self.assertEqual(len(self.prompts), 600)
             self.assertEqual(len(asked.counted()["litert-lm"]), 2)
             self.lines = [self.line(self.files[1]), self.line(counted)]
             self.assertIn("No counts missing", self.command("--missing"))

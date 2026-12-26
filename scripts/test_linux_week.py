@@ -1297,7 +1297,7 @@ class CountTest(Home):
         self.assertNotIn("--after", row)
         self.assertEqual(row[row.index("--minutes") + 1], "480")
         self.assertIn("scripts/linux_answers.py", row[-1])
-        self.assertIn("--hours 8 --max-gb 4", row[-1])
+        self.assertIn("--hours 7.75 --max-gb 4", row[-1])
         self.assertEqual(self.calls("free"), [])
         self.assertFalse((self.logs / "linux-cpu-release.json").exists())
 
@@ -1494,6 +1494,13 @@ class CountTest(Home):
         self.assertNotIn("answers", (self.logs / "linux-week.json").read_text())
         self.assertNotIn("answers", self.lines[0])
 
+    def test_a_short_count_keeps_at_least_half_its_time(self):
+        self.entry["answers"]["hours"] = 0.125
+        self.assertEqual(self.fire()[0], 0)
+        count = self.calls("enter")[-1]
+        self.assertEqual(count[count.index("--minutes") + 1], "8")
+        self.assertIn("--hours 0.0625 --max-gb 4", count[-1])
+
     def test_the_queue_keeps_counts_behind_the_exclusive_measurement(self):
         self.queue(answers=["running", "done"])
         code, line = self.fire()
@@ -1504,7 +1511,8 @@ class CountTest(Home):
         self.assertNotIn("--alone", count)
         self.assertEqual(count[count.index("--after") + 1], measure[1])
         self.assertEqual(count[1], measure[1] + "-answers")
-        self.assertIn("--hours 8 --max-gb 4", count[-1])
+        self.assertEqual(count[count.index("--minutes") + 1], "480")
+        self.assertIn("--hours 7.75 --max-gb 4", count[-1])
         self.assertEqual(self.post.call_args.args[1], [line["campaign"]])
         self.assertFalse((self.root / self.path).exists())
         self.later(days=1)
