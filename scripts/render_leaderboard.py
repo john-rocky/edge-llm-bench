@@ -2917,17 +2917,25 @@ def undecided(plat, task, one, other, metric="decode_tps", digits=2):
     values = [ordered_number(plat, task, x, metric) for x in (one, other)]
     if metric == "ttft_ms" and None not in values and abs(values[0] - values[1]) <= FIRST_TOKEN_APART:
         return NEAR_FIRST
+    return _overlap(one, other, metric) or OVERLAP
+
+
+def _overlap(one, other, metric):
+    """That the runs behind two numbers overlap, and from where to where they go; "" = they do not, or a side has no range."""
     spans = [x[1]["ranges"][metric] for x in (one, other)]
     if None in spans or max(r[0] for r in spans) > min(r[1] for r in spans):
-        return OVERLAP
+        return ""
     what = "starts" if all(r[2] <= len(x[1]["launches"]) for r, x in zip(spans, (one, other))) else "runs"
     return f"the {what} of the two overlap: " + " against ".join(" to ".join(f"{v:,.0f}" if v >= 100 else f"{v:.1f}" for v in r[:2]) for r in spans) + (" ms" if metric == "ttft_ms" else " tok/s")
 
 
 def why_none(plat, task, one, other, metric="decode_tps", digits=2):
-    """Why two numbers have no order, in phrases: what not_ranked finds, and where that is nothing but the files, what the numbers themselves say (undecided) before it."""
+    """Why two numbers have no order, in phrases: what not_ranked finds, and where that is nothing but the files, what the numbers themselves say (undecided) before it.
+    That the runs of the two overlap is said beside every other reason too: without it the reasons read as if they alone stood against an order."""
     why, files = not_ranked(plat, task, one, other, metric, digits), (_own_files(plat, task, one, other, metric), _heavier_file(one, other))
-    return why if any(w not in files for w in why) else [undecided(plat, task, one, other, metric, digits), *why]
+    if all(w in files for w in why):
+        return [undecided(plat, task, one, other, metric, digits), *why]
+    return [*why, *filter(None, [_overlap(one, other, metric)])]
 
 
 # What stands between two numbers is one of two kinds. Here: they were not measured side by side, or something was not alike and nobody knows what that is worth. It takes

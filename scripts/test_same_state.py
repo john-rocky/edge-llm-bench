@@ -2261,6 +2261,13 @@ class SameState(unittest.TestCase):
         overlap = pair(20, (20.05, 22, 22.1))
         self.assertEqual(same(overlap), "")
         self.assertRegex(board.order_words("mac", NATIVE, *overlap), r"^no order: the (runs|starts) of the two overlap: [\d.,]+ to [\d.,]+ against [\d.,]+ to [\d.,]+ tok/s$")
+        # and so it says beside another reason, also beside a question that could only make the faster side faster; where they do not overlap it is not said
+        for its, says in (((20.05, 22, 22.1), True), ((29.9, 30, 30.1), False)):
+            two = pair(20, its)
+            two[1] = (two[1][0], {**two[1][1], "open": {"decode_tps": {"times": None, "words": ["a newer build may be faster"]}}})
+            why = board.why_none("mac", NATIVE, *two)
+            self.assertIn("a newer build may be faster", why[0])
+            self.assertEqual([w for w in why if "overlap" in w], ["the runs of the two overlap: 19.9 to 20.1 against 20.1 to 22.1 tok/s"] if says else [])
         # the middles lie near each other and the runs do not: open, on one side or on both
         for mine, its, says in (((15, 20, 25), (16, 20, 24), ""), ((15, 20, 25), 20, ""), ((19.2, 20, 20.9), (19.1, 20, 20.8), "within 5 %")):
             two = pair(mine, its)
