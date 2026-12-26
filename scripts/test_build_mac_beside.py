@@ -24,6 +24,7 @@ SCRIPTS = Path(__file__).resolve().parent
 sys.path.insert(0, str(SCRIPTS))
 import bench_setup  # noqa: E402
 import build_mac_beside as builder  # noqa: E402
+import dashboard_job  # noqa: E402
 import mac_build  # noqa: E402
 import mac_beside  # noqa: E402
 import mac_program  # noqa: E402
@@ -300,6 +301,114 @@ class Witness(Repo):
         self.assertTrue(program.is_file())  # the build itself stands
         self.assertIn("no BUILD.json", self.said)
         self.assertEqual(mac_build.read(program), {})
+
+
+class Renew(Repo):
+    """mac_build.py renew: the program of a checkout whose code has moved."""
+
+    def setUp(self):
+        super().setUp()
+        project = self.root / mac_build.APP / "BenchmarkApp.xcodeproj/project.pbxproj"
+        project.write_text("as committed")
+        (self.root / mac_build.APP / "Sources/Info.plist").write_text("as committed")
+        (self.work / "bin/xcodegen").write_text(f"#!/bin/sh\necho once >> '{self.work}/builds'\necho as xcodegen writes it > BenchmarkApp.xcodeproj/project.pbxproj\n")
+        shutil.copy(SCRIPTS / "mac_program.py", self.root / "scripts/mac_program.py")
+        self.commit("the project's files")
+        self.program = self.pinned()
+        self.git("checkout", "-q", "HEAD", "--", mac_build.APP)
+        (self.work / "builds").unlink()
+
+    def move(self, root=None):
+        """The benchmark's own code goes on."""
+        ((root or self.root) / "apple/YardstickCLI/Sources/main.swift").write_text("main() // more\n")
+        if not root:
+            self.commit("more")
+
+    def renew(self, *args, root=None):
+        out = io.StringIO()
+        with patch.object(mac_build, "ROOT", root or self.root), contextlib.redirect_stdout(out), contextlib.redirect_stderr(out):
+            code = mac_build.main(["renew", *map(str, args)])
+        builds = self.work / "builds"
+        times = len(builds.read_text().splitlines()) if builds.exists() else 0
+        builds.unlink(missing_ok=True)
+        self.assertEqual(self.git("status", "--porcelain"), "", "what a build writes into the repository is put back")
+        return code, out.getvalue().strip(), times
+
+    def test_it_is_built_again_when_the_code_moved(self):
+        self.assertEqual(self.renew(), (0, "", 0))
+        was = mac_build.sha256(self.program)
+        self.move()
+        for environ, times in ({"FAKE_AGAIN": "2"}, 1), ({"FAKE_AGAIN": "3", "FAKE_LIST": "whole"}, 2):     # the first build can move the list of packages
+            with self.subTest(environ), patch.dict(os.environ, environ):
+                (self.program.parent / mac_build.NAME).unlink()
+                code, said, n = self.renew("--dry-run")
+                self.assertEqual((code, said, n), (0, "no BUILD.json says what it was built from: it would be built again", 0))
+                code, said, n = self.renew()
+                self.assertEqual((code, said, n), (0, "no BUILD.json says what it was built from: it is built again", times))
+                self.assertEqual((mac_build.state(self.root), mac_build.read(self.program)["commit"]), ((0, ""), self.git("rev-parse", "HEAD")))
+                self.assertNotEqual(mac_build.sha256(self.program), was)
+        with self.subTest("the build fails"), patch.dict(os.environ, {"FAKE_FAIL": "1"}):
+            (self.program.parent / mac_build.NAME).unlink()
+            code, said, n = self.renew()
+            self.assertEqual((code, said.splitlines()[-1], n), (2, f"the build failed, see {self.root}/.build/renew-mac.log", 1))
+            self.assertIn("cannot find 'x' in scope", (self.root / ".build/renew-mac.log").read_text())
+        with self.subTest("a program that somebody chose"), patch.dict(os.environ, {"YS_BIN": str(self.program)}):
+            self.assertEqual(self.renew(), (0, "", 0))
+
+    def test_the_program_of_another_checkout_takes_its_place(self):
+        other = self.work / "other"
+        shutil.copytree(self.root, other, symlinks=True)
+        theirs = mac_program.find(other, {}).path.parent
+        why = "it was built from other code"
+        self.move()
+        with patch.dict(os.environ, {"FAKE_FAIL": "1"}):          # no build helps here
+            code, said, _ = self.renew("--from", other)
+            self.assertEqual((code, said.split(", on ")[0]), (2, why), "the other one is as old")
+            self.move(other)
+        built = subprocess.run(["bash", str(other / "scripts/build_yardstick_mac.sh")], env={**os.environ, "FAKE_AGAIN": " theirs"}, stdout=subprocess.PIPE, text=True)
+        self.assertEqual(built.returncode, 0, built.stdout)
+        (self.work / "builds").unlink()
+        pins, said = theirs / "engine-pins.json", (theirs / "engine-pins.json").read_text()
+        with patch.dict(os.environ, {"FAKE_FAIL": "1"}):
+            pins.write_text(said.replace("b13368", "b13642"))
+            self.assertEqual(self.renew("--from", other)[0], 2, "another engine is in it")
+            pins.write_text(said)
+            was = mac_build.sha256(self.program)
+            code, words, n = self.renew("--from", self.work / "nothing", "--from", other, "--dry-run")
+            self.assertEqual((code, words.split(": ")[-1], n, mac_build.sha256(self.program)), (0, f"the program of {other} would take its place", 0, was))
+            one = self.root / "ios/BenchmarkApp/patches/one.patch"      # the build applies no patch: only a program that has it helps
+            for checkout in (self.root, other):
+                (checkout / "ios/BenchmarkApp/patches/one.patch").write_text("another patch\n")
+            self.commit("a patch")
+            self.assertEqual((self.renew()[0], self.renew("--dry-run")[0], one.read_text()), (3, 3, "another patch\n"))
+        self.assertEqual(subprocess.run(["bash", str(other / "scripts/build_yardstick_mac.sh")], stdout=subprocess.PIPE).returncode, 0)
+        (self.work / "builds").unlink()
+        code, words, n = self.renew("--from", other)
+        self.assertEqual((code, words.split(": ")[-1], n), (0, f"the program of {other} took its place", 0))
+        self.assertEqual((mac_build.state(self.root), mac_build.sha256(self.program)), ((0, ""), mac_build.sha256(theirs / "yardstick")))
+        self.assertEqual([p.name for p in self.program.parent.parent.iterdir()], ["Release"])
+
+    def test_the_job_asks_before_it_measures(self):
+        logged, settings = [], self.work / "local-paths.json"
+        with patch.object(dashboard_job, "ROOT", str(self.root)), patch.object(dashboard_job, "LOCAL_PATHS", str(settings)), \
+                patch.object(dashboard_job, "log", logged.append), patch.object(dashboard_job, "mac_guard", lambda: None), \
+                patch.object(dashboard_job, "hdd_gate", lambda *a: None), patch.object(dashboard_job, "sh", self.sh):
+            self.assertEqual((dashboard_job.preflight_mac({}, False), logged), ({}, []))
+            self.move()
+            self.assertEqual(dashboard_job.preflight_mac({}, True), {})
+            self.assertRegex(logged.pop(), "^the Mac's program: it was built from other code, on .*: it would be built again \\[dry-run\\]$")
+            with patch.dict(os.environ, {"FAKE_FAIL": "1"}), self.assertRaisesRegex(
+                    dashboard_job.NotReady, "^the Mac's program is not of this checkout's code: the build failed, see "):
+                dashboard_job.preflight_mac({}, False)
+            self.assertEqual(dashboard_job.preflight_mac({}, False), {})
+            self.assertEqual((mac_build.state(self.root), len(logged)), ((0, ""), 1))
+            for given, asked in ({"checkouts": ["~/one", 3, "/two"]}, ["--from", os.path.expanduser("~/one"), "--from", "/two"]), ({"checkouts": "x"}, []), ([], []):
+                settings.write_text(json.dumps(given))
+                with patch.object(dashboard_job, "sh", lambda command, timeout: self.assertEqual(command[2:], ["renew", *asked]) or (0, "")):
+                    dashboard_job.mac_program_now(False)
+
+    def sh(self, command, timeout, real=dashboard_job.sh):
+        return (0, "") if command[1:2] == ["doctor"] else real(command, timeout)
 
 
 class Build(Repo):

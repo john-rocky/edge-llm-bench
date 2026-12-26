@@ -168,7 +168,7 @@ runs in:
 ```
 
 A program that this checkout built itself is built again before the measurement when
-the benchmark's own code or the pinned MLX has changed since (`scripts/mac_build.py fresh`
+the benchmark's own code or the pinned MLX has changed since (`scripts/mac_build.py renew`
 compares them with the `BUILD.json` beside the program). An older program times an engine in the
 older way, and its numbers would stand beside numbers of the newer one. The build takes a few
 minutes of the sitting. When it fails, the part stops with exit 3 and a notification. It stops
@@ -176,6 +176,9 @@ the same way when a patch in `ios/BenchmarkApp/patches` has changed: run
 `ios/BenchmarkApp/scripts/bootstrap.sh` first, then `scripts/build_yardstick_mac.sh`, for the build
 applies none. The other engines stay the ones that `bootstrap.sh` fetched, and the records name
 their versions. A released program (`./bench setup mac`) and one named by `YS_BIN` stay as they are.
+`scripts/dashboard_job.py` asks the same before every session of the Mac, whoever starts it, and measures nothing (exit 5)
+while the program stays behind. In place of a build it takes the program of another checkout of the computer (`checkouts`
+in `ops/local-paths.json`) when that one holds the same code, MLX and engines as this checkout's program has to.
 The second program of a pair (a line with `beside=`) has to hold the same code as the first one, so it is built again
 after it. Without it the line gives no number for the new release, and every other line is measured.
 

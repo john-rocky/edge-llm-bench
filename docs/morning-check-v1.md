@@ -279,7 +279,8 @@ In `ops/local-paths.json` (untracked):
 - `switch_place`: the command that puts `ops/autopilot/switch.local.json` in place on this computer. Without it a plain one
   is named that turns the pushes and the publishing on.
 - `checkouts`: the folders of other checkouts of this computer that measure. Their ledgers and sessions are read too. The
-  phones fire by themselves from this checkout alone, so a phone's sitting there counts as one by hand.
+  phones fire by themselves from this checkout alone, so a phone's sitting there counts as one by hand. The Mac's job also looks
+  there for a program that holds this checkout's code when its own does not (`scripts/mac_build.py renew`).
 - `page_clone`: the page job's own clone of the page, when there is one: the page's age is read there.
 - `switch_page`: the command of a tool that switches the page's own job on again, on a computer that has one. Without it the
   sheet names the lines that put its launchd agent in place.

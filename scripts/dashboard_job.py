@@ -1654,6 +1654,25 @@ def hdd_gate(cells_files, dev=None):
         f"(below {HDD_STREAMS_BUSY})")
 
 
+def mac_program_now(dry):
+    """The program of this Mac holds the benchmark's code as this checkout has it, or nothing is measured: an older one times an engine in the
+    older way, and its numbers would stand beside numbers of the newer way. scripts/mac_build.py renew brings it up to it: from another
+    checkout of this computer ("checkouts" in LOCAL_PATHS), else by a build."""
+    try:
+        with open(LOCAL_PATHS, encoding="utf-8") as fh:
+            others = json.load(fh).get("checkouts")
+    except (OSError, ValueError, AttributeError):
+        others = None
+    others = [os.path.expanduser(p) for p in others if isinstance(p, str)] if isinstance(others, list) else []
+    rc, out = sh([sys.executable, os.path.join(ROOT, "scripts", "mac_build.py"), "renew", *(["--dry-run"] if dry else []),
+                  *(word for path in others for word in ("--from", path))], timeout=5400)
+    said = out.strip().splitlines()
+    if rc != 0:
+        raise NotReady(f"the Mac's program is not of this checkout's code: {said[-1] if said else f'exit {rc}'}")
+    for line in said:
+        log(f"the Mac's program: {line}" + (" [dry-run]" if dry else ""))
+
+
 def preflight_mac(dev, dry, cells_files=()):
     if not dry:
         mac_guard()   # a dry run measures nothing: the timing queue checks its entry with one, before the window
@@ -1662,6 +1681,7 @@ def preflight_mac(dev, dry, cells_files=()):
     rc, out = sh([os.path.join(ROOT, "bench"), "doctor", "--platform", "mac"], timeout=120)
     if rc != 0:
         raise NotReady("bench doctor --platform mac FAILED:\n" + out)
+    mac_program_now(dry)
     return {}
 
 

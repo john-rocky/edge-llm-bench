@@ -530,17 +530,18 @@ sys.exit(int(os.environ.get('TEST_PREFETCH_STATUS', '0')))
     for generated in "BenchmarkApp.xcodeproj/project.pbxproj", "Sources/Info.plist":
         write(origin / "ios/BenchmarkApp" / generated, "as committed\n")
     write(origin / "scripts/mac_build.py", '''import os, sys
-assert sys.argv[1:] == ['fresh'], sys.argv
+dry = sys.argv[2:] == ['--dry-run']
+assert sys.argv[1] == 'renew' and (dry or not sys.argv[2:]), sys.argv
 path = os.path.join(os.environ['TEST_ROOT'], 'program')
 state = open(path).read() if os.path.exists(path) else 'new'
-print({'old': 'it was built from other code', 'broken': 'fixture: no project file', 'patches': 'fixture: run bootstrap.sh'}.get(state, ''), end='')
-sys.exit({'new': 0, 'old': 1, 'broken': 2, 'patches': 3}[state])
-''')
-    write(origin / "scripts/build_yardstick_mac.sh", '''#!/bin/bash
-echo "build" >> "$TEST_ROOT/builds"
-for generated in BenchmarkApp.xcodeproj/project.pbxproj Sources/Info.plist; do echo "as xcodegen writes it" > "ios/BenchmarkApp/$generated"; done
-[ "$TEST_BUILD" != fails ] || exit 1
-[ "$(wc -l < "$TEST_ROOT/builds")" -lt "${TEST_BUILD:-1}" ] || printf new > "$TEST_ROOT/program"
+if state in ('old', 'fails'):
+    print('it was built from other code: it ' + ('would be' if dry else 'is') + ' built again')
+    if dry:
+        sys.exit()
+    with open(os.path.join(os.environ['TEST_ROOT'], 'builds'), 'a') as f:
+        f.write('build\\n')
+print({'broken': 'fixture: no project file', 'patches': 'fixture: run bootstrap.sh', 'fails': 'the build failed, see fixture'}.get(state, ''), end='')
+sys.exit({'new': 0, 'old': 0, 'fails': 2, 'broken': 2, 'patches': 3}[state])
 ''')
     write(origin / "scripts/build_mac_beside.py", '''import os, sys
 with open(os.path.join(os.environ['TEST_ROOT'], 'builds'), 'a') as f:
@@ -840,14 +841,12 @@ sys.exit(int(os.environ.get('TEST_ONCE_MORE_STATUS', '0')))
         assert [f.read_text() for f in generated] == ["as committed\n"] * 2, generated      # else the next part stops at a tracked change
         return (out, built.read_text().count("build") if built.exists() else 0, len((root / "jobs.jsonl").read_text().splitlines()) - before,
                 [json.loads(line)[0] for line in notifications.read_text().splitlines()[said:]])
-    for builds in "1", "2":
-        out, n, jobs, _ = with_program("old", 17, TEST_BUILD=builds)
-        assert (n, jobs) == (int(builds), 1) and "the program is built again: it was built from other code" in out, out
+    out, n, jobs, _ = with_program("old", 17)
+    assert (n, jobs) == (1, 1) and "the program: it was built from other code: it is built again" in out, out
     out, n, jobs, _ = with_program("old", 0, WEEKLY_MAC_DRY="1")
-    assert (n, jobs) == (0, 0) and "(dry) would build the program again: it was built from other code" in out, out
-    for build, n_, words in (("3", 2, "it was built from other code"), ("fails", 1, "the build failed, see ")):
-        out, n, jobs, told = with_program("old", 3, TEST_BUILD=build)
-        assert (n, jobs, len(told)) == (n_, 0, 1) and "the program is not of this checkout's code: " + words in told[0], (out, told)
+    assert (n, jobs) == (0, 0) and "(dry) it was built from other code: it would be built again" in out, out
+    out, n, jobs, told = with_program("fails", 3)
+    assert (n, jobs, len(told)) == (1, 0, 1) and "the program is not of this checkout's code: the build failed, see fixture" in told[0], (out, told)
     for is_, words in ("broken", "fixture: no project file"), ("patches", "fixture: run bootstrap.sh"):
         out, n, jobs, told = with_program(is_, 3)
         assert (n, jobs) == (0, 0) and "the program is not of this checkout's code: " + words in told[0], out
@@ -861,7 +860,7 @@ sys.exit(int(os.environ.get('TEST_ONCE_MORE_STATUS', '0')))
         f.write_text("as xcodegen writes it\n")
     assert with_program("new", 17)[1:3] == (0, 1)
     state.write_text("new")
-    print("PASS part program: built again when the code changed, twice when the first build moved its packages, stopped when it cannot be")
+    print("PASS part program: built again when the code changed, stopped when it cannot be")
 
     # the rows the prefetch leaves out reach the job by a file, and the morning check by one line each
     big = "\torg/big big.gguf (8.1 GB, over the limit of this run)\n"

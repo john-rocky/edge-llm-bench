@@ -244,21 +244,14 @@ if [ "$prc" != 0 ]; then
 fi
 # 5d. A program that this checkout built itself is built again when the benchmark's own code has changed here since: an older
 # one times an engine in the older way, and its numbers would stand beside numbers of the newer way.
-why=$("$PY" scripts/mac_build.py fresh 2>&1); frc=$?
-if [ "$frc" = 1 ] && [ "$DRY" = 1 ]; then
-  log "(dry) would build the program again: $why"
-elif [ "$frc" != 0 ] && [ "$DRY" = 1 ]; then
-  log "(dry) would stop: the program is not of this checkout's code: $why"
-elif [ "$frc" = 1 ]; then
-  log "the program is built again: $why"
-  for n in 1 2; do     # a first build can move the list of its packages; the second one then says what it was built from
-    bash scripts/build_yardstick_mac.sh </dev/null >> "$L" 2>&1 || { why="the build failed, see $L"; break; }
-    why=$("$PY" scripts/mac_build.py fresh 2>&1); frc=$?
-    [ "$frc" = 1 ] || break
-  done
-  git checkout -q HEAD -- "${GENERATED[@]}" || stop "cannot put the project's files back to HEAD after the build"
+# The job asks the same before every session of the Mac, this one's too; here it comes first because 5e needs the program.
+if [ "$DRY" = 1 ]; then
+  why=$("$PY" scripts/mac_build.py renew --dry-run 2>&1) || why="would stop: the program is not of this checkout's code: $why"
+  [ -z "$why" ] || log "(dry) $why"
+else
+  why=$("$PY" scripts/mac_build.py renew 2>&1) || stop "the program is not of this checkout's code: ${why##*$'\n'}"
+  [ -z "$why" ] || log "the program: $why"
 fi
-[ "$frc" = 0 ] || [ "$DRY" = 1 ] || stop "the program is not of this checkout's code: $why"
 # 5e. The second program of a pair (a line with beside=<release>) has to hold the same code as the first one, so it is built again after it.
 # Without it the pair's line gives no number for the release, and every other line is measured.
 if [ "$DRY" != 1 ] && ! "$PY" scripts/build_mac_beside.py --for "$icells" </dev/null >> "$L" 2>&1; then
