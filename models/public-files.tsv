@@ -296,6 +296,7 @@ e240c0bdc0ebb0681bf0da0f98d9719fd6ebe269a3633f81542c13e81345651d	model.safetenso
 69ecf711c8b597570147bd3f4a9d9ba1f89ed096d33e4c90517cb806f00b0968	-	mlx-community/Qwen3.5-0.8B-8bit	87e768fbfa03994095f3d14527c80c5ae70c5758	2026-03-02	1	-	models/tracked-models.json	-	-	-	-	-	-	-
 9a887c5731520e33bbd324378ecb7b560c1f750af16a6dc28229d500304e656c	model.safetensors	mlx-community/Qwen3.5-0.8B-8bit	cb4cb83d3187815ffc32d3acbece7a5bf1d18012	2026-03-02	1	-	name and day	-	-	-	-	-	-	-
 f5a0d9dd3efa73510542a8023d610ff26be2b4b020d181cfc4bedaa1fcc5dd9e	model.safetensors	mlx-community/Qwen3.5-0.8B-MLX-4bit	5d894f8cc4ef3e6c88537bf3746ed262f549da6a	2026-03-02	1	-	name and day	-	-	-	-	-	-	-
+9a887c5731520e33bbd324378ecb7b560c1f750af16a6dc28229d500304e656c	model.safetensors	mlx-community/Qwen3.5-0.8B-MLX-8bit	ffdfce72b9bf0bef3a405682bcfedda1e829a68d	2026-03-02	1	-	name and day	-	-	-	-	-	-	-
 cebd6478a614e5193f61d354386eadfad921ddb668368c08f38e50dadf18c15b	-	mlx-community/Qwen3.5-4B-MLX-8bit	5319bbbe4f1cbe6c0b3c80f4f7de4f0338c3906d	2026-03-02	1	-	the sum over its files at this revision, read from the Hub	-	-	-	-	-	-	-
 0dcb3cdba0f43743875c861792685da5266aebcb58f7c0e345b9cd090bb0d289	model-00001-of-00002.safetensors	mlx-community/Qwen3.5-9B-MLX-8bit	fd3aa6916781bf21adfa105078789171b6be5043	2026-03-02	1	-	name and day	-	-	-	-	-	-	-
 5abf861e7a13e7af805105270b2648634b41fda02238ae8ee1bd64628acce9b1	model-00002-of-00002.safetensors	mlx-community/Qwen3.5-9B-MLX-8bit	fd3aa6916781bf21adfa105078789171b6be5043	2026-03-02	1	-	name and day	-	-	-	-	-	-	-
