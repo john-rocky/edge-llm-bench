@@ -1,0 +1,116 @@
+{
+ "campaign": "results/raw/2026-12-27-dashboard-v1-s26-evening-nights-1226-cpu-qwen35-w8-android",
+ "phase": "payload",
+ "cells": "matrices/nights-1226-s26-cpu-qwen35-w8.cells",
+ "device_key": "s26",
+ "device_display": "Galaxy S26",
+ "device_identifier": "SM-S942Q",
+ "platform": "android",
+ "attempt": 1,
+ "started": "2026-12-27 00:03:38",
+ "ended": "2026-12-27 00:47:46",
+ "admitted": true,
+ "reason": "anchor nominal, ratio 0.974 vs reference (b13368-snapdragon)",
+ "verdict": "COMPLETED",
+ "anchor": {
+  "regime": "cold",
+  "anchors": [
+   {
+    "cell": "llama.cpp unsloth/Qwen3-0.6B-GGUF short-chat",
+    "primary": true,
+    "median": 107.39939551899279,
+    "n": 3,
+    "thermal": [
+     "nominal"
+    ],
+    "engine_version": "b13368-snapdragon",
+    "reference": {
+     "campaign": "results/raw/2026-12-27-dashboard-v1-s26-evening-nights-1226-cpu-qwen35-w8-anchor-android",
+     "median": 110.31391692580303,
+     "n": 3,
+     "thermal": [
+      "nominal"
+     ],
+     "engine_version": "b13368-snapdragon"
+    },
+    "reference_nominal": {
+     "campaign": "results/raw/2026-12-27-dashboard-v1-s26-evening-nights-1226-cpu-qwen35-w8-anchor-android",
+     "median": 110.31391692580303,
+     "n": 3,
+     "thermal": [
+      "nominal"
+     ],
+     "engine_version": "b13368-snapdragon"
+    },
+    "reference_any_version": {
+     "campaign": "results/raw/2026-12-27-dashboard-v1-s26-evening-nights-1226-cpu-qwen35-w8-anchor-android",
+     "median": 110.31391692580303,
+     "n": 3,
+     "thermal": [
+      "nominal"
+     ],
+     "engine_version": "b13368-snapdragon"
+    },
+    "ratio": 0.9735797487023279
+   },
+   {
+    "cell": "litert-lm-gpu litert-community/Qwen3-0.6B short-chat",
+    "primary": false,
+    "median": null,
+    "n": 0,
+    "thermal": [],
+    "engine_version": null,
+    "reference": {
+     "campaign": "results/raw/2026-12-27-dashboard-v1-s26-evening-nights-1226-cpu-qwen35-w8-anchor-android",
+     "median": 108.97,
+     "n": 3,
+     "thermal": [
+      "nominal"
+     ],
+     "engine_version": "v0.21.0"
+    },
+    "reference_nominal": {
+     "campaign": "results/raw/2026-12-27-dashboard-v1-s26-evening-nights-1226-cpu-qwen35-w8-anchor-android",
+     "median": 108.97,
+     "n": 3,
+     "thermal": [
+      "nominal"
+     ],
+     "engine_version": "v0.21.0"
+    },
+    "reference_any_version": {
+     "campaign": "results/raw/2026-12-27-dashboard-v1-s26-evening-nights-1226-cpu-qwen35-w8-anchor-android",
+     "median": 108.97,
+     "n": 3,
+     "thermal": [
+      "nominal"
+     ],
+     "engine_version": "v0.21.0"
+    },
+    "ratio": null
+   }
+  ]
+ },
+ "anchor_phase": "results/raw/2026-12-27-dashboard-v1-s26-evening-nights-1226-cpu-qwen35-w8-anchor-android",
+ "runner_exit": 0,
+ "cells_expected": 3,
+ "cells_with_records": 3,
+ "release_by": "2026-12-27 01:30",
+ "thermal_gate": [
+  "cpu-capped llama.cpp_unsloth_Qwen3-0.6B-GGUF_short-chat_2026-12-26T15-21-29.186372_run1: policy6 min 4070.4/4742.4 MHz (cpus 6-7)",
+  "cpu-capped llama.cpp_unsloth_Qwen3-0.6B-GGUF_short-chat_2026-12-26T15-25-34.335583_run3: policy6 min 4608/4742.4 MHz (cpus 6-7)",
+  "cpu-capped litert-lm-cpu_litert-community_Qwen3.5-0.8B_native-benchmark-1024x256__warm_2026-12-26T15-27-53.323883_run1: policy6 min 3859.2/4742.4 MHz (cpus 6-7)",
+  "cpu-capped litert-lm-cpu_litert-community_Qwen3.5-0.8B_native-benchmark-1024x256__warm_2026-12-26T15-30-10.704705_run2: policy0 min 3513.6/3628.8 MHz (cpus 0-5); policy6 min 3859.2/4742.4 MHz (cpus 6-7)",
+  "cpu-capped llama.cpp_ggml-org_Qwen3.5-0.8B-GGUF_native-benchmark-1024x256_2026-12-26T15-34-27.956665_run1: prefill: policy6 min 3648/4742.4 MHz (cpus 6-7); decode: policy6 min 3859.2/4742.4 MHz (cpus 6-7)",
+  "cpu-capped llama.cpp_ggml-org_Qwen3.5-0.8B-GGUF_native-benchmark-1024x256_2026-12-26T15-38-45.156184_run1: prefill: policy6 min 3763.2/4742.4 MHz (cpus 6-7); decode: policy6 min 3859.2/4742.4 MHz (cpus 6-7)",
+  "cpu-capped litert-lm-cpu_litert-community_Qwen3.5-0.8B_native-benchmark-1024x256__warm_2026-12-26T15-41-03.929500_run1: policy0 min 3187.2/3628.8 MHz (cpus 0-5); policy6 min 3129.6/4742.4 MHz (cpus 6-7)",
+  "cpu-capped litert-lm-cpu_litert-community_Qwen3.5-0.8B_native-benchmark-1024x256__warm_2026-12-26T15-43-23.220771_run1: policy0 min 2899.2/3628.8 MHz (cpus 0-5); policy6 min 2880/4742.4 MHz (cpus 6-7)",
+  "cpu-capped llama.cpp_ggml-org_Qwen3.5-0.8B-GGUF_native-benchmark-1024x256_2026-12-26T15-47-40.393504_run1: prefill: policy6 min 3648/4742.4 MHz (cpus 6-7); decode: policy0 min 3513.6/3628.8 MHz (cpus 0-5); decode: policy6 min 3859.2/4742.4 MHz (cpus 6-7)"
+ ],
+ "schema": "dashboard-job-session.v1",
+ "job": "dashboard-v1",
+ "pins": {
+  "commit": "fe59f63fcefa8a1ed76f26496e9bb5492185a7f9",
+  "on_main_at": "2026-12-26T20:30:06+09:00"
+ }
+}
