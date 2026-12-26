@@ -415,7 +415,7 @@ def hub_said(e: Exception, names: list[str]) -> str:
     return str(e) if isinstance(e, ValueError) else f"the Hugging Face Hub did not answer ({e}): run the command again"
 
 
-one_jobs: dict[str, tuple[str, str]] = {}  # {base: what its page's tags say it is made for, the tag} of the models that add() took in
+one_job_tags: dict[str, str] = {}  # {base: right_answers.one_job_tags of its page} of the models that add() took in
 
 
 def add(d: dict, base: str, why: list[str], name: str | None, today: str, litert_repos=None, quiet=False,
@@ -460,7 +460,7 @@ def add(d: dict, base: str, why: list[str], name: str | None, today: str, litert
                  "sets": {}, "skip": {}, "weekly_round": False}
         d["models"].append(entry)
         if not own_run:
-            one_jobs[base] = right_answers.one_job(hub_info)
+            one_job_tags[base] = right_answers.one_job_tags(hub_info)
     else:
         entry["base_revision"] = hub_info["sha"]
         entry["experts"] = entry.get("experts") if experts is None else experts
@@ -488,21 +488,14 @@ def add(d: dict, base: str, why: list[str], name: str | None, today: str, litert
     return entry
 
 
-def note_one_job(m, today):
-    """A model that comes into the list and whose page on the Hub says by a tag that it is made for one other job gets its line in models/not-asked.tsv.
-    What was written, in one sentence, or ""."""
-    job, tag = one_jobs.pop(m["base"], ("", ""))
-    path = ROOT / right_answers.NOT_ASKED
-    if not job or any(line["model"] == m["id"] for line in right_answers.not_asked_lines(ROOT)):
+def note_one_job(m):
+    """One line for a person where the page of a model that came into the list has a tag that can mean it is made for one other job; "" for every other one.
+    The model is asked for right answers until a person who read the page writes its line."""
+    tags = one_job_tags.pop(m["base"], "")
+    if not tags or any(line["model"] == m["id"] for line in right_answers.not_asked_lines(ROOT)):
         return ""
-    lines = path.read_text(encoding="utf-8").splitlines()
-    head = next(i for i, line in enumerate(lines) if not line.startswith("#")) + 1
-    page = f"https://huggingface.co/{m['base']}"
-    model_files.write_text(path, "\n".join([*lines[:head], *sorted([*lines[head:], "\t".join((m["id"], job, page, tag, today))])]) + "\n")
-    right_answers.not_asked_lines.cache_clear()
-    right_answers.not_asked.cache_clear()
-    return (f"{shown(m)} is not asked for right answers: its page says it is made for {job} ({tag}). "
-            f"To have it asked, take its line out of {right_answers.NOT_ASKED}.")
+    return (f"{shown(m)} is asked for right answers, like every model. Its page on the Hub has {tags}: if the page says that the model is made for that job alone, "
+            f"it needs a line in {right_answers.NOT_ASKED}: https://huggingface.co/{m['base']}")
 
 
 def not_asked_errors(d):
@@ -3416,7 +3409,7 @@ def main() -> int:
     if errors := store(d, known, fetch=a.cmd != "fastest"):
         print("\n".join(["nothing written:", *errors]), file=sys.stderr)
         return 1
-    if a.cmd == "add" and (said := note_one_job(m, today)):
+    if a.cmd == "add" and (said := note_one_job(m)):
         print(f"  {said}")
     return 0 if well else 1
 

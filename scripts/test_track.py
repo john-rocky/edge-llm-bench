@@ -843,9 +843,9 @@ class Command(Case):
             f["answers"] = FAIL
         with mock.patch.multiple(model_list, validate=lambda *_: [], check=lambda _: [], write=mock.DEFAULT, note_one_job=mock.DEFAULT) as calls, \
                 mock.patch.object(track, "refresh"), hub([]):
-            calls["note_one_job"].return_value = "not asked, by its page"
+            calls["note_one_job"].return_value = "has the tag"
             code, out, err = self.main(self.m["base"], "--no-answers")
-            self.assertIn("  not asked, by its page\n", out)
+            self.assertIn("  has the tag\n", out)
             calls["note_one_job"].reset_mock()
             self.main(self.m["base"], "--no-answers", "--dry-run")
             calls["note_one_job"].assert_not_called()

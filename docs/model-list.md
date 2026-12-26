@@ -356,8 +356,9 @@ command lists them. Or write the name on a line of `models/wanted.txt` and run
 Files that their own page calls test files are never taken in. Such a repository has one line in `models/public-files.tsv`: grade `test`, the
 day somebody read the page in `since`, the page's own words in `known_by`.
 
-A new model whose page on the Hub has the tag for translation or for OCR gets a line in `models/not-asked.tsv`: it is not asked the
-school maths questions ([right answers](right-answers.md#right-answers-beside-the-speeds)).
+Where the page of a new model on the Hub has the task or tag translation, or the tag `ocr`, one line says so. If the page says that the model is
+made for that job alone, write its line in `models/not-asked.tsv`: it is then not asked the school maths questions
+([right answers](right-answers.md#right-answers-beside-the-speeds)).
 
 If no list takes a model, the last line names it and says why, and the command ends with exit code 3.
 It ends with exit code 0 when nothing waits. What can wait for a person: a licence that is no standard text (the line names

@@ -46,12 +46,12 @@ def not_asked_lines(root):
         return tuple(csv.DictReader((line for line in fh if not line.startswith("#")), delimiter="\t", quoting=csv.QUOTE_NONE))
 
 
-def one_job(info):
-    """What a model is made for by the tags of its publisher's page on the Hub, where that is one other job than answering questions in text, and the tag;
-    ("", "") for every other model."""
-    if info.get("pipeline_tag") == "translation":
-        return "translation", "pipeline_tag: translation"
-    return ("reading text in pictures", "tags: ocr") if "ocr" in (info.get("tags") or ()) else ("", "")
+def one_job_tags(info):
+    """What on a model's page on the Hub can mean that it is made for one other job than answering questions in text, in words; "" without such a tag.
+    It is no proof: "ocr" stands on MiniCPM-V, which answers questions too, and T5, made for any text task, has translation as its task on the Hub."""
+    tags = info.get("tags") or ()
+    task = info.get("pipeline_tag") == "translation"
+    return " and ".join([*["the task translation"] * task, *(f"the tag {tag}" for tag in ("translation", "ocr") if tag in tags and not (task and tag == "translation"))])
 
 
 @functools.lru_cache(None)

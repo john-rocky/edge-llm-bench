@@ -50,8 +50,11 @@ text in pictures, is not asked these questions. `models/not-asked.tsv` names the
 models, each with its publisher's page and words. The place of the count then says
 what the model is made for. This holds for all files of the model in every runtime.
 A model without a line there is asked, also one that can see pictures besides
-answering questions. If a line is wrong, change that file. `model_list.py add` writes
-the line when the model's page on the Hub has the tag for translation or for OCR.
+answering questions. If a line is wrong, change that file. No command writes a line:
+a tag on the Hub is no proof, as models that answer questions carry the same ones.
+For a new model with the task or tag translation, or the tag `ocr`, `model_list.py add`
+and `./bench track` say which one they saw. The model is asked all the same, until a person
+who has read the publisher's page writes the line.
 A new file of such a model that is lighter than MLX's waits, as nothing shows how well it answers.
 
 The same rule applies to the front file and the orders. Files first measured before
