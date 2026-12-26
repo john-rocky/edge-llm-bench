@@ -192,7 +192,7 @@ def proposals(base: str, refs=(), shas=(), more=True) -> list[dict]:
                 if author in (org, *GGUF_ORGS) and own_name("llama.cpp", repo, base) and gguf_name(f, base):
                     continue
                 parts = {n: files[n] for n in model_bits.shard_names(f, files)}
-                key = identity(repo, commit, parts)
+                key = identity(repo, commit, parts, files)["sha256"]
                 if f"{repo}/{f}" not in refs and key not in shas:
                     out.append(dict(zip(PROPOSAL, (base, "llama.cpp", repo, f, commit, key, sum(x["size"] for x in parts.values()),
                                                    " ".join(n for n in sorted(files) if "mmproj" in n.lower()), "not in a list yet"))))
@@ -286,21 +286,24 @@ def candidates(base: str, litert_repos=(), mlx_repos=(), hub_files=None) -> dict
     return found
 
 
-def identity(repo: str, commit: str, files: dict[str, dict]) -> str:
-    """The content key of a candidate. An MLX folder's covers its config, tokenizer and template too: the same packed
-    weights mean other numbers under another config."""
-    shas = {Path(n).name: f["sha256"] for n, f in files.items()}
+def identity(repo: str, commit: str, weights: dict[str, dict], files: dict[str, dict]) -> dict[str, str]:
+    """The content keys of a candidate. An MLX folder's key covers its config, tokenizer and template too. The lists
+    fetch the same folder without merges.txt."""
+    shas = {Path(n).name: f["sha256"] for n, f in weights.items()}
     if not all(shas.values()):
         raise ValueError("a weight file without a content hash on the Hub")
     if any(n.endswith(".safetensors") for n in shas):
-        _, every = model_bits.hub_files(repo, commit)
         for n in model_bits.MLX_SIDE_FILES:
-            if n in every:
-                shas[n] = every[n]["sha256"]
+            if n in files:
+                shas[n] = files[n]["sha256"]
                 if not shas[n]:  # a small file the Hub gives no sha256 for
                     with model_bits.open_hub(f"{model_bits.HUB}/{repo}/resolve/{commit}/{n}") as r:
                         shas[n] = hashlib.sha256(r.read()).hexdigest()
-    return model_bits.content_key(shas)
+    keys = {"sha256": model_bits.content_key(shas)}
+    if "merges.txt" in shas:
+        del shas["merges.txt"]
+        keys["fetched_sha256"] = model_bits.content_key(shas)
+    return keys
 
 
 def published_key(f: dict) -> str:
@@ -308,21 +311,22 @@ def published_key(f: dict) -> str:
     if f.get("runtime") == "core-ai":
         return coreai_bundle(f["repo"], f["file"], None)["sha256"]
     try:
-        commit, files = weight_files(f["repo"], f["file"])
+        commit, weights, files = weight_files(f["repo"], f["file"])
     except KeyError:
-        files = {}
-    if not files:
+        weights = {}
+    if not weights:
         raise ValueError(f"{f['repo']}/{f['file']}: no such file on the Hub now")
-    return identity(f["repo"], commit, files)
+    return identity(f["repo"], commit, weights, files)["sha256"]
 
 
-def weight_files(repo: str, name: str) -> tuple[str, dict[str, dict]]:
-    commit, files = model_bits.hub_files(repo)
+def weight_files(repo: str, name: str, revision: str = "main") -> tuple[str, dict[str, dict], dict[str, dict]]:
+    """The commit, its weight files and its whole listing."""
+    commit, files = model_bits.hub_files(repo, revision)
     if name:
         wanted = model_bits.shard_names(name, files)
     else:
         wanted = model_bits.mlx_shards(files)
-    return commit, {f: files[f] for f in sorted(wanted)}
+    return commit, {f: files[f] for f in sorted(wanted)}, files
 
 
 def remember(known: dict, key: str, ref: str, bits: dict) -> None:
@@ -416,14 +420,15 @@ def recipe_options(recipe: dict, name: str, key: str, bits: dict) -> dict:
 
 
 def read_candidate(repo: str, name: str, known: dict) -> dict:
-    commit, files = weight_files(repo, name)
-    key = identity(repo, commit, files)
+    commit, weights, files = weight_files(repo, name)
+    keys = identity(repo, commit, weights, files)
+    key = keys["sha256"]
     if key not in known or not name and not known[key].get("model_type"):     # an MLX folder that was read before its type was kept
         ref = f"{repo}/{name}".rstrip("/")
         remember(known, key, ref, model_bits.read_model(ref, commit))
     opts = executorch_options(repo, name, commit, key, known[key]) if name.endswith(".pte") else {}
-    return {"repo": repo, "file": name, "revision": commit, "sha256": key, "shards": len(files) if name else 1,
-            "bytes": sum(f["size"] for f in files.values()), **opts}
+    return {"repo": repo, "file": name, "revision": commit, **keys, "shards": len(weights) if name else 1,
+            "bytes": sum(f["size"] for f in weights.values()), **opts}
 
 
 def set_of(bits: dict) -> str | None:

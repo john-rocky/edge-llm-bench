@@ -22,6 +22,8 @@ REASONS = {     # any other one is shown as it is written, without its hyphens
     "source-download-incomplete-6947604008-of-8044982000-bytes": "the download of the model's files stopped before its end",
     "bundle-kv-2048-entries-2k-prefill-plus-256-overruns": "the model file holds 2,048 tokens, too few for 2,048 in and 256 out",
     "litertlm-static-max-num-tokens-1024-rejects-the-1024-token-prompt": "the model file holds 1,024 tokens, too few for this prompt and its reply",
+    "litertlm-static-max-num-tokens-1280-text-prompt-of-1024-can-be-longer":
+        "the model file holds 1,280 tokens, too few if the 1,024-token text prompt runs long",
     "no-published-genai-model-official-builder-routes-gemma4-to-moe": "no ONNX Runtime GenAI file of this model is published, and the official builder takes it for a mixture-of-experts model",
     "no-sm8850-npu-bundle-published-or-exported": "no model file for the NPU of this chip (SM8850) is published or exported",
     "s26-gpu-garbage-text-at-2k-prefill": "the reply was garbage after a prompt of 2,048 tokens on the Galaxy S26's GPU",

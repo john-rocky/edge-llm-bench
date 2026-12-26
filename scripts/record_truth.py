@@ -118,9 +118,15 @@ def known_files():
         out[sha]["bits"] = entry
         out[sha]["names"].add((repo.lower(), os.path.basename(entry["read_from"]).lower()))
         if entry["read_from"] == repo: out[sha]["names"].add((repo.lower(), ""))     # an MLX model is its whole repository: a row names no file of it
+    fetched = []
     for model in _json("models/tracked-models.json")["models"]:
         for f in model["files"]:
-            if f.get("sha256"): out[f["sha256"]]["names"].add((f["repo"].lower(), os.path.basename(f["file"]).lower()))
+            if sha := f.get("sha256"):
+                out[sha]["names"].add((f["repo"].lower(), os.path.basename(f["file"]).lower()))
+                if other := f.get("fetched_sha256"): fetched.append((sha, other))
+    for sha, other in fetched:
+        out[other]["names"].update(out[sha]["names"])
+        if out[sha]["bits"] is not None: out[other]["bits"] = out[sha]["bits"]
     recipes = _json("models/ortgenai-recipes.json")
     for sha in SHA.findall(json.dumps(recipes)): out[sha]
     # The record names the recipe folder. The bits table names model.onnx inside it.

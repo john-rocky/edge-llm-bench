@@ -114,6 +114,18 @@ class Rows(unittest.TestCase):
                 self.assertEqual(public_files.followed(folder), dict.fromkeys(known, (repo, "-", changed.get("revision", revision))))
         public_files.followed.cache_clear()
 
+    def test_a_tracked_mlx_checksum_needs_no_measured_files(self):
+        repo, revision = "mlx-community/granite-4.0-350m-8bit", "eb6deff30cdaa82dfa4214e6ffb62788d491854a"
+        whole = "41e6cfa4569045dc534096e6687e81b5ca5ab891010dcb2a9a1f05aadd907a86"
+        fetched = "776e29ea8a3a01c29ceaecfecfe489bc203aa6e113ac1ec68ac65836c08efe7e"
+        public_files.followed.cache_clear()
+        self.addCleanup(public_files.followed.cache_clear)
+        with patch.object(public_files, "as_fetched", return_value=None):
+            known = public_files.followed(ROOT)
+        self.assertEqual(known[fetched], known[whole])
+        self.assertEqual(known[fetched], (repo, "-", revision))
+        self.assertNotIn("0" * 64, known)
+
     def test_only_the_job_with_the_download_can_supply_the_checksum(self):
         import render_leaderboard as board
         sha = "7" * 64

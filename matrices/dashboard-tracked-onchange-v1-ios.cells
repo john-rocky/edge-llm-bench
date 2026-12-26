@@ -29,7 +29,7 @@ ios mlx-swift LiquidAI/LFM2.5-230M-MLX-8bit native-benchmark-1024x256 runs=4 con
 #   litert-community/granite-4.0-350m-litert-lm/granite-4.0-350m_q8_ekv1280.litertlm revision 6f1e9bce89b1 content c8e9a29493f6
 #   ibm-granite/granite-4.0-350m-GGUF/granite-4.0-350m-Q8_0.gguf revision e9eb7109c841 content 9595dafb4ed1
 #   mlx-community/granite-4.0-350m-8bit revision eb6deff30cda content 41e6cfa45690
-ios litert-lm litert-community/granite-4.0-350m-litert-lm long-context-1024-gen256 runs=4 context-tokens=2048
+ios litert-lm litert-community/granite-4.0-350m-litert-lm long-context-1024-gen256 runs=4 context-tokens=2048 exclude=litertlm-static-max-num-tokens-1280-text-prompt-of-1024-can-be-longer
 ios llama.cpp ibm-granite/granite-4.0-350m-GGUF/granite-4.0-350m-Q8_0 long-context-1024-gen256 runs=4 context-tokens=2048
 ios mlx-swift mlx-community/granite-4.0-350m-8bit long-context-1024-gen256 runs=4 context-tokens=2048
 ios litert-lm litert-community/granite-4.0-350m-litert-lm native-benchmark-1024x256 runs=4 context-tokens=2048

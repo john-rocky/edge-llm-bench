@@ -24,8 +24,8 @@ android llama.cpp LiquidAI/LFM2.5-230M-GGUF long-context-1024-gen256 file=LFM2.5
 # --- Granite 4.0 350M w8 ---
 #   litert-community/granite-4.0-350m-litert-lm/granite-4.0-350m_q8_ekv1280.litertlm revision 6f1e9bce89b1 content c8e9a29493f6
 #   ibm-granite/granite-4.0-350m-GGUF/granite-4.0-350m-Q8_0.gguf revision e9eb7109c841 content 9595dafb4ed1
-android litert-lm litert-community/granite-4.0-350m-litert-lm long-context-1024-gen256 backend=cpu file=granite-4.0-350m_q8_ekv1280.litertlm context-tokens=2048
-android litert-lm litert-community/granite-4.0-350m-litert-lm long-context-1024-gen256 backend=gpu engine-build=v0.21.0-pregpu file=granite-4.0-350m_q8_ekv1280.litertlm context-tokens=2048
+android litert-lm litert-community/granite-4.0-350m-litert-lm long-context-1024-gen256 backend=cpu file=granite-4.0-350m_q8_ekv1280.litertlm context-tokens=2048 exclude=litertlm-static-max-num-tokens-1280-text-prompt-of-1024-can-be-longer
+android litert-lm litert-community/granite-4.0-350m-litert-lm long-context-1024-gen256 backend=gpu file=granite-4.0-350m_q8_ekv1280.litertlm context-tokens=2048 exclude=litertlm-static-max-num-tokens-1280-text-prompt-of-1024-can-be-longer
 android llama.cpp ibm-granite/granite-4.0-350m-GGUF long-context-1024-gen256 file=granite-4.0-350m-Q8_0.gguf context-tokens=2048
 
 # --- LFM2.5-350M (Q4_K_M) w8 ---

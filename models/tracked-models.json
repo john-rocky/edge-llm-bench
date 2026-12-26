@@ -736,7 +736,8 @@
        "record": "results/answer-check/2026-12-22/mlx-swift__mlx-community_granite-4.0-350m-4bit__cpu.json"
       }
      },
-     "model_type": "granitemoehybrid"
+     "model_type": "granitemoehybrid",
+     "fetched_sha256": "d9f76818188b1f451dc3d675d9f5c2061699ecbc03e4b41b1f0d899dfc1126ca"
     },
     {
      "runtime": "mlx-swift",
@@ -744,6 +745,7 @@
      "file": "",
      "revision": "eb6deff30cdaa82dfa4214e6ffb62788d491854a",
      "sha256": "41e6cfa4569045dc534096e6687e81b5ca5ab891010dcb2a9a1f05aadd907a86",
+     "fetched_sha256": "776e29ea8a3a01c29ceaecfecfe489bc203aa6e113ac1ec68ac65836c08efe7e",
      "shards": 1,
      "bytes": 374530432,
      "set": "w8",
@@ -1665,7 +1667,8 @@
        "record": "results/answer-check/2026-12-19/mlx-swift__Qwen_Qwen3-0.6B-MLX-4bit__cpu.json"
       }
      },
-     "model_type": "qwen3"
+     "model_type": "qwen3",
+     "fetched_sha256": "66204a47a41d91246f46a232d27c1dab9f506af59643300e496b6140d9b38fb1"
     },
     {
      "runtime": "mlx-swift",
@@ -1686,7 +1689,8 @@
        "record": "results/answer-check/2026-12-19/mlx-swift__Qwen_Qwen3-0.6B-MLX-8bit__cpu.json"
       }
      },
-     "model_type": "qwen3"
+     "model_type": "qwen3",
+     "fetched_sha256": "9d28d71573e1ca5940c29e622878b0364b86feb4412d12fad0e85df98318f9ef"
     },
     {
      "runtime": "mlx-swift",
@@ -1707,7 +1711,8 @@
        "record": "results/answer-check/2026-12-22/mlx-swift__mlx-community_Qwen3-0.6B-4bit__cpu.json"
       }
      },
-     "model_type": "qwen3"
+     "model_type": "qwen3",
+     "fetched_sha256": "3042a98aa4f0d5d67a9f8c07b1090d3a085d27c1cd71e6fdcb3cff40c54a2f66"
     },
     {
      "runtime": "mlx-swift",
@@ -1728,7 +1733,8 @@
        "record": "results/answer-check/2026-12-22/mlx-swift__mlx-community_Qwen3-0.6B-8bit__cpu.json"
       }
      },
-     "model_type": "qwen3"
+     "model_type": "qwen3",
+     "fetched_sha256": "e84a83c02b536d07ae7b1ea170bfc743bed47aa3bc768ff756e13def37e13c11"
     }
    ],
    "sets": {
@@ -5498,7 +5504,8 @@
        "record": "results/answer-check/2026-12-19/mlx-swift__Qwen_Qwen3-1.7B-MLX-8bit__cpu.json"
       }
      },
-     "model_type": "qwen3"
+     "model_type": "qwen3",
+     "fetched_sha256": "75ff2468d4146c574e163e7d9feab08553f609113179d2c6126361aa91e52a30"
     },
     {
      "runtime": "mlx-swift",
@@ -5520,7 +5527,8 @@
        "record": "results/answer-check/2026-12-22/mlx-swift__Qwen_Qwen3-1.7B-MLX-4bit__cpu.json"
       }
      },
-     "model_type": "qwen3"
+     "model_type": "qwen3",
+     "fetched_sha256": "ea08dd157c21cbdedce2d70a5e98979b4b04f348107c1c691ce0174b6e024bef"
     },
     {
      "runtime": "mlx-swift",
@@ -5541,7 +5549,8 @@
        "record": "results/answer-check/2026-12-22/mlx-swift__mlx-community_Qwen3-1.7B-4bit__cpu.json"
       }
      },
-     "model_type": "qwen3"
+     "model_type": "qwen3",
+     "fetched_sha256": "620d58a88d9b4debdbd95bba74b11a4d77a4d733a7523958954e1c1dc7c5d2e2"
     },
     {
      "runtime": "mlx-swift",
@@ -5562,7 +5571,8 @@
        "record": "results/answer-check/2026-12-22/mlx-swift__mlx-community_Qwen3-1.7B-8bit__cpu.json"
       }
      },
-     "model_type": "qwen3"
+     "model_type": "qwen3",
+     "fetched_sha256": "a9131d274626901d9ca39fe0ba23ed728ec8f23670923dec4dc36f9f6a92de09"
     }
    ],
    "sets": {
@@ -8282,7 +8292,8 @@
        "record": "results/answer-check/2026-12-19/mlx-swift__mlx-community_granite-4.0-micro-8bit__cpu.json"
       }
      },
-     "model_type": "granitemoehybrid"
+     "model_type": "granitemoehybrid",
+     "fetched_sha256": "98cd5bd91db8ec0556ced93e4961a3172e9b0f97eaf1c60468d38caf1516c2d9"
     }
    ],
    "sets": {
@@ -9402,7 +9413,8 @@
        "record": "results/answer-check/2026-12-22/mlx-swift__Qwen_Qwen3-4B-MLX-8bit__cpu.json"
       }
      },
-     "model_type": "qwen3"
+     "model_type": "qwen3",
+     "fetched_sha256": "9a64c87d415f076e72cddd451a53e90545344f8f56c5eb1363bcf2f92acd1563"
     },
     {
      "runtime": "mlx-swift",
@@ -9423,7 +9435,8 @@
        "record": "results/answer-check/2026-12-22/mlx-swift__Qwen_Qwen3-4B-MLX-4bit__cpu.json"
       }
      },
-     "model_type": "qwen3"
+     "model_type": "qwen3",
+     "fetched_sha256": "44b48b5ce034572d35b342b278af6d46b8db916d6a71363a9b2461c488260fcc"
     },
     {
      "runtime": "mlx-swift",
@@ -9444,7 +9457,8 @@
        "record": "results/answer-check/2026-12-22/mlx-swift__mlx-community_Qwen3-4B-4bit__cpu.json"
       }
      },
-     "model_type": "qwen3"
+     "model_type": "qwen3",
+     "fetched_sha256": "8e86c26f4970f91f71a7370427a5ef863824fbf44e7f8bfea7efd78cf9422f45"
     },
     {
      "runtime": "mlx-swift",
@@ -9465,7 +9479,8 @@
        "record": "results/answer-check/2026-12-22/mlx-swift__mlx-community_Qwen3-4B-8bit__cpu.json"
       }
      },
-     "model_type": "qwen3"
+     "model_type": "qwen3",
+     "fetched_sha256": "84f908e50e5c69b4da796529d3d139f836ae641246399ac52218e26be39ee1d0"
     }
    ],
    "sets": {
@@ -10936,7 +10951,8 @@
      "bytes": 7754724604,
      "set": "w8",
      "answers": {},
-     "model_type": "olmo3"
+     "model_type": "olmo3",
+     "fetched_sha256": "6969509282318aff71f5149dc0741d9b3b9de6f778d1ae5617f483a925522af3"
     },
     {
      "runtime": "mlx-swift",
@@ -10948,7 +10964,8 @@
      "bytes": 4105983200,
      "set": "w4",
      "answers": {},
-     "model_type": "olmo3"
+     "model_type": "olmo3",
+     "fetched_sha256": "281ac4a959671970d7b423eab9d97216719e6e3ee678a4ab1a7160a01079a41d"
     }
    ],
    "sets": {
@@ -15458,7 +15475,8 @@
      "bytes": 29501218479,
      "set": "w8",
      "answers": {},
-     "model_type": "qwen3_5"
+     "model_type": "qwen3_5",
+     "fetched_sha256": "abd10a6da6a874db5273a26fe889b9ddf34242b0d47dc2d6c2f896fe40fd3cbe"
     },
     {
      "runtime": "mlx-swift",

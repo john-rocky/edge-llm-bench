@@ -121,6 +121,18 @@ class RecordTruth(unittest.TestCase):
         other = truth.Run("a.json", {"runtime": "mlx-swift", "model": {"id": "org/another", "sha256": sha}})
         self.assertIn("the row names org/another/", truth.file_name(other))
 
+    def test_mlx_granite_fetched_without_merges(self):
+        repo = "mlx-community/granite-4.0-350m-8bit"
+        whole = "41e6cfa4569045dc534096e6687e81b5ca5ab891010dcb2a9a1f05aadd907a86"
+        fetched = "776e29ea8a3a01c29ceaecfecfe489bc203aa6e113ac1ec68ac65836c08efe7e"
+        self.assertEqual(truth.known_files()[fetched], truth.known_files()[whole])
+        for name in ("", repo.split("/")[1]):
+            model = {"id": repo, "file": name, "quantization": "Q8", "sha256": fetched}
+            run = truth.Run("a.json", {"runtime": "mlx-swift", "model": model})
+            self.assertEqual((truth.file_known(run), truth.file_name(run), truth.file_label(run)), ("", "", ""))
+            model["sha256"] = OTHER
+            self.assertIn("has other bytes than before", truth.file_known(run))
+
     def test_a_windows_path_in_the_log(self):
         # LiteRT-LM prints C:\\Users\\..., llama-bench's json doubles each backslash; the check runs on a Mac or on Linux
         for (record, log), sep in ((litert(), "\\"), (llama(), "\\\\")):

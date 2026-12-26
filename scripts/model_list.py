@@ -14,6 +14,7 @@
     python3 scripts/model_list.py licence ORG/NAME --note "what the text allows"     # a person read the whole text
     python3 scripts/model_list.py answer RECORD.json [...]   # take the verdict of scripts/answer_check.py records
     python3 scripts/model_list.py write              # regenerate the tables and the catalog below
+    python3 scripts/model_list.py backfill-fetched   # read the missing MLX checksums at their pinned revisions
 
 Generated from the list, never edited by hand:
     matrices/dashboard-tracked-v1-{mac,ios,android}.cells            same-bits rows of the weekly round
@@ -153,6 +154,29 @@ def write_if_changed(path: Path, content: str) -> None:
 def save(d: dict) -> None:
     d["models"].sort(key=lambda m: (m["params_b"] or 0, m["base"].lower()))  # from the Hub, not from arrival
     write_if_changed(LIST, json.dumps(d, indent=1, ensure_ascii=False) + "\n")
+
+
+def backfill_fetched(d: dict) -> int:
+    """Fill the missing checksums of MLX folders as fetched. Save only after every full checksum agrees."""
+    found = []
+    for m in d["models"]:
+        for f in m["files"]:
+            if f["runtime"] != "mlx-swift" or f["file"] or "fetched_sha256" in f:
+                continue
+            repo, revision = f["repo"], f.get("revision")
+            if not isinstance(revision, str) or not re.fullmatch(r"[0-9a-f]{40}", revision):
+                raise ValueError(f"{repo}: needs a pinned revision")
+            commit, weights, files = model_files.weight_files(repo, "", revision)
+            keys = model_files.identity(repo, commit, weights, files)
+            if commit != revision or keys["sha256"] != f["sha256"]:
+                raise ValueError(f"{repo} at {revision}: the Hub folder does not match the tracked revision and sha256")
+            if "fetched_sha256" in keys:
+                found.append((f, keys["fetched_sha256"]))
+    for f, sha in found:
+        f["fetched_sha256"] = sha
+    if found:
+        save(d)
+    return len(found)
 
 
 def ref_of(f: dict) -> str:
@@ -1060,15 +1084,22 @@ def extra_arms(m: dict, s: str, platform: str):
 
 
 def too_short(f: dict, task: str) -> list[str]:
-    """[reason] for a row of a LiteRT-LM file that was made for fewer tokens (models/litertlm-context.json) than the task puts
-    in and asks for, else []. A larger context-tokens= does not help: the length stands in the file."""
+    """[reason] when a fixed LiteRT-LM file has too little room, else []. A text prompt can take more tokens after
+    tokenization and the chat template, so leave half its target length in extra room."""
     asked = re.search(r"-(\d+)(?:x|-gen)(\d+)$", task)
     made = litertlm_context.listed().get(f.get("sha256")) if asked and f["runtime"] == "litert-lm" else None
-    if not made or not made["fixed"] or made["tokens"] >= int(asked[1]) + int(asked[2]):
+    if not made or not made["fixed"]:
         return []
-    why = (f"rejects-the-{asked[1]}-token-prompt" if made["tokens"] <= int(asked[1])
-           else f"has-no-room-for-{asked[1]}-tokens-and-a-reply-of-{asked[2]}")
-    return [f"litertlm-static-max-num-tokens-{made['tokens']}-{why}"]
+    prompt, reply = map(int, asked.groups())
+    tokens = made["tokens"]
+    if tokens < prompt + reply:
+        why = (f"rejects-the-{prompt}-token-prompt" if tokens <= prompt
+               else f"has-no-room-for-{prompt}-tokens-and-a-reply-of-{reply}")
+    elif task.startswith("long-context-") and tokens < prompt + reply + (prompt + 1) // 2:
+        why = f"text-prompt-of-{prompt}-can-be-longer"
+    else:
+        return []
+    return [f"litertlm-static-max-num-tokens-{tokens}-{why}"]
 
 
 def left_out(f: dict, task: str) -> list[str]:
@@ -2624,6 +2655,11 @@ def validate(d: dict, known: dict | None = None) -> list[str]:
             if f["runtime"] not in model_files.RUNTIMES + model_files.EXTRA_RUNTIMES or re.search(r"[\s,#]", r):
                 errors.append(f"{where}: {r}: runtime {f['runtime']}, or a name a table line cannot hold")
                 continue
+            if "fetched_sha256" in f:
+                fetched = f["fetched_sha256"]
+                if (f["runtime"] != "mlx-swift" or f["file"] or not isinstance(fetched, str)
+                        or not re.fullmatch(r"[0-9a-f]{64}", fetched) or fetched == f["sha256"]):
+                    errors.append(f"{where}: {r}: fetched_sha256 must be a distinct checksum of a whole MLX folder")
             split = re.search(r"-of-(\d{5})\.gguf$", f["file"])
             if f["shards"] != (int(split[1]) if split else 1):
                 errors.append(f"{where}: {r}: {f['shards']} shards listed")
@@ -2832,6 +2868,7 @@ def main() -> int:
     sub = ap.add_subparsers(dest="cmd", required=True)
     for c in ("check", "counts", "write"):
         sub.add_parser(c)
+    sub.add_parser("backfill-fetched", help="fill missing MLX fetched checksums at their pinned revisions")
     sub.add_parser("export", help="the rows another tool reads: each model and set whose files all passed, as JSON")
     p = sub.add_parser("gaps")
     p.add_argument("--runtime", choices=["litert-lm"], help="list missing LiteRT-LM files instead of GGUF and MLX")
@@ -2860,6 +2897,14 @@ def main() -> int:
         errors = check(d)
         print("\n".join(errors) or f"OK: {len(d['models'])} models")
         return bool(errors)
+    if a.cmd == "backfill-fetched":
+        try:
+            count = backfill_fetched(d)
+        except (ValueError, OSError, http.client.HTTPException) as e:
+            print(f"nothing written: {e}", file=sys.stderr)
+            return 1
+        print(f"Filled fetched_sha256 for {count} MLX folders")
+        return 0
     if a.cmd == "counts":
         print(json.dumps(counts(d), indent=1))
         return 0

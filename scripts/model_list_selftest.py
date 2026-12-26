@@ -26,6 +26,7 @@ import compare_starts  # noqa: E402
 import model_bits as mb  # noqa: E402
 import model_files as mf  # noqa: E402
 import model_list as ml  # noqa: E402
+import reasons  # noqa: E402
 import validate_cells as vc  # noqa: E402
 
 
@@ -134,10 +135,44 @@ def mlx_type_cases() -> None:
     bits = {"format": "mlx", "bpw": 4.5, "tied_head": True, "groups": {}, "architecture": "toy"}
     for name, stored, reads in (("", {"format": "mlx"}, 1), ("", {"format": "mlx", "model_type": "toy"}, 0), ("", None, 1), ("a.gguf", {"format": "gguf"}, 0)):
         known = {"k": dict(stored)} if stored else {}
-        with patch.object(mf, "weight_files", return_value=("c" * 40, {"w": {"size": 1}})), patch.object(mf, "identity", return_value="k"), \
+        with patch.object(mf, "weight_files", return_value=("c" * 40, {"w": {"size": 1}}, {})), \
+                patch.object(mf, "identity", return_value={"sha256": "k"}), \
                 patch.object(mb, "read_model", return_value=bits) as read:
             mf.read_candidate("x/M", name, known)
         eq((read.call_count, known["k"].get("model_type")), (reads, None if name else "toy"), f"the type of an MLX model: {name or 'a folder'} with {stored}")
+
+
+def mlx_fetched_cases() -> None:
+    repo, revision = "mlx-community/granite-4.0-350m-8bit", "eb6deff30cdaa82dfa4214e6ffb62788d491854a"
+    shas = {"model.safetensors": "a" * 64, "config.json": "b" * 64}
+    fetched = mb.content_key(shas)
+    merges = b"test merges"
+    whole = mb.content_key({**shas, "merges.txt": hashlib.sha256(merges).hexdigest()})
+    plain = {name: {"size": 1, "sha256": sha} for name, sha in shas.items()}
+    files = {**plain, "merges.txt": {"size": len(merges), "sha256": None}}
+    with patch.object(mb, "hub_files", return_value=(revision, files)) as hub, \
+            patch.object(mb, "open_hub", return_value=io.BytesIO(merges)) as read:
+        candidate = mf.read_candidate(repo, "", {whole: {"model_type": "granitemoehybrid"}})
+    eq((candidate["sha256"], candidate["fetched_sha256"]), (whole, fetched), "an MLX entry keeps both keys from the same files")
+    eq((hub.call_count, read.call_count), (1, 1), "the listing and the file missing its checksum are each read once")
+
+    other = "mlx-community/plain-8bit"
+    entry = {"runtime": "mlx-swift", "repo": repo, "file": "", "revision": revision, "sha256": whole}
+    no_merges = dict(entry, repo=other, sha256=fetched)
+    d = {"models": [{"base": "org/model", "params_b": 1, "files": [entry, no_merges]}]}
+    listings = {repo: {**files, "merges.txt": {"sha256": hashlib.sha256(merges).hexdigest()}},
+                other: {**plain, "model.safetensors": {"sha256": "0" * 64}}}
+    with tempfile.TemporaryDirectory() as tmp, patch.object(ml, "LIST", Path(tmp) / "tracked-models.json"), \
+            patch.object(mb, "hub_files", side_effect=lambda repo, rev: (rev, listings[repo])) as hub:
+        ml.save(d)
+        before = ml.LIST.read_bytes()
+        raises("a changed MLX folder is refused", lambda: ml.backfill_fetched(d), "does not match")
+        eq((ml.LIST.read_bytes(), "fetched_sha256" in entry), (before, False), "a mismatch leaves every entry as it was")
+        listings[other] = plain
+        hub.reset_mock()
+        eq(ml.backfill_fetched(d), 1, "only the folder with merges.txt gets a fetched checksum")
+        eq([c.args for c in hub.call_args_list], [(repo, revision), (other, revision)], "the backfill reads pinned revisions")
+        eq(ml.load()["models"][0]["files"], [dict(entry, fetched_sha256=fetched), no_merges], "the backfill saves the fetched checksum")
 
 
 def intake_cases() -> None:
@@ -596,6 +631,19 @@ def text_cases() -> None:
            "a list that asks a mixture of experts for the repeated token is named, with its line")
 
 
+def context_cases() -> None:
+    model = ml.find(ml.load(), "granite-4.0-350m")
+    granite = next(f for f in model["files"] if f["file"] == "granite-4.0-350m_q8_ekv1280.litertlm")
+    why = "litertlm-static-max-num-tokens-1280-text-prompt-of-1024-can-be-longer"
+    eq([ml.too_short(granite, task) for task in (ml.WEEK_TEXT, ml.WEEK_FORCED)], [[why], []],
+       "Granite's 1,280 tokens fit the native counts and leave too little room for the text prompt")
+    eq(reasons.reason_text(why), "the model file holds 1,280 tokens, too few if the 1,024-token text prompt runs long",
+       "the text exclusion says what ran out of room")
+    for tokens, want in ((1791, [why.replace("1280", "1791")]), (1792, [])):
+        with patch.object(ml.litertlm_context, "listed", return_value={granite["sha256"]: {"fixed": True, "tokens": tokens}}):
+            eq(ml.too_short(granite, ml.WEEK_TEXT), want, f"room for one and a half prompts and a reply in {tokens} tokens")
+
+
 def cut_cases(d: dict) -> None:
     """The Android table in parts by the size of their files."""
     outputs = ml.android_cuts(d)
@@ -630,10 +678,11 @@ def cut_cases(d: dict) -> None:
         said = {(sha, task): why for sha in (*made, "unread") for task in (ml.WEEK_FORCED, ml.WEEK_TEXT, ml.WEEK_SHORT, "native-benchmark-20x128")
                 if (why := ml.too_short({"runtime": "litert-lm", "sha256": sha}, task))}
         eq(ml.too_short({"runtime": "llama.cpp", "sha256": "a"}, ml.WEEK_FORCED), [], "only LiteRT-LM's files are made for a number of tokens")
-    short, room = ("litertlm-static-max-num-tokens-" + why for why in (
-        "1024-rejects-the-1024-token-prompt", "1100-has-no-room-for-1024-tokens-and-a-reply-of-256"))
-    eq(said, {(sha, task): [why] for sha, why in (("a", short), ("b", room)) for task in (ml.WEEK_FORCED, ml.WEEK_TEXT)},
-       "a file made for too few tokens: its rows with 1,024 tokens in and 256 out say why they do not run, no other row does")
+    short, room, text = ("litertlm-static-max-num-tokens-" + why for why in (
+        "1024-rejects-the-1024-token-prompt", "1100-has-no-room-for-1024-tokens-and-a-reply-of-256",
+        "1280-text-prompt-of-1024-can-be-longer"))
+    expected = {(sha, task): [why] for sha, why in (("a", short), ("b", room)) for task in (ml.WEEK_FORCED, ml.WEEK_TEXT)}
+    eq(said, {**expected, ("c", ml.WEEK_TEXT): [text]}, "the exclusion says whether the counts fit and only the text can run long")
     sha = next(f["sha256"] for j in ml.week("android", d)["jobs"] if j["compare"] for f in j["files"] if f["runtime"] == "litert-lm")
     model = next(j["model"] for j in ml.week("android", d)["jobs"] if any(f["sha256"] == sha for f in j["files"]))
     with patch.object(ml.litertlm_context, "listed", lambda: {sha: {"tokens": 1024, "fixed": True}}):
@@ -1398,6 +1447,8 @@ def proposal_cases() -> None:
 
 
 def main() -> int:
+    mlx_fetched_cases()
+    context_cases()
     with tempfile.TemporaryDirectory() as t:
         tmp = Path(t)
         q4, q6, q8, f32 = 2, 14, 8, 0

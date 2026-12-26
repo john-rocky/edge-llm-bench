@@ -170,7 +170,7 @@ def followed(root):
             repo, name, revision = item.get("repo"), item.get("file"), item.get("revision")
             if sha := download(repo, name or "the whole repository", revision, item.get("sha256")):
                 found[sha] = repo, name or "-", revision
-                if not name and (fetched := as_fetched(repo, revision)):
+                if not name and (fetched := item.get("fetched_sha256") or as_fetched(repo, revision)):
                     found.setdefault(fetched, (repo, "-", revision))
     return found
 
