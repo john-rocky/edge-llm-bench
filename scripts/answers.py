@@ -123,6 +123,11 @@ def missing(lines, models, include_counted=False, questions=maths.COUNT):
     return files, bool(seen)
 
 
+def wanted_lines(args):
+    """The lines of the results page, with --runtime those of the named programs."""
+    return (line for line in page_lines() if not args.runtime or asked._runtime(line) in args.runtime)
+
+
 def installed(runtime):
     if runtime == "llama.cpp":
         return shutil.which(os.environ.get("LLAMA_SERVER", "llama-server"))
@@ -329,8 +334,6 @@ def arguments(argv):
         parser.error("--nightly requires --file-plan and a separate --results folder")
     if args.include_counted and not args.inventory:
         parser.error("--include-counted requires --inventory")
-    if args.missing and args.runtime:
-        parser.error("--runtime selects files of a named model")
     if args.missing and args.questions == maths.ALL and not (args.file_plan or args.inventory):
         parser.exit(2, "--missing by itself asks 300 questions.\n")
     if not 1 <= args.questions <= maths.COUNT and args.questions != maths.ALL:
@@ -361,6 +364,8 @@ def main(argv=None):
             for option, value in (("--hours", args.hours), ("--max-gb", args.max_gb), ("--backend", args.backend)):
                 if value not in (None, math.inf):
                     command += [option, str(value)]
+            for runtime in args.runtime or ():
+                command += ["--runtime", runtime]
             agent = LaunchAgent(command)
             if args.remove_schedule:
                 print("Schedule removed." if agent.remove() else "There was no schedule.")
@@ -399,7 +404,7 @@ def main(argv=None):
                     signal.signal(signal.SIGTERM, old)
         if args.inventory:
             with contextlib.redirect_stdout(sys.stderr):
-                files, _ = missing(page_lines(), model_list.load()["models"], args.include_counted, args.questions)
+                files, _ = missing(wanted_lines(args), model_list.load()["models"], args.include_counted, args.questions)
                 compiled = model_list.compiled_ids()
                 eligible = [dict(f, model_id=model_list.catalog_id(f, compiled), seconds=maths.estimate(f, [], args.questions))
                             for f in files if not unavailable(f, args)]
@@ -407,7 +412,7 @@ def main(argv=None):
             return 0
         if args.missing:
             asked.counted.cache_clear()
-            files, any_missing = missing(page_lines(), model_list.load()["models"])
+            files, any_missing = missing(wanted_lines(args), model_list.load()["models"])
             if not any_missing:
                 print("No counts missing.")
                 return 0

@@ -300,6 +300,8 @@ class Answers(unittest.TestCase):
             self.assertEqual(agent["ProgramArguments"][1:], ["answers", "--missing", "--out", str(self.out),
                                                            "--hours", "8.0", "--max-gb", "4.0"])
             self.assertEqual(agent["StartCalendarInterval"], dict(Hour=1, Minute=0))
+            self.command("--missing", "--runtime", "mlx-swift", "--install-schedule")
+            self.assertEqual(plistlib.loads(path.read_bytes())["ProgramArguments"][-2:], ["--runtime", "mlx-swift"])
             self.assertTrue(agent["StandardErrorPath"].endswith("/answers.log"))
             self.command("--missing", "--remove-schedule")
             self.assertFalse(path.exists())
@@ -376,6 +378,9 @@ class Answers(unittest.TestCase):
             text = self.command("--missing", "--dry-run")
             self.assertEqual([line.split(",")[0] for line in text.splitlines()], ["Small-1B", "Small-1B", "Large-2B"])
             self.assertFalse(self.out.exists())
+            text = self.command("--missing", "--runtime", "llama.cpp", "--dry-run")
+            self.assertEqual([line.split(":")[0] for line in text.splitlines()], ["Small-1B, llama.cpp", "Large-2B, llama.cpp"])
+            self.assertIn("No counts missing", self.command("--missing", "--runtime", "mlx-swift"))
             self.command("--missing", "--max-gb", "0.5", code=2)
             self.command("--missing", "--hours", "0.1")
             self.assertFalse(self.prompts)
