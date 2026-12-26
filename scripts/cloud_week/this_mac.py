@@ -24,6 +24,7 @@ import re
 import select
 import shutil
 import signal
+import stat
 import subprocess
 import sys
 import tarfile
@@ -61,9 +62,11 @@ DEVICE = "this-mac"
 SCHEMA = "cloud-week-session.v1"  # scripts/cloud_week/week.py: one form for every device
 # memory_share: the largest model file without a record of its memory that is started, as a share of this Mac's memory
 # disk_gb, hours: what the model files of a week and its launches may take; the list is cut there, from its top
+# keep_files: false deletes what this program downloaded for a model as soon as the model is measured
 SETTINGS = {"start": "01:00", "end_by": "07:00", "disk_gb": 200, "hours": 6, "memory_share": mac_list.MEMORY_SHARE,
-            "beside_models": 6, "quiet": {}}
+            "beside_models": 6, "keep_files": True, "quiet": {}}
 SCHEDULED = "EDGE_LLM_BENCH_SCHEDULED"  # set by the schedule (schedule.py): keep to the hours of the settings
+FETCHED = "fetched.json"      # in WORK: size and time of the model files that `fetch` wrote; keep_files deletes no other
 TRIES = 3          # launches of one row that may be disturbed before it stays without a number
 REST = 30          # seconds between two launches; a row's cooldown= replaces it
 GATE_REST = 180    # ... before the one repeat of a launch whose own runs disagree (bench_matrix_mac.sh)
@@ -144,6 +147,8 @@ def mac_settings(settings):
     out = local_settings(settings, DEVICE, SETTINGS)
     if type(out["beside_models"]) is not int or out["beside_models"] < 0:
         raise ValueError(f"{DEVICE}: beside_models is a whole number from 0 up")
+    if type(out["keep_files"]) is not bool:
+        raise ValueError(f"{DEVICE}: keep_files is true or false")
     path = Path((settings.get("lists") or {}).get(DEVICE) or mac_list.CELLS).expanduser()
     return out, path if path.is_absolute() else ROOT / path
 
@@ -406,10 +411,35 @@ def away(files, say):
     return ""
 
 
+def in_cache(file):
+    """What lies in the Hub's cache of a model's files: {path: [bytes, time]}, with [] for a link or a folder."""
+    folder, found = compare.snapshot(file), {}
+    for path in [folder / name for name in model_list.shards(file)] if file["file"] else folder.glob("*"):
+        with contextlib.suppress(OSError):
+            info = path.lstat()
+            found[str(path)] = [info.st_size, info.st_mtime_ns] if stat.S_ISREG(info.st_mode) else []
+    return found
+
+
+def fetched():
+    try:
+        known = json.loads((WORK / FETCHED).read_text())
+    except (OSError, ValueError):
+        known = {}
+    return known if isinstance(known, dict) else {}
+
+
+def remember(known):
+    with contextlib.suppress(OSError):      # a full disk: a file that is not noted stays
+        WORK.mkdir(parents=True, exist_ok=True)
+        write_json(WORK / FETCHED, known)
+
+
 def fetch(absent, say):
     """Download what is not here. -> why it did not work, or ""."""
     for file in absent:
         say(f"Fetching {file['ref']} ({file['bytes'] / 1e9:.1f} GB)")
+        before = in_cache(file)
         try:
             compare.fetch_published(file)
         except (OSError, HTTPException) as exc:
@@ -418,7 +448,30 @@ def fetch(absent, say):
             return bench_setup.network_reason(exc, file["ref"], "./bench cloud-week")
         except ValueError as exc:
             return str(exc)
+        finally:
+            if new := {path: info for path, info in in_cache(file).items() if path not in before}:
+                remember({**fetched(), **new})
     return ""
+
+
+def delete_fetched(files, needed, say):
+    """Delete what `fetch` wrote of these models and none of `needed` opens, and the folders that are empty then. A file that changed
+    since stays."""
+    known, needed = fetched(), {path for file in needed for path in in_cache(file)}
+    for file in files:
+        gone = [path for path, info in in_cache(file).items() if info and known.get(path) == info and path not in needed]
+        for path in gone:
+            with contextlib.suppress(OSError):      # a disk can go meanwhile
+                Path(path).unlink()
+                del known[path]
+        if gone:
+            say(f"Deleted {file['ref']}, {file['bytes'] / 1e9:.1f} GB (keep_files is false)")
+            remember(known)
+            with contextlib.suppress(OSError):  # another file lies there
+                for folder in Path(gone[0]).parents:
+                    if folder == compare.hub_cache():
+                        break
+                    folder.rmdir()
 
 
 def checked_model_files(files):
@@ -462,7 +515,7 @@ class Session:
         self.choice = session["mac"]["release"]
         self.failed_new, self.gave = "", False      # did the new program, running alone, give a number in this session?
         self.pace, self.extra = chosen["pace"], {}
-        self.retries = []
+        self.retries, self.keep_files = [], chosen.get("keep_files", True)
         if "helpers" in chosen:
             self.extra["BENCH_WEEK_MAC_DRAFTERS"] = str(chosen["helpers"])
         if self.choice["tag"] and not self.choice.get("fallback"):
@@ -883,6 +936,17 @@ class Session:
                     line["detail"], line["reason"] = line["reason"], message
             self.finish_model(job)
 
+    def make_room(self, items, ended=False):
+        """With "keep_files": false, the downloads of the models that are done go. The anchor stays, and what a later model opens or a row
+        that is tried again."""
+        if self.keep_files:
+            return
+        again = [] if ended else [id(job) for job, _ in self.retries]
+        done, needed = [], [item.anchor for item in items if item.anchor]
+        for item, job in zip(items, self.session["jobs"]):
+            (done if job["state"] in ("complete", "failed") and id(job) not in again else needed).extend(item.files)
+        delete_fetched(once(done), needed, self.say)
+
     def retry_failed(self):
         """One more try after the last model. Running out of time leaves the first answer intact."""
         for job, repeat in self.retries:
@@ -1229,6 +1293,8 @@ def fetch_all(ctx):
     with program():
         short = []
     chosen, _, anchor, items, _ = list_for(ctx, setup=True)
+    if not chosen["keep_files"]:
+        raise ValueError('with "keep_files": false the night downloads each model itself, and --fetch has nothing to do')
     if why := chosen["release"].get("fallback"):
         short.append(why)
     for item in items:
@@ -1404,6 +1470,7 @@ def sit(ctx, mac, limits, until, items, anchor, catalog, path, folder, chosen, d
                 job["minutes"] = round((mac.clock() - began) / 60, 1)
             if job["state"] == "left":
                 ctx.log(f"{item.name} is left for the next time: {job['reason']}.")
+            live.make_room(items)
         else:
             live.retry_failed()
     finally:
@@ -1428,6 +1495,7 @@ def sit(ctx, mac, limits, until, items, anchor, catalog, path, folder, chosen, d
         live.save()
         no_names(folder, durable=local)
         run_mac_matrix.remove_staged(live.work.resolve())
+        live.make_room(items, ended=True)
     return session, stopped
 
 

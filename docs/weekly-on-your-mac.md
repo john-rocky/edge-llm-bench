@@ -77,7 +77,8 @@ Your Mac starts at the top and leaves out what does not fit:
 
 - **Memory.** A runtime may hold at most three quarters of the Mac's memory, by what it held in our records. Without a
   record, its file may take up to 60 % of the memory (`memory_share`).
-- **Disk.** The model files of a week take at most 200 GB (`disk_gb`).
+- **Disk.** The model files of a week take at most 200 GB (`disk_gb`) and stay for the next week. With `"keep_files": false`
+  a disk with room for the largest model is enough.
 - **Time.** The launches take at most 6 hours (`hours`), without downloads and waiting. The first week uses estimates for
   an M4 Max, every later week the time the launches took on your own Mac. So a slower Mac measures fewer models from its
   second week on.
@@ -224,11 +225,15 @@ In `cloud-week.json`. What you leave out keeps the value shown here.
 "new_releases": true,
 "new_models": false,
 "this-mac": {"beside_models": 6, "start": "01:00", "end_by": "07:00", "disk_gb": 200, "hours": 6, "memory_share": 0.6,
+             "keep_files": true,
              "quiet": {"start_cpu_cores": 0.5, "start_gpu_percent": 2, "start_idle_seconds": 120,
                        "drop_cpu_cores": 0, "drop_gpu_percent": 5, "drop_swapped_mb": 100, "strict": 0}}
 ```
 
 - `beside_models` sets how many models at the top of the list get both programs. Zero starts the new program alone.
+- `"keep_files": false` deletes the files of a model as soon as it is measured, and the next week downloads them again.
+  Files that the week did not download itself stay, and so does the small model that every night starts with. `--fetch`
+  does not work with it.
 - `new_releases` lets the Mac follow published programs without updating the checkout.
 - `new_models` takes the latest weekly list and its file tables from the same commit. It is off by default.
   If either cannot be read, the Mac uses both from your checkout. A list of your own stays as it is.
@@ -333,7 +338,7 @@ cp docs/examples/alive-github.sh alive.sh
 | "programs that have ended and macOS itself" use many cores | A script that starts hundreds of programs a second is in no list. `sudo eslogger exec` names them. |
 | "this Mac runs on its battery" | Plug it in. The next night goes on. |
 | "… rows ran and gave no number" | `SESSION.json` in the folder of that night names each of them with its reason. |
-| "the disk has … GB free and … GB are needed" | Free some space, or make `disk_gb` smaller. |
+| "the disk has … GB free and … GB are needed" | Free some space, make `disk_gb` smaller, or set `keep_files` to `false`. |
 | "… lies on a disk that is not connected" | Connect it; the log has its name. The other models are measured without it, and this one at the next start with its disk. |
 | "the results folder lies on a disk that is not connected" | Nothing ran. Connect it, or name another folder (`results` in the settings file); the next start begins the week. The setting `tell` hears of it once a day. |
 

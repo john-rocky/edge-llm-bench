@@ -677,6 +677,196 @@ class WeekTest(unittest.TestCase):
             self.free = 6 * GB  # nothing to download: the owner filled the disk, and the week goes on
             self.assertEqual(this_mac.disk_short(item, []), "")
 
+    # ------------------------------------------------------------ a disk without room for the whole week
+    def crowded(self, *absent, free=29):
+        """The files of these models' entries are not here yet, and the disk has `free` GB before any of them. The last download, 8 GB beside
+        the 20 that stay free, fits only alone. -> {ref: its paths}, and what was downloaded."""
+        self.disk, content, sizes, downloads = 100 * GB, {}, {}, []
+        for file in absent:
+            ref, folder = model_list.ref_of(file), compare.snapshot(dict(file, model_id=file["repo"]))
+            paths = [folder / name for name in model_list.shards(file)] if file["file"] else sorted(folder.iterdir())
+            content[ref], sizes[ref] = {path: path.read_bytes() for path in paths}, file["bytes"]
+            shutil.rmtree(folder)
+
+        def fetch(file):
+            downloads.append(file["ref"])
+            for path, data in content[file["ref"]].items():
+                path.parent.mkdir(parents=True, exist_ok=True)
+                path.write_bytes(data)
+
+        def disk_usage(_):
+            here = sum(size for ref, size in sizes.items() if all(map(os.path.lexists, content[ref])))
+            return SimpleNamespace(free=free * GB - here, total=self.disk)
+
+        for change in (patch.object(compare, "fetch_published", fetch), patch.object(this_mac.shutil, "disk_usage", disk_usage)):
+            change.start()
+            self.addCleanup(change.stop)
+        return {ref: list(paths) for ref, paths in content.items()}, downloads
+
+    def two_models(self, *rows):
+        """A list of the anchor, these rows and the llama.cpp row of the second model, 8 GB. -> that file and the first model's."""
+        lines = CELLS.splitlines()
+        self.cells.write_text("\n".join(lines[n] for n in (0, *rows, 5)) + "\n")
+        last = self.data["models"][1]["files"][1]
+        last["bytes"] = 8 * GB
+        return last, self.data["models"][0]["files"]
+
+    def deleted(self):
+        return [line.split()[1].rstrip(",") for line in self.log if line.startswith("Deleted ")]
+
+    def test_a_disk_with_room_for_one_model_at_a_time(self):
+        last, (first, *_) = self.two_models(1)
+        anchor = self.data["models"][2]["files"][0]
+        anchor["bytes"] = 0
+        paths, downloads = self.crowded(anchor, first, last)
+        _, folder = self.go()
+        self.assertEqual([(job["state"], job.get("held")) for job in self.session(folder)["jobs"]], [("complete", None), ("left", True)])
+        self.assertEqual(self.deleted(), [])        # the files stay unless the settings say otherwise
+        shutil.rmtree(paths[model_list.ref_of(first)][0].parents[2])
+        for run in ("0002", "0003"):
+            self.log.clear()
+            downloads.clear()
+            result, _ = self.go(run=run, keep_files=False)
+            self.assertEqual((result["state"], result["line"]), ("complete", "2 models measured"), self.log)
+            self.assertEqual(downloads, [model_list.ref_of(first), model_list.ref_of(last)])
+            self.assertEqual(self.deleted(), downloads)
+            for ref in downloads:
+                self.assertFalse(paths[ref][0].parents[2].exists())     # and no empty folder stays
+            self.assertTrue(all(path.exists() for path in paths[ANCHOR]))
+        self.assertEqual(set(this_mac.fetched()), {str(path) for path in paths[ANCHOR]})
+
+    def test_a_file_that_the_week_did_not_download_stays(self):
+        last, (first, second, mlx) = self.two_models(1, 2)
+        paths, downloads = self.crowded(first, second, last, free=90)
+        ref, other = map(model_list.ref_of, (first, second))
+        (here,), (there,) = paths[ref], paths[other]
+        original, blob = compare.fetch_published, self.top / "blob"
+        blob.write_bytes(second["repo"].encode())
+        there.parent.mkdir(parents=True)
+        there.symlink_to(blob)      # as the Hub's own program leaves it
+
+        def changed(file):
+            original(file)
+            if file["ref"] == ref:
+                here.with_name("notes.txt").write_text("mine")
+        with patch.object(compare, "fetch_published", changed):
+            self.go(keep_files=False)
+        self.assertEqual((downloads, self.deleted()), ([ref, model_list.ref_of(last)],) * 2)
+        self.assertTrue(there.is_symlink() and blob.exists() and here.with_name("notes.txt").exists())
+        self.assertFalse(here.exists())
+        self.go(run="0002", keep_files=True)
+        os.utime(here, ns=(1, 1))       # the owner has replaced it since
+        self.log.clear()
+        self.go(run="0003", keep_files=False)
+        self.assertEqual(self.deleted(), [model_list.ref_of(last)])
+        self.assertTrue(here.exists())
+
+    def test_a_download_stays_while_something_opens_it_again(self):
+        """A row that is tried once more after the last model, and a file that a later model has too."""
+        last, (first, *_) = self.two_models(1)
+        paths, downloads = self.crowded(first, last, free=90)
+        ref, read_list, seen = model_list.ref_of(first), this_mac.read_list, []
+
+        def shared(*args):
+            anchor, items, catalog = read_list(*args)
+            later = this_mac.Item({"name": "Later", "base": "later"})
+            later.rows = [row.replace("short-chat", "native-benchmark-1024x256") for row in items[0].rows]
+            later.files, later.anchor = items[0].files, items[0].anchor
+            return anchor, [*items, later], catalog
+
+        for run, crash, listed in (("0001", "crash\n", read_list), ("0002", "", shared)):
+            with self.subTest(run):
+                self.log.clear()
+                downloads.clear()
+                (self.fake / "litert-lm").write_text(crash)
+                with patch.object(this_mac, "read_list", listed):
+                    result, folder = self.go(run=run, keep_files=False)
+                self.assertEqual({job["state"] for job in self.session(folder)["jobs"]}, {"complete"}, self.log)
+                self.assertEqual((downloads, self.deleted()), ([ref, model_list.ref_of(last)], [model_list.ref_of(last), ref]))
+                self.assertFalse(paths[ref][0].exists())
+
+    def test_the_next_night_finds_the_download_and_deletes_it(self):
+        last, (first, *_) = self.two_models(1)
+        paths, downloads = self.crowded(first, last)
+        measured = this_mac.Session.start_runner
+
+        def night_ends(session, row, env):
+            if "LFM3" in row:
+                raise quiet_mac.TimeUp("the hours of the settings are over")
+            return measured(session, row, env)
+        with patch.object(this_mac.Session, "start_runner", night_ends):
+            _, folder = self.go(keep_files=False)
+        self.assertEqual([job["state"] for job in self.session(folder)["jobs"]], ["complete", "left"], self.log)
+        self.assertTrue(paths[model_list.ref_of(last)][0].exists())
+        result, _ = self.go(keep_files=False)
+        self.assertEqual((result["state"], downloads), ("complete", [model_list.ref_of(first), model_list.ref_of(last)]), self.log)
+        self.assertEqual(self.deleted(), downloads)
+
+    def test_a_download_that_breaks_off_is_known(self):
+        """The first of two parts arrived: it is this program's, and the folder of a file that was here before is not."""
+        file = dict(self.data["models"][1]["files"][1], ref="x", model_id="x", file="q8/x-00001-of-00002.gguf", shards=2)
+        one, two = (compare.snapshot(file) / name for name in model_list.shards(file))
+
+        def breaks(_):
+            one.parent.mkdir(parents=True)
+            one.write_bytes(b"1")
+            raise ConnectionResetError("reset")
+        with patch.object(compare, "fetch_published", breaks):
+            self.assertTrue(this_mac.fetch([file], self.log.append))
+        self.assertEqual(list(this_mac.fetched()), [str(one)])
+        with patch.object(compare, "fetch_published", lambda _: two.write_bytes(b"2")):
+            self.assertEqual(this_mac.fetch([file], self.log.append), "")
+        this_mac.delete_fetched([file], [], self.log.append)
+        self.assertEqual((one.parent.exists(), one.parents[1].is_dir(), this_mac.fetched()), (False, True, {}))
+
+    def test_what_lay_in_the_folder_of_a_download_stays(self):
+        folder = self.top / "hf/hub/models--x--y/snapshots" / ("a" * 40)
+        folder.mkdir(parents=True)
+        (folder / "config.json").write_text("{}")
+        file = {"ref": "x/y", "model_id": "x/y", "repo": "x/y", "file": "", "runtime": "mlx-swift", "revision": "a" * 40, "bytes": GB}
+        with patch.object(compare, "fetch_published", lambda _: (folder / "model.safetensors").write_bytes(b"1")):
+            self.assertEqual(this_mac.fetch([file], self.log.append), "")
+        beside = {**file, "ref": "x/y/z.gguf", "file": "z.gguf", "runtime": "llama.cpp", "shards": 1}      # in the same folder, for a later model
+        with patch.object(compare, "fetch_published", lambda _: (folder / "z.gguf").write_bytes(b"2")):
+            this_mac.fetch([beside], self.log.append)
+        this_mac.delete_fetched([file], [beside], self.log.append)
+        self.assertEqual({path.name for path in folder.iterdir()}, {"config.json", "z.gguf"})
+        this_mac.delete_fetched([beside], [], self.log.append)
+        self.assertEqual([path.name for path in folder.iterdir()], ["config.json"])
+
+    def test_a_damaged_list_of_downloads_costs_no_file(self):
+        last, (first, *_) = self.two_models(1)
+        paths, _ = self.crowded(first, last, free=90)
+        self.go()
+        ref, ledger = model_list.ref_of(first), this_mac.WORK / this_mac.FETCHED
+        for run, content in (("0002", ""), ("0003", "[]"), ("0004", '{"half')):
+            with self.subTest(content):
+                ledger.write_text(content)
+                result, _ = self.go(run=run, keep_files=False)
+                self.assertEqual((result["line"], self.deleted()), ("2 models measured", []), self.log)
+        shutil.rmtree(paths[ref][0].parent)
+        ledger.unlink()
+        with patch.object(this_mac, "write_json", side_effect=OSError(errno.ENOSPC, "full")):
+            self.assertEqual(this_mac.fetch([dict(first, ref=ref, model_id=first["repo"])], self.log.append), "")
+        self.assertEqual((paths[ref][0].exists(), this_mac.fetched()), (True, {}))
+
+    def test_the_file_of_the_first_row_stays_when_a_model_has_it_too(self):
+        last, _ = self.two_models()
+        rows = self.cells.read_text().splitlines()
+        rows.insert(1, f"mac mlx-swift {ANCHOR} native-benchmark-1024x256 runs=4 context-tokens=2048")
+        self.cells.write_text("\n".join(rows) + "\n")
+        paths, downloads = self.crowded(self.data["models"][2]["files"][0], last, free=90)
+        for run in ("0001", "0002"):
+            result, _ = self.go(run=run, keep_files=False)
+            self.assertEqual(result["line"], "2 models measured", self.log)
+        self.assertEqual((downloads, self.deleted()), ([ANCHOR] + [model_list.ref_of(last)] * 2, [model_list.ref_of(last)] * 2))
+
+    def test_no_download_by_day_when_the_files_do_not_stay(self):
+        self.go()
+        self.ctx.settings["this-mac"] = {"keep_files": False}
+        with self.assertRaisesRegex(SystemExit, "the night downloads each model itself"):
+            this_mac.fetch_all(self.ctx)
+
     def test_a_missing_file_is_fetched_and_a_dead_network_is_a_reason(self):
         target = next((self.top / "hf/hub").glob("models--LiquidAI--LFM3-1.7B-GGUF/snapshots/*/*.gguf"))
         content = target.read_bytes()
@@ -935,6 +1125,7 @@ case "$*" in *pcpu=,pid=*) echo "150.0 7 1 /Applications/Secret Editor";; *) exe
         for settings, message in (({"stat": "01:00"}, "has no setting stat"), ({"start": "1"}, "a time like 01:00"),
                                   ({"memory_share": 60}, "a number like 0.6"),
                                   ({"disk_gb": 0}, "a number above 0"),
+                                  ({"keep_files": 0}, "keep_files is true or false"),
                                   ({"quiet": {"cpu": 1}}, "have no cpu"), ({"quiet": {"drop_cpu_cores": -1}}, "from 0")):
             with self.subTest(settings), self.assertRaisesRegex(ValueError, message):
                 self.go(**settings)
