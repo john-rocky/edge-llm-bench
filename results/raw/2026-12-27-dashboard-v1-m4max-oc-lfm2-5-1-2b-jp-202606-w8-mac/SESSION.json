@@ -1,0 +1,100 @@
+{
+ "campaign": "results/raw/2026-12-27-dashboard-v1-m4max-oc-lfm2-5-1-2b-jp-202606-w8-mac",
+ "phase": "payload",
+ "cells": "results/raw/2026-12-27-dashboard-v1-m4max-oc-lfm2-5-1-2b-jp-202606-w8-mac/list.cells",
+ "device_key": "m4max",
+ "device_display": "Mac Studio (M4 Max)",
+ "device_identifier": "Mac16,9",
+ "platform": "mac",
+ "attempt": 1,
+ "started": "2026-12-27 03:29:42",
+ "ended": "2026-12-27 03:37:34",
+ "admitted": true,
+ "reason": "anchor nominal, ratio 0.995 vs reference (ca661dc6885f8603e911746838b60d312439a368)",
+ "verdict": "COMPLETED",
+ "anchor": {
+  "regime": "warm",
+  "anchors": [
+   {
+    "cell": "mlx-swift mlx-community/Qwen3-0.6B-4bit short-chat",
+    "primary": true,
+    "median": 518.440544880064,
+    "n": 2,
+    "thermal": [
+     "nominal"
+    ],
+    "engine_version": "ca661dc6885f8603e911746838b60d312439a368",
+    "reference": {
+     "campaign": "results/raw/2026-12-27-dashboard-v1-m4max-oc-lfm2-5-1-2b-jp-202606-w8-anchor-mac",
+     "median": 521.0099898994681,
+     "n": 2,
+     "thermal": [
+      "nominal"
+     ],
+     "engine_version": "ca661dc6885f8603e911746838b60d312439a368"
+    },
+    "reference_nominal": {
+     "campaign": "results/raw/2026-12-27-dashboard-v1-m4max-oc-lfm2-5-1-2b-jp-202606-w8-anchor-mac",
+     "median": 521.0099898994681,
+     "n": 2,
+     "thermal": [
+      "nominal"
+     ],
+     "engine_version": "ca661dc6885f8603e911746838b60d312439a368"
+    },
+    "reference_any_version": {
+     "campaign": "results/raw/2026-12-27-dashboard-v1-m4max-oc-lfm2-5-1-2b-jp-202606-w8-anchor-mac",
+     "median": 521.0099898994681,
+     "n": 2,
+     "thermal": [
+      "nominal"
+     ],
+     "engine_version": "ca661dc6885f8603e911746838b60d312439a368"
+    },
+    "ratio": 0.9950683382867573
+   },
+   {
+    "cell": "litert-lm litert-community/Qwen3-0.6B/dynamic_wi4b32_afp32 short-chat",
+    "primary": false,
+    "median": null,
+    "n": 0,
+    "thermal": [],
+    "engine_version": null,
+    "reference": {
+     "campaign": "results/raw/2026-12-27-dashboard-v1-m4max-oc-lfm2-5-1-2b-jp-202606-w8-anchor-mac",
+     "median": 435.5326650621215,
+     "n": 2,
+     "thermal": [
+      "nominal"
+     ],
+     "engine_version": "v0.21.0"
+    },
+    "reference_nominal": {
+     "campaign": "results/raw/2026-12-27-dashboard-v1-m4max-oc-lfm2-5-1-2b-jp-202606-w8-anchor-mac",
+     "median": 435.5326650621215,
+     "n": 2,
+     "thermal": [
+      "nominal"
+     ],
+     "engine_version": "v0.21.0"
+    },
+    "reference_any_version": {
+     "campaign": "results/raw/2026-12-27-dashboard-v1-m4max-oc-lfm2-5-1-2b-jp-202606-w8-anchor-mac",
+     "median": 435.5326650621215,
+     "n": 2,
+     "thermal": [
+      "nominal"
+     ],
+     "engine_version": "v0.21.0"
+    },
+    "ratio": null
+   }
+  ]
+ },
+ "anchor_phase": "results/raw/2026-12-27-dashboard-v1-m4max-oc-lfm2-5-1-2b-jp-202606-w8-anchor-mac",
+ "runner_exit": 0,
+ "cells_expected": 7,
+ "cells_with_records": 7,
+ "schema": "dashboard-job-session.v1",
+ "job": "dashboard-v1"
+}
