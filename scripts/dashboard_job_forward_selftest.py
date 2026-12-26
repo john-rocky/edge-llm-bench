@@ -220,6 +220,11 @@ def after_the_evening(temp, case):
     with mock.patch.multiple(dashboard_job, ROOT=str(w.top), LOG_DIR=str(folder)), mock.patch.dict(os.environ):
         os.environ.pop(dashboard_job.ON_MAIN_ENV, None)
         assert dashboard_job.pins_taken() == mine["pins"]
+        still, table = dashboard_job.staying(note("s26")), dashboard_post.renew_lines.TABLES[0]
+        put(w.top / table, "counted anew in the morning\n")
+        git(w.top, "add", table)
+        git(w.top, "commit", "-qm", "Tables")
+        assert "this firing runs on" in still and dashboard_job.staying(note("s26")) == still, dashboard_job.staying(note("s26"))
         git(w.top, "commit", "-qm", "Pins by hand", "--allow-empty")
         put(w.top / "android/engine-pins.json", file.read_text(encoding="utf-8"))
         git(w.top, "commit", "-qam", "Pins by hand")

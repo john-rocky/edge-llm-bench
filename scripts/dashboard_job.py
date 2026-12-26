@@ -5969,15 +5969,17 @@ def stays_on(evening=None):
 
 
 def staying(note):
-    """The words for a firing that stays with NOTE, or "" when main has nothing newer than its commit."""
+    """The words for a firing that stays with NOTE, or "" when main has nothing newer than its commit. Results are not news, nor are the
+    comparison tables that are counted from them each morning (morning_lines)."""
     import dashboard_post as post
     main, name = f"refs/remotes/origin/{post.PUSH_BRANCH}", note["commit"][:8]
+    but_results = [".", ":(exclude)results", *(f":(exclude){table}" for table in post.renew_lines.TABLES)]
     news = lambda *what: post.git(ROOT, "rev-list", "--count", f"{note['commit']}..{main}", "--", *what)[1].strip()     # noqa: E731
     here = f"this firing runs on {name}, which the phones were made ready for at {note['at'][11:16]}"
-    rc, moved = post.git(ROOT, "diff", "--name-only", note["commit"], "HEAD", "--", ".", ":(exclude)results")
+    rc, moved = post.git(ROOT, "diff", "--name-only", note["commit"], "HEAD", "--", *but_results)
     if rc != 0 or moved.strip():
         here = f"the checkout is no longer on {name}, which the phones were made ready for at {note['at'][11:16]}: a list whose build no phone has is skipped"
-    elif news(".", ":(exclude)results") in ("", "0"):
+    elif news(*but_results) in ("", "0"):
         return ""
     pins = " (the version pins too)" if news(*PIN_FILES) not in ("", "0") else ""
     return f"{here}; what is newer on origin/main{pins} counts from the next evening step on"
