@@ -8499,7 +8499,7 @@ class HistoryPage(unittest.TestCase):
                     unittest.mock.patch.object(answers.model_list, "mlx_content", side_effect=lambda repo, sha, revision="": sha), \
                     unittest.mock.patch.object(asked, "count", side_effect=lambda line: {"record": {}} if min(asked.contents_of(line))[0] in counts else None), \
                     unittest.mock.patch.object(records, "read", return_value=records.read(self.results.path)), contextlib.redirect_stdout(io.StringIO()) as out:
-                code = front_files.main()
+                code = front_files.main([])     # not the arguments of this test program
             return code, next(line for line in out.getvalue().splitlines() if line.startswith("Files that wait"))
         words = "Files that wait for their right answers: 1, of them in no list of files to count: "
         light, plain = ("litert-lm", "a_int4.litertlm", "a"), ("mlx-swift", "", "c")
