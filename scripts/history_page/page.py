@@ -376,7 +376,7 @@ class End:
 
     def marks(self, row, metric, runtimes):
         """A first table and a device table often show the same speeds. Paint those cells once."""
-        key = metric, tuple((rt, id(line["current"]), rt in runtimes) for rt, line in row["cells"].items()), row.get("folded", False)
+        key = metric, tuple((rt, id(line["current"]), rt in runtimes) for rt, line in row["cells"].items()), row.get("folded", False), id(row.get("other_files"))
         if key not in self.colours:
             self.colours[key] = S.visible_marks(row, metric, runtimes)
         return self.colours[key]
@@ -581,7 +581,7 @@ class Colours:
     def row(self, row):
         """The mark beside the model's name, or ""."""
         for (name, _), found in self.of.items():
-            for _, whole in filter(None, (found.note, found.wide, found.days)) if name == row["id"] else ():
+            for _, whole in filter(None, (found.note, found.wide, found.days, found.files)) if name == row["id"] else ():
                 END.reason(whole, f"{row_label(row)}, {self.place[name]}")
         # A speed can have both a reason and a wide range. Another speed's sentence may already cover just one of them.
         seen = set()
@@ -1374,7 +1374,9 @@ def first_table(data, rows, name, dated=False):
     """One table for a laptop, the runtimes at the head of each group of columns, and for a phone's width the same numbers with the
     runtime's name beside them. dated: every number with its version and day, because the columns hold several."""
     runtimes = runtimes_of(rows, first_table=True)
-    if not dated:
+    if dated:
+        rows = [dict(row, other_files=None) for row in rows]
+    else:
         rows, runtimes = displayed(rows, runtimes)
     versions = {} if dated else newest_versions(rows, runtimes)
     answers = {row["id"]: row["counts"] if "counts" in row else answer_numbers(row, runtimes) for row in rows}
@@ -1905,6 +1907,8 @@ def number_tables(data, rows, dated=False, unfolded=False, all_forms=False):
         separate, built_in = gpu_tables(rows)
         if built_in:
             return "".join(number_tables(data, group, dated) for group in (separate, built_in) if group)
+    if dated or all_forms:
+        rows = [dict(row, other_files=None) for row in rows]
     runtimes = runtimes_of(rows)
     notes, out, folded = END.notes, [], []
     metrics = S.METRICS if dated or all_forms else new_metrics(rows)

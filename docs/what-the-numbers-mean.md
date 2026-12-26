@@ -10,8 +10,10 @@ The remaining tables follow by device (listed devices in order, then others by n
 ## One row per model on the results page
 
 Each device, processor and task has one row per model. The first screen counts each listed model once
-at each place, even when it has no runs yet. Each runtime shows one file across all sizes. The prompt
-speed, reply speed, first token, memory and [right answers](right-answers.md) come from that file.
+at each place, even when it has no runs yet. Each runtime shows one file across all sizes.
+Where another public file of a runtime is faster in one speed and would change a colour there, that speed of the row has no green and no red,
+and the ※ at the model's name leads to the files and their numbers.
+The prompt speed, reply speed, first token, memory and [right answers](right-answers.md) come from the front file.
 Open the model's entry to see the file names and bits, and the context length where a model was measured with more than one. Open **Other files of these models** under
 the table to see the other rows with their colours.
 

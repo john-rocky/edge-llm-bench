@@ -1990,6 +1990,41 @@ class SameState(unittest.TestCase):
             got = self.colours(values)
             self.assertEqual((self.letters(values), got.wide and got.wide[0]), (marks, row_colours.WIDE if wide else None), values)
 
+    def test_every_choice_of_public_file_can_change_the_colours(self):
+        arms = ("litert-lm-gpu", "llama.cpp-gpu", "mlx-swift", "executorch-vulkan")
+        examples = (
+            ("decode_tps", 5, (100, 90, 70), (110, 115, 70), (1,)),
+            ("decode_tps", 5, (100, 90, 70), (120, 110, 70), (1,)),
+            ("decode_tps", 20, (120, 95, 80, 87), (150, 95, 80, 102), (3,)),
+            ("ttft_ms", 30, (130, 100, 200), (65, 100, 200), (0,)),
+            ("decode_tps", 5, (104, 100, 70), (106, 100, 70), (0,)),
+            ("decode_tps", 5, (110, 86, 80, 80), (110, 86, 84, 84), (2, 3)),
+        )
+
+        def points(values):
+            return {i: {"arm": arm, "a": a, "sitting": "one", "decode_tps": value, metric: value}
+                    for i, (arm, value) in enumerate(zip(runtimes, values))
+                    for _, a in [cell("android", arm, [value] * 3, metric=metric)]}
+
+        def colours(metric, swaps):
+            shown = {**front, **{i: point for i, (_, point) in swaps.items()}}
+            return board.row_marks("android", SHORT, {i: (p["arm"], p["a"]) for i, p in shown.items()}, metric,
+                                   estimate={i: p[metric] for i, p in shown.items()})
+
+        for metric, width, values, faster, swaps in examples:
+            for runtimes in (arms, (arms[1], arms[0], *arms[2:])):
+                with self.subTest(metric=metric, front=values, runtimes=runtimes), patch.object(row_colours, "width", return_value=width):
+                    front, other = points(values), points(faster)
+                    picked = {i: [(p, [p])] for i, p in other.items() if p[metric] != front[i][metric]}
+                    before = colours(metric, {}).marks
+                    self.assertIn("worst", before.values())
+                    if faster == (120, 110, 70):
+                        self.assertEqual(colours(metric, {i: (0, other[i]) for i in picked}).marks, before)
+                    got = board.file_colours("android", SHORT, front, picked, [metric], lambda p, m: p[m], colours)
+                    self.assertEqual(list(got), [metric])
+                    self.assertEqual(got[metric]["GPU"].before, before)
+                    self.assertEqual(got[metric]["GPU"].swaps, [swaps])
+
     def test_a_new_phone_uses_plain_widths_until_its_group_has_a_line(self):
         widths = board.widths
         phone = f"Test phone ({published_devices.names()[1]}-35)"

@@ -1744,16 +1744,22 @@ which counter sees what.
   On the GPU of a Galaxy S26 the speed depends on what ran before. The Windows counts come from one laptop and include llama.cpp on its CPU.
   Linux and most NPUs use the widest measured neighbor below 100 % when there are too few sets.
   Both `./bench page` and `./bench compare` use `scripts/row_colours.py`. An order has more conditions (16.7, no. 5).
+  On the results page a speed of a row has colours only where they do not depend on the file. A runtime can have another public file that is faster in one speed
+  than its file in front, as printed, and that could stand in front itself, by the same rules for the file, its answers, its release and the week's runs.
+  The colours are read for every combination of the files in front and the fastest such file of each runtime, with its number from a set of runs of the row
+  where there is one, else from its newest set. If one combination changes one colour, that speed of the row has no green and no red. Grey stays, and a ※ at the
+  model's name leads to the files and their numbers. The files in front, their numbers and the orders stay as they are, and folded rows keep their colours. A table that
+  leaves a runtime out is read for the others alone.
   - Green and bold: no other number of the row is faster by more than that. Numbers that are about the same are all green. The
     bold print is for readers who cannot tell the colors apart.
   - Red: no other number of the row is slower by more than that, and it is not about the same as a green number.
-  - No color: in between. A number that is about the same as a green one is never red.
+  - No color: in between, or a ※ says why. A number that is about the same as a green one is never red.
   - A small ※ says that the order cannot be stated with certainty. It stands once beside the name of the model when the reason
     concerns the whole row (another day, not measured in the same way). It stands beside the number when the reason concerns
     that number alone (other bits, a build of our own, other programs beside it, an older version of the runtime, a reply that
     repeats itself, a run that heat slowed down). A short note right below the table gives the reason in a few words, with the
     models it belongs to; for other bits it names both. A reason that holds for more than half of the rows of a table is said in
-    one sentence below it, with the exceptions, and not at the rows. The color stays.
+    one sentence below it, with the exceptions, and not at the rows. A note that the colours depend on the file stays with the row.
     On the results page a difference in bits alone adds no mark to a front row.
   - Gray, and out of the colors, with the reason in a note below the table: the reply was broken (it is empty, it is no
     language, or it does not come from the question at all), or the number is known to belong to another file or to be another

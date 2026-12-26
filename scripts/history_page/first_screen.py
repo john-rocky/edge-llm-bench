@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """How one runtime stands in the rows of the first screen, by one list and one count for every program that says it.
 
-  python3 scripts/history_page/first_screen.py [--results DIR] [--subject NAME]
+  python3 scripts/history_page/first_screen.py [--results DIR] [--subject NAME] [--json]
 
 methodology/first-screen.tsv names the rows: one model on one processor of one device, with 1,024 tokens in and 256 out.
 The list is what the numbers are out of: a row in which nothing can be compared stays in it and says why, and a record of
@@ -12,6 +12,7 @@ prints the same lines for this repository's records. Stdlib only, no network.
 """
 import argparse
 import collections
+import json
 import os
 import sys
 
@@ -28,7 +29,8 @@ LIST = os.path.join("methodology", "first-screen.tsv")
 COLUMNS = ("platform", "device", "processor", "model")
 SPEED = {"decode_tps": "reply speed", "prefill_tps": "prompt speed"}
 SHOWN = {"fastest": "fastest", "level": "level with the fastest", "behind": "behind"}
-OTHER = {None: "left out of the colours", "alone": "no other runtime's number", "unusable": "no usable run", "open": "no run stored"}
+DEPENDS = "depends on the file"
+OTHER = {DEPENDS: DEPENDS, None: "left out of the colours", "alone": "no other runtime's number", "unusable": "no usable run", "open": "no run stored"}
 NAMED = {"open": "{} has no stored run of this test for", "unusable": "{} has stored runs of this test, but no number, for",
          "alone": "No other runtime has a number in this test for"}
 
@@ -115,9 +117,11 @@ def ran(data, row, who):
 
 def shown(row, metric):
     """(what the table of one row says of the runtime it is read from: 'fastest', 'level' or 'behind', None = its number is out of the colours; does a ※ there
-    say that an order is not proven). The colours decide. A number without a colour, between the green ones and the red ones, is behind."""
+    say that an order is not proven). The colours decide. A number between the green ones and the red ones is behind. A row can also depend on the file."""
     who = row["against"]
     best, marked = digest.green(row, metric, who)
+    if S.file_colours_at(row, metric, who, digest.releases(row)):
+        return DEPENDS, marked
     return ("fastest" if best == [who] else "level" if who in best else "behind") if best else None, marked
 
 
@@ -155,11 +159,28 @@ def count(data, who, metric, root=ROOT, *, rows=None):
     return out
 
 
-def in_words(found):
-    """'fastest 1, level with the fastest 0, behind 2, no usable run 1, no run stored 3'; the first three only where something could be compared, and of the
-    others those that occur."""
+def totals(found):
+    """Colour counts with the names used on the first screen."""
     n, compared = collections.Counter(found), any(said in SHOWN for said in found)
-    return ", ".join([f"{words} {n[key]}" for key, words in SHOWN.items() if compared] + [f"{words} {n[key]}" for key, words in OTHER.items() if n[key]])
+    return {**{words: n[key] for key, words in SHOWN.items() if compared}, **{words: n[key] for key, words in OTHER.items() if n[key]}}
+
+
+def in_words(found):
+    """The colour counts in one sentence."""
+    return ", ".join(f"{words} {n}" for words, n in totals(found).items())
+
+
+def counts_json(data, root=ROOT):
+    """The first screen's colour counts, for each place and for the whole list."""
+    who, every = data["subject"] or names.PIVOT, listed(root)
+    out = {}
+    for metric in S.SPEEDS:
+        rows, places = count(data, who, metric, rows=every), collections.defaultdict(list)
+        for row, _, said, _, _ in rows:
+            places[row["platform"], row["device"], row["processor"]].append(said)
+        out[metric] = {"all": totals([said for _, _, said, _, _ in rows]),
+                       "places": [dict(platform=p, device=d, processor=c, counts=totals(said)) for (p, d, c), said in places.items()]}
+    return {"runtime": who, "speeds": out}
 
 
 def row_names(data, rows):
@@ -207,13 +228,15 @@ def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--results", metavar="DIR", default=os.path.join(ROOT, "results"), help="the folder that holds raw/ (default: this checkout's results/)")
     ap.add_argument("--subject", metavar="NAME", help=f"from the side of another runtime than {names.PIVOT}, for example llama.cpp")
+    ap.add_argument("--json", action="store_true", help="write the colour counts as JSON")
     args = ap.parse_args(argv)
     subject = names.runtime_named(args.subject) if args.subject else None
     if args.subject and not subject:
         ap.error(f"--subject {args.subject}: give one of {', '.join(name for _, name in names.RUNTIMES)}")
     if not os.path.isdir(os.path.join(args.results, "raw")):
         ap.error(f"{args.results} has no raw/ folder")
-    print("\n".join(lines(news.compute(read(args.results), subject))))
+    data = news.compute(read(args.results), subject)
+    print(json.dumps(counts_json(data), indent=2, ensure_ascii=False) if args.json else "\n".join(lines(data)))
     return 0
 
 

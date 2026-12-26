@@ -353,15 +353,16 @@ def painted(rows, subject, runtimes=None):
     runtime is faster is another question, and only the rows with an order answer it (who_counts)."""
     out = []
     for metric in S.SPEEDS:
-        count, noted = collections.Counter(), 0
+        count, noted, by_file = collections.Counter(), 0, 0
         for row in rows:
             mine = row["against"]
             best, marked = green(row, metric, mine if subject else None, runtimes)
+            by_file += bool(S.file_colours_at(row, metric, mine, releases(row, runtimes)) if subject else S.file_colours(row, metric, releases(row, runtimes)))
             if not best:
                 continue
             count[("ahead" if best == [mine] else "level" if mine in best else "behind") if subject else best[0] if len(best) == 1 else "level"] += 1
             noted += marked
-        if not count:
+        if not count and not by_file:
             continue
         every, level = sum(count.values()), 0 if subject else count.pop("level", 0)
         named = [(words, count[key]) for key, words in (("ahead", "the fastest in"), ("level", "level with the fastest in"), ("behind", "behind in")) if count[key]] if subject else [
@@ -370,6 +371,7 @@ def painted(rows, subject, runtimes=None):
         said = [f"{subject} is {listing(said)}" if subject else f"the fastest is {listing(said)}"] if said else []
         said += [f"several are level in {level if said else plural(level, 'row')}"] if level else []
         said += ["it carries ※" if every == 1 else "all of them carry ※" if noted == every else f"{noted} of these {every} rows carr{'ies' if noted == 1 else 'y'} ※"] if noted else []
+        said += [f"in {plural(by_file, 'other row' if every else 'row')} the colours depend on the file"] if by_file else []
         out.append(f"In {METRIC[metric][0].lower()}, {'; '.join(said)}.")
     return " ".join(out)
 

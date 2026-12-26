@@ -158,7 +158,16 @@ BUILT_CACHE = "each of the launches of one side also built the engine's file cac
 # Reasons between two numbers that _of_itself says of the one they concern
 SAID_OF_ONE = ("a reply repeats itself", "one reply went", "the clock's ceiling fell", "older version")
 MANY = {"decode_tps": "reply speeds", "prefill_tps": "prompt speeds", "ttft_ms": "times to the first word"}
-RowMarks = collections.namedtuple("RowMarks", "marks why notes note pairs wide uncompared reasons days", defaults=((), (), None))
+FILE_COLOURS = "the colours depend on the file"
+
+
+class RowMarks(collections.namedtuple("RowMarks", "marks why notes note pairs wide uncompared reasons days", defaults=((), (), None))):
+    """Colours and notes of an ordinary row."""
+    __slots__ = ()
+    files = None
+
+
+FileRowMarks = collections.namedtuple("FileRowMarks", (*RowMarks._fields, "files"))
 
 
 def note_words(why):
@@ -217,7 +226,7 @@ def row_legend(task="", device=""):
         same = (f"About the same: within {span(others, ('CPU', 'GPU'))} (Android phones: {span(['android'], ['CPU'])} on the CPU, {span(['android'], ['GPU'])} on the GPU, where "
                 "the same run differs that much from launch to launch). ")
     return (same + "Green and bold: nobody on this processor is faster by more than that (numbers that are about the same are all green). Red: nobody is "
-            "clearly slower. No colour: in between. ※: see the note below the table. Grey: it cannot have a colour; the "
+            "clearly slower. No colour: in between, or a ※ says why. ※: see the note below the table. Grey: it cannot have a colour; the "
             "note below the table says why.")
 
 
@@ -236,7 +245,7 @@ def row_marks(plat, task, line, metric="decode_tps", digits=2, outside=None, unl
     of the page). notes: {key: [such pairs]}, the ※ beside a number, for what concerns that number alone: other bits, other programs, a file that nobody
     can download, an older version, a reply that repeats itself, an estimate, or `unlike`: {key: why}, a caller's own words. note and wide: one such pair
     or None, the ※ beside the model's name, for what concerns the row: note, as two days; wide, where two green numbers are more than 5 % apart. days is a third one, for a caller
-    who knows that numbers of the row are of two sets of runs (standings.visible_marks).
+    who knows that numbers of the row are of two sets of runs (standings.visible_marks). FileRowMarks adds a pair for colours that depend on the public files in front.
     table_note takes out what holds for most rows of a table.
     uncompared: sentences, () = none: where width() is None, the numbers of that processor have no colour but grey, no order and no reason for a ※ of the
     row; table_note says such a sentence once. reasons: the few words of every reason for the row, note's own first; so table_note calls no row an exception
@@ -310,6 +319,7 @@ def table_note(rows, covered=None):
     rows, one sentence names the exceptions. Keep a single row's own note. Explain each skipped comparison once.
     If given, covered collects the row names each sentence covers, by reason, so a shorter note can omit those names."""
     sentences = list(dict.fromkeys(itertools.chain(*(got.uncompared for got in rows.values()))))
+    all_rows = rows
     rows = {name: got for name, got in rows.items() if not got.uncompared or {"best", "worst"} & set(got.marks.values())}
     said = {name: [pair[0] for pair in (got.note, got.wide, got.days) if pair] for name, got in rows.items()}
     for words in dict.fromkeys(itertools.chain(*said.values())):
@@ -327,6 +337,9 @@ def table_note(rows, covered=None):
         listed = " and ".join(filter(None, (", ".join(others[:-1]), *others[-1:])))
         sentences.append(f"Except for {listed}, {what}." if others else f"{what[0].upper()}{what[1:]}.")
         said = {name: [w for w in some if w != words] for name, some in said.items()}
+    for name, got in all_rows.items():
+        if got.files:
+            said.setdefault(name, []).append(got.files[0])
     return " ".join(sentences), {name: "; ".join(some) for name, some in said.items() if some}
 
 

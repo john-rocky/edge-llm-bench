@@ -30,6 +30,7 @@ import lab_pairs
 import public_files
 import render_leaderboard as judge
 import run_flags
+from row_colours import FILE_COLOURS, FileRowMarks
 import same_way
 from validate_cells import sampler_of
 from bench_common import without_short_launches, drafter_of, launch_rows, plain_arm
@@ -528,16 +529,27 @@ def marks(row, metric, runtimes=None):
         why = {rt: reason for rt, one in line.items() if (reason := judge.known_wrong(*where, *one, metric))}
         notes = {rt: [note] for rt, one in line.items() if rt not in why and (note := judge.memory_note(row["platform"], *one))}
         return judge.RowMarks(dict.fromkeys(why, "grey"), why, notes, None, {}, None)
-    return judge.row_marks(*where, line, metric, decimals((points[rt] for rt in cells), metric),
-                           estimate={rt: value for rt, (value, span) in shown.items() if span and None in span},
-                           unlike={rt: f"older version {version_name(x['current']['engine'])}" for rt, x in cells.items()
-                                   if x["outdated"] and not judge.release_mark(x["current"]["a"])})
+    found = judge.row_marks(*where, line, metric, decimals((points[rt] for rt in cells), metric),
+                            estimate={rt: value for rt, (value, span) in shown.items() if span and None in span},
+                            unlike={rt: f"older version {version_name(x['current']['engine'])}" for rt, x in cells.items()
+                                    if x["outdated"] and not judge.release_mark(x["current"]["a"])})
+    if not (affected := file_colours(row, metric, cells)):
+        return found
+    by_column = {rt: judge.place(row["platform"], line["arm"]) for rt, line in cells.items()}
+    places = affected.keys() & by_column.values()
+    if not places:
+        return found
+    kept = {rt for rt, place in by_column.items() if place not in places}
+    ranks = {rt: rank for rt, rank in found.marks.items() if rank == "grey" or rt in kept}
+    wide = marks(row, metric, kept).wide if found.wide and kept else None
+    return FileRowMarks(*found._replace(marks=ranks, wide=wide), (FILE_COLOURS, "; ".join(affected[place]["note"] for place in sorted(places))))
 
 
 def visible_marks(row, metric, runtimes=None):
     """Keep the colours and order. The file sizes are in the entry and the folded rows."""
     found = marks(row, metric, runtimes)
-    days = _two_sets(row, metric, found, runtimes)
+    original = marks(dict(row, other_files=None), metric, runtimes) if found.files and not found.marks else found
+    days = _two_sets(row, metric, original, runtimes)
     if days and found.note and found.note[0] == "measured in different sets of runs":     # one mark for both: the days say more
         found, days = found._replace(note=(days[0], found.note[1]), reasons=(days[0], *found.reasons)), None
     found = found._replace(days=days)
@@ -782,11 +794,11 @@ def _rows(lines, last, subject):
             if asked.identity(cells[rt]["stands"] or cells[rt]) not in week[rt][3]:
                 cells[rt] = _without_order(cells[rt], NO_WEEK_YET)
         # The front row can show the week's content of a file whose newest number is that of another content: that one is a file of its own then.
-        others = [x for rt, found in columns.items() for x in found if x["every"] is not cells[rt]["every"]
-                  or rt in eligible & week.keys() and asked.identity(x["stands"] or x) != asked.identity(cells[rt]["stands"] or cells[rt])]
+        other_rows = [x for rt, found in columns.items() for x in found if x["every"] is not cells[rt]["every"]
+                      or rt in eligible & week.keys() and asked.identity(x["stands"] or x) != asked.identity(cells[rt]["stands"] or cells[rt])]
         # The files are chosen. Now one set of runs gives their numbers. A file that waits for its first week has no order with the others, so no older set of it moves them.
         apart = _take_one_set(platform, task, cells, {rt for rt in eligible if (cells[rt]["stands"] or cells[rt])["current"]["a"].get("other_file") != NO_WEEK_YET}, since)
-        row = dict(base, label="", cells=cells, older=others, waiting=waiting, eligible=eligible, apart=apart, week={rt: found[2:4] for rt, found in week.items()})
+        row = dict(base, label="", cells=cells, older=other_rows, waiting=waiting, eligible=eligible, apart=apart, week={rt: found[2:4] for rt, found in week.items()})
         row["fold"] = [old for old in previous_rows if old["cells"].keys() != cells.keys()
                        or any(x["every"] is not cells[rt]["every"] for rt, x in old["cells"].items())]
         for old in row["fold"]:     # their numbers stand side by side, too
@@ -796,9 +808,14 @@ def _rows(lines, last, subject):
             cells.setdefault(line["program"], _no_number(line, "Only a trial of a setting ran here. See Trials of a setting."))
         row["trials"] = [_trial(line, columns, cells) for line in tried]
         row["against"] = reference(row)
+        others = {rt: [x for x in judge.may_lead(platform, task, columns[rt], failed[platform, device], asked.identity, last) if not x["own"]
+                       and asked.identity(x) != asked.identity(cells[rt]["stands"] or cells[rt]) and (rt not in week or asked.identity(x) in week[rt][3])]
+                  for rt in sorted(eligible) if len(columns[rt]) > 1}
+        if any(others.values()):
+            row["other_files"] = others, since, frozenset(_with_number(now(row))), {}
         # A file may occur in several old rows. Give its news one home.
         row["files"] = []
-        for line in (*others, *tried):
+        for line in (*other_rows, *tried):
             label = ", ".join(filter(None, (line["setting"], bits_label(line["current"]["bits"]["class"]))))
             name = file_title(line)
             other = dict(base, label=f"{label}, {name}", cells={line["runtime"]: line}, older=[])
@@ -857,6 +874,70 @@ def _take_one_set(platform, task, cells, among, since):
                      steps={m: [x for x in steps if x["point"]["sitting"] == point["sitting"] or x["past"] and x["point"]["time"] < point["time"]] for m, steps in line.get("steps", {}).items()})
         cells[rt] = {**(dict(cells[rt], stands=moved) if cells[rt]["stands"] else moved), "measured": cells[rt]}
     return found.apart
+
+
+def _with_number(row):
+    """{column: its number} of the columns whose colours can depend on the file."""
+    return {rt: line["current"] for rt, line in row["cells"].items() if not line.get("fallback") and line["current"]["decode_tps"]} if row else {}
+
+
+def file_colours(row, metric, columns=None):
+    """{processor: why the colours of this speed depend on the file there}. columns: the ones that a table shows, None = all: the colours of a table that leaves one out
+    are asked for the others alone. A copy of the row with other_files=None keeps every colour, as in the tables of all files."""
+    if not row.get("other_files"):
+        return {}
+    others, since, numbered, known = row["other_files"]
+    shown = numbered.intersection(row["cells"] if columns is None else columns)
+    if shown not in known:
+        cells = {rt: line for rt, line in row["cells"].items() if rt in shown}
+        known[shown] = _file_colours(dict(row, cells=cells, other_files=None), {rt: found for rt, found in others.items() if rt in shown}, since)
+    return known[shown].get(metric, {})
+
+
+def _file_colours(row, others, since):
+    """Ask which speeds depend on the files."""
+    from words import METRIC, number
+
+    shown = now(row)
+    if not shown:
+        return {}
+    cells, front = shown["cells"], _with_number(shown)
+    candidates = {rt: [(line["current"], line["every"]) for line in found] for rt, found in others.items()}
+
+    def figure(point, metric):
+        value, _ = printed(point, metric)
+        return round(value, decimals((point,), metric)) if value is not None else None
+
+    def colours(metric, swaps):
+        lines = {rt: dict(others[rt][index], current=point) for rt, (index, point) in swaps.items()}
+        return marks(dict(shown, cells={**cells, **lines}), metric)
+
+    found = judge.file_colours(row["platform"], row["task"], front, candidates, (*SPEEDS, "ttft_ms"), figure, colours, since)
+    out = {}
+    mixed = len({judge.place(row["platform"], point["arm"]) for point in front.values()}) > 1
+    for metric, places in found.items():
+        speed = {"decode_tps": "the reply speed", "prefill_tps": "the prompt speed", "ttft_ms": "the time to the first token"}[metric]
+        for processor, result in places.items():
+            faster = {rt: (others[rt][index], point) for rt, (index, point) in result.faster.items()}
+            used = sorted({rt for swap in result.swaps for rt in swap})
+            files = []
+            for rt in used:
+                line, point = faster[rt]
+                name = re.sub(r"\.(?:gguf|litertlm|pte|onnx|zip)$", "", file_title(line).rstrip("/").split("/")[-1])
+                files.append(f"{rt} with {name}, {number(metric, printed(point, metric)[0])} {METRIC[metric][2]}")
+            where = f" on the {processor}" if mixed else ""
+            note = f"no colours for {speed}{where}: they change with another public file ({'; '.join(files)})"
+            out.setdefault(metric, {})[processor] = dict(faster=faster, swaps=result.swaps, before=result.before, note=note)
+    return out
+
+
+def file_colours_at(row, metric, runtime, columns=None):
+    """file_colours at the processor of this column. None where the table does not show it, or where its number is grey whatever the file."""
+    line = (now(row) or row)["cells"].get(runtime)
+    if not line or columns is not None and runtime not in columns or printed(line["current"], metric)[0] is None:
+        return None
+    found = file_colours(row, metric, columns).get(judge.place(row["platform"], row["cells"][runtime]["arm"]))
+    return found if found and marks(row, metric, columns).marks.get(runtime) != "grey" else None
 
 
 def own_number(line):
@@ -1017,7 +1098,7 @@ def shows(row):
 def now(row):
     """The row as the tables show it: each runtime with the version that stands for it in exactly this row (mark_standing), a build of
     one's own only where the last run measured it. None where nothing is left."""
-    cells = {rt: line["stands"] or line for rt, line in row["cells"].items() if line["newest"] or not line["own"]}
+    cells = {rt: line.get("stands") or line for rt, line in row["cells"].items() if line.get("newest", True) or not line["own"]}
     if len(cells) == len(row["cells"]) and all(line is row["cells"][rt] for rt, line in cells.items()):
         return row
     part = {**row, "cells": cells}

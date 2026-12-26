@@ -8688,6 +8688,119 @@ class HistoryPage(unittest.TestCase):
         self.assertEqual((line["file"], line["current"]["a"].get("other_file")), ("early_int4.litertlm", None))
         self.assertEqual([x["current"]["file"] for x in row["older"]], ["fast_int4.litertlm"])
 
+    def test_colours_depend_on_the_file_and_the_first_screen_counts_it(self):
+        self.results.session("2026-12-23", [*self.TWO_FILES, ("llama.cpp-gpu", "b13368", 130, 1200)], run="0001")
+        data = news.compute(records.read(self.results.path))
+        row, = next(iter(data["tables"].values()))
+        metric = "decode_tps"
+        self.assertEqual(row["cells"]["LiteRT-LM"]["current"][metric], 100)
+        front = dict(row, other_files=None)
+        before = standings.visible_marks(front, metric)
+        self.assertEqual(before.marks, {"LiteRT-LM": "worst", "llama.cpp": "best"})
+        got = standings.visible_marks(row, metric)
+        self.assertEqual((got.marks, got.notes, got.pairs), ({}, before.notes, before.pairs))
+        self.assertEqual(got.files, ("the colours depend on the file",
+                                    "no colours for the reply speed: they change with another public file (LiteRT-LM with fast_int4, 160 tok/s)"))
+        for folded in row["fold"]:
+            self.assertIsNone(standings.visible_marks(standings.now(folded), metric).files)
+        ours, theirs = dict(row, against="LiteRT-LM"), dict(front, against="LiteRT-LM")
+        self.assertIn("In decode, in 1 row the colours depend on the file.", digest.painted([ours], "LiteRT-LM"))
+        self.assertNotIn("depend on the file", digest.painted([theirs], "LiteRT-LM"))
+        self.assertRegex(digest.painted([theirs, ours], "LiteRT-LM"), "In decode, LiteRT-LM is behind in 1 row;.* in 1 other row the colours depend on the file[.]")
+        listed = [dict(self.PHONE_ROW, model=row["model"])]
+        with unittest.mock.patch.object(first_screen, "listed", return_value=listed):
+            for who in ("LiteRT-LM", "llama.cpp"):
+                table, _, marked, _ = self.first_lines(listed, who)["reply speed"]
+                self.assertEqual((table, marked), ({"depends on the file": 1}, int(digest.green(front, metric, who)[1])))
+                self.assertEqual(first_screen.counts_json(dict(data, subject=who))["speeds"][metric]["all"], table)
+        html = page_module.render(data)
+        self.assertIn("the colours depend on the file", html)
+        self.assertIn("LiteRT-LM with fast_int4, 160 tok/s", html)
+
+    def test_a_table_that_leaves_a_column_out_asks_for_the_others_alone(self):
+        self.results.session("2026-12-23", [*self.TWO_FILES, ("llama.cpp-gpu", "b13368", 130, 1200), ("executorch-vulkan", "v1.5.1", 90, 800)], run="0001")
+        row, = next(iter(news.compute(records.read(self.results.path))["tables"].values()))
+        metric, two = "decode_tps", ["llama.cpp", "ExecuTorch"]
+        for shown in (None, list(row["cells"]), ["LiteRT-LM", "llama.cpp"]):
+            self.assertEqual((standings.marks(row, metric, shown).marks, bool(standings.marks(row, metric, shown).files)), ({}, True), shown)
+        without = dict(row, cells={rt: row["cells"][rt] for rt in two})
+        # as the tables have it: each cell already is the version that stands in the row
+        read = standings.now(dict(row, cells={rt: dict(line, stands={k: v for k, v in line.items() if k != "stands"}) for rt, line in row["cells"].items()}))
+        self.assertNotIn("stands", read["cells"]["llama.cpp"])
+        for got in (standings.marks(row, metric, two), standings.marks(without, metric), standings.marks(read, metric, two), standings.marks(standings.now(read), metric, two)):
+            self.assertEqual((got.marks, got.files), ({"llama.cpp": "best", "ExecuTorch": "worst"}, None))
+
+    def test_a_speed_that_has_no_colour_of_its_own_depends_on_no_file(self):
+        self.results.session("2026-12-23", [*self.TWO_FILES, ("llama.cpp-gpu", "b13368", 130, 1200), ("executorch-vulkan", "v1.5.1", 90, 800)], run="0001")
+        row, = next(iter(news.compute(records.read(self.results.path))["tables"].values()))
+        metric, every = "decode_tps", list(row["cells"])
+        self.assertTrue(standings.file_colours_at(row, metric, "ExecuTorch"))
+        self.assertIsNone(standings.file_colours_at(row, metric, "ExecuTorch", [rt for rt in every if rt != "ExecuTorch"]), "the table does not show it")
+        self.assertIsNone(standings.file_colours_at(row, metric, "MLX"), "it has no number here")
+        line = row["cells"]["ExecuTorch"]
+        blank = dict(row, cells={**row["cells"], "ExecuTorch": dict(line, stands=None, current=dict(line["current"], decode_tps=None))})
+        self.assertIsNone(standings.file_colours_at(blank, metric, "ExecuTorch"), "its place is empty")
+        grey = dict.fromkeys(["ExecuTorch"], "grey")
+        with unittest.mock.patch.object(standings, "marks", return_value=unittest.mock.Mock(marks=grey)):
+            self.assertIsNone(standings.file_colours_at(row, metric, "ExecuTorch", every))
+
+    def test_waiting_files_take_no_colours_away(self):
+        for waits in ("right answers", "newer release"):
+            with self.subTest(waits=waits):
+                self.fresh()
+                fast, early = self.TWO_FILES
+                if waits == "newer release":
+                    fast = (fast[0], "v0.20.0", *fast[2:])
+                self.results.session("2026-12-23", [fast, early, ("llama.cpp-gpu", "b13368", 130, 1200)], run="0001")
+                folder = records.read(self.results.path)
+                def row():
+                    return next(iter(news.compute(folder)["tables"].values()))[0]
+
+                with unittest.mock.patch.object(judge, "_lighter_file", return_value=""):
+                    if waits == "right answers":
+                        self.assertTrue(standings.file_colours(row(), "decode_tps"))
+                        with unittest.mock.patch.object(judge, "_lighter_file", side_effect=lambda arm, a, size: "waits for answers" if a["model_file"] == "fast_int4.litertlm" else ""):
+                            held = row()
+                    else:
+                        held = row()
+                        with unittest.mock.patch.object(judge, "may_lead", side_effect=lambda plat, task, lines, *args: [line["stands"] or line for line in lines]):
+                            self.assertTrue(standings.file_colours(row(), "decode_tps"))
+                self.assertFalse(standings.file_colours(held, "decode_tps"))
+                self.assertEqual(standings.marks(held, "decode_tps").marks, {"LiteRT-LM": "worst", "llama.cpp": "best"})
+                self.assertIn("fast_int4.litertlm", [standings.file_title(line) for line in held["older"]])
+
+    def test_a_grey_number_stays_grey_and_another_processor_keeps_its_colours(self):
+        self.results.session("2026-12-23", [*self.TWO_FILES, ("llama.cpp-gpu", "b13368", 130, 1200), ("executorch-vulkan", "v1.5.1", 90, 800),
+                                            ("litert-lm-cpu", "v0.21.0", 60, 600), ("llama.cpp", "b13368", 40, 400)], run="0001")
+        metric = "decode_tps"
+        known_wrong = judge.known_wrong
+
+        def wrong(plat, task, arm, a, metric):
+            return "a wrong number" if arm == "executorch-vulkan" and metric == "decode_tps" else known_wrong(plat, task, arm, a, metric)
+
+        with unittest.mock.patch.object(judge, "known_wrong", side_effect=wrong):
+            data = news.compute(records.read(self.results.path))
+            rows = {key[2]: rows[0] for key, rows in data["tables"].items()}
+            gpu, cpu = rows["GPU"], rows["CPU"]
+            self.assertFalse(standings.file_colours(cpu, metric))
+            cpu_marks = standings.marks(cpu, metric)
+            self.assertEqual(cpu_marks.marks, {"LiteRT-LM": "best", "llama.cpp": "worst"})
+            front = dict(gpu, cells={**gpu["cells"], **{f"{rt} CPU": line for rt, line in cpu["cells"].items()}}, other_files=None)
+            self.assertTrue(standings.file_colours(gpu, metric))
+            alternative, _ = standings.file_colours(gpu, metric)["GPU"]["faster"]["LiteRT-LM"]
+            mixed = dict(front, other_files=({"LiteRT-LM": [alternative]}, "", frozenset(front["cells"]), {}))
+            self.assertEqual(list(standings.file_colours(mixed, metric)), ["GPU"])
+            before = standings.marks(front, metric)
+            self.assertEqual(before.marks, {"LiteRT-LM": "worst", "llama.cpp": "best", "ExecuTorch": "grey",
+                                            "LiteRT-LM CPU": "best", "llama.cpp CPU": "worst"})
+            got = standings.marks(mixed, metric)
+            self.assertEqual(got.marks, {"ExecuTorch": "grey", "LiteRT-LM CPU": "best", "llama.cpp CPU": "worst"})
+            self.assertEqual(got.why, {"ExecuTorch": "a wrong number"})
+            for who, said in (("ExecuTorch", None), ("llama.cpp", "depends on the file"), ("LiteRT-LM", "depends on the file")):      # a grey number is left out either way
+                self.assertEqual(first_screen.shown(dict(gpu, against=who), metric)[0], said)
+            columns = ["LiteRT-LM CPU", "llama.cpp CPU"]
+            self.assertEqual(standings.visible_marks(mixed, metric, columns), standings.visible_marks(front, metric, columns))
+
     def test_a_front_number_for_another_file_carries_a_mark_and_no_order(self):
         # The file in front has not run for two weeks. The comparison reads the one that runs.
         fast, early = self.TWO_FILES

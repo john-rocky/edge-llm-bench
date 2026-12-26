@@ -287,7 +287,12 @@ class OwnFile(unittest.TestCase):
         lines = [{"arm": "mlx-swift", "platform": "mac", "runtime": "mlx-swift", "device": "Mac16,9", "key": k, "current": p} for k, p in points.items()]
         with patch.object(board, "_lighter_file", side_effect=lambda arm, a, size: board.NOT_COUNTED if "3bit" in a["model_id"] else ""):
             front, waits = board.front_file("mac", LONG, lines, set(), lambda x: x["current"]["model_id"])
+            # nor in what else could stand there, on a machine without rounds of its own: the 10 s, of an older release, by the reply alone
+            released = [dict(x, device="Mac14,2", current=dict(x["current"], engine=engine, a=dict(x["current"]["a"], engine=engine)))
+                        for x, engine in zip(lines, ("3.33.0", "3.30.0", "3.33.0"))]
+            others = board.may_lead("mac", LONG, released, set(), lambda x: x["current"]["model_id"])
         self.assertEqual((front["key"], [(x["key"], round(mine, 1), round(its, 1)) for x, mine, its, _ in waits]), ("a", [("waits", 2.8, 7.0)]))
+        self.assertEqual([x["key"] for x in others], ["a"])
 
     def test_an_order_reads_no_file_that_could_not_stand_in_front(self):
         """A faster build of no numbered release, or a file with a prompt speed alone, leaves the place to the file in front, and the order against another runtime stands."""

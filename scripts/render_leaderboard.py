@@ -71,7 +71,7 @@ import model_bits  # noqa: E402
 import prompt_clock  # noqa: E402
 import record_conditions  # noqa: E402
 import public_files  # noqa: E402
-from row_colours import UNTIMED, RowMarks, note_words, painted, row_legend, row_marks, table_note  # noqa: E402,F401  (for every surface)
+from row_colours import _wrong_itself, UNTIMED, RowMarks, note_words, painted, row_legend, row_marks, table_note  # noqa: E402,F401  (for every surface)
 import run_flags  # noqa: E402
 import stored_reply  # noqa: E402
 
@@ -984,22 +984,28 @@ def takes_over(new, old):
     return new <= WEEK_KEEPS * old
 
 
-def front_file(plat, task, lines, failed, identity, last=()):
-    """One runtime column, across all sizes. Return one line and any faster files waiting for a count.
-    Each line keeps its own history. Read the version that supplies its numbers in the table."""
+def _choice(plat, task, lines, failed, identity, last):
+    """What front_file chooses from -> (one line per content, the version of each that supplies its numbers, {key: its numbers} of the files that nothing keeps out,
+    {key: why} of those among them that wait for right answers)."""
     lines = newest_files(lines, identity, last)
     shown = [line.get("stands") or line for line in lines]
-    points = [line["current"] for line in shown]
-    rows = {k: p["a"] for k, p in enumerate(points) if p["decode_tps"] and by_number(p["engine"])}
+    rows = {k: p["a"] for k, p in enumerate(x["current"] for x in shown) if p["decode_tps"] and by_number(p["engine"])}
     if not rows:
-        return None, []
+        return lines, shown, {}, {}
     # An earlier public file can still lead. When its repository has another content under its name, the number keeps its place with a mark
     # until that content has a number of its own here.
     arm = lines[0]["arm"]
     why = _file_reasons(plat, task, arm, rows, failed)
     now = {file_of(a) for k, a in rows.items() if not why[k] and not _replaced(a)}
     good = {k: a for k, a in rows.items() if not why[k] and not (file_of(a) in now and _replaced(a))}
-    held = {k: reason for k, a in good.items() if (reason := _lighter_file(arm, a, size_class(a)))}
+    return lines, shown, good, {k: reason for k, a in good.items() if (reason := _lighter_file(arm, a, size_class(a)))}
+
+
+def front_file(plat, task, lines, failed, identity, last=()):
+    """One runtime column, across all sizes. Return one line and any faster files waiting for a count.
+    Each line keeps its own history. Read the version that supplies its numbers in the table."""
+    lines, shown, good, held = _choice(plat, task, lines, failed, identity, last)
+    points = [line["current"] for line in shown]
     ready = {k: points[k]["engine"] for k in good if k not in held}
     if not ready:
         return None, []
@@ -1013,6 +1019,21 @@ def front_file(plat, task, lines, failed, identity, last=()):
             and (plat != "mac" or takes_over(seconds[k], seconds[first]))}
     sums.update({k: (seconds[k], seconds[first]) for k in late})
     return lines[first], [(shown[k], *sums[k], {**held, **late}[k]) for k in sorted(sums, key=lambda k: (sums[k], file_of(good[k]))) if sums[k][0] < sums[k][1]]
+
+
+def may_lead(plat, task, lines, failed, identity, last=()):
+    """The files that front_file could put in front of a runtime's column, each in the version that supplies its numbers. What keeps a file out there keeps it out here, and a
+    number of an older release has to pass the test of `leading` against the newest one."""
+    lines, shown, good, held = _choice(plat, task, lines, failed, identity, last)
+    ready = {k: shown[k]["current"]["engine"] for k in good if k not in held}
+    if not ready:
+        return []
+    seconds, regular = front_seconds({k: shown[k]["current"] for k in ready}), measured_regularly(lines[0]["device"])
+    engines = {k: e for k, e in ready.items() if not only_tried(lines[k])} or ready
+    newest = max(release_key(e) or () for e in engines.values())
+    now = {k: e for k, e in engines.items() if (release_key(e) or ()) == newest}
+    found = [k for k, e in engines.items() if k in now or leading(seconds, {**now, k: e}, lambda x: file_of(good[x]), regular) == k]
+    return [shown[k] for k in sorted(found, key=lambda k: file_of(good[k]))]
 
 
 RowSet = collections.namedtuple("RowSet", "points apart why")
@@ -1043,6 +1064,54 @@ def one_set(plat, task, lines, since=""):
             apart += [(k, o, common(k, o)) for k, o in itertools.combinations(keys, 2)
                       if runtime_name(points[k]["arm"]) != runtime_name(points[o]["arm"]) and points[k]["sitting"] != points[o]["sitting"]]
     return RowSet(points, apart, why)
+
+
+FileColours = collections.namedtuple("FileColours", "faster swaps before")
+
+
+def file_colours(plat, task, front, others, metrics, number, colours, since=""):
+    """Speeds and processors whose colours depend on the public files in front.
+    front: {column: point}, with the numbers already chosen for the row. others: {column: [(newest point, all points)]} of eligible files.
+    number(point, metric) reads the figure at printed precision. colours(metric, swaps) reads RowMarks with {column: (index in others, point)} in place.
+    Each result gives the fastest alternatives, the smallest sets of swaps that change a colour, and the front colours."""
+    places = collections.defaultdict(list)
+    for k, point in front.items():
+        places[place(plat, point["arm"])].append(k)
+    out = {}
+    for processor, keys in places.items():
+        if len(keys) < 2 or not any(others.get(k) for k in keys):
+            continue
+        alternatives = {}
+        for k in keys:
+            beside = {o: (front[o], [front[o]]) for o in keys if o != k and front[o]["decode_tps"]}
+            alternatives[k] = [
+                one_set(plat, task, {**beside, k: candidate}, since).points[k] for candidate in others.get(k, ())
+            ]
+        for metric in metrics:
+            faster = {}
+            direction = 1 if metric.endswith("_tps") else -1
+            for k in keys:
+                value = number(front[k], metric)
+                if value is None:
+                    continue
+                best = direction * value
+                for index, point in enumerate(alternatives[k]):
+                    other = number(point, metric)
+                    if other is not None and direction * other > best and not _wrong_itself(plat, task, (point["arm"], point["a"]), metric):
+                        faster[k], best = (index, point), direction * other
+            if not faster:
+                continue
+            original = colours(metric, {}).marks
+            before = {k: original[k] for k in keys if k in original}
+            changed = []
+            for size in range(1, len(faster) + 1):
+                for swap in itertools.combinations(faster, size):
+                    after = colours(metric, {k: faster[k] for k in swap}).marks
+                    if any(before.get(k) != after.get(k) for k in keys) and not any(set(smaller).issubset(swap) for smaller in changed):
+                        changed.append(swap)
+            if changed:
+                out.setdefault(metric, {})[processor] = FileColours(faster, changed, before)
+    return out
 
 
 def _beside_others(plat, point):
