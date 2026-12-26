@@ -1,0 +1,109 @@
+{
+ "schema": "text-screen.v1",
+ "written_at": "2026-12-27T03:01:42+09:00",
+ "written_by": "scripts/session_check.py bedcc3fef",
+ "about": "scripts/session_check.py's text screen of this dir's Mac / iPhone text cells without a runner text check: the reply proxies per run (run_rules, by record id; [] = passed), read by scripts/build_summary.py into results/summary text_check (docs/session-check-v1.md)",
+ "rules": [
+  "reply-empty",
+  "reply-loop",
+  "reply-off-task"
+ ],
+ "cells": {
+  "litert-lm litert-community/MiniCPM5-2B/MiniCPM5-2B_int4_gptq_v0200 long-context-1024-gen256 (v0.21.0)": {
+   "verdict": "PASS",
+   "rules": [],
+   "runs": 4,
+   "runs_off": 0,
+   "detail": "4 of 4 replies pass the screen",
+   "sample": "1. Real-time language translation. 2. On-device facial recognition. 3. Local sentiment analysis. 4. Instant local image processing. 5. Real-time object detecti…",
+   "run_rules": {
+    "45B11BD9-6FBF-4DA8-B8FA-15592F1ED734": [],
+    "9DD61386-3E72-44A0-9020-64720FCB6246": [],
+    "D9A5337D-3138-4228-B83B-A8ACF2C71B4A": [],
+    "ED9300F9-C4A8-4245-888C-E82D6E9FB41A": []
+   }
+  },
+  "litert-lm litert-community/MiniCPM5-2B/int8_v0200 long-context-1024-gen256 (v0.21.0)": {
+   "verdict": "PASS",
+   "rules": [],
+   "runs": 4,
+   "runs_off": 0,
+   "detail": "4 of 4 replies pass the screen",
+   "sample": "1. Real-time language translation. Real-time language translation allows a phone to instantly switch between languages without needing an internet connection. …",
+   "run_rules": {
+    "2B8FB826-58CB-41DA-90F0-B7EA23E4457B": [],
+    "6AADD80E-1670-4399-9A75-CF5A6D4BBA0A": [],
+    "6FD3E613-E0D7-4B90-A296-B3237468F53E": [],
+    "D9FD5ECE-1D98-427F-8E0F-333865CD5635": []
+   }
+  },
+  "litert-lm litert-community/Qwen3-0.6B/dynamic_wi4b32_afp32 short-chat (v0.21.0)": {
+   "verdict": "PASS",
+   "rules": [],
+   "runs": 3,
+   "runs_off": 0,
+   "detail": "3 of 3 replies pass the screen",
+   "sample": "Okay, the user wants to understand on-device AI in simple terms. Let me start by breaking down what on-device AI is. From what I remember, AI is a big topic, b…",
+   "run_rules": {
+    "15FA930B-E65F-41EC-97B4-A3173F2F1CD5": [],
+    "9CEB807E-6B09-421F-B3A1-9CCC98F57B52": [],
+    "F4F59EE2-16CE-44EF-8EFB-DA440E30E448": []
+   }
+  },
+  "llama.cpp openbmb/MiniCPM5-2B-GGUF/Q8_0 long-context-1024-gen256 (b13368)": {
+   "verdict": "PASS",
+   "rules": [],
+   "runs": 4,
+   "runs_off": 0,
+   "detail": "4 of 4 replies pass the screen",
+   "sample": "<think> We need to respond with 25 distinct things on-device AI lets a phone do that a cloud model cannot. Number them 1-25. For each, give two full sentences …",
+   "run_rules": {
+    "248D6182-4E1A-4B76-AD7B-05569A429A5C": [],
+    "5222902C-CDD3-4EF2-A473-F37DCDC575FD": [],
+    "8630449E-5D43-44CD-8E04-78565AB2DF2F": [],
+    "B13EF76B-9181-4A6D-ACAA-BD8A3CBD05D1": []
+   }
+  },
+  "mlx-swift mlx-community/MiniCPM5-2B-8bit long-context-1024-gen256 (ca661dc6885f8603e911746838b60d312439a368)": {
+   "verdict": "PASS",
+   "rules": [],
+   "runs": 4,
+   "runs_off": 0,
+   "detail": "4 of 4 replies pass the screen",
+   "sample": "<think> We need to respond with 25 distinct things on-device AI lets a phone do that a cloud model cannot. Number them 1-25. For each, give two full sentences …",
+   "run_rules": {
+    "2761205B-F8CA-48F5-B626-B0FC7D8C9AEA": [],
+    "2F5C1A59-CACE-4233-9EE0-47DDD5DBE4C1": [],
+    "720B892A-8831-411D-A1F6-0A1E3662E256": [],
+    "ACEE475C-D89B-4974-8EE2-7A41E4DB2D60": []
+   }
+  },
+  "mlx-swift mlx-community/Qwen3-0.6B-4bit short-chat (ca661dc6885f8603e911746838b60d312439a368)": {
+   "verdict": "PASS",
+   "rules": [],
+   "runs": 3,
+   "runs_off": 0,
+   "detail": "3 of 3 replies pass the screen",
+   "sample": "<think> Okay, so I need to explain on-device AI in simple terms. Let me start by recalling what I know. On-device AI is a concept where AI models are trained o…",
+   "run_rules": {
+    "399B6405-3819-4FF7-A82C-C8F00DA01C91": [],
+    "B8F8487C-817F-42B7-AC3D-B1A110A3A3DF": [],
+    "DEE546BD-B99D-4F6E-B898-4041F7E37F2A": []
+   }
+  },
+  "mlx-swift openbmb/MiniCPM5-2B-MLX long-context-1024-gen256 (ca661dc6885f8603e911746838b60d312439a368)": {
+   "verdict": "PASS",
+   "rules": [],
+   "runs": 4,
+   "runs_off": 0,
+   "detail": "4 of 4 replies pass the screen",
+   "sample": "<think> First, I need to make sure that I'm only using my own knowledge and not relying on the filler text provided. Next, I have to make sure that I list 25 d…",
+   "run_rules": {
+    "353FDDD8-A584-45C9-86D6-C04FE17D5CE9": [],
+    "3D864EEE-CF56-4E10-9844-684C21E2E8E0": [],
+    "687F06FD-71BF-4CD8-9F46-115B180BAC0E": [],
+    "B104E8FC-43F9-4391-89FA-4A5DC4B128C0": []
+   }
+  }
+ }
+}

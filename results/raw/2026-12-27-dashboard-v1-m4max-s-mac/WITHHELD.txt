@@ -1,0 +1,4 @@
+# Measured in this run and not in this folder's data, one per line (runtime, model, task: why).
+litert-lm litert-community/MiniCPM5-2B long-context-1024-gen256: another prompt length
+llama.cpp openbmb/MiniCPM5-2B-GGUF long-context-1024-gen256: another prompt length
+mlx-swift mlx-community/MiniCPM5-2B-8bit long-context-1024-gen256: another prompt length
