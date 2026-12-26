@@ -59,6 +59,7 @@ import datetime
 import glob
 import itertools
 import json
+import marshal
 import os
 import re
 import statistics
@@ -270,6 +271,12 @@ class Stage:
         return collections.Counter(l.key for l in self.launches if not l.rerun)
 
 
+def _kind(label):
+    """(task, engine) of a launch's label."""
+    words = label.split(" ")
+    return words[-1], words[0]
+
+
 class Sitting:
     """A sitting's runs as its job log tells them, and what is left of them at a time.
 
@@ -278,6 +285,7 @@ class Sitting:
     the device's release_by for this sitting (dashboard_job.release_deadline), or None. send: {stage
     key: seconds} the model copies a run still sends take before it measures (a slow link,
     dashboard_job.send_seconds), added to its start length."""
+    _lengths = _launches = None     # _typical: the lengths it last read, and what it answered on them
 
     def __init__(self, stages=(), lengths=None, deadline=None, send=None):
         self.stages = list(stages)
@@ -619,7 +627,20 @@ class Sitting:
         """A launch of the device with REST_S of rest in it, for a row that was never measured there: the median of its rows with the
         engine and the task of `key`, of those with its task where fewer than LIKE_IT have both, else of all. Each row counts once
         and without what it rests beyond REST_S. Those of a newer release (BESIDE) are apart: a slow one says nothing of a pinned
-        row."""
+        row. Kept for the same question on the same lengths: a plan asks it once for each row of each list."""
+        row = st.replies_of(key[0]) if key and st is not None else None
+        try:
+            lengths = marshal.dumps((dict(own), *(self.hist.get(table) for table in ("launches", "rests", "replies"))))
+        except ValueError:      # not plain numbers and texts: counted each time
+            return self._median_launch(own, key, st)
+        if lengths != self._lengths:
+            self._lengths, self._launches = lengths, {}
+        asked = key and (*_kind(key[0]), key[1]), row
+        if asked not in self._launches:
+            self._launches[asked] = self._median_launch(own, key, st)
+        return self._launches[asked]
+
+    def _median_launch(self, own, key, st):
         rows = collections.defaultdict(list)
         for (label, runs), v in own.items():
             if runs == 1 and " beside=" not in label:
@@ -630,8 +651,7 @@ class Sitting:
                 rested = (self.hist.get("rests") or {}).get(name, [])
                 rows[label] += [s - max((r or REST_S) - REST_S, 0)
                                 for s, r in itertools.zip_longest(self._on_record(name, key, st, RESTS), rested[:HISTORY_KEEP]) if s is not None]
-        like = lambda label: (label.split(" ")[-1], label.split(" ")[0])  # noqa: E731
-        for near in ((lambda x: like(x) == like(key[0]), lambda x: like(x)[0] == like(key[0])[0]) if key else ()):
+        for near in ((lambda x: _kind(x) == _kind(key[0]), lambda x: _kind(x)[0] == _kind(key[0])[0]) if key else ()):
             found = [_median(v) for x, v in rows.items() if v and near(x)]
             if len(found) >= LIKE_IT:
                 return _median(found)
