@@ -15,9 +15,12 @@ android llama.cpp unsloth/Qwen3-0.6B-GGUF short-chat anchor=1 runs=3 file=Qwen3-
 # --- Qwen3.5-0.8B ---
 android litert-lm litert-community/Qwen3.5-0.8B native-benchmark-1024x256 backend=cpu regime=warm file=Qwen3.5-0.8B_mixed48_h1024.litertlm context-tokens=2048
 android litert-lm litert-community/Qwen3.5-0.8B native-benchmark-1024x256 backend=gpu engine-build=v0.21.0-pregpu regime=warm file=Qwen3.5-0.8B_mixed48_h1024.litertlm context-tokens=2048
+# beside twins (2026-12-25): each line with beside=b13683 runs the b13683 release in the same set of runs as the pinned line before it (docs/dashboard-cells-v1.md, "A newer release beside the pinned row"); the pinned line stays on b13368.
 android llama.cpp bartowski/Qwen_Qwen3.5-0.8B-GGUF native-benchmark-1024x256 file=Qwen_Qwen3.5-0.8B-Q4_K_M.gguf
+android llama.cpp bartowski/Qwen_Qwen3.5-0.8B-GGUF native-benchmark-1024x256 file=Qwen_Qwen3.5-0.8B-Q4_K_M.gguf engine-build=b13683 beside=b13683 exclude-on=pixel11pro,s26:new-release-not-measured-on-this-phone
 
 # --- LFM3-1.7B ---
 android litert-lm litert-community/LFM3-1.7B-LiteRT native-benchmark-1024x256 backend=cpu regime=warm file=LFM3-1.7B_mixed_int4_ekv2048.litertlm context-tokens=2048
 android litert-lm litert-community/LFM3-1.7B-LiteRT native-benchmark-1024x256 backend=gpu engine-build=v0.21.0-pregpu regime=warm file=LFM3-1.7B_mixed_int4_gpu_ekv2048.litertlm context-tokens=2048
 android llama.cpp LiquidAI/LFM3-1.7B-GGUF native-benchmark-1024x256 file=LFM3-1.7B-Q4_K_M.gguf
+android llama.cpp LiquidAI/LFM3-1.7B-GGUF native-benchmark-1024x256 file=LFM3-1.7B-Q4_K_M.gguf engine-build=b13683 beside=b13683 exclude-on=pixel11pro,s26:new-release-not-measured-on-this-phone

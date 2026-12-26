@@ -242,6 +242,28 @@
         "libllama-bench-impl.so": "5d8e014aaf6d330a4435ad34cc8b5aac0bee9d048773fbc11c54ac0f81ab34be",
         "libadreno-opencl-kernels.so": "8f7f493c6a29deb4fe1dab348c992e4edf23b9bba8ed5e6e828f700634392e1c"
       }
+    },
+    "b13683-snapdragon": {
+      "engine_version": "b13683-snapdragon",
+      "artifact": "llama-b13683-bin-android-arm64-snapdragon.tar.gz",
+      "llama_bench_sha256": "787d33794d04c602aaeeb2d13c2707fd2610012712b73d892a04cf34c49d8fa9",
+      "llama_cli_sha256": "2dc86fc0cb486ce4eb0e0b082f28f5c420d23badc8cae447e96db33fb8f6742d",
+      "llama_server_sha256": "93c2e29469d108a88db4b9b2075198e1be153e3fb2c7abc9a17c260226cf1821",
+      "script_settings": {
+        "threads": 4,
+        "GGML_HEXAGON_OPPOLL": null
+      },
+      "so_files": {
+        "libggml-hexagon.so": "bd25ca3212ad516f5dd48d906315cab66d5d5dfad203077dde45d09717c2a956",
+        "libggml-htp-v81.so": "34b3cd8859d1f10a4932357ad9c657dbfbd1c098f56a9a638679e5d987387a15",
+        "libggml-opencl.so": "4cf5c5869f9545bb696ab4e8aa51b630b2613d9d954ce065cc488bf3181bc843",
+        "libggml-cpu.so": "27963add9acc06f25018a355ec9471ae8d9210dfc598dca14de7491c5e2256a4",
+        "libllama.so": "f12c83ac183f3fa495a54541cb30e6ad0371f4513212dcf8600914abb2bbf594",
+        "libllama-cli-impl.so": "4158980c359a1ed8b08aec18fffb187908a978e7516c976dde634f3c641a79d1",
+        "libllama-server-impl.so": "d05f210d32941ad66cd44c33764253c9f8add650ccaeaa457a69c3a042ddc134",
+        "libllama-bench-impl.so": "7c240fe6b97e92dd35bc8815ce185cbddbfb40629c284766e29ad29f2e598cf5",
+        "libadreno-opencl-kernels.so": "8f7f493c6a29deb4fe1dab348c992e4edf23b9bba8ed5e6e828f700634392e1c"
+      }
     }
   },
   "litert-lm": {
