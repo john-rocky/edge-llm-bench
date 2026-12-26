@@ -355,8 +355,8 @@ def step(numbers, ref, before):
 
 def week_fronts(lines, last, failed):
     """{(Mac, task, model, runtime): (the line in front or None, what waits behind it, its content where the next week takes it, the contents of the
-    newest week, its own file first, the contents with checked answers)} for the page, on each Mac that has a week of its own. The week's file is in front
-    until week_after names another one with a number here."""
+    newest week, its own file first, the contents whose number keeps its place with a note where none may lead: those with checked answers and what the
+    week ran)} for the page, on each Mac that has a week of its own. The week's file is in front until week_after names another one with a number here."""
     lines = [line for line in lines if line["platform"] == "mac" and line["arm"] in ml.model_files.RUNTIMES and not line["variant"]
              and line["task"] in (*ml.TASKS["mac"], ml.WEEK_SHORT)]
     groups, weeks, fronts = collections.defaultdict(dict), collections.defaultdict(tuple), {}
@@ -382,10 +382,12 @@ def week_fronts(lines, last, failed):
         asks = [x for f in files.values() if f["runtime"] == arm for x in (f, f.get("earlier")) if x and not ml.mac_waits(x)]
         checked = [x for x in asks if ml.passed(x) and x["sha256"] not in ml.broken_records()]
         unusable = [x for x in asks if x not in checked]
-        ran = {}
+        ran, broken = {}, set()
         for one in (dict(line, stands=None, current=p) for group in mine.values() for line in group for p in line["every"] if p["sitting"] == newest[1]):
             ran.setdefault(asked.identity(one), next((k for k, f in files.items() if f["runtime"] == arm and k == ml.ref_of(f) and (
                 k.lower() == name(one).lower() or matches(one, f) or "earlier" in f and matches(one, f["earlier"]))), None))
+            if any(matches(one, x) for x in unusable) or measured_files.model_sha256(one["current"]["sha256"]) in ml.broken_records():
+                broken.add(asked.identity(one))
         # A week may time a second file of a runtime for its first number. The listed one is the week's file, else the shortest.
         own = {content: lambda one, content=content: asked.identity(one) == content for content in ran}
         here = {content: {task: line for task, group in mine.items() if (line := number(task, group, same, data))
@@ -415,7 +417,9 @@ def week_fronts(lines, last, failed):
                 line, waits = table.front_file("mac", task, has, failed[mac], asked.identity, last)
                 late = [wait for wait in waits if wait[3].startswith(table.RAN)]
             waits = late + _behind(line, task, group, [f for f in files.values() if f["runtime"] == arm], last, failed[mac]) if line else []
-            fronts[mac, task, model, arm] = line, waits, after, order, {asked.identity(shown(x)) for x in group if any(matches(x, f) for f in checked)}
+            # What the week ran keeps its number, also when the Hub has another content of the file by now or the list has it no more.
+            stays = ran.keys() - broken | {asked.identity(shown(x)) for x in group if any(matches(x, f) for f in checked)}
+            fronts[mac, task, model, arm] = line, waits, after, order, stays
     return fronts
 
 

@@ -596,6 +596,18 @@ class MacFiles(MacSummary, unittest.TestCase):
         self.assertEqual(cell((True, first, 8, loops), (False, c, 5, {}))[0], ("c", 256, True))
         self.assertEqual(cell((True, first, 8, {"text_check": "FAIL:repeat"}), (False, c, 5, loops))[0], ("c", 256, False))
         self.assertEqual(cell((True, first, 8, loops), (False, c, 5, loops), first=bad)[0], ("c", 256, False))
+        # the week's number also stays after the Hub has another content of its file, or the list does not have the file any more
+        i = next(i for i, x in enumerate(self.m["files"]) if x is first)
+        for passes in (True, False):
+            self.m["files"][i] = dict(first, sha256="d" * 64, revision="a" * 40, answers=first["answers"] if passes else {})
+            for note, seen in ((loops, False), ({}, True)):
+                self.assertEqual(cell((True, first, 8, note), (False, c, 9, loops))[0], ("first", 256, seen), (passes, note))
+        del self.m["files"][i]
+        for note, seen in ((loops, False), ({}, True)):
+            self.assertEqual(cell((True, first, 8, note), (False, c, 9, loops))[0], ("first", 256, seen), note)
+        with mock.patch.object(ml, "broken_records", return_value={first["sha256"]}):       # but not one that is known to answer wrongly
+            self.assertEqual(cell((True, first, 8, loops), (False, c, 9, loops))[0], ("c", 256, False))
+        self.m["files"].insert(i, first)
         # no checked file has a number: the place is empty
         got = cell((True, first, 8, loops), (False, c, 5, {}), first=bad, c=bad)
         self.assertEqual((got[0][1:], got[2]), ((None, False), "No file with checked answers has a number here. See Other files of these models."))

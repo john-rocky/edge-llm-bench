@@ -692,9 +692,9 @@ def _no_number(line, why="Only a test file ran here. See Other files of these mo
     return dict(line, current=point, points=[], every=[], stands=None, steps={}, files={}, again={}, unavailable=True)
 
 
-def _beside_a_week(found, former, ran, checked):
+def _beside_a_week(found, former, ran, stays):
     """The cell of a runtime that a week measured, where no number may lead: the week's own number with its note, else the one of another file with
-    checked answers. Without any the place is empty, with the reason of the week's own file if it has one."""
+    checked answers (stays: mac_times.week_fronts). Without any the place is empty, with the reason of the week's own file if it has one."""
     def content(line):
         return asked.identity(line["stands"] or line)
 
@@ -702,7 +702,7 @@ def _beside_a_week(found, former, ran, checked):
         return (line["stands"] or line)["current"]["decode_tps"]
     lines = [x for x in (*former, *found) if not public_files.test_file(x["current"]["model_id"])]
     own = sorted((x for x in lines if content(x) in ran), key=lambda x: ran.index(content(x)))
-    return (next((x for x in (*own, *lines) if number(x) and content(x) in checked), None) or next((x for x in own if not number(x)), None)
+    return (next((x for x in (*own, *lines) if number(x) and content(x) in stays), None) or next((x for x in own if not number(x)), None)
             or _no_number(found[0], "No file with checked answers has a number here. See Other files of these models."))
 
 

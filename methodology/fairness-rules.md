@@ -248,7 +248,7 @@ a file lighter than MLX's has its count of right answers, and its sum is at leas
 to the front at once, and has no order until a week has run it beside the others, whatever its bits. Until then the week's file stays
 in front, and the shorter one is among the other files, with its number, its day and what it waits for. A test file, one that nobody
 has checked, or one whose check failed never stands in front. Where the week's file has no number that may stand there, the best checked file
-does. Where none may, the week's own number stays with its note, and only without any number of a checked file the place is empty and says why. Where the shorter file ran only with an older release than the week's file, it waits too: the
+does. Where none may, the week's own number stays with its note, also after its file got a new content on the Hub or left the list, and only without any number of a checked file the place is empty and says why. Where the shorter file ran only with an older release than the week's file, it waits too: the
 next week runs it, and until then an old number cannot hide that a new release is slower.
 
 The numbers that decide come from one Mac for all (`CHOOSES` in `scripts/mac_times.py`), and each file has one time on a task there:
