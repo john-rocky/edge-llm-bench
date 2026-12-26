@@ -6,8 +6,8 @@ for querying, regression tracking, and leaderboard export — regenerate any
 time with `python3 scripts/build_summary.py`.
 
 - `quality.csv` — 0 GSM8K report rows (all historical schema variants normalized)
-- `device-runs.csv` — 23184 per-run device records (speed / memory / energy cells)
-- `own-past.json` — for 1192 cells, which of a runtime's own runs may be compared with each other, and why the others may not
+- `device-runs.csv` — 24093 per-run device records (speed / memory / energy cells)
+- `own-past.json` — for 1215 cells, which of a runtime's own runs may be compared with each other, and why the others may not
 - `beside-failures.csv` (omitted with `--raw-dir`) — 0 rows of a newer release that failed beside a pinned run that counts
   (`scripts/beside_failures.py`; what a phone's campaign says of it, in fixed words)
 - `history.csv` — 26 pairs of numbers of an older and a newer version, flattened from
@@ -297,8 +297,8 @@ Neither form fills a cell. The field is empty for every other run.
 
 `beside_cores` (before `source_record`, 2026-12-23), Windows, Mac and Linux rows: how many cores other programs kept busy
 beside the launch, and `beside_read` what says it. `counted passes`: on average while the counted passes ran
-(`devices/beside-counted.tsv`, a log of a Mac with one line a second; for seconds that it misses the larger of its average
-and the look before the start). `before the start`: one look just before the launch
+(`devices/beside-counted.tsv` or `beside-counted.tsv` in the set's folder, a log of a Mac with one line a second; for seconds
+that it misses the larger of its average and the look before the start). `before the start`: one look just before the launch
 (Mac and Linux). `before and after` (Windows): the larger of one second before it and one second after it. On a Mac only
 programs at 20 % of a core or more are counted. Empty: not on record, which is not zero.
 `beside_host_cores` and `beside_gpu_pct` are empty, which is not zero, where the record has no such reading: no `pass` and no `launch` in
