@@ -887,6 +887,7 @@ class Week:
                 "gate_deferred": deferred, "carries": run["carries"], "repeated_runs": moved, "releases": run.get("releases"),
                 **({"low_clock_runs": low} if low else {}),
                 **({"release_morning": state["release_morning"]} if state.get("release_morning") else {}),
+                **({"trial": True} if state.get("trial") else {}),
                 **({"release_again": run["again"]} if run.get("again") else {}),
                 **({"list": run["list"]} if run.get("list") else {})}
 
@@ -1016,7 +1017,7 @@ class Week:
         week_id = f"{now:%Y%m%d-%H%M%S}"
         for n, run in enumerate(runs, 1):
             run.update(campaign=self.free_campaign(date, run["tag"]), invocation=f"{week_id}-{n}")
-        return {"id": week_id, **({"release_morning": self.new.asks} if self.new else {}),
+        return {"id": week_id, **({"release_morning": self.new.asks} if self.new else {}), **({"trial": True} if dj.TRIAL else {}),
                 "started": self.started, "release": release.isoformat(timespec="minutes"), "runs": runs,
                 "litert_label": pins.get("litert-lm", ""), "llama_tag": os.environ.get("BENCH_WIN_LLAMA_TAG") or pins.get("llama.cpp"),
                 "package_label": pins.get("litert-lm-package", ""), "text_passes": TEXT_PASSES}
@@ -1152,7 +1153,7 @@ def show(week):
 
 def firing(schedule, key, dev, args):
     """One firing of the machine's week -> the exit code; every one leaves a ledger line, a dry run none."""
-    dj.NO_POST = args.no_post
+    dj.NO_POST, dj.TRIAL = args.no_post, getattr(args, "trial", False)
     week = Week(schedule, key, dev, args)
     if args.dry_run:
         return show(week)

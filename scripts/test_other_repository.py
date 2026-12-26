@@ -138,6 +138,30 @@ def configuration(tmp):
     w.clean()
 
 
+def trial(tmp):
+    w = Week(tmp, "trial")
+    mine, theirs = w.sitting(1), w.sitting(1, "fern")
+    with job_here(w):
+        for key, dirs in (("orchid", mine), ("fern", theirs)):
+            job.note_posts(key, [(dirs, [])])
+            assert job.owed_posts(key)
+        for rel in mine + theirs:
+            path = w.top / rel / "SESSION.json"
+            path.write_text(json.dumps(dict(json.loads(path.read_text()), trial=True)))
+        assert job.owed_posts("orchid") and not job.owed_posts("fern")
+    w.run(*mine, *theirs)
+    assert w.b.head() == w.start == git(w.b.remote, "rev-parse", "main")
+    assert remote_main(w.remote) == git(w.dest, "rev-parse", "HEAD") and all((w.dest / rel).is_dir() for rel in mine)
+    assert "a trial, which is not published here" in w.b.ledger()[-1]["note"]
+    with job_here(w):
+        assert not job.owed_posts("orchid")
+        for on in (False, True):
+            with mock.patch.object(job, "TRIAL", on):
+                job.write_session(theirs[0], {"admitted": True})
+            assert ("trial" in json.loads((w.top / theirs[0] / "SESSION.json").read_text())) == on
+    w.clean()
+
+
 def identity(tmp):
     w = Week(tmp, "identity")
     r = other.route(w.b.top)
@@ -1028,7 +1052,7 @@ def ordinary_with_broken_destination(tmp):
 
 
 if __name__ == "__main__":
-    for case in (configuration, identity, first, failures, rows_back, week, readers, imports, recovery, held_again, left, message, lab,
+    for case in (configuration, trial, identity, first, failures, rows_back, week, readers, imports, recovery, held_again, left, message, lab,
                  ignored_sittings, destination_branch, history_without_table, first_tables, first_sitting_history, history_at_origin,
                  ordinary_ignored_file, device_in_message, changed_record, replayed_message, changed_table_row,
                  local_stop_and_route, archived_record, named_table, busy_post, left_after_routing, left_after_local_stop,

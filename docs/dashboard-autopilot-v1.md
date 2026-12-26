@@ -414,6 +414,11 @@ the schedule does not have turns everything off, as any mistake in this file doe
 needs their tables before its first post: `python3 scripts/other_repository.py ~/some/clone` writes them there, and
 you commit them. Without them the new runs wait, and the post says so.
 
+**A trial.** `./bench dashboard-job KEY --cells FILE --trial` measures a list like any other and writes `"trial": true`
+into its SESSION.json. No post brings it to this repository's `main`: its own post commits nothing, no later post takes
+it along, and a commit of it that already lies here stays when the others go out. A device that `other_repository` names
+sends its trials there. A list made with `--no-post` alone has no mark, so a person can post it after a look.
+
 **What is on here.** `./bench autopilot --switches` prints each key, its value and the file that set it, and runs
 nothing. `python3 scripts/switches.py --own push_bench,push_page` exits 0 only when the checkout's own file turns
 each of these on; `--checkout <dir>` reads another checkout.

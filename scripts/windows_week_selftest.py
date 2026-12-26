@@ -563,8 +563,9 @@ try { "b:$(Invoke-Undisturbed @{ id = 'r00' } 0 1 60)" } catch { "b threw:$_" }
         self.mark.unlink()
         self.schedule["devices"][KEY]["start_within_minutes"] = 3 * SLOW
         self.write()
-        self.fire(KEY, "--cells", "matrices/b.cells", "--suffix", "memory")
+        self.fire(KEY, "--cells", "matrices/b.cells", "--suffix", "memory", "--trial")
         self.assertEqual(self.ledger()[-1]["reason"], "6 of 6 rows")
+        self.assertEqual([s.get("trial") for name, s in self.sessions().items() if "memory" in name], [True])
         self.assertEqual(len(drops.read_text(encoding="utf-8").splitlines()), 2, "to have enough, and once the marks are set")
         log = max(self.pc.glob("bench/week-*/job.log")).read_text(encoding="utf-8")
         self.assertIn("gave back its file cache: memory 24 -> 24 GiB free, commit 10.2 -> 30", log)

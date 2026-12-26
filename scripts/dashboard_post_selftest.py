@@ -1431,6 +1431,41 @@ def ff_cases(tmp, tools):
     def local(b):
         return set(sh(b, "git", "ls-tree", "-d", "--name-only", "HEAD", "results/raw/").split())
 
+    def mark(b, dirs):
+        for d in dirs:
+            path = os.path.join(b, d, "SESSION.json")
+            with open(path) as fh:
+                said = json.load(fh)
+            write(path, json.dumps(dict(said, trial=True), indent=1))
+
+    b, r, w, raw, (first, second) = chain("a-trial")
+    mark(b, second)
+    sh(b, "git", "commit", "-q", "--amend", "--no-edit", "--", *second)
+    rc, out = post_in(b, [], sw_on, "--left")
+    sent, theirs = set(first), sorted(map(os.path.basename, second))
+    ok(on_main(b, r) == (sent, sent, sent) and local(b) == sent | set(second)
+       and f"not for this repository: {', '.join(theirs)}" in last_row(b)["note"],
+       f"what earlier posts left goes out without the trial between them ({last_row(b)['note'][-300:]})")
+    third = sitting(raw, 22)
+    rc, out = post_in(b, third, sw_on)
+    sent |= set(third)
+    marks = [d for d in second if not os.path.exists(os.path.join(b, d, "SESSION.json")) or os.path.exists(os.path.join(b, d, "REVIEW.md"))]
+    told = [row for row in rows_of(b) if sorted(row["dirs"].split()) == theirs and "again: a trial, which is not published here" in row["note"]]
+    ok(rc == 0 and on_main(b, r) == (sent, sent, sent) and local(b) == sent and not marks and len(told) == 1,
+       f"the next post takes the trial's commit off the branch: its files stay, and nobody is asked about it (exit {rc}, {marks}, {told})")
+    rc, out = post_in(b, second, sw_on)
+    ok(rc == 0 and on_main(b, r) == (sent, sent, sent) and "a trial, which is not published here: " in last_row(b)["note"],
+       f"a trial that is posted by name stays too (exit {rc}, {last_row(b)['note'][-200:]})")
+    fourth, stood = sitting(raw, 23), at(b)
+    mark(b, fourth)
+    rc, out = post_in(b, fourth, sw_on)
+    ok(rc == 0 and at(b) == stood and on_main(b, r) == (sent, sent, sent) and not last_row(b)["bench_commit"]
+       and not any(os.path.exists(os.path.join(b, d, "REVIEW.md")) for d in fourth),
+       f"a new trial is not committed, and nobody is asked about it (exit {rc}, {last_row(b)['note'][-200:]})")
+    fifth = sitting(raw, 24)
+    rc, out = post_in(b, fourth + fifth, sw_on, "--allow-subset")
+    ok(rc == 2 and at(b) == stood and "post the others without it" in last_row(b)["note"], f"named beside others it stops them too (exit {rc})")
+
     for name in ("a-new-one", "another-is-held", "origin-moved", "a-sitting-runs"):
         b, r, w, raw, (first, second) = chain(name)
         hold(b, second[1])

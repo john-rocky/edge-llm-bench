@@ -1187,7 +1187,7 @@ class Home(Quiet):
     def fire(self, *args):
         code = home.firing(self.schedule, "linux-cpu", self.schedule["devices"]["linux-cpu"], argparse.Namespace(
             device="auto" if "--timer" in args else "linux-cpu", dry_run="--dry-run" in args, rehearse="--rehearse" in args,
-            no_post="--no-post" in args, release_morning="--release-morning" in args))
+            no_post="--no-post" in args, trial="--trial" in args, release_morning="--release-morning" in args))
         job._unlock(".job.lock.linux-cpu")   # as the end of a firing's process does
         try:
             lines = (self.logs / "ledger.tsv").read_text().splitlines()
@@ -1488,12 +1488,12 @@ class HomeTest(Home):
         self.later(hours=5)
         self.assertIn("nothing due", self.fire()[1]["reason"])   # each row has its number
 
-    def dies(self, *patches):
+    def dies(self, *patches, words=()):
         """A firing that is killed at the patched place: nothing after it runs."""
         with contextlib.ExitStack() as stack, self.assertRaises(KeyboardInterrupt):
             for one in patches:
                 stack.enter_context(one)
-            self.fire()
+            self.fire(*words)
         job._unlock(".job.lock.linux-cpu")
 
     def moves_and_dies(self):
@@ -1559,6 +1559,18 @@ class HomeTest(Home):
         self.later(days=1)
         self.assertEqual(self.fire()[1]["reason"], f"nothing due: this week's list is {folder.name}")
         self.assertEqual(self.post.call_count, 1)
+
+    def test_a_trial_stays_one_and_no_later_firing_posts_it(self):
+        self.post.side_effect = None        # nothing is committed
+        for words in ((), ("--trial",)):
+            with self.subTest(words):
+                folder = self.result()
+                self.dies(patch.object(home.Firing, "wait", side_effect=KeyboardInterrupt), words=words)
+                self.fire()                 # it was not told
+                session = json.loads((self.root / "results/raw" / folder.name / "SESSION.json").read_text())
+                owed = [d for o in job.owed_posts("linux-cpu") for d in o["dirs"]]
+                self.assertEqual((session.get("trial"), f"results/raw/{folder.name}" in owed), (True, False) if words else (None, True))
+                self.later(days=7)
 
     def test_a_list_without_numbers_that_is_judged_twice(self):
         folder = self.result(state="stopped")

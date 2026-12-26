@@ -446,7 +446,7 @@ class Firing:
         campaign = self.name()
         names = dict(fetch=f"bench-{campaign}-fetch", measure=f"bench-{campaign}")
         self.until = self.clear_end()
-        counts = "answers" in self.entry and not (self.new or self.again or self.rehearse)
+        counts = "answers" in self.entry and not (self.new or self.again or self.rehearse or job.TRIAL)
         kit = f"{HOST_FOLDER}/kit-{commit[:12]}" + ("-answers" if counts else "")
         if self.args.dry_run:
             fetch, measure = self.commands(kit, campaign)
@@ -476,7 +476,7 @@ class Firing:
             releases = {runtime: [t for t in tags if t not in self.waits.get(runtime, ())] for runtime, tags in releases.items()}
         self.save(campaign=campaign, names=names, commit=commit, week=monday(self.at), releases=releases,
                   clear_until=self.until and self.until.isoformat(), clear_outside=bool(self.clear and not self.rehearse and not self.until),
-                  release_morning=self.new.asks if self.new else None, release_again=self.again)
+                  release_morning=self.new.asks if self.new else None, release_again=self.again, trial=job.TRIAL or None)
         try:
             self.queue.enter(names["fetch"], fetch, self.entry["fetch"])
             self.queue.enter(names["measure"], measure, self.entry["measure"], alone=not self.rehearse,
@@ -690,7 +690,7 @@ class Firing:
             cells_expected=manifest["cells_expected"], cells_with_records=manifest["cells_with_records"],
             new_release_cells=manifest["new_release_cells"], new_release_failures=host["newReleaseFailures"],
             harness_stamp=host.get("harnessStamp"), system_build=host.get("systemBuild"), releases=self.state.get("releases"),
-            **{what: self.state[what] for what in ("release_morning", "release_again") if self.state.get(what)})
+            **{what: self.state[what] for what in ("release_morning", "release_again", "trial") if self.state.get(what)})
         (folder / "SESSION.json").write_text(json.dumps(session, indent=1) + "\n")
         return session, folder
 
@@ -810,7 +810,7 @@ def firing(schedule, key, entry, args):
     real = not args.dry_run and not getattr(args, "rehearse", False)
     if not args.dry_run:
         job.open_log(KEY)
-    job.NO_POST = args.no_post
+    job.NO_POST, job.TRIAL = args.no_post, getattr(args, "trial", False)
     started, clock = now(), time.monotonic()
     code, campaign, one, verdict = job.EXIT_OK, "", None, None
     other = None if args.dry_run else job.device_lock(KEY)

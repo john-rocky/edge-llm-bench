@@ -120,7 +120,7 @@ from build_summary import cpu_cap_drop_of, platform_of  # noqa: E402
 from render_leaderboard import shallow_cap  # noqa: E402
 from session_check import (ALLOW_LIST, HOST_PLATFORMS, load_allow_list, load_records, parse_time, read_session, short)  # noqa: E402
 from pathlib import Path
-from published_devices import unpublished_sitting
+from published_devices import trial_folder, unpublished_sitting
 import beside_log  # noqa: E402
 import held_rows as held  # noqa: E402
 import list_copy  # noqa: E402
@@ -1791,8 +1791,11 @@ def off_main(top, branch, own=()):
     for n, (sha, dirs, new) in enumerate(off, 1):
         names, last = [os.path.basename(d) for d in dirs], n == len(off)
         why = f"held: {sha[:8]} is off {branch} again: {HOOK_STOPS}" + (reason_lines(said) if last else "an older commit under it")
+        trial = new and all(trial_folder(Path(top) / d) for d in dirs)
+        if trial:       # nobody has to look at it, and it is not tried again
+            why = f"{sha[:8]} is off {branch} again: a trial, which is not published here"
         log(f"{' '.join(names)}: {why}")
-        if new:
+        if new and not trial:
             write_reviews(top, dirs, [], dict.fromkeys(names, "PASS"), why, said if last else None)
             if not last:
                 now.append(" ".join(names))
@@ -3736,6 +3739,13 @@ def post(top, dirs, sw, args, row, tmp):
         dirs = [d for d in dirs if d not in away]
         row["dirs"] = " ".join(map(os.path.basename, dirs))
         return post(top, dirs, sw, args, row, tmp) or code
+    trials = [] if away else [d for d in dirs if trial_folder(Path(top) / d)]
+    if trials:
+        row["note"] = f"a trial, which is not published here: {', '.join(map(os.path.basename, trials))}"
+        log(row["note"])
+        if trials == dirs:
+            return 0
+        raise Usage(f"{row['note']}; post the others without it")
     for directory in dirs:
         if not away and unpublished_sitting(Path(top) / directory, other.unpublished(top)):
             raise Usage(f"{directory}: Results from Pixel phones are not published here.")

@@ -41,6 +41,18 @@ def records(data):
         yield from obj if isinstance(obj, list) else [obj]
 
 
+def is_trial(session):
+    """Whether a SESSION.json is of a trial (dashboard_job.py --trial), whose results are never published here."""
+    return isinstance(session, dict) and session.get("trial") is True
+
+
+def trial_folder(folder):
+    try:
+        return is_trial(json.loads((Path(folder) / "SESSION.json").read_bytes()))
+    except (OSError, ValueError):
+        return False
+
+
 def unpublished_sitting(folder, blocked=None):
     blocked = blocked or pattern()
     if blocked.search(folder.name):

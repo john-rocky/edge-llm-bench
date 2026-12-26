@@ -235,8 +235,10 @@ def guard(top, before, tree, message=None):
         elif ".json" in path or ".ndjson" in path:
             # What a record says of its device counts, not every word in the folder: an engine's log speaks of an image's pixels, and
             # a plan names the phones that a row leaves out.
-            if any((r and r.matches(row)) or blocked.search(published_devices.identity(row))
-                   for row in records(git(top, "show", f"{tree}:{path}"))):
+            said = list(records(git(top, "show", f"{tree}:{path}")))
+            if path.endswith("/SESSION.json") and any(map(published_devices.is_trial, said)):
+                return f"{path} is of a trial, which is not published here"
+            if any((r and r.matches(row)) or blocked.search(published_devices.identity(row)) for row in said):
                 return f"{path} is a record of a device whose results are not published here"
 
 

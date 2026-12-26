@@ -180,6 +180,7 @@ import hold_eta  # noqa: E402
 import mac_program  # noqa: E402
 import measured_files  # noqa: E402
 import not_run  # noqa: E402
+import published_devices  # noqa: E402
 import dashboard_plan  # noqa: E402
 from dashboard_plan import (for_now_moment, for_now_until, tagged_lists, week_before, for_now_waits, for_now_rests,  # noqa: E402,F401
                             has_row, lists_with_rows, schedule_at, standing_or_changed, run_tag)
@@ -213,6 +214,7 @@ CLOUD_WEEK_TIMEOUT_S = 3600
 CLOUD_WEEK_VERDICTS = {0: "OK", 1: "REFUSED", 2: "CONFIG", 3: "HOLD", 4: "OK"}
 # --no-post: the post command is printed, never run (main() sets it)
 NO_POST = False
+TRIAL = False           # --trial: every SESSION.json of this firing says so
 # a retake's profile (`./bench profile`, scripts/why_slow/): a control run, then the row with profiling
 PROFILE_TIMEOUT_S = 3600
 LOG_DIR = os.path.join(ROOT, "logs", "dashboard-job")
@@ -5932,7 +5934,8 @@ def write_session(rel_path, payload):
     d = os.path.join(ROOT, rel_path)
     if not os.path.isdir(d):
         return
-    payload = dict(payload, schema="dashboard-job-session.v1", job="dashboard-v1", **({"pins": PINS_TAKEN[0]} if any(PINS_TAKEN) else {}))
+    payload = dict(payload, schema="dashboard-job-session.v1", job="dashboard-v1", **({"pins": PINS_TAKEN[0]} if any(PINS_TAKEN) else {}),
+                   **({"trial": True} if TRIAL else {}))
     with open(os.path.join(d, "SESSION.json"), "w") as fh:
         json.dump(payload, fh, indent=1, default=str)
     log(f"wrote {rel_path}/SESSION.json (admitted={payload.get('admitted')}, "
@@ -6364,6 +6367,8 @@ def owed_posts(key):
         elsewhere = other_repository.owed(ROOT, rel, len(until) > 1)
         if elsewhere is not None:
             return elsewhere and os.path.isdir(os.path.join(ROOT, rel))
+        if published_devices.trial_folder(os.path.join(ROOT, rel)):
+            return False
         exists = os.path.isfile if rel.startswith("results/school-maths/") else os.path.isdir
         return exists(os.path.join(ROOT, rel)) and not all(subprocess.run(
             ["git", "-C", ROOT, "ls-tree", "--name-only", rev, "--", rel], capture_output=True, text=True).stdout.strip() for rev in until)
@@ -11357,6 +11362,9 @@ def main():
     ap.add_argument("--no-post", action="store_true",
                     help="print the post command after a sitting that exits 0 and run nothing: no "
                          "check, commit, page or push (a person runs it after review)")
+    ap.add_argument("--trial", action="store_true",
+                    help="this list only tries the way: its SESSION.json says so, and no post, neither this one nor a later one, "
+                         "brings it to this repository's main (docs/dashboard-autopilot-v1.md)")
     ap.add_argument("--leftover", choices=sorted(HOST_RUNNERS), help=argparse.SUPPRESS)   # leftovers() alone calls this
     ap.add_argument("--release-by", metavar="HH:MM|none",
                     help="give the hold back by this local time (the first after this invocation began) "
@@ -11384,9 +11392,9 @@ def main():
         begin_on_main(args.only if args.evening_send else None)     # once: it starts this command again
     # the invocation's start: a sitting's release_by is the first after it (release_deadline)
     args.started_at = datetime.datetime.now()
-    global HOLD_KEEPER, NO_POST, SEND_LIMIT, NO_SEND, LINE_PREVIEW
+    global HOLD_KEEPER, NO_POST, SEND_LIMIT, NO_SEND, LINE_PREVIEW, TRIAL
     HOLD_KEEPER = args.hold_held_by
-    NO_POST = args.no_post
+    NO_POST, TRIAL = args.no_post, args.trial
 
     try:
         schedule = json.load(open(args.schedule))
@@ -11573,7 +11581,7 @@ def main():
                     try:
                         queue_sittings(schedule, report, dry=args.dry_run,
                                        flags=[f for f, on in (("--no-post", args.no_post), ("--no-retake", args.no_retake),
-                                                             ("--no-page-commit", args.no_page_commit)) if on]
+                                                             ("--no-page-commit", args.no_page_commit), ("--trial", args.trial)) if on]
                                        + (["--post-page-out", args.post_page_out] if args.post_page_out else []))
                     finally:
                         _unlock(".job.lock.queue")
