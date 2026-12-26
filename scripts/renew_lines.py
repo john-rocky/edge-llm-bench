@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Renew the tables used to compare runtimes, from this checkout's records.
+"""Renew the tables used to compare runtimes, from this checkout's records, and add the addresses of the new model files.
 
 With --check, leave the files alone and exit 1 for a missing line or one
 more than a tenth too narrow. Exit 2 if a step failed.
@@ -16,19 +16,24 @@ import subprocess
 import sys
 import tempfile
 
+import public_files
+
 ROOT = Path(__file__).resolve().parents[1]
 SYSTEMS = "methodology/device-systems.tsv"
 LINES = ("devices/conditions-differ.tsv", "devices/collapsed-replies.tsv", "devices/sittings-differ.json",
          "methodology/widths.tsv", "scripts/data/memory_moves.json", "scripts/data/version_moves.json")
-TABLES = (SYSTEMS, *LINES)
+ADDRESSES = "models/public-files.tsv"     # an order needs both files in reach of every reader, so a new file needs its line
+ASK_S = 300         # for all questions about them: what has no answer by then is asked the next time
+TABLES = (SYSTEMS, *LINES, ADDRESSES)
 UNCHANGED = "No lines or orders changed."
 # Tables of what was seen, without a limit. The last day of a system changes every night and moves no count.
-SEEN = {"collapsed-replies.tsv": "campaign device runtime release model_id model_file task", "device-systems.tsv": "platform device first_day os_version os_build security_patch gpu_driver"}
+SEEN = {"collapsed-replies.tsv": "campaign device runtime release model_id model_file task", "device-systems.tsv": "platform device first_day os_version os_build security_patch gpu_driver",
+        "public-files.tsv": "repository file sha256 revision run_as"}
 
 
-def run(root, script, *args):
+def run(root, script, *args, limit=None):
     result = subprocess.run([sys.executable, "-B", root / "scripts" / script, *args], cwd=root,
-                            capture_output=True, text=True, encoding="utf-8")
+                            capture_output=True, text=True, encoding="utf-8", timeout=limit)
     # count_conditions asks for review with 3, after writing both tables.
     if result.returncode and not (script == "count_conditions.py" and result.returncode == 3):
         last = (result.stderr.strip() or result.stdout.strip() or "no details").splitlines()[-1]
@@ -63,8 +68,14 @@ def prepare(work, folder):
     """Each counter reads the files of the preceding step, including at import time."""
     for component in ("scripts", "methodology", "devices"):
         shutil.copytree(ROOT / component, work / component, ignore=shutil.ignore_patterns("__pycache__", "*.local.json"))
-    for name in ("android", "models", "matrices", "ops", "prompts", "environment.lock.json", "schema"):
+    for name in ("android", "matrices", "ops", "prompts", "environment.lock.json", "schema"):
         (work / name).symlink_to(ROOT / name, target_is_directory=(ROOT / name).is_dir())
+    (work / "models").mkdir()
+    for path in (ROOT / "models").iterdir():
+        if path.name == Path(ADDRESSES).name:
+            shutil.copyfile(path, work / ADDRESSES)
+        else:
+            (work / "models" / path.name).symlink_to(path, target_is_directory=path.is_dir())
     results = work / "results"
     summary = results / "summary"
     summary.mkdir(parents=True)
@@ -223,7 +234,12 @@ def renew(work, check, morning=False, folder=None):
     if not prepare(work, folder):
         print(UNCHANGED)
         return 0
-    before = orders(work)
+    before, said = orders(work), []
+    if not folder and not check:
+        try:
+            said = run(work, "public_files.py", "--add-open", "--summary", work / "results/summary/device-runs.csv", limit=ASK_S).splitlines()
+        except (RuntimeError, subprocess.TimeoutExpired):     # the other tables do not wait for the network, and the fault may name a repository
+            said = [public_files.WAITS]
     if not folder:
         # The counts keep the time before and after an update apart, so they need a line for every device and system.
         systems, fresh = work / SYSTEMS, work / "device-systems.tsv"
@@ -257,6 +273,7 @@ def renew(work, check, morning=False, folder=None):
         notes.append(f"and {len(changes) - 10} more orders")
     if not check:
         install(files)
+    notes.extend(said)
     if morning:
         print(" ".join(notes))
     else:

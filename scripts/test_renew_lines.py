@@ -1,26 +1,29 @@
 """A new night can take away a lead without changing either displayed number."""
 import contextlib
+import csv
 import datetime
+import http.server
 import json
 from pathlib import Path
 import shutil
 import subprocess
 import sys
 import tempfile
+import threading
 import unittest
 from unittest import mock
 
 import renew_lines as lines
 
 
-def night(root, day, speed, runtime="litert-lm", device="FIXTURE-MAC"):
+def night(root, day, speed, runtime="litert-lm", device="FIXTURE-MAC", model=None):
     date = f"2026-12-{day:02d}"
     folder = root / "results" / "raw" / (date + "-night") / "app-path"
     folder.mkdir(parents=True, exist_ok=True)
     for i in range(4):
         record = dict(runtime=runtime, device=dict(systemName="macOS", modelIdentifier=device, systemVersion="16"),
                       timestamp=f"{date}T01:0{i}:00Z", engineVersion="v1", task="long-context-1024-gen256",
-                      model=dict(id="litert-community/Qwen3-1.7B", file="Qwen3-1.7B_dynamic_wi4b32_afp32.litertlm"),
+                      model=model or dict(id="litert-community/Qwen3-1.7B", file="Qwen3-1.7B_dynamic_wi4b32_afp32.litertlm"),
                       conditions=dict(contextTokens=2048), outputSample="On-device AI runs on a phone and works offline.",
                       metrics=dict(coldRun=i == 0, promptTokenCount=1355, generatedTokenCount=256, decodeTokensPerSecond=speed,
                                    promptTokensPerSecond=100, harnessStamp="cli+litert-cap-engine"))
@@ -114,6 +117,79 @@ class Renew(unittest.TestCase):
         summary()
         self.assertIn("Lost lead for MLX", self.command("--results", results))
         self.assertEqual(before, self.tables())
+
+    def test_a_new_file_gets_its_address_only_from_an_open_repository(self):
+        """Nobody writes the address of a new file down by hand. A repository that is private, asks for a login or has another content stays unnamed."""
+        repos = {"org/open": {"private": False, "gated": False}, "org/click": {"private": False, "gated": "auto"},
+                 "org/asks": {"private": False, "gated": "manual"}, "org/hidden": {"private": True, "gated": False},
+                 "org/other": {"private": False, "gated": False}, "org/no-day": {"private": False, "gated": False}, "zoo/slow": {"private": False, "gated": False}}
+        sums = {repo: f"{n:064x}" for n, repo in enumerate([*repos, "org/gone", "org/my own", "own-export/mine"], 1)}
+        asked, wait = [], threading.Event()
+
+        class Hub(http.server.BaseHTTPRequestHandler):
+            def do_GET(self):
+                asked.append((self.path, self.headers.get("Authorization")))
+                repo, _, rest = self.path.removeprefix("/api/models/").partition("/tree/")
+                sha = "f" * 64 if repo == "org/other" else sums.get(repo)
+                last = {} if repo == "org/no-day" else dict(lastCommit=dict(id="a" * 40, date="2026-12-01T00:00:00Z"))
+                body = [dict(path="model.litertlm", lfs=dict(oid=sha), **last)] if rest else repos.get(repo)
+                if repo == "zoo/slow":
+                    wait.wait(60)
+                self.send_response(200 if repo in repos and "/commits/" not in self.path else 404)
+                with contextlib.suppress(BrokenPipeError):      # who asked has gone
+                    self.end_headers()
+                    self.wfile.write(json.dumps(body).encode())
+
+            def log_message(self, *args):
+                pass
+
+        hub = http.server.ThreadingHTTPServer(("127.0.0.1", 0), Hub)
+        threading.Thread(target=hub.serve_forever, daemon=True).start()
+        self.addCleanup(hub.server_close)
+        self.addCleanup(hub.shutdown)
+        self.addCleanup(wait.set)
+        script = self.root / "scripts/public_files.py"
+        script.write_text(script.read_text().replace('"https://huggingface.co/api/models/"', f'"http://127.0.0.1:{hub.server_port}/api/models/"'))
+        renewal = self.root / "scripts/renew_lines.py"      # the last repository answers too late: what stood before it counts
+        renewal.write_text(renewal.read_text().replace("ASK_S = 300", "ASK_S = 8"))
+        for n, (repo, sha) in enumerate(sums.items()):
+            night(self.root, 10 + n, 100, model=dict(id=repo, file="model.litertlm", sha256=sha))
+        (self.root / "models").unlink()
+        shutil.copytree(lines.ROOT / "models", self.root / "models")
+        table = self.root / lines.ADDRESSES
+        table.write_text(table.read_text().removesuffix("\n"))      # somebody's editor left the last line without its end
+        was = table.read_text().splitlines()
+        self.command("--check", code=1)
+        self.assertEqual((asked, table.read_text().splitlines()), ([], was))
+        report = self.command()
+        now = table.read_text().splitlines()
+        self.assertEqual([x for x in now if x in was], was)
+        new = [x.split("\t") for x in now if x not in was]
+        self.assertEqual(new, [[sums["org/open"], "model.litertlm", "org/open", "a" * 40, "2026-12-01", "1", "-", "sha256", *["-"] * 7]])
+        self.assertIn("public-files.tsv  1 new", report)
+        self.assertIn("Some addresses of new model files wait for the next renewal.", report)
+        wait.set()          # the next morning it answers in time
+        self.assertIn("8 files of new numbers without an open address", self.command())
+        now = table.read_text().splitlines()
+        self.assertEqual([x for x in now if x in was], was)
+        self.assertEqual([x.split("\t")[2] for x in now if x not in was], ["org/open", "zoo/slow"])
+        self.assertFalse([name for name in sums if name not in ("org/open", "zoo/slow") and name in report + table.read_text()])
+        self.assertEqual({login for _, login in asked}, {None})
+        self.assertFalse([path for path, _ in asked if "own-export" in path or "my own" in path or "my%20own" in path or "/commits/" in path])
+        sys.path.insert(0, str(self.root / "scripts"))
+        self.addCleanup(sys.path.pop, 0)
+        import public_files
+        public_files.write(self.root / "sorted.tsv", [x for some in public_files.load(str(table))[1].values() for x in some])
+        self.assertEqual((self.root / "sorted.tsv").read_text().splitlines(), now)      # each line stands where the hand's --refresh puts it
+
+        hub.shutdown()      # without the Hub, the other tables are renewed all the same
+        script.write_text(script.read_text().replace("for wait in (2, 5, 20, 60, 60, 0)", "for wait in (0, 0)").replace(f":{hub.server_port}/", ":9/"))
+        night(self.root, 20, 40)
+        report = self.command()
+        self.assertIn("Some addresses of new model files wait for the next renewal.", report)
+        self.assertIn("wider", report)
+        self.assertNotIn("org/", report)
+        self.assertEqual(table.read_text().splitlines(), now)
 
     def test_failure(self):
         before = self.tables()

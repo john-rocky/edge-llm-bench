@@ -4,6 +4,7 @@
   python3 scripts/public_files.py --check              # files that a stored number ran and that have no line and no address in the lists named below (exit 1)
   python3 scripts/public_files.py --refresh            # ask the Hugging Face Hub about them and write their lines, and see which files it has replaced
   python3 scripts/public_files.py --refresh OWNER/NAME # about one repository
+  python3 scripts/public_files.py --add-open           # only add lines, for the files of new numbers that a repository open to everybody has
 
 An order between two numbers needs both files in reach of any reader (methodology/fairness-rules.md, public-file-rule), for every
 runtime alike. The table has a line for each content of a file that a stored number ran, for the content that --refresh found in its place under the same name, and for
@@ -33,6 +34,7 @@ import concurrent.futures
 import csv
 import functools
 import glob
+import io
 import json
 import os
 import re
@@ -54,6 +56,8 @@ REPLACED = "an older file; its repository has a newer one under the same name"
 NO_SUMS = "name and day: its repository shows no sums without a login"
 OURS = ("own-export", "litert-local")      # the owners that our records give to files of our own; --refresh writes these lines as grade 3
 NO_HUB_NAME = ("core-ai",)                 # ids that say nothing of where the file is: their lines are written by hand
+AT_ONCE = 60        # lines that one --add-open writes at most
+WAITS = "Some addresses of new model files wait for the next renewal."
 
 
 def named_file(model_file):
@@ -405,6 +409,48 @@ def lines_of(repo, wanted, found):
     return out
 
 
+def open_lines(files):
+    """The lines, one repository after the other, of the files that stand under their sha256 in a repository that everybody can open, without a login or a
+    click on a licence. files: [(model id, file, sha256, first day)] without a line. A file that has left the main branch, and one that not everybody can
+    get, are left out without a word: the name of such a repository may not be public. None = a repository gave no answer."""
+    groups = {}
+    for model_id, name, sha, _ in files:
+        repo = repository(model_id)
+        if re.fullmatch("[0-9a-f]{64}", sha) and re.fullmatch(r"[A-Za-z0-9][\w.-]*/[A-Za-z0-9][\w.-]*", repo, re.ASCII) and repo.split("/")[0] not in OURS + NO_HUB_NAME:
+            groups.setdefault(repo, {})[sha] = name
+    for repo, wanted in sorted(groups.items()):
+        there = {}
+        try:
+            info, _ = _get(HUB + repo)
+            contents = _contents(repo, "main", expand=True) if info and info.get("private") is False and info.get("gated") is False else ()
+        except SystemExit:      # the others are asked all the same
+            yield None
+            continue
+        for path, sha, since, revision in contents:
+            if sha in wanted and since and revision and (sha not in there or _named(repo, wanted[sha], path)):      # the record's own name of two
+                there[sha] = dict(dict.fromkeys(COLUMNS, "-"), sha256=sha, file=path, repository=repo, revision=revision, since=since, grade="1", known_by="sha256")
+        yield list(there.values())
+
+
+def put_in(path, new):
+    """Write lines into their places. Every line that stands there stays as it is, and a reader finds the old or the new table, never half of one."""
+    place = lambda x: (x["repository"].lower(), x["file"].lower(), x["since"], x["sha256"])    # noqa: E731 - as write() sorts
+    with open(path, encoding="utf-8", newline="") as fh:
+        head, *lines = fh
+    if lines and not lines[-1].endswith("\n"):
+        lines[-1] += "\n"
+    if len(list(csv.DictReader(lines, COLUMNS, delimiter="\t"))) != len(lines):
+        raise Broken(f"{path}: a blank line, or a line break inside a cell")
+    for x in new:
+        said = io.StringIO()
+        csv.DictWriter(said, COLUMNS, delimiter="\t", lineterminator="\n").writerow(x)
+        at = next((n for n, there in enumerate(csv.DictReader(lines, COLUMNS, delimiter="\t")) if place(there) > place(x)), len(lines))
+        lines.insert(at, said.getvalue())
+    with open(path + ".new", "w", encoding="utf-8", newline="") as fh:
+        fh.write("".join([head, *lines]))
+    os.replace(path + ".new", path)
+
+
 def put_since(lines, contents):
     """Lines for the contents that a repository has today in the place of those in its lines. contents: _contents(repo, "main", expand=True)."""
     out = []
@@ -436,10 +482,11 @@ def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--check", action="store_true")
     ap.add_argument("--refresh", nargs="?", const="", metavar="OWNER/NAME")
+    ap.add_argument("--add-open", action="store_true")
     ap.add_argument("--summary", default=os.path.join(ROOT, "results", "summary", "device-runs.csv"))
     args = ap.parse_args(argv)
-    if args.check == (args.refresh is not None):
-        ap.error("one of --check and --refresh")
+    if [args.check, args.refresh is not None, args.add_open].count(True) != 1:
+        ap.error("one of --check, --refresh and --add-open")
     files = ran(args.summary)
     missing = [(*k, day) for k, day in sorted(files.items()) if not os.path.exists(TABLE) or find(*k, day) is None]
     if args.check:
@@ -451,6 +498,19 @@ def main(argv=None):
               + (f" or, {by_list} of them, an address in models/tracked-models.json or matrices/" if by_list else ""))
         return 1 if unknown else 0
     old = [x for some in load(TABLE)[1].values() for x in some] if os.path.exists(TABLE) else []
+    if args.add_open:
+        wanted, done, waits = [m for m in missing if m[2] not in listed(ROOT)], set(), False
+        for new in open_lines(wanted):
+            waits |= new is None
+            if new := (new or [])[:AT_ONCE - len(done)]:
+                put_in(TABLE, new)
+                done |= {x["sha256"] for x in new}
+        left = len({m[:3] for m in wanted if m[2] not in done})
+        if waits:
+            print(WAITS)
+        elif left:
+            print(f"{left} file{'s' * (left > 1)} of new numbers without an open address")
+        return 0
     groups = {}
     for m in missing if not args.refresh else [(*k, day) for k, day in files.items() if repository(k[0]) == args.refresh]:
         if m[0].split("/")[0] not in NO_HUB_NAME:
