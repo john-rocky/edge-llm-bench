@@ -338,6 +338,9 @@ def build(version, root=ROOT, work=None):
             named = mac_program.versions(products / "engine-pins.json").get(LLAMA)
             if named != version or mac_build.sha256(products / LIBRARY) != its["library_sha256"]:
                 raise Stop(f"the build has another llama.cpp than the release's own binary (it names {named})")
+        listed = program.parent / "Package.resolved"
+        if listed.is_file() and mac_build.agree(products / "Package.resolved", listed) and mac_build.code(checkout, listed) == pinned["code"]:
+            said = {**said, "code": pinned["code"]}     # how many unused packages Xcode lists does not make it another program
         differs = mac_build.differs(said, pinned)
         if differs:
             raise Stop(f"the new program differs from the pinned one in {', '.join(differs)}: run {mac_build.RECIPE}, "

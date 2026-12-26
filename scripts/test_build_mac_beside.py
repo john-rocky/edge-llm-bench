@@ -78,8 +78,10 @@ plist.write_bytes(plistlib.dumps({"DTXcodeBuild": os.environ.get("FAKE_XCODE", "
     "llama.cpp": {"version": tag, "artifact": os.environ.get("FAKE_ARTIFACT", f"llama-{tag}-xcframework.zip")}}))
 if os.environ.get("FAKE_LIST"):     # the list holds every package at first, and only what is used once the packages lie there
     listed, packages = app / "BenchmarkApp.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved", products.parents[2] / "SourcePackages"
-    pins = [pin for pin in json.loads(listed.read_text())["pins"] if pin["identity"] != "unused"]
-    listed.write_text(json.dumps({"pins": pins + [{"identity": "unused", "state": {"revision": "4" * 40}}] * (not packages.is_dir()), "version": 3}))
+    pins, how = [pin for pin in json.loads(listed.read_text())["pins"] if pin["identity"] != "unused"], os.environ["FAKE_LIST"]
+    if how == "other":
+        pins[-1]["state"] = {"revision": "5" * 40, "version": "1.0.1"}
+    listed.write_text(json.dumps({"pins": pins + [{"identity": "unused", "state": {"revision": "4" * 40}}] * (how != "1" or not packages.is_dir()), "version": 3}))
     packages.mkdir(exist_ok=True)
 if os.environ.get("FAKE_EDIT"):
     (app / "Sources/A.swift").write_text("edited while it was built")
@@ -367,6 +369,15 @@ class Build(Repo):
                     self.assertEqual((code, err, len(builds)), (0, "", times))
                     self.assertEqual(mac_build.differs(mac_build.read(Path(folder) / "yardstick"), pinned), [])
                     self.assertEqual(sorted(mac_build.resolved(Path(folder) / "Package.resolved")), ["mlx-swift", "mlx-swift-lm", "swift-tokenizer"])
+            shutil.rmtree(mac_program.own_builds("b13642", self.root)[0][0])
+            for how, status in ("whole", 0), ("other", 1):       # a package that nothing uses is in neither program; another version of one is a difference
+                with self.subTest(how=how), patch.dict(os.environ, {"FAKE_LIST": how}):
+                    code, folder, err = self.build("b13642")
+                    self.assertEqual((code, "differs from the pinned one in the benchmark's own code" in err), (status, bool(status)), err)
+                    if not status:
+                        said = mac_build.read(Path(folder) / "yardstick")
+                        self.assertEqual((mac_build.differs(said, pinned), len(mac_build.resolved(Path(folder) / "Package.resolved"))), ([], 4))
+                        shutil.rmtree(folder)
         with self.subTest("a list that moves with every build"), patch.object(mac_build, "read", lambda program, real=mac_build.read:
                                                                               {} if ".build-" in str(program) else real(program)):
             code, _, err = self.build("0.33.1")

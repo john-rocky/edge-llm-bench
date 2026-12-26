@@ -63,6 +63,13 @@ def resolved(path):
     return states
 
 
+def agree(one, other):
+    """Do two lists of packages name the same state for every package that both have, MLX aside? What a program uses stands in the list it was
+    built from. Two programs of the same code use the same packages, so one that stands in a single list is in neither program."""
+    one, other = resolved(one), resolved(other)
+    return all(one[name] == other[name] for name in one.keys() & other.keys() if name not in MLX)
+
+
 def code(root=ROOT, packages=None):
     """The hash of what this checkout puts into the program besides MLX: the sources, the build script, the project
     file without its two MLX versions, the other packages at their versions (packages: the Package.resolved that says them),
