@@ -652,6 +652,18 @@ def iphone_turns(rows):
         yield opts.get("turns") if opts.get("sampler") or len(modes[key]) > 1 else None
 
 
+def one_token(rt, mid, task, opts):
+    """What the weekly lists say of a row that has LiteRT-LM read one repeated token with a mixture of experts (model_list.asks_one_token), else "". A copy of
+    this file can run alone, without the list of models; then nobody knows."""
+    if rt != "litert-lm" or not NATIVE_TASK.match(task) or "native-prompt" in opts:
+        return ""
+    try:
+        import model_list
+    except ImportError:
+        return ""
+    return model_list.ONE_TOKEN if model_list.asks_one_token(rt, mid, task, opts) else ""
+
+
 def validate_file(path, catalog=None, require_anchor=False, schedule_path=DEFAULT_SCHEDULE, *, mac_week=None, fragment=False):
     errors, warnings = [], []
     devices = None  # schedule.json devices, read at the first exclude-on= row
@@ -685,6 +697,8 @@ def validate_file(path, catalog=None, require_anchor=False, schedule_path=DEFAUL
                 opts.get("backend") == "cpu" or rt in ("executorch", "onnxruntime-genai"))
             if cpu_text:
                 rests.append((where, mid, int(opts.get("cool-wait", 0))))
+            if said := one_token(rt, mid, task, opts):
+                warnings.append(f"{where}: {said}")       # a warning: an earlier list runs again as it was, and its numbers say so
             if "cool-wait" in opts and not cpu_text and not (
                     plat == "ios" and rt in ("litert-lm", "mlx-swift", "llama.cpp") and NATIVE_TASK.match(task)):
                 errors.append(f"{where}: cool-wait= is for ios CPU text rows and for ios litert-lm / mlx-swift / "

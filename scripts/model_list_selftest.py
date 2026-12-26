@@ -648,6 +648,9 @@ def text_cases() -> None:
             f"mac litert-lm {experts} short-chat runs=4", row.format(experts, ""), row.format("org/plain", " file=x_moe.litertlm"))) + "\n")
         eq([e.split(": ")[0] for e in ml.without_text(Path(temp) / "matrices")], ["matrices/rungs/a.cells:7", "matrices/rungs/a.cells:8"],
            "a list that asks a mixture of experts for the repeated token is named, with its line")
+        errors, warnings = ml.validate_cells.validate_file(str(Path(temp) / "matrices/rungs/a.cells"))
+        eq([w.rpartition("/")[2] for w in warnings], [f"a.cells:{n}: {ml.ONE_TOKEN}" for n in (7, 8)], "the check of one list warns in the same words")
+        eq([e for e in errors if "token" in e], [], "and refuses none: an earlier list can run again")
         (Path(temp) / "matrices/rungs/a.cells").write_text(row.format("zai-org/GLM-4.7-Flash", "") + "\n" + row.format("google/gemma-4-E2B-it", "") + "\n")
         eq([e.split(": ")[0] for e in ml.without_text(Path(temp) / "matrices")], ["matrices/rungs/a.cells:1"], "also one whose name does not say it")
     task = "native-benchmark-1024x256"

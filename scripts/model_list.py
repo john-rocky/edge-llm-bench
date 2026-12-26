@@ -1137,19 +1137,25 @@ def native_prompt(runtime, task, ref, experts=None):
         TEXT_FOR_ALL or (mixture_of_experts(ref) if experts is None else experts > 1)) else []
 
 
-def without_text(folder: Path) -> list[str]:
-    """The rows of all lists in a folder that ask LiteRT-LM's fixed-length benchmark of a mixture of experts for the repeated token. A list that
-    times both prompts (forms=two-prompts) is meant to."""
+ONE_TOKEN = "a mixture of experts reads one repeated token here: add native-prompt=text"
+
+
+def asks_one_token(runtime, model, task, opts) -> bool:
+    """Does this row of a list ask LiteRT-LM's fixed-length benchmark of a mixture of experts for the repeated token? A list that times both prompts
+    (forms=two-prompts) is meant to."""
     from render_leaderboard import mixture_of_experts
+    return (runtime == "litert-lm" and task.startswith("native-benchmark-") and opts.get("native-prompt") != "text" and opts.get("forms") != "two-prompts"
+            and mixture_of_experts(f"{model}/{opts.get('file', '')}".rstrip("/")))
+
+
+def without_text(folder: Path) -> list[str]:
+    """The rows of all lists in a folder that ask for the repeated token (asks_one_token)."""
     found = []
     for path in sorted(folder.rglob("*.cells")):
         for number, line in enumerate(path.read_text().splitlines(), 1):
             words = line.partition("#")[0].split()
-            if len(words) < 4 or words[1] != "litert-lm" or not words[3].startswith("native-benchmark-"):
-                continue
-            file = next((w[5:] for w in words[4:] if w.startswith("file=")), "")
-            if mixture_of_experts(f"{words[2]}/{file}".rstrip("/")) and not {"native-prompt=text", "forms=two-prompts"} & set(words):
-                found.append(f"{path.relative_to(folder.parent)}:{number}: a mixture of experts reads one repeated token here: add native-prompt=text")
+            if len(words) >= 4 and asks_one_token(*words[1:4], dict(w.split("=", 1) for w in words[4:] if "=" in w)):
+                found.append(f"{path.relative_to(folder.parent)}:{number}: {ONE_TOKEN}")
     return found
 
 
