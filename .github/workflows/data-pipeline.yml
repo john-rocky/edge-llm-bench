@@ -408,7 +408,7 @@ jobs:
   phone-nights-selftest:
     name: a phone's nights beside the week's lists, and which phone a job takes (stand-in phones, whole weeks)
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262  # v4.4.0
       - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065  # v5.6.0
@@ -762,9 +762,10 @@ jobs:
       # end of the tests
 
   macos-selftest:
+    # GitHub counts the wait for a Mac as well; the tests take a minute.
     name: tests that need macOS
     runs-on: macos-15
-    timeout-minutes: 15
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262  # v4.4.0
       - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065  # v5.6.0

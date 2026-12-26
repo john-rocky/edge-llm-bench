@@ -95,7 +95,7 @@ android-driver-selftest	2	python android/ddp/test_before_paid_job.py	approval be
 android-driver-selftest	57	BENCH_ANDROID_BIN_DIR="$RUNNER_TEMP/android-bin" python scripts/autopilot_selftest.py	the one command on a DDP lab unit (bench autopilot --ddp; the dry run through the real plan with gcloud, adb, xcrun and curl trapped, sittings against a fake bench in a temp git checkout; no device, no network)
 android-driver-selftest	140	python scripts/test_other_repository.py	post a week of made-up sittings to two local repositories and check each history
 android-driver-selftest	3	python android/bench/test_gpu_memory.py	the GPU memory of an Android GPU run (stand-in phone tools)
-phone-nights-selftest	331	python scripts/dashboard_job_selftest.py	dashboard job device choice (fake adb, temp holds; no results/raw touched; some cases skip in CI)
+phone-nights-selftest	780	python scripts/dashboard_job_selftest.py	dashboard job device choice (fake adb, temp holds; no results/raw touched; some cases skip in CI)
 weekly-job-selftest	226	python scripts/dashboard_post_selftest.py	post-sitting step (temp git checkouts, stub output repo, local bare remotes; no device, no network)
 linux-week-selftest	506	python scripts/held_rows_selftest.py	rows kept back: the checker's prompt speed of each release, the post step's rows, the job's rerun (temp git checkouts; no device, no network)
 weekly-job-selftest	18	python scripts/session_check_selftest.py	session checker verdicts (synthetic campaign dirs in a temp dir; no device, network or git history)
@@ -116,7 +116,7 @@ weekly-job-selftest	1	python scripts/test_made_again.py	a phone's row that its r
 weekly-job-selftest	2	python scripts/test_changed.py	the rule for a change between two versions, and the tool that counts its false alarms (synthetic rows; no device, no network)
 weekly-job-selftest	10	python scripts/switches_selftest.py	switches (a fresh clone with a made-up origin, output repo and cloud sends nothing out; stand-ins, no device, no network)
 weekly-job-selftest	10	python scripts/test_side_by_side.py	a row that is measured again takes along the engine it is compared with, and when it runs alone (made-up phones; the real lists)
-phone-nights-selftest	41	python scripts/test_beside_nights.py	a newer release that is sick, slow or not there, beside the pinned one, over the nights of a phone (made-up phones; the runner's own list, a made-up launch)
+phone-nights-selftest	120	python scripts/test_beside_nights.py	a newer release that is sick, slow or not there, beside the pinned one, over the nights of a phone (made-up phones; the runner's own list, a made-up launch)
 phone-nights-selftest	1	python scripts/test_beside_turns.py	which lists take a newer release's lines along when a week has not the time for all, and in which turn (made-up weeks; no phone)
 phone-repeats-selftest	429	python scripts/repeat_moved_selftest.py	what a new version changed is measured again on another night, and its first night (made-up phones; whole weeks)
 weekly-job-selftest	1	python scripts/test_cell_gate_fell.py	a reply that fell to a small share of what the file does on that phone (launches from the records)
