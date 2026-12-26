@@ -6355,6 +6355,17 @@
        "record": "results/answer-check/2026-12-22/mlx-swift__mlx-community_Qwen3.5-2B-4bit__cpu.json"
       }
      }
+    },
+    {
+     "runtime": "llama.cpp",
+     "repo": "unsloth/Qwen3.5-2B-GGUF",
+     "file": "Qwen3.5-2B-Q4_K_M.gguf",
+     "revision": "802854bfd388ed92748de119df31327962811548",
+     "sha256": "aaf42c8b7c3cab2bf3d69c355048d4a0ee9973d48f16c731c0520ee914699223",
+     "shards": 1,
+     "bytes": 1280835840,
+     "set": null,
+     "mac_front": true
     }
    ],
    "sets": {
@@ -6438,7 +6449,33 @@
      "ref": "litert-community/Qwen3.5-2B/Qwen3.5-2B_int8_fp16_gpu_composite_v0200.litertlm",
      "why": "its card names it for the GPU of an Android phone; the weights of the _int8_gpu_composite_v0200 file, computed in 16 bits where the others ask for 32"
     }
-   ]
+   ],
+   "fastest": {
+    "llama.cpp": {
+     "ref": "unsloth/Qwen3.5-2B-GGUF/Qwen3.5-2B-Q4_K_M.gguf",
+     "sha256": "aaf42c8b7c3cab2bf3d69c355048d4a0ee9973d48f16c731c0520ee914699223",
+     "previous": "unsloth/Qwen3.5-2B-GGUF/Qwen3.5-2B-Q8_0.gguf",
+     "task": "long-context-1024-gen256",
+     "seconds": 1.988977,
+     "previous_seconds": null,
+     "device": "Mac16,9",
+     "runs": [
+      "2026-12-26-dashboard-v1-m4max-qwen35-three-mac"
+     ]
+    },
+    "mlx-swift": {
+     "ref": "mlx-community/Qwen3.5-2B-4bit",
+     "sha256": "1614e0f497ec2300a1f36c326ca845a98e5da134f37c23e8ba39e4da69f754a8",
+     "previous": "mlx-community/Qwen3.5-2B-8bit",
+     "task": "long-context-1024-gen256",
+     "seconds": 1.12336,
+     "previous_seconds": null,
+     "device": "Mac16,9",
+     "runs": [
+      "2026-12-26-dashboard-v1-m4max-qwen35-three-mac"
+     ]
+    }
+   }
   },
   {
    "id": "minitranslator-2b",
@@ -10256,26 +10293,6 @@
      "shards": 1,
      "bytes": 2399256576,
      "set": "w4",
-     "earlier": {
-      "runtime": "litert-lm",
-      "repo": "litert-community/Qwen3.5-4B",
-      "file": "Qwen3.5-4B_mixed_int4_fp16_gpu_composite_v0200.litertlm",
-      "revision": "5335f3f9af0fe301a6582246fe3a680c5c3d5abd",
-      "sha256": "edf14464839660206b1604dbaa6ca500fc7c88c63e5a070f9ea248aa1458ffc0",
-      "shards": 1,
-      "bytes": 2698231808,
-      "set": "w4h8",
-      "answers": {
-       "cpu": {
-        "result": "pass",
-        "right": 4,
-        "usable": true,
-        "on": "Linux x86_64",
-        "date": "2026-12-23",
-        "record": "results/answer-check/2026-12-23/litert-lm__litert-community_Qwen3.5-4B_Qwen3.5-4B_mixed_int4_fp16_gpu_composite_v0200.litertlm__cpu.json"
-       }
-      }
-     },
      "answers": {
       "cpu": {
        "result": "pass",
@@ -10561,6 +10578,17 @@
        "record": "results/answer-check/2026-12-20/mlx-swift__mlboydaisuke_Qwen3.5-4B-MLX-w4h8__gpu.json"
       }
      }
+    },
+    {
+     "runtime": "llama.cpp",
+     "repo": "unsloth/Qwen3.5-4B-GGUF",
+     "file": "Qwen3.5-4B-Q4_K_M.gguf",
+     "revision": "720bb031aae5488eae5d6a78768e6d826662b2ae",
+     "sha256": "00fe7986ff5f6b463e62455821146049db6f9313603938a70800d1fb69ef11a4",
+     "shards": 1,
+     "bytes": 2740937888,
+     "set": null,
+     "mac_front": true
     }
    ],
    "sets": {
@@ -10647,7 +10675,7 @@
    "lighter_since": {
     "4b9aaa7d3179f77419e75e6ab5d47f698bd274c6db1687c1dd188a24bc8e8ff5": "2026-12-25",
     "5a0e4e044d62e9bd8bd179d36f4087e347a763233600c261ffab4bcb56b4c5a0": "2026-12-25",
-    "50bdbc9196d24b427e8b36175bec357dcb5200986f331f5ecd77ded009c187ef": "2026-12-25"
+    "50bdbc9196d24b427e8b36175bec357dcb5200986f331f5ecd77ded009c187ef": null
    }
   },
   {

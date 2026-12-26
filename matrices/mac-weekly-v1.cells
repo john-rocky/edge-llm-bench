@@ -439,20 +439,20 @@ mac mlx-swift mlx-community/gemma-4-e4b-it-4bit short-chat runs=4 cooldown=60 co
 mac litert-lm litert-community/gemma-4-E4B-it-litert-lm/gemma-4-E4B-it-gpu short-chat runs=4 cooldown=60 context-tokens=2048
 mac llama.cpp unsloth/gemma-4-E4B-it-qat-GGUF/gemma-4-E4B-it-qat-UD-Q4_K_XL short-chat runs=4 cooldown=60 context-tokens=2048
 
-# --- Qwen3.5 2B w8 ---
-# From a Mac with 8 GB, 6.7 GB of files:
-#   litert-community/Qwen3.5-2B/Qwen3.5-2B_int8_gpu_composite_v0200.litertlm revision 2ae0bcc00a9a
-#   unsloth/Qwen3.5-2B-GGUF/Qwen3.5-2B-Q8_0.gguf revision f6d5376be1ed
-#   mlx-community/Qwen3.5-2B-8bit revision 562fb8ea19bb
+# --- Qwen3.5 2B ---
+# From a Mac with 8 GB, 5.0 GB of files:
+#   litert-community/Qwen3.5-2B/Qwen3.5-2B_int8_gpu_composite_v0200.litertlm revision 2ae0bcc00a9a (body INT8 per channel; embedding INT8 per channel)
+#   unsloth/Qwen3.5-2B-GGUF/Qwen3.5-2B-Q4_K_M.gguf revision 802854bfd388 (body Q4_K, Q5_K, Q6_K; embedding Q6_K)
+#   mlx-community/Qwen3.5-2B-4bit revision 674aaa7240b9 (body 4-bit group 64; embedding 4-bit group 64)
 mac litert-lm litert-community/Qwen3.5-2B/Qwen3.5-2B_int8_gpu_composite_v0200 native-benchmark-1024x256 runs=4 cooldown=60 context-tokens=2048
-mac llama.cpp unsloth/Qwen3.5-2B-GGUF/Qwen3.5-2B-Q8_0 native-benchmark-1024x256 runs=4 cooldown=60 context-tokens=2048
-mac mlx-swift mlx-community/Qwen3.5-2B-8bit native-benchmark-1024x256 runs=4 cooldown=60 context-tokens=2048
-mac llama.cpp unsloth/Qwen3.5-2B-GGUF/Qwen3.5-2B-Q8_0 long-context-1024-gen256 runs=4 cooldown=60 context-tokens=2048
-mac mlx-swift mlx-community/Qwen3.5-2B-8bit long-context-1024-gen256 runs=4 cooldown=60 context-tokens=2048
+mac llama.cpp unsloth/Qwen3.5-2B-GGUF/Q4_K_M native-benchmark-1024x256 runs=4 cooldown=60 context-tokens=2048
+mac mlx-swift mlx-community/Qwen3.5-2B-4bit native-benchmark-1024x256 runs=4 cooldown=60 context-tokens=2048
+mac llama.cpp unsloth/Qwen3.5-2B-GGUF/Q4_K_M long-context-1024-gen256 runs=4 cooldown=60 context-tokens=2048
+mac mlx-swift mlx-community/Qwen3.5-2B-4bit long-context-1024-gen256 runs=4 cooldown=60 context-tokens=2048
 mac litert-lm litert-community/Qwen3.5-2B/Qwen3.5-2B_int8_gpu_composite_v0200 long-context-1024-gen256 runs=4 cooldown=60 context-tokens=2048
-mac mlx-swift mlx-community/Qwen3.5-2B-8bit short-chat runs=4 cooldown=60 context-tokens=2048
+mac mlx-swift mlx-community/Qwen3.5-2B-4bit short-chat runs=4 cooldown=60 context-tokens=2048
 mac litert-lm litert-community/Qwen3.5-2B/Qwen3.5-2B_int8_gpu_composite_v0200 short-chat runs=4 cooldown=60 context-tokens=2048
-mac llama.cpp unsloth/Qwen3.5-2B-GGUF/Qwen3.5-2B-Q8_0 short-chat runs=4 cooldown=60 context-tokens=2048
+mac llama.cpp unsloth/Qwen3.5-2B-GGUF/Q4_K_M short-chat runs=4 cooldown=60 context-tokens=2048
 
 # --- LFM2.5-1.2B-Thinking w4h8 ---
 # From a Mac with 8 GB, 2.3 GB of files:
