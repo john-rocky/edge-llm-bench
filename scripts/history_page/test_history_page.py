@@ -8226,6 +8226,43 @@ class HistoryPage(unittest.TestCase):
         found = standings.visible_marks(standings.now(row), "decode_tps")
         self.assertNotIn("measured on different days", [pair[0] for pair in (found.note, found.days) if pair])
 
+    def sets_of_a_mac(self, *sets):
+        """sets: (day of December, how many cores other programs took, (runtime, version, speed, is it LiteRT-LM's older way?) ...) -> (the data, {runtime: day of its number in the row})."""
+        arms, mlx = {"LiteRT-LM": "litert-lm", "llama.cpp": "llama.cpp", "MLX": "mlx-swift"}, unittest.mock.patch.dict(FILES, {"mlx-swift": ("Qwen/Qwen3-0.6B-MLX-4bit", "", "int4")})
+        for n, (day, cores, *rows) in enumerate(sets):
+            rows = [
+                (arms[name], version, speed, 10 * speed, {"busyCoresBeforeLaunch": cores, **({} if older or name != "LiteRT-LM" else {"way": judge.prompt_clock.ONE_ENGINE})})
+                for name, version, speed, older in rows]
+            with mlx:
+                self.results.session(f"2026-12-{day}", rows, run=f"{n:04d}", tag=f"set{n}", platform="mac", device="m4max", phone={"modelIdentifier": "Mac16,9", "systemName": "macOS", "ddp": None})
+        data = news.compute(records.read(self.results.path))
+        row, = next(iter(data["tables"].values()))
+        return data, {rt.split(" (")[0]: int((line["stands"] or line)["current"]["captured"][-2:]) for rt, line in row["cells"].items()}
+
+    LITERT, LLAMA, MLX = ("LiteRT-LM", "v0.21.0", 100, False), ("llama.cpp", "b13500", 60, False), ("MLX", "v1.0.0", 90, False)
+
+    def test_the_line_below_a_row_names_what_keeps_the_newer_set_out(self):
+        """The newer set has every runtime of the row, too. It ran one of them in the older way."""
+        data, days = self.sets_of_a_mac(("20", 0, self.LITERT, self.LLAMA), ("22", 0, (*self.LITERT[:3], True), self.LLAMA))
+        self.assertEqual(days, {"LiteRT-LM": 20, "llama.cpp": 20})
+        self.assertIn("The row does not take its numbers from there: LiteRT-LM ran there in an older way than today&#x27;s programs do.</p>", page_module.render(data))
+        self.fresh()
+        data, days = self.sets_of_a_mac(("20", 0, self.LITERT, self.LLAMA), ("22", 0, self.LLAMA))
+        self.assertEqual(days, {"LiteRT-LM": 20, "llama.cpp": 20})
+        self.assertIn("from there: LiteRT-LM gave no number there with the file and the release of this row.</p>", page_module.render(data))
+
+    def test_a_set_that_is_out_says_what_its_runtime_did_there(self):
+        """The words come from the test that keeps the set out."""
+        self.sets_of_a_mac(("18", 0, ("LiteRT-LM", "v0.20.0", 99, False)), ("20", 0, self.LITERT), ("22", 0, (*self.LITERT[:3], True)))
+        self.results.session("2026-12-23", [("litert-lm", "v0.21.0", 100, 1000, {"way": judge.prompt_clock.ONE_ENGINE})], run="0009", tag="short", runs=1, platform="mac",
+                             device="m4max", phone={"modelIdentifier": "Mac16,9", "systemName": "macOS", "ddp": None})
+        line, = news.compute(records.read(self.results.path))["lines"]
+        front = next(p for p in line["every"] if p["captured"] == "2026-12-20")
+        sets, out = judge._stand_ins(front, line["every"], "")
+        self.assertEqual([p["captured"] for p in sets.values()], ["2026-12-20"])
+        self.assertEqual({folder[8:10]: why for folder, why in out.items()}, {"18": "ran another release there", "22": judge.OLDER_WAY,
+                                                                             "23": "made fewer launches or passes there than a number takes"})
+
     def test_the_function_reads_plain_points(self):
         """Another page can ask it with points of its own. It changes none of them."""
         data, *_ = self.days_of((10, {"LiteRT-LM": 60, "llama.cpp": 80}), (20, {"LiteRT-LM": 50}))

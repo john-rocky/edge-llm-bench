@@ -42,7 +42,7 @@ Where no set has them all, the row starts from the newest set with LiteRT-LM and
 two fastest), or else from the set with the most of them. Every other runtime takes its number from the newest set beside one of these.
 A pair without a set in common keeps its numbers. A row with numbers of different days says so, with every runtime that it shows, in the rows of
 other files too.
-A number that leaves the row stays in the model's entry with its day. `python3 scripts/row_sets.py` counts these cases,
+A number that leaves the row stays in the model's entry with its day and the reason why its set is not used. `python3 scripts/row_sets.py` counts these cases,
 and `--pairs` lists the files that need a run in turns.
 
 [Files described as tests](../models/public-files.tsv) appear only under **Other files of these models**.

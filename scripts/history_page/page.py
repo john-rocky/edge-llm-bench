@@ -2453,7 +2453,7 @@ def reasons_block(row):
 
 
 def left_block(row):
-    """The numbers of the same file and version that do not stand in the row, because another set of runs has the other runtimes too."""
+    """The numbers of the same file and version that do not stand in the row, and what kept their set of runs out (render_leaderboard.one_set)."""
     shown, out = {rt: line.get("stands") or line for rt, line in row["cells"].items()}, []
     for rt, line in sorted(shown.items()):
         if not line.get("left"):
@@ -2463,7 +2463,7 @@ def left_block(row):
         speeds = [f"{METRIC[m][0].lower()} {number(m, value)} {METRIC[m][2]}" for m in (*reversed(S.SPEEDS), "ttft_ms") if (value := S.printed(left, m)[0])]
         far = [METRIC[m][0].lower() for m in S.far_metrics(line)]
         out.append(f"<p>{esc(rt)}: the numbers of this row are of {day(now['captured'])}, from the set of runs that has {esc(listing(beside))} too. The set of {day(left['captured'])} "
-                   f"(<code>{esc(left['sitting'])}</code>) gave {esc(', '.join(speeds))}."
+                   f"(<code>{esc(left['sitting'])}</code>) gave {esc(', '.join(speeds))}. The row does not take its numbers from there: {esc(line['why_left'])}."
                    + (f" That is too far from the {esc(listing(far))} of this row for a verdict to rest on one set. The files need another run in turns." if far else "") + "</p>")
     return "".join(out)
 

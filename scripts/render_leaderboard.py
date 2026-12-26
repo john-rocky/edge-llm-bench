@@ -996,7 +996,7 @@ def front_file(plat, task, lines, failed, identity, last=()):
                           if seconds[k] < seconds[first]]
 
 
-RowSet = collections.namedtuple("RowSet", "points apart")
+RowSet = collections.namedtuple("RowSet", "points apart why")
 
 
 def one_set(plat, task, lines, since=""):
@@ -1004,39 +1004,57 @@ def one_set(plat, task, lines, since=""):
     lines: {column: (the point in front, all points of its file)}, after front_file has chosen the file. A point is one set of runs of one release (standings.make_point) and
     needs `sitting`, `engine`, `time`, `captured`, `arm`, `decode_tps`, `rows` and `a`. since: the first day of the window that the caller shows; an older set counts for no column but
     where its number is in front already.
-    -> RowSet(points, apart). points: {column: the point that gives its numbers}, of the file and the release in front.
+    -> RowSet(points, apart, why). points: {column: the point that gives its numbers}, of the file and the release in front.
     All from the newest set that has every column of one processor. Where none has, the base is the newest set with LiteRT-LM and the fastest other runtime (without LiteRT-LM: the two
     fastest runtimes), else the one with the most columns. Every other column takes its newest set beside one of the base, and where there is none it keeps its number.
     A set counts for a column where the rules allow an order between its number and another one there (_may_have_order).
-    apart: [(column, column, have they a set in common?)], the pairs of two runtimes whose numbers are still of two sets."""
-    points, apart, places = {k: front for k, (front, _) in lines.items()}, [], {}
+    apart: [(column, column, have they a set in common?)], the pairs of two runtimes whose numbers are still of two sets.
+    why: {column: why the set of its number in front does not give the row its numbers}, of the columns that take another number. The columns' names stand in these words."""
+    points, apart, why, places = {k: front for k, (front, _) in lines.items()}, [], {}, {}
     for k, front in points.items():
         if front["decode_tps"]:
             places.setdefault(place(plat, front["arm"]), []).append(k)
     for keys in places.values():
         if len({points[k]["sitting"] for k in keys}) > 1:
-            columns = {k: _stand_ins(*lines[k], since) for k in keys}
-            found, common = _of_one_set(plat, task, columns, {k: points[k] for k in keys})
+            found, common, said = _of_one_set(plat, task, {k: _stand_ins(*lines[k], since) for k in keys}, {k: points[k] for k in keys})
             points.update(found)
+            why.update(said)
             apart += [(k, o, common(k, o)) for k, o in itertools.combinations(keys, 2)
                       if runtime_name(points[k]["arm"]) != runtime_name(points[o]["arm"]) and points[k]["sitting"] != points[o]["sitting"]]
-    return RowSet(points, apart)
+    return RowSet(points, apart, why)
 
 
 def _stand_ins(front, points, since):
-    """{set of runs: point} of the points of a file that may give the numbers of its row: the one in front and the other full ones of its release that are still in use. A number that was measured
-    again for a reason never comes back."""
+    """({set of runs: point}, {set of runs: words}) of the points of a file: those that may give the numbers of its row, the one in front and the other full ones of its release that are still
+    in use, and what keeps each of the others out ("LiteRT-LM" ...). A number that was measured again for a reason never comes back."""
     rows, capped = [r for p in points if p["engine"] == front["engine"] for r in p["rows"]], on_lab_phone(front["rows"][0])
     full, program = other_sets(front["rows"], rows, capped), of_package(front["rows"][0])
-    used = {s[0]["campaign"] for s in _sets_in_use(rows, capped) if of_package(s[0]) == program}
-    return {front["sitting"]: front, **{
-        p["sitting"]: p for p in points if p["engine"] == front["engine"] and p["sitting"] != front["sitting"] and p["captured"] >= since and p["decode_tps"] and of_package(p["rows"][0]) == program
-        and p["sitting"] in full and p["sitting"] in used and (front["a"].get("before_repair") or not p["a"].get("before_repair"))
-        and (_of_two_versions(front["rows"]) or not _of_two_versions(p["rows"]))}}
+    replaced = {}
+    used, sets, out = {s[0]["campaign"] for s in _sets_in_use(rows, capped, replaced) if of_package(s[0]) == program}, {front["sitting"]: front}, {}
+    for p in points:
+        folder = p["sitting"]
+        if folder in sets:
+            continue
+        why = ("ran another release there" if p["engine"] != front["engine"] else
+               "gave no number there" if not p["decode_tps"] else
+               "ran there before the weeks that count" if p["captured"] < since else
+               "ran there from another package" if of_package(p["rows"][0]) != program else
+               replaced.get(folder, "was measured again since") if folder not in used else
+               "made fewer launches or passes there than a number takes" if not is_full_and_counted(p["rows"], capped) else
+               "ran there with another file or another setting" if folder not in full else
+               "ran there before a repair of its program" if p["a"].get("before_repair") and not front["a"].get("before_repair") else
+               "ran two releases in turns there" if _of_two_versions(p["rows"]) and not _of_two_versions(front["rows"]) else "")
+        if why:
+            out.setdefault(folder, why)
+        else:
+            sets[folder] = p
+    return sets, {folder: why for folder, why in out.items() if folder not in sets}
 
 
-def _of_one_set(plat, task, columns, front):
-    """-> ({column: point}, the function that says whether two columns have a set in common). columns: {column: _stand_ins}, all of one processor."""
+def _of_one_set(plat, task, stand_ins, front):
+    """-> ({column: point}, the function that says whether two columns have a set in common, {column: why the set of its number in front gives none}). stand_ins: {column: _stand_ins}, all of
+    one processor."""
+    columns, kept_out = ({k: found[i] for k, found in stand_ins.items()} for i in (0, 1))
     names, seen = {k: runtime_name(p["arm"]) for k, p in front.items()}, {}
 
     def alike(k, o, folder):
@@ -1061,7 +1079,21 @@ def _of_one_set(plat, task, columns, front):
     for k in columns:
         sets = [base] if k in there.get(base, ()) else [folder for folder in there if any(o != k and alike(k, o, folder) for o in there[base])]
         out[k] = columns[k][max(sets, key=when)] if sets else front[k]
-    return out, lambda k, o: any(alike(k, o, folder) for folder in there)
+
+    def why(k):
+        """In words, by the tests above: which of the runtimes beside this number have none in the other set that counts, and what keeps it out."""
+        left, shown = front[k]["sitting"], out[k]["sitting"]
+        beside = [o for o in columns if o != k and alike(k, o, shown)]
+        said = {}
+        for o in beside:
+            if not alike(k, o, left):
+                said.setdefault("have no order with it there by the rules" if left in columns[o] else kept_out[o].get(left, "gave no number there with the file and the release of this row"), []).append(str(o))
+        return "; ".join(f"{_and(who)} {what}" for what, who in said.items()) or "the set of this row has more of its runtimes"
+    return out, lambda k, o: any(alike(k, o, folder) for folder in there), {k: why(k) for k in columns if out[k] is not front[k]}
+
+
+def _and(names):
+    return " and ".join(filter(None, (", ".join(names[:-1]), names[-1])))
 
 
 def _may_have_order(plat, task, one, other):
@@ -4303,12 +4335,28 @@ def _without_fallen(sittings, include_cpu_capped=False):
             or not any(_same_engine_and_file(s, h) and _reads_later(s, include_cpu_capped) <= _reads_later(h, include_cpu_capped) for h in held)]
 
 
-def _sets_in_use(rows, include_cpu_capped=False):
+OLDER_WAY = "ran there in an older way than today's programs do"
+
+
+def _sets_in_use(rows, include_cpu_capped=False, out=None):
     """The sets of runs of a cell that may give its number, the newest first: those that latest_session chooses from. Out are the ones that another set has replaced: of
-    an older release, run in an older way, held back by the phone's clock, or cooled down or prepared like no other."""
-    rows = _with_an_answer(rows)
+    an older release, run in an older way, held back by the phone's clock, or cooled down or prepared like no other. out: a dict that takes {folder of a set that is out: what
+    its runtime did there, in words}."""
+    out = {} if out is None else out
+
+    def told(before, after, words):
+        left = {r["campaign"] for r in after}
+        for r in before:
+            if r["campaign"] not in left:
+                out.setdefault(r["campaign"], words)
+        return after
+
+    def kept(before, after, words):
+        told(itertools.chain(*before), list(itertools.chain(*after)), words)
+        return after
+    rows = told(rows, _with_an_answer(rows), "gave no number there")
     way = min(map(_mlx_way, rows))
-    rows = [r for r in rows if _mlx_way(r) == way]
+    rows = told(rows, [r for r in rows if _mlx_way(r) == way], OLDER_WAY)
     rows = [r for r in rows if not newer_than_pin(r)] or rows
     releases = {e: n for e in {r["engine_version"] for r in rows} if (n := _release_numbers(e))}
     if releases:
@@ -4317,21 +4365,22 @@ def _sets_in_use(rows, include_cpu_capped=False):
 
     sets = _sets(rows, include_cpu_capped)
     if any(map(expert_text_prompt, rows)):      # of one release a mixture of experts shows its text prompt, from an older set too; the other models keep the usual rules
-        sets = _prompt_that_stands([s for s in sets if text_prompt(s[0])], [s for s in sets if not text_prompt(s[0])], include_cpu_capped)
+        sets = kept(sets, _prompt_that_stands([s for s in sets if text_prompt(s[0])], [s for s in sets if not text_prompt(s[0])], include_cpu_capped), "read another kind of prompt there")
     # The first reply of an Android launch never replaces a later reply of the same release.
     # An opaque version has no release number, so its name has to match.
     due = [s for s in sets if s[0].get("platform") == "android" and _later_pass_due(s)]
     if due:
         ran = {r["engine_version"] for s in due for r in s}
-        sets = [s for s in sets if _reads_warm("android", s[0]["task"] or "", {"warm_n": sum(r["cold_run"] == "False" for r in s),
-                                                                              "second_pass_due": _later_pass_due(s)})
-                or not releases and ran.isdisjoint(r["engine_version"] for r in s)]
-    sets = _without_older_way(sets, include_cpu_capped)
-    sets = _without_fallen(_without_built(_without_cooled(sets, include_cpu_capped), include_cpu_capped), include_cpu_capped)
+        sets = kept(sets, [s for s in sets if _reads_warm("android", s[0]["task"] or "", {"warm_n": sum(r["cold_run"] == "False" for r in s),
+                                                                                          "second_pass_due": _later_pass_due(s)})
+                           or not releases and ran.isdisjoint(r["engine_version"] for r in s)], "made only the first pass after each start there")
+    for without, words in ((_without_older_way, OLDER_WAY), (_without_cooled, "waited there until the phone was cool"), (_without_built, "built its file cache at every start there"),
+                           (_without_fallen, "ran there while the phone lowered its clock")):
+        sets = kept(sets, without(sets, include_cpu_capped), words)
     if any(of_package(s[0]) for s in sets):
         full = {of_package(s[0]) for s in sets if of_package(s[0]) and is_full_and_counted(s, include_cpu_capped)}
         preferred = next((mode for mode in ("on", "off") if mode in full), "")
-        sets = [s for s in sets if of_package(s[0]) == preferred] or sets
+        sets = kept(sets, [s for s in sets if of_package(s[0]) == preferred] or sets, "ran there from another package")
     return sets
 
 

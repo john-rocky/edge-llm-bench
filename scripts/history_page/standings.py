@@ -853,7 +853,7 @@ def _take_one_set(platform, task, cells, among, since):
         # The set was judged to have the file in front, also where its records do not hold the checksum. The words about that file stay with it.
         point = dict(point, sha256=point["sha256"] or left["sha256"], a={**point["a"], **{k: left["a"][k] for k in ("other_file", "replaced") if k in left["a"]}})
         # What is said of the number that left is no word about this one
-        moved = dict(line, current=point, left=left, again={}, files={},
+        moved = dict(line, current=point, left=left, why_left=found.why[rt], again={}, files={},
                      steps={m: [x for x in steps if x["point"]["sitting"] == point["sitting"] or x["past"] and x["point"]["time"] < point["time"]] for m, steps in line.get("steps", {}).items()})
         cells[rt] = {**(dict(cells[rt], stands=moved) if cells[rt]["stands"] else moved), "measured": cells[rt]}
     return found.apart
