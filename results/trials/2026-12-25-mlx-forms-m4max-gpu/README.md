@@ -27,7 +27,7 @@ Mac with an M4 Max (Mac16,9), 128 GB, macOS 27.0, 2026-12-25, 05:31 to 05:55 JST
 | | E | 2.287, 2.291 | 151.3, 151.1 | 2.526, 2.527 | 148.8, 149.0 |
 
 - With the variable the Swift package does the whole task of Gemma 4 26B A4B in 5 and 6 % less time, and no reply is slower. So its rows on this Mac run with it, as those of Gemma 4 E2B do.
-- MLX 0.33.0 takes 2 and 3 % less time than 0.32.5 with the variable on Gemma 4 26B A4B, and is within 1 % on the other three models.
+- MLX 0.33.0 takes 2 and 3 % less time than 0.32.5 with the variable on Gemma 4 26B A4B, and is within 1.1 % on the other three models.
 - Two launches a setting, forwards and then backwards, 20 seconds of rest between them. A launch makes one whole pass that is not counted, then three; a number is the middle one of the three. `launches.tsv` has every launch; numbers 31 and 40 only brought a file into memory and left no record.
 - The load average before a launch was 2.0 to 5.6.
 - Models: [gemma-4-26b-a4b-it-4bit](https://huggingface.co/mlx-community/gemma-4-26b-a4b-it-4bit), [gemma-4-e2b-it-4bit](https://huggingface.co/mlx-community/gemma-4-e2b-it-4bit), [Qwen3-1.7B-4bit](https://huggingface.co/mlx-community/Qwen3-1.7B-4bit), [Qwen3-4B-4bit](https://huggingface.co/mlx-community/Qwen3-4B-4bit), all from `mlx-community`.
