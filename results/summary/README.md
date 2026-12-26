@@ -263,7 +263,8 @@ engine's own times for the prompt and the reply.
 text came far later than the first token (LiteRT-LM text tasks on the Mac and iPhone).
 `ttft_how`: `timed` = a clock stopped at the first token (or at the first text), `estimate` = nobody timed it.
 Without a timed call, LiteRT-LM reports the prompt time plus one mean decode step. Where the first step
-of the run is on record, `ttft_ms` is the prompt's time and that step; else it stays the engine's sum, an estimate, and
+of the run is on record, `ttft_ms` is the prompt's time and that step; else it is an estimate with a first step from other
+runs, chosen as for the prompt speed (`methodology/first-steps.tsv`; LiteRT-LM's own sum where nobody ever timed one), and
 `ttft_least_ms` and `ttft_most_ms` say how far it can be off (no `ttft_most_ms`: not known). `ttft_engine_ms`: the
 engine's sum on both kinds of row. Compare two versions of LiteRT-LM by that column: older ones have no first step on record.
 `reply_tps`: the steps after the first output token over the time of those steps, one rule for every runtime
