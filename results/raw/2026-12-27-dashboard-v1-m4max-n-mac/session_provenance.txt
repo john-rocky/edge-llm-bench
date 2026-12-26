@@ -1,0 +1,6 @@
+ProductName:		macOS
+ProductVersion:		27.0
+BuildVersion:		26A428
+session start 2026-12-27 07:56:59
+cells: matrices/dashboard-native-v1-mac.cells
+turns: gemma-4-e4b-forced rows=4 launches-per-row=2 gate=off
