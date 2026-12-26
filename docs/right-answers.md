@@ -139,7 +139,8 @@ MLX's file of Gemma 4 E4B has 5.15 GB. MLX files can only be counted on a Mac.
 Both start at 01:00 local time. Cron misses a start during sleep. On a
 logged-in Mac the launch agent can start on waking, even in the daytime.
 The budget runs from the start. With nothing missing the command prints
-`No counts missing.` and exits successfully. After a failure read
+`No counts missing.` and exits successfully. If none of the missing counts
+can run here, it gives the reasons and also exits successfully. After a failure read
 `~/answers.log` on Linux or `~/Library/Logs/edge-llm-bench/answers.log` on
 a Mac. The next run can use the saved replies. Counts stay in this checkout.
 To stop, delete the cron line or run `./bench answers --missing --remove-schedule`.

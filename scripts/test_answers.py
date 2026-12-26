@@ -535,6 +535,15 @@ class Answers(unittest.TestCase):
         self.command("--missing", "--hours", "0")
         self.assertEqual(len(self.prompts), 32)
 
+    def test_missing_with_no_eligible_file_is_a_success(self):
+        self.lines = [self.line(self.files[0])]
+        text = self.command("--missing", "--max-gb", "0.5")
+        self.assertIn("1 left out: larger than --max-gb 0.5", text)
+        self.assertIn("No missing count can run here.", text)
+        self.assertEqual(self.prompts, [])
+        with patch.object(answers, "installed", return_value=None):
+            self.assertIn("no selected file can run here", self.command("small", code=2))
+
     def test_missing_and_hours(self):
         big = self.file("llama.cpp", "Large-2B", "large")
         counted = self.file("litert-lm", "Small-1B", "counted")
@@ -552,7 +561,6 @@ class Answers(unittest.TestCase):
             text = self.command("--missing", "--runtime", "llama.cpp", "--dry-run")
             self.assertEqual([line.split(":")[0] for line in text.splitlines()], ["Small-1B, llama.cpp", "Large-2B, llama.cpp"])
             self.assertIn("No counts missing", self.command("--missing", "--runtime", "mlx-swift"))
-            self.command("--missing", "--max-gb", "0.5", code=2)
             self.command("--missing", "--hours", "0.1")
             self.assertFalse(self.prompts)
             self.cost = 10

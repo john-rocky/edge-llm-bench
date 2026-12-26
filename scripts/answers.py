@@ -600,6 +600,9 @@ def main(argv=None):
             files = selected(args)
         ready = list(plan(files, args))
         if not ready:
+            if args.missing:
+                print("No missing count can run here.")
+                return 0
             raise ValueError("no selected file can run here")
         if args.dry_run:
             return 0
