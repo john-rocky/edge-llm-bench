@@ -60,7 +60,9 @@
   "LiquidAI/LFM2.5-350M w4h8 mlx-swift": "not made, as the 4-bit GGUF and ExecuTorch files of the same model answered wrong (2026-12-20, 2026-12-21); a person may undo this",
   "nvidia/NVIDIA-Nemotron-Nano-9B-v2 w4h8 llama.cpp": "a GGUF made with llama.cpp b12986 does not load (tensor blk.1.ssm_in.weight not found, 2026-12-21)",
   "prism-ml/Ternary-Bonsai-2-2B-gguf": "the maker publishes only finished files of 2 bits and fewer: there are no weights to make a 4-bit file from",
-  "prism-ml/Ternary-Bonsai-2-9B-gguf": "the maker publishes only finished files of 2 bits and fewer: there are no weights to make a 4-bit file from"
+  "prism-ml/Ternary-Bonsai-2-9B-gguf": "the maker publishes only finished files of 2 bits and fewer: there are no weights to make a 4-bit file from",
+  "google/gemma-3-270m-it": "a made file needs a Notice file, the agreement and its use restrictions beside it (Gemma Terms of Use, section 3.1): a person writes that card",
+  "nvidia/NVIDIA-Nemotron-3.5-Lightning-30B-A3B-BF16": "a made file needs a copy of the agreement and the notices of origin beside it (OpenMDW 1.1): a person writes that card"
  },
  "models": [
   {
@@ -16564,5 +16566,31 @@
    "weekly_round": false,
    "base_revision": "345d467b117d1fd5eda9b879a5988de9ae5f47a7"
   }
- ]
+ ],
+ "licence_readings": {
+  "google/gemma-3-270m-it": [
+   {
+    "tag": "gemma",
+    "file": null,
+    "sha256": null,
+    "texts": {},
+    "read": "2026-12-26",
+    "declared": null,
+    "note": "Gemma Terms of Use (last modified 2026-04-01), named under Terms of Use in the card at ac82b4e8, and the Gemma Prohibited Use Policy (last modified 2024-02-21) it takes in, both read whole on 2026-12-26 on ai.google.dev (sha256 of the page texts 1ec53783ee9ea186fbf02ec8cdffb038cb6656cabff801bb0949931fea86b461 and dbc7a1f2f21e824a20f7cc575a2e4072af50f1692be0854b65a20a4b32dcc13b): \"You may use, reproduce, modify, Distribute, perform or display\" the model under the terms, commercial use not excluded; nothing limits measuring. A copy that is passed on goes with the agreement, its use restrictions, a mark on changed files and a Notice file. The prohibited uses are harmful, unlawful or deceptive ones."
+   }
+  ],
+  "nvidia/nvidia-nemotron-3.5-lightning-30b-a3b-bf16": [
+   {
+    "tag": "other",
+    "file": "nvidia/NVIDIA-Nemotron-3.5-Lightning-30B-A3B-BF16/LICENSE",
+    "sha256": "d7c8a9e5d1896d0a9588319cc7b1433e64645ad6d9e55632c30b78d8c038c23b",
+    "texts": {
+     "LICENSE": "d7c8a9e5d1896d0a9588319cc7b1433e64645ad6d9e55632c30b78d8c038c23b"
+    },
+    "read": "2026-12-26",
+    "declared": null,
+    "note": "OpenMDW License Agreement, version 1.1, the LICENSE file at a9904d24, read whole on 2026-12-26: dealing in the model is permitted without restriction; a distribution keeps a copy of the agreement and the notices of origin; the rights end for whoever files a patent or copyright suit over the model materials, unless in answer to one brought first."
+   }
+  ]
+ }
 }
