@@ -212,7 +212,7 @@ def read_list(path, newest=False):
             continue
         item = items.setdefault(model["base"], Item(model))
         item.rows.append(row)
-        if "exclude" not in options(row) and all(f["model_id"] != mid for f in item.files):
+        if "exclude" not in options(row) and all((f["runtime"], f["model_id"]) != (runtime, mid) for f in item.files):
             item.files.append(selected)
             if held := mac_list.HELD.get(model_list.ref_of(file)):
                 item.needs[runtime] = held
@@ -221,6 +221,11 @@ def read_list(path, newest=False):
     for item in items.values():
         item.anchor = anchor_file if anchor_file and anchor_file not in item.files else None
     return anchor, list(items.values()), catalog
+
+
+def once(files):
+    """Each file once: the two packages of MLX, or a model and the anchor, can share one folder."""
+    return list({f["ref"]: f for f in files}.values())
 
 
 def without_python_mlx(items):
@@ -744,13 +749,13 @@ class Session:
 
     def model(self, item, job, anchor, catalog):
         """Every row of one model, from links to its checked files."""
-        # Both packages load the same folder format from the staged Hub cache.
-        files = [dict(f, runtime="mlx-swift") if f["runtime"] == "mlx-lm" else f for f in item.files]
         anchor_files = [item.anchor] if anchor and not self.session["mac"]["anchor"] else []
         anchor_files = [f for f in anchor_files if f]
         if away(anchor_files, self.say):    # as after an anchor row that gave no record
             anchor_files, self.session["mac"]["anchor"] = [], "none"
-        absent = compare.missing_models(files + anchor_files, None)
+        # Both packages load the same folder format from the staged Hub cache.
+        files = once([dict(f, runtime="mlx-swift") if f["runtime"] == "mlx-lm" else f for f in item.files + anchor_files])
+        absent = compare.missing_models(files, None)
         gone = away(absent, self.say)
         full = "" if gone else disk_short(item, absent)
         if reason := gone or full or fetch(absent, self.say):
@@ -759,13 +764,15 @@ class Session:
         queued = len(self.retries)
         models = self.work / f"models-{queued}"
         try:
-            compare.stage_models(models, files + anchor_files)
+            compare.stage_models(models, files)
         except (OSError, ValueError) as exc:    # every file is read once more here, and a disk can go meanwhile
             self.say(f"  {exc}")
             job.update(state="left", reason=away(item.files + anchor_files, self.say) or "a model file could not be read")
             run_mac_matrix.remove_staged(models)
             return
         try:
+            for f in item.files + anchor_files:     # some were staged as a copy
+                f["capture_sha256"] = f["sha256"]
             job["model_files"] = checked_model_files(item.files + anchor_files)
             self.save()
             env = runner_env(self.folder, models, catalog)
@@ -1122,7 +1129,7 @@ def cut(items, chosen, speed, tag="", measured=()):
         pinned = item.rows
         if tag and left and item.files:
             add_pairs(item, tag, lock, measured)
-        size, needs = sum(f["bytes"] for f in item.files), item.minutes() * speed
+        size, needs = sum(f["bytes"] for f in once(item.files)), item.minutes() * speed
         if needs > minutes and item.rows != pinned:     # the new release is left out before the model is
             item.rows = pinned
             needs = item.minutes() * speed
@@ -1201,7 +1208,7 @@ def plan(ctx, *, mac=None):
             anchor = item.anchor if not parts else None
             if anchor and away([anchor], ctx.log):
                 anchor = None
-            absent = [f for f in compare.missing_models(item.files, anchor) if f["ref"] not in counted]
+            absent = [f for f in compare.missing_models(once(item.files + ([anchor] if anchor else [])), None) if f["ref"] not in counted]
             counted.update(f["ref"] for f in absent)
             parts.append({"name": item.name, "rows": [row for row in item.rows if not item.why_not(row)],
                           "minutes": round(item.minutes(), 1), "most_minutes": round(TRIES * item.minutes(), 1),
@@ -1231,7 +1238,7 @@ def fetch_all(ctx):
         anchor = ""
         if first and away([first], ctx.log):
             first = None    # the night goes on without it
-        absent = compare.missing_models(item.files + ([first] if first else []), None)
+        absent = compare.missing_models(once(item.files + ([first] if first else [])), None)
         if reason := away(absent, ctx.log) or disk_short(item, absent) or fetch(absent, ctx.log):
             short.append(f"{item.name}: {reason}")
     return short

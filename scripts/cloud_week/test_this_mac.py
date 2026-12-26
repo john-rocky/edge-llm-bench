@@ -1448,6 +1448,31 @@ class CommandTest(WeekTest):
         self.assertEqual(code, 1, line)
         self.assertIn("run 0001: a part is missing: this-mac: no number for Qwen3-0.6B (SKIPPED mlx-lm ", line)
 
+    def test_both_packages_of_mlx_on_one_file_that_is_the_anchor_too(self):
+        """The model is the first of the session: its folder is the anchor's, and both packages load it."""
+        self.python_rows(ANCHOR, first=True)
+        with self.cells.open("a") as stream:
+            stream.write(f"mac mlx-swift {ANCHOR} native-benchmark-1024x256 runs=3\n")
+        code, line = self.command()
+        self.assertEqual(code, 1, line)
+        self.assertIn("this-mac: 2 rows ran and gave no number", line)      # the Python rows: this machine has no environment
+        folder, = (self.top / "results/raw").glob("*-cloud-week-this-mac-mac")
+        first = self.session(folder)["jobs"][0]
+        self.assertEqual((first["name"], first["state"]), ("Qwen3-0.6B", "complete"))
+        self.assertEqual([x["state"] for x in first["launches"]], ["failed", "failed", "measured"])
+        self.assertEqual(self.calls()[:2], [f"mlx-swift {ANCHOR}"] * 2)
+        self.assertEqual({(f["runtime"], f["model_id"]) for f in first["model_files"]}, {("mlx-lm", ANCHOR), ("mlx-swift", ANCHOR)})
+
+    def test_a_folder_that_both_packages_of_mlx_load_takes_its_room_once(self):
+        self.python_rows(ANCHOR)
+        with self.cells.open("a") as stream:
+            stream.write(f"mac mlx-swift {ANCHOR} native-benchmark-1024x256 runs=3\n")
+        item, = (one for one in this_mac.read_list(self.cells)[1] if any(f["runtime"] == "mlx-lm" for f in one.files))
+        size, = {f["bytes"] for f in item.files}
+        self.assertEqual(len(item.files), 2)
+        self.assertEqual(this_mac.cut([item], {"disk_gb": 1.5 * size / 1e9, "hours": 6}, 1), [])
+        self.assertEqual([name for name, _ in this_mac.cut([item], {"disk_gb": 0.9 * size / 1e9, "hours": 6}, 1)], ["Qwen3-0.6B"])
+
     def environment(self):
         return json.loads((this_mac.ROOT / "environment.lock.json").read_text())["arms"]["mlx-lm"]["mac"]
 
