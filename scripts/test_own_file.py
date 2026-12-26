@@ -117,14 +117,17 @@ class OwnFile(unittest.TestCase):
                 counts = stored.return_value
                 counts["mlx-swift"] = [count(PLAIN, "1111111111")]
                 for right, why in (("1111111111", ""), ("1111111110", ""), ("0000000000", "fewer right answers than MLX's")):
-                    counts[runtime] = [count(file, right)]
-                    words, out = read({"fast": fast})
-                    self.assertEqual(board.note_words(words["fast"]) if words else "", why)
-                    self.assertEqual(board.order("mac", LONG, out["fast"], rival), None if why else (0, board.AS_PUBLISHED))
+                    for more in ({}, {"room": 1024}):      # a file with less room was asked with the room it has
+                        counts[runtime] = [count(file, right, **more)]
+                        words, out = read({"fast": fast})
+                        self.assertEqual(board.note_words(words["fast"]) if words else "", why)
+                        self.assertEqual(board.order("mac", LONG, out["fast"], rival), None if why else (0, board.AS_PUBLISHED))
+                        if why:
+                            self.assertEqual("different room for a reply (this file 1024, 0 of 10 replies had not ended; MLX's 512, 0 of 10" in words["fast"], bool(more), words["fast"])
                 counts["mlx-swift"] = [count(PLAIN, "0000000000")]
                 counts[runtime] = [count(file, "1111111111")]
                 self.assertEqual(read({"fast": fast})[0], {})
-                for other in ({"questions": {"set": "other"}}, {"token_limit": 256}, {"room": 1024}):
+                for other in ({"questions": {"set": "other"}}, {"token_limit": 256}):
                     counts[runtime] = [count(file, "1111111111", **other)]
                     self.assertIn("fast", read({"fast": fast})[0])
                 counts[runtime] = [dict(count(file, "1111111111"), sha256="0" * 64)]

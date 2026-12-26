@@ -777,7 +777,10 @@ def _lighter_file(arm, a, size):
     if not mine or not theirs or mine["path"] == theirs["path"] or not right_answers.comparable(mine, theirs):
         return "a lighter file of this model than MLX's, whose right answers are not counted yet"
     one, two, p, _ = right_answers.gap(mine["right"], theirs["right"])
-    return "a lighter file of this model with fewer right answers than MLX's" if one < two and p < right_answers.RARE else ""
+    if one >= two or p >= right_answers.RARE:
+        return ""
+    room = right_answers.room_words(mine, theirs, ("this file", "MLX's"), right_answers.comparison_count(mine["right"], theirs["right"]))
+    return "a lighter file of this model with fewer right answers than MLX's" + (f": {room}" if room else "")
 
 
 def _task_seconds(plat, task, rows):

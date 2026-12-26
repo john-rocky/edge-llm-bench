@@ -275,12 +275,22 @@ class Answers(unittest.TestCase):
             self.assertEqual(self.prompts, [p for p, _ in self.pairs[:2]])
 
     def test_difference_uses_only_disagreements(self):
-        first = dict(ref="one", sha256="a" * 64, right="1" * 300)
-        second = dict(ref="two", sha256="b" * 64, right="1" * 294 + "000000")
+        first = dict(ref="one", sha256="a" * 64, right="1" * 300, token_limit=2048)
+        second = dict(ref="two", sha256="b" * 64, right="1" * 294 + "000000", token_limit=2048)
         with contextlib.redirect_stdout(io.StringIO()) as output:
             answers.differences([first, second])
         self.assertIn("p = 0.03125", output.getvalue())
         self.assertIn(asked.GAP_WORDS[0], output.getvalue())
+
+    def test_files_with_different_room_are_compared_and_the_line_says_so(self):
+        first = dict(ref="one", sha256="a" * 64, right="1" * 300, room="2,048 tokens for the prompt and the reply together", cut_replies=[7, 9], cut=2)
+        second = dict(ref="two", sha256="b" * 64, right="1" * 294 + "000000", token_limit=2048, cut_replies=[299], cut=1)
+        with contextlib.redirect_stdout(io.StringIO()) as output:
+            answers.differences([first, second])
+        self.assertIn("p = 0.03125", output.getvalue())
+        self.assertTrue(output.getvalue().endswith(
+            "; the files had different room for a reply (the first 2,048 tokens for the prompt and the reply together, 2 of 300 replies had not ended; "
+            "the second 2,048 tokens for the reply, 1 of 300 replies had not ended), and each count is what the file did under its own condition\n"), output.getvalue())
 
     def test_cannot_answer(self):
         with patch.object(self, "reply", return_value=("", False)):

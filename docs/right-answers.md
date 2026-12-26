@@ -22,14 +22,18 @@ looking at their first counts. Each question starts a new conversation.
 The prompt asks for the steps and a final line beginning with `####`.
 The program takes the most likely token each time and switches thinking
 off where it can. A reply cut at 2,048 tokens counts as wrong. Some files
-also have to fit the question into that space. The record says when.
+also have to fit the question into that space. The record and the results
+page say when.
 
 This checks the final number. It says nothing about whether the steps were
 sound, how well the file writes, or how fast it runs on another device.
-For two files with the same room, only questions that one alone got right
+Between two files, only questions that one alone got right
 can tell them apart. The results page's exact two-sided sign test uses all 1,319
 questions when both files have that count, and the first 300 otherwise.
 It calls a gap when the chance of a split that uneven or worse is below 5%.
+Files can have different room for a reply. The words about such a pair name
+both rooms and the replies that had not ended, because each count is what the
+file did under its own condition. Only room that the file itself sets counts.
 For comparisons with a whole-set count, a result with no gap gives a 95%
 interval for the difference in percentage points.
 
@@ -38,14 +42,14 @@ of the program, and of that version the count of all 1,319 questions.
 
 ## Right answers beside the speeds
 
-The results page shows a count even if no other file in the row has one.
+The results page shows every count, also one that no other file in the row can be compared with.
 On a wide screen the count sits under the reply speed. On a phone it sits beside the speeds.
 The line below a wide table counts the reply speeds that still lack a count.
 The same rule applies to the front file and the orders. Files first measured before
 2026-12-25 keep their place. For newer files, compare the bits read per weight for
 one reply token with the lightest tracked MLX file of the same model and size class.
 A lighter file waits for a count that is higher or shows no gap by the test above.
-Both files need the same room for a reply. A count of 300 or 1,319 questions serves.
+A count of 300 or 1,319 questions serves.
 A file at least as heavy can lead at once. So can a file without an MLX reference.
 
 Run `python3 scripts/front_files.py` to see which faster files are waiting and why.

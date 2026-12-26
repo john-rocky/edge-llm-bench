@@ -8172,7 +8172,7 @@ class ShortQuestions(unittest.TestCase):
                       "ggml-org/Qwen3-0.6B-GGUF/Qwen3-0.6B-Q4_0.gguf on Some CPU (CPU). "
                       "LiteRT-LM and llama.cpp: too close to tell apart. 1 question only LiteRT-LM had right, 2 only llama.cpp; if both were equally good, chance "
                       "alone would split them this unevenly about 100 times in 100 (exact McNemar test, p = 1). Replies that had not ended: LiteRT-LM 0, llama.cpp 0.", self.text)
-        self.assertIn("A reply that had not ended by itself within the room both programs had counts as wrong. The same file asked twice can differ by a few questions. The number read from each reply is stored with the count.", self.text)
+        self.assertIn("A reply that had not ended by itself within the room its file has, at most 2,048 tokens, counts as wrong. The same file asked twice can differ by a few questions. The number read from each reply is stored with the count.", self.text)
         self.assertIn("These counts compare these files, not the runtimes with every file.", self.text)
         self.assertIn('<div id="word-right-answers">', self.text)
         self.assertIn("School maths: 5 of 10 right, ten questions. Asked on 23 December 2026 on Linux x86_64, CPU, with LiteRT-LM 0.21.0.", self.text)
@@ -8313,6 +8313,19 @@ class ShortQuestions(unittest.TestCase):
         line["current"]["sha256"] = first
         self.assertEqual(asked.count(line)["right"], 8)
 
+    def test_a_file_with_less_room_keeps_its_count_beside_the_other(self):
+        """One file holds 2,048 tokens of the question and the reply together, the other one was given as many for the reply alone."""
+        room = "2,048 tokens for the prompt and the reply together"
+        self.count("litert-lm", "litert-lm 0.21.0", self.LITERT, "a" * 64, "1111100000", cut=2, room=room)
+        self.count("llama.cpp", "llama.cpp version: 1.2.0-dev (build 13368, commit 7b923e60a)", self.GGUF, "b" * 64, "0111111000", cut=1)
+        self.assertEqual(sorted(set(self.answers(*self.pair()))), ["5/10", "6/10"])
+        self.assertIn(f"2 of the 10 replies had not ended within {room}; they count as wrong", self.text)
+        self.assertIn("1 of the 10 replies had not ended within 2,048 tokens for the reply; they count as wrong", self.text)
+        self.assertIn(f"The files had different room for a reply (LiteRT-LM {room}, 2 of 10 replies had not ended; llama.cpp 2,048 tokens for the reply, 1 of 10 replies "
+                      "had not ended), and each count is what the file did under its own condition.", self.text)
+        self.assertIn(f"Replies that had not ended within {room}: 2.", self.text)
+        self.assertIn("Cut at the limit of 2,048 tokens: 1.", self.text)
+
     def test_one_count_under_two_names_is_one_count(self):
         """LiteRT-LM on the CPU and on the integrated GPU of a laptop, one file: asked once."""
         self.count("litert-lm", "litert-lm 0.21.0", self.LITERT, "a" * 64, "1111100000")
@@ -8348,10 +8361,15 @@ class ShortQuestions(unittest.TestCase):
             ("LiteRT-LM", "llama.cpp", "too close to tell apart"), ("LiteRT-LM", "MLX", "a gap that chance alone would rarely give"),
             ("llama.cpp", "MLX", "a gap that chance alone would rarely give")])
 
-    def test_counts_of_different_questions_are_not_put_side_by_side(self):
-        self.count("litert-lm", "litert-lm 0.21.0", self.LITERT, "a" * 64, "1111100000")
-        self.count("llama.cpp", "llama.cpp version: 1.2.0-dev (build 13368, commit 7b923e60a)", self.GGUF, "b" * 64, "0111111000", questions={"set": "others", "words": "x"})
-        self.assertEqual(self.answers(*self.pair()), [])
+    def test_counts_of_different_questions_or_limits_are_shown_and_not_compared(self):
+        self.results.session("2026-12-23", list(self.pair()), run="0001")
+        for other in ({"questions": {"set": "others", "words": "x"}}, {"token_limit": 1024}):
+            with self.subTest(other=other):
+                self.count("litert-lm", "litert-lm 0.21.0", self.LITERT, "a" * 64, "1111100000")
+                self.count("llama.cpp", "llama.cpp version: 1.2.0-dev (build 13368, commit 7b923e60a)", self.GGUF, "b" * 64, "0111111000", **other)
+                self.forget()
+                self.assertEqual(self.answers(), ["5/10", "6/10"])
+                self.assertNotIn("McNemar", self.text)
 
     def test_the_page_chooses_one_span_and_keeps_the_first_300_beside_speeds(self):
         lite = ("litert-lm", "litert-lm 0.21.0", self.LITERT, "a" * 64)

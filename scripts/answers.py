@@ -297,14 +297,12 @@ def summary(model, record):
 def differences(records):
     for a, b in itertools.combinations(records, 2):
         label = f"{a['ref']} ({a['sha256'][:12]}) vs {b['ref']} ({b['sha256'][:12]})"
-        if a.get("room") != b.get("room"):
-            print(f"{label}: different room for a reply")
-            continue
         n = asked.comparison_count(a["right"], b["right"])
         first, second, p, words = asked.gap(a["right"], b["right"])
         if p >= asked.RARE:
             words = asked.no_difference(first, second, n)
-        print(f"{label}: of {n:,} questions, {first} right only in the first, {second} only in the second, p = {p:.4g} — {words}")
+        room = asked.room_words(a, b, ("the first", "the second"), n)
+        print(f"{label}: of {n:,} questions, {first} right only in the first, {second} only in the second, p = {p:.4g} — {words}{room and '; ' + room}")
 
 
 def run(files, args, deadline, directory, history=None):

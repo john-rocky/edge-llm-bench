@@ -641,7 +641,7 @@ class Colours:
         where, cut = f"{runtime}, {row_label(row)}, {self.place[row['id']]}", one["cut"]
         if cut:
             self.words.setdefault(f"{cut} of {one['of']} replies cut at the limit", {})[row["id"], f" ({runtime})"] = None
-            END.reason(f"{cut} of the {one['of']} replies had not ended within the room both programs had; they count as wrong", where)
+            END.reason(f"{cut} of the {one['of']} replies had not ended within {asked.reply_room(one['record'])}; they count as wrong", where)
         for whole in one["notes"]:
             suffix = f" ({runtime})" if self.single else ""
             self.words.setdefault("right answers counted with " + " ".join(asked.version(one["record"])), {})[row["id"], suffix] = None
@@ -741,8 +741,7 @@ def answer_numbers(row, runtimes):
 
 def why_no_answers(line):
     """The note of a runtime that ran and has no number under the right answers."""
-    return ("These counts used different questions or reply limits. Each count stands in its entry." if asked.count(line) else
-            "Right answers: a file with this name was asked the 300 questions, but " + (
+    return ("Right answers: a file with this name was asked the 300 questions, but " + (
                 "its content (sha256) is not the one recorded for this row." if asked.contents_of(line) else "the record of this number does not say which content (sha256) it ran.")
             if asked.counted_by_name(line) else "Right answers: this file was not asked the 300 questions.")
 
@@ -770,6 +769,13 @@ def gap_words(one, two, first, second, p, words, n=None):
             f"split them this unevenly {'fewer than 1 time' if p < 0.01 else 'about ' + plural(round(p * 100), 'time')} in 100 (exact McNemar test, p = {p:.2g}).")
 
 
+def pair_room(one, two, counts):
+    """The sentence behind the words about two counts whose files had different room for a reply, else ""."""
+    records = [counts[rt]["record"] for rt in (one, two)]
+    words = asked.room_words(*records, (one, two), asked.comparison_count(*(r["right"] for r in records)))
+    return f" {sentence(words)}" if words else ""
+
+
 def counted_files(data):
     """For the last section: which files the counts of 300 are of, and whether their distance is more than chance; one sentence group a model."""
     out = {}
@@ -783,7 +789,7 @@ def counted_files(data):
             cut = ", ".join(f"{listing(names)} {counts[names[0]]['cut']}" for names in each)
             right = {rt: one["record"]["right"] for rt, one in counts.items()}
             extended = any(asked.is_full(one["record"]) for one in counts.values())
-            sure = " ".join(gap_words(one, two, *found, asked.comparison_count(right[one], right[two]) if extended else None)
+            sure = " ".join(gap_words(one, two, *found, asked.comparison_count(right[one], right[two]) if extended else None) + pair_room(one, two, counts)
                             for one, two, found in gaps(counts))
             out.setdefault(tuple(sorted(counts[names[0]]["record"]["path"] for names in each)),
                            f"{row_label(row)}: {files}. {sure} Replies that had not ended: {cut}.")
@@ -936,7 +942,7 @@ def meaning(data):
         out.append(f"<h3>{heading}: whose files, and how sure a distance is</h3><ul>" + "".join(f"<li>{esc(text)}</li>" for text in files) + "</ul>"
                    "<p>These counts compare these files, not the runtimes with every file. The answer is the number directly behind the last "
                    "“####”, or the result of a calculation there. Without one it is the number in the last \\boxed{}, and without that the last "
-                   "number of the reply. A reply that had not ended by itself within the room both programs had counts as wrong. The same file asked "
+                   "number of the reply. A reply that had not ended by itself within the room its file has, at most 2,048 tokens, counts as wrong. The same file asked "
                    "twice can differ by a few questions. The number read from each reply is stored with the count. "
                    f"{rule}</p>")
     few = sorted(digest.cases(data), key=data["order"].row)
@@ -2454,7 +2460,8 @@ def asked_facts(line):
             prefix = "the first 300 questions of the GSM8K test set"
             total = f"{record['right'].count('1'):,} right on {record['questions']['words']}. "
         out.append(esc(f"{MATHS}: {one['right']} of {one['of']} right, {prefix}. {total}{asked_when(record)} {record['how']} "
-                       f"Cut at the limit of {record['token_limit']:,} tokens: {record['cut']}. " + " ".join(map(sentence, one["notes"])))
+                       + (f"Replies that had not ended within {record['room']}: {record['cut']}. " if record.get("room") else
+                          f"Cut at the limit of {record['token_limit']:,} tokens: {record['cut']}. ") + " ".join(map(sentence, one["notes"])))
                    + f" Record: <code>{esc(record['path'])}</code>.")
     if asked.stored():
         said = asked.of(line)

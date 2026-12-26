@@ -54,12 +54,30 @@ def newest(contents):
 
 
 def comparable(one, two):
-    """Were two files asked the same questions with the same token limit and room for a reply?"""
-    if any(one.get(key) != two.get(key) for key in ("token_limit", "room")):
+    """Were two files asked the same questions with the same token limit? A file that holds less than the limit is asked with the room it has."""
+    if one.get("token_limit") != two.get("token_limit"):
         return False
     if is_full(one) == is_full(two):
         return one.get("questions") == two.get("questions")
     return all(r.get("questions") == _maths().question_info(len(r["right"])) for r in (one, two))
+
+
+def reply_room(record):
+    """The room a reply had: "2,048 tokens for the reply", or less where the file itself sets it."""
+    return record.get("room") or f"{record['token_limit']:,} tokens for the reply"
+
+
+def not_ended(record, n):
+    """How many of the first n replies had not ended by themselves."""
+    return sum(i < n for i in record["cut_replies"]) if "cut_replies" in record else record.get("cut", 0)
+
+
+def room_words(one, two, names, n):
+    """For the words about two counts whose files had different room for a reply: both rooms, and the replies that had not ended."""
+    if reply_room(one) == reply_room(two):
+        return ""
+    each = "; ".join(f"{name} {reply_room(r)}, {not_ended(r, n)} of {n:,} replies had not ended" for name, r in zip(names, (one, two)))
+    return f"the files had different room for a reply ({each}), and each count is what the file did under its own condition"
 
 
 def comparison_count(one, two):
