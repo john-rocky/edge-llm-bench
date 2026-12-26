@@ -904,7 +904,7 @@ def front_changes(data):
                 names = [S.file_title(x) for x in (old["cells"][rt], line)]
                 if names[0] == names[1] or one["sha256"] and one["sha256"] == two["sha256"]:
                     continue
-                out[id(line)] = f"The front file of {rt} {_row_where(data, row)} changed from {names[0]} to {names[1]}."
+                out[id(S.own_number(line))] = f"The front file of {rt} {_row_where(data, row)} changed from {names[0]} to {names[1]}."
     return out
 
 
@@ -1313,7 +1313,7 @@ def falls(data):
         def side(p):
             return {"engine": p["engine"], "value": S.regression_value(p, metric), "day": p["captured"], "sitting": p["sitting"]}
         place = [line["device"], line["arm"], new["model_id"], line["file"], line["task"], line["context"], metric]
-        c = {**step, "row": f["row"], "line": line, "runtime": next(rt for rt, one in f["row"]["cells"].items() if one is line)}
+        c = {**step, "row": f["row"], "line": line, "runtime": next(rt for rt, one in f["row"]["cells"].items() if S.own_number(one) is line)}
         out.append({"id": " | ".join(map(str, (*place, f["older"], f["told"]))),
                     **dict(zip(("device", "arm", "model_id", "file", "task", "context", "metric"), place)),
                     "device_name": _plain_name(data, line["device"]), "device_key": (folder.sessions.get(new["sitting"]) or {}).get("device_key"),

@@ -8003,6 +8003,121 @@ class HistoryPage(unittest.TestCase):
         patch.start()
         self.addCleanup(patch.stop)
 
+    ONE_ROW = {"LiteRT-LM": ("litert-lm-cpu", "v0.21.0"), "llama.cpp": ("llama.cpp", "b13368"), "ExecuTorch": ("executorch", "v1.5.1")}
+
+    def days_of(self, *days):
+        """days: (day of December, {runtime: speed, or (speed, its options)}, options of the session), each set in turns on a phone's CPU -> (the data, its one row,
+        {runtime: (reply speed, day)} as the row shows them)."""
+        for day, speeds, *more in days:
+            rows = []
+            for name, speed in speeds.items():
+                speed, options = speed if isinstance(speed, tuple) else (speed, {})
+                arm, version = self.ONE_ROW[name]
+                rows.append((arm, options.get("version", version), speed, 10 * speed, {k: v for k, v in options.items() if k != "version"}))
+            self.results.session(f"2026-12-{day:02d}", rows, run=f"{day:04d}", **(more[0] if more else {}))
+        data = news.compute(records.read(self.results.path))
+        row, = next(iter(data["tables"].values()))
+        shown = {rt: (line["stands"] or line)["current"] for rt, line in row["cells"].items()}
+        return data, row, {rt: (round(p["decode_tps"], 1), int(p["captured"][-2:])) for rt, p in shown.items()}
+
+    def test_the_numbers_of_a_row_come_from_one_set_of_runs(self):
+        """On day 20 LiteRT-LM ran alone and slower. In turns the two are level, and no colour may say another thing."""
+        data, row, shown = self.days_of((10, {"LiteRT-LM": 62, "llama.cpp": 62.5}), (20, {"LiteRT-LM": 40}))
+        self.assertEqual(shown, {"LiteRT-LM": (62, 10), "llama.cpp": (62.5, 10)})
+        self.assertEqual(row["apart"], [])
+        self.assertEqual(standings.marks(row, "decode_tps").marks, {"LiteRT-LM": "best", "llama.cpp": "best"})
+
+    def test_what_the_last_run_did_is_told_of_its_own_number(self):
+        """The row shows day 10. The fall of day 20 is news all the same."""
+        data, _, shown = self.days_of((10, {"LiteRT-LM": 62, "llama.cpp": 62.5}), (20, {"LiteRT-LM": 40}))
+        self.assertEqual(shown["LiteRT-LM"][1], 10)
+        told = [c for kind in ("new", "open", "still", "few") for c in data["changes"][kind] if c["runtime"] == "LiteRT-LM" and c["metric"] == "decode_tps"]
+        self.assertEqual([round(c["value"]) for c in told], [40])
+
+    def test_a_row_starts_from_the_set_with_litert_lm_and_the_fastest_other_runtime(self):
+        """No set has all three. ExecuTorch ran beside LiteRT-LM on day 14, and that set is newer than the one with the fastest runtime."""
+        data, row, shown = self.days_of((10, {"LiteRT-LM": 60, "llama.cpp": 80}), (14, {"LiteRT-LM": 58, "ExecuTorch": 30}), (20, {"LiteRT-LM": 50}), (24, {"ExecuTorch": 25}))
+        self.assertEqual(shown, {"LiteRT-LM": (60, 10), "llama.cpp": (80, 10), "ExecuTorch": (30, 14)})
+        self.assertEqual({frozenset(pair[:2]): pair[2] for pair in row["apart"]},
+                         {frozenset(("LiteRT-LM", "ExecuTorch")): True, frozenset(("llama.cpp", "ExecuTorch")): False})
+
+    def test_the_newest_set_with_every_runtime_gives_the_row(self):
+        both = {"LiteRT-LM": 60, "llama.cpp": 80, "ExecuTorch": 30}
+        _, row, shown = self.days_of((8, both), (12, {k: v + 1 for k, v in both.items()}), (16, {"LiteRT-LM": 64, "llama.cpp": 84}), (20, {"ExecuTorch": 20}))
+        self.assertEqual(shown, {"LiteRT-LM": (61, 12), "llama.cpp": (81, 12), "ExecuTorch": (31, 12)})
+        self.assertEqual(row["apart"], [])
+
+    def test_a_row_without_litert_lm_starts_from_the_two_fastest(self):
+        with unittest.mock.patch.dict(self.ONE_ROW, {"ONNX": ("onnxruntime-genai-cpu", "onnxruntime-genai 0.17.0")}):
+            _, _, shown = self.days_of((10, {"ONNX": 50, "llama.cpp": 80}), (14, {"llama.cpp": 78, "ExecuTorch": 30}), (20, {"llama.cpp": 60}))
+        self.assertEqual({rt.split(" (")[0]: v for rt, v in shown.items()}, {"ONNX Runtime": (50, 10), "llama.cpp": (80, 10), "ExecuTorch": (30, 14)})
+
+    def test_a_new_version_alone_keeps_the_front(self):
+        """No set has the new version and another runtime. The others still come from one set."""
+        _, row, shown = self.days_of((10, {"LiteRT-LM": (70, {"version": "v0.20.0"}), "llama.cpp": 80, "ExecuTorch": 30}), (18, {"llama.cpp": 60}), (20, {"LiteRT-LM": 50}))
+        self.assertEqual(row["cells"]["LiteRT-LM"]["current"]["engine"], "v0.21.0")
+        self.assertEqual(shown, {"LiteRT-LM": (50, 20), "llama.cpp": (80, 10), "ExecuTorch": (30, 10)})
+
+    def test_a_withdrawn_set_gives_no_row(self):
+        gone = {"admitted": False, "withdrawn": {"day": "2026-12-24", "why": "the phone lay on a heater", "before": {"admitted": True}}}
+        both = {"LiteRT-LM": 60, "llama.cpp": 80}
+        _, _, shown = self.days_of((10, both), (14, {"LiteRT-LM": 30, "llama.cpp": 90}, gone), (20, {"LiteRT-LM": 50}))
+        self.assertEqual(shown, {"LiteRT-LM": (60, 10), "llama.cpp": (80, 10)})
+
+    def test_a_set_that_is_older_than_the_page_shows_gives_no_row(self):
+        """The set with both is nine weeks older than the last run. A row with a number of this week is never called old by it."""
+        self.results.session("2026-10-18", [("litert-lm-cpu", "v0.21.0", 60, 600), ("llama.cpp", "b13368", 80, 800)], run="0001")
+        data, _, shown = self.days_of((20, {"LiteRT-LM": 50}))
+        self.assertEqual(shown, {"LiteRT-LM": (50, 20), "llama.cpp": (80, 18)})
+        self.assertNotIn("last measured more than 8 weeks before the last run", page_module.render(data))
+        self.fresh()
+        self.results.session("2026-10-26", [("litert-lm-cpu", "v0.21.0", 60, 600), ("llama.cpp", "b13368", 80, 800)], run="0001")
+        self.assertEqual(self.days_of((20, {"LiteRT-LM": 50}))[2], {"LiteRT-LM": (60, 26), "llama.cpp": (80, 26)})
+
+    def test_a_file_that_waits_for_its_week_moves_no_other_number(self):
+        """On a Mac the shorter file comes to the front at once. Its older set holds the other runtimes too, but they keep the numbers of the newest week. A number after the week gives way to it."""
+        others = ("mlx-swift", -20), ("llama.cpp", -30)
+        self.of_mac("20", False, (self.OTHER, 6), ("mlx-swift", -22), ("llama.cpp", -33))
+        self.of_mac("23", True, (self.MINE, 0), *others)
+        row, file = self.front()
+        self.assertEqual(file, self.OTHER)
+        self.assertEqual({rt: line["current"]["captured"][-2:] for rt, line in row["cells"].items()}, {"LiteRT-LM": "20", "MLX (Swift package)": "23", "llama.cpp": "23"})
+        self.assertEqual(row["apart"], [])
+        self.fresh()
+        self.of_mac("23", True, (self.MINE, 0), *others)
+        self.of_mac("25", False, ("mlx-swift", -10))
+        row, file = self.front()
+        self.assertEqual({rt: line["current"]["captured"][-2:] for rt, line in row["cells"].items()}, dict.fromkeys(row["cells"], "23"))
+
+    def test_a_set_with_single_launches_gives_no_row(self):
+        _, _, shown = self.days_of((10, {"LiteRT-LM": 60, "llama.cpp": 80}), (14, {"LiteRT-LM": 30, "llama.cpp": 90}, {"runs": 1}), (20, {"LiteRT-LM": 50}))
+        self.assertEqual(shown, {"LiteRT-LM": (60, 10), "llama.cpp": (80, 10)})
+
+    def test_the_rows_below_take_one_set_of_runs_too(self):
+        """Two sizes of file: the 8-bit row lies in the fold, and its two numbers stand side by side there."""
+        files = {bits: {arm: (f"fixture/{arm}-{bits}", f"model-{bits}.{end}") for arm, end in (("litert-lm-cpu", "litertlm"), ("llama.cpp", "gguf"))} for bits in ("int4", "int8")}
+        def rows(bits, *speeds):
+            return [(arm, version, speed, 10 * speed, {"source": files[bits][arm], "bits": bits, "sha": ("a" if bits == "int4" else "b") * 63 + str(n)})
+                    for n, (speed, (arm, version)) in enumerate(zip(speeds, list(self.ONE_ROW.values())[:2])) if speed]
+        with unittest.mock.patch.object(standings, "model_name", lambda *a: "Qwen 3 0.6B"):
+            self.results.session("2026-12-10", rows("int4", 60, 80) + rows("int8", 40, 50), run="0001")
+            self.results.session("2026-12-20", rows("int8", 30, None), run="0002")
+            row, = next(iter(news.compute(records.read(self.results.path))["tables"].values()))
+        below, = [old for old in row["fold"] if len(old["cells"]) == 2]
+        self.assertEqual({rt: round(line["current"]["decode_tps"]) for rt, line in below["cells"].items()}, {"LiteRT-LM": 40, "llama.cpp": 50})
+
+    def test_the_function_reads_plain_points(self):
+        """Another page can ask it with points of its own. It changes none of them."""
+        data, *_ = self.days_of((10, {"LiteRT-LM": 60, "llama.cpp": 80}), (20, {"LiteRT-LM": 50}))
+        keys = ("sitting", "engine", "time", "captured", "arm", "decode_tps", "rows", "a")
+        lines = {line["runtime"]: [{k: p[k] for k in keys} for p in line["every"]] for line in data["lines"]}
+        before = {rt: [p["sitting"] for p in points] for rt, points in lines.items()}
+        found = judge.one_set("android", HEAD, {rt: (points[-1], points) for rt, points in lines.items()})
+        self.assertEqual({rt: p["sitting"][:10] for rt, p in found.points.items()}, dict.fromkeys(lines, "2026-12-10"))
+        self.assertEqual((found.apart, {rt: [p["sitting"] for p in points] for rt, points in lines.items()}), ([], before))
+        found = judge.one_set("android", HEAD, {rt: (points[-1], points) for rt, points in lines.items()}, since="2026-12-11")
+        self.assertEqual({rt: p["sitting"][:10] for rt, p in found.points.items()}, {"LiteRT-LM": "2026-12-20", "llama.cpp": "2026-12-10"})
+
     def two_files(self, first="b13368", second="b13369", model="LFM3-1.7B", speeds=(86.3, 54.7), arm="llama.cpp-gpu", task=LONG):
         self.results.session("2026-12-23", [
             (arm, version, speed, 1000, {"model": model, "bits": bits, "sha": letter * 64, "task": task, "cold": True})

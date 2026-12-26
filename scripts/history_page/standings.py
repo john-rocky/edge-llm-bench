@@ -2,6 +2,7 @@
 
 Nothing here decides which sitting or run counts or which number is ahead. That stays where the bench has it:
   render_leaderboard.latest_session       which sitting stands behind a number, of all with one version of the runtime
+  render_leaderboard.front_file, one_set  which file stands for a runtime in a row, and which sitting gives all numbers of the row
   render_leaderboard.arm_row              which runs of a sitting count, their medians and their ranges
   render_leaderboard.order, ranks         which of two numbers is better, which of a row is the fastest and the slowest
   render_leaderboard.fastest              whether a sentence may call the first one of a row the fastest
@@ -11,7 +12,7 @@ Nothing here decides which sitting or run counts or which number is ahead. That 
 The words used here:
   line      one runtime with one model file on one device and processor, for one task: a series of points
   point     one line in one set of runs with one version of the runtime
-  row       one model of a table: the lines of all runtimes for it
+  row       one model of a table: the lines of all runtimes for it, their numbers from one set of runs where there is one (render_leaderboard.one_set)
   subject   the runtime the page is about (--subject), or None: then the page takes no side
   last run  the sittings of the newest weekly run (its number in SESSION.json, else the newest week)
 """
@@ -707,6 +708,9 @@ def _rows(lines, last, subject):
     if any(judge.weekly_mac(p["a"]) for line in lines if line["platform"] == "mac" for p in line["every"]):
         import mac_times        # it reads this module
         fronts = mac_times.week_fronts(lines, last, collections.defaultdict(set, {device: files for (platform, device), files in failed.items() if platform == "mac"}))
+    # the page calls a row old by the same number of weeks (page.stale)
+    end = max((p["captured"] for line in lines for p in line["every"]), default="")
+    since = (day_of(end) - datetime.timedelta(weeks=STALE_WEEKS)).isoformat() if end else ""
     for key, columns in slots.items():
         platform, device, processor, task, model = key
         base = dict(platform=platform, device=device, processor=processor, task=task, model=model, subject=subject)
@@ -746,9 +750,14 @@ def _rows(lines, last, subject):
         # The front row can show the week's content of a file whose newest number is that of another content: that one is a file of its own then.
         others = [x for rt, found in columns.items() for x in found if x["every"] is not cells[rt]["every"]
                   or rt in eligible & week.keys() and asked.identity(x["stands"] or x) != asked.identity(cells[rt]["stands"] or cells[rt])]
-        row = dict(base, label="", cells=cells, older=others, waiting=waiting, eligible=eligible, week={rt: found[2:4] for rt, found in week.items()})
+        # The files are chosen. Now one set of runs gives their numbers. A file that waits for its first week has no order with the others, so no older set of it moves them.
+        apart = _take_one_set(platform, task, cells, {rt for rt in eligible if (cells[rt]["stands"] or cells[rt])["current"]["a"].get("other_file") != NO_WEEK_YET}, since)
+        row = dict(base, label="", cells=cells, older=others, waiting=waiting, eligible=eligible, apart=apart, week={rt: found[2:4] for rt, found in week.items()})
         row["fold"] = [old for old in previous_rows if old["cells"].keys() != cells.keys()
                        or any(x["every"] is not cells[rt]["every"] for rt, x in old["cells"].items())]
+        for old in row["fold"]:     # their numbers stand side by side, too
+            old["apart"] = _take_one_set(platform, task, old["cells"], old["cells"].keys(), since)
+            old["against"] = reference(old)
         for line in tried:
             cells.setdefault(line["program"], _no_number(line, "Only a trial of a setting ran here. See Trials of a setting."))
         row["trials"] = [_trial(line, columns, cells) for line in tried]
@@ -796,6 +805,29 @@ def _without_order(line, why):
     shown = line["stands"] or line
     marked = dict(shown, current=dict(shown["current"], a=dict(shown["current"]["a"], other_file=why, replaced=True)))
     return dict(line, stands=marked) if line["stands"] else marked
+
+
+def _take_one_set(platform, task, cells, among, since):
+    """Give the cells of a row the numbers of one set of runs (render_leaderboard.one_set). among: the columns it may ask, with their front files.
+    A cell with another number than its line has now names the line (own_number) and the number that left the row (`left`). -> the pairs whose numbers are of two sets, as one_set gives them."""
+    shown = {rt: line["stands"] or line for rt, line in cells.items() if rt in among}
+    found = judge.one_set(platform, task, {rt: (x["current"], x["every"]) for rt, x in shown.items() if x["current"]["decode_tps"] and not x["own"]}, since)
+    for rt, point in found.points.items():
+        line, left = shown[rt], shown[rt]["current"]
+        if point is left:
+            continue
+        # The set was judged to have the file in front, also where its records do not hold the checksum. The words about that file stay with it.
+        point = dict(point, sha256=point["sha256"] or left["sha256"], a={**point["a"], **{k: left["a"][k] for k in ("other_file", "replaced") if k in left["a"]}})
+        # What is said of the number that left is no word about this one
+        moved = dict(line, current=point, left=left, again={}, files={},
+                     steps={m: [x for x in steps if x["point"]["sitting"] == point["sitting"] or x["past"] and x["point"]["time"] < point["time"]] for m, steps in line.get("steps", {}).items()})
+        cells[rt] = {**(dict(cells[rt], stands=moved) if cells[rt]["stands"] else moved), "measured": cells[rt]}
+    return found.apart
+
+
+def own_number(line):
+    """The line of a cell with its own newest number: what the last run did is told of it, also where the row shows a number of another set of runs."""
+    return line.get("measured") or line
 
 
 def previous(lines, last, subject):

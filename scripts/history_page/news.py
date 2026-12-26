@@ -38,7 +38,7 @@ from regression_rule import SPREAD_FLAG, THIN_METRIC, apply_verdicts, change_ver
 from regression_watch import OTHER_FILE, compares, diff_pct, link_previous, measured_beside, regression_value, version_before
 from render_leaderboard import CACHE_BUILT, NEW_ENGINE_MEMORY, first_full_pass, headline_state, on_lab_phone, same_start, slowed_start
 from run_flags import told_words
-from standings import BETTER, METRICS, SPEEDS, all_files, as_measured, at_version, build_lines, build_pairs, build_rows, last_run, later_answers, loads_apart, mark_newest, mark_standing, order, order_of, why_empty
+from standings import BETTER, METRICS, SPEEDS, all_files, as_measured, at_version, build_lines, build_pairs, build_rows, last_run, later_answers, loads_apart, mark_newest, mark_standing, order, order_of, own_number, why_empty
 from words import METRIC, day, limit_of, number, shorter, size_of, too_few
 
 JUDGED = ("decode_tps", "prefill_tps", "mem_peak_mb")   # regression_watch's three; the first token follows from them
@@ -1240,7 +1240,7 @@ def open_falls(data):
                            again, nothing answers the loss"""
     out, seen = [], set()
     for row in (row for rows in data["tables"].values() for row in all_files(rows)):
-        for line in row["cells"].values():
+        for line in map(own_number, row["cells"].values()):
             if line.get("unavailable") or id(line) in seen or line["own"] or data["subject"] and line["family"] != data["subject"]:
                 continue
             seen.add(id(line))
@@ -1382,7 +1382,7 @@ def changes(tables, last, subject=None):
         for row in all_files(rows):
             # a line of which the last run measured an older version only: what that version did is told, too
             # and what an older version did that ran beside the newer one is told of its own past alone
-            for runtime, line, too in [*((runtime, line["older"] or line, False) for runtime, line in row["cells"].items()),
+            for runtime, line, too in [*((runtime, line["older"] or own_number(line), False) for runtime, line in row["cells"].items()),
                                        *((runtime, older, True) for runtime, line in row["cells"].items() for older in line["too"])]:
                 current, own = line["current"], subject is None or line["family"] == subject
                 if line.get("unavailable") or id(line) in seen:
@@ -1489,7 +1489,7 @@ def new_versions(tables, last):
     seen = collections.defaultdict(list)       # (device, runtime) -> [(line, point)]
     for rows in tables.values():
         for row in rows:
-            for line in [*row["cells"].values(), *row["older"]]:
+            for line in [*map(own_number, row["cells"].values()), *row["older"]]:
                 if not line["own"]:
                     seen[line["device"], line["runtime"]] += [(line, p) for p in line["every"]]
     out = collections.defaultdict(set)

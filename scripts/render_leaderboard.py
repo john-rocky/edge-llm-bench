@@ -991,6 +991,85 @@ def front_file(plat, task, lines, failed, identity, last=()):
                           if seconds[k] < seconds[first]]
 
 
+RowSet = collections.namedtuple("RowSet", "points apart")
+
+
+def one_set(plat, task, lines, since=""):
+    """The numbers of one row, read from one set of runs where there is one, for two numbers of two days can differ by the days alone.
+    lines: {column: (the point in front, all points of its file)}, after front_file has chosen the file. A point is one set of runs of one release (standings.make_point) and
+    needs `sitting`, `engine`, `time`, `captured`, `arm`, `decode_tps`, `rows` and `a`. since: the first day of the window that the caller shows; an older set counts for no column but
+    where its number is in front already.
+    -> RowSet(points, apart). points: {column: the point that gives its numbers}, of the file and the release in front.
+    All from the newest set that has every column of one processor. Where none has, the base is the newest set with LiteRT-LM and the fastest other runtime (without LiteRT-LM: the two
+    fastest runtimes), else the one with the most columns. Every other column takes its newest set beside one of the base, and where there is none it keeps its number.
+    A set counts for a column where the rules allow an order between its number and another one there (_may_have_order).
+    apart: [(column, column, have they a set in common?)], the pairs of two runtimes whose numbers are still of two sets."""
+    points, apart, places = {k: front for k, (front, _) in lines.items()}, [], {}
+    for k, front in points.items():
+        if front["decode_tps"]:
+            places.setdefault(place(plat, front["arm"]), []).append(k)
+    for keys in places.values():
+        if len({points[k]["sitting"] for k in keys}) > 1:
+            columns = {k: _stand_ins(*lines[k], since) for k in keys}
+            found, common = _of_one_set(plat, task, columns, {k: points[k] for k in keys})
+            points.update(found)
+            apart += [(k, o, common(k, o)) for k, o in itertools.combinations(keys, 2)
+                      if runtime_name(points[k]["arm"]) != runtime_name(points[o]["arm"]) and points[k]["sitting"] != points[o]["sitting"]]
+    return RowSet(points, apart)
+
+
+def _stand_ins(front, points, since):
+    """{set of runs: point} of the points of a file that may give the numbers of its row: the one in front and the other full ones of its release that are still in use. A number that was measured
+    again for a reason never comes back."""
+    rows, capped = [r for p in points if p["engine"] == front["engine"] for r in p["rows"]], on_lab_phone(front["rows"][0])
+    full, program = other_sets(front["rows"], rows, capped), of_package(front["rows"][0])
+    used = {s[0]["campaign"] for s in _sets_in_use(rows, capped) if of_package(s[0]) == program}
+    return {front["sitting"]: front, **{
+        p["sitting"]: p for p in points if p["engine"] == front["engine"] and p["sitting"] != front["sitting"] and p["captured"] >= since and p["decode_tps"] and of_package(p["rows"][0]) == program
+        and p["sitting"] in full and p["sitting"] in used and (front["a"].get("before_repair") or not p["a"].get("before_repair"))
+        and (_of_two_versions(front["rows"]) or not _of_two_versions(p["rows"]))}}
+
+
+def _of_one_set(plat, task, columns, front):
+    """-> ({column: point}, the function that says whether two columns have a set in common). columns: {column: _stand_ins}, all of one processor."""
+    names, seen = {k: runtime_name(p["arm"]) for k, p in front.items()}, {}
+
+    def alike(k, o, folder):
+        """Did both run in this set, and may their numbers there have an order? What the row shows today of one set stays together."""
+        key = frozenset((k, o)), folder
+        if key not in seen:
+            pair = [columns[x].get(folder) for x in (k, o)]
+            seen[key] = None not in pair and (pair[0] is front[k] and pair[1] is front[o] or _may_have_order(plat, task, *((p["arm"], p["a"]) for p in pair)))
+        return seen[key]
+
+    def when(folder):
+        return max(found[folder]["time"] for found in columns.values() if folder in found)
+    there = {folder: {k for k in columns if any(o != k and alike(k, o, folder) for o in columns)} for folder in {x for found in columns.values() for x in found}}
+    there = {folder: found for folder, found in there.items() if found}
+    whole = [folder for folder, found in there.items() if len(found) == len(columns)]
+    if not whole:
+        first, *others = sorted(columns, key=lambda k: (names[k] != "LiteRT-LM", len(front[k]["arm"]) if names[k] == "LiteRT-LM" else 0, -front[k]["decode_tps"]))
+        second = next((k for k in others if names[k] != names[first]), None)
+        whole = [folder for folder in there if second is not None and alike(first, second, folder)]
+    base = max(whole, key=when) if whole else max(there, key=lambda folder: (len(there[folder]), when(folder)), default=None)
+    out = {}
+    for k in columns:
+        sets = [base] if k in there.get(base, ()) else [folder for folder in there if any(o != k and alike(k, o, folder) for o in there[base])]
+        out[k] = columns[k][max(sets, key=when)] if sets else front[k]
+    return out, lambda k, o: any(alike(k, o, folder) for folder in there)
+
+
+def _may_have_order(plat, task, one, other):
+    """Do the rules allow an order between two numbers of one set of runs, whichever is higher, in the speed of the reply or of the prompt? Whether the comparison reads this file or form of a runtime is another question."""
+    pair = [(arm, {k: v for k, v in a.items() if k not in ("other_file", "replaced")}) for arm, a in (one, other)]
+
+    def may(metric):
+        passes, *apart = _needs(plat, task, *pair, metric)
+        return (math.inf not in apart and all((a["ranges"][metric] or [0, 0, 0])[2] >= passes and not known_wrong(plat, task, arm, a, metric) for arm, a in pair)
+                and not _blocked(plat, task, *pair, metric))
+    return any(map(may, ("decode_tps", "prefill_tps")))
+
+
 def _one_file(plat, task, line, failed=(), runs=None, tried=None):
     """line: {key: (arm, arm_row result)}, the numbers of one comparison (one device, task and model) -> the same, where one runtime has several files of one
     size at one place of compute (CPU, GPU, NPU). An order of the second kind reads one of them, the file with the fastest whole task among those
@@ -4212,6 +4291,38 @@ def _without_fallen(sittings, include_cpu_capped=False):
             or not any(_same_engine_and_file(s, h) and _reads_later(s, include_cpu_capped) <= _reads_later(h, include_cpu_capped) for h in held)]
 
 
+def _sets_in_use(rows, include_cpu_capped=False):
+    """The sets of runs of a cell that may give its number, the newest first: those that latest_session chooses from. Out are the ones that another set has replaced: of
+    an older release, run in an older way, held back by the phone's clock, or cooled down or prepared like no other."""
+    rows = _with_an_answer(rows)
+    way = min(map(_mlx_way, rows))
+    rows = [r for r in rows if _mlx_way(r) == way]
+    rows = [r for r in rows if not newer_than_pin(r)] or rows
+    releases = {e: n for e in {r["engine_version"] for r in rows} if (n := _release_numbers(e))}
+    if releases:
+        newest = max(releases.values())
+        rows = [r for r in rows if releases.get(r["engine_version"]) == newest]
+
+    sets = _sets(rows, include_cpu_capped)
+    if any(map(expert_text_prompt, rows)):      # of one release a mixture of experts shows its text prompt, from an older set too; the other models keep the usual rules
+        sets = _prompt_that_stands([s for s in sets if text_prompt(s[0])], [s for s in sets if not text_prompt(s[0])], include_cpu_capped)
+    # The first reply of an Android launch never replaces a later reply of the same release.
+    # An opaque version has no release number, so its name has to match.
+    due = [s for s in sets if s[0].get("platform") == "android" and _later_pass_due(s)]
+    if due:
+        ran = {r["engine_version"] for s in due for r in s}
+        sets = [s for s in sets if _reads_warm("android", s[0]["task"] or "", {"warm_n": sum(r["cold_run"] == "False" for r in s),
+                                                                              "second_pass_due": _later_pass_due(s)})
+                or not releases and ran.isdisjoint(r["engine_version"] for r in s)]
+    sets = _without_older_way(sets, include_cpu_capped)
+    sets = _without_fallen(_without_built(_without_cooled(sets, include_cpu_capped), include_cpu_capped), include_cpu_capped)
+    if any(of_package(s[0]) for s in sets):
+        full = {of_package(s[0]) for s in sets if of_package(s[0]) and is_full_and_counted(s, include_cpu_capped)}
+        preferred = next((mode for mode in ("on", "off") if mode in full), "")
+        sets = [s for s in sets if of_package(s[0]) == preferred] or sets
+    return sets
+
+
 def latest_session(rows, include_cpu_capped=False):
     """Rows of the capture SESSION that stands behind one (device, runtime, model) cell: the newest full one (_is_full) among those
     with the newest one's engine version and model file, else the newest. So a shorter check run never replaces a full
@@ -4242,33 +4353,7 @@ def latest_session(rows, include_cpu_capped=False):
 
     Within a Windows release prefer a full set from Google's package with the weight cache kept, then a full
     set with caching off. A shorter package set never replaces our build."""
-    rows = _with_an_answer(rows)
-    way = min(map(_mlx_way, rows))
-    rows = [r for r in rows if _mlx_way(r) == way]
-    rows = [r for r in rows if not newer_than_pin(r)] or rows
-    releases = {e: n for e in {r["engine_version"] for r in rows} if (n := _release_numbers(e))}
-    if releases:
-        newest = max(releases.values())
-        rows = [r for r in rows if releases.get(r["engine_version"]) == newest]
-
-    sets = _sets(rows, include_cpu_capped)
-    if any(map(expert_text_prompt, rows)):      # of one release a mixture of experts shows its text prompt, from an older set too; the other models keep the usual rules
-        sets = _prompt_that_stands([s for s in sets if text_prompt(s[0])], [s for s in sets if not text_prompt(s[0])], include_cpu_capped)
-    # The first reply of an Android launch never replaces a later reply of the same release.
-    # An opaque version has no release number, so its name has to match.
-    due = [s for s in sets if s[0].get("platform") == "android" and _later_pass_due(s)]
-    if due:
-        ran = {r["engine_version"] for s in due for r in s}
-        sets = [s for s in sets if _reads_warm("android", s[0]["task"] or "", {"warm_n": sum(r["cold_run"] == "False" for r in s),
-                                                                              "second_pass_due": _later_pass_due(s)})
-                or not releases and ran.isdisjoint(r["engine_version"] for r in s)]
-    sets = _without_older_way(sets, include_cpu_capped)
-    sets = _without_fallen(_without_built(_without_cooled(sets, include_cpu_capped), include_cpu_capped), include_cpu_capped)
-    if any(of_package(s[0]) for s in sets):
-        full = {of_package(s[0]) for s in sets if of_package(s[0]) and is_full_and_counted(s, include_cpu_capped)}
-        preferred = next((mode for mode in ("on", "off") if mode in full), "")
-        sets = [s for s in sets if of_package(s[0]) == preferred] or sets
-    sess, *older = sets
+    sess, *older = _sets_in_use(rows, include_cpu_capped)
     if _of_two_versions(sess):
         week = next((s for s in older if not _of_two_versions(s) and _same_engine_and_file(s, sess)), None)
         if week and _is_full(week, lambda r: _counts(r, include_cpu_capped) and fnum(r.get("decode_tps"))):
