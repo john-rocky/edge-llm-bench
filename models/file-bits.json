@@ -30,6 +30,42 @@
    }
   }
  },
+ "00fe7986ff5f6b463e62455821146049db6f9313603938a70800d1fb69ef11a4": {
+  "read_from": "unsloth/Qwen3.5-4B-GGUF/Qwen3.5-4B-Q4_K_M.gguf",
+  "format": "gguf",
+  "bpw": 5.187,
+  "tied_head": true,
+  "groups": {
+   "body": {
+    "weights": 3569090560,
+    "bpw": 4.942,
+    "width": "mixed",
+    "widths": {
+     "4": 0.6779,
+     "5": 0.2115,
+     "6": 0.1094,
+     "8": 0.0011
+    },
+    "forms": {
+     "Q4_K": 0.6779,
+     "Q5_K": 0.2115,
+     "Q6_K": 0.1094,
+     "Q8_0": 0.0011
+    }
+   },
+   "embedding": {
+    "weights": 635699200,
+    "bpw": 6.562,
+    "width": "6",
+    "widths": {
+     "6": 1.0
+    },
+    "forms": {
+     "Q6_K": 1.0
+    }
+   }
+  }
+ },
  "01af83106fee8d2494c4821bd3df524348c5b7c5e056be3d0811157b9b7cd435": {
   "read_from": "litert-community/Qwen3.5-4B/Qwen3.5-4B_int8_gpu_composite_v0200.litertlm",
   "format": "litertlm",
@@ -16385,6 +16421,40 @@
     },
     "forms": {
      "INT8 per channel": 1.0
+    }
+   }
+  }
+ },
+ "aaf42c8b7c3cab2bf3d69c355048d4a0ee9973d48f16c731c0520ee914699223": {
+  "read_from": "unsloth/Qwen3.5-2B-GGUF/Qwen3.5-2B-Q4_K_M.gguf",
+  "format": "gguf",
+  "bpw": 5.389,
+  "tied_head": true,
+  "groups": {
+   "body": {
+    "weights": 1371537408,
+    "bpw": 4.954,
+    "width": "mixed",
+    "widths": {
+     "4": 0.6667,
+     "5": 0.2202,
+     "6": 0.1131
+    },
+    "forms": {
+     "Q4_K": 0.6667,
+     "Q5_K": 0.2202,
+     "Q6_K": 0.1131
+    }
+   },
+   "embedding": {
+    "weights": 508559360,
+    "bpw": 6.562,
+    "width": "6",
+    "widths": {
+     "6": 1.0
+    },
+    "forms": {
+     "Q6_K": 1.0
     }
    }
   }

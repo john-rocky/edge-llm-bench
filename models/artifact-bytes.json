@@ -8613,6 +8613,14 @@
   "f85156f26c564155117de1e435c57b77828bf6b3d40eb2a051fefb0a661aea9c": {
    "file": "Qwen3-4B-ET1.5.1-mlx-4w-emb8-ctx2048.pte",
    "bytes": 2527502976
+  },
+  "aaf42c8b7c3cab2bf3d69c355048d4a0ee9973d48f16c731c0520ee914699223": {
+   "file": "Qwen3.5-2B-Q4_K_M.gguf",
+   "bytes": 1280835840
+  },
+  "00fe7986ff5f6b463e62455821146049db6f9313603938a70800d1fb69ef11a4": {
+   "file": "Qwen3.5-4B-Q4_K_M.gguf",
+   "bytes": 2740937888
   }
  }
 }
