@@ -4532,6 +4532,9 @@ def renewal_cases(nr):
             return at(4)
 
     today = at(4).date()
+    began = time.monotonic()
+    subprocess.run([sys.executable, "-c", "import sys; sys.path.insert(0, 'scripts'); import dashboard_post"], cwd=REPO, check=True)
+    limit = 2 + 3 * (time.monotonic() - began)       # a busy computer needs more than two seconds to load the post's code
     for outcome in ("off", "success", "failure", "hang"):
         w = Week(nr)
         probes = nr.Probes(w.save())
@@ -4563,8 +4566,8 @@ def count(*args):
     with open({str(events)!r}, 'a') as out:
         out.write('renew ')
     if '{outcome}' == 'hang':
-        subprocess.Popen([sys.executable, '-c', "import time; open('child', 'w').close(); time.sleep(2); open('escaped', 'w').close()"], cwd={w.root!r})
-        time.sleep(30)
+        subprocess.Popen([sys.executable, '-c', "import time; open('child', 'w').close(); time.sleep({limit}); open('escaped', 'w').close()"], cwd={w.root!r})
+        time.sleep({10 * limit})
     if '{outcome}' == 'failure':
         raise RuntimeError('count stopped')
     return 'new lines'
@@ -4577,7 +4580,7 @@ post.post_lines = count
                 mock.patch.object(nr, "send_heartbeat", lambda: mark("beat")), mock.patch.object(nr, "call_out", lambda _: mark("call")), \
                 mock.patch.object(nr.job, "morning_lines", lambda *a, **k: (outcome != "off" and mark("early")) and ""), \
                 mock.patch.multiple(guard, ROOT=w.root, MORNING=nr.MORNING, LOGS=nr.job.LOG_DIR,
-                                    create=True, RENEW=worker + getattr(guard, "RENEW", ""), RENEW_S=2):
+                                    create=True, RENEW=worker + getattr(guard, "RENEW", ""), RENEW_S=limit):
             code = guard.main([])
             guard.renew_lines()
             report = json.loads(last.read_text())
@@ -4595,7 +4598,7 @@ post.post_lines = count
             guard.main([])
             guard.renew_lines()
             ok(events.read_text().count("renew") == 1 and words in sheet.read_text().splitlines()[-1], "the second sheet keeps the line and starts no second renewal")
-    time.sleep(2.1)
+    time.sleep(limit + .1)
     ok(Path(w.root, "child").exists() and not Path(w.root, "escaped").exists(), "the child of a hung renewal ended too")
     w.write(f"logs/dashboard-job/lines-{at(3):%F}.txt", "")
     ok("did not finish" in w.main_run(at(4), "--print-only")[1], "the guard itself died with the count still running")
