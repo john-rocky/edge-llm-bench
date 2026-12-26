@@ -1,0 +1,10 @@
+mac mlx-swift mlx-community/Qwen3-0.6B-4bit short-chat anchor=1 runs=3
+mac mlx-swift Qwen/Qwen3-0.6B-MLX-8bit native-benchmark-1024x256 runs=4 context-tokens=2048 turns=q06w8-native
+mac litert-lm mlboydaisuke/Qwen3-0.6B-LiteRT/Qwen3-0.6B_dynamic_wi8_afp32 native-benchmark-1024x256 runs=4 context-tokens=2048 turns=q06w8-native
+mac litert-lm litert-community/Qwen3-0.6B/dynamic_int8 native-benchmark-1024x256 runs=4 context-tokens=2048 turns=q06w8-native
+mac llama.cpp Qwen/Qwen3-0.6B-GGUF/Qwen3-0.6B-Q8_0 native-benchmark-1024x256 runs=4 context-tokens=2048 turns=q06w8-native
+mac mlx-swift Qwen/Qwen3-0.6B-MLX-8bit long-context-1024-gen256 runs=4 context-tokens=2048 turns=q06w8-text
+mac mlx-lm Qwen/Qwen3-0.6B-MLX-8bit long-context-1024-gen256 runs=3 revision=e53d3ae02ebc79eac17f1fa9e23a2b65ce227893 turns=q06w8-text
+mac litert-lm mlboydaisuke/Qwen3-0.6B-LiteRT/Qwen3-0.6B_dynamic_wi8_afp32 long-context-1024-gen256 runs=4 context-tokens=2048 turns=q06w8-text
+mac litert-lm litert-community/Qwen3-0.6B/dynamic_int8 long-context-1024-gen256 runs=4 context-tokens=2048 turns=q06w8-text
+mac llama.cpp Qwen/Qwen3-0.6B-GGUF/Qwen3-0.6B-Q8_0 long-context-1024-gen256 runs=4 context-tokens=2048 turns=q06w8-text
