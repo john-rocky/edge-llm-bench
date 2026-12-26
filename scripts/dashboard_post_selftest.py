@@ -3087,6 +3087,14 @@ def main():
     ok("no session anchor: a run something else disturbed is made again, 3 here" in msg and "cpu-cap" not in msg
        and "; rows left out for a later run this week: 2 (`SESSION.json` gate_deferred)" in msg
        and not dp.REFUSED_WORDS.search(msg) and not dp.STANDING_WORDS.search(msg), msg)
+    waits = os.path.join(tmp, "a-computers-commit")
+    new_repo(waits, waits + ".git")
+    known = []
+    for name, said in (("README.md", "first"), ("results/raw/2026-10-12-dashboard-v1-laptop-windows/rec.jsonl", msg), ("scripts/x.py", msg)):
+        write(os.path.join(waits, name), "{}\n")
+        commit_paths(waits, said, name)
+        known.append(bool(dp.results_commit(waits, "HEAD")))
+    ok(known == [False, True, False], f"its commit is known as a post's own, so that one that waits here goes out with the next post ({known})")
 
     print("--- a DDP lab unit's job sitting: its executions' own logcat.txt stays on disk and out of the commit "
           "(the repo's .gitignore line), its runs' logcats go in")

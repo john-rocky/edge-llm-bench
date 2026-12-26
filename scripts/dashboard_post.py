@@ -2101,7 +2101,8 @@ def post_counts(top, paths, sw, args, row, tmp):
 
 
 def results_commit(repo, sha):
-    """Recognize a post's results-only commit by its generated subject and paths."""
+    """Recognize a post's results-only commit by its generated subject and paths. The count of the runs over the CPU cap is no part of
+    it: a computer's message has none (commit_message)."""
     rc, subject = git(repo, "show", "-s", "--format=%s", sha)
     subject = subject.strip()
     if rc == 0 and subject == COUNT_SUBJECT:
@@ -2111,8 +2112,7 @@ def results_commit(repo, sha):
         paths = commit_paths_changed(repo, sha)
         return (subject, paths) if paths and paths <= set(renew_lines.TABLES) else None
     if (rc != 0 or not subject.startswith("results ") or "; text check " not in subject
-            or "; cpu-capped counted " not in subject or "; FAILURES: " not in subject
-            or not BENCH_SUMMARY_SUFFIX.search(subject)):
+            or "; FAILURES: " not in subject or not BENCH_SUMMARY_SUFFIX.search(subject)):
         return None
     paths = commit_paths_changed(repo, sha)
     if not paths and not subject.endswith("rebuild deferred to the final replay commit"):
