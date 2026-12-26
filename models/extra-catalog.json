@@ -489,6 +489,18 @@
    "parameterCountB": 27.78
   },
   {
+   "id": "litert-community/Muse-Glimmer-1.5-30B/muse-glimmer-1.5-30b",
+   "displayName": "Muse-Glimmer-1.5-30B (w4)",
+   "quantization": "body INT4 block 256; embedding INT4 block 256; head INT4 block 256",
+   "hfRepoId": "litert-community/Muse-Glimmer-1.5-30B",
+   "hfFilePatterns": [
+    "muse-glimmer-1.5-30b.litertlm"
+   ],
+   "primaryFile": "muse-glimmer-1.5-30b.litertlm",
+   "onDiskSizeMB": 17746,
+   "parameterCountB": 29.78
+  },
+  {
    "id": "litert-community/gemma-4-E2B-it-litert-lm/gemma-4-E2B-it-gpu",
    "displayName": "Gemma 4 E2B (gemma-4-E2B-it-gpu)",
    "quantization": "body INT2 per channel, INT4 per channel, INT8 per channel; embedding INT2 per channel; ple INT4 per channel",
@@ -512,18 +524,6 @@
    "primaryFile": "LFM3-1.7B_int4_gpu_ekv2048.litertlm",
    "onDiskSizeMB": 989,
    "parameterCountB": 1.73
-  },
-  {
-   "id": "litert-community/Muse-Glimmer-1.5-30B/muse-glimmer-1.5-30b",
-   "displayName": "Muse-Glimmer-1.5-30B (w4)",
-   "quantization": "body INT4 block 256; embedding INT4 block 256; head INT4 block 256",
-   "hfRepoId": "litert-community/Muse-Glimmer-1.5-30B",
-   "hfFilePatterns": [
-    "muse-glimmer-1.5-30b.litertlm"
-   ],
-   "primaryFile": "muse-glimmer-1.5-30b.litertlm",
-   "onDiskSizeMB": 17746,
-   "parameterCountB": 29.78
   },
   {
    "id": "litert-community/Inkling-2-Mini/Inkling-2-Mini_int8",
@@ -1454,6 +1454,18 @@
    "parameterCountB": 27.78
   },
   {
+   "id": "meta-models/Muse-Glimmer-1.5-30B-GGUF/Muse-Glimmer-1.5-30B-INT4-Q4_K",
+   "displayName": "Muse-Glimmer-1.5-30B (w4)",
+   "quantization": "body Q4_K; embedding Q4_K; head Q4_K",
+   "hfRepoId": "meta-models/Muse-Glimmer-1.5-30B-GGUF",
+   "hfFilePatterns": [
+    "Muse-Glimmer-1.5-30B-INT4-Q4_K.gguf"
+   ],
+   "primaryFile": "Muse-Glimmer-1.5-30B-INT4-Q4_K.gguf",
+   "onDiskSizeMB": 15686,
+   "parameterCountB": 29.78
+  },
+  {
    "id": "unsloth/gemma-4-E2B-it-qat-GGUF/gemma-4-E2B-it-qat-UD-Q4_K_XL",
    "displayName": "Gemma 4 E2B (w4)",
    "quantization": "body Q4_0; embedding Q4_0; ple Q4_0",
@@ -1477,18 +1489,6 @@
    "primaryFile": "LFM3-1.7B-QAD-Q4_0.gguf",
    "onDiskSizeMB": 1050,
    "parameterCountB": 1.73
-  },
-  {
-   "id": "meta-models/Muse-Glimmer-1.5-30B-GGUF/Muse-Glimmer-1.5-30B-INT4-Q4_K",
-   "displayName": "Muse-Glimmer-1.5-30B (w4)",
-   "quantization": "body Q4_K; embedding Q4_K; head Q4_K",
-   "hfRepoId": "meta-models/Muse-Glimmer-1.5-30B-GGUF",
-   "hfFilePatterns": [
-    "Muse-Glimmer-1.5-30B-INT4-Q4_K.gguf"
-   ],
-   "primaryFile": "Muse-Glimmer-1.5-30B-INT4-Q4_K.gguf",
-   "onDiskSizeMB": 15686,
-   "parameterCountB": 29.78
   },
   {
    "id": "ggml-org/Inkling-2-Mini-GGUF/Inkling-2-Mini-Q8_0",
@@ -2147,6 +2147,18 @@
    "primaryFile": "",
    "onDiskSizeMB": 29501,
    "parameterCountB": 27.78
+  },
+  {
+   "id": "mlx-community/Muse-Glimmer-1.5-30B-MLX-4bit",
+   "displayName": "Muse-Glimmer-1.5-30B (w4)",
+   "quantization": "body 4-bit group 64; embedding 4-bit group 64; head 4-bit group 64",
+   "hfRepoId": "mlx-community/Muse-Glimmer-1.5-30B-MLX-4bit",
+   "hfFilePatterns": [
+    "*"
+   ],
+   "primaryFile": "",
+   "onDiskSizeMB": 19514,
+   "parameterCountB": 29.78
   },
   {
    "id": "mlboydaisuke/Qwen3.5-4B-MLX-w4h8",
