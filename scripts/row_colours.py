@@ -225,12 +225,54 @@ def row_legend(task="", device=""):
     else:
         same = (f"About the same: within {span(others, ('CPU', 'GPU'))} (Android phones: {span(['android'], ['CPU'])} on the CPU, {span(['android'], ['GPU'])} on the GPU, where "
                 "the same run differs that much from launch to launch). ")
-    return (same + "Green and bold: nobody on this processor is faster by more than that (numbers that are about the same are all green). Red: nobody is "
-            "clearly slower. No colour: in between, or a ※ says why. ※: see the note below the table. Grey: it cannot have a colour; the "
-            "note below the table says why.")
+    return (same + "The colours read one build per runtime and processor. Green and bold means nobody is clearly faster. "
+            "Red means nobody is clearly slower and every green number is clearly faster. "
+                    "A ※ leads to the reason below the table. Grey means the number is out of the comparison.")
 
 
-def row_marks(plat, task, line, metric="decode_tps", digits=2, outside=None, unlike=None, estimate=None):
+# The page gives these builds a column of their own. An integrated GPU is a different processor.
+BUILD_COLUMNS = {
+    "llama.cpp (general build)": "llama.cpp",
+    "llama.cpp (CUDA)": "llama.cpp",
+    "LiteRT-LM (XNNPACK)": "LiteRT-LM",
+    "LiteRT-LM (YNNPACK)": "LiteRT-LM",
+    "LiteRT-LM (litert-lm-gpu)": "LiteRT-LM",
+    "llama.cpp-cuda": "llama.cpp-gpu",
+    "litert-lm-cpu-xnnpack": "litert-lm-cpu",
+    "litert-lm-cpu-ynnpack": "litert-lm-cpu",
+}
+
+
+def colour_forms(plat, task, line, ineligible=()):
+    """Words for columns which are visible but do not represent a runtime in the colours."""
+    skipped = {k: a["other_file"] for k, (_, a) in line.items() if a.get("other_file")}
+    groups = collections.defaultdict(list)
+    for k, (arm, a) in line.items():
+        name = BUILD_COLUMNS.get(k, k)
+        if k not in skipped and (k in BUILD_COLUMNS or k in BUILD_COLUMNS.values()):
+            groups[name, board.place(plat, arm)].append(k)
+    for (name, _), keys in groups.items():
+        if len(keys) < 2:
+            continue
+        def can_lead(k):
+            arm, a = line[k]
+            return (k not in ineligible and not board.release_mark(a) and not board._not_public(a)
+                    and not board._older(plat, arm, a))
+        choices = [k for k in keys if can_lead(k)] or keys
+        seconds, words = board._task_seconds(plat, task, {k: line[k][1] for k in choices})
+        read = min(choices, key=lambda k: (seconds.get(k, 0), k != name, k))
+        for k in keys:
+            if k != read:
+                shown = board.runtime_name(line[read][0]) if read == name else read
+                if read == "llama.cpp" and "llama.cpp (general build)" in keys:
+                    shown = "the Snapdragon build of llama.cpp"
+                skipped[k] = (f"another build of {board.runtime_name(line[k][0])}; "
+                              f"the colours read {shown}{words if len(choices) > 1 and seconds else ''}")
+    return skipped
+
+
+def row_marks(plat, task, line, metric="decode_tps", digits=2, outside=None, unlike=None, estimate=None, *,
+              forms=None, display_digits=None):
     """The colours of one row. Only numbers of one processor are held against each other. line: {key: (arm, arm_row result)}, every number that the
     row shows for this metric. estimate: {key: value}, the one number by which a prompt speed is painted whose first word was not timed and which the
     table prints as a range; without it such a number goes by ordered_number, never by its upper end.
@@ -253,7 +295,10 @@ def row_marks(plat, task, line, metric="decode_tps", digits=2, outside=None, unl
     pairs: {(key, key): "order", "same" or "numbers" = by the numbers only}, both ways round. Sentences and counts about runtimes come from these and
     never from the colours."""
     outside, unlike, estimate = outside or {}, unlike or {}, {k: v for k, v in (estimate or {}).items() if v is not None}
-    value = {k: Fraction(str(round(v, digits) or v)) for k, one in line.items() if metric in NUMBERS and (v := painted(plat, task, one, metric, estimate.get(k)))}
+    shown = {k: v for k, one in line.items() if metric in NUMBERS and (v := painted(plat, task, one, metric, estimate.get(k)))}
+    precision = display_digits if display_digits is not None else digits
+    value = {k: Fraction(str(round(v, precision(v) if callable(precision) else precision) or v)) for k, v in shown.items()}
+    forms = colour_forms(plat, task, line, outside) if forms is None else forms
     judged = board.settled(plat, task, {k: line[k] for k in value})
     why = {k: reason for k in judged if (reason := outside.get(k) or _wrong_itself(plat, task, judged[k], metric))}
     marks, notes, pairs, of_row, others, wide = dict.fromkeys(why, "grey"), {}, {}, collections.Counter(), collections.Counter(), None
@@ -262,6 +307,7 @@ def row_marks(plat, task, line, metric="decode_tps", digits=2, outside=None, unl
         if key not in why:
             rows[board.place(plat, line[key][0])].append(key)
     for where, keys in rows.items():
+        note_colours = set()
         own = {k: ([(unlike[k], unlike[k])] if k in unlike else []) + _of_itself(plat, task, judged[k], metric, k in estimate) for k in keys}
         if len(keys) > 1:
             device = judged[keys[0]][1].get("device", "")
@@ -279,8 +325,15 @@ def row_marks(plat, task, line, metric="decode_tps", digits=2, outside=None, unl
                     del own[k]
                 else:
                     own[k].append((PROMPT_WORDS, PROMPT_COLOUR))
-            marks.update({k: colour for k, colour in sure.items() if colour})
-            green = [k for k in keys if sure.get(k) == "best"]
+            # Keep the existing grey decisions and the comparisons used for order notes.
+            read = [k for k in keys if k not in forms]
+            if any(k in forms for k in keys):
+                sure = (_sure_colours(read, value, {k: v for k, v in without.items() if k in read}, metric, percent)
+                        if len(read) > 1 else {})
+            colours = {k: colour for k, colour in sure.items() if colour and k in read}
+            note_colours = set(colours)
+            marks.update(colours)
+            green = [k for k in read if colours.get(k) == "best"]
             if any(_better(value[k], value[o], metric, CLEAR) for k, o in itertools.permutations(green, 2)):
                 low, high = (f"{float(some(value[k] for k in green)):,g}" for some in (min, max))
                 wide = wide or (WIDE, f"{WIDE}: {low} and {high} are both green, because numbers up to {float(percent):g} % apart count as about the same here")
@@ -290,7 +343,7 @@ def row_marks(plat, task, line, metric="decode_tps", digits=2, outside=None, unl
             pairs[k, o] = pairs[o, k] = "numbers" if {k, o} & {*unlike, *estimate} else says      # no order was read from an estimate
             if says != "numbers":
                 continue
-            coloured = {k, o} & set(marks)
+            coloured = {k, o} & note_colours
             left, told, read = [], own[k] + own[o], board.read_from(plat, task, judged[k], judged[o], metric, digits)[:2]
             for w in reasons:
                 if w == board.SAMPLER_COST:
@@ -309,6 +362,9 @@ def row_marks(plat, task, line, metric="decode_tps", digits=2, outside=None, unl
                     left.append(w)
             (of_row if coloured else others).update(list(dict.fromkeys(left)))
         notes.update({k: said for k, said in own.items() if said})
+    for k, words in forms.items():
+        if k in judged:
+            notes.setdefault(k, []).append((words, words))
     most = max(of_row, key=of_row.get, default=None)        # the reason that most pairs share, the first where several do
     reasons = tuple(dict.fromkeys(note_words(w) for w, _ in (*of_row.most_common(), *others.most_common())))
     return RowMarks(marks, why, notes, most and (note_words(most), most), pairs, wide, uncompared, reasons)

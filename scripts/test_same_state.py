@@ -627,7 +627,7 @@ class SameState(unittest.TestCase):
                 self.assertEqual("the side that drew its tokens" in words, who is None, words)
                 self.assertEqual(board.by_numbers("mac", LONG, *pair)[0], "open" if who is None else "order")
             marked = board.row_marks("mac", LONG, {"file": one, "other": other})
-            self.assertNotIn("file", marked.notes)
+            self.assertTrue(any("cost for this number is unknown" in whole for _, whole in marked.notes["file"]))
             self.assertEqual(marked.marks["file"], "best" if ours > theirs else "worst")
             self.assertIn(note.capitalize() + ".", board.row_notes("mac", LONG, one))
             self.assertNotIn(note, board._with_file_note("mac", *one, str(ours), "—")[0])
@@ -1414,10 +1414,11 @@ class SameState(unittest.TestCase):
                 self.assertIsNone(board.order("mac", LONG, got[other_one], got[out]))
                 self.assertIn(words, board.not_ranked("mac", LONG, got[other_one], got[out]))
             self.assertEqual({k: board.ranks("mac", LONG, line(model, swift, python)).get(k) for k in ("ours", out)}[out], None)
-            # both packages stand in the row, and nothing is amiss with how either was measured: no sign, and no order is said
+            # Both packages stand in the row. The one left out of the colours names the package read.
             marked = board.row_marks("mac", LONG, got)
-            for no in ("form of MLX", "not measured the same way"):
-                self.assertNotIn(no, str((marked.note, marked.notes, marked.reasons)))
+            self.assertNotIn(out, marked.marks)
+            self.assertIn((words, words), marked.notes[out])
+            self.assertNotIn("not measured the same way", str((marked.note, marked.notes, marked.reasons)))
             self.assertEqual(marked.pairs["ours", out], "numbers")
         # one name, and the form with its own release
         both = line("Qwen3-0.6B", 50, 60)

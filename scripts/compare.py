@@ -2695,6 +2695,8 @@ def print_whole_table(platform, task, shown):
         names = {key: name if called.count(name) == 1 else f"{name} ({one[0] if key == one[0] else one[4]['model_file']})"
                  for (key, one), name in zip(group.items(), called)}
         lines, notes, claims, most = [], defaultdict(list), defaultdict(list), 0
+        forms = render_leaderboard.colour_forms(platform, task, {key: (one[0], one[4]) for key, one in group.items()})
+        form_args = {"forms": forms} if forms else {}
         for word, metric, at in (("prompt", "prefill_tps", 2), ("reply", "decode_tps", 3)):
             there = {key: one for key, one in group.items() if one[at] is not None}
             if len(there) < 3:
@@ -2703,7 +2705,7 @@ def print_whole_table(platform, task, shown):
             for key, (runtime, *_, why) in there.items():
                 for words in reversed(why):     # far from an earlier number is no proof that this one is wrong
                     (unlike if compare_screen.EARLIER in words else wrong)[key] = re.sub(rf"^{re.escape(runtime)} \S+ {re.escape(task)}[ :]*", "", words)
-            row = render_leaderboard.row_marks(platform, task, {key: (one[0], one[4]) for key, one in there.items()}, metric, outside=wrong, unlike=unlike)
+            row = render_leaderboard.row_marks(platform, task, {key: (one[0], one[4]) for key, one in there.items()}, metric, outside=wrong, unlike=unlike, **form_args)
             # The leaderboard's page can estimate this number. Here it is a range, and beside a number without an order against it, it could be the
             # first or the last of all. An order with other bits (row.pairs has none) says on which side of the range the other number lies.
             untimed = {key: open_to for key, one in there.items() if row.marks.get(key) != "grey" and row_colours.UNTIMED in [few for few, _ in row.notes.get(key, ())]

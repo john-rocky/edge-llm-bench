@@ -452,6 +452,11 @@ def decimals(points, metric):
     return 0 if metric == "ttft_ms" or min((value for p in points if (value := printed(p, metric)[0])), default=0) >= 100 else 1
 
 
+def number_decimals(metric, value):
+    """The precision of an individual printed number or clock endpoint."""
+    return 0 if metric in ("ttft_ms", "mem_peak_mb") or value >= 100 else 1
+
+
 def older(line):
     """A release shown because a newer one has no number for this row."""
     return line.get("fallback") or not line.get("newest", True) and not line["own"]
@@ -522,14 +527,18 @@ def marks(row, metric, runtimes=None):
     shows, None = all of them. Older versions and builds outside releases keep their colour. Memory has no order and
     no colour here, because the programs do not hold their files in the same kind of memory (methodology/memory.md): it is grey where it is known to be
     wrong, else it has notes only."""
-    cells = {rt: line for rt, line in row["cells"].items() if (runtimes is None or rt in runtimes) and printed(line["current"], metric)[0] and not line.get("fallback")}
+    visible = {rt: line for rt, line in row["cells"].items() if (runtimes is None or rt in runtimes) and not line.get("fallback")}
+    cells = {rt: line for rt, line in visible.items() if printed(line["current"], metric)[0]}
     points, where = settled(row), (row["platform"], row["task"])
     line, shown = {rt: _asked(points[rt]) for rt in cells}, {rt: printed(points[rt], metric) for rt in cells}
     if metric == "mem_peak_mb":
         why = {rt: reason for rt, one in line.items() if (reason := judge.known_wrong(*where, *one, metric))}
         notes = {rt: [note] for rt, one in line.items() if rt not in why and (note := judge.memory_note(row["platform"], *one))}
         return judge.RowMarks(dict.fromkeys(why, "grey"), why, notes, None, {}, None)
-    found = judge.row_marks(*where, line, metric, decimals((points[rt] for rt in cells), metric),
+    forms = judge.colour_forms(*where, {rt: _asked(points[rt]) for rt in visible},
+                               {rt for rt, cell in visible.items() if older(cell) or cell["outdated"]})
+    found = judge.row_marks(*where, line, metric, decimals((points[rt] for rt in cells), metric), forms=forms,
+                            display_digits=lambda value: number_decimals(metric, value),
                             estimate={rt: value for rt, (value, span) in shown.items() if span and None in span},
                             unlike={rt: f"older version {version_name(x['current']['engine'])}" for rt, x in cells.items()
                                     if x["outdated"] and not judge.release_mark(x["current"]["a"])})
@@ -829,7 +838,7 @@ def _rows(lines, last, subject):
 
 def _mark_other_files(platform, task, columns, cells, last, failed, runs):
     """Read the whole comparison, including the alternatives behind the front row.
-    A front number for another file keeps its colour and reason but proves no order, even at equal bits."""
+    A front number for another file keeps its reason and proves no order, even at equal bits."""
     numbers, tried = {}, set()
     for rt, found in columns.items():
         for line in judge.newest_files(found, asked.identity, last):

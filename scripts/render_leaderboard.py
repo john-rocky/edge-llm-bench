@@ -71,7 +71,7 @@ import model_bits  # noqa: E402
 import prompt_clock  # noqa: E402
 import record_conditions  # noqa: E402
 import public_files  # noqa: E402
-from row_colours import _wrong_itself, UNTIMED, RowMarks, note_words, painted, row_legend, row_marks, table_note  # noqa: E402,F401  (for every surface)
+from row_colours import _wrong_itself, UNTIMED, RowMarks, colour_forms, note_words, painted, row_legend, row_marks, table_note  # noqa: E402,F401  (for every surface)
 import run_flags  # noqa: E402
 import stored_reply  # noqa: E402
 

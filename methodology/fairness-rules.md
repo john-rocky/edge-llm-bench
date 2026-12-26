@@ -1726,7 +1726,10 @@ which counter sees what.
   apart.
 - Colors of a row. A row is one model, one device, one kind of processor, one task
   and one kind of number (prompt speed, reply speed or time to the first token). Each runtime has one number.
-  Two GPUs on one computer have separate rows. The colors go by the numbers. Two numbers within the width for that
+  A number whose order uses another file or form stays visible with a note. Where two builds of the same
+  runtime qualify, the faster whole task supplies all three numbers for colour. If their times cannot be
+  compared, the main column supplies them. The other build's note names the one used.
+  An integrated GPU is a processor of its own. The colors go by the numbers. Two numbers within the width for that
   kind of device, processor, task and number count as about the same. Every runtime in the row uses the same width.
   A width over 100 % gives no green or red.
   The public widths and counts are in `methodology/widths.tsv`. An NPU of a published phone without a line there uses the GPU line.

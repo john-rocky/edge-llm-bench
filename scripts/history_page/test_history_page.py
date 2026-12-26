@@ -5555,10 +5555,12 @@ class HistoryPage(unittest.TestCase):
             self.assertNotIn(rt, shown())
             self.assertFalse(standings.marks(dict(row, cells=shown()), "decode_tps").marks)
             point["a"] = dict(point["a"], model_file="another-file.litertlm")
-            self.assertIn(rt, shown())      # the default library with another file: both numbers stay, and so do their colours
-            self.assertEqual(standings.marks(dict(row, cells=shown()), "decode_tps").marks, {"LiteRT-LM": "worst", rt: "best"})
+            self.assertIn(rt, shown())      # the default library with another file: both numbers stay visible
+            found = standings.marks(dict(row, cells=shown()), "decode_tps")
+            self.assertEqual(found.marks, {})
+            self.assertIn(f"the colours read {rt}", str(found.notes["LiteRT-LM"]))
 
-    def test_folded_cpu_library_keeps_its_number_colour_and_mark(self):
+    def test_folded_cpu_library_keeps_its_number_and_mark(self):
         self.subject = ()
         self.results.session("2026-12-23", [
             ("litert-lm-cpu", "v0.21.0", 40, 400, {"cpuLibrary": "xnnpack"}),
@@ -5569,7 +5571,8 @@ class HistoryPage(unittest.TestCase):
         self.assertNotIn(">80.0<", opened)
         self.assertNotIn("another form measured faster", opened)
         self.assertNotIn("worst", opened.split("<main>")[1])
-        self.assertRegex(folded.split("</details>")[0], r'best"><a [^>]+>80.0</a><span class="note">※</span>')
+        self.assertRegex(folded.split("</details>")[0], r'<td><a [^>]+>80.0</a><span class="note">※</span>')
+        self.assertIn("the colours read LiteRT-LM (XNNPACK)", folded)
         data = news.compute(records.read(self.results.path), None)
         rows = next(iter(data["tables"].values()))
         rows[0]["id"] = "one"
@@ -6237,15 +6240,17 @@ class HistoryPage(unittest.TestCase):
         self.assertIsNone(changes["subject"])
         self.assertIn("New versions: llama.cpp b13700 (before: b13500).", text)
 
-    def test_without_a_subject_a_second_setting_stands_for_itself(self):
-        """The default setting is named and ranked too, also where another setting of the same runtime is the fastest."""
+    def test_without_a_subject_the_faster_cpu_library_supplies_the_colour(self):
+        """Both libraries are named. The faster whole task supplies the colours for their runtime."""
         self.results.session("2026-12-23", [("litert-lm-cpu", "v0.21.0", 20, 400), ("litert-lm-cpu-xnnpack", "v0.21.0", 120, 400),
                                             ("llama.cpp", "b13500", 40, 400)], run="0001")
         self.subject = ()
         self.assertIn("decode llama.cpp 40.0, LiteRT-LM (XNNPACK) 120 and LiteRT-LM 20.0", self.digest()[0])
         self.run_command("page")
         with open(os.path.join(self.results.path, "page", "index.html")) as fh:
-            self.assertEqual(self.ranked(fh.read()), (["120"], ["20.0"]))
+            page = fh.read()
+        self.assertEqual(self.ranked(page), (["120"], ["40.0"]))
+        self.assertIn("the colours read LiteRT-LM (XNNPACK)", page)
         # told from one side, its second setting is not another runtime
         self.subject = ("--subject", "litert-lm")
         self.assertIn("LiteRT-LM is behind llama.cpp in decode (20.0 to 40.0 tokens per second)", self.digest()[0])
