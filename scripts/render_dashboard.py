@@ -238,19 +238,17 @@ def _summary(path, _stamp):
     return rows
 
 
-def context_of(plat, arm, mid, task, opts, rows=None):
-    """(the allocation a row stands for, {device: another one it stands for there}). context-was=<N> names the one it ran with
-    before its context-tokens= was changed: on a device the row stays that one, with its numbers, until any admitted session
-    there has a number of it with the new allocation, and is the new one from then on, whatever a later session gives. So a
-    changed row is never empty meanwhile, a device that is not measured again keeps its number, and no number stands under
-    an allocation it was not measured with. The row itself is the new one as soon as one device is. rows = the summary's;
-    None = read here, and only for a file that has such a row."""
+def _stamp_of(path):
+    """What tells one state of a file from another, without reading it."""
+    at = os.stat(path)
+    return at.st_mtime_ns, at.st_size
+
+
+def _by_context(rows, plat, arm, mid, task, options):
+    """(the devices with a run of this row under its context-was=, {(device, session): its runs under its context-tokens=}) among ROWS
+    of the summary. OPTIONS: all options of the row, as pairs."""
+    opts = dict(options)
     new, was = ctx_key(opts.get("context-tokens")), ctx_key(opts.get("context-was"))
-    if not was or opts.get("exclude"):
-        return new, {}
-    if rows is None:
-        rows = (_summary(SUMMARY_CSV, os.stat(SUMMARY_CSV).st_mtime_ns).get((plat, arm, mid, task), [])
-                if os.path.exists(SUMMARY_CSV) else [])
     before, since = set(), {}
     for r in rows:
         if ((r["platform"], r["runtime"], r["model_id"], r["task"]) == (plat, arm, mid, task)
@@ -261,11 +259,44 @@ def context_of(plat, arm, mid, task, opts, rows=None):
                 since.setdefault((r["device"], r["campaign"]), []).append(r)
             elif ctx_key(r.get("context_tokens")) == was:
                 before.add(r["device"])
+    return before, since
+
+
+def _gives_a_number(plat, task, mine):
+    a = arm_row(mine)
+    return bool(a and a["warm" if headline_regime(plat, task, a) == "warm" else "cold_median"])
+
+
+@functools.lru_cache(maxsize=1024)
+def _stored_by_context(path, stamp, *row):
+    """_by_context of the summary, kept as long as that file stays as it is: a night's plan asks for the same few rows thousands of times."""
+    return _by_context(_summary(path, stamp).get(row[:4], []), *row)
+
+
+@functools.lru_cache(maxsize=4096)
+def _stored_number(path, stamp, device, campaign, *row):
+    """_gives_a_number of one session in the summary, kept like _stored_by_context."""
+    return _gives_a_number(row[0], row[3], _stored_by_context(path, stamp, *row)[1][device, campaign])
+
+
+def context_of(plat, arm, mid, task, opts, rows=None):
+    """(the allocation a row stands for, {device: another one it stands for there}). context-was=<N> names the one it ran with
+    before its context-tokens= was changed: on a device the row stays that one, with its numbers, until any admitted session
+    there has a number of it with the new allocation, and is the new one from then on, whatever a later session gives. So a
+    changed row is never empty meanwhile, a device that is not measured again keeps its number, and no number stands under
+    an allocation it was not measured with. The row itself is the new one as soon as one device is. rows = the summary's;
+    None = read here, and only for a file that has such a row."""
+    new, was = ctx_key(opts.get("context-tokens")), ctx_key(opts.get("context-was"))
+    if not was or opts.get("exclude"):
+        return new, {}
+    row = plat, arm, mid, task, tuple(sorted(opts.items()))
+    summary = (SUMMARY_CSV, _stamp_of(SUMMARY_CSV)) if rows is None and os.path.exists(SUMMARY_CSV) else None
+    before, since = _stored_by_context(*summary, *row) if summary else _by_context(rows or [], *row)
     changed = set()
     for (device, campaign), mine in since.items():
-        counts = not mine[0].get("session_rejected") and session_admitted(campaign)     # a clone without the records has only the first
-        a = arm_row(mine) if device not in changed and counts else None
-        if a and a["warm" if headline_regime(plat, task, a) == "warm" else "cold_median"]:
+        if device in changed or mine[0].get("session_rejected") or not session_admitted(campaign):     # a clone without the records has only the first
+            continue
+        if _stored_number(*summary, device, campaign, *row) if summary else _gives_a_number(plat, task, mine):
             changed.add(device)
     return (new, dict.fromkeys(before - changed, was)) if changed else (was, {})
 
@@ -276,11 +307,17 @@ def withdrawn_words(session):
     return f"withdrawn: {gone.get('why')} ({gone.get('day')})" if isinstance(gone, dict) else ""
 
 
+@functools.lru_cache(maxsize=1024)
+def _admitted(path, _stamp):
+    with open(path) as fh:
+        return bool(json.load(fh).get("admitted", True))
+
+
 def session_admitted(campaign):
     """load_admission's answer for one session."""
+    path = os.path.join(ROOT, campaign, "SESSION.json")
     try:
-        with open(os.path.join(ROOT, campaign, "SESSION.json")) as fh:
-            return bool(json.load(fh).get("admitted", True))
+        return _admitted(path, _stamp_of(path))
     except (OSError, ValueError):
         return True
 
